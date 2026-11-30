@@ -1,5 +1,6 @@
 add_library(yr_ai_bridge STATIC
-    src/ai_bridge_stub.cpp
+    src/image_diff.cpp
+    src/mcp_server.cpp
 )
 add_library(yr::ai_bridge ALIAS yr_ai_bridge)
 
