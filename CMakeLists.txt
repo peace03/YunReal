@@ -15,8 +15,8 @@ if(MSVC)
 endif()
 
 option(YR_BUILD_TESTS "Build YunReal unit and contract tests" ON)
-option(YR_ENABLE_RHI "Enable full Vulkan/NVRHI backend (Phase 1)" OFF)
-option(YR_ENABLE_ASSETS "Enable glTF/Slang/meshoptimizer asset pipeline (Phase 1)" OFF)
+option(YR_ENABLE_RHI "Enable full Vulkan/NVRHI backend (Phase 1)" ON)
+option(YR_ENABLE_ASSETS "Enable glTF/Slang/meshoptimizer asset pipeline (Phase 1)" ON)
 option(YR_ENABLE_SCRIPT "Enable QuickJS-NG TypeScript runtime (Phase 2)" OFF)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
@@ -35,8 +35,9 @@ add_subdirectory(engine/ecs)
 # Layer 2: AAA Subsystems
 add_subdirectory(engine/asset)
 
-# Layer 4: AI Bridge
+# Layer 4: AI Bridge & Apps
 add_subdirectory(engine/ai_bridge)
+add_subdirectory(apps/yunreal_cli)
 
 if(YR_BUILD_TESTS)
     enable_testing()

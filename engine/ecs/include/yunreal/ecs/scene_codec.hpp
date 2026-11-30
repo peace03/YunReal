@@ -1,0 +1,95 @@
+#pragma once
+
+#include "yunreal/core/result.hpp"
+#include "yunreal/ecs/components.hpp"
+#include "yunreal/ecs/world.hpp"
+
+#include <array>
+#include <filesystem>
+#include <glaze/core/common.hpp>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace yr::ecs {
+
+struct SceneSettings {
+    f32 fixed_dt = 1.0f / 60.0f;
+    u64 seed = 42;
+    std::optional<std::string> render_graph;
+    std::optional<std::string> environment_hdri;
+    std::array<f32, 3> gravity{0.0f, -9.81f, 0.0f};
+};
+
+struct SceneComponents {
+    std::optional<Transform> transform;
+    std::optional<Camera> camera;
+    std::optional<MeshRenderer> mesh_renderer;
+    std::optional<DirectionalLight> directional_light;
+    std::optional<PointLight> point_light;
+};
+
+struct SceneEntityDesc {
+    std::string id;
+    std::optional<std::string> name;
+    std::optional<std::string> parent;
+    std::optional<std::string> prefab;
+    std::optional<std::vector<std::string>> tags;
+    std::optional<SceneComponents> components;
+    std::optional<SceneComponents> overrides;
+};
+
+struct SceneDocument {
+    std::optional<std::string> schema;
+    std::string version = "1.0";
+    std::optional<SceneSettings> settings;
+    std::vector<SceneEntityDesc> entities;
+};
+
+/// Parses canonical `.yun.scene.json` text into a `yr::ecs::World`.
+[[nodiscard]] Result<SceneDocument> load_scene_json(World& world, std::string_view json_text);
+
+/// Reads and parses a `.yun.scene.json` file from disk into a `yr::ecs::World`.
+[[nodiscard]] Result<SceneDocument> load_scene_file(World& world,
+                                                    const std::filesystem::path& scene_path);
+
+/// Exports the active `yr::ecs::World` into canonical `.yun.scene.json` text.
+[[nodiscard]] Result<std::string> save_scene_json(const World& world,
+                                                  const SceneSettings& settings = {});
+
+/// Writes canonical `.yun.scene.json` text to disk.
+[[nodiscard]] Result<void> save_scene_file(const World& world,
+                                           const std::filesystem::path& scene_path,
+                                           const SceneSettings& settings = {});
+
+/// Applies an RFC 6902 JSON Patch atomically to a `.yun.scene.json` string and validates result.
+[[nodiscard]] Result<std::string> apply_scene_patch_json(std::string_view scene_json,
+                                                         std::string_view rfc6902_patch_json);
+
+/// Inspects active entities (optionally filtered by name/component substring) as JSON.
+[[nodiscard]] Result<std::string> inspect_world_json(const World& world,
+                                                     std::string_view query_filter = {});
+
+} // namespace yr::ecs
+
+template <>
+struct glz::meta<yr::ecs::SceneComponents> {
+    using T = yr::ecs::SceneComponents;
+    static constexpr auto value = glz::object(
+        "Transform", &T::transform,
+        "Camera", &T::camera,
+        "MeshRenderer", &T::mesh_renderer,
+        "DirectionalLight", &T::directional_light,
+        "PointLight", &T::point_light);
+};
+
+template <>
+struct glz::meta<yr::ecs::SceneDocument> {
+    using T = yr::ecs::SceneDocument;
+    static constexpr auto value = glz::object(
+        "$schema", &T::schema,
+        "version", &T::version,
+        "settings", &T::settings,
+        "entities", &T::entities);
+};

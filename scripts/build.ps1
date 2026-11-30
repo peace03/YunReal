@@ -25,6 +25,10 @@ if (-not $env:VULKAN_SDK) {
     if ($vk) { $env:VULKAN_SDK = $vk }
 }
 
+if ($env:VULKAN_SDK -and (Test-Path "$env:VULKAN_SDK\Bin")) {
+    $env:Path = "$env:VULKAN_SDK\Bin;$env:Path"
+}
+
 # If Vulkan Loader cannot auto-discover ICD from registry, locate DriverStore nv-vk64.json cleanly
 if (-not $env:VK_ICD_FILENAMES -and (Get-Command vulkaninfo -ErrorAction SilentlyContinue)) {
     cmd /c "vulkaninfo --summary >nul 2>&1"

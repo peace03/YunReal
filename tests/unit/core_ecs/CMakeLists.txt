@@ -1,0 +1,13 @@
+add_executable(yr_core_ecs_tests
+    test_core_ecs.cpp
+)
+
+target_link_libraries(yr_core_ecs_tests
+    PRIVATE
+        yr::core
+        yr::ecs
+        Catch2::Catch2WithMain
+        yr_compiler_options
+)
+
+catch_discover_tests(yr_core_ecs_tests)

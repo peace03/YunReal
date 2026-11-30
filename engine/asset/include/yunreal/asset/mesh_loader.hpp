@@ -52,4 +52,15 @@ struct SceneAsset {
 /// Loads glTF 2.0 assets via fastgltf + meshoptimizer in Phase 1.
 [[nodiscard]] Result<SceneAsset> load_gltf_scene(const std::string& path);
 
+/// Generates a unit procedural cube with normals, tangents, and UVs.
+[[nodiscard]] MeshAsset create_procedural_cube(f32 size = 1.0f);
+
+/// Generates a UV sphere mesh with normals, tangents, and UVs.
+[[nodiscard]] MeshAsset create_procedural_uv_sphere(f32 radius = 0.5f,
+                                                    u32 rings = 24,
+                                                    u32 sectors = 32);
+
+/// Optimizes vertex/index cache order and builds meshlet descriptors via meshoptimizer.
+[[nodiscard]] Result<void> optimize_and_build_meshlets(MeshAsset& mesh);
+
 } // namespace yr::asset

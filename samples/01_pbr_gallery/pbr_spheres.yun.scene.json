@@ -1,0 +1,111 @@
+{
+  "$schema": "../../schemas/yun.scene.schema.json",
+  "version": "1.0",
+  "settings": {
+    "fixed_dt": 0.016666667,
+    "seed": 42,
+    "gravity": [0.0, -9.81, 0.0]
+  },
+  "entities": [
+    {
+      "id": "main_camera",
+      "name": "MainCamera",
+      "components": {
+        "Transform": {
+          "position": [0.0, 1.2, 4.5],
+          "rotation_euler_deg": [-10.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "Camera": {
+          "fov_deg": 55.0,
+          "near_plane": 0.1,
+          "far_plane": 500.0,
+          "primary": true
+        }
+      }
+    },
+    {
+      "id": "sun_main",
+      "name": "SunLight",
+      "components": {
+        "Transform": {
+          "position": [0.0, 10.0, 0.0],
+          "rotation_euler_deg": [-45.0, 35.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "DirectionalLight": {
+          "color": [1.0, 0.96, 0.9],
+          "intensity_lux": 95000.0,
+          "cast_shadows": true
+        }
+      }
+    },
+    {
+      "id": "fill_light",
+      "name": "WarmFillLight",
+      "components": {
+        "Transform": {
+          "position": [-2.5, 2.0, 2.0],
+          "rotation_euler_deg": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "PointLight": {
+          "color": [1.0, 0.85, 0.7],
+          "intensity_lumens": 1800.0,
+          "radius": 12.0
+        }
+      }
+    },
+    {
+      "id": "sphere_gold",
+      "name": "GoldSphere",
+      "components": {
+        "Transform": {
+          "position": [-1.5, 0.75, 0.0],
+          "rotation_euler_deg": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "MeshRenderer": {
+          "mesh": "procedural://uv_sphere",
+          "material": "materials/gold.yun.mat.json",
+          "cast_shadows": true,
+          "visible": true
+        }
+      }
+    },
+    {
+      "id": "sphere_ceramic",
+      "name": "CeramicSphere",
+      "components": {
+        "Transform": {
+          "position": [0.0, 0.75, 0.0],
+          "rotation_euler_deg": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "MeshRenderer": {
+          "mesh": "procedural://uv_sphere",
+          "material": "materials/ceramic.yun.mat.json",
+          "cast_shadows": true,
+          "visible": true
+        }
+      }
+    },
+    {
+      "id": "sphere_chrome",
+      "name": "ChromeSphere",
+      "components": {
+        "Transform": {
+          "position": [1.5, 0.75, 0.0],
+          "rotation_euler_deg": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "MeshRenderer": {
+          "mesh": "procedural://uv_sphere",
+          "material": "materials/chrome.yun.mat.json",
+          "cast_shadows": true,
+          "visible": true
+        }
+      }
+    }
+  ]
+}

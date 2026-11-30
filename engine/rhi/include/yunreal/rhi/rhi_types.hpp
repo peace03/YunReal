@@ -3,7 +3,9 @@
 #include "yunreal/core/handle.hpp"
 #include "yunreal/core/types.hpp"
 
+#include <array>
 #include <string>
+#include <vector>
 
 namespace yr::rhi {
 
@@ -96,6 +98,58 @@ struct DeviceCapabilities {
     bool bindless_supported = false;
     bool mesh_shaders_supported = false;
     bool ray_query_supported = false;
+};
+
+struct ShaderDesc {
+    ShaderStage stage = ShaderStage::Vertex;
+    std::vector<u8> spirv;
+    std::string entry_point = "main";
+    std::string debug_name;
+};
+
+struct VertexAttribute {
+    std::string semantic_name;
+    Format format = Format::Unknown;
+    u32 offset_bytes = 0;
+    u32 buffer_slot = 0;
+};
+
+struct GraphicsPipelineDesc {
+    ShaderHandle vertex_shader;
+    ShaderHandle fragment_shader;
+    std::vector<VertexAttribute> vertex_attributes;
+    u32 vertex_stride_bytes = 0;
+    std::vector<Format> color_formats{Format::RGBA8_UNORM};
+    Format depth_format = Format::Unknown;
+    bool wireframe = false;
+    bool depth_test = true;
+    bool depth_write = true;
+    bool cull_back = true;
+    std::string debug_name;
+};
+
+struct ClearColor {
+    std::array<f32, 4> rgba{0.0f, 0.0f, 0.0f, 1.0f};
+    bool should_clear = true;
+};
+
+struct RenderPassDesc {
+    std::vector<TextureHandle> color_targets;
+    std::vector<ClearColor> clear_colors;
+    TextureHandle depth_target{};
+    bool clear_depth = true;
+    f32 depth_clear_value = 1.0f;
+    u32 width = 0;
+    u32 height = 0;
+    std::string debug_name;
+};
+
+struct DrawIndexedDesc {
+    u32 index_count = 0;
+    u32 instance_count = 1;
+    u32 first_index = 0;
+    i32 vertex_offset = 0;
+    u32 first_instance = 0;
 };
 
 } // namespace yr::rhi

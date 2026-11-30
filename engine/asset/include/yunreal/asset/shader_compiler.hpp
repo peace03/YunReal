@@ -3,6 +3,7 @@
 #include "yunreal/core/result.hpp"
 #include "yunreal/core/types.hpp"
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -42,5 +43,8 @@ public:
 
     [[nodiscard]] virtual Result<CompiledShader> compile(const ShaderCompileDesc& desc) = 0;
 };
+
+/// Creates the default Slang runtime compiler instance.
+[[nodiscard]] Result<std::unique_ptr<IShaderCompiler>> create_slang_compiler();
 
 } // namespace yr::asset

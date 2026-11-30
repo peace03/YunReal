@@ -2,9 +2,11 @@
 
 #include "yunreal/core/result.hpp"
 #include "yunreal/platform/window.hpp"
+#include "yunreal/rhi/rhi_command_list.hpp"
 #include "yunreal/rhi/rhi_types.hpp"
 
 #include <memory>
+#include <span>
 #include <vector>
 
 namespace yr::rhi {
@@ -27,11 +29,33 @@ public:
     [[nodiscard]] virtual const DeviceCapabilities& capabilities() const noexcept = 0;
     [[nodiscard]] virtual Result<TextureHandle> create_texture(const TextureDesc& desc) = 0;
     [[nodiscard]] virtual Result<BufferHandle> create_buffer(const BufferDesc& desc) = 0;
+    [[nodiscard]] virtual Result<ShaderHandle> create_shader(const ShaderDesc& desc) = 0;
+    [[nodiscard]] virtual Result<PipelineHandle> create_graphics_pipeline(
+        const GraphicsPipelineDesc& desc) = 0;
+
     virtual void destroy_texture(TextureHandle handle) = 0;
     virtual void destroy_buffer(BufferHandle handle) = 0;
+    virtual void destroy_shader(ShaderHandle handle) = 0;
+    virtual void destroy_pipeline(PipelineHandle handle) = 0;
+
+    [[nodiscard]] virtual Result<void> upload_buffer(BufferHandle handle,
+                                                     std::span<const u8> data,
+                                                     u64 dst_offset_bytes = 0) = 0;
+    [[nodiscard]] virtual Result<void> upload_texture(TextureHandle handle,
+                                                      std::span<const u8> rgba_data) = 0;
+
+    [[nodiscard]] virtual Result<std::unique_ptr<IRhiCommandList>> create_command_list() = 0;
+    [[nodiscard]] virtual Result<void> submit(IRhiCommandList& cmd_list) = 0;
+
+    /// Windowed swapchain hooks (returns active backbuffer TextureHandle).
+    [[nodiscard]] virtual Result<TextureHandle> begin_swapchain_frame() = 0;
+    [[nodiscard]] virtual Result<void> present_swapchain() = 0;
 
     /// Reads back an RGBA8/RGBA16F texture to CPU memory for headless AOV capture.
     [[nodiscard]] virtual Result<std::vector<u8>> readback_texture(TextureHandle handle) = 0;
+
+    [[nodiscard]] virtual std::vector<GpuPassTiming> last_pass_timings() const = 0;
+    [[nodiscard]] virtual u32 validation_error_count() const noexcept = 0;
     virtual void wait_idle() = 0;
 };
 

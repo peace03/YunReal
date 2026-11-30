@@ -48,6 +48,12 @@ public:
     [[nodiscard]] virtual bool should_close() const noexcept = 0;
     virtual void poll_events(std::vector<Event>& out_events) = 0;
     [[nodiscard]] virtual void* native_handle() const noexcept = 0;
+
+    /// Returns Vulkan instance extensions required by this window (empty if headless).
+    [[nodiscard]] virtual std::vector<std::string> required_vulkan_extensions() const = 0;
+
+    /// Creates a VkSurfaceKHR (returned as u64) for a given VkInstance handle.
+    [[nodiscard]] virtual Result<u64> create_vulkan_surface(void* vk_instance) const = 0;
 };
 
 /// Creates a platform window or headless surface handle.

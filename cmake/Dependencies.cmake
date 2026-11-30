@@ -77,15 +77,110 @@ if(YR_BUILD_TESTS)
 endif()
 
 # ---------------------------------------------------------------------------
-# Phase 1..3 Opt-in Subsystem Dependencies (enabled per phase/worker)
+# Phase 1 Subsystem Dependencies (pre-warmed into shared CPM_SOURCE_CACHE)
 # ---------------------------------------------------------------------------
-# option(YR_ENABLE_RHI "Enable NVRHI + vk-bootstrap + SDL3" OFF)
-#   - charles-lunarg/vk-bootstrap @ v1.4.369
-#   - NVIDIA-RTX/NVRHI @ 648f745142a929a1a61c91799a3be1f6969bbcf8 (NVRHI_WITH_VULKAN=ON, NVRHI_WITH_DX12=OFF)
-#   - libsdl-org/SDL @ release-3.4.20
-# option(YR_ENABLE_ASSETS "Enable fastgltf + meshoptimizer + tinyexr + stb" OFF)
-#   - spnda/fastgltf @ v0.9.1 / v1.0.2
-#   - zeux/meshoptimizer @ v1.1
+if(YR_ENABLE_RHI OR YR_ENABLE_ASSETS)
+    find_package(Vulkan REQUIRED)
+    if(NOT TARGET Vulkan::Headers)
+        add_library(Vulkan::Headers INTERFACE IMPORTED)
+        set_target_properties(Vulkan::Headers PROPERTIES
+            INTERFACE_INCLUDE_DIRECTORIES "${Vulkan_INCLUDE_DIRS}"
+        )
+    endif()
+endif()
+
+if(YR_ENABLE_RHI)
+    CPMAddPackage(
+        NAME vk-bootstrap
+        GITHUB_REPOSITORY charles-lunarg/vk-bootstrap
+        GIT_TAG v1.4.369
+    )
+
+    CPMAddPackage(
+        NAME nvrhi
+        GITHUB_REPOSITORY NVIDIA-RTX/NVRHI
+        GIT_TAG 648f745142a929a1a61c91799a3be1f6969bbcf8
+        OPTIONS
+            "NVRHI_WITH_VULKAN ON"
+            "NVRHI_WITH_DX12 OFF"
+            "NVRHI_WITH_VALIDATION ON"
+            "NVRHI_BUILD_SHARED OFF"
+            "NVRHI_INSTALL OFF"
+            "NVRHI_FETCH_VULKAN_HEADERS OFF"
+    )
+
+    CPMAddPackage(
+        NAME SDL3
+        GITHUB_REPOSITORY libsdl-org/SDL
+        GIT_TAG release-3.4.20
+        OPTIONS
+            "SDL_STATIC ON"
+            "SDL_SHARED OFF"
+            "SDL_TEST_LIBRARY OFF"
+            "SDL_TESTS OFF"
+            "SDL_EXAMPLES OFF"
+    )
+endif()
+
+if(YR_ENABLE_ASSETS)
+    if(DEFINED ENV{VULKAN_SDK} AND EXISTS "$ENV{VULKAN_SDK}/Include/slang/slang.h")
+        file(TO_CMAKE_PATH "$ENV{VULKAN_SDK}" _yr_vk_sdk_root)
+    else()
+        get_filename_component(_yr_vk_sdk_root "${Vulkan_INCLUDE_DIRS}/.." ABSOLUTE)
+    endif()
+
+    find_path(YR_SLANG_INCLUDE_DIR
+        NAMES slang.h
+        HINTS "${_yr_vk_sdk_root}/Include/slang" "${Vulkan_INCLUDE_DIRS}/slang"
+        REQUIRED
+    )
+    find_library(YR_SLANG_LIBRARY
+        NAMES slang
+        HINTS "${_yr_vk_sdk_root}/Lib"
+        REQUIRED
+    )
+    if(NOT TARGET Vulkan::Slang)
+        add_library(Vulkan::Slang INTERFACE IMPORTED)
+        set_target_properties(Vulkan::Slang PROPERTIES
+            INTERFACE_INCLUDE_DIRECTORIES "${YR_SLANG_INCLUDE_DIR}"
+            INTERFACE_LINK_LIBRARIES "${YR_SLANG_LIBRARY}"
+        )
+    endif()
+
+    CPMAddPackage(
+        NAME fastgltf
+        GITHUB_REPOSITORY spnda/fastgltf
+        GIT_TAG v1.0.2
+        OPTIONS
+            "FASTGLTF_ENABLE_TESTS OFF"
+            "FASTGLTF_ENABLE_EXAMPLES OFF"
+    )
+
+    CPMAddPackage(
+        NAME meshoptimizer
+        GITHUB_REPOSITORY zeux/meshoptimizer
+        GIT_TAG v1.3
+        OPTIONS
+            "MESHOPT_BUILD_DEMO OFF"
+            "MESHOPT_BUILD_TOOLS OFF"
+    )
+
+    CPMAddPackage(
+        NAME stb
+        GITHUB_REPOSITORY nothings/stb
+        GIT_TAG 6b5799bae8a1fe3792691ef4b72ae26434c3e799
+        DOWNLOAD_ONLY YES
+    )
+    if(stb_ADDED AND NOT TARGET stb::stb)
+        add_library(stb_headers INTERFACE)
+        add_library(stb::stb ALIAS stb_headers)
+        target_include_directories(stb_headers SYSTEM INTERFACE "${stb_SOURCE_DIR}")
+    endif()
+endif()
+
+# ---------------------------------------------------------------------------
+# Phase 2..3 Opt-in Subsystem Dependencies (documented for next phases)
+# ---------------------------------------------------------------------------
 # option(YR_ENABLE_SCRIPT "Enable QuickJS-NG" OFF)
 #   - quickjs-ng/quickjs @ v0.9.0
 # option(YR_ENABLE_PHYSICS_ANIM_AUDIO "Enable Jolt + ozz-animation + miniaudio + FLIP" OFF)

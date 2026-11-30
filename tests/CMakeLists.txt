@@ -21,3 +21,8 @@ else()
     include(Catch)
     catch_discover_tests(yr_phase0_tests)
 endif()
+
+add_subdirectory(unit/core_ecs)
+add_subdirectory(unit/rhi)
+add_subdirectory(unit/asset)
+add_subdirectory(unit/ai_bridge)
