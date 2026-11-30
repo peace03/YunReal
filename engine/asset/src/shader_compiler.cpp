@@ -1,0 +1,248 @@
+#include "yunreal/asset/shader_compiler.hpp"
+
+#include <filesystem>
+#include <unordered_set>
+
+#include <slang-com-ptr.h>
+#include <slang.h>
+
+namespace yr::asset {
+
+namespace {
+
+std::string get_diagnostics(const Slang::ComPtr<slang::IBlob>& blob) {
+    if (!blob || blob->getBufferSize() == 0) {
+        return {};
+    }
+    return std::string(reinterpret_cast<const char*>(blob->getBufferPointer()),
+                       blob->getBufferSize());
+}
+
+class SlangShaderCompiler final : public IShaderCompiler {
+public:
+    explicit SlangShaderCompiler(Slang::ComPtr<slang::IGlobalSession> global_session)
+        : m_global_session(std::move(global_session)) {}
+
+    Result<CompiledShader> compile(const ShaderCompileDesc& desc) override {
+        const std::filesystem::path src_path(desc.source_path);
+        if (!std::filesystem::exists(src_path)) {
+            return make_error(ErrorCode::NotFound, "Shader source file not found: " + desc.source_path);
+        }
+
+        // Configure target
+        slang::TargetDesc target_desc{};
+        if (desc.target == ShaderTarget::SpirV) {
+            target_desc.format = SLANG_SPIRV;
+            target_desc.profile = m_global_session->findProfile("spirv_1_5");
+        } else {
+            target_desc.format = SLANG_DXIL;
+            target_desc.profile = m_global_session->findProfile("sm_6_6");
+        }
+        target_desc.flags = SLANG_TARGET_FLAG_GENERATE_SPIRV_DIRECTLY;
+
+        // Configure search paths
+        std::vector<std::string> search_dirs = desc.include_dirs;
+        if (src_path.has_parent_path()) {
+            search_dirs.push_back(src_path.parent_path().string());
+        }
+        std::vector<const char*> search_ptrs;
+        search_ptrs.reserve(search_dirs.size());
+        for (const auto& dir : search_dirs) {
+            search_ptrs.push_back(dir.c_str());
+        }
+
+        // Configure defines
+        std::vector<slang::PreprocessorMacroDesc> macro_descs;
+        std::vector<std::string> macro_names;
+        std::vector<std::string> macro_values;
+        for (const auto& def : desc.defines) {
+            const auto eq = def.find('=');
+            if (eq != std::string::npos) {
+                macro_names.push_back(def.substr(0, eq));
+                macro_values.push_back(def.substr(eq + 1));
+            } else {
+                macro_names.push_back(def);
+                macro_values.push_back("1");
+            }
+            macro_descs.push_back(slang::PreprocessorMacroDesc{
+                .name = macro_names.back().c_str(),
+                .value = macro_values.back().c_str(),
+            });
+        }
+
+        // Debug info option
+        std::vector<slang::CompilerOptionEntry> compiler_options;
+        compiler_options.push_back(slang::CompilerOptionEntry{
+            .name = slang::CompilerOptionName::DebugInformation,
+            .value = {
+                .kind = slang::CompilerOptionValueKind::Int,
+                .intValue0 = static_cast<int32_t>(desc.debug_info ? SLANG_DEBUG_INFO_LEVEL_STANDARD : SLANG_DEBUG_INFO_LEVEL_NONE),
+            },
+        });
+
+        slang::SessionDesc session_desc{};
+        session_desc.targets = &target_desc;
+        session_desc.targetCount = 1;
+        session_desc.defaultMatrixLayoutMode = SLANG_MATRIX_LAYOUT_COLUMN_MAJOR;
+        session_desc.searchPaths = search_ptrs.data();
+        session_desc.searchPathCount = static_cast<SlangInt>(search_ptrs.size());
+        session_desc.preprocessorMacros = macro_descs.data();
+        session_desc.preprocessorMacroCount = static_cast<SlangInt>(macro_descs.size());
+        session_desc.compilerOptionEntries = compiler_options.data();
+        session_desc.compilerOptionEntryCount = static_cast<uint32_t>(compiler_options.size());
+
+        Slang::ComPtr<slang::ISession> session;
+        SlangResult session_res = m_global_session->createSession(session_desc, session.writeRef());
+        if (SLANG_FAILED(session_res) || !session) {
+            return make_error(ErrorCode::CompilationError, "Failed to create Slang session");
+        }
+
+        Slang::ComPtr<slang::IBlob> diag_blob;
+        const std::string module_name = src_path.stem().string();
+
+        slang::IModule* module = session->loadModuleFromSource(
+            module_name.c_str(),
+            desc.source_path.c_str(),
+            nullptr,
+            diag_blob.writeRef());
+        if (!module) {
+            const std::string diag = get_diagnostics(diag_blob);
+            return make_error(ErrorCode::CompilationError,
+                              "Failed to compile Slang module: " + desc.source_path,
+                              diag);
+        }
+
+        Slang::ComPtr<slang::IEntryPoint> entry_point;
+        SlangResult entry_res = module->findEntryPointByName(desc.entry_point.c_str(), entry_point.writeRef());
+        if (SLANG_FAILED(entry_res) || !entry_point) {
+            entry_res = module->findAndCheckEntryPoint(desc.entry_point.c_str(),
+                                                       SLANG_STAGE_NONE,
+                                                       entry_point.writeRef(),
+                                                       diag_blob.writeRef());
+        }
+        if (SLANG_FAILED(entry_res) || !entry_point) {
+            const std::string diag = get_diagnostics(diag_blob);
+            return make_error(ErrorCode::CompilationError,
+                              "Failed to find entry point '" + desc.entry_point + "' in shader: " + desc.source_path,
+                              diag);
+        }
+
+        slang::IComponentType* components[] = { module, entry_point.get() };
+        Slang::ComPtr<slang::IComponentType> composite;
+        SlangResult comp_res = session->createCompositeComponentType(
+            components, 2, composite.writeRef(), diag_blob.writeRef());
+        if (SLANG_FAILED(comp_res) || !composite) {
+            const std::string diag = get_diagnostics(diag_blob);
+            return make_error(ErrorCode::CompilationError,
+                              "Failed to create composite component type for: " + desc.source_path,
+                              diag);
+        }
+
+        Slang::ComPtr<slang::IComponentType> linked;
+        SlangResult link_res = composite->link(linked.writeRef(), diag_blob.writeRef());
+        if (SLANG_FAILED(link_res) || !linked) {
+            const std::string diag = get_diagnostics(diag_blob);
+            return make_error(ErrorCode::CompilationError,
+                              "Failed to link shader: " + desc.source_path,
+                              diag);
+        }
+
+        Slang::ComPtr<slang::IBlob> code_blob;
+        SlangResult code_res = linked->getEntryPointCode(0, 0, code_blob.writeRef(), diag_blob.writeRef());
+        if (SLANG_FAILED(code_res) || !code_blob) {
+            const std::string diag = get_diagnostics(diag_blob);
+            return make_error(ErrorCode::CompilationError,
+                              "Failed to get bytecode for entry point '" + desc.entry_point + "' in: " + desc.source_path,
+                              diag);
+        }
+
+        CompiledShader compiled;
+        const auto* code_ptr = reinterpret_cast<const u8*>(code_blob->getBufferPointer());
+        compiled.bytecode.assign(code_ptr, code_ptr + code_blob->getBufferSize());
+        compiled.diagnostics = get_diagnostics(diag_blob);
+
+        // Reflection
+        slang::ProgramLayout* layout = linked->getLayout(0, diag_blob.writeRef());
+        if (layout) {
+            auto process_var = [&](slang::VariableLayoutReflection* var) {
+                if (!var) return;
+                const auto cat = var->getCategory();
+                if (cat == slang::ParameterCategory::VaryingInput ||
+                    cat == slang::ParameterCategory::VaryingOutput) {
+                    return;
+                }
+
+                const char* raw_name = var->getName();
+                std::string name = raw_name ? raw_name : "";
+
+                u32 set = var->getBindingSpace();
+                u32 binding = var->getBindingIndex();
+                if (set == static_cast<u32>(SLANG_UNKNOWN_SIZE) || set == 0xFFFFFFFF) set = 0;
+                if (binding == static_cast<u32>(SLANG_UNKNOWN_SIZE) || binding == 0xFFFFFFFF) binding = 0;
+
+                std::string kind = "Uniform";
+                if (cat == slang::ParameterCategory::PushConstantBuffer) {
+                    kind = "PushConstant";
+                } else if (cat == slang::ParameterCategory::ConstantBuffer) {
+                    kind = "ConstantBuffer";
+                } else if (cat == slang::ParameterCategory::SamplerState) {
+                    kind = "Sampler";
+                } else if (cat == slang::ParameterCategory::ShaderResource) {
+                    kind = "Texture";
+                } else if (cat == slang::ParameterCategory::UnorderedAccess) {
+                    kind = "Storage";
+                } else if (auto* type = var->getType()) {
+                    const auto type_kind = type->getKind();
+                    if (type_kind == slang::TypeReflection::Kind::ConstantBuffer) {
+                        kind = "ConstantBuffer";
+                    } else if (type_kind == slang::TypeReflection::Kind::SamplerState) {
+                        kind = "Sampler";
+                    } else if (type_kind == slang::TypeReflection::Kind::Resource) {
+                        kind = "Texture";
+                    } else if (type_kind == slang::TypeReflection::Kind::ShaderStorageBuffer) {
+                        kind = "Storage";
+                    }
+                }
+
+                compiled.bindings.push_back(ShaderBindingReflection{
+                    .name = std::move(name),
+                    .set = set,
+                    .binding = binding,
+                    .kind = std::move(kind),
+                });
+            };
+
+            const unsigned global_count = layout->getParameterCount();
+            for (unsigned i = 0; i < global_count; ++i) {
+                process_var(layout->getParameterByIndex(i));
+            }
+
+            for (SlangUInt ep_idx = 0; ep_idx < layout->getEntryPointCount(); ++ep_idx) {
+                auto* ep = layout->getEntryPointByIndex(ep_idx);
+                if (!ep) continue;
+                const unsigned ep_param_count = ep->getParameterCount();
+                for (unsigned i = 0; i < ep_param_count; ++i) {
+                    process_var(ep->getParameterByIndex(i));
+                }
+            }
+        }
+
+        return compiled;
+    }
+
+private:
+    Slang::ComPtr<slang::IGlobalSession> m_global_session;
+};
+
+} // namespace
+
+Result<std::unique_ptr<IShaderCompiler>> create_slang_compiler() {
+    Slang::ComPtr<slang::IGlobalSession> global_session;
+    const SlangResult res = slang::createGlobalSession(global_session.writeRef());
+    if (SLANG_FAILED(res) || !global_session) {
+        return make_error(ErrorCode::CompilationError, "Failed to initialize Slang global session");
+    }
+    return std::make_unique<SlangShaderCompiler>(std::move(global_session));
+}
+
+} // namespace yr::asset
