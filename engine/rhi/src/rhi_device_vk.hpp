@@ -1,0 +1,158 @@
+#pragma once
+
+#include "yunreal/rhi/rhi_device.hpp"
+#include "rhi_format_utils.hpp"
+#include "rhi_resource_pool.hpp"
+
+#include <nvrhi/nvrhi.h>
+#include <VkBootstrap.h>
+
+#include <atomic>
+#include <memory>
+#include <vector>
+
+namespace yr::rhi {
+
+struct InternalTexture {
+    nvrhi::TextureHandle texture;
+    TextureDesc desc;
+};
+
+struct InternalBuffer {
+    nvrhi::BufferHandle buffer;
+    BufferDesc desc;
+};
+
+struct InternalShader {
+    nvrhi::ShaderHandle shader;
+    ShaderDesc desc;
+};
+
+struct InternalPipeline {
+    nvrhi::GraphicsPipelineHandle pipeline;
+    GraphicsPipelineDesc desc;
+};
+
+class RhiDeviceVk final : public IRhiDevice {
+public:
+    explicit RhiDeviceVk(RhiDeviceDesc desc);
+    ~RhiDeviceVk() override;
+
+    RhiDeviceVk(const RhiDeviceVk&) = delete;
+    RhiDeviceVk& operator=(const RhiDeviceVk&) = delete;
+    RhiDeviceVk(RhiDeviceVk&&) = delete;
+    RhiDeviceVk& operator=(RhiDeviceVk&&) = delete;
+
+    [[nodiscard]] Result<void> initialize();
+
+    [[nodiscard]] const DeviceCapabilities& capabilities() const noexcept override {
+        return caps_;
+    }
+
+    [[nodiscard]] Result<TextureHandle> create_texture(const TextureDesc& desc) override;
+    [[nodiscard]] Result<BufferHandle> create_buffer(const BufferDesc& desc) override;
+    [[nodiscard]] Result<ShaderHandle> create_shader(const ShaderDesc& desc) override;
+    [[nodiscard]] Result<PipelineHandle> create_graphics_pipeline(
+        const GraphicsPipelineDesc& desc) override;
+
+    void destroy_texture(TextureHandle handle) override;
+    void destroy_buffer(BufferHandle handle) override;
+    void destroy_shader(ShaderHandle handle) override;
+    void destroy_pipeline(PipelineHandle handle) override;
+
+    [[nodiscard]] Result<void> upload_buffer(BufferHandle handle,
+                                             std::span<const u8> data,
+                                             u64 dst_offset_bytes = 0) override;
+    [[nodiscard]] Result<void> upload_texture(TextureHandle handle,
+                                              std::span<const u8> rgba_data) override;
+
+    [[nodiscard]] Result<std::unique_ptr<IRhiCommandList>> create_command_list() override;
+    [[nodiscard]] Result<void> submit(IRhiCommandList& cmd_list) override;
+
+    [[nodiscard]] Result<TextureHandle> begin_swapchain_frame() override;
+    [[nodiscard]] Result<void> present_swapchain() override;
+
+    [[nodiscard]] Result<std::vector<u8>> readback_texture(TextureHandle handle) override;
+
+    [[nodiscard]] std::vector<GpuPassTiming> last_pass_timings() const override {
+        return last_pass_timings_;
+    }
+
+    [[nodiscard]] u32 validation_error_count() const noexcept override {
+        return validation_error_count_.load(std::memory_order_relaxed);
+    }
+
+    void wait_idle() override;
+
+    void increment_validation_errors() noexcept {
+        validation_error_count_.fetch_add(1, std::memory_order_relaxed);
+    }
+
+    void record_pass_timings(std::vector<GpuPassTiming> timings) {
+        last_pass_timings_ = std::move(timings);
+    }
+
+    [[nodiscard]] nvrhi::IDevice* nvrhi_device() const noexcept {
+        return nvrhi_device_.Get();
+    }
+
+    [[nodiscard]] const InternalTexture* get_texture(TextureHandle handle) const noexcept {
+        return textures_.get(handle);
+    }
+
+    [[nodiscard]] const InternalBuffer* get_buffer(BufferHandle handle) const noexcept {
+        return buffers_.get(handle);
+    }
+
+    [[nodiscard]] const InternalShader* get_shader(ShaderHandle handle) const noexcept {
+        return shaders_.get(handle);
+    }
+
+    [[nodiscard]] const InternalPipeline* get_pipeline(PipelineHandle handle) const noexcept {
+        return pipelines_.get(handle);
+    }
+
+    [[nodiscard]] nvrhi::TimerQueryHandle create_timer_query() {
+        if (!desc_.enable_gpu_timestamps || !nvrhi_device_) {
+            return nullptr;
+        }
+        return nvrhi_device_->createTimerQuery();
+    }
+
+    [[nodiscard]] bool poll_timer_query(nvrhi::ITimerQuery* query) {
+        if (!query || !nvrhi_device_) {
+            return false;
+        }
+        return nvrhi_device_->pollTimerQuery(query);
+    }
+
+    [[nodiscard]] f64 get_timer_query_time_ms(nvrhi::ITimerQuery* query) {
+        if (!query || !nvrhi_device_) {
+            return 0.0;
+        }
+        return static_cast<f64>(nvrhi_device_->getTimerQueryTime(query)) * 1000.0;
+    }
+
+private:
+    RhiDeviceDesc desc_;
+    DeviceCapabilities caps_{};
+    std::atomic<u32> validation_error_count_{0};
+
+    vkb::Instance vkb_instance_{};
+    vkb::Device vkb_device_{};
+    VkSurfaceKHR vk_surface_ = VK_NULL_HANDLE;
+    vkb::Swapchain vkb_swapchain_{};
+    std::vector<TextureHandle> swapchain_textures_;
+    u32 current_swapchain_index_ = 0;
+
+    nvrhi::DeviceHandle nvrhi_device_;
+
+    ResourcePool<TextureTag, InternalTexture> textures_;
+    ResourcePool<BufferTag, InternalBuffer> buffers_;
+    ResourcePool<ShaderTag, InternalShader> shaders_;
+    ResourcePool<PipelineTag, InternalPipeline> pipelines_;
+
+    std::vector<GpuPassTiming> last_pass_timings_;
+};
+
+} // namespace yr::rhi
