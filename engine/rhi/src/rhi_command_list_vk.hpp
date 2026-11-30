@@ -5,8 +5,10 @@
 #include <nvrhi/nvrhi.h>
 
 #include <array>
+#include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace yr::rhi {
@@ -61,9 +63,18 @@ private:
     RhiDeviceVk& device_;
     nvrhi::CommandListHandle nvrhi_cmd_;
 
+    struct BoundUniform {
+        BufferHandle buffer{};
+        u64 offset_bytes = 0;
+        u64 size_bytes = 0;
+    };
+
     PipelineHandle current_pipeline_{};
     nvrhi::GraphicsState current_graphics_state_{};
     std::vector<nvrhi::FramebufferHandle> active_framebuffers_;
+    std::vector<nvrhi::BindingSetHandle> active_binding_sets_;
+    std::map<std::pair<u32, u32>, BoundUniform> bound_uniforms_;
+    std::map<std::pair<u32, u32>, TextureHandle> bound_textures_;
     std::array<nvrhi::VertexBufferBinding, 16> vertex_buffer_slots_{};
     std::array<bool, 16> vertex_buffer_active_{};
     nvrhi::IndexBufferBinding index_buffer_{};

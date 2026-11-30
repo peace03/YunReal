@@ -29,7 +29,14 @@ struct InternalShader {
 };
 
 struct InternalPipeline {
+    struct BindingSetLayoutInfo {
+        u32 set = 0;
+        nvrhi::BindingLayoutHandle layout;
+        std::vector<ResourceBindingDesc> items;
+    };
+
     nvrhi::GraphicsPipelineHandle pipeline;
+    std::vector<BindingSetLayoutInfo> binding_layouts;
     GraphicsPipelineDesc desc;
 };
 
@@ -134,6 +141,18 @@ public:
     }
 
 private:
+    class NvrhiMessageCallback final : public nvrhi::IMessageCallback {
+    public:
+        explicit NvrhiMessageCallback(RhiDeviceVk& device) noexcept
+            : device_(device) {
+        }
+
+        void message(nvrhi::MessageSeverity severity, const char* message_text) override;
+
+    private:
+        RhiDeviceVk& device_;
+    };
+
     RhiDeviceDesc desc_;
     DeviceCapabilities caps_{};
     std::atomic<u32> validation_error_count_{0};
@@ -145,6 +164,7 @@ private:
     std::vector<TextureHandle> swapchain_textures_;
     u32 current_swapchain_index_ = 0;
 
+    std::unique_ptr<NvrhiMessageCallback> message_callback_;
     nvrhi::DeviceHandle nvrhi_device_;
 
     ResourcePool<TextureTag, InternalTexture> textures_;

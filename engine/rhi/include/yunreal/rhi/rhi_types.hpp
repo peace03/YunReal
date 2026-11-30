@@ -20,6 +20,8 @@ enum class Format {
     RGBA8_SRGB,
     BGRA8_UNORM,
     BGRA8_SRGB,
+    RG32_FLOAT,
+    RGB32_FLOAT,
     RGBA16_FLOAT,
     RGBA32_FLOAT,
     RG16_FLOAT,
@@ -114,10 +116,17 @@ struct VertexAttribute {
     u32 buffer_slot = 0;
 };
 
+struct ResourceBindingDesc {
+    u32 set = 0;
+    u32 binding = 0;
+    bool is_texture = false;
+};
+
 struct GraphicsPipelineDesc {
     ShaderHandle vertex_shader;
     ShaderHandle fragment_shader;
     std::vector<VertexAttribute> vertex_attributes;
+    std::vector<ResourceBindingDesc> bindings;
     u32 vertex_stride_bytes = 0;
     std::vector<Format> color_formats{Format::RGBA8_UNORM};
     Format depth_format = Format::Unknown;

@@ -11,7 +11,9 @@ VULKAN_HPP_DEFAULT_DISPATCH_LOADER_DYNAMIC_STORAGE
 #include <nvrhi/vulkan.h>
 #include <nvrhi/validation.h>
 
+#include <algorithm>
 #include <cstring>
+#include <map>
 
 namespace yr::rhi {
 
@@ -35,29 +37,20 @@ VKAPI_ATTR VkBool32 VKAPI_CALL vk_debug_callback(
     return VK_FALSE;
 }
 
-class NvrhiMessageCallback final : public nvrhi::IMessageCallback {
-public:
-    explicit NvrhiMessageCallback(RhiDeviceVk& device)
-        : device_(device) {
-    }
-
-    void message(nvrhi::MessageSeverity severity, const char* messageText) override {
-        const char* msg = messageText ? messageText : "Unknown";
-        if (severity == nvrhi::MessageSeverity::Error || severity == nvrhi::MessageSeverity::Fatal) {
-            device_.increment_validation_errors();
-            yr::log_error(std::string("NVRHI Error: ") + msg);
-        } else if (severity == nvrhi::MessageSeverity::Warning) {
-            yr::log_warn(std::string("NVRHI Warning: ") + msg);
-        } else {
-            yr::log_info(std::string("NVRHI: ") + msg);
-        }
-    }
-
-private:
-    RhiDeviceVk& device_;
-};
-
 } // namespace
+
+void RhiDeviceVk::NvrhiMessageCallback::message(nvrhi::MessageSeverity severity,
+                                              const char* message_text) {
+    const char* msg = message_text ? message_text : "Unknown";
+    if (severity == nvrhi::MessageSeverity::Error || severity == nvrhi::MessageSeverity::Fatal) {
+        device_.increment_validation_errors();
+        yr::log_error(std::string("NVRHI Error: ") + msg);
+    } else if (severity == nvrhi::MessageSeverity::Warning) {
+        yr::log_warn(std::string("NVRHI Warning: ") + msg);
+    } else {
+        yr::log_info(std::string("NVRHI: ") + msg);
+    }
+}
 
 RhiDeviceVk::RhiDeviceVk(RhiDeviceDesc desc)
     : desc_(std::move(desc)) {
@@ -73,6 +66,7 @@ RhiDeviceVk::~RhiDeviceVk() {
     pipelines_.clear();
 
     nvrhi_device_ = nullptr;
+    message_callback_.reset();
 
     if (vkb_swapchain_.swapchain != VK_NULL_HANDLE) {
         vkb::destroy_swapchain(vkb_swapchain_);
@@ -146,6 +140,10 @@ Result<void> RhiDeviceVk::initialize() {
     vk12_features.hostQueryReset = VK_TRUE;
     vk12_features.descriptorIndexing = VK_TRUE;
 
+    VkPhysicalDeviceFeatures vk10_features{};
+    vk10_features.fillModeNonSolid = VK_TRUE;
+
+    selector.set_required_features(vk10_features);
     selector.set_required_features_13(vk13_features);
     selector.set_required_features_12(vk12_features);
 
@@ -156,15 +154,38 @@ Result<void> RhiDeviceVk::initialize() {
     vkb::PhysicalDevice phys_device = phys_ret.value();
 
     if (desc_.prefer_mesh_shaders) {
-        caps_.mesh_shaders_supported = phys_device.enable_extension_if_present(VK_EXT_MESH_SHADER_EXTENSION_NAME);
+        if (phys_device.enable_extension_if_present(VK_EXT_MESH_SHADER_EXTENSION_NAME)) {
+            VkPhysicalDeviceMeshShaderFeaturesEXT mesh_feat{
+                VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT};
+            mesh_feat.meshShader = VK_TRUE;
+            mesh_feat.taskShader = VK_TRUE;
+            caps_.mesh_shaders_supported = phys_device.enable_extension_features_if_present(mesh_feat);
+        }
     }
     if (desc_.prefer_ray_query) {
         if (phys_device.is_extension_present(VK_KHR_RAY_QUERY_EXTENSION_NAME) &&
-            phys_device.is_extension_present("VK_KHR_acceleration_structure") &&
-            phys_device.is_extension_present("VK_KHR_deferred_host_operations")) {
-            phys_device.enable_extension_if_present("VK_KHR_deferred_host_operations");
-            phys_device.enable_extension_if_present("VK_KHR_acceleration_structure");
-            caps_.ray_query_supported = phys_device.enable_extension_if_present(VK_KHR_RAY_QUERY_EXTENSION_NAME);
+            phys_device.is_extension_present(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME) &&
+            phys_device.is_extension_present(VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME) &&
+            phys_device.is_extension_present(VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME)) {
+            phys_device.enable_extension_if_present(VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME);
+            phys_device.enable_extension_if_present(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME);
+            phys_device.enable_extension_if_present(VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME);
+            phys_device.enable_extension_if_present(VK_KHR_RAY_QUERY_EXTENSION_NAME);
+
+            VkPhysicalDeviceAccelerationStructureFeaturesKHR as_feat{
+                VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR};
+            as_feat.accelerationStructure = VK_TRUE;
+            VkPhysicalDeviceRayTracingPipelineFeaturesKHR rt_pipe_feat{
+                VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_FEATURES_KHR};
+            rt_pipe_feat.rayTracingPipeline = VK_TRUE;
+            VkPhysicalDeviceRayQueryFeaturesKHR rq_feat{
+                VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR};
+            rq_feat.rayQuery = VK_TRUE;
+
+            caps_.ray_query_supported =
+                phys_device.enable_extension_features_if_present(as_feat) &&
+                phys_device.enable_extension_features_if_present(rt_pipe_feat) &&
+                phys_device.enable_extension_features_if_present(rq_feat);
         }
     }
 
@@ -191,10 +212,10 @@ Result<void> RhiDeviceVk::initialize() {
         vkb_device_.device,
         vkb_device_.fp_vkGetDeviceProcAddr);
 
-    static NvrhiMessageCallback s_nvrhi_callback(*this);
+    message_callback_ = std::make_unique<NvrhiMessageCallback>(*this);
 
     nvrhi::vulkan::DeviceDesc nvrhi_desc;
-    nvrhi_desc.errorCB = &s_nvrhi_callback;
+    nvrhi_desc.errorCB = message_callback_.get();
     nvrhi_desc.instance = vkb_instance_.instance;
     nvrhi_desc.physicalDevice = phys_device.physical_device;
     nvrhi_desc.device = vkb_device_.device;
@@ -284,10 +305,13 @@ Result<TextureHandle> RhiDeviceVk::create_texture(const TextureDesc& desc) {
     nvrhi_desc.isRenderTarget = desc.render_target;
     nvrhi_desc.isUAV = desc.uav;
     nvrhi_desc.debugName = desc.debug_name;
-    if (desc.format == Format::D32_FLOAT || desc.format == Format::D24_UNORM_S8_UINT) {
+    const bool is_depth = (desc.format == Format::D32_FLOAT || desc.format == Format::D24_UNORM_S8_UINT);
+    if (is_depth) {
         nvrhi_desc.isRenderTarget = true;
     }
-    nvrhi_desc.initialState = desc.render_target ? nvrhi::ResourceStates::RenderTarget : nvrhi::ResourceStates::Common;
+    nvrhi_desc.initialState =
+        is_depth ? nvrhi::ResourceStates::DepthWrite
+                 : (desc.render_target ? nvrhi::ResourceStates::RenderTarget : nvrhi::ResourceStates::Common);
     nvrhi_desc.keepInitialState = true;
 
     nvrhi::TextureHandle tex = nvrhi_device_->createTexture(nvrhi_desc);
@@ -299,7 +323,7 @@ Result<TextureHandle> RhiDeviceVk::create_texture(const TextureDesc& desc) {
 
 Result<BufferHandle> RhiDeviceVk::create_buffer(const BufferDesc& desc) {
     nvrhi::BufferDesc nvrhi_desc;
-    nvrhi_desc.byteSize = desc.size_bytes;
+    nvrhi_desc.byteSize = desc.uniform_buffer ? ((desc.size_bytes + 15ull) & ~15ull) : desc.size_bytes;
     nvrhi_desc.isVertexBuffer = desc.vertex_buffer;
     nvrhi_desc.isIndexBuffer = desc.index_buffer;
     nvrhi_desc.isConstantBuffer = desc.uniform_buffer;
@@ -307,7 +331,8 @@ Result<BufferHandle> RhiDeviceVk::create_buffer(const BufferDesc& desc) {
     nvrhi_desc.canHaveUAVs = desc.storage_buffer;
     nvrhi_desc.cpuAccess = desc.cpu_readable ? nvrhi::CpuAccessMode::Read : nvrhi::CpuAccessMode::None;
     nvrhi_desc.debugName = desc.debug_name;
-    nvrhi_desc.initialState = nvrhi::ResourceStates::Common;
+    nvrhi_desc.initialState =
+        desc.uniform_buffer ? nvrhi::ResourceStates::ConstantBuffer : nvrhi::ResourceStates::Common;
     nvrhi_desc.keepInitialState = true;
 
     nvrhi::BufferHandle buf = nvrhi_device_->createBuffer(nvrhi_desc);
@@ -399,12 +424,53 @@ Result<PipelineHandle> RhiDeviceVk::create_graphics_pipeline(const GraphicsPipel
         nvrhi_desc.renderState.depthStencilState.depthWriteEnable = false;
     }
 
+    std::vector<InternalPipeline::BindingSetLayoutInfo> layout_infos;
+    if (!desc.bindings.empty()) {
+        std::map<u32, std::vector<ResourceBindingDesc>> sets;
+        for (const auto& item : desc.bindings) {
+            sets[item.set].push_back(item);
+        }
+
+        for (auto& [set_idx, items] : sets) {
+            std::sort(items.begin(), items.end(),
+                      [](const ResourceBindingDesc& a, const ResourceBindingDesc& b) {
+                          return a.binding < b.binding;
+                      });
+
+            nvrhi::BindingLayoutDesc layout_desc;
+            layout_desc.setVisibility(nvrhi::ShaderType::All)
+                .setRegisterSpaceAndDescriptorSet(set_idx)
+                .setBindingOffsets(nvrhi::VulkanBindingOffsets{0, 0, 0, 0});
+
+            for (const auto& item : items) {
+                layout_desc.addItem(item.is_texture
+                                        ? nvrhi::BindingLayoutItem::Texture_SRV(item.binding)
+                                        : nvrhi::BindingLayoutItem::ConstantBuffer(item.binding));
+            }
+
+            nvrhi::BindingLayoutHandle layout = nvrhi_device_->createBindingLayout(layout_desc);
+            if (!layout) {
+                return make_error(ErrorCode::RhiError, "Failed to create NVRHI binding layout.");
+            }
+            nvrhi_desc.addBindingLayout(layout);
+            layout_infos.push_back(InternalPipeline::BindingSetLayoutInfo{
+                .set = set_idx,
+                .layout = std::move(layout),
+                .items = std::move(items),
+            });
+        }
+    }
+
     nvrhi::GraphicsPipelineHandle pipeline =
         nvrhi_device_->createGraphicsPipeline(nvrhi_desc, fb_info);
     if (!pipeline) {
         return make_error(ErrorCode::RhiError, "Failed to create NVRHI graphics pipeline.");
     }
-    return pipelines_.allocate(InternalPipeline{.pipeline = pipeline, .desc = desc});
+    return pipelines_.allocate(InternalPipeline{
+        .pipeline = std::move(pipeline),
+        .binding_layouts = std::move(layout_infos),
+        .desc = desc,
+    });
 }
 
 void RhiDeviceVk::destroy_texture(TextureHandle handle) {

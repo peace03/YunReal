@@ -151,11 +151,11 @@ TEST_CASE("Phase 0 contract stubs behave predictably", "[platform][rhi][asset]")
     REQUIRE((*headless_win)->is_headless());
     REQUIRE((*headless_win)->framebuffer_size().x == 640);
 
-    auto rhi_res = yr::rhi::create_rhi_device({.headless = true});
-    REQUIRE_FALSE(rhi_res.has_value());
-    REQUIRE(rhi_res.error().code == yr::ErrorCode::NotImplemented);
+    auto rhi_res = yr::rhi::create_rhi_device({.headless = true, .enable_validation = true});
+    REQUIRE(rhi_res.has_value());
+    REQUIRE((*rhi_res)->validation_error_count() == 0);
 
     auto gltf_res = yr::asset::load_gltf_scene("samples/01_pbr_gallery/helmet.glb");
     REQUIRE_FALSE(gltf_res.has_value());
-    REQUIRE(gltf_res.error().code == yr::ErrorCode::NotImplemented);
+    REQUIRE(gltf_res.error().code == yr::ErrorCode::NotFound);
 }

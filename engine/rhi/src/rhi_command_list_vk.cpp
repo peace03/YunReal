@@ -13,6 +13,9 @@ void RhiCommandListVk::begin() {
     current_pipeline_ = PipelineHandle{};
     current_graphics_state_ = nvrhi::GraphicsState{};
     active_framebuffers_.clear();
+    active_binding_sets_.clear();
+    bound_uniforms_.clear();
+    bound_textures_.clear();
     vertex_buffer_active_.fill(false);
     index_buffer_ = nvrhi::IndexBufferBinding{};
     pending_timings_.clear();
@@ -120,11 +123,17 @@ void RhiCommandListVk::set_index_buffer(BufferHandle buffer, u64 offset_bytes, b
     }
 }
 
-void RhiCommandListVk::set_uniform_buffer(u32 /*set*/, u32 /*binding*/, BufferHandle /*buffer*/,
-                                          u64 /*offset_bytes*/, u64 /*size_bytes*/) {
+void RhiCommandListVk::set_uniform_buffer(u32 set, u32 binding, BufferHandle buffer,
+                                          u64 offset_bytes, u64 size_bytes) {
+    bound_uniforms_[{set, binding}] = BoundUniform{
+        .buffer = buffer,
+        .offset_bytes = offset_bytes,
+        .size_bytes = size_bytes,
+    };
 }
 
-void RhiCommandListVk::set_texture(u32 /*set*/, u32 /*binding*/, TextureHandle /*texture*/) {
+void RhiCommandListVk::set_texture(u32 set, u32 binding, TextureHandle texture) {
+    bound_textures_[{set, binding}] = texture;
 }
 
 void RhiCommandListVk::draw_indexed(const DrawIndexedDesc& desc) {
@@ -135,6 +144,46 @@ void RhiCommandListVk::draw_indexed(const DrawIndexedDesc& desc) {
         }
     }
     current_graphics_state_.setIndexBuffer(index_buffer_);
+
+    current_graphics_state_.bindings.resize(0);
+    const auto* pipeline = device_.get_pipeline(current_pipeline_);
+    if (pipeline && !pipeline->binding_layouts.empty()) {
+        for (const auto& layout_info : pipeline->binding_layouts) {
+            nvrhi::BindingSetDesc set_desc;
+            for (const auto& item : layout_info.items) {
+                const auto key = std::make_pair(layout_info.set, item.binding);
+                if (item.is_texture) {
+                    auto it = bound_textures_.find(key);
+                    if (it != bound_textures_.end()) {
+                        const auto* tex = device_.get_texture(it->second);
+                        if (tex && tex->texture) {
+                            set_desc.addItem(nvrhi::BindingSetItem::Texture_SRV(item.binding, tex->texture));
+                        }
+                    }
+                } else {
+                    auto it = bound_uniforms_.find(key);
+                    if (it != bound_uniforms_.end()) {
+                        const auto* buf = device_.get_buffer(it->second.buffer);
+                        if (buf && buf->buffer) {
+                            const nvrhi::BufferRange range =
+                                (it->second.size_bytes > 0)
+                                    ? nvrhi::BufferRange(it->second.offset_bytes, it->second.size_bytes)
+                                    : nvrhi::EntireBuffer;
+                            set_desc.addItem(
+                                nvrhi::BindingSetItem::ConstantBuffer(item.binding, buf->buffer, range));
+                        }
+                    }
+                }
+            }
+
+            nvrhi::BindingSetHandle binding_set =
+                device_.nvrhi_device()->createBindingSet(set_desc, layout_info.layout);
+            if (binding_set) {
+                current_graphics_state_.bindings.push_back(binding_set.Get());
+                active_binding_sets_.push_back(std::move(binding_set));
+            }
+        }
+    }
 
     nvrhi_cmd_->setGraphicsState(current_graphics_state_);
 

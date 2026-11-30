@@ -1,3 +1,4 @@
+#include "headless_renderer.hpp"
 #include "yunreal/ai_bridge/image_diff.hpp"
 #include "yunreal/ai_bridge/mcp_server.hpp"
 #include "yunreal/asset/shader_compiler.hpp"
@@ -7,9 +8,11 @@
 #include "yunreal/rhi/rhi_device.hpp"
 
 #include <cstdlib>
+#include <filesystem>
 #include <glaze/glaze.hpp>
 #include <iostream>
 #include <span>
+#include <sstream>
 #include <string>
 #include <string_view>
 
@@ -132,7 +135,7 @@ int handle_render(std::span<std::string_view> args) {
     std::string out_dir;
     yr::u32 width = 640;
     yr::u32 height = 360;
-    std::string aov = "lit";
+    std::string aov_arg = "lit";
 
     for (size_t i = 0; i < args.size(); ++i) {
         if (args[i] == "--scene" && i + 1 < args.size()) {
@@ -144,7 +147,7 @@ int handle_render(std::span<std::string_view> args) {
         } else if (args[i] == "--height" && i + 1 < args.size()) {
             height = static_cast<yr::u32>(std::strtoul(std::string(args[++i]).c_str(), nullptr, 10));
         } else if (args[i] == "--aov" && i + 1 < args.size()) {
-            aov = std::string(args[++i]);
+            aov_arg = std::string(args[++i]);
         }
     }
 
@@ -153,27 +156,54 @@ int handle_render(std::span<std::string_view> args) {
         return 1;
     }
 
-    auto rhi_res = yr::rhi::create_rhi_device(yr::rhi::RhiDeviceDesc{
-        .headless = true,
-    });
-    auto compiler_res = yr::asset::create_slang_compiler();
-
-    if (!rhi_res || !compiler_res) {
-        std::cout << "{\"ok\":false,\"status\":\"stub\",\"scene\":\"" << scene_path
-                  << "\",\"width\":" << width << ",\"height\":" << height << ",\"aov\":\"" << aov
-                  << "\",\"message\":\"RHI or Asset compiler not implemented in Phase 1 stub.\"}\n";
-        return 0;
+    std::vector<std::string> aovs;
+    std::stringstream ss(aov_arg);
+    std::string item;
+    while (std::getline(ss, item, ',')) {
+        if (!item.empty()) {
+            aovs.push_back(item);
+        }
     }
 
-    std::cout << "{\"ok\":true,\"status\":\"ready\",\"scene\":\"" << scene_path
-              << "\",\"out\":\"" << out_dir << "\"}\n";
-    return 0;
+    yr::ai_bridge::AovCaptureRequest req{
+        .scene_path = scene_path,
+        .width = width,
+        .height = height,
+        .aovs = std::move(aovs),
+        .output_dir = out_dir,
+    };
+    yr::ai_bridge::FrameReport report;
+    auto res = yr::cli::render_scene_headless_aovs(req, &report);
+    if (!res) {
+        std::string err_msg;
+        (void)glz::write_json(res.error().message, err_msg);
+        std::cout << "{\"ok\":false,\"error\":" << err_msg << "}\n";
+        return 1;
+    }
+
+    std::string outputs_json;
+    (void)glz::write_json(*res, outputs_json);
+    const auto report_path = (std::filesystem::path(out_dir) / "frame_report.json").string();
+    std::string report_path_json;
+    (void)glz::write_json(report_path, report_path_json);
+    std::cout << "{\"ok\":true,\"validation_errors\":" << report.validation_errors
+              << ",\"total_gpu_ms\":" << report.total_gpu_ms
+              << ",\"outputs\":" << outputs_json
+              << ",\"frame_report\":" << report_path_json << "}\n";
+    return report.validation_errors == 0 ? 0 : 2;
 }
 
 int handle_mcp() {
     yr::ecs::World world;
+    yr::ai_bridge::McpEngineHooks hooks;
+    hooks.capture_aov = [](const yr::ai_bridge::AovCaptureRequest& req) {
+        return yr::cli::render_scene_headless_aovs(req, nullptr);
+    };
+    hooks.profile_frame = [](yr::u32 /*frames*/) -> yr::Result<yr::ai_bridge::FrameReport> {
+        return yr::ai_bridge::FrameReport{};
+    };
     auto registry = yr::ai_bridge::create_mcp_registry();
-    yr::ai_bridge::register_default_tools(*registry, world);
+    yr::ai_bridge::register_default_tools(*registry, world, std::move(hooks));
     yr::ai_bridge::run_mcp_stdio_loop(*registry, std::cin, std::cout);
     return 0;
 }

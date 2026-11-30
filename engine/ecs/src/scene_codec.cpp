@@ -157,6 +157,40 @@ Result<SceneDocument> load_scene_file(World& world,
     return load_scene_json(world, text);
 }
 
+bool is_user_scene_entity(flecs::entity e) {
+    if (!e.is_alive() || !e.is_valid()) return false;
+    if (e.id() == flecs::Wildcard || e.id() == flecs::Any || e.id() == flecs::This) {
+        return false;
+    }
+    if (e.has<EcsComponent>() || e.has(EcsModule) || e.has(EcsPrefab) ||
+        e.has<EcsMember>() || e.has(flecs::Observer) ||
+        e.has(flecs::System) || e.has(flecs::Pipeline)) {
+        return false;
+    }
+    const char* name_cstr = e.name();
+    if (!name_cstr || name_cstr[0] == '\0') return false;
+    const std::string_view name_sv{name_cstr};
+    if (name_sv == "yr" || name_sv == "flecs" || name_sv == "core" ||
+        name_sv == "*" || name_sv == "_" ||
+        name_sv.starts_with("flecs.") || name_sv.starts_with("yr.") ||
+        name_sv.starts_with("$")) {
+        return false;
+    }
+    for (flecs::entity p = e.parent(); p.is_valid(); p = p.parent()) {
+        if (p.has(EcsModule)) {
+            return false;
+        }
+        const char* pn = p.name();
+        if (pn) {
+            const std::string_view psv{pn};
+            if (psv == "flecs" || psv == "yr" || psv == "core") {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 Result<std::string> save_scene_json(const World& world, const SceneSettings& settings) {
     SceneDocument doc{
         .schema = "../../schemas/yun.scene.schema.json",
@@ -166,12 +200,8 @@ Result<std::string> save_scene_json(const World& world, const SceneSettings& set
     };
 
     world.raw().each([&](flecs::entity e) {
-        if (!e.is_alive() || !e.is_valid()) return;
-        if (e.has<EcsComponent>() || e.has(EcsModule) || e.has(EcsPrefab)) return;
-        const char* name_cstr = e.name();
-        if (!name_cstr || name_cstr[0] == '\0') return;
-        std::string_view name_sv{name_cstr};
-        if (name_sv.starts_with("flecs") || name_sv.starts_with("yr.")) return;
+        if (!is_user_scene_entity(e)) return;
+        const std::string_view name_sv{e.name()};
 
         bool has_tr = e.has<Transform>();
         bool has_cam = e.has<Camera>();
@@ -179,10 +209,6 @@ Result<std::string> save_scene_json(const World& world, const SceneSettings& set
         bool has_dir_light = e.has<DirectionalLight>();
         bool has_point_light = e.has<PointLight>();
         bool has_name = e.has<Name>();
-
-        if (!has_tr && !has_cam && !has_mesh && !has_dir_light && !has_point_light && !has_name) {
-            return;
-        }
 
         SceneEntityDesc desc;
         desc.id = std::string(name_sv);
@@ -330,12 +356,8 @@ Result<std::string> inspect_world_json(const World& world, std::string_view quer
     std::vector<SceneEntityDesc> matched;
 
     world.raw().each([&](flecs::entity e) {
-        if (!e.is_alive() || !e.is_valid()) return;
-        if (e.has<EcsComponent>() || e.has(EcsModule) || e.has(EcsPrefab)) return;
-        const char* name_cstr = e.name();
-        if (!name_cstr || name_cstr[0] == '\0') return;
-        std::string_view name_sv{name_cstr};
-        if (name_sv.starts_with("flecs") || name_sv.starts_with("yr.")) return;
+        if (!is_user_scene_entity(e)) return;
+        const std::string_view name_sv{e.name()};
 
         bool has_tr = e.has<Transform>();
         bool has_cam = e.has<Camera>();
@@ -343,10 +365,6 @@ Result<std::string> inspect_world_json(const World& world, std::string_view quer
         bool has_dir_light = e.has<DirectionalLight>();
         bool has_point_light = e.has<PointLight>();
         bool has_name = e.has<Name>();
-
-        if (!has_tr && !has_cam && !has_mesh && !has_dir_light && !has_point_light && !has_name) {
-            return;
-        }
 
         if (!lower_filter.empty()) {
             std::string lower_id = to_lower_copy(name_sv);

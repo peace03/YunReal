@@ -1,4 +1,5 @@
 add_executable(yunreal_cli
+    src/headless_renderer.cpp
     src/main.cpp
 )
 

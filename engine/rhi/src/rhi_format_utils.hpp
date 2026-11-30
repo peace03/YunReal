@@ -16,6 +16,10 @@ namespace yr::rhi {
         return nvrhi::Format::BGRA8_UNORM;
     case Format::BGRA8_SRGB:
         return nvrhi::Format::SBGRA8_UNORM;
+    case Format::RG32_FLOAT:
+        return nvrhi::Format::RG32_FLOAT;
+    case Format::RGB32_FLOAT:
+        return nvrhi::Format::RGB32_FLOAT;
     case Format::RGBA16_FLOAT:
         return nvrhi::Format::RGBA16_FLOAT;
     case Format::RGBA32_FLOAT:
@@ -42,8 +46,11 @@ namespace yr::rhi {
     case Format::D24_UNORM_S8_UINT:
     case Format::RG16_FLOAT:
         return 4;
+    case Format::RG32_FLOAT:
     case Format::RGBA16_FLOAT:
         return 8;
+    case Format::RGB32_FLOAT:
+        return 12;
     case Format::RGBA32_FLOAT:
         return 16;
     case Format::Unknown:
