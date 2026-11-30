@@ -1,0 +1,431 @@
+#include "yunreal/asset/mesh_loader.hpp"
+
+#include <cmath>
+#include <filesystem>
+#include <numbers>
+
+#include <fastgltf/core.hpp>
+#include <fastgltf/glm_element_traits.hpp>
+#include <fastgltf/tools.hpp>
+#include <fastgltf/types.hpp>
+#include <glm/glm.hpp>
+#include <meshoptimizer.h>
+
+namespace yr::asset {
+
+namespace {
+
+glm::vec3 compute_orthogonal_tangent(const glm::vec3& normal) {
+    const glm::vec3 up = (std::abs(normal.y) < 0.999f) ? glm::vec3(0.0f, 1.0f, 0.0f) : glm::vec3(1.0f, 0.0f, 0.0f);
+    glm::vec3 tangent = glm::cross(normal, up);
+    const float len = glm::length(tangent);
+    if (len > 1e-6f) {
+        return tangent / len;
+    }
+    return glm::vec3(1.0f, 0.0f, 0.0f);
+}
+
+std::string extract_texture_path(const fastgltf::Asset& asset,
+                                const std::optional<fastgltf::TextureInfo>& tex_info) {
+    if (!tex_info.has_value() || tex_info->textureIndex >= asset.textures.size()) {
+        return {};
+    }
+    const auto& tex = asset.textures[tex_info->textureIndex];
+    if (!tex.imageIndex.has_value() || *tex.imageIndex >= asset.images.size()) {
+        return {};
+    }
+    const auto& img = asset.images[*tex.imageIndex];
+    if (std::holds_alternative<fastgltf::sources::URI>(img.data)) {
+        return std::string(std::get<fastgltf::sources::URI>(img.data).uri->string());
+    }
+    return img.name;
+}
+
+} // namespace
+
+Result<void> optimize_and_build_meshlets(MeshAsset& mesh) {
+    if (mesh.vertices.empty() || mesh.indices.empty()) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "Cannot optimize mesh: vertices or indices are empty");
+    }
+
+    const size_t index_count = mesh.indices.size();
+    const size_t vertex_count = mesh.vertices.size();
+
+    // 1. Generate vertex remap table
+    std::vector<unsigned int> remap(vertex_count);
+    const size_t total_vertices = meshopt_generateVertexRemap(
+        remap.data(),
+        mesh.indices.data(),
+        index_count,
+        mesh.vertices.data(),
+        vertex_count,
+        sizeof(Vertex));
+
+    // 2. Remap vertex and index buffers
+    std::vector<Vertex> remapped_vertices(total_vertices);
+    std::vector<u32> remapped_indices(index_count);
+
+    meshopt_remapVertexBuffer(
+        remapped_vertices.data(),
+        mesh.vertices.data(),
+        vertex_count,
+        sizeof(Vertex),
+        remap.data());
+
+    meshopt_remapIndexBuffer(
+        remapped_indices.data(),
+        mesh.indices.data(),
+        index_count,
+        remap.data());
+
+    // 3. Optimize vertex cache
+    meshopt_optimizeVertexCache(
+        remapped_indices.data(),
+        remapped_indices.data(),
+        index_count,
+        total_vertices);
+
+    // 4. Optimize overdraw
+    meshopt_optimizeOverdraw(
+        remapped_indices.data(),
+        remapped_indices.data(),
+        index_count,
+        &remapped_vertices[0].position[0],
+        total_vertices,
+        sizeof(Vertex),
+        1.05f);
+
+    // 5. Optimize vertex fetch
+    std::vector<Vertex> fetched_vertices(total_vertices);
+    const size_t unique_vertices = meshopt_optimizeVertexFetch(
+        fetched_vertices.data(),
+        remapped_indices.data(),
+        index_count,
+        remapped_vertices.data(),
+        total_vertices,
+        sizeof(Vertex));
+    fetched_vertices.resize(unique_vertices);
+
+    mesh.vertices = std::move(fetched_vertices);
+    mesh.indices = std::move(remapped_indices);
+
+    // 6. Build meshlets
+    constexpr size_t max_vertices = 64;
+    constexpr size_t max_triangles = 124;
+    constexpr float cone_weight = 0.0f;
+
+    const size_t max_meshlets = meshopt_buildMeshletsBound(index_count, max_vertices, max_triangles);
+    std::vector<meshopt_Meshlet> local_meshlets(max_meshlets);
+    std::vector<unsigned int> meshlet_vertices(max_meshlets * max_vertices);
+    std::vector<unsigned char> meshlet_triangles(max_meshlets * max_triangles * 3);
+
+    const size_t meshlet_count = meshopt_buildMeshlets(
+        local_meshlets.data(),
+        meshlet_vertices.data(),
+        meshlet_triangles.data(),
+        mesh.indices.data(),
+        index_count,
+        &mesh.vertices[0].position[0],
+        mesh.vertices.size(),
+        sizeof(Vertex),
+        max_vertices,
+        max_triangles,
+        cone_weight);
+
+    local_meshlets.resize(meshlet_count);
+    mesh.meshlets.clear();
+    mesh.meshlets.reserve(meshlet_count);
+
+    for (size_t i = 0; i < meshlet_count; ++i) {
+        const auto& m = local_meshlets[i];
+        const meshopt_Bounds bounds = meshopt_computeMeshletBounds(
+            &meshlet_vertices[m.vertex_offset],
+            &meshlet_triangles[m.triangle_offset],
+            m.triangle_count,
+            &mesh.vertices[0].position[0],
+            mesh.vertices.size(),
+            sizeof(Vertex));
+
+        MeshletDesc desc{};
+        desc.vertex_offset = m.vertex_offset;
+        desc.triangle_offset = m.triangle_offset;
+        desc.vertex_count = m.vertex_count;
+        desc.triangle_count = m.triangle_count;
+        desc.bounding_sphere = {bounds.center[0], bounds.center[1], bounds.center[2], bounds.radius};
+        mesh.meshlets.push_back(desc);
+    }
+
+    return {};
+}
+
+MeshAsset create_procedural_cube(f32 size) {
+    MeshAsset mesh;
+    mesh.name = "procedural_cube";
+
+    const f32 h = size * 0.5f;
+
+    struct FaceDef {
+        std::array<f32, 3> normal;
+        std::array<f32, 4> tangent;
+        std::array<std::array<f32, 3>, 4> corners;
+    };
+
+    const std::array<FaceDef, 6> faces = {{
+        // Front (+Z)
+        { {0.0f, 0.0f, 1.0f}, {1.0f, 0.0f, 0.0f, 1.0f},
+          {{{ -h, -h,  h }, {  h, -h,  h }, {  h,  h,  h }, { -h,  h,  h }}} },
+        // Back (-Z)
+        { {0.0f, 0.0f, -1.0f}, {-1.0f, 0.0f, 0.0f, 1.0f},
+          {{{  h, -h, -h }, { -h, -h, -h }, { -h,  h, -h }, {  h,  h, -h }}} },
+        // Top (+Y)
+        { {0.0f, 1.0f, 0.0f}, {1.0f, 0.0f, 0.0f, 1.0f},
+          {{{ -h,  h,  h }, {  h,  h,  h }, {  h,  h, -h }, { -h,  h, -h }}} },
+        // Bottom (-Y)
+        { {0.0f, -1.0f, 0.0f}, {1.0f, 0.0f, 0.0f, 1.0f},
+          {{{ -h, -h, -h }, {  h, -h, -h }, {  h, -h,  h }, { -h, -h,  h }}} },
+        // Right (+X)
+        { {1.0f, 0.0f, 0.0f}, {0.0f, 0.0f, -1.0f, 1.0f},
+          {{{  h, -h,  h }, {  h, -h, -h }, {  h,  h, -h }, {  h,  h,  h }}} },
+        // Left (-X)
+        { {-1.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 1.0f, 1.0f},
+          {{{ -h, -h, -h }, { -h, -h,  h }, { -h,  h,  h }, { -h,  h, -h }}} },
+    }};
+
+    const std::array<std::array<f32, 2>, 4> uvs = {{
+        {0.0f, 0.0f}, {1.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 1.0f}
+    }};
+
+    mesh.vertices.reserve(24);
+    mesh.indices.reserve(36);
+
+    for (const auto& face : faces) {
+        const u32 base = static_cast<u32>(mesh.vertices.size());
+        for (size_t i = 0; i < 4; ++i) {
+            mesh.vertices.push_back(Vertex{
+                .position = face.corners[i],
+                .normal = face.normal,
+                .tangent = face.tangent,
+                .uv0 = uvs[i],
+            });
+        }
+        mesh.indices.push_back(base + 0);
+        mesh.indices.push_back(base + 1);
+        mesh.indices.push_back(base + 2);
+
+        mesh.indices.push_back(base + 0);
+        mesh.indices.push_back(base + 2);
+        mesh.indices.push_back(base + 3);
+    }
+
+    (void)optimize_and_build_meshlets(mesh);
+    return mesh;
+}
+
+MeshAsset create_procedural_uv_sphere(f32 radius, u32 rings, u32 sectors) {
+    MeshAsset mesh;
+    mesh.name = "procedural_uv_sphere";
+
+    if (rings < 3) rings = 3;
+    if (sectors < 3) sectors = 3;
+
+    mesh.vertices.reserve((rings + 1) * (sectors + 1));
+    mesh.indices.reserve(rings * sectors * 6);
+
+    const f32 pi = std::numbers::pi_v<f32>;
+
+    for (u32 r = 0; r <= rings; ++r) {
+        const f32 v = static_cast<f32>(r) / static_cast<f32>(rings);
+        const f32 phi = v * pi;
+        const f32 y = radius * std::cos(phi);
+        const f32 r_xz = radius * std::sin(phi);
+
+        for (u32 s = 0; s <= sectors; ++s) {
+            const f32 u = static_cast<f32>(s) / static_cast<f32>(sectors);
+            const f32 theta = u * 2.0f * pi;
+            const f32 x = r_xz * std::cos(theta);
+            const f32 z = r_xz * std::sin(theta);
+
+            glm::vec3 norm(0.0f, 1.0f, 0.0f);
+            if (radius > 1e-6f) {
+                norm = glm::normalize(glm::vec3(x, y, z));
+            }
+
+            const glm::vec3 tan = compute_orthogonal_tangent(norm);
+
+            mesh.vertices.push_back(Vertex{
+                .position = {x, y, z},
+                .normal = {norm.x, norm.y, norm.z},
+                .tangent = {tan.x, tan.y, tan.z, 1.0f},
+                .uv0 = {u, v},
+            });
+        }
+    }
+
+    for (u32 r = 0; r < rings; ++r) {
+        for (u32 s = 0; s < sectors; ++s) {
+            const u32 cur = r * (sectors + 1) + s;
+            const u32 next = (r + 1) * (sectors + 1) + s;
+
+            mesh.indices.push_back(cur);
+            mesh.indices.push_back(next);
+            mesh.indices.push_back(next + 1);
+
+            mesh.indices.push_back(cur);
+            mesh.indices.push_back(next + 1);
+            mesh.indices.push_back(cur + 1);
+        }
+    }
+
+    (void)optimize_and_build_meshlets(mesh);
+    return mesh;
+}
+
+Result<SceneAsset> load_gltf_scene(const std::string& path) {
+    const std::filesystem::path fs_path(path);
+    if (!std::filesystem::exists(fs_path)) {
+        return make_error(ErrorCode::NotFound, "glTF file not found: " + path);
+    }
+
+    auto data_buffer = fastgltf::GltfDataBuffer::FromPath(fs_path);
+    if (data_buffer.error() != fastgltf::Error::None) {
+        return make_error(ErrorCode::IoError,
+                          "Failed to load glTF data buffer: " + path,
+                          std::string(fastgltf::getErrorMessage(data_buffer.error())));
+    }
+
+    fastgltf::Parser parser;
+    const auto options = fastgltf::Options::LoadExternalBuffers | fastgltf::Options::GenerateMeshIndices;
+    auto expected_asset = parser.loadGltf(data_buffer.get(),
+                                          fs_path.parent_path(),
+                                          options);
+    if (expected_asset.error() != fastgltf::Error::None) {
+        return make_error(ErrorCode::ParseError,
+                          "Failed to parse glTF scene: " + path,
+                          std::string(fastgltf::getErrorMessage(expected_asset.error())));
+    }
+
+    const fastgltf::Asset& gltf_asset = expected_asset.get();
+
+    SceneAsset scene;
+    scene.source_path = path;
+
+    // 1. Parse materials
+    scene.materials.reserve(gltf_asset.materials.size());
+    for (const auto& mat : gltf_asset.materials) {
+        MaterialAsset material;
+        material.name = mat.name;
+        material.base_color_factor = {
+            mat.pbrData.baseColorFactor[0],
+            mat.pbrData.baseColorFactor[1],
+            mat.pbrData.baseColorFactor[2],
+            mat.pbrData.baseColorFactor[3],
+        };
+        material.metallic_factor = mat.pbrData.metallicFactor;
+        material.roughness_factor = mat.pbrData.roughnessFactor;
+
+        material.base_color_texture = extract_texture_path(gltf_asset, mat.pbrData.baseColorTexture);
+        material.metallic_roughness_texture = extract_texture_path(gltf_asset, mat.pbrData.metallicRoughnessTexture);
+        if (mat.normalTexture.has_value()) {
+            material.normal_texture = extract_texture_path(gltf_asset, *mat.normalTexture);
+        }
+        material.emissive_texture = extract_texture_path(gltf_asset, mat.emissiveTexture);
+
+        scene.materials.push_back(std::move(material));
+    }
+
+    // 2. Parse meshes
+    scene.meshes.reserve(gltf_asset.meshes.size());
+    for (const auto& gltf_mesh : gltf_asset.meshes) {
+        MeshAsset mesh;
+        mesh.name = gltf_mesh.name;
+
+        for (const auto& primitive : gltf_mesh.primitives) {
+            const auto pos_it = primitive.findAttribute("POSITION");
+            if (pos_it == primitive.attributes.end()) {
+                continue;
+            }
+
+            const auto& pos_acc = gltf_asset.accessors[pos_it->accessorIndex];
+            const size_t vert_start = mesh.vertices.size();
+            mesh.vertices.resize(vert_start + pos_acc.count);
+
+            fastgltf::iterateAccessorWithIndex<glm::vec3>(
+                gltf_asset,
+                pos_acc,
+                [&](const glm::vec3& p, size_t idx) {
+                    mesh.vertices[vert_start + idx].position = {p.x, p.y, p.z};
+                });
+
+            // Normals
+            const auto norm_it = primitive.findAttribute("NORMAL");
+            if (norm_it != primitive.attributes.end()) {
+                const auto& norm_acc = gltf_asset.accessors[norm_it->accessorIndex];
+                fastgltf::iterateAccessorWithIndex<glm::vec3>(
+                    gltf_asset,
+                    norm_acc,
+                    [&](const glm::vec3& n, size_t idx) {
+                        mesh.vertices[vert_start + idx].normal = {n.x, n.y, n.z};
+                    });
+            } else {
+                for (size_t i = 0; i < pos_acc.count; ++i) {
+                    mesh.vertices[vert_start + i].normal = {0.0f, 1.0f, 0.0f};
+                }
+            }
+
+            // Tangents
+            const auto tan_it = primitive.findAttribute("TANGENT");
+            if (tan_it != primitive.attributes.end()) {
+                const auto& tan_acc = gltf_asset.accessors[tan_it->accessorIndex];
+                fastgltf::iterateAccessorWithIndex<glm::vec4>(
+                    gltf_asset,
+                    tan_acc,
+                    [&](const glm::vec4& t, size_t idx) {
+                        mesh.vertices[vert_start + idx].tangent = {t.x, t.y, t.z, t.w};
+                    });
+            } else {
+                // Orthogonal fallback
+                for (size_t i = 0; i < pos_acc.count; ++i) {
+                    const auto& norm_arr = mesh.vertices[vert_start + i].normal;
+                    const glm::vec3 normal(norm_arr[0], norm_arr[1], norm_arr[2]);
+                    const glm::vec3 tan = compute_orthogonal_tangent(normal);
+                    mesh.vertices[vert_start + i].tangent = {tan.x, tan.y, tan.z, 1.0f};
+                }
+            }
+
+            // UV0
+            const auto uv_it = primitive.findAttribute("TEXCOORD_0");
+            if (uv_it != primitive.attributes.end()) {
+                const auto& uv_acc = gltf_asset.accessors[uv_it->accessorIndex];
+                fastgltf::iterateAccessorWithIndex<glm::vec2>(
+                    gltf_asset,
+                    uv_acc,
+                    [&](const glm::vec2& uv, size_t idx) {
+                        mesh.vertices[vert_start + idx].uv0 = {uv.x, uv.y};
+                    });
+            }
+
+            // Indices
+            if (primitive.indicesAccessor.has_value()) {
+                const auto& ind_acc = gltf_asset.accessors[*primitive.indicesAccessor];
+                const size_t ind_start = mesh.indices.size();
+                mesh.indices.resize(ind_start + ind_acc.count);
+                fastgltf::iterateAccessorWithIndex<u32>(
+                    gltf_asset,
+                    ind_acc,
+                    [&](u32 ind, size_t idx) {
+                        mesh.indices[ind_start + idx] = static_cast<u32>(vert_start + ind);
+                    });
+            }
+        }
+
+        if (!mesh.vertices.empty() && !mesh.indices.empty()) {
+            (void)optimize_and_build_meshlets(mesh);
+        }
+        scene.meshes.push_back(std::move(mesh));
+    }
+
+    return scene;
+}
+
+} // namespace yr::asset

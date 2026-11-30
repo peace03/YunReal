@@ -1,5 +1,7 @@
 add_library(yr_asset STATIC
-    src/asset_stub.cpp
+    src/image_io.cpp
+    src/mesh_loader.cpp
+    src/shader_compiler.cpp
 )
 add_library(yr::asset ALIAS yr_asset)
 
@@ -12,4 +14,9 @@ target_link_libraries(yr_asset
     PUBLIC
         yr::core
         yr_compiler_options
+    PRIVATE
+        Vulkan::Slang
+        fastgltf::fastgltf
+        meshoptimizer
+        stb::stb
 )

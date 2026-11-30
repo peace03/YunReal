@@ -3,8 +3,278 @@
 #include "yunreal/asset/image_io.hpp"
 #include "yunreal/asset/mesh_loader.hpp"
 #include "yunreal/asset/shader_compiler.hpp"
+#include "yunreal/core/types.hpp"
 
-TEST_CASE("Asset Slang Phase 1 test scaffold", "[asset]") {
-    yr::asset::Vertex v{};
-    REQUIRE(v.normal[1] == 1.0f);
+#include <filesystem>
+#include <fstream>
+#include <string>
+
+using namespace yr;
+
+namespace {
+
+std::string find_repo_file(const std::string& rel_path) {
+    std::filesystem::path current = std::filesystem::current_path();
+    for (int i = 0; i < 6; ++i) {
+        if (std::filesystem::exists(current / rel_path)) {
+            return (current / rel_path).lexically_normal().string();
+        }
+        if (current.has_parent_path() && current.parent_path() != current) {
+            current = current.parent_path();
+        } else {
+            break;
+        }
+    }
+    return rel_path;
+}
+
+} // namespace
+
+TEST_CASE("Slang runtime shader compiler", "[asset][slang]") {
+    auto compiler_res = yr::asset::create_slang_compiler();
+    REQUIRE(compiler_res.has_value());
+    auto compiler = std::move(compiler_res.value());
+    REQUIRE(compiler != nullptr);
+
+    const std::string shader_path = find_repo_file("shaders/passes/pbr_forward.slang");
+    REQUIRE(std::filesystem::exists(shader_path));
+
+    SECTION("Compile vs_main to SPIR-V") {
+        yr::asset::ShaderCompileDesc desc{
+            .source_path = shader_path,
+            .entry_point = "vs_main",
+            .target = yr::asset::ShaderTarget::SpirV,
+            .debug_info = true,
+        };
+
+        auto res = compiler->compile(desc);
+        REQUIRE(res.has_value());
+
+        const auto& compiled = res.value();
+        REQUIRE(compiled.bytecode.size() >= 4);
+
+        // Verify SPIR-V magic number 0x07230203 (little-endian bytes: 0x03, 0x02, 0x23, 0x07)
+        REQUIRE(compiled.bytecode[0] == 0x03);
+        REQUIRE(compiled.bytecode[1] == 0x02);
+        REQUIRE(compiled.bytecode[2] == 0x23);
+        REQUIRE(compiled.bytecode[3] == 0x07);
+
+        const u32 magic = *reinterpret_cast<const u32*>(compiled.bytecode.data());
+        REQUIRE(magic == 0x07230203u);
+
+        REQUIRE(!compiled.bindings.empty());
+    }
+
+    SECTION("Compile fs_main to SPIR-V") {
+        yr::asset::ShaderCompileDesc desc{
+            .source_path = shader_path,
+            .entry_point = "fs_main",
+            .target = yr::asset::ShaderTarget::SpirV,
+            .debug_info = true,
+        };
+
+        auto res = compiler->compile(desc);
+        REQUIRE(res.has_value());
+
+        const auto& compiled = res.value();
+        REQUIRE(compiled.bytecode.size() >= 4);
+
+        const u32 magic = *reinterpret_cast<const u32*>(compiled.bytecode.data());
+        REQUIRE(magic == 0x07230203u);
+
+        REQUIRE(!compiled.bindings.empty());
+    }
+
+    SECTION("Shader compilation failure returns CompilationError with diagnostic detail") {
+        const auto temp_bad_shader = std::filesystem::temp_directory_path() / "yr_bad_shader_test.slang";
+        {
+            std::ofstream out(temp_bad_shader);
+            out << "invalid slang syntax $$$ %%% ;;\n";
+        }
+
+        yr::asset::ShaderCompileDesc desc{
+            .source_path = temp_bad_shader.string(),
+            .entry_point = "main",
+            .target = yr::asset::ShaderTarget::SpirV,
+        };
+
+        auto res = compiler->compile(desc);
+        REQUIRE(!res.has_value());
+        CHECK(res.error().code == yr::ErrorCode::CompilationError);
+        CHECK(!res.error().detail.empty());
+
+        std::filesystem::remove(temp_bad_shader);
+    }
+
+    SECTION("Missing shader source returns NotFound") {
+        yr::asset::ShaderCompileDesc desc{
+            .source_path = "non_existent_path_to_shader_file.slang",
+            .entry_point = "main",
+        };
+
+        auto res = compiler->compile(desc);
+        REQUIRE(!res.has_value());
+        CHECK(res.error().code == yr::ErrorCode::NotFound);
+    }
+}
+
+TEST_CASE("Procedural mesh generation and meshoptimizer pipeline", "[asset][mesh]") {
+    SECTION("Procedural cube") {
+        const auto cube = yr::asset::create_procedural_cube(1.0f);
+        REQUIRE(cube.name == "procedural_cube");
+        REQUIRE(cube.vertices.size() > 0);
+        REQUIRE(cube.indices.size() > 0);
+        REQUIRE(!cube.meshlets.empty());
+
+        for (const auto& meshlet : cube.meshlets) {
+            REQUIRE(meshlet.vertex_count > 0);
+            REQUIRE(meshlet.triangle_count > 0);
+            REQUIRE(meshlet.bounding_sphere[3] > 0.0f);
+        }
+    }
+
+    SECTION("Procedural UV sphere") {
+        const auto sphere = yr::asset::create_procedural_uv_sphere(0.5f, 16, 16);
+        REQUIRE(sphere.name == "procedural_uv_sphere");
+        REQUIRE(sphere.vertices.size() > 0);
+        REQUIRE(sphere.indices.size() > 0);
+        REQUIRE(!sphere.meshlets.empty());
+
+        for (const auto& meshlet : sphere.meshlets) {
+            REQUIRE(meshlet.vertex_count > 0);
+            REQUIRE(meshlet.triangle_count > 0);
+            REQUIRE(meshlet.bounding_sphere[3] > 0.0f);
+        }
+    }
+}
+
+TEST_CASE("Image I/O stb pipeline", "[asset][image]") {
+    const auto temp_png = std::filesystem::temp_directory_path() / "yr_test_image_io.png";
+    const auto temp_hdr = std::filesystem::temp_directory_path() / "yr_test_image_io.hdr";
+
+    SECTION("PNG write and load round-trip") {
+        yr::asset::ImageRgba8 original{
+            .width = 4,
+            .height = 4,
+            .pixels = std::vector<u8>(4 * 4 * 4),
+        };
+        for (size_t i = 0; i < original.pixels.size(); ++i) {
+            original.pixels[i] = static_cast<u8>((i * 17) % 256);
+        }
+
+        auto write_res = yr::asset::write_png_rgba8(temp_png.string(), original);
+        REQUIRE(write_res.has_value());
+
+        auto load_res = yr::asset::load_image_rgba8(temp_png.string());
+        REQUIRE(load_res.has_value());
+        REQUIRE(load_res->width == original.width);
+        REQUIRE(load_res->height == original.height);
+        REQUIRE(load_res->pixels == original.pixels);
+
+        std::filesystem::remove(temp_png);
+    }
+
+    SECTION("HDR write") {
+        std::vector<f32> hdr_pixels(2 * 2 * 4, 1.5f);
+        auto write_res = yr::asset::write_hdr_rgba32f(temp_hdr.string(), 2, 2, hdr_pixels);
+        REQUIRE(write_res.has_value());
+        REQUIRE(std::filesystem::exists(temp_hdr));
+
+        std::filesystem::remove(temp_hdr);
+    }
+
+    SECTION("Load missing image returns NotFound") {
+        auto load_res = yr::asset::load_image_rgba8("non_existent_image_12345.png");
+        REQUIRE(!load_res.has_value());
+        CHECK(load_res.error().code == yr::ErrorCode::NotFound);
+    }
+}
+
+TEST_CASE("glTF 2.0 scene loading with fastgltf", "[asset][gltf]") {
+    SECTION("Load minimal valid glTF with base64 buffer") {
+        const std::string minimal_gltf = R"({
+  "asset": { "version": "2.0" },
+  "buffers": [
+    {
+      "byteLength": 44,
+      "uri": "data:application/octet-stream;base64,AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAAAAABAAIAAAA="
+    }
+  ],
+  "bufferViews": [
+    { "buffer": 0, "byteOffset": 0, "byteLength": 36 },
+    { "buffer": 0, "byteOffset": 36, "byteLength": 6 }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "byteOffset": 0,
+      "componentType": 5126,
+      "count": 3,
+      "type": "VEC3",
+      "min": [0.0, 0.0, 0.0],
+      "max": [1.0, 1.0, 0.0]
+    },
+    {
+      "bufferView": 1,
+      "byteOffset": 0,
+      "componentType": 5123,
+      "count": 3,
+      "type": "SCALAR"
+    }
+  ],
+  "materials": [
+    {
+      "name": "test_material",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [1.0, 0.5, 0.25, 1.0],
+        "metallicFactor": 0.8,
+        "roughnessFactor": 0.2
+      }
+    }
+  ],
+  "meshes": [
+    {
+      "name": "triangle_mesh",
+      "primitives": [
+        {
+          "attributes": { "POSITION": 0 },
+          "indices": 1,
+          "material": 0
+        }
+      ]
+    }
+  ]
+})";
+
+        const auto temp_gltf = std::filesystem::temp_directory_path() / "yr_minimal_test.gltf";
+        {
+            std::ofstream out(temp_gltf);
+            out << minimal_gltf;
+        }
+
+        auto scene_res = yr::asset::load_gltf_scene(temp_gltf.string());
+        REQUIRE(scene_res.has_value());
+
+        const auto& scene = scene_res.value();
+        REQUIRE(scene.materials.size() == 1);
+        CHECK(scene.materials[0].name == "test_material");
+        CHECK(scene.materials[0].metallic_factor == 0.8f);
+        CHECK(scene.materials[0].roughness_factor == 0.2f);
+        CHECK(scene.materials[0].base_color_factor[0] == 1.0f);
+        CHECK(scene.materials[0].base_color_factor[1] == 0.5f);
+
+        REQUIRE(scene.meshes.size() == 1);
+        CHECK(scene.meshes[0].name == "triangle_mesh");
+        CHECK(scene.meshes[0].vertices.size() == 3);
+        CHECK(scene.meshes[0].indices.size() == 3);
+        CHECK(!scene.meshes[0].meshlets.empty());
+
+        std::filesystem::remove(temp_gltf);
+    }
+
+    SECTION("Missing glTF file returns NotFound") {
+        auto res = yr::asset::load_gltf_scene("non_existent_file_for_gltf_test.gltf");
+        REQUIRE(!res.has_value());
+        CHECK(res.error().code == yr::ErrorCode::NotFound);
+    }
 }
