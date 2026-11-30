@@ -1,5 +1,6 @@
 add_library(yr_ecs STATIC
-    src/ecs.cpp
+    src/world.cpp
+    src/scene_codec.cpp
 )
 add_library(yr::ecs ALIAS yr_ecs)
 
