@@ -1,0 +1,161 @@
+#include <catch2/catch_test_macros.hpp>
+
+#include "yunreal/ai_bridge/mcp_server.hpp"
+#include "yunreal/asset/mesh_loader.hpp"
+#include "yunreal/core/handle.hpp"
+#include "yunreal/core/jobs.hpp"
+#include "yunreal/core/log.hpp"
+#include "yunreal/core/result.hpp"
+#include "yunreal/ecs/world.hpp"
+#include "yunreal/platform/window.hpp"
+#include "yunreal/rhi/rhi_device.hpp"
+
+#include <atomic>
+#include <glaze/glaze.hpp>
+#include <taskflow/taskflow.hpp>
+
+namespace {
+
+struct TestResourceTag {};
+
+yr::Result<int> divide_checked(int a, int b) {
+    if (b == 0) {
+        return yr::make_error(yr::ErrorCode::InvalidArgument, "Division by zero");
+    }
+    return a / b;
+}
+
+} // namespace
+
+TEST_CASE("Core Result and generational Handle contracts", "[core]") {
+    yr::init_logging("YunRealTests", yr::LogLevel::Info);
+
+    auto ok = divide_checked(12, 3);
+    REQUIRE(ok.has_value());
+    REQUIRE(*ok == 4);
+
+    auto err = divide_checked(12, 0);
+    REQUIRE_FALSE(err.has_value());
+    REQUIRE(err.error().code == yr::ErrorCode::InvalidArgument);
+
+    yr::Handle<TestResourceTag> empty{};
+    REQUIRE_FALSE(empty.is_valid());
+
+    yr::Handle<TestResourceTag> valid{.index = 7, .generation = 2};
+    REQUIRE(valid.is_valid());
+    REQUIRE(valid.index == 7);
+    REQUIRE(valid.generation == 2);
+}
+
+TEST_CASE("JobSystem executes Taskflow DAG cleanly", "[core][jobs]") {
+    yr::JobSystem jobs(2);
+    REQUIRE(jobs.worker_count() == 2);
+
+    tf::Taskflow flow;
+    std::atomic<int> sum{0};
+    auto a = flow.emplace([&] { sum.fetch_add(10); });
+    auto b = flow.emplace([&] { sum.fetch_add(20); });
+    auto c = flow.emplace([&] { sum.fetch_add(5); });
+    a.precede(c);
+    b.precede(c);
+
+    jobs.run_and_wait(flow);
+    REQUIRE(sum.load() == 35);
+    REQUIRE(yr::JobSystem::dump_dot(flow).find("digraph") != std::string::npos);
+}
+
+TEST_CASE("ECS World supports Flecs ChildOf, IsA prefabs, and JSON export", "[ecs]") {
+    yr::ecs::World world;
+
+    auto helmet_prefab = world.create_prefab("DamagedHelmetPrefab");
+    helmet_prefab.set<yr::ecs::Transform>({
+        .position = {0.0f, 1.0f, 0.0f},
+        .rotation_euler_deg = {0.0f, 0.0f, 0.0f},
+        .scale = {1.0f, 1.0f, 1.0f},
+    });
+    helmet_prefab.set<yr::ecs::MeshRenderer>({
+        .mesh = "assets/helmet.glb",
+        .material = "materials/helmet.yun.mat.json",
+        .cast_shadows = true,
+        .visible = true,
+    });
+
+    auto root = world.create_entity("SceneRoot");
+    auto hero = world.instantiate_prefab(helmet_prefab, "HeroHelmet");
+    hero.child_of(root);
+    hero.set<yr::ecs::Transform>({
+        .position = {0.0f, 1.2f, 0.0f},
+        .rotation_euler_deg = {0.0f, 45.0f, 0.0f},
+        .scale = {1.5f, 1.5f, 1.5f},
+    });
+
+    REQUIRE(hero.has<yr::ecs::MeshRenderer>());
+    REQUIRE(hero.parent() == root);
+    const auto& tr = hero.get<yr::ecs::Transform>();
+    REQUIRE(tr.position[1] == 1.2f);
+    REQUIRE(tr.scale[0] == 1.5f);
+
+    world.step(0.016f);
+
+    auto world_json = world.export_world_json();
+    REQUIRE(world_json.has_value());
+    REQUIRE(world_json->find("HeroHelmet") != std::string::npos);
+}
+
+TEST_CASE("Glaze C++23 reflection produces valid JSON and JSON Schemas", "[ecs][ai_bridge][glaze]") {
+    yr::ecs::Transform src{
+        .position = {1.0f, 2.0f, 3.0f},
+        .rotation_euler_deg = {0.0f, 90.0f, 0.0f},
+        .scale = {2.0f, 2.0f, 2.0f},
+    };
+
+    std::string json;
+    REQUIRE_FALSE(glz::write_json(src, json));
+
+    yr::ecs::Transform dst{};
+    REQUIRE_FALSE(glz::read_json(dst, json));
+    REQUIRE(dst.position == src.position);
+    REQUIRE(dst.rotation_euler_deg == src.rotation_euler_deg);
+    REQUIRE(dst.scale == src.scale);
+
+    auto transform_schema = yr::ecs::World::json_schema_for<yr::ecs::Transform>();
+    REQUIRE(transform_schema.has_value());
+    REQUIRE(transform_schema->find("position") != std::string::npos);
+
+    yr::ai_bridge::FrameReport report{
+        .frame_index = 10,
+        .width = 1920,
+        .height = 1080,
+        .total_cpu_ms = 2.1,
+        .total_gpu_ms = 6.4,
+        .vram_used_mb = 512.0,
+        .validation_errors = 0,
+        .passes = {
+            {.pass_name = "gbuffer", .gpu_time_ms = 1.8, .draw_calls = 120, .triangles = 250000},
+            {.pass_name = "lighting", .gpu_time_ms = 3.2, .draw_calls = 1, .triangles = 2},
+        },
+    };
+
+    auto report_json = yr::ai_bridge::frame_report_to_json(report);
+    REQUIRE(report_json.has_value());
+    REQUIRE(report_json->find("\"gbuffer\"") != std::string::npos);
+
+    auto report_schema = yr::ai_bridge::frame_report_schema_json();
+    REQUIRE(report_schema.has_value());
+    REQUIRE(report_schema->find("validation_errors") != std::string::npos);
+}
+
+TEST_CASE("Phase 0 contract stubs behave predictably", "[platform][rhi][asset]") {
+    auto headless_win = yr::platform::create_window({.width = 640, .height = 360, .headless = true});
+    REQUIRE(headless_win.has_value());
+    REQUIRE((*headless_win)->is_headless());
+    REQUIRE((*headless_win)->framebuffer_size().x == 640);
+
+    auto rhi_res = yr::rhi::create_rhi_device({.headless = true});
+    REQUIRE_FALSE(rhi_res.has_value());
+    REQUIRE(rhi_res.error().code == yr::ErrorCode::NotImplemented);
+
+    auto gltf_res = yr::asset::load_gltf_scene("samples/01_pbr_gallery/helmet.glb");
+    REQUIRE_FALSE(gltf_res.has_value());
+    REQUIRE(gltf_res.error().code == yr::ErrorCode::NotImplemented);
+}

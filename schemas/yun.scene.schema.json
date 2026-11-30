@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yunreal.dev/schemas/yun.scene.schema.json",
+  "title": "YunReal Canonical Scene",
+  "type": "object",
+  "required": ["version", "entities"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "type": "string", "const": "1.0" },
+    "settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fixed_dt": { "type": "number", "exclusiveMinimum": 0.0, "default": 0.016666667 },
+        "seed": { "type": "integer", "default": 42 },
+        "render_graph": { "type": "string" },
+        "environment_hdri": { "type": "string" },
+        "gravity": {
+          "type": "array",
+          "items": { "type": "number" },
+          "minItems": 3,
+          "maxItems": 3,
+          "default": [0.0, -9.81, 0.0]
+        }
+      }
+    },
+    "entities": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/EntityDesc" }
+    }
+  },
+  "$defs": {
+    "Vec3": {
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "EntityDesc": {
+      "type": "object",
+      "required": ["id"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string" },
+        "parent": { "type": "string" },
+        "prefab": { "type": "string" },
+        "tags": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "components": { "$ref": "#/$defs/ComponentMap" },
+        "overrides": { "$ref": "#/$defs/ComponentMap" }
+      }
+    },
+    "ComponentMap": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "Transform": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "position": { "$ref": "#/$defs/Vec3" },
+            "rotation_euler_deg": { "$ref": "#/$defs/Vec3" },
+            "scale": { "$ref": "#/$defs/Vec3" }
+          }
+        },
+        "Camera": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "fov_deg": { "type": "number", "exclusiveMinimum": 0.0, "maximum": 179.0 },
+            "near_plane": { "type": "number", "exclusiveMinimum": 0.0 },
+            "far_plane": { "type": "number", "exclusiveMinimum": 0.0 },
+            "primary": { "type": "boolean" }
+          }
+        },
+        "MeshRenderer": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "mesh": { "type": "string" },
+            "material": { "type": "string" },
+            "cast_shadows": { "type": "boolean" },
+            "visible": { "type": "boolean" }
+          }
+        },
+        "DirectionalLight": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "color": { "$ref": "#/$defs/Vec3" },
+            "intensity_lux": { "type": "number", "minimum": 0.0 },
+            "cast_shadows": { "type": "boolean" }
+          }
+        },
+        "PointLight": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "color": { "$ref": "#/$defs/Vec3" },
+            "intensity_lumens": { "type": "number", "minimum": 0.0 },
+            "radius": { "type": "number", "exclusiveMinimum": 0.0 }
+          }
+        },
+        "Script": {
+          "type": "object",
+          "required": ["module"],
+          "additionalProperties": false,
+          "properties": {
+            "module": { "type": "string", "minLength": 1 },
+            "props": { "type": "object" }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yunreal.dev/schemas/yun.rdg.schema.json",
+  "title": "YunReal Declarative Render Graph",
+  "type": "object",
+  "required": ["version", "resources", "passes"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "type": "string", "const": "1.0" },
+    "name": { "type": "string" },
+    "resources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "kind", "format"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "kind": { "type": "string", "enum": ["texture_2d", "texture_3d", "buffer"] },
+          "format": { "type": "string" },
+          "scale": { "type": "number", "exclusiveMinimum": 0.0, "default": 1.0 },
+          "transient": { "type": "boolean", "default": true },
+          "aov": { "type": "string" }
+        }
+      }
+    },
+    "passes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "type", "reads", "writes"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "type": { "type": "string", "enum": ["graphics", "compute", "raytrace", "transfer"] },
+          "shader": { "type": "string" },
+          "enabled": { "type": "boolean", "default": true },
+          "reads": { "type": "array", "items": { "type": "string" } },
+          "writes": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    }
+  }
+}

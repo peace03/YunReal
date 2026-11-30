@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yunreal.dev/schemas/yun.prefab.schema.json",
+  "title": "YunReal Prefab Blueprint",
+  "type": "object",
+  "required": ["version", "root"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "type": "string", "const": "1.0" },
+    "name": { "type": "string" },
+    "base_prefab": { "type": "string" },
+    "root": { "$ref": "yun.scene.schema.json#/$defs/EntityDesc" },
+    "children": {
+      "type": "array",
+      "items": { "$ref": "yun.scene.schema.json#/$defs/EntityDesc" }
+    }
+  }
+}

@@ -1,0 +1,28 @@
+# ADR 0001: Open-Source Library Stack Selection for YunReal
+
+- **Status**: Accepted (Phase 0)
+- **Date**: 2026-12-01
+- **Goal**: Maximize AI readability/editability, C++23 build simplicity, and AAA rendering/simulation capabilities on Windows (MSVC 2026 + RTX 3060 Ti).
+
+## Selection Matrix
+
+| Category | Chosen Library | License | Evaluated Alternatives | Why Chosen for YunReal (AI-Native AAA) |
+| :--- | :--- | :--- | :--- | :--- |
+| **1. ECS** | **Flecs** (v4.x) | MIT | EnTT, Bevy-style custom | Built-in `(Relationship, Target)` pairs (`ChildOf`, `IsA`), runtime reflection, native JSON serialization, declarative query DSL, archetype cache locality, and live Flecs Explorer reduce glue code dramatically. |
+| **2. RHI** | **NVIDIA NVRHI** + **vk-bootstrap** (behind thin `yr_rhi`) | MIT | Raw Vulkan (`volk`+`VMA`), DiligentEngine, WebGPU/wgpu | Eliminates months of fragile raw Vulkan barrier/descriptor boilerplate while retaining native Vulkan 1.4, DX12 Ultimate, Bindless, Mesh Shaders (`dispatchMesh`), Hardware Ray Tracing (`VK_KHR_ray_query`, BLAS/TLAS), automatic state tracking, and clean headless `VkDevice` bootstrap. |
+| **3. JSON / Schema / Reflection** | **Glaze** (C++23) | MIT | `nlohmann/json`, `yyjson` + `reflect-cpp`, `rapidjson` | Zero-macro C++23 aggregate reflection, automatic `glz::write_json_schema<T>()`, RFC 6902 JSON Patch & JSON Pointer, extreme parse speed, and official MSVC C++23 CI support. |
+| **4. Shading Language** | **Slang** | Apache-2.0 w/ LLVM ext | HLSL (DXC), GLSL (glslang) | Modern module/interface/generics syntax, single-source SPIR-V + DXIL compilation, built-in shader reflection API for material schema sync, and runtime hot-reload. |
+| **5. Gameplay Scripting** | **TypeScript** (`tsc` + `esbuild`) + **QuickJS-NG** | MIT | Hermes, V8, Luau, C# (.NET) | Highest LLM code generation reliability (TypeScript static types + `.d.ts`), pure-C CMake embedding (~300 KB), deterministic ref-counting GC (no stop-the-world stalls), ES2023/2024 compliance, and <30ms bytecode hot-reload. |
+| **6. Job System** | **Taskflow** (+ Flecs MT) | MIT | `enkiTS`, `TBB`, `marl` | Expressive C++23 Task Dependency Graph (DAG) API (`precede`) and built-in graph dump/profiling match our frame & asset orchestration model. (`enkiTS` remains an optional leaf pool if micro-loops ever require lower dispatch overhead.) |
+| **7. Windowing & Input** | **SDL3** | zlib | GLFW, Win32 raw | Modern Vulkan surface creation, HiDPI, raw mouse, gamepad/haptics, native file dialogs, and active cross-platform maintenance. |
+| **8. 3D Assets & Geometry** | **fastgltf** + **meshoptimizer** + **libktx / stb / tinyexr** | MIT / Apache-2.0 | Assimp, cgltf, tinygltf | `fastgltf` is fast, modern C++ glTF 2.0 parsing without Assimp's dependency bloat; `meshoptimizer` directly builds Nanite-style meshlets, LODs, and vertex cache optimizations; `libktx` + `tinyexr` cover BC7/ASTC GPU textures and HDR EXR AOV output. |
+| **9. Physics** | **Jolt Physics** | MIT | PhysX 5, Bullet 3 | Industry-proven multicore deterministic rigid body, character controller, and query engine with clean CMake support and no heavy SDK runtime dependencies. |
+| **10. Skeletal Animation** | **ozz-animation** | MIT | Assimp skinning, custom | Renderer-agnostic SIMD job-based skeleton sampling/blending (`SamplingJob`, `BlendingJob`, `LocalToModelJob`) with offline `gltf2ozz` pipeline. |
+| **11. Audio** | **miniaudio** | MIT-0 / Unlicense | FMOD, Wwise, SoLoud | Single-header/pure-C, zero external SDK licensing restrictions, built-in 3D spatialization and node-based DSP graph. |
+| **12. Telemetry / Testing / Visual Diff** | **spdlog** + **Catch2 v3** + **NVIDIA FLIP** + **Dear ImGui / ImGuizmo** (+ optional **Tracy**) | MIT / BSL-1.0 / BSD-3 | fmtlog, doctest, SSIM-only, raw Win32 | `Catch2` gives fast CTest integration; `NVIDIA FLIP` measures human-perceived rendering regression differences (far superior to raw PSNR/MSE for TAA/RT/lighting); `Dear ImGui` (docking) + `ImGuizmo` enable rapid live viewport tooling. |
+| **13. Dependency Manager** | **CPM.cmake** + shared `CPM_SOURCE_CACHE` | MIT | `vcpkg`, Git submodules | Zero global machine lock-in; pinning exact Git tags + local cache (`%LOCALAPPDATA%/YunReal/cpm-cache`) lets multiple Orca Git worktrees configure in seconds offline/cached. |
+
+## Consequences
+
+- Engine modules stay decoupled behind YunReal interfaces (`yr_core`, `yr_ecs`, `yr_rhi`, `yr_asset`, `yr_ai_bridge`) so swapping any backend library affects at most one module.
+- Third-party exceptions stay enabled (`/EHsc`) at the compiler level so `Catch2`, `Glaze`, `Taskflow`, `fastgltf`, and `spdlog` work cleanly, while YunReal public engine APIs return `yr::Result<T>` (`std::expected<T, yr::Error>`) and do not throw.

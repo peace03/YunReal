@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yunreal.dev/schemas/yunreal.project.schema.json",
+  "title": "YunReal Project Manifest",
+  "type": "object",
+  "required": ["version", "name", "entry_scene"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+(\\.[0-9]+)?$" },
+    "name": { "type": "string", "minLength": 1 },
+    "entry_scene": { "type": "string", "minLength": 1 },
+    "asset_roots": {
+      "type": "array",
+      "items": { "type": "string" },
+      "default": ["assets", "shaders", "scripts"]
+    },
+    "default_render_graph": { "type": "string" },
+    "scripting": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sdk_out_dir": { "type": "string", "default": "sdk/ts" },
+        "tsconfig_path": { "type": "string", "default": "tsconfig.json" },
+        "hot_reload": { "type": "boolean", "default": true }
+      }
+    }
+  }
+}

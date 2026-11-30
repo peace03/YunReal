@@ -1,0 +1,55 @@
+#pragma once
+
+#include "yunreal/core/result.hpp"
+#include "yunreal/core/types.hpp"
+
+#include <array>
+#include <string>
+#include <vector>
+
+namespace yr::asset {
+
+struct Vertex {
+    std::array<f32, 3> position{0.0f, 0.0f, 0.0f};
+    std::array<f32, 3> normal{0.0f, 1.0f, 0.0f};
+    std::array<f32, 4> tangent{1.0f, 0.0f, 0.0f, 1.0f};
+    std::array<f32, 2> uv0{0.0f, 0.0f};
+};
+
+struct MeshletDesc {
+    u32 vertex_offset = 0;
+    u32 triangle_offset = 0;
+    u32 vertex_count = 0;
+    u32 triangle_count = 0;
+    std::array<f32, 4> bounding_sphere{0.0f, 0.0f, 0.0f, 0.0f};
+};
+
+struct MeshAsset {
+    std::string name;
+    std::vector<Vertex> vertices;
+    std::vector<u32> indices;
+    std::vector<MeshletDesc> meshlets;
+};
+
+struct MaterialAsset {
+    std::string name;
+    std::string shader = "pbr_standard";
+    std::array<f32, 4> base_color_factor{1.0f, 1.0f, 1.0f, 1.0f};
+    f32 metallic_factor = 1.0f;
+    f32 roughness_factor = 1.0f;
+    std::string base_color_texture;
+    std::string normal_texture;
+    std::string metallic_roughness_texture;
+    std::string emissive_texture;
+};
+
+struct SceneAsset {
+    std::string source_path;
+    std::vector<MeshAsset> meshes;
+    std::vector<MaterialAsset> materials;
+};
+
+/// Loads glTF 2.0 assets via fastgltf + meshoptimizer in Phase 1.
+[[nodiscard]] Result<SceneAsset> load_gltf_scene(const std::string& path);
+
+} // namespace yr::asset

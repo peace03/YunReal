@@ -1,0 +1,45 @@
+# 00. YunReal Architecture Overview
+
+## Mission
+Build an **AI-Native, AAA-Quality Game Engine** where AI coding agents and human engineers share the exact same canonical text representations, schema checks, headless GPU inspection tools, and live runtime feedback loop.
+
+## Six Design Axioms
+1. **Canonical Text Source of Truth**: Scenes (`.yun.scene.json`), prefabs (`.yun.prefab.json`), materials (`.yun.mat.json`), and render graphs (`.yun.rdg.json`) live as schema-validated UTF-8 JSON edited minimally via RFC 6902 JSON Patch. Binary packs (`.yunpak`) are derived distribution artifacts only.
+2. **AI Closed-Loop Runtime**: Headless offscreen Vulkan rendering, multi-AOV capture (`lit`, `albedo`, `normal`, `roughness_metallic`, `depth`, `wireframe`, `meshlet_id`, `overdraw`, `gi_irradiance`, `physics_colliders`), per-pass GPU timestamps, deterministic fixed-step simulation, and NVIDIA FLIP perceptual visual diff are first-class engine features exposed via CLI and MCP.
+3. **Disciplined C++23**: No Unreal Header Tool (UHT), no macro-heavy inheritance trees, no hidden mutable global state. Use `yr::Result<T>` (`std::expected<T, Error>`), generational `yr::Handle<Tag>`, explicit dependency injection, and compact files (<400 lines target).
+4. **Data-Oriented ECS (`Flecs`)**: Flat component arrays, native `ChildOf` hierarchies, `IsA` prefab inheritance, runtime reflection, and JSON round-tripping.
+5. **Modern GPU-Driven Renderer (`yr_rhi` + `yr_render` + Slang)**: `yr_rhi` wraps NVIDIA `NVRHI` + `vk-bootstrap` (Vulkan 1.4 primary, DX12 compatible), compiling Slang shaders into SPIR-V/DXIL with automated parameter reflection and declarative Render Graph barrier/aliasing management.
+6. **Sub-30ms Hot-Reload Scripting (`yr_script`)**: TypeScript compiled via `esbuild` and executed in sandboxed `QuickJS-NG`, backed by auto-generated `@yunreal/sdk` `.d.ts` definitions.
+
+## Strict Unidirectional Module Layering (Layer 4 -> Layer 0)
+
+No lower layer may ever include headers or link libraries from a higher layer.
+
+- **Layer 0 — Foundation**: `yr_core` (Math/GLM, `Result<T>`, `Handle<T>`, `spdlog`, `Taskflow` job system, VFS)
+- **Layer 1 — Core Infrastructure**:
+  - `yr_platform` (SDL3 window/input, file watch, dynamic library loader)
+  - `yr_rhi` (Thin RHI facade over NVRHI + `vk-bootstrap` Vulkan 1.4 headless/windowed)
+  - `yr_ecs` (`Flecs` world facade, core components, Glaze C++23 reflection & JSON schema bridge)
+- **Layer 2 — AAA Subsystems**:
+  - `yr_asset` (Slang compiler + reflection, `fastgltf`, `meshoptimizer`, `libktx`, `tinyexr`)
+  - `yr_render` (Declarative Render Graph `yr_rdg`, Deferred PBR, IBL, CSM/PCSS, GTAO, Sky, Volumetrics, TAA/AgX, Meshlets, RT/GI)
+  - `yr_physics` (Jolt Physics deterministic world & character controller)
+  - `yr_animation` (`ozz-animation` SIMD skeletal sampling & blending)
+  - `yr_audio` (`miniaudio` 3D spatial audio)
+- **Layer 3 — World & Gameplay**:
+  - `yr_scene` (Prefab `IsA` resolution, RFC 6902 JSON Patch engine, live hot-watch)
+  - `yr_script` (`QuickJS-NG` VM, TypeScript/esbuild reloader, `@yunreal/sdk` `.d.ts` generator)
+- **Layer 4 — Runtime, AI Bridge & Apps**:
+  - `yr_ai_bridge` (MCP server, JSON-RPC 2.0, AOV capture, GPU profiler, FLIP/SSIM diff, deterministic stepping)
+  - `yr_runtime` (Fixed/variable main loop connecting Layer 2/3/4)
+  - `yunreal_cli`, `yunreal_player`, `yunreal_editor` (Dear ImGui + ImGuizmo sharing `yr_ai_bridge`)
+
+## Delivery Milestones
+
+| Phase | Milestone | Verification Gate |
+| :--- | :--- | :--- |
+| **Phase 0** | Toolchain, ADR, Docs, Schemas, Layer 0/1/2/4 Contracts | Clean MSVC 2026 + Ninja build, `ctest` 100% pass, Git initialized |
+| **Phase 1** | Foundation Slice (4 parallel Orca workers) | Headless + windowed PBR helmet render with multi-AOV capture, 0 Vulkan validation errors, MCP `scene.inspect` + `render.capture_aov` passing |
+| **Phase 2** | AAA PBR + RDG + TypeScript Scripting | Sponza scene at 60+ FPS on RTX 3060 Ti (Deferred PBR, IBL, CSM, GTAO, Sky, Froxel Volumetrics, TAA, AgX), <30ms TS reload, FLIP/SSIM golden pass |
+| **Phase 3** | Next-Gen UE5-Class Subsystems | Meshlet + Hi-Z + Mesh Shaders, `VK_KHR_ray_query` RT shadows/reflections/GI, Jolt physics + `ozz-animation` + `miniaudio` |
+| **Phase 4** | Collaborative Editor + AI Vertical Slice | ImGui live-sync editor + AI-authored playable 3D demo (`samples/03_vertical_slice`) |

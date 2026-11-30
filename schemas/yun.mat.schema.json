@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yunreal.dev/schemas/yun.mat.schema.json",
+  "title": "YunReal PBR Material",
+  "type": "object",
+  "required": ["version", "shader"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "type": "string", "const": "1.0" },
+    "shader": { "type": "string", "minLength": 1 },
+    "alpha_mode": {
+      "type": "string",
+      "enum": ["opaque", "mask", "blend"],
+      "default": "opaque"
+    },
+    "alpha_cutoff": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.5 },
+    "double_sided": { "type": "boolean", "default": false },
+    "scalars": {
+      "type": "object",
+      "additionalProperties": { "type": "number" }
+    },
+    "vectors": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": { "type": "number" },
+        "minItems": 2,
+        "maxItems": 4
+      }
+    },
+    "textures": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["path", "color_space"],
+        "additionalProperties": false,
+        "properties": {
+          "path": { "type": "string", "minLength": 1 },
+          "color_space": { "type": "string", "enum": ["srgb", "linear"] },
+          "sampler": { "type": "string", "enum": ["linear_wrap", "linear_clamp", "point_clamp"], "default": "linear_wrap" }
+        }
+      }
+    }
+  }
+}

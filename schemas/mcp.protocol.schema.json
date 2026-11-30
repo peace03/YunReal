@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yunreal.dev/schemas/mcp.protocol.schema.json",
+  "title": "YunReal AI Bridge MCP Protocol Contracts",
+  "type": "object",
+  "properties": {
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "scene.load",
+          "scene.inspect",
+          "scene.patch",
+          "render.capture_aov",
+          "render.profile_frame",
+          "render.compare_golden",
+          "shader.recompile",
+          "script.reload",
+          "sim.step"
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "AovKind": {
+      "type": "string",
+      "enum": [
+        "lit",
+        "hdr_lit",
+        "albedo",
+        "normal",
+        "roughness_metallic",
+        "depth",
+        "wireframe",
+        "meshlet_id",
+        "overdraw",
+        "gi_irradiance",
+        "physics_colliders"
+      ]
+    },
+    "CaptureAovRequest": {
+      "type": "object",
+      "required": ["width", "height", "aovs", "output_dir"],
+      "additionalProperties": false,
+      "properties": {
+        "camera_entity": { "type": "string" },
+        "width": { "type": "integer", "minimum": 64, "maximum": 7680 },
+        "height": { "type": "integer", "minimum": 64, "maximum": 4320 },
+        "aovs": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/AovKind" } },
+        "output_dir": { "type": "string", "minLength": 1 },
+        "frames": { "type": "integer", "minimum": 1, "default": 1 }
+      }
+    }
+  }
+}

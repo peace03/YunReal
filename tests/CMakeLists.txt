@@ -1,0 +1,23 @@
+add_executable(yr_phase0_tests
+    unit/test_phase0_contracts.cpp
+)
+
+target_link_libraries(yr_phase0_tests
+    PRIVATE
+        yr::core
+        yr::platform
+        yr::rhi
+        yr::ecs
+        yr::asset
+        yr::ai_bridge
+        Catch2::Catch2WithMain
+        yr_compiler_options
+)
+
+if(DEFINED Catch2_SOURCE_DIR AND EXISTS "${Catch2_SOURCE_DIR}/extras/Catch.cmake")
+    include("${Catch2_SOURCE_DIR}/extras/Catch.cmake")
+    catch_discover_tests(yr_phase0_tests)
+else()
+    include(Catch)
+    catch_discover_tests(yr_phase0_tests)
+endif()

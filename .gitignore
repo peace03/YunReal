@@ -1,0 +1,39 @@
+# Build & IDE outputs
+build/
+out/
+.cache/
+.vs/
+.vscode/
+.idea/
+CMakeUserPresets.json
+
+# Compiler / linker artifacts
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.dll
+*.exe
+*.obj
+*.o
+*.a
+*.so
+*.dylib
+*.spv
+*.dxil
+
+# Dependency & package caches
+.cpm-cache/
+_deps/
+node_modules/
+dist/
+
+# Logs & temporary captures
+*.log
+*.tmp
+temp/
+captures/
+*.exr
+*.png
+!tests/visual_golden/**/*.png
+!docs/**/*.png
