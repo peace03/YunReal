@@ -5,7 +5,9 @@
 #include "yunreal/ecs/world.hpp"
 
 #include <glaze/glaze.hpp>
+#include <limits>
 #include <sstream>
+#include <stdexcept>
 
 namespace {
 
@@ -205,4 +207,81 @@ TEST_CASE("MCP Server: run_mcp_stdio_loop stream processing", "[ai_bridge][mcp][
     REQUIRE(line_count == 2);
     REQUIRE(output.find(R"("id":1)") != std::string::npos);
     REQUIRE(output.find(R"("id":2)") != std::string::npos);
+}
+
+TEST_CASE("MCP JSON-RPC hardening and block SSIM regression tests",
+          "[ai_bridge][mcp][diff][regression]") {
+    SECTION("Notifications without id produce empty response and wrong version/batch return -32600") {
+        yr::ecs::World world;
+        auto reg = yr::ai_bridge::create_mcp_registry();
+        yr::ai_bridge::register_default_tools(*reg, world);
+
+        const std::string notif_init = R"({"jsonrpc":"2.0","method":"notifications/initialized"})";
+        REQUIRE(yr::ai_bridge::handle_json_rpc_message(*reg, notif_init).empty());
+
+        const std::string notif_unknown = R"({"jsonrpc":"2.0","method":"custom/notify"})";
+        REQUIRE(yr::ai_bridge::handle_json_rpc_message(*reg, notif_unknown).empty());
+
+        const std::string bad_ver = R"({"jsonrpc":"1.0","id":9,"method":"ping"})";
+        REQUIRE(yr::ai_bridge::handle_json_rpc_message(*reg, bad_ver).find("-32600") !=
+                std::string::npos);
+
+        const std::string batch_req = R"([{"jsonrpc":"2.0","id":1,"method":"ping"}])";
+        REQUIRE(yr::ai_bridge::handle_json_rpc_message(*reg, batch_req).find("-32600") !=
+                std::string::npos);
+
+        const std::string ping_req = R"({"jsonrpc":"2.0","id":10,"method":"ping"})";
+        const std::string ping_resp = yr::ai_bridge::handle_json_rpc_message(*reg, ping_req);
+        REQUIRE(ping_resp.find(R"("id":10)") != std::string::npos);
+        REQUIRE(ping_resp.find(R"("result":{})") != std::string::npos);
+    }
+
+    SECTION("Unknown tool call returns -32602 and throwing handler is safely caught") {
+        yr::ecs::World world;
+        auto reg = yr::ai_bridge::create_mcp_registry();
+        yr::ai_bridge::register_default_tools(*reg, world);
+        reg->register_tool(
+            yr::ai_bridge::McpToolInfo{.name = "test.throw", .description = "Throws"},
+            [](std::string_view) -> yr::Result<std::string> {
+                throw std::runtime_error("boom");
+            });
+
+        const std::string unknown_tool =
+            R"({"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"no.such.tool","arguments":{}}})";
+        const std::string unknown_resp = yr::ai_bridge::handle_json_rpc_message(*reg, unknown_tool);
+        REQUIRE(unknown_resp.find("-32602") != std::string::npos);
+
+        auto direct_res = reg->invoke("test.throw", "{}");
+        REQUIRE_FALSE(direct_res.has_value());
+        REQUIRE(direct_res.error().code == yr::ErrorCode::Unknown);
+
+        const std::string throw_req =
+            R"({"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"test.throw","arguments":{}}})";
+        const std::string throw_resp = yr::ai_bridge::handle_json_rpc_message(*reg, throw_req);
+        REQUIRE(throw_resp.find(R"("isError":true)") != std::string::npos);
+        REQUIRE(throw_resp.find("boom") != std::string::npos);
+    }
+
+    SECTION("Image Diff validates ssim_threshold and detects local 8x8 block corruption") {
+        const auto golden = make_test_pattern(64, 64);
+        REQUIRE_FALSE(yr::ai_bridge::compare_images_rgba8(golden, golden, -0.1).has_value());
+        REQUIRE_FALSE(yr::ai_bridge::compare_images_rgba8(golden, golden, 1.5).has_value());
+        REQUIRE_FALSE(yr::ai_bridge::compare_images_rgba8(
+                          golden, golden, std::numeric_limits<double>::quiet_NaN())
+                          .has_value());
+
+        auto modified = golden;
+        for (yr::u32 y = 16; y < 24; ++y) {
+            for (yr::u32 x = 16; x < 24; ++x) {
+                const size_t idx = (static_cast<size_t>(y) * 64 + x) * 4;
+                modified.pixels[idx + 0] = static_cast<yr::u8>(255 - modified.pixels[idx + 0]);
+                modified.pixels[idx + 1] = static_cast<yr::u8>(255 - modified.pixels[idx + 1]);
+                modified.pixels[idx + 2] = static_cast<yr::u8>(255 - modified.pixels[idx + 2]);
+            }
+        }
+        auto diff_res = yr::ai_bridge::compare_images_rgba8(modified, golden, 0.99);
+        REQUIRE(diff_res.has_value());
+        REQUIRE_FALSE(diff_res->passed);
+        REQUIRE(diff_res->ssim < 0.99);
+    }
 }

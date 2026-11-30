@@ -2,6 +2,9 @@
 
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
+#include <algorithm>
+#include <string>
+#include <utility>
 
 namespace yr::platform {
 
@@ -47,10 +50,42 @@ private:
     bool should_close_ = false;
 };
 
+struct SdlVideoGuard {
+    bool active = false;
+
+    SdlVideoGuard() = default;
+    explicit SdlVideoGuard(bool initialized) noexcept : active(initialized) {}
+
+    ~SdlVideoGuard() {
+        if (active) {
+            SDL_QuitSubSystem(SDL_INIT_VIDEO);
+            active = false;
+        }
+    }
+
+    SdlVideoGuard(const SdlVideoGuard&) = delete;
+    SdlVideoGuard& operator=(const SdlVideoGuard&) = delete;
+
+    SdlVideoGuard(SdlVideoGuard&& other) noexcept
+        : active(std::exchange(other.active, false)) {}
+
+    SdlVideoGuard& operator=(SdlVideoGuard&& other) noexcept {
+        if (this != &other) {
+            if (active) {
+                SDL_QuitSubSystem(SDL_INIT_VIDEO);
+            }
+            active = std::exchange(other.active, false);
+        }
+        return *this;
+    }
+};
+
 class Sdl3Window final : public IWindow {
 public:
-    explicit Sdl3Window(SDL_Window* window, WindowDesc desc)
-        : window_(window), desc_(std::move(desc)) {
+    explicit Sdl3Window(SDL_Window* window, WindowDesc desc, SdlVideoGuard video_guard)
+        : video_guard_(std::move(video_guard)),
+          window_(window),
+          desc_(std::move(desc)) {
     }
 
     ~Sdl3Window() override {
@@ -71,8 +106,10 @@ public:
         }
         int w = 0;
         int h = 0;
-        SDL_GetWindowSizeInPixels(window_, &w, &h);
-        return {static_cast<u32>(w), static_cast<u32>(h)};
+        if (!SDL_GetWindowSizeInPixels(window_, &w, &h)) {
+            return {desc_.width, desc_.height};
+        }
+        return {static_cast<u32>(std::max(0, w)), static_cast<u32>(std::max(0, h))};
     }
 
     [[nodiscard]] bool is_headless() const noexcept override {
@@ -85,6 +122,7 @@ public:
 
     void poll_events(std::vector<Event>& out_events) override {
         out_events.clear();
+        const SDL_WindowID my_window_id = window_ ? SDL_GetWindowID(window_) : 0;
         SDL_Event ev;
         while (SDL_PollEvent(&ev)) {
             switch (ev.type) {
@@ -92,48 +130,66 @@ public:
                 should_close_ = true;
                 out_events.push_back(Event{.type = EventType::Quit});
                 break;
+            case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+                if (ev.window.windowID == my_window_id) {
+                    should_close_ = true;
+                    out_events.push_back(Event{.type = EventType::Quit});
+                }
+                break;
             case SDL_EVENT_WINDOW_RESIZED:
             case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
-                out_events.push_back(Event{
-                    .type = EventType::Resize,
-                    .width = static_cast<u32>(ev.window.data1),
-                    .height = static_cast<u32>(ev.window.data2),
-                });
+                if (ev.window.windowID == my_window_id) {
+                    out_events.push_back(Event{
+                        .type = EventType::Resize,
+                        .width = static_cast<u32>(std::max(0, ev.window.data1)),
+                        .height = static_cast<u32>(std::max(0, ev.window.data2)),
+                    });
+                }
                 break;
             case SDL_EVENT_KEY_DOWN:
-                out_events.push_back(Event{
-                    .type = EventType::KeyDown,
-                    .key_code = static_cast<i32>(ev.key.key),
-                });
+                if (ev.key.windowID == 0 || ev.key.windowID == my_window_id) {
+                    out_events.push_back(Event{
+                        .type = EventType::KeyDown,
+                        .key_code = static_cast<i32>(ev.key.key),
+                    });
+                }
                 break;
             case SDL_EVENT_KEY_UP:
-                out_events.push_back(Event{
-                    .type = EventType::KeyUp,
-                    .key_code = static_cast<i32>(ev.key.key),
-                });
+                if (ev.key.windowID == 0 || ev.key.windowID == my_window_id) {
+                    out_events.push_back(Event{
+                        .type = EventType::KeyUp,
+                        .key_code = static_cast<i32>(ev.key.key),
+                    });
+                }
                 break;
             case SDL_EVENT_MOUSE_MOTION:
-                out_events.push_back(Event{
-                    .type = EventType::MouseMove,
-                    .mouse_x = ev.motion.x,
-                    .mouse_y = ev.motion.y,
-                });
+                if (ev.motion.windowID == 0 || ev.motion.windowID == my_window_id) {
+                    out_events.push_back(Event{
+                        .type = EventType::MouseMove,
+                        .mouse_x = ev.motion.x,
+                        .mouse_y = ev.motion.y,
+                    });
+                }
                 break;
             case SDL_EVENT_MOUSE_BUTTON_DOWN:
-                out_events.push_back(Event{
-                    .type = EventType::MouseButtonDown,
-                    .key_code = static_cast<i32>(ev.button.button),
-                    .mouse_x = ev.button.x,
-                    .mouse_y = ev.button.y,
-                });
+                if (ev.button.windowID == 0 || ev.button.windowID == my_window_id) {
+                    out_events.push_back(Event{
+                        .type = EventType::MouseButtonDown,
+                        .key_code = static_cast<i32>(ev.button.button),
+                        .mouse_x = ev.button.x,
+                        .mouse_y = ev.button.y,
+                    });
+                }
                 break;
             case SDL_EVENT_MOUSE_BUTTON_UP:
-                out_events.push_back(Event{
-                    .type = EventType::MouseButtonUp,
-                    .key_code = static_cast<i32>(ev.button.button),
-                    .mouse_x = ev.button.x,
-                    .mouse_y = ev.button.y,
-                });
+                if (ev.button.windowID == 0 || ev.button.windowID == my_window_id) {
+                    out_events.push_back(Event{
+                        .type = EventType::MouseButtonUp,
+                        .key_code = static_cast<i32>(ev.button.button),
+                        .mouse_x = ev.button.x,
+                        .mouse_y = ev.button.y,
+                    });
+                }
                 break;
             default:
                 break;
@@ -175,6 +231,8 @@ public:
     }
 
 private:
+    // Declared before window_ so video_guard_ outlives SDL_DestroyWindow in ~Sdl3Window.
+    SdlVideoGuard video_guard_;
     SDL_Window* window_ = nullptr;
     WindowDesc desc_;
     bool should_close_ = false;
@@ -190,6 +248,7 @@ Result<std::unique_ptr<IWindow>> create_window(const WindowDesc& desc) {
     if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
         return make_error(ErrorCode::IoError, SDL_GetError());
     }
+    SdlVideoGuard video_guard(true);
 
     SDL_WindowFlags flags = SDL_WINDOW_VULKAN;
     if (desc.resizable) {
@@ -205,10 +264,11 @@ Result<std::unique_ptr<IWindow>> create_window(const WindowDesc& desc) {
         static_cast<int>(desc.height),
         flags);
     if (!window) {
-        return make_error(ErrorCode::IoError, SDL_GetError());
+        const std::string err = SDL_GetError();
+        return make_error(ErrorCode::IoError, err);
     }
 
-    return std::make_unique<Sdl3Window>(window, desc);
+    return std::make_unique<Sdl3Window>(window, desc, std::move(video_guard));
 }
 
 } // namespace yr::platform

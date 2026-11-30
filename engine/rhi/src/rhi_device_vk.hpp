@@ -5,7 +5,28 @@
 #include "rhi_resource_pool.hpp"
 
 #include <nvrhi/nvrhi.h>
+#include <nvrhi/vulkan.h>
 #include <VkBootstrap.h>
+
+// Vulkan Win32 headers pull in Windows GDI macros (e.g., DeviceCapabilities -> DeviceCapabilitiesA).
+#ifdef DeviceCapabilities
+#undef DeviceCapabilities
+#endif
+#ifdef MemoryBarrier
+#undef MemoryBarrier
+#endif
+#ifdef CreateWindow
+#undef CreateWindow
+#endif
+#ifdef ERROR
+#undef ERROR
+#endif
+#ifdef near
+#undef near
+#endif
+#ifdef far
+#undef far
+#endif
 
 #include <atomic>
 #include <memory>
@@ -16,6 +37,7 @@ namespace yr::rhi {
 struct InternalTexture {
     nvrhi::TextureHandle texture;
     TextureDesc desc;
+    nvrhi::ResourceStates initial_state = nvrhi::ResourceStates::Common;
 };
 
 struct InternalBuffer {
@@ -103,6 +125,10 @@ public:
         return nvrhi_device_.Get();
     }
 
+    [[nodiscard]] u64 min_ubo_offset_alignment() const noexcept {
+        return min_ubo_offset_alignment_;
+    }
+
     [[nodiscard]] const InternalTexture* get_texture(TextureHandle handle) const noexcept {
         return textures_.get(handle);
     }
@@ -153,18 +179,42 @@ private:
         RhiDeviceVk& device_;
     };
 
+    [[nodiscard]] bool wait_idle_checked();
+    [[nodiscard]] Result<void> create_swapchain_resources();
+    void destroy_swapchain_resources();
+
     RhiDeviceDesc desc_;
     DeviceCapabilities caps_{};
+    u64 min_ubo_offset_alignment_ = 256;
     std::atomic<u32> validation_error_count_{0};
 
     vkb::Instance vkb_instance_{};
+    VkPhysicalDevice vk_physical_device_ = VK_NULL_HANDLE;
     vkb::Device vkb_device_{};
+    VkQueue graphics_queue_ = VK_NULL_HANDLE;
+    u32 graphics_queue_index_ = 0;
+    VkQueue present_queue_ = VK_NULL_HANDLE;
+    u32 present_queue_index_ = 0;
     VkSurfaceKHR vk_surface_ = VK_NULL_HANDLE;
     vkb::Swapchain vkb_swapchain_{};
     std::vector<TextureHandle> swapchain_textures_;
+
+    struct SwapchainAcquireSync {
+        VkSemaphore semaphore = VK_NULL_HANDLE;
+        u64 submission_id = 0;
+    };
+    std::vector<SwapchainAcquireSync> acquire_semaphores_;
+    std::vector<VkSemaphore> render_finished_semaphores_;
+    nvrhi::CommandListHandle swapchain_present_cmd_;
+    u64 last_graphics_submission_id_ = 0;
     u32 current_swapchain_index_ = 0;
+    u32 acquire_sync_cursor_ = 0;
+    u32 last_acquire_sync_index_ = 0;
+    bool swapchain_frame_active_ = false;
+    bool swapchain_suboptimal_ = false;
 
     std::unique_ptr<NvrhiMessageCallback> message_callback_;
+    nvrhi::vulkan::DeviceHandle vk_nvrhi_device_;
     nvrhi::DeviceHandle nvrhi_device_;
 
     ResourcePool<TextureTag, InternalTexture> textures_;

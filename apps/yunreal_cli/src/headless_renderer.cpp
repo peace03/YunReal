@@ -11,12 +11,15 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <glaze/glaze.hpp>
 #include <glm/gtc/matrix_transform.hpp>
+#include <optional>
 #include <string>
+#include <system_error>
 #include <unordered_map>
 #include <vector>
 
@@ -39,15 +42,18 @@ struct alignas(16) FrameConstants {
     yr::Vec3 sun_color{3.0f, 2.88f, 2.7f};
     yr::u32 aov_mode = 0;
 };
+static_assert(sizeof(FrameConstants) == 112);
 
 struct alignas(16) MaterialConstants {
     yr::Mat4 model{1.0f};
+    yr::Mat4 normal_matrix{1.0f};
     yr::Vec4 base_color{0.8f, 0.8f, 0.8f, 1.0f};
     yr::f32 metallic = 0.0f;
     yr::f32 roughness = 0.5f;
     yr::f32 pad0 = 0.0f;
     yr::f32 pad1 = 0.0f;
 };
+static_assert(sizeof(MaterialConstants) == 160);
 
 struct RenderObject {
     yr::Mat4 model{1.0f};
@@ -57,6 +63,16 @@ struct RenderObject {
     yr::rhi::BufferHandle ib{};
     yr::rhi::BufferHandle ubo{};
 };
+
+[[nodiscard]] std::filesystem::path path_from_utf8(std::string_view utf8) {
+    return std::filesystem::path(
+        std::u8string_view(reinterpret_cast<const char8_t*>(utf8.data()), utf8.size()));
+}
+
+[[nodiscard]] std::string path_to_utf8(const std::filesystem::path& path) {
+    const std::u8string u8 = path.u8string();
+    return std::string(reinterpret_cast<const char*>(u8.data()), u8.size());
+}
 
 yr::Mat4 make_euler_yxz_matrix(const std::array<yr::f32, 3>& euler_deg) {
     yr::Mat4 r(1.0f);
@@ -75,14 +91,28 @@ yr::Mat4 make_transform_matrix(const yr::ecs::Transform& tr) {
     return t * r * s;
 }
 
-std::string find_repo_file(const std::string& rel_path) {
-    if (std::filesystem::exists(rel_path)) {
-        return std::filesystem::path(rel_path).lexically_normal().string();
+yr::Mat4 compute_normal_matrix(const yr::Mat4& model) {
+    const glm::mat3 upper(model);
+    const float det = glm::determinant(upper);
+    if (!std::isfinite(det) || std::abs(det) <= 1e-6f) {
+        return yr::Mat4(1.0f);
     }
-    auto cur = std::filesystem::current_path();
+    return yr::Mat4(glm::transpose(glm::inverse(upper)));
+}
+
+std::string find_repo_file(const std::string& rel_path) {
+    const std::filesystem::path rel_fs = path_from_utf8(rel_path);
+    std::error_code ec;
+    if (std::filesystem::exists(rel_fs, ec) && !ec) {
+        return path_to_utf8(rel_fs.lexically_normal());
+    }
+    auto cur = std::filesystem::current_path(ec);
+    if (ec) {
+        return rel_path;
+    }
     for (int i = 0; i < 6; ++i) {
-        if (std::filesystem::exists(cur / rel_path)) {
-            return (cur / rel_path).lexically_normal().string();
+        if (std::filesystem::exists(cur / rel_fs, ec) && !ec) {
+            return path_to_utf8((cur / rel_fs).lexically_normal());
         }
         if (cur.has_parent_path() && cur.parent_path() != cur) {
             cur = cur.parent_path();
@@ -99,11 +129,15 @@ void load_material_file(const std::filesystem::path& scene_dir,
     if (mat_rel_path.empty()) {
         return;
     }
-    std::filesystem::path mat_path(mat_rel_path);
+    std::filesystem::path mat_path = path_from_utf8(mat_rel_path);
     if (mat_path.is_relative()) {
         mat_path = scene_dir / mat_path;
     }
-    std::ifstream ifs(mat_path);
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(mat_path, ec) || ec) {
+        return;
+    }
+    std::ifstream ifs(mat_path, std::ios::in | std::ios::binary);
     if (!ifs) {
         return;
     }
@@ -127,7 +161,10 @@ void load_material_file(const std::filesystem::path& scene_dir,
     }
 }
 
-yr::u32 aov_name_to_mode(const std::string& name) {
+std::optional<yr::u32> aov_name_to_mode(const std::string& name) {
+    if (name == "lit") {
+        return 0;
+    }
     if (name == "albedo") {
         return 1;
     }
@@ -143,7 +180,7 @@ yr::u32 aov_name_to_mode(const std::string& name) {
     if (name == "wireframe") {
         return 5;
     }
-    return 0;
+    return std::nullopt;
 }
 
 template <typename T>
@@ -161,17 +198,34 @@ yr::Result<std::vector<std::string>> render_scene_headless_aovs(
     if (req.scene_path.empty() || req.output_dir.empty()) {
         return make_error(ErrorCode::InvalidArgument, "scene_path and output_dir are required.");
     }
+
+    std::vector<std::string> aovs = req.aovs;
+    if (aovs.empty()) {
+        aovs = {"lit"};
+    }
+    std::vector<u32> aov_modes;
+    aov_modes.reserve(aovs.size());
+    for (const auto& aov_name : aovs) {
+        const auto mode = aov_name_to_mode(aov_name);
+        if (!mode.has_value()) {
+            return make_error(ErrorCode::InvalidArgument,
+                              "Unsupported AOV name: " + aov_name);
+        }
+        aov_modes.push_back(*mode);
+    }
+
     const u32 width = (std::max)(req.width, 64u);
     const u32 height = (std::max)(req.height, 64u);
     const auto cpu_start = std::chrono::steady_clock::now();
 
     ecs::World world;
-    auto scene_res = ecs::load_scene_file(world, req.scene_path);
+    const std::filesystem::path scene_fs_path = path_from_utf8(req.scene_path);
+    auto scene_res = ecs::load_scene_file(world, scene_fs_path);
     if (!scene_res) {
         return std::unexpected(scene_res.error());
     }
 
-    const std::filesystem::path scene_dir = std::filesystem::path(req.scene_path).parent_path();
+    const std::filesystem::path scene_dir = scene_fs_path.parent_path();
 
     ecs::Transform cam_tr{.position = {0.0f, 1.2f, 4.5f}};
     ecs::Camera cam_cfg{};
@@ -206,7 +260,10 @@ yr::Result<std::vector<std::string>> render_scene_headless_aovs(
         } else if (mr.mesh == "procedural://uv_sphere" || mr.mesh.empty()) {
             obj.mesh = asset::create_procedural_uv_sphere(0.55f, 32, 48);
         } else {
-            auto gltf = asset::load_gltf_scene((scene_dir / mr.mesh).string());
+            const std::filesystem::path mesh_path = path_from_utf8(mr.mesh);
+            const std::filesystem::path full_mesh_path =
+                mesh_path.is_relative() ? (scene_dir / mesh_path) : mesh_path;
+            auto gltf = asset::load_gltf_scene(path_to_utf8(full_mesh_path));
             if (gltf && !gltf->meshes.empty()) {
                 obj.mesh = std::move(gltf->meshes.front());
             } else {
@@ -214,9 +271,19 @@ yr::Result<std::vector<std::string>> render_scene_headless_aovs(
             }
         }
         obj.material.model = obj.model;
+        obj.material.normal_matrix = compute_normal_matrix(obj.model);
         load_material_file(scene_dir, mr.material, obj.material);
         objects.push_back(std::move(obj));
     });
+
+    const std::filesystem::path out_dir_path = path_from_utf8(req.output_dir);
+    std::error_code dir_ec;
+    std::filesystem::create_directories(out_dir_path, dir_ec);
+    if (dir_ec) {
+        return make_error(ErrorCode::IoError,
+                          "Failed to create output directory: " + req.output_dir,
+                          dir_ec.message());
+    }
 
     auto rhi_res = rhi::create_rhi_device({
         .backend = rhi::BackendKind::Vulkan,
@@ -368,24 +435,19 @@ yr::Result<std::vector<std::string>> render_scene_headless_aovs(
     const Vec3 cam_fwd = glm::normalize(Vec3(cam_rot * Vec4(0.0f, 0.0f, -1.0f, 0.0f)));
     const Vec3 cam_up = glm::normalize(Vec3(cam_rot * Vec4(0.0f, 1.0f, 0.0f, 0.0f)));
     const Mat4 view = glm::lookAtRH(cam_pos, cam_pos + cam_fwd, cam_up);
-    Mat4 proj = glm::perspectiveRH_ZO(
+    // NVRHI's Vulkan backend already applies VKViewportWithDXCoords; do not pre-flip Y in proj.
+    const Mat4 proj = glm::perspectiveRH_ZO(
         glm::radians(cam_cfg.fov_deg),
         static_cast<f32>(width) / static_cast<f32>(height),
         cam_cfg.near_plane,
         cam_cfg.far_plane);
-    proj[1][1] *= -1.0f;
 
-    std::vector<std::string> aovs = req.aovs;
-    if (aovs.empty()) {
-        aovs = {"lit"};
-    }
-
-    std::filesystem::create_directories(req.output_dir);
     std::vector<std::string> written_paths;
     std::vector<ai_bridge::PassTimingReport> pass_reports;
 
-    for (const auto& aov_name : aovs) {
-        const u32 mode = aov_name_to_mode(aov_name);
+    for (size_t aov_idx = 0; aov_idx < aovs.size(); ++aov_idx) {
+        const std::string& aov_name = aovs[aov_idx];
+        const u32 mode = aov_modes[aov_idx];
         FrameConstants frame_const{
             .view_proj = proj * view,
             .camera_pos = cam_pos,
@@ -439,8 +501,10 @@ yr::Result<std::vector<std::string>> render_scene_headless_aovs(
             return std::unexpected(pixels_res.error());
         }
 
-        const auto out_png = (std::filesystem::path(req.output_dir) / (aov_name + ".png")).string();
-        if (auto r = asset::write_png_rgba8(out_png, {.width = width, .height = height, .pixels = std::move(*pixels_res)}); !r) {
+        const std::string out_png = path_to_utf8(out_dir_path / (aov_name + ".png"));
+        if (auto r = asset::write_png_rgba8(
+                out_png, {.width = width, .height = height, .pixels = std::move(*pixels_res)});
+            !r) {
             return std::unexpected(r.error());
         }
         written_paths.push_back(out_png);
@@ -470,10 +534,24 @@ yr::Result<std::vector<std::string>> render_scene_headless_aovs(
         report.total_gpu_ms += p.gpu_time_ms;
     }
 
-    if (auto report_json = ai_bridge::frame_report_to_json(report); report_json) {
-        std::ofstream ofs(std::filesystem::path(req.output_dir) / "frame_report.json");
-        ofs << *report_json << '\n';
+    auto report_json = ai_bridge::frame_report_to_json(report);
+    if (!report_json) {
+        return std::unexpected(report_json.error());
     }
+    const std::filesystem::path report_path = out_dir_path / "frame_report.json";
+    std::ofstream ofs(report_path, std::ios::out | std::ios::trunc | std::ios::binary);
+    if (!ofs.is_open()) {
+        return make_error(ErrorCode::IoError,
+                          "Failed to open frame_report.json for writing: " +
+                              path_to_utf8(report_path));
+    }
+    ofs << *report_json << '\n';
+    if (!ofs) {
+        return make_error(ErrorCode::IoError,
+                          "Failed while writing frame_report.json: " +
+                              path_to_utf8(report_path));
+    }
+
     if (out_report) {
         *out_report = std::move(report);
     }

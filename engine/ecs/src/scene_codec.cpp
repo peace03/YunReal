@@ -2,9 +2,11 @@
 
 #include <algorithm>
 #include <cctype>
+#include <exception>
 #include <fstream>
 #include <glaze/glaze.hpp>
 #include <glaze/json/patch.hpp>
+#include <system_error>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -39,122 +41,271 @@ std::string to_lower_copy(std::string_view sv) {
     return result;
 }
 
-} // namespace
+std::string path_to_utf8(const std::filesystem::path& path) {
+    const std::u8string u8 = path.u8string();
+    return std::string(reinterpret_cast<const char*>(u8.data()), u8.size());
+}
 
-Result<SceneDocument> load_scene_json(World& world, std::string_view json_text) {
-    SceneDocument doc;
-    auto ec = glz::read_json(doc, json_text);
-    if (ec) {
-        return make_error(ErrorCode::ParseError,
-                          "Failed to parse scene JSON",
-                          glz::format_error(ec, json_text));
+bool is_valid_entity_id(std::string_view id) {
+    if (id.empty()) {
+        return false;
     }
+    if (id == "yr" || id == "flecs" || id == "core" || id == "*" || id == "_") {
+        return false;
+    }
+    if (id.starts_with("flecs.") || id.starts_with("yr.") || id.starts_with('$')) {
+        return false;
+    }
+    if (id.find("::") != std::string_view::npos) {
+        return false;
+    }
+    for (char c : id) {
+        const unsigned char uc = static_cast<unsigned char>(c);
+        if (uc < 0x20 || c == '.' || c == '/' || c == '\\') {
+            return false;
+        }
+    }
+    return true;
+}
 
+Result<void> validate_scene_document_structure(
+    const SceneDocument& doc,
+    std::unordered_set<std::string_view>* out_ids = nullptr) {
     if (doc.version != "1.0") {
         return make_error(ErrorCode::SchemaValidationError,
                           "Unsupported scene version: " + doc.version);
     }
 
-    std::unordered_set<std::string> seen_ids;
+    std::unordered_set<std::string_view> seen_ids;
+    seen_ids.reserve(doc.entities.size());
+    std::unordered_map<std::string_view, std::string_view> parent_of;
+    parent_of.reserve(doc.entities.size());
+
     for (const auto& entity_desc : doc.entities) {
         if (entity_desc.id.empty()) {
             return make_error(ErrorCode::SchemaValidationError,
                               "Scene entity id cannot be empty");
         }
+        if (!is_valid_entity_id(entity_desc.id)) {
+            return make_error(ErrorCode::SchemaValidationError,
+                              "Scene entity id uses reserved name or invalid character: " +
+                                  entity_desc.id);
+        }
         if (!seen_ids.insert(entity_desc.id).second) {
             return make_error(ErrorCode::SchemaValidationError,
                               "Duplicate entity id found in scene: " + entity_desc.id);
         }
-    }
-
-    // Verify all referenced parents exist before mutating world
-    for (const auto& entity_desc : doc.entities) {
         if (entity_desc.parent.has_value()) {
-            const auto& parent_id = *entity_desc.parent;
-            bool parent_in_scene = seen_ids.contains(parent_id);
-            bool parent_in_world = false;
-            if (!parent_in_scene) {
-                auto existing = world.raw().lookup(parent_id.c_str());
-                parent_in_world = existing.is_valid();
+            if (entity_desc.parent->empty()) {
+                return make_error(ErrorCode::SchemaValidationError,
+                                  "Entity parent id cannot be empty: " + entity_desc.id);
             }
-            if (!parent_in_scene && !parent_in_world) {
-                return make_error(ErrorCode::NotFound,
-                                  "Referenced parent entity not found: " + parent_id);
-            }
+            parent_of.emplace(entity_desc.id, *entity_desc.parent);
+        }
+        if (entity_desc.prefab.has_value() && entity_desc.prefab->empty()) {
+            return make_error(ErrorCode::SchemaValidationError,
+                              "Entity prefab id cannot be empty: " + entity_desc.id);
         }
     }
 
-    // Pass 1: Instantiate entities
-    std::unordered_map<std::string, flecs::entity> created_entities;
+    // Detect parent cycles inside the document (including self-parenting).
+    // 0 = unvisited, 1 = visiting, 2 = done
+    std::unordered_map<std::string_view, int> visit_state;
+    visit_state.reserve(doc.entities.size());
     for (const auto& entity_desc : doc.entities) {
-        auto e = world.raw().entity(entity_desc.id.c_str());
-        created_entities[entity_desc.id] = e;
+        std::string_view cur = entity_desc.id;
+        std::vector<std::string_view> path;
+        while (true) {
+            const int state = visit_state[cur];
+            if (state == 2) {
+                break;
+            }
+            if (state == 1) {
+                return make_error(ErrorCode::SchemaValidationError,
+                                  "Cycle detected in entity parent hierarchy involving: " +
+                                      std::string(cur));
+            }
+            visit_state[cur] = 1;
+            path.push_back(cur);
+            auto it = parent_of.find(cur);
+            if (it == parent_of.end()) {
+                break;
+            }
+            cur = it->second;
+        }
+        for (std::string_view node : path) {
+            visit_state[node] = 2;
+        }
     }
 
-    // Pass 2: Attach Name, parent, prefab, tags, components, and overrides
-    for (const auto& entity_desc : doc.entities) {
-        auto e = created_entities[entity_desc.id];
+    if (out_ids) {
+        *out_ids = std::move(seen_ids);
+    }
+    return {};
+}
 
-        // Name
-        if (entity_desc.name.has_value()) {
-            e.set<Name>({*entity_desc.name});
-        } else {
-            e.set<Name>({entity_desc.id});
+} // namespace
+
+Result<SceneDocument> load_scene_json(World& world, std::string_view json_text) {
+    try {
+        SceneDocument doc;
+        auto ec = glz::read_json(doc, json_text);
+        if (ec) {
+            return make_error(ErrorCode::ParseError,
+                              "Failed to parse scene JSON",
+                              glz::format_error(ec, json_text));
         }
 
-        // Parent
-        if (entity_desc.parent.has_value()) {
-            auto it = created_entities.find(*entity_desc.parent);
-            if (it != created_entities.end()) {
-                e.child_of(it->second);
+        std::unordered_set<std::string_view> seen_ids;
+        if (auto val = validate_scene_document_structure(doc, &seen_ids); !val) {
+            return std::unexpected(val.error());
+        }
+
+        std::unordered_map<std::string_view, std::string_view> doc_parents;
+        doc_parents.reserve(doc.entities.size());
+        for (const auto& entity_desc : doc.entities) {
+            if (entity_desc.parent.has_value()) {
+                doc_parents.emplace(entity_desc.id, *entity_desc.parent);
+            }
+        }
+
+        // Verify referenced parents and prefabs exist and do not form cycles across existing world entities.
+        for (const auto& entity_desc : doc.entities) {
+            if (entity_desc.parent.has_value()) {
+                const auto& parent_id = *entity_desc.parent;
+                if (!seen_ids.contains(parent_id) &&
+                    !world.raw().lookup(parent_id.c_str()).is_valid()) {
+                    return make_error(ErrorCode::NotFound,
+                                      "Referenced parent entity not found: " + parent_id);
+                }
+
+                std::unordered_set<std::string> visited;
+                visited.insert(entity_desc.id);
+                std::string cur_id = parent_id;
+                while (!cur_id.empty()) {
+                    if (!visited.insert(cur_id).second) {
+                        return make_error(
+                            ErrorCode::SchemaValidationError,
+                            "Cycle detected across existing world hierarchy involving: " + cur_id);
+                    }
+                    if (auto doc_it = doc_parents.find(cur_id); doc_it != doc_parents.end()) {
+                        cur_id = std::string(doc_it->second);
+                        continue;
+                    }
+                    auto existing = world.raw().lookup(cur_id.c_str());
+                    if (!existing.is_valid()) {
+                        break;
+                    }
+                    auto existing_parent = existing.parent();
+                    if (!existing_parent.is_valid() || existing_parent.has(EcsModule)) {
+                        break;
+                    }
+                    const char* pname = existing_parent.name();
+                    if (!pname || pname[0] == '\0') {
+                        break;
+                    }
+                    cur_id = pname;
+                }
+            }
+
+            if (entity_desc.prefab.has_value()) {
+                auto prefab = world.raw().lookup(entity_desc.prefab->c_str());
+                if (!prefab.is_valid()) {
+                    return make_error(ErrorCode::NotFound,
+                                      "Referenced prefab entity not found: " +
+                                          *entity_desc.prefab);
+                }
+            }
+        }
+
+        // Pass 1: Instantiate entities
+        std::unordered_map<std::string, flecs::entity> created_entities;
+        for (const auto& entity_desc : doc.entities) {
+            auto e = world.raw().entity(entity_desc.id.c_str());
+            created_entities[entity_desc.id] = e;
+        }
+
+        // Pass 2: Attach Name, parent, prefab, tags, components, and overrides
+        for (const auto& entity_desc : doc.entities) {
+            auto e = created_entities[entity_desc.id];
+
+            if (entity_desc.name.has_value()) {
+                e.set<Name>({*entity_desc.name});
             } else {
-                auto p = world.raw().lookup(entity_desc.parent->c_str());
-                if (p.is_valid()) {
-                    e.child_of(p);
+                e.set<Name>({entity_desc.id});
+            }
+
+            if (entity_desc.parent.has_value()) {
+                auto it = created_entities.find(*entity_desc.parent);
+                if (it != created_entities.end()) {
+                    e.child_of(it->second);
+                } else {
+                    auto p = world.raw().lookup(entity_desc.parent->c_str());
+                    if (p.is_valid()) {
+                        e.child_of(p);
+                    }
                 }
             }
-        }
 
-        // Prefab
-        if (entity_desc.prefab.has_value()) {
-            auto prefab = world.raw().lookup(entity_desc.prefab->c_str());
-            if (prefab.is_valid()) {
-                e.is_a(prefab);
-            }
-        }
-
-        // Tags
-        if (entity_desc.tags.has_value()) {
-            for (const auto& tag : *entity_desc.tags) {
-                if (!tag.empty()) {
-                    e.add(world.raw().entity(tag.c_str()));
+            if (entity_desc.prefab.has_value()) {
+                auto prefab = world.raw().lookup(entity_desc.prefab->c_str());
+                if (prefab.is_valid()) {
+                    e.is_a(prefab);
                 }
             }
+
+            if (entity_desc.tags.has_value()) {
+                for (const auto& tag : *entity_desc.tags) {
+                    if (!tag.empty()) {
+                        e.add(world.raw().entity(tag.c_str()));
+                    }
+                }
+            }
+
+            if (entity_desc.components.has_value()) {
+                apply_components(e, *entity_desc.components);
+            }
+
+            if (entity_desc.overrides.has_value()) {
+                apply_components(e, *entity_desc.overrides);
+            }
         }
 
-        // Components
-        if (entity_desc.components.has_value()) {
-            apply_components(e, *entity_desc.components);
-        }
-
-        // Overrides
-        if (entity_desc.overrides.has_value()) {
-            apply_components(e, *entity_desc.overrides);
-        }
+        return doc;
+    } catch (const std::exception& e) {
+        return make_error(ErrorCode::Unknown,
+                          "Unexpected exception while loading scene JSON",
+                          e.what());
     }
-
-    return doc;
 }
 
 Result<SceneDocument> load_scene_file(World& world,
                                       const std::filesystem::path& scene_path) {
-    std::ifstream file(scene_path, std::ios::in | std::ios::binary);
-    if (!file.is_open()) {
+    try {
+        std::error_code fs_ec;
+        if (std::filesystem::is_directory(scene_path, fs_ec) ||
+            (!std::filesystem::is_regular_file(scene_path, fs_ec) && !fs_ec)) {
+            return make_error(ErrorCode::IoError,
+                              "Scene path is not a regular file: " + path_to_utf8(scene_path));
+        }
+
+        std::ifstream file(scene_path, std::ios::in | std::ios::binary);
+        if (!file.is_open()) {
+            return make_error(ErrorCode::IoError,
+                              "Failed to open scene file: " + path_to_utf8(scene_path));
+        }
+        std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+        if (file.bad()) {
+            return make_error(ErrorCode::IoError,
+                              "Failed while reading scene file: " + path_to_utf8(scene_path));
+        }
+        return load_scene_json(world, text);
+    } catch (const std::exception& e) {
         return make_error(ErrorCode::IoError,
-                          "Failed to open scene file: " + scene_path.string());
+                          "Unexpected exception while loading scene file: " +
+                              path_to_utf8(scene_path),
+                          e.what());
     }
-    std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-    return load_scene_json(world, text);
 }
 
 bool is_user_scene_entity(flecs::entity e) {
@@ -192,159 +343,166 @@ bool is_user_scene_entity(flecs::entity e) {
 }
 
 Result<std::string> save_scene_json(const World& world, const SceneSettings& settings) {
-    SceneDocument doc{
-        .schema = "../../schemas/yun.scene.schema.json",
-        .version = "1.0",
-        .settings = settings,
-        .entities = {},
-    };
+    try {
+        SceneDocument doc{
+            .schema = "../../schemas/yun.scene.schema.json",
+            .version = "1.0",
+            .settings = settings,
+            .entities = {},
+        };
 
-    world.raw().each([&](flecs::entity e) {
-        if (!is_user_scene_entity(e)) return;
-        const std::string_view name_sv{e.name()};
+        world.raw().each([&](flecs::entity e) {
+            if (!is_user_scene_entity(e)) return;
+            const std::string_view name_sv{e.name()};
 
-        bool has_tr = e.has<Transform>();
-        bool has_cam = e.has<Camera>();
-        bool has_mesh = e.has<MeshRenderer>();
-        bool has_dir_light = e.has<DirectionalLight>();
-        bool has_point_light = e.has<PointLight>();
-        bool has_name = e.has<Name>();
+            bool has_tr = e.has<Transform>();
+            bool has_cam = e.has<Camera>();
+            bool has_mesh = e.has<MeshRenderer>();
+            bool has_dir_light = e.has<DirectionalLight>();
+            bool has_point_light = e.has<PointLight>();
+            bool has_name = e.has<Name>();
 
-        SceneEntityDesc desc;
-        desc.id = std::string(name_sv);
+            SceneEntityDesc desc;
+            desc.id = std::string(name_sv);
 
-        if (has_name) {
-            const auto& n = e.get<Name>();
-            if (!n.value.empty()) {
-                desc.name = n.value;
+            if (has_name) {
+                const auto& n = e.get<Name>();
+                if (!n.value.empty()) {
+                    desc.name = n.value;
+                }
             }
-        }
 
-        auto parent = e.target(flecs::ChildOf);
-        if (parent.is_valid() && parent != flecs::entity::null()) {
-            const char* pname = parent.name();
-            if (pname && pname[0] != '\0' && !std::string_view(pname).starts_with("flecs")) {
-                desc.parent = pname;
+            auto parent = e.target(flecs::ChildOf);
+            if (parent.is_valid() && parent != flecs::entity::null()) {
+                const char* pname = parent.name();
+                if (pname && pname[0] != '\0' && !std::string_view(pname).starts_with("flecs")) {
+                    desc.parent = pname;
+                }
             }
-        }
 
-        auto prefab = e.target(flecs::IsA);
-        if (prefab.is_valid() && prefab != flecs::entity::null()) {
-            const char* prname = prefab.name();
-            if (prname && prname[0] != '\0') {
-                desc.prefab = prname;
+            auto prefab = e.target(flecs::IsA);
+            if (prefab.is_valid() && prefab != flecs::entity::null()) {
+                const char* prname = prefab.name();
+                if (prname && prname[0] != '\0') {
+                    desc.prefab = prname;
+                }
             }
+
+            SceneComponents sc;
+            bool has_comps = false;
+            if (has_tr) {
+                sc.transform = e.get<Transform>();
+                has_comps = true;
+            }
+            if (has_cam) {
+                sc.camera = e.get<Camera>();
+                has_comps = true;
+            }
+            if (has_mesh) {
+                sc.mesh_renderer = e.get<MeshRenderer>();
+                has_comps = true;
+            }
+            if (has_dir_light) {
+                sc.directional_light = e.get<DirectionalLight>();
+                has_comps = true;
+            }
+            if (has_point_light) {
+                sc.point_light = e.get<PointLight>();
+                has_comps = true;
+            }
+
+            if (has_comps) {
+                desc.components = sc;
+            }
+
+            doc.entities.push_back(std::move(desc));
+        });
+
+        std::string json_str;
+        auto ec = glz::write<glz::opts{.prettify = true}>(doc, json_str);
+        if (ec) {
+            return make_error(ErrorCode::ParseError,
+                              "Failed to serialize scene to JSON",
+                              glz::format_error(ec, json_str));
         }
 
-        SceneComponents sc;
-        bool has_comps = false;
-        if (has_tr) {
-            sc.transform = e.get<Transform>();
-            has_comps = true;
-        }
-        if (has_cam) {
-            sc.camera = e.get<Camera>();
-            has_comps = true;
-        }
-        if (has_mesh) {
-            sc.mesh_renderer = e.get<MeshRenderer>();
-            has_comps = true;
-        }
-        if (has_dir_light) {
-            sc.directional_light = e.get<DirectionalLight>();
-            has_comps = true;
-        }
-        if (has_point_light) {
-            sc.point_light = e.get<PointLight>();
-            has_comps = true;
-        }
-
-        if (has_comps) {
-            desc.components = sc;
-        }
-
-        doc.entities.push_back(std::move(desc));
-    });
-
-    std::string json_str;
-    auto ec = glz::write<glz::opts{.prettify = true}>(doc, json_str);
-    if (ec) {
-        return make_error(ErrorCode::ParseError,
-                          "Failed to serialize scene to JSON",
-                          glz::format_error(ec, json_str));
+        return json_str;
+    } catch (const std::exception& e) {
+        return make_error(ErrorCode::Unknown,
+                          "Unexpected exception while serializing scene JSON",
+                          e.what());
     }
-
-    return json_str;
 }
 
 Result<void> save_scene_file(const World& world,
                              const std::filesystem::path& scene_path,
                              const SceneSettings& settings) {
-    auto json_res = save_scene_json(world, settings);
-    if (!json_res) {
-        return std::unexpected(json_res.error());
-    }
-
-    if (scene_path.has_parent_path()) {
-        std::error_code ec;
-        std::filesystem::create_directories(scene_path.parent_path(), ec);
-        if (ec) {
-            return make_error(ErrorCode::IoError,
-                              "Failed to create directories for: " + scene_path.string(),
-                              ec.message());
+    try {
+        auto json_res = save_scene_json(world, settings);
+        if (!json_res) {
+            return std::unexpected(json_res.error());
         }
-    }
 
-    std::ofstream file(scene_path, std::ios::out | std::ios::trunc | std::ios::binary);
-    if (!file.is_open()) {
+        if (scene_path.has_parent_path()) {
+            std::error_code ec;
+            std::filesystem::create_directories(scene_path.parent_path(), ec);
+            if (ec) {
+                return make_error(ErrorCode::IoError,
+                                  "Failed to create directories for: " + path_to_utf8(scene_path),
+                                  ec.message());
+            }
+        }
+
+        std::ofstream file(scene_path, std::ios::out | std::ios::trunc | std::ios::binary);
+        if (!file.is_open()) {
+            return make_error(ErrorCode::IoError,
+                              "Failed to open scene file for writing: " +
+                                  path_to_utf8(scene_path));
+        }
+
+        file.write(json_res->data(), static_cast<std::streamsize>(json_res->size()));
+        if (!file) {
+            return make_error(ErrorCode::IoError,
+                              "Failed to write scene file: " + path_to_utf8(scene_path));
+        }
+
+        return {};
+    } catch (const std::exception& e) {
         return make_error(ErrorCode::IoError,
-                          "Failed to open scene file for writing: " + scene_path.string());
+                          "Unexpected exception while saving scene file: " +
+                              path_to_utf8(scene_path),
+                          e.what());
     }
-
-    file.write(json_res->data(), static_cast<std::streamsize>(json_res->size()));
-    if (!file) {
-        return make_error(ErrorCode::IoError,
-                          "Failed to write scene file: " + scene_path.string());
-    }
-
-    return {};
 }
 
 Result<std::string> apply_scene_patch_json(std::string_view scene_json,
                                            std::string_view rfc6902_patch_json) {
-    auto patched_res = glz::patch_json(scene_json, rfc6902_patch_json);
-    if (!patched_res) {
-        return make_error(ErrorCode::ParseError,
-                          "Failed to apply RFC 6902 JSON patch",
-                          glz::format_error(patched_res.error(), scene_json));
-    }
-
-    SceneDocument doc;
-    auto ec = glz::read_json(doc, *patched_res);
-    if (ec) {
-        return make_error(ErrorCode::SchemaValidationError,
-                          "Patched JSON does not conform to SceneDocument schema",
-                          glz::format_error(ec, *patched_res));
-    }
-
-    if (doc.version != "1.0") {
-        return make_error(ErrorCode::SchemaValidationError,
-                          "Patched scene has invalid version: " + doc.version);
-    }
-
-    std::unordered_set<std::string> seen_ids;
-    for (const auto& entity_desc : doc.entities) {
-        if (entity_desc.id.empty()) {
-            return make_error(ErrorCode::SchemaValidationError,
-                              "Patched scene contains entity with empty id");
+    try {
+        auto patched_res = glz::patch_json(scene_json, rfc6902_patch_json);
+        if (!patched_res) {
+            return make_error(ErrorCode::ParseError,
+                              "Failed to apply RFC 6902 JSON patch",
+                              glz::format_error(patched_res.error(), scene_json));
         }
-        if (!seen_ids.insert(entity_desc.id).second) {
-            return make_error(ErrorCode::SchemaValidationError,
-                              "Patched scene contains duplicate entity id: " + entity_desc.id);
-        }
-    }
 
-    return *patched_res;
+        SceneDocument doc;
+        auto ec = glz::read_json(doc, *patched_res);
+        if (ec) {
+            return make_error(ErrorCode::SchemaValidationError,
+                              "Patched JSON does not conform to SceneDocument schema",
+                              glz::format_error(ec, *patched_res));
+        }
+
+        if (auto val = validate_scene_document_structure(doc); !val) {
+            return std::unexpected(val.error());
+        }
+
+        return *patched_res;
+    } catch (const std::exception& e) {
+        return make_error(ErrorCode::Unknown,
+                          "Unexpected exception while patching scene JSON",
+                          e.what());
+    }
 }
 
 struct InspectionDocument {
@@ -352,7 +510,8 @@ struct InspectionDocument {
 };
 
 Result<std::string> inspect_world_json(const World& world, std::string_view query_filter) {
-    std::string lower_filter = to_lower_copy(query_filter);
+    try {
+        std::string lower_filter = to_lower_copy(query_filter);
     std::vector<SceneEntityDesc> matched;
 
     world.raw().each([&](flecs::entity e) {
@@ -460,21 +619,20 @@ Result<std::string> inspect_world_json(const World& world, std::string_view quer
         .entities = std::move(matched),
     };
 
-    std::string json_str;
-    auto ec = glz::write<glz::opts{.prettify = true}>(report, json_str);
-    if (ec) {
-        return make_error(ErrorCode::ParseError,
-                          "Failed to serialize inspection JSON",
-                          glz::format_error(ec, json_str));
-    }
+        std::string json_str;
+        auto ec = glz::write<glz::opts{.prettify = true}>(report, json_str);
+        if (ec) {
+            return make_error(ErrorCode::ParseError,
+                              "Failed to serialize inspection JSON",
+                              glz::format_error(ec, json_str));
+        }
 
-    return json_str;
+        return json_str;
+    } catch (const std::exception& e) {
+        return make_error(ErrorCode::Unknown,
+                          "Unexpected exception while inspecting world JSON",
+                          e.what());
+    }
 }
 
 } // namespace yr::ecs
-
-template <>
-struct glz::meta<yr::ecs::InspectionDocument> {
-    using T = yr::ecs::InspectionDocument;
-    static constexpr auto value = glz::object("entities", &T::entities);
-};

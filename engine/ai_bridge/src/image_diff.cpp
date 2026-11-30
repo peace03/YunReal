@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
+#include <vector>
 
 namespace yr::ai_bridge {
 
@@ -13,6 +15,11 @@ Result<ImageDiffResult> compare_images_rgba8(const asset::ImageRgba8& candidate,
                           "Image dimensions must be non-zero for comparison.");
     }
 
+    if (!std::isfinite(ssim_threshold) || ssim_threshold < 0.0 || ssim_threshold > 1.0) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "ssim_threshold must be a finite number in [0.0, 1.0].");
+    }
+
     if (candidate.width != golden.width || candidate.height != golden.height) {
         return make_error(ErrorCode::InvalidArgument,
                           "Image dimensions do not match.",
@@ -22,7 +29,15 @@ Result<ImageDiffResult> compare_images_rgba8(const asset::ImageRgba8& candidate,
                               std::to_string(golden.height));
     }
 
-    const size_t pixel_count = static_cast<size_t>(candidate.width) * candidate.height;
+    const size_t width = candidate.width;
+    const size_t height = candidate.height;
+    if (width > std::numeric_limits<size_t>::max() / height) {
+        return make_error(ErrorCode::InvalidArgument, "Image dimensions overflow pixel count.");
+    }
+    const size_t pixel_count = width * height;
+    if (pixel_count > std::numeric_limits<size_t>::max() / 4) {
+        return make_error(ErrorCode::InvalidArgument, "Image dimensions overflow byte count.");
+    }
     const size_t expected_bytes = pixel_count * 4;
 
     if (candidate.pixels.size() != expected_bytes || golden.pixels.size() != expected_bytes) {
@@ -33,8 +48,6 @@ Result<ImageDiffResult> compare_images_rgba8(const asset::ImageRgba8& candidate,
                               ", Golden: " + std::to_string(golden.pixels.size()));
     }
 
-    f64 sum_yc = 0.0;
-    f64 sum_yg = 0.0;
     f64 sum_mse_rgb = 0.0;
     f64 sum_abs_rgb = 0.0;
     f64 flip_max = 0.0;
@@ -53,13 +66,8 @@ Result<ImageDiffResult> compare_images_rgba8(const asset::ImageRgba8& candidate,
         const f64 bg = static_cast<f64>(golden.pixels[byte_idx + 2]) / 255.0;
 
         // Luminance Y = 0.2126*R + 0.7152*G + 0.0722*B
-        const f64 yc = 0.2126 * rc + 0.7152 * gc + 0.0722 * bc;
-        const f64 yg = 0.2126 * rg + 0.7152 * gg + 0.0722 * bg;
-
-        lum_c[i] = yc;
-        lum_g[i] = yg;
-        sum_yc += yc;
-        sum_yg += yg;
+        lum_c[i] = 0.2126 * rc + 0.7152 * gc + 0.0722 * bc;
+        lum_g[i] = 0.2126 * rg + 0.7152 * gg + 0.0722 * bg;
 
         const f64 dr = std::abs(rc - rg);
         const f64 dg = std::abs(gc - gg);
@@ -74,35 +82,64 @@ Result<ImageDiffResult> compare_images_rgba8(const asset::ImageRgba8& candidate,
         }
     }
 
-    const f64 n = static_cast<f64>(pixel_count);
-    const f64 mu_c = sum_yc / n;
-    const f64 mu_g = sum_yg / n;
-
-    f64 var_c = 0.0;
-    f64 var_g = 0.0;
-    f64 cov_cg = 0.0;
-
-    for (size_t i = 0; i < pixel_count; ++i) {
-        const f64 dc = lum_c[i] - mu_c;
-        const f64 dg = lum_g[i] - mu_g;
-        var_c += dc * dc;
-        var_g += dg * dg;
-        cov_cg += dc * dg;
-    }
-
-    var_c /= n;
-    var_g /= n;
-    cov_cg /= n;
-
-    // Standard SSIM stability constants with L = 1.0
+    // Compute local structural similarity over 8x8 block windows to avoid masking regional artifacts.
+    constexpr size_t kBlockSize = 8;
     constexpr f64 c1 = 0.01 * 0.01; // 0.0001
     constexpr f64 c2 = 0.03 * 0.03; // 0.0009
 
-    const f64 ssim_numerator = (2.0 * mu_c * mu_g + c1) * (2.0 * cov_cg + c2);
-    const f64 ssim_denominator = (mu_c * mu_c + mu_g * mu_g + c1) * (var_c + var_g + c2);
-    f64 ssim = ssim_numerator / ssim_denominator;
-    ssim = std::clamp(ssim, -1.0, 1.0);
+    f64 ssim_sum = 0.0;
+    size_t block_count = 0;
 
+    for (size_t by = 0; by < height; by += kBlockSize) {
+        const size_t bh = std::min(kBlockSize, height - by);
+        for (size_t bx = 0; bx < width; bx += kBlockSize) {
+            const size_t bw = std::min(kBlockSize, width - bx);
+            const f64 bn = static_cast<f64>(bw * bh);
+
+            f64 sum_c = 0.0;
+            f64 sum_g = 0.0;
+            for (size_t dy = 0; dy < bh; ++dy) {
+                const size_t row = (by + dy) * width + bx;
+                for (size_t dx = 0; dx < bw; ++dx) {
+                    sum_c += lum_c[row + dx];
+                    sum_g += lum_g[row + dx];
+                }
+            }
+
+            const f64 mu_c = sum_c / bn;
+            const f64 mu_g = sum_g / bn;
+
+            f64 var_c = 0.0;
+            f64 var_g = 0.0;
+            f64 cov_cg = 0.0;
+            for (size_t dy = 0; dy < bh; ++dy) {
+                const size_t row = (by + dy) * width + bx;
+                for (size_t dx = 0; dx < bw; ++dx) {
+                    const f64 dc = lum_c[row + dx] - mu_c;
+                    const f64 dg = lum_g[row + dx] - mu_g;
+                    var_c += dc * dc;
+                    var_g += dg * dg;
+                    cov_cg += dc * dg;
+                }
+            }
+
+            var_c /= bn;
+            var_g /= bn;
+            cov_cg /= bn;
+
+            const f64 num = (2.0 * mu_c * mu_g + c1) * (2.0 * cov_cg + c2);
+            const f64 den = (mu_c * mu_c + mu_g * mu_g + c1) * (var_c + var_g + c2);
+            const f64 block_ssim = std::clamp(num / den, -1.0, 1.0);
+            ssim_sum += block_ssim;
+            ++block_count;
+        }
+    }
+
+    const f64 ssim = (block_count > 0)
+                         ? std::clamp(ssim_sum / static_cast<f64>(block_count), -1.0, 1.0)
+                         : 0.0;
+
+    const f64 n = static_cast<f64>(pixel_count);
     const f64 mse = sum_mse_rgb / (3.0 * n);
     f64 psnr = 100.0;
     if (mse > 1e-15) {

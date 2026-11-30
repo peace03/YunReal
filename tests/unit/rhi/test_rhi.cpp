@@ -373,3 +373,221 @@ TEST_CASE("RHI Offscreen indexed triangle draw, readback and GPU profiling", "[r
     // 9. Mandatory merge gate: ZERO validation errors!
     REQUIRE(device->validation_error_count() == 0);
 }
+
+TEST_CASE("FileWatcher deletion and recreation transitions", "[platform][filewatch][regression]") {
+    const auto temp_file = std::filesystem::temp_directory_path() / "yunreal_filewatch_recreate.txt";
+    {
+        std::ofstream ofs(temp_file);
+        ofs << "v1\n";
+    }
+
+    yr::platform::FileWatcher watcher;
+    watcher.watch(temp_file.string());
+    REQUIRE(watcher.poll_changes().empty());
+
+    std::error_code ec;
+    std::filesystem::remove(temp_file, ec);
+    REQUIRE_FALSE(std::filesystem::exists(temp_file, ec));
+    REQUIRE(watcher.poll_changes().empty());
+
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    {
+        std::ofstream ofs(temp_file);
+        ofs << "v2\n";
+    }
+    const auto changes = watcher.poll_changes();
+    REQUIRE(changes.size() == 1);
+    REQUIRE(changes[0] == temp_file.string());
+
+    std::filesystem::remove(temp_file, ec);
+}
+
+TEST_CASE("RHI texture initialState, odd buffer upload, command validation, and multi-frame GC",
+          "[rhi][regression]") {
+    auto dev_ret = yr::rhi::create_rhi_device({
+        .backend = yr::rhi::BackendKind::Vulkan,
+        .headless = true,
+        .enable_validation = true,
+        .enable_gpu_timestamps = true,
+    });
+    REQUIRE(dev_ret.has_value());
+    auto device = std::move(dev_ret.value());
+
+    SECTION("Sampled non-RT texture upload and readback preserves pixels with zero validation errors") {
+        constexpr yr::u32 w = 8;
+        constexpr yr::u32 h = 8;
+        auto tex_ret = device->create_texture({
+            .width = w,
+            .height = h,
+            .format = yr::rhi::Format::RGBA8_UNORM,
+            .render_target = false,
+            .debug_name = "SampledUploadTest",
+        });
+        REQUIRE(tex_ret.has_value());
+
+        std::vector<yr::u8> src_pixels(w * h * 4);
+        for (size_t i = 0; i < src_pixels.size(); ++i) {
+            src_pixels[i] = static_cast<yr::u8>((i * 29 + 7) % 256);
+        }
+
+        REQUIRE(device->upload_texture(*tex_ret, src_pixels).has_value());
+        auto rb = device->readback_texture(*tex_ret);
+        REQUIRE(rb.has_value());
+        REQUIRE(*rb == src_pixels);
+        device->destroy_texture(*tex_ret);
+        REQUIRE(device->validation_error_count() == 0);
+    }
+
+    SECTION("Depth texture readback is rejected cleanly") {
+        auto depth_ret = device->create_texture({
+            .width = 16,
+            .height = 16,
+            .format = yr::rhi::Format::D32_FLOAT,
+            .render_target = true,
+            .debug_name = "DepthRejectTest",
+        });
+        REQUIRE(depth_ret.has_value());
+        auto rb = device->readback_texture(*depth_ret);
+        REQUIRE_FALSE(rb.has_value());
+        REQUIRE(rb.error().code == yr::ErrorCode::InvalidArgument);
+        device->destroy_texture(*depth_ret);
+        REQUIRE(device->validation_error_count() == 0);
+    }
+
+    SECTION("Odd-byte small buffer upload succeeds and out-of-bounds upload is rejected") {
+        auto buf_ret = device->create_buffer({
+            .size_bytes = 5,
+            .storage_buffer = true,
+            .debug_name = "OddSmallBuffer",
+        });
+        REQUIRE(buf_ret.has_value());
+
+        const std::vector<yr::u8> five_bytes{1, 2, 3, 4, 5};
+        REQUIRE(device->upload_buffer(*buf_ret, five_bytes, 0).has_value());
+
+        const std::vector<yr::u8> six_bytes{1, 2, 3, 4, 5, 6};
+        auto oob = device->upload_buffer(*buf_ret, six_bytes, 0);
+        REQUIRE_FALSE(oob.has_value());
+        REQUIRE(oob.error().code == yr::ErrorCode::InvalidArgument);
+
+        device->destroy_buffer(*buf_ret);
+        REQUIRE(device->validation_error_count() == 0);
+    }
+
+    SECTION("Command list validation errors propagate on submit without validation errors") {
+        auto ubo_ret = device->create_buffer({
+            .size_bytes = 512,
+            .uniform_buffer = true,
+            .debug_name = "AlignTestUBO",
+        });
+        REQUIRE(ubo_ret.has_value());
+
+        auto cmd_ret = device->create_command_list();
+        REQUIRE(cmd_ret.has_value());
+        auto& cmd = *cmd_ret.value();
+
+        cmd.begin();
+        cmd.set_uniform_buffer(0, 0, *ubo_ret, 16, 64);
+        cmd.end();
+        auto sub = device->submit(cmd);
+        REQUIRE_FALSE(sub.has_value());
+        REQUIRE(sub.error().code == yr::ErrorCode::InvalidArgument);
+
+        device->destroy_buffer(*ubo_ret);
+        REQUIRE(device->validation_error_count() == 0);
+    }
+
+    SECTION("Multi-frame create render submit destroy loop runs clean GC") {
+        auto vs_ret = device->create_shader({
+            .stage = yr::rhi::ShaderStage::Vertex,
+            .spirv = std::vector<yr::u8>(
+                reinterpret_cast<const yr::u8*>(kVertexShaderSpirv),
+                reinterpret_cast<const yr::u8*>(kVertexShaderSpirv) + sizeof(kVertexShaderSpirv)),
+            .entry_point = "main",
+        });
+        auto fs_ret = device->create_shader({
+            .stage = yr::rhi::ShaderStage::Fragment,
+            .spirv = std::vector<yr::u8>(
+                reinterpret_cast<const yr::u8*>(kFragmentShaderSpirv),
+                reinterpret_cast<const yr::u8*>(kFragmentShaderSpirv) + sizeof(kFragmentShaderSpirv)),
+            .entry_point = "main",
+        });
+        REQUIRE(vs_ret.has_value());
+        REQUIRE(fs_ret.has_value());
+
+        auto pipe_ret = device->create_graphics_pipeline({
+            .vertex_shader = *vs_ret,
+            .fragment_shader = *fs_ret,
+            .vertex_attributes = {
+                {.semantic_name = "inPos",
+                 .format = yr::rhi::Format::RGBA32_FLOAT,
+                 .offset_bytes = offsetof(TestVertex, pos)},
+                {.semantic_name = "inColor",
+                 .format = yr::rhi::Format::RGBA32_FLOAT,
+                 .offset_bytes = offsetof(TestVertex, color)},
+            },
+            .vertex_stride_bytes = sizeof(TestVertex),
+            .color_formats = {yr::rhi::Format::RGBA8_UNORM},
+            .depth_test = false,
+            .depth_write = false,
+            .cull_back = false,
+        });
+        REQUIRE(pipe_ret.has_value());
+
+        const TestVertex verts[] = {
+            {{-0.5f, -0.5f, 0.0f, 1.0f}, {0.0f, 1.0f, 0.0f, 1.0f}},
+            {{0.5f, -0.5f, 0.0f, 1.0f}, {0.0f, 1.0f, 0.0f, 1.0f}},
+            {{0.0f, 0.5f, 0.0f, 1.0f}, {0.0f, 1.0f, 0.0f, 1.0f}},
+        };
+        const yr::u32 inds[] = {0, 1, 2};
+
+        for (int frame = 0; frame < 8; ++frame) {
+            auto rt = device->create_texture({
+                .width = 32,
+                .height = 32,
+                .format = yr::rhi::Format::RGBA8_UNORM,
+                .render_target = true,
+            });
+            auto vb = device->create_buffer({.size_bytes = sizeof(verts), .vertex_buffer = true});
+            auto ib = device->create_buffer({.size_bytes = sizeof(inds), .index_buffer = true});
+            REQUIRE(rt.has_value());
+            REQUIRE(vb.has_value());
+            REQUIRE(ib.has_value());
+            REQUIRE(device->upload_buffer(
+                        *vb, std::span<const yr::u8>(reinterpret_cast<const yr::u8*>(verts), sizeof(verts)))
+                        .has_value());
+            REQUIRE(device->upload_buffer(
+                        *ib, std::span<const yr::u8>(reinterpret_cast<const yr::u8*>(inds), sizeof(inds)))
+                        .has_value());
+
+            auto cmd_ret = device->create_command_list();
+            REQUIRE(cmd_ret.has_value());
+            auto& cmd = *cmd_ret.value();
+            cmd.begin();
+            cmd.begin_render_pass({
+                .color_targets = {*rt},
+                .clear_colors = {{.rgba = {0.0f, 0.0f, 0.0f, 1.0f}, .should_clear = true}},
+                .width = 32,
+                .height = 32,
+                .debug_name = "LoopPass",
+            });
+            cmd.set_pipeline(*pipe_ret);
+            cmd.set_vertex_buffer(0, *vb, 0);
+            cmd.set_index_buffer(*ib, 0, true);
+            cmd.draw_indexed({.index_count = 3});
+            cmd.end_render_pass();
+            cmd.end();
+            REQUIRE(device->submit(cmd).has_value());
+
+            device->destroy_buffer(*ib);
+            device->destroy_buffer(*vb);
+            device->destroy_texture(*rt);
+        }
+
+        device->wait_idle();
+        device->destroy_pipeline(*pipe_ret);
+        device->destroy_shader(*fs_ret);
+        device->destroy_shader(*vs_ret);
+        REQUIRE(device->validation_error_count() == 0);
+    }
+}

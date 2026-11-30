@@ -278,3 +278,100 @@ TEST_CASE("glTF 2.0 scene loading with fastgltf", "[asset][gltf]") {
         CHECK(res.error().code == yr::ErrorCode::NotFound);
     }
 }
+
+TEST_CASE("Asset hardening: Slang multi-define, non-triangle glTF, and meshoptimizer validation",
+          "[asset][regression]") {
+    SECTION("Slang compiles cleanly with many preprocessor defines") {
+        const std::string shader_path = find_repo_file("shaders/passes/pbr_forward.slang");
+        REQUIRE(std::filesystem::exists(shader_path));
+
+        auto compiler_res = yr::asset::create_slang_compiler();
+        REQUIRE(compiler_res.has_value());
+
+        std::vector<std::string> many_defines;
+        for (int i = 0; i < 12; ++i) {
+            many_defines.push_back("YR_TEST_DEF_" + std::to_string(i) + "=" + std::to_string(i + 1));
+        }
+
+        auto comp_res = (*compiler_res)->compile({
+            .source_path = shader_path,
+            .entry_point = "vs_main",
+            .target = yr::asset::ShaderTarget::SpirV,
+            .defines = std::move(many_defines),
+        });
+        REQUIRE(comp_res.has_value());
+        REQUIRE(!comp_res->bytecode.empty());
+        REQUIRE(!comp_res->bindings.empty());
+    }
+
+    SECTION("Non-triangle glTF primitive mode is rejected") {
+        const std::string lines_gltf = R"({
+  "asset": { "version": "2.0" },
+  "buffers": [
+    {
+      "byteLength": 32,
+      "uri": "data:application/octet-stream;base64,AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8="
+    }
+  ],
+  "bufferViews": [
+    { "buffer": 0, "byteOffset": 0, "byteLength": 24 },
+    { "buffer": 0, "byteOffset": 24, "byteLength": 4 }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "byteOffset": 0,
+      "componentType": 5126,
+      "count": 2,
+      "type": "VEC3",
+      "min": [0.0, 0.0, 0.0],
+      "max": [1.0, 1.0, 0.0]
+    },
+    {
+      "bufferView": 1,
+      "byteOffset": 0,
+      "componentType": 5123,
+      "count": 2,
+      "type": "SCALAR"
+    }
+  ],
+  "meshes": [
+    {
+      "name": "line_mesh",
+      "primitives": [
+        {
+          "attributes": { "POSITION": 0 },
+          "indices": 1,
+          "mode": 1
+        }
+      ]
+    }
+  ]
+})";
+        const auto temp_gltf = std::filesystem::temp_directory_path() / "yr_lines_reject_test.gltf";
+        {
+            std::ofstream out(temp_gltf);
+            out << lines_gltf;
+        }
+        auto res = yr::asset::load_gltf_scene(temp_gltf.string());
+        std::filesystem::remove(temp_gltf);
+        REQUIRE_FALSE(res.has_value());
+        CHECK(res.error().code == yr::ErrorCode::InvalidArgument);
+    }
+
+    SECTION("optimize_and_build_meshlets rejects invalid index counts and OOB indices") {
+        yr::asset::MeshAsset non_tri;
+        non_tri.vertices.resize(3);
+        non_tri.indices = {0, 1};
+        auto r1 = yr::asset::optimize_and_build_meshlets(non_tri);
+        REQUIRE_FALSE(r1.has_value());
+        CHECK(r1.error().code == yr::ErrorCode::InvalidArgument);
+
+        yr::asset::MeshAsset oob_mesh;
+        oob_mesh.vertices.resize(3);
+        oob_mesh.indices = {0, 1, 99};
+        auto r2 = yr::asset::optimize_and_build_meshlets(oob_mesh);
+        REQUIRE_FALSE(r2.has_value());
+        CHECK(r2.error().code == yr::ErrorCode::InvalidArgument);
+    }
+}

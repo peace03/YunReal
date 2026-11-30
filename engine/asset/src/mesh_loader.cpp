@@ -3,6 +3,7 @@
 #include <cmath>
 #include <filesystem>
 #include <numbers>
+#include <system_error>
 
 #include <fastgltf/core.hpp>
 #include <fastgltf/glm_element_traits.hpp>
@@ -14,6 +15,11 @@
 namespace yr::asset {
 
 namespace {
+
+std::filesystem::path path_from_utf8(std::string_view utf8) {
+    return std::filesystem::path(
+        std::u8string_view(reinterpret_cast<const char8_t*>(utf8.data()), utf8.size()));
+}
 
 glm::vec3 compute_orthogonal_tangent(const glm::vec3& normal) {
     const glm::vec3 up = (std::abs(normal.y) < 0.999f) ? glm::vec3(0.0f, 1.0f, 0.0f) : glm::vec3(1.0f, 0.0f, 0.0f);
@@ -48,9 +54,20 @@ Result<void> optimize_and_build_meshlets(MeshAsset& mesh) {
         return make_error(ErrorCode::InvalidArgument,
                           "Cannot optimize mesh: vertices or indices are empty");
     }
+    if ((mesh.indices.size() % 3) != 0) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "Cannot optimize mesh: index count must be a multiple of 3.");
+    }
+
+    const size_t vertex_count = mesh.vertices.size();
+    for (u32 idx : mesh.indices) {
+        if (static_cast<size_t>(idx) >= vertex_count) {
+            return make_error(ErrorCode::InvalidArgument,
+                              "Cannot optimize mesh: index out of vertex bounds.");
+        }
+    }
 
     const size_t index_count = mesh.indices.size();
-    const size_t vertex_count = mesh.vertices.size();
 
     // 1. Generate vertex remap table
     std::vector<unsigned int> remap(vertex_count);
@@ -282,8 +299,9 @@ MeshAsset create_procedural_uv_sphere(f32 radius, u32 rings, u32 sectors) {
 }
 
 Result<SceneAsset> load_gltf_scene(const std::string& path) {
-    const std::filesystem::path fs_path(path);
-    if (!std::filesystem::exists(fs_path)) {
+    const std::filesystem::path fs_path = path_from_utf8(path);
+    std::error_code fs_ec;
+    if (!std::filesystem::is_regular_file(fs_path, fs_ec) || fs_ec) {
         return make_error(ErrorCode::NotFound, "glTF file not found: " + path);
     }
 
@@ -306,6 +324,11 @@ Result<SceneAsset> load_gltf_scene(const std::string& path) {
     }
 
     const fastgltf::Asset& gltf_asset = expected_asset.get();
+    if (const auto val_err = fastgltf::validate(gltf_asset); val_err != fastgltf::Error::None) {
+        return make_error(ErrorCode::SchemaValidationError,
+                          "Invalid glTF asset: " + path,
+                          std::string(fastgltf::getErrorMessage(val_err)));
+    }
 
     SceneAsset scene;
     scene.source_path = path;
@@ -341,12 +364,25 @@ Result<SceneAsset> load_gltf_scene(const std::string& path) {
         mesh.name = gltf_mesh.name;
 
         for (const auto& primitive : gltf_mesh.primitives) {
+            if (primitive.type != fastgltf::PrimitiveType::Triangles) {
+                return make_error(ErrorCode::InvalidArgument,
+                                  "Unsupported non-triangle glTF primitive topology in: " + path);
+            }
+
             const auto pos_it = primitive.findAttribute("POSITION");
             if (pos_it == primitive.attributes.end()) {
                 continue;
             }
+            if (pos_it->accessorIndex >= gltf_asset.accessors.size()) {
+                return make_error(ErrorCode::ParseError,
+                                  "glTF POSITION accessor index out of bounds in: " + path);
+            }
 
             const auto& pos_acc = gltf_asset.accessors[pos_it->accessorIndex];
+            if (pos_acc.type != fastgltf::AccessorType::Vec3 || pos_acc.count == 0) {
+                return make_error(ErrorCode::ParseError,
+                                  "Invalid glTF POSITION accessor in: " + path);
+            }
             const size_t vert_start = mesh.vertices.size();
             mesh.vertices.resize(vert_start + pos_acc.count);
 
@@ -360,7 +396,16 @@ Result<SceneAsset> load_gltf_scene(const std::string& path) {
             // Normals
             const auto norm_it = primitive.findAttribute("NORMAL");
             if (norm_it != primitive.attributes.end()) {
+                if (norm_it->accessorIndex >= gltf_asset.accessors.size()) {
+                    return make_error(ErrorCode::ParseError,
+                                      "glTF NORMAL accessor index out of bounds in: " + path);
+                }
                 const auto& norm_acc = gltf_asset.accessors[norm_it->accessorIndex];
+                if (norm_acc.type != fastgltf::AccessorType::Vec3 ||
+                    norm_acc.count != pos_acc.count) {
+                    return make_error(ErrorCode::ParseError,
+                                      "glTF NORMAL accessor mismatch in: " + path);
+                }
                 fastgltf::iterateAccessorWithIndex<glm::vec3>(
                     gltf_asset,
                     norm_acc,
@@ -376,7 +421,16 @@ Result<SceneAsset> load_gltf_scene(const std::string& path) {
             // Tangents
             const auto tan_it = primitive.findAttribute("TANGENT");
             if (tan_it != primitive.attributes.end()) {
+                if (tan_it->accessorIndex >= gltf_asset.accessors.size()) {
+                    return make_error(ErrorCode::ParseError,
+                                      "glTF TANGENT accessor index out of bounds in: " + path);
+                }
                 const auto& tan_acc = gltf_asset.accessors[tan_it->accessorIndex];
+                if (tan_acc.type != fastgltf::AccessorType::Vec4 ||
+                    tan_acc.count != pos_acc.count) {
+                    return make_error(ErrorCode::ParseError,
+                                      "glTF TANGENT accessor mismatch in: " + path);
+                }
                 fastgltf::iterateAccessorWithIndex<glm::vec4>(
                     gltf_asset,
                     tan_acc,
@@ -396,7 +450,16 @@ Result<SceneAsset> load_gltf_scene(const std::string& path) {
             // UV0
             const auto uv_it = primitive.findAttribute("TEXCOORD_0");
             if (uv_it != primitive.attributes.end()) {
+                if (uv_it->accessorIndex >= gltf_asset.accessors.size()) {
+                    return make_error(ErrorCode::ParseError,
+                                      "glTF TEXCOORD_0 accessor index out of bounds in: " + path);
+                }
                 const auto& uv_acc = gltf_asset.accessors[uv_it->accessorIndex];
+                if (uv_acc.type != fastgltf::AccessorType::Vec2 ||
+                    uv_acc.count != pos_acc.count) {
+                    return make_error(ErrorCode::ParseError,
+                                      "glTF TEXCOORD_0 accessor mismatch in: " + path);
+                }
                 fastgltf::iterateAccessorWithIndex<glm::vec2>(
                     gltf_asset,
                     uv_acc,
@@ -407,20 +470,40 @@ Result<SceneAsset> load_gltf_scene(const std::string& path) {
 
             // Indices
             if (primitive.indicesAccessor.has_value()) {
+                if (*primitive.indicesAccessor >= gltf_asset.accessors.size()) {
+                    return make_error(ErrorCode::ParseError,
+                                      "glTF index accessor out of bounds in: " + path);
+                }
                 const auto& ind_acc = gltf_asset.accessors[*primitive.indicesAccessor];
+                if (ind_acc.type != fastgltf::AccessorType::Scalar ||
+                    (ind_acc.count % 3) != 0) {
+                    return make_error(ErrorCode::ParseError,
+                                      "Invalid glTF index accessor in: " + path);
+                }
                 const size_t ind_start = mesh.indices.size();
                 mesh.indices.resize(ind_start + ind_acc.count);
+                bool oob_index = false;
                 fastgltf::iterateAccessorWithIndex<u32>(
                     gltf_asset,
                     ind_acc,
                     [&](u32 ind, size_t idx) {
+                        if (ind >= pos_acc.count) {
+                            oob_index = true;
+                            return;
+                        }
                         mesh.indices[ind_start + idx] = static_cast<u32>(vert_start + ind);
                     });
+                if (oob_index) {
+                    return make_error(ErrorCode::ParseError,
+                                      "glTF primitive contains out-of-range vertex index in: " + path);
+                }
             }
         }
 
         if (!mesh.vertices.empty() && !mesh.indices.empty()) {
-            (void)optimize_and_build_meshlets(mesh);
+            if (auto opt_res = optimize_and_build_meshlets(mesh); !opt_res) {
+                return std::unexpected(opt_res.error());
+            }
         }
         scene.meshes.push_back(std::move(mesh));
     }

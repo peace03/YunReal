@@ -1,6 +1,8 @@
 #include "yunreal/asset/shader_compiler.hpp"
 
 #include <filesystem>
+#include <mutex>
+#include <system_error>
 #include <unordered_set>
 
 #include <slang-com-ptr.h>
@@ -9,6 +11,16 @@
 namespace yr::asset {
 
 namespace {
+
+std::filesystem::path path_from_utf8(std::string_view utf8) {
+    return std::filesystem::path(
+        std::u8string_view(reinterpret_cast<const char8_t*>(utf8.data()), utf8.size()));
+}
+
+std::string path_to_utf8(const std::filesystem::path& path) {
+    const std::u8string u8 = path.u8string();
+    return std::string(reinterpret_cast<const char*>(u8.data()), u8.size());
+}
 
 std::string get_diagnostics(const Slang::ComPtr<slang::IBlob>& blob) {
     if (!blob || blob->getBufferSize() == 0) {
@@ -24,26 +36,35 @@ public:
         : m_global_session(std::move(global_session)) {}
 
     Result<CompiledShader> compile(const ShaderCompileDesc& desc) override {
-        const std::filesystem::path src_path(desc.source_path);
-        if (!std::filesystem::exists(src_path)) {
+        if (desc.source_path.empty() || desc.entry_point.empty()) {
+            return make_error(ErrorCode::InvalidArgument,
+                              "Shader source_path and entry_point cannot be empty.");
+        }
+
+        const std::filesystem::path src_path = path_from_utf8(desc.source_path);
+        std::error_code fs_ec;
+        if (!std::filesystem::is_regular_file(src_path, fs_ec) || fs_ec) {
             return make_error(ErrorCode::NotFound, "Shader source file not found: " + desc.source_path);
         }
+
+        std::scoped_lock lock(m_mutex);
 
         // Configure target
         slang::TargetDesc target_desc{};
         if (desc.target == ShaderTarget::SpirV) {
             target_desc.format = SLANG_SPIRV;
             target_desc.profile = m_global_session->findProfile("spirv_1_5");
+            target_desc.flags = SLANG_TARGET_FLAG_GENERATE_SPIRV_DIRECTLY;
         } else {
             target_desc.format = SLANG_DXIL;
             target_desc.profile = m_global_session->findProfile("sm_6_6");
+            target_desc.flags = 0;
         }
-        target_desc.flags = SLANG_TARGET_FLAG_GENERATE_SPIRV_DIRECTLY;
 
         // Configure search paths
         std::vector<std::string> search_dirs = desc.include_dirs;
         if (src_path.has_parent_path()) {
-            search_dirs.push_back(src_path.parent_path().string());
+            search_dirs.push_back(path_to_utf8(src_path.parent_path()));
         }
         std::vector<const char*> search_ptrs;
         search_ptrs.reserve(search_dirs.size());
@@ -51,22 +72,31 @@ public:
             search_ptrs.push_back(dir.c_str());
         }
 
-        // Configure defines
-        std::vector<slang::PreprocessorMacroDesc> macro_descs;
+        // Configure defines safely without invalidating small-string/vector buffer pointers
         std::vector<std::string> macro_names;
         std::vector<std::string> macro_values;
+        macro_names.reserve(desc.defines.size());
+        macro_values.reserve(desc.defines.size());
         for (const auto& def : desc.defines) {
             const auto eq = def.find('=');
             if (eq != std::string::npos) {
+                if (eq == 0) {
+                    return make_error(ErrorCode::InvalidArgument,
+                                      "Invalid empty macro name in define: " + def);
+                }
                 macro_names.push_back(def.substr(0, eq));
                 macro_values.push_back(def.substr(eq + 1));
-            } else {
+            } else if (!def.empty()) {
                 macro_names.push_back(def);
                 macro_values.push_back("1");
             }
+        }
+        std::vector<slang::PreprocessorMacroDesc> macro_descs;
+        macro_descs.reserve(macro_names.size());
+        for (size_t i = 0; i < macro_names.size(); ++i) {
             macro_descs.push_back(slang::PreprocessorMacroDesc{
-                .name = macro_names.back().c_str(),
-                .value = macro_values.back().c_str(),
+                .name = macro_names[i].c_str(),
+                .value = macro_values[i].c_str(),
             });
         }
 
@@ -163,7 +193,13 @@ public:
 
         // Reflection
         slang::ProgramLayout* layout = linked->getLayout(0, diag_blob.writeRef());
-        if (layout) {
+        if (!layout) {
+            const std::string diag = get_diagnostics(diag_blob);
+            return make_error(ErrorCode::CompilationError,
+                              "Failed to extract Slang reflection layout for: " + desc.source_path,
+                              diag);
+        }
+        {
             auto process_var = [&](slang::VariableLayoutReflection* var) {
                 if (!var) return;
                 const auto cat = var->getCategory();
@@ -231,6 +267,7 @@ public:
     }
 
 private:
+    std::mutex m_mutex;
     Slang::ComPtr<slang::IGlobalSession> m_global_session;
 };
 

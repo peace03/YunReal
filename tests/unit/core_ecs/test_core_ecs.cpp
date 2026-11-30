@@ -250,3 +250,89 @@ TEST_CASE("Scene codec load, save, patch, and inspect", "[ecs][scene]") {
     REQUIRE(inspect_none.has_value());
     REQUIRE(inspect_none->find("main_camera") == std::string::npos);
 }
+
+TEST_CASE("VFS sandbox traversal rejection and directory read guard", "[core][vfs][regression]") {
+    const auto temp_dir = std::filesystem::temp_directory_path() / "yunreal_test_vfs_sandbox";
+    std::filesystem::remove_all(temp_dir);
+    std::filesystem::create_directories(temp_dir / "assets" / "sub");
+
+    yr::Vfs vfs(temp_dir);
+    vfs.mount("assets://", "assets");
+
+    auto esc1 = vfs.resolve("assets://../secret.txt");
+    REQUIRE_FALSE(esc1.has_value());
+    REQUIRE(esc1.error().code == yr::ErrorCode::InvalidArgument);
+
+    auto esc2 = vfs.resolve("assets://sub/../../secret.txt");
+    REQUIRE_FALSE(esc2.has_value());
+    REQUIRE(esc2.error().code == yr::ErrorCode::InvalidArgument);
+
+    auto esc_drive = vfs.resolve("assets://C:/Windows/win.ini");
+    REQUIRE_FALSE(esc_drive.has_value());
+    REQUIRE(esc_drive.error().code == yr::ErrorCode::InvalidArgument);
+
+    auto esc_root = vfs.resolve("../../outside.txt");
+    REQUIRE_FALSE(esc_root.has_value());
+    REQUIRE(esc_root.error().code == yr::ErrorCode::InvalidArgument);
+
+    auto dir_read = vfs.read_binary("assets://sub");
+    REQUIRE_FALSE(dir_read.has_value());
+
+    std::filesystem::remove_all(temp_dir);
+}
+
+TEST_CASE("Scene codec rejects reserved IDs, parent cycles, and missing prefabs", "[ecs][scene][regression]") {
+    SECTION("Reserved and delimiter entity IDs") {
+        yr::ecs::World world;
+        const std::string reserved_json = R"({"version":"1.0","entities":[{"id":"flecs"}]})";
+        auto res1 = yr::ecs::load_scene_json(world, reserved_json);
+        REQUIRE_FALSE(res1.has_value());
+        REQUIRE(res1.error().code == yr::ErrorCode::SchemaValidationError);
+
+        const std::string dotted_json = R"({"version":"1.0","entities":[{"id":"a.b"}]})";
+        auto res2 = yr::ecs::load_scene_json(world, dotted_json);
+        REQUIRE_FALSE(res2.has_value());
+        REQUIRE(res2.error().code == yr::ErrorCode::SchemaValidationError);
+        REQUIRE_FALSE(world.raw().lookup("a").is_valid());
+    }
+
+    SECTION("Two-node parent cycle does not mutate world") {
+        yr::ecs::World world;
+        const std::string cycle_json = R"({
+            "version": "1.0",
+            "entities": [
+                {"id": "node_a", "parent": "node_b"},
+                {"id": "node_b", "parent": "node_a"}
+            ]
+        })";
+        auto res = yr::ecs::load_scene_json(world, cycle_json);
+        REQUIRE_FALSE(res.has_value());
+        REQUIRE(res.error().code == yr::ErrorCode::SchemaValidationError);
+        REQUIRE_FALSE(world.raw().lookup("node_a").is_valid());
+        REQUIRE_FALSE(world.raw().lookup("node_b").is_valid());
+    }
+
+    SECTION("Self-parent cycle is rejected") {
+        yr::ecs::World world;
+        const std::string self_cycle = R"({
+            "version": "1.0",
+            "entities": [{"id": "self_node", "parent": "self_node"}]
+        })";
+        auto res = yr::ecs::load_scene_json(world, self_cycle);
+        REQUIRE_FALSE(res.has_value());
+        REQUIRE(res.error().code == yr::ErrorCode::SchemaValidationError);
+        REQUIRE_FALSE(world.raw().lookup("self_node").is_valid());
+    }
+
+    SECTION("Missing prefab is rejected before mutating world") {
+        yr::ecs::World world;
+        const std::string bad_prefab = R"({
+            "version": "1.0",
+            "entities": [{"id": "inst_node", "prefab": "missing_prefab"}]
+        })";
+        auto res = yr::ecs::load_scene_json(world, bad_prefab);
+        REQUIRE_FALSE(res.has_value());
+        REQUIRE(res.error().code == yr::ErrorCode::NotFound);
+        REQUIRE_FALSE(world.raw().lookup("inst_node").is_valid());
+    }
+}

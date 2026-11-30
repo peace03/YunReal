@@ -29,6 +29,7 @@ cbuffer FrameConstants {
 [[vk::binding(1, 0)]]
 cbuffer MaterialConstants {
     float4x4 model;
+    float4x4 normal_matrix;
     float4 base_color;
     float metallic;
     float roughness;
@@ -42,7 +43,7 @@ VertexOutput vs_main(VertexInput input) {
     float4 world_pos = mul(model, float4(input.position, 1.0f));
     output.world_pos = world_pos.xyz;
     output.position = mul(view_proj, world_pos);
-    output.normal = normalize(mul((float3x3)model, input.normal));
+    output.normal = normalize(mul((float3x3)normal_matrix, input.normal));
     output.tangent = input.tangent;
     output.uv0 = input.uv0;
     return output;

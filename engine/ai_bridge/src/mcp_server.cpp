@@ -4,16 +4,58 @@
 #include "yunreal/ecs/scene_codec.hpp"
 
 #include <algorithm>
+#include <exception>
+#include <filesystem>
 #include <fstream>
 #include <glaze/glaze.hpp>
 #include <glaze/json/schema.hpp>
 #include <iostream>
 #include <sstream>
+#include <string>
+#include <string_view>
+#include <system_error>
 #include <unordered_map>
 
 namespace yr::ai_bridge {
 
 namespace detail {
+
+constexpr std::string_view kMissingIdSentinel = "__YR_MISSING_ID__";
+
+[[nodiscard]] std::filesystem::path path_from_utf8(std::string_view utf8) {
+    return std::filesystem::path(
+        std::u8string_view(reinterpret_cast<const char8_t*>(utf8.data()), utf8.size()));
+}
+
+[[nodiscard]] std::string json_escape(std::string_view value) {
+    std::string encoded;
+    if (glz::write_json(value, encoded)) {
+        return "\"\"";
+    }
+    return encoded;
+}
+
+[[nodiscard]] std::string make_rpc_error(std::string_view id_json,
+                                         int code,
+                                         std::string_view message) {
+    return std::string(R"({"jsonrpc":"2.0","id":)") + std::string(id_json) +
+           R"(,"error":{"code":)" + std::to_string(code) +
+           R"(,"message":)" + json_escape(message) + "}}";
+}
+
+[[nodiscard]] bool is_valid_rpc_id(std::string_view id_json) noexcept {
+    if (id_json.empty()) {
+        return false;
+    }
+    if (id_json == "null") {
+        return true;
+    }
+    const char first = id_json.front();
+    if (first == '{' || first == '[' || id_json == "true" || id_json == "false") {
+        return false;
+    }
+    return true;
+}
 
 struct ToolContentItem {
     std::string type = "text";
@@ -55,7 +97,7 @@ struct ShaderRecompileParams {
 
 struct JsonRpcRequest {
     std::string jsonrpc;
-    glz::raw_json id;
+    glz::raw_json id{std::string(kMissingIdSentinel)};
     std::string method;
     glz::raw_json params;
 };
@@ -88,7 +130,17 @@ public:
                                              std::string_view params_json) override {
         for (size_t i = 0; i < tools_.size(); ++i) {
             if (tools_[i].name == tool_name) {
-                return handlers_[i](params_json);
+                try {
+                    return handlers_[i](params_json);
+                } catch (const std::exception& e) {
+                    return make_error(ErrorCode::Unknown,
+                                      "Tool handler threw exception: " + std::string(tool_name),
+                                      e.what());
+                } catch (...) {
+                    return make_error(ErrorCode::Unknown,
+                                      "Tool handler threw unknown exception: " +
+                                          std::string(tool_name));
+                }
             }
         }
         return make_error(ErrorCode::NotFound,
@@ -122,11 +174,15 @@ void register_default_tools(IMcpToolRegistry& registry,
             if (ec) {
                 return make_error(ErrorCode::ParseError, "Failed to parse scene.load parameters.");
             }
-            auto load_res = ecs::load_scene_file(world, p.scene_path);
+            if (p.scene_path.empty()) {
+                return make_error(ErrorCode::InvalidArgument, "scene_path cannot be empty.");
+            }
+            auto load_res = ecs::load_scene_file(world, detail::path_from_utf8(p.scene_path));
             if (!load_res) {
                 return std::unexpected(load_res.error());
             }
-            return R"({"ok":true,"scene_path":")" + p.scene_path + R"("})";
+            return std::string(R"({"ok":true,"scene_path":)") +
+                   detail::json_escape(p.scene_path) + "}";
         });
 
     // 2. scene.inspect
@@ -139,7 +195,10 @@ void register_default_tools(IMcpToolRegistry& registry,
         [&world](std::string_view params_json) -> Result<std::string> {
             detail::SceneInspectParams p{};
             if (!params_json.empty()) {
-                (void)glz::read_json(p, params_json);
+                if (auto ec = glz::read_json(p, params_json); ec) {
+                    return make_error(ErrorCode::ParseError,
+                                      "Failed to parse scene.inspect parameters.");
+                }
             }
             auto inspect_res = ecs::inspect_world_json(world, p.query);
             if (!inspect_res && inspect_res.error().code == ErrorCode::NotImplemented) {
@@ -153,7 +212,7 @@ void register_default_tools(IMcpToolRegistry& registry,
         McpToolInfo{
             .name = "scene.patch",
             .description = "Applies RFC 6902 JSON patch to a scene document.",
-            .input_schema_json = R"({"type":"object","properties":{"scene_json":{"type":"string"},"scene_path":{"type":"string"},"patch":{"type":"array"}}})",
+            .input_schema_json = R"({"type":"object","properties":{"scene_json":{"type":"string"},"scene_path":{"type":"string"},"patch":{"type":"array"}},"required":["patch"]})",
         },
         [](std::string_view params_json) -> Result<std::string> {
             detail::ScenePatchParams p{};
@@ -161,25 +220,39 @@ void register_default_tools(IMcpToolRegistry& registry,
             if (ec) {
                 return make_error(ErrorCode::ParseError, "Failed to parse scene.patch parameters.");
             }
+            if (p.patch.str.empty()) {
+                return make_error(ErrorCode::InvalidArgument,
+                                  "scene.patch requires a RFC 6902 'patch' array.");
+            }
 
             std::string scene_text;
             if (p.scene_json.has_value()) {
                 scene_text = *p.scene_json;
             } else if (p.scene_path.has_value()) {
-                std::ifstream file(*p.scene_path);
+                const auto fs_path = detail::path_from_utf8(*p.scene_path);
+                std::error_code fs_ec;
+                if (!std::filesystem::is_regular_file(fs_path, fs_ec) || fs_ec) {
+                    return make_error(ErrorCode::NotFound,
+                                      "Scene file not found for patching: " + *p.scene_path);
+                }
+                std::ifstream file(fs_path, std::ios::in | std::ios::binary);
                 if (!file.is_open()) {
                     return make_error(ErrorCode::IoError,
                                       "Failed to open scene file for patching: " + *p.scene_path);
                 }
                 scene_text.assign((std::istreambuf_iterator<char>(file)),
                                   std::istreambuf_iterator<char>());
+                if (file.bad()) {
+                    return make_error(ErrorCode::IoError,
+                                      "Failed while reading scene file for patching: " +
+                                          *p.scene_path);
+                }
             } else {
                 return make_error(ErrorCode::InvalidArgument,
                                   "scene.patch requires either scene_json or scene_path.");
             }
 
-            const std::string patch_str = p.patch.str.empty() ? "[]" : p.patch.str;
-            return ecs::apply_scene_patch_json(scene_text, patch_str);
+            return ecs::apply_scene_patch_json(scene_text, p.patch.str);
         });
 
     // 4. render.capture_aov
@@ -225,7 +298,10 @@ void register_default_tools(IMcpToolRegistry& registry,
         [hooks](std::string_view params_json) -> Result<std::string> {
             detail::ProfileFrameParams p{};
             if (!params_json.empty()) {
-                (void)glz::read_json(p, params_json);
+                if (auto ec = glz::read_json(p, params_json); ec) {
+                    return make_error(ErrorCode::ParseError,
+                                      "Failed to parse render.profile_frame parameters.");
+                }
             }
             if (hooks.profile_frame) {
                 auto rep_res = hooks.profile_frame(p.frames);
@@ -288,6 +364,9 @@ void register_default_tools(IMcpToolRegistry& registry,
                 return make_error(ErrorCode::ParseError,
                                   "Failed to parse shader.recompile parameters.");
             }
+            if (p.shader_path.empty()) {
+                return make_error(ErrorCode::InvalidArgument, "shader_path cannot be empty.");
+            }
             if (hooks.recompile_shader) {
                 return hooks.recompile_shader(p.shader_path);
             }
@@ -301,91 +380,134 @@ void register_default_tools(IMcpToolRegistry& registry,
             if (!comp_res) {
                 return std::unexpected(comp_res.error());
             }
-            return R"({"ok":true,"bindings":)" + std::to_string(comp_res->bindings.size()) +
-                   R"(,"diagnostics":")" + comp_res->diagnostics + R"("})";
+            return std::string(R"({"ok":true,"bindings":)") +
+                   std::to_string(comp_res->bindings.size()) +
+                   R"(,"diagnostics":)" + detail::json_escape(comp_res->diagnostics) + "}";
         });
 }
 
 std::string handle_json_rpc_message(IMcpToolRegistry& registry, std::string_view json_line) {
-    detail::JsonRpcRequest req{};
-    auto ec = glz::read_json(req, json_line);
-    if (ec) {
-        return R"({"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}})";
-    }
+    std::string id_for_error = "null";
+    try {
+        const auto first = json_line.find_first_not_of(" \t\r\n");
+        if (first == std::string_view::npos) {
+            return detail::make_rpc_error("null", -32600, "Invalid Request");
+        }
+        const auto last = json_line.find_last_not_of(" \t\r\n");
+        const std::string_view trimmed = json_line.substr(first, last - first + 1);
 
-    std::string id_str = req.id.str.empty() ? "null" : req.id.str;
+        if (trimmed.front() == '[') {
+            std::vector<glz::raw_json> batch_items;
+            if (glz::read_json(batch_items, trimmed)) {
+                return detail::make_rpc_error("null", -32700, "Parse error");
+            }
+            return detail::make_rpc_error("null", -32600, "Batch requests are not supported");
+        }
 
-    if (req.method == "initialize") {
-        return R"({"jsonrpc":"2.0","id":)" + id_str +
-               R"(,"result":{"protocolVersion":"2024-11-05","capabilities":{"tools":{}},"serverInfo":{"name":"yunreal-mcp","version":"0.1.0"}}})";
-    }
+        detail::JsonRpcRequest req{};
+        auto ec = glz::read_json(req, trimmed);
+        if (ec) {
+            return detail::make_rpc_error("null", -32700, "Parse error");
+        }
 
-    if (req.method == "notifications/initialized") {
-        if (id_str != "null") {
+        const bool is_notification = (req.id.str == detail::kMissingIdSentinel);
+        if (!is_notification) {
+            if (!detail::is_valid_rpc_id(req.id.str)) {
+                return detail::make_rpc_error("null", -32600, "Invalid Request: invalid id");
+            }
+            id_for_error = req.id.str;
+        }
+
+        if (req.jsonrpc != "2.0" || req.method.empty()) {
+            return detail::make_rpc_error(id_for_error, -32600, "Invalid Request");
+        }
+
+        if (is_notification) {
+            return {};
+        }
+
+        const std::string& id_str = req.id.str;
+
+        if (req.method == "initialize") {
+            return R"({"jsonrpc":"2.0","id":)" + id_str +
+                   R"(,"result":{"protocolVersion":"2024-11-05","capabilities":{"tools":{}},"serverInfo":{"name":"yunreal-mcp","version":"0.1.0"}}})";
+        }
+
+        if (req.method == "notifications/initialized" || req.method == "ping") {
             return R"({"jsonrpc":"2.0","id":)" + id_str + R"(,"result":{}})";
         }
-        return R"({"jsonrpc":"2.0","result":{}})";
-    }
 
-    if (req.method == "tools/list") {
-        auto tools = registry.list_tools();
-        std::string json = R"({"jsonrpc":"2.0","id":)" + id_str + R"(,"result":{"tools":[)";
-        for (size_t i = 0; i < tools.size(); ++i) {
-            if (i > 0) {
-                json += ",";
+        if (req.method == "tools/list") {
+            auto tools = registry.list_tools();
+            std::string json = R"({"jsonrpc":"2.0","id":)" + id_str + R"(,"result":{"tools":[)";
+            for (size_t i = 0; i < tools.size(); ++i) {
+                if (i > 0) {
+                    json += ",";
+                }
+                std::string schema_str = tools[i].input_schema_json.empty() ? R"({"type":"object"})"
+                                                                            : tools[i].input_schema_json;
+                json += R"({"name":)" + detail::json_escape(tools[i].name) +
+                        R"(,"description":)" + detail::json_escape(tools[i].description) +
+                        R"(,"inputSchema":)" + schema_str + "}";
             }
-            std::string schema_str = tools[i].input_schema_json.empty() ? R"({"type":"object"})"
-                                                                        : tools[i].input_schema_json;
-            std::string escaped_name;
-            std::string escaped_desc;
-            (void)glz::write_json(tools[i].name, escaped_name);
-            (void)glz::write_json(tools[i].description, escaped_desc);
-
-            json += R"({"name":)" + escaped_name + R"(,"description":)" + escaped_desc +
-                    R"(,"inputSchema":)" + schema_str + "}";
-        }
-        json += "]}}";
-        return json;
-    }
-
-    if (req.method == "tools/call") {
-        detail::ToolCallParams call_params{};
-        std::string params_str = req.params.str.empty() ? "{}" : req.params.str;
-        auto param_ec = glz::read_json(call_params, params_str);
-        if (param_ec || call_params.name.empty()) {
-            return R"({"jsonrpc":"2.0","id":)" + id_str +
-                   R"(,"error":{"code":-32602,"message":"Invalid params: missing tool name"}})";
+            json += "]}}";
+            return json;
         }
 
-        std::string args = call_params.arguments.str.empty() ? "{}" : call_params.arguments.str;
-        auto invoke_res = registry.invoke(call_params.name, args);
-
-        detail::ToolCallResult result{};
-        if (invoke_res.has_value()) {
-            result.isError = false;
-            result.content.push_back(detail::ToolContentItem{
-                .type = "text",
-                .text = *invoke_res,
-            });
-        } else {
-            result.isError = true;
-            std::string err_msg = invoke_res.error().message;
-            if (!invoke_res.error().detail.empty()) {
-                err_msg += ": " + invoke_res.error().detail;
+        if (req.method == "tools/call") {
+            detail::ToolCallParams call_params{};
+            std::string params_str = req.params.str.empty() ? "{}" : req.params.str;
+            auto param_ec = glz::read_json(call_params, params_str);
+            if (param_ec || call_params.name.empty()) {
+                return detail::make_rpc_error(id_str, -32602, "Invalid params: missing tool name");
             }
-            result.content.push_back(detail::ToolContentItem{
-                .type = "text",
-                .text = std::move(err_msg),
-            });
+
+            const auto tools = registry.list_tools();
+            const bool tool_exists = std::any_of(
+                tools.begin(),
+                tools.end(),
+                [&](const McpToolInfo& t) { return t.name == call_params.name; });
+            if (!tool_exists) {
+                return detail::make_rpc_error(
+                    id_str, -32602, "Unknown tool: " + call_params.name);
+            }
+
+            std::string args = call_params.arguments.str.empty() ? "{}" : call_params.arguments.str;
+            auto invoke_res = registry.invoke(call_params.name, args);
+
+            detail::ToolCallResult result{};
+            if (invoke_res.has_value()) {
+                result.isError = false;
+                result.content.push_back(detail::ToolContentItem{
+                    .type = "text",
+                    .text = *invoke_res,
+                });
+            } else {
+                result.isError = true;
+                std::string err_msg = invoke_res.error().message;
+                if (!invoke_res.error().detail.empty()) {
+                    err_msg += ": " + invoke_res.error().detail;
+                }
+                result.content.push_back(detail::ToolContentItem{
+                    .type = "text",
+                    .text = std::move(err_msg),
+                });
+            }
+
+            std::string serialized_result;
+            if (glz::write_json(result, serialized_result)) {
+                return detail::make_rpc_error(id_str, -32603, "Failed to serialize tool result");
+            }
+            return R"({"jsonrpc":"2.0","id":)" + id_str + R"(,"result":)" + serialized_result + "}";
         }
 
-        std::string serialized_result;
-        (void)glz::write_json(result, serialized_result);
-        return R"({"jsonrpc":"2.0","id":)" + id_str + R"(,"result":)" + serialized_result + "}";
+        return detail::make_rpc_error(id_str, -32601, "Method not found: " + req.method);
+    } catch (const std::exception& e) {
+        return detail::make_rpc_error(
+            id_for_error, -32603, std::string("Internal error: ") + e.what());
+    } catch (...) {
+        return detail::make_rpc_error(id_for_error, -32603, "Internal error");
     }
-
-    return R"({"jsonrpc":"2.0","id":)" + id_str +
-           R"(,"error":{"code":-32601,"message":"Method not found: )" + req.method + R"("}})";
 }
 
 void run_mcp_stdio_loop(IMcpToolRegistry& registry, std::istream& in, std::ostream& out) {
@@ -410,22 +532,34 @@ void run_mcp_stdio_loop(IMcpToolRegistry& registry, std::istream& in, std::ostre
 }
 
 Result<std::string> frame_report_to_json(const FrameReport& report) {
-    std::string out;
-    auto ec = glz::write_json(report, out);
-    if (ec) {
-        return make_error(ErrorCode::ParseError, "Failed to serialize FrameReport to JSON.");
+    try {
+        std::string out;
+        auto ec = glz::write_json(report, out);
+        if (ec) {
+            return make_error(ErrorCode::ParseError, "Failed to serialize FrameReport to JSON.");
+        }
+        return out;
+    } catch (const std::exception& e) {
+        return make_error(ErrorCode::Unknown,
+                          "Unexpected exception while serializing FrameReport.",
+                          e.what());
     }
-    return out;
 }
 
 Result<std::string> frame_report_schema_json() {
-    std::string out;
-    auto ec = glz::write_json_schema<FrameReport>(out);
-    if (ec) {
-        return make_error(ErrorCode::SchemaValidationError,
-                          "Failed to generate JSON Schema for FrameReport.");
+    try {
+        std::string out;
+        auto ec = glz::write_json_schema<FrameReport>(out);
+        if (ec) {
+            return make_error(ErrorCode::SchemaValidationError,
+                              "Failed to generate JSON Schema for FrameReport.");
+        }
+        return out;
+    } catch (const std::exception& e) {
+        return make_error(ErrorCode::Unknown,
+                          "Unexpected exception while generating FrameReport schema.",
+                          e.what());
     }
-    return out;
 }
 
 } // namespace yr::ai_bridge

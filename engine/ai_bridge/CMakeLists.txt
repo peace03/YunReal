@@ -13,7 +13,6 @@ target_link_libraries(yr_ai_bridge
     PUBLIC
         yr::core
         yr::ecs
-        yr::rhi
         yr::asset
         glaze::glaze
         yr_compiler_options

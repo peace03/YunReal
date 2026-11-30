@@ -1,6 +1,8 @@
 add_library(yr_rhi STATIC
     src/rhi_command_list_vk.cpp
     src/rhi_device_vk.cpp
+    src/rhi_readback_vk.cpp
+    src/rhi_swapchain_vk.cpp
 )
 add_library(yr::rhi ALIAS yr_rhi)
 

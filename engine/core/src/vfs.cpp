@@ -2,10 +2,42 @@
 
 #include <cctype>
 #include <fstream>
+#include <system_error>
 
 namespace yr {
 
 namespace {
+
+std::filesystem::path path_from_utf8(std::string_view utf8) {
+    return std::filesystem::path(
+        std::u8string_view(reinterpret_cast<const char8_t*>(utf8.data()), utf8.size()));
+}
+
+std::string path_to_utf8(const std::filesystem::path& path) {
+    const std::u8string u8 = path.u8string();
+    return std::string(reinterpret_cast<const char*>(u8.data()), u8.size());
+}
+
+bool is_within_root(const std::filesystem::path& candidate, const std::filesystem::path& base) {
+    auto check_rel = [](const std::filesystem::path& c, const std::filesystem::path& b) {
+        const std::filesystem::path rel = c.lexically_relative(b);
+        if (rel.empty()) {
+            return false;
+        }
+        return *rel.begin() != "..";
+    };
+    if (!check_rel(candidate, base)) {
+        return false;
+    }
+    std::error_code ec_base;
+    std::error_code ec_cand;
+    const auto canon_base = std::filesystem::weakly_canonical(base, ec_base);
+    const auto canon_cand = std::filesystem::weakly_canonical(candidate, ec_cand);
+    if (!ec_base && !ec_cand && !check_rel(canon_cand, canon_base)) {
+        return false;
+    }
+    return true;
+}
 
 std::string normalize_alias(std::string_view alias) {
     if (alias.ends_with("://")) {
@@ -74,17 +106,35 @@ Result<std::filesystem::path> Vfs::resolve(std::string_view virtual_path) const 
             while (!rel_sub.empty() && (rel_sub.front() == '/' || rel_sub.front() == '\\')) {
                 rel_sub.remove_prefix(1);
             }
-            return (it->second / std::filesystem::path(rel_sub)).lexically_normal();
+            const std::filesystem::path rel_path = path_from_utf8(rel_sub);
+            if (rel_path.is_absolute() || rel_path.has_root_name() || rel_path.has_root_directory()) {
+                return make_error(ErrorCode::InvalidArgument,
+                                  "Virtual path cannot contain a root or drive prefix: " +
+                                      std::string(virtual_path));
+            }
+            const std::filesystem::path base = it->second.lexically_normal();
+            const std::filesystem::path candidate = (base / rel_path).lexically_normal();
+            if (!is_within_root(candidate, base)) {
+                return make_error(ErrorCode::InvalidArgument,
+                                  "Virtual path escapes mount directory: " + std::string(virtual_path));
+            }
+            return candidate;
         }
     }
 
-    std::filesystem::path fs_path(virtual_path);
+    const std::filesystem::path fs_path = path_from_utf8(virtual_path);
     if (fs_path.is_absolute()) {
         return fs_path.lexically_normal();
     }
 
     if (!project_root_.empty()) {
-        return (project_root_ / fs_path).lexically_normal();
+        const std::filesystem::path base = project_root_.lexically_normal();
+        const std::filesystem::path candidate = (base / fs_path).lexically_normal();
+        if (!is_within_root(candidate, base)) {
+            return make_error(ErrorCode::InvalidArgument,
+                              "Relative path escapes project root: " + std::string(virtual_path));
+        }
+        return candidate;
     }
 
     return fs_path.lexically_normal();
@@ -159,7 +209,17 @@ Result<std::vector<u8>> Vfs::read_binary(std::string_view virtual_path) const {
     }
 
     file.seekg(0, std::ios::end);
-    auto size = file.tellg();
+    const auto size = file.tellg();
+    if (!file || size < 0) {
+        return make_error(ErrorCode::IoError,
+                          "Failed to determine readable file size for: " + path_to_utf8(*resolved));
+    }
+    std::error_code type_ec;
+    if (std::filesystem::is_directory(*resolved, type_ec) ||
+        (!std::filesystem::is_regular_file(*resolved, type_ec) && !type_ec)) {
+        return make_error(ErrorCode::IoError,
+                          "Path is not a regular file: " + path_to_utf8(*resolved));
+    }
     file.seekg(0, std::ios::beg);
 
     std::vector<u8> bytes(static_cast<size_t>(size));
@@ -185,7 +245,7 @@ Result<void> Vfs::write_binary(std::string_view virtual_path, const std::vector<
         std::filesystem::create_directories(resolved->parent_path(), ec);
         if (ec) {
             return make_error(ErrorCode::IoError,
-                              "Failed to create directories for: " + resolved->string(),
+                              "Failed to create directories for: " + path_to_utf8(*resolved),
                               ec.message());
         }
     }
@@ -193,7 +253,7 @@ Result<void> Vfs::write_binary(std::string_view virtual_path, const std::vector<
     std::ofstream file(*resolved, std::ios::out | std::ios::trunc | std::ios::binary);
     if (!file.is_open()) {
         return make_error(ErrorCode::IoError,
-                          "Failed to open file for writing: " + resolved->string());
+                          "Failed to open file for writing: " + path_to_utf8(*resolved));
     }
 
     if (!bytes.empty()) {
@@ -201,7 +261,7 @@ Result<void> Vfs::write_binary(std::string_view virtual_path, const std::vector<
                    static_cast<std::streamsize>(bytes.size()));
         if (!file) {
             return make_error(ErrorCode::IoError,
-                              "Failed to write binary data to: " + resolved->string());
+                              "Failed to write binary data to: " + path_to_utf8(*resolved));
         }
     }
 

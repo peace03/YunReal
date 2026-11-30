@@ -6,6 +6,10 @@
 
 namespace yr::rhi {
 
+[[nodiscard]] constexpr bool is_depth_format(Format format) noexcept {
+    return format == Format::D32_FLOAT || format == Format::D24_UNORM_S8_UINT;
+}
+
 [[nodiscard]] constexpr nvrhi::Format to_nvrhi_format(Format format) noexcept {
     switch (format) {
     case Format::RGBA8_UNORM:

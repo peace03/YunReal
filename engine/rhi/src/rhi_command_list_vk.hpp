@@ -1,5 +1,6 @@
 #pragma once
 
+#include "yunreal/core/result.hpp"
 #include "yunreal/rhi/rhi_command_list.hpp"
 
 #include <nvrhi/nvrhi.h>
@@ -7,6 +8,7 @@
 #include <array>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -42,6 +44,14 @@ public:
         return nvrhi_cmd_.Get();
     }
 
+    [[nodiscard]] bool is_closed() const noexcept {
+        return is_closed_;
+    }
+
+    [[nodiscard]] const std::optional<Error>& recorded_error() const noexcept {
+        return recorded_error_;
+    }
+
     [[nodiscard]] const std::vector<GpuPassTiming>& pass_timings() const noexcept {
         return pass_timings_;
     }
@@ -53,6 +63,8 @@ public:
     void resolve_timer_queries();
 
 private:
+    void set_error(ErrorCode code, std::string message);
+
     struct PendingTiming {
         std::string pass_name;
         u64 draw_calls = 0;
@@ -73,13 +85,17 @@ private:
     nvrhi::GraphicsState current_graphics_state_{};
     std::vector<nvrhi::FramebufferHandle> active_framebuffers_;
     std::vector<nvrhi::BindingSetHandle> active_binding_sets_;
+    std::vector<nvrhi::ResourceHandle> retained_resources_;
     std::map<std::pair<u32, u32>, BoundUniform> bound_uniforms_;
     std::map<std::pair<u32, u32>, TextureHandle> bound_textures_;
     std::array<nvrhi::VertexBufferBinding, 16> vertex_buffer_slots_{};
     std::array<bool, 16> vertex_buffer_active_{};
     nvrhi::IndexBufferBinding index_buffer_{};
 
+    bool is_open_ = false;
+    bool is_closed_ = false;
     bool in_render_pass_ = false;
+    std::optional<Error> recorded_error_;
     std::string current_pass_name_;
     u64 current_pass_draw_calls_ = 0;
     u64 current_pass_triangles_ = 0;

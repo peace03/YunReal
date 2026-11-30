@@ -31,11 +31,20 @@ spdlog::level::level_enum to_spdlog_level(LogLevel level) noexcept {
 
 } // namespace
 
+static std::shared_ptr<spdlog::logger> get_or_create_stderr_logger_locked(std::string_view app_name) {
+    const std::string name = app_name.empty() ? std::string("YunReal") : std::string(app_name);
+    if (auto existing = spdlog::get(name)) {
+        return existing;
+    }
+    auto created = spdlog::stderr_color_mt(name);
+    created->set_pattern("[%Y-%m-%d %H:%M:%S.%e] [%n] [%^%l%$] %v");
+    return created;
+}
+
 void init_logging(std::string_view app_name, LogLevel level) {
     std::scoped_lock lock(g_log_mutex);
     if (!g_logger) {
-        g_logger = spdlog::stdout_color_mt(std::string(app_name));
-        g_logger->set_pattern("[%Y-%m-%d %H:%M:%S.%e] [%n] [%^%l%$] %v");
+        g_logger = get_or_create_stderr_logger_locked(app_name);
     }
     g_logger->set_level(to_spdlog_level(level));
 }
@@ -43,8 +52,7 @@ void init_logging(std::string_view app_name, LogLevel level) {
 std::shared_ptr<spdlog::logger> get_logger() {
     std::scoped_lock lock(g_log_mutex);
     if (!g_logger) {
-        g_logger = spdlog::stdout_color_mt("YunReal");
-        g_logger->set_pattern("[%Y-%m-%d %H:%M:%S.%e] [%n] [%^%l%$] %v");
+        g_logger = get_or_create_stderr_logger_locked("YunReal");
     }
     return g_logger;
 }
