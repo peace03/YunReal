@@ -1,5 +1,6 @@
 add_library(yr_rhi STATIC
-    src/rhi_stub.cpp
+    src/rhi_command_list_vk.cpp
+    src/rhi_device_vk.cpp
 )
 add_library(yr::rhi ALIAS yr_rhi)
 
@@ -13,4 +14,10 @@ target_link_libraries(yr_rhi
         yr::core
         yr::platform
         yr_compiler_options
+    PRIVATE
+        nvrhi
+        nvrhi_vk
+        vk-bootstrap::vk-bootstrap
+        Vulkan::Headers
+        Vulkan::Vulkan
 )

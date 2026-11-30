@@ -1,5 +1,6 @@
 add_library(yr_platform STATIC
-    src/platform_stub.cpp
+    src/file_watch.cpp
+    src/window.cpp
 )
 add_library(yr::platform ALIAS yr_platform)
 
@@ -12,4 +13,6 @@ target_link_libraries(yr_platform
     PUBLIC
         yr::core
         yr_compiler_options
+    PRIVATE
+        SDL3::SDL3-static
 )

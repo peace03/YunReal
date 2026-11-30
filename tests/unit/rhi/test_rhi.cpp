@@ -4,7 +4,372 @@
 #include "yunreal/platform/window.hpp"
 #include "yunreal/rhi/rhi_device.hpp"
 
-TEST_CASE("Platform RHI Phase 1 test scaffold", "[rhi]") {
+#include <chrono>
+#include <filesystem>
+#include <fstream>
+#include <span>
+#include <thread>
+#include <vector>
+
+namespace {
+
+// SPIR-V bytecode generated from:
+// layout(location = 0) in vec4 inPos;
+// layout(location = 1) in vec4 inColor;
+// layout(location = 0) out vec4 outColor;
+// void main() { gl_Position = inPos; outColor = inColor; }
+const uint32_t kVertexShaderSpirv[] = {
+    0x07230203, 0x00010000, 0x000d000b, 0x00000018,
+    0x00000000, 0x00020011, 0x00000001, 0x0006000b,
+    0x00000001, 0x4c534c47, 0x6474732e, 0x3035342e,
+    0x00000000, 0x0003000e, 0x00000000, 0x00000001,
+    0x0009000f, 0x00000000, 0x00000004, 0x6e69616d,
+    0x00000000, 0x0000000d, 0x00000011, 0x00000015,
+    0x00000016, 0x00030003, 0x00000002, 0x000001c2,
+    0x000a0004, 0x475f4c47, 0x4c474f4f, 0x70635f45,
+    0x74735f70, 0x5f656c79, 0x656e696c, 0x7269645f,
+    0x69746365, 0x00006576, 0x00080004, 0x475f4c47,
+    0x4c474f4f, 0x6e695f45, 0x64756c63, 0x69645f65,
+    0x74636572, 0x00657669, 0x00040005, 0x00000004,
+    0x6e69616d, 0x00000000, 0x00060005, 0x0000000b,
+    0x505f6c67, 0x65567265, 0x78657472, 0x00000000,
+    0x00060006, 0x0000000b, 0x00000000, 0x505f6c67,
+    0x7469736f, 0x006e6f69, 0x00070006, 0x0000000b,
+    0x00000001, 0x505f6c67, 0x746e696f, 0x657a6953,
+    0x00000000, 0x00070006, 0x0000000b, 0x00000002,
+    0x435f6c67, 0x4470696c, 0x61747369, 0x0065636e,
+    0x00070006, 0x0000000b, 0x00000003, 0x435f6c67,
+    0x446c6c75, 0x61747369, 0x0065636e, 0x00030005,
+    0x0000000d, 0x00000000, 0x00040005, 0x00000011,
+    0x6f506e69, 0x00000073, 0x00050005, 0x00000015,
+    0x4374756f, 0x726f6c6f, 0x00000000, 0x00040005,
+    0x00000016, 0x6f436e69, 0x00726f6c, 0x00030047,
+    0x0000000b, 0x00000002, 0x00050048, 0x0000000b,
+    0x00000000, 0x0000000b, 0x00000000, 0x00050048,
+    0x0000000b, 0x00000001, 0x0000000b, 0x00000001,
+    0x00050048, 0x0000000b, 0x00000002, 0x0000000b,
+    0x00000003, 0x00050048, 0x0000000b, 0x00000003,
+    0x0000000b, 0x00000004, 0x00040047, 0x00000011,
+    0x0000001e, 0x00000000, 0x00040047, 0x00000015,
+    0x0000001e, 0x00000000, 0x00040047, 0x00000016,
+    0x0000001e, 0x00000001, 0x00020013, 0x00000002,
+    0x00030021, 0x00000003, 0x00000002, 0x00030016,
+    0x00000006, 0x00000020, 0x00040017, 0x00000007,
+    0x00000006, 0x00000004, 0x00040015, 0x00000008,
+    0x00000020, 0x00000000, 0x0004002b, 0x00000008,
+    0x00000009, 0x00000001, 0x0004001c, 0x0000000a,
+    0x00000006, 0x00000009, 0x0006001e, 0x0000000b,
+    0x00000007, 0x00000006, 0x0000000a, 0x0000000a,
+    0x00040020, 0x0000000c, 0x00000003, 0x0000000b,
+    0x0004003b, 0x0000000c, 0x0000000d, 0x00000003,
+    0x00040015, 0x0000000e, 0x00000020, 0x00000001,
+    0x0004002b, 0x0000000e, 0x0000000f, 0x00000000,
+    0x00040020, 0x00000010, 0x00000001, 0x00000007,
+    0x0004003b, 0x00000010, 0x00000011, 0x00000001,
+    0x00040020, 0x00000013, 0x00000003, 0x00000007,
+    0x0004003b, 0x00000013, 0x00000015, 0x00000003,
+    0x0004003b, 0x00000010, 0x00000016, 0x00000001,
+    0x00050036, 0x00000002, 0x00000004, 0x00000000,
+    0x00000003, 0x000200f8, 0x00000005, 0x0004003d,
+    0x00000007, 0x00000012, 0x00000011, 0x00050041,
+    0x00000013, 0x00000014, 0x0000000d, 0x0000000f,
+    0x0003003e, 0x00000014, 0x00000012, 0x0004003d,
+    0x00000007, 0x00000017, 0x00000016, 0x0003003e,
+    0x00000015, 0x00000017, 0x000100fd, 0x00010038,
+};
+
+// SPIR-V bytecode generated from:
+// layout(location = 0) in vec4 inColor;
+// layout(location = 0) out vec4 fragColor;
+// void main() { fragColor = inColor; }
+const uint32_t kFragmentShaderSpirv[] = {
+    0x07230203, 0x00010000, 0x000d000b, 0x0000000d,
+    0x00000000, 0x00020011, 0x00000001, 0x0006000b,
+    0x00000001, 0x4c534c47, 0x6474732e, 0x3035342e,
+    0x00000000, 0x0003000e, 0x00000000, 0x00000001,
+    0x0007000f, 0x00000004, 0x00000004, 0x6e69616d,
+    0x00000000, 0x00000009, 0x0000000b, 0x00030010,
+    0x00000004, 0x00000007, 0x00030003, 0x00000002,
+    0x000001c2, 0x000a0004, 0x475f4c47, 0x4c474f4f,
+    0x70635f45, 0x74735f70, 0x5f656c79, 0x656e696c,
+    0x7269645f, 0x69746365, 0x00006576, 0x00080004,
+    0x475f4c47, 0x4c474f4f, 0x6e695f45, 0x64756c63,
+    0x69645f65, 0x74636572, 0x00657669, 0x00040005,
+    0x00000004, 0x6e69616d, 0x00000000, 0x00050005,
+    0x00000009, 0x67617266, 0x6f6c6f43, 0x00000072,
+    0x00040005, 0x0000000b, 0x6f436e69, 0x00726f6c,
+    0x00040047, 0x00000009, 0x0000001e, 0x00000000,
+    0x00040047, 0x0000000b, 0x0000001e, 0x00000000,
+    0x00020013, 0x00000002, 0x00030021, 0x00000003,
+    0x00000002, 0x00030016, 0x00000006, 0x00000020,
+    0x00040017, 0x00000007, 0x00000006, 0x00000004,
+    0x00040020, 0x00000008, 0x00000003, 0x00000007,
+    0x0004003b, 0x00000008, 0x00000009, 0x00000003,
+    0x00040020, 0x0000000a, 0x00000001, 0x00000007,
+    0x0004003b, 0x0000000a, 0x0000000b, 0x00000001,
+    0x00050036, 0x00000002, 0x00000004, 0x00000000,
+    0x00000003, 0x000200f8, 0x00000005, 0x0004003d,
+    0x00000007, 0x0000000c, 0x0000000b, 0x0003003e,
+    0x00000009, 0x0000000c, 0x000100fd, 0x00010038,
+};
+
+struct TestVertex {
+    float pos[4];
+    float color[4];
+};
+
+} // namespace
+
+TEST_CASE("FileWatcher detects real filesystem modifications", "[platform][filewatch]") {
+    const auto temp_dir = std::filesystem::temp_directory_path();
+    const auto test_file = temp_dir / "yunreal_filewatcher_unit_test.txt";
+
+    // Create initial test file
+    {
+        std::ofstream ofs(test_file);
+        ofs << "Initial state\n";
+    }
+
     yr::platform::FileWatcher watcher;
+    watcher.watch(test_file.string());
+    REQUIRE(watcher.tracked_count() == 1);
+
+    // Initial poll should have no changes
+    auto initial_changes = watcher.poll_changes();
+    REQUIRE(initial_changes.empty());
+
+    // Sleep briefly to ensure filesystem last_write_time tick changes
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+
+    // Modify the file
+    {
+        std::ofstream ofs(test_file, std::ios::app);
+        ofs << "Appended modification\n";
+    }
+
+    auto modified_changes = watcher.poll_changes();
+    REQUIRE_FALSE(modified_changes.empty());
+    REQUIRE(modified_changes[0] == test_file.string());
+
+    // Next poll without changes should be empty
+    auto second_poll = watcher.poll_changes();
+    REQUIRE(second_poll.empty());
+
+    watcher.unwatch(test_file.string());
     REQUIRE(watcher.tracked_count() == 0);
+
+    std::error_code ec;
+    std::filesystem::remove(test_file, ec);
+}
+
+TEST_CASE("RHI Device creation and hardware capabilities query", "[rhi][device]") {
+    yr::rhi::RhiDeviceDesc desc;
+    desc.headless = true;
+    desc.enable_validation = true;
+    desc.enable_gpu_timestamps = true;
+
+    auto result = yr::rhi::create_rhi_device(desc);
+    REQUIRE(result.has_value());
+
+    auto device = std::move(result.value());
+    REQUIRE(device != nullptr);
+
+    const auto& caps = device->capabilities();
+    REQUIRE_FALSE(caps.adapter_name.empty());
+    REQUIRE(caps.dedicated_vram_bytes > 0);
+    REQUIRE(caps.backend == yr::rhi::BackendKind::Vulkan);
+    REQUIRE(caps.bindless_supported == true);
+
+    REQUIRE(device->validation_error_count() == 0);
+}
+
+TEST_CASE("RHI Offscreen indexed triangle draw, readback and GPU profiling", "[rhi][rendering]") {
+    yr::rhi::RhiDeviceDesc desc;
+    desc.headless = true;
+    desc.enable_validation = true;
+    desc.enable_gpu_timestamps = true;
+
+    auto dev_ret = yr::rhi::create_rhi_device(desc);
+    REQUIRE(dev_ret.has_value());
+    auto device = std::move(dev_ret.value());
+
+    constexpr yr::u32 kWidth = 64;
+    constexpr yr::u32 kHeight = 64;
+
+    // 1. Create 64x64 RGBA8_UNORM render target
+    yr::rhi::TextureDesc rt_desc;
+    rt_desc.width = kWidth;
+    rt_desc.height = kHeight;
+    rt_desc.format = yr::rhi::Format::RGBA8_UNORM;
+    rt_desc.render_target = true;
+    rt_desc.debug_name = "TestRenderTarget";
+
+    auto tex_ret = device->create_texture(rt_desc);
+    REQUIRE(tex_ret.has_value());
+    yr::rhi::TextureHandle rt_texture = tex_ret.value();
+
+    // 2. Create Shaders
+    yr::rhi::ShaderDesc vs_desc;
+    vs_desc.stage = yr::rhi::ShaderStage::Vertex;
+    const auto* vs_bytes = reinterpret_cast<const yr::u8*>(kVertexShaderSpirv);
+    vs_desc.spirv.assign(vs_bytes, vs_bytes + sizeof(kVertexShaderSpirv));
+    vs_desc.entry_point = "main";
+    vs_desc.debug_name = "TestVS";
+
+    auto vs_ret = device->create_shader(vs_desc);
+    REQUIRE(vs_ret.has_value());
+    yr::rhi::ShaderHandle vs_shader = vs_ret.value();
+
+    yr::rhi::ShaderDesc fs_desc;
+    fs_desc.stage = yr::rhi::ShaderStage::Fragment;
+    const auto* fs_bytes = reinterpret_cast<const yr::u8*>(kFragmentShaderSpirv);
+    fs_desc.spirv.assign(fs_bytes, fs_bytes + sizeof(kFragmentShaderSpirv));
+    fs_desc.entry_point = "main";
+    fs_desc.debug_name = "TestFS";
+
+    auto fs_ret = device->create_shader(fs_desc);
+    REQUIRE(fs_ret.has_value());
+    yr::rhi::ShaderHandle fs_shader = fs_ret.value();
+
+    // 3. Create Graphics Pipeline
+    yr::rhi::GraphicsPipelineDesc pipe_desc;
+    pipe_desc.vertex_shader = vs_shader;
+    pipe_desc.fragment_shader = fs_shader;
+    pipe_desc.vertex_stride_bytes = sizeof(TestVertex);
+    pipe_desc.color_formats = {yr::rhi::Format::RGBA8_UNORM};
+    pipe_desc.cull_back = false;
+    pipe_desc.depth_test = false;
+    pipe_desc.depth_write = false;
+    pipe_desc.debug_name = "TestPipeline";
+
+    pipe_desc.vertex_attributes = {
+        yr::rhi::VertexAttribute{
+            .semantic_name = "inPos",
+            .format = yr::rhi::Format::RGBA32_FLOAT,
+            .offset_bytes = offsetof(TestVertex, pos),
+            .buffer_slot = 0,
+        },
+        yr::rhi::VertexAttribute{
+            .semantic_name = "inColor",
+            .format = yr::rhi::Format::RGBA32_FLOAT,
+            .offset_bytes = offsetof(TestVertex, color),
+            .buffer_slot = 0,
+        },
+    };
+
+    auto pipe_ret = device->create_graphics_pipeline(pipe_desc);
+    REQUIRE(pipe_ret.has_value());
+    yr::rhi::PipelineHandle pipeline = pipe_ret.value();
+
+    // 4. Create Vertex & Index Buffers
+    // Red triangle covering center of the screen
+    const TestVertex vertices[] = {
+        {{-0.8f, -0.8f, 0.0f, 1.0f}, {1.0f, 0.0f, 0.0f, 1.0f}}, // Red
+        {{ 0.8f, -0.8f, 0.0f, 1.0f}, {1.0f, 0.0f, 0.0f, 1.0f}},
+        {{ 0.0f,  0.8f, 0.0f, 1.0f}, {1.0f, 0.0f, 0.0f, 1.0f}},
+    };
+    const yr::u32 indices[] = {0, 1, 2};
+
+    yr::rhi::BufferDesc vb_desc;
+    vb_desc.size_bytes = sizeof(vertices);
+    vb_desc.vertex_buffer = true;
+    vb_desc.debug_name = "TestVB";
+
+    auto vb_ret = device->create_buffer(vb_desc);
+    REQUIRE(vb_ret.has_value());
+    yr::rhi::BufferHandle vb = vb_ret.value();
+    auto upload_vb_ret = device->upload_buffer(
+        vb, std::span<const yr::u8>(reinterpret_cast<const yr::u8*>(vertices), sizeof(vertices)));
+    REQUIRE(upload_vb_ret.has_value());
+
+    yr::rhi::BufferDesc ib_desc;
+    ib_desc.size_bytes = sizeof(indices);
+    ib_desc.index_buffer = true;
+    ib_desc.debug_name = "TestIB";
+
+    auto ib_ret = device->create_buffer(ib_desc);
+    REQUIRE(ib_ret.has_value());
+    yr::rhi::BufferHandle ib = ib_ret.value();
+    auto upload_ib_ret = device->upload_buffer(
+        ib, std::span<const yr::u8>(reinterpret_cast<const yr::u8*>(indices), sizeof(indices)));
+    REQUIRE(upload_ib_ret.has_value());
+
+    // 5. Record render commands
+    auto cmd_ret = device->create_command_list();
+    REQUIRE(cmd_ret.has_value());
+    auto& cmd = *cmd_ret.value();
+
+    cmd.begin();
+
+    // Render pass with clear color = Blue (0, 0, 1, 1)
+    yr::rhi::RenderPassDesc pass_desc;
+    pass_desc.color_targets = {rt_texture};
+    pass_desc.clear_colors = {yr::rhi::ClearColor{.rgba = {0.0f, 0.0f, 1.0f, 1.0f}, .should_clear = true}};
+    pass_desc.width = kWidth;
+    pass_desc.height = kHeight;
+    pass_desc.debug_name = "TrianglePass";
+
+    cmd.begin_render_pass(pass_desc);
+    cmd.set_pipeline(pipeline);
+    cmd.set_vertex_buffer(0, vb, 0);
+    cmd.set_index_buffer(ib, 0, true);
+    cmd.draw_indexed(yr::rhi::DrawIndexedDesc{
+        .index_count = 3,
+        .instance_count = 1,
+        .first_index = 0,
+        .vertex_offset = 0,
+        .first_instance = 0,
+    });
+    cmd.end_render_pass();
+    cmd.end();
+
+    // 6. Submit and wait for idle
+    auto submit_ret = device->submit(cmd);
+    REQUIRE(submit_ret.has_value());
+    device->wait_idle();
+
+    // 7. Read back texture
+    auto readback_ret = device->readback_texture(rt_texture);
+    REQUIRE(readback_ret.has_value());
+    const std::vector<yr::u8>& pixels = readback_ret.value();
+    REQUIRE(pixels.size() == kWidth * kHeight * 4);
+
+    // Center pixel (32, 32) should match drawn red triangle (R=255, G=0, B=0, A=255)
+    constexpr size_t center_x = 32;
+    constexpr size_t center_y = 32;
+    const size_t center_offset = (center_y * kWidth + center_x) * 4;
+    const yr::u8 center_r = pixels[center_offset + 0];
+    const yr::u8 center_g = pixels[center_offset + 1];
+    const yr::u8 center_b = pixels[center_offset + 2];
+    const yr::u8 center_a = pixels[center_offset + 3];
+
+    REQUIRE(center_r == 255);
+    REQUIRE(center_g == 0);
+    REQUIRE(center_b == 0);
+    REQUIRE(center_a == 255);
+
+    // Corner pixel (0, 0) should match clear blue color (R=0, G=0, B=255, A=255)
+    constexpr size_t corner_x = 0;
+    constexpr size_t corner_y = 0;
+    const size_t corner_offset = (corner_y * kWidth + corner_x) * 4;
+    const yr::u8 corner_r = pixels[corner_offset + 0];
+    const yr::u8 corner_g = pixels[corner_offset + 1];
+    const yr::u8 corner_b = pixels[corner_offset + 2];
+    const yr::u8 corner_a = pixels[corner_offset + 3];
+
+    REQUIRE(corner_r == 0);
+    REQUIRE(corner_g == 0);
+    REQUIRE(corner_b == 255);
+    REQUIRE(corner_a == 255);
+
+    // 8. Verify GPU pass timings recorded
+    const auto timings = device->last_pass_timings();
+    REQUIRE_FALSE(timings.empty());
+    REQUIRE(timings[0].pass_name == "TrianglePass");
+    REQUIRE(timings[0].draw_calls == 1);
+    REQUIRE(timings[0].triangles == 1);
+    REQUIRE(timings[0].gpu_time_ms >= 0.0);
+
+    // 9. Mandatory merge gate: ZERO validation errors!
+    REQUIRE(device->validation_error_count() == 0);
 }
