@@ -1,5 +1,8 @@
 add_library(yr_core STATIC
-    src/core.cpp
+    src/logging.cpp
+    src/jobs.cpp
+    src/rng.cpp
+    src/vfs.cpp
 )
 add_library(yr::core ALIAS yr_core)
 

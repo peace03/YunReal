@@ -1,4 +1,3 @@
-#include "yunreal/ecs/scene_codec.hpp"
 #include "yunreal/ecs/world.hpp"
 
 #include <glaze/glaze.hpp>
@@ -32,8 +31,7 @@ void World::register_core_components() {
         .member<float>("intensity_lumens")
         .member<float>("radius");
 
-    // Note: std::string members can use custom opaque Flecs serialization in Phase 1;
-    // register as opaque components in Phase 0 so entity/prefab queries work cleanly.
+    // std::string members registered as opaque components in Flecs
     world_.component<Name>("yr.Name");
     world_.component<MeshRenderer>("yr.MeshRenderer");
 }
@@ -83,34 +81,5 @@ template Result<std::string> World::json_schema_for<Camera>();
 template Result<std::string> World::json_schema_for<MeshRenderer>();
 template Result<std::string> World::json_schema_for<DirectionalLight>();
 template Result<std::string> World::json_schema_for<PointLight>();
-
-// Phase 1 scene codec stubs (to be implemented by w1-core-ecs)
-Result<SceneDocument> load_scene_json(World& /*world*/, std::string_view /*json_text*/) {
-    return make_error(ErrorCode::NotImplemented, "load_scene_json is scheduled for Phase 1.");
-}
-
-Result<SceneDocument> load_scene_file(World& /*world*/, const std::filesystem::path& /*scene_path*/) {
-    return make_error(ErrorCode::NotImplemented, "load_scene_file is scheduled for Phase 1.");
-}
-
-Result<std::string> save_scene_json(const World& /*world*/, const SceneSettings& /*settings*/) {
-    return make_error(ErrorCode::NotImplemented, "save_scene_json is scheduled for Phase 1.");
-}
-
-Result<void> save_scene_file(const World& /*world*/,
-                             const std::filesystem::path& /*scene_path*/,
-                             const SceneSettings& /*settings*/) {
-    return make_error(ErrorCode::NotImplemented, "save_scene_file is scheduled for Phase 1.");
-}
-
-Result<std::string> apply_scene_patch_json(std::string_view /*scene_json*/,
-                                           std::string_view /*rfc6902_patch_json*/) {
-    return make_error(ErrorCode::NotImplemented,
-                      "apply_scene_patch_json is scheduled for Phase 1.");
-}
-
-Result<std::string> inspect_world_json(const World& /*world*/, std::string_view /*query_filter*/) {
-    return make_error(ErrorCode::NotImplemented, "inspect_world_json is scheduled for Phase 1.");
-}
 
 } // namespace yr::ecs
