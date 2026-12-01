@@ -64,7 +64,13 @@ public:
                                                       std::span<const u8> rgba_data) = 0;
 
     [[nodiscard]] virtual Result<std::unique_ptr<IRhiCommandList>> create_command_list() = 0;
+    /// Submits and waits until this submission's GPU work has completed.
     [[nodiscard]] virtual Result<void> submit(IRhiCommandList& cmd_list) = 0;
+    /// Submits and returns immediately (frames in flight). Later submissions are ordered after
+    /// it on the GPU; pace with wait_for_submission(last_submission_id()).
+    [[nodiscard]] virtual Result<void> submit_async(IRhiCommandList& cmd_list) {
+        return submit(cmd_list);
+    }
 
     /// Windowed swapchain hooks (returns active backbuffer TextureHandle).
     [[nodiscard]] virtual Result<TextureHandle> begin_swapchain_frame() = 0;
@@ -77,12 +83,27 @@ public:
     /// Reads back an RGBA8/RGBA16F texture to CPU memory for headless AOV capture.
     [[nodiscard]] virtual Result<std::vector<u8>> readback_texture(TextureHandle handle) = 0;
 
+    /// Pass timings of the most recent submission (waits for it if it was submit_async()).
     [[nodiscard]] virtual std::vector<GpuPassTiming> last_pass_timings() const = 0;
     [[nodiscard]] virtual u32 validation_error_count() const noexcept = 0;
+    /// Monotonic count of GPU-completed submissions (lags submit() while work is in flight).
     [[nodiscard]] virtual u64 completed_submission_count() const noexcept {
         return 0;
     }
     virtual void wait_idle() = 0;
+
+    // ---- Frames in flight: submit() returns immediately; pace with these. ----
+    /// Id of the most recent submit() (0 before the first); ids are monotonic.
+    [[nodiscard]] virtual u64 last_submission_id() const noexcept {
+        return 0;
+    }
+    /// Blocks the CPU until GPU work up to `submission_id` has completed.
+    virtual void wait_for_submission(u64 /*submission_id*/) {}
+    /// Waits for `up_to_submission_id`, then returns (and forgets) the pass timings of every
+    /// submission <= that id not yet taken, in submission order.
+    [[nodiscard]] virtual std::vector<GpuPassTiming> take_pass_timings(u64 /*up_to_submission_id*/) {
+        return {};
+    }
 };
 
 /// Creates a graphics device (headless or windowed) via the configured RHI backend.

@@ -806,6 +806,19 @@ Result<std::unique_ptr<IRhiCommandList>> RhiDeviceVk::create_command_list() {
 }
 
 Result<void> RhiDeviceVk::submit(IRhiCommandList& cmd_list) {
+    auto& vk_cmd = static_cast<RhiCommandListVk&>(cmd_list);
+    if (auto r = submit_command_list(vk_cmd, false); !r) {
+        return r;
+    }
+    // Synchronous contract: wait for this submission (and, queue-ordered, all before it).
+    wait_for_submission(last_graphics_submission_id_);
+    resolve_timers_up_to(last_graphics_submission_id_);
+    sample_completed_epoch();
+    nvrhi_device_->runGarbageCollection();
+    return {};
+}
+
+Result<void> RhiDeviceVk::submit_async(IRhiCommandList& cmd_list) {
     return submit_command_list(static_cast<RhiCommandListVk&>(cmd_list), false);
 }
 
@@ -831,20 +844,28 @@ Result<void> RhiDeviceVk::submit_command_list(RhiCommandListVk& vk_cmd, bool int
     }
     last_graphics_submission_id_ = submission_id;
 
-    if (!internal_upload) {
-        // ponytail: full idle wait per submit keeps the epoch honest; switch to a timeline
-        // semaphore value if the per-frame stall matters.
-        if (!wait_idle_checked()) {
-            return make_error(ErrorCode::RhiError, "Device wait_idle failed after submit.");
+    // No CPU wait here (submit() adds it; submit_async() does not). Resource lifetimes of
+    // in-flight work are held by NVRHI's command buffers. Timer queries are resolved once the
+    // submission completes.
+    if (!internal_upload && desc_.enable_gpu_timestamps) {
+        SubmissionTimers timers{.submission_id = submission_id};
+        for (auto& pending : vk_cmd.take_pending_timings()) {
+            timers.timings.push_back(GpuPassTiming{
+                .pass_name = std::move(pending.pass_name),
+                .draw_calls = pending.draw_calls,
+                .triangles = pending.triangles,
+            });
+            timers.queries.push_back(std::move(pending.timer_query));
         }
-        completed_submission_count_.fetch_add(1, std::memory_order_relaxed);
-        if (desc_.enable_gpu_timestamps) {
-            vk_cmd.resolve_timer_queries();
-            if (!vk_cmd.pass_timings().empty()) {
-                record_pass_timings(vk_cmd.pass_timings());
-            }
+        if (!timers.timings.empty()) {
+            pending_timers_.push_back(std::move(timers));
         }
     }
+    if (!internal_upload) {
+        user_submission_ids_.push_back(submission_id);
+        sample_completed_epoch();
+    }
+    nvrhi_device_->runGarbageCollection(); // recycle command buffers of completed submissions
     return {};
 }
 
@@ -858,9 +879,78 @@ bool RhiDeviceVk::wait_idle_checked() {
 }
 
 void RhiDeviceVk::wait_idle() {
-    if (wait_idle_checked()) {
-        completed_submission_count_.fetch_add(1, std::memory_order_relaxed);
+    (void)wait_idle_checked();
+    sample_completed_epoch();
+}
+
+void RhiDeviceVk::sample_completed_epoch() {
+    if (!vk_nvrhi_device_) {
+        return;
     }
+    const u64 done = vk_nvrhi_device_->queueGetCompletedInstance(nvrhi::CommandQueue::Graphics);
+    usize n = 0;
+    while (n < user_submission_ids_.size() && user_submission_ids_[n] <= done) {
+        ++n;
+    }
+    completed_epoch_ += n;
+    user_submission_ids_.erase(user_submission_ids_.begin(),
+                               user_submission_ids_.begin() + static_cast<std::ptrdiff_t>(n));
+}
+
+void RhiDeviceVk::wait_for_submission(u64 submission_id) {
+    if (!vk_nvrhi_device_ || submission_id == 0 ||
+        completed_submission_count() >= submission_id) {
+        return;
+    }
+    VkSemaphore timeline = vk_nvrhi_device_->getQueueSemaphore(nvrhi::CommandQueue::Graphics);
+    VkSemaphoreWaitInfo wait_info{VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO};
+    wait_info.semaphoreCount = 1;
+    wait_info.pSemaphores = &timeline;
+    wait_info.pValues = &submission_id;
+    (void)vkWaitSemaphores(vkb_device_.device, &wait_info, UINT64_MAX);
+}
+
+void RhiDeviceVk::resolve_timers_up_to(u64 submission_id) const {
+    auto it = pending_timers_.begin();
+    for (; it != pending_timers_.end() && it->submission_id <= submission_id; ++it) {
+        for (usize i = 0; i < it->timings.size(); ++i) {
+            const auto& query = it->queries[i];
+            if (query && nvrhi_device_->pollTimerQuery(query)) {
+                it->timings[i].gpu_time_ms =
+                    static_cast<f64>(nvrhi_device_->getTimerQueryTime(query)) * 1000.0;
+            }
+        }
+        it->queries.clear();
+        last_pass_timings_ = it->timings;
+        resolved_timers_.push_back(std::move(*it));
+    }
+    pending_timers_.erase(pending_timers_.begin(), it);
+    // Nobody may ever take: keep the backlog bounded.
+    constexpr usize kMaxResolved = 64;
+    if (resolved_timers_.size() > kMaxResolved) {
+        resolved_timers_.erase(resolved_timers_.begin(),
+                               resolved_timers_.end() - static_cast<std::ptrdiff_t>(kMaxResolved));
+    }
+}
+
+std::vector<GpuPassTiming> RhiDeviceVk::last_pass_timings() const {
+    if (!pending_timers_.empty()) {
+        const_cast<RhiDeviceVk*>(this)->wait_for_submission(pending_timers_.back().submission_id);
+        resolve_timers_up_to(pending_timers_.back().submission_id);
+    }
+    return last_pass_timings_;
+}
+
+std::vector<GpuPassTiming> RhiDeviceVk::take_pass_timings(u64 up_to_submission_id) {
+    wait_for_submission(up_to_submission_id);
+    resolve_timers_up_to(up_to_submission_id);
+    std::vector<GpuPassTiming> out;
+    auto it = resolved_timers_.begin();
+    for (; it != resolved_timers_.end() && it->submission_id <= up_to_submission_id; ++it) {
+        out.insert(out.end(), it->timings.begin(), it->timings.end());
+    }
+    resolved_timers_.erase(resolved_timers_.begin(), it);
+    return out;
 }
 
 Result<std::unique_ptr<IRhiDevice>> create_rhi_device(const RhiDeviceDesc& desc) {

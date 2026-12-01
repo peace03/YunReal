@@ -95,6 +95,18 @@ public:
 
     void resolve_timer_queries();
 
+    struct PendingTiming {
+        std::string pass_name;
+        u64 draw_calls = 0;
+        u64 triangles = 0;
+        nvrhi::TimerQueryHandle timer_query;
+    };
+    /// Moves this recording's timer queries out so the device can resolve them once the
+    /// submission completes (the command list may be reused or destroyed before that).
+    [[nodiscard]] std::vector<PendingTiming> take_pending_timings() noexcept {
+        return std::move(pending_timings_);
+    }
+
 private:
     void set_error(ErrorCode code, std::string message);
     [[nodiscard]] nvrhi::BufferHandle resolve_indirect_buffer(BufferHandle handle,
@@ -104,12 +116,6 @@ private:
                                           nvrhi::BindingSetVector& out_sets,
                                           std::string_view op_name);
 
-    struct PendingTiming {
-        std::string pass_name;
-        u64 draw_calls = 0;
-        u64 triangles = 0;
-        nvrhi::TimerQueryHandle timer_query;
-    };
 
     struct BoundBufferRange {
         BufferHandle buffer{};

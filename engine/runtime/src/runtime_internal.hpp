@@ -123,8 +123,11 @@ struct EngineRuntime::Impl {
     void shutdown_gpu();
     void clear_mesh_cache();
     [[nodiscard]] Result<CachedGpuMesh*> get_or_upload_mesh(const std::string& mesh_key);
+    /// `exact_timings`: block until this frame's GPU work finishes so its pass timings are
+    /// reported (profile/capture). Otherwise timings lag one frame and the GPU overlaps the CPU.
     [[nodiscard]] Result<RuntimeFrameStats> render_frame_internal(
-        const std::vector<std::string>& extra_aov_outputs);
+        const std::vector<std::string>& extra_aov_outputs, bool exact_timings = false);
+    u64 prev_frame_last_submission = 0;
     [[nodiscard]] Result<std::vector<std::string>> capture_aov_internal(
         const ai_bridge::AovCaptureRequest& request);
     [[nodiscard]] Result<ai_bridge::FrameReport> profile_frame_internal(u32 frames);

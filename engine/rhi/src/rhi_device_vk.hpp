@@ -139,6 +139,7 @@ public:
 
     [[nodiscard]] Result<std::unique_ptr<IRhiCommandList>> create_command_list() override;
     [[nodiscard]] Result<void> submit(IRhiCommandList& cmd_list) override;
+    [[nodiscard]] Result<void> submit_async(IRhiCommandList& cmd_list) override;
 
     [[nodiscard]] Result<TextureHandle> begin_swapchain_frame() override;
     [[nodiscard]] Result<void> present_swapchain() override;
@@ -146,16 +147,23 @@ public:
 
     [[nodiscard]] Result<std::vector<u8>> readback_texture(TextureHandle handle) override;
 
-    [[nodiscard]] std::vector<GpuPassTiming> last_pass_timings() const override {
-        return last_pass_timings_;
+    [[nodiscard]] std::vector<GpuPassTiming> last_pass_timings() const override;
+    [[nodiscard]] u64 last_submission_id() const noexcept override {
+        return last_graphics_submission_id_;
     }
+    void wait_for_submission(u64 submission_id) override;
+    [[nodiscard]] std::vector<GpuPassTiming> take_pass_timings(u64 up_to_submission_id) override;
 
     [[nodiscard]] u32 validation_error_count() const noexcept override {
         return validation_error_count_.load(std::memory_order_relaxed);
     }
 
+    /// Epoch of completed user submissions. Sampled only at submit()/submit_async()/wait_idle(),
+    /// never in between: renderers sub-allocate per-epoch upload rings while recording one
+    /// command list, and an epoch advancing mid-recording (e.g. when an internal upload or an
+    /// older async frame finishes) would let them overwrite data the unsubmitted list reads.
     [[nodiscard]] u64 completed_submission_count() const noexcept override {
-        return completed_submission_count_.load(std::memory_order_relaxed);
+        return completed_epoch_;
     }
 
     void wait_idle() override;
@@ -168,9 +176,6 @@ public:
         validation_error_count_.fetch_add(1, std::memory_order_relaxed);
     }
 
-    void record_pass_timings(std::vector<GpuPassTiming> timings) {
-        last_pass_timings_ = std::move(timings);
-    }
 
     [[nodiscard]] nvrhi::IDevice* nvrhi_device() const noexcept {
         return nvrhi_device_.Get();
@@ -263,7 +268,6 @@ private:
     u64 min_ubo_offset_alignment_ = 256;
     bool multi_draw_indirect_supported_ = false;
     std::atomic<u32> validation_error_count_{0};
-    std::atomic<u64> completed_submission_count_{0};
 
     vkb::Instance vkb_instance_{};
     VkPhysicalDevice vk_physical_device_ = VK_NULL_HANDLE;
@@ -305,7 +309,21 @@ private:
     ResourcePool<MeshletPipelineTag, InternalMeshletPipeline> meshlet_pipelines_;
     ResourcePool<AccelStructTag, InternalAccelStruct> accel_structs_;
 
-    std::vector<GpuPassTiming> last_pass_timings_;
+    /// Timer queries of a submitted command list, resolved once that submission completes.
+    struct SubmissionTimers {
+        u64 submission_id = 0;
+        std::vector<GpuPassTiming> timings; // gpu_time_ms filled on resolve
+        std::vector<nvrhi::TimerQueryHandle> queries;
+    };
+    void resolve_timers_up_to(u64 submission_id) const;
+    void sample_completed_epoch();
+
+    std::vector<u64> user_submission_ids_; // submitted user work not yet seen completed
+    u64 completed_epoch_ = 0;
+
+    mutable std::vector<SubmissionTimers> pending_timers_;  // submitted, not yet resolved
+    mutable std::vector<SubmissionTimers> resolved_timers_; // resolved, not yet taken
+    mutable std::vector<GpuPassTiming> last_pass_timings_;  // most recent resolved submission
 };
 
 } // namespace yr::rhi

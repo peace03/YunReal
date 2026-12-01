@@ -73,11 +73,8 @@ void apply_material_file(const std::filesystem::path& scene_dir,
     }
 }
 
-/// Submits one graph and appends its pass timings: the device only keeps the latest submit's
-/// timings, so a frame made of several graphs must accumulate them per submit.
-[[nodiscard]] Result<void> execute_graph_once(rhi::IRhiDevice& device,
-                                              render::RenderGraph& graph,
-                                              std::vector<rhi::GpuPassTiming>& frame_timings) {
+/// Records and submits one graph without waiting: the GPU runs it while the CPU moves on.
+[[nodiscard]] Result<void> execute_graph_once(rhi::IRhiDevice& device, render::RenderGraph& graph) {
     auto cmd_res = device.create_command_list();
     if (!cmd_res) {
         return std::unexpected(cmd_res.error());
@@ -88,19 +85,13 @@ void apply_material_file(const std::filesystem::path& scene_dir,
         return std::unexpected(r.error());
     }
     cmd.end();
-    if (auto r = device.submit(cmd); !r) {
-        return std::unexpected(r.error());
-    }
-    device.wait_idle();
-    auto timings = device.last_pass_timings();
-    frame_timings.insert(frame_timings.end(), timings.begin(), timings.end());
-    return {};
+    return device.submit_async(cmd);
 }
 
 } // namespace
 
 Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
-    const std::vector<std::string>& extra_aov_outputs) {
+    const std::vector<std::string>& extra_aov_outputs, bool exact_timings) {
     if (!device || !pbr_initialized || !postfx_initialized) {
         return make_error(ErrorCode::RhiError, "GPU rendering pipelines are not initialized.");
     }
@@ -279,8 +270,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     if (auto r = render_graph.compile(*device, width, height); !r) {
         return std::unexpected(r.error());
     }
-    std::vector<rhi::GpuPassTiming> frame_timings;
-    if (auto r = execute_graph_once(*device, render_graph, frame_timings); !r) {
+    if (auto r = execute_graph_once(*device, render_graph); !r) {
         return std::unexpected(r.error());
     }
 
@@ -303,7 +293,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         if (auto r = meshlet_graph.compile(*device, width, height); !r) {
             return std::unexpected(r.error());
         }
-        if (auto r = execute_graph_once(*device, meshlet_graph, frame_timings); !r) {
+        if (auto r = execute_graph_once(*device, meshlet_graph); !r) {
             return std::unexpected(r.error());
         }
         meshlets_visible = meshlet_pipeline.last_cull_stats().meshlets_visible;
@@ -326,7 +316,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
             if (auto r = particles_graph.compile(*device, width, height); !r) {
                 return std::unexpected(r.error());
             }
-            if (auto r = execute_graph_once(*device, particles_graph, frame_timings); !r) {
+            if (auto r = execute_graph_once(*device, particles_graph); !r) {
                 return std::unexpected(r.error());
             }
             alive_particles = gpu_particles.stats().alive_estimate;
@@ -336,6 +326,16 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
 
     const auto cpu_end = std::chrono::steady_clock::now();
     const f64 cpu_ms = std::chrono::duration<f64, std::milli>(cpu_end - cpu_start).count();
+
+    // Frames in flight: this frame's GPU work runs while the caller does the next CPU work.
+    // Pace to at most two frames: wait for the previous frame here and report its timings
+    // (one frame of latency). Profiling/capture ask for the exact current frame instead.
+    const u64 this_frame_last = device->last_submission_id();
+    std::vector<rhi::GpuPassTiming> frame_timings = device->take_pass_timings(prev_frame_last_submission);
+    if (exact_timings) {
+        frame_timings = device->take_pass_timings(this_frame_last);
+    }
+    prev_frame_last_submission = this_frame_last;
 
     f64 gpu_ms = 0.0;
     u32 draw_calls = 0;

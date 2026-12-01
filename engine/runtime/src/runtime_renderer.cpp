@@ -339,7 +339,7 @@ Result<std::vector<std::string>> EngineRuntime::Impl::capture_aov_internal(
     }
     const u32 frames_to_render = (std::max)(1u, request.frames);
     for (u32 i = 0; i < frames_to_render; ++i) {
-        if (auto r = render_frame_internal(aovs); !r) {
+        if (auto r = render_frame_internal(aovs, true); !r) {
             return std::unexpected(r.error());
         }
     }
@@ -397,7 +397,7 @@ Result<ai_bridge::FrameReport> EngineRuntime::Impl::profile_frame_internal(u32 f
     const u32 count = (std::max)(1u, frames);
     RuntimeFrameStats latest{};
     for (u32 i = 0; i < count; ++i) {
-        auto r = render_frame_internal({});
+        auto r = render_frame_internal({}, true);
         if (!r) {
             return std::unexpected(r.error());
         }
