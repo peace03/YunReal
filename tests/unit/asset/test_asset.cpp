@@ -454,3 +454,58 @@ TEST_CASE("Mip chain generation halves to 1x1 and averages sRGB in linear space"
     CHECK(chain[1].height == 1u);
     CHECK(chain[2].pixels[0] == 200);
 }
+
+TEST_CASE("glTF node transforms are baked into single-use meshes and left alone for instanced ones",
+          "[asset][gltf][nodes]") {
+    auto load = [](const std::string& nodes_json, std::size_t mesh_count) {
+        std::string meshes = "[";
+        for (std::size_t i = 0; i < mesh_count; ++i) {
+            meshes += std::string(i ? "," : "") +
+                      R"({ "primitives": [{ "attributes": { "POSITION": 0 }, "indices": 1 }] })";
+        }
+        meshes += "]";
+        const std::string gltf = R"({
+  "asset": { "version": "2.0" },
+  "buffers": [{ "byteLength": 44,
+    "uri": "data:application/octet-stream;base64,AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAAAAABAAIAAAA=" }],
+  "bufferViews": [
+    { "buffer": 0, "byteOffset": 0, "byteLength": 36 },
+    { "buffer": 0, "byteOffset": 36, "byteLength": 6 }
+  ],
+  "accessors": [
+    { "bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3",
+      "min": [0.0, 0.0, 0.0], "max": [1.0, 1.0, 0.0] },
+    { "bufferView": 1, "componentType": 5123, "count": 3, "type": "SCALAR" }
+  ],
+  "meshes": )" + meshes + R"(,
+  "nodes": )" + nodes_json + R"(,
+  "scenes": [{ "nodes": [0, 1] }]
+})";
+        const auto path = std::filesystem::temp_directory_path() / "yr_nodes_test.gltf";
+        {
+            std::ofstream out(path);
+            out << gltf;
+        }
+        auto scene = yr::asset::load_gltf_scene(path.string());
+        std::filesystem::remove(path);
+        REQUIRE(scene.has_value());
+        return std::move(*scene);
+    };
+    auto max_x = [](const yr::asset::MeshAsset& m) {
+        float best = -1e9f;
+        for (const auto& v : m.vertices) best = std::max(best, v.position[0]);
+        return best;
+    };
+
+    // Mesh 0 is used by one node (scale 2, translate +10 in x) -> baked: unit triangle becomes x in [10, 12].
+    // Mesh 1 is instanced by two nodes -> stays in local space.
+    const auto scene = load(R"([
+      { "mesh": 0, "scale": [2.0, 2.0, 2.0], "translation": [10.0, 0.0, 0.0] },
+      { "mesh": 1, "translation": [5.0, 0.0, 0.0],
+        "children": [2] },
+      { "mesh": 1, "translation": [0.0, 7.0, 0.0] }
+    ])", 2);
+    REQUIRE(scene.meshes.size() == 2);
+    CHECK(max_x(scene.meshes[0]) == Catch::Approx(12.0f));
+    CHECK(max_x(scene.meshes[1]) == Catch::Approx(1.0f));
+}

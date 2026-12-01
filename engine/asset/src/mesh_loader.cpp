@@ -1,15 +1,19 @@
 #include "yunreal/asset/mesh_loader.hpp"
 
 #include <cmath>
+#include <cstring>
 #include <filesystem>
 #include <numbers>
 #include <system_error>
+#include <utility>
+#include <vector>
 
 #include <fastgltf/core.hpp>
 #include <fastgltf/glm_element_traits.hpp>
 #include <fastgltf/tools.hpp>
 #include <fastgltf/types.hpp>
 #include <glm/glm.hpp>
+#include <glm/gtc/matrix_inverse.hpp>
 #include <meshoptimizer.h>
 
 namespace yr::asset {
@@ -362,6 +366,31 @@ Result<SceneAsset> load_gltf_scene(const std::string& path) {
         scene.materials.push_back(std::move(material));
     }
 
+    // Node transforms of the default scene. A mesh used by exactly one node has that node's
+    // world transform baked into its vertices, so models appear at their authored scale and
+    // orientation (e.g. Sponza's 0.008 node scale). Meshes instanced by several nodes stay in
+    // local space: sharing one vertex buffer between instances needs per-instance transforms
+    // that this single-mesh-per-key import path does not carry.
+    std::vector<glm::mat4> mesh_world(gltf_asset.meshes.size(), glm::mat4(1.0f));
+    std::vector<u32> mesh_node_uses(gltf_asset.meshes.size(), 0u);
+    if (!gltf_asset.scenes.empty()) {
+        const std::size_t scene_index =
+            gltf_asset.defaultScene.has_value() ? *gltf_asset.defaultScene : 0u;
+        if (scene_index < gltf_asset.scenes.size()) {
+            fastgltf::iterateSceneNodes(
+                gltf_asset, scene_index, fastgltf::math::nmat4x4(),
+                [&](const fastgltf::Node& node, const fastgltf::math::nmat4x4& world) {
+                    if (!node.meshIndex.has_value() || *node.meshIndex >= mesh_world.size()) {
+                        return;
+                    }
+                    glm::mat4 m(1.0f);
+                    std::memcpy(&m, world.data(), sizeof(m)); // both column-major float[16]
+                    mesh_world[*node.meshIndex] = m;
+                    ++mesh_node_uses[*node.meshIndex];
+                });
+        }
+    }
+
     // 2. Parse meshes
     scene.meshes.reserve(gltf_asset.meshes.size());
     for (const auto& gltf_mesh : gltf_asset.meshes) {
@@ -515,6 +544,27 @@ Result<SceneAsset> load_gltf_scene(const std::string& path) {
                                           ? static_cast<i32>(*primitive.materialIndex)
                                           : -1,
                 });
+            }
+        }
+
+        const std::size_t mesh_slot = scene.meshes.size();
+        if (mesh_slot < mesh_node_uses.size() && mesh_node_uses[mesh_slot] == 1u &&
+            mesh_world[mesh_slot] != glm::mat4(1.0f)) {
+            const glm::mat4& world = mesh_world[mesh_slot];
+            const glm::mat3 normal_matrix = glm::transpose(glm::inverse(glm::mat3(world)));
+            for (auto& v : mesh.vertices) {
+                const glm::vec3 p = glm::vec3(world * glm::vec4(v.position[0], v.position[1], v.position[2], 1.0f));
+                const glm::vec3 n = glm::normalize(normal_matrix * glm::vec3(v.normal[0], v.normal[1], v.normal[2]));
+                const glm::vec3 t = glm::normalize(glm::mat3(world) * glm::vec3(v.tangent[0], v.tangent[1], v.tangent[2]));
+                v.position = {p.x, p.y, p.z};
+                if (std::isfinite(n.x + n.y + n.z)) v.normal = {n.x, n.y, n.z};
+                if (std::isfinite(t.x + t.y + t.z)) v.tangent = {t.x, t.y, t.z, v.tangent[3]};
+            }
+            if (glm::determinant(glm::mat3(world)) < 0.0f) {
+                // Mirroring flips triangle orientation: restore the winding.
+                for (std::size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
+                    std::swap(mesh.indices[i + 1], mesh.indices[i + 2]);
+                }
             }
         }
 
