@@ -8,6 +8,7 @@
 
 #include <imgui.h>
 
+#include <deque>
 #include <filesystem>
 #include <functional>
 #include <string>
@@ -158,7 +159,11 @@ public:
     /// Input posted by another process (see platform::InjectedInput): applied to ImGui after the
     /// next NewFrame, overriding the real cursor while the gesture is active.
     void set_injected_input(platform::InjectedInput input) {
-        injected_ = std::move(input);
+        for (const auto& s : input.mouse_samples) {
+            injected_mouse_queue_.push_back(s);
+        }
+        injected_.mouse_active = input.mouse_active;
+        injected_.keys = std::move(input.keys);
     }
 
     /// Queues an action that may re-render the runtime (MCP calls, profiling) to run after
@@ -206,6 +211,10 @@ private:
     std::vector<McpConsoleEntry> mcp_console_log_;
     std::vector<std::function<void()>> deferred_ui_actions_;
     platform::InjectedInput injected_;
+    /// Mouse samples not yet shown to ImGui: one is applied per frame so a press and its release
+    /// are never merged, however slow the frame was.
+    std::deque<platform::InjectedMouseSample> injected_mouse_queue_;
+    platform::InjectedMouseSample injected_mouse_current_{};
     u32 injected_prev_buttons_ = 0;
     bool injected_prev_active_ = false;
     void apply_injected_input();

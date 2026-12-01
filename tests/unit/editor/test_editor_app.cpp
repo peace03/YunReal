@@ -341,9 +341,7 @@ TEST_CASE("Editor: injected background input drives ImGui mouse and keys without
                       std::vector<yr::platform::InjectedKey> keys = {}) {
         yr::platform::InjectedInput in;
         in.mouse_active = active;
-        in.mouse_x = x;
-        in.mouse_y = y;
-        in.mouse_buttons = buttons;
+        if (active) in.mouse_samples.push_back({x, y, buttons});
         in.keys = std::move(keys);
         editor.set_injected_input(std::move(in));
         REQUIRE(editor.tick_and_render_frame().has_value());
@@ -360,12 +358,33 @@ TEST_CASE("Editor: injected background input drives ImGui mouse and keys without
     inject(true, 120.0f, 60.0f, 0u);
     CHECK_FALSE(ImGui::GetIO().MouseDown[0]);
 
+    // A slow frame delivers move, press and release in ONE poll. They must be played back one
+    // per frame so the press is still seen (regression: only the last state survived).
+    {
+        yr::platform::InjectedInput burst;
+        burst.mouse_active = true;
+        burst.mouse_samples = {{30.0f, 30.0f, 0u}, {30.0f, 30.0f, 1u}, {30.0f, 30.0f, 0u}};
+        editor.set_injected_input(std::move(burst));
+        bool saw_press = false;
+        for (int frame = 0; frame < 5; ++frame) {
+            REQUIRE(editor.tick_and_render_frame().has_value());
+            saw_press = saw_press || ImGui::GetIO().MouseDown[0];
+        }
+        CHECK(saw_press);
+        CHECK_FALSE(ImGui::GetIO().MouseDown[0]);
+    }
+
     // A gesture that ends while the button is held must not leave ImGui mid-drag.
     inject(true, 40.0f, 40.0f, 1u);
     inject(true, 40.0f, 40.0f, 1u);
     CHECK(ImGui::GetIO().MouseDown[0]);
-    inject(false, 0.0f, 0.0f, 0u);
-    inject(false, 0.0f, 0.0f, 0u);
+    for (int i = 0; i < 4; ++i) {
+        // Past the 1.5 s activity window: the platform reports the mouse as inactive again.
+        yr::platform::InjectedInput idle;
+        idle.mouse_active = false;
+        editor.set_injected_input(std::move(idle));
+        REQUIRE(editor.tick_and_render_frame().has_value());
+    }
     CHECK_FALSE(ImGui::GetIO().MouseDown[0]);
 
     // Keys reach ImGui as key events.

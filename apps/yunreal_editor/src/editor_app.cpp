@@ -273,24 +273,29 @@ void EditorApp::apply_injected_input() {
     ImGuiIO& io = ImGui::GetIO();
     // Added after the SDL backend's NewFrame, so these events win over the real cursor position
     // the backend polls each frame while it believes the window is focused.
-    if (injected_.mouse_active) {
+    if (!injected_mouse_queue_.empty()) {
+        injected_mouse_current_ = injected_mouse_queue_.front();
+        injected_mouse_queue_.pop_front();
+    }
+    const bool mouse_driven = injected_.mouse_active || !injected_mouse_queue_.empty();
+    if (mouse_driven) {
         // The backend already queued the real cursor position this frame; rewrite every pending
         // position event so no frame (and no trickled event) ever sees the real cursor.
         for (ImGuiInputEvent& e : ImGui::GetCurrentContext()->InputEventsQueue) {
             if (e.Type == ImGuiInputEventType_MousePos) {
-                e.MousePos.PosX = injected_.mouse_x;
-                e.MousePos.PosY = injected_.mouse_y;
+                e.MousePos.PosX = injected_mouse_current_.x;
+                e.MousePos.PosY = injected_mouse_current_.y;
             }
         }
-        io.AddMousePosEvent(injected_.mouse_x, injected_.mouse_y);
+        io.AddMousePosEvent(injected_mouse_current_.x, injected_mouse_current_.y);
         for (int b = 0; b < 2; ++b) {
-            const bool now_down = (injected_.mouse_buttons >> b) & 1u;
+            const bool now_down = (injected_mouse_current_.buttons >> b) & 1u;
             const bool was_down = (injected_prev_buttons_ >> b) & 1u;
             if (now_down != was_down) {
                 io.AddMouseButtonEvent(b, now_down);
             }
         }
-        injected_prev_buttons_ = injected_.mouse_buttons;
+        injected_prev_buttons_ = injected_mouse_current_.buttons;
     } else if (injected_prev_active_) {
         // Gesture ended: release anything still held so ImGui is never left mid-drag.
         for (int b = 0; b < 2; ++b) {
@@ -298,7 +303,7 @@ void EditorApp::apply_injected_input() {
         }
         injected_prev_buttons_ = 0;
     }
-    injected_prev_active_ = injected_.mouse_active;
+    injected_prev_active_ = mouse_driven;
 
     for (const auto& key : injected_.keys) {
         if (const ImGuiKey ik = imgui_key_from_vk(key.vk); ik != ImGuiKey_None) {

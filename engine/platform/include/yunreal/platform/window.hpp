@@ -32,14 +32,19 @@ struct InjectedKey {
     bool down = false;
 };
 
+struct InjectedMouseSample {
+    f32 x = 0.0f;
+    f32 y = 0.0f;
+    u32 buttons = 0;
+};
+
 /// Injected input collected since the last poll. The mouse stays "active" for ~1.5 s after the
 /// last mouse message so a hover -> click sequence is seen as one continuous gesture.
+/// Mouse samples are kept in order: a slow frame must not merge "press" and "release" into one.
 struct InjectedInput {
     bool mouse_active = false;
-    f32 mouse_x = 0.0f;
-    f32 mouse_y = 0.0f;
-    u32 mouse_buttons = 0;
-    std::vector<InjectedKey> keys;
+    std::vector<InjectedMouseSample> mouse_samples; ///< oldest first, since the last poll
+    std::vector<InjectedKey> keys;                  ///< oldest first, since the last poll
 };
 
 /// Lower-case key name matching Event::key_name / script ctx.isKeyDown ("w", "left", "space",

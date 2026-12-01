@@ -249,9 +249,8 @@ public:
     void poll_injected_input(InjectedInput& out) override {
         out.keys = std::move(injected_keys_);
         injected_keys_.clear();
-        out.mouse_buttons = injected_buttons_;
-        out.mouse_x = injected_x_;
-        out.mouse_y = injected_y_;
+        out.mouse_samples = std::move(injected_mouse_);
+        injected_mouse_.clear();
         out.mouse_active =
             injected_mouse_ticks_ != 0 && SDL_GetTicks() - injected_mouse_ticks_ < 1500u;
     }
@@ -271,9 +270,10 @@ public:
                     return true; // not ours: let SDL process it
                 }
                 if (msg->message == kInjectedMouseMessage) {
-                    self->injected_buttons_ = static_cast<u32>(msg->wParam);
-                    self->injected_x_ = static_cast<f32>(static_cast<i16>(msg->lParam & 0xFFFF));
-                    self->injected_y_ = static_cast<f32>(static_cast<i16>((msg->lParam >> 16) & 0xFFFF));
+                    self->injected_mouse_.push_back(InjectedMouseSample{
+                        .x = static_cast<f32>(static_cast<i16>(msg->lParam & 0xFFFF)),
+                        .y = static_cast<f32>(static_cast<i16>((msg->lParam >> 16) & 0xFFFF)),
+                        .buttons = static_cast<u32>(msg->wParam)});
                     self->injected_mouse_ticks_ = SDL_GetTicks() | 1u; // never 0 = "no message yet"
                 } else {
                     self->injected_keys_.push_back(
@@ -321,9 +321,7 @@ private:
     WindowDesc desc_;
     bool should_close_ = false;
     std::vector<InjectedKey> injected_keys_;
-    u32 injected_buttons_ = 0;
-    f32 injected_x_ = 0.0f;
-    f32 injected_y_ = 0.0f;
+    std::vector<InjectedMouseSample> injected_mouse_;
     u64 injected_mouse_ticks_ = 0;
 };
 

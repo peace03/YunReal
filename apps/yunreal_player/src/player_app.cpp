@@ -319,6 +319,7 @@ int run_windowed(const PlayerOptions& opts) {
 
     std::vector<platform::Event> events;
     std::vector<std::string> pressed_keys; // fed to scripts as ctx.isKeyDown()
+    std::vector<std::string> deferred_key_releases;
     bool quit_requested = false;
     f32 accumulator = 0.0f;
     auto prev_time = std::chrono::steady_clock::now();
@@ -340,15 +341,24 @@ int run_windowed(const PlayerOptions& opts) {
         // Keys posted by another process (scripts/bg_input.ps1) behave like real key events.
         platform::InjectedInput injected;
         window->poll_injected_input(injected);
+        // Releases are applied one frame late: a tap that is pressed and released between two
+        // polls (slow frame) must still be visible to scripts for one frame.
+        for (const auto& name : deferred_key_releases) {
+            std::erase(pressed_keys, name);
+        }
+        deferred_key_releases.clear();
         for (const auto& k : injected.keys) {
             const std::string name = platform::injected_key_name(k.vk);
             if (name.empty()) continue;
             if (k.down && name == "escape") {
                 quit_requested = true;
-            } else if (k.down && std::ranges::find(pressed_keys, name) == pressed_keys.end()) {
-                pressed_keys.push_back(name);
-            } else if (!k.down) {
-                std::erase(pressed_keys, name);
+            } else if (k.down) {
+                if (std::ranges::find(pressed_keys, name) == pressed_keys.end()) {
+                    pressed_keys.push_back(name);
+                }
+                std::erase(deferred_key_releases, name); // pressed again before the release applied
+            } else {
+                deferred_key_releases.push_back(name);
             }
         }
         if (quit_requested) {
