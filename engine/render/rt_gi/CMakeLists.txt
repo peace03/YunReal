@@ -8,6 +8,7 @@ target_link_libraries(yr_render_rt_gi
         yr_render_headers
         yr::render_rdg
         yr::render_pbr
+        yr::asset
         yr::rhi
         yr::core
         yr_compiler_options
