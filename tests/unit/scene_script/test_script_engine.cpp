@@ -440,3 +440,33 @@ export function onUpdate(ctx: any, dt: number): void {
     REQUIRE(victim.get<yr::ecs::Transform>().position[0] == Catch::Approx(3.0f));
     REQUIRE(!engine->poll_diagnostics().empty());
 }
+
+TEST_CASE("QuickJS script engine bundles a module given a cwd-relative path",
+          "[script][regression]") {
+    // yunreal_player --scene with a relative path yields cwd-relative script paths; the esbuild
+    // daemon runs with another working directory, so the bundler must anchor them itself.
+    TempDirGuard tmp("relative_entry");
+    const auto sdk_dir = find_sdk_ts_dir();
+    REQUIRE(!sdk_dir.empty());
+    auto engine_res = yr::script::create_quickjs_script_engine(
+        yr::script::ScriptEngineDesc{.ts_sdk_dir = sdk_dir});
+    REQUIRE(engine_res.has_value());
+
+    const auto abs_ts = tmp.dir / "rel_mover.ts";
+    write_ts_file(abs_ts, R"(
+export function onUpdate(ctx: any, dt: number): void {
+    const tr = ctx.getTransform();
+    tr.position[0] += dt;
+    ctx.setTransform(tr);
+}
+)");
+    std::error_code ec;
+    const auto rel_ts = std::filesystem::relative(abs_ts, std::filesystem::current_path(), ec);
+    REQUIRE_FALSE(ec);
+    REQUIRE(rel_ts.is_relative());
+
+    yr::ecs::World world;
+    auto loaded = (*engine_res)->bundle_and_load_module(rel_ts, world);
+    REQUIRE(loaded.has_value());
+    CHECK(loaded->diagnostics.empty());
+}
