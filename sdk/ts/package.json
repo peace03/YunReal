@@ -1,0 +1,10 @@
+{
+  "name": "@yunreal/sdk-toolchain",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local TypeScript and esbuild toolchain for YunReal Phase 2 scripting",
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.0"
+  }
+}

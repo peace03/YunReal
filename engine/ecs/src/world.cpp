@@ -34,6 +34,28 @@ void World::register_core_components() {
     // std::string members registered as opaque components in Flecs
     world_.component<Name>("yr.Name");
     world_.component<MeshRenderer>("yr.MeshRenderer");
+    world_.component<ScriptComponent>("yr.ScriptComponent");
+
+    world_.component<SkyAtmosphere>("yr.SkyAtmosphere")
+        .member<float>("sun_intensity")
+        .member<float>("rayleigh_scattering", 3)
+        .member<float>("mie_scattering")
+        .member<float>("mie_anisotropy")
+        .member<float>("planet_radius_km")
+        .member<float>("atmosphere_height_km")
+        .member<float>("ozone_density");
+
+    world_.component<PostProcessVolume>("yr.PostProcessVolume")
+        .member<bool>("bloom_enabled")
+        .member<float>("bloom_intensity")
+        .member<float>("bloom_threshold")
+        .member<bool>("taa_enabled")
+        .member<float>("exposure_ev")
+        .member<bool>("volumetric_fog_enabled")
+        .member<float>("fog_density")
+        .member<float>("fog_anisotropy")
+        .member<float>("gtao_radius")
+        .member<float>("gtao_intensity");
 }
 
 flecs::entity World::create_entity(std::string_view name, flecs::entity parent) {
@@ -81,5 +103,8 @@ template Result<std::string> World::json_schema_for<Camera>();
 template Result<std::string> World::json_schema_for<MeshRenderer>();
 template Result<std::string> World::json_schema_for<DirectionalLight>();
 template Result<std::string> World::json_schema_for<PointLight>();
+template Result<std::string> World::json_schema_for<ScriptComponent>();
+template Result<std::string> World::json_schema_for<SkyAtmosphere>();
+template Result<std::string> World::json_schema_for<PostProcessVolume>();
 
 } // namespace yr::ecs

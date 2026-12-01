@@ -1,0 +1,73 @@
+#pragma once
+
+#include "yunreal/core/result.hpp"
+#include "yunreal/core/types.hpp"
+#include "yunreal/ecs/world.hpp"
+
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace yr::script {
+
+struct ScriptDiagnostic {
+    std::string file;
+    u32 line = 0;
+    u32 column = 0;
+    std::string message;
+    bool is_error = true;
+};
+
+struct ScriptReloadResult {
+    std::string module_path;
+    f64 bundle_ms = 0.0;
+    f64 eval_ms = 0.0;
+    f64 total_ms = 0.0;
+    std::vector<ScriptDiagnostic> diagnostics;
+};
+
+struct ScriptEngineDesc {
+    std::filesystem::path ts_sdk_dir;
+    std::filesystem::path cache_dir;
+    bool enable_hot_reload = true;
+    u64 memory_limit_bytes = 64ull * 1024ull * 1024ull;
+};
+
+/// TypeScript / QuickJS-NG scripting runtime interface for entity lifecycle and hot-reload.
+class IScriptEngine {
+public:
+    virtual ~IScriptEngine() = default;
+
+    [[nodiscard]] virtual Result<void> generate_sdk_dts(
+        const std::filesystem::path& output_dts_path) = 0;
+
+    [[nodiscard]] virtual Result<ScriptReloadResult> bundle_and_load_module(
+        const std::filesystem::path& ts_entry_path,
+        ecs::World& world) = 0;
+
+    [[nodiscard]] virtual Result<std::vector<ScriptReloadResult>> hot_reload_if_changed(
+        ecs::World& world) = 0;
+
+    [[nodiscard]] virtual Result<void> attach_entity_script(
+        ecs::World& world,
+        flecs::entity entity,
+        const std::filesystem::path& ts_entry_path,
+        std::string_view props_json = "{}") = 0;
+
+    [[nodiscard]] virtual Result<void> step_on_init(ecs::World& world) = 0;
+    [[nodiscard]] virtual Result<void> step_fixed_update(ecs::World& world, f32 fixed_dt) = 0;
+    [[nodiscard]] virtual Result<void> step_update(ecs::World& world, f32 dt) = 0;
+
+    [[nodiscard]] virtual Result<void> detach_entity_script(ecs::World& world,
+                                                            flecs::entity entity) = 0;
+
+    [[nodiscard]] virtual std::vector<ScriptDiagnostic> poll_diagnostics() = 0;
+};
+
+/// Creates the QuickJS-NG TypeScript scripting runtime instance.
+[[nodiscard]] Result<std::unique_ptr<IScriptEngine>> create_quickjs_script_engine(
+    const ScriptEngineDesc& desc = {});
+
+} // namespace yr::script

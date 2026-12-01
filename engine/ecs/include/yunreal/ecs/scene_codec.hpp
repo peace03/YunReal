@@ -28,6 +28,9 @@ struct SceneComponents {
     std::optional<MeshRenderer> mesh_renderer;
     std::optional<DirectionalLight> directional_light;
     std::optional<PointLight> point_light;
+    std::optional<ScriptComponent> script;
+    std::optional<SkyAtmosphere> sky_atmosphere;
+    std::optional<PostProcessVolume> post_process_volume;
 };
 
 struct SceneEntityDesc {
@@ -81,7 +84,10 @@ struct glz::meta<yr::ecs::SceneComponents> {
         "Camera", &T::camera,
         "MeshRenderer", &T::mesh_renderer,
         "DirectionalLight", &T::directional_light,
-        "PointLight", &T::point_light);
+        "PointLight", &T::point_light,
+        "ScriptComponent", &T::script,
+        "SkyAtmosphere", &T::sky_atmosphere,
+        "PostProcessVolume", &T::post_process_volume);
 };
 
 template <>

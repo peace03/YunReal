@@ -27,6 +27,9 @@ enum class Format {
     RG16_FLOAT,
     D32_FLOAT,
     D24_UNORM_S8_UINT,
+    R16_FLOAT,
+    R32_FLOAT,
+    R11G11B10_FLOAT,
 };
 
 enum class ShaderStage : u32 {
@@ -55,15 +58,48 @@ enum class AovKind {
     PhysicsColliders,
 };
 
+enum class FilterMode {
+    Nearest = 0,
+    Linear,
+};
+
+enum class AddressMode {
+    Repeat = 0,
+    ClampToEdge,
+    ClampToBorder,
+};
+
+enum class CompareOp {
+    Never = 0,
+    Less,
+    LessOrEqual,
+    Greater,
+    GreaterOrEqual,
+    Always,
+};
+
+enum class BindingKind {
+    ConstantBuffer = 0,
+    TextureSrv,
+    TextureUav,
+    Sampler,
+    StorageBufferSrv,
+    StorageBufferUav,
+};
+
 struct BufferTag {};
 struct TextureTag {};
 struct ShaderTag {};
 struct PipelineTag {};
+struct SamplerTag {};
+struct ComputePipelineTag {};
 
 using BufferHandle = Handle<BufferTag>;
 using TextureHandle = Handle<TextureTag>;
 using ShaderHandle = Handle<ShaderTag>;
 using PipelineHandle = Handle<PipelineTag>;
+using SamplerHandle = Handle<SamplerTag>;
+using ComputePipelineHandle = Handle<ComputePipelineTag>;
 
 struct TextureDesc {
     u32 width = 1;
@@ -74,6 +110,29 @@ struct TextureDesc {
     bool render_target = false;
     bool uav = false;
     std::string debug_name;
+    u32 array_size = 1;
+    bool is_cubemap = false;
+};
+
+struct SamplerDesc {
+    FilterMode min_filter = FilterMode::Linear;
+    FilterMode mag_filter = FilterMode::Linear;
+    FilterMode mip_filter = FilterMode::Linear;
+    AddressMode address_u = AddressMode::ClampToEdge;
+    AddressMode address_v = AddressMode::ClampToEdge;
+    AddressMode address_w = AddressMode::ClampToEdge;
+    f32 max_anisotropy = 1.0f;
+    bool comparison_enable = false;
+    CompareOp compare_op = CompareOp::LessOrEqual;
+    std::string debug_name;
+};
+
+struct TextureSubresource {
+    u32 base_mip = 0;
+    u32 mip_levels = 1;
+    u32 base_array_slice = 0;
+    u32 array_slices = 1;
+    bool all_subresources = false;
 };
 
 struct BufferDesc {
@@ -120,6 +179,7 @@ struct ResourceBindingDesc {
     u32 set = 0;
     u32 binding = 0;
     bool is_texture = false;
+    BindingKind kind = BindingKind::ConstantBuffer;
 };
 
 struct GraphicsPipelineDesc {
@@ -134,6 +194,16 @@ struct GraphicsPipelineDesc {
     bool depth_test = true;
     bool depth_write = true;
     bool cull_back = true;
+    std::string debug_name;
+    bool blend_enable = false;
+    CompareOp depth_compare = CompareOp::LessOrEqual;
+    i32 depth_bias = 0;
+    f32 slope_scaled_depth_bias = 0.0f;
+};
+
+struct ComputePipelineDesc {
+    ShaderHandle compute_shader;
+    std::vector<ResourceBindingDesc> bindings;
     std::string debug_name;
 };
 
@@ -151,6 +221,10 @@ struct RenderPassDesc {
     u32 width = 0;
     u32 height = 0;
     std::string debug_name;
+    u32 color_mip_level = 0;
+    u32 color_array_slice = 0;
+    u32 depth_mip_level = 0;
+    u32 depth_array_slice = 0;
 };
 
 struct DrawIndexedDesc {
@@ -158,6 +232,13 @@ struct DrawIndexedDesc {
     u32 instance_count = 1;
     u32 first_index = 0;
     i32 vertex_offset = 0;
+    u32 first_instance = 0;
+};
+
+struct DrawDesc {
+    u32 vertex_count = 0;
+    u32 instance_count = 1;
+    u32 first_vertex = 0;
     u32 first_instance = 0;
 };
 

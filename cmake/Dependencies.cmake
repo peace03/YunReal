@@ -179,11 +179,40 @@ if(YR_ENABLE_ASSETS)
 endif()
 
 # ---------------------------------------------------------------------------
-# Phase 2..3 Opt-in Subsystem Dependencies (documented for next phases)
+# Phase 2 Subsystem Dependencies (QuickJS-NG & NVIDIA FLIP)
 # ---------------------------------------------------------------------------
-# option(YR_ENABLE_SCRIPT "Enable QuickJS-NG" OFF)
-#   - quickjs-ng/quickjs @ v0.9.0
-# option(YR_ENABLE_PHYSICS_ANIM_AUDIO "Enable Jolt + ozz-animation + miniaudio + FLIP" OFF)
+if(YR_ENABLE_SCRIPT)
+    CPMAddPackage(
+        NAME quickjs
+        GITHUB_REPOSITORY quickjs-ng/quickjs
+        GIT_TAG v0.9.0
+        OPTIONS
+            "QJS_BUILD_EXAMPLES OFF"
+            "QJS_BUILD_LIBC OFF"
+            "BUILD_SHARED_LIBS OFF"
+    )
+    if(MSVC AND TARGET qjs)
+        target_compile_options(qjs PRIVATE /W0)
+    endif()
+endif()
+
+if(YR_ENABLE_FLIP)
+    CPMAddPackage(
+        NAME nvflip
+        GITHUB_REPOSITORY NVlabs/flip
+        GIT_TAG d3ab02a4425eb167d8a4021b382a2bafc6e6c838
+        DOWNLOAD_ONLY YES
+    )
+    if(nvflip_ADDED AND NOT TARGET nvflip::flip)
+        add_library(nvflip_headers INTERFACE)
+        add_library(nvflip::flip ALIAS nvflip_headers)
+        target_include_directories(nvflip_headers SYSTEM INTERFACE "${nvflip_SOURCE_DIR}/src/cpp")
+    endif()
+endif()
+
+# ---------------------------------------------------------------------------
+# Phase 3 Opt-in Subsystem Dependencies (documented for next phases)
+# ---------------------------------------------------------------------------
+# option(YR_ENABLE_PHYSICS_ANIM_AUDIO "Enable Jolt + ozz-animation + miniaudio" OFF)
 #   - jrouwe/JoltPhysics @ v5.5.0
 #   - guillaumeblanc/ozz-animation
-#   - NVlabs/flip

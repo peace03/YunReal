@@ -16,6 +16,7 @@
 namespace yr::rhi {
 
 class RhiDeviceVk;
+struct BindingSetLayoutInfo;
 
 class RhiCommandListVk final : public IRhiCommandList {
 public:
@@ -36,8 +37,22 @@ public:
     void set_uniform_buffer(u32 set, u32 binding, BufferHandle buffer,
                             u64 offset_bytes = 0, u64 size_bytes = 0) override;
     void set_texture(u32 set, u32 binding, TextureHandle texture) override;
+    void set_sampler(u32 set, u32 binding, SamplerHandle sampler) override;
+    void set_texture_subresource(u32 set, u32 binding, TextureHandle texture,
+                                 TextureSubresource subresource) override;
+    void set_storage_texture(u32 set, u32 binding, TextureHandle texture,
+                             u32 mip_level = 0, u32 array_slice = 0) override;
+    void set_storage_buffer(u32 set, u32 binding, BufferHandle buffer,
+                            u64 offset_bytes = 0, u64 size_bytes = 0) override;
     void draw_indexed(const DrawIndexedDesc& desc) override;
+    void draw(const DrawDesc& desc) override;
     void end_render_pass() override;
+
+    void set_compute_pipeline(ComputePipelineHandle pipeline) override;
+    void dispatch(u32 groups_x, u32 groups_y, u32 groups_z,
+                  std::string_view debug_name = {}) override;
+    void copy_texture(TextureHandle dst, TextureHandle src) override;
+
     void end() override;
 
     [[nodiscard]] nvrhi::ICommandList* nvrhi_command_list() const noexcept {
@@ -64,6 +79,9 @@ public:
 
 private:
     void set_error(ErrorCode code, std::string message);
+    [[nodiscard]] bool build_binding_sets(const std::vector<BindingSetLayoutInfo>& layouts,
+                                          nvrhi::BindingSetVector& out_sets,
+                                          std::string_view op_name);
 
     struct PendingTiming {
         std::string pass_name;
@@ -72,22 +90,37 @@ private:
         nvrhi::TimerQueryHandle timer_query;
     };
 
-    RhiDeviceVk& device_;
-    nvrhi::CommandListHandle nvrhi_cmd_;
-
-    struct BoundUniform {
+    struct BoundBufferRange {
         BufferHandle buffer{};
         u64 offset_bytes = 0;
         u64 size_bytes = 0;
     };
 
+    struct BoundTextureSrv {
+        TextureHandle texture{};
+        TextureSubresource subresource{};
+    };
+
+    struct BoundTextureUav {
+        TextureHandle texture{};
+        u32 mip_level = 0;
+        u32 array_slice = 0;
+    };
+
+    RhiDeviceVk& device_;
+    nvrhi::CommandListHandle nvrhi_cmd_;
+
     PipelineHandle current_pipeline_{};
+    ComputePipelineHandle current_compute_pipeline_{};
     nvrhi::GraphicsState current_graphics_state_{};
     std::vector<nvrhi::FramebufferHandle> active_framebuffers_;
     std::vector<nvrhi::BindingSetHandle> active_binding_sets_;
     std::vector<nvrhi::ResourceHandle> retained_resources_;
-    std::map<std::pair<u32, u32>, BoundUniform> bound_uniforms_;
-    std::map<std::pair<u32, u32>, TextureHandle> bound_textures_;
+    std::map<std::pair<u32, u32>, BoundBufferRange> bound_uniforms_;
+    std::map<std::pair<u32, u32>, BoundBufferRange> bound_storage_buffers_;
+    std::map<std::pair<u32, u32>, BoundTextureSrv> bound_textures_;
+    std::map<std::pair<u32, u32>, BoundTextureUav> bound_storage_textures_;
+    std::map<std::pair<u32, u32>, SamplerHandle> bound_samplers_;
     std::array<nvrhi::VertexBufferBinding, 16> vertex_buffer_slots_{};
     std::array<bool, 16> vertex_buffer_active_{};
     nvrhi::IndexBufferBinding index_buffer_{};

@@ -32,11 +32,16 @@ public:
     [[nodiscard]] virtual Result<ShaderHandle> create_shader(const ShaderDesc& desc) = 0;
     [[nodiscard]] virtual Result<PipelineHandle> create_graphics_pipeline(
         const GraphicsPipelineDesc& desc) = 0;
+    [[nodiscard]] virtual Result<SamplerHandle> create_sampler(const SamplerDesc& desc) = 0;
+    [[nodiscard]] virtual Result<ComputePipelineHandle> create_compute_pipeline(
+        const ComputePipelineDesc& desc) = 0;
 
     virtual void destroy_texture(TextureHandle handle) = 0;
     virtual void destroy_buffer(BufferHandle handle) = 0;
     virtual void destroy_shader(ShaderHandle handle) = 0;
     virtual void destroy_pipeline(PipelineHandle handle) = 0;
+    virtual void destroy_sampler(SamplerHandle handle) = 0;
+    virtual void destroy_compute_pipeline(ComputePipelineHandle handle) = 0;
 
     [[nodiscard]] virtual Result<void> upload_buffer(BufferHandle handle,
                                                      std::span<const u8> data,

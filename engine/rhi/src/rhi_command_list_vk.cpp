@@ -23,12 +23,16 @@ void RhiCommandListVk::begin() {
     in_render_pass_ = false;
     is_closed_ = false;
     current_pipeline_ = PipelineHandle{};
+    current_compute_pipeline_ = ComputePipelineHandle{};
     current_graphics_state_ = nvrhi::GraphicsState{};
     active_framebuffers_.clear();
     active_binding_sets_.clear();
     retained_resources_.clear();
     bound_uniforms_.clear();
+    bound_storage_buffers_.clear();
     bound_textures_.clear();
+    bound_storage_textures_.clear();
+    bound_samplers_.clear();
     vertex_buffer_active_.fill(false);
     index_buffer_ = nvrhi::IndexBufferBinding{};
     pending_timings_.clear();
@@ -58,6 +62,9 @@ void RhiCommandListVk::begin_render_pass(const RenderPassDesc& desc) {
         return;
     }
 
+    const nvrhi::TextureSubresourceSet color_sub(
+        desc.color_mip_level, 1, desc.color_array_slice, 1);
+
     nvrhi::FramebufferDesc fb_desc;
     for (const auto& handle : desc.color_targets) {
         const auto* tex = device_.get_texture(handle);
@@ -70,9 +77,18 @@ void RhiCommandListVk::begin_render_pass(const RenderPassDesc& desc) {
                       "Color attachment texture was not created as a color render target.");
             return;
         }
-        fb_desc.addColorAttachment(tex->texture);
+        if (desc.color_mip_level >= tex->desc.mip_levels ||
+            desc.color_array_slice >= tex->desc.array_size) {
+            set_error(ErrorCode::InvalidArgument,
+                      "Color attachment mip level or array slice out of bounds.");
+            return;
+        }
+        fb_desc.addColorAttachment(tex->texture, color_sub);
         retained_resources_.push_back(tex->texture);
     }
+
+    const nvrhi::TextureSubresourceSet depth_sub(
+        desc.depth_mip_level, 1, desc.depth_array_slice, 1);
 
     if (desc.depth_target.is_valid()) {
         const auto* depth_tex = device_.get_texture(desc.depth_target);
@@ -84,7 +100,13 @@ void RhiCommandListVk::begin_render_pass(const RenderPassDesc& desc) {
             set_error(ErrorCode::InvalidArgument, "Depth attachment does not have a depth format.");
             return;
         }
-        fb_desc.setDepthAttachment(depth_tex->texture);
+        if (desc.depth_mip_level >= depth_tex->desc.mip_levels ||
+            desc.depth_array_slice >= depth_tex->desc.array_size) {
+            set_error(ErrorCode::InvalidArgument,
+                      "Depth attachment mip level or array slice out of bounds.");
+            return;
+        }
+        fb_desc.setDepthAttachment(depth_tex->texture, depth_sub);
         retained_resources_.push_back(depth_tex->texture);
     }
 
@@ -114,7 +136,7 @@ void RhiCommandListVk::begin_render_pass(const RenderPassDesc& desc) {
                 const auto& cc = desc.clear_colors[i];
                 nvrhi_cmd_->clearTextureFloat(
                     tex->texture,
-                    nvrhi::AllSubresources,
+                    color_sub,
                     nvrhi::Color(cc.rgba[0], cc.rgba[1], cc.rgba[2], cc.rgba[3]));
             }
         }
@@ -125,7 +147,7 @@ void RhiCommandListVk::begin_render_pass(const RenderPassDesc& desc) {
         if (depth_tex && depth_tex->texture) {
             nvrhi_cmd_->clearDepthStencilTexture(
                 depth_tex->texture,
-                nvrhi::AllSubresources,
+                depth_sub,
                 true,
                 desc.depth_clear_value,
                 false,
@@ -252,7 +274,7 @@ void RhiCommandListVk::set_uniform_buffer(u32 set, u32 binding, BufferHandle buf
         return;
     }
     retained_resources_.push_back(b->buffer);
-    bound_uniforms_[{set, binding}] = BoundUniform{
+    bound_uniforms_[{set, binding}] = BoundBufferRange{
         .buffer = buffer,
         .offset_bytes = offset_bytes,
         .size_bytes = size_bytes,
@@ -260,6 +282,25 @@ void RhiCommandListVk::set_uniform_buffer(u32 set, u32 binding, BufferHandle buf
 }
 
 void RhiCommandListVk::set_texture(u32 set, u32 binding, TextureHandle texture) {
+    set_texture_subresource(set, binding, texture, TextureSubresource{.all_subresources = true});
+}
+
+void RhiCommandListVk::set_sampler(u32 set, u32 binding, SamplerHandle sampler) {
+    if (!is_open_ || is_closed_) {
+        set_error(ErrorCode::InvalidArgument, "Command list must be open to set sampler.");
+        return;
+    }
+    const auto* s = device_.get_sampler(sampler);
+    if (!s || !s->sampler) {
+        set_error(ErrorCode::InvalidArgument, "Invalid sampler handle.");
+        return;
+    }
+    retained_resources_.push_back(s->sampler);
+    bound_samplers_[{set, binding}] = sampler;
+}
+
+void RhiCommandListVk::set_texture_subresource(u32 set, u32 binding, TextureHandle texture,
+                                             TextureSubresource subresource) {
     if (!is_open_ || is_closed_) {
         set_error(ErrorCode::InvalidArgument, "Command list must be open to set texture.");
         return;
@@ -269,8 +310,237 @@ void RhiCommandListVk::set_texture(u32 set, u32 binding, TextureHandle texture) 
         set_error(ErrorCode::InvalidArgument, "Invalid texture handle.");
         return;
     }
+    if (!subresource.all_subresources) {
+        if (subresource.mip_levels == 0 || subresource.array_slices == 0 ||
+            subresource.base_mip >= t->desc.mip_levels ||
+            subresource.base_array_slice >= t->desc.array_size) {
+            set_error(ErrorCode::InvalidArgument, "Texture SRV subresource out of bounds.");
+            return;
+        }
+    }
     retained_resources_.push_back(t->texture);
-    bound_textures_[{set, binding}] = texture;
+    bound_textures_[{set, binding}] = BoundTextureSrv{
+        .texture = texture,
+        .subresource = subresource,
+    };
+}
+
+void RhiCommandListVk::set_storage_texture(u32 set, u32 binding, TextureHandle texture,
+                                           u32 mip_level, u32 array_slice) {
+    if (!is_open_ || is_closed_) {
+        set_error(ErrorCode::InvalidArgument, "Command list must be open to set storage texture.");
+        return;
+    }
+    const auto* t = device_.get_texture(texture);
+    if (!t || !t->texture) {
+        set_error(ErrorCode::InvalidArgument, "Invalid storage texture handle.");
+        return;
+    }
+    if (!t->desc.uav) {
+        set_error(ErrorCode::InvalidArgument,
+                  "Texture bound as UAV was not created with uav = true.");
+        return;
+    }
+    if (mip_level >= t->desc.mip_levels ||
+        (array_slice != std::numeric_limits<u32>::max() && array_slice >= t->desc.array_size)) {
+        set_error(ErrorCode::InvalidArgument, "Storage texture subresource out of bounds.");
+        return;
+    }
+    retained_resources_.push_back(t->texture);
+    bound_storage_textures_[{set, binding}] = BoundTextureUav{
+        .texture = texture,
+        .mip_level = mip_level,
+        .array_slice = array_slice,
+    };
+}
+
+void RhiCommandListVk::set_storage_buffer(u32 set, u32 binding, BufferHandle buffer,
+                                          u64 offset_bytes, u64 size_bytes) {
+    if (!is_open_ || is_closed_) {
+        set_error(ErrorCode::InvalidArgument, "Command list must be open to set storage buffer.");
+        return;
+    }
+    const auto* b = device_.get_buffer(buffer);
+    if (!b || !b->buffer) {
+        set_error(ErrorCode::InvalidArgument, "Invalid storage buffer handle.");
+        return;
+    }
+    if (!b->desc.storage_buffer) {
+        set_error(ErrorCode::InvalidArgument,
+                  "Buffer was not created with storage_buffer usage.");
+        return;
+    }
+    if (offset_bytes >= b->desc.size_bytes || size_bytes > b->desc.size_bytes - offset_bytes) {
+        set_error(ErrorCode::InvalidArgument, "Storage buffer range exceeds buffer bounds.");
+        return;
+    }
+    retained_resources_.push_back(b->buffer);
+    bound_storage_buffers_[{set, binding}] = BoundBufferRange{
+        .buffer = buffer,
+        .offset_bytes = offset_bytes,
+        .size_bytes = size_bytes,
+    };
+}
+
+bool RhiCommandListVk::build_binding_sets(const std::vector<BindingSetLayoutInfo>& layouts,
+                                            nvrhi::BindingSetVector& out_sets,
+                                            std::string_view op_name) {
+    out_sets.resize(0);
+    for (const auto& layout_info : layouts) {
+        nvrhi::BindingSetDesc set_desc;
+        for (const auto& item : layout_info.items) {
+            const auto key = std::make_pair(layout_info.set, item.binding);
+            const BindingKind kind = resolve_binding_kind(item);
+
+            switch (kind) {
+            case BindingKind::TextureSrv: {
+                auto it = bound_textures_.find(key);
+                if (it == bound_textures_.end()) {
+                    set_error(ErrorCode::InvalidArgument,
+                              "Missing texture SRV binding for " + std::string(op_name));
+                    return false;
+                }
+                const auto* tex = device_.get_texture(it->second.texture);
+                if (!tex || !tex->texture) {
+                    set_error(ErrorCode::InvalidArgument,
+                              "Bound texture SRV handle is invalid or destroyed.");
+                    return false;
+                }
+                retained_resources_.push_back(tex->texture);
+                const TextureSubresource& sub = it->second.subresource;
+                const nvrhi::TextureSubresourceSet nvrhi_sub =
+                    sub.all_subresources
+                        ? nvrhi::AllSubresources
+                        : nvrhi::TextureSubresourceSet(
+                              static_cast<nvrhi::MipLevel>(sub.base_mip),
+                              static_cast<nvrhi::MipLevel>(sub.mip_levels),
+                              static_cast<nvrhi::ArraySlice>(sub.base_array_slice),
+                              static_cast<nvrhi::ArraySlice>(sub.array_slices));
+                set_desc.addItem(nvrhi::BindingSetItem::Texture_SRV(
+                    item.binding, tex->texture, nvrhi::Format::UNKNOWN, nvrhi_sub));
+                break;
+            }
+            case BindingKind::TextureUav: {
+                auto it = bound_storage_textures_.find(key);
+                if (it == bound_storage_textures_.end()) {
+                    set_error(ErrorCode::InvalidArgument,
+                              "Missing texture UAV binding for " + std::string(op_name));
+                    return false;
+                }
+                const auto* tex = device_.get_texture(it->second.texture);
+                if (!tex || !tex->texture) {
+                    set_error(ErrorCode::InvalidArgument,
+                              "Bound texture UAV handle is invalid or destroyed.");
+                    return false;
+                }
+                retained_resources_.push_back(tex->texture);
+                const u32 slice = it->second.array_slice;
+                const bool all_slices = (slice == std::numeric_limits<u32>::max());
+                const nvrhi::TextureSubresourceSet nvrhi_sub(
+                    static_cast<nvrhi::MipLevel>(it->second.mip_level),
+                    1,
+                    all_slices ? 0 : static_cast<nvrhi::ArraySlice>(slice),
+                    all_slices ? static_cast<nvrhi::ArraySlice>(tex->desc.array_size) : 1);
+                set_desc.addItem(nvrhi::BindingSetItem::Texture_UAV(
+                    item.binding, tex->texture, nvrhi::Format::UNKNOWN, nvrhi_sub));
+                break;
+            }
+            case BindingKind::Sampler: {
+                auto it = bound_samplers_.find(key);
+                if (it == bound_samplers_.end()) {
+                    set_error(ErrorCode::InvalidArgument,
+                              "Missing sampler binding for " + std::string(op_name));
+                    return false;
+                }
+                const auto* sam = device_.get_sampler(it->second);
+                if (!sam || !sam->sampler) {
+                    set_error(ErrorCode::InvalidArgument,
+                              "Bound sampler handle is invalid or destroyed.");
+                    return false;
+                }
+                retained_resources_.push_back(sam->sampler);
+                set_desc.addItem(nvrhi::BindingSetItem::Sampler(item.binding, sam->sampler));
+                break;
+            }
+            case BindingKind::StorageBufferSrv:
+            case BindingKind::StorageBufferUav: {
+                auto it = bound_storage_buffers_.find(key);
+                if (it == bound_storage_buffers_.end()) {
+                    set_error(ErrorCode::InvalidArgument,
+                              "Missing storage buffer binding for " + std::string(op_name));
+                    return false;
+                }
+                const auto* buf = device_.get_buffer(it->second.buffer);
+                if (!buf || !buf->buffer) {
+                    set_error(ErrorCode::InvalidArgument,
+                              "Bound storage buffer handle is invalid or destroyed.");
+                    return false;
+                }
+                const u64 offset = it->second.offset_bytes;
+                const u64 size = it->second.size_bytes;
+                if (offset >= buf->desc.size_bytes || size > buf->desc.size_bytes - offset) {
+                    set_error(ErrorCode::InvalidArgument,
+                              "Bound storage buffer range exceeds buffer size.");
+                    return false;
+                }
+                const nvrhi::BufferRange range =
+                    (offset == 0 && size == 0)
+                        ? nvrhi::EntireBuffer
+                        : nvrhi::BufferRange(
+                              offset, (size > 0) ? size : (buf->desc.size_bytes - offset));
+                retained_resources_.push_back(buf->buffer);
+                set_desc.addItem(kind == BindingKind::StorageBufferUav
+                                     ? nvrhi::BindingSetItem::RawBuffer_UAV(
+                                           item.binding, buf->buffer, range)
+                                     : nvrhi::BindingSetItem::RawBuffer_SRV(
+                                           item.binding, buf->buffer, range));
+                break;
+            }
+            case BindingKind::ConstantBuffer:
+            default: {
+                auto it = bound_uniforms_.find(key);
+                if (it == bound_uniforms_.end()) {
+                    set_error(ErrorCode::InvalidArgument,
+                              "Missing uniform buffer binding for " + std::string(op_name));
+                    return false;
+                }
+                const auto* buf = device_.get_buffer(it->second.buffer);
+                if (!buf || !buf->buffer) {
+                    set_error(ErrorCode::InvalidArgument,
+                              "Bound uniform buffer handle is invalid or destroyed.");
+                    return false;
+                }
+                const u64 offset = it->second.offset_bytes;
+                const u64 size = it->second.size_bytes;
+                if (offset >= buf->desc.size_bytes || size > buf->desc.size_bytes - offset) {
+                    set_error(ErrorCode::InvalidArgument,
+                              "Bound uniform buffer range exceeds buffer size.");
+                    return false;
+                }
+                const nvrhi::BufferRange range =
+                    (offset == 0 && size == 0)
+                        ? nvrhi::EntireBuffer
+                        : nvrhi::BufferRange(
+                              offset, (size > 0) ? size : (buf->desc.size_bytes - offset));
+                retained_resources_.push_back(buf->buffer);
+                set_desc.addItem(
+                    nvrhi::BindingSetItem::ConstantBuffer(item.binding, buf->buffer, range));
+                break;
+            }
+            }
+        }
+
+        nvrhi::BindingSetHandle binding_set =
+            device_.nvrhi_device()->createBindingSet(set_desc, layout_info.layout);
+        if (!binding_set) {
+            set_error(ErrorCode::RhiError,
+                      "Failed to create NVRHI binding set for " + std::string(op_name));
+            return false;
+        }
+        out_sets.push_back(binding_set.Get());
+        active_binding_sets_.push_back(std::move(binding_set));
+    }
+    return true;
 }
 
 void RhiCommandListVk::draw_indexed(const DrawIndexedDesc& desc) {
@@ -301,68 +571,8 @@ void RhiCommandListVk::draw_indexed(const DrawIndexedDesc& desc) {
     }
     current_graphics_state_.setIndexBuffer(index_buffer_);
 
-    current_graphics_state_.bindings.resize(0);
-    if (!pipeline->binding_layouts.empty()) {
-        for (const auto& layout_info : pipeline->binding_layouts) {
-            nvrhi::BindingSetDesc set_desc;
-            for (const auto& item : layout_info.items) {
-                const auto key = std::make_pair(layout_info.set, item.binding);
-                if (item.is_texture) {
-                    auto it = bound_textures_.find(key);
-                    if (it == bound_textures_.end()) {
-                        set_error(ErrorCode::InvalidArgument,
-                                  "Missing texture binding for draw_indexed.");
-                        return;
-                    }
-                    const auto* tex = device_.get_texture(it->second);
-                    if (!tex || !tex->texture) {
-                        set_error(ErrorCode::InvalidArgument,
-                                  "Bound texture handle is invalid or destroyed.");
-                        return;
-                    }
-                    retained_resources_.push_back(tex->texture);
-                    set_desc.addItem(nvrhi::BindingSetItem::Texture_SRV(item.binding, tex->texture));
-                } else {
-                    auto it = bound_uniforms_.find(key);
-                    if (it == bound_uniforms_.end()) {
-                        set_error(ErrorCode::InvalidArgument,
-                                  "Missing uniform buffer binding for draw_indexed.");
-                        return;
-                    }
-                    const auto* buf = device_.get_buffer(it->second.buffer);
-                    if (!buf || !buf->buffer) {
-                        set_error(ErrorCode::InvalidArgument,
-                                  "Bound uniform buffer handle is invalid or destroyed.");
-                        return;
-                    }
-                    const u64 offset = it->second.offset_bytes;
-                    const u64 size = it->second.size_bytes;
-                    if (offset >= buf->desc.size_bytes || size > buf->desc.size_bytes - offset) {
-                        set_error(ErrorCode::InvalidArgument,
-                                  "Bound uniform buffer range exceeds buffer size.");
-                        return;
-                    }
-                    const nvrhi::BufferRange range =
-                        (offset == 0 && size == 0)
-                            ? nvrhi::EntireBuffer
-                            : nvrhi::BufferRange(
-                                  offset,
-                                  (size > 0) ? size : (buf->desc.size_bytes - offset));
-                    retained_resources_.push_back(buf->buffer);
-                    set_desc.addItem(
-                        nvrhi::BindingSetItem::ConstantBuffer(item.binding, buf->buffer, range));
-                }
-            }
-
-            nvrhi::BindingSetHandle binding_set =
-                device_.nvrhi_device()->createBindingSet(set_desc, layout_info.layout);
-            if (!binding_set) {
-                set_error(ErrorCode::RhiError, "Failed to create NVRHI binding set for draw_indexed.");
-                return;
-            }
-            current_graphics_state_.bindings.push_back(binding_set.Get());
-            active_binding_sets_.push_back(std::move(binding_set));
-        }
+    if (!build_binding_sets(pipeline->binding_layouts, current_graphics_state_.bindings, "draw_indexed")) {
+        return;
     }
 
     nvrhi_cmd_->setGraphicsState(current_graphics_state_);
@@ -378,6 +588,48 @@ void RhiCommandListVk::draw_indexed(const DrawIndexedDesc& desc) {
 
     current_pass_draw_calls_++;
     current_pass_triangles_ += desc.index_count / 3;
+}
+
+void RhiCommandListVk::draw(const DrawDesc& desc) {
+    if (recorded_error_.has_value()) {
+        return;
+    }
+    if (!is_open_ || is_closed_ || !in_render_pass_) {
+        set_error(ErrorCode::InvalidArgument,
+                  "draw requires an open command list inside an active render pass.");
+        return;
+    }
+
+    const auto* pipeline = device_.get_pipeline(current_pipeline_);
+    if (!pipeline || !pipeline->pipeline) {
+        set_error(ErrorCode::InvalidArgument, "No valid graphics pipeline bound for draw.");
+        return;
+    }
+
+    current_graphics_state_.vertexBuffers.resize(0);
+    for (size_t i = 0; i < vertex_buffer_slots_.size(); ++i) {
+        if (vertex_buffer_active_[i]) {
+            current_graphics_state_.vertexBuffers.push_back(vertex_buffer_slots_[i]);
+        }
+    }
+    current_graphics_state_.setIndexBuffer(nvrhi::IndexBufferBinding{});
+
+    if (!build_binding_sets(pipeline->binding_layouts, current_graphics_state_.bindings, "draw")) {
+        return;
+    }
+
+    nvrhi_cmd_->setGraphicsState(current_graphics_state_);
+
+    nvrhi::DrawArguments args;
+    args.vertexCount = desc.vertex_count;
+    args.instanceCount = desc.instance_count;
+    args.startVertexLocation = desc.first_vertex;
+    args.startInstanceLocation = desc.first_instance;
+
+    nvrhi_cmd_->draw(args);
+
+    current_pass_draw_calls_++;
+    current_pass_triangles_ += desc.vertex_count / 3;
 }
 
 void RhiCommandListVk::end_render_pass() {
@@ -399,6 +651,100 @@ void RhiCommandListVk::end_render_pass() {
 
     current_timer_query_ = nullptr;
     in_render_pass_ = false;
+}
+
+void RhiCommandListVk::set_compute_pipeline(ComputePipelineHandle pipeline) {
+    if (!is_open_ || is_closed_) {
+        set_error(ErrorCode::InvalidArgument,
+                  "Command list must be open to set compute pipeline.");
+        return;
+    }
+    const auto* cp = device_.get_compute_pipeline(pipeline);
+    if (!cp || !cp->pipeline) {
+        set_error(ErrorCode::InvalidArgument, "Invalid compute pipeline handle.");
+        return;
+    }
+    retained_resources_.push_back(cp->pipeline);
+    current_compute_pipeline_ = pipeline;
+}
+
+void RhiCommandListVk::dispatch(u32 groups_x, u32 groups_y, u32 groups_z,
+                                std::string_view debug_name) {
+    if (recorded_error_.has_value()) {
+        return;
+    }
+    if (!is_open_ || is_closed_ || in_render_pass_) {
+        set_error(ErrorCode::InvalidArgument,
+                  "dispatch requires an open command list outside any active render pass.");
+        return;
+    }
+    if (groups_x == 0 || groups_y == 0 || groups_z == 0) {
+        set_error(ErrorCode::InvalidArgument, "Compute dispatch group dimensions must be non-zero.");
+        return;
+    }
+
+    const auto* cp = device_.get_compute_pipeline(current_compute_pipeline_);
+    if (!cp || !cp->pipeline) {
+        set_error(ErrorCode::InvalidArgument, "No valid compute pipeline bound for dispatch.");
+        return;
+    }
+
+    nvrhi::ComputeState compute_state;
+    compute_state.setPipeline(cp->pipeline);
+    if (!build_binding_sets(cp->binding_layouts, compute_state.bindings, "dispatch")) {
+        return;
+    }
+
+    nvrhi::TimerQueryHandle timer_query;
+    if (!debug_name.empty()) {
+        timer_query = device_.create_timer_query();
+        if (timer_query) {
+            nvrhi_cmd_->beginTimerQuery(timer_query);
+        }
+    }
+
+    nvrhi_cmd_->setComputeState(compute_state);
+    nvrhi_cmd_->dispatch(groups_x, groups_y, groups_z);
+
+    if (timer_query) {
+        nvrhi_cmd_->endTimerQuery(timer_query);
+    }
+    if (!debug_name.empty()) {
+        pending_timings_.push_back(PendingTiming{
+            .pass_name = std::string(debug_name),
+            .draw_calls = 1,
+            .triangles = 0,
+            .timer_query = timer_query,
+        });
+    }
+}
+
+void RhiCommandListVk::copy_texture(TextureHandle dst, TextureHandle src) {
+    if (recorded_error_.has_value()) {
+        return;
+    }
+    if (!is_open_ || is_closed_ || in_render_pass_) {
+        set_error(ErrorCode::InvalidArgument,
+                  "copy_texture requires an open command list outside any active render pass.");
+        return;
+    }
+
+    const auto* d = device_.get_texture(dst);
+    const auto* s = device_.get_texture(src);
+    if (!d || !d->texture || !s || !s->texture) {
+        set_error(ErrorCode::InvalidArgument, "Invalid source or destination texture for copy.");
+        return;
+    }
+    if (d->desc.width != s->desc.width || d->desc.height != s->desc.height ||
+        d->desc.depth != s->desc.depth || d->desc.format != s->desc.format) {
+        set_error(ErrorCode::InvalidArgument,
+                  "copy_texture requires matching dimensions and format.");
+        return;
+    }
+
+    retained_resources_.push_back(d->texture);
+    retained_resources_.push_back(s->texture);
+    nvrhi_cmd_->copyTexture(d->texture, nvrhi::TextureSlice(), s->texture, nvrhi::TextureSlice());
 }
 
 void RhiCommandListVk::end() {

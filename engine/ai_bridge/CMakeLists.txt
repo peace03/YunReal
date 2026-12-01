@@ -17,3 +17,8 @@ target_link_libraries(yr_ai_bridge
         glaze::glaze
         yr_compiler_options
 )
+
+if(YR_ENABLE_FLIP AND TARGET nvflip::flip)
+    target_link_libraries(yr_ai_bridge PRIVATE nvflip::flip)
+    target_compile_definitions(yr_ai_bridge PRIVATE YR_HAS_NVIDIA_FLIP=1)
+endif()

@@ -591,3 +591,269 @@ TEST_CASE("RHI texture initialState, odd buffer upload, command validation, and 
         REQUIRE(device->validation_error_count() == 0);
     }
 }
+
+TEST_CASE("RHI Phase 2 compute dispatch UAV, sampler, 2DArray/3D textures, copy_texture, and non-indexed draw",
+          "[rhi][phase2]") {
+    static constexpr yr::u32 kComputeFillSpirv[] = {
+        0x07230203, 0x00010500, 0x00280000, 0x00000019, 0x00000000, 0x00020011, 0x00000037, 0x00020011,
+        0x00000038, 0x00020011, 0x00000001, 0x0003000E, 0x00000000, 0x00000001, 0x0007000F, 0x00000005,
+        0x00000002, 0x6E69616D, 0x00000000, 0x00000010, 0x00000009, 0x00060010, 0x00000002, 0x00000011,
+        0x00000008, 0x00000008, 0x00000001, 0x00030003, 0x0000000B, 0x00000001, 0x00040005, 0x00000010,
+        0x74754F67, 0x00000000, 0x00040005, 0x00000002, 0x6E69616D, 0x00000000, 0x00040047, 0x00000009,
+        0x0000000B, 0x0000001C, 0x00040047, 0x00000010, 0x00000021, 0x00000000, 0x00040047, 0x00000010,
+        0x00000022, 0x00000000, 0x00020013, 0x00000001, 0x00030021, 0x00000003, 0x00000001, 0x00040015,
+        0x00000005, 0x00000020, 0x00000000, 0x00040017, 0x00000006, 0x00000005, 0x00000003, 0x00040020,
+        0x00000008, 0x00000001, 0x00000006, 0x00040017, 0x0000000A, 0x00000005, 0x00000002, 0x00030016,
+        0x0000000C, 0x00000020, 0x00090019, 0x0000000D, 0x0000000C, 0x00000001, 0x00000002, 0x00000000,
+        0x00000000, 0x00000002, 0x00000000, 0x00040020, 0x0000000F, 0x00000000, 0x0000000D, 0x00040017,
+        0x00000011, 0x0000000C, 0x00000004, 0x0004002B, 0x0000000C, 0x00000013, 0x3E800000, 0x0004002B,
+        0x0000000C, 0x00000014, 0x3F000000, 0x0004002B, 0x0000000C, 0x00000015, 0x3F400000, 0x0004002B,
+        0x0000000C, 0x00000016, 0x3F800000, 0x0007002C, 0x00000011, 0x00000012, 0x00000013, 0x00000014,
+        0x00000015, 0x00000016, 0x0004003B, 0x00000008, 0x00000009, 0x00000001, 0x0004003B, 0x0000000F,
+        0x00000010, 0x00000000, 0x00050036, 0x00000001, 0x00000002, 0x00000000, 0x00000003, 0x000200F8,
+        0x00000004, 0x0004003D, 0x00000006, 0x00000007, 0x00000009, 0x0007004F, 0x0000000A, 0x0000000B,
+        0x00000007, 0x00000007, 0x00000000, 0x00000001, 0x0004003D, 0x0000000D, 0x0000000E, 0x00000010,
+        0x00040063, 0x0000000E, 0x0000000B, 0x00000012, 0x000100FD, 0x00010038};
+
+    auto dev_ret = yr::rhi::create_rhi_device({
+        .backend = yr::rhi::BackendKind::Vulkan,
+        .headless = true,
+        .enable_validation = true,
+        .enable_gpu_timestamps = true,
+    });
+    if (!dev_ret) {
+        WARN("Skipping Phase 2 GPU RHI test because Vulkan device creation failed: "
+             << dev_ret.error().message);
+        return;
+    }
+    auto& device = *dev_ret;
+
+    auto cs_ret = device->create_shader({
+        .stage = yr::rhi::ShaderStage::Compute,
+        .spirv = std::vector<yr::u8>(
+            reinterpret_cast<const yr::u8*>(kComputeFillSpirv),
+            reinterpret_cast<const yr::u8*>(kComputeFillSpirv) + sizeof(kComputeFillSpirv)),
+        .entry_point = "main",
+        .debug_name = "ComputeFillCS",
+    });
+    REQUIRE(cs_ret.has_value());
+
+    auto cp_ret = device->create_compute_pipeline({
+        .compute_shader = *cs_ret,
+        .bindings = {{
+            .set = 0,
+            .binding = 0,
+            .is_texture = true,
+            .kind = yr::rhi::BindingKind::TextureUav,
+        }},
+        .debug_name = "ComputeFillPipe",
+    });
+    REQUIRE(cp_ret.has_value());
+
+    auto uav_tex = device->create_texture({
+        .width = 16,
+        .height = 16,
+        .format = yr::rhi::Format::RGBA8_UNORM,
+        .uav = true,
+        .debug_name = "ComputeOutTex",
+    });
+    auto copy_dst = device->create_texture({
+        .width = 16,
+        .height = 16,
+        .format = yr::rhi::Format::RGBA8_UNORM,
+        .render_target = true,
+        .debug_name = "CopyDstTex",
+    });
+    REQUIRE(uav_tex.has_value());
+    REQUIRE(copy_dst.has_value());
+
+    auto cmd_ret = device->create_command_list();
+    REQUIRE(cmd_ret.has_value());
+    auto& cmd = *cmd_ret.value();
+    cmd.begin();
+    cmd.set_compute_pipeline(*cp_ret);
+    cmd.set_storage_texture(0, 0, *uav_tex);
+    cmd.dispatch(2, 2, 1, "ComputeFillPass");
+    cmd.copy_texture(*copy_dst, *uav_tex);
+    cmd.end();
+    REQUIRE(device->submit(cmd).has_value());
+
+    const auto uav_pixels = device->readback_texture(*uav_tex);
+    const auto dst_pixels = device->readback_texture(*copy_dst);
+    REQUIRE(uav_pixels.has_value());
+    REQUIRE(dst_pixels.has_value());
+    REQUIRE(uav_pixels->size() == 16u * 16u * 4u);
+    REQUIRE(dst_pixels->size() == uav_pixels->size());
+
+    auto near_byte = [](yr::u8 actual, int expected) {
+        return std::abs(static_cast<int>(actual) - expected) <= 2;
+    };
+    REQUIRE(near_byte((*uav_pixels)[0], 64));
+    REQUIRE(near_byte((*uav_pixels)[1], 128));
+    REQUIRE(near_byte((*uav_pixels)[2], 191));
+    REQUIRE(near_byte((*uav_pixels)[3], 255));
+    REQUIRE(*dst_pixels == *uav_pixels);
+
+    auto linear_sampler = device->create_sampler({
+        .min_filter = yr::rhi::FilterMode::Linear,
+        .mag_filter = yr::rhi::FilterMode::Linear,
+        .address_u = yr::rhi::AddressMode::Repeat,
+        .address_v = yr::rhi::AddressMode::Repeat,
+        .debug_name = "LinearRepeatSampler",
+    });
+    auto cmp_sampler = device->create_sampler({
+        .min_filter = yr::rhi::FilterMode::Linear,
+        .mag_filter = yr::rhi::FilterMode::Linear,
+        .comparison_enable = true,
+        .compare_op = yr::rhi::CompareOp::LessOrEqual,
+        .debug_name = "ShadowCmpSampler",
+    });
+    REQUIRE(linear_sampler.has_value());
+    REQUIRE(cmp_sampler.has_value());
+
+    auto tex_array = device->create_texture({
+        .width = 64,
+        .height = 64,
+        .mip_levels = 2,
+        .format = yr::rhi::Format::R32_FLOAT,
+        .render_target = true,
+        .debug_name = "CascadeArray",
+        .array_size = 4,
+    });
+    auto tex_cube = device->create_texture({
+        .width = 32,
+        .height = 32,
+        .mip_levels = 4,
+        .format = yr::rhi::Format::RGBA16_FLOAT,
+        .render_target = true,
+        .debug_name = "EnvCubemap",
+        .array_size = 6,
+        .is_cubemap = true,
+    });
+    auto tex_3d = device->create_texture({
+        .width = 16,
+        .height = 8,
+        .depth = 8,
+        .format = yr::rhi::Format::R16_FLOAT,
+        .uav = true,
+        .debug_name = "FroxelVolume3D",
+    });
+    auto tex_r11g11b10 = device->create_texture({
+        .width = 32,
+        .height = 32,
+        .format = yr::rhi::Format::R11G11B10_FLOAT,
+        .render_target = true,
+        .uav = true,
+        .debug_name = "HdrBuffer",
+    });
+    auto storage_buf = device->create_buffer({
+        .size_bytes = 256,
+        .storage_buffer = true,
+        .debug_name = "StorageBuf",
+    });
+    REQUIRE(tex_array.has_value());
+    REQUIRE(tex_cube.has_value());
+    REQUIRE(tex_3d.has_value());
+    REQUIRE(tex_r11g11b10.has_value());
+    REQUIRE(storage_buf.has_value());
+
+    // Non-indexed draw check
+    auto vs_ret = device->create_shader({
+        .stage = yr::rhi::ShaderStage::Vertex,
+        .spirv = std::vector<yr::u8>(
+            reinterpret_cast<const yr::u8*>(kVertexShaderSpirv),
+            reinterpret_cast<const yr::u8*>(kVertexShaderSpirv) + sizeof(kVertexShaderSpirv)),
+        .entry_point = "main",
+    });
+    auto fs_ret = device->create_shader({
+        .stage = yr::rhi::ShaderStage::Fragment,
+        .spirv = std::vector<yr::u8>(
+            reinterpret_cast<const yr::u8*>(kFragmentShaderSpirv),
+            reinterpret_cast<const yr::u8*>(kFragmentShaderSpirv) + sizeof(kFragmentShaderSpirv)),
+        .entry_point = "main",
+    });
+    REQUIRE(vs_ret.has_value());
+    REQUIRE(fs_ret.has_value());
+
+    auto pipe_ret = device->create_graphics_pipeline({
+        .vertex_shader = *vs_ret,
+        .fragment_shader = *fs_ret,
+        .vertex_attributes = {
+            {.semantic_name = "inPos",
+             .format = yr::rhi::Format::RGBA32_FLOAT,
+             .offset_bytes = offsetof(TestVertex, pos)},
+            {.semantic_name = "inColor",
+             .format = yr::rhi::Format::RGBA32_FLOAT,
+             .offset_bytes = offsetof(TestVertex, color)},
+        },
+        .vertex_stride_bytes = sizeof(TestVertex),
+        .color_formats = {yr::rhi::Format::RGBA8_UNORM},
+        .depth_test = false,
+        .depth_write = false,
+        .cull_back = false,
+        .blend_enable = true,
+    });
+    REQUIRE(pipe_ret.has_value());
+
+    const TestVertex verts[] = {
+        {{-1.0f, -1.0f, 0.0f, 1.0f}, {0.0f, 0.5f, 1.0f, 1.0f}},
+        {{3.0f, -1.0f, 0.0f, 1.0f}, {0.0f, 0.5f, 1.0f, 1.0f}},
+        {{-1.0f, 3.0f, 0.0f, 1.0f}, {0.0f, 0.5f, 1.0f, 1.0f}},
+    };
+    auto vb = device->create_buffer({.size_bytes = sizeof(verts), .vertex_buffer = true});
+    REQUIRE(vb.has_value());
+    REQUIRE(device->upload_buffer(
+                *vb, std::span<const yr::u8>(reinterpret_cast<const yr::u8*>(verts), sizeof(verts)))
+                .has_value());
+
+    auto draw_rt = device->create_texture({
+        .width = 16,
+        .height = 16,
+        .format = yr::rhi::Format::RGBA8_UNORM,
+        .render_target = true,
+    });
+    REQUIRE(draw_rt.has_value());
+
+    auto draw_cmd_ret = device->create_command_list();
+    REQUIRE(draw_cmd_ret.has_value());
+    auto& draw_cmd = *draw_cmd_ret.value();
+    draw_cmd.begin();
+    draw_cmd.begin_render_pass({
+        .color_targets = {*draw_rt},
+        .clear_colors = {{.rgba = {0.0f, 0.0f, 0.0f, 1.0f}, .should_clear = true}},
+        .width = 16,
+        .height = 16,
+        .debug_name = "NonIndexedDrawPass",
+    });
+    draw_cmd.set_pipeline(*pipe_ret);
+    draw_cmd.set_vertex_buffer(0, *vb, 0);
+    draw_cmd.draw({.vertex_count = 3});
+    draw_cmd.end_render_pass();
+    draw_cmd.end();
+    REQUIRE(device->submit(draw_cmd).has_value());
+
+    const auto draw_pixels = device->readback_texture(*draw_rt);
+    REQUIRE(draw_pixels.has_value());
+    REQUIRE(draw_pixels->size() == 16u * 16u * 4u);
+    REQUIRE(near_byte((*draw_pixels)[1], 128));
+    REQUIRE(near_byte((*draw_pixels)[2], 255));
+
+    device->wait_idle();
+    device->destroy_texture(*draw_rt);
+    device->destroy_buffer(*vb);
+    device->destroy_pipeline(*pipe_ret);
+    device->destroy_shader(*fs_ret);
+    device->destroy_shader(*vs_ret);
+    device->destroy_buffer(*storage_buf);
+    device->destroy_texture(*tex_r11g11b10);
+    device->destroy_texture(*tex_3d);
+    device->destroy_texture(*tex_cube);
+    device->destroy_texture(*tex_array);
+    device->destroy_sampler(*cmp_sampler);
+    device->destroy_sampler(*linear_sampler);
+    device->destroy_texture(*copy_dst);
+    device->destroy_texture(*uav_tex);
+    device->destroy_compute_pipeline(*cp_ret);
+    device->destroy_shader(*cs_ret);
+    REQUIRE(device->validation_error_count() == 0);
+}

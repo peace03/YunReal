@@ -1,0 +1,19 @@
+add_library(yr_render_headers INTERFACE)
+target_include_directories(yr_render_headers
+    INTERFACE
+        "${CMAKE_CURRENT_SOURCE_DIR}/include"
+)
+
+add_subdirectory(rdg)
+add_subdirectory(pbr)
+add_subdirectory(postfx)
+
+add_library(yr_render INTERFACE)
+add_library(yr::render ALIAS yr_render)
+
+target_link_libraries(yr_render
+    INTERFACE
+        yr::render_rdg
+        yr::render_pbr
+        yr::render_postfx
+)

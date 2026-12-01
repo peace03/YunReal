@@ -6,6 +6,9 @@ project(YunReal
     LANGUAGES C CXX
 )
 
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -17,7 +20,8 @@ endif()
 option(YR_BUILD_TESTS "Build YunReal unit and contract tests" ON)
 option(YR_ENABLE_RHI "Enable full Vulkan/NVRHI backend (Phase 1)" ON)
 option(YR_ENABLE_ASSETS "Enable glTF/Slang/meshoptimizer asset pipeline (Phase 1)" ON)
-option(YR_ENABLE_SCRIPT "Enable QuickJS-NG TypeScript runtime (Phase 2)" OFF)
+option(YR_ENABLE_SCRIPT "Enable QuickJS-NG TypeScript runtime (Phase 2)" ON)
+option(YR_ENABLE_FLIP "Enable NVIDIA FLIP visual diff evaluator (Phase 2)" ON)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
@@ -34,6 +38,13 @@ add_subdirectory(engine/ecs)
 
 # Layer 2: AAA Subsystems
 add_subdirectory(engine/asset)
+add_subdirectory(engine/render)
+
+# Layer 3: World & Gameplay
+add_subdirectory(engine/scene)
+if(YR_ENABLE_SCRIPT)
+    add_subdirectory(engine/script)
+endif()
 
 # Layer 4: AI Bridge & Apps
 add_subdirectory(engine/ai_bridge)

@@ -39,6 +39,67 @@ namespace yr::rhi {
 
 namespace {
 
+Result<std::vector<BindingSetLayoutInfo>> build_binding_layouts(
+    nvrhi::IDevice* nvrhi_device,
+    const std::vector<ResourceBindingDesc>& bindings) {
+    std::vector<BindingSetLayoutInfo> layout_infos;
+    if (bindings.empty()) {
+        return layout_infos;
+    }
+
+    std::map<u32, std::vector<ResourceBindingDesc>> sets;
+    for (const auto& item : bindings) {
+        sets[item.set].push_back(item);
+    }
+
+    for (auto& [set_idx, items] : sets) {
+        std::sort(items.begin(), items.end(),
+                  [](const ResourceBindingDesc& a, const ResourceBindingDesc& b) {
+                      return a.binding < b.binding;
+                  });
+
+        nvrhi::BindingLayoutDesc layout_desc;
+        layout_desc.setVisibility(nvrhi::ShaderType::All)
+            .setRegisterSpaceAndDescriptorSet(set_idx)
+            .setBindingOffsets(nvrhi::VulkanBindingOffsets{0, 0, 0, 0});
+
+        for (const auto& item : items) {
+            switch (resolve_binding_kind(item)) {
+            case BindingKind::TextureSrv:
+                layout_desc.addItem(nvrhi::BindingLayoutItem::Texture_SRV(item.binding));
+                break;
+            case BindingKind::TextureUav:
+                layout_desc.addItem(nvrhi::BindingLayoutItem::Texture_UAV(item.binding));
+                break;
+            case BindingKind::Sampler:
+                layout_desc.addItem(nvrhi::BindingLayoutItem::Sampler(item.binding));
+                break;
+            case BindingKind::StorageBufferSrv:
+                layout_desc.addItem(nvrhi::BindingLayoutItem::RawBuffer_SRV(item.binding));
+                break;
+            case BindingKind::StorageBufferUav:
+                layout_desc.addItem(nvrhi::BindingLayoutItem::RawBuffer_UAV(item.binding));
+                break;
+            case BindingKind::ConstantBuffer:
+            default:
+                layout_desc.addItem(nvrhi::BindingLayoutItem::ConstantBuffer(item.binding));
+                break;
+            }
+        }
+
+        nvrhi::BindingLayoutHandle layout = nvrhi_device->createBindingLayout(layout_desc);
+        if (!layout) {
+            return make_error(ErrorCode::RhiError, "Failed to create NVRHI binding layout.");
+        }
+        layout_infos.push_back(BindingSetLayoutInfo{
+            .set = set_idx,
+            .layout = std::move(layout),
+            .items = std::move(items),
+        });
+    }
+    return layout_infos;
+}
+
 VKAPI_ATTR VkBool32 VKAPI_CALL vk_debug_callback(
     VkDebugUtilsMessageSeverityFlagBitsEXT severity,
     VkDebugUtilsMessageTypeFlagsEXT /*type*/,
@@ -86,6 +147,8 @@ RhiDeviceVk::~RhiDeviceVk() {
     buffers_.clear();
     shaders_.clear();
     pipelines_.clear();
+    samplers_.clear();
+    compute_pipelines_.clear();
 
     if (nvrhi_device_) {
         nvrhi_device_->runGarbageCollection();
@@ -311,8 +374,15 @@ Result<void> RhiDeviceVk::initialize() {
 
 Result<TextureHandle> RhiDeviceVk::create_texture(const TextureDesc& desc) {
     if (desc.width == 0 || desc.height == 0 || desc.depth == 0 || desc.mip_levels == 0 ||
-        desc.format == Format::Unknown) {
+        desc.array_size == 0 || desc.format == Format::Unknown) {
         return make_error(ErrorCode::InvalidArgument, "Invalid texture dimensions or format.");
+    }
+    if (desc.depth > 1 && desc.array_size > 1) {
+        return make_error(ErrorCode::InvalidArgument, "3D textures cannot have array_size > 1.");
+    }
+    if (desc.is_cubemap && (desc.depth != 1 || desc.array_size < 6 || (desc.array_size % 6) != 0)) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "Cubemap textures require depth == 1 and array_size a multiple of 6.");
     }
 
     const nvrhi::Format nvrhi_format = to_nvrhi_format(desc.format);
@@ -324,11 +394,25 @@ Result<TextureHandle> RhiDeviceVk::create_texture(const TextureDesc& desc) {
     nvrhi_desc.width = desc.width;
     nvrhi_desc.height = desc.height;
     nvrhi_desc.depth = desc.depth;
+    nvrhi_desc.arraySize = desc.array_size;
     nvrhi_desc.mipLevels = desc.mip_levels;
     nvrhi_desc.format = nvrhi_format;
+    nvrhi_desc.isShaderResource = true;
     nvrhi_desc.isRenderTarget = desc.render_target;
     nvrhi_desc.isUAV = desc.uav;
     nvrhi_desc.debugName = desc.debug_name;
+
+    if (desc.depth > 1) {
+        nvrhi_desc.dimension = nvrhi::TextureDimension::Texture3D;
+    } else if (desc.is_cubemap) {
+        nvrhi_desc.dimension = (desc.array_size > 6) ? nvrhi::TextureDimension::TextureCubeArray
+                                                     : nvrhi::TextureDimension::TextureCube;
+    } else if (desc.array_size > 1) {
+        nvrhi_desc.dimension = nvrhi::TextureDimension::Texture2DArray;
+    } else {
+        nvrhi_desc.dimension = nvrhi::TextureDimension::Texture2D;
+    }
+
     const bool is_depth = is_depth_format(desc.format);
     if (is_depth) {
         nvrhi_desc.isRenderTarget = true;
@@ -473,51 +557,36 @@ Result<PipelineHandle> RhiDeviceVk::create_graphics_pipeline(const GraphicsPipel
         desc.wireframe ? nvrhi::RasterFillMode::Wireframe : nvrhi::RasterFillMode::Solid;
     nvrhi_desc.renderState.rasterState.cullMode =
         desc.cull_back ? nvrhi::RasterCullMode::Back : nvrhi::RasterCullMode::None;
+    nvrhi_desc.renderState.rasterState.depthBias = desc.depth_bias;
+    nvrhi_desc.renderState.rasterState.slopeScaledDepthBias = desc.slope_scaled_depth_bias;
+
+    if (desc.blend_enable) {
+        for (size_t i = 0; i < desc.color_formats.size(); ++i) {
+            nvrhi_desc.renderState.blendState.targets[i]
+                .setBlendEnable(true)
+                .setSrcBlend(nvrhi::BlendFactor::SrcAlpha)
+                .setDestBlend(nvrhi::BlendFactor::InvSrcAlpha)
+                .setSrcBlendAlpha(nvrhi::BlendFactor::One)
+                .setDestBlendAlpha(nvrhi::BlendFactor::InvSrcAlpha);
+        }
+    }
 
     if (desc.depth_format != Format::Unknown) {
         nvrhi_desc.renderState.depthStencilState.depthTestEnable = desc.depth_test;
         nvrhi_desc.renderState.depthStencilState.depthWriteEnable = desc.depth_write;
-        nvrhi_desc.renderState.depthStencilState.depthFunc = nvrhi::ComparisonFunc::LessOrEqual;
+        nvrhi_desc.renderState.depthStencilState.depthFunc =
+            to_nvrhi_compare_func(desc.depth_compare);
     } else {
         nvrhi_desc.renderState.depthStencilState.depthTestEnable = false;
         nvrhi_desc.renderState.depthStencilState.depthWriteEnable = false;
     }
 
-    std::vector<InternalPipeline::BindingSetLayoutInfo> layout_infos;
-    if (!desc.bindings.empty()) {
-        std::map<u32, std::vector<ResourceBindingDesc>> sets;
-        for (const auto& item : desc.bindings) {
-            sets[item.set].push_back(item);
-        }
-
-        for (auto& [set_idx, items] : sets) {
-            std::sort(items.begin(), items.end(),
-                      [](const ResourceBindingDesc& a, const ResourceBindingDesc& b) {
-                          return a.binding < b.binding;
-                      });
-
-            nvrhi::BindingLayoutDesc layout_desc;
-            layout_desc.setVisibility(nvrhi::ShaderType::All)
-                .setRegisterSpaceAndDescriptorSet(set_idx)
-                .setBindingOffsets(nvrhi::VulkanBindingOffsets{0, 0, 0, 0});
-
-            for (const auto& item : items) {
-                layout_desc.addItem(item.is_texture
-                                        ? nvrhi::BindingLayoutItem::Texture_SRV(item.binding)
-                                        : nvrhi::BindingLayoutItem::ConstantBuffer(item.binding));
-            }
-
-            nvrhi::BindingLayoutHandle layout = nvrhi_device_->createBindingLayout(layout_desc);
-            if (!layout) {
-                return make_error(ErrorCode::RhiError, "Failed to create NVRHI binding layout.");
-            }
-            nvrhi_desc.addBindingLayout(layout);
-            layout_infos.push_back(InternalPipeline::BindingSetLayoutInfo{
-                .set = set_idx,
-                .layout = std::move(layout),
-                .items = std::move(items),
-            });
-        }
+    auto layouts_res = build_binding_layouts(nvrhi_device_.Get(), desc.bindings);
+    if (!layouts_res) {
+        return std::unexpected(layouts_res.error());
+    }
+    for (const auto& info : *layouts_res) {
+        nvrhi_desc.addBindingLayout(info.layout);
     }
 
     nvrhi::GraphicsPipelineHandle pipeline =
@@ -527,7 +596,59 @@ Result<PipelineHandle> RhiDeviceVk::create_graphics_pipeline(const GraphicsPipel
     }
     return pipelines_.allocate(InternalPipeline{
         .pipeline = std::move(pipeline),
-        .binding_layouts = std::move(layout_infos),
+        .binding_layouts = std::move(*layouts_res),
+        .desc = desc,
+    });
+}
+
+Result<SamplerHandle> RhiDeviceVk::create_sampler(const SamplerDesc& desc) {
+    nvrhi::SamplerDesc sd;
+    sd.setMinFilter(desc.min_filter == FilterMode::Linear)
+        .setMagFilter(desc.mag_filter == FilterMode::Linear)
+        .setMipFilter(desc.mip_filter == FilterMode::Linear)
+        .setAddressU(to_nvrhi_address_mode(desc.address_u))
+        .setAddressV(to_nvrhi_address_mode(desc.address_v))
+        .setAddressW(to_nvrhi_address_mode(desc.address_w))
+        .setMaxAnisotropy(std::max(1.0f, desc.max_anisotropy))
+        .setReductionType(desc.comparison_enable ? nvrhi::SamplerReductionType::Comparison
+                                                 : nvrhi::SamplerReductionType::Standard);
+
+    nvrhi::SamplerHandle sampler = nvrhi_device_->createSampler(sd);
+    if (!sampler) {
+        return make_error(ErrorCode::RhiError, "Failed to create NVRHI sampler.");
+    }
+    return samplers_.allocate(InternalSampler{.sampler = std::move(sampler), .desc = desc});
+}
+
+Result<ComputePipelineHandle> RhiDeviceVk::create_compute_pipeline(
+    const ComputePipelineDesc& desc) {
+    const auto* cs = shaders_.get(desc.compute_shader);
+    if (!cs || !cs->shader) {
+        return make_error(ErrorCode::InvalidArgument, "Invalid compute shader handle.");
+    }
+    if (cs->desc.stage != ShaderStage::Compute) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "Shader provided to create_compute_pipeline is not a compute shader.");
+    }
+
+    auto layouts_res = build_binding_layouts(nvrhi_device_.Get(), desc.bindings);
+    if (!layouts_res) {
+        return std::unexpected(layouts_res.error());
+    }
+
+    nvrhi::ComputePipelineDesc nvrhi_desc;
+    nvrhi_desc.setComputeShader(cs->shader);
+    for (const auto& info : *layouts_res) {
+        nvrhi_desc.addBindingLayout(info.layout);
+    }
+
+    nvrhi::ComputePipelineHandle pipeline = nvrhi_device_->createComputePipeline(nvrhi_desc);
+    if (!pipeline) {
+        return make_error(ErrorCode::RhiError, "Failed to create NVRHI compute pipeline.");
+    }
+    return compute_pipelines_.allocate(InternalComputePipeline{
+        .pipeline = std::move(pipeline),
+        .binding_layouts = std::move(*layouts_res),
         .desc = desc,
     });
 }
@@ -546,6 +667,14 @@ void RhiDeviceVk::destroy_shader(ShaderHandle handle) {
 
 void RhiDeviceVk::destroy_pipeline(PipelineHandle handle) {
     pipelines_.free(handle);
+}
+
+void RhiDeviceVk::destroy_sampler(SamplerHandle handle) {
+    samplers_.free(handle);
+}
+
+void RhiDeviceVk::destroy_compute_pipeline(ComputePipelineHandle handle) {
+    compute_pipelines_.free(handle);
 }
 
 Result<void> RhiDeviceVk::upload_buffer(BufferHandle handle,

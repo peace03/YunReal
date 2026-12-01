@@ -1,0 +1,178 @@
+#pragma once
+
+#include "yunreal/asset/mesh_loader.hpp"
+#include "yunreal/core/result.hpp"
+#include "yunreal/core/types.hpp"
+#include "yunreal/ecs/components.hpp"
+#include "yunreal/render/render_graph.hpp"
+#include "yunreal/rhi/rhi_device.hpp"
+
+#include <array>
+#include <memory>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace yr::render {
+
+struct PbrCameraData {
+    std::array<f32, 16> view_proj{
+        1.0f, 0.0f, 0.0f, 0.0f,
+        0.0f, 1.0f, 0.0f, 0.0f,
+        0.0f, 0.0f, 1.0f, 0.0f,
+        0.0f, 0.0f, 0.0f, 1.0f,
+    };
+    std::array<f32, 16> inv_view_proj{
+        1.0f, 0.0f, 0.0f, 0.0f,
+        0.0f, 1.0f, 0.0f, 0.0f,
+        0.0f, 0.0f, 1.0f, 0.0f,
+        0.0f, 0.0f, 0.0f, 1.0f,
+    };
+    std::array<f32, 16> view{
+        1.0f, 0.0f, 0.0f, 0.0f,
+        0.0f, 1.0f, 0.0f, 0.0f,
+        0.0f, 0.0f, 1.0f, 0.0f,
+        0.0f, 0.0f, 0.0f, 1.0f,
+    };
+    std::array<f32, 16> proj{
+        1.0f, 0.0f, 0.0f, 0.0f,
+        0.0f, 1.0f, 0.0f, 0.0f,
+        0.0f, 0.0f, 1.0f, 0.0f,
+        0.0f, 0.0f, 0.0f, 1.0f,
+    };
+    std::array<f32, 16> prev_view_proj{
+        1.0f, 0.0f, 0.0f, 0.0f,
+        0.0f, 1.0f, 0.0f, 0.0f,
+        0.0f, 0.0f, 1.0f, 0.0f,
+        0.0f, 0.0f, 0.0f, 1.0f,
+    };
+    std::array<f32, 3> position{0.0f, 0.0f, 0.0f};
+    f32 near_plane = 0.1f;
+    f32 far_plane = 1000.0f;
+    u32 width = 1280;
+    u32 height = 720;
+    std::array<f32, 2> jitter{0.0f, 0.0f};
+};
+
+struct PbrLightData {
+    ecs::DirectionalLight sun;
+    std::array<f32, 3> sun_direction{0.4f, -0.8f, 0.3f};
+    std::vector<ecs::PointLight> point_lights;
+    std::vector<std::array<f32, 3>> point_light_positions;
+};
+
+struct PbrMaterialData {
+    std::array<f32, 4> base_color_factor{1.0f, 1.0f, 1.0f, 1.0f};
+    f32 metallic_factor = 1.0f;
+    f32 roughness_factor = 1.0f;
+    std::array<f32, 3> emissive_factor{0.0f, 0.0f, 0.0f};
+    rhi::TextureHandle albedo_tex{};
+    rhi::TextureHandle normal_tex{};
+    rhi::TextureHandle metallic_roughness_tex{};
+    rhi::TextureHandle emissive_tex{};
+};
+
+struct PbrDrawItem {
+    std::array<f32, 16> model_matrix{
+        1.0f, 0.0f, 0.0f, 0.0f,
+        0.0f, 1.0f, 0.0f, 0.0f,
+        0.0f, 0.0f, 1.0f, 0.0f,
+        0.0f, 0.0f, 0.0f, 1.0f,
+    };
+    std::array<f32, 16> prev_model_matrix{
+        1.0f, 0.0f, 0.0f, 0.0f,
+        0.0f, 1.0f, 0.0f, 0.0f,
+        0.0f, 0.0f, 1.0f, 0.0f,
+        0.0f, 0.0f, 0.0f, 1.0f,
+    };
+    rhi::BufferHandle vertex_buffer{};
+    rhi::BufferHandle index_buffer{};
+    u32 index_count = 0;
+    PbrMaterialData material;
+};
+
+struct PbrGbufferTargets {
+    rhi::TextureHandle albedo{};
+    rhi::TextureHandle normal{};
+    rhi::TextureHandle roughness_metallic{};
+    rhi::TextureHandle velocity{};
+    rhi::TextureHandle depth{};
+    rhi::TextureHandle gtao{};
+};
+
+struct IblResources {
+    rhi::TextureHandle env_cubemap{};
+    rhi::TextureHandle irradiance_cubemap{};
+    rhi::TextureHandle prefilter_cubemap{};
+    rhi::TextureHandle brdf_lut{};
+};
+
+struct CsmCascadeData {
+    static constexpr u32 kMaxCascades = 4;
+    u32 cascade_count = kMaxCascades;
+    std::array<std::array<f32, 16>, kMaxCascades> light_view_proj{};
+    std::array<f32, kMaxCascades> split_depths{10.0f, 30.0f, 90.0f, 250.0f};
+    rhi::TextureHandle shadow_array_tex{};
+};
+
+struct PbrPipelineDesc {
+    u32 shadow_map_resolution = 2048;
+    u32 ibl_env_size = 128;
+    bool enable_gtao = true;
+    bool enable_csm = true;
+};
+
+/// Deferred PBR rendering pipeline (CSM shadows, G-Buffer, IBL bake, GTAO, Cook-Torrance lighting).
+class PbrPipeline {
+public:
+    PbrPipeline();
+    ~PbrPipeline();
+
+    PbrPipeline(const PbrPipeline&) = delete;
+    PbrPipeline& operator=(const PbrPipeline&) = delete;
+    PbrPipeline(PbrPipeline&&) noexcept;
+    PbrPipeline& operator=(PbrPipeline&&) noexcept;
+
+    [[nodiscard]] Result<void> initialize(rhi::IRhiDevice& device,
+                                          const PbrPipelineDesc& desc = {});
+    [[nodiscard]] Result<IblResources> bake_ibl(rhi::IRhiDevice& device,
+                                                rhi::IRhiCommandList& cmd_list,
+                                                std::string_view hdri_or_preset = {});
+    [[nodiscard]] Result<void> render_shadow_cascades(rhi::IRhiDevice& device,
+                                                      rhi::IRhiCommandList& cmd_list,
+                                                      const PbrCameraData& camera,
+                                                      const PbrLightData& lights,
+                                                      std::span<const PbrDrawItem> draws,
+                                                      CsmCascadeData& out_csm);
+    [[nodiscard]] Result<void> render_gbuffer(rhi::IRhiDevice& device,
+                                              rhi::IRhiCommandList& cmd_list,
+                                              const PbrCameraData& camera,
+                                              std::span<const PbrDrawItem> draws,
+                                              const PbrGbufferTargets& targets);
+    [[nodiscard]] Result<void> render_gtao(rhi::IRhiDevice& device,
+                                           rhi::IRhiCommandList& cmd_list,
+                                           const PbrCameraData& camera,
+                                           rhi::TextureHandle depth_tex,
+                                           rhi::TextureHandle normal_tex,
+                                           rhi::TextureHandle out_ao_tex);
+    [[nodiscard]] Result<void> render_deferred_lighting(rhi::IRhiDevice& device,
+                                                        rhi::IRhiCommandList& cmd_list,
+                                                        const PbrCameraData& camera,
+                                                        const PbrLightData& lights,
+                                                        const PbrGbufferTargets& gbuffer,
+                                                        const IblResources& ibl,
+                                                        const CsmCascadeData& csm,
+                                                        rhi::TextureHandle out_hdr_lit);
+    [[nodiscard]] Result<void> register_with_rdg(RenderGraph& graph,
+                                                 const PbrCameraData& camera,
+                                                 const PbrLightData& lights,
+                                                 std::span<const PbrDrawItem> draws);
+    void destroy(rhi::IRhiDevice& device);
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+
+} // namespace yr::render

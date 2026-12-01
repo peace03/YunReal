@@ -30,6 +30,53 @@ void apply_components(flecs::entity e, const SceneComponents& sc) {
     if (sc.point_light.has_value()) {
         e.set<PointLight>(*sc.point_light);
     }
+    if (sc.script.has_value()) {
+        e.set<ScriptComponent>(*sc.script);
+    }
+    if (sc.sky_atmosphere.has_value()) {
+        e.set<SkyAtmosphere>(*sc.sky_atmosphere);
+    }
+    if (sc.post_process_volume.has_value()) {
+        e.set<PostProcessVolume>(*sc.post_process_volume);
+    }
+}
+
+SceneComponents extract_entity_components(flecs::entity e, bool& out_has_comps) {
+    SceneComponents sc;
+    out_has_comps = false;
+    if (e.has<Transform>()) {
+        sc.transform = e.get<Transform>();
+        out_has_comps = true;
+    }
+    if (e.has<Camera>()) {
+        sc.camera = e.get<Camera>();
+        out_has_comps = true;
+    }
+    if (e.has<MeshRenderer>()) {
+        sc.mesh_renderer = e.get<MeshRenderer>();
+        out_has_comps = true;
+    }
+    if (e.has<DirectionalLight>()) {
+        sc.directional_light = e.get<DirectionalLight>();
+        out_has_comps = true;
+    }
+    if (e.has<PointLight>()) {
+        sc.point_light = e.get<PointLight>();
+        out_has_comps = true;
+    }
+    if (e.has<ScriptComponent>()) {
+        sc.script = e.get<ScriptComponent>();
+        out_has_comps = true;
+    }
+    if (e.has<SkyAtmosphere>()) {
+        sc.sky_atmosphere = e.get<SkyAtmosphere>();
+        out_has_comps = true;
+    }
+    if (e.has<PostProcessVolume>()) {
+        sc.post_process_volume = e.get<PostProcessVolume>();
+        out_has_comps = true;
+    }
+    return sc;
 }
 
 std::string to_lower_copy(std::string_view sv) {
@@ -355,17 +402,10 @@ Result<std::string> save_scene_json(const World& world, const SceneSettings& set
             if (!is_user_scene_entity(e)) return;
             const std::string_view name_sv{e.name()};
 
-            bool has_tr = e.has<Transform>();
-            bool has_cam = e.has<Camera>();
-            bool has_mesh = e.has<MeshRenderer>();
-            bool has_dir_light = e.has<DirectionalLight>();
-            bool has_point_light = e.has<PointLight>();
-            bool has_name = e.has<Name>();
-
             SceneEntityDesc desc;
             desc.id = std::string(name_sv);
 
-            if (has_name) {
+            if (e.has<Name>()) {
                 const auto& n = e.get<Name>();
                 if (!n.value.empty()) {
                     desc.name = n.value;
@@ -388,31 +428,10 @@ Result<std::string> save_scene_json(const World& world, const SceneSettings& set
                 }
             }
 
-            SceneComponents sc;
             bool has_comps = false;
-            if (has_tr) {
-                sc.transform = e.get<Transform>();
-                has_comps = true;
-            }
-            if (has_cam) {
-                sc.camera = e.get<Camera>();
-                has_comps = true;
-            }
-            if (has_mesh) {
-                sc.mesh_renderer = e.get<MeshRenderer>();
-                has_comps = true;
-            }
-            if (has_dir_light) {
-                sc.directional_light = e.get<DirectionalLight>();
-                has_comps = true;
-            }
-            if (has_point_light) {
-                sc.point_light = e.get<PointLight>();
-                has_comps = true;
-            }
-
+            SceneComponents sc = extract_entity_components(e, has_comps);
             if (has_comps) {
-                desc.components = sc;
+                desc.components = std::move(sc);
             }
 
             doc.entities.push_back(std::move(desc));
@@ -523,6 +542,9 @@ Result<std::string> inspect_world_json(const World& world, std::string_view quer
         bool has_mesh = e.has<MeshRenderer>();
         bool has_dir_light = e.has<DirectionalLight>();
         bool has_point_light = e.has<PointLight>();
+        bool has_script = e.has<ScriptComponent>();
+        bool has_sky = e.has<SkyAtmosphere>();
+        bool has_postfx = e.has<PostProcessVolume>();
         bool has_name = e.has<Name>();
 
         if (!lower_filter.empty()) {
@@ -551,6 +573,15 @@ Result<std::string> inspect_world_json(const World& world, std::string_view quer
                 matches = true;
             }
             if (!matches && has_point_light && (std::string_view("pointlight").find(lower_filter) != std::string_view::npos || std::string_view("light").find(lower_filter) != std::string_view::npos)) {
+                matches = true;
+            }
+            if (!matches && has_script && (std::string_view("scriptcomponent").find(lower_filter) != std::string_view::npos || std::string_view("script").find(lower_filter) != std::string_view::npos)) {
+                matches = true;
+            }
+            if (!matches && has_sky && (std::string_view("skyatmosphere").find(lower_filter) != std::string_view::npos || std::string_view("sky").find(lower_filter) != std::string_view::npos)) {
+                matches = true;
+            }
+            if (!matches && has_postfx && (std::string_view("postprocessvolume").find(lower_filter) != std::string_view::npos || std::string_view("postprocess").find(lower_filter) != std::string_view::npos || std::string_view("postfx").find(lower_filter) != std::string_view::npos)) {
                 matches = true;
             }
 
@@ -585,31 +616,11 @@ Result<std::string> inspect_world_json(const World& world, std::string_view quer
             }
         }
 
-        SceneComponents sc;
         bool has_comps = false;
-        if (has_tr) {
-            sc.transform = e.get<Transform>();
-            has_comps = true;
-        }
-        if (has_cam) {
-            sc.camera = e.get<Camera>();
-            has_comps = true;
-        }
-        if (has_mesh) {
-            sc.mesh_renderer = e.get<MeshRenderer>();
-            has_comps = true;
-        }
-        if (has_dir_light) {
-            sc.directional_light = e.get<DirectionalLight>();
-            has_comps = true;
-        }
-        if (has_point_light) {
-            sc.point_light = e.get<PointLight>();
-            has_comps = true;
-        }
+        SceneComponents sc = extract_entity_components(e, has_comps);
 
         if (has_comps) {
-            desc.components = sc;
+            desc.components = std::move(sc);
         }
 
         matched.push_back(std::move(desc));

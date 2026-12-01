@@ -46,4 +46,33 @@ struct PointLight {
     f32 radius = 10.0f;
 };
 
+struct ScriptComponent {
+    std::string module_path;
+    std::string props_json = "{}";
+    bool enabled = true;
+};
+
+struct SkyAtmosphere {
+    f32 sun_intensity = 20.0f;
+    std::array<f32, 3> rayleigh_scattering{5.8e-6f, 13.5e-6f, 33.1e-6f};
+    f32 mie_scattering = 3.996e-6f;
+    f32 mie_anisotropy = 0.8f;
+    f32 planet_radius_km = 6360.0f;
+    f32 atmosphere_height_km = 60.0f;
+    f32 ozone_density = 1.0f;
+};
+
+struct PostProcessVolume {
+    bool bloom_enabled = true;
+    f32 bloom_intensity = 0.08f;
+    f32 bloom_threshold = 1.0f;
+    bool taa_enabled = true;
+    f32 exposure_ev = 0.0f;
+    bool volumetric_fog_enabled = true;
+    f32 fog_density = 0.015f;
+    f32 fog_anisotropy = 0.6f;
+    f32 gtao_radius = 1.2f;
+    f32 gtao_intensity = 1.0f;
+};
+
 } // namespace yr::ecs

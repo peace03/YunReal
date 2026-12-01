@@ -50,16 +50,27 @@ struct InternalShader {
     ShaderDesc desc;
 };
 
-struct InternalPipeline {
-    struct BindingSetLayoutInfo {
-        u32 set = 0;
-        nvrhi::BindingLayoutHandle layout;
-        std::vector<ResourceBindingDesc> items;
-    };
+struct BindingSetLayoutInfo {
+    u32 set = 0;
+    nvrhi::BindingLayoutHandle layout;
+    std::vector<ResourceBindingDesc> items;
+};
 
+struct InternalPipeline {
     nvrhi::GraphicsPipelineHandle pipeline;
     std::vector<BindingSetLayoutInfo> binding_layouts;
     GraphicsPipelineDesc desc;
+};
+
+struct InternalSampler {
+    nvrhi::SamplerHandle sampler;
+    SamplerDesc desc;
+};
+
+struct InternalComputePipeline {
+    nvrhi::ComputePipelineHandle pipeline;
+    std::vector<BindingSetLayoutInfo> binding_layouts;
+    ComputePipelineDesc desc;
 };
 
 class RhiDeviceVk final : public IRhiDevice {
@@ -83,11 +94,16 @@ public:
     [[nodiscard]] Result<ShaderHandle> create_shader(const ShaderDesc& desc) override;
     [[nodiscard]] Result<PipelineHandle> create_graphics_pipeline(
         const GraphicsPipelineDesc& desc) override;
+    [[nodiscard]] Result<SamplerHandle> create_sampler(const SamplerDesc& desc) override;
+    [[nodiscard]] Result<ComputePipelineHandle> create_compute_pipeline(
+        const ComputePipelineDesc& desc) override;
 
     void destroy_texture(TextureHandle handle) override;
     void destroy_buffer(BufferHandle handle) override;
     void destroy_shader(ShaderHandle handle) override;
     void destroy_pipeline(PipelineHandle handle) override;
+    void destroy_sampler(SamplerHandle handle) override;
+    void destroy_compute_pipeline(ComputePipelineHandle handle) override;
 
     [[nodiscard]] Result<void> upload_buffer(BufferHandle handle,
                                              std::span<const u8> data,
@@ -143,6 +159,15 @@ public:
 
     [[nodiscard]] const InternalPipeline* get_pipeline(PipelineHandle handle) const noexcept {
         return pipelines_.get(handle);
+    }
+
+    [[nodiscard]] const InternalSampler* get_sampler(SamplerHandle handle) const noexcept {
+        return samplers_.get(handle);
+    }
+
+    [[nodiscard]] const InternalComputePipeline* get_compute_pipeline(
+        ComputePipelineHandle handle) const noexcept {
+        return compute_pipelines_.get(handle);
     }
 
     [[nodiscard]] nvrhi::TimerQueryHandle create_timer_query() {
@@ -221,6 +246,8 @@ private:
     ResourcePool<BufferTag, InternalBuffer> buffers_;
     ResourcePool<ShaderTag, InternalShader> shaders_;
     ResourcePool<PipelineTag, InternalPipeline> pipelines_;
+    ResourcePool<SamplerTag, InternalSampler> samplers_;
+    ResourcePool<ComputePipelineTag, InternalComputePipeline> compute_pipelines_;
 
     std::vector<GpuPassTiming> last_pass_timings_;
 };
