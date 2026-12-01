@@ -1,0 +1,110 @@
+#include "rt_gi_internal.hpp"
+
+#include <algorithm>
+
+namespace yr::render {
+
+namespace {
+
+struct InstanceGpu {
+    std::array<f32, 4> albedo;
+    std::array<f32, 4> emissive;
+    std::array<f32, 4> params;
+};
+
+} // namespace
+
+Result<void> RtGiPipeline::build_acceleration_structures(rhi::IRhiDevice&, rhi::IRhiCommandList&,
+                                                         std::span<const PbrDrawItem>) {
+    // PbrDrawItem carries no vertex count/stride, which BLAS creation requires.
+    return make_error(ErrorCode::UnsupportedFeature,
+                      "PbrDrawItem lacks vertex_count; use the RtDrawItem overload.");
+}
+
+Result<void> RtGiPipeline::build_acceleration_structures(rhi::IRhiDevice& device,
+                                                         rhi::IRhiCommandList& cmd_list,
+                                                         std::span<const RtDrawItem> draws) {
+    auto& s = *impl_;
+    if (!s.stats.ray_query_supported) {
+        return make_error(ErrorCode::UnsupportedFeature, "Ray query is not supported.");
+    }
+    if (!s.initialized) {
+        return make_error(ErrorCode::InvalidArgument, "RtGiPipeline is not initialized.");
+    }
+    if (draws.empty()) {
+        return make_error(ErrorCode::InvalidArgument, "build_acceleration_structures needs draws.");
+    }
+
+    std::vector<rhi::TlasInstanceDesc> instances;
+    std::vector<InstanceGpu> gpu_instances;
+    instances.reserve(draws.size());
+    gpu_instances.reserve(draws.size());
+
+    for (const auto& d : draws) {
+        if (!d.vertex_buffer.is_valid() || !d.index_buffer.is_valid() || d.vertex_count == 0 ||
+            d.index_count == 0 || d.vertex_stride_bytes < 12) {
+            return make_error(ErrorCode::InvalidArgument, "Invalid RtDrawItem geometry.");
+        }
+        const RtBlasKey key{d.vertex_buffer.index, d.vertex_buffer.generation,
+                            d.index_buffer.index, d.index_buffer.generation};
+        auto it = s.blas_cache.find(key);
+        if (it == s.blas_cache.end()) {
+            // ponytail: static geometry, built once per mesh; add refit when meshes deform.
+            auto blas = device.create_bottom_level_as(
+                {.geometries = {{.vertex_buffer = d.vertex_buffer,
+                                 .vertex_stride_bytes = d.vertex_stride_bytes,
+                                 .vertex_count = d.vertex_count,
+                                 .index_buffer = d.index_buffer,
+                                 .index_count = d.index_count}},
+                 .debug_name = "rt_gi_blas"});
+            if (!blas) {
+                return std::unexpected(blas.error());
+            }
+            cmd_list.build_bottom_level_as(*blas);
+            it = s.blas_cache.emplace(key, *blas).first;
+        }
+
+        rhi::TlasInstanceDesc inst{.blas = it->second,
+                                   .instance_id = static_cast<u32>(instances.size())};
+        // Column-major 4x4 -> row-major 3x4.
+        for (u32 r = 0; r < 3; ++r) {
+            for (u32 c = 0; c < 4; ++c) {
+                inst.transform[r * 4 + c] = d.model_matrix[c * 4 + r];
+            }
+        }
+        instances.push_back(inst);
+        gpu_instances.push_back({.albedo = d.base_color,
+                                 .emissive = {d.emissive[0], d.emissive[1], d.emissive[2], 0.0f},
+                                 .params = {d.roughness, d.metallic, 0.0f, 0.0f}});
+    }
+
+    const u32 count = static_cast<u32>(instances.size());
+    if (!s.tlas.is_valid() || count > s.tlas_capacity) {
+        device.wait_idle();
+        if (s.tlas.is_valid()) {
+            device.destroy_accel_struct(s.tlas);
+        }
+        s.tlas = {};
+        const u32 cap = (std::max)(count, s.tlas_capacity * 2u);
+        auto tlas = device.create_top_level_as({.max_instances = cap, .debug_name = "rt_gi_tlas"});
+        if (!tlas) {
+            return std::unexpected(tlas.error());
+        }
+        s.tlas = *tlas;
+        s.tlas_capacity = cap;
+    }
+    cmd_list.build_top_level_as(s.tlas, instances);
+
+    auto slice = s.ssbo_arena.upload(
+        device, std::span<const u8>(reinterpret_cast<const u8*>(gpu_instances.data()),
+                                    gpu_instances.size() * sizeof(InstanceGpu)));
+    if (!slice) {
+        return std::unexpected(slice.error());
+    }
+    s.instance_slice = *slice;
+    s.stats.blas_count = static_cast<u32>(s.blas_cache.size());
+    s.stats.tlas_instance_count = count;
+    return {};
+}
+
+} // namespace yr::render

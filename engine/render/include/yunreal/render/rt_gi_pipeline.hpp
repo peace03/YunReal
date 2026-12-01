@@ -6,6 +6,7 @@
 #include "yunreal/render/render_graph.hpp"
 #include "yunreal/rhi/rhi_device.hpp"
 
+#include <array>
 #include <memory>
 #include <span>
 
@@ -17,6 +18,42 @@ struct RtGiPipelineDesc {
     bool enable_diffuse_gi = true;
     u32 gi_rays_per_pixel = 1;
     f32 max_ray_distance = 100.0f;
+};
+
+/// One ray-traced mesh instance. Vertex/index buffers must be created with
+/// BufferDesc::accel_struct_build_input = true; position is the first float3 of each vertex.
+struct RtDrawItem {
+    rhi::BufferHandle vertex_buffer{};
+    rhi::BufferHandle index_buffer{};
+    u32 vertex_count = 0;
+    u32 vertex_stride_bytes = 12;
+    u32 index_count = 0;
+    /// Column-major 4x4 object-to-world matrix (same layout as PbrDrawItem::model_matrix).
+    std::array<f32, 16> model_matrix{
+        1.0f, 0.0f, 0.0f, 0.0f,
+        0.0f, 1.0f, 0.0f, 0.0f,
+        0.0f, 0.0f, 1.0f, 0.0f,
+        0.0f, 0.0f, 0.0f, 1.0f,
+    };
+    std::array<f32, 4> base_color{1.0f, 1.0f, 1.0f, 1.0f};
+    std::array<f32, 3> emissive{0.0f, 0.0f, 0.0f};
+    f32 roughness = 0.5f;
+    f32 metallic = 0.0f;
+};
+
+/// G-Buffer inputs read by the RT passes.
+struct RtGiInputs {
+    rhi::TextureHandle depth{};
+    rhi::TextureHandle normal{};
+    rhi::TextureHandle roughness_metallic{};
+};
+
+/// Outputs: shadows R16_FLOAT, reflections/gi_irradiance RGBA16_FLOAT (all with uav = true).
+/// Invalid handles skip the corresponding pass.
+struct RtGiOutputs {
+    rhi::TextureHandle shadows{};
+    rhi::TextureHandle reflections{};
+    rhi::TextureHandle gi_irradiance{};
 };
 
 struct RtGiStats {
@@ -44,6 +81,32 @@ public:
     [[nodiscard]] Result<void> build_acceleration_structures(rhi::IRhiDevice& device,
                                                              rhi::IRhiCommandList& cmd_list,
                                                              std::span<const PbrDrawItem> draws);
+
+    [[nodiscard]] Result<void> build_acceleration_structures(rhi::IRhiDevice& device,
+                                                             rhi::IRhiCommandList& cmd_list,
+                                                             std::span<const RtDrawItem> draws);
+
+    /// Dispatches the enabled RT passes against the TLAS built for the current frame.
+    [[nodiscard]] Result<void> trace_passes(rhi::IRhiDevice& device,
+                                            rhi::IRhiCommandList& cmd_list,
+                                            const PbrCameraData& camera,
+                                            const PbrLightData& lights,
+                                            const RtGiInputs& inputs,
+                                            const RtGiOutputs& outputs);
+
+    /// Standalone helper: build_acceleration_structures + trace_passes.
+    [[nodiscard]] Result<void> execute_all(rhi::IRhiDevice& device,
+                                           rhi::IRhiCommandList& cmd_list,
+                                           const PbrCameraData& camera,
+                                           const PbrLightData& lights,
+                                           std::span<const RtDrawItem> draws,
+                                           const RtGiInputs& inputs,
+                                           const RtGiOutputs& outputs);
+
+    [[nodiscard]] Result<void> register_with_rdg(RenderGraph& graph,
+                                                 const PbrCameraData& camera,
+                                                 const PbrLightData& lights,
+                                                 std::span<const RtDrawItem> draws);
 
     /// Registers RT shadow/reflection/diffuse passes; writes the GiIrradiance AOV.
     [[nodiscard]] Result<void> register_with_rdg(RenderGraph& graph,
