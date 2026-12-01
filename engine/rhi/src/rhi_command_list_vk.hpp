@@ -90,7 +90,10 @@ public:
     }
 
     void record_write_buffer(nvrhi::IBuffer* buffer, std::vector<u8> data, u64 offset_bytes);
-    void record_write_texture(nvrhi::ITexture* texture, std::vector<u8> data, size_t row_pitch);
+    void record_write_texture(nvrhi::ITexture* texture,
+                              std::vector<u8> data,
+                              size_t row_pitch,
+                              u32 mip_level = 0);
     void encode_to_nvrhi();
 
     void resolve_timer_queries();

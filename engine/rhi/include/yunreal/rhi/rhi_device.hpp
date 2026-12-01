@@ -60,8 +60,10 @@ public:
     [[nodiscard]] virtual Result<void> upload_buffer(BufferHandle handle,
                                                      std::span<const u8> data,
                                                      u64 dst_offset_bytes = 0) = 0;
+    /// Uploads one mip level (tightly packed rows of max(1, width >> mip_level) texels).
     [[nodiscard]] virtual Result<void> upload_texture(TextureHandle handle,
-                                                      std::span<const u8> rgba_data) = 0;
+                                                      std::span<const u8> rgba_data,
+                                                      u32 mip_level = 0) = 0;
 
     [[nodiscard]] virtual Result<std::unique_ptr<IRhiCommandList>> create_command_list() = 0;
     /// Submits and waits until this submission's GPU work has completed.

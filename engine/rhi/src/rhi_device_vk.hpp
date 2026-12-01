@@ -29,6 +29,7 @@
 #endif
 
 #include <atomic>
+#include <unordered_map>
 #include <memory>
 #include <vector>
 
@@ -135,7 +136,8 @@ public:
                                              std::span<const u8> data,
                                              u64 dst_offset_bytes = 0) override;
     [[nodiscard]] Result<void> upload_texture(TextureHandle handle,
-                                              std::span<const u8> rgba_data) override;
+                                              std::span<const u8> rgba_data,
+                                              u32 mip_level = 0) override;
 
     [[nodiscard]] Result<std::unique_ptr<IRhiCommandList>> create_command_list() override;
     [[nodiscard]] Result<void> submit(IRhiCommandList& cmd_list) override;
@@ -316,6 +318,33 @@ private:
         std::vector<nvrhi::TimerQueryHandle> queries;
     };
     void resolve_timers_up_to(u64 submission_id) const;
+
+    /// upload_buffer/upload_texture record into this list; it is submitted ahead of the next
+    /// submit/submit_async/readback/wait_idle (or once it holds too much data).
+    [[nodiscard]] Result<RhiCommandListVk*> pending_upload_list();
+    [[nodiscard]] Result<void> flush_uploads_if_large();
+    std::unique_ptr<IRhiCommandList> pending_uploads_;
+    usize pending_upload_bytes_ = 0;
+
+    /// Binding sets cached by (desc, layout): identical bindings (same textures, same UBO ring
+    /// offsets frame after frame) reuse one descriptor set instead of allocating and writing a
+    /// new one per draw. Entries unused for a while are evicted on submit.
+    struct CachedBindingSet {
+        nvrhi::BindingSetDesc desc;
+        nvrhi::BindingLayoutHandle layout;
+        nvrhi::BindingSetHandle set;
+        u64 last_used_tick = 0;
+    };
+    std::unordered_multimap<usize, CachedBindingSet> binding_set_cache_;
+    u64 binding_cache_tick_ = 0;
+    void evict_stale_binding_sets();
+
+public:
+    [[nodiscard]] Result<void> flush_uploads();
+    [[nodiscard]] nvrhi::BindingSetHandle get_or_create_binding_set(const nvrhi::BindingSetDesc& desc,
+                                                                    nvrhi::IBindingLayout* layout);
+
+private:
     void sample_completed_epoch();
 
     std::vector<u64> user_submission_ids_; // submitted user work not yet seen completed

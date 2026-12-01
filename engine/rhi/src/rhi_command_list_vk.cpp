@@ -554,7 +554,7 @@ bool RhiCommandListVk::build_binding_sets(const std::vector<BindingSetLayoutInfo
         }
 
         nvrhi::BindingSetHandle binding_set =
-            device_.nvrhi_device()->createBindingSet(set_desc, layout_info.layout);
+            device_.get_or_create_binding_set(set_desc, layout_info.layout);
         if (!binding_set) {
             set_error(ErrorCode::RhiError,
                       "Failed to create NVRHI binding set for " + std::string(op_name));
@@ -811,15 +811,16 @@ void RhiCommandListVk::record_write_buffer(nvrhi::IBuffer* buffer,
 
 void RhiCommandListVk::record_write_texture(nvrhi::ITexture* texture,
                                             std::vector<u8> data,
-                                            size_t row_pitch) {
+                                            size_t row_pitch,
+                                            u32 mip_level) {
     if (!is_open_ || is_closed_ || recorded_error_.has_value()) {
         return;
     }
     nvrhi::TextureHandle tex(texture);
     retained_resources_.push_back(tex);
     auto payload = std::make_shared<std::vector<u8>>(std::move(data));
-    recorded_ops_.push_back([tex, payload, row_pitch](nvrhi::ICommandList& cmd) {
-        cmd.writeTexture(tex, 0, 0, payload->data(), row_pitch, 0);
+    recorded_ops_.push_back([tex, payload, row_pitch, mip_level](nvrhi::ICommandList& cmd) {
+        cmd.writeTexture(tex, 0, mip_level, payload->data(), row_pitch, 0);
     });
 }
 

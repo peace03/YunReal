@@ -141,6 +141,8 @@ RhiDeviceVk::RhiDeviceVk(RhiDeviceDesc desc)
 }
 
 RhiDeviceVk::~RhiDeviceVk() {
+    pending_uploads_.reset(); // never submitted: nothing to wait for
+    binding_set_cache_.clear();
     (void)wait_idle_checked();
 
     destroy_swapchain_resources();
@@ -222,6 +224,8 @@ Result<void> RhiDeviceVk::initialize() {
     VkPhysicalDeviceVulkan13Features vk13_features{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
     vk13_features.dynamicRendering = VK_TRUE;
     vk13_features.synchronization2 = VK_TRUE;
+    // Slang lowers `discard` to OpDemoteToHelperInvocation (alpha-tested materials).
+    vk13_features.shaderDemoteToHelperInvocation = VK_TRUE;
 
     VkPhysicalDeviceVulkan12Features vk12_features{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES};
     vk12_features.timelineSemaphore = VK_TRUE;
@@ -235,6 +239,7 @@ Result<void> RhiDeviceVk::initialize() {
 
     VkPhysicalDeviceFeatures vk10_features{};
     vk10_features.fillModeNonSolid = VK_TRUE;
+    vk10_features.samplerAnisotropy = VK_TRUE; // material sampler uses 8x anisotropic filtering
 
     selector.set_required_features(vk10_features);
     selector.set_required_features_13(vk13_features);
@@ -720,13 +725,12 @@ Result<void> RhiDeviceVk::upload_buffer(BufferHandle handle,
         return {};
     }
 
-    auto cmd_ret = create_command_list();
-    if (!cmd_ret) {
-        return std::unexpected(cmd_ret.error());
+    auto upload_list = pending_upload_list();
+    if (!upload_list) {
+        return std::unexpected(upload_list.error());
     }
-    auto& cmd = *cmd_ret.value();
-    cmd.begin();
-    auto& vk_cmd = static_cast<RhiCommandListVk&>(cmd);
+    auto& vk_cmd = **upload_list;
+    pending_upload_bytes_ += data.size();
     // NVRHI's inline writeBuffer (<= 64KB at 4-byte aligned offsets) rounds size up to 4 bytes
     // inside vkCmdUpdateBuffer; provide a zero-padded temp buffer to avoid host OOB reads.
     if (data.size() <= 65536 && (dst_offset_bytes & 3u) == 0 && (data.size() & 3u) != 0) {
@@ -738,19 +742,12 @@ Result<void> RhiDeviceVk::upload_buffer(BufferHandle handle,
         std::vector<u8> copy(data.begin(), data.end());
         vk_cmd.record_write_buffer(b->buffer, std::move(copy), dst_offset_bytes);
     }
-    cmd.end();
-
-    auto submit_ret = submit_command_list(vk_cmd, true);
-    if (!submit_ret) {
-        return std::unexpected(submit_ret.error());
-    }
-    // No idle wait: NVRHI copies the payload into its upload ring at encode time, and later
-    // submissions on the same queue are ordered after this copy by NVRHI's state barriers.
-    return {};
+    return flush_uploads_if_large();
 }
 
 Result<void> RhiDeviceVk::upload_texture(TextureHandle handle,
-                                         std::span<const u8> rgba_data) {
+                                         std::span<const u8> rgba_data,
+                                         u32 mip_level) {
     const auto* t = textures_.get(handle);
     if (!t || !t->texture) {
         return make_error(ErrorCode::InvalidArgument, "Invalid texture handle for upload.");
@@ -761,34 +758,34 @@ Result<void> RhiDeviceVk::upload_texture(TextureHandle handle,
                           "Texture format or dimensions are not supported for upload.");
     }
 
+    if (mip_level >= std::max(1u, t->desc.mip_levels)) {
+        return make_error(ErrorCode::InvalidArgument, "Texture upload mip level out of range.");
+    }
+    const u32 mip_width = std::max(1u, t->desc.width >> mip_level);
+    const u32 mip_height = std::max(1u, t->desc.height >> mip_level);
     const u32 bpp = format_bytes_per_pixel(t->desc.format);
-    if (static_cast<size_t>(t->desc.width) > std::numeric_limits<size_t>::max() / bpp) {
+    if (static_cast<size_t>(mip_width) > std::numeric_limits<size_t>::max() / bpp) {
         return make_error(ErrorCode::InvalidArgument, "Texture row pitch overflows size_t.");
     }
-    const size_t row_pitch = static_cast<size_t>(t->desc.width) * bpp;
-    if (row_pitch > std::numeric_limits<size_t>::max() / t->desc.height) {
+    const size_t row_pitch = static_cast<size_t>(mip_width) * bpp;
+    if (row_pitch > std::numeric_limits<size_t>::max() / mip_height) {
         return make_error(ErrorCode::InvalidArgument, "Texture byte size overflows size_t.");
     }
-    const size_t expected_bytes = row_pitch * t->desc.height;
+    const size_t expected_bytes = row_pitch * mip_height;
     if (rgba_data.size() < expected_bytes) {
         return make_error(ErrorCode::InvalidArgument,
                           "Texture upload payload is smaller than image dimensions.");
     }
 
-    auto cmd_ret = create_command_list();
-    if (!cmd_ret) {
-        return std::unexpected(cmd_ret.error());
+    auto upload_list = pending_upload_list();
+    if (!upload_list) {
+        return std::unexpected(upload_list.error());
     }
-    auto& cmd = *cmd_ret.value();
-    cmd.begin();
-    auto& vk_cmd = static_cast<RhiCommandListVk&>(cmd);
     std::vector<u8> copy(rgba_data.begin(), rgba_data.begin() + static_cast<std::ptrdiff_t>(expected_bytes));
-    vk_cmd.record_write_texture(t->texture, std::move(copy), row_pitch);
-    cmd.end();
-
-    auto submit_ret = submit_command_list(vk_cmd, true);
-    if (!submit_ret) {
-        return std::unexpected(submit_ret.error());
+    (*upload_list)->record_write_texture(t->texture, std::move(copy), row_pitch, mip_level);
+    pending_upload_bytes_ += expected_bytes;
+    if (auto r = flush_uploads_if_large(); !r) {
+        return r;
     }
     // No idle wait: NVRHI copies the payload into its upload ring at encode time, and later
     // submissions on the same queue are ordered after this copy by NVRHI's state barriers.
@@ -807,6 +804,9 @@ Result<std::unique_ptr<IRhiCommandList>> RhiDeviceVk::create_command_list() {
 
 Result<void> RhiDeviceVk::submit(IRhiCommandList& cmd_list) {
     auto& vk_cmd = static_cast<RhiCommandListVk&>(cmd_list);
+    if (auto r = flush_uploads(); !r) {
+        return r;
+    }
     if (auto r = submit_command_list(vk_cmd, false); !r) {
         return r;
     }
@@ -819,7 +819,72 @@ Result<void> RhiDeviceVk::submit(IRhiCommandList& cmd_list) {
 }
 
 Result<void> RhiDeviceVk::submit_async(IRhiCommandList& cmd_list) {
+    if (auto r = flush_uploads(); !r) {
+        return r;
+    }
     return submit_command_list(static_cast<RhiCommandListVk&>(cmd_list), false);
+}
+
+Result<RhiCommandListVk*> RhiDeviceVk::pending_upload_list() {
+    if (!pending_uploads_) {
+        auto cmd = create_command_list();
+        if (!cmd) {
+            return std::unexpected(cmd.error());
+        }
+        pending_uploads_ = std::move(*cmd);
+        pending_uploads_->begin();
+    }
+    return static_cast<RhiCommandListVk*>(pending_uploads_.get());
+}
+
+Result<void> RhiDeviceVk::flush_uploads() {
+    if (!pending_uploads_) {
+        return {};
+    }
+    // Uploads are batched into one command list (they used to be one submit each, ~500 per
+    // frame with per-draw constants). Submitting it ahead of the consumer keeps queue order:
+    // every upload still lands before the GPU work recorded after it.
+    auto cmd = std::move(pending_uploads_);
+    pending_upload_bytes_ = 0;
+    cmd->end();
+    return submit_command_list(static_cast<RhiCommandListVk&>(*cmd), true);
+}
+
+nvrhi::BindingSetHandle RhiDeviceVk::get_or_create_binding_set(const nvrhi::BindingSetDesc& desc,
+                                                               nvrhi::IBindingLayout* layout) {
+    usize key = std::hash<nvrhi::BindingSetDesc>()(desc);
+    nvrhi::hash_combine(key, layout);
+    for (auto [it, end] = binding_set_cache_.equal_range(key); it != end; ++it) {
+        if (it->second.layout.Get() == layout && it->second.desc == desc) {
+            it->second.last_used_tick = binding_cache_tick_;
+            return it->second.set;
+        }
+    }
+    nvrhi::BindingSetHandle set = nvrhi_device_->createBindingSet(desc, layout);
+    if (set) {
+        binding_set_cache_.emplace(key, CachedBindingSet{.desc = desc,
+                                                         .layout = layout,
+                                                         .set = set,
+                                                         .last_used_tick = binding_cache_tick_});
+    }
+    return set;
+}
+
+void RhiDeviceVk::evict_stale_binding_sets() {
+    // Ticks are user submits (several per frame). Keep sets alive for a few seconds of
+    // frames; they also hold references that delay freeing of destroyed resources.
+    constexpr u64 kEvictAfterTicks = 256;
+    if (++binding_cache_tick_ % 64 != 0) {
+        return;
+    }
+    std::erase_if(binding_set_cache_, [&](const auto& entry) {
+        return binding_cache_tick_ - entry.second.last_used_tick > kEvictAfterTicks;
+    });
+}
+
+Result<void> RhiDeviceVk::flush_uploads_if_large() {
+    constexpr usize kMaxPendingUploadBytes = 64ull * 1024ull * 1024ull; // bound CPU copies held
+    return pending_upload_bytes_ >= kMaxPendingUploadBytes ? flush_uploads() : Result<void>{};
 }
 
 Result<void> RhiDeviceVk::submit_command_list(RhiCommandListVk& vk_cmd, bool internal_upload) {
@@ -864,6 +929,7 @@ Result<void> RhiDeviceVk::submit_command_list(RhiCommandListVk& vk_cmd, bool int
     if (!internal_upload) {
         user_submission_ids_.push_back(submission_id);
         sample_completed_epoch();
+        evict_stale_binding_sets();
     }
     nvrhi_device_->runGarbageCollection(); // recycle command buffers of completed submissions
     return {};
@@ -879,6 +945,7 @@ bool RhiDeviceVk::wait_idle_checked() {
 }
 
 void RhiDeviceVk::wait_idle() {
+    (void)flush_uploads();
     (void)wait_idle_checked();
     sample_completed_epoch();
 }

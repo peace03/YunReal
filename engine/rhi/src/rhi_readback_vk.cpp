@@ -95,6 +95,9 @@ struct ReadbackVkResources {
 } // namespace
 
 Result<std::vector<u8>> RhiDeviceVk::readback_texture(TextureHandle handle) {
+    if (auto r = flush_uploads(); !r) {
+        return std::unexpected(r.error());
+    }
     const auto* internal_tex = textures_.get(handle);
     if (!internal_tex || !internal_tex->texture) {
         return make_error(ErrorCode::InvalidArgument, "Invalid texture handle for readback.");

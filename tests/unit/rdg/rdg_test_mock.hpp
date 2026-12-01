@@ -94,7 +94,8 @@ public:
         return {};
     }
     [[nodiscard]] yr::Result<void> upload_texture(yr::rhi::TextureHandle,
-                                                  std::span<const yr::u8>) override {
+                                                  std::span<const yr::u8>,
+                                                  yr::u32) override {
         return {};
     }
     [[nodiscard]] yr::Result<std::unique_ptr<yr::rhi::IRhiCommandList>> create_command_list()
