@@ -1,22 +1,10 @@
-#include "yunreal/physics/physics_world.hpp"
+#include "physics_impl.hpp"
 
-#include <Jolt/Jolt.h>
-
-#include <Jolt/Physics/PhysicsSystem.h>
+#include <algorithm>
+#include <cmath>
+#include <cstring>
 
 namespace yr::physics {
-
-// Wave 2 (p3-physics-audio) replaces these stubs with the real Jolt implementation.
-struct PhysicsWorld::Impl {
-    PhysicsWorldDesc desc;
-    bool initialized = false;
-};
-
-namespace {
-std::unexpected<Error> stub_error() {
-    return make_error(ErrorCode::NotImplemented, "PhysicsWorld is a Phase 3 Stage 1 stub.");
-}
-} // namespace
 
 PhysicsWorld::PhysicsWorld() : impl_(std::make_unique<Impl>()) {}
 PhysicsWorld::~PhysicsWorld() = default;
@@ -24,30 +12,252 @@ PhysicsWorld::PhysicsWorld(PhysicsWorld&&) noexcept = default;
 PhysicsWorld& PhysicsWorld::operator=(PhysicsWorld&&) noexcept = default;
 
 Result<void> PhysicsWorld::initialize(const PhysicsWorldDesc& desc) {
-    if (desc.max_bodies == 0 || desc.fixed_dt <= 0.0f) {
+    if (desc.max_bodies == 0 || desc.max_body_pairs == 0 || desc.max_contact_constraints == 0 ||
+        !(desc.fixed_dt > 0.0f)) {
         return make_error(ErrorCode::InvalidArgument, "Invalid PhysicsWorldDesc.");
     }
-    impl_->desc = desc;
-    impl_->initialized = true;
+    Impl& m = *impl_;
+    m.shutdown();
+    acquire_jolt_global();
+    m.initialized = true; // from here shutdown() releases the global reference
+    m.desc = desc;
+    m.temp = std::make_unique<JPH::TempAllocatorImpl>(16u * 1024u * 1024u);
+    if (desc.worker_threads == 0) {
+        m.jobs = std::make_unique<JPH::JobSystemSingleThreaded>(JPH::cMaxPhysicsJobs);
+    } else {
+        m.jobs = std::make_unique<JPH::JobSystemThreadPool>(
+            JPH::cMaxPhysicsJobs, JPH::cMaxPhysicsBarriers, static_cast<int>(desc.worker_threads));
+    }
+    m.system = std::make_unique<JPH::PhysicsSystem>();
+    m.system->Init(desc.max_bodies, 0, desc.max_body_pairs, desc.max_contact_constraints,
+                   m.bp_interface, m.object_vs_bp, m.object_pair);
+    m.system->SetGravity(to_jph(desc.gravity));
     return {};
 }
 
 void PhysicsWorld::shutdown() {
-    impl_->initialized = false;
+    if (impl_) {
+        impl_->shutdown();
+    }
 }
 
-Result<BodyHandle> PhysicsWorld::create_body(const BodyDesc&) { return stub_error(); }
-void PhysicsWorld::destroy_body(BodyHandle) {}
-Result<BodyState> PhysicsWorld::body_state(BodyHandle) const { return stub_error(); }
-Result<void> PhysicsWorld::set_body_transform(BodyHandle, const Vec3&, const Quat&) { return stub_error(); }
-Result<u32> PhysicsWorld::sync_from_ecs(ecs::World&) { return stub_error(); }
-Result<void> PhysicsWorld::sync_to_ecs(ecs::World&) const { return stub_error(); }
-Result<void> PhysicsWorld::step(f32) { return stub_error(); }
-u64 PhysicsWorld::state_hash() const { return 0; }
-std::optional<RayHit> PhysicsWorld::raycast(const Vec3&, const Vec3&, f32) const { return std::nullopt; }
-Result<CharacterHandle> PhysicsWorld::create_character(const CharacterDesc&) { return stub_error(); }
-Result<void> PhysicsWorld::move_character(CharacterHandle, const Vec3&, f32) { return stub_error(); }
-Result<Vec3> PhysicsWorld::character_position(CharacterHandle) const { return stub_error(); }
-std::vector<DebugLine> PhysicsWorld::collect_debug_lines() const { return {}; }
+namespace {
+
+JPH::EMotionType motion_type_of(const std::string& s, bool& ok) {
+    ok = true;
+    if (s == "static") return JPH::EMotionType::Static;
+    if (s == "kinematic") return JPH::EMotionType::Kinematic;
+    if (s == "dynamic") return JPH::EMotionType::Dynamic;
+    ok = false;
+    return JPH::EMotionType::Static;
+}
+
+} // namespace
+
+Result<BodyHandle> PhysicsWorld::create_body(const BodyDesc& desc) {
+    Impl& m = *impl_;
+    if (!m.initialized) {
+        return make_error(ErrorCode::InvalidArgument, "PhysicsWorld is not initialized.");
+    }
+    bool ok = false;
+    const JPH::EMotionType motion = motion_type_of(desc.body.motion_type, ok);
+    if (!ok) {
+        return make_error(ErrorCode::InvalidArgument, "Unknown motion_type.", desc.body.motion_type);
+    }
+    if (motion == JPH::EMotionType::Dynamic && !(desc.body.mass > 0.0f)) {
+        return make_error(ErrorCode::InvalidArgument, "Dynamic body needs mass > 0.");
+    }
+
+    const ecs::Collider& c = desc.collider;
+    ShapeInfo info;
+    JPH::ShapeRefC shape;
+    if (c.shape == "box") {
+        const Vec3 he(c.half_extents[0], c.half_extents[1], c.half_extents[2]);
+        if (!(he.x > 0.0f && he.y > 0.0f && he.z > 0.0f)) {
+            return make_error(ErrorCode::InvalidArgument, "Box half_extents must be > 0.");
+        }
+        info = {ShapeInfo::Kind::Box, he, 0.0f, 0.0f};
+        const f32 convex = std::min(0.05f, std::min({he.x, he.y, he.z}));
+        shape = new JPH::BoxShape(to_jph(he), convex);
+    } else if (c.shape == "sphere") {
+        if (!(c.radius > 0.0f)) {
+            return make_error(ErrorCode::InvalidArgument, "Sphere radius must be > 0.");
+        }
+        info = {ShapeInfo::Kind::Sphere, Vec3(0.0f), c.radius, 0.0f};
+        shape = new JPH::SphereShape(c.radius);
+    } else if (c.shape == "capsule") {
+        if (!(c.radius > 0.0f) || !(c.height > 0.0f)) {
+            return make_error(ErrorCode::InvalidArgument, "Capsule radius/height must be > 0.");
+        }
+        // Collider::height is the cylinder segment length between the two hemisphere centers.
+        info = {ShapeInfo::Kind::Capsule, Vec3(0.0f), c.radius, 0.5f * c.height};
+        shape = new JPH::CapsuleShape(0.5f * c.height, c.radius);
+    } else {
+        return make_error(ErrorCode::InvalidArgument, "Unknown collider shape.", c.shape);
+    }
+
+    JPH::BodyCreationSettings settings(shape, to_jph(desc.position), to_jph(desc.rotation), motion,
+                                       motion == JPH::EMotionType::Static ? layers::kNonMoving
+                                                                          : layers::kMoving);
+    settings.mFriction = c.friction;
+    settings.mRestitution = c.restitution;
+    settings.mLinearDamping = desc.body.linear_damping;
+    settings.mAngularDamping = desc.body.angular_damping;
+    settings.mGravityFactor = desc.body.gravity_factor;
+    settings.mAllowSleeping = desc.body.allow_sleeping;
+    settings.mIsSensor = c.is_trigger;
+    settings.mUserData = desc.user_data;
+    if (motion == JPH::EMotionType::Dynamic) {
+        settings.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
+        settings.mMassPropertiesOverride.mMass = desc.body.mass;
+    }
+
+    JPH::BodyInterface& bi = m.system->GetBodyInterface();
+    const JPH::BodyID id = bi.CreateAndAddBody(
+        settings, motion == JPH::EMotionType::Static ? JPH::EActivation::DontActivate
+                                                     : JPH::EActivation::Activate);
+    if (id.IsInvalid()) {
+        return make_error(ErrorCode::OutOfMemory, "Jolt body limit reached.");
+    }
+
+    u32 index;
+    if (!m.free_bodies.empty()) {
+        index = m.free_bodies.back();
+        m.free_bodies.pop_back();
+    } else {
+        index = static_cast<u32>(m.bodies.size());
+        m.bodies.emplace_back();
+    }
+    BodySlot& slot = m.bodies[index];
+    slot.id = id;
+    slot.alive = true;
+    slot.user_data = desc.user_data;
+    slot.shape = info;
+    m.id_to_slot[id.GetIndexAndSequenceNumber()] = index;
+    return BodyHandle{index, slot.generation};
+}
+
+void PhysicsWorld::destroy_body(BodyHandle handle) {
+    Impl& m = *impl_;
+    BodySlot* slot = m.find(handle);
+    if (slot == nullptr) {
+        return;
+    }
+    JPH::BodyInterface& bi = m.system->GetBodyInterface();
+    bi.RemoveBody(slot->id);
+    bi.DestroyBody(slot->id);
+    m.id_to_slot.erase(slot->id.GetIndexAndSequenceNumber());
+    slot->alive = false;
+    ++slot->generation;
+    m.free_bodies.push_back(handle.index);
+    std::erase_if(m.ecs_bodies, [&](const auto& kv) { return kv.second == handle; });
+}
+
+Result<BodyState> PhysicsWorld::body_state(BodyHandle handle) const {
+    const Impl& m = *impl_;
+    const BodySlot* slot = m.find(handle);
+    if (slot == nullptr) {
+        return make_error(ErrorCode::NotFound, "Invalid body handle.");
+    }
+    const JPH::BodyInterface& bi = m.system->GetBodyInterface();
+    BodyState s;
+    s.position = to_glm(bi.GetPosition(slot->id));
+    s.rotation = to_glm(bi.GetRotation(slot->id));
+    s.linear_velocity = to_glm(bi.GetLinearVelocity(slot->id));
+    s.angular_velocity = to_glm(bi.GetAngularVelocity(slot->id));
+    s.active = bi.IsActive(slot->id);
+    return s;
+}
+
+Result<void> PhysicsWorld::set_body_transform(BodyHandle handle, const Vec3& position,
+                                              const Quat& rotation) {
+    Impl& m = *impl_;
+    const BodySlot* slot = m.find(handle);
+    if (slot == nullptr) {
+        return make_error(ErrorCode::NotFound, "Invalid body handle.");
+    }
+    m.system->GetBodyInterface().SetPositionAndRotation(slot->id, to_jph(position), to_jph(rotation),
+                                                        JPH::EActivation::Activate);
+    return {};
+}
+
+Result<void> PhysicsWorld::step(f32 dt) {
+    Impl& m = *impl_;
+    if (!m.initialized) {
+        return make_error(ErrorCode::InvalidArgument, "PhysicsWorld is not initialized.");
+    }
+    if (!(dt > 0.0f)) {
+        return make_error(ErrorCode::InvalidArgument, "step dt must be > 0.");
+    }
+    // Sub-step so that each collision step is at most fixed_dt (deterministic for equal inputs).
+    const int steps = std::max(1, static_cast<int>(std::ceil(dt / m.desc.fixed_dt - 1e-3f)));
+    const JPH::EPhysicsUpdateError err = m.system->Update(dt, steps, m.temp.get(), m.jobs.get());
+    if (err != JPH::EPhysicsUpdateError::None) {
+        return make_error(ErrorCode::Unknown, "Jolt update reported an error.",
+                          std::to_string(static_cast<u32>(err)));
+    }
+    return {};
+}
+
+u64 PhysicsWorld::state_hash() const {
+    const Impl& m = *impl_;
+    u64 h = 14695981039346656037ull; // FNV-1a 64 offset basis
+    const auto mix = [&h](f32 v) {
+        u32 bits;
+        std::memcpy(&bits, &v, sizeof bits);
+        for (int i = 0; i < 4; ++i) {
+            h = (h ^ ((bits >> (8 * i)) & 0xFFu)) * 1099511628211ull;
+        }
+    };
+    if (!m.initialized) {
+        return h;
+    }
+    const JPH::BodyInterface& bi = m.system->GetBodyInterface();
+    for (const BodySlot& s : m.bodies) { // slot (creation) order
+        if (!s.alive) {
+            continue;
+        }
+        const JPH::Vec3 p = bi.GetPosition(s.id);
+        const JPH::Quat q = bi.GetRotation(s.id);
+        const JPH::Vec3 lv = bi.GetLinearVelocity(s.id);
+        const JPH::Vec3 av = bi.GetAngularVelocity(s.id);
+        for (f32 v : {p.GetX(), p.GetY(), p.GetZ(), q.GetX(), q.GetY(), q.GetZ(), q.GetW(),
+                      lv.GetX(), lv.GetY(), lv.GetZ(), av.GetX(), av.GetY(), av.GetZ()}) {
+            mix(v);
+        }
+    }
+    return h;
+}
+
+std::optional<RayHit> PhysicsWorld::raycast(const Vec3& origin, const Vec3& direction,
+                                            f32 max_distance) const {
+    const Impl& m = *impl_;
+    const f32 len = glm::length(direction);
+    if (!m.initialized || !(max_distance > 0.0f) || !(len > 0.0f)) {
+        return std::nullopt;
+    }
+    const Vec3 dir = direction / len;
+    const JPH::RRayCast ray(to_jph(origin), to_jph(dir * max_distance));
+    JPH::RayCastResult hit;
+    if (!m.system->GetNarrowPhaseQuery().CastRay(ray, hit)) {
+        return std::nullopt;
+    }
+    const auto it = m.id_to_slot.find(hit.mBodyID.GetIndexAndSequenceNumber());
+    if (it == m.id_to_slot.end()) {
+        return std::nullopt;
+    }
+    const BodySlot& slot = m.bodies[it->second];
+    const JPH::Vec3 point = ray.GetPointOnRay(hit.mFraction);
+    RayHit out;
+    out.body = BodyHandle{it->second, slot.generation};
+    out.user_data = slot.user_data;
+    out.point = to_glm(point);
+    out.distance = hit.mFraction * max_distance;
+    const JPH::BodyLockRead lock(m.system->GetBodyLockInterface(), hit.mBodyID);
+    if (lock.Succeeded()) {
+        out.normal = to_glm(lock.GetBody().GetWorldSpaceSurfaceNormal(hit.mSubShapeID2, point));
+    }
+    return out;
+}
 
 } // namespace yr::physics
