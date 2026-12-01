@@ -1,0 +1,352 @@
+#include "pbr_internal.hpp"
+#include "pbr_shader_utils.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+#include <string>
+#include <vector>
+
+namespace yr::render {
+
+Result<void> PbrPipeline::render_shadow_cascades(rhi::IRhiDevice& device,
+                                                 rhi::IRhiCommandList& cmd_list,
+                                                 const PbrCameraData& camera,
+                                                 const PbrLightData& lights,
+                                                 std::span<const PbrDrawItem> draws,
+                                                 CsmCascadeData& out_csm) {
+    if (!impl_ || !impl_->initialized) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "PbrPipeline must be initialized before render_shadow_cascades.");
+    }
+
+    const u32 shadow_res = impl_->desc.shadow_map_resolution;
+    pbr_detail::compute_csm_cascades(camera, lights, shadow_res, out_csm);
+
+    if (!out_csm.shadow_array_tex.is_valid()) {
+        if (!impl_->owned_shadow_array_tex.is_valid()) {
+            auto tex_res = device.create_texture({
+                .width = shadow_res,
+                .height = shadow_res,
+                .mip_levels = 1,
+                .format = rhi::Format::D32_FLOAT,
+                .render_target = true,
+                .debug_name = "pbr_owned_csm_shadow_array",
+                .array_size = CsmCascadeData::kMaxCascades,
+            });
+            if (!tex_res) {
+                return std::unexpected(tex_res.error());
+            }
+            impl_->owned_shadow_array_tex = *tex_res;
+        }
+        out_csm.shadow_array_tex = impl_->owned_shadow_array_tex;
+    }
+
+    for (u32 c = 0; c < out_csm.cascade_count; ++c) {
+        cmd_list.begin_render_pass({
+            .depth_target = out_csm.shadow_array_tex,
+            .clear_depth = true,
+            .depth_clear_value = 1.0f,
+            .width = 0,
+            .height = 0,
+            .debug_name = "csm_cascade_" + std::to_string(c),
+            .depth_mip_level = 0,
+            .depth_array_slice = c,
+        });
+
+        if (impl_->desc.enable_csm && lights.sun.cast_shadows && !draws.empty()) {
+            cmd_list.set_pipeline(impl_->shadow_pso);
+            for (const auto& draw : draws) {
+                if (!draw.vertex_buffer.is_valid() || !draw.index_buffer.is_valid() ||
+                    draw.index_count == 0u) {
+                    continue;
+                }
+                pbr_detail::ShadowDrawConstantsGpu draw_const{
+                    .light_view_proj = out_csm.light_view_proj[c],
+                    .model = draw.model_matrix,
+                };
+                auto slice_res = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(draw_const));
+                if (!slice_res) {
+                    cmd_list.end_render_pass();
+                    return std::unexpected(slice_res.error());
+                }
+                cmd_list.set_uniform_buffer(0, 0, slice_res->buffer, slice_res->offset_bytes, slice_res->size_bytes);
+                cmd_list.set_vertex_buffer(0, draw.vertex_buffer, 0);
+                cmd_list.set_index_buffer(draw.index_buffer, 0, true);
+                cmd_list.draw_indexed({.index_count = draw.index_count});
+            }
+        }
+
+        cmd_list.end_render_pass();
+    }
+
+    return {};
+}
+
+Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
+                                         rhi::IRhiCommandList& cmd_list,
+                                         const PbrCameraData& camera,
+                                         std::span<const PbrDrawItem> draws,
+                                         const PbrGbufferTargets& targets) {
+    if (!impl_ || !impl_->initialized) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "PbrPipeline must be initialized before render_gbuffer.");
+    }
+    if (!targets.albedo.is_valid() || !targets.normal.is_valid() ||
+        !targets.roughness_metallic.is_valid() || !targets.velocity.is_valid() ||
+        !targets.depth.is_valid()) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "PbrGbufferTargets must provide valid albedo, normal, roughness_metallic, velocity, and depth textures.");
+    }
+
+    const u32 width = (std::max)(camera.width, 1u);
+    const u32 height = (std::max)(camera.height, 1u);
+
+    pbr_detail::GbufferFrameConstantsGpu frame_const{
+        .view_proj = camera.view_proj,
+        .prev_view_proj = camera.prev_view_proj,
+        .jitter = camera.jitter,
+        .inv_resolution = {1.0f / static_cast<f32>(width), 1.0f / static_cast<f32>(height)},
+    };
+    auto frame_slice = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(frame_const));
+    if (!frame_slice) {
+        return std::unexpected(frame_slice.error());
+    }
+
+    cmd_list.begin_render_pass({
+        .color_targets = {
+            targets.albedo,
+            targets.normal,
+            targets.roughness_metallic,
+            targets.velocity,
+        },
+        .clear_colors = {
+            {.rgba = {0.0f, 0.0f, 0.0f, 0.0f}, .should_clear = true},
+            {.rgba = {0.0f, 0.0f, 0.0f, 0.0f}, .should_clear = true},
+            {.rgba = {0.0f, 1.0f, 0.0f, 0.0f}, .should_clear = true},
+            {.rgba = {0.0f, 0.0f, 0.0f, 0.0f}, .should_clear = true},
+        },
+        .depth_target = targets.depth,
+        .clear_depth = true,
+        .depth_clear_value = 1.0f,
+        .width = width,
+        .height = height,
+        .debug_name = "pbr_gbuffer",
+    });
+
+    cmd_list.set_pipeline(impl_->gbuffer_pso);
+    cmd_list.set_uniform_buffer(0, 0, frame_slice->buffer, frame_slice->offset_bytes, frame_slice->size_bytes);
+    cmd_list.set_sampler(0, 6, impl_->linear_repeat_sampler);
+
+    for (const auto& draw : draws) {
+        if (!draw.vertex_buffer.is_valid() || !draw.index_buffer.is_valid() ||
+            draw.index_count == 0u) {
+            continue;
+        }
+        const bool has_normal = draw.material.normal_tex.is_valid();
+        const bool has_emissive = draw.material.emissive_tex.is_valid();
+
+        pbr_detail::GbufferDrawConstantsGpu draw_const{
+            .model = draw.model_matrix,
+            .prev_model = draw.prev_model_matrix,
+            .normal_matrix = pbr_detail::compute_normal_matrix(draw.model_matrix),
+            .base_color_factor = draw.material.base_color_factor,
+            .pbr_factors = {
+                draw.material.metallic_factor,
+                draw.material.roughness_factor,
+                has_normal ? 1.0f : 0.0f,
+                has_emissive ? 1.0f : 0.0f,
+            },
+            .emissive_factor = {
+                draw.material.emissive_factor[0],
+                draw.material.emissive_factor[1],
+                draw.material.emissive_factor[2],
+                0.0f,
+            },
+        };
+        auto draw_slice = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(draw_const));
+        if (!draw_slice) {
+            cmd_list.end_render_pass();
+            return std::unexpected(draw_slice.error());
+        }
+
+        cmd_list.set_uniform_buffer(0, 1, draw_slice->buffer, draw_slice->offset_bytes, draw_slice->size_bytes);
+        cmd_list.set_texture(0, 2, draw.material.albedo_tex.is_valid() ? draw.material.albedo_tex : impl_->fallback_white_tex);
+        cmd_list.set_texture(0, 3, has_normal ? draw.material.normal_tex : impl_->fallback_normal_tex);
+        cmd_list.set_texture(0, 4, draw.material.metallic_roughness_tex.is_valid() ? draw.material.metallic_roughness_tex : impl_->fallback_white_tex);
+        cmd_list.set_texture(0, 5, has_emissive ? draw.material.emissive_tex : impl_->fallback_black_tex);
+        cmd_list.set_vertex_buffer(0, draw.vertex_buffer, 0);
+        cmd_list.set_index_buffer(draw.index_buffer, 0, true);
+        cmd_list.draw_indexed({.index_count = draw.index_count});
+    }
+
+    cmd_list.end_render_pass();
+    return {};
+}
+
+Result<void> PbrPipeline::render_gtao(rhi::IRhiDevice& device,
+                                      rhi::IRhiCommandList& cmd_list,
+                                      const PbrCameraData& camera,
+                                      rhi::TextureHandle depth_tex,
+                                      rhi::TextureHandle normal_tex,
+                                      rhi::TextureHandle out_ao_tex) {
+    if (!impl_ || !impl_->initialized) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "PbrPipeline must be initialized before render_gtao.");
+    }
+    if (!depth_tex.is_valid() || !normal_tex.is_valid() || !out_ao_tex.is_valid()) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "render_gtao requires valid depth, normal, and output AO textures.");
+    }
+
+    const u32 width = (std::max)(camera.width, 1u);
+    const u32 height = (std::max)(camera.height, 1u);
+
+    pbr_detail::GtaoConstantsGpu gtao_const{
+        .inv_view_proj = camera.inv_view_proj,
+        .view = camera.view,
+        .proj = camera.proj,
+        .inv_resolution = {1.0f / static_cast<f32>(width), 1.0f / static_cast<f32>(height)},
+        .width = width,
+        .height = height,
+        .near_plane = (std::max)(camera.near_plane, 0.01f),
+        .far_plane = (std::max)(camera.far_plane, camera.near_plane + 1.0f),
+        .radius = 1.2f,
+        .intensity = impl_->desc.enable_gtao ? 1.0f : 0.0f,
+    };
+
+    auto slice_res = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(gtao_const));
+    if (!slice_res) {
+        return std::unexpected(slice_res.error());
+    }
+
+    cmd_list.set_compute_pipeline(impl_->gtao_pso);
+    cmd_list.set_uniform_buffer(0, 0, slice_res->buffer, slice_res->offset_bytes, slice_res->size_bytes);
+    cmd_list.set_texture(0, 1, depth_tex);
+    cmd_list.set_texture(0, 2, normal_tex);
+    cmd_list.set_sampler(0, 3, impl_->point_clamp_sampler);
+    cmd_list.set_storage_texture(0, 4, out_ao_tex, 0, 0);
+    cmd_list.dispatch((width + 7u) / 8u, (height + 7u) / 8u, 1u, "pbr_gtao");
+    return {};
+}
+
+Result<void> PbrPipeline::render_deferred_lighting(rhi::IRhiDevice& device,
+                                                   rhi::IRhiCommandList& cmd_list,
+                                                   const PbrCameraData& camera,
+                                                   const PbrLightData& lights,
+                                                   const PbrGbufferTargets& gbuffer,
+                                                   const IblResources& ibl,
+                                                   const CsmCascadeData& csm,
+                                                   rhi::TextureHandle out_hdr_lit) {
+    if (!impl_ || !impl_->initialized) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "PbrPipeline must be initialized before render_deferred_lighting.");
+    }
+    if (!gbuffer.albedo.is_valid() || !gbuffer.normal.is_valid() ||
+        !gbuffer.roughness_metallic.is_valid() || !gbuffer.depth.is_valid() ||
+        !out_hdr_lit.is_valid()) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "render_deferred_lighting requires valid G-Buffer and output HDR textures.");
+    }
+
+    const u32 width = (std::max)(camera.width, 1u);
+    const u32 height = (std::max)(camera.height, 1u);
+
+    const size_t pl_count_raw = (std::min)(lights.point_lights.size(), lights.point_light_positions.size());
+    const u32 pl_count = static_cast<u32>((std::min)(pl_count_raw, static_cast<size_t>(pbr_detail::kMaxPointLightsPerDraw)));
+
+    std::vector<pbr_detail::PointLightGpu> gpu_lights((std::max)(pl_count, 1u));
+    constexpr f32 kLumensToRadiance = 1.0f / (4.0f * std::numbers::pi_v<f32> * 25.0f);
+    for (u32 i = 0; i < pl_count; ++i) {
+        const auto& pl = lights.point_lights[i];
+        const auto& pos = lights.point_light_positions[i];
+        gpu_lights[i] = pbr_detail::PointLightGpu{
+            .position_radius = {pos[0], pos[1], pos[2], (std::max)(pl.radius, 0.05f)},
+            .color_intensity = {
+                pl.color[0],
+                pl.color[1],
+                pl.color[2],
+                (std::max)(0.0f, pl.intensity_lumens) * kLumensToRadiance,
+            },
+        };
+    }
+
+    const auto pl_bytes = std::span<const u8>(
+        reinterpret_cast<const u8*>(gpu_lights.data()),
+        gpu_lights.size() * sizeof(pbr_detail::PointLightGpu));
+    auto pl_slice = impl_->point_light_arena.upload(device, pl_bytes);
+    if (!pl_slice) {
+        return std::unexpected(pl_slice.error());
+    }
+
+    Vec3 sun_ray(lights.sun_direction[0], lights.sun_direction[1], lights.sun_direction[2]);
+    const f32 sun_len = glm::length(sun_ray);
+    const Vec3 l_to_sun = (std::isfinite(sun_len) && sun_len > 1e-5f) ? (-sun_ray / sun_len)
+                                                                       : glm::normalize(Vec3(-0.4f, 0.8f, -0.3f));
+    const f32 sun_scale = (std::max)(0.0f, lights.sun.intensity_lux) / 30000.0f;
+
+    const bool has_csm = impl_->desc.enable_csm && csm.shadow_array_tex.is_valid() && csm.cascade_count > 0u;
+    const bool has_gtao = impl_->desc.enable_gtao && gbuffer.gtao.is_valid();
+    const bool has_ibl = ibl.env_cubemap.is_valid() && ibl.irradiance_cubemap.is_valid() &&
+                         ibl.prefilter_cubemap.is_valid() && ibl.brdf_lut.is_valid();
+
+    u32 flags = 0u;
+    if (has_csm) flags |= 1u;
+    if (has_gtao) flags |= 2u;
+    if (has_ibl) flags |= 4u;
+
+    pbr_detail::DeferredConstantsGpu def_const{};
+    def_const.inv_view_proj = camera.inv_view_proj;
+    def_const.view = camera.view;
+    def_const.camera_pos_near = {camera.position[0], camera.position[1], camera.position[2], camera.near_plane};
+    def_const.sun_dir_far = {l_to_sun.x, l_to_sun.y, l_to_sun.z, camera.far_plane};
+    def_const.sun_radiance_shadows = {
+        lights.sun.color[0] * sun_scale,
+        lights.sun.color[1] * sun_scale,
+        lights.sun.color[2] * sun_scale,
+        lights.sun.cast_shadows ? 1.0f : 0.0f,
+    };
+    def_const.csm_split_depths = csm.split_depths;
+    def_const.light_view_proj = csm.light_view_proj;
+    def_const.point_light_count = pl_count;
+    def_const.cascade_count = (std::min)(csm.cascade_count, CsmCascadeData::kMaxCascades);
+    def_const.flags = flags;
+    def_const.prefilter_max_mip = static_cast<f32>((std::max)(impl_->prefilter_mip_levels, 1u) - 1u);
+    def_const.shadow_texel_size = 1.0f / static_cast<f32>((std::max)(impl_->desc.shadow_map_resolution, 64u));
+
+    auto ubo_slice = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(def_const));
+    if (!ubo_slice) {
+        return std::unexpected(ubo_slice.error());
+    }
+
+    cmd_list.begin_render_pass({
+        .color_targets = {out_hdr_lit},
+        .clear_colors = {{.rgba = {0.0f, 0.0f, 0.0f, 1.0f}, .should_clear = false}},
+        .width = width,
+        .height = height,
+        .debug_name = "pbr_deferred_lighting",
+    });
+
+    cmd_list.set_pipeline(impl_->deferred_pso);
+    cmd_list.set_uniform_buffer(0, 0, ubo_slice->buffer, ubo_slice->offset_bytes, ubo_slice->size_bytes);
+    cmd_list.set_texture(0, 1, gbuffer.albedo);
+    cmd_list.set_texture(0, 2, gbuffer.normal);
+    cmd_list.set_texture(0, 3, gbuffer.roughness_metallic);
+    cmd_list.set_texture(0, 4, gbuffer.depth);
+    cmd_list.set_texture(0, 5, has_gtao ? gbuffer.gtao : impl_->fallback_white_tex);
+    cmd_list.set_texture(0, 6, has_ibl ? ibl.env_cubemap : impl_->fallback_cube_tex);
+    cmd_list.set_texture(0, 7, has_ibl ? ibl.irradiance_cubemap : impl_->fallback_cube_tex);
+    cmd_list.set_texture(0, 8, has_ibl ? ibl.prefilter_cubemap : impl_->fallback_cube_tex);
+    cmd_list.set_texture(0, 9, has_ibl ? ibl.brdf_lut : impl_->fallback_brdf_tex);
+    cmd_list.set_texture(0, 10, has_csm ? csm.shadow_array_tex : impl_->fallback_shadow_array_tex);
+    cmd_list.set_storage_buffer(0, 11, pl_slice->buffer, pl_slice->offset_bytes, pl_slice->size_bytes);
+    cmd_list.set_sampler(0, 12, impl_->linear_clamp_sampler);
+    cmd_list.set_sampler(0, 13, impl_->point_clamp_sampler);
+    cmd_list.set_sampler(0, 14, impl_->shadow_cmp_sampler);
+    cmd_list.draw({.vertex_count = 3});
+    cmd_list.end_render_pass();
+
+    return {};
+}
+
+} // namespace yr::render

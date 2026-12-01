@@ -1,0 +1,208 @@
+#pragma once
+
+#include "yunreal/render/pbr_passes.hpp"
+
+#include <array>
+#include <cstddef>
+#include <span>
+#include <vector>
+
+namespace yr::render::pbr_detail {
+
+inline constexpr u64 kUboAlignment = 256ull;
+inline constexpr u64 kUniformRingCapacity = 2ull * 1024ull * 1024ull;
+inline constexpr u64 kStorageRingCapacity = 256ull * 1024ull;
+inline constexpr u32 kMaxPointLightsPerDraw = 256u;
+
+struct alignas(16) IblEnvConstantsGpu {
+    u32 face_index = 0;
+    u32 preset_id = 0;
+    f32 sun_intensity = 3.0f;
+    f32 pad0 = 0.0f;
+    std::array<f32, 3> sun_dir{0.4f, 0.8f, 0.3f};
+    f32 pad1 = 0.0f;
+};
+static_assert(sizeof(IblEnvConstantsGpu) == 32);
+
+struct alignas(16) IblIrradianceConstantsGpu {
+    u32 face_index = 0;
+    u32 phi_steps = 48;
+    u32 theta_steps = 16;
+    u32 pad0 = 0;
+};
+static_assert(sizeof(IblIrradianceConstantsGpu) == 16);
+
+struct alignas(16) IblPrefilterConstantsGpu {
+    u32 face_index = 0;
+    f32 roughness = 0.0f;
+    u32 sample_count = 128;
+    f32 env_resolution = 128.0f;
+};
+static_assert(sizeof(IblPrefilterConstantsGpu) == 16);
+
+struct alignas(16) IblBrdfConstantsGpu {
+    u32 width = 128;
+    u32 height = 128;
+    u32 sample_count = 128;
+    u32 pad0 = 0;
+};
+static_assert(sizeof(IblBrdfConstantsGpu) == 16);
+
+struct alignas(16) ShadowDrawConstantsGpu {
+    std::array<f32, 16> light_view_proj{};
+    std::array<f32, 16> model{};
+};
+static_assert(sizeof(ShadowDrawConstantsGpu) == 128);
+
+struct alignas(16) GbufferFrameConstantsGpu {
+    std::array<f32, 16> view_proj{};
+    std::array<f32, 16> prev_view_proj{};
+    std::array<f32, 2> jitter{0.0f, 0.0f};
+    std::array<f32, 2> inv_resolution{1.0f, 1.0f};
+};
+static_assert(sizeof(GbufferFrameConstantsGpu) == 144);
+
+struct alignas(16) GbufferDrawConstantsGpu {
+    std::array<f32, 16> model{};
+    std::array<f32, 16> prev_model{};
+    std::array<f32, 16> normal_matrix{};
+    std::array<f32, 4> base_color_factor{1.0f, 1.0f, 1.0f, 1.0f};
+    std::array<f32, 4> pbr_factors{1.0f, 1.0f, 0.0f, 0.0f};
+    std::array<f32, 4> emissive_factor{0.0f, 0.0f, 0.0f, 0.0f};
+};
+static_assert(sizeof(GbufferDrawConstantsGpu) == 240);
+
+struct alignas(16) GtaoConstantsGpu {
+    std::array<f32, 16> inv_view_proj{};
+    std::array<f32, 16> view{};
+    std::array<f32, 16> proj{};
+    std::array<f32, 2> inv_resolution{1.0f, 1.0f};
+    u32 width = 1;
+    u32 height = 1;
+    f32 near_plane = 0.1f;
+    f32 far_plane = 1000.0f;
+    f32 radius = 1.0f;
+    f32 intensity = 1.0f;
+};
+static_assert(sizeof(GtaoConstantsGpu) == 224);
+
+struct alignas(16) PointLightGpu {
+    std::array<f32, 4> position_radius{0.0f, 0.0f, 0.0f, 1.0f};
+    std::array<f32, 4> color_intensity{0.0f, 0.0f, 0.0f, 0.0f};
+};
+static_assert(sizeof(PointLightGpu) == 32);
+
+struct alignas(16) DeferredConstantsGpu {
+    std::array<f32, 16> inv_view_proj{};
+    std::array<f32, 16> view{};
+    std::array<f32, 4> camera_pos_near{0.0f, 0.0f, 0.0f, 0.1f};
+    std::array<f32, 4> sun_dir_far{0.0f, 1.0f, 0.0f, 1000.0f};
+    std::array<f32, 4> sun_radiance_shadows{1.0f, 1.0f, 1.0f, 1.0f};
+    std::array<f32, 4> csm_split_depths{10.0f, 30.0f, 90.0f, 250.0f};
+    std::array<std::array<f32, 16>, CsmCascadeData::kMaxCascades> light_view_proj{};
+    u32 point_light_count = 0;
+    u32 cascade_count = 4;
+    u32 flags = 0;
+    f32 prefilter_max_mip = 4.0f;
+    f32 shadow_texel_size = 1.0f / 2048.0f;
+    f32 pad0 = 0.0f;
+    f32 pad1 = 0.0f;
+    f32 pad2 = 0.0f;
+};
+static_assert(sizeof(DeferredConstantsGpu) == 480);
+
+struct BufferSlice {
+    rhi::BufferHandle buffer{};
+    u64 offset_bytes = 0;
+    u64 size_bytes = 0;
+};
+
+class RingBufferArena {
+public:
+    [[nodiscard]] Result<void> initialize(rhi::IRhiDevice& device,
+                                          u64 capacity_bytes,
+                                          bool uniform_buffer,
+                                          bool storage_buffer,
+                                          std::string_view debug_name);
+
+    [[nodiscard]] Result<BufferSlice> upload(rhi::IRhiDevice& device,
+                                             std::span<const u8> data);
+
+    void destroy(rhi::IRhiDevice& device);
+
+    [[nodiscard]] rhi::BufferHandle handle() const noexcept { return buffer_; }
+
+private:
+    rhi::BufferHandle buffer_{};
+    u64 capacity_ = 0;
+    u64 cursor_ = 0;
+};
+
+template <typename T>
+[[nodiscard]] std::span<const u8> as_bytes(const T& value) noexcept {
+    return std::span<const u8>(reinterpret_cast<const u8*>(&value), sizeof(T));
+}
+
+} // namespace yr::render::pbr_detail
+
+namespace yr::render {
+
+struct PbrPipeline::Impl {
+    bool initialized = false;
+    PbrPipelineDesc desc{};
+
+    // Compiled shaders
+    rhi::ShaderHandle ibl_env_vs{};
+    rhi::ShaderHandle ibl_env_fs{};
+    rhi::ShaderHandle ibl_irradiance_vs{};
+    rhi::ShaderHandle ibl_irradiance_fs{};
+    rhi::ShaderHandle ibl_prefilter_vs{};
+    rhi::ShaderHandle ibl_prefilter_fs{};
+    rhi::ShaderHandle ibl_brdf_cs{};
+    rhi::ShaderHandle shadow_vs{};
+    rhi::ShaderHandle shadow_fs{};
+    rhi::ShaderHandle gbuffer_vs{};
+    rhi::ShaderHandle gbuffer_fs{};
+    rhi::ShaderHandle gtao_cs{};
+    rhi::ShaderHandle deferred_vs{};
+    rhi::ShaderHandle deferred_fs{};
+
+    // Pipelines
+    rhi::PipelineHandle ibl_env_pso{};
+    rhi::PipelineHandle ibl_irradiance_pso{};
+    rhi::PipelineHandle ibl_prefilter_pso{};
+    rhi::ComputePipelineHandle ibl_brdf_pso{};
+    rhi::PipelineHandle shadow_pso{};
+    rhi::PipelineHandle gbuffer_pso{};
+    rhi::ComputePipelineHandle gtao_pso{};
+    rhi::PipelineHandle deferred_pso{};
+
+    // Samplers
+    rhi::SamplerHandle linear_repeat_sampler{};
+    rhi::SamplerHandle linear_clamp_sampler{};
+    rhi::SamplerHandle point_clamp_sampler{};
+    rhi::SamplerHandle shadow_cmp_sampler{};
+
+    // Default fallback textures so every descriptor slot stays valid
+    rhi::TextureHandle fallback_white_tex{};
+    rhi::TextureHandle fallback_normal_tex{};
+    rhi::TextureHandle fallback_black_tex{};
+    rhi::TextureHandle fallback_cube_tex{};
+    rhi::TextureHandle fallback_brdf_tex{};
+    rhi::TextureHandle fallback_shadow_array_tex{};
+
+    // Owned optional shadow array when caller leaves out_csm.shadow_array_tex invalid
+    rhi::TextureHandle owned_shadow_array_tex{};
+
+    // Dynamic upload arenas
+    pbr_detail::RingBufferArena ubo_arena{};
+    pbr_detail::RingBufferArena point_light_arena{};
+
+    // Cached state for RDG callbacks
+    IblResources last_ibl{};
+    u32 prefilter_mip_levels = 5;
+
+    [[nodiscard]] Result<void> init_samplers_and_fallbacks(rhi::IRhiDevice& device);
+};
+
+} // namespace yr::render

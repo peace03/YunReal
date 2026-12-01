@@ -1,0 +1,319 @@
+#include "pbr_shader_utils.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/type_ptr.hpp>
+#include <limits>
+#include <string>
+#include <system_error>
+
+namespace yr::render::pbr_detail {
+
+namespace {
+
+[[nodiscard]] std::string path_to_utf8(const std::filesystem::path& path) {
+    const std::u8string u8 = path.u8string();
+    return std::string(reinterpret_cast<const char*>(u8.data()), u8.size());
+}
+
+[[nodiscard]] bool has_pbr_shaders(const std::filesystem::path& dir) {
+    std::error_code ec;
+    return std::filesystem::is_directory(dir, ec) && !ec &&
+           std::filesystem::is_regular_file(dir / "deferred_lighting.slang", ec) && !ec &&
+           std::filesystem::is_regular_file(dir / "gbuffer.slang", ec) && !ec;
+}
+
+[[nodiscard]] std::filesystem::path search_upward_for_shaders(std::filesystem::path base) {
+    std::error_code ec;
+    for (int i = 0; i < 8; ++i) {
+        const auto candidate = base / "shaders" / "pbr";
+        if (has_pbr_shaders(candidate)) {
+            return candidate.lexically_normal();
+        }
+        if (base.has_parent_path() && base.parent_path() != base) {
+            base = base.parent_path();
+        } else {
+            break;
+        }
+    }
+    return {};
+}
+
+[[nodiscard]] u64 align_up(u64 value, u64 alignment) noexcept {
+    return (value + (alignment - 1ull)) & ~(alignment - 1ull);
+}
+
+[[nodiscard]] Vec3 safe_normalize(const Vec3& v, const Vec3& fallback) noexcept {
+    const f32 len = glm::length(v);
+    if (!std::isfinite(len) || len < 1e-5f) {
+        return fallback;
+    }
+    return v / len;
+}
+
+} // namespace
+
+Result<void> RingBufferArena::initialize(rhi::IRhiDevice& device,
+                                         u64 capacity_bytes,
+                                         bool uniform_buffer,
+                                         bool storage_buffer,
+                                         std::string_view debug_name) {
+    const u64 aligned_cap = align_up((std::max)(capacity_bytes, kUboAlignment), kUboAlignment);
+    auto buf_res = device.create_buffer({
+        .size_bytes = aligned_cap,
+        .uniform_buffer = uniform_buffer,
+        .storage_buffer = storage_buffer,
+        .debug_name = std::string(debug_name),
+    });
+    if (!buf_res) {
+        return std::unexpected(buf_res.error());
+    }
+    buffer_ = *buf_res;
+    capacity_ = aligned_cap;
+    cursor_ = 0;
+    return {};
+}
+
+Result<BufferSlice> RingBufferArena::upload(rhi::IRhiDevice& device,
+                                            std::span<const u8> data) {
+    if (!buffer_.is_valid()) {
+        return make_error(ErrorCode::InvalidArgument, "RingBufferArena is not initialized.");
+    }
+    if (data.empty()) {
+        return BufferSlice{.buffer = buffer_, .offset_bytes = 0, .size_bytes = kUboAlignment};
+    }
+
+    const u64 aligned_size = align_up(static_cast<u64>(data.size()), kUboAlignment);
+    if (aligned_size > capacity_) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "Upload payload exceeds RingBufferArena capacity.");
+    }
+
+    if (cursor_ + aligned_size > capacity_) {
+        cursor_ = 0;
+    }
+
+    const u64 offset = cursor_;
+    if (auto res = device.upload_buffer(buffer_, data, offset); !res) {
+        return std::unexpected(res.error());
+    }
+    cursor_ += aligned_size;
+    return BufferSlice{
+        .buffer = buffer_,
+        .offset_bytes = offset,
+        .size_bytes = aligned_size,
+    };
+}
+
+void RingBufferArena::destroy(rhi::IRhiDevice& device) {
+    if (buffer_.is_valid()) {
+        device.destroy_buffer(buffer_);
+        buffer_ = {};
+    }
+    capacity_ = 0;
+    cursor_ = 0;
+}
+
+Result<std::filesystem::path> resolve_pbr_shader_dir() {
+    std::error_code ec;
+    const auto cwd = std::filesystem::current_path(ec);
+    if (!ec) {
+        if (auto found = search_upward_for_shaders(cwd); !found.empty()) {
+            return found;
+        }
+    }
+
+    // Compile-time source file location fallback for tests launched from build subdirectories.
+    const std::filesystem::path this_file(__FILE__);
+    if (this_file.has_parent_path()) {
+        if (auto found = search_upward_for_shaders(this_file.parent_path()); !found.empty()) {
+            return found;
+        }
+    }
+
+    return make_error(ErrorCode::NotFound,
+                      "Unable to locate shaders/pbr directory from current working directory or source tree.");
+}
+
+Result<rhi::ShaderHandle> compile_pbr_shader(rhi::IRhiDevice& device,
+                                             asset::IShaderCompiler& compiler,
+                                             const std::filesystem::path& shader_dir,
+                                             std::string_view file_name,
+                                             std::string_view entry_point,
+                                             rhi::ShaderStage stage,
+                                             std::string_view debug_name) {
+    const std::filesystem::path src_path = shader_dir / std::filesystem::path(file_name);
+    const std::filesystem::path common_dir = shader_dir.parent_path() / "common";
+
+    auto compiled = compiler.compile({
+        .source_path = path_to_utf8(src_path),
+        .entry_point = std::string(entry_point),
+        .target = asset::ShaderTarget::SpirV,
+        .include_dirs = {path_to_utf8(shader_dir), path_to_utf8(common_dir)},
+        .debug_info = true,
+    });
+    if (!compiled) {
+        return std::unexpected(compiled.error());
+    }
+
+    return device.create_shader({
+        .stage = stage,
+        .spirv = std::move(compiled->bytecode),
+        .entry_point = "main",
+        .debug_name = std::string(debug_name),
+    });
+}
+
+Mat4 mat4_from_array(const std::array<f32, 16>& arr) noexcept {
+    Mat4 out(1.0f);
+    std::memcpy(glm::value_ptr(out), arr.data(), sizeof(f32) * 16);
+    return out;
+}
+
+std::array<f32, 16> array_from_mat4(const Mat4& mat) noexcept {
+    std::array<f32, 16> out{};
+    std::memcpy(out.data(), glm::value_ptr(mat), sizeof(f32) * 16);
+    return out;
+}
+
+std::array<f32, 16> compute_normal_matrix(const std::array<f32, 16>& model_arr) noexcept {
+    const Mat4 model = mat4_from_array(model_arr);
+    const Mat3 upper(model);
+    const f32 det = glm::determinant(upper);
+    if (!std::isfinite(det) || std::abs(det) <= 1e-6f) {
+        return array_from_mat4(Mat4(1.0f));
+    }
+    return array_from_mat4(Mat4(glm::transpose(glm::inverse(upper))));
+}
+
+u32 compute_mip_levels(u32 size) noexcept {
+    u32 levels = 1;
+    while (size > 1u) {
+        size >>= 1u;
+        ++levels;
+    }
+    return levels;
+}
+
+void compute_csm_cascades(const PbrCameraData& camera,
+                          const PbrLightData& lights,
+                          u32 shadow_resolution,
+                          CsmCascadeData& out_csm) noexcept {
+    const u32 count = std::clamp(
+        out_csm.cascade_count == 0u ? CsmCascadeData::kMaxCascades : out_csm.cascade_count,
+        1u,
+        CsmCascadeData::kMaxCascades);
+    out_csm.cascade_count = count;
+
+    const f32 near_p = (std::max)(camera.near_plane, 0.01f);
+    const f32 far_p = (std::max)(camera.far_plane, near_p + 1.0f);
+
+    // Validate or synthesize practical split depths
+    bool valid_splits = true;
+    for (u32 i = 0; i < count; ++i) {
+        if (!std::isfinite(out_csm.split_depths[i]) || out_csm.split_depths[i] <= near_p) {
+            valid_splits = false;
+            break;
+        }
+        if (i > 0 && out_csm.split_depths[i] <= out_csm.split_depths[i - 1]) {
+            valid_splits = false;
+            break;
+        }
+    }
+    if (!valid_splits) {
+        constexpr f32 kLambda = 0.65f;
+        for (u32 i = 0; i < count; ++i) {
+            const f32 p = static_cast<f32>(i + 1u) / static_cast<f32>(count);
+            const f32 log_split = near_p * std::pow(far_p / near_p, p);
+            const f32 lin_split = near_p + (far_p - near_p) * p;
+            out_csm.split_depths[i] = kLambda * log_split + (1.0f - kLambda) * lin_split;
+        }
+    }
+
+    Mat4 inv_vp = mat4_from_array(camera.inv_view_proj);
+    const Mat4 vp = mat4_from_array(camera.view_proj);
+    if (std::abs(glm::determinant(inv_vp)) < 1e-8f && std::abs(glm::determinant(vp)) > 1e-8f) {
+        inv_vp = glm::inverse(vp);
+    }
+
+    // Reconstruct full camera frustum rays in world space (RH_ZO: z in [0, 1])
+    constexpr std::array<Vec2, 4> kNdcCorners = {
+        Vec2(-1.0f, -1.0f),
+        Vec2( 1.0f, -1.0f),
+        Vec2( 1.0f,  1.0f),
+        Vec2(-1.0f,  1.0f),
+    };
+    std::array<Vec3, 4> frustum_near{};
+    std::array<Vec3, 4> frustum_far{};
+    for (size_t i = 0; i < 4; ++i) {
+        const Vec4 n_h = inv_vp * Vec4(kNdcCorners[i].x, kNdcCorners[i].y, 0.0f, 1.0f);
+        const Vec4 f_h = inv_vp * Vec4(kNdcCorners[i].x, kNdcCorners[i].y, 1.0f, 1.0f);
+        frustum_near[i] = Vec3(n_h) / (std::abs(n_h.w) > 1e-6f ? n_h.w : 1.0f);
+        frustum_far[i] = Vec3(f_h) / (std::abs(f_h.w) > 1e-6f ? f_h.w : 1.0f);
+    }
+
+    const Vec3 sun_ray_dir = safe_normalize(
+        Vec3(lights.sun_direction[0], lights.sun_direction[1], lights.sun_direction[2]),
+        Vec3(0.4f, -0.8f, 0.3f));
+    const Vec3 light_up = (std::abs(sun_ray_dir.y) > 0.98f) ? Vec3(0.0f, 0.0f, 1.0f)
+                                                            : Vec3(0.0f, 1.0f, 0.0f);
+    const f32 inv_range = 1.0f / (far_p - near_p);
+    const f32 res = static_cast<f32>((std::max)(shadow_resolution, 64u));
+
+    f32 prev_split = near_p;
+    for (u32 c = 0; c < count; ++c) {
+        const f32 clamped_split = std::clamp(out_csm.split_depths[c], prev_split + 0.25f, far_p);
+        const f32 t0 = std::clamp((prev_split - near_p) * inv_range, 0.0f, 1.0f);
+        const f32 t1 = std::clamp((clamped_split - near_p) * inv_range, 0.0f, 1.0f);
+        prev_split = clamped_split;
+
+        std::array<Vec3, 8> corners{};
+        Vec3 center(0.0f);
+        for (size_t i = 0; i < 4; ++i) {
+            corners[i] = glm::mix(frustum_near[i], frustum_far[i], t0);
+            corners[i + 4] = glm::mix(frustum_near[i], frustum_far[i], t1);
+            center += corners[i] + corners[i + 4];
+        }
+        center *= (1.0f / 8.0f);
+
+        f32 radius = 1.0f;
+        for (const auto& pt : corners) {
+            radius = (std::max)(radius, glm::length(pt - center));
+        }
+        radius = std::ceil(radius * 16.0f) / 16.0f;
+
+        const f32 back_dist = (std::max)(radius * 2.5f, 25.0f);
+        const Vec3 eye = center - sun_ray_dir * back_dist;
+        const Mat4 light_view = glm::lookAtRH(eye, center, light_up);
+
+        // Snap projection origin to shadow texel grid to prevent shimmering
+        const f32 world_units_per_texel = (radius * 2.0f) / res;
+        Vec4 center_ls = light_view * Vec4(center, 1.0f);
+        center_ls.x = std::floor(center_ls.x / world_units_per_texel) * world_units_per_texel;
+        center_ls.y = std::floor(center_ls.y / world_units_per_texel) * world_units_per_texel;
+
+        const Mat4 light_proj = glm::orthoRH_ZO(
+            center_ls.x - radius,
+            center_ls.x + radius,
+            center_ls.y - radius,
+            center_ls.y + radius,
+            0.1f,
+            back_dist + radius * 2.5f);
+
+        out_csm.light_view_proj[c] = array_from_mat4(light_proj * light_view);
+    }
+}
+
+u32 parse_ibl_preset_id(std::string_view preset) noexcept {
+    if (preset == "sunset" || preset == "dusk" || preset == "warm") {
+        return 1u;
+    }
+    if (preset == "studio" || preset == "neutral") {
+        return 2u;
+    }
+    return 0u;
+}
+
+} // namespace yr::render::pbr_detail

@@ -1,0 +1,267 @@
+#include "pbr_internal.hpp"
+#include "pbr_shader_utils.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <string_view>
+#include <vector>
+
+namespace yr::render {
+
+PbrPipeline::PbrPipeline() : impl_(std::make_unique<Impl>()) {}
+PbrPipeline::~PbrPipeline() = default;
+PbrPipeline::PbrPipeline(PbrPipeline&&) noexcept = default;
+PbrPipeline& PbrPipeline::operator=(PbrPipeline&&) noexcept = default;
+
+Result<void> PbrPipeline::initialize(rhi::IRhiDevice& device, const PbrPipelineDesc& desc) {
+    if (!impl_) {
+        impl_ = std::make_unique<Impl>();
+    }
+    if (impl_->initialized) {
+        destroy(device);
+    }
+
+    impl_->desc = desc;
+    impl_->desc.shadow_map_resolution = std::clamp(desc.shadow_map_resolution, 64u, 4096u);
+    impl_->desc.ibl_env_size = std::clamp(desc.ibl_env_size, 32u, 1024u);
+
+    auto shader_dir_res = pbr_detail::resolve_pbr_shader_dir();
+    if (!shader_dir_res) {
+        return std::unexpected(shader_dir_res.error());
+    }
+    const auto& shader_dir = *shader_dir_res;
+
+    auto compiler_res = asset::create_slang_compiler();
+    if (!compiler_res) {
+        return std::unexpected(compiler_res.error());
+    }
+    auto& compiler = **compiler_res;
+
+    auto fail_init = [&](const Error& err) -> Result<void> {
+        destroy(device);
+        return std::unexpected(err);
+    };
+
+    auto compile_into = [&](rhi::ShaderHandle& dst,
+                            std::string_view file,
+                            std::string_view entry,
+                            rhi::ShaderStage stage,
+                            std::string_view name) -> Result<void> {
+        auto res = pbr_detail::compile_pbr_shader(device, compiler, shader_dir, file, entry, stage, name);
+        if (!res) {
+            return std::unexpected(res.error());
+        }
+        dst = *res;
+        return {};
+    };
+
+    // 1. Compile all PBR Slang shaders
+    if (auto r = compile_into(impl_->ibl_env_vs, "ibl_env.slang", "vs_main", rhi::ShaderStage::Vertex, "pbr_ibl_env_vs"); !r) return fail_init(r.error());
+    if (auto r = compile_into(impl_->ibl_env_fs, "ibl_env.slang", "fs_main", rhi::ShaderStage::Fragment, "pbr_ibl_env_fs"); !r) return fail_init(r.error());
+    if (auto r = compile_into(impl_->ibl_irradiance_vs, "ibl_irradiance.slang", "vs_main", rhi::ShaderStage::Vertex, "pbr_ibl_irr_vs"); !r) return fail_init(r.error());
+    if (auto r = compile_into(impl_->ibl_irradiance_fs, "ibl_irradiance.slang", "fs_main", rhi::ShaderStage::Fragment, "pbr_ibl_irr_fs"); !r) return fail_init(r.error());
+    if (auto r = compile_into(impl_->ibl_prefilter_vs, "ibl_prefilter.slang", "vs_main", rhi::ShaderStage::Vertex, "pbr_ibl_pre_vs"); !r) return fail_init(r.error());
+    if (auto r = compile_into(impl_->ibl_prefilter_fs, "ibl_prefilter.slang", "fs_main", rhi::ShaderStage::Fragment, "pbr_ibl_pre_fs"); !r) return fail_init(r.error());
+    if (auto r = compile_into(impl_->ibl_brdf_cs, "ibl_brdf_lut.slang", "cs_main", rhi::ShaderStage::Compute, "pbr_ibl_brdf_cs"); !r) return fail_init(r.error());
+    if (auto r = compile_into(impl_->shadow_vs, "shadow_csm.slang", "vs_main", rhi::ShaderStage::Vertex, "pbr_shadow_vs"); !r) return fail_init(r.error());
+    if (auto r = compile_into(impl_->shadow_fs, "shadow_csm.slang", "fs_main", rhi::ShaderStage::Fragment, "pbr_shadow_fs"); !r) return fail_init(r.error());
+    if (auto r = compile_into(impl_->gbuffer_vs, "gbuffer.slang", "vs_main", rhi::ShaderStage::Vertex, "pbr_gbuffer_vs"); !r) return fail_init(r.error());
+    if (auto r = compile_into(impl_->gbuffer_fs, "gbuffer.slang", "fs_main", rhi::ShaderStage::Fragment, "pbr_gbuffer_fs"); !r) return fail_init(r.error());
+    if (auto r = compile_into(impl_->gtao_cs, "gtao.slang", "cs_main", rhi::ShaderStage::Compute, "pbr_gtao_cs"); !r) return fail_init(r.error());
+    if (auto r = compile_into(impl_->deferred_vs, "deferred_lighting.slang", "vs_main", rhi::ShaderStage::Vertex, "pbr_deferred_vs"); !r) return fail_init(r.error());
+    if (auto r = compile_into(impl_->deferred_fs, "deferred_lighting.slang", "fs_main", rhi::ShaderStage::Fragment, "pbr_deferred_fs"); !r) return fail_init(r.error());
+
+    // 2. Create graphics and compute pipelines
+    {
+        auto p = device.create_graphics_pipeline({
+            .vertex_shader = impl_->ibl_env_vs,
+            .fragment_shader = impl_->ibl_env_fs,
+            .bindings = {{.set = 0, .binding = 0, .kind = rhi::BindingKind::ConstantBuffer}},
+            .color_formats = {rhi::Format::RGBA16_FLOAT},
+            .depth_format = rhi::Format::Unknown,
+            .depth_test = false,
+            .depth_write = false,
+            .cull_back = false,
+            .debug_name = "pbr_ibl_env_pso",
+        });
+        if (!p) return fail_init(p.error());
+        impl_->ibl_env_pso = *p;
+    }
+
+    const std::vector<rhi::ResourceBindingDesc> ibl_conv_bindings = {
+        {.set = 0, .binding = 0, .kind = rhi::BindingKind::ConstantBuffer},
+        {.set = 0, .binding = 1, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
+        {.set = 0, .binding = 2, .kind = rhi::BindingKind::Sampler},
+    };
+    {
+        auto p = device.create_graphics_pipeline({
+            .vertex_shader = impl_->ibl_irradiance_vs,
+            .fragment_shader = impl_->ibl_irradiance_fs,
+            .bindings = ibl_conv_bindings,
+            .color_formats = {rhi::Format::RGBA16_FLOAT},
+            .depth_format = rhi::Format::Unknown,
+            .depth_test = false,
+            .depth_write = false,
+            .cull_back = false,
+            .debug_name = "pbr_ibl_irradiance_pso",
+        });
+        if (!p) return fail_init(p.error());
+        impl_->ibl_irradiance_pso = *p;
+    }
+    {
+        auto p = device.create_graphics_pipeline({
+            .vertex_shader = impl_->ibl_prefilter_vs,
+            .fragment_shader = impl_->ibl_prefilter_fs,
+            .bindings = ibl_conv_bindings,
+            .color_formats = {rhi::Format::RGBA16_FLOAT},
+            .depth_format = rhi::Format::Unknown,
+            .depth_test = false,
+            .depth_write = false,
+            .cull_back = false,
+            .debug_name = "pbr_ibl_prefilter_pso",
+        });
+        if (!p) return fail_init(p.error());
+        impl_->ibl_prefilter_pso = *p;
+    }
+    {
+        auto cp = device.create_compute_pipeline({
+            .compute_shader = impl_->ibl_brdf_cs,
+            .bindings = {
+                {.set = 0, .binding = 0, .kind = rhi::BindingKind::ConstantBuffer},
+                {.set = 0, .binding = 1, .is_texture = true, .kind = rhi::BindingKind::TextureUav},
+            },
+            .debug_name = "pbr_ibl_brdf_pso",
+        });
+        if (!cp) return fail_init(cp.error());
+        impl_->ibl_brdf_pso = *cp;
+    }
+    {
+        auto p = device.create_graphics_pipeline({
+            .vertex_shader = impl_->shadow_vs,
+            .fragment_shader = impl_->shadow_fs,
+            .vertex_attributes = {
+                {.semantic_name = "POSITION",
+                 .format = rhi::Format::RGB32_FLOAT,
+                 .offset_bytes = static_cast<u32>(offsetof(asset::Vertex, position)),
+                 .buffer_slot = 0},
+            },
+            .bindings = {{.set = 0, .binding = 0, .kind = rhi::BindingKind::ConstantBuffer}},
+            .vertex_stride_bytes = sizeof(asset::Vertex),
+            .color_formats = {},
+            .depth_format = rhi::Format::D32_FLOAT,
+            .depth_test = true,
+            .depth_write = true,
+            .cull_back = false,
+            .debug_name = "pbr_shadow_csm_pso",
+            .depth_compare = rhi::CompareOp::LessOrEqual,
+            .depth_bias = 100,
+            .slope_scaled_depth_bias = 1.5f,
+        });
+        if (!p) return fail_init(p.error());
+        impl_->shadow_pso = *p;
+    }
+    {
+        auto p = device.create_graphics_pipeline({
+            .vertex_shader = impl_->gbuffer_vs,
+            .fragment_shader = impl_->gbuffer_fs,
+            .vertex_attributes = {
+                {.semantic_name = "POSITION",
+                 .format = rhi::Format::RGB32_FLOAT,
+                 .offset_bytes = static_cast<u32>(offsetof(asset::Vertex, position)),
+                 .buffer_slot = 0},
+                {.semantic_name = "NORMAL",
+                 .format = rhi::Format::RGB32_FLOAT,
+                 .offset_bytes = static_cast<u32>(offsetof(asset::Vertex, normal)),
+                 .buffer_slot = 0},
+                {.semantic_name = "TANGENT",
+                 .format = rhi::Format::RGBA32_FLOAT,
+                 .offset_bytes = static_cast<u32>(offsetof(asset::Vertex, tangent)),
+                 .buffer_slot = 0},
+                {.semantic_name = "TEXCOORD",
+                 .format = rhi::Format::RG32_FLOAT,
+                 .offset_bytes = static_cast<u32>(offsetof(asset::Vertex, uv0)),
+                 .buffer_slot = 0},
+            },
+            .bindings = {
+                {.set = 0, .binding = 0, .kind = rhi::BindingKind::ConstantBuffer},
+                {.set = 0, .binding = 1, .kind = rhi::BindingKind::ConstantBuffer},
+                {.set = 0, .binding = 2, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
+                {.set = 0, .binding = 3, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
+                {.set = 0, .binding = 4, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
+                {.set = 0, .binding = 5, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
+                {.set = 0, .binding = 6, .kind = rhi::BindingKind::Sampler},
+            },
+            .vertex_stride_bytes = sizeof(asset::Vertex),
+            .color_formats = {
+                rhi::Format::RGBA8_UNORM,
+                rhi::Format::RGBA16_FLOAT,
+                rhi::Format::RGBA8_UNORM,
+                rhi::Format::RG16_FLOAT,
+            },
+            .depth_format = rhi::Format::D32_FLOAT,
+            .depth_test = true,
+            .depth_write = true,
+            .cull_back = false,
+            .debug_name = "pbr_gbuffer_pso",
+            .depth_compare = rhi::CompareOp::LessOrEqual,
+        });
+        if (!p) return fail_init(p.error());
+        impl_->gbuffer_pso = *p;
+    }
+    {
+        auto cp = device.create_compute_pipeline({
+            .compute_shader = impl_->gtao_cs,
+            .bindings = {
+                {.set = 0, .binding = 0, .kind = rhi::BindingKind::ConstantBuffer},
+                {.set = 0, .binding = 1, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
+                {.set = 0, .binding = 2, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
+                {.set = 0, .binding = 3, .kind = rhi::BindingKind::Sampler},
+                {.set = 0, .binding = 4, .is_texture = true, .kind = rhi::BindingKind::TextureUav},
+            },
+            .debug_name = "pbr_gtao_pso",
+        });
+        if (!cp) return fail_init(cp.error());
+        impl_->gtao_pso = *cp;
+    }
+    {
+        auto p = device.create_graphics_pipeline({
+            .vertex_shader = impl_->deferred_vs,
+            .fragment_shader = impl_->deferred_fs,
+            .bindings = {
+                {.set = 0, .binding = 0, .kind = rhi::BindingKind::ConstantBuffer},
+                {.set = 0, .binding = 1, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
+                {.set = 0, .binding = 2, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
+                {.set = 0, .binding = 3, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
+                {.set = 0, .binding = 4, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
+                {.set = 0, .binding = 5, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
+                {.set = 0, .binding = 6, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
+                {.set = 0, .binding = 7, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
+                {.set = 0, .binding = 8, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
+                {.set = 0, .binding = 9, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
+                {.set = 0, .binding = 10, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
+                {.set = 0, .binding = 11, .kind = rhi::BindingKind::StorageBufferSrv},
+                {.set = 0, .binding = 12, .kind = rhi::BindingKind::Sampler},
+                {.set = 0, .binding = 13, .kind = rhi::BindingKind::Sampler},
+                {.set = 0, .binding = 14, .kind = rhi::BindingKind::Sampler},
+            },
+            .color_formats = {rhi::Format::RGBA16_FLOAT},
+            .depth_format = rhi::Format::Unknown,
+            .depth_test = false,
+            .depth_write = false,
+            .cull_back = false,
+            .debug_name = "pbr_deferred_lighting_pso",
+        });
+        if (!p) return fail_init(p.error());
+        impl_->deferred_pso = *p;
+    }
+
+    // 3. Create samplers, fallback textures, and dynamic upload arenas
+    if (auto res = impl_->init_samplers_and_fallbacks(device); !res) {
+        return fail_init(res.error());
+    }
+
+    impl_->initialized = true;
+    return {};
+}
+
+} // namespace yr::render
