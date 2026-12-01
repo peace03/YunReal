@@ -173,11 +173,9 @@ Result<std::string> capture_depth_aov_png(runtime::EngineRuntime& runtime,
     if (auto r = device->upload_buffer(frame_ubo, as_bytes(fc)); !r) return fail(r.error());
 
     std::optional<Error> upload_err;
-    runtime.world().raw().each([&](flecs::entity, const ecs::Transform& tr, const ecs::MeshRenderer& mr) {
+    runtime.world().raw().each([&](flecs::entity e, const ecs::Transform& tr, const ecs::MeshRenderer& mr) {
         if (upload_err.has_value() || !mr.visible) return;
-        const asset::MeshAsset mesh = (mr.mesh == "procedural://cube")
-                                          ? asset::create_procedural_cube(1.0f)
-                                          : asset::create_procedural_uv_sphere(0.55f, 16u, 24u);
+        const asset::MeshAsset mesh = runtime.load_scene_mesh(mr.mesh);
         const auto vb_bytes = std::span<const u8>(
             reinterpret_cast<const u8*>(mesh.vertices.data()),
             mesh.vertices.size() * sizeof(asset::Vertex));
@@ -198,6 +196,9 @@ Result<std::string> capture_depth_aov_png(runtime::EngineRuntime& runtime,
         meshes.push_back(DepthMesh{*vb, *ib, *ubo, static_cast<u32>(mesh.indices.size())});
         DepthMaterialConstants mc{};
         mc.model = make_transform_mat(tr);
+        for (flecs::entity p = e.target(flecs::ChildOf); p.is_valid(); p = p.target(flecs::ChildOf)) {
+            if (p.has<ecs::Transform>()) mc.model = make_transform_mat(p.get<ecs::Transform>()) * mc.model;
+        }
         if (auto r = device->upload_buffer(*vb, vb_bytes); !r) { upload_err = r.error(); return; }
         if (auto r = device->upload_buffer(*ib, ib_bytes); !r) { upload_err = r.error(); return; }
         if (auto r = device->upload_buffer(*ubo, as_bytes(mc)); !r) { upload_err = r.error(); return; }

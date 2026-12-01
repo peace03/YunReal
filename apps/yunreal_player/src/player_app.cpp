@@ -350,6 +350,9 @@ int run_windowed(const PlayerOptions& opts) {
             accumulator -= opts.fixed_dt;
             ++substeps;
         }
+        if (substeps == 8u) {
+            accumulator = 0.0f; // drop backlog instead of growing it forever (spiral of death)
+        }
         if (quit_requested) {
             break;
         }
