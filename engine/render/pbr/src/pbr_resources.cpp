@@ -134,17 +134,23 @@ Result<void> PbrPipeline::Impl::init_samplers_and_fallbacks(rhi::IRhiDevice& dev
         .debug_name = "pbr_shadow_cmp_sampler",
     });
     if (!s_lin_rep) return std::unexpected(s_lin_rep.error());
-    if (!s_lin_clamp) return std::unexpected(s_lin_clamp.error());
-    if (!s_pt_clamp) return std::unexpected(s_pt_clamp.error());
-    if (!s_shadow_cmp) return std::unexpected(s_shadow_cmp.error());
     impl.linear_repeat_sampler = *s_lin_rep;
+    if (!s_lin_clamp) return std::unexpected(s_lin_clamp.error());
     impl.linear_clamp_sampler = *s_lin_clamp;
+    if (!s_pt_clamp) return std::unexpected(s_pt_clamp.error());
     impl.point_clamp_sampler = *s_pt_clamp;
+    if (!s_shadow_cmp) return std::unexpected(s_shadow_cmp.error());
     impl.shadow_cmp_sampler = *s_shadow_cmp;
 
     auto white_tex = create_1x1_rgba8_texture(device, {255, 255, 255, 255}, "pbr_fallback_white");
+    if (!white_tex) return std::unexpected(white_tex.error());
+    impl.fallback_white_tex = *white_tex;
     auto normal_tex = create_1x1_rgba8_texture(device, {128, 128, 255, 255}, "pbr_fallback_normal");
+    if (!normal_tex) return std::unexpected(normal_tex.error());
+    impl.fallback_normal_tex = *normal_tex;
     auto black_tex = create_1x1_rgba8_texture(device, {0, 0, 0, 255}, "pbr_fallback_black");
+    if (!black_tex) return std::unexpected(black_tex.error());
+    impl.fallback_black_tex = *black_tex;
     auto cube_tex = device.create_texture({
         .width = 1,
         .height = 1,
@@ -155,6 +161,8 @@ Result<void> PbrPipeline::Impl::init_samplers_and_fallbacks(rhi::IRhiDevice& dev
         .array_size = 6,
         .is_cubemap = true,
     });
+    if (!cube_tex) return std::unexpected(cube_tex.error());
+    impl.fallback_cube_tex = *cube_tex;
     auto brdf_tex = device.create_texture({
         .width = 1,
         .height = 1,
@@ -162,6 +170,8 @@ Result<void> PbrPipeline::Impl::init_samplers_and_fallbacks(rhi::IRhiDevice& dev
         .render_target = true,
         .debug_name = "pbr_fallback_brdf",
     });
+    if (!brdf_tex) return std::unexpected(brdf_tex.error());
+    impl.fallback_brdf_tex = *brdf_tex;
     auto shadow_tex = device.create_texture({
         .width = 1,
         .height = 1,
@@ -170,17 +180,7 @@ Result<void> PbrPipeline::Impl::init_samplers_and_fallbacks(rhi::IRhiDevice& dev
         .debug_name = "pbr_fallback_shadow_array",
         .array_size = CsmCascadeData::kMaxCascades,
     });
-    if (!white_tex) return std::unexpected(white_tex.error());
-    if (!normal_tex) return std::unexpected(normal_tex.error());
-    if (!black_tex) return std::unexpected(black_tex.error());
-    if (!cube_tex) return std::unexpected(cube_tex.error());
-    if (!brdf_tex) return std::unexpected(brdf_tex.error());
     if (!shadow_tex) return std::unexpected(shadow_tex.error());
-    impl.fallback_white_tex = *white_tex;
-    impl.fallback_normal_tex = *normal_tex;
-    impl.fallback_black_tex = *black_tex;
-    impl.fallback_cube_tex = *cube_tex;
-    impl.fallback_brdf_tex = *brdf_tex;
     impl.fallback_shadow_array_tex = *shadow_tex;
 
     if (auto clear_res = clear_fallback_render_targets(

@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cctype>
 #include <exception>
+#include <fstream>
 #include <system_error>
 #include <unordered_map>
 #include <vector>
@@ -153,8 +154,40 @@ void copy_prefabs_to_world(const ecs::World& source, ecs::World& destination) {
         if (name_sv.starts_with("flecs") || name_sv.starts_with("yr.")) {
             return;
         }
+        flecs::entity tag_scope = source.raw().lookup("::yr::yr_tags");
+        flecs::entity dst_tag_scope;
+        if (tag_scope.is_valid()) {
+            flecs::entity yr_mod = destination.raw().entity("yr");
+            yr_mod.add(flecs::Module);
+            dst_tag_scope = yr_mod.lookup("yr_tags");
+            if (!dst_tag_scope.is_valid()) {
+                dst_tag_scope = destination.raw().entity();
+                dst_tag_scope.child_of(yr_mod);
+                dst_tag_scope.add(flecs::Module);
+                dst_tag_scope.set_name("yr_tags");
+            }
+        }
         flecs::entity dst_prefab = destination.create_prefab(name_sv);
         apply_components(dst_prefab, extract_components(e));
+        if (tag_scope.is_valid() && dst_tag_scope.is_valid()) {
+            e.each([&](flecs::id id) {
+                if (id.is_entity()) {
+                    flecs::entity tag_ent = id.entity();
+                    if (tag_ent.is_valid() && tag_ent.parent() == tag_scope) {
+                        const char* tname = tag_ent.name();
+                        if (tname && tname[0] != '\0') {
+                            flecs::entity dst_tag = dst_tag_scope.lookup(tname);
+                            if (!dst_tag.is_valid()) {
+                                dst_tag = destination.raw().entity();
+                                dst_tag.child_of(dst_tag_scope);
+                                dst_tag.set_name(tname);
+                            }
+                            dst_prefab.add(dst_tag);
+                        }
+                    }
+                }
+            });
+        }
     });
 }
 
@@ -240,9 +273,14 @@ Result<void> SceneManager::patch_scene_atomic(ecs::World& world,
         detail::clear_user_scene_entities(world);
         auto committed = ecs::load_scene_json(world, *patched_json);
         if (!committed) {
-            // Best-effort rollback from the saved snapshot.
+            // Rollback from the saved snapshot and verify recovery
             detail::clear_user_scene_entities(world);
-            (void)ecs::load_scene_json(world, *current_json);
+            auto rb = ecs::load_scene_json(world, *current_json);
+            if (!rb) {
+                return make_error(ErrorCode::Unknown,
+                                  "Atomic scene patch commit and rollback both failed",
+                                  committed.error().message + " | rollback: " + rb.error().message);
+            }
             return std::unexpected(committed.error());
         }
         return {};
@@ -305,10 +343,35 @@ Result<std::vector<SceneReloadEvent>> SceneManager::poll_and_reload(ecs::World& 
                 continue;
             }
 
-            // Scene file reload: validate in staging World first so invalid JSON preserves live World.
+            // Read changed scene file ONCE to eliminate TOCTOU divergence between staging and commit.
+            std::string file_contents;
+            {
+                std::error_code fs_ec;
+                if (std::filesystem::is_directory(fs_path, fs_ec) ||
+                    (!std::filesystem::is_regular_file(fs_path, fs_ec) && !fs_ec)) {
+                    events.push_back(SceneReloadEvent{
+                        .path = path_utf8,
+                        .succeeded = false,
+                        .error_message = "Scene path is not a regular file: " + path_utf8,
+                    });
+                    continue;
+                }
+                std::ifstream file(fs_path, std::ios::in | std::ios::binary);
+                if (!file.is_open()) {
+                    events.push_back(SceneReloadEvent{
+                        .path = path_utf8,
+                        .succeeded = false,
+                        .error_message = "Failed to open scene file: " + path_utf8,
+                    });
+                    continue;
+                }
+                file_contents.assign((std::istreambuf_iterator<char>(file)),
+                                     std::istreambuf_iterator<char>());
+            }
+
             ecs::World staging_world;
             detail::copy_prefabs_to_world(world, staging_world);
-            auto staged = ecs::load_scene_file(staging_world, fs_path);
+            auto staged = ecs::load_scene_json(staging_world, file_contents);
             if (!staged) {
                 events.push_back(SceneReloadEvent{
                     .path = path_utf8,
@@ -320,7 +383,7 @@ Result<std::vector<SceneReloadEvent>> SceneManager::poll_and_reload(ecs::World& 
 
             auto backup_json = ecs::save_scene_json(world);
             detail::clear_user_scene_entities(world);
-            auto committed = ecs::load_scene_file(world, fs_path);
+            auto committed = ecs::load_scene_json(world, file_contents);
             if (!committed) {
                 if (backup_json) {
                     detail::clear_user_scene_entities(world);

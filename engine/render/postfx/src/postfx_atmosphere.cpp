@@ -73,16 +73,16 @@ Result<void> run_sky_pass(rhi::IRhiDevice& device,
         .height = impl.height,
     };
 
-    auto ubo_off = upload_ubo_struct(device, impl, constants);
-    if (!ubo_off) {
-        return std::unexpected(ubo_off.error());
+    auto ubo = upload_ubo_struct(device, impl, constants);
+    if (!ubo) {
+        return std::unexpected(ubo.error());
     }
 
     const rhi::TextureHandle depth_tex =
         inputs.depth.is_valid() ? inputs.depth : impl.fallback_depth;
 
     cmd_list.set_compute_pipeline(impl.sky_pipe);
-    cmd_list.set_uniform_buffer(0, 0, impl.ubo_ring, *ubo_off, PostFxState::kUboSlotStride);
+    cmd_list.set_uniform_buffer(0, 0, ubo->buffer, ubo->offset_bytes, PostFxState::kUboSlotStride);
     cmd_list.set_texture(0, 1, inputs.hdr_lit);
     cmd_list.set_texture(0, 2, depth_tex);
     cmd_list.set_storage_texture(0, 3, impl.hdr_work);
@@ -124,9 +124,9 @@ Result<void> run_volumetric_fog_pass(rhi::IRhiDevice& device,
         .time_seconds = settings.time_seconds,
     };
 
-    auto ubo_off = upload_ubo_struct(device, impl, constants);
-    if (!ubo_off) {
-        return std::unexpected(ubo_off.error());
+    auto ubo = upload_ubo_struct(device, impl, constants);
+    if (!ubo) {
+        return std::unexpected(ubo.error());
     }
 
     const rhi::TextureHandle shadow_tex =
@@ -134,11 +134,11 @@ Result<void> run_volumetric_fog_pass(rhi::IRhiDevice& device,
     const rhi::TextureHandle depth_tex =
         inputs.depth.is_valid() ? inputs.depth : impl.fallback_depth;
 
-    // 1. Inject scattering & extinction into 3D froxel grid.
+    // 1. Inject scattering & extinction into 3D froxel grid (Nearest sampler for D32_FLOAT safety).
     cmd_list.set_compute_pipeline(impl.fog_inject_pipe);
-    cmd_list.set_uniform_buffer(0, 0, impl.ubo_ring, *ubo_off, PostFxState::kUboSlotStride);
+    cmd_list.set_uniform_buffer(0, 0, ubo->buffer, ubo->offset_bytes, PostFxState::kUboSlotStride);
     cmd_list.set_texture(0, 1, shadow_tex);
-    cmd_list.set_sampler(0, 2, impl.linear_clamp_sampler);
+    cmd_list.set_sampler(0, 2, impl.nearest_clamp_sampler);
     cmd_list.set_storage_texture(0, 3, impl.froxel_scatter);
     cmd_list.dispatch(div_ceil(PostFxState::kFroxelWidth, 8u),
                       div_ceil(PostFxState::kFroxelHeight, 8u),
@@ -147,7 +147,7 @@ Result<void> run_volumetric_fog_pass(rhi::IRhiDevice& device,
 
     // 2. Front-to-back Beer-Lambert integration along Z froxel slices.
     cmd_list.set_compute_pipeline(impl.fog_integrate_pipe);
-    cmd_list.set_uniform_buffer(0, 0, impl.ubo_ring, *ubo_off, PostFxState::kUboSlotStride);
+    cmd_list.set_uniform_buffer(0, 0, ubo->buffer, ubo->offset_bytes, PostFxState::kUboSlotStride);
     cmd_list.set_texture(0, 1, impl.froxel_scatter);
     cmd_list.set_storage_texture(0, 2, impl.froxel_integrated);
     cmd_list.dispatch(div_ceil(PostFxState::kFroxelWidth, 8u),
@@ -157,7 +157,7 @@ Result<void> run_volumetric_fog_pass(rhi::IRhiDevice& device,
 
     // 3. Trilinearly sample integrated froxel volume and composite onto HDR buffer.
     cmd_list.set_compute_pipeline(impl.fog_apply_pipe);
-    cmd_list.set_uniform_buffer(0, 0, impl.ubo_ring, *ubo_off, PostFxState::kUboSlotStride);
+    cmd_list.set_uniform_buffer(0, 0, ubo->buffer, ubo->offset_bytes, PostFxState::kUboSlotStride);
     cmd_list.set_texture(0, 1, inputs.hdr_lit);
     cmd_list.set_texture(0, 2, depth_tex);
     cmd_list.set_texture(0, 3, impl.froxel_integrated);

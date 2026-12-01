@@ -73,6 +73,8 @@ struct InternalComputePipeline {
     ComputePipelineDesc desc;
 };
 
+class RhiCommandListVk;
+
 class RhiDeviceVk final : public IRhiDevice {
 public:
     explicit RhiDeviceVk(RhiDeviceDesc desc);
@@ -125,6 +127,10 @@ public:
 
     [[nodiscard]] u32 validation_error_count() const noexcept override {
         return validation_error_count_.load(std::memory_order_relaxed);
+    }
+
+    [[nodiscard]] u64 completed_submission_count() const noexcept override {
+        return completed_submission_count_.load(std::memory_order_relaxed);
     }
 
     void wait_idle() override;
@@ -204,6 +210,8 @@ private:
         RhiDeviceVk& device_;
     };
 
+    [[nodiscard]] Result<void> submit_command_list(RhiCommandListVk& cmd_list,
+                                                     bool internal_upload);
     [[nodiscard]] bool wait_idle_checked();
     [[nodiscard]] Result<void> create_swapchain_resources();
     void destroy_swapchain_resources();
@@ -212,6 +220,7 @@ private:
     DeviceCapabilities caps_{};
     u64 min_ubo_offset_alignment_ = 256;
     std::atomic<u32> validation_error_count_{0};
+    std::atomic<u64> completed_submission_count_{0};
 
     vkb::Instance vkb_instance_{};
     VkPhysicalDevice vk_physical_device_ = VK_NULL_HANDLE;

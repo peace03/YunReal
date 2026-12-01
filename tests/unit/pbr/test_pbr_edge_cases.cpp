@@ -151,3 +151,69 @@ TEST_CASE("PbrPipeline validates CSM shadows, motion vectors, RGBA16F GTAO, and 
 
     REQUIRE(device.validation_error_count() == 0);
 }
+
+TEST_CASE("PbrPipeline handles >2MiB paged UBO growth in one submission and small far_plane CSM",
+          "[pbr][arena][csm]") {
+    auto dev_ret = yr::rhi::create_rhi_device({
+        .backend = yr::rhi::BackendKind::Vulkan,
+        .headless = true,
+        .enable_validation = true,
+        .enable_gpu_timestamps = true,
+    });
+    if (!dev_ret) {
+        SKIP("No headless Vulkan device available: " << dev_ret.error().message);
+    }
+    auto& device = *dev_ret.value();
+
+    constexpr yr::u32 kWidth = 32;
+    constexpr yr::u32 kHeight = 32;
+
+    yr::render::PbrPipeline pbr;
+    REQUIRE(pbr.initialize(device, {.shadow_map_resolution = 128, .ibl_env_size = 32}).has_value());
+
+    const auto cube_mesh = yr::asset::create_procedural_cube(1.0f);
+    auto cube_gpu = yr::pbr_test::upload_mesh(device, cube_mesh);
+    auto bundle = yr::pbr_test::GbufferTargetBundle::create(device, kWidth, kHeight);
+
+    auto camera = yr::pbr_test::make_test_camera(kWidth, kHeight);
+    camera.far_plane = 50.0f; // Triggers CSM split synthesis / clamp with default > 50 splits
+
+    const yr::render::PbrLightData lights{
+        .sun = {.intensity_lux = 80000.0f, .cast_shadows = true},
+        .sun_direction = {0.4f, -0.8f, 0.3f},
+    };
+
+    // 2200 draw items x (4 CSM cascades + 1 G-Buffer pass) = 11000 UBO slices (~2.7 MiB > 2 MiB)
+    std::vector<yr::render::PbrDrawItem> draws;
+    draws.resize(2200u,
+                 yr::render::PbrDrawItem{
+                     .vertex_buffer = cube_gpu.vb,
+                     .index_buffer = cube_gpu.ib,
+                     .index_count = cube_gpu.index_count,
+                 });
+
+    auto cmd_ret = device.create_command_list();
+    REQUIRE(cmd_ret.has_value());
+    auto& cmd = **cmd_ret;
+
+    yr::render::CsmCascadeData csm{};
+    cmd.begin();
+    REQUIRE(pbr.render_shadow_cascades(device, cmd, camera, lights, draws, csm).has_value());
+    REQUIRE(pbr.render_gbuffer(device, cmd, camera, draws, bundle.targets).has_value());
+    cmd.end();
+    REQUIRE(device.submit(cmd).has_value());
+    device.wait_idle();
+
+    for (yr::u32 c = 0; c < csm.cascade_count; ++c) {
+        REQUIRE(csm.split_depths[c] <= camera.far_plane + 1e-4f);
+        if (c > 0u) {
+            REQUIRE(csm.split_depths[c] > csm.split_depths[c - 1u]);
+        }
+    }
+
+    cube_gpu.destroy(device);
+    bundle.destroy(device);
+    pbr.destroy(device);
+    device.wait_idle();
+    REQUIRE(device.validation_error_count() == 0);
+}

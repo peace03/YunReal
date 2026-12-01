@@ -13,28 +13,34 @@ void World::register_core_components() {
     world_.component<Transform>("yr.Transform")
         .member<float>("position", 3)
         .member<float>("rotation_euler_deg", 3)
-        .member<float>("scale", 3);
+        .member<float>("scale", 3)
+        .add(flecs::OnInstantiate, flecs::Inherit);
 
     world_.component<Camera>("yr.Camera")
         .member<float>("fov_deg")
         .member<float>("near_plane")
         .member<float>("far_plane")
-        .member<bool>("primary");
+        .member<bool>("primary")
+        .add(flecs::OnInstantiate, flecs::Inherit);
 
     world_.component<DirectionalLight>("yr.DirectionalLight")
         .member<float>("color", 3)
         .member<float>("intensity_lux")
-        .member<bool>("cast_shadows");
+        .member<bool>("cast_shadows")
+        .add(flecs::OnInstantiate, flecs::Inherit);
 
     world_.component<PointLight>("yr.PointLight")
         .member<float>("color", 3)
         .member<float>("intensity_lumens")
-        .member<float>("radius");
+        .member<float>("radius")
+        .add(flecs::OnInstantiate, flecs::Inherit);
 
     // std::string members registered as opaque components in Flecs
     world_.component<Name>("yr.Name");
-    world_.component<MeshRenderer>("yr.MeshRenderer");
-    world_.component<ScriptComponent>("yr.ScriptComponent");
+    world_.component<MeshRenderer>("yr.MeshRenderer")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<ScriptComponent>("yr.ScriptComponent")
+        .add(flecs::OnInstantiate, flecs::Inherit);
 
     world_.component<SkyAtmosphere>("yr.SkyAtmosphere")
         .member<float>("sun_intensity")
@@ -43,7 +49,8 @@ void World::register_core_components() {
         .member<float>("mie_anisotropy")
         .member<float>("planet_radius_km")
         .member<float>("atmosphere_height_km")
-        .member<float>("ozone_density");
+        .member<float>("ozone_density")
+        .add(flecs::OnInstantiate, flecs::Inherit);
 
     world_.component<PostProcessVolume>("yr.PostProcessVolume")
         .member<bool>("bloom_enabled")
@@ -55,7 +62,8 @@ void World::register_core_components() {
         .member<float>("fog_density")
         .member<float>("fog_anisotropy")
         .member<float>("gtao_radius")
-        .member<float>("gtao_intensity");
+        .member<float>("gtao_intensity")
+        .add(flecs::OnInstantiate, flecs::Inherit);
 }
 
 flecs::entity World::create_entity(std::string_view name, flecs::entity parent) {

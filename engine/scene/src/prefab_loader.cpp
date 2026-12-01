@@ -226,12 +226,27 @@ namespace {
 void apply_tags(ecs::World& world,
                 flecs::entity entity,
                 const std::optional<std::vector<std::string>>& tags) {
-    if (!tags.has_value()) {
+    if (!tags.has_value() || tags->empty()) {
         return;
+    }
+    flecs::entity yr_mod = world.raw().entity("yr");
+    yr_mod.add(flecs::Module);
+    flecs::entity tag_scope = yr_mod.lookup("yr_tags");
+    if (!tag_scope.is_valid()) {
+        tag_scope = world.raw().entity();
+        tag_scope.child_of(yr_mod);
+        tag_scope.add(flecs::Module);
+        tag_scope.set_name("yr_tags");
     }
     for (const auto& tag : *tags) {
         if (!tag.empty()) {
-            entity.add(world.raw().entity(tag.c_str()));
+            flecs::entity tag_ent = tag_scope.lookup(tag.c_str());
+            if (!tag_ent.is_valid()) {
+                tag_ent = world.raw().entity();
+                tag_ent.child_of(tag_scope);
+                tag_ent.set_name(tag.c_str());
+            }
+            entity.add(tag_ent);
         }
     }
 }
@@ -309,6 +324,14 @@ Result<flecs::entity> instantiate_prefab_document(
         if (auto val = validate_child_hierarchy(prefab); !val) {
             return std::unexpected(val.error());
         }
+        if (!instance_name.empty()) {
+            const std::string inst_str(instance_name);
+            const flecs::entity existing = world.raw().lookup(inst_str.c_str());
+            if (existing.is_valid() && detail::is_user_scene_entity(existing)) {
+                return make_error(ErrorCode::AlreadyExists,
+                                  "Instance entity already exists: " + inst_str);
+            }
+        }
 
         const std::string prefab_entity_name =
             resolve_prefab_entity_name(world, prefab, instance_name);
@@ -320,6 +343,10 @@ Result<flecs::entity> instantiate_prefab_document(
         apply_tags(world, prefab_entity, prefab.root.tags);
 
         flecs::entity instance = world.instantiate_prefab(prefab_entity, instance_name);
+        if (instance_name.empty()) {
+            const std::string auto_name = "inst_" + std::to_string(instance.id());
+            instance.set_name(auto_name.c_str());
+        }
 
         const std::string display_name = !instance_name.empty()
                                              ? std::string(instance_name)

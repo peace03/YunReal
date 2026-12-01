@@ -7,10 +7,10 @@
       "name": "shadow_cascades",
       "kind": "texture_2d_array",
       "format": "D32_FLOAT",
-      "fixed_width": 2048,
-      "fixed_height": 2048,
+      "fixed_width": 1024,
+      "fixed_height": 1024,
       "array_size": 4,
-      "transient": true,
+      "transient": false,
       "render_target": true,
       "uav": false
     },
@@ -42,15 +42,7 @@
       "aov": "roughness_metallic"
     },
     {
-      "name": "gbuffer_emissive",
-      "kind": "texture_2d",
-      "format": "R11G11B10_FLOAT",
-      "scale": 1.0,
-      "transient": true,
-      "render_target": true
-    },
-    {
-      "name": "velocity",
+      "name": "gbuffer_velocity",
       "kind": "texture_2d",
       "format": "RG16_FLOAT",
       "scale": 1.0,
@@ -68,7 +60,7 @@
       "aov": "depth"
     },
     {
-      "name": "gtao_ao",
+      "name": "gtao",
       "kind": "texture_2d",
       "format": "R16_FLOAT",
       "scale": 1.0,
@@ -87,26 +79,6 @@
       "aov": "hdr_lit"
     },
     {
-      "name": "volumetric_froxels",
-      "kind": "texture_3d",
-      "format": "RGBA16_FLOAT",
-      "fixed_width": 160,
-      "fixed_height": 90,
-      "depth": 64,
-      "transient": true,
-      "render_target": false,
-      "uav": true
-    },
-    {
-      "name": "hdr_fogged",
-      "kind": "texture_2d",
-      "format": "RGBA16_FLOAT",
-      "scale": 1.0,
-      "transient": true,
-      "render_target": false,
-      "uav": true
-    },
-    {
       "name": "taa_output",
       "kind": "texture_2d",
       "format": "RGBA16_FLOAT",
@@ -116,27 +88,9 @@
       "uav": true
     },
     {
-      "name": "bloom_half",
-      "kind": "texture_2d",
-      "format": "R11G11B10_FLOAT",
-      "scale": 0.5,
-      "transient": true,
-      "render_target": false,
-      "uav": true
-    },
-    {
-      "name": "bloom_quarter",
-      "kind": "texture_2d",
-      "format": "R11G11B10_FLOAT",
-      "scale": 0.25,
-      "transient": true,
-      "render_target": false,
-      "uav": true
-    },
-    {
       "name": "bloom_result",
       "kind": "texture_2d",
-      "format": "R11G11B10_FLOAT",
+      "format": "RGBA16_FLOAT",
       "scale": 0.5,
       "transient": true,
       "render_target": false,
@@ -149,12 +103,13 @@
       "scale": 1.0,
       "transient": false,
       "render_target": true,
+      "uav": true,
       "aov": "lit"
     }
   ],
   "passes": [
     {
-      "name": "csm_shadows",
+      "name": "shadow_cascades",
       "type": "graphics",
       "shader": "shaders/pbr/shadow_csm.slang",
       "enabled": true,
@@ -173,8 +128,7 @@
         "gbuffer_albedo",
         "gbuffer_normal",
         "gbuffer_roughness_metallic",
-        "gbuffer_emissive",
-        "velocity",
+        "gbuffer_velocity",
         "depth"
       ]
     },
@@ -188,7 +142,7 @@
         "gbuffer_normal"
       ],
       "writes": [
-        "gtao_ao"
+        "gtao"
       ]
     },
     {
@@ -200,9 +154,8 @@
         "gbuffer_albedo",
         "gbuffer_normal",
         "gbuffer_roughness_metallic",
-        "gbuffer_emissive",
         "depth",
-        "gtao_ao",
+        "gtao",
         "shadow_cascades"
       ],
       "writes": [
@@ -211,7 +164,7 @@
     },
     {
       "name": "sky_atmosphere",
-      "type": "graphics",
+      "type": "compute",
       "shader": "shaders/postfx/sky_atmosphere.slang",
       "enabled": true,
       "reads": [
@@ -223,29 +176,17 @@
       ]
     },
     {
-      "name": "volumetric_fog_froxel",
+      "name": "volumetric_fog",
       "type": "compute",
       "shader": "shaders/postfx/volumetric_fog_inject.slang",
       "enabled": true,
       "reads": [
-        "shadow_cascades"
-      ],
-      "writes": [
-        "volumetric_froxels"
-      ]
-    },
-    {
-      "name": "volumetric_fog_apply",
-      "type": "compute",
-      "shader": "shaders/postfx/volumetric_fog_apply.slang",
-      "enabled": true,
-      "reads": [
         "depth",
-        "hdr_lit",
-        "volumetric_froxels"
+        "shadow_cascades",
+        "hdr_lit"
       ],
       "writes": [
-        "hdr_fogged"
+        "hdr_lit"
       ]
     },
     {
@@ -254,8 +195,8 @@
       "shader": "shaders/postfx/taa.slang",
       "enabled": true,
       "reads": [
-        "hdr_fogged",
-        "velocity",
+        "hdr_lit",
+        "gbuffer_velocity",
         "depth"
       ],
       "writes": [
@@ -263,36 +204,13 @@
       ]
     },
     {
-      "name": "bloom_prefilter",
+      "name": "bloom",
       "type": "compute",
       "shader": "shaders/postfx/bloom.slang",
       "enabled": true,
       "reads": [
+        "hdr_lit",
         "taa_output"
-      ],
-      "writes": [
-        "bloom_half"
-      ]
-    },
-    {
-      "name": "bloom_downsample",
-      "type": "compute",
-      "shader": "shaders/postfx/bloom.slang",
-      "enabled": true,
-      "reads": [
-        "bloom_half"
-      ],
-      "writes": [
-        "bloom_quarter"
-      ]
-    },
-    {
-      "name": "bloom_upsample",
-      "type": "compute",
-      "shader": "shaders/postfx/bloom.slang",
-      "enabled": true,
-      "reads": [
-        "bloom_quarter"
       ],
       "writes": [
         "bloom_result"
@@ -300,10 +218,11 @@
     },
     {
       "name": "tonemap_agx",
-      "type": "graphics",
+      "type": "compute",
       "shader": "shaders/postfx/tonemap_agx.slang",
       "enabled": true,
       "reads": [
+        "hdr_lit",
         "taa_output",
         "bloom_result"
       ],

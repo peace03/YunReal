@@ -62,16 +62,16 @@ Result<void> run_taa_pass(rhi::IRhiDevice& device,
         .jitter_y = inputs.camera.jitter[1],
     };
 
-    auto ubo_off = upload_ubo_struct(device, impl, constants);
-    if (!ubo_off) {
-        return std::unexpected(ubo_off.error());
+    auto ubo = upload_ubo_struct(device, impl, constants);
+    if (!ubo) {
+        return std::unexpected(ubo.error());
     }
 
     const rhi::TextureHandle vel_tex =
         inputs.velocity.is_valid() ? inputs.velocity : impl.fallback_velocity;
 
     cmd_list.set_compute_pipeline(impl.taa_pipe);
-    cmd_list.set_uniform_buffer(0, 0, impl.ubo_ring, *ubo_off, PostFxState::kUboSlotStride);
+    cmd_list.set_uniform_buffer(0, 0, ubo->buffer, ubo->offset_bytes, PostFxState::kUboSlotStride);
     cmd_list.set_texture(0, 1, inputs.hdr_lit);
     cmd_list.set_texture(0, 2, impl.taa_history[read_idx]);
     cmd_list.set_texture(0, 3, vel_tex);
@@ -116,13 +116,13 @@ Result<void> run_bloom_pass(rhi::IRhiDevice& device,
             .knee = knee,
             .filter_radius = 1.0f,
         };
-        auto ubo_off = upload_ubo_struct(device, impl, constants);
-        if (!ubo_off) {
-            return std::unexpected(ubo_off.error());
+        auto ubo = upload_ubo_struct(device, impl, constants);
+        if (!ubo) {
+            return std::unexpected(ubo.error());
         }
 
         cmd_list.set_compute_pipeline(impl.bloom_prefilter_pipe);
-        cmd_list.set_uniform_buffer(0, 0, impl.ubo_ring, *ubo_off, PostFxState::kUboSlotStride);
+        cmd_list.set_uniform_buffer(0, 0, ubo->buffer, ubo->offset_bytes, PostFxState::kUboSlotStride);
         cmd_list.set_texture(0, 1, src_hdr);
         cmd_list.set_sampler(0, 2, impl.linear_clamp_sampler);
         cmd_list.set_storage_texture(0, 3, impl.bloom_down_mips[0]);
@@ -142,13 +142,13 @@ Result<void> run_bloom_pass(rhi::IRhiDevice& device,
             .knee = knee,
             .filter_radius = 1.0f,
         };
-        auto ubo_off = upload_ubo_struct(device, impl, constants);
-        if (!ubo_off) {
-            return std::unexpected(ubo_off.error());
+        auto ubo = upload_ubo_struct(device, impl, constants);
+        if (!ubo) {
+            return std::unexpected(ubo.error());
         }
 
         cmd_list.set_compute_pipeline(impl.bloom_downsample_pipe);
-        cmd_list.set_uniform_buffer(0, 0, impl.ubo_ring, *ubo_off, PostFxState::kUboSlotStride);
+        cmd_list.set_uniform_buffer(0, 0, ubo->buffer, ubo->offset_bytes, PostFxState::kUboSlotStride);
         cmd_list.set_texture(0, 1, impl.bloom_down_mips[mip - 1u]);
         cmd_list.set_sampler(0, 2, impl.linear_clamp_sampler);
         cmd_list.set_storage_texture(0, 3, impl.bloom_down_mips[mip]);
@@ -174,13 +174,13 @@ Result<void> run_bloom_pass(rhi::IRhiDevice& device,
             .knee = knee,
             .filter_radius = 1.0f,
         };
-        auto ubo_off = upload_ubo_struct(device, impl, constants);
-        if (!ubo_off) {
-            return std::unexpected(ubo_off.error());
+        auto ubo = upload_ubo_struct(device, impl, constants);
+        if (!ubo) {
+            return std::unexpected(ubo.error());
         }
 
         cmd_list.set_compute_pipeline(impl.bloom_upsample_pipe);
-        cmd_list.set_uniform_buffer(0, 0, impl.ubo_ring, *ubo_off, PostFxState::kUboSlotStride);
+        cmd_list.set_uniform_buffer(0, 0, ubo->buffer, ubo->offset_bytes, PostFxState::kUboSlotStride);
         cmd_list.set_texture(0, 1, lower_src);
         cmd_list.set_sampler(0, 2, impl.linear_clamp_sampler);
         cmd_list.set_storage_texture(0, 3, impl.bloom_up_mips[dst_mip]);
@@ -212,20 +212,22 @@ Result<void> run_tonemap_agx_pass(rhi::IRhiDevice& device,
     const rhi::TextureHandle bloom_tex =
         use_bloom ? impl.bloom_up_mips[0] : impl.fallback_black_hdr;
 
+    const f32 safe_ev =
+        std::isfinite(settings.volume.exposure_ev) ? std::clamp(settings.volume.exposure_ev, -20.0f, 20.0f) : 0.0f;
     const TonemapConstants constants{
         .width = impl.width,
         .height = impl.height,
-        .exposure_scale = std::exp2(settings.volume.exposure_ev),
+        .exposure_scale = std::exp2(safe_ev),
         .bloom_intensity = use_bloom ? std::max(settings.volume.bloom_intensity, 0.0f) : 0.0f,
     };
 
-    auto ubo_off = upload_ubo_struct(device, impl, constants);
-    if (!ubo_off) {
-        return std::unexpected(ubo_off.error());
+    auto ubo = upload_ubo_struct(device, impl, constants);
+    if (!ubo) {
+        return std::unexpected(ubo.error());
     }
 
     cmd_list.set_compute_pipeline(impl.tonemap_pipe);
-    cmd_list.set_uniform_buffer(0, 0, impl.ubo_ring, *ubo_off, PostFxState::kUboSlotStride);
+    cmd_list.set_uniform_buffer(0, 0, ubo->buffer, ubo->offset_bytes, PostFxState::kUboSlotStride);
     cmd_list.set_texture(0, 1, src_hdr);
     cmd_list.set_texture(0, 2, bloom_tex);
     cmd_list.set_sampler(0, 3, impl.linear_clamp_sampler);

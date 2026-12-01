@@ -6,6 +6,7 @@
 #include <nvrhi/nvrhi.h>
 
 #include <array>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -75,6 +76,10 @@ public:
         pass_timings_.clear();
     }
 
+    void record_write_buffer(nvrhi::IBuffer* buffer, std::vector<u8> data, u64 offset_bytes);
+    void record_write_texture(nvrhi::ITexture* texture, std::vector<u8> data, size_t row_pitch);
+    void encode_to_nvrhi();
+
     void resolve_timer_queries();
 
 private:
@@ -136,6 +141,7 @@ private:
 
     std::vector<PendingTiming> pending_timings_;
     std::vector<GpuPassTiming> pass_timings_;
+    std::vector<std::function<void(nvrhi::ICommandList&)>> recorded_ops_;
 };
 
 } // namespace yr::rhi

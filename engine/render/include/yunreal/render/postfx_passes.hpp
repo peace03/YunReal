@@ -4,6 +4,7 @@
 #include "yunreal/core/types.hpp"
 #include "yunreal/ecs/components.hpp"
 #include "yunreal/render/pbr_passes.hpp"
+#include "yunreal/render/render_graph.hpp"
 #include "yunreal/rhi/rhi_device.hpp"
 
 #include <array>
@@ -66,6 +67,9 @@ public:
                                            rhi::IRhiCommandList& cmd_list,
                                            const PostFxSettings& settings,
                                            const PostFxInputs& inputs);
+    [[nodiscard]] Result<void> register_with_rdg(RenderGraph& graph,
+                                                 const PostFxSettings& settings,
+                                                 const PbrCameraData& camera);
 
     [[nodiscard]] rhi::TextureHandle taa_output() const noexcept;
     [[nodiscard]] rhi::TextureHandle bloom_output() const noexcept;

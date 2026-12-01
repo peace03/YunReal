@@ -73,8 +73,8 @@ Result<void> validate_resource_desc(const RdgResourceDesc& desc, ErrorCode error
     if (desc.format.empty()) {
         return make_error(error_code, "RDG resource format cannot be empty.", desc.name);
     }
-    if (!std::isfinite(desc.scale) || desc.scale <= 0.0f) {
-        return make_error(error_code, "RDG resource scale must be a finite positive number.",
+    if (!std::isfinite(desc.scale) || desc.scale <= 0.0f || desc.scale > 64.0f) {
+        return make_error(error_code, "RDG resource scale must be a finite number in (0, 64].",
                           desc.name);
     }
     if (desc.fixed_width.has_value() && *desc.fixed_width == 0) {

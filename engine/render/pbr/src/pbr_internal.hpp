@@ -130,12 +130,23 @@ public:
 
     void destroy(rhi::IRhiDevice& device);
 
-    [[nodiscard]] rhi::BufferHandle handle() const noexcept { return buffer_; }
+    [[nodiscard]] rhi::BufferHandle handle() const noexcept {
+        return pages_.empty() ? rhi::BufferHandle{} : pages_.front().buffer;
+    }
 
 private:
-    rhi::BufferHandle buffer_{};
-    u64 capacity_ = 0;
-    u64 cursor_ = 0;
+    struct Page {
+        rhi::BufferHandle buffer{};
+        u64 capacity = 0;
+        u64 cursor = 0;
+        u64 used_epoch = 0;
+    };
+
+    std::vector<Page> pages_;
+    u64 default_page_capacity_ = kUniformRingCapacity;
+    bool uniform_buffer_ = true;
+    bool storage_buffer_ = false;
+    std::string debug_name_;
 };
 
 template <typename T>

@@ -30,15 +30,57 @@ void safe_destroy_pipe(rhi::IRhiDevice& device, rhi::ComputePipelineHandle& h) {
 
 } // namespace
 
-Result<u64> upload_ubo_slot(rhi::IRhiDevice& device,
-                            PostFxState& impl,
-                            std::span<const u8> bytes) {
-    const u64 offset = static_cast<u64>(impl.ubo_slot) * PostFxState::kUboSlotStride;
-    impl.ubo_slot = (impl.ubo_slot + 1u) % PostFxState::kUboSlotCount;
-    if (auto r = device.upload_buffer(impl.ubo_ring, bytes, offset); !r) {
+Result<PostFxState::UboSlice> upload_ubo_slot(rhi::IRhiDevice& device,
+                                              PostFxState& impl,
+                                              std::span<const u8> bytes) {
+    constexpr u64 stride = PostFxState::kUboSlotStride;
+    constexpr u64 default_cap = stride * PostFxState::kUboPageSlots;
+    const u64 epoch = device.completed_submission_count();
+
+    PostFxState::UboPage* page = nullptr;
+    for (auto& p : impl.ubo_pages) {
+        if (p.used_epoch == epoch && p.cursor + stride <= p.capacity) {
+            page = &p;
+            break;
+        }
+    }
+    if (!page) {
+        for (auto& p : impl.ubo_pages) {
+            if (p.used_epoch < epoch && stride <= p.capacity) {
+                p.cursor = 0;
+                p.used_epoch = epoch;
+                page = &p;
+                break;
+            }
+        }
+    }
+    if (!page) {
+        auto ubo = device.create_buffer({
+            .size_bytes = default_cap,
+            .uniform_buffer = true,
+            .debug_name = "PostFxUboPage_" + std::to_string(impl.ubo_pages.size()),
+        });
+        if (!ubo) {
+            return std::unexpected(ubo.error());
+        }
+        impl.ubo_pages.push_back(PostFxState::UboPage{
+            .buffer = *ubo,
+            .capacity = default_cap,
+            .cursor = 0,
+            .used_epoch = epoch,
+        });
+        page = &impl.ubo_pages.back();
+    }
+
+    const u64 offset = page->cursor;
+    if (auto r = device.upload_buffer(page->buffer, bytes, offset); !r) {
         return std::unexpected(r.error());
     }
-    return offset;
+    page->cursor += stride;
+    return PostFxState::UboSlice{
+        .buffer = page->buffer,
+        .offset_bytes = offset,
+    };
 }
 
 Result<void> create_persistent_resources(rhi::IRhiDevice& device, PostFxState& impl) {
@@ -56,35 +98,60 @@ Result<void> create_persistent_resources(rhi::IRhiDevice& device, PostFxState& i
     }
     impl.linear_clamp_sampler = *sampler;
 
+    auto nearest_sampler = device.create_sampler({
+        .min_filter = rhi::FilterMode::Nearest,
+        .mag_filter = rhi::FilterMode::Nearest,
+        .mip_filter = rhi::FilterMode::Nearest,
+        .address_u = rhi::AddressMode::ClampToEdge,
+        .address_v = rhi::AddressMode::ClampToEdge,
+        .address_w = rhi::AddressMode::ClampToEdge,
+        .debug_name = "PostFxNearestClampSampler",
+    });
+    if (!nearest_sampler) {
+        return std::unexpected(nearest_sampler.error());
+    }
+    impl.nearest_clamp_sampler = *nearest_sampler;
+
+    constexpr u64 page_cap =
+        static_cast<u64>(PostFxState::kUboSlotStride) * PostFxState::kUboPageSlots;
     auto ubo = device.create_buffer({
-        .size_bytes = static_cast<u64>(PostFxState::kUboSlotStride) * PostFxState::kUboSlotCount,
+        .size_bytes = page_cap,
         .uniform_buffer = true,
-        .debug_name = "PostFxUboRing",
+        .debug_name = "PostFxUboPage_0",
     });
     if (!ubo) {
         return std::unexpected(ubo.error());
     }
-    impl.ubo_ring = *ubo;
+    impl.ubo_pages.push_back(PostFxState::UboPage{
+        .buffer = *ubo,
+        .capacity = page_cap,
+        .cursor = 0,
+        .used_epoch = device.completed_submission_count(),
+    });
 
     auto depth_fb = device.create_texture({
         .width = 1, .height = 1, .format = rhi::Format::R32_FLOAT, .debug_name = "PostFxFallbackDepth",
     });
+    if (!depth_fb) return std::unexpected(depth_fb.error());
+    impl.fallback_depth = *depth_fb;
+
     auto vel_fb = device.create_texture({
         .width = 1, .height = 1, .format = rhi::Format::RG16_FLOAT, .debug_name = "PostFxFallbackVelocity",
     });
+    if (!vel_fb) return std::unexpected(vel_fb.error());
+    impl.fallback_velocity = *vel_fb;
+
     auto shadow_fb = device.create_texture({
         .width = 1, .height = 1, .format = rhi::Format::R32_FLOAT,
         .render_target = true, .debug_name = "PostFxFallbackShadowArray", .array_size = 4,
     });
+    if (!shadow_fb) return std::unexpected(shadow_fb.error());
+    impl.fallback_shadow_array = *shadow_fb;
+
     auto black_fb = device.create_texture({
         .width = 1, .height = 1, .format = rhi::Format::RGBA16_FLOAT, .debug_name = "PostFxFallbackBlackHdr",
     });
-    if (!depth_fb || !vel_fb || !shadow_fb || !black_fb) {
-        return make_error(ErrorCode::RhiError, "Failed to create PostFx fallback textures.");
-    }
-    impl.fallback_depth = *depth_fb;
-    impl.fallback_velocity = *vel_fb;
-    impl.fallback_shadow_array = *shadow_fb;
+    if (!black_fb) return std::unexpected(black_fb.error());
     impl.fallback_black_hdr = *black_fb;
 
     const f32 far_depth = 1.0f;
@@ -132,16 +199,19 @@ Result<void> create_persistent_resources(rhi::IRhiDevice& device, PostFxState& i
         .depth = PostFxState::kFroxelDepth,
         .format = rhi::Format::RGBA16_FLOAT, .uav = true, .debug_name = "PostFxFroxelScatter3D",
     });
+    if (!froxel_scatter) {
+        return std::unexpected(froxel_scatter.error());
+    }
+    impl.froxel_scatter = *froxel_scatter;
     auto froxel_integrated = device.create_texture({
         .width = PostFxState::kFroxelWidth,
         .height = PostFxState::kFroxelHeight,
         .depth = PostFxState::kFroxelDepth,
         .format = rhi::Format::RGBA16_FLOAT, .uav = true, .debug_name = "PostFxFroxelIntegrated3D",
     });
-    if (!froxel_scatter || !froxel_integrated) {
-        return make_error(ErrorCode::RhiError, "Failed to create 3D froxel volumetric fog textures.");
+    if (!froxel_integrated) {
+        return std::unexpected(froxel_integrated.error());
     }
-    impl.froxel_scatter = *froxel_scatter;
     impl.froxel_integrated = *froxel_integrated;
     return {};
 }
@@ -157,21 +227,25 @@ Result<void> create_size_dependent_resources(rhi::IRhiDevice& device,
     auto hdr_work = device.create_texture({
         .width = width, .height = height, .format = rhi::Format::RGBA16_FLOAT, .uav = true, .debug_name = "PostFxHdrWork",
     });
+    if (!hdr_work) { destroy_size_dependent_resources(device, impl); return std::unexpected(hdr_work.error()); }
+    impl.hdr_work = *hdr_work;
+
     auto ldr_work = device.create_texture({
         .width = width, .height = height, .format = rhi::Format::RGBA8_UNORM, .uav = true, .debug_name = "PostFxLdrWork",
     });
+    if (!ldr_work) { destroy_size_dependent_resources(device, impl); return std::unexpected(ldr_work.error()); }
+    impl.ldr_work = *ldr_work;
+
     auto taa0 = device.create_texture({
         .width = width, .height = height, .format = rhi::Format::RGBA16_FLOAT, .uav = true, .debug_name = "PostFxTaaHistory0",
     });
+    if (!taa0) { destroy_size_dependent_resources(device, impl); return std::unexpected(taa0.error()); }
+    impl.taa_history[0] = *taa0;
+
     auto taa1 = device.create_texture({
         .width = width, .height = height, .format = rhi::Format::RGBA16_FLOAT, .uav = true, .debug_name = "PostFxTaaHistory1",
     });
-    if (!hdr_work || !ldr_work || !taa0 || !taa1) {
-        return make_error(ErrorCode::RhiError, "Failed to create PostFx screen-size textures.");
-    }
-    impl.hdr_work = *hdr_work;
-    impl.ldr_work = *ldr_work;
-    impl.taa_history[0] = *taa0;
+    if (!taa1) { destroy_size_dependent_resources(device, impl); return std::unexpected(taa1.error()); }
     impl.taa_history[1] = *taa1;
 
     u32 mip_w = std::max(1u, width / 2u);
@@ -241,9 +315,16 @@ void destroy_all_resources(rhi::IRhiDevice& device, PostFxState& impl) {
     safe_destroy_tex(device, impl.fallback_shadow_array);
     safe_destroy_tex(device, impl.fallback_black_hdr);
 
-    if (impl.ubo_ring.is_valid()) {
-        device.destroy_buffer(impl.ubo_ring);
-        impl.ubo_ring = {};
+    for (auto& p : impl.ubo_pages) {
+        if (p.buffer.is_valid()) {
+            device.destroy_buffer(p.buffer);
+            p.buffer = {};
+        }
+    }
+    impl.ubo_pages.clear();
+    if (impl.nearest_clamp_sampler.is_valid()) {
+        device.destroy_sampler(impl.nearest_clamp_sampler);
+        impl.nearest_clamp_sampler = {};
     }
     if (impl.linear_clamp_sampler.is_valid()) {
         device.destroy_sampler(impl.linear_clamp_sampler);
@@ -272,7 +353,6 @@ void destroy_all_resources(rhi::IRhiDevice& device, PostFxState& impl) {
     impl.initialized = false;
     impl.width = 0;
     impl.height = 0;
-    impl.ubo_slot = 0;
 }
 
 } // namespace yr::render::postfx_detail

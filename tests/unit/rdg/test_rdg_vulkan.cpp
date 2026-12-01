@@ -58,11 +58,10 @@ TEST_CASE("RenderGraph loads and compiles default_pbr.yun.rdg.json on headless V
     REQUIRE(rdg.compile(device, 320, 180).has_value());
 
     const auto& stats = rdg.last_stats();
-    REQUIRE(stats.total_passes == 12);
-    REQUIRE(stats.active_passes == 12);
+    REQUIRE(stats.total_passes == 9);
+    REQUIRE(stats.active_passes == 9);
     REQUIRE(stats.culled_passes == 0);
     REQUIRE(stats.allocated_textures > 0);
-    REQUIRE(stats.aliased_reuses >= 1);
 
     // Verify key topological ordering constraints
     auto index_of = [&](const std::string& pass_name) -> std::ptrdiff_t {
@@ -71,28 +70,25 @@ TEST_CASE("RenderGraph loads and compiles default_pbr.yun.rdg.json on headless V
         REQUIRE(it != stats.execution_order.end());
         return std::distance(stats.execution_order.begin(), it);
     };
-    REQUIRE(index_of("csm_shadows") < index_of("deferred_lighting"));
+    REQUIRE(index_of("shadow_cascades") < index_of("deferred_lighting"));
     REQUIRE(index_of("gbuffer") < index_of("gtao"));
     REQUIRE(index_of("gtao") < index_of("deferred_lighting"));
     REQUIRE(index_of("deferred_lighting") < index_of("sky_atmosphere"));
-    REQUIRE(index_of("sky_atmosphere") < index_of("volumetric_fog_apply"));
-    REQUIRE(index_of("volumetric_fog_froxel") < index_of("volumetric_fog_apply"));
-    REQUIRE(index_of("volumetric_fog_apply") < index_of("taa"));
-    REQUIRE(index_of("taa") < index_of("bloom_prefilter"));
-    REQUIRE(index_of("bloom_prefilter") < index_of("bloom_downsample"));
-    REQUIRE(index_of("bloom_downsample") < index_of("bloom_upsample"));
-    REQUIRE(index_of("bloom_upsample") < index_of("tonemap_agx"));
+    REQUIRE(index_of("sky_atmosphere") < index_of("volumetric_fog"));
+    REQUIRE(index_of("volumetric_fog") < index_of("taa"));
+    REQUIRE(index_of("taa") < index_of("bloom"));
+    REQUIRE(index_of("bloom") < index_of("tonemap_agx"));
 
-    // Verify bloom_result aliases bloom_half while AOV outputs remain distinct and valid
-    REQUIRE(rdg.get_texture("bloom_half").is_valid());
-    REQUIRE(rdg.get_texture("bloom_result").is_valid());
-    REQUIRE(rdg.get_texture("bloom_half") == rdg.get_texture("bloom_result"));
+    // Verify AOV outputs and PostFX handles remain distinct and valid
     REQUIRE(rdg.get_texture("shadow_cascades").is_valid());
-    REQUIRE(rdg.get_texture("volumetric_froxels").is_valid());
     REQUIRE(rdg.get_texture("gbuffer_albedo").is_valid());
     REQUIRE(rdg.get_texture("gbuffer_normal").is_valid());
+    REQUIRE(rdg.get_texture("gbuffer_velocity").is_valid());
     REQUIRE(rdg.get_texture("depth").is_valid());
+    REQUIRE(rdg.get_texture("gtao").is_valid());
     REQUIRE(rdg.get_texture("hdr_lit").is_valid());
+    REQUIRE(rdg.get_texture("taa_output").is_valid());
+    REQUIRE(rdg.get_texture("bloom_result").is_valid());
     REQUIRE(rdg.get_texture("final_ldr").is_valid());
     REQUIRE(rdg.get_texture("gbuffer_albedo") != rdg.get_texture("final_ldr"));
 

@@ -493,6 +493,15 @@ TEST_CASE("RHI texture initialState, odd buffer upload, command validation, and 
         REQUIRE_FALSE(sub.has_value());
         REQUIRE(sub.error().code == yr::ErrorCode::InvalidArgument);
 
+        // Also record an unsubmitted command list and drop it without leak
+        {
+            auto dropped_ret = device->create_command_list();
+            REQUIRE(dropped_ret.has_value());
+            dropped_ret.value()->begin();
+            dropped_ret.value()->set_uniform_buffer(0, 0, *ubo_ret, 0, 256);
+            dropped_ret.value()->end();
+        }
+
         device->destroy_buffer(*ubo_ret);
         REQUIRE(device->validation_error_count() == 0);
     }

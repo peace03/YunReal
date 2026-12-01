@@ -8,6 +8,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <glaze/glaze.hpp>
 #include <string>
 #include <string_view>
 
@@ -291,4 +292,106 @@ TEST_CASE("SceneManager watch_file reloads valid changes and isolates broken JSO
     auto after_unwatch = mgr.poll_and_reload(world);
     REQUIRE(after_unwatch.has_value());
     REQUIRE(after_unwatch->empty());
+}
+
+TEST_CASE("SceneManager patch_scene_atomic preserves duplicate prefab children, tags, and IsA inheritance",
+          "[scene][prefab][patch][regression]") {
+    TempDirGuard tmp("multi_prefab_patch");
+    const auto prefab_path = tmp.dir / "car.yun.prefab.json";
+    write_text_file(prefab_path, R"({
+        "version": "1.0",
+        "name": "CarPrefab",
+        "root": {
+            "id": "car",
+            "tags": ["Vehicle", "Renderable"],
+            "components": {
+                "Transform": { "position": [0.0, 0.0, 0.0] },
+                "MeshRenderer": { "mesh": "procedural://cube", "material": "mat/car.yun.mat.json" }
+            }
+        },
+        "children": [
+            {
+                "id": "wheel",
+                "name": "FrontWheel",
+                "tags": ["WheelTag"],
+                "components": {
+                    "Transform": { "position": [1.0, 0.0, 0.0] }
+                }
+            },
+            {
+                "id": "hubcap",
+                "parent": "wheel",
+                "components": {
+                    "Transform": { "position": [0.1, 0.0, 0.0] }
+                }
+            }
+        ]
+    })");
+
+    yr::scene::SceneManager mgr;
+    auto prefab_res = mgr.load_prefab(prefab_path);
+    REQUIRE(prefab_res.has_value());
+
+    yr::ecs::World world;
+    auto car1 = mgr.instantiate_prefab(world, *prefab_res, "car_1");
+    auto car2 = mgr.instantiate_prefab(world, *prefab_res, "car_2");
+    REQUIRE(car1.has_value());
+    REQUIRE(car2.has_value());
+
+    // Duplicate instance_name must fail with AlreadyExists
+    auto dup = mgr.instantiate_prefab(world, *prefab_res, "car_1");
+    REQUIRE(!dup.has_value());
+    REQUIRE(dup.error().code == yr::ErrorCode::AlreadyExists);
+
+    auto exported = yr::ecs::save_scene_json(world);
+    REQUIRE(exported.has_value());
+
+    // Verify car_2 inherits Transform instead of owning it, and patch another entity/override
+    REQUIRE(!car2->owns<yr::ecs::Transform>());
+    flecs::entity extra = world.create_entity("beacon");
+    extra.set<yr::ecs::Transform>(yr::ecs::Transform{.position = {0.0f, 5.0f, 0.0f}});
+
+    exported = yr::ecs::save_scene_json(world);
+    REQUIRE(exported.has_value());
+    yr::ecs::SceneDocument doc;
+    REQUIRE(!glz::read_json(doc, *exported));
+
+    int beacon_idx = -1;
+    for (int i = 0; i < static_cast<int>(doc.entities.size()); ++i) {
+        if (doc.entities[static_cast<size_t>(i)].id == "beacon") {
+            beacon_idx = i;
+            break;
+        }
+    }
+    REQUIRE(beacon_idx >= 0);
+
+    const std::string patch =
+        R"([{"op":"replace","path":"/entities/)" + std::to_string(beacon_idx) +
+        R"(/components/Transform/position","value":[0.0, 12.0, 0.0]}])";
+    REQUIRE(mgr.patch_scene_atomic(world, patch).has_value());
+
+    REQUIRE(world.raw().lookup("beacon").get<yr::ecs::Transform>().position[1] == Catch::Approx(12.0f));
+
+    flecs::entity r1 = world.raw().lookup("car_1");
+    flecs::entity r2 = world.raw().lookup("car_2");
+    REQUIRE(r1.is_valid());
+    REQUIRE(r2.is_valid());
+    REQUIRE(r1.target(flecs::IsA).is_valid());
+    REQUIRE(r2.target(flecs::IsA).is_valid());
+    REQUIRE(!r2.owns<yr::ecs::Transform>());
+
+    flecs::entity w1 = r1.lookup("wheel");
+    flecs::entity w2 = r2.lookup("wheel");
+    REQUIRE(w1.is_valid());
+    REQUIRE(w2.is_valid());
+    REQUIRE(w1.lookup("hubcap").is_valid());
+    REQUIRE(w2.lookup("hubcap").is_valid());
+
+    // Verify tag entities survived patch_scene_atomic
+    flecs::entity tag_scope = world.raw().lookup("::yr::yr_tags");
+    REQUIRE(tag_scope.is_valid());
+    flecs::entity wheel_tag = tag_scope.lookup("WheelTag");
+    REQUIRE(wheel_tag.is_valid());
+    REQUIRE(w1.has(wheel_tag));
+    REQUIRE(w2.has(wheel_tag));
 }

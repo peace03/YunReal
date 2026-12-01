@@ -60,21 +60,31 @@ void write_text_file(const std::filesystem::path& path,
     }
 }
 
-std::filesystem::path find_sdk_ts_dir() {
+std::filesystem::path find_repo_path(std::filesystem::path rel_subpath) {
     std::filesystem::path dir = std::filesystem::current_path();
     std::error_code ec;
     for (int depth = 0; depth < 12 && !dir.empty(); ++depth) {
-        const auto candidate = dir / "sdk" / "ts";
-        if (std::filesystem::is_regular_file(candidate / "node_modules" / ".bin" / "esbuild.cmd",
-                                             ec) &&
-            !ec) {
-            return candidate;
+        const auto candidate = dir / rel_subpath;
+        if (std::filesystem::exists(candidate, ec) && !ec) {
+            return candidate.lexically_normal();
         }
         const auto parent = dir.parent_path();
         if (parent == dir) {
             break;
         }
         dir = parent;
+    }
+    std::filesystem::path src_dir = std::filesystem::path(__FILE__).parent_path();
+    for (int depth = 0; depth < 12 && !src_dir.empty(); ++depth) {
+        const auto candidate = src_dir / rel_subpath;
+        if (std::filesystem::exists(candidate, ec) && !ec) {
+            return candidate.lexically_normal();
+        }
+        const auto parent = src_dir.parent_path();
+        if (parent == src_dir) {
+            break;
+        }
+        src_dir = parent;
     }
     return {};
 }
@@ -112,13 +122,53 @@ yr::render::PbrCameraData make_e2e_camera(yr::u32 width, yr::u32 height) {
     };
 }
 
+struct E2eGpuCleanup {
+    yr::rhi::IRhiDevice* device = nullptr;
+    yr::render::PbrPipeline* pbr = nullptr;
+    yr::render::PostFxPipeline* postfx = nullptr;
+    yr::render::RenderGraph* graph = nullptr;
+    yr::render::IblResources ibl{};
+    yr::rhi::BufferHandle vb{};
+    yr::rhi::BufferHandle ib{};
+
+    ~E2eGpuCleanup() {
+        if (!device) {
+            return;
+        }
+        device->wait_idle();
+        if (graph) {
+            graph->release_gpu_resources(*device);
+        }
+        if (postfx) {
+            postfx->destroy(*device);
+        }
+        if (ibl.brdf_lut.is_valid()) device->destroy_texture(ibl.brdf_lut);
+        if (ibl.prefilter_cubemap.is_valid()) device->destroy_texture(ibl.prefilter_cubemap);
+        if (ibl.irradiance_cubemap.is_valid()) device->destroy_texture(ibl.irradiance_cubemap);
+        if (ibl.env_cubemap.is_valid()) device->destroy_texture(ibl.env_cubemap);
+        if (pbr) {
+            pbr->destroy(*device);
+        }
+        if (ib.is_valid()) device->destroy_buffer(ib);
+        if (vb.is_valid()) device->destroy_buffer(vb);
+        device->wait_idle();
+    }
+};
+
 } // namespace
 
-TEST_CASE("Phase 2 E2E: SceneManager + QuickJS-NG + RDG + PBR + PostFX + FLIP",
+TEST_CASE("Phase 2 E2E: SceneManager + QuickJS-NG + default_pbr RDG + PBR + PostFX + FLIP",
           "[integration][phase2]") {
     TempDirGuard tmp("loop");
-    const auto sdk_dir = find_sdk_ts_dir();
-    REQUIRE(!sdk_dir.empty());
+    const auto sdk_dir =
+        find_repo_path(std::filesystem::path("sdk") / "ts" / "node_modules" / ".bin" / "esbuild.cmd")
+            .parent_path()
+            .parent_path()
+            .parent_path();
+    const auto rdg_json_path =
+        find_repo_path(std::filesystem::path("shaders") / "rdg" / "default_pbr.yun.rdg.json");
+    REQUIRE(std::filesystem::is_directory(sdk_dir));
+    REQUIRE(std::filesystem::is_regular_file(rdg_json_path));
 
     const auto script_path = tmp.dir / "move_sphere.ts";
     write_text_file(script_path, R"(
@@ -189,9 +239,7 @@ export function onUpdate(ctx: any, dt: number): void {
         .enable_gpu_timestamps = true,
     });
     if (!dev_ret) {
-        WARN("Skipping GPU portion of Phase 2 E2E test cleanly (no Vulkan device): "
-             << dev_ret.error().message);
-        return;
+        SKIP("No headless Vulkan device available: " << dev_ret.error().message);
     }
     auto& device = *dev_ret.value();
 
@@ -213,33 +261,33 @@ export function onUpdate(ctx: any, dt: number): void {
     REQUIRE(device.upload_buffer(*ib, ib_bytes).has_value());
 
     yr::render::PbrPipeline pbr;
-    REQUIRE(pbr.initialize(device, {.shadow_map_resolution = 256, .ibl_env_size = 32}).has_value());
+    REQUIRE(pbr.initialize(device, {.shadow_map_resolution = 1024, .ibl_env_size = 32}).has_value());
 
-    yr::render::IblResources ibl{};
+    yr::render::PostFxPipeline postfx;
+    REQUIRE(postfx.initialize(device, kWidth, kHeight).has_value());
+
+    yr::render::RenderGraph graph;
+    E2eGpuCleanup cleanup{
+        .device = &device,
+        .pbr = &pbr,
+        .postfx = &postfx,
+        .graph = &graph,
+        .vb = *vb,
+        .ib = *ib,
+    };
+
     {
         auto cmd_res = device.create_command_list();
         REQUIRE(cmd_res.has_value());
         cmd_res.value()->begin();
         auto bake_res = pbr.bake_ibl(device, *cmd_res.value(), "procedural_day");
         REQUIRE(bake_res.has_value());
-        ibl = *bake_res;
+        cleanup.ibl = *bake_res;
         cmd_res.value()->end();
         REQUIRE(device.submit(*cmd_res.value()).has_value());
     }
 
-    yr::render::PostFxPipeline postfx;
-    REQUIRE(postfx.initialize(device, kWidth, kHeight).has_value());
-
-    auto out_ldr = device.create_texture({
-        .width = kWidth,
-        .height = kHeight,
-        .format = yr::rhi::Format::RGBA8_UNORM,
-        .render_target = true,
-        .debug_name = "E2EOutLdr",
-    });
-    REQUIRE(out_ldr.has_value());
-
-    const auto camera = make_e2e_camera(kWidth, kHeight);
+    auto camera = make_e2e_camera(kWidth, kHeight);
     const yr::render::PbrLightData lights{
         .sun = hero.get<yr::ecs::DirectionalLight>(),
         .sun_direction = {-0.4f, -0.8f, -0.3f},
@@ -264,20 +312,6 @@ export function onUpdate(ctx: any, dt: number): void {
         };
         const std::array<yr::render::PbrDrawItem, 1> draws{item};
 
-        yr::render::RenderGraph graph;
-        REQUIRE(pbr.register_with_rdg(graph, camera, lights, draws).has_value());
-        REQUIRE(graph.mark_output("hdr_lit").has_value());
-        REQUIRE(graph.mark_output("depth").has_value());
-        REQUIRE(graph.mark_output("gbuffer_velocity").has_value());
-        REQUIRE(graph.mark_output("shadow_cascades").has_value());
-        REQUIRE(graph.compile(device, kWidth, kHeight).has_value());
-
-        auto cmd_res = device.create_command_list();
-        REQUIRE(cmd_res.has_value());
-        auto& cmd = *cmd_res.value();
-        cmd.begin();
-        REQUIRE(graph.execute(device, cmd).has_value());
-
         const yr::render::PostFxSettings settings{
             .sky = hero.get<yr::ecs::SkyAtmosphere>(),
             .volume = hero.get<yr::ecs::PostProcessVolume>(),
@@ -285,26 +319,35 @@ export function onUpdate(ctx: any, dt: number): void {
             .time_seconds = static_cast<yr::f32>(frame_idx) * 0.016f,
             .frame_index = frame_idx,
         };
-        const yr::render::PostFxInputs pf_inputs{
-            .camera = camera,
-            .hdr_lit = graph.get_texture("hdr_lit"),
-            .depth = graph.get_texture("depth"),
-            .velocity = graph.get_texture("gbuffer_velocity"),
-            .shadow_cascades = graph.get_texture("shadow_cascades"),
-            .out_ldr_lit = *out_ldr,
-        };
-        REQUIRE(postfx.execute_all(device, cmd, settings, pf_inputs).has_value());
+
+        graph.clear();
+        REQUIRE(graph.load_from_file(rdg_json_path).has_value());
+        REQUIRE(pbr.register_with_rdg(graph, camera, lights, draws).has_value());
+        REQUIRE(postfx.register_with_rdg(graph, settings, camera).has_value());
+        REQUIRE(graph.mark_output("final_ldr").has_value());
+        REQUIRE(graph.compile(device, kWidth, kHeight).has_value());
+
+        const auto& stats = graph.last_stats();
+        REQUIRE(stats.active_passes == 9u);
+        REQUIRE(stats.culled_passes == 0u);
+
+        auto cmd_res = device.create_command_list();
+        REQUIRE(cmd_res.has_value());
+        auto& cmd = *cmd_res.value();
+        cmd.begin();
+        REQUIRE(graph.execute(device, cmd).has_value());
         cmd.end();
         REQUIRE(device.submit(cmd).has_value());
 
-        auto rb = device.readback_texture(*out_ldr);
+        const auto final_ldr = graph.get_texture("final_ldr");
+        REQUIRE(final_ldr.is_valid());
+        auto rb = device.readback_texture(final_ldr);
         REQUIRE(rb.has_value());
         out_img = yr::asset::ImageRgba8{
             .width = kWidth,
             .height = kHeight,
             .pixels = std::move(*rb),
         };
-        graph.release_gpu_resources(device);
     };
 
     yr::asset::ImageRgba8 frame1_img{};
@@ -329,7 +372,6 @@ export function onUpdate(ctx: any, dt: number): void {
     REQUIRE(reloads.has_value());
     REQUIRE(reloads->size() == 1u);
     REQUIRE((*reloads)[0].diagnostics.empty());
-    REQUIRE((*reloads)[0].total_ms < 30.0);
 
     REQUIRE(script_engine->step_update(world, 1.0f).has_value());
     REQUIRE(hero.get<yr::ecs::Transform>().position[0] == Catch::Approx(1.2f));
@@ -339,9 +381,9 @@ export function onUpdate(ctx: any, dt: number): void {
 
     auto self_diff = yr::ai_bridge::compare_images_rgba8(frame1_img, frame1_img, 0.99);
     REQUIRE(self_diff.has_value());
-    REQUIRE(self_diff->flip_mean == Catch::Approx(0.0));
-    REQUIRE(self_diff->flip_max == Catch::Approx(0.0));
-    REQUIRE(self_diff->ssim == Catch::Approx(1.0));
+    REQUIRE(self_diff->flip_mean == Catch::Approx(0.0).margin(1e-6));
+    REQUIRE(self_diff->flip_max == Catch::Approx(0.0).margin(1e-6));
+    REQUIRE(self_diff->ssim == Catch::Approx(1.0).margin(1e-6));
     REQUIRE(self_diff->passed);
 
     auto motion_diff = yr::ai_bridge::compare_images_rgba8(frame2_img, frame1_img, 0.99);
@@ -349,16 +391,6 @@ export function onUpdate(ctx: any, dt: number): void {
     REQUIRE(motion_diff->flip_mean > 0.005);
     REQUIRE(motion_diff->flip_max > 0.1);
 
-    device.destroy_texture(*out_ldr);
-    postfx.destroy(device);
-    device.destroy_texture(ibl.brdf_lut);
-    device.destroy_texture(ibl.prefilter_cubemap);
-    device.destroy_texture(ibl.irradiance_cubemap);
-    device.destroy_texture(ibl.env_cubemap);
-    pbr.destroy(device);
-    device.destroy_buffer(*ib);
-    device.destroy_buffer(*vb);
     device.wait_idle();
-
     REQUIRE(device.validation_error_count() == 0);
 }

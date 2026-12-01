@@ -698,21 +698,21 @@ Result<void> RhiDeviceVk::upload_buffer(BufferHandle handle,
     }
     auto& cmd = *cmd_ret.value();
     cmd.begin();
-    auto* raw_cmd = static_cast<RhiCommandListVk&>(cmd).nvrhi_command_list();
-
+    auto& vk_cmd = static_cast<RhiCommandListVk&>(cmd);
     // NVRHI's inline writeBuffer (<= 64KB at 4-byte aligned offsets) rounds size up to 4 bytes
     // inside vkCmdUpdateBuffer; provide a zero-padded temp buffer to avoid host OOB reads.
     if (data.size() <= 65536 && (dst_offset_bytes & 3u) == 0 && (data.size() & 3u) != 0) {
         const size_t padded_size = (data.size() + 3u) & ~size_t(3u);
         std::vector<u8> padded(padded_size, 0);
         std::memcpy(padded.data(), data.data(), data.size());
-        raw_cmd->writeBuffer(b->buffer, padded.data(), padded.size(), dst_offset_bytes);
+        vk_cmd.record_write_buffer(b->buffer, std::move(padded), dst_offset_bytes);
     } else {
-        raw_cmd->writeBuffer(b->buffer, data.data(), data.size(), dst_offset_bytes);
+        std::vector<u8> copy(data.begin(), data.end());
+        vk_cmd.record_write_buffer(b->buffer, std::move(copy), dst_offset_bytes);
     }
     cmd.end();
 
-    auto submit_ret = submit(cmd);
+    auto submit_ret = submit_command_list(vk_cmd, true);
     if (!submit_ret) {
         return std::unexpected(submit_ret.error());
     }
@@ -754,11 +754,12 @@ Result<void> RhiDeviceVk::upload_texture(TextureHandle handle,
     }
     auto& cmd = *cmd_ret.value();
     cmd.begin();
-    auto* raw_cmd = static_cast<RhiCommandListVk&>(cmd).nvrhi_command_list();
-    raw_cmd->writeTexture(t->texture, 0, 0, rgba_data.data(), row_pitch, 0);
+    auto& vk_cmd = static_cast<RhiCommandListVk&>(cmd);
+    std::vector<u8> copy(rgba_data.begin(), rgba_data.begin() + static_cast<std::ptrdiff_t>(expected_bytes));
+    vk_cmd.record_write_texture(t->texture, std::move(copy), row_pitch);
     cmd.end();
 
-    auto submit_ret = submit(cmd);
+    auto submit_ret = submit_command_list(vk_cmd, true);
     if (!submit_ret) {
         return std::unexpected(submit_ret.error());
     }
@@ -779,7 +780,10 @@ Result<std::unique_ptr<IRhiCommandList>> RhiDeviceVk::create_command_list() {
 }
 
 Result<void> RhiDeviceVk::submit(IRhiCommandList& cmd_list) {
-    auto& vk_cmd = static_cast<RhiCommandListVk&>(cmd_list);
+    return submit_command_list(static_cast<RhiCommandListVk&>(cmd_list), false);
+}
+
+Result<void> RhiDeviceVk::submit_command_list(RhiCommandListVk& vk_cmd, bool internal_upload) {
     if (vk_cmd.recorded_error().has_value()) {
         return std::unexpected(*vk_cmd.recorded_error());
     }
@@ -793,22 +797,25 @@ Result<void> RhiDeviceVk::submit(IRhiCommandList& cmd_list) {
         return make_error(ErrorCode::InvalidArgument, "Null command list submitted.");
     }
 
+    vk_cmd.encode_to_nvrhi();
+
     const u64 submission_id = nvrhi_device_->executeCommandLists(&raw_cmd, 1);
     if (submission_id == 0) {
         return make_error(ErrorCode::RhiError, "NVRHI executeCommandLists failed.");
     }
     last_graphics_submission_id_ = submission_id;
 
-    if (desc_.enable_gpu_timestamps) {
+    if (!internal_upload && desc_.enable_gpu_timestamps) {
         if (!wait_idle_checked()) {
             return make_error(ErrorCode::RhiError,
                               "Device wait_idle failed before resolving GPU timer queries.");
         }
+        completed_submission_count_.fetch_add(1, std::memory_order_relaxed);
         vk_cmd.resolve_timer_queries();
         if (!vk_cmd.pass_timings().empty()) {
             record_pass_timings(vk_cmd.pass_timings());
         }
-    } else {
+    } else if (!internal_upload) {
         nvrhi_device_->runGarbageCollection();
     }
     return {};
@@ -824,7 +831,9 @@ bool RhiDeviceVk::wait_idle_checked() {
 }
 
 void RhiDeviceVk::wait_idle() {
-    (void)wait_idle_checked();
+    if (wait_idle_checked()) {
+        completed_submission_count_.fetch_add(1, std::memory_order_relaxed);
+    }
 }
 
 Result<std::unique_ptr<IRhiDevice>> create_rhi_device(const RhiDeviceDesc& desc) {

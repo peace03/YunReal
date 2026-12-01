@@ -19,7 +19,19 @@ struct PostFxState {
     static constexpr u32 kFroxelDepth = 64;
     static constexpr u32 kBloomMipCount = 5;
     static constexpr u32 kUboSlotStride = 256;
-    static constexpr u32 kUboSlotCount = 128;
+    static constexpr u32 kUboPageSlots = 128;
+
+    struct UboPage {
+        rhi::BufferHandle buffer{};
+        u64 capacity = 0;
+        u64 cursor = 0;
+        u64 used_epoch = 0;
+    };
+
+    struct UboSlice {
+        rhi::BufferHandle buffer{};
+        u64 offset_bytes = 0;
+    };
 
     bool initialized = false;
     u32 width = 0;
@@ -51,8 +63,8 @@ struct PostFxState {
 
     // Persistent resources
     rhi::SamplerHandle linear_clamp_sampler{};
-    rhi::BufferHandle ubo_ring{};
-    u32 ubo_slot = 0;
+    rhi::SamplerHandle nearest_clamp_sampler{};
+    std::vector<UboPage> ubo_pages;
 
     rhi::TextureHandle fallback_depth{};
     rhi::TextureHandle fallback_velocity{};
@@ -93,14 +105,14 @@ struct PostFxState {
     rhi::ShaderHandle& out_shader,
     rhi::ComputePipelineHandle& out_pipeline);
 
-[[nodiscard]] Result<u64> upload_ubo_slot(rhi::IRhiDevice& device,
-                                          PostFxState& state,
-                                          std::span<const u8> bytes);
+[[nodiscard]] Result<PostFxState::UboSlice> upload_ubo_slot(rhi::IRhiDevice& device,
+                                                            PostFxState& state,
+                                                            std::span<const u8> bytes);
 
 template <typename T>
-[[nodiscard]] Result<u64> upload_ubo_struct(rhi::IRhiDevice& device,
-                                            PostFxState& state,
-                                            const T& value) {
+[[nodiscard]] Result<PostFxState::UboSlice> upload_ubo_struct(rhi::IRhiDevice& device,
+                                                              PostFxState& state,
+                                                              const T& value) {
     static_assert(sizeof(T) <= PostFxState::kUboSlotStride);
     return upload_ubo_slot(
         device,

@@ -35,7 +35,7 @@ Result<void> RenderGraph::add_resource(const RdgResourceDesc& desc) {
         return valid;
     }
     if (impl_->resource_indices.contains(desc.name)) {
-        return make_error(ErrorCode::InvalidArgument,
+        return make_error(ErrorCode::AlreadyExists,
                           "Duplicate RDG resource name: " + desc.name, desc.name);
     }
 

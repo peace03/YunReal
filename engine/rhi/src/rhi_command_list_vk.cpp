@@ -37,6 +37,7 @@ void RhiCommandListVk::begin() {
     index_buffer_ = nvrhi::IndexBufferBinding{};
     pending_timings_.clear();
     pass_timings_.clear();
+    recorded_ops_.clear();
 
     if (!nvrhi_cmd_) {
         is_open_ = false;
@@ -44,7 +45,6 @@ void RhiCommandListVk::begin() {
         return;
     }
 
-    nvrhi_cmd_->open();
     is_open_ = true;
 }
 
@@ -123,7 +123,10 @@ void RhiCommandListVk::begin_render_pass(const RenderPassDesc& desc) {
 
     current_timer_query_ = device_.create_timer_query();
     if (current_timer_query_) {
-        nvrhi_cmd_->beginTimerQuery(current_timer_query_);
+        nvrhi::TimerQueryHandle timer = current_timer_query_;
+        recorded_ops_.push_back([timer](nvrhi::ICommandList& cmd) {
+            cmd.beginTimerQuery(timer);
+        });
     }
 
     active_framebuffers_.push_back(fb);
@@ -134,10 +137,12 @@ void RhiCommandListVk::begin_render_pass(const RenderPassDesc& desc) {
             const auto* tex = device_.get_texture(desc.color_targets[i]);
             if (tex && tex->texture) {
                 const auto& cc = desc.clear_colors[i];
-                nvrhi_cmd_->clearTextureFloat(
-                    tex->texture,
-                    color_sub,
-                    nvrhi::Color(cc.rgba[0], cc.rgba[1], cc.rgba[2], cc.rgba[3]));
+                nvrhi::TextureHandle color_tex = tex->texture;
+                const nvrhi::Color clear_val(cc.rgba[0], cc.rgba[1], cc.rgba[2], cc.rgba[3]);
+                recorded_ops_.push_back(
+                    [color_tex, color_sub, clear_val](nvrhi::ICommandList& cmd) {
+                        cmd.clearTextureFloat(color_tex, color_sub, clear_val);
+                    });
             }
         }
     }
@@ -145,13 +150,13 @@ void RhiCommandListVk::begin_render_pass(const RenderPassDesc& desc) {
     if (desc.depth_target.is_valid() && desc.clear_depth) {
         const auto* depth_tex = device_.get_texture(desc.depth_target);
         if (depth_tex && depth_tex->texture) {
-            nvrhi_cmd_->clearDepthStencilTexture(
-                depth_tex->texture,
-                depth_sub,
-                true,
-                desc.depth_clear_value,
-                false,
-                0);
+            nvrhi::TextureHandle d_tex = depth_tex->texture;
+            const f32 clear_depth_val = desc.depth_clear_value;
+            recorded_ops_.push_back(
+                [d_tex, depth_sub, clear_depth_val](nvrhi::ICommandList& cmd) {
+                    cmd.clearDepthStencilTexture(
+                        d_tex, depth_sub, true, clear_depth_val, false, 0);
+                });
         }
     }
 
@@ -575,8 +580,6 @@ void RhiCommandListVk::draw_indexed(const DrawIndexedDesc& desc) {
         return;
     }
 
-    nvrhi_cmd_->setGraphicsState(current_graphics_state_);
-
     nvrhi::DrawArguments args;
     args.vertexCount = desc.index_count;
     args.instanceCount = desc.instance_count;
@@ -584,7 +587,11 @@ void RhiCommandListVk::draw_indexed(const DrawIndexedDesc& desc) {
     args.startVertexLocation = static_cast<uint32_t>(desc.vertex_offset);
     args.startInstanceLocation = desc.first_instance;
 
-    nvrhi_cmd_->drawIndexed(args);
+    nvrhi::GraphicsState state = current_graphics_state_;
+    recorded_ops_.push_back([state, args](nvrhi::ICommandList& cmd) {
+        cmd.setGraphicsState(state);
+        cmd.drawIndexed(args);
+    });
 
     current_pass_draw_calls_++;
     current_pass_triangles_ += desc.index_count / 3;
@@ -618,15 +625,17 @@ void RhiCommandListVk::draw(const DrawDesc& desc) {
         return;
     }
 
-    nvrhi_cmd_->setGraphicsState(current_graphics_state_);
-
     nvrhi::DrawArguments args;
     args.vertexCount = desc.vertex_count;
     args.instanceCount = desc.instance_count;
     args.startVertexLocation = desc.first_vertex;
     args.startInstanceLocation = desc.first_instance;
 
-    nvrhi_cmd_->draw(args);
+    nvrhi::GraphicsState state = current_graphics_state_;
+    recorded_ops_.push_back([state, args](nvrhi::ICommandList& cmd) {
+        cmd.setGraphicsState(state);
+        cmd.draw(args);
+    });
 
     current_pass_draw_calls_++;
     current_pass_triangles_ += desc.vertex_count / 3;
@@ -639,7 +648,10 @@ void RhiCommandListVk::end_render_pass() {
     }
 
     if (current_timer_query_) {
-        nvrhi_cmd_->endTimerQuery(current_timer_query_);
+        nvrhi::TimerQueryHandle timer = current_timer_query_;
+        recorded_ops_.push_back([timer](nvrhi::ICommandList& cmd) {
+            cmd.endTimerQuery(timer);
+        });
     }
 
     pending_timings_.push_back(PendingTiming{
@@ -698,17 +710,19 @@ void RhiCommandListVk::dispatch(u32 groups_x, u32 groups_y, u32 groups_z,
     nvrhi::TimerQueryHandle timer_query;
     if (!debug_name.empty()) {
         timer_query = device_.create_timer_query();
-        if (timer_query) {
-            nvrhi_cmd_->beginTimerQuery(timer_query);
-        }
     }
 
-    nvrhi_cmd_->setComputeState(compute_state);
-    nvrhi_cmd_->dispatch(groups_x, groups_y, groups_z);
-
-    if (timer_query) {
-        nvrhi_cmd_->endTimerQuery(timer_query);
-    }
+    recorded_ops_.push_back(
+        [compute_state, groups_x, groups_y, groups_z, timer_query](nvrhi::ICommandList& cmd) {
+            if (timer_query) {
+                cmd.beginTimerQuery(timer_query);
+            }
+            cmd.setComputeState(compute_state);
+            cmd.dispatch(groups_x, groups_y, groups_z);
+            if (timer_query) {
+                cmd.endTimerQuery(timer_query);
+            }
+        });
     if (!debug_name.empty()) {
         pending_timings_.push_back(PendingTiming{
             .pass_name = std::string(debug_name),
@@ -744,7 +758,11 @@ void RhiCommandListVk::copy_texture(TextureHandle dst, TextureHandle src) {
 
     retained_resources_.push_back(d->texture);
     retained_resources_.push_back(s->texture);
-    nvrhi_cmd_->copyTexture(d->texture, nvrhi::TextureSlice(), s->texture, nvrhi::TextureSlice());
+    nvrhi::TextureHandle dst_tex = d->texture;
+    nvrhi::TextureHandle src_tex = s->texture;
+    recorded_ops_.push_back([dst_tex, src_tex](nvrhi::ICommandList& cmd) {
+        cmd.copyTexture(dst_tex, nvrhi::TextureSlice(), src_tex, nvrhi::TextureSlice());
+    });
 }
 
 void RhiCommandListVk::end() {
@@ -755,11 +773,48 @@ void RhiCommandListVk::end() {
     if (in_render_pass_) {
         set_error(ErrorCode::InvalidArgument, "Command list ended while a render pass was still active.");
     }
-    if (nvrhi_cmd_) {
-        nvrhi_cmd_->close();
-    }
     is_open_ = false;
     is_closed_ = true;
+}
+
+void RhiCommandListVk::record_write_buffer(nvrhi::IBuffer* buffer,
+                                           std::vector<u8> data,
+                                           u64 offset_bytes) {
+    if (!is_open_ || is_closed_ || recorded_error_.has_value()) {
+        return;
+    }
+    nvrhi::BufferHandle buf(buffer);
+    retained_resources_.push_back(buf);
+    auto payload = std::make_shared<std::vector<u8>>(std::move(data));
+    recorded_ops_.push_back([buf, payload, offset_bytes](nvrhi::ICommandList& cmd) {
+        cmd.writeBuffer(buf, payload->data(), payload->size(), offset_bytes);
+    });
+}
+
+void RhiCommandListVk::record_write_texture(nvrhi::ITexture* texture,
+                                            std::vector<u8> data,
+                                            size_t row_pitch) {
+    if (!is_open_ || is_closed_ || recorded_error_.has_value()) {
+        return;
+    }
+    nvrhi::TextureHandle tex(texture);
+    retained_resources_.push_back(tex);
+    auto payload = std::make_shared<std::vector<u8>>(std::move(data));
+    recorded_ops_.push_back([tex, payload, row_pitch](nvrhi::ICommandList& cmd) {
+        cmd.writeTexture(tex, 0, 0, payload->data(), row_pitch, 0);
+    });
+}
+
+void RhiCommandListVk::encode_to_nvrhi() {
+    if (!nvrhi_cmd_) {
+        return;
+    }
+    nvrhi_cmd_->open();
+    for (const auto& op : recorded_ops_) {
+        op(*nvrhi_cmd_);
+    }
+    nvrhi_cmd_->close();
+    recorded_ops_.clear();
 }
 
 void RhiCommandListVk::resolve_timer_queries() {

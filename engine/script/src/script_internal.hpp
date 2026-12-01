@@ -76,6 +76,7 @@ private:
 
 struct JsBridgeState {
     ecs::World* active_world = nullptr;
+    flecs::entity_t active_entity_id = 0;
     std::vector<ScriptDiagnostic>* diagnostics = nullptr;
 };
 

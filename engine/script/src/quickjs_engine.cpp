@@ -25,6 +25,43 @@ struct ScopedActiveWorld {
     }
 };
 
+struct ScopedActiveEntity {
+    detail::JsBridgeState& state;
+    flecs::entity_t previous;
+    ScopedActiveEntity(detail::JsBridgeState& s, flecs::entity_t id) noexcept
+        : state(s), previous(s.active_entity_id) {
+        state.active_entity_id = id;
+    }
+    ~ScopedActiveEntity() {
+        state.active_entity_id = previous;
+    }
+};
+
+struct ExecutionGuard {
+    bool active = false;
+    std::chrono::steady_clock::time_point deadline{};
+};
+
+int js_interrupt_handler(JSRuntime*, void* opaque) noexcept {
+    const auto* guard = static_cast<const ExecutionGuard*>(opaque);
+    if (!guard || !guard->active) {
+        return 0;
+    }
+    return std::chrono::steady_clock::now() > guard->deadline ? 1 : 0;
+}
+
+struct ScopedExecTimeout {
+    ExecutionGuard& guard;
+    ScopedExecTimeout(ExecutionGuard& g, std::chrono::milliseconds budget) noexcept
+        : guard(g) {
+        guard.deadline = std::chrono::steady_clock::now() + budget;
+        guard.active = true;
+    }
+    ~ScopedExecTimeout() {
+        guard.active = false;
+    }
+};
+
 struct EntityScriptBinding {
     flecs::entity_t entity_id = 0;
     std::string module_key;
@@ -57,6 +94,8 @@ public:
             shutdown_runtime();
             return make_error(ErrorCode::OutOfMemory, "Failed to allocate QuickJS-NG JSContext");
         }
+
+        JS_SetInterruptHandler(rt_, js_interrupt_handler, &exec_guard_);
 
         bridge_.diagnostics = &diagnostics_;
         if (auto bind_res = detail::install_quickjs_bindings(ctx_, &bridge_); !bind_res) {
@@ -106,11 +145,16 @@ public:
 
             ScopedActiveWorld world_guard(bridge_, &world);
             const auto eval_t0 = std::chrono::steady_clock::now();
-            auto loaded = detail::eval_and_validate_module(
-                ctx_, ts_entry_path, path_utf8, bundle_res->js_code, diagnostics_);
+            Result<detail::LoadedModule> loaded = make_error(ErrorCode::Unknown, "Not evaluated");
+            {
+                ScopedExecTimeout eval_timeout(exec_guard_, std::chrono::milliseconds(2000));
+                loaded = detail::eval_and_validate_module(
+                    ctx_, ts_entry_path, path_utf8, bundle_res->js_code, diagnostics_);
+            }
             if (!loaded) {
                 return std::unexpected(loaded.error());
             }
+            drain_pending_jobs();
             const auto eval_t1 = std::chrono::steady_clock::now();
 
             // Atomically replace module (previous module preserved on any failure above).
@@ -280,6 +324,19 @@ private:
         }
     }
 
+    void drain_pending_jobs() noexcept {
+        if (rt_ == nullptr) {
+            return;
+        }
+        JSContext* job_ctx = nullptr;
+        for (int iter = 0; iter < 64; ++iter) {
+            const int rc = JS_ExecutePendingJob(rt_, &job_ctx);
+            if (rc <= 0) {
+                break;
+            }
+        }
+    }
+
     [[nodiscard]] Result<void> invoke_entity_hook(EntityScriptBinding& binding,
                                                   detail::HookKind kind,
                                                   f32 dt) {
@@ -287,8 +344,12 @@ private:
         if (mod_it == modules_.end()) {
             return {};
         }
-        return detail::invoke_loaded_module_hook(ctx_, mod_it->second, binding.entity_id,
-                                                 binding.props_val.get(), kind, dt, diagnostics_);
+        ScopedActiveEntity entity_guard(bridge_, binding.entity_id);
+        ScopedExecTimeout hook_timeout(exec_guard_, std::chrono::milliseconds(250));
+        auto hook_res = detail::invoke_loaded_module_hook(
+            ctx_, mod_it->second, binding.entity_id, binding.props_val.get(), kind, dt, diagnostics_);
+        drain_pending_jobs();
+        return hook_res;
     }
 
     [[nodiscard]] Result<void> step_hook(ecs::World& world, detail::HookKind kind, f32 dt) {
@@ -308,6 +369,7 @@ private:
                 }
                 flecs::entity e = world.raw().entity(id);
                 if (!e.is_valid() || !e.is_alive()) {
+                    bindings_.erase(it);
                     continue;
                 }
                 if (e.has<ecs::ScriptComponent>() && !e.get<ecs::ScriptComponent>().enabled) {
@@ -356,6 +418,7 @@ private:
 
     JSRuntime* rt_ = nullptr;
     JSContext* ctx_ = nullptr;
+    ExecutionGuard exec_guard_{};
     detail::JsBridgeState bridge_{};
 
     std::unordered_map<std::string, detail::LoadedModule> modules_;

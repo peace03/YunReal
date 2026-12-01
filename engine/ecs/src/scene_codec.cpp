@@ -41,42 +41,81 @@ void apply_components(flecs::entity e, const SceneComponents& sc) {
     }
 }
 
-SceneComponents extract_entity_components(flecs::entity e, bool& out_has_comps) {
+SceneComponents extract_entity_components(flecs::entity e,
+                                          bool owned_only,
+                                          bool& out_has_comps) {
     SceneComponents sc;
     out_has_comps = false;
-    if (e.has<Transform>()) {
+    auto has_comp = [&]<typename T>() -> bool {
+        return owned_only ? e.owns<T>() : e.has<T>();
+    };
+    if (has_comp.template operator()<Transform>()) {
         sc.transform = e.get<Transform>();
         out_has_comps = true;
     }
-    if (e.has<Camera>()) {
+    if (has_comp.template operator()<Camera>()) {
         sc.camera = e.get<Camera>();
         out_has_comps = true;
     }
-    if (e.has<MeshRenderer>()) {
+    if (has_comp.template operator()<MeshRenderer>()) {
         sc.mesh_renderer = e.get<MeshRenderer>();
         out_has_comps = true;
     }
-    if (e.has<DirectionalLight>()) {
+    if (has_comp.template operator()<DirectionalLight>()) {
         sc.directional_light = e.get<DirectionalLight>();
         out_has_comps = true;
     }
-    if (e.has<PointLight>()) {
+    if (has_comp.template operator()<PointLight>()) {
         sc.point_light = e.get<PointLight>();
         out_has_comps = true;
     }
-    if (e.has<ScriptComponent>()) {
+    if (has_comp.template operator()<ScriptComponent>()) {
         sc.script = e.get<ScriptComponent>();
         out_has_comps = true;
     }
-    if (e.has<SkyAtmosphere>()) {
+    if (has_comp.template operator()<SkyAtmosphere>()) {
         sc.sky_atmosphere = e.get<SkyAtmosphere>();
         out_has_comps = true;
     }
-    if (e.has<PostProcessVolume>()) {
+    if (has_comp.template operator()<PostProcessVolume>()) {
         sc.post_process_volume = e.get<PostProcessVolume>();
         out_has_comps = true;
     }
     return sc;
+}
+
+flecs::entity ensure_tag_scope(World& world) {
+    flecs::entity yr_mod = world.raw().entity("yr");
+    yr_mod.add(flecs::Module);
+    flecs::entity scope = yr_mod.lookup("yr_tags");
+    if (!scope.is_valid()) {
+        scope = world.raw().entity();
+        scope.child_of(yr_mod);
+        scope.add(flecs::Module);
+        scope.set_name("yr_tags");
+    }
+    return scope;
+}
+
+std::vector<std::string> collect_entity_tags(const World& world, flecs::entity e) {
+    std::vector<std::string> tags;
+    flecs::entity tag_scope = world.raw().lookup("::yr::yr_tags");
+    if (!tag_scope.is_valid()) {
+        return tags;
+    }
+    e.each([&](flecs::id id) {
+        if (id.is_entity()) {
+            flecs::entity tag_ent = id.entity();
+            if (tag_ent.is_valid() && tag_ent.parent() == tag_scope) {
+                const char* tname = tag_ent.name();
+                if (tname && tname[0] != '\0') {
+                    tags.emplace_back(tname);
+                }
+            }
+        }
+    });
+    std::sort(tags.begin(), tags.end());
+    return tags;
 }
 
 std::string to_lower_copy(std::string_view sv) {
@@ -265,33 +304,52 @@ Result<SceneDocument> load_scene_json(World& world, std::string_view json_text) 
             }
         }
 
-        // Pass 1: Instantiate entities
+        // Pass 1: Instantiate entities (parented children are created unnamed first to avoid root collisions)
         std::unordered_map<std::string, flecs::entity> created_entities;
+        created_entities.reserve(doc.entities.size());
         for (const auto& entity_desc : doc.entities) {
-            auto e = world.raw().entity(entity_desc.id.c_str());
+            flecs::entity e = entity_desc.parent.has_value()
+                                  ? world.raw().entity()
+                                  : world.raw().entity(entity_desc.id.c_str());
             created_entities[entity_desc.id] = e;
         }
 
-        // Pass 2: Attach Name, parent, prefab, tags, components, and overrides
+        // Pass 2a: Wire ChildOf edges first so scoped lookup names resolve cleanly
+        for (const auto& entity_desc : doc.entities) {
+            if (!entity_desc.parent.has_value()) {
+                continue;
+            }
+            auto e = created_entities[entity_desc.id];
+            auto it = created_entities.find(*entity_desc.parent);
+            if (it != created_entities.end()) {
+                e.child_of(it->second);
+            } else {
+                auto p = world.raw().lookup(entity_desc.parent->c_str());
+                if (p.is_valid()) {
+                    e.child_of(p);
+                }
+            }
+        }
+
+        // Pass 2b: Apply leaf names, Name, prefab inheritance, tags, components, and overrides
+        flecs::entity tag_scope;
         for (const auto& entity_desc : doc.entities) {
             auto e = created_entities[entity_desc.id];
+
+            if (entity_desc.parent.has_value()) {
+                std::string leaf_name = entity_desc.id;
+                const std::string prefix = *entity_desc.parent + "__";
+                if (entity_desc.id.starts_with(prefix) && entity_desc.id.size() > prefix.size()) {
+                    leaf_name = entity_desc.id.substr(prefix.size());
+                }
+                e.set_name(leaf_name.c_str());
+            }
 
             if (entity_desc.name.has_value()) {
                 e.set<Name>({*entity_desc.name});
             } else {
-                e.set<Name>({entity_desc.id});
-            }
-
-            if (entity_desc.parent.has_value()) {
-                auto it = created_entities.find(*entity_desc.parent);
-                if (it != created_entities.end()) {
-                    e.child_of(it->second);
-                } else {
-                    auto p = world.raw().lookup(entity_desc.parent->c_str());
-                    if (p.is_valid()) {
-                        e.child_of(p);
-                    }
-                }
+                const char* cname = e.name();
+                e.set<Name>({(cname && cname[0] != '\0') ? std::string(cname) : entity_desc.id});
             }
 
             if (entity_desc.prefab.has_value()) {
@@ -304,7 +362,16 @@ Result<SceneDocument> load_scene_json(World& world, std::string_view json_text) 
             if (entity_desc.tags.has_value()) {
                 for (const auto& tag : *entity_desc.tags) {
                     if (!tag.empty()) {
-                        e.add(world.raw().entity(tag.c_str()));
+                        if (!tag_scope.is_valid()) {
+                            tag_scope = ensure_tag_scope(world);
+                        }
+                        flecs::entity tag_ent = tag_scope.lookup(tag.c_str());
+                        if (!tag_ent.is_valid()) {
+                            tag_ent = world.raw().entity();
+                            tag_ent.child_of(tag_scope);
+                            tag_ent.set_name(tag.c_str());
+                        }
+                        e.add(tag_ent);
                     }
                 }
             }
@@ -398,12 +465,64 @@ Result<std::string> save_scene_json(const World& world, const SceneSettings& set
             .entities = {},
         };
 
+        std::vector<flecs::entity> entities;
         world.raw().each([&](flecs::entity e) {
-            if (!is_user_scene_entity(e)) return;
-            const std::string_view name_sv{e.name()};
+            if (is_user_scene_entity(e)) {
+                entities.push_back(e);
+            }
+        });
+        std::sort(entities.begin(), entities.end(), [](flecs::entity a, flecs::entity b) {
+            return a.id() < b.id();
+        });
 
+        std::unordered_map<std::string, size_t> leaf_counts;
+        leaf_counts.reserve(entities.size());
+        for (flecs::entity e : entities) {
+            const char* cname = e.name();
+            if (cname && cname[0] != '\0') {
+                ++leaf_counts[std::string(cname)];
+            }
+        }
+
+        std::unordered_map<flecs::entity_t, std::string> id_map;
+        std::unordered_set<std::string> used_ids;
+        id_map.reserve(entities.size());
+        used_ids.reserve(entities.size());
+
+        auto resolve_unique_id = [&](auto& self, flecs::entity e) -> std::string {
+            if (auto it = id_map.find(e.id()); it != id_map.end()) {
+                return it->second;
+            }
+            const char* cname = e.name();
+            std::string leaf = (cname && cname[0] != '\0') ? std::string(cname) : ("ent_" + std::to_string(e.id()));
+            std::string candidate = leaf;
+
+            auto parent = e.target(flecs::ChildOf);
+            if (parent.is_valid() && parent != flecs::entity::null() && is_user_scene_entity(parent)) {
+                const bool leaf_collides = leaf_counts[leaf] > 1;
+                if (leaf_collides || used_ids.contains(leaf)) {
+                    candidate = self(self, parent) + "__" + leaf;
+                }
+            }
+            if (used_ids.contains(candidate) || !is_valid_entity_id(candidate)) {
+                std::string base = is_valid_entity_id(candidate) ? candidate : ("ent_" + std::to_string(e.id()));
+                candidate = base + "_" + std::to_string(e.id());
+                while (used_ids.contains(candidate)) {
+                    candidate += "_x";
+                }
+            }
+            used_ids.insert(candidate);
+            id_map.emplace(e.id(), candidate);
+            return candidate;
+        };
+
+        for (flecs::entity e : entities) {
+            (void)resolve_unique_id(resolve_unique_id, e);
+        }
+
+        for (flecs::entity e : entities) {
             SceneEntityDesc desc;
-            desc.id = std::string(name_sv);
+            desc.id = id_map[e.id()];
 
             if (e.has<Name>()) {
                 const auto& n = e.get<Name>();
@@ -414,28 +533,43 @@ Result<std::string> save_scene_json(const World& world, const SceneSettings& set
 
             auto parent = e.target(flecs::ChildOf);
             if (parent.is_valid() && parent != flecs::entity::null()) {
-                const char* pname = parent.name();
-                if (pname && pname[0] != '\0' && !std::string_view(pname).starts_with("flecs")) {
-                    desc.parent = pname;
+                if (auto pit = id_map.find(parent.id()); pit != id_map.end()) {
+                    desc.parent = pit->second;
+                } else {
+                    const char* pname = parent.name();
+                    if (pname && pname[0] != '\0' && !std::string_view(pname).starts_with("flecs")) {
+                        desc.parent = pname;
+                    }
                 }
             }
 
+            bool has_prefab = false;
             auto prefab = e.target(flecs::IsA);
             if (prefab.is_valid() && prefab != flecs::entity::null()) {
                 const char* prname = prefab.name();
                 if (prname && prname[0] != '\0') {
                     desc.prefab = prname;
+                    has_prefab = true;
                 }
             }
 
+            auto entity_tags = collect_entity_tags(world, e);
+            if (!entity_tags.empty()) {
+                desc.tags = std::move(entity_tags);
+            }
+
             bool has_comps = false;
-            SceneComponents sc = extract_entity_components(e, has_comps);
+            SceneComponents sc = extract_entity_components(e, has_prefab, has_comps);
             if (has_comps) {
-                desc.components = std::move(sc);
+                if (has_prefab) {
+                    desc.overrides = std::move(sc);
+                } else {
+                    desc.components = std::move(sc);
+                }
             }
 
             doc.entities.push_back(std::move(desc));
-        });
+        }
 
         std::string json_str;
         auto ec = glz::write<glz::opts{.prettify = true}>(doc, json_str);
@@ -617,10 +751,15 @@ Result<std::string> inspect_world_json(const World& world, std::string_view quer
         }
 
         bool has_comps = false;
-        SceneComponents sc = extract_entity_components(e, has_comps);
+        SceneComponents sc = extract_entity_components(e, false, has_comps);
 
         if (has_comps) {
             desc.components = std::move(sc);
+        }
+
+        auto entity_tags = collect_entity_tags(world, e);
+        if (!entity_tags.empty()) {
+            desc.tags = std::move(entity_tags);
         }
 
         matched.push_back(std::move(desc));

@@ -4,6 +4,7 @@
 
 #include <array>
 #include <cctype>
+#include <cmath>
 #include <string>
 
 namespace yr::script::detail {
@@ -22,26 +23,34 @@ namespace {
     return arr;
 }
 
-void read_vec3_property(JSContext* ctx,
-                        JSValueConst obj,
-                        const char* prop_name,
-                        std::array<f32, 3>& out_vec) {
+[[nodiscard]] bool read_vec3_property(JSContext* ctx,
+                                      JSValueConst obj,
+                                      const char* prop_name,
+                                      std::array<f32, 3>& out_vec) {
     ScopedJsValue prop(ctx, JS_GetPropertyStr(ctx, obj, prop_name));
-    if (!JS_IsArray(prop.get())) {
-        return;
+    if (JS_IsUndefined(prop.get())) {
+        return true;
     }
+    if (!JS_IsArray(prop.get())) {
+        return false;
+    }
+    std::array<f32, 3> parsed = out_vec;
     for (uint32_t i = 0; i < 3; ++i) {
         ScopedJsValue elem(ctx, JS_GetPropertyUint32(ctx, prop.get(), i));
         double d = 0.0;
-        if (JS_ToFloat64(ctx, &d, elem.get()) == 0) {
-            out_vec[i] = static_cast<f32>(d);
+        if (JS_ToFloat64(ctx, &d, elem.get()) != 0 || !std::isfinite(d)) {
+            return false;
         }
+        parsed[i] = static_cast<f32>(d);
     }
+    out_vec = parsed;
+    return true;
 }
 
 [[nodiscard]] bool extract_entity_id(JSContext* ctx, JSValueConst val, flecs::entity_t& out_id) {
     double id_double = 0.0;
-    if (JS_ToFloat64(ctx, &id_double, val) != 0 || id_double <= 0.0) {
+    if (JS_ToFloat64(ctx, &id_double, val) != 0 || !std::isfinite(id_double) ||
+        id_double <= 0.0 || id_double >= 9007199254740992.0) {
         return false;
     }
     out_id = static_cast<flecs::entity_t>(id_double);
@@ -87,19 +96,27 @@ JSValue js_yr_set_transform(JSContext* ctx, JSValueConst, int argc, JSValueConst
     if (!extract_entity_id(ctx, argv[0], id)) {
         return JS_ThrowTypeError(ctx, "Invalid entityId passed to __yr_set_transform");
     }
+    if (bridge->active_entity_id != 0 && id != bridge->active_entity_id) {
+        return JS_ThrowRangeError(ctx,
+                                  "Script context cannot modify another entity's Transform");
+    }
 
     flecs::entity e = bridge->active_world->raw().entity(id);
-    if (!e.is_valid() || !e.is_alive()) {
-        return JS_ThrowRangeError(ctx, "Target entity is not alive");
+    if (!e.is_valid() || !e.is_alive() || e.has<EcsComponent>() || e.has(EcsModule) ||
+        e.has(EcsPrefab) || e.has<EcsMember>() || e.has(flecs::Observer) ||
+        e.has(flecs::System) || e.has(flecs::Pipeline)) {
+        return JS_ThrowRangeError(ctx, "Target entity is invalid, internal, or not alive");
     }
 
     ecs::Transform tr{};
     if (e.has<ecs::Transform>()) {
         tr = e.get<ecs::Transform>();
     }
-    read_vec3_property(ctx, argv[1], "position", tr.position);
-    read_vec3_property(ctx, argv[1], "rotation_euler_deg", tr.rotation_euler_deg);
-    read_vec3_property(ctx, argv[1], "scale", tr.scale);
+    if (!read_vec3_property(ctx, argv[1], "position", tr.position) ||
+        !read_vec3_property(ctx, argv[1], "rotation_euler_deg", tr.rotation_euler_deg) ||
+        !read_vec3_property(ctx, argv[1], "scale", tr.scale)) {
+        return JS_ThrowTypeError(ctx, "Transform vector components must be finite numbers");
+    }
     e.set<ecs::Transform>(tr);
     return JS_UNDEFINED;
 }

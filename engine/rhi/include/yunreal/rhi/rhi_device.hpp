@@ -61,6 +61,9 @@ public:
 
     [[nodiscard]] virtual std::vector<GpuPassTiming> last_pass_timings() const = 0;
     [[nodiscard]] virtual u32 validation_error_count() const noexcept = 0;
+    [[nodiscard]] virtual u64 completed_submission_count() const noexcept {
+        return 0;
+    }
     virtual void wait_idle() = 0;
 };
 

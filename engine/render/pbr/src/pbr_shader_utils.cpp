@@ -60,60 +60,99 @@ Result<void> RingBufferArena::initialize(rhi::IRhiDevice& device,
                                          bool uniform_buffer,
                                          bool storage_buffer,
                                          std::string_view debug_name) {
+    destroy(device);
     const u64 aligned_cap = align_up((std::max)(capacity_bytes, kUboAlignment), kUboAlignment);
     auto buf_res = device.create_buffer({
         .size_bytes = aligned_cap,
         .uniform_buffer = uniform_buffer,
         .storage_buffer = storage_buffer,
-        .debug_name = std::string(debug_name),
+        .debug_name = std::string(debug_name) + "_p0",
     });
     if (!buf_res) {
         return std::unexpected(buf_res.error());
     }
-    buffer_ = *buf_res;
-    capacity_ = aligned_cap;
-    cursor_ = 0;
+    default_page_capacity_ = aligned_cap;
+    uniform_buffer_ = uniform_buffer;
+    storage_buffer_ = storage_buffer;
+    debug_name_ = std::string(debug_name);
+    pages_.push_back(Page{
+        .buffer = *buf_res,
+        .capacity = aligned_cap,
+        .cursor = 0,
+        .used_epoch = device.completed_submission_count(),
+    });
     return {};
 }
 
 Result<BufferSlice> RingBufferArena::upload(rhi::IRhiDevice& device,
                                             std::span<const u8> data) {
-    if (!buffer_.is_valid()) {
+    if (pages_.empty() || !pages_.front().buffer.is_valid()) {
         return make_error(ErrorCode::InvalidArgument, "RingBufferArena is not initialized.");
     }
     if (data.empty()) {
-        return BufferSlice{.buffer = buffer_, .offset_bytes = 0, .size_bytes = kUboAlignment};
+        return BufferSlice{.buffer = pages_.front().buffer, .offset_bytes = 0, .size_bytes = kUboAlignment};
     }
 
     const u64 aligned_size = align_up(static_cast<u64>(data.size()), kUboAlignment);
-    if (aligned_size > capacity_) {
-        return make_error(ErrorCode::InvalidArgument,
-                          "Upload payload exceeds RingBufferArena capacity.");
+    const u64 epoch = device.completed_submission_count();
+
+    Page* target_page = nullptr;
+    for (auto& page : pages_) {
+        if (page.used_epoch == epoch && page.cursor + aligned_size <= page.capacity) {
+            target_page = &page;
+            break;
+        }
+    }
+    if (!target_page) {
+        for (auto& page : pages_) {
+            if (page.used_epoch < epoch && aligned_size <= page.capacity) {
+                page.cursor = 0;
+                page.used_epoch = epoch;
+                target_page = &page;
+                break;
+            }
+        }
+    }
+    if (!target_page) {
+        const u64 new_cap = (std::max)(default_page_capacity_, aligned_size);
+        auto buf_res = device.create_buffer({
+            .size_bytes = new_cap,
+            .uniform_buffer = uniform_buffer_,
+            .storage_buffer = storage_buffer_,
+            .debug_name = debug_name_ + "_p" + std::to_string(pages_.size()),
+        });
+        if (!buf_res) {
+            return std::unexpected(buf_res.error());
+        }
+        pages_.push_back(Page{
+            .buffer = *buf_res,
+            .capacity = new_cap,
+            .cursor = 0,
+            .used_epoch = epoch,
+        });
+        target_page = &pages_.back();
     }
 
-    if (cursor_ + aligned_size > capacity_) {
-        cursor_ = 0;
-    }
-
-    const u64 offset = cursor_;
-    if (auto res = device.upload_buffer(buffer_, data, offset); !res) {
+    const u64 offset = target_page->cursor;
+    if (auto res = device.upload_buffer(target_page->buffer, data, offset); !res) {
         return std::unexpected(res.error());
     }
-    cursor_ += aligned_size;
+    target_page->cursor += aligned_size;
     return BufferSlice{
-        .buffer = buffer_,
+        .buffer = target_page->buffer,
         .offset_bytes = offset,
         .size_bytes = aligned_size,
     };
 }
 
 void RingBufferArena::destroy(rhi::IRhiDevice& device) {
-    if (buffer_.is_valid()) {
-        device.destroy_buffer(buffer_);
-        buffer_ = {};
+    for (auto& page : pages_) {
+        if (page.buffer.is_valid()) {
+            device.destroy_buffer(page.buffer);
+            page.buffer = {};
+        }
     }
-    capacity_ = 0;
-    cursor_ = 0;
+    pages_.clear();
 }
 
 Result<std::filesystem::path> resolve_pbr_shader_dir() {
@@ -210,10 +249,12 @@ void compute_csm_cascades(const PbrCameraData& camera,
     const f32 near_p = (std::max)(camera.near_plane, 0.01f);
     const f32 far_p = (std::max)(camera.far_plane, near_p + 1.0f);
 
-    // Validate or synthesize practical split depths
+    // Validate or synthesize practical split depths within [near_p, far_p]
     bool valid_splits = true;
     for (u32 i = 0; i < count; ++i) {
-        if (!std::isfinite(out_csm.split_depths[i]) || out_csm.split_depths[i] <= near_p) {
+        if (!std::isfinite(out_csm.split_depths[i]) ||
+            out_csm.split_depths[i] <= near_p ||
+            out_csm.split_depths[i] > far_p) {
             valid_splits = false;
             break;
         }
@@ -264,7 +305,8 @@ void compute_csm_cascades(const PbrCameraData& camera,
 
     f32 prev_split = near_p;
     for (u32 c = 0; c < count; ++c) {
-        const f32 clamped_split = std::clamp(out_csm.split_depths[c], prev_split + 0.25f, far_p);
+        const f32 min_split = (std::min)(prev_split + 0.01f, far_p);
+        const f32 clamped_split = std::clamp(out_csm.split_depths[c], min_split, far_p);
         const f32 t0 = std::clamp((prev_split - near_p) * inv_range, 0.0f, 1.0f);
         const f32 t1 = std::clamp((clamped_split - near_p) * inv_range, 0.0f, 1.0f);
         prev_split = clamped_split;
@@ -288,19 +330,17 @@ void compute_csm_cascades(const PbrCameraData& camera,
         const Vec3 eye = center - sun_ray_dir * back_dist;
         const Mat4 light_view = glm::lookAtRH(eye, center, light_up);
 
-        // Snap projection origin to shadow texel grid to prevent shimmering
-        const f32 world_units_per_texel = (radius * 2.0f) / res;
-        Vec4 center_ls = light_view * Vec4(center, 1.0f);
-        center_ls.x = std::floor(center_ls.x / world_units_per_texel) * world_units_per_texel;
-        center_ls.y = std::floor(center_ls.y / world_units_per_texel) * world_units_per_texel;
-
-        const Mat4 light_proj = glm::orthoRH_ZO(
-            center_ls.x - radius,
-            center_ls.x + radius,
-            center_ls.y - radius,
-            center_ls.y + radius,
-            0.1f,
-            back_dist + radius * 2.5f);
+        // Anchor projection to a fixed world-origin shadow texel grid to prevent shimmering
+        Mat4 light_proj = glm::orthoRH_ZO(
+            -radius, radius, -radius, radius, 0.1f, back_dist + radius * 2.5f);
+        const Mat4 raw_lvp = light_proj * light_view;
+        Vec4 shadow_origin = raw_lvp * Vec4(0.0f, 0.0f, 0.0f, 1.0f);
+        shadow_origin *= (res * 0.5f);
+        const Vec2 rounded_origin(std::round(shadow_origin.x), std::round(shadow_origin.y));
+        const Vec2 round_offset =
+            (rounded_origin - Vec2(shadow_origin.x, shadow_origin.y)) * (2.0f / res);
+        light_proj[3][0] += round_offset.x;
+        light_proj[3][1] += round_offset.y;
 
         out_csm.light_view_proj[c] = array_from_mat4(light_proj * light_view);
     }

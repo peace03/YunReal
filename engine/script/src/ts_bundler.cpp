@@ -82,7 +82,9 @@ struct TsBundler::Impl {
         stdout_buffer.clear();
     }
 
-    [[nodiscard]] bool read_daemon_line(std::string& out_line) {
+    [[nodiscard]] bool read_daemon_line(std::string& out_line, u32 timeout_ms = 5000) {
+        const auto deadline =
+            std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout_ms);
         while (true) {
             const std::size_t nl = stdout_buffer.find('\n');
             if (nl != std::string::npos) {
@@ -93,9 +95,21 @@ struct TsBundler::Impl {
                 stdout_buffer.erase(0, nl + 1);
                 return true;
             }
+            DWORD avail = 0;
+            if (!PeekNamedPipe(stdout_read, nullptr, 0, nullptr, &avail, nullptr)) {
+                return false;
+            }
+            if (avail == 0) {
+                if (std::chrono::steady_clock::now() >= deadline) {
+                    return false;
+                }
+                std::this_thread::sleep_for(std::chrono::microseconds(200));
+                continue;
+            }
             char chunk[4096];
             DWORD bytes_read = 0;
-            if (!ReadFile(stdout_read, chunk, sizeof(chunk), &bytes_read, nullptr) ||
+            const DWORD to_read = (std::min)(avail, static_cast<DWORD>(sizeof(chunk)));
+            if (!ReadFile(stdout_read, chunk, to_read, &bytes_read, nullptr) ||
                 bytes_read == 0) {
                 return false;
             }
@@ -201,8 +215,9 @@ struct TsBundler::Impl {
         }
 
         const auto t0 = std::chrono::steady_clock::now();
+        const u64 req_id = next_request_id++;
         const DaemonRequest req{
-            .id = next_request_id++,
+            .id = req_id,
             .entry = path_to_utf8(entry),
             .sdkDir = path_to_utf8(resolved_sdk_dir),
         };
@@ -219,15 +234,21 @@ struct TsBundler::Impl {
         std::string resp_line;
         if (!read_daemon_line(resp_line)) {
             stop_daemon();
-            return make_error(ErrorCode::IoError, "Failed to read from bundler daemon");
+            return make_error(ErrorCode::IoError, "Bundler daemon read timed out or failed");
         }
         const auto t1 = std::chrono::steady_clock::now();
 
         DaemonResponse resp;
         if (const auto ec = glz::read<glz::opts{.error_on_unknown_keys = false}>(resp, resp_line);
             ec) {
+            stop_daemon();
             return make_error(ErrorCode::ParseError, "Failed to parse bundler daemon response",
                               glz::format_error(ec, resp_line));
+        }
+        if (resp.id != req_id) {
+            stop_daemon();
+            return make_error(ErrorCode::IoError,
+                              "Bundler daemon response ID mismatch; restarted daemon");
         }
 
         BundleOutput out;
@@ -258,9 +279,14 @@ struct TsBundler::Impl {
 
         std::error_code ec;
         std::wstring cmdline;
+        std::wstring alias_arg;
+        const auto sdk_entry = resolved_sdk_dir / "src" / "index.ts";
+        if (std::filesystem::is_regular_file(sdk_entry, ec) && !ec) {
+            alias_arg = L" --alias:@yunreal/sdk=\"" + sdk_entry.wstring() + L"\"";
+        }
         const std::wstring common_args =
-            L" --bundle --format=iife --global-name=__yrModule --platform=neutral --target=es2020 \"" +
-            entry.wstring() + L"\"";
+            L" --bundle --format=iife --global-name=__yrModule --platform=neutral --target=es2020" +
+            alias_arg + L" \"" + entry.wstring() + L"\"";
 
         if (std::filesystem::is_regular_file(native_exe, ec) && !ec) {
             cmdline = L"\"" + native_exe.wstring() + L"\"" + common_args;
@@ -312,18 +338,29 @@ struct TsBundler::Impl {
             return make_error(ErrorCode::IoError, "Failed to launch esbuild process");
         }
 
+        std::string stdout_data;
         std::string stderr_data;
+        std::thread stdout_reader([&]() { stdout_data = read_all_pipe(stdout_r); });
         std::thread stderr_reader([&]() { stderr_data = read_all_pipe(stderr_r); });
-        std::string stdout_data = read_all_pipe(stdout_r);
+
+        const DWORD wait_rc = WaitForSingleObject(pi.hProcess, 10000);
+        const bool timed_out = (wait_rc == WAIT_TIMEOUT);
+        if (timed_out) {
+            TerminateProcess(pi.hProcess, 1);
+        }
+        stdout_reader.join();
         stderr_reader.join();
 
-        WaitForSingleObject(pi.hProcess, INFINITE);
         DWORD exit_code = 1;
         GetExitCodeProcess(pi.hProcess, &exit_code);
         CloseHandle(pi.hProcess);
         CloseHandle(pi.hThread);
         CloseHandle(stdout_r);
         CloseHandle(stderr_r);
+
+        if (timed_out) {
+            return make_error(ErrorCode::IoError, "esbuild CLI process timed out after 10000ms");
+        }
 
         const auto t1 = std::chrono::steady_clock::now();
         BundleOutput out;

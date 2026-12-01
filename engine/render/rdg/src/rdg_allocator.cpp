@@ -11,12 +11,17 @@ namespace {
 [[nodiscard]] u32 resolve_scaled_extent(u32 base_extent,
                                         f32 scale,
                                         const std::optional<u32>& fixed_extent) noexcept {
+    constexpr u32 kMaxExtent = 16384u;
     if (fixed_extent.has_value()) {
-        return std::max<u32>(1u, *fixed_extent);
+        return std::clamp(*fixed_extent, 1u, kMaxExtent);
     }
-    const f64 scaled = std::round(static_cast<f64>(base_extent) * static_cast<f64>(scale));
-    if (scaled < 1.0) {
+    const f64 safe_scale = std::isfinite(scale) ? std::clamp(static_cast<f64>(scale), 0.0, 64.0) : 1.0;
+    const f64 scaled = std::round(static_cast<f64>(base_extent) * safe_scale);
+    if (!std::isfinite(scaled) || scaled < 1.0) {
         return 1u;
+    }
+    if (scaled >= static_cast<f64>(kMaxExtent)) {
+        return kMaxExtent;
     }
     return static_cast<u32>(scaled);
 }

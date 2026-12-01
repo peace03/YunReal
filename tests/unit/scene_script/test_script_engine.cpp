@@ -361,3 +361,75 @@ export function onUpdate(ctx: any, dt: number): void {
     REQUIRE(engine->step_update(world, 1.0f).has_value());
     REQUIRE(spinner.get<yr::ecs::Transform>().position[0] == Catch::Approx(21.0f));
 }
+
+TEST_CASE("QuickJS script engine interrupts infinite loops and rejects NaN or cross-entity writes",
+          "[script][security][regression]") {
+    TempDirGuard tmp("sandbox_hardening");
+    const auto sdk_dir = find_sdk_ts_dir();
+    REQUIRE(!sdk_dir.empty());
+
+    auto engine_res = yr::script::create_quickjs_script_engine(yr::script::ScriptEngineDesc{
+        .ts_sdk_dir = sdk_dir,
+    });
+    REQUIRE(engine_res.has_value());
+    auto& engine = *engine_res;
+
+    yr::ecs::World world;
+
+    // 1. Infinite loop must be interrupted safely via JS_SetInterruptHandler
+    const auto inf_ts = tmp.dir / "infinite_loop.ts";
+    write_ts_file(inf_ts, R"(
+export function onUpdate(ctx: any, dt: number): void {
+    while (true) {}
+}
+)");
+    flecs::entity looper = world.create_entity("looper");
+    looper.set<yr::ecs::Transform>(yr::ecs::Transform{});
+    REQUIRE(engine->bundle_and_load_module(inf_ts, world).has_value());
+    REQUIRE(engine->attach_entity_script(world, looper, inf_ts).has_value());
+
+    const auto t0 = std::chrono::steady_clock::now();
+    auto step_inf = engine->step_update(world, 0.016f);
+    const auto elapsed_ms =
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    REQUIRE(!step_inf.has_value());
+    REQUIRE(elapsed_ms < 2000.0);
+    auto inf_diags = engine->poll_diagnostics();
+    REQUIRE(!inf_diags.empty());
+
+    REQUIRE(engine->detach_entity_script(world, looper).has_value());
+
+    // 2. NaN Transform values and cross-entity writes must be rejected cleanly
+    const auto nan_ts = tmp.dir / "nan_write.ts";
+    write_ts_file(nan_ts, R"(
+export function onUpdate(ctx: any, dt: number): void {
+    ctx.setTransform({ position: [NaN, 0, 0] });
+}
+)");
+    flecs::entity victim = world.create_entity("victim");
+    victim.set<yr::ecs::Transform>(yr::ecs::Transform{.position = {3.0f, 4.0f, 5.0f}});
+    REQUIRE(engine->bundle_and_load_module(nan_ts, world).has_value());
+    REQUIRE(engine->attach_entity_script(world, victim, nan_ts).has_value());
+    REQUIRE(!engine->step_update(world, 0.016f).has_value());
+    REQUIRE(victim.get<yr::ecs::Transform>().position[0] == Catch::Approx(3.0f));
+    REQUIRE(!engine->poll_diagnostics().empty());
+
+    const auto cross_ts = tmp.dir / "cross_write.ts";
+    write_ts_file(cross_ts, R"(
+declare function __yr_set_transform(id: number, tr: any): void;
+export function onUpdate(ctx: any, dt: number): void {
+    __yr_set_transform(ctx.props.targetId, { position: [999, 999, 999] });
+}
+)");
+    flecs::entity attacker = world.create_entity("attacker");
+    attacker.set<yr::ecs::Transform>(yr::ecs::Transform{});
+    REQUIRE(engine->bundle_and_load_module(cross_ts, world).has_value());
+    REQUIRE(engine
+                ->attach_entity_script(
+                    world, attacker, cross_ts,
+                    "{\"targetId\":" + std::to_string(victim.id()) + "}")
+                .has_value());
+    REQUIRE(!engine->step_update(world, 0.016f).has_value());
+    REQUIRE(victim.get<yr::ecs::Transform>().position[0] == Catch::Approx(3.0f));
+    REQUIRE(!engine->poll_diagnostics().empty());
+}
