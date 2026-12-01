@@ -53,15 +53,8 @@ namespace {
 void apply_material_file(const std::filesystem::path& scene_dir,
                          const std::string& mat_rel_path,
                          render::PbrMaterialData& out_mat) {
-    if (mat_rel_path.empty()) {
-        return;
-    }
-    std::filesystem::path mat_path = detail::path_from_utf8(mat_rel_path);
-    if (mat_path.is_relative() && !scene_dir.empty()) {
-        mat_path = scene_dir / mat_path;
-    }
-    std::error_code ec;
-    if (!std::filesystem::is_regular_file(mat_path, ec) || ec) {
+    const std::filesystem::path mat_path = detail::resolve_scene_asset_path(scene_dir, mat_rel_path);
+    if (mat_path.empty()) {
         return;
     }
     std::ifstream ifs(mat_path, std::ios::in | std::ios::binary);

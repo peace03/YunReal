@@ -74,9 +74,9 @@ Result<CachedGpuMesh*> EngineRuntime::Impl::get_or_upload_mesh(const std::string
     } else if (key == "procedural://uv_sphere") {
         mesh = asset::create_procedural_uv_sphere(0.55f, 20u, 28u);
     } else {
-        std::filesystem::path mp = detail::path_from_utf8(key);
-        if (mp.is_relative() && !active_scene_dir.empty()) {
-            mp = active_scene_dir / mp;
+        std::filesystem::path mp = detail::resolve_scene_asset_path(active_scene_dir, key);
+        if (mp.empty()) {
+            mp = detail::path_from_utf8(key);
         }
         auto gltf = asset::load_gltf_scene(detail::path_to_utf8(mp));
         if (gltf && !gltf->meshes.empty()) {

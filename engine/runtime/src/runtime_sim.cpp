@@ -33,6 +33,56 @@ namespace {
     return "entity_" + std::to_string(static_cast<u64>(e.id()));
 }
 
+[[nodiscard]] bool is_user_scene_entity(flecs::entity entity) {
+    if (!entity.is_alive() || !entity.is_valid()) {
+        return false;
+    }
+    if (entity.id() == flecs::Wildcard || entity.id() == flecs::Any || entity.id() == flecs::This) {
+        return false;
+    }
+    if (entity.has<EcsComponent>() || entity.has(EcsModule) || entity.has(EcsPrefab) ||
+        entity.has<EcsMember>() || entity.has(flecs::Observer) ||
+        entity.has(flecs::System) || entity.has(flecs::Pipeline)) {
+        return false;
+    }
+    const char* name_cstr = entity.name().c_str();
+    if (!name_cstr || name_cstr[0] == '\0') {
+        return false;
+    }
+    const std::string_view name_sv{name_cstr};
+    if (name_sv == "yr" || name_sv == "flecs" || name_sv == "core" || name_sv == "*" ||
+        name_sv == "_" || name_sv.starts_with("flecs.") || name_sv.starts_with("yr.") ||
+        name_sv.starts_with("$")) {
+        return false;
+    }
+    for (flecs::entity p = entity.parent(); p.is_valid(); p = p.parent()) {
+        if (p.has(EcsModule)) {
+            return false;
+        }
+        if (const char* pn = p.name().c_str(); pn && pn[0] != '\0') {
+            const std::string_view psv{pn};
+            if (psv == "flecs" || psv == "yr" || psv == "core") {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+void clear_user_scene_entities(ecs::World& world) {
+    std::vector<flecs::entity> to_destroy;
+    world.raw().each([&](flecs::entity e) {
+        if (is_user_scene_entity(e)) {
+            to_destroy.push_back(e);
+        }
+    });
+    for (flecs::entity e : to_destroy) {
+        if (e.is_alive()) {
+            e.destruct();
+        }
+    }
+}
+
 } // namespace
 
 Result<void> EngineRuntime::Impl::reinit_physics_for_scene(const std::array<f32, 3>& gravity,
@@ -81,12 +131,9 @@ Result<void> EngineRuntime::Impl::attach_scene_scripts() {
         if (!sc.enabled || sc.module_path.empty()) {
             return;
         }
-        std::filesystem::path mod_path = detail::path_from_utf8(sc.module_path);
-        if (mod_path.is_relative() && !active_scene_dir.empty()) {
-            mod_path = (active_scene_dir / mod_path).lexically_normal();
-        }
-        std::error_code ec;
-        if (!std::filesystem::is_regular_file(mod_path, ec) || ec) {
+        std::filesystem::path mod_path =
+            detail::resolve_scene_asset_path(active_scene_dir, sc.module_path);
+        if (mod_path.empty()) {
             return;
         }
         pending.push_back(PendingScript{
@@ -129,9 +176,30 @@ Result<ecs::SceneDocument> EngineRuntime::load_scene_file(const std::filesystem:
                           "EngineRuntime must be initialized before load_scene_file().");
     }
 
+    // Validate against an isolated staging world first so failed loads preserve the active scene.
+    ecs::World staging_world;
+    auto validate_res = ecs::load_scene_file(staging_world, scene_path);
+    if (!validate_res) {
+        return std::unexpected(validate_res.error());
+    }
+
     if (!impl_->active_scene_path.empty()) {
         impl_->scene_mgr.unwatch_file(impl_->active_scene_path);
     }
+
+#ifdef YR_RUNTIME_HAS_SCRIPT
+    if (impl_->script_engine) {
+        std::vector<flecs::entity> scripted_entities;
+        impl_->world.raw().each([&](flecs::entity e, const ecs::ScriptComponent&) {
+            scripted_entities.push_back(e);
+        });
+        for (flecs::entity e : scripted_entities) {
+            (void)impl_->script_engine->detach_entity_script(impl_->world, e);
+        }
+    }
+#endif
+    impl_->loaded_script_modules.clear();
+    clear_user_scene_entities(impl_->world);
 
     auto load_res = ecs::load_scene_file(impl_->world, scene_path);
     if (!load_res) {
@@ -244,10 +312,11 @@ Result<ScriptReloadSummary> EngineRuntime::reload_scripts(std::string_view modul
         return summary;
     }
 
-    std::filesystem::path target = detail::path_from_utf8(module_path);
-    if (target.is_relative() && !impl_->active_scene_dir.empty()) {
-        std::error_code ec;
-        if (!std::filesystem::exists(target, ec) || ec) {
+    std::filesystem::path target =
+        detail::resolve_scene_asset_path(impl_->active_scene_dir, module_path);
+    if (target.empty()) {
+        target = detail::path_from_utf8(module_path);
+        if (target.is_relative() && !impl_->active_scene_dir.empty()) {
             target = (impl_->active_scene_dir / target).lexically_normal();
         }
     }

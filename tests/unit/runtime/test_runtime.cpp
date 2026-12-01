@@ -328,3 +328,111 @@ TEST_CASE("Runtime: EngineRuntime GPU frame + all 9 canonical MCP tools", "[runt
     REQUIRE(runtime.rhi_device()->validation_error_count() == 0u);
     runtime.shutdown();
 }
+
+TEST_CASE("Runtime: parent-relative script resolution and clean scene switching",
+          "[runtime][scene][script][regression]") {
+    TempDirGuard tmp("switch");
+
+    // Layout matching samples/03_vertical_slice: scenes/*.yun.scene.json + scripts/*.ts
+    const auto script_a = tmp.dir / "scripts" / "controller_a.ts";
+    write_text_file(script_a, R"(
+export function onInit(ctx: any): void {
+    const tr = ctx.getTransform();
+    tr.position[0] = 3.0;
+    ctx.setTransform(tr);
+}
+export function onUpdate(ctx: any, dt: number): void {
+    const tr = ctx.getTransform();
+    tr.position[0] += 4.0 * dt;
+    ctx.setTransform(tr);
+}
+)");
+
+    const auto scene_a = tmp.dir / "scenes" / "arena_a.yun.scene.json";
+    write_text_file(scene_a, R"({
+  "version": "1.0",
+  "entities": [
+    {
+      "id": "SceneA_Hero",
+      "components": {
+        "Transform": { "position": [0.0, 1.0, 0.0] },
+        "ScriptComponent": { "module_path": "scripts/controller_a.ts", "enabled": true }
+      }
+    },
+    {
+      "id": "SceneA_Static",
+      "components": {
+        "Transform": { "position": [5.0, 0.0, 0.0] }
+      }
+    }
+  ]
+})");
+
+    const auto broken_scene = tmp.dir / "scenes" / "broken.yun.scene.json";
+    write_text_file(broken_scene, "{ NOT VALID JSON");
+
+    const auto scene_b = tmp.dir / "scenes" / "arena_b.yun.scene.json";
+    write_text_file(scene_b, R"({
+  "version": "1.0",
+  "entities": [
+    {
+      "id": "SceneB_Prop",
+      "components": {
+        "Transform": { "position": [-2.0, 0.5, 0.0] }
+      }
+    }
+  ]
+})");
+
+    yr::runtime::EngineRuntime rt;
+    REQUIRE(rt.initialize({
+                  .headless = true,
+                  .enable_rhi = false,
+                  .enable_physics = true,
+                  .enable_audio = false,
+                  .enable_animation = false,
+                  .enable_scripts = true,
+                  .width = 64,
+                  .height = 64,
+              })
+                .has_value());
+
+    // 1. Load Scene A from scenes/ and verify scripts/controller_a.ts resolved via parent dir
+    REQUIRE(rt.load_scene_file(scene_a).has_value());
+    const auto hero_a = rt.world().raw().lookup("SceneA_Hero");
+    REQUIRE(hero_a.is_valid());
+    CHECK(hero_a.get<yr::ecs::Transform>().position[0] == Catch::Approx(3.0f));
+
+    auto step_a = rt.step_simulation(5, 0.1f, 42);
+    REQUIRE(step_a.has_value());
+    CHECK(hero_a.get<yr::ecs::Transform>().position[0] > 4.5f);
+
+    // Explicit parent-relative script reload succeeds
+    auto reload_res = rt.reload_scripts("scripts/controller_a.ts");
+    REQUIRE(reload_res.has_value());
+    CHECK(reload_res->ok);
+    CHECK(reload_res->reloaded_count == 1u);
+
+    // 2. Failed scene load preserves Scene A untouched
+    REQUIRE_FALSE(rt.load_scene_file(broken_scene).has_value());
+    CHECK(rt.world().raw().lookup("SceneA_Hero").is_valid());
+    CHECK(rt.world().raw().lookup("SceneA_Static").is_valid());
+
+    // 3. Loading Scene B cleanly destroys Scene A entities & script bindings
+    REQUIRE(rt.load_scene_file(scene_b).has_value());
+    CHECK_FALSE(rt.world().raw().lookup("SceneA_Hero").is_valid());
+    CHECK_FALSE(rt.world().raw().lookup("SceneA_Static").is_valid());
+    CHECK(rt.world().raw().lookup("SceneB_Prop").is_valid());
+
+    // Stepping Scene B succeeds without stale Scene A script callbacks
+    auto step_b = rt.step_simulation(3, 1.0f / 60.0f, 42);
+    REQUIRE(step_b.has_value());
+    CHECK(step_b->diffs.empty());
+
+    const std::string insp = yr::ai_bridge::handle_json_rpc_message(
+        rt.mcp_registry(),
+        R"({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"scene.inspect","arguments":{}}})");
+    CHECK(insp.find("SceneB_Prop") != std::string::npos);
+    CHECK(insp.find("SceneA_Hero") == std::string::npos);
+    CHECK(insp.find("SceneA_Static") == std::string::npos);
+}

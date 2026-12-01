@@ -121,6 +121,9 @@ namespace detail {
 [[nodiscard]] std::filesystem::path path_from_utf8(std::string_view utf8);
 [[nodiscard]] std::string path_to_utf8(const std::filesystem::path& path);
 [[nodiscard]] std::filesystem::path find_repo_file(const std::filesystem::path& rel_path);
+[[nodiscard]] std::filesystem::path resolve_scene_asset_path(
+    const std::filesystem::path& active_scene_dir,
+    std::string_view asset_path_utf8);
 [[nodiscard]] std::string aov_to_rdg_resource(std::string_view aov_name);
 
 } // namespace detail

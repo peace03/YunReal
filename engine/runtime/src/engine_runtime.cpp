@@ -53,6 +53,36 @@ std::filesystem::path find_repo_file(const std::filesystem::path& rel_path) {
     return {};
 }
 
+std::filesystem::path resolve_scene_asset_path(const std::filesystem::path& active_scene_dir,
+                                               std::string_view asset_path_utf8) {
+    if (asset_path_utf8.empty()) {
+        return {};
+    }
+    const std::filesystem::path rel = path_from_utf8(asset_path_utf8);
+    std::error_code ec;
+    if (rel.is_absolute()) {
+        return (std::filesystem::is_regular_file(rel, ec) && !ec) ? rel.lexically_normal()
+                                                                  : std::filesystem::path{};
+    }
+    if (!active_scene_dir.empty()) {
+        const auto direct = active_scene_dir / rel;
+        if (std::filesystem::is_regular_file(direct, ec) && !ec) {
+            return direct.lexically_normal();
+        }
+        if (active_scene_dir.has_parent_path()) {
+            const auto parent_rel = active_scene_dir.parent_path() / rel;
+            if (std::filesystem::is_regular_file(parent_rel, ec) && !ec) {
+                return parent_rel.lexically_normal();
+            }
+        }
+    }
+    const auto repo_hit = find_repo_file(rel);
+    if (!repo_hit.empty() && std::filesystem::is_regular_file(repo_hit, ec) && !ec) {
+        return repo_hit;
+    }
+    return {};
+}
+
 std::string aov_to_rdg_resource(std::string_view aov_name) {
     if (aov_name == "lit" || aov_name == "final_ldr") return "final_ldr";
     if (aov_name == "hdr_lit") return "hdr_lit";
