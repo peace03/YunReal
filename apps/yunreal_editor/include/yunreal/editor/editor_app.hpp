@@ -8,6 +8,7 @@
 #include <imgui.h>
 
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -153,6 +154,13 @@ public:
         mcp_console_log_.clear();
     }
 
+    /// Queues an action that may re-render the runtime (MCP calls, profiling) to run after
+    /// the current ImGui frame is submitted, so texture handles already recorded into the
+    /// ImDrawList (e.g. the viewport AOV) are not destroyed mid-frame.
+    void defer_ui_action(std::function<void()> action) {
+        deferred_ui_actions_.push_back(std::move(action));
+    }
+
 private:
     [[nodiscard]] Result<void> recreate_composite_target(u32 width, u32 height);
     void ensure_valid_selection();
@@ -177,6 +185,7 @@ private:
     GizmoOperation gizmo_op_ = GizmoOperation::Translate;
     GizmoSpace gizmo_space_ = GizmoSpace::World;
 
+    ecs::SceneSettings scene_settings_{};
     std::string selected_entity_id_;
     std::string hierarchy_filter_;
     std::string mcp_input_buffer_;
@@ -189,6 +198,7 @@ private:
     EditorFrameMetrics last_metrics_{};
     ai_bridge::FrameReport last_frame_report_{};
     std::vector<McpConsoleEntry> mcp_console_log_;
+    std::vector<std::function<void()>> deferred_ui_actions_;
 };
 
 } // namespace yr::editor

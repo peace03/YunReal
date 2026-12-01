@@ -189,19 +189,34 @@ namespace yr::editor::detail {
     return t * r * s;
 }
 
+/// Inverse of make_transform_mat: extracts YXZ Euler angles (R = Ry * Rx * Rz) so the gizmo
+/// round-trips through the same convention the renderer uses. ImGuizmo's own decompose is XYZ.
 [[nodiscard]] inline ecs::Transform decompose_transform_mat(const Mat4& mat) {
-    f32 tr[3] = {0.0f, 0.0f, 0.0f};
-    f32 rot[3] = {0.0f, 0.0f, 0.0f};
-    f32 sc[3] = {1.0f, 1.0f, 1.0f};
-    ImGuizmo::DecomposeMatrixToComponents(glm::value_ptr(mat), tr, rot, sc);
+    const Vec3 c0(mat[0]);
+    const Vec3 c1(mat[1]);
+    const Vec3 c2(mat[2]);
+    const f32 sx = glm::length(c0);
+    const f32 sy = glm::length(c1);
+    const f32 sz = glm::length(c2);
     ecs::Transform out{};
-    out.position = {tr[0], tr[1], tr[2]};
-    out.rotation_euler_deg = {rot[0], rot[1], rot[2]};
-    out.scale = {
-        std::abs(sc[0]) > 1e-4f ? sc[0] : 1.0f,
-        std::abs(sc[1]) > 1e-4f ? sc[1] : 1.0f,
-        std::abs(sc[2]) > 1e-4f ? sc[2] : 1.0f,
-    };
+    out.position = {mat[3][0], mat[3][1], mat[3][2]};
+    out.scale = {sx > 1e-4f ? sx : 1.0f, sy > 1e-4f ? sy : 1.0f, sz > 1e-4f ? sz : 1.0f};
+
+    // r(row, col) of the pure rotation; glm is column-major (mat[col][row]).
+    const Vec3 r0 = c0 / out.scale[0];
+    const Vec3 r1 = c1 / out.scale[1];
+    const Vec3 r2 = c2 / out.scale[2];
+    const f32 m12 = r2[1];
+    const f32 x = std::asin(std::clamp(-m12, -1.0f, 1.0f));
+    f32 y = 0.0f;
+    f32 z = 0.0f;
+    if (std::abs(m12) < 0.9999f) {
+        y = std::atan2(r2[0], r2[2]);
+        z = std::atan2(r0[1], r1[1]);
+    } else {
+        y = std::atan2(-r0[2], r0[0]); // gimbal lock: fold roll into yaw
+    }
+    out.rotation_euler_deg = {glm::degrees(x), glm::degrees(y), glm::degrees(z)};
     return out;
 }
 

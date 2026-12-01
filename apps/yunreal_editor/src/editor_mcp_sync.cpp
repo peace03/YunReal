@@ -5,6 +5,7 @@
 #include "yunreal/ai_bridge/mcp_server.hpp"
 #include "yunreal/ecs/components.hpp"
 
+#include <format>
 #include <algorithm>
 #include <glaze/glaze.hpp>
 #include <string>
@@ -111,8 +112,10 @@ Result<runtime::SimStepResult> EditorApp::step_simulation_once() {
     if (!initialized_) {
         return make_error(ErrorCode::InvalidArgument, "EditorApp is not initialized.");
     }
-    const std::string args = R"({"steps":1,"fixed_dt":)" + std::to_string(config_.fixed_dt) +
-                             R"(,"seed":)" + std::to_string(config_.seed) + "}";
+    // std::format emits the shortest round-trip, locale-independent float (exact 1/60, no
+    // 6-digit truncation), so Step matches Play's dt bit-for-bit.
+    const std::string args =
+        std::format(R"({{"steps":1,"fixed_dt":{},"seed":{}}})", config_.fixed_dt, config_.seed);
     auto res = runtime_.mcp_registry().invoke("sim.step", args);
     if (!res) {
         append_console_entry(McpConsoleEntry{

@@ -203,6 +203,13 @@ Result<ecs::SceneDocument> EditorApp::load_scene(const std::filesystem::path& sc
     if (!doc) {
         return std::unexpected(doc.error());
     }
+    if (doc->settings) {
+        scene_settings_ = *doc->settings;
+    } else {
+        scene_settings_ = ecs::SceneSettings{};
+        scene_settings_.fixed_dt = config_.fixed_dt;
+        scene_settings_.seed = config_.seed;
+    }
     selected_entity_id_.clear();
     ensure_valid_selection();
     status_message_ = "Loaded scene: " + detail::path_to_utf8(resolved.filename());
@@ -218,10 +225,8 @@ Result<void> EditorApp::save_active_scene(const std::filesystem::path& override_
     if (target.empty()) {
         return make_error(ErrorCode::InvalidArgument, "No active scene path to save.");
     }
-    ecs::SceneSettings settings{};
-    settings.fixed_dt = config_.fixed_dt;
-    settings.seed = config_.seed;
-    if (auto r = ecs::save_scene_file(runtime_.world(), target, settings); !r) {
+    // Preserve the loaded scene's settings (render_graph, environment_hdri, gravity, ...).
+    if (auto r = ecs::save_scene_file(runtime_.world(), target, scene_settings_); !r) {
         return r;
     }
     status_message_ = "Saved scene: " + detail::path_to_utf8(target.filename());
@@ -262,6 +267,9 @@ Result<EditorFrameMetrics> EditorApp::tick_and_render_frame(rhi::TextureHandle e
     if (playing_) {
         if (auto step = runtime_.step_simulation(1, config_.fixed_dt, config_.seed)) {
             last_physics_state_hash_ = step->physics_state_hash;
+        } else {
+            playing_ = false; // surface the failure instead of silently retrying every frame
+            status_message_ = "Simulation stopped: " + step.error().message;
         }
     }
 
@@ -309,6 +317,11 @@ Result<EditorFrameMetrics> EditorApp::tick_and_render_frame(rhi::TextureHandle e
 
     auto ui_stats_res = renderer_.render_frame(
         *device, render_target, fmt, config_.width, config_.height, draw_data);
+    auto deferred = std::move(deferred_ui_actions_);
+    deferred_ui_actions_.clear();
+    for (auto& action : deferred) {
+        action();
+    }
     if (!ui_stats_res) {
         return std::unexpected(ui_stats_res.error());
     }

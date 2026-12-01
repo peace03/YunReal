@@ -117,7 +117,10 @@ void draw_viewport_panel(EditorApp& app) {
         ImGui::Dummy(img_size);
     }
 
-    const f32 aspect = img_size.x / img_size.y;
+    // Overlays must project with the aspect the runtime rendered at, since the image is
+    // stretched into the panel.
+    const auto& rt_cfg = app.runtime().config();
+    const f32 aspect = static_cast<f32>(rt_cfg.width) / static_cast<f32>((std::max)(1u, rt_cfg.height));
     const detail::CameraMatrices cam = detail::compute_primary_camera_matrices(
         app.runtime().world(), aspect);
 

@@ -242,7 +242,7 @@ void draw_profiler_panel(EditorApp& app) {
     const auto& stats = app.runtime().last_frame_stats();
 
     if (ImGui::Button("Refresh Profile (MCP)")) {
-        (void)app.refresh_profiler(1);
+        app.defer_ui_action([&app] { (void)app.refresh_profiler(1); });
     }
     ImGui::SameLine();
     ImGui::Text("Frame #%llu | %ux%u | CPU: %.2f ms | GPU: %.2f ms | VRAM: %.0f MB",
@@ -290,24 +290,28 @@ void draw_mcp_console_panel(EditorApp& app) {
     }
 
     if (ImGui::Button("tools/list")) {
-        (void)app.execute_mcp_json_rpc(R"({"jsonrpc":"2.0","id":1,"method":"tools/list"})");
+        app.defer_ui_action([&app] {
+            (void)app.execute_mcp_json_rpc(R"({"jsonrpc":"2.0","id":1,"method":"tools/list"})");
+        });
     }
     ImGui::SameLine();
     if (ImGui::Button("scene.inspect")) {
-        (void)app.execute_mcp_json_rpc(
-            R"({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"scene.inspect","arguments":{}}})");
+        app.defer_ui_action([&app] {
+            (void)app.execute_mcp_json_rpc(
+                R"({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"scene.inspect","arguments":{}}})");
+        });
     }
     ImGui::SameLine();
     if (ImGui::Button("sim.step")) {
-        (void)app.step_simulation_once();
+        app.defer_ui_action([&app] { (void)app.step_simulation_once(); });
     }
     ImGui::SameLine();
     if (ImGui::Button("render.profile_frame")) {
-        (void)app.refresh_profiler(1);
+        app.defer_ui_action([&app] { (void)app.refresh_profiler(1); });
     }
     ImGui::SameLine();
     if (ImGui::Button("script.reload")) {
-        (void)app.reload_scripts();
+        app.defer_ui_action([&app] { (void)app.reload_scripts(); });
     }
     ImGui::SameLine();
     if (ImGui::Button("Clear")) {
@@ -317,7 +321,7 @@ void draw_mcp_console_panel(EditorApp& app) {
     ImGui::TextDisabled("Live Sync Events: %llu",
                         static_cast<unsigned long long>(app.live_sync_count()));
 
-    std::array<char, 1024> req_buf{};
+    std::array<char, 16384> req_buf{}; // fits multi-op scene.patch requests
     auto& input_str = app.mcp_input_buffer();
     const size_t copy_len = (std::min)(input_str.size(), req_buf.size() - 1u);
     if (copy_len > 0) {
@@ -330,7 +334,9 @@ void draw_mcp_console_panel(EditorApp& app) {
     ImGui::SameLine();
     if (ImGui::Button("Send RPC", ImVec2(110.0f, 0.0f)) || submitted) {
         if (!input_str.empty()) {
-            (void)app.execute_mcp_json_rpc(input_str);
+            app.defer_ui_action([&app, request = input_str] {
+                (void)app.execute_mcp_json_rpc(request);
+            });
         }
     }
 

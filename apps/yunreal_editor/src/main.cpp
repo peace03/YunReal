@@ -6,6 +6,7 @@
 #include <imgui.h>
 #include <imgui_impl_sdl3.h>
 
+#include <charconv>
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
@@ -43,12 +44,13 @@ void print_usage() {
     if (text.empty()) {
         return false;
     }
-    char* end = nullptr;
-    const unsigned long val = std::strtoul(std::string(text).c_str(), &end, 10);
-    if (!end || *end != '\0' || val == 0ul) {
+    // from_chars rejects signs ("-1" would wrap with strtoul) and reports u32 overflow.
+    yr::u32 val = 0;
+    const auto [ptr, ec] = std::from_chars(text.data(), text.data() + text.size(), val);
+    if (ec != std::errc{} || ptr != text.data() + text.size() || val == 0u) {
         return false;
     }
-    out = static_cast<yr::u32>(val);
+    out = val;
     return true;
 }
 
