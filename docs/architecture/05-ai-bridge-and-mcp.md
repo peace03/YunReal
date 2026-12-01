@@ -41,3 +41,12 @@ Every rendering milestone saves golden reference PNGs under `tests/visual_golden
 - **작업량 상한**: 도구는 호출 스레드(에디터 UI 포함)에서 동기 실행되므로 `sim.step.steps` ≤ 10000, `render.profile_frame.frames` / `render.capture_aov.frames` ≤ 600, 캡처 해상도는 축당 ≤ 8192로 제한합니다. 초과 요청은 `InvalidArgument`로 거부됩니다.
 - **해상도 복원**: `render.capture_aov`가 요청한 해상도는 캡처 동안에만 적용되며, 종료 시 라이브 렌더 해상도로 복원됩니다.
 - **결정론**: `sim.step.seed`와 씬 `settings.seed`는 스크립트의 `Math.random`을 결정론적 PRNG(sfc32)로 시드합니다. seed가 바뀔 때만 재시드하므로 연속된 `sim.step` 호출은 하나의 난수열을 이어 씁니다.
+
+## 6. 백그라운드 입력 (실제 마우스·키보드를 뺏지 않는 UI 제어)
+에이전트가 사용자의 마우스·키보드·포커스를 가져가지 않고 에디터·플레이어 창을 조작하는 경로입니다.
+- **사용**: 앱을 `--bg-input`(또는 환경 변수 `YR_BG_INPUT=1`, `scripts/run.ps1 -BgInput`)으로 실행한 뒤 `scripts/bg_input.ps1`로 입력을 보냅니다.
+  - 클릭: `bg_input.ps1 -Action click -Process yunreal_editor -X 315 -Y 578` (창 클라이언트 좌표)
+  - 키: `bg_input.ps1 -Action key -Process yunreal_player -Key w -HoldMs 800` (`-Action keys -Keys w,a`로 동시 입력)
+- **왜 평범한 `PostMessage(WM_MOUSEMOVE/WM_KEYDOWN)`이 아닌가**: SDL3 + Dear ImGui는 앱이 포커스를 가졌다고 믿는 동안 매 프레임 실제 커서 위치(`SDL_GetGlobalMouseState`)를 읽어 ImGui 마우스 위치를 덮어씁니다. 그래서 포스트한 이동이 무시되고 클릭이 엉뚱한 곳에 들어갑니다(실측: 위치가 실제 커서와 주입 위치 사이를 프레임마다 오갔음).
+- **구현**: 전용 창 메시지 `WM_APP+0x11`(마우스 상태: wParam=버튼 비트, lParam=x|y<<16)과 `WM_APP+0x12`(키: wParam=VK, lParam=1/0)를 `SDL_SetWindowsMessageHook`에서 가로채 `IWindow::poll_injected_input()`으로 전달합니다. 에디터는 ImGui 입력 큐의 대기 중인 위치 이벤트를 주입 위치로 덮어써 실제 커서가 어느 프레임에도 보이지 않게 하고, 플레이어는 키를 스크립트의 `ctx.isKeyDown()`과 종료(Esc)에 연결합니다.
+- **범위·안전**: 기본은 꺼져 있고(플래그나 환경 변수가 있어야 함), 같은 PC의 로컬 프로세스만 창에 메시지를 보낼 수 있으며, 주입은 마우스 위치·버튼·키 입력에 한정됩니다. 마지막 마우스 메시지 후 1.5초가 지나면 제어권이 실제 입력으로 돌아갑니다.

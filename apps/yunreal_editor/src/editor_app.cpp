@@ -7,6 +7,7 @@
 #include "yunreal/ecs/scene_codec.hpp"
 
 #include <imgui.h>
+#include <imgui_internal.h>
 #include <imgui_impl_sdl3.h>
 #include <ImGuizmo.h>
 
@@ -246,6 +247,75 @@ Result<void> EditorApp::resize(u32 width, u32 height) {
     return {};
 }
 
+namespace {
+
+[[nodiscard]] ImGuiKey imgui_key_from_vk(yr::i32 vk) {
+    if (vk >= 'A' && vk <= 'Z') return static_cast<ImGuiKey>(ImGuiKey_A + (vk - 'A'));
+    if (vk >= '0' && vk <= '9') return static_cast<ImGuiKey>(ImGuiKey_0 + (vk - '0'));
+    switch (vk) {
+    case 0x25: return ImGuiKey_LeftArrow;
+    case 0x26: return ImGuiKey_UpArrow;
+    case 0x27: return ImGuiKey_RightArrow;
+    case 0x28: return ImGuiKey_DownArrow;
+    case 0x20: return ImGuiKey_Space;
+    case 0x1B: return ImGuiKey_Escape;
+    case 0x0D: return ImGuiKey_Enter;
+    case 0x09: return ImGuiKey_Tab;
+    case 0x08: return ImGuiKey_Backspace;
+    case 0x2E: return ImGuiKey_Delete;
+    default: return ImGuiKey_None;
+    }
+}
+
+} // namespace
+
+void EditorApp::apply_injected_input() {
+    ImGuiIO& io = ImGui::GetIO();
+    // Added after the SDL backend's NewFrame, so these events win over the real cursor position
+    // the backend polls each frame while it believes the window is focused.
+    if (injected_.mouse_active) {
+        // The backend already queued the real cursor position this frame; rewrite every pending
+        // position event so no frame (and no trickled event) ever sees the real cursor.
+        for (ImGuiInputEvent& e : ImGui::GetCurrentContext()->InputEventsQueue) {
+            if (e.Type == ImGuiInputEventType_MousePos) {
+                e.MousePos.PosX = injected_.mouse_x;
+                e.MousePos.PosY = injected_.mouse_y;
+            }
+        }
+        io.AddMousePosEvent(injected_.mouse_x, injected_.mouse_y);
+        for (int b = 0; b < 2; ++b) {
+            const bool now_down = (injected_.mouse_buttons >> b) & 1u;
+            const bool was_down = (injected_prev_buttons_ >> b) & 1u;
+            if (now_down != was_down) {
+                io.AddMouseButtonEvent(b, now_down);
+            }
+        }
+        injected_prev_buttons_ = injected_.mouse_buttons;
+    } else if (injected_prev_active_) {
+        // Gesture ended: release anything still held so ImGui is never left mid-drag.
+        for (int b = 0; b < 2; ++b) {
+            if ((injected_prev_buttons_ >> b) & 1u) io.AddMouseButtonEvent(b, false);
+        }
+        injected_prev_buttons_ = 0;
+    }
+    injected_prev_active_ = injected_.mouse_active;
+
+    for (const auto& key : injected_.keys) {
+        if (const ImGuiKey ik = imgui_key_from_vk(key.vk); ik != ImGuiKey_None) {
+            io.AddKeyEvent(ik, key.down);
+        }
+        // Printable keys also produce text so injected typing works in input fields.
+        const bool printable = (key.vk >= 'A' && key.vk <= 'Z') || (key.vk >= '0' && key.vk <= '9') ||
+                               key.vk == 0x20;
+        if (key.down && printable) {
+            const yr::u32 ch = (key.vk >= 'A' && key.vk <= 'Z') ? static_cast<yr::u32>(key.vk - 'A' + 'a')
+                                                                 : static_cast<yr::u32>(key.vk);
+            io.AddInputCharacter(ch);
+        }
+    }
+    injected_.keys.clear();
+}
+
 Result<EditorFrameMetrics> EditorApp::tick_and_render_frame(rhi::TextureHandle external_target,
                                                             rhi::Format target_format,
                                                             f32 delta_seconds) {
@@ -283,6 +353,7 @@ Result<EditorFrameMetrics> EditorApp::tick_and_render_frame(rhi::TextureHandle e
         io.DisplaySize = ImVec2(static_cast<f32>(config_.width), static_cast<f32>(config_.height));
         io.DisplayFramebufferScale = ImVec2(1.0f, 1.0f);
     }
+    apply_injected_input(); // also in headless mode, so it is testable without a window
 
     frame_gizmo_drawn_ = false;
     ImGui::NewFrame();

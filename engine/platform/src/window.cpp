@@ -1,15 +1,30 @@
 #include "yunreal/platform/window.hpp"
 
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
 #include <algorithm>
 #include <cctype>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace yr::platform {
 
 namespace {
+
+[[nodiscard]] bool env_flag_enabled(const char* name) {
+    const char* v = SDL_getenv(name);
+    return v != nullptr && v[0] != '\0' && v[0] != '0';
+}
 
 [[nodiscard]] std::string lower_key_name(SDL_Keycode key) {
     std::string name = SDL_GetKeyName(key);
@@ -18,6 +33,29 @@ namespace {
     }
     return name;
 }
+
+}  // namespace
+
+std::string injected_key_name(i32 vk) {
+    if (vk >= 'A' && vk <= 'Z') return std::string(1, static_cast<char>(vk - 'A' + 'a'));
+    if (vk >= '0' && vk <= '9') return std::string(1, static_cast<char>(vk));
+    switch (vk) {
+    case 0x25: return "left";
+    case 0x26: return "up";
+    case 0x27: return "right";
+    case 0x28: return "down";
+    case 0x20: return "space";
+    case 0x1B: return "escape";
+    case 0x0D: return "return";
+    case 0x09: return "tab";
+    case 0x08: return "backspace";
+    case 0x10: return "shift";
+    case 0x11: return "ctrl";
+    default: return {};
+    }
+}
+
+namespace {
 
 class HeadlessWindow final : public IWindow {
 public:
@@ -208,8 +246,43 @@ public:
         }
     }
 
+    void poll_injected_input(InjectedInput& out) override {
+        out.keys = std::move(injected_keys_);
+        injected_keys_.clear();
+        out.mouse_buttons = injected_buttons_;
+        out.mouse_x = injected_x_;
+        out.mouse_y = injected_y_;
+        out.mouse_active =
+            injected_mouse_ticks_ != 0 && SDL_GetTicks() - injected_mouse_ticks_ < 1500u;
+    }
+
     [[nodiscard]] void* native_handle() const noexcept override {
         return window_;
+    }
+
+    /// Enables the PostMessage input channel. Messages are consumed here (SDL never sees them),
+    /// so nothing touches the real cursor, keyboard state or window focus.
+    void enable_injected_input() {
+#ifdef _WIN32
+        SDL_SetWindowsMessageHook(
+            [](void* userdata, MSG* msg) -> bool {
+                auto* self = static_cast<Sdl3Window*>(userdata);
+                if (msg->message != kInjectedMouseMessage && msg->message != kInjectedKeyMessage) {
+                    return true; // not ours: let SDL process it
+                }
+                if (msg->message == kInjectedMouseMessage) {
+                    self->injected_buttons_ = static_cast<u32>(msg->wParam);
+                    self->injected_x_ = static_cast<f32>(static_cast<i16>(msg->lParam & 0xFFFF));
+                    self->injected_y_ = static_cast<f32>(static_cast<i16>((msg->lParam >> 16) & 0xFFFF));
+                    self->injected_mouse_ticks_ = SDL_GetTicks() | 1u; // never 0 = "no message yet"
+                } else {
+                    self->injected_keys_.push_back(
+                        InjectedKey{.vk = static_cast<i32>(msg->wParam), .down = msg->lParam != 0});
+                }
+                return false;
+            },
+            this);
+#endif
     }
 
     [[nodiscard]] std::vector<std::string> required_vulkan_extensions() const override {
@@ -247,6 +320,11 @@ private:
     SDL_Window* window_ = nullptr;
     WindowDesc desc_;
     bool should_close_ = false;
+    std::vector<InjectedKey> injected_keys_;
+    u32 injected_buttons_ = 0;
+    f32 injected_x_ = 0.0f;
+    f32 injected_y_ = 0.0f;
+    u64 injected_mouse_ticks_ = 0;
 };
 
 } // namespace
@@ -279,7 +357,11 @@ Result<std::unique_ptr<IWindow>> create_window(const WindowDesc& desc) {
         return make_error(ErrorCode::IoError, err);
     }
 
-    return std::make_unique<Sdl3Window>(window, desc, std::move(video_guard));
+    auto sdl_window = std::make_unique<Sdl3Window>(window, desc, std::move(video_guard));
+    if (desc.accept_injected_input || env_flag_enabled("YR_BG_INPUT")) {
+        sdl_window->enable_injected_input();
+    }
+    return sdl_window;
 }
 
 } // namespace yr::platform

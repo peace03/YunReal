@@ -24,6 +24,7 @@ struct CliOptions {
     yr::u32 height = 720;
     std::string scene_path = "samples/03_vertical_slice/scenes/arena.yun.scene.json";
     std::string out_dir;
+    bool bg_input = false;
 };
 
 void print_usage() {
@@ -37,6 +38,7 @@ void print_usage() {
               << "  --width <W>        Viewport/window width in pixels (default: 1280)\n"
               << "  --height <H>       Viewport/window height in pixels (default: 720)\n"
               << "  --out <dir>        Output directory for headless editor_frame.png capture\n"
+              << "  --bg-input         Accept input posted by scripts/bg_input.ps1\n"
               << "  --help, -h         Show this help message\n";
 }
 
@@ -60,6 +62,10 @@ void print_usage() {
         if (arg == "--help" || arg == "-h") {
             opts.show_help = true;
             return true;
+        }
+        if (arg == "--bg-input") {
+            opts.bg_input = true;
+            continue;
         }
         if (arg == "--headless") {
             opts.headless = true;
@@ -156,6 +162,7 @@ int run_windowed(const CliOptions& opts) {
         .headless = false,
         .resizable = true,
         .hidpi = true,
+        .accept_injected_input = opts.bg_input,
     });
     if (!win_res) {
         yr::log_error("Failed to create SDL3 window: " + win_res.error().message);
@@ -199,6 +206,9 @@ int run_windowed(const CliOptions& opts) {
         if (!running) {
             break;
         }
+        yr::platform::InjectedInput injected;
+        window->poll_injected_input(injected);
+        editor.set_injected_input(std::move(injected));
 
         const auto fb = window->framebuffer_size();
         if (fb.x == 0 || fb.y == 0) {

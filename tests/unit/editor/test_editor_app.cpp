@@ -322,3 +322,59 @@ TEST_CASE("Editor: gizmo decompose round-trips the renderer's YXZ Euler conventi
         }
     }
 }
+
+TEST_CASE("Editor: injected background input drives ImGui mouse and keys without a real device",
+          "[editor][input][gpu]") {
+    yr::editor::EditorApp editor;
+    yr::editor::EditorConfig cfg{};
+    cfg.headless = true;
+    cfg.width = 320;
+    cfg.height = 180;
+    cfg.initial_scene = find_arena_scene_path();
+    auto init = editor.initialize(cfg);
+    if (!init) {
+        SKIP("Headless Vulkan editor unavailable: " << init.error().message);
+    }
+    REQUIRE(editor.tick_and_render_frame().has_value());
+
+    auto inject = [&](bool active, float x, float y, yr::u32 buttons,
+                      std::vector<yr::platform::InjectedKey> keys = {}) {
+        yr::platform::InjectedInput in;
+        in.mouse_active = active;
+        in.mouse_x = x;
+        in.mouse_y = y;
+        in.mouse_buttons = buttons;
+        in.keys = std::move(keys);
+        editor.set_injected_input(std::move(in));
+        REQUIRE(editor.tick_and_render_frame().has_value());
+    };
+
+    // Hover, then press: ImGui sees the injected position and the held button.
+    inject(true, 120.0f, 60.0f, 0u);
+    CHECK(ImGui::GetIO().MousePos.x == Catch::Approx(120.0f));
+    CHECK(ImGui::GetIO().MousePos.y == Catch::Approx(60.0f));
+    inject(true, 120.0f, 60.0f, 1u);
+    inject(true, 120.0f, 60.0f, 1u);
+    CHECK(ImGui::GetIO().MouseDown[0]);
+    inject(true, 120.0f, 60.0f, 0u);
+    inject(true, 120.0f, 60.0f, 0u);
+    CHECK_FALSE(ImGui::GetIO().MouseDown[0]);
+
+    // A gesture that ends while the button is held must not leave ImGui mid-drag.
+    inject(true, 40.0f, 40.0f, 1u);
+    inject(true, 40.0f, 40.0f, 1u);
+    CHECK(ImGui::GetIO().MouseDown[0]);
+    inject(false, 0.0f, 0.0f, 0u);
+    inject(false, 0.0f, 0.0f, 0u);
+    CHECK_FALSE(ImGui::GetIO().MouseDown[0]);
+
+    // Keys reach ImGui as key events.
+    inject(false, 0, 0, 0u, {{.vk = 0x25, .down = true}});
+    inject(false, 0, 0, 0u);
+    CHECK(ImGui::IsKeyDown(ImGuiKey_LeftArrow));
+    inject(false, 0, 0, 0u, {{.vk = 0x25, .down = false}});
+    inject(false, 0, 0, 0u);
+    CHECK_FALSE(ImGui::IsKeyDown(ImGuiKey_LeftArrow));
+
+    editor.shutdown();
+}

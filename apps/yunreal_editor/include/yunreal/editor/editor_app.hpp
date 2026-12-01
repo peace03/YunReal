@@ -3,6 +3,7 @@
 #include "yunreal/core/result.hpp"
 #include "yunreal/editor/editor_types.hpp"
 #include "yunreal/editor/imgui_rhi_renderer.hpp"
+#include "yunreal/platform/window.hpp"
 #include "yunreal/runtime/engine_runtime.hpp"
 
 #include <imgui.h>
@@ -154,6 +155,12 @@ public:
         mcp_console_log_.clear();
     }
 
+    /// Input posted by another process (see platform::InjectedInput): applied to ImGui after the
+    /// next NewFrame, overriding the real cursor while the gesture is active.
+    void set_injected_input(platform::InjectedInput input) {
+        injected_ = std::move(input);
+    }
+
     /// Queues an action that may re-render the runtime (MCP calls, profiling) to run after
     /// the current ImGui frame is submitted, so texture handles already recorded into the
     /// ImDrawList (e.g. the viewport AOV) are not destroyed mid-frame.
@@ -198,6 +205,10 @@ private:
     ai_bridge::FrameReport last_frame_report_{};
     std::vector<McpConsoleEntry> mcp_console_log_;
     std::vector<std::function<void()>> deferred_ui_actions_;
+    platform::InjectedInput injected_;
+    u32 injected_prev_buttons_ = 0;
+    bool injected_prev_active_ = false;
+    void apply_injected_input();
 };
 
 } // namespace yr::editor

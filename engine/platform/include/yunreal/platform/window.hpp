@@ -16,7 +16,35 @@ struct WindowDesc {
     bool headless = false;
     bool resizable = true;
     bool hidpi = true;
+    /// Accept input posted by another process (scripts/bg_input.ps1) without moving the real
+    /// cursor or keyboard focus. Off by default; also enabled by env var YR_BG_INPUT=1.
+    bool accept_injected_input = false;
 };
+
+/// Windows messages (WM_APP + n) understood when injected input is enabled.
+///   kInjectedMouseMessage: wParam = button bits (1 left, 2 right), lParam = client x | y << 16
+///   kInjectedKeyMessage:   wParam = virtual-key code, lParam = 1 key down / 0 key up
+inline constexpr u32 kInjectedMouseMessage = 0x8000u + 0x11u;
+inline constexpr u32 kInjectedKeyMessage = 0x8000u + 0x12u;
+
+struct InjectedKey {
+    i32 vk = 0; ///< Windows virtual-key code
+    bool down = false;
+};
+
+/// Injected input collected since the last poll. The mouse stays "active" for ~1.5 s after the
+/// last mouse message so a hover -> click sequence is seen as one continuous gesture.
+struct InjectedInput {
+    bool mouse_active = false;
+    f32 mouse_x = 0.0f;
+    f32 mouse_y = 0.0f;
+    u32 mouse_buttons = 0;
+    std::vector<InjectedKey> keys;
+};
+
+/// Lower-case key name matching Event::key_name / script ctx.isKeyDown ("w", "left", "space",
+/// "escape", "return"); empty for unmapped virtual keys.
+[[nodiscard]] std::string injected_key_name(i32 vk);
 
 enum class EventType {
     None = 0,
@@ -49,6 +77,8 @@ public:
     [[nodiscard]] virtual bool is_headless() const noexcept = 0;
     [[nodiscard]] virtual bool should_close() const noexcept = 0;
     virtual void poll_events(std::vector<Event>& out_events) = 0;
+    /// Input injected by another process (needs WindowDesc::accept_injected_input). Default: none.
+    virtual void poll_injected_input(InjectedInput& out) { out = {}; }
     [[nodiscard]] virtual void* native_handle() const noexcept = 0;
 
     /// Returns Vulkan instance extensions required by this window (empty if headless).

@@ -5,6 +5,8 @@ param(
     [string]$App,
     [ValidateSet("windows-msvc-debug", "windows-msvc-release")]
     [string]$Preset = "windows-msvc-debug",
+    # 앱이 scripts/bg_input.ps1 의 백그라운드 입력(마우스·키보드를 뺏지 않는 PostMessage 채널)을 받게 한다.
+    [switch]$BgInput,
     [Parameter(ValueFromRemainingArguments = $true)]
     [string[]]$AppArgs
 )
@@ -21,6 +23,7 @@ if (-not (Test-Path $exe)) {
 }
 Push-Location $RepoRoot
 try {
+    if ($BgInput) { $AppArgs = @("--bg-input") + $AppArgs }
     & $exe @AppArgs
     exit $LASTEXITCODE
 } finally {

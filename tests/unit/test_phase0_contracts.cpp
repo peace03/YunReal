@@ -159,3 +159,29 @@ TEST_CASE("Phase 0 contract stubs behave predictably", "[platform][rhi][asset]")
     REQUIRE_FALSE(gltf_res.has_value());
     REQUIRE(gltf_res.error().code == yr::ErrorCode::NotFound);
 }
+
+TEST_CASE("Injected input: virtual keys map to the names scripts and the player use",
+          "[platform][input]") {
+    using yr::platform::injected_key_name;
+    CHECK(injected_key_name('W') == "w");
+    CHECK(injected_key_name('A') == "a");
+    CHECK(injected_key_name('7') == "7");
+    CHECK(injected_key_name(0x25) == "left");
+    CHECK(injected_key_name(0x28) == "down");
+    CHECK(injected_key_name(0x20) == "space");
+    CHECK(injected_key_name(0x1B) == "escape");
+    CHECK(injected_key_name(0xFF).empty()); // unmapped keys are ignored, not guessed
+
+    // The injected message ids are a stable contract with scripts/bg_input.ps1 (WM_APP + n).
+    CHECK(yr::platform::kInjectedMouseMessage == 0x8011u);
+    CHECK(yr::platform::kInjectedKeyMessage == 0x8012u);
+
+    // Headless windows never produce injected input.
+    auto headless = yr::platform::create_window({.headless = true});
+    REQUIRE(headless.has_value());
+    yr::platform::InjectedInput in;
+    in.mouse_active = true;
+    (*headless)->poll_injected_input(in);
+    CHECK_FALSE(in.mouse_active);
+    CHECK(in.keys.empty());
+}

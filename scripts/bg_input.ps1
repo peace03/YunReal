@@ -1,0 +1,106 @@
+﻿[CmdletBinding()]
+param(
+    [Parameter(Mandatory = $true)]
+    [ValidateSet("click", "key", "keys", "info")]
+    [string]$Action,
+    # 대상 프로세스 이름 (확장자 제외): yunreal_editor, yunreal_player, YunRealArena ...
+    [Parameter(Mandatory = $true)]
+    [string]$Process,
+    # click: 창 클라이언트 좌표 (제목 표시줄·테두리를 뺀 영역 기준; -Action info로 오프셋 확인)
+    [int]$X = 0,
+    [int]$Y = 0,
+    [ValidateSet("left", "right")]
+    [string]$Button = "left",
+    # key/keys: 키 이름 (w a s d up down left right space esc enter tab backspace 0-9 a-z)
+    [string]$Key = "",
+    [string[]]$Keys = @(),
+    # key/keys: 누르고 있는 시간(ms)
+    [int]$HoldMs = 120
+)
+
+# 사용자의 마우스·키보드·창 포커스를 건드리지 않고 YunReal 앱(에디터·플레이어)에 입력을 보낸다.
+#
+# 대상 앱은 --bg-input 으로 실행했거나 환경 변수 YR_BG_INPUT=1 이어야 한다
+# (scripts/run.ps1 -BgInput 이 이를 대신 해 준다).
+#
+# 왜 일반 WM_MOUSEMOVE/WM_KEYDOWN이 아닌가: SDL3 + Dear ImGui는 앱이 포커스를 가졌다고 믿는 동안
+# 매 프레임 "실제" 커서 위치를 전역 상태로 읽어 ImGui 마우스 위치를 덮어쓴다. 그래서 PostMessage로
+# 보낸 이동이 무시되고 클릭이 엉뚱한 곳에 들어간다(실측). 대신 앱이 이해하는 전용 창 메시지
+# (WM_APP+0x11 마우스 상태, WM_APP+0x12 키)를 보내고, 앱이 SDL 훅에서 가로채 ImGui·스크립트에 직접
+# 전달한다. 실제 입력 장치와 OS 포커스는 전혀 쓰지 않는다.
+#   powershell -ExecutionPolicy Bypass -File scripts/bg_input.ps1 -Action click -Process yunreal_editor -X 315 -Y 578
+#   powershell -ExecutionPolicy Bypass -File scripts/bg_input.ps1 -Action key   -Process YunRealArena -Key w -HoldMs 800
+$ErrorActionPreference = "Stop"
+
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class YrWin {
+    [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
+    [DllImport("user32.dll", SetLastError = true)] public static extern bool PostMessageW(IntPtr h, uint msg, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RECT r);
+    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+    [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref POINT p);
+}
+"@
+
+$WM_YR_MOUSE = 0x8000 + 0x11   # wParam = 버튼 비트(1 왼쪽, 2 오른쪽), lParam = x | y << 16
+$WM_YR_KEY = 0x8000 + 0x12     # wParam = 가상 키 코드, lParam = 1 누름 / 0 뗌
+
+$proc = Get-Process -Name $Process -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+if (-not $proc) { throw "'$Process' 프로세스의 창을 찾지 못했습니다." }
+$hwnd = $proc.MainWindowHandle
+
+function Send([uint32]$msg, [int64]$w, [int64]$l) {
+    if (-not [YrWin]::PostMessageW($hwnd, $msg, [IntPtr]$w, [IntPtr]$l)) {
+        throw "PostMessage 실패 (msg=0x{0:X})" -f $msg
+    }
+}
+function MouseState([int]$buttons, [int]$x, [int]$y) {
+    Send $WM_YR_MOUSE $buttons ([int64]((($y -band 0xFFFF) -shl 16) -bor ($x -band 0xFFFF)))
+}
+
+$vk = @{
+    "left" = 0x25; "up" = 0x26; "right" = 0x27; "down" = 0x28; "space" = 0x20; "esc" = 0x1B; "escape" = 0x1B
+    "enter" = 0x0D; "return" = 0x0D; "tab" = 0x09; "backspace" = 0x08; "delete" = 0x2E
+}
+foreach ($c in [char[]]"abcdefghijklmnopqrstuvwxyz") { $vk["$c"] = [int][char]::ToUpper($c) }
+foreach ($c in [char[]]"0123456789") { $vk["$c"] = [int]$c }
+
+function PressKeys([string[]]$names, [int]$holdMs) {
+    foreach ($n in $names) {
+        if (-not $vk.ContainsKey($n.ToLower())) { throw "알 수 없는 키: $n" }
+        Send $WM_YR_KEY $vk[$n.ToLower()] 1
+    }
+    Start-Sleep -Milliseconds $holdMs
+    # Esc 등으로 앱이 이미 종료됐다면 키 뗌 전달은 실패해도 정상이다.
+    foreach ($n in $names) { try { Send $WM_YR_KEY $vk[$n.ToLower()] 0 } catch { } }
+}
+
+switch ($Action) {
+    "info" {
+        $client = New-Object YrWin+RECT; $win = New-Object YrWin+RECT; $pt = New-Object YrWin+POINT
+        [void][YrWin]::GetClientRect($hwnd, [ref]$client); [void][YrWin]::GetWindowRect($hwnd, [ref]$win)
+        [void][YrWin]::ClientToScreen($hwnd, [ref]$pt)
+        "hwnd=0x{0:X} title='{1}' client={2}x{3} client_origin_in_window=({4},{5})" -f $hwnd.ToInt64(), $proc.MainWindowTitle,
+            $client.Right, $client.Bottom, ($pt.X - $win.Left), ($pt.Y - $win.Top)
+    }
+    "click" {
+        $b = if ($Button -eq "left") { 1 } else { 2 }
+        # ImGui는 호버를 한 프레임 먼저 봐야 클릭을 버튼에 넘긴다: 이동 -> 잠시 대기 -> 누름 -> 뗌.
+        MouseState 0 $X $Y
+        Start-Sleep -Milliseconds 120
+        MouseState $b $X $Y
+        Start-Sleep -Milliseconds 120
+        MouseState 0 $X $Y
+    }
+    "key" {
+        if (-not $Key) { throw "-Key가 필요합니다." }
+        PressKeys @($Key) $HoldMs
+    }
+    "keys" {
+        if ($Keys.Count -eq 0) { throw "-Keys가 필요합니다." }
+        PressKeys $Keys $HoldMs
+    }
+}

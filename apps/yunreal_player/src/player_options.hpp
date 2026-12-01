@@ -15,6 +15,7 @@ struct PlayerOptions {
     bool headless = false;
     bool mcp_mode = false;
     bool enable_validation = true;
+    bool bg_input = false; ///< accept PostMessage-injected input (scripts/bg_input.ps1)
     std::string scene_path = "samples/03_vertical_slice/scenes/arena.yun.scene.json";
     std::string out_dir;
     std::vector<std::string> aovs = {"lit"};

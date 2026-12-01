@@ -276,6 +276,7 @@ int run_windowed(const PlayerOptions& opts) {
         .headless = false,
         .resizable = true,
         .hidpi = true,
+        .accept_injected_input = opts.bg_input,
     });
     if (!win_res) {
         std::cerr << "Error: failed to create SDL3 window: " << win_res.error().message << '\n';
@@ -335,6 +336,23 @@ int run_windowed(const PlayerOptions& opts) {
             } else if (ev.type == platform::EventType::KeyUp) {
                 std::erase(pressed_keys, ev.key_name);
             }
+        }
+        // Keys posted by another process (scripts/bg_input.ps1) behave like real key events.
+        platform::InjectedInput injected;
+        window->poll_injected_input(injected);
+        for (const auto& k : injected.keys) {
+            const std::string name = platform::injected_key_name(k.vk);
+            if (name.empty()) continue;
+            if (k.down && name == "escape") {
+                quit_requested = true;
+            } else if (k.down && std::ranges::find(pressed_keys, name) == pressed_keys.end()) {
+                pressed_keys.push_back(name);
+            } else if (!k.down) {
+                std::erase(pressed_keys, name);
+            }
+        }
+        if (quit_requested) {
+            break;
         }
         if (auto* scripts = runtime.script_engine()) {
             scripts->set_pressed_keys(pressed_keys);

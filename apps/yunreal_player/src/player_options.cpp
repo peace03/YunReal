@@ -159,6 +159,7 @@ void print_player_usage() {
         << "  --out <dir>          Output directory for captured AOV PNGs and frame_report.json\n"
         << "  --mcp                Start JSON-RPC 2.0 MCP stdio server attached to EngineRuntime\n"
         << "  --no-validation      Disable Vulkan validation layers\n"
+        << "  --bg-input           Accept input posted by scripts/bg_input.ps1 (no real mouse/keyboard)\n"
         << "  --help, -h           Show this help message\n";
 }
 
@@ -190,6 +191,10 @@ Result<PlayerOptions> parse_player_options(int argc, char** argv) {
         }
         if (arg == "--no-validation") {
             opts.enable_validation = false;
+            continue;
+        }
+        if (arg == "--bg-input") {
+            opts.bg_input = true;
             continue;
         }
         if (arg == "--scene") {
