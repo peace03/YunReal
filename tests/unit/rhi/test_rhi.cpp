@@ -3,10 +3,13 @@
 #include "yunreal/platform/file_watch.hpp"
 #include "yunreal/platform/window.hpp"
 #include "yunreal/rhi/rhi_device.hpp"
+#include "rhi_phase3_spirv.hpp"
 
+#include <array>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <span>
 #include <thread>
 #include <vector>
@@ -865,4 +868,272 @@ TEST_CASE("RHI Phase 2 compute dispatch UAV, sampler, 2DArray/3D textures, copy_
     device->destroy_compute_pipeline(*cp_ret);
     device->destroy_shader(*cs_ret);
     REQUIRE(device->validation_error_count() == 0);
+}
+
+// ---------------------------------------------------------------------------
+// Phase 3 Stage 1: indirect dispatch, mesh shaders, ray query acceleration structures.
+// ---------------------------------------------------------------------------
+namespace {
+
+using namespace yr::rhi;
+
+std::unique_ptr<IRhiDevice> make_phase3_device() {
+    auto dev_ret = create_rhi_device({.headless = true, .enable_validation = true});
+    if (!dev_ret) {
+        WARN("Skipping Phase 3 GPU test, Vulkan device creation failed: " << dev_ret.error().message);
+        return nullptr;
+    }
+    return std::move(*dev_ret);
+}
+
+template <size_t N>
+ShaderDesc make_shader_desc(ShaderStage stage, const yr::u32 (&words)[N], const char* name) {
+    const auto* bytes = reinterpret_cast<const yr::u8*>(words);
+    return ShaderDesc{.stage = stage,
+                      .spirv = std::vector<yr::u8>(bytes, bytes + sizeof(words)),
+                      .entry_point = "main",
+                      .debug_name = name};
+}
+
+void upload_u32(IRhiDevice& dev, BufferHandle buf, std::initializer_list<yr::u32> values) {
+    std::vector<yr::u32> data(values);
+    REQUIRE(dev.upload_buffer(buf, std::span<const yr::u8>(
+                                       reinterpret_cast<const yr::u8*>(data.data()),
+                                       data.size() * sizeof(yr::u32)))
+                .has_value());
+}
+
+// Returns RGBA bytes of pixel (x, y) in a width-wide RGBA8 readback.
+std::array<yr::u8, 4> pixel_at(const std::vector<yr::u8>& px, yr::u32 width, yr::u32 x, yr::u32 y) {
+    const size_t i = (static_cast<size_t>(y) * width + x) * 4;
+    return {px[i], px[i + 1], px[i + 2], px[i + 3]};
+}
+
+// Clears `tex` to opaque black via an empty render pass.
+void record_clear(IRhiCommandList& cmd, TextureHandle tex) {
+    cmd.begin_render_pass({.color_targets = {tex},
+                           .clear_colors = {{.rgba = {0, 0, 0, 1}, .should_clear = true}},
+                           .debug_name = "ClearPass"});
+    cmd.end_render_pass();
+}
+
+using Rgba = std::array<yr::u8, 4>;
+
+} // namespace
+
+TEST_CASE("RHI Phase 3 dispatch_indirect runs only the indirect group count", "[rhi][phase3]") {
+    auto device = make_phase3_device();
+    if (!device) {
+        return;
+    }
+    auto shader = device->create_shader(
+        make_shader_desc(ShaderStage::Compute, test_spirv::kFillRedComputeSpirv, "FillRedCS"));
+    REQUIRE(shader.has_value());
+    auto pipe = device->create_compute_pipeline(
+        {.compute_shader = *shader,
+         .bindings = {{.set = 0, .binding = 0, .kind = BindingKind::TextureUav}},
+         .debug_name = "FillRedPipe"});
+    REQUIRE(pipe.has_value());
+    auto tex = device->create_texture({.width = 16, .height = 16, .format = Format::RGBA8_UNORM,
+                                       .render_target = true, .uav = true, .debug_name = "IndirectOut"});
+    REQUIRE(tex.has_value());
+
+    auto args = device->create_buffer({.size_bytes = 12, .indirect_buffer = true,
+                                       .debug_name = "DispatchArgs"});
+    REQUIRE(args.has_value());
+    upload_u32(*device, *args, {2, 1, 1}); // 16x8 pixels only
+
+    auto cmd_ret = device->create_command_list();
+    REQUIRE(cmd_ret.has_value());
+    auto& cmd = **cmd_ret;
+    cmd.begin();
+    record_clear(cmd, *tex);
+    cmd.set_compute_pipeline(*pipe);
+    cmd.set_storage_texture(0, 0, *tex);
+    cmd.dispatch_indirect(*args, 0);
+    cmd.end();
+    REQUIRE(device->submit(cmd).has_value());
+
+    auto px = device->readback_texture(*tex);
+    REQUIRE(px.has_value());
+    CHECK(pixel_at(*px, 16, 0, 0) == Rgba{255, 0, 0, 255});
+    CHECK(pixel_at(*px, 16, 15, 7) == Rgba{255, 0, 0, 255});
+    CHECK(pixel_at(*px, 16, 0, 8) == Rgba{0, 0, 0, 255});
+
+    // Buffer without indirect usage must be rejected at record time.
+    auto plain = device->create_buffer({.size_bytes = 12, .storage_buffer = true});
+    REQUIRE(plain.has_value());
+    auto bad_ret = device->create_command_list();
+    REQUIRE(bad_ret.has_value());
+    auto& bad = **bad_ret;
+    bad.begin();
+    bad.set_compute_pipeline(*pipe);
+    bad.set_storage_texture(0, 0, *tex);
+    bad.dispatch_indirect(*plain, 0);
+    bad.end();
+    auto bad_submit = device->submit(bad);
+    REQUIRE_FALSE(bad_submit.has_value());
+    CHECK(bad_submit.error().code == yr::ErrorCode::InvalidArgument);
+
+    CHECK(device->validation_error_count() == 0);
+}
+
+TEST_CASE("RHI Phase 3 mesh shader dispatch_mesh and dispatch_mesh_indirect", "[rhi][phase3][mesh]") {
+    auto device = make_phase3_device();
+    if (!device) {
+        return;
+    }
+
+    if (!device->capabilities().mesh_shaders_supported) {
+        auto pipe = device->create_meshlet_pipeline({});
+        REQUIRE_FALSE(pipe.has_value());
+        CHECK(pipe.error().code == yr::ErrorCode::UnsupportedFeature);
+
+        auto cmd_ret = device->create_command_list();
+        REQUIRE(cmd_ret.has_value());
+        auto& cmd = **cmd_ret;
+        cmd.begin();
+        cmd.dispatch_mesh(1, 1, 1);
+        cmd.end();
+        auto submit = device->submit(cmd);
+        REQUIRE_FALSE(submit.has_value());
+        CHECK(submit.error().code == yr::ErrorCode::UnsupportedFeature);
+        CHECK(device->validation_error_count() == 0);
+        return;
+    }
+
+    auto ms = device->create_shader(
+        make_shader_desc(ShaderStage::Mesh, test_spirv::kTriangleMeshSpirv, "TriMS"));
+    auto fs = device->create_shader(
+        make_shader_desc(ShaderStage::Fragment, test_spirv::kGreenFragmentSpirv, "GreenFS"));
+    REQUIRE(ms.has_value());
+    REQUIRE(fs.has_value());
+    auto pipe = device->create_meshlet_pipeline({.mesh_shader = *ms,
+                                                 .fragment_shader = *fs,
+                                                 .color_formats = {Format::RGBA8_UNORM},
+                                                 .cull_mode = CullMode::None,
+                                                 .debug_name = "TriMeshPipe"});
+    REQUIRE(pipe.has_value());
+
+    auto rt = device->create_texture({.width = 32, .height = 32, .format = Format::RGBA8_UNORM,
+                                      .render_target = true, .debug_name = "MeshRT"});
+    REQUIRE(rt.has_value());
+    auto args = device->create_buffer({.size_bytes = 12, .indirect_buffer = true});
+    REQUIRE(args.has_value());
+    upload_u32(*device, *args, {1, 1, 1});
+
+    for (const bool indirect : {false, true}) {
+        auto cmd_ret = device->create_command_list();
+        REQUIRE(cmd_ret.has_value());
+        auto& cmd = **cmd_ret;
+        cmd.begin();
+        cmd.begin_render_pass({.color_targets = {*rt},
+                               .clear_colors = {{.rgba = {0, 0, 0, 1}, .should_clear = true}},
+                               .debug_name = "MeshPass"});
+        cmd.set_meshlet_pipeline(*pipe);
+        if (indirect) {
+            cmd.dispatch_mesh_indirect(*args, 0, 1);
+        } else {
+            cmd.dispatch_mesh(1, 1, 1);
+        }
+        cmd.end_render_pass();
+        cmd.end();
+        REQUIRE(device->submit(cmd).has_value());
+
+        auto px = device->readback_texture(*rt);
+        REQUIRE(px.has_value());
+        CHECK(pixel_at(*px, 32, 16, 16) == Rgba{0, 255, 0, 255});
+        CHECK(pixel_at(*px, 32, 1, 1) == Rgba{0, 255, 0, 255});
+    }
+
+    device->destroy_meshlet_pipeline(*pipe);
+    CHECK(device->validation_error_count() == 0);
+}
+
+TEST_CASE("RHI Phase 3 ray query BLAS/TLAS build and compute trace", "[rhi][phase3][rt]") {
+    auto device = make_phase3_device();
+    if (!device) {
+        return;
+    }
+
+    if (!device->capabilities().ray_query_supported) {
+        auto blas = device->create_bottom_level_as({});
+        REQUIRE_FALSE(blas.has_value());
+        CHECK(blas.error().code == yr::ErrorCode::UnsupportedFeature);
+        auto tlas = device->create_top_level_as({});
+        REQUIRE_FALSE(tlas.has_value());
+        CHECK(tlas.error().code == yr::ErrorCode::UnsupportedFeature);
+        CHECK(device->validation_error_count() == 0);
+        return;
+    }
+
+    const float verts[] = {-0.5f, -0.5f, 0.0f, 0.5f, -0.5f, 0.0f, 0.0f, 0.5f, 0.0f};
+    const yr::u32 indices[] = {0, 1, 2};
+    auto vb = device->create_buffer({.size_bytes = sizeof(verts), .accel_struct_build_input = true,
+                                     .debug_name = "BlasVB"});
+    auto ib = device->create_buffer({.size_bytes = sizeof(indices), .index_buffer = true,
+                                     .accel_struct_build_input = true, .debug_name = "BlasIB"});
+    REQUIRE(vb.has_value());
+    REQUIRE(ib.has_value());
+    REQUIRE(device->upload_buffer(*vb, std::span<const yr::u8>(
+                                           reinterpret_cast<const yr::u8*>(verts), sizeof(verts)))
+                .has_value());
+    REQUIRE(device->upload_buffer(*ib, std::span<const yr::u8>(
+                                           reinterpret_cast<const yr::u8*>(indices), sizeof(indices)))
+                .has_value());
+
+    auto blas = device->create_bottom_level_as(
+        {.geometries = {{.vertex_buffer = *vb, .vertex_count = 3, .index_buffer = *ib, .index_count = 3}},
+         .debug_name = "TriBLAS"});
+    REQUIRE(blas.has_value());
+    auto tlas = device->create_top_level_as({.max_instances = 4, .debug_name = "SceneTLAS"});
+    REQUIRE(tlas.has_value());
+
+    auto shader = device->create_shader(
+        make_shader_desc(ShaderStage::Compute, test_spirv::kRayQueryComputeSpirv, "RayQueryCS"));
+    REQUIRE(shader.has_value());
+    auto pipe = device->create_compute_pipeline(
+        {.compute_shader = *shader,
+         .bindings = {{.set = 0, .binding = 0, .kind = BindingKind::AccelStruct},
+                      {.set = 0, .binding = 1, .kind = BindingKind::TextureUav}},
+         .debug_name = "RayQueryPipe"});
+    REQUIRE(pipe.has_value());
+    auto out = device->create_texture({.width = 16, .height = 16, .format = Format::RGBA8_UNORM,
+                                       .uav = true, .debug_name = "RayQueryOut"});
+    REQUIRE(out.has_value());
+
+    // Passing a BLAS handle to the TLAS build is rejected before encoding anything.
+    auto bad_ret = device->create_command_list();
+    REQUIRE(bad_ret.has_value());
+    auto& bad = **bad_ret;
+    bad.begin();
+    bad.build_top_level_as(*blas, {});
+    bad.end();
+    auto bad_submit = device->submit(bad);
+    REQUIRE_FALSE(bad_submit.has_value());
+    CHECK(bad_submit.error().code == yr::ErrorCode::InvalidArgument);
+
+    auto cmd_ret = device->create_command_list();
+    REQUIRE(cmd_ret.has_value());
+    auto& cmd = **cmd_ret;
+    cmd.begin();
+    cmd.build_bottom_level_as(*blas);
+    const TlasInstanceDesc instance{.blas = *blas};
+    cmd.build_top_level_as(*tlas, std::span<const TlasInstanceDesc>(&instance, 1));
+    cmd.set_compute_pipeline(*pipe);
+    cmd.set_accel_struct(0, 0, *tlas);
+    cmd.set_storage_texture(0, 1, *out);
+    cmd.dispatch(2, 2, 1, "RayQueryPass");
+    cmd.end();
+    REQUIRE(device->submit(cmd).has_value());
+
+    auto px = device->readback_texture(*out);
+    REQUIRE(px.has_value());
+    CHECK(pixel_at(*px, 16, 8, 8) == Rgba{0, 0, 255, 255});  // inside triangle
+    CHECK(pixel_at(*px, 16, 0, 0) == Rgba{0, 0, 0, 255});    // miss
+    CHECK(pixel_at(*px, 16, 15, 15) == Rgba{0, 0, 0, 255});  // miss
+
+    device->destroy_accel_struct(*tlas);
+    device->destroy_accel_struct(*blas);
+    CHECK(device->validation_error_count() == 0);
 }

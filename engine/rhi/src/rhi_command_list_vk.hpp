@@ -10,6 +10,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -54,6 +55,18 @@ public:
                   std::string_view debug_name = {}) override;
     void copy_texture(TextureHandle dst, TextureHandle src) override;
 
+    void dispatch_indirect(BufferHandle indirect_buffer, u64 offset_bytes = 0) override;
+    void draw_indexed_indirect(BufferHandle indirect_buffer, u64 offset_bytes,
+                               u32 draw_count) override;
+    void set_meshlet_pipeline(MeshletPipelineHandle pipeline) override;
+    void dispatch_mesh(u32 groups_x, u32 groups_y, u32 groups_z) override;
+    void dispatch_mesh_indirect(BufferHandle indirect_buffer, u64 offset_bytes,
+                                u32 max_draw_count) override;
+    void build_bottom_level_as(AccelStructHandle blas) override;
+    void build_top_level_as(AccelStructHandle tlas,
+                            std::span<const TlasInstanceDesc> instances) override;
+    void set_accel_struct(u32 set, u32 binding, AccelStructHandle handle) override;
+
     void end() override;
 
     [[nodiscard]] nvrhi::ICommandList* nvrhi_command_list() const noexcept {
@@ -84,6 +97,9 @@ public:
 
 private:
     void set_error(ErrorCode code, std::string message);
+    [[nodiscard]] nvrhi::BufferHandle resolve_indirect_buffer(BufferHandle handle,
+                                                              std::string_view op_name);
+    [[nodiscard]] bool check_feature(bool supported, std::string_view feature);
     [[nodiscard]] bool build_binding_sets(const std::vector<BindingSetLayoutInfo>& layouts,
                                           nvrhi::BindingSetVector& out_sets,
                                           std::string_view op_name);
@@ -117,6 +133,8 @@ private:
 
     PipelineHandle current_pipeline_{};
     ComputePipelineHandle current_compute_pipeline_{};
+    MeshletPipelineHandle current_meshlet_pipeline_{};
+    std::map<std::pair<u32, u32>, AccelStructHandle> bound_accel_structs_;
     nvrhi::GraphicsState current_graphics_state_{};
     std::vector<nvrhi::FramebufferHandle> active_framebuffers_;
     std::vector<nvrhi::BindingSetHandle> active_binding_sets_;

@@ -37,8 +37,6 @@ VULKAN_HPP_DEFAULT_DISPATCH_LOADER_DYNAMIC_STORAGE
 
 namespace yr::rhi {
 
-namespace {
-
 Result<std::vector<BindingSetLayoutInfo>> build_binding_layouts(
     nvrhi::IDevice* nvrhi_device,
     const std::vector<ResourceBindingDesc>& bindings) {
@@ -80,6 +78,9 @@ Result<std::vector<BindingSetLayoutInfo>> build_binding_layouts(
             case BindingKind::StorageBufferUav:
                 layout_desc.addItem(nvrhi::BindingLayoutItem::RawBuffer_UAV(item.binding));
                 break;
+            case BindingKind::AccelStruct:
+                layout_desc.addItem(nvrhi::BindingLayoutItem::RayTracingAccelStruct(item.binding));
+                break;
             case BindingKind::ConstantBuffer:
             default:
                 layout_desc.addItem(nvrhi::BindingLayoutItem::ConstantBuffer(item.binding));
@@ -99,6 +100,8 @@ Result<std::vector<BindingSetLayoutInfo>> build_binding_layouts(
     }
     return layout_infos;
 }
+
+namespace {
 
 VKAPI_ATTR VkBool32 VKAPI_CALL vk_debug_callback(
     VkDebugUtilsMessageSeverityFlagBitsEXT severity,
@@ -149,6 +152,8 @@ RhiDeviceVk::~RhiDeviceVk() {
     pipelines_.clear();
     samplers_.clear();
     compute_pipelines_.clear();
+    meshlet_pipelines_.clear();
+    accel_structs_.clear();
 
     if (nvrhi_device_) {
         nvrhi_device_->runGarbageCollection();
@@ -363,6 +368,12 @@ Result<void> RhiDeviceVk::initialize() {
         nvrhi_device_ = raw_device;
     }
 
+    // Report only what NVRHI actually enabled from the passed deviceExtensions.
+    caps_.mesh_shaders_supported = caps_.mesh_shaders_supported &&
+        nvrhi_device_->queryFeatureSupport(nvrhi::Feature::Meshlets);
+    caps_.ray_query_supported = caps_.ray_query_supported &&
+        nvrhi_device_->queryFeatureSupport(nvrhi::Feature::RayQuery);
+
     if (!desc_.headless) {
         if (auto swap_res = create_swapchain_resources(); !swap_res) {
             return std::unexpected(swap_res.error());
@@ -454,6 +465,8 @@ Result<BufferHandle> RhiDeviceVk::create_buffer(const BufferDesc& desc) {
     nvrhi_desc.isConstantBuffer = desc.uniform_buffer;
     nvrhi_desc.canHaveRawViews = desc.storage_buffer;
     nvrhi_desc.canHaveUAVs = desc.storage_buffer;
+    nvrhi_desc.isDrawIndirectArgs = desc.indirect_buffer;
+    nvrhi_desc.isAccelStructBuildInput = desc.accel_struct_build_input;
     nvrhi_desc.cpuAccess = desc.cpu_readable ? nvrhi::CpuAccessMode::Read : nvrhi::CpuAccessMode::None;
     nvrhi_desc.debugName = desc.debug_name;
     nvrhi_desc.initialState =

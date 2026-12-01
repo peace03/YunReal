@@ -73,6 +73,23 @@ struct InternalComputePipeline {
     ComputePipelineDesc desc;
 };
 
+struct InternalMeshletPipeline {
+    nvrhi::MeshletPipelineHandle pipeline;
+    std::vector<BindingSetLayoutInfo> binding_layouts;
+    MeshletPipelineDesc desc;
+};
+
+struct InternalAccelStruct {
+    nvrhi::rt::AccelStructHandle as;
+    bool is_top_level = false;
+    BlasDesc blas_desc;
+    TlasDesc tlas_desc;
+};
+
+/// Builds per-set NVRHI binding layouts from RHI binding descriptions.
+[[nodiscard]] Result<std::vector<BindingSetLayoutInfo>> build_binding_layouts(
+    nvrhi::IDevice* nvrhi_device, const std::vector<ResourceBindingDesc>& bindings);
+
 class RhiCommandListVk;
 
 class RhiDeviceVk final : public IRhiDevice {
@@ -100,12 +117,19 @@ public:
     [[nodiscard]] Result<ComputePipelineHandle> create_compute_pipeline(
         const ComputePipelineDesc& desc) override;
 
+    [[nodiscard]] Result<MeshletPipelineHandle> create_meshlet_pipeline(
+        const MeshletPipelineDesc& desc) override;
+    [[nodiscard]] Result<AccelStructHandle> create_bottom_level_as(const BlasDesc& desc) override;
+    [[nodiscard]] Result<AccelStructHandle> create_top_level_as(const TlasDesc& desc) override;
+
     void destroy_texture(TextureHandle handle) override;
     void destroy_buffer(BufferHandle handle) override;
     void destroy_shader(ShaderHandle handle) override;
     void destroy_pipeline(PipelineHandle handle) override;
     void destroy_sampler(SamplerHandle handle) override;
     void destroy_compute_pipeline(ComputePipelineHandle handle) override;
+    void destroy_meshlet_pipeline(MeshletPipelineHandle handle) override;
+    void destroy_accel_struct(AccelStructHandle handle) override;
 
     [[nodiscard]] Result<void> upload_buffer(BufferHandle handle,
                                              std::span<const u8> data,
@@ -175,6 +199,19 @@ public:
         ComputePipelineHandle handle) const noexcept {
         return compute_pipelines_.get(handle);
     }
+
+    [[nodiscard]] const InternalMeshletPipeline* get_meshlet_pipeline(
+        MeshletPipelineHandle handle) const noexcept {
+        return meshlet_pipelines_.get(handle);
+    }
+
+    [[nodiscard]] const InternalAccelStruct* get_accel_struct(AccelStructHandle handle) const noexcept {
+        return accel_structs_.get(handle);
+    }
+
+    /// Converts RHI BLAS geometries to NVRHI descs (buffers must outlive the returned descs).
+    [[nodiscard]] Result<std::vector<nvrhi::rt::GeometryDesc>> make_blas_geometries(
+        const BlasDesc& desc) const;
 
     [[nodiscard]] nvrhi::TimerQueryHandle create_timer_query() {
         if (!desc_.enable_gpu_timestamps || !nvrhi_device_) {
@@ -257,6 +294,8 @@ private:
     ResourcePool<PipelineTag, InternalPipeline> pipelines_;
     ResourcePool<SamplerTag, InternalSampler> samplers_;
     ResourcePool<ComputePipelineTag, InternalComputePipeline> compute_pipelines_;
+    ResourcePool<MeshletPipelineTag, InternalMeshletPipeline> meshlet_pipelines_;
+    ResourcePool<AccelStructTag, InternalAccelStruct> accel_structs_;
 
     std::vector<GpuPassTiming> last_pass_timings_;
 };
