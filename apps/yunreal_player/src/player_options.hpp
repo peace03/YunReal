@@ -19,8 +19,8 @@ struct PlayerOptions {
     std::string out_dir;
     std::vector<std::string> aovs = {"lit"};
     u32 frames = 10;
-    u32 width = 640;
-    u32 height = 360;
+    u32 width = 1280;
+    u32 height = 720;
     f32 fixed_dt = 1.0f / 60.0f;
     u64 seed = 42;
 };

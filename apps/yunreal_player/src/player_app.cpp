@@ -257,8 +257,11 @@ int run_windowed(const PlayerOptions& opts) {
         return 1;
     }
 
+    // "arena.yun.scene.json" -> "YunReal - arena  |  WASD/Arrows move, Esc quits"
+    std::string scene_name = path_to_utf8(scene_path.filename());
+    scene_name = scene_name.substr(0, scene_name.find('.'));
     auto win_res = platform::create_window({
-        .title = "YunReal Player",
+        .title = "YunReal - " + scene_name + "  |  WASD/Arrows move, Esc quits",
         .width = opts.width,
         .height = opts.height,
         .headless = false,
