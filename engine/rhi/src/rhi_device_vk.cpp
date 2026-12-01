@@ -229,12 +229,17 @@ Result<void> RhiDeviceVk::initialize() {
     vk12_features.hostQueryReset = VK_TRUE;
     vk12_features.descriptorIndexing = VK_TRUE;
 
+    // Slang emits the DrawParameters capability for SV_VertexID/SV_InstanceID.
+    VkPhysicalDeviceVulkan11Features vk11_features{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES};
+    vk11_features.shaderDrawParameters = VK_TRUE;
+
     VkPhysicalDeviceFeatures vk10_features{};
     vk10_features.fillModeNonSolid = VK_TRUE;
 
     selector.set_required_features(vk10_features);
     selector.set_required_features_13(vk13_features);
     selector.set_required_features_12(vk12_features);
+    selector.set_required_features_11(vk11_features);
 
     auto phys_ret = selector.select();
     if (!phys_ret) {

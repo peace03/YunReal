@@ -30,7 +30,8 @@ namespace {
     const vkb::Device& vkb_device,
     VkQueue graphics_queue,
     u32 graphics_queue_index,
-    const std::vector<VkImage>& images) {
+    const std::vector<VkImage>& images,
+    VkSemaphore wait_semaphore) {
     if (images.empty()) {
         return {};
     }
@@ -121,6 +122,13 @@ namespace {
     submit_info.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
     submit_info.commandBufferCount = 1;
     submit_info.pCommandBuffers = &cmd;
+    // A presentable image may only be transitioned after it was acquired: wait on the acquire.
+    const VkPipelineStageFlags wait_stage = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
+    if (wait_semaphore != VK_NULL_HANDLE) {
+        submit_info.waitSemaphoreCount = 1;
+        submit_info.pWaitSemaphores = &wait_semaphore;
+        submit_info.pWaitDstStageMask = &wait_stage;
+    }
 
     const VkResult sub_res = vkQueueSubmit(graphics_queue, 1, &submit_info, fence);
     if (sub_res == VK_SUCCESS) {
@@ -208,6 +216,9 @@ Result<void> RhiDeviceVk::create_swapchain_resources() {
         .set_desired_format({VK_FORMAT_B8G8R8A8_UNORM, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR})
         .add_fallback_format({VK_FORMAT_R8G8B8A8_UNORM, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR})
         .set_desired_present_mode(VK_PRESENT_MODE_FIFO_KHR)
+        // Render-pass clears are encoded as vkCmdClearColorImage, which needs TRANSFER_DST.
+        .set_image_usage_flags(VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
+                               VK_IMAGE_USAGE_TRANSFER_DST_BIT)
         .set_desired_extent(target_w, target_h);
 
     if (old_swapchain.swapchain != VK_NULL_HANDLE) {
@@ -238,12 +249,9 @@ Result<void> RhiDeviceVk::create_swapchain_resources() {
     }
     const auto& vk_images = images_ret.value();
 
-    if (auto init_layout = transition_swapchain_images_to_present(
-            vkb_device_, graphics_queue_, graphics_queue_index_, vk_images);
-        !init_layout) {
-        destroy_swapchain_resources();
-        return std::unexpected(init_layout.error());
-    }
+    // Images start UNDEFINED; each one is moved to PRESENT_SRC on its first acquire.
+    swapchain_vk_images_ = vk_images;
+    swapchain_image_initialized_.assign(vk_images.size(), false);
 
     for (VkImage img : vk_images) {
         nvrhi::TextureDesc tex_desc;
@@ -398,7 +406,18 @@ Result<TextureHandle> RhiDeviceVk::begin_swapchain_frame() {
         swapchain_frame_active_ = true;
         swapchain_suboptimal_ = (res == VK_SUBOPTIMAL_KHR);
 
-        if (vk_nvrhi_device_) {
+        if (!swapchain_image_initialized_[image_index]) {
+            // First use: the init submit consumes the acquire semaphore and is fence-waited,
+            // so NVRHI must not wait on it again.
+            if (auto r = transition_swapchain_images_to_present(
+                    vkb_device_, graphics_queue_, graphics_queue_index_,
+                    {swapchain_vk_images_[image_index]}, sync.semaphore);
+                !r) {
+                swapchain_frame_active_ = false;
+                return std::unexpected(r.error());
+            }
+            swapchain_image_initialized_[image_index] = true;
+        } else if (vk_nvrhi_device_) {
             vk_nvrhi_device_->queueWaitForSemaphore(
                 nvrhi::CommandQueue::Graphics, sync.semaphore, 0);
         }

@@ -282,6 +282,8 @@ private:
     };
     std::vector<SwapchainAcquireSync> acquire_semaphores_;
     std::vector<VkSemaphore> render_finished_semaphores_;
+    std::vector<VkImage> swapchain_vk_images_;
+    std::vector<bool> swapchain_image_initialized_;
     nvrhi::CommandListHandle swapchain_present_cmd_;
     u64 last_graphics_submission_id_ = 0;
     u32 current_swapchain_index_ = 0;
