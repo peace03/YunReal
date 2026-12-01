@@ -1,0 +1,38 @@
+#pragma once
+
+#include "yunreal/core/result.hpp"
+#include "yunreal/core/types.hpp"
+
+#include <filesystem>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace yr::player {
+
+struct PlayerOptions {
+    bool show_help = false;
+    bool headless = false;
+    bool mcp_mode = false;
+    bool enable_validation = true;
+    std::string scene_path = "samples/03_vertical_slice/scenes/arena.yun.scene.json";
+    std::string out_dir;
+    std::vector<std::string> aovs = {"lit"};
+    u32 frames = 10;
+    u32 width = 640;
+    u32 height = 360;
+    f32 fixed_dt = 1.0f / 60.0f;
+    u64 seed = 42;
+};
+
+void print_player_usage();
+
+[[nodiscard]] Result<PlayerOptions> parse_player_options(int argc, char** argv);
+
+[[nodiscard]] std::filesystem::path path_from_utf8(std::string_view utf8);
+[[nodiscard]] std::string path_to_utf8(const std::filesystem::path& path);
+
+[[nodiscard]] std::filesystem::path resolve_repo_or_existing_path(std::string_view raw_path);
+[[nodiscard]] std::filesystem::path discover_ts_sdk_dir();
+
+} // namespace yr::player
