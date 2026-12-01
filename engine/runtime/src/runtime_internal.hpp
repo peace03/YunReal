@@ -22,7 +22,9 @@
 
 #include <array>
 #include <filesystem>
+#include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -47,6 +49,8 @@ struct EngineRuntime::Impl {
 
     std::filesystem::path active_scene_path;
     std::filesystem::path active_scene_dir;
+    ecs::SceneSettings active_settings{};
+    std::optional<u64> applied_seed;
     std::filesystem::path rdg_json_path;
     std::vector<std::filesystem::path> loaded_script_modules;
 
@@ -107,6 +111,12 @@ struct EngineRuntime::Impl {
     /// every user entity (scene.patch, file hot reload). Old script bindings die with the
     /// old entities, so scripts must be re-attached or gameplay stops.
     [[nodiscard]] Result<void> resync_after_scene_rebuild();
+    [[nodiscard]] Result<void> apply_random_seed(u64 seed);
+    /// Swaps the live world to the scene produced by `load_into` and re-initializes physics,
+    /// audio and scripts for it.
+    [[nodiscard]] Result<ecs::SceneDocument> activate_scene(
+        const std::filesystem::path& scene_path,
+        const std::function<Result<ecs::SceneDocument>(ecs::World&)>& load_into);
     void bind_mcp_tools(EngineRuntime& runtime);
 
     [[nodiscard]] Result<void> initialize_gpu();

@@ -175,6 +175,9 @@ public:
 
     void set_live_sync_callback(LiveSyncCallback callback);
     [[nodiscard]] const std::filesystem::path& active_scene_path() const noexcept;
+    /// Settings block of the active scene (render_graph, gravity, fixed_dt, ...), kept so saves
+    /// round-trip it.
+    [[nodiscard]] const ecs::SceneSettings& active_scene_settings() const noexcept;
 
     /// CPU-side mesh for a MeshRenderer key (procedural or scene-relative glTF), resolved the
     /// same way the runtime renderer does. Falls back to a UV sphere when loading fails.

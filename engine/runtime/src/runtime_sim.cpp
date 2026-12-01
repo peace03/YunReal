@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <system_error>
 #include <unordered_map>
@@ -114,6 +115,21 @@ Result<void> EngineRuntime::Impl::reinit_physics_for_scene(const std::array<f32,
     return {};
 }
 
+Result<void> EngineRuntime::Impl::apply_random_seed(u64 seed) {
+#ifdef YR_RUNTIME_HAS_SCRIPT
+    // Reseed only when the seed changes, so consecutive sim.step calls continue one sequence.
+    if (script_engine && applied_seed != seed) {
+        if (auto r = script_engine->set_random_seed(seed); !r) {
+            return r;
+        }
+        applied_seed = seed;
+    }
+#else
+    (void)seed;
+#endif
+    return {};
+}
+
 Result<void> EngineRuntime::Impl::resync_after_scene_rebuild() {
     prev_model_matrices.clear();
 #ifdef YR_RUNTIME_HAS_PHASE3
@@ -204,58 +220,88 @@ Result<ecs::SceneDocument> EngineRuntime::load_scene_file(const std::filesystem:
         return std::unexpected(validate_res.error());
     }
 
-    if (!impl_->active_scene_path.empty()) {
-        impl_->scene_mgr.unwatch_file(impl_->active_scene_path);
+    // Snapshot the active scene so a failure after the world swap (physics init, audio, script
+    // attach) can roll back instead of leaving a half-activated new scene behind.
+    const std::filesystem::path prev_path = impl_->active_scene_path;
+    std::optional<std::string> prev_json;
+    if (!prev_path.empty()) {
+        if (auto snap = ecs::save_scene_json(impl_->world, impl_->active_settings)) {
+            prev_json = std::move(*snap);
+        }
+    }
+
+    auto load_res = impl_->activate_scene(
+        scene_path, [&](ecs::World& w) { return ecs::load_scene_file(w, scene_path); });
+    if (!load_res && prev_json) {
+        (void)impl_->activate_scene(
+            prev_path, [&](ecs::World& w) { return ecs::load_scene_json(w, *prev_json); });
+    }
+    return load_res;
+}
+
+Result<ecs::SceneDocument> EngineRuntime::Impl::activate_scene(
+    const std::filesystem::path& scene_path,
+    const std::function<Result<ecs::SceneDocument>(ecs::World&)>& load_into) {
+    if (!active_scene_path.empty()) {
+        scene_mgr.unwatch_file(active_scene_path);
     }
 
 #ifdef YR_RUNTIME_HAS_SCRIPT
-    if (impl_->script_engine) {
+    if (script_engine) {
         std::vector<flecs::entity> scripted_entities;
-        impl_->world.raw().each([&](flecs::entity e, const ecs::ScriptComponent&) {
+        world.raw().each([&](flecs::entity e, const ecs::ScriptComponent&) {
             scripted_entities.push_back(e);
         });
         for (flecs::entity e : scripted_entities) {
-            (void)impl_->script_engine->detach_entity_script(impl_->world, e);
+            (void)script_engine->detach_entity_script(world, e);
         }
     }
 #endif
-    impl_->loaded_script_modules.clear();
-    clear_user_scene_entities(impl_->world);
+    loaded_script_modules.clear();
+    clear_user_scene_entities(world);
 
-    auto load_res = ecs::load_scene_file(impl_->world, scene_path);
+    auto load_res = load_into(world);
     if (!load_res) {
         return std::unexpected(load_res.error());
     }
 
-    impl_->active_scene_path = scene_path;
-    impl_->active_scene_dir = scene_path.parent_path();
-    impl_->prev_model_matrices.clear();
-    impl_->has_prev_view_proj = false;
-    impl_->total_sim_steps = 0;
-    impl_->sim_time_seconds = 0.0f;
-
-    if (impl_->config.enable_hot_reload) {
-        impl_->scene_mgr.watch_file(scene_path);
+    active_scene_path = scene_path;
+    active_scene_dir = scene_path.parent_path();
+    prev_model_matrices.clear();
+    has_prev_view_proj = false;
+    total_sim_steps = 0;
+    sim_time_seconds = 0.0f;
+    if (load_res->settings) {
+        active_settings = *load_res->settings;
+    } else {
+        active_settings = ecs::SceneSettings{};
+        active_settings.fixed_dt = config.fixed_dt;
+        active_settings.seed = config.seed;
     }
 
-    const std::array<f32, 3> gravity =
-        load_res->settings ? load_res->settings->gravity : std::array<f32, 3>{0.0f, -9.81f, 0.0f};
-    const f32 fixed_dt =
-        load_res->settings ? load_res->settings->fixed_dt : impl_->config.fixed_dt;
+    if (config.enable_hot_reload) {
+        scene_mgr.watch_file(scene_path);
+    }
 
-    if (auto p_res = impl_->reinit_physics_for_scene(gravity, fixed_dt); !p_res) {
+    if (auto p_res = reinit_physics_for_scene(active_settings.gravity, active_settings.fixed_dt);
+        !p_res) {
         return std::unexpected(p_res.error());
     }
 
 #ifdef YR_RUNTIME_HAS_PHASE3
-    if (impl_->audio_initialized) {
-        if (auto a_res = impl_->audio_engine.sync_from_ecs(impl_->world); !a_res) {
+    if (audio_initialized) {
+        if (auto a_res = audio_engine.sync_from_ecs(world); !a_res) {
             return std::unexpected(a_res.error());
         }
     }
 #endif
 
-    if (auto s_res = impl_->attach_scene_scripts(); !s_res) {
+    // Seed before attaching so module top-level code and onInit see the scene's sequence.
+    applied_seed.reset();
+    if (auto r = apply_random_seed(active_settings.seed); !r) {
+        return std::unexpected(r.error());
+    }
+    if (auto s_res = attach_scene_scripts(); !s_res) {
         return std::unexpected(s_res.error());
     }
 
@@ -391,6 +437,10 @@ Result<SimStepResult> EngineRuntime::step_simulation(u32 steps, f32 fixed_dt, u6
     constexpr u32 kMaxStepsPerCall = 10'000u;
     if (steps > kMaxStepsPerCall) {
         return make_error(ErrorCode::InvalidArgument, "steps must be <= 10000 per call.");
+    }
+
+    if (auto r = impl_->apply_random_seed(seed); !r) {
+        return std::unexpected(r.error());
     }
 
     struct TransformSnapshot {

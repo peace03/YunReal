@@ -185,7 +185,6 @@ private:
     GizmoOperation gizmo_op_ = GizmoOperation::Translate;
     GizmoSpace gizmo_space_ = GizmoSpace::World;
 
-    ecs::SceneSettings scene_settings_{};
     std::string selected_entity_id_;
     std::string hierarchy_filter_;
     std::string mcp_input_buffer_;

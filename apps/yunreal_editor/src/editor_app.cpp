@@ -203,13 +203,6 @@ Result<ecs::SceneDocument> EditorApp::load_scene(const std::filesystem::path& sc
     if (!doc) {
         return std::unexpected(doc.error());
     }
-    if (doc->settings) {
-        scene_settings_ = *doc->settings;
-    } else {
-        scene_settings_ = ecs::SceneSettings{};
-        scene_settings_.fixed_dt = config_.fixed_dt;
-        scene_settings_.seed = config_.seed;
-    }
     selected_entity_id_.clear();
     ensure_valid_selection();
     status_message_ = "Loaded scene: " + detail::path_to_utf8(resolved.filename());
@@ -226,7 +219,7 @@ Result<void> EditorApp::save_active_scene(const std::filesystem::path& override_
         return make_error(ErrorCode::InvalidArgument, "No active scene path to save.");
     }
     // Preserve the loaded scene's settings (render_graph, environment_hdri, gravity, ...).
-    if (auto r = ecs::save_scene_file(runtime_.world(), target, scene_settings_); !r) {
+    if (auto r = ecs::save_scene_file(runtime_.world(), target, runtime_.active_scene_settings()); !r) {
         return r;
     }
     status_message_ = "Saved scene: " + detail::path_to_utf8(target.filename());

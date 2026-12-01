@@ -64,6 +64,10 @@ public:
                                                             flecs::entity entity) = 0;
 
     [[nodiscard]] virtual std::vector<ScriptDiagnostic> poll_diagnostics() = 0;
+
+    /// Replaces script-visible Math.random with a deterministic PRNG seeded by `seed`
+    /// (scene `settings.seed` / `sim.step` seed), so gameplay randomness replays exactly.
+    [[nodiscard]] virtual Result<void> set_random_seed(u64 seed) = 0;
 };
 
 /// Creates the QuickJS-NG TypeScript scripting runtime instance.

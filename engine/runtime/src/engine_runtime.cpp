@@ -356,4 +356,9 @@ const std::filesystem::path& EngineRuntime::active_scene_path() const noexcept {
     return impl_ ? impl_->active_scene_path : kEmpty;
 }
 
+const ecs::SceneSettings& EngineRuntime::active_scene_settings() const noexcept {
+    static const ecs::SceneSettings kDefault{};
+    return impl_ ? impl_->active_settings : kDefault;
+}
+
 } // namespace yr::runtime

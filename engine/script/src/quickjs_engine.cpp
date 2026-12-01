@@ -3,6 +3,7 @@
 #include "yunreal/platform/file_watch.hpp"
 
 #include <chrono>
+#include <format>
 #include <exception>
 #include <optional>
 #include <unordered_map>
@@ -101,6 +102,27 @@ public:
         if (auto bind_res = detail::install_quickjs_bindings(ctx_, &bridge_); !bind_res) {
             shutdown_runtime();
             return bind_res;
+        }
+        return {};
+    }
+
+    Result<void> set_random_seed(u64 seed) override {
+        // sfc32 seeded from the two 32-bit halves; warm-up rounds decorrelate small seeds.
+        const std::string src = std::format(
+            "(function(lo, hi) {{"
+            " let a = lo >>> 0, b = hi >>> 0, c = (lo ^ 0x9E3779B9) >>> 0, d = (hi ^ 0x85EBCA6B) >>> 0;"
+            " const next = function() {{"
+            "  let t = (a + b) | 0; a = b ^ (b >>> 9); b = (c + (c << 3)) | 0;"
+            "  c = (c << 21) | (c >>> 11); d = (d + 1) | 0; t = (t + d) | 0; c = (c + t) | 0;"
+            "  return (t >>> 0) / 4294967296; }};"
+            " for (let i = 0; i < 16; ++i) next();"
+            " Math.random = next; }})({}, {});",
+            static_cast<u32>(seed & 0xFFFFFFFFull), static_cast<u32>(seed >> 32u));
+        detail::ScopedJsValue result(
+            ctx_, JS_Eval(ctx_, src.c_str(), src.size(), "<yr_seed_rng>", JS_EVAL_TYPE_GLOBAL));
+        if (JS_IsException(result.get())) {
+            const ScriptDiagnostic diag = detail::extract_js_exception(ctx_, "<yr_seed_rng>");
+            return make_error(ErrorCode::Unknown, "Failed to seed script RNG", diag.message);
         }
         return {};
     }
