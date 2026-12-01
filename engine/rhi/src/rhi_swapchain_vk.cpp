@@ -325,7 +325,16 @@ Result<TextureHandle> RhiDeviceVk::begin_swapchain_frame() {
         return make_error(ErrorCode::InvalidArgument,
                           "begin_swapchain_frame called while previous frame has not been presented.");
     }
-    if (vkb_swapchain_.swapchain == VK_NULL_HANDLE || swapchain_textures_.empty()) {
+    // Recreate eagerly when the window was resized, instead of waiting for OUT_OF_DATE: callers
+    // size their render passes from the window framebuffer, which must match the back buffer.
+    const UVec2 fb_size = desc_.window ? desc_.window->framebuffer_size() : UVec2(0u);
+    const bool size_changed = fb_size.x > 0 && fb_size.y > 0 &&
+                              (fb_size.x != vkb_swapchain_.extent.width ||
+                               fb_size.y != vkb_swapchain_.extent.height);
+    if (vkb_swapchain_.swapchain == VK_NULL_HANDLE || swapchain_textures_.empty() || size_changed) {
+        if (size_changed && !wait_idle_checked()) {
+            return make_error(ErrorCode::RhiError, "Failed to wait idle before swapchain recreate.");
+        }
         if (auto rec = create_swapchain_resources(); !rec) {
             return std::unexpected(rec.error());
         }
@@ -482,6 +491,11 @@ Result<void> RhiDeviceVk::present_swapchain() {
     }
 
     return {};
+}
+
+Format RhiDeviceVk::swapchain_format() const noexcept {
+    return vkb_swapchain_.swapchain != VK_NULL_HANDLE ? from_vk_format(vkb_swapchain_.image_format)
+                                                       : Format::Unknown;
 }
 
 } // namespace yr::rhi

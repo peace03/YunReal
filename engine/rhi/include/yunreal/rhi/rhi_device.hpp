@@ -69,6 +69,10 @@ public:
     /// Windowed swapchain hooks (returns active backbuffer TextureHandle).
     [[nodiscard]] virtual Result<TextureHandle> begin_swapchain_frame() = 0;
     [[nodiscard]] virtual Result<void> present_swapchain() = 0;
+    /// Actual back-buffer format (BGRA8 preferred, RGBA8 fallback); Unknown without a swapchain.
+    [[nodiscard]] virtual Format swapchain_format() const noexcept {
+        return Format::Unknown;
+    }
 
     /// Reads back an RGBA8/RGBA16F texture to CPU memory for headless AOV capture.
     [[nodiscard]] virtual Result<std::vector<u8>> readback_texture(TextureHandle handle) = 0;

@@ -226,7 +226,7 @@ int run_windowed(const CliOptions& opts) {
         }
 
         if (auto frame_res = editor.tick_and_render_frame(
-                *swap_tex, yr::rhi::Format::BGRA8_UNORM, dt);
+                *swap_tex, device->swapchain_format(), dt);
             !frame_res) {
             yr::log_error("Windowed editor frame failed: " + frame_res.error().message);
             (void)device->present_swapchain();

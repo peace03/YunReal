@@ -133,7 +133,9 @@ Result<void> SwapchainBlitter::initialize(rhi::IRhiDevice& device) {
                 {.set = 0, .binding = 0, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
                 {.set = 0, .binding = 1, .is_texture = false, .kind = rhi::BindingKind::Sampler},
             },
-        .color_formats = {rhi::Format::BGRA8_UNORM},
+        .color_formats = {device.swapchain_format() != rhi::Format::Unknown
+                              ? device.swapchain_format()
+                              : rhi::Format::BGRA8_UNORM},
         .depth_format = rhi::Format::Unknown,
         .depth_test = false,
         .depth_write = false,
