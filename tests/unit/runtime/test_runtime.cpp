@@ -270,6 +270,26 @@ TEST_CASE("Runtime: EngineRuntime GPU frame + all 9 canonical MCP tools", "[runt
         REQUIRE(resp.find(R"("isError":false)") != std::string::npos);
         REQUIRE(std::filesystem::is_regular_file(out_dir / "lit.png"));
         REQUIRE(std::filesystem::is_regular_file(out_dir / "albedo.png"));
+
+        // Regression: a capture at another size must not leave the live render size changed.
+        const std::string small_req =
+            R"({"jsonrpc":"2.0","id":51,"method":"tools/call","params":{"name":"render.capture_aov","arguments":{"width":64,"height":32,"aovs":["lit"],"output_dir":)" +
+            json_str(to_utf8(out_dir / "small")) + "}}}";
+        REQUIRE(yr::ai_bridge::handle_json_rpc_message(reg, small_req).find(R"("isError":false)") !=
+                std::string::npos);
+        CHECK(runtime.config().width == 128u);
+        CHECK(runtime.config().height == 128u);
+        auto after_res = runtime.render_frame();
+        REQUIRE(after_res.has_value());
+        CHECK(after_res->width == 128u);
+        CHECK(after_res->height == 128u);
+
+        // Oversized capture requests are rejected instead of allocating huge GPU targets.
+        const std::string huge_req =
+            R"({"jsonrpc":"2.0","id":52,"method":"tools/call","params":{"name":"render.capture_aov","arguments":{"width":100000,"height":64,"aovs":["lit"],"output_dir":)" +
+            json_str(to_utf8(out_dir / "huge")) + "}}}";
+        CHECK(yr::ai_bridge::handle_json_rpc_message(reg, huge_req).find(R"("isError":true)") !=
+              std::string::npos);
     }
 
     // 5. render.profile_frame
@@ -435,4 +455,42 @@ export function onUpdate(ctx: any, dt: number): void {
     CHECK(insp.find("SceneB_Prop") != std::string::npos);
     CHECK(insp.find("SceneA_Hero") == std::string::npos);
     CHECK(insp.find("SceneA_Static") == std::string::npos);
+}
+
+TEST_CASE("Runtime: scripts keep running after scene.patch, and step count is bounded",
+          "[runtime][scene][script][regression]") {
+    TempDirGuard tmp("patch_scripts");
+    const auto scene_path = write_test_scene(tmp.dir);
+
+    yr::runtime::EngineRuntime rt;
+    REQUIRE(rt.initialize({
+                              .headless = true,
+                              .enable_rhi = false,
+                              .enable_physics = true,
+                              .enable_audio = true,
+                              .enable_animation = true,
+                              .enable_scripts = true,
+                              .width = 128,
+                              .height = 128,
+                          })
+                .has_value());
+    REQUIRE(rt.load_scene_file(scene_path).has_value());
+    REQUIRE(rt.step_simulation(5, 1.0f / 60.0f, 42).has_value());
+
+    // scene.patch recreates every user entity; scripts used to silently stop afterwards.
+    REQUIRE(rt.patch_scene_atomic(
+                  R"([{"op":"add","path":"/entities/-","value":{"id":"PatchedProp","components":{"Transform":{"position":[2.0,1.0,0.0]}}}}])")
+                .has_value());
+
+    auto step_res = rt.step_simulation(30, 1.0f / 60.0f, 42);
+    REQUIRE(step_res.has_value());
+    bool orb_moved = false;
+    for (const auto& d : step_res->diffs) {
+        if (d.entity == "ScriptedOrb") {
+            orb_moved = d.position[0] > d.prev_position[0] + 0.5f;
+        }
+    }
+    CHECK(orb_moved);
+
+    CHECK_FALSE(rt.step_simulation(10'001u, 1.0f / 60.0f, 42).has_value());
 }

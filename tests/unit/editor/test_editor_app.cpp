@@ -7,9 +7,13 @@
 #include "yunreal/editor/editor_app.hpp"
 #include "yunreal/editor/imgui_rhi_renderer.hpp"
 
+#include "editor_math.hpp"
+
 #include <array>
 #include <chrono>
 #include <filesystem>
+#include <fstream>
+#include <sstream>
 #include <glaze/glaze.hpp>
 #include <string>
 #include <string_view>
@@ -257,12 +261,64 @@ TEST_CASE("Editor: live-sync Transform patch and MCP tools (scene.patch, sim.ste
         CHECK(reload_res->reloaded_count >= 1u);
     }
 
+    // Regression: UI actions that re-render the runtime (profile/MCP) are deferred until after
+    // the ImGui frame is submitted; running them mid-frame destroyed the viewport texture
+    // already recorded in the draw list and killed the editor.
+    bool deferred_ran = false;
+    editor.defer_ui_action([&] {
+        deferred_ran = true;
+        REQUIRE(editor.refresh_profiler(1).has_value());
+    });
+    CHECK_FALSE(deferred_ran);
+
     // Render one final frame to confirm console/profiler/inspector draw cleanly after MCP updates.
     auto frame_res = editor.tick_and_render_frame();
     REQUIRE(frame_res.has_value());
+    CHECK(deferred_ran);
+    REQUIRE(editor.tick_and_render_frame().has_value());
+
+    // Regression: saving must keep the loaded scene settings (render_graph, gravity, ...).
+    {
+        TempDirGuard save_tmp("save");
+        const auto saved_path = save_tmp.dir / "saved.yun.scene.json";
+        REQUIRE(editor.save_active_scene(saved_path).has_value());
+        std::ifstream saved_in(saved_path, std::ios::binary);
+        std::stringstream saved_text;
+        saved_text << saved_in.rdbuf();
+        std::ifstream orig_in(arena_path, std::ios::binary);
+        std::stringstream orig_text;
+        orig_text << orig_in.rdbuf();
+        if (orig_text.str().find("default_pbr.yun.rdg.json") != std::string::npos) {
+            CHECK(saved_text.str().find("default_pbr.yun.rdg.json") != std::string::npos);
+        }
+    }
     CHECK(frame_res->validation_errors == 0u);
     CHECK(editor.mcp_console_log().size() >= 4u);
 
     REQUIRE(editor.runtime().rhi_device()->validation_error_count() == 0u);
     editor.shutdown();
+}
+
+TEST_CASE("Editor: gizmo decompose round-trips the renderer's YXZ Euler convention",
+          "[editor][math][regression]") {
+    using yr::editor::detail::decompose_transform_mat;
+    using yr::editor::detail::make_transform_mat;
+    const std::array<std::array<yr::f32, 3>, 4> rotations{{
+        {30.0f, 45.0f, 0.0f},
+        {-20.0f, 120.0f, 35.0f},
+        {10.0f, -75.0f, -60.0f},
+        {0.0f, 0.0f, 90.0f},
+    }};
+    for (const auto& rot : rotations) {
+        yr::ecs::Transform in{};
+        in.position = {1.5f, -2.0f, 3.25f};
+        in.rotation_euler_deg = rot;
+        in.scale = {2.0f, 0.5f, 1.25f};
+        const yr::ecs::Transform out = decompose_transform_mat(make_transform_mat(in));
+        for (int i = 0; i < 3; ++i) {
+            CHECK(out.position[i] == Catch::Approx(in.position[i]).margin(1e-4f));
+            CHECK(out.rotation_euler_deg[i] == Catch::Approx(rot[i]).margin(1e-2f));
+            CHECK(out.scale[i] == Catch::Approx(in.scale[i]).margin(1e-4f));
+        }
+    }
 }
