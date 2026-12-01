@@ -1,0 +1,58 @@
+#include "physics_impl.hpp"
+
+#include <mutex>
+
+namespace yr::physics {
+
+namespace {
+std::mutex g_jolt_mutex;
+int g_jolt_refs = 0;
+} // namespace
+
+void acquire_jolt_global() {
+    std::scoped_lock lock(g_jolt_mutex);
+    if (g_jolt_refs++ == 0) {
+        JPH::RegisterDefaultAllocator();
+        JPH::Factory::sInstance = new JPH::Factory();
+        JPH::RegisterTypes();
+    }
+}
+
+void release_jolt_global() {
+    std::scoped_lock lock(g_jolt_mutex);
+    if (--g_jolt_refs == 0) {
+        JPH::UnregisterTypes();
+        delete JPH::Factory::sInstance;
+        JPH::Factory::sInstance = nullptr;
+    }
+}
+
+void PhysicsWorld::Impl::shutdown() {
+    if (!initialized) {
+        return;
+    }
+    characters.clear();
+    bodies.clear();
+    free_bodies.clear();
+    id_to_slot.clear();
+    ecs_bodies.clear();
+    system.reset();
+    jobs.reset();
+    temp.reset();
+    initialized = false;
+    release_jolt_global();
+}
+
+BodySlot* PhysicsWorld::Impl::find(BodyHandle h) {
+    if (h.index >= bodies.size()) {
+        return nullptr;
+    }
+    BodySlot& s = bodies[h.index];
+    return (s.alive && s.generation == h.generation) ? &s : nullptr;
+}
+
+const BodySlot* PhysicsWorld::Impl::find(BodyHandle h) const {
+    return const_cast<Impl*>(this)->find(h);
+}
+
+} // namespace yr::physics
