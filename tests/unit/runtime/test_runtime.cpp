@@ -494,3 +494,99 @@ TEST_CASE("Runtime: scripts keep running after scene.patch, and step count is bo
 
     CHECK_FALSE(rt.step_simulation(10'001u, 1.0f / 60.0f, 42).has_value());
 }
+
+TEST_CASE("Runtime: a scene load failing after the world swap rolls back to the previous scene",
+          "[runtime][scene][regression]") {
+    TempDirGuard tmp("rollback");
+    const auto good_path = write_test_scene(tmp.dir);
+    // Parses and validates, but physics rejects fixed_dt = 0 after entities were swapped in.
+    const auto bad_path = tmp.dir / "bad_dt.yun.scene.json";
+    write_text_file(bad_path, R"({
+  "version": "1.0",
+  "settings": { "fixed_dt": 0.0, "seed": 1, "gravity": [0.0, -9.81, 0.0] },
+  "entities": [
+    {
+      "id": "OnlyInBadScene",
+      "components": {
+        "Transform": { "position": [0.0, 1.0, 0.0] },
+        "RigidBody": { "motion_type": "dynamic", "mass": 1.0 },
+        "Collider": { "shape": "sphere", "radius": 0.5 }
+      }
+    }
+  ]
+})");
+
+    yr::runtime::EngineRuntime rt;
+    REQUIRE(rt.initialize({.headless = true,
+                           .enable_rhi = false,
+                           .enable_physics = true,
+                           .enable_audio = false,
+                           .enable_animation = false,
+                           .enable_scripts = false,
+                           .width = 64,
+                           .height = 64})
+                .has_value());
+    REQUIRE(rt.load_scene_file(good_path).has_value());
+
+    CHECK_FALSE(rt.load_scene_file(bad_path).has_value());
+    CHECK(rt.active_scene_path() == good_path);
+    CHECK(rt.world().raw().lookup("FallingBall").is_valid());
+    CHECK_FALSE(rt.world().raw().lookup("OnlyInBadScene").is_valid());
+    // Physics is live again for the restored scene.
+    auto step = rt.step_simulation(5, 1.0f / 60.0f, 42);
+    REQUIRE(step.has_value());
+    CHECK(step->physics_state_hash != 0u);
+}
+
+TEST_CASE("Runtime: sim seed makes script Math.random deterministic", "[runtime][script][determinism]") {
+    TempDirGuard tmp("seed");
+    write_text_file(tmp.dir / "jitter.ts", R"(
+export function onUpdate(ctx: any, dt: number): void {
+    const tr = ctx.getTransform();
+    tr.position[0] += Math.random();
+    ctx.setTransform(tr);
+}
+)");
+    const auto scene_path = tmp.dir / "seed.yun.scene.json";
+    write_text_file(scene_path, R"({
+  "version": "1.0",
+  "settings": { "fixed_dt": 0.016666668, "seed": 7 },
+  "entities": [
+    {
+      "id": "Jitter",
+      "components": {
+        "Transform": { "position": [0.0, 0.0, 0.0] },
+        "ScriptComponent": { "module_path": "jitter.ts", "enabled": true }
+      }
+    }
+  ]
+})");
+
+    auto run = [&](yr::u64 seed) -> yr::f32 {
+        yr::runtime::EngineRuntime rt;
+        REQUIRE(rt.initialize({.headless = true,
+                               .enable_rhi = false,
+                               .enable_physics = false,
+                               .enable_audio = false,
+                               .enable_animation = false,
+                               .enable_scripts = true,
+                               .width = 64,
+                               .height = 64})
+                    .has_value());
+        REQUIRE(rt.load_scene_file(scene_path).has_value());
+        if (rt.script_engine() == nullptr) {
+            return 0.0f;
+        }
+        REQUIRE(rt.step_simulation(10, 1.0f / 60.0f, seed).has_value());
+        const flecs::entity e = rt.world().raw().lookup("Jitter");
+        REQUIRE(e.is_valid());
+        return e.get<yr::ecs::Transform>().position[0];
+    };
+
+    const yr::f32 a = run(1234);
+    if (a == 0.0f) {
+        SKIP("TypeScript SDK unavailable; scripts disabled.");
+    }
+    CHECK(a == run(1234));
+    CHECK(a != run(9876));
+}
