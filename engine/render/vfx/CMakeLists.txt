@@ -9,6 +9,7 @@ target_link_libraries(yr_render_vfx
         yr::render_rdg
         yr::render_pbr
         yr::rhi
+        yr::asset
         yr::core
         yr_compiler_options
 
