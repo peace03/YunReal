@@ -1,0 +1,485 @@
+#include "runtime_internal.hpp"
+
+#include "yunreal/ecs/components.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <filesystem>
+#include <string>
+#include <system_error>
+#include <unordered_map>
+#include <vector>
+
+namespace yr::runtime {
+
+namespace {
+
+[[nodiscard]] bool vec3_changed(const std::array<f32, 3>& a, const std::array<f32, 3>& b) noexcept {
+    constexpr f32 kEps = 1e-6f;
+    return std::abs(a[0] - b[0]) > kEps || std::abs(a[1] - b[1]) > kEps ||
+           std::abs(a[2] - b[2]) > kEps;
+}
+
+[[nodiscard]] std::string entity_label(flecs::entity e) {
+    if (const char* name = e.name().c_str(); name && name[0] != '\0') {
+        return std::string(name);
+    }
+    if (e.has<ecs::Name>()) {
+        const auto& n = e.get<ecs::Name>();
+        if (!n.value.empty()) {
+            return n.value;
+        }
+    }
+    return "entity_" + std::to_string(static_cast<u64>(e.id()));
+}
+
+[[nodiscard]] bool is_user_scene_entity(flecs::entity entity) {
+    if (!entity.is_alive() || !entity.is_valid()) {
+        return false;
+    }
+    if (entity.id() == flecs::Wildcard || entity.id() == flecs::Any || entity.id() == flecs::This) {
+        return false;
+    }
+    if (entity.has<EcsComponent>() || entity.has(EcsModule) || entity.has(EcsPrefab) ||
+        entity.has<EcsMember>() || entity.has(flecs::Observer) ||
+        entity.has(flecs::System) || entity.has(flecs::Pipeline)) {
+        return false;
+    }
+    const char* name_cstr = entity.name().c_str();
+    if (!name_cstr || name_cstr[0] == '\0') {
+        return false;
+    }
+    const std::string_view name_sv{name_cstr};
+    if (name_sv == "yr" || name_sv == "flecs" || name_sv == "core" || name_sv == "*" ||
+        name_sv == "_" || name_sv.starts_with("flecs.") || name_sv.starts_with("yr.") ||
+        name_sv.starts_with("$")) {
+        return false;
+    }
+    for (flecs::entity p = entity.parent(); p.is_valid(); p = p.parent()) {
+        if (p.has(EcsModule)) {
+            return false;
+        }
+        if (const char* pn = p.name().c_str(); pn && pn[0] != '\0') {
+            const std::string_view psv{pn};
+            if (psv == "flecs" || psv == "yr" || psv == "core") {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+void clear_user_scene_entities(ecs::World& world) {
+    std::vector<flecs::entity> to_destroy;
+    world.raw().each([&](flecs::entity e) {
+        if (is_user_scene_entity(e)) {
+            to_destroy.push_back(e);
+        }
+    });
+    for (flecs::entity e : to_destroy) {
+        if (e.is_alive()) {
+            e.destruct();
+        }
+    }
+}
+
+} // namespace
+
+Result<void> EngineRuntime::Impl::reinit_physics_for_scene(const std::array<f32, 3>& gravity,
+                                                           f32 fixed_dt) {
+#ifdef YR_RUNTIME_HAS_PHASE3
+    if (!config.enable_physics) {
+        return {};
+    }
+    if (physics_initialized) {
+        physics_world.shutdown();
+        physics_initialized = false;
+    }
+    physics::PhysicsWorldDesc desc{};
+    desc.worker_threads = 0; // deterministic single-threaded stepping
+    desc.gravity = Vec3(gravity[0], gravity[1], gravity[2]);
+    desc.fixed_dt = fixed_dt;
+    if (auto res = physics_world.initialize(desc); !res) {
+        return res;
+    }
+    physics_initialized = true;
+    auto synced = physics_world.sync_from_ecs(world);
+    if (!synced) {
+        return std::unexpected(synced.error());
+    }
+#else
+    (void)gravity;
+    (void)fixed_dt;
+#endif
+    return {};
+}
+
+Result<void> EngineRuntime::Impl::attach_scene_scripts() {
+#ifdef YR_RUNTIME_HAS_SCRIPT
+    if (!config.enable_scripts || !script_engine) {
+        return {};
+    }
+    loaded_script_modules.clear();
+
+    struct PendingScript {
+        flecs::entity entity;
+        std::filesystem::path full_path;
+        std::string props_json;
+    };
+    std::vector<PendingScript> pending;
+    world.raw().each([&](flecs::entity e, const ecs::ScriptComponent& sc) {
+        if (!sc.enabled || sc.module_path.empty()) {
+            return;
+        }
+        std::filesystem::path mod_path =
+            detail::resolve_scene_asset_path(active_scene_dir, sc.module_path);
+        if (mod_path.empty()) {
+            return;
+        }
+        pending.push_back(PendingScript{
+            .entity = e,
+            .full_path = std::move(mod_path),
+            .props_json = sc.props_json.empty() ? "{}" : sc.props_json,
+        });
+    });
+
+    for (const auto& item : pending) {
+        const bool already_loaded =
+            std::find(loaded_script_modules.begin(), loaded_script_modules.end(), item.full_path) !=
+            loaded_script_modules.end();
+        if (!already_loaded) {
+            auto load_res = script_engine->bundle_and_load_module(item.full_path, world);
+            if (!load_res) {
+                return std::unexpected(load_res.error());
+            }
+            loaded_script_modules.push_back(item.full_path);
+        }
+        if (auto attach_res = script_engine->attach_entity_script(
+                world, item.entity, item.full_path, item.props_json);
+            !attach_res) {
+            return std::unexpected(attach_res.error());
+        }
+    }
+
+    if (!pending.empty()) {
+        if (auto init_res = script_engine->step_on_init(world); !init_res) {
+            return std::unexpected(init_res.error());
+        }
+    }
+#endif
+    return {};
+}
+
+Result<ecs::SceneDocument> EngineRuntime::load_scene_file(const std::filesystem::path& scene_path) {
+    if (!impl_ || !impl_->initialized) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "EngineRuntime must be initialized before load_scene_file().");
+    }
+
+    // Validate against an isolated staging world first so failed loads preserve the active scene.
+    ecs::World staging_world;
+    auto validate_res = ecs::load_scene_file(staging_world, scene_path);
+    if (!validate_res) {
+        return std::unexpected(validate_res.error());
+    }
+
+    if (!impl_->active_scene_path.empty()) {
+        impl_->scene_mgr.unwatch_file(impl_->active_scene_path);
+    }
+
+#ifdef YR_RUNTIME_HAS_SCRIPT
+    if (impl_->script_engine) {
+        std::vector<flecs::entity> scripted_entities;
+        impl_->world.raw().each([&](flecs::entity e, const ecs::ScriptComponent&) {
+            scripted_entities.push_back(e);
+        });
+        for (flecs::entity e : scripted_entities) {
+            (void)impl_->script_engine->detach_entity_script(impl_->world, e);
+        }
+    }
+#endif
+    impl_->loaded_script_modules.clear();
+    clear_user_scene_entities(impl_->world);
+
+    auto load_res = ecs::load_scene_file(impl_->world, scene_path);
+    if (!load_res) {
+        return std::unexpected(load_res.error());
+    }
+
+    impl_->active_scene_path = scene_path;
+    impl_->active_scene_dir = scene_path.parent_path();
+    impl_->prev_model_matrices.clear();
+    impl_->has_prev_view_proj = false;
+    impl_->total_sim_steps = 0;
+    impl_->sim_time_seconds = 0.0f;
+
+    if (impl_->config.enable_hot_reload) {
+        impl_->scene_mgr.watch_file(scene_path);
+    }
+
+    const std::array<f32, 3> gravity =
+        load_res->settings ? load_res->settings->gravity : std::array<f32, 3>{0.0f, -9.81f, 0.0f};
+    const f32 fixed_dt =
+        load_res->settings ? load_res->settings->fixed_dt : impl_->config.fixed_dt;
+
+    if (auto p_res = impl_->reinit_physics_for_scene(gravity, fixed_dt); !p_res) {
+        return std::unexpected(p_res.error());
+    }
+
+#ifdef YR_RUNTIME_HAS_PHASE3
+    if (impl_->audio_initialized) {
+        if (auto a_res = impl_->audio_engine.sync_from_ecs(impl_->world); !a_res) {
+            return std::unexpected(a_res.error());
+        }
+    }
+#endif
+
+    if (auto s_res = impl_->attach_scene_scripts(); !s_res) {
+        return std::unexpected(s_res.error());
+    }
+
+    return load_res;
+}
+
+Result<std::string> EngineRuntime::patch_scene_atomic(std::string_view patch_json) {
+    if (!impl_ || !impl_->initialized) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "EngineRuntime must be initialized before patch_scene_atomic().");
+    }
+    if (auto r = impl_->scene_mgr.patch_scene_atomic(impl_->world, patch_json); !r) {
+        return std::unexpected(r.error());
+    }
+
+#ifdef YR_RUNTIME_HAS_PHASE3
+    if (impl_->physics_initialized) {
+        if (auto r = impl_->physics_world.sync_from_ecs(impl_->world); !r) {
+            return std::unexpected(r.error());
+        }
+    }
+    if (impl_->audio_initialized) {
+        if (auto r = impl_->audio_engine.sync_from_ecs(impl_->world); !r) {
+            return std::unexpected(r.error());
+        }
+    }
+#endif
+
+    return ecs::save_scene_json(impl_->world);
+}
+
+Result<ScriptReloadSummary> EngineRuntime::reload_scripts(std::string_view module_path) {
+    if (!impl_ || !impl_->initialized) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "EngineRuntime must be initialized before reload_scripts().");
+    }
+
+#ifdef YR_RUNTIME_HAS_SCRIPT
+    if (!impl_->script_engine) {
+        return make_error(ErrorCode::UnsupportedFeature,
+                          "Scripting engine is disabled in RuntimeConfig.");
+    }
+
+    ScriptReloadSummary summary{};
+    const auto collect = [&](const script::ScriptReloadResult& res) {
+        summary.reloaded_count += 1;
+        summary.total_ms += res.total_ms;
+        summary.modules.push_back(res.module_path);
+        for (const auto& d : res.diagnostics) {
+            if (d.is_error) {
+                summary.ok = false;
+            }
+            summary.diagnostics.push_back(d.file + ":" + std::to_string(d.line) + ": " + d.message);
+        }
+    };
+
+    if (module_path.empty() || module_path == "all") {
+        auto changed = impl_->script_engine->hot_reload_if_changed(impl_->world);
+        if (!changed) {
+            return std::unexpected(changed.error());
+        }
+        if (!changed->empty()) {
+            for (const auto& r : *changed) {
+                collect(r);
+            }
+        } else {
+            for (const auto& tracked : impl_->loaded_script_modules) {
+                auto r = impl_->script_engine->bundle_and_load_module(tracked, impl_->world);
+                if (!r) {
+                    return std::unexpected(r.error());
+                }
+                collect(*r);
+            }
+        }
+        return summary;
+    }
+
+    std::filesystem::path target =
+        detail::resolve_scene_asset_path(impl_->active_scene_dir, module_path);
+    if (target.empty()) {
+        target = detail::path_from_utf8(module_path);
+        if (target.is_relative() && !impl_->active_scene_dir.empty()) {
+            target = (impl_->active_scene_dir / target).lexically_normal();
+        }
+    }
+    auto res = impl_->script_engine->bundle_and_load_module(target, impl_->world);
+    if (!res) {
+        return std::unexpected(res.error());
+    }
+    if (std::find(impl_->loaded_script_modules.begin(), impl_->loaded_script_modules.end(),
+                  target) == impl_->loaded_script_modules.end()) {
+        impl_->loaded_script_modules.push_back(target);
+    }
+    collect(*res);
+    return summary;
+#else
+    (void)module_path;
+    return make_error(ErrorCode::UnsupportedFeature, "YR_ENABLE_SCRIPT is disabled.");
+#endif
+}
+
+Result<void> EngineRuntime::poll_hot_reload() {
+    if (!impl_ || !impl_->initialized) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "EngineRuntime must be initialized before poll_hot_reload().");
+    }
+    if (!impl_->config.enable_hot_reload) {
+        return {};
+    }
+
+    auto scene_events = impl_->scene_mgr.poll_and_reload(impl_->world);
+    if (!scene_events) {
+        return std::unexpected(scene_events.error());
+    }
+
+#ifdef YR_RUNTIME_HAS_SCRIPT
+    if (impl_->script_engine) {
+        auto reloads = impl_->script_engine->hot_reload_if_changed(impl_->world);
+        if (!reloads) {
+            return std::unexpected(reloads.error());
+        }
+    }
+#endif
+    return {};
+}
+
+Result<SimStepResult> EngineRuntime::step_simulation(u32 steps, f32 fixed_dt, u64 seed) {
+    if (!impl_ || !impl_->initialized) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "EngineRuntime must be initialized before step_simulation().");
+    }
+    if (!std::isfinite(fixed_dt) || fixed_dt <= 0.0f) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "fixed_dt must be a finite positive number.");
+    }
+
+    struct TransformSnapshot {
+        std::string name;
+        ecs::Transform transform;
+    };
+    std::unordered_map<u64, TransformSnapshot> before;
+    impl_->world.raw().each([&](flecs::entity e, const ecs::Transform& tr) {
+        before.emplace(static_cast<u64>(e.id()),
+                       TransformSnapshot{.name = entity_label(e), .transform = tr});
+    });
+
+    SimStepResult result{
+        .steps = steps,
+        .fixed_dt = fixed_dt,
+        .seed = seed,
+        .physics_state_hash = 0,
+        .total_sim_steps = impl_->total_sim_steps,
+    };
+
+#ifdef YR_RUNTIME_HAS_PHASE3
+    if (impl_->physics_initialized) {
+        if (auto r = impl_->physics_world.sync_from_ecs(impl_->world); !r) {
+            return std::unexpected(r.error());
+        }
+    }
+#endif
+
+    for (u32 s = 0; s < steps; ++s) {
+#ifdef YR_RUNTIME_HAS_SCRIPT
+        if (impl_->script_engine) {
+            if (auto r = impl_->script_engine->step_fixed_update(impl_->world, fixed_dt); !r) {
+                return std::unexpected(r.error());
+            }
+            if (auto r = impl_->script_engine->step_update(impl_->world, fixed_dt); !r) {
+                return std::unexpected(r.error());
+            }
+        }
+#endif
+
+#ifdef YR_RUNTIME_HAS_PHASE3
+        if (impl_->physics_initialized) {
+            if (auto r = impl_->physics_world.sync_from_ecs(impl_->world); !r) {
+                return std::unexpected(r.error());
+            }
+            if (auto r = impl_->physics_world.step(fixed_dt); !r) {
+                return std::unexpected(r.error());
+            }
+            if (auto r = impl_->physics_world.sync_to_ecs(impl_->world); !r) {
+                return std::unexpected(r.error());
+            }
+        }
+        if (impl_->config.enable_animation) {
+            if (auto r = impl_->animation_system.sync_from_ecs(impl_->world, fixed_dt); !r) {
+                return std::unexpected(r.error());
+            }
+        }
+        if (impl_->audio_initialized) {
+            if (auto r = impl_->audio_engine.sync_from_ecs(impl_->world); !r) {
+                return std::unexpected(r.error());
+            }
+            if (impl_->config.headless) {
+                const u32 frames = (std::max)(1u, static_cast<u32>(48000.0f * fixed_dt));
+                (void)impl_->audio_engine.render_pcm(frames);
+            }
+        }
+#endif
+
+        impl_->world.step(fixed_dt);
+        impl_->total_sim_steps += 1;
+        impl_->sim_time_seconds += fixed_dt;
+    }
+
+#ifdef YR_RUNTIME_HAS_PHASE3
+    if (impl_->physics_initialized) {
+        result.physics_state_hash = impl_->physics_world.state_hash();
+    }
+#endif
+    result.total_sim_steps = impl_->total_sim_steps;
+
+    impl_->world.raw().each([&](flecs::entity e, const ecs::Transform& tr) {
+        const u64 id = static_cast<u64>(e.id());
+        const auto it = before.find(id);
+        if (it == before.end()) {
+            result.diffs.push_back(EntityTransformDiff{
+                .entity = entity_label(e),
+                .prev_position = {0.0f, 0.0f, 0.0f},
+                .position = tr.position,
+                .prev_rotation_euler_deg = {0.0f, 0.0f, 0.0f},
+                .rotation_euler_deg = tr.rotation_euler_deg,
+            });
+            return;
+        }
+        if (vec3_changed(it->second.transform.position, tr.position) ||
+            vec3_changed(it->second.transform.rotation_euler_deg, tr.rotation_euler_deg)) {
+            result.diffs.push_back(EntityTransformDiff{
+                .entity = it->second.name,
+                .prev_position = it->second.transform.position,
+                .position = tr.position,
+                .prev_rotation_euler_deg = it->second.transform.rotation_euler_deg,
+                .rotation_euler_deg = tr.rotation_euler_deg,
+            });
+        }
+    });
+
+    std::sort(result.diffs.begin(), result.diffs.end(),
+              [](const EntityTransformDiff& a, const EntityTransformDiff& b) {
+                  return a.entity < b.entity;
+              });
+
+    return result;
+}
+
+} // namespace yr::runtime

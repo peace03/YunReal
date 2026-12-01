@@ -1,0 +1,380 @@
+#include "runtime_internal.hpp"
+
+#include "yunreal/asset/image_io.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <filesystem>
+#include <span>
+#include <string>
+#include <system_error>
+#include <vector>
+
+namespace yr::runtime {
+
+namespace {
+
+[[nodiscard]] f32 half_to_float(u16 h) noexcept {
+    const u32 sign = (static_cast<u32>(h) & 0x8000u) << 16u;
+    const u32 exp = (static_cast<u32>(h) >> 10u) & 0x1Fu;
+    const u32 mant = static_cast<u32>(h) & 0x03FFu;
+    u32 bits = 0;
+    if (exp == 0) {
+        bits = (mant == 0) ? sign : (sign | ((127u - 14u) << 23u) | (mant << 13u));
+    } else if (exp == 31u) {
+        bits = sign | 0x7F800000u | (mant << 13u);
+    } else {
+        bits = sign | ((exp + (127u - 15u)) << 23u) | (mant << 13u);
+    }
+    f32 out = 0.0f;
+    std::memcpy(&out, &bits, sizeof(out));
+    return out;
+}
+
+[[nodiscard]] std::vector<u8> convert_rgba16f_to_rgba8(std::span<const u8> src,
+                                                       u32 width,
+                                                       u32 height,
+                                                       bool remap_signed_normal) {
+    const usize pixel_count = static_cast<usize>(width) * height;
+    std::vector<u8> dst(pixel_count * 4u, 255u);
+    if (src.size() < pixel_count * 8u) {
+        return dst;
+    }
+    for (usize i = 0; i < pixel_count; ++i) {
+        for (usize c = 0; c < 4u; ++c) {
+            u16 raw = 0;
+            std::memcpy(&raw, src.data() + (i * 4u + c) * 2u, 2u);
+            f32 v = half_to_float(raw);
+            if (!std::isfinite(v)) {
+                v = 0.0f;
+            }
+            if (remap_signed_normal && c < 3u) {
+                v = v * 0.5f + 0.5f;
+            } else if (!remap_signed_normal && c < 3u) {
+                v = v / (1.0f + std::max(0.0f, v));
+            }
+            dst[i * 4u + c] = static_cast<u8>(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f);
+        }
+    }
+    return dst;
+}
+
+} // namespace
+
+Result<CachedGpuMesh*> EngineRuntime::Impl::get_or_upload_mesh(const std::string& mesh_key) {
+    const std::string key = mesh_key.empty() ? "procedural://uv_sphere" : mesh_key;
+    if (auto it = mesh_cache.find(key); it != mesh_cache.end()) {
+        return &it->second;
+    }
+
+    asset::MeshAsset mesh{};
+    if (key == "procedural://cube") {
+        mesh = asset::create_procedural_cube(1.0f);
+    } else if (key == "procedural://uv_sphere") {
+        mesh = asset::create_procedural_uv_sphere(0.55f, 20u, 28u);
+    } else {
+        std::filesystem::path mp = detail::resolve_scene_asset_path(active_scene_dir, key);
+        if (mp.empty()) {
+            mp = detail::path_from_utf8(key);
+        }
+        auto gltf = asset::load_gltf_scene(detail::path_to_utf8(mp));
+        if (gltf && !gltf->meshes.empty()) {
+            mesh = std::move(gltf->meshes.front());
+        } else {
+            mesh = asset::create_procedural_uv_sphere(0.55f, 20u, 28u);
+        }
+    }
+
+    const auto vb_bytes = std::span<const u8>(
+        reinterpret_cast<const u8*>(mesh.vertices.data()),
+        mesh.vertices.size() * sizeof(asset::Vertex));
+    const auto ib_bytes = std::span<const u8>(
+        reinterpret_cast<const u8*>(mesh.indices.data()),
+        mesh.indices.size() * sizeof(u32));
+
+    const bool rt_input = device->capabilities().ray_query_supported;
+    auto vb = device->create_buffer({
+        .size_bytes = vb_bytes.size(),
+        .vertex_buffer = true,
+        .accel_struct_build_input = rt_input,
+        .debug_name = "runtime_vb_" + key,
+    });
+    auto ib = device->create_buffer({
+        .size_bytes = ib_bytes.size(),
+        .index_buffer = true,
+        .accel_struct_build_input = rt_input,
+        .debug_name = "runtime_ib_" + key,
+    });
+    if (!vb || !ib) {
+        if (vb) device->destroy_buffer(*vb);
+        if (ib) device->destroy_buffer(*ib);
+        return make_error(ErrorCode::RhiError, "Failed to allocate GPU mesh buffers for: " + key);
+    }
+    if (auto r = device->upload_buffer(*vb, vb_bytes); !r) {
+        device->destroy_buffer(*ib);
+        device->destroy_buffer(*vb);
+        return std::unexpected(r.error());
+    }
+    if (auto r = device->upload_buffer(*ib, ib_bytes); !r) {
+        device->destroy_buffer(*ib);
+        device->destroy_buffer(*vb);
+        return std::unexpected(r.error());
+    }
+
+    auto [it, inserted] = mesh_cache.emplace(
+        key, CachedGpuMesh{.cpu_mesh = std::move(mesh), .vb = *vb, .ib = *ib});
+    (void)inserted;
+    return &it->second;
+}
+
+Result<void> EngineRuntime::Impl::initialize_gpu() {
+    auto dev_res = rhi::create_rhi_device({
+        .backend = rhi::BackendKind::Vulkan,
+        .headless = config.headless,
+        .enable_validation = config.enable_validation,
+        .enable_gpu_timestamps = config.enable_gpu_timestamps,
+        .prefer_mesh_shaders = true,
+        .prefer_ray_query = true,
+        .window = config.window,
+    });
+    if (!dev_res) {
+        return std::unexpected(dev_res.error());
+    }
+    device = std::move(*dev_res);
+
+    rdg_json_path =
+        config.shader_root.empty()
+            ? detail::find_repo_file(std::filesystem::path("shaders") / "rdg" /
+                                     "default_pbr.yun.rdg.json")
+            : (config.shader_root / "rdg" / "default_pbr.yun.rdg.json");
+
+    if (auto r = pbr_pipeline.initialize(
+            *device, {.shadow_map_resolution = 1024, .ibl_env_size = 32, .enable_gtao = true, .enable_csm = true});
+        !r) {
+        return r;
+    }
+    pbr_initialized = true;
+
+    {
+        auto cmd_res = device->create_command_list();
+        if (!cmd_res) {
+            return std::unexpected(cmd_res.error());
+        }
+        cmd_res.value()->begin();
+        auto bake_res = pbr_pipeline.bake_ibl(*device, *cmd_res.value(), "procedural_day");
+        if (!bake_res) {
+            return std::unexpected(bake_res.error());
+        }
+        ibl = *bake_res;
+        cmd_res.value()->end();
+        if (auto r = device->submit(*cmd_res.value()); !r) {
+            return r;
+        }
+        device->wait_idle();
+    }
+
+    if (auto r = postfx_pipeline.initialize(*device, config.width, config.height); !r) {
+        return r;
+    }
+    postfx_initialized = true;
+
+#ifdef YR_RUNTIME_HAS_PHASE3
+    if (config.enable_meshlets) {
+        if (auto r = meshlet_pipeline.initialize(*device); !r) {
+            return r;
+        }
+        meshlet_initialized = true;
+    }
+    if (config.enable_rt_gi && device->capabilities().ray_query_supported) {
+        if (auto r = rt_gi_pipeline.initialize(*device); !r) {
+            return r;
+        }
+        rt_gi_initialized = true;
+    }
+    if (config.enable_particles) {
+        if (auto r = gpu_particles.initialize(*device, {.max_particles = 4096, .max_emitters = 32});
+            !r) {
+            return r;
+        }
+        particles_initialized = true;
+    }
+#endif
+
+    return {};
+}
+
+void EngineRuntime::Impl::clear_mesh_cache() {
+    if (!device) {
+        mesh_cache.clear();
+        return;
+    }
+    for (auto& [key, entry] : mesh_cache) {
+        (void)key;
+        if (entry.ib.is_valid()) device->destroy_buffer(entry.ib);
+        if (entry.vb.is_valid()) device->destroy_buffer(entry.vb);
+    }
+    mesh_cache.clear();
+}
+
+void EngineRuntime::Impl::shutdown_gpu() {
+    if (!device) {
+        return;
+    }
+    device->wait_idle();
+
+    render_graph.release_gpu_resources(*device);
+    render_graph.clear();
+
+#ifdef YR_RUNTIME_HAS_PHASE3
+    particles_graph.release_gpu_resources(*device);
+    particles_graph.clear();
+    if (particles_initialized) {
+        gpu_particles.destroy(*device);
+        particles_initialized = false;
+    }
+    if (rt_gi_initialized) {
+        rt_gi_pipeline.destroy(*device);
+        rt_gi_initialized = false;
+    }
+    meshlet_graph.release_gpu_resources(*device);
+    meshlet_graph.clear();
+    if (meshlet_initialized) {
+        meshlet_pipeline.destroy(*device);
+        meshlet_initialized = false;
+    }
+#endif
+
+    if (postfx_initialized) {
+        postfx_pipeline.destroy(*device);
+        postfx_initialized = false;
+    }
+    if (ibl.brdf_lut.is_valid()) device->destroy_texture(ibl.brdf_lut);
+    if (ibl.prefilter_cubemap.is_valid()) device->destroy_texture(ibl.prefilter_cubemap);
+    if (ibl.irradiance_cubemap.is_valid()) device->destroy_texture(ibl.irradiance_cubemap);
+    if (ibl.env_cubemap.is_valid()) device->destroy_texture(ibl.env_cubemap);
+    ibl = render::IblResources{};
+
+    if (pbr_initialized) {
+        pbr_pipeline.destroy(*device);
+        pbr_initialized = false;
+    }
+
+    clear_mesh_cache();
+    device->wait_idle();
+    device.reset();
+}
+
+rhi::TextureHandle EngineRuntime::Impl::resolve_aov_texture(
+    std::string_view aov_name) const noexcept {
+    const std::string res_name = detail::aov_to_rdg_resource(aov_name);
+#ifdef YR_RUNTIME_HAS_PHASE3
+    if (res_name == "meshlet_id" || res_name == "overdraw") {
+        return meshlet_graph.get_texture(res_name);
+    }
+#endif
+    return render_graph.get_texture(res_name);
+}
+
+Result<std::vector<std::string>> EngineRuntime::Impl::capture_aov_internal(
+    const ai_bridge::AovCaptureRequest& request) {
+    if (request.output_dir.empty()) {
+        return make_error(ErrorCode::InvalidArgument, "output_dir cannot be empty.");
+    }
+    const u32 target_w = request.width > 0 ? request.width : config.width;
+    const u32 target_h = request.height > 0 ? request.height : config.height;
+    if (target_w != config.width || target_h != config.height) {
+        config.width = target_w;
+        config.height = target_h;
+        if (device && postfx_initialized) {
+            device->wait_idle();
+            if (auto r = postfx_pipeline.resize(*device, target_w, target_h); !r) {
+                return std::unexpected(r.error());
+            }
+        }
+    }
+
+    std::vector<std::string> aovs = request.aovs;
+    if (aovs.empty()) {
+        aovs.push_back("lit");
+    }
+
+    const u32 frames_to_render = (std::max)(1u, request.frames);
+    for (u32 i = 0; i < frames_to_render; ++i) {
+        if (auto r = render_frame_internal(aovs); !r) {
+            return std::unexpected(r.error());
+        }
+    }
+
+    const std::filesystem::path out_dir = detail::path_from_utf8(request.output_dir);
+    std::error_code dir_ec;
+    std::filesystem::create_directories(out_dir, dir_ec);
+    if (dir_ec) {
+        return make_error(ErrorCode::IoError,
+                          "Failed to create AOV output directory: " + request.output_dir,
+                          dir_ec.message());
+    }
+
+    std::vector<std::string> written_files;
+    for (const auto& aov_name : aovs) {
+        const auto tex = resolve_aov_texture(aov_name);
+        if (!tex.is_valid()) {
+            return make_error(ErrorCode::NotFound,
+                              "Requested AOV texture is not available: " + aov_name);
+        }
+        auto rb = device->readback_texture(tex);
+        if (!rb) {
+            return std::unexpected(rb.error());
+        }
+
+        const usize expected_rgba8 = static_cast<usize>(target_w) * target_h * 4u;
+        const usize expected_rgba16f = static_cast<usize>(target_w) * target_h * 8u;
+        std::vector<u8> pixels;
+        if (rb->size() == expected_rgba8) {
+            pixels = std::move(*rb);
+        } else if (rb->size() == expected_rgba16f) {
+            const bool is_normal = (aov_name == "normal" || aov_name == "gbuffer_normal");
+            pixels = convert_rgba16f_to_rgba8(*rb, target_w, target_h, is_normal);
+        } else {
+            return make_error(ErrorCode::RhiError,
+                              "Unsupported readback byte count for AOV: " + aov_name);
+        }
+
+        const std::string png_path = detail::path_to_utf8(out_dir / (aov_name + ".png"));
+        if (auto r = asset::write_png_rgba8(
+                png_path, {.width = target_w, .height = target_h, .pixels = std::move(pixels)});
+            !r) {
+            return std::unexpected(r.error());
+        }
+        written_files.push_back(png_path);
+    }
+
+    return written_files;
+}
+
+Result<ai_bridge::FrameReport> EngineRuntime::Impl::profile_frame_internal(u32 frames) {
+    const u32 count = (std::max)(1u, frames);
+    RuntimeFrameStats latest{};
+    for (u32 i = 0; i < count; ++i) {
+        auto r = render_frame_internal({});
+        if (!r) {
+            return std::unexpected(r.error());
+        }
+        latest = *r;
+    }
+
+    ai_bridge::FrameReport report{};
+    report.frame_index = latest.frame_index;
+    report.width = latest.width;
+    report.height = latest.height;
+    report.total_cpu_ms = latest.cpu_ms;
+    report.total_gpu_ms = latest.gpu_ms;
+    report.vram_used_mb =
+        device ? static_cast<f64>(device->capabilities().dedicated_vram_bytes) / (1024.0 * 1024.0)
+               : 0.0;
+    report.validation_errors = latest.validation_errors;
+    report.passes = last_pass_reports;
+    return report;
+}
+
+} // namespace yr::runtime

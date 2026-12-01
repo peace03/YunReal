@@ -23,6 +23,7 @@ option(YR_ENABLE_ASSETS "Enable glTF/Slang/meshoptimizer asset pipeline (Phase 1
 option(YR_ENABLE_SCRIPT "Enable QuickJS-NG TypeScript runtime (Phase 2)" ON)
 option(YR_ENABLE_FLIP "Enable NVIDIA FLIP visual diff evaluator (Phase 2)" ON)
 option(YR_ENABLE_PHASE3_SUBSYSTEMS "Enable Phase 3 Physics/Animation/Audio/Meshlet/RT/VFX subsystems" ON)
+option(YR_ENABLE_EDITOR "Enable Dear ImGui + ImGuizmo Editor and Player apps (Phase 4)" ON)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
@@ -52,9 +53,14 @@ if(YR_ENABLE_SCRIPT)
     add_subdirectory(engine/script)
 endif()
 
-# Layer 4: AI Bridge & Apps
+# Layer 4: AI Bridge, Runtime & Apps
 add_subdirectory(engine/ai_bridge)
+add_subdirectory(engine/runtime)
 add_subdirectory(apps/yunreal_cli)
+if(YR_ENABLE_EDITOR)
+    add_subdirectory(apps/yunreal_editor)
+    add_subdirectory(apps/yunreal_player)
+endif()
 
 if(YR_BUILD_TESTS)
     enable_testing()

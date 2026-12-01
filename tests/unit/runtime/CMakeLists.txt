@@ -1,0 +1,12 @@
+add_executable(yr_runtime_tests
+    test_runtime.cpp
+)
+
+target_link_libraries(yr_runtime_tests
+    PRIVATE
+        yr::runtime
+        Catch2::Catch2WithMain
+        yr_compiler_options
+)
+
+catch_discover_tests(yr_runtime_tests)

@@ -267,3 +267,67 @@ if(YR_ENABLE_PHASE3_SUBSYSTEMS)
         target_include_directories(miniaudio_headers SYSTEM INTERFACE "${miniaudio_SOURCE_DIR}")
     endif()
 endif()
+
+# ---------------------------------------------------------------------------
+# Phase 4 Editor Dependencies (Dear ImGui docking + ImGuizmo)
+# ---------------------------------------------------------------------------
+if(YR_ENABLE_EDITOR)
+    CPMAddPackage(
+        NAME imgui
+        GITHUB_REPOSITORY ocornut/imgui
+        GIT_TAG v1.91.9-docking
+        DOWNLOAD_ONLY YES
+    )
+    if(imgui_ADDED AND NOT TARGET imgui::imgui)
+        add_library(imgui STATIC
+            "${imgui_SOURCE_DIR}/imgui.cpp"
+            "${imgui_SOURCE_DIR}/imgui_draw.cpp"
+            "${imgui_SOURCE_DIR}/imgui_tables.cpp"
+            "${imgui_SOURCE_DIR}/imgui_widgets.cpp"
+            "${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp"
+        )
+        add_library(imgui::imgui ALIAS imgui)
+        target_include_directories(imgui
+            PRIVATE
+                "${imgui_SOURCE_DIR}"
+                "${imgui_SOURCE_DIR}/backends"
+            SYSTEM INTERFACE
+                "${imgui_SOURCE_DIR}"
+                "${imgui_SOURCE_DIR}/backends"
+        )
+        if(TARGET SDL3::SDL3-static)
+            target_link_libraries(imgui PUBLIC SDL3::SDL3-static)
+        endif()
+        if(MSVC)
+            target_compile_options(imgui PRIVATE /W0)
+        endif()
+    endif()
+
+    CPMAddPackage(
+        NAME imguizmo
+        GITHUB_REPOSITORY CedricGuillemet/ImGuizmo
+        GIT_TAG 5b473bc30438dc128520b90b688745bca85c4a91
+        DOWNLOAD_ONLY YES
+    )
+    if(imguizmo_ADDED AND NOT TARGET imguizmo::imguizmo)
+        if(EXISTS "${imguizmo_SOURCE_DIR}/src/ImGuizmo.cpp")
+            set(_yr_imguizmo_dir "${imguizmo_SOURCE_DIR}/src")
+        else()
+            set(_yr_imguizmo_dir "${imguizmo_SOURCE_DIR}")
+        endif()
+        add_library(imguizmo STATIC
+            "${_yr_imguizmo_dir}/ImGuizmo.cpp"
+        )
+        add_library(imguizmo::imguizmo ALIAS imguizmo)
+        target_include_directories(imguizmo
+            PRIVATE
+                "${_yr_imguizmo_dir}"
+            SYSTEM INTERFACE
+                "${_yr_imguizmo_dir}"
+        )
+        target_link_libraries(imguizmo PUBLIC imgui::imgui)
+        if(MSVC)
+            target_compile_options(imguizmo PRIVATE /W0)
+        endif()
+    endif()
+endif()
