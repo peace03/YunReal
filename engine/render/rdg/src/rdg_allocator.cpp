@@ -42,12 +42,14 @@ struct TransientPoolSlot {
 } // namespace
 
 void release_owned_textures(RdgState& impl, rhi::IRhiDevice& device) noexcept {
-    for (const auto handle : impl.owned_gpu_textures) {
-        if (handle.is_valid()) {
-            device.destroy_texture(handle);
+    for (auto* list : {&impl.owned_gpu_textures, &impl.texture_pool}) {
+        for (const auto& tex : *list) {
+            if (tex.handle.is_valid()) {
+                device.destroy_texture(tex.handle);
+            }
         }
+        list->clear();
     }
-    impl.owned_gpu_textures.clear();
     impl.compiled_textures.clear();
     impl.active_pass_indices.clear();
     impl.compiled = false;
@@ -63,7 +65,7 @@ Result<AllocationStats> allocate_and_alias_textures(
     const std::vector<u32>& active_order,
     const std::vector<ResolvedPassAccess>& pass_access,
     StringMap<rhi::TextureHandle>& out_compiled_textures,
-    std::vector<rhi::TextureHandle>& out_owned_textures) {
+    std::vector<OwnedTexture>& out_owned_textures) {
     const u32 resource_count = static_cast<u32>(impl.resources.size());
     const u32 active_count = static_cast<u32>(active_order.size());
 
@@ -176,8 +178,24 @@ Result<AllocationStats> allocate_and_alias_textures(
         return a.resource_index < b.resource_index;
     });
 
-    // 3. Release previously owned textures and allocate/alias new set
-    release_owned_textures(impl, device);
+    // 3. Return last compile's textures to the cross-frame pool instead of destroying them.
+    //    Reusing them is safe with frames in flight: later GPU writes are queue-ordered after
+    //    earlier reads, and NVRHI emits the barriers. A base-extent change (window resize)
+    //    flushes the pool so stale sizes never pile up.
+    if (impl.pool_width != width || impl.pool_height != height) {
+        release_owned_textures(impl, device);
+        impl.pool_width = width;
+        impl.pool_height = height;
+    } else {
+        for (auto& tex : impl.owned_gpu_textures) {
+            tex.idle_compiles = 0;
+            impl.texture_pool.push_back(tex);
+        }
+        impl.owned_gpu_textures.clear();
+    }
+    impl.compiled_textures.clear();
+    impl.active_pass_indices.clear();
+    impl.compiled = false;
 
     out_compiled_textures.clear();
     out_compiled_textures.reserve(resource_count);
@@ -210,6 +228,23 @@ Result<AllocationStats> allocate_and_alias_textures(
             }
         }
 
+        // Cross-frame reuse: a free physical texture with the identical key from the pool.
+        if (const auto pooled = std::ranges::find_if(
+                impl.texture_pool, [&](const OwnedTexture& t) { return t.key == item.key; });
+            pooled != impl.texture_pool.end()) {
+            const rhi::TextureHandle handle = pooled->handle;
+            impl.texture_pool.erase(pooled);
+            out_owned_textures.push_back(OwnedTexture{.handle = handle, .key = item.key});
+            out_compiled_textures.emplace(entry.desc.name, handle);
+            ++alloc_stats.allocated_textures;
+            ++alloc_stats.pooled_reuses;
+            if (entry.desc.transient) {
+                transient_pool.push_back(TransientPoolSlot{
+                    .key = item.key, .handle = handle, .last_use = item.effective_last_use});
+            }
+            continue;
+        }
+
         const rhi::TextureDesc tex_desc{
             .width = item.key.width,
             .height = item.key.height,
@@ -225,8 +260,8 @@ Result<AllocationStats> allocate_and_alias_textures(
 
         auto create_res = device.create_texture(tex_desc);
         if (!create_res) {
-            for (const auto h : out_owned_textures) {
-                device.destroy_texture(h);
+            for (const auto& t : out_owned_textures) {
+                device.destroy_texture(t.handle);
             }
             out_owned_textures.clear();
             out_compiled_textures.clear();
@@ -234,7 +269,7 @@ Result<AllocationStats> allocate_and_alias_textures(
         }
 
         const rhi::TextureHandle handle = *create_res;
-        out_owned_textures.push_back(handle);
+        out_owned_textures.push_back(OwnedTexture{.handle = handle, .key = item.key});
         out_compiled_textures.emplace(entry.desc.name, handle);
         ++alloc_stats.allocated_textures;
 
@@ -246,6 +281,17 @@ Result<AllocationStats> allocate_and_alias_textures(
             });
         }
     }
+
+    // Age the textures nobody took this compile; drop those unused for a few compiles
+    // (graph shape changed, an AOV was turned off, ...).
+    constexpr u32 kMaxIdleCompiles = 3;
+    std::erase_if(impl.texture_pool, [&](OwnedTexture& t) {
+        if (++t.idle_compiles <= kMaxIdleCompiles) {
+            return false;
+        }
+        device.destroy_texture(t.handle);
+        return true;
+    });
 
     return alloc_stats;
 }

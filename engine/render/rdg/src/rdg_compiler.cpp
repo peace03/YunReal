@@ -236,7 +236,7 @@ Result<void> compile_graph(RdgState& impl,
 
     // 5. Allocate and alias transient GPU textures
     StringMap<rhi::TextureHandle> new_compiled_textures;
-    std::vector<rhi::TextureHandle> new_owned_textures;
+    std::vector<OwnedTexture> new_owned_textures;
     auto alloc_res = allocate_and_alias_textures(impl,
                                                  device,
                                                  width,
@@ -258,6 +258,7 @@ Result<void> compile_graph(RdgState& impl,
     stats.total_resources = resource_count;
     stats.allocated_textures = alloc_res->allocated_textures;
     stats.aliased_reuses = alloc_res->aliased_reuses;
+    stats.pooled_reuses = alloc_res->pooled_reuses;
     stats.execution_order.reserve(active_count);
     for (const u32 p : active_order) {
         stats.execution_order.push_back(impl.passes[p].desc.name);

@@ -82,6 +82,8 @@ struct RdgCompiledStats {
     u32 total_resources = 0;
     u32 allocated_textures = 0;
     u32 aliased_reuses = 0;
+    /// Textures reused from earlier compiles instead of created (cross-frame pool).
+    u32 pooled_reuses = 0;
     std::vector<std::string> execution_order;
 };
 

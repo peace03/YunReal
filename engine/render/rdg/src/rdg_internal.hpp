@@ -59,6 +59,12 @@ struct RdgTextureKey {
 
 namespace detail {
 
+struct OwnedTexture {
+    rhi::TextureHandle handle{};
+    RdgTextureKey key;
+    u32 idle_compiles = 0; // pool only: compiles since it was last used
+};
+
 struct RdgState {
     std::vector<RdgResourceEntry> resources;
     StringMap<u32> resource_indices;
@@ -72,7 +78,13 @@ struct RdgState {
     u32 compiled_height = 0;
     std::vector<u32> active_pass_indices;
     StringMap<rhi::TextureHandle> compiled_textures;
-    std::vector<rhi::TextureHandle> owned_gpu_textures;
+    std::vector<OwnedTexture> owned_gpu_textures;
+    /// Physical textures from earlier compiles, free for reuse by an identical key (a
+    /// cross-frame render-target pool, as in UE's FRenderTargetPool / Frostbite's transient
+    /// resource system). Avoids destroying and re-creating every texture each frame.
+    std::vector<OwnedTexture> texture_pool;
+    u32 pool_width = 0; // base extent the owned/pooled textures were sized for
+    u32 pool_height = 0; // (clear()/load reset compiled_*; these survive them)
     RdgCompiledStats stats;
 };
 
@@ -84,6 +96,7 @@ struct ResolvedPassAccess {
 struct AllocationStats {
     u32 allocated_textures = 0;
     u32 aliased_reuses = 0;
+    u32 pooled_reuses = 0;
 };
 
 [[nodiscard]] rhi::Format parse_rhi_format(std::string_view format_name) noexcept;
@@ -105,7 +118,7 @@ struct AllocationStats {
     const std::vector<u32>& active_order,
     const std::vector<ResolvedPassAccess>& pass_access,
     StringMap<rhi::TextureHandle>& out_compiled_textures,
-    std::vector<rhi::TextureHandle>& out_owned_textures);
+    std::vector<OwnedTexture>& out_owned_textures);
 
 [[nodiscard]] Result<void> compile_graph(RdgState& impl,
                                          rhi::IRhiDevice& device,

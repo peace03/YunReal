@@ -247,6 +247,29 @@ TEST_CASE("RenderGraph executes multi-pass pipeline on headless Vulkan with read
     REQUIRE(near_byte(pixels[2], 191));
     REQUIRE(near_byte(pixels[3], 255));
 
+    // Cross-frame pool: recompiling the same graph (as the runtime does every frame) must
+    // reuse the previous physical textures instead of destroying and re-creating them.
+    const yr::rhi::TextureHandle stage_a_before = rdg.get_texture("stage_a");
+    REQUIRE(rdg.compile(device, kWidth, kHeight).has_value());
+    CHECK(rdg.last_stats().allocated_textures == 2);
+    CHECK(rdg.last_stats().pooled_reuses == 2);
+    CHECK(rdg.get_texture("stage_a") == stage_a_before);
+    {
+        auto again = device.create_command_list();
+        REQUIRE(again.has_value());
+        again.value()->begin();
+        REQUIRE(rdg.execute(device, *again.value()).has_value());
+        again.value()->end();
+        REQUIRE(device.submit(*again.value()).has_value());
+        auto rb = device.readback_texture(external_out);
+        REQUIRE(rb.has_value());
+        CHECK(near_byte((*rb)[0], 64)); // reused textures still produce the same result
+    }
+
+    // A base-extent change flushes the pool: nothing of the old size may be reused.
+    REQUIRE(rdg.compile(device, kWidth / 2, kHeight / 2).has_value());
+    CHECK(rdg.last_stats().pooled_reuses == 0);
+
     rdg.release_gpu_resources(device);
     device.destroy_texture(external_out);
     device.wait_idle();
