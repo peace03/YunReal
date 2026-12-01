@@ -78,6 +78,8 @@ struct JsBridgeState {
     ecs::World* active_world = nullptr;
     flecs::entity_t active_entity_id = 0;
     std::vector<ScriptDiagnostic>* diagnostics = nullptr;
+    /// Lower-case names of keys currently held (set by the host each frame).
+    std::vector<std::string> pressed_keys;
 };
 
 class ScopedJsValue {

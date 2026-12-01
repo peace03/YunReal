@@ -326,7 +326,7 @@
       "tags": ["player", "hero", "drone"],
       "components": {
         "Transform": {
-          "position": [0.0, 1.05, 2.2],
+          "position": [0.0, 1.05, 1.4],
           "rotation_euler_deg": [0.0, 0.0, 0.0],
           "scale": [1.1, 1.1, 1.1]
         },
@@ -355,7 +355,7 @@
         },
         "ScriptComponent": {
           "module_path": "scripts/player_controller.ts",
-          "props_json": "{\"orbitRadiusX\":3.4,\"orbitRadiusZ\":2.2,\"angularSpeed\":0.85,\"hoverHeight\":1.05,\"bobAmplitude\":0.14,\"evadeFrequency\":2.1,\"arenaHalfExtent\":6.0}",
+          "props_json": "{\"orbitRadiusX\":2.0,\"orbitRadiusZ\":1.4,\"angularSpeed\":0.85,\"hoverHeight\":1.05,\"bobAmplitude\":0.14,\"evadeFrequency\":2.1,\"arenaHalfExtent\":6.0}",
           "enabled": true
         },
         "AnimationPlayer": {

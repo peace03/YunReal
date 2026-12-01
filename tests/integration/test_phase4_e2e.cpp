@@ -483,3 +483,54 @@ TEST_CASE("Phase 4 E2E: yunreal_player headless process execution",
     CHECK_FALSE(report.passes.empty());
 }
 #endif
+
+TEST_CASE("Phase 4 E2E: drone collects an orb it touches and nothing self-collects",
+          "[integration][phase4][gameplay]") {
+    const auto arena_scene = find_repo_file("samples/03_vertical_slice/scenes/arena.yun.scene.json");
+    REQUIRE(std::filesystem::is_regular_file(arena_scene));
+    const auto ts_sdk_dir = discover_ts_sdk_dir();
+    if (ts_sdk_dir.empty()) {
+        SKIP("TypeScript SDK unavailable; gameplay scripts cannot run.");
+    }
+
+    runtime::EngineRuntime rt;
+    REQUIRE(rt.initialize({.headless = true, .enable_rhi = false, .enable_physics = true,
+                           .enable_audio = false, .enable_animation = false,
+                           .enable_scripts = true, .fixed_dt = 1.0f / 60.0f, .seed = 42,
+                           .ts_sdk_dir = ts_sdk_dir})
+                .has_value());
+    REQUIRE(rt.load_scene_file(arena_scene).has_value());
+
+    auto orb_y = [&](const char* id) {
+        const flecs::entity e = rt.world().raw().lookup(id);
+        REQUIRE(e.is_valid());
+        return e.get<ecs::Transform>().position[1];
+    };
+
+    // Without input the autopilot orbit must not collect anything (the player has to steer).
+    // Full 60 s match on autopilot (sim.step is capped at 10000 steps per call).
+    REQUIRE(rt.step_simulation(3600, 1.0f / 60.0f, 42).has_value());
+    for (const char* id : {"orb_alpha", "orb_beta", "orb_gamma"}) {
+        CHECK(orb_y(id) > 0.0f);
+    }
+
+    // Move orb_beta onto the drone's path (the scene rebuild restarts the drone at its spawn).
+    auto saved = ecs::save_scene_json(rt.world());
+    REQUIRE(saved.has_value());
+    ecs::SceneDocument doc{};
+    REQUIRE_FALSE(glz::read<glz::opts{.error_on_unknown_keys = false}>(doc, *saved));
+    std::optional<usize> beta_idx;
+    for (usize i = 0; i < doc.entities.size(); ++i) {
+        if (doc.entities[i].id == "orb_beta") beta_idx = i;
+    }
+    REQUIRE(beta_idx.has_value());
+    REQUIRE(rt.patch_scene_atomic(R"([{"op":"replace","path":"/entities/)" +
+                                  std::to_string(*beta_idx) +
+                                  R"(/components/Transform/position","value":[0.0,1.05,1.4]}])")
+                .has_value());
+
+    REQUIRE(rt.step_simulation(3, 1.0f / 60.0f, 42).has_value());
+    CHECK(orb_y("orb_beta") < -10.0f);
+    CHECK(orb_y("orb_alpha") > 0.0f);
+    CHECK(orb_y("orb_gamma") > 0.0f);
+}

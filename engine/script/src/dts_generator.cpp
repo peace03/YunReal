@@ -83,6 +83,10 @@ export interface ScriptContext<TProps = Record<string, unknown>> {
     readonly entityId: number;
     readonly props: TProps;
     getTransform(): Transform;
+    /** True while the key is held, e.g. "w", "a", "space", "left". Always false headless. */
+    isKeyDown(key: string): boolean;
+    /** Read-only Transform of another entity by scene id (e.g. "hero_drone"); undefined if absent. */
+    findTransform(entityId: string): Transform | undefined;
     setTransform(transform: Transform): void;
     getName(): string;
     log(message: string): void;

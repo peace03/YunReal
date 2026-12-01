@@ -470,3 +470,46 @@ export function onUpdate(ctx: any, dt: number): void {
     REQUIRE(loaded.has_value());
     CHECK(loaded->diagnostics.empty());
 }
+
+TEST_CASE("QuickJS script engine exposes held keys and read-only lookups of other entities",
+          "[script][input]") {
+    TempDirGuard tmp("input");
+    const auto sdk_dir = find_sdk_ts_dir();
+    REQUIRE(!sdk_dir.empty());
+    auto engine_res = yr::script::create_quickjs_script_engine(
+        yr::script::ScriptEngineDesc{.ts_sdk_dir = sdk_dir});
+    REQUIRE(engine_res.has_value());
+    auto& engine = *engine_res;
+
+    const auto ts = tmp.dir / "probe.ts";
+    write_ts_file(ts, R"(
+export function onUpdate(ctx: any, dt: number): void {
+    const tr = ctx.getTransform();
+    tr.position[0] = ctx.isKeyDown("W") ? 1.0 : 0.0;
+    const other = ctx.findTransform("beacon");
+    tr.position[1] = other ? other.position[2] : -1.0;
+    tr.position[2] = ctx.findTransform("missing") === undefined ? 7.0 : 0.0;
+    ctx.setTransform(tr);
+}
+)");
+
+    yr::ecs::World world;
+    flecs::entity probe = world.create_entity("probe");
+    probe.set<yr::ecs::Transform>({});
+    flecs::entity beacon = world.create_entity("beacon");
+    beacon.set<yr::ecs::Transform>({.position = {0.0f, 0.0f, 4.5f}});
+
+    REQUIRE(engine->bundle_and_load_module(ts, world).has_value());
+    REQUIRE(engine->attach_entity_script(world, probe, ts).has_value());
+
+    REQUIRE(engine->step_update(world, 0.016f).has_value());
+    CHECK(probe.get<yr::ecs::Transform>().position[0] == Catch::Approx(0.0f));
+    CHECK(probe.get<yr::ecs::Transform>().position[1] == Catch::Approx(4.5f));
+    CHECK(probe.get<yr::ecs::Transform>().position[2] == Catch::Approx(7.0f));
+
+    engine->set_pressed_keys({"w"}); // key names are case-insensitive
+    REQUIRE(engine->step_update(world, 0.016f).has_value());
+    CHECK(probe.get<yr::ecs::Transform>().position[0] == Catch::Approx(1.0f));
+    // Lookups are read-only: the other entity is untouched.
+    CHECK(beacon.get<yr::ecs::Transform>().position[2] == Catch::Approx(4.5f));
+}

@@ -68,6 +68,10 @@ public:
     /// Replaces script-visible Math.random with a deterministic PRNG seeded by `seed`
     /// (scene `settings.seed` / `sim.step` seed), so gameplay randomness replays exactly.
     [[nodiscard]] virtual Result<void> set_random_seed(u64 seed) = 0;
+
+    /// Keys currently held by the player (lower-case names, e.g. "w", "space"), read by
+    /// ctx.isKeyDown(). Headless/MCP stepping passes none, so simulation stays deterministic.
+    virtual void set_pressed_keys(std::vector<std::string> keys) = 0;
 };
 
 /// Creates the QuickJS-NG TypeScript scripting runtime instance.

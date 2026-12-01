@@ -35,8 +35,8 @@ function readProps(
 ): Required<PlayerControllerProps> {
     const src = props ?? ctx.props ?? {};
     return {
-        orbitRadiusX: finiteOr(src.orbitRadiusX, 3.4),
-        orbitRadiusZ: finiteOr(src.orbitRadiusZ, 2.2),
+        orbitRadiusX: finiteOr(src.orbitRadiusX, 2.0),
+        orbitRadiusZ: finiteOr(src.orbitRadiusZ, 1.4),
         angularSpeed: finiteOr(src.angularSpeed, 0.85),
         hoverHeight: finiteOr(src.hoverHeight, 1.05),
         bobAmplitude: finiteOr(src.bobAmplitude, 0.14),
@@ -112,6 +112,16 @@ export function onUpdate(
         };
         droneStates.set(ctx.entityId, state);
     }
+
+    // Player input: WASD / arrow keys slide the orbit centre around the arena.
+    const steer = 3.5 * safeDt;
+    if (ctx.isKeyDown("w") || ctx.isKeyDown("up")) state.anchorZ -= steer;
+    if (ctx.isKeyDown("s") || ctx.isKeyDown("down")) state.anchorZ += steer;
+    if (ctx.isKeyDown("a") || ctx.isKeyDown("left")) state.anchorX -= steer;
+    if (ctx.isKeyDown("d") || ctx.isKeyDown("right")) state.anchorX += steer;
+    const anchorLimit = Math.max(0.0, cfg.arenaHalfExtent - 1.0);
+    state.anchorX = clamp(state.anchorX, -anchorLimit, anchorLimit);
+    state.anchorZ = clamp(state.anchorZ, -anchorLimit, anchorLimit);
 
     state.elapsedSec += safeDt;
     const pose = evaluateTrajectory(state, cfg);

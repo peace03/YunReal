@@ -4,7 +4,11 @@ export interface GameRulesProps {
     targetOrbs?: number;
     matchDurationSec?: number;
     checkpointIntervalSec?: number;
+    orbIds?: string[];
 }
+
+/** orb_spinner parks collected orbs far below the floor. */
+const COLLECTED_BELOW_Y = -10.0;
 
 export type ArenaPhase = "ready" | "active" | "completed";
 
@@ -16,6 +20,7 @@ export interface ArenaMatchState {
     checkpointsReached: number;
     targetOrbs: number;
     matchDurationSec: number;
+    orbsCollected: number;
 }
 
 const matchStates = new Map<number, ArenaMatchState>();
@@ -33,6 +38,7 @@ function readProps(
         targetOrbs: Math.max(1, Math.floor(finiteOr(src.targetOrbs, 3))),
         matchDurationSec: Math.max(1.0, finiteOr(src.matchDurationSec, 60.0)),
         checkpointIntervalSec: Math.max(0.5, finiteOr(src.checkpointIntervalSec, 5.0)),
+        orbIds: Array.isArray(src.orbIds) ? src.orbIds : ["orb_alpha", "orb_beta", "orb_gamma"],
     };
 }
 
@@ -53,6 +59,7 @@ export function onInit(
         checkpointsReached: 0,
         targetOrbs: cfg.targetOrbs,
         matchDurationSec: cfg.matchDurationSec,
+        orbsCollected: 0,
     };
     matchStates.set(ctx.entityId, state);
     ctx.log(
@@ -107,10 +114,23 @@ export function onUpdate(
         state.nextCheckpointSec += cfg.checkpointIntervalSec;
     }
 
-    if (state.elapsedSec >= state.matchDurationSec) {
+    let collected = 0;
+    for (const id of cfg.orbIds) {
+        const orb = ctx.findTransform(id);
+        if (orb && orb.position[1] < COLLECTED_BELOW_Y) collected += 1;
+    }
+    if (collected !== state.orbsCollected) {
+        state.orbsCollected = collected;
+        ctx.log(`arena_rules orbs ${collected}/${state.targetOrbs}`);
+    }
+
+    if (state.orbsCollected >= state.targetOrbs) {
+        state.phase = "completed";
+        ctx.log(`arena_rules ARENA CLEARED in ${state.elapsedSec.toFixed(2)}s`);
+    } else if (state.elapsedSec >= state.matchDurationSec) {
         state.phase = "completed";
         ctx.log(
-            `arena_rules completed after ${state.elapsedSec.toFixed(2)}s (${state.fixedSteps} fixed steps)`
+            `arena_rules time up: ${state.orbsCollected}/${state.targetOrbs} orbs after ${state.elapsedSec.toFixed(2)}s (${state.fixedSteps} fixed steps)`
         );
     }
 }

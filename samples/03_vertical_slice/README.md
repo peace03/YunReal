@@ -2,6 +2,18 @@
 
 `samples/03_vertical_slice`는 YunReal 엔진의 캐노니컬 텍스트 스키마(`.yun.scene.json`, `.yun.prefab.json`, `.yun.mat.json`), Phase 1~3 ECS 컴포넌트(렌더링, 물리, 오디오, 애니메이션, GPU 파티클), 그리고 TypeScript/QuickJS-NG 스크립팅 파이프라인을 통합 검증하기 위해 제작된 3D 버티컬 슬라이스 샘플입니다.
 
+## 플레이 방법
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/run.ps1 -App player
+```
+
+- **목표**: 60초 안에 오브 3개(`orb_alpha`, `orb_beta`, `orb_gamma`)를 모두 드론으로 수집합니다.
+- **조작**: `W A S D` 또는 방향키로 드론 순회 궤도의 중심을 옮깁니다. 드론이 오브에 닿으면(반경 0.6) 수집됩니다.
+- **종료**: `Esc` 또는 창 닫기.
+- 입력이 없으면 드론은 아레나 중앙에서 순회만 하며 오브를 수집하지 않습니다. 진행 상황(`orbs N/3`, `ARENA CLEARED`, `time up`)은 콘솔 로그로 출력됩니다.
+- 헤드리스/MCP(`sim.step`) 실행에는 키 입력이 없으므로 시뮬레이션은 결정론적으로 유지됩니다.
+
 ## 디렉터리 구조
 
 ```text

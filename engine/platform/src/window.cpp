@@ -3,12 +3,21 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
 #include <algorithm>
+#include <cctype>
 #include <string>
 #include <utility>
 
 namespace yr::platform {
 
 namespace {
+
+[[nodiscard]] std::string lower_key_name(SDL_Keycode key) {
+    std::string name = SDL_GetKeyName(key);
+    for (char& c : name) {
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    return name;
+}
 
 class HeadlessWindow final : public IWindow {
 public:
@@ -151,6 +160,7 @@ public:
                     out_events.push_back(Event{
                         .type = EventType::KeyDown,
                         .key_code = static_cast<i32>(ev.key.key),
+                        .key_name = lower_key_name(ev.key.key),
                     });
                 }
                 break;
@@ -159,6 +169,7 @@ public:
                     out_events.push_back(Event{
                         .type = EventType::KeyUp,
                         .key_code = static_cast<i32>(ev.key.key),
+                        .key_name = lower_key_name(ev.key.key),
                     });
                 }
                 break;

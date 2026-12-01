@@ -5,9 +5,14 @@ export interface OrbSpinnerProps {
     bobAmplitude?: number;
     bobFrequency?: number;
     phaseOffset?: number;
+    collectRadius?: number;
 }
 
+/** Collected orbs are parked here (below the floor); game_rules counts them by this. */
+export const COLLECTED_Y = -50.0;
+
 interface OrbState {
+    collected: boolean;
     elapsedSec: number;
     baseY: number;
     yawDeg: number;
@@ -29,6 +34,7 @@ function readProps(
         bobAmplitude: finiteOr(src.bobAmplitude, 0.25),
         bobFrequency: finiteOr(src.bobFrequency, 2.2),
         phaseOffset: finiteOr(src.phaseOffset, 0.0),
+        collectRadius: finiteOr(src.collectRadius, 0.6),
     };
 }
 
@@ -39,6 +45,7 @@ export function onInit(
     const cfg = readProps(ctx, props);
     const tr: Transform = ctx.getTransform();
     const state: OrbState = {
+        collected: false,
         elapsedSec: 0.0,
         baseY: tr.position[1],
         yawDeg: tr.rotation_euler_deg[1],
@@ -61,11 +68,30 @@ export function onUpdate(
     if (!state) {
         const cur = ctx.getTransform();
         state = {
+            collected: false,
             elapsedSec: 0.0,
             baseY: cur.position[1],
             yawDeg: cur.rotation_euler_deg[1],
         };
         orbStates.set(ctx.entityId, state);
+    }
+
+    if (state.collected) {
+        return;
+    }
+    const drone = ctx.findTransform("hero_drone");
+    const self = ctx.getTransform();
+    if (drone) {
+        const dx = drone.position[0] - self.position[0];
+        const dy = drone.position[1] - self.position[1];
+        const dz = drone.position[2] - self.position[2];
+        if (dx * dx + dy * dy + dz * dz < cfg.collectRadius * cfg.collectRadius) {
+            state.collected = true;
+            self.position[1] = COLLECTED_Y;
+            ctx.setTransform(self);
+            ctx.log(`${ctx.getName()} collected`);
+            return;
+        }
     }
 
     state.elapsedSec += safeDt;

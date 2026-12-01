@@ -106,6 +106,10 @@ public:
         return {};
     }
 
+    void set_pressed_keys(std::vector<std::string> keys) override {
+        bridge_.pressed_keys = std::move(keys);
+    }
+
     Result<void> set_random_seed(u64 seed) override {
         // sfc32 seeded from the two 32-bit halves; warm-up rounds decorrelate small seeds.
         const std::string src = std::format(

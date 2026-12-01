@@ -2,6 +2,7 @@
 #include "yunreal/core/log.hpp"
 #include "yunreal/ecs/components.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cctype>
 #include <cmath>
@@ -57,6 +58,15 @@ namespace {
     return true;
 }
 
+JSValue transform_to_js(JSContext* ctx, const ecs::Transform& tr) {
+    JSValue obj = JS_NewObject(ctx);
+    JS_SetPropertyStr(ctx, obj, "position", make_vec3_array(ctx, tr.position));
+    JS_SetPropertyStr(ctx, obj, "rotation_euler_deg",
+                      make_vec3_array(ctx, tr.rotation_euler_deg));
+    JS_SetPropertyStr(ctx, obj, "scale", make_vec3_array(ctx, tr.scale));
+    return obj;
+}
+
 JSValue js_yr_get_transform(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     auto* bridge = get_bridge(ctx);
     if (!bridge || !bridge->active_world) {
@@ -76,12 +86,27 @@ JSValue js_yr_get_transform(JSContext* ctx, JSValueConst, int argc, JSValueConst
         tr = e.get<ecs::Transform>();
     }
 
-    JSValue obj = JS_NewObject(ctx);
-    JS_SetPropertyStr(ctx, obj, "position", make_vec3_array(ctx, tr.position));
-    JS_SetPropertyStr(ctx, obj, "rotation_euler_deg",
-                      make_vec3_array(ctx, tr.rotation_euler_deg));
-    JS_SetPropertyStr(ctx, obj, "scale", make_vec3_array(ctx, tr.scale));
-    return obj;
+    return transform_to_js(ctx, tr);
+}
+
+/// Read-only lookup of another entity's Transform by scene id; undefined when absent.
+/// Writes stay restricted to the script's own entity (see js_yr_set_transform).
+JSValue js_yr_find_transform(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+    auto* bridge = get_bridge(ctx);
+    if (!bridge || !bridge->active_world || argc < 1) {
+        return JS_UNDEFINED;
+    }
+    const char* raw = JS_ToCString(ctx, argv[0]);
+    if (raw == nullptr) {
+        return JS_UNDEFINED;
+    }
+    const std::string name(raw);
+    JS_FreeCString(ctx, raw);
+    const flecs::entity e = bridge->active_world->raw().lookup(name.c_str());
+    if (!e.is_valid() || !e.is_alive() || !e.has<ecs::Transform>()) {
+        return JS_UNDEFINED;
+    }
+    return transform_to_js(ctx, e.get<ecs::Transform>());
 }
 
 JSValue js_yr_set_transform(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
@@ -158,6 +183,26 @@ JSValue js_yr_log(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     return JS_UNDEFINED;
 }
 
+JSValue js_yr_is_key_down(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+    auto* bridge = get_bridge(ctx);
+    if (!bridge || argc < 1) {
+        return JS_FALSE;
+    }
+    const char* raw = JS_ToCString(ctx, argv[0]);
+    if (raw == nullptr) {
+        return JS_FALSE;
+    }
+    std::string key(raw);
+    JS_FreeCString(ctx, raw);
+    for (char& c : key) {
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    const bool down =
+        std::find(bridge->pressed_keys.begin(), bridge->pressed_keys.end(), key) !=
+        bridge->pressed_keys.end();
+    return down ? JS_TRUE : JS_FALSE;
+}
+
 constexpr const char* kBootstrapJs = R"js(
 globalThis.__yr_create_context = function(entityId, props) {
     return {
@@ -166,6 +211,8 @@ globalThis.__yr_create_context = function(entityId, props) {
         getTransform: function() { return __yr_get_transform(entityId); },
         setTransform: function(t) { __yr_set_transform(entityId, t); },
         getName: function() { return __yr_get_name(entityId); },
+        isKeyDown: function(key) { return __yr_is_key_down(String(key)); },
+        findTransform: function(id) { return __yr_find_transform(String(id)); },
         log: function(msg) { __yr_log(String(msg)); }
     };
 };
@@ -223,6 +270,10 @@ Result<void> install_quickjs_bindings(JSContext* ctx, JsBridgeState* state) {
                       JS_NewCFunction(ctx, js_yr_get_name, "__yr_get_name", 1));
     JS_SetPropertyStr(ctx, global.get(), "__yr_log",
                       JS_NewCFunction(ctx, js_yr_log, "__yr_log", 1));
+    JS_SetPropertyStr(ctx, global.get(), "__yr_find_transform",
+                      JS_NewCFunction(ctx, js_yr_find_transform, "__yr_find_transform", 1));
+    JS_SetPropertyStr(ctx, global.get(), "__yr_is_key_down",
+                      JS_NewCFunction(ctx, js_yr_is_key_down, "__yr_is_key_down", 1));
 
     JSValue console_obj = JS_NewObject(ctx);
     JS_SetPropertyStr(ctx, console_obj, "log", JS_NewCFunction(ctx, js_yr_log, "log", 1));

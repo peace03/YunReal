@@ -34,6 +34,8 @@ struct Event {
     u32 width = 0;
     u32 height = 0;
     i32 key_code = 0;
+    /// Lower-case key name for KeyDown/KeyUp ("w", "space", "left", "escape"); empty otherwise.
+    std::string key_name;
     f32 mouse_x = 0.0f;
     f32 mouse_y = 0.0f;
 };
