@@ -18,8 +18,6 @@ function mapMessage(msg, fallbackFile) {
     };
 }
 
-const contexts = new Map();
-
 async function handleRequest(req) {
     const id = req && typeof req.id === "number" ? req.id : 0;
     const entry = req && typeof req.entry === "string" ? req.entry : "";
@@ -40,25 +38,25 @@ async function handleRequest(req) {
     }
 
     try {
-        // Incremental context per (entry, sdk): warm rebuilds only re-read changed files,
-        // which keeps hot reload well under the 30 ms budget.
-        const key = entry + "|" + sdkDir;
-        let ctx = contexts.get(key);
-        if (!ctx) {
-            ctx = await esbuild.context({
-                entryPoints: [entry],
-                bundle: true,
-                write: false,
-                format: "iife",
-                globalName: "__yrModule",
-                platform: "neutral",
-                target: "es2020",
-                logLevel: "silent",
-                alias,
-            });
-            contexts.set(key, ctx);
-        }
-        const result = await ctx.rebuild();
+        // Feed the entry through stdin (resolveDir keeps relative imports working). Handing
+        // esbuild an entry *path* makes it probe tsconfig/package.json up the directory tree,
+        // which costs ~30 ms under deep or AV-scanned folders (e.g. %TEMP%) versus ~1.5 ms here.
+        const result = await esbuild.build({
+            stdin: {
+                contents: fs.readFileSync(entry, "utf8"),
+                loader: "ts",
+                resolveDir: path.dirname(entry),
+                sourcefile: entry,
+            },
+            bundle: true,
+            write: false,
+            format: "iife",
+            globalName: "__yrModule",
+            platform: "neutral",
+            target: "es2020",
+            logLevel: "silent",
+            alias,
+        });
 
         const code =
             result.outputFiles && result.outputFiles.length > 0 ? result.outputFiles[0].text : "";
