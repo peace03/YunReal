@@ -1,3 +1,4 @@
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include "yunreal/asset/image_io.hpp"
@@ -8,6 +9,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <vector>
 
 using namespace yr;
 
@@ -374,4 +376,81 @@ TEST_CASE("Asset hardening: Slang multi-define, non-triangle glTF, and meshoptim
         REQUIRE_FALSE(r2.has_value());
         CHECK(r2.error().code == yr::ErrorCode::InvalidArgument);
     }
+}
+
+TEST_CASE("glTF primitives keep per-material index ranges, alpha mask and texture URIs",
+          "[asset][gltf][submesh]") {
+    // Two primitives (same triangle data) with different materials; the second is alpha-masked
+    // and textured. Mesh optimization must not move triangles across the primitive boundary.
+    const std::string gltf = R"({
+  "asset": { "version": "2.0" },
+  "buffers": [{ "byteLength": 44,
+    "uri": "data:application/octet-stream;base64,AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAAAAABAAIAAAA=" }],
+  "bufferViews": [
+    { "buffer": 0, "byteOffset": 0, "byteLength": 36 },
+    { "buffer": 0, "byteOffset": 36, "byteLength": 6 }
+  ],
+  "accessors": [
+    { "bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3",
+      "min": [0.0, 0.0, 0.0], "max": [1.0, 1.0, 0.0] },
+    { "bufferView": 1, "componentType": 5123, "count": 3, "type": "SCALAR" }
+  ],
+  "images": [{ "uri": "leaf.png" }],
+  "textures": [{ "source": 0 }],
+  "materials": [
+    { "name": "stone" },
+    { "name": "leaf", "alphaMode": "MASK", "alphaCutoff": 0.3,
+      "pbrMetallicRoughness": { "baseColorTexture": { "index": 0 } } }
+  ],
+  "meshes": [{ "primitives": [
+    { "attributes": { "POSITION": 0 }, "indices": 1, "material": 0 },
+    { "attributes": { "POSITION": 0 }, "indices": 1, "material": 1 }
+  ] }]
+})";
+    const auto path = std::filesystem::temp_directory_path() / "yr_submesh_test.gltf";
+    {
+        std::ofstream out(path);
+        out << gltf;
+    }
+    auto scene = yr::asset::load_gltf_scene(path.string());
+    std::filesystem::remove(path);
+    REQUIRE(scene.has_value());
+    REQUIRE(scene->meshes.size() == 1);
+    const auto& mesh = scene->meshes[0];
+    REQUIRE(mesh.submeshes.size() == 2);
+    CHECK(mesh.submeshes[0].first_index == 0u);
+    CHECK(mesh.submeshes[0].index_count == 3u);
+    CHECK(mesh.submeshes[0].material_index == 0);
+    CHECK(mesh.submeshes[1].first_index == 3u);
+    CHECK(mesh.submeshes[1].index_count == 3u);
+    CHECK(mesh.submeshes[1].material_index == 1);
+    REQUIRE(mesh.indices.size() == 6u);
+
+    REQUIRE(scene->materials.size() == 2);
+    CHECK(scene->materials[0].alpha_cutoff == 0.0f);
+    CHECK(scene->materials[1].alpha_cutoff == Catch::Approx(0.3f));
+    CHECK(scene->materials[1].base_color_texture == "leaf.png");
+}
+
+TEST_CASE("Mip chain generation halves to 1x1 and averages sRGB in linear space",
+          "[asset][image][mips]") {
+    // 2x2 checker of black and white: the linear average is 0.5, i.e. sRGB ~188, not 128.
+    yr::asset::ImageRgba8 base{.width = 2, .height = 2, .pixels = {
+        0, 0, 0, 255,   255, 255, 255, 255,
+        255, 255, 255, 255,   0, 0, 0, 255}};
+    const auto srgb = yr::asset::generate_mip_chain(base, true);
+    REQUIRE(srgb.size() == 2u);
+    CHECK(srgb[1].width == 1u);
+    CHECK(srgb[1].height == 1u);
+    CHECK(static_cast<int>(srgb[1].pixels[0]) == Catch::Approx(188).margin(1));
+    CHECK(srgb[1].pixels[3] == 255);
+    const auto linear = yr::asset::generate_mip_chain(base, false);
+    CHECK(static_cast<int>(linear[1].pixels[0]) == Catch::Approx(128).margin(1));
+
+    yr::asset::ImageRgba8 wide{.width = 5, .height = 3, .pixels = std::vector<yr::u8>(5 * 3 * 4, 200)};
+    const auto chain = yr::asset::generate_mip_chain(wide, true);
+    REQUIRE(chain.size() == 3u); // 5x3 -> 2x1 -> 1x1
+    CHECK(chain[1].width == 2u);
+    CHECK(chain[1].height == 1u);
+    CHECK(chain[2].pixels[0] == 200);
 }
