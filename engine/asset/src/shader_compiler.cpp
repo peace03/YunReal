@@ -1,5 +1,6 @@
 #include "yunreal/asset/shader_compiler.hpp"
 
+#include <cctype>
 #include <filesystem>
 #include <mutex>
 #include <system_error>
@@ -30,6 +31,22 @@ std::string get_diagnostics(const Slang::ComPtr<slang::IBlob>& blob) {
                        blob->getBufferSize());
 }
 
+// Fallback stage inference for entry points lacking a [shader("...")] attribute.
+// Task/Mesh map to rhi::ShaderStage::Task/Mesh (SLANG_STAGE_AMPLIFICATION / SLANG_STAGE_MESH).
+SlangStage infer_stage_from_name(std::string_view entry) {
+    std::string lower(entry);
+    for (char& c : lower) {
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    if (lower.find("task") != std::string::npos || lower.find("amplification") != std::string::npos) {
+        return SLANG_STAGE_AMPLIFICATION;
+    }
+    if (lower.find("mesh") != std::string::npos) {
+        return SLANG_STAGE_MESH;
+    }
+    return SLANG_STAGE_NONE;
+}
+
 class SlangShaderCompiler final : public IShaderCompiler {
 public:
     explicit SlangShaderCompiler(Slang::ComPtr<slang::IGlobalSession> global_session)
@@ -53,7 +70,7 @@ public:
         slang::TargetDesc target_desc{};
         if (desc.target == ShaderTarget::SpirV) {
             target_desc.format = SLANG_SPIRV;
-            target_desc.profile = m_global_session->findProfile("spirv_1_5");
+            target_desc.profile = m_global_session->findProfile("spirv_1_6");
             target_desc.flags = SLANG_TARGET_FLAG_GENERATE_SPIRV_DIRECTLY;
         } else {
             target_desc.format = SLANG_DXIL;
@@ -110,6 +127,22 @@ public:
             },
         });
 
+        if (desc.target == ShaderTarget::SpirV) {
+            // mesh_shader / ray_query need explicit SPIR-V extension capabilities.
+            for (const char* cap_name : {"spvMeshShadingEXT", "spvRayQueryKHR"}) {
+                const SlangCapabilityID cap = m_global_session->findCapability(cap_name);
+                if (cap != SLANG_CAPABILITY_UNKNOWN) {
+                    compiler_options.push_back(slang::CompilerOptionEntry{
+                        .name = slang::CompilerOptionName::Capability,
+                        .value = {
+                            .kind = slang::CompilerOptionValueKind::Int,
+                            .intValue0 = static_cast<int32_t>(cap),
+                        },
+                    });
+                }
+            }
+        }
+
         slang::SessionDesc session_desc{};
         session_desc.targets = &target_desc;
         session_desc.targetCount = 1;
@@ -146,7 +179,7 @@ public:
         SlangResult entry_res = module->findEntryPointByName(desc.entry_point.c_str(), entry_point.writeRef());
         if (SLANG_FAILED(entry_res) || !entry_point) {
             entry_res = module->findAndCheckEntryPoint(desc.entry_point.c_str(),
-                                                       SLANG_STAGE_NONE,
+                                                       infer_stage_from_name(desc.entry_point),
                                                        entry_point.writeRef(),
                                                        diag_blob.writeRef());
         }

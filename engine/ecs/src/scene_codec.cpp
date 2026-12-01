@@ -39,6 +39,24 @@ void apply_components(flecs::entity e, const SceneComponents& sc) {
     if (sc.post_process_volume.has_value()) {
         e.set<PostProcessVolume>(*sc.post_process_volume);
     }
+    if (sc.rigid_body.has_value()) {
+        e.set<RigidBody>(*sc.rigid_body);
+    }
+    if (sc.collider.has_value()) {
+        e.set<Collider>(*sc.collider);
+    }
+    if (sc.audio_source.has_value()) {
+        e.set<AudioSource>(*sc.audio_source);
+    }
+    if (sc.audio_listener.has_value()) {
+        e.set<AudioListener>(*sc.audio_listener);
+    }
+    if (sc.animation_player.has_value()) {
+        e.set<AnimationPlayer>(*sc.animation_player);
+    }
+    if (sc.particle_emitter.has_value()) {
+        e.set<ParticleEmitter>(*sc.particle_emitter);
+    }
 }
 
 SceneComponents extract_entity_components(flecs::entity e,
@@ -79,6 +97,30 @@ SceneComponents extract_entity_components(flecs::entity e,
     }
     if (has_comp.template operator()<PostProcessVolume>()) {
         sc.post_process_volume = e.get<PostProcessVolume>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<RigidBody>()) {
+        sc.rigid_body = e.get<RigidBody>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<Collider>()) {
+        sc.collider = e.get<Collider>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<AudioSource>()) {
+        sc.audio_source = e.get<AudioSource>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<AudioListener>()) {
+        sc.audio_listener = e.get<AudioListener>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<AnimationPlayer>()) {
+        sc.animation_player = e.get<AnimationPlayer>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<ParticleEmitter>()) {
+        sc.particle_emitter = e.get<ParticleEmitter>();
         out_has_comps = true;
     }
     return sc;
@@ -679,6 +721,12 @@ Result<std::string> inspect_world_json(const World& world, std::string_view quer
         bool has_script = e.has<ScriptComponent>();
         bool has_sky = e.has<SkyAtmosphere>();
         bool has_postfx = e.has<PostProcessVolume>();
+        bool has_rigid_body = e.has<RigidBody>();
+        bool has_collider = e.has<Collider>();
+        bool has_audio_source = e.has<AudioSource>();
+        bool has_audio_listener = e.has<AudioListener>();
+        bool has_animation_player = e.has<AnimationPlayer>();
+        bool has_particle_emitter = e.has<ParticleEmitter>();
         bool has_name = e.has<Name>();
 
         if (!lower_filter.empty()) {
@@ -716,6 +764,25 @@ Result<std::string> inspect_world_json(const World& world, std::string_view quer
                 matches = true;
             }
             if (!matches && has_postfx && (std::string_view("postprocessvolume").find(lower_filter) != std::string_view::npos || std::string_view("postprocess").find(lower_filter) != std::string_view::npos || std::string_view("postfx").find(lower_filter) != std::string_view::npos)) {
+                matches = true;
+            }
+
+            if (!matches && has_rigid_body && std::string_view("rigidbody").find(lower_filter) != std::string_view::npos) {
+                matches = true;
+            }
+            if (!matches && has_collider && std::string_view("collider").find(lower_filter) != std::string_view::npos) {
+                matches = true;
+            }
+            if (!matches && has_audio_source && std::string_view("audiosource").find(lower_filter) != std::string_view::npos) {
+                matches = true;
+            }
+            if (!matches && has_audio_listener && std::string_view("audiolistener").find(lower_filter) != std::string_view::npos) {
+                matches = true;
+            }
+            if (!matches && has_animation_player && std::string_view("animationplayer").find(lower_filter) != std::string_view::npos) {
+                matches = true;
+            }
+            if (!matches && has_particle_emitter && std::string_view("particleemitter").find(lower_filter) != std::string_view::npos) {
                 matches = true;
             }
 

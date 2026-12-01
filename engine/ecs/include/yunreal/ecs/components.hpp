@@ -75,4 +75,61 @@ struct PostProcessVolume {
     f32 gtao_intensity = 1.0f;
 };
 
+// ---- Phase 3 components -------------------------------------------------
+
+struct RigidBody {
+    std::string motion_type = "dynamic"; // static | kinematic | dynamic
+    f32 mass = 1.0f;
+    f32 linear_damping = 0.05f;
+    f32 angular_damping = 0.05f;
+    f32 gravity_factor = 1.0f;
+    bool allow_sleeping = true;
+};
+
+struct Collider {
+    std::string shape = "box"; // box | sphere | capsule
+    std::array<f32, 3> half_extents{0.5f, 0.5f, 0.5f};
+    f32 radius = 0.5f;
+    f32 height = 1.0f;
+    f32 friction = 0.5f;
+    f32 restitution = 0.0f;
+    bool is_trigger = false;
+};
+
+struct AudioSource {
+    std::string clip;
+    f32 volume = 1.0f;
+    f32 pitch = 1.0f;
+    bool looping = false;
+    bool play_on_start = true;
+    bool spatial = true;
+    f32 min_distance = 1.0f;
+    f32 max_distance = 50.0f;
+};
+
+struct AudioListener {
+    bool active = true;
+    f32 master_volume = 1.0f;
+};
+
+struct AnimationPlayer {
+    std::string skeleton;
+    std::string clip;
+    f32 speed = 1.0f;
+    f32 time_sec = 0.0f;
+    bool looping = true;
+    bool playing = true;
+};
+
+struct ParticleEmitter {
+    f32 rate_per_sec = 100.0f;
+    f32 lifetime_sec = 2.0f;
+    f32 start_speed = 2.0f;
+    f32 start_size = 0.1f;
+    std::array<f32, 4> start_color{1.0f, 1.0f, 1.0f, 1.0f};
+    std::array<f32, 3> gravity{0.0f, -9.81f, 0.0f};
+    u32 max_particles = 4096;
+    bool enabled = true;
+};
+
 } // namespace yr::ecs

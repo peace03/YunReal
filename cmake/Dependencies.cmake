@@ -211,8 +211,59 @@ if(YR_ENABLE_FLIP)
 endif()
 
 # ---------------------------------------------------------------------------
-# Phase 3 Opt-in Subsystem Dependencies (documented for next phases)
+# Phase 3 Subsystem Dependencies (Jolt Physics, ozz-animation, miniaudio)
 # ---------------------------------------------------------------------------
-# option(YR_ENABLE_PHYSICS_ANIM_AUDIO "Enable Jolt + ozz-animation + miniaudio" OFF)
-#   - jrouwe/JoltPhysics @ v5.5.0
-#   - guillaumeblanc/ozz-animation
+if(YR_ENABLE_PHASE3_SUBSYSTEMS)
+    CPMAddPackage(
+        NAME JoltPhysics
+        GITHUB_REPOSITORY jrouwe/JoltPhysics
+        GIT_TAG v5.5.0
+        SOURCE_SUBDIR Build
+        OPTIONS
+            "USE_STATIC_MSVC_RUNTIME_LIBRARY OFF"
+            "CROSS_PLATFORM_DETERMINISTIC ON"
+            "INTERPROCEDURAL_OPTIMIZATION OFF"
+            "TARGET_UNIT_TESTS OFF"
+            "TARGET_HELLO_WORLD OFF"
+            "TARGET_PERFORMANCE_TESTS OFF"
+            "TARGET_SAMPLES OFF"
+            "TARGET_VIEWER OFF"
+    )
+    if(MSVC AND TARGET Jolt)
+        target_compile_options(Jolt PRIVATE /W0)
+    endif()
+
+    CPMAddPackage(
+        NAME ozz-animation
+        GITHUB_REPOSITORY guillaumeblanc/ozz-animation
+        GIT_TAG 0.16.0
+        OPTIONS
+            "ozz_build_tools OFF"
+            "ozz_build_fbx OFF"
+            "ozz_build_gltf OFF"
+            "ozz_build_samples OFF"
+            "ozz_build_howtos OFF"
+            "ozz_build_tests OFF"
+            "ozz_build_msvc_rt_dll ON"
+            "BUILD_SHARED_LIBS OFF"
+    )
+    if(MSVC)
+        foreach(_yr_ozz_target IN ITEMS ozz_base ozz_animation ozz_animation_offline)
+            if(TARGET ${_yr_ozz_target})
+                target_compile_options(${_yr_ozz_target} PRIVATE /W0)
+            endif()
+        endforeach()
+    endif()
+
+    CPMAddPackage(
+        NAME miniaudio
+        GITHUB_REPOSITORY mackron/miniaudio
+        GIT_TAG 0.11.25
+        DOWNLOAD_ONLY YES
+    )
+    if(miniaudio_ADDED AND NOT TARGET miniaudio::miniaudio)
+        add_library(miniaudio_headers INTERFACE)
+        add_library(miniaudio::miniaudio ALIAS miniaudio_headers)
+        target_include_directories(miniaudio_headers SYSTEM INTERFACE "${miniaudio_SOURCE_DIR}")
+    endif()
+endif()
