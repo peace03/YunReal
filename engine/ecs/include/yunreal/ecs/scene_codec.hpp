@@ -31,6 +31,12 @@ struct SceneComponents {
     std::optional<ScriptComponent> script;
     std::optional<SkyAtmosphere> sky_atmosphere;
     std::optional<PostProcessVolume> post_process_volume;
+    std::optional<RigidBody> rigid_body;
+    std::optional<Collider> collider;
+    std::optional<AudioSource> audio_source;
+    std::optional<AudioListener> audio_listener;
+    std::optional<AnimationPlayer> animation_player;
+    std::optional<ParticleEmitter> particle_emitter;
 };
 
 struct SceneEntityDesc {
@@ -87,7 +93,13 @@ struct glz::meta<yr::ecs::SceneComponents> {
         "PointLight", &T::point_light,
         "ScriptComponent", &T::script,
         "SkyAtmosphere", &T::sky_atmosphere,
-        "PostProcessVolume", &T::post_process_volume);
+        "PostProcessVolume", &T::post_process_volume,
+        "RigidBody", &T::rigid_body,
+        "Collider", &T::collider,
+        "AudioSource", &T::audio_source,
+        "AudioListener", &T::audio_listener,
+        "AnimationPlayer", &T::animation_player,
+        "ParticleEmitter", &T::particle_emitter);
 };
 
 template <>

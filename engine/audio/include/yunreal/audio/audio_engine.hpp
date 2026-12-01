@@ -1,0 +1,96 @@
+#pragma once
+
+#include "yunreal/core/handle.hpp"
+#include "yunreal/core/result.hpp"
+#include "yunreal/core/types.hpp"
+#include "yunreal/ecs/components.hpp"
+#include "yunreal/ecs/world.hpp"
+
+#include <filesystem>
+#include <memory>
+#include <vector>
+
+namespace yr::audio {
+
+struct VoiceTag;
+using VoiceHandle = Handle<VoiceTag>;
+
+enum class AudioBackend {
+    Default = 0,
+    Null, // headless: no device, mixing is driven manually via render_pcm()
+};
+
+struct AudioEngineDesc {
+    AudioBackend backend = AudioBackend::Default;
+    u32 sample_rate = 48000;
+    u32 channels = 2;
+    u32 max_voices = 64;
+};
+
+struct ListenerState {
+    Vec3 position{0.0f};
+    Vec3 forward{0.0f, 0.0f, -1.0f};
+    Vec3 up{0.0f, 1.0f, 0.0f};
+    Vec3 velocity{0.0f};
+};
+
+enum class Attenuation {
+    None = 0,
+    Inverse,
+    Linear,
+    Exponential,
+};
+
+struct VoiceDesc {
+    Vec3 position{0.0f};
+    f32 volume = 1.0f;
+    f32 pitch = 1.0f;
+    bool looping = false;
+    bool spatial = true;
+    Attenuation attenuation = Attenuation::Inverse;
+    f32 min_distance = 1.0f;
+    f32 max_distance = 50.0f;
+};
+
+/// Mixed PCM block (interleaved f32) used for headless snapshots and tests.
+struct PcmSnapshot {
+    u32 sample_rate = 0;
+    u32 channels = 0;
+    std::vector<f32> samples;
+};
+
+/// miniaudio-based 3D audio engine (miniaudio types are hidden behind Impl).
+class AudioEngine {
+public:
+    AudioEngine();
+    ~AudioEngine();
+
+    AudioEngine(const AudioEngine&) = delete;
+    AudioEngine& operator=(const AudioEngine&) = delete;
+    AudioEngine(AudioEngine&&) noexcept;
+    AudioEngine& operator=(AudioEngine&&) noexcept;
+
+    [[nodiscard]] Result<void> initialize(const AudioEngineDesc& desc = {});
+    void shutdown();
+
+    void set_listener(const ListenerState& listener);
+    [[nodiscard]] Result<VoiceHandle> play_tone(f32 frequency_hz,
+                                                f32 duration_sec,
+                                                const VoiceDesc& desc = {});
+    [[nodiscard]] Result<VoiceHandle> play_wav(const std::filesystem::path& wav_path,
+                                               const VoiceDesc& desc = {});
+    [[nodiscard]] Result<void> set_voice_position(VoiceHandle voice, const Vec3& position);
+    void stop(VoiceHandle voice);
+
+    /// Starts voices for ECS AudioSource entities and tracks the AudioListener entity.
+    [[nodiscard]] Result<void> sync_from_ecs(ecs::World& world);
+
+    /// Mixes `frame_count` frames offline (null backend) and returns the interleaved PCM.
+    [[nodiscard]] Result<PcmSnapshot> render_pcm(u32 frame_count);
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+
+} // namespace yr::audio

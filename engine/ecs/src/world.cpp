@@ -64,6 +64,56 @@ void World::register_core_components() {
         .member<float>("gtao_radius")
         .member<float>("gtao_intensity")
         .add(flecs::OnInstantiate, flecs::Inherit);
+
+    world_.component<RigidBody>("yr.RigidBody")
+        .member<float>("mass")
+        .member<float>("linear_damping")
+        .member<float>("angular_damping")
+        .member<float>("gravity_factor")
+        .member<bool>("allow_sleeping")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+
+    world_.component<Collider>("yr.Collider")
+        .member<float>("half_extents", 3)
+        .member<float>("radius")
+        .member<float>("height")
+        .member<float>("friction")
+        .member<float>("restitution")
+        .member<bool>("is_trigger")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+
+    world_.component<AudioSource>("yr.AudioSource")
+        .member<float>("volume")
+        .member<float>("pitch")
+        .member<bool>("looping")
+        .member<bool>("play_on_start")
+        .member<bool>("spatial")
+        .member<float>("min_distance")
+        .member<float>("max_distance")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+
+    world_.component<AudioListener>("yr.AudioListener")
+        .member<bool>("active")
+        .member<float>("master_volume")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+
+    world_.component<AnimationPlayer>("yr.AnimationPlayer")
+        .member<float>("speed")
+        .member<float>("time_sec")
+        .member<bool>("looping")
+        .member<bool>("playing")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+
+    world_.component<ParticleEmitter>("yr.ParticleEmitter")
+        .member<float>("rate_per_sec")
+        .member<float>("lifetime_sec")
+        .member<float>("start_speed")
+        .member<float>("start_size")
+        .member<float>("start_color", 4)
+        .member<float>("gravity", 3)
+        .member<uint32_t>("max_particles")
+        .member<bool>("enabled")
+        .add(flecs::OnInstantiate, flecs::Inherit);
 }
 
 flecs::entity World::create_entity(std::string_view name, flecs::entity parent) {
@@ -114,5 +164,11 @@ template Result<std::string> World::json_schema_for<PointLight>();
 template Result<std::string> World::json_schema_for<ScriptComponent>();
 template Result<std::string> World::json_schema_for<SkyAtmosphere>();
 template Result<std::string> World::json_schema_for<PostProcessVolume>();
+template Result<std::string> World::json_schema_for<RigidBody>();
+template Result<std::string> World::json_schema_for<Collider>();
+template Result<std::string> World::json_schema_for<AudioSource>();
+template Result<std::string> World::json_schema_for<AudioListener>();
+template Result<std::string> World::json_schema_for<AnimationPlayer>();
+template Result<std::string> World::json_schema_for<ParticleEmitter>();
 
 } // namespace yr::ecs

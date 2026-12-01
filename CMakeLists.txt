@@ -22,6 +22,7 @@ option(YR_ENABLE_RHI "Enable full Vulkan/NVRHI backend (Phase 1)" ON)
 option(YR_ENABLE_ASSETS "Enable glTF/Slang/meshoptimizer asset pipeline (Phase 1)" ON)
 option(YR_ENABLE_SCRIPT "Enable QuickJS-NG TypeScript runtime (Phase 2)" ON)
 option(YR_ENABLE_FLIP "Enable NVIDIA FLIP visual diff evaluator (Phase 2)" ON)
+option(YR_ENABLE_PHASE3_SUBSYSTEMS "Enable Phase 3 Physics/Animation/Audio/Meshlet/RT/VFX subsystems" ON)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
@@ -39,6 +40,11 @@ add_subdirectory(engine/ecs)
 # Layer 2: AAA Subsystems
 add_subdirectory(engine/asset)
 add_subdirectory(engine/render)
+if(YR_ENABLE_PHASE3_SUBSYSTEMS)
+    add_subdirectory(engine/physics)
+    add_subdirectory(engine/audio)
+    add_subdirectory(engine/animation)
+endif()
 
 # Layer 3: World & Gameplay
 add_subdirectory(engine/scene)
