@@ -1,0 +1,315 @@
+{
+  "$schema": "../../schemas/yun.rdg.schema.json",
+  "version": "1.0",
+  "name": "default_pbr",
+  "resources": [
+    {
+      "name": "shadow_cascades",
+      "kind": "texture_2d_array",
+      "format": "D32_FLOAT",
+      "fixed_width": 2048,
+      "fixed_height": 2048,
+      "array_size": 4,
+      "transient": true,
+      "render_target": true,
+      "uav": false
+    },
+    {
+      "name": "gbuffer_albedo",
+      "kind": "texture_2d",
+      "format": "RGBA8_UNORM",
+      "scale": 1.0,
+      "transient": true,
+      "render_target": true,
+      "aov": "albedo"
+    },
+    {
+      "name": "gbuffer_normal",
+      "kind": "texture_2d",
+      "format": "RGBA16_FLOAT",
+      "scale": 1.0,
+      "transient": true,
+      "render_target": true,
+      "aov": "normal"
+    },
+    {
+      "name": "gbuffer_roughness_metallic",
+      "kind": "texture_2d",
+      "format": "RGBA8_UNORM",
+      "scale": 1.0,
+      "transient": true,
+      "render_target": true,
+      "aov": "roughness_metallic"
+    },
+    {
+      "name": "gbuffer_emissive",
+      "kind": "texture_2d",
+      "format": "R11G11B10_FLOAT",
+      "scale": 1.0,
+      "transient": true,
+      "render_target": true
+    },
+    {
+      "name": "velocity",
+      "kind": "texture_2d",
+      "format": "RG16_FLOAT",
+      "scale": 1.0,
+      "transient": true,
+      "render_target": true
+    },
+    {
+      "name": "depth",
+      "kind": "texture_2d",
+      "format": "D32_FLOAT",
+      "scale": 1.0,
+      "transient": true,
+      "render_target": true,
+      "uav": false,
+      "aov": "depth"
+    },
+    {
+      "name": "gtao_ao",
+      "kind": "texture_2d",
+      "format": "R16_FLOAT",
+      "scale": 1.0,
+      "transient": true,
+      "render_target": false,
+      "uav": true
+    },
+    {
+      "name": "hdr_lit",
+      "kind": "texture_2d",
+      "format": "RGBA16_FLOAT",
+      "scale": 1.0,
+      "transient": true,
+      "render_target": true,
+      "uav": true,
+      "aov": "hdr_lit"
+    },
+    {
+      "name": "volumetric_froxels",
+      "kind": "texture_3d",
+      "format": "RGBA16_FLOAT",
+      "fixed_width": 160,
+      "fixed_height": 90,
+      "depth": 64,
+      "transient": true,
+      "render_target": false,
+      "uav": true
+    },
+    {
+      "name": "hdr_fogged",
+      "kind": "texture_2d",
+      "format": "RGBA16_FLOAT",
+      "scale": 1.0,
+      "transient": true,
+      "render_target": false,
+      "uav": true
+    },
+    {
+      "name": "taa_output",
+      "kind": "texture_2d",
+      "format": "RGBA16_FLOAT",
+      "scale": 1.0,
+      "transient": true,
+      "render_target": false,
+      "uav": true
+    },
+    {
+      "name": "bloom_half",
+      "kind": "texture_2d",
+      "format": "R11G11B10_FLOAT",
+      "scale": 0.5,
+      "transient": true,
+      "render_target": false,
+      "uav": true
+    },
+    {
+      "name": "bloom_quarter",
+      "kind": "texture_2d",
+      "format": "R11G11B10_FLOAT",
+      "scale": 0.25,
+      "transient": true,
+      "render_target": false,
+      "uav": true
+    },
+    {
+      "name": "bloom_result",
+      "kind": "texture_2d",
+      "format": "R11G11B10_FLOAT",
+      "scale": 0.5,
+      "transient": true,
+      "render_target": false,
+      "uav": true
+    },
+    {
+      "name": "final_ldr",
+      "kind": "texture_2d",
+      "format": "RGBA8_UNORM",
+      "scale": 1.0,
+      "transient": false,
+      "render_target": true,
+      "aov": "lit"
+    }
+  ],
+  "passes": [
+    {
+      "name": "csm_shadows",
+      "type": "graphics",
+      "shader": "shaders/pbr/csm_shadow.slang",
+      "enabled": true,
+      "reads": [],
+      "writes": [
+        "shadow_cascades"
+      ]
+    },
+    {
+      "name": "gbuffer",
+      "type": "graphics",
+      "shader": "shaders/pbr/gbuffer.slang",
+      "enabled": true,
+      "reads": [],
+      "writes": [
+        "gbuffer_albedo",
+        "gbuffer_normal",
+        "gbuffer_roughness_metallic",
+        "gbuffer_emissive",
+        "velocity",
+        "depth"
+      ]
+    },
+    {
+      "name": "gtao",
+      "type": "compute",
+      "shader": "shaders/pbr/gtao.slang",
+      "enabled": true,
+      "reads": [
+        "depth",
+        "gbuffer_normal"
+      ],
+      "writes": [
+        "gtao_ao"
+      ]
+    },
+    {
+      "name": "deferred_lighting",
+      "type": "graphics",
+      "shader": "shaders/pbr/deferred_lighting.slang",
+      "enabled": true,
+      "reads": [
+        "gbuffer_albedo",
+        "gbuffer_normal",
+        "gbuffer_roughness_metallic",
+        "gbuffer_emissive",
+        "depth",
+        "gtao_ao",
+        "shadow_cascades"
+      ],
+      "writes": [
+        "hdr_lit"
+      ]
+    },
+    {
+      "name": "sky_atmosphere",
+      "type": "graphics",
+      "shader": "shaders/postfx/sky_atmosphere.slang",
+      "enabled": true,
+      "reads": [
+        "depth",
+        "hdr_lit"
+      ],
+      "writes": [
+        "hdr_lit"
+      ]
+    },
+    {
+      "name": "volumetric_fog_froxel",
+      "type": "compute",
+      "shader": "shaders/postfx/volumetric_fog_inject.slang",
+      "enabled": true,
+      "reads": [
+        "shadow_cascades"
+      ],
+      "writes": [
+        "volumetric_froxels"
+      ]
+    },
+    {
+      "name": "volumetric_fog_apply",
+      "type": "compute",
+      "shader": "shaders/postfx/volumetric_fog_apply.slang",
+      "enabled": true,
+      "reads": [
+        "depth",
+        "hdr_lit",
+        "volumetric_froxels"
+      ],
+      "writes": [
+        "hdr_fogged"
+      ]
+    },
+    {
+      "name": "taa",
+      "type": "compute",
+      "shader": "shaders/postfx/taa.slang",
+      "enabled": true,
+      "reads": [
+        "hdr_fogged",
+        "velocity",
+        "depth"
+      ],
+      "writes": [
+        "taa_output"
+      ]
+    },
+    {
+      "name": "bloom_prefilter",
+      "type": "compute",
+      "shader": "shaders/postfx/bloom_prefilter.slang",
+      "enabled": true,
+      "reads": [
+        "taa_output"
+      ],
+      "writes": [
+        "bloom_half"
+      ]
+    },
+    {
+      "name": "bloom_downsample",
+      "type": "compute",
+      "shader": "shaders/postfx/bloom_downsample.slang",
+      "enabled": true,
+      "reads": [
+        "bloom_half"
+      ],
+      "writes": [
+        "bloom_quarter"
+      ]
+    },
+    {
+      "name": "bloom_upsample",
+      "type": "compute",
+      "shader": "shaders/postfx/bloom_upsample.slang",
+      "enabled": true,
+      "reads": [
+        "bloom_quarter"
+      ],
+      "writes": [
+        "bloom_result"
+      ]
+    },
+    {
+      "name": "tonemap_agx",
+      "type": "graphics",
+      "shader": "shaders/postfx/tonemap_agx.slang",
+      "enabled": true,
+      "reads": [
+        "taa_output",
+        "bloom_result"
+      ],
+      "writes": [
+        "final_ldr"
+      ]
+    }
+  ]
+}
