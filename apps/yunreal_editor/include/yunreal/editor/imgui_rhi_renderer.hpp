@@ -124,6 +124,9 @@ private:
         u32 index_count = 0;
         u32 first_index = 0;
         i32 vertex_offset = 0;
+        /// Non-null: a user callback invoked in draw order while recording (no draw emitted).
+        const ImDrawList* callback_list = nullptr;
+        const ImDrawCmd* callback_cmd = nullptr;
     };
 
     [[nodiscard]] Result<rhi::PipelineHandle> get_or_create_pipeline(

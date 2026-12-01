@@ -162,8 +162,10 @@ Result<ImGuiRenderStats> ImGuiRhiRenderer::render_frame(
                 for (int cmd_i = 0; cmd_i < cmd_list->CmdBuffer.Size; ++cmd_i) {
                     const ImDrawCmd& pcmd = cmd_list->CmdBuffer[cmd_i];
                     if (pcmd.UserCallback != nullptr) {
+                        // Deferred to the recording loop so callbacks run in draw order.
                         if (pcmd.UserCallback != ImDrawCallback_ResetRenderState) {
-                            pcmd.UserCallback(cmd_list, &pcmd);
+                            records.push_back(DrawCommandRecord{.callback_list = cmd_list,
+                                                                .callback_cmd = &pcmd});
                         }
                         continue;
                     }
@@ -210,7 +212,8 @@ Result<ImGuiRenderStats> ImGuiRhiRenderer::render_frame(
 
             stats.vertex_count = global_vtx_offset;
             stats.index_count = global_idx_offset;
-            stats.draw_calls = static_cast<u32>(records.size());
+            stats.draw_calls = static_cast<u32>(std::ranges::count_if(
+                records, [](const DrawCommandRecord& r) { return r.callback_cmd == nullptr; }));
         }
     }
 
@@ -262,6 +265,10 @@ Result<ImGuiRenderStats> ImGuiRhiRenderer::render_frame(
         cmd.set_sampler(0, 2, sampler_);
 
         for (const auto& rec : records) {
+            if (rec.callback_cmd != nullptr) {
+                rec.callback_cmd->UserCallback(rec.callback_list, rec.callback_cmd);
+                continue;
+            }
             cmd.set_uniform_buffer(0, 0, slot.uniform_buffer, rec.ubo_offset_bytes,
                                    kUboSliceAlignment);
             cmd.set_texture(0, 1, rec.texture);
