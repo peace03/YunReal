@@ -1,0 +1,694 @@
+{
+  "$schema": "../../../schemas/yun.scene.schema.json",
+  "version": "1.0",
+  "settings": {
+    "fixed_dt": 0.016666667,
+    "seed": 42,
+    "render_graph": "shaders/rdg/default_pbr.yun.rdg.json",
+    "gravity": [0.0, -9.81, 0.0]
+  },
+  "entities": [
+    {
+      "id": "main_camera",
+      "name": "MainCamera",
+      "tags": ["camera", "listener"],
+      "components": {
+        "Transform": {
+          "position": [0.0, 5.2, 10.5],
+          "rotation_euler_deg": [-24.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "Camera": {
+          "fov_deg": 52.0,
+          "near_plane": 0.1,
+          "far_plane": 250.0,
+          "primary": true
+        },
+        "AudioListener": {
+          "active": true,
+          "master_volume": 1.0
+        }
+      }
+    },
+    {
+      "id": "sun_main",
+      "name": "SunLight",
+      "tags": ["lighting", "sun"],
+      "components": {
+        "Transform": {
+          "position": [0.0, 14.0, 0.0],
+          "rotation_euler_deg": [-48.0, 32.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "DirectionalLight": {
+          "color": [1.0, 0.96, 0.9],
+          "intensity_lux": 95000.0,
+          "cast_shadows": true
+        }
+      }
+    },
+    {
+      "id": "sky_env",
+      "name": "SkyEnvironment",
+      "tags": ["environment", "postfx"],
+      "components": {
+        "SkyAtmosphere": {
+          "sun_intensity": 22.0,
+          "rayleigh_scattering": [0.0000058, 0.0000135, 0.0000331],
+          "mie_scattering": 0.000003996,
+          "mie_anisotropy": 0.8,
+          "planet_radius_km": 6360.0,
+          "atmosphere_height_km": 60.0,
+          "ozone_density": 1.0
+        },
+        "PostProcessVolume": {
+          "bloom_enabled": true,
+          "bloom_intensity": 0.12,
+          "bloom_threshold": 1.0,
+          "taa_enabled": true,
+          "exposure_ev": 0.0,
+          "volumetric_fog_enabled": true,
+          "fog_density": 0.014,
+          "fog_anisotropy": 0.62,
+          "gtao_radius": 1.2,
+          "gtao_intensity": 1.0
+        }
+      }
+    },
+    {
+      "id": "arena_floor",
+      "name": "ArenaFloor",
+      "tags": ["arena", "static", "ground"],
+      "components": {
+        "Transform": {
+          "position": [0.0, -0.2, 0.0],
+          "rotation_euler_deg": [0.0, 0.0, 0.0],
+          "scale": [14.0, 0.4, 12.0]
+        },
+        "MeshRenderer": {
+          "mesh": "procedural://cube",
+          "material": "../materials/arena_floor.yun.mat.json",
+          "cast_shadows": false,
+          "visible": true
+        },
+        "RigidBody": {
+          "motion_type": "static",
+          "mass": 0.0,
+          "linear_damping": 0.0,
+          "angular_damping": 0.0,
+          "gravity_factor": 0.0,
+          "allow_sleeping": true
+        },
+        "Collider": {
+          "shape": "box",
+          "half_extents": [7.0, 0.2, 6.0],
+          "radius": 0.5,
+          "height": 0.4,
+          "friction": 0.8,
+          "restitution": 0.05,
+          "is_trigger": false
+        }
+      }
+    },
+    {
+      "id": "wall_north",
+      "name": "ArenaWallNorth",
+      "tags": ["arena", "static", "wall"],
+      "components": {
+        "Transform": {
+          "position": [0.0, 1.0, -6.0],
+          "rotation_euler_deg": [0.0, 0.0, 0.0],
+          "scale": [14.5, 2.0, 0.5]
+        },
+        "MeshRenderer": {
+          "mesh": "procedural://cube",
+          "material": "../materials/wall_concrete.yun.mat.json",
+          "cast_shadows": true,
+          "visible": true
+        },
+        "RigidBody": {
+          "motion_type": "static",
+          "mass": 0.0,
+          "linear_damping": 0.0,
+          "angular_damping": 0.0,
+          "gravity_factor": 0.0,
+          "allow_sleeping": true
+        },
+        "Collider": {
+          "shape": "box",
+          "half_extents": [7.25, 1.0, 0.25],
+          "radius": 0.5,
+          "height": 2.0,
+          "friction": 0.7,
+          "restitution": 0.1,
+          "is_trigger": false
+        }
+      }
+    },
+    {
+      "id": "wall_west",
+      "name": "ArenaWallWest",
+      "tags": ["arena", "static", "wall"],
+      "components": {
+        "Transform": {
+          "position": [-7.0, 1.0, 0.0],
+          "rotation_euler_deg": [0.0, 0.0, 0.0],
+          "scale": [0.5, 2.0, 12.0]
+        },
+        "MeshRenderer": {
+          "mesh": "procedural://cube",
+          "material": "../materials/wall_concrete.yun.mat.json",
+          "cast_shadows": true,
+          "visible": true
+        },
+        "RigidBody": {
+          "motion_type": "static",
+          "mass": 0.0,
+          "linear_damping": 0.0,
+          "angular_damping": 0.0,
+          "gravity_factor": 0.0,
+          "allow_sleeping": true
+        },
+        "Collider": {
+          "shape": "box",
+          "half_extents": [0.25, 1.0, 6.0],
+          "radius": 0.5,
+          "height": 2.0,
+          "friction": 0.7,
+          "restitution": 0.1,
+          "is_trigger": false
+        }
+      }
+    },
+    {
+      "id": "wall_east",
+      "name": "ArenaWallEast",
+      "tags": ["arena", "static", "wall"],
+      "components": {
+        "Transform": {
+          "position": [7.0, 1.0, 0.0],
+          "rotation_euler_deg": [0.0, 0.0, 0.0],
+          "scale": [0.5, 2.0, 12.0]
+        },
+        "MeshRenderer": {
+          "mesh": "procedural://cube",
+          "material": "../materials/wall_concrete.yun.mat.json",
+          "cast_shadows": true,
+          "visible": true
+        },
+        "RigidBody": {
+          "motion_type": "static",
+          "mass": 0.0,
+          "linear_damping": 0.0,
+          "angular_damping": 0.0,
+          "gravity_factor": 0.0,
+          "allow_sleeping": true
+        },
+        "Collider": {
+          "shape": "box",
+          "half_extents": [0.25, 1.0, 6.0],
+          "radius": 0.5,
+          "height": 2.0,
+          "friction": 0.7,
+          "restitution": 0.1,
+          "is_trigger": false
+        }
+      }
+    },
+    {
+      "id": "wall_south_curb",
+      "name": "ArenaSouthCurb",
+      "tags": ["arena", "static", "wall"],
+      "components": {
+        "Transform": {
+          "position": [0.0, 0.18, 6.0],
+          "rotation_euler_deg": [0.0, 0.0, 0.0],
+          "scale": [14.5, 0.36, 0.5]
+        },
+        "MeshRenderer": {
+          "mesh": "procedural://cube",
+          "material": "../materials/wall_concrete.yun.mat.json",
+          "cast_shadows": true,
+          "visible": true
+        },
+        "RigidBody": {
+          "motion_type": "static",
+          "mass": 0.0,
+          "linear_damping": 0.0,
+          "angular_damping": 0.0,
+          "gravity_factor": 0.0,
+          "allow_sleeping": true
+        },
+        "Collider": {
+          "shape": "box",
+          "half_extents": [7.25, 0.18, 0.25],
+          "radius": 0.5,
+          "height": 0.36,
+          "friction": 0.7,
+          "restitution": 0.1,
+          "is_trigger": false
+        }
+      }
+    },
+    {
+      "id": "obstacle_pillar_left",
+      "name": "ObstaclePillarLeft",
+      "tags": ["arena", "static", "obstacle"],
+      "components": {
+        "Transform": {
+          "position": [-2.8, 0.9, -1.8],
+          "rotation_euler_deg": [0.0, 0.0, 0.0],
+          "scale": [1.3, 1.8, 1.3]
+        },
+        "MeshRenderer": {
+          "mesh": "procedural://cube",
+          "material": "../materials/wall_concrete.yun.mat.json",
+          "cast_shadows": true,
+          "visible": true
+        },
+        "RigidBody": {
+          "motion_type": "static",
+          "mass": 0.0,
+          "linear_damping": 0.0,
+          "angular_damping": 0.0,
+          "gravity_factor": 0.0,
+          "allow_sleeping": true
+        },
+        "Collider": {
+          "shape": "box",
+          "half_extents": [0.65, 0.9, 0.65],
+          "radius": 0.65,
+          "height": 1.8,
+          "friction": 0.65,
+          "restitution": 0.1,
+          "is_trigger": false
+        }
+      }
+    },
+    {
+      "id": "obstacle_pillar_right",
+      "name": "ObstaclePillarRight",
+      "tags": ["arena", "static", "obstacle"],
+      "components": {
+        "Transform": {
+          "position": [2.8, 0.9, -1.8],
+          "rotation_euler_deg": [0.0, 0.0, 0.0],
+          "scale": [1.3, 1.8, 1.3]
+        },
+        "MeshRenderer": {
+          "mesh": "procedural://cube",
+          "material": "../materials/wall_concrete.yun.mat.json",
+          "cast_shadows": true,
+          "visible": true
+        },
+        "RigidBody": {
+          "motion_type": "static",
+          "mass": 0.0,
+          "linear_damping": 0.0,
+          "angular_damping": 0.0,
+          "gravity_factor": 0.0,
+          "allow_sleeping": true
+        },
+        "Collider": {
+          "shape": "box",
+          "half_extents": [0.65, 0.9, 0.65],
+          "radius": 0.65,
+          "height": 1.8,
+          "friction": 0.65,
+          "restitution": 0.1,
+          "is_trigger": false
+        }
+      }
+    },
+    {
+      "id": "hero_drone",
+      "name": "HeroDrone",
+      "tags": ["player", "hero", "drone"],
+      "components": {
+        "Transform": {
+          "position": [0.0, 1.05, 2.2],
+          "rotation_euler_deg": [0.0, 0.0, 0.0],
+          "scale": [1.1, 1.1, 1.1]
+        },
+        "MeshRenderer": {
+          "mesh": "procedural://uv_sphere",
+          "material": "../materials/hero_chrome.yun.mat.json",
+          "cast_shadows": true,
+          "visible": true
+        },
+        "RigidBody": {
+          "motion_type": "dynamic",
+          "mass": 3.5,
+          "linear_damping": 0.15,
+          "angular_damping": 0.2,
+          "gravity_factor": 0.0,
+          "allow_sleeping": false
+        },
+        "Collider": {
+          "shape": "sphere",
+          "half_extents": [0.58, 0.58, 0.58],
+          "radius": 0.58,
+          "height": 1.16,
+          "friction": 0.3,
+          "restitution": 0.25,
+          "is_trigger": false
+        },
+        "ScriptComponent": {
+          "module_path": "scripts/player_controller.ts",
+          "props_json": "{\"orbitRadiusX\":3.4,\"orbitRadiusZ\":2.2,\"angularSpeed\":0.85,\"hoverHeight\":1.05,\"bobAmplitude\":0.14,\"evadeFrequency\":2.1,\"arenaHalfExtent\":6.0}",
+          "enabled": true
+        },
+        "AnimationPlayer": {
+          "skeleton": "procedural://drone_rig",
+          "clip": "hover_idle",
+          "speed": 1.0,
+          "time_sec": 0.0,
+          "looping": true,
+          "playing": true
+        },
+        "ParticleEmitter": {
+          "rate_per_sec": 120.0,
+          "lifetime_sec": 0.85,
+          "start_speed": 1.6,
+          "start_size": 0.09,
+          "start_color": [0.95, 0.65, 0.2, 0.95],
+          "gravity": [0.0, -1.2, 0.0],
+          "max_particles": 1024,
+          "enabled": true
+        },
+        "AudioSource": {
+          "clip": "tone:220",
+          "volume": 0.4,
+          "pitch": 1.0,
+          "looping": true,
+          "play_on_start": true,
+          "spatial": true,
+          "min_distance": 1.0,
+          "max_distance": 30.0
+        }
+      }
+    },
+    {
+      "id": "orb_alpha",
+      "name": "CollectibleOrbAlpha",
+      "tags": ["collectible", "orb"],
+      "components": {
+        "Transform": {
+          "position": [-3.4, 1.3, 1.6],
+          "rotation_euler_deg": [0.0, 0.0, 0.0],
+          "scale": [0.8, 0.8, 0.8]
+        },
+        "MeshRenderer": {
+          "mesh": "procedural://uv_sphere",
+          "material": "../materials/energy_orb.yun.mat.json",
+          "cast_shadows": true,
+          "visible": true
+        },
+        "PointLight": {
+          "color": [0.2, 0.9, 1.0],
+          "intensity_lumens": 2400.0,
+          "radius": 6.5
+        },
+        "RigidBody": {
+          "motion_type": "kinematic",
+          "mass": 1.0,
+          "linear_damping": 0.0,
+          "angular_damping": 0.0,
+          "gravity_factor": 0.0,
+          "allow_sleeping": false
+        },
+        "Collider": {
+          "shape": "sphere",
+          "half_extents": [0.44, 0.44, 0.44],
+          "radius": 0.44,
+          "height": 0.88,
+          "friction": 0.2,
+          "restitution": 0.0,
+          "is_trigger": true
+        },
+        "ScriptComponent": {
+          "module_path": "scripts/orb_spinner.ts",
+          "props_json": "{\"spinSpeedDeg\":95.0,\"bobAmplitude\":0.24,\"bobFrequency\":2.1,\"phaseOffset\":0.0}",
+          "enabled": true
+        },
+        "ParticleEmitter": {
+          "rate_per_sec": 48.0,
+          "lifetime_sec": 1.35,
+          "start_speed": 0.75,
+          "start_size": 0.08,
+          "start_color": [0.22, 0.92, 1.0, 0.9],
+          "gravity": [0.0, 0.35, 0.0],
+          "max_particles": 512,
+          "enabled": true
+        },
+        "AudioSource": {
+          "clip": "tone:523.25",
+          "volume": 0.32,
+          "pitch": 1.0,
+          "looping": true,
+          "play_on_start": true,
+          "spatial": true,
+          "min_distance": 1.0,
+          "max_distance": 18.0
+        }
+      }
+    },
+    {
+      "id": "orb_beta",
+      "name": "CollectibleOrbBeta",
+      "tags": ["collectible", "orb"],
+      "components": {
+        "Transform": {
+          "position": [0.0, 1.4, -2.8],
+          "rotation_euler_deg": [0.0, 120.0, 0.0],
+          "scale": [0.8, 0.8, 0.8]
+        },
+        "MeshRenderer": {
+          "mesh": "procedural://uv_sphere",
+          "material": "../materials/energy_orb.yun.mat.json",
+          "cast_shadows": true,
+          "visible": true
+        },
+        "PointLight": {
+          "color": [0.25, 1.0, 0.75],
+          "intensity_lumens": 2400.0,
+          "radius": 6.5
+        },
+        "RigidBody": {
+          "motion_type": "kinematic",
+          "mass": 1.0,
+          "linear_damping": 0.0,
+          "angular_damping": 0.0,
+          "gravity_factor": 0.0,
+          "allow_sleeping": false
+        },
+        "Collider": {
+          "shape": "sphere",
+          "half_extents": [0.44, 0.44, 0.44],
+          "radius": 0.44,
+          "height": 0.88,
+          "friction": 0.2,
+          "restitution": 0.0,
+          "is_trigger": true
+        },
+        "ScriptComponent": {
+          "module_path": "scripts/orb_spinner.ts",
+          "props_json": "{\"spinSpeedDeg\":110.0,\"bobAmplitude\":0.28,\"bobFrequency\":2.35,\"phaseOffset\":2.094}",
+          "enabled": true
+        },
+        "ParticleEmitter": {
+          "rate_per_sec": 48.0,
+          "lifetime_sec": 1.35,
+          "start_speed": 0.75,
+          "start_size": 0.08,
+          "start_color": [0.3, 1.0, 0.8, 0.9],
+          "gravity": [0.0, 0.35, 0.0],
+          "max_particles": 512,
+          "enabled": true
+        },
+        "AudioSource": {
+          "clip": "tone:659.25",
+          "volume": 0.32,
+          "pitch": 1.0,
+          "looping": true,
+          "play_on_start": true,
+          "spatial": true,
+          "min_distance": 1.0,
+          "max_distance": 18.0
+        }
+      }
+    },
+    {
+      "id": "orb_gamma",
+      "name": "CollectibleOrbGamma",
+      "tags": ["collectible", "orb"],
+      "components": {
+        "Transform": {
+          "position": [3.4, 1.3, 1.6],
+          "rotation_euler_deg": [0.0, 240.0, 0.0],
+          "scale": [0.8, 0.8, 0.8]
+        },
+        "MeshRenderer": {
+          "mesh": "procedural://uv_sphere",
+          "material": "../materials/energy_orb.yun.mat.json",
+          "cast_shadows": true,
+          "visible": true
+        },
+        "PointLight": {
+          "color": [0.3, 0.85, 1.0],
+          "intensity_lumens": 2400.0,
+          "radius": 6.5
+        },
+        "RigidBody": {
+          "motion_type": "kinematic",
+          "mass": 1.0,
+          "linear_damping": 0.0,
+          "angular_damping": 0.0,
+          "gravity_factor": 0.0,
+          "allow_sleeping": false
+        },
+        "Collider": {
+          "shape": "sphere",
+          "half_extents": [0.44, 0.44, 0.44],
+          "radius": 0.44,
+          "height": 0.88,
+          "friction": 0.2,
+          "restitution": 0.0,
+          "is_trigger": true
+        },
+        "ScriptComponent": {
+          "module_path": "scripts/orb_spinner.ts",
+          "props_json": "{\"spinSpeedDeg\":100.0,\"bobAmplitude\":0.24,\"bobFrequency\":2.2,\"phaseOffset\":4.188}",
+          "enabled": true
+        },
+        "ParticleEmitter": {
+          "rate_per_sec": 48.0,
+          "lifetime_sec": 1.35,
+          "start_speed": 0.75,
+          "start_size": 0.08,
+          "start_color": [0.35, 0.88, 1.0, 0.9],
+          "gravity": [0.0, 0.35, 0.0],
+          "max_particles": 512,
+          "enabled": true
+        },
+        "AudioSource": {
+          "clip": "tone:783.99",
+          "volume": 0.32,
+          "pitch": 1.0,
+          "looping": true,
+          "play_on_start": true,
+          "spatial": true,
+          "min_distance": 1.0,
+          "max_distance": 18.0
+        }
+      }
+    },
+    {
+      "id": "crate_dynamic_a",
+      "name": "DynamicCrateAlpha",
+      "tags": ["physics", "prop", "crate"],
+      "components": {
+        "Transform": {
+          "position": [-1.6, 0.55, 0.2],
+          "rotation_euler_deg": [0.0, 18.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "MeshRenderer": {
+          "mesh": "procedural://cube",
+          "material": "../materials/crate_wood.yun.mat.json",
+          "cast_shadows": true,
+          "visible": true
+        },
+        "RigidBody": {
+          "motion_type": "dynamic",
+          "mass": 4.0,
+          "linear_damping": 0.06,
+          "angular_damping": 0.08,
+          "gravity_factor": 1.0,
+          "allow_sleeping": true
+        },
+        "Collider": {
+          "shape": "box",
+          "half_extents": [0.5, 0.5, 0.5],
+          "radius": 0.5,
+          "height": 1.0,
+          "friction": 0.6,
+          "restitution": 0.15,
+          "is_trigger": false
+        },
+        "AudioSource": {
+          "clip": "tone:180",
+          "volume": 0.25,
+          "pitch": 1.0,
+          "looping": false,
+          "play_on_start": false,
+          "spatial": true,
+          "min_distance": 1.0,
+          "max_distance": 20.0
+        }
+      }
+    },
+    {
+      "id": "crate_dynamic_b",
+      "name": "DynamicCrateBeta",
+      "tags": ["physics", "prop", "crate"],
+      "components": {
+        "Transform": {
+          "position": [1.65, 0.52, 0.35],
+          "rotation_euler_deg": [0.0, -24.0, 0.0],
+          "scale": [0.95, 0.95, 0.95]
+        },
+        "MeshRenderer": {
+          "mesh": "procedural://cube",
+          "material": "../materials/crate_wood.yun.mat.json",
+          "cast_shadows": true,
+          "visible": true
+        },
+        "RigidBody": {
+          "motion_type": "dynamic",
+          "mass": 3.5,
+          "linear_damping": 0.06,
+          "angular_damping": 0.08,
+          "gravity_factor": 1.0,
+          "allow_sleeping": true
+        },
+        "Collider": {
+          "shape": "box",
+          "half_extents": [0.475, 0.475, 0.475],
+          "radius": 0.475,
+          "height": 0.95,
+          "friction": 0.6,
+          "restitution": 0.15,
+          "is_trigger": false
+        },
+        "AudioSource": {
+          "clip": "tone:165",
+          "volume": 0.25,
+          "pitch": 1.0,
+          "looping": false,
+          "play_on_start": false,
+          "spatial": true,
+          "min_distance": 1.0,
+          "max_distance": 20.0
+        }
+      }
+    },
+    {
+      "id": "arena_rules",
+      "name": "ArenaGameRules",
+      "tags": ["rules", "gameplay"],
+      "components": {
+        "Transform": {
+          "position": [0.0, 0.0, 0.0],
+          "rotation_euler_deg": [0.0, 0.0, 0.0],
+          "scale": [1.0, 1.0, 1.0]
+        },
+        "ScriptComponent": {
+          "module_path": "scripts/game_rules.ts",
+          "props_json": "{\"targetOrbs\":3,\"matchDurationSec\":60.0,\"checkpointIntervalSec\":5.0}",
+          "enabled": true
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,97 @@
+{
+  "$schema": "../../../schemas/yun.prefab.schema.json",
+  "version": "1.0",
+  "name": "CollectibleOrb",
+  "base_prefab": "base_prop.yun.prefab.json",
+  "root": {
+    "id": "collectible_orb",
+    "name": "CollectibleOrb",
+    "tags": ["collectible", "orb"],
+    "components": {
+      "Transform": {
+        "position": [0.0, 1.25, 0.0],
+        "rotation_euler_deg": [0.0, 0.0, 0.0],
+        "scale": [0.75, 0.75, 0.75]
+      },
+      "MeshRenderer": {
+        "mesh": "procedural://uv_sphere",
+        "material": "../materials/energy_orb.yun.mat.json",
+        "cast_shadows": true,
+        "visible": true
+      },
+      "PointLight": {
+        "color": [0.2, 0.9, 1.0],
+        "intensity_lumens": 2400.0,
+        "radius": 6.5
+      },
+      "RigidBody": {
+        "motion_type": "kinematic",
+        "mass": 1.0,
+        "linear_damping": 0.0,
+        "angular_damping": 0.0,
+        "gravity_factor": 0.0,
+        "allow_sleeping": false
+      },
+      "Collider": {
+        "shape": "sphere",
+        "half_extents": [0.42, 0.42, 0.42],
+        "radius": 0.42,
+        "height": 0.84,
+        "friction": 0.2,
+        "restitution": 0.0,
+        "is_trigger": true
+      },
+      "ScriptComponent": {
+        "module_path": "scripts/orb_spinner.ts",
+        "props_json": "{\"spinSpeedDeg\":90.0,\"bobAmplitude\":0.25,\"bobFrequency\":2.2,\"phaseOffset\":0.0}",
+        "enabled": true
+      },
+      "ParticleEmitter": {
+        "rate_per_sec": 48.0,
+        "lifetime_sec": 1.4,
+        "start_speed": 0.8,
+        "start_size": 0.08,
+        "start_color": [0.25, 0.92, 1.0, 0.9],
+        "gravity": [0.0, 0.35, 0.0],
+        "max_particles": 512,
+        "enabled": true
+      },
+      "AudioSource": {
+        "clip": "tone:523.25",
+        "volume": 0.35,
+        "pitch": 1.0,
+        "looping": true,
+        "play_on_start": true,
+        "spatial": true,
+        "min_distance": 1.0,
+        "max_distance": 18.0
+      }
+    }
+  },
+  "children": [
+    {
+      "id": "orb_halo_core",
+      "name": "OrbHaloCore",
+      "parent": "collectible_orb",
+      "tags": ["vfx", "halo"],
+      "components": {
+        "Transform": {
+          "position": [0.0, 0.0, 0.0],
+          "rotation_euler_deg": [0.0, 45.0, 0.0],
+          "scale": [0.45, 0.45, 0.45]
+        },
+        "MeshRenderer": {
+          "mesh": "procedural://uv_sphere",
+          "material": "../materials/hero_chrome.yun.mat.json",
+          "cast_shadows": false,
+          "visible": true
+        },
+        "PointLight": {
+          "color": [0.45, 0.96, 1.0],
+          "intensity_lumens": 900.0,
+          "radius": 3.0
+        }
+      }
+    }
+  ]
+}
