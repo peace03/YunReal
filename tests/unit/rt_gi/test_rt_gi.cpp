@@ -243,7 +243,7 @@ TEST_CASE("RtGi runs through RenderGraph without validation errors", "[rt_gi][rt
     auto dev = make_device();
     auto& device = *dev;
     if (!device.capabilities().ray_query_supported) {
-        return;
+        SKIP("Ray query unavailable.");
     }
     render::RtGiPipeline rt;
     REQUIRE(rt.initialize(device).has_value());

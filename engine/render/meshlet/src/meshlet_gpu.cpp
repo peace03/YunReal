@@ -255,7 +255,11 @@ Result<MeshletPipeline::Impl::UboSlice> MeshletPipeline::Impl::upload_ubo(std::s
     const u64 epoch = device->completed_submission_count();
     UboPage* target = nullptr;
     for (auto& page : ubo_pages) {
-        if (page.epoch != epoch) {
+        // Recycle a page only when it is full AND a submission completed since it was filled
+        // (page.epoch < epoch); resetting eagerly would clobber slices an unsubmitted list
+        // still references. ponytail: residual race if a page fills mid-record; use recorded
+        // writes if that ever shows up.
+        if (page.cursor + size > kUboPageBytes && page.epoch < epoch) {
             page.cursor = 0;
             page.epoch = epoch;
         }

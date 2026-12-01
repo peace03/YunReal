@@ -123,8 +123,8 @@ struct GpuParticles::Impl {
 
     rhi::BufferHandle particles, alive, indirect, index_buffer;
     SlotRing ubo_ring, emitter_ring;
-    rhi::ShaderHandle emit_cs, sim_cs, render_vs, render_fs;
-    rhi::ComputePipelineHandle emit_pipe, sim_pipe;
+    rhi::ShaderHandle emit_cs, sim_cs, reset_cs, render_vs, render_fs;
+    rhi::ComputePipelineHandle emit_pipe, sim_pipe, reset_pipe;
     rhi::PipelineHandle render_pipe;
 
     u32 cursor = 0;
@@ -144,15 +144,17 @@ struct GpuParticles::Impl {
             if (b->is_valid()) device.destroy_buffer(*b);
             *b = {};
         }
-        for (auto* s : {&emit_cs, &sim_cs, &render_vs, &render_fs}) {
+        for (auto* s : {&emit_cs, &sim_cs, &reset_cs, &render_vs, &render_fs}) {
             if (s->is_valid()) device.destroy_shader(*s);
             *s = {};
         }
         if (emit_pipe.is_valid()) device.destroy_compute_pipeline(emit_pipe);
         if (sim_pipe.is_valid()) device.destroy_compute_pipeline(sim_pipe);
+        if (reset_pipe.is_valid()) device.destroy_compute_pipeline(reset_pipe);
         if (render_pipe.is_valid()) device.destroy_pipeline(render_pipe);
         emit_pipe = {};
         sim_pipe = {};
+        reset_pipe = {};
         render_pipe = {};
         initialized = false;
     }
@@ -217,6 +219,7 @@ struct GpuParticles::Impl {
         using rhi::ShaderStage;
         if (auto r = compile(emit_cs, "particle_emit.slang", "cs_main", ShaderStage::Compute); !r) return r;
         if (auto r = compile(sim_cs, "particle_simulate.slang", "cs_main", ShaderStage::Compute); !r) return r;
+        if (auto r = compile(reset_cs, "particle_reset.slang", "cs_main", ShaderStage::Compute); !r) return r;
         if (auto r = compile(render_vs, "particle_render.slang", "vs_main", ShaderStage::Vertex); !r) return r;
         if (auto r = compile(render_fs, "particle_render.slang", "fs_main", ShaderStage::Fragment); !r) return r;
 
@@ -235,6 +238,11 @@ struct GpuParticles::Impl {
                                                    .debug_name = "particle_simulate_pso"});
         if (!sim) return std::unexpected(sim.error());
         sim_pipe = *sim;
+        auto reset = device.create_compute_pipeline({.compute_shader = reset_cs,
+                                                     .bindings = {uav(0)},
+                                                     .debug_name = "particle_reset_pso"});
+        if (!reset) return std::unexpected(reset.error());
+        reset_pipe = *reset;
         auto render = device.create_graphics_pipeline({.vertex_shader = render_vs,
                                                        .fragment_shader = render_fs,
                                                        .bindings = {cbv(0), srv(1), srv(2)},
@@ -266,10 +274,15 @@ struct GpuParticles::Impl {
         u32 active = 0;
         for (usize i = 0; i < emitters.size() && st->emitters.size() < desc.max_emitters; ++i) {
             const auto& e = emitters[i].emitter;
-            if (!e.enabled || !(e.rate_per_sec > 0.0f) || !(e.lifetime_sec > 0.0f)) continue;
+            if (!e.enabled || !std::isfinite(e.rate_per_sec) || !std::isfinite(e.lifetime_sec) ||
+                !std::isfinite(e.start_speed) || !std::isfinite(emitters[i].world_position[0]) ||
+                !std::isfinite(emitters[i].world_position[1]) || !std::isfinite(emitters[i].world_position[2]) || !std::isfinite(e.start_size) ||
+                !(e.rate_per_sec > 0.0f) || !(e.lifetime_sec > 0.0f)) continue;
             ++active;
             accumulators[i] += e.rate_per_sec * dt;
-            const u32 wanted = static_cast<u32>(std::floor(accumulators[i]));
+            // Clamp before the cast: float->u32 of huge values is undefined behavior.
+            const u32 wanted = static_cast<u32>(
+                (std::min)(std::floor(accumulators[i]), static_cast<f32>(desc.max_particles)));
             const u32 count = (std::min)({wanted, e.max_particles, desc.max_particles - total});
             accumulators[i] -= static_cast<f32>(wanted); // dropped spawns are not carried over
             EmitterGpu g;
@@ -320,11 +333,11 @@ struct GpuParticles::Impl {
         const SimConstants sim{.dt = st.dt, .max_particles = desc.max_particles};
         auto ubo = ubo_ring.push(device, bytes_of(sim));
         if (!ubo) return std::unexpected(ubo.error());
-        constexpr std::array<u32, 5> kArgs{0, 1, 0, 0, 0}; // index_count accumulates on the GPU (+6 per alive particle)
-        if (auto r = device.upload_buffer(
-                indirect, {reinterpret_cast<const u8*>(kArgs.data()), sizeof(kArgs)}); !r) {
-            return r;
-        }
+        // index_count accumulates on the GPU (+6 per alive particle); reset it on the GPU
+        // timeline so recording twice before submit cannot double-accumulate.
+        cmd.set_compute_pipeline(reset_pipe);
+        cmd.set_storage_buffer(0, 0, indirect);
+        cmd.dispatch(1, 1, 1, "particle_reset");
         cmd.set_compute_pipeline(sim_pipe);
         cmd.set_uniform_buffer(0, 0, ubo_ring.buffer, *ubo, kUboSlotBytes);
         cmd.set_storage_buffer(0, 1, particles);

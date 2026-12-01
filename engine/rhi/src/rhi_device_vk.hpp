@@ -159,6 +159,10 @@ public:
 
     void wait_idle() override;
 
+    [[nodiscard]] bool multi_draw_indirect_supported() const noexcept {
+        return multi_draw_indirect_supported_;
+    }
+
     void increment_validation_errors() noexcept {
         validation_error_count_.fetch_add(1, std::memory_order_relaxed);
     }
@@ -256,6 +260,7 @@ private:
     RhiDeviceDesc desc_;
     DeviceCapabilities caps_{};
     u64 min_ubo_offset_alignment_ = 256;
+    bool multi_draw_indirect_supported_ = false;
     std::atomic<u32> validation_error_count_{0};
     std::atomic<u64> completed_submission_count_{0};
 

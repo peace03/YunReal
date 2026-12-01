@@ -8,6 +8,7 @@
 [[vk::binding(5, 0)]] StructuredBuffer<uint> g_in_list;
 [[vk::binding(6, 0)]] Texture2D<float> g_hiz;
 [[vk::binding(7, 0)]] RWStructuredBuffer<uint> g_args;
+[[vk::image_format("r32f")]]
 [[vk::binding(8, 0)]] RWTexture2D<float> g_stats;
 
 // Indirect argument layout (u32 index): mesh args A @0, mesh args B @4, indexed draw A @8, B @16.

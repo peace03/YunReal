@@ -1137,3 +1137,60 @@ TEST_CASE("RHI Phase 3 ray query BLAS/TLAS build and compute trace", "[rhi][phas
     device->destroy_accel_struct(*blas);
     CHECK(device->validation_error_count() == 0);
 }
+
+TEST_CASE("RHI rejects out-of-bounds BLAS ranges and misaligned indirect offsets",
+          "[rhi][phase3][hardening]") {
+    auto device = make_phase3_device();
+    if (!device) {
+        SKIP("Vulkan device unavailable.");
+    }
+
+    SECTION("misaligned dispatch_indirect offset fails at record time") {
+        auto shader = device->create_shader(
+            make_shader_desc(ShaderStage::Compute, test_spirv::kFillRedComputeSpirv, "FillRedCS"));
+        REQUIRE(shader.has_value());
+        auto pipe = device->create_compute_pipeline(
+            {.compute_shader = *shader,
+             .bindings = {{.set = 0, .binding = 0, .kind = BindingKind::TextureUav}}});
+        REQUIRE(pipe.has_value());
+        auto tex = device->create_texture({.width = 16, .height = 16, .format = Format::RGBA8_UNORM,
+                                           .render_target = true, .uav = true});
+        REQUIRE(tex.has_value());
+        auto args = device->create_buffer({.size_bytes = 32, .indirect_buffer = true});
+        REQUIRE(args.has_value());
+
+        auto cmd_ret = device->create_command_list();
+        REQUIRE(cmd_ret.has_value());
+        auto& cmd = **cmd_ret;
+        cmd.begin();
+        cmd.set_compute_pipeline(*pipe);
+        cmd.set_storage_texture(0, 0, *tex);
+        cmd.dispatch_indirect(*args, 2); // not 4-byte aligned
+        cmd.end();
+        auto r = device->submit(cmd);
+        REQUIRE_FALSE(r.has_value());
+        CHECK(r.error().code == yr::ErrorCode::InvalidArgument);
+    }
+
+    SECTION("BLAS vertex/index range beyond buffer size is rejected") {
+        if (!device->capabilities().ray_query_supported) {
+            SKIP("Ray query unavailable.");
+        }
+        auto vb = device->create_buffer({.size_bytes = 36, .accel_struct_build_input = true});
+        auto ib = device->create_buffer({.size_bytes = 12, .index_buffer = true,
+                                         .accel_struct_build_input = true});
+        REQUIRE(vb.has_value());
+        REQUIRE(ib.has_value());
+        auto too_many_verts = device->create_bottom_level_as(
+            {.geometries = {{.vertex_buffer = *vb, .vertex_count = 4, .index_buffer = *ib,
+                             .index_count = 3}}});
+        REQUIRE_FALSE(too_many_verts.has_value());
+        CHECK(too_many_verts.error().code == yr::ErrorCode::InvalidArgument);
+        auto too_many_idx = device->create_bottom_level_as(
+            {.geometries = {{.vertex_buffer = *vb, .vertex_count = 3, .index_buffer = *ib,
+                             .index_count = 6}}});
+        REQUIRE_FALSE(too_many_idx.has_value());
+        CHECK(too_many_idx.error().code == yr::ErrorCode::InvalidArgument);
+    }
+    CHECK(device->validation_error_count() == 0);
+}

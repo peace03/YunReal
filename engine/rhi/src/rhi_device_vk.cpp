@@ -242,6 +242,16 @@ Result<void> RhiDeviceVk::initialize() {
     }
     vkb::PhysicalDevice phys_device = phys_ret.value();
 
+    // Optional features: enabled one by one only when the device supports them.
+    {
+        VkPhysicalDeviceFeatures f{};
+        f.shaderStorageImageWriteWithoutFormat = VK_TRUE;
+        phys_device.enable_features_if_present(f);
+        VkPhysicalDeviceFeatures m{};
+        m.multiDrawIndirect = VK_TRUE;
+        multi_draw_indirect_supported_ = phys_device.enable_features_if_present(m);
+    }
+
     if (desc_.prefer_mesh_shaders) {
         if (phys_device.enable_extension_if_present(VK_EXT_MESH_SHADER_EXTENSION_NAME)) {
             VkPhysicalDeviceMeshShaderFeaturesEXT mesh_feat{
@@ -818,18 +828,19 @@ Result<void> RhiDeviceVk::submit_command_list(RhiCommandListVk& vk_cmd, bool int
     }
     last_graphics_submission_id_ = submission_id;
 
-    if (!internal_upload && desc_.enable_gpu_timestamps) {
+    if (!internal_upload) {
+        // ponytail: full idle wait per submit keeps the epoch honest; switch to a timeline
+        // semaphore value if the per-frame stall matters.
         if (!wait_idle_checked()) {
-            return make_error(ErrorCode::RhiError,
-                              "Device wait_idle failed before resolving GPU timer queries.");
+            return make_error(ErrorCode::RhiError, "Device wait_idle failed after submit.");
         }
         completed_submission_count_.fetch_add(1, std::memory_order_relaxed);
-        vk_cmd.resolve_timer_queries();
-        if (!vk_cmd.pass_timings().empty()) {
-            record_pass_timings(vk_cmd.pass_timings());
+        if (desc_.enable_gpu_timestamps) {
+            vk_cmd.resolve_timer_queries();
+            if (!vk_cmd.pass_timings().empty()) {
+                record_pass_timings(vk_cmd.pass_timings());
+            }
         }
-    } else if (!internal_upload) {
-        nvrhi_device_->runGarbageCollection();
     }
     return {};
 }

@@ -14,14 +14,14 @@ void cs_main(uint3 tid : SV_DispatchThreadID) {
         return;
     }
     float roughness = g_rm_tex.SampleLevel(g_point_sampler, uv, 0.0f).r;
-    float3 N = normalize(nrm.xyz);
+    float3 N = safe_normalize(nrm.xyz);
     float3 P = reconstruct_world_pos(uv, depth) + N * sun_dir.w;
-    float3 V = normalize(P - camera_pos.xyz);
+    float3 V = safe_normalize(P - camera_pos.xyz);
     float3 R = reflect(V, N);
 
     uint seed = pcg_hash(tid.x + pcg_hash(tid.y + pcg_hash(frame_seed)));
     float3 jitter = float3(rand01(seed), rand01(seed), rand01(seed)) * 2.0f - 1.0f;
-    R = normalize(R + jitter * roughness * roughness);
+    R = safe_normalize(R + jitter * roughness * roughness);
     if (dot(R, N) < 0.0f) {
         R = reflect(R, N);
     }
