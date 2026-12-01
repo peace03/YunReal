@@ -142,8 +142,13 @@ RhiDeviceVk::RhiDeviceVk(RhiDeviceDesc desc)
 
 RhiDeviceVk::~RhiDeviceVk() {
     pending_uploads_.reset(); // never submitted: nothing to wait for
-    binding_set_cache_.clear();
     (void)wait_idle_checked();
+    // Release every NVRHI object this class still owns while the NVRHI device is alive: they
+    // would otherwise be destroyed as members *after* nvrhi_device_ is reset below (timer
+    // queries of a frame whose timings were never taken, cached binding sets).
+    binding_set_cache_.clear();
+    pending_timers_.clear();
+    resolved_timers_.clear();
 
     destroy_swapchain_resources();
     swapchain_present_cmd_ = nullptr;
