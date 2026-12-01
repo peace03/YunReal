@@ -5,7 +5,75 @@
 #include <limits>
 #include <vector>
 
+#ifdef YR_HAS_NVIDIA_FLIP
+#include <FLIP.h>
+#ifdef Max
+#undef Max
+#endif
+#ifdef Min
+#undef Min
+#endif
+#endif
+
 namespace yr::ai_bridge {
+
+namespace {
+
+#ifdef YR_HAS_NVIDIA_FLIP
+void compute_nvidia_flip_ldr(const asset::ImageRgba8& candidate,
+                             const asset::ImageRgba8& golden,
+                             f64& out_flip_mean,
+                             f64& out_flip_max) {
+    const int w = static_cast<int>(candidate.width);
+    const int h = static_cast<int>(candidate.height);
+
+    FLIP::image<FLIP::color3> reference_img(w, h);
+    FLIP::image<FLIP::color3> test_img(w, h);
+
+    for (int y = 0; y < h; ++y) {
+        const size_t row_offset = static_cast<size_t>(y) * static_cast<size_t>(w);
+        for (int x = 0; x < w; ++x) {
+            const size_t byte_idx = (row_offset + static_cast<size_t>(x)) * 4;
+            const FLIP::color3 ref_srgb(
+                static_cast<float>(golden.pixels[byte_idx]) / 255.0f,
+                static_cast<float>(golden.pixels[byte_idx + 1]) / 255.0f,
+                static_cast<float>(golden.pixels[byte_idx + 2]) / 255.0f);
+            const FLIP::color3 test_srgb(
+                static_cast<float>(candidate.pixels[byte_idx]) / 255.0f,
+                static_cast<float>(candidate.pixels[byte_idx + 1]) / 255.0f,
+                static_cast<float>(candidate.pixels[byte_idx + 2]) / 255.0f);
+            reference_img.set(x, y, ref_srgb);
+            test_img.set(x, y, test_srgb);
+        }
+    }
+
+    // LDR-FLIP expects linear RGB in [0, 1]; convert sRGB RGBA8 inputs before evaluation.
+    reference_img.sRGBToLinearRGB();
+    test_img.sRGBToLinearRGB();
+
+    FLIP::Parameters params;
+    FLIP::image<float> error_map(w, h, 0.0f);
+    FLIP::evaluate(reference_img, test_img, false, params, error_map);
+
+    f64 error_sum = 0.0;
+    f64 error_max = 0.0;
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            const f64 err = static_cast<f64>(error_map.get(x, y));
+            error_sum += err;
+            if (err > error_max) {
+                error_max = err;
+            }
+        }
+    }
+
+    const f64 pixel_count = static_cast<f64>(w) * static_cast<f64>(h);
+    out_flip_mean = (pixel_count > 0.0) ? (error_sum / pixel_count) : 0.0;
+    out_flip_max = error_max;
+}
+#endif
+
+} // namespace
 
 Result<ImageDiffResult> compare_images_rgba8(const asset::ImageRgba8& candidate,
                                              const asset::ImageRgba8& golden,
@@ -50,7 +118,7 @@ Result<ImageDiffResult> compare_images_rgba8(const asset::ImageRgba8& candidate,
 
     f64 sum_mse_rgb = 0.0;
     f64 sum_abs_rgb = 0.0;
-    f64 flip_max = 0.0;
+    f64 mae_max = 0.0;
 
     std::vector<f64> lum_c(pixel_count);
     std::vector<f64> lum_g(pixel_count);
@@ -77,8 +145,8 @@ Result<ImageDiffResult> compare_images_rgba8(const asset::ImageRgba8& candidate,
         sum_mse_rgb += (dr * dr + dg * dg + db * db);
 
         const f64 local_max = std::max({dr, dg, db});
-        if (local_max > flip_max) {
-            flip_max = local_max;
+        if (local_max > mae_max) {
+            mae_max = local_max;
         }
     }
 
@@ -149,7 +217,15 @@ Result<ImageDiffResult> compare_images_rgba8(const asset::ImageRgba8& candidate,
         }
     }
 
-    const f64 flip_mean = sum_abs_rgb / (3.0 * n);
+    f64 flip_mean = sum_abs_rgb / (3.0 * n);
+    f64 flip_max = mae_max;
+#ifdef YR_HAS_NVIDIA_FLIP
+    if (candidate.width <= static_cast<u32>(std::numeric_limits<int>::max()) &&
+        candidate.height <= static_cast<u32>(std::numeric_limits<int>::max())) {
+        compute_nvidia_flip_ldr(candidate, golden, flip_mean, flip_max);
+    }
+#endif
+
     const bool passed = (ssim >= ssim_threshold);
 
     return ImageDiffResult{

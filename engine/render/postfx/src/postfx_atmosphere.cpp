@@ -1,0 +1,174 @@
+#include "postfx_internal.hpp"
+
+#include <algorithm>
+#include <array>
+
+namespace yr::render::postfx_detail {
+
+namespace {
+
+struct alignas(16) SkyConstants {
+    std::array<f32, 16> inv_view_proj{};
+    std::array<f32, 3> camera_pos{};
+    f32 sun_intensity = 20.0f;
+    std::array<f32, 3> sun_direction{};
+    f32 mie_scattering = 3.996e-6f;
+    std::array<f32, 3> rayleigh_scattering{};
+    f32 mie_anisotropy = 0.8f;
+    f32 planet_radius_km = 6360.0f;
+    f32 atmosphere_height_km = 60.0f;
+    f32 ozone_density = 1.0f;
+    u32 width = 1;
+    u32 height = 1;
+    f32 pad0 = 0.0f;
+    f32 pad1 = 0.0f;
+    f32 pad2 = 0.0f;
+};
+static_assert(sizeof(SkyConstants) == 144);
+
+struct alignas(16) FogConstants {
+    std::array<f32, 16> inv_view_proj{};
+    std::array<f32, 3> camera_pos{};
+    f32 near_plane = 0.1f;
+    std::array<f32, 3> sun_direction{};
+    f32 far_plane = 1000.0f;
+    f32 fog_density = 0.015f;
+    f32 fog_anisotropy = 0.6f;
+    f32 fog_max_distance = 160.0f;
+    f32 sun_intensity = 20.0f;
+    u32 screen_width = 1;
+    u32 screen_height = 1;
+    u32 froxel_width = PostFxState::kFroxelWidth;
+    u32 froxel_height = PostFxState::kFroxelHeight;
+    u32 froxel_depth = PostFxState::kFroxelDepth;
+    u32 has_shadow_cascades = 0;
+    f32 time_seconds = 0.0f;
+    f32 pad0 = 0.0f;
+};
+static_assert(sizeof(FogConstants) == 144);
+
+} // namespace
+
+Result<void> run_sky_pass(rhi::IRhiDevice& device,
+                          rhi::IRhiCommandList& cmd_list,
+                          PostFxState& impl,
+                          const PostFxSettings& settings,
+                          const PostFxInputs& inputs) {
+    if (!inputs.hdr_lit.is_valid()) {
+        return make_error(ErrorCode::InvalidArgument, "execute_sky requires a valid hdr_lit texture.");
+    }
+
+    const SkyConstants constants{
+        .inv_view_proj = inputs.camera.inv_view_proj,
+        .camera_pos = inputs.camera.position,
+        .sun_intensity = settings.sky.sun_intensity,
+        .sun_direction = settings.sun_direction,
+        .mie_scattering = settings.sky.mie_scattering,
+        .rayleigh_scattering = settings.sky.rayleigh_scattering,
+        .mie_anisotropy = settings.sky.mie_anisotropy,
+        .planet_radius_km = settings.sky.planet_radius_km,
+        .atmosphere_height_km = settings.sky.atmosphere_height_km,
+        .ozone_density = settings.sky.ozone_density,
+        .width = impl.width,
+        .height = impl.height,
+    };
+
+    auto ubo_off = upload_ubo_struct(device, impl, constants);
+    if (!ubo_off) {
+        return std::unexpected(ubo_off.error());
+    }
+
+    const rhi::TextureHandle depth_tex =
+        inputs.depth.is_valid() ? inputs.depth : impl.fallback_depth;
+
+    cmd_list.set_compute_pipeline(impl.sky_pipe);
+    cmd_list.set_uniform_buffer(0, 0, impl.ubo_ring, *ubo_off, PostFxState::kUboSlotStride);
+    cmd_list.set_texture(0, 1, inputs.hdr_lit);
+    cmd_list.set_texture(0, 2, depth_tex);
+    cmd_list.set_storage_texture(0, 3, impl.hdr_work);
+    cmd_list.dispatch(div_ceil(impl.width, 8u), div_ceil(impl.height, 8u), 1u, "PostFx_Sky");
+    cmd_list.copy_texture(inputs.hdr_lit, impl.hdr_work);
+    return {};
+}
+
+Result<void> run_volumetric_fog_pass(rhi::IRhiDevice& device,
+                                     rhi::IRhiCommandList& cmd_list,
+                                     PostFxState& impl,
+                                     const PostFxSettings& settings,
+                                     const PostFxInputs& inputs) {
+    if (!inputs.hdr_lit.is_valid()) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "execute_volumetric_fog requires a valid hdr_lit texture.");
+    }
+
+    const f32 near_z = std::max(inputs.camera.near_plane, 0.05f);
+    const f32 far_z = std::max(inputs.camera.far_plane, near_z + 1.0f);
+    const f32 fog_max_dist = std::clamp(far_z, near_z + 1.0f, 200.0f);
+
+    const FogConstants constants{
+        .inv_view_proj = inputs.camera.inv_view_proj,
+        .camera_pos = inputs.camera.position,
+        .near_plane = near_z,
+        .sun_direction = settings.sun_direction,
+        .far_plane = far_z,
+        .fog_density = std::max(settings.volume.fog_density, 0.0f),
+        .fog_anisotropy = std::clamp(settings.volume.fog_anisotropy, -0.95f, 0.95f),
+        .fog_max_distance = fog_max_dist,
+        .sun_intensity = settings.sky.sun_intensity,
+        .screen_width = impl.width,
+        .screen_height = impl.height,
+        .froxel_width = PostFxState::kFroxelWidth,
+        .froxel_height = PostFxState::kFroxelHeight,
+        .froxel_depth = PostFxState::kFroxelDepth,
+        .has_shadow_cascades = inputs.shadow_cascades.is_valid() ? 1u : 0u,
+        .time_seconds = settings.time_seconds,
+    };
+
+    auto ubo_off = upload_ubo_struct(device, impl, constants);
+    if (!ubo_off) {
+        return std::unexpected(ubo_off.error());
+    }
+
+    const rhi::TextureHandle shadow_tex =
+        inputs.shadow_cascades.is_valid() ? inputs.shadow_cascades : impl.fallback_shadow_array;
+    const rhi::TextureHandle depth_tex =
+        inputs.depth.is_valid() ? inputs.depth : impl.fallback_depth;
+
+    // 1. Inject scattering & extinction into 3D froxel grid.
+    cmd_list.set_compute_pipeline(impl.fog_inject_pipe);
+    cmd_list.set_uniform_buffer(0, 0, impl.ubo_ring, *ubo_off, PostFxState::kUboSlotStride);
+    cmd_list.set_texture(0, 1, shadow_tex);
+    cmd_list.set_sampler(0, 2, impl.linear_clamp_sampler);
+    cmd_list.set_storage_texture(0, 3, impl.froxel_scatter);
+    cmd_list.dispatch(div_ceil(PostFxState::kFroxelWidth, 8u),
+                      div_ceil(PostFxState::kFroxelHeight, 8u),
+                      PostFxState::kFroxelDepth,
+                      "PostFx_VolumetricFogInject");
+
+    // 2. Front-to-back Beer-Lambert integration along Z froxel slices.
+    cmd_list.set_compute_pipeline(impl.fog_integrate_pipe);
+    cmd_list.set_uniform_buffer(0, 0, impl.ubo_ring, *ubo_off, PostFxState::kUboSlotStride);
+    cmd_list.set_texture(0, 1, impl.froxel_scatter);
+    cmd_list.set_storage_texture(0, 2, impl.froxel_integrated);
+    cmd_list.dispatch(div_ceil(PostFxState::kFroxelWidth, 8u),
+                      div_ceil(PostFxState::kFroxelHeight, 8u),
+                      1u,
+                      "PostFx_VolumetricFogIntegrate");
+
+    // 3. Trilinearly sample integrated froxel volume and composite onto HDR buffer.
+    cmd_list.set_compute_pipeline(impl.fog_apply_pipe);
+    cmd_list.set_uniform_buffer(0, 0, impl.ubo_ring, *ubo_off, PostFxState::kUboSlotStride);
+    cmd_list.set_texture(0, 1, inputs.hdr_lit);
+    cmd_list.set_texture(0, 2, depth_tex);
+    cmd_list.set_texture(0, 3, impl.froxel_integrated);
+    cmd_list.set_sampler(0, 4, impl.linear_clamp_sampler);
+    cmd_list.set_storage_texture(0, 5, impl.hdr_work);
+    cmd_list.dispatch(div_ceil(impl.width, 8u),
+                      div_ceil(impl.height, 8u),
+                      1u,
+                      "PostFx_VolumetricFogApply");
+    cmd_list.copy_texture(inputs.hdr_lit, impl.hdr_work);
+    return {};
+}
+
+} // namespace yr::render::postfx_detail

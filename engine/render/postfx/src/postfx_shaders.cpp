@@ -1,0 +1,228 @@
+#include "postfx_internal.hpp"
+
+#include <filesystem>
+#include <system_error>
+
+namespace yr::render::postfx_detail {
+
+namespace {
+
+[[nodiscard]] std::filesystem::path path_from_utf8(std::string_view utf8) {
+    return std::filesystem::path(
+        std::u8string_view(reinterpret_cast<const char8_t*>(utf8.data()), utf8.size()));
+}
+
+[[nodiscard]] std::string path_to_utf8(const std::filesystem::path& path) {
+    const std::u8string u8 = path.u8string();
+    return std::string(reinterpret_cast<const char*>(u8.data()), u8.size());
+}
+
+} // namespace
+
+std::string find_shader_path(std::string_view rel_path) {
+    const std::filesystem::path rel_fs = path_from_utf8(rel_path);
+    std::error_code ec;
+    if (std::filesystem::is_regular_file(rel_fs, ec) && !ec) {
+        return path_to_utf8(rel_fs.lexically_normal());
+    }
+
+    auto search_up = [&](std::filesystem::path cur, int max_levels) -> std::string {
+        for (int i = 0; i < max_levels; ++i) {
+            const auto candidate = cur / rel_fs;
+            if (std::filesystem::is_regular_file(candidate, ec) && !ec) {
+                return path_to_utf8(candidate.lexically_normal());
+            }
+            if (cur.has_parent_path() && cur.parent_path() != cur) {
+                cur = cur.parent_path();
+            } else {
+                break;
+            }
+        }
+        return {};
+    };
+
+    if (const auto cwd = std::filesystem::current_path(ec); !ec) {
+        if (auto found = search_up(cwd, 8); !found.empty()) {
+            return found;
+        }
+    }
+
+    const std::filesystem::path source_dir = path_from_utf8(__FILE__).parent_path();
+    if (auto found = search_up(source_dir, 8); !found.empty()) {
+        return found;
+    }
+
+    return std::string(rel_path);
+}
+
+Result<void> compile_compute_pipeline(
+    rhi::IRhiDevice& device,
+    asset::IShaderCompiler& compiler,
+    std::string_view rel_path,
+    std::string_view entry_point,
+    std::vector<rhi::ResourceBindingDesc> bindings,
+    std::string_view debug_name,
+    rhi::ShaderHandle& out_shader,
+    rhi::ComputePipelineHandle& out_pipeline) {
+    const std::string full_path = find_shader_path(rel_path);
+    auto compiled = compiler.compile({
+        .source_path = full_path,
+        .entry_point = std::string(entry_point),
+        .target = asset::ShaderTarget::SpirV,
+    });
+    if (!compiled) {
+        return std::unexpected(compiled.error());
+    }
+
+    auto shader = device.create_shader({
+        .stage = rhi::ShaderStage::Compute,
+        .spirv = compiled->bytecode,
+        .entry_point = "main",
+        .debug_name = std::string(debug_name) + "_CS",
+    });
+    if (!shader) {
+        return std::unexpected(shader.error());
+    }
+
+    auto pipe = device.create_compute_pipeline({
+        .compute_shader = *shader,
+        .bindings = std::move(bindings),
+        .debug_name = std::string(debug_name),
+    });
+    if (!pipe) {
+        device.destroy_shader(*shader);
+        return std::unexpected(pipe.error());
+    }
+
+    out_shader = *shader;
+    out_pipeline = *pipe;
+    return {};
+}
+
+Result<void> compile_all_pipelines(rhi::IRhiDevice& device, PostFxState& impl) {
+    auto compiler_res = asset::create_slang_compiler();
+    if (!compiler_res) {
+        return std::unexpected(compiler_res.error());
+    }
+    auto& compiler = *compiler_res.value();
+
+    using B = rhi::ResourceBindingDesc;
+    using K = rhi::BindingKind;
+
+    if (auto r = compile_compute_pipeline(
+            device, compiler, "shaders/postfx/sky_atmosphere.slang", "cs_sky_atmosphere",
+            {
+                B{.set = 0, .binding = 0, .kind = K::ConstantBuffer},
+                B{.set = 0, .binding = 1, .is_texture = true, .kind = K::TextureSrv},
+                B{.set = 0, .binding = 2, .is_texture = true, .kind = K::TextureSrv},
+                B{.set = 0, .binding = 3, .is_texture = true, .kind = K::TextureUav},
+            },
+            "PostFxSkyPipe", impl.sky_cs, impl.sky_pipe);
+        !r) {
+        return r;
+    }
+
+    if (auto r = compile_compute_pipeline(
+            device, compiler, "shaders/postfx/volumetric_fog_inject.slang", "cs_froxel_inject",
+            {
+                B{.set = 0, .binding = 0, .kind = K::ConstantBuffer},
+                B{.set = 0, .binding = 1, .is_texture = true, .kind = K::TextureSrv},
+                B{.set = 0, .binding = 2, .kind = K::Sampler},
+                B{.set = 0, .binding = 3, .is_texture = true, .kind = K::TextureUav},
+            },
+            "PostFxFogInjectPipe", impl.fog_inject_cs, impl.fog_inject_pipe);
+        !r) {
+        return r;
+    }
+
+    if (auto r = compile_compute_pipeline(
+            device, compiler, "shaders/postfx/volumetric_fog_integrate.slang", "cs_froxel_integrate",
+            {
+                B{.set = 0, .binding = 0, .kind = K::ConstantBuffer},
+                B{.set = 0, .binding = 1, .is_texture = true, .kind = K::TextureSrv},
+                B{.set = 0, .binding = 2, .is_texture = true, .kind = K::TextureUav},
+            },
+            "PostFxFogIntegratePipe", impl.fog_integrate_cs, impl.fog_integrate_pipe);
+        !r) {
+        return r;
+    }
+
+    if (auto r = compile_compute_pipeline(
+            device, compiler, "shaders/postfx/volumetric_fog_apply.slang", "cs_froxel_apply",
+            {
+                B{.set = 0, .binding = 0, .kind = K::ConstantBuffer},
+                B{.set = 0, .binding = 1, .is_texture = true, .kind = K::TextureSrv},
+                B{.set = 0, .binding = 2, .is_texture = true, .kind = K::TextureSrv},
+                B{.set = 0, .binding = 3, .is_texture = true, .kind = K::TextureSrv},
+                B{.set = 0, .binding = 4, .kind = K::Sampler},
+                B{.set = 0, .binding = 5, .is_texture = true, .kind = K::TextureUav},
+            },
+            "PostFxFogApplyPipe", impl.fog_apply_cs, impl.fog_apply_pipe);
+        !r) {
+        return r;
+    }
+
+    if (auto r = compile_compute_pipeline(
+            device, compiler, "shaders/postfx/taa.slang", "cs_taa",
+            {
+                B{.set = 0, .binding = 0, .kind = K::ConstantBuffer},
+                B{.set = 0, .binding = 1, .is_texture = true, .kind = K::TextureSrv},
+                B{.set = 0, .binding = 2, .is_texture = true, .kind = K::TextureSrv},
+                B{.set = 0, .binding = 3, .is_texture = true, .kind = K::TextureSrv},
+                B{.set = 0, .binding = 4, .kind = K::Sampler},
+                B{.set = 0, .binding = 5, .is_texture = true, .kind = K::TextureUav},
+            },
+            "PostFxTaaPipe", impl.taa_cs, impl.taa_pipe);
+        !r) {
+        return r;
+    }
+
+    const std::vector<B> bloom_down_bindings = {
+        B{.set = 0, .binding = 0, .kind = K::ConstantBuffer},
+        B{.set = 0, .binding = 1, .is_texture = true, .kind = K::TextureSrv},
+        B{.set = 0, .binding = 2, .kind = K::Sampler},
+        B{.set = 0, .binding = 3, .is_texture = true, .kind = K::TextureUav},
+    };
+    if (auto r = compile_compute_pipeline(
+            device, compiler, "shaders/postfx/bloom.slang", "cs_bloom_prefilter",
+            bloom_down_bindings, "PostFxBloomPrefilterPipe",
+            impl.bloom_prefilter_cs, impl.bloom_prefilter_pipe);
+        !r) {
+        return r;
+    }
+
+    if (auto r = compile_compute_pipeline(
+            device, compiler, "shaders/postfx/bloom.slang", "cs_bloom_downsample",
+            bloom_down_bindings, "PostFxBloomDownsamplePipe",
+            impl.bloom_downsample_cs, impl.bloom_downsample_pipe);
+        !r) {
+        return r;
+    }
+
+    if (auto r = compile_compute_pipeline(
+            device, compiler, "shaders/postfx/bloom.slang", "cs_bloom_upsample",
+            {
+                B{.set = 0, .binding = 0, .kind = K::ConstantBuffer},
+                B{.set = 0, .binding = 1, .is_texture = true, .kind = K::TextureSrv},
+                B{.set = 0, .binding = 2, .kind = K::Sampler},
+                B{.set = 0, .binding = 3, .is_texture = true, .kind = K::TextureUav},
+                B{.set = 0, .binding = 4, .is_texture = true, .kind = K::TextureSrv},
+            },
+            "PostFxBloomUpsamplePipe", impl.bloom_upsample_cs, impl.bloom_upsample_pipe);
+        !r) {
+        return r;
+    }
+
+    return compile_compute_pipeline(
+        device, compiler, "shaders/postfx/tonemap_agx.slang", "cs_tonemap_agx",
+        {
+            B{.set = 0, .binding = 0, .kind = K::ConstantBuffer},
+            B{.set = 0, .binding = 1, .is_texture = true, .kind = K::TextureSrv},
+            B{.set = 0, .binding = 2, .is_texture = true, .kind = K::TextureSrv},
+            B{.set = 0, .binding = 3, .kind = K::Sampler},
+            B{.set = 0, .binding = 4, .is_texture = true, .kind = K::TextureUav},
+        },
+        "PostFxTonemapAgxPipe", impl.tonemap_cs, impl.tonemap_pipe);
+}
+
+} // namespace yr::render::postfx_detail

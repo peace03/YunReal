@@ -1,0 +1,238 @@
+#include "postfx_internal.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace yr::render::postfx_detail {
+
+namespace {
+
+struct alignas(16) TaaConstants {
+    u32 width = 1;
+    u32 height = 1;
+    f32 blend_factor = 0.9f;
+    u32 has_history = 0;
+    f32 jitter_x = 0.0f;
+    f32 jitter_y = 0.0f;
+    f32 pad0 = 0.0f;
+    f32 pad1 = 0.0f;
+};
+static_assert(sizeof(TaaConstants) == 32);
+
+struct alignas(16) BloomConstants {
+    u32 dst_width = 1;
+    u32 dst_height = 1;
+    f32 inv_src_width = 1.0f;
+    f32 inv_src_height = 1.0f;
+    f32 threshold = 1.0f;
+    f32 knee = 0.5f;
+    f32 filter_radius = 1.0f;
+    f32 pad0 = 0.0f;
+};
+static_assert(sizeof(BloomConstants) == 32);
+
+struct alignas(16) TonemapConstants {
+    u32 width = 1;
+    u32 height = 1;
+    f32 exposure_scale = 1.0f;
+    f32 bloom_intensity = 0.08f;
+};
+static_assert(sizeof(TonemapConstants) == 16);
+
+} // namespace
+
+Result<void> run_taa_pass(rhi::IRhiDevice& device,
+                          rhi::IRhiCommandList& cmd_list,
+                          PostFxState& impl,
+                          const PostFxSettings& /*settings*/,
+                          const PostFxInputs& inputs) {
+    if (!inputs.hdr_lit.is_valid()) {
+        return make_error(ErrorCode::InvalidArgument, "execute_taa requires a valid hdr_lit texture.");
+    }
+
+    const u32 write_idx = impl.taa_write_index;
+    const u32 read_idx = 1u - write_idx;
+
+    const TaaConstants constants{
+        .width = impl.width,
+        .height = impl.height,
+        .blend_factor = 0.9f,
+        .has_history = impl.taa_has_history ? 1u : 0u,
+        .jitter_x = inputs.camera.jitter[0],
+        .jitter_y = inputs.camera.jitter[1],
+    };
+
+    auto ubo_off = upload_ubo_struct(device, impl, constants);
+    if (!ubo_off) {
+        return std::unexpected(ubo_off.error());
+    }
+
+    const rhi::TextureHandle vel_tex =
+        inputs.velocity.is_valid() ? inputs.velocity : impl.fallback_velocity;
+
+    cmd_list.set_compute_pipeline(impl.taa_pipe);
+    cmd_list.set_uniform_buffer(0, 0, impl.ubo_ring, *ubo_off, PostFxState::kUboSlotStride);
+    cmd_list.set_texture(0, 1, inputs.hdr_lit);
+    cmd_list.set_texture(0, 2, impl.taa_history[read_idx]);
+    cmd_list.set_texture(0, 3, vel_tex);
+    cmd_list.set_sampler(0, 4, impl.linear_clamp_sampler);
+    cmd_list.set_storage_texture(0, 5, impl.taa_history[write_idx]);
+    cmd_list.dispatch(div_ceil(impl.width, 8u), div_ceil(impl.height, 8u), 1u, "PostFx_TAA");
+
+    impl.taa_last_output_index = write_idx;
+    impl.taa_write_index = read_idx;
+    impl.taa_has_history = true;
+    return {};
+}
+
+Result<void> run_bloom_pass(rhi::IRhiDevice& device,
+                            rhi::IRhiCommandList& cmd_list,
+                            PostFxState& impl,
+                            const PostFxSettings& settings,
+                            const PostFxInputs& inputs) {
+    if (!inputs.hdr_lit.is_valid()) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "execute_bloom requires a valid hdr_lit texture.");
+    }
+
+    const bool use_taa = settings.volume.taa_enabled && impl.taa_has_history &&
+                         impl.taa_history[impl.taa_last_output_index].is_valid();
+    const rhi::TextureHandle src_hdr =
+        use_taa ? impl.taa_history[impl.taa_last_output_index] : inputs.hdr_lit;
+
+    const f32 threshold = std::max(settings.volume.bloom_threshold, 0.0f);
+    const f32 knee = std::max(threshold * 0.5f, 1e-4f);
+
+    // 1. Luminance threshold prefilter into mip 0.
+    {
+        const u32 dst_w = impl.bloom_mip_widths[0];
+        const u32 dst_h = impl.bloom_mip_heights[0];
+        const BloomConstants constants{
+            .dst_width = dst_w,
+            .dst_height = dst_h,
+            .inv_src_width = 1.0f / static_cast<f32>(impl.width),
+            .inv_src_height = 1.0f / static_cast<f32>(impl.height),
+            .threshold = threshold,
+            .knee = knee,
+            .filter_radius = 1.0f,
+        };
+        auto ubo_off = upload_ubo_struct(device, impl, constants);
+        if (!ubo_off) {
+            return std::unexpected(ubo_off.error());
+        }
+
+        cmd_list.set_compute_pipeline(impl.bloom_prefilter_pipe);
+        cmd_list.set_uniform_buffer(0, 0, impl.ubo_ring, *ubo_off, PostFxState::kUboSlotStride);
+        cmd_list.set_texture(0, 1, src_hdr);
+        cmd_list.set_sampler(0, 2, impl.linear_clamp_sampler);
+        cmd_list.set_storage_texture(0, 3, impl.bloom_down_mips[0]);
+        cmd_list.dispatch(div_ceil(dst_w, 8u), div_ceil(dst_h, 8u), 1u, "PostFx_BloomPrefilter");
+    }
+
+    // 2. Dual-Kawase downsample chain across mip levels.
+    for (u32 mip = 1u; mip < PostFxState::kBloomMipCount; ++mip) {
+        const u32 dst_w = impl.bloom_mip_widths[mip];
+        const u32 dst_h = impl.bloom_mip_heights[mip];
+        const BloomConstants constants{
+            .dst_width = dst_w,
+            .dst_height = dst_h,
+            .inv_src_width = 1.0f / static_cast<f32>(impl.bloom_mip_widths[mip - 1u]),
+            .inv_src_height = 1.0f / static_cast<f32>(impl.bloom_mip_heights[mip - 1u]),
+            .threshold = threshold,
+            .knee = knee,
+            .filter_radius = 1.0f,
+        };
+        auto ubo_off = upload_ubo_struct(device, impl, constants);
+        if (!ubo_off) {
+            return std::unexpected(ubo_off.error());
+        }
+
+        cmd_list.set_compute_pipeline(impl.bloom_downsample_pipe);
+        cmd_list.set_uniform_buffer(0, 0, impl.ubo_ring, *ubo_off, PostFxState::kUboSlotStride);
+        cmd_list.set_texture(0, 1, impl.bloom_down_mips[mip - 1u]);
+        cmd_list.set_sampler(0, 2, impl.linear_clamp_sampler);
+        cmd_list.set_storage_texture(0, 3, impl.bloom_down_mips[mip]);
+        cmd_list.dispatch(div_ceil(dst_w, 8u), div_ceil(dst_h, 8u), 1u, "PostFx_BloomDown");
+    }
+
+    // 3. Dual-Kawase tent upsample & accumulate back to mip 0.
+    for (u32 step = PostFxState::kBloomMipCount - 1u; step > 0u; --step) {
+        const u32 dst_mip = step - 1u;
+        const u32 dst_w = impl.bloom_mip_widths[dst_mip];
+        const u32 dst_h = impl.bloom_mip_heights[dst_mip];
+        const rhi::TextureHandle lower_src =
+            (step == PostFxState::kBloomMipCount - 1u)
+                ? impl.bloom_down_mips[step]
+                : impl.bloom_up_mips[step];
+
+        const BloomConstants constants{
+            .dst_width = dst_w,
+            .dst_height = dst_h,
+            .inv_src_width = 1.0f / static_cast<f32>(impl.bloom_mip_widths[step]),
+            .inv_src_height = 1.0f / static_cast<f32>(impl.bloom_mip_heights[step]),
+            .threshold = threshold,
+            .knee = knee,
+            .filter_radius = 1.0f,
+        };
+        auto ubo_off = upload_ubo_struct(device, impl, constants);
+        if (!ubo_off) {
+            return std::unexpected(ubo_off.error());
+        }
+
+        cmd_list.set_compute_pipeline(impl.bloom_upsample_pipe);
+        cmd_list.set_uniform_buffer(0, 0, impl.ubo_ring, *ubo_off, PostFxState::kUboSlotStride);
+        cmd_list.set_texture(0, 1, lower_src);
+        cmd_list.set_sampler(0, 2, impl.linear_clamp_sampler);
+        cmd_list.set_storage_texture(0, 3, impl.bloom_up_mips[dst_mip]);
+        cmd_list.set_texture(0, 4, impl.bloom_down_mips[dst_mip]);
+        cmd_list.dispatch(div_ceil(dst_w, 8u), div_ceil(dst_h, 8u), 1u, "PostFx_BloomUp");
+    }
+
+    impl.bloom_has_output = true;
+    return {};
+}
+
+Result<void> run_tonemap_agx_pass(rhi::IRhiDevice& device,
+                                  rhi::IRhiCommandList& cmd_list,
+                                  PostFxState& impl,
+                                  const PostFxSettings& settings,
+                                  const PostFxInputs& inputs) {
+    if (!inputs.hdr_lit.is_valid() || !inputs.out_ldr_lit.is_valid()) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "execute_tonemap_agx requires valid hdr_lit and out_ldr_lit textures.");
+    }
+
+    const bool use_taa = settings.volume.taa_enabled && impl.taa_has_history &&
+                         impl.taa_history[impl.taa_last_output_index].is_valid();
+    const rhi::TextureHandle src_hdr =
+        use_taa ? impl.taa_history[impl.taa_last_output_index] : inputs.hdr_lit;
+
+    const bool use_bloom = settings.volume.bloom_enabled && impl.bloom_has_output &&
+                           impl.bloom_up_mips[0].is_valid();
+    const rhi::TextureHandle bloom_tex =
+        use_bloom ? impl.bloom_up_mips[0] : impl.fallback_black_hdr;
+
+    const TonemapConstants constants{
+        .width = impl.width,
+        .height = impl.height,
+        .exposure_scale = std::exp2(settings.volume.exposure_ev),
+        .bloom_intensity = use_bloom ? std::max(settings.volume.bloom_intensity, 0.0f) : 0.0f,
+    };
+
+    auto ubo_off = upload_ubo_struct(device, impl, constants);
+    if (!ubo_off) {
+        return std::unexpected(ubo_off.error());
+    }
+
+    cmd_list.set_compute_pipeline(impl.tonemap_pipe);
+    cmd_list.set_uniform_buffer(0, 0, impl.ubo_ring, *ubo_off, PostFxState::kUboSlotStride);
+    cmd_list.set_texture(0, 1, src_hdr);
+    cmd_list.set_texture(0, 2, bloom_tex);
+    cmd_list.set_sampler(0, 3, impl.linear_clamp_sampler);
+    cmd_list.set_storage_texture(0, 4, impl.ldr_work);
+    cmd_list.dispatch(div_ceil(impl.width, 8u), div_ceil(impl.height, 8u), 1u, "PostFx_TonemapAgX");
+    cmd_list.copy_texture(inputs.out_ldr_lit, impl.ldr_work);
+    return {};
+}
+
+} // namespace yr::render::postfx_detail

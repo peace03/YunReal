@@ -1,0 +1,38 @@
+#pragma once
+
+#include "postfx_common.slang"
+
+[[vk::binding(0, 0)]]
+cbuffer FogConstants {
+    float4x4 inv_view_proj;
+    float3 camera_pos;
+    float near_plane;
+    float3 sun_direction;
+    float far_plane;
+    float fog_density;
+    float fog_anisotropy;
+    float fog_max_distance;
+    float sun_intensity;
+    uint screen_width;
+    uint screen_height;
+    uint froxel_width;
+    uint froxel_height;
+    uint froxel_depth;
+    uint has_shadow_cascades;
+    float time_seconds;
+    float _pad0;
+};
+
+float slice_to_linear_depth(float slice_f, float near_z, float far_z, uint depth_slices) {
+    float t = clamp(slice_f / float(depth_slices), 0.0f, 1.0f);
+    float n = max(near_z, 0.05f);
+    float f = max(far_z, n + 1.0f);
+    return n * pow(f / n, t);
+}
+
+float linear_depth_to_slice_w(float linear_z, float near_z, float far_z) {
+    float n = max(near_z, 0.05f);
+    float f = max(far_z, n + 1.0f);
+    float z = clamp(linear_z, n, f);
+    return log(z / n) / max(log(f / n), 1e-5f);
+}
