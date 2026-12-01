@@ -35,7 +35,8 @@ void World::register_core_components() {
         .member<float>("radius")
         .add(flecs::OnInstantiate, flecs::Inherit);
 
-    // std::string members registered as opaque components in Flecs
+    // std::string 선두 멤버가 있는 컴포넌트는 member 오프셋이 어긋나므로 불투명(opaque)으로 등록
+    // (RigidBody/Collider/AudioSource/AnimationPlayer 포함).
     world_.component<Name>("yr.Name");
     world_.component<MeshRenderer>("yr.MeshRenderer")
         .add(flecs::OnInstantiate, flecs::Inherit);
@@ -66,30 +67,12 @@ void World::register_core_components() {
         .add(flecs::OnInstantiate, flecs::Inherit);
 
     world_.component<RigidBody>("yr.RigidBody")
-        .member<float>("mass")
-        .member<float>("linear_damping")
-        .member<float>("angular_damping")
-        .member<float>("gravity_factor")
-        .member<bool>("allow_sleeping")
         .add(flecs::OnInstantiate, flecs::Inherit);
 
     world_.component<Collider>("yr.Collider")
-        .member<float>("half_extents", 3)
-        .member<float>("radius")
-        .member<float>("height")
-        .member<float>("friction")
-        .member<float>("restitution")
-        .member<bool>("is_trigger")
         .add(flecs::OnInstantiate, flecs::Inherit);
 
     world_.component<AudioSource>("yr.AudioSource")
-        .member<float>("volume")
-        .member<float>("pitch")
-        .member<bool>("looping")
-        .member<bool>("play_on_start")
-        .member<bool>("spatial")
-        .member<float>("min_distance")
-        .member<float>("max_distance")
         .add(flecs::OnInstantiate, flecs::Inherit);
 
     world_.component<AudioListener>("yr.AudioListener")
@@ -98,10 +81,6 @@ void World::register_core_components() {
         .add(flecs::OnInstantiate, flecs::Inherit);
 
     world_.component<AnimationPlayer>("yr.AnimationPlayer")
-        .member<float>("speed")
-        .member<float>("time_sec")
-        .member<bool>("looping")
-        .member<bool>("playing")
         .add(flecs::OnInstantiate, flecs::Inherit);
 
     world_.component<ParticleEmitter>("yr.ParticleEmitter")

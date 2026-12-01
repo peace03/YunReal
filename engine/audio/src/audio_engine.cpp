@@ -9,8 +9,10 @@
 #pragma warning(pop)
 #endif
 
+#include <cmath>
 #include <cstdlib>
 #include <limits>
+#include <new>
 #include <optional>
 #include <unordered_map>
 
@@ -19,6 +21,16 @@ namespace yr::audio {
 namespace {
 
 constexpr u64 kNoEnd = (std::numeric_limits<u64>::max)();
+constexpr f32 kMaxToneSeconds = 300.0f; // 비루핑 톤 최대 길이
+constexpr u32 kMaxRenderSeconds = 60;   // render_pcm 최대 길이(초)
+
+bool finite_v(const Vec3& v) { return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z); }
+
+bool valid_voice_desc(const VoiceDesc& d) {
+    return finite_v(d.position) && std::isfinite(d.volume) && d.volume >= 0.0f && std::isfinite(d.pitch) &&
+           d.pitch > 0.0f && std::isfinite(d.min_distance) && d.min_distance > 0.0f &&
+           std::isfinite(d.max_distance) && d.max_distance >= 0.0f;
+}
 
 struct Voice {
     ma_sound sound{};
@@ -149,8 +161,9 @@ void AudioEngine::shutdown() {
 
 void AudioEngine::set_listener(const ListenerState& l) {
     Impl& m = *impl_;
-    if (!m.initialized) {
-        return;
+    if (!m.initialized || !finite_v(l.position) || !finite_v(l.forward) || !finite_v(l.up) ||
+        !finite_v(l.velocity)) {
+        return; // 비유한 값은 무시
     }
     ma_engine_listener_set_position(&m.engine, 0, l.position.x, l.position.y, l.position.z);
     ma_engine_listener_set_direction(&m.engine, 0, l.forward.x, l.forward.y, l.forward.z);
@@ -163,8 +176,17 @@ Result<VoiceHandle> AudioEngine::play_tone(f32 frequency_hz, f32 duration_sec, c
     if (!m.initialized) {
         return make_error(ErrorCode::InvalidArgument, "AudioEngine is not initialized.");
     }
-    if (!(frequency_hz > 0.0f) || !(duration_sec > 0.0f)) {
-        return make_error(ErrorCode::InvalidArgument, "Tone needs frequency > 0 and duration > 0.");
+    if (!std::isfinite(frequency_hz) || frequency_hz <= 0.0f ||
+        frequency_hz > 0.5f * static_cast<f32>(m.desc.sample_rate) || !std::isfinite(duration_sec) ||
+        duration_sec <= 0.0f) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "Tone needs finite 0 < frequency <= Nyquist and finite duration > 0.");
+    }
+    if (!desc.looping && duration_sec > kMaxToneSeconds) {
+        return make_error(ErrorCode::InvalidArgument, "Non-looping tone duration exceeds 300 seconds.");
+    }
+    if (!valid_voice_desc(desc)) {
+        return make_error(ErrorCode::InvalidArgument, "Invalid VoiceDesc (non-finite or out of range).");
     }
     const auto slot = m.acquire_slot();
     if (!slot) {
@@ -182,8 +204,13 @@ Result<VoiceHandle> AudioEngine::play_tone(f32 frequency_hz, f32 duration_sec, c
     v.is_tone = true;
     m.configure(v, desc);
     const u64 now = ma_engine_get_time_in_pcm_frames(&m.engine);
-    v.end_frame = now + static_cast<u64>(static_cast<f64>(duration_sec) * m.desc.sample_rate);
-    ma_sound_set_stop_time_in_pcm_frames(&v.sound, v.end_frame);
+    if (desc.looping) {
+        // 루핑 톤: 사인파 데이터 소스는 끝이 없으므로 stop time 없이 stop()될 때까지 재생한다.
+        v.end_frame = kNoEnd;
+    } else {
+        v.end_frame = now + static_cast<u64>(static_cast<f64>(duration_sec) * m.desc.sample_rate);
+        ma_sound_set_stop_time_in_pcm_frames(&v.sound, v.end_frame);
+    }
     ma_sound_start(&v.sound);
     return VoiceHandle{*slot, v.generation};
 }
@@ -196,6 +223,9 @@ Result<VoiceHandle> AudioEngine::play_wav(const std::filesystem::path& wav_path,
     std::error_code ec;
     if (!std::filesystem::is_regular_file(wav_path, ec)) {
         return make_error(ErrorCode::NotFound, "Audio file not found.", wav_path.string());
+    }
+    if (!valid_voice_desc(desc)) {
+        return make_error(ErrorCode::InvalidArgument, "Invalid VoiceDesc (non-finite or out of range).");
     }
     const auto slot = m.acquire_slot();
     if (!slot) {
@@ -227,6 +257,9 @@ Result<void> AudioEngine::set_voice_position(VoiceHandle voice, const Vec3& p) {
     if (v == nullptr) {
         return make_error(ErrorCode::NotFound, "Invalid voice handle.");
     }
+    if (!finite_v(p)) {
+        return make_error(ErrorCode::InvalidArgument, "Voice position must be finite.");
+    }
     ma_sound_set_position(&v->sound, p.x, p.y, p.z);
     return {};
 }
@@ -247,10 +280,17 @@ Result<PcmSnapshot> AudioEngine::render_pcm(u32 frame_count) {
     if (!m.initialized || m.desc.backend != AudioBackend::Null) {
         return make_error(ErrorCode::UnsupportedFeature, "render_pcm requires an initialized Null backend.");
     }
+    if (frame_count == 0 || frame_count > static_cast<u64>(m.desc.sample_rate) * kMaxRenderSeconds) {
+        return make_error(ErrorCode::InvalidArgument, "render_pcm frame_count must be in [1, sample_rate*60].");
+    }
     PcmSnapshot out;
     out.sample_rate = m.desc.sample_rate;
     out.channels = m.desc.channels;
-    out.samples.assign(static_cast<usize>(frame_count) * m.desc.channels, 0.0f);
+    try {
+        out.samples.assign(static_cast<usize>(frame_count) * m.desc.channels, 0.0f);
+    } catch (const std::bad_alloc&) {
+        return make_error(ErrorCode::OutOfMemory, "render_pcm buffer allocation failed.");
+    }
     ma_uint64 read = 0;
     const ma_result r = ma_engine_read_pcm_frames(&m.engine, out.samples.data(), frame_count, &read);
     if (r != MA_SUCCESS && r != MA_AT_END) {
@@ -280,7 +320,8 @@ Result<void> AudioEngine::sync_from_ecs(ecs::World& world) {
 
     // Drop voices of destroyed entities.
     std::erase_if(m.ecs_voices, [&](const auto& kv) {
-        if (flecs::entity(w, kv.first).is_alive()) {
+        const flecs::entity e(w, kv.first);
+        if (e.is_alive() && e.has<ecs::AudioSource>()) {
             return false;
         }
         stop(kv.second);
@@ -309,11 +350,13 @@ Result<void> AudioEngine::sync_from_ecs(ecs::World& world) {
         d.max_distance = src.max_distance;
         // "tone:<hz>" plays a generated sine; anything else is a WAV path.
         Result<VoiceHandle> voice = src.clip.starts_with("tone:")
-            ? play_tone(std::strtof(src.clip.c_str() + 5, nullptr), src.looping ? 3600.0f : 1.0f, d)
+            ? play_tone(std::strtof(src.clip.c_str() + 5, nullptr), 1.0f, d)
             : play_wav(src.clip, d);
         if (!voice) {
             if (!failure) failure = voice.error();
-            m.ecs_voices[e.id()] = VoiceHandle{}; // do not retry every sync
+            if (voice.error().code != ErrorCode::OutOfMemory) {
+                m.ecs_voices[e.id()] = VoiceHandle{}; // 영구 오류만 재시도 방지 (OutOfMemory는 다음 sync에서 재시도)
+            }
             return;
         }
         m.ecs_voices[e.id()] = *voice;

@@ -7,6 +7,10 @@ Result<CharacterHandle> PhysicsWorld::create_character(const CharacterDesc& desc
     if (!m.initialized) {
         return make_error(ErrorCode::InvalidArgument, "PhysicsWorld is not initialized.");
     }
+    if (!finite_v(desc.position) || !std::isfinite(desc.radius) || !std::isfinite(desc.height) ||
+        !std::isfinite(desc.max_slope_deg) || !std::isfinite(desc.step_height) || desc.step_height < 0.0f) {
+        return make_error(ErrorCode::InvalidArgument, "Character values must be finite.");
+    }
     if (!(desc.radius > 0.0f) || !(desc.height > 2.0f * desc.radius)) {
         return make_error(ErrorCode::InvalidArgument, "Character needs radius > 0 and height > 2*radius.");
     }
@@ -17,6 +21,9 @@ Result<CharacterHandle> PhysicsWorld::create_character(const CharacterDesc& desc
         JPH::RotatedTranslatedShapeSettings(JPH::Vec3(0, 0.5f * desc.height, 0), JPH::Quat::sIdentity(), capsule)
             .Create()
             .Get();
+    if (shape == nullptr) {
+        return make_error(ErrorCode::InvalidArgument, "Failed to create character shape.");
+    }
 
     JPH::CharacterVirtualSettings settings;
     settings.mShape = shape;
@@ -39,8 +46,10 @@ Result<void> PhysicsWorld::move_character(CharacterHandle handle, const Vec3& de
     if (handle.index >= m.characters.size() || handle.generation != 1) {
         return make_error(ErrorCode::NotFound, "Invalid character handle.");
     }
-    if (!(dt > 0.0f)) {
-        return make_error(ErrorCode::InvalidArgument, "move_character dt must be > 0.");
+    // dt 상한 0.25s: 비정상적으로 큰 값을 거부한다.
+    if (!std::isfinite(dt) || !(dt > 0.0f) || dt > 0.25f || !finite_v(desired_velocity)) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "move_character needs finite velocity and dt in (0, 0.25].");
     }
     CharSlot& slot = m.characters[handle.index];
     JPH::CharacterVirtual& c = *slot.character;

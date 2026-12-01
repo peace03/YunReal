@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 
 using namespace yr;
 using namespace yr::audio;
@@ -188,4 +189,76 @@ TEST_CASE("Phase 3 ECS components round-trip through the scene codec", "[ecs][ph
     CHECK(e.has<yr::ecs::AudioListener>());
     CHECK(e.get<yr::ecs::AnimationPlayer>().speed == 2.0f);
     CHECK(e.get<yr::ecs::ParticleEmitter>().rate_per_sec == 10.0f);
+}
+
+TEST_CASE("Audio rejects non-finite or oversized tone and render requests", "[audio][validation]") {
+    AudioEngine engine = make_engine();
+    const f32 inf = std::numeric_limits<f32>::infinity();
+    const f32 nan = std::numeric_limits<f32>::quiet_NaN();
+    CHECK_FALSE(engine.play_tone(440.0f, inf).has_value());
+    CHECK_FALSE(engine.play_tone(440.0f, nan).has_value());
+    CHECK_FALSE(engine.play_tone(inf, 1.0f).has_value());
+    CHECK_FALSE(engine.play_tone(nan, 1.0f).has_value());
+    CHECK_FALSE(engine.play_tone(440.0f, 1.0e30f).has_value());
+    CHECK_FALSE(engine.play_tone(440.0f, 301.0f).has_value());
+    CHECK_FALSE(engine.play_tone(440.0f, 1.0f, {.volume = nan}).has_value());
+    CHECK_FALSE(engine.play_tone(440.0f, 1.0f, {.position = Vec3(inf, 0, 0)}).has_value());
+
+    CHECK_FALSE(engine.render_pcm(0).has_value());
+    CHECK_FALSE(engine.render_pcm(0xFFFFFFFFu).has_value()); // bad_alloc 예외 누출 없이 오류 반환
+
+    auto v = engine.play_tone(440.0f, 1.0f);
+    REQUIRE(v.has_value());
+    CHECK_FALSE(engine.set_voice_position(*v, Vec3(nan, 0, 0)).has_value());
+}
+
+TEST_CASE("Audio looping tone keeps playing past one second", "[audio][validation]") {
+    AudioEngine engine = make_engine();
+    auto v = engine.play_tone(440.0f, 1.0f, {.looping = true, .spatial = false});
+    REQUIRE(v.has_value());
+    REQUIRE(engine.render_pcm(48000 * 2).has_value()); // 2초 소비
+    auto tail = engine.render_pcm(4800);
+    REQUIRE(tail.has_value());
+    CHECK(rms_of(*tail).left > 0.01);
+}
+
+TEST_CASE("Audio ECS sync retries transient max_voices failures", "[audio][ecs][validation]") {
+    AudioEngine engine;
+    AudioEngineDesc desc;
+    desc.backend = AudioBackend::Null;
+    desc.max_voices = 1;
+    REQUIRE(engine.initialize(desc).has_value());
+    ecs::World world;
+    auto a = world.create_entity("a");
+    a.set<ecs::Transform>({});
+    a.set<ecs::AudioSource>({.clip = "tone:440", .looping = true, .spatial = false});
+    auto b = world.create_entity("b");
+    b.set<ecs::Transform>({});
+    b.set<ecs::AudioSource>({.clip = "tone:660", .looping = true, .spatial = false});
+
+    CHECK_FALSE(engine.sync_from_ecs(world).has_value()); // 한 쪽은 max_voices 초과
+    a.destruct();
+    b.destruct();
+    auto c = world.create_entity("c");
+    c.set<ecs::Transform>({});
+    c.set<ecs::AudioSource>({.clip = "tone:440", .looping = true, .spatial = false});
+    CHECK(engine.sync_from_ecs(world).has_value()); // 삭제된 엔티티 보이스 정리 후 슬롯 확보
+}
+
+TEST_CASE("ECS export_world_json survives all Phase 3 components", "[ecs][phase3][validation]") {
+    ecs::World world;
+    auto e = world.create_entity("everything");
+    e.set<ecs::Transform>({});
+    e.set<ecs::RigidBody>({.mass = 2.5f});
+    e.set<ecs::Collider>({.shape = "box", .half_extents = {1, 2, 3}});
+    e.set<ecs::AudioSource>({.clip = "tone:440"});
+    e.set<ecs::AudioListener>({});
+    e.set<ecs::AnimationPlayer>({.clip = "walk"});
+    e.set<ecs::ParticleEmitter>({});
+    auto json = world.export_world_json();
+    REQUIRE(json.has_value());
+    CHECK(json->find("everything") != std::string::npos);
+    CHECK(json->find("\"master_volume\"") != std::string::npos); // POD 컴포넌트는 리플렉션 유지
+    // std::string 선두 컴포넌트는 오염된 값 대신 출력하지 않는다.
+    CHECK(json->find("\"mass\"") == std::string::npos);
 }

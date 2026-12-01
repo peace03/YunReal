@@ -4,6 +4,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstring>
+#include <limits>
 
 using namespace yr;
 using namespace yr::physics;
@@ -196,4 +197,71 @@ TEST_CASE("Physics ECS sync and debug wireframe", "[physics][ecs]") {
     CHECK(shapes.collect_debug_lines().size() == 12);
     REQUIRE(shapes.create_character({}).has_value());
     CHECK(shapes.collect_debug_lines().size() > 12);
+}
+
+TEST_CASE("Physics rejects invalid dt and non-finite inputs", "[physics][validation]") {
+    PhysicsWorld world;
+    REQUIRE(world.initialize().has_value());
+    const f32 inf = std::numeric_limits<f32>::infinity();
+    const f32 nan = std::numeric_limits<f32>::quiet_NaN();
+
+    CHECK_FALSE(world.step(inf).has_value());
+    CHECK_FALSE(world.step(nan).has_value());
+    CHECK_FALSE(world.step(-0.1f).has_value());
+    CHECK_FALSE(world.step(0.0f).has_value());
+    CHECK_FALSE(world.step(1000.0f).has_value()); // substep 상한 초과
+    CHECK(world.step(1.0f / 60.0f).has_value());
+
+    BodyDesc d = dynamic_desc("sphere", Vec3(0.0f));
+    d.position = Vec3(nan, 0.0f, 0.0f);
+    CHECK_FALSE(world.create_body(d).has_value());
+    d.position = Vec3(inf, 0.0f, 0.0f);
+    CHECK_FALSE(world.create_body(d).has_value());
+    d = dynamic_desc("sphere", Vec3(0.0f));
+    d.rotation = Quat(0.0f, 0.0f, 0.0f, 0.0f); // 영 쿼터니언
+    CHECK_FALSE(world.create_body(d).has_value());
+    d = dynamic_desc("sphere", Vec3(0.0f));
+    d.body.mass = inf;
+    CHECK_FALSE(world.create_body(d).has_value());
+    d = dynamic_desc("sphere", Vec3(0.0f));
+    d.collider.radius = nan;
+    CHECK_FALSE(world.create_body(d).has_value());
+
+    auto h = world.create_body(dynamic_desc("sphere", Vec3(0.0f)));
+    REQUIRE(h.has_value());
+    CHECK_FALSE(world.set_body_transform(*h, Vec3(nan, 0, 0), Quat(1, 0, 0, 0)).has_value());
+    CHECK_FALSE(world.set_body_transform(*h, Vec3(0, 0, 0), Quat(0, 0, 0, 0)).has_value());
+
+    CHECK_FALSE(world.raycast(Vec3(0, 5, 0), Vec3(0, -1, 0), inf).has_value());
+    CHECK_FALSE(world.raycast(Vec3(nan, 5, 0), Vec3(0, -1, 0), 10.0f).has_value());
+
+    auto ch = world.create_character({});
+    REQUIRE(ch.has_value());
+    CHECK_FALSE(world.move_character(*ch, Vec3(nan, 0, 0), 1.0f / 60.0f).has_value());
+    CHECK_FALSE(world.move_character(*ch, Vec3(0, 0, 0), inf).has_value());
+    CHECK_FALSE(world.create_character({.radius = inf}).has_value());
+}
+
+TEST_CASE("Physics sync cleans up destroyed entities and isolates bad ones", "[physics][ecs][validation]") {
+    ecs::World ecs_world;
+    auto bad = ecs_world.create_entity("bad");
+    bad.set<ecs::Transform>({});
+    bad.set<ecs::RigidBody>({.motion_type = "Dynamic"}); // 잘못된 motion_type
+    bad.set<ecs::Collider>({.shape = "sphere", .radius = 0.5f});
+    auto good = ecs_world.create_entity("good");
+    good.set<ecs::Transform>({.position = {0.0f, 3.0f, 0.0f}});
+    good.set<ecs::RigidBody>({});
+    good.set<ecs::Collider>({.shape = "sphere", .radius = 0.5f});
+
+    PhysicsWorld world;
+    REQUIRE(world.initialize().has_value());
+    const u64 empty_hash = world.state_hash();
+    CHECK_FALSE(world.sync_from_ecs(ecs_world).has_value()); // 오류는 보고하되
+    CHECK(world.state_hash() != empty_hash);                 // 정상 엔티티 바디는 생성됨
+    const u64 before = world.state_hash();
+
+    good.destruct();
+    CHECK_FALSE(world.sync_from_ecs(ecs_world).has_value()); // bad는 여전히 실패
+    CHECK(world.state_hash() != before);                     // good의 바디는 정리됨
+    CHECK(world.state_hash() == empty_hash);
 }
