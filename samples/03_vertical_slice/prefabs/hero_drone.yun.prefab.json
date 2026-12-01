@@ -1,0 +1,93 @@
+{
+  "$schema": "../../../schemas/yun.prefab.schema.json",
+  "version": "1.0",
+  "name": "HeroDrone",
+  "root": {
+    "id": "hero_drone",
+    "name": "HeroDrone",
+    "tags": ["player", "hero", "drone"],
+    "components": {
+      "Transform": {
+        "position": [0.0, 1.05, 2.0],
+        "rotation_euler_deg": [0.0, 0.0, 0.0],
+        "scale": [1.05, 1.05, 1.05]
+      },
+      "MeshRenderer": {
+        "mesh": "procedural://uv_sphere",
+        "material": "../materials/hero_chrome.yun.mat.json",
+        "cast_shadows": true,
+        "visible": true
+      },
+      "RigidBody": {
+        "motion_type": "dynamic",
+        "mass": 3.5,
+        "linear_damping": 0.15,
+        "angular_damping": 0.2,
+        "gravity_factor": 0.0,
+        "allow_sleeping": false
+      },
+      "Collider": {
+        "shape": "sphere",
+        "half_extents": [0.55, 0.55, 0.55],
+        "radius": 0.55,
+        "height": 1.1,
+        "friction": 0.3,
+        "restitution": 0.25,
+        "is_trigger": false
+      },
+      "ScriptComponent": {
+        "module_path": "scripts/player_controller.ts",
+        "props_json": "{\"orbitRadiusX\":3.4,\"orbitRadiusZ\":2.2,\"angularSpeed\":0.85,\"hoverHeight\":1.05,\"bobAmplitude\":0.14,\"evadeFrequency\":2.1,\"arenaHalfExtent\":6.2}",
+        "enabled": true
+      },
+      "AnimationPlayer": {
+        "skeleton": "procedural://drone_rig",
+        "clip": "hover_idle",
+        "speed": 1.0,
+        "time_sec": 0.0,
+        "looping": true,
+        "playing": true
+      },
+      "ParticleEmitter": {
+        "rate_per_sec": 120.0,
+        "lifetime_sec": 0.85,
+        "start_speed": 1.6,
+        "start_size": 0.09,
+        "start_color": [0.95, 0.65, 0.2, 0.95],
+        "gravity": [0.0, -1.2, 0.0],
+        "max_particles": 1024,
+        "enabled": true
+      },
+      "AudioSource": {
+        "clip": "tone:220",
+        "volume": 0.4,
+        "pitch": 1.0,
+        "looping": true,
+        "play_on_start": true,
+        "spatial": true,
+        "min_distance": 1.0,
+        "max_distance": 30.0
+      }
+    }
+  },
+  "children": [
+    {
+      "id": "drone_beacon",
+      "name": "DroneBeacon",
+      "parent": "hero_drone",
+      "tags": ["beacon", "light"],
+      "components": {
+        "Transform": {
+          "position": [0.0, 0.65, 0.0],
+          "rotation_euler_deg": [0.0, 0.0, 0.0],
+          "scale": [0.22, 0.22, 0.22]
+        },
+        "PointLight": {
+          "color": [1.0, 0.72, 0.28],
+          "intensity_lumens": 1400.0,
+          "radius": 5.0
+        }
+      }
+    }
+  ]
+}
