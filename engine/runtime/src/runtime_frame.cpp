@@ -50,6 +50,17 @@ namespace {
     return t * r * s;
 }
 
+/// Local Transform composed with every ChildOf ancestor's Transform.
+[[nodiscard]] Mat4 make_world_transform_mat(flecs::entity e, const ecs::Transform& tr) {
+    Mat4 m = make_transform_mat(tr);
+    for (flecs::entity p = e.target(flecs::ChildOf); p.is_valid(); p = p.target(flecs::ChildOf)) {
+        if (p.has<ecs::Transform>()) {
+            m = make_transform_mat(p.get<ecs::Transform>()) * m;
+        }
+    }
+    return m;
+}
+
 void apply_material_file(const std::filesystem::path& scene_dir,
                          const std::string& mat_rel_path,
                          render::PbrMaterialData& out_mat) {
@@ -87,7 +98,11 @@ void apply_material_file(const std::filesystem::path& scene_dir,
     }
 }
 
-[[nodiscard]] Result<void> execute_graph_once(rhi::IRhiDevice& device, render::RenderGraph& graph) {
+/// Submits one graph and appends its pass timings: the device only keeps the latest submit's
+/// timings, so a frame made of several graphs must accumulate them per submit.
+[[nodiscard]] Result<void> execute_graph_once(rhi::IRhiDevice& device,
+                                              render::RenderGraph& graph,
+                                              std::vector<rhi::GpuPassTiming>& frame_timings) {
     auto cmd_res = device.create_command_list();
     if (!cmd_res) {
         return std::unexpected(cmd_res.error());
@@ -102,6 +117,8 @@ void apply_material_file(const std::filesystem::path& scene_dir,
         return std::unexpected(r.error());
     }
     device.wait_idle();
+    auto timings = device.last_pass_timings();
+    frame_timings.insert(frame_timings.end(), timings.begin(), timings.end());
     return {};
 }
 
@@ -196,7 +213,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
             return;
         }
         const CachedGpuMesh* cached = *mesh_res;
-        const auto model_arr = mat4_to_array(make_transform_mat(tr));
+        const auto model_arr = mat4_to_array(make_world_transform_mat(e, tr));
         const u64 eid = static_cast<u64>(e.id());
         const auto prev_it = prev_model_matrices.find(eid);
         const auto prev_arr = (prev_it != prev_model_matrices.end()) ? prev_it->second : model_arr;
@@ -277,7 +294,8 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     if (auto r = render_graph.compile(*device, width, height); !r) {
         return std::unexpected(r.error());
     }
-    if (auto r = execute_graph_once(*device, render_graph); !r) {
+    std::vector<rhi::GpuPassTiming> frame_timings;
+    if (auto r = execute_graph_once(*device, render_graph, frame_timings); !r) {
         return std::unexpected(r.error());
     }
 
@@ -300,7 +318,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         if (auto r = meshlet_graph.compile(*device, width, height); !r) {
             return std::unexpected(r.error());
         }
-        if (auto r = execute_graph_once(*device, meshlet_graph); !r) {
+        if (auto r = execute_graph_once(*device, meshlet_graph, frame_timings); !r) {
             return std::unexpected(r.error());
         }
         meshlets_visible = meshlet_pipeline.last_cull_stats().meshlets_visible;
@@ -323,7 +341,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
             if (auto r = particles_graph.compile(*device, width, height); !r) {
                 return std::unexpected(r.error());
             }
-            if (auto r = execute_graph_once(*device, particles_graph); !r) {
+            if (auto r = execute_graph_once(*device, particles_graph, frame_timings); !r) {
                 return std::unexpected(r.error());
             }
             alive_particles = gpu_particles.stats().alive_estimate;
@@ -337,7 +355,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     f64 gpu_ms = 0.0;
     u32 draw_calls = 0;
     last_pass_reports.clear();
-    for (const auto& t : device->last_pass_timings()) {
+    for (const auto& t : frame_timings) {
         gpu_ms += t.gpu_time_ms;
         draw_calls += static_cast<u32>(t.draw_calls);
         last_pass_reports.push_back(ai_bridge::PassTimingReport{

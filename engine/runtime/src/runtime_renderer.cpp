@@ -15,6 +15,9 @@ namespace yr::runtime {
 
 namespace {
 
+/// Capture/profile requests render synchronously on the caller thread; bound the work.
+constexpr u32 kMaxFramesPerCall = 600u;
+
 [[nodiscard]] f32 half_to_float(u16 h) noexcept {
     const u32 sign = (static_cast<u32>(h) & 0x8000u) << 16u;
     const u32 exp = (static_cast<u32>(h) >> 10u) & 0x1Fu;
@@ -62,29 +65,35 @@ namespace {
 
 } // namespace
 
+asset::MeshAsset load_mesh_for_key(const std::filesystem::path& scene_dir, const std::string& key) {
+    if (key.empty() || key == "procedural://uv_sphere") {
+        return asset::create_procedural_uv_sphere(0.55f, 20u, 28u);
+    }
+    if (key == "procedural://cube") {
+        return asset::create_procedural_cube(1.0f);
+    }
+    std::filesystem::path mp = detail::resolve_scene_asset_path(scene_dir, key);
+    if (mp.empty()) {
+        mp = detail::path_from_utf8(key);
+    }
+    auto gltf = asset::load_gltf_scene(detail::path_to_utf8(mp));
+    if (gltf && !gltf->meshes.empty()) {
+        return std::move(gltf->meshes.front());
+    }
+    return asset::create_procedural_uv_sphere(0.55f, 20u, 28u);
+}
+
+asset::MeshAsset EngineRuntime::load_scene_mesh(const std::string& mesh_key) const {
+    return load_mesh_for_key(impl_ ? impl_->active_scene_dir : std::filesystem::path{}, mesh_key);
+}
+
 Result<CachedGpuMesh*> EngineRuntime::Impl::get_or_upload_mesh(const std::string& mesh_key) {
     const std::string key = mesh_key.empty() ? "procedural://uv_sphere" : mesh_key;
     if (auto it = mesh_cache.find(key); it != mesh_cache.end()) {
         return &it->second;
     }
 
-    asset::MeshAsset mesh{};
-    if (key == "procedural://cube") {
-        mesh = asset::create_procedural_cube(1.0f);
-    } else if (key == "procedural://uv_sphere") {
-        mesh = asset::create_procedural_uv_sphere(0.55f, 20u, 28u);
-    } else {
-        std::filesystem::path mp = detail::resolve_scene_asset_path(active_scene_dir, key);
-        if (mp.empty()) {
-            mp = detail::path_from_utf8(key);
-        }
-        auto gltf = asset::load_gltf_scene(detail::path_to_utf8(mp));
-        if (gltf && !gltf->meshes.empty()) {
-            mesh = std::move(gltf->meshes.front());
-        } else {
-            mesh = asset::create_procedural_uv_sphere(0.55f, 20u, 28u);
-        }
-    }
+    asset::MeshAsset mesh = load_mesh_for_key(active_scene_dir, key);
 
     const auto vb_bytes = std::span<const u8>(
         reinterpret_cast<const u8*>(mesh.vertices.data()),
@@ -283,6 +292,32 @@ Result<std::vector<std::string>> EngineRuntime::Impl::capture_aov_internal(
     }
     const u32 target_w = request.width > 0 ? request.width : config.width;
     const u32 target_h = request.height > 0 ? request.height : config.height;
+    constexpr u32 kMaxCaptureExtent = 8192u;
+    if (target_w > kMaxCaptureExtent || target_h > kMaxCaptureExtent) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "AOV capture extent exceeds 8192 pixels per axis.");
+    }
+
+    // Capture resolution is temporary: restore the live render size on every exit path.
+    const u32 live_w = config.width;
+    const u32 live_h = config.height;
+    struct RestoreLiveSize {
+        Impl& self;
+        u32 w;
+        u32 h;
+        ~RestoreLiveSize() {
+            if (self.config.width == w && self.config.height == h) {
+                return;
+            }
+            self.config.width = w;
+            self.config.height = h;
+            if (self.device && self.postfx_initialized) {
+                self.device->wait_idle();
+                (void)self.postfx_pipeline.resize(*self.device, w, h);
+            }
+        }
+    } restore_live_size{*this, live_w, live_h};
+
     if (target_w != config.width || target_h != config.height) {
         config.width = target_w;
         config.height = target_h;
@@ -299,6 +334,9 @@ Result<std::vector<std::string>> EngineRuntime::Impl::capture_aov_internal(
         aovs.push_back("lit");
     }
 
+    if (request.frames > kMaxFramesPerCall) {
+        return make_error(ErrorCode::InvalidArgument, "frames must be <= 600 per call.");
+    }
     const u32 frames_to_render = (std::max)(1u, request.frames);
     for (u32 i = 0; i < frames_to_render; ++i) {
         if (auto r = render_frame_internal(aovs); !r) {
@@ -353,6 +391,9 @@ Result<std::vector<std::string>> EngineRuntime::Impl::capture_aov_internal(
 }
 
 Result<ai_bridge::FrameReport> EngineRuntime::Impl::profile_frame_internal(u32 frames) {
+    if (frames > kMaxFramesPerCall) {
+        return make_error(ErrorCode::InvalidArgument, "frames must be <= 600 per call.");
+    }
     const u32 count = (std::max)(1u, frames);
     RuntimeFrameStats latest{};
     for (u32 i = 0; i < count; ++i) {

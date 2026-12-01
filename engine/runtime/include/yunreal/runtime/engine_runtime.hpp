@@ -2,6 +2,7 @@
 
 #include "yunreal/ai_bridge/frame_report.hpp"
 #include "yunreal/ai_bridge/mcp_server.hpp"
+#include "yunreal/asset/mesh_loader.hpp"
 #include "yunreal/core/result.hpp"
 #include "yunreal/core/types.hpp"
 #include "yunreal/ecs/scene_codec.hpp"
@@ -174,6 +175,10 @@ public:
 
     void set_live_sync_callback(LiveSyncCallback callback);
     [[nodiscard]] const std::filesystem::path& active_scene_path() const noexcept;
+
+    /// CPU-side mesh for a MeshRenderer key (procedural or scene-relative glTF), resolved the
+    /// same way the runtime renderer does. Falls back to a UV sphere when loading fails.
+    [[nodiscard]] asset::MeshAsset load_scene_mesh(const std::string& mesh_key) const;
 
 private:
     struct Impl;

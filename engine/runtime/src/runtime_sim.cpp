@@ -114,12 +114,31 @@ Result<void> EngineRuntime::Impl::reinit_physics_for_scene(const std::array<f32,
     return {};
 }
 
-Result<void> EngineRuntime::Impl::attach_scene_scripts() {
+Result<void> EngineRuntime::Impl::resync_after_scene_rebuild() {
+    prev_model_matrices.clear();
+#ifdef YR_RUNTIME_HAS_PHASE3
+    if (physics_initialized) {
+        if (auto r = physics_world.sync_from_ecs(world); !r) {
+            return std::unexpected(r.error());
+        }
+    }
+    if (audio_initialized) {
+        if (auto r = audio_engine.sync_from_ecs(world); !r) {
+            return std::unexpected(r.error());
+        }
+    }
+#endif
+    return attach_scene_scripts(false);
+}
+
+Result<void> EngineRuntime::Impl::attach_scene_scripts(bool reload_modules) {
 #ifdef YR_RUNTIME_HAS_SCRIPT
     if (!config.enable_scripts || !script_engine) {
         return {};
     }
-    loaded_script_modules.clear();
+    if (reload_modules) {
+        loaded_script_modules.clear();
+    }
 
     struct PendingScript {
         flecs::entity entity;
@@ -161,7 +180,9 @@ Result<void> EngineRuntime::Impl::attach_scene_scripts() {
         }
     }
 
-    if (!pending.empty()) {
+    // A rebuild re-binds existing gameplay rather than starting it: skip onInit so it does not
+    // overwrite the state that was just patched (onUpdate keeps running on the new bindings).
+    if (reload_modules && !pending.empty()) {
         if (auto init_res = script_engine->step_on_init(world); !init_res) {
             return std::unexpected(init_res.error());
         }
@@ -249,19 +270,9 @@ Result<std::string> EngineRuntime::patch_scene_atomic(std::string_view patch_jso
     if (auto r = impl_->scene_mgr.patch_scene_atomic(impl_->world, patch_json); !r) {
         return std::unexpected(r.error());
     }
-
-#ifdef YR_RUNTIME_HAS_PHASE3
-    if (impl_->physics_initialized) {
-        if (auto r = impl_->physics_world.sync_from_ecs(impl_->world); !r) {
-            return std::unexpected(r.error());
-        }
+    if (auto r = impl_->resync_after_scene_rebuild(); !r) {
+        return std::unexpected(r.error());
     }
-    if (impl_->audio_initialized) {
-        if (auto r = impl_->audio_engine.sync_from_ecs(impl_->world); !r) {
-            return std::unexpected(r.error());
-        }
-    }
-#endif
 
     return ecs::save_scene_json(impl_->world);
 }
@@ -349,6 +360,12 @@ Result<void> EngineRuntime::poll_hot_reload() {
     if (!scene_events) {
         return std::unexpected(scene_events.error());
     }
+    // Only successful reloads recreated the user entities; failed staging left them intact.
+    if (std::ranges::any_of(*scene_events, [](const auto& ev) { return ev.succeeded; })) {
+        if (auto r = impl_->resync_after_scene_rebuild(); !r) {
+            return std::unexpected(r.error());
+        }
+    }
 
 #ifdef YR_RUNTIME_HAS_SCRIPT
     if (impl_->script_engine) {
@@ -369,6 +386,11 @@ Result<SimStepResult> EngineRuntime::step_simulation(u32 steps, f32 fixed_dt, u6
     if (!std::isfinite(fixed_dt) || fixed_dt <= 0.0f) {
         return make_error(ErrorCode::InvalidArgument,
                           "fixed_dt must be a finite positive number.");
+    }
+    // Runs synchronously on the caller (editor UI / MCP) thread: bound the work per call.
+    constexpr u32 kMaxStepsPerCall = 10'000u;
+    if (steps > kMaxStepsPerCall) {
+        return make_error(ErrorCode::InvalidArgument, "steps must be <= 10000 per call.");
     }
 
     struct TransformSnapshot {

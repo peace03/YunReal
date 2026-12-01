@@ -101,7 +101,12 @@ struct EngineRuntime::Impl {
     // Helpers implemented in engine_runtime.cpp / runtime_renderer.cpp / runtime_mcp_bridge.cpp
     [[nodiscard]] Result<void> reinit_physics_for_scene(const std::array<f32, 3>& gravity,
                                                         f32 fixed_dt);
-    [[nodiscard]] Result<void> attach_scene_scripts();
+    /// `reload_modules=false` (live patch / hot reload) reuses bundled modules and skips onInit.
+    [[nodiscard]] Result<void> attach_scene_scripts(bool reload_modules = true);
+    /// Re-syncs physics, audio, scripts and motion history after SceneManager recreated
+    /// every user entity (scene.patch, file hot reload). Old script bindings die with the
+    /// old entities, so scripts must be re-attached or gameplay stops.
+    [[nodiscard]] Result<void> resync_after_scene_rebuild();
     void bind_mcp_tools(EngineRuntime& runtime);
 
     [[nodiscard]] Result<void> initialize_gpu();
