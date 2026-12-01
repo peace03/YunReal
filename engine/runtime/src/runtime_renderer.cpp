@@ -7,6 +7,9 @@
 #include <cmath>
 #include <cstring>
 #include <filesystem>
+#include <unordered_map>
+#include <thread>
+#include <future>
 #include <span>
 #include <string>
 #include <system_error>
@@ -105,6 +108,26 @@ asset::MeshAsset EngineRuntime::load_scene_mesh(const std::string& mesh_key) con
     return load_mesh_for_key(impl_ ? impl_->active_scene_dir : std::filesystem::path{}, mesh_key);
 }
 
+namespace {
+
+/// CPU half of a texture load (decode + mip chain): independent per image, so a mesh's textures
+/// are prepared on worker threads while GPU uploads stay on the render thread.
+[[nodiscard]] std::vector<asset::ImageRgba8> decode_texture_mips(const std::filesystem::path& path,
+                                                                 bool srgb) {
+    auto image = asset::load_image_rgba8(detail::path_to_utf8(path));
+    if (!image) {
+        log_warn("Material texture skipped (" + describe(image.error()) + ")");
+        return {};
+    }
+    return asset::generate_mip_chain(*image, srgb);
+}
+
+[[nodiscard]] std::string texture_cache_key(const std::filesystem::path& path, bool srgb) {
+    return detail::path_to_utf8(path.lexically_normal()) + (srgb ? "|srgb" : "|linear");
+}
+
+} // namespace
+
 Result<CachedGpuMesh*> EngineRuntime::Impl::get_or_upload_mesh(const std::string& mesh_key) {
     const std::string key = mesh_key.empty() ? "procedural://uv_sphere" : mesh_key;
     if (auto it = mesh_cache.find(key); it != mesh_cache.end()) {
@@ -114,6 +137,53 @@ Result<CachedGpuMesh*> EngineRuntime::Impl::get_or_upload_mesh(const std::string
     LoadedMesh loaded = load_mesh_with_materials(active_scene_dir, key);
     asset::MeshAsset& mesh = loaded.mesh;
 
+    // Decode every new texture of this mesh in parallel (JPEG decode + mip generation dominate
+    // load time: ~2.2 s serial for Sponza's 69 textures), then upload sequentially below.
+    std::unordered_map<std::string, std::vector<asset::ImageRgba8>> predecoded;
+    {
+        struct Request {
+            std::string key;
+            std::filesystem::path path;
+            bool srgb = false;
+        };
+        std::vector<Request> requests;
+        auto want = [&](const std::string& uri, bool srgb) {
+            if (uri.empty()) return;
+            const auto path = loaded.asset_dir / detail::path_from_utf8(uri);
+            std::string tex_key = texture_cache_key(path, srgb);
+            if (texture_cache.contains(tex_key) ||
+                std::ranges::any_of(requests, [&](const Request& r) { return r.key == tex_key; })) {
+                return;
+            }
+            requests.push_back({std::move(tex_key), path, srgb});
+        };
+        for (const auto& sub : mesh.submeshes) {
+            if (sub.material_index < 0 ||
+                static_cast<usize>(sub.material_index) >= loaded.materials.size()) {
+                continue;
+            }
+            const auto& m = loaded.materials[static_cast<usize>(sub.material_index)];
+            want(m.base_color_texture, true);
+            want(m.normal_texture, false);
+            want(m.metallic_roughness_texture, false);
+            want(m.emissive_texture, true);
+        }
+        // Bounded concurrency: each in-flight image holds its full mip chain (~22 MB at 2K).
+        const usize max_parallel =
+            std::clamp<usize>(std::thread::hardware_concurrency(), 2u, 8u);
+        for (usize first = 0; first < requests.size(); first += max_parallel) {
+            const usize last = std::min(requests.size(), first + max_parallel);
+            std::vector<std::future<std::vector<asset::ImageRgba8>>> jobs;
+            for (usize i = first; i < last; ++i) {
+                jobs.push_back(std::async(std::launch::async, decode_texture_mips,
+                                          requests[i].path, requests[i].srgb));
+            }
+            for (usize i = first; i < last; ++i) {
+                predecoded.emplace(requests[i].key, jobs[i - first].get());
+            }
+        }
+    }
+
     // Resolve each glTF primitive's material (factors + textures) once, at upload time.
     std::vector<CachedMeshPart> parts;
     for (const auto& sub : mesh.submeshes) {
@@ -122,9 +192,15 @@ Result<CachedGpuMesh*> EngineRuntime::Impl::get_or_upload_mesh(const std::string
             static_cast<usize>(sub.material_index) < loaded.materials.size()) {
             const auto& m = loaded.materials[static_cast<usize>(sub.material_index)];
             auto tex = [&](const std::string& uri, bool srgb) {
-                return uri.empty() ? rhi::TextureHandle{}
-                                   : get_or_upload_texture(
-                                         loaded.asset_dir / detail::path_from_utf8(uri), srgb);
+                if (uri.empty()) return rhi::TextureHandle{};
+                const auto path = loaded.asset_dir / detail::path_from_utf8(uri);
+                const auto it = predecoded.find(texture_cache_key(path, srgb));
+                rhi::TextureHandle handle =
+                    get_or_upload_texture(path, srgb, it != predecoded.end() ? &it->second : nullptr);
+                if (it != predecoded.end()) {
+                    it->second = {}; // free the CPU copy as soon as it is on the GPU
+                }
+                return handle;
             };
             part.material.base_color_factor = m.base_color_factor;
             part.material.metallic_factor = m.metallic_factor;
@@ -182,22 +258,26 @@ Result<CachedGpuMesh*> EngineRuntime::Impl::get_or_upload_mesh(const std::string
     return &it->second;
 }
 
-rhi::TextureHandle EngineRuntime::Impl::get_or_upload_texture(const std::filesystem::path& path,
-                                                              bool srgb) {
-    const std::string key =
-        detail::path_to_utf8(path.lexically_normal()) + (srgb ? "|srgb" : "|linear");
+
+rhi::TextureHandle EngineRuntime::Impl::get_or_upload_texture(
+    const std::filesystem::path& path,
+    bool srgb,
+    std::vector<asset::ImageRgba8>* predecoded_mips) {
+    const std::string key = texture_cache_key(path, srgb);
     if (const auto it = texture_cache.find(key); it != texture_cache.end()) {
         return it->second;
     }
     rhi::TextureHandle handle{};
-    auto image = asset::load_image_rgba8(detail::path_to_utf8(path));
-    if (!image) {
-        log_warn("Material texture skipped (" + describe(image.error()) + ")");
-    } else {
-        const auto mips = asset::generate_mip_chain(*image, srgb);
+    std::vector<asset::ImageRgba8> decoded;
+    if (predecoded_mips == nullptr) {
+        decoded = decode_texture_mips(path, srgb);
+        predecoded_mips = &decoded;
+    }
+    const auto& mips = *predecoded_mips;
+    if (!mips.empty()) {
         auto created = device->create_texture({
-            .width = image->width,
-            .height = image->height,
+            .width = mips.front().width,
+            .height = mips.front().height,
             .mip_levels = static_cast<u32>(mips.size()),
             .format = srgb ? rhi::Format::RGBA8_SRGB : rhi::Format::RGBA8_UNORM,
             .debug_name = detail::path_to_utf8(path.filename()),

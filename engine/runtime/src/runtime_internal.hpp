@@ -2,6 +2,7 @@
 
 #include "yunreal/runtime/engine_runtime.hpp"
 
+#include "yunreal/asset/image_io.hpp"
 #include "yunreal/asset/mesh_loader.hpp"
 #include "yunreal/render/pbr_passes.hpp"
 #include "yunreal/render/postfx_passes.hpp"
@@ -135,8 +136,10 @@ struct EngineRuntime::Impl {
     void clear_mesh_cache();
     [[nodiscard]] Result<CachedGpuMesh*> get_or_upload_mesh(const std::string& mesh_key);
     /// Invalid handle when the image cannot be loaded (the PBR pass then uses its fallback).
-    [[nodiscard]] rhi::TextureHandle get_or_upload_texture(const std::filesystem::path& path,
-                                                           bool srgb);
+    [[nodiscard]] rhi::TextureHandle get_or_upload_texture(
+        const std::filesystem::path& path,
+        bool srgb,
+        std::vector<asset::ImageRgba8>* predecoded_mips = nullptr);
     /// `exact_timings`: block until this frame's GPU work finishes so its pass timings are
     /// reported (profile/capture). Otherwise timings lag one frame and the GPU overlaps the CPU.
     [[nodiscard]] Result<RuntimeFrameStats> render_frame_internal(
