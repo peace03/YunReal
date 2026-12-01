@@ -188,14 +188,33 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         render::PbrMaterialData mat{};
         apply_material_file(active_scene_dir, mr.material, mat);
 
-        draws.push_back(render::PbrDrawItem{
-            .model_matrix = model_arr,
-            .prev_model_matrix = prev_arr,
-            .vertex_buffer = cached->vb,
-            .index_buffer = cached->ib,
-            .index_count = static_cast<u32>(cached->cpu_mesh.indices.size()),
-            .material = mat,
-        });
+        if (cached->parts.empty()) {
+            draws.push_back(render::PbrDrawItem{
+                .model_matrix = model_arr,
+                .prev_model_matrix = prev_arr,
+                .vertex_buffer = cached->vb,
+                .index_buffer = cached->ib,
+                .index_count = static_cast<u32>(cached->cpu_mesh.indices.size()),
+                .material = mat,
+            });
+        }
+        // glTF primitives: one draw each with its own material. A .yun.mat.json on the
+        // MeshRenderer still overrides the factors it specifies.
+        for (const auto& part : cached->parts) {
+            render::PbrMaterialData part_mat = part.material;
+            if (!mr.material.empty()) {
+                apply_material_file(active_scene_dir, mr.material, part_mat);
+            }
+            draws.push_back(render::PbrDrawItem{
+                .model_matrix = model_arr,
+                .prev_model_matrix = prev_arr,
+                .vertex_buffer = cached->vb,
+                .index_buffer = cached->ib,
+                .index_count = part.index_count,
+                .first_index = part.first_index,
+                .material = part_mat,
+            });
+        }
 #ifdef YR_RUNTIME_HAS_PHASE3
         if (rt_gi_initialized) {
             rt_draws.push_back(render::RtDrawItem{

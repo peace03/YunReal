@@ -36,7 +36,7 @@ cbuffer GbufferDrawConstants {
     float4x4 normal_matrix;
     float4 base_color_factor;
     float4 pbr_factors;     // x: metallic, y: roughness, z: use_normal_map, w: use_emissive_map
-    float4 emissive_factor; // rgb: emissive color, w: unused
+    float4 emissive_factor; // rgb: emissive color, w: alpha cutoff (0 = opaque)
 };
 
 [[vk::binding(2, 0)]]
@@ -83,6 +83,9 @@ GbufferFragmentOutput fs_main(GbufferVertexOutput input) {
     GbufferFragmentOutput output;
 
     float4 albedo_sample = g_albedo_tex.Sample(g_material_sampler, input.uv0);
+    if (emissive_factor.w > 0.0f && albedo_sample.a * base_color_factor.a < emissive_factor.w) {
+        discard; // glTF alphaMode MASK (foliage, chains)
+    }
     float3 base_color = saturate(base_color_factor.rgb * albedo_sample.rgb);
 
     float4 mr_sample = g_metallic_roughness_tex.Sample(g_material_sampler, input.uv0);

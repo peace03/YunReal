@@ -32,10 +32,19 @@
 
 namespace yr::runtime {
 
+/// One drawable range of a cached mesh (a glTF primitive) with its resolved material.
+struct CachedMeshPart {
+    u32 first_index = 0;
+    u32 index_count = 0;
+    render::PbrMaterialData material{};
+};
+
 struct CachedGpuMesh {
     asset::MeshAsset cpu_mesh;
     rhi::BufferHandle vb{};
     rhi::BufferHandle ib{};
+    /// Empty for meshes without glTF materials: drawn as one range with the default material.
+    std::vector<CachedMeshPart> parts;
 };
 
 struct EngineRuntime::Impl {
@@ -87,6 +96,8 @@ struct EngineRuntime::Impl {
 #endif
 
     std::unordered_map<std::string, CachedGpuMesh> mesh_cache;
+    /// Material textures by "<path>|srgb" / "<path>|linear"; uploaded once with a full mip chain.
+    std::unordered_map<std::string, rhi::TextureHandle> texture_cache;
     std::unordered_map<u64, std::array<f32, 16>> prev_model_matrices;
     std::array<f32, 16> prev_view_proj{
         1.0f, 0.0f, 0.0f, 0.0f,
@@ -123,6 +134,9 @@ struct EngineRuntime::Impl {
     void shutdown_gpu();
     void clear_mesh_cache();
     [[nodiscard]] Result<CachedGpuMesh*> get_or_upload_mesh(const std::string& mesh_key);
+    /// Invalid handle when the image cannot be loaded (the PBR pass then uses its fallback).
+    [[nodiscard]] rhi::TextureHandle get_or_upload_texture(const std::filesystem::path& path,
+                                                           bool srgb);
     /// `exact_timings`: block until this frame's GPU work finishes so its pass timings are
     /// reported (profile/capture). Otherwise timings lag one frame and the GPU overlaps the CPU.
     [[nodiscard]] Result<RuntimeFrameStats> render_frame_internal(

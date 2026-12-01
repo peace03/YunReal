@@ -73,7 +73,7 @@ Result<void> PbrPipeline::render_shadow_cascades(rhi::IRhiDevice& device,
                 cmd_list.set_uniform_buffer(0, 0, slice_res->buffer, slice_res->offset_bytes, slice_res->size_bytes);
                 cmd_list.set_vertex_buffer(0, draw.vertex_buffer, 0);
                 cmd_list.set_index_buffer(draw.index_buffer, 0, true);
-                cmd_list.draw_indexed({.index_count = draw.index_count});
+                cmd_list.draw_indexed({.index_count = draw.index_count, .first_index = draw.first_index});
             }
         }
 
@@ -161,7 +161,7 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
                 draw.material.emissive_factor[0],
                 draw.material.emissive_factor[1],
                 draw.material.emissive_factor[2],
-                0.0f,
+                draw.material.alpha_cutoff,
             },
         };
         auto draw_slice = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(draw_const));
@@ -177,7 +177,7 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
         cmd_list.set_texture(0, 5, has_emissive ? draw.material.emissive_tex : impl_->fallback_black_tex);
         cmd_list.set_vertex_buffer(0, draw.vertex_buffer, 0);
         cmd_list.set_index_buffer(draw.index_buffer, 0, true);
-        cmd_list.draw_indexed({.index_count = draw.index_count});
+        cmd_list.draw_indexed({.index_count = draw.index_count, .first_index = draw.first_index});
     }
 
     cmd_list.end_render_pass();

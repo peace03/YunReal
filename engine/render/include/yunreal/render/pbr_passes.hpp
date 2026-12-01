@@ -71,6 +71,8 @@ struct PbrMaterialData {
     rhi::TextureHandle normal_tex{};
     rhi::TextureHandle metallic_roughness_tex{};
     rhi::TextureHandle emissive_tex{};
+    /// > 0: alpha-tested (glTF MASK); fragments with albedo alpha below it are discarded.
+    f32 alpha_cutoff = 0.0f;
 };
 
 struct PbrDrawItem {
@@ -89,6 +91,7 @@ struct PbrDrawItem {
     rhi::BufferHandle vertex_buffer{};
     rhi::BufferHandle index_buffer{};
     u32 index_count = 0;
+    u32 first_index = 0; // sub-range of a shared index buffer (one glTF primitive)
     PbrMaterialData material;
 };
 

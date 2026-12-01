@@ -98,7 +98,7 @@ Result<void> PbrPipeline::Impl::init_samplers_and_fallbacks(rhi::IRhiDevice& dev
         .address_u = rhi::AddressMode::Repeat,
         .address_v = rhi::AddressMode::Repeat,
         .address_w = rhi::AddressMode::Repeat,
-        .max_anisotropy = 1.0f,
+        .max_anisotropy = 8.0f,
         .debug_name = "pbr_linear_repeat_sampler",
     });
     auto s_lin_clamp = device.create_sampler({
