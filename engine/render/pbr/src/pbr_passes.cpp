@@ -199,8 +199,11 @@ Result<void> PbrPipeline::render_gtao(rhi::IRhiDevice& device,
                           "render_gtao requires valid depth, normal, and output AO textures.");
     }
 
-    const u32 width = (std::max)(camera.width, 1u);
-    const u32 height = (std::max)(camera.height, 1u);
+    // Run at the AO target's resolution (half-res in the default graph): the shader reads
+    // full-res depth/normal through UVs, so only the output grid shrinks.
+    const UVec2 ao_extent = device.texture_extent(out_ao_tex);
+    const u32 width = (std::max)(ao_extent.x != 0u ? ao_extent.x : camera.width, 1u);
+    const u32 height = (std::max)(ao_extent.y != 0u ? ao_extent.y : camera.height, 1u);
 
     pbr_detail::GtaoConstantsGpu gtao_const{
         .inv_view_proj = camera.inv_view_proj,

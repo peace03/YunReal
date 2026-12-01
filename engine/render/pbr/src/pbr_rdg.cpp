@@ -79,6 +79,7 @@ Result<void> PbrPipeline::register_with_rdg(RenderGraph& graph,
         RdgResourceDesc{.name = "gtao",
                         .kind = RdgResourceKind::Texture2D,
                         .format = "R16_FLOAT",
+                        .scale = 0.5f, // half-res AO, depth-aware upsample in deferred lighting
                         .uav = true},
         RdgResourceDesc{.name = "hdr_lit",
                         .kind = RdgResourceKind::Texture2D,

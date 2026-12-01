@@ -146,6 +146,10 @@ public:
     [[nodiscard]] Result<TextureHandle> begin_swapchain_frame() override;
     [[nodiscard]] Result<void> present_swapchain() override;
     [[nodiscard]] Format swapchain_format() const noexcept override;
+    [[nodiscard]] UVec2 texture_extent(TextureHandle handle) const noexcept override {
+        const auto* t = textures_.get(handle);
+        return t ? UVec2(t->desc.width, t->desc.height) : UVec2(0u);
+    }
 
     [[nodiscard]] Result<std::vector<u8>> readback_texture(TextureHandle handle) override;
 

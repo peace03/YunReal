@@ -82,6 +82,11 @@ public:
         return Format::Unknown;
     }
 
+    /// Width/height of mip 0 ({0, 0} for an invalid handle).
+    [[nodiscard]] virtual UVec2 texture_extent(TextureHandle /*handle*/) const noexcept {
+        return UVec2(0u);
+    }
+
     /// Reads back an RGBA8/RGBA16F texture to CPU memory for headless AOV capture.
     [[nodiscard]] virtual Result<std::vector<u8>> readback_texture(TextureHandle handle) = 0;
 

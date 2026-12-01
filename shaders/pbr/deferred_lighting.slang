@@ -71,6 +71,41 @@ SamplerState g_point_clamp_sampler;
 [[vk::binding(14, 0)]]
 SamplerComparisonState g_shadow_cmp_sampler;
 
+float linear_view_depth(float d) {
+    float n = camera_pos_near.w;
+    float f = sun_dir_far.w;
+    return n * f / max(f - d * (f - n), 1e-6f);
+}
+
+// GTAO may run at a lower resolution. Plain bilinear upsampling bleeds AO across depth edges
+// (dark halos around silhouettes), so weight the 4 nearest AO texels by bilinear weight times
+// depth similarity to this pixel. At equal resolution this reduces to the texel itself.
+float sample_gtao_bilateral(float2 uv, float center_depth) {
+    uint ao_w;
+    uint ao_h;
+    g_gtao_tex.GetDimensions(ao_w, ao_h);
+    float2 ao_size = float2(float(ao_w), float(ao_h));
+    float2 pos = uv * ao_size - 0.5f;
+    float2 base = floor(pos);
+    float2 f = pos - base;
+    float center_z = linear_view_depth(center_depth);
+
+    float sum = 0.0f;
+    float weight_sum = 0.0f;
+    for (uint i = 0; i < 4u; ++i) {
+        float2 o = float2(float(i & 1u), float(i >> 1u));
+        float2 tc = (clamp(base + o, float2(0.0f, 0.0f), ao_size - 1.0f) + 0.5f) / ao_size;
+        float ao = g_gtao_tex.SampleLevel(g_point_clamp_sampler, tc, 0.0f).r;
+        float z = linear_view_depth(g_depth_tex.SampleLevel(g_point_clamp_sampler, tc, 0.0f));
+        float bilinear = (o.x > 0.5f ? f.x : 1.0f - f.x) * (o.y > 0.5f ? f.y : 1.0f - f.y);
+        float similarity = saturate(1.0f - abs(z - center_z) / max(0.05f * center_z, 1e-4f));
+        float w = bilinear * (similarity + 1e-3f);
+        sum += ao * w;
+        weight_sum += w;
+    }
+    return weight_sum > 0.0f ? sum / weight_sum : 1.0f;
+}
+
 float3 fresnel_schlick_roughness(float cos_theta, float3 F0, float roughness) {
     float3 max_f = max(float3(1.0f - roughness, 1.0f - roughness, 1.0f - roughness), F0);
     return F0 + (max_f - F0) * pow(clamp(1.0f - cos_theta, 0.0f, 1.0f), 5.0f);
@@ -194,7 +229,7 @@ float4 fs_main(FullscreenOutput input) : SV_Target0 {
     // 3. Ambient occlusion (GTAO)
     float ao = 1.0f;
     if ((flags & 2u) != 0u) {
-        ao = clamp(g_gtao_tex.SampleLevel(g_linear_clamp_sampler, uv, 0.0f).r, 0.0f, 1.0f);
+        ao = clamp(sample_gtao_bilateral(uv, depth), 0.0f, 1.0f);
     }
 
     // 4. Image-Based Lighting (Split-Sum Diffuse + Specular)

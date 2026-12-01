@@ -63,7 +63,7 @@
       "name": "gtao",
       "kind": "texture_2d",
       "format": "R16_FLOAT",
-      "scale": 1.0,
+      "scale": 0.5,
       "transient": true,
       "render_target": false,
       "uav": true
