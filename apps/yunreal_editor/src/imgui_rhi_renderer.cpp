@@ -97,7 +97,7 @@ Result<void> ImGuiRhiRenderer::initialize(rhi::IRhiDevice& device,
     auto vs_res = device.create_shader({
         .stage = rhi::ShaderStage::Vertex,
         .spirv = std::move(vs_comp->bytecode),
-        .entry_point = "vs_main",
+        .entry_point = "main",
         .debug_name = "imgui_vs",
     });
     if (!vs_res) {
@@ -109,7 +109,7 @@ Result<void> ImGuiRhiRenderer::initialize(rhi::IRhiDevice& device,
     auto fs_res = device.create_shader({
         .stage = rhi::ShaderStage::Fragment,
         .spirv = std::move(fs_comp->bytecode),
-        .entry_point = "fs_main",
+        .entry_point = "main",
         .debug_name = "imgui_fs",
     });
     if (!fs_res) {

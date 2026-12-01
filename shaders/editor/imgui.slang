@@ -35,12 +35,12 @@ ImGuiVertexOutput vs_main(ImGuiVertexInput input) {
 
 [shader("fragment")]
 float4 fs_main(ImGuiVertexOutput input) : SV_Target0 {
+    float4 tex_color = g_ui_texture.Sample(g_ui_sampler, input.uv);
     if (input.position.x < clip_rect.x || input.position.y < clip_rect.y ||
         input.position.x > clip_rect.z || input.position.y > clip_rect.w) {
-        discard;
+        return float4(0.0f, 0.0f, 0.0f, 0.0f);
     }
 
-    float4 tex_color = g_ui_texture.Sample(g_ui_sampler, input.uv);
     if (texture_mode == 1u) {
         float d = saturate(1.0f - tex_color.r);
         tex_color = float4(d, d, d, 1.0f);
