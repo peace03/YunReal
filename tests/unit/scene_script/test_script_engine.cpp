@@ -1,0 +1,363 @@
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+
+#include "yunreal/ecs/components.hpp"
+#include "yunreal/ecs/world.hpp"
+#include "yunreal/script/script_engine.hpp"
+
+#include <chrono>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <string>
+#include <string_view>
+
+namespace {
+
+struct TempDirGuard {
+    std::filesystem::path dir;
+    explicit TempDirGuard(std::string_view suffix) {
+        const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+        dir = std::filesystem::temp_directory_path() /
+              ("yr_script_test_" + std::string(suffix) + "_" + std::to_string(stamp));
+        std::filesystem::create_directories(dir);
+    }
+    ~TempDirGuard() {
+        std::error_code ec;
+        std::filesystem::remove_all(dir, ec);
+    }
+};
+
+void write_ts_file(const std::filesystem::path& path,
+                   std::string_view content,
+                   bool bump_mtime = false) {
+    std::filesystem::create_directories(path.parent_path());
+    std::error_code ec;
+    const bool existed = std::filesystem::exists(path, ec);
+    const auto old_time = existed ? std::filesystem::last_write_time(path, ec)
+                                  : std::filesystem::file_time_type{};
+    {
+        std::ofstream out(path, std::ios::out | std::ios::trunc | std::ios::binary);
+        REQUIRE(out.is_open());
+        out.write(content.data(), static_cast<std::streamsize>(content.size()));
+        REQUIRE(out.good());
+    }
+    if (bump_mtime && existed) {
+        std::filesystem::last_write_time(path, old_time + std::chrono::seconds(2), ec);
+    }
+}
+
+std::filesystem::path find_sdk_ts_dir() {
+    std::filesystem::path dir = std::filesystem::current_path();
+    std::error_code ec;
+    for (int depth = 0; depth < 12 && !dir.empty(); ++depth) {
+        const auto candidate = dir / "sdk" / "ts";
+        if (std::filesystem::is_regular_file(candidate / "node_modules" / ".bin" / "tsc.cmd", ec) &&
+            !ec) {
+            return candidate;
+        }
+        const auto parent = dir.parent_path();
+        if (parent == dir) {
+            break;
+        }
+        dir = parent;
+    }
+    return {};
+}
+
+} // namespace
+
+TEST_CASE("QuickJS script engine generates valid SDK .d.ts verified by tsc --noEmit",
+          "[script][dts]") {
+    TempDirGuard tmp("dts_gen");
+    const auto sdk_dir = find_sdk_ts_dir();
+    REQUIRE(!sdk_dir.empty());
+
+    auto engine_res = yr::script::create_quickjs_script_engine(yr::script::ScriptEngineDesc{
+        .ts_sdk_dir = sdk_dir,
+    });
+    REQUIRE(engine_res.has_value());
+    auto& engine = *engine_res;
+
+    const auto dts_path = tmp.dir / "yunreal.d.ts";
+    REQUIRE(engine->generate_sdk_dts(dts_path).has_value());
+
+    std::ifstream in(dts_path, std::ios::in | std::ios::binary);
+    REQUIRE(in.is_open());
+    const std::string content((std::istreambuf_iterator<char>(in)),
+                              std::istreambuf_iterator<char>());
+
+    REQUIRE(content.find("export type Vec3") != std::string::npos);
+    REQUIRE(content.find("export interface Transform") != std::string::npos);
+    REQUIRE(content.find("export interface Camera") != std::string::npos);
+    REQUIRE(content.find("export interface MeshRenderer") != std::string::npos);
+    REQUIRE(content.find("export interface DirectionalLight") != std::string::npos);
+    REQUIRE(content.find("export interface PointLight") != std::string::npos);
+    REQUIRE(content.find("export interface ScriptComponent") != std::string::npos);
+    REQUIRE(content.find("export interface SkyAtmosphere") != std::string::npos);
+    REQUIRE(content.find("export interface PostProcessVolume") != std::string::npos);
+    REQUIRE(content.find("export interface ScriptContext") != std::string::npos);
+    REQUIRE(content.find("onInit") != std::string::npos);
+    REQUIRE(content.find("onFixedUpdate") != std::string::npos);
+    REQUIRE(content.find("onUpdate") != std::string::npos);
+    REQUIRE(content.find("onDestroy") != std::string::npos);
+
+    // Write a consumer TypeScript file & tsconfig and verify with tsc --noEmit
+    write_ts_file(tmp.dir / "check_script.ts", R"(
+import type { ScriptContext, Transform, SkyAtmosphere, PostProcessVolume } from "./yunreal";
+
+interface MoveProps {
+    speed: number;
+}
+
+export function onInit(ctx: ScriptContext<MoveProps>): void {
+    const tr: Transform = ctx.getTransform();
+    tr.position[1] = 1.0;
+    ctx.setTransform(tr);
+    ctx.log("initialized " + String(ctx.entityId));
+}
+
+export function onUpdate(ctx: ScriptContext<MoveProps>, dt: number): void {
+    const tr = ctx.getTransform();
+    tr.position[0] += ctx.props.speed * dt;
+    ctx.setTransform(tr);
+    const _skyCheck: SkyAtmosphere | null = null;
+    const _ppCheck: PostProcessVolume | null = null;
+    void _skyCheck;
+    void _ppCheck;
+}
+)");
+
+    write_ts_file(tmp.dir / "tsconfig.json", R"({
+        "compilerOptions": {
+            "target": "ES2023",
+            "module": "ESNext",
+            "moduleResolution": "bundler",
+            "strict": true,
+            "noEmit": true,
+            "skipLibCheck": true
+        },
+        "include": ["./*.ts", "./*.d.ts"]
+    })");
+
+    const auto tsc_cmd = sdk_dir / "node_modules" / ".bin" / "tsc.cmd";
+    const std::string cmd = "cmd /c \"\"" + tsc_cmd.string() + "\" -p \"" +
+                            (tmp.dir / "tsconfig.json").string() + "\" --noEmit\"";
+    REQUIRE(std::system(cmd.c_str()) == 0);
+}
+
+TEST_CASE("QuickJS script engine executes TypeScript lifecycle and mutates ECS Transform",
+          "[script][ecs]") {
+    TempDirGuard tmp("ecs_lifecycle");
+    const auto sdk_dir = find_sdk_ts_dir();
+    REQUIRE(!sdk_dir.empty());
+
+    auto engine_res = yr::script::create_quickjs_script_engine(yr::script::ScriptEngineDesc{
+        .ts_sdk_dir = sdk_dir,
+    });
+    REQUIRE(engine_res.has_value());
+    auto& engine = *engine_res;
+
+    const auto script_path = tmp.dir / "mover.ts";
+    write_ts_file(script_path, R"(
+interface MoverProps {
+    initY: number;
+    speedX: number;
+    fixedStepZ: number;
+}
+
+export function onInit(ctx: any): void {
+    const tr = ctx.getTransform();
+    tr.position[1] = ctx.props.initY;
+    ctx.setTransform(tr);
+    ctx.log("mover initialized");
+}
+
+export function onFixedUpdate(ctx: any, fixedDt: number): void {
+    const tr = ctx.getTransform();
+    tr.position[2] += ctx.props.fixedStepZ * fixedDt;
+    ctx.setTransform(tr);
+}
+
+export function onUpdate(ctx: any, dt: number): void {
+    const tr = ctx.getTransform();
+    tr.position[0] += ctx.props.speedX * dt;
+    ctx.setTransform(tr);
+}
+
+export function onDestroy(ctx: any): void {
+    const tr = ctx.getTransform();
+    tr.scale = [2.0, 2.0, 2.0];
+    ctx.setTransform(tr);
+}
+)");
+
+    yr::ecs::World world;
+    flecs::entity orb = world.create_entity("orb_actor");
+    orb.set<yr::ecs::Transform>(yr::ecs::Transform{.position = {0.0f, 0.0f, 0.0f}});
+
+    auto load_res = engine->bundle_and_load_module(script_path, world);
+    REQUIRE(load_res.has_value());
+
+    auto attach_res = engine->attach_entity_script(
+        world, orb, script_path, R"({"initY": 2.5, "speedX": 4.0, "fixedStepZ": 6.0})");
+    REQUIRE(attach_res.has_value());
+    REQUIRE(orb.has<yr::ecs::ScriptComponent>());
+
+    REQUIRE(engine->step_on_init(world).has_value());
+    REQUIRE(orb.get<yr::ecs::Transform>().position[1] == Catch::Approx(2.5f));
+
+    // Calling step_on_init again should not re-run init for already initialized entity
+    orb.set<yr::ecs::Transform>(yr::ecs::Transform{.position = {0.0f, 9.0f, 0.0f}});
+    REQUIRE(engine->step_on_init(world).has_value());
+    REQUIRE(orb.get<yr::ecs::Transform>().position[1] == Catch::Approx(9.0f));
+
+    REQUIRE(engine->step_fixed_update(world, 0.5f).has_value());
+    REQUIRE(orb.get<yr::ecs::Transform>().position[2] == Catch::Approx(3.0f));
+
+    REQUIRE(engine->step_update(world, 0.25f).has_value());
+    REQUIRE(orb.get<yr::ecs::Transform>().position[0] == Catch::Approx(1.0f));
+
+    REQUIRE(engine->detach_entity_script(world, orb).has_value());
+    REQUIRE(!orb.has<yr::ecs::ScriptComponent>());
+    REQUIRE(orb.get<yr::ecs::Transform>().scale[0] == Catch::Approx(2.0f));
+}
+
+TEST_CASE("QuickJS script engine isolates TypeScript compile errors and JS runtime exceptions",
+          "[script][errors]") {
+    TempDirGuard tmp("error_isolation");
+    const auto sdk_dir = find_sdk_ts_dir();
+    REQUIRE(!sdk_dir.empty());
+
+    auto engine_res = yr::script::create_quickjs_script_engine(yr::script::ScriptEngineDesc{
+        .ts_sdk_dir = sdk_dir,
+    });
+    REQUIRE(engine_res.has_value());
+    auto& engine = *engine_res;
+
+    yr::ecs::World world;
+
+    // 1. TypeScript syntax error
+    const auto bad_syntax = tmp.dir / "syntax_error.ts";
+    write_ts_file(bad_syntax, R"(
+export function onUpdate(ctx: any, dt: number) {
+    const broken === 123;
+}
+)");
+    auto syntax_res = engine->bundle_and_load_module(bad_syntax, world);
+    REQUIRE(!syntax_res.has_value());
+    REQUIRE(syntax_res.error().code == yr::ErrorCode::CompilationError);
+
+    auto compile_diags = engine->poll_diagnostics();
+    REQUIRE(!compile_diags.empty());
+    REQUIRE(compile_diags.front().is_error);
+    REQUIRE(!compile_diags.front().message.empty());
+    REQUIRE(compile_diags.front().line > 0u);
+
+    // 2. Runtime JS exception isolated without crashing, healthy sibling still updates
+    const auto throwing_ts = tmp.dir / "throwing.ts";
+    write_ts_file(throwing_ts, R"(
+export function onUpdate(ctx: any, dt: number): void {
+    throw new Error("boom from script runtime");
+}
+)");
+    const auto healthy_ts = tmp.dir / "healthy.ts";
+    write_ts_file(healthy_ts, R"(
+export function onUpdate(ctx: any, dt: number): void {
+    const tr = ctx.getTransform();
+    tr.position[0] += dt * 5.0;
+    ctx.setTransform(tr);
+}
+)");
+
+    flecs::entity bad_ent = world.create_entity("bad_actor");
+    flecs::entity good_ent = world.create_entity("good_actor");
+    good_ent.set<yr::ecs::Transform>(yr::ecs::Transform{.position = {0.0f, 0.0f, 0.0f}});
+
+    REQUIRE(engine->attach_entity_script(world, bad_ent, throwing_ts).has_value());
+    REQUIRE(engine->attach_entity_script(world, good_ent, healthy_ts).has_value());
+
+    auto step_res = engine->step_update(world, 1.0f);
+    REQUIRE(!step_res.has_value());
+
+    // Healthy entity still executed despite sibling throwing
+    REQUIRE(good_ent.get<yr::ecs::Transform>().position[0] == Catch::Approx(5.0f));
+
+    auto runtime_diags = engine->poll_diagnostics();
+    REQUIRE(!runtime_diags.empty());
+    REQUIRE(runtime_diags.front().is_error);
+    REQUIRE(runtime_diags.front().message.find("boom from script runtime") != std::string::npos);
+
+    // Subsequent poll is drained
+    REQUIRE(engine->poll_diagnostics().empty());
+}
+
+TEST_CASE("QuickJS script engine warm hot-reload applies changes in under 30ms",
+          "[script][hotreload]") {
+    TempDirGuard tmp("hot_reload");
+    const auto sdk_dir = find_sdk_ts_dir();
+    REQUIRE(!sdk_dir.empty());
+
+    auto engine_res = yr::script::create_quickjs_script_engine(yr::script::ScriptEngineDesc{
+        .ts_sdk_dir = sdk_dir,
+        .enable_hot_reload = true,
+    });
+    REQUIRE(engine_res.has_value());
+    auto& engine = *engine_res;
+
+    const auto spin_ts = tmp.dir / "spin.ts";
+    write_ts_file(spin_ts, R"(
+export function onUpdate(ctx: any, dt: number): void {
+    const tr = ctx.getTransform();
+    tr.position[0] += dt * 1.0;
+    ctx.setTransform(tr);
+}
+)");
+
+    yr::ecs::World world;
+    flecs::entity spinner = world.create_entity("spinner");
+    spinner.set<yr::ecs::Transform>(yr::ecs::Transform{.position = {0.0f, 0.0f, 0.0f}});
+
+    // Initial cold load warms up the persistent esbuild daemon
+    auto init_load = engine->bundle_and_load_module(spin_ts, world);
+    REQUIRE(init_load.has_value());
+    REQUIRE(engine->attach_entity_script(world, spinner, spin_ts).has_value());
+
+    REQUIRE(engine->step_update(world, 1.0f).has_value());
+    REQUIRE(spinner.get<yr::ecs::Transform>().position[0] == Catch::Approx(1.0f));
+
+    // Edit script on disk and hot-reload (warm path)
+    write_ts_file(spin_ts, R"(
+export function onUpdate(ctx: any, dt: number): void {
+    const tr = ctx.getTransform();
+    tr.position[0] += dt * 10.0;
+    ctx.setTransform(tr);
+}
+)",
+                  true);
+
+    auto reloads = engine->hot_reload_if_changed(world);
+    REQUIRE(reloads.has_value());
+    REQUIRE(reloads->size() == 1u);
+    const auto& r = (*reloads)[0];
+    std::cout << "[yr_script] Warm hot-reload latency: bundle_ms=" << r.bundle_ms
+              << " eval_ms=" << r.eval_ms << " total_ms=" << r.total_ms << "\n";
+    REQUIRE(r.diagnostics.empty());
+    REQUIRE(r.total_ms < 30.0);
+
+    // New behavior immediately active
+    REQUIRE(engine->step_update(world, 1.0f).has_value());
+    REQUIRE(spinner.get<yr::ecs::Transform>().position[0] == Catch::Approx(11.0f));
+
+    // Broken edit during hot-reload preserves previous working v2 behavior
+    write_ts_file(spin_ts, "export function onUpdate( { broken syntax", true);
+    auto failed_reloads = engine->hot_reload_if_changed(world);
+    REQUIRE(failed_reloads.has_value());
+    REQUIRE(failed_reloads->size() == 1u);
+    REQUIRE(!(*failed_reloads)[0].diagnostics.empty());
+    REQUIRE(!engine->poll_diagnostics().empty());
+
+    REQUIRE(engine->step_update(world, 1.0f).has_value());
+    REQUIRE(spinner.get<yr::ecs::Transform>().position[0] == Catch::Approx(21.0f));
+}
