@@ -31,3 +31,17 @@
 - **Tier 1 (Phase 1)**: Headless/Windowed PBR G-Buffer/Forward+, glTF 2.0 Metallic-Roughness, Directional + Point Lights, Multi-AOV export, Timestamp Profiler.
 - **Tier 2 (Phase 2)**: Full Deferred PBR + Image-Based Lighting (Prefiltered Env/Irradiance/BRDF LUT), Cascaded Shadow Maps (CSM + PCSS), Ground-Truth Ambient Occlusion (GTAO), Procedural Sky & Aerial Perspective, Froxel Volumetric Fog, Temporal Anti-Aliasing (TAA), Bloom, AgX Filmic Tonemapping.
 - **Tier 3 (Phase 3)**: `meshoptimizer` Meshlets + Two-Pass GPU Hi-Z Occlusion Culling + `VK_EXT_mesh_shader` (`dispatchMesh`), plus `VK_KHR_ray_query` Hardware Ray-Traced Shadows, Reflections, and Hybrid Diffuse GI.
+
+## 5. 프레임 파이프라이닝과 리소스 수명 (Phase 4 이후)
+- **비동기 제출**: `IRhiDevice::submit()`은 자기 제출만(타임라인 세마포어) 기다리는 동기 계약을 유지하고, 렌더링 경로는 `submit_async()`로 기다리지 않고 제출합니다. 런타임은 프레임 끝에서 직전 프레임만 기다려 최대 2프레임을 겹칩니다. 패스 타이밍은 제출 완료 후 해석되며(`take_pass_timings`), 일반 프레임은 1프레임 지연, `profile_frame`/`capture_aov`는 현재 프레임을 정확히 보고합니다.
+- **`completed_submission_count` 규약**: 사용자 제출·`wait_idle` 시점에만 갱신됩니다. 한 커맨드 리스트를 기록하는 도중 값이 바뀌면 PBR/PostFX 상수 버퍼 링이 아직 제출 전인 리스트가 읽을 페이지를 덮어써 디바이스 로스트가 납니다.
+- **업로드 배칭**: `upload_buffer`/`upload_texture`는 하나의 대기 리스트에 기록되고 다음 `submit`/`submit_async`/`readback`/`wait_idle` 직전에 한 번에 제출됩니다. 바인딩 세트는 (desc, layout) 키로 캐시됩니다. 드로우 103개짜리 씬에서 렌더 CPU 17.8ms → 1.75ms.
+- **RDG 텍스처 풀**: `compile()`은 이전 컴파일의 물리 텍스처를 파괴하지 않고 키(형식·크기·용도)별 풀로 돌려보내 재사용합니다. 3회 컴파일 동안 안 쓰인 항목은 해제하고, 기준 해상도가 바뀌면 풀을 비웁니다(`RdgCompiledStats::pooled_reuses`).
+- **GTAO**: `gtao` 텍스처는 절반 해상도이며 디퍼드 라이팅이 깊이 인지 업샘플로 합성합니다.
+- **GPU 타이밍 측정 주의**: GPU는 유휴 시 클럭이 내려가 쉬던 상태의 첫 프레임이 2~3배 느리게 나옵니다(4K Sponza 18~21ms vs 정상 7.3ms). `profile_frame`은 측정 전에 파이프라인 프레임으로 GPU를 데웁니다.
+
+## 6. glTF 임포트
+- 프리미티브마다 인덱스 범위·재질을 보관(`MeshAsset::submeshes`)하고 런타임은 프리미티브별로 드로우합니다. 텍스처(albedo/emissive sRGB, normal/MR 선형)는 전체 밉 체인으로 올리며, 디코딩은 워커 스레드에서 병렬로 합니다.
+- `alphaMode: MASK`는 G-Buffer와 CSM 그림자 모두에서 알파 테스트됩니다.
+- 기본 씬의 노드 변환은 노드 하나만 쓰는 메시의 정점에 구워 넣습니다. 여러 노드가 인스턴싱하는 메시는 로컬 공간을 유지합니다(인스턴스별 변환 미지원).
+- 재현 가능한 대형 씬 측정: `scripts/bench_sponza.ps1`.
