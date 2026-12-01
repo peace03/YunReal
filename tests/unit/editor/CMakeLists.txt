@@ -1,12 +1,10 @@
 add_executable(yr_editor_tests
-    test_editor_stub.cpp
+    test_editor_app.cpp
 )
 
 target_link_libraries(yr_editor_tests
     PRIVATE
-        yr::runtime
-        imgui::imgui
-        imguizmo::imguizmo
+        yr::editor_core
         Catch2::Catch2WithMain
         yr_compiler_options
 )

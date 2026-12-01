@@ -1,0 +1,194 @@
+#pragma once
+
+#include "yunreal/core/result.hpp"
+#include "yunreal/editor/editor_types.hpp"
+#include "yunreal/editor/imgui_rhi_renderer.hpp"
+#include "yunreal/runtime/engine_runtime.hpp"
+
+#include <imgui.h>
+
+#include <filesystem>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace yr::editor {
+
+/// Collaborative YunReal Phase 4 live-sync editor integrating EngineRuntime,
+/// Dear ImGui (docking), ImGuizmo, ImGuiRhiRenderer, and the 9-tool MCP registry.
+class EditorApp {
+public:
+    EditorApp();
+    ~EditorApp();
+
+    EditorApp(const EditorApp&) = delete;
+    EditorApp& operator=(const EditorApp&) = delete;
+    EditorApp(EditorApp&&) = delete;
+    EditorApp& operator=(EditorApp&&) = delete;
+
+    [[nodiscard]] Result<void> initialize(const EditorConfig& config = {});
+    void shutdown();
+
+    [[nodiscard]] bool is_initialized() const noexcept {
+        return initialized_;
+    }
+
+    [[nodiscard]] Result<ecs::SceneDocument> load_scene(const std::filesystem::path& scene_path);
+    [[nodiscard]] Result<void> save_active_scene(const std::filesystem::path& override_path = {});
+    [[nodiscard]] Result<void> resize(u32 width, u32 height);
+
+    /// Steps hot-reload/simulation (when playing), renders 3D scene + ImGui + ImGuizmo,
+    /// and submits to either `external_target` (swapchain) or the internal headless composite target.
+    [[nodiscard]] Result<EditorFrameMetrics> tick_and_render_frame(
+        rhi::TextureHandle external_target = {},
+        rhi::Format target_format = rhi::Format::RGBA8_UNORM,
+        f32 delta_seconds = 1.0f / 60.0f);
+
+    /// Reads back the internal headless composite RGBA8 target.
+    [[nodiscard]] Result<std::vector<u8>> readback_composite_rgba8() const;
+
+    /// Saves the internal headless composite RGBA8 target as a PNG file on disk.
+    [[nodiscard]] Result<void> export_composite_png(const std::filesystem::path& output_png) const;
+
+    /// Selects an entity by its canonical scene ID / Flecs name.
+    void select_entity(std::string_view entity_id);
+    [[nodiscard]] const std::string& selected_entity_id() const noexcept {
+        return selected_entity_id_;
+    }
+
+    /// Atomically patches an entity's Transform through MCP `scene.patch` live synchronization.
+    [[nodiscard]] Result<std::string> patch_entity_transform(std::string_view entity_id,
+                                                             const ecs::Transform& transform);
+
+    /// Atomically patches any Glaze-serialized component JSON through MCP `scene.patch`.
+    [[nodiscard]] Result<std::string> patch_entity_component_json(
+        std::string_view entity_id,
+        std::string_view component_key,
+        std::string_view component_value_json);
+
+    /// Executes a raw JSON-RPC 2.0 line against EngineRuntime's MCP registry and logs it.
+    [[nodiscard]] std::string execute_mcp_json_rpc(std::string_view json_rpc_request);
+
+    /// Invokes MCP `render.profile_frame`, `sim.step`, or `script.reload` with live console logging.
+    [[nodiscard]] Result<ai_bridge::FrameReport> refresh_profiler(u32 frames = 1);
+    [[nodiscard]] Result<runtime::SimStepResult> step_simulation_once();
+    [[nodiscard]] Result<runtime::ScriptReloadSummary> reload_scripts();
+
+    [[nodiscard]] runtime::EngineRuntime& runtime() noexcept {
+        return runtime_;
+    }
+    [[nodiscard]] const runtime::EngineRuntime& runtime() const noexcept {
+        return runtime_;
+    }
+    [[nodiscard]] ImGuiRhiRenderer& renderer() noexcept {
+        return renderer_;
+    }
+    [[nodiscard]] rhi::TextureHandle composite_target() const noexcept {
+        return composite_target_;
+    }
+    [[nodiscard]] const EditorConfig& config() const noexcept {
+        return config_;
+    }
+    [[nodiscard]] const EditorFrameMetrics& last_metrics() const noexcept {
+        return last_metrics_;
+    }
+    [[nodiscard]] const ai_bridge::FrameReport& last_frame_report() const noexcept {
+        return last_frame_report_;
+    }
+    [[nodiscard]] const std::vector<McpConsoleEntry>& mcp_console_log() const noexcept {
+        return mcp_console_log_;
+    }
+    [[nodiscard]] u64 live_sync_count() const noexcept {
+        return live_sync_count_;
+    }
+    [[nodiscard]] u64 last_physics_state_hash() const noexcept {
+        return last_physics_state_hash_;
+    }
+    [[nodiscard]] const std::string& status_message() const noexcept {
+        return status_message_;
+    }
+    void set_status_message(std::string msg);
+
+    [[nodiscard]] bool is_playing() const noexcept {
+        return playing_;
+    }
+    void set_playing(bool playing) noexcept {
+        playing_ = playing;
+    }
+
+    [[nodiscard]] AovChannel active_aov() const noexcept {
+        return active_aov_;
+    }
+    void set_active_aov(AovChannel aov) noexcept {
+        active_aov_ = aov;
+    }
+
+    [[nodiscard]] GizmoOperation gizmo_operation() const noexcept {
+        return gizmo_op_;
+    }
+    void set_gizmo_operation(GizmoOperation op) noexcept {
+        gizmo_op_ = op;
+    }
+
+    [[nodiscard]] GizmoSpace gizmo_space() const noexcept {
+        return gizmo_space_;
+    }
+    void set_gizmo_space(GizmoSpace space) noexcept {
+        gizmo_space_ = space;
+    }
+
+    [[nodiscard]] bool& dock_layout_initialized() noexcept {
+        return dock_layout_initialized_;
+    }
+    [[nodiscard]] std::string& hierarchy_filter() noexcept {
+        return hierarchy_filter_;
+    }
+    [[nodiscard]] std::string& mcp_input_buffer() noexcept {
+        return mcp_input_buffer_;
+    }
+    void mark_gizmo_drawn() noexcept {
+        frame_gizmo_drawn_ = true;
+    }
+    void clear_mcp_console() {
+        mcp_console_log_.clear();
+    }
+
+private:
+    [[nodiscard]] Result<void> recreate_composite_target(u32 width, u32 height);
+    void ensure_valid_selection();
+    void handle_live_sync_event(std::string_view event_name, std::string_view payload_json);
+    void append_console_entry(McpConsoleEntry entry);
+    void sync_frame_report_from_stats(const runtime::RuntimeFrameStats& stats);
+
+    EditorConfig config_{};
+    runtime::EngineRuntime runtime_;
+    ImGuiRhiRenderer renderer_;
+    ImGuiContext* imgui_context_ = nullptr;
+    bool sdl3_backend_initialized_ = false;
+    bool initialized_ = false;
+    bool dock_layout_initialized_ = false;
+
+    rhi::TextureHandle composite_target_{};
+    u32 composite_width_ = 0;
+    u32 composite_height_ = 0;
+
+    bool playing_ = false;
+    AovChannel active_aov_ = AovChannel::Lit;
+    GizmoOperation gizmo_op_ = GizmoOperation::Translate;
+    GizmoSpace gizmo_space_ = GizmoSpace::World;
+
+    std::string selected_entity_id_;
+    std::string hierarchy_filter_;
+    std::string mcp_input_buffer_;
+    std::string status_message_ = "Ready";
+
+    u64 frame_counter_ = 0;
+    u64 live_sync_count_ = 0;
+    u64 last_physics_state_hash_ = 0;
+    bool frame_gizmo_drawn_ = false;
+    EditorFrameMetrics last_metrics_{};
+    ai_bridge::FrameReport last_frame_report_{};
+    std::vector<McpConsoleEntry> mcp_console_log_;
+};
+
+} // namespace yr::editor

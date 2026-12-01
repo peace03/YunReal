@@ -1,0 +1,260 @@
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+
+#include "yunreal/ai_bridge/mcp_server.hpp"
+#include "yunreal/ecs/components.hpp"
+#include "yunreal/ecs/scene_codec.hpp"
+#include "yunreal/editor/editor_app.hpp"
+#include "yunreal/editor/imgui_rhi_renderer.hpp"
+
+#include <array>
+#include <chrono>
+#include <filesystem>
+#include <glaze/glaze.hpp>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace {
+
+struct TempDirGuard {
+    std::filesystem::path dir;
+    explicit TempDirGuard(std::string_view tag) {
+        const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+        dir = std::filesystem::temp_directory_path() /
+              ("yr_editor_test_" + std::string(tag) + "_" + std::to_string(stamp));
+        std::filesystem::create_directories(dir);
+    }
+    ~TempDirGuard() {
+        std::error_code ec;
+        std::filesystem::remove_all(dir, ec);
+    }
+};
+
+[[nodiscard]] std::filesystem::path find_arena_scene_path() {
+    const std::filesystem::path rel =
+        std::filesystem::path("samples") / "03_vertical_slice" / "scenes" / "arena.yun.scene.json";
+    auto search_up = [&](std::filesystem::path cur) -> std::filesystem::path {
+        std::error_code ec;
+        for (int depth = 0; depth < 10 && !cur.empty(); ++depth) {
+            const auto candidate = cur / rel;
+            if (std::filesystem::is_regular_file(candidate, ec) && !ec) {
+                return candidate.lexically_normal();
+            }
+            const auto parent = cur.parent_path();
+            if (parent == cur) {
+                break;
+            }
+            cur = parent;
+        }
+        return {};
+    };
+
+    std::error_code ec;
+    if (auto hit = search_up(std::filesystem::current_path(ec)); !hit.empty()) {
+        return hit;
+    }
+    return search_up(std::filesystem::path(__FILE__).parent_path());
+}
+
+[[nodiscard]] std::size_t count_non_black_pixels(const std::vector<yr::u8>& rgba) {
+    std::size_t non_black = 0;
+    for (std::size_t i = 0; i + 3 < rgba.size(); i += 4) {
+        if (rgba[i] > 12u || rgba[i + 1] > 12u || rgba[i + 2] > 12u) {
+            ++non_black;
+        }
+    }
+    return non_black;
+}
+
+[[nodiscard]] std::size_t count_distinct_luma_buckets(const std::vector<yr::u8>& rgba) {
+    std::array<bool, 16> buckets{};
+    for (std::size_t i = 0; i + 3 < rgba.size(); i += 4) {
+        const yr::u32 luma = (static_cast<yr::u32>(rgba[i]) +
+                              static_cast<yr::u32>(rgba[i + 1]) +
+                              static_cast<yr::u32>(rgba[i + 2])) /
+                             3u;
+        buckets[luma / 16u] = true;
+    }
+    std::size_t count = 0;
+    for (bool b : buckets) {
+        if (b) {
+            ++count;
+        }
+    }
+    return count;
+}
+
+} // namespace
+
+TEST_CASE("Editor: ImGuiRhiRenderer texture handle packing round-trips losslessly",
+          "[editor][unit]") {
+    using yr::editor::ImGuiRhiRenderer;
+
+    const yr::rhi::TextureHandle invalid{};
+    CHECK(ImGuiRhiRenderer::encode_texture_id(invalid) == static_cast<ImTextureID>(0));
+    CHECK_FALSE(ImGuiRhiRenderer::decode_texture_id(0).is_valid());
+
+    // Index 0, generation 0 must still produce a non-zero ImTextureID.
+    const yr::rhi::TextureHandle zero_handle{.index = 0u, .generation = 0u};
+    const ImTextureID zero_id = ImGuiRhiRenderer::encode_texture_id(zero_handle);
+    REQUIRE(zero_id != static_cast<ImTextureID>(0));
+    CHECK(ImGuiRhiRenderer::decode_texture_id(zero_id) == zero_handle);
+
+    const yr::rhi::TextureHandle sample{.index = 42u, .generation = 777u};
+    const ImTextureID sample_id = ImGuiRhiRenderer::encode_texture_id(sample);
+    CHECK(ImGuiRhiRenderer::decode_texture_id(sample_id) == sample);
+}
+
+TEST_CASE("Editor: headless Vulkan rendering of 6 panels, 3D viewport, ImGuizmo, and PNG export",
+          "[editor][vulkan][gpu]") {
+    const auto arena_path = find_arena_scene_path();
+    REQUIRE_FALSE(arena_path.empty());
+
+    yr::editor::EditorApp editor;
+    yr::editor::EditorConfig cfg{};
+    cfg.headless = true;
+    cfg.enable_validation = true;
+    cfg.width = 640;
+    cfg.height = 360;
+    cfg.initial_scene = arena_path;
+
+    auto init_res = editor.initialize(cfg);
+    if (!init_res) {
+        SKIP("Headless Vulkan editor unavailable: " << init_res.error().message);
+    }
+
+    REQUIRE(editor.is_initialized());
+    REQUIRE(editor.runtime().rhi_device() != nullptr);
+    REQUIRE(editor.renderer().is_initialized());
+
+    // Select a visible hero entity so ImGuizmo::Manipulate renders on the 3D viewport.
+    editor.select_entity("hero_drone");
+    CHECK(editor.selected_entity_id() == "hero_drone");
+
+    // Render 3 frames across AOV/Gizmo modes to exercise epoch-safe ring buffers & ImGuizmo.
+    const std::array<yr::editor::AovChannel, 3> frame_aovs = {
+        yr::editor::AovChannel::Lit,
+        yr::editor::AovChannel::Albedo,
+        yr::editor::AovChannel::PhysicsColliders,
+    };
+
+    for (yr::u32 i = 0; i < 3u; ++i) {
+        editor.set_active_aov(frame_aovs[i]);
+        auto metrics = editor.tick_and_render_frame();
+        REQUIRE(metrics.has_value());
+        CHECK(metrics->frame_index == static_cast<yr::u64>(i + 1u));
+        CHECK(metrics->width == 640u);
+        CHECK(metrics->height == 360u);
+        CHECK(metrics->imgui_vertices > 100u);
+        CHECK(metrics->imgui_indices > 150u);
+        CHECK(metrics->imgui_draw_calls > 2u);
+        CHECK(metrics->gizmo_drawn);
+        CHECK(metrics->validation_errors == 0u);
+    }
+
+    // Readback offscreen composite texture and verify non-black, multi-tone UI + 3D content.
+    auto rgba = editor.readback_composite_rgba8();
+    REQUIRE(rgba.has_value());
+    REQUIRE(rgba->size() == static_cast<std::size_t>(640u) * 360u * 4u);
+    CHECK(count_non_black_pixels(*rgba) > 10000u);
+    CHECK(count_distinct_luma_buckets(*rgba) >= 4u);
+
+    // Export composite frame to PNG in a temporary directory and clean up automatically.
+    TempDirGuard tmp("png");
+    const auto out_png = tmp.dir / "editor_frame.png";
+    REQUIRE(editor.export_composite_png(out_png).has_value());
+    REQUIRE(std::filesystem::is_regular_file(out_png));
+    CHECK(std::filesystem::file_size(out_png) > 1024u);
+
+    REQUIRE(editor.runtime().rhi_device()->validation_error_count() == 0u);
+    editor.shutdown();
+}
+
+TEST_CASE("Editor: live-sync Transform patch and MCP tools (scene.patch, sim.step, profile, script)",
+          "[editor][mcp][livesync][gpu]") {
+    const auto arena_path = find_arena_scene_path();
+    REQUIRE_FALSE(arena_path.empty());
+
+    yr::editor::EditorApp editor;
+    yr::editor::EditorConfig cfg{};
+    cfg.headless = true;
+    cfg.enable_validation = true;
+    cfg.width = 320;
+    cfg.height = 180;
+    cfg.initial_scene = arena_path;
+
+    auto init_res = editor.initialize(cfg);
+    if (!init_res) {
+        SKIP("Headless Vulkan editor unavailable: " << init_res.error().message);
+    }
+
+    // 1. Editor Transform patch API immediately updates ECS World and scene.inspect JSON.
+    const yr::u64 sync_before = editor.live_sync_count();
+    yr::ecs::Transform moved_crate{};
+    moved_crate.position = {2.75f, 1.25f, -0.5f};
+    moved_crate.rotation_euler_deg = {0.0f, 45.0f, 0.0f};
+    moved_crate.scale = {1.2f, 1.2f, 1.2f};
+
+    auto patch_res = editor.patch_entity_transform("crate_dynamic_a", moved_crate);
+    REQUIRE(patch_res.has_value());
+    CHECK(editor.live_sync_count() > sync_before);
+
+    const flecs::entity crate = editor.runtime().world().raw().lookup("crate_dynamic_a");
+    REQUIRE(crate.is_valid());
+    REQUIRE(crate.has<yr::ecs::Transform>());
+    const auto& crate_tr = crate.get<yr::ecs::Transform>();
+    CHECK(crate_tr.position[0] == Catch::Approx(2.75f).margin(1e-3f));
+    CHECK(crate_tr.position[1] == Catch::Approx(1.25f).margin(1e-3f));
+    CHECK(crate_tr.position[2] == Catch::Approx(-0.5f).margin(1e-3f));
+
+    // Verify scene.inspect JSON via MCP console reflects the patched position.
+    const std::string inspect_resp = editor.execute_mcp_json_rpc(
+        R"({"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"scene.inspect","arguments":{"query":"crate_dynamic_a"}}})");
+    REQUIRE(inspect_resp.find(R"("isError":false)") != std::string::npos);
+    CHECK(inspect_resp.find("2.75") != std::string::npos);
+    CHECK(inspect_resp.find("1.25") != std::string::npos);
+
+    // 2. External MCP JSON-RPC `scene.patch` triggers on_live_sync and updates ECS World.
+    const yr::u64 sync_before_rpc = editor.live_sync_count();
+    const std::string rpc_patch_resp = editor.execute_mcp_json_rpc(
+        R"({"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"scene.patch","arguments":{"atomic":true,"patch":[{"op":"add","path":"/entities/-","value":{"id":"mcp_live_beacon","components":{"Transform":{"position":[4.25,2.0,1.5]}}}}]}}})");
+    REQUIRE(rpc_patch_resp.find(R"("isError":false)") != std::string::npos);
+    CHECK(editor.live_sync_count() > sync_before_rpc);
+
+    const flecs::entity beacon = editor.runtime().world().raw().lookup("mcp_live_beacon");
+    REQUIRE(beacon.is_valid());
+    REQUIRE(beacon.has<yr::ecs::Transform>());
+    CHECK(beacon.get<yr::ecs::Transform>().position[0] == Catch::Approx(4.25f).margin(1e-3f));
+
+    // 3. Built-in MCP tools: sim.step, render.profile_frame, script.reload.
+    auto step_res = editor.step_simulation_once();
+    REQUIRE(step_res.has_value());
+    CHECK(step_res->steps == 1u);
+    CHECK(step_res->physics_state_hash != 0u);
+    CHECK(editor.last_physics_state_hash() == step_res->physics_state_hash);
+
+    auto prof_res = editor.refresh_profiler(1);
+    REQUIRE(prof_res.has_value());
+    CHECK(prof_res->width == 320u);
+    CHECK(prof_res->height == 180u);
+    CHECK(prof_res->validation_errors == 0u);
+    CHECK_FALSE(prof_res->passes.empty());
+
+    // Invoke script.reload through the editor's MCP registry (succeeds when ts_sdk_dir is detected).
+    if (editor.runtime().script_engine() != nullptr) {
+        auto reload_res = editor.reload_scripts();
+        REQUIRE(reload_res.has_value());
+        CHECK(reload_res->ok);
+        CHECK(reload_res->reloaded_count >= 1u);
+    }
+
+    // Render one final frame to confirm console/profiler/inspector draw cleanly after MCP updates.
+    auto frame_res = editor.tick_and_render_frame();
+    REQUIRE(frame_res.has_value());
+    CHECK(frame_res->validation_errors == 0u);
+    CHECK(editor.mcp_console_log().size() >= 4u);
+
+    REQUIRE(editor.runtime().rhi_device()->validation_error_count() == 0u);
+    editor.shutdown();
+}
