@@ -9,7 +9,4 @@ target_link_libraries(yr_editor_tests
         yr_compiler_options
 )
 
-# editor_math.hpp is an internal header of the editor app.
-target_include_directories(yr_editor_tests PRIVATE "${PROJECT_SOURCE_DIR}/apps/yunreal_editor/src")
-
 catch_discover_tests(yr_editor_tests)

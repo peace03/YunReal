@@ -52,7 +52,7 @@ void draw_physics_collider_overlay(const ecs::World& world,
         const Vec3 he = (col.shape == "sphere")
                             ? Vec3(col.radius, col.radius, col.radius)
                             : Vec3(col.half_extents[0], col.half_extents[1], col.half_extents[2]);
-        const Mat4 rot = detail::make_euler_yxz(tr.rotation_euler_deg);
+        const Mat4 rot = ecs::euler_yxz_deg_to_mat4(tr.rotation_euler_deg);
 
         const std::array<Vec3, 8> corners = {{
             center + Vec3(rot * Vec4(-he.x, -he.y, -he.z, 0.0f)),
@@ -164,7 +164,7 @@ void draw_viewport_panel(EditorApp& app) {
             const ImGuizmo::MODE gizmo_mode =
                 (app.gizmo_space() == GizmoSpace::Local) ? ImGuizmo::LOCAL : ImGuizmo::WORLD;
 
-            Mat4 model = detail::compute_entity_world_matrix(selected);
+            Mat4 model = ecs::world_matrix(selected);
             const bool manipulated = ImGuizmo::Manipulate(
                 glm::value_ptr(cam.view), glm::value_ptr(cam.proj), gizmo_op, gizmo_mode,
                 glm::value_ptr(model));
@@ -174,9 +174,9 @@ void draw_viewport_panel(EditorApp& app) {
                 Mat4 local_mat = model;
                 flecs::entity parent = selected.target(flecs::ChildOf);
                 if (parent.is_valid() && detail::is_user_scene_entity(parent)) {
-                    local_mat = glm::inverse(detail::compute_entity_world_matrix(parent)) * model;
+                    local_mat = glm::inverse(ecs::world_matrix(parent)) * model;
                 }
-                const ecs::Transform next_tr = detail::decompose_transform_mat(local_mat);
+                const ecs::Transform next_tr = ecs::decompose_matrix(local_mat);
                 if (auto res = app.patch_entity_transform(app.selected_entity_id(), next_tr);
                     !res) {
                     app.set_status_message("Gizmo patch failed: " + res.error().message);

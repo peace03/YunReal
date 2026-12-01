@@ -4,6 +4,7 @@
 #include "yunreal/core/types.hpp"
 #include "yunreal/ecs/components.hpp"
 #include "yunreal/ecs/scene_codec.hpp"
+#include "yunreal/ecs/transform_math.hpp"
 #include "yunreal/ecs/world.hpp"
 
 #include <imgui.h>
@@ -174,67 +175,6 @@ namespace yr::editor::detail {
     return true;
 }
 
-[[nodiscard]] inline Mat4 make_euler_yxz(const std::array<f32, 3>& deg) {
-    Mat4 r(1.0f);
-    r = glm::rotate(r, glm::radians(deg[1]), Vec3(0.0f, 1.0f, 0.0f));
-    r = glm::rotate(r, glm::radians(deg[0]), Vec3(1.0f, 0.0f, 0.0f));
-    r = glm::rotate(r, glm::radians(deg[2]), Vec3(0.0f, 0.0f, 1.0f));
-    return r;
-}
-
-[[nodiscard]] inline Mat4 make_transform_mat(const ecs::Transform& tr) {
-    const Mat4 t = glm::translate(Mat4(1.0f), Vec3(tr.position[0], tr.position[1], tr.position[2]));
-    const Mat4 r = make_euler_yxz(tr.rotation_euler_deg);
-    const Mat4 s = glm::scale(Mat4(1.0f), Vec3(tr.scale[0], tr.scale[1], tr.scale[2]));
-    return t * r * s;
-}
-
-/// Inverse of make_transform_mat: extracts YXZ Euler angles (R = Ry * Rx * Rz) so the gizmo
-/// round-trips through the same convention the renderer uses. ImGuizmo's own decompose is XYZ.
-[[nodiscard]] inline ecs::Transform decompose_transform_mat(const Mat4& mat) {
-    const Vec3 c0(mat[0]);
-    const Vec3 c1(mat[1]);
-    const Vec3 c2(mat[2]);
-    const f32 sx = glm::length(c0);
-    const f32 sy = glm::length(c1);
-    const f32 sz = glm::length(c2);
-    ecs::Transform out{};
-    out.position = {mat[3][0], mat[3][1], mat[3][2]};
-    out.scale = {sx > 1e-4f ? sx : 1.0f, sy > 1e-4f ? sy : 1.0f, sz > 1e-4f ? sz : 1.0f};
-
-    // r(row, col) of the pure rotation; glm is column-major (mat[col][row]).
-    const Vec3 r0 = c0 / out.scale[0];
-    const Vec3 r1 = c1 / out.scale[1];
-    const Vec3 r2 = c2 / out.scale[2];
-    const f32 m12 = r2[1];
-    const f32 x = std::asin(std::clamp(-m12, -1.0f, 1.0f));
-    f32 y = 0.0f;
-    f32 z = 0.0f;
-    if (std::abs(m12) < 0.9999f) {
-        y = std::atan2(r2[0], r2[2]);
-        z = std::atan2(r0[1], r1[1]);
-    } else {
-        y = std::atan2(-r0[2], r0[0]); // gimbal lock: fold roll into yaw
-    }
-    out.rotation_euler_deg = {glm::degrees(x), glm::degrees(y), glm::degrees(z)};
-    return out;
-}
-
-[[nodiscard]] inline Mat4 compute_entity_world_matrix(flecs::entity entity) {
-    Mat4 world_mat(1.0f);
-    if (entity.is_valid() && entity.has<ecs::Transform>()) {
-        world_mat = make_transform_mat(entity.get<ecs::Transform>());
-    }
-    flecs::entity parent = entity.is_valid() ? entity.target(flecs::ChildOf) : flecs::entity{};
-    while (parent.is_valid() && is_user_scene_entity(parent)) {
-        if (parent.has<ecs::Transform>()) {
-            world_mat = make_transform_mat(parent.get<ecs::Transform>()) * world_mat;
-        }
-        parent = parent.target(flecs::ChildOf);
-    }
-    return world_mat;
-}
-
 struct CameraMatrices {
     Mat4 view{1.0f};
     Mat4 proj{1.0f};
@@ -257,7 +197,7 @@ struct CameraMatrices {
                                 ? aspect_ratio
                                 : (16.0f / 9.0f);
     const Vec3 cam_pos(cam_tr.position[0], cam_tr.position[1], cam_tr.position[2]);
-    const Mat4 cam_rot = make_euler_yxz(cam_tr.rotation_euler_deg);
+    const Mat4 cam_rot = ecs::euler_yxz_deg_to_mat4(cam_tr.rotation_euler_deg);
     const Vec3 cam_fwd = glm::normalize(Vec3(cam_rot * Vec4(0.0f, 0.0f, -1.0f, 0.0f)));
     const Vec3 cam_up = glm::normalize(Vec3(cam_rot * Vec4(0.0f, 1.0f, 0.0f, 0.0f)));
 

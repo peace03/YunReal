@@ -1,6 +1,7 @@
 #include "headless_renderer.hpp"
 
 #include "yunreal/ai_bridge/mcp_server.hpp"
+#include "yunreal/ecs/transform_math.hpp"
 #include "yunreal/asset/image_io.hpp"
 #include "yunreal/asset/mesh_loader.hpp"
 #include "yunreal/asset/shader_compiler.hpp"
@@ -72,23 +73,6 @@ struct RenderObject {
 [[nodiscard]] std::string path_to_utf8(const std::filesystem::path& path) {
     const std::u8string u8 = path.u8string();
     return std::string(reinterpret_cast<const char*>(u8.data()), u8.size());
-}
-
-yr::Mat4 make_euler_yxz_matrix(const std::array<yr::f32, 3>& euler_deg) {
-    yr::Mat4 r(1.0f);
-    r = glm::rotate(r, glm::radians(euler_deg[1]), yr::Vec3(0.0f, 1.0f, 0.0f));
-    r = glm::rotate(r, glm::radians(euler_deg[0]), yr::Vec3(1.0f, 0.0f, 0.0f));
-    r = glm::rotate(r, glm::radians(euler_deg[2]), yr::Vec3(0.0f, 0.0f, 1.0f));
-    return r;
-}
-
-yr::Mat4 make_transform_matrix(const yr::ecs::Transform& tr) {
-    const yr::Mat4 t = glm::translate(
-        yr::Mat4(1.0f), yr::Vec3(tr.position[0], tr.position[1], tr.position[2]));
-    const yr::Mat4 r = make_euler_yxz_matrix(tr.rotation_euler_deg);
-    const yr::Mat4 s = glm::scale(
-        yr::Mat4(1.0f), yr::Vec3(tr.scale[0], tr.scale[1], tr.scale[2]));
-    return t * r * s;
 }
 
 yr::Mat4 compute_normal_matrix(const yr::Mat4& model) {
@@ -241,7 +225,7 @@ yr::Result<std::vector<std::string>> render_scene_headless_aovs(
     Vec3 sun_dir = glm::normalize(Vec3(0.45f, 0.8f, 0.45f));
     Vec3 sun_color{3.2f, 3.07f, 2.88f};
     world.raw().each([&](flecs::entity, const ecs::Transform& tr, const ecs::DirectionalLight& dl) {
-        const Mat4 rot = make_euler_yxz_matrix(tr.rotation_euler_deg);
+        const Mat4 rot = yr::ecs::euler_yxz_deg_to_mat4(tr.rotation_euler_deg);
         const Vec3 forward = glm::normalize(Vec3(rot * Vec4(0.0f, 0.0f, -1.0f, 0.0f)));
         sun_dir = -forward;
         const f32 intensity_scale = std::clamp(dl.intensity_lux / 30000.0f, 0.5f, 6.0f);
@@ -254,7 +238,7 @@ yr::Result<std::vector<std::string>> render_scene_headless_aovs(
             return;
         }
         RenderObject obj;
-        obj.model = make_transform_matrix(tr);
+        obj.model = yr::ecs::local_matrix(tr);
         if (mr.mesh == "procedural://cube") {
             obj.mesh = asset::create_procedural_cube(1.0f);
         } else if (mr.mesh == "procedural://uv_sphere" || mr.mesh.empty()) {
@@ -431,7 +415,7 @@ yr::Result<std::vector<std::string>> render_scene_headless_aovs(
     }
 
     const Vec3 cam_pos(cam_tr.position[0], cam_tr.position[1], cam_tr.position[2]);
-    const Mat4 cam_rot = make_euler_yxz_matrix(cam_tr.rotation_euler_deg);
+    const Mat4 cam_rot = yr::ecs::euler_yxz_deg_to_mat4(cam_tr.rotation_euler_deg);
     const Vec3 cam_fwd = glm::normalize(Vec3(cam_rot * Vec4(0.0f, 0.0f, -1.0f, 0.0f)));
     const Vec3 cam_up = glm::normalize(Vec3(cam_rot * Vec4(0.0f, 1.0f, 0.0f, 0.0f)));
     const Mat4 view = glm::lookAtRH(cam_pos, cam_pos + cam_fwd, cam_up);

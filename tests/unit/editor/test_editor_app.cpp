@@ -7,7 +7,7 @@
 #include "yunreal/editor/editor_app.hpp"
 #include "yunreal/editor/imgui_rhi_renderer.hpp"
 
-#include "editor_math.hpp"
+#include "yunreal/ecs/transform_math.hpp"
 
 #include <array>
 #include <chrono>
@@ -301,8 +301,8 @@ TEST_CASE("Editor: live-sync Transform patch and MCP tools (scene.patch, sim.ste
 
 TEST_CASE("Editor: gizmo decompose round-trips the renderer's YXZ Euler convention",
           "[editor][math][regression]") {
-    using yr::editor::detail::decompose_transform_mat;
-    using yr::editor::detail::make_transform_mat;
+    using yr::ecs::decompose_matrix;
+    using yr::ecs::local_matrix;
     const std::array<std::array<yr::f32, 3>, 4> rotations{{
         {30.0f, 45.0f, 0.0f},
         {-20.0f, 120.0f, 35.0f},
@@ -314,7 +314,7 @@ TEST_CASE("Editor: gizmo decompose round-trips the renderer's YXZ Euler conventi
         in.position = {1.5f, -2.0f, 3.25f};
         in.rotation_euler_deg = rot;
         in.scale = {2.0f, 0.5f, 1.25f};
-        const yr::ecs::Transform out = decompose_transform_mat(make_transform_mat(in));
+        const yr::ecs::Transform out = decompose_matrix(local_matrix(in));
         for (int i = 0; i < 3; ++i) {
             CHECK(out.position[i] == Catch::Approx(in.position[i]).margin(1e-4f));
             CHECK(out.rotation_euler_deg[i] == Catch::Approx(rot[i]).margin(1e-2f));

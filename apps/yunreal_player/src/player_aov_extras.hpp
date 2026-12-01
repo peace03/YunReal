@@ -20,8 +20,6 @@ struct ActiveCamera {
     f32 far_plane = 250.0f;
 };
 
-[[nodiscard]] Mat4 make_euler_yxz(const std::array<f32, 3>& deg);
-[[nodiscard]] Mat4 make_transform_mat(const ecs::Transform& tr);
 [[nodiscard]] ActiveCamera extract_active_camera(const ecs::World& world, u32 width, u32 height);
 
 /// Captures a linearized depth PNG for `--aov depth` using the active ECS world.

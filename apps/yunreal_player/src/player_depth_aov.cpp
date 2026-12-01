@@ -4,6 +4,7 @@
 #include "yunreal/asset/image_io.hpp"
 #include "yunreal/asset/mesh_loader.hpp"
 #include "yunreal/asset/shader_compiler.hpp"
+#include "yunreal/ecs/transform_math.hpp"
 
 #include <cstddef>
 #include <optional>
@@ -195,10 +196,7 @@ Result<std::string> capture_depth_aov_png(runtime::EngineRuntime& runtime,
         }
         meshes.push_back(DepthMesh{*vb, *ib, *ubo, static_cast<u32>(mesh.indices.size())});
         DepthMaterialConstants mc{};
-        mc.model = make_transform_mat(tr);
-        for (flecs::entity p = e.target(flecs::ChildOf); p.is_valid(); p = p.target(flecs::ChildOf)) {
-            if (p.has<ecs::Transform>()) mc.model = make_transform_mat(p.get<ecs::Transform>()) * mc.model;
-        }
+        mc.model = ecs::world_matrix(e, tr);
         if (auto r = device->upload_buffer(*vb, vb_bytes); !r) { upload_err = r.error(); return; }
         if (auto r = device->upload_buffer(*ib, ib_bytes); !r) { upload_err = r.error(); return; }
         if (auto r = device->upload_buffer(*ubo, as_bytes(mc)); !r) { upload_err = r.error(); return; }

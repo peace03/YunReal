@@ -1,6 +1,7 @@
 #include "runtime_internal.hpp"
 
 #include "yunreal/ecs/components.hpp"
+#include "yunreal/ecs/transform_math.hpp"
 
 #include <chrono>
 #include <cstring>
@@ -33,32 +34,6 @@ namespace {
     std::array<f32, 16> out{};
     std::memcpy(out.data(), glm::value_ptr(m), sizeof(out));
     return out;
-}
-
-[[nodiscard]] Mat4 make_euler_yxz(const std::array<f32, 3>& deg) {
-    Mat4 r(1.0f);
-    r = glm::rotate(r, glm::radians(deg[1]), Vec3(0.0f, 1.0f, 0.0f));
-    r = glm::rotate(r, glm::radians(deg[0]), Vec3(1.0f, 0.0f, 0.0f));
-    r = glm::rotate(r, glm::radians(deg[2]), Vec3(0.0f, 0.0f, 1.0f));
-    return r;
-}
-
-[[nodiscard]] Mat4 make_transform_mat(const ecs::Transform& tr) {
-    const Mat4 t = glm::translate(Mat4(1.0f), Vec3(tr.position[0], tr.position[1], tr.position[2]));
-    const Mat4 r = make_euler_yxz(tr.rotation_euler_deg);
-    const Mat4 s = glm::scale(Mat4(1.0f), Vec3(tr.scale[0], tr.scale[1], tr.scale[2]));
-    return t * r * s;
-}
-
-/// Local Transform composed with every ChildOf ancestor's Transform.
-[[nodiscard]] Mat4 make_world_transform_mat(flecs::entity e, const ecs::Transform& tr) {
-    Mat4 m = make_transform_mat(tr);
-    for (flecs::entity p = e.target(flecs::ChildOf); p.is_valid(); p = p.target(flecs::ChildOf)) {
-        if (p.has<ecs::Transform>()) {
-            m = make_transform_mat(p.get<ecs::Transform>()) * m;
-        }
-    }
-    return m;
 }
 
 void apply_material_file(const std::filesystem::path& scene_dir,
@@ -147,7 +122,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     });
 
     const Vec3 cam_pos(cam_tr.position[0], cam_tr.position[1], cam_tr.position[2]);
-    const Mat4 cam_rot = make_euler_yxz(cam_tr.rotation_euler_deg);
+    const Mat4 cam_rot = ecs::euler_yxz_deg_to_mat4(cam_tr.rotation_euler_deg);
     const Vec3 cam_fwd = glm::normalize(Vec3(cam_rot * Vec4(0.0f, 0.0f, -1.0f, 0.0f)));
     const Vec3 cam_up = glm::normalize(Vec3(cam_rot * Vec4(0.0f, 1.0f, 0.0f, 0.0f)));
     const Mat4 view = glm::lookAtRH(cam_pos, cam_pos + cam_fwd, cam_up);
@@ -178,7 +153,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     Vec3 sun_to_sky = glm::normalize(Vec3(0.4f, 0.8f, 0.3f));
     world.raw().each([&](flecs::entity, const ecs::Transform& tr, const ecs::DirectionalLight& dl) {
         lights.sun = dl;
-        const Mat4 rot = make_euler_yxz(tr.rotation_euler_deg);
+        const Mat4 rot = ecs::euler_yxz_deg_to_mat4(tr.rotation_euler_deg);
         const Vec3 fwd = glm::normalize(Vec3(rot * Vec4(0.0f, 0.0f, -1.0f, 0.0f)));
         lights.sun_direction = {fwd.x, fwd.y, fwd.z};
         sun_to_sky = -fwd;
@@ -213,7 +188,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
             return;
         }
         const CachedGpuMesh* cached = *mesh_res;
-        const auto model_arr = mat4_to_array(make_world_transform_mat(e, tr));
+        const auto model_arr = mat4_to_array(ecs::world_matrix(e, tr));
         const u64 eid = static_cast<u64>(e.id());
         const auto prev_it = prev_model_matrices.find(eid);
         const auto prev_arr = (prev_it != prev_model_matrices.end()) ? prev_it->second : model_arr;

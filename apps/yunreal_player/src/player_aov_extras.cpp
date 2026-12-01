@@ -2,6 +2,7 @@
 
 #include "player_options.hpp"
 #include "yunreal/ai_bridge/mcp_server.hpp"
+#include "yunreal/ecs/transform_math.hpp"
 #include "yunreal/asset/image_io.hpp"
 #ifdef YR_RUNTIME_HAS_PHASE3
 #include "yunreal/physics/physics_world.hpp"
@@ -55,21 +56,6 @@ void draw_line_rgba8(asset::ImageRgba8& img,
 
 } // namespace
 
-Mat4 make_euler_yxz(const std::array<f32, 3>& deg) {
-    Mat4 r(1.0f);
-    r = glm::rotate(r, glm::radians(deg[1]), Vec3(0.0f, 1.0f, 0.0f));
-    r = glm::rotate(r, glm::radians(deg[0]), Vec3(1.0f, 0.0f, 0.0f));
-    r = glm::rotate(r, glm::radians(deg[2]), Vec3(0.0f, 0.0f, 1.0f));
-    return r;
-}
-
-Mat4 make_transform_mat(const ecs::Transform& tr) {
-    const Mat4 t = glm::translate(Mat4(1.0f), Vec3(tr.position[0], tr.position[1], tr.position[2]));
-    const Mat4 r = make_euler_yxz(tr.rotation_euler_deg);
-    const Mat4 s = glm::scale(Mat4(1.0f), Vec3(tr.scale[0], tr.scale[1], tr.scale[2]));
-    return t * r * s;
-}
-
 ActiveCamera extract_active_camera(const ecs::World& world, u32 width, u32 height) {
     ecs::Transform cam_tr{.position = {0.0f, 1.5f, 5.0f}};
     ecs::Camera cam_cfg{};
@@ -83,7 +69,7 @@ ActiveCamera extract_active_camera(const ecs::World& world, u32 width, u32 heigh
     });
 
     const Vec3 pos(cam_tr.position[0], cam_tr.position[1], cam_tr.position[2]);
-    const Mat4 rot = make_euler_yxz(cam_tr.rotation_euler_deg);
+    const Mat4 rot = ecs::euler_yxz_deg_to_mat4(cam_tr.rotation_euler_deg);
     const Vec3 fwd = glm::normalize(Vec3(rot * Vec4(0.0f, 0.0f, -1.0f, 0.0f)));
     const Vec3 up = glm::normalize(Vec3(rot * Vec4(0.0f, 1.0f, 0.0f, 0.0f)));
     const Mat4 view = glm::lookAtRH(pos, pos + fwd, up);
