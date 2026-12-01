@@ -71,41 +71,52 @@ constexpr u32 kMaxFramesPerCall = 600u;
 
 namespace {
 
-struct LoadedMesh {
-    asset::MeshAsset mesh;
-    std::vector<asset::MaterialAsset> materials; // glTF materials referenced by mesh.submeshes
+struct LoadedModel {
+    std::vector<asset::MeshAsset> meshes;
+    std::vector<asset::MeshInstance> instances;
+    std::vector<asset::MaterialAsset> materials; // glTF materials referenced by mesh submeshes
     std::filesystem::path asset_dir;             // base for relative texture URIs
 };
 
-[[nodiscard]] LoadedMesh load_mesh_with_materials(const std::filesystem::path& scene_dir,
-                                                  const std::string& key) {
+[[nodiscard]] LoadedModel single_mesh_model(asset::MeshAsset mesh) {
+    LoadedModel model;
+    model.meshes.push_back(std::move(mesh));
+    model.instances.push_back(asset::MeshInstance{.mesh_index = 0u});
+    return model;
+}
+
+[[nodiscard]] LoadedModel load_model(const std::filesystem::path& scene_dir, const std::string& key) {
     if (key.empty() || key == "procedural://uv_sphere") {
-        return {.mesh = asset::create_procedural_uv_sphere(0.55f, 20u, 28u)};
+        return single_mesh_model(asset::create_procedural_uv_sphere(0.55f, 20u, 28u));
     }
     if (key == "procedural://cube") {
-        return {.mesh = asset::create_procedural_cube(1.0f)};
+        return single_mesh_model(asset::create_procedural_cube(1.0f));
     }
     std::filesystem::path mp = detail::resolve_scene_asset_path(scene_dir, key);
     if (mp.empty()) {
         mp = detail::path_from_utf8(key);
     }
     auto gltf = asset::load_gltf_scene(detail::path_to_utf8(mp));
-    if (gltf && !gltf->meshes.empty()) {
-        return {.mesh = std::move(gltf->meshes.front()),
-                .materials = std::move(gltf->materials),
-                .asset_dir = mp.parent_path()};
+    if (gltf && !gltf->meshes.empty() && !gltf->instances.empty()) {
+        return LoadedModel{.meshes = std::move(gltf->meshes),
+                           .instances = std::move(gltf->instances),
+                           .materials = std::move(gltf->materials),
+                           .asset_dir = mp.parent_path()};
     }
-    return {.mesh = asset::create_procedural_uv_sphere(0.55f, 20u, 28u)};
+    return single_mesh_model(asset::create_procedural_uv_sphere(0.55f, 20u, 28u));
 }
 
 } // namespace
 
-asset::MeshAsset load_mesh_for_key(const std::filesystem::path& scene_dir, const std::string& key) {
-    return load_mesh_with_materials(scene_dir, key).mesh;
-}
-
-asset::MeshAsset EngineRuntime::load_scene_mesh(const std::string& mesh_key) const {
-    return load_mesh_for_key(impl_ ? impl_->active_scene_dir : std::filesystem::path{}, mesh_key);
+EngineRuntime::SceneModel EngineRuntime::load_scene_model(const std::string& mesh_key) const {
+    LoadedModel loaded =
+        load_model(impl_ ? impl_->active_scene_dir : std::filesystem::path{}, mesh_key);
+    SceneModel model;
+    model.meshes = std::move(loaded.meshes);
+    for (const auto& inst : loaded.instances) {
+        model.instances.push_back(SceneModelInstance{.mesh_index = inst.mesh_index, .world = inst.world});
+    }
+    return model;
 }
 
 namespace {
@@ -128,16 +139,15 @@ namespace {
 
 } // namespace
 
-Result<CachedGpuMesh*> EngineRuntime::Impl::get_or_upload_mesh(const std::string& mesh_key) {
+Result<CachedGpuModel*> EngineRuntime::Impl::get_or_upload_model(const std::string& mesh_key) {
     const std::string key = mesh_key.empty() ? "procedural://uv_sphere" : mesh_key;
     if (auto it = mesh_cache.find(key); it != mesh_cache.end()) {
         return &it->second;
     }
 
-    LoadedMesh loaded = load_mesh_with_materials(active_scene_dir, key);
-    asset::MeshAsset& mesh = loaded.mesh;
+    LoadedModel loaded = load_model(active_scene_dir, key);
 
-    // Decode every new texture of this mesh in parallel (JPEG decode + mip generation dominate
+    // Decode every new texture of this model in parallel (JPEG decode + mip generation dominate
     // load time: ~2.2 s serial for Sponza's 69 textures), then upload sequentially below.
     std::unordered_map<std::string, std::vector<asset::ImageRgba8>> predecoded;
     {
@@ -157,16 +167,18 @@ Result<CachedGpuMesh*> EngineRuntime::Impl::get_or_upload_mesh(const std::string
             }
             requests.push_back({std::move(tex_key), path, srgb});
         };
-        for (const auto& sub : mesh.submeshes) {
-            if (sub.material_index < 0 ||
-                static_cast<usize>(sub.material_index) >= loaded.materials.size()) {
-                continue;
+        for (const auto& mesh : loaded.meshes) {
+            for (const auto& sub : mesh.submeshes) {
+                if (sub.material_index < 0 ||
+                    static_cast<usize>(sub.material_index) >= loaded.materials.size()) {
+                    continue;
+                }
+                const auto& m = loaded.materials[static_cast<usize>(sub.material_index)];
+                want(m.base_color_texture, true);
+                want(m.normal_texture, false);
+                want(m.metallic_roughness_texture, false);
+                want(m.emissive_texture, true);
             }
-            const auto& m = loaded.materials[static_cast<usize>(sub.material_index)];
-            want(m.base_color_texture, true);
-            want(m.normal_texture, false);
-            want(m.metallic_roughness_texture, false);
-            want(m.emissive_texture, true);
         }
         // Bounded concurrency: each in-flight image holds its full mip chain (~22 MB at 2K).
         const usize max_parallel =
@@ -184,80 +196,102 @@ Result<CachedGpuMesh*> EngineRuntime::Impl::get_or_upload_mesh(const std::string
         }
     }
 
-    // Resolve each glTF primitive's material (factors + textures) once, at upload time.
-    std::vector<CachedMeshPart> parts;
-    for (const auto& sub : mesh.submeshes) {
-        CachedMeshPart part{.first_index = sub.first_index, .index_count = sub.index_count};
-        if (sub.material_index >= 0 &&
-            static_cast<usize>(sub.material_index) < loaded.materials.size()) {
-            const auto& m = loaded.materials[static_cast<usize>(sub.material_index)];
-            auto tex = [&](const std::string& uri, bool srgb) {
-                if (uri.empty()) return rhi::TextureHandle{};
-                const auto path = loaded.asset_dir / detail::path_from_utf8(uri);
-                const auto it = predecoded.find(texture_cache_key(path, srgb));
-                rhi::TextureHandle handle =
-                    get_or_upload_texture(path, srgb, it != predecoded.end() ? &it->second : nullptr);
-                if (it != predecoded.end()) {
-                    it->second = {}; // free the CPU copy as soon as it is on the GPU
-                }
-                return handle;
-            };
-            part.material.base_color_factor = m.base_color_factor;
-            part.material.metallic_factor = m.metallic_factor;
-            part.material.roughness_factor = m.roughness_factor;
-            part.material.emissive_factor = m.emissive_factor;
-            part.material.alpha_cutoff = m.alpha_cutoff;
-            part.material.albedo_tex = tex(m.base_color_texture, true);
-            part.material.normal_tex = tex(m.normal_texture, false);
-            part.material.metallic_roughness_tex = tex(m.metallic_roughness_texture, false);
-            part.material.emissive_tex = tex(m.emissive_texture, true);
+    CachedGpuModel model;
+    auto destroy_partial = [&] {
+        for (auto& m : model.meshes) {
+            if (m.ib.is_valid()) device->destroy_buffer(m.ib);
+            if (m.vb.is_valid()) device->destroy_buffer(m.vb);
         }
-        parts.push_back(part);
-    }
-
-    const auto vb_bytes = std::span<const u8>(
-        reinterpret_cast<const u8*>(mesh.vertices.data()),
-        mesh.vertices.size() * sizeof(asset::Vertex));
-    const auto ib_bytes = std::span<const u8>(
-        reinterpret_cast<const u8*>(mesh.indices.data()),
-        mesh.indices.size() * sizeof(u32));
-
+    };
     const bool rt_input = device->capabilities().ray_query_supported;
-    auto vb = device->create_buffer({
-        .size_bytes = vb_bytes.size(),
-        .vertex_buffer = true,
-        .accel_struct_build_input = rt_input,
-        .debug_name = "runtime_vb_" + key,
-    });
-    auto ib = device->create_buffer({
-        .size_bytes = ib_bytes.size(),
-        .index_buffer = true,
-        .accel_struct_build_input = rt_input,
-        .debug_name = "runtime_ib_" + key,
-    });
-    if (!vb || !ib) {
-        if (vb) device->destroy_buffer(*vb);
-        if (ib) device->destroy_buffer(*ib);
-        return make_error(ErrorCode::RhiError, "Failed to allocate GPU mesh buffers for: " + key);
-    }
-    if (auto r = device->upload_buffer(*vb, vb_bytes); !r) {
-        device->destroy_buffer(*ib);
-        device->destroy_buffer(*vb);
-        return std::unexpected(r.error());
-    }
-    if (auto r = device->upload_buffer(*ib, ib_bytes); !r) {
-        device->destroy_buffer(*ib);
-        device->destroy_buffer(*vb);
-        return std::unexpected(r.error());
+
+    for (usize mesh_i = 0; mesh_i < loaded.meshes.size(); ++mesh_i) {
+        asset::MeshAsset& mesh = loaded.meshes[mesh_i];
+        const std::string buf_name = key + "#" + std::to_string(mesh_i);
+
+        // Resolve each glTF primitive's material (factors + textures) once, at upload time.
+        std::vector<CachedMeshPart> parts;
+        for (const auto& sub : mesh.submeshes) {
+            CachedMeshPart part{.first_index = sub.first_index, .index_count = sub.index_count};
+            if (sub.material_index >= 0 &&
+                static_cast<usize>(sub.material_index) < loaded.materials.size()) {
+                const auto& m = loaded.materials[static_cast<usize>(sub.material_index)];
+                auto tex = [&](const std::string& uri, bool srgb) {
+                    if (uri.empty()) return rhi::TextureHandle{};
+                    const auto path = loaded.asset_dir / detail::path_from_utf8(uri);
+                    const auto it = predecoded.find(texture_cache_key(path, srgb));
+                    rhi::TextureHandle handle = get_or_upload_texture(
+                        path, srgb, it != predecoded.end() ? &it->second : nullptr);
+                    if (it != predecoded.end()) {
+                        it->second = {}; // free the CPU copy as soon as it is on the GPU
+                    }
+                    return handle;
+                };
+                part.material.base_color_factor = m.base_color_factor;
+                part.material.metallic_factor = m.metallic_factor;
+                part.material.roughness_factor = m.roughness_factor;
+                part.material.emissive_factor = m.emissive_factor;
+                part.material.alpha_cutoff = m.alpha_cutoff;
+                part.material.albedo_tex = tex(m.base_color_texture, true);
+                part.material.normal_tex = tex(m.normal_texture, false);
+                part.material.metallic_roughness_tex = tex(m.metallic_roughness_texture, false);
+                part.material.emissive_tex = tex(m.emissive_texture, true);
+            }
+            parts.push_back(part);
+        }
+
+        if (mesh.vertices.empty() || mesh.indices.empty()) {
+            // Keep indices stable for instances; an empty mesh simply draws nothing.
+            model.meshes.push_back(CachedGpuMesh{.cpu_mesh = std::move(mesh)});
+            continue;
+        }
+
+        const auto vb_bytes = std::span<const u8>(
+            reinterpret_cast<const u8*>(mesh.vertices.data()),
+            mesh.vertices.size() * sizeof(asset::Vertex));
+        const auto ib_bytes = std::span<const u8>(
+            reinterpret_cast<const u8*>(mesh.indices.data()), mesh.indices.size() * sizeof(u32));
+        auto vb = device->create_buffer({
+            .size_bytes = vb_bytes.size(),
+            .vertex_buffer = true,
+            .accel_struct_build_input = rt_input,
+            .debug_name = "runtime_vb_" + buf_name,
+        });
+        auto ib = device->create_buffer({
+            .size_bytes = ib_bytes.size(),
+            .index_buffer = true,
+            .accel_struct_build_input = rt_input,
+            .debug_name = "runtime_ib_" + buf_name,
+        });
+        if (!vb || !ib) {
+            if (vb) device->destroy_buffer(*vb);
+            if (ib) device->destroy_buffer(*ib);
+            destroy_partial();
+            return make_error(ErrorCode::RhiError, "Failed to allocate GPU mesh buffers for: " + key);
+        }
+        auto up_v = device->upload_buffer(*vb, vb_bytes);
+        auto up_i = up_v ? device->upload_buffer(*ib, ib_bytes) : up_v;
+        if (!up_v || !up_i) {
+            device->destroy_buffer(*ib);
+            device->destroy_buffer(*vb);
+            destroy_partial();
+            return std::unexpected(!up_v ? up_v.error() : up_i.error());
+        }
+        model.meshes.push_back(CachedGpuMesh{
+            .cpu_mesh = std::move(mesh), .vb = *vb, .ib = *ib, .parts = std::move(parts)});
     }
 
-    auto [it, inserted] = mesh_cache.emplace(
-        key,
-        CachedGpuMesh{.cpu_mesh = std::move(mesh), .vb = *vb, .ib = *ib, .parts = std::move(parts)});
+    for (const auto& inst : loaded.instances) {
+        if (inst.mesh_index < model.meshes.size()) {
+            model.instances.push_back(
+                CachedModelInstance{.mesh_index = inst.mesh_index, .world = inst.world});
+        }
+    }
+
+    auto [it, inserted] = mesh_cache.emplace(key, std::move(model));
     (void)inserted;
     return &it->second;
 }
-
 
 rhi::TextureHandle EngineRuntime::Impl::get_or_upload_texture(
     const std::filesystem::path& path,
@@ -380,10 +414,12 @@ void EngineRuntime::Impl::clear_mesh_cache() {
         texture_cache.clear();
         return;
     }
-    for (auto& [key, entry] : mesh_cache) {
+    for (auto& [key, model] : mesh_cache) {
         (void)key;
-        if (entry.ib.is_valid()) device->destroy_buffer(entry.ib);
-        if (entry.vb.is_valid()) device->destroy_buffer(entry.vb);
+        for (auto& entry : model.meshes) {
+            if (entry.ib.is_valid()) device->destroy_buffer(entry.ib);
+            if (entry.vb.is_valid()) device->destroy_buffer(entry.vb);
+        }
     }
     mesh_cache.clear();
     for (auto& [key, tex] : texture_cache) {

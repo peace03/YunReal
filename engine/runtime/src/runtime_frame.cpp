@@ -173,72 +173,86 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         if (mesh_err.has_value() || !mr.visible) {
             return;
         }
-        auto mesh_res = get_or_upload_mesh(mr.mesh);
-        if (!mesh_res) {
-            mesh_err = mesh_res.error();
+        auto model_res = get_or_upload_model(mr.mesh);
+        if (!model_res) {
+            mesh_err = model_res.error();
             return;
         }
-        const CachedGpuMesh* cached = *mesh_res;
-        const auto model_arr = mat4_to_array(ecs::world_matrix(e, tr));
+        const CachedGpuModel* model = *model_res;
+        const Mat4 entity_world = ecs::world_matrix(e, tr);
         const u64 eid = static_cast<u64>(e.id());
-        const auto prev_it = prev_model_matrices.find(eid);
-        const auto prev_arr = (prev_it != prev_model_matrices.end()) ? prev_it->second : model_arr;
-        prev_model_matrices[eid] = model_arr;
 
         render::PbrMaterialData mat{};
         apply_material_file(active_scene_dir, mr.material, mat);
 
-        if (cached->parts.empty()) {
-            draws.push_back(render::PbrDrawItem{
-                .model_matrix = model_arr,
-                .prev_model_matrix = prev_arr,
-                .vertex_buffer = cached->vb,
-                .index_buffer = cached->ib,
-                .index_count = static_cast<u32>(cached->cpu_mesh.indices.size()),
-                .material = mat,
-            });
-        }
-        // glTF primitives: one draw each with its own material. A .yun.mat.json on the
-        // MeshRenderer still overrides the factors it specifies.
-        for (const auto& part : cached->parts) {
-            render::PbrMaterialData part_mat = part.material;
-            if (!mr.material.empty()) {
-                apply_material_file(active_scene_dir, mr.material, part_mat);
+        for (usize inst_i = 0; inst_i < model->instances.size(); ++inst_i) {
+            const CachedModelInstance& inst = model->instances[inst_i];
+            const CachedGpuMesh* cached = &model->meshes[inst.mesh_index];
+            if (!cached->vb.is_valid() || !cached->ib.is_valid()) {
+                continue;
             }
-            draws.push_back(render::PbrDrawItem{
-                .model_matrix = model_arr,
-                .prev_model_matrix = prev_arr,
-                .vertex_buffer = cached->vb,
-                .index_buffer = cached->ib,
-                .index_count = part.index_count,
-                .first_index = part.first_index,
-                .material = part_mat,
-            });
-        }
+            Mat4 node_world(1.0f);
+            std::memcpy(&node_world, inst.world.data(), sizeof(node_world)); // column-major
+            const auto model_arr = mat4_to_array(entity_world * node_world);
+            // Previous-frame matrices are keyed per (entity, instance) for motion vectors.
+            const u64 motion_key = eid ^ (static_cast<u64>(inst_i) * 0x9E3779B97F4A7C15ull);
+            const auto prev_it = prev_model_matrices.find(motion_key);
+            const auto prev_arr =
+                (prev_it != prev_model_matrices.end()) ? prev_it->second : model_arr;
+            prev_model_matrices[motion_key] = model_arr;
+
+            if (cached->parts.empty()) {
+                draws.push_back(render::PbrDrawItem{
+                    .model_matrix = model_arr,
+                    .prev_model_matrix = prev_arr,
+                    .vertex_buffer = cached->vb,
+                    .index_buffer = cached->ib,
+                    .index_count = static_cast<u32>(cached->cpu_mesh.indices.size()),
+                    .material = mat,
+                });
+            }
+            // glTF primitives: one draw each with its own material. A .yun.mat.json on the
+            // MeshRenderer still overrides the factors it specifies.
+            for (const auto& part : cached->parts) {
+                render::PbrMaterialData part_mat = part.material;
+                if (!mr.material.empty()) {
+                    apply_material_file(active_scene_dir, mr.material, part_mat);
+                }
+                draws.push_back(render::PbrDrawItem{
+                    .model_matrix = model_arr,
+                    .prev_model_matrix = prev_arr,
+                    .vertex_buffer = cached->vb,
+                    .index_buffer = cached->ib,
+                    .index_count = part.index_count,
+                    .first_index = part.first_index,
+                    .material = part_mat,
+                });
+            }
 #ifdef YR_RUNTIME_HAS_PHASE3
-        if (rt_gi_initialized) {
-            rt_draws.push_back(render::RtDrawItem{
-                .vertex_buffer = cached->vb,
-                .index_buffer = cached->ib,
-                .vertex_count = static_cast<u32>(cached->cpu_mesh.vertices.size()),
-                .vertex_stride_bytes = sizeof(asset::Vertex),
-                .index_count = static_cast<u32>(cached->cpu_mesh.indices.size()),
-                .model_matrix = model_arr,
-                .base_color = mat.base_color_factor,
-                .emissive = mat.emissive_factor,
-                .roughness = mat.roughness_factor,
-                .metallic = mat.metallic_factor,
-            });
-        }
-        if (meshlet_initialized) {
-            meshlet_sources.push_back(render::MeshletSourceMesh{
-                .vertices = cached->cpu_mesh.vertices,
-                .indices = cached->cpu_mesh.indices,
-                .model_matrix = model_arr,
-                .mesh_id = mesh_id_counter++,
-            });
-        }
+            if (rt_gi_initialized) {
+                rt_draws.push_back(render::RtDrawItem{
+                    .vertex_buffer = cached->vb,
+                    .index_buffer = cached->ib,
+                    .vertex_count = static_cast<u32>(cached->cpu_mesh.vertices.size()),
+                    .vertex_stride_bytes = sizeof(asset::Vertex),
+                    .index_count = static_cast<u32>(cached->cpu_mesh.indices.size()),
+                    .model_matrix = model_arr,
+                    .base_color = mat.base_color_factor,
+                    .emissive = mat.emissive_factor,
+                    .roughness = mat.roughness_factor,
+                    .metallic = mat.metallic_factor,
+                });
+            }
+            if (meshlet_initialized) {
+                meshlet_sources.push_back(render::MeshletSourceMesh{
+                    .vertices = cached->cpu_mesh.vertices,
+                    .indices = cached->cpu_mesh.indices,
+                    .model_matrix = model_arr,
+                    .mesh_id = mesh_id_counter++,
+                });
+            }
 #endif
+        }
     });
     if (mesh_err.has_value()) {
         return std::unexpected(*mesh_err);
@@ -386,6 +400,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         .gpu_ms = gpu_ms,
         .active_passes = render_graph.last_stats().active_passes,
         .draw_calls = draw_calls,
+        .scene_draws = static_cast<u32>(draws.size()),
         .validation_errors = device->validation_error_count(),
         .meshlets_visible = meshlets_visible,
         .rt_instances = rt_instances,

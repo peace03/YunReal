@@ -94,7 +94,8 @@ struct RuntimeFrameStats {
     f64 cpu_ms = 0.0;
     f64 gpu_ms = 0.0;
     u32 active_passes = 0;
-    u32 draw_calls = 0;
+    u32 draw_calls = 0; ///< GPU-reported draws; arrives one frame late (see take_pass_timings)
+    u32 scene_draws = 0; ///< Opaque scene draws submitted this frame (one per instance x primitive)
     u32 validation_errors = 0;
     u32 meshlets_visible = 0;
     u32 rt_instances = 0;
@@ -179,9 +180,19 @@ public:
     /// round-trip it.
     [[nodiscard]] const ecs::SceneSettings& active_scene_settings() const noexcept;
 
-    /// CPU-side mesh for a MeshRenderer key (procedural or scene-relative glTF), resolved the
-    /// same way the runtime renderer does. Falls back to a UV sphere when loading fails.
-    [[nodiscard]] asset::MeshAsset load_scene_mesh(const std::string& mesh_key) const;
+    /// One placement of a model mesh (glTF node world transform, column-major 4x4).
+    struct SceneModelInstance {
+        u32 mesh_index = 0;
+        std::array<f32, 16> world{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    };
+    /// CPU-side model for a MeshRenderer key: its meshes and every instance of them.
+    struct SceneModel {
+        std::vector<asset::MeshAsset> meshes;
+        std::vector<SceneModelInstance> instances;
+    };
+    /// Resolves a MeshRenderer key (procedural or scene-relative glTF) like the runtime renderer
+    /// does. Falls back to a UV sphere when loading fails.
+    [[nodiscard]] SceneModel load_scene_model(const std::string& mesh_key) const;
 
 private:
     struct Impl;

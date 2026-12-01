@@ -455,16 +455,9 @@ TEST_CASE("Mip chain generation halves to 1x1 and averages sRGB in linear space"
     CHECK(chain[2].pixels[0] == 200);
 }
 
-TEST_CASE("glTF node transforms are baked into single-use meshes and left alone for instanced ones",
+TEST_CASE("glTF node placements become per-mesh instances sharing vertex data",
           "[asset][gltf][nodes]") {
-    auto load = [](const std::string& nodes_json, std::size_t mesh_count) {
-        std::string meshes = "[";
-        for (std::size_t i = 0; i < mesh_count; ++i) {
-            meshes += std::string(i ? "," : "") +
-                      R"({ "primitives": [{ "attributes": { "POSITION": 0 }, "indices": 1 }] })";
-        }
-        meshes += "]";
-        const std::string gltf = R"({
+    const std::string gltf = R"({
   "asset": { "version": "2.0" },
   "buffers": [{ "byteLength": 44,
     "uri": "data:application/octet-stream;base64,AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAAAAABAAIAAAA=" }],
@@ -477,35 +470,76 @@ TEST_CASE("glTF node transforms are baked into single-use meshes and left alone 
       "min": [0.0, 0.0, 0.0], "max": [1.0, 1.0, 0.0] },
     { "bufferView": 1, "componentType": 5123, "count": 3, "type": "SCALAR" }
   ],
-  "meshes": )" + meshes + R"(,
-  "nodes": )" + nodes_json + R"(,
+  "meshes": [
+    { "primitives": [{ "attributes": { "POSITION": 0 }, "indices": 1 }] },
+    { "primitives": [{ "attributes": { "POSITION": 0 }, "indices": 1 }] }
+  ],
+  "nodes": [
+    { "mesh": 0, "scale": [2.0, 2.0, 2.0], "translation": [10.0, 0.0, 0.0] },
+    { "mesh": 1, "translation": [5.0, 0.0, 0.0], "children": [2] },
+    { "mesh": 1, "translation": [0.0, 7.0, 0.0] }
+  ],
   "scenes": [{ "nodes": [0, 1] }]
 })";
-        const auto path = std::filesystem::temp_directory_path() / "yr_nodes_test.gltf";
-        {
-            std::ofstream out(path);
-            out << gltf;
-        }
-        auto scene = yr::asset::load_gltf_scene(path.string());
-        std::filesystem::remove(path);
-        REQUIRE(scene.has_value());
-        return std::move(*scene);
-    };
-    auto max_x = [](const yr::asset::MeshAsset& m) {
-        float best = -1e9f;
-        for (const auto& v : m.vertices) best = std::max(best, v.position[0]);
-        return best;
-    };
+    const auto path = std::filesystem::temp_directory_path() / "yr_nodes_test.gltf";
+    {
+        std::ofstream out(path);
+        out << gltf;
+    }
+    auto scene = yr::asset::load_gltf_scene(path.string());
+    std::filesystem::remove(path);
+    REQUIRE(scene.has_value());
+    REQUIRE(scene->meshes.size() == 2);
 
-    // Mesh 0 is used by one node (scale 2, translate +10 in x) -> baked: unit triangle becomes x in [10, 12].
-    // Mesh 1 is instanced by two nodes -> stays in local space.
-    const auto scene = load(R"([
-      { "mesh": 0, "scale": [2.0, 2.0, 2.0], "translation": [10.0, 0.0, 0.0] },
-      { "mesh": 1, "translation": [5.0, 0.0, 0.0],
-        "children": [2] },
-      { "mesh": 1, "translation": [0.0, 7.0, 0.0] }
-    ])", 2);
-    REQUIRE(scene.meshes.size() == 2);
-    CHECK(max_x(scene.meshes[0]) == Catch::Approx(12.0f));
-    CHECK(max_x(scene.meshes[1]) == Catch::Approx(1.0f));
+    // Vertices stay in local space (unit triangle); placement lives in the instances.
+    for (const auto& m : scene->meshes) {
+        float max_x = -1e9f;
+        for (const auto& v : m.vertices) max_x = std::max(max_x, v.position[0]);
+        CHECK(max_x == Catch::Approx(1.0f));
+    }
+
+    // node 0 -> mesh 0; node 1 and its child node 2 -> mesh 1 (two instances of one mesh).
+    REQUIRE(scene->instances.size() == 3);
+    const auto& i0 = scene->instances[0];
+    CHECK(i0.mesh_index == 0u);
+    CHECK(i0.world[0] == Catch::Approx(2.0f));   // scale x
+    CHECK(i0.world[12] == Catch::Approx(10.0f)); // translation x
+    const auto& i1 = scene->instances[1];
+    CHECK(i1.mesh_index == 1u);
+    CHECK(i1.world[12] == Catch::Approx(5.0f));
+    const auto& i2 = scene->instances[2];
+    CHECK(i2.mesh_index == 1u);
+    CHECK(i2.world[12] == Catch::Approx(5.0f));  // parent translation composes
+    CHECK(i2.world[13] == Catch::Approx(7.0f));
+}
+
+TEST_CASE("glTF without a scene graph gets one identity instance per mesh", "[asset][gltf][nodes]") {
+    // The minimal triangle file used elsewhere has meshes but no nodes/scenes.
+    const std::string gltf = R"({
+  "asset": { "version": "2.0" },
+  "buffers": [{ "byteLength": 44,
+    "uri": "data:application/octet-stream;base64,AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAAAAABAAIAAAA=" }],
+  "bufferViews": [
+    { "buffer": 0, "byteOffset": 0, "byteLength": 36 },
+    { "buffer": 0, "byteOffset": 36, "byteLength": 6 }
+  ],
+  "accessors": [
+    { "bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3",
+      "min": [0.0, 0.0, 0.0], "max": [1.0, 1.0, 0.0] },
+    { "bufferView": 1, "componentType": 5123, "count": 3, "type": "SCALAR" }
+  ],
+  "meshes": [{ "primitives": [{ "attributes": { "POSITION": 0 }, "indices": 1 }] }]
+})";
+    const auto path = std::filesystem::temp_directory_path() / "yr_no_nodes_test.gltf";
+    {
+        std::ofstream out(path);
+        out << gltf;
+    }
+    auto scene = yr::asset::load_gltf_scene(path.string());
+    std::filesystem::remove(path);
+    REQUIRE(scene.has_value());
+    REQUIRE(scene->instances.size() == 1);
+    CHECK(scene->instances[0].mesh_index == 0u);
+    CHECK(scene->instances[0].world[0] == 1.0f);
+    CHECK(scene->instances[0].world[12] == 0.0f);
 }

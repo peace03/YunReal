@@ -237,27 +237,42 @@ yr::Result<std::vector<std::string>> render_scene_headless_aovs(
         if (!mr.visible) {
             return;
         }
-        RenderObject obj;
-        obj.model = yr::ecs::local_matrix(tr);
+        // A MeshRenderer expands to one object per glTF node placement (instances of the same
+        // mesh are copies here; the CLI renderer is a simple offline path).
+        struct Placed {
+            asset::MeshAsset mesh;
+            Mat4 node_world{1.0f};
+        };
+        std::vector<Placed> placed;
         if (mr.mesh == "procedural://cube") {
-            obj.mesh = asset::create_procedural_cube(1.0f);
+            placed.push_back({asset::create_procedural_cube(1.0f), Mat4(1.0f)});
         } else if (mr.mesh == "procedural://uv_sphere" || mr.mesh.empty()) {
-            obj.mesh = asset::create_procedural_uv_sphere(0.55f, 32, 48);
+            placed.push_back({asset::create_procedural_uv_sphere(0.55f, 32, 48), Mat4(1.0f)});
         } else {
             const std::filesystem::path mesh_path = path_from_utf8(mr.mesh);
             const std::filesystem::path full_mesh_path =
                 mesh_path.is_relative() ? (scene_dir / mesh_path) : mesh_path;
             auto gltf = asset::load_gltf_scene(path_to_utf8(full_mesh_path));
             if (gltf && !gltf->meshes.empty()) {
-                obj.mesh = std::move(gltf->meshes.front());
+                for (const auto& inst : gltf->instances) {
+                    if (inst.mesh_index >= gltf->meshes.size()) continue;
+                    Mat4 w(1.0f);
+                    std::memcpy(&w, inst.world.data(), sizeof(w));
+                    placed.push_back({gltf->meshes[inst.mesh_index], w});
+                }
             } else {
-                obj.mesh = asset::create_procedural_uv_sphere(0.55f, 32, 48);
+                placed.push_back({asset::create_procedural_uv_sphere(0.55f, 32, 48), Mat4(1.0f)});
             }
         }
-        obj.material.model = obj.model;
-        obj.material.normal_matrix = compute_normal_matrix(obj.model);
-        load_material_file(scene_dir, mr.material, obj.material);
-        objects.push_back(std::move(obj));
+        for (auto& p : placed) {
+            RenderObject obj;
+            obj.model = yr::ecs::local_matrix(tr) * p.node_world;
+            obj.mesh = std::move(p.mesh);
+            obj.material.model = obj.model;
+            obj.material.normal_matrix = compute_normal_matrix(obj.model);
+            load_material_file(scene_dir, mr.material, obj.material);
+            objects.push_back(std::move(obj));
+        }
     });
 
     const std::filesystem::path out_dir_path = path_from_utf8(req.output_dir);

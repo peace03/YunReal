@@ -627,3 +627,77 @@ TEST_CASE("Runtime: scene settings.render_graph is honored", "[runtime][gpu][reg
     CHECK(rt.active_scene_settings().render_graph.has_value());
     CHECK_FALSE(rt.render_frame().has_value());
 }
+
+TEST_CASE("Runtime: a glTF mesh used by several nodes is drawn once per node and shares one buffer",
+          "[runtime][gltf][instancing][gpu]") {
+    TempDirGuard tmp("instancing");
+    auto write_model = [&](const char* name, std::string_view nodes_json) {
+        const std::string gltf = std::string(R"({
+  "asset": { "version": "2.0" },
+  "buffers": [{ "byteLength": 44,
+    "uri": "data:application/octet-stream;base64,AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAAAAABAAIAAAA=" }],
+  "bufferViews": [
+    { "buffer": 0, "byteOffset": 0, "byteLength": 36 },
+    { "buffer": 0, "byteOffset": 36, "byteLength": 6 }
+  ],
+  "accessors": [
+    { "bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3",
+      "min": [0.0, 0.0, 0.0], "max": [1.0, 1.0, 0.0] },
+    { "bufferView": 1, "componentType": 5123, "count": 3, "type": "SCALAR" }
+  ],
+  "meshes": [{ "primitives": [{ "attributes": { "POSITION": 0 }, "indices": 1 }] }],
+  "nodes": )") + std::string(nodes_json) + R"(,
+  "scenes": [{ "nodes": [0, 1, 2] }]
+})";
+        write_text_file(tmp.dir / name, gltf);
+    };
+    write_model("one.gltf", R"([{ "mesh": 0 }, { "translation": [9, 0, 0] }, { "translation": [0, 9, 0] }])");
+    write_model("three.gltf", R"([{ "mesh": 0 }, { "mesh": 0, "translation": [2, 0, 0] }, { "mesh": 0, "translation": [-2, 0, 0] }])");
+
+    auto make_scene = [&](const char* scene_name, const char* model) {
+        const auto path = tmp.dir / scene_name;
+        write_text_file(path, std::string(R"({
+  "version": "1.0",
+  "entities": [
+    { "id": "Cam", "components": { "Transform": { "position": [0, 1, 6] },
+        "Camera": { "fov_deg": 60.0, "primary": true } } },
+    { "id": "Sun", "components": { "Transform": { "rotation_euler_deg": [-50, 20, 0] },
+        "DirectionalLight": { "intensity_lux": 90000.0, "cast_shadows": true } } },
+    { "id": "Model", "components": { "Transform": {},
+        "MeshRenderer": { "mesh": ")") + model + R"(", "visible": true } } }
+  ]
+})");
+        return path;
+    };
+
+    yr::runtime::EngineRuntime rt;
+    auto init = rt.initialize({.headless = true,
+                               .enable_validation = true,
+                               .enable_rhi = true,
+                               .enable_physics = false,
+                               .enable_audio = false,
+                               .enable_animation = false,
+                               .enable_scripts = false,
+                               .width = 64,
+                               .height = 64});
+    if (!init) {
+        SKIP("Headless Vulkan runtime unavailable: " << init.error().message);
+    }
+
+    REQUIRE(rt.load_scene_file(make_scene("one.yun.scene.json", "one.gltf")).has_value());
+    auto one = rt.render_frame();
+    REQUIRE(one.has_value());
+    REQUIRE(rt.load_scene_file(make_scene("three.yun.scene.json", "three.gltf")).has_value());
+    auto three = rt.render_frame();
+    REQUIRE(three.has_value());
+
+    // Each node placement is its own draw of the shared mesh.
+    CHECK(one->scene_draws == 1u);
+    CHECK(three->scene_draws == 3u);
+    CHECK(three->validation_errors == 0u);
+
+    // Instances share a model's vertex data: the model is one cache entry, not one per node.
+    const auto model = rt.load_scene_model("three.gltf");
+    CHECK(model.meshes.size() == 1u);
+    CHECK(model.instances.size() == 3u);
+}

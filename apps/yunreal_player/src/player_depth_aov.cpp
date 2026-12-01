@@ -7,6 +7,7 @@
 #include "yunreal/ecs/transform_math.hpp"
 
 #include <cstddef>
+#include <cstring>
 #include <optional>
 #include <span>
 #include <vector>
@@ -176,30 +177,39 @@ Result<std::string> capture_depth_aov_png(runtime::EngineRuntime& runtime,
     std::optional<Error> upload_err;
     runtime.world().raw().each([&](flecs::entity e, const ecs::Transform& tr, const ecs::MeshRenderer& mr) {
         if (upload_err.has_value() || !mr.visible) return;
-        const asset::MeshAsset mesh = runtime.load_scene_mesh(mr.mesh);
-        const auto vb_bytes = std::span<const u8>(
-            reinterpret_cast<const u8*>(mesh.vertices.data()),
-            mesh.vertices.size() * sizeof(asset::Vertex));
-        const auto ib_bytes = std::span<const u8>(
-            reinterpret_cast<const u8*>(mesh.indices.data()),
-            mesh.indices.size() * sizeof(u32));
+        // Every glTF node placement is drawn. Depth AOV is a one-off capture, so each instance
+        // simply gets its own buffer copy instead of sharing vertex data like the live renderer.
+        const auto model = runtime.load_scene_model(mr.mesh);
+        for (const auto& inst : model.instances) {
+            if (upload_err.has_value() || inst.mesh_index >= model.meshes.size()) break;
+            const asset::MeshAsset& mesh = model.meshes[inst.mesh_index];
+            if (mesh.vertices.empty() || mesh.indices.empty()) continue;
+            const auto vb_bytes = std::span<const u8>(
+                reinterpret_cast<const u8*>(mesh.vertices.data()),
+                mesh.vertices.size() * sizeof(asset::Vertex));
+            const auto ib_bytes = std::span<const u8>(
+                reinterpret_cast<const u8*>(mesh.indices.data()),
+                mesh.indices.size() * sizeof(u32));
 
-        auto vb = device->create_buffer({.size_bytes = vb_bytes.size(), .vertex_buffer = true});
-        auto ib = device->create_buffer({.size_bytes = ib_bytes.size(), .index_buffer = true});
-        auto ubo = device->create_buffer({.size_bytes = sizeof(DepthMaterialConstants), .uniform_buffer = true});
-        if (!vb || !ib || !ubo) {
-            if (vb) device->destroy_buffer(*vb);
-            if (ib) device->destroy_buffer(*ib);
-            if (ubo) device->destroy_buffer(*ubo);
-            upload_err = Error{ErrorCode::RhiError, "Failed to allocate depth AOV mesh buffers.", {}};
-            return;
+            auto vb = device->create_buffer({.size_bytes = vb_bytes.size(), .vertex_buffer = true});
+            auto ib = device->create_buffer({.size_bytes = ib_bytes.size(), .index_buffer = true});
+            auto ubo = device->create_buffer({.size_bytes = sizeof(DepthMaterialConstants), .uniform_buffer = true});
+            if (!vb || !ib || !ubo) {
+                if (vb) device->destroy_buffer(*vb);
+                if (ib) device->destroy_buffer(*ib);
+                if (ubo) device->destroy_buffer(*ubo);
+                upload_err = Error{ErrorCode::RhiError, "Failed to allocate depth AOV mesh buffers.", {}};
+                break;
+            }
+            meshes.push_back(DepthMesh{*vb, *ib, *ubo, static_cast<u32>(mesh.indices.size())});
+            DepthMaterialConstants mc{};
+            Mat4 node_world(1.0f);
+            std::memcpy(&node_world, inst.world.data(), sizeof(node_world)); // column-major
+            mc.model = ecs::world_matrix(e, tr) * node_world;
+            if (auto r = device->upload_buffer(*vb, vb_bytes); !r) { upload_err = r.error(); break; }
+            if (auto r = device->upload_buffer(*ib, ib_bytes); !r) { upload_err = r.error(); break; }
+            if (auto r = device->upload_buffer(*ubo, as_bytes(mc)); !r) { upload_err = r.error(); break; }
         }
-        meshes.push_back(DepthMesh{*vb, *ib, *ubo, static_cast<u32>(mesh.indices.size())});
-        DepthMaterialConstants mc{};
-        mc.model = ecs::world_matrix(e, tr);
-        if (auto r = device->upload_buffer(*vb, vb_bytes); !r) { upload_err = r.error(); return; }
-        if (auto r = device->upload_buffer(*ib, ib_bytes); !r) { upload_err = r.error(); return; }
-        if (auto r = device->upload_buffer(*ubo, as_bytes(mc)); !r) { upload_err = r.error(); return; }
     });
     if (upload_err.has_value()) return fail(*upload_err);
 

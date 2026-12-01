@@ -55,10 +55,20 @@ struct MaterialAsset {
     f32 alpha_cutoff = 0.0f;
 };
 
+/// One placement of a glTF mesh: the default scene's node world transform (column-major 4x4).
+/// A mesh used by several nodes yields several instances that share its vertex data.
+struct MeshInstance {
+    u32 mesh_index = 0;
+    std::array<f32, 16> world{1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f,
+                              0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};
+};
+
 struct SceneAsset {
     std::string source_path;
     std::vector<MeshAsset> meshes;
     std::vector<MaterialAsset> materials;
+    /// Default-scene node placements. Without scene nodes: one identity instance per mesh.
+    std::vector<MeshInstance> instances;
 };
 
 /// Loads glTF 2.0 assets via fastgltf + meshoptimizer in Phase 1.

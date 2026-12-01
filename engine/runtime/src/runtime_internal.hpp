@@ -48,6 +48,18 @@ struct CachedGpuMesh {
     std::vector<CachedMeshPart> parts;
 };
 
+/// A MeshRenderer key's GPU data: the file's meshes plus every node placement of them. Instances
+/// of one mesh share its vertex/index buffers.
+struct CachedModelInstance {
+    u32 mesh_index = 0;
+    std::array<f32, 16> world{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+};
+
+struct CachedGpuModel {
+    std::vector<CachedGpuMesh> meshes;
+    std::vector<CachedModelInstance> instances;
+};
+
 struct EngineRuntime::Impl {
     bool initialized = false;
     RuntimeConfig config{};
@@ -96,7 +108,7 @@ struct EngineRuntime::Impl {
     bool particles_initialized = false;
 #endif
 
-    std::unordered_map<std::string, CachedGpuMesh> mesh_cache;
+    std::unordered_map<std::string, CachedGpuModel> mesh_cache;
     /// Material textures by "<path>|srgb" / "<path>|linear"; uploaded once with a full mip chain.
     std::unordered_map<std::string, rhi::TextureHandle> texture_cache;
     std::unordered_map<u64, std::array<f32, 16>> prev_model_matrices;
@@ -134,7 +146,7 @@ struct EngineRuntime::Impl {
     [[nodiscard]] Result<void> initialize_gpu();
     void shutdown_gpu();
     void clear_mesh_cache();
-    [[nodiscard]] Result<CachedGpuMesh*> get_or_upload_mesh(const std::string& mesh_key);
+    [[nodiscard]] Result<CachedGpuModel*> get_or_upload_model(const std::string& mesh_key);
     /// Invalid handle when the image cannot be loaded (the PBR pass then uses its fallback).
     [[nodiscard]] rhi::TextureHandle get_or_upload_texture(
         const std::filesystem::path& path,

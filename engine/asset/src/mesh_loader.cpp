@@ -366,13 +366,8 @@ Result<SceneAsset> load_gltf_scene(const std::string& path) {
         scene.materials.push_back(std::move(material));
     }
 
-    // Node transforms of the default scene. A mesh used by exactly one node has that node's
-    // world transform baked into its vertices, so models appear at their authored scale and
-    // orientation (e.g. Sponza's 0.008 node scale). Meshes instanced by several nodes stay in
-    // local space: sharing one vertex buffer between instances needs per-instance transforms
-    // that this single-mesh-per-key import path does not carry.
-    std::vector<glm::mat4> mesh_world(gltf_asset.meshes.size(), glm::mat4(1.0f));
-    std::vector<u32> mesh_node_uses(gltf_asset.meshes.size(), 0u);
+    // Node placements of the default scene (world = parent chain x local). Meshes keep their
+    // own local-space vertices so one vertex buffer serves every instance of a mesh.
     if (!gltf_asset.scenes.empty()) {
         const std::size_t scene_index =
             gltf_asset.defaultScene.has_value() ? *gltf_asset.defaultScene : 0u;
@@ -380,13 +375,14 @@ Result<SceneAsset> load_gltf_scene(const std::string& path) {
             fastgltf::iterateSceneNodes(
                 gltf_asset, scene_index, fastgltf::math::nmat4x4(),
                 [&](const fastgltf::Node& node, const fastgltf::math::nmat4x4& world) {
-                    if (!node.meshIndex.has_value() || *node.meshIndex >= mesh_world.size()) {
+                    if (!node.meshIndex.has_value() ||
+                        *node.meshIndex >= gltf_asset.meshes.size()) {
                         return;
                     }
-                    glm::mat4 m(1.0f);
-                    std::memcpy(&m, world.data(), sizeof(m)); // both column-major float[16]
-                    mesh_world[*node.meshIndex] = m;
-                    ++mesh_node_uses[*node.meshIndex];
+                    MeshInstance inst;
+                    inst.mesh_index = static_cast<u32>(*node.meshIndex);
+                    std::memcpy(inst.world.data(), world.data(), sizeof(inst.world)); // column-major
+                    scene.instances.push_back(inst);
                 });
         }
     }
@@ -547,33 +543,19 @@ Result<SceneAsset> load_gltf_scene(const std::string& path) {
             }
         }
 
-        const std::size_t mesh_slot = scene.meshes.size();
-        if (mesh_slot < mesh_node_uses.size() && mesh_node_uses[mesh_slot] == 1u &&
-            mesh_world[mesh_slot] != glm::mat4(1.0f)) {
-            const glm::mat4& world = mesh_world[mesh_slot];
-            const glm::mat3 normal_matrix = glm::transpose(glm::inverse(glm::mat3(world)));
-            for (auto& v : mesh.vertices) {
-                const glm::vec3 p = glm::vec3(world * glm::vec4(v.position[0], v.position[1], v.position[2], 1.0f));
-                const glm::vec3 n = glm::normalize(normal_matrix * glm::vec3(v.normal[0], v.normal[1], v.normal[2]));
-                const glm::vec3 t = glm::normalize(glm::mat3(world) * glm::vec3(v.tangent[0], v.tangent[1], v.tangent[2]));
-                v.position = {p.x, p.y, p.z};
-                if (std::isfinite(n.x + n.y + n.z)) v.normal = {n.x, n.y, n.z};
-                if (std::isfinite(t.x + t.y + t.z)) v.tangent = {t.x, t.y, t.z, v.tangent[3]};
-            }
-            if (glm::determinant(glm::mat3(world)) < 0.0f) {
-                // Mirroring flips triangle orientation: restore the winding.
-                for (std::size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
-                    std::swap(mesh.indices[i + 1], mesh.indices[i + 2]);
-                }
-            }
-        }
-
         if (!mesh.vertices.empty() && !mesh.indices.empty()) {
             if (auto opt_res = optimize_and_build_meshlets(mesh); !opt_res) {
                 return std::unexpected(opt_res.error());
             }
         }
         scene.meshes.push_back(std::move(mesh));
+    }
+
+    if (scene.instances.empty()) {
+        // No scene graph (or no mesh nodes): place every mesh once at the origin.
+        for (std::size_t m = 0; m < scene.meshes.size(); ++m) {
+            scene.instances.push_back(MeshInstance{.mesh_index = static_cast<u32>(m)});
+        }
     }
 
     return scene;
