@@ -1,0 +1,63 @@
+﻿[CmdletBinding()]
+param(
+    [string]$OutDir = "",
+    [switch]$SkipBuild
+)
+
+# yunreal_player 단독 배포 폴더를 만든다 (Release 빌드).
+#   powershell -ExecutionPolicy Bypass -File scripts/package.ps1
+# 결과: dist/YunRealPlayer/ — 다른 PC에 폴더째 복사해 yunreal_player.exe를 실행.
+# 대상 PC에 필요한 것: Vulkan 1.3 지원 GPU 드라이버뿐 (Node.js, Vulkan SDK, VC 재배포 패키지 불필요).
+$ErrorActionPreference = "Stop"
+$RepoRoot = Split-Path -Parent $PSScriptRoot
+$Preset = "windows-msvc-release"
+. (Join-Path $PSScriptRoot "vulkan_env.ps1")
+
+if (-not $OutDir) { $OutDir = Join-Path $RepoRoot "dist\YunRealPlayer" }
+
+if (-not $SkipBuild) {
+    & powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "build.ps1") -Preset $Preset
+    if ($LASTEXITCODE -ne 0) { throw "Release 빌드 실패 (exit $LASTEXITCODE)" }
+}
+
+$exe = Join-Path $RepoRoot "build\$Preset\apps\yunreal_player\yunreal_player.exe"
+if (-not (Test-Path $exe)) { throw "플레이어 실행 파일이 없습니다: $exe" }
+
+if (Test-Path $OutDir) { Remove-Item -Recurse -Force $OutDir }
+New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+
+function Copy-Tree([string]$RelPath) {
+    $src = Join-Path $RepoRoot $RelPath
+    $dst = Join-Path $OutDir $RelPath
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dst) | Out-Null
+    Copy-Item -Recurse -Force $src $dst
+}
+
+# 1. 실행 파일
+Copy-Item $exe $OutDir
+
+# 2. Slang 런타임 셰이더 컴파일러 (Vulkan SDK에서 앱 로컬 배포)
+if (-not $env:VULKAN_SDK) { throw "VULKAN_SDK를 찾을 수 없어 slang DLL을 복사할 수 없습니다." }
+Get-ChildItem (Join-Path $env:VULKAN_SDK "Bin") -Filter "slang*.dll" | Copy-Item -Destination $OutDir
+
+# 3. MSVC 런타임 (앱 로컬 배포: VC 재배포 패키지 설치 불필요)
+$vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+$vs = & $vswhere -latest -products * -property installationPath
+$crt = Get-ChildItem (Join-Path $vs "VC\Redist\MSVC") -Directory |
+    Sort-Object Name -Descending |
+    ForEach-Object { Get-ChildItem (Join-Path $_.FullName "x64") -Directory -Filter "Microsoft.VC*.CRT" -ErrorAction SilentlyContinue } |
+    Select-Object -First 1
+if (-not $crt) { throw "MSVC 재배포 CRT 폴더를 찾지 못했습니다." }
+Get-ChildItem $crt.FullName -Filter "*.dll" | Copy-Item -Destination $OutDir
+
+# 4. 런타임 에셋: 셰이더(런타임 Slang 컴파일), 샘플 게임, 스키마
+Copy-Tree "shaders"
+Copy-Tree "samples\03_vertical_slice"
+Copy-Tree "schemas"
+
+# 5. TypeScript 게임플레이 툴체인: SDK 소스 + 네이티브 esbuild.exe (Node.js 없이 CLI 경로로 번들)
+Copy-Tree "sdk\ts\src"
+Copy-Tree "sdk\ts\node_modules\@esbuild\win32-x64"
+
+$sizeMb = [math]::Round(((Get-ChildItem $OutDir -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), 1)
+Write-Host "==> 패키지 완료: $OutDir ($sizeMb MB)"
