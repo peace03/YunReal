@@ -1,0 +1,45 @@
+add_library(yr_runtime STATIC
+    src/engine_runtime.cpp
+    src/runtime_frame.cpp
+    src/runtime_mcp_bridge.cpp
+    src/runtime_renderer.cpp
+    src/runtime_sim.cpp
+)
+add_library(yr::runtime ALIAS yr_runtime)
+
+target_include_directories(yr_runtime
+    PUBLIC
+        "${CMAKE_CURRENT_SOURCE_DIR}/include"
+)
+
+target_link_libraries(yr_runtime
+    PUBLIC
+        yr::core
+        yr::platform
+        yr::rhi
+        yr::ecs
+        yr::asset
+        yr::render
+        yr::scene
+        yr::ai_bridge
+        glaze::glaze
+        yr_compiler_options
+)
+
+if(YR_ENABLE_PHASE3_SUBSYSTEMS)
+    target_link_libraries(yr_runtime
+        PUBLIC
+            yr::physics
+            yr::animation
+            yr::audio
+    )
+    target_compile_definitions(yr_runtime PUBLIC YR_RUNTIME_HAS_PHASE3=1)
+endif()
+
+if(YR_ENABLE_SCRIPT)
+    target_link_libraries(yr_runtime
+        PUBLIC
+            yr::script
+    )
+    target_compile_definitions(yr_runtime PUBLIC YR_RUNTIME_HAS_SCRIPT=1)
+endif()

@@ -7,6 +7,7 @@
 #include <functional>
 #include <iosfwd>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -26,6 +27,18 @@ struct McpEngineHooks {
     std::function<Result<std::vector<std::string>>(const AovCaptureRequest&)> capture_aov;
     std::function<Result<FrameReport>(u32 frames)> profile_frame;
     std::function<Result<std::string>(std::string_view shader_path)> recompile_shader;
+
+    // Phase 4 runtime & live-editor synchronization hooks.
+    std::function<Result<std::string>(std::string_view scene_path)> load_scene;
+    std::function<Result<std::string>(std::string_view patch_json)> patch_live_scene;
+    std::function<Result<ImageDiffResult>(std::string_view candidate_path,
+                                          std::string_view golden_path,
+                                          f64 ssim_threshold,
+                                          std::optional<f64> flip_threshold)>
+        compare_golden;
+    std::function<Result<std::string>(std::string_view module_path)> reload_script;
+    std::function<Result<std::string>(u32 steps, f32 fixed_dt, u64 seed)> step_simulation;
+    std::function<void(std::string_view event_name, std::string_view payload_json)> on_live_sync;
 };
 
 /// Registry for YunReal MCP / JSON-RPC 2.0 tools (CLI & live editor bridge).
@@ -42,7 +55,7 @@ public:
 /// Creates a standard MCP tool registry instance.
 [[nodiscard]] std::unique_ptr<IMcpToolRegistry> create_mcp_registry();
 
-/// Registers YunReal's canonical Phase 1 MCP tools against a live ECS world + optional render hooks.
+/// Registers YunReal's 9 canonical MCP tools against a live ECS world + optional runtime hooks.
 void register_default_tools(IMcpToolRegistry& registry,
                             ecs::World& world,
                             McpEngineHooks hooks = {});

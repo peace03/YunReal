@@ -1,0 +1,183 @@
+#pragma once
+
+#include "yunreal/ai_bridge/frame_report.hpp"
+#include "yunreal/ai_bridge/mcp_server.hpp"
+#include "yunreal/core/result.hpp"
+#include "yunreal/core/types.hpp"
+#include "yunreal/ecs/scene_codec.hpp"
+#include "yunreal/ecs/world.hpp"
+#include "yunreal/platform/window.hpp"
+#include "yunreal/rhi/rhi_device.hpp"
+#include "yunreal/scene/scene_manager.hpp"
+
+#include <array>
+#include <filesystem>
+#include <functional>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace yr::physics {
+class PhysicsWorld;
+}
+namespace yr::animation {
+class AnimationSystem;
+}
+namespace yr::audio {
+class AudioEngine;
+}
+namespace yr::script {
+class IScriptEngine;
+}
+
+namespace yr::runtime {
+
+/// Configuration for initializing EngineRuntime (headless or windowed).
+struct RuntimeConfig {
+    bool headless = true;
+    bool enable_validation = true;
+    bool enable_gpu_timestamps = true;
+    bool enable_rhi = true;
+    bool enable_physics = true;
+    bool enable_audio = true;
+    bool enable_animation = true;
+    bool enable_scripts = true;
+    bool enable_meshlets = false;
+    bool enable_rt_gi = false;
+    bool enable_particles = true;
+    bool enable_hot_reload = true;
+    u32 width = 640;
+    u32 height = 360;
+    f32 fixed_dt = 1.0f / 60.0f;
+    u64 seed = 42;
+    std::filesystem::path ts_sdk_dir;
+    std::filesystem::path shader_root;
+    platform::IWindow* window = nullptr;
+};
+
+/// Per-entity transform delta emitted by deterministic simulation stepping.
+struct EntityTransformDiff {
+    std::string entity;
+    std::array<f32, 3> prev_position{0.0f, 0.0f, 0.0f};
+    std::array<f32, 3> position{0.0f, 0.0f, 0.0f};
+    std::array<f32, 3> prev_rotation_euler_deg{0.0f, 0.0f, 0.0f};
+    std::array<f32, 3> rotation_euler_deg{0.0f, 0.0f, 0.0f};
+};
+
+/// Deterministic simulation step output (Glaze-reflectable C++23 aggregate).
+struct SimStepResult {
+    u32 steps = 0;
+    f32 fixed_dt = 1.0f / 60.0f;
+    u64 seed = 42;
+    u64 physics_state_hash = 0;
+    u64 total_sim_steps = 0;
+    std::vector<EntityTransformDiff> diffs;
+    std::vector<std::string> logs;
+};
+
+/// Summary of script reload execution (Glaze-reflectable C++23 aggregate).
+struct ScriptReloadSummary {
+    bool ok = true;
+    u32 reloaded_count = 0;
+    f64 total_ms = 0.0;
+    std::vector<std::string> modules;
+    std::vector<std::string> diagnostics;
+};
+
+/// Metrics produced by EngineRuntime::render_frame().
+struct RuntimeFrameStats {
+    u64 frame_index = 0;
+    u32 width = 0;
+    u32 height = 0;
+    f64 cpu_ms = 0.0;
+    f64 gpu_ms = 0.0;
+    u32 active_passes = 0;
+    u32 draw_calls = 0;
+    u32 validation_errors = 0;
+    u32 meshlets_visible = 0;
+    u32 rt_instances = 0;
+    u32 alive_particles = 0;
+};
+
+using LiveSyncCallback =
+    std::function<void(std::string_view event_name, std::string_view payload_json)>;
+
+/// Layer 4 unified engine runtime integrating ECS, Scene, Scripting, Physics, Animation,
+/// Audio, RHI, RenderGraph, PBR/PostFX/Meshlet/RT-GI/Particles, and the 9-tool MCP registry.
+class EngineRuntime {
+public:
+    EngineRuntime();
+    ~EngineRuntime();
+
+    EngineRuntime(const EngineRuntime&) = delete;
+    EngineRuntime& operator=(const EngineRuntime&) = delete;
+    EngineRuntime(EngineRuntime&&) noexcept;
+    EngineRuntime& operator=(EngineRuntime&&) noexcept;
+
+    [[nodiscard]] Result<void> initialize(const RuntimeConfig& config = {});
+    void shutdown();
+
+    [[nodiscard]] bool is_initialized() const noexcept;
+    [[nodiscard]] const RuntimeConfig& config() const noexcept;
+
+    /// Loads a `.yun.scene.json` file, resets deterministic subsystems, and attaches entity scripts.
+    [[nodiscard]] Result<ecs::SceneDocument> load_scene_file(
+        const std::filesystem::path& scene_path);
+
+    /// Applies an RFC 6902 JSON Patch atomically to the active live ECS world.
+    [[nodiscard]] Result<std::string> patch_scene_atomic(std::string_view patch_json);
+
+    /// Reloads TypeScript modules ("all" or specific path) into QuickJS-NG.
+    [[nodiscard]] Result<ScriptReloadSummary> reload_scripts(std::string_view module_path = "all");
+
+    /// Polls watched scene and script files for live hot-reload updates.
+    [[nodiscard]] Result<void> poll_hot_reload();
+
+    /// Deterministically advances scripts, Jolt physics, ozz-animation, miniaudio, and ECS.
+    [[nodiscard]] Result<SimStepResult> step_simulation(u32 steps = 1,
+                                                        f32 fixed_dt = 1.0f / 60.0f,
+                                                        u64 seed = 42);
+
+    /// Resizes offscreen rendering targets.
+    [[nodiscard]] Result<void> resize(u32 width, u32 height);
+
+    /// Renders a single frame through RDG + PBR + PostFX (+ optional Meshlet/RT-GI/Particles).
+    [[nodiscard]] Result<RuntimeFrameStats> render_frame();
+
+    /// Returns the final tonemapped LDR texture produced by the last render_frame() call.
+    [[nodiscard]] rhi::TextureHandle last_lit_texture() const noexcept;
+
+    /// Returns the GPU texture handle for a named RDG resource/AOV from the last frame.
+    [[nodiscard]] rhi::TextureHandle aov_texture(std::string_view aov_name) const noexcept;
+
+    /// Captures requested AOV layers to PNG files on disk.
+    [[nodiscard]] Result<std::vector<std::string>> capture_aov(
+        const ai_bridge::AovCaptureRequest& request);
+
+    /// Profiles `frames` rendered frames and returns a Glaze-serializable FrameReport.
+    [[nodiscard]] Result<ai_bridge::FrameReport> profile_frame(u32 frames = 1);
+
+    [[nodiscard]] const RuntimeFrameStats& last_frame_stats() const noexcept;
+
+    [[nodiscard]] ecs::World& world() noexcept;
+    [[nodiscard]] const ecs::World& world() const noexcept;
+    [[nodiscard]] scene::SceneManager& scene_manager() noexcept;
+    [[nodiscard]] rhi::IRhiDevice* rhi_device() noexcept;
+    [[nodiscard]] const rhi::IRhiDevice* rhi_device() const noexcept;
+    [[nodiscard]] physics::PhysicsWorld* physics_world() noexcept;
+    [[nodiscard]] animation::AnimationSystem* animation_system() noexcept;
+    [[nodiscard]] audio::AudioEngine* audio_engine() noexcept;
+    [[nodiscard]] script::IScriptEngine* script_engine() noexcept;
+    [[nodiscard]] ai_bridge::IMcpToolRegistry& mcp_registry() noexcept;
+    [[nodiscard]] const ai_bridge::IMcpToolRegistry& mcp_registry() const noexcept;
+
+    void set_live_sync_callback(LiveSyncCallback callback);
+    [[nodiscard]] const std::filesystem::path& active_scene_path() const noexcept;
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+
+} // namespace yr::runtime

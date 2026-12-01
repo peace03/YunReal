@@ -1,0 +1,128 @@
+#pragma once
+
+#include "yunreal/runtime/engine_runtime.hpp"
+
+#include "yunreal/asset/mesh_loader.hpp"
+#include "yunreal/render/pbr_passes.hpp"
+#include "yunreal/render/postfx_passes.hpp"
+#include "yunreal/render/render_graph.hpp"
+
+#ifdef YR_RUNTIME_HAS_PHASE3
+#include "yunreal/animation/animation_system.hpp"
+#include "yunreal/audio/audio_engine.hpp"
+#include "yunreal/physics/physics_world.hpp"
+#include "yunreal/render/gpu_particles.hpp"
+#include "yunreal/render/meshlet_pipeline.hpp"
+#include "yunreal/render/rt_gi_pipeline.hpp"
+#endif
+
+#ifdef YR_RUNTIME_HAS_SCRIPT
+#include "yunreal/script/script_engine.hpp"
+#endif
+
+#include <array>
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <vector>
+
+namespace yr::runtime {
+
+struct CachedGpuMesh {
+    asset::MeshAsset cpu_mesh;
+    rhi::BufferHandle vb{};
+    rhi::BufferHandle ib{};
+};
+
+struct EngineRuntime::Impl {
+    bool initialized = false;
+    RuntimeConfig config{};
+
+    ecs::World world;
+    scene::SceneManager scene_mgr;
+    std::unique_ptr<ai_bridge::IMcpToolRegistry> mcp_registry;
+    LiveSyncCallback live_sync_cb;
+
+    std::filesystem::path active_scene_path;
+    std::filesystem::path active_scene_dir;
+    std::filesystem::path rdg_json_path;
+    std::vector<std::filesystem::path> loaded_script_modules;
+
+#ifdef YR_RUNTIME_HAS_SCRIPT
+    std::unique_ptr<script::IScriptEngine> script_engine;
+#endif
+
+#ifdef YR_RUNTIME_HAS_PHASE3
+    physics::PhysicsWorld physics_world;
+    bool physics_initialized = false;
+    animation::AnimationSystem animation_system;
+    audio::AudioEngine audio_engine;
+    bool audio_initialized = false;
+#endif
+
+    // GPU rendering state
+    std::unique_ptr<rhi::IRhiDevice> device;
+    render::RenderGraph render_graph;
+    render::PbrPipeline pbr_pipeline;
+    render::PostFxPipeline postfx_pipeline;
+    render::IblResources ibl{};
+    bool pbr_initialized = false;
+    bool postfx_initialized = false;
+
+#ifdef YR_RUNTIME_HAS_PHASE3
+    render::MeshletPipeline meshlet_pipeline;
+    render::RenderGraph meshlet_graph;
+    bool meshlet_initialized = false;
+    render::RtGiPipeline rt_gi_pipeline;
+    bool rt_gi_initialized = false;
+    render::GpuParticles gpu_particles;
+    render::RenderGraph particles_graph;
+    bool particles_initialized = false;
+#endif
+
+    std::unordered_map<std::string, CachedGpuMesh> mesh_cache;
+    std::unordered_map<u64, std::array<f32, 16>> prev_model_matrices;
+    std::array<f32, 16> prev_view_proj{
+        1.0f, 0.0f, 0.0f, 0.0f,
+        0.0f, 1.0f, 0.0f, 0.0f,
+        0.0f, 0.0f, 1.0f, 0.0f,
+        0.0f, 0.0f, 0.0f, 1.0f,
+    };
+    bool has_prev_view_proj = false;
+
+    u64 frame_index = 0;
+    u64 total_sim_steps = 0;
+    f32 sim_time_seconds = 0.0f;
+    RuntimeFrameStats last_stats{};
+    std::vector<ai_bridge::PassTimingReport> last_pass_reports;
+
+    // Helpers implemented in engine_runtime.cpp / runtime_renderer.cpp / runtime_mcp_bridge.cpp
+    [[nodiscard]] Result<void> reinit_physics_for_scene(const std::array<f32, 3>& gravity,
+                                                        f32 fixed_dt);
+    [[nodiscard]] Result<void> attach_scene_scripts();
+    void bind_mcp_tools(EngineRuntime& runtime);
+
+    [[nodiscard]] Result<void> initialize_gpu();
+    void shutdown_gpu();
+    void clear_mesh_cache();
+    [[nodiscard]] Result<CachedGpuMesh*> get_or_upload_mesh(const std::string& mesh_key);
+    [[nodiscard]] Result<RuntimeFrameStats> render_frame_internal(
+        const std::vector<std::string>& extra_aov_outputs);
+    [[nodiscard]] Result<std::vector<std::string>> capture_aov_internal(
+        const ai_bridge::AovCaptureRequest& request);
+    [[nodiscard]] Result<ai_bridge::FrameReport> profile_frame_internal(u32 frames);
+    [[nodiscard]] rhi::TextureHandle resolve_aov_texture(std::string_view aov_name) const noexcept;
+};
+
+namespace detail {
+
+[[nodiscard]] std::filesystem::path path_from_utf8(std::string_view utf8);
+[[nodiscard]] std::string path_to_utf8(const std::filesystem::path& path);
+[[nodiscard]] std::filesystem::path find_repo_file(const std::filesystem::path& rel_path);
+[[nodiscard]] std::string aov_to_rdg_resource(std::string_view aov_name);
+
+} // namespace detail
+
+} // namespace yr::runtime

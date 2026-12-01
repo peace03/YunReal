@@ -1,0 +1,441 @@
+#include "yunreal/ai_bridge/mcp_server.hpp"
+#include "yunreal/ai_bridge/image_diff.hpp"
+#include "yunreal/asset/shader_compiler.hpp"
+#include "yunreal/ecs/scene_codec.hpp"
+
+#include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <glaze/glaze.hpp>
+#include <glaze/json/schema.hpp>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <vector>
+
+namespace yr::ai_bridge {
+
+namespace mcp_tools_detail {
+
+[[nodiscard]] std::filesystem::path path_from_utf8(std::string_view utf8) {
+    return std::filesystem::path(
+        std::u8string_view(reinterpret_cast<const char8_t*>(utf8.data()), utf8.size()));
+}
+
+[[nodiscard]] std::string json_escape(std::string_view value) {
+    std::string encoded;
+    if (glz::write_json(value, encoded)) {
+        return "\"\"";
+    }
+    return encoded;
+}
+
+void notify_live_sync(const McpEngineHooks& hooks,
+                      std::string_view event_name,
+                      std::string_view payload_json) {
+    if (hooks.on_live_sync) {
+        hooks.on_live_sync(event_name, payload_json);
+    }
+}
+
+struct SceneLoadParams {
+    std::string scene_path;
+};
+
+struct SceneInspectParams {
+    std::string query;
+};
+
+struct ScenePatchParams {
+    std::optional<std::string> scene_json;
+    std::optional<std::string> scene_path;
+    glz::raw_json patch;
+    bool atomic = true;
+};
+
+struct ProfileFrameParams {
+    u32 frames = 1;
+};
+
+struct CompareGoldenParams {
+    std::string candidate_path;
+    std::string golden_path;
+    f64 ssim_threshold = 0.99;
+    std::optional<f64> flip_threshold;
+};
+
+struct ShaderRecompileParams {
+    std::string shader_path;
+};
+
+struct ScriptReloadParams {
+    std::string module_path = "all";
+};
+
+struct SimStepParams {
+    u32 steps = 1;
+    f32 fixed_dt = 1.0f / 60.0f;
+    u64 seed = 42;
+};
+
+struct SimStepFallbackReport {
+    u32 steps = 0;
+    f32 fixed_dt = 1.0f / 60.0f;
+    u64 seed = 42;
+    u64 physics_state_hash = 0;
+    std::vector<std::string> diffs;
+    std::vector<std::string> logs;
+};
+
+} // namespace mcp_tools_detail
+
+void register_default_tools(IMcpToolRegistry& registry,
+                            ecs::World& world,
+                            McpEngineHooks hooks) {
+    using namespace mcp_tools_detail;
+    // 1. scene.load
+    registry.register_tool(
+        McpToolInfo{
+            .name = "scene.load",
+            .description = "Loads a scene file into the active ECS world.",
+            .input_schema_json = R"({"type":"object","properties":{"scene_path":{"type":"string"}},"required":["scene_path"]})",
+        },
+        [&world, hooks](std::string_view params_json) -> Result<std::string> {
+            SceneLoadParams p{};
+            if (auto ec = glz::read_json(p, params_json); ec) {
+                return make_error(ErrorCode::ParseError, "Failed to parse scene.load parameters.");
+            }
+            if (p.scene_path.empty()) {
+                return make_error(ErrorCode::InvalidArgument, "scene_path cannot be empty.");
+            }
+            if (hooks.load_scene) {
+                auto res = hooks.load_scene(p.scene_path);
+                if (!res) {
+                    return std::unexpected(res.error());
+                }
+                notify_live_sync(hooks, "scene.load", *res);
+                return res;
+            }
+            auto load_res = ecs::load_scene_file(world, path_from_utf8(p.scene_path));
+            if (!load_res) {
+                return std::unexpected(load_res.error());
+            }
+            const std::string payload = std::string(R"({"ok":true,"scene_path":)") +
+                                        json_escape(p.scene_path) + "}";
+            notify_live_sync(hooks, "scene.load", payload);
+            return payload;
+        });
+
+    // 2. scene.inspect
+    registry.register_tool(
+        McpToolInfo{
+            .name = "scene.inspect",
+            .description = "Inspects active ECS world entities and components as JSON.",
+            .input_schema_json = R"({"type":"object","properties":{"query":{"type":"string"}}})",
+        },
+        [&world](std::string_view params_json) -> Result<std::string> {
+            SceneInspectParams p{};
+            if (!params_json.empty()) {
+                if (auto ec = glz::read_json(p, params_json); ec) {
+                    return make_error(ErrorCode::ParseError,
+                                      "Failed to parse scene.inspect parameters.");
+                }
+            }
+            auto inspect_res = ecs::inspect_world_json(world, p.query);
+            if (!inspect_res && inspect_res.error().code == ErrorCode::NotImplemented) {
+                return world.export_world_json();
+            }
+            return inspect_res;
+        });
+
+    // 3. scene.patch
+    registry.register_tool(
+        McpToolInfo{
+            .name = "scene.patch",
+            .description = "Applies RFC 6902 JSON patch atomically to a scene document or live world.",
+            .input_schema_json = R"({"type":"object","properties":{"scene_json":{"type":"string"},"scene_path":{"type":"string"},"patch":{"type":"array"},"atomic":{"type":"boolean","default":true}},"required":["patch"]})",
+        },
+        [hooks](std::string_view params_json) -> Result<std::string> {
+            ScenePatchParams p{};
+            if (auto ec = glz::read_json(p, params_json); ec) {
+                return make_error(ErrorCode::ParseError, "Failed to parse scene.patch parameters.");
+            }
+            if (p.patch.str.empty()) {
+                return make_error(ErrorCode::InvalidArgument,
+                                  "scene.patch requires a RFC 6902 'patch' array.");
+            }
+
+            if (!p.scene_json.has_value() && !p.scene_path.has_value()) {
+                if (hooks.patch_live_scene) {
+                    auto live_res = hooks.patch_live_scene(p.patch.str);
+                    if (!live_res) {
+                        return std::unexpected(live_res.error());
+                    }
+                    notify_live_sync(hooks, "scene.patch", *live_res);
+                    return live_res;
+                }
+                return make_error(ErrorCode::InvalidArgument,
+                                  "scene.patch requires either scene_json, scene_path, or a live scene hook.");
+            }
+
+            std::string scene_text;
+            if (p.scene_json.has_value()) {
+                scene_text = *p.scene_json;
+            } else {
+                const auto fs_path = path_from_utf8(*p.scene_path);
+                std::error_code fs_ec;
+                if (!std::filesystem::is_regular_file(fs_path, fs_ec) || fs_ec) {
+                    return make_error(ErrorCode::NotFound,
+                                      "Scene file not found for patching: " + *p.scene_path);
+                }
+                std::ifstream file(fs_path, std::ios::in | std::ios::binary);
+                if (!file.is_open()) {
+                    return make_error(ErrorCode::IoError,
+                                      "Failed to open scene file for patching: " + *p.scene_path);
+                }
+                scene_text.assign((std::istreambuf_iterator<char>(file)),
+                                  std::istreambuf_iterator<char>());
+                if (file.bad()) {
+                    return make_error(ErrorCode::IoError,
+                                      "Failed while reading scene file for patching: " +
+                                          *p.scene_path);
+                }
+            }
+
+            auto patched = ecs::apply_scene_patch_json(scene_text, p.patch.str);
+            if (!patched) {
+                return std::unexpected(patched.error());
+            }
+            notify_live_sync(hooks, "scene.patch", *patched);
+            return patched;
+        });
+
+    // 4. render.capture_aov
+    std::string aov_schema;
+    if (glz::write_json_schema<AovCaptureRequest>(aov_schema)) {
+        aov_schema = R"({"type":"object"})";
+    }
+    registry.register_tool(
+        McpToolInfo{
+            .name = "render.capture_aov",
+            .description = "Captures rendered AOV layers to disk.",
+            .input_schema_json = std::move(aov_schema),
+        },
+        [hooks](std::string_view params_json) -> Result<std::string> {
+            AovCaptureRequest req{};
+            if (auto ec = glz::read_json(req, params_json); ec) {
+                return make_error(ErrorCode::ParseError,
+                                  "Failed to parse render.capture_aov parameters.");
+            }
+            if (!hooks.capture_aov) {
+                return make_error(ErrorCode::NotImplemented,
+                                  "render.capture_aov hook is not bound.");
+            }
+            auto cap_res = hooks.capture_aov(req);
+            if (!cap_res) {
+                return std::unexpected(cap_res.error());
+            }
+            std::string out;
+            if (glz::write_json(*cap_res, out)) {
+                return make_error(ErrorCode::ParseError, "Failed to serialize capture result.");
+            }
+            return out;
+        });
+
+    // 5. render.profile_frame
+    registry.register_tool(
+        McpToolInfo{
+            .name = "render.profile_frame",
+            .description = "Profiles GPU and CPU frame execution metrics.",
+            .input_schema_json = R"({"type":"object","properties":{"frames":{"type":"integer","default":1}}})",
+        },
+        [hooks](std::string_view params_json) -> Result<std::string> {
+            ProfileFrameParams p{};
+            if (!params_json.empty()) {
+                if (auto ec = glz::read_json(p, params_json); ec) {
+                    return make_error(ErrorCode::ParseError,
+                                      "Failed to parse render.profile_frame parameters.");
+                }
+            }
+            if (hooks.profile_frame) {
+                auto rep_res = hooks.profile_frame(p.frames);
+                if (!rep_res) {
+                    return std::unexpected(rep_res.error());
+                }
+                return frame_report_to_json(*rep_res);
+            }
+
+            FrameReport baseline{
+                .frame_index = 0,
+                .width = 1280,
+                .height = 720,
+                .total_cpu_ms = 0.0,
+                .total_gpu_ms = 0.0,
+                .vram_used_mb = 0.0,
+                .validation_errors = 0,
+                .passes = {},
+            };
+            return frame_report_to_json(baseline);
+        });
+
+    // 6. render.compare_golden
+    registry.register_tool(
+        McpToolInfo{
+            .name = "render.compare_golden",
+            .description = "Compares candidate image against golden reference image using FLIP/SSIM/PSNR.",
+            .input_schema_json = R"({"type":"object","properties":{"candidate_path":{"type":"string"},"golden_path":{"type":"string"},"ssim_threshold":{"type":"number","default":0.99},"flip_threshold":{"type":"number"}},"required":["candidate_path","golden_path"]})",
+        },
+        [hooks](std::string_view params_json) -> Result<std::string> {
+            CompareGoldenParams p{};
+            if (auto ec = glz::read_json(p, params_json); ec) {
+                return make_error(ErrorCode::ParseError,
+                                  "Failed to parse render.compare_golden parameters.");
+            }
+            if (p.flip_threshold.has_value() &&
+                (!std::isfinite(*p.flip_threshold) || *p.flip_threshold < 0.0 ||
+                 *p.flip_threshold > 1.0)) {
+                return make_error(ErrorCode::InvalidArgument,
+                                  "flip_threshold must be a finite number in [0.0, 1.0].");
+            }
+
+            Result<ImageDiffResult> diff_res =
+                hooks.compare_golden
+                    ? hooks.compare_golden(
+                          p.candidate_path, p.golden_path, p.ssim_threshold, p.flip_threshold)
+                    : compare_png_files(p.candidate_path, p.golden_path, p.ssim_threshold);
+            if (!diff_res) {
+                return std::unexpected(diff_res.error());
+            }
+            if (!hooks.compare_golden && p.flip_threshold.has_value()) {
+                diff_res->passed =
+                    diff_res->passed && (diff_res->flip_mean <= *p.flip_threshold);
+            }
+
+            std::string out;
+            if (glz::write_json(*diff_res, out)) {
+                return make_error(ErrorCode::ParseError,
+                                  "Failed to serialize ImageDiffResult to JSON.");
+            }
+            return out;
+        });
+
+    // 7. shader.recompile
+    registry.register_tool(
+        McpToolInfo{
+            .name = "shader.recompile",
+            .description = "Recompiles a Slang shader and refreshes reflection bindings.",
+            .input_schema_json = R"({"type":"object","properties":{"shader_path":{"type":"string"}},"required":["shader_path"]})",
+        },
+        [hooks](std::string_view params_json) -> Result<std::string> {
+            ShaderRecompileParams p{};
+            if (auto ec = glz::read_json(p, params_json); ec) {
+                return make_error(ErrorCode::ParseError,
+                                  "Failed to parse shader.recompile parameters.");
+            }
+            if (p.shader_path.empty()) {
+                return make_error(ErrorCode::InvalidArgument, "shader_path cannot be empty.");
+            }
+            if (hooks.recompile_shader) {
+                auto res = hooks.recompile_shader(p.shader_path);
+                if (!res) {
+                    return std::unexpected(res.error());
+                }
+                notify_live_sync(hooks, "shader.recompile", *res);
+                return res;
+            }
+            auto compiler_res = asset::create_slang_compiler();
+            if (!compiler_res) {
+                return std::unexpected(compiler_res.error());
+            }
+            auto comp_res = (*compiler_res)->compile(asset::ShaderCompileDesc{
+                .source_path = p.shader_path,
+            });
+            if (!comp_res) {
+                return std::unexpected(comp_res.error());
+            }
+            const std::string payload = std::string(R"({"ok":true,"bindings":)") +
+                                        std::to_string(comp_res->bindings.size()) +
+                                        R"(,"diagnostics":)" + json_escape(comp_res->diagnostics) +
+                                        "}";
+            notify_live_sync(hooks, "shader.recompile", payload);
+            return payload;
+        });
+
+    // 8. script.reload
+    registry.register_tool(
+        McpToolInfo{
+            .name = "script.reload",
+            .description = "Reloads TypeScript modules into the QuickJS-NG scripting runtime.",
+            .input_schema_json = R"({"type":"object","properties":{"module_path":{"type":"string","default":"all"}}})",
+        },
+        [hooks](std::string_view params_json) -> Result<std::string> {
+            ScriptReloadParams p{};
+            if (!params_json.empty()) {
+                if (auto ec = glz::read_json(p, params_json); ec) {
+                    return make_error(ErrorCode::ParseError,
+                                      "Failed to parse script.reload parameters.");
+                }
+            }
+            if (p.module_path.empty()) {
+                p.module_path = "all";
+            }
+            if (!hooks.reload_script) {
+                return make_error(ErrorCode::NotImplemented,
+                                  "script.reload hook is not bound.");
+            }
+            auto res = hooks.reload_script(p.module_path);
+            if (!res) {
+                return std::unexpected(res.error());
+            }
+            notify_live_sync(hooks, "script.reload", *res);
+            return res;
+        });
+
+    // 9. sim.step
+    registry.register_tool(
+        McpToolInfo{
+            .name = "sim.step",
+            .description = "Advances deterministic physics, script, animation, and audio simulation.",
+            .input_schema_json = R"({"type":"object","properties":{"steps":{"type":"integer","default":1,"minimum":0},"fixed_dt":{"type":"number","default":0.016666667},"seed":{"type":"integer","default":42}}})",
+        },
+        [&world, hooks](std::string_view params_json) -> Result<std::string> {
+            SimStepParams p{};
+            if (!params_json.empty()) {
+                if (auto ec = glz::read_json(p, params_json); ec) {
+                    return make_error(ErrorCode::ParseError,
+                                      "Failed to parse sim.step parameters.");
+                }
+            }
+            if (!std::isfinite(p.fixed_dt) || p.fixed_dt <= 0.0f) {
+                return make_error(ErrorCode::InvalidArgument,
+                                  "fixed_dt must be a finite positive number.");
+            }
+            if (hooks.step_simulation) {
+                auto res = hooks.step_simulation(p.steps, p.fixed_dt, p.seed);
+                if (!res) {
+                    return std::unexpected(res.error());
+                }
+                notify_live_sync(hooks, "sim.step", *res);
+                return res;
+            }
+            for (u32 i = 0; i < p.steps; ++i) {
+                world.step(p.fixed_dt);
+            }
+            SimStepFallbackReport report{
+                .steps = p.steps,
+                .fixed_dt = p.fixed_dt,
+                .seed = p.seed,
+                .physics_state_hash = 0,
+            };
+            std::string out;
+            if (glz::write_json(report, out)) {
+                return make_error(ErrorCode::ParseError,
+                                  "Failed to serialize sim.step fallback result.");
+            }
+            notify_live_sync(hooks, "sim.step", out);
+            return out;
+        });
+}
+
+} // namespace yr::ai_bridge

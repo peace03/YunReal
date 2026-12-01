@@ -1,0 +1,330 @@
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+
+#include "yunreal/ai_bridge/mcp_server.hpp"
+#include "yunreal/runtime/engine_runtime.hpp"
+
+#include <chrono>
+#include <filesystem>
+#include <fstream>
+#include <glaze/glaze.hpp>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace {
+
+struct TempDirGuard {
+    std::filesystem::path dir;
+    explicit TempDirGuard(std::string_view tag) {
+        const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+        dir = std::filesystem::temp_directory_path() /
+              ("yr_runtime_test_" + std::string(tag) + "_" + std::to_string(stamp));
+        std::filesystem::create_directories(dir);
+    }
+    ~TempDirGuard() {
+        std::error_code ec;
+        std::filesystem::remove_all(dir, ec);
+    }
+};
+
+void write_text_file(const std::filesystem::path& path, std::string_view text) {
+    std::filesystem::create_directories(path.parent_path());
+    std::ofstream out(path, std::ios::out | std::ios::trunc | std::ios::binary);
+    REQUIRE(out.is_open());
+    out.write(text.data(), static_cast<std::streamsize>(text.size()));
+    REQUIRE(out.good());
+}
+
+std::string to_utf8(const std::filesystem::path& p) {
+    const auto u8 = p.u8string();
+    return std::string(reinterpret_cast<const char*>(u8.data()), u8.size());
+}
+
+std::string json_str(std::string_view s) {
+    std::string encoded;
+    REQUIRE_FALSE(glz::write_json(s, encoded));
+    return encoded;
+}
+
+std::filesystem::path write_test_scene(const std::filesystem::path& dir) {
+    const auto script_path = dir / "mover.ts";
+    write_text_file(script_path, R"(
+export function onInit(ctx: any): void {
+    const tr = ctx.getTransform();
+    tr.position[0] = 1.0;
+    ctx.setTransform(tr);
+}
+export function onUpdate(ctx: any, dt: number): void {
+    const tr = ctx.getTransform();
+    tr.position[0] += 2.0 * dt;
+    ctx.setTransform(tr);
+}
+)");
+
+    const auto scene_path = dir / "runtime_test.yun.scene.json";
+    write_text_file(scene_path, R"({
+  "version": "1.0",
+  "settings": {
+    "fixed_dt": 0.016666668,
+    "seed": 42,
+    "gravity": [0.0, -9.81, 0.0]
+  },
+  "entities": [
+    {
+      "id": "MainCamera",
+      "components": {
+        "Transform": { "position": [0.0, 2.0, 6.0], "rotation_euler_deg": [-10.0, 0.0, 0.0] },
+        "Camera": { "fov_deg": 55.0, "near_plane": 0.1, "far_plane": 200.0, "primary": true },
+        "AudioListener": { "active": true }
+      }
+    },
+    {
+      "id": "Sun",
+      "components": {
+        "Transform": { "rotation_euler_deg": [-45.0, 30.0, 0.0] },
+        "DirectionalLight": { "color": [1.0, 0.96, 0.9], "intensity_lux": 95000.0, "cast_shadows": true },
+        "SkyAtmosphere": { "sun_intensity": 20.0 },
+        "PostProcessVolume": { "bloom_enabled": true, "taa_enabled": true, "volumetric_fog_enabled": true }
+      }
+    },
+    {
+      "id": "Floor",
+      "components": {
+        "Transform": { "position": [0.0, -0.5, 0.0], "scale": [20.0, 1.0, 20.0] },
+        "MeshRenderer": { "mesh": "procedural://cube", "visible": true },
+        "RigidBody": { "motion_type": "static" },
+        "Collider": { "shape": "box", "half_extents": [10.0, 0.5, 10.0] }
+      }
+    },
+    {
+      "id": "FallingBall",
+      "components": {
+        "Transform": { "position": [0.0, 4.0, 0.0] },
+        "MeshRenderer": { "mesh": "procedural://uv_sphere", "visible": true },
+        "RigidBody": { "motion_type": "dynamic", "mass": 1.0 },
+        "Collider": { "shape": "sphere", "radius": 0.5 },
+        "AudioSource": { "clip": "tone:440", "looping": true }
+      }
+    },
+    {
+      "id": "ScriptedOrb",
+      "components": {
+        "Transform": { "position": [0.0, 1.5, 0.0] },
+        "MeshRenderer": { "mesh": "procedural://uv_sphere", "visible": true },
+        "ScriptComponent": { "module_path": "mover.ts", "enabled": true },
+        "AnimationPlayer": { "clip": "idle", "playing": true, "looping": true },
+        "ParticleEmitter": { "rate_per_sec": 50.0, "enabled": true }
+      }
+    }
+  ]
+})");
+    return scene_path;
+}
+
+} // namespace
+
+TEST_CASE("Runtime: deterministic simulation stepping and physics hash", "[runtime][sim]") {
+    TempDirGuard tmp("det");
+    const auto scene_path = write_test_scene(tmp.dir);
+
+    auto run_once = [&](yr::runtime::SimStepResult& out_step) {
+        yr::runtime::EngineRuntime rt;
+        auto init_res = rt.initialize({
+            .headless = true,
+            .enable_rhi = false,
+            .enable_physics = true,
+            .enable_audio = true,
+            .enable_animation = true,
+            .enable_scripts = true,
+            .width = 128,
+            .height = 128,
+        });
+        REQUIRE(init_res.has_value());
+        REQUIRE(rt.load_scene_file(scene_path).has_value());
+        auto step_res = rt.step_simulation(20, 1.0f / 60.0f, 42);
+        REQUIRE(step_res.has_value());
+        out_step = std::move(*step_res);
+    };
+
+    yr::runtime::SimStepResult run_a{};
+    yr::runtime::SimStepResult run_b{};
+    run_once(run_a);
+    run_once(run_b);
+
+    REQUIRE(run_a.steps == 20u);
+    REQUIRE(run_a.physics_state_hash != 0u);
+    REQUIRE(run_a.physics_state_hash == run_b.physics_state_hash);
+    REQUIRE(run_a.diffs.size() == run_b.diffs.size());
+    REQUIRE_FALSE(run_a.diffs.empty());
+
+    bool found_ball = false;
+    bool found_orb = false;
+    for (const auto& d : run_a.diffs) {
+        if (d.entity == "FallingBall") {
+            found_ball = true;
+            CHECK(d.position[1] < d.prev_position[1] - 0.1f);
+        }
+        if (d.entity == "ScriptedOrb") {
+            found_orb = true;
+            CHECK(d.position[0] > d.prev_position[0] + 0.5f);
+        }
+    }
+    CHECK(found_ball);
+    CHECK(found_orb);
+}
+
+TEST_CASE("Runtime: EngineRuntime GPU frame + all 9 canonical MCP tools", "[runtime][mcp][gpu]") {
+    TempDirGuard tmp("mcp9");
+    const auto scene_path = write_test_scene(tmp.dir);
+    const auto out_dir = tmp.dir / "aov_out";
+
+    yr::runtime::EngineRuntime runtime;
+    auto init_res = runtime.initialize({
+        .headless = true,
+        .enable_validation = true,
+        .enable_rhi = true,
+        .enable_physics = true,
+        .enable_audio = true,
+        .enable_animation = true,
+        .enable_scripts = true,
+        .enable_particles = true,
+        .width = 128,
+        .height = 128,
+    });
+    if (!init_res) {
+        SKIP("Headless Vulkan runtime unavailable: " << init_res.error().message);
+    }
+
+    std::vector<std::string> sync_events;
+    runtime.set_live_sync_callback(
+        [&](std::string_view event_name, std::string_view /*payload*/) {
+            sync_events.emplace_back(event_name);
+        });
+
+    auto& reg = runtime.mcp_registry();
+
+    // 0. tools/list must expose all 9 canonical MCP tools
+    {
+        const std::string list_resp = yr::ai_bridge::handle_json_rpc_message(
+            reg, R"({"jsonrpc":"2.0","id":1,"method":"tools/list"})");
+        const std::array<std::string_view, 9> expected_tools = {
+            "scene.load",
+            "scene.inspect",
+            "scene.patch",
+            "render.capture_aov",
+            "render.profile_frame",
+            "render.compare_golden",
+            "shader.recompile",
+            "script.reload",
+            "sim.step",
+        };
+        for (const auto tool_name : expected_tools) {
+            INFO("Checking MCP tool: " << tool_name);
+            REQUIRE(list_resp.find(tool_name) != std::string::npos);
+        }
+    }
+
+    // 1. scene.load
+    {
+        const std::string req =
+            R"({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"scene.load","arguments":{"scene_path":)" +
+            json_str(to_utf8(scene_path)) + "}}}";
+        const std::string resp = yr::ai_bridge::handle_json_rpc_message(reg, req);
+        REQUIRE(resp.find(R"("isError":false)") != std::string::npos);
+        REQUIRE(resp.find("entity_count") != std::string::npos);
+    }
+
+    // 2. scene.inspect
+    {
+        const std::string resp = yr::ai_bridge::handle_json_rpc_message(
+            reg,
+            R"({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"scene.inspect","arguments":{"query":"FallingBall"}}})");
+        REQUIRE(resp.find(R"("isError":false)") != std::string::npos);
+        REQUIRE(resp.find("FallingBall") != std::string::npos);
+    }
+
+    // 3. scene.patch (live atomic world patch without scene_json/scene_path)
+    {
+        const std::string resp = yr::ai_bridge::handle_json_rpc_message(
+            reg,
+            R"({"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"scene.patch","arguments":{"atomic":true,"patch":[{"op":"add","path":"/entities/-","value":{"id":"PatchedProp","components":{"Transform":{"position":[2.0,1.0,0.0]}}}}]}}})");
+        REQUIRE(resp.find(R"("isError":false)") != std::string::npos);
+        REQUIRE(resp.find("PatchedProp") != std::string::npos);
+    }
+
+    // 4. render_frame + render.capture_aov
+    {
+        auto frame_res = runtime.render_frame();
+        REQUIRE(frame_res.has_value());
+        CHECK(frame_res->width == 128u);
+        CHECK(frame_res->height == 128u);
+        CHECK(frame_res->active_passes >= 5u);
+        CHECK(frame_res->validation_errors == 0u);
+        CHECK(runtime.last_lit_texture().is_valid());
+
+        const std::string req =
+            R"({"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"render.capture_aov","arguments":{"width":128,"height":128,"aovs":["lit","albedo"],"output_dir":)" +
+            json_str(to_utf8(out_dir)) + "}}}";
+        const std::string resp = yr::ai_bridge::handle_json_rpc_message(reg, req);
+        REQUIRE(resp.find(R"("isError":false)") != std::string::npos);
+        REQUIRE(std::filesystem::is_regular_file(out_dir / "lit.png"));
+        REQUIRE(std::filesystem::is_regular_file(out_dir / "albedo.png"));
+    }
+
+    // 5. render.profile_frame
+    {
+        const std::string resp = yr::ai_bridge::handle_json_rpc_message(
+            reg,
+            R"({"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"render.profile_frame","arguments":{"frames":1}}})");
+        REQUIRE(resp.find(R"("isError":false)") != std::string::npos);
+        REQUIRE(resp.find("validation_errors") != std::string::npos);
+    }
+
+    // 6. render.compare_golden
+    {
+        const std::string lit_png = json_str(to_utf8(out_dir / "lit.png"));
+        const std::string req =
+            R"({"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"render.compare_golden","arguments":{"candidate_path":)" +
+            lit_png + R"(,"golden_path":)" + lit_png +
+            R"(,"ssim_threshold":0.99,"flip_threshold":0.01}}})";
+        const std::string resp = yr::ai_bridge::handle_json_rpc_message(reg, req);
+        REQUIRE(resp.find(R"("isError":false)") != std::string::npos);
+        REQUIRE(resp.find(R"(\"passed\":true)") != std::string::npos);
+    }
+
+    // 7. shader.recompile
+    {
+        const std::string resp = yr::ai_bridge::handle_json_rpc_message(
+            reg,
+            R"({"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"shader.recompile","arguments":{"shader_path":"shaders/passes/pbr_forward.slang"}}})");
+        REQUIRE(resp.find(R"("isError":false)") != std::string::npos);
+        REQUIRE(resp.find(R"(\"ok\":true)") != std::string::npos);
+    }
+
+    // 8. script.reload
+    {
+        const std::string resp = yr::ai_bridge::handle_json_rpc_message(
+            reg,
+            R"({"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"script.reload","arguments":{"module_path":"all"}}})");
+        REQUIRE(resp.find(R"("isError":false)") != std::string::npos);
+        REQUIRE(resp.find("reloaded_count") != std::string::npos);
+    }
+
+    // 9. sim.step
+    {
+        const std::string resp = yr::ai_bridge::handle_json_rpc_message(
+            reg,
+            R"({"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"sim.step","arguments":{"steps":10,"fixed_dt":0.016666668,"seed":42}}})");
+        REQUIRE(resp.find(R"("isError":false)") != std::string::npos);
+        REQUIRE(resp.find("physics_state_hash") != std::string::npos);
+        REQUIRE(resp.find("FallingBall") != std::string::npos);
+    }
+
+    // Verify live sync callback fired for mutating MCP operations
+    CHECK(sync_events.size() >= 5u);
+
+    REQUIRE(runtime.rhi_device() != nullptr);
+    REQUIRE(runtime.rhi_device()->validation_error_count() == 0u);
+    runtime.shutdown();
+}

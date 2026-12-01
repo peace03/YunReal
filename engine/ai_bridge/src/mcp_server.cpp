@@ -1,31 +1,19 @@
 #include "yunreal/ai_bridge/mcp_server.hpp"
-#include "yunreal/ai_bridge/image_diff.hpp"
-#include "yunreal/asset/shader_compiler.hpp"
-#include "yunreal/ecs/scene_codec.hpp"
 
 #include <algorithm>
 #include <exception>
-#include <filesystem>
-#include <fstream>
 #include <glaze/glaze.hpp>
 #include <glaze/json/schema.hpp>
 #include <iostream>
-#include <sstream>
 #include <string>
 #include <string_view>
-#include <system_error>
-#include <unordered_map>
+#include <vector>
 
 namespace yr::ai_bridge {
 
 namespace detail {
 
 constexpr std::string_view kMissingIdSentinel = "__YR_MISSING_ID__";
-
-[[nodiscard]] std::filesystem::path path_from_utf8(std::string_view utf8) {
-    return std::filesystem::path(
-        std::u8string_view(reinterpret_cast<const char8_t*>(utf8.data()), utf8.size()));
-}
 
 [[nodiscard]] std::string json_escape(std::string_view value) {
     std::string encoded;
@@ -65,34 +53,6 @@ struct ToolContentItem {
 struct ToolCallResult {
     std::vector<ToolContentItem> content;
     bool isError = false;
-};
-
-struct SceneLoadParams {
-    std::string scene_path;
-};
-
-struct SceneInspectParams {
-    std::string query;
-};
-
-struct ScenePatchParams {
-    std::optional<std::string> scene_json;
-    std::optional<std::string> scene_path;
-    glz::raw_json patch;
-};
-
-struct ProfileFrameParams {
-    u32 frames = 1;
-};
-
-struct CompareGoldenParams {
-    std::string candidate_path;
-    std::string golden_path;
-    f64 ssim_threshold = 0.99;
-};
-
-struct ShaderRecompileParams {
-    std::string shader_path;
 };
 
 struct JsonRpcRequest {
@@ -156,234 +116,6 @@ private:
 
 std::unique_ptr<IMcpToolRegistry> create_mcp_registry() {
     return std::make_unique<detail::McpToolRegistry>();
-}
-
-void register_default_tools(IMcpToolRegistry& registry,
-                            ecs::World& world,
-                            McpEngineHooks hooks) {
-    // 1. scene.load
-    registry.register_tool(
-        McpToolInfo{
-            .name = "scene.load",
-            .description = "Loads a scene file into the active ECS world.",
-            .input_schema_json = R"({"type":"object","properties":{"scene_path":{"type":"string"}},"required":["scene_path"]})",
-        },
-        [&world](std::string_view params_json) -> Result<std::string> {
-            detail::SceneLoadParams p{};
-            auto ec = glz::read_json(p, params_json);
-            if (ec) {
-                return make_error(ErrorCode::ParseError, "Failed to parse scene.load parameters.");
-            }
-            if (p.scene_path.empty()) {
-                return make_error(ErrorCode::InvalidArgument, "scene_path cannot be empty.");
-            }
-            auto load_res = ecs::load_scene_file(world, detail::path_from_utf8(p.scene_path));
-            if (!load_res) {
-                return std::unexpected(load_res.error());
-            }
-            return std::string(R"({"ok":true,"scene_path":)") +
-                   detail::json_escape(p.scene_path) + "}";
-        });
-
-    // 2. scene.inspect
-    registry.register_tool(
-        McpToolInfo{
-            .name = "scene.inspect",
-            .description = "Inspects active ECS world entities and components as JSON.",
-            .input_schema_json = R"({"type":"object","properties":{"query":{"type":"string"}}})",
-        },
-        [&world](std::string_view params_json) -> Result<std::string> {
-            detail::SceneInspectParams p{};
-            if (!params_json.empty()) {
-                if (auto ec = glz::read_json(p, params_json); ec) {
-                    return make_error(ErrorCode::ParseError,
-                                      "Failed to parse scene.inspect parameters.");
-                }
-            }
-            auto inspect_res = ecs::inspect_world_json(world, p.query);
-            if (!inspect_res && inspect_res.error().code == ErrorCode::NotImplemented) {
-                return world.export_world_json();
-            }
-            return inspect_res;
-        });
-
-    // 3. scene.patch
-    registry.register_tool(
-        McpToolInfo{
-            .name = "scene.patch",
-            .description = "Applies RFC 6902 JSON patch to a scene document.",
-            .input_schema_json = R"({"type":"object","properties":{"scene_json":{"type":"string"},"scene_path":{"type":"string"},"patch":{"type":"array"}},"required":["patch"]})",
-        },
-        [](std::string_view params_json) -> Result<std::string> {
-            detail::ScenePatchParams p{};
-            auto ec = glz::read_json(p, params_json);
-            if (ec) {
-                return make_error(ErrorCode::ParseError, "Failed to parse scene.patch parameters.");
-            }
-            if (p.patch.str.empty()) {
-                return make_error(ErrorCode::InvalidArgument,
-                                  "scene.patch requires a RFC 6902 'patch' array.");
-            }
-
-            std::string scene_text;
-            if (p.scene_json.has_value()) {
-                scene_text = *p.scene_json;
-            } else if (p.scene_path.has_value()) {
-                const auto fs_path = detail::path_from_utf8(*p.scene_path);
-                std::error_code fs_ec;
-                if (!std::filesystem::is_regular_file(fs_path, fs_ec) || fs_ec) {
-                    return make_error(ErrorCode::NotFound,
-                                      "Scene file not found for patching: " + *p.scene_path);
-                }
-                std::ifstream file(fs_path, std::ios::in | std::ios::binary);
-                if (!file.is_open()) {
-                    return make_error(ErrorCode::IoError,
-                                      "Failed to open scene file for patching: " + *p.scene_path);
-                }
-                scene_text.assign((std::istreambuf_iterator<char>(file)),
-                                  std::istreambuf_iterator<char>());
-                if (file.bad()) {
-                    return make_error(ErrorCode::IoError,
-                                      "Failed while reading scene file for patching: " +
-                                          *p.scene_path);
-                }
-            } else {
-                return make_error(ErrorCode::InvalidArgument,
-                                  "scene.patch requires either scene_json or scene_path.");
-            }
-
-            return ecs::apply_scene_patch_json(scene_text, p.patch.str);
-        });
-
-    // 4. render.capture_aov
-    std::string aov_schema;
-    if (glz::write_json_schema<AovCaptureRequest>(aov_schema)) {
-        aov_schema = R"({"type":"object"})";
-    }
-    registry.register_tool(
-        McpToolInfo{
-            .name = "render.capture_aov",
-            .description = "Captures rendered AOV layers to disk.",
-            .input_schema_json = std::move(aov_schema),
-        },
-        [hooks](std::string_view params_json) -> Result<std::string> {
-            AovCaptureRequest req{};
-            auto ec = glz::read_json(req, params_json);
-            if (ec) {
-                return make_error(ErrorCode::ParseError,
-                                  "Failed to parse render.capture_aov parameters.");
-            }
-            if (!hooks.capture_aov) {
-                return make_error(ErrorCode::NotImplemented,
-                                  "render.capture_aov hook is not bound.");
-            }
-            auto cap_res = hooks.capture_aov(req);
-            if (!cap_res) {
-                return std::unexpected(cap_res.error());
-            }
-            std::string out;
-            if (glz::write_json(*cap_res, out)) {
-                return make_error(ErrorCode::ParseError, "Failed to serialize capture result.");
-            }
-            return out;
-        });
-
-    // 5. render.profile_frame
-    registry.register_tool(
-        McpToolInfo{
-            .name = "render.profile_frame",
-            .description = "Profiles GPU and CPU frame execution metrics.",
-            .input_schema_json = R"({"type":"object","properties":{"frames":{"type":"integer","default":1}}})",
-        },
-        [hooks](std::string_view params_json) -> Result<std::string> {
-            detail::ProfileFrameParams p{};
-            if (!params_json.empty()) {
-                if (auto ec = glz::read_json(p, params_json); ec) {
-                    return make_error(ErrorCode::ParseError,
-                                      "Failed to parse render.profile_frame parameters.");
-                }
-            }
-            if (hooks.profile_frame) {
-                auto rep_res = hooks.profile_frame(p.frames);
-                if (!rep_res) {
-                    return std::unexpected(rep_res.error());
-                }
-                return frame_report_to_json(*rep_res);
-            }
-
-            FrameReport baseline{
-                .frame_index = 0,
-                .width = 1280,
-                .height = 720,
-                .total_cpu_ms = 0.0,
-                .total_gpu_ms = 0.0,
-                .vram_used_mb = 0.0,
-                .validation_errors = 0,
-                .passes = {},
-            };
-            return frame_report_to_json(baseline);
-        });
-
-    // 6. render.compare_golden
-    registry.register_tool(
-        McpToolInfo{
-            .name = "render.compare_golden",
-            .description = "Compares candidate image against golden reference image.",
-            .input_schema_json = R"({"type":"object","properties":{"candidate_path":{"type":"string"},"golden_path":{"type":"string"},"ssim_threshold":{"type":"number","default":0.99}},"required":["candidate_path","golden_path"]})",
-        },
-        [](std::string_view params_json) -> Result<std::string> {
-            detail::CompareGoldenParams p{};
-            auto ec = glz::read_json(p, params_json);
-            if (ec) {
-                return make_error(ErrorCode::ParseError,
-                                  "Failed to parse render.compare_golden parameters.");
-            }
-            auto diff_res = compare_png_files(p.candidate_path, p.golden_path, p.ssim_threshold);
-            if (!diff_res) {
-                return std::unexpected(diff_res.error());
-            }
-            std::string out;
-            if (glz::write_json(*diff_res, out)) {
-                return make_error(ErrorCode::ParseError,
-                                  "Failed to serialize ImageDiffResult to JSON.");
-            }
-            return out;
-        });
-
-    // 7. shader.recompile
-    registry.register_tool(
-        McpToolInfo{
-            .name = "shader.recompile",
-            .description = "Recompiles a Slang shader and refreshes reflection bindings.",
-            .input_schema_json = R"({"type":"object","properties":{"shader_path":{"type":"string"}},"required":["shader_path"]})",
-        },
-        [hooks](std::string_view params_json) -> Result<std::string> {
-            detail::ShaderRecompileParams p{};
-            auto ec = glz::read_json(p, params_json);
-            if (ec) {
-                return make_error(ErrorCode::ParseError,
-                                  "Failed to parse shader.recompile parameters.");
-            }
-            if (p.shader_path.empty()) {
-                return make_error(ErrorCode::InvalidArgument, "shader_path cannot be empty.");
-            }
-            if (hooks.recompile_shader) {
-                return hooks.recompile_shader(p.shader_path);
-            }
-            auto compiler_res = asset::create_slang_compiler();
-            if (!compiler_res) {
-                return std::unexpected(compiler_res.error());
-            }
-            auto comp_res = (*compiler_res)->compile(asset::ShaderCompileDesc{
-                .source_path = p.shader_path,
-            });
-            if (!comp_res) {
-                return std::unexpected(comp_res.error());
-            }
-            return std::string(R"({"ok":true,"bindings":)") +
-                   std::to_string(comp_res->bindings.size()) +
-                   R"(,"diagnostics":)" + detail::json_escape(comp_res->diagnostics) + "}";
-        });
 }
 
 std::string handle_json_rpc_message(IMcpToolRegistry& registry, std::string_view json_line) {
