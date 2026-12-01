@@ -37,3 +37,6 @@ captures/
 *.png
 !tests/visual_golden/**/*.png
 !docs/**/*.png
+
+# Dear ImGui 창 배치 (에디터 실행 시 생성)
+imgui.ini
