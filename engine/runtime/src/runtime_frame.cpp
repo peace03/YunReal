@@ -236,10 +236,20 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
 
     // 3. Build, compile, and execute the primary PBR + PostFX (+ optional RT-GI) RenderGraph.
     render_graph.clear();
-    if (!rdg_json_path.empty()) {
+    // A scene's settings.render_graph overrides the engine default graph and must resolve.
+    std::filesystem::path graph_path = rdg_json_path;
+    if (active_settings.render_graph && !active_settings.render_graph->empty()) {
+        graph_path =
+            detail::resolve_scene_asset_path(active_scene_dir, *active_settings.render_graph);
+        if (graph_path.empty()) {
+            return make_error(ErrorCode::NotFound,
+                              "Scene render_graph not found: " + *active_settings.render_graph);
+        }
+    }
+    if (!graph_path.empty()) {
         std::error_code ec;
-        if (std::filesystem::is_regular_file(rdg_json_path, ec) && !ec) {
-            if (auto r = render_graph.load_from_file(rdg_json_path); !r) {
+        if (std::filesystem::is_regular_file(graph_path, ec) && !ec) {
+            if (auto r = render_graph.load_from_file(graph_path); !r) {
                 return std::unexpected(r.error());
             }
         }
