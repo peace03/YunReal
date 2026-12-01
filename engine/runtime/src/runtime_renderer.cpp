@@ -483,6 +483,15 @@ Result<ai_bridge::FrameReport> EngineRuntime::Impl::profile_frame_internal(u32 f
     }
     const u32 count = (std::max)(1u, frames);
     RuntimeFrameStats latest{};
+    // GPUs downclock when idle and ramp up over ~100 ms of sustained load, which inflated the
+    // first profiled frames 2-3x at 4K. Saturate the GPU with pipelined frames first so the
+    // measured frame runs at steady-state clocks.
+    constexpr u32 kWarmupFrames = 24;
+    for (u32 i = 0; i < kWarmupFrames; ++i) {
+        if (auto r = render_frame_internal({}, false); !r) {
+            return std::unexpected(r.error());
+        }
+    }
     for (u32 i = 0; i < count; ++i) {
         auto r = render_frame_internal({}, true);
         if (!r) {

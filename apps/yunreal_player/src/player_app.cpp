@@ -31,6 +31,8 @@ struct HeadlessRunSummary {
     u64 physics_state_hash = 0;
     u32 validation_errors = 0;
     f64 total_gpu_ms = 0.0;
+    /// Mean per-frame GPU time over the second half of the run (steady state, frames in flight).
+    f64 avg_gpu_ms = 0.0;
     std::vector<std::string> outputs;
     std::string frame_report;
 };
@@ -101,6 +103,8 @@ int run_headless(const PlayerOptions& opts) {
 
     u64 last_physics_hash = 0;
     runtime::RuntimeFrameStats last_frame{};
+    f64 gpu_ms_sum = 0.0;
+    u32 gpu_ms_count = 0;
     for (u32 f = 0; f < opts.frames; ++f) {
         auto sim_res = runtime.step_simulation(1u, opts.fixed_dt, opts.seed);
         if (!sim_res) {
@@ -117,6 +121,10 @@ int run_headless(const PlayerOptions& opts) {
             return 1;
         }
         last_frame = *frame_res;
+        if (f >= opts.frames / 2u) {
+            gpu_ms_sum += last_frame.gpu_ms;
+            ++gpu_ms_count;
+        }
     }
 
     player_detail::HeadlessRunSummary summary{
@@ -128,6 +136,7 @@ int run_headless(const PlayerOptions& opts) {
         .physics_state_hash = last_physics_hash,
         .validation_errors = last_frame.validation_errors,
         .total_gpu_ms = last_frame.gpu_ms,
+        .avg_gpu_ms = gpu_ms_count > 0 ? gpu_ms_sum / gpu_ms_count : 0.0,
     };
 
     if (!opts.out_dir.empty()) {
