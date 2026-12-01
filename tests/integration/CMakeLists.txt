@@ -41,4 +41,29 @@ if(YR_ENABLE_PHASE3_SUBSYSTEMS)
     )
 
     catch_discover_tests(yr_phase3_e2e_tests)
+
+    if(TARGET yr::runtime)
+        add_executable(yr_phase4_e2e_tests
+            test_phase4_e2e.cpp
+        )
+
+        target_link_libraries(yr_phase4_e2e_tests
+            PRIVATE
+                yr::runtime
+                yr::ai_bridge
+                yr::core
+                Catch2::Catch2WithMain
+                yr_compiler_options
+        )
+
+        if(TARGET yunreal_player)
+            add_dependencies(yr_phase4_e2e_tests yunreal_player)
+            target_compile_definitions(yr_phase4_e2e_tests
+                PRIVATE
+                    YR_PHASE4_PLAYER_EXE="$<TARGET_FILE:yunreal_player>"
+            )
+        endif()
+
+        catch_discover_tests(yr_phase4_e2e_tests)
+    endif()
 endif()

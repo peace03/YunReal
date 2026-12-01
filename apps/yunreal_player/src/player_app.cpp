@@ -1,0 +1,402 @@
+#include "player_app.hpp"
+
+#include "player_aov_extras.hpp"
+#include "swapchain_blit.hpp"
+#include "yunreal/ai_bridge/mcp_server.hpp"
+#include "yunreal/core/log.hpp"
+#include "yunreal/platform/window.hpp"
+#include "yunreal/runtime/engine_runtime.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <filesystem>
+#include <glaze/glaze.hpp>
+#include <iostream>
+#include <memory>
+#include <string>
+#include <system_error>
+#include <vector>
+
+namespace yr::player {
+
+namespace player_detail {
+
+struct HeadlessRunSummary {
+    bool ok = true;
+    std::string scene;
+    u32 frames = 0;
+    u32 width = 0;
+    u32 height = 0;
+    u64 physics_state_hash = 0;
+    u32 validation_errors = 0;
+    f64 total_gpu_ms = 0.0;
+    std::vector<std::string> outputs;
+    std::string frame_report;
+};
+
+} // namespace player_detail
+
+namespace {
+
+constexpr i32 kKeyEscape = 27; // SDLK_ESCAPE
+
+[[nodiscard]] bool has_aov(const std::vector<std::string>& aovs, std::string_view name) noexcept {
+    return std::find(aovs.begin(), aovs.end(), name) != aovs.end();
+}
+
+[[nodiscard]] runtime::RuntimeConfig make_runtime_config(const PlayerOptions& opts,
+                                                         bool headless,
+                                                         platform::IWindow* window,
+                                                         u32 width,
+                                                         u32 height) {
+    const std::filesystem::path ts_sdk = discover_ts_sdk_dir();
+    if (ts_sdk.empty()) {
+        yr::log_warn("TypeScript SDK (sdk/ts/node_modules) not found; running with scripts disabled.");
+    }
+    runtime::RuntimeConfig cfg{};
+    cfg.headless = headless;
+    cfg.enable_validation = opts.enable_validation;
+    cfg.enable_gpu_timestamps = true;
+    cfg.enable_rhi = true;
+    cfg.enable_physics = true;
+    cfg.enable_audio = true;
+    cfg.enable_animation = true;
+    cfg.enable_scripts = !ts_sdk.empty();
+    cfg.enable_meshlets = has_aov(opts.aovs, "meshlet_id") || has_aov(opts.aovs, "overdraw");
+    cfg.enable_rt_gi = has_aov(opts.aovs, "gi_irradiance");
+    cfg.enable_particles = true;
+    cfg.enable_hot_reload = !headless;
+    cfg.width = width;
+    cfg.height = height;
+    cfg.fixed_dt = opts.fixed_dt;
+    cfg.seed = opts.seed;
+    cfg.ts_sdk_dir = ts_sdk;
+    cfg.window = window;
+    return cfg;
+}
+
+int run_headless(const PlayerOptions& opts) {
+    const std::filesystem::path scene_path = resolve_repo_or_existing_path(opts.scene_path);
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(scene_path, ec) || ec) {
+        std::cerr << "Error: scene file not found: " << opts.scene_path << '\n';
+        return 1;
+    }
+
+    runtime::EngineRuntime runtime;
+    const auto cfg = make_runtime_config(opts, true, nullptr, opts.width, opts.height);
+    if (auto r = runtime.initialize(cfg); !r) {
+        std::cerr << "Error: failed to initialize headless EngineRuntime: "
+                  << r.error().message << '\n';
+        return 1;
+    }
+
+    if (auto r = runtime.load_scene_file(scene_path); !r) {
+        std::cerr << "Error: failed to load scene '" << opts.scene_path
+                  << "': " << r.error().message << '\n';
+        runtime.shutdown();
+        return 1;
+    }
+
+    u64 last_physics_hash = 0;
+    runtime::RuntimeFrameStats last_frame{};
+    for (u32 f = 0; f < opts.frames; ++f) {
+        auto sim_res = runtime.step_simulation(1u, opts.fixed_dt, opts.seed);
+        if (!sim_res) {
+            std::cerr << "Error: simulation step failed: " << sim_res.error().message << '\n';
+            runtime.shutdown();
+            return 1;
+        }
+        last_physics_hash = sim_res->physics_state_hash;
+
+        auto frame_res = runtime.render_frame();
+        if (!frame_res) {
+            std::cerr << "Error: render_frame failed: " << frame_res.error().message << '\n';
+            runtime.shutdown();
+            return 1;
+        }
+        last_frame = *frame_res;
+    }
+
+    player_detail::HeadlessRunSummary summary{
+        .ok = true,
+        .scene = path_to_utf8(scene_path),
+        .frames = opts.frames,
+        .width = opts.width,
+        .height = opts.height,
+        .physics_state_hash = last_physics_hash,
+        .validation_errors = last_frame.validation_errors,
+        .total_gpu_ms = last_frame.gpu_ms,
+    };
+
+    if (!opts.out_dir.empty()) {
+        const std::filesystem::path out_dir = path_from_utf8(opts.out_dir);
+        std::error_code dir_ec;
+        std::filesystem::create_directories(out_dir, dir_ec);
+        if (dir_ec) {
+            std::cerr << "Error: failed to create output directory '" << opts.out_dir
+                      << "': " << dir_ec.message() << '\n';
+            runtime.shutdown();
+            return 1;
+        }
+
+        std::vector<std::string> native_aovs;
+        bool want_depth = false;
+        bool want_colliders = false;
+        for (const auto& aov : opts.aovs) {
+            if (aov == "depth") {
+                want_depth = true;
+            } else if (aov == "physics_colliders") {
+                want_colliders = true;
+            } else {
+                native_aovs.push_back(aov);
+            }
+        }
+
+        if (!native_aovs.empty()) {
+            ai_bridge::AovCaptureRequest req{
+                .width = opts.width,
+                .height = opts.height,
+                .aovs = native_aovs,
+                .output_dir = opts.out_dir,
+                .frames = 1u,
+            };
+            auto cap_res = runtime.capture_aov(req);
+            if (!cap_res) {
+                std::cerr << "Error: AOV capture failed: " << cap_res.error().message << '\n';
+                runtime.shutdown();
+                return 1;
+            }
+            for (auto& path : *cap_res) {
+                summary.outputs.push_back(std::move(path));
+            }
+        }
+
+        if (want_depth) {
+            auto depth_res =
+                capture_depth_aov_png(runtime, opts.width, opts.height, out_dir / "depth.png");
+            if (!depth_res) {
+                std::cerr << "Error: depth AOV capture failed: " << depth_res.error().message << '\n';
+                runtime.shutdown();
+                return 1;
+            }
+            summary.outputs.push_back(std::move(*depth_res));
+        }
+
+        if (want_colliders) {
+            auto col_res = capture_physics_colliders_png(
+                runtime, opts.width, opts.height, out_dir / "physics_colliders.png");
+            if (!col_res) {
+                std::cerr << "Error: physics_colliders AOV capture failed: "
+                          << col_res.error().message << '\n';
+                runtime.shutdown();
+                return 1;
+            }
+            summary.outputs.push_back(std::move(*col_res));
+        }
+
+        auto prof_res = runtime.profile_frame(1u);
+        if (!prof_res) {
+            std::cerr << "Error: profile_frame failed: " << prof_res.error().message << '\n';
+            runtime.shutdown();
+            return 1;
+        }
+        summary.validation_errors = prof_res->validation_errors;
+        summary.total_gpu_ms = prof_res->total_gpu_ms;
+
+        auto rep_res = write_frame_report_json(*prof_res, out_dir / "frame_report.json");
+        if (!rep_res) {
+            std::cerr << "Error: writing frame_report.json failed: "
+                      << rep_res.error().message << '\n';
+            runtime.shutdown();
+            return 1;
+        }
+        summary.frame_report = std::move(*rep_res);
+    }
+
+    if (const auto* dev = runtime.rhi_device()) {
+        summary.validation_errors = dev->validation_error_count();
+    }
+    runtime.shutdown();
+
+    std::string summary_json;
+    if (!glz::write_json(summary, summary_json)) {
+        std::cout << summary_json << '\n';
+    }
+    return summary.validation_errors == 0u ? 0 : 2;
+}
+
+int run_mcp_server(const PlayerOptions& opts) {
+    runtime::EngineRuntime runtime;
+    const auto cfg = make_runtime_config(opts, true, nullptr, opts.width, opts.height);
+    if (auto r = runtime.initialize(cfg); !r) {
+        std::cerr << "Error: failed to initialize EngineRuntime for MCP mode: "
+                  << r.error().message << '\n';
+        return 1;
+    }
+
+    const std::filesystem::path scene_path = resolve_repo_or_existing_path(opts.scene_path);
+    std::error_code ec;
+    if (std::filesystem::is_regular_file(scene_path, ec) && !ec) {
+        if (auto r = runtime.load_scene_file(scene_path); !r) {
+            yr::log_warn("Initial scene load skipped in MCP mode: " + r.error().message);
+        }
+    }
+
+    ai_bridge::run_mcp_stdio_loop(runtime.mcp_registry(), std::cin, std::cout);
+    runtime.shutdown();
+    return 0;
+}
+
+int run_windowed(const PlayerOptions& opts) {
+    const std::filesystem::path scene_path = resolve_repo_or_existing_path(opts.scene_path);
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(scene_path, ec) || ec) {
+        std::cerr << "Error: scene file not found: " << opts.scene_path << '\n';
+        return 1;
+    }
+
+    auto win_res = platform::create_window({
+        .title = "YunReal Player",
+        .width = opts.width,
+        .height = opts.height,
+        .headless = false,
+        .resizable = true,
+        .hidpi = true,
+    });
+    if (!win_res) {
+        std::cerr << "Error: failed to create SDL3 window: " << win_res.error().message << '\n';
+        return 1;
+    }
+    std::unique_ptr<platform::IWindow> window = std::move(*win_res);
+
+    const UVec2 init_fb = window->framebuffer_size();
+    u32 fb_w = (std::max)(1u, init_fb.x);
+    u32 fb_h = (std::max)(1u, init_fb.y);
+
+    runtime::EngineRuntime runtime;
+    const auto cfg = make_runtime_config(opts, false, window.get(), fb_w, fb_h);
+    if (auto r = runtime.initialize(cfg); !r) {
+        std::cerr << "Error: failed to initialize windowed EngineRuntime: "
+                  << r.error().message << '\n';
+        return 1;
+    }
+
+    if (auto r = runtime.load_scene_file(scene_path); !r) {
+        std::cerr << "Error: failed to load scene '" << opts.scene_path
+                  << "': " << r.error().message << '\n';
+        runtime.shutdown();
+        return 1;
+    }
+
+    SwapchainBlitter blitter;
+    rhi::IRhiDevice* device = runtime.rhi_device();
+    if (!device) {
+        std::cerr << "Error: windowed EngineRuntime has no RHI device.\n";
+        runtime.shutdown();
+        return 1;
+    }
+    if (auto r = blitter.initialize(*device); !r) {
+        std::cerr << "Error: failed to initialize swapchain blitter: "
+                  << r.error().message << '\n';
+        runtime.shutdown();
+        return 1;
+    }
+
+    std::vector<platform::Event> events;
+    bool quit_requested = false;
+    f32 accumulator = 0.0f;
+    auto prev_time = std::chrono::steady_clock::now();
+
+    while (!window->should_close() && !quit_requested) {
+        window->poll_events(events);
+        for (const auto& ev : events) {
+            if (ev.type == platform::EventType::Quit) {
+                quit_requested = true;
+            } else if (ev.type == platform::EventType::KeyDown && ev.key_code == kKeyEscape) {
+                quit_requested = true;
+            }
+        }
+        if (quit_requested || window->should_close()) {
+            break;
+        }
+
+        const UVec2 cur_fb = window->framebuffer_size();
+        if (cur_fb.x == 0u || cur_fb.y == 0u) {
+            prev_time = std::chrono::steady_clock::now();
+            continue;
+        }
+        if (cur_fb.x != fb_w || cur_fb.y != fb_h) {
+            fb_w = cur_fb.x;
+            fb_h = cur_fb.y;
+            if (auto r = runtime.resize(fb_w, fb_h); !r) {
+                yr::log_warn("Resize failed: " + r.error().message);
+            }
+        }
+
+        const auto now = std::chrono::steady_clock::now();
+        const f32 frame_dt =
+            std::clamp(std::chrono::duration<f32>(now - prev_time).count(), 0.0f, 0.1f);
+        prev_time = now;
+        accumulator += frame_dt;
+
+        u32 substeps = 0;
+        while (accumulator >= opts.fixed_dt && substeps < 8u) {
+            if (auto r = runtime.step_simulation(1u, opts.fixed_dt, opts.seed); !r) {
+                yr::log_error("Simulation step failed: " + r.error().message);
+                quit_requested = true;
+                break;
+            }
+            accumulator -= opts.fixed_dt;
+            ++substeps;
+        }
+        if (quit_requested) {
+            break;
+        }
+
+        if (auto r = runtime.poll_hot_reload(); !r) {
+            yr::log_warn("Hot reload poll warning: " + r.error().message);
+        }
+
+        if (auto r = runtime.render_frame(); !r) {
+            yr::log_error("Render frame failed: " + r.error().message);
+            break;
+        }
+
+        auto bb_res = device->begin_swapchain_frame();
+        if (!bb_res) {
+            yr::log_warn("Swapchain acquire failed: " + bb_res.error().message);
+            continue;
+        }
+        if (auto r = blitter.blit(*device, runtime.last_lit_texture(), *bb_res, fb_w, fb_h); !r) {
+            yr::log_error("Swapchain blit failed: " + r.error().message);
+        }
+        if (auto r = device->present_swapchain(); !r) {
+            yr::log_warn("Swapchain present failed: " + r.error().message);
+        }
+    }
+
+    device->wait_idle();
+    blitter.destroy(*device);
+    runtime.shutdown();
+    window.reset();
+    return 0;
+}
+
+} // namespace
+
+int run_player_app(const PlayerOptions& options) {
+    if (options.show_help) {
+        print_player_usage();
+        return 0;
+    }
+    if (options.mcp_mode) {
+        return run_mcp_server(options);
+    }
+    if (options.headless) {
+        return run_headless(options);
+    }
+    return run_windowed(options);
+}
+
+} // namespace yr::player
