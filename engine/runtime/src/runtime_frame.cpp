@@ -289,6 +289,12 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     if (auto r = render_graph.compile(*device, width, height); !r) {
         return std::unexpected(r.error());
     }
+    if (exact_timings) {
+        // Submissions on one queue may overlap on the GPU, so a pass timed while the previous
+        // frame is still executing absorbs that frame's work (seen as ~3x inflated timings at
+        // 4K). Profiling/capture frames therefore start on an idle queue.
+        device->wait_for_submission(device->last_submission_id());
+    }
     if (auto r = execute_graph_once(*device, render_graph); !r) {
         return std::unexpected(r.error());
     }
