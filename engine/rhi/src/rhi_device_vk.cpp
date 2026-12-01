@@ -744,9 +744,8 @@ Result<void> RhiDeviceVk::upload_buffer(BufferHandle handle,
     if (!submit_ret) {
         return std::unexpected(submit_ret.error());
     }
-    if (!wait_idle_checked()) {
-        return make_error(ErrorCode::RhiError, "Device wait_idle failed after buffer upload.");
-    }
+    // No idle wait: NVRHI copies the payload into its upload ring at encode time, and later
+    // submissions on the same queue are ordered after this copy by NVRHI's state barriers.
     return {};
 }
 
@@ -791,9 +790,8 @@ Result<void> RhiDeviceVk::upload_texture(TextureHandle handle,
     if (!submit_ret) {
         return std::unexpected(submit_ret.error());
     }
-    if (!wait_idle_checked()) {
-        return make_error(ErrorCode::RhiError, "Device wait_idle failed after texture upload.");
-    }
+    // No idle wait: NVRHI copies the payload into its upload ring at encode time, and later
+    // submissions on the same queue are ordered after this copy by NVRHI's state barriers.
     return {};
 }
 
