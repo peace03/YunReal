@@ -1,11 +1,13 @@
 #pragma once
 
+#include "yunreal/asset/mesh_loader.hpp"
 #include "yunreal/core/result.hpp"
 #include "yunreal/core/types.hpp"
 #include "yunreal/render/pbr_passes.hpp"
 #include "yunreal/render/render_graph.hpp"
 #include "yunreal/rhi/rhi_device.hpp"
 
+#include <array>
 #include <memory>
 #include <span>
 #include <vector>
@@ -18,6 +20,19 @@ struct MeshletPipelineDesc {
     u32 max_triangles_per_meshlet = 124;
     bool two_pass_occlusion = true; // Hi-Z build from pass 1 depth, re-test in pass 2
     bool allow_mesh_shader = true;  // VK_EXT_mesh_shader; falls back to compute otherwise
+};
+
+/// CPU geometry input for the meshoptimizer meshlet builder.
+struct MeshletSourceMesh {
+    std::span<const asset::Vertex> vertices;
+    std::span<const u32> indices;
+    std::array<f32, 16> model_matrix{
+        1.0f, 0.0f, 0.0f, 0.0f,
+        0.0f, 1.0f, 0.0f, 0.0f,
+        0.0f, 0.0f, 1.0f, 0.0f,
+        0.0f, 0.0f, 0.0f, 1.0f,
+    };
+    u32 mesh_id = 0;
 };
 
 struct MeshletBuildResult {
@@ -45,15 +60,27 @@ public:
     [[nodiscard]] Result<void> initialize(rhi::IRhiDevice& device,
                                           const MeshletPipelineDesc& desc = {});
 
-    /// Builds meshlets for each draw item via meshoptimizer and uploads them to GPU buffers.
+    /// Builds meshlets for each source mesh via meshoptimizer and uploads them to GPU SSBOs.
+    /// Replaces any previously built geometry (waits for the device to go idle first).
+    [[nodiscard]] Result<MeshletBuildResult> build_meshlets(rhi::IRhiDevice& device,
+                                                            std::span<const MeshletSourceMesh> meshes);
+
+    /// PbrDrawItem only carries GPU buffer handles (no CPU readback exists), so this overload
+    /// always fails with InvalidArgument; use the MeshletSourceMesh overload instead.
     [[nodiscard]] Result<MeshletBuildResult> build_meshlets(rhi::IRhiDevice& device,
                                                             std::span<const PbrDrawItem> draws);
 
+    /// CPU-side meshlet descriptors of the last build (global offsets, object-space bounding sphere).
+    [[nodiscard]] std::span<const asset::MeshletDesc> cpu_meshlets() const noexcept;
+
     /// Registers cull + Hi-Z + visibility passes; writes MeshletId and Overdraw AOVs.
+    /// Resource resolution is camera.width x camera.height. `draws` is unused (geometry comes from build_meshlets).
+    /// Mesh shader path unless !allow_mesh_shader or the device lacks VK_EXT_mesh_shader (indexed indirect fallback).
     [[nodiscard]] Result<void> register_with_rdg(RenderGraph& graph,
                                                  const PbrCameraData& camera,
                                                  std::span<const PbrDrawItem> draws);
 
+    /// Reads GPU cull counters back lazily; call after the command list that executed the graph was submitted.
     [[nodiscard]] MeshletCullStats last_cull_stats() const noexcept;
     void destroy(rhi::IRhiDevice& device);
 
