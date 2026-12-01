@@ -96,22 +96,23 @@ Result<void> optimize_and_build_meshlets(MeshAsset& mesh) {
         index_count,
         remap.data());
 
-    // 3. Optimize vertex cache
-    meshopt_optimizeVertexCache(
-        remapped_indices.data(),
-        remapped_indices.data(),
-        index_count,
-        total_vertices);
-
-    // 4. Optimize overdraw
-    meshopt_optimizeOverdraw(
-        remapped_indices.data(),
-        remapped_indices.data(),
-        index_count,
-        &remapped_vertices[0].position[0],
-        total_vertices,
-        sizeof(Vertex),
-        1.05f);
+    // 3-4. Optimize vertex cache and overdraw. Triangles are only reordered inside each
+    //      submesh so per-primitive index ranges (materials) stay valid.
+    std::vector<SubMesh> ranges = mesh.submeshes;
+    if (ranges.empty()) {
+        ranges.push_back(SubMesh{.first_index = 0, .index_count = static_cast<u32>(index_count)});
+    }
+    for (const auto& range : ranges) {
+        u32* range_indices = remapped_indices.data() + range.first_index;
+        meshopt_optimizeVertexCache(range_indices, range_indices, range.index_count, total_vertices);
+        meshopt_optimizeOverdraw(range_indices,
+                                 range_indices,
+                                 range.index_count,
+                                 &remapped_vertices[0].position[0],
+                                 total_vertices,
+                                 sizeof(Vertex),
+                                 1.05f);
+    }
 
     // 5. Optimize vertex fetch
     std::vector<Vertex> fetched_vertices(total_vertices);
@@ -353,6 +354,10 @@ Result<SceneAsset> load_gltf_scene(const std::string& path) {
             material.normal_texture = extract_texture_path(gltf_asset, *mat.normalTexture);
         }
         material.emissive_texture = extract_texture_path(gltf_asset, mat.emissiveTexture);
+        material.emissive_factor = {mat.emissiveFactor[0], mat.emissiveFactor[1], mat.emissiveFactor[2]};
+        if (mat.alphaMode == fastgltf::AlphaMode::Mask) {
+            material.alpha_cutoff = mat.alphaCutoff > 0.0f ? mat.alphaCutoff : 0.5f;
+        }
 
         scene.materials.push_back(std::move(material));
     }
@@ -364,6 +369,7 @@ Result<SceneAsset> load_gltf_scene(const std::string& path) {
         mesh.name = gltf_mesh.name;
 
         for (const auto& primitive : gltf_mesh.primitives) {
+            const u32 prim_first_index = static_cast<u32>(mesh.indices.size());
             if (primitive.type != fastgltf::PrimitiveType::Triangles) {
                 return make_error(ErrorCode::InvalidArgument,
                                   "Unsupported non-triangle glTF primitive topology in: " + path);
@@ -497,6 +503,18 @@ Result<SceneAsset> load_gltf_scene(const std::string& path) {
                     return make_error(ErrorCode::ParseError,
                                       "glTF primitive contains out-of-range vertex index in: " + path);
                 }
+            }
+
+            const u32 prim_index_count = static_cast<u32>(mesh.indices.size()) - prim_first_index;
+            if (prim_index_count > 0) {
+                mesh.submeshes.push_back(SubMesh{
+                    .first_index = prim_first_index,
+                    .index_count = prim_index_count,
+                    .material_index = primitive.materialIndex.has_value() &&
+                                              *primitive.materialIndex < scene.materials.size()
+                                          ? static_cast<i32>(*primitive.materialIndex)
+                                          : -1,
+                });
             }
         }
 

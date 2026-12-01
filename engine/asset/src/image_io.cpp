@@ -1,4 +1,7 @@
 #include "yunreal/asset/image_io.hpp"
+#include <cmath>
+#include <array>
+#include <algorithm>
 
 #include <filesystem>
 #include <fstream>
@@ -201,6 +204,61 @@ Result<void> write_hdr_rgba32f(const std::string& path,
     }
 
     return write_binary_file(path_from_utf8(path), path, encoded_hdr);
+}
+
+std::vector<ImageRgba8> generate_mip_chain(const ImageRgba8& base, bool srgb) {
+    std::vector<ImageRgba8> chain;
+    if (base.width == 0 || base.height == 0 ||
+        base.pixels.size() < static_cast<std::size_t>(base.width) * base.height * 4u) {
+        return chain;
+    }
+    // sRGB <-> linear via a 256-entry decode table and an exact-enough encode.
+    std::array<f32, 256> to_linear{};
+    for (u32 i = 0; i < 256; ++i) {
+        const f32 c = static_cast<f32>(i) / 255.0f;
+        to_linear[i] = srgb ? (c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f)) : c;
+    }
+    auto encode = [srgb](f32 v) -> u8 {
+        v = std::clamp(v, 0.0f, 1.0f);
+        if (srgb) {
+            v = v <= 0.0031308f ? v * 12.92f : 1.055f * std::pow(v, 1.0f / 2.4f) - 0.055f;
+        }
+        return static_cast<u8>(v * 255.0f + 0.5f);
+    };
+
+    chain.push_back(base);
+    while (chain.back().width > 1 || chain.back().height > 1) {
+        const ImageRgba8& src = chain.back();
+        ImageRgba8 dst;
+        dst.width = std::max(1u, src.width / 2u);
+        dst.height = std::max(1u, src.height / 2u);
+        dst.pixels.resize(static_cast<std::size_t>(dst.width) * dst.height * 4u);
+        for (u32 y = 0; y < dst.height; ++y) {
+            const u32 y0 = std::min(y * 2u, src.height - 1u);
+            const u32 y1 = std::min(y * 2u + 1u, src.height - 1u);
+            for (u32 x = 0; x < dst.width; ++x) {
+                const u32 x0 = std::min(x * 2u, src.width - 1u);
+                const u32 x1 = std::min(x * 2u + 1u, src.width - 1u);
+                const std::array<std::size_t, 4> taps = {
+                    (static_cast<std::size_t>(y0) * src.width + x0) * 4u,
+                    (static_cast<std::size_t>(y0) * src.width + x1) * 4u,
+                    (static_cast<std::size_t>(y1) * src.width + x0) * 4u,
+                    (static_cast<std::size_t>(y1) * src.width + x1) * 4u,
+                };
+                u8* out = &dst.pixels[(static_cast<std::size_t>(y) * dst.width + x) * 4u];
+                for (u32 c = 0; c < 3; ++c) {
+                    f32 sum = 0.0f;
+                    for (const auto t : taps) sum += to_linear[src.pixels[t + c]];
+                    out[c] = encode(sum * 0.25f);
+                }
+                u32 alpha = 0; // alpha is linear in both cases
+                for (const auto t : taps) alpha += src.pixels[t + 3];
+                out[3] = static_cast<u8>((alpha + 2u) / 4u);
+            }
+        }
+        chain.push_back(std::move(dst));
+    }
+    return chain;
 }
 
 } // namespace yr::asset

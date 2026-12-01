@@ -24,11 +24,20 @@ struct MeshletDesc {
     std::array<f32, 4> bounding_sphere{0.0f, 0.0f, 0.0f, 0.0f};
 };
 
+/// One glTF primitive inside a merged MeshAsset: a contiguous index range drawn with one material.
+struct SubMesh {
+    u32 first_index = 0;
+    u32 index_count = 0;
+    i32 material_index = -1; // into SceneAsset::materials, -1 = default material
+};
+
 struct MeshAsset {
     std::string name;
     std::vector<Vertex> vertices;
     std::vector<u32> indices;
     std::vector<MeshletDesc> meshlets;
+    /// Per-primitive ranges (glTF). Empty for procedural meshes = one range, default material.
+    std::vector<SubMesh> submeshes;
 };
 
 struct MaterialAsset {
@@ -41,6 +50,9 @@ struct MaterialAsset {
     std::string normal_texture;
     std::string metallic_roughness_texture;
     std::string emissive_texture;
+    std::array<f32, 3> emissive_factor{0.0f, 0.0f, 0.0f};
+    /// glTF alphaMode MASK cutoff; 0 = opaque (alpha ignored).
+    f32 alpha_cutoff = 0.0f;
 };
 
 struct SceneAsset {
