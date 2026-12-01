@@ -299,6 +299,11 @@ Result<ai_bridge::FrameReport> EngineRuntime::profile_frame(u32 frames) {
     return impl_->profile_frame_internal(frames);
 }
 
+const std::vector<ai_bridge::PassTimingReport>& EngineRuntime::last_pass_reports() const noexcept {
+    static const std::vector<ai_bridge::PassTimingReport> kEmpty{};
+    return impl_ ? impl_->last_pass_reports : kEmpty;
+}
+
 const RuntimeFrameStats& EngineRuntime::last_frame_stats() const noexcept {
     static const RuntimeFrameStats kEmpty{};
     return impl_ ? impl_->last_stats : kEmpty;

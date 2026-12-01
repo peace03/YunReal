@@ -161,6 +161,9 @@ public:
     [[nodiscard]] Result<ai_bridge::FrameReport> profile_frame(u32 frames = 1);
 
     [[nodiscard]] const RuntimeFrameStats& last_frame_stats() const noexcept;
+    /// Per-pass GPU timings of the frame reported by the last render_frame() (all of its graphs:
+    /// main, meshlet, particles). Lags one frame unless the frame was profiled/captured.
+    [[nodiscard]] const std::vector<ai_bridge::PassTimingReport>& last_pass_reports() const noexcept;
 
     [[nodiscard]] ecs::World& world() noexcept;
     [[nodiscard]] const ecs::World& world() const noexcept;

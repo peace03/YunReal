@@ -701,3 +701,41 @@ TEST_CASE("Runtime: a glTF mesh used by several nodes is drawn once per node and
     CHECK(model.meshes.size() == 1u);
     CHECK(model.instances.size() == 3u);
 }
+
+TEST_CASE("Runtime: lagged per-frame GPU timings list every pass of the frame, every frame",
+          "[runtime][gpu][timings][regression]") {
+    TempDirGuard tmp("lagged_timings");
+    const auto scene_path = write_test_scene(tmp.dir);
+    yr::runtime::EngineRuntime rt;
+    auto init = rt.initialize({.headless = true,
+                               .enable_validation = true,
+                               .enable_rhi = true,
+                               .enable_physics = false,
+                               .enable_audio = false,
+                               .enable_animation = false,
+                               .enable_scripts = false,
+                               .enable_particles = true,
+                               .width = 96,
+                               .height = 96});
+    if (!init) {
+        SKIP("Headless Vulkan runtime unavailable: " << init.error().message);
+    }
+    REQUIRE(rt.load_scene_file(scene_path).has_value());
+
+    auto has_pass = [&](std::string_view name) {
+        for (const auto& p : rt.last_pass_reports()) {
+            if (p.pass_name == name) return true;
+        }
+        return false;
+    };
+    for (int i = 0; i < 8; ++i) {
+        REQUIRE(rt.render_frame().has_value());
+        if (i >= 3) { // pipeline filled: each frame now reports the previous frame's timings
+            // Passes from every graph of the frame, not just the last submission's.
+            CHECK(has_pass("pbr_gbuffer"));
+            CHECK(has_pass("csm_cascade_0"));
+            CHECK(has_pass("PostFx_TonemapAgX"));
+            CHECK(has_pass("particle_render"));
+        }
+    }
+}

@@ -226,16 +226,9 @@ void EditorApp::sync_frame_report_from_stats(const runtime::RuntimeFrameStats& s
     if (const rhi::IRhiDevice* dev = runtime_.rhi_device()) {
         last_frame_report_.vram_used_mb =
             static_cast<f64>(dev->capabilities().dedicated_vram_bytes) / (1024.0 * 1024.0);
-        last_frame_report_.passes.clear();
-        for (const auto& t : dev->last_pass_timings()) {
-            last_frame_report_.passes.push_back(ai_bridge::PassTimingReport{
-                .pass_name = t.pass_name,
-                .gpu_time_ms = t.gpu_time_ms,
-                .draw_calls = t.draw_calls,
-                .triangles = t.triangles,
-                .meshlets = stats.meshlets_visible,
-            });
-        }
+        // The runtime's list covers every graph of the frame; the device's last_pass_timings()
+        // is only the most recent submission (e.g. just the particle sub-graph).
+        last_frame_report_.passes = runtime_.last_pass_reports();
     }
 }
 
