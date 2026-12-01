@@ -42,7 +42,7 @@ samples/03_vertical_slice/
 | `arena_floor` | 아레나 바닥 평면 (`14m x 12m`) | `Transform`, `MeshRenderer`, `RigidBody` (`static`), `Collider` (`box`) |
 | `wall_north`, `wall_west`, `wall_east`, `wall_south_curb` | 아레나 외벽 및 남측 낮은 연석 | `Transform`, `MeshRenderer`, `RigidBody` (`static`), `Collider` (`box`) |
 | `obstacle_pillar_left`, `obstacle_pillar_right` | 아레나 내부 장애물 기둥 2종 | `Transform`, `MeshRenderer`, `RigidBody` (`static`), `Collider` (`box`) |
-| `hero_drone` | 플레이어/히어로 드론 | `Transform`, `MeshRenderer`, `RigidBody` (`dynamic`), `Collider` (`sphere`), `ScriptComponent` (`scripts/player_controller.ts`), `AnimationPlayer`, `ParticleEmitter`, `AudioSource` (`tone:220`) |
+| `hero_drone` | 플레이어/히어로 드론 | `Transform`, `MeshRenderer`, `RigidBody` (`kinematic`, 스크립트가 포즈를 소유), `Collider` (`sphere`), `ScriptComponent` (`scripts/player_controller.ts`), `AnimationPlayer`, `ParticleEmitter`, `AudioSource` (`tone:220`) |
 | `orb_alpha`, `orb_beta`, `orb_gamma` | 회전·부유 수집 오브 3종 | `Transform`, `MeshRenderer`, `PointLight`, `RigidBody` (`kinematic`), `Collider` (`sphere`, `is_trigger: true`), `ScriptComponent` (`scripts/orb_spinner.ts`), `ParticleEmitter`, `AudioSource` (`tone:523.25` / `659.25` / `783.99`) |
 | `crate_dynamic_a`, `crate_dynamic_b` | 동적 물리 크레이트 2종 | `Transform`, `MeshRenderer`, `RigidBody` (`dynamic`), `Collider` (`box`), `AudioSource` |
 | `arena_rules` | 아레나 상태 진행 컨트롤러 | `Transform`, `ScriptComponent` (`scripts/game_rules.ts`) |

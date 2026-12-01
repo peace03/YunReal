@@ -3,6 +3,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <cstring>
 #include <limits>
 
@@ -264,4 +265,39 @@ TEST_CASE("Physics sync cleans up destroyed entities and isolates bad ones", "[p
     CHECK_FALSE(world.sync_from_ecs(ecs_world).has_value()); // bad는 여전히 실패
     CHECK(world.state_hash() != before);                     // good의 바디는 정리됨
     CHECK(world.state_hash() == empty_hash);
+}
+
+TEST_CASE("Physics kinematic bodies follow ECS and rotations keep the YXZ convention",
+          "[physics][ecs][regression]") {
+    ecs::World ecs_world;
+    auto mover = ecs_world.create_entity("mover");
+    mover.set<ecs::Transform>({.position = {0.0f, 10.0f, 0.0f}});
+    mover.set<ecs::RigidBody>({.motion_type = "kinematic"});
+    mover.set<ecs::Collider>({.shape = "box", .half_extents = {0.5f, 0.5f, 0.5f}});
+
+    const std::array<f32, 3> rot{30.0f, 45.0f, 10.0f};
+    auto spinner = ecs_world.create_entity("spinner");
+    spinner.set<ecs::Transform>({.position = {20.0f, 5.0f, 0.0f}, .rotation_euler_deg = rot});
+    spinner.set<ecs::RigidBody>({.gravity_factor = 0.0f});
+    spinner.set<ecs::Collider>({.shape = "box", .half_extents = {0.5f, 0.5f, 0.5f}});
+
+    PhysicsWorld world;
+    REQUIRE(world.initialize().has_value());
+    REQUIRE(world.sync_from_ecs(ecs_world).has_value());
+
+    // Script/animation moves the kinematic body in ECS; physics must follow it.
+    mover.set<ecs::Transform>({.position = {5.0f, 10.0f, 0.0f}});
+    REQUIRE(world.sync_from_ecs(ecs_world).has_value());
+    REQUIRE(world.step(1.0f / 60.0f).has_value());
+    const auto hit = world.raycast(Vec3(5.0f, 20.0f, 0.0f), Vec3(0.0f, -1.0f, 0.0f), 100.0f);
+    REQUIRE(hit.has_value());
+    CHECK(hit->user_data == mover.id());
+    CHECK_FALSE(world.raycast(Vec3(0.0f, 20.0f, 0.0f), Vec3(0.0f, -1.0f, 0.0f), 100.0f).has_value());
+
+    // A resting dynamic body written back to ECS keeps the renderer's YXZ Euler angles.
+    REQUIRE(world.sync_to_ecs(ecs_world).has_value());
+    const auto& back = spinner.get<ecs::Transform>().rotation_euler_deg;
+    for (int i = 0; i < 3; ++i) {
+        CHECK(back[i] == Approx(rot[i]).margin(0.05f));
+    }
 }

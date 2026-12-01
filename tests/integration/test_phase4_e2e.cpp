@@ -320,7 +320,13 @@ TEST_CASE("Phase 4 E2E: Vertical Slice 9 MCP tools + deterministic sim + FLIP",
             if (d.entity == "crate_dynamic_a") crate_a_moved = d.position[1] < d.prev_position[1];
             else if (d.entity == "crate_dynamic_b") crate_b_moved = d.position[1] < d.prev_position[1];
             else if (d.entity == "orb_alpha" || d.entity == "orb_beta" || d.entity == "orb_gamma") orb_moved = true;
-            else if (d.entity == "hero_drone") drone_diff = true;
+            else if (d.entity == "hero_drone") {
+                // Script-driven kinematic drone must actually travel its orbit (physics used to
+                // overwrite the scripted pose every step when it was a dynamic body).
+                const f32 dx = d.position[0] - d.prev_position[0];
+                const f32 dz = d.position[2] - d.prev_position[2];
+                drone_diff = (dx * dx + dz * dz) > 0.3f * 0.3f;
+            }
         }
         CHECK(crate_a_moved);
         CHECK(crate_b_moved);

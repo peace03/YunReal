@@ -19,7 +19,7 @@
         "visible": true
       },
       "RigidBody": {
-        "motion_type": "dynamic",
+        "motion_type": "kinematic",
         "mass": 3.5,
         "linear_damping": 0.15,
         "angular_damping": 0.2,
