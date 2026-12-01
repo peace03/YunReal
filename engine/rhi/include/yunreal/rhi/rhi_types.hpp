@@ -85,6 +85,7 @@ enum class BindingKind {
     Sampler,
     StorageBufferSrv,
     StorageBufferUav,
+    AccelStruct,
 };
 
 struct BufferTag {};
@@ -93,6 +94,8 @@ struct ShaderTag {};
 struct PipelineTag {};
 struct SamplerTag {};
 struct ComputePipelineTag {};
+struct MeshletPipelineTag {};
+struct AccelStructTag {};
 
 using BufferHandle = Handle<BufferTag>;
 using TextureHandle = Handle<TextureTag>;
@@ -100,6 +103,8 @@ using ShaderHandle = Handle<ShaderTag>;
 using PipelineHandle = Handle<PipelineTag>;
 using SamplerHandle = Handle<SamplerTag>;
 using ComputePipelineHandle = Handle<ComputePipelineTag>;
+using MeshletPipelineHandle = Handle<MeshletPipelineTag>;
+using AccelStructHandle = Handle<AccelStructTag>;
 
 struct TextureDesc {
     u32 width = 1;
@@ -142,6 +147,8 @@ struct BufferDesc {
     bool uniform_buffer = false;
     bool storage_buffer = false;
     bool cpu_readable = false;
+    bool indirect_buffer = false;          ///< Usable as draw/dispatch indirect argument buffer.
+    bool accel_struct_build_input = false; ///< Usable as BLAS vertex/index build input.
     std::string debug_name;
 };
 
@@ -204,6 +211,68 @@ struct GraphicsPipelineDesc {
 struct ComputePipelineDesc {
     ShaderHandle compute_shader;
     std::vector<ResourceBindingDesc> bindings;
+    std::string debug_name;
+};
+
+enum class CullMode {
+    None = 0,
+    Back,
+    Front,
+};
+
+enum class BlendMode {
+    Opaque = 0,
+    AlphaBlend,
+};
+
+/// Task (optional) + mesh + fragment pipeline, requires DeviceCapabilities::mesh_shaders_supported.
+struct MeshletPipelineDesc {
+    ShaderHandle task_shader; ///< Optional.
+    ShaderHandle mesh_shader;
+    ShaderHandle fragment_shader;
+    std::vector<ResourceBindingDesc> binding_layouts;
+    std::vector<Format> color_formats{Format::RGBA8_UNORM};
+    Format depth_format = Format::Unknown;
+    bool depth_test = true;
+    bool depth_write = true;
+    CompareOp depth_compare = CompareOp::LessOrEqual;
+    CullMode cull_mode = CullMode::Back;
+    BlendMode blend_mode = BlendMode::Opaque;
+    std::string debug_name;
+};
+
+/// One triangle geometry of a bottom-level acceleration structure.
+/// Vertex/index buffers must be created with BufferDesc::accel_struct_build_input.
+struct BlasGeometryDesc {
+    BufferHandle vertex_buffer;
+    Format vertex_format = Format::RGB32_FLOAT;
+    u32 vertex_stride_bytes = 12;
+    u32 vertex_count = 0;
+    u64 vertex_offset_bytes = 0;
+    BufferHandle index_buffer; ///< Optional; non-indexed when invalid.
+    bool index_32bit = true;
+    u32 index_count = 0;
+    u64 index_offset_bytes = 0;
+    bool opaque = true;
+};
+
+struct BlasDesc {
+    std::vector<BlasGeometryDesc> geometries;
+    bool prefer_fast_trace = true;
+    std::string debug_name;
+};
+
+struct TlasInstanceDesc {
+    AccelStructHandle blas;
+    /// Row-major 3x4 object-to-world transform (identity by default).
+    std::array<f32, 12> transform{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0};
+    u32 instance_id = 0;
+    u32 mask = 0xFF;
+    bool force_opaque = true;
+};
+
+struct TlasDesc {
+    u32 max_instances = 1;
     std::string debug_name;
 };
 

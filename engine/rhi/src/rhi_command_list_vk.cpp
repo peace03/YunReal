@@ -24,6 +24,8 @@ void RhiCommandListVk::begin() {
     is_closed_ = false;
     current_pipeline_ = PipelineHandle{};
     current_compute_pipeline_ = ComputePipelineHandle{};
+    current_meshlet_pipeline_ = MeshletPipelineHandle{};
+    bound_accel_structs_.clear();
     current_graphics_state_ = nvrhi::GraphicsState{};
     active_framebuffers_.clear();
     active_binding_sets_.clear();
@@ -499,6 +501,22 @@ bool RhiCommandListVk::build_binding_sets(const std::vector<BindingSetLayoutInfo
                                            item.binding, buf->buffer, range)
                                      : nvrhi::BindingSetItem::RawBuffer_SRV(
                                            item.binding, buf->buffer, range));
+                break;
+            }
+            case BindingKind::AccelStruct: {
+                auto it = bound_accel_structs_.find(key);
+                const auto* as = it == bound_accel_structs_.end()
+                                     ? nullptr
+                                     : device_.get_accel_struct(it->second);
+                if (!as || !as->as) {
+                    set_error(ErrorCode::InvalidArgument,
+                              "Missing or invalid acceleration structure binding for " +
+                                  std::string(op_name));
+                    return false;
+                }
+                retained_resources_.push_back(as->as);
+                set_desc.addItem(nvrhi::BindingSetItem::RayTracingAccelStruct(
+                    item.binding, as->as.Get()));
                 break;
             }
             case BindingKind::ConstantBuffer:

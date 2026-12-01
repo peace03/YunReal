@@ -18,6 +18,7 @@ enum class ErrorCode {
     RhiError,
     OutOfMemory,
     NotImplemented,
+    UnsupportedFeature,
 };
 
 struct Error {

@@ -35,6 +35,18 @@ public:
     [[nodiscard]] virtual Result<SamplerHandle> create_sampler(const SamplerDesc& desc) = 0;
     [[nodiscard]] virtual Result<ComputePipelineHandle> create_compute_pipeline(
         const ComputePipelineDesc& desc) = 0;
+    /// Fails with ErrorCode::UnsupportedFeature when mesh_shaders_supported is false (default impl).
+    [[nodiscard]] virtual Result<MeshletPipelineHandle> create_meshlet_pipeline(
+        const MeshletPipelineDesc& /*desc*/) {
+        return make_error(ErrorCode::UnsupportedFeature, "Mesh shaders are not supported.");
+    }
+    /// Fail with ErrorCode::UnsupportedFeature when ray_query_supported is false.
+    [[nodiscard]] virtual Result<AccelStructHandle> create_bottom_level_as(const BlasDesc& /*desc*/) {
+        return make_error(ErrorCode::UnsupportedFeature, "Ray query is not supported.");
+    }
+    [[nodiscard]] virtual Result<AccelStructHandle> create_top_level_as(const TlasDesc& /*desc*/) {
+        return make_error(ErrorCode::UnsupportedFeature, "Ray query is not supported.");
+    }
 
     virtual void destroy_texture(TextureHandle handle) = 0;
     virtual void destroy_buffer(BufferHandle handle) = 0;
@@ -42,6 +54,8 @@ public:
     virtual void destroy_pipeline(PipelineHandle handle) = 0;
     virtual void destroy_sampler(SamplerHandle handle) = 0;
     virtual void destroy_compute_pipeline(ComputePipelineHandle handle) = 0;
+    virtual void destroy_meshlet_pipeline(MeshletPipelineHandle /*handle*/) {}
+    virtual void destroy_accel_struct(AccelStructHandle /*handle*/) {}
 
     [[nodiscard]] virtual Result<void> upload_buffer(BufferHandle handle,
                                                      std::span<const u8> data,

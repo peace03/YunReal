@@ -2,6 +2,7 @@
 
 #include "yunreal/rhi/rhi_types.hpp"
 
+#include <span>
 #include <string_view>
 
 namespace yr::rhi {
@@ -35,6 +36,25 @@ public:
     virtual void dispatch(u32 groups_x, u32 groups_y, u32 groups_z,
                           std::string_view debug_name = {}) = 0;
     virtual void copy_texture(TextureHandle dst, TextureHandle src) = 0;
+
+    // New Phase 3 commands have default no-op bodies so existing test doubles keep compiling.
+    /// Indirect args: DispatchIndirectArguments {x,y,z} (3 x u32) at offset_bytes.
+    virtual void dispatch_indirect(BufferHandle /*indirect_buffer*/, u64 /*offset_bytes*/ = 0) {}
+    /// Indirect args: 5 x u32 per draw (index_count, instance_count, first_index, vertex_offset, first_instance).
+    virtual void draw_indexed_indirect(BufferHandle /*indirect_buffer*/, u64 /*offset_bytes*/,
+                                       u32 /*draw_count*/) {}
+
+    /// Mesh shading (requires mesh_shaders_supported; otherwise submit fails with UnsupportedFeature).
+    virtual void set_meshlet_pipeline(MeshletPipelineHandle /*pipeline*/) {}
+    virtual void dispatch_mesh(u32 /*groups_x*/, u32 /*groups_y*/, u32 /*groups_z*/) {}
+    virtual void dispatch_mesh_indirect(BufferHandle /*indirect_buffer*/, u64 /*offset_bytes*/,
+                                        u32 /*max_draw_count*/) {}
+
+    /// Ray query acceleration structures (requires ray_query_supported).
+    virtual void build_bottom_level_as(AccelStructHandle /*blas*/) {}
+    virtual void build_top_level_as(AccelStructHandle /*tlas*/,
+                                    std::span<const TlasInstanceDesc> /*instances*/) {}
+    virtual void set_accel_struct(u32 /*set*/, u32 /*binding*/, AccelStructHandle /*handle*/) {}
 
     virtual void end() = 0;
 };
