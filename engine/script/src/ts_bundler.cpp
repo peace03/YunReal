@@ -83,8 +83,11 @@ struct TsBundler::Impl {
     }
 
     [[nodiscard]] bool read_daemon_line(std::string& out_line, u32 timeout_ms = 5000) {
-        const auto deadline =
-            std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout_ms);
+        const auto start = std::chrono::steady_clock::now();
+        const auto deadline = start + std::chrono::milliseconds(timeout_ms);
+        // Yield-poll for the first 100 ms: a sleep on Windows rounds up to the ~15.6 ms timer
+        // tick and alone blew the <30 ms hot-reload budget. Back off to sleeping afterwards.
+        const auto spin_until = start + std::chrono::milliseconds(100);
         while (true) {
             const std::size_t nl = stdout_buffer.find('\n');
             if (nl != std::string::npos) {
@@ -103,7 +106,11 @@ struct TsBundler::Impl {
                 if (std::chrono::steady_clock::now() >= deadline) {
                     return false;
                 }
-                std::this_thread::sleep_for(std::chrono::microseconds(200));
+                if (std::chrono::steady_clock::now() < spin_until) {
+                    std::this_thread::yield();
+                } else {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                }
                 continue;
             }
             char chunk[4096];

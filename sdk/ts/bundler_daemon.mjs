@@ -18,6 +18,8 @@ function mapMessage(msg, fallbackFile) {
     };
 }
 
+const contexts = new Map();
+
 async function handleRequest(req) {
     const id = req && typeof req.id === "number" ? req.id : 0;
     const entry = req && typeof req.entry === "string" ? req.entry : "";
@@ -38,17 +40,25 @@ async function handleRequest(req) {
     }
 
     try {
-        const result = await esbuild.build({
-            entryPoints: [entry],
-            bundle: true,
-            write: false,
-            format: "iife",
-            globalName: "__yrModule",
-            platform: "neutral",
-            target: "es2020",
-            logLevel: "silent",
-            alias,
-        });
+        // Incremental context per (entry, sdk): warm rebuilds only re-read changed files,
+        // which keeps hot reload well under the 30 ms budget.
+        const key = entry + "|" + sdkDir;
+        let ctx = contexts.get(key);
+        if (!ctx) {
+            ctx = await esbuild.context({
+                entryPoints: [entry],
+                bundle: true,
+                write: false,
+                format: "iife",
+                globalName: "__yrModule",
+                platform: "neutral",
+                target: "es2020",
+                logLevel: "silent",
+                alias,
+            });
+            contexts.set(key, ctx);
+        }
+        const result = await ctx.rebuild();
 
         const code =
             result.outputFiles && result.outputFiles.length > 0 ? result.outputFiles[0].text : "";
