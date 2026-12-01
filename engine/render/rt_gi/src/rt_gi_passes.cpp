@@ -53,6 +53,17 @@ Result<void> RtGiPipeline::trace_passes(rhi::IRhiDevice& device, rhi::IRhiComman
         return make_error(ErrorCode::InvalidArgument, "RT passes need depth/normal/roughness inputs.");
     }
 
+    const auto all_finite = [](const auto& v) {
+        return std::all_of(v.begin(), v.end(), [](f32 x) { return std::isfinite(x); });
+    };
+    if (!all_finite(camera.inv_view_proj) || !all_finite(camera.position) ||
+        !std::isfinite(lights.sun.intensity_lux) || !all_finite(lights.sun.color)) {
+        return make_error(ErrorCode::InvalidArgument, "RT camera/light inputs must be finite.");
+    }
+    if (!std::isfinite(s.desc.max_ray_distance) || !(s.desc.max_ray_distance > 0.0f)) {
+        return make_error(ErrorCode::InvalidArgument, "max_ray_distance must be finite and > 0.");
+    }
+
     f32 dir[3] = {lights.sun_direction[0], lights.sun_direction[1], lights.sun_direction[2]};
     const f32 len = std::sqrt(dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]);
     if (!std::isfinite(len) || len < 1e-5f) {

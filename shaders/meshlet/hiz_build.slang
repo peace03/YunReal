@@ -7,6 +7,7 @@ struct HizConstants {
 [[vk::binding(0, 0)]] ConstantBuffer<HizConstants> g_hiz_params;
 [[vk::binding(1, 0)]] Texture2D<float> g_src_depth;
 [[vk::binding(2, 0)]] Texture2D<float> g_src_hiz;
+[[vk::image_format("r32f")]]
 [[vk::binding(3, 0)]] RWTexture2D<float> g_dst;
 
 [shader("compute")][numthreads(8, 8, 1)]

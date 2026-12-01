@@ -102,8 +102,7 @@ FrameResult run_frame(rhi::IRhiDevice& device, MeshletPipeline& pipeline, const 
 std::unique_ptr<rhi::IRhiDevice> make_device() {
     auto dev = rhi::create_rhi_device({.headless = true, .enable_validation = true});
     if (!dev) {
-        WARN("Skipping meshlet GPU test, Vulkan device creation failed: " << dev.error().message);
-        return nullptr;
+        SKIP("Vulkan device creation failed: " << dev.error().message);
     }
     return std::move(*dev);
 }
@@ -176,8 +175,7 @@ TEST_CASE("Meshlet mesh shader path renders MeshletId and Overdraw AOVs", "[mesh
         return;
     }
     if (!device->capabilities().mesh_shaders_supported) {
-        WARN("VK_EXT_mesh_shader unavailable; skipping mesh shader test.");
-        return;
+        SKIP("VK_EXT_mesh_shader unavailable.");
     }
     MeshletPipeline pipeline;
     REQUIRE(pipeline.initialize(*device, {.two_pass_occlusion = true, .allow_mesh_shader = true}).has_value());

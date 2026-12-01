@@ -49,7 +49,7 @@ void RhiCommandListVk::dispatch_indirect(BufferHandle indirect_buffer, u64 offse
     if (!args) {
         return;
     }
-    if (offset_bytes > std::numeric_limits<u32>::max() ||
+    if (offset_bytes % 4 != 0 || offset_bytes > std::numeric_limits<u32>::max() ||
         offset_bytes + sizeof(nvrhi::DispatchIndirectArguments) >
             device_.get_buffer(indirect_buffer)->desc.size_bytes) {
         set_error(ErrorCode::InvalidArgument, "dispatch_indirect arguments exceed buffer bounds.");
@@ -91,7 +91,12 @@ void RhiCommandListVk::draw_indexed_indirect(BufferHandle indirect_buffer, u64 o
     if (!args) {
         return;
     }
-    if (draw_count == 0 || offset_bytes > std::numeric_limits<u32>::max() ||
+    if (draw_count > 1 && !device_.multi_draw_indirect_supported()) {
+        set_error(ErrorCode::UnsupportedFeature,
+                  "draw_indexed_indirect draw_count > 1 requires multiDrawIndirect.");
+        return;
+    }
+    if (draw_count == 0 || offset_bytes % 4 != 0 || offset_bytes > std::numeric_limits<u32>::max() ||
         offset_bytes + u64{draw_count} * sizeof(nvrhi::DrawIndexedIndirectArguments) >
             device_.get_buffer(indirect_buffer)->desc.size_bytes) {
         set_error(ErrorCode::InvalidArgument, "draw_indexed_indirect arguments exceed buffer bounds.");
@@ -192,7 +197,12 @@ void RhiCommandListVk::dispatch_mesh_indirect(BufferHandle indirect_buffer, u64 
     if (!args) {
         return;
     }
-    if (max_draw_count == 0 || offset_bytes > std::numeric_limits<u32>::max() ||
+    if (max_draw_count > 1 && !device_.multi_draw_indirect_supported()) {
+        set_error(ErrorCode::UnsupportedFeature,
+                  "dispatch_mesh_indirect max_draw_count > 1 requires multiDrawIndirect.");
+        return;
+    }
+    if (max_draw_count == 0 || offset_bytes % 4 != 0 || offset_bytes > std::numeric_limits<u32>::max() ||
         offset_bytes + u64{max_draw_count} * sizeof(nvrhi::DispatchIndirectArguments) >
             device_.get_buffer(indirect_buffer)->desc.size_bytes) {
         set_error(ErrorCode::InvalidArgument, "dispatch_mesh_indirect arguments exceed buffer bounds.");

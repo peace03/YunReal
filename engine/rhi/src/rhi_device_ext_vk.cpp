@@ -118,6 +118,13 @@ Result<std::vector<nvrhi::rt::GeometryDesc>> RhiDeviceVk::make_blas_geometries(
             return make_error(ErrorCode::InvalidArgument, "Invalid BLAS vertex layout.");
         }
 
+        if (g.vertex_offset_bytes % 4 != 0 ||
+            g.vertex_offset_bytes + u64{g.vertex_count} * g.vertex_stride_bytes >
+                vb->desc.size_bytes) {
+            return make_error(ErrorCode::InvalidArgument,
+                              "BLAS vertex range exceeds buffer size or is misaligned.");
+        }
+
         nvrhi::rt::GeometryTriangles tri;
         tri.setVertexBuffer(vb->buffer)
             .setVertexFormat(vfmt)
@@ -129,6 +136,12 @@ Result<std::vector<nvrhi::rt::GeometryDesc>> RhiDeviceVk::make_blas_geometries(
             if (!ib || !ib->buffer || !ib->desc.accel_struct_build_input || g.index_count == 0) {
                 return make_error(ErrorCode::InvalidArgument,
                                   "BLAS index buffer is invalid or lacks accel_struct_build_input.");
+            }
+            const u64 idx_size = g.index_32bit ? 4 : 2;
+            if (g.index_count % 3 != 0 || g.index_offset_bytes % idx_size != 0 ||
+                g.index_offset_bytes + u64{g.index_count} * idx_size > ib->desc.size_bytes) {
+                return make_error(ErrorCode::InvalidArgument,
+                                  "BLAS index range exceeds buffer size or is misaligned.");
             }
             tri.setIndexBuffer(ib->buffer)
                 .setIndexFormat(g.index_32bit ? nvrhi::Format::R32_UINT : nvrhi::Format::R16_UINT)

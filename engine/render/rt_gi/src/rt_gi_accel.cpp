@@ -1,6 +1,7 @@
 #include "rt_gi_internal.hpp"
 
 #include <algorithm>
+#include <set>
 
 namespace yr::render {
 
@@ -40,6 +41,10 @@ Result<void> RtGiPipeline::build_acceleration_structures(rhi::IRhiDevice& device
     instances.reserve(draws.size());
     gpu_instances.reserve(draws.size());
 
+    constexpr u64 kBlasEvictAfterTicks = 600;
+    const u64 tick = ++s.blas_tick;
+    std::set<RtBlasKey> recorded_this_call;
+
     for (const auto& d : draws) {
         if (!d.vertex_buffer.is_valid() || !d.index_buffer.is_valid() || d.vertex_count == 0 ||
             d.index_count == 0 || d.vertex_stride_bytes < 12) {
@@ -60,11 +65,20 @@ Result<void> RtGiPipeline::build_acceleration_structures(rhi::IRhiDevice& device
             if (!blas) {
                 return std::unexpected(blas.error());
             }
-            cmd_list.build_bottom_level_as(*blas);
-            it = s.blas_cache.emplace(key, *blas).first;
+            it = s.blas_cache.emplace(key, Impl::BlasEntry{.blas = *blas}).first;
+        }
+        auto& entry = it->second;
+        entry.last_used_tick = tick;
+        // Not yet known-complete: (re)record the build. If this list is discarded the epoch
+        // never advances, so the next call records it again instead of trusting an unbuilt BLAS.
+        if (device.completed_submission_count() < entry.built_epoch || entry.built_epoch == 0) {
+            if (recorded_this_call.insert(key).second) {
+                cmd_list.build_bottom_level_as(entry.blas);
+            }
+            entry.built_epoch = device.completed_submission_count() + 1;
         }
 
-        rhi::TlasInstanceDesc inst{.blas = it->second,
+        rhi::TlasInstanceDesc inst{.blas = entry.blas,
                                    .instance_id = static_cast<u32>(instances.size())};
         // Column-major 4x4 -> row-major 3x4.
         for (u32 r = 0; r < 3; ++r) {
@@ -76,6 +90,22 @@ Result<void> RtGiPipeline::build_acceleration_structures(rhi::IRhiDevice& device
         gpu_instances.push_back({.albedo = d.base_color,
                                  .emissive = {d.emissive[0], d.emissive[1], d.emissive[2], 0.0f},
                                  .params = {d.roughness, d.metallic, 0.0f, 0.0f}});
+    }
+
+    // Evict BLAS unused for a long time (stale meshes would otherwise leak VRAM forever).
+    // wait_idle first: an already-built TLAS may still reference them.
+    bool idled = false;
+    for (auto e = s.blas_cache.begin(); e != s.blas_cache.end();) {
+        if (tick - e->second.last_used_tick > kBlasEvictAfterTicks) {
+            if (!idled) {
+                device.wait_idle();
+                idled = true;
+            }
+            device.destroy_accel_struct(e->second.blas);
+            e = s.blas_cache.erase(e);
+        } else {
+            ++e;
+        }
     }
 
     const u32 count = static_cast<u32>(instances.size());

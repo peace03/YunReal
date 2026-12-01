@@ -60,7 +60,13 @@ struct RtGiPipeline::Impl {
     RtUploadArena ubo_arena;
     RtUploadArena ssbo_arena;
 
-    std::map<RtBlasKey, rhi::AccelStructHandle> blas_cache;
+    struct BlasEntry {
+        rhi::AccelStructHandle blas{};
+        u64 built_epoch = 0;   // build is complete once device.completed_submission_count() >= this
+        u64 last_used_tick = 0;
+    };
+    std::map<RtBlasKey, BlasEntry> blas_cache;
+    u64 blas_tick = 0;
     rhi::AccelStructHandle tlas{};
     u32 tlas_capacity = 0;
     RtBufferSlice instance_slice{};

@@ -13,10 +13,10 @@ void cs_main(uint3 tid : SV_DispatchThreadID) {
         g_out[tid.xy] = float4(0, 0, 0, 0);
         return;
     }
-    float3 N = normalize(nrm.xyz);
+    float3 N = safe_normalize(nrm.xyz);
     float3 P = reconstruct_world_pos(uv, depth) + N * sun_dir.w;
     float3 up = abs(N.y) < 0.99f ? float3(0, 1, 0) : float3(1, 0, 0);
-    float3 T = normalize(cross(up, N));
+    float3 T = safe_normalize(cross(up, N));
     float3 B = cross(N, T);
 
     uint seed = pcg_hash(tid.x + pcg_hash(tid.y + pcg_hash(frame_seed)));

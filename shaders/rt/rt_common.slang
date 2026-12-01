@@ -29,7 +29,18 @@ cbuffer RtConstants {
 [[vk::binding(4, 0)]] SamplerState g_point_sampler;
 [[vk::binding(5, 0)]] RaytracingAccelerationStructure g_tlas;
 [[vk::binding(6, 0)]] StructuredBuffer<RtInstanceGpu> g_instances;
+// Per-shader output format: rt_shadows defines RT_OUT_FORMAT "r16f" before including this file.
+#ifndef RT_OUT_FORMAT
+#define RT_OUT_FORMAT "rgba16f"
+#endif
+[[vk::image_format(RT_OUT_FORMAT)]]
 [[vk::binding(7, 0)]] RWTexture2D<float4> g_out;
+
+// normalize() that returns 0 for (near-)zero or non-finite-length input instead of NaN.
+float3 safe_normalize(float3 v) {
+    float l2 = dot(v, v);
+    return l2 > 1e-12f ? v * rsqrt(l2) : float3(0, 0, 0);
+}
 
 float3 reconstruct_world_pos(float2 uv, float depth) {
     float2 ndc = float2(uv.x * 2.0f - 1.0f, 1.0f - uv.y * 2.0f);
@@ -81,7 +92,7 @@ bool trace_closest(float3 origin, float3 dir, float tmax, out uint instance_id, 
 // (half-Lambert). Upgrade by binding per-instance vertex/index SSBOs.
 float3 hit_radiance(uint instance_id, float3 ray_dir) {
     RtInstanceGpu inst = g_instances[instance_id];
-    float3 to_light = -normalize(sun_dir.xyz);
+    float3 to_light = -safe_normalize(sun_dir.xyz);
     float facing = 0.5f + 0.5f * dot(-ray_dir, to_light);
     float3 light = sun_radiance.rgb * facing + sky_radiance(float3(0, 1, 0)) * 0.5f;
     return inst.emissive.rgb + inst.albedo.rgb * light;

@@ -204,7 +204,7 @@ void RtGiPipeline::destroy(rhi::IRhiDevice& device) {
         device.destroy_accel_struct(s.tlas);
     }
     for (auto& entry : s.blas_cache) {
-        device.destroy_accel_struct(entry.second);
+        device.destroy_accel_struct(entry.second.blas);
     }
     s.blas_cache.clear();
     s.tlas = {};

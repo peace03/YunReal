@@ -1,3 +1,4 @@
+#define RT_OUT_FORMAT "r16f"
 #include "rt_common.slang"
 
 [shader("compute")]
@@ -13,8 +14,8 @@ void cs_main(uint3 tid : SV_DispatchThreadID) {
         g_out[tid.xy] = float4(1, 1, 1, 1);
         return;
     }
-    float3 N = normalize(nrm.xyz);
-    float3 L = -normalize(sun_dir.xyz);
+    float3 N = safe_normalize(nrm.xyz);
+    float3 L = -safe_normalize(sun_dir.xyz);
     float3 P = reconstruct_world_pos(uv, depth) + N * sun_dir.w;
 
     RayDesc ray;
