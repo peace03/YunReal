@@ -231,6 +231,7 @@ void PbrPipeline::destroy(rhi::IRhiDevice& device) {
     destroy_cpipe(impl_->gtao_pso);
     destroy_pipe(impl_->gbuffer_pso);
     destroy_pipe(impl_->shadow_pso);
+    destroy_pipe(impl_->shadow_mask_pso);
     destroy_cpipe(impl_->ibl_brdf_pso);
     destroy_pipe(impl_->ibl_prefilter_pso);
     destroy_pipe(impl_->ibl_irradiance_pso);
@@ -242,6 +243,8 @@ void PbrPipeline::destroy(rhi::IRhiDevice& device) {
     destroy_sh(impl_->gbuffer_fs);
     destroy_sh(impl_->gbuffer_vs);
     destroy_sh(impl_->shadow_fs);
+    destroy_sh(impl_->shadow_mask_fs);
+    destroy_sh(impl_->shadow_mask_vs);
     destroy_sh(impl_->shadow_vs);
     destroy_sh(impl_->ibl_brdf_cs);
     destroy_sh(impl_->ibl_prefilter_fs);

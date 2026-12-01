@@ -65,6 +65,8 @@ Result<void> PbrPipeline::initialize(rhi::IRhiDevice& device, const PbrPipelineD
     if (auto r = compile_into(impl_->ibl_brdf_cs, "ibl_brdf_lut.slang", "cs_main", rhi::ShaderStage::Compute, "pbr_ibl_brdf_cs"); !r) return fail_init(r.error());
     if (auto r = compile_into(impl_->shadow_vs, "shadow_csm.slang", "vs_main", rhi::ShaderStage::Vertex, "pbr_shadow_vs"); !r) return fail_init(r.error());
     if (auto r = compile_into(impl_->shadow_fs, "shadow_csm.slang", "fs_main", rhi::ShaderStage::Fragment, "pbr_shadow_fs"); !r) return fail_init(r.error());
+    if (auto r = compile_into(impl_->shadow_mask_vs, "shadow_csm.slang", "vs_mask", rhi::ShaderStage::Vertex, "pbr_shadow_mask_vs"); !r) return fail_init(r.error());
+    if (auto r = compile_into(impl_->shadow_mask_fs, "shadow_csm.slang", "fs_mask", rhi::ShaderStage::Fragment, "pbr_shadow_mask_fs"); !r) return fail_init(r.error());
     if (auto r = compile_into(impl_->gbuffer_vs, "gbuffer.slang", "vs_main", rhi::ShaderStage::Vertex, "pbr_gbuffer_vs"); !r) return fail_init(r.error());
     if (auto r = compile_into(impl_->gbuffer_fs, "gbuffer.slang", "fs_main", rhi::ShaderStage::Fragment, "pbr_gbuffer_fs"); !r) return fail_init(r.error());
     if (auto r = compile_into(impl_->gtao_cs, "gtao.slang", "cs_main", rhi::ShaderStage::Compute, "pbr_gtao_cs"); !r) return fail_init(r.error());
@@ -159,6 +161,39 @@ Result<void> PbrPipeline::initialize(rhi::IRhiDevice& device, const PbrPipelineD
         });
         if (!p) return fail_init(p.error());
         impl_->shadow_pso = *p;
+    }
+    {
+        auto p = device.create_graphics_pipeline({
+            .vertex_shader = impl_->shadow_mask_vs,
+            .fragment_shader = impl_->shadow_mask_fs,
+            .vertex_attributes = {
+                {.semantic_name = "POSITION",
+                 .format = rhi::Format::RGB32_FLOAT,
+                 .offset_bytes = static_cast<u32>(offsetof(asset::Vertex, position)),
+                 .buffer_slot = 0},
+                {.semantic_name = "TEXCOORD",
+                 .format = rhi::Format::RG32_FLOAT,
+                 .offset_bytes = static_cast<u32>(offsetof(asset::Vertex, uv0)),
+                 .buffer_slot = 0},
+            },
+            .bindings = {
+                {.set = 0, .binding = 0, .kind = rhi::BindingKind::ConstantBuffer},
+                {.set = 0, .binding = 1, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
+                {.set = 0, .binding = 2, .is_texture = false, .kind = rhi::BindingKind::Sampler},
+            },
+            .vertex_stride_bytes = sizeof(asset::Vertex),
+            .color_formats = {},
+            .depth_format = rhi::Format::D32_FLOAT,
+            .depth_test = true,
+            .depth_write = true,
+            .cull_back = false,
+            .debug_name = "pbr_shadow_csm_mask_pso",
+            .depth_compare = rhi::CompareOp::LessOrEqual,
+            .depth_bias = 100,
+            .slope_scaled_depth_bias = 1.5f,
+        });
+        if (!p) return fail_init(p.error());
+        impl_->shadow_mask_pso = *p;
     }
     {
         auto p = device.create_graphics_pipeline({

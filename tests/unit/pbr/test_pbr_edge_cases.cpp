@@ -3,6 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <vector>
 
@@ -211,6 +212,141 @@ TEST_CASE("PbrPipeline handles >2MiB paged UBO growth in one submission and smal
         }
     }
 
+    cube_gpu.destroy(device);
+    bundle.destroy(device);
+    pbr.destroy(device);
+    device.wait_idle();
+    REQUIRE(device.validation_error_count() == 0);
+}
+
+TEST_CASE("PbrPipeline alpha-masked casters cut their CSM shadow like the G-Buffer cuts the surface",
+          "[pbr][csm][alpha][vulkan]") {
+    auto dev_ret = yr::rhi::create_rhi_device({
+        .backend = yr::rhi::BackendKind::Vulkan,
+        .headless = true,
+        .enable_validation = true,
+    });
+    REQUIRE(dev_ret.has_value());
+    auto& device = **dev_ret;
+
+    constexpr yr::u32 kWidth = 96;
+    constexpr yr::u32 kHeight = 96;
+    yr::render::PbrPipeline pbr;
+    REQUIRE(pbr.initialize(device, {.shadow_map_resolution = 512,
+                                    .ibl_env_size = 32,
+                                    .enable_gtao = false,
+                                    .enable_csm = true})
+                .has_value());
+    GbufferTargetBundle bundle =
+        GbufferTargetBundle::create(device, kWidth, kHeight, yr::rhi::Format::RGBA16_FLOAT);
+    const auto cube_asset = yr::asset::create_procedural_cube(1.0f);
+    UploadedMesh cube_gpu = upload_mesh(device, cube_asset);
+
+    // 1x1 albedo texture whose alpha is the only thing the mask looks at.
+    auto make_alpha_tex = [&](yr::u8 alpha) {
+        auto tex = device.create_texture({.format = yr::rhi::Format::RGBA8_UNORM,
+                                          .debug_name = "mask_test_albedo"});
+        REQUIRE(tex.has_value());
+        const std::array<yr::u8, 4> texel = {255, 255, 255, alpha};
+        REQUIRE(device.upload_texture(*tex, texel).has_value());
+        return *tex;
+    };
+
+    const yr::Mat4 caster_mat = glm::translate(yr::Mat4(1.0f), yr::Vec3(0.0f, 1.2f, 0.0f)) *
+                                glm::scale(yr::Mat4(1.0f), yr::Vec3(1.2f));
+    const yr::Mat4 ground_mat = glm::translate(yr::Mat4(1.0f), yr::Vec3(0.0f, -0.1f, 0.0f)) *
+                                glm::scale(yr::Mat4(1.0f), yr::Vec3(12.0f, 0.2f, 12.0f));
+
+    yr::render::PbrCameraData camera = make_test_camera(kWidth, kHeight);
+    yr::render::PbrLightData lights{};
+    lights.sun.intensity_lux = 120000.0f;
+    lights.sun.cast_shadows = true;
+    lights.sun_direction = {0.70f, -0.70f, 0.0f};
+
+    auto cmd_ret = device.create_command_list();
+    REQUIRE(cmd_ret.has_value());
+    auto& cmd = **cmd_ret;
+    cmd.begin();
+    auto ibl = pbr.bake_ibl(device, cmd, "sunset");
+    REQUIRE(ibl.has_value());
+    cmd.end();
+    REQUIRE(device.submit(cmd).has_value());
+
+    // Counts ground pixels that are shadowed when the caster's texel alpha is `alpha`.
+    auto shadowed_ground_pixels = [&](yr::u8 alpha) -> yr::u32 {
+        const yr::rhi::TextureHandle tex = make_alpha_tex(alpha);
+        std::vector<yr::render::PbrDrawItem> draws;
+        draws.push_back({.model_matrix = to_array(caster_mat),
+                         .prev_model_matrix = to_array(caster_mat),
+                         .vertex_buffer = cube_gpu.vb,
+                         .index_buffer = cube_gpu.ib,
+                         .index_count = cube_gpu.index_count,
+                         .material = {.base_color_factor = {0.8f, 0.7f, 0.6f, 1.0f},
+                                      .albedo_tex = tex,
+                                      .alpha_cutoff = 0.5f}});
+        draws.push_back({.model_matrix = to_array(ground_mat),
+                         .prev_model_matrix = to_array(ground_mat),
+                         .vertex_buffer = cube_gpu.vb,
+                         .index_buffer = cube_gpu.ib,
+                         .index_count = cube_gpu.index_count,
+                         .material = {.base_color_factor = {0.75f, 0.75f, 0.75f, 1.0f}}});
+
+        yr::render::CsmCascadeData csm{};
+        auto c = device.create_command_list();
+        REQUIRE(c.has_value());
+        auto& list = **c;
+        list.begin();
+        REQUIRE(pbr.render_shadow_cascades(device, list, camera, lights, draws, csm).has_value());
+        REQUIRE(pbr.render_gbuffer(device, list, camera, draws, bundle.targets).has_value());
+        REQUIRE(pbr.render_gtao(device, list, camera, bundle.targets.depth,
+                                bundle.targets.normal, bundle.targets.gtao)
+                    .has_value());
+        REQUIRE(pbr.render_deferred_lighting(device, list, camera, lights, bundle.targets, *ibl,
+                                             csm, bundle.hdr_lit)
+                    .has_value());
+        list.end();
+        REQUIRE(device.submit(list).has_value());
+        auto lit = device.readback_texture(bundle.hdr_lit);
+        REQUIRE(lit.has_value());
+
+        // Same frame without shadows as the reference for "darkened by shadow".
+        lights.sun.cast_shadows = false;
+        auto c2 = device.create_command_list();
+        REQUIRE(c2.has_value());
+        auto& list2 = **c2;
+        list2.begin();
+        REQUIRE(pbr.render_deferred_lighting(device, list2, camera, lights, bundle.targets, *ibl,
+                                             csm, bundle.hdr_lit)
+                    .has_value());
+        list2.end();
+        REQUIRE(device.submit(list2).has_value());
+        auto unlit = device.readback_texture(bundle.hdr_lit);
+        REQUIRE(unlit.has_value());
+        lights.sun.cast_shadows = true;
+
+        yr::u32 darkened = 0;
+        for (yr::u32 y = kHeight / 2u; y < kHeight; ++y) {
+            for (yr::u32 x = 0; x < kWidth; ++x) {
+                const yr::f32 with = luminance(read_rgba16f(*lit, kWidth, x, y));
+                const yr::f32 without = luminance(read_rgba16f(*unlit, kWidth, x, y));
+                if (without > 0.1f && with < without * 0.65f) {
+                    ++darkened;
+                }
+            }
+        }
+        device.destroy_texture(tex);
+        return darkened;
+    };
+
+    const yr::u32 opaque_shadow = shadowed_ground_pixels(255); // alpha >= cutoff: solid caster
+    const yr::u32 cut_shadow = shadowed_ground_pixels(0);      // alpha < cutoff: fully cut away
+    CHECK(opaque_shadow > 20u);
+    CHECK(cut_shadow < opaque_shadow / 4u);
+
+    device.destroy_texture(ibl->brdf_lut);
+    device.destroy_texture(ibl->prefilter_cubemap);
+    device.destroy_texture(ibl->irradiance_cubemap);
+    device.destroy_texture(ibl->env_cubemap);
     cube_gpu.destroy(device);
     bundle.destroy(device);
     pbr.destroy(device);

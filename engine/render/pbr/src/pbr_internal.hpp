@@ -51,8 +51,9 @@ static_assert(sizeof(IblBrdfConstantsGpu) == 16);
 struct alignas(16) ShadowDrawConstantsGpu {
     std::array<f32, 16> light_view_proj{};
     std::array<f32, 16> model{};
+    std::array<f32, 4> mask_params{0.0f, 1.0f, 0.0f, 0.0f}; // x: cutoff, y: base alpha
 };
-static_assert(sizeof(ShadowDrawConstantsGpu) == 128);
+static_assert(sizeof(ShadowDrawConstantsGpu) == 144);
 
 struct alignas(16) GbufferFrameConstantsGpu {
     std::array<f32, 16> view_proj{};
@@ -172,6 +173,8 @@ struct PbrPipeline::Impl {
     rhi::ShaderHandle ibl_brdf_cs{};
     rhi::ShaderHandle shadow_vs{};
     rhi::ShaderHandle shadow_fs{};
+    rhi::ShaderHandle shadow_mask_vs{};
+    rhi::ShaderHandle shadow_mask_fs{};
     rhi::ShaderHandle gbuffer_vs{};
     rhi::ShaderHandle gbuffer_fs{};
     rhi::ShaderHandle gtao_cs{};
@@ -184,6 +187,7 @@ struct PbrPipeline::Impl {
     rhi::PipelineHandle ibl_prefilter_pso{};
     rhi::ComputePipelineHandle ibl_brdf_pso{};
     rhi::PipelineHandle shadow_pso{};
+    rhi::PipelineHandle shadow_mask_pso{};
     rhi::PipelineHandle gbuffer_pso{};
     rhi::ComputePipelineHandle gtao_pso{};
     rhi::PipelineHandle deferred_pso{};

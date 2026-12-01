@@ -55,15 +55,24 @@ Result<void> PbrPipeline::render_shadow_cascades(rhi::IRhiDevice& device,
         });
 
         if (impl_->desc.enable_csm && lights.sun.cast_shadows && !draws.empty()) {
-            cmd_list.set_pipeline(impl_->shadow_pso);
+            rhi::PipelineHandle bound_pso{};
             for (const auto& draw : draws) {
                 if (!draw.vertex_buffer.is_valid() || !draw.index_buffer.is_valid() ||
                     draw.index_count == 0u) {
                     continue;
                 }
+                const bool masked = draw.material.alpha_cutoff > 0.0f;
+                const rhi::PipelineHandle pso =
+                    masked ? impl_->shadow_mask_pso : impl_->shadow_pso;
+                if (!(pso == bound_pso)) {
+                    cmd_list.set_pipeline(pso);
+                    bound_pso = pso;
+                }
                 pbr_detail::ShadowDrawConstantsGpu draw_const{
                     .light_view_proj = out_csm.light_view_proj[c],
                     .model = draw.model_matrix,
+                    .mask_params = {draw.material.alpha_cutoff,
+                                    draw.material.base_color_factor[3], 0.0f, 0.0f},
                 };
                 auto slice_res = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(draw_const));
                 if (!slice_res) {
@@ -71,6 +80,12 @@ Result<void> PbrPipeline::render_shadow_cascades(rhi::IRhiDevice& device,
                     return std::unexpected(slice_res.error());
                 }
                 cmd_list.set_uniform_buffer(0, 0, slice_res->buffer, slice_res->offset_bytes, slice_res->size_bytes);
+                if (masked) {
+                    cmd_list.set_texture(0, 1, draw.material.albedo_tex.is_valid()
+                                                   ? draw.material.albedo_tex
+                                                   : impl_->fallback_white_tex);
+                    cmd_list.set_sampler(0, 2, impl_->linear_repeat_sampler);
+                }
                 cmd_list.set_vertex_buffer(0, draw.vertex_buffer, 0);
                 cmd_list.set_index_buffer(draw.index_buffer, 0, true);
                 cmd_list.draw_indexed({.index_count = draw.index_count, .first_index = draw.first_index});
