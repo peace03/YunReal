@@ -1,0 +1,382 @@
+#include "script_internal.hpp"
+#include "yunreal/ecs/components.hpp"
+#include "yunreal/platform/file_watch.hpp"
+
+#include <chrono>
+#include <exception>
+#include <optional>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+namespace yr::script {
+
+namespace {
+
+struct ScopedActiveWorld {
+    detail::JsBridgeState& state;
+    ecs::World* previous;
+    ScopedActiveWorld(detail::JsBridgeState& s, ecs::World* world) noexcept
+        : state(s), previous(s.active_world) {
+        state.active_world = world;
+    }
+    ~ScopedActiveWorld() {
+        state.active_world = previous;
+    }
+};
+
+struct EntityScriptBinding {
+    flecs::entity_t entity_id = 0;
+    std::string module_key;
+    std::string props_json;
+    detail::ScopedJsValue props_val;
+    bool initialized = false;
+};
+
+class QuickJsScriptEngine final : public IScriptEngine {
+public:
+    explicit QuickJsScriptEngine(ScriptEngineDesc desc)
+        : desc_(std::move(desc)), bundler_(desc_.ts_sdk_dir) {}
+
+    ~QuickJsScriptEngine() override {
+        shutdown_runtime();
+    }
+
+    [[nodiscard]] Result<void> init() {
+        rt_ = JS_NewRuntime();
+        if (rt_ == nullptr) {
+            return make_error(ErrorCode::OutOfMemory, "Failed to allocate QuickJS-NG JSRuntime");
+        }
+        if (desc_.memory_limit_bytes > 0) {
+            JS_SetMemoryLimit(rt_, static_cast<size_t>(desc_.memory_limit_bytes));
+        }
+        JS_SetMaxStackSize(rt_, 1024u * 1024u);
+
+        ctx_ = JS_NewContext(rt_);
+        if (ctx_ == nullptr) {
+            shutdown_runtime();
+            return make_error(ErrorCode::OutOfMemory, "Failed to allocate QuickJS-NG JSContext");
+        }
+
+        bridge_.diagnostics = &diagnostics_;
+        if (auto bind_res = detail::install_quickjs_bindings(ctx_, &bridge_); !bind_res) {
+            shutdown_runtime();
+            return bind_res;
+        }
+        return {};
+    }
+
+    Result<void> generate_sdk_dts(const std::filesystem::path& output_dts_path) override {
+        return detail::generate_yunreal_dts(output_dts_path);
+    }
+
+    Result<ScriptReloadResult> bundle_and_load_module(const std::filesystem::path& ts_entry_path,
+                                                      ecs::World& world) override {
+        try {
+            const auto total_t0 = std::chrono::steady_clock::now();
+            const std::string key = detail::normalize_path_key(ts_entry_path);
+            const std::string path_utf8 = detail::path_to_utf8(ts_entry_path);
+
+            auto bundle_res = bundler_.bundle(ts_entry_path);
+            if (!bundle_res) {
+                diagnostics_.push_back(ScriptDiagnostic{
+                    .file = path_utf8,
+                    .line = 0,
+                    .column = 0,
+                    .message = bundle_res.error().message,
+                    .is_error = true,
+                });
+                return std::unexpected(bundle_res.error());
+            }
+
+            bool has_bundle_errors = false;
+            for (const auto& d : bundle_res->diagnostics) {
+                diagnostics_.push_back(d);
+                if (d.is_error) {
+                    has_bundle_errors = true;
+                }
+            }
+            if (has_bundle_errors) {
+                const std::string first_msg = bundle_res->diagnostics.empty()
+                                                  ? "TypeScript compilation failed"
+                                                  : bundle_res->diagnostics.front().message;
+                return make_error(ErrorCode::CompilationError,
+                                  "TypeScript compilation failed: " + path_utf8, first_msg);
+            }
+
+            ScopedActiveWorld world_guard(bridge_, &world);
+            const auto eval_t0 = std::chrono::steady_clock::now();
+            auto loaded = detail::eval_and_validate_module(
+                ctx_, ts_entry_path, path_utf8, bundle_res->js_code, diagnostics_);
+            if (!loaded) {
+                return std::unexpected(loaded.error());
+            }
+            const auto eval_t1 = std::chrono::steady_clock::now();
+
+            // Atomically replace module (previous module preserved on any failure above).
+            modules_[key] = std::move(*loaded);
+
+            if (desc_.enable_hot_reload && !watched_keys_.contains(key)) {
+                watcher_.watch(path_utf8);
+                watched_keys_[key] = path_utf8;
+                watch_utf8_to_path_[path_utf8] = ts_entry_path;
+            }
+
+            const auto total_t1 = std::chrono::steady_clock::now();
+            ScriptReloadResult result;
+            result.module_path = path_utf8;
+            result.bundle_ms = bundle_res->bundle_ms;
+            result.eval_ms = std::chrono::duration<f64, std::milli>(eval_t1 - eval_t0).count();
+            result.total_ms = std::chrono::duration<f64, std::milli>(total_t1 - total_t0).count();
+            result.diagnostics = std::move(bundle_res->diagnostics);
+            return result;
+        } catch (const std::exception& e) {
+            return make_error(ErrorCode::Unknown,
+                              "Unexpected exception while loading TypeScript module", e.what());
+        }
+    }
+
+    Result<std::vector<ScriptReloadResult>> hot_reload_if_changed(ecs::World& world) override {
+        try {
+            std::vector<ScriptReloadResult> results;
+            if (!desc_.enable_hot_reload) {
+                return results;
+            }
+            const std::vector<std::string> changed = watcher_.poll_changes();
+            results.reserve(changed.size());
+
+            for (const std::string& path_utf8 : changed) {
+                const auto path_it = watch_utf8_to_path_.find(path_utf8);
+                const std::filesystem::path fs_path = (path_it != watch_utf8_to_path_.end())
+                                                          ? path_it->second
+                                                          : detail::path_from_utf8(path_utf8);
+
+                const std::size_t diag_before = diagnostics_.size();
+                const auto t0 = std::chrono::steady_clock::now();
+                auto reloaded = bundle_and_load_module(fs_path, world);
+                if (reloaded) {
+                    invoke_hot_reload_for_module(world, detail::normalize_path_key(fs_path));
+                    results.push_back(std::move(*reloaded));
+                } else {
+                    const auto t1 = std::chrono::steady_clock::now();
+                    ScriptReloadResult failed_res;
+                    failed_res.module_path = path_utf8;
+                    failed_res.total_ms =
+                        std::chrono::duration<f64, std::milli>(t1 - t0).count();
+                    for (std::size_t i = diag_before; i < diagnostics_.size(); ++i) {
+                        failed_res.diagnostics.push_back(diagnostics_[i]);
+                    }
+                    results.push_back(std::move(failed_res));
+                }
+            }
+            return results;
+        } catch (const std::exception& e) {
+            return make_error(ErrorCode::Unknown,
+                              "Unexpected exception during script hot-reload", e.what());
+        }
+    }
+
+    Result<void> attach_entity_script(ecs::World& world,
+                                      flecs::entity entity,
+                                      const std::filesystem::path& ts_entry_path,
+                                      std::string_view props_json) override {
+        try {
+            if (!entity.is_valid() || !entity.is_alive()) {
+                return make_error(ErrorCode::InvalidArgument,
+                                  "Cannot attach script to invalid or dead entity");
+            }
+
+            const std::string key = detail::normalize_path_key(ts_entry_path);
+            if (!modules_.contains(key)) {
+                auto loaded = bundle_and_load_module(ts_entry_path, world);
+                if (!loaded) {
+                    return std::unexpected(loaded.error());
+                }
+            }
+
+            const std::string props_str =
+                props_json.empty() ? std::string("{}") : std::string(props_json);
+            detail::ScopedJsValue parsed_props(
+                ctx_, JS_ParseJSON(ctx_, props_str.c_str(), props_str.size(), "<props>"));
+            if (JS_IsException(parsed_props.get())) {
+                const ScriptDiagnostic diag = detail::extract_js_exception(ctx_, "<props>");
+                diagnostics_.push_back(diag);
+                return make_error(ErrorCode::ParseError, "Invalid script props JSON", diag.message);
+            }
+
+            entity.set<ecs::ScriptComponent>(ecs::ScriptComponent{
+                .module_path = detail::path_to_utf8(ts_entry_path),
+                .props_json = props_str,
+                .enabled = true,
+            });
+
+            EntityScriptBinding binding;
+            binding.entity_id = entity.id();
+            binding.module_key = key;
+            binding.props_json = props_str;
+            binding.props_val = std::move(parsed_props);
+            binding.initialized = false;
+            bindings_[entity.id()] = std::move(binding);
+            return {};
+        } catch (const std::exception& e) {
+            return make_error(ErrorCode::Unknown,
+                              "Unexpected exception while attaching entity script", e.what());
+        }
+    }
+
+    Result<void> step_on_init(ecs::World& world) override {
+        return step_hook(world, detail::HookKind::Init, 0.0f);
+    }
+
+    Result<void> step_fixed_update(ecs::World& world, f32 fixed_dt) override {
+        return step_hook(world, detail::HookKind::FixedUpdate, fixed_dt);
+    }
+
+    Result<void> step_update(ecs::World& world, f32 dt) override {
+        return step_hook(world, detail::HookKind::Update, dt);
+    }
+
+    Result<void> detach_entity_script(ecs::World& world, flecs::entity entity) override {
+        try {
+            const auto it = bindings_.find(entity.id());
+            Result<void> hook_res;
+            if (it != bindings_.end()) {
+                if (entity.is_valid() && entity.is_alive()) {
+                    ScopedActiveWorld world_guard(bridge_, &world);
+                    hook_res = invoke_entity_hook(it->second, detail::HookKind::Destroy, 0.0f);
+                }
+                bindings_.erase(it);
+            }
+            if (entity.is_valid() && entity.is_alive() && entity.has<ecs::ScriptComponent>()) {
+                entity.remove<ecs::ScriptComponent>();
+            }
+            return hook_res;
+        } catch (const std::exception& e) {
+            return make_error(ErrorCode::Unknown,
+                              "Unexpected exception while detaching entity script", e.what());
+        }
+    }
+
+    std::vector<ScriptDiagnostic> poll_diagnostics() override {
+        std::vector<ScriptDiagnostic> out;
+        out.swap(diagnostics_);
+        return out;
+    }
+
+private:
+    void shutdown_runtime() noexcept {
+        bindings_.clear();
+        modules_.clear();
+        if (rt_ != nullptr) {
+            JS_RunGC(rt_);
+        }
+        if (ctx_ != nullptr) {
+            JS_FreeContext(ctx_);
+            ctx_ = nullptr;
+        }
+        if (rt_ != nullptr) {
+            JS_FreeRuntime(rt_);
+            rt_ = nullptr;
+        }
+    }
+
+    [[nodiscard]] Result<void> invoke_entity_hook(EntityScriptBinding& binding,
+                                                  detail::HookKind kind,
+                                                  f32 dt) {
+        const auto mod_it = modules_.find(binding.module_key);
+        if (mod_it == modules_.end()) {
+            return {};
+        }
+        return detail::invoke_loaded_module_hook(ctx_, mod_it->second, binding.entity_id,
+                                                 binding.props_val.get(), kind, dt, diagnostics_);
+    }
+
+    [[nodiscard]] Result<void> step_hook(ecs::World& world, detail::HookKind kind, f32 dt) {
+        try {
+            ScopedActiveWorld world_guard(bridge_, &world);
+            std::vector<flecs::entity_t> ids;
+            ids.reserve(bindings_.size());
+            for (const auto& [id, _] : bindings_) {
+                ids.push_back(id);
+            }
+
+            std::optional<Error> first_error;
+            for (const flecs::entity_t id : ids) {
+                auto it = bindings_.find(id);
+                if (it == bindings_.end()) {
+                    continue;
+                }
+                flecs::entity e = world.raw().entity(id);
+                if (!e.is_valid() || !e.is_alive()) {
+                    continue;
+                }
+                if (e.has<ecs::ScriptComponent>() && !e.get<ecs::ScriptComponent>().enabled) {
+                    continue;
+                }
+                if (kind == detail::HookKind::Init) {
+                    if (it->second.initialized) {
+                        continue;
+                    }
+                    it->second.initialized = true;
+                }
+                if (auto res = invoke_entity_hook(it->second, kind, dt); !res) {
+                    if (!first_error.has_value()) {
+                        first_error = res.error();
+                    }
+                }
+            }
+            if (first_error.has_value()) {
+                return std::unexpected(*first_error);
+            }
+            return {};
+        } catch (const std::exception& e) {
+            return make_error(ErrorCode::Unknown,
+                              "Unexpected exception during script lifecycle step", e.what());
+        }
+    }
+
+    void invoke_hot_reload_for_module(ecs::World& world, const std::string& mod_key) {
+        ScopedActiveWorld world_guard(bridge_, &world);
+        for (auto& [id, binding] : bindings_) {
+            if (binding.module_key != mod_key) {
+                continue;
+            }
+            flecs::entity e = world.raw().entity(id);
+            if (e.is_valid() && e.is_alive()) {
+                (void)invoke_entity_hook(binding, detail::HookKind::HotReload, 0.0f);
+            }
+        }
+    }
+
+    ScriptEngineDesc desc_;
+    detail::TsBundler bundler_;
+    platform::FileWatcher watcher_;
+    std::unordered_map<std::string, std::string> watched_keys_;
+    std::unordered_map<std::string, std::filesystem::path> watch_utf8_to_path_;
+
+    JSRuntime* rt_ = nullptr;
+    JSContext* ctx_ = nullptr;
+    detail::JsBridgeState bridge_{};
+
+    std::unordered_map<std::string, detail::LoadedModule> modules_;
+    std::unordered_map<flecs::entity_t, EntityScriptBinding> bindings_;
+    std::vector<ScriptDiagnostic> diagnostics_;
+};
+
+} // namespace
+
+Result<std::unique_ptr<IScriptEngine>> create_quickjs_script_engine(const ScriptEngineDesc& desc) {
+    try {
+        auto engine = std::make_unique<QuickJsScriptEngine>(desc);
+        if (auto res = engine->init(); !res) {
+            return std::unexpected(res.error());
+        }
+        return engine;
+    } catch (const std::exception& e) {
+        return make_error(ErrorCode::Unknown,
+                          "Unexpected exception while creating QuickJS-NG script engine",
+                          e.what());
+    }
+}
+
+} // namespace yr::script

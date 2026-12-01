@@ -1,0 +1,132 @@
+// Auto-generated YunReal Engine TypeScript SDK definitions (Phase 2).
+// Keep synchronized with engine/ecs/include/yunreal/ecs/components.hpp.
+
+export type Vec3 = [number, number, number];
+
+export interface Transform {
+    position: Vec3;
+    rotation_euler_deg: Vec3;
+    scale: Vec3;
+}
+
+export interface Name {
+    value: string;
+}
+
+export interface Camera {
+    fov_deg: number;
+    near_plane: number;
+    far_plane: number;
+    primary: boolean;
+}
+
+export interface MeshRenderer {
+    mesh: string;
+    material: string;
+    cast_shadows: boolean;
+    visible: boolean;
+}
+
+export interface DirectionalLight {
+    color: Vec3;
+    intensity_lux: number;
+    cast_shadows: boolean;
+}
+
+export interface PointLight {
+    color: Vec3;
+    intensity_lumens: number;
+    radius: number;
+}
+
+export interface ScriptComponent {
+    module_path: string;
+    props_json: string;
+    enabled: boolean;
+}
+
+export interface SkyAtmosphere {
+    sun_intensity: number;
+    rayleigh_scattering: Vec3;
+    mie_scattering: number;
+    mie_anisotropy: number;
+    planet_radius_km: number;
+    atmosphere_height_km: number;
+    ozone_density: number;
+}
+
+export interface PostProcessVolume {
+    bloom_enabled: boolean;
+    bloom_intensity: number;
+    bloom_threshold: number;
+    taa_enabled: boolean;
+    exposure_ev: number;
+    volumetric_fog_enabled: boolean;
+    fog_density: number;
+    fog_anisotropy: number;
+    gtao_radius: number;
+    gtao_intensity: number;
+}
+
+export interface ScriptContext<TProps = Record<string, unknown>> {
+    readonly entityId: number;
+    readonly props: TProps;
+    getTransform(): Transform;
+    setTransform(transform: Transform): void;
+    getName(): string;
+    log(message: string): void;
+}
+
+export type Entity<TProps = Record<string, unknown>> = ScriptContext<TProps>;
+
+export type OnInitHook<TProps = Record<string, unknown>> = (
+    ctx: ScriptContext<TProps>,
+    props: TProps
+) => void;
+
+export type OnFixedUpdateHook<TProps = Record<string, unknown>> = (
+    ctx: ScriptContext<TProps>,
+    fixedDt: number,
+    props: TProps
+) => void;
+
+export type OnUpdateHook<TProps = Record<string, unknown>> = (
+    ctx: ScriptContext<TProps>,
+    dt: number,
+    props: TProps
+) => void;
+
+export type OnDestroyHook<TProps = Record<string, unknown>> = (
+    ctx: ScriptContext<TProps>,
+    props: TProps
+) => void;
+
+export type OnHotReloadHook<TProps = Record<string, unknown>> = (
+    ctx: ScriptContext<TProps>,
+    props: TProps
+) => void;
+
+export interface ScriptHooks<TProps = Record<string, unknown>> {
+    onInit?: OnInitHook<TProps>;
+    onFixedUpdate?: OnFixedUpdateHook<TProps>;
+    onUpdate?: OnUpdateHook<TProps>;
+    onDestroy?: OnDestroyHook<TProps>;
+    onHotReload?: OnHotReloadHook<TProps>;
+}
+
+export declare const Log: {
+    info(message: string): void;
+    warn(message: string): void;
+    error(message: string): void;
+};
+
+export declare function vec3(x?: number, y?: number, z?: number): Vec3;
+export declare function addVec3(a: Vec3, b: Vec3): Vec3;
+export declare function scaleVec3(v: Vec3, scalar: number): Vec3;
+
+declare global {
+    function __yr_get_transform(entityId: number): Transform;
+    function __yr_set_transform(entityId: number, transform: Transform): void;
+    function __yr_get_name(entityId: number): string;
+    function __yr_log(message: string): void;
+}

@@ -1,0 +1,389 @@
+#include "script_internal.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <exception>
+#include <glaze/glaze.hpp>
+#include <system_error>
+#include <thread>
+
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
+namespace yr::script::detail {
+
+namespace {
+
+#ifdef _WIN32
+[[nodiscard]] bool write_all_pipe(HANDLE h, std::string_view data) {
+    std::size_t offset = 0;
+    while (offset < data.size()) {
+        DWORD written = 0;
+        const DWORD chunk = static_cast<DWORD>(
+            std::min<std::size_t>(data.size() - offset, 65536u));
+        if (!WriteFile(h, data.data() + offset, chunk, &written, nullptr) || written == 0) {
+            return false;
+        }
+        offset += written;
+    }
+    return true;
+}
+
+[[nodiscard]] std::string read_all_pipe(HANDLE h) {
+    std::string out;
+    char buf[4096];
+    DWORD read_bytes = 0;
+    while (ReadFile(h, buf, sizeof(buf), &read_bytes, nullptr) && read_bytes > 0) {
+        out.append(buf, read_bytes);
+    }
+    return out;
+}
+#endif
+
+} // namespace
+
+struct TsBundler::Impl {
+    std::filesystem::path configured_sdk_dir;
+    std::filesystem::path resolved_sdk_dir;
+    u64 next_request_id = 1;
+    std::string stdout_buffer;
+
+#ifdef _WIN32
+    HANDLE proc_handle = nullptr;
+    HANDLE stdin_write = nullptr;
+    HANDLE stdout_read = nullptr;
+    bool daemon_failed = false;
+
+    void stop_daemon() {
+        if (stdin_write != nullptr) {
+            (void)write_all_pipe(stdin_write, "{\"shutdown\":true}\n");
+            CloseHandle(stdin_write);
+            stdin_write = nullptr;
+        }
+        if (stdout_read != nullptr) {
+            CloseHandle(stdout_read);
+            stdout_read = nullptr;
+        }
+        if (proc_handle != nullptr) {
+            if (WaitForSingleObject(proc_handle, 500) == WAIT_TIMEOUT) {
+                TerminateProcess(proc_handle, 0);
+                WaitForSingleObject(proc_handle, 500);
+            }
+            CloseHandle(proc_handle);
+            proc_handle = nullptr;
+        }
+        stdout_buffer.clear();
+    }
+
+    [[nodiscard]] bool read_daemon_line(std::string& out_line) {
+        while (true) {
+            const std::size_t nl = stdout_buffer.find('\n');
+            if (nl != std::string::npos) {
+                out_line = stdout_buffer.substr(0, nl);
+                if (!out_line.empty() && out_line.back() == '\r') {
+                    out_line.pop_back();
+                }
+                stdout_buffer.erase(0, nl + 1);
+                return true;
+            }
+            char chunk[4096];
+            DWORD bytes_read = 0;
+            if (!ReadFile(stdout_read, chunk, sizeof(chunk), &bytes_read, nullptr) ||
+                bytes_read == 0) {
+                return false;
+            }
+            stdout_buffer.append(chunk, bytes_read);
+        }
+    }
+
+    [[nodiscard]] bool ensure_daemon_started() {
+        if (proc_handle != nullptr) {
+            if (WaitForSingleObject(proc_handle, 0) == WAIT_TIMEOUT) {
+                return true;
+            }
+            stop_daemon();
+        }
+        if (daemon_failed || resolved_sdk_dir.empty()) {
+            return false;
+        }
+        const auto daemon_script = resolved_sdk_dir / "bundler_daemon.mjs";
+        std::error_code ec;
+        if (!std::filesystem::is_regular_file(daemon_script, ec) || ec) {
+            daemon_failed = true;
+            return false;
+        }
+
+        SECURITY_ATTRIBUTES sa{};
+        sa.nLength = sizeof(SECURITY_ATTRIBUTES);
+        sa.bInheritHandle = TRUE;
+
+        HANDLE child_stdin_read = nullptr;
+        HANDLE parent_stdin_write = nullptr;
+        HANDLE parent_stdout_read = nullptr;
+        HANDLE child_stdout_write = nullptr;
+        HANDLE child_stderr_nul = nullptr;
+
+        auto cleanup_local = [&]() {
+            if (child_stdin_read) CloseHandle(child_stdin_read);
+            if (parent_stdin_write) CloseHandle(parent_stdin_write);
+            if (parent_stdout_read) CloseHandle(parent_stdout_read);
+            if (child_stdout_write) CloseHandle(child_stdout_write);
+            if (child_stderr_nul && child_stderr_nul != INVALID_HANDLE_VALUE) {
+                CloseHandle(child_stderr_nul);
+            }
+        };
+
+        if (!CreatePipe(&child_stdin_read, &parent_stdin_write, &sa, 0) ||
+            !CreatePipe(&parent_stdout_read, &child_stdout_write, &sa, 0)) {
+            cleanup_local();
+            daemon_failed = true;
+            return false;
+        }
+        SetHandleInformation(parent_stdin_write, HANDLE_FLAG_INHERIT, 0);
+        SetHandleInformation(parent_stdout_read, HANDLE_FLAG_INHERIT, 0);
+
+        child_stderr_nul = CreateFileW(L"NUL", GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                       &sa, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+
+        STARTUPINFOW si{};
+        si.cb = sizeof(STARTUPINFOW);
+        si.dwFlags = STARTF_USESTDHANDLES;
+        si.hStdInput = child_stdin_read;
+        si.hStdOutput = child_stdout_write;
+        si.hStdError = child_stderr_nul != INVALID_HANDLE_VALUE ? child_stderr_nul
+                                                                : GetStdHandle(STD_ERROR_HANDLE);
+
+        PROCESS_INFORMATION pi{};
+        std::wstring cmd = L"node.exe \"" + daemon_script.wstring() + L"\"";
+        const std::wstring workdir = resolved_sdk_dir.wstring();
+        const BOOL created = CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, TRUE,
+                                            CREATE_NO_WINDOW, nullptr, workdir.c_str(), &si, &pi);
+
+        CloseHandle(child_stdin_read);
+        child_stdin_read = nullptr;
+        CloseHandle(child_stdout_write);
+        child_stdout_write = nullptr;
+        if (child_stderr_nul && child_stderr_nul != INVALID_HANDLE_VALUE) {
+            CloseHandle(child_stderr_nul);
+            child_stderr_nul = nullptr;
+        }
+
+        if (!created) {
+            cleanup_local();
+            daemon_failed = true;
+            return false;
+        }
+
+        CloseHandle(pi.hThread);
+        proc_handle = pi.hProcess;
+        stdin_write = parent_stdin_write;
+        stdout_read = parent_stdout_read;
+
+        std::string ready_line;
+        if (!read_daemon_line(ready_line) || ready_line.find("ready") == std::string::npos) {
+            stop_daemon();
+            daemon_failed = true;
+            return false;
+        }
+        return true;
+    }
+
+    [[nodiscard]] Result<BundleOutput> bundle_via_daemon(const std::filesystem::path& entry) {
+        if (!ensure_daemon_started()) {
+            return make_error(ErrorCode::NotFound, "Bundler daemon unavailable");
+        }
+
+        const auto t0 = std::chrono::steady_clock::now();
+        const DaemonRequest req{
+            .id = next_request_id++,
+            .entry = path_to_utf8(entry),
+            .sdkDir = path_to_utf8(resolved_sdk_dir),
+        };
+        std::string payload;
+        if (const auto ec = glz::write_json(req, payload); ec) {
+            return make_error(ErrorCode::Unknown, "Failed to serialize bundler request");
+        }
+        payload.push_back('\n');
+
+        if (!write_all_pipe(stdin_write, payload)) {
+            stop_daemon();
+            return make_error(ErrorCode::IoError, "Failed to write to bundler daemon");
+        }
+        std::string resp_line;
+        if (!read_daemon_line(resp_line)) {
+            stop_daemon();
+            return make_error(ErrorCode::IoError, "Failed to read from bundler daemon");
+        }
+        const auto t1 = std::chrono::steady_clock::now();
+
+        DaemonResponse resp;
+        if (const auto ec = glz::read<glz::opts{.error_on_unknown_keys = false}>(resp, resp_line);
+            ec) {
+            return make_error(ErrorCode::ParseError, "Failed to parse bundler daemon response",
+                              glz::format_error(ec, resp_line));
+        }
+
+        BundleOutput out;
+        out.bundle_ms = std::chrono::duration<f64, std::milli>(t1 - t0).count();
+        for (const auto& w : resp.warnings) {
+            out.diagnostics.push_back(
+                ScriptDiagnostic{w.file, w.line, w.column, w.text, false});
+        }
+        if (!resp.ok) {
+            for (const auto& e : resp.errors) {
+                out.diagnostics.push_back(
+                    ScriptDiagnostic{e.file, e.line, e.column, e.text, true});
+            }
+            if (out.diagnostics.empty()) {
+                out.diagnostics.push_back(
+                    ScriptDiagnostic{path_to_utf8(entry), 0, 0, "TypeScript bundling failed", true});
+            }
+            return out;
+        }
+        out.js_code = std::move(resp.code);
+        return out;
+    }
+
+    [[nodiscard]] Result<BundleOutput> bundle_via_cli(const std::filesystem::path& entry) {
+        const auto native_exe =
+            resolved_sdk_dir / "node_modules" / "@esbuild" / "win32-x64" / "esbuild.exe";
+        const auto cmd_wrapper = resolved_sdk_dir / "node_modules" / ".bin" / "esbuild.cmd";
+
+        std::error_code ec;
+        std::wstring cmdline;
+        const std::wstring common_args =
+            L" --bundle --format=iife --global-name=__yrModule --platform=neutral --target=es2020 \"" +
+            entry.wstring() + L"\"";
+
+        if (std::filesystem::is_regular_file(native_exe, ec) && !ec) {
+            cmdline = L"\"" + native_exe.wstring() + L"\"" + common_args;
+        } else if (std::filesystem::is_regular_file(cmd_wrapper, ec) && !ec) {
+            cmdline = L"cmd.exe /c \"\"" + cmd_wrapper.wstring() + L"\"" + common_args + L"\"";
+        } else {
+            return make_error(ErrorCode::NotFound,
+                              "esbuild binary not found under sdk/ts: " +
+                                  path_to_utf8(resolved_sdk_dir));
+        }
+
+        const auto t0 = std::chrono::steady_clock::now();
+        SECURITY_ATTRIBUTES sa{};
+        sa.nLength = sizeof(SECURITY_ATTRIBUTES);
+        sa.bInheritHandle = TRUE;
+
+        HANDLE stdout_r = nullptr;
+        HANDLE stdout_w = nullptr;
+        HANDLE stderr_r = nullptr;
+        HANDLE stderr_w = nullptr;
+        if (!CreatePipe(&stdout_r, &stdout_w, &sa, 0) ||
+            !CreatePipe(&stderr_r, &stderr_w, &sa, 0)) {
+            if (stdout_r) CloseHandle(stdout_r);
+            if (stdout_w) CloseHandle(stdout_w);
+            if (stderr_r) CloseHandle(stderr_r);
+            if (stderr_w) CloseHandle(stderr_w);
+            return make_error(ErrorCode::IoError, "Failed to create pipes for esbuild");
+        }
+        SetHandleInformation(stdout_r, HANDLE_FLAG_INHERIT, 0);
+        SetHandleInformation(stderr_r, HANDLE_FLAG_INHERIT, 0);
+
+        STARTUPINFOW si{};
+        si.cb = sizeof(STARTUPINFOW);
+        si.dwFlags = STARTF_USESTDHANDLES;
+        si.hStdOutput = stdout_w;
+        si.hStdError = stderr_w;
+        si.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+
+        PROCESS_INFORMATION pi{};
+        const std::wstring workdir = resolved_sdk_dir.wstring();
+        const BOOL ok = CreateProcessW(nullptr, cmdline.data(), nullptr, nullptr, TRUE,
+                                       CREATE_NO_WINDOW, nullptr, workdir.c_str(), &si, &pi);
+        CloseHandle(stdout_w);
+        CloseHandle(stderr_w);
+
+        if (!ok) {
+            CloseHandle(stdout_r);
+            CloseHandle(stderr_r);
+            return make_error(ErrorCode::IoError, "Failed to launch esbuild process");
+        }
+
+        std::string stderr_data;
+        std::thread stderr_reader([&]() { stderr_data = read_all_pipe(stderr_r); });
+        std::string stdout_data = read_all_pipe(stdout_r);
+        stderr_reader.join();
+
+        WaitForSingleObject(pi.hProcess, INFINITE);
+        DWORD exit_code = 1;
+        GetExitCodeProcess(pi.hProcess, &exit_code);
+        CloseHandle(pi.hProcess);
+        CloseHandle(pi.hThread);
+        CloseHandle(stdout_r);
+        CloseHandle(stderr_r);
+
+        const auto t1 = std::chrono::steady_clock::now();
+        BundleOutput out;
+        out.bundle_ms = std::chrono::duration<f64, std::milli>(t1 - t0).count();
+        if (exit_code != 0) {
+            out.diagnostics = parse_esbuild_stderr(stderr_data, path_to_utf8(entry));
+            return out;
+        }
+        out.js_code = std::move(stdout_data);
+        return out;
+    }
+#endif
+};
+
+TsBundler::TsBundler(std::filesystem::path configured_sdk_dir)
+    : impl_(std::make_unique<Impl>()) {
+    impl_->configured_sdk_dir = std::move(configured_sdk_dir);
+    impl_->resolved_sdk_dir = resolve_sdk_dir(impl_->configured_sdk_dir, {});
+#ifdef _WIN32
+    if (!impl_->resolved_sdk_dir.empty()) {
+        (void)impl_->ensure_daemon_started();
+    }
+#endif
+}
+
+TsBundler::~TsBundler() {
+#ifdef _WIN32
+    if (impl_) {
+        impl_->stop_daemon();
+    }
+#endif
+}
+
+Result<BundleOutput> TsBundler::bundle(const std::filesystem::path& ts_entry_path) {
+    try {
+        std::error_code ec;
+        if (!std::filesystem::is_regular_file(ts_entry_path, ec) || ec) {
+            return make_error(ErrorCode::NotFound,
+                              "TypeScript entry file not found: " + path_to_utf8(ts_entry_path));
+        }
+        if (impl_->resolved_sdk_dir.empty()) {
+            impl_->resolved_sdk_dir = resolve_sdk_dir(impl_->configured_sdk_dir, ts_entry_path);
+        }
+        if (impl_->resolved_sdk_dir.empty()) {
+            return make_error(ErrorCode::NotFound,
+                              "Could not locate sdk/ts toolchain directory with esbuild");
+        }
+#ifdef _WIN32
+        if (auto daemon_res = impl_->bundle_via_daemon(ts_entry_path); daemon_res.has_value()) {
+            return daemon_res;
+        }
+        return impl_->bundle_via_cli(ts_entry_path);
+#else
+        return make_error(ErrorCode::NotImplemented,
+                          "esbuild process runner is currently implemented for Windows");
+#endif
+    } catch (const std::exception& e) {
+        return make_error(ErrorCode::Unknown,
+                          "Unexpected exception while bundling TypeScript", e.what());
+    }
+}
+
+} // namespace yr::script::detail
