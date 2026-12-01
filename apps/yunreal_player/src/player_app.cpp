@@ -93,7 +93,7 @@ int run_headless(const PlayerOptions& opts) {
 
     if (auto r = runtime.load_scene_file(scene_path); !r) {
         std::cerr << "Error: failed to load scene '" << opts.scene_path
-                  << "': " << r.error().message << '\n';
+                  << "': " << describe(r.error()) << '\n';
         runtime.shutdown();
         return 1;
     }
@@ -239,7 +239,7 @@ int run_mcp_server(const PlayerOptions& opts) {
     std::error_code ec;
     if (std::filesystem::is_regular_file(scene_path, ec) && !ec) {
         if (auto r = runtime.load_scene_file(scene_path); !r) {
-            yr::log_warn("Initial scene load skipped in MCP mode: " + r.error().message);
+            yr::log_warn("Initial scene load skipped in MCP mode: " + describe(r.error()));
         }
     }
 
@@ -284,7 +284,7 @@ int run_windowed(const PlayerOptions& opts) {
 
     if (auto r = runtime.load_scene_file(scene_path); !r) {
         std::cerr << "Error: failed to load scene '" << opts.scene_path
-                  << "': " << r.error().message << '\n';
+                  << "': " << describe(r.error()) << '\n';
         runtime.shutdown();
         return 1;
     }

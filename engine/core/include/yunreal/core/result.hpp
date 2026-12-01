@@ -30,6 +30,11 @@ struct Error {
 template <typename T>
 using Result = std::expected<T, Error>;
 
+/// "message: detail" (or just message) for user-facing logs.
+[[nodiscard]] inline std::string describe(const Error& err) {
+    return err.detail.empty() ? err.message : err.message + ": " + err.detail;
+}
+
 [[nodiscard]] inline std::unexpected<Error> make_error(ErrorCode code,
                                                        std::string message,
                                                        std::string detail = {}) {

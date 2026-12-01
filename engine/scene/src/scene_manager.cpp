@@ -217,13 +217,6 @@ namespace {
     return lower.ends_with(".prefab.json");
 }
 
-[[nodiscard]] std::string format_error(const Error& err) {
-    if (err.detail.empty()) {
-        return err.message;
-    }
-    return err.message + ": " + err.detail;
-}
-
 } // namespace
 
 struct SceneManager::Impl {
@@ -330,7 +323,7 @@ Result<std::vector<SceneReloadEvent>> SceneManager::poll_and_reload(ecs::World& 
                     events.push_back(SceneReloadEvent{
                         .path = path_utf8,
                         .succeeded = false,
-                        .error_message = format_error(loaded.error()),
+                        .error_message = describe(loaded.error()),
                     });
                     continue;
                 }
@@ -376,7 +369,7 @@ Result<std::vector<SceneReloadEvent>> SceneManager::poll_and_reload(ecs::World& 
                 events.push_back(SceneReloadEvent{
                     .path = path_utf8,
                     .succeeded = false,
-                    .error_message = format_error(staged.error()),
+                    .error_message = describe(staged.error()),
                 });
                 continue;
             }
@@ -392,7 +385,7 @@ Result<std::vector<SceneReloadEvent>> SceneManager::poll_and_reload(ecs::World& 
                 events.push_back(SceneReloadEvent{
                     .path = path_utf8,
                     .succeeded = false,
-                    .error_message = format_error(committed.error()),
+                    .error_message = describe(committed.error()),
                 });
                 continue;
             }

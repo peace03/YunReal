@@ -401,9 +401,17 @@ TsBundler::~TsBundler() {
 #endif
 }
 
-Result<BundleOutput> TsBundler::bundle(const std::filesystem::path& ts_entry_path) {
+Result<BundleOutput> TsBundler::bundle(const std::filesystem::path& entry_path_in) {
     try {
         std::error_code ec;
+        // The esbuild daemon/CLI runs with its own working directory; relative entries (e.g. a
+        // player launched with a relative --scene) must be anchored to this process's cwd.
+        std::filesystem::path ts_entry_path = std::filesystem::absolute(entry_path_in, ec);
+        if (ec) {
+            ts_entry_path = entry_path_in;
+            ec.clear();
+        }
+        ts_entry_path = ts_entry_path.lexically_normal();
         if (!std::filesystem::is_regular_file(ts_entry_path, ec) || ec) {
             return make_error(ErrorCode::NotFound,
                               "TypeScript entry file not found: " + path_to_utf8(ts_entry_path));
