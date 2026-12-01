@@ -275,6 +275,10 @@ Result<void> validate_scene_document_structure(
 } // namespace
 
 Result<SceneDocument> load_scene_json(World& world, std::string_view json_text) {
+    // Windows editors and PowerShell's `-Encoding utf8` prepend a UTF-8 BOM; JSON parsers reject it.
+    if (json_text.starts_with("\xEF\xBB\xBF")) {
+        json_text.remove_prefix(3);
+    }
     try {
         SceneDocument doc;
         auto ec = glz::read_json(doc, json_text);

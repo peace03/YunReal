@@ -336,3 +336,15 @@ TEST_CASE("Scene codec rejects reserved IDs, parent cycles, and missing prefabs"
         REQUIRE_FALSE(world.raw().lookup("inst_node").is_valid());
     }
 }
+
+TEST_CASE("Scene JSON loader accepts a UTF-8 BOM", "[ecs][scene][regression]") {
+    // PowerShell 5.1 `Set-Content -Encoding utf8` and many Windows editors prepend a BOM.
+    const std::string bom_scene = std::string("\xEF\xBB\xBF") + R"({
+  "version": "1.0",
+  "entities": [ { "id": "bom_entity", "components": { "Transform": { "position": [1.0, 2.0, 3.0] } } } ]
+})";
+    yr::ecs::World world;
+    auto doc = yr::ecs::load_scene_json(world, bom_scene);
+    REQUIRE(doc.has_value());
+    CHECK(world.raw().lookup("bom_entity").is_valid());
+}
