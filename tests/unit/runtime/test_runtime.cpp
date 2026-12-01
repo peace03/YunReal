@@ -7,6 +7,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <glaze/glaze.hpp>
 #include <string>
 #include <string_view>
@@ -589,4 +590,40 @@ export function onUpdate(ctx: any, dt: number): void {
     }
     CHECK(a == run(1234));
     CHECK(a != run(9876));
+}
+
+TEST_CASE("Runtime: scene settings.render_graph is honored", "[runtime][gpu][regression]") {
+    TempDirGuard tmp("rdg");
+    const auto scene_path = write_test_scene(tmp.dir);
+
+    yr::runtime::EngineRuntime rt;
+    auto init_res = rt.initialize({.headless = true,
+                                   .enable_validation = true,
+                                   .enable_rhi = true,
+                                   .enable_physics = false,
+                                   .enable_audio = false,
+                                   .enable_animation = false,
+                                   .enable_scripts = false,
+                                   .width = 64,
+                                   .height = 64});
+    if (!init_res) {
+        SKIP("Headless Vulkan runtime unavailable: " << init_res.error().message);
+    }
+    REQUIRE(rt.load_scene_file(scene_path).has_value());
+    REQUIRE(rt.render_frame().has_value());
+
+    // Point the scene at a graph that does not exist: the frame must fail loudly rather than
+    // silently rendering the engine default.
+    std::ifstream in(scene_path, std::ios::binary);
+    std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    in.close();
+    const std::string key = R"("seed": 42,)";
+    const auto pos = text.find(key);
+    REQUIRE(pos != std::string::npos);
+    text.insert(pos + key.size(), R"( "render_graph": "missing/graph.yun.rdg.json",)");
+    const auto bad_path = tmp.dir / "bad_rdg.yun.scene.json";
+    write_text_file(bad_path, text);
+    REQUIRE(rt.load_scene_file(bad_path).has_value());
+    CHECK(rt.active_scene_settings().render_graph.has_value());
+    CHECK_FALSE(rt.render_frame().has_value());
 }
