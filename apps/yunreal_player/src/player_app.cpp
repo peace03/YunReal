@@ -2,6 +2,7 @@
 
 #include "player_aov_extras.hpp"
 #include "swapchain_blit.hpp"
+#include "yunreal/script/script_engine.hpp"
 #include "yunreal/ai_bridge/mcp_server.hpp"
 #include "yunreal/core/log.hpp"
 #include "yunreal/platform/window.hpp"
@@ -304,6 +305,7 @@ int run_windowed(const PlayerOptions& opts) {
     }
 
     std::vector<platform::Event> events;
+    std::vector<std::string> pressed_keys; // fed to scripts as ctx.isKeyDown()
     bool quit_requested = false;
     f32 accumulator = 0.0f;
     auto prev_time = std::chrono::steady_clock::now();
@@ -315,7 +317,15 @@ int run_windowed(const PlayerOptions& opts) {
                 quit_requested = true;
             } else if (ev.type == platform::EventType::KeyDown && ev.key_code == kKeyEscape) {
                 quit_requested = true;
+            } else if (ev.type == platform::EventType::KeyDown && !ev.key_name.empty() &&
+                       std::ranges::find(pressed_keys, ev.key_name) == pressed_keys.end()) {
+                pressed_keys.push_back(ev.key_name);
+            } else if (ev.type == platform::EventType::KeyUp) {
+                std::erase(pressed_keys, ev.key_name);
             }
+        }
+        if (auto* scripts = runtime.script_engine()) {
+            scripts->set_pressed_keys(pressed_keys);
         }
         if (quit_requested || window->should_close()) {
             break;
