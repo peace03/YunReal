@@ -34,3 +34,10 @@ Both `yunreal_cli --mcp` (stdio JSON-RPC 2.0) and a running `yunreal_editor` / `
 
 ## 4. Visual Regression Gate
 Every rendering milestone saves golden reference PNGs under `tests/visual_golden/`. CI / local verification runs headless captures and rejects regressions exceeding the configured **NVIDIA FLIP** perceptual error budget.
+
+## 5. 신뢰 모델과 입력 상한
+- **신뢰 모델**: MCP 전송은 로컬 stdio / 로컬 파이프만 지원하며, 접속한 에이전트를 로컬 사용자와 같은 권한으로 취급합니다. 따라서 `render.capture_aov.output_dir`, `script.reload.module_path`, `scene.patch.scene_path`, `render.compare_golden`의 경로 인자에는 루트 디렉터리 제한을 두지 않습니다. 원격 전송을 추가할 때는 이 경로 인자들에 허용 루트 검사를 먼저 도입해야 합니다.
+- **AOV 파일명**: 출력 파일명은 알려진 AOV 이름에서만 만들어지므로 경로 조작이 불가능합니다.
+- **작업량 상한**: 도구는 호출 스레드(에디터 UI 포함)에서 동기 실행되므로 `sim.step.steps` ≤ 10000, `render.profile_frame.frames` / `render.capture_aov.frames` ≤ 600, 캡처 해상도는 축당 ≤ 8192로 제한합니다. 초과 요청은 `InvalidArgument`로 거부됩니다.
+- **해상도 복원**: `render.capture_aov`가 요청한 해상도는 캡처 동안에만 적용되며, 종료 시 라이브 렌더 해상도로 복원됩니다.
+- **결정론**: `sim.step.seed`와 씬 `settings.seed`는 스크립트의 `Math.random`을 결정론적 PRNG(sfc32)로 시드합니다. seed가 바뀔 때만 재시드하므로 연속된 `sim.step` 호출은 하나의 난수열을 이어 씁니다.
