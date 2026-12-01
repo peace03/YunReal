@@ -17,9 +17,16 @@
         "additionalProperties": false,
         "properties": {
           "name": { "type": "string", "minLength": 1 },
-          "kind": { "type": "string", "enum": ["texture_2d", "texture_3d", "buffer"] },
+          "kind": { "type": "string", "enum": ["texture_2d", "texture_3d", "buffer", "texture_2d_array", "texture_cube"] },
           "format": { "type": "string" },
           "scale": { "type": "number", "exclusiveMinimum": 0.0, "default": 1.0 },
+          "fixed_width": { "type": "integer", "minimum": 1 },
+          "fixed_height": { "type": "integer", "minimum": 1 },
+          "depth": { "type": "integer", "minimum": 1 },
+          "mip_levels": { "type": "integer", "minimum": 1 },
+          "array_size": { "type": "integer", "minimum": 1 },
+          "uav": { "type": "boolean" },
+          "render_target": { "type": "boolean" },
           "transient": { "type": "boolean", "default": true },
           "aov": { "type": "string" }
         }

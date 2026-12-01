@@ -302,9 +302,7 @@ TEST_CASE("Full Deferred PBR pipeline (CSM -> G-Buffer -> GTAO -> Deferred Light
 
     yr::render::RenderGraph graph;
     auto rdg_res = pbr.register_with_rdg(graph, camera, lights, draws);
-    if (!rdg_res) {
-        REQUIRE(rdg_res.error().code == yr::ErrorCode::NotImplemented);
-    }
+    REQUIRE(rdg_res.has_value());
 
     device.destroy_texture(ibl_res->brdf_lut);
     device.destroy_texture(ibl_res->prefilter_cubemap);

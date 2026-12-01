@@ -156,7 +156,7 @@
     {
       "name": "csm_shadows",
       "type": "graphics",
-      "shader": "shaders/pbr/csm_shadow.slang",
+      "shader": "shaders/pbr/shadow_csm.slang",
       "enabled": true,
       "reads": [],
       "writes": [
@@ -265,7 +265,7 @@
     {
       "name": "bloom_prefilter",
       "type": "compute",
-      "shader": "shaders/postfx/bloom_prefilter.slang",
+      "shader": "shaders/postfx/bloom.slang",
       "enabled": true,
       "reads": [
         "taa_output"
@@ -277,7 +277,7 @@
     {
       "name": "bloom_downsample",
       "type": "compute",
-      "shader": "shaders/postfx/bloom_downsample.slang",
+      "shader": "shaders/postfx/bloom.slang",
       "enabled": true,
       "reads": [
         "bloom_half"
@@ -289,7 +289,7 @@
     {
       "name": "bloom_upsample",
       "type": "compute",
-      "shader": "shaders/postfx/bloom_upsample.slang",
+      "shader": "shaders/postfx/bloom.slang",
       "enabled": true,
       "reads": [
         "bloom_quarter"
