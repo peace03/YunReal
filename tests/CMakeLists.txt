@@ -1,3 +1,7 @@
+# Every test executable below gets the CRT no-dialog shim (see support/no_crash_dialogs.cpp).
+add_library(yr_test_no_crash_dialogs OBJECT support/no_crash_dialogs.cpp)
+link_libraries(yr_test_no_crash_dialogs)
+
 add_executable(yr_phase0_tests
     unit/test_phase0_contracts.cpp
 )
