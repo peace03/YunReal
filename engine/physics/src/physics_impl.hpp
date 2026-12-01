@@ -27,7 +27,9 @@
 #pragma warning(pop)
 #endif
 
+#include <cmath>
 #include <unordered_map>
+#include <vector>
 
 namespace yr::physics {
 
@@ -90,6 +92,13 @@ inline JPH::Vec3 to_jph(const Vec3& v) { return JPH::Vec3(v.x, v.y, v.z); }
 inline JPH::Quat to_jph(const Quat& q) { return JPH::Quat(q.x, q.y, q.z, q.w).Normalized(); }
 inline Vec3 to_glm(JPH::Vec3Arg v) { return Vec3(v.GetX(), v.GetY(), v.GetZ()); }
 inline Quat to_glm(JPH::QuatArg q) { return Quat(q.GetW(), q.GetX(), q.GetY(), q.GetZ()); }
+
+inline bool finite_v(const Vec3& v) { return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z); }
+/// 유한하고 길이가 0이 아닌 쿼터니언만 허용 (Normalized() NaN 방지).
+inline bool valid_quat(const Quat& q) {
+    const f32 l2 = q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w;
+    return std::isfinite(l2) && l2 > 1e-12f;
+}
 
 /// Acquires/releases the process-wide Jolt registration (ref-counted, mutex protected).
 void acquire_jolt_global();

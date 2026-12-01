@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <charconv>
 #include <functional>
 
 namespace yr::animation {
@@ -171,6 +172,28 @@ Result<ClipHandle> AnimationSystem::build_clip(SkeletonHandle skeleton, const Cl
         return make_error(ErrorCode::InvalidArgument, "Clip has more tracks than skeleton joints.");
     }
 
+    // stable_sort 비교자 UB 방지: 모든 키프레임의 time/값을 정렬 이전에 검증한다.
+    const auto valid_time = [](f32 t) { return std::isfinite(t); };
+    for (const JointTrack& tr : desc.tracks) {
+        for (const auto& k : tr.translations) {
+            if (!valid_time(k.time) || !finite3(k.value)) {
+                return make_error(ErrorCode::InvalidArgument, "Non-finite translation keyframe.");
+            }
+        }
+        for (const auto& k : tr.scales) {
+            if (!valid_time(k.time) || !finite3(k.value)) {
+                return make_error(ErrorCode::InvalidArgument, "Non-finite scale keyframe.");
+            }
+        }
+        for (const auto& k : tr.rotations) {
+            const f32 l2 = k.value.w * k.value.w + k.value.x * k.value.x + k.value.y * k.value.y +
+                           k.value.z * k.value.z;
+            if (!valid_time(k.time) || !std::isfinite(l2) || !(l2 > 1e-12f)) {
+                return make_error(ErrorCode::InvalidArgument, "Non-finite or zero-length rotation keyframe.");
+            }
+        }
+    }
+
     const f32 duration = desc.duration_sec;
     const auto clamp_time = [duration](f32 t) { return std::clamp(t, 0.0f, duration); };
     // Sorts by time and drops keys whose (clamped) time is not strictly increasing.
@@ -239,14 +262,21 @@ Result<std::vector<Mat4>> AnimationSystem::evaluate(SkeletonHandle skeleton,
 
     std::vector<std::vector<ozz::math::SoaTransform>> sampled;
     std::vector<f32> weights;
+    // 가중치가 0인 레이어도 포함해 모든 레이어의 클립 소속과 값 유한성을 먼저 검증한다.
     for (const BlendLayer& layer : layers) {
-        if (!(layer.weight > 0.0f)) {
-            continue;
+        if (!std::isfinite(layer.weight) || !std::isfinite(layer.time_sec)) {
+            return make_error(ErrorCode::InvalidArgument, "Blend layer weight/time must be finite.");
         }
         const ClipData* clip = impl_->find(layer.clip);
         if (!clip || clip->skeleton_index != skeleton.index) {
             return make_error(ErrorCode::InvalidArgument, "Blend layer clip is invalid for this skeleton.");
         }
+    }
+    for (const BlendLayer& layer : layers) {
+        if (!(layer.weight > 0.0f)) {
+            continue;
+        }
+        const ClipData* clip = impl_->find(layer.clip);
         const f32 duration = clip->animation->duration();
         ozz::animation::SamplingJob::Context context(num_joints);
         sampled.emplace_back(soa_count);
@@ -300,19 +330,33 @@ Result<void> AnimationSystem::sync_from_ecs(ecs::World& world, f32 dt) {
         return make_error(ErrorCode::InvalidArgument, "dt must be finite and non-negative.");
     }
     world.raw().each([&](ecs::AnimationPlayer& player) {
-        if (!player.playing) {
+        if (!player.playing || !std::isfinite(player.speed) || !std::isfinite(player.time_sec)) {
             return;
         }
         f32 t = player.time_sec + dt * player.speed;
         if (!std::isfinite(t)) {
             return;
         }
+        // player.skeleton이 비어 있지 않으면 스켈레톤 인덱스(십진 문자열)로 해석해 해당 소속 클립만 매칭한다.
+        // (SkeletonDesc에 이름 필드가 없어 이름 매칭은 불가 — 비숫자 문자열은 전체 검색으로 폴백)
+        i64 want_skeleton = -1;
+        if (!player.skeleton.empty()) {
+            const char* b = player.skeleton.data();
+            const char* e = b + player.skeleton.size();
+            u32 idx = 0;
+            if (const auto r = std::from_chars(b, e, idx); r.ec == std::errc{} && r.ptr == e) {
+                want_skeleton = idx;
+            }
+        }
         f32 duration = 0.0f;
         for (const ClipData& clip : impl_->clips) {
-            if (clip.name == player.clip) {
+            if (clip.name == player.clip && (want_skeleton < 0 || clip.skeleton_index == want_skeleton)) {
                 duration = clip.animation->duration();
                 break;
             }
+        }
+        if (duration <= 0.0f) {
+            return; // 클립을 찾지 못하면 시간을 무한 증가시키지 않고 그대로 둔다.
         }
         if (duration > 0.0f) {
             if (player.looping) {

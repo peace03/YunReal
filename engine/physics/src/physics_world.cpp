@@ -59,6 +59,22 @@ Result<BodyHandle> PhysicsWorld::create_body(const BodyDesc& desc) {
     if (!m.initialized) {
         return make_error(ErrorCode::InvalidArgument, "PhysicsWorld is not initialized.");
     }
+    if (!finite_v(desc.position) || !valid_quat(desc.rotation)) {
+        return make_error(ErrorCode::InvalidArgument, "Body position/rotation must be finite (non-zero quaternion).");
+    }
+    {
+        const auto& b = desc.body;
+        const auto& cc = desc.collider;
+        bool fin = true;
+        for (f32 v : {b.mass, b.linear_damping, b.angular_damping, b.gravity_factor, cc.radius, cc.height,
+                      cc.friction, cc.restitution, cc.half_extents[0], cc.half_extents[1], cc.half_extents[2]}) {
+            fin = fin && std::isfinite(v);
+        }
+        if (!fin || b.linear_damping < 0.0f || b.angular_damping < 0.0f || cc.friction < 0.0f ||
+            cc.restitution < 0.0f) {
+            return make_error(ErrorCode::InvalidArgument, "Body/collider values must be finite and non-negative.");
+        }
+    }
     bool ok = false;
     const JPH::EMotionType motion = motion_type_of(desc.body.motion_type, ok);
     if (!ok) {
@@ -176,6 +192,9 @@ Result<void> PhysicsWorld::set_body_transform(BodyHandle handle, const Vec3& pos
     if (slot == nullptr) {
         return make_error(ErrorCode::NotFound, "Invalid body handle.");
     }
+    if (!finite_v(position) || !valid_quat(rotation)) {
+        return make_error(ErrorCode::InvalidArgument, "Transform must be finite (non-zero quaternion).");
+    }
     m.system->GetBodyInterface().SetPositionAndRotation(slot->id, to_jph(position), to_jph(rotation),
                                                         JPH::EActivation::Activate);
     return {};
@@ -186,11 +205,17 @@ Result<void> PhysicsWorld::step(f32 dt) {
     if (!m.initialized) {
         return make_error(ErrorCode::InvalidArgument, "PhysicsWorld is not initialized.");
     }
-    if (!(dt > 0.0f)) {
-        return make_error(ErrorCode::InvalidArgument, "step dt must be > 0.");
+    if (!std::isfinite(dt) || !(dt > 0.0f)) {
+        return make_error(ErrorCode::InvalidArgument, "step dt must be finite and > 0.");
     }
     // Sub-step so that each collision step is at most fixed_dt (deterministic for equal inputs).
-    const int steps = std::max(1, static_cast<int>(std::ceil(dt / m.desc.fixed_dt - 1e-3f)));
+    // 한 호출당 substep 상한 16회, 초과하는 dt는 거부한다.
+    constexpr int kMaxSteps = 16;
+    const f32 raw_steps = std::ceil(dt / m.desc.fixed_dt - 1e-3f);
+    if (!(raw_steps <= static_cast<f32>(kMaxSteps))) {
+        return make_error(ErrorCode::InvalidArgument, "step dt exceeds the maximum of 16 substeps.");
+    }
+    const int steps = std::max(1, static_cast<int>(raw_steps));
     const JPH::EPhysicsUpdateError err = m.system->Update(dt, steps, m.temp.get(), m.jobs.get());
     if (err != JPH::EPhysicsUpdateError::None) {
         return make_error(ErrorCode::Unknown, "Jolt update reported an error.",
@@ -233,7 +258,8 @@ std::optional<RayHit> PhysicsWorld::raycast(const Vec3& origin, const Vec3& dire
                                             f32 max_distance) const {
     const Impl& m = *impl_;
     const f32 len = glm::length(direction);
-    if (!m.initialized || !(max_distance > 0.0f) || !(len > 0.0f)) {
+    if (!m.initialized || !std::isfinite(max_distance) || !(max_distance > 0.0f) || !finite_v(origin) ||
+        !std::isfinite(len) || !(len > 0.0f)) {
         return std::nullopt;
     }
     const Vec3 dir = direction / len;

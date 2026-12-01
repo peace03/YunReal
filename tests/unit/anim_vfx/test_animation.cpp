@@ -5,6 +5,8 @@
 #include <glm/gtc/quaternion.hpp>
 
 #include <cmath>
+#include <limits>
+#include <span>
 
 using namespace yr;
 using namespace yr::animation;
@@ -160,4 +162,31 @@ TEST_CASE("Animation sync_from_ecs advances, loops and pauses", "[animation][ani
     auto neg = sys.sync_from_ecs(world, -0.1f);
     REQUIRE_FALSE(neg.has_value());
     CHECK(neg.error().code == ErrorCode::InvalidArgument);
+}
+
+TEST_CASE("Animation rejects NaN keyframes and foreign-skeleton clips", "[animation][anim][validation]") {
+    auto rig = make_rig();
+    const f32 nan = std::numeric_limits<f32>::quiet_NaN();
+    const f32 inf = std::numeric_limits<f32>::infinity();
+
+    ClipDesc bad{.name = "bad", .duration_sec = 1.0f, .tracks = std::vector<JointTrack>(3)};
+    bad.tracks[1].translations = {{nan, Vec3(0.0f)}, {0.5f, Vec3(1.0f)}};
+    CHECK_FALSE(rig.sys.build_clip(rig.skeleton, bad).has_value());
+    bad.tracks[1].translations = {{inf, Vec3(0.0f)}};
+    CHECK_FALSE(rig.sys.build_clip(rig.skeleton, bad).has_value());
+    bad.tracks[1].translations.clear();
+    bad.tracks[1].rotations = {{0.0f, Quat(0, 0, 0, 0)}};
+    CHECK_FALSE(rig.sys.build_clip(rig.skeleton, bad).has_value());
+
+    // 다른 스켈레톤의 클립은 가중치 0이어도 InvalidArgument
+    auto other = rig.sys.build_skeleton(arm_skeleton()).value();
+    BlendLayer foreign{.clip = rig.clip_a, .time_sec = 0.0f, .weight = 1.0f};
+    auto r = rig.sys.evaluate(other, std::span<const BlendLayer>(&foreign, 1));
+    REQUIRE_FALSE(r.has_value());
+    CHECK(r.error().code == ErrorCode::InvalidArgument);
+    foreign.weight = 0.0f;
+    CHECK_FALSE(rig.sys.evaluate(other, std::span<const BlendLayer>(&foreign, 1)).has_value());
+
+    BlendLayer nan_layer{.clip = rig.clip_a, .time_sec = nan, .weight = 1.0f};
+    CHECK_FALSE(rig.sys.evaluate(rig.skeleton, std::span<const BlendLayer>(&nan_layer, 1)).has_value());
 }
