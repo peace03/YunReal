@@ -1,0 +1,179 @@
+#include "postfx_common.slang"
+
+[[vk::binding(0, 0)]]
+cbuffer SkyConstants {
+    float4x4 inv_view_proj;
+    float3 camera_pos;
+    float sun_intensity;
+    float3 sun_direction;
+    float mie_scattering;
+    float3 rayleigh_scattering;
+    float mie_anisotropy;
+    float planet_radius_km;
+    float atmosphere_height_km;
+    float ozone_density;
+    uint width;
+    uint height;
+    float _pad0;
+    float _pad1;
+    float _pad2;
+};
+
+[[vk::binding(1, 0)]]
+Texture2D<float4> in_hdr;
+
+[[vk::binding(2, 0)]]
+Texture2D<float> in_depth;
+
+[[vk::binding(3, 0)]]
+[[vk::image_format("rgba16f")]]
+RWTexture2D<float4> out_hdr;
+
+float2 ray_sphere_intersect(float3 ro, float3 rd, float radius) {
+    float b = dot(ro, rd);
+    float c = dot(ro, ro) - radius * radius;
+    float disc = b * b - c;
+    if (disc < 0.0f) {
+        return float2(-1.0f, -1.0f);
+    }
+    float s = sqrt(disc);
+    return float2(-b - s, -b + s);
+}
+
+void evaluate_atmosphere_densities(float altitude_km, out float d_rayleigh, out float d_mie, out float d_ozone) {
+    float h = max(altitude_km, 0.0f);
+    d_rayleigh = exp(-h / 8.0f);
+    d_mie = exp(-h / 1.2f);
+    d_ozone = max(0.0f, 1.0f - abs(h - 25.0f) / 15.0f) * max(ozone_density, 0.0f);
+}
+
+float3 compute_sun_transmittance(float3 sample_pos, float3 sun_dir, float r_planet, float r_atmo,
+                                 float3 beta_r, float3 beta_m_ext, float3 beta_o) {
+    float2 hit_atmo = ray_sphere_intersect(sample_pos, sun_dir, r_atmo);
+    if (hit_atmo.y <= 0.0f) {
+        return float3(1.0f, 1.0f, 1.0f);
+    }
+    float2 hit_ground = ray_sphere_intersect(sample_pos, sun_dir, r_planet);
+    if (hit_ground.x > 0.0f) {
+        return float3(0.0f, 0.0f, 0.0f);
+    }
+
+    const int kSunSteps = 6;
+    float step_len = hit_atmo.y / float(kSunSteps);
+    float od_r = 0.0f;
+    float od_m = 0.0f;
+    float od_o = 0.0f;
+
+    for (int i = 0; i < kSunSteps; ++i) {
+        float t = (float(i) + 0.5f) * step_len;
+        float3 p = sample_pos + sun_dir * t;
+        float alt = length(p) - r_planet;
+        float dr, dm, do3;
+        evaluate_atmosphere_densities(alt, dr, dm, do3);
+        od_r += dr * step_len;
+        od_m += dm * step_len;
+        od_o += do3 * step_len;
+    }
+
+    float3 tau = beta_r * od_r + beta_m_ext * od_m + beta_o * od_o;
+    return exp(-tau);
+}
+
+float3 evaluate_sky_radiance(float3 ray_dir) {
+    float r_planet = max(planet_radius_km, 100.0f);
+    float h_atmo = max(atmosphere_height_km, 5.0f);
+    float r_atmo = r_planet + h_atmo;
+
+    // Convert m^-1 coefficients to km^-1 for consistent kilometer-scale integration.
+    float3 beta_r = max(rayleigh_scattering, 0.0f) * 1000.0f;
+    float3 beta_m_scat = float3(max(mie_scattering, 0.0f)) * 1000.0f;
+    float3 beta_m_ext = beta_m_scat * 1.11f;
+    float3 beta_o = float3(0.650e-3f, 1.881e-3f, 0.085e-3f);
+
+    float3 sun_dir = safe_normalize(sun_direction, float3(0.4f, 0.8f, 0.3f));
+    float cam_alt_km = max(camera_pos.y * 0.001f, 0.05f);
+    float3 ro = float3(0.0f, r_planet + min(cam_alt_km, h_atmo * 0.95f), 0.0f);
+
+    // Gently lift downward rays toward horizon for seamless ground-hemisphere scattering.
+    float below_horizon = saturate(-ray_dir.y * 6.0f);
+    float3 eval_dir = safe_normalize(float3(ray_dir.x, max(ray_dir.y, 0.01f), ray_dir.z), float3(0.0f, 1.0f, 0.0f));
+
+    float2 hit_atmo = ray_sphere_intersect(ro, eval_dir, r_atmo);
+    if (hit_atmo.y <= 0.0f) {
+        return float3(0.0f, 0.0f, 0.0f);
+    }
+
+    float t_min = max(hit_atmo.x, 0.0f);
+    float t_max = hit_atmo.y;
+    const int kViewSteps = 16;
+    float step_len = (t_max - t_min) / float(kViewSteps);
+
+    float cos_theta = dot(eval_dir, sun_dir);
+    float phase_r = rayleigh_phase(cos_theta);
+    float phase_m = henyey_greenstein_phase(cos_theta, mie_anisotropy);
+
+    float3 accum_scatter = float3(0.0f, 0.0f, 0.0f);
+    float3 view_transmittance = float3(1.0f, 1.0f, 1.0f);
+
+    // Approximate isotropic multi-scattering albedo based on sun elevation.
+    float sun_elev = saturate(sun_dir.y * 0.5f + 0.5f);
+    float3 multi_scatter_albedo = float3(0.18f, 0.28f, 0.45f) * (0.15f + 0.85f * sun_elev);
+
+    for (int i = 0; i < kViewSteps; ++i) {
+        float t = t_min + (float(i) + 0.5f) * step_len;
+        float3 p = ro + eval_dir * t;
+        float alt = length(p) - r_planet;
+
+        float dr, dm, do3;
+        evaluate_atmosphere_densities(alt, dr, dm, do3);
+
+        float3 sigma_s_r = beta_r * dr;
+        float3 sigma_s_m = beta_m_scat * dm;
+        float3 sigma_t = sigma_s_r + beta_m_ext * dm + beta_o * do3;
+
+        float3 sun_trans = compute_sun_transmittance(p, sun_dir, r_planet, r_atmo, beta_r, beta_m_ext, beta_o);
+        float3 single_scatter = (sigma_s_r * phase_r + sigma_s_m * phase_m) * sun_trans;
+        float3 approx_multi = (sigma_s_r + sigma_s_m) * multi_scatter_albedo * kInv4Pi;
+        float3 in_scatter = (single_scatter + approx_multi) * max(sun_intensity, 0.0f);
+
+        float3 step_trans = exp(-sigma_t * step_len);
+        float3 safe_sigma = max(sigma_t, 1e-6f);
+        float3 integ = (in_scatter - in_scatter * step_trans) / safe_sigma;
+
+        accum_scatter += view_transmittance * integ;
+        view_transmittance *= step_trans;
+    }
+
+    // Subtle solar disc attenuated by atmospheric transmittance.
+    float sun_disc = smoothstep(0.99985f, 0.99996f, dot(ray_dir, sun_dir));
+    accum_scatter += view_transmittance * sun_disc * max(sun_intensity, 0.0f) * 8.0f;
+
+    // Ground hemisphere shading below the horizon.
+    float3 ground_color = float3(0.08f, 0.075f, 0.068f) * max(sun_intensity, 0.0f) * (0.04f + 0.10f * saturate(sun_dir.y));
+    float3 sky = lerp(accum_scatter, ground_color, below_horizon);
+    return sanitize_hdr(sky);
+}
+
+[shader("compute")]
+[numthreads(8, 8, 1)]
+void cs_sky_atmosphere(uint3 gid : SV_DispatchThreadID) {
+    if (gid.x >= width || gid.y >= height) {
+        return;
+    }
+
+    float4 existing = in_hdr.Load(int3(gid.xy, 0));
+    uint depth_w = 1u;
+    uint depth_h = 1u;
+    in_depth.GetDimensions(depth_w, depth_h);
+    int2 depth_coord = min(int2(gid.xy), int2(max(int(depth_w) - 1, 0), max(int(depth_h) - 1, 0)));
+    float depth = in_depth.Load(int3(depth_coord, 0));
+    if (depth < 0.9999f) {
+        out_hdr[gid.xy] = float4(sanitize_hdr(existing.rgb), existing.a);
+        return;
+    }
+
+    float2 uv = (float2(gid.xy) + 0.5f) / float2(float(width), float(height));
+    float3 ray_dir = reconstruct_world_ray(uv, inv_view_proj, camera_pos);
+    float3 sky_rgb = evaluate_sky_radiance(ray_dir);
+    out_hdr[gid.xy] = float4(sky_rgb, 1.0f);
+}

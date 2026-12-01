@@ -14,6 +14,7 @@ target_link_libraries(yr_postfx_tests
         yr::render_rdg
         yr::render_pbr
         yr::render_postfx
+        yr::ai_bridge
         Catch2::Catch2WithMain
         yr_compiler_options
 )

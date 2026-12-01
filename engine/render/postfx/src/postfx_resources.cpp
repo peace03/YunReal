@@ -1,0 +1,278 @@
+#include "postfx_internal.hpp"
+
+#include <algorithm>
+#include <array>
+
+namespace yr::render::postfx_detail {
+
+namespace {
+
+void safe_destroy_tex(rhi::IRhiDevice& device, rhi::TextureHandle& h) {
+    if (h.is_valid()) {
+        device.destroy_texture(h);
+        h = {};
+    }
+}
+
+void safe_destroy_shader(rhi::IRhiDevice& device, rhi::ShaderHandle& h) {
+    if (h.is_valid()) {
+        device.destroy_shader(h);
+        h = {};
+    }
+}
+
+void safe_destroy_pipe(rhi::IRhiDevice& device, rhi::ComputePipelineHandle& h) {
+    if (h.is_valid()) {
+        device.destroy_compute_pipeline(h);
+        h = {};
+    }
+}
+
+} // namespace
+
+Result<u64> upload_ubo_slot(rhi::IRhiDevice& device,
+                            PostFxState& impl,
+                            std::span<const u8> bytes) {
+    const u64 offset = static_cast<u64>(impl.ubo_slot) * PostFxState::kUboSlotStride;
+    impl.ubo_slot = (impl.ubo_slot + 1u) % PostFxState::kUboSlotCount;
+    if (auto r = device.upload_buffer(impl.ubo_ring, bytes, offset); !r) {
+        return std::unexpected(r.error());
+    }
+    return offset;
+}
+
+Result<void> create_persistent_resources(rhi::IRhiDevice& device, PostFxState& impl) {
+    auto sampler = device.create_sampler({
+        .min_filter = rhi::FilterMode::Linear,
+        .mag_filter = rhi::FilterMode::Linear,
+        .mip_filter = rhi::FilterMode::Linear,
+        .address_u = rhi::AddressMode::ClampToEdge,
+        .address_v = rhi::AddressMode::ClampToEdge,
+        .address_w = rhi::AddressMode::ClampToEdge,
+        .debug_name = "PostFxLinearClampSampler",
+    });
+    if (!sampler) {
+        return std::unexpected(sampler.error());
+    }
+    impl.linear_clamp_sampler = *sampler;
+
+    auto ubo = device.create_buffer({
+        .size_bytes = static_cast<u64>(PostFxState::kUboSlotStride) * PostFxState::kUboSlotCount,
+        .uniform_buffer = true,
+        .debug_name = "PostFxUboRing",
+    });
+    if (!ubo) {
+        return std::unexpected(ubo.error());
+    }
+    impl.ubo_ring = *ubo;
+
+    auto depth_fb = device.create_texture({
+        .width = 1, .height = 1, .format = rhi::Format::R32_FLOAT, .debug_name = "PostFxFallbackDepth",
+    });
+    auto vel_fb = device.create_texture({
+        .width = 1, .height = 1, .format = rhi::Format::RG16_FLOAT, .debug_name = "PostFxFallbackVelocity",
+    });
+    auto shadow_fb = device.create_texture({
+        .width = 1, .height = 1, .format = rhi::Format::R32_FLOAT,
+        .render_target = true, .debug_name = "PostFxFallbackShadowArray", .array_size = 4,
+    });
+    auto black_fb = device.create_texture({
+        .width = 1, .height = 1, .format = rhi::Format::RGBA16_FLOAT, .debug_name = "PostFxFallbackBlackHdr",
+    });
+    if (!depth_fb || !vel_fb || !shadow_fb || !black_fb) {
+        return make_error(ErrorCode::RhiError, "Failed to create PostFx fallback textures.");
+    }
+    impl.fallback_depth = *depth_fb;
+    impl.fallback_velocity = *vel_fb;
+    impl.fallback_shadow_array = *shadow_fb;
+    impl.fallback_black_hdr = *black_fb;
+
+    const f32 far_depth = 1.0f;
+    if (auto r = device.upload_texture(
+            impl.fallback_depth,
+            std::span<const u8>(reinterpret_cast<const u8*>(&far_depth), sizeof(far_depth))); !r) {
+        return r;
+    }
+    const std::array<u16, 2> zero_vel{0, 0};
+    if (auto r = device.upload_texture(
+            impl.fallback_velocity,
+            std::span<const u8>(reinterpret_cast<const u8*>(zero_vel.data()), sizeof(zero_vel))); !r) {
+        return r;
+    }
+    const std::array<u16, 4> zero_hdr{0, 0, 0, 0};
+    if (auto r = device.upload_texture(
+            impl.fallback_black_hdr,
+            std::span<const u8>(reinterpret_cast<const u8*>(zero_hdr.data()), sizeof(zero_hdr))); !r) {
+        return r;
+    }
+
+    auto init_cmd_res = device.create_command_list();
+    if (!init_cmd_res) {
+        return std::unexpected(init_cmd_res.error());
+    }
+    auto& init_cmd = *init_cmd_res.value();
+    init_cmd.begin();
+    for (u32 slice = 0; slice < 4; ++slice) {
+        init_cmd.begin_render_pass({
+            .color_targets = {impl.fallback_shadow_array},
+            .clear_colors = {rhi::ClearColor{.rgba = {1.0f, 1.0f, 1.0f, 1.0f}, .should_clear = true}},
+            .width = 1, .height = 1, .debug_name = "PostFxInitShadowFallback", .color_array_slice = slice,
+        });
+        init_cmd.end_render_pass();
+    }
+    init_cmd.end();
+    if (auto r = device.submit(init_cmd); !r) {
+        return r;
+    }
+    device.wait_idle();
+
+    auto froxel_scatter = device.create_texture({
+        .width = PostFxState::kFroxelWidth,
+        .height = PostFxState::kFroxelHeight,
+        .depth = PostFxState::kFroxelDepth,
+        .format = rhi::Format::RGBA16_FLOAT, .uav = true, .debug_name = "PostFxFroxelScatter3D",
+    });
+    auto froxel_integrated = device.create_texture({
+        .width = PostFxState::kFroxelWidth,
+        .height = PostFxState::kFroxelHeight,
+        .depth = PostFxState::kFroxelDepth,
+        .format = rhi::Format::RGBA16_FLOAT, .uav = true, .debug_name = "PostFxFroxelIntegrated3D",
+    });
+    if (!froxel_scatter || !froxel_integrated) {
+        return make_error(ErrorCode::RhiError, "Failed to create 3D froxel volumetric fog textures.");
+    }
+    impl.froxel_scatter = *froxel_scatter;
+    impl.froxel_integrated = *froxel_integrated;
+    return {};
+}
+
+Result<void> create_size_dependent_resources(rhi::IRhiDevice& device,
+                                             PostFxState& impl,
+                                             u32 width,
+                                             u32 height) {
+    if (width == 0 || height == 0) {
+        return make_error(ErrorCode::InvalidArgument, "PostFx dimensions must be non-zero.");
+    }
+
+    auto hdr_work = device.create_texture({
+        .width = width, .height = height, .format = rhi::Format::RGBA16_FLOAT, .uav = true, .debug_name = "PostFxHdrWork",
+    });
+    auto ldr_work = device.create_texture({
+        .width = width, .height = height, .format = rhi::Format::RGBA8_UNORM, .uav = true, .debug_name = "PostFxLdrWork",
+    });
+    auto taa0 = device.create_texture({
+        .width = width, .height = height, .format = rhi::Format::RGBA16_FLOAT, .uav = true, .debug_name = "PostFxTaaHistory0",
+    });
+    auto taa1 = device.create_texture({
+        .width = width, .height = height, .format = rhi::Format::RGBA16_FLOAT, .uav = true, .debug_name = "PostFxTaaHistory1",
+    });
+    if (!hdr_work || !ldr_work || !taa0 || !taa1) {
+        return make_error(ErrorCode::RhiError, "Failed to create PostFx screen-size textures.");
+    }
+    impl.hdr_work = *hdr_work;
+    impl.ldr_work = *ldr_work;
+    impl.taa_history[0] = *taa0;
+    impl.taa_history[1] = *taa1;
+
+    u32 mip_w = std::max(1u, width / 2u);
+    u32 mip_h = std::max(1u, height / 2u);
+    for (u32 i = 0; i < PostFxState::kBloomMipCount; ++i) {
+        impl.bloom_mip_widths[i] = mip_w;
+        impl.bloom_mip_heights[i] = mip_h;
+
+        auto down_tex = device.create_texture({
+            .width = mip_w, .height = mip_h, .format = rhi::Format::RGBA16_FLOAT,
+            .uav = true, .debug_name = "PostFxBloomDown_" + std::to_string(i),
+        });
+        if (!down_tex) {
+            return std::unexpected(down_tex.error());
+        }
+        impl.bloom_down_mips[i] = *down_tex;
+
+        if (i + 1u < PostFxState::kBloomMipCount) {
+            auto up_tex = device.create_texture({
+                .width = mip_w, .height = mip_h, .format = rhi::Format::RGBA16_FLOAT,
+                .uav = true, .debug_name = "PostFxBloomUp_" + std::to_string(i),
+            });
+            if (!up_tex) {
+                return std::unexpected(up_tex.error());
+            }
+            impl.bloom_up_mips[i] = *up_tex;
+        }
+
+        mip_w = std::max(1u, mip_w / 2u);
+        mip_h = std::max(1u, mip_h / 2u);
+    }
+
+    impl.width = width;
+    impl.height = height;
+    impl.taa_write_index = 0;
+    impl.taa_last_output_index = 0;
+    impl.taa_has_history = false;
+    impl.bloom_has_output = false;
+    return {};
+}
+
+void destroy_size_dependent_resources(rhi::IRhiDevice& device, PostFxState& impl) {
+    safe_destroy_tex(device, impl.hdr_work);
+    safe_destroy_tex(device, impl.ldr_work);
+    for (auto& h : impl.taa_history) {
+        safe_destroy_tex(device, h);
+    }
+    for (auto& h : impl.bloom_down_mips) {
+        safe_destroy_tex(device, h);
+    }
+    for (auto& h : impl.bloom_up_mips) {
+        safe_destroy_tex(device, h);
+    }
+    impl.taa_write_index = 0;
+    impl.taa_last_output_index = 0;
+    impl.taa_has_history = false;
+    impl.bloom_has_output = false;
+}
+
+void destroy_all_resources(rhi::IRhiDevice& device, PostFxState& impl) {
+    destroy_size_dependent_resources(device, impl);
+
+    safe_destroy_tex(device, impl.froxel_scatter);
+    safe_destroy_tex(device, impl.froxel_integrated);
+    safe_destroy_tex(device, impl.fallback_depth);
+    safe_destroy_tex(device, impl.fallback_velocity);
+    safe_destroy_tex(device, impl.fallback_shadow_array);
+    safe_destroy_tex(device, impl.fallback_black_hdr);
+
+    if (impl.ubo_ring.is_valid()) {
+        device.destroy_buffer(impl.ubo_ring);
+        impl.ubo_ring = {};
+    }
+    if (impl.linear_clamp_sampler.is_valid()) {
+        device.destroy_sampler(impl.linear_clamp_sampler);
+        impl.linear_clamp_sampler = {};
+    }
+
+    safe_destroy_pipe(device, impl.sky_pipe);
+    safe_destroy_shader(device, impl.sky_cs);
+    safe_destroy_pipe(device, impl.fog_inject_pipe);
+    safe_destroy_shader(device, impl.fog_inject_cs);
+    safe_destroy_pipe(device, impl.fog_integrate_pipe);
+    safe_destroy_shader(device, impl.fog_integrate_cs);
+    safe_destroy_pipe(device, impl.fog_apply_pipe);
+    safe_destroy_shader(device, impl.fog_apply_cs);
+    safe_destroy_pipe(device, impl.taa_pipe);
+    safe_destroy_shader(device, impl.taa_cs);
+    safe_destroy_pipe(device, impl.bloom_prefilter_pipe);
+    safe_destroy_shader(device, impl.bloom_prefilter_cs);
+    safe_destroy_pipe(device, impl.bloom_downsample_pipe);
+    safe_destroy_shader(device, impl.bloom_downsample_cs);
+    safe_destroy_pipe(device, impl.bloom_upsample_pipe);
+    safe_destroy_shader(device, impl.bloom_upsample_cs);
+    safe_destroy_pipe(device, impl.tonemap_pipe);
+    safe_destroy_shader(device, impl.tonemap_cs);
+
+    impl.initialized = false;
+    impl.width = 0;
+    impl.height = 0;
+    impl.ubo_slot = 0;
+}
+
+} // namespace yr::render::postfx_detail
