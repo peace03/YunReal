@@ -464,8 +464,9 @@ TEST_CASE("Editor: InputText receives injected Hangul, ASCII and astral text", "
         io.AddInputCharacter(static_cast<unsigned int>(cp));
     }
     frame();
-    // ImWchar is 16-bit in this build: the astral emoji degrades to U+FFFD, the rest is exact.
-    CHECK(std::string(buf) == "드론 abc\xEF\xBF\xBD");
+    // IMGUI_USE_WCHAR32 is on: the astral emoji (U+1F600) is kept as 4-byte UTF-8, not U+FFFD.
+    CHECK(sizeof(ImWchar) == 4);
+    CHECK(std::string(buf) == "드론 abc😀");
     ImGui::DestroyContext(ctx);
 }
 
