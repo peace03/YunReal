@@ -53,6 +53,11 @@ struct PbrCameraData {
     u32 width = 1280;
     u32 height = 720;
     std::array<f32, 2> jitter{0.0f, 0.0f};
+    /// GTAO world-space horizon search radius (meters) and AO exponent (0 disables AO darkening).
+    f32 gtao_radius = 1.2f;
+    f32 gtao_intensity = 1.0f;
+    /// Monotonic frame counter: rotates GTAO/PCSS/contact-shadow noise per frame so TAA converges it.
+    u32 frame_index = 0;
 };
 
 struct PbrLightData {
@@ -73,6 +78,8 @@ struct PbrMaterialData {
     rhi::TextureHandle emissive_tex{};
     /// > 0: alpha-tested (glTF MASK); fragments with albedo alpha below it are discarded.
     f32 alpha_cutoff = 0.0f;
+    /// glTF normalTexture.scale: multiplies the tangent-space normal's XY.
+    f32 normal_scale = 1.0f;
 
     [[nodiscard]] bool operator==(const PbrMaterialData&) const noexcept = default;
 };
@@ -144,7 +151,7 @@ struct CsmCascadeData {
 
 struct PbrPipelineDesc {
     u32 shadow_map_resolution = 2048;
-    u32 ibl_env_size = 128;
+    u32 ibl_env_size = 512;
     bool enable_gtao = true;
     bool enable_csm = true;
 };

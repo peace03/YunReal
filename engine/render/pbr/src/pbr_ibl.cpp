@@ -71,7 +71,7 @@ Result<IblResources> PbrPipeline::bake_ibl(rhi::IRhiDevice& device,
         if (!img) {
             return std::unexpected(img.error());
         }
-        const asset::HdrImage equirect = downsample_equirect(std::move(*img), 1024u);
+        const asset::HdrImage equirect = downsample_equirect(std::move(*img), 2048u);
         auto tex = device.create_texture({
             .width = equirect.width,
             .height = equirect.height,
@@ -96,12 +96,13 @@ Result<IblResources> PbrPipeline::bake_ibl(rhi::IRhiDevice& device,
     }
     impl_->hdri_equirect_tex = equirect_tex;
 
-    // ponytail: a custom HDRI's env cubemap is also the visible skybox, so it gets at least 256px
+    // ponytail: a custom HDRI's env cubemap is also the visible skybox, so it gets at least 512px
     // faces; it is still a resampled cubemap, sample the equirect directly if that is too soft.
     const u32 base_size = std::clamp(impl_->desc.ibl_env_size, 32u, 1024u);
-    const u32 env_size = custom_hdri ? (std::max)(base_size, 256u) : base_size;
+    const u32 env_size = custom_hdri ? (std::max)(base_size, 512u) : base_size;
     const u32 irradiance_size = 32u;
-    const u32 prefilter_size = std::clamp(base_size, 32u, 256u);
+    // Mirror-like reflections read mip 0 directly: never bake it below 256px, whatever the env size.
+    const u32 prefilter_size = std::clamp(env_size, 256u, 512u);
     const u32 prefilter_mips = std::clamp(pbr_detail::compute_mip_levels(prefilter_size), 1u, 6u);
     const u32 brdf_size = 128u;
 

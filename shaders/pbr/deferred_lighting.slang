@@ -14,6 +14,7 @@ struct PointLightGpu {
 cbuffer DeferredConstants {
     float4x4 inv_view_proj;
     float4x4 view;
+    float4x4 view_proj;
     float4 camera_pos_near;       // xyz: camera world pos, w: near_plane
     float4 sun_dir_far;           // xyz: unit vector TOWARD sun, w: far_plane
     float4 sun_radiance_shadows;  // rgb: sun radiance, w: cast_shadows (0 or 1)
@@ -23,8 +24,8 @@ cbuffer DeferredConstants {
     uint cascade_count;
     uint flags;                   // bit0: enable_csm, bit1: enable_gtao, bit2: has_ibl, bit3: custom HDRI skybox
     float prefilter_max_mip;
-    float shadow_texel_size;
-    float pad0;
+    float shadow_texel_size;      // 1 / shadow map resolution (uv units)
+    uint frame_index;
     float pad1;
     float pad2;
 };
@@ -77,31 +78,39 @@ float linear_view_depth(float d) {
     return n * f / max(f - d * (f - n), 1e-6f);
 }
 
-// GTAO may run at a lower resolution. Plain bilinear upsampling bleeds AO across depth edges
-// (dark halos around silhouettes), so weight the 4 nearest AO texels by bilinear weight times
-// depth similarity to this pixel. At equal resolution this reduces to the texel itself.
-float sample_gtao_bilateral(float2 uv, float center_depth) {
+float interleaved_gradient_noise(float2 pixel_pos) {
+    float2 p = pixel_pos + 5.588238f * float(frame_index & 63u); // temporal offset for TAA
+    return frac(52.9829189f * frac(dot(p, float2(0.06711056f, 0.00583715f))));
+}
+
+// GTAO runs at half resolution. Plain bilinear upsampling bleeds AO across depth edges (dark
+// halos around silhouettes) and keeps its noise, so this is a 3x3 bilateral around the nearest AO
+// texel: a small spatial kernel times depth similarity times normal similarity.
+float sample_gtao_bilateral(float2 uv, float center_depth, float3 center_n) {
     uint ao_w;
     uint ao_h;
     g_gtao_tex.GetDimensions(ao_w, ao_h);
     float2 ao_size = float2(float(ao_w), float(ao_h));
-    float2 pos = uv * ao_size - 0.5f;
-    float2 base = floor(pos);
-    float2 f = pos - base;
+    float2 center = floor(uv * ao_size);
     float center_z = linear_view_depth(center_depth);
+    float depth_tol = max(0.05f * center_z, 1e-4f);
 
     float sum = 0.0f;
     float weight_sum = 0.0f;
-    for (uint i = 0; i < 4u; ++i) {
-        float2 o = float2(float(i & 1u), float(i >> 1u));
-        float2 tc = (clamp(base + o, float2(0.0f, 0.0f), ao_size - 1.0f) + 0.5f) / ao_size;
-        float ao = g_gtao_tex.SampleLevel(g_point_clamp_sampler, tc, 0.0f).r;
-        float z = linear_view_depth(g_depth_tex.SampleLevel(g_point_clamp_sampler, tc, 0.0f));
-        float bilinear = (o.x > 0.5f ? f.x : 1.0f - f.x) * (o.y > 0.5f ? f.y : 1.0f - f.y);
-        float similarity = saturate(1.0f - abs(z - center_z) / max(0.05f * center_z, 1e-4f));
-        float w = bilinear * (similarity + 1e-3f);
-        sum += ao * w;
-        weight_sum += w;
+    for (int y = -1; y <= 1; ++y) {
+        for (int x = -1; x <= 1; ++x) {
+            float2 texel = clamp(center + float2(float(x), float(y)), float2(0.0f, 0.0f), ao_size - 1.0f);
+            float2 tc = (texel + 0.5f) / ao_size;
+            float ao = g_gtao_tex.SampleLevel(g_point_clamp_sampler, tc, 0.0f).r;
+            float z = linear_view_depth(g_depth_tex.SampleLevel(g_point_clamp_sampler, tc, 0.0f));
+            float3 n = g_normal_tex.SampleLevel(g_point_clamp_sampler, tc, 0.0f).xyz;
+            float spatial = (x == 0 && y == 0) ? 1.0f : ((x == 0 || y == 0) ? 0.6f : 0.35f);
+            float depth_w = saturate(1.0f - abs(z - center_z) / depth_tol);
+            float normal_w = pow(saturate(dot(n, center_n)), 8.0f);
+            float w = spatial * (depth_w * normal_w + 1e-3f);
+            sum += ao * w;
+            weight_sum += w;
+        }
     }
     return weight_sum > 0.0f ? sum / weight_sum : 1.0f;
 }
@@ -117,48 +126,129 @@ float3 reconstruct_world_pos(float2 uv, float depth) {
     return world_h.xyz / max(abs(world_h.w), 1e-6f);
 }
 
-float evaluate_csm_shadow(float3 world_pos, float3 N, float3 L_sun, float view_depth) {
+// ponytail: sun angular size and PCSS caps are fixed tuning knobs; expose them if art needs them.
+static const float kSunTanHalfAngle = 0.0125f; // ~0.7 deg: a touch softer than the real sun
+static const float kMaxPenumbraTexels = 16.0f;
+static const uint kPcssTaps = 16u;
+
+float2 vogel_disk(uint i, uint count, float rotation) {
+    float r = sqrt((float(i) + 0.5f) / float(count));
+    float theta = float(i) * 2.39996323f + rotation;
+    return r * float2(cos(theta), sin(theta));
+}
+
+// PCSS on one cascade: blocker search -> penumbra from the average blocker distance -> rotated
+// Vogel-disk PCF. Penumbrae are sized in world units, so they stay consistent across cascades.
+float sample_cascade_pcss(uint c, float3 world_pos, float3 N, float NdotL, float rotation) {
+    float uv_per_world = max(0.5f * length(light_view_proj[c][0].xyz), 1e-6f);
+    float ndc_per_world = max(length(light_view_proj[c][2].xyz), 1e-6f);
+    float texel_world = shadow_texel_size / uv_per_world;
+
+    // Normal offset of 1-3 shadow texels (more at grazing angles) kills acne without peter-panning.
+    float sin_l = sqrt(saturate(1.0f - NdotL * NdotL));
+    float3 biased_pos = world_pos + N * (texel_world * (1.0f + 2.0f * sin_l));
+
+    float4 shadow_clip = mul(light_view_proj[c], float4(biased_pos, 1.0f));
+    float3 shadow_ndc = shadow_clip.xyz / max(abs(shadow_clip.w), 1e-6f);
+    float2 shadow_uv = float2(shadow_ndc.x * 0.5f + 0.5f, 0.5f - shadow_ndc.y * 0.5f);
+    float z = shadow_ndc.z;
+    if (any(shadow_uv <= 0.001f) || any(shadow_uv >= 0.999f) || z <= 0.0f || z >= 1.0f) {
+        return 1.0f;
+    }
+
+    float tan_l = min(sin_l / max(NdotL, 0.05f), 2.0f);
+    float max_radius_uv = kMaxPenumbraTexels * shadow_texel_size;
+
+    // 1. Blocker search over the largest penumbra this cascade allows.
+    float search_bias = ndc_per_world * texel_world * (0.5f + 2.0f * tan_l);
+    float blocker_sum = 0.0f;
+    float blocker_count = 0.0f;
+    for (uint i = 0; i < kPcssTaps; ++i) {
+        float2 tap = shadow_uv + vogel_disk(i, kPcssTaps, rotation) * max_radius_uv;
+        float d = g_csm_shadow_array.SampleLevel(g_point_clamp_sampler, float3(tap, float(c)), 0.0f);
+        if (d < z - search_bias) {
+            blocker_sum += d;
+            blocker_count += 1.0f;
+        }
+    }
+    if (blocker_count < 0.5f) {
+        return 1.0f;
+    }
+
+    // 2. Penumbra width grows with receiver-blocker distance (directional light: parallel cone).
+    float blocker_dist_world = (z - blocker_sum / blocker_count) / ndc_per_world;
+    float radius_uv = clamp(blocker_dist_world * kSunTanHalfAngle * uv_per_world,
+                            shadow_texel_size, max_radius_uv);
+
+    // 3. Filter with hardware 2x2 comparison taps; the bias widens with the kernel on slopes.
+    float radius_texels = radius_uv / shadow_texel_size;
+    float bias = ndc_per_world * texel_world * (0.5f + tan_l * (0.5f + 0.25f * radius_texels));
+    float cmp_z = saturate(z - bias);
+    float lit = 0.0f;
+    for (uint i = 0; i < kPcssTaps; ++i) {
+        float2 tap = shadow_uv + vogel_disk(i, kPcssTaps, rotation) * radius_uv;
+        lit += g_csm_shadow_array.SampleCmpLevelZero(g_shadow_cmp_sampler, float3(tap, float(c)), cmp_z);
+    }
+    return lit / float(kPcssTaps);
+}
+
+float evaluate_csm_shadow(float3 world_pos, float3 N, float3 L_sun, float view_depth, float rotation) {
     if ((flags & 1u) == 0u || sun_radiance_shadows.w < 0.5f || cascade_count == 0u) {
         return 1.0f;
     }
 
     uint c = cascade_count - 1u;
-    if (view_depth <= csm_split_depths.x) {
-        c = 0u;
-    } else if (cascade_count > 1u && view_depth <= csm_split_depths.y) {
-        c = 1u;
-    } else if (cascade_count > 2u && view_depth <= csm_split_depths.z) {
-        c = 2u;
+    for (uint i = 0; i + 1u < cascade_count; ++i) {
+        if (view_depth <= csm_split_depths[i]) {
+            c = i;
+            break;
+        }
     }
 
     float NdotL = max(dot(N, L_sun), 0.0f);
-    float normal_offset = shadow_texel_size * (12.0f + 18.0f * (1.0f - NdotL));
-    float3 biased_pos = world_pos + N * normal_offset;
+    float shadow = sample_cascade_pcss(c, world_pos, N, NdotL, rotation);
 
-    float4 shadow_clip = mul(light_view_proj[c], float4(biased_pos, 1.0f));
-    float3 shadow_ndc = shadow_clip.xyz / max(abs(shadow_clip.w), 1e-6f);
-    float2 shadow_uv = float2(shadow_ndc.x * 0.5f + 0.5f, 0.5f - shadow_ndc.y * 0.5f);
-    float compare_depth = shadow_ndc.z;
-
-    if (shadow_uv.x <= 0.001f || shadow_uv.x >= 0.999f ||
-        shadow_uv.y <= 0.001f || shadow_uv.y >= 0.999f ||
-        compare_depth <= 0.0f || compare_depth >= 1.0f) {
-        return 1.0f;
-    }
-
-    float depth_bias = max(0.0005f, 0.002f * (1.0f - NdotL));
-    float cmp_z = saturate(compare_depth - depth_bias);
-
-    // 3x3 PCF with hardware comparison sampler
-    float shadow_sum = 0.0f;
-    for (int y = -1; y <= 1; ++y) {
-        for (int x = -1; x <= 1; ++x) {
-            float2 offset_uv = shadow_uv + float2(float(x), float(y)) * shadow_texel_size;
-            shadow_sum += g_csm_shadow_array.SampleCmpLevelZero(
-                g_shadow_cmp_sampler, float3(offset_uv, float(c)), cmp_z);
+    // Cross-fade into the next cascade over the last 10% of this one so the seam does not pop.
+    if (c + 1u < cascade_count) {
+        float split_far = csm_split_depths[c];
+        float split_near = (c == 0u) ? camera_pos_near.w : csm_split_depths[c - 1u];
+        float blend_start = split_far - 0.1f * (split_far - split_near);
+        float t = saturate((view_depth - blend_start) / max(split_far - blend_start, 1e-4f));
+        if (t > 0.0f) {
+            shadow = lerp(shadow, sample_cascade_pcss(c + 1u, world_pos, N, NdotL, rotation), t);
         }
     }
-    return shadow_sum / 9.0f;
+    return shadow;
+}
+
+// Screen-space contact shadows: a short depth-buffer march toward the sun catches the small-scale
+// contact that shadow-map texels and bias miss (feet, crevices, props on tables).
+float evaluate_contact_shadow(float3 world_pos, float3 N, float3 L_sun, float view_depth, float jitter) {
+    static const uint kSteps = 8u;
+    float ray_len = clamp(0.03f * view_depth, 0.05f, 0.5f);
+    float3 origin = world_pos + N * (0.002f * view_depth);
+    for (uint i = 0; i < kSteps; ++i) {
+        float t = (float(i) + jitter) / float(kSteps) * ray_len;
+        float4 clip = mul(view_proj, float4(origin + L_sun * t, 1.0f));
+        if (clip.w <= 1e-4f) {
+            return 1.0f;
+        }
+        float2 ndc = clip.xy / clip.w;
+        float2 suv = float2(ndc.x * 0.5f + 0.5f, 0.5f - ndc.y * 0.5f);
+        if (any(suv <= 0.0f) || any(suv >= 1.0f)) {
+            return 1.0f;
+        }
+        float scene_d = g_depth_tex.SampleLevel(g_point_clamp_sampler, suv, 0.0f);
+        if (scene_d >= 0.9999f) {
+            continue;
+        }
+        // Thin-occluder test: the ray must sit just behind the surface, not far behind a wall.
+        float dz = clip.w - linear_view_depth(scene_d);
+        if (dz > 0.002f * clip.w + 0.004f && dz < 0.08f + 0.01f * clip.w) {
+            return 0.0f;
+        }
+    }
+    return 1.0f;
 }
 
 [shader("vertex")]
@@ -204,10 +294,28 @@ float4 fs_main(FullscreenOutput input) : SV_Target0 {
     float3 view_pos = mul(view, float4(world_pos, 1.0f)).xyz;
     float view_depth = max(-view_pos.z, camera_pos_near.w);
 
-    // 1. Direct sun lighting with 4-cascade CSM PCF shadows
-    float shadow = evaluate_csm_shadow(world_pos, N, L_sun, view_depth);
-    float3 Lo = evaluate_pbr_direct(
-        N, V, L_sun, sun_radiance_shadows.rgb, albedo, metallic, roughness) * shadow;
+    float NdotV = max(dot(N, V), 0.0f);
+    float3 F0 = lerp(float3(0.04f, 0.04f, 0.04f), albedo, metallic);
+    bool has_ibl = (flags & 4u) != 0u;
+
+    // Split-sum DFG terms. Ess = dfg.x + dfg.y is the single-scatter GGX albedo; the missing
+    // 1 - Ess is the energy rough surfaces lose without multiple scattering.
+    float2 dfg = has_ibl ? g_brdf_lut.SampleLevel(g_linear_clamp_sampler, float2(NdotV, roughness), 0.0f)
+                         : float2(1.0f, 0.0f);
+    float Ess = clamp(dfg.x + dfg.y, 0.05f, 1.0f);
+    float3 energy_comp = 1.0f + F0 * (1.0f / Ess - 1.0f); // Turquin 2019
+
+    // 1. Direct sun lighting: CSM PCSS soft shadows + screen-space contact shadows
+    float noise = interleaved_gradient_noise(input.position.xy);
+    float shadow = 1.0f;
+    if (dot(N, L_sun) > 0.0f) {
+        shadow = evaluate_csm_shadow(world_pos, N, L_sun, view_depth, noise * 2.0f * PI);
+        if (sun_radiance_shadows.w >= 0.5f && shadow > 0.0f) {
+            shadow *= evaluate_contact_shadow(world_pos, N, L_sun, view_depth, noise);
+        }
+    }
+    float3 Lo = evaluate_pbr_direct_ms(
+        N, V, L_sun, sun_radiance_shadows.rgb, albedo, metallic, roughness, energy_comp) * shadow;
 
     // 2. Direct point lights
     for (uint i = 0; i < point_light_count; ++i) {
@@ -223,38 +331,37 @@ float4 fs_main(FullscreenOutput input) : SV_Target0 {
             float window = saturate(1.0f - ratio2 * ratio2);
             float atten = (window * window) / (dist_sq + 1.0f);
             float3 radiance = pl.color_intensity.rgb * pl.color_intensity.w * atten;
-            Lo += evaluate_pbr_direct(N, V, L, radiance, albedo, metallic, roughness);
+            Lo += evaluate_pbr_direct_ms(N, V, L, radiance, albedo, metallic, roughness, energy_comp);
         }
     }
 
-    // 3. Ambient occlusion (GTAO)
+    // 3. Ambient occlusion (GTAO, bilateral upsample): multi-bounce diffuse AO, Lagarde specular AO
     float ao = 1.0f;
     if ((flags & 2u) != 0u) {
-        ao = clamp(sample_gtao_bilateral(uv, depth), 0.0f, 1.0f);
+        ao = clamp(sample_gtao_bilateral(uv, depth, N), 0.0f, 1.0f);
     }
+    float3 diffuse_ao = multi_bounce_ao(ao, albedo);
+    float specular_ao = compute_specular_occlusion(NdotV, ao, roughness);
 
-    // 4. Image-Based Lighting (Split-Sum Diffuse + Specular)
-    float NdotV = max(dot(N, V), 0.0f);
-    float3 F0 = lerp(float3(0.04f, 0.04f, 0.04f), albedo, metallic);
-    float3 F_ibl = fresnel_schlick_roughness(NdotV, F0, roughness);
-    float3 kD_ibl = (float3(1.0f, 1.0f, 1.0f) - F_ibl) * (1.0f - metallic);
+    // 4. Image-based lighting: split-sum with Fdez-Aguera 2019 multiple-scattering compensation.
+    float3 F_r = fresnel_schlick_roughness(NdotV, F0, roughness);
+    float3 FssEss = F_r * dfg.x + dfg.y;
+    float Ems = 1.0f - Ess;
+    float3 F_avg = F0 + (1.0f - F0) / 21.0f;
+    float3 FmsEms = Ems * FssEss * F_avg / (1.0f - F_avg * Ems);
+    float3 k_D = albedo * (1.0f - metallic) * saturate(1.0f - FssEss - FmsEms);
 
     float3 ambient = float3(0.0f, 0.0f, 0.0f);
-    if ((flags & 4u) != 0u) {
+    if (has_ibl) {
         float3 irradiance = g_irradiance_cubemap.SampleLevel(g_linear_clamp_sampler, N, 0.0f).rgb;
-        float3 diffuse_ibl = irradiance * albedo * kD_ibl;
-
         float3 R = reflect(-V, N);
         float mip = roughness * prefilter_max_mip;
         float3 prefiltered = g_prefilter_cubemap.SampleLevel(g_linear_clamp_sampler, R, mip).rgb;
-        float2 env_brdf = g_brdf_lut.SampleLevel(g_linear_clamp_sampler, float2(NdotV, roughness), 0.0f);
-        float3 specular_ibl = prefiltered * (F0 * env_brdf.x + env_brdf.y);
-
-        ambient = (diffuse_ibl + specular_ibl) * ao * 0.45f;
+        ambient = (FmsEms + k_D) * irradiance * diffuse_ao + FssEss * prefiltered * specular_ao;
     } else {
         float hemi = N.y * 0.5f + 0.5f;
         float3 hemi_sky = lerp(float3(0.04f, 0.04f, 0.05f), float3(0.18f, 0.24f, 0.32f), hemi);
-        ambient = (kD_ibl * albedo * hemi_sky + F_ibl * hemi_sky * (1.0f - 0.5f * roughness)) * ao;
+        ambient = k_D * hemi_sky * diffuse_ao + F_r * hemi_sky * (1.0f - 0.5f * roughness) * specular_ao;
     }
 
     float3 emissive = albedo * emissive_strength;

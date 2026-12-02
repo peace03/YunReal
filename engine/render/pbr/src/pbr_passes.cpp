@@ -21,7 +21,9 @@ Result<void> PbrPipeline::render_shadow_cascades(rhi::IRhiDevice& device,
                           "PbrPipeline must be initialized before render_shadow_cascades.");
     }
 
-    const u32 shadow_res = impl_->desc.shadow_map_resolution;
+    // The RDG may hand in a shadow array sized by the .yun.rdg.json, not by desc: snap to its texels.
+    const u32 rdg_res = out_csm.shadow_array_tex.is_valid() ? device.texture_extent(out_csm.shadow_array_tex).x : 0u;
+    const u32 shadow_res = rdg_res != 0u ? rdg_res : impl_->desc.shadow_map_resolution;
     pbr_detail::compute_csm_cascades(camera, lights, shadow_res, out_csm);
 
     if (!out_csm.shadow_array_tex.is_valid()) {
@@ -190,7 +192,7 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
             .pbr_factors = {
                 draw.material.metallic_factor,
                 draw.material.roughness_factor,
-                has_normal ? 1.0f : 0.0f,
+                has_normal ? draw.material.normal_scale : 0.0f,
                 has_emissive ? 1.0f : 0.0f,
             },
             .emissive_factor = {
@@ -253,8 +255,9 @@ Result<void> PbrPipeline::render_gtao(rhi::IRhiDevice& device,
         .height = height,
         .near_plane = (std::max)(camera.near_plane, 0.01f),
         .far_plane = (std::max)(camera.far_plane, camera.near_plane + 1.0f),
-        .radius = 1.2f,
-        .intensity = impl_->desc.enable_gtao ? 1.0f : 0.0f,
+        .radius = (std::max)(camera.gtao_radius, 0.05f),
+        .intensity = impl_->desc.enable_gtao ? (std::max)(camera.gtao_intensity, 0.0f) : 0.0f,
+        .frame_index = camera.frame_index,
     };
 
     auto slice_res = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(gtao_const));
@@ -341,6 +344,7 @@ Result<void> PbrPipeline::render_deferred_lighting(rhi::IRhiDevice& device,
     pbr_detail::DeferredConstantsGpu def_const{};
     def_const.inv_view_proj = camera.inv_view_proj;
     def_const.view = camera.view;
+    def_const.view_proj = camera.view_proj;
     def_const.camera_pos_near = {camera.position[0], camera.position[1], camera.position[2], camera.near_plane};
     def_const.sun_dir_far = {l_to_sun.x, l_to_sun.y, l_to_sun.z, camera.far_plane};
     def_const.sun_radiance_shadows = {
@@ -355,7 +359,10 @@ Result<void> PbrPipeline::render_deferred_lighting(rhi::IRhiDevice& device,
     def_const.cascade_count = (std::min)(csm.cascade_count, CsmCascadeData::kMaxCascades);
     def_const.flags = flags;
     def_const.prefilter_max_mip = static_cast<f32>((std::max)(impl_->prefilter_mip_levels, 1u) - 1u);
-    def_const.shadow_texel_size = 1.0f / static_cast<f32>((std::max)(impl_->desc.shadow_map_resolution, 64u));
+    const u32 csm_res = has_csm ? device.texture_extent(csm.shadow_array_tex).x : 0u;
+    const u32 shadow_res = csm_res != 0u ? csm_res : impl_->desc.shadow_map_resolution;
+    def_const.shadow_texel_size = 1.0f / static_cast<f32>((std::max)(shadow_res, 64u));
+    def_const.frame_index = camera.frame_index;
 
     auto ubo_slice = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(def_const));
     if (!ubo_slice) {

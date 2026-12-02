@@ -91,8 +91,12 @@ struct alignas(16) GtaoConstantsGpu {
     f32 far_plane = 1000.0f;
     f32 radius = 1.0f;
     f32 intensity = 1.0f;
+    u32 frame_index = 0;
+    u32 pad0 = 0;
+    u32 pad1 = 0;
+    u32 pad2 = 0;
 };
-static_assert(sizeof(GtaoConstantsGpu) == 224);
+static_assert(sizeof(GtaoConstantsGpu) == 240);
 
 struct alignas(16) PointLightGpu {
     std::array<f32, 4> position_radius{0.0f, 0.0f, 0.0f, 1.0f};
@@ -103,6 +107,7 @@ static_assert(sizeof(PointLightGpu) == 32);
 struct alignas(16) DeferredConstantsGpu {
     std::array<f32, 16> inv_view_proj{};
     std::array<f32, 16> view{};
+    std::array<f32, 16> view_proj{};
     std::array<f32, 4> camera_pos_near{0.0f, 0.0f, 0.0f, 0.1f};
     std::array<f32, 4> sun_dir_far{0.0f, 1.0f, 0.0f, 1000.0f};
     std::array<f32, 4> sun_radiance_shadows{1.0f, 1.0f, 1.0f, 1.0f};
@@ -113,11 +118,11 @@ struct alignas(16) DeferredConstantsGpu {
     u32 flags = 0;
     f32 prefilter_max_mip = 4.0f;
     f32 shadow_texel_size = 1.0f / 2048.0f;
-    f32 pad0 = 0.0f;
+    u32 frame_index = 0;
     f32 pad1 = 0.0f;
     f32 pad2 = 0.0f;
 };
-static_assert(sizeof(DeferredConstantsGpu) == 480);
+static_assert(sizeof(DeferredConstantsGpu) == 544);
 
 struct BufferSlice {
     rhi::BufferHandle buffer{};
