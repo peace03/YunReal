@@ -251,6 +251,8 @@ public:
         injected_keys_.clear();
         out.mouse_samples = std::move(injected_mouse_);
         injected_mouse_.clear();
+        out.text = std::move(injected_text_);
+        injected_text_.clear();
         out.mouse_active =
             injected_mouse_ticks_ != 0 && SDL_GetTicks() - injected_mouse_ticks_ < 1500u;
     }
@@ -266,6 +268,14 @@ public:
         SDL_SetWindowsMessageHook(
             [](void* userdata, MSG* msg) -> bool {
                 auto* self = static_cast<Sdl3Window*>(userdata);
+                if (msg->message == kInjectedTextMessage) {
+                    const auto cp = static_cast<char32_t>(msg->wParam);
+                    // Reject NUL, surrogates and out-of-range values from a misbehaving sender.
+                    if (cp != 0 && cp <= 0x10FFFFu && (cp < 0xD800u || cp > 0xDFFFu)) {
+                        self->injected_text_.push_back(cp);
+                    }
+                    return false;
+                }
                 if (msg->message != kInjectedMouseMessage && msg->message != kInjectedKeyMessage) {
                     return true; // not ours: let SDL process it
                 }
@@ -322,6 +332,7 @@ private:
     bool should_close_ = false;
     std::vector<InjectedKey> injected_keys_;
     std::vector<InjectedMouseSample> injected_mouse_;
+    std::u32string injected_text_;
     u64 injected_mouse_ticks_ = 0;
 };
 
