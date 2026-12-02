@@ -376,6 +376,10 @@ int handle_project(std::span<std::string_view> args) {
         return fail("project already exists (refusing to overwrite): " + to_utf8(manifest_path));
     }
 
+    if (fs::is_directory(dir, ec) && !fs::is_empty(dir, ec)) {
+        return fail("target directory is not empty: " + to_utf8(dir));
+    }
+
     std::string name = name_arg;
     if (name_arg.empty()) {
         for (const char c : dir.filename().string()) {

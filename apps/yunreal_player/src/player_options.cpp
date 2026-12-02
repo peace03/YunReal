@@ -1,5 +1,7 @@
 #include "player_options.hpp"
 
+#include "yunreal/core/vfs.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cerrno>
@@ -373,7 +375,14 @@ Result<PlayerOptions> parse_player_options(int argc, char** argv) {
             opts.engine_root = path_to_utf8(root.lexically_normal());
         }
         if (!scene_set) {
-            opts.scene_path = path_to_utf8((project_dir / path_from_utf8(manifest->default_scene)).lexically_normal());
+            const std::array<std::filesystem::path, 1> roots{project_dir};
+            auto scene = validate_path_within_roots(path_from_utf8(manifest->default_scene), roots, project_dir);
+            if (!scene) {
+                return make_error(ErrorCode::InvalidArgument,
+                                  "Project default_scene must be an existing file inside the project directory: " +
+                                      manifest->default_scene + " (" + scene.error().message + ")");
+            }
+            opts.scene_path = path_to_utf8(*scene);
         }
         if (!width_set) opts.width = std::clamp<u32>(manifest->width, 16u, 16384u);
         if (!height_set) opts.height = std::clamp<u32>(manifest->height, 16u, 16384u);

@@ -143,6 +143,29 @@ TEST_CASE("External project: cli project new + player --project headless",
     const auto bad = run(cli, L"project new \"" + (tmp.dir / "Bad").wstring() + L"\" --name \"a/b\"");
     CHECK(bad.exit_code == 1u);
 
+    // Non-empty existing directory without a manifest must not be written into.
+    const fs::path busy = tmp.dir / "Busy";
+    fs::create_directories(busy);
+    { std::ofstream(busy / "AGENTS.md") << "keep"; }
+    const auto busy_res = run(cli, L"project new \"" + busy.wstring() + L"\" --name Busy");
+    CHECK(busy_res.exit_code == 1u);
+    CHECK(slurp(busy / "AGENTS.md") == "keep");
+    CHECK_FALSE(fs::exists(busy / "yunreal.project.json"));
+
+    // default_scene escaping the project directory is rejected.
+    { std::ofstream(tmp.dir / "outside.yun.scene.json") << "{}"; }
+    const fs::path esc = tmp.dir / "Esc";
+    REQUIRE(run(cli, L"project new \"" + esc.wstring() + L"\" --name Esc").exit_code == 0u);
+    {
+        std::string m = slurp(esc / "yunreal.project.json");
+        const std::string from = "scenes/main.yun.scene.json";
+        m.replace(m.find(from), from.size(), "../outside.yun.scene.json");
+        std::ofstream(esc / "yunreal.project.json", std::ios::binary) << m;
+    }
+    const auto esc_res = run(player, L"--project \"" + esc.wstring() + L"\" --headless --frames 1");
+    CHECK(esc_res.exit_code == 1u);
+    CHECK(esc_res.err.find("inside the project directory") != std::string::npos);
+
     const auto played = run(player, L"--project " + proj_arg + L" --headless --frames 5 --width 256 --height 144");
     INFO("player stdout: " << played.out << " stderr: " << played.err);
     REQUIRE(played.exit_code == 0u);
