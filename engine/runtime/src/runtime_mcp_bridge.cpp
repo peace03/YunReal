@@ -164,6 +164,8 @@ void EngineRuntime::Impl::bind_mcp_tools(EngineRuntime& runtime) {
         }
     };
 
+    hooks.allowed_path_roots = config.allowed_path_roots;
+
     ai_bridge::register_default_tools(*mcp_registry, world, std::move(hooks));
 }
 

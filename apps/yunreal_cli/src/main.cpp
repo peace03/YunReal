@@ -75,7 +75,8 @@ void print_usage() {
               << "                                                        Compare two images with SSIM/PSNR\n"
               << "  render    --scene <path> --out <dir> [--width 640] [--height 360] [--aov lit]\n"
               << "                                                        Headless AOV capture / render\n"
-              << "  mcp                                                   Start JSON-RPC 2.0 MCP server loop\n"
+              << "  mcp       [--allowed-root <path>]...                  Start JSON-RPC 2.0 MCP server loop\n"
+              << "                                                        (repeatable; restricts tool paths)\n"
               << "  --help, -h                                            Show this help message\n";
 }
 
@@ -313,9 +314,21 @@ int handle_render(std::span<std::string_view> args) {
     return report.validation_errors == 0 ? 0 : 2;
 }
 
-int handle_mcp() {
+int handle_mcp(std::span<std::string_view> args) {
     yr::ecs::World world;
     yr::ai_bridge::McpEngineHooks hooks;
+    for (size_t i = 0; i < args.size(); ++i) {
+        if (args[i] != "--allowed-root") {
+            std::cerr << "Error: unknown argument for mcp: " << args[i] << '\n';
+            return 1;
+        }
+        if (i + 1 >= args.size() || args[i + 1].empty()) {
+            std::cerr << "Error: --allowed-root requires a value.\n";
+            return 1;
+        }
+        // argv is in the ANSI code page on Windows, so use the narrow path constructor.
+        hooks.allowed_path_roots.emplace_back(args[++i]);
+    }
     hooks.capture_aov = [](const yr::ai_bridge::AovCaptureRequest& req) {
         return yr::cli::render_scene_headless_aovs(req, nullptr);
     };
@@ -364,7 +377,7 @@ int main(int argc, char** argv) {
             return handle_render(sub_args);
         }
         if (subcommand == "mcp") {
-            return handle_mcp();
+            return handle_mcp(sub_args);
         }
 
         std::cerr << "Unknown subcommand: " << subcommand << "\n\n";

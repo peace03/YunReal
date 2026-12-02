@@ -4,6 +4,7 @@
 #include "yunreal/ai_bridge/mcp_server.hpp"
 #include "yunreal/ecs/world.hpp"
 
+#include <filesystem>
 #include <glaze/glaze.hpp>
 #include <limits>
 #include <sstream>
@@ -284,4 +285,84 @@ TEST_CASE("MCP JSON-RPC hardening and block SSIM regression tests",
         REQUIRE_FALSE(diff_res->passed);
         REQUIRE(diff_res->ssim < 0.99);
     }
+}
+
+TEST_CASE("MCP default tools enforce allowed_path_roots", "[ai_bridge][mcp][security]") {
+    namespace fs = std::filesystem;
+    const fs::path base = fs::temp_directory_path() / "yr_path_guard_mcp";
+    fs::remove_all(base);
+    fs::create_directories(base / "root");
+
+    std::vector<std::string> seen; // paths that reached a hook
+    const auto record = [&seen](std::string_view p) -> yr::Result<std::string> {
+        seen.emplace_back(p);
+        return std::string("{}");
+    };
+    yr::ai_bridge::McpEngineHooks hooks;
+    hooks.allowed_path_roots = {base / "root"};
+    hooks.load_scene = record;
+    hooks.recompile_shader = record;
+    hooks.reload_script = record;
+    hooks.capture_aov = [&seen](const yr::ai_bridge::AovCaptureRequest& req)
+        -> yr::Result<std::vector<std::string>> {
+        seen.push_back(req.output_dir);
+        return std::vector<std::string>{};
+    };
+    hooks.compare_golden = [&seen](std::string_view c, std::string_view g, yr::f64,
+                                   std::optional<yr::f64>)
+        -> yr::Result<yr::ai_bridge::ImageDiffResult> {
+        seen.emplace_back(c);
+        seen.emplace_back(g);
+        return yr::ai_bridge::ImageDiffResult{};
+    };
+
+    yr::ecs::World world;
+    auto registry = yr::ai_bridge::create_mcp_registry();
+    yr::ai_bridge::register_default_tools(*registry, world, std::move(hooks));
+    const auto call = [&](std::string_view tool, std::string_view params) {
+        return registry->invoke(tool, params);
+    };
+    const auto rejected = [&](std::string_view tool, std::string_view params) {
+        const auto res = call(tool, params);
+        return !res && res.error().message.find("allowed roots") != std::string::npos;
+    };
+
+    SECTION("outside paths never reach a hook") {
+        REQUIRE(rejected("scene.load", R"({"scene_path":"../x.json"})"));
+        REQUIRE(rejected("scene.patch", R"({"scene_path":"../x.json","patch":[]})"));
+        REQUIRE(rejected("scene.patch",
+                         R"({"scene_json":"{}","scene_path":"../x.json","patch":[]})"));
+        REQUIRE(rejected("render.capture_aov", R"({"output_dir":"../out"})"));
+        REQUIRE(rejected("render.capture_aov", R"({"scene_path":"../x.json","output_dir":"o"})"));
+        REQUIRE(rejected("render.compare_golden",
+                         R"({"candidate_path":"../a.png","golden_path":"b.png"})"));
+        REQUIRE(rejected("render.compare_golden",
+                         R"({"candidate_path":"a.png","golden_path":"../b.png"})"));
+        REQUIRE(rejected("shader.recompile", R"({"shader_path":"../s.slang"})"));
+        REQUIRE(rejected("script.reload", R"({"module_path":"../m.ts"})"));
+        REQUIRE(seen.empty());
+    }
+    SECTION("inside paths reach hooks as resolved absolute paths") {
+        REQUIRE(call("scene.load", R"({"scene_path":"x.json"})").has_value());
+        REQUIRE(call("render.capture_aov", R"({"output_dir":"out"})").has_value());
+        REQUIRE(call("render.compare_golden", R"({"candidate_path":"a.png","golden_path":"b.png"})")
+                    .has_value());
+        REQUIRE(call("shader.recompile", R"({"shader_path":"s.slang"})").has_value());
+        REQUIRE(call("script.reload", R"({"module_path":"m.ts"})").has_value());
+        REQUIRE(seen.size() == 6);
+        for (const auto& p : seen) {
+            REQUIRE(fs::path(p).is_absolute());
+        }
+        // scene.patch has no file hook: an inside path gets past the guard to the file lookup.
+        const auto patch = call("scene.patch", R"({"scene_path":"x.json","patch":[]})");
+        REQUIRE_FALSE(patch.has_value());
+        REQUIRE(patch.error().code == yr::ErrorCode::NotFound);
+    }
+    SECTION("\"all\" is passed through") {
+        REQUIRE(call("shader.recompile", R"({"shader_path":"all"})").has_value());
+        REQUIRE(call("script.reload", R"({"module_path":"all"})").has_value());
+        REQUIRE(call("script.reload", "{}").has_value());
+        REQUIRE(seen == std::vector<std::string>{"all", "all", "all"});
+    }
+    fs::remove_all(base);
 }

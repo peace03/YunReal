@@ -1,6 +1,7 @@
 #include "yunreal/ai_bridge/mcp_server.hpp"
 #include "yunreal/ai_bridge/image_diff.hpp"
 #include "yunreal/asset/shader_compiler.hpp"
+#include "yunreal/core/vfs.hpp"
 #include "yunreal/ecs/scene_codec.hpp"
 
 #include <cmath>
@@ -29,6 +30,21 @@ namespace mcp_tools_detail {
         return "\"\"";
     }
     return encoded;
+}
+
+// Rewrites `path` to the validated absolute path so the tool uses exactly what was checked.
+// No-op when no roots are configured.
+[[nodiscard]] Result<void> guard_path(const McpEngineHooks& hooks, std::string& path) {
+    if (hooks.allowed_path_roots.empty()) {
+        return {};
+    }
+    auto valid = validate_path_within_roots(path_from_utf8(path), hooks.allowed_path_roots);
+    if (!valid) {
+        return std::unexpected(valid.error());
+    }
+    const std::u8string u8 = valid->u8string();
+    path.assign(reinterpret_cast<const char*>(u8.data()), u8.size());
+    return {};
 }
 
 void notify_live_sync(const McpEngineHooks& hooks,
@@ -109,6 +125,9 @@ void register_default_tools(IMcpToolRegistry& registry,
             if (p.scene_path.empty()) {
                 return make_error(ErrorCode::InvalidArgument, "scene_path cannot be empty.");
             }
+            if (auto ok = guard_path(hooks, p.scene_path); !ok) {
+                return std::unexpected(ok.error());
+            }
             if (hooks.load_scene) {
                 auto res = hooks.load_scene(p.scene_path);
                 if (!res) {
@@ -164,6 +183,11 @@ void register_default_tools(IMcpToolRegistry& registry,
             if (p.patch.str.empty()) {
                 return make_error(ErrorCode::InvalidArgument,
                                   "scene.patch requires a RFC 6902 'patch' array.");
+            }
+            if (p.scene_path.has_value()) {
+                if (auto ok = guard_path(hooks, *p.scene_path); !ok) {
+                    return std::unexpected(ok.error());
+                }
             }
 
             if (!p.scene_json.has_value() && !p.scene_path.has_value()) {
@@ -232,6 +256,14 @@ void register_default_tools(IMcpToolRegistry& registry,
                 return make_error(ErrorCode::NotImplemented,
                                   "render.capture_aov hook is not bound.");
             }
+            // Empty values are left to the hook ("use active scene" / "output_dir required").
+            for (std::string* path : {&req.scene_path, &req.output_dir}) {
+                if (!path->empty()) {
+                    if (auto ok = guard_path(hooks, *path); !ok) {
+                        return std::unexpected(ok.error());
+                    }
+                }
+            }
             auto cap_res = hooks.capture_aov(req);
             if (!cap_res) {
                 return std::unexpected(cap_res.error());
@@ -298,6 +330,11 @@ void register_default_tools(IMcpToolRegistry& registry,
                 return make_error(ErrorCode::InvalidArgument,
                                   "flip_threshold must be a finite number in [0.0, 1.0].");
             }
+            for (std::string* path : {&p.candidate_path, &p.golden_path}) {
+                if (auto ok = guard_path(hooks, *path); !ok) {
+                    return std::unexpected(ok.error());
+                }
+            }
 
             Result<ImageDiffResult> diff_res =
                 hooks.compare_golden
@@ -335,6 +372,11 @@ void register_default_tools(IMcpToolRegistry& registry,
             }
             if (p.shader_path.empty()) {
                 return make_error(ErrorCode::InvalidArgument, "shader_path cannot be empty.");
+            }
+            if (p.shader_path != "all") {
+                if (auto ok = guard_path(hooks, p.shader_path); !ok) {
+                    return std::unexpected(ok.error());
+                }
             }
             if (hooks.recompile_shader) {
                 auto res = hooks.recompile_shader(p.shader_path);
@@ -379,6 +421,11 @@ void register_default_tools(IMcpToolRegistry& registry,
             }
             if (p.module_path.empty()) {
                 p.module_path = "all";
+            }
+            if (p.module_path != "all") {
+                if (auto ok = guard_path(hooks, p.module_path); !ok) {
+                    return std::unexpected(ok.error());
+                }
             }
             if (!hooks.reload_script) {
                 return make_error(ErrorCode::NotImplemented,

@@ -4,7 +4,10 @@
 #include "yunreal/core/vfs.hpp"
 #include "yunreal/ecs/scene_codec.hpp"
 
+#include <array>
+#include <cstdlib>
 #include <filesystem>
+#include <string>
 #include <glaze/glaze.hpp>
 
 TEST_CASE("Vfs mounts, relative paths, and I/O", "[core][vfs]") {
@@ -347,4 +350,66 @@ TEST_CASE("Scene JSON loader accepts a UTF-8 BOM", "[ecs][scene][regression]") {
     auto doc = yr::ecs::load_scene_json(world, bom_scene);
     REQUIRE(doc.has_value());
     CHECK(world.raw().lookup("bom_entity").is_valid());
+}
+
+TEST_CASE("validate_path_within_roots confines paths to allowed roots", "[core][vfs][security]") {
+    namespace fs = std::filesystem;
+    const fs::path base = fs::temp_directory_path() / "yr_path_guard_core";
+    fs::remove_all(base);
+    const fs::path root = base / "root";
+    const fs::path other = base / "root_sibling"; // shares a name prefix with root
+    fs::create_directories(root / "sub");
+    fs::create_directories(other);
+    const std::array<fs::path, 1> roots{root};
+    const auto check = [&](const fs::path& p) { return yr::validate_path_within_roots(p, roots); };
+
+    SECTION("inside the root, existing or not") {
+        REQUIRE(check(root).has_value());
+        REQUIRE(check(root / "sub").has_value());
+        auto missing = check("sub/new/file.png");
+        REQUIRE(missing.has_value());
+        REQUIRE(*missing == fs::canonical(root) / "sub" / "new" / "file.png");
+        REQUIRE(check("sub/../file.png").has_value());
+    }
+    SECTION("escapes are rejected") {
+        REQUIRE_FALSE(check("..").has_value());
+        REQUIRE_FALSE(check("../root_sibling/x").has_value());
+        REQUIRE_FALSE(check("sub/missing/../../../x").has_value());
+        REQUIRE_FALSE(check(other / "x").has_value());
+        REQUIRE_FALSE(check(base).has_value());
+        REQUIRE_FALSE(check(base.root_path() / "yr_nope").has_value());
+        REQUIRE_FALSE(check(fs::path{}).has_value());
+#ifdef _WIN32
+        REQUIRE_FALSE(check("\\Windows\\win.ini").has_value());
+        REQUIRE_FALSE(check("Q:relative.txt").has_value());
+#endif
+    }
+    SECTION("symlink or junction pointing outside is rejected") {
+        const fs::path link = root / "link";
+#ifdef _WIN32
+        // Junctions need no privilege, unlike directory symlinks.
+        const std::string cmd =
+            "cmd /c mklink /J \"" + link.string() + "\" \"" + other.string() + "\" >nul";
+        REQUIRE(std::system(cmd.c_str()) == 0);
+#else
+        fs::create_directory_symlink(other, link);
+#endif
+        REQUIRE_FALSE(check("link").has_value());
+        REQUIRE_FALSE(check("link/new.txt").has_value());
+        fs::remove(other); // a dangling link must fail closed
+        REQUIRE_FALSE(check("link/new.txt").has_value());
+        fs::remove(link);
+    }
+    SECTION("multiple roots and relative_base") {
+        const std::array<fs::path, 2> two{root, other};
+        REQUIRE(yr::validate_path_within_roots(other / "x", two).has_value());
+        REQUIRE(yr::validate_path_within_roots("x", two, other).has_value());
+        REQUIRE_FALSE(yr::validate_path_within_roots("x", roots, other).has_value());
+    }
+    SECTION("empty roots leave paths unrestricted") {
+        auto res = yr::validate_path_within_roots("a/../../b", {});
+        REQUIRE(res.has_value());
+        REQUIRE(*res == fs::path("a/../../b").lexically_normal());
+    }
+    fs::remove_all(base);
 }

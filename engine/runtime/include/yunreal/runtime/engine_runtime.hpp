@@ -55,6 +55,8 @@ struct RuntimeConfig {
     std::filesystem::path ts_sdk_dir;
     std::filesystem::path shader_root;
     platform::IWindow* window = nullptr;
+    /// Restricts MCP tool path arguments to these roots; empty = unrestricted.
+    std::vector<std::filesystem::path> allowed_path_roots{};
 };
 
 /// Per-entity transform delta emitted by deterministic simulation stepping.
