@@ -1,5 +1,6 @@
 #include "yunreal/ai_bridge/mcp_server.hpp"
 #include "yunreal/ai_bridge/image_diff.hpp"
+#include "yunreal/ai_bridge/review_pack.hpp"
 #include "yunreal/asset/shader_compiler.hpp"
 #include "yunreal/core/vfs.hpp"
 #include "yunreal/ecs/scene_codec.hpp"
@@ -483,6 +484,9 @@ void register_default_tools(IMcpToolRegistry& registry,
             notify_live_sync(hooks, "sim.step", out);
             return out;
         });
+
+    // 10. render.capture_review_pack
+    register_review_pack_tool(registry, world, std::move(hooks));
 }
 
 } // namespace yr::ai_bridge
