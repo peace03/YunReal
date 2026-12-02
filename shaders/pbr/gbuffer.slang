@@ -32,7 +32,7 @@ cbuffer GbufferFrameConstants {
 [[vk::binding(1, 0)]]
 cbuffer GbufferDrawConstants {
     float4 base_color_factor;
-    float4 pbr_factors;     // x: metallic, y: roughness, z: use_normal_map, w: use_emissive_map
+    float4 pbr_factors;     // x: metallic, y: roughness, z: normal map scale (0 = none), w: use_emissive_map
     float4 emissive_factor; // rgb: emissive color, w: alpha cutoff (0 = opaque)
     uint4 instance_params;  // x: index of this draw's first entry in g_instances
 };
@@ -105,7 +105,7 @@ GbufferFragmentOutput fs_main(GbufferVertexOutput input) {
     float metallic = clamp(pbr_factors.x * mr_sample.b, 0.0f, 1.0f);
 
     float3 N = normalize(input.world_normal);
-    if (pbr_factors.z > 0.5f) {
+    if (pbr_factors.z != 0.0f) {
         float3 T = input.world_tangent.xyz;
         T = T - N * dot(N, T);
         float t_len = length(T);
@@ -113,6 +113,7 @@ GbufferFragmentOutput fs_main(GbufferVertexOutput input) {
             T /= t_len;
             float3 B = cross(N, T) * input.world_tangent.w;
             float3 ts_normal = g_normal_tex.Sample(g_material_sampler, input.uv0).xyz * 2.0f - 1.0f;
+            ts_normal.xy *= pbr_factors.z; // glTF normalTexture.scale
             float3 mapped = normalize(T * ts_normal.x + B * ts_normal.y + N * ts_normal.z);
             if (all(isfinite(mapped))) {
                 N = mapped;

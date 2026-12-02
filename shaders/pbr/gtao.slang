@@ -12,6 +12,10 @@ cbuffer GtaoConstants {
     float far_plane;
     float radius;
     float intensity;
+    uint frame_index;
+    uint pad0;
+    uint pad1;
+    uint pad2;
 };
 
 [[vk::binding(1, 0)]]
@@ -73,8 +77,10 @@ void cs_main(uint3 tid : SV_DispatchThreadID) {
     float proj_scale = abs(proj[1][1]) * 0.5f * float(height);
     float screen_radius_px = clamp((radius * proj_scale) / view_z, 3.0f, 48.0f);
 
-    float noise_angle = interleaved_gradient_noise(float2(tid.xy)) * PI;
-    float noise_offset = interleaved_gradient_noise(float2(tid.xy) + float2(13.0f, 7.0f));
+    // Temporal IGN (Jimenez 2014): shift the pattern each frame so TAA averages slice rotations.
+    float2 noise_px = float2(tid.xy) + 5.588238f * float(frame_index & 63u);
+    float noise_angle = interleaved_gradient_noise(noise_px) * PI;
+    float noise_offset = interleaved_gradient_noise(noise_px + float2(13.0f, 7.0f));
 
     static const uint kSliceCount = 4;
     static const uint kStepsPerSide = 4;
