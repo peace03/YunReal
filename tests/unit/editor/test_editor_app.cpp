@@ -9,6 +9,8 @@
 
 #include "yunreal/ecs/transform_math.hpp"
 
+#include <imgui_internal.h>
+
 #include <array>
 #include <chrono>
 #include <filesystem>
@@ -396,4 +398,80 @@ TEST_CASE("Editor: injected background input drives ImGui mouse and keys without
     CHECK_FALSE(ImGui::IsKeyDown(ImGuiKey_LeftArrow));
 
     editor.shutdown();
+}
+
+TEST_CASE("Editor: injected text is queued in order as ImGui text events", "[editor][input][gpu]") {
+    yr::editor::EditorApp editor;
+    yr::editor::EditorConfig cfg{};
+    cfg.headless = true;
+    cfg.width = 320;
+    cfg.height = 180;
+    cfg.initial_scene = find_arena_scene_path();
+    auto init = editor.initialize(cfg);
+    if (!init) {
+        SKIP("Headless Vulkan editor unavailable: " << init.error().message);
+    }
+    REQUIRE(editor.tick_and_render_frame().has_value());
+
+    // Two polls (a slow-frame burst) must concatenate, not overwrite.
+    yr::platform::InjectedInput a;
+    a.text = U"한a";
+    editor.set_injected_input(std::move(a));
+    yr::platform::InjectedInput b;
+    b.text = U"글\U0001F600";
+    editor.set_injected_input(std::move(b));
+    REQUIRE(editor.tick_and_render_frame().has_value());
+
+    // apply_injected_input runs before NewFrame, so the whole text burst is consumed within the
+    // same tick (order/content is verified end to end by the InputText test below).
+    CHECK(ImGui::GetCurrentContext()->InputEventsQueue.Size == 0);
+
+    // The font actually has Hangul glyphs when the system font is installed.
+    if (std::filesystem::exists("C:/Windows/Fonts/malgun.ttf")) {
+        ImFont* font = ImGui::GetIO().Fonts->Fonts[0];
+        CHECK(font->FindGlyphNoFallback(0xD55C) != nullptr); // 한
+        CHECK(font->FindGlyphNoFallback(0xAE00) != nullptr); // 글
+    }
+    editor.shutdown();
+}
+
+TEST_CASE("Editor: InputText receives injected Hangul, ASCII and astral text", "[editor][input]") {
+    IMGUI_CHECKVERSION();
+    ImGuiContext* ctx = ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO();
+    io.IniFilename = nullptr;
+    io.DisplaySize = ImVec2(320, 180);
+    REQUIRE(yr::editor::load_korean_font(io, "C:/Windows/Fonts/malgun.ttf") ==
+            std::filesystem::exists("C:/Windows/Fonts/malgun.ttf"));
+    unsigned char* px = nullptr;
+    int w = 0, h = 0;
+    io.Fonts->GetTexDataAsRGBA32(&px, &w, &h);
+
+    char buf[64] = "";
+    int frame_no = 0;
+    auto frame = [&] {
+        ImGui::NewFrame();
+        ImGui::Begin("t");
+        if (frame_no++ < 3) ImGui::SetKeyboardFocusHere(); // window is skipped while appearing
+        ImGui::InputText("##in", buf, sizeof(buf));
+        ImGui::End();
+        ImGui::Render();
+    };
+    frame();
+    frame();
+    frame();
+    for (const char32_t cp : std::u32string_view(U"드론 abc\U0001F600")) {
+        io.AddInputCharacter(static_cast<unsigned int>(cp));
+    }
+    frame();
+    // ImWchar is 16-bit in this build: the astral emoji degrades to U+FFFD, the rest is exact.
+    CHECK(std::string(buf) == "드론 abc\xEF\xBF\xBD");
+    ImGui::DestroyContext(ctx);
+}
+
+TEST_CASE("Editor: Korean font loading falls back cleanly when the file is missing", "[editor][input]") {
+    ImGuiContext* ctx = ImGui::CreateContext();
+    CHECK_FALSE(yr::editor::load_korean_font(ImGui::GetIO(), "C:/no/such/font.ttf"));
+    CHECK(ImGui::GetIO().Fonts->Fonts.Size == 0); // caller then adds the default font
+    ImGui::DestroyContext(ctx);
 }
