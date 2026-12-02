@@ -395,7 +395,8 @@ Result<void> EngineRuntime::Impl::initialize_gpu() {
         meshlet_initialized = true;
     }
     if (config.enable_rt_gi && device->capabilities().ray_query_supported) {
-        if (auto r = rt_gi_pipeline.initialize(*device); !r) {
+        if (auto r = rt_gi_pipeline.initialize(*device, {.half_res_trace = config.rt_gi_half_res});
+            !r) {
             return r;
         }
         rt_gi_initialized = true;
