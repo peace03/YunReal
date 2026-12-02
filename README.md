@@ -1,30 +1,136 @@
 # YunReal Engine
 
-**AI-Native, AAA-Quality C++23 & TypeScript Game Engine.**
+**AI와 대화하는 것만으로 AAA급 3D 게임을 설계·구현·검증할 수 있도록 처음부터 만든 AI-Native C++23 & TypeScript 게임 엔진.**
 
-YunReal is architected from the ground up so AI coding agents and human developers can read, author, modify, render, profile, and visually verify AAA 3D scenes with minimal friction.
+YunReal은 AI 코딩 에이전트와 사람 개발자가 동일한 텍스트 기반 데이터(JSON/TypeScript), 스키마 검증, 헤드리스 GPU 렌더링, 15종 MCP 도구, 결정론적 자동 플레이테스트, 실시간 라이브 에디터를 공유하며 작업할 수 있게 설계되었습니다.
 
-## Core Pillars
+---
 
-1. **Single Canonical Text Source of Truth**: Scenes (`.yun.scene.json`), prefabs (`.yun.prefab.json`), materials (`.yun.mat.json`), and render graphs (`.yun.rdg.json`) are schema-validated UTF-8 JSON edited cleanly via RFC 6902 JSON Patch.
-2. **AI Closed-Loop Runtime (`yr_ai_bridge`)**: Built-in headless offscreen GPU renderer, multi-AOV capture (`lit`, `albedo`, `normal`, `depth`, `wireframe`, `meshlet_id`, `overdraw`), Vulkan GPU pass timestamp profiler, deterministic simulation stepping, NVIDIA FLIP perceptual diff, and MCP / JSON-RPC server.
-3. **Clean C++23 Core**: Zero UHT/macro bloat, `std::expected` (`yr::Result<T>`) error handling, generational handles, flat data-oriented ECS (`Flecs`), and zero-macro compile-time reflection + JSON Schema generation (`Glaze`).
-4. **Modern GPU-Driven Renderer (`yr_rhi` + `yr_render` + Slang)**: Thin `yr_rhi` facade backed by NVIDIA `NVRHI` + `vk-bootstrap` (Vulkan 1.4 / DX12), Slang shaders with SPIR-V/DXIL output and reflection, declarative render graph, scaling from Deferred PBR/IBL/CSM/GTAO/Volumetrics to Nanite-style Meshlets and Hardware Ray Tracing (`VK_KHR_ray_query`).
-5. **Sub-30ms Hot-Reload Scripting (`yr_script`)**: TypeScript (`tsc` + `esbuild`) running inside embedded `QuickJS-NG` with auto-generated `@yunreal/sdk` `.d.ts` bindings.
+## 핵심 특징
 
-## Quick Build & Test (Windows MSVC 2026 + Ninja)
+1. **텍스트 단일 원본 (Canonical Text Source of Truth)**
+   - 프로젝트(`yunreal.project.json`), 씬(`.yun.scene.json`), 프리팹(`.yun.prefab.json`), 재질(`.yun.mat.json`), 렌더 그래프(`.yun.rdg.json`), 입력 리플레이(`.yun.replay.json`)가 모두 스키마 검증되는 UTF-8 JSON(BOM 없음)으로 관리되며 RFC 6902 JSON Patch로 원자적 편집이 가능합니다.
+2. **4K 60+ FPS 포토리얼리즘 Vulkan + Slang 렌더러 (`yr_rhi` + `yr_render`)**
+   - **Deferred PBR & 물리 라이팅**: Turquin+Fdez-Agüera 멀티스캐터링 에너지 보존 BRDF, IBL(env 512 / prefilter 256~512, `.hdr` 환경맵 `settings.environment_hdri` 지원), Lagarde Specular Occlusion, Jimenez Multi-Bounce AO, **HDR 컬러 발광 MRT**(`gbuffer_emissive` RGBA16F + glTF `KHR_materials_emissive_strength`).
+   - **그림자 & AO**: CSM 2048×2048 4캐스케이드 + 16-tap Vogel PCSS(IGN 회전·10% 캐스케이드 블렌딩), 8-step Screen-Space Contact Shadows, 절반 해상도 GTAO(시간 회전 + 3×3 깊이·노멀 bilateral).
+   - **유리/물 투명·굴절 패스**: glTF `alphaMode: BLEND` / `KHR_materials_transmission` / `ior` 지원, Back-to-Front 스크린 스페이스 굴절·Beer-Lambert 색 흡수·Schlick Fresnel·IBL/태양 GGX(불투명 씬 0 오버헤드).
+   - **시네마틱 PostFX**: Halton(2,3) 16-phase TAA + 3×3 Closest-Depth Velocity Dilation + 5-tap Catmull-Rom + RCAS 샤프닝, 실제 CSM 행렬 연동 3D Froxel Volumetric Fog 갓레이, 원경 Aerial Perspective, 64-bin 히스토그램 Auto Exposure(옵트인), 6-mip 에너지 보존 Bloom, AgX 카메라 마감.
+   - **하드웨어 레이트레이싱 (`VK_KHR_ray_query`, `--rt-gi` / `--rt-gi-half-res`)**: RT 반사·확산 GI(색 번짐)·콘 소프트 섀도우 + velocity 재투영 Temporal & 깊이·노멀 인지 À-Trous 디노이저 + 반해상도 2×2 바이래터럴 업샘플 메인 프레임 합성.
+   - **고성능 GPU 파이프라인**: 2프레임 비동기 제출(`submit_async`), 업로드 배칭, 바인딩 세트 캐시, RDG 텍스처 풀, **glTF GPU 인스턴싱**(`StructuredBuffer` + `SV_InstanceID`), Meshlet + Hi-Z + `VK_EXT_mesh_shader`.
+3. **AI 폐루프 런타임 & 15종 MCP JSON-RPC 도구 (`yr_ai_bridge` + `yr_runtime`)**
+   - **기본 9종**: `scene.load`, `scene.inspect`, `scene.patch`, `render.capture_aov`, `render.profile_frame`, `render.compare_golden`(NVIDIA FLIP/SSIM), `shader.recompile`, `script.reload`, `sim.step`.
+   - **AI 제작 워크플로우 6종**:
+     - `scene.place_grounded` / `scene.scatter_grounded`: 지지체 상단면 자동 접지 및 겹침 회피 배치
+     - `scene.checkpoint` / `scene.rollback`: 최대 32단계 스냅샷 저장 및 원자적 롤백
+     - `render.capture_review_pack`: 6방위(hero·4방위 궤도·top_down) 자동 촬영 + Rec.709 노출/암부/클리핑 자동 진단 + 카메라 RAII 복구
+     - `sim.playtest`: `.yun.replay.json` 기반 헤드리스 초고속 자동 플레이테스트·끼임 감지·결정론 해시 검증
+   - **보안 하드닝**: `--allowed-root` / `allowed_path_roots`로 MCP 경로 인자 루트 탈출 차단.
+   - **백그라운드 입력 (`--bg-input`)**: 사용자의 실제 마우스·키보드·포커스를 뺏지 않고 에디터·플레이어를 제어(클릭·드래그·휠·수정키·한글/이모지 입력).
+4. **TypeScript 핫 리로드 스크립팅 & AAA 서브시스템**
+   - **스크립팅 (`yr_script`)**: `esbuild` + 내장 `QuickJS-NG`, 자동 생성 `@yunreal/sdk` (`sdk/ts/yunreal.d.ts`), 30ms 미만 상태 보존 핫 리로드.
+   - **물리·애니메이션·오디오**: Jolt Physics 결정론적 물리(`yr_physics`), `ozz-animation` SIMD 스켈레탈 애니메이션(`yr_animation`), `miniaudio` 3D 공간 오디오(`yr_audio`).
+   - **외부 게임 프로젝트 시스템 (언리얼 `.uproject` 방식)**: 엔진과 독립된 게임 프로젝트 폴더 생성(`NewProject.bat` / `yunreal_cli project new`), 프로젝트별 `OpenEditor.bat`·`PlayGame.bat`·`PackageGame.bat` 자동 생성.
+5. **깔끔한 C++23 & 단방향 5계층 아키텍처 (Layer 4 → Layer 0)**
+   - MSVC `/W4 /WX` 경고 0, `yr::Result<T>`(`std::expected`), 세대 기반 `yr::Handle<Tag>`, `Flecs` ECS + `Glaze` 무매크로 C++23 애그리게이트 리플렉션.
+
+---
+
+## 성능 실측 (실제 Sponza, RTX 3060 Ti, Release)
+
+`scripts/bench_sponza.ps1` 및 `yunreal_player --rt-gi-half-res` 실측 결과:
+
+| 해상도 | 포토리얼 기본 모드 (ms / FPS) | 하드웨어 RT-GI 반해상도 `--rt-gi-half-res` (ms / FPS) |
+| :--- | ---: | ---: |
+| **1920×1080 (1080p)** | 2.30 ms / **435 FPS** | 4.92 ms / **203 FPS** |
+| **2560×1440 (1440p)** | 4.62 ms / **216 FPS** | 6.94 ms / **144 FPS** |
+| **3840×2160 (4K)** | 9.49 ms / **105 FPS** | 16.48 ms / **61 FPS** |
+
+> 검증 게이트: MSVC `/W4 /WX` 우리 코드 경고 **0건**, 전체 자동화 테스트 **171/171 통과** (Debug + `VK_KHRONOS_VALIDATION_VALIDATE_SYNC=true` 및 Release), Vulkan 검증 에러(VUID / SYNC-HAZARD) **0건**.
+
+---
+
+## 빠른 시작
+
+### 1. 더블클릭으로 새 게임 프로젝트 만들기 & 에디터 열기
+엔진을 한 번 빌드한 뒤, 루트 폴더에서 바로 더블클릭할 수 있습니다:
+- **`NewProject.bat`**: 새 게임 프로젝트 생성 GUI (이름 입력 + 저장 위치 선택 + 생성 후 에디터 바로 열기)
+- **`OpenEditor.bat`**: 엔진 기본 윤리얼 에디터 실행
+
+생성된 게임 프로젝트 폴더(예: `C:\Project\MyGame`) 안에는 **`OpenEditor.bat`**, **`PlayGame.bat`**, **`PackageGame.bat`**이 자동으로 만들어져 프로젝트별로 더블클릭 실행·배포가 가능합니다.
+
+### 2. 빌드 및 전체 테스트 (Windows MSVC + Ninja)
 
 ```powershell
+# Debug 빌드 + 전체 171개 테스트
 powershell -ExecutionPolicy Bypass -File scripts/build.ps1 -Preset windows-msvc-debug -Test
+
+# Release 빌드 + 전체 테스트
+powershell -ExecutionPolicy Bypass -File scripts/build.ps1 -Preset windows-msvc-release -Test
 ```
 
-## Documentation
+### 3. CLI / 실행 / 임포트 / 벤치마크 / 패키징
 
-- [Architecture Overview](docs/architecture/00-overview.md)
-- [ADR 0001: Open-Source Library Stack](docs/adr/0001-library-stack.md)
-- [C++23 Standards](docs/architecture/01-cpp23-standards.md)
-- [RHI & Render Graph](docs/architecture/02-rhi-and-render-graph.md)
-- [ECS & Scene Schema](docs/architecture/03-ecs-and-scene-schema.md)
-- [Scripting & Hot-Reload](docs/architecture/04-scripting-and-hotreload.md)
-- [AI Bridge & MCP](docs/architecture/05-ai-bridge-and-mcp.md)
-- [Orca Orchestration DAG](docs/architecture/06-orchestration-dag.md)
+```powershell
+# 새 외부 게임 프로젝트 생성 (CLI)
+build\windows-msvc-release\apps\yunreal_cli\yunreal_cli.exe project new C:\Project\MyGame --name MyGame
+
+# 에디터 / 플레이어 실행 (외부 프로젝트 지정 가능, -BgInput으로 백그라운드 입력 활성화)
+powershell -ExecutionPolicy Bypass -File scripts/run.ps1 -App editor -Preset windows-msvc-release -Project C:\Project\MyGame
+powershell -ExecutionPolicy Bypass -File scripts/run.ps1 -App player -Preset windows-msvc-release -Project C:\Project\MyGame
+
+# 외부 glTF/GLB 원스톱 임포트 (미터 정규화 + 바닥 피벗 + 자동 콜라이더 + .yun.prefab.json)
+build\windows-msvc-release\apps\yunreal_cli\yunreal_cli.exe asset import model.glb --out C:\Project\MyGame\assets --target-height 1.8
+
+# 독립 실행 게임 패키징 (기본: dist/YunRealArena, -Project 지정 시: dist/<Name>/<Name>.exe)
+powershell -ExecutionPolicy Bypass -File scripts/package.ps1
+powershell -ExecutionPolicy Bypass -File scripts/package.ps1 -Project C:\Project\MyGame
+
+# 실제 Sponza 성능 벤치마크
+powershell -ExecutionPolicy Bypass -File scripts/bench_sponza.ps1
+```
+
+---
+
+## 프로젝트 구조
+
+```text
+YunReal/
+├── engine/
+│   ├── core/          # Layer 0: Math, Result<T>, Handle<T>, Taskflow, VFS/경로 검증
+│   ├── platform/      # Layer 1: SDL3 창·입력·백그라운드 주입, 파일 감시, DynLib
+│   ├── rhi/           # Layer 1: NVRHI + vk-bootstrap Vulkan 1.4 얇은 RHI
+│   ├── ecs/           # Layer 1: Flecs 월드, 컴포넌트, Glaze JSON 코덱/패치
+│   ├── asset/         # Layer 2: Slang 컴파일러, fastgltf, meshoptimizer, HDRI, 애셋 임포터
+│   ├── render/        # Layer 2: RDG, Deferred PBR/IBL/PCSS/GTAO/투명굴절, PostFX, Meshlet, RT-GI, VFX
+│   ├── physics/       # Layer 2: Jolt Physics
+│   ├── animation/     # Layer 2: ozz-animation
+│   ├── audio/         # Layer 2: miniaudio 3D
+│   ├── scene/         # Layer 3: Prefab IsA, 핫워치, 접지 배치, 체크포인트/롤백
+│   ├── script/        # Layer 3: QuickJS-NG + esbuild TypeScript 핫 리로드
+│   ├── ai_bridge/     # Layer 4: 15종 MCP JSON-RPC 2.0, 리뷰 팩, NVIDIA FLIP/SSIM
+│   └── runtime/       # Layer 4: 메인 루프, MCP 브릿지, 헤드리스 자동 플레이테스트
+├── apps/
+│   ├── yunreal_cli/   # validate, inspect, diff, render, asset import, project new, mcp
+│   ├── yunreal_player/# 독립 게임 플레이어 (--project, --rt-gi, --rt-gi-half-res, --headless)
+│   └── yunreal_editor/# Dear ImGui + ImGuizmo + 한글/컬러 이모지 라이브 싱크 에디터
+├── shaders/           # Slang 셰이더 (pbr, postfx, rt, meshlet, vfx, editor) & RDG JSON
+├── schemas/           # JSON 스키마 (project, scene, prefab, mat, rdg, mcp)
+├── samples/           # 샘플 씬 (03_vertical_slice 아레나 오브 수집 데모 등)
+├── scripts/           # build, run, package, bench_sponza, bg_input, bg_external, new_project_gui
+└── docs/              # 아키텍처·ADR·연구 문서
+```
+
+---
+
+## 문서
+
+- [00. 아키텍처 개요 및 5계층 구조](docs/architecture/00-overview.md)
+- [ADR 0001: 오픈소스 라이브러리 스택](docs/adr/0001-library-stack.md)
+- [01. C++23 코딩 표준](docs/architecture/01-cpp23-standards.md)
+- [02. RHI, Slang 셰이더 및 렌더 그래프](docs/architecture/02-rhi-and-render-graph.md)
+- [03. ECS 및 씬/프리팹 스키마](docs/architecture/03-ecs-and-scene-schema.md)
+- [04. TypeScript 스크립팅 및 핫 리로드](docs/architecture/04-scripting-and-hotreload.md)
+- [05. AI 브릿지, MCP 및 백그라운드 입력](docs/architecture/05-ai-bridge-and-mcp.md)
+- [06. Orca 오케스트레이션 DAG](docs/architecture/06-orchestration-dag.md)
+- [외부 앱 백그라운드 제어 조사](docs/research/background-input-external-apps.md)
+- [웹 자료 열람 도구 조사](docs/research/web-reading-tools.md)
