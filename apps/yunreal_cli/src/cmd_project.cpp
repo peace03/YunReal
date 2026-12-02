@@ -337,6 +337,37 @@ int fail(std::string_view msg) {
     return 1;
 }
 
+constexpr std::string_view kOpenEditorBat =
+    "@echo off\r\n"
+    "setlocal\r\n"
+    "set \"ENGINE=@ENGINE_WIN@\"\r\n"
+    "set \"PROJ=%~dp0\"\r\n"
+    "if \"%PROJ:~-1%\"==\"\\\" set \"PROJ=%PROJ:~0,-1%\"\r\n"
+    "set \"PRESET=windows-msvc-release\"\r\n"
+    "if not exist \"%ENGINE%\\build\\windows-msvc-release\\apps\\yunreal_editor\\yunreal_editor.exe\" set \"PRESET=windows-msvc-debug\"\r\n"
+    "powershell -ExecutionPolicy Bypass -File \"%ENGINE%\\scripts\\run.ps1\" -App editor -Preset %PRESET% -Project \"%PROJ%\"\r\n"
+    "if errorlevel 1 pause\r\n";
+
+constexpr std::string_view kPlayGameBat =
+    "@echo off\r\n"
+    "setlocal\r\n"
+    "set \"ENGINE=@ENGINE_WIN@\"\r\n"
+    "set \"PROJ=%~dp0\"\r\n"
+    "if \"%PROJ:~-1%\"==\"\\\" set \"PROJ=%PROJ:~0,-1%\"\r\n"
+    "set \"PRESET=windows-msvc-release\"\r\n"
+    "if not exist \"%ENGINE%\\build\\windows-msvc-release\\apps\\yunreal_player\\yunreal_player.exe\" set \"PRESET=windows-msvc-debug\"\r\n"
+    "powershell -ExecutionPolicy Bypass -File \"%ENGINE%\\scripts\\run.ps1\" -App player -Preset %PRESET% -Project \"%PROJ%\"\r\n"
+    "if errorlevel 1 pause\r\n";
+
+constexpr std::string_view kPackageGameBat =
+    "@echo off\r\n"
+    "setlocal\r\n"
+    "set \"ENGINE=@ENGINE_WIN@\"\r\n"
+    "set \"PROJ=%~dp0\"\r\n"
+    "if \"%PROJ:~-1%\"==\"\\\" set \"PROJ=%PROJ:~0,-1%\"\r\n"
+    "powershell -ExecutionPolicy Bypass -File \"%ENGINE%\\scripts\\package.ps1\" -Project \"%PROJ%\"\r\n"
+    "pause\r\n";
+
 } // namespace
 
 int handle_project(std::span<std::string_view> args) {
@@ -404,6 +435,8 @@ int handle_project(std::span<std::string_view> args) {
                     "): " + to_utf8(engine_root));
     }
     const std::string engine_utf8 = to_utf8(engine_root);
+    std::string engine_win = engine_utf8;
+    std::replace(engine_win.begin(), engine_win.end(), '/', '\\');
 
     ProjectManifest manifest{.name = name, .engine_root = engine_utf8};
     std::string manifest_json;
@@ -422,7 +455,13 @@ int handle_project(std::span<std::string_view> args) {
                    replace_all(std::string(kTsconfig), "@ENGINE@", engine_utf8)) &&
         write_file(dir / "AGENTS.md",
                    replace_all(replace_all(std::string(kAgentsMd), "@NAME@", name), "@ENGINE@",
-                               engine_utf8));
+                               engine_utf8)) &&
+        write_file(dir / "OpenEditor.bat",
+                   replace_all(std::string(kOpenEditorBat), "@ENGINE_WIN@", engine_win)) &&
+        write_file(dir / "PlayGame.bat",
+                   replace_all(std::string(kPlayGameBat), "@ENGINE_WIN@", engine_win)) &&
+        write_file(dir / "PackageGame.bat",
+                   replace_all(std::string(kPackageGameBat), "@ENGINE_WIN@", engine_win));
     fs::create_directories(dir / "assets", ec);
     if (!ok || ec) {
         return fail("failed to write project files under " + to_utf8(dir));
@@ -437,5 +476,36 @@ int handle_project(std::span<std::string_view> args) {
     std::cout << out << '\n';
     return 0;
 }
+
+constexpr std::string_view kOpenEditorBat =
+    "@echo off\r\n"
+    "setlocal\r\n"
+    "set \"ENGINE=@ENGINE_WIN@\"\r\n"
+    "set \"PROJ=%~dp0\"\r\n"
+    "if \"%PROJ:~-1%\"==\"\\\" set \"PROJ=%PROJ:~0,-1%\"\r\n"
+    "set \"PRESET=windows-msvc-release\"\r\n"
+    "if not exist \"%ENGINE%\\build\\windows-msvc-release\\apps\\yunreal_editor\\yunreal_editor.exe\" set \"PRESET=windows-msvc-debug\"\r\n"
+    "powershell -ExecutionPolicy Bypass -File \"%ENGINE%\\scripts\\run.ps1\" -App editor -Preset %PRESET% -Project \"%PROJ%\"\r\n"
+    "if errorlevel 1 pause\r\n";
+
+constexpr std::string_view kPlayGameBat =
+    "@echo off\r\n"
+    "setlocal\r\n"
+    "set \"ENGINE=@ENGINE_WIN@\"\r\n"
+    "set \"PROJ=%~dp0\"\r\n"
+    "if \"%PROJ:~-1%\"==\"\\\" set \"PROJ=%PROJ:~0,-1%\"\r\n"
+    "set \"PRESET=windows-msvc-release\"\r\n"
+    "if not exist \"%ENGINE%\\build\\windows-msvc-release\\apps\\yunreal_player\\yunreal_player.exe\" set \"PRESET=windows-msvc-debug\"\r\n"
+    "powershell -ExecutionPolicy Bypass -File \"%ENGINE%\\scripts\\run.ps1\" -App player -Preset %PRESET% -Project \"%PROJ%\"\r\n"
+    "if errorlevel 1 pause\r\n";
+
+constexpr std::string_view kPackageGameBat =
+    "@echo off\r\n"
+    "setlocal\r\n"
+    "set \"ENGINE=@ENGINE_WIN@\"\r\n"
+    "set \"PROJ=%~dp0\"\r\n"
+    "if \"%PROJ:~-1%\"==\"\\\" set \"PROJ=%PROJ:~0,-1%\"\r\n"
+    "powershell -ExecutionPolicy Bypass -File \"%ENGINE%\\scripts\\package.ps1\" -Project \"%PROJ%\"\r\n"
+    "pause\r\n";
 
 } // namespace yr::cli

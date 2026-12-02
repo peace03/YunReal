@@ -128,6 +128,9 @@ TEST_CASE("External project: cli project new + player --project headless",
     }
     CHECK(fs::is_regular_file(proj / "scripts/main.ts"));
     CHECK(fs::is_regular_file(proj / "AGENTS.md"));
+    CHECK(fs::is_regular_file(proj / "OpenEditor.bat"));
+    CHECK(fs::is_regular_file(proj / "PlayGame.bat"));
+    CHECK(fs::is_regular_file(proj / "PackageGame.bat"));
     CHECK(fs::is_directory(proj / "assets"));
 
     const std::string manifest_text = slurp(proj / "yunreal.project.json");
