@@ -47,6 +47,9 @@ param(
 #   Ctrl+A:               -Action keys -Process yunreal_editor -Keys ctrl,a
 #   (keys 에서 ctrl/shift/alt 는 수정키로 먼저 눌리고 나중에 떼진다. 위 메시지 규약은 05-ai-bridge-and-mcp.md §6)
 $ErrorActionPreference = "Stop"
+# bash 등에서 "-Keys ctrl,a" 가 한 문자열로 와도 쉼표로 나눈다.
+$Keys = @($Keys | ForEach-Object { $_ -split "," } | Where-Object { $_ })
+$Modifiers = @($Modifiers | ForEach-Object { $_ -split "," } | Where-Object { $_ })
 
 Add-Type -TypeDefinition @"
 using System;
