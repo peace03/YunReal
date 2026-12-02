@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <string>
 
 using Catch::Approx;
@@ -198,4 +199,77 @@ TEST_CASE("scatter_grounded is deterministic and keeps min spacing", "[scene][au
 
     // Re-scattering the same prefix collides.
     CHECK(yr::scene::scatter_grounded(a, req).error().code == yr::ErrorCode::AlreadyExists);
+}
+
+TEST_CASE("place_grounded and scatter_grounded reject invalid float input", "[scene][authoring]") {
+    constexpr float kNaN = std::numeric_limits<float>::quiet_NaN();
+    constexpr float kInf = std::numeric_limits<float>::infinity();
+    const auto invalid = yr::ErrorCode::InvalidArgument;
+
+    SceneDocument doc;
+    doc.entities.push_back(make_box("crate", {0.0f, 3.0f, 0.0f}, {1.0f, 1.0f, 1.0f}));
+    const SceneDocument before = doc;
+
+    CHECK(yr::scene::place_grounded(doc, {.entity_id = "crate", .x = kNaN}).error().code ==
+          invalid);
+    CHECK(yr::scene::place_grounded(doc, {.entity_id = "crate", .z = kInf}).error().code ==
+          invalid);
+    CHECK(yr::scene::place_grounded(doc, {.entity_id = "crate", .default_ground_y = -kInf})
+              .error()
+              .code == invalid);
+    CHECK(yr::scene::place_grounded(doc, {.entity_id = "crate", .overlap_search_step = 0.0f})
+              .error()
+              .code == invalid);
+    CHECK(yr::scene::place_grounded(doc, {.entity_id = "new", .x = kNaN, .create_if_missing = true})
+              .error()
+              .code == invalid);
+    CHECK(doc.entities.size() == before.entities.size());
+    CHECK(transform_of(doc, "crate").position[1] == Approx(3.0f));
+
+    // NaN already stored in a support entity must not leak into the placed entity.
+    doc.entities.push_back(make_box("bad", {5.0f, kNaN, 5.0f}, {1.0f, 1.0f, 1.0f}));
+    CHECK(yr::scene::place_grounded(doc, {.entity_id = "crate", .support_entity_id = "bad"})
+              .error()
+              .code == invalid);
+    CHECK(transform_of(doc, "crate").position[1] == Approx(3.0f));
+
+    const yr::scene::ScatterRequest base{
+        .count = 3, .min_x = -5.0f, .max_x = 5.0f, .min_z = -5.0f, .max_z = 5.0f};
+    const auto rejects = [&](yr::scene::ScatterRequest req) {
+        SceneDocument d;
+        auto r = yr::scene::scatter_grounded(d, req);
+        return !r && r.error().code == invalid && d.entities.empty();
+    };
+    REQUIRE(yr::scene::scatter_grounded(doc, base)); // baseline is valid
+
+    auto r = base;
+    r.min_x = kNaN;
+    CHECK(rejects(r));
+    r = base;
+    r.max_z = kInf;
+    CHECK(rejects(r));
+    r = base;
+    r.min_spacing = kNaN;
+    CHECK(rejects(r));
+    r = base;
+    r.default_ground_y = kInf;
+    CHECK(rejects(r));
+    r = base;
+    r.min_x = 6.0f; // inverted X range
+    CHECK(rejects(r));
+    r = base;
+    r.min_z = 6.0f; // inverted Z range
+    CHECK(rejects(r));
+    r = base;
+    r.min_spacing = -1.0f;
+    CHECK(rejects(r));
+    r = base;
+    r.scale = {1.0f, 0.0f, 1.0f};
+    CHECK(rejects(r));
+    r = base;
+    r.scale = {-1.0f, 1.0f, 1.0f};
+    CHECK(rejects(r));
+    r = base;
+    r.scale = {1.0f, 1.0f, kNaN};
+    CHECK(rejects(r));
 }

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <initializer_list>
 #include <utility>
 
 namespace yr::scene {
@@ -105,6 +106,10 @@ bool contains_xz(const Box& b, f32 x, f32 z) {
     return std::abs(x - b.center[0]) <= b.half[0] && std::abs(z - b.center[2]) <= b.half[2];
 }
 
+bool all_finite(std::initializer_list<f32> values) {
+    return std::ranges::all_of(values, [](f32 v) { return std::isfinite(v); });
+}
+
 bool overlaps_3d(const Box& a, const Box& b) {
     for (int i = 0; i < 3; ++i) {
         if (std::abs(a.center[i] - b.center[i]) >= a.half[i] + b.half[i] - kEpsilon) {
@@ -136,6 +141,12 @@ Result<GroundedPlaceResult> place_grounded(ecs::SceneDocument& doc,
                                            const GroundedPlaceRequest& req) {
     if (req.entity_id.empty()) {
         return make_error(ErrorCode::InvalidArgument, "place_grounded: entity_id is empty");
+    }
+    if (!all_finite({req.x, req.z, req.default_ground_y, req.overlap_search_step}) ||
+        req.overlap_search_step <= 0.0f) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "place_grounded: non-finite coordinate or non-positive search step",
+                          req.entity_id);
     }
     auto it = std::ranges::find(doc.entities, req.entity_id, &ecs::SceneEntityDesc::id);
     if (it == doc.entities.end() && !req.create_if_missing) {
@@ -196,6 +207,12 @@ Result<GroundedPlaceResult> place_grounded(ecs::SceneDocument& doc,
         shifted = true;
     }
 
+    // Guards against NaN/Inf already stored in the document (e.g. a broken support transform).
+    if (!all_finite({box.center[0], box.center[1], box.center[2]})) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "place_grounded: computed position is not finite", req.entity_id);
+    }
+
     // Copy the support id before mutating doc.entities (Box ids point into it).
     GroundedPlaceResult result{
         .final_position = box.center,
@@ -219,7 +236,10 @@ Result<GroundedPlaceResult> place_grounded(ecs::SceneDocument& doc,
 
 Result<std::vector<std::string>> scatter_grounded(ecs::SceneDocument& doc,
                                                   const ScatterRequest& req) {
-    if (req.min_x > req.max_x || req.min_z > req.max_z || req.min_spacing < 0.0f) {
+    if (!all_finite({req.min_x, req.max_x, req.min_z, req.max_z, req.min_spacing,
+                     req.default_ground_y, req.scale[0], req.scale[1], req.scale[2]}) ||
+        req.min_x > req.max_x || req.min_z > req.max_z || req.min_spacing < 0.0f ||
+        req.scale[0] <= 0.0f || req.scale[1] <= 0.0f || req.scale[2] <= 0.0f) {
         return make_error(ErrorCode::InvalidArgument, "scatter_grounded: invalid region");
     }
 
