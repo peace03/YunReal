@@ -44,5 +44,9 @@
 - 프리미티브마다 인덱스 범위·재질을 보관(`MeshAsset::submeshes`)하고 런타임은 프리미티브별로 드로우합니다. 텍스처(albedo/emissive sRGB, normal/MR 선형)는 전체 밉 체인으로 올리며, 디코딩은 워커 스레드에서 병렬로 합니다.
 - `alphaMode: MASK`는 G-Buffer와 CSM 그림자 모두에서 알파 테스트됩니다.
 - 기본 씬의 노드 변환은 노드 하나만 쓰는 메시의 정점에 구워 넣습니다. 여러 노드가 인스턴싱하는 메시는 로컬 공간을 유지하며, 런타임이 `(VB, IB, first_index, index_count, 재질)` 기준으로 그룹화해 `StructuredBuffer` + `SV_InstanceID`(베이스 오프셋은 상수 전달)로 `draw_indexed(instance_count = N)` 1회 GPU 인스턴싱 드로우로 배칭합니다.
-- **환경맵(`settings.environment_hdri`)**: 씬 설정에 `.hdr`(Radiance RGBE) 경로 또는 프리셋(`procedural_day`/`procedural_sunset`/`procedural_studio`)을 지정하면 `yr_asset::load_hdr_rgba32f` → `PbrPipeline::bake_ibl` equirectangular 큐브맵 베이크로 IBL과 스카이박스를 갱신합니다. 커스텀 HDRI일 때는 스카이 패스가 배경을 덮어쓰지 않으며, 잘못된 경로는 경고 후 `procedural_day`로 폴백합니다.
+- **환경맵(`settings.environment_hdri`)**: 씬 설정에 `.hdr`(Radiance RGBE) 경로 또는 프리셋(`procedural_day`/`procedural_sunset`/`procedural_studio`)을 지정하면 `yr_asset::load_hdr_rgba32f` → `PbrPipeline::bake_ibl` equirectangular 큐브맵 베이크(env 512, prefilter 256~512)로 IBL과 스카이박스를 갱신합니다. 커스텀 HDRI일 때는 스카이 패스가 배경을 덮어쓰지 않으며, 잘못된 경로는 경고 후 `procedural_day`로 폴백합니다.
+- **포토리얼리즘 업그레이드 (Phase A·B)**:
+  - **PBR/그림자/AO**: Turquin+Fdez-Agüera 멀티스캐터링 에너지 보존, Lagarde Specular Occlusion, Jimenez Multi-Bounce AO, CSM 2048×2048 + 16-tap Vogel PCSS(IGN 회전·캐스케이드 10% 블렌딩), 8-step Screen-Space Contact Shadows, GTAO 시간적 회전 + 3×3 깊이·노멀 bilateral 필터.
+  - **PostFX/시네마틱**: Halton(2,3) 16-phase TAA 지터 + 3×3 Closest-Depth Velocity Dilation + 5-tap Catmull-Rom + RCAS 샤프닝, 실제 CSM 행렬 연동 Volumetric Fog 갓레이 + IGN 지터, 원경 Aerial Perspective, 64-bin 히스토그램 Auto Exposure(옵트인), 6-mip 에너지 보존 Bloom, AgX 카메라 마감(Vignette/대비/채도).
+  - **하드웨어 RT-GI (`--rt-gi`)**: `VK_KHR_ray_query` 기반 RT 반사·확산 GI·콘 소프트 섀도우에 velocity 재투영 Temporal + 깊이·노멀 인지 2-pass À-Trous 디노이저를 적용하고, `rt_composite` 패스가 반사·간접광(색 번짐)을 메인 `hdr_lit`에 물리적으로 합성합니다(기본값은 `enable_rt_gi = false` 유지).
 - 재현 가능한 대형 씬 측정: `scripts/bench_sponza.ps1`.
