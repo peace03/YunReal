@@ -59,7 +59,61 @@ bool is_windows_drive_path(std::string_view path) {
     return false;
 }
 
+// Absolute, normalized, with the nearest existing ancestor canonicalized (follows links/junctions).
+// Returns an empty path when the location cannot be verified, so callers fail closed.
+std::filesystem::path resolve_for_containment(const std::filesystem::path& path) {
+    std::error_code ec;
+    const auto normal = std::filesystem::absolute(path, ec).lexically_normal();
+    if (ec) {
+        return {};
+    }
+    auto existing = normal;
+    std::filesystem::path tail;
+    // symlink_status (not exists) so that a dangling link counts as present and fails canonical().
+    while (std::filesystem::symlink_status(existing, ec).type() ==
+               std::filesystem::file_type::not_found &&
+           existing.has_relative_path()) {
+        tail = tail.empty() ? existing.filename() : existing.filename() / tail;
+        existing = existing.parent_path();
+    }
+    const auto canon = std::filesystem::canonical(existing, ec);
+    if (ec) {
+        return {};
+    }
+    return (tail.empty() ? canon : canon / tail).lexically_normal();
+}
+
 } // namespace
+
+Result<std::filesystem::path> validate_path_within_roots(
+    const std::filesystem::path& candidate,
+    std::span<const std::filesystem::path> allowed_roots,
+    const std::filesystem::path& relative_base) {
+    if (candidate.empty()) {
+        return make_error(ErrorCode::InvalidArgument, "Path cannot be empty.");
+    }
+    if (allowed_roots.empty()) {
+        return candidate.lexically_normal();
+    }
+
+    // operator/ keeps drive-relative and rooted-without-drive semantics; containment rejects them.
+    const auto& base = relative_base.empty() ? allowed_roots.front() : relative_base;
+    const auto resolved =
+        resolve_for_containment(candidate.is_absolute() ? candidate : base / candidate);
+    if (!resolved.empty()) {
+        for (const auto& root : allowed_roots) {
+            if (root.empty()) {
+                continue;
+            }
+            const auto canon_root = resolve_for_containment(root);
+            if (!canon_root.empty() && is_within_root(resolved, canon_root)) {
+                return resolved;
+            }
+        }
+    }
+    return make_error(ErrorCode::InvalidArgument,
+                      "Path is outside the allowed roots: " + path_to_utf8(candidate));
+}
 
 Vfs::Vfs(std::filesystem::path project_root)
     : project_root_(std::move(project_root)) {

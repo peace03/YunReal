@@ -4,12 +4,22 @@
 #include "yunreal/core/types.hpp"
 
 #include <filesystem>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
 #include <vector>
 
 namespace yr {
+
+/// Resolves `candidate` and rejects it unless it stays inside one of `allowed_roots`.
+/// Empty `allowed_roots` means unrestricted (returns the normalized candidate). Otherwise relative
+/// paths resolve against `relative_base` (default: the first root) and the returned path is
+/// absolute with `..`, symlinks and junctions resolved; callers must use that returned path.
+[[nodiscard]] Result<std::filesystem::path> validate_path_within_roots(
+    const std::filesystem::path& candidate,
+    std::span<const std::filesystem::path> allowed_roots,
+    const std::filesystem::path& relative_base = {});
 
 /// Virtual filesystem with explicit project root and alias mounts (Phase 1).
 class Vfs {

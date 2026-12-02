@@ -4,6 +4,7 @@
 #include "yunreal/core/result.hpp"
 #include "yunreal/ecs/world.hpp"
 
+#include <filesystem>
 #include <functional>
 #include <iosfwd>
 #include <memory>
@@ -39,6 +40,9 @@ struct McpEngineHooks {
     std::function<Result<std::string>(std::string_view module_path)> reload_script;
     std::function<Result<std::string>(u32 steps, f32 fixed_dt, u64 seed)> step_simulation;
     std::function<void(std::string_view event_name, std::string_view payload_json)> on_live_sync;
+
+    /// When non-empty, path arguments of the default tools must stay inside one of these roots.
+    std::vector<std::filesystem::path> allowed_path_roots{};
 };
 
 /// Registry for YunReal MCP / JSON-RPC 2.0 tools (CLI & live editor bridge).
