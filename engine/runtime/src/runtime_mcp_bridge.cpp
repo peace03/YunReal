@@ -2,6 +2,7 @@
 
 #include "yunreal/ai_bridge/image_diff.hpp"
 #include "yunreal/asset/shader_compiler.hpp"
+#include "yunreal/runtime/playtest_runner.hpp"
 
 #include <chrono>
 #include <glaze/glaze.hpp>
@@ -25,6 +26,58 @@ struct ShaderRecompileResponse {
     u64 bindings = 0;
     std::string diagnostics;
 };
+
+struct PlaytestFileParams {
+    std::string replay_path;
+};
+
+struct LabelParams {
+    std::string label;
+};
+
+struct IdParams {
+    std::string id;
+};
+
+struct ScatterResponse {
+    bool ok = true;
+    std::vector<std::string> ids;
+};
+
+struct CheckpointResponse {
+    bool ok = true;
+    std::string id;
+    std::vector<scene::CheckpointInfo> checkpoints;
+};
+
+struct RollbackResponse {
+    bool ok = true;
+    std::string id;
+};
+
+constexpr glz::opts kLenient{.error_on_unknown_keys = false};
+
+template <class T>
+[[nodiscard]] Result<T> parse_params(std::string_view json, std::string_view tool) {
+    T value{};
+    if (!json.empty()) {
+        if (glz::read<kLenient>(value, json)) {
+            return make_error(ErrorCode::ParseError,
+                              "Failed to parse " + std::string(tool) + " parameters.");
+        }
+    }
+    return value;
+}
+
+template <class T>
+[[nodiscard]] Result<std::string> to_json(const T& value, std::string_view tool) {
+    std::string out;
+    if (glz::write_json(value, out)) {
+        return make_error(ErrorCode::ParseError,
+                          "Failed to serialize " + std::string(tool) + " response.");
+    }
+    return out;
+}
 
 } // namespace mcp_bridge_detail
 
@@ -155,6 +208,158 @@ void EngineRuntime::Impl::bind_mcp_tools(EngineRuntime& runtime) {
             return make_error(ErrorCode::ParseError, "Failed to serialize sim.step response.");
         }
         return out;
+    };
+
+    // Live scene <-> JSON helpers for the authoring workflow tools.
+    const auto snapshot_scene = [this]() -> Result<std::string> {
+        if (!initialized) {
+            return make_error(ErrorCode::InvalidArgument, "EngineRuntime is not initialized.");
+        }
+        return ecs::save_scene_json(world, active_settings);
+    };
+    // Re-activates the active scene from `json`; restores the previous state if that fails.
+    const auto apply_scene = [this, snapshot_scene](const std::string& json) -> Result<void> {
+        auto prev = snapshot_scene();
+        if (!prev) {
+            return std::unexpected(prev.error());
+        }
+        auto res = activate_scene(active_scene_path, [&](ecs::World& w) {
+            return ecs::load_scene_json(w, json);
+        });
+        if (!res) {
+            (void)activate_scene(active_scene_path, [&](ecs::World& w) {
+                return ecs::load_scene_json(w, *prev);
+            });
+            return std::unexpected(res.error());
+        }
+        return {};
+    };
+    // Parses the live scene, lets `edit` mutate it, then applies the edited document.
+    const auto edit_scene =
+        [snapshot_scene, apply_scene](
+            const std::function<Result<std::string>(ecs::SceneDocument&)>& edit)
+        -> Result<std::string> {
+        auto json = snapshot_scene();
+        if (!json) {
+            return std::unexpected(json.error());
+        }
+        ecs::SceneDocument doc{};
+        if (glz::read<mcp_bridge_detail::kLenient>(doc, *json)) {
+            return make_error(ErrorCode::ParseError, "Failed to parse live scene JSON.");
+        }
+        auto out = edit(doc);
+        if (!out) {
+            return out;
+        }
+        std::string edited;
+        if (glz::write_json(doc, edited)) {
+            return make_error(ErrorCode::ParseError, "Failed to serialize edited scene.");
+        }
+        if (auto ok = apply_scene(edited); !ok) {
+            return std::unexpected(ok.error());
+        }
+        return out;
+    };
+
+    // 10. scene.place_grounded
+    hooks.place_grounded = [edit_scene](std::string_view params) -> Result<std::string> {
+        auto req = mcp_bridge_detail::parse_params<scene::GroundedPlaceRequest>(
+            params, "scene.place_grounded");
+        if (!req) {
+            return std::unexpected(req.error());
+        }
+        return edit_scene([&](ecs::SceneDocument& doc) -> Result<std::string> {
+            auto placed = scene::place_grounded(doc, *req);
+            if (!placed) {
+                return std::unexpected(placed.error());
+            }
+            return mcp_bridge_detail::to_json(*placed, "scene.place_grounded");
+        });
+    };
+
+    // 11. scene.scatter_grounded
+    hooks.scatter_grounded = [edit_scene](std::string_view params) -> Result<std::string> {
+        auto req = mcp_bridge_detail::parse_params<scene::ScatterRequest>(
+            params, "scene.scatter_grounded");
+        if (!req) {
+            return std::unexpected(req.error());
+        }
+        return edit_scene([&](ecs::SceneDocument& doc) -> Result<std::string> {
+            auto ids = scene::scatter_grounded(doc, *req);
+            if (!ids) {
+                return std::unexpected(ids.error());
+            }
+            return mcp_bridge_detail::to_json(
+                mcp_bridge_detail::ScatterResponse{.ok = true, .ids = std::move(*ids)},
+                "scene.scatter_grounded");
+        });
+    };
+
+    // 12. scene.checkpoint
+    hooks.checkpoint_scene = [this, snapshot_scene](std::string_view params) -> Result<std::string> {
+        auto p = mcp_bridge_detail::parse_params<mcp_bridge_detail::LabelParams>(
+            params, "scene.checkpoint");
+        if (!p) {
+            return std::unexpected(p.error());
+        }
+        auto json = snapshot_scene();
+        if (!json) {
+            return std::unexpected(json.error());
+        }
+        std::string id = checkpoints.push(std::move(p->label), std::move(*json));
+        return mcp_bridge_detail::to_json(
+            mcp_bridge_detail::CheckpointResponse{
+                .ok = true, .id = std::move(id), .checkpoints = checkpoints.list()},
+            "scene.checkpoint");
+    };
+
+    // 13. scene.rollback
+    hooks.rollback_scene = [this, apply_scene](std::string_view params) -> Result<std::string> {
+        auto p =
+            mcp_bridge_detail::parse_params<mcp_bridge_detail::IdParams>(params, "scene.rollback");
+        if (!p) {
+            return std::unexpected(p.error());
+        }
+        // rollback() truncates the stack, so keep a copy to restore if the scene cannot be applied.
+        auto backup = checkpoints;
+        auto json = checkpoints.rollback(p->id);
+        if (!json) {
+            return std::unexpected(json.error());
+        }
+        if (auto ok = apply_scene(*json); !ok) {
+            checkpoints = std::move(backup);
+            return std::unexpected(ok.error());
+        }
+        const auto list = checkpoints.list();
+        return mcp_bridge_detail::to_json(
+            mcp_bridge_detail::RollbackResponse{.ok = true,
+                                                .id = list.empty() ? std::string{} : list.back().id},
+            "scene.rollback");
+    };
+
+    // 14. sim.playtest
+    hooks.run_playtest = [&runtime](std::string_view params) -> Result<std::string> {
+        auto cfg = mcp_bridge_detail::parse_params<PlaytestConfig>(params, "sim.playtest");
+        if (!cfg) {
+            return std::unexpected(cfg.error());
+        }
+        auto file = mcp_bridge_detail::parse_params<mcp_bridge_detail::PlaytestFileParams>(
+            params, "sim.playtest");
+        if (!file) {
+            return std::unexpected(file.error());
+        }
+        if (!file->replay_path.empty()) {
+            auto replay = load_replay_file(detail::path_from_utf8(file->replay_path));
+            if (!replay) {
+                return std::unexpected(replay.error());
+            }
+            cfg->replay = std::move(*replay);
+        }
+        auto report = run_headless_playtest(runtime, *cfg);
+        if (!report) {
+            return std::unexpected(report.error());
+        }
+        return mcp_bridge_detail::to_json(*report, "sim.playtest");
     };
 
     // Live-editor synchronization notification hook

@@ -39,6 +39,12 @@ struct McpEngineHooks {
         compare_golden;
     std::function<Result<std::string>(std::string_view module_path)> reload_script;
     std::function<Result<std::string>(u32 steps, f32 fixed_dt, u64 seed)> step_simulation;
+    // Optional workflow hooks (params JSON in, result JSON out); tools return UnsupportedFeature when unbound.
+    std::function<Result<std::string>(std::string_view params_json)> place_grounded;
+    std::function<Result<std::string>(std::string_view params_json)> scatter_grounded;
+    std::function<Result<std::string>(std::string_view params_json)> checkpoint_scene;
+    std::function<Result<std::string>(std::string_view params_json)> rollback_scene;
+    std::function<Result<std::string>(std::string_view params_json)> run_playtest;
     std::function<void(std::string_view event_name, std::string_view payload_json)> on_live_sync;
 
     /// When non-empty, path arguments of the default tools must stay inside one of these roots.
@@ -59,7 +65,7 @@ public:
 /// Creates a standard MCP tool registry instance.
 [[nodiscard]] std::unique_ptr<IMcpToolRegistry> create_mcp_registry();
 
-/// Registers YunReal's 9 canonical MCP tools against a live ECS world + optional runtime hooks.
+/// Registers YunReal's 14 canonical MCP tools against a live ECS world + optional runtime hooks.
 void register_default_tools(IMcpToolRegistry& registry,
                             ecs::World& world,
                             McpEngineHooks hooks = {});

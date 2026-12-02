@@ -485,6 +485,81 @@ void register_default_tools(IMcpToolRegistry& registry,
             return out;
         });
 
+    // 11-15. Workflow tools: thin pass-through to optional runtime hooks.
+    const auto register_hook_tool = [&registry, &hooks](
+                                        std::string name,
+                                        std::string description,
+                                        std::string schema,
+                                        std::function<Result<std::string>(std::string_view)> hook,
+                                        bool sync_live,
+                                        bool guard_replay_path) {
+        registry.register_tool(
+            McpToolInfo{.name = name,
+                        .description = std::move(description),
+                        .input_schema_json = std::move(schema)},
+            [hooks, name, hook = std::move(hook), sync_live, guard_replay_path](
+                std::string_view params_json) -> Result<std::string> {
+                if (!hook) {
+                    return make_error(ErrorCode::UnsupportedFeature, name + " hook is not bound.");
+                }
+                std::string params(params_json.empty() ? "{}" : std::string(params_json));
+                if (guard_replay_path && !hooks.allowed_path_roots.empty()) {
+                    glz::generic doc{};
+                    if (glz::read_json(doc, params) || !doc.is_object()) {
+                        return make_error(ErrorCode::ParseError,
+                                          "Failed to parse " + name + " parameters.");
+                    }
+                    auto& obj = doc.get_object();
+                    if (auto it = obj.find("replay_path"); it != obj.end()) {
+                        if (!it->second.is_string()) {
+                            return make_error(ErrorCode::InvalidArgument,
+                                              "replay_path must be a string.");
+                        }
+                        std::string path = it->second.get_string();
+                        if (auto ok = guard_path(hooks, path); !ok) {
+                            return std::unexpected(ok.error());
+                        }
+                        it->second = path;
+                        params.clear();
+                        if (glz::write_json(doc, params)) {
+                            return make_error(ErrorCode::ParseError,
+                                              "Failed to re-serialize " + name + " parameters.");
+                        }
+                    }
+                }
+                auto res = hook(params);
+                if (res && sync_live) {
+                    notify_live_sync(hooks, name, *res);
+                }
+                return res;
+            });
+    };
+    register_hook_tool(
+        "scene.place_grounded",
+        "Moves (or creates) an entity so its bottom face rests on the highest support at (x, z).",
+        R"({"type":"object","properties":{"entity_id":{"type":"string"},"x":{"type":"number"},"z":{"type":"number"},"create_if_missing":{"type":"boolean","default":false},"support_entity_id":{"type":"string"},"default_ground_y":{"type":"number","default":0},"avoid_overlap":{"type":"boolean","default":false},"overlap_search_step":{"type":"number","default":0.25}},"required":["entity_id","x","z"]})",
+        hooks.place_grounded, true, false);
+    register_hook_tool(
+        "scene.scatter_grounded",
+        "Deterministically scatters count grounded entities inside an XZ rectangle with minimum spacing.",
+        R"({"type":"object","properties":{"id_prefix":{"type":"string","default":"scatter"},"count":{"type":"integer"},"min_x":{"type":"number"},"max_x":{"type":"number"},"min_z":{"type":"number"},"max_z":{"type":"number"},"min_spacing":{"type":"number"},"seed":{"type":"integer","default":42},"scale":{"type":"array","items":{"type":"number"}},"prefab":{"type":"string"},"default_ground_y":{"type":"number"},"max_attempts_per_entity":{"type":"integer","default":64}},"required":["count","min_x","max_x","min_z","max_z"]})",
+        hooks.scatter_grounded, true, false);
+    register_hook_tool(
+        "scene.checkpoint",
+        "Saves a labeled snapshot of the live scene onto the bounded checkpoint stack.",
+        R"({"type":"object","properties":{"label":{"type":"string"}}})",
+        hooks.checkpoint_scene, false, false);
+    register_hook_tool(
+        "scene.rollback",
+        "Restores the live scene from a checkpoint id (latest when omitted), dropping newer ones.",
+        R"({"type":"object","properties":{"id":{"type":"string"}}})",
+        hooks.rollback_scene, true, false);
+    register_hook_tool(
+        "sim.playtest",
+        "Runs a headless replay playtest on the live scene and returns a PlaytestReport.",
+        R"({"type":"object","properties":{"max_steps":{"type":"integer","default":600},"fixed_dt":{"type":"number"},"seed":{"type":"integer","default":42},"tracked_entity_id":{"type":"string"},"stuck_window_steps":{"type":"integer"},"stuck_min_distance":{"type":"number"},"goal_log_substring":{"type":"string"},"replay":{"type":"object"},"replay_path":{"type":"string"}}})",
+        hooks.run_playtest, false, true);
+
     // 10. render.capture_review_pack
     register_review_pack_tool(registry, world, std::move(hooks));
 }

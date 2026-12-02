@@ -358,6 +358,32 @@ TEST_CASE("MCP default tools enforce allowed_path_roots", "[ai_bridge][mcp][secu
         REQUIRE_FALSE(patch.has_value());
         REQUIRE(patch.error().code == yr::ErrorCode::NotFound);
     }
+    SECTION("workflow tools: unbound hooks are unsupported, sim.playtest replay_path is guarded") {
+        for (const char* tool : {"scene.place_grounded", "scene.scatter_grounded",
+                                 "scene.checkpoint", "scene.rollback", "sim.playtest"}) {
+            const auto res = call(tool, "{}");
+            REQUIRE_FALSE(res.has_value());
+            REQUIRE(res.error().code == yr::ErrorCode::UnsupportedFeature);
+        }
+
+        yr::ai_bridge::McpEngineHooks bound;
+        bound.allowed_path_roots = {base / "root"};
+        std::string seen_params;
+        bound.run_playtest = [&seen_params](std::string_view p) -> yr::Result<std::string> {
+            seen_params.assign(p);
+            return std::string("{}");
+        };
+        auto reg2 = yr::ai_bridge::create_mcp_registry();
+        yr::ai_bridge::register_default_tools(*reg2, world, std::move(bound));
+        const auto bad = reg2->invoke("sim.playtest", R"({"replay_path":"../r.json"})");
+        REQUIRE_FALSE(bad.has_value());
+        REQUIRE(bad.error().code == yr::ErrorCode::InvalidArgument);
+        REQUIRE(seen_params.empty());
+        REQUIRE(reg2->invoke("sim.playtest", R"({"max_steps":5,"replay_path":"r.json"})")
+                    .has_value());
+        REQUIRE(seen_params.find("max_steps") != std::string::npos);
+        REQUIRE(seen_params.find("root") != std::string::npos); // rewritten to absolute path
+    }
     SECTION("\"all\" is passed through") {
         REQUIRE(call("shader.recompile", R"({"shader_path":"all"})").has_value());
         REQUIRE(call("script.reload", R"({"module_path":"all"})").has_value());
