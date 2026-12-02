@@ -110,6 +110,14 @@ public:
         bridge_.pressed_keys = std::move(keys);
     }
 
+    void set_mouse_state(const ScriptMouseState& state) override {
+        bridge_.mouse_x = state.x;
+        bridge_.mouse_y = state.y;
+        bridge_.mouse_buttons = state.buttons;
+        bridge_.wheel_x += state.wheel_x;
+        bridge_.wheel_y += state.wheel_y;
+    }
+
     Result<void> set_random_seed(u64 seed) override {
         // sfc32 seeded from the two 32-bit halves; warm-up rounds decorrelate small seeds.
         const std::string src = std::format(
@@ -303,7 +311,9 @@ public:
     }
 
     Result<void> step_update(ecs::World& world, f32 dt) override {
-        return step_hook(world, detail::HookKind::Update, dt);
+        auto result = step_hook(world, detail::HookKind::Update, dt);
+        bridge_.wheel_x = bridge_.wheel_y = 0.0f; // each scroll is visible to one update only
+        return result;
     }
 
     Result<void> detach_entity_script(ecs::World& world, flecs::entity entity) override {

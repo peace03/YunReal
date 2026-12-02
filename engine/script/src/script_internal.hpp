@@ -80,6 +80,12 @@ struct JsBridgeState {
     std::vector<ScriptDiagnostic>* diagnostics = nullptr;
     /// Lower-case names of keys currently held (set by the host each frame).
     std::vector<std::string> pressed_keys;
+    /// Pointer state (window client coordinates); wheel_* is cleared after each step_update.
+    f32 mouse_x = 0.0f;
+    f32 mouse_y = 0.0f;
+    u32 mouse_buttons = 0;
+    f32 wheel_x = 0.0f;
+    f32 wheel_y = 0.0f;
 };
 
 class ScopedJsValue {
