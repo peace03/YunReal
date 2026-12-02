@@ -150,18 +150,30 @@ Result<void> rt_denoise_signal(RtGiPipeline::Impl& s, rhi::IRhiDevice& device,
     h.cur ^= 1u;
     h.valid = true;
 
-    // 2. Two edge-aware a-trous iterations (steps 1, 2 => 7x7 footprint), the last one back
-    //    into the RDG target.
-    c.flags_or_pad = signal == 1u ? 2u : 0u;
-    c.step_or_flags = 1u;
-    if (auto r = dispatch_filter(s, device, cmd, kPsoAtrous, c, srvs(cur), s.scratch,
-                                 "rt_denoise_atrous");
-        !r) {
-        return r;
+    // 2. Edge-aware a-trous iterations (step 1, 2, 4, 8), ping-ponging scratch/target so that
+    //    the last one lands in the RDG target (history `cur` is never overwritten).
+    u32 iters = (std::min)(s.desc.atrous_iterations, 4u);
+    if (iters == 0u) {
+        if (signal != 0u) { // rt_shadows target is R16 (format mismatch for copy_texture)
+            cmd.copy_texture(target, cur);
+            return {};
+        }
+        iters = 1u; // ponytail: shadows signal can't be copied (R16); runs one a-trous pass.
     }
-    c.step_or_flags = 2u;
-    return dispatch_filter(s, device, cmd, signal == 0u ? kPsoAtrousR16 : kPsoAtrous, c,
-                           srvs(s.scratch), target, "rt_denoise_atrous");
+    c.flags_or_pad = signal == 1u ? 2u : 0u;
+    rhi::TextureHandle src = cur;
+    for (u32 i = 0; i < iters; ++i) {
+        const bool to_target = ((iters - 1u - i) & 1u) == 0u;
+        const rhi::TextureHandle dst = to_target ? target : s.scratch;
+        c.step_or_flags = 1u << i;
+        const u32 pso = (to_target && signal == 0u) ? kPsoAtrousR16 : kPsoAtrous;
+        if (auto r = dispatch_filter(s, device, cmd, pso, c, srvs(src), dst, "rt_denoise_atrous");
+            !r) {
+            return r;
+        }
+        src = dst;
+    }
+    return {};
 }
 
 Result<void> rt_composite(RtGiPipeline::Impl& s, rhi::IRhiDevice& device,
