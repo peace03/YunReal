@@ -15,8 +15,10 @@ using Readbacks = std::vector<std::vector<u8>>;
 
 // Registers PBR (+ RT-GI when given) into one graph and executes it `frames` times, one submit
 // per frame like the runtime. Returns the readback of `resource` after the last two frames.
+// `extents` (optional) receives the rt_reflections / gi_irradiance texture extents.
 Readbacks run_frames(rhi::IRhiDevice& device, render::PbrPipeline& pbr, render::RtGiPipeline* rt,
-                     const Scene& scene, u32 frames, std::string_view resource) {
+                     const Scene& scene, u32 frames, std::string_view resource,
+                     std::array<UVec2, 2>* extents = nullptr) {
     const auto camera = make_test_camera(kW, kH);
     const auto lights = sun_down();
     render::RenderGraph graph;
@@ -40,6 +42,10 @@ Readbacks run_frames(rhi::IRhiDevice& device, render::PbrPipeline& pbr, render::
             REQUIRE(rb.has_value());
             out.push_back(std::move(*rb));
         }
+    }
+    if (extents != nullptr) {
+        *extents = {device.texture_extent(graph.get_texture("rt_reflections")),
+                    device.texture_extent(graph.get_texture("gi_irradiance"))};
     }
     graph.release_gpu_resources(device);
     return out;
@@ -218,4 +224,104 @@ TEST_CASE("RtGi denoiser is safe on a single headless frame", "[rt_gi][rt][denoi
     CHECK(count_non_finite(hdr.back()) == 0u);
     CHECK(device.validation_error_count() == 0);
     rt.destroy(device);
+}
+
+namespace {
+
+// Mean |half - full| luminance relative to the mean full-res luminance, over pixels on a
+// geometric edge (normal discontinuity or sky neighbour in the G-Buffer) and over the rest.
+std::array<f32, 2> edge_interior_error(const std::vector<u8>& normals, const std::vector<u8>& half,
+                                       const std::vector<u8>& full) {
+    f32 err[2] = {};
+    f32 ref[2] = {};
+    for (u32 y = 1; y < kH - 1; ++y) {
+        for (u32 x = 1; x < kW - 1; ++x) {
+            const auto n = read_rgba16f(normals, kW, x, y);
+            if (n[3] < 0.5f) {
+                continue;
+            }
+            bool edge = false;
+            const u32 nb[4][2] = {{x - 1, y}, {x + 1, y}, {x, y - 1}, {x, y + 1}};
+            for (const auto& q : nb) {
+                const auto m = read_rgba16f(normals, kW, q[0], q[1]);
+                edge |= m[3] < 0.5f || n[0] * m[0] + n[1] * m[1] + n[2] * m[2] < 0.7f;
+            }
+            const f32 lf = luminance(read_rgba16f(full, kW, x, y));
+            err[edge ? 0 : 1] += std::abs(luminance(read_rgba16f(half, kW, x, y)) - lf);
+            ref[edge ? 0 : 1] += lf;
+        }
+    }
+    return {err[0] / (ref[0] + 1e-6f), err[1] / (ref[1] + 1e-6f)};
+}
+
+} // namespace
+
+TEST_CASE("RtGi half-res trace upsamples reflections into full-res hdr_lit",
+          "[rt_gi][rt][composite][half_res][vulkan]") {
+    Fixture fx;
+    if (!fx.init(0.1f, 1.0f)) {
+        SKIP("Ray query unavailable.");
+    }
+    auto& device = *fx.dev;
+    auto lit = [&](bool half, std::array<UVec2, 2>* ext) {
+        render::RtGiPipeline rt;
+        REQUIRE(rt.initialize(device, {.enable_diffuse_gi = false, .half_res_trace = half})
+                    .has_value());
+        auto out = run_frames(device, fx.pbr, &rt, fx.scene, 4, "hdr_lit", ext).back();
+        rt.destroy(device);
+        return out;
+    };
+    const auto base = run_frames(device, fx.pbr, nullptr, fx.scene, 1, "hdr_lit").back();
+    const auto normals = run_frames(device, fx.pbr, nullptr, fx.scene, 1, "gbuffer_normal").back();
+    std::array<UVec2, 2> ext{};
+    const auto half = lit(true, &ext);
+    const auto full = lit(false, nullptr);
+
+    CHECK(ext[0] == UVec2(kW / 2, kH / 2));
+    CHECK(count_non_finite(half) == 0u);
+
+    const auto px = project(make_test_camera(kW, kH), kFloorNearWall);
+    const auto a = window_mean(base, px);
+    const auto h = window_mean(half, px);
+    const auto f = window_mean(full, px);
+    INFO("base r " << a[0] << " half r " << h[0] << " full r " << f[0]);
+    // Same red wall reflection as the full-res trace, within 25%.
+    CHECK(h[0] > a[0] + 0.1f);
+    CHECK(std::abs((h[0] - a[0]) - (f[0] - a[0])) < 0.25f * (f[0] - a[0]));
+
+    // Edge-aware upsample: silhouettes stay as close to the full-res result as the interior
+    // (measured: bilateral 0.26% vs 0.55% interior; plain bilinear bleeds to 0.99% at edges).
+    const auto e = edge_interior_error(normals, half, full);
+    INFO("relative error edge " << e[0] << " interior " << e[1]);
+    CHECK(e[0] < e[1]);
+    CHECK(e[0] < 0.02f);
+    CHECK(device.validation_error_count() == 0);
+}
+
+TEST_CASE("RtGi half-res trace keeps diffuse colour bleeding", "[rt_gi][rt][composite][half_res][vulkan]") {
+    Fixture fx;
+    if (!fx.init()) {
+        SKIP("Ray query unavailable.");
+    }
+    auto& device = *fx.dev;
+    render::RtGiPipeline rt;
+    REQUIRE(rt.initialize(device, {.enable_reflections = false,
+                                   .gi_rays_per_pixel = 4,
+                                   .half_res_trace = true})
+                .has_value());
+    std::array<UVec2, 2> ext{};
+    const auto base = run_frames(device, fx.pbr, nullptr, fx.scene, 1, "hdr_lit").back();
+    const auto lit = run_frames(device, fx.pbr, &rt, fx.scene, 4, "hdr_lit", &ext).back();
+    rt.destroy(device);
+
+    CHECK(ext[1] == UVec2(kW / 2, kH / 2));
+    CHECK(count_non_finite(lit) == 0u);
+    const auto px = project(make_test_camera(kW, kH), kFloorNearWall);
+    const auto a = window_mean(base, px);
+    const auto b = window_mean(lit, px);
+    INFO("base " << a[0] << "," << a[1] << "," << a[2] << " rt " << b[0] << "," << b[1] << ","
+                 << b[2]);
+    CHECK(b[0] / b[1] > (a[0] / a[1]) * 1.05f);
+    CHECK(b[0] > a[0]);
+    CHECK(device.validation_error_count() == 0);
 }
