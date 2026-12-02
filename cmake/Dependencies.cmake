@@ -295,6 +295,8 @@ if(YR_ENABLE_EDITOR)
                 "${imgui_SOURCE_DIR}"
                 "${imgui_SOURCE_DIR}/backends"
         )
+        # 32-bit ImWchar: code points above U+FFFF (emoji) survive text input instead of U+FFFD.
+        target_compile_definitions(imgui PUBLIC IMGUI_USE_WCHAR32)
         if(TARGET SDL3::SDL3-static)
             target_link_libraries(imgui PUBLIC SDL3::SDL3-static)
         endif()

@@ -1,7 +1,7 @@
 ﻿[CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("click", "doubleclick", "drag", "scroll", "key", "keys", "info")]
+    [ValidateSet("click", "doubleclick", "drag", "scroll", "key", "keys", "info", "type")]
     [string]$Action,
     # 대상 프로세스 이름 (확장자 제외): yunreal_editor, yunreal_player, YunRealArena ...
     [Parameter(Mandatory = $true)]
@@ -25,7 +25,9 @@ param(
     [int]$Notches = 0,
     [switch]$Horizontal,
     # click/doubleclick/drag/scroll/key/keys 에 적용할 수정키: ctrl,shift,alt
-    [string[]]$Modifiers = @()
+    [string[]]$Modifiers = @(),
+    # type: 확정된 유니코드 텍스트(한글 포함)를 포커스된 입력창에 넣는다. IME 조합 상태는 없다.
+    [string]$Text = ""
 )
 
 # 사용자의 마우스·키보드·창 포커스를 건드리지 않고 YunReal 앱(에디터·플레이어)에 입력을 보낸다.
@@ -67,6 +69,8 @@ public static class YrWin {
 $WM_YR_MOUSE = 0x8000 + 0x11   # wParam = 버튼 비트(1 왼쪽, 2 오른쪽), lParam = x | y << 16
 $WM_YR_KEY = 0x8000 + 0x12     # wParam = 가상 키 코드, lParam = 1 누름 / 0 뗌
 $WM_YR_WHEEL = 0x8000 + 0x13   # wParam = 휠 델타 i16 (노치 x 120, 양수 = 위), lParam bit0 = 가로
+
+$WM_YR_TEXT = 0x8000 + 0x14    # wParam = UTF-32 코드포인트 하나 (순서대로 전송, 서로게이트는 합쳐서 보냄)
 
 $proc = Get-Process -Name $Process -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
 if (-not $proc) { throw "'$Process' 프로세스의 창을 찾지 못했습니다." }
@@ -124,6 +128,16 @@ function ClickOnce([int]$b, [int]$x, [int]$y) {
     MouseState $b $x $y
     Start-Sleep -Milliseconds $HoldMs
     MouseState 0 $x $y
+}
+
+# PowerShell 5.1 문자열은 UTF-16: 서로게이트 쌍을 하나의 코드포인트로 합쳐 순서대로 보낸다.
+function TypeText([string]$text) {
+    $i = 0
+    while ($i -lt $text.Length) {
+        $cp = [char]::ConvertToUtf32($text, $i)   # 짝이 안 맞는 서로게이트는 예외 -> 잘못된 입력 거부
+        $i += if ([char]::IsHighSurrogate($text[$i])) { 2 } else { 1 }
+        Send $WM_YR_TEXT $cp 0
+    }
 }
 
 switch ($Action) {
@@ -193,5 +207,9 @@ switch ($Action) {
     "keys" {
         if ($Keys.Count -eq 0) { throw "-Keys가 필요합니다." }
         PressKeys $Keys $HoldMs
+    }
+    "type" {
+        if (-not $Text) { throw "-Text가 필요합니다." }
+        TypeText $Text
     }
 }

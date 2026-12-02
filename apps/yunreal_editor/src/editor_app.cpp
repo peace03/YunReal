@@ -16,6 +16,20 @@
 
 namespace yr::editor {
 
+bool load_korean_font(ImGuiIO& io, const std::filesystem::path& font_path, f32 pixel_size) {
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(font_path, ec)) {
+        return false;
+    }
+    // GetGlyphRangesKorean in ImGui 1.91.9 = Latin + jamo + the full 11172 precomposed syllables.
+    ImFontConfig cfg{};
+    cfg.OversampleH = 1; // keeps the ~11k-glyph atlas small
+    cfg.OversampleV = 1;
+    const std::string utf8_path = font_path.generic_string();
+    return io.Fonts->AddFontFromFileTTF(utf8_path.c_str(), pixel_size, &cfg,
+                                        io.Fonts->GetGlyphRangesKorean()) != nullptr;
+}
+
 EditorApp::EditorApp()
     : mcp_input_buffer_(
           R"({"jsonrpc":"2.0","id":100,"method":"tools/call","params":{"name":"scene.inspect","arguments":{}}})") {}
@@ -84,6 +98,15 @@ Result<void> EditorApp::initialize(const EditorConfig& config) {
         io.IniFilename = nullptr;
     }
     ImGui::StyleColorsDark();
+    // Hangul needs a real font (ProggyClean has none). The system Malgun Gothic is used when
+    // present; otherwise ImGui's built-in font stays (Hangul then renders as '?').
+    {
+        // ponytail: fixed system path; use SHGetKnownFolderPath(FOLDERID_Fonts) if Windows lives elsewhere.
+        const std::filesystem::path malgun = "C:/Windows/Fonts/malgun.ttf";
+        if (!load_korean_font(io, malgun)) {
+            io.Fonts->AddFontDefault();
+        }
+    }
 
     if (!config.headless && config.window && config.window->native_handle()) {
         if (!ImGui_ImplSDL3_InitForVulkan(
@@ -350,6 +373,12 @@ void EditorApp::apply_injected_input() {
         }
     }
     injected_.keys.clear();
+
+    // Confirmed text (kInjectedTextMessage): one queue entry per code point, order preserved.
+    for (const char32_t cp : injected_text_) {
+        io.AddInputCharacter(static_cast<unsigned int>(cp));
+    }
+    injected_text_.clear();
 }
 
 Result<EditorFrameMetrics> EditorApp::tick_and_render_frame(rhi::TextureHandle external_target,

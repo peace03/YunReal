@@ -41,6 +41,9 @@ inline constexpr u32 kInjectedButtonMiddle = 4u;
 inline constexpr u32 kInjectedModShift = 1u;
 inline constexpr u32 kInjectedModCtrl = 2u;
 inline constexpr u32 kInjectedModAlt = 4u;
+/// kInjectedTextMessage: wParam = ONE confirmed UTF-32 code point (no surrogates; the sender
+/// splits UTF-16 pairs). Order is preserved; there is no IME composition state (see docs §6).
+inline constexpr u32 kInjectedTextMessage = 0x8000u + 0x14u;
 
 struct InjectedKey {
     i32 vk = 0; ///< Windows virtual-key code
@@ -62,6 +65,7 @@ struct InjectedInput {
     bool mouse_active = false;
     std::vector<InjectedMouseSample> mouse_samples; ///< oldest first, since the last poll
     std::vector<InjectedKey> keys;                  ///< oldest first, since the last poll
+    std::u32string text;                            ///< confirmed code points, in send order
     u32 modifiers = 0;                              ///< kInjectedMod* currently held
 };
 
@@ -78,6 +82,7 @@ private:
     std::vector<InjectedMouseSample> mouse_;
     InjectedMouseSample last_{};
     u32 modifiers_ = 0;
+    std::u32string text_;
     u64 mouse_ticks_ = 0;
 };
 

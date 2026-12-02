@@ -56,6 +56,12 @@ std::string injected_key_name(i32 vk) {
 }
 
 bool InjectedInputBuffer::push_message(u32 message, u64 wparam, i64 lparam, u64 now_ms) {
+    if (message == kInjectedTextMessage) {
+        const auto cp = static_cast<char32_t>(wparam);
+        // Reject NUL, surrogates and out-of-range values from a misbehaving sender.
+        if (cp != 0 && cp <= 0x10FFFFu && (cp < 0xD800u || cp > 0xDFFFu)) text_.push_back(cp);
+        return true;
+    }
     if (message == kInjectedMouseMessage) {
         last_.x = static_cast<f32>(static_cast<i16>(lparam & 0xFFFF));
         last_.y = static_cast<f32>(static_cast<i16>((lparam >> 16) & 0xFFFF));
@@ -90,6 +96,8 @@ void InjectedInputBuffer::poll(InjectedInput& out, u64 now_ms) {
     out.mouse_samples = std::move(mouse_);
     mouse_.clear();
     out.mouse_active = mouse_ticks_ != 0 && now_ms - mouse_ticks_ < 1500u;
+    out.text = std::move(text_);
+    text_.clear();
     out.modifiers = modifiers_;
 }
 

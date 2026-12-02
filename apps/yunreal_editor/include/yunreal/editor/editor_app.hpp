@@ -19,6 +19,11 @@ namespace yr::editor {
 
 /// Collaborative YunReal Phase 4 live-sync editor integrating EngineRuntime,
 /// Dear ImGui (docking), ImGuizmo, ImGuiRhiRenderer, and the 9-tool MCP registry.
+/// Loads `font_path` (a TTF with Hangul, e.g. C:\Windows\Fonts\malgun.ttf) as the default font
+/// with Latin + Hangul glyphs. Returns false and leaves ImGui's built-in font untouched if the
+/// file is missing or unreadable. Must run before the font atlas is built.
+bool load_korean_font(ImGuiIO& io, const std::filesystem::path& font_path, f32 pixel_size = 15.0f);
+
 class EditorApp {
 public:
     EditorApp();
@@ -165,6 +170,7 @@ public:
         injected_.mouse_active = input.mouse_active;
         injected_.keys = std::move(input.keys);
         injected_.modifiers = input.modifiers;
+        injected_text_ += input.text; // appended: a text burst is replayed in order
     }
 
     /// Queues an action that may re-render the runtime (MCP calls, profiling) to run after
@@ -212,6 +218,7 @@ private:
     std::vector<McpConsoleEntry> mcp_console_log_;
     std::vector<std::function<void()>> deferred_ui_actions_;
     platform::InjectedInput injected_;
+    std::u32string injected_text_;
     /// Mouse samples not yet shown to ImGui: one is applied per frame so a press and its release
     /// are never merged, however slow the frame was.
     std::deque<platform::InjectedMouseSample> injected_mouse_queue_;
