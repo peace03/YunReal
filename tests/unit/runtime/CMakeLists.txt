@@ -4,6 +4,7 @@ add_executable(yr_runtime_tests
     test_runtime_instancing.cpp
     test_runtime_rt_gi.cpp
     test_runtime_emissive_glass.cpp
+    test_playtest_runner.cpp
 )
 
 target_link_libraries(yr_runtime_tests
