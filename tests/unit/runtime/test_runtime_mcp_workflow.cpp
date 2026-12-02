@@ -160,3 +160,47 @@ TEST_CASE("MCP: sim.playtest returns a report and guards replay_path",
     std::error_code ec;
     fs::remove_all(root, ec);
 }
+
+TEST_CASE("MCP: failed scene.rollback keeps the checkpoint stack intact",
+          "[runtime][mcp][workflow]") {
+    const fs::path dir = fs::temp_directory_path() /
+                         ("yr_mcp_rb_" + std::to_string(std::chrono::steady_clock::now()
+                                                            .time_since_epoch()
+                                                            .count()));
+    fs::create_directories(dir);
+    const auto write_script = [&](const char* body) { std::ofstream(dir / "s.ts") << body; };
+    write_script("export function onUpdate(ctx: any, dt: number): void {}\n");
+    std::ofstream(dir / "rb.yun.scene.json") << R"({
+  "version": "1.0",
+  "entities": [{ "id": "crate", "components": {
+    "Transform": { "position": [0.0, 1.0, 0.0] },
+    "ScriptComponent": { "module_path": "s.ts", "enabled": true } } }]
+})";
+
+    yr::runtime::EngineRuntime rt;
+    REQUIRE(rt.initialize({.headless = true,
+                           .enable_rhi = false,
+                           .enable_audio = false,
+                           .enable_hot_reload = false})
+                .has_value());
+    REQUIRE(rt.load_scene_file(dir / "rb.yun.scene.json").has_value());
+    auto& reg = rt.mcp_registry();
+
+    REQUIRE(ok(rpc_call(reg, "scene.checkpoint", R"({"label":"a"})")));
+    REQUIRE(ok(rpc_call(reg, "scene.checkpoint", R"({"label":"b"})")));
+
+    // Breaking the script makes re-activating any snapshot fail after the stack was truncated.
+    write_script("export function onUpdate(ctx: any, dt: number { {{\n");
+    CHECK_FALSE(ok(rpc_call(reg, "scene.rollback", R"({"id":"cp_1"})")));
+
+    // Both checkpoints survive: cp_2 was not dropped by the failed rollback.
+    write_script("export function onUpdate(ctx: any, dt: number): void {}\n");
+    const auto listed = rpc_call(reg, "scene.checkpoint", R"({"label":"c"})");
+    REQUIRE(ok(listed));
+    CHECK(listed.find("cp_1") != std::string::npos);
+    CHECK(listed.find("cp_2") != std::string::npos);
+    CHECK(listed.find("cp_3") != std::string::npos);
+
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+}

@@ -320,11 +320,14 @@ void EngineRuntime::Impl::bind_mcp_tools(EngineRuntime& runtime) {
         if (!p) {
             return std::unexpected(p.error());
         }
+        // rollback() truncates the stack, so keep a copy to restore if the scene cannot be applied.
+        auto backup = checkpoints;
         auto json = checkpoints.rollback(p->id);
         if (!json) {
             return std::unexpected(json.error());
         }
         if (auto ok = apply_scene(*json); !ok) {
+            checkpoints = std::move(backup);
             return std::unexpected(ok.error());
         }
         const auto list = checkpoints.list();
