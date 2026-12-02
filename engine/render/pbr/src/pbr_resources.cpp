@@ -199,6 +199,11 @@ Result<void> PbrPipeline::Impl::init_samplers_and_fallbacks(rhi::IRhiDevice& dev
         !r) {
         return std::unexpected(r.error());
     }
+    if (auto r = impl.instance_arena.initialize(
+            device, pbr_detail::kUniformRingCapacity, false, true, "pbr_instance_ring");
+        !r) {
+        return std::unexpected(r.error());
+    }
 
     return {};
 }
@@ -226,6 +231,7 @@ void PbrPipeline::destroy(rhi::IRhiDevice& device) {
 
     impl_->ubo_arena.destroy(device);
     impl_->point_light_arena.destroy(device);
+    impl_->instance_arena.destroy(device);
 
     destroy_pipe(impl_->deferred_pso);
     destroy_cpipe(impl_->gtao_pso);

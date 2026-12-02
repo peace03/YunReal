@@ -73,8 +73,28 @@ struct PbrMaterialData {
     rhi::TextureHandle emissive_tex{};
     /// > 0: alpha-tested (glTF MASK); fragments with albedo alpha below it are discarded.
     f32 alpha_cutoff = 0.0f;
+
+    [[nodiscard]] bool operator==(const PbrMaterialData&) const noexcept = default;
 };
 
+/// One placement of a GPU-instanced draw (column-major matrices, like PbrDrawItem::model_matrix).
+struct PbrInstanceTransform {
+    std::array<f32, 16> model{
+        1.0f, 0.0f, 0.0f, 0.0f,
+        0.0f, 1.0f, 0.0f, 0.0f,
+        0.0f, 0.0f, 1.0f, 0.0f,
+        0.0f, 0.0f, 0.0f, 1.0f,
+    };
+    std::array<f32, 16> prev_model{
+        1.0f, 0.0f, 0.0f, 0.0f,
+        0.0f, 1.0f, 0.0f, 0.0f,
+        0.0f, 0.0f, 1.0f, 0.0f,
+        0.0f, 0.0f, 0.0f, 1.0f,
+    };
+};
+
+/// One indexed draw. With `instances` empty it draws once with model_matrix/prev_model_matrix;
+/// otherwise it is a single instanced draw_indexed over every entry and the two matrices are unused.
 struct PbrDrawItem {
     std::array<f32, 16> model_matrix{
         1.0f, 0.0f, 0.0f, 0.0f,
@@ -93,6 +113,7 @@ struct PbrDrawItem {
     u32 index_count = 0;
     u32 first_index = 0; // sub-range of a shared index buffer (one glTF primitive)
     PbrMaterialData material;
+    std::vector<PbrInstanceTransform> instances;
 };
 
 struct PbrGbufferTargets {

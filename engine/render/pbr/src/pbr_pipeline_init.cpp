@@ -147,7 +147,10 @@ Result<void> PbrPipeline::initialize(rhi::IRhiDevice& device, const PbrPipelineD
                  .offset_bytes = static_cast<u32>(offsetof(asset::Vertex, position)),
                  .buffer_slot = 0},
             },
-            .bindings = {{.set = 0, .binding = 0, .kind = rhi::BindingKind::ConstantBuffer}},
+            .bindings = {
+                {.set = 0, .binding = 0, .kind = rhi::BindingKind::ConstantBuffer},
+                {.set = 0, .binding = 3, .kind = rhi::BindingKind::StorageBufferSrv},
+            },
             .vertex_stride_bytes = sizeof(asset::Vertex),
             .color_formats = {},
             .depth_format = rhi::Format::D32_FLOAT,
@@ -180,6 +183,7 @@ Result<void> PbrPipeline::initialize(rhi::IRhiDevice& device, const PbrPipelineD
                 {.set = 0, .binding = 0, .kind = rhi::BindingKind::ConstantBuffer},
                 {.set = 0, .binding = 1, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
                 {.set = 0, .binding = 2, .is_texture = false, .kind = rhi::BindingKind::Sampler},
+                {.set = 0, .binding = 3, .kind = rhi::BindingKind::StorageBufferSrv},
             },
             .vertex_stride_bytes = sizeof(asset::Vertex),
             .color_formats = {},
@@ -225,6 +229,7 @@ Result<void> PbrPipeline::initialize(rhi::IRhiDevice& device, const PbrPipelineD
                 {.set = 0, .binding = 4, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
                 {.set = 0, .binding = 5, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
                 {.set = 0, .binding = 6, .kind = rhi::BindingKind::Sampler},
+                {.set = 0, .binding = 7, .kind = rhi::BindingKind::StorageBufferSrv},
             },
             .vertex_stride_bytes = sizeof(asset::Vertex),
             .color_formats = {

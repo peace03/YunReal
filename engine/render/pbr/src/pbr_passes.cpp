@@ -5,6 +5,7 @@
 #include <cmath>
 #include <numbers>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace yr::render {
@@ -42,6 +43,17 @@ Result<void> PbrPipeline::render_shadow_cascades(rhi::IRhiDevice& device,
         out_csm.shadow_array_tex = impl_->owned_shadow_array_tex;
     }
 
+    const bool draw_casters = impl_->desc.enable_csm && lights.sun.cast_shadows && !draws.empty();
+    pbr_detail::InstanceUpload instances{};
+    if (draw_casters) {
+        // One upload serves all cascades: every cascade reads the same transforms.
+        auto inst_res = pbr_detail::upload_draw_instances(device, impl_->instance_arena, draws);
+        if (!inst_res) {
+            return std::unexpected(inst_res.error());
+        }
+        instances = std::move(*inst_res);
+    }
+
     for (u32 c = 0; c < out_csm.cascade_count; ++c) {
         cmd_list.begin_render_pass({
             .depth_target = out_csm.shadow_array_tex,
@@ -54,11 +66,11 @@ Result<void> PbrPipeline::render_shadow_cascades(rhi::IRhiDevice& device,
             .depth_array_slice = c,
         });
 
-        if (impl_->desc.enable_csm && lights.sun.cast_shadows && !draws.empty()) {
+        if (draw_casters) {
             rhi::PipelineHandle bound_pso{};
-            for (const auto& draw : draws) {
-                if (!draw.vertex_buffer.is_valid() || !draw.index_buffer.is_valid() ||
-                    draw.index_count == 0u) {
+            for (usize i = 0; i < draws.size(); ++i) {
+                const PbrDrawItem& draw = draws[i];
+                if (instances.count[i] == 0u) {
                     continue;
                 }
                 const bool masked = draw.material.alpha_cutoff > 0.0f;
@@ -70,9 +82,9 @@ Result<void> PbrPipeline::render_shadow_cascades(rhi::IRhiDevice& device,
                 }
                 pbr_detail::ShadowDrawConstantsGpu draw_const{
                     .light_view_proj = out_csm.light_view_proj[c],
-                    .model = draw.model_matrix,
                     .mask_params = {draw.material.alpha_cutoff,
                                     draw.material.base_color_factor[3], 0.0f, 0.0f},
+                    .instance_params = {instances.first[i], 0u, 0u, 0u},
                 };
                 auto slice_res = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(draw_const));
                 if (!slice_res) {
@@ -80,6 +92,8 @@ Result<void> PbrPipeline::render_shadow_cascades(rhi::IRhiDevice& device,
                     return std::unexpected(slice_res.error());
                 }
                 cmd_list.set_uniform_buffer(0, 0, slice_res->buffer, slice_res->offset_bytes, slice_res->size_bytes);
+                cmd_list.set_storage_buffer(0, 3, instances.slice.buffer, instances.slice.offset_bytes,
+                                            instances.slice.size_bytes);
                 if (masked) {
                     cmd_list.set_texture(0, 1, draw.material.albedo_tex.is_valid()
                                                    ? draw.material.albedo_tex
@@ -88,7 +102,10 @@ Result<void> PbrPipeline::render_shadow_cascades(rhi::IRhiDevice& device,
                 }
                 cmd_list.set_vertex_buffer(0, draw.vertex_buffer, 0);
                 cmd_list.set_index_buffer(draw.index_buffer, 0, true);
-                cmd_list.draw_indexed({.index_count = draw.index_count, .first_index = draw.first_index});
+                // SV_InstanceID is 0-based; the draw's base comes from instance_params.x.
+                cmd_list.draw_indexed({.index_count = draw.index_count,
+                                       .instance_count = instances.count[i],
+                                       .first_index = draw.first_index});
             }
         }
 
@@ -128,6 +145,11 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
         return std::unexpected(frame_slice.error());
     }
 
+    auto instances = pbr_detail::upload_draw_instances(device, impl_->instance_arena, draws);
+    if (!instances) {
+        return std::unexpected(instances.error());
+    }
+
     cmd_list.begin_render_pass({
         .color_targets = {
             targets.albedo,
@@ -152,19 +174,18 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
     cmd_list.set_pipeline(impl_->gbuffer_pso);
     cmd_list.set_uniform_buffer(0, 0, frame_slice->buffer, frame_slice->offset_bytes, frame_slice->size_bytes);
     cmd_list.set_sampler(0, 6, impl_->linear_repeat_sampler);
+    cmd_list.set_storage_buffer(0, 7, instances->slice.buffer, instances->slice.offset_bytes,
+                                instances->slice.size_bytes);
 
-    for (const auto& draw : draws) {
-        if (!draw.vertex_buffer.is_valid() || !draw.index_buffer.is_valid() ||
-            draw.index_count == 0u) {
+    for (usize i = 0; i < draws.size(); ++i) {
+        const PbrDrawItem& draw = draws[i];
+        if (instances->count[i] == 0u) {
             continue;
         }
         const bool has_normal = draw.material.normal_tex.is_valid();
         const bool has_emissive = draw.material.emissive_tex.is_valid();
 
         pbr_detail::GbufferDrawConstantsGpu draw_const{
-            .model = draw.model_matrix,
-            .prev_model = draw.prev_model_matrix,
-            .normal_matrix = pbr_detail::compute_normal_matrix(draw.model_matrix),
             .base_color_factor = draw.material.base_color_factor,
             .pbr_factors = {
                 draw.material.metallic_factor,
@@ -178,6 +199,7 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
                 draw.material.emissive_factor[2],
                 draw.material.alpha_cutoff,
             },
+            .instance_params = {instances->first[i], 0u, 0u, 0u},
         };
         auto draw_slice = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(draw_const));
         if (!draw_slice) {
@@ -192,7 +214,9 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
         cmd_list.set_texture(0, 5, has_emissive ? draw.material.emissive_tex : impl_->fallback_black_tex);
         cmd_list.set_vertex_buffer(0, draw.vertex_buffer, 0);
         cmd_list.set_index_buffer(draw.index_buffer, 0, true);
-        cmd_list.draw_indexed({.index_count = draw.index_count, .first_index = draw.first_index});
+        cmd_list.draw_indexed({.index_count = draw.index_count,
+                               .instance_count = instances->count[i],
+                               .first_index = draw.first_index});
     }
 
     cmd_list.end_render_pass();

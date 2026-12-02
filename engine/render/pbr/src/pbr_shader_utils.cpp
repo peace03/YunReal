@@ -155,6 +155,42 @@ void RingBufferArena::destroy(rhi::IRhiDevice& device) {
     pages_.clear();
 }
 
+Result<InstanceUpload> upload_draw_instances(rhi::IRhiDevice& device,
+                                             RingBufferArena& arena,
+                                             std::span<const PbrDrawItem> draws) {
+    InstanceUpload out{};
+    out.first.resize(draws.size(), 0u);
+    out.count.resize(draws.size(), 0u);
+    std::vector<InstanceDataGpu> gpu;
+    auto push = [&](const std::array<f32, 16>& model, const std::array<f32, 16>& prev) {
+        gpu.push_back({.model = model, .prev_model = prev, .normal_matrix = compute_normal_matrix(model)});
+    };
+    for (usize i = 0; i < draws.size(); ++i) {
+        const PbrDrawItem& d = draws[i];
+        if (!d.vertex_buffer.is_valid() || !d.index_buffer.is_valid() || d.index_count == 0u) {
+            continue;
+        }
+        out.first[i] = static_cast<u32>(gpu.size());
+        if (d.instances.empty()) {
+            push(d.model_matrix, d.prev_model_matrix);
+        }
+        for (const auto& inst : d.instances) {
+            push(inst.model, inst.prev_model);
+        }
+        out.count[i] = static_cast<u32>(gpu.size()) - out.first[i];
+    }
+    if (gpu.empty()) {
+        gpu.emplace_back(); // keep the StructuredBuffer binding valid for an empty pass
+    }
+    auto slice = arena.upload(device, std::span<const u8>(reinterpret_cast<const u8*>(gpu.data()),
+                                                          gpu.size() * sizeof(InstanceDataGpu)));
+    if (!slice) {
+        return std::unexpected(slice.error());
+    }
+    out.slice = *slice;
+    return out;
+}
+
 Result<std::filesystem::path> resolve_pbr_shader_dir() {
     std::error_code ec;
     const auto cwd = std::filesystem::current_path(ec);

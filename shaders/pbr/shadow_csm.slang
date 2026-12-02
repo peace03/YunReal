@@ -9,9 +9,22 @@ struct ShadowVertexOutput {
 [[vk::binding(0, 0)]]
 cbuffer ShadowDrawConstants {
     float4x4 light_view_proj;
-    float4x4 model;
     float4 mask_params; // x: alpha cutoff, y: base color alpha factor (alpha-tested draws only)
+    uint4 instance_params; // x: index of this draw's first entry in g_instances
 };
+
+struct InstanceData {
+    float4x4 model;
+    float4x4 prev_model;
+    float4x4 normal_matrix;
+};
+
+[[vk::binding(3, 0)]]
+StructuredBuffer<InstanceData> g_instances;
+
+float4 instance_world_pos(float3 position, uint instance_id) {
+    return mul(g_instances[instance_params.x + instance_id].model, float4(position, 1.0f));
+}
 
 [[vk::binding(1, 0)]]
 Texture2D<float4> g_mask_albedo_tex;
@@ -30,9 +43,9 @@ struct ShadowMaskVertexOutput {
 };
 
 [shader("vertex")]
-ShadowVertexOutput vs_main(ShadowVertexInput input) {
+ShadowVertexOutput vs_main(ShadowVertexInput input, uint instance_id : SV_InstanceID) {
     ShadowVertexOutput output;
-    float4 world_pos = mul(model, float4(input.position, 1.0f));
+    float4 world_pos = instance_world_pos(input.position, instance_id);
     output.position = mul(light_view_proj, world_pos);
     return output;
 }
@@ -44,9 +57,9 @@ void fs_main() {
 // Alpha-tested casters (glTF MASK: foliage, chains) must cut their shadow like the G-Buffer cuts
 // the surface, otherwise leaves cast solid quads.
 [shader("vertex")]
-ShadowMaskVertexOutput vs_mask(ShadowMaskVertexInput input) {
+ShadowMaskVertexOutput vs_mask(ShadowMaskVertexInput input, uint instance_id : SV_InstanceID) {
     ShadowMaskVertexOutput output;
-    float4 world_pos = mul(model, float4(input.position, 1.0f));
+    float4 world_pos = instance_world_pos(input.position, instance_id);
     output.position = mul(light_view_proj, world_pos);
     output.uv0 = input.uv0;
     return output;
