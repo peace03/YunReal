@@ -9,7 +9,7 @@ cbuffer BloomConstants {
     float threshold;
     float knee;
     float filter_radius;
-    float _pad0;
+    float upsample_blend;
 };
 
 [[vk::binding(1, 0)]]
@@ -102,5 +102,6 @@ void cs_bloom_upsample(uint3 gid : SV_DispatchThreadID) {
 
     float3 upsampled = sum / 12.0f;
     float3 base_val = sanitize_hdr(base_mip_tex.Load(int3(gid.xy, 0)).rgb);
-    dst_tex[gid.xy] = float4(sanitize_hdr(base_val + upsampled), 1.0f);
+    // Energy-preserving blend: lerp toward the wider glow instead of additive accumulation.
+    dst_tex[gid.xy] = float4(sanitize_hdr(lerp(base_val, upsampled, saturate(upsample_blend))), 1.0f);
 }

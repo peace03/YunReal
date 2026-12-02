@@ -171,6 +171,7 @@ Result<void> compile_all_pipelines(rhi::IRhiDevice& device, PostFxState& impl) {
                 B{.set = 0, .binding = 3, .is_texture = true, .kind = K::TextureSrv},
                 B{.set = 0, .binding = 4, .kind = K::Sampler},
                 B{.set = 0, .binding = 5, .is_texture = true, .kind = K::TextureUav},
+                B{.set = 0, .binding = 6, .is_texture = true, .kind = K::TextureSrv},
             },
             "PostFxTaaPipe", impl.taa_cs, impl.taa_pipe);
         !r) {
@@ -213,6 +214,30 @@ Result<void> compile_all_pipelines(rhi::IRhiDevice& device, PostFxState& impl) {
         return r;
     }
 
+    if (auto r = compile_compute_pipeline(
+            device, compiler, "shaders/postfx/auto_exposure.slang", "cs_ae_histogram",
+            {
+                B{.set = 0, .binding = 0, .kind = K::ConstantBuffer},
+                B{.set = 0, .binding = 1, .is_texture = true, .kind = K::TextureSrv},
+                B{.set = 0, .binding = 2, .kind = K::StorageBufferUav},
+            },
+            "PostFxAeHistogramPipe", impl.ae_histogram_cs, impl.ae_histogram_pipe);
+        !r) {
+        return r;
+    }
+
+    if (auto r = compile_compute_pipeline(
+            device, compiler, "shaders/postfx/auto_exposure.slang", "cs_ae_average",
+            {
+                B{.set = 0, .binding = 0, .kind = K::ConstantBuffer},
+                B{.set = 0, .binding = 2, .kind = K::StorageBufferUav},
+                B{.set = 0, .binding = 3, .is_texture = true, .kind = K::TextureUav},
+            },
+            "PostFxAeAveragePipe", impl.ae_average_cs, impl.ae_average_pipe);
+        !r) {
+        return r;
+    }
+
     return compile_compute_pipeline(
         device, compiler, "shaders/postfx/tonemap_agx.slang", "cs_tonemap_agx",
         {
@@ -221,6 +246,7 @@ Result<void> compile_all_pipelines(rhi::IRhiDevice& device, PostFxState& impl) {
             B{.set = 0, .binding = 2, .is_texture = true, .kind = K::TextureSrv},
             B{.set = 0, .binding = 3, .kind = K::Sampler},
             B{.set = 0, .binding = 4, .is_texture = true, .kind = K::TextureUav},
+            B{.set = 0, .binding = 5, .is_texture = true, .kind = K::TextureSrv},
         },
         "PostFxTonemapAgxPipe", impl.tonemap_cs, impl.tonemap_pipe);
 }
