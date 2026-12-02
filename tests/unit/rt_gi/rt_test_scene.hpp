@@ -99,12 +99,14 @@ inline render::PbrLightData sun_down() {
 }
 
 // Maps a world point to the pixel the RT shader samples (ndc.y flipped).
-inline std::array<u32, 2> project(const render::PbrCameraData& cam, Vec3 p) {
+inline std::array<u32, 2> project(const render::PbrCameraData& cam, Vec3 p, u32 w = kW,
+                                  u32 h = kH) {
     const Mat4 vp = glm::make_mat4(cam.view_proj.data());
     const Vec4 c = vp * Vec4(p, 1.0f);
     const f32 nx = c.x / c.w;
     const f32 ny = c.y / c.w;
-    return {static_cast<u32>((nx * 0.5f + 0.5f) * kW), static_cast<u32>((1.0f - ny) * 0.5f * kH)};
+    return {static_cast<u32>((nx * 0.5f + 0.5f) * static_cast<f32>(w)),
+            static_cast<u32>((1.0f - ny) * 0.5f * static_cast<f32>(h))};
 }
 
 inline f32 read_r16(const std::vector<u8>& buf, u32 x, u32 y) {
