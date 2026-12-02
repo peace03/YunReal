@@ -161,16 +161,10 @@ public:
         mcp_console_log_.clear();
     }
 
-    /// Input posted by another process (see platform::InjectedInput): applied to ImGui after the
-    /// next NewFrame, overriding the real cursor while the gesture is active.
+    /// Input posted by another process (see platform::InjectedInput): queued as ONE ordered event
+    /// stream and replayed by apply_injected_input (platform::InjectedReplayer rules).
     void set_injected_input(platform::InjectedInput input) {
-        for (const auto& s : input.mouse_samples) {
-            injected_mouse_queue_.push_back(s);
-        }
-        injected_.mouse_active = input.mouse_active;
-        injected_.keys = std::move(input.keys);
-        injected_.modifiers = input.modifiers;
-        injected_text_ += input.text; // appended: a text burst is replayed in order
+        injected_replayer_.push(std::move(input));
     }
 
     /// Queues an action that may re-render the runtime (MCP calls, profiling) to run after
@@ -217,16 +211,13 @@ private:
     ai_bridge::FrameReport last_frame_report_{};
     std::vector<McpConsoleEntry> mcp_console_log_;
     std::vector<std::function<void()>> deferred_ui_actions_;
-    platform::InjectedInput injected_;
-    std::u32string injected_text_;
-    /// Mouse samples not yet shown to ImGui: one is applied per frame so a press and its release
-    /// are never merged, however slow the frame was.
-    std::deque<platform::InjectedMouseSample> injected_mouse_queue_;
-    platform::InjectedMouseSample injected_mouse_current_{};
+    platform::InjectedReplayer injected_replayer_;
+    std::vector<platform::InjectedEvent> injected_frame_events_;
     u32 injected_prev_buttons_ = 0;
     bool injected_prev_active_ = false;
     u32 injected_applied_mods_ = 0; ///< kInjectedMod* after the key events applied so far
     void apply_injected_input();
+    void apply_injected_key(const platform::InjectedKey& key);
 };
 
 } // namespace yr::editor

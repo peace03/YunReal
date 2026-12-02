@@ -3,6 +3,7 @@
 #include "yunreal/core/result.hpp"
 #include "yunreal/core/types.hpp"
 
+#include <deque>
 #include <memory>
 #include <string>
 #include <vector>
@@ -58,11 +59,25 @@ struct InjectedMouseSample {
     f32 wheel_x = 0.0f; ///< horizontal wheel notches
 };
 
+/// One injected event in arrival order. All kinds share ONE time-ordered stream
+/// (InjectedInput::events) so "Ctrl down -> click -> Ctrl up" can never be reordered.
+struct InjectedEvent {
+    enum class Kind : u8 { Mouse, Key, Text };
+    Kind kind = Kind::Mouse;
+    InjectedMouseSample mouse{};
+    InjectedKey key{};
+    char32_t codepoint = 0;
+};
+
 /// Injected input collected since the last poll. The mouse stays "active" for ~1.5 s after the
 /// last mouse message so a hover -> click sequence is seen as one continuous gesture.
 /// Mouse samples are kept in order: a slow frame must not merge "press" and "release" into one.
 struct InjectedInput {
     bool mouse_active = false;
+    /// Everything since the last poll in ONE arrival-ordered stream (the source of truth). The
+    /// per-kind vectors below are convenience views of the same events, filled by poll(); a
+    /// hand-built InjectedInput may fill only those (InjectedReplayer then falls back to them).
+    std::vector<InjectedEvent> events;
     std::vector<InjectedMouseSample> mouse_samples; ///< oldest first, since the last poll
     std::vector<InjectedKey> keys;                  ///< oldest first, since the last poll
     std::u32string text;                            ///< confirmed code points, in send order
@@ -78,13 +93,40 @@ public:
     void poll(InjectedInput& out, u64 now_ms);
 
 private:
-    std::vector<InjectedKey> keys_;
-    std::vector<InjectedMouseSample> mouse_;
+    std::vector<InjectedEvent> events_;
     InjectedMouseSample last_{};
     u32 modifiers_ = 0;
-    std::u32string text_;
     u64 mouse_ticks_ = 0;
     bool mouse_seen_ = false;
+};
+
+/// Replays an arrival-ordered InjectedEvent stream frame by frame (shared by editor and player).
+/// Rule per frame: events are applied in order up to and including the first mouse event, so a
+/// press and its release are never merged and keys/text keep their position relative to clicks
+/// (a Ctrl down queued before a click is applied no later than the click; a Ctrl up queued
+/// after it, no earlier). A queue without mouse events drains completely in one frame.
+class InjectedReplayer {
+public:
+    /// Appends a poll's events (InjectedInput::events; the per-kind vectors if that is empty).
+    void push(InjectedInput input);
+    /// Pops this frame's events, in order, into `out` (cleared first).
+    void step(std::vector<InjectedEvent>& out);
+    /// True while the injected mouse owns the pointer: the platform says the gesture is active or
+    /// mouse events are still queued. The real cursor must be ignored while true.
+    [[nodiscard]] bool mouse_driven() const noexcept {
+        return active_ || pending_mouse_ > 0 || stepped_mouse_;
+    }
+    /// Position/buttons of the last replayed mouse event (wheel always 0: delivered once in step()).
+    [[nodiscard]] const InjectedMouseSample& mouse() const noexcept {
+        return current_;
+    }
+
+private:
+    std::deque<InjectedEvent> queue_;
+    InjectedMouseSample current_{};
+    std::size_t pending_mouse_ = 0;
+    bool active_ = false;
+    bool stepped_mouse_ = false; ///< this frame replayed a mouse event
 };
 
 /// Lower-case key name matching Event::key_name / script ctx.isKeyDown ("w", "left", "space",
@@ -100,6 +142,7 @@ enum class EventType {
     MouseMove,
     MouseButtonDown,
     MouseButtonUp,
+    MouseWheel, ///< real wheel: wheel_x / wheel_y in notches (+y = away from the user)
 };
 
 struct Event {
@@ -111,6 +154,8 @@ struct Event {
     std::string key_name;
     f32 mouse_x = 0.0f;
     f32 mouse_y = 0.0f;
+    f32 wheel_x = 0.0f;
+    f32 wheel_y = 0.0f;
 };
 
 /// Platform window abstraction (SDL3 backend in Phase 1; supports headless null window).

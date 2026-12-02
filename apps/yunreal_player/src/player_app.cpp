@@ -320,13 +320,40 @@ int run_windowed(const PlayerOptions& opts) {
     std::vector<platform::Event> events;
     std::vector<std::string> pressed_keys; // fed to scripts as ctx.isKeyDown()
     std::vector<std::string> deferred_key_releases;
+    // Pointer for ctx.getMouse(): real SDL events, replaced by the injected mouse while an
+    // injected gesture is active (same ownership rule as the editor, see InjectedReplayer).
+    platform::InjectedReplayer injected_replayer;
+    std::vector<platform::InjectedEvent> injected_frame;
+    f32 real_mouse_x = 0.0f;
+    f32 real_mouse_y = 0.0f;
+    u32 real_mouse_buttons = 0;
     bool quit_requested = false;
     f32 accumulator = 0.0f;
     auto prev_time = std::chrono::steady_clock::now();
 
     while (!window->should_close() && !quit_requested) {
         window->poll_events(events);
+        f32 wheel_x = 0.0f; // notches accumulated this frame (real + injected)
+        f32 wheel_y = 0.0f;
         for (const auto& ev : events) {
+            if (ev.type == platform::EventType::MouseMove) {
+                real_mouse_x = ev.mouse_x;
+                real_mouse_y = ev.mouse_y;
+            } else if (ev.type == platform::EventType::MouseButtonDown ||
+                       ev.type == platform::EventType::MouseButtonUp) {
+                real_mouse_x = ev.mouse_x;
+                real_mouse_y = ev.mouse_y;
+                // SDL: 1 left, 2 middle, 3 right -> script bits 1 left, 2 right, 4 middle.
+                const u32 bit = ev.key_code == 1 ? platform::kInjectedButtonLeft
+                                : ev.key_code == 3 ? platform::kInjectedButtonRight
+                                : ev.key_code == 2 ? platform::kInjectedButtonMiddle
+                                                   : 0u;
+                if (ev.type == platform::EventType::MouseButtonDown) real_mouse_buttons |= bit;
+                else real_mouse_buttons &= ~bit;
+            } else if (ev.type == platform::EventType::MouseWheel) {
+                wheel_x += ev.wheel_x;
+                wheel_y += ev.wheel_y;
+            }
             if (ev.type == platform::EventType::Quit) {
                 quit_requested = true;
             } else if (ev.type == platform::EventType::KeyDown && ev.key_code == kKeyEscape) {
@@ -341,13 +368,21 @@ int run_windowed(const PlayerOptions& opts) {
         // Keys posted by another process (scripts/bg_input.ps1) behave like real key events.
         platform::InjectedInput injected;
         window->poll_injected_input(injected);
+        injected_replayer.push(std::move(injected));
+        injected_replayer.step(injected_frame);
         // Releases are applied one frame late: a tap that is pressed and released between two
         // polls (slow frame) must still be visible to scripts for one frame.
         for (const auto& name : deferred_key_releases) {
             std::erase(pressed_keys, name);
         }
         deferred_key_releases.clear();
-        for (const auto& k : injected.keys) {
+        for (const auto& injected_event : injected_frame) {
+            if (injected_event.kind == platform::InjectedEvent::Kind::Mouse) {
+                wheel_x += injected_event.mouse.wheel_x;
+                wheel_y += injected_event.mouse.wheel_y;
+            }
+            if (injected_event.kind != platform::InjectedEvent::Kind::Key) continue;
+            const auto& k = injected_event.key;
             const std::string name = platform::injected_key_name(k.vk);
             if (name.empty()) continue;
             if (k.down && name == "escape") {
@@ -366,6 +401,15 @@ int run_windowed(const PlayerOptions& opts) {
         }
         if (auto* scripts = runtime.script_engine()) {
             scripts->set_pressed_keys(pressed_keys);
+            const bool injected_mouse = injected_replayer.mouse_driven();
+            const auto& im = injected_replayer.mouse();
+            scripts->set_mouse_state({
+                .x = injected_mouse ? im.x : real_mouse_x,
+                .y = injected_mouse ? im.y : real_mouse_y,
+                .buttons = injected_mouse ? im.buttons : real_mouse_buttons,
+                .wheel_x = wheel_x,
+                .wheel_y = wheel_y,
+            });
         }
         if (quit_requested || window->should_close()) {
             break;

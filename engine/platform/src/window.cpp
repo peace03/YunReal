@@ -56,10 +56,15 @@ std::string injected_key_name(i32 vk) {
 }
 
 bool InjectedInputBuffer::push_message(u32 message, u64 wparam, i64 lparam, u64 now_ms) {
+    InjectedEvent ev;
     if (message == kInjectedTextMessage) {
         const auto cp = static_cast<char32_t>(wparam);
         // Reject NUL, surrogates and out-of-range values from a misbehaving sender.
-        if (cp != 0 && cp <= 0x10FFFFu && (cp < 0xD800u || cp > 0xDFFFu)) text_.push_back(cp);
+        if (cp != 0 && cp <= 0x10FFFFu && (cp < 0xD800u || cp > 0xDFFFu)) {
+            ev.kind = InjectedEvent::Kind::Text;
+            ev.codepoint = cp;
+            events_.push_back(ev);
+        }
         return true;
     }
     if (message == kInjectedMouseMessage) {
@@ -67,12 +72,11 @@ bool InjectedInputBuffer::push_message(u32 message, u64 wparam, i64 lparam, u64 
         last_.y = static_cast<f32>(static_cast<i16>((lparam >> 16) & 0xFFFF));
         last_.buttons = static_cast<u32>(wparam);
         last_.wheel_x = last_.wheel_y = 0.0f;
-        mouse_.push_back(last_);
+        ev.mouse = last_;
     } else if (message == kInjectedWheelMessage) {
-        InjectedMouseSample s = last_;
+        ev.mouse = last_;
         const f32 notches = static_cast<f32>(static_cast<i16>(wparam & 0xFFFF)) / 120.0f;
-        (lparam & 1 ? s.wheel_x : s.wheel_y) = notches;
-        mouse_.push_back(s);
+        (lparam & 1 ? ev.mouse.wheel_x : ev.mouse.wheel_y) = notches;
     } else if (message == kInjectedKeyMessage) {
         const i32 vk = static_cast<i32>(wparam);
         const bool down = lparam != 0;
@@ -81,27 +85,68 @@ bool InjectedInputBuffer::push_message(u32 message, u64 wparam, i64 lparam, u64 
         if (vk == 0x11 || vk == 0xA2 || vk == 0xA3) bit = kInjectedModCtrl;
         if (vk == 0x12 || vk == 0xA4 || vk == 0xA5) bit = kInjectedModAlt;
         modifiers_ = down ? (modifiers_ | bit) : (modifiers_ & ~bit);
-        keys_.push_back(InjectedKey{.vk = vk, .down = down});
+        ev.kind = InjectedEvent::Kind::Key;
+        ev.key = InjectedKey{.vk = vk, .down = down};
+        events_.push_back(ev);
         return true;
     } else {
         return false;
     }
+    events_.push_back(ev);
     mouse_ticks_ = now_ms;
     mouse_seen_ = true;
     return true;
 }
 
 void InjectedInputBuffer::poll(InjectedInput& out, u64 now_ms) {
-    out.keys = std::move(keys_);
-    keys_.clear();
-    out.mouse_samples = std::move(mouse_);
-    mouse_.clear();
+    out = {};
+    out.events = std::move(events_);
+    events_.clear();
+    for (const InjectedEvent& ev : out.events) { // per-kind views of the same ordered stream
+        if (ev.kind == InjectedEvent::Kind::Mouse) out.mouse_samples.push_back(ev.mouse);
+        if (ev.kind == InjectedEvent::Kind::Key) out.keys.push_back(ev.key);
+        if (ev.kind == InjectedEvent::Kind::Text) out.text.push_back(ev.codepoint);
+    }
     // Not "now - ticks": the hook can run on a later millisecond than the poll's clock read, and the
     // unsigned wrap would report an active gesture as ended (it released held buttons mid-drag).
     out.mouse_active = mouse_seen_ && (now_ms < mouse_ticks_ || now_ms - mouse_ticks_ < 1500u);
-    out.text = std::move(text_);
-    text_.clear();
     out.modifiers = modifiers_;
+}
+
+void InjectedReplayer::push(InjectedInput input) {
+    if (input.events.empty()) { // hand-built input: mouse, then keys, then text
+        for (const auto& s : input.mouse_samples) {
+            input.events.push_back({.kind = InjectedEvent::Kind::Mouse, .mouse = s});
+        }
+        for (const auto& k : input.keys) {
+            input.events.push_back({.kind = InjectedEvent::Kind::Key, .key = k});
+        }
+        for (const char32_t cp : input.text) {
+            input.events.push_back({.kind = InjectedEvent::Kind::Text, .codepoint = cp});
+        }
+    }
+    for (const InjectedEvent& ev : input.events) {
+        if (ev.kind == InjectedEvent::Kind::Mouse) ++pending_mouse_;
+        queue_.push_back(ev);
+    }
+    active_ = input.mouse_active;
+}
+
+void InjectedReplayer::step(std::vector<InjectedEvent>& out) {
+    out.clear();
+    stepped_mouse_ = false;
+    while (!queue_.empty()) {
+        const InjectedEvent ev = queue_.front();
+        queue_.pop_front();
+        out.push_back(ev);
+        if (ev.kind == InjectedEvent::Kind::Mouse) {
+            --pending_mouse_;
+            stepped_mouse_ = true;
+            current_ = ev.mouse;
+            current_.wheel_x = current_.wheel_y = 0.0f;
+            break; // at most one mouse state change per frame
+        }
+    }
 }
 
 namespace {
@@ -286,6 +331,17 @@ public:
                         .key_code = static_cast<i32>(ev.button.button),
                         .mouse_x = ev.button.x,
                         .mouse_y = ev.button.y,
+                    });
+                }
+                break;
+            case SDL_EVENT_MOUSE_WHEEL:
+                if (ev.wheel.windowID == 0 || ev.wheel.windowID == my_window_id) {
+                    out_events.push_back(Event{
+                        .type = EventType::MouseWheel,
+                        .mouse_x = ev.wheel.mouse_x,
+                        .mouse_y = ev.wheel.mouse_y,
+                        .wheel_x = ev.wheel.x,
+                        .wheel_y = ev.wheel.y,
                     });
                 }
                 break;
