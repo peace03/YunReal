@@ -1,4 +1,5 @@
 add_library(yr_asset STATIC
+    src/asset_importer.cpp
     src/image_io.cpp
     src/mesh_loader.cpp
     src/shader_compiler.cpp
@@ -17,6 +18,7 @@ target_link_libraries(yr_asset
     PRIVATE
         Vulkan::Slang
         fastgltf::fastgltf
+        glaze::glaze
         meshoptimizer
         stb::stb
 )
