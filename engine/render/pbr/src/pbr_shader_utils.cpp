@@ -347,10 +347,10 @@ void compute_csm_cascades(const PbrCameraData& camera,
 }
 
 u32 parse_ibl_preset_id(std::string_view preset) noexcept {
-    if (preset == "sunset" || preset == "dusk" || preset == "warm") {
+    if (preset == "sunset" || preset == "dusk" || preset == "warm" || preset == "procedural_sunset") {
         return 1u;
     }
-    if (preset == "studio" || preset == "neutral") {
+    if (preset == "studio" || preset == "neutral" || preset == "procedural_studio") {
         return 2u;
     }
     return 0u;

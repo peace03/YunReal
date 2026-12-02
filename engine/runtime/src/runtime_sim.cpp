@@ -1,12 +1,15 @@
 #include "runtime_internal.hpp"
 
+#include "yunreal/core/log.hpp"
 #include "yunreal/ecs/components.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <unordered_map>
 #include <vector>
@@ -14,6 +17,82 @@
 namespace yr::runtime {
 
 namespace {
+
+constexpr std::string_view kDefaultIblPreset = "procedural_day";
+
+/// Preset names pass through; anything ending in `.hdr` resolves against the scene directory.
+[[nodiscard]] std::string resolve_environment_source(const std::filesystem::path& scene_dir,
+                                                     const std::optional<std::string>& hdri) {
+    if (!hdri || hdri->empty()) {
+        return std::string(kDefaultIblPreset);
+    }
+    std::string tail = hdri->size() >= 4 ? hdri->substr(hdri->size() - 4) : std::string{};
+    std::ranges::transform(tail, tail.begin(), [](char c) {
+        return static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    });
+    if (tail != ".hdr") {
+        return *hdri;
+    }
+    const auto resolved = detail::resolve_scene_asset_path(scene_dir, *hdri);
+    return resolved.empty() ? *hdri : detail::path_to_utf8(resolved);
+}
+
+[[nodiscard]] Result<render::IblResources> bake_ibl_now(rhi::IRhiDevice& device,
+                                                        render::PbrPipeline& pbr,
+                                                        std::string_view source) {
+    auto cmd = device.create_command_list();
+    if (!cmd) {
+        return std::unexpected(cmd.error());
+    }
+    (*cmd)->begin();
+    auto baked = pbr.bake_ibl(device, **cmd, source);
+    (*cmd)->end();
+    if (!baked) {
+        return baked; // nothing usable was recorded; the list is dropped unsubmitted
+    }
+    if (auto r = device.submit(**cmd); !r) {
+        log_warn("IBL bake submit failed: " + describe(r.error()));
+    }
+    device.wait_idle();
+    return baked;
+}
+
+/// Re-bakes IBL when the scene's `settings.environment_hdri` names a different environment than
+/// the last bake. A missing or corrupt `.hdr` never fails the scene: it warns and falls back to
+/// the default procedural sky (retried on the next scene activation).
+void sync_environment_ibl(rhi::IRhiDevice* device,
+                          bool pbr_initialized,
+                          render::PbrPipeline& pbr,
+                          render::IblResources& ibl,
+                          const std::filesystem::path& scene_dir,
+                          const std::optional<std::string>& hdri) {
+    if (!device || !pbr_initialized) {
+        return;
+    }
+    const std::string desired = resolve_environment_source(scene_dir, hdri);
+    if (desired == pbr.ibl_source()) {
+        return;
+    }
+    device->wait_idle(); // in-flight frames still sample the current IBL textures
+    auto baked = bake_ibl_now(*device, pbr, desired);
+    if (!baked) {
+        log_warn("environment_hdri '" + desired + "' unusable, using '" +
+                 std::string(kDefaultIblPreset) + "': " + describe(baked.error()));
+        if (pbr.ibl_source() == kDefaultIblPreset) {
+            return;
+        }
+        baked = bake_ibl_now(*device, pbr, kDefaultIblPreset);
+        if (!baked) {
+            log_warn("Default IBL re-bake failed: " + describe(baked.error()));
+            return;
+        }
+    }
+    for (rhi::TextureHandle tex : {ibl.brdf_lut, ibl.prefilter_cubemap, ibl.irradiance_cubemap,
+                                   ibl.env_cubemap}) {
+        if (tex.is_valid()) device->destroy_texture(tex);
+    }
+    ibl = *baked;
+}
 
 [[nodiscard]] bool vec3_changed(const std::array<f32, 3>& a, const std::array<f32, 3>& b) noexcept {
     constexpr f32 kEps = 1e-6f;
@@ -278,6 +357,8 @@ Result<ecs::SceneDocument> EngineRuntime::Impl::activate_scene(
         active_settings.fixed_dt = config.fixed_dt;
         active_settings.seed = config.seed;
     }
+    sync_environment_ibl(device.get(), pbr_initialized, pbr_pipeline, ibl, active_scene_dir,
+                         active_settings.environment_hdri);
 
     if (config.enable_hot_reload) {
         scene_mgr.watch_file(scene_path);
@@ -319,6 +400,10 @@ Result<std::string> EngineRuntime::patch_scene_atomic(std::string_view patch_jso
     if (auto r = impl_->resync_after_scene_rebuild(); !r) {
         return std::unexpected(r.error());
     }
+    // Entity patches keep the scene settings, so this is normally a no-op; it re-syncs the IBL
+    // should the active environment and the last bake ever disagree.
+    sync_environment_ibl(impl_->device.get(), impl_->pbr_initialized, impl_->pbr_pipeline,
+                         impl_->ibl, impl_->active_scene_dir, impl_->active_settings.environment_hdri);
 
     return ecs::save_scene_json(impl_->world);
 }

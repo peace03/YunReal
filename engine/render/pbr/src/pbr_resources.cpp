@@ -236,6 +236,7 @@ void PbrPipeline::destroy(rhi::IRhiDevice& device) {
     destroy_pipe(impl_->ibl_prefilter_pso);
     destroy_pipe(impl_->ibl_irradiance_pso);
     destroy_pipe(impl_->ibl_env_pso);
+    destroy_pipe(impl_->ibl_env_equirect_pso);
 
     destroy_sh(impl_->deferred_fs);
     destroy_sh(impl_->deferred_vs);
@@ -252,6 +253,7 @@ void PbrPipeline::destroy(rhi::IRhiDevice& device) {
     destroy_sh(impl_->ibl_irradiance_fs);
     destroy_sh(impl_->ibl_irradiance_vs);
     destroy_sh(impl_->ibl_env_fs);
+    destroy_sh(impl_->ibl_env_equirect_fs);
     destroy_sh(impl_->ibl_env_vs);
 
     destroy_sam(impl_->shadow_cmp_sampler);
@@ -260,6 +262,7 @@ void PbrPipeline::destroy(rhi::IRhiDevice& device) {
     destroy_sam(impl_->linear_repeat_sampler);
 
     destroy_tex(impl_->owned_shadow_array_tex);
+    destroy_tex(impl_->hdri_equirect_tex);
     destroy_tex(impl_->fallback_shadow_array_tex);
     destroy_tex(impl_->fallback_brdf_tex);
     destroy_tex(impl_->fallback_cube_tex);
@@ -268,6 +271,7 @@ void PbrPipeline::destroy(rhi::IRhiDevice& device) {
     destroy_tex(impl_->fallback_white_tex);
 
     impl_->last_ibl = {};
+    impl_->ibl_source.clear();
     impl_->initialized = false;
 }
 

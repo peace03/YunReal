@@ -18,6 +18,9 @@ struct PostFxSettings {
     std::array<f32, 3> sun_direction{0.4f, 0.8f, 0.3f};
     f32 time_seconds = 0.0f;
     u32 frame_index = 0;
+    /// A custom HDRI env cubemap already painted the background in deferred lighting: the sky
+    /// pass then leaves it alone instead of replacing it with procedural atmosphere.
+    bool use_hdri_skybox = false;
 };
 
 struct PostFxInputs {

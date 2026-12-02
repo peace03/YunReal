@@ -5,6 +5,7 @@
 #include <array>
 #include <cstddef>
 #include <span>
+#include <string>
 #include <vector>
 
 namespace yr::render::pbr_detail {
@@ -166,6 +167,7 @@ struct PbrPipeline::Impl {
     // Compiled shaders
     rhi::ShaderHandle ibl_env_vs{};
     rhi::ShaderHandle ibl_env_fs{};
+    rhi::ShaderHandle ibl_env_equirect_fs{};
     rhi::ShaderHandle ibl_irradiance_vs{};
     rhi::ShaderHandle ibl_irradiance_fs{};
     rhi::ShaderHandle ibl_prefilter_vs{};
@@ -183,6 +185,7 @@ struct PbrPipeline::Impl {
 
     // Pipelines
     rhi::PipelineHandle ibl_env_pso{};
+    rhi::PipelineHandle ibl_env_equirect_pso{};
     rhi::PipelineHandle ibl_irradiance_pso{};
     rhi::PipelineHandle ibl_prefilter_pso{};
     rhi::ComputePipelineHandle ibl_brdf_pso{};
@@ -215,6 +218,10 @@ struct PbrPipeline::Impl {
 
     // Cached state for RDG callbacks
     IblResources last_ibl{};
+    std::string ibl_source;
+    /// Equirect source of the last custom-HDRI bake; kept until the next bake so the recorded
+    /// command list can still read it after bake_ibl returns.
+    rhi::TextureHandle hdri_equirect_tex{};
     u32 prefilter_mip_levels = 5;
 
     [[nodiscard]] Result<void> init_samplers_and_fallbacks(rhi::IRhiDevice& device);

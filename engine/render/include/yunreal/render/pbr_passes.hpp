@@ -109,6 +109,8 @@ struct IblResources {
     rhi::TextureHandle irradiance_cubemap{};
     rhi::TextureHandle prefilter_cubemap{};
     rhi::TextureHandle brdf_lut{};
+    /// Baked from an equirectangular `.hdr` file: the env cubemap doubles as the skybox.
+    bool is_custom_hdri = false;
 };
 
 struct CsmCascadeData {
@@ -139,9 +141,14 @@ public:
 
     [[nodiscard]] Result<void> initialize(rhi::IRhiDevice& device,
                                           const PbrPipelineDesc& desc = {});
+    /// `hdri_or_preset`: a procedural preset name (`""`, `"procedural_day"`, `"procedural_sunset"`,
+    /// `"procedural_studio"`, ...) or a UTF-8 path to an equirectangular Radiance `.hdr` file.
+    /// A `.hdr` that cannot be loaded returns an error and leaves the previous bake untouched.
     [[nodiscard]] Result<IblResources> bake_ibl(rhi::IRhiDevice& device,
                                                 rhi::IRhiCommandList& cmd_list,
                                                 std::string_view hdri_or_preset = {});
+    /// `hdri_or_preset` of the last successful bake_ibl (empty before the first one).
+    [[nodiscard]] const std::string& ibl_source() const noexcept;
     [[nodiscard]] Result<void> render_shadow_cascades(rhi::IRhiDevice& device,
                                                       rhi::IRhiCommandList& cmd_list,
                                                       const PbrCameraData& camera,

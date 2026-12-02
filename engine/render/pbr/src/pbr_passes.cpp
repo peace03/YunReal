@@ -312,6 +312,7 @@ Result<void> PbrPipeline::render_deferred_lighting(rhi::IRhiDevice& device,
     if (has_csm) flags |= 1u;
     if (has_gtao) flags |= 2u;
     if (has_ibl) flags |= 4u;
+    if (has_ibl && ibl.is_custom_hdri) flags |= 8u;
 
     pbr_detail::DeferredConstantsGpu def_const{};
     def_const.inv_view_proj = camera.inv_view_proj;

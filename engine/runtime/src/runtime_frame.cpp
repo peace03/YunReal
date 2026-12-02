@@ -158,6 +158,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     postfx_settings.sun_direction = {sun_to_sky.x, sun_to_sky.y, sun_to_sky.z};
     postfx_settings.time_seconds = sim_time_seconds;
     postfx_settings.frame_index = static_cast<u32>(frame_index);
+    postfx_settings.use_hdri_skybox = ibl.is_custom_hdri;
     world.raw().each([&](flecs::entity, const ecs::SkyAtmosphere& sky) { postfx_settings.sky = sky; });
     world.raw().each([&](flecs::entity, const ecs::PostProcessVolume& vol) { postfx_settings.volume = vol; });
 

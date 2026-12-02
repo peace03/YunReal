@@ -1,10 +1,57 @@
 #include "pbr_internal.hpp"
 #include "pbr_shader_utils.hpp"
 
+#include "yunreal/asset/image_io.hpp"
+
 #include <algorithm>
+#include <cctype>
 #include <cmath>
+#include <filesystem>
+#include <string>
 
 namespace yr::render {
+
+namespace {
+
+[[nodiscard]] bool is_hdr_file_path(std::string_view s) noexcept {
+    if (s.size() < 4) return false;
+    const std::string_view ext = s.substr(s.size() - 4);
+    return ext[0] == '.' && std::tolower(static_cast<unsigned char>(ext[1])) == 'h' &&
+           std::tolower(static_cast<unsigned char>(ext[2])) == 'd' &&
+           std::tolower(static_cast<unsigned char>(ext[3])) == 'r';
+}
+
+// Box-filters an equirect down by an integer factor until it is at most `max_width` wide, so
+// the low-resolution env cubemap does not alias (or miss a small bright sun) when sampling it.
+[[nodiscard]] asset::HdrImage downsample_equirect(asset::HdrImage img, u32 max_width) {
+    const u32 factor = (img.width + max_width - 1u) / max_width;
+    if (factor <= 1u) return img;
+    asset::HdrImage out{.width = (std::max)(img.width / factor, 1u),
+                        .height = (std::max)(img.height / factor, 1u)};
+    out.pixels.assign(static_cast<size_t>(out.width) * out.height * 4u, 0.0f);
+    for (u32 y = 0; y < out.height; ++y) {
+        for (u32 x = 0; x < out.width; ++x) {
+            f32* dst = &out.pixels[(static_cast<size_t>(y) * out.width + x) * 4u];
+            u32 taps = 0;
+            for (u32 sy = y * factor; sy < (std::min)((y + 1u) * factor, img.height); ++sy) {
+                for (u32 sx = x * factor; sx < (std::min)((x + 1u) * factor, img.width); ++sx) {
+                    const f32* src = &img.pixels[(static_cast<size_t>(sy) * img.width + sx) * 4u];
+                    for (u32 c = 0; c < 4u; ++c) dst[c] += src[c];
+                    ++taps;
+                }
+            }
+            for (u32 c = 0; c < 4u; ++c) dst[c] /= static_cast<f32>((std::max)(taps, 1u));
+        }
+    }
+    return out;
+}
+
+} // namespace
+
+const std::string& PbrPipeline::ibl_source() const noexcept {
+    static const std::string kEmpty;
+    return impl_ ? impl_->ibl_source : kEmpty;
+}
 
 Result<IblResources> PbrPipeline::bake_ibl(rhi::IRhiDevice& device,
                                            rhi::IRhiCommandList& cmd_list,
@@ -14,13 +61,51 @@ Result<IblResources> PbrPipeline::bake_ibl(rhi::IRhiDevice& device,
                           "PbrPipeline must be initialized before calling bake_ibl.");
     }
 
-    const u32 env_size = std::clamp(impl_->desc.ibl_env_size, 32u, 1024u);
+    // Load and upload a custom HDRI before recording anything, so a bad file fails cleanly.
+    const bool custom_hdri = is_hdr_file_path(hdri_or_preset);
+    rhi::TextureHandle equirect_tex{};
+    if (custom_hdri) {
+        const std::filesystem::path hdr_path(std::u8string_view(
+            reinterpret_cast<const char8_t*>(hdri_or_preset.data()), hdri_or_preset.size()));
+        auto img = asset::load_hdr_rgba32f(hdr_path);
+        if (!img) {
+            return std::unexpected(img.error());
+        }
+        const asset::HdrImage equirect = downsample_equirect(std::move(*img), 1024u);
+        auto tex = device.create_texture({
+            .width = equirect.width,
+            .height = equirect.height,
+            .mip_levels = 1,
+            .format = rhi::Format::RGBA32_FLOAT,
+            .debug_name = "pbr_ibl_hdri_equirect",
+        });
+        if (!tex) {
+            return std::unexpected(tex.error());
+        }
+        const std::span<const u8> bytes(reinterpret_cast<const u8*>(equirect.pixels.data()),
+                                        equirect.pixels.size() * sizeof(f32));
+        if (auto up = device.upload_texture(*tex, bytes); !up) {
+            device.destroy_texture(*tex);
+            return std::unexpected(up.error());
+        }
+        equirect_tex = *tex;
+    }
+    // The previous equirect is only read by a bake the caller has already submitted and waited on.
+    if (impl_->hdri_equirect_tex.is_valid()) {
+        device.destroy_texture(impl_->hdri_equirect_tex);
+    }
+    impl_->hdri_equirect_tex = equirect_tex;
+
+    // ponytail: a custom HDRI's env cubemap is also the visible skybox, so it gets at least 256px
+    // faces; it is still a resampled cubemap, sample the equirect directly if that is too soft.
+    const u32 base_size = std::clamp(impl_->desc.ibl_env_size, 32u, 1024u);
+    const u32 env_size = custom_hdri ? (std::max)(base_size, 256u) : base_size;
     const u32 irradiance_size = 32u;
-    const u32 prefilter_size = std::clamp(env_size, 32u, 256u);
+    const u32 prefilter_size = std::clamp(base_size, 32u, 256u);
     const u32 prefilter_mips = std::clamp(pbr_detail::compute_mip_levels(prefilter_size), 1u, 6u);
     const u32 brdf_size = 128u;
 
-    IblResources out{};
+    IblResources out{.is_custom_hdri = custom_hdri};
     auto cleanup_on_failure = [&]() {
         if (out.brdf_lut.is_valid()) device.destroy_texture(out.brdf_lut);
         if (out.prefilter_cubemap.is_valid()) device.destroy_texture(out.prefilter_cubemap);
@@ -116,7 +201,13 @@ Result<IblResources> PbrPipeline::bake_ibl(rhi::IRhiDevice& device,
             .color_mip_level = 0,
             .color_array_slice = face,
         });
-        cmd_list.set_pipeline(impl_->ibl_env_pso);
+        if (custom_hdri) {
+            cmd_list.set_pipeline(impl_->ibl_env_equirect_pso);
+            cmd_list.set_texture(0, 1, equirect_tex);
+            cmd_list.set_sampler(0, 2, impl_->linear_repeat_sampler);
+        } else {
+            cmd_list.set_pipeline(impl_->ibl_env_pso);
+        }
         cmd_list.set_uniform_buffer(0, 0, slice_res->buffer, slice_res->offset_bytes, slice_res->size_bytes);
         cmd_list.draw({.vertex_count = 3});
         cmd_list.end_render_pass();
@@ -210,6 +301,7 @@ Result<IblResources> PbrPipeline::bake_ibl(rhi::IRhiDevice& device,
     }
 
     impl_->last_ibl = out;
+    impl_->ibl_source = std::string(hdri_or_preset);
     impl_->prefilter_mip_levels = prefilter_mips;
     return out;
 }

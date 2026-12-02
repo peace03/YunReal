@@ -57,6 +57,9 @@ Result<void> run_sky_pass(rhi::IRhiDevice& device,
     if (!inputs.hdr_lit.is_valid()) {
         return make_error(ErrorCode::InvalidArgument, "execute_sky requires a valid hdr_lit texture.");
     }
+    if (settings.use_hdri_skybox) {
+        return {};
+    }
 
     const SkyConstants constants{
         .inv_view_proj = inputs.camera.inv_view_proj,
