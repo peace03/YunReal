@@ -19,6 +19,11 @@ Both `yunreal_cli --mcp` (stdio JSON-RPC 2.0) and a running `yunreal_editor` / `
 | `script.reload` | `module_path` (or `"all"`) | Compile duration (ms), success or TypeScript/QuickJS diagnostics |
 | `sim.step` | `steps`, `fixed_dt`, `seed` | Deterministic post-step entity diffs, physics contacts, console logs |
 | `render.capture_review_pack` | `bounds_min/max`, `views[]` (최대 12), `output_dir`, optional `camera_transform_pointer` | 6방위(hero·4방위 궤도·top_down) 캡처 + Rec.709 노출/암부/클리핑 자동 경고(`review_report.json`), 카메라 RAII 복구 |
+| `scene.place_grounded` | `entity_id`, `x`, `z`, `avoid_overlap`, optional `support_entity_id` | 지지체 상단면 자동 접지 + 겹침 나선 회피 배치 후 라이브 월드 반영 |
+| `scene.scatter_grounded` | `id_prefix`, `count`, `min/max_x/z`, `min_spacing`, `seed` | 결정론적 시드 기반 다중 엔티티 바닥 접지 산포 배치 |
+| `scene.checkpoint` | `label` | 현재 씬 JSON 스냅샷 저장(최대 32 FIFO) 및 체크포인트 목록 반환 |
+| `scene.rollback` | optional `id` (생략 시 최신) | 지정/최신 체크포인트로 원자적 롤백(적용 실패 시 스택 보존) |
+| `sim.playtest` | `max_steps`, `fixed_dt`, `seed`, `tracked_entity_id`, `replay` / `replay_path` | 헤드리스 초고속 자동 플레이테스트 성적표(이동 거리·끼임 감지·목표 달성, `replay_path` 루트 검증) |
 
 ### 2.1 AI 대화형 제작 워크플로우 도구 (Phase 5+)
 - **공간 접지 배치 & 체크포인트 (`yr_scene`: `scene_authoring.hpp`)**: `SceneCheckpointStack`(최대 32 깊이 FIFO 스냅샷·ID/최신 롤백), `place_grounded`(지지체 상단면 자동 접지 + `avoid_overlap` 나선 회피), `scatter_grounded`(시드 결정론·최소 간격 산포).
