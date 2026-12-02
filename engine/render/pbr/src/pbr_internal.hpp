@@ -51,10 +51,18 @@ static_assert(sizeof(IblBrdfConstantsGpu) == 16);
 
 struct alignas(16) ShadowDrawConstantsGpu {
     std::array<f32, 16> light_view_proj{};
-    std::array<f32, 16> model{};
     std::array<f32, 4> mask_params{0.0f, 1.0f, 0.0f, 0.0f}; // x: cutoff, y: base alpha
+    std::array<u32, 4> instance_params{0u, 0u, 0u, 0u};     // x: first entry in instance buffer
 };
-static_assert(sizeof(ShadowDrawConstantsGpu) == 144);
+static_assert(sizeof(ShadowDrawConstantsGpu) == 96);
+
+/// StructuredBuffer<InstanceData> element shared by the G-Buffer and CSM vertex shaders.
+struct alignas(16) InstanceDataGpu {
+    std::array<f32, 16> model{};
+    std::array<f32, 16> prev_model{};
+    std::array<f32, 16> normal_matrix{};
+};
+static_assert(sizeof(InstanceDataGpu) == 192);
 
 struct alignas(16) GbufferFrameConstantsGpu {
     std::array<f32, 16> view_proj{};
@@ -65,14 +73,12 @@ struct alignas(16) GbufferFrameConstantsGpu {
 static_assert(sizeof(GbufferFrameConstantsGpu) == 144);
 
 struct alignas(16) GbufferDrawConstantsGpu {
-    std::array<f32, 16> model{};
-    std::array<f32, 16> prev_model{};
-    std::array<f32, 16> normal_matrix{};
     std::array<f32, 4> base_color_factor{1.0f, 1.0f, 1.0f, 1.0f};
     std::array<f32, 4> pbr_factors{1.0f, 1.0f, 0.0f, 0.0f};
     std::array<f32, 4> emissive_factor{0.0f, 0.0f, 0.0f, 0.0f};
+    std::array<u32, 4> instance_params{0u, 0u, 0u, 0u}; // x: first entry in instance buffer
 };
-static_assert(sizeof(GbufferDrawConstantsGpu) == 240);
+static_assert(sizeof(GbufferDrawConstantsGpu) == 64);
 
 struct alignas(16) GtaoConstantsGpu {
     std::array<f32, 16> inv_view_proj{};
@@ -151,6 +157,19 @@ private:
     std::string debug_name_;
 };
 
+/// Where each draw's instances start in one pass-wide instance buffer (`first`), how many it has
+/// (`count`, 0 = skipped draw), and the buffer slice holding all of them.
+struct InstanceUpload {
+    BufferSlice slice{};
+    std::vector<u32> first;
+    std::vector<u32> count;
+};
+
+/// Packs every valid draw's instance transforms (normal matrices included) into one upload.
+[[nodiscard]] Result<InstanceUpload> upload_draw_instances(rhi::IRhiDevice& device,
+                                                          RingBufferArena& arena,
+                                                          std::span<const PbrDrawItem> draws);
+
 template <typename T>
 [[nodiscard]] std::span<const u8> as_bytes(const T& value) noexcept {
     return std::span<const u8>(reinterpret_cast<const u8*>(&value), sizeof(T));
@@ -215,6 +234,7 @@ struct PbrPipeline::Impl {
     // Dynamic upload arenas
     pbr_detail::RingBufferArena ubo_arena{};
     pbr_detail::RingBufferArena point_light_arena{};
+    pbr_detail::RingBufferArena instance_arena{};
 
     // Cached state for RDG callbacks
     IblResources last_ibl{};

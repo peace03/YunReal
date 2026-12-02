@@ -73,6 +73,43 @@ void apply_material_file(const std::filesystem::path& scene_dir,
     }
 }
 
+/// Merges placements that share geometry range and material into one instanced PbrDrawItem, so
+/// glTF nodes and entities reusing a mesh cost one draw call per (primitive, material).
+class DrawBatcher {
+public:
+    explicit DrawBatcher(std::vector<render::PbrDrawItem>& draws) : draws_(draws) {}
+
+    void add(rhi::BufferHandle vb, rhi::BufferHandle ib, u32 first_index, u32 index_count,
+             const render::PbrMaterialData& material, const std::array<f32, 16>& model,
+             const std::array<f32, 16>& prev_model) {
+        const u64 key = ((static_cast<u64>(vb.index) << 32u) | ib.index) ^
+                        (((static_cast<u64>(first_index) << 32u) | index_count) *
+                         0x9E3779B97F4A7C15ull);
+        std::vector<usize>& bucket = lookup_[key];
+        for (const usize i : bucket) {
+            render::PbrDrawItem& d = draws_[i];
+            if (d.vertex_buffer == vb && d.index_buffer == ib && d.first_index == first_index &&
+                d.index_count == index_count && d.material == material) {
+                d.instances.push_back({.model = model, .prev_model = prev_model});
+                return;
+            }
+        }
+        bucket.push_back(draws_.size());
+        draws_.push_back(render::PbrDrawItem{
+            .vertex_buffer = vb,
+            .index_buffer = ib,
+            .index_count = index_count,
+            .first_index = first_index,
+            .material = material,
+            .instances = {{.model = model, .prev_model = prev_model}},
+        });
+    }
+
+private:
+    std::vector<render::PbrDrawItem>& draws_;
+    std::unordered_map<u64, std::vector<usize>> lookup_;
+};
+
 /// Records and submits one graph without waiting: the GPU runs it while the CPU moves on.
 [[nodiscard]] Result<void> execute_graph_once(rhi::IRhiDevice& device, render::RenderGraph& graph) {
     auto cmd_res = device.create_command_list();
@@ -164,6 +201,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
 
     // 2. Collect draw items (PBR + optional RT-GI / Meshlets).
     std::vector<render::PbrDrawItem> draws;
+    DrawBatcher batcher(draws);
 #ifdef YR_RUNTIME_HAS_PHASE3
     std::vector<render::RtDrawItem> rt_draws;
     std::vector<render::MeshletSourceMesh> meshlet_sources;
@@ -203,31 +241,19 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
             prev_model_matrices[motion_key] = model_arr;
 
             if (cached->parts.empty()) {
-                draws.push_back(render::PbrDrawItem{
-                    .model_matrix = model_arr,
-                    .prev_model_matrix = prev_arr,
-                    .vertex_buffer = cached->vb,
-                    .index_buffer = cached->ib,
-                    .index_count = static_cast<u32>(cached->cpu_mesh.indices.size()),
-                    .material = mat,
-                });
+                batcher.add(cached->vb, cached->ib, 0u,
+                            static_cast<u32>(cached->cpu_mesh.indices.size()), mat, model_arr,
+                            prev_arr);
             }
-            // glTF primitives: one draw each with its own material. A .yun.mat.json on the
+            // glTF primitives: one batch each per material. A .yun.mat.json on the
             // MeshRenderer still overrides the factors it specifies.
             for (const auto& part : cached->parts) {
                 render::PbrMaterialData part_mat = part.material;
                 if (!mr.material.empty()) {
                     apply_material_file(active_scene_dir, mr.material, part_mat);
                 }
-                draws.push_back(render::PbrDrawItem{
-                    .model_matrix = model_arr,
-                    .prev_model_matrix = prev_arr,
-                    .vertex_buffer = cached->vb,
-                    .index_buffer = cached->ib,
-                    .index_count = part.index_count,
-                    .first_index = part.first_index,
-                    .material = part_mat,
-                });
+                batcher.add(cached->vb, cached->ib, part.first_index, part.index_count, part_mat,
+                            model_arr, prev_arr);
             }
 #ifdef YR_RUNTIME_HAS_PHASE3
             if (rt_gi_initialized) {

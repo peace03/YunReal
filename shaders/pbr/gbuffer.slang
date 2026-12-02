@@ -31,13 +31,21 @@ cbuffer GbufferFrameConstants {
 
 [[vk::binding(1, 0)]]
 cbuffer GbufferDrawConstants {
-    float4x4 model;
-    float4x4 prev_model;
-    float4x4 normal_matrix;
     float4 base_color_factor;
     float4 pbr_factors;     // x: metallic, y: roughness, z: use_normal_map, w: use_emissive_map
     float4 emissive_factor; // rgb: emissive color, w: alpha cutoff (0 = opaque)
+    uint4 instance_params;  // x: index of this draw's first entry in g_instances
 };
+
+struct InstanceData {
+    float4x4 model;
+    float4x4 prev_model;
+    float4x4 normal_matrix;
+};
+
+// Every instance of every draw in the pass; a draw reads [instance_params.x, + instance_count).
+[[vk::binding(7, 0)]]
+StructuredBuffer<InstanceData> g_instances;
 
 [[vk::binding(2, 0)]]
 Texture2D<float4> g_albedo_tex;
@@ -55,8 +63,12 @@ Texture2D<float4> g_emissive_tex;
 SamplerState g_material_sampler;
 
 [shader("vertex")]
-GbufferVertexOutput vs_main(GbufferVertexInput input) {
+GbufferVertexOutput vs_main(GbufferVertexInput input, uint instance_id : SV_InstanceID) {
     GbufferVertexOutput output;
+    InstanceData inst = g_instances[instance_params.x + instance_id];
+    float4x4 model = inst.model;
+    float4x4 prev_model = inst.prev_model;
+    float4x4 normal_matrix = inst.normal_matrix;
     float4 world_pos = mul(model, float4(input.position, 1.0f));
     float4 prev_world_pos = mul(prev_model, float4(input.position, 1.0f));
 
