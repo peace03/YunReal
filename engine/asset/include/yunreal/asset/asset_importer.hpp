@@ -30,6 +30,8 @@ struct AssetImportReport {
     f32 computed_scale = 1.0f;
     std::array<f32, 3> pivot_offset{0.0f, 0.0f, 0.0f};
     std::array<f32, 3> collider_half_extents{0.0f, 0.0f, 0.0f};
+    /// Collider child entity local position (meters); matches the mesh AABB center after pivot alignment.
+    std::array<f32, 3> collider_center_offset{0.0f, 0.0f, 0.0f};
     std::vector<std::string> warnings;
 };
 

@@ -79,6 +79,11 @@ TEST_CASE("import_gltf_asset normalizes scale, pivot and collider", "[asset][imp
     CHECK(text.front() == '{');
     CHECK(text.find("\"version\": \"1.0\"") != std::string::npos);
     CHECK(text.find("\"Collider\"") != std::string::npos);
+    CHECK(text.find("\"children\"") != std::string::npos);
+    // Collider box bottom (center_y - half_y) sits on the floor (mesh min_y = 0).
+    CHECK_THAT(res->collider_center_offset[1] - res->collider_half_extents[1],
+               Catch::Matchers::WithinAbs(0.0f, 1e-5f));
+    CHECK_THAT(res->collider_center_offset[1], Catch::Matchers::WithinRel(1.0f, 1e-5f));
     CHECK(text.find("\"MeshRenderer\"") != std::string::npos);
 
     fs::remove_all(dir);
@@ -91,4 +96,24 @@ TEST_CASE("import_gltf_asset returns NotFound for missing file", "[asset][import
     auto res = yr::asset::import_gltf_asset(opts);
     REQUIRE_FALSE(res.has_value());
     CHECK(res.error().code == yr::ErrorCode::NotFound);
+}
+
+TEST_CASE("import_gltf_asset rejects unsafe prefab names", "[asset][importer]") {
+    const fs::path dir = fs::temp_directory_path() / "yr_importer_name_test";
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    write_test_model(dir, dir / "tower.gltf");
+
+    for (const char* bad : {"../escape", "a/b", "a\b", "C:evil", ".hidden", ".."}) {
+        yr::asset::AssetImportOptions opts;
+        opts.source_gltf_path = (dir / "tower.gltf").string();
+        opts.output_dir = (dir / "out").string();
+        opts.prefab_name = bad;
+        auto res = yr::asset::import_gltf_asset(opts);
+        INFO(bad);
+        REQUIRE_FALSE(res.has_value());
+        CHECK(res.error().code == yr::ErrorCode::InvalidArgument);
+    }
+    CHECK_FALSE(fs::exists(dir / "escape.yun.prefab.json"));
+    fs::remove_all(dir);
 }

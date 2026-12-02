@@ -43,6 +43,18 @@ Result<void> write_text(const std::filesystem::path& p, const std::string& text)
     return {};
 }
 
+// Single safe file-name token: [A-Za-z0-9_.-], not starting with '.', so no separators, drive
+// letters, "..", NUL or other escapes from output_dir are possible.
+bool is_safe_prefab_name(std::string_view n) {
+    if (n.empty() || n.front() == '.') {
+        return false;
+    }
+    return std::ranges::all_of(n, [](char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' ||
+               c == '-' || c == '.';
+    });
+}
+
 } // namespace
 
 std::string to_json(const AssetImportReport& r) {
@@ -58,7 +70,7 @@ std::string to_json(const AssetImportReport& r) {
         "  \"pivot_offset\": {},\n  \"collider_half_extents\": {},\n  \"warnings\": {}\n}}\n",
         q(r.source_path), q(r.prefab_path), r.mesh_count, r.vertex_count, r.triangle_count,
         r.material_count, vec3(r.raw_bounds_min), vec3(r.raw_bounds_max), r.computed_scale,
-        vec3(r.pivot_offset), vec3(r.collider_half_extents), warnings);
+        vec3(r.pivot_offset), vec3(r.collider_half_extents), vec3(r.collider_center_offset), warnings);
 }
 
 Result<AssetImportReport> import_gltf_asset(const AssetImportOptions& opts) {
@@ -67,6 +79,13 @@ Result<AssetImportReport> import_gltf_asset(const AssetImportOptions& opts) {
     }
     if (!(opts.target_height_meters >= 0.0f) || !std::isfinite(opts.target_height_meters)) {
         return make_error(ErrorCode::InvalidArgument, "target_height_meters must be finite and >= 0");
+    }
+    const std::string name = opts.prefab_name.empty()
+                                 ? utf8_of(path_from_utf8(opts.source_gltf_path).stem())
+                                 : opts.prefab_name;
+    if (!is_safe_prefab_name(name)) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "invalid prefab name (use [A-Za-z0-9_.-], no leading '.'; pass --name): " + name);
     }
     auto loaded = load_gltf_scene(opts.source_gltf_path);
     if (!loaded) {
@@ -122,11 +141,11 @@ Result<AssetImportReport> import_gltf_asset(const AssetImportOptions& opts) {
     }
     for (size_t a = 0; a < 3; ++a) {
         rep.collider_half_extents[a] = (hi[a] - lo[a]) * 0.5f * s;
+        rep.collider_center_offset[a] = rep.pivot_offset[a] + (lo[a] + hi[a]) * 0.5f * s;
     }
 
     namespace fs = std::filesystem;
     const fs::path src = path_from_utf8(opts.source_gltf_path);
-    const std::string name = opts.prefab_name.empty() ? utf8_of(src.stem()) : opts.prefab_name;
     const fs::path out_dir = path_from_utf8(opts.output_dir);
     std::error_code ec;
     fs::create_directories(out_dir, ec);
@@ -152,14 +171,18 @@ Result<AssetImportReport> import_gltf_asset(const AssetImportOptions& opts) {
         "      \"MeshRenderer\": {{\n        \"mesh\": {3},\n        \"cast_shadows\": true,\n"
         "        \"visible\": true\n      }}",
         qname, vec3(rep.pivot_offset), s, q(mesh_ref));
+    prefab += "\n    }\n  }";
     if (opts.generate_collider) {
-        // ponytail: Collider has no center offset, so the box is centered on the entity origin.
+        // Collider has no center offset field, so it lives on a child entity at the AABB center.
         prefab += std::format(
-            ",\n      \"Collider\": {{\n        \"shape\": \"box\",\n        \"half_extents\": {},\n"
-            "        \"is_trigger\": false\n      }}",
+            ",\n  \"children\": [\n    {{\n      \"id\": {0},\n      \"name\": {0},\n      \"parent\": {1},\n"
+            "      \"components\": {{\n        \"Transform\": {{\n          \"position\": {2}\n        }},\n"
+            "        \"Collider\": {{\n          \"shape\": \"box\",\n          \"half_extents\": {3},\n"
+            "          \"is_trigger\": false\n        }}\n      }}\n    }}\n  ]",
+            q(name + "_collider"), qname, vec3(rep.collider_center_offset),
             vec3(rep.collider_half_extents));
     }
-    prefab += "\n    }\n  }\n}\n";
+    prefab += "\n}\n";
 
     if (auto r = write_text(prefab_path, prefab); !r) {
         return std::unexpected(r.error());
