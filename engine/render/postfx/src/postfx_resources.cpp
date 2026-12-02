@@ -213,6 +213,31 @@ Result<void> create_persistent_resources(rhi::IRhiDevice& device, PostFxState& i
         return std::unexpected(froxel_integrated.error());
     }
     impl.froxel_integrated = *froxel_integrated;
+
+    auto ae_hist = device.create_buffer({
+        .size_bytes = 64u * sizeof(u32), .storage_buffer = true, .debug_name = "PostFxAeHistogram",
+    });
+    if (!ae_hist) return std::unexpected(ae_hist.error());
+    impl.ae_histogram = *ae_hist;
+    const std::array<u32, 64> zero_bins{};
+    if (auto r = device.upload_buffer(
+            impl.ae_histogram,
+            std::span<const u8>(reinterpret_cast<const u8*>(zero_bins.data()), sizeof(zero_bins))); !r) {
+        return r;
+    }
+
+    auto ae_exposure = device.create_texture({
+        .width = 1, .height = 1, .format = rhi::Format::R32_FLOAT, .uav = true, .debug_name = "PostFxAeExposure",
+    });
+    if (!ae_exposure) return std::unexpected(ae_exposure.error());
+    impl.ae_exposure = *ae_exposure;
+    const f32 unit_exposure = 1.0f;
+    if (auto r = device.upload_texture(
+            impl.ae_exposure,
+            std::span<const u8>(reinterpret_cast<const u8*>(&unit_exposure), sizeof(unit_exposure))); !r) {
+        return r;
+    }
+    impl.ae_has_history = false;
     return {};
 }
 
@@ -314,6 +339,12 @@ void destroy_all_resources(rhi::IRhiDevice& device, PostFxState& impl) {
     safe_destroy_tex(device, impl.fallback_velocity);
     safe_destroy_tex(device, impl.fallback_shadow_array);
     safe_destroy_tex(device, impl.fallback_black_hdr);
+    safe_destroy_tex(device, impl.ae_exposure);
+    if (impl.ae_histogram.is_valid()) {
+        device.destroy_buffer(impl.ae_histogram);
+        impl.ae_histogram = {};
+    }
+    impl.ae_has_history = false;
 
     for (auto& p : impl.ubo_pages) {
         if (p.buffer.is_valid()) {
@@ -349,6 +380,10 @@ void destroy_all_resources(rhi::IRhiDevice& device, PostFxState& impl) {
     safe_destroy_shader(device, impl.bloom_upsample_cs);
     safe_destroy_pipe(device, impl.tonemap_pipe);
     safe_destroy_shader(device, impl.tonemap_cs);
+    safe_destroy_pipe(device, impl.ae_histogram_pipe);
+    safe_destroy_shader(device, impl.ae_histogram_cs);
+    safe_destroy_pipe(device, impl.ae_average_pipe);
+    safe_destroy_shader(device, impl.ae_average_cs);
 
     impl.initialized = false;
     impl.width = 0;

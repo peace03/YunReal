@@ -20,7 +20,13 @@ cbuffer FogConstants {
     uint froxel_depth;
     uint has_shadow_cascades;
     float time_seconds;
+    uint frame_index;
+    float4 csm_split_depths;
+    float4x4 csm_light_view_proj[4];
+    uint has_csm_matrices;
     float _pad0;
+    float _pad1;
+    float _pad2;
 };
 
 float slice_to_linear_depth(float slice_f, float near_z, float far_z, uint depth_slices) {

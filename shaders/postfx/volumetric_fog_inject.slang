@@ -10,9 +10,36 @@ SamplerState linear_clamp;
 [[vk::image_format("rgba16f")]]
 RWTexture3D<float4> out_froxel_scatter;
 
+// Real CSM lookup with the same cascade split + UV convention as deferred lighting.
+float sample_csm_visibility(float3 world_pos, float view_depth) {
+    uint c = 3u;
+    if (view_depth <= csm_split_depths.x) {
+        c = 0u;
+    } else if (view_depth <= csm_split_depths.y) {
+        c = 1u;
+    } else if (view_depth <= csm_split_depths.z) {
+        c = 2u;
+    } else if (view_depth > csm_split_depths.w) {
+        return 1.0f;
+    }
+
+    float4 shadow_clip = mul(csm_light_view_proj[c], float4(world_pos, 1.0f));
+    float3 shadow_ndc = shadow_clip.xyz / max(abs(shadow_clip.w), 1e-6f);
+    float2 shadow_uv = float2(shadow_ndc.x * 0.5f + 0.5f, 0.5f - shadow_ndc.y * 0.5f);
+    if (shadow_uv.x <= 0.0f || shadow_uv.x >= 1.0f || shadow_uv.y <= 0.0f || shadow_uv.y >= 1.0f ||
+        shadow_ndc.z <= 0.0f || shadow_ndc.z >= 1.0f) {
+        return 1.0f;
+    }
+    float occluder = shadow_cascades.SampleLevel(linear_clamp, float3(shadow_uv, float(c)), 0.0f);
+    return (shadow_ndc.z <= occluder + 0.001f) ? 1.0f : 0.0f;
+}
+
 float sample_shadow_visibility(float3 world_pos, float linear_z, float3 sun_dir) {
     if (has_shadow_cascades == 0u) {
         return 1.0f;
+    }
+    if (has_csm_matrices != 0u) {
+        return sample_csm_visibility(world_pos, linear_z);
     }
 
     float cascade = 0.0f;
@@ -50,7 +77,10 @@ void cs_froxel_inject(uint3 gid : SV_DispatchThreadID) {
     }
 
     float2 uv = (float2(gid.xy) + 0.5f) / float2(float(froxel_width), float(froxel_height));
-    float linear_z = slice_to_linear_depth(float(gid.z) + 0.5f, near_plane, fog_max_distance, froxel_depth);
+    // IGN jitter (rotated per frame) within each slice breaks up depth-slice banding; TAA resolves it.
+    float2 noise_pos = float2(gid.xy) + float(frame_index % 64u) * float2(5.588238f, 5.588238f);
+    float jitter = frac(52.9829189f * frac(dot(noise_pos, float2(0.06711056f, 0.00583715f)) + float(gid.z) * 0.618034f));
+    float linear_z = slice_to_linear_depth(float(gid.z) + jitter, near_plane, fog_max_distance, froxel_depth);
 
     float3 ray_dir = reconstruct_world_ray(uv, inv_view_proj, camera_pos);
     float3 world_pos = camera_pos + ray_dir * linear_z;

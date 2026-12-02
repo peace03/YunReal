@@ -14,9 +14,9 @@ cbuffer SkyConstants {
     float ozone_density;
     uint width;
     uint height;
+    float aerial_perspective_strength;
+    uint keep_background;
     float _pad0;
-    float _pad1;
-    float _pad2;
 };
 
 [[vk::binding(1, 0)]]
@@ -79,7 +79,7 @@ float3 compute_sun_transmittance(float3 sample_pos, float3 sun_dir, float r_plan
     return exp(-tau);
 }
 
-float3 evaluate_sky_radiance(float3 ray_dir) {
+float3 evaluate_sky_radiance(float3 ray_dir, bool include_sun_disc) {
     float r_planet = max(planet_radius_km, 100.0f);
     float h_atmo = max(atmosphere_height_km, 5.0f);
     float r_atmo = r_planet + h_atmo;
@@ -145,7 +145,7 @@ float3 evaluate_sky_radiance(float3 ray_dir) {
     }
 
     // Subtle solar disc attenuated by atmospheric transmittance.
-    float sun_disc = smoothstep(0.99985f, 0.99996f, dot(ray_dir, sun_dir));
+    float sun_disc = include_sun_disc ? smoothstep(0.99985f, 0.99996f, dot(ray_dir, sun_dir)) : 0.0f;
     accum_scatter += view_transmittance * sun_disc * max(sun_intensity, 0.0f) * 8.0f;
 
     // Ground hemisphere shading below the horizon.
@@ -167,13 +167,32 @@ void cs_sky_atmosphere(uint3 gid : SV_DispatchThreadID) {
     in_depth.GetDimensions(depth_w, depth_h);
     int2 depth_coord = min(int2(gid.xy), int2(max(int(depth_w) - 1, 0), max(int(depth_h) - 1, 0)));
     float depth = in_depth.Load(int3(depth_coord, 0));
-    if (depth < 0.9999f) {
-        out_hdr[gid.xy] = float4(sanitize_hdr(existing.rgb), existing.a);
+    float2 uv = (float2(gid.xy) + 0.5f) / float2(float(width), float(height));
+    float3 ray_dir = reconstruct_world_ray(uv, inv_view_proj, camera_pos);
+
+    if (depth >= 0.9999f) {
+        if (keep_background != 0u) {
+            out_hdr[gid.xy] = float4(sanitize_hdr(existing.rgb), existing.a);
+        } else {
+            out_hdr[gid.xy] = float4(evaluate_sky_radiance(ray_dir, true), 1.0f);
+        }
         return;
     }
 
-    float2 uv = (float2(gid.xy) + 0.5f) / float2(float(width), float(height));
-    float3 ray_dir = reconstruct_world_ray(uv, inv_view_proj, camera_pos);
-    float3 sky_rgb = evaluate_sky_radiance(ray_dir);
-    out_hdr[gid.xy] = float4(sky_rgb, 1.0f);
+    // Aerial perspective: Beer-Lambert extinction toward the camera with in-scatter taken from the
+    // horizon-lifted sky radiance (sea-level Rayleigh + Mie coefficients, metres).
+    float2 ndc = float2(uv.x * 2.0f - 1.0f, 1.0f - uv.y * 2.0f);
+    float4 world_h = mul(inv_view_proj, float4(ndc, depth, 1.0f));
+    float3 world_pos = world_h.xyz / max(abs(world_h.w), 1e-6f);
+    float dist = length(world_pos - camera_pos) * max(aerial_perspective_strength, 0.0f);
+    float3 sigma_t = max(rayleigh_scattering, 0.0f) + float3(max(mie_scattering, 0.0f) * 1.11f);
+    float3 transmittance = exp(-sigma_t * dist);
+    float3 surface = sanitize_hdr(existing.rgb);
+    if (max(1.0f - transmittance.b, 1.0f - transmittance.r) < (1.0f / 1024.0f)) {
+        out_hdr[gid.xy] = float4(surface, existing.a); // Too close to matter: skip the sky march.
+        return;
+    }
+    float3 horizon_dir = safe_normalize(float3(ray_dir.x, max(ray_dir.y, 0.0f), ray_dir.z), float3(0.0f, 0.0f, -1.0f));
+    float3 in_scatter = evaluate_sky_radiance(horizon_dir, false);
+    out_hdr[gid.xy] = float4(sanitize_hdr(surface * transmittance + in_scatter * (1.0f - transmittance)), existing.a);
 }

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 
 namespace yr::render::postfx_detail {
 
@@ -20,9 +21,9 @@ struct alignas(16) SkyConstants {
     f32 ozone_density = 1.0f;
     u32 width = 1;
     u32 height = 1;
+    f32 aerial_perspective_strength = 1.0f;
+    u32 keep_background = 0;
     f32 pad0 = 0.0f;
-    f32 pad1 = 0.0f;
-    f32 pad2 = 0.0f;
 };
 static_assert(sizeof(SkyConstants) == 144);
 
@@ -43,9 +44,16 @@ struct alignas(16) FogConstants {
     u32 froxel_depth = PostFxState::kFroxelDepth;
     u32 has_shadow_cascades = 0;
     f32 time_seconds = 0.0f;
+    u32 frame_index = 0;
+    std::array<f32, 4> csm_split_depths{};
+    std::array<Mat4, 4> csm_light_view_proj{};
+    u32 has_csm_matrices = 0;
     f32 pad0 = 0.0f;
+    f32 pad1 = 0.0f;
+    f32 pad2 = 0.0f;
 };
-static_assert(sizeof(FogConstants) == 144);
+static_assert(sizeof(FogConstants) == 432);
+static_assert(sizeof(Mat4) == 64);
 
 } // namespace
 
@@ -57,7 +65,11 @@ Result<void> run_sky_pass(rhi::IRhiDevice& device,
     if (!inputs.hdr_lit.is_valid()) {
         return make_error(ErrorCode::InvalidArgument, "execute_sky requires a valid hdr_lit texture.");
     }
-    if (settings.use_hdri_skybox) {
+    const f32 aerial = std::isfinite(settings.aerial_perspective_strength)
+                           ? std::clamp(settings.aerial_perspective_strength, 0.0f, 100.0f)
+                           : 0.0f;
+    // An HDRI background is kept as-is; only geometry still receives aerial perspective.
+    if (settings.use_hdri_skybox && aerial <= 0.0f) {
         return {};
     }
 
@@ -74,6 +86,8 @@ Result<void> run_sky_pass(rhi::IRhiDevice& device,
         .ozone_density = settings.sky.ozone_density,
         .width = impl.width,
         .height = impl.height,
+        .aerial_perspective_strength = aerial,
+        .keep_background = settings.use_hdri_skybox ? 1u : 0u,
     };
 
     auto ubo = upload_ubo_struct(device, impl, constants);
@@ -125,6 +139,11 @@ Result<void> run_volumetric_fog_pass(rhi::IRhiDevice& device,
         .froxel_depth = PostFxState::kFroxelDepth,
         .has_shadow_cascades = inputs.shadow_cascades.is_valid() ? 1u : 0u,
         .time_seconds = settings.time_seconds,
+        .frame_index = settings.frame_index,
+        .csm_split_depths = {settings.csm_split_depths.x, settings.csm_split_depths.y,
+                             settings.csm_split_depths.z, settings.csm_split_depths.w},
+        .csm_light_view_proj = settings.csm_light_view_proj,
+        .has_csm_matrices = settings.has_csm_matrices ? 1u : 0u,
     };
 
     auto ubo = upload_ubo_struct(device, impl, constants);

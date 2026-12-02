@@ -27,7 +27,7 @@ struct alignas(16) BloomConstants {
     f32 threshold = 1.0f;
     f32 knee = 0.5f;
     f32 filter_radius = 1.0f;
-    f32 pad0 = 0.0f;
+    f32 upsample_blend = 1.0f;
 };
 static_assert(sizeof(BloomConstants) == 32);
 
@@ -36,8 +36,24 @@ struct alignas(16) TonemapConstants {
     u32 height = 1;
     f32 exposure_scale = 1.0f;
     f32 bloom_intensity = 0.08f;
+    f32 sharpness = 0.0f;
+    f32 vignette_intensity = 0.0f;
+    f32 chromatic_aberration = 0.0f;
+    f32 contrast = 1.0f;
+    f32 saturation = 1.0f;
+    u32 auto_exposure_enabled = 0;
+    f32 pad0 = 0.0f;
+    f32 pad1 = 0.0f;
 };
-static_assert(sizeof(TonemapConstants) == 16);
+static_assert(sizeof(TonemapConstants) == 48);
+
+// Energy-preserving upsample: each level lerps toward the coarser glow instead of summing,
+// so 6 mips widen the halo without multiplying highlight energy.
+constexpr f32 kBloomUpsampleBlend = 0.7f;
+
+[[nodiscard]] f32 clamp_finite(f32 v, f32 lo, f32 hi, f32 fallback) noexcept {
+    return std::isfinite(v) ? std::clamp(v, lo, hi) : fallback;
+}
 
 } // namespace
 
@@ -77,6 +93,7 @@ Result<void> run_taa_pass(rhi::IRhiDevice& device,
     cmd_list.set_texture(0, 3, vel_tex);
     cmd_list.set_sampler(0, 4, impl.linear_clamp_sampler);
     cmd_list.set_storage_texture(0, 5, impl.taa_history[write_idx]);
+    cmd_list.set_texture(0, 6, inputs.depth.is_valid() ? inputs.depth : impl.fallback_depth);
     cmd_list.dispatch(div_ceil(impl.width, 8u), div_ceil(impl.height, 8u), 1u, "PostFx_TAA");
 
     impl.taa_last_output_index = write_idx;
@@ -173,6 +190,7 @@ Result<void> run_bloom_pass(rhi::IRhiDevice& device,
             .threshold = threshold,
             .knee = knee,
             .filter_radius = 1.0f,
+            .upsample_blend = kBloomUpsampleBlend,
         };
         auto ubo = upload_ubo_struct(device, impl, constants);
         if (!ubo) {
@@ -212,13 +230,24 @@ Result<void> run_tonemap_agx_pass(rhi::IRhiDevice& device,
     const rhi::TextureHandle bloom_tex =
         use_bloom ? impl.bloom_up_mips[0] : impl.fallback_black_hdr;
 
-    const f32 safe_ev =
-        std::isfinite(settings.volume.exposure_ev) ? std::clamp(settings.volume.exposure_ev, -20.0f, 20.0f) : 0.0f;
+    if (settings.auto_exposure_enabled) {
+        if (auto r = run_auto_exposure_pass(device, cmd_list, impl, settings, src_hdr); !r) {
+            return r;
+        }
+    }
+
+    const f32 safe_ev = clamp_finite(settings.volume.exposure_ev, -20.0f, 20.0f, 0.0f);
     const TonemapConstants constants{
         .width = impl.width,
         .height = impl.height,
         .exposure_scale = std::exp2(safe_ev),
         .bloom_intensity = use_bloom ? std::max(settings.volume.bloom_intensity, 0.0f) : 0.0f,
+        .sharpness = clamp_finite(settings.sharpness, 0.0f, 1.0f, 0.0f),
+        .vignette_intensity = clamp_finite(settings.vignette_intensity, 0.0f, 1.0f, 0.0f),
+        .chromatic_aberration = clamp_finite(settings.chromatic_aberration, 0.0f, 0.05f, 0.0f),
+        .contrast = clamp_finite(settings.contrast, 0.0f, 4.0f, 1.0f),
+        .saturation = clamp_finite(settings.saturation, 0.0f, 4.0f, 1.0f),
+        .auto_exposure_enabled = settings.auto_exposure_enabled ? 1u : 0u,
     };
 
     auto ubo = upload_ubo_struct(device, impl, constants);
@@ -232,6 +261,7 @@ Result<void> run_tonemap_agx_pass(rhi::IRhiDevice& device,
     cmd_list.set_texture(0, 2, bloom_tex);
     cmd_list.set_sampler(0, 3, impl.linear_clamp_sampler);
     cmd_list.set_storage_texture(0, 4, impl.ldr_work);
+    cmd_list.set_texture(0, 5, impl.ae_exposure);
     cmd_list.dispatch(div_ceil(impl.width, 8u), div_ceil(impl.height, 8u), 1u, "PostFx_TonemapAgX");
     cmd_list.copy_texture(inputs.out_ldr_lit, impl.ldr_work);
     return {};

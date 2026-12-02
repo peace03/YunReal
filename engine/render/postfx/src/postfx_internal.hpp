@@ -17,8 +17,8 @@ struct PostFxState {
     static constexpr u32 kFroxelWidth = 160;
     static constexpr u32 kFroxelHeight = 90;
     static constexpr u32 kFroxelDepth = 64;
-    static constexpr u32 kBloomMipCount = 5;
-    static constexpr u32 kUboSlotStride = 256;
+    static constexpr u32 kBloomMipCount = 6;
+    static constexpr u32 kUboSlotStride = 512;
     static constexpr u32 kUboPageSlots = 128;
 
     struct UboPage {
@@ -61,6 +61,11 @@ struct PostFxState {
     rhi::ShaderHandle tonemap_cs{};
     rhi::ComputePipelineHandle tonemap_pipe{};
 
+    rhi::ShaderHandle ae_histogram_cs{};
+    rhi::ComputePipelineHandle ae_histogram_pipe{};
+    rhi::ShaderHandle ae_average_cs{};
+    rhi::ComputePipelineHandle ae_average_pipe{};
+
     // Persistent resources
     rhi::SamplerHandle linear_clamp_sampler{};
     rhi::SamplerHandle nearest_clamp_sampler{};
@@ -73,6 +78,12 @@ struct PostFxState {
 
     rhi::TextureHandle froxel_scatter{};
     rhi::TextureHandle froxel_integrated{};
+
+    // Auto exposure: 64-bin log-luminance histogram + 1x1 adapted exposure multiplier.
+    rhi::BufferHandle ae_histogram{};
+    rhi::TextureHandle ae_exposure{};
+    bool ae_has_history = false;
+    f32 ae_last_time = 0.0f;
 
     // Screen-size dependent resources
     rhi::TextureHandle hdr_work{};
@@ -152,6 +163,12 @@ void destroy_all_resources(rhi::IRhiDevice& device, PostFxState& state);
                                           PostFxState& state,
                                           const PostFxSettings& settings,
                                           const PostFxInputs& inputs);
+
+[[nodiscard]] Result<void> run_auto_exposure_pass(rhi::IRhiDevice& device,
+                                                  rhi::IRhiCommandList& cmd_list,
+                                                  PostFxState& state,
+                                                  const PostFxSettings& settings,
+                                                  rhi::TextureHandle src_hdr);
 
 [[nodiscard]] Result<void> run_tonemap_agx_pass(rhi::IRhiDevice& device,
                                                 rhi::IRhiCommandList& cmd_list,

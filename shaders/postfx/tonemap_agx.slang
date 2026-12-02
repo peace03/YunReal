@@ -6,6 +6,14 @@ cbuffer TonemapConstants {
     uint height;
     float exposure_scale;
     float bloom_intensity;
+    float sharpness;
+    float vignette_intensity;
+    float chromatic_aberration;
+    float contrast;
+    float saturation;
+    uint auto_exposure_enabled;
+    float _pad0;
+    float _pad1;
 };
 
 [[vk::binding(1, 0)]]
@@ -20,6 +28,9 @@ SamplerState linear_clamp;
 [[vk::binding(4, 0)]]
 [[vk::image_format("rgba8")]]
 RWTexture2D<float4> out_ldr;
+
+[[vk::binding(5, 0)]]
+Texture2D<float> exposure_tex;
 
 // Troy Sobotka AgX tonemapping (Rec.709 inset, log2 encoding, 6th-order contrast curve, outset).
 float3 agx_default_contrast_approx(float3 x) {
@@ -52,7 +63,16 @@ float3 tonemap_agx_linear(float3 color) {
     float3 val = mul(kAgxInset, max(color, 0.0f));
     val = clamp(log2(max(val, 1e-10f)), kMinEv, kMaxEv);
     val = (val - kMinEv) / (kMaxEv - kMinEv);
+    if (contrast != 1.0f) {
+        // Contrast pivots around 18% grey in the AgX log encoding.
+        const float kMidGrey = (log2(0.18f) - kMinEv) / (kMaxEv - kMinEv);
+        val = saturate((val - kMidGrey) * max(contrast, 0.0f) + kMidGrey);
+    }
     val = agx_default_contrast_approx(val);
+    if (saturation != 1.0f) {
+        float luma = luminance_rec709(val);
+        val = luma + max(saturation, 0.0f) * (val - luma);
+    }
     val = mul(kAgxOutset, val);
     val = saturate(val);
     // AgX contrast curve output is display-referred (~2.2); guard against pow(0, y) UB in SPIR-V.
@@ -81,6 +101,39 @@ float3 linear_to_srgb(float3 rgb) {
     );
 }
 
+float3 load_hdr(int2 p) {
+    int2 max_coord = int2(int(width) - 1, int(height) - 1);
+    return sanitize_hdr(src_hdr.Load(int3(clamp(p, int2(0, 0), max_coord), 0)).rgb);
+}
+
+// Reversible max-channel tonemap keeps RCAS bounded on HDR input (sharpen in [0,1) space).
+float3 rcas_compress(float3 c) {
+    return c / (1.0f + max(c.r, max(c.g, c.b)));
+}
+
+float3 rcas_expand(float3 c) {
+    return c / max(1.0f - max(c.r, max(c.g, c.b)), 1e-4f);
+}
+
+// AMD FidelityFX RCAS (Robust Contrast-Adaptive Sharpening), 5-tap cross, no denoise.
+float3 rcas_sharpen(int2 p, float3 center) {
+    float3 b = rcas_compress(load_hdr(p + int2(0, -1)));
+    float3 d = rcas_compress(load_hdr(p + int2(-1, 0)));
+    float3 e = rcas_compress(center);
+    float3 f = rcas_compress(load_hdr(p + int2(1, 0)));
+    float3 h = rcas_compress(load_hdr(p + int2(0, 1)));
+
+    float3 mn4 = min(min(b, d), min(f, h));
+    float3 mx4 = max(max(b, d), max(f, h));
+    float3 hit_min = mn4 / max(4.0f * mx4, 1e-5f);
+    float3 hit_max = (1.0f - mx4) / min(4.0f * mn4 - 4.0f, -1e-5f);
+    float3 lobe_rgb = max(-hit_min, hit_max);
+    const float kRcasLimit = 0.25f - (1.0f / 16.0f);
+    float lobe = max(-kRcasLimit, min(max(lobe_rgb.r, max(lobe_rgb.g, lobe_rgb.b)), 0.0f)) * saturate(sharpness);
+    float3 sharpened = (lobe * (b + d + f + h) + e) / (4.0f * lobe + 1.0f);
+    return sanitize_hdr(rcas_expand(saturate(sharpened)));
+}
+
 [shader("compute")]
 [numthreads(8, 8, 1)]
 void cs_tonemap_agx(uint3 gid : SV_DispatchThreadID) {
@@ -89,10 +142,28 @@ void cs_tonemap_agx(uint3 gid : SV_DispatchThreadID) {
     }
 
     float2 uv = (float2(gid.xy) + 0.5f) / float2(float(width), float(height));
-    float3 hdr = sanitize_hdr(src_hdr.Load(int3(gid.xy, 0)).rgb);
+    int2 coord = int2(gid.xy);
+    float3 hdr = load_hdr(coord);
+    if (chromatic_aberration > 0.0f) {
+        // Lateral CA: red magnified, blue minified radially from the optical centre.
+        float2 radial = (uv - 0.5f) * chromatic_aberration;
+        hdr.r = sanitize_hdr(src_hdr.SampleLevel(linear_clamp, uv + radial, 0.0f).rgb).r;
+        hdr.b = sanitize_hdr(src_hdr.SampleLevel(linear_clamp, uv - radial, 0.0f).rgb).b;
+    }
+    if (sharpness > 0.0f) {
+        hdr = rcas_sharpen(coord, hdr);
+    }
     float3 bloom = sanitize_hdr(bloom_tex.SampleLevel(linear_clamp, uv, 0.0f).rgb);
 
-    float3 exposed = max(hdr + bloom * max(bloom_intensity, 0.0f), 0.0f) * max(exposure_scale, 0.0f);
+    float exposure = max(exposure_scale, 0.0f);
+    if (auto_exposure_enabled != 0u) {
+        float adapted = exposure_tex.Load(int3(0, 0, 0));
+        exposure *= (isnan(adapted) || isinf(adapted)) ? 1.0f : clamp(adapted, 0.0f, 65000.0f);
+    }
+    float2 centered = uv - 0.5f;
+    float vignette = saturate(1.0f - max(vignette_intensity, 0.0f) * dot(centered, centered) * 2.0f);
+
+    float3 exposed = max(hdr + bloom * max(bloom_intensity, 0.0f), 0.0f) * exposure * vignette;
     float3 mapped_linear = tonemap_agx_linear(exposed);
     float3 srgb = linear_to_srgb(mapped_linear);
 

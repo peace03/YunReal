@@ -21,6 +21,30 @@ struct PostFxSettings {
     /// A custom HDRI env cubemap already painted the background in deferred lighting: the sky
     /// pass then leaves it alone instead of replacing it with procedural atmosphere.
     bool use_hdri_skybox = false;
+
+    // Real CSM data for volumetric fog god rays (same layout as PBR CsmCascadeData). When false,
+    // fog falls back to its sun-aligned approximation so older callers stay unchanged.
+    std::array<Mat4, 4> csm_light_view_proj{Mat4(1.0f), Mat4(1.0f), Mat4(1.0f), Mat4(1.0f)};
+    Vec4 csm_split_depths{10.0f, 30.0f, 90.0f, 250.0f};
+    bool has_csm_matrices = false;
+
+    /// Distance multiplier for aerial perspective on geometry (0 disables).
+    f32 aerial_perspective_strength = 1.0f;
+
+    // Histogram-based eye adaptation (opt-in; manual exposure_ev stays as a compensation offset).
+    bool auto_exposure_enabled = false;
+    f32 min_ev = -4.0f;
+    f32 max_ev = 8.0f;
+    f32 adaptation_speed_up = 3.0f;
+    f32 adaptation_speed_down = 1.5f;
+
+    // Physical camera finishing.
+    f32 vignette_intensity = 0.15f;
+    f32 chromatic_aberration = 0.0f;
+    f32 contrast = 1.0f;
+    f32 saturation = 1.0f;
+    /// RCAS sharpening amount applied after TAA (0 disables).
+    f32 sharpness = 0.25f;
 };
 
 struct PostFxInputs {
