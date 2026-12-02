@@ -19,13 +19,15 @@ struct RtConstantsGpu {
     u32 gi_rays;
     u32 frame_seed;
     f32 max_dist;
-    f32 pad0;
-    f32 pad1;
-    f32 pad2;
+    f32 sun_angular_radius;
+    f32 max_radiance;
+    u32 env_flags;
 };
 static_assert(sizeof(RtConstantsGpu) == 144);
 
-constexpr f32 kLuxToRadiance = 1.0f / 100000.0f;
+// Same lux -> radiance scale as the deferred lighting pass, so traced bounce light and the
+// composited result agree with direct lighting.
+constexpr f32 kLuxToRadiance = 1.0f / 30000.0f;
 constexpr f32 kNormalBias = 0.02f;
 
 Result<void> register_or_update(RenderGraph& graph, const RdgPassDesc& desc, RdgPassCallback cb) {
@@ -87,9 +89,12 @@ Result<void> RtGiPipeline::trace_passes(rhi::IRhiDevice& device, rhi::IRhiComman
         .gi_rays = (std::max)(s.desc.gi_rays_per_pixel, 1u),
         .frame_seed = s.frame_counter,
         .max_dist = s.desc.max_ray_distance,
-        .pad0 = 0.0f,
-        .pad1 = 0.0f,
-        .pad2 = 0.0f,
+        .sun_angular_radius = (std::clamp)(s.desc.sun_angular_radius, 0.0f, 0.5f),
+        .max_radiance = (std::max)(s.desc.max_radiance, 1e-3f),
+        .env_flags = (s.environment.env_cubemap.is_valid() &&
+                      s.environment.irradiance_cubemap.is_valid())
+                         ? 1u
+                         : 0u,
     };
 
     struct PassJob {
@@ -122,6 +127,7 @@ Result<void> RtGiPipeline::trace_passes(rhi::IRhiDevice& device, rhi::IRhiComman
         cmd.set_storage_buffer(0, 6, s.instance_slice.buffer, s.instance_slice.offset_bytes,
                                s.instance_slice.size_bytes);
         cmd.set_storage_texture(0, 7, job.target, 0, 0);
+        (void)rt_bind_environment(s, cmd); // same validity test as env_flags above
         cmd.dispatch((width + 7u) / 8u, (height + 7u) / 8u, 1u, job.name);
     }
     return {};
@@ -168,6 +174,9 @@ Result<void> RtGiPipeline::register_with_rdg(RenderGraph& graph, const PbrCamera
         {.name = "rt_shadows", .format = "R16_FLOAT", .uav = true},
         {.name = "rt_reflections", .format = "RGBA16_FLOAT", .uav = true},
         {.name = "gi_irradiance", .format = "RGBA16_FLOAT", .uav = true},
+        {.name = "gbuffer_velocity", .format = "RG16_FLOAT", .render_target = true},
+        {.name = "gbuffer_albedo", .format = "RGBA8_UNORM", .aov = "albedo", .render_target = true},
+        {.name = "hdr_lit", .format = "RGBA16_FLOAT", .aov = "hdr_lit", .render_target = true},
     };
     for (const auto& r : resources) {
         auto add = graph.add_resource(r);
@@ -191,20 +200,49 @@ Result<void> RtGiPipeline::register_with_rdg(RenderGraph& graph, const PbrCamera
             if (w == "build") {
                 return build_acceleration_structures(*ctx.device, cmd, state->draws);
             }
+            if (w == "composite") {
+                return rt_composite(
+                    *impl_, *ctx.device, cmd, cam,
+                    {.depth = ctx.texture("depth"),
+                     .normal = ctx.texture("gbuffer_normal"),
+                     .roughness_metallic = ctx.texture("gbuffer_roughness_metallic"),
+                     .albedo = ctx.texture("gbuffer_albedo"),
+                     .reflections = impl_->desc.enable_reflections ? ctx.texture("rt_reflections")
+                                                                   : rhi::TextureHandle{},
+                     .gi = impl_->desc.enable_diffuse_gi ? ctx.texture("gi_irradiance")
+                                                         : rhi::TextureHandle{},
+                     .hdr_lit = ctx.texture("hdr_lit")});
+            }
             RtGiOutputs out;
+            u32 signal = 0;
+            rhi::TextureHandle target{};
             if (w == "shadows") {
-                out.shadows = ctx.texture("rt_shadows");
+                out.shadows = target = ctx.texture("rt_shadows");
             }
             if (w == "reflections") {
-                out.reflections = ctx.texture("rt_reflections");
+                out.reflections = target = ctx.texture("rt_reflections");
+                signal = 1;
             }
             if (w == "gi") {
-                out.gi_irradiance = ctx.texture("gi_irradiance");
+                out.gi_irradiance = target = ctx.texture("gi_irradiance");
+                signal = 2;
             }
             const RtGiInputs in{.depth = ctx.texture("depth"),
                                 .normal = ctx.texture("gbuffer_normal"),
                                 .roughness_metallic = ctx.texture("gbuffer_roughness_metallic")};
-            return trace_passes(*ctx.device, cmd, cam, state->lights, in, out);
+            if (auto r = trace_passes(*ctx.device, cmd, cam, state->lights, in, out); !r) {
+                return r;
+            }
+            const rhi::TextureHandle velocity = ctx.texture("gbuffer_velocity");
+            if (!impl_->desc.enable_denoiser || !velocity.is_valid()) {
+                return {};
+            }
+            return rt_denoise_signal(*impl_, *ctx.device, cmd, cam, signal,
+                                     {.depth = in.depth,
+                                      .normal = in.normal,
+                                      .roughness_metallic = in.roughness_metallic,
+                                      .velocity = velocity},
+                                     target);
         };
     };
 
@@ -240,7 +278,7 @@ Result<void> RtGiPipeline::register_with_rdg(RenderGraph& graph, const PbrCamera
                             .type = RdgPassType::Compute,
                             .shader = std::string("shaders/rt/") + sp.name + ".slang",
                             .reads = {"depth", "gbuffer_normal", "gbuffer_roughness_metallic",
-                                      "rt_accel_token"},
+                                      "gbuffer_velocity", "rt_accel_token"},
                             .writes = {sp.out}},
                 make_cb(sp.which));
             !r) {
@@ -250,7 +288,26 @@ Result<void> RtGiPipeline::register_with_rdg(RenderGraph& graph, const PbrCamera
             return r;
         }
     }
-    return {};
+
+    if (!s.desc.enable_composite || (!s.desc.enable_reflections && !s.desc.enable_diffuse_gi)) {
+        return {};
+    }
+    std::vector<std::string> composite_reads = {"depth", "gbuffer_normal",
+                                                "gbuffer_roughness_metallic", "gbuffer_albedo",
+                                                "hdr_lit"};
+    if (s.desc.enable_reflections) {
+        composite_reads.emplace_back("rt_reflections");
+    }
+    if (s.desc.enable_diffuse_gi) {
+        composite_reads.emplace_back("gi_irradiance");
+    }
+    return register_or_update(graph,
+                              RdgPassDesc{.name = "rt_composite",
+                                          .type = RdgPassType::Compute,
+                                          .shader = "shaders/rt/rt_composite.slang",
+                                          .reads = std::move(composite_reads),
+                                          .writes = {"hdr_lit"}},
+                              make_cb("composite"));
 }
 
 Result<void> RtGiPipeline::register_with_rdg(RenderGraph&, const PbrCameraData&, const PbrLightData&,

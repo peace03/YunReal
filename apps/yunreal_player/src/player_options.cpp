@@ -159,6 +159,8 @@ void print_player_usage() {
         << "  --out <dir>          Output directory for captured AOV PNGs and frame_report.json\n"
         << "  --mcp                Start JSON-RPC 2.0 MCP stdio server attached to EngineRuntime\n"
         << "  --no-validation      Disable Vulkan validation layers\n"
+        << "  --rt-gi              Ray-traced shadows/reflections/GI composited into the frame\n"
+        << "                       (needs VK_KHR_ray_query; also enabled by --aov gi_irradiance)\n"
         << "  --bg-input           Accept input posted by scripts/bg_input.ps1 (no real mouse/keyboard)\n"
         << "  --help, -h           Show this help message\n";
 }
@@ -191,6 +193,10 @@ Result<PlayerOptions> parse_player_options(int argc, char** argv) {
         }
         if (arg == "--no-validation") {
             opts.enable_validation = false;
+            continue;
+        }
+        if (arg == "--rt-gi") {
+            opts.enable_rt_gi = true;
             continue;
         }
         if (arg == "--bg-input") {

@@ -55,8 +55,13 @@ struct RtGiPipeline::Impl {
     bool initialized = false;
 
     rhi::SamplerHandle sampler{};
-    rhi::ShaderHandle shaders[3]{};
-    rhi::ComputePipelineHandle psos[3]{}; // shadows, reflections, diffuse gi
+    rhi::SamplerHandle linear_sampler{};
+    rhi::TextureHandle fallback_cube{}; // bound when no IBL is set; never sampled then
+    IblResources environment{};
+    // shadows, reflections, diffuse gi, denoise temporal, a-trous rgba16f, a-trous r16f, composite
+    static constexpr u32 kPsoCount = 7;
+    rhi::ShaderHandle shaders[kPsoCount]{};
+    rhi::ComputePipelineHandle psos[kPsoCount]{};
     RtUploadArena ubo_arena;
     RtUploadArena ssbo_arena;
 
@@ -71,6 +76,52 @@ struct RtGiPipeline::Impl {
     u32 tlas_capacity = 0;
     RtBufferSlice instance_slice{};
     u32 frame_counter = 0;
+
+    // Denoiser state: per signal (shadows, reflections, gi) a ping-pong history, plus one
+    // a-trous scratch target shared by all signals. All RGBA16_FLOAT, rgb = signal, a = distance.
+    struct History {
+        rhi::TextureHandle tex[2]{};
+        u32 cur = 0;
+        bool valid = false;
+    };
+    History history[3];
+    rhi::TextureHandle scratch{};
+    u32 denoise_width = 0;
+    u32 denoise_height = 0;
 };
+
+struct RtDenoiseInputs {
+    rhi::TextureHandle depth{};
+    rhi::TextureHandle normal{};
+    rhi::TextureHandle roughness_metallic{};
+    rhi::TextureHandle velocity{};
+};
+
+struct RtCompositeInputs {
+    rhi::TextureHandle depth{};
+    rhi::TextureHandle normal{};
+    rhi::TextureHandle roughness_metallic{};
+    rhi::TextureHandle albedo{};
+    rhi::TextureHandle reflections{}; // invalid = skipped
+    rhi::TextureHandle gi{};          // invalid = skipped
+    rhi::TextureHandle hdr_lit{};
+};
+
+/// Temporal accumulation + two edge-aware a-trous iterations; `signal` (0 shadows,
+/// 1 reflections, 2 gi) is both the noisy input and the denoised output.
+[[nodiscard]] Result<void> rt_denoise_signal(RtGiPipeline::Impl& s, rhi::IRhiDevice& device,
+                                             rhi::IRhiCommandList& cmd,
+                                             const PbrCameraData& camera, u32 signal,
+                                             const RtDenoiseInputs& in, rhi::TextureHandle target);
+
+[[nodiscard]] Result<void> rt_composite(RtGiPipeline::Impl& s, rhi::IRhiDevice& device,
+                                        rhi::IRhiCommandList& cmd, const PbrCameraData& camera,
+                                        const RtCompositeInputs& in);
+
+void rt_destroy_denoise_targets(RtGiPipeline::Impl& s, rhi::IRhiDevice& device);
+
+/// True when both IBL cubemaps are set; binds them (or the fallback) to slots 8/9 and the
+/// linear sampler to slot 10.
+bool rt_bind_environment(const RtGiPipeline::Impl& s, rhi::IRhiCommandList& cmd);
 
 } // namespace yr::render
