@@ -1,7 +1,7 @@
 ﻿[CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("click", "key", "keys", "info")]
+    [ValidateSet("click", "doubleclick", "drag", "scroll", "key", "keys", "info")]
     [string]$Action,
     # 대상 프로세스 이름 (확장자 제외): yunreal_editor, yunreal_player, YunRealArena ...
     [Parameter(Mandatory = $true)]
@@ -9,13 +9,23 @@ param(
     # click: 창 클라이언트 좌표 (제목 표시줄·테두리를 뺀 영역 기준; -Action info로 오프셋 확인)
     [int]$X = 0,
     [int]$Y = 0,
-    [ValidateSet("left", "right")]
+    [ValidateSet("left", "right", "middle")]
     [string]$Button = "left",
     # key/keys: 키 이름 (w a s d up down left right space esc enter tab backspace 0-9 a-z)
     [string]$Key = "",
     [string[]]$Keys = @(),
     # key/keys: 누르고 있는 시간(ms)
-    [int]$HoldMs = 120
+    [int]$HoldMs = 120,
+    # drag: 끝 좌표(시작은 -X/-Y). -Steps 개로 보간한 경로를 -StepMs 간격으로 보낸다.
+    [int]$ToX = 0,
+    [int]$ToY = 0,
+    [int]$Steps = 10,
+    [int]$StepMs = 40,
+    # scroll: 노치 수(양수 = 위/앞으로, 음수 = 아래). -Horizontal 이면 가로 휠.
+    [int]$Notches = 0,
+    [switch]$Horizontal,
+    # click/doubleclick/drag/scroll/key/keys 에 적용할 수정키: ctrl,shift,alt
+    [string[]]$Modifiers = @()
 )
 
 # 사용자의 마우스·키보드·창 포커스를 건드리지 않고 YunReal 앱(에디터·플레이어)에 입력을 보낸다.
@@ -30,6 +40,12 @@ param(
 # 전달한다. 실제 입력 장치와 OS 포커스는 전혀 쓰지 않는다.
 #   powershell -ExecutionPolicy Bypass -File scripts/bg_input.ps1 -Action click -Process yunreal_editor -X 315 -Y 578
 #   powershell -ExecutionPolicy Bypass -File scripts/bg_input.ps1 -Action key   -Process YunRealArena -Key w -HoldMs 800
+#   드래그(보간 10스텝):  -Action drag -Process yunreal_editor -X 900 -Y 200 -ToX 960 -ToY 200 -Steps 12
+#   휠 스크롤(아래 3노치): -Action scroll -Process yunreal_editor -X 100 -Y 300 -Notches -3
+#   더블클릭:             -Action doubleclick -Process yunreal_editor -X 100 -Y 300
+#   Shift+클릭 / Ctrl+드래그: -Action click ... -Modifiers shift   /   -Action drag ... -Modifiers ctrl
+#   Ctrl+A:               -Action keys -Process yunreal_editor -Keys ctrl,a
+#   (keys 에서 ctrl/shift/alt 는 수정키로 먼저 눌리고 나중에 떼진다. 위 메시지 규약은 05-ai-bridge-and-mcp.md §6)
 $ErrorActionPreference = "Stop"
 
 Add-Type -TypeDefinition @"
@@ -47,6 +63,7 @@ public static class YrWin {
 
 $WM_YR_MOUSE = 0x8000 + 0x11   # wParam = 버튼 비트(1 왼쪽, 2 오른쪽), lParam = x | y << 16
 $WM_YR_KEY = 0x8000 + 0x12     # wParam = 가상 키 코드, lParam = 1 누름 / 0 뗌
+$WM_YR_WHEEL = 0x8000 + 0x13   # wParam = 휠 델타 i16 (노치 x 120, 양수 = 위), lParam bit0 = 가로
 
 $proc = Get-Process -Name $Process -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
 if (-not $proc) { throw "'$Process' 프로세스의 창을 찾지 못했습니다." }
@@ -64,18 +81,46 @@ function MouseState([int]$buttons, [int]$x, [int]$y) {
 $vk = @{
     "left" = 0x25; "up" = 0x26; "right" = 0x27; "down" = 0x28; "space" = 0x20; "esc" = 0x1B; "escape" = 0x1B
     "enter" = 0x0D; "return" = 0x0D; "tab" = 0x09; "backspace" = 0x08; "delete" = 0x2E
+    "ctrl" = 0x11; "control" = 0x11; "shift" = 0x10; "alt" = 0x12
+    "home" = 0x24; "end" = 0x23; "pageup" = 0x21; "pagedown" = 0x22; "insert" = 0x2D
 }
+foreach ($i in 1..12) { $vk["f$i"] = 0x70 + $i - 1 }
 foreach ($c in [char[]]"abcdefghijklmnopqrstuvwxyz") { $vk["$c"] = [int][char]::ToUpper($c) }
 foreach ($c in [char[]]"0123456789") { $vk["$c"] = [int]$c }
 
-function PressKeys([string[]]$names, [int]$holdMs) {
-    foreach ($n in $names) {
-        if (-not $vk.ContainsKey($n.ToLower())) { throw "알 수 없는 키: $n" }
-        Send $WM_YR_KEY $vk[$n.ToLower()] 1
+$modKeys = @("ctrl", "control", "shift", "alt")
+function ModVk([string[]]$names) {
+    $names | ForEach-Object {
+        if (-not $vk.ContainsKey($_.ToLower())) { throw "알 수 없는 수정키: $_" }
+        $vk[$_.ToLower()]
     }
-    Start-Sleep -Milliseconds $holdMs
-    # Esc 등으로 앱이 이미 종료됐다면 키 뗌 전달은 실패해도 정상이다.
-    foreach ($n in $names) { try { Send $WM_YR_KEY $vk[$n.ToLower()] 0 } catch { } }
+}
+# 수정키를 먼저 누르고(ImGui가 한 프레임 보게 잠시 대기) 작업 후 뗀다.
+function WithModifiers([string[]]$mods, [scriptblock]$body) {
+    $codes = @(ModVk $mods)
+    foreach ($c in $codes) { Send $WM_YR_KEY $c 1 }
+    if ($codes.Count -gt 0) { Start-Sleep -Milliseconds 120 }
+    try { & $body } finally {
+        foreach ($c in $codes) { try { Send $WM_YR_KEY $c 0 } catch { } }
+    }
+}
+
+function PressKeys([string[]]$names, [int]$holdMs) {
+    $mods = @($names | Where-Object { $modKeys -contains $_.ToLower() })
+    $plain = @($names | Where-Object { $modKeys -notcontains $_.ToLower() })
+    foreach ($n in $plain) { if (-not $vk.ContainsKey($n.ToLower())) { throw "알 수 없는 키: $n" } }
+    WithModifiers ($mods + $Modifiers) {
+        foreach ($n in $plain) { Send $WM_YR_KEY $vk[$n.ToLower()] 1 }
+        Start-Sleep -Milliseconds $holdMs
+        # Esc 등으로 앱이 이미 종료됐다면 키 뗌 전달은 실패해도 정상이다.
+        foreach ($n in $plain) { try { Send $WM_YR_KEY $vk[$n.ToLower()] 0 } catch { } }
+    }
+}
+function ButtonBit { switch ($Button) { "left" { 1 } "right" { 2 } "middle" { 4 } } }
+function ClickOnce([int]$b, [int]$x, [int]$y) {
+    MouseState $b $x $y
+    Start-Sleep -Milliseconds $HoldMs
+    MouseState 0 $x $y
 }
 
 switch ($Action) {
@@ -87,13 +132,56 @@ switch ($Action) {
             $client.Right, $client.Bottom, ($pt.X - $win.Left), ($pt.Y - $win.Top)
     }
     "click" {
-        $b = if ($Button -eq "left") { 1 } else { 2 }
         # ImGui는 호버를 한 프레임 먼저 봐야 클릭을 버튼에 넘긴다: 이동 -> 잠시 대기 -> 누름 -> 뗌.
-        MouseState 0 $X $Y
-        Start-Sleep -Milliseconds 120
-        MouseState $b $X $Y
-        Start-Sleep -Milliseconds 120
-        MouseState 0 $X $Y
+        WithModifiers $Modifiers {
+            MouseState 0 $X $Y
+            Start-Sleep -Milliseconds 120
+            ClickOnce (ButtonBit) $X $Y
+        }
+    }
+    "doubleclick" {
+        # ImGui 더블클릭 판정(MouseDoubleClickTime 0.30 s)보다 짧게: 클릭 간격 = HoldMs 두 번.
+        WithModifiers $Modifiers {
+            MouseState 0 $X $Y
+            Start-Sleep -Milliseconds 120
+            $b = ButtonBit
+            ClickOnce $b $X $Y
+            Start-Sleep -Milliseconds ([Math]::Min($HoldMs, 60))
+            ClickOnce $b $X $Y
+        }
+    }
+    "drag" {
+        # 시작점 호버 -> 누름 -> 보간 경로 이동(-Steps 개, 각 -StepMs) -> 끝점에서 뗌.
+        # 앱은 샘플을 합치지 않고 프레임당 하나씩 재생하므로 느린 프레임에서도 경로가 유지된다.
+        if ($Steps -lt 1) { throw "-Steps는 1 이상이어야 합니다." }
+        WithModifiers $Modifiers {
+            $b = ButtonBit
+            MouseState 0 $X $Y
+            Start-Sleep -Milliseconds 120
+            MouseState $b $X $Y
+            Start-Sleep -Milliseconds 120
+            for ($i = 1; $i -le $Steps; $i++) {
+                $px = [int][Math]::Round($X + ($ToX - $X) * $i / $Steps)
+                $py = [int][Math]::Round($Y + ($ToY - $Y) * $i / $Steps)
+                MouseState $b $px $py
+                Start-Sleep -Milliseconds $StepMs
+            }
+            Start-Sleep -Milliseconds 80
+            MouseState 0 $ToX $ToY
+        }
+    }
+    "scroll" {
+        if ($Notches -eq 0) { throw "-Notches(0이 아닌 정수)가 필요합니다." }
+        WithModifiers $Modifiers {
+            MouseState 0 $X $Y
+            Start-Sleep -Milliseconds 120
+            $dir = [Math]::Sign($Notches)
+            for ($i = 0; $i -lt [Math]::Abs($Notches); $i++) {
+                $delta = ($dir * 120) -band 0xFFFF
+                Send $WM_YR_WHEEL $delta ([int]$Horizontal.IsPresent)
+                Start-Sleep -Milliseconds $StepMs
+            }
+        }
     }
     "key" {
         if (-not $Key) { throw "-Key가 필요합니다." }
