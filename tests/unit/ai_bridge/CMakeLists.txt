@@ -1,5 +1,6 @@
 add_executable(yr_ai_bridge_tests
     test_ai_bridge.cpp
+    test_review_pack.cpp
 )
 
 target_link_libraries(yr_ai_bridge_tests
