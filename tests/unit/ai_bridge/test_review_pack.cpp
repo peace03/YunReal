@@ -1,4 +1,5 @@
 #include "yunreal/ai_bridge/review_pack.hpp"
+#include "yunreal/ecs/scene_codec.hpp"
 #include "yunreal/ecs/transform_math.hpp"
 
 #include <catch2/catch_approx.hpp>
@@ -10,6 +11,13 @@
 #include <filesystem>
 #include <string>
 #include <vector>
+
+// Glaze reflection needs external linkage.
+struct ReviewPackPatchOp {
+    std::string op;
+    std::string path;
+    std::array<float, 3> value{};
+};
 
 namespace {
 
@@ -36,6 +44,19 @@ std::vector<std::string> warnings_of(const yr::asset::ImageRgba8& img) {
 }
 
 const auto kGradient = [](u32 x, u32) { return static_cast<u8>(x * 255u / 63u); };
+
+// Asserts `patch` replaces the camera Transform with the given position / rotation.
+void check_transform_patch(const std::string& patch,
+                           const std::array<float, 3>& position,
+                           const std::array<float, 3>& rotation) {
+    std::vector<ReviewPackPatchOp> ops;
+    REQUIRE_FALSE(glz::read_json(ops, patch));
+    REQUIRE(ops.size() == 2);
+    CHECK(ops[0].path == "/entities/0/components/Transform/position");
+    CHECK(ops[0].value == position);
+    CHECK(ops[1].path == "/entities/0/components/Transform/rotation_euler_deg");
+    CHECK(ops[1].value == rotation);
+}
 
 } // namespace
 
@@ -103,11 +124,15 @@ TEST_CASE("Review pack: render.capture_review_pack MCP end-to-end", "[ai_bridge]
 
     std::vector<yr::ai_bridge::AovCaptureRequest> seen;
     std::vector<std::string> patches;
+    std::string fail_view; // capture_aov fails for this view when set
     yr::ai_bridge::McpEngineHooks hooks;
     hooks.allowed_path_roots = {base / "root"};
-    hooks.capture_aov = [&seen](const yr::ai_bridge::AovCaptureRequest& req)
+    hooks.capture_aov = [&seen, &fail_view](const yr::ai_bridge::AovCaptureRequest& req)
         -> yr::Result<std::vector<std::string>> {
         seen.push_back(req);
+        if (req.camera_entity == fail_view) {
+            return yr::make_error(yr::ErrorCode::RhiError, "simulated device lost");
+        }
         fs::create_directories(fs::path(req.output_dir));
         const std::string png = (fs::path(req.output_dir) / "lit.png").string();
         // top_down renders black so the pack fails; every other view is a healthy gradient.
@@ -124,19 +149,29 @@ TEST_CASE("Review pack: render.capture_review_pack MCP end-to-end", "[ai_bridge]
         return std::string("{}");
     };
 
+    // Live camera whose original Transform must come back after every capture.
     yr::ecs::World world;
+    REQUIRE(yr::ecs::load_scene_json(
+                world,
+                R"({"version":"1.0","entities":[{"id":"cam","components":{"Transform":{"position":[1,2,3],"rotation_euler_deg":[10,45,0]}}}]})")
+                .has_value());
+    const std::array<float, 3> orig_pos{1.0f, 2.0f, 3.0f};
+    const std::array<float, 3> orig_rot{10.0f, 45.0f, 0.0f};
+    constexpr std::string_view kCameraArgs =
+        R"("width":64,"height":32,"camera_transform_pointer":"/entities/0/components/Transform")";
     auto registry = yr::ai_bridge::create_mcp_registry();
     yr::ai_bridge::register_default_tools(*registry, world, std::move(hooks));
 
     SECTION("writes per-view captures and review_report.json") {
         auto res = registry->invoke(
             "render.capture_review_pack",
-            R"({"output_dir":"pack","width":64,"height":32,"camera_transform_pointer":"/entities/0/components/Transform"})");
+            R"({"output_dir":"pack",)" + std::string(kCameraArgs) + "}");
         REQUIRE(res.has_value());
         REQUIRE(seen.size() == 6);
-        REQUIRE(patches.size() == 6);
+        REQUIRE(patches.size() == 7); // 6 poses + restore
         CHECK(patches[0].find(R"("path":"/entities/0/components/Transform/position")") !=
               std::string::npos);
+        check_transform_patch(patches.back(), orig_pos, orig_rot);
         for (const auto& req : seen) {
             CHECK(fs::path(req.output_dir).parent_path().filename() == "pack");
             CHECK(fs::path(req.output_dir).filename() == req.camera_entity);
@@ -146,6 +181,7 @@ TEST_CASE("Review pack: render.capture_review_pack MCP end-to-end", "[ai_bridge]
         yr::ai_bridge::ReviewPackReport report{};
         REQUIRE_FALSE(glz::read_json(report, *res));
         CHECK(report.camera_applied);
+        CHECK(report.camera_restored);
         CHECK_FALSE(report.passed);
         REQUIRE(report.views.size() == 6);
         for (const auto& v : report.views) {
@@ -154,6 +190,40 @@ TEST_CASE("Review pack: render.capture_review_pack MCP end-to-end", "[ai_bridge]
         const fs::path report_file = base / "root" / "pack" / "review_report.json";
         REQUIRE(fs::exists(report_file));
         CHECK(fs::path(report.report_path) == fs::canonical(report_file));
+    }
+
+    SECTION("mid-view failure restores the camera and keeps a partial report") {
+        fail_view = "orbit_back";
+        auto res = registry->invoke("render.capture_review_pack",
+                                    R"({"output_dir":"pack",)" + std::string(kCameraArgs) + "}");
+        REQUIRE_FALSE(res.has_value());
+        CHECK(res.error().code == yr::ErrorCode::RhiError);
+        CHECK(res.error().detail.find("review_report.json") != std::string::npos);
+        REQUIRE(seen.size() == 4);
+        REQUIRE(patches.size() == 5); // hero, front, right, back poses + restore
+        check_transform_patch(patches.back(), orig_pos, orig_rot);
+
+        yr::ai_bridge::ReviewPackReport report{};
+        REQUIRE_FALSE(glz::read_file_json(
+            report, (base / "root" / "pack" / "review_report.json").string(), std::string{}));
+        CHECK(report.camera_restored);
+        CHECK_FALSE(report.passed);
+        REQUIRE(report.views.size() == 4);
+        for (std::size_t i = 0; i < 3; ++i) {
+            CHECK(report.views[i].error.empty());
+            CHECK_FALSE(report.views[i].analyzed_path.empty());
+        }
+        CHECK(report.views[3].name == "orbit_back");
+        CHECK(report.views[3].error.find("simulated device lost") != std::string::npos);
+    }
+
+    SECTION("unresolvable camera pointer is rejected before any patch") {
+        CHECK_FALSE(registry
+                        ->invoke("render.capture_review_pack",
+                                 R"({"output_dir":"pack","camera_transform_pointer":"/entities/9/components/Transform"})")
+                        .has_value());
+        CHECK(patches.empty());
+        CHECK(seen.empty());
     }
 
     SECTION("rejects escapes and limits before capturing") {
