@@ -22,6 +22,12 @@ export function onUpdate(self: Entity, dt: number, props: TurntableProps): void 
 export function onDestroy(self: Entity): void {}
 ```
 
+### 2.1 입력 API (`ScriptContext`)
+- `ctx.isKeyDown(key)`: 키 이름(`"w"`, `"space"`, `"left"` …, 대소문자 무시). 헤드리스는 항상 `false`.
+- `ctx.getMouse()` → `{ x, y, buttons, wheelX, wheelY }`: 창 클라이언트 좌표, `buttons` 비트 1 왼쪽·2 오른쪽·4 가운데, 휠은 이번 `onUpdate`에서 보이는 노치(+y = 위/앞).
+- `ctx.isMouseDown(0 | 1 | 2 | "left" | "right" | "middle")`, `ctx.getWheel()` → `{ x, y }`.
+- 플레이어만 입력을 채웁니다(실제 SDL 이벤트와 `--bg-input` 주입 이벤트, 주입 제스처 중에는 주입 값 우선). 헤드리스·MCP `sim.step`은 항상 0이라 결정론적이며, 휠은 한 번의 `onUpdate`에서만 보입니다. 자세한 규칙은 `05-ai-bridge-and-mcp.md` §6.3.
+
 ## 3. State-Preserving Hot-Reload (< 30 ms)
 When a `.ts` file changes (or `script.reload` is invoked via MCP):
 1. `tsc` / `esbuild` validates and rebuilds the bundle. If an error occurs, the previous running script remains active and structured diagnostics are returned.
