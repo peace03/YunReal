@@ -86,7 +86,8 @@ bool InjectedInputBuffer::push_message(u32 message, u64 wparam, i64 lparam, u64 
     } else {
         return false;
     }
-    mouse_ticks_ = now_ms | 1u; // never 0 = "no message yet"
+    mouse_ticks_ = now_ms;
+    mouse_seen_ = true;
     return true;
 }
 
@@ -95,7 +96,9 @@ void InjectedInputBuffer::poll(InjectedInput& out, u64 now_ms) {
     keys_.clear();
     out.mouse_samples = std::move(mouse_);
     mouse_.clear();
-    out.mouse_active = mouse_ticks_ != 0 && now_ms - mouse_ticks_ < 1500u;
+    // Not "now - ticks": the hook can run on a later millisecond than the poll's clock read, and the
+    // unsigned wrap would report an active gesture as ended (it released held buttons mid-drag).
+    out.mouse_active = mouse_seen_ && (now_ms < mouse_ticks_ || now_ms - mouse_ticks_ < 1500u);
     out.text = std::move(text_);
     text_.clear();
     out.modifiers = modifiers_;

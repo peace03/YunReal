@@ -560,6 +560,6 @@ TEST_CASE("Editor: injected wheel, modifiers and drag samples reach ImGui (slow-
         editor.runtime().world().raw().lookup("hero_drone").get<yr::ecs::Transform>().position;
     CHECK(saw_dragging);
     // 40 px at 0.05 units/px: every step must count, not just the first one.
-    CHECK(after[0] - before[0] > 1.0f);
+    CHECK(after[0] - before[0] == Catch::Approx(2.0f).margin(0.15f));
     editor.shutdown();
 }

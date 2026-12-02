@@ -84,6 +84,7 @@ private:
     u32 modifiers_ = 0;
     std::u32string text_;
     u64 mouse_ticks_ = 0;
+    bool mouse_seen_ = false;
 };
 
 /// Lower-case key name matching Event::key_name / script ctx.isKeyDown ("w", "left", "space",

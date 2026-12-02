@@ -204,8 +204,13 @@ TEST_CASE("Injected input: virtual keys map to the names scripts and the player 
         CHECK(out.keys[0].vk == 0x11);
         CHECK(out.modifiers == kInjectedModCtrl);
         CHECK(out.mouse_active);
+        // Regression: a message stamped on an even millisecond and polled in the same millisecond
+        // must still count as an active gesture (an unsigned wrap released held buttons mid-drag).
+        buf.push_message(kInjectedMouseMessage, 1, 5 | (5 << 16), 5000);
+        buf.poll(out, 5000);
+        CHECK(out.mouse_active);
         buf.push_message(kInjectedKeyMessage, 0x11, 0, 1200);
-        buf.poll(out, 4000);
+        buf.poll(out, 9000);
         CHECK(out.modifiers == 0u);
         CHECK_FALSE(out.mouse_active);
         CHECK(out.mouse_samples.empty());
