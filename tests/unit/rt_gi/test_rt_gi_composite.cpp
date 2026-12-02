@@ -338,3 +338,30 @@ TEST_CASE("RtGi half-res trace keeps diffuse colour bleeding", "[rt_gi][rt][comp
     CHECK(b[0] > a[0]);
     CHECK(device.validation_error_count() == 0);
 }
+
+TEST_CASE("RtGi half-res without shadows and with fewer a-trous iterations stays valid",
+          "[rt_gi][rt][composite][half_res][vulkan]") {
+    const u32 iterations = GENERATE(0u, 1u, 2u);
+    CAPTURE(iterations);
+    Fixture fx;
+    if (!fx.init()) {
+        SKIP("Ray query unavailable.");
+    }
+    auto& device = *fx.dev;
+    render::RtGiPipeline rt;
+    REQUIRE(rt.initialize(device, {.enable_shadows = false,
+                                   .gi_rays_per_pixel = 4,
+                                   .half_res_trace = true,
+                                   .atrous_iterations = iterations})
+                .has_value());
+    const auto base = run_frames(device, fx.pbr, nullptr, fx.scene, 1, "hdr_lit").back();
+    const auto lit = run_frames(device, fx.pbr, &rt, fx.scene, 4, "hdr_lit").back();
+    rt.destroy(device);
+
+    CHECK(count_non_finite(lit) == 0u);
+    const auto px = project(make_test_camera(kW, kH), kFloorNearWall, kW, kH);
+    const auto a = window_mean(base, px, kW);
+    const auto b = window_mean(lit, px, kW);
+    CHECK(b[0] / b[1] > (a[0] / a[1]) * 1.05f); // GI colour bleeding still composited
+    CHECK(device.validation_error_count() == 0);
+}

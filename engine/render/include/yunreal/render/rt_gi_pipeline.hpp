@@ -29,6 +29,8 @@ struct RtGiPipelineDesc {
     /// RDG path: trace (and denoise) rt_shadows / rt_reflections / gi_irradiance at half
     /// resolution; rt_composite bilaterally upsamples them into the full-res hdr_lit.
     bool half_res_trace = false;
+    /// RDG path: a-trous iterations per signal (clamped to 0..4; 0 = temporal only).
+    u32 atrous_iterations = 2;
 };
 
 /// One ray-traced mesh instance. Vertex/index buffers must be created with
