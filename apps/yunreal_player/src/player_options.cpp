@@ -1,5 +1,7 @@
 #include "player_options.hpp"
 
+#include "yunreal/core/vfs.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cerrno>
@@ -7,13 +9,55 @@
 #include <cmath>
 #include <cstdlib>
 #include <fstream>
+#include <glaze/glaze.hpp>
 #include <iostream>
+#include <iterator>
 #include <sstream>
 #include <system_error>
 
 namespace yr::player {
 
+/// yunreal.project.json (schemas/yun.project.schema.json); unknown keys such as "$schema" are ignored.
+struct ProjectManifest {
+    std::string version;
+    std::string name;
+    std::string engine_root;
+    std::string default_scene;
+    u32 width = 1280;
+    u32 height = 720;
+    bool rt_gi = false;
+    bool rt_gi_half_res = false;
+};
+
 namespace {
+
+/// Reads `<project>/yunreal.project.json` (`project` may be the folder or the manifest file).
+[[nodiscard]] Result<ProjectManifest> load_project_manifest(const std::filesystem::path& project,
+                                                            std::filesystem::path& project_dir) {
+    std::error_code ec;
+    std::filesystem::path manifest_path = project;
+    if (std::filesystem::is_directory(project, ec)) {
+        manifest_path = project / "yunreal.project.json";
+    }
+    project_dir = std::filesystem::absolute(manifest_path, ec).parent_path();
+    std::ifstream ifs(manifest_path, std::ios::binary);
+    if (!ifs) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "Project manifest not found: " + path_to_utf8(manifest_path));
+    }
+    const std::string text((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
+    ProjectManifest manifest{};
+    if (const auto err = glz::read<glz::opts{.error_on_unknown_keys = false}>(manifest, text)) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "Invalid project manifest " + path_to_utf8(manifest_path) + ": " +
+                              glz::format_error(err, text));
+    }
+    if (manifest.default_scene.empty()) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "Project manifest has no default_scene: " + path_to_utf8(manifest_path));
+    }
+    return manifest;
+}
 
 constexpr std::array<std::string_view, 10> kSupportedAovs = {
     "lit",
@@ -148,6 +192,8 @@ void print_player_usage() {
         << "Usage: yunreal_player [options]\n\n"
         << "Options:\n"
         << "  --scene <path>       Scene file to load (default: samples/03_vertical_slice/scenes/arena.yun.scene.json)\n"
+        << "  --project <path>     Project folder or yunreal.project.json (loads default_scene, size, rt-gi;\n"
+        << "                       explicit flags win; auto-detected next to the exe when no --scene)\n"
         << "  --headless           Run offscreen headless Vulkan simulation and rendering\n"
         << "  --frames <N>         Number of simulation/render frames in headless mode (default: 10)\n"
         << "  --width <W>          Viewport/render width in pixels (default: 1280)\n"
@@ -169,6 +215,8 @@ void print_player_usage() {
 Result<PlayerOptions> parse_player_options(int argc, char** argv) {
     PlayerOptions opts{};
     bool aov_specified = false;
+    bool scene_set = false, width_set = false, height_set = false, rt_gi_set = false;
+    std::string project_arg;
 
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg = argv[i];
@@ -198,10 +246,12 @@ Result<PlayerOptions> parse_player_options(int argc, char** argv) {
         }
         if (arg == "--rt-gi") {
             opts.enable_rt_gi = true;
+            rt_gi_set = true;
             continue;
         }
         if (arg == "--rt-gi-half-res") {
             opts.enable_rt_gi = true;
+            rt_gi_set = true;
             opts.rt_gi_half_res = true;
             continue;
         }
@@ -213,6 +263,13 @@ Result<PlayerOptions> parse_player_options(int argc, char** argv) {
             auto val = require_value(arg);
             if (!val) return std::unexpected(val.error());
             opts.scene_path = std::string(*val);
+            scene_set = true;
+            continue;
+        }
+        if (arg == "--project") {
+            auto val = require_value(arg);
+            if (!val) return std::unexpected(val.error());
+            project_arg = std::string(*val);
             continue;
         }
         if (arg == "--out") {
@@ -237,6 +294,7 @@ Result<PlayerOptions> parse_player_options(int argc, char** argv) {
                 return make_error(ErrorCode::InvalidArgument,
                                   "--width must be an integer in [16, 16384].");
             }
+            width_set = true;
             continue;
         }
         if (arg == "--height") {
@@ -246,6 +304,7 @@ Result<PlayerOptions> parse_player_options(int argc, char** argv) {
                 return make_error(ErrorCode::InvalidArgument,
                                   "--height must be an integer in [16, 16384].");
             }
+            height_set = true;
             continue;
         }
         if (arg == "--fixed-dt") {
@@ -295,6 +354,42 @@ Result<PlayerOptions> parse_player_options(int argc, char** argv) {
 
         return make_error(ErrorCode::InvalidArgument,
                           "Unknown argument: " + std::string(arg));
+    }
+
+    // --project, or a yunreal.project.json next to the exe when no --scene was given.
+    if (project_arg.empty() && !scene_set && argc > 0) {
+        std::error_code ec;
+        const auto exe_dir = std::filesystem::absolute(path_from_utf8(argv[0]), ec).parent_path();
+        if (std::filesystem::is_regular_file(exe_dir / "yunreal.project.json", ec) && !ec) {
+            project_arg = path_to_utf8(exe_dir);
+        }
+    }
+    if (!project_arg.empty()) {
+        std::filesystem::path project_dir;
+        auto manifest = load_project_manifest(path_from_utf8(project_arg), project_dir);
+        if (!manifest) return std::unexpected(manifest.error());
+        opts.project_dir = path_to_utf8(project_dir);
+        if (!manifest->engine_root.empty()) {
+            std::filesystem::path root = path_from_utf8(manifest->engine_root);
+            if (root.is_relative()) root = project_dir / root;
+            opts.engine_root = path_to_utf8(root.lexically_normal());
+        }
+        if (!scene_set) {
+            const std::array<std::filesystem::path, 1> roots{project_dir};
+            auto scene = validate_path_within_roots(path_from_utf8(manifest->default_scene), roots, project_dir);
+            if (!scene) {
+                return make_error(ErrorCode::InvalidArgument,
+                                  "Project default_scene must be an existing file inside the project directory: " +
+                                      manifest->default_scene + " (" + scene.error().message + ")");
+            }
+            opts.scene_path = path_to_utf8(*scene);
+        }
+        if (!width_set) opts.width = std::clamp<u32>(manifest->width, 16u, 16384u);
+        if (!height_set) opts.height = std::clamp<u32>(manifest->height, 16u, 16384u);
+        if (!rt_gi_set) {
+            opts.rt_gi_half_res = manifest->rt_gi_half_res;
+            opts.enable_rt_gi = manifest->rt_gi || manifest->rt_gi_half_res;
+        }
     }
 
     return opts;
