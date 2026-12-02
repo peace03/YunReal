@@ -24,7 +24,7 @@ TEST_CASE("All PBR Slang shaders compile cleanly to SPIR-V", "[pbr][slang]") {
         const char* file;
         const char* entry;
     };
-    const std::array<ShaderEntry, 14> entries = {{
+    const std::array<ShaderEntry, 17> entries = {{
         {"ibl_env.slang", "vs_main"},
         {"ibl_env.slang", "fs_main"},
         {"ibl_irradiance.slang", "vs_main"},
@@ -36,6 +36,9 @@ TEST_CASE("All PBR Slang shaders compile cleanly to SPIR-V", "[pbr][slang]") {
         {"shadow_csm.slang", "fs_main"},
         {"gbuffer.slang", "vs_main"},
         {"gbuffer.slang", "fs_main"},
+        {"gbuffer.slang", "fs_main_legacy"},
+        {"transparent_forward.slang", "vs_main"},
+        {"transparent_forward.slang", "fs_main"},
         {"gtao.slang", "cs_main"},
         {"deferred_lighting.slang", "vs_main"},
         {"deferred_lighting.slang", "fs_main"},
