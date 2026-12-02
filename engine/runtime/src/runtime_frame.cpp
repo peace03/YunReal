@@ -333,6 +333,16 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
                               "Scene render_graph not found: " + *active_settings.render_graph);
         }
     }
+#ifdef YR_RUNTIME_HAS_PHASE3
+    // hdr_lit writers run in declaration order and the default JSON declares the PostFX passes
+    // right after deferred_lighting, which would put rt_composite after tone mapping. The code
+    // registration below declares the same default graph in pbr -> rt -> postfx order.
+    // ponytail: a scene render_graph override with RT-GI still composites late; declare
+    // rt_composite in that JSON if needed.
+    if (rt_gi_initialized && graph_path == rdg_json_path) {
+        graph_path.clear();
+    }
+#endif
     if (!graph_path.empty()) {
         std::error_code ec;
         if (std::filesystem::is_regular_file(graph_path, ec) && !ec) {
@@ -346,6 +356,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     }
 #ifdef YR_RUNTIME_HAS_PHASE3
     if (rt_gi_initialized && !rt_draws.empty()) {
+        rt_gi_pipeline.set_environment(ibl);
         if (auto r = rt_gi_pipeline.register_with_rdg(render_graph, camera, lights, rt_draws); !r) {
             return std::unexpected(r.error());
         }

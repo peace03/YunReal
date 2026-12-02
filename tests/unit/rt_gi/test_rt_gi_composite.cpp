@@ -1,0 +1,221 @@
+#include "rt_test_scene.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <cmath>
+#include <string_view>
+
+using namespace yr;
+using namespace yr::pbr_test;
+using namespace rt_test;
+
+namespace {
+
+using Readbacks = std::vector<std::vector<u8>>;
+
+// Registers PBR (+ RT-GI when given) into one graph and executes it `frames` times, one submit
+// per frame like the runtime. Returns the readback of `resource` after the last two frames.
+Readbacks run_frames(rhi::IRhiDevice& device, render::PbrPipeline& pbr, render::RtGiPipeline* rt,
+                     const Scene& scene, u32 frames, std::string_view resource) {
+    const auto camera = make_test_camera(kW, kH);
+    const auto lights = sun_down();
+    render::RenderGraph graph;
+    REQUIRE(pbr.register_with_rdg(graph, camera, lights, scene.pbr).has_value());
+    if (rt != nullptr) {
+        REQUIRE(rt->register_with_rdg(graph, camera, lights, scene.rt).has_value());
+    }
+    REQUIRE(graph.mark_output(resource).has_value());
+    REQUIRE(graph.compile(device, kW, kH).has_value());
+    Readbacks out;
+    for (u32 f = 0; f < frames; ++f) {
+        auto cmd = device.create_command_list();
+        REQUIRE(cmd.has_value());
+        (*cmd)->begin();
+        REQUIRE(graph.execute(device, **cmd).has_value());
+        (*cmd)->end();
+        REQUIRE(device.submit(**cmd).has_value());
+        device.wait_idle();
+        if (f + 2 >= frames) {
+            auto rb = device.readback_texture(graph.get_texture(resource));
+            REQUIRE(rb.has_value());
+            out.push_back(std::move(*rb));
+        }
+    }
+    graph.release_gpu_resources(device);
+    return out;
+}
+
+// Mean RGBA16F colour over a 5x5 window around the pixel `p` projects to.
+std::array<f32, 4> window_mean(const std::vector<u8>& buf, std::array<u32, 2> c) {
+    std::array<f32, 4> sum{};
+    for (u32 y = c[1] - 2; y <= c[1] + 2; ++y) {
+        for (u32 x = c[0] - 2; x <= c[0] + 2; ++x) {
+            const auto v = read_rgba16f(buf, kW, x, y);
+            for (u32 i = 0; i < 4; ++i) {
+                sum[i] += v[i] / 25.0f;
+            }
+        }
+    }
+    return sum;
+}
+
+u32 count_non_finite(const std::vector<u8>& buf) {
+    u32 bad = 0;
+    for (u32 y = 0; y < kH; ++y) {
+        for (u32 x = 0; x < kW; ++x) {
+            const auto v = read_rgba16f(buf, kW, x, y);
+            bad += std::isfinite(v[0] + v[1] + v[2] + v[3]) ? 0u : 1u;
+        }
+    }
+    return bad;
+}
+
+// Mean |a - b| luminance (temporal flicker) and mean |a - 3x3 mean| (spatial noise) over the
+// lower half of the image, which is all floor.
+std::array<f32, 2> noise_metrics(const std::vector<u8>& a, const std::vector<u8>& b) {
+    f32 temporal = 0.0f;
+    f32 spatial = 0.0f;
+    u32 n = 0;
+    for (u32 y = kH / 2; y < kH - 1; ++y) {
+        for (u32 x = 1; x < kW - 1; ++x) {
+            const f32 la = luminance(read_rgba16f(a, kW, x, y));
+            temporal += std::abs(la - luminance(read_rgba16f(b, kW, x, y)));
+            f32 local = 0.0f;
+            for (u32 j = y - 1; j <= y + 1; ++j) {
+                for (u32 i = x - 1; i <= x + 1; ++i) {
+                    local += luminance(read_rgba16f(a, kW, i, j)) / 9.0f;
+                }
+            }
+            spatial += std::abs(la - local);
+            ++n;
+        }
+    }
+    return {temporal / static_cast<f32>(n), spatial / static_cast<f32>(n)};
+}
+
+struct Fixture {
+    std::unique_ptr<rhi::IRhiDevice> dev = make_device();
+    render::PbrPipeline pbr;
+    Scene scene;
+
+    bool init(f32 floor_roughness = 0.5f, f32 floor_metallic = 0.0f) {
+        if (!dev->capabilities().ray_query_supported) {
+            return false;
+        }
+        REQUIRE(pbr.initialize(*dev, {.shadow_map_resolution = 256, .ibl_env_size = 32})
+                    .has_value());
+        build_scene(*dev, scene, floor_roughness, floor_metallic);
+        return true;
+    }
+    ~Fixture() {
+        pbr.destroy(*dev);
+        if (scene.cube.vb.is_valid()) {
+            dev->destroy_buffer(scene.cube.vb);
+            dev->destroy_buffer(scene.cube.ib);
+        }
+        dev->wait_idle();
+    }
+};
+
+// Floor point lit by the sun, 1.8 m from the red emissive wall and inside the view.
+constexpr Vec3 kFloorNearWall{-1.2f, 0.0f, 0.8f};
+
+} // namespace
+
+TEST_CASE("RtGi composite adds diffuse colour bleeding to hdr_lit",
+          "[rt_gi][rt][composite][vulkan]") {
+    Fixture fx;
+    if (!fx.init()) {
+        SKIP("Ray query unavailable.");
+    }
+    auto& device = *fx.dev;
+    render::RtGiPipeline rt;
+    REQUIRE(rt.initialize(device, {.enable_reflections = false, .gi_rays_per_pixel = 4})
+                .has_value());
+
+    const auto base = run_frames(device, fx.pbr, nullptr, fx.scene, 1, "hdr_lit").back();
+    const auto lit = run_frames(device, fx.pbr, &rt, fx.scene, 8, "hdr_lit").back();
+    CHECK(count_non_finite(lit) == 0u);
+
+    const auto px = project(make_test_camera(kW, kH), kFloorNearWall);
+    const auto a = window_mean(base, px);
+    const auto b = window_mean(lit, px);
+    INFO("base " << a[0] << "," << a[1] << "," << a[2] << " rt " << b[0] << "," << b[1] << ","
+                 << b[2]);
+    // Red bounce light from the emissive wall shifts the grey floor toward red.
+    CHECK(b[0] / b[1] > (a[0] / a[1]) * 1.05f);
+    CHECK(b[0] > a[0]);
+    CHECK(device.validation_error_count() == 0);
+    rt.destroy(device);
+}
+
+TEST_CASE("RtGi composite adds traced reflections on a glossy metal floor",
+          "[rt_gi][rt][composite][vulkan]") {
+    Fixture fx;
+    if (!fx.init(0.1f, 1.0f)) {
+        SKIP("Ray query unavailable.");
+    }
+    auto& device = *fx.dev;
+    render::RtGiPipeline rt;
+    REQUIRE(rt.initialize(device, {.enable_diffuse_gi = false}).has_value());
+
+    const auto base = run_frames(device, fx.pbr, nullptr, fx.scene, 1, "hdr_lit").back();
+    const auto lit = run_frames(device, fx.pbr, &rt, fx.scene, 4, "hdr_lit").back();
+    CHECK(count_non_finite(lit) == 0u);
+
+    const auto px = project(make_test_camera(kW, kH), kFloorNearWall);
+    const auto a = window_mean(base, px);
+    const auto b = window_mean(lit, px);
+    INFO("base " << a[0] << "," << a[1] << "," << a[2] << " rt " << b[0] << "," << b[1] << ","
+                 << b[2]);
+    // The mirror-like floor now reflects the red wall instead of the environment.
+    CHECK(b[0] > a[0] + 0.1f);
+    CHECK(b[0] / (b[2] + 1e-3f) > a[0] / (a[2] + 1e-3f));
+    CHECK(device.validation_error_count() == 0);
+    rt.destroy(device);
+}
+
+TEST_CASE("RtGi spatio-temporal denoiser converges multi-frame noise",
+          "[rt_gi][rt][denoise][vulkan]") {
+    Fixture fx;
+    if (!fx.init()) {
+        SKIP("Ray query unavailable.");
+    }
+    auto& device = *fx.dev;
+    auto run = [&](bool denoise) {
+        render::RtGiPipeline rt;
+        REQUIRE(rt.initialize(device, {.enable_reflections = false,
+                                       .gi_rays_per_pixel = 1,
+                                       .enable_denoiser = denoise})
+                    .has_value());
+        auto frames = run_frames(device, fx.pbr, &rt, fx.scene, 12, "gi_irradiance");
+        rt.destroy(device);
+        REQUIRE(frames.size() == 2u);
+        CHECK(count_non_finite(frames[1]) == 0u);
+        return noise_metrics(frames[1], frames[0]);
+    };
+    const auto raw = run(false);
+    const auto filtered = run(true);
+    INFO("raw temporal " << raw[0] << " spatial " << raw[1] << " | denoised temporal "
+                         << filtered[0] << " spatial " << filtered[1]);
+    REQUIRE(raw[0] > 0.0f);
+    CHECK(filtered[0] < raw[0] * 0.3f);
+    CHECK(filtered[1] < raw[1] * 0.5f);
+    CHECK(device.validation_error_count() == 0);
+}
+
+TEST_CASE("RtGi denoiser is safe on a single headless frame", "[rt_gi][rt][denoise][vulkan]") {
+    Fixture fx;
+    if (!fx.init()) {
+        SKIP("Ray query unavailable.");
+    }
+    auto& device = *fx.dev;
+    render::RtGiPipeline rt;
+    REQUIRE(rt.initialize(device).has_value());
+    const auto frames = run_frames(device, fx.pbr, &rt, fx.scene, 1, "rt_reflections");
+    CHECK(count_non_finite(frames.back()) == 0u);
+    const auto hdr = run_frames(device, fx.pbr, &rt, fx.scene, 1, "hdr_lit");
+    CHECK(count_non_finite(hdr.back()) == 0u);
+    CHECK(device.validation_error_count() == 0);
+    rt.destroy(device);
+}

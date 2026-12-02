@@ -18,9 +18,9 @@ cbuffer RtConstants {
     uint gi_rays;
     uint frame_seed;
     float max_dist;
-    float pad0;
-    float pad1;
-    float pad2;
+    float sun_angular_radius; // radians (cone half-angle for soft shadows)
+    float max_radiance;       // firefly clamp on traced radiance
+    uint env_flags;           // bit0: IBL cubemaps bound (bindings 8-10)
 };
 
 [[vk::binding(1, 0)]] Texture2D<float> g_depth_tex;
@@ -59,9 +59,33 @@ float rand01(inout uint seed) {
     return float(seed & 0x00FFFFFFu) / 16777216.0f;
 }
 
-float3 sky_radiance(float3 dir) {
-    float t = saturate(dir.y * 0.5f + 0.5f);
-    return lerp(float3(0.55f, 0.62f, 0.72f), float3(0.20f, 0.40f, 0.90f), t);
+#include "rt_sky.slang"
+
+bool has_ibl() {
+    return (env_flags & 1u) != 0u;
+}
+
+// Interleaved gradient noise (Jimenez 2014), decorrelated per frame.
+float ign(float2 px, uint frame) {
+    px += 5.588238f * float(frame & 63u);
+    return frac(52.9829189f * frac(0.06711056f * px.x + 0.00583715f * px.y));
+}
+
+// Orthonormal basis around n.
+void make_basis(float3 n, out float3 t, out float3 b) {
+    float3 up = abs(n.y) < 0.99f ? float3(0, 1, 0) : float3(1, 0, 0);
+    t = safe_normalize(cross(up, n));
+    b = cross(n, t);
+}
+
+// Zeroes NaN/Inf and clamps luminance to max_radiance (firefly suppression).
+float3 sanitize_radiance(float3 c) {
+    if (any(isnan(c)) || any(isinf(c))) {
+        return float3(0, 0, 0);
+    }
+    c = max(c, float3(0, 0, 0));
+    float lum = dot(c, float3(0.2126f, 0.7152f, 0.0722f));
+    return lum > max_radiance ? c * (max_radiance / lum) : c;
 }
 
 // Closest-hit query. Returns true on hit and fills instance id + hit distance.
@@ -88,12 +112,41 @@ bool trace_closest(float3 origin, float3 dir, float tmax, out uint instance_id, 
     return true;
 }
 
-// ponytail: geometric hit normal needs vertex fetch; approximate it as facing the ray
-// (half-Lambert). Upgrade by binding per-instance vertex/index SSBOs.
-float3 hit_radiance(uint instance_id, float3 ray_dir) {
+bool trace_any(float3 origin, float3 dir, float tmax) {
+    RayDesc ray;
+    ray.Origin = origin;
+    ray.TMin = 0.0f;
+    ray.Direction = dir;
+    ray.TMax = tmax;
+    RayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH> q;
+    q.TraceRayInline(g_tlas, RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH, 0xFFu, ray);
+    while (q.Proceed()) {
+        if (q.CandidateType() == CANDIDATE_NON_OPAQUE_TRIANGLE) {
+            q.CommitNonOpaqueTriangleHit();
+        }
+    }
+    return q.CommittedStatus() == COMMITTED_TRIANGLE_HIT;
+}
+
+// Radiance leaving a hit point toward the ray origin: Lambert sun (shadow-ray tested) +
+// sky hemisphere ambient + emissive. Same sun radiance scale as the deferred pass.
+// ponytail: the hit normal needs vertex fetch; it is approximated as facing the ray. Upgrade by
+// binding per-instance vertex/index SSBOs.
+float3 hit_radiance(uint instance_id, float3 origin, float3 ray_dir, float hit_t) {
     RtInstanceGpu inst = g_instances[instance_id];
-    float3 to_light = -safe_normalize(sun_dir.xyz);
-    float facing = 0.5f + 0.5f * dot(-ray_dir, to_light);
-    float3 light = sun_radiance.rgb * facing + sky_radiance(float3(0, 1, 0)) * 0.5f;
-    return inst.emissive.rgb + inst.albedo.rgb * light;
+    float3 n = -ray_dir;
+    float3 L = -safe_normalize(sun_dir.xyz);
+    float3 albedo = saturate(inst.albedo.rgb);
+    float metallic = saturate(inst.params.y);
+    float n_dot_l = saturate(dot(n, L));
+    float3 direct = float3(0, 0, 0);
+    if (n_dot_l > 0.0f) {
+        float3 hit_pos = origin + ray_dir * hit_t + n * sun_dir.w;
+        if (!trace_any(hit_pos, L, max_dist)) {
+            direct = sun_radiance.rgb * (n_dot_l / PI);
+        }
+    }
+    float3 diffuse = albedo * (1.0f - metallic) * (direct + sky_hemisphere_avg(n, has_ibl()));
+    float3 specular = albedo * metallic * sky_radiance(reflect(ray_dir, n), has_ibl());
+    return sanitize_radiance(inst.emissive.rgb + diffuse + specular);
 }

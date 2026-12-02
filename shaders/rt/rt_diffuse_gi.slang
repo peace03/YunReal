@@ -15,16 +15,18 @@ void cs_main(uint3 tid : SV_DispatchThreadID) {
     }
     float3 N = safe_normalize(nrm.xyz);
     float3 P = reconstruct_world_pos(uv, depth) + N * sun_dir.w;
-    float3 up = abs(N.y) < 0.99f ? float3(0, 1, 0) : float3(1, 0, 0);
-    float3 T = safe_normalize(cross(up, N));
-    float3 B = cross(N, T);
+    float3 T;
+    float3 B;
+    make_basis(N, T, B);
 
     uint seed = pcg_hash(tid.x + pcg_hash(tid.y + pcg_hash(frame_seed)));
+    // Per-frame Cranley-Patterson rotation keeps every frame's samples fresh for accumulation.
+    float rot = ign(float2(tid.xy), frame_seed);
     uint rays = max(gi_rays, 1u);
     float3 sum = float3(0, 0, 0);
     for (uint i = 0u; i < rays; ++i) {
         // Cosine-weighted hemisphere sample.
-        float u1 = rand01(seed);
+        float u1 = frac(rand01(seed) + rot);
         float u2 = rand01(seed);
         float r = sqrt(u1);
         float phi = 2.0f * PI * u2;
@@ -32,10 +34,11 @@ void cs_main(uint3 tid : SV_DispatchThreadID) {
         uint inst;
         float t;
         if (trace_closest(P, d, max_dist, inst, t)) {
-            sum += hit_radiance(inst, d);
+            sum += hit_radiance(inst, P, d, t);
         } else {
-            sum += sky_radiance(d);
+            sum += sky_radiance(d, has_ibl());
         }
     }
-    g_out[tid.xy] = float4(sum / float(rays), 1.0f);
+    // Mean incoming radiance (= irradiance / PI), misses included as sky.
+    g_out[tid.xy] = float4(sanitize_radiance(sum / float(rays)), 1.0f);
 }

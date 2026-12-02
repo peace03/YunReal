@@ -11,8 +11,21 @@ namespace yr::render {
 namespace {
 
 constexpr u64 kAlign = 256;
-constexpr const char* kShaderFiles[3] = {"rt_shadows.slang", "rt_reflections.slang",
-                                         "rt_diffuse_gi.slang"};
+struct PsoSpec {
+    const char* file;
+    const char* define; // nullptr = none
+    const char* name;
+};
+// Order matches RtGiPipeline::Impl::psos.
+constexpr PsoSpec kPsoSpecs[RtGiPipeline::Impl::kPsoCount] = {
+    {"rt_shadows.slang", nullptr, "rt_shadows"},
+    {"rt_reflections.slang", nullptr, "rt_reflections"},
+    {"rt_diffuse_gi.slang", nullptr, "rt_diffuse_gi"},
+    {"rt_denoise.slang", "RT_DENOISE_TEMPORAL", "rt_denoise_temporal"},
+    {"rt_denoise.slang", nullptr, "rt_denoise_atrous"},
+    {"rt_denoise.slang", "RT_OUT_FORMAT=\"r16f\"", "rt_denoise_atrous_r16"},
+    {"rt_composite.slang", nullptr, "rt_composite"},
+};
 
 u64 align_up(u64 v) noexcept { return (v + kAlign - 1) & ~(kAlign - 1); }
 
@@ -144,8 +157,31 @@ Result<void> RtGiPipeline::initialize(rhi::IRhiDevice& device, const RtGiPipelin
         return std::unexpected(samp.error());
     }
     impl_->sampler = *samp;
+    auto linear = device.create_sampler({.debug_name = "rt_gi_linear"});
+    if (!linear) {
+        return std::unexpected(linear.error());
+    }
+    impl_->linear_sampler = *linear;
+    auto cube = device.create_texture({.width = 1,
+                                       .height = 1,
+                                       .format = rhi::Format::RGBA16_FLOAT,
+                                       .render_target = true,
+                                       .debug_name = "rt_gi_fallback_cube",
+                                       .array_size = 6,
+                                       .is_cubemap = true});
+    if (!cube) {
+        return std::unexpected(cube.error());
+    }
+    impl_->fallback_cube = *cube;
 
-    const std::vector<rhi::ResourceBindingDesc> bindings = {
+    // Sky (rt_sky.slang): env cube, irradiance cube, linear sampler.
+    const rhi::ResourceBindingDesc sky_bindings[3] = {
+        {.set = 0, .binding = 8, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
+        {.set = 0, .binding = 9, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
+        {.set = 0, .binding = 10, .kind = rhi::BindingKind::Sampler},
+    };
+    // RT passes: cbuffer, depth/normal/rm SRVs, sampler, TLAS, instance SSBO, output UAV, sky.
+    std::vector<rhi::ResourceBindingDesc> trace_bindings = {
         {.set = 0, .binding = 0, .kind = rhi::BindingKind::ConstantBuffer},
         {.set = 0, .binding = 1, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
         {.set = 0, .binding = 2, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
@@ -155,12 +191,32 @@ Result<void> RtGiPipeline::initialize(rhi::IRhiDevice& device, const RtGiPipelin
         {.set = 0, .binding = 6, .kind = rhi::BindingKind::StorageBufferSrv},
         {.set = 0, .binding = 7, .is_texture = true, .kind = rhi::BindingKind::TextureUav},
     };
-    for (int i = 0; i < 3; ++i) {
+    trace_bindings.insert(trace_bindings.end(), std::begin(sky_bindings), std::end(sky_bindings));
+    // Denoise: cbuffer, six SRVs, output UAV. Composite adds the sky bindings.
+    std::vector<rhi::ResourceBindingDesc> filter_bindings = {
+        {.set = 0, .binding = 0, .kind = rhi::BindingKind::ConstantBuffer}};
+    for (u32 b = 1; b <= 6; ++b) {
+        filter_bindings.push_back(
+            {.set = 0, .binding = b, .is_texture = true, .kind = rhi::BindingKind::TextureSrv});
+    }
+    filter_bindings.push_back(
+        {.set = 0, .binding = 7, .is_texture = true, .kind = rhi::BindingKind::TextureUav});
+    std::vector<rhi::ResourceBindingDesc> composite_bindings = filter_bindings;
+    composite_bindings.insert(composite_bindings.end(), std::begin(sky_bindings),
+                              std::end(sky_bindings));
+
+    for (u32 i = 0; i < RtGiPipeline::Impl::kPsoCount; ++i) {
+        const PsoSpec& spec = kPsoSpecs[i];
+        std::vector<std::string> defines;
+        if (spec.define) {
+            defines.emplace_back(spec.define);
+        }
         auto compiled = (*compiler)->compile({
-            .source_path = to_utf8(*dir / kShaderFiles[i]),
+            .source_path = to_utf8(*dir / spec.file),
             .entry_point = "cs_main",
             .target = asset::ShaderTarget::SpirV,
             .include_dirs = {to_utf8(*dir)},
+            .defines = std::move(defines),
             .debug_info = true,
         });
         if (!compiled) {
@@ -169,13 +225,17 @@ Result<void> RtGiPipeline::initialize(rhi::IRhiDevice& device, const RtGiPipelin
         auto sh = device.create_shader({.stage = rhi::ShaderStage::Compute,
                                         .spirv = std::move(compiled->bytecode),
                                         .entry_point = "main",
-                                        .debug_name = kShaderFiles[i]});
+                                        .debug_name = spec.name});
         if (!sh) {
             return std::unexpected(sh.error());
         }
         impl_->shaders[i] = *sh;
         auto pso = device.create_compute_pipeline(
-            {.compute_shader = *sh, .bindings = bindings, .debug_name = kShaderFiles[i]});
+            {.compute_shader = *sh,
+             .bindings = i < 3 ? trace_bindings
+                         : i == RtGiPipeline::Impl::kPsoCount - 1 ? composite_bindings
+                                                                  : filter_bindings,
+             .debug_name = spec.name});
         if (!pso) {
             return std::unexpected(pso.error());
         }
@@ -192,6 +252,17 @@ Result<void> RtGiPipeline::initialize(rhi::IRhiDevice& device, const RtGiPipelin
 }
 
 RtGiStats RtGiPipeline::stats() const noexcept { return impl_->stats; }
+
+void RtGiPipeline::set_environment(const IblResources& ibl) noexcept { impl_->environment = ibl; }
+
+bool rt_bind_environment(const RtGiPipeline::Impl& s, rhi::IRhiCommandList& cmd) {
+    const bool has_ibl =
+        s.environment.env_cubemap.is_valid() && s.environment.irradiance_cubemap.is_valid();
+    cmd.set_texture(0, 8, has_ibl ? s.environment.env_cubemap : s.fallback_cube);
+    cmd.set_texture(0, 9, has_ibl ? s.environment.irradiance_cubemap : s.fallback_cube);
+    cmd.set_sampler(0, 10, s.linear_sampler);
+    return has_ibl;
+}
 
 void RtGiPipeline::destroy(rhi::IRhiDevice& device) {
     auto& s = *impl_;
@@ -225,6 +296,15 @@ void RtGiPipeline::destroy(rhi::IRhiDevice& device) {
         device.destroy_sampler(s.sampler);
     }
     s.sampler = {};
+    if (s.linear_sampler.is_valid()) {
+        device.destroy_sampler(s.linear_sampler);
+    }
+    s.linear_sampler = {};
+    if (s.fallback_cube.is_valid()) {
+        device.destroy_texture(s.fallback_cube);
+    }
+    s.fallback_cube = {};
+    rt_destroy_denoise_targets(s, device);
     s.ubo_arena.destroy(device);
     s.ssbo_arena.destroy(device);
     s.instance_slice = {};
