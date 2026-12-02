@@ -50,3 +50,22 @@ Every rendering milestone saves golden reference PNGs under `tests/visual_golden
 - **왜 평범한 `PostMessage(WM_MOUSEMOVE/WM_KEYDOWN)`이 아닌가**: SDL3 + Dear ImGui는 앱이 포커스를 가졌다고 믿는 동안 매 프레임 실제 커서 위치(`SDL_GetGlobalMouseState`)를 읽어 ImGui 마우스 위치를 덮어씁니다. 그래서 포스트한 이동이 무시되고 클릭이 엉뚱한 곳에 들어갑니다(실측: 위치가 실제 커서와 주입 위치 사이를 프레임마다 오갔음).
 - **구현**: 전용 창 메시지 `WM_APP+0x11`(마우스 상태: wParam=버튼 비트, lParam=x|y<<16)과 `WM_APP+0x12`(키: wParam=VK, lParam=1/0)를 `SDL_SetWindowsMessageHook`에서 가로채 `IWindow::poll_injected_input()`으로 전달합니다. 에디터는 ImGui 입력 큐의 대기 중인 위치 이벤트를 주입 위치로 덮어써 실제 커서가 어느 프레임에도 보이지 않게 하고, 플레이어는 키를 스크립트의 `ctx.isKeyDown()`과 종료(Esc)에 연결합니다.
 - **범위·안전**: 기본은 꺼져 있고(플래그나 환경 변수가 있어야 함), 같은 PC의 로컬 프로세스만 창에 메시지를 보낼 수 있으며, 주입은 마우스 위치·버튼·키 입력에 한정됩니다. 마지막 마우스 메시지 후 1.5초가 지나면 제어권이 실제 입력으로 돌아갑니다.
+
+### 6.1 드래그·휠·수정키 (추가 규약)
+| 메시지 | id | wParam | lParam |
+|---|---|---|---|
+| 마우스 상태 | `WM_APP+0x11` | 버튼 비트(1 왼쪽, 2 오른쪽, **4 가운데**) | `x \| y<<16` (클라이언트 좌표, i16) |
+| 키 | `WM_APP+0x12` | VK 코드 | 1 누름 / 0 뗌 |
+| 휠 | `WM_APP+0x13` | 델타 `i16`, **노치×120**(`WHEEL_DELTA`), +120 = 위/앞 | bit0 = 1이면 가로 휠 |
+
+`WM_APP+0x14` 이후는 텍스트 입력 전용으로 예약되어 있습니다.
+- **좌표계**: 창 클라이언트 영역 픽셀(제목 표시줄·테두리 제외, `bg_input.ps1 -Action info`로 확인). 휠은 마지막 마우스 메시지의 위치에서 일어납니다(먼저 이동 메시지가 있어야 호버된 패널이 스크롤됨).
+- **순서 보존**: 플랫폼 `InjectedInputBuffer`가 마우스·휠 메시지를 도착 순서대로 `InjectedMouseSample`(위치·버튼·`wheel_x/y` 노치)로 쌓고, 에디터는 프레임당 샘플 하나씩 재생합니다. 느린 프레임에서도 "누름 → 이동들 → 뗌"이 합쳐지지 않으므로 ImGui 드래그(`IsMouseDragging`, `DragFloat`, ImGuizmo)가 성립합니다. 휠은 한 번만 적용됩니다.
+- **수정키**: 별도 메시지 없이 키 메시지의 VK_SHIFT(0x10)/VK_CONTROL(0x11)/VK_MENU(0x12)(좌우 0xA0~0xA5 포함)로 보냅니다. 플랫폼은 현재 상태를 `InjectedInput::modifiers`(`kInjectedMod*`)로 노출하고, 에디터는 `ImGuiMod_*`와 Left/Right 키 이벤트를 함께 주입합니다(`io.KeyCtrl` 등은 `ImGuiMod_*`에서 유도됨). Ctrl/Alt가 눌려 있으면 영문·숫자 키를 문자 입력으로 보내지 않아 `Ctrl+A/C/V`가 단축키로 동작하고, Shift는 영문을 대문자로 입력합니다. Home/End/PageUp/PageDown/Insert/Delete/F1~F12도 매핑됩니다.
+- **스크립트**: `bg_input.ps1`
+  - 드래그: `-Action drag -X 1052 -Y 178 -ToX 1112 -ToY 178 -Steps 12 -StepMs 60` (시작점 호버 → 누름 → 보간 경로 `-Steps`개 → 뗌, `-Button left|right|middle`)
+  - 휠: `-Action scroll -X 1092 -Y 369 -Notches -4` (음수 = 아래, `-Horizontal`로 가로)
+  - 더블클릭: `-Action doubleclick -X 100 -Y 300`
+  - 수정키: `click/doubleclick/drag/scroll/key/keys`에 `-Modifiers ctrl,shift,alt`, 또는 `-Action keys -Keys ctrl,a` (수정키는 먼저 눌리고 나중에 떼짐)
+- **조사 근거(1차 자료로 확인한 것)**: ImGui 1.91.9 `imgui.cpp`의 `UpdateInputEvents`는 위치·버튼·휠 이벤트를 큐에서 한 프레임에 하나의 동작씩만 처리(트리클)하고, `EndFrame`에서 `io.MouseWheel`을 0으로 지웁니다. `io.KeyCtrl`는 `IsKeyDown(ImGuiMod_Ctrl)`에서 유도되므로 `ImGuiMod_*` 이벤트가 필요합니다(SDL3 백엔드도 둘 다 보냄). Playwright `mouse.move/down/up/wheel`처럼 "이동 → 누름 → 이동들 → 뗌"을 별도 이벤트로 모델링하고 `steps`로 보간하는 방식을 그대로 따랐습니다. 웹 문서(Dear ImGui Test Engine, SDL3 `WM_MOUSEWHEEL` 처리 등)는 이번에 직접 열람하지 못했고, 위 내용은 `cpm-cache`의 소스 실측입니다.
+- **한계**: (1) 키 메시지와 마우스 샘플은 별도 목록이라, 마우스 샘플이 밀려 있을 때 수정키를 먼저 떼면 뒤늦게 재생되는 클릭이 수정키 없이 보일 수 있습니다(스크립트가 수정키를 충분히 오래 유지). (2) 인스펙터·기즈모 편집은 값이 바뀔 때마다 `scene.patch`로 씬을 다시 만들기 때문에 ImGui 활성 위젯이 프레임 사이에 풀리는 경우가 있어, 빠른 드래그는 일부 이동이 반영되지 않습니다(느린 `-StepMs`일수록 정확). (3) 가로 휠·Alt+클릭 등은 단위 테스트까지만 확인했습니다. (4) 계층 패널은 다중 선택을 지원하지 않아 Shift/Ctrl+클릭 다중 선택은 검증하지 못했습니다. (5) 플레이어는 이번 변경에서 수정키/휠을 스크립트에 노출하지 않습니다(기존 키 경로 유지).
