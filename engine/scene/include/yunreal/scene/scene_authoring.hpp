@@ -1,0 +1,90 @@
+#pragma once
+
+#include "yunreal/core/result.hpp"
+#include "yunreal/core/types.hpp"
+#include "yunreal/ecs/scene_codec.hpp"
+
+#include <array>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace yr::scene {
+
+struct CheckpointInfo {
+    std::string id;
+    std::string label;
+    usize byte_size = 0;
+};
+
+/// Bounded undo stack of scene JSON snapshots for AI-driven editing sessions.
+class SceneCheckpointStack {
+public:
+    explicit SceneCheckpointStack(usize max_depth = 32) noexcept;
+
+    /// Stores a snapshot, evicting the oldest one beyond max depth. Returns "cp_N".
+    std::string push(std::string label, std::string scene_json);
+
+    /// Returns the snapshot JSON for `id` (latest when empty) and drops every newer snapshot.
+    /// The restored snapshot itself stays on the stack.
+    [[nodiscard]] Result<std::string> rollback(std::string_view id_or_empty);
+
+    [[nodiscard]] std::vector<CheckpointInfo> list() const;
+
+private:
+    struct Entry {
+        std::string id;
+        std::string label;
+        std::string json;
+    };
+    std::vector<Entry> entries_;
+    usize max_depth_;
+    u64 next_id_ = 1;
+};
+
+struct GroundedPlaceRequest {
+    std::string entity_id;
+    f32 x = 0.0f;
+    f32 z = 0.0f;
+    /// Adds a new entity with a default Transform when `entity_id` does not exist.
+    bool create_if_missing = false;
+    /// Rest on this entity's top face instead of searching for the highest support.
+    std::optional<std::string> support_entity_id;
+    f32 default_ground_y = 0.0f;
+    bool avoid_overlap = false;
+    /// Radial distance unit of the overlap-avoidance spiral search.
+    f32 overlap_search_step = 0.25f;
+};
+
+struct GroundedPlaceResult {
+    std::array<f32, 3> final_position{0.0f, 0.0f, 0.0f};
+    std::optional<std::string> support_entity_id;
+    bool shifted_for_overlap = false;
+};
+
+/// Moves (or creates) an entity so its bottom face rests exactly on the highest support at (x, z).
+[[nodiscard]] Result<GroundedPlaceResult> place_grounded(ecs::SceneDocument& doc,
+                                                         const GroundedPlaceRequest& req);
+
+struct ScatterRequest {
+    std::string id_prefix = "scatter";
+    u32 count = 0;
+    f32 min_x = 0.0f;
+    f32 max_x = 0.0f;
+    f32 min_z = 0.0f;
+    f32 max_z = 0.0f;
+    f32 min_spacing = 0.0f;
+    u64 seed = 42;
+    std::array<f32, 3> scale{1.0f, 1.0f, 1.0f};
+    std::optional<std::string> prefab;
+    f32 default_ground_y = 0.0f;
+    u32 max_attempts_per_entity = 64;
+};
+
+/// Deterministically scatters `count` grounded entities ("<prefix>_<i>") honoring min spacing.
+/// The document is left untouched on failure. Returns the created entity ids.
+[[nodiscard]] Result<std::vector<std::string>> scatter_grounded(ecs::SceneDocument& doc,
+                                                                const ScatterRequest& req);
+
+} // namespace yr::scene

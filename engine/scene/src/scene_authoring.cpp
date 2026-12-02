@@ -1,0 +1,279 @@
+#include "yunreal/scene/scene_authoring.hpp"
+
+#include "yunreal/core/rng.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+namespace yr::scene {
+
+// ---------------------------------------------------------------------------
+// SceneCheckpointStack
+// ---------------------------------------------------------------------------
+
+SceneCheckpointStack::SceneCheckpointStack(usize max_depth) noexcept
+    : max_depth_(std::max<usize>(max_depth, 1)) {}
+
+std::string SceneCheckpointStack::push(std::string label, std::string scene_json) {
+    std::string id = "cp_" + std::to_string(next_id_++);
+    entries_.push_back(Entry{.id = id, .label = std::move(label), .json = std::move(scene_json)});
+    if (entries_.size() > max_depth_) {
+        entries_.erase(entries_.begin());
+    }
+    return id;
+}
+
+Result<std::string> SceneCheckpointStack::rollback(std::string_view id_or_empty) {
+    auto it = entries_.end();
+    if (id_or_empty.empty()) {
+        if (!entries_.empty()) {
+            it = std::prev(entries_.end());
+        }
+    } else {
+        it = std::ranges::find(entries_, id_or_empty, &Entry::id);
+    }
+    if (it == entries_.end()) {
+        return make_error(ErrorCode::NotFound, "checkpoint not found", std::string(id_or_empty));
+    }
+    std::string json = it->json;
+    entries_.erase(std::next(it), entries_.end());
+    return json;
+}
+
+std::vector<CheckpointInfo> SceneCheckpointStack::list() const {
+    std::vector<CheckpointInfo> out;
+    out.reserve(entries_.size());
+    for (const auto& e : entries_) {
+        out.push_back(CheckpointInfo{.id = e.id, .label = e.label, .byte_size = e.json.size()});
+    }
+    return out;
+}
+
+// ---------------------------------------------------------------------------
+// Grounded placement
+// ---------------------------------------------------------------------------
+
+namespace {
+
+// ponytail: axis-aligned, ignores rotation_euler_deg and parent transforms; add OBB/world-space
+// resolution when AI edits rotated or parented props.
+using Half = std::array<f32, 3>;
+
+constexpr f32 kEpsilon = 1e-4f;
+constexpr u32 kMaxSpiralSteps = 32;
+constexpr f32 kGoldenAngle = 2.39996323f;
+
+Half estimate_half_extents(const ecs::SceneComponents& c) {
+    const ecs::Transform t = c.transform.value_or(ecs::Transform{});
+    const Half s{std::abs(t.scale[0]), std::abs(t.scale[1]), std::abs(t.scale[2])};
+    if (!c.collider) {
+        return {s[0] * 0.5f, s[1] * 0.5f, s[2] * 0.5f};
+    }
+    const ecs::Collider& col = *c.collider;
+    if (col.shape == "sphere") {
+        return {col.radius * s[0], col.radius * s[1], col.radius * s[2]};
+    }
+    if (col.shape == "capsule") {
+        const f32 half_y = std::max(col.height * 0.5f, col.radius);
+        return {col.radius * s[0], half_y * s[1], col.radius * s[2]};
+    }
+    return {std::abs(col.half_extents[0]) * s[0], std::abs(col.half_extents[1]) * s[1],
+            std::abs(col.half_extents[2]) * s[2]};
+}
+
+struct Box {
+    const std::string* id = nullptr;
+    std::array<f32, 3> center{};
+    Half half{};
+};
+
+std::vector<Box> collect_boxes(const ecs::SceneDocument& doc, std::string_view exclude_id) {
+    std::vector<Box> boxes;
+    for (const auto& e : doc.entities) {
+        if (e.id == exclude_id || !e.components || !e.components->transform) {
+            continue;
+        }
+        boxes.push_back(Box{.id = &e.id,
+                            .center = e.components->transform->position,
+                            .half = estimate_half_extents(*e.components)});
+    }
+    return boxes;
+}
+
+bool contains_xz(const Box& b, f32 x, f32 z) {
+    return std::abs(x - b.center[0]) <= b.half[0] && std::abs(z - b.center[2]) <= b.half[2];
+}
+
+bool overlaps_3d(const Box& a, const Box& b) {
+    for (int i = 0; i < 3; ++i) {
+        if (std::abs(a.center[i] - b.center[i]) >= a.half[i] + b.half[i] - kEpsilon) {
+            return false;
+        }
+    }
+    return true;
+}
+
+struct Support {
+    f32 top_y = 0.0f;
+    const std::string* id = nullptr;
+};
+
+Support find_support(const std::vector<Box>& boxes, f32 x, f32 z, f32 ground_y) {
+    Support best{.top_y = ground_y};
+    for (const auto& b : boxes) {
+        const f32 top = b.center[1] + b.half[1];
+        if (contains_xz(b, x, z) && top > best.top_y) {
+            best = Support{.top_y = top, .id = b.id};
+        }
+    }
+    return best;
+}
+
+} // namespace
+
+Result<GroundedPlaceResult> place_grounded(ecs::SceneDocument& doc,
+                                           const GroundedPlaceRequest& req) {
+    if (req.entity_id.empty()) {
+        return make_error(ErrorCode::InvalidArgument, "place_grounded: entity_id is empty");
+    }
+    auto it = std::ranges::find(doc.entities, req.entity_id, &ecs::SceneEntityDesc::id);
+    if (it == doc.entities.end() && !req.create_if_missing) {
+        return make_error(ErrorCode::NotFound, "place_grounded: entity not found", req.entity_id);
+    }
+
+    const std::vector<Box> others = collect_boxes(doc, req.entity_id);
+    const Box* fixed_support = nullptr;
+    if (req.support_entity_id) {
+        const auto sit = std::ranges::find_if(
+            others, [&](const Box& b) { return *b.id == *req.support_entity_id; });
+        if (sit == others.end()) {
+            return make_error(ErrorCode::NotFound, "place_grounded: support entity not found",
+                              *req.support_entity_id);
+        }
+        fixed_support = &*sit;
+    }
+
+    ecs::SceneComponents probe_components;
+    if (it != doc.entities.end() && it->components) {
+        probe_components = *it->components;
+    }
+    const Half half = estimate_half_extents(probe_components);
+
+    const auto evaluate = [&](f32 x, f32 z) {
+        const Support s = fixed_support
+                              ? Support{.top_y = fixed_support->center[1] + fixed_support->half[1],
+                                        .id = fixed_support->id}
+                              : find_support(others, x, z, req.default_ground_y);
+        return std::pair{Box{.center = {x, s.top_y + half[1], z}, .half = half}, s};
+    };
+    const auto is_free = [&](const Box& candidate) {
+        return std::ranges::none_of(others,
+                                    [&](const Box& b) { return overlaps_3d(candidate, b); });
+    };
+
+    auto [box, support] = evaluate(req.x, req.z);
+    bool shifted = false;
+    if (req.avoid_overlap && !is_free(box)) {
+        bool found = false;
+        for (u32 k = 1; k <= kMaxSpiralSteps && !found; ++k) {
+            // Vogel spiral: monotonically growing radius, evenly covering the disc.
+            const f32 r = req.overlap_search_step * std::sqrt(static_cast<f32>(k));
+            const f32 theta = kGoldenAngle * static_cast<f32>(k);
+            auto [cand, cand_support] =
+                evaluate(req.x + r * std::cos(theta), req.z + r * std::sin(theta));
+            if (is_free(cand)) {
+                box = cand;
+                support = cand_support;
+                found = true;
+            }
+        }
+        if (!found) {
+            return make_error(ErrorCode::InvalidArgument,
+                              "place_grounded: no overlap-free spot within spiral search",
+                              req.entity_id);
+        }
+        shifted = true;
+    }
+
+    // Copy the support id before mutating doc.entities (Box ids point into it).
+    GroundedPlaceResult result{
+        .final_position = box.center,
+        .support_entity_id = support.id ? std::optional<std::string>(*support.id) : std::nullopt,
+        .shifted_for_overlap = shifted,
+    };
+
+    if (it == doc.entities.end()) {
+        doc.entities.push_back(ecs::SceneEntityDesc{.id = req.entity_id});
+        it = std::prev(doc.entities.end());
+    }
+    if (!it->components) {
+        it->components = ecs::SceneComponents{};
+    }
+    if (!it->components->transform) {
+        it->components->transform = ecs::Transform{};
+    }
+    it->components->transform->position = result.final_position;
+    return result;
+}
+
+Result<std::vector<std::string>> scatter_grounded(ecs::SceneDocument& doc,
+                                                  const ScatterRequest& req) {
+    if (req.min_x > req.max_x || req.min_z > req.max_z || req.min_spacing < 0.0f) {
+        return make_error(ErrorCode::InvalidArgument, "scatter_grounded: invalid region");
+    }
+
+    ecs::SceneDocument work = doc;
+    Rng rng(req.seed);
+    std::vector<std::string> ids;
+    std::vector<std::array<f32, 2>> placed;
+    const f32 spacing_sq = req.min_spacing * req.min_spacing;
+
+    for (u32 i = 0; i < req.count; ++i) {
+        std::string id = req.id_prefix + "_" + std::to_string(i);
+        if (std::ranges::find(work.entities, id, &ecs::SceneEntityDesc::id) !=
+            work.entities.end()) {
+            return make_error(ErrorCode::AlreadyExists, "scatter_grounded: id already exists", id);
+        }
+
+        bool done = false;
+        for (u32 attempt = 0; attempt < req.max_attempts_per_entity && !done; ++attempt) {
+            const f32 x = rng.range_f32(req.min_x, req.max_x);
+            const f32 z = rng.range_f32(req.min_z, req.max_z);
+            const bool spaced = std::ranges::none_of(placed, [&](const auto& p) {
+                const f32 dx = p[0] - x;
+                const f32 dz = p[1] - z;
+                return dx * dx + dz * dz < spacing_sq;
+            });
+            if (!spaced) {
+                continue;
+            }
+            ecs::SceneComponents comps;
+            comps.transform = ecs::Transform{.scale = req.scale};
+            work.entities.push_back(
+                ecs::SceneEntityDesc{.id = id, .prefab = req.prefab, .components = comps});
+            auto placed_result = place_grounded(work, GroundedPlaceRequest{
+                                                          .entity_id = id,
+                                                          .x = x,
+                                                          .z = z,
+                                                          .default_ground_y = req.default_ground_y,
+                                                      });
+            if (!placed_result) {
+                return std::unexpected(placed_result.error());
+            }
+            placed.push_back({x, z});
+            ids.push_back(std::move(id));
+            done = true;
+        }
+        if (!done) {
+            return make_error(ErrorCode::InvalidArgument,
+                              "scatter_grounded: could not satisfy min_spacing",
+                              "placed " + std::to_string(i) + " of " + std::to_string(req.count));
+        }
+    }
+
+    doc = std::move(work);
+    return ids;
+}
+
+} // namespace yr::scene
