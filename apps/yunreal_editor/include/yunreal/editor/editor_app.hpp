@@ -24,6 +24,11 @@ namespace yr::editor {
 /// file is missing or unreadable. Must run before the font atlas is built.
 bool load_korean_font(ImGuiIO& io, const std::filesystem::path& font_path, f32 pixel_size = 15.0f);
 
+/// Merges a color emoji TTF (e.g. C:\Windows\Fonts\seguiemj.ttf, COLRv0) into the last-added font
+/// via FreeType LoadColor. Returns false (no-op) if the file is missing or no base font exists.
+/// Must run after the base font is added and before the atlas is built.
+bool merge_emoji_font(ImGuiIO& io, const std::filesystem::path& font_path, f32 pixel_size = 15.0f);
+
 class EditorApp {
 public:
     EditorApp();

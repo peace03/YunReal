@@ -9,6 +9,7 @@
 #include <imgui.h>
 #include <imgui_internal.h>
 #include <imgui_impl_sdl3.h>
+#include <imgui_freetype.h>
 #include <ImGuizmo.h>
 
 #include <string>
@@ -28,6 +29,28 @@ bool load_korean_font(ImGuiIO& io, const std::filesystem::path& font_path, f32 p
     const std::string utf8_path = font_path.generic_string();
     return io.Fonts->AddFontFromFileTTF(utf8_path.c_str(), pixel_size, &cfg,
                                         io.Fonts->GetGlyphRangesKorean()) != nullptr;
+}
+
+bool merge_emoji_font(ImGuiIO& io, const std::filesystem::path& font_path, f32 pixel_size) {
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(font_path, ec) || io.Fonts->Fonts.Size == 0) {
+        return false;
+    }
+    // Only emoji blocks are baked, keeping the extra atlas area small. The builder's static range
+    // storage must outlive the atlas build, so it is function-local static (ranges are constant).
+    static const ImWchar kEmojiRanges[] = {
+        0x2600, 0x27BF,   // Misc symbols + dingbats
+        0x1F300, 0x1FAFF, // Pictographs, emoticons, transport, supplemental symbols
+        0,
+    };
+    ImFontConfig cfg{};
+    cfg.MergeMode = true;
+    cfg.OversampleH = 1;
+    cfg.OversampleV = 1;
+    cfg.FontBuilderFlags |= ImGuiFreeTypeBuilderFlags_LoadColor;
+    const std::string utf8_path = font_path.generic_string();
+    return io.Fonts->AddFontFromFileTTF(utf8_path.c_str(), pixel_size, &cfg, kEmojiRanges) !=
+           nullptr;
 }
 
 EditorApp::EditorApp()
@@ -106,6 +129,8 @@ Result<void> EditorApp::initialize(const EditorConfig& config) {
         if (!load_korean_font(io, malgun)) {
             io.Fonts->AddFontDefault();
         }
+        // Color emoji (COLRv0) merged on top; silently skipped when the font file is absent.
+        merge_emoji_font(io, "C:/Windows/Fonts/seguiemj.ttf");
     }
 
     if (!config.headless && config.window && config.window->native_handle()) {

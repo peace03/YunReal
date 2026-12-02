@@ -563,3 +563,33 @@ TEST_CASE("Editor: injected wheel, modifiers and drag samples reach ImGui (slow-
     CHECK(after[0] - before[0] == Catch::Approx(2.0f).margin(0.15f));
     editor.shutdown();
 }
+
+TEST_CASE("Editor: color emoji font merges via FreeType, falls back when absent", "[editor][font]") {
+    IMGUI_CHECKVERSION();
+    ImGuiContext* ctx = ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO();
+    io.IniFilename = nullptr;
+    io.DisplaySize = ImVec2(320, 180);
+    yr::editor::load_korean_font(io, "C:/Windows/Fonts/malgun.ttf");
+    if (io.Fonts->Fonts.Size == 0) {
+        io.Fonts->AddFontDefault();
+    }
+    // A missing file is a silent no-op, never a crash.
+    CHECK_FALSE(yr::editor::merge_emoji_font(io, "C:/no/such/seguiemj.ttf"));
+    const bool has_emoji_font = std::filesystem::exists("C:/Windows/Fonts/seguiemj.ttf");
+    CHECK(yr::editor::merge_emoji_font(io, "C:/Windows/Fonts/seguiemj.ttf") == has_emoji_font);
+    unsigned char* px = nullptr;
+    int w = 0, h = 0;
+    io.Fonts->GetTexDataAsRGBA32(&px, &w, &h);
+    REQUIRE(px != nullptr);
+    if (has_emoji_font) {
+        ImFont* font = io.Fonts->Fonts[0];
+        CHECK(font->FindGlyphNoFallback(0x1F600) != nullptr);
+        CHECK(font->FindGlyphNoFallback(0x1F3AE) != nullptr);
+        CHECK(font->FindGlyphNoFallback(0x1F680) != nullptr);
+        if (std::filesystem::exists("C:/Windows/Fonts/malgun.ttf")) {
+            CHECK(font->FindGlyphNoFallback(0xD55C) != nullptr); // Hangul still present
+        }
+    }
+    ImGui::DestroyContext(ctx);
+}

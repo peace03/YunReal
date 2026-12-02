@@ -272,6 +272,21 @@ endif()
 # Phase 4 Editor Dependencies (Dear ImGui docking + ImGuizmo)
 # ---------------------------------------------------------------------------
 if(YR_ENABLE_EDITOR)
+    # FreeType (FTL license option) rasterizes the editor font so COLRv0 color emoji (seguiemj.ttf)
+    # render via ImGuiFreeTypeBuilderFlags_LoadColor. PNG/zlib/bzip2/harfbuzz/brotli are not needed
+    # for COLR layers, so they are disabled (no extra dependencies).
+    CPMAddPackage(
+        NAME freetype
+        GITHUB_REPOSITORY freetype/freetype
+        GIT_TAG VER-2-13-3
+        OPTIONS
+            "BUILD_SHARED_LIBS OFF"
+            "FT_DISABLE_ZLIB ON"
+            "FT_DISABLE_BZIP2 ON"
+            "FT_DISABLE_PNG ON"
+            "FT_DISABLE_HARFBUZZ ON"
+            "FT_DISABLE_BROTLI ON"
+    )
     CPMAddPackage(
         NAME imgui
         GITHUB_REPOSITORY ocornut/imgui
@@ -285,6 +300,7 @@ if(YR_ENABLE_EDITOR)
             "${imgui_SOURCE_DIR}/imgui_tables.cpp"
             "${imgui_SOURCE_DIR}/imgui_widgets.cpp"
             "${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp"
+            "${imgui_SOURCE_DIR}/misc/freetype/imgui_freetype.cpp"
         )
         add_library(imgui::imgui ALIAS imgui)
         target_include_directories(imgui
@@ -297,6 +313,10 @@ if(YR_ENABLE_EDITOR)
         )
         # 32-bit ImWchar: code points above U+FFFF (emoji) survive text input instead of U+FFFD.
         target_compile_definitions(imgui PUBLIC IMGUI_USE_WCHAR32)
+        # FreeType font loader; imgui_freetype.h is reachable through the include dir below.
+        target_compile_definitions(imgui PUBLIC IMGUI_ENABLE_FREETYPE)
+        target_include_directories(imgui PUBLIC "${imgui_SOURCE_DIR}/misc/freetype")
+        target_link_libraries(imgui PUBLIC freetype)
         if(TARGET SDL3::SDL3-static)
             target_link_libraries(imgui PUBLIC SDL3::SDL3-static)
         endif()
