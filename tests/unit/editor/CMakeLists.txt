@@ -1,5 +1,6 @@
 add_executable(yr_editor_tests
     test_editor_app.cpp
+    test_emoji_tint.cpp
 )
 
 target_link_libraries(yr_editor_tests
