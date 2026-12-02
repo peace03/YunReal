@@ -45,13 +45,12 @@ float3 safe_normalize(float3 v) {
     return l2 > 1e-12f ? v * rsqrt(l2) : float3(0, 0, 0);
 }
 
-// Full-res G-Buffer pixel traced by output texel `tid`: the top-left of its ratio x ratio block
-// (ratio = ceil(gbuffer / trace), 1 at full res). rt_denoise/rt_composite use the same mapping.
+// Full-res G-Buffer pixel under the centre of output texel `tid` (identity at full res; exact for
+// odd sizes too, e.g. 1279 -> 640). rt_denoise/rt_composite use the same mapping.
 int2 gbuffer_pixel(uint2 tid) {
-    uint2 gbuf = max(uint2(gbuffer_width, gbuffer_height), uint2(1, 1));
-    uint2 trace = max(uint2(width, height), uint2(1, 1));
-    uint2 ratio = max((gbuf + trace - 1u) / trace, uint2(1, 1));
-    return int2(min(tid * ratio, gbuf - 1u));
+    float2 gbuf = float2(max(uint2(gbuffer_width, gbuffer_height), uint2(1, 1)));
+    float2 trace = float2(max(uint2(width, height), uint2(1, 1)));
+    return min(int2((float2(tid) + 0.5f) * gbuf / trace), int2(gbuf) - 1);
 }
 
 // G-Buffer pixel + its uv for output texel `tid`.

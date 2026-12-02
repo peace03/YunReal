@@ -45,7 +45,7 @@ float3 world_pos(int2 px, float depth) {
 }
 
 // Signal value for full-res pixel p (surface P, normal N, camera distance dist). Signal texel i
-// was traced at G-Buffer pixel min(i * ratio, size - 1), the rt_common.slang gbuffer_pixel map.
+// was traced at the G-Buffer pixel under its centre (rt_common.slang gbuffer_pixel).
 // `neutral` (the unoccluded-sky value, i.e. no change) is returned when every tap is sky.
 float3 fetch_signal(Texture2D<float4> tex, int2 p, float3 P, float3 N, float dist,
                     float3 neutral) {
@@ -55,11 +55,13 @@ float3 fetch_signal(Texture2D<float4> tex, int2 p, float3 P, float3 N, float dis
     if (tw >= width && th >= height) {
         return tex.Load(int3(p, 0)).rgb;
     }
-    uint2 ts = max(uint2(tw, th), uint2(1, 1));
-    uint2 gsize = uint2(width, height);
-    uint2 ratio = max((gsize + ts - 1u) / ts, uint2(1, 1));
-    int2 i0 = int2(min(uint2(p) / ratio, ts - 1u));
-    float2 f = saturate((float2(p) - float2(i0 * int2(ratio))) / float2(ratio));
+    int2 ts = int2(max(uint2(tw, th), uint2(1, 1)));
+    int2 gsize = int2(width, height);
+    float2 scale = float2(gsize) / float2(ts); // G-Buffer pixels per signal texel
+    // Continuous signal coordinate of this pixel's centre; taps are the 2x2 texels around it.
+    float2 x0 = (float2(p) + 0.5f) / scale - 0.5f;
+    int2 i0 = int2(floor(x0));
+    float2 f = x0 - float2(i0);
     float plane_tol = 0.01f * dist + 1e-3f;
     float3 sum = float3(0, 0, 0);
     float wsum = 0.0f;
@@ -67,8 +69,8 @@ float3 fetch_signal(Texture2D<float4> tex, int2 p, float3 P, float3 N, float dis
     float3 best = neutral;
     for (int y = 0; y < 2; ++y) {
         for (int x = 0; x < 2; ++x) {
-            int2 i = min(i0 + int2(x, y), int2(ts) - 1);
-            int2 g = int2(min(uint2(i) * ratio, gsize - 1u));
+            int2 i = clamp(i0 + int2(x, y), int2(0, 0), ts - 1);
+            int2 g = min(int2((float2(i) + 0.5f) * scale), gsize - 1);
             float dq = g_depth.Load(int3(g, 0));
             float4 nq = g_normal.Load(int3(g, 0));
             if (dq >= 0.9999f || nq.w < 0.5f) {

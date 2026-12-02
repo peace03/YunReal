@@ -36,13 +36,18 @@ uint2 gbuf_size() {
     return max(uint2(gbuffer_width, gbuffer_height), uint2(1, 1));
 }
 
-uint2 trace_ratio() {
-    uint2 trace = max(uint2(width, height), uint2(1, 1));
-    return max((gbuf_size() + trace - 1u) / trace, uint2(1, 1));
+float2 trace_size() {
+    return float2(max(uint2(width, height), uint2(1, 1)));
 }
 
+// G-Buffer pixels per signal texel (2 at half res, 1 at full res).
+float2 trace_ratio() {
+    return float2(gbuf_size()) / trace_size();
+}
+
+// rt_common.slang gbuffer_pixel: G-Buffer pixel under the centre of signal texel p.
 int2 gpix(int2 p) {
-    return int2(min(uint2(p) * trace_ratio(), gbuf_size() - 1u));
+    return min(int2((float2(p) + 0.5f) * trace_ratio()), int2(gbuf_size()) - 1);
 }
 
 // `px` is a G-Buffer pixel.
@@ -79,9 +84,8 @@ void cs_main(uint3 tid : SV_DispatchThreadID) {
         float2 gsize = float2(gbuf_size());
         float2 uv = (float2(g) + 0.5f) / gsize;
         float2 prev_uv = uv - g_velocity.Load(int3(g, 0));
-        // Nearest history texel: texel q's centre sits at G-Buffer pixel q * ratio (+0.5).
-        // At ratio 1 this is floor(prev_uv * size).
-        int2 q = int2(floor((prev_uv * gsize - 0.5f) / float2(trace_ratio()) + 0.5f));
+        // History texel covering prev_uv (signal texels tile the same uv range).
+        int2 q = int2(floor(prev_uv * trace_size()));
         if (all(q >= int2(0, 0)) && all(q < int2(width, height))) {
             float4 h = g_history.Load(int3(q, 0));
             if (h.a > 0.0f && abs(h.a - dist) < 0.05f * dist + 0.02f) {
@@ -102,8 +106,8 @@ void cs_main(uint3 tid : SV_DispatchThreadID) {
     }
     const float kernel[2] = {0.5f, 0.25f};
     // One signal texel spans `ratio` G-Buffer pixels; widen the depth tolerance to match.
-    uint2 ratio = trace_ratio();
-    float span = float(step * max(ratio.x, ratio.y));
+    float2 ratio = trace_ratio();
+    float span = float(step) * max(max(ratio.x, ratio.y), 1.0f);
     float3 sum = c.rgb * 0.25f;
     float wsum = 0.25f;
     for (int y = -1; y <= 1; ++y) {
