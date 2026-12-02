@@ -7,6 +7,7 @@
 #include "yunreal/render/pbr_passes.hpp"
 #include "yunreal/render/postfx_passes.hpp"
 #include "yunreal/render/render_graph.hpp"
+#include "yunreal/scene/scene_authoring.hpp"
 
 #ifdef YR_RUNTIME_HAS_PHASE3
 #include "yunreal/animation/animation_system.hpp"
@@ -66,6 +67,7 @@ struct EngineRuntime::Impl {
 
     ecs::World world;
     scene::SceneManager scene_mgr;
+    scene::SceneCheckpointStack checkpoints;
     std::unique_ptr<ai_bridge::IMcpToolRegistry> mcp_registry;
     LiveSyncCallback live_sync_cb;
 
