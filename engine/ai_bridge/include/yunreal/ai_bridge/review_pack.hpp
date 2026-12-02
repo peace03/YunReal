@@ -36,6 +36,8 @@ struct ReviewViewResult {
     std::vector<std::string> files;
     std::string analyzed_path;
     ExposureStats exposure;
+    /// Non-empty when this view failed; the pack stops at the first failed view.
+    std::string error;
 };
 
 struct ReviewPackReport {
@@ -43,6 +45,8 @@ struct ReviewPackReport {
     std::string report_path;
     /// True when each pose was pushed to the live camera through `patch_live_scene`.
     bool camera_applied = false;
+    /// True when the camera's original Transform was patched back after capturing.
+    bool camera_restored = false;
     bool passed = true;
     std::vector<ReviewViewResult> views;
 };
@@ -62,6 +66,8 @@ inline constexpr std::array<const char*, 6> kDefaultReviewViews{
 [[nodiscard]] Result<ExposureStats> analyze_rgba8_exposure(const asset::ImageRgba8& image);
 
 /// Registers `render.capture_review_pack` (uses the existing capture_aov / patch_live_scene hooks).
-void register_review_pack_tool(IMcpToolRegistry& registry, McpEngineHooks hooks);
+/// `world` must be the world `patch_live_scene` edits: the camera's original Transform is read
+/// from it so the live camera can be restored after (or on failure during) the capture.
+void register_review_pack_tool(IMcpToolRegistry& registry, ecs::World& world, McpEngineHooks hooks);
 
 } // namespace yr::ai_bridge
