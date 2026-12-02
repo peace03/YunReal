@@ -263,6 +263,13 @@ struct PbrPipeline::Impl {
     rhi::TextureHandle owned_shadow_array_tex{};
     // hdr_lit snapshot the transparent pass refracts; (re)created at hdr_lit's extent
     rhi::TextureHandle scene_color_copy{};
+    /// Copies replaced on resize while up to two frames may still read them on the GPU: freed
+    /// once completed_submission_count() reaches ready_epoch (never wait_idle mid-recording).
+    struct RetiredTexture {
+        rhi::TextureHandle handle{};
+        u64 ready_epoch = 0;
+    };
+    std::vector<RetiredTexture> retired_scene_copies;
 
     // Dynamic upload arenas
     pbr_detail::RingBufferArena ubo_arena{};

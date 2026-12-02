@@ -229,6 +229,14 @@ void PbrPipeline::destroy(rhi::IRhiDevice& device) {
         if (h.is_valid()) { device.destroy_texture(h); h = {}; }
     };
 
+    if (impl_->scene_color_copy.is_valid() || !impl_->retired_scene_copies.empty()) {
+        device.wait_idle(); // retired copies may still be read by in-flight frames
+    }
+    for (auto& retired : impl_->retired_scene_copies) {
+        destroy_tex(retired.handle);
+    }
+    impl_->retired_scene_copies.clear();
+
     impl_->ubo_arena.destroy(device);
     impl_->point_light_arena.destroy(device);
     impl_->instance_arena.destroy(device);

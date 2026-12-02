@@ -31,6 +31,16 @@ Result<void> PbrPipeline::render_transparent(rhi::IRhiDevice& device,
         return make_error(ErrorCode::InvalidArgument,
                           "PbrPipeline must be initialized before render_transparent.");
     }
+    // Free resize leftovers no in-flight submission can still read. The epoch only moves at
+    // submit/wait_idle, so it is stable while this command list records.
+    const u64 completed = device.completed_submission_count();
+    std::erase_if(impl_->retired_scene_copies, [&](const Impl::RetiredTexture& r) {
+        if (completed < r.ready_epoch) {
+            return false;
+        }
+        device.destroy_texture(r.handle);
+        return true;
+    });
 
     // Back-to-front by object origin. ponytail: instances inside one instanced draw keep their
     // order; split them into separate draws if overlapping instanced glass must sort.
@@ -62,7 +72,9 @@ Result<void> PbrPipeline::render_transparent(rhi::IRhiDevice& device,
     if (impl_->scene_color_copy.is_valid()) {
         const UVec2 copy_extent = device.texture_extent(impl_->scene_color_copy);
         if (copy_extent.x != width || copy_extent.y != height) {
-            device.destroy_texture(impl_->scene_color_copy); // in-flight lists retain the old one
+            // The previous frame (in flight) and this unsubmitted list may still use it: retire
+            // until both submissions after the current completed count have finished.
+            impl_->retired_scene_copies.push_back({impl_->scene_color_copy, completed + 2u});
             impl_->scene_color_copy = {};
         }
     }

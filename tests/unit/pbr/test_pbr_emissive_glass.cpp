@@ -338,3 +338,106 @@ TEST_CASE("Opaque-only frames skip the transparent pass entirely", "[pbr][transp
     device.wait_idle();
     REQUIRE(device.validation_error_count() == 0);
 }
+
+TEST_CASE("Transparent pass survives A -> B -> A resizes with frames in flight",
+          "[pbr][transparent][resize][vulkan]") {
+    auto device_ptr = make_sync_validated_device();
+    auto& device = *device_ptr;
+    yr::render::PbrPipeline pbr;
+    REQUIRE(pbr.initialize(device, {.shadow_map_resolution = 256, .ibl_env_size = 64,
+                                    .enable_gtao = false, .enable_csm = false})
+                .has_value());
+    UploadedMesh cube = upload_mesh(device, yr::asset::create_procedural_cube(1.0f));
+    UploadedMesh sphere = upload_mesh(device, yr::asset::create_procedural_uv_sphere(0.6f, 24, 32));
+    const yr::Mat4 wall_model = glm::scale(glm::translate(yr::Mat4(1.0f), yr::Vec3(0.0f, 0.7f, -1.5f)),
+                                           yr::Vec3(6.0f, 6.0f, 0.2f));
+    const std::vector<yr::render::PbrDrawItem> draws{
+        make_draw(cube, wall_model,
+                  {.base_color_factor = {1.0f, 0.05f, 0.05f, 1.0f},
+                   .metallic_factor = 0.0f,
+                   .emissive_factor = {4.0f, 0.2f, 0.2f}}),
+        make_draw(sphere, glm::translate(yr::Mat4(1.0f), yr::Vec3(0.0f, 0.7f, 0.0f)),
+                  {.base_color_factor = {1.0f, 1.0f, 1.0f, 1.0f},
+                   .metallic_factor = 0.0f,
+                   .roughness_factor = 0.15f,
+                   .transmission = 0.95f}),
+    };
+    yr::render::PbrLightData lights{};
+    lights.sun.cast_shadows = false;
+
+    struct Target {
+        yr::u32 size = 0;
+        GbufferTargetBundle bundle{};
+        yr::rhi::TextureHandle emissive{};
+    };
+    std::array<Target, 2> targets{{{.size = 128u}, {.size = 96u}}};
+    for (auto& t : targets) {
+        t.bundle = GbufferTargetBundle::create(device, t.size, t.size);
+        auto tex = device.create_texture({.width = t.size, .height = t.size,
+                                          .format = yr::rhi::Format::RGBA16_FLOAT, .render_target = true,
+                                          .debug_name = "test_resize_emissive"});
+        REQUIRE(tex.has_value());
+        t.emissive = *tex;
+        t.bundle.targets.emissive = t.emissive;
+    }
+
+    // A, B, A, B, A: every frame changes size, so each recreates the scene color copy while the
+    // previous frame (which used the old copy) is still in flight.
+    std::vector<std::unique_ptr<yr::rhi::IRhiCommandList>> lists;
+    yr::u64 prev_submission = 0;
+    for (yr::u32 frame = 0; frame < 5u; ++frame) {
+        Target& t = targets[frame % 2u];
+        auto camera = make_test_camera(t.size, t.size);
+        camera.frame_index = frame;
+        yr::render::CsmCascadeData csm{};
+        auto cmd_ret = device.create_command_list();
+        REQUIRE(cmd_ret.has_value());
+        auto& cmd = **cmd_ret;
+        cmd.begin();
+        REQUIRE(pbr.render_gbuffer(device, cmd, camera, draws, t.bundle.targets).has_value());
+        REQUIRE(pbr.render_deferred_lighting(device, cmd, camera, lights, t.bundle.targets, {}, csm,
+                                             t.bundle.hdr_lit)
+                    .has_value());
+        REQUIRE(pbr.render_transparent(device, cmd, camera, lights, draws, {}, t.bundle.targets.depth,
+                                       t.bundle.hdr_lit)
+                    .has_value());
+        cmd.end();
+        REQUIRE(device.submit_async(cmd).has_value());
+        lists.push_back(std::move(*cmd_ret));
+        // Runtime pacing: at most two frames in flight.
+        if (prev_submission != 0u) {
+            device.wait_for_submission(prev_submission);
+        }
+        prev_submission = device.last_submission_id();
+    }
+    device.wait_idle();
+
+    for (auto& t : targets) {
+        auto hdr = device.readback_texture(t.bundle.hdr_lit);
+        REQUIRE(hdr.has_value());
+        yr::u32 non_finite = 0;
+        for (yr::u32 y = 0; y < t.size; ++y) {
+            for (yr::u32 x = 0; x < t.size; ++x) {
+                const auto c = read_rgba16f(*hdr, t.size, x, y);
+                non_finite += std::isfinite(c[0] + c[1] + c[2] + c[3]) ? 0u : 1u;
+            }
+        }
+        // Sphere center: the red wall refracted through the glass.
+        const auto center = read_rgba16f(*hdr, t.size, t.size / 2u, t.size / 2u);
+        INFO("size " << t.size << " center rgb " << center[0] << ", " << center[1] << ", " << center[2]);
+        CHECK(non_finite == 0u);
+        CHECK(center[0] > 2.0f);
+        CHECK(center[0] > 4.0f * center[2]);
+    }
+
+    lists.clear();
+    for (auto& t : targets) {
+        device.destroy_texture(t.emissive);
+        t.bundle.destroy(device);
+    }
+    sphere.destroy(device);
+    cube.destroy(device);
+    pbr.destroy(device);
+    device.wait_idle();
+    REQUIRE(device.validation_error_count() == 0);
+}
