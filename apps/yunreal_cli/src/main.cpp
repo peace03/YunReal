@@ -1,3 +1,4 @@
+#include "cmd_asset_import.hpp"
 #include "headless_renderer.hpp"
 #include "yunreal/ai_bridge/image_diff.hpp"
 #include "yunreal/ai_bridge/mcp_server.hpp"
@@ -75,6 +76,8 @@ void print_usage() {
               << "                                                        Compare two images with SSIM/PSNR\n"
               << "  render    --scene <path> --out <dir> [--width 640] [--height 360] [--aov lit]\n"
               << "                                                        Headless AOV capture / render\n"
+              << "  asset     import <gltf> --out <dir> [--name <id>] [--target-height <m>]\n"
+              << "            [--no-bottom-pivot] [--no-collider]          Import glTF into prefab + report\n"
               << "  mcp       [--allowed-root <path>]...                  Start JSON-RPC 2.0 MCP server loop\n"
               << "                                                        (repeatable; restricts tool paths)\n"
               << "  --help, -h                                            Show this help message\n";
@@ -375,6 +378,9 @@ int main(int argc, char** argv) {
         }
         if (subcommand == "render") {
             return handle_render(sub_args);
+        }
+        if (subcommand == "asset") {
+            return yr::cli::handle_asset(sub_args);
         }
         if (subcommand == "mcp") {
             return handle_mcp(sub_args);
