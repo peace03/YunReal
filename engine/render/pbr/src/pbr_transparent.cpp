@@ -1,0 +1,182 @@
+#include "pbr_internal.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+#include <vector>
+
+namespace yr::render {
+
+namespace {
+
+[[nodiscard]] f32 distance_sq_to_camera(const PbrDrawItem& draw, const PbrCameraData& camera) noexcept {
+    const std::array<f32, 16>& m = draw.instances.empty() ? draw.model_matrix : draw.instances.front().model;
+    const f32 dx = m[12] - camera.position[0];
+    const f32 dy = m[13] - camera.position[1];
+    const f32 dz = m[14] - camera.position[2];
+    return dx * dx + dy * dy + dz * dz;
+}
+
+} // namespace
+
+Result<void> PbrPipeline::render_transparent(rhi::IRhiDevice& device,
+                                             rhi::IRhiCommandList& cmd_list,
+                                             const PbrCameraData& camera,
+                                             const PbrLightData& lights,
+                                             std::span<const PbrDrawItem> draws,
+                                             const IblResources& ibl,
+                                             rhi::TextureHandle depth_tex,
+                                             rhi::TextureHandle hdr_lit) {
+    if (!impl_ || !impl_->initialized) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "PbrPipeline must be initialized before render_transparent.");
+    }
+    // Free resize leftovers no in-flight submission can still read. The epoch only moves at
+    // submit/wait_idle, so it is stable while this command list records.
+    const u64 completed = device.completed_submission_count();
+    std::erase_if(impl_->retired_scene_copies, [&](const Impl::RetiredTexture& r) {
+        if (completed < r.ready_epoch) {
+            return false;
+        }
+        device.destroy_texture(r.handle);
+        return true;
+    });
+
+    // Back-to-front by object origin. ponytail: instances inside one instanced draw keep their
+    // order; split them into separate draws if overlapping instanced glass must sort.
+    std::vector<std::pair<f32, usize>> order;
+    for (usize i = 0; i < draws.size(); ++i) {
+        if (draws[i].material.is_transparent()) {
+            order.emplace_back(distance_sq_to_camera(draws[i], camera), i);
+        }
+    }
+    if (order.empty()) {
+        return {}; // opaque-only frame: no copy, no draw
+    }
+    if (!depth_tex.is_valid() || !hdr_lit.is_valid()) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "render_transparent requires valid depth and hdr_lit textures.");
+    }
+    std::ranges::sort(order, [](const auto& a, const auto& b) { return a.first > b.first; });
+    std::vector<PbrDrawItem> sorted;
+    sorted.reserve(order.size());
+    for (const auto& entry : order) {
+        sorted.push_back(draws[entry.second]);
+    }
+
+    const UVec2 extent = device.texture_extent(hdr_lit);
+    const u32 width = (std::max)(extent.x != 0u ? extent.x : camera.width, 1u);
+    const u32 height = (std::max)(extent.y != 0u ? extent.y : camera.height, 1u);
+
+    // Refraction reads the opaque scene while the pass writes hdr_lit: snapshot it first.
+    if (impl_->scene_color_copy.is_valid()) {
+        const UVec2 copy_extent = device.texture_extent(impl_->scene_color_copy);
+        if (copy_extent.x != width || copy_extent.y != height) {
+            // The previous frame (in flight) and this unsubmitted list may still use it: retire
+            // until both submissions after the current completed count have finished.
+            impl_->retired_scene_copies.push_back({impl_->scene_color_copy, completed + 2u});
+            impl_->scene_color_copy = {};
+        }
+    }
+    if (!impl_->scene_color_copy.is_valid()) {
+        auto tex = device.create_texture({
+            .width = width,
+            .height = height,
+            .format = rhi::Format::RGBA16_FLOAT,
+            .debug_name = "pbr_scene_color_copy",
+        });
+        if (!tex) {
+            return std::unexpected(tex.error());
+        }
+        impl_->scene_color_copy = *tex;
+    }
+    cmd_list.copy_texture(impl_->scene_color_copy, hdr_lit);
+
+    auto instances = pbr_detail::upload_draw_instances(device, impl_->instance_arena, sorted);
+    if (!instances) {
+        return std::unexpected(instances.error());
+    }
+
+    Vec3 sun_ray(lights.sun_direction[0], lights.sun_direction[1], lights.sun_direction[2]);
+    const f32 sun_len = glm::length(sun_ray);
+    const Vec3 l_to_sun = (std::isfinite(sun_len) && sun_len > 1e-5f) ? (-sun_ray / sun_len)
+                                                                       : glm::normalize(Vec3(-0.4f, 0.8f, -0.3f));
+    const f32 sun_scale = (std::max)(0.0f, lights.sun.intensity_lux) / 30000.0f;
+    const bool has_ibl = ibl.irradiance_cubemap.is_valid() && ibl.prefilter_cubemap.is_valid() &&
+                         ibl.brdf_lut.is_valid();
+
+    const pbr_detail::TransparentFrameConstantsGpu frame_const{
+        .view_proj = camera.view_proj,
+        .view = camera.view,
+        .camera_pos_near = {camera.position[0], camera.position[1], camera.position[2], camera.near_plane},
+        .sun_dir_far = {l_to_sun.x, l_to_sun.y, l_to_sun.z, camera.far_plane},
+        .sun_radiance = {lights.sun.color[0] * sun_scale, lights.sun.color[1] * sun_scale,
+                         lights.sun.color[2] * sun_scale, 0.0f},
+        .inv_resolution = {1.0f / static_cast<f32>(width), 1.0f / static_cast<f32>(height)},
+        .prefilter_max_mip = static_cast<f32>((std::max)(impl_->prefilter_mip_levels, 1u) - 1u),
+        .flags = has_ibl ? 1u : 0u,
+    };
+    auto frame_slice = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(frame_const));
+    if (!frame_slice) {
+        return std::unexpected(frame_slice.error());
+    }
+
+    cmd_list.begin_render_pass({
+        .color_targets = {hdr_lit},
+        .clear_colors = {{.rgba = {0.0f, 0.0f, 0.0f, 1.0f}, .should_clear = false}},
+        .width = width,
+        .height = height,
+        .debug_name = "pbr_transparent_forward",
+    });
+    cmd_list.set_pipeline(impl_->transparent_pso);
+    cmd_list.set_uniform_buffer(0, 0, frame_slice->buffer, frame_slice->offset_bytes, frame_slice->size_bytes);
+    cmd_list.set_sampler(0, 6, impl_->linear_repeat_sampler);
+    cmd_list.set_storage_buffer(0, 7, instances->slice.buffer, instances->slice.offset_bytes,
+                                instances->slice.size_bytes);
+    cmd_list.set_texture(0, 8, impl_->scene_color_copy);
+    cmd_list.set_texture(0, 9, depth_tex);
+    cmd_list.set_texture(0, 10, has_ibl ? ibl.prefilter_cubemap : impl_->fallback_cube_tex);
+    cmd_list.set_texture(0, 11, has_ibl ? ibl.irradiance_cubemap : impl_->fallback_cube_tex);
+    cmd_list.set_texture(0, 12, has_ibl ? ibl.brdf_lut : impl_->fallback_brdf_tex);
+    cmd_list.set_sampler(0, 13, impl_->linear_clamp_sampler);
+    cmd_list.set_sampler(0, 14, impl_->point_clamp_sampler);
+
+    for (usize i = 0; i < sorted.size(); ++i) {
+        const PbrDrawItem& draw = sorted[i];
+        if (instances->count[i] == 0u) {
+            continue;
+        }
+        const PbrMaterialData& mat = draw.material;
+        const bool has_normal = mat.normal_tex.is_valid();
+        const bool has_emissive = mat.emissive_tex.is_valid();
+        const pbr_detail::TransparentDrawConstantsGpu draw_const{
+            .base_color_factor = mat.base_color_factor,
+            .pbr_factors = {mat.metallic_factor, mat.roughness_factor,
+                            has_normal ? mat.normal_scale : 0.0f, has_emissive ? 1.0f : 0.0f},
+            .emissive_factor = {mat.emissive_factor[0], mat.emissive_factor[1], mat.emissive_factor[2], 0.0f},
+            .transmission = {std::clamp(mat.transmission, 0.0f, 1.0f), (std::max)(mat.ior, 1.0f),
+                             (std::max)(mat.absorption_distance, 1e-3f), 0.0f},
+            .instance_params = {instances->first[i], 0u, 0u, 0u},
+        };
+        auto draw_slice = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(draw_const));
+        if (!draw_slice) {
+            cmd_list.end_render_pass();
+            return std::unexpected(draw_slice.error());
+        }
+        cmd_list.set_uniform_buffer(0, 1, draw_slice->buffer, draw_slice->offset_bytes, draw_slice->size_bytes);
+        cmd_list.set_texture(0, 2, mat.albedo_tex.is_valid() ? mat.albedo_tex : impl_->fallback_white_tex);
+        cmd_list.set_texture(0, 3, has_normal ? mat.normal_tex : impl_->fallback_normal_tex);
+        cmd_list.set_texture(0, 4, mat.metallic_roughness_tex.is_valid() ? mat.metallic_roughness_tex
+                                                                          : impl_->fallback_white_tex);
+        cmd_list.set_texture(0, 5, has_emissive ? mat.emissive_tex : impl_->fallback_black_tex);
+        cmd_list.set_vertex_buffer(0, draw.vertex_buffer, 0);
+        cmd_list.set_index_buffer(draw.index_buffer, 0, true);
+        cmd_list.draw_indexed({.index_count = draw.index_count,
+                               .instance_count = instances->count[i],
+                               .first_index = draw.first_index});
+    }
+    cmd_list.end_render_pass();
+    return {};
+}
+
+} // namespace yr::render

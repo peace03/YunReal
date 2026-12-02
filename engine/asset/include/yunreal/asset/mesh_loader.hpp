@@ -50,9 +50,18 @@ struct MaterialAsset {
     std::string normal_texture;
     std::string metallic_roughness_texture;
     std::string emissive_texture;
+    /// Linear HDR radiance: glTF emissiveFactor x KHR_materials_emissive_strength (may exceed 1).
     std::array<f32, 3> emissive_factor{0.0f, 0.0f, 0.0f};
     /// glTF alphaMode MASK cutoff; 0 = opaque (alpha ignored).
     f32 alpha_cutoff = 0.0f;
+    /// glTF alphaMode BLEND (or transmission > 0): drawn by the transparent forward pass.
+    bool transparent = false;
+    /// KHR_materials_transmission factor (0 = opaque surface, 1 = clear glass).
+    f32 transmission = 0.0f;
+    /// KHR_materials_ior index of refraction.
+    f32 ior = 1.5f;
+    /// KHR_materials_volume attenuationDistance (meters): base color is reached after this path.
+    f32 absorption_distance = 4.0f;
 };
 
 /// One placement of a glTF mesh: the default scene's node world transform (column-major 4x4).

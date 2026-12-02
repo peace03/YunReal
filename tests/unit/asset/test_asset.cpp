@@ -543,3 +543,55 @@ TEST_CASE("glTF without a scene graph gets one identity instance per mesh", "[as
     CHECK(scene->instances[0].world[0] == 1.0f);
     CHECK(scene->instances[0].world[12] == 0.0f);
 }
+
+TEST_CASE("glTF HDR emissive strength, BLEND, transmission, IOR and volume reach MaterialAsset",
+          "[asset][gltf][material]") {
+    const std::string gltf = R"({
+  "asset": { "version": "2.0" },
+  "extensionsUsed": ["KHR_materials_emissive_strength", "KHR_materials_transmission",
+                     "KHR_materials_ior", "KHR_materials_volume"],
+  "materials": [
+    { "name": "neon", "emissiveFactor": [0.0, 0.5, 1.0],
+      "extensions": { "KHR_materials_emissive_strength": { "emissiveStrength": 10.0 } } },
+    { "name": "glass",
+      "extensions": { "KHR_materials_transmission": { "transmissionFactor": 0.95 },
+                      "KHR_materials_ior": { "ior": 1.33 },
+                      "KHR_materials_volume": { "thicknessFactor": 0.1, "attenuationDistance": 2.5 } } },
+    { "name": "smoke", "alphaMode": "BLEND", "pbrMetallicRoughness": { "baseColorFactor": [0.2, 0.2, 0.2, 0.4] } },
+    { "name": "stone", "pbrMetallicRoughness": { "baseColorFactor": [0.5, 0.5, 0.5, 0.3] } }
+  ]
+})";
+    const auto path = std::filesystem::temp_directory_path() / "yr_material_ext_test.gltf";
+    {
+        std::ofstream out(path);
+        out << gltf;
+    }
+    auto scene = yr::asset::load_gltf_scene(path.string());
+    std::filesystem::remove(path);
+    REQUIRE(scene.has_value());
+    REQUIRE(scene->materials.size() == 4);
+
+    const auto& neon = scene->materials[0];
+    CHECK(neon.emissive_factor[0] == Catch::Approx(0.0f));
+    CHECK(neon.emissive_factor[1] == Catch::Approx(5.0f));
+    CHECK(neon.emissive_factor[2] == Catch::Approx(10.0f));
+    CHECK_FALSE(neon.transparent);
+
+    const auto& glass = scene->materials[1];
+    CHECK(glass.transparent);
+    CHECK(glass.transmission == Catch::Approx(0.95f));
+    CHECK(glass.ior == Catch::Approx(1.33f));
+    CHECK(glass.absorption_distance == Catch::Approx(2.5f));
+
+    const auto& smoke = scene->materials[2];
+    CHECK(smoke.transparent);
+    CHECK(smoke.transmission == 0.0f);
+    CHECK(smoke.base_color_factor[3] == Catch::Approx(0.4f));
+    CHECK(smoke.ior == Catch::Approx(1.5f));
+
+    // OPAQUE ignores alpha, so it must not turn into a transparent surface downstream.
+    const auto& stone = scene->materials[3];
+    CHECK_FALSE(stone.transparent);
+    CHECK(stone.base_color_factor[3] == 1.0f);
+    CHECK(stone.absorption_distance == Catch::Approx(4.0f));
+}

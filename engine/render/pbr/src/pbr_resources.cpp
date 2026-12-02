@@ -229,6 +229,14 @@ void PbrPipeline::destroy(rhi::IRhiDevice& device) {
         if (h.is_valid()) { device.destroy_texture(h); h = {}; }
     };
 
+    if (impl_->scene_color_copy.is_valid() || !impl_->retired_scene_copies.empty()) {
+        device.wait_idle(); // retired copies may still be read by in-flight frames
+    }
+    for (auto& retired : impl_->retired_scene_copies) {
+        destroy_tex(retired.handle);
+    }
+    impl_->retired_scene_copies.clear();
+
     impl_->ubo_arena.destroy(device);
     impl_->point_light_arena.destroy(device);
     impl_->instance_arena.destroy(device);
@@ -236,6 +244,8 @@ void PbrPipeline::destroy(rhi::IRhiDevice& device) {
     destroy_pipe(impl_->deferred_pso);
     destroy_cpipe(impl_->gtao_pso);
     destroy_pipe(impl_->gbuffer_pso);
+    destroy_pipe(impl_->gbuffer_legacy_pso);
+    destroy_pipe(impl_->transparent_pso);
     destroy_pipe(impl_->shadow_pso);
     destroy_pipe(impl_->shadow_mask_pso);
     destroy_cpipe(impl_->ibl_brdf_pso);
@@ -248,6 +258,9 @@ void PbrPipeline::destroy(rhi::IRhiDevice& device) {
     destroy_sh(impl_->deferred_vs);
     destroy_sh(impl_->gtao_cs);
     destroy_sh(impl_->gbuffer_fs);
+    destroy_sh(impl_->gbuffer_legacy_fs);
+    destroy_sh(impl_->transparent_fs);
+    destroy_sh(impl_->transparent_vs);
     destroy_sh(impl_->gbuffer_vs);
     destroy_sh(impl_->shadow_fs);
     destroy_sh(impl_->shadow_mask_fs);
@@ -268,6 +281,7 @@ void PbrPipeline::destroy(rhi::IRhiDevice& device) {
     destroy_sam(impl_->linear_repeat_sampler);
 
     destroy_tex(impl_->owned_shadow_array_tex);
+    destroy_tex(impl_->scene_color_copy);
     destroy_tex(impl_->hdri_equirect_tex);
     destroy_tex(impl_->fallback_shadow_array_tex);
     destroy_tex(impl_->fallback_brdf_tex);

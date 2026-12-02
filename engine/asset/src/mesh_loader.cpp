@@ -1,5 +1,6 @@
 #include "yunreal/asset/mesh_loader.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <filesystem>
@@ -317,7 +318,10 @@ Result<SceneAsset> load_gltf_scene(const std::string& path) {
                           std::string(fastgltf::getErrorMessage(data_buffer.error())));
     }
 
-    fastgltf::Parser parser;
+    fastgltf::Parser parser(fastgltf::Extensions::KHR_materials_emissive_strength |
+                            fastgltf::Extensions::KHR_materials_transmission |
+                            fastgltf::Extensions::KHR_materials_ior |
+                            fastgltf::Extensions::KHR_materials_volume);
     const auto options = fastgltf::Options::LoadExternalBuffers | fastgltf::Options::GenerateMeshIndices;
     auto expected_asset = parser.loadGltf(data_buffer.get(),
                                           fs_path.parent_path(),
@@ -358,9 +362,25 @@ Result<SceneAsset> load_gltf_scene(const std::string& path) {
             material.normal_texture = extract_texture_path(gltf_asset, *mat.normalTexture);
         }
         material.emissive_texture = extract_texture_path(gltf_asset, mat.emissiveTexture);
-        material.emissive_factor = {mat.emissiveFactor[0], mat.emissiveFactor[1], mat.emissiveFactor[2]};
+        const f32 emissive_strength = (std::max)(static_cast<f32>(mat.emissiveStrength), 0.0f);
+        material.emissive_factor = {mat.emissiveFactor[0] * emissive_strength,
+                                    mat.emissiveFactor[1] * emissive_strength,
+                                    mat.emissiveFactor[2] * emissive_strength};
         if (mat.alphaMode == fastgltf::AlphaMode::Mask) {
             material.alpha_cutoff = mat.alphaCutoff > 0.0f ? mat.alphaCutoff : 0.5f;
+        } else if (mat.alphaMode == fastgltf::AlphaMode::Blend) {
+            material.transparent = true;
+        } else {
+            material.base_color_factor[3] = 1.0f; // glTF OPAQUE ignores alpha
+        }
+        if (mat.transmission) {
+            material.transmission = std::clamp(static_cast<f32>(mat.transmission->transmissionFactor), 0.0f, 1.0f);
+            material.transparent = material.transparent || material.transmission > 0.0f;
+        }
+        material.ior = (std::max)(static_cast<f32>(mat.ior), 1.0f);
+        if (mat.volume && std::isfinite(mat.volume->attenuationDistance) &&
+            mat.volume->attenuationDistance > 0.0f) {
+            material.absorption_distance = mat.volume->attenuationDistance;
         }
 
         scene.materials.push_back(std::move(material));

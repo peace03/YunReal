@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -70,6 +71,9 @@ Result<void> PbrPipeline::initialize(rhi::IRhiDevice& device, const PbrPipelineD
     if (auto r = compile_into(impl_->shadow_mask_fs, "shadow_csm.slang", "fs_mask", rhi::ShaderStage::Fragment, "pbr_shadow_mask_fs"); !r) return fail_init(r.error());
     if (auto r = compile_into(impl_->gbuffer_vs, "gbuffer.slang", "vs_main", rhi::ShaderStage::Vertex, "pbr_gbuffer_vs"); !r) return fail_init(r.error());
     if (auto r = compile_into(impl_->gbuffer_fs, "gbuffer.slang", "fs_main", rhi::ShaderStage::Fragment, "pbr_gbuffer_fs"); !r) return fail_init(r.error());
+    if (auto r = compile_into(impl_->gbuffer_legacy_fs, "gbuffer.slang", "fs_main_legacy", rhi::ShaderStage::Fragment, "pbr_gbuffer_legacy_fs"); !r) return fail_init(r.error());
+    if (auto r = compile_into(impl_->transparent_vs, "transparent_forward.slang", "vs_main", rhi::ShaderStage::Vertex, "pbr_transparent_vs"); !r) return fail_init(r.error());
+    if (auto r = compile_into(impl_->transparent_fs, "transparent_forward.slang", "fs_main", rhi::ShaderStage::Fragment, "pbr_transparent_fs"); !r) return fail_init(r.error());
     if (auto r = compile_into(impl_->gtao_cs, "gtao.slang", "cs_main", rhi::ShaderStage::Compute, "pbr_gtao_cs"); !r) return fail_init(r.error());
     if (auto r = compile_into(impl_->deferred_vs, "deferred_lighting.slang", "vs_main", rhi::ShaderStage::Vertex, "pbr_deferred_vs"); !r) return fail_init(r.error());
     if (auto r = compile_into(impl_->deferred_fs, "deferred_lighting.slang", "fs_main", rhi::ShaderStage::Fragment, "pbr_deferred_fs"); !r) return fail_init(r.error());
@@ -215,28 +219,31 @@ Result<void> PbrPipeline::initialize(rhi::IRhiDevice& device, const PbrPipelineD
         if (!p) return fail_init(p.error());
         impl_->shadow_mask_pso = *p;
     }
-    {
-        auto p = device.create_graphics_pipeline({
+    // Mesh vertex layout shared by the G-Buffer and transparent forward pipelines.
+    const std::vector<rhi::VertexAttribute> mesh_attributes = {
+        {.semantic_name = "POSITION",
+         .format = rhi::Format::RGB32_FLOAT,
+         .offset_bytes = static_cast<u32>(offsetof(asset::Vertex, position)),
+         .buffer_slot = 0},
+        {.semantic_name = "NORMAL",
+         .format = rhi::Format::RGB32_FLOAT,
+         .offset_bytes = static_cast<u32>(offsetof(asset::Vertex, normal)),
+         .buffer_slot = 0},
+        {.semantic_name = "TANGENT",
+         .format = rhi::Format::RGBA32_FLOAT,
+         .offset_bytes = static_cast<u32>(offsetof(asset::Vertex, tangent)),
+         .buffer_slot = 0},
+        {.semantic_name = "TEXCOORD",
+         .format = rhi::Format::RG32_FLOAT,
+         .offset_bytes = static_cast<u32>(offsetof(asset::Vertex, uv0)),
+         .buffer_slot = 0},
+    };
+    auto make_gbuffer_pso = [&](rhi::ShaderHandle fs, std::vector<rhi::Format> formats,
+                                std::string_view name) -> Result<rhi::PipelineHandle> {
+        return device.create_graphics_pipeline({
             .vertex_shader = impl_->gbuffer_vs,
-            .fragment_shader = impl_->gbuffer_fs,
-            .vertex_attributes = {
-                {.semantic_name = "POSITION",
-                 .format = rhi::Format::RGB32_FLOAT,
-                 .offset_bytes = static_cast<u32>(offsetof(asset::Vertex, position)),
-                 .buffer_slot = 0},
-                {.semantic_name = "NORMAL",
-                 .format = rhi::Format::RGB32_FLOAT,
-                 .offset_bytes = static_cast<u32>(offsetof(asset::Vertex, normal)),
-                 .buffer_slot = 0},
-                {.semantic_name = "TANGENT",
-                 .format = rhi::Format::RGBA32_FLOAT,
-                 .offset_bytes = static_cast<u32>(offsetof(asset::Vertex, tangent)),
-                 .buffer_slot = 0},
-                {.semantic_name = "TEXCOORD",
-                 .format = rhi::Format::RG32_FLOAT,
-                 .offset_bytes = static_cast<u32>(offsetof(asset::Vertex, uv0)),
-                 .buffer_slot = 0},
-            },
+            .fragment_shader = fs,
+            .vertex_attributes = mesh_attributes,
             .bindings = {
                 {.set = 0, .binding = 0, .kind = rhi::BindingKind::ConstantBuffer},
                 {.set = 0, .binding = 1, .kind = rhi::BindingKind::ConstantBuffer},
@@ -248,21 +255,55 @@ Result<void> PbrPipeline::initialize(rhi::IRhiDevice& device, const PbrPipelineD
                 {.set = 0, .binding = 7, .kind = rhi::BindingKind::StorageBufferSrv},
             },
             .vertex_stride_bytes = sizeof(asset::Vertex),
-            .color_formats = {
-                rhi::Format::RGBA8_UNORM,
-                rhi::Format::RGBA16_FLOAT,
-                rhi::Format::RGBA8_UNORM,
-                rhi::Format::RG16_FLOAT,
-            },
+            .color_formats = std::move(formats),
             .depth_format = rhi::Format::D32_FLOAT,
             .depth_test = true,
             .depth_write = true,
             .cull_back = false,
-            .debug_name = "pbr_gbuffer_pso",
+            .debug_name = std::string(name),
             .depth_compare = rhi::CompareOp::LessOrEqual,
         });
+    };
+    {
+        const std::vector<rhi::Format> legacy_formats = {
+            rhi::Format::RGBA8_UNORM, rhi::Format::RGBA16_FLOAT, rhi::Format::RGBA8_UNORM, rhi::Format::RG16_FLOAT};
+        std::vector<rhi::Format> formats = legacy_formats;
+        formats.push_back(rhi::Format::RGBA16_FLOAT); // gbuffer_emissive
+        auto p = make_gbuffer_pso(impl_->gbuffer_fs, std::move(formats), "pbr_gbuffer_pso");
         if (!p) return fail_init(p.error());
         impl_->gbuffer_pso = *p;
+        auto lp = make_gbuffer_pso(impl_->gbuffer_legacy_fs, legacy_formats, "pbr_gbuffer_legacy_pso");
+        if (!lp) return fail_init(lp.error());
+        impl_->gbuffer_legacy_pso = *lp;
+    }
+    {
+        std::vector<rhi::ResourceBindingDesc> bindings = {
+            {.set = 0, .binding = 0, .kind = rhi::BindingKind::ConstantBuffer},
+            {.set = 0, .binding = 1, .kind = rhi::BindingKind::ConstantBuffer},
+            {.set = 0, .binding = 6, .kind = rhi::BindingKind::Sampler},
+            {.set = 0, .binding = 7, .kind = rhi::BindingKind::StorageBufferSrv},
+            {.set = 0, .binding = 13, .kind = rhi::BindingKind::Sampler},
+            {.set = 0, .binding = 14, .kind = rhi::BindingKind::Sampler},
+        };
+        for (u32 b : {2u, 3u, 4u, 5u, 8u, 9u, 10u, 11u, 12u}) {
+            bindings.push_back({.set = 0, .binding = b, .is_texture = true, .kind = rhi::BindingKind::TextureSrv});
+        }
+        auto p = device.create_graphics_pipeline({
+            .vertex_shader = impl_->transparent_vs,
+            .fragment_shader = impl_->transparent_fs,
+            .vertex_attributes = mesh_attributes,
+            .bindings = std::move(bindings),
+            .vertex_stride_bytes = sizeof(asset::Vertex),
+            .color_formats = {rhi::Format::RGBA16_FLOAT},
+            .depth_format = rhi::Format::Unknown, // depth tested in the shader against opaque depth
+            .depth_test = false,
+            .depth_write = false,
+            .cull_back = false,
+            .debug_name = "pbr_transparent_forward_pso",
+            .blend_enable = true,
+        });
+        if (!p) return fail_init(p.error());
+        impl_->transparent_pso = *p;
     }
     {
         auto cp = device.create_compute_pipeline({
@@ -299,6 +340,7 @@ Result<void> PbrPipeline::initialize(rhi::IRhiDevice& device, const PbrPipelineD
                 {.set = 0, .binding = 12, .kind = rhi::BindingKind::Sampler},
                 {.set = 0, .binding = 13, .kind = rhi::BindingKind::Sampler},
                 {.set = 0, .binding = 14, .kind = rhi::BindingKind::Sampler},
+                {.set = 0, .binding = 15, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
             },
             .color_formats = {rhi::Format::RGBA16_FLOAT},
             .depth_format = rhi::Format::Unknown,

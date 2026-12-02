@@ -232,6 +232,10 @@ Result<CachedGpuModel*> EngineRuntime::Impl::get_or_upload_model(const std::stri
                 part.material.roughness_factor = m.roughness_factor;
                 part.material.emissive_factor = m.emissive_factor;
                 part.material.alpha_cutoff = m.alpha_cutoff;
+                part.material.transparent = m.transparent;
+                part.material.transmission = m.transmission;
+                part.material.ior = m.ior;
+                part.material.absorption_distance = m.absorption_distance;
                 part.material.albedo_tex = tex(m.base_color_texture, true);
                 part.material.normal_tex = tex(m.normal_texture, false);
                 part.material.metallic_roughness_tex = tex(m.metallic_roughness_texture, false);

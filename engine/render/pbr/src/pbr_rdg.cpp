@@ -44,7 +44,7 @@ Result<void> PbrPipeline::register_with_rdg(RenderGraph& graph,
     state->draws.assign(draws.begin(), draws.end());
 
     const u32 shadow_res = impl_->desc.shadow_map_resolution;
-    const std::array<RdgResourceDesc, 8> resources = {
+    const std::array<RdgResourceDesc, 9> resources = {
         RdgResourceDesc{.name = "shadow_cascades",
                         .kind = RdgResourceKind::Texture2DArray,
                         .format = "D32_FLOAT",
@@ -70,6 +70,10 @@ Result<void> PbrPipeline::register_with_rdg(RenderGraph& graph,
         RdgResourceDesc{.name = "gbuffer_velocity",
                         .kind = RdgResourceKind::Texture2D,
                         .format = "RG16_FLOAT",
+                        .render_target = true},
+        RdgResourceDesc{.name = "gbuffer_emissive",
+                        .kind = RdgResourceKind::Texture2D,
+                        .format = "RGBA16_FLOAT",
                         .render_target = true},
         RdgResourceDesc{.name = "depth",
                         .kind = RdgResourceKind::Texture2D,
@@ -120,7 +124,8 @@ Result<void> PbrPipeline::register_with_rdg(RenderGraph& graph,
                         .type = RdgPassType::Graphics,
                         .shader = "shaders/pbr/gbuffer.slang",
                         .reads = {},
-                        .writes = {"gbuffer_albedo", "gbuffer_normal", "gbuffer_roughness_metallic", "gbuffer_velocity", "depth"}},
+                        .writes = {"gbuffer_albedo", "gbuffer_normal", "gbuffer_roughness_metallic", "gbuffer_velocity",
+                                   "gbuffer_emissive", "depth"}},
             [this, state](rhi::IRhiCommandList& cmd, const RdgExecutionContext& ctx) -> Result<void> {
                 if (!ctx.device) {
                     return make_error(ErrorCode::InvalidArgument, "RDG execution context has null device.");
@@ -136,6 +141,7 @@ Result<void> PbrPipeline::register_with_rdg(RenderGraph& graph,
                     .roughness_metallic = ctx.texture("gbuffer_roughness_metallic"),
                     .velocity = ctx.texture("gbuffer_velocity"),
                     .depth = ctx.texture("depth"),
+                    .emissive = ctx.texture("gbuffer_emissive"),
                 };
                 return render_gbuffer(*ctx.device, cmd, cam, state->draws, targets);
             });
@@ -171,7 +177,8 @@ Result<void> PbrPipeline::register_with_rdg(RenderGraph& graph,
             RdgPassDesc{.name = "deferred_lighting",
                         .type = RdgPassType::Graphics,
                         .shader = "shaders/pbr/deferred_lighting.slang",
-                        .reads = {"gbuffer_albedo", "gbuffer_normal", "gbuffer_roughness_metallic", "depth", "gtao", "shadow_cascades"},
+                        .reads = {"gbuffer_albedo", "gbuffer_normal", "gbuffer_roughness_metallic", "gbuffer_emissive", "depth",
+                                  "gtao", "shadow_cascades"},
                         .writes = {"hdr_lit"}},
             [this, state](rhi::IRhiCommandList& cmd, const RdgExecutionContext& ctx) -> Result<void> {
                 if (!ctx.device) {
@@ -189,9 +196,19 @@ Result<void> PbrPipeline::register_with_rdg(RenderGraph& graph,
                     .velocity = ctx.texture("gbuffer_velocity"),
                     .depth = ctx.texture("depth"),
                     .gtao = ctx.texture("gtao"),
+                    .emissive = ctx.texture("gbuffer_emissive"),
                 };
-                return render_deferred_lighting(
-                    *ctx.device, cmd, cam, state->lights, gbuffer, impl_->last_ibl, state->csm, ctx.texture("hdr_lit"));
+                const rhi::TextureHandle hdr_lit = ctx.texture("hdr_lit");
+                if (auto lit = render_deferred_lighting(
+                        *ctx.device, cmd, cam, state->lights, gbuffer, impl_->last_ibl, state->csm, hdr_lit);
+                    !lit) {
+                    return lit;
+                }
+                // Transparent forward runs inside this pass (it reads depth and rewrites hdr_lit,
+                // both already declared), so it lands right after the opaque lighting in every
+                // graph. No transparent draw = no copy, no draw.
+                return render_transparent(*ctx.device, cmd, cam, state->lights, state->draws, impl_->last_ibl,
+                                          gbuffer.depth, hdr_lit);
             });
         !r) {
         return std::unexpected(r.error());
