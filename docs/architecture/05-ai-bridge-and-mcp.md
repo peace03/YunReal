@@ -51,7 +51,7 @@ Every rendering milestone saves golden reference PNGs under `tests/visual_golden
 - **구현**: 전용 창 메시지 `WM_APP+0x11`(마우스 상태: wParam=버튼 비트, lParam=x|y<<16)과 `WM_APP+0x12`(키: wParam=VK, lParam=1/0)를 `SDL_SetWindowsMessageHook`에서 가로채 `IWindow::poll_injected_input()`으로 전달합니다. 에디터는 ImGui 입력 큐의 대기 중인 위치 이벤트를 주입 위치로 덮어써 실제 커서가 어느 프레임에도 보이지 않게 하고, 플레이어는 키를 스크립트의 `ctx.isKeyDown()`과 종료(Esc)에 연결합니다.
 - **범위·안전**: 기본은 꺼져 있고(플래그나 환경 변수가 있어야 함), 같은 PC의 로컬 프로세스만 창에 메시지를 보낼 수 있으며, 주입은 마우스 위치·버튼·키 입력에 한정됩니다. 마지막 마우스 메시지 후 1.5초가 지나면 제어권이 실제 입력으로 돌아갑니다.
 
-- **협조하지 않는 외부 앱**: `--bg-input` 같은 앱 협조가 불가능한 타사 앱(메모장·계산기·브라우저·Electron 등)은 CDP·UIA 패턴·`PostMessage`로 제어하며, 조사 결과·의사결정 표·프로토타입(`scripts/bg_external.ps1`) 사용법은 [`docs/research/background-input-external-apps.md`](../research/background-input-external-apps.md)를 참고합니다.
+- **협조하지 않는 외부 앱**: `--bg-input` 같은 앱 협조가 불가능한 타사 앱(메모장·계산기·브라우저·Electron 등)은 CDP·UIA 패턴·`PostMessage`로 제어하며, 조사 결과·의사결정 표·프로토타입(`scripts/bg_external.ps1`: `uia-snapshot`·`win-capture -Annotate`·`-CoordSpace` 포함) 사용법, 격리 입력(Sandbox·자식 세션·가상 데스크톱) 실측과 데스크톱 에이전트 오픈소스 비교는 [`docs/research/background-input-external-apps.md`](../research/background-input-external-apps.md)를 참고합니다.
 
 ### 6.1 텍스트·한글(IME)·글꼴 규약
 - **전송**: `bg_input.ps1 -Action type -Process yunreal_editor -Text "한글 abc 123"`. 문자열(UTF-16)을 유니코드 코드포인트로 분해(서로게이트 쌍은 하나로 합침)해 `WM_APP+0x14`(`kInjectedTextMessage`, wParam = UTF-32 코드포인트 하나)를 순서대로 보냅니다. 짝이 맞지 않는 서로게이트는 스크립트가 거부하고, 앱은 0·서로게이트·0x10FFFF 초과 값을 버립니다. 플랫폼은 `InjectedInput::text`(`std::u32string`)에 순서대로 쌓고, 에디터는 느린 프레임에도 연결해서 보존한 뒤 `io.AddInputCharacter`로 코드포인트마다 주입합니다.
