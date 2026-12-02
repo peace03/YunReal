@@ -19,8 +19,12 @@ struct FilterConstantsGpu {
     u32 height;
     u32 step_or_flags; // denoise: a-trous step; composite: flags
     u32 flags_or_pad;  // denoise: flags; composite: unused
+    u32 gbuffer_width; // full-res G-Buffer extent (denoise; width/height = signal extent)
+    u32 gbuffer_height;
+    u32 pad0;
+    u32 pad1;
 };
-static_assert(sizeof(FilterConstantsGpu) == 96);
+static_assert(sizeof(FilterConstantsGpu) == 112);
 
 Result<void> ensure_targets(RtGiPipeline::Impl& s, rhi::IRhiDevice& device, u32 w, u32 h) {
     if (s.scratch.is_valid() && s.denoise_width == w && s.denoise_height == h) {
@@ -83,6 +87,10 @@ FilterConstantsGpu base_constants(const PbrCameraData& camera) {
         .height = (std::max)(camera.height, 1u),
         .step_or_flags = 0,
         .flags_or_pad = 0,
+        .gbuffer_width = (std::max)(camera.width, 1u),
+        .gbuffer_height = (std::max)(camera.height, 1u),
+        .pad0 = 0,
+        .pad1 = 0,
     };
 }
 
@@ -115,6 +123,12 @@ Result<void> rt_denoise_signal(RtGiPipeline::Impl& s, rhi::IRhiDevice& device,
                                rhi::IRhiCommandList& cmd, const PbrCameraData& camera,
                                u32 signal, const RtDenoiseInputs& in, rhi::TextureHandle target) {
     FilterConstantsGpu c = base_constants(camera);
+    // History/scratch match the signal's extent (half-res when RtGiPipelineDesc::half_res_trace).
+    const UVec2 ext = device.texture_extent(target);
+    if (ext.x > 0u && ext.y > 0u) {
+        c.width = (std::min)(ext.x, c.gbuffer_width);
+        c.height = (std::min)(ext.y, c.gbuffer_height);
+    }
     if (auto r = ensure_targets(s, device, c.width, c.height); !r) {
         return r;
     }

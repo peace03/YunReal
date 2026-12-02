@@ -16,6 +16,7 @@ struct PlayerOptions {
     bool mcp_mode = false;
     bool enable_validation = true;
     bool enable_rt_gi = false; ///< hardware RT shadows/reflections/GI composited into the frame
+    bool rt_gi_half_res = false; ///< trace RT-GI at half resolution (implies enable_rt_gi)
     bool bg_input = false; ///< accept PostMessage-injected input (scripts/bg_input.ps1)
     std::string scene_path = "samples/03_vertical_slice/scenes/arena.yun.scene.json";
     std::string out_dir;

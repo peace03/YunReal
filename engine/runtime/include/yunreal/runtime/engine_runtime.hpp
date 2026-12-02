@@ -46,6 +46,8 @@ struct RuntimeConfig {
     bool enable_scripts = true;
     bool enable_meshlets = false;
     bool enable_rt_gi = false;
+    /// Trace RT-GI at half resolution and bilaterally upsample it in the composite.
+    bool rt_gi_half_res = false;
     bool enable_particles = true;
     bool enable_hot_reload = true;
     u32 width = 640;
