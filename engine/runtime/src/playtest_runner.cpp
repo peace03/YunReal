@@ -13,6 +13,7 @@
 #include <fstream>
 #include <glaze/glaze.hpp>
 #include <iterator>
+#include <mutex>
 #include <spdlog/sinks/callback_sink.h>
 #include <spdlog/spdlog.h>
 
@@ -30,27 +31,60 @@ f32 distance3(const std::array<f32, 3>& a, const std::array<f32, 3>& b) {
     return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
-/// Attaches a capture sink to the shared logger for the lifetime of the guard, so script
-/// `ctx.log` / `console.log` lines (routed through yr::log_info) land in `lines`.
-// ponytail: mutates the shared logger's sink list unsynchronised; fine while playtests run on
-// the thread that owns the runtime, switch to a dist_sink if logging goes multi-threaded.
+/// Captures script `ctx.log` / `console.log` lines (routed through yr::log_info) while a
+/// playtest runs. One sink is added to the shared logger on first use and never removed, so the
+/// logger's sink list is never mutated concurrently with logging; runs only bind/unbind an
+/// internal buffer under `mutex`. Lines logged from any thread during a run are captured.
 class LogCapture {
 public:
-    explicit LogCapture(std::vector<std::string>& lines)
-        : logger_(get_logger()),
-          sink_(std::make_shared<spdlog::sinks::callback_sink_mt>(
-              [&lines](const spdlog::details::log_msg& msg) {
-                  lines.emplace_back(msg.payload.data(), msg.payload.size());
-              })) {
-        logger_->sinks().push_back(sink_);
+    LogCapture() {
+        static std::once_flag once;
+        std::call_once(once, [] {
+            get_logger()->sinks().push_back(std::make_shared<spdlog::sinks::callback_sink_st>(
+                [](const spdlog::details::log_msg& msg) {
+                    const std::scoped_lock lock(mutex());
+                    if (active() != nullptr) {
+                        active()->emplace_back(msg.payload.data(), msg.payload.size());
+                    }
+                }));
+        });
+        const std::scoped_lock lock(mutex());
+        if (active() == nullptr) {
+            active() = &buffer_;
+            bound_ = true;
+        }
     }
-    ~LogCapture() { std::erase(logger_->sinks(), sink_); }
+    ~LogCapture() {
+        const std::scoped_lock lock(mutex());
+        if (bound_) {
+            active() = nullptr;
+        }
+    }
     LogCapture(const LogCapture&) = delete;
     LogCapture& operator=(const LogCapture&) = delete;
 
+    /// False when another playtest already owns the capture.
+    [[nodiscard]] bool bound() const noexcept { return bound_; }
+
+    /// Moves lines captured since the last drain to the end of `out`.
+    void drain(std::vector<std::string>& out) {
+        const std::scoped_lock lock(mutex());
+        std::ranges::move(buffer_, std::back_inserter(out));
+        buffer_.clear();
+    }
+
 private:
-    std::shared_ptr<spdlog::logger> logger_;
-    std::shared_ptr<spdlog::sinks::sink> sink_;
+    static std::mutex& mutex() {
+        static std::mutex m;
+        return m;
+    }
+    static std::vector<std::string>*& active() {
+        static std::vector<std::string>* target = nullptr;
+        return target;
+    }
+
+    std::vector<std::string> buffer_;
+    bool bound_ = false;
 };
 
 } // namespace
@@ -85,6 +119,13 @@ Result<PlaytestReport> run_headless_playtest(EngineRuntime& runtime,
                                              const PlaytestConfig& config) {
     if (config.max_steps == 0u || config.max_steps > kMaxPlaytestSteps) {
         return make_error(ErrorCode::InvalidArgument, "max_steps must be in [1, 10000].");
+    }
+    if (!(std::isfinite(config.fixed_dt) && config.fixed_dt > 0.0f)) {
+        return make_error(ErrorCode::InvalidArgument, "fixed_dt must be a finite positive number.");
+    }
+    if (!(std::isfinite(config.stuck_min_distance) && config.stuck_min_distance >= 0.0f)) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "stuck_min_distance must be a finite non-negative number.");
     }
     const flecs::entity tracked = runtime.world().raw().lookup(config.tracked_entity_id.c_str());
     if (config.tracked_entity_id.empty() || !tracked.is_valid() ||
@@ -122,7 +163,11 @@ Result<PlaytestReport> run_headless_playtest(EngineRuntime& runtime,
 #endif
         }
     } key_release{runtime};
-    LogCapture capture(logs);
+    LogCapture capture;
+    if (!capture.bound()) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "Another headless playtest is already running in this process.");
+    }
 
     for (u32 s = 0; s < config.max_steps; ++s) {
         bool keys_changed = false;
@@ -165,6 +210,7 @@ Result<PlaytestReport> run_headless_playtest(EngineRuntime& runtime,
             }
         }
 
+        capture.drain(logs);
         if (!config.goal_log_substring.empty()) {
             for (; scanned_logs < logs.size(); ++scanned_logs) {
                 if (logs[scanned_logs].contains(config.goal_log_substring)) {

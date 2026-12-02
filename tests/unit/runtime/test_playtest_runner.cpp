@@ -7,6 +7,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <string>
 
 namespace {
@@ -145,4 +146,37 @@ export function onUpdate(ctx: any, dt: number): void {
     CHECK(report->completed_steps == 25u);
     REQUIRE_FALSE(report->recent_logs.empty());
     CHECK(report->recent_logs.back().contains("ARENA CLEARED"));
+}
+
+TEST_CASE("Playtest: invalid fixed_dt / stuck_min_distance are rejected", "[runtime][playtest]") {
+    yr::runtime::EngineRuntime rt;
+    REQUIRE(rt.initialize({.headless = true,
+                           .enable_rhi = false,
+                           .enable_audio = false,
+                           .enable_hot_reload = false})
+                .has_value());
+    REQUIRE(rt.load_scene_file(find_arena_scene()).has_value());
+
+    const yr::f32 nan = std::numeric_limits<yr::f32>::quiet_NaN();
+    const yr::f32 inf = std::numeric_limits<yr::f32>::infinity();
+    for (const yr::f32 dt : {0.0f, -1.0f / 60.0f, nan, inf}) {
+        auto cfg = make_config("hero_drone");
+        cfg.fixed_dt = dt;
+        const auto res = yr::runtime::run_headless_playtest(rt, cfg);
+        REQUIRE_FALSE(res.has_value());
+        CHECK(res.error().code == yr::ErrorCode::InvalidArgument);
+    }
+    for (const yr::f32 d : {-0.01f, nan, inf}) {
+        auto cfg = make_config("hero_drone");
+        cfg.stuck_min_distance = d;
+        const auto res = yr::runtime::run_headless_playtest(rt, cfg);
+        REQUIRE_FALSE(res.has_value());
+        CHECK(res.error().code == yr::ErrorCode::InvalidArgument);
+    }
+
+    // Log capture rebinds cleanly across consecutive runs on the same logger.
+    auto cfg = make_config("hero_drone");
+    cfg.max_steps = 5;
+    CHECK(yr::runtime::run_headless_playtest(rt, cfg).has_value());
+    CHECK(yr::runtime::run_headless_playtest(rt, cfg).has_value());
 }
