@@ -476,3 +476,90 @@ TEST_CASE("Editor: Korean font loading falls back cleanly when the file is missi
     CHECK(ImGui::GetIO().Fonts->Fonts.Size == 0); // caller then adds the default font
     ImGui::DestroyContext(ctx);
 }
+
+TEST_CASE("Editor: injected wheel, modifiers and drag samples reach ImGui (slow-frame safe)",
+          "[editor][input][gpu]") {
+    yr::editor::EditorApp editor;
+    yr::editor::EditorConfig cfg{};
+    cfg.headless = true;
+    cfg.width = 1280;
+    cfg.height = 720;
+    cfg.initial_scene = find_arena_scene_path();
+    auto init = editor.initialize(cfg);
+    if (!init) {
+        SKIP("Headless Vulkan editor unavailable: " << init.error().message);
+    }
+    editor.select_entity("hero_drone");
+    for (int i = 0; i < 3; ++i) REQUIRE(editor.tick_and_render_frame().has_value());
+
+    auto send = [&](std::vector<yr::platform::InjectedMouseSample> samples,
+                    std::vector<yr::platform::InjectedKey> keys = {}) {
+        yr::platform::InjectedInput in;
+        in.mouse_active = true;
+        in.mouse_samples = std::move(samples);
+        in.keys = std::move(keys);
+        editor.set_injected_input(std::move(in));
+    };
+    auto tick = [&](int n) {
+        for (int i = 0; i < n; ++i) REQUIRE(editor.tick_and_render_frame().has_value());
+    };
+
+    // (a) wheel: lands in io.MouseWheel on the frame its sample is replayed.
+    send({{100.0f, 100.0f, 0u, 2.0f, 0.0f}});
+    // EndFrame clears io.MouseWheel, so sample it right after NewFrame with a context hook.
+    static float wheel_sum;
+    wheel_sum = 0.0f;
+    ImGuiContextHook hook{};
+    hook.Type = ImGuiContextHookType_NewFramePost;
+    hook.Callback = [](ImGuiContext* ctx, ImGuiContextHook*) { wheel_sum += ctx->IO.MouseWheel; };
+    const ImGuiID hook_id = ImGui::AddContextHook(ImGui::GetCurrentContext(), &hook);
+    for (int i = 0; i < 4; ++i) { // ImGui may trickle the wheel one frame after the position
+        tick(1);
+    }
+    ImGui::RemoveContextHook(ImGui::GetCurrentContext(), hook_id);
+    CHECK(wheel_sum == Catch::Approx(2.0f)); // exactly once, not re-applied
+
+    // (b) Ctrl modifier reaches io.KeyCtrl; Shift too; released again afterwards.
+    send({}, {{.vk = 0x11, .down = true}, {.vk = 0x10, .down = true}});
+    tick(2);
+    CHECK(ImGui::GetIO().KeyCtrl);
+    CHECK(ImGui::GetIO().KeyShift);
+    send({}, {{.vk = 0x11, .down = false}, {.vk = 0x10, .down = false}});
+    tick(2);
+    CHECK_FALSE(ImGui::GetIO().KeyCtrl);
+
+    // (c)+(d) drag: find a drag widget in the inspector by hovering, then press, move in steps and
+    // release. ALL samples are delivered in one poll (a slow frame) and must still drag the value.
+    ImGuiWindow* insp = ImGui::FindWindowByName("Component Inspector");
+    REQUIRE(insp != nullptr);
+    const flecs::entity hero = editor.runtime().world().raw().lookup("hero_drone");
+    REQUIRE(hero.is_valid());
+    const auto before = hero.get<yr::ecs::Transform>().position;
+    bool saw_dragging = false;
+    // The first item below the "Transform" header is Position.x (a DragFloat). Hover-scan for it.
+    const ImGuiID header_id = insp->GetID("Transform");
+    const float x = insp->Pos.x + insp->Size.x * 0.17f;
+    for (float y = insp->Pos.y + 30.0f; y < insp->Pos.y + 200.0f; y += 3.0f) {
+        send({{x, y, 0u}});
+        tick(2);
+        const ImGuiID hovered = ImGui::GetCurrentContext()->HoveredId;
+        if (hovered == 0 || hovered == header_id) continue;
+        // All samples in ONE poll (a slow frame): press, 10 steps of 4 px, release.
+        std::vector<yr::platform::InjectedMouseSample> seq{{x, y, 0u}, {x, y, 1u}};
+        for (int i = 1; i <= 10; ++i) seq.push_back({x + 4.0f * static_cast<float>(i), y, 1u});
+        seq.push_back({x + 40.0f, y, 0u});
+        send(std::move(seq));
+        for (int f = 0; f < 20; ++f) {
+            tick(1);
+            saw_dragging = saw_dragging || ImGui::IsMouseDragging(0);
+        }
+        break;
+    }
+    // A committed edit rebuilds the entity: look it up again instead of using the old handle.
+    const auto after =
+        editor.runtime().world().raw().lookup("hero_drone").get<yr::ecs::Transform>().position;
+    CHECK(saw_dragging);
+    // 40 px at 0.05 units/px: every step must count, not just the first one.
+    CHECK(after[0] - before[0] == Catch::Approx(2.0f).margin(0.15f));
+    editor.shutdown();
+}

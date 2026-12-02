@@ -338,12 +338,19 @@ void draw_component_inspector_panel(EditorApp& app) {
     }
     ImGui::Separator();
 
-    draw_transform_section(app, eid, entity);
-    draw_lighting_sections(app, eid, entity);
-    draw_environment_sections(app, eid, entity);
-    draw_physics_sections(app, eid, entity);
-    draw_vfx_audio_anim_sections(app, eid, entity);
-    draw_additional_sections(app, eid, entity);
+    // A committed edit (scene.patch) rebuilds the entity, so the handle is stale afterwards:
+    // look it up again between sections instead of reading components through a dead handle.
+    using Section = void (*)(EditorApp&, std::string_view, flecs::entity);
+    const Section sections[] = {draw_transform_section,        draw_lighting_sections,
+                                draw_environment_sections,     draw_physics_sections,
+                                draw_vfx_audio_anim_sections,  draw_additional_sections};
+    for (const Section section : sections) {
+        section(app, eid, entity);
+        entity = find_entity_by_id(app.runtime().world(), eid);
+        if (!entity.is_valid()) {
+            break;
+        }
+    }
 
     ImGui::End();
 }

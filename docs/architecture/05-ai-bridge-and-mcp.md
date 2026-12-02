@@ -71,3 +71,29 @@ Every rendering milestone saves golden reference PNGs under `tests/visual_golden
   - 글꼴 라이선스: Pretendard(OFL 1.1, 단독 판매만 금지, 예약 글꼴명 'Pretendard') https://github.com/orioncactus/pretendard ; D2Coding 1.4.0(OFL 1.1, 완성형 11,172자 포함, 고정폭) https://github.com/naver/d2-coding-font ; Noto Sans KR(OFL, 가변 TTF `NotoSansKR[wght].ttf`) https://github.com/google/fonts/tree/main/ofl/notosanskr ; OFL 본문 https://opensource.org/license/ofl/ . 파일 크기는 페이지에서 확인하지 못했습니다(한글 전체 글리프 TTF는 보통 수 MB~10MB대로 알려져 있으나 실측 아님). 맑은 고딕은 Microsoft 글꼴이라 OFL이 아니며 저장소 재배포는 부적절하므로 시스템 설치본을 읽기만 합니다.
   - **설계 영향**: 조사 결과 확정 텍스트 모델·malgun 폴백 설계를 바꿀 필요가 없었습니다(SDL 기본 IME UI 사용, ImGui는 확정 글자만 수신이 정상 경로).
 - **실측 검증(2026-12)**: 한글 이름 임시 씬(`%TEMP%`, 저장소에 없음)을 `--scene`으로 연 에디터에 `-Action type -Text "드론"`을 주입하자 계층 창 목록이 17개에서 `hero_drone (히어로 드론)` 1개로 줄었습니다. 커서·전경 창을 100ms 간격으로 폴링한 결과 주입 구간(2초) 동안 값이 불변이었고, 변화는 모두 주입 전후의 사람 손 움직임(연속 궤적)이었습니다.
+
+### 6.2 드래그·휠·수정키 (추가 규약)
+| 메시지 | id | wParam | lParam |
+|---|---|---|---|
+| 마우스 상태 | `WM_APP+0x11` | 버튼 비트(1 왼쪽, 2 오른쪽, **4 가운데**) | `x \| y<<16` (클라이언트 좌표, i16) |
+| 키 | `WM_APP+0x12` | VK 코드 | 1 누름 / 0 뗌 |
+| 휠 | `WM_APP+0x13` | 델타 `i16`, **노치×120**(`WHEEL_DELTA`), +120 = 위/앞 | bit0 = 1이면 가로 휠 |
+
+`WM_APP+0x14` 이후는 텍스트 입력 전용으로 예약되어 있습니다.
+- **좌표계**: 창 클라이언트 영역 픽셀(제목 표시줄·테두리 제외, `bg_input.ps1 -Action info`로 확인). 휠은 마지막 마우스 메시지의 위치에서 일어납니다(먼저 이동 메시지가 있어야 호버된 패널이 스크롤됨).
+- **순서 보존**: 플랫폼 `InjectedInputBuffer`가 마우스·휠 메시지를 도착 순서대로 `InjectedMouseSample`(위치·버튼·`wheel_x/y` 노치)로 쌓고, 에디터는 프레임당 샘플 하나씩 재생합니다. 느린 프레임에서도 "누름 → 이동들 → 뗌"이 합쳐지지 않으므로 ImGui 드래그(`IsMouseDragging`, `DragFloat`, ImGuizmo)가 성립합니다. 휠은 한 번만 적용됩니다.
+- **수정키**: 별도 메시지 없이 키 메시지의 VK_SHIFT(0x10)/VK_CONTROL(0x11)/VK_MENU(0x12)(좌우 0xA0~0xA5 포함)로 보냅니다. 플랫폼은 현재 상태를 `InjectedInput::modifiers`(`kInjectedMod*`)로 노출하고, 에디터는 `ImGuiMod_*`와 Left/Right 키 이벤트를 함께 주입합니다(`io.KeyCtrl` 등은 `ImGuiMod_*`에서 유도됨). Ctrl/Alt가 눌려 있으면 영문·숫자 키를 문자 입력으로 보내지 않아 `Ctrl+A/C/V`가 단축키로 동작하고, Shift는 영문을 대문자로 입력합니다. Home/End/PageUp/PageDown/Insert/Delete/F1~F12도 매핑됩니다.
+- **스크립트**: `bg_input.ps1`
+  - 드래그: `-Action drag -X 1052 -Y 178 -ToX 1112 -ToY 178 -Steps 12 -StepMs 60` (시작점 호버 → 누름 → 보간 경로 `-Steps`개 → 뗌, `-Button left|right|middle`)
+  - 휠: `-Action scroll -X 1092 -Y 369 -Notches -4` (음수 = 아래, `-Horizontal`로 가로)
+  - 더블클릭: `-Action doubleclick -X 100 -Y 300`
+  - 수정키: `click/doubleclick/drag/scroll/key/keys`에 `-Modifiers ctrl,shift,alt`, 또는 `-Action keys -Keys ctrl,a` (수정키는 먼저 눌리고 나중에 떼짐)
+- **조사 근거(2026-12 조회)**:
+  - ImGui 1.91.9 `imgui.cpp`(cpm-cache 소스 실측): `UpdateInputEvents`는 위치·버튼·휠 이벤트를 큐에서 한 프레임에 하나의 동작씩 트리클하고, `EndFrame`에서 `io.MouseWheel`을 0으로 지웁니다. `io.KeyCtrl`는 `IsKeyDown(ImGuiMod_Ctrl)`에서 유도되므로 `ImGuiMod_*` 이벤트가 필요합니다.
+  - Dear ImGui FAQ v1.91.9 (활성 위젯 추적은 ID 스택 해시 기반, 같은 레이블은 `##`·`###`·`PushID`로 구분): https://github.com/ocornut/imgui/blob/v1.91.9/docs/FAQ.md (FAQ는 ID가 프레임 사이에 바뀔 때의 동작을 명시하지 않음).
+  - Dear ImGui Test Engine `imgui_te_context.cpp`(main 브랜치, 파일 앞 약 47%만 원문으로 읽힘; 아래는 모델 요약이라 **원문 미확인**): `MouseMoveToPos`/`MouseDown`/`MouseWheel`은 `io.Add*Event`가 아니라 엔진 입력 상태(`Inputs->MousePosValue`, `MouseButtonsValue`, `MouseWheel`)를 쓰고 단계마다 `Yield()`로 프레임을 넘기며 이동은 베지어 보간 — 우리 설계("샘플 하나 = 프레임 하나", `-Steps` 보간)와 같은 모델입니다. https://raw.githubusercontent.com/ocornut/imgui_test_engine/main/imgui_test_engine/imgui_te_context.cpp . 위키 `Test-Engine-Reference-Functions` 페이지는 편집 화면만 반환되어 열람 실패.
+  - Playwright `Mouse` API: `mouse.move(x, y, {steps})`는 현재 위치에서 목적지까지 `steps`개의 보간 mousemove를 보내고(기본 1), `down`/`up`/`wheel(deltaX, deltaY)`는 각각 별도 이벤트(`wheel`은 스크롤 완료를 기다리지 않음, v1.15~): https://playwright.dev/docs/api/class-mouse
+  - SDL3: `SDL_SetWindowsMessageHook`은 TranslateMessage 이전에 모든 Windows 메시지에 콜백을 호출하고 false를 돌려주면 처리를 중단(SDL 3.2.0+, 메인 스레드): https://wiki.libsdl.org/SDL3/SDL_SetWindowsMessageHook ; 휠 이벤트는 `SDL_EVENT_MOUSE_WHEEL`/`SDL_MouseWheelEvent`: https://wiki.libsdl.org/SDL3/SDL_EventType
+  - `WM_MOUSEWHEEL`: 델타는 `WHEEL_DELTA`(120)의 배수, 양수 = 사용자 반대(앞) 방향, `GET_WHEEL_DELTA_WPARAM`: https://learn.microsoft.com/en-us/windows/win32/inputdev/wm-mousewheel (2025-07). 우리 `WM_APP+0x13`은 같은 단위를 따릅니다.
+- **드래그 유실 원인과 수정(실측)**: 빠른 드래그가 일부만 반영되던 원인은 에디터의 `scene.patch` 재구성이 아니라 **플랫폼의 활동 판정 버그**였습니다. `mouse_active = now - ticks < 1500`에서 `ticks = GetTicks()|1`이 짝수 ms에 `now`보다 1 커지면 unsigned 언더플로로 "활동 종료"가 되어, 에디터가 드래그 도중 버튼을 뗌→다음 프레임 다시 누름(`MouseClicked`)으로 처리했습니다(프레임별 로그로 `clk=1`과 `ActiveId` 0 복귀를 확인). 같은 프레임 내 `ImGui` 활성 ID는 레이블 기반 ID 스택이라 `scene.patch`의 엔티티 재생성에 영향을 받지 않습니다. 수정 후 인스펙터 Position X를 `-Steps 20`으로 +200px(0.05/px) 드래그하면 정확히 10.000이 되고(live-sync 20회), 헤드리스 테스트가 40px → 2.0±0.15를 검증합니다. 부수적으로 편집 직후 죽은 엔티티 핸들 접근(abort)도 고쳤습니다.
+- **한계**: (1) 키 메시지와 마우스 샘플은 별도 목록이라, 마우스 샘플이 밀려 있을 때 수정키를 먼저 떼면 뒤늦게 재생되는 클릭이 수정키 없이 보일 수 있습니다(스크립트가 수정키를 충분히 오래 유지). (2) 값이 바뀔 때마다 `scene.patch`가 월드를 다시 만들어 프레임당 약 20ms가 추가됩니다(드래그 정확도에는 영향 없음, 미최적화). (3) 계층 패널은 다중 선택이 없어 수정키+클릭은 다른 위젯으로 검증: Ctrl+클릭으로 `DragFloat`가 텍스트 입력으로 바뀜, 검색창에서 Shift+←×4 텍스트 범위 선택 후 치환 확인. (4) 플레이어는 수정키/휠을 스크립트에 노출하지 않습니다.

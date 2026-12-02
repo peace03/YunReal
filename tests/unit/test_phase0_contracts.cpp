@@ -176,6 +176,46 @@ TEST_CASE("Injected input: virtual keys map to the names scripts and the player 
     CHECK(yr::platform::kInjectedMouseMessage == 0x8011u);
     CHECK(yr::platform::kInjectedKeyMessage == 0x8012u);
 
+    CHECK(yr::platform::kInjectedWheelMessage == 0x8013u);
+
+    // Message buffer: order is preserved, wheel becomes a sample at the last mouse position and
+    // modifier state follows the key messages.
+    {
+        using namespace yr::platform;
+        InjectedInputBuffer buf;
+        CHECK_FALSE(buf.push_message(0x0200u, 0, 0, 1000)); // WM_MOUSEMOVE is not ours
+        CHECK(buf.push_message(kInjectedKeyMessage, 0x11, 1, 1000)); // Ctrl down
+        CHECK(buf.push_message(kInjectedMouseMessage, 1, 30 | (40 << 16), 1001));
+        CHECK(buf.push_message(kInjectedWheelMessage, static_cast<yr::u64>(-240 & 0xFFFF), 0, 1002));
+        CHECK(buf.push_message(kInjectedWheelMessage, 120, 1, 1003)); // horizontal
+        CHECK(buf.push_message(kInjectedMouseMessage, 0, 31 | (40 << 16), 1004));
+        CHECK(buf.push_message(kInjectedKeyMessage, 0x41, 1, 1004));
+        InjectedInput out;
+        buf.poll(out, 1100);
+        REQUIRE(out.mouse_samples.size() == 4);
+        CHECK(out.mouse_samples[0].x == 30.0f);
+        CHECK(out.mouse_samples[1].wheel_y == -2.0f); // two notches towards the user
+        CHECK(out.mouse_samples[1].y == 40.0f);
+        CHECK(out.mouse_samples[1].buttons == 1u);    // button state carried through the wheel
+        CHECK(out.mouse_samples[2].wheel_x == 1.0f);
+        CHECK(out.mouse_samples[3].x == 31.0f);
+        CHECK(out.mouse_samples[3].wheel_y == 0.0f);
+        REQUIRE(out.keys.size() == 2);
+        CHECK(out.keys[0].vk == 0x11);
+        CHECK(out.modifiers == kInjectedModCtrl);
+        CHECK(out.mouse_active);
+        // Regression: a message stamped on an even millisecond and polled in the same millisecond
+        // must still count as an active gesture (an unsigned wrap released held buttons mid-drag).
+        buf.push_message(kInjectedMouseMessage, 1, 5 | (5 << 16), 5000);
+        buf.poll(out, 5000);
+        CHECK(out.mouse_active);
+        buf.push_message(kInjectedKeyMessage, 0x11, 0, 1200);
+        buf.poll(out, 9000);
+        CHECK(out.modifiers == 0u);
+        CHECK_FALSE(out.mouse_active);
+        CHECK(out.mouse_samples.empty());
+    }
+
     // Headless windows never produce injected input.
     auto headless = yr::platform::create_window({.headless = true});
     REQUIRE(headless.has_value());
