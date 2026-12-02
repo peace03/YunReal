@@ -55,6 +55,44 @@ std::string injected_key_name(i32 vk) {
     }
 }
 
+bool InjectedInputBuffer::push_message(u32 message, u64 wparam, i64 lparam, u64 now_ms) {
+    if (message == kInjectedMouseMessage) {
+        last_.x = static_cast<f32>(static_cast<i16>(lparam & 0xFFFF));
+        last_.y = static_cast<f32>(static_cast<i16>((lparam >> 16) & 0xFFFF));
+        last_.buttons = static_cast<u32>(wparam);
+        last_.wheel_x = last_.wheel_y = 0.0f;
+        mouse_.push_back(last_);
+    } else if (message == kInjectedWheelMessage) {
+        InjectedMouseSample s = last_;
+        const f32 notches = static_cast<f32>(static_cast<i16>(wparam & 0xFFFF)) / 120.0f;
+        (lparam & 1 ? s.wheel_x : s.wheel_y) = notches;
+        mouse_.push_back(s);
+    } else if (message == kInjectedKeyMessage) {
+        const i32 vk = static_cast<i32>(wparam);
+        const bool down = lparam != 0;
+        u32 bit = 0;
+        if (vk == 0x10 || vk == 0xA0 || vk == 0xA1) bit = kInjectedModShift;
+        if (vk == 0x11 || vk == 0xA2 || vk == 0xA3) bit = kInjectedModCtrl;
+        if (vk == 0x12 || vk == 0xA4 || vk == 0xA5) bit = kInjectedModAlt;
+        modifiers_ = down ? (modifiers_ | bit) : (modifiers_ & ~bit);
+        keys_.push_back(InjectedKey{.vk = vk, .down = down});
+        return true;
+    } else {
+        return false;
+    }
+    mouse_ticks_ = now_ms | 1u; // never 0 = "no message yet"
+    return true;
+}
+
+void InjectedInputBuffer::poll(InjectedInput& out, u64 now_ms) {
+    out.keys = std::move(keys_);
+    keys_.clear();
+    out.mouse_samples = std::move(mouse_);
+    mouse_.clear();
+    out.mouse_active = mouse_ticks_ != 0 && now_ms - mouse_ticks_ < 1500u;
+    out.modifiers = modifiers_;
+}
+
 namespace {
 
 class HeadlessWindow final : public IWindow {
@@ -247,12 +285,7 @@ public:
     }
 
     void poll_injected_input(InjectedInput& out) override {
-        out.keys = std::move(injected_keys_);
-        injected_keys_.clear();
-        out.mouse_samples = std::move(injected_mouse_);
-        injected_mouse_.clear();
-        out.mouse_active =
-            injected_mouse_ticks_ != 0 && SDL_GetTicks() - injected_mouse_ticks_ < 1500u;
+        injected_.poll(out, SDL_GetTicks());
     }
 
     [[nodiscard]] void* native_handle() const noexcept override {
@@ -266,20 +299,9 @@ public:
         SDL_SetWindowsMessageHook(
             [](void* userdata, MSG* msg) -> bool {
                 auto* self = static_cast<Sdl3Window*>(userdata);
-                if (msg->message != kInjectedMouseMessage && msg->message != kInjectedKeyMessage) {
-                    return true; // not ours: let SDL process it
-                }
-                if (msg->message == kInjectedMouseMessage) {
-                    self->injected_mouse_.push_back(InjectedMouseSample{
-                        .x = static_cast<f32>(static_cast<i16>(msg->lParam & 0xFFFF)),
-                        .y = static_cast<f32>(static_cast<i16>((msg->lParam >> 16) & 0xFFFF)),
-                        .buttons = static_cast<u32>(msg->wParam)});
-                    self->injected_mouse_ticks_ = SDL_GetTicks() | 1u; // never 0 = "no message yet"
-                } else {
-                    self->injected_keys_.push_back(
-                        InjectedKey{.vk = static_cast<i32>(msg->wParam), .down = msg->lParam != 0});
-                }
-                return false;
+                // Not ours: let SDL process it. Ours: consumed, SDL never sees it.
+                return !self->injected_.push_message(static_cast<u32>(msg->message), msg->wParam,
+                                                     static_cast<i64>(msg->lParam), SDL_GetTicks());
             },
             this);
 #endif
@@ -320,9 +342,7 @@ private:
     SDL_Window* window_ = nullptr;
     WindowDesc desc_;
     bool should_close_ = false;
-    std::vector<InjectedKey> injected_keys_;
-    std::vector<InjectedMouseSample> injected_mouse_;
-    u64 injected_mouse_ticks_ = 0;
+    InjectedInputBuffer injected_;
 };
 
 } // namespace

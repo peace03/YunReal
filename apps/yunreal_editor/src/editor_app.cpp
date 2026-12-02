@@ -263,7 +263,20 @@ namespace {
     case 0x09: return ImGuiKey_Tab;
     case 0x08: return ImGuiKey_Backspace;
     case 0x2E: return ImGuiKey_Delete;
-    default: return ImGuiKey_None;
+    case 0x2D: return ImGuiKey_Insert;
+    case 0x24: return ImGuiKey_Home;
+    case 0x23: return ImGuiKey_End;
+    case 0x21: return ImGuiKey_PageUp;
+    case 0x22: return ImGuiKey_PageDown;
+    case 0x10: case 0xA0: return ImGuiKey_LeftShift;
+    case 0xA1: return ImGuiKey_RightShift;
+    case 0x11: case 0xA2: return ImGuiKey_LeftCtrl;
+    case 0xA3: return ImGuiKey_RightCtrl;
+    case 0x12: case 0xA4: return ImGuiKey_LeftAlt;
+    case 0xA5: return ImGuiKey_RightAlt;
+    default:
+        if (vk >= 0x70 && vk <= 0x7B) return static_cast<ImGuiKey>(ImGuiKey_F1 + (vk - 0x70));
+        return ImGuiKey_None;
     }
 }
 
@@ -288,7 +301,7 @@ void EditorApp::apply_injected_input() {
             }
         }
         io.AddMousePosEvent(injected_mouse_current_.x, injected_mouse_current_.y);
-        for (int b = 0; b < 2; ++b) {
+        for (int b = 0; b < 3; ++b) { // left, right, middle
             const bool now_down = (injected_mouse_current_.buttons >> b) & 1u;
             const bool was_down = (injected_prev_buttons_ >> b) & 1u;
             if (now_down != was_down) {
@@ -296,9 +309,14 @@ void EditorApp::apply_injected_input() {
             }
         }
         injected_prev_buttons_ = injected_mouse_current_.buttons;
+        // Wheel samples replay in order with the position/button samples, one per frame.
+        if (injected_mouse_current_.wheel_x != 0.0f || injected_mouse_current_.wheel_y != 0.0f) {
+            io.AddMouseWheelEvent(injected_mouse_current_.wheel_x, injected_mouse_current_.wheel_y);
+        }
+        injected_mouse_current_.wheel_x = injected_mouse_current_.wheel_y = 0.0f; // once only
     } else if (injected_prev_active_) {
         // Gesture ended: release anything still held so ImGui is never left mid-drag.
-        for (int b = 0; b < 2; ++b) {
+        for (int b = 0; b < 3; ++b) {
             if ((injected_prev_buttons_ >> b) & 1u) io.AddMouseButtonEvent(b, false);
         }
         injected_prev_buttons_ = 0;
@@ -306,15 +324,28 @@ void EditorApp::apply_injected_input() {
     injected_prev_active_ = mouse_driven;
 
     for (const auto& key : injected_.keys) {
+        // Running modifier state in event order (a Ctrl tap inside one poll still counts).
+        u32 mod_bit = 0;
+        if (key.vk == 0x10 || key.vk == 0xA0 || key.vk == 0xA1) mod_bit = platform::kInjectedModShift;
+        if (key.vk == 0x11 || key.vk == 0xA2 || key.vk == 0xA3) mod_bit = platform::kInjectedModCtrl;
+        if (key.vk == 0x12 || key.vk == 0xA4 || key.vk == 0xA5) mod_bit = platform::kInjectedModAlt;
+        if (key.down) injected_applied_mods_ |= mod_bit; else injected_applied_mods_ &= ~mod_bit;
+        // io.KeyCtrl etc. derive from the ImGuiMod_* pseudo keys (the SDL backend sends both).
+        if (mod_bit == platform::kInjectedModShift) io.AddKeyEvent(ImGuiMod_Shift, (injected_applied_mods_ & mod_bit) != 0);
+        if (mod_bit == platform::kInjectedModCtrl) io.AddKeyEvent(ImGuiMod_Ctrl, (injected_applied_mods_ & mod_bit) != 0);
+        if (mod_bit == platform::kInjectedModAlt) io.AddKeyEvent(ImGuiMod_Alt, (injected_applied_mods_ & mod_bit) != 0);
         if (const ImGuiKey ik = imgui_key_from_vk(key.vk); ik != ImGuiKey_None) {
             io.AddKeyEvent(ik, key.down);
         }
-        // Printable keys also produce text so injected typing works in input fields.
+        // Printable keys also produce text so injected typing works in input fields. Not with
+        // Ctrl/Alt held: that is a shortcut (Ctrl+A), not typing.
         const bool printable = (key.vk >= 'A' && key.vk <= 'Z') || (key.vk >= '0' && key.vk <= '9') ||
                                key.vk == 0x20;
-        if (key.down && printable) {
-            const yr::u32 ch = (key.vk >= 'A' && key.vk <= 'Z') ? static_cast<yr::u32>(key.vk - 'A' + 'a')
-                                                                 : static_cast<yr::u32>(key.vk);
+        if (key.down && printable && (injected_applied_mods_ & (platform::kInjectedModCtrl | platform::kInjectedModAlt)) == 0) {
+            const bool upper = (injected_applied_mods_ & platform::kInjectedModShift) != 0;
+            const yr::u32 ch = (key.vk >= 'A' && key.vk <= 'Z')
+                                   ? static_cast<yr::u32>(key.vk - 'A' + (upper ? 'A' : 'a'))
+                                   : static_cast<yr::u32>(key.vk);
             io.AddInputCharacter(ch);
         }
     }

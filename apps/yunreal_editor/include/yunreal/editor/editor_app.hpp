@@ -164,6 +164,7 @@ public:
         }
         injected_.mouse_active = input.mouse_active;
         injected_.keys = std::move(input.keys);
+        injected_.modifiers = input.modifiers;
     }
 
     /// Queues an action that may re-render the runtime (MCP calls, profiling) to run after
@@ -217,6 +218,7 @@ private:
     platform::InjectedMouseSample injected_mouse_current_{};
     u32 injected_prev_buttons_ = 0;
     bool injected_prev_active_ = false;
+    u32 injected_applied_mods_ = 0; ///< kInjectedMod* after the key events applied so far
     void apply_injected_input();
 };
 

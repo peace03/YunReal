@@ -9,6 +9,8 @@
 
 #include "yunreal/ecs/transform_math.hpp"
 
+#include <imgui_internal.h>
+
 #include <array>
 #include <chrono>
 #include <filesystem>
@@ -395,5 +397,87 @@ TEST_CASE("Editor: injected background input drives ImGui mouse and keys without
     inject(false, 0, 0, 0u);
     CHECK_FALSE(ImGui::IsKeyDown(ImGuiKey_LeftArrow));
 
+    editor.shutdown();
+}
+
+TEST_CASE("Editor: injected wheel, modifiers and drag samples reach ImGui (slow-frame safe)",
+          "[editor][input][gpu]") {
+    yr::editor::EditorApp editor;
+    yr::editor::EditorConfig cfg{};
+    cfg.headless = true;
+    cfg.width = 1280;
+    cfg.height = 720;
+    cfg.initial_scene = find_arena_scene_path();
+    auto init = editor.initialize(cfg);
+    if (!init) {
+        SKIP("Headless Vulkan editor unavailable: " << init.error().message);
+    }
+    editor.select_entity("hero_drone");
+    for (int i = 0; i < 3; ++i) REQUIRE(editor.tick_and_render_frame().has_value());
+
+    auto send = [&](std::vector<yr::platform::InjectedMouseSample> samples,
+                    std::vector<yr::platform::InjectedKey> keys = {}) {
+        yr::platform::InjectedInput in;
+        in.mouse_active = true;
+        in.mouse_samples = std::move(samples);
+        in.keys = std::move(keys);
+        editor.set_injected_input(std::move(in));
+    };
+    auto tick = [&](int n) {
+        for (int i = 0; i < n; ++i) REQUIRE(editor.tick_and_render_frame().has_value());
+    };
+
+    // (a) wheel: lands in io.MouseWheel on the frame its sample is replayed.
+    send({{100.0f, 100.0f, 0u, 2.0f, 0.0f}});
+    // EndFrame clears io.MouseWheel, so sample it right after NewFrame with a context hook.
+    static float wheel_sum;
+    wheel_sum = 0.0f;
+    ImGuiContextHook hook{};
+    hook.Type = ImGuiContextHookType_NewFramePost;
+    hook.Callback = [](ImGuiContext* ctx, ImGuiContextHook*) { wheel_sum += ctx->IO.MouseWheel; };
+    const ImGuiID hook_id = ImGui::AddContextHook(ImGui::GetCurrentContext(), &hook);
+    for (int i = 0; i < 4; ++i) { // ImGui may trickle the wheel one frame after the position
+        tick(1);
+    }
+    ImGui::RemoveContextHook(ImGui::GetCurrentContext(), hook_id);
+    CHECK(wheel_sum == Catch::Approx(2.0f)); // exactly once, not re-applied
+
+    // (b) Ctrl modifier reaches io.KeyCtrl; Shift too; released again afterwards.
+    send({}, {{.vk = 0x11, .down = true}, {.vk = 0x10, .down = true}});
+    tick(2);
+    CHECK(ImGui::GetIO().KeyCtrl);
+    CHECK(ImGui::GetIO().KeyShift);
+    send({}, {{.vk = 0x11, .down = false}, {.vk = 0x10, .down = false}});
+    tick(2);
+    CHECK_FALSE(ImGui::GetIO().KeyCtrl);
+
+    // (c)+(d) drag: find a drag widget in the inspector by hovering, then press, move in steps and
+    // release. ALL samples are delivered in one poll (a slow frame) and must still drag the value.
+    ImGuiWindow* insp = ImGui::FindWindowByName("Component Inspector");
+    REQUIRE(insp != nullptr);
+    const flecs::entity hero = editor.runtime().world().raw().lookup("hero_drone");
+    REQUIRE(hero.is_valid());
+    const auto before = hero.get<yr::ecs::Transform>().position;
+    bool dragged = false;
+    bool saw_dragging = false;
+    for (float y = insp->Pos.y + 40.0f; y < insp->Pos.y + insp->Size.y && !dragged; y += 4.0f) {
+        const float x = insp->Pos.x + insp->Size.x * 0.6f;
+        send({{x, y, 0u}});
+        tick(2);
+        if (ImGui::GetCurrentContext()->HoveredId == 0) continue;
+        std::vector<yr::platform::InjectedMouseSample> seq{{x, y, 0u}, {x, y, 1u}};
+        for (int i = 1; i <= 10; ++i) seq.push_back({x + 4.0f * static_cast<float>(i), y, 1u});
+        seq.push_back({x + 40.0f, y, 0u});
+        send(std::move(seq));
+        for (int f = 0; f < 16; ++f) {
+            tick(1);
+            saw_dragging = saw_dragging || ImGui::IsMouseDragging(0);
+        }
+        const auto& now = hero.get<yr::ecs::Transform>();
+        dragged = now.position != before || now.rotation_euler_deg != yr::ecs::Transform{}.rotation_euler_deg ||
+                  now.scale != yr::ecs::Transform{}.scale;
+    }
+    CHECK(saw_dragging);
+    CHECK(dragged);
     editor.shutdown();
 }
