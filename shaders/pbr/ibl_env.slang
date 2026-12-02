@@ -15,6 +15,12 @@ cbuffer IblEnvConstants {
     float pad1;
 };
 
+// Equirectangular source for custom HDRI bakes (fs_equirect only).
+[[vk::binding(1, 0)]]
+Texture2D<float4> g_equirect;
+[[vk::binding(2, 0)]]
+SamplerState g_equirect_sampler;
+
 float3 cubemap_direction(uint face, float2 uv) {
     float s = uv.x * 2.0f - 1.0f;
     float t = 1.0f - uv.y * 2.0f;
@@ -77,5 +83,14 @@ float4 fs_main(FullscreenOutput input) : SV_Target0 {
     float sun_disk = smoothstep(0.9985f, 0.9996f, sun_dot) * sun_intensity;
     env += sun_color * (mie_halo + sun_disk);
 
+    return float4(max(env, float3(0.0f, 0.0f, 0.0f)), 1.0f);
+}
+
+// Longitude from +X toward +Z, latitude 0 at +Y (top row of the image = straight up).
+[shader("fragment")]
+float4 fs_equirect(FullscreenOutput input) : SV_Target0 {
+    float3 dir = cubemap_direction(face_index, input.uv);
+    float2 uv = float2(atan2(dir.z, dir.x) / (2.0f * PI) + 0.5f, acos(clamp(dir.y, -1.0f, 1.0f)) / PI);
+    float3 env = g_equirect.SampleLevel(g_equirect_sampler, uv, 0.0f).rgb;
     return float4(max(env, float3(0.0f, 0.0f, 0.0f)), 1.0f);
 }

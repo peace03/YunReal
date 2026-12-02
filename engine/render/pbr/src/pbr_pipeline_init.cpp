@@ -58,6 +58,7 @@ Result<void> PbrPipeline::initialize(rhi::IRhiDevice& device, const PbrPipelineD
     // 1. Compile all PBR Slang shaders
     if (auto r = compile_into(impl_->ibl_env_vs, "ibl_env.slang", "vs_main", rhi::ShaderStage::Vertex, "pbr_ibl_env_vs"); !r) return fail_init(r.error());
     if (auto r = compile_into(impl_->ibl_env_fs, "ibl_env.slang", "fs_main", rhi::ShaderStage::Fragment, "pbr_ibl_env_fs"); !r) return fail_init(r.error());
+    if (auto r = compile_into(impl_->ibl_env_equirect_fs, "ibl_env.slang", "fs_equirect", rhi::ShaderStage::Fragment, "pbr_ibl_env_equirect_fs"); !r) return fail_init(r.error());
     if (auto r = compile_into(impl_->ibl_irradiance_vs, "ibl_irradiance.slang", "vs_main", rhi::ShaderStage::Vertex, "pbr_ibl_irr_vs"); !r) return fail_init(r.error());
     if (auto r = compile_into(impl_->ibl_irradiance_fs, "ibl_irradiance.slang", "fs_main", rhi::ShaderStage::Fragment, "pbr_ibl_irr_fs"); !r) return fail_init(r.error());
     if (auto r = compile_into(impl_->ibl_prefilter_vs, "ibl_prefilter.slang", "vs_main", rhi::ShaderStage::Vertex, "pbr_ibl_pre_vs"); !r) return fail_init(r.error());
@@ -124,6 +125,21 @@ Result<void> PbrPipeline::initialize(rhi::IRhiDevice& device, const PbrPipelineD
         });
         if (!p) return fail_init(p.error());
         impl_->ibl_prefilter_pso = *p;
+    }
+    {
+        auto p = device.create_graphics_pipeline({
+            .vertex_shader = impl_->ibl_env_vs,
+            .fragment_shader = impl_->ibl_env_equirect_fs,
+            .bindings = ibl_conv_bindings,
+            .color_formats = {rhi::Format::RGBA16_FLOAT},
+            .depth_format = rhi::Format::Unknown,
+            .depth_test = false,
+            .depth_write = false,
+            .cull_back = false,
+            .debug_name = "pbr_ibl_env_equirect_pso",
+        });
+        if (!p) return fail_init(p.error());
+        impl_->ibl_env_equirect_pso = *p;
     }
     {
         auto cp = device.create_compute_pipeline({

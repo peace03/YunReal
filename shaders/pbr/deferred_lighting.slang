@@ -21,7 +21,7 @@ cbuffer DeferredConstants {
     float4x4 light_view_proj[4];
     uint point_light_count;
     uint cascade_count;
-    uint flags;                   // bit0: enable_csm, bit1: enable_gtao, bit2: has_ibl
+    uint flags;                   // bit0: enable_csm, bit1: enable_gtao, bit2: has_ibl, bit3: custom HDRI skybox
     float prefilter_max_mip;
     float shadow_texel_size;
     float pad0;
@@ -182,7 +182,8 @@ float4 fs_main(FullscreenOutput input) : SV_Target0 {
         float3 ray_dir = normalize(far_world - camera_pos_near.xyz);
         if ((flags & 4u) != 0u) {
             float3 env = g_env_cubemap.SampleLevel(g_linear_clamp_sampler, ray_dir, 0.0f).rgb;
-            return float4(env * 0.25f, 1.0f);
+            // A custom HDRI is the visible skybox at its authored radiance.
+            return float4(env * (((flags & 8u) != 0u) ? 1.0f : 0.25f), 1.0f);
         }
         float sky_t = clamp(ray_dir.y * 0.5f + 0.5f, 0.0f, 1.0f);
         float3 sky_bg = lerp(float3(0.03f, 0.04f, 0.05f), float3(0.08f, 0.13f, 0.22f), sky_t);

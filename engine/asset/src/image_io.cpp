@@ -65,10 +65,8 @@ void write_to_vector_callback(void* context, void* data, int size) {
     return {};
 }
 
-} // namespace
-
-Result<ImageRgba8> load_image_rgba8(const std::string& path) {
-    const std::filesystem::path fs_path = path_from_utf8(path);
+[[nodiscard]] Result<std::vector<u8>> read_image_file(const std::filesystem::path& fs_path,
+                                                    const std::string& path) {
     std::error_code ec;
     if (!std::filesystem::is_regular_file(fs_path, ec) || ec) {
         return make_error(ErrorCode::NotFound, "Image file not found: " + path);
@@ -90,6 +88,17 @@ Result<ImageRgba8> load_image_rgba8(const std::string& path) {
     if (!file) {
         return make_error(ErrorCode::IoError, "Failed to read image file: " + path);
     }
+    return encoded;
+}
+
+} // namespace
+
+Result<ImageRgba8> load_image_rgba8(const std::string& path) {
+    auto encoded_res = read_image_file(path_from_utf8(path), path);
+    if (!encoded_res) {
+        return std::unexpected(encoded_res.error());
+    }
+    const std::vector<u8>& encoded = *encoded_res;
 
     int width = 0;
     int height = 0;
@@ -127,6 +136,40 @@ Result<ImageRgba8> load_image_rgba8(const std::string& path) {
         .pixels = std::vector<u8>(data.get(), data.get() + total_bytes),
     };
     return image;
+}
+
+Result<HdrImage> load_hdr_rgba32f(const std::filesystem::path& fs_path) {
+    const std::u8string u8_path = fs_path.u8string();
+    const std::string path(reinterpret_cast<const char*>(u8_path.data()), u8_path.size());
+    auto encoded_res = read_image_file(fs_path, path);
+    if (!encoded_res) {
+        return std::unexpected(encoded_res.error());
+    }
+    const std::vector<u8>& encoded = *encoded_res;
+
+    int width = 0;
+    int height = 0;
+    int channels_in_file = 0;
+    std::unique_ptr<f32, decltype(&stbi_image_free)> data(
+        stbi_loadf_from_memory(encoded.data(), static_cast<int>(encoded.size()), &width, &height,
+                               &channels_in_file, 4),
+        &stbi_image_free);
+    if (!data) {
+        const char* failure_reason = stbi_failure_reason();
+        return make_error(ErrorCode::IoError, "Failed to decode HDR image: " + path,
+                          failure_reason ? failure_reason : "Unknown stb_image error");
+    }
+    constexpr int kMaxHdrDim = 16384;
+    if (width <= 0 || height <= 0 || width > kMaxHdrDim || height > kMaxHdrDim) {
+        return make_error(ErrorCode::ParseError, "HDR image has invalid dimensions: " + path);
+    }
+
+    const size_t count = static_cast<size_t>(width) * static_cast<size_t>(height) * 4u;
+    return HdrImage{
+        .width = static_cast<u32>(width),
+        .height = static_cast<u32>(height),
+        .pixels = std::vector<f32>(data.get(), data.get() + count),
+    };
 }
 
 Result<void> write_png_rgba8(const std::string& path, const ImageRgba8& image) {

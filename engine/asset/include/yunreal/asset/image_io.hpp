@@ -3,6 +3,7 @@
 #include "yunreal/core/result.hpp"
 #include "yunreal/core/types.hpp"
 
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -14,7 +15,16 @@ struct ImageRgba8 {
     std::vector<u8> pixels;
 };
 
+/// Linear float RGBA (4 floats per pixel, row-major, top row first).
+struct HdrImage {
+    u32 width = 0;
+    u32 height = 0;
+    std::vector<f32> pixels;
+};
+
 [[nodiscard]] Result<ImageRgba8> load_image_rgba8(const std::string& path);
+/// Decodes a Radiance `.hdr` (or any stb-decodable image) into linear RGBA32F.
+[[nodiscard]] Result<HdrImage> load_hdr_rgba32f(const std::filesystem::path& path);
 /// Full mip chain (level 0 = `base`) down to 1x1 with a 2x2 box filter. `srgb` averages in
 /// linear space so colour textures do not darken toward the smaller levels.
 [[nodiscard]] std::vector<ImageRgba8> generate_mip_chain(const ImageRgba8& base, bool srgb);
