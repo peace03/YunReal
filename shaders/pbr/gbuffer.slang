@@ -19,6 +19,15 @@ struct GbufferFragmentOutput {
     float4 normal : SV_Target1;
     float4 roughness_metallic : SV_Target2;
     float2 velocity : SV_Target3;
+    float4 emissive : SV_Target4; // full-color linear HDR emissive radiance
+};
+
+// Same layout without the emissive MRT, for callers that do not provide a gbuffer_emissive target.
+struct GbufferLegacyFragmentOutput {
+    float4 albedo : SV_Target0;
+    float4 normal : SV_Target1;
+    float4 roughness_metallic : SV_Target2;
+    float2 velocity : SV_Target3;
 };
 
 [[vk::binding(0, 0)]]
@@ -90,8 +99,7 @@ GbufferVertexOutput vs_main(GbufferVertexInput input, uint instance_id : SV_Inst
     return output;
 }
 
-[shader("fragment")]
-GbufferFragmentOutput fs_main(GbufferVertexOutput input) {
+GbufferFragmentOutput shade_gbuffer(GbufferVertexOutput input) {
     GbufferFragmentOutput output;
 
     float4 albedo_sample = g_albedo_tex.Sample(g_material_sampler, input.uv0);
@@ -125,6 +133,8 @@ GbufferFragmentOutput fs_main(GbufferVertexOutput input) {
     if (pbr_factors.w > 0.5f) {
         emissive *= g_emissive_tex.Sample(g_material_sampler, input.uv0).rgb;
     }
+    emissive = max(emissive, float3(0.0f, 0.0f, 0.0f));
+    // Legacy scalar kept in roughness_metallic.r for consumers without the emissive MRT.
     float emissive_strength = saturate(max(emissive.r, max(emissive.g, emissive.b)));
 
     float2 cur_ndc = input.cur_clip.xy / max(abs(input.cur_clip.w), 1e-6f);
@@ -136,5 +146,22 @@ GbufferFragmentOutput fs_main(GbufferVertexOutput input) {
     output.normal = float4(N, 1.0f);
     output.roughness_metallic = float4(emissive_strength, roughness, metallic, 1.0f);
     output.velocity = cur_uv - prev_uv;
+    output.emissive = float4(min(emissive, float3(60000.0f, 60000.0f, 60000.0f)), 1.0f); // half-float max
+    return output;
+}
+
+[shader("fragment")]
+GbufferFragmentOutput fs_main(GbufferVertexOutput input) {
+    return shade_gbuffer(input);
+}
+
+[shader("fragment")]
+GbufferLegacyFragmentOutput fs_main_legacy(GbufferVertexOutput input) {
+    GbufferFragmentOutput full = shade_gbuffer(input);
+    GbufferLegacyFragmentOutput output;
+    output.albedo = full.albedo;
+    output.normal = full.normal;
+    output.roughness_metallic = full.roughness_metallic;
+    output.velocity = full.velocity;
     return output;
 }

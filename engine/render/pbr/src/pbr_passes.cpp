@@ -79,7 +79,8 @@ Result<void> PbrPipeline::render_shadow_cascades(rhi::IRhiDevice& device,
             rhi::PipelineHandle bound_pso{};
             for (usize i = 0; i < draws.size(); ++i) {
                 const PbrDrawItem& draw = draws[i];
-                if (instances.count[i] == 0u) {
+                // ponytail: transparent surfaces cast no CSM shadow (no colored/partial shadows).
+                if (instances.count[i] == 0u || draw.material.is_transparent()) {
                     continue;
                 }
                 const bool masked = draw.material.alpha_cutoff > 0.0f;
@@ -159,19 +160,26 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
         return std::unexpected(instances.error());
     }
 
+    const bool has_emissive_target = targets.emissive.is_valid();
+    std::vector<rhi::TextureHandle> color_targets = {
+        targets.albedo,
+        targets.normal,
+        targets.roughness_metallic,
+        targets.velocity,
+    };
+    std::vector<rhi::ClearColor> clear_colors = {
+        {.rgba = {0.0f, 0.0f, 0.0f, 0.0f}, .should_clear = true},
+        {.rgba = {0.0f, 0.0f, 0.0f, 0.0f}, .should_clear = true},
+        {.rgba = {0.0f, 1.0f, 0.0f, 0.0f}, .should_clear = true},
+        {.rgba = {0.0f, 0.0f, 0.0f, 0.0f}, .should_clear = true},
+    };
+    if (has_emissive_target) {
+        color_targets.push_back(targets.emissive);
+        clear_colors.push_back({.rgba = {0.0f, 0.0f, 0.0f, 0.0f}, .should_clear = true});
+    }
     cmd_list.begin_render_pass({
-        .color_targets = {
-            targets.albedo,
-            targets.normal,
-            targets.roughness_metallic,
-            targets.velocity,
-        },
-        .clear_colors = {
-            {.rgba = {0.0f, 0.0f, 0.0f, 0.0f}, .should_clear = true},
-            {.rgba = {0.0f, 0.0f, 0.0f, 0.0f}, .should_clear = true},
-            {.rgba = {0.0f, 1.0f, 0.0f, 0.0f}, .should_clear = true},
-            {.rgba = {0.0f, 0.0f, 0.0f, 0.0f}, .should_clear = true},
-        },
+        .color_targets = std::move(color_targets),
+        .clear_colors = std::move(clear_colors),
         .depth_target = targets.depth,
         .clear_depth = true,
         .depth_clear_value = 1.0f,
@@ -180,7 +188,7 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
         .debug_name = "pbr_gbuffer",
     });
 
-    cmd_list.set_pipeline(impl_->gbuffer_pso);
+    cmd_list.set_pipeline(has_emissive_target ? impl_->gbuffer_pso : impl_->gbuffer_legacy_pso);
     cmd_list.set_uniform_buffer(0, 0, frame_slice->buffer, frame_slice->offset_bytes, frame_slice->size_bytes);
     cmd_list.set_sampler(0, 6, impl_->linear_repeat_sampler);
     cmd_list.set_storage_buffer(0, 7, instances->slice.buffer, instances->slice.offset_bytes,
@@ -188,8 +196,8 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
 
     for (usize i = 0; i < draws.size(); ++i) {
         const PbrDrawItem& draw = draws[i];
-        if (instances->count[i] == 0u) {
-            continue;
+        if (instances->count[i] == 0u || draw.material.is_transparent()) {
+            continue; // drawn later by render_transparent
         }
         const bool has_normal = draw.material.normal_tex.is_valid();
         const bool has_emissive = draw.material.emissive_tex.is_valid();
@@ -347,6 +355,7 @@ Result<void> PbrPipeline::render_deferred_lighting(rhi::IRhiDevice& device,
     if (has_gtao) flags |= 2u;
     if (has_ibl) flags |= 4u;
     if (has_ibl && ibl.is_custom_hdri) flags |= 8u;
+    if (gbuffer.emissive.is_valid()) flags |= 16u;
 
     pbr_detail::DeferredConstantsGpu def_const{};
     def_const.inv_view_proj = camera.inv_view_proj;
@@ -400,6 +409,7 @@ Result<void> PbrPipeline::render_deferred_lighting(rhi::IRhiDevice& device,
     cmd_list.set_sampler(0, 12, impl_->linear_clamp_sampler);
     cmd_list.set_sampler(0, 13, impl_->point_clamp_sampler);
     cmd_list.set_sampler(0, 14, impl_->shadow_cmp_sampler);
+    cmd_list.set_texture(0, 15, gbuffer.emissive.is_valid() ? gbuffer.emissive : impl_->fallback_black_tex);
     cmd_list.draw({.vertex_count = 3});
     cmd_list.end_render_pass();
 

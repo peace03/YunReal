@@ -124,6 +124,27 @@ struct alignas(16) DeferredConstantsGpu {
 };
 static_assert(sizeof(DeferredConstantsGpu) == 544);
 
+struct alignas(16) TransparentFrameConstantsGpu {
+    std::array<f32, 16> view_proj{};
+    std::array<f32, 16> view{};
+    std::array<f32, 4> camera_pos_near{0.0f, 0.0f, 0.0f, 0.1f};
+    std::array<f32, 4> sun_dir_far{0.0f, 1.0f, 0.0f, 1000.0f};
+    std::array<f32, 4> sun_radiance{0.0f, 0.0f, 0.0f, 0.0f};
+    std::array<f32, 2> inv_resolution{1.0f, 1.0f};
+    f32 prefilter_max_mip = 4.0f;
+    u32 flags = 0; // bit0: has_ibl
+};
+static_assert(sizeof(TransparentFrameConstantsGpu) == 192);
+
+struct alignas(16) TransparentDrawConstantsGpu {
+    std::array<f32, 4> base_color_factor{1.0f, 1.0f, 1.0f, 1.0f};
+    std::array<f32, 4> pbr_factors{1.0f, 1.0f, 0.0f, 0.0f};  // metallic, roughness, normal scale, emissive map
+    std::array<f32, 4> emissive_factor{0.0f, 0.0f, 0.0f, 0.0f};
+    std::array<f32, 4> transmission{0.0f, 1.5f, 4.0f, 0.0f}; // factor, ior, absorption distance
+    std::array<u32, 4> instance_params{0u, 0u, 0u, 0u};
+};
+static_assert(sizeof(TransparentDrawConstantsGpu) == 80);
+
 struct BufferSlice {
     rhi::BufferHandle buffer{};
     u64 offset_bytes = 0;
@@ -203,6 +224,9 @@ struct PbrPipeline::Impl {
     rhi::ShaderHandle shadow_mask_fs{};
     rhi::ShaderHandle gbuffer_vs{};
     rhi::ShaderHandle gbuffer_fs{};
+    rhi::ShaderHandle gbuffer_legacy_fs{};
+    rhi::ShaderHandle transparent_vs{};
+    rhi::ShaderHandle transparent_fs{};
     rhi::ShaderHandle gtao_cs{};
     rhi::ShaderHandle deferred_vs{};
     rhi::ShaderHandle deferred_fs{};
@@ -215,7 +239,9 @@ struct PbrPipeline::Impl {
     rhi::ComputePipelineHandle ibl_brdf_pso{};
     rhi::PipelineHandle shadow_pso{};
     rhi::PipelineHandle shadow_mask_pso{};
-    rhi::PipelineHandle gbuffer_pso{};
+    rhi::PipelineHandle gbuffer_pso{};        // 5 targets (full-color HDR emissive MRT)
+    rhi::PipelineHandle gbuffer_legacy_pso{}; // 4 targets (no emissive MRT)
+    rhi::PipelineHandle transparent_pso{};
     rhi::ComputePipelineHandle gtao_pso{};
     rhi::PipelineHandle deferred_pso{};
 
@@ -235,6 +261,8 @@ struct PbrPipeline::Impl {
 
     // Owned optional shadow array when caller leaves out_csm.shadow_array_tex invalid
     rhi::TextureHandle owned_shadow_array_tex{};
+    // hdr_lit snapshot the transparent pass refracts; (re)created at hdr_lit's extent
+    rhi::TextureHandle scene_color_copy{};
 
     // Dynamic upload arenas
     pbr_detail::RingBufferArena ubo_arena{};

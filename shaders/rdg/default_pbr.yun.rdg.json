@@ -50,6 +50,14 @@
       "render_target": true
     },
     {
+      "name": "gbuffer_emissive",
+      "kind": "texture_2d",
+      "format": "RGBA16_FLOAT",
+      "scale": 1.0,
+      "transient": true,
+      "render_target": true
+    },
+    {
       "name": "depth",
       "kind": "texture_2d",
       "format": "D32_FLOAT",
@@ -129,6 +137,7 @@
         "gbuffer_normal",
         "gbuffer_roughness_metallic",
         "gbuffer_velocity",
+        "gbuffer_emissive",
         "depth"
       ]
     },
@@ -154,6 +163,7 @@
         "gbuffer_albedo",
         "gbuffer_normal",
         "gbuffer_roughness_metallic",
+        "gbuffer_emissive",
         "depth",
         "gtao",
         "shadow_cascades"

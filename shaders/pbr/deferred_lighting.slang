@@ -22,7 +22,8 @@ cbuffer DeferredConstants {
     float4x4 light_view_proj[4];
     uint point_light_count;
     uint cascade_count;
-    uint flags;                   // bit0: enable_csm, bit1: enable_gtao, bit2: has_ibl, bit3: custom HDRI skybox
+    uint flags;                   // bit0: enable_csm, bit1: enable_gtao, bit2: has_ibl, bit3: custom HDRI skybox,
+                                  // bit4: g_emissive_tex holds full-color HDR emissive
     float prefilter_max_mip;
     float shadow_texel_size;      // 1 / shadow map resolution (uv units)
     uint frame_index;
@@ -62,6 +63,9 @@ Texture2DArray<float> g_csm_shadow_array;
 
 [[vk::binding(11, 0)]]
 StructuredBuffer<PointLightGpu> g_point_lights;
+
+[[vk::binding(15, 0)]]
+Texture2D<float4> g_emissive_tex;
 
 [[vk::binding(12, 0)]]
 SamplerState g_linear_clamp_sampler;
@@ -364,7 +368,10 @@ float4 fs_main(FullscreenOutput input) : SV_Target0 {
         ambient = k_D * hemi_sky * diffuse_ao + F_r * hemi_sky * (1.0f - 0.5f * roughness) * specular_ao;
     }
 
-    float3 emissive = albedo * emissive_strength;
+    // Full-color HDR emissive MRT when present; legacy scalar approximation otherwise.
+    float3 emissive = ((flags & 16u) != 0u)
+                          ? g_emissive_tex.SampleLevel(g_point_clamp_sampler, uv, 0.0f).rgb
+                          : albedo * emissive_strength;
     float3 hdr_color = max(Lo + ambient + emissive, float3(0.0f, 0.0f, 0.0f));
     return float4(hdr_color, 1.0f);
 }

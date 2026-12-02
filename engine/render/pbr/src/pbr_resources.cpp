@@ -236,6 +236,8 @@ void PbrPipeline::destroy(rhi::IRhiDevice& device) {
     destroy_pipe(impl_->deferred_pso);
     destroy_cpipe(impl_->gtao_pso);
     destroy_pipe(impl_->gbuffer_pso);
+    destroy_pipe(impl_->gbuffer_legacy_pso);
+    destroy_pipe(impl_->transparent_pso);
     destroy_pipe(impl_->shadow_pso);
     destroy_pipe(impl_->shadow_mask_pso);
     destroy_cpipe(impl_->ibl_brdf_pso);
@@ -248,6 +250,9 @@ void PbrPipeline::destroy(rhi::IRhiDevice& device) {
     destroy_sh(impl_->deferred_vs);
     destroy_sh(impl_->gtao_cs);
     destroy_sh(impl_->gbuffer_fs);
+    destroy_sh(impl_->gbuffer_legacy_fs);
+    destroy_sh(impl_->transparent_fs);
+    destroy_sh(impl_->transparent_vs);
     destroy_sh(impl_->gbuffer_vs);
     destroy_sh(impl_->shadow_fs);
     destroy_sh(impl_->shadow_mask_fs);
@@ -268,6 +273,7 @@ void PbrPipeline::destroy(rhi::IRhiDevice& device) {
     destroy_sam(impl_->linear_repeat_sampler);
 
     destroy_tex(impl_->owned_shadow_array_tex);
+    destroy_tex(impl_->scene_color_copy);
     destroy_tex(impl_->hdri_equirect_tex);
     destroy_tex(impl_->fallback_shadow_array_tex);
     destroy_tex(impl_->fallback_brdf_tex);

@@ -71,6 +71,7 @@ struct PbrMaterialData {
     std::array<f32, 4> base_color_factor{1.0f, 1.0f, 1.0f, 1.0f};
     f32 metallic_factor = 1.0f;
     f32 roughness_factor = 1.0f;
+    /// Linear HDR emissive radiance (may exceed 1: neon, lava, energy orbs).
     std::array<f32, 3> emissive_factor{0.0f, 0.0f, 0.0f};
     rhi::TextureHandle albedo_tex{};
     rhi::TextureHandle normal_tex{};
@@ -80,6 +81,18 @@ struct PbrMaterialData {
     f32 alpha_cutoff = 0.0f;
     /// glTF normalTexture.scale: multiplies the tangent-space normal's XY.
     f32 normal_scale = 1.0f;
+    /// glTF alphaMode BLEND: alpha-blended in the transparent forward pass.
+    bool transparent = false;
+    /// KHR_materials_transmission: share of light refracted through the surface (glass, water).
+    f32 transmission = 0.0f;
+    f32 ior = 1.5f;
+    /// Path length (meters) after which transmitted light is tinted to base_color (Beer-Lambert).
+    f32 absorption_distance = 4.0f;
+
+    /// Skipped by CSM and the G-Buffer; drawn back-to-front by render_transparent.
+    [[nodiscard]] bool is_transparent() const noexcept {
+        return transparent || transmission > 0.0f || base_color_factor[3] < 0.999f;
+    }
 
     [[nodiscard]] bool operator==(const PbrMaterialData&) const noexcept = default;
 };
@@ -130,6 +143,9 @@ struct PbrGbufferTargets {
     rhi::TextureHandle velocity{};
     rhi::TextureHandle depth{};
     rhi::TextureHandle gtao{};
+    /// Optional RGBA16_FLOAT full-color HDR emissive MRT. Without it the G-Buffer writes 4 targets
+    /// and deferred lighting falls back to albedo x scalar emissive strength.
+    rhi::TextureHandle emissive{};
 };
 
 struct IblResources {
@@ -206,6 +222,18 @@ public:
                                                         const IblResources& ibl,
                                                         const CsmCascadeData& csm,
                                                         rhi::TextureHandle out_hdr_lit);
+    /// Transparent forward pass over `draws` (opaque ones are ignored): copies `hdr_lit` to an
+    /// internal scene color, then draws back-to-front with screen-space refraction, Beer-Lambert
+    /// absorption, Fresnel IBL/sun reflection and emissive, tested against the opaque `depth_tex`.
+    /// No transparent draw = no copy, no draw.
+    [[nodiscard]] Result<void> render_transparent(rhi::IRhiDevice& device,
+                                                  rhi::IRhiCommandList& cmd_list,
+                                                  const PbrCameraData& camera,
+                                                  const PbrLightData& lights,
+                                                  std::span<const PbrDrawItem> draws,
+                                                  const IblResources& ibl,
+                                                  rhi::TextureHandle depth_tex,
+                                                  rhi::TextureHandle hdr_lit);
     [[nodiscard]] Result<void> register_with_rdg(RenderGraph& graph,
                                                  const PbrCameraData& camera,
                                                  const PbrLightData& lights,

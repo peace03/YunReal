@@ -58,6 +58,19 @@ void apply_material_file(const std::filesystem::path& scene_dir,
     if (auto it = doc.scalars.find("roughness"); it != doc.scalars.end()) {
         out_mat.roughness_factor = it->second;
     }
+    // Glass/water: "transparent" (0/1), "transmission", "ior", "absorption_distance" (meters).
+    if (auto it = doc.scalars.find("transparent"); it != doc.scalars.end()) {
+        out_mat.transparent = it->second != 0.0f;
+    }
+    if (auto it = doc.scalars.find("transmission"); it != doc.scalars.end()) {
+        out_mat.transmission = it->second;
+    }
+    if (auto it = doc.scalars.find("ior"); it != doc.scalars.end()) {
+        out_mat.ior = it->second;
+    }
+    if (auto it = doc.scalars.find("absorption_distance"); it != doc.scalars.end()) {
+        out_mat.absorption_distance = it->second;
+    }
     if (auto it = doc.vectors.find("base_color");
         it != doc.vectors.end() && it->second.size() >= 3) {
         out_mat.base_color_factor = {

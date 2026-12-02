@@ -1,0 +1,192 @@
+#include "../common/pbr.slang"
+
+// Transparent forward pass (glass, water, alpha-blended surfaces), drawn back-to-front over
+// hdr_lit after deferred lighting. Depth is tested in the shader against the opaque G-Buffer
+// depth (no depth attachment, no depth write), so the same depth texture can also be sampled for
+// screen-space refraction.
+
+struct VertexInput {
+    float3 position : POSITION;
+    float3 normal : NORMAL;
+    float4 tangent : TANGENT;
+    float2 uv0 : TEXCOORD0;
+};
+
+struct VertexOutput {
+    float4 position : SV_Position;
+    float3 world_pos : TEXCOORD1;
+    float3 world_normal : NORMAL;
+    float4 world_tangent : TANGENT;
+    float2 uv0 : TEXCOORD0;
+};
+
+[[vk::binding(0, 0)]]
+cbuffer TransparentFrameConstants {
+    float4x4 view_proj;
+    float4x4 view;
+    float4 camera_pos_near; // xyz: camera world pos, w: near plane
+    float4 sun_dir_far;     // xyz: unit vector TOWARD the sun, w: far plane
+    float4 sun_radiance;    // rgb: sun radiance
+    float2 inv_resolution;
+    float prefilter_max_mip;
+    uint flags;             // bit0: has_ibl
+};
+
+[[vk::binding(1, 0)]]
+cbuffer TransparentDrawConstants {
+    float4 base_color_factor;
+    float4 pbr_factors;     // x: metallic, y: roughness, z: normal map scale (0 = none), w: use_emissive_map
+    float4 emissive_factor; // rgb: HDR emissive
+    float4 transmission;    // x: transmission factor, y: ior, z: absorption distance (m)
+    uint4 instance_params;  // x: index of this draw's first entry in g_instances
+};
+
+struct InstanceData {
+    float4x4 model;
+    float4x4 prev_model;
+    float4x4 normal_matrix;
+};
+
+[[vk::binding(2, 0)]] Texture2D<float4> g_albedo_tex;
+[[vk::binding(3, 0)]] Texture2D<float4> g_normal_tex;
+[[vk::binding(4, 0)]] Texture2D<float4> g_metallic_roughness_tex;
+[[vk::binding(5, 0)]] Texture2D<float4> g_emissive_tex;
+[[vk::binding(6, 0)]] SamplerState g_material_sampler;
+[[vk::binding(7, 0)]] StructuredBuffer<InstanceData> g_instances;
+[[vk::binding(8, 0)]] Texture2D<float4> g_scene_color; // opaque hdr_lit snapshot
+[[vk::binding(9, 0)]] Texture2D<float> g_depth_tex;    // opaque depth
+[[vk::binding(10, 0)]] TextureCube<float4> g_prefilter_cubemap;
+[[vk::binding(11, 0)]] TextureCube<float4> g_irradiance_cubemap;
+[[vk::binding(12, 0)]] Texture2D<float2> g_brdf_lut;
+[[vk::binding(13, 0)]] SamplerState g_linear_clamp_sampler;
+[[vk::binding(14, 0)]] SamplerState g_point_clamp_sampler;
+
+// ponytail: refraction/absorption path = distance to the opaque surface behind, capped here;
+// a back-face depth prepass would give the true thickness of closed glass objects.
+static const float kMaxRefractionPath = 1.0f;
+
+float linear_view_depth(float d) {
+    float n = camera_pos_near.w;
+    float f = sun_dir_far.w;
+    return n * f / max(f - d * (f - n), 1e-6f);
+}
+
+float2 world_to_uv(float3 p, out bool on_screen) {
+    float4 clip = mul(view_proj, float4(p, 1.0f));
+    float2 ndc = clip.xy / max(abs(clip.w), 1e-6f);
+    float2 uv = float2(ndc.x * 0.5f + 0.5f, 0.5f - ndc.y * 0.5f);
+    on_screen = clip.w > 1e-4f && all(uv > 0.0f) && all(uv < 1.0f);
+    return uv;
+}
+
+[shader("vertex")]
+VertexOutput vs_main(VertexInput input, uint instance_id : SV_InstanceID) {
+    VertexOutput output;
+    InstanceData inst = g_instances[instance_params.x + instance_id];
+    float4 world_pos = mul(inst.model, float4(input.position, 1.0f));
+    output.position = mul(view_proj, world_pos);
+    output.world_pos = world_pos.xyz;
+    output.world_normal = normalize(mul((float3x3)inst.normal_matrix, input.normal));
+    float3 tw = mul((float3x3)inst.model, input.tangent.xyz);
+    float tw_len = length(tw);
+    output.world_tangent = float4(tw_len > 1e-5f ? (tw / tw_len) : float3(1.0f, 0.0f, 0.0f),
+                                  input.tangent.w >= 0.0f ? 1.0f : -1.0f);
+    output.uv0 = input.uv0;
+    return output;
+}
+
+[shader("fragment")]
+float4 fs_main(VertexOutput input) : SV_Target0 {
+    float2 screen_uv = input.position.xy * inv_resolution;
+    float opaque_depth = g_depth_tex.SampleLevel(g_point_clamp_sampler, screen_uv, 0.0f);
+    float3 V = normalize(camera_pos_near.xyz - input.world_pos);
+    float3 Ng = normalize(input.world_normal);
+    // Depth test against opaque geometry; back faces dropped (winding-agnostic culling).
+    if (input.position.z > opaque_depth || dot(Ng, V) < 0.0f) {
+        discard;
+    }
+
+    float4 base = base_color_factor * g_albedo_tex.Sample(g_material_sampler, input.uv0);
+    float4 mr = g_metallic_roughness_tex.Sample(g_material_sampler, input.uv0);
+    float roughness = clamp(pbr_factors.y * mr.g, 0.04f, 1.0f);
+    float metallic = clamp(pbr_factors.x * mr.b, 0.0f, 1.0f);
+
+    float3 N = Ng;
+    if (pbr_factors.z != 0.0f) {
+        float3 T = input.world_tangent.xyz - Ng * dot(Ng, input.world_tangent.xyz);
+        float t_len = length(T);
+        if (t_len > 1e-5f) {
+            T /= t_len;
+            float3 B = cross(Ng, T) * input.world_tangent.w;
+            float3 ts = g_normal_tex.Sample(g_material_sampler, input.uv0).xyz * 2.0f - 1.0f;
+            ts.xy *= pbr_factors.z;
+            float3 mapped = normalize(T * ts.x + B * ts.y + Ng * ts.z);
+            if (all(isfinite(mapped))) {
+                N = mapped;
+            }
+        }
+    }
+    float NdotV = max(dot(N, V), 1e-4f);
+
+    // Dielectric F0 from the IOR (Schlick): 0.04 at ior 1.5, 0.02 for water.
+    float ior = max(transmission.y, 1.0f);
+    float f0_ior = (ior - 1.0f) / (ior + 1.0f);
+    float3 F0 = lerp(float3(f0_ior * f0_ior, f0_ior * f0_ior, f0_ior * f0_ior), base.rgb, metallic);
+    float3 F = fresnel_schlick(NdotV, F0);
+
+    bool has_ibl = (flags & 1u) != 0u;
+    float3 R = reflect(-V, N);
+    float3 hemi_sky = lerp(float3(0.04f, 0.04f, 0.05f), float3(0.18f, 0.24f, 0.32f), R.y * 0.5f + 0.5f);
+    float3 prefiltered = has_ibl
+        ? g_prefilter_cubemap.SampleLevel(g_linear_clamp_sampler, R, roughness * prefilter_max_mip).rgb
+        : hemi_sky;
+    float3 irradiance = has_ibl ? g_irradiance_cubemap.SampleLevel(g_linear_clamp_sampler, N, 0.0f).rgb
+                                : hemi_sky;
+    float2 dfg = has_ibl ? g_brdf_lut.SampleLevel(g_linear_clamp_sampler, float2(NdotV, roughness), 0.0f)
+                         : float2(1.0f, 0.0f);
+    float3 specular_ibl = prefiltered * (F0 * dfg.x + dfg.y);
+
+    // Sun: GGX specular for every surface, Lambert only for the non-transmitted share.
+    float3 L = normalize(sun_dir_far.xyz);
+    float NdotL = max(dot(N, L), 0.0f);
+    float3 h = V + L;
+    float3 H = h * rsqrt(max(dot(h, h), 1e-8f));
+    float3 F_sun = fresnel_schlick(max(dot(H, V), 0.0f), F0);
+    float3 sun_spec = distribution_ggx(N, H, roughness) * geometry_smith(N, V, L, roughness) * F_sun /
+                      (4.0f * NdotV * NdotL + 1e-4f) * sun_radiance.rgb * NdotL;
+    float3 diffuse = base.rgb * (1.0f - metallic) * (irradiance + sun_radiance.rgb * NdotL / PI);
+
+    float3 emissive = emissive_factor.rgb;
+    if (pbr_factors.w > 0.5f) {
+        emissive *= g_emissive_tex.Sample(g_material_sampler, input.uv0).rgb;
+    }
+
+    float t = saturate(transmission.x) * (1.0f - metallic);
+    float alpha = base.a;
+    float3 body = diffuse;
+    if (t > 0.0f) {
+        // Screen-space refraction: bend the view ray by the IOR and march it to the opaque
+        // surface behind; refracted samples in front of the glass fall back to the straight view.
+        float path = min(max(linear_view_depth(opaque_depth) - linear_view_depth(input.position.z), 0.0f),
+                         kMaxRefractionPath);
+        float3 refr_dir = refract(-V, N, 1.0f / ior);
+        if (dot(refr_dir, refr_dir) < 1e-6f) {
+            refr_dir = -V;
+        }
+        bool on_screen = false;
+        float2 refr_uv = world_to_uv(input.world_pos + refr_dir * path, on_screen);
+        if (!on_screen || g_depth_tex.SampleLevel(g_point_clamp_sampler, refr_uv, 0.0f) < input.position.z) {
+            refr_uv = screen_uv;
+        }
+        float3 background = g_scene_color.SampleLevel(g_linear_clamp_sampler, refr_uv, 0.0f).rgb;
+        // Beer-Lambert: base color is the tint reached after absorption_distance meters.
+        float3 sigma = -log(clamp(base.rgb, 1e-3f, 1.0f)) / max(transmission.z, 1e-3f);
+        float3 transmitted = background * exp(-sigma * path);
+        body = lerp(diffuse, transmitted, t);
+        alpha = 1.0f; // refraction composites the background itself
+    }
+
+    float3 color = (1.0f - F) * body + specular_ibl + sun_spec + emissive;
+    color = clamp(color, float3(0.0f, 0.0f, 0.0f), float3(60000.0f, 60000.0f, 60000.0f));
+    return float4(color, saturate(alpha));
+}
