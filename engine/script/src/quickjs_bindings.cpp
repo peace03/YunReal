@@ -203,6 +203,19 @@ JSValue js_yr_is_key_down(JSContext* ctx, JSValueConst, int argc, JSValueConst* 
     return down ? JS_TRUE : JS_FALSE;
 }
 
+// Returns [x, y, buttons, wheelX, wheelY] as one array so the JS side builds the objects.
+JSValue js_yr_get_mouse(JSContext* ctx, JSValueConst, int, JSValueConst*) {
+    auto* bridge = get_bridge(ctx);
+    JSValue arr = JS_NewArray(ctx);
+    const double v[5] = {bridge ? bridge->mouse_x : 0.0, bridge ? bridge->mouse_y : 0.0,
+                         bridge ? static_cast<double>(bridge->mouse_buttons) : 0.0,
+                         bridge ? bridge->wheel_x : 0.0, bridge ? bridge->wheel_y : 0.0};
+    for (uint32_t i = 0; i < 5; ++i) {
+        JS_SetPropertyUint32(ctx, arr, i, JS_NewFloat64(ctx, v[i]));
+    }
+    return arr;
+}
+
 constexpr const char* kBootstrapJs = R"js(
 globalThis.__yr_create_context = function(entityId, props) {
     return {
@@ -212,6 +225,16 @@ globalThis.__yr_create_context = function(entityId, props) {
         setTransform: function(t) { __yr_set_transform(entityId, t); },
         getName: function() { return __yr_get_name(entityId); },
         isKeyDown: function(key) { return __yr_is_key_down(String(key)); },
+        getMouse: function() {
+            var m = __yr_get_mouse();
+            return { x: m[0], y: m[1], buttons: m[2], wheelX: m[3], wheelY: m[4] };
+        },
+        isMouseDown: function(button) {
+            var bit = { left: 0, right: 1, middle: 2 }[button];
+            if (bit === undefined) bit = Number(button);
+            return bit >= 0 && bit <= 2 && (__yr_get_mouse()[2] & (1 << bit)) !== 0;
+        },
+        getWheel: function() { var m = __yr_get_mouse(); return { x: m[3], y: m[4] }; },
         findTransform: function(id) { return __yr_find_transform(String(id)); },
         log: function(msg) { __yr_log(String(msg)); }
     };
@@ -274,6 +297,8 @@ Result<void> install_quickjs_bindings(JSContext* ctx, JsBridgeState* state) {
                       JS_NewCFunction(ctx, js_yr_find_transform, "__yr_find_transform", 1));
     JS_SetPropertyStr(ctx, global.get(), "__yr_is_key_down",
                       JS_NewCFunction(ctx, js_yr_is_key_down, "__yr_is_key_down", 1));
+    JS_SetPropertyStr(ctx, global.get(), "__yr_get_mouse",
+                      JS_NewCFunction(ctx, js_yr_get_mouse, "__yr_get_mouse", 0));
 
     JSValue console_obj = JS_NewObject(ctx);
     JS_SetPropertyStr(ctx, console_obj, "log", JS_NewCFunction(ctx, js_yr_log, "log", 1));

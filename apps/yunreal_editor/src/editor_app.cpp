@@ -332,36 +332,24 @@ namespace {
 
 void EditorApp::apply_injected_input() {
     ImGuiIO& io = ImGui::GetIO();
+    // One ordered stream: keys/text/mouse are replayed in arrival order, at most one mouse state
+    // change per frame (InjectedReplayer), so "Ctrl down, click, Ctrl up" keeps its order even
+    // when the whole sequence arrives in a single poll.
+    injected_replayer_.step(injected_frame_events_);
+    const bool mouse_driven = injected_replayer_.mouse_driven();
+    const platform::InjectedMouseSample& cur = injected_replayer_.mouse();
     // Added after the SDL backend's NewFrame, so these events win over the real cursor position
     // the backend polls each frame while it believes the window is focused.
-    if (!injected_mouse_queue_.empty()) {
-        injected_mouse_current_ = injected_mouse_queue_.front();
-        injected_mouse_queue_.pop_front();
-    }
-    const bool mouse_driven = injected_.mouse_active || !injected_mouse_queue_.empty();
     if (mouse_driven) {
         // The backend already queued the real cursor position this frame; rewrite every pending
         // position event so no frame (and no trickled event) ever sees the real cursor.
         for (ImGuiInputEvent& e : ImGui::GetCurrentContext()->InputEventsQueue) {
             if (e.Type == ImGuiInputEventType_MousePos) {
-                e.MousePos.PosX = injected_mouse_current_.x;
-                e.MousePos.PosY = injected_mouse_current_.y;
+                e.MousePos.PosX = cur.x;
+                e.MousePos.PosY = cur.y;
             }
         }
-        io.AddMousePosEvent(injected_mouse_current_.x, injected_mouse_current_.y);
-        for (int b = 0; b < 3; ++b) { // left, right, middle
-            const bool now_down = (injected_mouse_current_.buttons >> b) & 1u;
-            const bool was_down = (injected_prev_buttons_ >> b) & 1u;
-            if (now_down != was_down) {
-                io.AddMouseButtonEvent(b, now_down);
-            }
-        }
-        injected_prev_buttons_ = injected_mouse_current_.buttons;
-        // Wheel samples replay in order with the position/button samples, one per frame.
-        if (injected_mouse_current_.wheel_x != 0.0f || injected_mouse_current_.wheel_y != 0.0f) {
-            io.AddMouseWheelEvent(injected_mouse_current_.wheel_x, injected_mouse_current_.wheel_y);
-        }
-        injected_mouse_current_.wheel_x = injected_mouse_current_.wheel_y = 0.0f; // once only
+        io.AddMousePosEvent(cur.x, cur.y);
     } else if (injected_prev_active_) {
         // Gesture ended: release anything still held so ImGui is never left mid-drag.
         for (int b = 0; b < 3; ++b) {
@@ -371,39 +359,52 @@ void EditorApp::apply_injected_input() {
     }
     injected_prev_active_ = mouse_driven;
 
-    for (const auto& key : injected_.keys) {
-        // Running modifier state in event order (a Ctrl tap inside one poll still counts).
-        u32 mod_bit = 0;
-        if (key.vk == 0x10 || key.vk == 0xA0 || key.vk == 0xA1) mod_bit = platform::kInjectedModShift;
-        if (key.vk == 0x11 || key.vk == 0xA2 || key.vk == 0xA3) mod_bit = platform::kInjectedModCtrl;
-        if (key.vk == 0x12 || key.vk == 0xA4 || key.vk == 0xA5) mod_bit = platform::kInjectedModAlt;
-        if (key.down) injected_applied_mods_ |= mod_bit; else injected_applied_mods_ &= ~mod_bit;
-        // io.KeyCtrl etc. derive from the ImGuiMod_* pseudo keys (the SDL backend sends both).
-        if (mod_bit == platform::kInjectedModShift) io.AddKeyEvent(ImGuiMod_Shift, (injected_applied_mods_ & mod_bit) != 0);
-        if (mod_bit == platform::kInjectedModCtrl) io.AddKeyEvent(ImGuiMod_Ctrl, (injected_applied_mods_ & mod_bit) != 0);
-        if (mod_bit == platform::kInjectedModAlt) io.AddKeyEvent(ImGuiMod_Alt, (injected_applied_mods_ & mod_bit) != 0);
-        if (const ImGuiKey ik = imgui_key_from_vk(key.vk); ik != ImGuiKey_None) {
-            io.AddKeyEvent(ik, key.down);
-        }
-        // Printable keys also produce text so injected typing works in input fields. Not with
-        // Ctrl/Alt held: that is a shortcut (Ctrl+A), not typing.
-        const bool printable = (key.vk >= 'A' && key.vk <= 'Z') || (key.vk >= '0' && key.vk <= '9') ||
-                               key.vk == 0x20;
-        if (key.down && printable && (injected_applied_mods_ & (platform::kInjectedModCtrl | platform::kInjectedModAlt)) == 0) {
-            const bool upper = (injected_applied_mods_ & platform::kInjectedModShift) != 0;
-            const yr::u32 ch = (key.vk >= 'A' && key.vk <= 'Z')
-                                   ? static_cast<yr::u32>(key.vk - 'A' + (upper ? 'A' : 'a'))
-                                   : static_cast<yr::u32>(key.vk);
-            io.AddInputCharacter(ch);
+    for (const platform::InjectedEvent& ev : injected_frame_events_) {
+        if (ev.kind == platform::InjectedEvent::Kind::Mouse) {
+            for (int b = 0; b < 3; ++b) { // left, right, middle
+                const bool now_down = (ev.mouse.buttons >> b) & 1u;
+                const bool was_down = (injected_prev_buttons_ >> b) & 1u;
+                if (now_down != was_down) io.AddMouseButtonEvent(b, now_down);
+            }
+            injected_prev_buttons_ = ev.mouse.buttons;
+            if (ev.mouse.wheel_x != 0.0f || ev.mouse.wheel_y != 0.0f) {
+                io.AddMouseWheelEvent(ev.mouse.wheel_x, ev.mouse.wheel_y);
+            }
+        } else if (ev.kind == platform::InjectedEvent::Kind::Text) {
+            // Confirmed text (kInjectedTextMessage): one queue entry per code point, in order.
+            io.AddInputCharacter(static_cast<unsigned int>(ev.codepoint));
+        } else {
+            apply_injected_key(ev.key);
         }
     }
-    injected_.keys.clear();
+}
 
-    // Confirmed text (kInjectedTextMessage): one queue entry per code point, order preserved.
-    for (const char32_t cp : injected_text_) {
-        io.AddInputCharacter(static_cast<unsigned int>(cp));
+void EditorApp::apply_injected_key(const platform::InjectedKey& key) {
+    ImGuiIO& io = ImGui::GetIO();
+    // Running modifier state in event order (a Ctrl tap inside one poll still counts).
+    u32 mod_bit = 0;
+    if (key.vk == 0x10 || key.vk == 0xA0 || key.vk == 0xA1) mod_bit = platform::kInjectedModShift;
+    if (key.vk == 0x11 || key.vk == 0xA2 || key.vk == 0xA3) mod_bit = platform::kInjectedModCtrl;
+    if (key.vk == 0x12 || key.vk == 0xA4 || key.vk == 0xA5) mod_bit = platform::kInjectedModAlt;
+    if (key.down) injected_applied_mods_ |= mod_bit; else injected_applied_mods_ &= ~mod_bit;
+    // io.KeyCtrl etc. derive from the ImGuiMod_* pseudo keys (the SDL backend sends both).
+    if (mod_bit == platform::kInjectedModShift) io.AddKeyEvent(ImGuiMod_Shift, (injected_applied_mods_ & mod_bit) != 0);
+    if (mod_bit == platform::kInjectedModCtrl) io.AddKeyEvent(ImGuiMod_Ctrl, (injected_applied_mods_ & mod_bit) != 0);
+    if (mod_bit == platform::kInjectedModAlt) io.AddKeyEvent(ImGuiMod_Alt, (injected_applied_mods_ & mod_bit) != 0);
+    if (const ImGuiKey ik = imgui_key_from_vk(key.vk); ik != ImGuiKey_None) {
+        io.AddKeyEvent(ik, key.down);
     }
-    injected_text_.clear();
+    // Printable keys also produce text so injected typing works in input fields. Not with
+    // Ctrl/Alt held: that is a shortcut (Ctrl+A), not typing.
+    const bool printable = (key.vk >= 'A' && key.vk <= 'Z') || (key.vk >= '0' && key.vk <= '9') ||
+                           key.vk == 0x20;
+    if (key.down && printable && (injected_applied_mods_ & (platform::kInjectedModCtrl | platform::kInjectedModAlt)) == 0) {
+        const bool upper = (injected_applied_mods_ & platform::kInjectedModShift) != 0;
+        const yr::u32 ch = (key.vk >= 'A' && key.vk <= 'Z')
+                               ? static_cast<yr::u32>(key.vk - 'A' + (upper ? 'A' : 'a'))
+                               : static_cast<yr::u32>(key.vk);
+        io.AddInputCharacter(ch);
+    }
 }
 
 Result<EditorFrameMetrics> EditorApp::tick_and_render_frame(rhi::TextureHandle external_target,

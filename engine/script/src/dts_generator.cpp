@@ -85,6 +85,13 @@ export interface ScriptContext<TProps = Record<string, unknown>> {
     getTransform(): Transform;
     /** True while the key is held, e.g. "w", "a", "space", "left". Always false headless. */
     isKeyDown(key: string): boolean;
+    /** Pointer in window client coordinates; buttons is a bit mask (1 left, 2 right, 4 middle);
+     *  wheelX/wheelY are this update's scroll notches (+y = away from the user). All 0 headless. */
+    getMouse(): { x: number; y: number; buttons: number; wheelX: number; wheelY: number };
+    /** True while the button is held: 0/"left", 1/"right", 2/"middle". Always false headless. */
+    isMouseDown(button: 0 | 1 | 2 | "left" | "right" | "middle"): boolean;
+    /** Scroll notches delivered since the previous update (+y = away from the user). */
+    getWheel(): { x: number; y: number };
     /** Read-only Transform of another entity by scene id (e.g. "hero_drone"); undefined if absent. */
     findTransform(entityId: string): Transform | undefined;
     setTransform(transform: Transform): void;

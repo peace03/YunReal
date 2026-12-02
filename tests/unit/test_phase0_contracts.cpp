@@ -225,3 +225,60 @@ TEST_CASE("Injected input: virtual keys map to the names scripts and the player 
     CHECK_FALSE(in.mouse_active);
     CHECK(in.keys.empty());
 }
+
+TEST_CASE("Injected input: one ordered stream keeps keys, text, clicks and wheel in arrival order",
+          "[platform][input]") {
+    using namespace yr::platform;
+    InjectedInputBuffer buf;
+    // "Ctrl down -> click (press, release) -> wheel -> text -> Ctrl up", all before one poll.
+    buf.push_message(kInjectedKeyMessage, 0x11, 1, 1000);
+    buf.push_message(kInjectedMouseMessage, 0, 10 | (20 << 16), 1001);
+    buf.push_message(kInjectedMouseMessage, 1, 10 | (20 << 16), 1002);
+    buf.push_message(kInjectedMouseMessage, 0, 10 | (20 << 16), 1003);
+    buf.push_message(kInjectedWheelMessage, 120, 0, 1004);
+    buf.push_message(kInjectedTextMessage, 0xD55C, 0, 1005);
+    buf.push_message(kInjectedTextMessage, 0xD800, 0, 1005); // lone surrogate: dropped
+    buf.push_message(kInjectedKeyMessage, 0x11, 0, 1006);
+    InjectedInput in;
+    buf.poll(in, 1010);
+    using K = InjectedEvent::Kind;
+    const std::vector<K> kinds = {K::Key, K::Mouse, K::Mouse, K::Mouse, K::Mouse, K::Text, K::Key};
+    REQUIRE(in.events.size() == kinds.size());
+    for (std::size_t i = 0; i < kinds.size(); ++i) CHECK(in.events[i].kind == kinds[i]);
+    CHECK(in.events[4].mouse.wheel_y == 1.0f);
+    CHECK(in.text == U"\xD55C");
+
+    // Replay: events apply in order, at most one mouse state change per frame.
+    InjectedReplayer replay;
+    replay.push(std::move(in));
+    std::vector<InjectedEvent> f;
+    replay.step(f); // Ctrl down + hover
+    REQUIRE(f.size() == 2);
+    CHECK((f[0].kind == K::Key && f[0].key.down));
+    CHECK(replay.mouse().buttons == 0u);
+    replay.step(f); // press, never merged with the hover or the release
+    REQUIRE(f.size() == 1);
+    CHECK(replay.mouse().buttons == 1u);
+    replay.step(f); // release
+    CHECK(replay.mouse().buttons == 0u);
+    replay.step(f); // wheel sample (delivered once; the held state carries no wheel)
+    REQUIRE(f.size() == 1);
+    CHECK(f[0].mouse.wheel_y == 1.0f);
+    CHECK(replay.mouse().wheel_y == 0.0f);
+    replay.step(f); // trailing text + Ctrl up drain together, after every mouse event
+    REQUIRE(f.size() == 2);
+    CHECK(f[0].kind == K::Text);
+    CHECK((f[1].kind == K::Key && !f[1].key.down));
+    replay.step(f);
+    CHECK(f.empty());
+
+    // Activity rule boundaries: stamped later than the poll clock, and exactly at the 1.5 s edge.
+    InjectedInputBuffer b2;
+    b2.push_message(kInjectedMouseMessage, 1, 5 | (5 << 16), 2001);
+    b2.poll(in, 2000);
+    CHECK(in.mouse_active); // now < ticks must not wrap into "ended"
+    b2.poll(in, 2001 + 1499);
+    CHECK(in.mouse_active);
+    b2.poll(in, 2001 + 1500);
+    CHECK_FALSE(in.mouse_active);
+}

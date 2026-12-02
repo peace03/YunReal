@@ -593,3 +593,60 @@ TEST_CASE("Editor: color emoji font merges via FreeType, falls back when absent"
     }
     ImGui::DestroyContext(ctx);
 }
+
+TEST_CASE("Editor: Ctrl down, click, Ctrl up arriving in one poll keeps Ctrl held during the click",
+          "[editor][input][gpu]") {
+    yr::editor::EditorApp editor;
+    yr::editor::EditorConfig cfg{};
+    cfg.headless = true;
+    cfg.width = 320;
+    cfg.height = 180;
+    cfg.initial_scene = find_arena_scene_path();
+    auto init = editor.initialize(cfg);
+    if (!init) {
+        SKIP("Headless Vulkan editor unavailable: " << init.error().message);
+    }
+    REQUIRE(editor.tick_and_render_frame().has_value());
+
+    // Sample (Ctrl, left button) right after NewFrame, i.e. what widgets see that frame.
+    struct Seen { bool ctrl; bool down; };
+    static std::vector<Seen> seen;
+    seen.clear();
+    ImGuiContextHook hook{};
+    hook.Type = ImGuiContextHookType_NewFramePost;
+    hook.Callback = [](ImGuiContext* c, ImGuiContextHook*) {
+        seen.push_back({c->IO.KeyCtrl, c->IO.MouseDown[0]});
+    };
+    const ImGuiID hook_id = ImGui::AddContextHook(ImGui::GetCurrentContext(), &hook);
+
+    using namespace yr::platform;
+    InjectedInput in;
+    in.mouse_active = true;
+    auto key = [](int vk, bool down) {
+        return InjectedEvent{.kind = InjectedEvent::Kind::Key, .key = {.vk = vk, .down = down}};
+    };
+    auto mouse = [](yr::u32 buttons) {
+        return InjectedEvent{.kind = InjectedEvent::Kind::Mouse, .mouse = {50.0f, 50.0f, buttons}};
+    };
+    in.events = {key(0x11, true), mouse(0), mouse(1), mouse(0), key(0x11, false)};
+    editor.set_injected_input(std::move(in));
+    for (int i = 0; i < 8; ++i) REQUIRE(editor.tick_and_render_frame().has_value());
+    ImGui::RemoveContextHook(ImGui::GetCurrentContext(), hook_id);
+
+    bool saw_click_with_ctrl = false;
+    bool saw_click_without_ctrl = false;
+    bool ctrl_released_after_click = false;
+    bool click_seen = false;
+    for (const Seen& s : seen) {
+        if (s.down) {
+            click_seen = true;
+            (s.ctrl ? saw_click_with_ctrl : saw_click_without_ctrl) = true;
+        } else if (click_seen && !s.ctrl) {
+            ctrl_released_after_click = true; // Ctrl up came only after the press
+        }
+    }
+    CHECK(saw_click_with_ctrl);
+    CHECK_FALSE(saw_click_without_ctrl);
+    CHECK(ctrl_released_after_click);
+    editor.shutdown();
+}

@@ -36,6 +36,18 @@ struct ScriptEngineDesc {
 };
 
 /// TypeScript / QuickJS-NG scripting runtime interface for entity lifecycle and hot-reload.
+/// Pointer state read by ctx.getMouse() / isMouseDown() / getWheel(). x/y are window client
+/// coordinates, `buttons` bit 0 = left, 1 = right, 2 = middle. Wheel notches (+y = away from the
+/// user) ACCUMULATE across set_mouse_state calls until the next step_update consumes them, so a
+/// scroll is seen exactly once even when a frame runs zero or several fixed steps.
+struct ScriptMouseState {
+    f32 x = 0.0f;
+    f32 y = 0.0f;
+    u32 buttons = 0;
+    f32 wheel_x = 0.0f;
+    f32 wheel_y = 0.0f;
+};
+
 class IScriptEngine {
 public:
     virtual ~IScriptEngine() = default;
@@ -72,6 +84,10 @@ public:
     /// Keys currently held by the player (lower-case names, e.g. "w", "space"), read by
     /// ctx.isKeyDown(). Headless/MCP stepping passes none, so simulation stays deterministic.
     virtual void set_pressed_keys(std::vector<std::string> keys) = 0;
+
+    /// Mouse state for ctx.getMouse(). Headless/MCP stepping never calls it: x = y = 0, no
+    /// buttons, no wheel, so simulation stays deterministic.
+    virtual void set_mouse_state(const ScriptMouseState& state) = 0;
 };
 
 /// Creates the QuickJS-NG TypeScript scripting runtime instance.
