@@ -513,3 +513,63 @@ export function onUpdate(ctx: any, dt: number): void {
     // Lookups are read-only: the other entity is untouched.
     CHECK(beacon.get<yr::ecs::Transform>().position[2] == Catch::Approx(4.5f));
 }
+
+TEST_CASE("Script: ctx.getMouse / isMouseDown / getWheel read the host pointer, wheel once",
+          "[script][input]") {
+    TempDirGuard tmp("mouse");
+    const auto sdk_dir = find_sdk_ts_dir();
+    REQUIRE(!sdk_dir.empty());
+    auto engine_res = yr::script::create_quickjs_script_engine(
+        yr::script::ScriptEngineDesc{.ts_sdk_dir = sdk_dir});
+    REQUIRE(engine_res.has_value());
+    auto& engine = *engine_res;
+
+    // Typed against the real SDK d.ts (no `any`): proves the declarations compile.
+    const auto ts = tmp.dir / "mouse_probe.ts";
+    write_ts_file(ts, R"(
+import type { ScriptContext } from "./yunreal";
+export function onUpdate(ctx: ScriptContext, dt: number): void {
+    const m = ctx.getMouse();
+    const w = ctx.getWheel();
+    const tr = ctx.getTransform();
+    tr.position[0] = m.x;
+    tr.position[1] = m.y + (ctx.isMouseDown("right") ? 1000.0 : 0.0) + (ctx.isMouseDown(0) ? 100.0 : 0.0);
+    tr.position[2] = w.y * 10.0 + m.wheelY + m.buttons * 0.001;
+    ctx.setTransform(tr);
+}
+)");
+
+    {   // the shipped SDK declarations expose the same API
+        std::ifstream dts(sdk_dir / "yunreal.d.ts");
+        const std::string text((std::istreambuf_iterator<char>(dts)), std::istreambuf_iterator<char>());
+        CHECK(text.find("getMouse()") != std::string::npos);
+        CHECK(text.find("isMouseDown(") != std::string::npos);
+        CHECK(text.find("getWheel()") != std::string::npos);
+    }
+
+    yr::ecs::World world;
+    flecs::entity probe = world.create_entity("mouse_probe");
+    probe.set<yr::ecs::Transform>({});
+    REQUIRE(engine->bundle_and_load_module(ts, world).has_value());
+    REQUIRE(engine->attach_entity_script(world, probe, ts).has_value());
+
+    // Headless default: nothing set -> zeros.
+    REQUIRE(engine->step_update(world, 0.016f).has_value());
+    CHECK(probe.get<yr::ecs::Transform>().position[0] == Catch::Approx(0.0f));
+    CHECK(probe.get<yr::ecs::Transform>().position[1] == Catch::Approx(0.0f));
+    CHECK(probe.get<yr::ecs::Transform>().position[2] == Catch::Approx(0.0f));
+
+    // Left + right held at (30, 40); two polls of wheel before one update accumulate (+2, +1).
+    engine->set_mouse_state({.x = 30.0f, .y = 40.0f, .buttons = 3u, .wheel_y = 2.0f});
+    engine->set_mouse_state({.x = 30.0f, .y = 40.0f, .buttons = 3u, .wheel_y = 1.0f});
+    REQUIRE(engine->step_update(world, 0.016f).has_value());
+    const auto p = probe.get<yr::ecs::Transform>().position;
+    CHECK(p[0] == Catch::Approx(30.0f));
+    CHECK(p[1] == Catch::Approx(1140.0f));
+    CHECK(p[2] == Catch::Approx(30.0f + 3.0f + 0.003f)); // 3 notches seen as getWheel and wheelY
+
+    // The wheel is consumed by that update; position/buttons persist.
+    REQUIRE(engine->step_update(world, 0.016f).has_value());
+    CHECK(probe.get<yr::ecs::Transform>().position[1] == Catch::Approx(1140.0f));
+    CHECK(probe.get<yr::ecs::Transform>().position[2] == Catch::Approx(0.003f));
+}
