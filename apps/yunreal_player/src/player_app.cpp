@@ -484,6 +484,22 @@ int run_windowed(const PlayerOptions& opts) {
 } // namespace
 
 int run_player_app(const PlayerOptions& options) {
+    // External project: shaders/, sdk/ and schemas/ are looked up from the cwd upward, so when
+    // the cwd is outside the engine (and not an already-anchored package) run from engine_root.
+    if (!options.engine_root.empty()) {
+        std::error_code ec;
+        bool has_shaders = false;
+        for (auto dir = std::filesystem::current_path(ec); !ec && !dir.empty() && !has_shaders;) {
+            has_shaders = std::filesystem::is_directory(dir / "shaders", ec);
+            const auto parent = dir.parent_path();
+            if (parent == dir) break;
+            dir = parent;
+        }
+        const auto root = path_from_utf8(options.engine_root);
+        if (!has_shaders && std::filesystem::is_directory(root / "shaders", ec)) {
+            std::filesystem::current_path(root, ec);
+        }
+    }
     if (options.show_help) {
         print_player_usage();
         return 0;

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yunreal.dev/schemas/yun.project.schema.json",
+  "title": "YunReal External Game Project Manifest (yunreal.project.json)",
+  "type": "object",
+  "required": ["version", "name", "default_scene"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "type": "string", "const": "1.0" },
+    "name": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$" },
+    "engine_root": {
+      "type": "string",
+      "description": "YunReal 엔진 루트 경로. 패키징된 빌드에서는 \".\" (프로젝트 폴더 기준 상대 경로 허용)."
+    },
+    "default_scene": {
+      "type": "string",
+      "minLength": 1,
+      "description": "프로젝트 폴더 기준 상대 경로의 기본 씬."
+    },
+    "width": { "type": "integer", "minimum": 16, "maximum": 16384, "default": 1280 },
+    "height": { "type": "integer", "minimum": 16, "maximum": 16384, "default": 720 },
+    "rt_gi": { "type": "boolean", "default": false },
+    "rt_gi_half_res": { "type": "boolean", "default": false }
+  }
+}

@@ -1,7 +1,9 @@
 ﻿[CmdletBinding()]
 param(
     [string]$OutDir = "",
-    [switch]$SkipBuild
+    [switch]$SkipBuild,
+    # 외부 게임 프로젝트 폴더. 지정하면 dist\<name>\<name>.exe 로 독립 실행 패키지를 만든다.
+    [string]$Project = ""
 )
 
 # 플레이 가능한 아레나 데모(YunRealArena) 배포 폴더를 만든다 (Release 빌드).
@@ -13,7 +15,16 @@ $RepoRoot = Split-Path -Parent $PSScriptRoot
 $Preset = "windows-msvc-release"
 . (Join-Path $PSScriptRoot "vulkan_env.ps1")
 
-if (-not $OutDir) { $OutDir = Join-Path $RepoRoot "dist\YunRealArena" }
+$GameName = "YunRealArena"
+if ($Project) {
+    $Project = (Resolve-Path -LiteralPath $Project).Path
+    $manifestPath = Join-Path $Project "yunreal.project.json"
+    if (-not (Test-Path $manifestPath)) { throw "프로젝트 매니페스트가 없습니다: $manifestPath" }
+    $manifest = Get-Content -Raw -Encoding UTF8 $manifestPath | ConvertFrom-Json
+    $GameName = $manifest.name
+    if ($GameName -notmatch '^[A-Za-z0-9_-]+$') { throw "프로젝트 name 이 안전한 식별자가 아닙니다: $GameName" }
+}
+if (-not $OutDir) { $OutDir = Join-Path $RepoRoot "dist\$GameName" }
 
 if (-not $SkipBuild) {
     & powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "build.ps1") -Preset $Preset
@@ -34,7 +45,7 @@ function Copy-Tree([string]$RelPath) {
 }
 
 # 1. 실행 파일 (게임 이름으로)
-Copy-Item $exe (Join-Path $OutDir "YunRealArena.exe")
+Copy-Item $exe (Join-Path $OutDir "$GameName.exe")
 
 # 2. Slang 런타임 셰이더 컴파일러 (Vulkan SDK에서 앱 로컬 배포)
 if (-not $env:VULKAN_SDK) { throw "VULKAN_SDK를 찾을 수 없어 slang DLL을 복사할 수 없습니다." }
@@ -52,12 +63,27 @@ Get-ChildItem $crt.FullName -Filter "*.dll" | Copy-Item -Destination $OutDir
 
 # 4. 런타임 에셋: 셰이더(런타임 Slang 컴파일), 샘플 게임, 스키마
 Copy-Tree "shaders"
-Copy-Tree "samples\03_vertical_slice"
+if (-not $Project) { Copy-Tree "samples\03_vertical_slice" }
 Copy-Tree "schemas"
 
 # 5. TypeScript 게임플레이 툴체인: SDK 소스 + 네이티브 esbuild.exe (Node.js 없이 CLI 경로로 번들)
 Copy-Tree "sdk\ts\src"
 Copy-Tree "sdk\ts\node_modules\@esbuild\win32-x64"
+
+# 5b. 외부 프로젝트: 매니페스트(배포용 engine_root ".")와 게임 폴더. 플레이어가 exe 옆 yunreal.project.json 을 자동 감지한다.
+if ($Project) {
+    $manifest.engine_root = "."
+    # BOM 없는 UTF-8 JSON
+    [System.IO.File]::WriteAllText((Join-Path $OutDir "yunreal.project.json"),
+        (($manifest | ConvertTo-Json -Depth 8) + "`n"), (New-Object System.Text.UTF8Encoding($false)))
+    foreach ($d in @("scenes", "materials", "scripts", "assets")) {
+        $src = Join-Path $Project $d
+        if (Test-Path $src) { Copy-Item -Recurse -Force $src (Join-Path $OutDir $d) }
+    }
+    $sizeMb = [math]::Round(((Get-ChildItem $OutDir -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), 1)
+    Write-Host "==> 패키지 완료: $OutDir ($sizeMb MB)"
+    return
+}
 
 # 6. 플레이 안내
 @"

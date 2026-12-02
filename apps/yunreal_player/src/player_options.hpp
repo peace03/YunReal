@@ -20,6 +20,8 @@ struct PlayerOptions {
     bool bg_input = false; ///< accept PostMessage-injected input (scripts/bg_input.ps1)
     std::string scene_path = "samples/03_vertical_slice/scenes/arena.yun.scene.json";
     std::string out_dir;
+    std::string project_dir;  ///< --project / auto-detected yunreal.project.json folder (UTF-8)
+    std::string engine_root;  ///< manifest engine_root resolved against project_dir (UTF-8)
     std::vector<std::string> aovs = {"lit"};
     u32 frames = 10;
     u32 width = 1280;
