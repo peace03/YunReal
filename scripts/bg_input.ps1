@@ -6,9 +6,17 @@ param(
     # 대상 프로세스 이름 (확장자 제외): yunreal_editor, yunreal_player, YunRealArena ...
     [Parameter(Mandatory = $true)]
     [string]$Process,
-    # click: 창 클라이언트 좌표 (제목 표시줄·테두리를 뺀 영역 기준; -Action info로 오프셋 확인)
+    # click: 좌표. 기본은 창 클라이언트 좌표 (제목 표시줄·테두리를 뺀 영역 기준; -Action info로 오프셋 확인)
+    # -CoordSpace 로 스크린샷/창 좌표를 주면 스크립트가 클라이언트 좌표로 자동 변환한다.
     [int]$X = 0,
     [int]$Y = 0,
+    # client(기본) = SDL 클라이언트 좌표(DPI 독립 포인트, 앱이 받는 값 그대로)
+    # screenshot  = 창 전체(제목 표시줄 포함) 캡처 이미지의 픽셀 좌표 (물리 픽셀, DPI 배율 포함)
+    # window      = 창 사각형(GetWindowRect) 왼쪽 위에서 잰 DPI 독립 포인트
+    [ValidateSet("client", "screenshot", "window")]
+    [string]$CoordSpace = "client",
+    # screenshot 이 축소된 이미지일 때 그 이미지의 가로 픽셀 수 (0 = 축소 없음, 1:1)
+    [int]$ShotWidth = 0,
     [ValidateSet("left", "right", "middle")]
     [string]$Button = "left",
     # key/keys: 키 이름 (w a s d up down left right space esc enter tab backspace 0-9 a-z)
@@ -44,6 +52,7 @@ param(
 #   powershell -ExecutionPolicy Bypass -File scripts/bg_input.ps1 -Action key   -Process YunRealArena -Key w -HoldMs 800
 #   드래그(보간 10스텝):  -Action drag -Process yunreal_editor -X 900 -Y 200 -ToX 960 -ToY 200 -Steps 12
 #   휠 스크롤(아래 3노치): -Action scroll -Process yunreal_editor -X 100 -Y 300 -Notches -3
+#   스크린샷 좌표로 클릭: -Action click -Process yunreal_editor -CoordSpace screenshot -X 323 -Y 609  (자동 변환; 축소 이미지면 -ShotWidth)
 #   더블클릭:             -Action doubleclick -Process yunreal_editor -X 100 -Y 300
 #   Shift+클릭 / Ctrl+드래그: -Action click ... -Modifiers shift   /   -Action drag ... -Modifiers ctrl
 #   Ctrl+A:               -Action keys -Process yunreal_editor -Keys ctrl,a
@@ -63,6 +72,8 @@ public static class YrWin {
     [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref POINT p);
+    [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr ctx);
 }
 "@
 
@@ -71,6 +82,11 @@ $WM_YR_KEY = 0x8000 + 0x12     # wParam = 가상 키 코드, lParam = 1 누름 /
 $WM_YR_WHEEL = 0x8000 + 0x13   # wParam = 휠 델타 i16 (노치 x 120, 양수 = 위), lParam bit0 = 가로
 
 $WM_YR_TEXT = 0x8000 + 0x14    # wParam = UTF-32 코드포인트 하나 (순서대로 전송, 서로게이트는 합쳐서 보냄)
+
+# PowerShell 은 기본이 DPI 비인식이라 GetWindowRect 등이 가상화된(배율 적용 전) 값을 돌려준다.
+# 스크린샷은 물리 픽셀이므로 Per-Monitor V2(-4)로 올려 물리 픽셀 좌표를 얻는다
+# (trycua/cua 의 Windows 드라이버, Windows-MCP 도 같은 이유로 PMv2 를 선언한다).
+try { [void][YrWin]::SetProcessDpiAwarenessContext([IntPtr]::new(-4)) } catch { }
 
 $proc = Get-Process -Name $Process -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
 if (-not $proc) { throw "'$Process' 프로세스의 창을 찾지 못했습니다." }
@@ -81,6 +97,34 @@ function Send([uint32]$msg, [int64]$w, [int64]$l) {
         throw "PostMessage 실패 (msg=0x{0:X})" -f $msg
     }
 }
+# 창 기하: 모두 물리 픽셀. offX/offY = 클라이언트 원점이 창 사각형 왼쪽 위에서 떨어진 거리.
+function Geometry {
+    $client = New-Object YrWin+RECT; $win = New-Object YrWin+RECT; $pt = New-Object YrWin+POINT
+    [void][YrWin]::GetClientRect($hwnd, [ref]$client); [void][YrWin]::GetWindowRect($hwnd, [ref]$win)
+    [void][YrWin]::ClientToScreen($hwnd, [ref]$pt)
+    $dpi = [YrWin]::GetDpiForWindow($hwnd); if ($dpi -eq 0) { $dpi = 96 }
+    [pscustomobject]@{
+        ClientW = $client.Right; ClientH = $client.Bottom; WinW = $win.Right - $win.Left; WinH = $win.Bottom - $win.Top
+        OffX = $pt.X - $win.Left; OffY = $pt.Y - $win.Top; Dpi = $dpi; Scale = $dpi / 96.0
+    }
+}
+# 입력 좌표 -> 앱이 받는 클라이언트 좌표(포인트). 변환식은 -Action info 가 출력한다.
+#   screenshot: client = (shot * (WinW / ShotWidth) - Off) / Scale    (ShotWidth 0 이면 배율 1)
+#   window    : client = win - Off / Scale
+function ToClient([int]$x, [int]$y) {
+    if ($CoordSpace -eq "client") { return @($x, $y) }
+    $g = Geometry
+    if ($CoordSpace -eq "screenshot") {
+        $k = if ($ShotWidth -gt 0) { $g.WinW / $ShotWidth } else { 1.0 }
+        return @([int][Math]::Round(($x * $k - $g.OffX) / $g.Scale), [int][Math]::Round(($y * $k - $g.OffY) / $g.Scale))
+    }
+    @([int][Math]::Round($x - $g.OffX / $g.Scale), [int][Math]::Round($y - $g.OffY / $g.Scale))
+}
+if ($Action -in @("click", "doubleclick", "drag", "scroll")) {
+    $X, $Y = ToClient $X $Y
+    if ($Action -eq "drag") { $ToX, $ToY = ToClient $ToX $ToY }
+}
+
 function MouseState([int]$buttons, [int]$x, [int]$y) {
     Send $WM_YR_MOUSE $buttons ([int64]((($y -band 0xFFFF) -shl 16) -bor ($x -band 0xFFFF)))
 }
@@ -142,11 +186,13 @@ function TypeText([string]$text) {
 
 switch ($Action) {
     "info" {
-        $client = New-Object YrWin+RECT; $win = New-Object YrWin+RECT; $pt = New-Object YrWin+POINT
-        [void][YrWin]::GetClientRect($hwnd, [ref]$client); [void][YrWin]::GetWindowRect($hwnd, [ref]$win)
-        [void][YrWin]::ClientToScreen($hwnd, [ref]$pt)
-        "hwnd=0x{0:X} title='{1}' client={2}x{3} client_origin_in_window=({4},{5})" -f $hwnd.ToInt64(), $proc.MainWindowTitle,
-            $client.Right, $client.Bottom, ($pt.X - $win.Left), ($pt.Y - $win.Top)
+        $g = Geometry
+        "hwnd=0x{0:X} title='{1}' client={2}x{3}px client_origin_in_window=({4},{5})px dpi={6} scale={7:N2}" -f $hwnd.ToInt64(),
+            $proc.MainWindowTitle, $g.ClientW, $g.ClientH, $g.OffX, $g.OffY, $g.Dpi, $g.Scale
+        "window={0}x{1}px client_points={2}x{3}" -f $g.WinW, $g.WinH, [Math]::Round($g.ClientW / $g.Scale), [Math]::Round($g.ClientH / $g.Scale)
+        "-CoordSpace screenshot: client = (shot * (window_px / ShotWidth) - ({0},{1})) / {2:N2}   (ShotWidth 생략 시 배율 1)" -f $g.OffX, $g.OffY, $g.Scale
+        "-CoordSpace window    : client = window - ({0:N1},{1:N1})" -f ($g.OffX / $g.Scale), ($g.OffY / $g.Scale)
+        "-CoordSpace client    : 변환 없음 (기본)"
     }
     "click" {
         # ImGui는 호버를 한 프레임 먼저 봐야 클릭을 버튼에 넘긴다: 이동 -> 잠시 대기 -> 누름 -> 뗌.
