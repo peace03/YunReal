@@ -18,6 +18,13 @@ Both `yunreal_cli --mcp` (stdio JSON-RPC 2.0) and a running `yunreal_editor` / `
 | `shader.recompile` | `shader_path` (or `"all"`) | Success or structured Slang diagnostics (`file`, `line`, `message`) |
 | `script.reload` | `module_path` (or `"all"`) | Compile duration (ms), success or TypeScript/QuickJS diagnostics |
 | `sim.step` | `steps`, `fixed_dt`, `seed` | Deterministic post-step entity diffs, physics contacts, console logs |
+| `render.capture_review_pack` | `bounds_min/max`, `views[]` (최대 12), `output_dir`, optional `camera_transform_pointer` | 6방위(hero·4방위 궤도·top_down) 캡처 + Rec.709 노출/암부/클리핑 자동 경고(`review_report.json`), 카메라 RAII 복구 |
+
+### 2.1 AI 대화형 제작 워크플로우 도구 (Phase 5+)
+- **공간 접지 배치 & 체크포인트 (`yr_scene`: `scene_authoring.hpp`)**: `SceneCheckpointStack`(최대 32 깊이 FIFO 스냅샷·ID/최신 롤백), `place_grounded`(지지체 상단면 자동 접지 + `avoid_overlap` 나선 회피), `scatter_grounded`(시드 결정론·최소 간격 산포).
+- **멀티뷰 자가-비평 팩 (`yr_ai_bridge`: `review_pack.hpp`, MCP `render.capture_review_pack`)**: 바운딩 박스 기준 6방위 카메라 포즈 자동 생성, Rec.709 휘도 백분위·암부 크러시·하이라이트 클리핑 진단(`near_black_frame`/`underexposed`/`overexposed`/`flat_contrast`), 중간 실패 시 부분 보고서 기록 및 라이브 카메라 RAII 복구.
+- **헤드리스 자동 플레이테스트 (`yr_runtime`: `playtest_runner.hpp`)**: `.yun.replay.json` 입력 타임라인 기반 결정론적 고속 시뮬레이션(`run_headless_playtest`), 추적 엔티티 이동 거리·정체(끼임) 자동 감지, 목표 로그 달성 시 조기 종료, 스레드 안전 영구 `spdlog` 콜백 싱크.
+- **원스톱 glTF 애셋 임포터 (`yr_asset`: `asset_importer.hpp`, CLI `yunreal_cli asset import`)**: 미터 단위 스케일 정규화(`--target-height`), 바닥 피벗(`min_y = 0`) 정렬, 수직 중심 정렬된 자식 `Collider` 포함 `.yun.prefab.json` 및 `import_report.json` 자동 생성(`prefab_name` 경로 탈출 차단).
 
 ## 3. Supported AOV Channels (`yr::rhi::AovKind`)
 - `Lit`: Final tonemapped LDR beauty frame
