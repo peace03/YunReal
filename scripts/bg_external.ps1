@@ -4,6 +4,7 @@ param(
     [ValidateSet(
         "list", "invoke", "set-value", "get-value", "toggle", "select", "scroll", "expand", "win-screenshot",
         "click-control", "send-text", "get-text", "win-scroll",
+        "desktop-launch", "desktop-exec", "desktop-list", "desktop-screenshot",
         "cdp-list", "cdp-click", "cdp-type", "cdp-key", "cdp-scroll", "cdp-eval", "cdp-screenshot")]
     [string]$Action,
 
@@ -42,6 +43,10 @@ param(
     [string]$Out = "",           # *-screenshot 저장 경로 (PNG)
     [int]$Delta = 300,           # cdp-scroll 픽셀
 
+    # ---- 숨은 데스크톱 (desktop-*) ----
+    [string]$DesktopName = "",   # 반드시 "Yr" 로 시작 (사용자의 Default 데스크톱 오조작 방지)
+    [string]$Command = "",       # desktop-launch: 실행할 명령줄 / desktop-exec: 숨은 데스크톱 안에서 돌릴 bg_external.ps1 인자
+
     # 동작 전후 GetCursorPos / GetForegroundWindow 가 같은지 검사해 출력한다 (실패 시 종료 코드 3).
     [switch]$Guard
 )
@@ -56,6 +61,11 @@ param(
 #               + win-screenshot(PrintWindow). 표준 Win32 컨트롤 앱(메모장 등)용
 #   (c) CDP   : cdp-list / cdp-click / cdp-type / cdp-key / cdp-scroll / cdp-eval / cdp-screenshot
 #               (Chrome/Edge/Electron 을 --remote-debugging-port 로 띄운 경우. OS 입력과 완전히 무관)
+#
+#   (d) 숨은 데스크톱: desktop-launch / desktop-exec / desktop-list / desktop-screenshot
+#               CreateDesktop 으로 만든 별도 데스크톱에 앱을 띄워 사용자 화면·포커스와 완전히 분리한다.
+#               주의: 입력 데스크톱이 아니므로 SendInput 은 불가(실측: 반환 0, ERROR_ACCESS_DENIED).
+#               그 안에서는 (a)(b) 경로를 desktop-exec 로 실행해야 한다 (창 메시지·UIA 는 같은 데스크톱 프로세스만 가능).
 #
 # 안전 원칙
 #   - SendInput / SetCursorPos / SetForegroundWindow / AttachThreadInput 을 쓰지 않는다 (사용자 입력 장치·포커스 불변).
@@ -351,9 +361,109 @@ function Get-SelectorCenter([string]$sel) {
 }
 $script:vk = @{ Enter = 13; Tab = 9; Backspace = 8; Escape = 27; ArrowLeft = 37; ArrowUp = 38; ArrowRight = 39; ArrowDown = 40; Delete = 46; Home = 36; End = 35; PageUp = 33; PageDown = 34 }
 
+
+if (-not ("YrDesk" -as [type])) {
+    Add-Type -ReferencedAssemblies System.Drawing -Language CSharp -TypeDefinition @"
+using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Text;
+public static class YrDesk {
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateDesktopW(string n, IntPtr d, IntPtr dm, uint f, uint a, IntPtr sa);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr OpenDesktopW(string n, uint f, bool inh, uint a);
+    [DllImport("user32.dll")] static extern bool CloseDesktop(IntPtr h);
+    delegate bool EnumProc(IntPtr h, IntPtr l);
+    [DllImport("user32.dll")] static extern bool EnumDesktopWindows(IntPtr d, EnumProc p, IntPtr l);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr h, StringBuilder s, int n);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+    [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint f);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool CreateProcessW(string app, StringBuilder cmd, IntPtr pa, IntPtr ta, bool inh, uint fl, IntPtr env, string dir, ref STARTUPINFO si, out PROCESS_INFORMATION pi);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+    [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(IntPtr h, uint ms);
+    static bool HasWindow(IntPtr desk) {
+        bool found = false;
+        EnumDesktopWindows(desk, (w, x) => { var s = new StringBuilder(8); if (GetWindowTextW(w, s, 8) > 0 && IsWindowVisible(w)) found = true; return true; }, IntPtr.Zero);
+        return found;
+    }
+    [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct STARTUPINFO { public int cb; public string r, lpDesktop, t; public int x, y, xs, ys, xc, yc, fill, flags; public short show, r2; public IntPtr r2p, hi, ho, he; }
+    [StructLayout(LayoutKind.Sequential)] struct PROCESS_INFORMATION { public IntPtr hProcess, hThread; public int pid, tid; }
+    const uint GENERIC_ALL = 0x10000000;
+    // 데스크톱 객체는 마지막 핸들과 그 위 프로세스가 사라지면 소멸한다. 프로세스를 띄운 뒤 핸들만 닫는다.
+    public static int Launch(string name, string cmd) {
+        IntPtr h = CreateDesktopW(name, IntPtr.Zero, IntPtr.Zero, 0, GENERIC_ALL, IntPtr.Zero);
+        if (h == IntPtr.Zero) throw new Exception("CreateDesktop 실패: " + Marshal.GetLastWin32Error());
+        try {
+            var si = new STARTUPINFO(); si.cb = Marshal.SizeOf(si); si.lpDesktop = "WinSta0\\" + name;
+            PROCESS_INFORMATION pi;
+            if (!CreateProcessW(null, new StringBuilder(cmd), IntPtr.Zero, IntPtr.Zero, false, 0x08000000, IntPtr.Zero, null, ref si, out pi))   // CREATE_NO_WINDOW: 부모 콘솔을 물려받지 않게 함(안 그러면 호출자 파이프가 자식 종료까지 닫히지 않는다). DETACHED_PROCESS 는 powershell 이 죽어서 불가(실측)
+                throw new Exception("CreateProcess 실패: " + Marshal.GetLastWin32Error());
+            CloseHandle(pi.hThread);
+            // 새 프로세스가 창을 만들거나 종료하기 전에 데스크톱 핸들을 닫으면 데스크톱이 소멸해 프로세스가 죽는다(실측). 창이 생길 때까지 대기.
+            for (int i = 0; i < 150; i++) {
+                if (WaitForSingleObject(pi.hProcess, 200) == 0) break;
+                if (HasWindow(h)) break;
+            }
+            CloseHandle(pi.hProcess);
+            return pi.pid;
+        } finally { CloseDesktop(h); }
+    }
+    public static List<string> Windows(string name) {
+        IntPtr h = OpenDesktopW(name, 0, false, GENERIC_ALL);
+        if (h == IntPtr.Zero) throw new Exception("데스크톱 '" + name + "' 을(를) 열 수 없습니다(없거나 비어서 소멸): " + Marshal.GetLastWin32Error());
+        var l = new List<string>();
+        try {
+            EnumDesktopWindows(h, (w, x) => { var s = new StringBuilder(256); GetWindowTextW(w, s, 256); if (s.Length > 0 && IsWindowVisible(w)) l.Add(((long)w).ToString() + "|" + s.ToString()); return true; }, IntPtr.Zero);
+        } finally { CloseDesktop(h); }
+        return l;
+    }
+    public static string CaptureTitle(string name, string title, string path) {
+        IntPtr d = OpenDesktopW(name, 0, false, GENERIC_ALL);
+        if (d == IntPtr.Zero) throw new Exception("데스크톱 '" + name + "' 을(를) 열 수 없습니다: " + Marshal.GetLastWin32Error());
+        try {
+            var hits = new List<IntPtr>();
+            EnumDesktopWindows(d, (w, x) => { var s = new StringBuilder(256); GetWindowTextW(w, s, 256); if (IsWindowVisible(w) && s.ToString().IndexOf(title, StringComparison.OrdinalIgnoreCase) >= 0) hits.Add(w); return true; }, IntPtr.Zero);
+            if (hits.Count != 1) throw new Exception("제목 '*" + title + "*' 창이 " + hits.Count + "개입니다 (정확히 1개여야 함)");
+            IntPtr w2 = hits[0]; RECT r; GetWindowRect(w2, out r); int cw = r.R - r.L, ch = r.B - r.T;
+            if (cw <= 0 || ch <= 0) throw new Exception("창 크기를 얻지 못했습니다");
+            var bmp = new System.Drawing.Bitmap(cw, ch); var g = System.Drawing.Graphics.FromImage(bmp); IntPtr dc = g.GetHdc();
+            bool ok = PrintWindow(w2, dc, 2); g.ReleaseHdc(dc); g.Dispose();
+            bmp.Save(path, System.Drawing.Imaging.ImageFormat.Png); bmp.Dispose();
+            return cw + "x" + ch + " PrintWindow=" + ok;
+        } finally { CloseDesktop(d); }
+    }
+}
+"@
+}
+
 # ---------------------------------------------------------------- 실행
 function Invoke-Action {
     switch -Wildcard ($Action) {
+        "desktop-*" {
+            if ($DesktopName -notlike "Yr*") { Fail "-DesktopName 은 'Yr' 로 시작해야 합니다 (사용자의 Default 데스크톱 보호). 예: -DesktopName YrAgent1" }
+            switch ($Action) {
+                "desktop-launch" {
+                    if (-not $Command) { Fail "-Command (실행할 명령줄) 필요" }
+                    $p = [YrDesk]::Launch($DesktopName, $Command)
+                    Write-Output "숨은 데스크톱 '$DesktopName' 에서 실행: pid=$p (종료: Stop-Process -Id $p)"
+                }
+                "desktop-list" { [YrDesk]::Windows($DesktopName) | ForEach-Object { Write-Output $_ } }
+                "desktop-screenshot" {
+                    if (-not $Out -or -not $Title) { Fail "-Title 과 -Out 필요" }
+                    Write-Output ("저장: $Out " + [YrDesk]::CaptureTitle($DesktopName, $Title, $Out))
+                }
+                "desktop-exec" {
+                    # 숨은 데스크톱 안에서 이 스크립트를 다시 실행한다 (UIA/창 메시지는 같은 데스크톱의 프로세스에서만 가능)
+                    if (-not $Command) { Fail "-Command (bg_external.ps1 인자, 예: '-Action invoke -Process x -Title y -Name Go') 필요" }
+                    $o = Join-Path $env:TEMP ("yr_desktop_exec_{0}.out" -f [guid]::NewGuid().ToString("N"))
+                    $cl = 'cmd.exe /c powershell.exe -NoProfile -ExecutionPolicy Bypass -File "{0}" {1} > "{2}" 2>&1' -f $PSCommandPath, $Command, $o
+                    $p = [YrDesk]::Launch($DesktopName, $cl)
+                    for ($i = 0; $i -lt 60; $i++) { if (-not (Get-Process -Id $p -ErrorAction SilentlyContinue)) { break }; Start-Sleep -Milliseconds 500 }
+                    if (Test-Path $o) { Get-Content $o -Encoding Oem; Remove-Item $o -Force }   # cmd 리다이렉트는 OEM 코드페이지로 기록됨
+                }
+            }
+            return
+        }
         "cdp-*" {
             $tgt = Get-CdpTarget
             if ($Action -eq "cdp-list") { Write-Output "$($tgt.title) | $($tgt.url)"; return }
