@@ -4,6 +4,8 @@
 //   diffuse GI:  albedo * kD * (gathered radiance - unoccluded sky average)
 // Misses equal the sky term and change nothing; hits add bounce light and colour bleeding
 // (or remove sky light the geometry blocks).
+// Half-res signals (RtGiPipelineDesc::half_res_trace) are joint-bilaterally upsampled from the
+// 2x2 surrounding signal texels, weighted by plane distance and normal similarity to this pixel.
 [[vk::binding(0, 0)]]
 cbuffer CompositeConstants {
     float4x4 inv_view_proj;
@@ -35,6 +37,66 @@ float3 env_brdf_approx(float3 f0, float roughness, float n_dot_v) {
     return f0 * ab.x + ab.y;
 }
 
+float3 world_pos(int2 px, float depth) {
+    float2 uv = (float2(px) + 0.5f) / float2(width, height);
+    float2 ndc = float2(uv.x * 2.0f - 1.0f, 1.0f - uv.y * 2.0f);
+    float4 wh = mul(inv_view_proj, float4(ndc, depth, 1.0f));
+    return wh.xyz / max(abs(wh.w), 1e-6f);
+}
+
+// Signal value for full-res pixel p (surface P, normal N, camera distance dist). Signal texel i
+// was traced at the G-Buffer pixel under its centre (rt_common.slang gbuffer_pixel).
+// `neutral` (the unoccluded-sky value, i.e. no change) is returned when every tap is sky.
+float3 fetch_signal(Texture2D<float4> tex, int2 p, float3 P, float3 N, float dist,
+                    float3 neutral) {
+    uint tw;
+    uint th;
+    tex.GetDimensions(tw, th);
+    if (tw >= width && th >= height) {
+        return tex.Load(int3(p, 0)).rgb;
+    }
+    int2 ts = int2(max(uint2(tw, th), uint2(1, 1)));
+    int2 gsize = int2(width, height);
+    float2 scale = float2(gsize) / float2(ts); // G-Buffer pixels per signal texel
+    // Continuous signal coordinate of this pixel's centre; taps are the 2x2 texels around it.
+    float2 x0 = (float2(p) + 0.5f) / scale - 0.5f;
+    int2 i0 = int2(floor(x0));
+    float2 f = x0 - float2(i0);
+    float plane_tol = 0.01f * dist + 1e-3f;
+    float3 sum = float3(0, 0, 0);
+    float wsum = 0.0f;
+    float best_err = 3.4e38f;
+    float3 best = neutral;
+    for (int y = 0; y < 2; ++y) {
+        for (int x = 0; x < 2; ++x) {
+            int2 i = clamp(i0 + int2(x, y), int2(0, 0), ts - 1);
+            int2 g = min(int2((float2(i) + 0.5f) * scale), gsize - 1);
+            float dq = g_depth.Load(int3(g, 0));
+            float4 nq = g_normal.Load(int3(g, 0));
+            if (dq >= 0.9999f || nq.w < 0.5f) {
+                continue; // sky texel carries no surface signal
+            }
+            // Distance of the tap's surface point from this pixel's tangent plane.
+            float err = abs(dot(world_pos(g, dq) - P, N)) / plane_tol;
+            float3 s = tex.Load(int3(i, 0)).rgb;
+            if (any(isnan(s)) || any(isinf(s))) {
+                continue;
+            }
+            if (err < best_err) {
+                best_err = err;
+                best = s;
+            }
+            float w_bilinear = (x == 0 ? 1.0f - f.x : f.x) * (y == 0 ? 1.0f - f.y : f.y) + 1e-3f;
+            float w_normal = pow(saturate(dot(N, normalize(nq.xyz))), 16.0f);
+            float w = w_bilinear * w_normal * exp(-err);
+            sum += s * w;
+            wsum += w;
+        }
+    }
+    // No similar tap (thin feature / silhouette): the geometrically closest one.
+    return wsum > 1e-4f ? sum / wsum : best;
+}
+
 [shader("compute")]
 [numthreads(8, 8, 1)]
 void cs_main(uint3 tid : SV_DispatchThreadID) {
@@ -47,11 +109,9 @@ void cs_main(uint3 tid : SV_DispatchThreadID) {
     if (depth >= 0.9999f || nrm.w < 0.5f) {
         return;
     }
-    float2 uv = (float2(p) + 0.5f) / float2(width, height);
-    float2 ndc = float2(uv.x * 2.0f - 1.0f, 1.0f - uv.y * 2.0f);
-    float4 wh = mul(inv_view_proj, float4(ndc, depth, 1.0f));
-    float3 P = wh.xyz / max(abs(wh.w), 1e-6f);
+    float3 P = world_pos(p, depth);
     float3 N = normalize(nrm.xyz);
+    float dist = length(camera_pos.xyz - P);
     float3 V = normalize(camera_pos.xyz - P);
     float n_dot_v = saturate(dot(N, V));
     float4 rm = g_rm.Load(int3(p, 0));
@@ -70,14 +130,16 @@ void cs_main(uint3 tid : SV_DispatchThreadID) {
     float3 color = remaining;
     if ((flags & 1u) != 0u) {
         float3 R = reflect(-V, N);
-        float3 env_spec = min(spec_w * sky_radiance(R, ibl), remaining);
+        float3 sky = sky_radiance(R, ibl);
+        float3 env_spec = min(spec_w * sky, remaining);
         remaining -= env_spec;
-        color += spec_w * g_reflections.Load(int3(p, 0)).rgb - env_spec;
+        color += spec_w * fetch_signal(g_reflections, p, P, N, dist, sky) - env_spec;
     }
     if ((flags & 2u) != 0u) {
         float3 kd = (1.0f - spec_w) * (1.0f - metallic);
-        float3 env_diffuse = min(albedo * kd * sky_hemisphere_avg(N, ibl), remaining);
-        color += albedo * kd * g_gi.Load(int3(p, 0)).rgb - env_diffuse;
+        float3 sky = sky_hemisphere_avg(N, ibl);
+        float3 env_diffuse = min(albedo * kd * sky, remaining);
+        color += albedo * kd * fetch_signal(g_gi, p, P, N, dist, sky) - env_diffuse;
     }
     if (any(isnan(color)) || any(isinf(color))) {
         return;

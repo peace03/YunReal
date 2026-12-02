@@ -10,9 +10,10 @@ void cs_main(uint3 tid : SV_DispatchThreadID) {
     if (tid.x >= width || tid.y >= height) {
         return;
     }
-    float2 uv = (float2(tid.xy) + 0.5f) / float2(width, height);
-    float depth = g_depth_tex.SampleLevel(g_point_sampler, uv, 0.0f);
-    float4 nrm = g_normal_tex.SampleLevel(g_point_sampler, uv, 0.0f);
+    float2 uv;
+    int2 g = gbuffer_sample(tid.xy, uv);
+    float depth = g_depth_tex.Load(int3(g, 0));
+    float4 nrm = g_normal_tex.Load(int3(g, 0));
     if (depth >= 0.9999f || nrm.w < 0.5f) {
         g_out[tid.xy] = float4(1, 1, 1, 1);
         return;

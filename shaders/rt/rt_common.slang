@@ -13,7 +13,7 @@ cbuffer RtConstants {
     float4 camera_pos;      // xyz: world position
     float4 sun_dir;         // xyz: direction the light travels, w: normal bias
     float4 sun_radiance;    // rgb: linear radiance scale
-    uint width;
+    uint width;             // trace (output) extent; half of the G-Buffer when half-res
     uint height;
     uint gi_rays;
     uint frame_seed;
@@ -21,6 +21,9 @@ cbuffer RtConstants {
     float sun_angular_radius; // radians (cone half-angle for soft shadows)
     float max_radiance;       // firefly clamp on traced radiance
     uint env_flags;           // bit0: IBL cubemaps bound (bindings 8-10)
+    uint gbuffer_width;       // full-res G-Buffer extent the depth/normal/rm inputs have
+    uint gbuffer_height;
+    uint2 rt_pad;
 };
 
 [[vk::binding(1, 0)]] Texture2D<float> g_depth_tex;
@@ -40,6 +43,21 @@ cbuffer RtConstants {
 float3 safe_normalize(float3 v) {
     float l2 = dot(v, v);
     return l2 > 1e-12f ? v * rsqrt(l2) : float3(0, 0, 0);
+}
+
+// Full-res G-Buffer pixel under the centre of output texel `tid` (identity at full res; exact for
+// odd sizes too, e.g. 1279 -> 640). rt_denoise/rt_composite use the same mapping.
+int2 gbuffer_pixel(uint2 tid) {
+    float2 gbuf = float2(max(uint2(gbuffer_width, gbuffer_height), uint2(1, 1)));
+    float2 trace = float2(max(uint2(width, height), uint2(1, 1)));
+    return min(int2((float2(tid) + 0.5f) * gbuf / trace), int2(gbuf) - 1);
+}
+
+// G-Buffer pixel + its uv for output texel `tid`.
+int2 gbuffer_sample(uint2 tid, out float2 uv) {
+    int2 g = gbuffer_pixel(tid);
+    uv = (float2(g) + 0.5f) / float2(max(gbuffer_width, 1u), max(gbuffer_height, 1u));
+    return g;
 }
 
 float3 reconstruct_world_pos(float2 uv, float depth) {

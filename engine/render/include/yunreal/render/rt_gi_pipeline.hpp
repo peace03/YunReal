@@ -26,6 +26,9 @@ struct RtGiPipelineDesc {
     bool enable_denoiser = true;
     /// RDG path: adds RT reflections / diffuse GI to hdr_lit in an `rt_composite` pass.
     bool enable_composite = true;
+    /// RDG path: trace (and denoise) rt_shadows / rt_reflections / gi_irradiance at half
+    /// resolution; rt_composite bilaterally upsamples them into the full-res hdr_lit.
+    bool half_res_trace = false;
 };
 
 /// One ray-traced mesh instance. Vertex/index buffers must be created with
@@ -57,7 +60,8 @@ struct RtGiInputs {
 };
 
 /// Outputs: shadows R16_FLOAT, reflections/gi_irradiance RGBA16_FLOAT (all with uav = true).
-/// Invalid handles skip the corresponding pass.
+/// Invalid handles skip the corresponding pass. Each pass traces at its output's extent; a
+/// smaller output than camera.width x height samples the G-Buffer at a strided pixel.
 struct RtGiOutputs {
     rhi::TextureHandle shadows{};
     rhi::TextureHandle reflections{};

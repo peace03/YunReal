@@ -22,8 +22,12 @@ struct RtConstantsGpu {
     f32 sun_angular_radius;
     f32 max_radiance;
     u32 env_flags;
+    u32 gbuffer_width;
+    u32 gbuffer_height;
+    u32 pad0;
+    u32 pad1;
 };
-static_assert(sizeof(RtConstantsGpu) == 144);
+static_assert(sizeof(RtConstantsGpu) == 160);
 
 // Same lux -> radiance scale as the deferred lighting pass, so traced bounce light and the
 // composited result agree with direct lighting.
@@ -78,7 +82,7 @@ Result<void> RtGiPipeline::trace_passes(rhi::IRhiDevice& device, rhi::IRhiComman
     const u32 height = (std::max)(camera.height, 1u);
     ++s.frame_counter;
 
-    const RtConstantsGpu constants{
+    RtConstantsGpu constants{
         .inv_view_proj = camera.inv_view_proj,
         .camera_pos = {camera.position[0], camera.position[1], camera.position[2], 0.0f},
         .sun_dir = {dir[0], dir[1], dir[2], kNormalBias},
@@ -95,6 +99,10 @@ Result<void> RtGiPipeline::trace_passes(rhi::IRhiDevice& device, rhi::IRhiComman
                       s.environment.irradiance_cubemap.is_valid())
                          ? 1u
                          : 0u,
+        .gbuffer_width = width,
+        .gbuffer_height = height,
+        .pad0 = 0,
+        .pad1 = 0,
     };
 
     struct PassJob {
@@ -112,6 +120,10 @@ Result<void> RtGiPipeline::trace_passes(rhi::IRhiDevice& device, rhi::IRhiComman
         if (!job.enabled || !job.target.is_valid()) {
             continue;
         }
+        // Trace at the output's extent (half-res RDG targets); 0 = unknown -> full res.
+        const UVec2 ext = device.texture_extent(job.target);
+        constants.width = ext.x > 0u ? (std::min)(ext.x, width) : width;
+        constants.height = ext.y > 0u ? (std::min)(ext.y, height) : height;
         auto ubo = s.ubo_arena.upload(
             device, std::span<const u8>(reinterpret_cast<const u8*>(&constants), sizeof(constants)));
         if (!ubo) {
@@ -128,7 +140,7 @@ Result<void> RtGiPipeline::trace_passes(rhi::IRhiDevice& device, rhi::IRhiComman
                                s.instance_slice.size_bytes);
         cmd.set_storage_texture(0, 7, job.target, 0, 0);
         (void)rt_bind_environment(s, cmd); // same validity test as env_flags above
-        cmd.dispatch((width + 7u) / 8u, (height + 7u) / 8u, 1u, job.name);
+        cmd.dispatch((constants.width + 7u) / 8u, (constants.height + 7u) / 8u, 1u, job.name);
     }
     return {};
 }
@@ -164,6 +176,7 @@ Result<void> RtGiPipeline::register_with_rdg(RenderGraph& graph, const PbrCamera
     state->lights = lights;
     state->draws.assign(draws.begin(), draws.end());
 
+    const f32 trace_scale = s.desc.half_res_trace ? 0.5f : 1.0f;
     const RdgResourceDesc resources[] = {
         {.name = "gbuffer_normal", .format = "RGBA16_FLOAT", .aov = "normal", .render_target = true},
         {.name = "gbuffer_roughness_metallic", .format = "RGBA8_UNORM", .aov = "roughness_metallic",
@@ -171,9 +184,9 @@ Result<void> RtGiPipeline::register_with_rdg(RenderGraph& graph, const PbrCamera
         {.name = "depth", .format = "D32_FLOAT", .aov = "depth", .render_target = true},
         {.name = "rt_accel_token", .format = "R16_FLOAT", .fixed_width = 1u, .fixed_height = 1u,
          .uav = true},
-        {.name = "rt_shadows", .format = "R16_FLOAT", .uav = true},
-        {.name = "rt_reflections", .format = "RGBA16_FLOAT", .uav = true},
-        {.name = "gi_irradiance", .format = "RGBA16_FLOAT", .uav = true},
+        {.name = "rt_shadows", .format = "R16_FLOAT", .scale = trace_scale, .uav = true},
+        {.name = "rt_reflections", .format = "RGBA16_FLOAT", .scale = trace_scale, .uav = true},
+        {.name = "gi_irradiance", .format = "RGBA16_FLOAT", .scale = trace_scale, .uav = true},
         {.name = "gbuffer_velocity", .format = "RG16_FLOAT", .render_target = true},
         {.name = "gbuffer_albedo", .format = "RGBA8_UNORM", .aov = "albedo", .render_target = true},
         {.name = "hdr_lit", .format = "RGBA16_FLOAT", .aov = "hdr_lit", .render_target = true},
