@@ -354,7 +354,7 @@ Result<void> EngineRuntime::Impl::initialize_gpu() {
             : (config.shader_root / "rdg" / "default_pbr.yun.rdg.json");
 
     if (auto r = pbr_pipeline.initialize(
-            *device, {.shadow_map_resolution = 1024, .ibl_env_size = 32, .enable_gtao = true, .enable_csm = true});
+            *device, {.shadow_map_resolution = 2048, .ibl_env_size = 512, .enable_gtao = true, .enable_csm = true});
         !r) {
         return r;
     }

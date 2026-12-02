@@ -149,34 +149,6 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         }
     });
 
-    const Vec3 cam_pos(cam_tr.position[0], cam_tr.position[1], cam_tr.position[2]);
-    const Mat4 cam_rot = ecs::euler_yxz_deg_to_mat4(cam_tr.rotation_euler_deg);
-    const Vec3 cam_fwd = glm::normalize(Vec3(cam_rot * Vec4(0.0f, 0.0f, -1.0f, 0.0f)));
-    const Vec3 cam_up = glm::normalize(Vec3(cam_rot * Vec4(0.0f, 1.0f, 0.0f, 0.0f)));
-    const Mat4 view = glm::lookAtRH(cam_pos, cam_pos + cam_fwd, cam_up);
-    const Mat4 proj = glm::perspectiveRH_ZO(
-        glm::radians(cam_cfg.fov_deg),
-        static_cast<f32>(width) / static_cast<f32>(height),
-        cam_cfg.near_plane,
-        cam_cfg.far_plane);
-    const Mat4 vp = proj * view;
-
-    const render::PbrCameraData camera{
-        .view_proj = mat4_to_array(vp),
-        .inv_view_proj = mat4_to_array(glm::inverse(vp)),
-        .view = mat4_to_array(view),
-        .proj = mat4_to_array(proj),
-        .prev_view_proj = has_prev_view_proj ? prev_view_proj : mat4_to_array(vp),
-        .position = {cam_pos.x, cam_pos.y, cam_pos.z},
-        .near_plane = cam_cfg.near_plane,
-        .far_plane = cam_cfg.far_plane,
-        .width = width,
-        .height = height,
-        .jitter = {0.0f, 0.0f},
-    };
-    prev_view_proj = camera.view_proj;
-    has_prev_view_proj = true;
-
     render::PbrLightData lights{};
     Vec3 sun_to_sky = glm::normalize(Vec3(0.4f, 0.8f, 0.3f));
     world.raw().each([&](flecs::entity, const ecs::Transform& tr, const ecs::DirectionalLight& dl) {
@@ -198,6 +170,70 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     postfx_settings.use_hdri_skybox = ibl.is_custom_hdri;
     world.raw().each([&](flecs::entity, const ecs::SkyAtmosphere& sky) { postfx_settings.sky = sky; });
     world.raw().each([&](flecs::entity, const ecs::PostProcessVolume& vol) { postfx_settings.volume = vol; });
+
+    const Vec3 cam_pos(cam_tr.position[0], cam_tr.position[1], cam_tr.position[2]);
+    const Mat4 cam_rot = ecs::euler_yxz_deg_to_mat4(cam_tr.rotation_euler_deg);
+    const Vec3 cam_fwd = glm::normalize(Vec3(cam_rot * Vec4(0.0f, 0.0f, -1.0f, 0.0f)));
+    const Vec3 cam_up = glm::normalize(Vec3(cam_rot * Vec4(0.0f, 1.0f, 0.0f, 0.0f)));
+    const Mat4 view = glm::lookAtRH(cam_pos, cam_pos + cam_fwd, cam_up);
+    const Mat4 proj_unjittered = glm::perspectiveRH_ZO(
+        glm::radians(cam_cfg.fov_deg),
+        static_cast<f32>(width) / static_cast<f32>(height),
+        cam_cfg.near_plane,
+        cam_cfg.far_plane);
+    const Mat4 vp_unjittered = proj_unjittered * view;
+
+    // 16-phase Halton(2,3) sub-pixel projection jitter for TAA (cancelled in gbuffer.slang velocity).
+    auto halton = [](u32 idx, u32 base) -> f32 {
+        f32 f = 1.0f;
+        f32 r = 0.0f;
+        while (idx > 0u) {
+            f /= static_cast<f32>(base);
+            r += f * static_cast<f32>(idx % base);
+            idx /= base;
+        }
+        return r;
+    };
+    std::array<f32, 2> jitter{0.0f, 0.0f};
+    Mat4 proj = proj_unjittered;
+    if (postfx_settings.volume.taa_enabled) {
+        const u32 phase = static_cast<u32>(frame_index % 16ull) + 1u;
+        jitter[0] = halton(phase, 2u) - 0.5f;
+        jitter[1] = halton(phase, 3u) - 0.5f;
+        // GLM perspectiveRH_ZO has proj[2][3] = -1, so ndc.x shifts by -proj[2][0].
+        proj[2][0] -= (2.0f * jitter[0]) / static_cast<f32>(width);
+        proj[2][1] += (2.0f * jitter[1]) / static_cast<f32>(height);
+    }
+    const Mat4 vp = proj * view;
+
+    const render::PbrCameraData camera{
+        .view_proj = mat4_to_array(vp),
+        .inv_view_proj = mat4_to_array(glm::inverse(vp)),
+        .view = mat4_to_array(view),
+        .proj = mat4_to_array(proj),
+        .prev_view_proj = has_prev_view_proj ? prev_view_proj : mat4_to_array(vp_unjittered),
+        .position = {cam_pos.x, cam_pos.y, cam_pos.z},
+        .near_plane = cam_cfg.near_plane,
+        .far_plane = cam_cfg.far_plane,
+        .width = width,
+        .height = height,
+        .jitter = jitter,
+        .gtao_radius = postfx_settings.volume.gtao_radius,
+        .gtao_intensity = postfx_settings.volume.gtao_intensity,
+        .frame_index = static_cast<u32>(frame_index),
+    };
+    prev_view_proj = mat4_to_array(vp_unjittered);
+    has_prev_view_proj = true;
+
+    // Pass exact CSM cascade matrices to volumetric fog for aligned god rays.
+    render::CsmCascadeData csm_for_fog{};
+    render::PbrPipeline::compute_csm_cascades(camera, lights, 2048u, csm_for_fog);
+    for (u32 c = 0; c < render::CsmCascadeData::kMaxCascades; ++c) {
+        std::memcpy(&postfx_settings.csm_light_view_proj[c], csm_for_fog.light_view_proj[c].data(), sizeof(Mat4));
+    }
+    postfx_settings.csm_split_depths = Vec4(csm_for_fog.split_depths[0], csm_for_fog.split_depths[1],
+                                            csm_for_fog.split_depths[2], csm_for_fog.split_depths[3]);
+    postfx_settings.has_csm_matrices = lights.sun.cast_shadows;
 
     // 2. Collect draw items (PBR + optional RT-GI / Meshlets).
     std::vector<render::PbrDrawItem> draws;

@@ -177,6 +177,10 @@ public:
                                                 std::string_view hdri_or_preset = {});
     /// `hdri_or_preset` of the last successful bake_ibl (empty before the first one).
     [[nodiscard]] const std::string& ibl_source() const noexcept;
+    static void compute_csm_cascades(const PbrCameraData& camera,
+                                     const PbrLightData& lights,
+                                     u32 shadow_map_resolution,
+                                     CsmCascadeData& out_csm);
     [[nodiscard]] Result<void> render_shadow_cascades(rhi::IRhiDevice& device,
                                                       rhi::IRhiCommandList& cmd_list,
                                                       const PbrCameraData& camera,

@@ -10,6 +10,13 @@
 
 namespace yr::render {
 
+void PbrPipeline::compute_csm_cascades(const PbrCameraData& camera,
+                                       const PbrLightData& lights,
+                                       u32 shadow_map_resolution,
+                                       CsmCascadeData& out_csm) {
+    pbr_detail::compute_csm_cascades(camera, lights, shadow_map_resolution, out_csm);
+}
+
 Result<void> PbrPipeline::render_shadow_cascades(rhi::IRhiDevice& device,
                                                  rhi::IRhiCommandList& cmd_list,
                                                  const PbrCameraData& camera,
