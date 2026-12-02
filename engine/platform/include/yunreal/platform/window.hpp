@@ -26,6 +26,9 @@ struct WindowDesc {
 ///   kInjectedKeyMessage:   wParam = virtual-key code, lParam = 1 key down / 0 key up
 inline constexpr u32 kInjectedMouseMessage = 0x8000u + 0x11u;
 inline constexpr u32 kInjectedKeyMessage = 0x8000u + 0x12u;
+/// kInjectedTextMessage: wParam = ONE confirmed UTF-32 code point (no surrogates; the sender
+/// splits UTF-16 pairs). Order is preserved; there is no IME composition state (see docs §6).
+inline constexpr u32 kInjectedTextMessage = 0x8000u + 0x14u;
 
 struct InjectedKey {
     i32 vk = 0; ///< Windows virtual-key code
@@ -45,6 +48,7 @@ struct InjectedInput {
     bool mouse_active = false;
     std::vector<InjectedMouseSample> mouse_samples; ///< oldest first, since the last poll
     std::vector<InjectedKey> keys;                  ///< oldest first, since the last poll
+    std::u32string text;                            ///< confirmed code points, in send order
 };
 
 /// Lower-case key name matching Event::key_name / script ctx.isKeyDown ("w", "left", "space",
