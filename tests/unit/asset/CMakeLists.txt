@@ -1,5 +1,6 @@
 add_executable(yr_asset_tests
     test_asset.cpp
+    test_asset_hdr.cpp
 )
 
 target_link_libraries(yr_asset_tests
