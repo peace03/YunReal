@@ -12,7 +12,7 @@ cbuffer TonemapConstants {
     float contrast;
     float saturation;
     uint auto_exposure_enabled;
-    float _pad0;
+    uint tonemap_look; // 0 = Default, 1 = Punchy
     float _pad1;
 };
 
@@ -63,15 +63,23 @@ float3 tonemap_agx_linear(float3 color) {
     float3 val = mul(kAgxInset, max(color, 0.0f));
     val = clamp(log2(max(val, 1e-10f)), kMinEv, kMaxEv);
     val = (val - kMinEv) / (kMaxEv - kMinEv);
-    if (contrast != 1.0f) {
+    // Punchy look: steeper log slope about mid grey lifts the upper range before the shoulder
+    // compresses it, then a mild power and a saturation boost follow the curve.
+    const bool punchy = tonemap_look == 1u;
+    float eff_contrast = punchy ? contrast * 1.3f : contrast;
+    float eff_saturation = punchy ? saturation * 1.4f : saturation;
+    if (eff_contrast != 1.0f) {
         // Contrast pivots around 18% grey in the AgX log encoding.
         const float kMidGrey = (log2(0.18f) - kMinEv) / (kMaxEv - kMinEv);
-        val = saturate((val - kMidGrey) * max(contrast, 0.0f) + kMidGrey);
+        val = saturate((val - kMidGrey) * max(eff_contrast, 0.0f) + kMidGrey);
     }
     val = agx_default_contrast_approx(val);
-    if (saturation != 1.0f) {
+    if (punchy) {
+        val = pow(max(val, 1e-7f), float3(1.1f, 1.1f, 1.1f));
+    }
+    if (eff_saturation != 1.0f) {
         float luma = luminance_rec709(val);
-        val = luma + max(saturation, 0.0f) * (val - luma);
+        val = luma + max(eff_saturation, 0.0f) * (val - luma);
     }
     val = mul(kAgxOutset, val);
     val = saturate(val);

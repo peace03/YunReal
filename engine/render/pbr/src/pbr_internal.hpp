@@ -129,7 +129,7 @@ struct alignas(16) TransparentFrameConstantsGpu {
     std::array<f32, 16> view{};
     std::array<f32, 4> camera_pos_near{0.0f, 0.0f, 0.0f, 0.1f};
     std::array<f32, 4> sun_dir_far{0.0f, 1.0f, 0.0f, 1000.0f};
-    std::array<f32, 4> sun_radiance{0.0f, 0.0f, 0.0f, 0.0f};
+    std::array<f32, 4> sun_radiance{0.0f, 0.0f, 0.0f, 0.0f}; // w: time in seconds (water scroll)
     std::array<f32, 2> inv_resolution{1.0f, 1.0f};
     f32 prefilter_max_mip = 4.0f;
     u32 flags = 0; // bit0: has_ibl
@@ -140,10 +140,11 @@ struct alignas(16) TransparentDrawConstantsGpu {
     std::array<f32, 4> base_color_factor{1.0f, 1.0f, 1.0f, 1.0f};
     std::array<f32, 4> pbr_factors{1.0f, 1.0f, 0.0f, 0.0f};  // metallic, roughness, normal scale, emissive map
     std::array<f32, 4> emissive_factor{0.0f, 0.0f, 0.0f, 0.0f};
-    std::array<f32, 4> transmission{0.0f, 1.5f, 4.0f, 0.0f}; // factor, ior, absorption distance
+    std::array<f32, 4> transmission{0.0f, 1.5f, 4.0f, 1.0f}; // factor, ior, absorption distance, max refraction path
     std::array<u32, 4> instance_params{0u, 0u, 0u, 0u};
+    std::array<f32, 4> water_params{0.0f, 0.0f, 0.0f, 0.0f}; // x: foam depth (m), y: normal scroll speed
 };
-static_assert(sizeof(TransparentDrawConstantsGpu) == 80);
+static_assert(sizeof(TransparentDrawConstantsGpu) == 96);
 
 struct BufferSlice {
     rhi::BufferHandle buffer{};

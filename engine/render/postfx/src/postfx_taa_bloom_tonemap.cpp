@@ -42,7 +42,7 @@ struct alignas(16) TonemapConstants {
     f32 contrast = 1.0f;
     f32 saturation = 1.0f;
     u32 auto_exposure_enabled = 0;
-    f32 pad0 = 0.0f;
+    u32 tonemap_look = 0; // 0 = Default, 1 = Punchy
     f32 pad1 = 0.0f;
 };
 static_assert(sizeof(TonemapConstants) == 48);
@@ -248,6 +248,7 @@ Result<void> run_tonemap_agx_pass(rhi::IRhiDevice& device,
         .contrast = clamp_finite(settings.contrast, 0.0f, 4.0f, 1.0f),
         .saturation = clamp_finite(settings.saturation, 0.0f, 4.0f, 1.0f),
         .auto_exposure_enabled = settings.auto_exposure_enabled ? 1u : 0u,
+        .tonemap_look = settings.volume.tonemap_look == 1u ? 1u : 0u,
     };
 
     auto ubo = upload_ubo_struct(device, impl, constants);

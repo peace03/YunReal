@@ -140,6 +140,20 @@ void draw_environment_sections(EditorApp& app, std::string_view eid, flecs::enti
         changed |= ImGui::SliderFloat("Fog Anisotropy", &pp.fog_anisotropy, -0.9f, 0.9f);
         changed |= ImGui::DragFloat("GTAO Radius", &pp.gtao_radius, 0.05f, 0.05f, 10.0f);
         changed |= ImGui::SliderFloat("GTAO Intensity", &pp.gtao_intensity, 0.0f, 3.0f);
+        changed |= ImGui::DragFloat("Fog Max Distance", &pp.fog_max_distance, 1.0f, 1.0f, 5000.0f, "%.0f");
+        changed |= ImGui::DragFloat("Fog Height Falloff", &pp.fog_height_falloff, 0.001f, 0.0f, 1.0f, "%.4f");
+        changed |= ImGui::DragFloat("Fog Base Height", &pp.fog_base_height, 0.1f, -1000.0f, 1000.0f);
+        changed |= ImGui::SliderFloat("Aerial Perspective", &pp.aerial_perspective_strength, 0.0f, 4.0f);
+        changed |= ImGui::SliderFloat("Tonemap Contrast", &pp.tonemap_contrast, 0.5f, 2.0f);
+        changed |= ImGui::SliderFloat("Tonemap Saturation", &pp.tonemap_saturation, 0.0f, 2.0f);
+        {
+            constexpr std::array<const char*, 2> kLooks = {"Default", "Punchy"};
+            int look = pp.tonemap_look == 1u ? 1 : 0;
+            if (ImGui::Combo("Tonemap Look", &look, kLooks.data(), static_cast<int>(kLooks.size()))) {
+                pp.tonemap_look = static_cast<u32>(look);
+                changed = true;
+            }
+        }
         if (changed) {
             commit_component_patch(app, eid, "PostProcessVolume", pp);
         }

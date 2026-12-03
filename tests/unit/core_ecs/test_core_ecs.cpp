@@ -413,3 +413,47 @@ TEST_CASE("validate_path_within_roots confines paths to allowed roots", "[core][
     }
     fs::remove_all(base);
 }
+
+TEST_CASE("PostProcessVolume fog/tonemap fields round-trip and legacy JSON keeps defaults",
+          "[ecs][scene][postfx]") {
+    yr::ecs::World world;
+    const std::string json = R"({"version":"1.0","entities":[{"id":"vol","components":{"PostProcessVolume":{
+        "fog_max_distance":1500.0,"fog_height_falloff":0.01,"fog_base_height":12.5,
+        "aerial_perspective_strength":2.5,"tonemap_contrast":1.2,"tonemap_saturation":0.9,"tonemap_look":1}}}]})";
+    REQUIRE(yr::ecs::load_scene_json(world, json).has_value());
+    auto vol = world.raw().lookup("vol");
+    REQUIRE(vol.is_valid());
+    const auto& pp = vol.get<yr::ecs::PostProcessVolume>();
+    REQUIRE(pp.fog_max_distance == 1500.0f);
+    REQUIRE(pp.fog_base_height == 12.5f);
+    REQUIRE(pp.aerial_perspective_strength == 2.5f);
+    REQUIRE(pp.tonemap_look == 1u);
+
+    auto saved = yr::ecs::save_scene_json(world, yr::ecs::SceneSettings{});
+    REQUIRE(saved.has_value());
+    yr::ecs::World world2;
+    REQUIRE(yr::ecs::load_scene_json(world2, *saved).has_value());
+    const auto& pp2 = world2.raw().lookup("vol").get<yr::ecs::PostProcessVolume>();
+    REQUIRE(pp2.fog_max_distance == 1500.0f);
+    REQUIRE(pp2.fog_height_falloff == 0.01f);
+    REQUIRE(pp2.fog_base_height == 12.5f);
+    REQUIRE(pp2.aerial_perspective_strength == 2.5f);
+    REQUIRE(pp2.tonemap_contrast == 1.2f);
+    REQUIRE(pp2.tonemap_saturation == 0.9f);
+    REQUIRE(pp2.tonemap_look == 1u);
+
+    // Legacy scene: new keys missing -> Phase 0 defaults (identical to the previous look).
+    yr::ecs::World legacy;
+    const std::string old_json = R"({"version":"1.0","entities":[{"id":"vol","components":{"PostProcessVolume":{
+        "bloom_enabled":true,"fog_density":0.014}}}]})";
+    REQUIRE(yr::ecs::load_scene_json(legacy, old_json).has_value());
+    const auto& pp3 = legacy.raw().lookup("vol").get<yr::ecs::PostProcessVolume>();
+    REQUIRE(pp3.fog_density == 0.014f);
+    REQUIRE(pp3.fog_max_distance == 200.0f);
+    REQUIRE(pp3.fog_height_falloff == 0.035f);
+    REQUIRE(pp3.fog_base_height == 0.0f);
+    REQUIRE(pp3.aerial_perspective_strength == 1.0f);
+    REQUIRE(pp3.tonemap_contrast == 1.0f);
+    REQUIRE(pp3.tonemap_saturation == 1.0f);
+    REQUIRE(pp3.tonemap_look == 0u);
+}

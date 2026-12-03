@@ -313,3 +313,73 @@ TEST_CASE("PostFX histogram auto exposure adapts dark and bright HDR toward mid 
     REQUIRE(ae_transition < ae_dark - 5.0);
     h.finish();
 }
+
+TEST_CASE("PostFX volumetric fog honours fog_max_distance, height falloff and base height",
+          "[postfx][vulkan][cinematic]") {
+    Harness h;
+    if (!h.init()) return;
+
+    auto s = neutral_settings();
+    s.volume.volumetric_fog_enabled = true;
+    s.volume.fog_density = 0.01f; // Thin enough that 200 m is not yet opaque.
+    s.sun_direction = {0.3f, 0.6f, -0.74f};
+    auto fog_luma = [&](yr::f32 max_dist, yr::f32 falloff, yr::f32 base) {
+        s.volume.fog_max_distance = max_dist;
+        s.volume.fog_height_falloff = falloff;
+        s.volume.fog_base_height = base;
+        h.cmd->begin();
+        h.clear(0.0f, 0.9998f); // Black geometry ~250m away: output is pure in-scattered fog.
+        REQUIRE(h.postfx.execute_volumetric_fog(*h.device, *h.cmd, s, h.inputs).has_value());
+        h.submit();
+        const yr::Vec3 m = h.mean_hdr(h.inputs.hdr_lit);
+        return 0.2126f * m.r + 0.7152f * m.g + 0.0722f * m.b;
+    };
+
+    const yr::f32 capped = fog_luma(60.0f, 0.035f, 0.0f);     // Fog stops integrating at 60 m.
+    const yr::f32 far_reach = fog_luma(200.0f, 0.035f, 0.0f); // Default cap: more in-scatter.
+    const yr::f32 steep = fog_luma(200.0f, 1.0f, 0.0f);       // Density collapses above the ground.
+    const yr::f32 raised = fog_luma(200.0f, 1.0f, 50.0f);     // Camera sits inside the fog layer.
+    INFO("capped=" << capped << " far=" << far_reach << " steep=" << steep << " raised=" << raised);
+    REQUIRE(capped > 0.0f);
+    REQUIRE(far_reach > capped * 1.3f);
+    REQUIRE(steep < far_reach * 0.5f);
+    REQUIRE(raised > steep * 2.0f);
+    h.finish();
+}
+
+TEST_CASE("PostFX AgX Punchy look lifts highlights and contrast over the default look",
+          "[postfx][vulkan][cinematic]") {
+    Harness h;
+    if (!h.init()) return;
+
+    auto s = neutral_settings();
+    auto luma_for = [&](yr::f32 hdr_value, yr::u32 look, yr::f32 contrast = 1.0f, yr::f32 saturation = 1.0f) {
+        s.volume.tonemap_look = look;
+        s.contrast = contrast;
+        s.saturation = saturation;
+        h.cmd->begin();
+        h.clear(hdr_value, 0.5f);
+        REQUIRE(h.postfx.execute_tonemap_agx(*h.device, *h.cmd, s, h.inputs).has_value());
+        h.submit();
+        (void)h.mean_hdr(h.inputs.hdr_lit);
+        return mean_luma(h.ldr());
+    };
+
+    // Bright outdoor input (HDR 1.0 / 2.0 / 4.0): Punchy relaxes the shoulder and ends brighter.
+    for (const yr::f32 v : {1.0f, 2.0f, 4.0f}) {
+        const yr::f64 def = luma_for(v, 0u);
+        const yr::f64 punchy = luma_for(v, 1u);
+        INFO("hdr=" << v << " default=" << def << " punchy=" << punchy);
+        REQUIRE(punchy > def + 3.0);
+    }
+    // Shadows/mid grey do not lift: the look adds contrast rather than brightness.
+    const yr::f64 dark_def = luma_for(0.05f, 0u);
+    const yr::f64 dark_punchy = luma_for(0.05f, 1u);
+    REQUIRE(dark_punchy < dark_def);
+
+    // Volume contrast/saturation wiring: contrast 1.0 / sat 1.0 equals the default, >1 raises highlights.
+    const yr::f64 base = luma_for(2.0f, 0u, 1.0f, 1.0f);
+    const yr::f64 more = luma_for(2.0f, 0u, 1.4f, 1.0f);
+    REQUIRE(more > base + 3.0);
+    h.finish();
+}

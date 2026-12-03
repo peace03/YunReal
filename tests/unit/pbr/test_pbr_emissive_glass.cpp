@@ -441,3 +441,64 @@ TEST_CASE("Transparent pass survives A -> B -> A resizes with frames in flight",
     device.wait_idle();
     REQUIRE(device.validation_error_count() == 0);
 }
+
+TEST_CASE("Transparent water honours max_refraction_path, shoreline foam and normal scroll",
+          "[pbr][transparent][water][vulkan]") {
+    auto device_ptr = make_sync_validated_device();
+    auto& device = *device_ptr;
+    yr::render::PbrPipeline pbr;
+    REQUIRE(pbr.initialize(device, {.shadow_map_resolution = 256, .ibl_env_size = 64,
+                                    .enable_gtao = false, .enable_csm = false})
+                .has_value());
+    UploadedMesh cube = upload_mesh(device, yr::asset::create_procedural_cube(1.0f));
+    UploadedMesh sphere = upload_mesh(device, yr::asset::create_procedural_uv_sphere(0.6f, 48, 64));
+
+    // Dim seabed wall behind a water sphere: the water thickness over it is small (shallow).
+    const auto floor_draw = make_draw(
+        cube, glm::scale(glm::translate(yr::Mat4(1.0f), yr::Vec3(0.0f, 0.7f, -0.8f)), yr::Vec3(6.0f, 6.0f, 0.2f)),
+        {.base_color_factor = {0.2f, 0.3f, 0.2f, 1.0f}, .metallic_factor = 0.0f, .roughness_factor = 1.0f});
+    auto water = [&](yr::f32 max_path, yr::f32 foam, yr::f32 scroll) {
+        yr::render::PbrMaterialData m{.base_color_factor = {0.2f, 0.5f, 0.8f, 1.0f},
+                                      .metallic_factor = 0.0f,
+                                      .roughness_factor = 0.1f,
+                                      .transmission = 0.9f,
+                                      .ior = 1.33f,
+                                      .absorption_distance = 6.0f};
+        m.max_refraction_path = max_path;
+        m.water_foam_depth = foam;
+        m.water_normal_scroll_speed = scroll;
+        return make_draw(sphere, glm::translate(yr::Mat4(1.0f), yr::Vec3(0.0f, 0.7f, 0.0f)), m);
+    };
+    yr::render::PbrLightData lights{};
+    lights.sun.intensity_lux = 90000.0f;
+    lights.sun.cast_shadows = false;
+    lights.sun_direction = {-0.3f, -0.6f, -0.7f};
+
+    const Frame base = render_frame(device, pbr, {}, {floor_draw, water(1.0f, 0.0f, 0.0f)}, lights);
+    const Frame deep = render_frame(device, pbr, {}, {floor_draw, water(20.0f, 0.0f, 0.0f)}, lights);
+    const Frame foam = render_frame(device, pbr, {}, {floor_draw, water(20.0f, 3.0f, 1.0f)}, lights);
+    CHECK(count_non_finite(base) == 0u);
+    CHECK(count_non_finite(deep) == 0u);
+    CHECK(count_non_finite(foam) == 0u);
+
+    yr::f64 base_sum = 0.0;
+    yr::f64 deep_sum = 0.0;
+    yr::f64 foam_sum = 0.0;
+    for (yr::u32 y = 0; y < kSize; ++y) {
+        for (yr::u32 x = 0; x < kSize; ++x) {
+            base_sum += luminance(base.at(x, y));
+            deep_sum += luminance(deep.at(x, y));
+            foam_sum += luminance(foam.at(x, y));
+        }
+    }
+    UNSCOPED_INFO("base " << base_sum << " deep " << deep_sum << " foam " << foam_sum);
+    // A longer absorption path darkens the water; shallow foam (white, lit) brightens it again.
+    CHECK(deep_sum < base_sum);
+    CHECK(foam_sum > deep_sum);
+
+    sphere.destroy(device);
+    cube.destroy(device);
+    pbr.destroy(device);
+    device.wait_idle();
+    REQUIRE(device.validation_error_count() == 0);
+}

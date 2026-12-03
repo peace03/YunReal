@@ -17,6 +17,10 @@ namespace {
     return dx * dx + dy * dy + dz * dz;
 }
 
+[[nodiscard]] f32 finite_clamp(f32 v, f32 lo, f32 hi, f32 fallback) noexcept {
+    return std::isfinite(v) ? std::clamp(v, lo, hi) : fallback;
+}
+
 } // namespace
 
 Result<void> PbrPipeline::render_transparent(rhi::IRhiDevice& device,
@@ -105,13 +109,15 @@ Result<void> PbrPipeline::render_transparent(rhi::IRhiDevice& device,
     const bool has_ibl = ibl.irradiance_cubemap.is_valid() && ibl.prefilter_cubemap.is_valid() &&
                          ibl.brdf_lut.is_valid();
 
+    // Deterministic 60 Hz clock from the frame counter (the camera carries no wall time).
+    const f32 time_sec = static_cast<f32>(camera.frame_index) * (1.0f / 60.0f);
     const pbr_detail::TransparentFrameConstantsGpu frame_const{
         .view_proj = camera.view_proj,
         .view = camera.view,
         .camera_pos_near = {camera.position[0], camera.position[1], camera.position[2], camera.near_plane},
         .sun_dir_far = {l_to_sun.x, l_to_sun.y, l_to_sun.z, camera.far_plane},
         .sun_radiance = {lights.sun.color[0] * sun_scale, lights.sun.color[1] * sun_scale,
-                         lights.sun.color[2] * sun_scale, 0.0f},
+                         lights.sun.color[2] * sun_scale, time_sec},
         .inv_resolution = {1.0f / static_cast<f32>(width), 1.0f / static_cast<f32>(height)},
         .prefilter_max_mip = static_cast<f32>((std::max)(impl_->prefilter_mip_levels, 1u) - 1u),
         .flags = has_ibl ? 1u : 0u,
@@ -155,8 +161,11 @@ Result<void> PbrPipeline::render_transparent(rhi::IRhiDevice& device,
                             has_normal ? mat.normal_scale : 0.0f, has_emissive ? 1.0f : 0.0f},
             .emissive_factor = {mat.emissive_factor[0], mat.emissive_factor[1], mat.emissive_factor[2], 0.0f},
             .transmission = {std::clamp(mat.transmission, 0.0f, 1.0f), (std::max)(mat.ior, 1.0f),
-                             (std::max)(mat.absorption_distance, 1e-3f), 0.0f},
+                             (std::max)(mat.absorption_distance, 1e-3f),
+                             finite_clamp(mat.max_refraction_path, 0.01f, 50.0f, 1.0f)},
             .instance_params = {instances->first[i], 0u, 0u, 0u},
+            .water_params = {finite_clamp(mat.water_foam_depth, 0.0f, 50.0f, 0.0f),
+                             finite_clamp(mat.water_normal_scroll_speed, 0.0f, 10.0f, 0.0f), 0.0f, 0.0f},
         };
         auto draw_slice = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(draw_const));
         if (!draw_slice) {

@@ -26,7 +26,7 @@ cbuffer TransparentFrameConstants {
     float4x4 view;
     float4 camera_pos_near; // xyz: camera world pos, w: near plane
     float4 sun_dir_far;     // xyz: unit vector TOWARD the sun, w: far plane
-    float4 sun_radiance;    // rgb: sun radiance
+    float4 sun_radiance;    // rgb: sun radiance, w: time (seconds)
     float2 inv_resolution;
     float prefilter_max_mip;
     uint flags;             // bit0: has_ibl
@@ -37,8 +37,9 @@ cbuffer TransparentDrawConstants {
     float4 base_color_factor;
     float4 pbr_factors;     // x: metallic, y: roughness, z: normal map scale (0 = none), w: use_emissive_map
     float4 emissive_factor; // rgb: HDR emissive
-    float4 transmission;    // x: transmission factor, y: ior, z: absorption distance (m)
+    float4 transmission;    // x: transmission factor, y: ior, z: absorption distance (m), w: max refraction path (m)
     uint4 instance_params;  // x: index of this draw's first entry in g_instances
+    float4 water_params;    // x: shoreline foam depth (m, 0 = off), y: normal scroll speed (0 = off)
 };
 
 struct InstanceData {
@@ -61,9 +62,8 @@ struct InstanceData {
 [[vk::binding(13, 0)]] SamplerState g_linear_clamp_sampler;
 [[vk::binding(14, 0)]] SamplerState g_point_clamp_sampler;
 
-// ponytail: refraction/absorption path = distance to the opaque surface behind, capped here;
-// a back-face depth prepass would give the true thickness of closed glass objects.
-static const float kMaxRefractionPath = 1.0f;
+// ponytail: refraction/absorption path = distance to the opaque surface behind, capped per material
+// (transmission.w); a back-face depth prepass would give the true thickness of closed glass objects.
 
 float linear_view_depth(float d) {
     float n = camera_pos_near.w;
@@ -119,6 +119,13 @@ float4 fs_main(VertexOutput input) : SV_Target0 {
             T /= t_len;
             float3 B = cross(Ng, T) * input.world_tangent.w;
             float3 ts = g_normal_tex.Sample(g_material_sampler, input.uv0).xyz * 2.0f - 1.0f;
+            if (water_params.y > 0.0f) {
+                // Two counter-scrolling samples at different scales; summed xy keeps ripples, z renormalises.
+                float tsec = sun_radiance.w * water_params.y;
+                float3 a = g_normal_tex.Sample(g_material_sampler, input.uv0 + tsec * float2(0.031f, 0.017f)).xyz * 2.0f - 1.0f;
+                float3 b = g_normal_tex.Sample(g_material_sampler, input.uv0 * 1.7f - tsec * float2(0.023f, 0.029f)).xyz * 2.0f - 1.0f;
+                ts = normalize(float3(a.xy + b.xy, max(a.z * b.z, 1e-3f)));
+            }
             ts.xy *= pbr_factors.z;
             float3 mapped = normalize(T * ts.x + B * ts.y + Ng * ts.z);
             if (all(isfinite(mapped))) {
@@ -167,8 +174,8 @@ float4 fs_main(VertexOutput input) : SV_Target0 {
     if (t > 0.0f) {
         // Screen-space refraction: bend the view ray by the IOR and march it to the opaque
         // surface behind; refracted samples in front of the glass fall back to the straight view.
-        float path = min(max(linear_view_depth(opaque_depth) - linear_view_depth(input.position.z), 0.0f),
-                         kMaxRefractionPath);
+        float raw_path = max(linear_view_depth(opaque_depth) - linear_view_depth(input.position.z), 0.0f);
+        float path = min(raw_path, max(transmission.w, 1e-3f));
         float3 refr_dir = refract(-V, N, 1.0f / ior);
         if (dot(refr_dir, refr_dir) < 1e-6f) {
             refr_dir = -V;
@@ -183,6 +190,12 @@ float4 fs_main(VertexOutput input) : SV_Target0 {
         float3 sigma = -log(clamp(base.rgb, 1e-3f, 1.0f)) / max(transmission.z, 1e-3f);
         float3 transmitted = background * exp(-sigma * path);
         body = lerp(diffuse, transmitted, t);
+        if (water_params.x > 0.0f) {
+            // Shoreline foam: white lit albedo fading in where the water over the opaque floor is shallow.
+            float foam = 1.0f - smoothstep(0.0f, water_params.x, raw_path);
+            float3 foam_lit = 0.9f * (irradiance + sun_radiance.rgb * NdotL / PI);
+            body = lerp(body, foam_lit, foam * t);
+        }
         alpha = 1.0f; // refraction composites the background itself
     }
 
