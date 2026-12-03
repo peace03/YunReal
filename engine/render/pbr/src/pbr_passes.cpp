@@ -149,6 +149,7 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
         .prev_view_proj = camera.prev_view_proj,
         .jitter = camera.jitter,
         .inv_resolution = {1.0f / static_cast<f32>(width), 1.0f / static_cast<f32>(height)},
+        .camera_pos = {camera.position[0], camera.position[1], camera.position[2], 1.0f},
     };
     auto frame_slice = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(frame_const));
     if (!frame_slice) {
@@ -229,6 +230,7 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
                 draw.material.double_sided ? 1.0f : 0.0f,
                 0.0f,
             },
+            .highlight = draw.material.highlight,
         };
         auto draw_slice = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(draw_const));
         if (!draw_slice) {

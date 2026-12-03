@@ -69,8 +69,9 @@ struct alignas(16) GbufferFrameConstantsGpu {
     std::array<f32, 16> prev_view_proj{};
     std::array<f32, 2> jitter{0.0f, 0.0f};
     std::array<f32, 2> inv_resolution{1.0f, 1.0f};
+    std::array<f32, 4> camera_pos{0.0f, 0.0f, 0.0f, 1.0f}; // xyz: rim highlight view origin
 };
-static_assert(sizeof(GbufferFrameConstantsGpu) == 144);
+static_assert(sizeof(GbufferFrameConstantsGpu) == 160);
 
 struct alignas(16) GbufferDrawConstantsGpu {
     std::array<f32, 4> base_color_factor{1.0f, 1.0f, 1.0f, 1.0f};
@@ -79,8 +80,9 @@ struct alignas(16) GbufferDrawConstantsGpu {
     std::array<u32, 4> instance_params{0u, 0u, 0u, 0u}; // x: first entry in instance buffer
     std::array<f32, 4> detail_params{8.0f, 8.0f, 0.0f, 0.0f};    // xy: tiling, z: strength, w: translucency
     std::array<f32, 4> triplanar_params{0.82f, 0.0f, 1.0f, 0.0f}; // x: slope threshold, y: strength, z: double sided
+    std::array<f32, 4> highlight{0.0f, 0.0f, 0.0f, 0.0f}; // rgb: rim color, w: intensity (0 = off)
 };
-static_assert(sizeof(GbufferDrawConstantsGpu) == 96);
+static_assert(sizeof(GbufferDrawConstantsGpu) == 112);
 
 struct alignas(16) GtaoConstantsGpu {
     std::array<f32, 16> inv_view_proj{};
