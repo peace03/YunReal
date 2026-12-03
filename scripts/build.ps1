@@ -53,12 +53,14 @@ if ($Clean -and (Test-Path $buildDir)) {
     Remove-Item -Recurse -Force $buildDir
 }
 
-# 경로 비교용 정규화: 상대 경로는 $base 기준으로 붙이고 구분자와 "./" 를 통일한다(대소문자는 해시테이블이 무시).
-# GetFullPath 는 260자를 넘는 오브젝트 경로에서 예외를 던지므로 쓰지 않는다.
+# 경로 비교용 절대 경로 정규화: 상대 경로는 $Base 기준으로 붙이고 구분자, ".", ".." 를 정리한다
+# (대소문자는 비교하는 쪽이 무시). GetFullPath 는 260자를 넘는 오브젝트 경로에서 예외를 던지므로 쓰지 않는다.
 function ConvertTo-PathKey([string]$Path, [string]$Base) {
     $p = $Path.Replace('\', '/')
     if ($p -notmatch '^([A-Za-z]:|/)') { $p = $Base.Replace('\', '/').TrimEnd('/') + '/' + $p }
-    return $p -replace '/(\./)+', '/'
+    $p = $p -replace '/(\./)+', '/'
+    while ($p -match '/(?!\.\./)[^/]+/\.\./') { $p = $p -replace '/(?!\.\./)[^/]+/\.\./', '/' }
+    return $p
 }
 
 # 프로젝트 헤더를 include 하는데 의존성이 비어 있는(#deps 0) 오브젝트가 있으면 $true, 없으면 $false.
@@ -74,18 +76,24 @@ function Test-HeaderDepsLost {
     if ($ninjaExit -ne 0) { throw "ninja -t deps 실패 (exit $ninjaExit)" }
     if (-not ($deps -match ': #deps \d+,')) { throw "ninja -t deps 출력에 의존성 항목이 없습니다." }
 
-    $lost = $deps -match '^(?!_deps/).+\.obj: #deps 0,' -replace ': #deps 0,.*$'
+    # ninja 와 compile_commands 는 절대·상대 표기가 다를 수 있으므로 양쪽 다 절대 경로로 맞춘 뒤 비교·제외한다.
+    $thirdParty = (ConvertTo-PathKey "_deps" $buildDir) + "/"
+    $lost = @($deps -match '\.obj: #deps 0,' -replace ': #deps 0,.*$' |
+        ForEach-Object { ConvertTo-PathKey $_ $buildDir } |
+        Where-Object { -not $_.StartsWith($thirdParty, [StringComparison]::OrdinalIgnoreCase) })
     if (-not $lost) { return $false }
 
     $sources = @{}
     foreach ($entry in (Get-Content -Raw -Encoding UTF8 (Join-Path $buildDir "compile_commands.json") | ConvertFrom-Json)) {
         if ($entry.output) {
-            $sources[(ConvertTo-PathKey $entry.output $entry.directory)] = ConvertTo-PathKey $entry.file $entry.directory
+            $base = $buildDir
+            if ($entry.directory) { $base = ConvertTo-PathKey $entry.directory $buildDir }
+            $sources[(ConvertTo-PathKey $entry.output $base)] = ConvertTo-PathKey $entry.file $base
         }
     }
     $unknown = @()
     foreach ($obj in $lost) {
-        $src = $sources[(ConvertTo-PathKey $obj $buildDir)]
+        $src = $sources[$obj]
         if (-not $src -or -not (Test-Path -LiteralPath $src)) { $unknown += $obj; continue }
         if (Select-String -LiteralPath $src -Pattern '^\s*#\s*include\s*"' -Quiet) { return $true }
     }
