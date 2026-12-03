@@ -28,6 +28,7 @@
 #endif
 
 #include <cmath>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -67,7 +68,7 @@ public:
 };
 
 struct ShapeInfo {
-    enum class Kind { Box, Sphere, Capsule } kind = Kind::Box;
+    enum class Kind { Box, Sphere, Capsule, Mesh } kind = Kind::Box; // Mesh: mesh/convex (AABB debug)
     Vec3 half_extents{0.5f};
     f32 radius = 0.5f;
     f32 half_height = 0.5f; // capsule cylinder half height
@@ -84,6 +85,12 @@ struct BodySlot {
     bool moved_last_step = false;
     Vec3 target_position{0.0f};
     Quat target_rotation{1.0f, 0.0f, 0.0f, 0.0f};
+};
+
+/// Built shapes of one MeshProvider model: one shared shape per mesh (null = no solid triangles).
+struct CachedModelShape {
+    std::vector<JPH::ShapeRefC> meshes;
+    std::vector<MeshColliderInstance> instances;
 };
 
 inline constexpr f32 kNeverGrounded = 1.0e6f;
@@ -142,6 +149,7 @@ struct PhysicsWorld::Impl {
     std::unordered_map<u64, BodyHandle> ecs_bodies; // entity id -> body
     std::unordered_map<u64, CharacterHandle> ecs_characters; // entity id -> character
     MeshProvider mesh_provider; // survives shutdown(): owned by the host
+    std::unordered_map<std::string, CachedModelShape> shape_cache; // "mesh|key" / "convex|key"
 
     ~Impl() { shutdown(); }
     void shutdown();
@@ -153,6 +161,9 @@ struct PhysicsWorld::Impl {
     void update_character(CharSlot& slot, const Vec3& desired_velocity, f32 dt, f32 jump_speed);
     /// MoveKinematic for targeted bodies; stops kinematic bodies that got no new target.
     void apply_kinematic_targets(f32 dt);
+    /// Compound of the model's mesh/convex shapes with `scale` (entity scale) baked per part.
+    [[nodiscard]] Result<JPH::ShapeRefC> build_model_shape(const std::string& mesh_key, bool convex,
+                                                           const Vec3& scale);
 };
 
 /// ECS Transform position of a character (feet + eye height), shared by both sync directions

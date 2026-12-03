@@ -108,6 +108,19 @@ Result<BodyHandle> PhysicsWorld::create_body(const BodyDesc& desc) {
         // Collider::height is the cylinder segment length between the two hemisphere centers.
         info = {ShapeInfo::Kind::Capsule, Vec3(0.0f), c.radius, 0.5f * c.height};
         shape = new JPH::CapsuleShape(0.5f * c.height, c.radius);
+    } else if (c.shape == "mesh" || c.shape == "convex") {
+        if (c.shape == "mesh" && motion == JPH::EMotionType::Dynamic) {
+            return make_error(ErrorCode::InvalidArgument, "Mesh colliders cannot be dynamic (use convex).");
+        }
+        if (!finite_v(desc.scale) || std::abs(desc.scale.x * desc.scale.y * desc.scale.z) < 1e-12f) {
+            return make_error(ErrorCode::InvalidArgument, "Mesh collider scale must be finite and non-zero.");
+        }
+        auto built = m.build_model_shape(desc.mesh_key, c.shape == "convex", desc.scale);
+        if (!built) {
+            return std::unexpected(built.error());
+        }
+        info = {ShapeInfo::Kind::Mesh, Vec3(0.0f), 0.0f, 0.0f};
+        shape = *built;
     } else {
         return make_error(ErrorCode::InvalidArgument, "Unknown collider shape.", c.shape);
     }
@@ -126,6 +139,10 @@ Result<BodyHandle> PhysicsWorld::create_body(const BodyDesc& desc) {
     if (motion == JPH::EMotionType::Dynamic) {
         settings.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
         settings.mMassPropertiesOverride.mMass = desc.body.mass;
+    } else if (motion == JPH::EMotionType::Kinematic && info.kind == ShapeInfo::Kind::Mesh) {
+        // Triangle meshes have no volume: give kinematic mesh bodies explicit unit mass/inertia.
+        settings.mOverrideMassProperties = JPH::EOverrideMassProperties::MassAndInertiaProvided;
+        settings.mMassPropertiesOverride.SetMassAndInertiaOfSolidBox(JPH::Vec3::sReplicate(1.0f), 1.0f);
     }
 
     JPH::BodyInterface& bi = m.system->GetBodyInterface();

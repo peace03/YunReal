@@ -77,6 +77,8 @@ void add_shape(LineSink& s, const ShapeInfo& shape) {
     case ShapeInfo::Kind::Capsule:
         add_capsule(s, shape.half_height, shape.radius);
         break;
+    case ShapeInfo::Kind::Mesh:
+        break; // drawn as a world-space AABB by collect_debug_lines
     }
 }
 
@@ -91,6 +93,12 @@ std::vector<DebugLine> PhysicsWorld::collect_debug_lines() const {
     const JPH::BodyInterface& bi = m.system->GetBodyInterface();
     for (const BodySlot& slot : m.bodies) {
         if (!slot.alive) {
+            continue;
+        }
+        if (slot.shape.kind == ShapeInfo::Kind::Mesh) {
+            const JPH::AABox box = bi.GetTransformedShape(slot.id).GetWorldSpaceBounds();
+            LineSink sink{lines, to_glm(box.GetCenter()), Quat(1, 0, 0, 0), kDebugColorMeshBounds};
+            add_shape(sink, ShapeInfo{ShapeInfo::Kind::Box, to_glm(box.GetExtent()), 0.0f, 0.0f});
             continue;
         }
         const bool is_static = bi.GetMotionType(slot.id) == JPH::EMotionType::Static;

@@ -12,6 +12,28 @@ namespace {
 /// respawn never flings what stands on (or near) the body.
 constexpr f32 kKinematicTeleportDistance = 2.0f;
 
+[[nodiscard]] bool is_mesh_collider(const ecs::Collider& c) {
+    return c.shape == "mesh" || c.shape == "convex";
+}
+
+struct EntityPose {
+    Vec3 position{0.0f};
+    Quat rotation{1.0f, 0.0f, 0.0f, 0.0f};
+    Vec3 scale{1.0f};
+};
+
+/// Primitive shapes keep the historical local-Transform pose (no parents, no scale); mesh and
+/// convex colliders follow the rendered placement: world matrix with parents and scale.
+[[nodiscard]] EntityPose pose_of(flecs::entity e, const ecs::Transform& tr, const ecs::Collider& c) {
+    if (!is_mesh_collider(c)) {
+        return {Vec3(tr.position[0], tr.position[1], tr.position[2]),
+                ecs::euler_yxz_deg_to_quat(tr.rotation_euler_deg), Vec3(1.0f)};
+    }
+    const ecs::Transform w = ecs::decompose_matrix(ecs::world_matrix(e, tr));
+    return {Vec3(w.position[0], w.position[1], w.position[2]), ecs::euler_yxz_deg_to_quat(w.rotation_euler_deg),
+            Vec3(w.scale[0], w.scale[1], w.scale[2])};
+}
+
 [[nodiscard]] bool same_character_shape(const ecs::CharacterController& a, const ecs::CharacterController& b) {
     return a.radius == b.radius && a.height == b.height && a.max_slope_deg == b.max_slope_deg;
 }
@@ -39,7 +61,8 @@ Result<u32> PhysicsWorld::sync_from_ecs(ecs::World& world) {
     std::vector<BodyHandle> stale;
     for (const auto& [entity_id, handle] : m.ecs_bodies) {
         flecs::entity e(world.raw(), entity_id);
-        if (!e.is_alive() || !e.has<ecs::RigidBody>() || !e.has<ecs::Collider>()) {
+        if (!e.is_alive() || !e.has<ecs::Collider>() ||
+            (!e.has<ecs::RigidBody>() && !is_mesh_collider(e.get<ecs::Collider>()))) {
             stale.push_back(handle);
         }
     }
@@ -50,10 +73,15 @@ Result<u32> PhysicsWorld::sync_from_ecs(ecs::World& world) {
     u32 created = 0;
     std::optional<Error> failure;
     // 실패한 엔티티는 건너뛰되 순회는 계속하고 첫 오류만 보고한다 (정상 엔티티 차단 방지).
-    world.raw().each([&](flecs::entity e, const ecs::RigidBody& body, const ecs::Collider& collider,
-                         const ecs::Transform& transform) {
-        const Vec3 position(transform.position[0], transform.position[1], transform.position[2]);
-        const Quat rotation = ecs::euler_yxz_deg_to_quat(transform.rotation_euler_deg);
+    // RigidBody + Collider; mesh/convex colliders without a RigidBody are static.
+    world.raw().each([&](flecs::entity e, const ecs::Collider& collider, const ecs::Transform& transform) {
+        const bool has_body = e.has<ecs::RigidBody>();
+        if (!has_body && !is_mesh_collider(collider)) {
+            return;
+        }
+        const EntityPose pose = pose_of(e, transform, collider);
+        const Vec3& position = pose.position;
+        const Quat& rotation = pose.rotation;
         if (const auto it = m.ecs_bodies.find(e.id()); it != m.ecs_bodies.end()) {
             // Kinematic bodies are owned by the ECS (scripts/animation): follow its pose each
             // sync, otherwise colliders and triggers stay frozen at their spawn position. Small
@@ -78,8 +106,12 @@ Result<u32> PhysicsWorld::sync_from_ecs(ecs::World& world) {
             return;
         }
         BodyDesc desc;
-        desc.body = body;
+        desc.body = has_body ? e.get<ecs::RigidBody>() : ecs::RigidBody{.motion_type = "static"};
         desc.collider = collider;
+        desc.scale = pose.scale;
+        if (is_mesh_collider(collider) && e.has<ecs::MeshRenderer>()) {
+            desc.mesh_key = e.get<ecs::MeshRenderer>().mesh;
+        }
         desc.position = position;
         desc.rotation = rotation;
         desc.user_data = e.id();

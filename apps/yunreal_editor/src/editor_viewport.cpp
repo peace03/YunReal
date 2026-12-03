@@ -5,6 +5,10 @@
 #include "yunreal/editor/editor_app.hpp"
 #include "yunreal/editor/imgui_rhi_renderer.hpp"
 
+#ifdef YR_RUNTIME_HAS_PHASE3
+#include "yunreal/physics/physics_world.hpp"
+#endif
+
 #include <imgui.h>
 #include <ImGuizmo.h>
 
@@ -13,12 +17,15 @@
 #include <glm/gtc/type_ptr.hpp>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace yr::editor {
 
 namespace {
 
+/// `mesh_bounds`: world-space line pairs (mesh/convex collider AABBs from the physics world).
 void draw_physics_collider_overlay(const ecs::World& world,
+                                   const std::vector<std::array<Vec3, 2>>& mesh_bounds,
                                    const Mat4& vp,
                                    ImDrawList* draw_list,
                                    ImVec2 rect_min,
@@ -48,6 +55,9 @@ void draw_physics_collider_overlay(const ecs::World& world,
     }};
 
     world.raw().each([&](flecs::entity, const ecs::Transform& tr, const ecs::Collider& col) {
+        if (col.shape == "mesh" || col.shape == "convex") {
+            return; // geometry lives in the physics world: drawn from its debug lines below
+        }
         const Vec3 center(tr.position[0], tr.position[1], tr.position[2]);
         const Vec3 he = (col.shape == "sphere")
                             ? Vec3(col.radius, col.radius, col.radius)
@@ -76,6 +86,14 @@ void draw_physics_collider_overlay(const ecs::World& world,
             }
         }
     });
+
+    for (const auto& seg : mesh_bounds) {
+        ImVec2 a{};
+        ImVec2 b{};
+        if (project(seg[0], a) && project(seg[1], b)) {
+            draw_list->AddLine(a, b, IM_COL32(255, 160, 64, 220), 1.5f);
+        }
+    }
 }
 
 } // namespace
@@ -126,8 +144,18 @@ void draw_viewport_panel(EditorApp& app) {
 
     ImDrawList* dl = ImGui::GetWindowDrawList();
     if (channel == AovChannel::PhysicsColliders) {
-        draw_physics_collider_overlay(app.runtime().world(), cam.proj * cam.view, dl, img_min,
-                                      img_size);
+        std::vector<std::array<Vec3, 2>> mesh_bounds;
+#ifdef YR_RUNTIME_HAS_PHASE3
+        if (const physics::PhysicsWorld* pw = app.runtime().physics_world(); pw != nullptr) {
+            for (const physics::DebugLine& l : pw->collect_debug_lines()) {
+                if (l.color_rgba == physics::kDebugColorMeshBounds) {
+                    mesh_bounds.push_back({l.from, l.to});
+                }
+            }
+        }
+#endif
+        draw_physics_collider_overlay(app.runtime().world(), mesh_bounds, cam.proj * cam.view, dl,
+                                      img_min, img_size);
     }
 
     if (!app.selected_entity_id().empty()) {
