@@ -3,10 +3,13 @@
 // ECR-G03/G04 foliage pass state (foliage_pass.cpp: pipelines and draws, foliage_cull.cpp: GPU
 // culling, Hi-Z and indirect arguments, foliage_impostor.cpp: impostor bake). GPU structs mirror
 // shaders/pbr/foliage_common.slang and foliage_cull.slang.
+#include "yunreal/asset/shader_compiler.hpp"
 #include "yunreal/render/foliage.hpp"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <filesystem>
 #include <optional>
 #include <vector>
 
@@ -136,6 +139,8 @@ struct FoliagePassState {
     rhi::ComputePipelineHandle cs_build_args{};
     rhi::ComputePipelineHandle cs_hiz_copy{};
     rhi::ComputePipelineHandle cs_hiz_down{};
+    rhi::ComputePipelineHandle cs_impostor_dilate{};
+    rhi::ComputePipelineHandle cs_impostor_down{};
     rhi::BufferHandle quad_ib{};
 
     std::optional<PbrFoliageData> data;
@@ -189,9 +194,39 @@ struct FoliagePassState {
     void record_stats_copy(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd);
 
     // foliage_impostor.cpp
+    [[nodiscard]] Result<void> init_impostor(rhi::IRhiDevice& device, asset::IShaderCompiler& compiler,
+                                             const std::filesystem::path& shader_dir);
     [[nodiscard]] Result<PbrFoliageImpostor> bake_impostor(FoliageContext& ctx, const PbrFoliageMesh& mesh,
                                                           const FoliageBounds& bounds);
 };
+
+// Pipeline layout helpers shared by foliage_pass.cpp and foliage_impostor.cpp.
+[[nodiscard]] inline rhi::ResourceBindingDesc foliage_bind(u32 b, rhi::BindingKind kind) {
+    const bool tex = kind == rhi::BindingKind::TextureSrv || kind == rhi::BindingKind::TextureUav;
+    return {.set = 0, .binding = b, .is_texture = tex, .kind = kind};
+}
+
+[[nodiscard]] inline std::vector<rhi::VertexAttribute> foliage_vertex_attributes() {
+    return {
+        {.semantic_name = "POSITION", .format = rhi::Format::RGB32_FLOAT,
+         .offset_bytes = static_cast<u32>(offsetof(FoliageVertex, position))},
+        {.semantic_name = "NORMAL", .format = rhi::Format::RGB32_FLOAT,
+         .offset_bytes = static_cast<u32>(offsetof(FoliageVertex, normal))},
+        {.semantic_name = "TANGENT", .format = rhi::Format::RGBA32_FLOAT,
+         .offset_bytes = static_cast<u32>(offsetof(FoliageVertex, tangent))},
+        {.semantic_name = "TEXCOORD", .format = rhi::Format::RG32_FLOAT,
+         .offset_bytes = static_cast<u32>(offsetof(FoliageVertex, uv0))},
+        {.semantic_name = "COLOR", .format = rhi::Format::RGBA8_UNORM,
+         .offset_bytes = static_cast<u32>(offsetof(FoliageVertex, color))},
+    };
+}
+
+[[nodiscard]] inline std::vector<rhi::Format> foliage_gbuffer_formats(bool emissive) {
+    std::vector<rhi::Format> f = {rhi::Format::RGBA8_UNORM, rhi::Format::RGBA16_FLOAT, rhi::Format::RGBA8_UNORM,
+                                  rhi::Format::RG16_FLOAT};
+    if (emissive) f.push_back(rhi::Format::RGBA16_FLOAT);
+    return f;
+}
 
 /// Frame constants (wind, interactors, camera) for a view (camera or CSM cascade).
 [[nodiscard]] FoliageFrameConstantsGpu make_foliage_frame(const PbrFoliageData& data, const PbrCameraData& camera,

@@ -24,6 +24,33 @@ float3 foliage_rotate_yaw(float3 v, float yaw) {
     return float3(c * v.x + s * v.z, v.y, -s * v.x + c * v.z);
 }
 
+// Hemi-octahedral impostor mapping (mirror: foliage::hemi_oct_encode / hemi_oct_decode): upper
+// hemisphere direction <-> [0, 1]^2, an 8x8 grid of view cells.
+static const uint kImpostorGrid = 8u;
+
+float2 foliage_hemi_oct_encode(float3 d) {
+    float3 p = d / max(abs(d.x) + abs(d.y) + abs(d.z), 1e-6f);
+    return float2(p.x + p.z, p.x - p.z) * 0.5f + 0.5f;
+}
+
+float3 foliage_hemi_oct_decode(float2 uv) {
+    float2 e = uv * 2.0f - 1.0f;
+    float px = (e.x + e.y) * 0.5f;
+    float pz = (e.x - e.y) * 0.5f;
+    return normalize(float3(px, 1.0f - abs(px) - abs(pz), pz));
+}
+
+float3 foliage_impostor_cell_direction(uint2 cell) {
+    return foliage_hemi_oct_decode((float2(cell) + 0.5f) / float(kImpostorGrid));
+}
+
+// Billboard basis of a view direction (toward the viewer): right = up x d, up' = d x right.
+void foliage_impostor_basis(float3 d, out float3 right, out float3 up) {
+    float3 r = cross(float3(0.0f, 1.0f, 0.0f), d);
+    right = dot(r, r) > 1e-8f ? normalize(r) : float3(1.0f, 0.0f, 0.0f);
+    up = cross(d, right);
+}
+
 // Raster bindings (compute culling defines FOLIAGE_NO_RASTER_BINDINGS: it owns set 0 itself).
 #ifndef FOLIAGE_NO_RASTER_BINDINGS
 // Frame constants: view_proj is the jittered camera (G-Buffer) or a cascade light view-proj (CSM).

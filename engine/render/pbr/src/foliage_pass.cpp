@@ -16,33 +16,6 @@ namespace {
 
 using BK = rhi::BindingKind;
 
-[[nodiscard]] rhi::ResourceBindingDesc bind(u32 b, BK kind) {
-    const bool tex = kind == BK::TextureSrv || kind == BK::TextureUav;
-    return {.set = 0, .binding = b, .is_texture = tex, .kind = kind};
-}
-
-[[nodiscard]] std::vector<rhi::VertexAttribute> foliage_attributes() {
-    return {
-        {.semantic_name = "POSITION", .format = rhi::Format::RGB32_FLOAT,
-         .offset_bytes = static_cast<u32>(offsetof(FoliageVertex, position))},
-        {.semantic_name = "NORMAL", .format = rhi::Format::RGB32_FLOAT,
-         .offset_bytes = static_cast<u32>(offsetof(FoliageVertex, normal))},
-        {.semantic_name = "TANGENT", .format = rhi::Format::RGBA32_FLOAT,
-         .offset_bytes = static_cast<u32>(offsetof(FoliageVertex, tangent))},
-        {.semantic_name = "TEXCOORD", .format = rhi::Format::RG32_FLOAT,
-         .offset_bytes = static_cast<u32>(offsetof(FoliageVertex, uv0))},
-        {.semantic_name = "COLOR", .format = rhi::Format::RGBA8_UNORM,
-         .offset_bytes = static_cast<u32>(offsetof(FoliageVertex, color))},
-    };
-}
-
-[[nodiscard]] std::vector<rhi::Format> gbuffer_formats(bool emissive) {
-    std::vector<rhi::Format> f = {rhi::Format::RGBA8_UNORM, rhi::Format::RGBA16_FLOAT, rhi::Format::RGBA8_UNORM,
-                                  rhi::Format::RG16_FLOAT};
-    if (emissive) f.push_back(rhi::Format::RGBA16_FLOAT);
-    return f;
-}
-
 [[nodiscard]] FoliageWindGpu wind_gpu(const FoliageWindState& w, usize interactor_count) {
     const f32 len = std::sqrt(w.direction[0] * w.direction[0] + w.direction[1] * w.direction[1]);
     const bool ok = std::isfinite(len) && len > 1e-4f;
@@ -124,14 +97,14 @@ Result<void> FoliagePassState::ensure_initialized(rhi::IRhiDevice& device, bool 
     }
     const auto& sh = shaders;
     const std::vector<rhi::ResourceBindingDesc> raster = {
-        bind(0, BK::ConstantBuffer), bind(1, BK::ConstantBuffer), bind(2, BK::StorageBufferSrv),
-        bind(3, BK::StorageBufferSrv), bind(4, BK::TextureSrv), bind(5, BK::TextureSrv),
-        bind(6, BK::TextureSrv), bind(7, BK::Sampler)};
+        foliage_bind(0, BK::ConstantBuffer), foliage_bind(1, BK::ConstantBuffer), foliage_bind(2, BK::StorageBufferSrv),
+        foliage_bind(3, BK::StorageBufferSrv), foliage_bind(4, BK::TextureSrv), foliage_bind(5, BK::TextureSrv),
+        foliage_bind(6, BK::TextureSrv), foliage_bind(7, BK::Sampler)};
     const auto depth_cmp = reversed_z ? rhi::CompareOp::GreaterOrEqual : rhi::CompareOp::LessOrEqual;
     const auto graphics = [&](rhi::PipelineHandle& dst, rhi::ShaderHandle vs, rhi::ShaderHandle fs,
                               std::vector<rhi::Format> formats, const char* name) -> Result<void> {
         auto p = device.create_graphics_pipeline({.vertex_shader = vs, .fragment_shader = fs,
-                                                  .vertex_attributes = foliage_attributes(), .bindings = raster,
+                                                  .vertex_attributes = foliage_vertex_attributes(), .bindings = raster,
                                                   .vertex_stride_bytes = sizeof(FoliageVertex),
                                                   .color_formats = std::move(formats),
                                                   .depth_format = rhi::Format::D32_FLOAT, .cull_back = false,
@@ -140,15 +113,15 @@ Result<void> FoliagePassState::ensure_initialized(rhi::IRhiDevice& device, bool 
         dst = *p;
         return {};
     };
-    if (auto r = graphics(gbuffer_pso, sh[0], sh[1], gbuffer_formats(true), "pbr_foliage_gbuffer_pso"); !r) return fail(r.error());
-    if (auto r = graphics(gbuffer_legacy_pso, sh[0], sh[2], gbuffer_formats(false), "pbr_foliage_gbuffer_legacy_pso"); !r) {
+    if (auto r = graphics(gbuffer_pso, sh[0], sh[1], foliage_gbuffer_formats(true), "pbr_foliage_gbuffer_pso"); !r) return fail(r.error());
+    if (auto r = graphics(gbuffer_legacy_pso, sh[0], sh[2], foliage_gbuffer_formats(false), "pbr_foliage_gbuffer_legacy_pso"); !r) {
         return fail(r.error());
     }
     auto sp = device.create_graphics_pipeline({.vertex_shader = sh[3], .fragment_shader = sh[4],
-                                               .vertex_attributes = foliage_attributes(),
-                                               .bindings = {bind(0, BK::ConstantBuffer), bind(1, BK::ConstantBuffer),
-                                                            bind(2, BK::StorageBufferSrv), bind(3, BK::StorageBufferSrv),
-                                                            bind(4, BK::TextureSrv), bind(7, BK::Sampler)},
+                                               .vertex_attributes = foliage_vertex_attributes(),
+                                               .bindings = {foliage_bind(0, BK::ConstantBuffer), foliage_bind(1, BK::ConstantBuffer),
+                                                            foliage_bind(2, BK::StorageBufferSrv), foliage_bind(3, BK::StorageBufferSrv),
+                                                            foliage_bind(4, BK::TextureSrv), foliage_bind(7, BK::Sampler)},
                                                .vertex_stride_bytes = sizeof(FoliageVertex), .color_formats = {},
                                                .depth_format = rhi::Format::D32_FLOAT, .cull_back = false,
                                                .debug_name = "pbr_foliage_shadow_pso",
@@ -157,8 +130,8 @@ Result<void> FoliagePassState::ensure_initialized(rhi::IRhiDevice& device, bool 
     if (!sp) return fail(sp.error());
     shadow_pso = *sp;
     const std::vector<rhi::ResourceBindingDesc> cull_all = {
-        bind(0, BK::ConstantBuffer), bind(1, BK::StorageBufferSrv), bind(2, BK::StorageBufferSrv),
-        bind(3, BK::StorageBufferUav), bind(4, BK::StorageBufferUav), bind(5, BK::TextureSrv)};
+        foliage_bind(0, BK::ConstantBuffer), foliage_bind(1, BK::StorageBufferSrv), foliage_bind(2, BK::StorageBufferSrv),
+        foliage_bind(3, BK::StorageBufferUav), foliage_bind(4, BK::StorageBufferUav), foliage_bind(5, BK::TextureSrv)};
     const auto compute = [&](rhi::ComputePipelineHandle& dst, rhi::ShaderHandle cs, std::vector<rhi::ResourceBindingDesc> b,
                              const char* name) -> Result<void> {
         auto p = device.create_compute_pipeline({.compute_shader = cs, .bindings = std::move(b), .debug_name = name});
@@ -169,21 +142,22 @@ Result<void> FoliagePassState::ensure_initialized(rhi::IRhiDevice& device, bool 
     std::vector<rhi::ResourceBindingDesc> shadow_cull = cull_all;
     shadow_cull.pop_back(); // no Hi-Z
     const Result<void> computes[] = {
-        compute(cs_reset, sh[5], {bind(0, BK::ConstantBuffer), bind(4, BK::StorageBufferUav)}, "pbr_foliage_reset"),
+        compute(cs_reset, sh[5], {foliage_bind(0, BK::ConstantBuffer), foliage_bind(4, BK::StorageBufferUav)}, "pbr_foliage_reset"),
         compute(cs_cull, sh[6], cull_all, "pbr_foliage_cull"),
         compute(cs_cull_late, sh[7], cull_all, "pbr_foliage_cull_late"),
         compute(cs_cull_shadow, sh[8], shadow_cull, "pbr_foliage_cull_shadow"),
-        compute(cs_build_args, sh[9], {bind(0, BK::ConstantBuffer), bind(4, BK::StorageBufferUav),
-                                       bind(6, BK::StorageBufferUav), bind(7, BK::StorageBufferSrv)},
+        compute(cs_build_args, sh[9], {foliage_bind(0, BK::ConstantBuffer), foliage_bind(4, BK::StorageBufferUav),
+                                       foliage_bind(6, BK::StorageBufferUav), foliage_bind(7, BK::StorageBufferSrv)},
                 "pbr_foliage_build_args"),
-        compute(cs_hiz_copy, sh[10], {bind(0, BK::ConstantBuffer), bind(1, BK::TextureSrv), bind(3, BK::TextureUav)},
+        compute(cs_hiz_copy, sh[10], {foliage_bind(0, BK::ConstantBuffer), foliage_bind(1, BK::TextureSrv), foliage_bind(3, BK::TextureUav)},
                 "pbr_foliage_hiz_copy"),
-        compute(cs_hiz_down, sh[11], {bind(0, BK::ConstantBuffer), bind(2, BK::TextureSrv), bind(3, BK::TextureUav)},
+        compute(cs_hiz_down, sh[11], {foliage_bind(0, BK::ConstantBuffer), foliage_bind(2, BK::TextureSrv), foliage_bind(3, BK::TextureUav)},
                 "pbr_foliage_hiz_down"),
     };
     for (const auto& res : computes) {
         if (!res) return fail(res.error());
     }
+    if (auto r = init_impostor(device, **compiler, *dir); !r) return fail(r.error());
     const std::array<u32, 6> quad = {0u, 1u, 2u, 0u, 2u, 3u};
     auto ib = device.create_buffer({.size_bytes = sizeof(quad), .index_buffer = true, .debug_name = "pbr_foliage_quad_ib"});
     if (!ib) return fail(ib.error());
@@ -203,7 +177,7 @@ void FoliagePassState::destroy(rhi::IRhiDevice& device) {
         *p = {};
     }
     for (rhi::ComputePipelineHandle* p : {&cs_reset, &cs_cull, &cs_cull_late, &cs_cull_shadow, &cs_build_args,
-                                          &cs_hiz_copy, &cs_hiz_down}) {
+                                          &cs_hiz_copy, &cs_hiz_down, &cs_impostor_dilate, &cs_impostor_down}) {
         if (p->is_valid()) device.destroy_compute_pipeline(*p);
         *p = {};
     }
@@ -238,6 +212,7 @@ namespace {
         const bool colors = d.mesh != nullptr && d.mesh->has_colors;
         c.draw_info[1] = (colors ? 1u : 0u) | (m->trust_winding ? 2u : 0u) | (m->double_sided ? 4u : 0u);
     }
+    if (d.mesh == nullptr) c.base_color = {1.0f, 1.0f, 1.0f, 1.0f}; // baked into the impostor atlas
     c.draw_info[0] = d.list_offset;
     c.draw_info[2] = d.lod;
     c.species0 = {std::max(s.bounds.height, 1e-3f), s.trunk_sway, s.branch_flutter, s.leaf_jitter};
@@ -278,6 +253,7 @@ static Result<void> record_draws(FoliageContext& ctx, rhi::IRhiCommandList& cmd,
         } else {
             cmd.set_texture(0, 4, s.impostor.albedo_alpha);
             cmd.set_texture(0, 5, s.impostor.normal_thickness);
+            cmd.set_texture(0, 6, ctx.white);
             cmd.set_index_buffer(st.quad_ib, 0, true);
         }
         cmd.set_sampler(0, 7, ctx.sampler);

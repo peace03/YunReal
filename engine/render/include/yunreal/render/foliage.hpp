@@ -65,7 +65,7 @@ struct FoliageBounds {
 };
 
 /// RGBA8 1024^2 atlases of one species (mip chain <= kFoliageImpostorMaxMips): albedo + coverage
-/// alpha (sRGB) and object-space normal (rgb * 0.5 + 0.5) + thickness (linear).
+/// alpha (linear, base color baked in) and object-space normal (rgb * 0.5 + 0.5) + thickness.
 struct PbrFoliageImpostor {
     rhi::TextureHandle albedo_alpha{};
     rhi::TextureHandle normal_thickness{};
