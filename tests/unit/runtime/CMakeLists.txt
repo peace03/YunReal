@@ -10,6 +10,7 @@ add_executable(yr_runtime_tests
     test_runtime_mcp_workflow.cpp
     test_runtime_terrain.cpp
     test_runtime_terrain_vt.cpp
+    test_runtime_water.cpp
 )
 
 # SVT streamer tests drive the runtime-internal VtStreamer directly.
