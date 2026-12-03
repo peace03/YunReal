@@ -90,39 +90,51 @@ TEST_CASE("Clipmap level seams have no T-junction cracks after geomorphing", "[p
     const auto world = [&](Vec2 p) {
         return Vec3(p.x, tc::sample_heightfield(heights, kSamples, kSamples, 1.0f, p.x, p.y), p.y);
     };
-    for (Vec2 cam : kCameras) {
-        cam += Vec2(512.0f); // keep the inner levels over the heightfield
-        INFO("camera " << cam.x << ", " << cam.y);
-        const auto patches = tc::build_clipmap_patches(cam, 0.5f, kLevels);
-        f32 max_err = 0.0f;
-        u32 seam_vertices = 0;
-        f32 cell = 0.5f;
-        for (u32 level = 0; level + 1 < kLevels; ++level, cell *= 2.0f) {
-            const Vec2 o(tc::level_origin(cam.x, cell), tc::level_origin(cam.y, cell));
-            const f32 edge = 128.0f * cell;
-            for (const auto& p : patches) {
-                if (p.level != level) continue;
-                for (u32 j = 0; j <= p.quads_z; ++j) {
-                    for (u32 i = 0; i <= p.quads_x; ++i) {
-                        const Vec2 raw(p.origin_x + static_cast<f32>(i) * cell, p.origin_z + static_cast<f32>(j) * cell);
-                        const bool outer = raw.x == o.x || raw.x == o.x + edge || raw.y == o.y || raw.y == o.y + edge;
-                        if (!outer) continue;
-                        ++seam_vertices;
-                        // Fully morphed: lands on a vertex of the coarser grid...
-                        const Vec2 m = tc::morph_vertex(p, i, j, cam);
-                        const Vec2 coarse = glm::round(m / (2.0f * cell)) * (2.0f * cell);
-                        // ...which the coarser level leaves unmorphed at its inner edge.
-                        const tc::ClipmapPatch coarse_patch{coarse.x, coarse.y, 2.0f * cell, level + 1, 1, 1};
-                        const Vec2 coarse_pos = tc::morph_vertex(coarse_patch, 0, 0, cam);
-                        max_err = std::max(max_err, glm::length(world(m) - world(coarse_pos)));
-                        max_err = std::max(max_err, glm::length(m - coarse));
+    // Non power-of-two cells (0.3, 0.7) used to misjudge float vertex parity and crack the seams.
+    for (const f32 base_cell : {0.5f, 0.3f, 0.7f}) {
+        for (Vec2 cam : kCameras) {
+            cam += Vec2(512.0f); // keep the inner levels over the heightfield
+            INFO("base cell " << base_cell << " camera " << cam.x << ", " << cam.y);
+            const auto patches = tc::build_clipmap_patches(cam, base_cell, kLevels);
+            f32 max_err = 0.0f;
+            u32 seam_vertices = 0;
+            f32 cell = base_cell;
+            for (u32 level = 0; level + 1 < kLevels; ++level, cell *= 2.0f) {
+                // Outer edge test on integer grid indices (float positions are not exact for 0.3).
+                const auto ox = std::lround(tc::level_origin(cam.x, cell) / cell);
+                const auto oz = std::lround(tc::level_origin(cam.y, cell) / cell);
+                for (const auto& p : patches) {
+                    if (p.level != level) continue;
+                    const auto px = std::lround(p.origin_x / cell);
+                    const auto pz = std::lround(p.origin_z / cell);
+                    for (u32 j = 0; j <= p.quads_z; ++j) {
+                        for (u32 i = 0; i <= p.quads_x; ++i) {
+                            const long gx = px + static_cast<long>(i) - ox;
+                            const long gz = pz + static_cast<long>(j) - oz;
+                            const bool outer = gx == 0 || gx == 128 || gz == 0 || gz == 128;
+                            if (!outer) continue;
+                            ++seam_vertices;
+                            // Fully morphed: lands exactly on a vertex of the coarser grid...
+                            const Vec2 m = tc::morph_vertex(p, i, j, cam);
+                            const Vec2 coarse = glm::round(m / (2.0f * cell)) * (2.0f * cell);
+                            // ...which the coarser level leaves unmorphed at its inner edge.
+                            const tc::ClipmapPatch coarse_patch{coarse.x, coarse.y, 2.0f * cell, level + 1, 1, 1};
+                            const Vec2 coarse_pos = tc::morph_vertex(coarse_patch, 0, 0, cam);
+                            max_err = std::max(max_err, glm::length(world(m) - world(coarse_pos)));
+                            max_err = std::max(max_err, glm::length(m - coarse_pos));
+                        }
                     }
                 }
             }
+            CHECK(seam_vertices > 0u);
+            CHECK(max_err == 0.0f); // bitwise identical seam vertices
         }
-        CHECK(seam_vertices > 0u);
-        CHECK(max_err < 1e-4f);
     }
+}
+
+TEST_CASE("Clipmap level count is clamped", "[pbr][terrain][clipmap]") {
+    CHECK(tc::build_clipmap_patches(Vec2(0.0f), 0.5f, 40).size() == 16u + 12u * (tc::kMaxLevels - 1u));
+    CHECK(tc::build_clipmap_patches(Vec2(0.0f), 0.5f, 0).empty());
 }
 
 TEST_CASE("Clipmap patches are frustum culled and sorted front to back", "[pbr][terrain][clipmap]") {
@@ -207,6 +219,31 @@ TEST_CASE("Terrain-only G-Buffer stays crack-free under sub-cell camera motion",
         timed = timed || t.pass_name == "terrain_gbuffer";
     }
     CHECK(timed);
+    CHECK(rig.device->validation_error_count() == 0u);
+}
+
+TEST_CASE("Terrain G-Buffer stays crack-free with non power-of-two clipmap cells", "[pbr][terrain][vulkan]") {
+    TerrainRig rig;
+    if (!rig.init(false, 1025, 1.0f, Vec3(-512.0f, -20.0f, -512.0f), rolling_hills)) return;
+    for (const f32 cell : {0.3f, 0.7f}) {
+        auto t = terrain_data(rig.heights, 1025, 1025, 1.0f, Vec3(-512.0f, -20.0f, -512.0f));
+        t.clipmap_cell_m = cell;
+        rig.pbr.set_terrain(t);
+        for (int k = 0; k < 4; ++k) {
+            const Vec3 step(0.37f * static_cast<f32>(k), 0.0f, 0.23f * static_cast<f32>(k));
+            const auto cam = camera_at(Vec3(0.0f, 60.0f, 0.0f) + step, Vec3(100.0f, -80.0f, 40.0f) + step, rig.width,
+                                       rig.height);
+            rig.gbuffer(cam);
+            const auto albedo = rig.device->readback_texture(rig.bundle.targets.albedo);
+            REQUIRE(albedo.has_value());
+            u32 holes = 0;
+            for (usize p = 3; p < albedo->size(); p += 4) {
+                holes += (*albedo)[p] == 0u ? 1u : 0u;
+            }
+            INFO("cell " << cell << " step " << k);
+            CHECK(holes == 0u);
+        }
+    }
     CHECK(rig.device->validation_error_count() == 0u);
 }
 

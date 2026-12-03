@@ -13,6 +13,9 @@ namespace yr::render {
 namespace {
 
 constexpr u32 kVerts = terrain::kPatchVertsPerSide;
+// Must match cbuffer TerrainConstants in shaders/pbr/terrain_common.slang.
+static_assert(sizeof(pbr_detail::TerrainConstantsGpu) == 272);
+static_assert(sizeof(pbr_detail::TerrainPatchGpu) == 32);
 
 [[nodiscard]] bool terrain_drawable(const std::optional<PbrTerrainData>& t) noexcept {
     return t.has_value() && t->heights.is_valid() && t->width >= 2 && t->depth >= 2 && t->sample_spacing_m > 0.0f &&

@@ -33,6 +33,7 @@ std::vector<ClipmapPatch> build_clipmap_patches(Vec2 camera_local, f32 base_cell
     if (levels == 0 || !(base_cell > 0.0f) || !std::isfinite(camera_local.x) || !std::isfinite(camera_local.y)) {
         return out;
     }
+    levels = std::min(levels, kMaxLevels);
     out.reserve(16u + 12u * (levels - 1u));
     const u32 quarter = kLevelCells / 4u;
     f32 cell = base_cell;
@@ -66,15 +67,16 @@ std::vector<ClipmapPatch> build_clipmap_patches(Vec2 camera_local, f32 base_cell
 }
 
 Vec2 morph_vertex(const ClipmapPatch& patch, u32 i, u32 j, Vec2 camera_local) noexcept {
-    const Vec2 p(patch.origin_x + static_cast<f32>(std::min(i, patch.quads_x)) * patch.cell,
-                 patch.origin_z + static_cast<f32>(std::min(j, patch.quads_z)) * patch.cell);
+    // Integer grid index (mirrors terrain_common.slang): exact parity for non power-of-two cells.
+    const Vec2 g = glm::round(Vec2(patch.origin_x, patch.origin_z) / patch.cell) +
+                   Vec2(static_cast<f32>(std::min(i, patch.quads_x)), static_cast<f32>(std::min(j, patch.quads_z)));
+    const Vec2 p = g * patch.cell;
     const f32 dist = std::max(std::abs(p.x - camera_local.x), std::abs(p.y - camera_local.y));
     const f32 alpha = std::clamp((dist - kMorphStartCells * patch.cell) /
                                      ((kMorphEndCells - kMorphStartCells) * patch.cell),
                                  0.0f, 1.0f);
-    const Vec2 g = p / patch.cell;
     const Vec2 odd = g - 2.0f * glm::floor(g * 0.5f);
-    return p - odd * patch.cell * alpha;
+    return (g - odd * alpha) * patch.cell;
 }
 
 std::vector<ClipmapPatch> cull_and_sort_patches(std::span<const ClipmapPatch> patches, const Mat4& view_proj,

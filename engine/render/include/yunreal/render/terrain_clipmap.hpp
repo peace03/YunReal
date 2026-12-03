@@ -25,6 +25,8 @@ inline constexpr u32 kPatchVertsPerSide = kPatchMaxQuads + 1;
 /// more than 62 cells from the camera).
 inline constexpr f32 kMorphStartCells = 48.0f;
 inline constexpr f32 kMorphEndCells = 61.0f;
+/// Upper bound on clipmap levels (12 levels of 0.5 m cells span ~131 km); larger requests clamp.
+inline constexpr u32 kMaxLevels = 12;
 
 struct ClipmapPatch {
     f32 origin_x = 0.0f; ///< terrain-local min corner (meters)
@@ -38,7 +40,7 @@ struct ClipmapPatch {
 /// Snapped min corner (one axis, terrain-local meters) of the 128-cell square of a level.
 [[nodiscard]] f32 level_origin(f32 camera_local, f32 cell) noexcept;
 
-/// All patches of `levels` levels around the camera (terrain-local XZ).
+/// All patches of `levels` levels (clamped to kMaxLevels) around the camera (terrain-local XZ).
 [[nodiscard]] std::vector<ClipmapPatch> build_clipmap_patches(Vec2 camera_local, f32 base_cell, u32 levels);
 
 /// Terrain-local XZ of grid vertex (i, j) of `patch` after geomorphing toward the next level.

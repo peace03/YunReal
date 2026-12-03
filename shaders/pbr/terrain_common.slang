@@ -73,13 +73,15 @@ float3 terrain_normal(float2 local_xz) {
 float2 terrain_vertex_local(float2 grid, uint instance) {
     TerrainPatch patch = g_terrain_patches[instance];
     float cell = patch.origin_cell_level.z;
-    float2 p = patch.origin_cell_level.xy + min(grid, float2(patch.quads.xy)) * cell;
+    // Integer grid index (exact in float below 2^24): parity and positions stay exact for any cell
+    // size, and (2G) * cell == G * (2 * cell) bitwise, so fine/coarse seam vertices coincide.
+    float2 g = round(patch.origin_cell_level.xy / cell) + min(grid, float2(patch.quads.xy));
+    float2 p = g * cell;
     float2 d2 = abs(p - lod_camera.xy);
     float dist = max(d2.x, d2.y);
     float alpha = saturate((dist - lod_camera.z * cell) / ((lod_camera.w - lod_camera.z) * cell));
-    float2 g = p / cell;
     float2 odd = g - 2.0f * floor(g * 0.5f);
-    p -= odd * cell * alpha;
+    p = (g - odd * alpha) * cell;
     return clamp(p, float2(0.0f, 0.0f), extent_samples.xy);
 }
 
