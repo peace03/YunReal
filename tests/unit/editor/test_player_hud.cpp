@@ -4,6 +4,7 @@
 
 #include <imgui.h>
 
+#include <filesystem>
 #include <vector>
 
 namespace {
@@ -172,4 +173,61 @@ TEST_CASE("PlayerHud: initialize/render/destroy preserve the host ImGui context"
         hud.destroy(device);
         CHECK(ImGui::GetCurrentContext() == nullptr);
     }
+}
+
+// ECR-12: symbols must resolve to real glyphs, not the '?' fallback.
+TEST_CASE("PlayerHud: star and rock symbols are not drawn as the fallback glyph",
+          "[player][hud][gpu][font]") {
+    if (!std::filesystem::exists("C:/Windows/Fonts/seguisym.ttf")) {
+        SKIP("seguisym.ttf is not installed.");
+    }
+    auto device_res = yr::rhi::create_rhi_device({.headless = true, .enable_validation = true});
+    if (!device_res) {
+        SKIP("Headless Vulkan unavailable: " << device_res.error().message);
+    }
+    yr::rhi::IRhiDevice& device = **device_res;
+    auto tex = device.create_texture({.width = 64,
+                                      .height = 64,
+                                      .format = yr::rhi::Format::RGBA8_UNORM,
+                                      .render_target = true,
+                                      .debug_name = "hud_glyph_target"});
+    REQUIRE(tex.has_value());
+    yr::player::PlayerHudOverlay hud;
+    auto init = hud.initialize(device);
+    if (!init) {
+        SKIP("HUD overlay unavailable (shaders?): " << init.error().message);
+    }
+
+    const std::vector<yr::u8> black(64u * 64u * 4u, 0);
+    auto draw = [&](const char* text) {
+        REQUIRE(device.upload_texture(*tex, black).has_value());
+        hud.apply_commands(std::vector{ScriptHudCommand{
+            .id = "g", .text = text, .x = 4.0f, .y = 4.0f, .size = 40.0f, .color = {1, 1, 1, 1}}});
+        REQUIRE(hud.render(device, *tex, yr::rhi::Format::RGBA8_UNORM, 64, 64).has_value());
+        device.wait_idle();
+        auto px = device.readback_texture(*tex);
+        REQUIRE(px.has_value());
+        return *px;
+    };
+
+    const auto fallback = draw("\xEE\x80\x80"); // U+E000 (private use): no font provides it.
+    REQUIRE((fallback == draw("\xEE\x80\x81"))); // another private-use code point, same fallback
+    REQUIRE((fallback != black));
+    // Double parentheses: Catch2 must not try to stringify the pixel buffers.
+    const auto star = draw("\xE2\x98\x85"); // U+2605 black star
+    CHECK((star != fallback));
+    CHECK((star != black));
+    // U+1FAA8 rock: from a system font where one has it, else the HUD's own painted glyph.
+    const auto rock = draw("\xF0\x9F\xAA\xA8");
+    CHECK((rock != fallback));
+    CHECK((rock != black));
+    std::size_t opaque_texels = 0;
+    for (std::size_t i = 0; i < rock.size(); i += 4) {
+        opaque_texels += rock[i + 1] > 60 ? 1u : 0u;
+    }
+    CHECK(opaque_texels > 200u); // a solid picture at size 40, not a stray outline
+    CHECK(device.validation_error_count() == 0u);
+
+    hud.destroy(device);
+    device.destroy_texture(*tex);
 }

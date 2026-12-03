@@ -377,6 +377,24 @@ TEST_CASE("PostFX AgX Punchy look lifts highlights and contrast over the default
     const yr::f64 dark_punchy = luma_for(0.05f, 1u);
     REQUIRE(dark_punchy < dark_def);
 
+    // ECR-10: outdoor surfaces must reach sRGB >= 0.85. 0.65 / 0.9 are where the game's p95 sand
+    // sits after exposure; 3.0 / 5.0 cover strongly lit highlights.
+    for (const yr::f32 v : {0.65f, 0.9f, 3.0f, 5.0f}) {
+        const yr::f64 def = luma_for(v, 0u) / 255.0;
+        const yr::f64 punchy = luma_for(v, 1u) / 255.0;
+        INFO("hdr=" << v << " default=" << def << " punchy=" << punchy);
+        CHECK(punchy >= 0.85);
+        CHECK(punchy > def + 3.0 / 255.0);
+    }
+    // The shoulder lift stays monotonic: no highlight inversion anywhere on the ramp.
+    yr::f64 previous = 0.0;
+    for (const yr::f32 v : {0.18f, 0.3f, 0.4f, 0.5f, 0.65f, 0.9f, 1.3f, 2.0f, 3.0f, 5.0f, 8.0f, 16.0f}) {
+        const yr::f64 punchy = luma_for(v, 1u);
+        INFO("hdr=" << v << " punchy=" << punchy << " previous=" << previous);
+        CHECK(punchy >= previous);
+        previous = punchy;
+    }
+
     // Volume contrast/saturation wiring: contrast 1.0 / sat 1.0 equals the default, >1 raises highlights.
     const yr::f64 base = luma_for(2.0f, 0u, 1.0f, 1.0f);
     const yr::f64 more = luma_for(2.0f, 0u, 1.4f, 1.0f);

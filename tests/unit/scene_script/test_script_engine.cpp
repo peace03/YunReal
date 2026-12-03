@@ -573,3 +573,58 @@ export function onUpdate(ctx: ScriptContext, dt: number): void {
     CHECK(probe.get<yr::ecs::Transform>().position[1] == Catch::Approx(1140.0f));
     CHECK(probe.get<yr::ecs::Transform>().position[2] == Catch::Approx(0.003f));
 }
+
+namespace {
+
+/// Fake SDK dir: a scripted bundler daemon plus an esbuild.cmd wrapper standing in for the CLI.
+void write_fake_sdk(const std::filesystem::path& dir,
+                    std::string_view on_request_js,
+                    const std::string& esbuild_cmd) {
+    write_ts_file(dir / "bundler_daemon.mjs",
+                  std::string(R"(import * as readline from "node:readline";
+process.stdout.write('{"ready":true}\n');
+readline.createInterface({ input: process.stdin }).on("line", (line) => {
+    const req = JSON.parse(line);
+    if (req.shutdown) process.exit(0);
+    )") + std::string(on_request_js) + "\n});\n");
+    write_ts_file(dir / "node_modules" / ".bin" / "esbuild.cmd", esbuild_cmd);
+}
+
+[[nodiscard]] bool loads_with_sdk(const std::filesystem::path& sdk_dir,
+                                  const std::filesystem::path& ts) {
+    auto engine = yr::script::create_quickjs_script_engine(
+        yr::script::ScriptEngineDesc{.ts_sdk_dir = sdk_dir});
+    REQUIRE(engine.has_value());
+    yr::ecs::World world;
+    auto loaded = (*engine)->bundle_and_load_module(ts, world);
+    if (!loaded) {
+        UNSCOPED_INFO(loaded.error().message);
+    }
+    return loaded.has_value();
+}
+
+} // namespace
+
+// ECR-13: a loaded machine must not fail a scene load because bundling was merely slow.
+TEST_CASE("Bundler tolerates a slow daemon response", "[script][bundler][timeout]") {
+    TempDirGuard tmp("slow_daemon");
+    // Answers after 6.5 s; the CLI fallback always fails, so only a patient daemon read passes.
+    write_fake_sdk(tmp.dir / "sdk",
+                   R"(setTimeout(() => process.stdout.write(JSON.stringify(
+        { id: req.id, ok: true, code: "var __yrModule = { onUpdate: function () {} };", deps: [] }) + "\n"), 6500);)",
+                   "@exit /b 1\r\n");
+    write_ts_file(tmp.dir / "a.ts", "export function onUpdate(): void {}\n");
+    CHECK(loads_with_sdk(tmp.dir / "sdk", tmp.dir / "a.ts"));
+}
+
+TEST_CASE("Bundler recovers from a dead daemon through a slow esbuild CLI",
+          "[script][bundler][timeout]") {
+    TempDirGuard tmp("slow_cli");
+    const auto esbuild = find_sdk_ts_dir() / "node_modules" / "@esbuild" / "win32-x64" / "esbuild.exe";
+    REQUIRE(std::filesystem::is_regular_file(esbuild));
+    // The daemon dies on the first request; the CLI stalls ~11 s before running real esbuild.
+    write_fake_sdk(tmp.dir / "sdk", "process.exit(1);",
+                   "@ping -n 12 127.0.0.1 >nul\r\n@\"" + esbuild.string() + "\" %*\r\n");
+    write_ts_file(tmp.dir / "a.ts", "export function onUpdate(): void {}\n");
+    CHECK(loads_with_sdk(tmp.dir / "sdk", tmp.dir / "a.ts"));
+}
