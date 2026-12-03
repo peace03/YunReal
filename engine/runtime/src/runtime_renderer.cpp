@@ -521,6 +521,7 @@ void EngineRuntime::Impl::shutdown_gpu() {
     if (ibl.env_cubemap.is_valid()) device->destroy_texture(ibl.env_cubemap);
     ibl = render::IblResources{};
 
+    destroy_foliage_gpu();
     destroy_terrain_gpu();
     if (pbr_initialized) {
         pbr_pipeline.destroy(*device);

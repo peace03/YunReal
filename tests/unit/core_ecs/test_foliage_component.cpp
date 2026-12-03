@@ -1,0 +1,99 @@
+// ECR-G03/G04 scene contract: FoliageField and WindSettings round-trip through the scene codec,
+// are inspectable, and the scene schema lists every field the codec writes.
+#include <catch2/catch_test_macros.hpp>
+
+#include "yunreal/ecs/scene_codec.hpp"
+
+#include <filesystem>
+#include <fstream>
+#include <glaze/glaze.hpp>
+#include <sstream>
+#include <string>
+
+namespace {
+
+std::string read_repo_schema() {
+    auto p = std::filesystem::path(__FILE__).parent_path();
+    for (int i = 0; i < 6 && !std::filesystem::exists(p / "schemas"); ++i) {
+        p = p.parent_path();
+    }
+    std::ifstream f(p / "schemas" / "yun.scene.schema.json");
+    std::stringstream ss;
+    ss << f.rdbuf();
+    return ss.str();
+}
+
+/// Every key glaze writes for `value` appears in the schema after `"<section>"`.
+template <typename T>
+void check_schema_lists_fields(const T& value, const std::string& section_name) {
+    std::string written;
+    REQUIRE_FALSE(glz::write_json(value, written));
+    glz::generic parsed;
+    REQUIRE_FALSE(glz::read_json(parsed, written));
+    const std::string schema = read_repo_schema();
+    const auto pos = schema.find('"' + section_name + '"');
+    REQUIRE(pos != std::string::npos);
+    const std::string section = schema.substr(pos);
+    for (const auto& [key, v] : parsed.get_object()) {
+        INFO(section_name << "." << key);
+        CHECK(section.find('"' + key + '"') != std::string::npos);
+    }
+}
+
+} // namespace
+
+TEST_CASE("FoliageField and WindSettings round-trip through the scene codec", "[ecs][scene][foliage]") {
+    yr::ecs::World world;
+    const std::string json = R"({"version":"1.0","entities":[
+        {"id":"island","components":{"Transform":{},
+            "FoliageField":{"seed":7,"max_instances":1234,"area_min":[1.0,2.0],"area_max":[30.0,40.0],
+                "species":[{"mesh":"plants/fern.glb","lod1_mesh":"plants/fern_lod1.glb","density_per_m2":2.5,
+                            "splat_layer":2,"min_normal_y":0.9,"cast_shadows":false,"leaf_jitter":0.25},
+                           {"mesh":"plants/tree.glb","impostor_distance_m":120.0}]}}},
+        {"id":"weather","components":{"WindSettings":{"direction":[0.0,1.0],"strength":2.0,"gust_strength":0.1,
+            "interaction_radius_m":1.5,"enabled":false}}}]})";
+    REQUIRE(yr::ecs::load_scene_json(world, json).has_value());
+    const auto check = [](yr::ecs::World& w) {
+        auto island = w.raw().lookup("island");
+        REQUIRE(island.has<yr::ecs::FoliageField>());
+        const yr::ecs::FoliageField& f = island.get<yr::ecs::FoliageField>();
+        CHECK(f.seed == 7u);
+        CHECK(f.max_instances == 1234u);
+        CHECK(f.area_max[1] == 40.0f);
+        REQUIRE(f.species.size() == 2u);
+        CHECK(f.species[0].lod1_mesh == "plants/fern_lod1.glb");
+        CHECK(f.species[0].density_per_m2 == 2.5f);
+        CHECK(f.species[0].splat_layer == 2);
+        CHECK_FALSE(f.species[0].cast_shadows);
+        CHECK(f.species[0].leaf_jitter == 0.25f);
+        CHECK(f.species[1].impostor_distance_m == 120.0f);
+        CHECK(f.species[1].cull_distance_m == 400.0f); // default kept
+        CHECK(f.visible);
+        const yr::ecs::WindSettings& wind = w.raw().lookup("weather").get<yr::ecs::WindSettings>();
+        CHECK(wind.direction[1] == 1.0f);
+        CHECK(wind.strength == 2.0f);
+        CHECK(wind.interaction_radius_m == 1.5f);
+        CHECK(wind.turbulence_scale_m == 24.0f);
+        CHECK_FALSE(wind.enabled);
+    };
+    check(world);
+    auto saved = yr::ecs::save_scene_json(world, yr::ecs::SceneSettings{});
+    REQUIRE(saved.has_value());
+    yr::ecs::World world2;
+    REQUIRE(yr::ecs::load_scene_json(world2, *saved).has_value());
+    check(world2);
+
+    for (const char* filter : {"foliagefield", "windsettings"}) {
+        auto inspected = yr::ecs::inspect_world_json(world, filter);
+        REQUIRE(inspected.has_value());
+        CHECK(inspected->find(std::string(filter) == "foliagefield" ? "\"island\"" : "\"weather\"") != std::string::npos);
+    }
+    CHECK(yr::ecs::World::json_schema_for<yr::ecs::FoliageField>().has_value());
+    CHECK(yr::ecs::World::json_schema_for<yr::ecs::WindSettings>().has_value());
+}
+
+TEST_CASE("yun.scene.schema.json lists every FoliageField and WindSettings field", "[ecs][scene][foliage][schema]") {
+    check_schema_lists_fields(yr::ecs::FoliageField{}, "FoliageField");
+    check_schema_lists_fields(yr::ecs::FoliageSpecies{}, "FoliageField");
+    check_schema_lists_fields(yr::ecs::WindSettings{}, "WindSettings");
+}

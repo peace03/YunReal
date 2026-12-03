@@ -347,6 +347,9 @@ float4 fs_main(FullscreenOutput input) : SV_Target0 {
             float atten = (window * window) / (dist_sq + 1.0f);
             float3 radiance = pl.color_intensity.rgb * pl.color_intensity.w * atten;
             Lo += evaluate_pbr_direct_ms(N, V, L, radiance, albedo, metallic, roughness, energy_comp);
+            if (translucency > 0.0f) { // ECR-G04: back-lit foliage glows under point lights too
+                Lo += evaluate_thin_translucency(N, V, L, radiance, albedo, metallic, translucency);
+            }
         }
     }
 

@@ -1,0 +1,189 @@
+// ECR-G03/G04 runtime acceptance: glTF COLOR_0 reaches MeshAsset.colors, and a Terrain entity with
+// a FoliageField renders GPU-culled foliage (G-Buffer, Hi-Z, CSM, impostor LOD) with wind.
+#include <catch2/catch_test_macros.hpp>
+
+#include "yunreal/asset/mesh_loader.hpp"
+#include "yunreal/ecs/components.hpp"
+#include "yunreal/runtime/engine_runtime.hpp"
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace {
+
+struct TempDirGuard {
+    std::filesystem::path dir;
+    TempDirGuard() {
+        const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+        dir = std::filesystem::temp_directory_path() / ("yr_runtime_foliage_test_" + std::to_string(stamp));
+        std::filesystem::create_directories(dir);
+    }
+    ~TempDirGuard() {
+        std::error_code ec;
+        std::filesystem::remove_all(dir, ec);
+    }
+};
+
+void write_file(const std::filesystem::path& path, std::string_view bytes) {
+    std::ofstream out(path, std::ios::out | std::ios::trunc | std::ios::binary);
+    REQUIRE(out.is_open());
+    out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+}
+
+std::string base64(const std::vector<unsigned char>& in) {
+    static constexpr char kTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string out;
+    for (std::size_t i = 0; i < in.size(); i += 3) {
+        const unsigned v = (in[i] << 16u) | ((i + 1 < in.size() ? in[i + 1] : 0u) << 8u) | (i + 2 < in.size() ? in[i + 2] : 0u);
+        out += kTable[(v >> 18u) & 63u];
+        out += kTable[(v >> 12u) & 63u];
+        out += i + 1 < in.size() ? kTable[(v >> 6u) & 63u] : '=';
+        out += i + 2 < in.size() ? kTable[v & 63u] : '=';
+    }
+    return out;
+}
+
+template <typename T>
+void append(std::vector<unsigned char>& buf, const std::vector<T>& values) {
+    const auto* p = reinterpret_cast<const unsigned char*>(values.data());
+    buf.insert(buf.end(), p, p + values.size() * sizeof(T));
+}
+
+/// Two crossed 1 x 2 m quads with COLOR_0: bottom (0, 0, 0.1, 1), top (1, 1, 0.5, 0.5).
+/// `uncolored_twin` adds a second primitive over the same geometry without COLOR_0.
+void write_plant_gltf(const std::filesystem::path& path, bool uncolored_twin = false) {
+    std::vector<float> pos, nrm, uv, col;
+    const auto quad = [&](float ax, float az, float nx, float nz) {
+        for (const auto& [s, y] : {std::array{-0.5f, 0.0f}, {0.5f, 0.0f}, {0.5f, 2.0f}, {-0.5f, 2.0f}}) {
+            pos.insert(pos.end(), {ax * s, y, az * s});
+            nrm.insert(nrm.end(), {nx, 0.0f, nz});
+            uv.insert(uv.end(), {s + 0.5f, 1.0f - y * 0.5f});
+            col.insert(col.end(), y > 0.0f ? std::initializer_list<float>{1.0f, 1.0f, 0.5f, 0.5f}
+                                           : std::initializer_list<float>{0.0f, 0.0f, 0.1f, 1.0f});
+        }
+    };
+    quad(1.0f, 0.0f, 0.0f, 1.0f);
+    quad(0.0f, 1.0f, -1.0f, 0.0f);
+    const std::vector<unsigned> idx = {0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7};
+    std::vector<unsigned char> buf;
+    append(buf, pos); // 96
+    append(buf, nrm); // 96
+    append(buf, uv);  // 64
+    append(buf, col); // 128
+    append(buf, idx); // 48
+    const std::string twin = uncolored_twin ? R"(,{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2},"indices":4})" : "";
+    const std::string json = R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],
+"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2,"COLOR_0":3},"indices":4})" + twin + R"(]}],
+"buffers":[{"byteLength":)" + std::to_string(buf.size()) + R"(,"uri":"data:application/octet-stream;base64,)" +
+                             base64(buf) + R"("}],
+"bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":96},{"buffer":0,"byteOffset":96,"byteLength":96},
+               {"buffer":0,"byteOffset":192,"byteLength":64},{"buffer":0,"byteOffset":256,"byteLength":128},
+               {"buffer":0,"byteOffset":384,"byteLength":48}],
+"accessors":[{"bufferView":0,"componentType":5126,"count":8,"type":"VEC3","min":[-0.5,0,-0.5],"max":[0.5,2,0.5]},
+             {"bufferView":1,"componentType":5126,"count":8,"type":"VEC3"},
+             {"bufferView":2,"componentType":5126,"count":8,"type":"VEC2"},
+             {"bufferView":3,"componentType":5126,"count":8,"type":"VEC4"},
+             {"bufferView":4,"componentType":5125,"count":12,"type":"SCALAR"}]})";
+    write_file(path, json);
+}
+
+bool has_pass(const std::vector<yr::ai_bridge::PassTimingReport>& passes, std::string_view prefix) {
+    return std::any_of(passes.begin(), passes.end(), [&](const auto& p) { return p.pass_name.starts_with(prefix); });
+}
+
+} // namespace
+
+TEST_CASE("Mesh loader packs glTF COLOR_0 into MeshAsset.colors", "[runtime][foliage][asset]") {
+    TempDirGuard tmp;
+    write_plant_gltf(tmp.dir / "plant.gltf");
+    auto scene = yr::asset::load_gltf_scene((tmp.dir / "plant.gltf").string());
+    REQUIRE(scene.has_value());
+    REQUIRE(scene->meshes.size() == 1u);
+    const auto& m = scene->meshes[0];
+    REQUIRE(m.colors.size() == m.vertices.size());
+    for (std::size_t i = 0; i < m.vertices.size(); ++i) {
+        const yr::u32 c = m.colors[i];
+        const auto ch = [&](unsigned s) { return static_cast<int>((c >> s) & 0xFFu); };
+        INFO("vertex " << i << " y " << m.vertices[i].position[1] << " color " << std::hex << c);
+        if (m.vertices[i].position[1] > 1.0f) {
+            CHECK((ch(0) == 255 && ch(8) == 255 && std::abs(ch(16) - 128) <= 1 && std::abs(ch(24) - 128) <= 1));
+        } else {
+            CHECK((ch(0) == 0 && ch(8) == 0 && std::abs(ch(16) - 26) <= 1 && ch(24) == 255));
+        }
+    }
+}
+
+TEST_CASE("Mesh loader gives primitives without COLOR_0 neutral wind weights", "[runtime][foliage][asset]") {
+    TempDirGuard tmp;
+    write_plant_gltf(tmp.dir / "plant.gltf", true);
+    auto scene = yr::asset::load_gltf_scene((tmp.dir / "plant.gltf").string());
+    REQUIRE(scene.has_value());
+    REQUIRE(scene->meshes.size() == 1u);
+    const auto& m = scene->meshes[0];
+    REQUIRE(m.colors.size() == m.vertices.size());
+    // The twin's vertices match the colored ones in every attribute but color: they must survive
+    // the remap as their own vertices with zero flutter/jitter/phase and thickness 1 (not white).
+    CHECK(std::count(m.colors.begin(), m.colors.end(), 0xFF000000u) == 8);
+    CHECK(std::count(m.colors.begin(), m.colors.end(), 0xFFFFFFFFu) == 0);
+}
+
+TEST_CASE("Runtime: a Terrain FoliageField renders GPU-driven foliage with wind", "[runtime][foliage][gpu]") {
+    TempDirGuard tmp;
+    write_plant_gltf(tmp.dir / "plant.gltf");
+    // Flat 129 x 129 heightmap (all zero).
+    write_file(tmp.dir / "height.r16", std::string(129u * 129u * 2u, '\0'));
+    write_file(tmp.dir / "scene.yun.scene.json", R"({
+  "version": "1.0",
+  "entities": [
+    { "id": "Cam", "components": { "Transform": { "position": [0, 6, 30], "rotation_euler_deg": [-10, 0, 0] },
+        "Camera": { "fov_deg": 60.0, "far_plane": 1000.0, "primary": true } } },
+    { "id": "Sun", "components": { "Transform": { "rotation_euler_deg": [-40, 30, 0] },
+        "DirectionalLight": { "intensity_lux": 80000.0, "cast_shadows": true } } },
+    { "id": "Weather", "components": { "WindSettings": { "strength": 1.5 } } },
+    { "id": "Ground", "components": { "Transform": { "position": [-64, 0, -64] },
+      "Terrain": { "heightmap": "height.r16", "heightmap_width": 129, "heightmap_height": 129,
+                   "sample_spacing_m": 1.0, "height_scale": 1.0, "layers": [ {} ] },
+      "FoliageField": { "seed": 3, "species": [ { "mesh": "plant.gltf", "density_per_m2": 0.3,
+                        "lod1_distance_m": 20.0, "impostor_distance_m": 40.0, "min_height_m": -1.0 } ] } } }
+  ]
+})");
+    yr::runtime::EngineRuntime rt;
+    if (auto init = rt.initialize({.headless = true,
+                                   .enable_validation = true,
+                                   .enable_rhi = true,
+                                   .enable_physics = false,
+                                   .enable_audio = false,
+                                   .enable_animation = false,
+                                   .enable_scripts = false,
+                                   .enable_particles = false,
+                                   .enable_hot_reload = false,
+                                   .width = 160,
+                                   .height = 96});
+        !init) {
+        SKIP("Headless Vulkan runtime unavailable: " << yr::describe(init.error()));
+    }
+    REQUIRE(rt.load_scene_file(tmp.dir / "scene.yun.scene.json").has_value());
+    const auto report = rt.profile_frame(2);
+    REQUIRE(report.has_value());
+    for (const char* pass : {"foliage_cull", "foliage_gbuffer", "foliage_hiz_build", "foliage_cull_late",
+                             "foliage_gbuffer_late", "foliage_cull_shadow", "foliage_shadow_"}) {
+        INFO(pass);
+        CHECK(has_pass(report->passes, pass));
+    }
+    CHECK(report->validation_errors == 0u);
+
+    // Hiding the field removes every foliage pass.
+    rt.world().raw().lookup("Ground").get_mut<yr::ecs::FoliageField>().visible = false;
+    const auto hidden = rt.profile_frame(1);
+    REQUIRE(hidden.has_value());
+    CHECK_FALSE(has_pass(hidden->passes, "foliage_"));
+    CHECK(hidden->validation_errors == 0u);
+}

@@ -93,6 +93,20 @@ void World::register_core_components() {
     world_.component<Terrain>("yr.Terrain")
         .add(flecs::OnInstantiate, flecs::Inherit);
 
+    world_.component<FoliageField>("yr.FoliageField")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+
+    world_.component<WindSettings>("yr.WindSettings")
+        .member<float>("direction", 2)
+        .member<float>("strength")
+        .member<float>("gust_strength")
+        .member<float>("turbulence_scale_m")
+        .member<float>("scroll_speed")
+        .member<float>("interaction_radius_m")
+        .member<float>("interaction_strength")
+        .member<bool>("enabled")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+
     world_.component<CharacterController>("yr.CharacterController")
         .member<float>("radius")
         .member<float>("height")
@@ -177,5 +191,7 @@ template Result<std::string> World::json_schema_for<AudioListener>();
 template Result<std::string> World::json_schema_for<AnimationPlayer>();
 template Result<std::string> World::json_schema_for<ParticleEmitter>();
 template Result<std::string> World::json_schema_for<Terrain>();
+template Result<std::string> World::json_schema_for<FoliageField>();
+template Result<std::string> World::json_schema_for<WindSettings>();
 
 } // namespace yr::ecs

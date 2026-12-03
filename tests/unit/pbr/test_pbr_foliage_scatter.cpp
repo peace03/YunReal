@@ -1,0 +1,134 @@
+// ECR-G03 CPU scatter: byte-identical output for the same inputs, every placement rule holds,
+// max_instances caps the count and the output is sorted by species (ranges match).
+#include <catch2/catch_test_macros.hpp>
+
+#include "yunreal/ecs/components.hpp"
+#include "yunreal/render/foliage.hpp"
+#include "yunreal/render/terrain_clipmap.hpp"
+
+#include <cmath>
+#include <cstring>
+#include <vector>
+
+using namespace yr;
+namespace fo = yr::render::foliage;
+
+namespace {
+
+constexpr u32 kSamples = 129;
+constexpr f32 kSpacing = 1.0f;
+constexpr f32 kExtent = (kSamples - 1) * kSpacing;
+const std::array<f32, 3> kOrigin{-64.0f, 2.0f, 10.0f};
+
+struct Fixture {
+    std::vector<f32> heights;
+    std::vector<u8> splat;
+    ecs::FoliageField field;
+
+    Fixture() {
+        // Flat west half, steep (normal.y ~ 0.45) east half; gentle rise along z for the height rule.
+        heights.resize(static_cast<usize>(kSamples) * kSamples);
+        for (u32 z = 0; z < kSamples; ++z) {
+            for (u32 x = 0; x < kSamples; ++x) {
+                heights[z * kSamples + x] = (x < 64u ? 0.0f : 2.0f * static_cast<f32>(x - 64u)) + 0.05f * static_cast<f32>(z);
+            }
+        }
+        // Splat layer 0 covers the south half (v < 0.5), layer 1 the north half.
+        splat.resize(32u * 32u * 4u, 0u);
+        for (u32 y = 0; y < 32u; ++y) {
+            for (u32 x = 0; x < 32u; ++x) splat[(y * 32u + x) * 4u + (y < 16u ? 0u : 1u)] = 255u;
+        }
+        ecs::FoliageSpecies grass{.mesh = "grass.glb", .density_per_m2 = 0.5f, .min_scale = 0.7f, .max_scale = 1.3f,
+                                  .min_height_m = 2.0f, .max_height_m = 6.0f, .min_normal_y = 0.8f,
+                                  .splat_layer = 0, .min_splat_weight = 0.5f};
+        ecs::FoliageSpecies rock{.mesh = "rock.glb", .density_per_m2 = 0.05f, .min_normal_y = 0.0f};
+        field = {.species = {grass, rock}, .seed = 42};
+    }
+
+    fo::ScatterResult run() const {
+        const fo::SplatView view{.rgba = splat, .width = 32, .height = 32};
+        return fo::scatter_foliage(field, {.heights = heights, .width = kSamples, .depth = kSamples,
+                                           .spacing_m = kSpacing, .origin = kOrigin},
+                                   std::span(&view, 1u));
+    }
+};
+
+f32 height_at(const Fixture& f, f32 x, f32 z) {
+    return render::terrain::sample_heightfield(f.heights, kSamples, kSamples, kSpacing, x, z);
+}
+
+} // namespace
+
+TEST_CASE("Foliage scatter is deterministic and byte-identical", "[pbr][foliage][scatter]") {
+    Fixture fx;
+    const auto a = fx.run();
+    const auto b = fx.run();
+    REQUIRE(a.instances.size() > 1000u);
+    REQUIRE(a.instances.size() == b.instances.size());
+    CHECK(std::memcmp(a.instances.data(), b.instances.data(), a.instances.size() * sizeof(a.instances[0])) == 0);
+    CHECK(a.ranges == b.ranges);
+    fx.field.seed = 43;
+    const auto c = fx.run();
+    CHECK((c.instances.size() != a.instances.size() ||
+           std::memcmp(a.instances.data(), c.instances.data(), a.instances.size() * sizeof(a.instances[0])) != 0));
+}
+
+TEST_CASE("Foliage scatter obeys height, slope, splat and range rules", "[pbr][foliage][scatter]") {
+    Fixture fx;
+    const auto r = fx.run();
+    REQUIRE(r.ranges.size() == 2u);
+    CHECK(r.ranges[0][0] == 0u);
+    CHECK(r.ranges[1][0] == r.ranges[0][1]);
+    CHECK(r.ranges[0][1] + r.ranges[1][1] == r.instances.size());
+    CHECK(r.ranges[0][1] > 500u);
+    CHECK(r.ranges[1][1] > 200u);
+    u32 violations = 0;
+    u32 rocks_on_slope = 0;
+    for (usize i = 0; i < r.instances.size(); ++i) {
+        const auto& in = r.instances[i];
+        const ecs::FoliageSpecies& sp = fx.field.species[in.species];
+        const f32 lx = in.position[0] - kOrigin[0];
+        const f32 lz = in.position[2] - kOrigin[2];
+        const bool expected_species = i < r.ranges[0][1] ? in.species == 0u : in.species == 1u;
+        const bool inside = lx >= 0.0f && lx < kExtent && lz >= 0.0f && lz < kExtent;
+        const bool on_ground = std::abs(in.position[1] - (kOrigin[1] + height_at(fx, lx, lz))) < 1e-4f;
+        const f32 gx = (height_at(fx, lx + kSpacing, lz) - height_at(fx, lx - kSpacing, lz)) / (2.0f * kSpacing);
+        const f32 gz = (height_at(fx, lx, lz + kSpacing) - height_at(fx, lx, lz - kSpacing)) / (2.0f * kSpacing);
+        const f32 normal_y = 1.0f / std::sqrt(gx * gx + gz * gz + 1.0f);
+        const bool slope_ok = normal_y >= sp.min_normal_y;
+        const bool height_ok = in.position[1] >= sp.min_height_m && in.position[1] <= sp.max_height_m;
+        const bool scale_ok = in.scale >= sp.min_scale && in.scale <= sp.max_scale;
+        bool splat_ok = true;
+        if (sp.splat_layer >= 0) {
+            const auto px = std::min(static_cast<u32>(lx / kExtent * 32.0f), 31u);
+            const auto py = std::min(static_cast<u32>(lz / kExtent * 32.0f), 31u);
+            splat_ok = fx.splat[(py * 32u + px) * 4u + static_cast<u32>(sp.splat_layer)] / 255.0f >= sp.min_splat_weight;
+        }
+        violations += (expected_species && inside && on_ground && slope_ok && height_ok && scale_ok && splat_ok) ? 0u : 1u;
+        rocks_on_slope += (in.species == 1u && normal_y < 0.8f) ? 1u : 0u;
+    }
+    CHECK(violations == 0u);
+    CHECK(rocks_on_slope > 0u); // min_normal_y 0 allows the steep half
+}
+
+TEST_CASE("Foliage scatter respects max_instances and the area rectangle", "[pbr][foliage][scatter]") {
+    Fixture fx;
+    const auto full = fx.run();
+    fx.field.max_instances = 1000;
+    const auto capped = fx.run();
+    const auto again = fx.run();
+    REQUIRE(full.instances.size() > 1000u);
+    CHECK(capped.instances.size() == 1000u);
+    CHECK(capped.ranges[0][1] + capped.ranges[1][1] == 1000u);
+    CHECK(std::memcmp(capped.instances.data(), again.instances.data(), 1000u * sizeof(capped.instances[0])) == 0);
+    fx.field.max_instances = 500000;
+    fx.field.area_min = {10.0f, 20.0f};
+    fx.field.area_max = {30.0f, 50.0f};
+    const auto area = fx.run();
+    REQUIRE(!area.instances.empty());
+    for (const auto& in : area.instances) {
+        const f32 lx = in.position[0] - kOrigin[0];
+        const f32 lz = in.position[2] - kOrigin[2];
+        CHECK((lx >= 10.0f && lx < 30.0f && lz >= 20.0f && lz < 50.0f));
+    }
+}

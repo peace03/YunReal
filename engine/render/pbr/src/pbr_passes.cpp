@@ -63,6 +63,11 @@ Result<void> PbrPipeline::render_shadow_cascades(rhi::IRhiDevice& device,
         instances = std::move(*inst_res);
     }
 
+    const bool sun_casts = impl_->desc.enable_csm && lights.sun.cast_shadows;
+    auto foliage_ctx = impl_->foliage_context(device);
+    if (sun_casts) {
+        if (auto r = impl_->foliage.cull_shadows(foliage_ctx, cmd_list, camera, out_csm); !r) return r;
+    }
     for (u32 c = 0; c < out_csm.cascade_count; ++c) {
         cmd_list.begin_render_pass({
             .depth_target = out_csm.shadow_array_tex,
@@ -121,8 +126,13 @@ Result<void> PbrPipeline::render_shadow_cascades(rhi::IRhiDevice& device,
 
         cmd_list.end_render_pass();
         // Terrain casters in their own pass (timed as terrain_shadow_<c>); also for terrain-only scenes.
-        if (impl_->desc.enable_csm && lights.sun.cast_shadows) {
+        if (sun_casts) {
             if (auto r = impl_->render_terrain_shadow(device, cmd_list, camera, out_csm.light_view_proj[c],
+                                                      out_csm.shadow_array_tex, c);
+                !r) {
+                return r;
+            }
+            if (auto r = impl_->foliage.render_shadow(foliage_ctx, cmd_list, camera, out_csm.light_view_proj[c],
                                                       out_csm.shadow_array_tex, c);
                 !r) {
                 return r;
@@ -261,7 +271,9 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
     }
 
     cmd_list.end_render_pass();
-    return impl_->render_terrain_gbuffer(device, cmd_list, camera, targets);
+    if (auto r = impl_->render_terrain_gbuffer(device, cmd_list, camera, targets); !r) return r;
+    auto foliage_ctx = impl_->foliage_context(device); // GPU-culled foliage after all opaque casters of the Hi-Z
+    return impl_->foliage.render_gbuffer(foliage_ctx, cmd_list, camera, targets);
 }
 
 Result<void> PbrPipeline::render_gtao(rhi::IRhiDevice& device,

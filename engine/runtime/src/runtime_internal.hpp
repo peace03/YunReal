@@ -4,6 +4,7 @@
 
 #include "yunreal/asset/image_io.hpp"
 #include "yunreal/asset/mesh_loader.hpp"
+#include "yunreal/render/foliage.hpp"
 #include "yunreal/render/pbr_passes.hpp"
 #include "yunreal/render/postfx_passes.hpp"
 #include "yunreal/render/render_graph.hpp"
@@ -72,6 +73,24 @@ struct TerrainGpuState {
     bool warned_transform = false;
 };
 
+/// GPU foliage of the rendered Terrain's FoliageField (runtime_foliage.cpp), rebuilt when the
+/// scatter or asset inputs change; wind and interactors are refreshed per frame.
+struct FoliageGpuState {
+    std::string signature; ///< empty = nothing built
+    bool built = false;
+    render::PbrFoliageData data;
+    std::vector<rhi::BufferHandle> buffers;
+    std::vector<rhi::TextureHandle> textures;
+    bool has_prev = false;
+};
+
+/// Gust-field scroll of the foliage wind. Lives outside FoliageGpuState so a rebuild (scatter or
+/// asset edit) never snaps the field back to its origin; f64 so long sessions keep sub-mm steps.
+struct FoliageWindClock {
+    std::array<f64, 2> scroll_offset{0.0, 0.0};
+    f32 last_time_s = 0.0f;
+};
+
 struct EngineRuntime::Impl {
     bool initialized = false;
     RuntimeConfig config{};
@@ -130,6 +149,8 @@ struct EngineRuntime::Impl {
     /// Material textures by "<path>|srgb" / "<path>|linear"; uploaded once with a full mip chain.
     std::unordered_map<std::string, rhi::TextureHandle> texture_cache;
     TerrainGpuState terrain_gpu;
+    FoliageGpuState foliage_gpu;
+    FoliageWindClock foliage_wind;
     std::unordered_map<u64, std::array<f32, 16>> prev_model_matrices;
     std::array<f32, 16> prev_view_proj{
         1.0f, 0.0f, 0.0f, 0.0f,
@@ -162,6 +183,13 @@ struct EngineRuntime::Impl {
     /// Passes the first Terrain to the PBR pipeline (uploading its assets on change); call per frame.
     void update_terrain_render();
     void destroy_terrain_gpu();
+    /// Passes the FoliageField of the rendered Terrain entity (after update_terrain_render).
+    void update_foliage_render();
+    void destroy_foliage_gpu();
+    [[nodiscard]] Result<void> build_foliage(const ecs::Transform& tr, const ecs::Terrain& terrain,
+                                             const ecs::FoliageField& field);
+    [[nodiscard]] Result<render::PbrFoliageMesh> upload_foliage_mesh(const std::string& key,
+                                                                    const std::string& material);
     /// Swaps the live world to the scene produced by `load_into` and re-initializes physics,
     /// audio and scripts for it.
     [[nodiscard]] Result<ecs::SceneDocument> activate_scene(
