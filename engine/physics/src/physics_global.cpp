@@ -32,6 +32,8 @@ void PhysicsWorld::Impl::shutdown() {
         return;
     }
     characters.clear();
+    free_characters.clear();
+    ecs_characters.clear();
     bodies.clear();
     free_bodies.clear();
     id_to_slot.clear();
@@ -52,6 +54,18 @@ BodySlot* PhysicsWorld::Impl::find(BodyHandle h) {
 }
 
 const BodySlot* PhysicsWorld::Impl::find(BodyHandle h) const {
+    return const_cast<Impl*>(this)->find(h);
+}
+
+CharSlot* PhysicsWorld::Impl::find(CharacterHandle h) {
+    if (h.index >= characters.size()) {
+        return nullptr;
+    }
+    CharSlot& s = characters[h.index];
+    return (s.alive && s.generation == h.generation) ? &s : nullptr;
+}
+
+const CharSlot* PhysicsWorld::Impl::find(CharacterHandle h) const {
     return const_cast<Impl*>(this)->find(h);
 }
 

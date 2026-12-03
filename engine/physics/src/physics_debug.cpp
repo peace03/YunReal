@@ -99,9 +99,12 @@ std::vector<DebugLine> PhysicsWorld::collect_debug_lines() const {
         add_shape(sink, slot.shape);
     }
     for (const CharSlot& c : m.characters) {
+        if (!c.alive) {
+            continue;
+        }
         const Vec3 feet = to_glm(JPH::Vec3(c.character->GetPosition()));
-        LineSink sink{lines, feet + Vec3(0, 0.5f * c.height, 0), Quat(1, 0, 0, 0), kColorCharacter};
-        add_capsule(sink, 0.5f * c.height - c.radius, c.radius);
+        LineSink sink{lines, feet + Vec3(0, 0.5f * c.desc.height, 0), Quat(1, 0, 0, 0), kColorCharacter};
+        add_capsule(sink, 0.5f * c.desc.height - c.desc.radius, c.desc.radius);
     }
     return lines;
 }

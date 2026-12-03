@@ -79,13 +79,34 @@ struct BodySlot {
     bool alive = false;
     u64 user_data = 0;
     ShapeInfo shape;
+    /// Kinematic pose to reach by the end of the next step (MoveKinematic).
+    bool has_target = false;
+    bool moved_last_step = false;
+    Vec3 target_position{0.0f};
+    Quat target_rotation{1.0f, 0.0f, 0.0f, 0.0f};
 };
+
+inline constexpr f32 kNeverGrounded = 1.0e6f;
 
 struct CharSlot {
     JPH::Ref<JPH::CharacterVirtual> character;
-    f32 height = 1.8f;
-    f32 radius = 0.3f;
-    f32 step_height = 0.4f;
+    u32 generation = 1;
+    bool alive = false;
+    CharacterDesc desc;
+    /// ECS binding (0 = driven manually through move_character).
+    u64 entity = 0;
+    ecs::CharacterController controller{};
+    /// Input applied by the next step() (ECS characters), cleared afterwards.
+    Vec3 pending_velocity{0.0f};
+    f32 pending_jump = 0.0f;
+    /// Seconds since the character last stood on walkable ground (coyote time). Starts large so
+    /// a character spawned in the air cannot jump before it lands once.
+    f32 air_time = kNeverGrounded;
+    /// Remaining lifetime of a buffered jump request and its speed.
+    f32 jump_buffer_left = -1.0f;
+    f32 buffered_jump_speed = 0.0f;
+    /// A jump happened since the last grounded update (no double jump).
+    bool jumped = false;
 };
 
 inline JPH::Vec3 to_jph(const Vec3& v) { return JPH::Vec3(v.x, v.y, v.z); }
@@ -117,13 +138,27 @@ struct PhysicsWorld::Impl {
     std::vector<u32> free_bodies;
     std::unordered_map<u32, u32> id_to_slot; // JPH body id -> slot index
     std::vector<CharSlot> characters;
+    std::vector<u32> free_characters;
     std::unordered_map<u64, BodyHandle> ecs_bodies; // entity id -> body
+    std::unordered_map<u64, CharacterHandle> ecs_characters; // entity id -> character
     MeshProvider mesh_provider; // survives shutdown(): owned by the host
 
     ~Impl() { shutdown(); }
     void shutdown();
     [[nodiscard]] BodySlot* find(BodyHandle h);
     [[nodiscard]] const BodySlot* find(BodyHandle h) const;
+    [[nodiscard]] CharSlot* find(CharacterHandle h);
+    [[nodiscard]] const CharSlot* find(CharacterHandle h) const;
+    /// One character movement update: ground velocity, slopes, coyote time, jump buffer.
+    void update_character(CharSlot& slot, const Vec3& desired_velocity, f32 dt, f32 jump_speed);
+    /// MoveKinematic for targeted bodies; stops kinematic bodies that got no new target.
+    void apply_kinematic_targets(f32 dt);
 };
+
+/// ECS Transform position of a character (feet + eye height), shared by both sync directions
+/// so teleport detection compares bit-identical values.
+[[nodiscard]] inline std::array<f32, 3> character_transform_position(const Vec3& feet, f32 eye_height) {
+    return {feet.x, feet.y + eye_height, feet.z};
+}
 
 } // namespace yr::physics
