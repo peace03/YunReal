@@ -1,0 +1,46 @@
+#pragma once
+
+#include "player_options.hpp"
+
+#include "yunreal/platform/input_actions.hpp"
+#include "yunreal/platform/user_store.hpp"
+#include "yunreal/platform/window.hpp"
+
+#include <optional>
+#include <string>
+
+namespace yr::runtime {
+class EngineRuntime;
+}
+
+namespace yr::player {
+
+/// Player-owned UserStore + InputActionSystem handed to the script engine (ctx.save / settings /
+/// input). Must outlive the EngineRuntime's script engine.
+struct PlayerHostServices {
+    std::optional<platform::UserStore> store;
+    platform::InputActionSystem input;
+    std::string applied_volume; ///< raw audio.master_volume JSON last pushed to the AudioEngine
+};
+
+/// Opens the per-project UserStore when the run may persist user data: a valid project name and
+/// a window, or headless with YR_USER_DATA_DIR set (plain headless/--scene stays deterministic).
+void open_user_store(const PlayerOptions& opts, bool headless, PlayerHostServices& host);
+
+/// video.width / video.height from settings, unless --width / --height were given.
+void apply_video_settings(const PlayerHostServices& host, PlayerOptions& opts);
+
+/// Hands the services to the script engine (call before load_scene_file so onInit can read them)
+/// and applies audio.master_volume.
+void attach_host_services(PlayerHostServices& host, runtime::EngineRuntime& runtime, f32 fixed_dt);
+
+/// Pushes audio.master_volume to the AudioEngine when a script changed it.
+void sync_host_settings(PlayerHostServices& host, runtime::EngineRuntime& runtime);
+
+/// Whether Escape should close the player now (scripts may opt out; a pending rebind owns it).
+[[nodiscard]] bool escape_quits(runtime::EngineRuntime& runtime, const PlayerHostServices& host);
+
+/// Feeds a key posted by another process (--bg-input) to the action system as keyboard input.
+void feed_injected_key(PlayerHostServices& host, const std::string& name, bool down);
+
+} // namespace yr::player

@@ -1,6 +1,7 @@
 #include "player_options.hpp"
 
 #include "yunreal/core/vfs.hpp"
+#include "yunreal/platform/user_store.hpp"
 
 #include <algorithm>
 #include <array>
@@ -369,6 +370,12 @@ Result<PlayerOptions> parse_player_options(int argc, char** argv) {
         auto manifest = load_project_manifest(path_from_utf8(project_arg), project_dir);
         if (!manifest) return std::unexpected(manifest.error());
         opts.project_dir = path_to_utf8(project_dir);
+        if (!manifest->name.empty() && !platform::is_safe_user_name(manifest->name)) {
+            return make_error(ErrorCode::InvalidArgument,
+                              "Project name must match ^[A-Za-z0-9_-]{1,64}$ and not be a reserved device name: " +
+                                  manifest->name);
+        }
+        opts.project_name = manifest->name;
         if (!manifest->engine_root.empty()) {
             std::filesystem::path root = path_from_utf8(manifest->engine_root);
             if (root.is_relative()) root = project_dir / root;
@@ -392,6 +399,8 @@ Result<PlayerOptions> parse_player_options(int argc, char** argv) {
         }
     }
 
+    opts.width_from_cli = width_set;
+    opts.height_from_cli = height_set;
     return opts;
 }
 

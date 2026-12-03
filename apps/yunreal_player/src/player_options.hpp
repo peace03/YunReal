@@ -22,10 +22,13 @@ struct PlayerOptions {
     std::string out_dir;
     std::string project_dir;  ///< --project / auto-detected yunreal.project.json folder (UTF-8)
     std::string engine_root;  ///< manifest engine_root resolved against project_dir (UTF-8)
+    std::string project_name; ///< manifest name (validated); keys the per-user save/settings dir
     std::vector<std::string> aovs = {"lit"};
     u32 frames = 10;
     u32 width = 1280;
     u32 height = 720;
+    bool width_from_cli = false;  ///< --width given: beats the video.width setting
+    bool height_from_cli = false; ///< --height given: beats the video.height setting
     f32 fixed_dt = 1.0f / 60.0f;
     u64 seed = 42;
 };
