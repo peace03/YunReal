@@ -12,6 +12,11 @@
 #include <string_view>
 #include <vector>
 
+namespace yr::platform {
+class UserStore;
+class InputActionSystem;
+} // namespace yr::platform
+
 namespace yr::script {
 
 struct ScriptDiagnostic {
@@ -73,6 +78,13 @@ struct ScriptHudCommand {
     std::array<f32, 4> color = {1.0f, 1.0f, 1.0f, 1.0f};
     bool remove = false;
     bool clear_all = false;
+};
+
+/// Gamepad rumble queued by ctx.input.rumble(), drained by the player (motors in [0, 1]).
+struct ScriptRumbleRequest {
+    f32 low_freq = 0.0f;
+    f32 high_freq = 0.0f;
+    u32 duration_ms = 0;
 };
 
 /// Result of IScriptSceneQuery::raycast (entity_id = 0 when nothing was hit).
@@ -157,6 +169,25 @@ public:
     /// Non-owning query provider for ctx.raycast / ctx.overlapSphere (nullptr = none: raycast
     /// misses, overlapSphere returns []). Must outlive the engine or be cleared first.
     virtual void set_scene_query(const IScriptSceneQuery* query) { (void)query; }
+
+    /// Non-owning host services behind ctx.save / ctx.settings (store) and ctx.input (input).
+    /// nullptr = not connected (headless/MCP/--scene): save.write -> false, read -> undefined,
+    /// settings.get -> fallback, actions -> false / 0. Applies the stored input.* settings to
+    /// `input`. Both must outlive the engine or be cleared first. Call before loading scripts so
+    /// onInit can read saves and settings.
+    virtual void set_host_services(platform::UserStore* store, platform::InputActionSystem* input) {
+        (void)store;
+        (void)input;
+    }
+
+    /// True once a script called ctx.quit(); the host should shut down normally.
+    [[nodiscard]] virtual bool quit_requested() const noexcept { return false; }
+
+    /// False after ctx.setQuitOnEscape(false): Escape no longer closes the player.
+    [[nodiscard]] virtual bool quit_on_escape() const noexcept { return true; }
+
+    /// Latest ctx.input.rumble() request since the last call (nullopt = none).
+    [[nodiscard]] virtual std::optional<ScriptRumbleRequest> take_rumble_request() { return std::nullopt; }
 };
 
 /// Creates the QuickJS-NG TypeScript scripting runtime instance.

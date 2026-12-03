@@ -110,6 +110,12 @@ struct JsBridgeState {
     std::optional<bool> mouse_lock_request;
     /// Host scene query provider for ctx.raycast / ctx.overlapSphere (non-owning, may be null).
     const IScriptSceneQuery* scene_query = nullptr;
+    /// Host services for ctx.save / ctx.settings / ctx.input (non-owning, may be null).
+    platform::UserStore* user_store = nullptr;
+    platform::InputActionSystem* input = nullptr;
+    bool quit_requested = false;
+    bool quit_on_escape = true;
+    std::optional<ScriptRumbleRequest> rumble_request;
 };
 
 class ScopedJsValue {
@@ -173,6 +179,13 @@ private:
 [[nodiscard]] Result<void> install_component_bindings(JSContext* ctx);
 /// Registers the ECR-U04/U05 character/query/highlight ctx methods (quickjs_bindings_physics.cpp).
 [[nodiscard]] Result<void> install_physics_bindings(JSContext* ctx);
+/// Registers the ECR-U07/U02 ctx.save / settings / input / quit members
+/// (quickjs_bindings_persistence_input.cpp).
+[[nodiscard]] Result<void> install_persistence_input_bindings(JSContext* ctx);
+/// Applies the stored input.* settings (sensitivity, invert_y, binding overrides) to state.input.
+void apply_input_settings(JsBridgeState& state);
+/// End of one simulation step: persists a finished rebind, then consumes input edges/deltas.
+void end_input_step(JsBridgeState& state);
 /// Resolves argv[0] to the script's own live entity. Returns JS_EXCEPTION after throwing.
 [[nodiscard]] JSValue resolve_own_entity(JSContext* ctx, int argc, JSValueConst* argv, flecs::entity& out);
 /// Narrows a JS number to a finite f32; a finite double such as 1e308 still overflows to Inf.

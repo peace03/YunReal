@@ -148,6 +148,77 @@ export interface ScriptContext<TProps = Record<string, unknown>> {
     overlapSphere(center: Vec3, radius: number, layerMask?: number): string[];
     /** Render-only rim highlight of any entity by scene id (not saved with the scene). */
     setHighlight(entityId: string, on: boolean, opts?: { color?: Vec3; intensity?: number }): void;
+    /** Per-project save slots (%LOCALAPPDATA%/<project>/saves). Not connected headless/MCP/--scene. */
+    readonly save: ScriptSave;
+    /** Per-project user settings (%LOCALAPPDATA%/<project>/settings.json). */
+    readonly settings: ScriptSettings;
+    /** Named input actions over keyboard, mouse and gamepad. Headless: false / 0 / "keyboard_mouse". */
+    readonly input: ScriptInput;
+    /** Escape closes the player while true (default). Set false to handle Escape yourself
+     *  (menus, rebind cancel); the game must then offer its own way to quit(). */
+    setQuitOnEscape(enabled: boolean): void;
+    /** Closes the player normally after the current frame. */
+    quit(): void;
+}
+
+/** Writes are synchronous and flushed to disk: call on checkpoints/menus, never every onUpdate
+ *  (hooks are limited to 250 ms). Slots match ^[A-Za-z0-9_-]{1,64}$; payload max 1 MiB JSON. */
+export interface ScriptSave {
+    /** Atomically replaces `slot` with JSON(data) tagged with `version` (default 1). */
+    write(slot: string, data: unknown, opts?: { version?: number }): boolean;
+    /** undefined when missing or unreadable. An older save is passed through `migrate` once
+     *  (or returned as-is without it); a save newer than `version` (default 1) throws a
+     *  RangeError and the file is left untouched. */
+    read<T = unknown>(
+        slot: string,
+        opts?: { version?: number; migrate?: (data: unknown, fromVersion: number) => T }
+    ): T | undefined;
+}
+
+/** Engine-applied keys: input.mouse_sensitivity, input.gamepad_sensitivity (0.01..100),
+ *  input.invert_y, input.bindings, audio.master_volume (0..1) apply immediately;
+ *  video.width / video.height (16..16384) apply on the next launch unless --width/--height are
+ *  given; video.preset is stored only. Any other key is free-form JSON for the game. */
+export interface ScriptSettings {
+    /** Stored value, or `fallback` when missing, not connected or of a different type. */
+    get<T>(key: string, fallback: T): T;
+    /** Persists `value` (JSON); false when not connected or out of range for a known key. */
+    set(key: string, value: unknown): boolean;
+}
+
+export type InputContextName = "movement" | "ui" | "photo";
+export type InputDeviceKind = "keyboard_mouse" | "gamepad";
+
+/** Bindings: "key:w", "key:shift", "mouse:left", "mouse:x", "pad:a", "pad:righttrigger",
+ *  "pad:leftx", "pad:leftx+". A leading "-" negates axis/delta values ("-key:a"). */
+export interface InputActionDef {
+    /** button (held/pressed), axis ([-1, 1]) or delta (look movement per step). Default button. */
+    kind?: "button" | "axis" | "delta";
+    bindings: string[];
+}
+
+export interface ScriptInput {
+    /** Registers default bindings of a context (idempotent; saved user rebinds stay on top). */
+    define(context: InputContextName, actions: Record<string, InputActionDef>): void;
+    /** One context is active; buttons held at the switch must be released first. */
+    setContext(context: InputContextName): void;
+    /** True while held. */
+    action(name: string): boolean;
+    /** True on the step the action went down. */
+    actionPressed(name: string): boolean;
+    /** Axis value in [-1, 1], or this step's delta (sensitivity / invert_y applied). */
+    actionAxis(name: string): number;
+    lastInputDevice(): InputDeviceKind;
+    /** Effective bindings, e.g. for button prompts. */
+    bindingsOf(name: string): string[];
+    /** Captures the next key/button as the new binding and saves it; Escape cancels.
+     *  `replace` names the binding to swap (default: same device family). */
+    startRebind(context: InputContextName, name: string, replace?: string): void;
+    isRebinding(): boolean;
+    /** Drops all saved rebinds. */
+    resetBindings(): void;
+    /** Rumbles the last used gamepad; motors in [0, 1], duration up to 10000 ms. */
+    rumble(low: number, high: number, ms: number): void;
 }
 
 export type Entity<TProps = Record<string, unknown>> = ScriptContext<TProps>;
