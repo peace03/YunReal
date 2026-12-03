@@ -87,6 +87,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     }
 
     const auto cpu_start = std::chrono::steady_clock::now();
+    update_streaming(); // ECR-G09: cells committed now are drawn this frame
     const u64 uploads_before = model_upload_count;
     const u32 width = config.width;
     const u32 height = config.height;

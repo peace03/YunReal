@@ -11,6 +11,9 @@ add_library(yr_runtime STATIC
     src/runtime_renderer.cpp
     src/runtime_screenshot.cpp
     src/runtime_sim.cpp
+    src/runtime_streaming.cpp
+    src/runtime_streaming_cells.cpp
+    src/runtime_streaming_release.cpp
     src/runtime_terrain.cpp
     src/runtime_terrain_vt.cpp
     src/runtime_water.cpp

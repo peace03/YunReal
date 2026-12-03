@@ -41,7 +41,10 @@ void PhysicsWorld::Impl::shutdown() {
     ecs_terrains.clear();
     failed_bodies.clear();
     failed_characters.clear();
-    shape_cache.clear(); // shapes must die before the Jolt factory is unregistered
+    {
+        std::scoped_lock lock(shape_mutex);
+        shape_cache.clear(); // shapes must die before the Jolt factory is unregistered
+    }
     system.reset();
     jobs.reset();
     temp.reset();

@@ -215,6 +215,7 @@ void EngineRuntime::shutdown() {
         return;
     }
 
+    impl_->reset_streaming(/*immediate=*/true);
     impl_->shutdown_gpu();
 
 #ifdef YR_RUNTIME_HAS_SCRIPT
