@@ -2,6 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
+#include <optional>
+
+#include <glm/glm.hpp>
 
 namespace yr::render::postfx_detail {
 
@@ -43,9 +47,37 @@ struct alignas(16) TonemapConstants {
     f32 saturation = 1.0f;
     u32 auto_exposure_enabled = 0;
     u32 tonemap_look = 0; // 0 = Default, 1 = Punchy
-    f32 pad1 = 0.0f;
+    f32 lut_intensity = 1.0f;
+    std::array<f32, 3> white_balance{1.0f, 1.0f, 1.0f};
+    u32 lut_enabled = 0;
+    std::array<f32, 2> sun_uv{0.5f, 0.5f};
+    f32 flare_intensity = 0.0f;
+    u32 flare_enabled = 0;
 };
-static_assert(sizeof(TonemapConstants) == 48);
+static_assert(sizeof(TonemapConstants) == 80);
+
+constexpr u32 kLutWidth = 1024u;
+constexpr u32 kLutHeight = 32u;
+
+/// Sun position on screen for the lens flare; nullopt when behind the camera or off-screen.
+[[nodiscard]] std::optional<std::array<f32, 2>> sun_screen_uv(const PostFxSettings& settings,
+                                                              const PbrCameraData& camera) noexcept {
+    Vec3 dir(settings.sun_direction[0], settings.sun_direction[1], settings.sun_direction[2]);
+    if (!(glm::dot(dir, dir) > 1e-8f)) {
+        return std::nullopt;
+    }
+    Mat4 vp(1.0f);
+    std::memcpy(&vp, camera.view_proj.data(), sizeof(vp));
+    const Vec4 clip = vp * Vec4(glm::normalize(dir), 0.0f); // point at infinity
+    if (!(clip.w > 1e-6f)) {
+        return std::nullopt;
+    }
+    const std::array<f32, 2> uv{clip.x / clip.w * 0.5f + 0.5f, 0.5f - clip.y / clip.w * 0.5f};
+    if (!(uv[0] >= 0.0f && uv[0] <= 1.0f && uv[1] >= 0.0f && uv[1] <= 1.0f)) {
+        return std::nullopt;
+    }
+    return uv;
+}
 
 // Energy-preserving upsample: each level lerps toward the coarser glow instead of summing,
 // so 6 mips widen the halo without multiplying highlight energy.
@@ -231,6 +263,11 @@ Result<void> run_tonemap_agx_pass(rhi::IRhiDevice& device,
     }
 
     const f32 safe_ev = clamp_finite(settings.volume.exposure_ev, -20.0f, 20.0f, 0.0f);
+    const ecs::PostProcessVolume& vol = settings.volume;
+    const bool use_lut = inputs.color_lut.is_valid() &&
+                         device.texture_extent(inputs.color_lut) == UVec2(kLutWidth, kLutHeight);
+    const f32 flare = clamp_finite(vol.lens_flare_intensity, 0.0f, 10.0f, 0.0f);
+    const auto sun_uv = flare > 0.0f ? sun_screen_uv(settings, inputs.camera) : std::nullopt;
     const TonemapConstants constants{
         .width = impl.width,
         .height = impl.height,
@@ -243,6 +280,14 @@ Result<void> run_tonemap_agx_pass(rhi::IRhiDevice& device,
         .saturation = clamp_finite(settings.saturation, 0.0f, 4.0f, 1.0f),
         .auto_exposure_enabled = settings.auto_exposure_enabled ? 1u : 0u,
         .tonemap_look = settings.volume.tonemap_look == 1u ? 1u : 0u,
+        .lut_intensity = clamp_finite(vol.lut_intensity, 0.0f, 1.0f, 1.0f),
+        .white_balance = {clamp_finite(vol.white_balance[0], 0.0f, 4.0f, 1.0f),
+                          clamp_finite(vol.white_balance[1], 0.0f, 4.0f, 1.0f),
+                          clamp_finite(vol.white_balance[2], 0.0f, 4.0f, 1.0f)},
+        .lut_enabled = use_lut ? 1u : 0u,
+        .sun_uv = sun_uv.value_or(std::array<f32, 2>{0.5f, 0.5f}),
+        .flare_intensity = flare,
+        .flare_enabled = sun_uv.has_value() ? 1u : 0u,
     };
 
     auto ubo = upload_ubo_struct(device, impl, constants);
@@ -257,6 +302,8 @@ Result<void> run_tonemap_agx_pass(rhi::IRhiDevice& device,
     cmd_list.set_sampler(0, 3, impl.linear_clamp_sampler);
     cmd_list.set_storage_texture(0, 4, impl.ldr_work);
     cmd_list.set_texture(0, 5, impl.ae_exposure);
+    cmd_list.set_texture(0, 6, inputs.depth.is_valid() ? inputs.depth : impl.fallback_depth);
+    cmd_list.set_texture(0, 7, use_lut ? inputs.color_lut : impl.fallback_black_hdr);
     cmd_list.dispatch(div_ceil(impl.width, 8u), div_ceil(impl.height, 8u), 1u, "PostFx_TonemapAgX");
     cmd_list.copy_texture(inputs.out_ldr_lit, impl.ldr_work);
     return {};

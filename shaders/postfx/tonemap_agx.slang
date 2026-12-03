@@ -13,7 +13,12 @@ cbuffer TonemapConstants {
     float saturation;
     uint auto_exposure_enabled;
     uint tonemap_look; // 0 = Default, 1 = Punchy
-    float _pad1;
+    float lut_intensity;
+    float3 white_balance;
+    uint lut_enabled;
+    float2 sun_uv;
+    float flare_intensity;
+    uint flare_enabled;
 };
 
 [[vk::binding(1, 0)]]
@@ -31,6 +36,13 @@ RWTexture2D<float4> out_ldr;
 
 [[vk::binding(5, 0)]]
 Texture2D<float> exposure_tex;
+
+[[vk::binding(6, 0)]]
+Texture2D<float> depth_tex;
+
+// 1024x32 colour grading strip: 32 slices of 32x32 (x = blue slice * 32 + red, y = green).
+[[vk::binding(7, 0)]]
+Texture2D<float4> lut_tex;
 
 // Troy Sobotka AgX tonemapping (Rec.709 inset, log2 encoding, 6th-order contrast curve, outset).
 float3 agx_default_contrast_approx(float3 x) {
@@ -160,6 +172,55 @@ float3 rcas_sharpen(int2 p, float3 center) {
     return sanitize_hdr(rcas_expand(saturate(sharpened)));
 }
 
+// Trilinear 32^3 lookup: bilinear inside a slice (red/green) + manual lerp between blue slices.
+float3 apply_lut(float3 c) {
+    c = saturate(c);
+    float b = c.b * 31.0f;
+    float b0 = floor(b);
+    float b1 = min(b0 + 1.0f, 31.0f);
+    float u = c.r * 31.0f + 0.5f;
+    float v = (c.g * 31.0f + 0.5f) / 32.0f;
+    float3 s0 = lut_tex.SampleLevel(linear_clamp, float2((b0 * 32.0f + u) / 1024.0f, v), 0.0f).rgb;
+    float3 s1 = lut_tex.SampleLevel(linear_clamp, float2((b1 * 32.0f + u) / 1024.0f, v), 0.0f).rgb;
+    return lerp(s0, s1, b - b0);
+}
+
+// Fraction of a small disc around the sun that sees sky (depth at the far plane).
+// ponytail: every pixel re-reads the same 16 depth taps; move to a 1x1 pre-pass if tonemap cost matters.
+float sun_visibility() {
+    float2 size = float2(float(width), float(height));
+    float visible = 0.0f;
+    const uint kTaps = 16u;
+    for (uint i = 0u; i < kTaps; ++i) {
+        float r = sqrt((float(i) + 0.5f) / float(kTaps)) * 0.015f;
+        float theta = float(i) * 2.39996323f;
+        float2 uv = sun_uv + float2(cos(theta) * r * size.y / size.x, sin(theta) * r);
+        if (all(uv >= 0.0f) && all(uv <= 1.0f)) {
+            int2 p = min(int2(uv * size), int2(int(width) - 1, int(height) - 1));
+            visible += is_far_depth(depth_tex.Load(int3(p, 0))) ? 1.0f : 0.0f;
+        }
+    }
+    return visible / float(kTaps);
+}
+
+// Sun lens flare: ghosts mirrored through the image centre plus a glow and halo ring.
+float3 lens_flare(float2 uv, float visibility) {
+    float aspect = float(width) / float(height);
+    float2 axis = float2(0.5f, 0.5f) - sun_uv;
+    const float kGhostT[4] = { 0.6f, 1.15f, 1.5f, 1.9f };
+    const float kGhostR[4] = { 0.04f, 0.025f, 0.07f, 0.035f };
+    const float3 kGhostTint[4] = { float3(0.6f, 0.8f, 1.0f), float3(1.0f, 0.7f, 0.4f),
+                                   float3(0.5f, 1.0f, 0.6f), float3(0.9f, 0.5f, 1.0f) };
+    float3 acc = 0.0f;
+    for (uint k = 0u; k < 4u; ++k) {
+        float d = length((uv - (sun_uv + axis * kGhostT[k])) * float2(aspect, 1.0f));
+        acc += kGhostTint[k] * (1.0f - smoothstep(kGhostR[k] * 0.6f, kGhostR[k], d)) * 0.15f;
+    }
+    float ds = length((uv - sun_uv) * float2(aspect, 1.0f));
+    acc += float3(1.0f, 0.85f, 0.6f) * (exp(-ds * 10.0f) * 0.6f + exp(-pow((ds - 0.3f) / 0.015f, 2.0f)) * 0.08f);
+    return acc * visibility * max(flare_intensity, 0.0f);
+}
+
 [shader("compute")]
 [numthreads(8, 8, 1)]
 void cs_tonemap_agx(uint3 gid : SV_DispatchThreadID) {
@@ -189,9 +250,19 @@ void cs_tonemap_agx(uint3 gid : SV_DispatchThreadID) {
     float2 centered = uv - 0.5f;
     float vignette = saturate(1.0f - max(vignette_intensity, 0.0f) * dot(centered, centered) * 2.0f);
 
-    float3 exposed = max(hdr + bloom * max(bloom_intensity, 0.0f), 0.0f) * exposure * vignette;
+    float3 exposed = max(hdr + bloom * max(bloom_intensity, 0.0f), 0.0f) * exposure * white_balance;
+    if (flare_enabled != 0u) {
+        float visibility = sun_visibility();
+        if (visibility > 0.0f) {
+            exposed += lens_flare(uv, visibility);
+        }
+    }
+    exposed *= vignette;
     float3 mapped_linear = tonemap_agx_linear(exposed);
     float3 srgb = linear_to_srgb(mapped_linear);
+    if (lut_enabled != 0u) {
+        srgb = lerp(srgb, apply_lut(srgb), saturate(lut_intensity));
+    }
 
     out_ldr[gid.xy] = float4(saturate(srgb), 1.0f);
 }

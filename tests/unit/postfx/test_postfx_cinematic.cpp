@@ -289,7 +289,7 @@ TEST_CASE("PostFX histogram auto exposure adapts dark and bright HDR toward mid 
     auto run = [&](yr::f32 hdr_value, bool auto_exposure, int frames) {
         s.auto_exposure_enabled = auto_exposure;
         for (int f = 0; f < frames; ++f) {
-            s.time_seconds += 0.25f;
+            s.adapt_time_seconds += 0.25f;
             h.cmd->begin();
             h.clear(hdr_value, 0.5f);
             REQUIRE(h.postfx.execute_tonemap_agx(*h.device, *h.cmd, s, h.inputs).has_value());
