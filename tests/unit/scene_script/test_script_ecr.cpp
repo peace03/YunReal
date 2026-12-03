@@ -147,7 +147,7 @@ TEST_CASE("Script: ctx.setWind updates only the script's own WindSettings", "[sc
     const auto ts = tmp.dir / "wind.ts";
     write_file(ts, R"(
 export function onUpdate(ctx: any, dt: number): void {
-    ctx.setWind({ direction: [3, 4], strength: 2.5, gust: 0.25 });
+    ctx.setWind({ direction: [3e30, 4e30], strength: 1e9, gust: 1e30 }); // huge but finite: clamped
     let rejected = 0;
     try { ctx.setWind({ direction: [0, 0] }); } catch (e) { rejected += 1; }
     try { ctx.setWind({ strength: -1 }); } catch (e) { rejected += 1; }
@@ -172,8 +172,8 @@ export function onUpdate(ctx: any, dt: number): void {
     const auto& w = e.get<yr::ecs::WindSettings>();
     CHECK(w.direction[0] == Catch::Approx(0.6f));
     CHECK(w.direction[1] == Catch::Approx(0.8f));
-    CHECK(w.strength == Catch::Approx(2.5f));
-    CHECK(w.gust_strength == Catch::Approx(0.25f));
+    CHECK(w.strength == Catch::Approx(100.0f));
+    CHECK(w.gust_strength == Catch::Approx(100.0f));
     CHECK(w.turbulence_scale_m == Catch::Approx(24.0f)); // untouched
     CHECK(other.get<yr::ecs::WindSettings>().strength == Catch::Approx(1.0f)); // cross-entity write refused
 }

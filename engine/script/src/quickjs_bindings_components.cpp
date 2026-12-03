@@ -153,8 +153,10 @@ JSValue js_yr_set_light(JSContext* ctx, JSValueConst, int argc, JSValueConst* ar
     return JS_UNDEFINED;
 }
 
-/// WindSettings of this entity: direction [x, z] (normalized), strength and gust (>= 0).
+/// WindSettings of this entity: direction [x, z] (normalized), strength and gust (>= 0, clamped
+/// to kMaxWindStrength so the shader's offsets stay finite: no Inf * 0 = NaN downstream).
 JSValue js_yr_set_wind(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+    constexpr f32 kMaxWindStrength = 100.0f;
     flecs::entity e;
     if (JSValue r = resolve_own_entity(ctx, argc, argv, e); JS_IsException(r)) return r;
     if (!e.has<ecs::WindSettings>()) {
@@ -174,7 +176,7 @@ JSValue js_yr_set_wind(JSContext* ctx, JSValueConst, int argc, JSValueConst* arg
                 double v = 0.0;
                 ok = JS_ToFloat64(ctx, &v, c.get()) == 0 && to_finite_f32(v, d[i]);
             }
-            const f32 len = std::sqrt(d[0] * d[0] + d[1] * d[1]);
+            const f32 len = std::hypot(d[0], d[1]); // no overflow for huge finite components
             ok = ok && std::isfinite(len) && len > 1e-6f;
             if (ok) {
                 w.direction = {d[0] / len, d[1] / len};
@@ -184,6 +186,8 @@ JSValue js_yr_set_wind(JSContext* ctx, JSValueConst, int argc, JSValueConst* arg
     if (!ok) {
         return JS_ThrowRangeError(ctx, "setWind needs a finite non-zero [x, z] direction, strength >= 0 and gust >= 0");
     }
+    w.strength = std::min(w.strength, kMaxWindStrength);
+    w.gust_strength = std::min(w.gust_strength, kMaxWindStrength);
     e.set<ecs::WindSettings>(w);
     return JS_UNDEFINED;
 }

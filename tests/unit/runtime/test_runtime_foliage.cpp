@@ -58,7 +58,8 @@ void append(std::vector<unsigned char>& buf, const std::vector<T>& values) {
 }
 
 /// Two crossed 1 x 2 m quads with COLOR_0: bottom (0, 0, 0.1, 1), top (1, 1, 0.5, 0.5).
-void write_plant_gltf(const std::filesystem::path& path) {
+/// `uncolored_twin` adds a second primitive over the same geometry without COLOR_0.
+void write_plant_gltf(const std::filesystem::path& path, bool uncolored_twin = false) {
     std::vector<float> pos, nrm, uv, col;
     const auto quad = [&](float ax, float az, float nx, float nz) {
         for (const auto& [s, y] : {std::array{-0.5f, 0.0f}, {0.5f, 0.0f}, {0.5f, 2.0f}, {-0.5f, 2.0f}}) {
@@ -78,8 +79,9 @@ void write_plant_gltf(const std::filesystem::path& path) {
     append(buf, uv);  // 64
     append(buf, col); // 128
     append(buf, idx); // 48
+    const std::string twin = uncolored_twin ? R"(,{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2},"indices":4})" : "";
     const std::string json = R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],
-"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2,"COLOR_0":3},"indices":4}]}],
+"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2,"COLOR_0":3},"indices":4})" + twin + R"(]}],
 "buffers":[{"byteLength":)" + std::to_string(buf.size()) + R"(,"uri":"data:application/octet-stream;base64,)" +
                              base64(buf) + R"("}],
 "bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":96},{"buffer":0,"byteOffset":96,"byteLength":96},
@@ -117,6 +119,20 @@ TEST_CASE("Mesh loader packs glTF COLOR_0 into MeshAsset.colors", "[runtime][fol
             CHECK((ch(0) == 0 && ch(8) == 0 && std::abs(ch(16) - 26) <= 1 && ch(24) == 255));
         }
     }
+}
+
+TEST_CASE("Mesh loader gives primitives without COLOR_0 neutral wind weights", "[runtime][foliage][asset]") {
+    TempDirGuard tmp;
+    write_plant_gltf(tmp.dir / "plant.gltf", true);
+    auto scene = yr::asset::load_gltf_scene((tmp.dir / "plant.gltf").string());
+    REQUIRE(scene.has_value());
+    REQUIRE(scene->meshes.size() == 1u);
+    const auto& m = scene->meshes[0];
+    REQUIRE(m.colors.size() == m.vertices.size());
+    // The twin's vertices match the colored ones in every attribute but color: they must survive
+    // the remap as their own vertices with zero flutter/jitter/phase and thickness 1 (not white).
+    CHECK(std::count(m.colors.begin(), m.colors.end(), 0xFF000000u) == 8);
+    CHECK(std::count(m.colors.begin(), m.colors.end(), 0xFFFFFFFFu) == 0);
 }
 
 TEST_CASE("Runtime: a Terrain FoliageField renders GPU-driven foliage with wind", "[runtime][foliage][gpu]") {

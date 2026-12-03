@@ -81,9 +81,14 @@ struct FoliageGpuState {
     render::PbrFoliageData data;
     std::vector<rhi::BufferHandle> buffers;
     std::vector<rhi::TextureHandle> textures;
-    std::array<f32, 2> scroll_offset{0.0f, 0.0f};
-    f32 last_time_s = 0.0f;
     bool has_prev = false;
+};
+
+/// Gust-field scroll of the foliage wind. Lives outside FoliageGpuState so a rebuild (scatter or
+/// asset edit) never snaps the field back to its origin; f64 so long sessions keep sub-mm steps.
+struct FoliageWindClock {
+    std::array<f64, 2> scroll_offset{0.0, 0.0};
+    f32 last_time_s = 0.0f;
 };
 
 struct EngineRuntime::Impl {
@@ -145,6 +150,7 @@ struct EngineRuntime::Impl {
     std::unordered_map<std::string, rhi::TextureHandle> texture_cache;
     TerrainGpuState terrain_gpu;
     FoliageGpuState foliage_gpu;
+    FoliageWindClock foliage_wind;
     std::unordered_map<u64, std::array<f32, 16>> prev_model_matrices;
     std::array<f32, 16> prev_view_proj{
         1.0f, 0.0f, 0.0f, 0.0f,

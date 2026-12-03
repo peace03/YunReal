@@ -3,6 +3,8 @@
 #include "pbr_internal.hpp"
 #include "pbr_shader_utils.hpp"
 
+#include "yunreal/core/log.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -61,6 +63,20 @@ Result<void> FoliagePassState::ensure_initialized(rhi::IRhiDevice& device, bool 
     if (initialized) {
         return {};
     }
+    if (init_error) {
+        return std::unexpected(*init_error); // failed once: never recompile every frame
+    }
+    auto keep = std::move(data); // init_pipelines' failure path destroys the whole state
+    auto r = init_pipelines(device, reversed_z_depth);
+    data = std::move(keep);
+    if (!r) {
+        init_error = r.error();
+        log_warn("Foliage disabled: pipeline initialization failed (" + describe(r.error()) + ")");
+    }
+    return r;
+}
+
+Result<void> FoliagePassState::init_pipelines(rhi::IRhiDevice& device, bool reversed_z_depth) {
     reversed_z = reversed_z_depth;
     auto dir = resolve_pbr_shader_dir();
     if (!dir) return std::unexpected(dir.error());
@@ -192,8 +208,14 @@ void FoliagePassState::destroy(rhi::IRhiDevice& device) {
 }
 
 bool FoliagePassState::drawable() const noexcept {
-    return data.has_value() && data->instances.is_valid() && data->instance_count > 0u && !data->species.empty() &&
-           data->species.size() <= kMaxFoliageSpecies;
+    if (!data.has_value() || !data->instances.is_valid() || data->instance_count == 0u || data->species.empty() ||
+        data->species.size() > kMaxFoliageSpecies) {
+        return false;
+    }
+    // Species ranges must lie inside the instance buffer (the cull shader re-checks every write).
+    return std::all_of(data->species.begin(), data->species.end(), [&](const PbrFoliageSpecies& s) {
+        return static_cast<u64>(s.first_instance) + s.instance_count <= data->instance_count;
+    });
 }
 
 namespace {
@@ -265,7 +287,7 @@ static Result<void> record_draws(FoliageContext& ctx, rhi::IRhiCommandList& cmd,
 Result<void> FoliagePassState::render_gbuffer(FoliageContext& ctx, rhi::IRhiCommandList& cmd,
                                               const PbrCameraData& camera, const PbrGbufferTargets& targets) {
     if (!drawable()) return {};
-    if (auto r = ensure_initialized(ctx.device, ctx.reversed_z); !r) return r;
+    if (!ensure_initialized(ctx.device, ctx.reversed_z)) return {}; // warned once; draw the frame without foliage
     if (auto r = prepare_frame(ctx.device); !r) return r;
     ++frame;
     const auto fc = make_foliage_frame(*data, camera, camera.view_proj, camera.prev_view_proj);

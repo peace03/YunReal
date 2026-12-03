@@ -123,6 +123,7 @@ struct FoliageContext {
 
 struct FoliagePassState {
     bool initialized = false;
+    std::optional<Error> init_error; ///< first pipeline failure; foliage stays off until destroy()
     bool reversed_z = false;
     // Shaders / pipelines (created on first use: scenes without foliage compile nothing).
     std::vector<rhi::ShaderHandle> shaders;
@@ -172,6 +173,7 @@ struct FoliagePassState {
     u32 frame = 0;
 
     [[nodiscard]] Result<void> ensure_initialized(rhi::IRhiDevice& device, bool reversed_z_depth);
+    [[nodiscard]] Result<void> init_pipelines(rhi::IRhiDevice& device, bool reversed_z_depth);
     void destroy(rhi::IRhiDevice& device);
     [[nodiscard]] bool drawable() const noexcept;
 

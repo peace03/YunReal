@@ -212,8 +212,8 @@ void EngineRuntime::Impl::update_foliage_render() {
     }
 
     // Wind: the first enabled WindSettings; the gust field scrolls by the simulated time step.
-    const f32 dt = std::clamp(sim_time_seconds - foliage_gpu.last_time_s, 0.0f, 0.25f);
-    foliage_gpu.last_time_s = sim_time_seconds;
+    const f32 dt = std::clamp(sim_time_seconds - foliage_wind.last_time_s, 0.0f, 0.25f);
+    foliage_wind.last_time_s = sim_time_seconds;
     render::FoliageWindState wind{.time_s = sim_time_seconds};
     f32 radius = 0.0f;
     bool found = false;
@@ -223,10 +223,12 @@ void EngineRuntime::Impl::update_foliage_render() {
         const f32 len = std::hypot(w.direction[0], w.direction[1]);
         const std::array<f32, 2> dir = len > 1e-4f ? std::array{w.direction[0] / len, w.direction[1] / len}
                                                    : std::array{1.0f, 0.0f};
-        foliage_gpu.scroll_offset[0] += dir[0] * w.scroll_speed * dt;
-        foliage_gpu.scroll_offset[1] += dir[1] * w.scroll_speed * dt;
+        auto& off = foliage_wind.scroll_offset;
+        off[0] += static_cast<f64>(dir[0]) * w.scroll_speed * dt;
+        off[1] += static_cast<f64>(dir[1]) * w.scroll_speed * dt;
         wind = {.direction = dir, .strength = w.strength, .gust_strength = w.gust_strength,
-                .turbulence_scale_m = w.turbulence_scale_m, .scroll_offset = foliage_gpu.scroll_offset,
+                .turbulence_scale_m = w.turbulence_scale_m,
+                .scroll_offset = {static_cast<f32>(off[0]), static_cast<f32>(off[1])},
                 .time_s = sim_time_seconds, .interaction_strength = w.interaction_strength};
         radius = w.interaction_radius_m;
     });

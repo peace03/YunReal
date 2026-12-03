@@ -96,6 +96,7 @@ namespace {
     c.planes = extract_planes(camera.view_proj);
     c.camera = {camera.position[0], camera.position[1], camera.position[2], 0.0f};
     c.counts = {st.data->instance_count, st.hiz_width, st.hiz_height, st.hiz_mips};
+    c.params2 = {0u, static_cast<u32>(std::min<usize>(st.data->species.size(), kMaxFoliageSpecies)), 0u, 0u};
     return c;
 }
 
@@ -291,7 +292,7 @@ Result<void> FoliagePassState::build_hiz(FoliageContext& ctx, rhi::IRhiCommandLi
 Result<void> FoliagePassState::cull_shadows(FoliageContext& ctx, rhi::IRhiCommandList& cmd, const PbrCameraData& camera,
                                             const CsmCascadeData& csm) {
     if (!drawable()) return {};
-    if (auto r = ensure_initialized(ctx.device, ctx.reversed_z); !r) return r;
+    if (!ensure_initialized(ctx.device, ctx.reversed_z)) return {}; // warned once in ensure_initialized
     if (auto r = prepare_frame(ctx.device); !r) return r;
     if (auto r = dispatch_small(ctx, cmd, *this, cs_reset, kFoliageCounterShadow,
                                 kFoliageCounterCount - kFoliageCounterShadow, nullptr);

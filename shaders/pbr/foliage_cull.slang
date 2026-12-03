@@ -21,7 +21,7 @@ struct FoliageCullConstants {
     float4 camera;              // xyz: LOD camera position
     uint4 counts;               // x: total instances, yz: Hi-Z size, w: Hi-Z mips
     uint4 params;               // x: phase, y: Hi-Z test on, z: cascade count, w: reset/draw start
-    uint4 params2;              // x: reset/draw count
+    uint4 params2;              // x: reset/draw count, y: species count (cull passes)
 };
 
 static const uint kListsPerPhase = 3u;
@@ -76,7 +76,8 @@ void append_lods(uint index, FoliageInstance inst, FoliageSpeciesGpu sp, uint ph
             uint bucket = phase * kListsPerPhase + lod;
             uint slot;
             InterlockedAdd(g_counters[bucket * 16u + inst.species], 1u, slot);
-            if (slot < sp.info.y) { // species ranges inconsistent with the instance ids: drop, never overflow
+            // Species ranges inconsistent with the instance ids: drop, never write past the region.
+            if (slot < sp.info.y && sp.info.x + slot < total) {
                 g_lists[bucket * total + sp.info.x + slot] = index;
             }
         }
@@ -100,6 +101,9 @@ void cs_cull(uint3 tid : SV_DispatchThreadID) {
         return;
     }
     FoliageInstance inst = g_cull_instances[i];
+    if (inst.species >= g_cull.params2.y) {
+        return; // invalid species id (bad set_foliage input): never index species or counters
+    }
     FoliageSpeciesGpu sp = g_species[inst.species];
     float3 c;
     float r;
@@ -126,6 +130,9 @@ void cs_cull_late(uint3 tid : SV_DispatchThreadID) {
     }
     uint i = g_lists[kRegionRejected * g_cull.counts.x + j];
     FoliageInstance inst = g_cull_instances[i];
+    if (inst.species >= g_cull.params2.y) {
+        return; // invalid species id (bad set_foliage input): never index species or counters
+    }
     FoliageSpeciesGpu sp = g_species[inst.species];
     float3 c;
     float r;
@@ -147,6 +154,9 @@ void cs_cull_shadow(uint3 tid : SV_DispatchThreadID) {
         return;
     }
     FoliageInstance inst = g_cull_instances[i];
+    if (inst.species >= g_cull.params2.y) {
+        return; // invalid species id (bad set_foliage input): never index species or counters
+    }
     FoliageSpeciesGpu sp = g_species[inst.species];
     if ((sp.info.z & 2u) == 0u || distance(g_cull.camera.xyz, inst.position) >= sp.lod_ends.y) {
         return;
@@ -158,7 +168,7 @@ void cs_cull_shadow(uint3 tid : SV_DispatchThreadID) {
         if (in_planes(c, r, 1u + cascade * 4u, 4u)) {
             uint slot;
             InterlockedAdd(g_counters[kCounterShadow + cascade * 16u + inst.species], 1u, slot);
-            if (slot < sp.info.y) {
+            if (slot < sp.info.y && sp.info.x + slot < g_cull.counts.x) {
                 g_lists[(kRegionShadow + cascade) * g_cull.counts.x + sp.info.x + slot] = i;
             }
         }

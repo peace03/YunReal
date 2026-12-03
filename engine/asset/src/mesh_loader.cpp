@@ -24,6 +24,10 @@ namespace yr::asset {
 
 namespace {
 
+/// COLOR_0 fill for primitives without vertex colors when other primitives have them:
+/// flutter/jitter/phase 0 (procedural wind weights stay off), thickness 1.
+constexpr u32 kNeutralVertexColor = 0xFF000000u;
+
 std::filesystem::path path_from_utf8(std::string_view utf8) {
     return std::filesystem::path(
         std::u8string_view(reinterpret_cast<const char8_t*>(utf8.data()), utf8.size()));
@@ -158,12 +162,13 @@ Result<void> optimize_and_build_meshlets(MeshAsset& mesh) {
 
     // 1. Generate vertex remap table (vertex colors take part in the dedup key)
     std::vector<unsigned int> remap(vertex_count);
-    const std::array<meshopt_Stream, 2> streams = {{
-        {mesh.vertices.data(), sizeof(Vertex), sizeof(Vertex)},
-        {mesh.colors.data(), sizeof(u32), sizeof(u32)},
-    }};
+    // The color stream joins only when present: never hand meshopt an empty (null) stream.
+    std::vector<meshopt_Stream> streams = {{mesh.vertices.data(), sizeof(Vertex), sizeof(Vertex)}};
+    if (has_colors) {
+        streams.push_back({mesh.colors.data(), sizeof(u32), sizeof(u32)});
+    }
     const size_t total_vertices = meshopt_generateVertexRemapMulti(
-        remap.data(), mesh.indices.data(), index_count, vertex_count, streams.data(), has_colors ? 2u : 1u);
+        remap.data(), mesh.indices.data(), index_count, vertex_count, streams.data(), streams.size());
 
     // 2. Remap vertex and index buffers
     std::vector<Vertex> remapped_vertices(total_vertices);
@@ -622,8 +627,8 @@ Result<SceneAsset> load_gltf_scene(const std::string& path) {
                 if ((!rgba && col_acc.type != fastgltf::AccessorType::Vec3) || col_acc.count != pos_acc.count) {
                     return make_error(ErrorCode::ParseError, "glTF COLOR_0 accessor mismatch in: " + path);
                 }
-                mesh.colors.resize(vert_start, 0xFFFFFFFFu); // earlier primitives without colors: white
-                mesh.colors.resize(mesh.vertices.size(), 0xFFFFFFFFu);
+                mesh.colors.resize(vert_start, kNeutralVertexColor); // earlier primitives without colors
+                mesh.colors.resize(mesh.vertices.size(), kNeutralVertexColor);
                 const auto pack = [](glm::vec4 c) {
                     u32 out = 0;
                     for (int k = 0; k < 4; ++k) {
@@ -641,7 +646,7 @@ Result<SceneAsset> load_gltf_scene(const std::string& path) {
                     });
                 }
             } else if (!mesh.colors.empty()) {
-                mesh.colors.resize(mesh.vertices.size(), 0xFFFFFFFFu);
+                mesh.colors.resize(mesh.vertices.size(), kNeutralVertexColor);
             }
 
             // Indices
