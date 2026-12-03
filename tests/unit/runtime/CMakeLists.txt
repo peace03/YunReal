@@ -9,7 +9,11 @@ add_executable(yr_runtime_tests
     test_playtest_runner.cpp
     test_runtime_mcp_workflow.cpp
     test_runtime_terrain.cpp
+    test_runtime_terrain_vt.cpp
 )
+
+# SVT streamer tests drive the runtime-internal VtStreamer directly.
+target_include_directories(yr_runtime_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../../engine/runtime/src")
 
 target_link_libraries(yr_runtime_tests
     PRIVATE
