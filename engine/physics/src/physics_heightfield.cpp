@@ -1,0 +1,163 @@
+// ECR-G01 terrain colliders: one static Jolt HeightFieldShape per ecs::Terrain entity. Jolt wants a
+// square power-of-two-friendly sample grid, so the terrain is padded and the padding is marked
+// cNoCollisionValue (rays and characters fall through it). Its triangles split each cell along
+// (x, z) -> (x + 1, z + 1), the same diagonal the clipmap renderer interpolates.
+#include "physics_impl.hpp"
+
+#ifdef _MSC_VER
+#pragma warning(push, 0)
+#endif
+#include <Jolt/Physics/Collision/Shape/HeightFieldShape.h>
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
+
+#include <bit>
+#include <cstring>
+
+namespace yr::physics {
+
+namespace {
+
+constexpr u32 kBlockSize = 4;
+constexpr u32 kBitsPerSample = 8;
+constexpr u32 kMaxSampleCount = 8192;
+
+/// Inputs the built shape depends on, as raw bytes (NaN compares equal to itself).
+[[nodiscard]] std::string terrain_signature(const ecs::Terrain& t, const ecs::Transform& tr) {
+    std::string sig = t.heightmap + '\n';
+    const auto put = [&sig](const auto v) { sig.append(reinterpret_cast<const char*>(&v), sizeof v); };
+    put(t.heightmap_width);
+    put(t.heightmap_height);
+    put(t.layer);
+    for (f32 v : {t.sample_spacing_m, t.height_scale, t.height_offset, t.friction, tr.position[0], tr.position[1],
+                  tr.position[2], tr.rotation_euler_deg[0], tr.rotation_euler_deg[1], tr.rotation_euler_deg[2],
+                  tr.scale[0], tr.scale[1], tr.scale[2]}) {
+        put(v);
+    }
+    return sig;
+}
+
+[[nodiscard]] bool identity_rotation_scale(const ecs::Transform& tr) {
+    for (int i = 0; i < 3; ++i) {
+        if (!(std::abs(tr.rotation_euler_deg[i]) < 1e-4f) || !(std::abs(tr.scale[i] - 1.0f) < 1e-4f)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+[[nodiscard]] Result<JPH::ShapeRefC> build_heightfield(const HeightfieldSource& src) {
+    const u64 expected = u64{src.width} * src.depth;
+    if (src.width < 2 || src.depth < 2 || src.heights.size() != expected || !std::isfinite(src.spacing) ||
+        !(src.spacing > 0.0f)) {
+        return make_error(ErrorCode::InvalidArgument, "Invalid heightfield dimensions or spacing.");
+    }
+    const u32 count = std::max(std::bit_ceil(std::max(src.width, src.depth)), 2u * kBlockSize);
+    if (count > kMaxSampleCount) {
+        return make_error(ErrorCode::InvalidArgument, "Heightfield exceeds the maximum sample count.",
+                          std::to_string(count));
+    }
+    std::vector<float> samples(static_cast<usize>(count) * count, JPH::HeightFieldShapeConstants::cNoCollisionValue);
+    for (u32 z = 0; z < src.depth; ++z) {
+        for (u32 x = 0; x < src.width; ++x) {
+            const f32 h = src.heights[static_cast<usize>(z) * src.width + x];
+            if (!std::isfinite(h)) {
+                return make_error(ErrorCode::InvalidArgument, "Heightfield sample is not finite.");
+            }
+            samples[static_cast<usize>(z) * count + x] = h;
+        }
+    }
+    JPH::HeightFieldShapeSettings settings(samples.data(), JPH::Vec3::sZero(),
+                                           JPH::Vec3(src.spacing, 1.0f, src.spacing), count);
+    settings.mBlockSize = kBlockSize;
+    settings.mBitsPerSample = kBitsPerSample;
+    const auto result = settings.Create();
+    if (result.HasError()) {
+        return make_error(ErrorCode::InvalidArgument, "Failed to build heightfield.",
+                          std::string(result.GetError().c_str()));
+    }
+    return result.Get();
+}
+
+} // namespace
+
+void PhysicsWorld::set_heightfield_provider(HeightfieldProvider provider) {
+    impl_->heightfield_provider = std::move(provider);
+}
+
+std::optional<Error> PhysicsWorld::Impl::sync_terrains(ecs::World& world, u32& created) {
+    // Drop bodies of deleted terrains or terrains that no longer want a collider.
+    std::erase_if(ecs_terrains, [&](const auto& kv) {
+        const flecs::entity e(world.raw(), kv.first);
+        const bool keep = e.is_alive() && e.has<ecs::Terrain>() && e.has<ecs::Transform>() &&
+                          e.get<ecs::Terrain>().generate_collider;
+        if (!keep) {
+            remove_body(kv.second.body);
+        }
+        return !keep;
+    });
+
+    std::optional<Error> failure;
+    const auto fail = [&](flecs::entity e, Error err) {
+        if (!failure) {
+            err.message += " (terrain " + std::string(e.name().c_str()) + ")";
+            failure = std::move(err);
+        }
+    };
+    world.raw().each([&](flecs::entity e, const ecs::Terrain& terrain, const ecs::Transform& tr) {
+        if (!terrain.generate_collider) {
+            return;
+        }
+        std::string signature = terrain_signature(terrain, tr);
+        auto it = ecs_terrains.find(e.id());
+        if (it != ecs_terrains.end()) {
+            if (it->second.signature == signature) {
+                return; // up to date, or a known failure with unchanged inputs
+            }
+            remove_body(it->second.body);
+        } else {
+            it = ecs_terrains.emplace(e.id(), TerrainBody{}).first;
+        }
+        it->second = TerrainBody{.signature = std::move(signature)};
+
+        if (!identity_rotation_scale(tr) || !finite_v(Vec3(tr.position[0], tr.position[1], tr.position[2]))) {
+            fail(e, Error{.code = ErrorCode::InvalidArgument,
+                          .message = "Terrain Transform must have a finite position, no rotation and unit scale."});
+            return;
+        }
+        if (!heightfield_provider) {
+            fail(e, Error{.code = ErrorCode::InvalidArgument, .message = "No heightfield provider for terrain collider."});
+            return;
+        }
+        const std::shared_ptr<const HeightfieldSource> source = heightfield_provider(terrain);
+        if (source == nullptr) {
+            fail(e, Error{.code = ErrorCode::NotFound, .message = "Terrain heightfield unavailable.",
+                          .detail = terrain.heightmap});
+            return;
+        }
+        auto shape = build_heightfield(*source);
+        if (!shape) {
+            fail(e, shape.error());
+            return;
+        }
+        if (!std::isfinite(terrain.friction) || terrain.friction < 0.0f) {
+            fail(e, Error{.code = ErrorCode::InvalidArgument, .message = "Terrain friction must be finite and >= 0."});
+            return;
+        }
+        JPH::BodyCreationSettings settings(*shape, JPH::RVec3(tr.position[0], tr.position[1], tr.position[2]),
+                                           JPH::Quat::sIdentity(), JPH::EMotionType::Static, layers::kNonMoving);
+        settings.mFriction = terrain.friction;
+        settings.mUserData = e.id();
+        const JPH::BodyID id = system->GetBodyInterface().CreateAndAddBody(settings, JPH::EActivation::DontActivate);
+        if (id.IsInvalid()) {
+            fail(e, Error{.code = ErrorCode::OutOfMemory, .message = "Jolt body limit reached."});
+            return;
+        }
+        it->second.body = add_body_slot(id, e.id(), ShapeInfo{.kind = ShapeInfo::Kind::Mesh}, terrain.layer);
+        ++created;
+    });
+    return failure;
+}
+
+} // namespace yr::physics

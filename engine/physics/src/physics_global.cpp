@@ -38,6 +38,7 @@ void PhysicsWorld::Impl::shutdown() {
     free_bodies.clear();
     id_to_slot.clear();
     ecs_bodies.clear();
+    ecs_terrains.clear();
     failed_bodies.clear();
     failed_characters.clear();
     shape_cache.clear(); // shapes must die before the Jolt factory is unregistered

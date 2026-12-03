@@ -134,6 +134,47 @@
             "enabled": { "type": "boolean", "default": true }
           }
         },
+        "Terrain": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "heightmap": { "type": "string" },
+            "heightmap_width": { "type": "integer", "minimum": 2 },
+            "heightmap_height": { "type": "integer", "minimum": 2 },
+            "sample_spacing_m": { "type": "number", "exclusiveMinimum": 0.0, "default": 1.0 },
+            "height_scale": { "type": "number", "default": 100.0 },
+            "height_offset": { "type": "number", "default": 0.0 },
+            "splatmaps": { "type": "array", "items": { "type": "string" }, "maxItems": 2 },
+            "layers": {
+              "type": "array",
+              "maxItems": 8,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "albedo": { "type": "string" },
+                  "normal": { "type": "string" },
+                  "orm": { "type": "string" },
+                  "height": { "type": "string" },
+                  "tiling_m": { "type": "number", "exclusiveMinimum": 0.0, "default": 2.0 }
+                }
+              }
+            },
+            "cliff_layer": { "type": "integer", "minimum": 0, "maximum": 7, "default": 0 },
+            "cliff_slope_threshold": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.82 },
+            "blend_depth": { "type": "number", "exclusiveMinimum": 0.0, "default": 0.2 },
+            "macro_albedo": { "type": "string" },
+            "detail_fade_start_m": { "type": "number", "minimum": 0.0, "default": 40.0 },
+            "detail_fade_end_m": { "type": "number", "minimum": 0.0, "default": 120.0 },
+            "clipmap_cell_m": { "type": "number", "exclusiveMinimum": 0.0, "default": 0.5 },
+            "clipmap_levels": { "type": "integer", "minimum": 1, "maximum": 10, "default": 7 },
+            "visible": { "type": "boolean", "default": true },
+            "cast_shadows": { "type": "boolean", "default": true },
+            "generate_collider": { "type": "boolean", "default": true },
+            "friction": { "type": "number", "minimum": 0.0, "default": 0.5 },
+            "layer": { "type": "integer", "minimum": 0, "maximum": 4294967295, "default": 1 }
+          }
+        },
         "Script": {
           "type": "object",
           "required": ["module"],

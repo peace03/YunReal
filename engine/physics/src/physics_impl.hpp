@@ -28,6 +28,7 @@
 #endif
 
 #include <cmath>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -161,6 +162,14 @@ struct PhysicsWorld::Impl {
     std::unordered_map<u64, BodyHandle> ecs_bodies; // entity id -> body
     std::unordered_map<u64, CharacterHandle> ecs_characters; // entity id -> character
     MeshProvider mesh_provider; // survives shutdown(): owned by the host
+    HeightfieldProvider heightfield_provider; // survives shutdown(): owned by the host
+    /// Terrain entity -> its heightfield body (invalid after a failed build) and the inputs it was
+    /// built from; a failed build is not retried until those inputs change.
+    struct TerrainBody {
+        BodyHandle body{};
+        std::string signature;
+    };
+    std::unordered_map<u64, TerrainBody> ecs_terrains;
     std::unordered_map<std::string, CachedModelShape> shape_cache; // "mesh|key" / "convex|key"
     /// ECS entities whose body creation failed, keyed to the inputs that failed: skipped (no
     /// retry, no repeated asset I/O, no repeated error) until those inputs change.
@@ -177,6 +186,13 @@ struct PhysicsWorld::Impl {
     void update_character(CharSlot& slot, const Vec3& desired_velocity, f32 dt, f32 jump_speed);
     /// MoveKinematic for targeted bodies; stops kinematic bodies that got no new target.
     void apply_kinematic_targets(f32 dt);
+    /// Slot bookkeeping for a body already added to the Jolt system.
+    [[nodiscard]] BodyHandle add_body_slot(JPH::BodyID id, u64 user_data, const ShapeInfo& info, u32 layer);
+    /// Removes the body from Jolt and frees its slot (ECS maps are left to the caller).
+    void remove_body(BodyHandle handle);
+    /// Creates/rebuilds/destroys Terrain heightfield bodies (physics_heightfield.cpp); returns
+    /// the first error and counts created bodies into `created`.
+    [[nodiscard]] std::optional<Error> sync_terrains(ecs::World& world, u32& created);
     /// Compound of the model's mesh/convex shapes with `scale` (entity scale) baked per part.
     [[nodiscard]] Result<JPH::ShapeRefC> build_model_shape(const std::string& mesh_key, bool convex,
                                                            const Vec3& scale);

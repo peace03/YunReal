@@ -4,6 +4,7 @@
 
 #include <array>
 #include <string>
+#include <vector>
 
 namespace yr::ecs {
 
@@ -120,6 +121,44 @@ struct CharacterController {
     f32 coyote_time = 0.1f;
     f32 jump_buffer = 0.1f;
     bool enabled = true;
+};
+
+/// One terrain material layer (ECR-G01). Textures tile in world XZ every `tiling_m` meters; all
+/// layers of a terrain must share one resolution per map. `height` (R) drives height blending.
+struct TerrainLayer {
+    std::string albedo;
+    std::string normal;
+    std::string orm; // R occlusion, G roughness, B metallic
+    std::string height;
+    f32 tiling_m = 2.0f;
+};
+
+/// Heightfield terrain (ECR-G01/G02) rooted at Transform.position (rotation/scale must be
+/// identity). Sample (x, z) of the `.r16` heightmap sits at position + (x, 0, z) *
+/// sample_spacing_m with height height_offset + height_scale * normalized sample. Rendered as a
+/// geometry clipmap; `generate_collider` adds a static Jolt HeightFieldShape.
+struct Terrain {
+    std::string heightmap; // raw 16-bit little-endian .r16
+    u32 heightmap_width = 0;
+    u32 heightmap_height = 0;
+    f32 sample_spacing_m = 1.0f;
+    f32 height_scale = 100.0f;
+    f32 height_offset = 0.0f;
+    std::vector<std::string> splatmaps; // RGBA8 weights, 1-2 maps (layers 0-3, 4-7)
+    std::vector<TerrainLayer> layers;   // 1-8
+    u32 cliff_layer = 0;
+    f32 cliff_slope_threshold = 0.82f; // |N.y| below this switches to the triplanar cliff layer
+    f32 blend_depth = 0.2f;
+    std::string macro_albedo;          // far-distance color (replaces the layers past the fade)
+    f32 detail_fade_start_m = 40.0f;
+    f32 detail_fade_end_m = 120.0f;
+    f32 clipmap_cell_m = 0.5f;
+    u32 clipmap_levels = 7;
+    bool visible = true;
+    bool cast_shadows = true;
+    bool generate_collider = true;
+    f32 friction = 0.5f;
+    u32 layer = 1u; // query layer bit mask (like Collider.layer)
 };
 
 // ---- Transient runtime components (never serialized into scenes) ----------------------

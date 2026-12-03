@@ -163,6 +163,10 @@ Result<u32> PhysicsWorld::sync_from_ecs(ecs::World& world) {
         ++created;
     });
 
+    if (auto terrain_err = m.sync_terrains(world, created); terrain_err && !failure) {
+        failure = std::move(terrain_err);
+    }
+
     // Characters: create/destroy with their CharacterController, detect teleports and read input.
     std::vector<CharacterHandle> stale_chars;
     for (const auto& [entity_id, handle] : m.ecs_characters) {
