@@ -37,6 +37,14 @@ void attach_host_services(PlayerHostServices& host, runtime::EngineRuntime& runt
 /// Pushes audio.master_volume to the AudioEngine when a script changed it.
 void sync_host_settings(PlayerHostServices& host, runtime::EngineRuntime& runtime);
 
+/// One paused frame (time scale 0): ctx.input stick look deltas scale with the real frame time
+/// so a gamepad free camera turns at the same speed at any frame rate. step_dt is set back to
+/// `fixed_dt` afterwards (also on failure) for the next simulated step.
+[[nodiscard]] Result<void> step_paused_frame(PlayerHostServices& host,
+                                             runtime::EngineRuntime& runtime,
+                                             f32 frame_dt,
+                                             f32 fixed_dt);
+
 /// Whether Escape should close the player now (scripts may opt out; a pending rebind owns it).
 [[nodiscard]] bool escape_quits(runtime::EngineRuntime& runtime, const PlayerHostServices& host);
 

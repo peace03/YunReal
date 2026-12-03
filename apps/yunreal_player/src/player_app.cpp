@@ -111,7 +111,7 @@ int run_headless(const PlayerOptions& opts, PlayerHostServices& host) {
     u32 gpu_ms_count = 0;
     for (u32 f = 0; f < opts.frames; ++f) {
         if (runtime.time_scale() <= 0.0f) { // ctx.setTimeScale(0): scripts tick, sim frozen
-            if (auto r = runtime.step_paused(opts.fixed_dt); !r) {
+            if (auto r = step_paused_frame(host, runtime, opts.fixed_dt, opts.fixed_dt); !r) {
                 std::cerr << "Error: paused step failed: " << r.error().message << '\n';
                 runtime.shutdown();
                 return 1;
@@ -478,7 +478,7 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
         const f32 time_scale = runtime.time_scale();
         if (time_scale <= 0.0f) {
             accumulator = 0.0f;
-            if (auto r = runtime.step_paused(frame_dt); !r) {
+            if (auto r = step_paused_frame(host, runtime, frame_dt, opts.fixed_dt); !r) {
                 yr::log_error("Paused step failed: " + r.error().message);
                 quit_requested = true;
             }
