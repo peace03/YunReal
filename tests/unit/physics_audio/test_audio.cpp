@@ -8,6 +8,8 @@
 #include <filesystem>
 #include <fstream>
 #include <limits>
+#include <string>
+#include <string_view>
 
 using namespace yr;
 using namespace yr::audio;
@@ -261,4 +263,80 @@ TEST_CASE("ECS export_world_json survives all Phase 3 components", "[ecs][phase3
     CHECK(json->find("\"master_volume\"") != std::string::npos); // POD 컴포넌트는 리플렉션 유지
     // std::string 선두 컴포넌트는 오염된 값 대신 출력하지 않는다.
     CHECK(json->find("\"mass\"") == std::string::npos);
+}
+
+TEST_CASE("Audio play_clip resolves relative clip ids and falls back to the raw path",
+          "[audio][ecr01]") {
+    const auto dir = std::filesystem::temp_directory_path() / "yr_audio_clip_resolver";
+    std::filesystem::create_directories(dir / "sfx");
+    write_wav(dir / "sfx" / "beep.wav");
+
+    AudioEngine engine = make_engine();
+    // Unresolvable relative id without a resolver: cwd-relative lookup fails.
+    auto missing = engine.play_clip("sfx/beep.wav");
+    REQUIRE_FALSE(missing.has_value());
+    CHECK(missing.error().code == ErrorCode::NotFound);
+
+    std::string seen;
+    engine.set_clip_resolver([&](std::string_view clip) -> std::filesystem::path {
+        seen = std::string(clip);
+        const auto p = dir / clip;
+        return std::filesystem::exists(p) ? p : std::filesystem::path{};
+    });
+    auto voice = engine.play_clip("sfx/beep.wav", {.spatial = false});
+    REQUIRE(voice.has_value());
+    CHECK(seen == "sfx/beep.wav");
+    CHECK(rms_of(*engine.render_pcm(4800)).left > 0.01);
+
+    // tone: ids bypass the resolver; an empty resolution keeps the raw id (still NotFound).
+    seen.clear();
+    REQUIRE(engine.play_clip("tone:440", {.spatial = false}).has_value());
+    CHECK(seen.empty());
+    auto unresolved = engine.play_clip("sfx/nope.wav");
+    REQUIRE_FALSE(unresolved.has_value());
+    CHECK(unresolved.error().code == ErrorCode::NotFound);
+
+    // ECS AudioSource clips go through the same resolver.
+    ecs::World world;
+    auto src = world.create_entity("resolved_src");
+    src.set<ecs::Transform>({});
+    src.set<ecs::AudioSource>({.clip = "sfx/beep.wav", .spatial = false});
+    AudioEngine ecs_engine = make_engine();
+    ecs_engine.set_clip_resolver([&](std::string_view clip) { return dir / clip; });
+    REQUIRE(ecs_engine.sync_from_ecs(world).has_value());
+    CHECK(rms_of(*ecs_engine.render_pcm(4800)).left > 0.01);
+
+    engine.shutdown();
+    ecs_engine.shutdown();
+    std::error_code ec;
+    std::filesystem::remove_all(dir, ec);
+}
+
+TEST_CASE("Audio set_ecs_voice_playing starts and stops ECS voices", "[audio][ecr03]") {
+    ecs::World world;
+    auto src = world.create_entity("toggled");
+    src.set<ecs::Transform>({});
+    src.set<ecs::AudioSource>(
+        {.clip = "tone:440", .looping = true, .play_on_start = false, .spatial = false});
+
+    AudioEngine engine = make_engine();
+    const auto loud = [&] { return rms_of(*engine.render_pcm(4800)).left; };
+    REQUIRE(engine.sync_from_ecs(world).has_value());
+    CHECK(loud() == 0.0); // play_on_start = false
+
+    engine.set_ecs_voice_playing(src.id(), true);
+    REQUIRE(engine.sync_from_ecs(world).has_value());
+    CHECK(loud() > 0.01);
+
+    engine.set_ecs_voice_playing(src.id(), true); // already playing: no restart, no error
+    REQUIRE(engine.sync_from_ecs(world).has_value());
+    CHECK(loud() > 0.01);
+
+    engine.set_ecs_voice_playing(src.id(), false);
+    REQUIRE(engine.sync_from_ecs(world).has_value()); // stays stopped across syncs
+    CHECK(loud() == 0.0);
+
+    engine.set_ecs_voice_playing(src.id(), true);
+    REQUIRE(engine.sync_from_ecs(world).has_value());
+    CHECK(loud() > 0.01);
 }
