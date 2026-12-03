@@ -142,8 +142,99 @@ float3 sky_reflection(float3 R) {
     return lerp(float3(0.04f, 0.04f, 0.05f), float3(0.18f, 0.24f, 0.32f), R.y * 0.5f + 0.5f);
 }
 
-float3 water_reflection(float3 P, float3 N, float3 R, float2 suv, float frag_depth) {
-    return sky_reflection(R);
+// Interleaved gradient noise (Jimenez 2014), shifted per frame so TAA averages the SSR jitter.
+float ign(float2 pixel, float frame) {
+    pixel += 5.588238f * frame;
+    return frac(52.9829189f * frac(dot(pixel, float2(0.06711056f, 0.00583715f))));
+}
+
+// Segment parameter where o + a * d leaves [0, 1] on one axis (o is inside).
+float axis_exit(float o, float d) {
+    return d > 1e-7f ? (1.0f - o) / d : (d < -1e-7f ? -o / d : 1e6f);
+}
+
+float2 clip_to_uv(float4 c) {
+    float2 ndc = c.xy / c.w;
+    return float2(ndc.x * 0.5f + 0.5f, 0.5f - ndc.y * 0.5f);
+}
+
+static const int kSsrSteps = 48;
+static const int kSsrRefine = 5;
+
+// True when the ray sample (screen uv, linear depth) lies behind the opaque snapshot there.
+bool ssr_behind(float2 uv, float ray_lin, out float scene_lin) {
+    float d = g_depth_snapshot.SampleLevel(g_point_clamp, uv, 0.0f);
+    scene_lin = is_far_depth(d) ? 1e30f : linear_view_depth(d);
+    return ray_lin > scene_lin;
+}
+
+// Screen-space reflection against the opaque snapshot: perspective-correct DDA of 48 jittered steps
+// clipped to the screen, then 5 binary refinements. Misses, off-screen rays and the screen border
+// fade to the IBL prefilter (or the analytic sky).
+float3 water_reflection(float3 P, float3 N, float3 R, float2 suv) {
+    float3 sky = sky_reflection(R);
+    if (reflection.x < 0.5f) {
+        return sky;
+    }
+    float near_p = camera_pos_near.w;
+    float4 c0 = mul(view_proj, float4(P, 1.0f));
+    float4 dc = mul(view_proj, float4(R, 0.0f)); // clip-space change per meter along R
+    float max_len = 0.25f * sun_dir_far.w;
+    if (dc.w < 0.0f) {
+        max_len = min(max_len, (c0.w - 2.0f * near_p) / -dc.w); // stay in front of the near plane
+    }
+    if (max_len <= 0.0f || c0.w <= near_p) {
+        return sky;
+    }
+    float4 c1 = c0 + dc * max_len;
+    float2 uv0 = clip_to_uv(c0);
+    float2 uv1 = clip_to_uv(c1);
+    float a_end = saturate(min(axis_exit(uv0.x, uv1.x - uv0.x), axis_exit(uv0.y, uv1.y - uv0.y)));
+    if (a_end * length((uv1 - uv0) / screen.xy) < 1.0f) {
+        return sky; // under one pixel of travel
+    }
+    // Screen-space parameter a: uv and 1/w interpolate linearly.
+    float inv_w0 = 1.0f / c0.w;
+    float inv_w1 = 1.0f / c1.w;
+    float da = a_end / float(kSsrSteps);
+    float jitter = ign(suv / screen.xy, reflection.z);
+    float a_prev = 0.0f;
+    float prev_lin = c0.w;
+    float lo = 0.0f;
+    float hi = -1.0f;
+    for (int i = 0; i < kSsrSteps; ++i) {
+        float a = (float(i) + jitter) * da;
+        float ray_lin = 1.0f / lerp(inv_w0, inv_w1, a);
+        float scene_lin;
+        if (ssr_behind(lerp(uv0, uv1, a), ray_lin, scene_lin)) {
+            // Thickness grows with distance and with the depth covered by this step.
+            float thickness = max(0.25f, 0.03f * scene_lin) + abs(ray_lin - prev_lin);
+            if (ray_lin - scene_lin < thickness) {
+                lo = a_prev;
+                hi = a;
+                break;
+            }
+        }
+        a_prev = a;
+        prev_lin = ray_lin;
+    }
+    if (hi < 0.0f) {
+        return sky;
+    }
+    for (int r = 0; r < kSsrRefine; ++r) {
+        float mid = 0.5f * (lo + hi);
+        float scene_lin;
+        if (ssr_behind(lerp(uv0, uv1, mid), 1.0f / lerp(inv_w0, inv_w1, mid), scene_lin)) {
+            hi = mid;
+        } else {
+            lo = mid;
+        }
+    }
+    float2 hit_uv = lerp(uv0, uv1, hi);
+    float2 border = min(hit_uv, 1.0f - hit_uv);
+    float confidence = saturate(min(border.x, border.y) / 0.12f);
+    float3 hit = g_scene_color.SampleLevel(g_linear_clamp, hit_uv, 0.0f).rgb;
+    return lerp(sky, hit, confidence);
 }
 
 [shader("fragment")]
@@ -222,7 +313,7 @@ float4 fs_main(WaterVertexOutput input) : SV_Target0 {
     // Reflection (SSR with IBL fallback, or IBL only) + sun glints.
     float3 F = fresnel_schlick(NdotV, float3(0.02f, 0.02f, 0.02f));
     float3 R = reflect(-V, N);
-    float3 refl = water_reflection(P, N, R, suv, input.position.z) * reflection.y;
+    float3 refl = water_reflection(P, N, R, suv) * reflection.y;
     float roughness = 0.06f;
     float NdotL = saturate(dot(N, L));
     float3 hv = V + L;
