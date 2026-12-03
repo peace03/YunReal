@@ -1,5 +1,6 @@
 add_library(yr_runtime STATIC
     src/engine_runtime.cpp
+    src/runtime_audio.cpp
     src/playtest_runner.cpp
     src/runtime_foliage.cpp
     src/runtime_frame.cpp

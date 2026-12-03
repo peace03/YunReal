@@ -156,6 +156,8 @@ export interface ScriptContext<TProps = Record<string, unknown>> {
     playSound(clip: string, opts?: { volume?: number; pitch?: number }): void;
     /** Starts/stops this entity's AudioSource voice. */
     setAudioPlaying(playing: boolean): void;
+    /** Ambience mixer parameters read by AmbientLayer / AmbientOneShot ("altitude" is built in). */
+    readonly audio: ScriptAudio;
     /** Requests relative (locked, hidden) mouse mode. Ignored headless. */
     setMouseLocked(locked: boolean): void;
     /** Draws/updates HUD text `id` at window pixel (x, y). Ignored headless. */
@@ -227,6 +229,11 @@ export interface ScriptContext<TProps = Record<string, unknown>> {
     /** Declarative HUD drawn by the player over the frame (and into captures unless hideUI).
      *  Not connected headless: calls are accepted and ignored. */
     readonly ui: ScriptUi;
+}
+
+export interface ScriptAudio {
+    /** Sets a mixer parameter (e.g. "rain", "time_of_day"); value must be finite. */
+    setParameter(name: string, value: number): void;
 }
 
 /** Writes are synchronous and flushed to disk: call on checkpoints/menus, never every onUpdate
