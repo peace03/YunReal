@@ -1,3 +1,4 @@
+#include "../common/depth.slang"
 static const float PI = 3.14159265358979323846f;
 
 [[vk::binding(0, 0)]]
@@ -58,7 +59,7 @@ void cs_main(uint3 tid : SV_DispatchThreadID) {
 
     float2 uv = (float2(tid.xy) + 0.5f) * inv_resolution;
     float depth = g_depth_tex.SampleLevel(g_point_clamp_sampler, uv, 0.0f);
-    if (depth >= 0.9999f) {
+    if (is_far_depth(depth)) {
         g_out_ao[tid.xy] = float4(1.0f, 1.0f, 1.0f, 1.0f);
         return;
     }
@@ -118,7 +119,7 @@ void cs_main(uint3 tid : SV_DispatchThreadID) {
             float2 uv1 = uv + step_uv;
             if (uv1.x > 0.0f && uv1.x < 1.0f && uv1.y > 0.0f && uv1.y < 1.0f) {
                 float d1 = g_depth_tex.SampleLevel(g_point_clamp_sampler, uv1, 0.0f);
-                if (d1 < 0.9999f) {
+                if (!is_far_depth(d1)) {
                     float3 S1 = reconstruct_view_pos(uv1, d1) - P;
                     float dist1 = length(S1);
                     if (dist1 > 1e-4f) {
@@ -133,7 +134,7 @@ void cs_main(uint3 tid : SV_DispatchThreadID) {
             float2 uv2 = uv - step_uv;
             if (uv2.x > 0.0f && uv2.x < 1.0f && uv2.y > 0.0f && uv2.y < 1.0f) {
                 float d2 = g_depth_tex.SampleLevel(g_point_clamp_sampler, uv2, 0.0f);
-                if (d2 < 0.9999f) {
+                if (!is_far_depth(d2)) {
                     float3 S2 = reconstruct_view_pos(uv2, d2) - P;
                     float dist2 = length(S2);
                     if (dist2 > 1e-4f) {

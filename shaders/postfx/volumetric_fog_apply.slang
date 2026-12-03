@@ -31,7 +31,7 @@ void cs_froxel_apply(uint3 gid : SV_DispatchThreadID) {
     float depth = in_depth.Load(int3(depth_coord, 0));
     float2 uv = (float2(gid.xy) + 0.5f) / float2(float(screen_width), float(screen_height));
 
-    float linear_z = (depth >= 0.9999f)
+    float linear_z = is_far_depth(depth)
                          ? fog_max_distance
                          : linearize_depth_zo(depth, near_plane, far_plane);
     float w = linear_depth_to_slice_w(linear_z, near_plane, fog_max_distance);
@@ -39,7 +39,7 @@ void cs_froxel_apply(uint3 gid : SV_DispatchThreadID) {
     float4 fog = in_froxel_integrated.SampleLevel(trilinear_clamp, float3(uv, w), 0.0f);
 
     float fog_weight = 1.0f;
-    if (depth >= 0.9999f) {
+    if (is_far_depth(depth)) {
         float3 ray_dir = reconstruct_world_ray(uv, inv_view_proj, camera_pos);
         fog_weight = saturate(1.0f - saturate(ray_dir.y * 2.5f));
     }

@@ -42,7 +42,8 @@ float4 fs_main(ImGuiVertexOutput input) : SV_Target0 {
     }
 
     if (texture_mode == 1u) {
-        float d = saturate(1.0f - tex_color.r);
+        // Editor depth AOVs come from the Reversed-Z runtime: near = 1 (bright), far/sky = 0 (black).
+        float d = saturate(tex_color.r);
         tex_color = float4(d, d, d, 1.0f);
     } else if (texture_mode == 2u) {
         tex_color = float4(saturate(tex_color.rgb * 0.5f + 0.5f), 1.0f);

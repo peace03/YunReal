@@ -398,8 +398,13 @@ Result<void> EngineRuntime::Impl::initialize_gpu() {
                                      "default_pbr.yun.rdg.json")
             : (config.shader_root / "rdg" / "default_pbr.yun.rdg.json");
 
-    if (auto r = pbr_pipeline.initialize(
-            *device, {.shadow_map_resolution = 2048, .ibl_env_size = 512, .enable_gtao = true, .enable_csm = true});
+    // The runtime renders Reversed-Z (finite far, ecs::perspective_reversed_z in runtime_frame.cpp);
+    // every pipeline reading scene depth must agree. Shadow maps stay standard Z.
+    if (auto r = pbr_pipeline.initialize(*device, {.shadow_map_resolution = 2048,
+                                                   .ibl_env_size = 512,
+                                                   .enable_gtao = true,
+                                                   .enable_csm = true,
+                                                   .reversed_z = true});
         !r) {
         return r;
     }
@@ -423,21 +428,22 @@ Result<void> EngineRuntime::Impl::initialize_gpu() {
         device->wait_idle();
     }
 
-    if (auto r = postfx_pipeline.initialize(*device, config.width, config.height); !r) {
+    if (auto r = postfx_pipeline.initialize(*device, config.width, config.height, true); !r) {
         return r;
     }
     postfx_initialized = true;
 
 #ifdef YR_RUNTIME_HAS_PHASE3
     if (config.enable_meshlets) {
-        if (auto r = meshlet_pipeline.initialize(*device); !r) {
+        if (auto r = meshlet_pipeline.initialize(*device, {.reversed_z = true}); !r) {
             return r;
         }
         meshlet_initialized = true;
     }
     if (config.enable_rt_gi && device->capabilities().ray_query_supported) {
         if (auto r = rt_gi_pipeline.initialize(*device, {.enable_shadows = false, // rt_composite never blends rt_shadows (CSM covers it)
-                                         .half_res_trace = config.rt_gi_half_res});
+                                         .half_res_trace = config.rt_gi_half_res,
+                                         .reversed_z = true});
             !r) {
             return r;
         }

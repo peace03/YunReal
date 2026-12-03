@@ -67,7 +67,9 @@ public:
     PostFxPipeline(PostFxPipeline&&) noexcept;
     PostFxPipeline& operator=(PostFxPipeline&&) noexcept;
 
-    [[nodiscard]] Result<void> initialize(rhi::IRhiDevice& device, u32 width, u32 height);
+    /// reversed_z: scene depth inputs use Reversed-Z (near 1, far/clear 0) instead of standard Z.
+    [[nodiscard]] Result<void> initialize(rhi::IRhiDevice& device, u32 width, u32 height,
+                                          bool reversed_z = false);
     [[nodiscard]] Result<void> resize(rhi::IRhiDevice& device, u32 width, u32 height);
 
     [[nodiscard]] Result<void> execute_sky(rhi::IRhiDevice& device,

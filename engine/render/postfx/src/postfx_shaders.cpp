@@ -63,12 +63,14 @@ Result<void> compile_compute_pipeline(
     std::vector<rhi::ResourceBindingDesc> bindings,
     std::string_view debug_name,
     rhi::ShaderHandle& out_shader,
-    rhi::ComputePipelineHandle& out_pipeline) {
+    rhi::ComputePipelineHandle& out_pipeline,
+    bool reversed_z) {
     const std::string full_path = find_shader_path(rel_path);
     auto compiled = compiler.compile({
         .source_path = full_path,
         .entry_point = std::string(entry_point),
         .target = asset::ShaderTarget::SpirV,
+        .defines = reversed_z ? std::vector<std::string>{"YR_REVERSED_Z"} : std::vector<std::string>{},
     });
     if (!compiled) {
         return std::unexpected(compiled.error());
@@ -117,7 +119,7 @@ Result<void> compile_all_pipelines(rhi::IRhiDevice& device, PostFxState& impl) {
                 B{.set = 0, .binding = 2, .is_texture = true, .kind = K::TextureSrv},
                 B{.set = 0, .binding = 3, .is_texture = true, .kind = K::TextureUav},
             },
-            "PostFxSkyPipe", impl.sky_cs, impl.sky_pipe);
+            "PostFxSkyPipe", impl.sky_cs, impl.sky_pipe, impl.reversed_z);
         !r) {
         return r;
     }
@@ -130,7 +132,7 @@ Result<void> compile_all_pipelines(rhi::IRhiDevice& device, PostFxState& impl) {
                 B{.set = 0, .binding = 2, .kind = K::Sampler},
                 B{.set = 0, .binding = 3, .is_texture = true, .kind = K::TextureUav},
             },
-            "PostFxFogInjectPipe", impl.fog_inject_cs, impl.fog_inject_pipe);
+            "PostFxFogInjectPipe", impl.fog_inject_cs, impl.fog_inject_pipe, impl.reversed_z);
         !r) {
         return r;
     }
@@ -142,7 +144,7 @@ Result<void> compile_all_pipelines(rhi::IRhiDevice& device, PostFxState& impl) {
                 B{.set = 0, .binding = 1, .is_texture = true, .kind = K::TextureSrv},
                 B{.set = 0, .binding = 2, .is_texture = true, .kind = K::TextureUav},
             },
-            "PostFxFogIntegratePipe", impl.fog_integrate_cs, impl.fog_integrate_pipe);
+            "PostFxFogIntegratePipe", impl.fog_integrate_cs, impl.fog_integrate_pipe, impl.reversed_z);
         !r) {
         return r;
     }
@@ -157,7 +159,7 @@ Result<void> compile_all_pipelines(rhi::IRhiDevice& device, PostFxState& impl) {
                 B{.set = 0, .binding = 4, .kind = K::Sampler},
                 B{.set = 0, .binding = 5, .is_texture = true, .kind = K::TextureUav},
             },
-            "PostFxFogApplyPipe", impl.fog_apply_cs, impl.fog_apply_pipe);
+            "PostFxFogApplyPipe", impl.fog_apply_cs, impl.fog_apply_pipe, impl.reversed_z);
         !r) {
         return r;
     }
@@ -173,7 +175,7 @@ Result<void> compile_all_pipelines(rhi::IRhiDevice& device, PostFxState& impl) {
                 B{.set = 0, .binding = 5, .is_texture = true, .kind = K::TextureUav},
                 B{.set = 0, .binding = 6, .is_texture = true, .kind = K::TextureSrv},
             },
-            "PostFxTaaPipe", impl.taa_cs, impl.taa_pipe);
+            "PostFxTaaPipe", impl.taa_cs, impl.taa_pipe, impl.reversed_z);
         !r) {
         return r;
     }
@@ -187,7 +189,7 @@ Result<void> compile_all_pipelines(rhi::IRhiDevice& device, PostFxState& impl) {
     if (auto r = compile_compute_pipeline(
             device, compiler, "shaders/postfx/bloom.slang", "cs_bloom_prefilter",
             bloom_down_bindings, "PostFxBloomPrefilterPipe",
-            impl.bloom_prefilter_cs, impl.bloom_prefilter_pipe);
+            impl.bloom_prefilter_cs, impl.bloom_prefilter_pipe, impl.reversed_z);
         !r) {
         return r;
     }
@@ -195,7 +197,7 @@ Result<void> compile_all_pipelines(rhi::IRhiDevice& device, PostFxState& impl) {
     if (auto r = compile_compute_pipeline(
             device, compiler, "shaders/postfx/bloom.slang", "cs_bloom_downsample",
             bloom_down_bindings, "PostFxBloomDownsamplePipe",
-            impl.bloom_downsample_cs, impl.bloom_downsample_pipe);
+            impl.bloom_downsample_cs, impl.bloom_downsample_pipe, impl.reversed_z);
         !r) {
         return r;
     }
@@ -209,7 +211,7 @@ Result<void> compile_all_pipelines(rhi::IRhiDevice& device, PostFxState& impl) {
                 B{.set = 0, .binding = 3, .is_texture = true, .kind = K::TextureUav},
                 B{.set = 0, .binding = 4, .is_texture = true, .kind = K::TextureSrv},
             },
-            "PostFxBloomUpsamplePipe", impl.bloom_upsample_cs, impl.bloom_upsample_pipe);
+            "PostFxBloomUpsamplePipe", impl.bloom_upsample_cs, impl.bloom_upsample_pipe, impl.reversed_z);
         !r) {
         return r;
     }
@@ -221,7 +223,7 @@ Result<void> compile_all_pipelines(rhi::IRhiDevice& device, PostFxState& impl) {
                 B{.set = 0, .binding = 1, .is_texture = true, .kind = K::TextureSrv},
                 B{.set = 0, .binding = 2, .kind = K::StorageBufferUav},
             },
-            "PostFxAeHistogramPipe", impl.ae_histogram_cs, impl.ae_histogram_pipe);
+            "PostFxAeHistogramPipe", impl.ae_histogram_cs, impl.ae_histogram_pipe, impl.reversed_z);
         !r) {
         return r;
     }
@@ -233,7 +235,7 @@ Result<void> compile_all_pipelines(rhi::IRhiDevice& device, PostFxState& impl) {
                 B{.set = 0, .binding = 2, .kind = K::StorageBufferUav},
                 B{.set = 0, .binding = 3, .is_texture = true, .kind = K::TextureUav},
             },
-            "PostFxAeAveragePipe", impl.ae_average_cs, impl.ae_average_pipe);
+            "PostFxAeAveragePipe", impl.ae_average_cs, impl.ae_average_pipe, impl.reversed_z);
         !r) {
         return r;
     }
@@ -248,7 +250,7 @@ Result<void> compile_all_pipelines(rhi::IRhiDevice& device, PostFxState& impl) {
             B{.set = 0, .binding = 4, .is_texture = true, .kind = K::TextureUav},
             B{.set = 0, .binding = 5, .is_texture = true, .kind = K::TextureSrv},
         },
-        "PostFxTonemapAgxPipe", impl.tonemap_cs, impl.tonemap_pipe);
+        "PostFxTonemapAgxPipe", impl.tonemap_cs, impl.tonemap_pipe, impl.reversed_z);
 }
 
 } // namespace yr::render::postfx_detail

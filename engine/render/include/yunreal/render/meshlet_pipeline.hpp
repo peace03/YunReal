@@ -20,6 +20,7 @@ struct MeshletPipelineDesc {
     u32 max_triangles_per_meshlet = 124;
     bool two_pass_occlusion = true; // Hi-Z build from pass 1 depth, re-test in pass 2
     bool allow_mesh_shader = true;  // VK_EXT_mesh_shader; falls back to compute otherwise
+    bool reversed_z = false;        // Reversed-Z depth (near 1, clear 0, GreaterOrEqual, Hi-Z keeps MIN)
 };
 
 /// CPU geometry input for the meshoptimizer meshlet builder.

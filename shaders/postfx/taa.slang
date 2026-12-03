@@ -130,7 +130,7 @@ void cs_taa(uint3 gid : SV_DispatchThreadID) {
         for (int nx = -1; nx <= 1; ++nx) {
             int2 p = clamp(coord + int2(nx, ny), int2(0, 0), max_coord);
             float d = load_depth(p);
-            if (d < closest_depth) {
+            if (depth_closer(d, closest_depth)) {
                 closest_depth = d;
                 closest_coord = p;
             }
@@ -157,7 +157,8 @@ void cs_taa(uint3 gid : SV_DispatchThreadID) {
     float alpha = blend_factor * exp(-speed * 0.08f);
     // Velocity/depth discontinuities (disocclusion edges) trust the current frame more.
     float vel_edge = length((velocity - load_velocity(coord)) * screen_size);
-    float depth_edge = saturate((center_depth - closest_depth) * 200.0f);
+    // |center - closest| matches across conventions (reversed d = 1 - standard d at equal near/far).
+    float depth_edge = saturate(abs(center_depth - closest_depth) * 200.0f);
     alpha *= 1.0f / (1.0f + 0.5f * vel_edge);
     alpha *= 1.0f - 0.25f * depth_edge;
     alpha = clamp(alpha, 0.0f, 0.95f);

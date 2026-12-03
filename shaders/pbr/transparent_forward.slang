@@ -1,4 +1,5 @@
 #include "../common/pbr.slang"
+#include "../common/depth.slang"
 
 // Transparent forward pass (glass, water, alpha-blended surfaces), drawn back-to-front over
 // hdr_lit after deferred lighting. Depth is tested in the shader against the opaque G-Buffer
@@ -68,7 +69,7 @@ struct InstanceData {
 float linear_view_depth(float d) {
     float n = camera_pos_near.w;
     float f = sun_dir_far.w;
-    return n * f / max(f - d * (f - n), 1e-6f);
+    return linearize_scene_depth(d, n, f, 1e-6f);
 }
 
 float2 world_to_uv(float3 p, out bool on_screen) {
@@ -102,7 +103,7 @@ float4 fs_main(VertexOutput input) : SV_Target0 {
     float3 V = normalize(camera_pos_near.xyz - input.world_pos);
     float3 Ng = normalize(input.world_normal);
     // Depth test against opaque geometry; back faces dropped (winding-agnostic culling).
-    if (input.position.z > opaque_depth || dot(Ng, V) < 0.0f) {
+    if (depth_closer(opaque_depth, input.position.z) || dot(Ng, V) < 0.0f) {
         discard;
     }
 
@@ -182,7 +183,7 @@ float4 fs_main(VertexOutput input) : SV_Target0 {
         }
         bool on_screen = false;
         float2 refr_uv = world_to_uv(input.world_pos + refr_dir * path, on_screen);
-        if (!on_screen || g_depth_tex.SampleLevel(g_point_clamp_sampler, refr_uv, 0.0f) < input.position.z) {
+        if (!on_screen || depth_closer(g_depth_tex.SampleLevel(g_point_clamp_sampler, refr_uv, 0.0f), input.position.z)) {
             refr_uv = screen_uv;
         }
         float3 background = g_scene_color.SampleLevel(g_linear_clamp_sampler, refr_uv, 0.0f).rgb;

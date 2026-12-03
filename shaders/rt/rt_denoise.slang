@@ -1,3 +1,4 @@
+#include "../common/depth.slang"
 // Lightweight spatio-temporal denoiser for the RT signals.
 //   RT_DENOISE_TEMPORAL: velocity reprojection + exponential history blend, rejecting history
 //                        whose stored surface distance disagrees (disocclusion).
@@ -71,7 +72,7 @@ void cs_main(uint3 tid : SV_DispatchThreadID) {
     int2 p = int2(tid.xy);
     int2 g = gpix(p);
     float depth = g_depth.Load(int3(g, 0));
-    if (depth >= 0.9999f || g_normal.Load(int3(g, 0)).w < 0.5f) {
+    if (is_far_depth(depth) || g_normal.Load(int3(g, 0)).w < 0.5f) {
         g_out[p] = float4(g_in.Load(int3(p, 0)).rgb, 0.0f);
         return;
     }

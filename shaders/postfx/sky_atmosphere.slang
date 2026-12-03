@@ -170,7 +170,7 @@ void cs_sky_atmosphere(uint3 gid : SV_DispatchThreadID) {
     float2 uv = (float2(gid.xy) + 0.5f) / float2(float(width), float(height));
     float3 ray_dir = reconstruct_world_ray(uv, inv_view_proj, camera_pos);
 
-    if (depth >= 0.9999f) {
+    if (is_far_depth(depth)) {
         if (keep_background != 0u) {
             out_hdr[gid.xy] = float4(sanitize_hdr(existing.rgb), existing.a);
         } else {

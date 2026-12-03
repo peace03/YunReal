@@ -3,8 +3,12 @@
 #include "yunreal/core/rng.hpp"
 #include "yunreal/core/vfs.hpp"
 #include "yunreal/ecs/scene_codec.hpp"
+#include "yunreal/ecs/transform_math.hpp"
 
 #include <array>
+#include <bit>
+#include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <string>
@@ -456,4 +460,43 @@ TEST_CASE("PostProcessVolume fog/tonemap fields round-trip and legacy JSON keeps
     REQUIRE(pp3.tonemap_contrast == 1.0f);
     REQUIRE(pp3.tonemap_saturation == 1.0f);
     REQUIRE(pp3.tonemap_look == 0u);
+}
+
+TEST_CASE("perspective_reversed_z maps near to 1, far to 0 and resolves distant depth", "[ecs][math][reversed_z]") {
+    constexpr yr::f32 kNear = 0.15f;
+    constexpr yr::f32 kFar = 3200.0f;
+    const yr::Mat4 rev = yr::ecs::perspective_reversed_z(glm::radians(60.0f), 16.0f / 9.0f, kNear, kFar);
+    const yr::Mat4 std_z = glm::perspectiveRH_ZO(glm::radians(60.0f), 16.0f / 9.0f, kNear, kFar);
+    const auto ndc_z = [](const yr::Mat4& proj, yr::f32 dist) {
+        const yr::Vec4 clip = proj * yr::Vec4(0.0f, 0.0f, -dist, 1.0f);
+        return clip.z / clip.w;
+    };
+
+    REQUIRE(std::abs(ndc_z(rev, kNear) - 1.0f) < 1e-6f);
+    REQUIRE(std::abs(ndc_z(rev, kFar)) < 1e-6f);
+    // Same RH perspective divide as GLM: TAA jitter on proj[2][0]/[2][1] keeps its sign.
+    REQUIRE(rev[2][3] == -1.0f);
+    REQUIRE(rev[0][0] == std_z[0][0]);
+    REQUIRE(rev[1][1] == std_z[1][1]);
+    // Monotonic: closer = larger depth.
+    REQUIRE(ndc_z(rev, 1.0f) > ndc_z(rev, 10.0f));
+    REQUIRE(ndc_z(rev, 10.0f) > ndc_z(rev, 1000.0f));
+
+    // 1000 m vs 1000.5 m: positive f32 bit patterns are ordered, so their difference counts ULPs.
+    const auto ulps = [](yr::f32 a, yr::f32 b) {
+        return std::abs(static_cast<std::int64_t>(std::bit_cast<std::int32_t>(a)) -
+                        static_cast<std::int64_t>(std::bit_cast<std::int32_t>(b)));
+    };
+    const yr::f32 rev_a = ndc_z(rev, 1000.0f);
+    const yr::f32 rev_b = ndc_z(rev, 1000.5f);
+    const yr::f32 std_a = ndc_z(std_z, 1000.0f);
+    const yr::f32 std_b = ndc_z(std_z, 1000.5f);
+    const std::int64_t rev_ulps = ulps(rev_a, rev_b);
+    const std::int64_t std_ulps = ulps(std_a, std_b);
+    INFO("reversed " << rev_a << " vs " << rev_b << " (" << rev_ulps << " ulps), standard " << std_a << " vs "
+                     << std_b << " (" << std_ulps << " ulps)");
+    REQUIRE(rev_a > rev_b);
+    REQUIRE(rev_b > 0.0f);
+    REQUIRE(rev_ulps > 1000);
+    REQUIRE(rev_ulps > 100 * std_ulps);
 }

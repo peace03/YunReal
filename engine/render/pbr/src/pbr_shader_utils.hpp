@@ -16,7 +16,8 @@ namespace yr::render::pbr_detail {
                                                            std::string_view file_name,
                                                            std::string_view entry_point,
                                                            rhi::ShaderStage stage,
-                                                           std::string_view debug_name);
+                                                           std::string_view debug_name,
+                                                           bool reversed_z = false);
 
 [[nodiscard]] Mat4 mat4_from_array(const std::array<f32, 16>& arr) noexcept;
 [[nodiscard]] std::array<f32, 16> array_from_mat4(const Mat4& mat) noexcept;

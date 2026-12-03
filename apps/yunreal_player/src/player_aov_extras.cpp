@@ -73,7 +73,7 @@ ActiveCamera extract_active_camera(const ecs::World& world, u32 width, u32 heigh
     const Vec3 fwd = glm::normalize(Vec3(rot * Vec4(0.0f, 0.0f, -1.0f, 0.0f)));
     const Vec3 up = glm::normalize(Vec3(rot * Vec4(0.0f, 1.0f, 0.0f, 0.0f)));
     const Mat4 view = glm::lookAtRH(pos, pos + fwd, up);
-    const Mat4 proj = glm::perspectiveRH_ZO(
+    const Mat4 proj = ecs::perspective_reversed_z(
         glm::radians(cam_cfg.fov_deg),
         static_cast<f32>(width) / static_cast<f32>(height),
         cam_cfg.near_plane,

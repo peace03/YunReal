@@ -1,4 +1,5 @@
 #include "../common/pbr.slang"
+#include "../common/depth.slang"
 
 struct VertexInput {
     float3 position : POSITION;
@@ -66,7 +67,7 @@ float4 fs_main(VertexOutput input) : SV_Target {
         return float4(1.0f, roughness, metallic, 1.0f);
     } else if (aov_mode == 4) {
         float z = input.position.z;
-        float linear_d = (near_plane * far_plane) / max(far_plane - z * (far_plane - near_plane), 1e-4f);
+        float linear_d = linearize_scene_depth(z, near_plane, far_plane, 1e-4f);
         float vis = clamp(1.0f - (linear_d - 2.5f) / 6.0f, 0.0f, 1.0f);
         return float4(vis, vis, vis, 1.0f);
     } else if (aov_mode == 5) {

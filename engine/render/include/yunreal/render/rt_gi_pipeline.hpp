@@ -31,6 +31,8 @@ struct RtGiPipelineDesc {
     bool half_res_trace = false;
     /// RDG path: a-trous iterations per signal (clamped to 0..4; 0 = temporal only).
     u32 atrous_iterations = 2;
+    /// Scene depth inputs use Reversed-Z (near 1, far/clear 0) instead of standard Z.
+    bool reversed_z = false;
 };
 
 /// One ray-traced mesh instance. Vertex/index buffers must be created with

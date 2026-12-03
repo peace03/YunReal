@@ -57,10 +57,14 @@ struct ShaderCompiler {
     asset::IShaderCompiler& compiler;
     std::filesystem::path dir;
     std::vector<rhi::ShaderHandle>& owned;
+    bool reversed_z = false;
 
     [[nodiscard]] Result<rhi::ShaderHandle> operator()(std::string_view file, std::string_view entry,
                                                        rhi::ShaderStage stage,
                                                        std::vector<std::string> defines = {}) const {
+        if (reversed_z) {
+            defines.emplace_back("YR_REVERSED_Z");
+        }
         auto compiled = compiler.compile({
             .source_path = path_to_utf8(dir / std::filesystem::path(file)),
             .entry_point = std::string(entry),
@@ -128,7 +132,7 @@ Result<void> MeshletPipeline::Impl::create_pipelines(rhi::IRhiDevice& dev) {
     if (!compiler) {
         return std::unexpected(compiler.error());
     }
-    const ShaderCompiler compile{dev, **compiler, *dir, shaders};
+    const ShaderCompiler compile{dev, **compiler, *dir, shaders, desc.reversed_z};
     using Stage = rhi::ShaderStage;
 
     struct ComputeDef {
@@ -166,6 +170,8 @@ Result<void> MeshletPipeline::Impl::create_pipelines(rhi::IRhiDevice& dev) {
     with_counters.push_back({.set = 0, .binding = 7, .kind = kSrv});
 
     const std::vector<std::string> depth_only{"YR_DEPTH_ONLY"};
+    const rhi::CompareOp depth_compare =
+        desc.reversed_z ? rhi::CompareOp::GreaterOrEqual : rhi::CompareOp::LessOrEqual;
     rhi::ShaderHandle fs_depth, fs_color;
     YR_TRY_ASSIGN(fs_depth, compile("meshlet_vis.slang", "fs_depth_only", Stage::Fragment, depth_only));
     YR_TRY_ASSIGN(fs_color, compile("meshlet_vis.slang", "fs_color", Stage::Fragment));
@@ -180,6 +186,7 @@ Result<void> MeshletPipeline::Impl::create_pipelines(rhi::IRhiDevice& dev) {
             .binding_layouts = with_counters,
             .color_formats = {},
             .depth_format = rhi::Format::D32_FLOAT,
+            .depth_compare = depth_compare,
             .cull_mode = rhi::CullMode::None,
             .debug_name = "meshlet_mesh_depth",
         });
@@ -193,6 +200,7 @@ Result<void> MeshletPipeline::Impl::create_pipelines(rhi::IRhiDevice& dev) {
             .binding_layouts = with_counters,
             .color_formats = {rhi::Format::RGBA8_UNORM, rhi::Format::RGBA8_UNORM},
             .depth_format = rhi::Format::D32_FLOAT,
+            .depth_compare = depth_compare,
             .cull_mode = rhi::CullMode::None,
             .blend_mode = rhi::BlendMode::AlphaBlend,
             .debug_name = "meshlet_mesh_color",
@@ -213,6 +221,7 @@ Result<void> MeshletPipeline::Impl::create_pipelines(rhi::IRhiDevice& dev) {
             .depth_format = rhi::Format::D32_FLOAT,
             .cull_back = false,
             .debug_name = "meshlet_vs_depth",
+            .depth_compare = depth_compare,
         });
         if (!depth) {
             return std::unexpected(depth.error());
@@ -227,6 +236,7 @@ Result<void> MeshletPipeline::Impl::create_pipelines(rhi::IRhiDevice& dev) {
             .cull_back = false,
             .debug_name = "meshlet_vs_color",
             .blend_enable = true,
+            .depth_compare = depth_compare,
         });
         if (!color) {
             return std::unexpected(color.error());

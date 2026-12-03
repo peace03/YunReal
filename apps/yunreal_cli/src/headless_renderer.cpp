@@ -300,10 +300,13 @@ yr::Result<std::vector<std::string>> render_scene_headless_aovs(
         return std::unexpected(compiler_res.error());
     }
     const std::string shader_path = find_repo_file("shaders/passes/pbr_forward.slang");
+    // Reversed-Z like the runtime: ecs::perspective_reversed_z, depth clear 0, GreaterOrEqual.
+    const std::vector<std::string> depth_defines{"YR_REVERSED_Z"};
     auto vs_res = (*compiler_res)->compile({
         .source_path = shader_path,
         .entry_point = "vs_main",
         .target = asset::ShaderTarget::SpirV,
+        .defines = depth_defines,
     });
     if (!vs_res) {
         return std::unexpected(vs_res.error());
@@ -312,6 +315,7 @@ yr::Result<std::vector<std::string>> render_scene_headless_aovs(
         .source_path = shader_path,
         .entry_point = "fs_main",
         .target = asset::ShaderTarget::SpirV,
+        .defines = depth_defines,
     });
     if (!fs_res) {
         return std::unexpected(fs_res.error());
@@ -388,6 +392,7 @@ yr::Result<std::vector<std::string>> render_scene_headless_aovs(
         .depth_write = true,
         .cull_back = false,
         .debug_name = "pbr_solid_pso",
+        .depth_compare = rhi::CompareOp::GreaterOrEqual,
     });
     auto wire_pso = device->create_graphics_pipeline({
         .vertex_shader = *vs_handle,
@@ -402,6 +407,7 @@ yr::Result<std::vector<std::string>> render_scene_headless_aovs(
         .depth_write = true,
         .cull_back = false,
         .debug_name = "pbr_wire_pso",
+        .depth_compare = rhi::CompareOp::GreaterOrEqual,
     });
     if (!solid_pso || !wire_pso) {
         return make_error(ErrorCode::RhiError, "Failed to create solid/wireframe PBR pipelines.");
@@ -435,7 +441,7 @@ yr::Result<std::vector<std::string>> render_scene_headless_aovs(
     const Vec3 cam_up = glm::normalize(Vec3(cam_rot * Vec4(0.0f, 1.0f, 0.0f, 0.0f)));
     const Mat4 view = glm::lookAtRH(cam_pos, cam_pos + cam_fwd, cam_up);
     // NVRHI's Vulkan backend already applies VKViewportWithDXCoords; do not pre-flip Y in proj.
-    const Mat4 proj = glm::perspectiveRH_ZO(
+    const Mat4 proj = yr::ecs::perspective_reversed_z(
         glm::radians(cam_cfg.fov_deg),
         static_cast<f32>(width) / static_cast<f32>(height),
         cam_cfg.near_plane,
@@ -474,7 +480,7 @@ yr::Result<std::vector<std::string>> render_scene_headless_aovs(
             .clear_colors = {{.rgba = clear_rgba, .should_clear = true}},
             .depth_target = *depth_tex,
             .clear_depth = true,
-            .depth_clear_value = 1.0f,
+            .depth_clear_value = 0.0f,
             .width = width,
             .height = height,
             .debug_name = "aov_" + aov_name,

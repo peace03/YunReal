@@ -1,4 +1,6 @@
-// Hi-Z pyramid: mip 0 copies depth, every further mip keeps the conservative MAX (farthest) depth.
+// Hi-Z pyramid: mip 0 copies depth, every further mip keeps the conservative farthest depth
+// (MAX for standard Z, MIN for Reversed-Z).
+#include "../common/depth.slang"
 struct HizConstants {
     uint4 src_dim;
     uint4 dst_dim;
@@ -30,11 +32,12 @@ void cs_hiz_down(uint3 tid : SV_DispatchThreadID) {
     int2 span = int2(1, 1) + int2((src_dim.x & 1u) != 0u && tid.x == dst_dim.x - 1u ? 1 : 0,
                                   (src_dim.y & 1u) != 0u && tid.y == dst_dim.y - 1u ? 1 : 0);
     int2 last = int2(src_dim) - 1;
-    float d = 0.0f;
+    float d = 1.0f - kFarDepth; // nearest possible value, replaced by any farther texel
     for (int y = 0; y <= span.y; ++y) {
         for (int x = 0; x <= span.x; ++x) {
             int2 p = min(base + int2(x, y), last);
-            d = max(d, g_src_hiz.Load(int3(p, 0)));
+            float s = g_src_hiz.Load(int3(p, 0));
+            d = depth_closer(s, d) ? d : s;
         }
     }
     g_dst[tid.xy] = d;
