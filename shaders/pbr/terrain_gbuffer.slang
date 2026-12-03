@@ -1,5 +1,6 @@
 #include "terrain_common.slang"
 #include "terrain_material.slang"
+#include "../common/water_common.slang"
 
 struct TerrainVertexInput {
     float2 grid : TEXCOORD0; // patch vertex (i, j)
@@ -46,6 +47,7 @@ TerrainVertexOutput vs_main(TerrainVertexInput input, uint instance_id : SV_Inst
 TerrainFragmentOutput shade_terrain(TerrainVertexOutput input) {
     float3 N = terrain_normal(input.local_xz);
     TerrainSurface s = terrain_surface(input.world_pos, input.local_xz, N);
+    apply_shore_wetness(input.world_pos, s.normal, s.albedo, s.roughness, wet0, wet1);
 
     // Same velocity convention as gbuffer.slang so TAA reprojects terrain and meshes alike.
     float2 cur_ndc = input.cur_clip.xy / max(abs(input.cur_clip.w), 1e-6f);

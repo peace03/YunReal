@@ -61,7 +61,8 @@ float shore_runup(float phase) {
 // drop). All zero (no water) leaves albedo and roughness untouched, bit for bit.
 void apply_shore_wetness(float3 world_pos, float3 N, inout float3 albedo, inout float roughness, float4 wet0,
                          float4 wet1) {
-    if (wet0.w <= 0.0f && wet1.w <= 0.0f) {
+    // No water, or terrain above the highest run-up: nothing to do.
+    if ((wet0.w <= 0.0f && wet1.w <= 0.0f) || world_pos.y > wet0.x + wet0.y + wet0.z + 1e-3f) {
         return;
     }
     float top = wet0.x + wet0.y + wet0.z * shore_runup(shore_phase(world_pos.xz, wet1.xy, wet1.z)) + 1e-3f;

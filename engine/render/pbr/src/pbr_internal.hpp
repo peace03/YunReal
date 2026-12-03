@@ -170,8 +170,10 @@ struct alignas(16) TerrainConstantsGpu {
     std::array<f32, 4> material1{40.0f, 120.0f, 0.0f, 0.0f};
     std::array<f32, 8> layer_tiling{2.0f, 2.0f, 2.0f, 2.0f, 2.0f, 2.0f, 2.0f, 2.0f};
     std::array<f32, 4> vt_params{0.0f, 0.0f, 0.0f, 0.0f}; // x: SVT on, y: pages at mip 0, z: mips
+    std::array<f32, 4> wet0{}; // ECR-G06 shore wetness (water_wet_constants); zero = no water
+    std::array<f32, 4> wet1{};
 };
-static_assert(sizeof(TerrainConstantsGpu) == 288);
+static_assert(sizeof(TerrainConstantsGpu) == 320);
 
 /// cbuffer VtFeedbackConstants (shaders/pbr/terrain_vt_feedback.slang).
 struct alignas(16) VtFeedbackConstantsGpu {
