@@ -444,9 +444,12 @@ TEST_CASE("Shade side keeps ambient luminance when authored normals contradict t
     REQUIRE(floor > 0.0f);
 
     material.trust_winding = false;
-    for (const bool double_sided : {false, true}) {
+    // Mirrored (negative determinant) instances must keep the authored normal too.
+    const yr::Mat4 mirrored = at * glm::scale(yr::Mat4(1.0f), yr::Vec3(-1.0f, 1.0f, 1.0f));
+    for (const auto& [model, double_sided] :
+         {std::pair{at, false}, std::pair{at, true}, std::pair{mirrored, false}}) {
         material.double_sided = double_sided;
-        const QuadFrame f = render_quad(device, pbr, inverted, at, material, back_light);
+        const QuadFrame f = render_quad(device, pbr, inverted, model, material, back_light);
         REQUIRE(read_rgba8(f.albedo, kQuadSize, c, c)[3] == 255u);   // not culled
         CHECK(read_rgba16f(f.normal, kQuadSize, c, c)[2] > 0.9f);   // authored normal kept
         CHECK(luminance(read_rgba16f(f.hdr, kQuadSize, c, c)) >= floor);
