@@ -347,6 +347,8 @@ Result<void> PbrPipeline::initialize(rhi::IRhiDevice& device, const PbrPipelineD
                 {.set = 0, .binding = 16, .kind = rhi::BindingKind::ConstantBuffer},
                 {.set = 0, .binding = 17, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
                 {.set = 0, .binding = 18, .kind = rhi::BindingKind::Sampler},
+                {.set = 0, .binding = 19, .kind = rhi::BindingKind::ConstantBuffer},
+                {.set = 0, .binding = 20, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
             },
             .color_formats = {rhi::Format::RGBA16_FLOAT},
             .depth_format = rhi::Format::Unknown,

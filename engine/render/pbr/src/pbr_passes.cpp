@@ -433,6 +433,13 @@ Result<void> PbrPipeline::render_deferred_lighting(rhi::IRhiDevice& device,
         return std::unexpected(fx_slice.error());
     }
 
+    // ECR-G07 cloud shadow on the direct sun term (strength 0 / clouds off = untouched lighting).
+    const auto cloud_c = pbr_detail::cloud_shadow_constants(impl_->atmo.frame);
+    auto cloud_slice = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(cloud_c));
+    if (!cloud_slice) {
+        return std::unexpected(cloud_slice.error());
+    }
+
     cmd_list.begin_render_pass({
         .color_targets = {out_hdr_lit},
         .clear_colors = {{.rgba = {0.0f, 0.0f, 0.0f, 1.0f}, .should_clear = false}},
@@ -461,6 +468,9 @@ Result<void> PbrPipeline::render_deferred_lighting(rhi::IRhiDevice& device,
     cmd_list.set_uniform_buffer(0, 16, fx_slice->buffer, fx_slice->offset_bytes, fx_slice->size_bytes);
     cmd_list.set_texture(0, 17, fx_const.wind[2] > 0.5f ? fft.slope_div : impl_->water.fallback_fft);
     cmd_list.set_sampler(0, 18, impl_->linear_repeat_sampler);
+    cmd_list.set_uniform_buffer(0, 19, cloud_slice->buffer, cloud_slice->offset_bytes, cloud_slice->size_bytes);
+    cmd_list.set_texture(0, 20, pbr_detail::cloud_shadow_on(impl_->atmo.frame) ? impl_->atmo.frame.cloud_shadow
+                                                                              : impl_->fallback_white_tex);
     cmd_list.draw({.vertex_count = 3});
     cmd_list.end_render_pass();
 

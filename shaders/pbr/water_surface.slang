@@ -1,6 +1,7 @@
 #include "../common/pbr.slang"
 #include "../common/depth.slang"
 #include "../common/water_common.slang"
+#include "../clouds/cloud_common.slang"
 
 // ECR-G05/G06 ocean surface: an infinite camera-centered geometry clipmap displaced by
 // sample_waves(), drawn over hdr_lit with depth test and depth write (horizon water keeps its depth
@@ -45,6 +46,13 @@ struct WaterPatch {
 [[vk::binding(10, 0)]] SamplerState g_linear_repeat;
 [[vk::binding(11, 0)]] SamplerState g_linear_clamp;
 [[vk::binding(12, 0)]] SamplerState g_point_clamp;
+// ECR-G07 cloud shadow on the sun term (params.w == 0: off).
+[[vk::binding(13, 0)]]
+cbuffer CloudShadowConstants {
+    float4 cloud_shadow_params;
+    float4 cloud_shadow_base; // x: cloud base (m)
+};
+[[vk::binding(14, 0)]] Texture2D<float> g_cloud_shadow;
 
 static const uint kFlagIbl = 1u;
 static const uint kFlagFoamTex = 2u;
@@ -166,7 +174,9 @@ float foam_pattern(float2 xz) {
 
 float3 sky_reflection(float3 R) {
     if ((water_flags() & kFlagIbl) != 0u) {
-        return g_prefilter_cubemap.SampleLevel(g_linear_clamp, R, 0.06f * screen.z).rgb;
+        // Irradiance alpha: dynamic-sky specular scale (1 for baked IBL), see sky_sh.slang.
+        float spec_scale = g_irradiance_cubemap.SampleLevel(g_linear_clamp, float3(0.0f, 1.0f, 0.0f), 0.0f).a;
+        return g_prefilter_cubemap.SampleLevel(g_linear_clamp, R, 0.06f * screen.z).rgb * spec_scale;
     }
     return lerp(float3(0.04f, 0.04f, 0.05f), float3(0.18f, 0.24f, 0.32f), R.y * 0.5f + 0.5f);
 }
@@ -311,7 +321,8 @@ float4 fs_main(WaterVertexOutput input) : SV_Target0 {
     float3 background = far_floor ? float3(0.0f, 0.0f, 0.0f) : g_scene_color.SampleLevel(g_linear_clamp, refr_uv, 0.0f).rgb;
 
     float3 L = normalize(sun_dir_far.xyz);
-    float3 sun = sun_radiance_time.rgb;
+    float3 sun = sun_radiance_time.rgb *
+                 sample_cloud_shadow(g_cloud_shadow, g_linear_clamp, cloud_shadow_params, cloud_shadow_base.x, P, L);
     bool has_ibl = (water_flags() & kFlagIbl) != 0u;
     float3 ambient = has_ibl ? g_irradiance_cubemap.SampleLevel(g_linear_clamp, float3(0.0f, 1.0f, 0.0f), 0.0f).rgb
                              : float3(0.12f, 0.15f, 0.2f);

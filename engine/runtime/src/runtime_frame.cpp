@@ -1,5 +1,6 @@
 #include "runtime_internal.hpp"
 
+#include "yunreal/core/log.hpp"
 #include "yunreal/ecs/components.hpp"
 #include "yunreal/ecs/transform_math.hpp"
 
@@ -124,6 +125,26 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     postfx_settings.frame_index = static_cast<u32>(frame_index);
     postfx_settings.use_hdri_skybox = ibl.is_custom_hdri;
     world.raw().each([&](flecs::entity, const ecs::SkyAtmosphere& sky) { postfx_settings.sky = sky; });
+    // ECR-G07 dynamic sky: the atmosphere tints the sun (or hands over to the moon at night) for
+    // every consumer of lights.sun, and replaces the HDRI background.
+    const bool dynamic_sky = render::atmosphere::sanitize(postfx_settings.sky).dynamic_sky;
+    if (dynamic_sky) {
+        static bool warned_hdri = false;
+        if (ibl.is_custom_hdri && !warned_hdri) {
+            log_warn("SkyAtmosphere.dynamic_sky overrides environment_hdri (dynamic Sky-SH / IBL is used).");
+            warned_hdri = true;
+        }
+        const auto light = render::atmosphere::direct_light(postfx_settings.sky, postfx_settings.sun_direction);
+        for (usize i = 0; i < 3u; ++i) {
+            lights.sun.color[i] *= light.color_scale[i];
+        }
+        lights.sun_direction = {-light.direction_to_light[0], -light.direction_to_light[1], -light.direction_to_light[2]};
+        postfx_settings.use_hdri_skybox = false;
+    }
+    const std::array<f32, 3> real_sun_to_sky = postfx_settings.sun_direction;
+    if (dynamic_sky) {
+        postfx_settings.sun_direction = {-lights.sun_direction[0], -lights.sun_direction[1], -lights.sun_direction[2]};
+    }
     world.raw().each([&](flecs::entity, const ecs::PostProcessVolume& vol) {
         postfx_settings.volume = vol;
         postfx_settings.aerial_perspective_strength = vol.aerial_perspective_strength;
@@ -198,6 +219,17 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     };
     prev_view_proj = mat4_to_array(vp_unjittered);
     has_prev_view_proj = true;
+
+    if (auto r = pbr_pipeline.set_atmosphere(*device, render::AtmosphereSettings{
+                                                          .sky = postfx_settings.sky,
+                                                          .sun_direction = real_sun_to_sky,
+                                                          .camera_position = camera.position,
+                                                          .time_seconds = sim_time_seconds,
+                                                      });
+        !r) {
+        return std::unexpected(r.error());
+    }
+    postfx_settings.atmosphere = pbr_pipeline.atmosphere_frame();
 
     // Pass exact CSM cascade matrices to volumetric fog for aligned god rays.
     render::CsmCascadeData csm_for_fog{};
@@ -346,7 +378,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     }
 #ifdef YR_RUNTIME_HAS_PHASE3
     if (rt_gi_initialized && !rt_draws.empty()) {
-        rt_gi_pipeline.set_environment(ibl);
+        rt_gi_pipeline.set_environment(dynamic_sky ? pbr_pipeline.current_ibl() : ibl);
         if (auto r = rt_gi_pipeline.register_with_rdg(render_graph, camera, lights, rt_draws); !r) {
             return std::unexpected(r.error());
         }
