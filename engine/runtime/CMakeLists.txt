@@ -2,6 +2,7 @@ add_library(yr_runtime STATIC
     src/engine_runtime.cpp
     src/playtest_runner.cpp
     src/runtime_foliage.cpp
+    src/runtime_decal.cpp
     src/runtime_frame.cpp
     src/runtime_material.cpp
     src/runtime_mcp_bridge.cpp

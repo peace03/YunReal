@@ -1,5 +1,7 @@
 #include "pbr_internal.hpp"
 
+#include "yunreal/core/log.hpp"
+
 #include <array>
 #include <memory>
 #include <vector>
@@ -118,6 +120,8 @@ Result<void> PbrPipeline::register_with_rdg(RenderGraph& graph,
         return std::unexpected(r.error());
     }
 
+    // Probed before registering: true when a loaded JSON graph already declares the G-Buffer pass.
+    const bool gbuffer_from_json = graph.set_pass_callback("gbuffer", {}).has_value();
     if (auto r = register_or_update_rdg_pass(
             graph,
             RdgPassDesc{.name = "gbuffer",
@@ -147,6 +151,48 @@ Result<void> PbrPipeline::register_with_rdg(RenderGraph& graph,
             });
         !r) {
         return std::unexpected(r.error());
+    }
+
+    // ECR-G09 decals between the G-Buffer and GTAO. A JSON graph (default_pbr declares it) keeps
+    // its own order; a code-built graph gets it right here. A scene graph without "decals" would
+    // append it after lighting, so it is skipped with a warning instead.
+    {
+        auto decal_cb = [this, state](rhi::IRhiCommandList& cmd, const RdgExecutionContext& ctx) -> Result<void> {
+            if (!ctx.device) {
+                return make_error(ErrorCode::InvalidArgument, "RDG execution context has null device.");
+            }
+            PbrCameraData cam = state->camera;
+            if (ctx.width > 0u && ctx.height > 0u) {
+                cam.width = ctx.width;
+                cam.height = ctx.height;
+            }
+            const PbrGbufferTargets targets{
+                .albedo = ctx.texture("gbuffer_albedo"),
+                .normal = ctx.texture("gbuffer_normal"),
+                .roughness_metallic = ctx.texture("gbuffer_roughness_metallic"),
+                .depth = ctx.texture("depth"),
+            };
+            return render_decals(*ctx.device, cmd, cam, targets);
+        };
+        auto set_res = graph.set_pass_callback("decals", decal_cb);
+        if (!set_res && set_res.error().code != ErrorCode::NotFound) {
+            return std::unexpected(set_res.error());
+        }
+        if (!set_res && !gbuffer_from_json) {
+            if (auto r = graph.add_pass(RdgPassDesc{.name = "decals",
+                                                    .type = RdgPassType::Graphics,
+                                                    .shader = "shaders/pbr/decal.slang",
+                                                    .reads = {"depth"},
+                                                    .writes = {"gbuffer_albedo", "gbuffer_normal",
+                                                               "gbuffer_roughness_metallic"}},
+                                        std::move(decal_cb));
+                !r) {
+                return std::unexpected(r.error());
+            }
+        } else if (!set_res && !impl_->decals.list.empty() && !impl_->decals.warned_missing_pass) {
+            log_warn("Render graph has no \"decals\" pass: deferred decals are not drawn.");
+            impl_->decals.warned_missing_pass = true;
+        }
     }
 
     if (auto r = register_or_update_rdg_pass(

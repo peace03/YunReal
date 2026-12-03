@@ -220,6 +220,10 @@ struct EngineRuntime::Impl {
                                                                     const std::string& material);
     /// Passes the first visible WaterSurface to the PBR pipeline (nullopt without one); call per frame.
     void update_water_render();
+    /// ECR-G09: passes every visible Decal to the PBR "decals" pass (runtime_decal.cpp); per frame.
+    void update_decal_render();
+    /// Decal texture path -> resolved file (empty = missing); cleared with the scene.
+    std::unordered_map<std::string, std::filesystem::path> decal_texture_paths;
     bool warned_water_mode = false;
     /// Swaps the live world to the scene produced by `load_into` and re-initializes physics,
     /// audio and scripts for it.
@@ -273,6 +277,7 @@ struct EngineRuntime::Impl {
     bool capture_in_progress = false;
     /// PostProcessVolume::lut_texture as a 1024x32 strip, or invalid (missing / wrong size).
     [[nodiscard]] rhi::TextureHandle resolve_color_lut(const ecs::PostProcessVolume& volume);
+
 };
 
 namespace detail {
@@ -309,9 +314,15 @@ private:
 
 /// Overrides `out_mat` with the scalars/vectors/textures of a `.yun.mat.json`
 /// (missing/invalid file: no-op). Textures load only inside a MaterialTextureLoaderScope.
+/// Parsed documents are cached by path and re-read only when the file's last_write_time changes
+/// (checked once per advance_material_cache_frame).
 void apply_material_file(const std::filesystem::path& scene_dir,
                          const std::string& mat_rel_path,
                          render::PbrMaterialData& out_mat);
+/// Starts a new material-cache frame: the next lookup of each material re-checks its mtime.
+void advance_material_cache_frame() noexcept;
+/// `.yun.mat.json` files opened and read so far (process-wide; tests).
+[[nodiscard]] u64 material_file_read_count() noexcept;
 
 } // namespace detail
 

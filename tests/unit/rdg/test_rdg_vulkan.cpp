@@ -58,8 +58,8 @@ TEST_CASE("RenderGraph loads and compiles default_pbr.yun.rdg.json on headless V
     REQUIRE(rdg.compile(device, 320, 180).has_value());
 
     const auto& stats = rdg.last_stats();
-    REQUIRE(stats.total_passes == 11);
-    REQUIRE(stats.active_passes == 11);
+    REQUIRE(stats.total_passes == 12); // + ECR-G09 decals
+    REQUIRE(stats.active_passes == 12);
     REQUIRE(stats.culled_passes == 0);
     REQUIRE(stats.allocated_textures > 0);
 
@@ -72,6 +72,8 @@ TEST_CASE("RenderGraph loads and compiles default_pbr.yun.rdg.json on headless V
     };
     REQUIRE(index_of("shadow_cascades") < index_of("deferred_lighting"));
     REQUIRE(index_of("gbuffer") < index_of("gtao"));
+    REQUIRE(index_of("gbuffer") < index_of("decals"));
+    REQUIRE(index_of("decals") < index_of("gtao"));
     REQUIRE(index_of("gtao") < index_of("deferred_lighting"));
     REQUIRE(index_of("deferred_lighting") < index_of("sky_atmosphere"));
     REQUIRE(index_of("sky_atmosphere") < index_of("volumetric_fog"));

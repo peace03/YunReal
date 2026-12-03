@@ -166,6 +166,8 @@ struct DeviceCapabilities {
     bool bindless_supported = false;
     bool mesh_shaders_supported = false;
     bool ray_query_supported = false;
+    /// Per-render-target blend state / color write masks (Vulkan independentBlend).
+    bool independent_blend_supported = false;
 };
 
 struct ShaderDesc {

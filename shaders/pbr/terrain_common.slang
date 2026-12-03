@@ -16,6 +16,10 @@ cbuffer TerrainConstants {
     float4 vt_params;         // x: SVT macro albedo on, y: pages per side at mip 0, z: mip count
     float4 wet0;              // ECR-G06 shore wetness: sea level, wet band, run-up, darken (0 = no water)
     float4 wet1;              // xy: shore wave vector, z: omega * t, w: roughness drop
+    float4 layer0;            // ECR-G09 layering (material_layering.slang); all amounts 0 = off
+    float4 layer1;
+    float4 layer2;
+    float4 layer3;
 };
 
 // Heights in meters (R32_FLOAT); read with Load() only (R32F linear filtering is optional).

@@ -239,6 +239,7 @@ void PbrPipeline::destroy(rhi::IRhiDevice& device) {
     impl_->retired_scene_copies.clear();
 
     impl_->destroy_atmosphere(device);
+    impl_->destroy_decals(device);
     impl_->destroy_water(device);
     impl_->destroy_terrain(device);
     impl_->foliage.destroy(device);

@@ -93,8 +93,17 @@ struct alignas(16) GbufferDrawConstantsGpu {
     std::array<f32, 4> detail_params{8.0f, 8.0f, 0.0f, 0.0f};    // xy: tiling, z: strength, w: translucency
     std::array<f32, 4> triplanar_params{0.82f, 0.0f, 1.0f, 0.0f}; // x: slope threshold, y: strength, z: double sided
     std::array<f32, 4> highlight{0.0f, 0.0f, 0.0f, 0.0f}; // rgb: rim color, w: intensity (0 = off)
+    std::array<std::array<f32, 4>, 4> layering{};          // ECR-G09 layer0..3 (layering_constants)
 };
-static_assert(sizeof(GbufferDrawConstantsGpu) == 112);
+static_assert(sizeof(GbufferDrawConstantsGpu) == 176);
+
+/// layer0..3 of shaders/pbr/material_layering.slang.
+[[nodiscard]] inline std::array<std::array<f32, 4>, 4> layering_constants(const PbrMaterialLayering& l) noexcept {
+    return {{{l.moss_amount, l.dust_amount, l.wetness, l.up_threshold},
+             {l.moss_color[0], l.moss_color[1], l.moss_color[2], l.moss_roughness},
+             {l.dust_color[0], l.dust_color[1], l.dust_color[2], l.dust_roughness},
+             {l.curvature_strength, l.use_occlusion ? 1.0f : 0.0f, 0.0f, 0.0f}}};
+}
 
 struct alignas(16) GtaoConstantsGpu {
     std::array<f32, 16> inv_view_proj{};
@@ -135,8 +144,8 @@ struct alignas(16) DeferredConstantsGpu {
     f32 prefilter_max_mip = 4.0f;
     f32 shadow_texel_size = 1.0f / 2048.0f;
     u32 frame_index = 0;
-    f32 pad1 = 0.0f;
-    f32 pad2 = 0.0f;
+    f32 contact_shadow_max_length = 0.5f; // ECR-G09; 0 = contact shadows off
+    f32 micro_shadow_intensity = 0.0f;    // ECR-G09; 0 = off
 };
 static_assert(sizeof(DeferredConstantsGpu) == 544);
 
@@ -177,8 +186,9 @@ struct alignas(16) TerrainConstantsGpu {
     std::array<f32, 4> vt_params{0.0f, 0.0f, 0.0f, 0.0f}; // x: SVT on, y: pages at mip 0, z: mips
     std::array<f32, 4> wet0{}; // ECR-G06 shore wetness (water_wet_constants); zero = no water
     std::array<f32, 4> wet1{};
+    std::array<std::array<f32, 4>, 4> layering{}; // ECR-G09 layer0..3 (G-Buffer only)
 };
-static_assert(sizeof(TerrainConstantsGpu) == 320);
+static_assert(sizeof(TerrainConstantsGpu) == 384);
 
 /// cbuffer VtFeedbackConstants (shaders/pbr/terrain_vt_feedback.slang).
 struct alignas(16) VtFeedbackConstantsGpu {
@@ -237,6 +247,18 @@ struct TerrainPassState {
     u32 vt_frame = 0;
     std::vector<u32> vt_ids;                ///< readback scratch
     std::vector<u8> vt_seen;                ///< dedupe marks indexed by page id
+};
+
+/// ECR-G09 deferred decal pass (decal_pass.cpp).
+struct DecalPassState {
+    rhi::ShaderHandle vs{};
+    rhi::ShaderHandle fs{};
+    rhi::PipelineHandle pso{};
+    rhi::BufferHandle cube_vb{};
+    rhi::BufferHandle cube_ib{};
+    std::vector<PbrDecalData> list; ///< sorted by sort_order (stable)
+    u32 last_count = 0;
+    bool warned_missing_pass = false;
 };
 
 struct BufferSlice {
@@ -428,6 +450,11 @@ struct PbrPipeline::Impl {
                                               const pbr_detail::AtmosphereGpu& gpu);
     /// The dynamic IBL set, or nullopt until dynamic_sky produced a complete one.
     [[nodiscard]] std::optional<IblResources> sky_ibl() const noexcept;
+
+    pbr_detail::DecalPassState decals{};
+    [[nodiscard]] Result<void> init_decals(rhi::IRhiDevice& device, asset::IShaderCompiler& compiler,
+                                           const std::filesystem::path& shader_dir);
+    void destroy_decals(rhi::IRhiDevice& device);
 
     pbr_detail::WaterPassState water{};
     [[nodiscard]] Result<void> init_water(rhi::IRhiDevice& device, asset::IShaderCompiler& compiler,

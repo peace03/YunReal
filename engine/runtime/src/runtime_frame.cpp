@@ -220,6 +220,9 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         .gtao_radius = postfx_settings.volume.gtao_radius,
         .gtao_intensity = postfx_settings.volume.gtao_intensity,
         .frame_index = static_cast<u32>(frame_index),
+        .contact_shadows_enabled = postfx_settings.volume.contact_shadows_enabled,
+        .contact_shadow_max_length_m = postfx_settings.volume.contact_shadow_max_length_m,
+        .micro_shadow_intensity = postfx_settings.volume.micro_shadow_intensity,
     };
     prev_view_proj = mat4_to_array(vp_unjittered);
     has_prev_view_proj = true;
@@ -265,6 +268,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     u32 mesh_id_counter = 1;
 #endif
     std::optional<Error> mesh_err;
+    detail::advance_material_cache_frame();
     const detail::MaterialTextureLoaderScope material_textures(
         [this](const std::filesystem::path& path, bool srgb) {
             return get_or_upload_texture(path, srgb);
@@ -388,6 +392,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     update_terrain_render();
     update_foliage_render();
     update_water_render();
+    update_decal_render();
     if (auto r = pbr_pipeline.register_with_rdg(render_graph, camera, lights, draws); !r) {
         return std::unexpected(r.error());
     }

@@ -252,6 +252,7 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
                 draw.material.trust_winding ? 0.0f : 1.0f,
             },
             .highlight = draw.material.highlight,
+            .layering = pbr_detail::layering_constants(draw.material.layering),
         };
         auto draw_slice = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(draw_const));
         if (!draw_slice) {
@@ -418,6 +419,13 @@ Result<void> PbrPipeline::render_deferred_lighting(rhi::IRhiDevice& device,
     const u32 shadow_res = csm_res != 0u ? csm_res : impl_->desc.shadow_map_resolution;
     def_const.shadow_texel_size = 1.0f / static_cast<f32>((std::max)(shadow_res, 64u));
     def_const.frame_index = camera.frame_index;
+    def_const.contact_shadow_max_length =
+        camera.contact_shadows_enabled && std::isfinite(camera.contact_shadow_max_length_m)
+            ? (std::max)(camera.contact_shadow_max_length_m, 0.0f)
+            : 0.0f;
+    def_const.micro_shadow_intensity = std::isfinite(camera.micro_shadow_intensity)
+                                           ? std::clamp(camera.micro_shadow_intensity, 0.0f, 1.0f)
+                                           : 0.0f;
 
     auto ubo_slice = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(def_const));
     if (!ubo_slice) {
