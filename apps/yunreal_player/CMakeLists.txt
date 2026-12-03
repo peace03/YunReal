@@ -3,6 +3,7 @@ add_executable(yunreal_player
     src/player_app.cpp
     src/player_aov_extras.cpp
     src/player_depth_aov.cpp
+    src/player_hud.cpp
     src/player_options.cpp
     src/swapchain_blit.cpp
 )

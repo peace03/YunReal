@@ -1,6 +1,7 @@
 #include "player_app.hpp"
 
 #include "player_aov_extras.hpp"
+#include "player_hud.hpp"
 #include "swapchain_blit.hpp"
 #include "yunreal/script/script_engine.hpp"
 #include "yunreal/ai_bridge/mcp_server.hpp"
@@ -114,6 +115,11 @@ int run_headless(const PlayerOptions& opts) {
             return 1;
         }
         last_physics_hash = sim_res->physics_state_hash;
+        // No window/overlay in headless mode: drain script queues so they never grow.
+        if (auto* scripts = runtime.script_engine()) {
+            (void)scripts->take_hud_commands();
+            (void)scripts->take_mouse_lock_request();
+        }
 
         auto frame_res = runtime.render_frame();
         if (!frame_res) {
@@ -318,6 +324,12 @@ int run_windowed(const PlayerOptions& opts) {
         return 1;
     }
 
+    // HUD overlay is optional: a failure (e.g. missing imgui shader) only disables it.
+    PlayerHudOverlay hud;
+    if (auto r = hud.initialize(*device); !r) {
+        yr::log_warn("HUD overlay disabled: " + r.error().message);
+    }
+
     std::vector<platform::Event> events;
     std::vector<std::string> pressed_keys; // fed to scripts as ctx.isKeyDown()
     std::vector<std::string> deferred_key_releases;
@@ -336,10 +348,14 @@ int run_windowed(const PlayerOptions& opts) {
         window->poll_events(events);
         f32 wheel_x = 0.0f; // notches accumulated this frame (real + injected)
         f32 wheel_y = 0.0f;
+        f32 mouse_dx = 0.0f; // relative motion accumulated this frame (consumed by step_update)
+        f32 mouse_dy = 0.0f;
         for (const auto& ev : events) {
             if (ev.type == platform::EventType::MouseMove) {
                 real_mouse_x = ev.mouse_x;
                 real_mouse_y = ev.mouse_y;
+                mouse_dx += ev.mouse_dx;
+                mouse_dy += ev.mouse_dy;
             } else if (ev.type == platform::EventType::MouseButtonDown ||
                        ev.type == platform::EventType::MouseButtonUp) {
                 real_mouse_x = ev.mouse_x;
@@ -398,6 +414,7 @@ int run_windowed(const PlayerOptions& opts) {
             }
         }
         if (quit_requested) {
+            window->set_relative_mouse_mode(false); // ESC/quit must never leave the cursor locked
             break;
         }
         if (auto* scripts = runtime.script_engine()) {
@@ -410,6 +427,8 @@ int run_windowed(const PlayerOptions& opts) {
                 .buttons = injected_mouse ? im.buttons : real_mouse_buttons,
                 .wheel_x = wheel_x,
                 .wheel_y = wheel_y,
+                .dx = mouse_dx,
+                .dy = mouse_dy,
             });
         }
         if (quit_requested || window->should_close()) {
@@ -448,6 +467,13 @@ int run_windowed(const PlayerOptions& opts) {
         if (substeps == 8u) {
             accumulator = 0.0f; // drop backlog instead of growing it forever (spiral of death)
         }
+        if (auto* scripts = runtime.script_engine()) {
+            if (const auto lock = scripts->take_mouse_lock_request()) {
+                window->set_relative_mouse_mode(*lock);
+            }
+            const auto hud_cmds = scripts->take_hud_commands();
+            hud.apply_commands(hud_cmds);
+        }
         if (quit_requested) {
             break;
         }
@@ -469,12 +495,17 @@ int run_windowed(const PlayerOptions& opts) {
         if (auto r = blitter.blit(*device, runtime.last_lit_texture(), *bb_res, fb_w, fb_h); !r) {
             yr::log_error("Swapchain blit failed: " + r.error().message);
         }
+        if (auto r = hud.render(*device, *bb_res, device->swapchain_format(), fb_w, fb_h); !r) {
+            yr::log_warn("HUD render failed: " + r.error().message);
+        }
         if (auto r = device->present_swapchain(); !r) {
             yr::log_warn("Swapchain present failed: " + r.error().message);
         }
     }
 
+    window->set_relative_mouse_mode(false);
     device->wait_idle();
+    hud.destroy(*device);
     blitter.destroy(*device);
     runtime.shutdown();
     window.reset();

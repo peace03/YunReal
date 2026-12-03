@@ -1,6 +1,14 @@
 add_executable(yr_editor_tests
     test_editor_app.cpp
     test_emoji_tint.cpp
+    test_player_hud.cpp
+    # The player HUD overlay is compiled straight into the tests (the player is an executable).
+    "${CMAKE_SOURCE_DIR}/apps/yunreal_player/src/player_hud.cpp"
+)
+
+target_include_directories(yr_editor_tests
+    PRIVATE
+        "${CMAKE_SOURCE_DIR}/apps/yunreal_player/src"
 )
 
 target_link_libraries(yr_editor_tests
