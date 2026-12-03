@@ -216,9 +216,11 @@ export class FovKick {
     impulse = 0;
 
     constructor(baseFovDeg: number, opts: { maxKickDeg?: number; halfLife?: number } = {}) {
-        this.baseFovDeg = baseFovDeg;
-        this.maxKickDeg = Math.abs(opts.maxKickDeg ?? 12);
-        this.halfLife = opts.halfLife ?? 0.12;
+        // Non-finite inputs fall back to defaults so NaN/Inf never reach ctx.setCameraFov.
+        this.baseFovDeg = Number.isFinite(baseFovDeg) ? baseFovDeg : 60;
+        const maxKick = Math.abs(opts.maxKickDeg ?? 12);
+        this.maxKickDeg = Number.isFinite(maxKick) ? maxKick : 12;
+        this.halfLife = Number.isFinite(opts.halfLife) ? opts.halfLife! : 0.12;
     }
 
     kick(deg: number): void {
@@ -234,7 +236,13 @@ export class FovKick {
         this.current = damp(this.current, this.sustained, this.halfLife, dt);
         this.impulse = damp(this.impulse, 0, this.halfLife, dt);
         const kick = Math.min(Math.max(this.current + this.impulse, -this.maxKickDeg), this.maxKickDeg);
-        const fov = this.baseFovDeg + (enabled ? kick : 0);
+        let fov = this.baseFovDeg + (enabled ? kick : 0);
+        if (!Number.isFinite(fov)) {
+            // A field set to NaN/Inf from outside: drop the kick state instead of propagating it.
+            this.current = 0;
+            this.impulse = 0;
+            fov = Number.isFinite(this.baseFovDeg) ? this.baseFovDeg : 60;
+        }
         ctx.setCameraFov(fov);
         return fov;
     }
@@ -269,7 +277,8 @@ export function easeInOut(u: number): number {
 }
 
 /** Catmull-Rom camera rail through keys (sorted by t; a later key with the same t replaces the
- *  earlier one; keys with non-finite values are dropped). Rotations take the shortest way. */
+ *  earlier one; keys with non-finite t/position/rotation are dropped, a non-finite fovDeg is
+ *  ignored). Rotations take the shortest way. */
 export class CameraTrack {
     readonly keys: CameraKey[];
     loop: boolean;
@@ -282,11 +291,11 @@ export class CameraTrack {
             .filter((k) => Number.isFinite(k.t) && finiteVec(k.position) && finiteVec(k.rotationDeg))
             .map((k, i) => ({ k, i }))
             .sort((a, b) => a.k.t - b.k.t || a.i - b.i)
-            .map((e) => e.k);
+            .map((e) => ({ ...e.k, fovDeg: Number.isFinite(e.k.fovDeg) ? e.k.fovDeg : undefined }));
         this.keys = valid.filter((k, i) => i + 1 >= valid.length || valid[i + 1].t !== k.t);
         this.loop = opts.loop ?? false;
         this.ease = opts.ease ?? ((u) => u);
-        this.shakeDeg = opts.shakeDeg ?? 0;
+        this.shakeDeg = Number.isFinite(opts.shakeDeg) ? opts.shakeDeg! : 0;
     }
 
     get duration(): number {
@@ -309,7 +318,9 @@ export class CameraTrack {
         while (i < keys.length - 2 && t >= keys[i + 1].t) i++;
         const k1 = keys[i];
         const k2 = keys[i + 1];
-        const u = this.ease(Math.min(Math.max((t - k1.t) / (k2.t - k1.t), 0), 1));
+        const linear = Math.min(Math.max((t - k1.t) / (k2.t - k1.t), 0), 1);
+        const eased = this.ease(linear);
+        const u = Number.isFinite(eased) ? eased : linear;
         const k0 = keys[i - 1];
         const k3 = keys[i + 2];
 
@@ -347,7 +358,7 @@ export class CameraTrack {
         if (!pose) return false;
         const tr = ctx.getTransform();
         ctx.setTransform({ position: pose.position, rotation_euler_deg: pose.rotationDeg, scale: tr.scale });
-        if (pose.fovDeg !== undefined) ctx.setCameraFov(pose.fovDeg);
+        if (pose.fovDeg !== undefined && Number.isFinite(pose.fovDeg)) ctx.setCameraFov(pose.fovDeg);
         return true;
     }
 }
