@@ -463,6 +463,7 @@ Result<void> EngineRuntime::Impl::initialize_gpu() {
 }
 
 void EngineRuntime::Impl::clear_mesh_cache() {
+    color_lut_cache = {}; // its handle lives in texture_cache
     if (!device) {
         mesh_cache.clear();
         texture_cache.clear();

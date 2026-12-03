@@ -144,8 +144,14 @@ struct EngineRuntime::Impl {
     f32 sim_time_seconds = 0.0f;
     /// Real (unscaled) clock for eye adaptation; keeps running while the time scale is 0.
     f32 adapt_time_seconds = 0.0f;
-    /// PostProcessVolume::lut_texture already reported as unusable (warn once per path).
-    std::string warned_lut_path;
+    /// Last resolved PostProcessVolume::lut_texture: the file is looked up (and a bad one warned
+    /// about) only when the path or the scene directory changes, never every frame.
+    struct ColorLutCache {
+        std::string lut_path;
+        std::filesystem::path scene_dir;
+        rhi::TextureHandle handle; // invalid = missing or not a 1024x32 strip
+        bool resolved = false;
+    } color_lut_cache;
     RuntimeFrameStats last_stats{};
     std::vector<ai_bridge::PassTimingReport> last_pass_reports;
 

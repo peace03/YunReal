@@ -54,20 +54,22 @@ rhi::TextureHandle EngineRuntime::Impl::resolve_color_lut(const ecs::PostProcess
     if (volume.lut_texture.empty() || volume.lut_intensity <= 0.0f || !device) {
         return {};
     }
-    const std::filesystem::path path =
-        detail::resolve_scene_asset_path(active_scene_dir, volume.lut_texture);
+    ColorLutCache& cache = color_lut_cache;
+    if (cache.resolved && cache.lut_path == volume.lut_texture && cache.scene_dir == active_scene_dir) {
+        return cache.handle; // no disk access while the path stays the same
+    }
+    cache = ColorLutCache{.lut_path = volume.lut_texture, .scene_dir = active_scene_dir, .resolved = true};
+    const std::filesystem::path path = detail::resolve_scene_asset_path(active_scene_dir, volume.lut_texture);
     const rhi::TextureHandle lut = path.empty() ? rhi::TextureHandle{} : get_or_upload_texture(path, false);
     if (lut.is_valid()) {
         const auto extent = device->texture_extent(lut);
         if (extent.x == kLutStripWidth && extent.y == kLutStripHeight) {
+            cache.handle = lut;
             return lut;
         }
     }
-    if (warned_lut_path != volume.lut_texture) {
-        warned_lut_path = volume.lut_texture;
-        log_warn("PostProcessVolume.lut_texture ignored (needs a 1024x32 strip of a 32^3 LUT): " +
-                 volume.lut_texture);
-    }
+    log_warn("PostProcessVolume.lut_texture ignored (needs a 1024x32 strip of a 32^3 LUT): " +
+             volume.lut_texture);
     return {};
 }
 
