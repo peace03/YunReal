@@ -1,6 +1,7 @@
 #pragma once
 
 #include "player_options.hpp"
+#include "player_settings.hpp"
 
 #include "yunreal/platform/input_actions.hpp"
 #include "yunreal/platform/user_store.hpp"
@@ -20,7 +21,8 @@ namespace yr::player {
 struct PlayerHostServices {
     std::optional<platform::UserStore> store;
     platform::InputActionSystem input;
-    std::string applied_volume; ///< raw audio.master_volume JSON last pushed to the AudioEngine
+    PlayerSettings settings;        ///< last applied (sync_host_settings)
+    std::string settings_signature; ///< settings_signature() of `settings`; empty = never applied
 };
 
 /// Opens the per-project UserStore when the run may persist user data: a valid project name and
@@ -34,8 +36,10 @@ void apply_video_settings(const PlayerHostServices& host, PlayerOptions& opts);
 /// and applies audio.master_volume.
 void attach_host_services(PlayerHostServices& host, runtime::EngineRuntime& runtime, f32 fixed_dt);
 
-/// Pushes audio.master_volume to the AudioEngine when a script changed it.
-void sync_host_settings(PlayerHostServices& host, runtime::EngineRuntime& runtime);
+/// Re-reads host.settings when a watched setting changed (always on the first call) and applies
+/// the parts every host shares (audio volume). Returns true when host.settings was refreshed,
+/// so a windowed host can apply the display part (apply_display_settings).
+bool sync_host_settings(PlayerHostServices& host, runtime::EngineRuntime& runtime);
 
 /// One paused frame (time scale 0): ctx.input stick look deltas scale with the real frame time
 /// so a gamepad free camera turns at the same speed at any frame rate. step_dt is set back to

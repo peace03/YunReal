@@ -80,6 +80,16 @@ struct ScriptHudCommand {
     bool clear_all = false;
 };
 
+/// Declarative UI command queued by ctx.ui.draw / remove / clear / toast, drained by the player.
+/// Draw carries the tree as JSON; the host parses and validates it (depth, node count, numbers).
+struct ScriptUiCommand {
+    enum class Kind : u8 { Draw, Remove, Clear, Toast };
+    Kind kind = Kind::Draw;
+    std::string id;   ///< Draw / Remove
+    std::string json; ///< Draw: tree; Toast: text (UTF-8)
+    f32 seconds = 3.0f; ///< Toast lifetime
+};
+
 /// Gamepad rumble queued by ctx.input.rumble(), drained by the player (motors in [0, 1]).
 struct ScriptRumbleRequest {
     f32 low_freq = 0.0f;
@@ -206,11 +216,19 @@ public:
     /// uses it as the input system's stick -> delta step.
     virtual void set_unscaled_dt(f32 seconds) { (void)seconds; }
 
+    /// Queued ctx.ui commands in call order; clears the queue.
+    [[nodiscard]] virtual std::vector<ScriptUiCommand> take_ui_commands() { return {}; }
+
     /// Pending ctx.captureScreenshot() request (nullopt = none); clears it.
     [[nodiscard]] virtual std::optional<ScriptScreenshotRequest> take_screenshot_request() {
         return std::nullopt;
     }
 };
+
+/// Range check for a user setting the engine consumes (video.*, ui.scale, accessibility.*,
+/// subtitle.*, input.*, audio.master_volume). Used by ctx.settings.set and by hosts reading
+/// settings.json (hand-edited values must not slip through). Unknown keys are accepted.
+[[nodiscard]] bool is_valid_setting(std::string_view key, std::string_view json);
 
 /// Creates the QuickJS-NG TypeScript scripting runtime instance.
 [[nodiscard]] Result<std::unique_ptr<IScriptEngine>> create_quickjs_script_engine(

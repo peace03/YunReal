@@ -1,5 +1,9 @@
 #pragma once
 
+#include "player_ui_font.hpp"
+#include "player_ui_layout.hpp"
+#include "player_ui_widgets.hpp"
+
 #include "yunreal/core/result.hpp"
 #include "yunreal/core/types.hpp"
 #include "yunreal/editor/imgui_rhi_renderer.hpp"
@@ -19,9 +23,28 @@ struct ImGuiContext;
 
 namespace yr::player {
 
-/// Lightweight text overlay for the windowed player: draws script HUD text (ctx.hudText) over the
-/// swapchain backbuffer with an own Dear ImGui context (no SDL backend, no input).
-/// Command state works without a device; rendering is a no-op until initialize() succeeded.
+/// User settings the HUD applies (ui.scale, subtitle.*).
+/// Bounds on what scripts can pile up: extra toasts drop the oldest, extra tree ids are rejected.
+inline constexpr usize kMaxToasts = 32u;
+inline constexpr usize kMaxUiTrees = 64u;
+
+struct HudOptions {
+    f32 ui_scale = 1.0f;
+    bool subtitles = true;
+    f32 subtitle_size = 32.0f; ///< virtual pixels
+    f32 subtitle_background_opacity = 0.5f;
+};
+
+/// Per-frame inputs of the HUD: elapsed real time (toasts) and the scene folder (images).
+struct HudFrameContext {
+    f32 dt = 0.0f;
+    std::filesystem::path scene_dir;
+};
+
+/// Script UI over the windowed player's swapchain backbuffer with an own Dear ImGui context
+/// (no SDL backend, no input): ctx.hudText items (framebuffer pixels) and ctx.ui trees (virtual
+/// 1920x1080 layout), plus toasts. Command state works without a device; rendering is a no-op
+/// until initialize() succeeded.
 class PlayerHudOverlay {
 public:
     struct Item {
@@ -32,24 +55,43 @@ public:
         f32 size = 16.0f;
         std::array<f32, 4> color = {1.0f, 1.0f, 1.0f, 1.0f};
     };
+    struct UiTree {
+        std::string id;
+        UiNode root;
+    };
+    struct Toast {
+        std::string text;
+        f32 seconds = 3.0f;
+        f32 age = 0.0f;
+    };
 
     PlayerHudOverlay() = default;
     ~PlayerHudOverlay();
     PlayerHudOverlay(const PlayerHudOverlay&) = delete;
     PlayerHudOverlay& operator=(const PlayerHudOverlay&) = delete;
 
-    /// Creates the ImGui context, loads fonts (system Korean/emoji fonts, built-in fallback) and
-    /// the RHI renderer.
-    [[nodiscard]] Result<void> initialize(rhi::IRhiDevice& device,
-                                          const std::filesystem::path& shader_root = {});
+    /// Creates the ImGui context, bakes the initial glyph atlas and the RHI renderer.
+    [[nodiscard]] Result<void> initialize(rhi::IRhiDevice& device, const std::filesystem::path& shader_root = {});
     void destroy(rhi::IRhiDevice& device);
 
     /// clear_all -> drop everything, remove -> drop id, otherwise upsert by id.
     void apply_commands(std::span<const script::ScriptHudCommand> commands);
+    /// ctx.ui: draw (parse + upsert; an invalid tree is logged and the old one kept), remove,
+    /// clear, toast. Returns the number of rejected trees.
+    u32 apply_ui_commands(std::span<const script::ScriptUiCommand> commands);
 
-    /// Draws all items over `target` (existing contents preserved). No-op when there are no
-    /// items or the overlay is not initialized. `scale` maps framebuffer pixels to the target
-    /// (screenshots at another resolution keep the HUD layout).
+    void set_options(const HudOptions& options) { options_ = options; }
+    [[nodiscard]] const HudOptions& options() const noexcept { return options_; }
+    /// Advances toasts (expired ones are dropped) and stores the frame inputs.
+    void update(const HudFrameContext& frame);
+    /// Camera the world-space widgets (worldPrompt, compass, minimap, viewfinder) project with;
+    /// set it after the frame it belongs to was rendered.
+    void set_camera(const runtime::CameraView& camera) { camera_ = camera; }
+
+    /// Draws everything over `target` (existing contents preserved). No-op when there is nothing
+    /// to draw or the overlay is not initialized. `scale` maps hudText framebuffer pixels to the
+    /// target (screenshots at another resolution keep that layout); ctx.ui trees are laid out
+    /// for width x height directly.
     [[nodiscard]] Result<void> render(rhi::IRhiDevice& device,
                                       rhi::TextureHandle target,
                                       rhi::Format format,
@@ -57,15 +99,31 @@ public:
                                       u32 height,
                                       f32 scale = 1.0f);
 
-    [[nodiscard]] usize item_count() const noexcept {
-        return items_.size();
-    }
+    [[nodiscard]] usize item_count() const noexcept { return items_.size(); }
     [[nodiscard]] const Item* find(std::string_view id) const noexcept;
+    [[nodiscard]] usize ui_tree_count() const noexcept { return trees_.size(); }
+    [[nodiscard]] const UiTree* find_ui_tree(std::string_view id) const noexcept;
+    [[nodiscard]] std::span<const Toast> toasts() const noexcept { return toasts_; }
+    /// Glyph atlas state (tests): baked pixel size and whether `codepoint` has a real glyph.
+    [[nodiscard]] f32 font_baked_px() const noexcept { return fonts_.baked_px(); }
+    [[nodiscard]] bool font_has_glyph(char32_t codepoint) const;
 
 private:
+    [[nodiscard]] bool has_content() const noexcept {
+        return !items_.empty() || !trees_.empty() || !toasts_.empty();
+    }
+    void request_glyphs(u32 width, u32 height, f32 scale);
+
     ImGuiContext* context_ = nullptr;
     editor::ImGuiRhiRenderer renderer_;
-    std::vector<Item> items_; // insertion order = draw order
+    UiFontCache fonts_;
+    HudOptions options_;
+    HudFrameContext frame_;
+    runtime::CameraView camera_;
+    UiImageCache images_;
+    std::vector<Item> items_;   // insertion order = draw order
+    std::vector<UiTree> trees_; // first draw order = draw order
+    std::vector<Toast> toasts_;
 };
 
 /// Serves a pending ctx.captureScreenshot: renders it and writes

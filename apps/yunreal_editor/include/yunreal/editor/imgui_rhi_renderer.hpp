@@ -34,6 +34,8 @@ struct ImGuiRenderStats {
 class ImGuiRhiRenderer {
 public:
     static constexpr u32 kFrameSlots = 3;
+    /// render_frame() calls a replaced font atlas survives before it is destroyed.
+    static constexpr u32 kFontRetireFrames = 3;
     static constexpr u64 kUboSliceAlignment = 256;
 
     ImGuiRhiRenderer() = default;
@@ -58,6 +60,11 @@ public:
     [[nodiscard]] rhi::TextureHandle font_texture() const noexcept {
         return font_texture_;
     }
+
+    /// Re-uploads the current ImGui context's font atlas after the fonts were rebuilt (e.g. new
+    /// glyphs or a new pixel size) and points the atlas TexID at the new texture. The old texture
+    /// is released after a device idle wait. Call outside NewFrame/Render.
+    [[nodiscard]] Result<void> rebuild_font_atlas(rhi::IRhiDevice& device);
 
     /// Losslessly packs a generational rhi::TextureHandle into an ImTextureID (never 0 if valid).
     [[nodiscard]] static constexpr ImTextureID encode_texture_id(
@@ -118,6 +125,13 @@ private:
         u64 retire_after_epoch = 0;
     };
 
+    /// Replaced font atlas: destroyed after kFontRetireFrames more render_frame() calls instead
+    /// of stalling the GPU with wait_idle() at the swap.
+    struct RetiredTexture {
+        rhi::TextureHandle handle{};
+        u32 frames_left = 0;
+    };
+
     struct DrawCommandRecord {
         rhi::TextureHandle texture{};
         u64 ubo_offset_bytes = 0;
@@ -142,6 +156,8 @@ private:
                                                   bool is_uniform,
                                                   const char* debug_name);
     void collect_retired_buffers(rhi::IRhiDevice& device);
+    void collect_retired_textures(rhi::IRhiDevice& device);
+    [[nodiscard]] Result<void> upload_font_atlas(rhi::IRhiDevice& device);
     [[nodiscard]] ImGuiTextureMode resolve_texture_mode(rhi::TextureHandle handle) const noexcept;
 
     bool initialized_ = false;
@@ -154,6 +170,7 @@ private:
     std::array<FrameSlot, kFrameSlots> slots_{};
     u32 slot_cursor_ = 0;
     std::vector<RetiredBuffer> retired_buffers_;
+    std::vector<RetiredTexture> retired_font_textures_;
     std::unique_ptr<rhi::IRhiCommandList> cmd_list_;
 };
 

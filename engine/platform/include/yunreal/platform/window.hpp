@@ -148,6 +148,7 @@ enum class EventType {
     GamepadAxis,         ///< gamepad_id, gamepad_axis, gamepad_value
     GamepadConnected,    ///< gamepad_id
     GamepadDisconnected, ///< gamepad_id (consumers must release that pad's held state)
+    FocusLost,           ///< the window lost keyboard focus (alt-tab)
 };
 
 /// Gamepad button index (Event::gamepad_button), same order as SDL_GamepadButton.
@@ -178,6 +179,12 @@ struct Event {
     f32 gamepad_value = 0.0f; ///< sticks [-1, 1] (+y = down), triggers [0, 1]; no deadzone applied
 };
 
+/// Windowed, borderless desktop fullscreen, or exclusive fullscreen (closest display mode).
+enum class WindowMode : u8 { Windowed, Borderless, Fullscreen };
+
+/// Sleeps `ns` nanoseconds with sub-millisecond accuracy (SDL_DelayPrecise; spins the tail).
+void precise_sleep(u64 ns);
+
 /// Platform window abstraction (SDL3 backend in Phase 1; supports headless null window).
 class IWindow {
 public:
@@ -194,6 +201,17 @@ public:
     /// Relative (locked, hidden cursor) mouse mode. Default: unsupported no-op.
     virtual void set_relative_mouse_mode(bool enabled) { (void)enabled; }
     [[nodiscard]] virtual bool relative_mouse_mode() const noexcept { return false; }
+
+    /// Switches windowed / borderless / exclusive fullscreen. Headless: no-op. The framebuffer
+    /// size changes asynchronously; the swapchain follows through the normal resize path.
+    virtual void set_window_mode(WindowMode mode) { (void)mode; }
+    [[nodiscard]] virtual WindowMode window_mode() const noexcept { return WindowMode::Windowed; }
+    /// Client size in window units, applied in windowed mode (remembered for the next return to
+    /// windowed mode otherwise). Headless: no-op.
+    virtual void set_size(u32 width, u32 height) {
+        (void)width;
+        (void)height;
+    }
 
     /// Rumbles the most recently used gamepad (motor strengths in [0, 1]). Default: no-op.
     virtual void rumble(f32 low_freq, f32 high_freq, u32 duration_ms) {

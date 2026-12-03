@@ -89,6 +89,9 @@ public:
     [[nodiscard]] virtual Format swapchain_format() const noexcept {
         return Format::Unknown;
     }
+    /// VSync on = FIFO; off = IMMEDIATE, else MAILBOX, else FIFO. Takes effect at the next
+    /// begin_swapchain_frame (the swapchain is recreated). Default: no-op (headless, mocks).
+    virtual void set_vsync(bool enabled) { (void)enabled; }
 
     /// Width/height of mip 0 ({0, 0} for an invalid handle).
     [[nodiscard]] virtual UVec2 texture_extent(TextureHandle /*handle*/) const noexcept {

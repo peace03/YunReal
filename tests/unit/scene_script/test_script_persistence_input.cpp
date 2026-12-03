@@ -331,7 +331,8 @@ TEST_CASE("D1: generated SDK d.ts matches sdk/ts/yunreal.d.ts and types the new 
     CHECK(generated == strip_cr(slurp(sdk_dir / "yunreal.d.ts")));
     for (const char* api : {"readonly save: ScriptSave", "readonly settings: ScriptSettings",
                             "readonly input: ScriptInput", "setQuitOnEscape(enabled: boolean)", "quit(): void",
-                            "actionPressed(name: string)", "lastInputDevice(): InputDeviceKind", "migrate?:"}) {
+                            "actionPressed(name: string)", "lastInputDevice(): InputDeviceKind", "migrate?:",
+                            "readonly ui: ScriptUi", "toast(text: string"}) {
         INFO(api);
         CHECK(generated.find(api) != std::string::npos);
     }

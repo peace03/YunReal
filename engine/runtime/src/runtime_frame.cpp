@@ -4,6 +4,7 @@
 #include "yunreal/ecs/transform_math.hpp"
 
 #include <chrono>
+#include <cmath>
 #include <cstring>
 #include <filesystem>
 #include <glm/gtc/matrix_transform.hpp>
@@ -85,6 +86,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     }
 
     const auto cpu_start = std::chrono::steady_clock::now();
+    const u64 uploads_before = model_upload_count;
     const u32 width = config.width;
     const u32 height = config.height;
 
@@ -137,6 +139,9 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         postfx_settings.vignette_intensity = vol.vignette_intensity;
         postfx_settings.chromatic_aberration = vol.chromatic_aberration;
     });
+    if (!motion_blur_allowed) {
+        postfx_settings.volume.motion_blur_enabled = false; // accessibility.motion_blur
+    }
     const rhi::TextureHandle color_lut = resolve_color_lut(postfx_settings.volume);
 
     // CameraOffset (head-bob / shake) is render-only, applied in camera space on top of Transform.
@@ -198,6 +203,17 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     };
     prev_view_proj = mat4_to_array(vp_unjittered);
     has_prev_view_proj = true;
+    {
+        f32 heading = glm::degrees(std::atan2(cam_fwd.x, -cam_fwd.z));
+        heading = heading < 0.0f ? heading + 360.0f : heading;
+        last_camera_view = CameraView{
+            .view_proj = mat4_to_array(vp_unjittered),
+            .position = {cam_pos.x, cam_pos.y, cam_pos.z},
+            .heading_deg = heading >= 360.0f ? 0.0f : heading,
+            .roll_deg = cam_tr.rotation_euler_deg[2] + cam_offset.rotation_deg[2],
+            .valid = true,
+        };
+    }
 
     // Pass exact CSM cascade matrices to volumetric fog for aligned god rays.
     render::CsmCascadeData csm_for_fog{};
@@ -469,8 +485,13 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         .meshlets_visible = meshlets_visible,
         .rt_instances = rt_instances,
         .alive_particles = alive_particles,
+        .model_uploads = static_cast<u32>(model_upload_count - uploads_before),
     };
     return last_stats;
+}
+
+CameraView EngineRuntime::camera_view() const noexcept {
+    return impl_ ? impl_->last_camera_view : CameraView{};
 }
 
 } // namespace yr::runtime

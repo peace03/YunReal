@@ -1322,3 +1322,25 @@ TEST_CASE("RHI rejects out-of-bounds BLAS ranges and misaligned indirect offsets
     }
     CHECK(device->validation_error_count() == 0);
 }
+
+TEST_CASE("ECR-U08: VSync toggles and window modes are safe no-ops without a swapchain",
+          "[rhi][vsync][ecr-u08]") {
+    auto window = yr::platform::create_window({.headless = true});
+    REQUIRE(window.has_value());
+    for (const auto mode : {yr::platform::WindowMode::Borderless, yr::platform::WindowMode::Fullscreen,
+                            yr::platform::WindowMode::Windowed}) {
+        (*window)->set_window_mode(mode);
+        CHECK((*window)->window_mode() == yr::platform::WindowMode::Windowed); // headless: no-op
+    }
+    (*window)->set_size(640, 360);
+
+    auto dev = yr::rhi::create_rhi_device({.headless = true, .enable_validation = true});
+    if (!dev) {
+        SKIP("Headless Vulkan unavailable: " << dev.error().message);
+    }
+    for (int i = 0; i < 4; ++i) {
+        (*dev)->set_vsync(i % 2 == 0);
+    }
+    (*dev)->wait_idle();
+    CHECK((*dev)->validation_error_count() == 0u);
+}

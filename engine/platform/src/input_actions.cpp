@@ -99,6 +99,7 @@ void InputActionSystem::set_context(std::string_view context) {
     if (context_ == context) return;
     context_ = context;
     pressed_.clear();
+    latched_.clear();
     for (const auto& k : keys_held_) suppressed_.insert(k);
     for (const auto& [id, pad] : pads_) suppressed_.insert(pad.held.begin(), pad.held.end());
 }
@@ -141,6 +142,40 @@ void InputActionSystem::source_down(const std::string& source) {
         return;
     }
     pressed_.insert(source);
+    flip_toggles(source);
+}
+
+bool InputActionSystem::is_toggle(std::string_view name) const {
+    return std::ranges::find(settings.toggle_actions, name) != settings.toggle_actions.end();
+}
+
+void InputActionSystem::flip_toggles(const std::string& source) {
+    const auto ctx = contexts_.find(context_);
+    if (ctx == contexts_.end() || settings.toggle_actions.empty()) return;
+    for (const ActionDef& def : ctx->second) {
+        if (def.kind != ActionKind::Button || !is_toggle(def.name)) continue;
+        bool hit = false;
+        bool other_held = false;
+        for (const std::string& b : effective(context_, def)) {
+            const std::string_view src = split_sign(b).second;
+            if (matches(src, source)) {
+                hit = true;
+                // Another raw key of the same binding ("key:shift" = left or right shift) held?
+                other_held = other_held || std::ranges::any_of(keys_held_, [&](const std::string& raw) {
+                                 return raw != source && matches(src, raw) && !suppressed_.contains(raw);
+                             });
+            } else {
+                other_held = other_held || held(src);
+            }
+        }
+        if (!hit || other_held) continue;
+        if (!latched_.erase(def.name)) latched_.insert(def.name);
+    }
+}
+
+void InputActionSystem::set_toggle_actions(std::vector<std::string> names) {
+    std::erase_if(latched_, [&](const std::string& n) { return std::ranges::find(names, n) == names.end(); });
+    settings.toggle_actions = std::move(names);
 }
 
 void InputActionSystem::source_up(const std::string& source) {
@@ -194,6 +229,9 @@ void InputActionSystem::handle_event(const Event& ev) {
     case EventType::GamepadConnected:
         pads_.try_emplace(ev.gamepad_id);
         break;
+    case EventType::FocusLost:
+        latched_.clear(); // a latched sprint/crouch must not survive alt-tab
+        break;
     case EventType::GamepadDisconnected: {
         const auto it = pads_.find(ev.gamepad_id);
         if (it == pads_.end()) break;
@@ -208,6 +246,7 @@ void InputActionSystem::handle_event(const Event& ev) {
             active_pad_.reset();
             last_device_ = InputDevice::KeyboardMouse;
         }
+        latched_.clear();
         break;
     }
     case EventType::GamepadButtonDown:
@@ -256,6 +295,7 @@ bool InputActionSystem::action(std::string_view name) const {
     const ActionDef* def = find(name);
     if (def == nullptr) return false;
     if (def->kind != ActionKind::Button) return action_axis(name) != 0.0f;
+    if (is_toggle(name)) return latched_.contains(name);
     return std::ranges::any_of(effective(context_, *def), [&](const std::string& b) { return held(split_sign(b).second); });
 }
 
@@ -295,6 +335,7 @@ std::vector<std::string> InputActionSystem::bindings_of(std::string_view name) c
 
 void InputActionSystem::start_rebind(std::string_view context, std::string_view action, std::string_view replace) {
     rebind_ = PendingRebind{std::string(context), std::string(action), std::string(replace)};
+    latched_.clear();
     rebind_result_.reset();
 }
 

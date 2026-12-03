@@ -1,0 +1,377 @@
+// Windowed game loop of yunreal_player: input pumping, fixed-step simulation, presentation
+// (blit, HUD, color filter) and the user display settings (window mode, VSync, FPS cap).
+#include "player_app.hpp"
+
+#include "frame_pacer.hpp"
+#include "player_hud.hpp"
+#include "player_input.hpp"
+#include "player_loading.hpp"
+#include "player_settings.hpp"
+#include "swapchain_blit.hpp"
+
+#include "yunreal/core/log.hpp"
+#include "yunreal/platform/window.hpp"
+#include "yunreal/runtime/engine_runtime.hpp"
+#include "yunreal/script/script_engine.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <filesystem>
+#include <iostream>
+#include <memory>
+#include <string>
+#include <system_error>
+#include <vector>
+
+namespace yr::player {
+
+namespace {
+
+constexpr i32 kKeyEscape = 27; // SDLK_ESCAPE
+
+[[nodiscard]] i64 steady_now_ns() {
+    return std::chrono::duration_cast<std::chrono::nanoseconds>(
+               std::chrono::steady_clock::now().time_since_epoch())
+        .count();
+}
+
+/// Real and injected (--bg-input) input -> action system + script key/mouse state.
+class InputPump {
+public:
+    /// Returns true when the player should quit (window close, Escape).
+    [[nodiscard]] bool pump(platform::IWindow& window, runtime::EngineRuntime& runtime, PlayerHostServices& host) {
+        bool quit = false;
+        window.poll_events(events_);
+        f32 wheel_x = 0.0f; // notches accumulated this frame (real + injected)
+        f32 wheel_y = 0.0f;
+        f32 mouse_dx = 0.0f; // relative motion accumulated this frame (consumed by step_update)
+        f32 mouse_dy = 0.0f;
+        for (const auto& ev : events_) {
+            const bool escape_quit = ev.type == platform::EventType::KeyDown && ev.key_code == kKeyEscape &&
+                                     escape_quits(runtime, host); // before the event can end a rebind
+            host.input.handle_event(ev);
+            if (ev.type == platform::EventType::MouseMove) {
+                real_x_ = ev.mouse_x;
+                real_y_ = ev.mouse_y;
+                mouse_dx += ev.mouse_dx;
+                mouse_dy += ev.mouse_dy;
+            } else if (ev.type == platform::EventType::MouseButtonDown ||
+                       ev.type == platform::EventType::MouseButtonUp) {
+                real_x_ = ev.mouse_x;
+                real_y_ = ev.mouse_y;
+                // SDL: 1 left, 2 middle, 3 right -> script bits 1 left, 2 right, 4 middle.
+                const u32 bit = ev.key_code == 1   ? platform::kInjectedButtonLeft
+                                : ev.key_code == 3 ? platform::kInjectedButtonRight
+                                : ev.key_code == 2 ? platform::kInjectedButtonMiddle
+                                                   : 0u;
+                if (ev.type == platform::EventType::MouseButtonDown) real_buttons_ |= bit;
+                else real_buttons_ &= ~bit;
+            } else if (ev.type == platform::EventType::MouseWheel) {
+                wheel_x += ev.wheel_x;
+                wheel_y += ev.wheel_y;
+            }
+            if (ev.type == platform::EventType::Quit || escape_quit) {
+                quit = true;
+            } else if (ev.type == platform::EventType::KeyDown && !ev.key_name.empty() &&
+                       std::ranges::find(pressed_keys_, ev.key_name) == pressed_keys_.end()) {
+                pressed_keys_.push_back(ev.key_name);
+            } else if (ev.type == platform::EventType::KeyUp) {
+                std::erase(pressed_keys_, ev.key_name);
+            }
+        }
+        // Keys posted by another process (scripts/bg_input.ps1) behave like real key events.
+        platform::InjectedInput injected;
+        window.poll_injected_input(injected);
+        replayer_.push(std::move(injected));
+        replayer_.step(injected_frame_);
+        // Releases are applied one frame late: a tap that is pressed and released between two
+        // polls (slow frame) must still be visible to scripts for one frame.
+        for (const auto& name : deferred_releases_) {
+            std::erase(pressed_keys_, name);
+        }
+        deferred_releases_.clear();
+        for (const auto& injected_event : injected_frame_) {
+            if (injected_event.kind == platform::InjectedEvent::Kind::Mouse) {
+                wheel_x += injected_event.mouse.wheel_x;
+                wheel_y += injected_event.mouse.wheel_y;
+            }
+            if (injected_event.kind != platform::InjectedEvent::Kind::Key) continue;
+            const auto& k = injected_event.key;
+            const std::string name = platform::injected_key_name(k.vk);
+            if (name.empty()) continue;
+            const bool escape_quit = k.down && name == "escape" && escape_quits(runtime, host);
+            feed_injected_key(host, name, k.down);
+            if (escape_quit) {
+                quit = true;
+            } else if (k.down) {
+                if (std::ranges::find(pressed_keys_, name) == pressed_keys_.end()) {
+                    pressed_keys_.push_back(name);
+                }
+                std::erase(deferred_releases_, name); // pressed again before the release applied
+            } else {
+                deferred_releases_.push_back(name);
+            }
+        }
+        if (auto* scripts = runtime.script_engine(); scripts != nullptr && !quit) {
+            scripts->set_pressed_keys(pressed_keys_);
+            const bool injected_mouse = replayer_.mouse_driven();
+            const auto& im = replayer_.mouse();
+            scripts->set_mouse_state({
+                .x = injected_mouse ? im.x : real_x_,
+                .y = injected_mouse ? im.y : real_y_,
+                .buttons = injected_mouse ? im.buttons : real_buttons_,
+                .wheel_x = wheel_x,
+                .wheel_y = wheel_y,
+                .dx = mouse_dx,
+                .dy = mouse_dy,
+            });
+        }
+        return quit;
+    }
+
+private:
+    std::vector<platform::Event> events_;
+    std::vector<std::string> pressed_keys_; // fed to scripts as ctx.isKeyDown()
+    std::vector<std::string> deferred_releases_;
+    // Pointer for ctx.getMouse(): real SDL events, replaced by the injected mouse while an
+    // injected gesture is active (same ownership rule as the editor, see InjectedReplayer).
+    platform::InjectedReplayer replayer_;
+    std::vector<platform::InjectedEvent> injected_frame_;
+    f32 real_x_ = 0.0f;
+    f32 real_y_ = 0.0f;
+    u32 real_buttons_ = 0;
+};
+
+[[nodiscard]] HudOptions hud_options_of(const PlayerSettings& s) {
+    return {.ui_scale = s.ui_scale,
+            .subtitles = s.subtitles,
+            .subtitle_size = s.subtitle_size,
+            .subtitle_background_opacity = s.subtitle_background_opacity};
+}
+
+/// Blit + HUD into the frame target, color filter onto the backbuffer, present.
+void present_frame(rhi::IRhiDevice& device,
+                   runtime::EngineRuntime& runtime,
+                   SwapchainBlitter& blitter,
+                   PlayerHudOverlay& hud,
+                   u32 fb_w,
+                   u32 fb_h) {
+    auto bb_res = device.begin_swapchain_frame();
+    if (!bb_res) {
+        yr::log_warn("Swapchain acquire failed: " + bb_res.error().message);
+        return;
+    }
+    auto target = blitter.frame_target(device, *bb_res, fb_w, fb_h);
+    if (!target) {
+        yr::log_warn("Color filter target unavailable: " + target.error().message);
+        blitter.set_color_filter(std::nullopt);
+        target = *bb_res;
+    }
+    if (auto r = blitter.blit(device, runtime.last_lit_texture(), *target, fb_w, fb_h); !r) {
+        yr::log_error("Swapchain blit failed: " + r.error().message);
+    }
+    hud.set_camera(runtime.camera_view());
+    if (auto r = hud.render(device, *target, blitter.target_format(), fb_w, fb_h); !r) {
+        yr::log_warn("HUD render failed: " + r.error().message);
+    }
+    if (auto r = blitter.resolve(device, *bb_res, fb_w, fb_h); !r) {
+        yr::log_warn("Color filter pass failed: " + r.error().message);
+    }
+    if (auto r = device.present_swapchain(); !r) {
+        yr::log_warn("Swapchain present failed: " + r.error().message);
+    }
+}
+
+} // namespace
+
+int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
+    const std::filesystem::path scene_path = resolve_repo_or_existing_path(opts.scene_path);
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(scene_path, ec) || ec) {
+        std::cerr << "Error: scene file not found: " << opts.scene_path << '\n';
+        return 1;
+    }
+
+    // "arena.yun.scene.json" -> "YunReal - arena  |  WASD/Arrows move, Esc quits"
+    std::string scene_name = path_to_utf8(scene_path.filename());
+    scene_name = scene_name.substr(0, scene_name.find('.'));
+    auto win_res = platform::create_window({
+        .title = "YunReal - " + scene_name + "  |  WASD/Arrows move, Esc quits",
+        .width = opts.width,
+        .height = opts.height,
+        .headless = false,
+        .resizable = true,
+        .hidpi = true,
+        .accept_injected_input = opts.bg_input,
+    });
+    if (!win_res) {
+        std::cerr << "Error: failed to create SDL3 window: " << win_res.error().message << '\n';
+        return 1;
+    }
+    std::unique_ptr<platform::IWindow> window = std::move(*win_res);
+
+    const UVec2 init_fb = window->framebuffer_size();
+    u32 fb_w = (std::max)(1u, init_fb.x);
+    u32 fb_h = (std::max)(1u, init_fb.y);
+
+    runtime::EngineRuntime runtime;
+    const auto cfg = make_runtime_config(opts, false, window.get(), fb_w, fb_h);
+    if (auto r = runtime.initialize(cfg); !r) {
+        std::cerr << "Error: failed to initialize windowed EngineRuntime: " << r.error().message << '\n';
+        return 1;
+    }
+
+    attach_host_services(host, runtime, opts.fixed_dt); // before onInit runs
+    if (auto r = runtime.load_scene_file(scene_path); !r) {
+        std::cerr << "Error: failed to load scene '" << opts.scene_path << "': " << describe(r.error()) << '\n';
+        runtime.shutdown();
+        return 1;
+    }
+
+    SwapchainBlitter blitter;
+    rhi::IRhiDevice* device = runtime.rhi_device();
+    if (!device) {
+        std::cerr << "Error: windowed EngineRuntime has no RHI device.\n";
+        runtime.shutdown();
+        return 1;
+    }
+    if (auto r = blitter.initialize(*device); !r) {
+        std::cerr << "Error: failed to initialize swapchain blitter: " << r.error().message << '\n';
+        runtime.shutdown();
+        return 1;
+    }
+
+    // HUD overlay is optional: a failure (e.g. missing imgui shader) only disables it.
+    PlayerHudOverlay hud;
+    if (auto r = hud.initialize(*device); !r) {
+        yr::log_warn("HUD overlay disabled: " + r.error().message);
+    }
+
+    (void)sync_host_settings(host, runtime);
+    apply_display_settings(host.settings, nullptr, *window, *device, blitter);
+    hud.set_options(hud_options_of(host.settings));
+    PlayerSettings applied = host.settings;
+
+    // Scene models load on worker threads behind a progress bar (the simulation waits).
+    const bool loaded = run_loading_screen(*window, runtime, host, hud, [&] {
+        const UVec2 fb = window->framebuffer_size();
+        if (fb.x > 0u && fb.y > 0u) {
+            present_frame(*device, runtime, blitter, hud, fb.x, fb.y);
+        }
+    });
+
+    InputPump input;
+    bool quit_requested = !loaded;
+    f32 accumulator = 0.0f;
+    i64 frame_deadline = 0;
+    auto prev_time = std::chrono::steady_clock::now();
+
+    while (!window->should_close() && !quit_requested) {
+        // FPS cap: wait before polling input, so the frame starts with the freshest input.
+        const FramePace pace = pace_frame(host.settings.max_fps, steady_now_ns(), frame_deadline);
+        frame_deadline = pace.next_deadline_ns;
+        platform::precise_sleep(static_cast<u64>(pace.sleep_ns));
+
+        if (input.pump(*window, runtime, host)) {
+            window->set_relative_mouse_mode(false); // ESC/quit must never leave the cursor locked
+            break;
+        }
+        if (window->should_close()) {
+            break;
+        }
+
+        const UVec2 cur_fb = window->framebuffer_size();
+        if (cur_fb.x == 0u || cur_fb.y == 0u) {
+            prev_time = std::chrono::steady_clock::now();
+            continue;
+        }
+        if (cur_fb.x != fb_w || cur_fb.y != fb_h) {
+            fb_w = cur_fb.x;
+            fb_h = cur_fb.y;
+            if (auto r = runtime.resize(fb_w, fb_h); !r) {
+                yr::log_warn("Resize failed: " + r.error().message);
+            }
+        }
+
+        const auto now = std::chrono::steady_clock::now();
+        const f32 frame_dt = std::clamp(std::chrono::duration<f32>(now - prev_time).count(), 0.0f, 0.1f);
+        prev_time = now;
+        // ctx.setTimeScale: sim time advances by frame_dt * scale; at 0 only scripts tick
+        // (photo-mode free camera) with the real frame time.
+        const f32 time_scale = runtime.time_scale();
+        if (time_scale <= 0.0f) {
+            accumulator = 0.0f;
+            if (auto r = step_paused_frame(host, runtime, frame_dt, opts.fixed_dt); !r) {
+                yr::log_error("Paused step failed: " + r.error().message);
+                quit_requested = true;
+            }
+        } else {
+            accumulator += frame_dt * time_scale;
+        }
+
+        u32 substeps = 0;
+        while (accumulator >= opts.fixed_dt && substeps < 8u) {
+            if (auto r = runtime.step_simulation(1u, opts.fixed_dt, opts.seed); !r) {
+                yr::log_error("Simulation step failed: " + r.error().message);
+                quit_requested = true;
+                break;
+            }
+            accumulator -= opts.fixed_dt;
+            ++substeps;
+            if (runtime.time_scale() <= 0.0f) {
+                accumulator = 0.0f; // paused by a script: drop the remaining backlog
+                break;
+            }
+        }
+        if (substeps == 8u) {
+            accumulator = 0.0f; // drop backlog instead of growing it forever (spiral of death)
+        }
+        if (auto* scripts = runtime.script_engine()) {
+            if (const auto lock = scripts->take_mouse_lock_request()) {
+                window->set_relative_mouse_mode(*lock);
+            }
+            hud.apply_commands(scripts->take_hud_commands());
+            (void)hud.apply_ui_commands(scripts->take_ui_commands());
+            if (const auto rumble = scripts->take_rumble_request()) {
+                window->rumble(rumble->low_freq, rumble->high_freq, rumble->duration_ms);
+            }
+            quit_requested = quit_requested || scripts->quit_requested(); // ctx.quit()
+        }
+        if (sync_host_settings(host, runtime)) {
+            apply_display_settings(host.settings, &applied, *window, *device, blitter);
+            applied = host.settings;
+            hud.set_options(hud_options_of(host.settings));
+        }
+        hud.update({.dt = frame_dt, .scene_dir = runtime.active_scene_path().parent_path()});
+        if (quit_requested) {
+            break;
+        }
+
+        if (auto r = runtime.poll_hot_reload(); !r) {
+            yr::log_warn("Hot reload poll warning: " + r.error().message);
+        }
+
+        if (auto shot = process_screenshot_request(runtime, opts.project_name, &hud, fb_h); shot) {
+            if (*shot) {
+                yr::log_info("Screenshot saved: " + shot->value().filename().string());
+            } else {
+                yr::log_warn("Screenshot failed: " + describe(shot->error()));
+            }
+        }
+        if (auto r = runtime.render_frame(); !r) {
+            yr::log_error("Render frame failed: " + r.error().message);
+            break;
+        }
+        present_frame(*device, runtime, blitter, hud, fb_w, fb_h);
+    }
+
+    window->set_relative_mouse_mode(false);
+    device->wait_idle();
+    hud.destroy(*device);
+    blitter.destroy(*device);
+    runtime.shutdown();
+    window.reset();
+    return 0;
+}
+
+} // namespace yr::player

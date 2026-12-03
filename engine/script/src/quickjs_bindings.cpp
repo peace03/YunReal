@@ -324,7 +324,10 @@ Result<void> install_quickjs_bindings(JSContext* ctx, JsBridgeState* state) {
     if (auto r = install_persistence_input_bindings(ctx); !r) {
         return r;
     }
-    return install_photo_bindings(ctx);
+    if (auto r = install_photo_bindings(ctx); !r) {
+        return r;
+    }
+    return install_ui_bindings(ctx);
 }
 
 ScriptDiagnostic extract_js_exception(JSContext* ctx, std::string_view fallback_file) {
