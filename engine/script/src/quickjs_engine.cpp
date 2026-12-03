@@ -3,6 +3,7 @@
 #include "yunreal/platform/file_watch.hpp"
 
 #include <chrono>
+#include <cmath>
 #include <format>
 #include <algorithm>
 #include <exception>
@@ -154,6 +155,22 @@ public:
 
     std::optional<ScriptRumbleRequest> take_rumble_request() override {
         return std::exchange(bridge_.rumble_request, std::nullopt);
+    }
+
+    f32 time_scale() const noexcept override {
+        return bridge_.time_scale;
+    }
+
+    void set_time_scale(f32 scale) override {
+        bridge_.time_scale = std::isfinite(scale) ? std::clamp(scale, 0.0f, 4.0f) : 1.0f;
+    }
+
+    void set_unscaled_dt(f32 seconds) override {
+        bridge_.unscaled_dt = std::isfinite(seconds) ? std::max(seconds, 0.0f) : 0.0f;
+    }
+
+    std::optional<ScriptScreenshotRequest> take_screenshot_request() override {
+        return std::exchange(bridge_.screenshot_request, std::nullopt);
     }
 
     Result<void> set_random_seed(u64 seed) override {

@@ -6,6 +6,7 @@ add_library(yr_runtime STATIC
     src/runtime_mcp_bridge.cpp
     src/runtime_physics.cpp
     src/runtime_renderer.cpp
+    src/runtime_screenshot.cpp
     src/runtime_sim.cpp
     src/runtime_terrain.cpp
     src/runtime_terrain_vt.cpp

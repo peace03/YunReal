@@ -4,10 +4,12 @@
 #include "yunreal/core/types.hpp"
 #include "yunreal/editor/imgui_rhi_renderer.hpp"
 #include "yunreal/rhi/rhi_device.hpp"
+#include "yunreal/runtime/engine_runtime.hpp"
 #include "yunreal/script/script_engine.hpp"
 
 #include <array>
 #include <filesystem>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -46,12 +48,14 @@ public:
     void apply_commands(std::span<const script::ScriptHudCommand> commands);
 
     /// Draws all items over `target` (existing contents preserved). No-op when there are no
-    /// items or the overlay is not initialized.
+    /// items or the overlay is not initialized. `scale` maps framebuffer pixels to the target
+    /// (screenshots at another resolution keep the HUD layout).
     [[nodiscard]] Result<void> render(rhi::IRhiDevice& device,
                                       rhi::TextureHandle target,
                                       rhi::Format format,
                                       u32 width,
-                                      u32 height);
+                                      u32 height,
+                                      f32 scale = 1.0f);
 
     [[nodiscard]] usize item_count() const noexcept {
         return items_.size();
@@ -63,5 +67,15 @@ private:
     editor::ImGuiRhiRenderer renderer_;
     std::vector<Item> items_; // insertion order = draw order
 };
+
+/// Serves a pending ctx.captureScreenshot: renders it and writes
+/// `<screenshot dir>/<project>_YYYYMMDD_HHMMSS_mmm.png`. `hud` (may be null) is composited when
+/// the script asked for hideUI=false; `live_height` is the framebuffer height the HUD is laid
+/// out for. Returns the written path, nullopt when nothing was requested.
+[[nodiscard]] std::optional<Result<std::filesystem::path>> process_screenshot_request(
+    runtime::EngineRuntime& runtime,
+    std::string_view project_name,
+    PlayerHudOverlay* hud,
+    u32 live_height);
 
 } // namespace yr::player
