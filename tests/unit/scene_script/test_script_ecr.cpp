@@ -352,3 +352,33 @@ export function onUpdate(ctx: any, dt: number): void {
     CHECK(a.get<yr::ecs::Transform>().position[0] == Catch::Approx(7.0f));
     CHECK(b.get<yr::ecs::Transform>().position[1] == Catch::Approx(4.0f));
 }
+
+TEST_CASE("Script: ctx.audio.setParameter queues validated mixer parameters", "[script][audio][g10]") {
+    TempDir tmp("audio_param");
+    auto engine = make_engine();
+    const auto ts = tmp.dir / "weather.ts";
+    write_file(ts, R"(
+import type { ScriptContext } from "./yunreal";
+export function onUpdate(ctx: ScriptContext, dt: number): void {
+    ctx.audio.setParameter("rain", 0.8);
+    let rejected = 0;
+    try { ctx.audio.setParameter("rain", NaN); } catch (e) { rejected += 1; }
+    try { ctx.audio.setParameter("", 1); } catch (e) { rejected += 1; }
+    const tr = ctx.getTransform();
+    tr.position[0] = rejected;
+    ctx.setTransform(tr);
+}
+)");
+    yr::ecs::World world;
+    flecs::entity e = world.create_entity("weather");
+    e.set<yr::ecs::Transform>({});
+    REQUIRE(engine->attach_entity_script(world, e, ts).has_value());
+    REQUIRE(engine->step_update(world, 0.016f).has_value());
+    CHECK(e.get<yr::ecs::Transform>().position[0] == Catch::Approx(2.0f));
+
+    const auto audio = engine->take_audio_requests();
+    REQUIRE(audio.size() == 1u);
+    CHECK(audio[0].kind == yr::script::ScriptAudioRequest::Kind::SetParameter);
+    CHECK(audio[0].clip == "rain");
+    CHECK(audio[0].volume == Catch::Approx(0.8f));
+}
