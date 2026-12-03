@@ -112,7 +112,7 @@ Result<void> PbrPipeline::render_transparent(rhi::IRhiDevice& device,
         .sun_radiance = {lights.sun.color[0] * sun_scale, lights.sun.color[1] * sun_scale,
                          lights.sun.color[2] * sun_scale, time_sec},
         .inv_resolution = {1.0f / static_cast<f32>(width), 1.0f / static_cast<f32>(height)},
-        .prefilter_max_mip = static_cast<f32>((std::max)(impl_->prefilter_mip_levels, 1u) - 1u),
+        .prefilter_max_mip = impl_->prefilter_max_mip_for(ibl),
         .flags = has_ibl ? 1u : 0u,
     };
     auto frame_slice = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(frame_const));

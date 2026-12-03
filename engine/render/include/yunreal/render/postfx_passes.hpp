@@ -31,6 +31,11 @@ struct PostFxSettings {
     Vec4 csm_split_depths{10.0f, 30.0f, 90.0f, 250.0f};
     bool has_csm_matrices = false;
 
+    /// ECR-G07 dynamic sky LUTs / cloud inputs (PbrPipeline::atmosphere_frame); off by default.
+    AtmosphereFrame atmosphere;
+    /// Test reference: trace clouds at full resolution every frame (no temporal reprojection).
+    bool cloud_full_res_reference = false;
+
     /// Distance multiplier for aerial perspective on geometry (0 disables).
     f32 aerial_perspective_strength = 1.0f;
 

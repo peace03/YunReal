@@ -1,5 +1,6 @@
 #pragma once
 
+#include "atmo_internal.hpp"
 #include "water_internal.hpp"
 #include "yunreal/render/pbr_passes.hpp"
 
@@ -29,8 +30,10 @@ struct alignas(16) IblEnvConstantsGpu {
     f32 pad0 = 0.0f;
     std::array<f32, 3> sun_dir{0.4f, 0.8f, 0.3f};
     f32 pad1 = 0.0f;
+    AtmosphereGpu atmo{};          // fs_sky (ECR-G07 dynamic env) only
+    std::array<f32, 4> cloud{};    // x: overcast blend
 };
-static_assert(sizeof(IblEnvConstantsGpu) == 32);
+static_assert(sizeof(IblEnvConstantsGpu) == 144);
 
 struct alignas(16) IblIrradianceConstantsGpu {
     u32 face_index = 0;
@@ -376,6 +379,13 @@ struct PbrPipeline::Impl {
     /// command list can still read it after bake_ibl returns.
     rhi::TextureHandle hdri_equirect_tex{};
     u32 prefilter_mip_levels = 5;
+    /// Highest prefilter mip of the IBL actually bound: the dynamic-sky set or the last bake.
+    [[nodiscard]] f32 prefilter_max_mip_for(const IblResources& ibl) const noexcept {
+        const bool dynamic = ibl.prefilter_cubemap.is_valid() && (ibl.prefilter_cubemap == atmo.ibl.prefilter[0] ||
+                                                                 ibl.prefilter_cubemap == atmo.ibl.prefilter[1]);
+        const u32 mips = dynamic ? pbr_detail::kSkyIblPrefilterMips : prefilter_mip_levels;
+        return static_cast<f32>((mips > 1u ? mips : 1u) - 1u);
+    }
 
     [[nodiscard]] Result<void> init_samplers_and_fallbacks(rhi::IRhiDevice& device);
     /// Copies src into dst, (re)creating dst at w x h (the old one is retired, not freed).
@@ -403,6 +413,21 @@ struct PbrPipeline::Impl {
                                                      const PbrCameraData& camera,
                                                      const std::array<f32, 16>& light_view_proj,
                                                      rhi::TextureHandle shadow_array, u32 cascade);
+
+    // ECR-G07 dynamic sky (atmo_luts.cpp, cloud_noise.cpp, pbr_sky_ibl.cpp); compiled on first use.
+    pbr_detail::AtmospherePassState atmo{};
+    [[nodiscard]] Result<void> init_atmosphere(rhi::IRhiDevice& device);
+    void destroy_atmosphere(rhi::IRhiDevice& device);
+    [[nodiscard]] Result<void> init_clouds(rhi::IRhiDevice& device, asset::IShaderCompiler& compiler,
+                                           const std::filesystem::path& shader_dir);
+    [[nodiscard]] Result<void> record_clouds(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,
+                                             const PbrCameraData& camera);
+    [[nodiscard]] Result<void> init_sky_ibl(rhi::IRhiDevice& device, asset::IShaderCompiler& compiler,
+                                            const std::filesystem::path& shader_dir);
+    [[nodiscard]] Result<void> record_sky_ibl(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,
+                                              const pbr_detail::AtmosphereGpu& gpu);
+    /// The dynamic IBL set, or nullopt until dynamic_sky produced a complete one.
+    [[nodiscard]] std::optional<IblResources> sky_ibl() const noexcept;
 
     pbr_detail::WaterPassState water{};
     [[nodiscard]] Result<void> init_water(rhi::IRhiDevice& device, asset::IShaderCompiler& compiler,

@@ -175,6 +175,8 @@ struct EngineRuntime::Impl {
     CameraView last_camera_view{};
 
     u64 frame_index = 0;
+    /// "dynamic_sky overrides environment_hdri" was logged for the current scene (once per load).
+    bool warned_dynamic_sky_hdri = false;
     u64 total_sim_steps = 0;
     f32 sim_time_seconds = 0.0f;
     /// Real (unscaled) clock for eye adaptation; keeps running while the time scale is 0.

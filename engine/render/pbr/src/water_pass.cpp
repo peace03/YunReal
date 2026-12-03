@@ -97,6 +97,8 @@ Result<void> PbrPipeline::Impl::init_water(rhi::IRhiDevice& device, asset::IShad
     for (u32 b = 10; b <= 12; ++b) {
         bindings.push_back({.set = 0, .binding = b, .kind = rhi::BindingKind::Sampler});
     }
+    bindings.push_back({.set = 0, .binding = 13, .kind = rhi::BindingKind::ConstantBuffer}); // ECR-G07 cloud shadow
+    bindings.push_back({.set = 0, .binding = 14, .is_texture = true, .kind = rhi::BindingKind::TextureSrv});
     auto pso = device.create_graphics_pipeline({
         .vertex_shader = w.vs,
         .fragment_shader = w.fs,
@@ -262,7 +264,7 @@ Result<void> PbrPipeline::Impl::render_water(rhi::IRhiDevice& device, rhi::IRhiC
         .sun_radiance_time = {lights.sun.color[0] * sun_scale, lights.sun.color[1] * sun_scale,
                               lights.sun.color[2] * sun_scale, t},
         .screen = {1.0f / static_cast<f32>(width), 1.0f / static_cast<f32>(height),
-                   static_cast<f32>(std::max(prefilter_mip_levels, 1u) - 1u), std::bit_cast<f32>(flags)},
+                   prefilter_max_mip_for(ibl), std::bit_cast<f32>(flags)},
         .grid = {origin.x, origin.y, w.sea_level_y, push},
         .grid_lod = {cam_local.x, cam_local.y, terrain::kMorphStartCells, terrain::kMorphEndCells},
         .outer_square = {outer_x, outer_z, outer_x + 2.0f * half_span, outer_z + 2.0f * half_span},
@@ -286,6 +288,9 @@ Result<void> PbrPipeline::Impl::render_water(rhi::IRhiDevice& device, rhi::IRhiC
     }
     auto cb = ubo_arena.upload(device, pbr_detail::as_bytes(c));
     if (!cb) return std::unexpected(cb.error());
+    const auto cloud_c = pbr_detail::cloud_shadow_constants(atmo.frame);
+    auto cloud_cb = ubo_arena.upload(device, pbr_detail::as_bytes(cloud_c));
+    if (!cloud_cb) return std::unexpected(cloud_cb.error());
     auto inst = instance_arena.upload(device, std::span<const u8>(reinterpret_cast<const u8*>(patches.data()),
                                                                   patches.size() * sizeof(patches[0])));
     if (!inst) return std::unexpected(inst.error());
@@ -313,6 +318,8 @@ Result<void> PbrPipeline::Impl::render_water(rhi::IRhiDevice& device, rhi::IRhiC
     cmd_list.set_sampler(0, 10, linear_repeat_sampler);
     cmd_list.set_sampler(0, 11, linear_clamp_sampler);
     cmd_list.set_sampler(0, 12, point_clamp_sampler);
+    cmd_list.set_uniform_buffer(0, 13, cloud_cb->buffer, cloud_cb->offset_bytes, cloud_cb->size_bytes);
+    cmd_list.set_texture(0, 14, pbr_detail::cloud_shadow_on(atmo.frame) ? atmo.frame.cloud_shadow : fallback_white_tex);
     cmd_list.set_vertex_buffer(0, terrain.patch_vb, 0);
     cmd_list.set_index_buffer(terrain.patch_ib, 0, true);
     cmd_list.draw_indexed({.index_count = terrain.patch_index_count, .instance_count = static_cast<u32>(patches.size())});

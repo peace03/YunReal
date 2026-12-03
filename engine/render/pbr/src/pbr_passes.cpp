@@ -413,7 +413,7 @@ Result<void> PbrPipeline::render_deferred_lighting(rhi::IRhiDevice& device,
     def_const.point_light_count = pl_count;
     def_const.cascade_count = (std::min)(csm.cascade_count, CsmCascadeData::kMaxCascades);
     def_const.flags = flags;
-    def_const.prefilter_max_mip = static_cast<f32>((std::max)(impl_->prefilter_mip_levels, 1u) - 1u);
+    def_const.prefilter_max_mip = impl_->prefilter_max_mip_for(ibl);
     const u32 csm_res = has_csm ? device.texture_extent(csm.shadow_array_tex).x : 0u;
     const u32 shadow_res = csm_res != 0u ? csm_res : impl_->desc.shadow_map_resolution;
     def_const.shadow_texel_size = 1.0f / static_cast<f32>((std::max)(shadow_res, 64u));
@@ -431,6 +431,13 @@ Result<void> PbrPipeline::render_deferred_lighting(rhi::IRhiDevice& device,
     auto fx_slice = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(fx_const));
     if (!fx_slice) {
         return std::unexpected(fx_slice.error());
+    }
+
+    // ECR-G07 cloud shadow on the direct sun term (strength 0 / clouds off = untouched lighting).
+    const auto cloud_c = pbr_detail::cloud_shadow_constants(impl_->atmo.frame);
+    auto cloud_slice = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(cloud_c));
+    if (!cloud_slice) {
+        return std::unexpected(cloud_slice.error());
     }
 
     cmd_list.begin_render_pass({
@@ -461,6 +468,9 @@ Result<void> PbrPipeline::render_deferred_lighting(rhi::IRhiDevice& device,
     cmd_list.set_uniform_buffer(0, 16, fx_slice->buffer, fx_slice->offset_bytes, fx_slice->size_bytes);
     cmd_list.set_texture(0, 17, fx_const.wind[2] > 0.5f ? fft.slope_div : impl_->water.fallback_fft);
     cmd_list.set_sampler(0, 18, impl_->linear_repeat_sampler);
+    cmd_list.set_uniform_buffer(0, 19, cloud_slice->buffer, cloud_slice->offset_bytes, cloud_slice->size_bytes);
+    cmd_list.set_texture(0, 20, pbr_detail::cloud_shadow_on(impl_->atmo.frame) ? impl_->atmo.frame.cloud_shadow
+                                                                              : impl_->fallback_white_tex);
     cmd_list.draw({.vertex_count = 3});
     cmd_list.end_render_pass();
 

@@ -51,6 +51,23 @@ struct CinemaPipelines {
     rhi::ComputePipelineHandle mb_gather_pipe{};
 };
 
+/// ECR-G07 cloud temporal targets (created on first cloud frame, dropped with the screen size).
+struct CloudTargets {
+    rhi::TextureHandle trace{};      ///< 1/4 (or full in reference mode) RGBA16F: rgb in-scatter, a transmittance
+    rhi::TextureHandle trace_dist{}; ///< R16F representative cloud distance (m)
+    std::array<rhi::TextureHandle, 2> history{}; ///< full-res ping-pong (a < 0 = geometry pixel)
+    u32 trace_w = 0;
+    u32 trace_h = 0;
+    u32 full_w = 0;
+    u32 full_h = 0;
+    u32 divisor = 4;
+    u32 write = 0;
+    u32 frame = 0;
+    bool has_history = false;
+    u32 last_frame_index = 0; ///< camera.frame_index of the last cloud frame (continuity check)
+    std::array<f32, 2> prev_offset{0.0f, 0.0f};
+};
+
 struct PostFxState {
     static constexpr u32 kFroxelWidth = 160;
     static constexpr u32 kFroxelHeight = 90;
@@ -140,6 +157,14 @@ struct PostFxState {
 
     CinemaPipelines cine_pipes;
     CinemaTargets cine;
+
+    // ECR-G07 volumetric clouds (postfx_clouds.cpp), compiled on first use.
+    rhi::ShaderHandle cloud_trace_cs{};
+    rhi::ComputePipelineHandle cloud_trace_pipe{};
+    rhi::ShaderHandle cloud_resolve_cs{};
+    rhi::ComputePipelineHandle cloud_resolve_pipe{};
+    rhi::SamplerHandle linear_repeat_sampler{};
+    CloudTargets clouds;
 };
 
 [[nodiscard]] constexpr u32 div_ceil(u32 n, u32 d) noexcept {
@@ -188,6 +213,16 @@ void destroy_all_resources(rhi::IRhiDevice& device, PostFxState& state);
                                         PostFxState& state,
                                         const PostFxSettings& settings,
                                         const PostFxInputs& inputs);
+
+/// Traces and temporally resolves the clouds of settings.atmosphere; returns the full-res
+/// (rgb in-scatter, a transmittance) texture the sky pass composites over far pixels.
+[[nodiscard]] Result<rhi::TextureHandle> run_cloud_pass(rhi::IRhiDevice& device,
+                                                        rhi::IRhiCommandList& cmd_list,
+                                                        PostFxState& state,
+                                                        const PostFxSettings& settings,
+                                                        const PostFxInputs& inputs);
+void destroy_cloud_targets(rhi::IRhiDevice& device, CloudTargets& targets);
+void destroy_cloud_pipelines(rhi::IRhiDevice& device, PostFxState& state);
 
 [[nodiscard]] Result<void> run_volumetric_fog_pass(rhi::IRhiDevice& device,
                                                    rhi::IRhiCommandList& cmd_list,

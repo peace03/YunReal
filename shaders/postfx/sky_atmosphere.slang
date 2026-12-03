@@ -1,4 +1,5 @@
 #include "postfx_common.slang"
+#include "../atmosphere/atmosphere_common.slang"
 
 [[vk::binding(0, 0)]]
 cbuffer SkyConstants {
@@ -16,7 +17,8 @@ cbuffer SkyConstants {
     uint height;
     float aerial_perspective_strength;
     uint keep_background;
-    float _pad0;
+    uint dynamic_flags; // ECR-G07 bit0: Hillaire LUT sky + aerial perspective, bit1: composite clouds
+    AtmosphereGpu atmo;
 };
 
 [[vk::binding(1, 0)]]
@@ -28,6 +30,33 @@ Texture2D<float> in_depth;
 [[vk::binding(3, 0)]]
 [[vk::image_format("rgba16f")]]
 RWTexture2D<float4> out_hdr;
+
+[[vk::binding(4, 0)]] Texture2D<float4> g_sky_view_lut;
+[[vk::binding(5, 0)]] Texture2D<float4> g_transmittance_lut;
+[[vk::binding(6, 0)]] Texture3D<float4> g_aerial_lut;
+[[vk::binding(7, 0)]] SamplerState g_lut_sampler;
+[[vk::binding(8, 0)]] Texture2D<float4> g_clouds; // rgb in-scatter, a transmittance
+
+// Sky-View LUT + sun disc attenuated by the transmittance LUT (no disc below the horizon).
+float3 dynamic_sky_radiance(float3 ray_dir) {
+    float3 sky = atmo_sky_view_radiance(g_sky_view_lut, g_lut_sampler, atmo, ray_dir);
+    float3 sun_dir = safe_normalize(atmo.sun.xyz, float3(0.4f, 0.8f, 0.3f));
+    float disc = smoothstep(0.99985f, 0.99996f, dot(ray_dir, sun_dir));
+    float3 cam = float3(0.0f, atmo.radii.z, 0.0f);
+    if (disc > 0.0f && atmo_ray_sphere(cam, ray_dir, atmo.radii.x) < 0.0f) {
+        float3 t = atmo_sample_transmittance(g_transmittance_lut, g_lut_sampler, atmo, atmo.radii.z, ray_dir.y);
+        sky += t * disc * max(atmo.sun.w, 0.0f) * 8.0f;
+    }
+    return sanitize_hdr(sky);
+}
+
+float3 composite_clouds(uint2 px, float3 background) {
+    if ((dynamic_flags & 2u) == 0u) {
+        return background;
+    }
+    float4 c = g_clouds.Load(int3(px, 0));
+    return sanitize_hdr(background * saturate(c.a) + c.rgb);
+}
 
 float2 ray_sphere_intersect(float3 ro, float3 rd, float radius) {
     float b = dot(ro, rd);
@@ -171,10 +200,12 @@ void cs_sky_atmosphere(uint3 gid : SV_DispatchThreadID) {
     float3 ray_dir = reconstruct_world_ray(uv, inv_view_proj, camera_pos);
 
     if (is_far_depth(depth)) {
-        if (keep_background != 0u) {
-            out_hdr[gid.xy] = float4(sanitize_hdr(existing.rgb), existing.a);
+        if ((dynamic_flags & 1u) != 0u) {
+            out_hdr[gid.xy] = float4(composite_clouds(gid.xy, dynamic_sky_radiance(ray_dir)), 1.0f);
+        } else if (keep_background != 0u) {
+            out_hdr[gid.xy] = float4(composite_clouds(gid.xy, sanitize_hdr(existing.rgb)), existing.a);
         } else {
-            out_hdr[gid.xy] = float4(evaluate_sky_radiance(ray_dir, true), 1.0f);
+            out_hdr[gid.xy] = float4(composite_clouds(gid.xy, evaluate_sky_radiance(ray_dir, true)), 1.0f);
         }
         return;
     }
@@ -185,6 +216,16 @@ void cs_sky_atmosphere(uint3 gid : SV_DispatchThreadID) {
     float4 world_h = mul(inv_view_proj, float4(ndc, depth, 1.0f));
     float3 world_pos = world_h.xyz / max(abs(world_h.w), 1e-6f);
     float dist = length(world_pos - camera_pos) * max(aerial_perspective_strength, 0.0f);
+    if ((dynamic_flags & 1u) != 0u) {
+        // Aerial perspective froxels: slice centre s holds distance max * ((s + 0.5) / slices)^2;
+        // the first half slice blends from identity so the camera position is untouched.
+        float3 surface_d = sanitize_hdr(existing.rgb);
+        float w = sqrt(saturate(dist / max(atmo.misc.y, 1.0f)));
+        float4 ap = g_aerial_lut.SampleLevel(g_lut_sampler, float3(uv, w), 0.0f);
+        ap = lerp(float4(0.0f, 0.0f, 0.0f, 1.0f), ap, saturate(w * atmo.misc.z * 2.0f));
+        out_hdr[gid.xy] = float4(sanitize_hdr(surface_d * saturate(ap.a) + ap.rgb), existing.a);
+        return;
+    }
     float3 sigma_t = max(rayleigh_scattering, 0.0f) + float3(max(mie_scattering, 0.0f) * 1.11f);
     float3 transmittance = exp(-sigma_t * dist);
     float3 surface = sanitize_hdr(existing.rgb);

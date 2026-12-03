@@ -269,6 +269,29 @@
             "wet_roughness_drop": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.7 }
           }
         },
+        "SkyAtmosphere": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sun_intensity": { "type": "number", "minimum": 0.0, "default": 20.0 },
+            "rayleigh_scattering": { "$ref": "#/$defs/Vec3" },
+            "mie_scattering": { "type": "number", "minimum": 0.0, "default": 3.996e-6 },
+            "mie_anisotropy": { "type": "number", "minimum": -0.999, "maximum": 0.999, "default": 0.8 },
+            "planet_radius_km": { "type": "number", "exclusiveMinimum": 0.0, "default": 6360.0 },
+            "atmosphere_height_km": { "type": "number", "exclusiveMinimum": 0.0, "default": 60.0 },
+            "ozone_density": { "type": "number", "minimum": 0.0, "default": 1.0 },
+            "dynamic_sky": { "type": "boolean", "default": false },
+            "cloud_enabled": { "type": "boolean", "default": false },
+            "cloud_coverage": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.5 },
+            "cloud_type": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.5 },
+            "cloud_density": { "type": "number", "minimum": 0.0, "default": 1.0 },
+            "cloud_base_m": { "type": "number", "minimum": 0.0, "default": 1500.0 },
+            "cloud_thickness_m": { "type": "number", "exclusiveMinimum": 0.0, "default": 2500.0 },
+            "cloud_wind": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+            "cloud_shadow_strength": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 1.0 },
+            "moon_intensity": { "type": "number", "minimum": 0.0, "default": 0.02 }
+          }
+        },
         "Script": {
           "type": "object",
           "required": ["module"],

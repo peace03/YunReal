@@ -2,6 +2,7 @@
 #include "../common/depth.slang"
 #include "thin_translucency.slang"
 #include "../common/water_common.slang"
+#include "../clouds/cloud_common.slang"
 
 struct FullscreenOutput {
     float4 position : SV_Position;
@@ -85,6 +86,16 @@ Texture2DArray<float4> g_fft_slope_div; // per cascade: x = height Laplacian
 
 [[vk::binding(18, 0)]]
 SamplerState g_linear_repeat_sampler;
+
+// ECR-G07 cloud shadow (sun transmittance through the cloud layer); params.w == 0: off.
+[[vk::binding(19, 0)]]
+cbuffer CloudShadowConstants {
+    float4 cloud_shadow_params; // xy: map centre XZ, z: 1 / extent, w: strength
+    float4 cloud_shadow_base;   // x: cloud base (m)
+};
+
+[[vk::binding(20, 0)]]
+Texture2D<float> g_cloud_shadow;
 
 [[vk::binding(12, 0)]]
 SamplerState g_linear_clamp_sampler;
@@ -362,6 +373,9 @@ float4 fs_main(FullscreenOutput input) : SV_Target0 {
             shadow *= evaluate_contact_shadow(world_pos, N, L_sun, view_depth, noise);
         }
     }
+    float cloud_shadow = sample_cloud_shadow(g_cloud_shadow, g_linear_clamp_sampler, cloud_shadow_params,
+                                             cloud_shadow_base.x, world_pos, L_sun);
+    shadow *= cloud_shadow;
     float3 Lo = evaluate_pbr_direct_ms(
         N, V, L_sun, sun_radiance_shadows.rgb, albedo, metallic, roughness, energy_comp) * shadow;
     float sun_ndotl = dot(N, L_sun);
@@ -375,7 +389,7 @@ float4 fs_main(FullscreenOutput input) : SV_Target0 {
         // Back-lit side: shadow the transmitted light from the sun-facing side of the sheet.
         float back_shadow = dot(N, L_sun) > 0.0f
                                 ? shadow
-                                : evaluate_csm_shadow(world_pos, -N, L_sun, view_depth, noise * 2.0f * PI);
+                                : evaluate_csm_shadow(world_pos, -N, L_sun, view_depth, noise * 2.0f * PI) * cloud_shadow;
         Lo += evaluate_thin_translucency(N, V, L_sun, sun_radiance_shadows.rgb, albedo, metallic,
                                          translucency) * back_shadow;
     }
@@ -419,10 +433,12 @@ float4 fs_main(FullscreenOutput input) : SV_Target0 {
 
     float3 ambient = float3(0.0f, 0.0f, 0.0f);
     if (has_ibl) {
-        float3 irradiance = g_irradiance_cubemap.SampleLevel(g_linear_clamp_sampler, N, 0.0f).rgb;
+        // Alpha: 1 for baked IBL; the dynamic sky's current / round-robin-set luminance ratio.
+        float4 irradiance_s = g_irradiance_cubemap.SampleLevel(g_linear_clamp_sampler, N, 0.0f);
+        float3 irradiance = irradiance_s.rgb;
         float3 R = reflect(-V, N);
         float mip = roughness * prefilter_max_mip;
-        float3 prefiltered = g_prefilter_cubemap.SampleLevel(g_linear_clamp_sampler, R, mip).rgb;
+        float3 prefiltered = g_prefilter_cubemap.SampleLevel(g_linear_clamp_sampler, R, mip).rgb * irradiance_s.a;
         ambient = (FmsEms + k_D) * irradiance * diffuse_ao + FssEss * prefiltered * specular_ao;
     } else {
         float hemi = N.y * 0.5f + 0.5f;

@@ -394,6 +394,7 @@ Result<ecs::SceneDocument> EngineRuntime::Impl::activate_scene(
     active_scene_dir = scene_path.parent_path();
     prev_model_matrices.clear();
     has_prev_view_proj = false;
+    warned_dynamic_sky_hdri = false;
     total_sim_steps = 0;
     sim_time_seconds = 0.0f;
     adapt_time_seconds = 0.0f;

@@ -65,6 +65,16 @@ export interface SkyAtmosphere {
     planet_radius_km: number;
     atmosphere_height_km: number;
     ozone_density: number;
+    dynamic_sky?: boolean;
+    cloud_enabled?: boolean;
+    cloud_coverage?: number;
+    cloud_type?: number;
+    cloud_density?: number;
+    cloud_base_m?: number;
+    cloud_thickness_m?: number;
+    cloud_wind?: [number, number];
+    cloud_shadow_strength?: number;
+    moon_intensity?: number;
 }
 
 export interface PostProcessVolume {
