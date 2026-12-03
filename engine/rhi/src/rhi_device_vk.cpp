@@ -753,6 +753,13 @@ Result<void> RhiDeviceVk::upload_buffer(BufferHandle handle,
 Result<void> RhiDeviceVk::upload_texture(TextureHandle handle,
                                          std::span<const u8> rgba_data,
                                          u32 mip_level) {
+    return upload_texture_slice(handle, rgba_data, mip_level, 0);
+}
+
+Result<void> RhiDeviceVk::upload_texture_slice(TextureHandle handle,
+                                               std::span<const u8> rgba_data,
+                                               u32 mip_level,
+                                               u32 array_slice) {
     const auto* t = textures_.get(handle);
     if (!t || !t->texture) {
         return make_error(ErrorCode::InvalidArgument, "Invalid texture handle for upload.");
@@ -765,6 +772,9 @@ Result<void> RhiDeviceVk::upload_texture(TextureHandle handle,
 
     if (mip_level >= std::max(1u, t->desc.mip_levels)) {
         return make_error(ErrorCode::InvalidArgument, "Texture upload mip level out of range.");
+    }
+    if (array_slice >= std::max(1u, t->desc.array_size)) {
+        return make_error(ErrorCode::InvalidArgument, "Texture upload array slice out of range.");
     }
     const u32 mip_width = std::max(1u, t->desc.width >> mip_level);
     const u32 mip_height = std::max(1u, t->desc.height >> mip_level);
@@ -787,7 +797,7 @@ Result<void> RhiDeviceVk::upload_texture(TextureHandle handle,
         return std::unexpected(upload_list.error());
     }
     std::vector<u8> copy(rgba_data.begin(), rgba_data.begin() + static_cast<std::ptrdiff_t>(expected_bytes));
-    (*upload_list)->record_write_texture(t->texture, std::move(copy), row_pitch, mip_level);
+    (*upload_list)->record_write_texture(t->texture, std::move(copy), row_pitch, mip_level, array_slice);
     pending_upload_bytes_ += expected_bytes;
     if (auto r = flush_uploads_if_large(); !r) {
         return r;

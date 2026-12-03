@@ -7,6 +7,7 @@
 
 #include <array>
 #include <chrono>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -437,6 +438,49 @@ TEST_CASE("RHI texture initialState, odd buffer upload, command validation, and 
         auto rb = device->readback_texture(*tex_ret);
         REQUIRE(rb.has_value());
         REQUIRE(*rb == src_pixels);
+        device->destroy_texture(*tex_ret);
+        REQUIRE(device->validation_error_count() == 0);
+    }
+
+    SECTION("R32_FLOAT Texture2DArray slice uploads target their own slice") {
+        constexpr yr::u32 w = 5; // odd width: tight rows are not 256-byte aligned
+        constexpr yr::u32 h = 3;
+        constexpr yr::u32 slices = 4;
+        auto tex_ret = device->create_texture({
+            .width = w,
+            .height = h,
+            .format = yr::rhi::Format::R32_FLOAT,
+            .debug_name = "HeightSliceArray",
+            .array_size = slices,
+        });
+        REQUIRE(tex_ret.has_value());
+        auto slice_bytes = [&](yr::u32 slice) {
+            std::vector<float> v(w * h);
+            for (yr::u32 i = 0; i < v.size(); ++i) {
+                v[i] = static_cast<float>(slice) * 1000.0f + static_cast<float>(i) * 0.25f - 3.5f;
+            }
+            std::vector<yr::u8> bytes(v.size() * sizeof(float));
+            std::memcpy(bytes.data(), v.data(), bytes.size());
+            return bytes;
+        };
+        const auto slice0 = slice_bytes(0);
+        REQUIRE(device->upload_texture_slice(*tex_ret, slice0, 0, 0).has_value());
+        // Later uploads to the other slices must leave slice 0 untouched.
+        for (yr::u32 s = 1; s < slices; ++s) {
+            REQUIRE(device->upload_texture_slice(*tex_ret, slice_bytes(s), 0, s).has_value());
+        }
+        auto rb = device->readback_texture(*tex_ret); // reads slice 0
+        REQUIRE(rb.has_value());
+        REQUIRE(*rb == slice0);
+
+        const auto bad_slice = device->upload_texture_slice(*tex_ret, slice0, 0, slices);
+        REQUIRE_FALSE(bad_slice.has_value());
+        REQUIRE(bad_slice.error().code == yr::ErrorCode::InvalidArgument);
+        const auto bad_mip = device->upload_texture_slice(*tex_ret, slice0, 1, 0);
+        REQUIRE_FALSE(bad_mip.has_value());
+        const auto short_payload =
+            device->upload_texture_slice(*tex_ret, std::span<const yr::u8>(slice0).first(8), 0, 1);
+        REQUIRE_FALSE(short_payload.has_value());
         device->destroy_texture(*tex_ret);
         REQUIRE(device->validation_error_count() == 0);
     }

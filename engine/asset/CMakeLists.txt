@@ -1,5 +1,6 @@
 add_library(yr_asset STATIC
     src/asset_importer.cpp
+    src/heightmap.cpp
     src/image_io.cpp
     src/mesh_loader.cpp
     src/shader_compiler.cpp

@@ -64,6 +64,14 @@ public:
     [[nodiscard]] virtual Result<void> upload_texture(TextureHandle handle,
                                                       std::span<const u8> rgba_data,
                                                       u32 mip_level = 0) = 0;
+    /// Uploads one mip level of one array slice (Texture2DArray layer, cube face); same packing as
+    /// upload_texture. Backends without slice uploads report ErrorCode::UnsupportedFeature.
+    [[nodiscard]] virtual Result<void> upload_texture_slice(TextureHandle /*handle*/,
+                                                            std::span<const u8> /*data*/,
+                                                            u32 /*mip_level*/,
+                                                            u32 /*array_slice*/) {
+        return make_error(ErrorCode::UnsupportedFeature, "Texture slice upload is not supported.");
+    }
 
     [[nodiscard]] virtual Result<std::unique_ptr<IRhiCommandList>> create_command_list() = 0;
     /// Submits and waits until this submission's GPU work has completed.
