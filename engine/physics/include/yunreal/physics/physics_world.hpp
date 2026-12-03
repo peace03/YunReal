@@ -6,8 +6,11 @@
 #include "yunreal/ecs/components.hpp"
 #include "yunreal/ecs/world.hpp"
 
+#include <functional>
 #include <memory>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <vector>
 
 namespace yr::physics {
@@ -32,6 +35,45 @@ struct BodyDesc {
     Vec3 position{0.0f};
     Quat rotation{1.0f, 0.0f, 0.0f, 0.0f};
     u64 user_data = 0; // typically a flecs entity id
+    /// "mesh"/"convex" colliders only: MeshProvider key and the scale baked into the shape
+    /// (primitive shapes ignore it, like the ECS Transform.scale).
+    std::string mesh_key;
+    Vec3 scale{1.0f};
+};
+
+/// Triangle geometry of one mesh of a collision model (positions in mesh space).
+struct MeshColliderMesh {
+    std::vector<Vec3> positions;
+    std::vector<u32> indices; // triangle list
+};
+
+/// One placement of a mesh inside the model (column-major node matrix relative to the entity).
+struct MeshColliderInstance {
+    u32 mesh_index = 0;
+    Mat4 transform{1.0f};
+};
+
+/// CPU collision source for a MeshRenderer key. Providers drop non-solid primitives (alpha MASK,
+/// transparent, transmission) before handing the geometry over.
+struct MeshColliderSource {
+    std::vector<MeshColliderMesh> meshes;
+    std::vector<MeshColliderInstance> instances;
+};
+
+/// Resolves a mesh key to collision geometry; nullptr = unavailable (the collider is skipped).
+using MeshProvider =
+    std::function<std::shared_ptr<const MeshColliderSource>(std::string_view mesh_key)>;
+
+/// Scene query filter: Collider.layer bit mask, sensors and one excluded body owner.
+struct QueryFilter {
+    u32 layer_mask = 0xFFFFFFFFu;
+    bool include_triggers = false;
+    u64 ignore_user_data = 0; // 0 = exclude nothing (typically the calling entity id)
+};
+
+struct OverlapHit {
+    BodyHandle body{};
+    u64 user_data = 0;
 };
 
 struct BodyState {
@@ -53,9 +95,23 @@ struct RayHit {
 struct CharacterDesc {
     f32 height = 1.8f;
     f32 radius = 0.3f;
-    f32 max_slope_deg = 45.0f;
-    f32 step_height = 0.4f;
-    Vec3 position{0.0f};
+    f32 max_slope_deg = 35.0f;
+    f32 step_height = 0.2f;
+    f32 gravity_factor = 1.0f;
+    /// Seconds after leaving the ground during which a jump is still accepted.
+    f32 coyote_time = 0.1f;
+    /// Seconds a jump request is remembered until the character can jump.
+    f32 jump_buffer = 0.1f;
+    Vec3 position{0.0f}; // feet
+    u64 user_data = 0;
+};
+
+struct CharacterStatus {
+    Vec3 position{0.0f}; // feet
+    Vec3 velocity{0.0f};
+    Vec3 ground_normal{0.0f, 1.0f, 0.0f};
+    bool grounded = false;       // standing on a walkable surface
+    bool on_steep_slope = false; // touching ground steeper than max_slope_deg (slides)
 };
 
 struct DebugLine {
@@ -63,6 +119,9 @@ struct DebugLine {
     Vec3 to{0.0f};
     u32 color_rgba = 0x00FF00FFu;
 };
+
+/// collect_debug_lines() color of mesh/convex bodies (drawn as world-space AABBs).
+inline constexpr u32 kDebugColorMeshBounds = 0xFFA040FFu;
 
 /// Deterministic Jolt physics world (Jolt types are hidden behind Impl).
 class PhysicsWorld {
@@ -84,25 +143,50 @@ public:
     [[nodiscard]] Result<void> set_body_transform(BodyHandle handle,
                                                   const Vec3& position,
                                                   const Quat& rotation);
+    /// Kinematic bodies: reach this pose by the end of the next step() (MoveKinematic, so
+    /// characters standing on them are carried along).
+    [[nodiscard]] Result<void> set_kinematic_target(BodyHandle handle,
+                                                    const Vec3& position,
+                                                    const Quat& rotation);
 
-    /// Creates bodies for ECS entities holding RigidBody + Collider (returns created count).
+    /// Geometry source for "mesh"/"convex" colliders. Kept across initialize()/shutdown();
+    /// the built-shape cache is cleared by both.
+    void set_mesh_provider(MeshProvider provider);
+
+    /// Creates bodies for ECS entities holding RigidBody + Collider (mesh/convex colliders need no
+    /// RigidBody: static) and characters for CharacterController entities (returns created
+    /// body count). Reads CharacterInput into the next step().
     [[nodiscard]] Result<u32> sync_from_ecs(ecs::World& world);
-    /// Writes simulated transforms back to ecs::Transform.
+    /// Writes simulated transforms back to ecs::Transform, CharacterState for characters, and
+    /// consumes CharacterInput.
     [[nodiscard]] Result<void> sync_to_ecs(ecs::World& world) const;
 
     /// Fixed-step simulation. Bit-identical for identical inputs (cross-platform deterministic).
     [[nodiscard]] Result<void> step(f32 dt);
     [[nodiscard]] u64 state_hash() const;
 
+    /// Closest hit; sensors are skipped unless filter.include_triggers.
     [[nodiscard]] std::optional<RayHit> raycast(const Vec3& origin,
                                                 const Vec3& direction,
-                                                f32 max_distance) const;
+                                                f32 max_distance,
+                                                const QueryFilter& filter = {}) const;
+    /// Bodies overlapping the sphere, one entry per body, sorted by (user_data, body index).
+    [[nodiscard]] std::vector<OverlapHit> overlap_sphere(const Vec3& center,
+                                                         f32 radius,
+                                                         const QueryFilter& filter = {}) const;
 
     [[nodiscard]] Result<CharacterHandle> create_character(const CharacterDesc& desc);
+    void destroy_character(CharacterHandle handle);
+    /// Moves the character now: horizontal `desired_velocity` (y ignored) on top of gravity and
+    /// the ground velocity. `jump_speed` > 0 requests a jump (buffered / coyote-time aware).
     [[nodiscard]] Result<void> move_character(CharacterHandle handle,
                                               const Vec3& desired_velocity,
-                                              f32 dt);
+                                              f32 dt,
+                                              f32 jump_speed = 0.0f);
+    /// Teleports the character (feet position) and resets its velocity.
+    [[nodiscard]] Result<void> set_character_position(CharacterHandle handle, const Vec3& feet);
     [[nodiscard]] Result<Vec3> character_position(CharacterHandle handle) const;
+    [[nodiscard]] Result<CharacterStatus> character_status(CharacterHandle handle) const;
 
     /// Wireframe collider lines for the PhysicsColliders AOV.
     [[nodiscard]] std::vector<DebugLine> collect_debug_lines() const;

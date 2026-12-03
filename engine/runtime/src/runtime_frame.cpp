@@ -221,6 +221,14 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
 
         render::PbrMaterialData mat{};
         detail::apply_material_file(active_scene_dir, mr.material, mat);
+        // Render-only rim highlight (ctx.setHighlight): distinct material, so DrawBatcher keeps
+        // highlighted instances in their own batch while other instances of the mesh are untouched.
+        std::array<f32, 4> highlight{0.0f, 0.0f, 0.0f, 0.0f};
+        if (e.has<ecs::Highlight>()) {
+            const ecs::Highlight& h = e.get<ecs::Highlight>();
+            highlight = {h.color[0], h.color[1], h.color[2], h.intensity};
+        }
+        mat.highlight = highlight;
 
         for (usize inst_i = 0; inst_i < model->instances.size(); ++inst_i) {
             const CachedModelInstance& inst = model->instances[inst_i];
@@ -250,6 +258,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
                 if (!mr.material.empty()) {
                     detail::apply_material_file(active_scene_dir, mr.material, part_mat);
                 }
+                part_mat.highlight = highlight;
                 batcher.add(cached->vb, cached->ib, part.first_index, part.index_count, part_mat,
                             model_arr, prev_arr);
             }

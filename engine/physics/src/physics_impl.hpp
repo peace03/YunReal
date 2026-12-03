@@ -28,7 +28,9 @@
 #endif
 
 #include <cmath>
+#include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace yr::physics {
@@ -67,7 +69,7 @@ public:
 };
 
 struct ShapeInfo {
-    enum class Kind { Box, Sphere, Capsule } kind = Kind::Box;
+    enum class Kind { Box, Sphere, Capsule, Mesh } kind = Kind::Box; // Mesh: mesh/convex (AABB debug)
     Vec3 half_extents{0.5f};
     f32 radius = 0.5f;
     f32 half_height = 0.5f; // capsule cylinder half height
@@ -79,13 +81,51 @@ struct BodySlot {
     bool alive = false;
     u64 user_data = 0;
     ShapeInfo shape;
+    u32 layer = 1u; // Collider.layer query bit mask
+    /// Kinematic pose to reach by the end of the next step (MoveKinematic).
+    bool has_target = false;
+    bool moved_last_step = false;
+    Vec3 target_position{0.0f};
+    Quat target_rotation{1.0f, 0.0f, 0.0f, 0.0f};
 };
+
+/// Built shapes of one MeshProvider model: one shared shape per mesh (null = no solid triangles).
+struct CachedModelShape {
+    std::vector<JPH::ShapeRefC> meshes;
+    std::vector<MeshColliderInstance> instances;
+    bool missing = false; ///< provider had no geometry: cached so the asset is not re-read
+};
+
+/// Translation / rotation / signed scale of an affine matrix (shear dropped). A mirrored matrix
+/// (det < 0) keeps a proper rotation and flips scale.x; zero/tiny scales are preserved as-is.
+struct Trs {
+    Vec3 t{0.0f};
+    Quat r{1.0f, 0.0f, 0.0f, 0.0f};
+    Vec3 s{1.0f};
+};
+[[nodiscard]] Trs decompose_trs(const Mat4& m);
+
+inline constexpr f32 kNeverGrounded = 1.0e6f;
 
 struct CharSlot {
     JPH::Ref<JPH::CharacterVirtual> character;
-    f32 height = 1.8f;
-    f32 radius = 0.3f;
-    f32 step_height = 0.4f;
+    u32 generation = 1;
+    bool alive = false;
+    CharacterDesc desc;
+    /// ECS binding (0 = driven manually through move_character).
+    u64 entity = 0;
+    ecs::CharacterController controller{};
+    /// Input applied by the next step() (ECS characters), cleared afterwards.
+    Vec3 pending_velocity{0.0f};
+    f32 pending_jump = 0.0f;
+    /// Seconds since the character last stood on walkable ground (coyote time). Starts large so
+    /// a character spawned in the air cannot jump before it lands once.
+    f32 air_time = kNeverGrounded;
+    /// Remaining lifetime of a buffered jump request and its speed.
+    f32 jump_buffer_left = -1.0f;
+    f32 buffered_jump_speed = 0.0f;
+    /// A jump happened since the last grounded update (no double jump).
+    bool jumped = false;
 };
 
 inline JPH::Vec3 to_jph(const Vec3& v) { return JPH::Vec3(v.x, v.y, v.z); }
@@ -117,12 +157,35 @@ struct PhysicsWorld::Impl {
     std::vector<u32> free_bodies;
     std::unordered_map<u32, u32> id_to_slot; // JPH body id -> slot index
     std::vector<CharSlot> characters;
+    std::vector<u32> free_characters;
     std::unordered_map<u64, BodyHandle> ecs_bodies; // entity id -> body
+    std::unordered_map<u64, CharacterHandle> ecs_characters; // entity id -> character
+    MeshProvider mesh_provider; // survives shutdown(): owned by the host
+    std::unordered_map<std::string, CachedModelShape> shape_cache; // "mesh|key" / "convex|key"
+    /// ECS entities whose body creation failed, keyed to the inputs that failed: skipped (no
+    /// retry, no repeated asset I/O, no repeated error) until those inputs change.
+    std::unordered_map<u64, std::string> failed_bodies;
+    std::unordered_set<u64> failed_characters; // invalid CharacterController: reported once
 
     ~Impl() { shutdown(); }
     void shutdown();
     [[nodiscard]] BodySlot* find(BodyHandle h);
     [[nodiscard]] const BodySlot* find(BodyHandle h) const;
+    [[nodiscard]] CharSlot* find(CharacterHandle h);
+    [[nodiscard]] const CharSlot* find(CharacterHandle h) const;
+    /// One character movement update: ground velocity, slopes, coyote time, jump buffer.
+    void update_character(CharSlot& slot, const Vec3& desired_velocity, f32 dt, f32 jump_speed);
+    /// MoveKinematic for targeted bodies; stops kinematic bodies that got no new target.
+    void apply_kinematic_targets(f32 dt);
+    /// Compound of the model's mesh/convex shapes with `scale` (entity scale) baked per part.
+    [[nodiscard]] Result<JPH::ShapeRefC> build_model_shape(const std::string& mesh_key, bool convex,
+                                                           const Vec3& scale);
 };
+
+/// ECS Transform position of a character (feet + eye height), shared by both sync directions
+/// so teleport detection compares bit-identical values.
+[[nodiscard]] inline std::array<f32, 3> character_transform_position(const Vec3& feet, f32 eye_height) {
+    return {feet.x, feet.y + eye_height, feet.z};
+}
 
 } // namespace yr::physics

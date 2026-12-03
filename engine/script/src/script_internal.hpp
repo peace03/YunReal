@@ -108,6 +108,8 @@ struct JsBridgeState {
     std::vector<ScriptAudioRequest> audio_requests;
     std::vector<ScriptHudCommand> hud_commands;
     std::optional<bool> mouse_lock_request;
+    /// Host scene query provider for ctx.raycast / ctx.overlapSphere (non-owning, may be null).
+    const IScriptSceneQuery* scene_query = nullptr;
 };
 
 class ScopedJsValue {
@@ -169,6 +171,15 @@ private:
 [[nodiscard]] Result<void> install_quickjs_bindings(JSContext* ctx, JsBridgeState* state);
 /// Registers the ECR-03 component/audio/HUD/mouse-lock ctx methods (quickjs_bindings_components.cpp).
 [[nodiscard]] Result<void> install_component_bindings(JSContext* ctx);
+/// Registers the ECR-U04/U05 character/query/highlight ctx methods (quickjs_bindings_physics.cpp).
+[[nodiscard]] Result<void> install_physics_bindings(JSContext* ctx);
+/// Resolves argv[0] to the script's own live entity. Returns JS_EXCEPTION after throwing.
+[[nodiscard]] JSValue resolve_own_entity(JSContext* ctx, int argc, JSValueConst* argv, flecs::entity& out);
+/// Narrows a JS number to a finite f32; a finite double such as 1e308 still overflows to Inf.
+[[nodiscard]] bool to_finite_f32(double d, f32& out);
+/// Scene id string of an entity ("parent::child" for children; World::lookup round-trips it),
+/// empty for unnamed or dead entities.
+[[nodiscard]] std::string scene_entity_id(flecs::entity e);
 [[nodiscard]] bool extract_entity_id(JSContext* ctx, JSValueConst val, flecs::entity_t& out_id);
 [[nodiscard]] bool read_vec3_property(JSContext* ctx,
                                       JSValueConst obj,

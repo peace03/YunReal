@@ -38,6 +38,7 @@ cbuffer GbufferFrameConstants {
     float4x4 prev_view_proj;
     float2 jitter;
     float2 inv_resolution;
+    float4 camera_pos;      // xyz: world-space camera position (rim highlight view vector)
 };
 
 [[vk::binding(1, 0)]]
@@ -48,6 +49,7 @@ cbuffer GbufferDrawConstants {
     uint4 instance_params;  // x: index of this draw's first entry in g_instances
     float4 detail_params;   // xy: detail UV tiling, z: detail strength (0 = off), w: translucency
     float4 triplanar_params; // x: |N.y| slope threshold, y: triplanar strength (0 = off), z: double sided, w: ignore winding
+    float4 highlight;        // rgb: rim highlight color, w: intensity (0 = off)
 };
 
 struct InstanceData {
@@ -193,6 +195,14 @@ GbufferFragmentOutput shade_gbuffer(GbufferVertexOutput input, bool is_front) {
         emissive *= g_emissive_tex.Sample(g_material_sampler, input.uv0).rgb;
     }
     emissive = max(emissive, float3(0.0f, 0.0f, 0.0f));
+    if (highlight.w > 0.0f) {
+        // Rim highlight (ctx.setHighlight): fresnel-like edge glow plus a faint fill so flat faces
+        // seen head-on still read as selected. Lives in the pre-TAA HDR emissive, so it reuses
+        // the object's motion vectors and stays stable under jitter.
+        float3 V = normalize(camera_pos.xyz - input.world_pos);
+        float rim = pow(1.0f - saturate(dot(N, V)), 3.0f) + 0.15f;
+        emissive += highlight.rgb * (highlight.w * rim);
+    }
     // Legacy scalar kept in roughness_metallic.r for consumers without the emissive MRT.
     float emissive_strength = saturate(max(emissive.r, max(emissive.g, emissive.b)));
 

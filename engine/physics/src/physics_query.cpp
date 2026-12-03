@@ -1,0 +1,112 @@
+// ECR-U05 scene queries: closest-hit raycast and overlap_sphere with Collider.layer masks,
+// sensor exclusion and one ignored owner (the calling entity).
+#include "physics_impl.hpp"
+
+#ifdef _MSC_VER
+#pragma warning(push, 0)
+#endif
+#include <Jolt/Physics/Collision/CollideShape.h>
+#include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
+
+#include <algorithm>
+
+namespace yr::physics {
+
+namespace {
+
+class QueryBodyFilter final : public JPH::BodyFilter {
+public:
+    QueryBodyFilter(const std::unordered_map<u32, u32>& id_to_slot, const std::vector<BodySlot>& bodies,
+                    const QueryFilter& f)
+        : id_to_slot_(id_to_slot), bodies_(bodies), f_(f) {}
+
+    bool ShouldCollideLocked(const JPH::Body& body) const override {
+        if (body.IsSensor() && !f_.include_triggers) {
+            return false;
+        }
+        if (f_.ignore_user_data != 0 && body.GetUserData() == f_.ignore_user_data) {
+            return false;
+        }
+        const auto it = id_to_slot_.find(body.GetID().GetIndexAndSequenceNumber());
+        return it != id_to_slot_.end() && (bodies_[it->second].layer & f_.layer_mask) != 0u;
+    }
+
+private:
+    const std::unordered_map<u32, u32>& id_to_slot_;
+    const std::vector<BodySlot>& bodies_;
+    QueryFilter f_;
+};
+
+} // namespace
+
+std::optional<RayHit> PhysicsWorld::raycast(const Vec3& origin, const Vec3& direction, f32 max_distance,
+                                            const QueryFilter& filter) const {
+    const Impl& m = *impl_;
+    const f32 len = glm::length(direction);
+    if (!m.initialized || !std::isfinite(max_distance) || !(max_distance > 0.0f) || !finite_v(origin) ||
+        !std::isfinite(len) || !(len > 0.0f)) {
+        return std::nullopt;
+    }
+    const Vec3 dir = direction / len;
+    const JPH::RRayCast ray(to_jph(origin), to_jph(dir * max_distance));
+    JPH::RayCastResult hit;
+    const QueryBodyFilter body_filter(m.id_to_slot, m.bodies, filter);
+    if (!m.system->GetNarrowPhaseQuery().CastRay(ray, hit, {}, {}, body_filter)) {
+        return std::nullopt;
+    }
+    const auto it = m.id_to_slot.find(hit.mBodyID.GetIndexAndSequenceNumber());
+    if (it == m.id_to_slot.end()) {
+        return std::nullopt;
+    }
+    const BodySlot& slot = m.bodies[it->second];
+    const JPH::Vec3 point = ray.GetPointOnRay(hit.mFraction);
+    RayHit out;
+    out.body = BodyHandle{it->second, slot.generation};
+    out.user_data = slot.user_data;
+    out.point = to_glm(point);
+    out.distance = hit.mFraction * max_distance;
+    const JPH::BodyLockRead lock(m.system->GetBodyLockInterface(), hit.mBodyID);
+    if (lock.Succeeded()) {
+        out.normal = to_glm(lock.GetBody().GetWorldSpaceSurfaceNormal(hit.mSubShapeID2, point));
+    }
+    return out;
+}
+
+std::vector<OverlapHit> PhysicsWorld::overlap_sphere(const Vec3& center, f32 radius,
+                                                     const QueryFilter& filter) const {
+    const Impl& m = *impl_;
+    std::vector<OverlapHit> out;
+    if (!m.initialized || !finite_v(center) || !std::isfinite(radius) || !(radius > 0.0f)) {
+        return out;
+    }
+    JPH::SphereShape sphere(radius);
+    sphere.SetEmbedded();
+    const JPH::CollideShapeSettings settings;
+    JPH::AllHitCollisionCollector<JPH::CollideShapeCollector> collector;
+    const QueryBodyFilter body_filter(m.id_to_slot, m.bodies, filter);
+    m.system->GetNarrowPhaseQuery().CollideShape(&sphere, JPH::Vec3::sReplicate(1.0f),
+                                                 JPH::RMat44::sTranslation(to_jph(center)), settings,
+                                                 JPH::RVec3::sZero(), collector, {}, {}, body_filter);
+    // Compound parts report one hit each: keep one entry per body, in a deterministic order.
+    std::vector<u32> slots;
+    for (const JPH::CollideShapeResult& r : collector.mHits) {
+        const auto it = m.id_to_slot.find(r.mBodyID2.GetIndexAndSequenceNumber());
+        if (it != m.id_to_slot.end()) {
+            slots.push_back(it->second);
+        }
+    }
+    std::ranges::sort(slots);
+    slots.erase(std::unique(slots.begin(), slots.end()), slots.end());
+    for (const u32 index : slots) {
+        out.push_back({BodyHandle{index, m.bodies[index].generation}, m.bodies[index].user_data});
+    }
+    std::ranges::sort(out, [](const OverlapHit& a, const OverlapHit& b) {
+        return a.user_data != b.user_data ? a.user_data < b.user_data : a.body.index < b.body.index;
+    });
+    return out;
+}
+
+} // namespace yr::physics

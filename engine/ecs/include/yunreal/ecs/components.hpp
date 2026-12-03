@@ -93,14 +93,55 @@ struct RigidBody {
     bool allow_sleeping = true;
 };
 
+/// "mesh" / "convex" build the shape from this entity's MeshRenderer.mesh (world matrix incl.
+/// parents and scale); without a RigidBody they are static. "mesh" cannot be dynamic.
 struct Collider {
-    std::string shape = "box"; // box | sphere | capsule
+    std::string shape = "box"; // box | sphere | capsule | mesh | convex
     std::array<f32, 3> half_extents{0.5f, 0.5f, 0.5f};
     f32 radius = 0.5f;
     f32 height = 1.0f;
     f32 friction = 0.5f;
     f32 restitution = 0.0f;
     bool is_trigger = false;
+    /// Query layer bit mask matched by ctx.raycast / ctx.overlapSphere layerMask.
+    u32 layer = 1u;
+};
+
+/// Jolt CharacterVirtual capsule driven by ctx.moveCharacter (ECR-U04). The entity's Transform
+/// position is the feet position + eye_height (a first-person camera entity can own it).
+/// Characters must be root entities (the Transform is treated as world space).
+struct CharacterController {
+    f32 radius = 0.3f;
+    f32 height = 1.8f;
+    f32 max_slope_deg = 35.0f;
+    f32 step_height = 0.2f;
+    f32 eye_height = 0.0f;
+    f32 gravity_factor = 1.0f;
+    f32 coyote_time = 0.1f;
+    f32 jump_buffer = 0.1f;
+    bool enabled = true;
+};
+
+// ---- Transient runtime components (never serialized into scenes) ----------------------
+
+/// Movement request for the next physics step; consumed (removed) by physics sync_to_ecs.
+struct CharacterInput {
+    std::array<f32, 3> velocity{0.0f, 0.0f, 0.0f}; // horizontal m/s, y ignored
+    f32 jump_speed = 0.0f;                          // > 0 requests a jump (initial up speed)
+};
+
+/// Character status written by physics sync_to_ecs after each step.
+struct CharacterState {
+    bool grounded = false;
+    bool on_steep_slope = false;
+    std::array<f32, 3> velocity{0.0f, 0.0f, 0.0f};
+    std::array<f32, 3> ground_normal{0.0f, 1.0f, 0.0f};
+};
+
+/// Render-only rim highlight (ctx.setHighlight); added to the G-Buffer emissive.
+struct Highlight {
+    std::array<f32, 3> color{1.0f, 0.8f, 0.2f};
+    f32 intensity = 1.0f;
 };
 
 struct AudioSource {

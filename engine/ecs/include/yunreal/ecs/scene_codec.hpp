@@ -37,6 +37,7 @@ struct SceneComponents {
     std::optional<AudioListener> audio_listener;
     std::optional<AnimationPlayer> animation_player;
     std::optional<ParticleEmitter> particle_emitter;
+    std::optional<CharacterController> character_controller;
 };
 
 struct SceneEntityDesc {
@@ -99,7 +100,8 @@ struct glz::meta<yr::ecs::SceneComponents> {
         "AudioSource", &T::audio_source,
         "AudioListener", &T::audio_listener,
         "AnimationPlayer", &T::animation_player,
-        "ParticleEmitter", &T::particle_emitter);
+        "ParticleEmitter", &T::particle_emitter,
+        "CharacterController", &T::character_controller);
 };
 
 template <>

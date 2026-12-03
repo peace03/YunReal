@@ -134,6 +134,10 @@ public:
         return std::exchange(bridge_.mouse_lock_request, std::nullopt);
     }
 
+    void set_scene_query(const IScriptSceneQuery* query) override {
+        bridge_.scene_query = query;
+    }
+
     Result<void> set_random_seed(u64 seed) override {
         // sfc32 seeded from the two 32-bit halves; warm-up rounds decorrelate small seeds.
         const std::string src = std::format(

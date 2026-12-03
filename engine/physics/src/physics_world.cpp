@@ -108,6 +108,22 @@ Result<BodyHandle> PhysicsWorld::create_body(const BodyDesc& desc) {
         // Collider::height is the cylinder segment length between the two hemisphere centers.
         info = {ShapeInfo::Kind::Capsule, Vec3(0.0f), c.radius, 0.5f * c.height};
         shape = new JPH::CapsuleShape(0.5f * c.height, c.radius);
+    } else if (c.shape == "mesh" || c.shape == "convex") {
+        if (c.shape == "mesh" && motion == JPH::EMotionType::Dynamic) {
+            return make_error(ErrorCode::InvalidArgument, "Mesh colliders cannot be dynamic (use convex).");
+        }
+        if (desc.mesh_key.empty()) {
+            return make_error(ErrorCode::InvalidArgument, "Mesh/convex collider needs a MeshRenderer.mesh.");
+        }
+        if (!finite_v(desc.scale) || std::abs(desc.scale.x * desc.scale.y * desc.scale.z) < 1e-12f) {
+            return make_error(ErrorCode::InvalidArgument, "Mesh collider scale must be finite and non-zero.");
+        }
+        auto built = m.build_model_shape(desc.mesh_key, c.shape == "convex", desc.scale);
+        if (!built) {
+            return std::unexpected(built.error());
+        }
+        info = {ShapeInfo::Kind::Mesh, Vec3(0.0f), 0.0f, 0.0f};
+        shape = *built;
     } else {
         return make_error(ErrorCode::InvalidArgument, "Unknown collider shape.", c.shape);
     }
@@ -126,6 +142,10 @@ Result<BodyHandle> PhysicsWorld::create_body(const BodyDesc& desc) {
     if (motion == JPH::EMotionType::Dynamic) {
         settings.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
         settings.mMassPropertiesOverride.mMass = desc.body.mass;
+    } else if (motion == JPH::EMotionType::Kinematic && info.kind == ShapeInfo::Kind::Mesh) {
+        // Triangle meshes have no volume: give kinematic mesh bodies explicit unit mass/inertia.
+        settings.mOverrideMassProperties = JPH::EOverrideMassProperties::MassAndInertiaProvided;
+        settings.mMassPropertiesOverride.SetMassAndInertiaOfSolidBox(JPH::Vec3::sReplicate(1.0f), 1.0f);
     }
 
     JPH::BodyInterface& bi = m.system->GetBodyInterface();
@@ -149,6 +169,7 @@ Result<BodyHandle> PhysicsWorld::create_body(const BodyDesc& desc) {
     slot.alive = true;
     slot.user_data = desc.user_data;
     slot.shape = info;
+    slot.layer = desc.collider.layer;
     m.id_to_slot[id.GetIndexAndSequenceNumber()] = index;
     return BodyHandle{index, slot.generation};
 }
@@ -200,6 +221,47 @@ Result<void> PhysicsWorld::set_body_transform(BodyHandle handle, const Vec3& pos
     return {};
 }
 
+Result<void> PhysicsWorld::set_kinematic_target(BodyHandle handle, const Vec3& position,
+                                                const Quat& rotation) {
+    Impl& m = *impl_;
+    BodySlot* slot = m.find(handle);
+    if (slot == nullptr) {
+        return make_error(ErrorCode::NotFound, "Invalid body handle.");
+    }
+    if (!finite_v(position) || !valid_quat(rotation)) {
+        return make_error(ErrorCode::InvalidArgument, "Kinematic target must be finite (non-zero quaternion).");
+    }
+    if (m.system->GetBodyInterface().GetMotionType(slot->id) != JPH::EMotionType::Kinematic) {
+        return make_error(ErrorCode::InvalidArgument, "set_kinematic_target needs a kinematic body.");
+    }
+    slot->has_target = true;
+    slot->target_position = position;
+    slot->target_rotation = rotation;
+    return {};
+}
+
+void PhysicsWorld::Impl::apply_kinematic_targets(f32 dt) {
+    JPH::BodyInterface& bi = system->GetBodyInterface();
+    for (BodySlot& s : bodies) {
+        if (!s.alive) {
+            continue;
+        }
+        if (s.has_target) {
+            bi.MoveKinematic(s.id, to_jph(s.target_position), to_jph(s.target_rotation), dt);
+            s.has_target = false;
+            s.moved_last_step = true;
+        } else if (s.moved_last_step) {
+            // No new target: stop instead of drifting with the last MoveKinematic velocity.
+            bi.SetLinearAndAngularVelocity(s.id, JPH::Vec3::sZero(), JPH::Vec3::sZero());
+            s.moved_last_step = false;
+        }
+    }
+}
+
+void PhysicsWorld::set_mesh_provider(MeshProvider provider) {
+    impl_->mesh_provider = std::move(provider);
+}
+
 Result<void> PhysicsWorld::step(f32 dt) {
     Impl& m = *impl_;
     if (!m.initialized) {
@@ -216,6 +278,21 @@ Result<void> PhysicsWorld::step(f32 dt) {
         return make_error(ErrorCode::InvalidArgument, "step dt exceeds the maximum of 16 substeps.");
     }
     const int steps = std::max(1, static_cast<int>(raw_steps));
+    // Kinematic bodies first (their velocity is the characters' ground velocity), then ECS
+    // characters, then the rigid-body world (Jolt CharacterVirtual sample order).
+    m.apply_kinematic_targets(dt);
+    const f32 sub_dt = dt / static_cast<f32>(steps);
+    for (int i = 0; i < steps; ++i) {
+        for (CharSlot& c : m.characters) {
+            if (c.alive && c.entity != 0 && c.controller.enabled) {
+                m.update_character(c, c.pending_velocity, sub_dt, i == 0 ? c.pending_jump : 0.0f);
+            }
+        }
+    }
+    for (CharSlot& c : m.characters) {
+        c.pending_velocity = Vec3(0.0f);
+        c.pending_jump = 0.0f;
+    }
     const JPH::EPhysicsUpdateError err = m.system->Update(dt, steps, m.temp.get(), m.jobs.get());
     if (err != JPH::EPhysicsUpdateError::None) {
         return make_error(ErrorCode::Unknown, "Jolt update reported an error.",
@@ -251,39 +328,18 @@ u64 PhysicsWorld::state_hash() const {
             mix(v);
         }
     }
+    for (const CharSlot& c : m.characters) { // slot order
+        if (!c.alive) {
+            continue;
+        }
+        const JPH::Vec3 p(c.character->GetPosition());
+        const JPH::Vec3 v = c.character->GetLinearVelocity();
+        for (f32 x : {p.GetX(), p.GetY(), p.GetZ(), v.GetX(), v.GetY(), v.GetZ(),
+                      static_cast<f32>(c.character->GetGroundState()), c.air_time}) {
+            mix(x);
+        }
+    }
     return h;
-}
-
-std::optional<RayHit> PhysicsWorld::raycast(const Vec3& origin, const Vec3& direction,
-                                            f32 max_distance) const {
-    const Impl& m = *impl_;
-    const f32 len = glm::length(direction);
-    if (!m.initialized || !std::isfinite(max_distance) || !(max_distance > 0.0f) || !finite_v(origin) ||
-        !std::isfinite(len) || !(len > 0.0f)) {
-        return std::nullopt;
-    }
-    const Vec3 dir = direction / len;
-    const JPH::RRayCast ray(to_jph(origin), to_jph(dir * max_distance));
-    JPH::RayCastResult hit;
-    if (!m.system->GetNarrowPhaseQuery().CastRay(ray, hit)) {
-        return std::nullopt;
-    }
-    const auto it = m.id_to_slot.find(hit.mBodyID.GetIndexAndSequenceNumber());
-    if (it == m.id_to_slot.end()) {
-        return std::nullopt;
-    }
-    const BodySlot& slot = m.bodies[it->second];
-    const JPH::Vec3 point = ray.GetPointOnRay(hit.mFraction);
-    RayHit out;
-    out.body = BodyHandle{it->second, slot.generation};
-    out.user_data = slot.user_data;
-    out.point = to_glm(point);
-    out.distance = hit.mFraction * max_distance;
-    const JPH::BodyLockRead lock(m.system->GetBodyLockInterface(), hit.mBodyID);
-    if (lock.Succeeded()) {
-        out.normal = to_glm(lock.GetBody().GetWorldSpaceSurfaceNormal(hit.mSubShapeID2, point));
-    }
-    return out;
 }
 
 } // namespace yr::physics

@@ -315,7 +315,10 @@ Result<void> install_quickjs_bindings(JSContext* ctx, JsBridgeState* state) {
         return make_error(ErrorCode::CompilationError,
                           "Failed to initialize QuickJS context bootstrap", diag.message);
     }
-    return install_component_bindings(ctx);
+    if (auto r = install_component_bindings(ctx); !r) {
+        return r;
+    }
+    return install_physics_bindings(ctx);
 }
 
 ScriptDiagnostic extract_js_exception(JSContext* ctx, std::string_view fallback_file) {

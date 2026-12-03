@@ -57,6 +57,9 @@ void apply_components(flecs::entity e, const SceneComponents& sc) {
     if (sc.particle_emitter.has_value()) {
         e.set<ParticleEmitter>(*sc.particle_emitter);
     }
+    if (sc.character_controller.has_value()) {
+        e.set<CharacterController>(*sc.character_controller);
+    }
 }
 
 SceneComponents extract_entity_components(flecs::entity e,
@@ -121,6 +124,10 @@ SceneComponents extract_entity_components(flecs::entity e,
     }
     if (has_comp.template operator()<ParticleEmitter>()) {
         sc.particle_emitter = e.get<ParticleEmitter>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<CharacterController>()) {
+        sc.character_controller = e.get<CharacterController>();
         out_has_comps = true;
     }
     return sc;
@@ -731,6 +738,7 @@ Result<std::string> inspect_world_json(const World& world, std::string_view quer
         bool has_audio_listener = e.has<AudioListener>();
         bool has_animation_player = e.has<AnimationPlayer>();
         bool has_particle_emitter = e.has<ParticleEmitter>();
+        bool has_character_controller = e.has<CharacterController>();
         bool has_name = e.has<Name>();
 
         if (!lower_filter.empty()) {
@@ -787,6 +795,9 @@ Result<std::string> inspect_world_json(const World& world, std::string_view quer
                 matches = true;
             }
             if (!matches && has_particle_emitter && std::string_view("particleemitter").find(lower_filter) != std::string_view::npos) {
+                matches = true;
+            }
+            if (!matches && has_character_controller && std::string_view("charactercontroller").find(lower_filter) != std::string_view::npos) {
                 matches = true;
             }
 

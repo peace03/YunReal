@@ -81,6 +81,11 @@ struct EngineRuntime::Impl {
 #ifdef YR_RUNTIME_HAS_SCRIPT
     std::unique_ptr<script::IScriptEngine> script_engine;
 #endif
+#if defined(YR_RUNTIME_HAS_PHASE3) && defined(YR_RUNTIME_HAS_SCRIPT)
+    /// ctx.raycast / ctx.overlapSphere provider over physics_world (runtime_physics.cpp).
+    std::unique_ptr<script::IScriptSceneQuery> scene_query;
+    [[nodiscard]] std::unique_ptr<script::IScriptSceneQuery> make_scene_query() const;
+#endif
 
 #ifdef YR_RUNTIME_HAS_PHASE3
     physics::PhysicsWorld physics_world;
@@ -138,6 +143,8 @@ struct EngineRuntime::Impl {
     /// old entities, so scripts must be re-attached or gameplay stops.
     [[nodiscard]] Result<void> resync_after_scene_rebuild();
     [[nodiscard]] Result<void> apply_random_seed(u64 seed);
+    /// Feeds "mesh"/"convex" colliders with CPU geometry of MeshRenderer keys (runtime_physics.cpp).
+    void install_physics_mesh_provider();
     /// Swaps the live world to the scene produced by `load_into` and re-initializes physics,
     /// audio and scripts for it.
     [[nodiscard]] Result<ecs::SceneDocument> activate_scene(

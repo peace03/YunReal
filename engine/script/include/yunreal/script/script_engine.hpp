@@ -75,6 +75,35 @@ struct ScriptHudCommand {
     bool clear_all = false;
 };
 
+/// Result of IScriptSceneQuery::raycast (entity_id = 0 when nothing was hit).
+struct ScriptRayHit {
+    bool hit = false;
+    u64 entity_id = 0;
+    std::array<f32, 3> point{0.0f, 0.0f, 0.0f};
+    std::array<f32, 3> normal{0.0f, 1.0f, 0.0f};
+    f32 distance = 0.0f;
+};
+
+/// Synchronous scene queries behind ctx.raycast / ctx.overlapSphere, implemented by the host
+/// (yr_runtime adapts physics::PhysicsWorld) so yr_script does not link the physics layer.
+/// Results reflect the last physics sync. Triggers are excluded; `ignore_entity` (the calling
+/// script's entity, 0 = none) is never returned.
+class IScriptSceneQuery {
+public:
+    virtual ~IScriptSceneQuery() = default;
+
+    [[nodiscard]] virtual ScriptRayHit raycast(const std::array<f32, 3>& origin,
+                                               const std::array<f32, 3>& direction,
+                                               f32 max_distance,
+                                               u32 layer_mask,
+                                               u64 ignore_entity) const = 0;
+    /// Entity ids overlapping the sphere, unique and sorted ascending.
+    [[nodiscard]] virtual std::vector<u64> overlap_sphere(const std::array<f32, 3>& center,
+                                                          f32 radius,
+                                                          u32 layer_mask,
+                                                          u64 ignore_entity) const = 0;
+};
+
 class IScriptEngine {
 public:
     virtual ~IScriptEngine() = default;
@@ -124,6 +153,10 @@ public:
 
     /// Latest ctx.setMouseLocked() request since the last call (nullopt = no change).
     [[nodiscard]] virtual std::optional<bool> take_mouse_lock_request() { return std::nullopt; }
+
+    /// Non-owning query provider for ctx.raycast / ctx.overlapSphere (nullptr = none: raycast
+    /// misses, overlapSphere returns []). Must outlive the engine or be cleared first.
+    virtual void set_scene_query(const IScriptSceneQuery* query) { (void)query; }
 };
 
 /// Creates the QuickJS-NG TypeScript scripting runtime instance.
