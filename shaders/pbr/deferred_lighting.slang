@@ -1,6 +1,7 @@
 #include "../common/pbr.slang"
 #include "../common/depth.slang"
 #include "thin_translucency.slang"
+#include "../common/water_common.slang"
 
 struct FullscreenOutput {
     float4 position : SV_Position;
@@ -68,6 +69,22 @@ StructuredBuffer<PointLightGpu> g_point_lights;
 
 [[vk::binding(15, 0)]]
 Texture2D<float4> g_emissive_tex;
+
+// ECR-G06 underwater sun caustics (WaterFxConstantsGpu). caustics.y == 0: no water, untouched output.
+[[vk::binding(16, 0)]]
+cbuffer WaterFxConstants {
+    float4 fx_caustics;   // x: sea level, y: intensity, z: cells per meter, w: max depth (m)
+    float4 fx_absorption; // rgb: sigma (1/m), w: wave clock (s)
+    float4 fx_wind;       // xy: unit wind direction XZ, z: 1 = FFT slope_div texture
+    float4 fx_fft;        // xyz: FFT cascade lengths (m)
+    float4 fx_waves[16];  // Gerstner: (dir.xz, k, A), (omega, phase, Q, 0)
+};
+
+[[vk::binding(17, 0)]]
+Texture2DArray<float4> g_fft_slope_div; // per cascade: x = height Laplacian
+
+[[vk::binding(18, 0)]]
+SamplerState g_linear_repeat_sampler;
 
 [[vk::binding(12, 0)]]
 SamplerState g_linear_clamp_sampler;
@@ -257,6 +274,31 @@ float evaluate_contact_shadow(float3 world_pos, float3 N, float3 L_sun, float vi
     return 1.0f;
 }
 
+// Sun light focused by the waves onto an underwater surface at `world_pos` (scales the direct sun
+// term). The sun ray is traced back up to the sea surface; zero above water or past max depth.
+float3 underwater_caustics(float3 world_pos, float3 L_sun) {
+    float depth = fx_caustics.x - world_pos.y;
+    if (fx_caustics.y <= 0.0f || depth <= 0.0f || depth >= fx_caustics.w) {
+        return float3(0.0f, 0.0f, 0.0f);
+    }
+    float t = fx_absorption.w;
+    float2 xz = world_pos.xz + L_sun.xz / max(L_sun.y, 0.05f) * depth;
+    float lap = 0.0f;
+    if (fx_wind.z > 0.5f) {
+        [unroll]
+        for (uint c = 0; c < 3; ++c) {
+            float tile = c == 0u ? fx_fft.x : (c == 1u ? fx_fft.y : fx_fft.z);
+            lap += g_fft_slope_div.SampleLevel(g_linear_repeat_sampler, float3(xz / tile, float(c)), 0.0f).x;
+        }
+    } else {
+        lap = gerstner_sample(fx_waves, xz, t, 0.0f).slope_div;
+    }
+    float caustic = caustic_pattern(xz, t, fx_wind.xy, fx_caustics.z) * caustic_focus(lap, depth);
+    // Fade in below the waterline (no seam at the shore) and out toward the max depth.
+    float fade = saturate(depth * 4.0f) * saturate((fx_caustics.w - depth) / (0.3f * fx_caustics.w));
+    return exp(-fx_absorption.rgb * depth) * (caustic * fade * fx_caustics.y);
+}
+
 [shader("vertex")]
 FullscreenOutput vs_main(uint vertex_id : SV_VulkanVertexID) {
     FullscreenOutput output;
@@ -322,6 +364,12 @@ float4 fs_main(FullscreenOutput input) : SV_Target0 {
     }
     float3 Lo = evaluate_pbr_direct_ms(
         N, V, L_sun, sun_radiance_shadows.rgb, albedo, metallic, roughness, energy_comp) * shadow;
+    float sun_ndotl = dot(N, L_sun);
+    if (fx_caustics.y > 0.0f && sun_ndotl > 0.0f && shadow > 0.0f && world_pos.y < fx_caustics.x) {
+        // Diffuse sun light concentrated by the waves; shadowed and absorbed (red first) like the sun.
+        Lo += underwater_caustics(world_pos, L_sun) * sun_radiance_shadows.rgb *
+              (shadow * sun_ndotl * (1.0f - metallic) / PI) * albedo;
+    }
     float translucency = saturate(1.0f - rm_sample.a);
     if (translucency > 0.0f) {
         // Back-lit side: shadow the transmitted light from the sun-facing side of the sheet.

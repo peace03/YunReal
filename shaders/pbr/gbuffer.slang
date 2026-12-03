@@ -1,3 +1,5 @@
+#include "../common/water_common.slang"
+
 struct GbufferVertexInput {
     float3 position : POSITION;
     float3 normal : NORMAL;
@@ -39,6 +41,8 @@ cbuffer GbufferFrameConstants {
     float2 jitter;
     float2 inv_resolution;
     float4 camera_pos;      // xyz: world-space camera position (rim highlight view vector)
+    float4 wet0;            // ECR-G06 shore wetness: sea level, wet band, run-up, darken (0 = no water)
+    float4 wet1;            // xy: shore wave vector, z: omega * t, w: roughness drop
 };
 
 [[vk::binding(1, 0)]]
@@ -210,6 +214,9 @@ GbufferFragmentOutput shade_gbuffer(GbufferVertexOutput input, bool is_front) {
     float2 prev_ndc = input.prev_clip.xy / max(abs(input.prev_clip.w), 1e-6f);
     float2 cur_uv = float2(cur_ndc.x * 0.5f + 0.5f, 0.5f - cur_ndc.y * 0.5f) - jitter * inv_resolution;
     float2 prev_uv = float2(prev_ndc.x * 0.5f + 0.5f, 0.5f - prev_ndc.y * 0.5f);
+
+    // ECR-G06: meshes on the shoreline get wet like the terrain (no-op without water).
+    apply_shore_wetness(input.world_pos, N, base_color, roughness, wet0, wet1);
 
     output.albedo = float4(base_color, 1.0f);
     output.normal = float4(N, 1.0f);
