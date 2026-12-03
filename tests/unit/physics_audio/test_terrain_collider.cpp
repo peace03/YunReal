@@ -6,6 +6,7 @@
 
 #include <cmath>
 #include <memory>
+#include <utility>
 
 using namespace yr;
 using namespace yr::physics;
@@ -50,7 +51,7 @@ flecs::entity add_terrain(ecs::World& world, const char* name, Vec3 pos, u32 w, 
 
 TEST_CASE("Terrain heightfield raycasts match the source heights and miss the padding",
           "[physics][terrain]") {
-    // Non-square 100 x 60 samples: Jolt pads to 128 x 128 with no-collision samples.
+    // Non-square 100 x 60 samples: padded to 100 x 100 (block multiple) with no-collision samples.
     const auto src = make_source(100, 60, 1.0f, [](f32 x, f32 z) {
         return 5.0f + 3.0f * std::sin(x * 0.13f) * std::cos(z * 0.21f) + 0.02f * x;
     });
@@ -82,7 +83,7 @@ TEST_CASE("Terrain heightfield raycasts match the source heights and miss the pa
     INFO("max raycast height error " << max_err);
     CHECK(max_err < 0.05f);
 
-    // Padding outside the 100 x 60 samples (but inside the 128 x 128 grid) is no-collision.
+    // Padding outside the 100 x 60 samples (inside the 100 x 100 grid) and beyond it is no-collision.
     CHECK_FALSE(w.raycast(origin + Vec3(50.0f, 200.0f, 70.0f), Vec3(0, -1, 0), 400.0f).has_value());
     CHECK_FALSE(w.raycast(origin + Vec3(110.0f, 200.0f, 30.0f), Vec3(0, -1, 0), 400.0f).has_value());
     // The layer mask filters terrain hits like any collider.
@@ -112,6 +113,37 @@ TEST_CASE("Terrain heightfield raycasts match the source heights and miss the pa
     e.destruct();
     REQUIRE(w.sync_from_ecs(world).has_value());
     CHECK_FALSE(w.raycast(origin + Vec3(40.0f, 200.0f, 20.0f), Vec3(0, -1, 0), 400.0f).has_value());
+}
+
+TEST_CASE("Terrain heightfields pad to a block multiple, not a power of two", "[physics][terrain]") {
+    // 13 x 9 -> 16 x 16 grid; 21 x 10 -> 24 x 24 (a power of two would be 32 x 32).
+    for (const auto [w_samples, d_samples] : {std::pair{13u, 9u}, std::pair{21u, 10u}}) {
+        INFO(w_samples << " x " << d_samples);
+        const auto src = make_source(w_samples, d_samples, 1.0f, [](f32 x, f32 z) { return 1.0f + 0.3f * x - 0.2f * z; });
+        PhysicsWorld w;
+        REQUIRE(w.initialize().has_value());
+        w.set_heightfield_provider([&](const ecs::Terrain&) -> std::shared_ptr<const HeightfieldSource> { return src; });
+        ecs::World world;
+        const flecs::entity e = add_terrain(world, "small", Vec3(0.0f), w_samples, d_samples);
+        auto synced = w.sync_from_ecs(world);
+        REQUIRE(synced.has_value());
+        REQUIRE(*synced == 1u);
+        const auto down = [&](f32 x, f32 z) { return w.raycast(Vec3(x, 50.0f, z), Vec3(0, -1, 0), 100.0f); };
+        const f32 max_x = static_cast<f32>(w_samples - 1u);
+        const f32 max_z = static_cast<f32>(d_samples - 1u);
+        // Inside, including the last cell row/column: exact plane heights.
+        for (const Vec2 p : {Vec2(0.3f, 0.4f), Vec2(max_x - 0.3f, max_z - 0.4f), Vec2(max_x * 0.5f, max_z * 0.5f)}) {
+            const auto hit = down(p.x, p.y);
+            REQUIRE(hit.has_value());
+            CHECK(hit->user_data == e.id());
+            CHECK(std::abs(hit->point.y - reference_height(*src, p.x, p.y)) < 0.05f);
+        }
+        // Padding cells (cNoCollisionValue) and beyond the grid never collide.
+        CHECK_FALSE(down(max_x + 0.5f, 1.0f).has_value());
+        CHECK_FALSE(down(1.0f, max_z + 0.5f).has_value());
+        CHECK_FALSE(down(max_x + 0.5f, max_z + 0.5f).has_value());
+        CHECK_FALSE(down(30.0f, 1.0f).has_value());
+    }
 }
 
 TEST_CASE("Terrain collider errors are reported once per input set", "[physics][terrain]") {

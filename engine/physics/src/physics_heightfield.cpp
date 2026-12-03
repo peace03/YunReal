@@ -12,7 +12,6 @@
 #pragma warning(pop)
 #endif
 
-#include <bit>
 #include <cstring>
 
 namespace yr::physics {
@@ -53,7 +52,10 @@ constexpr u32 kMaxSampleCount = 8192;
         !(src.spacing > 0.0f)) {
         return make_error(ErrorCode::InvalidArgument, "Invalid heightfield dimensions or spacing.");
     }
-    const u32 count = std::max(std::bit_ceil(std::max(src.width, src.depth)), 2u * kBlockSize);
+    // Jolt needs a square sample grid that is a multiple of mBlockSize with >= 2 blocks; a power
+    // of two is only faster. Rounding up to the block keeps 4097^2 at 4100^2 instead of 8192^2.
+    const u32 side = std::max(src.width, src.depth);
+    const u32 count = std::max((side + kBlockSize - 1u) / kBlockSize * kBlockSize, 2u * kBlockSize);
     if (count > kMaxSampleCount) {
         return make_error(ErrorCode::InvalidArgument, "Heightfield exceeds the maximum sample count.",
                           std::to_string(count));
