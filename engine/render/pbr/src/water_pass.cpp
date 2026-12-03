@@ -102,10 +102,11 @@ Result<void> PbrPipeline::Impl::init_water(rhi::IRhiDevice& device, asset::IShad
     for (u32 s = 0; s < 2; ++s) {
         if (auto r = device.upload_texture_slice(w.fallback_fft, zero, 0, s); !r) return r;
     }
-    return {};
+    return init_water_fft(device, compiler, shader_dir);
 }
 
 void PbrPipeline::Impl::destroy_water(rhi::IRhiDevice& device) {
+    destroy_water_fft(device);
     auto& w = water;
     if (w.pso.is_valid()) device.destroy_pipeline(w.pso);
     for (rhi::ShaderHandle* s : {&w.vs, &w.fs}) {
@@ -160,6 +161,13 @@ Result<void> PbrPipeline::Impl::render_water(rhi::IRhiDevice& device, rhi::IRhiC
                            .quads = {p.quads_x, p.quads_z, 0u, 0u}});
     }
 
+    // FFT waves: compute passes before the snapshots; textures bound at the fixed slots 8/9.
+    const bool fft = w.wave_mode == WaterWaveMode::Fft;
+    if (fft) {
+        if (auto r = update_water_fft(device, cmd_list); !r) return r;
+    }
+    const auto fft_lengths = water::fft_cascade_lengths(w);
+
     const UVec2 depth_extent = device.texture_extent(depth);
     if (auto r = snapshot_texture(device, cmd_list, scene_color_copy, hdr_lit, width, height, rhi::Format::RGBA16_FLOAT,
                                   "pbr_scene_color_copy");
@@ -212,6 +220,7 @@ Result<void> PbrPipeline::Impl::render_water(rhi::IRhiDevice& device, rhi::IRhiC
         .shore = {wet[1][0], wet[1][1], wet[1][2], static_cast<f32>(levels - 1u)},
         .reflection = {ssr ? 1.0f : 0.0f, finite_max(w.reflection_strength, 0.0f, 1.0f),
                        static_cast<f32>(camera.frame_index % 1024u), kRefractionCapM},
+        .fft = {fft_lengths[0], fft_lengths[1], fft_lengths[2], fft ? 1.0f : 0.0f},
         .fft_params = {std::clamp(finite_max(w.choppiness, 0.0f, 0.0f), 0.0f, 2.0f), 0.0f, 0.0f, 0.0f},
     };
     for (u32 i = 0; i < water::kMaxWaves; ++i) {
@@ -243,8 +252,8 @@ Result<void> PbrPipeline::Impl::render_water(rhi::IRhiDevice& device, rhi::IRhiC
     cmd_list.set_texture(0, 5, has_ibl ? ibl.irradiance_cubemap : fallback_cube_tex);
     cmd_list.set_texture(0, 6, w.foam_tex.is_valid() ? w.foam_tex : fallback_white_tex);
     cmd_list.set_texture(0, 7, w.detail_normal_tex.is_valid() ? w.detail_normal_tex : fallback_normal_tex);
-    cmd_list.set_texture(0, 8, water.fallback_fft);
-    cmd_list.set_texture(0, 9, water.fallback_fft);
+    cmd_list.set_texture(0, 8, fft ? water.fft.disp : water.fallback_fft);
+    cmd_list.set_texture(0, 9, fft ? water.fft.slope : water.fallback_fft);
     cmd_list.set_sampler(0, 10, linear_repeat_sampler);
     cmd_list.set_sampler(0, 11, linear_clamp_sampler);
     cmd_list.set_sampler(0, 12, point_clamp_sampler);

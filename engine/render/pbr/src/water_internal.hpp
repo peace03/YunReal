@@ -34,8 +34,28 @@ inline constexpr u32 kWaterFlagIbl = 1u;
 inline constexpr u32 kWaterFlagFoamTex = 2u;
 inline constexpr u32 kWaterFlagDetailNormal = 4u;
 
+/// cbuffer FftConstants (shaders/pbr/water_fft_*.slang).
+struct alignas(16) WaterFftConstantsGpu {
+    std::array<f32, 4> lengths_time{}; // xyz: cascade lengths (m), w: wrapped wave clock (s)
+    std::array<f32, 4> params{};       // x: wave speed scale, y: FFT axis (0 rows, 1 columns)
+};
+static_assert(sizeof(WaterFftConstantsGpu) == 32);
+
+/// FFT backend: h0 (uploaded), two in-place spectrum arrays and the resolved displacement/slope.
+struct WaterFftState {
+    std::array<rhi::ShaderHandle, 3> cs{}; ///< spectrum, butterfly, resolve
+    std::array<rhi::ComputePipelineHandle, 3> pso{};
+    rhi::TextureHandle h0{};
+    rhi::TextureHandle spec0{};
+    rhi::TextureHandle spec1{};
+    rhi::TextureHandle disp{};  ///< per cascade: Dx, Dy, Dz, Dxz
+    rhi::TextureHandle slope{}; ///< per cascade: dh/dx, dh/dz, Dxx, Dzz
+    u64 h0_key = 0;             ///< spectrum parameter hash h0 was built from (0 = none yet)
+};
+
 /// Ocean pipeline, depth snapshot and the FFT backend textures.
 struct WaterPassState {
+    WaterFftState fft{};
     rhi::ShaderHandle vs{};
     rhi::ShaderHandle fs{};
     rhi::PipelineHandle pso{};

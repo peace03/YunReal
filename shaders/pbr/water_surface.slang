@@ -52,8 +52,36 @@ static const uint kFlagDetailNormal = 4u;
 
 uint water_flags() { return asuint(screen.w); }
 
-// The only wave entry point: Gerstner today, FFT cascades when fft.w == 1 (same bindings/PSO).
+// FFT cascades: tiles repeating every fft.xyz meters; a cascade fades out once its waves (~L / 16)
+// get shorter than 4 x fade_cell, like the Gerstner fade.
+WaveSample fft_sample(float2 xz, float fade_cell) {
+    float4 disp = float4(0.0f, 0.0f, 0.0f, 0.0f);
+    float4 slope = float4(0.0f, 0.0f, 0.0f, 0.0f);
+    [unroll]
+    for (uint c = 0; c < 3; ++c) {
+        float tile = c == 0u ? fft.x : (c == 1u ? fft.y : fft.z);
+        float fade = fade_cell > 0.0f ? saturate(tile / (64.0f * fade_cell) - 1.0f) : 1.0f;
+        float3 uvw = float3(xz / tile, float(c));
+        disp += g_fft_disp.SampleLevel(g_linear_repeat, uvw, 0.0f) * fade;
+        slope += g_fft_slope.SampleLevel(g_linear_repeat, uvw, 0.0f) * fade;
+    }
+    float lambda = fft_params.x;
+    float jxx = 1.0f + lambda * slope.z;
+    float jzz = 1.0f + lambda * slope.w;
+    float jxz = lambda * disp.w;
+    WaveSample ws;
+    ws.displacement = float3(lambda * disp.x, disp.y, lambda * disp.z);
+    ws.normal = normalize(cross(float3(jxz, slope.y, jzz), float3(jxx, slope.x, jxz)));
+    ws.jacobian = jxx * jzz - jxz * jxz;
+    ws.slope_div = 0.0f; // ponytail: no FFT Laplacian yet; add a channel if FFT caustics need it
+    return ws;
+}
+
+// The only wave entry point: Gerstner, or the FFT cascades when fft.w == 1 (same bindings/PSO).
 WaveSample sample_waves(float2 xz, float t, float fade_cell) {
+    if (fft.w > 0.5f) {
+        return fft_sample(xz, fade_cell);
+    }
     return gerstner_sample(waves, xz, t, fade_cell);
 }
 

@@ -335,6 +335,16 @@ struct WaveSample {
 /// World XZ of the ocean clipmap's local (0, 0): snapped to the coarsest level's 2-cell grid and
 /// 128 coarse cells behind the camera, so every level snaps identically in world space.
 [[nodiscard]] Vec2 clipmap_frame_origin(Vec2 camera_xz, f32 base_cell, u32 levels) noexcept;
+
+/// FFT backend (wave_mode = Fft): kFftCascades periodic 256^2 tiles of decreasing length.
+inline constexpr u32 kFftSize = 256;
+inline constexpr u32 kFftCascades = 3;
+/// Tile length (m) of each cascade, longest first (4 dominant wavelengths, then / 7.3 each).
+[[nodiscard]] std::array<f32, kFftCascades> fft_cascade_lengths(const PbrWaterData& w) noexcept;
+/// Initial spectrum, RGBA32F per texel ((c * N + y) * N + x): xy = h0(k), zw = conj(h0(-k)), with
+/// k = 2 pi (x - N/2, y - N/2) / L_c. Directional JONSWAP shape peaking at wave_length_m, each
+/// cascade owning its own wavenumber band, normalized so the time-averaged Hs is wave_height_m.
+[[nodiscard]] std::vector<f32> build_fft_h0(const PbrWaterData& w);
 } // namespace water
 
 struct PbrPipelineDesc {

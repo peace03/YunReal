@@ -403,6 +403,12 @@ struct PbrPipeline::Impl {
     [[nodiscard]] Result<void> init_water(rhi::IRhiDevice& device, asset::IShaderCompiler& compiler,
                                           const std::filesystem::path& shader_dir);
     void destroy_water(rhi::IRhiDevice& device);
+    [[nodiscard]] Result<void> init_water_fft(rhi::IRhiDevice& device, asset::IShaderCompiler& compiler,
+                                              const std::filesystem::path& shader_dir);
+    void destroy_water_fft(rhi::IRhiDevice& device);
+    /// Records spectrum -> row/column FFT -> resolve for the current water data (h0 rebuilt when
+    /// the spectrum parameters change); afterwards water.fft.disp/slope hold this frame's waves.
+    [[nodiscard]] Result<void> update_water_fft(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list);
     [[nodiscard]] bool water_drawable() const noexcept;
     /// Ocean over hdr_lit: snapshots depth/hdr_lit, then writes the surface into both targets.
     [[nodiscard]] Result<void> render_water(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,
