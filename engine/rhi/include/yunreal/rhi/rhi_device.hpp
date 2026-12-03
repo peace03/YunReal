@@ -98,6 +98,18 @@ public:
     /// Reads back an RGBA8/RGBA16F texture to CPU memory for headless AOV capture.
     [[nodiscard]] virtual Result<std::vector<u8>> readback_texture(TextureHandle handle) = 0;
 
+    /// Non-blocking read of a cpu_readable buffer written by copy_buffer: copies min(out.size(),
+    /// buffer size) bytes and returns true once the submission holding its latest copy_buffer has
+    /// completed; returns false without waiting while that copy is in flight (or none was recorded).
+    /// Callers ring several staging buffers so a slot from frames ago is ready (no wait_idle).
+    [[nodiscard]] virtual Result<bool> read_buffer(BufferHandle /*handle*/, std::span<u8> /*out*/) {
+        return make_error(ErrorCode::UnsupportedFeature, "Buffer readback is not supported.");
+    }
+    /// Texture2DArray slice limit (Vulkan maxImageArrayLayers, guaranteed >= 256).
+    [[nodiscard]] virtual u32 max_texture_array_layers() const noexcept {
+        return 256;
+    }
+
     /// Pass timings of the most recent submission (waits for it if it was submit_async()).
     [[nodiscard]] virtual std::vector<GpuPassTiming> last_pass_timings() const = 0;
     [[nodiscard]] virtual u32 validation_error_count() const noexcept = 0;

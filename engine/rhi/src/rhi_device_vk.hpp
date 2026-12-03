@@ -44,6 +44,7 @@ struct InternalTexture {
 struct InternalBuffer {
     nvrhi::BufferHandle buffer;
     BufferDesc desc;
+    u64 last_copy_submission = 0; ///< submission of the latest copy_buffer into it (read_buffer)
 };
 
 struct InternalShader {
@@ -156,6 +157,10 @@ public:
     }
 
     [[nodiscard]] Result<std::vector<u8>> readback_texture(TextureHandle handle) override;
+    [[nodiscard]] Result<bool> read_buffer(BufferHandle handle, std::span<u8> out) override;
+    [[nodiscard]] u32 max_texture_array_layers() const noexcept override {
+        return max_texture_array_layers_;
+    }
 
     [[nodiscard]] std::vector<GpuPassTiming> last_pass_timings() const override;
     [[nodiscard]] u64 last_submission_id() const noexcept override {
@@ -276,6 +281,7 @@ private:
     RhiDeviceDesc desc_;
     DeviceCapabilities caps_{};
     u64 min_ubo_offset_alignment_ = 256;
+    u32 max_texture_array_layers_ = 256;
     bool multi_draw_indirect_supported_ = false;
     std::atomic<u32> validation_error_count_{0};
 
