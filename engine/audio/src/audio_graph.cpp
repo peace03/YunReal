@@ -52,6 +52,15 @@ f32 zone_weight(const ecs::ReverbZone& z, const Vec3& center, const Vec3& p) {
     return 1.0f - dist / z.blend_distance_m;
 }
 
+/// Zones with any non-finite parameter are ignored, so zone_mix can never latch onto NaN.
+bool zone_finite(const ecs::ReverbZone& z) {
+    for (const f32 v : {z.half_extents[0], z.half_extents[1], z.half_extents[2], z.radius, z.blend_distance_m,
+                        z.decay_time_s, z.early_delay_ms, z.early_gain, z.lowpass_hz, z.wet}) {
+        if (!std::isfinite(v)) return false;
+    }
+    return true;
+}
+
 bool apply_cutoff(ma_lpf_node& node, f32& current, f32 target, u32 channels, u32 rate) {
     if (current > 0.0f && std::abs(target / current - 1.0f) < 0.02f) {
         return false;
@@ -200,8 +209,9 @@ void AudioEngine::Impl::update_reverb(ecs::World& world, f32 dt) {
     };
     std::vector<Hit> hits;
     world.raw().each([&](const ecs::ReverbZone& z, const ecs::Transform& t) {
+        if (!zone_finite(z)) return;
         const f32 w = zone_weight(z, Vec3(t.position[0], t.position[1], t.position[2]), listener.position);
-        if (w > 0.0f) hits.push_back({z.priority, w, &z});
+        if (std::isfinite(w) && w > 0.0f) hits.push_back({z.priority, w, &z});
     });
     std::ranges::stable_sort(hits, [](const Hit& a, const Hit& b) { return a.priority > b.priority; });
 
@@ -247,6 +257,7 @@ void AudioEngine::Impl::update_reverb(ecs::World& world, f32 dt) {
         ma_delay_node_config dc = ma_delay_node_config_init(desc.channels, desc.sample_rate, (std::max)(frames, 1u), 0.0f);
         auto node = std::make_unique<ma_delay_node>();
         if (ma_delay_node_init(ma_engine_get_node_graph(&engine), &dc, nullptr, node.get()) == MA_SUCCESS) {
+            ma_node_set_output_bus_volume(node.get(), 0, zone_mix.early_gain); // gain set before it is audible
             ma_node_attach_output_bus(node.get(), 0, ma_engine_get_endpoint(&engine), 0);
             ma_node_attach_output_bus(&bus->splitter, 2, node.get(), 0);
             if (bus->delay) ma_delay_node_uninit(bus->delay.get(), nullptr);

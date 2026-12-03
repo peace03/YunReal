@@ -52,17 +52,19 @@ Result<void> EngineRuntime::Impl::update_audio(f32 dt) {
         audio_occlusion_installed = true;
     }
     audio_listener_entity = 0;
-    world.raw().each([&](flecs::entity e, const ecs::AudioListener& l) {
+    // Same pick as AudioEngine::sync_from_ecs: first active listener with a Transform.
+    world.raw().each([&](flecs::entity e, const ecs::AudioListener& l, const ecs::Transform&) {
         if (l.active && audio_listener_entity == 0) {
             audio_listener_entity = e.id();
         }
     });
-    auto r = audio_engine.update(world, dt);
-    if (!r && r.error().code == ErrorCode::NotFound) { // missing clip: warn once, keep simulating
-        log_warn("Audio clip skipped: " + describe(r.error()));
-        return {};
+    // Audio never stops the simulation/player: bad clips, decode failures and voice limits only
+    // warn (failed voices are parked by the engine, so each warns once).
+    // max_voices (OutOfMemory) retries every step, so it stays silent instead of spamming.
+    if (auto r = audio_engine.update(world, dt); !r && r.error().code != ErrorCode::OutOfMemory) {
+        log_warn("Audio update skipped: " + describe(r.error()));
     }
-    return r;
+    return {};
 }
 
 #endif

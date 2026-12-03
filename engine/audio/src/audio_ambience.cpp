@@ -77,20 +77,26 @@ Result<void> AudioEngine::Impl::update_ambience(ecs::World& world, f32 dt) {
                                         ? play_tone(std::strtof(layer.clip.c_str() + 5, nullptr), 1.0f, d)
                                         : play_file(resolve(layer.clip), d, MA_SOUND_FLAG_STREAM);
             if (!r) {
+                if (r.error().code == ErrorCode::OutOfMemory) {
+                    ++stats.oneshots_skipped; // max_voices: not an error, retry next update
+                    return;
+                }
                 if (!failure) failure = r.error();
-                st.failed = r.error().code != ErrorCode::OutOfMemory; // max_voices: retry later
+                st.failed = true;
                 return;
             }
             st.voice = *r;
             st.gain = target;
             v = find(st.voice);
-        } else if (layer.fade_seconds > 0.0f) {
+        } else if (std::isfinite(layer.fade_seconds) && layer.fade_seconds > 0.0f) {
             const f32 step = dt / layer.fade_seconds;
             st.gain += std::clamp(target - st.gain, -step, step);
         } else {
             st.gain = target;
         }
-        ma_sound_set_volume(&v->sound, (std::max)(layer.volume, 0.0f) * st.gain);
+        if (!std::isfinite(st.gain)) st.gain = 0.0f; // NaN parameter/range: silence, never NaN volume
+        const f32 volume = std::isfinite(layer.volume) ? (std::max)(layer.volume, 0.0f) : 0.0f;
+        ma_sound_set_volume(&v->sound, volume * std::clamp(st.gain, 0.0f, 1.0f));
     });
 
     // --- Random one-shots ---------------------------------------------------------------
@@ -104,8 +110,8 @@ Result<void> AudioEngine::Impl::update_ambience(ecs::World& world, f32 dt) {
         return v == nullptr || finished(*v);
     });
     w.each([&](flecs::entity e, const ecs::AmbientOneShot& shot) {
-        const f32 lo = (std::max)(shot.interval_min_s, 0.05f);
-        const f32 hi = (std::max)(shot.interval_max_s, lo);
+        const f32 lo = std::isfinite(shot.interval_min_s) ? (std::max)(shot.interval_min_s, 0.05f) : 0.05f;
+        const f32 hi = std::isfinite(shot.interval_max_s) ? (std::max)(shot.interval_max_s, lo) : lo;
         auto [it, inserted] = oneshots.try_emplace(e.id());
         OneShotState& st = it->second;
         if (inserted) {
@@ -167,6 +173,8 @@ Result<void> AudioEngine::Impl::update_ambience(ecs::World& world, f32 dt) {
                 ++stats.oneshots_skipped; // max_voices or bad clip: never an error mid-game
             }
         }
+        // After a long frame drop the backlog instead of bursting it over the next updates.
+        st.next_time = (std::max)(st.next_time, ambience_time);
     });
     if (failure) {
         return std::unexpected<Error>(*failure);

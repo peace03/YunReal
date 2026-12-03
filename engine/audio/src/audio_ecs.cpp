@@ -12,10 +12,12 @@ Result<void> AudioEngine::sync_from_ecs(ecs::World& world) {
         return make_error(ErrorCode::InvalidArgument, "AudioEngine is not initialized.");
     }
     flecs::world& w = world.raw();
+    bool listener_found = false; // first active listener wins (same rule as runtime_audio.cpp)
     w.each([&](const ecs::AudioListener& l, const ecs::Transform& t) {
-        if (!l.active) {
+        if (!l.active || listener_found) {
             return;
         }
+        listener_found = true;
         const Quat q(glm::radians(Vec3(t.rotation_euler_deg[0], t.rotation_euler_deg[1], t.rotation_euler_deg[2])));
         ListenerState s;
         s.position = Vec3(t.position[0], t.position[1], t.position[2]);
@@ -23,12 +25,13 @@ Result<void> AudioEngine::sync_from_ecs(ecs::World& world) {
         s.up = q * Vec3(0, 1, 0);
         s.velocity = m.listener.velocity; // update() owns the velocity
         set_listener(s);
-        if (std::isfinite(l.master_volume)) {
-            // F2: 설정값(master_volume)을 덮어쓰지 않고 곱한다.
-            m.listener_volume = (std::max)(l.master_volume, 0.0f);
-            m.apply_engine_volume();
-        }
+        // F2: 설정값(master_volume)을 덮어쓰지 않고 곱한다.
+        m.listener_volume = std::isfinite(l.master_volume) ? (std::max)(l.master_volume, 0.0f) : 1.0f;
     });
+    if (!listener_found) {
+        m.listener_volume = 1.0f; // listener removed/deactivated: settings volume alone
+    }
+    m.apply_engine_volume();
 
     // Drop voices of destroyed entities.
     std::erase_if(m.ecs_voices, [&](const auto& kv) {
