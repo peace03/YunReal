@@ -686,6 +686,38 @@ TEST_CASE("GLB bufferView images become embedded images with glb:// texture keys
     CHECK_FALSE(yr::asset::load_image_rgba8_from_memory({}).has_value());
 }
 
+TEST_CASE("glTF primitives whose normals contradict the winding are flagged", "[asset][gltf]") {
+    // One +Z triangle with +Z normals, indexed CCW (consistent), CW (inverted) and without normals.
+    std::vector<u8> bin(84, 0);
+    const float data[18] = {0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1};
+    const u32 ccw_cw[3] = {0x00020100u, 0x00010200u, 0u}; // u8 indices {0,1,2} and {0,2,1}
+    std::memcpy(bin.data(), data, sizeof(data));
+    std::memcpy(bin.data() + 72, ccw_cw, sizeof(ccw_cw));
+    const auto dir = std::filesystem::temp_directory_path();
+    {
+        std::ofstream out(dir / "yr_winding_test.bin", std::ios::binary);
+        out.write(reinterpret_cast<const char*>(bin.data()), static_cast<std::streamsize>(bin.size()));
+        std::ofstream json(dir / "yr_winding_test.gltf", std::ios::binary);
+        json << R"({"asset":{"version":"2.0"},"buffers":[{"uri":"yr_winding_test.bin","byteLength":84}],)"
+             << R"("bufferViews":[{"buffer":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":36},)"
+             << R"({"buffer":0,"byteOffset":72,"byteLength":3},{"buffer":0,"byteOffset":76,"byteLength":3}],)"
+             << R"("accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]},)"
+             << R"({"bufferView":1,"componentType":5126,"count":3,"type":"VEC3"},)"
+             << R"({"bufferView":2,"componentType":5121,"count":3,"type":"SCALAR"},)"
+             << R"({"bufferView":3,"componentType":5121,"count":3,"type":"SCALAR"}],)"
+             << R"("meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1},"indices":2},)"
+             << R"({"attributes":{"POSITION":0,"NORMAL":1},"indices":3},)"
+             << R"({"attributes":{"POSITION":0},"indices":2}]}]})";
+    }
+    auto scene = yr::asset::load_gltf_scene((dir / "yr_winding_test.gltf").string());
+    REQUIRE(scene.has_value());
+    const auto& submeshes = scene->meshes.at(0).submeshes;
+    REQUIRE(submeshes.size() == 3u);
+    CHECK(submeshes[0].normals_match_winding);
+    CHECK_FALSE(submeshes[1].normals_match_winding);
+    CHECK(submeshes[2].normals_match_winding); // fallback normals say nothing about the winding
+}
+
 TEST_CASE("Mip chain keeps alpha-test coverage of cutout masks", "[asset][image][mips]") {
     // 4x4 mask (one soft texel): level 0 has 4/16 texels >= 0.5. A plain box filter gives
     // level-1 alphas {64, 114, 64, 0}: nothing passes. Rescaling must bring block (1,0) back.
