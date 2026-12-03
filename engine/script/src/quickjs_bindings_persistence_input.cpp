@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <initializer_list>
 #include <map>
 #include <optional>
 #include <string>
@@ -68,19 +69,8 @@ template <class T>
     return value;
 }
 
-/// Range checks for the settings the engine itself consumes; unknown keys only need valid JSON.
 [[nodiscard]] bool known_setting_valid(std::string_view key, std::string_view json) {
-    auto number_in = [&](f64 lo, f64 hi, bool integer) {
-        const auto v = parse_json<f64>(json);
-        return v && std::isfinite(*v) && *v >= lo && *v <= hi && (!integer || *v == std::floor(*v));
-    };
-    if (key == "input.mouse_sensitivity" || key == "input.gamepad_sensitivity") return number_in(0.01, 100.0, false);
-    if (key == "audio.master_volume") return number_in(0.0, 1.0, false);
-    if (key == "video.width" || key == "video.height") return number_in(16.0, 16384.0, true);
-    if (key == "input.invert_y") return parse_json<bool>(json).has_value();
-    if (key == "video.preset") return parse_json<std::string>(json).has_value();
-    if (key == kBindingsKey) return platform::InputActionSystem{}.load_overrides_json(json).has_value();
-    return true;
+    return is_valid_setting(key, json);
 }
 
 void persist_bindings(JsBridgeState& b) {
@@ -416,3 +406,44 @@ Result<void> install_persistence_input_bindings(JSContext* ctx) {
 }
 
 } // namespace yr::script::detail
+
+namespace yr::script {
+
+bool is_valid_setting(std::string_view key, std::string_view json) {
+    using detail::parse_json;
+    auto number_in = [&](f64 lo, f64 hi, bool integer) {
+        const auto v = parse_json<f64>(json);
+        return v && std::isfinite(*v) && *v >= lo && *v <= hi && (!integer || *v == std::floor(*v));
+    };
+    auto one_of = [&](std::initializer_list<std::string_view> names) {
+        const auto v = parse_json<std::string>(json);
+        return v && std::ranges::find(names, std::string_view(*v)) != names.end();
+    };
+    auto boolean = [&] { return parse_json<bool>(json).has_value(); };
+    if (key == "input.mouse_sensitivity" || key == "input.gamepad_sensitivity") return number_in(0.01, 100.0, false);
+    if (key == "audio.master_volume") return number_in(0.0, 1.0, false);
+    if (key == "video.width" || key == "video.height") return number_in(16.0, 16384.0, true);
+    if (key == "input.invert_y" || key == "video.vsync" || key == "accessibility.motion_blur" ||
+        key == "subtitle.enabled") {
+        return boolean();
+    }
+    if (key == "video.preset") return parse_json<std::string>(json).has_value();
+    if (key == "video.window_mode") return one_of({"windowed", "borderless", "fullscreen"});
+    if (key == "video.max_fps") return number_in(0.0, 0.0, true) || number_in(30.0, 360.0, true);
+    if (key == "ui.scale") return number_in(0.5, 2.0, false);
+    if (key == "accessibility.color_filter") return one_of({"off", "protanopia", "deuteranopia", "tritanopia"});
+    if (key == "accessibility.color_filter_mode") return one_of({"simulate", "correct"});
+    if (key == "accessibility.color_filter_strength" || key == "subtitle.background_opacity") {
+        return number_in(0.0, 1.0, false);
+    }
+    if (key == "subtitle.size") return number_in(12.0, 96.0, false);
+    if (key == "input.toggle_actions") {
+        const auto v = parse_json<std::vector<std::string>>(json);
+        return v && v->size() <= 64u &&
+               std::ranges::all_of(*v, [](const std::string& s) { return !s.empty() && s.size() <= 64u; });
+    }
+    if (key == detail::kBindingsKey) return platform::InputActionSystem{}.load_overrides_json(json).has_value();
+    return true;
+}
+
+} // namespace yr::script

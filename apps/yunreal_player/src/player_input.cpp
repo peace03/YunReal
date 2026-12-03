@@ -80,18 +80,18 @@ Result<void> step_paused_frame(PlayerHostServices& host,
     return runtime.step_paused(frame_dt);
 }
 
-void sync_host_settings(PlayerHostServices& host, runtime::EngineRuntime& runtime) {
-    if (!host.store) {
-        return;
+bool sync_host_settings(PlayerHostServices& host, runtime::EngineRuntime& runtime) {
+    const platform::UserStore* store = host.store ? &*host.store : nullptr;
+    std::string sig = settings_signature(store);
+    if (sig == host.settings_signature) {
+        return false;
     }
-    const std::string raw = host.store->get_setting("audio.master_volume").value_or("");
-    if (raw == host.applied_volume) {
-        return;
+    host.settings_signature = std::move(sig);
+    host.settings = read_player_settings(store);
+    if (auto* audio = runtime.audio_engine(); audio != nullptr && store != nullptr) {
+        audio->set_master_volume(host.settings.master_volume);
     }
-    host.applied_volume = raw;
-    if (auto* audio = runtime.audio_engine()) {
-        audio->set_master_volume(static_cast<f32>(setting_number(host, "audio.master_volume").value_or(1.0)));
-    }
+    return true;
 }
 
 bool escape_quits(runtime::EngineRuntime& runtime, const PlayerHostServices& host) {

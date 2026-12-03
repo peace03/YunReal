@@ -38,6 +38,12 @@ namespace {
 
 }  // namespace
 
+void precise_sleep(u64 ns) {
+    if (ns > 0u) {
+        SDL_DelayPrecise(ns);
+    }
+}
+
 std::string injected_key_name(i32 vk) {
     if (vk >= 'A' && vk <= 'Z') return std::string(1, static_cast<char>(vk - 'A' + 'a'));
     if (vk >= '0' && vk <= '9') return std::string(1, static_cast<char>(vk));
@@ -368,6 +374,56 @@ public:
         gamepads_.rumble(low_freq, high_freq, duration_ms);
     }
 
+    void set_window_mode(WindowMode mode) override {
+        if (window_ == nullptr || mode == mode_) {
+            return;
+        }
+        if (mode == WindowMode::Windowed) {
+            (void)SDL_SetWindowFullscreen(window_, false);
+            (void)SDL_SetWindowSize(window_, static_cast<int>(windowed_w_), static_cast<int>(windowed_h_));
+        } else {
+            if (mode_ == WindowMode::Windowed) {
+                int w = 0;
+                int h = 0;
+                if (SDL_GetWindowSize(window_, &w, &h) && w > 0 && h > 0) {
+                    windowed_w_ = static_cast<u32>(w);
+                    windowed_h_ = static_cast<u32>(h);
+                }
+            }
+            // nullptr = borderless desktop fullscreen; a display mode = exclusive fullscreen.
+            SDL_DisplayMode closest{};
+            const SDL_DisplayMode* exclusive = nullptr;
+            if (mode == WindowMode::Fullscreen) {
+                const SDL_DisplayMode* desktop = SDL_GetDesktopDisplayMode(SDL_GetDisplayForWindow(window_));
+                if (desktop != nullptr &&
+                    SDL_GetClosestFullscreenDisplayMode(desktop->displayID, desktop->w, desktop->h,
+                                                        desktop->refresh_rate, true, &closest)) {
+                    exclusive = &closest;
+                }
+            }
+            (void)SDL_SetWindowFullscreenMode(window_, exclusive);
+            (void)SDL_SetWindowFullscreen(window_, true);
+        }
+        (void)SDL_SyncWindow(window_);
+        mode_ = mode;
+    }
+
+    [[nodiscard]] WindowMode window_mode() const noexcept override {
+        return mode_;
+    }
+
+    void set_size(u32 width, u32 height) override {
+        if (window_ == nullptr || width == 0u || height == 0u) {
+            return;
+        }
+        windowed_w_ = width;
+        windowed_h_ = height;
+        if (mode_ == WindowMode::Windowed) {
+            (void)SDL_SetWindowSize(window_, static_cast<int>(width), static_cast<int>(height));
+            (void)SDL_SyncWindow(window_);
+        }
+    }
+
     void set_relative_mouse_mode(bool enabled) override {
         if (window_ != nullptr && (!enabled || !should_close_)) {
             (void)SDL_SetWindowRelativeMouseMode(window_, enabled);
@@ -436,6 +492,9 @@ private:
     SDL_Window* window_ = nullptr;
     WindowDesc desc_;
     bool should_close_ = false;
+    WindowMode mode_ = WindowMode::Windowed;
+    u32 windowed_w_ = desc_.width; // restored when leaving fullscreen
+    u32 windowed_h_ = desc_.height;
     InjectedInputBuffer injected_;
     detail::SdlGamepads gamepads_; // SDL_INIT_GAMEPAD; failure only logs a warning
 };

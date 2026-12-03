@@ -151,6 +151,10 @@ public:
     [[nodiscard]] Result<TextureHandle> begin_swapchain_frame() override;
     [[nodiscard]] Result<void> present_swapchain() override;
     [[nodiscard]] Format swapchain_format() const noexcept override;
+    void set_vsync(bool enabled) override {
+        present_mode_dirty_ = present_mode_dirty_ || enabled != vsync_;
+        vsync_ = enabled;
+    }
     [[nodiscard]] UVec2 texture_extent(TextureHandle handle) const noexcept override {
         const auto* t = textures_.get(handle);
         return t ? UVec2(t->desc.width, t->desc.height) : UVec2(0u);
@@ -311,6 +315,8 @@ private:
     u32 last_acquire_sync_index_ = 0;
     bool swapchain_frame_active_ = false;
     bool swapchain_suboptimal_ = false;
+    bool vsync_ = true;
+    bool present_mode_dirty_ = false; ///< set_vsync changed the mode: recreate on next acquire
 
     std::unique_ptr<NvrhiMessageCallback> message_callback_;
     nvrhi::vulkan::DeviceHandle vk_nvrhi_device_;

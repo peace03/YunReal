@@ -212,6 +212,11 @@ public:
     }
 };
 
+/// Range check for a user setting the engine consumes (video.*, ui.scale, accessibility.*,
+/// subtitle.*, input.*, audio.master_volume). Used by ctx.settings.set and by hosts reading
+/// settings.json (hand-edited values must not slip through). Unknown keys are accepted.
+[[nodiscard]] bool is_valid_setting(std::string_view key, std::string_view json);
+
 /// Creates the QuickJS-NG TypeScript scripting runtime instance.
 [[nodiscard]] Result<std::unique_ptr<IScriptEngine>> create_quickjs_script_engine(
     const ScriptEngineDesc& desc = {});

@@ -212,10 +212,18 @@ Result<void> RhiDeviceVk::create_swapchain_resources() {
     const u32 target_h = std::max<u32>(1, fb_size.y);
 
     vkb::SwapchainBuilder swap_builder{vkb_device_};
+    if (vsync_) {
+        swap_builder.set_desired_present_mode(VK_PRESENT_MODE_FIFO_KHR);
+    } else {
+        // vkb picks the first supported mode of the list and falls back to FIFO.
+        swap_builder.set_desired_present_mode(VK_PRESENT_MODE_IMMEDIATE_KHR)
+            .add_fallback_present_mode(VK_PRESENT_MODE_MAILBOX_KHR)
+            .add_fallback_present_mode(VK_PRESENT_MODE_FIFO_KHR);
+    }
+    present_mode_dirty_ = false;
     swap_builder
         .set_desired_format({VK_FORMAT_B8G8R8A8_UNORM, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR})
         .add_fallback_format({VK_FORMAT_R8G8B8A8_UNORM, VK_COLOR_SPACE_SRGB_NONLINEAR_KHR})
-        .set_desired_present_mode(VK_PRESENT_MODE_FIFO_KHR)
         // Render-pass clears are encoded as vkCmdClearColorImage, which needs TRANSFER_DST.
         .set_image_usage_flags(VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
                                VK_IMAGE_USAGE_TRANSFER_DST_BIT)
@@ -339,8 +347,9 @@ Result<TextureHandle> RhiDeviceVk::begin_swapchain_frame() {
     const bool size_changed = fb_size.x > 0 && fb_size.y > 0 &&
                               (fb_size.x != vkb_swapchain_.extent.width ||
                                fb_size.y != vkb_swapchain_.extent.height);
-    if (vkb_swapchain_.swapchain == VK_NULL_HANDLE || swapchain_textures_.empty() || size_changed) {
-        if (size_changed && !wait_idle_checked()) {
+    const bool recreate = size_changed || present_mode_dirty_;
+    if (vkb_swapchain_.swapchain == VK_NULL_HANDLE || swapchain_textures_.empty() || recreate) {
+        if (recreate && !wait_idle_checked()) {
             return make_error(ErrorCode::RhiError, "Failed to wait idle before swapchain recreate.");
         }
         if (auto rec = create_swapchain_resources(); !rec) {

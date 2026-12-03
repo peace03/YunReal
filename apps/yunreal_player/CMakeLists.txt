@@ -1,4 +1,5 @@
 add_executable(yunreal_player
+    src/frame_pacer.cpp
     src/main.cpp
     src/player_app.cpp
     src/player_aov_extras.cpp
@@ -6,6 +7,8 @@ add_executable(yunreal_player
     src/player_hud.cpp
     src/player_input.cpp
     src/player_options.cpp
+    src/player_settings.cpp
+    src/player_windowed.cpp
     src/swapchain_blit.cpp
 )
 
