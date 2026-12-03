@@ -95,9 +95,27 @@ void EngineRuntime::Impl::install_physics_mesh_provider() {
     });
 }
 
+void EngineRuntime::Impl::install_physics_heightfield_provider() {
+    physics_world.set_heightfield_provider(
+        [this](const ecs::Terrain& terrain) -> std::shared_ptr<const physics::HeightfieldSource> {
+            auto heights = detail::load_terrain_heights(active_scene_dir, terrain);
+            if (!heights) {
+                log_warn("Terrain collider skipped (" + describe(heights.error()) + ")");
+                return nullptr;
+            }
+            auto src = std::make_shared<physics::HeightfieldSource>();
+            src->width = terrain.heightmap_width;
+            src->depth = terrain.heightmap_height;
+            src->spacing = terrain.sample_spacing_m;
+            src->heights = std::move(*heights);
+            return src;
+        });
+}
+
 #else
 
 void EngineRuntime::Impl::install_physics_mesh_provider() {}
+void EngineRuntime::Impl::install_physics_heightfield_provider() {}
 
 #endif
 

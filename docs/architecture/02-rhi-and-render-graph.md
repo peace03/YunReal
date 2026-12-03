@@ -50,3 +50,12 @@
   - **PostFX/시네마틱**: Halton(2,3) 16-phase TAA 지터 + 3×3 Closest-Depth Velocity Dilation + 5-tap Catmull-Rom + RCAS 샤프닝, 실제 CSM 행렬 연동 Volumetric Fog 갓레이 + IGN 지터, 원경 Aerial Perspective, 64-bin 히스토그램 Auto Exposure(옵트인), 6-mip 에너지 보존 Bloom, AgX 카메라 마감(Vignette/대비/채도).
   - **하드웨어 RT-GI (`--rt-gi`, `--rt-gi-half-res`)**: `VK_KHR_ray_query` 기반 RT 반사·확산 GI·콘 소프트 섀도우에 velocity 재투영 Temporal + 깊이·노멀 인지 2-pass À-Trous 디노이저를 적용하고, `rt_composite` 패스가 반사·간접광(색 번짐)을 메인 `hdr_lit`에 물리적으로 합성합니다. `RtGiPipelineDesc::half_res_trace`(`--rt-gi-half-res`)는 반해상도 트레이싱·디노이징 후 풀 해상도 깊이·노멀 인지 2×2 바이래터럴 업샘플로 4K 고성능 RT-GI를 지원합니다(기본값 `enable_rt_gi = false`).
 - 재현 가능한 대형 씬 측정: `scripts/bench_sponza.ps1`.
+
+## 7. 지형 (ECR-G01/G02 1부)
+- **RHI**: `IRhiDevice::upload_texture_slice(tex, bytes, mip, slice)`로 `Texture2DArray`의 슬라이스·밉을 개별 업로드합니다(`upload_texture`는 슬라이스 0 위임). `array_size`가 1인 텍스처는 일반 2D 뷰가 되므로 셰이더가 `Texture2DArray`로 읽는 레이어 배열은 슬라이스를 2개 이상 둡니다.
+- **자산**: `yr_asset::load_heightmap(path, w, h)`가 16비트 LE `.r16`을 0..1로 정규화해 읽습니다(크기 불일치·w,h < 2는 `InvalidArgument`).
+- **Geometry Clipmap** (`terrain_clipmap.hpp`, `terrain_pass.cpp`): 레벨당 128셀(셀 `clipmap_cell_m·2^l`), 레벨 0은 32쿼드 패치 16개, 이후 레벨은 링 패치 12개(31~33쿼드, 별도 트림 스트립 없음)입니다. 34×34 공유 그리드 메시 하나를 `StructuredBuffer` 패치 데이터 + `SV_InstanceID`로 `draw_indexed` 1회 인스턴싱합니다. CDLOD식 지오모프(48→61셀 구간에서 홀수 정점을 짝수 이웃으로)는 레벨 경계에서 항상 완전히 거친 쪽에 도달해 T-junction 크랙이 없습니다. 높이는 Jolt와 같은 대각선 분할의 삼각형 보간(`Load()`, R32F 선형 필터 불필요), 노멀은 픽셀 셰이더의 쌍선형 중앙 차분입니다. CPU에서 클립 평면 AABB 컬링 후 앞→뒤 정렬합니다.
+- **패스 통합**: 기존 `gbuffer`/`shadow_cascades` RDG 콜백 안에서 자체 `begin_render_pass`(클리어 없이 Load)로 그리므로 `default_pbr.yun.rdg.json`은 바뀌지 않습니다. 타이밍은 `terrain_gbuffer`, `terrain_shadow_<c>`로 보고되며 지형만 있는 씬도 CSM 그림자를 드리웁니다(250m CSM 범위 밖 지형 그림자는 범위 외).
+- **머티리얼** (`terrain_material.slang`): 스플랫맵 2장(최대 8레이어) 중 상위 4개 활성 레이어를 `SampleGrad`로 샘플하고, 가중치 0 레이어를 최댓값·합에서 제외한 Height-Blend(`saturate((h+w) - max(h+w) + blend_depth)`)로 정규화합니다. `|N.y| < cliff_slope_threshold`(±0.03 부드러운 전환)에서는 절벽 레이어를 3축 Triplanar(`pow(|N|,4)` 가중)로 투영하고 Whiteout 노멀로 블렌드합니다. `detail_fade_start_m→end_m`에서 매크로 알베도·하이트맵 노멀로 전환하고, 매크로가 있으면 원경 레이어 샘플을 생략합니다. ORM의 O는 G-Buffer 포맷을 바꾸지 않고 알베도에 `lerp(1, o, 0.5)`로 곱합니다.
+- **Detail Tiling 밀도**: 근거리 밀도 = 레이어 해상도 / `tiling_m`(`terrain::detail_texels_per_meter`). 1024px/m 미만이면 런타임이 경고합니다(예: 512px @ 0.5m, 2048px @ 2m).
+- **성능**: 2049² 하이트맵·4레이어 512px(1024px/m)·1920×1080 기준 `terrain_gbuffer` 0.85~1.37ms, 지형 그림자 0.07~0.17ms(디스크리트 GPU, `test_runtime_terrain.cpp` 3시점).
