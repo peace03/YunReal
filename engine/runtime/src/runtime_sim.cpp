@@ -32,6 +32,15 @@ constexpr std::string_view kDefaultIblPreset = "procedural_day";
     return r;
 }
 
+/// A collider/character that cannot be built (missing or non-solid model, dynamic triangle mesh,
+/// invalid CharacterController) only warns: PhysicsWorld records the failed entity and skips it
+/// until its inputs change, so the warning fires once and the rest of the scene keeps simulating.
+void sync_physics(physics::PhysicsWorld& physics, ecs::World& world) {
+    if (auto r = physics.sync_from_ecs(world); !r) {
+        log_warn("Physics entity skipped: " + describe(r.error()));
+    }
+}
+
 #ifdef YR_RUNTIME_HAS_SCRIPT
 /// Applies ctx.playSound / ctx.setAudioPlaying requests drained after a script update.
 void apply_script_audio(audio::AudioEngine& audio,
@@ -224,10 +233,7 @@ Result<void> EngineRuntime::Impl::reinit_physics_for_scene(const std::array<f32,
         return res;
     }
     physics_initialized = true;
-    auto synced = physics_world.sync_from_ecs(world);
-    if (!synced) {
-        return std::unexpected(synced.error());
-    }
+    sync_physics(physics_world, world);
 #else
     (void)gravity;
     (void)fixed_dt;
@@ -254,9 +260,7 @@ Result<void> EngineRuntime::Impl::resync_after_scene_rebuild() {
     prev_model_matrices.clear();
 #ifdef YR_RUNTIME_HAS_PHASE3
     if (physics_initialized) {
-        if (auto r = physics_world.sync_from_ecs(world); !r) {
-            return std::unexpected(r.error());
-        }
+        sync_physics(physics_world, world);
     }
     if (audio_initialized) {
         if (auto r = sync_audio(audio_engine, world); !r) {
@@ -589,9 +593,7 @@ Result<SimStepResult> EngineRuntime::step_simulation(u32 steps, f32 fixed_dt, u6
 
 #ifdef YR_RUNTIME_HAS_PHASE3
     if (impl_->physics_initialized) {
-        if (auto r = impl_->physics_world.sync_from_ecs(impl_->world); !r) {
-            return std::unexpected(r.error());
-        }
+        sync_physics(impl_->physics_world, impl_->world);
     }
 #endif
 
@@ -616,9 +618,7 @@ Result<SimStepResult> EngineRuntime::step_simulation(u32 steps, f32 fixed_dt, u6
 
 #ifdef YR_RUNTIME_HAS_PHASE3
         if (impl_->physics_initialized) {
-            if (auto r = impl_->physics_world.sync_from_ecs(impl_->world); !r) {
-                return std::unexpected(r.error());
-            }
+            sync_physics(impl_->physics_world, impl_->world);
             if (auto r = impl_->physics_world.step(fixed_dt); !r) {
                 return std::unexpected(r.error());
             }

@@ -56,7 +56,10 @@ namespace {
 /// (the renderer's UV-sphere fallback would be an invisible obstacle).
 [[nodiscard]] std::shared_ptr<const physics::MeshColliderSource> load_collision_model(
     const std::filesystem::path& scene_dir, std::string_view key) {
-    if (key.empty() || key == "procedural://uv_sphere") {
+    if (key.empty()) {
+        return nullptr; // no MeshRenderer.mesh: never an invisible fallback sphere
+    }
+    if (key == "procedural://uv_sphere") {
         return single_mesh(asset::create_procedural_uv_sphere(0.55f, 20u, 28u));
     }
     if (key == "procedural://cube") {

@@ -179,6 +179,9 @@ JSValue js_yr_overlap_sphere(JSContext* ctx, JSValueConst, int argc, JSValueCons
     return arr;
 }
 
+constexpr f32 kMaxHighlightColor = 10.0f;
+constexpr f32 kMaxHighlightIntensity = 100.0f;
+
 /// D3: any MeshRenderer entity may be highlighted (render-only, never serialized).
 JSValue js_yr_set_highlight(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     auto* bridge = get_bridge(ctx);
@@ -206,6 +209,11 @@ JSValue js_yr_set_highlight(JSContext* ctx, JSValueConst, int argc, JSValueConst
         if (!ok || h.intensity < 0.0f || std::ranges::any_of(h.color, [](f32 c) { return c < 0.0f; })) {
             return JS_ThrowRangeError(ctx, "setHighlight color/intensity must be finite and non-negative");
         }
+        // Finite caps: an extreme emissive would poison TAA history and bloom for many frames.
+        for (f32& c : h.color) {
+            c = std::min(c, kMaxHighlightColor);
+        }
+        h.intensity = std::min(h.intensity, kMaxHighlightIntensity);
     }
     const flecs::entity e = bridge->active_world->raw().lookup(id.c_str());
     if (!e.is_valid() || !e.is_alive() || !e.has<ecs::MeshRenderer>()) {

@@ -62,14 +62,13 @@ namespace {
     return result.HasError() ? nullptr : result.Get();
 }
 
-struct Trs {
-    Vec3 t{0.0f};
-    Quat r{1.0f, 0.0f, 0.0f, 0.0f};
-    Vec3 s{1.0f};
-};
+[[nodiscard]] bool near_one(const Vec3& s) {
+    return glm::all(glm::lessThan(glm::abs(s - Vec3(1.0f)), Vec3(1e-5f)));
+}
 
-/// Translation / rotation / (signed) scale of an affine matrix; shear is dropped.
-[[nodiscard]] Trs decompose(const Mat4& m) {
+} // namespace
+
+Trs decompose_trs(const Mat4& m) {
     Trs out;
     out.t = Vec3(m[3]);
     Vec3 c0(m[0]);
@@ -86,12 +85,6 @@ struct Trs {
     return out;
 }
 
-[[nodiscard]] bool near_one(const Vec3& s) {
-    return glm::all(glm::lessThan(glm::abs(s - Vec3(1.0f)), Vec3(1e-5f)));
-}
-
-} // namespace
-
 Result<JPH::ShapeRefC> PhysicsWorld::Impl::build_model_shape(const std::string& mesh_key, bool convex,
                                                              const Vec3& scale) {
     const std::string cache_key = (convex ? "convex|" : "mesh|") + mesh_key;
@@ -102,6 +95,7 @@ Result<JPH::ShapeRefC> PhysicsWorld::Impl::build_model_shape(const std::string& 
         }
         const std::shared_ptr<const MeshColliderSource> source = mesh_provider(mesh_key);
         if (source == nullptr) {
+            shape_cache.emplace(cache_key, CachedModelShape{.missing = true});
             return make_error(ErrorCode::NotFound, "Mesh collider geometry unavailable.", mesh_key);
         }
         CachedModelShape cached;
@@ -112,6 +106,9 @@ Result<JPH::ShapeRefC> PhysicsWorld::Impl::build_model_shape(const std::string& 
         it = shape_cache.emplace(cache_key, std::move(cached)).first;
     }
     const CachedModelShape& model = it->second;
+    if (model.missing) {
+        return make_error(ErrorCode::NotFound, "Mesh collider geometry unavailable.", mesh_key);
+    }
 
     JPH::StaticCompoundShapeSettings compound;
     u32 parts = 0;
@@ -120,7 +117,7 @@ Result<JPH::ShapeRefC> PhysicsWorld::Impl::build_model_shape(const std::string& 
             continue; // fully non-solid or degenerate mesh
         }
         // Entity scale applies in the entity frame, before its rotation (body pose = entity T/R).
-        const Trs local = decompose(glm::scale(Mat4(1.0f), scale) * inst.transform);
+        const Trs local = decompose_trs(glm::scale(Mat4(1.0f), scale) * inst.transform);
         const JPH::Shape* base = model.meshes[inst.mesh_index].GetPtr();
         JPH::ShapeRefC part = base;
         if (!near_one(local.s)) {

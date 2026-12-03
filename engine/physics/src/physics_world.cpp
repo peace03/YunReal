@@ -112,6 +112,9 @@ Result<BodyHandle> PhysicsWorld::create_body(const BodyDesc& desc) {
         if (c.shape == "mesh" && motion == JPH::EMotionType::Dynamic) {
             return make_error(ErrorCode::InvalidArgument, "Mesh colliders cannot be dynamic (use convex).");
         }
+        if (desc.mesh_key.empty()) {
+            return make_error(ErrorCode::InvalidArgument, "Mesh/convex collider needs a MeshRenderer.mesh.");
+        }
         if (!finite_v(desc.scale) || std::abs(desc.scale.x * desc.scale.y * desc.scale.z) < 1e-12f) {
             return make_error(ErrorCode::InvalidArgument, "Mesh collider scale must be finite and non-zero.");
         }

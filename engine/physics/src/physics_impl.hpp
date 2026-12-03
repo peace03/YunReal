@@ -30,6 +30,7 @@
 #include <cmath>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace yr::physics {
@@ -92,7 +93,17 @@ struct BodySlot {
 struct CachedModelShape {
     std::vector<JPH::ShapeRefC> meshes;
     std::vector<MeshColliderInstance> instances;
+    bool missing = false; ///< provider had no geometry: cached so the asset is not re-read
 };
+
+/// Translation / rotation / signed scale of an affine matrix (shear dropped). A mirrored matrix
+/// (det < 0) keeps a proper rotation and flips scale.x; zero/tiny scales are preserved as-is.
+struct Trs {
+    Vec3 t{0.0f};
+    Quat r{1.0f, 0.0f, 0.0f, 0.0f};
+    Vec3 s{1.0f};
+};
+[[nodiscard]] Trs decompose_trs(const Mat4& m);
 
 inline constexpr f32 kNeverGrounded = 1.0e6f;
 
@@ -151,6 +162,10 @@ struct PhysicsWorld::Impl {
     std::unordered_map<u64, CharacterHandle> ecs_characters; // entity id -> character
     MeshProvider mesh_provider; // survives shutdown(): owned by the host
     std::unordered_map<std::string, CachedModelShape> shape_cache; // "mesh|key" / "convex|key"
+    /// ECS entities whose body creation failed, keyed to the inputs that failed: skipped (no
+    /// retry, no repeated asset I/O, no repeated error) until those inputs change.
+    std::unordered_map<u64, std::string> failed_bodies;
+    std::unordered_set<u64> failed_characters; // invalid CharacterController: reported once
 
     ~Impl() { shutdown(); }
     void shutdown();

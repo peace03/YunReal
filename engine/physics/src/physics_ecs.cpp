@@ -22,16 +22,43 @@ struct EntityPose {
     Vec3 scale{1.0f};
 };
 
-/// Primitive shapes keep the historical local-Transform pose (no parents, no scale); mesh and
-/// convex colliders follow the rendered placement: world matrix with parents and scale.
+[[nodiscard]] bool has_parent(flecs::entity e) {
+    return e.target(flecs::ChildOf).is_valid();
+}
+
+/// World pose of the entity (parents applied). Primitive shapes ignore scale; mesh and convex
+/// colliders keep the signed world scale (mirroring and zero scale are not normalized away, unlike
+/// ecs::decompose_matrix) so create_body can mirror or reject them.
 [[nodiscard]] EntityPose pose_of(flecs::entity e, const ecs::Transform& tr, const ecs::Collider& c) {
-    if (!is_mesh_collider(c)) {
+    if (!is_mesh_collider(c) && !has_parent(e)) {
         return {Vec3(tr.position[0], tr.position[1], tr.position[2]),
                 ecs::euler_yxz_deg_to_quat(tr.rotation_euler_deg), Vec3(1.0f)};
     }
-    const ecs::Transform w = ecs::decompose_matrix(ecs::world_matrix(e, tr));
-    return {Vec3(w.position[0], w.position[1], w.position[2]), ecs::euler_yxz_deg_to_quat(w.rotation_euler_deg),
-            Vec3(w.scale[0], w.scale[1], w.scale[2])};
+    const Trs w = decompose_trs(ecs::world_matrix(e, tr));
+    return {w.t, w.r, is_mesh_collider(c) ? w.s : Vec3(1.0f)};
+}
+
+/// Inputs that decide whether create_body succeeds, as raw bytes (NaN compares equal to itself).
+[[nodiscard]] std::string body_signature(const BodyDesc& d) {
+    std::string sig = d.collider.shape + '\n' + d.mesh_key + '\n' + d.body.motion_type + '\n';
+    const auto put = [&sig](f32 v) { sig.append(reinterpret_cast<const char*>(&v), sizeof v); };
+    for (f32 v : {d.collider.half_extents[0], d.collider.half_extents[1], d.collider.half_extents[2],
+                  d.collider.radius, d.collider.height, d.body.mass, d.scale.x, d.scale.y, d.scale.z}) {
+        put(v);
+    }
+    return sig;
+}
+
+/// Pre-validates a CharacterController (NaN-safe: every comparison is written so NaN fails).
+[[nodiscard]] bool valid_controller(const ecs::CharacterController& cc, const Vec3& feet) {
+    for (f32 v : {cc.radius, cc.height, cc.max_slope_deg, cc.step_height, cc.eye_height, cc.gravity_factor,
+                  cc.coyote_time, cc.jump_buffer}) {
+        if (!std::isfinite(v)) {
+            return false;
+        }
+    }
+    return finite_v(feet) && cc.radius > 0.0f && cc.height > 2.0f * cc.radius && cc.max_slope_deg >= 0.0f &&
+           cc.max_slope_deg <= 90.0f && cc.step_height >= 0.0f && cc.coyote_time >= 0.0f && cc.jump_buffer >= 0.0f;
 }
 
 [[nodiscard]] bool same_character_shape(const ecs::CharacterController& a, const ecs::CharacterController& b) {
@@ -69,10 +96,13 @@ Result<u32> PhysicsWorld::sync_from_ecs(ecs::World& world) {
     for (BodyHandle h : stale) {
         destroy_body(h);
     }
+    std::erase_if(m.failed_bodies, [&world](const auto& kv) { return !flecs::entity(world.raw(), kv.first).is_alive(); });
+    std::erase_if(m.failed_characters, [&world](u64 id) { return !flecs::entity(world.raw(), id).is_alive(); });
 
     u32 created = 0;
     std::optional<Error> failure;
     // 실패한 엔티티는 건너뛰되 순회는 계속하고 첫 오류만 보고한다 (정상 엔티티 차단 방지).
+    // 실패 입력은 기록해 두고, 입력이 바뀌기 전까지 재시도·재보고·자산 재로드를 하지 않는다.
     // RigidBody + Collider; mesh/convex colliders without a RigidBody are static.
     world.raw().each([&](flecs::entity e, const ecs::Collider& collider, const ecs::Transform& transform) {
         const bool has_body = e.has<ecs::RigidBody>();
@@ -110,16 +140,25 @@ Result<u32> PhysicsWorld::sync_from_ecs(ecs::World& world) {
         desc.collider = collider;
         desc.scale = pose.scale;
         if (is_mesh_collider(collider) && e.has<ecs::MeshRenderer>()) {
-            desc.mesh_key = e.get<ecs::MeshRenderer>().mesh;
+            desc.mesh_key = e.get<ecs::MeshRenderer>().mesh; // empty -> rejected, never a sphere
         }
         desc.position = position;
         desc.rotation = rotation;
         desc.user_data = e.id();
+        std::string signature = body_signature(desc);
+        if (const auto f = m.failed_bodies.find(e.id()); f != m.failed_bodies.end() && f->second == signature) {
+            return; // known failure with unchanged inputs
+        }
         auto handle = create_body(desc);
         if (!handle) {
-            if (!failure) failure = handle.error();
+            m.failed_bodies[e.id()] = std::move(signature);
+            if (!failure) {
+                failure = handle.error();
+                failure->message += " (entity " + std::string(e.name().c_str()) + ")";
+            }
             return;
         }
+        m.failed_bodies.erase(e.id());
         m.ecs_bodies[e.id()] = *handle;
         ++created;
     });
@@ -137,6 +176,16 @@ Result<u32> PhysicsWorld::sync_from_ecs(ecs::World& world) {
     }
     world.raw().each([&](flecs::entity e, const ecs::CharacterController& cc, const ecs::Transform& tr) {
         const Vec3 feet(tr.position[0], tr.position[1] - cc.eye_height, tr.position[2]);
+        if (!valid_controller(cc, feet)) {
+            // Skipped (an existing character keeps its last valid parameters); reported once.
+            if (m.failed_characters.insert(e.id()).second && !failure) {
+                failure = Error{.code = ErrorCode::InvalidArgument,
+                                .message = "Invalid CharacterController values (entity " +
+                                           std::string(e.name().c_str()) + ")."};
+            }
+            return;
+        }
+        m.failed_characters.erase(e.id());
         CharSlot* slot = nullptr;
         if (const auto it = m.ecs_characters.find(e.id()); it != m.ecs_characters.end()) {
             slot = m.find(it->second);
@@ -148,7 +197,7 @@ Result<u32> PhysicsWorld::sync_from_ecs(ecs::World& world) {
         if (slot == nullptr) {
             auto handle = create_character(character_desc_of(cc, feet, e.id()));
             if (!handle) {
-                if (!failure) failure = handle.error();
+                if (m.failed_characters.insert(e.id()).second && !failure) failure = handle.error();
                 return;
             }
             m.ecs_characters[e.id()] = *handle;
@@ -156,11 +205,6 @@ Result<u32> PhysicsWorld::sync_from_ecs(ecs::World& world) {
             slot->entity = e.id();
         }
         const CharacterDesc d = character_desc_of(cc, feet, e.id());
-        if (!finite_v(feet) || !std::isfinite(d.step_height) || d.step_height < 0.0f ||
-            !std::isfinite(d.gravity_factor) || !(d.coyote_time >= 0.0f) || !(d.jump_buffer >= 0.0f)) {
-            if (!failure) failure = Error{.code = ErrorCode::InvalidArgument, .message = "Invalid CharacterController values."};
-            return;
-        }
         slot->controller = cc;
         slot->desc.step_height = d.step_height;
         slot->desc.gravity_factor = d.gravity_factor;
@@ -206,9 +250,19 @@ Result<void> PhysicsWorld::sync_to_ecs(ecs::World& world) const {
             continue; // static/kinematic transforms are owned by the ECS
         }
         ecs::Transform t = e.get<ecs::Transform>();
-        const Vec3 p = to_glm(bi.GetPosition(slot->id));
+        Vec3 p = to_glm(bi.GetPosition(slot->id));
+        Quat q = to_glm(bi.GetRotation(slot->id));
+        if (has_parent(e)) {
+            // The body pose is world space: write it back relative to the parents, otherwise the
+            // parent transform is applied twice on the next sync.
+            const Mat4 parent_world = ecs::world_matrix(e, ecs::Transform{});
+            const Trs local = decompose_trs(glm::inverse(parent_world) * (glm::translate(Mat4(1.0f), p) *
+                                                                          glm::mat4_cast(q)));
+            p = local.t;
+            q = local.r;
+        }
         t.position = {p.x, p.y, p.z};
-        t.rotation_euler_deg = ecs::quat_to_euler_yxz_deg(to_glm(bi.GetRotation(slot->id)));
+        t.rotation_euler_deg = ecs::quat_to_euler_yxz_deg(q);
         e.set<ecs::Transform>(t);
     }
     for (const auto& [entity_id, handle] : m.ecs_characters) {
