@@ -4,8 +4,10 @@
 #include "yunreal/core/types.hpp"
 #include "yunreal/ecs/world.hpp"
 
+#include <array>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -46,6 +48,31 @@ struct ScriptMouseState {
     u32 buttons = 0;
     f32 wheel_x = 0.0f;
     f32 wheel_y = 0.0f;
+    f32 dx = 0.0f; // relative motion since the previous frame (mouse-lock friendly)
+    f32 dy = 0.0f;
+};
+
+/// Audio request queued by ctx.playSound() / ctx.setAudioPlaying(), drained by the runtime.
+struct ScriptAudioRequest {
+    enum class Kind : u8 { PlayOneShot, SetPlaying };
+    Kind kind = Kind::PlayOneShot;
+    u64 entity_id = 0;
+    std::string clip;
+    f32 volume = 1.0f;
+    f32 pitch = 1.0f;
+    bool playing = true;
+};
+
+/// HUD text command queued by ctx.hudText() / ctx.hudClear(), drained by the player.
+struct ScriptHudCommand {
+    std::string id;
+    std::string text;
+    f32 x = 0.0f;
+    f32 y = 0.0f;
+    f32 size = 16.0f;
+    std::array<f32, 4> color = {1.0f, 1.0f, 1.0f, 1.0f};
+    bool remove = false;
+    bool clear_all = false;
 };
 
 class IScriptEngine {
@@ -88,6 +115,15 @@ public:
     /// Mouse state for ctx.getMouse(). Headless/MCP stepping never calls it: x = y = 0, no
     /// buttons, no wheel, so simulation stays deterministic.
     virtual void set_mouse_state(const ScriptMouseState& state) = 0;
+
+    /// Drains audio requests queued by scripts since the last call.
+    [[nodiscard]] virtual std::vector<ScriptAudioRequest> take_audio_requests() { return {}; }
+
+    /// Drains HUD commands queued by scripts since the last call.
+    [[nodiscard]] virtual std::vector<ScriptHudCommand> take_hud_commands() { return {}; }
+
+    /// Latest ctx.setMouseLocked() request since the last call (nullopt = no change).
+    [[nodiscard]] virtual std::optional<bool> take_mouse_lock_request() { return std::nullopt; }
 };
 
 /// Creates the QuickJS-NG TypeScript scripting runtime instance.

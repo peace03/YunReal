@@ -8,6 +8,7 @@
 #include <limits>
 #include <memory>
 #include <system_error>
+#include <span>
 #include <vector>
 
 #define STB_IMAGE_IMPLEMENTATION
@@ -93,13 +94,14 @@ void write_to_vector_callback(void* context, void* data, int size) {
 
 } // namespace
 
-Result<ImageRgba8> load_image_rgba8(const std::string& path) {
-    auto encoded_res = read_image_file(path_from_utf8(path), path);
-    if (!encoded_res) {
-        return std::unexpected(encoded_res.error());
-    }
-    const std::vector<u8>& encoded = *encoded_res;
+namespace {
 
+/// Decodes stb-supported bytes; `label` names the source in error messages.
+Result<ImageRgba8> decode_image_rgba8(std::span<const u8> encoded, const std::string& path) {
+    if (encoded.empty() ||
+        encoded.size() > static_cast<size_t>(std::numeric_limits<int>::max())) {
+        return make_error(ErrorCode::IoError, "Image data size is invalid or empty: " + path);
+    }
     int width = 0;
     int height = 0;
     int channels_in_file = 0;
@@ -136,6 +138,20 @@ Result<ImageRgba8> load_image_rgba8(const std::string& path) {
         .pixels = std::vector<u8>(data.get(), data.get() + total_bytes),
     };
     return image;
+}
+
+} // namespace
+
+Result<ImageRgba8> load_image_rgba8_from_memory(std::span<const u8> encoded_bytes) {
+    return decode_image_rgba8(encoded_bytes, "<memory>");
+}
+
+Result<ImageRgba8> load_image_rgba8(const std::string& path) {
+    auto encoded_res = read_image_file(path_from_utf8(path), path);
+    if (!encoded_res) {
+        return std::unexpected(encoded_res.error());
+    }
+    return decode_image_rgba8(*encoded_res, path);
 }
 
 Result<HdrImage> load_hdr_rgba32f(const std::filesystem::path& fs_path) {

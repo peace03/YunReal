@@ -156,6 +156,9 @@ struct Event {
     f32 mouse_y = 0.0f;
     f32 wheel_x = 0.0f;
     f32 wheel_y = 0.0f;
+    /// Relative motion for MouseMove (meaningful in relative mouse mode).
+    f32 mouse_dx = 0.0f;
+    f32 mouse_dy = 0.0f;
 };
 
 /// Platform window abstraction (SDL3 backend in Phase 1; supports headless null window).
@@ -170,6 +173,10 @@ public:
     /// Input injected by another process (needs WindowDesc::accept_injected_input). Default: none.
     virtual void poll_injected_input(InjectedInput& out) { out = {}; }
     [[nodiscard]] virtual void* native_handle() const noexcept = 0;
+
+    /// Relative (locked, hidden cursor) mouse mode. Default: unsupported no-op.
+    virtual void set_relative_mouse_mode(bool enabled) { (void)enabled; }
+    [[nodiscard]] virtual bool relative_mouse_mode() const noexcept { return false; }
 
     /// Returns Vulkan instance extensions required by this window (empty if headless).
     [[nodiscard]] virtual std::vector<std::string> required_vulkan_extensions() const = 0;

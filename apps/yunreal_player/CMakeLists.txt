@@ -10,5 +10,6 @@ add_executable(yunreal_player
 target_link_libraries(yunreal_player
     PRIVATE
         yr::runtime
+        yr::imgui_rhi
         yr_compiler_options
 )

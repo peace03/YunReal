@@ -1,6 +1,25 @@
-add_library(yr_editor_core STATIC
+# Pure yr::rhi Dear ImGui renderer, shared by the editor and the player HUD.
+add_library(yr_imgui_rhi STATIC
     src/imgui_rhi_renderer.cpp
     src/imgui_rhi_draw.cpp
+)
+add_library(yr::imgui_rhi ALIAS yr_imgui_rhi)
+
+target_include_directories(yr_imgui_rhi
+    PUBLIC
+        "${CMAKE_CURRENT_SOURCE_DIR}/include"
+)
+
+target_link_libraries(yr_imgui_rhi
+    PUBLIC
+        yr::rhi
+        imgui::imgui
+    PRIVATE
+        yr::asset
+        yr_compiler_options
+)
+
+add_library(yr_editor_core STATIC
     src/editor_app.cpp
     src/editor_mcp_sync.cpp
     src/editor_panels.cpp
@@ -17,6 +36,7 @@ target_include_directories(yr_editor_core
 target_link_libraries(yr_editor_core
     PUBLIC
         yr::runtime
+        yr::imgui_rhi
         imgui::imgui
         imguizmo::imguizmo
         yr_compiler_options

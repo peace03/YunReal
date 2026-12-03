@@ -73,6 +73,13 @@ struct PostProcessVolume {
     f32 fog_anisotropy = 0.6f;
     f32 gtao_radius = 1.2f;
     f32 gtao_intensity = 1.0f;
+    f32 fog_max_distance = 200.0f;
+    f32 fog_height_falloff = 0.035f;
+    f32 fog_base_height = 0.0f;
+    f32 aerial_perspective_strength = 1.0f;
+    f32 tonemap_contrast = 1.0f;
+    f32 tonemap_saturation = 1.0f;
+    u32 tonemap_look = 0; // 0 = Default, 1 = Punchy
 };
 
 // ---- Phase 3 components -------------------------------------------------

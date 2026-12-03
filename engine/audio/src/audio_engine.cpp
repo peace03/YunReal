@@ -14,7 +14,9 @@
 #include <limits>
 #include <new>
 #include <optional>
+#include <string>
 #include <unordered_map>
+#include <utility>
 
 namespace yr::audio {
 
@@ -60,6 +62,7 @@ struct AudioEngine::Impl {
     std::vector<std::unique_ptr<Voice>> voices; // stable addresses for ma_sound
     std::vector<u32> free_slots;
     std::unordered_map<u64, VoiceHandle> ecs_voices; // entity id -> voice
+    ClipResolver clip_resolver;
 
     ~Impl() { shutdown(); }
 
@@ -365,6 +368,27 @@ Result<void> AudioEngine::sync_from_ecs(ecs::World& world) {
         return std::unexpected<Error>(*failure);
     }
     return {};
+}
+
+void AudioEngine::set_clip_resolver(ClipResolver resolver) {
+    impl_->clip_resolver = std::move(resolver);
+}
+
+Result<VoiceHandle> AudioEngine::play_clip(std::string_view clip, const VoiceDesc& desc) {
+    if (clip.starts_with("tone:")) {
+        const std::string hz(clip.substr(5));
+        return play_tone(std::strtof(hz.c_str(), nullptr), 1.0f, desc);
+    }
+    const std::filesystem::path path = impl_->clip_resolver
+        ? impl_->clip_resolver(clip)
+        : std::filesystem::path(std::string(clip));
+    return play_wav(path, desc);
+}
+
+void AudioEngine::set_ecs_voice_playing(u64 entity_id, bool playing) {
+    // ponytail: Phase 0 contract stub; ECR-03 implements start/stop of ECS voices.
+    (void)entity_id;
+    (void)playing;
 }
 
 } // namespace yr::audio

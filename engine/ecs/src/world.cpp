@@ -64,6 +64,13 @@ void World::register_core_components() {
         .member<float>("fog_anisotropy")
         .member<float>("gtao_radius")
         .member<float>("gtao_intensity")
+        .member<float>("fog_max_distance")
+        .member<float>("fog_height_falloff")
+        .member<float>("fog_base_height")
+        .member<float>("aerial_perspective_strength")
+        .member<float>("tonemap_contrast")
+        .member<float>("tonemap_saturation")
+        .member<uint32_t>("tonemap_look")
         .add(flecs::OnInstantiate, flecs::Inherit);
 
     world_.component<RigidBody>("yr.RigidBody")

@@ -77,6 +77,14 @@ export interface PostProcessVolume {
     fog_anisotropy: number;
     gtao_radius: number;
     gtao_intensity: number;
+    fog_max_distance?: number;
+    fog_height_falloff?: number;
+    fog_base_height?: number;
+    aerial_perspective_strength?: number;
+    tonemap_contrast?: number;
+    tonemap_saturation?: number;
+    /** 0 = Default, 1 = Punchy. */
+    tonemap_look?: number;
 }
 
 export interface ScriptContext<TProps = Record<string, unknown>> {
@@ -86,8 +94,17 @@ export interface ScriptContext<TProps = Record<string, unknown>> {
     /** True while the key is held, e.g. "w", "a", "space", "left". Always false headless. */
     isKeyDown(key: string): boolean;
     /** Pointer in window client coordinates; buttons is a bit mask (1 left, 2 right, 4 middle);
-     *  wheelX/wheelY are this update's scroll notches (+y = away from the user). All 0 headless. */
-    getMouse(): { x: number; y: number; buttons: number; wheelX: number; wheelY: number };
+     *  wheelX/wheelY are this update's scroll notches (+y = away from the user); dx/dy are the
+     *  relative motion since the previous frame (valid while the mouse is locked). All 0 headless. */
+    getMouse(): {
+        x: number;
+        y: number;
+        buttons: number;
+        wheelX: number;
+        wheelY: number;
+        dx: number;
+        dy: number;
+    };
     /** True while the button is held: 0/"left", 1/"right", 2/"middle". Always false headless. */
     isMouseDown(button: 0 | 1 | 2 | "left" | "right" | "middle"): boolean;
     /** Scroll notches delivered since the previous update (+y = away from the user). */
@@ -97,6 +114,30 @@ export interface ScriptContext<TProps = Record<string, unknown>> {
     setTransform(transform: Transform): void;
     getName(): string;
     log(message: string): void;
+    /** Shows/hides this entity's MeshRenderer. */
+    setVisible(visible: boolean): void;
+    /** Sets this entity's Camera vertical field of view in degrees. */
+    setCameraFov(fovDeg: number): void;
+    /** Updates this entity's PointLight. */
+    setLight(opts: { color?: Vec3; intensity?: number; radius?: number }): void;
+    /** Enables/disables this entity's ParticleEmitter. */
+    setParticleEnabled(enabled: boolean): void;
+    /** Plays a one-shot clip at this entity. */
+    playSound(clip: string, opts?: { volume?: number; pitch?: number }): void;
+    /** Starts/stops this entity's AudioSource voice. */
+    setAudioPlaying(playing: boolean): void;
+    /** Requests relative (locked, hidden) mouse mode. Ignored headless. */
+    setMouseLocked(locked: boolean): void;
+    /** Draws/updates HUD text `id` at window pixel (x, y). Ignored headless. */
+    hudText(
+        id: string,
+        text: string,
+        x: number,
+        y: number,
+        opts?: { size?: number; color?: [number, number, number, number] }
+    ): void;
+    /** Removes HUD text `id`, or all HUD text when omitted. */
+    hudClear(id?: string): void;
 }
 
 export type Entity<TProps = Record<string, unknown>> = ScriptContext<TProps>;

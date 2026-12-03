@@ -62,6 +62,15 @@ struct MaterialAsset {
     f32 ior = 1.5f;
     /// KHR_materials_volume attenuationDistance (meters): base color is reached after this path.
     f32 absorption_distance = 4.0f;
+    /// glTF doubleSided (renderer default: no back-face culling).
+    bool double_sided = true;
+};
+
+/// Encoded image bytes embedded in a glTF/GLB (bufferView or data URI); `name` is the key
+/// that material texture fields refer to.
+struct EmbeddedImage {
+    std::string name;
+    std::vector<u8> bytes;
 };
 
 /// One placement of a glTF mesh: the default scene's node world transform (column-major 4x4).
@@ -78,6 +87,7 @@ struct SceneAsset {
     std::vector<MaterialAsset> materials;
     /// Default-scene node placements. Without scene nodes: one identity instance per mesh.
     std::vector<MeshInstance> instances;
+    std::vector<EmbeddedImage> embedded_images;
 };
 
 /// Loads glTF 2.0 assets via fastgltf + meshoptimizer in Phase 1.

@@ -88,6 +88,23 @@ struct PbrMaterialData {
     f32 ior = 1.5f;
     /// Path length (meters) after which transmitted light is tinted to base_color (Beer-Lambert).
     f32 absorption_distance = 4.0f;
+    /// false = back faces culled (glTF doubleSided / .yun.mat double_sided).
+    bool double_sided = true;
+    /// Thin-surface back-lighting share (foliage, cloth); 0 = off.
+    f32 translucency = 0.0f;
+    /// Detail layer: tiled albedo/normal blended over the base maps by detail_strength.
+    rhi::TextureHandle detail_albedo_tex{};
+    rhi::TextureHandle detail_normal_tex{};
+    std::array<f32, 2> detail_tiling = {8.0f, 8.0f};
+    f32 detail_strength = 0.0f;
+    /// Triplanar blend on steep slopes (normal.y below the threshold); 0 strength = off.
+    f32 triplanar_slope_threshold = 0.82f;
+    f32 triplanar_strength = 0.0f;
+    /// Clamp (meters) for the refracted view path used by transmission absorption.
+    f32 max_refraction_path = 1.0f;
+    /// Water: shoreline foam depth (meters, 0 = off) and normal-map scroll speed.
+    f32 water_foam_depth = 0.0f;
+    f32 water_normal_scroll_speed = 0.0f;
 
     /// Skipped by CSM and the G-Buffer; drawn back-to-front by render_transparent.
     [[nodiscard]] bool is_transparent() const noexcept {
@@ -170,6 +187,8 @@ struct PbrPipelineDesc {
     u32 ibl_env_size = 512;
     bool enable_gtao = true;
     bool enable_csm = true;
+    /// Depth convention: true = Reversed-Z (near 1, far 0, GreaterEqual depth test).
+    bool reversed_z = false;
 };
 
 /// Deferred PBR rendering pipeline (CSM shadows, G-Buffer, IBL bake, GTAO, Cook-Torrance lighting).

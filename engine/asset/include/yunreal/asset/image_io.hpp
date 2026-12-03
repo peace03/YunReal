@@ -4,6 +4,7 @@
 #include "yunreal/core/types.hpp"
 
 #include <filesystem>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -23,6 +24,8 @@ struct HdrImage {
 };
 
 [[nodiscard]] Result<ImageRgba8> load_image_rgba8(const std::string& path);
+/// Decodes an encoded image (PNG/JPEG/...) held in memory, e.g. a GLB-embedded texture.
+[[nodiscard]] Result<ImageRgba8> load_image_rgba8_from_memory(std::span<const u8> encoded_bytes);
 /// Decodes a Radiance `.hdr` (or any stb-decodable image) into linear RGBA32F.
 [[nodiscard]] Result<HdrImage> load_hdr_rgba32f(const std::filesystem::path& path);
 /// Full mip chain (level 0 = `base`) down to 1x1 with a 2x2 box filter. `srgb` averages in

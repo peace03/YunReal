@@ -6,8 +6,6 @@
 #include <chrono>
 #include <cstring>
 #include <filesystem>
-#include <fstream>
-#include <glaze/glaze.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include <optional>
@@ -18,72 +16,12 @@
 
 namespace yr::runtime {
 
-namespace frame_detail {
-
-struct MaterialDoc {
-    std::string shader = "pbr_deferred";
-    std::unordered_map<std::string, f32> scalars;
-    std::unordered_map<std::string, std::vector<f32>> vectors;
-};
-
-} // namespace frame_detail
-
 namespace {
 
 [[nodiscard]] std::array<f32, 16> mat4_to_array(const Mat4& m) noexcept {
     std::array<f32, 16> out{};
     std::memcpy(out.data(), glm::value_ptr(m), sizeof(out));
     return out;
-}
-
-void apply_material_file(const std::filesystem::path& scene_dir,
-                         const std::string& mat_rel_path,
-                         render::PbrMaterialData& out_mat) {
-    const std::filesystem::path mat_path = detail::resolve_scene_asset_path(scene_dir, mat_rel_path);
-    if (mat_path.empty()) {
-        return;
-    }
-    std::ifstream ifs(mat_path, std::ios::in | std::ios::binary);
-    if (!ifs) {
-        return;
-    }
-    const std::string text((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
-    frame_detail::MaterialDoc doc{};
-    if (glz::read<glz::opts{.error_on_unknown_keys = false}>(doc, text)) {
-        return;
-    }
-    if (auto it = doc.scalars.find("metallic"); it != doc.scalars.end()) {
-        out_mat.metallic_factor = it->second;
-    }
-    if (auto it = doc.scalars.find("roughness"); it != doc.scalars.end()) {
-        out_mat.roughness_factor = it->second;
-    }
-    // Glass/water: "transparent" (0/1), "transmission", "ior", "absorption_distance" (meters).
-    if (auto it = doc.scalars.find("transparent"); it != doc.scalars.end()) {
-        out_mat.transparent = it->second != 0.0f;
-    }
-    if (auto it = doc.scalars.find("transmission"); it != doc.scalars.end()) {
-        out_mat.transmission = it->second;
-    }
-    if (auto it = doc.scalars.find("ior"); it != doc.scalars.end()) {
-        out_mat.ior = it->second;
-    }
-    if (auto it = doc.scalars.find("absorption_distance"); it != doc.scalars.end()) {
-        out_mat.absorption_distance = it->second;
-    }
-    if (auto it = doc.vectors.find("base_color");
-        it != doc.vectors.end() && it->second.size() >= 3) {
-        out_mat.base_color_factor = {
-            it->second[0],
-            it->second[1],
-            it->second[2],
-            it->second.size() >= 4 ? it->second[3] : 1.0f,
-        };
-    }
-    if (auto it = doc.vectors.find("emissive");
-        it != doc.vectors.end() && it->second.size() >= 3) {
-        out_mat.emissive_factor = {it->second[0], it->second[1], it->second[2]};
-    }
 }
 
 /// Merges placements that share geometry range and material into one instanced PbrDrawItem, so
@@ -271,7 +209,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         const u64 eid = static_cast<u64>(e.id());
 
         render::PbrMaterialData mat{};
-        apply_material_file(active_scene_dir, mr.material, mat);
+        detail::apply_material_file(active_scene_dir, mr.material, mat);
 
         for (usize inst_i = 0; inst_i < model->instances.size(); ++inst_i) {
             const CachedModelInstance& inst = model->instances[inst_i];
@@ -299,7 +237,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
             for (const auto& part : cached->parts) {
                 render::PbrMaterialData part_mat = part.material;
                 if (!mr.material.empty()) {
-                    apply_material_file(active_scene_dir, mr.material, part_mat);
+                    detail::apply_material_file(active_scene_dir, mr.material, part_mat);
                 }
                 batcher.add(cached->vb, cached->ib, part.first_index, part.index_count, part_mat,
                             model_arr, prev_arr);

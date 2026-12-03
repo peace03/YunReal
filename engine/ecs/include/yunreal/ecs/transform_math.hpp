@@ -84,4 +84,9 @@ namespace yr::ecs {
     return out;
 }
 
+/// Finite-far Reversed-Z perspective (right-handed, NDC z in [0,1]): near maps to 1, far to 0.
+[[nodiscard]] inline Mat4 perspective_reversed_z(f32 fov_y_rad, f32 aspect, f32 near_z, f32 far_z) {
+    return glm::perspectiveRH_ZO(fov_y_rad, aspect, far_z, near_z);
+}
+
 } // namespace yr::ecs

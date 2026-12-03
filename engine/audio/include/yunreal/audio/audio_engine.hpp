@@ -7,10 +7,15 @@
 #include "yunreal/ecs/world.hpp"
 
 #include <filesystem>
+#include <functional>
 #include <memory>
+#include <string_view>
 #include <vector>
 
 namespace yr::audio {
+
+/// Maps a clip id (AudioSource::clip / ctx.playSound) to a playable file path.
+using ClipResolver = std::function<std::filesystem::path(std::string_view)>;
 
 struct VoiceTag;
 using VoiceHandle = Handle<VoiceTag>;
@@ -81,6 +86,16 @@ public:
                                                const VoiceDesc& desc = {});
     [[nodiscard]] Result<void> set_voice_position(VoiceHandle voice, const Vec3& position);
     void stop(VoiceHandle voice);
+
+    /// Clip id -> path mapping used by play_clip (and ECS voices). Empty = use the id as a path.
+    void set_clip_resolver(ClipResolver resolver);
+
+    /// One-shot playback by clip id: "tone:<hz>" plays a generated sine, anything else is
+    /// resolved through the clip resolver and played as a WAV.
+    [[nodiscard]] Result<VoiceHandle> play_clip(std::string_view clip, const VoiceDesc& desc = {});
+
+    /// Starts/stops the ECS-managed voice of an AudioSource entity.
+    void set_ecs_voice_playing(u64 entity_id, bool playing);
 
     /// Starts voices for ECS AudioSource entities and tracks the AudioListener entity.
     [[nodiscard]] Result<void> sync_from_ecs(ecs::World& world);
