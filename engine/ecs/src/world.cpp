@@ -107,6 +107,9 @@ void World::register_core_components() {
         .member<bool>("enabled")
         .add(flecs::OnInstantiate, flecs::Inherit);
 
+    world_.component<WaterSurface>("yr.WaterSurface")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+
     world_.component<CharacterController>("yr.CharacterController")
         .member<float>("radius")
         .member<float>("height")
@@ -193,5 +196,6 @@ template Result<std::string> World::json_schema_for<ParticleEmitter>();
 template Result<std::string> World::json_schema_for<Terrain>();
 template Result<std::string> World::json_schema_for<FoliageField>();
 template Result<std::string> World::json_schema_for<WindSettings>();
+template Result<std::string> World::json_schema_for<WaterSurface>();
 
 } // namespace yr::ecs

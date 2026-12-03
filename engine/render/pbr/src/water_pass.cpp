@@ -1,0 +1,313 @@
+// ECR-G05/G06 ocean pass: one instanced draw of the culled camera-centered clipmap patches over
+// hdr_lit, with depth test + depth write against the real depth buffer. The shader reads snapshots
+// of the opaque depth and hdr_lit taken right before the draw.
+#include "pbr_internal.hpp"
+#include "pbr_shader_utils.hpp"
+#include "yunreal/core/log.hpp"
+#include "yunreal/render/terrain_clipmap.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+#include <vector>
+
+namespace yr::render {
+
+namespace {
+
+/// Refraction UV offset cap (m), independent of the absorption path cap (max_depth_m).
+constexpr f32 kRefractionCapM = 1.5f;
+
+[[nodiscard]] f32 finite_max(f32 v, f32 lo, f32 fallback) noexcept {
+    return std::isfinite(v) ? std::max(v, lo) : fallback;
+}
+
+[[nodiscard]] f64 shore_omega_t(const water::GerstnerWave& g, f32 t) noexcept {
+    return std::fmod(static_cast<f64>(g.omega) * static_cast<f64>(t), 2.0 * std::numbers::pi);
+}
+
+} // namespace
+
+namespace pbr_detail {
+
+f32 wrapped_water_time(f32 t) noexcept {
+    if (!std::isfinite(t)) {
+        return 0.0f;
+    }
+    const f32 r = std::fmod(t, water::kRepeatSeconds);
+    return r < 0.0f ? r + water::kRepeatSeconds : r;
+}
+
+std::array<std::array<f32, 4>, 2> water_wet_constants(const std::optional<PbrWaterData>& water) noexcept {
+    if (!water.has_value()) {
+        return {};
+    }
+    const PbrWaterData& w = *water;
+    const water::GerstnerWave g = water::build_gerstner_waves(w)[0];
+    const f32 t = wrapped_water_time(w.time_seconds);
+    return {{{w.sea_level_y, finite_max(w.wet_band_m, 0.0f, 0.0f), finite_max(w.wet_runup_m, 0.0f, 0.0f),
+              std::clamp(finite_max(w.wet_darken, 0.0f, 0.0f), 0.0f, 1.0f)},
+             {g.dir.x * g.k, g.dir.y * g.k, static_cast<f32>(shore_omega_t(g, t)),
+              std::clamp(finite_max(w.wet_roughness_drop, 0.0f, 0.0f), 0.0f, 1.0f)}}};
+}
+
+} // namespace pbr_detail
+
+Result<void> PbrPipeline::Impl::init_water(rhi::IRhiDevice& device, asset::IShaderCompiler& compiler,
+                                           const std::filesystem::path& shader_dir) {
+    auto& w = water;
+    for (auto [dst, entry, stage, name] :
+         {std::tuple{&w.vs, "vs_main", rhi::ShaderStage::Vertex, "pbr_water_vs"},
+          std::tuple{&w.fs, "fs_main", rhi::ShaderStage::Fragment, "pbr_water_fs"}}) {
+        auto res = pbr_detail::compile_pbr_shader(device, compiler, shader_dir, "water_surface.slang", entry, stage, name,
+                                                  desc.reversed_z);
+        if (!res) return std::unexpected(res.error());
+        *dst = *res;
+    }
+    std::vector<rhi::ResourceBindingDesc> bindings = {
+        {.set = 0, .binding = 0, .kind = rhi::BindingKind::ConstantBuffer},
+        {.set = 0, .binding = 1, .kind = rhi::BindingKind::StorageBufferSrv},
+    };
+    for (u32 b = 2; b <= 9; ++b) {
+        bindings.push_back({.set = 0, .binding = b, .is_texture = true, .kind = rhi::BindingKind::TextureSrv});
+    }
+    for (u32 b = 10; b <= 12; ++b) {
+        bindings.push_back({.set = 0, .binding = b, .kind = rhi::BindingKind::Sampler});
+    }
+    auto pso = device.create_graphics_pipeline({
+        .vertex_shader = w.vs,
+        .fragment_shader = w.fs,
+        .vertex_attributes = {{.semantic_name = "TEXCOORD", .format = rhi::Format::RG32_FLOAT, .offset_bytes = 0,
+                               .buffer_slot = 0}},
+        .bindings = std::move(bindings),
+        .vertex_stride_bytes = sizeof(f32) * 2u,
+        .color_formats = {rhi::Format::RGBA16_FLOAT},
+        .depth_format = rhi::Format::D32_FLOAT,
+        .depth_test = true,
+        .depth_write = true,
+        .cull_back = false,
+        .debug_name = "pbr_water_pso",
+        .depth_compare = desc.reversed_z ? rhi::CompareOp::GreaterOrEqual : rhi::CompareOp::LessOrEqual,
+    });
+    if (!pso) return std::unexpected(pso.error());
+    w.pso = *pso;
+
+    // Bound while the waves are Gerstner so FFT never changes the descriptor layout (>= 2 slices
+    // keeps it a Texture2DArray view).
+    auto fallback = device.create_texture({.width = 1, .height = 1, .format = rhi::Format::RGBA16_FLOAT,
+                                           .debug_name = "pbr_water_fft_fallback", .array_size = 2});
+    if (!fallback) return std::unexpected(fallback.error());
+    w.fallback_fft = *fallback;
+    const std::array<u8, 8> zero{};
+    for (u32 s = 0; s < 2; ++s) {
+        if (auto r = device.upload_texture_slice(w.fallback_fft, zero, 0, s); !r) return r;
+    }
+    return init_water_fft(device, compiler, shader_dir);
+}
+
+void PbrPipeline::Impl::destroy_water(rhi::IRhiDevice& device) {
+    destroy_water_fft(device);
+    auto& w = water;
+    if (w.pso.is_valid()) device.destroy_pipeline(w.pso);
+    for (rhi::ShaderHandle* s : {&w.vs, &w.fs}) {
+        if (s->is_valid()) device.destroy_shader(*s);
+    }
+    for (rhi::TextureHandle* t : {&w.depth_copy, &w.fallback_fft}) {
+        if (t->is_valid()) device.destroy_texture(*t);
+    }
+    w = {};
+}
+
+bool PbrPipeline::Impl::water_drawable() const noexcept {
+    return water.data.has_value() && water.pso.is_valid() && std::isfinite(water.data->clipmap_cell_m) &&
+           water.data->clipmap_cell_m > 0.0f && water.data->clipmap_levels > 0u &&
+           std::isfinite(water.data->sea_level_y);
+}
+
+Result<void> PbrPipeline::Impl::render_water(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,
+                                             const PbrCameraData& camera, const PbrLightData& lights,
+                                             const IblResources& ibl, rhi::TextureHandle depth,
+                                             rhi::TextureHandle hdr_lit, u32 width, u32 height) {
+    water.last_patch_count = 0;
+    if (!water_drawable()) {
+        return {};
+    }
+    const PbrWaterData& w = *water.data;
+    const u32 levels = std::clamp(w.clipmap_levels, 1u, terrain::kMaxLevels);
+    const f32 cell = w.clipmap_cell_m;
+    const f32 coarse = cell * static_cast<f32>(1u << (levels - 1u));
+    // Clipmap local frame: snapped to the coarsest level's 2-cell grid, so every level's snap is
+    // identical in world space (no swimming) and local coordinates stay small.
+    const Vec2 cam(camera.position[0], camera.position[2]);
+    const f32 margin = static_cast<f32>(terrain::kLevelCells) * coarse;
+    const Vec2 origin = water::clipmap_frame_origin(cam, cell, levels);
+    const Vec2 cam_local = cam - origin;
+    const auto waves = water::build_gerstner_waves(w);
+    f32 amp = 0.0f;
+    for (const auto& g : waves) amp += g.amplitude;
+    const terrain::ClipmapBounds bounds{.origin = Vec3(origin.x, w.sea_level_y, origin.y),
+                                        .extent = Vec2(2.0f * margin),
+                                        .min_height = -(2.0f * amp + 1.0f),
+                                        .max_height = 2.0f * amp + 1.0f};
+    // Horizon skirt: the vertex shader pushes the coarsest level's outer edge `push` meters out.
+    const f32 outer_x = terrain::level_origin(cam_local.x, coarse);
+    const f32 outer_z = terrain::level_origin(cam_local.y, coarse);
+    const f32 half_span = 0.5f * static_cast<f32>(terrain::kLevelCells) * coarse;
+    const f32 push = std::max(0.6f * camera.far_plane - half_span, 0.0f);
+    const Mat4 view_proj = pbr_detail::mat4_from_array(camera.view_proj);
+    const auto all = terrain::build_clipmap_patches(cam_local, cell, levels);
+    std::vector<terrain::ClipmapPatch> inner;
+    std::vector<terrain::ClipmapPatch> skirts;
+    for (const auto& p : all) {
+        const bool edge = p.level + 1u == levels &&
+                          (p.origin_x <= outer_x + 1e-3f || p.origin_z <= outer_z + 1e-3f ||
+                           p.origin_x + static_cast<f32>(p.quads_x) * p.cell >= outer_x + 2.0f * half_span - 1e-3f ||
+                           p.origin_z + static_cast<f32>(p.quads_z) * p.cell >= outer_z + 2.0f * half_span - 1e-3f);
+        (edge && push > 0.0f ? skirts : inner).push_back(p);
+    }
+    auto kept = terrain::cull_and_sort_patches(inner, view_proj, bounds, cam_local);
+    // Skirt patches are culled by their pushed footprint (their unpushed AABB can be off screen while
+    // the horizon they stretch to is in view, e.g. from high above), then drawn last (farthest).
+    const terrain::ClipmapBounds skirt_bounds{.origin = bounds.origin - Vec3(push, 0.0f, push),
+                                              .extent = bounds.extent + Vec2(2.0f * push),
+                                              .min_height = bounds.min_height,
+                                              .max_height = bounds.max_height};
+    for (const auto& p : skirts) {
+        f32 x0 = p.origin_x, z0 = p.origin_z;
+        f32 x1 = x0 + static_cast<f32>(p.quads_x) * p.cell, z1 = z0 + static_cast<f32>(p.quads_z) * p.cell;
+        x0 -= x0 <= outer_x + 1e-3f ? push : 0.0f;
+        z0 -= z0 <= outer_z + 1e-3f ? push : 0.0f;
+        x1 += x1 >= outer_x + 2.0f * half_span - 1e-3f ? push : 0.0f;
+        z1 += z1 >= outer_z + 2.0f * half_span - 1e-3f ? push : 0.0f;
+        // Footprint proxy in skirt_bounds' frame (shifted by push; culling clamps to [0, extent]).
+        const terrain::ClipmapPatch proxy{.origin_x = x0 + push, .origin_z = z0 + push, .cell = std::max(x1 - x0, z1 - z0) / 32.0f,
+                                          .level = p.level, .quads_x = 32u, .quads_z = 32u};
+        if (!terrain::cull_and_sort_patches(std::span(&proxy, 1u), view_proj, skirt_bounds, cam_local).empty()) {
+            kept.push_back(p);
+        }
+    }
+    if (kept.empty()) {
+        return {};
+    }
+    std::vector<pbr_detail::TerrainPatchGpu> patches;
+    patches.reserve(kept.size());
+    for (const auto& p : kept) {
+        patches.push_back({.origin_cell_level = {p.origin_x, p.origin_z, p.cell, static_cast<f32>(p.level)},
+                           .quads = {p.quads_x, p.quads_z, 0u, 0u}});
+    }
+
+    // FFT waves: compute passes before the snapshots; textures bound at the fixed slots 8/9.
+    const bool fft = w.wave_mode == WaterWaveMode::Fft;
+    if (fft) {
+        if (auto r = update_water_fft(device, cmd_list); !r) return r;
+    }
+    const auto fft_lengths = water::fft_cascade_lengths(w);
+    const auto fft_waves = water::fft_cascade_wavelengths(w);
+
+    const UVec2 depth_extent = device.texture_extent(depth);
+    if (auto r = snapshot_texture(device, cmd_list, scene_color_copy, hdr_lit, width, height, rhi::Format::RGBA16_FLOAT,
+                                  "pbr_scene_color_copy");
+        !r) return r;
+    if (auto r = snapshot_texture(device, cmd_list, water.depth_copy, depth, std::max(depth_extent.x, 1u),
+                                  std::max(depth_extent.y, 1u), rhi::Format::D32_FLOAT, "pbr_water_depth_copy");
+        !r) return r;
+
+    Vec3 sun_ray(lights.sun_direction[0], lights.sun_direction[1], lights.sun_direction[2]);
+    const f32 sun_len = glm::length(sun_ray);
+    const Vec3 l_to_sun = (std::isfinite(sun_len) && sun_len > 1e-5f) ? (-sun_ray / sun_len)
+                                                                       : glm::normalize(Vec3(-0.4f, 0.8f, -0.3f));
+    const f32 sun_scale = std::max(0.0f, lights.sun.intensity_lux) / 30000.0f;
+    const bool has_ibl = ibl.irradiance_cubemap.is_valid() && ibl.prefilter_cubemap.is_valid();
+    const u32 flags = (has_ibl ? pbr_detail::kWaterFlagIbl : 0u) |
+                      (w.foam_tex.is_valid() ? pbr_detail::kWaterFlagFoamTex : 0u) |
+                      (w.detail_normal_tex.is_valid() ? pbr_detail::kWaterFlagDetailNormal : 0u);
+    const f32 t = pbr_detail::wrapped_water_time(w.time_seconds);
+    const bool ssr = w.reflection_mode != WaterReflectionMode::Ibl;
+    if ((w.reflection_mode == WaterReflectionMode::Planar || w.reflection_mode == WaterReflectionMode::Rt) &&
+        !water.warned_reflection) {
+        log_warn("WaterSurface.reflection_mode planar/rt is not supported yet; using ssr.");
+        water.warned_reflection = true;
+    }
+    const auto wet = pbr_detail::water_wet_constants(water.data);
+    const auto absorb = [&](usize i) { return finite_max(w.absorption_rgb[i], 0.0f, 0.0f); };
+    const f32 scatter_strength = finite_max(w.scatter_strength, 0.0f, 0.0f);
+    pbr_detail::WaterConstantsGpu c{
+        .view_proj = camera.view_proj,
+        .inv_view_proj = camera.inv_view_proj,
+        .camera_pos_near = {camera.position[0], camera.position[1], camera.position[2], camera.near_plane},
+        .sun_dir_far = {l_to_sun.x, l_to_sun.y, l_to_sun.z, camera.far_plane},
+        .sun_radiance_time = {lights.sun.color[0] * sun_scale, lights.sun.color[1] * sun_scale,
+                              lights.sun.color[2] * sun_scale, t},
+        .screen = {1.0f / static_cast<f32>(width), 1.0f / static_cast<f32>(height),
+                   static_cast<f32>(std::max(prefilter_mip_levels, 1u) - 1u), std::bit_cast<f32>(flags)},
+        .grid = {origin.x, origin.y, w.sea_level_y, push},
+        .grid_lod = {cam_local.x, cam_local.y, terrain::kMorphStartCells, terrain::kMorphEndCells},
+        .outer_square = {outer_x, outer_z, outer_x + 2.0f * half_span, outer_z + 2.0f * half_span},
+        .absorption = {absorb(0), absorb(1), absorb(2), finite_max(w.max_depth_m, 0.01f, 60.0f)},
+        .scatter = {w.scatter_color[0] * scatter_strength, w.scatter_color[1] * scatter_strength,
+                    w.scatter_color[2] * scatter_strength, finite_max(w.edge_fade_m, 0.0f, 0.15f)},
+        .foam = {finite_max(w.shore_foam_depth_m, 0.0f, 0.0f), finite_max(w.shore_foam_intensity, 0.0f, 0.0f),
+                 std::isfinite(w.crest_foam_threshold) ? w.crest_foam_threshold : 0.0f,
+                 finite_max(w.crest_foam_intensity, 0.0f, 0.0f)},
+        .shore = {wet[1][0], wet[1][1], wet[1][2], static_cast<f32>(levels - 1u)},
+        .reflection = {ssr ? 1.0f : 0.0f, finite_max(w.reflection_strength, 0.0f, 1.0f),
+                       static_cast<f32>(camera.frame_index % 1024u), kRefractionCapM},
+        .fft = {fft_lengths[0], fft_lengths[1], fft_lengths[2], fft ? 1.0f : 0.0f},
+        .fft_params = {std::clamp(finite_max(w.choppiness, 0.0f, 0.0f), 0.0f, 2.0f), fft_waves[0],
+                       fft_waves[1], fft_waves[2]},
+    };
+    for (u32 i = 0; i < water::kMaxWaves; ++i) {
+        const auto& g = waves[i];
+        c.waves[2u * i] = {g.dir.x, g.dir.y, g.k, g.amplitude};
+        c.waves[2u * i + 1u] = {g.omega, g.phase, g.steepness, 0.0f};
+    }
+    auto cb = ubo_arena.upload(device, pbr_detail::as_bytes(c));
+    if (!cb) return std::unexpected(cb.error());
+    auto inst = instance_arena.upload(device, std::span<const u8>(reinterpret_cast<const u8*>(patches.data()),
+                                                                  patches.size() * sizeof(patches[0])));
+    if (!inst) return std::unexpected(inst.error());
+
+    cmd_list.begin_render_pass({
+        .color_targets = {hdr_lit},
+        .clear_colors = {{.should_clear = false}},
+        .depth_target = depth,
+        .clear_depth = false,
+        .width = width,
+        .height = height,
+        .debug_name = "pbr_water",
+    });
+    cmd_list.set_pipeline(water.pso);
+    cmd_list.set_uniform_buffer(0, 0, cb->buffer, cb->offset_bytes, cb->size_bytes);
+    cmd_list.set_storage_buffer(0, 1, inst->buffer, inst->offset_bytes, inst->size_bytes);
+    cmd_list.set_texture(0, 2, water.depth_copy);
+    cmd_list.set_texture(0, 3, scene_color_copy);
+    cmd_list.set_texture(0, 4, has_ibl ? ibl.prefilter_cubemap : fallback_cube_tex);
+    cmd_list.set_texture(0, 5, has_ibl ? ibl.irradiance_cubemap : fallback_cube_tex);
+    cmd_list.set_texture(0, 6, w.foam_tex.is_valid() ? w.foam_tex : fallback_white_tex);
+    cmd_list.set_texture(0, 7, w.detail_normal_tex.is_valid() ? w.detail_normal_tex : fallback_normal_tex);
+    cmd_list.set_texture(0, 8, fft ? water.fft.disp : water.fallback_fft);
+    cmd_list.set_texture(0, 9, fft ? water.fft.slope : water.fallback_fft);
+    cmd_list.set_sampler(0, 10, linear_repeat_sampler);
+    cmd_list.set_sampler(0, 11, linear_clamp_sampler);
+    cmd_list.set_sampler(0, 12, point_clamp_sampler);
+    cmd_list.set_vertex_buffer(0, terrain.patch_vb, 0);
+    cmd_list.set_index_buffer(terrain.patch_ib, 0, true);
+    cmd_list.draw_indexed({.index_count = terrain.patch_index_count, .instance_count = static_cast<u32>(patches.size())});
+    cmd_list.end_render_pass();
+    water.last_patch_count = static_cast<u32>(patches.size());
+    return {};
+}
+
+void PbrPipeline::set_water(std::optional<PbrWaterData> water) {
+    impl_->water.data = std::move(water);
+}
+
+u32 PbrPipeline::last_water_patch_count() const noexcept {
+    return impl_ ? impl_->water.last_patch_count : 0u;
+}
+
+rhi::PipelineHandle PbrPipeline::water_pipeline() const noexcept {
+    return impl_ ? impl_->water.pso : rhi::PipelineHandle{};
+}
+
+} // namespace yr::render

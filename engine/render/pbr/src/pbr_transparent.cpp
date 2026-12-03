@@ -54,12 +54,26 @@ Result<void> PbrPipeline::render_transparent(rhi::IRhiDevice& device,
             order.emplace_back(distance_sq_to_camera(draws[i], camera), i);
         }
     }
-    if (order.empty()) {
+    const bool water = impl_->water_drawable();
+    if (order.empty() && !water) {
+        impl_->water.last_patch_count = 0;
         return {}; // opaque-only frame: no copy, no draw
     }
     if (!depth_tex.is_valid() || !hdr_lit.is_valid()) {
         return make_error(ErrorCode::InvalidArgument,
                           "render_transparent requires valid depth and hdr_lit textures.");
+    }
+    const UVec2 extent = device.texture_extent(hdr_lit);
+    const u32 width = (std::max)(extent.x != 0u ? extent.x : camera.width, 1u);
+    const u32 height = (std::max)(extent.y != 0u ? extent.y : camera.height, 1u);
+
+    // The ocean is always the farthest transparent layer: it draws first and writes depth, so the
+    // glass below re-snapshots hdr_lit (refracting the water) and is depth-tested against it.
+    if (auto r = impl_->render_water(device, cmd_list, camera, lights, ibl, depth_tex, hdr_lit, width, height); !r) {
+        return r;
+    }
+    if (order.empty()) {
+        return {};
     }
     std::ranges::sort(order, [](const auto& a, const auto& b) { return a.first > b.first; });
     std::vector<PbrDrawItem> sorted;
@@ -68,33 +82,12 @@ Result<void> PbrPipeline::render_transparent(rhi::IRhiDevice& device,
         sorted.push_back(draws[entry.second]);
     }
 
-    const UVec2 extent = device.texture_extent(hdr_lit);
-    const u32 width = (std::max)(extent.x != 0u ? extent.x : camera.width, 1u);
-    const u32 height = (std::max)(extent.y != 0u ? extent.y : camera.height, 1u);
-
     // Refraction reads the opaque scene while the pass writes hdr_lit: snapshot it first.
-    if (impl_->scene_color_copy.is_valid()) {
-        const UVec2 copy_extent = device.texture_extent(impl_->scene_color_copy);
-        if (copy_extent.x != width || copy_extent.y != height) {
-            // The previous frame (in flight) and this unsubmitted list may still use it: retire
-            // until both submissions after the current completed count have finished.
-            impl_->retired_scene_copies.push_back({impl_->scene_color_copy, completed + 2u});
-            impl_->scene_color_copy = {};
-        }
+    if (auto r = impl_->snapshot_texture(device, cmd_list, impl_->scene_color_copy, hdr_lit, width, height,
+                                         rhi::Format::RGBA16_FLOAT, "pbr_scene_color_copy");
+        !r) {
+        return r;
     }
-    if (!impl_->scene_color_copy.is_valid()) {
-        auto tex = device.create_texture({
-            .width = width,
-            .height = height,
-            .format = rhi::Format::RGBA16_FLOAT,
-            .debug_name = "pbr_scene_color_copy",
-        });
-        if (!tex) {
-            return std::unexpected(tex.error());
-        }
-        impl_->scene_color_copy = *tex;
-    }
-    cmd_list.copy_texture(impl_->scene_color_copy, hdr_lit);
 
     auto instances = pbr_detail::upload_draw_instances(device, impl_->instance_arena, sorted);
     if (!instances) {
@@ -185,6 +178,29 @@ Result<void> PbrPipeline::render_transparent(rhi::IRhiDevice& device,
                                .first_index = draw.first_index});
     }
     cmd_list.end_render_pass();
+    return {};
+}
+
+Result<void> PbrPipeline::Impl::snapshot_texture(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,
+                                                 rhi::TextureHandle& dst, rhi::TextureHandle src, u32 width,
+                                                 u32 height, rhi::Format format, const char* name) {
+    if (dst.is_valid()) {
+        const UVec2 copy_extent = device.texture_extent(dst);
+        if (copy_extent.x != width || copy_extent.y != height) {
+            // The previous frame (in flight) and this unsubmitted list may still use it: retire
+            // until both submissions after the current completed count have finished.
+            retired_scene_copies.push_back({dst, device.completed_submission_count() + 2u});
+            dst = {};
+        }
+    }
+    if (!dst.is_valid()) {
+        auto tex = device.create_texture({.width = width, .height = height, .format = format, .debug_name = name});
+        if (!tex) {
+            return std::unexpected(tex.error());
+        }
+        dst = *tex;
+    }
+    cmd_list.copy_texture(dst, src);
     return {};
 }
 

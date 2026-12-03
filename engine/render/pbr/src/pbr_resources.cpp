@@ -229,7 +229,8 @@ void PbrPipeline::destroy(rhi::IRhiDevice& device) {
         if (h.is_valid()) { device.destroy_texture(h); h = {}; }
     };
 
-    if (impl_->scene_color_copy.is_valid() || !impl_->retired_scene_copies.empty()) {
+    if (impl_->scene_color_copy.is_valid() || impl_->water.depth_copy.is_valid() ||
+        !impl_->retired_scene_copies.empty()) {
         device.wait_idle(); // retired copies may still be read by in-flight frames
     }
     for (auto& retired : impl_->retired_scene_copies) {
@@ -237,6 +238,7 @@ void PbrPipeline::destroy(rhi::IRhiDevice& device) {
     }
     impl_->retired_scene_copies.clear();
 
+    impl_->destroy_water(device);
     impl_->destroy_terrain(device);
     impl_->foliage.destroy(device);
     impl_->ubo_arena.destroy(device);

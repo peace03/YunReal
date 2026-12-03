@@ -41,6 +41,7 @@ struct SceneComponents {
     std::optional<Terrain> terrain;
     std::optional<FoliageField> foliage_field;
     std::optional<WindSettings> wind_settings;
+    std::optional<WaterSurface> water_surface;
 };
 
 struct SceneEntityDesc {
@@ -107,7 +108,8 @@ struct glz::meta<yr::ecs::SceneComponents> {
         "CharacterController", &T::character_controller,
         "Terrain", &T::terrain,
         "FoliageField", &T::foliage_field,
-        "WindSettings", &T::wind_settings);
+        "WindSettings", &T::wind_settings,
+        "WaterSurface", &T::water_surface);
 };
 
 template <>

@@ -2,6 +2,7 @@ add_executable(yr_core_ecs_tests
     test_core_ecs.cpp
     test_foliage_component.cpp
     test_terrain_component.cpp
+    test_water_component.cpp
 )
 
 target_link_libraries(yr_core_ecs_tests

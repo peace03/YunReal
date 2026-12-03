@@ -190,6 +190,9 @@ struct EngineRuntime::Impl {
                                              const ecs::FoliageField& field);
     [[nodiscard]] Result<render::PbrFoliageMesh> upload_foliage_mesh(const std::string& key,
                                                                     const std::string& material);
+    /// Passes the first visible WaterSurface to the PBR pipeline (nullopt without one); call per frame.
+    void update_water_render();
+    bool warned_water_mode = false;
     /// Swaps the live world to the scene produced by `load_into` and re-initializes physics,
     /// audio and scripts for it.
     [[nodiscard]] Result<ecs::SceneDocument> activate_scene(
@@ -229,6 +232,8 @@ namespace detail {
 /// Terrain heights in entity-local meters (height_offset + height_scale * normalized sample).
 [[nodiscard]] Result<std::vector<f32>> load_terrain_heights(const std::filesystem::path& scene_dir,
                                                             const ecs::Terrain& terrain);
+/// PbrWaterData of a WaterSurface (textures left invalid) at wave clock time_seconds.
+[[nodiscard]] render::PbrWaterData water_render_data(const ecs::WaterSurface& surface, f32 time_seconds);
 
 /// Uploads a `.yun.mat` texture (path, srgb) through a runtime's texture cache.
 using MaterialTextureLoader =

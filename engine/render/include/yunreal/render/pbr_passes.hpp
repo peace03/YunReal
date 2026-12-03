@@ -259,6 +259,104 @@ struct PbrTerrainData {
     bool cast_shadows = true;
 };
 
+enum class WaterWaveMode : u32 { Gerstner = 0, Fft = 1 };
+/// Planar and Rt are accepted but not implemented yet: they render as Ssr (one warning).
+enum class WaterReflectionMode : u32 { Ibl = 0, Ssr = 1, Planar = 2, Rt = 3 };
+
+/// One global ocean (ECR-G05/G06), POD mirror of ecs::WaterSurface. Drawn by render_transparent
+/// (and the RDG deferred_lighting pass) before the transparent meshes: it snapshots depth and
+/// hdr_lit, then writes the displaced surface into hdr_lit and the real depth buffer.
+struct PbrWaterData {
+    f32 sea_level_y = 0.0f;
+    /// Wave clock (seconds); wrapped into [0, water::kRepeatSeconds) by the pipeline.
+    f32 time_seconds = 0.0f;
+    WaterWaveMode wave_mode = WaterWaveMode::Gerstner;
+    f32 wave_height_m = 0.6f;
+    f32 wave_length_m = 40.0f;
+    f32 wind_speed_mps = 8.0f;
+    f32 wind_dir_deg = 0.0f;
+    f32 wind_spread = 0.7f;
+    f32 choppiness = 0.6f;
+    f32 wave_speed_scale = 1.0f;
+    u32 wave_seed = 1u;
+    std::array<f32, 3> absorption_rgb{0.45f, 0.07f, 0.02f};
+    std::array<f32, 3> scatter_color{0.0f, 0.20f, 0.26f};
+    f32 scatter_strength = 1.0f;
+    f32 max_depth_m = 60.0f;
+    f32 edge_fade_m = 0.15f;
+    f32 shore_foam_depth_m = 1.2f;
+    f32 shore_foam_intensity = 1.0f;
+    f32 crest_foam_threshold = 0.0f;
+    f32 crest_foam_intensity = 1.0f;
+    rhi::TextureHandle foam_tex{};          ///< optional RGBA8 foam pattern (R), tiles every 4 m
+    rhi::TextureHandle detail_normal_tex{}; ///< optional tangent-space ripple normals, tiles every 8 m
+    u32 clipmap_levels = 6;
+    f32 clipmap_cell_m = 0.5f;
+    WaterReflectionMode reflection_mode = WaterReflectionMode::Ssr;
+    f32 reflection_strength = 1.0f;
+    f32 caustics_intensity = 1.0f;
+    f32 caustics_scale_m = 6.0f;
+    f32 caustics_max_depth_m = 12.0f;
+    f32 wet_band_m = 0.6f;
+    f32 wet_runup_m = 0.8f;
+    f32 wet_darken = 0.5f;
+    f32 wet_roughness_drop = 0.7f;
+};
+
+/// CPU mirror of shaders/common/water_common.slang (tests, gameplay buoyancy).
+namespace water {
+inline constexpr u32 kMaxWaves = 8;
+/// Every wave frequency is a multiple of 2 pi / kRepeatSeconds, so the wave clock wraps seamlessly.
+inline constexpr f32 kRepeatSeconds = 240.0f;
+inline constexpr f32 kGravity = 9.81f;
+
+struct GerstnerWave {
+    Vec2 dir{1.0f, 0.0f}; ///< unit XZ propagation direction
+    f32 k = 0.0f;         ///< wavenumber 2 pi / wavelength
+    f32 amplitude = 0.0f;
+    f32 omega = 0.0f;     ///< angular frequency (rad/s)
+    f32 phase = 0.0f;
+    f32 steepness = 0.0f; ///< Q: sum(Q k A) over all waves never exceeds 1 (no loops)
+};
+
+struct WaveSample {
+    Vec3 displacement{0.0f}; ///< added to (x, sea_level, z)
+    Vec3 normal{0.0f, 1.0f, 0.0f};
+    f32 jacobian = 1.0f;     ///< < 0: the surface folds over (crest foam)
+};
+
+/// Deterministic 8-wave set of `w` (dominant wave first, along the wind).
+[[nodiscard]] std::array<GerstnerWave, kMaxWaves> build_gerstner_waves(const PbrWaterData& w) noexcept;
+/// Analytic displacement, normal and Jacobian; `fade_cell_m` fades waves shorter than 4 cells.
+[[nodiscard]] WaveSample sample_gerstner(std::span<const GerstnerWave> waves, Vec2 xz, f32 t,
+                                         f32 fade_cell_m = 0.0f) noexcept;
+/// Shore swell (dominant wave along the wind): wavenumber vector and period.
+[[nodiscard]] Vec2 shore_wave_vector(const PbrWaterData& w) noexcept;
+[[nodiscard]] f32 shore_period(const PbrWaterData& w) noexcept;
+/// Phase in [0, 1) of the shore swell at `xz`, time `t`: shared by shore foam and wet sand.
+[[nodiscard]] f32 shore_phase(const PbrWaterData& w, Vec2 xz, f32 t) noexcept;
+/// Run-up profile: fast rise over the first 30% of the period, slow retreat.
+[[nodiscard]] f32 shore_runup(f32 phase) noexcept;
+/// Wetness 0-1 of terrain at height `y` (sea level fully wet, 0 above the run-up line).
+[[nodiscard]] f32 shore_wetness(const PbrWaterData& w, Vec2 xz, f32 y, f32 t) noexcept;
+/// World XZ of the ocean clipmap's local (0, 0): snapped to the coarsest level's 2-cell grid and
+/// 128 coarse cells behind the camera, so every level snaps identically in world space.
+[[nodiscard]] Vec2 clipmap_frame_origin(Vec2 camera_xz, f32 base_cell, u32 levels) noexcept;
+
+/// FFT backend (wave_mode = Fft): kFftCascades periodic 256^2 tiles of decreasing length.
+inline constexpr u32 kFftSize = 256;
+inline constexpr u32 kFftCascades = 3;
+/// Tile length (m) of each cascade, longest first (4 dominant wavelengths, then / 7.3 each).
+[[nodiscard]] std::array<f32, kFftCascades> fft_cascade_lengths(const PbrWaterData& w) noexcept;
+/// Longest wave each cascade carries (cascade 0: the dominant wave, as Gerstner wave 0; c > 0: its
+/// band start L_c / 6). The shader fades a cascade out exactly like a Gerstner wave of that length.
+[[nodiscard]] std::array<f32, kFftCascades> fft_cascade_wavelengths(const PbrWaterData& w) noexcept;
+/// Initial spectrum, RGBA32F per texel ((c * N + y) * N + x): xy = h0(k), zw = conj(h0(-k)), with
+/// k = 2 pi (x - N/2, y - N/2) / L_c. Directional JONSWAP shape peaking at wave_length_m, each
+/// cascade owning its own wavenumber band, normalized so the time-averaged Hs is wave_height_m.
+[[nodiscard]] std::vector<f32> build_fft_h0(const PbrWaterData& w);
+} // namespace water
+
 struct PbrPipelineDesc {
     u32 shadow_map_resolution = 2048;
     u32 ibl_env_size = 512;
@@ -321,7 +419,8 @@ public:
     /// Transparent forward pass over `draws` (opaque ones are ignored): copies `hdr_lit` to an
     /// internal scene color, then draws back-to-front with screen-space refraction, Beer-Lambert
     /// absorption, Fresnel IBL/sun reflection and emissive, tested against the opaque `depth_tex`.
-    /// No transparent draw = no copy, no draw.
+    /// The ocean (set_water) is drawn first and writes its surface into `hdr_lit` and `depth_tex`.
+    /// No water and no transparent draw = no copy, no draw.
     [[nodiscard]] Result<void> render_transparent(rhi::IRhiDevice& device,
                                                   rhi::IRhiCommandList& cmd_list,
                                                   const PbrCameraData& camera,
@@ -350,6 +449,13 @@ public:
     [[nodiscard]] Result<PbrFoliageImpostor> bake_foliage_impostor(rhi::IRhiDevice& device,
                                                                   const PbrFoliageMesh& mesh,
                                                                   const FoliageBounds& bounds);
+    /// Ocean drawn by render_transparent until replaced; std::nullopt removes it (and the
+    /// terrain shoreline wetness). Textures stay owned by the caller.
+    void set_water(std::optional<PbrWaterData> water);
+    /// Clipmap patches drawn by the last water pass (after frustum culling; 0 without water).
+    [[nodiscard]] u32 last_water_patch_count() const noexcept;
+    /// Graphics PSO of the water surface (identical for every wave mode).
+    [[nodiscard]] rhi::PipelineHandle water_pipeline() const noexcept;
     [[nodiscard]] Result<void> register_with_rdg(RenderGraph& graph,
                                                  const PbrCameraData& camera,
                                                  const PbrLightData& lights,
