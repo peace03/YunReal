@@ -480,6 +480,35 @@ TEST_CASE("G08 lens flare needs a visible on-screen sun; white balance and defau
     hr.finish();
 }
 
+TEST_CASE("G08 TAA disabled for a frame restarts its history instead of blending a stale one",
+          "[postfx][vulkan][g08][taa]") {
+    G08Harness hr;
+    if (!hr.init(96, 64)) return;
+    auto s = neutral_settings();
+    // Checkerboard: neighbourhood clamping keeps part of a stale history visible (a uniform
+    // image would clamp it away entirely).
+    std::vector<f32> checker(static_cast<size_t>(hr.w) * hr.h * 4, 1.0f);
+    for (u32 y = 0; y < hr.h; ++y) {
+        for (u32 x = 0; x < hr.w; ++x) {
+            const f32 v = ((x / 2 + y / 2) % 2) ? 0.4f : 0.05f;
+            for (u32 c = 0; c < 3; ++c) checker[(static_cast<size_t>(y) * hr.w + x) * 4 + c] = v;
+        }
+    }
+    auto frame = [&](bool taa, bool bloom, f32 hdr) {
+        s.volume.taa_enabled = taa;
+        s.volume.bloom_enabled = bloom;
+        hr.prepare(hdr, hr.depth_at(5.0f), hdr < 1.0f ? &checker : nullptr); // geometry, not sky
+        hr.run([&] { REQUIRE(hr.postfx.execute_all(*hr.device, *hr.cmd, s, hr.inputs).has_value()); });
+        return hr.ldr();
+    };
+    (void)frame(true, true, 8.0f); // bright history
+    const auto plain = frame(false, false, 0.1f);
+    // Re-enabled TAA starts from this frame instead of blending the bright frame from before.
+    const auto again = frame(true, false, 0.1f);
+    CHECK(max_channel_diff(again, plain, {0, 1, 2}) <= 1);
+    hr.finish();
+}
+
 namespace {
 
 f32 ldr_luma(const std::vector<yr::u8>& px, size_t pixel) {

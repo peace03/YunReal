@@ -184,7 +184,7 @@ export function onUpdate(ctx: ScriptContext, dt: number): void {
 )";
 
 constexpr std::string_view kTrackTs = R"(
-import { CameraTrack, easeInOut } from "@yunreal/sdk";
+import { CameraTrack, easeInOut, FovKick } from "@yunreal/sdk";
 import type { ScriptContext } from "@yunreal/sdk";
 const near = (a: number, b: number, eps = 1e-4) => Math.abs(a - b) < eps;
 const wrap = (d: number) => ((d % 360) + 360) % 360;
@@ -217,6 +217,20 @@ export function onUpdate(ctx: ScriptContext, dt: number): void {
     const eased = new CameraTrack(track.keys, { ease: easeInOut });
     if (eased.sample(0.25)!.position[0] < mid.position[0] / 2 + 1e-6) ok |= 1024;
     if (track.apply(ctx, 0.5)) ok |= 2048;
+    // Non-finite FOV input never propagates: bad keys' fovDeg is ignored, bad easing falls back.
+    const badFov = new CameraTrack([{ t: 0, position: [0, 0, 0], rotationDeg: [0, 0, 0], fovDeg: NaN },
+                                    { t: 1, position: [1, 0, 0], rotationDeg: [0, 0, 0], fovDeg: Infinity }],
+                                   { ease: () => NaN, shakeDeg: NaN });
+    const bad = badFov.sample(0.5)!;
+    if (bad.fovDeg === undefined && near(bad.position[0], 0.5, 1e-3) && Number.isFinite(bad.rotationDeg[0])) ok |= 4096;
+    const kick = new FovKick(NaN, { maxKickDeg: Infinity, halfLife: NaN });
+    kick.kick(Infinity);
+    kick.kick(5);
+    const f1 = kick.update(ctx, 0.016);
+    kick.baseFovDeg = NaN;
+    const f2 = kick.update(ctx, 0.016);
+    if (Number.isFinite(f1) && f1 > 60 && f1 <= 72 && f2 === 60 && kick.impulse === 0) ok |= 8192;
+    track.apply(ctx, 0.5); // the checked camera FOV comes from the track again
     const tr = ctx.getTransform();
     tr.scale = [ok, 0, 0];
     ctx.setTransform(tr);
@@ -322,7 +336,7 @@ TEST_CASE("Camera feel: Catmull-Rom track sorts keys, takes the shortest angle a
     ScriptedEntity rig;
     REQUIRE(engine->attach_entity_script(rig.world, rig.e, tmp.dir / "track.ts").has_value());
     REQUIRE(engine->step_update(rig.world, 0.016f).has_value());
-    CHECK(rig.tr().scale[0] == 4095.0f); // all 12 checks
+    CHECK(rig.tr().scale[0] == 16383.0f); // all 14 checks
     CHECK(rig.tr().position[0] == Catch::Approx(0.5f).margin(1e-3));
     CHECK(rig.e.get<ecs::Camera>().fov_deg == Catch::Approx(60.0f)); // 50 -> 70 halfway
 }
