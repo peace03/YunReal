@@ -9,6 +9,8 @@
 #include "yunreal/render/render_graph.hpp"
 #include "yunreal/scene/scene_authoring.hpp"
 
+#include "runtime_terrain_vt.hpp"
+
 #ifdef YR_RUNTIME_HAS_PHASE3
 #include "yunreal/animation/animation_system.hpp"
 #include "yunreal/audio/audio_engine.hpp"
@@ -66,6 +68,7 @@ struct TerrainGpuState {
     std::string signature; ///< empty = nothing built
     std::optional<render::PbrTerrainData> data; ///< nullopt = build failed (warned once)
     std::vector<rhi::TextureHandle> owned;
+    std::unique_ptr<vt::VtStreamer> vt; ///< SVT macro albedo (Terrain.virtual_texture_pack)
     bool warned_transform = false;
 };
 
