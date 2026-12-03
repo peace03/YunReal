@@ -240,6 +240,30 @@ TEST_CASE("Horizon ocean writes its depth and color with nothing behind it", "[p
     REQUIRE(rig.device->validation_error_count() == 0u);
 }
 
+TEST_CASE("Horizon skirt stays visible from 500 m up", "[pbr][water][horizon][vulkan]") {
+    const bool rz = GENERATE(false, true);
+    water_test::Rig rig;
+    if (!rig.init(rz)) return;
+    // Looking 2.3 degrees down from 500 m: every clipmap ring (<= ~1 km out, >= 26 degrees down) is
+    // below the view, so only the horizon skirt (pushed out to ~12 km) can reach into it.
+    const auto cam = water_test::camera(Vec3(0.0f, 500.0f, 0.0f), Vec3(0.0f, 460.0f, -1000.0f), rig.width, rig.height,
+                                        rz, 40.0f, 20000.0f);
+    rig.pbr.set_water(std::nullopt);
+    const auto dry = rig.render(cam, water_test::sun_light());
+    rig.pbr.set_water(water_test::calm_water());
+    const auto sea = rig.render(cam, water_test::sun_light());
+    u32 ocean = 0, total = 0;
+    for (u32 y = rig.height / 2u + 4u; y < rig.height; ++y) {
+        for (u32 x = 0; x < rig.width; ++x) {
+            ++total;
+            ocean += std::abs(pbr_test::luminance(sea.at(x, y)) - pbr_test::luminance(dry.at(x, y))) > 1e-4f ? 1u : 0u;
+        }
+    }
+    INFO("rz " << rz << " patches " << rig.pbr.last_water_patch_count() << " ocean px " << ocean << "/" << total);
+    CHECK(rig.pbr.last_water_patch_count() > 0u);
+    CHECK(ocean * 100u >= total * 99u);
+    REQUIRE(rig.device->validation_error_count() == 0u);
+}
 TEST_CASE("Water pass skips without water and survives A -> B -> A resizes in flight", "[pbr][water][resize][vulkan]") {
     water_test::Rig rig;
     if (!rig.init(true, 96, 64)) return;

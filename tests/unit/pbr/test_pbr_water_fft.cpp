@@ -135,6 +135,12 @@ TEST_CASE("FFT h0 spectrum is Hermitian, seeded and normalized to Hs", "[pbr][wa
     const auto lengths = render::water::fft_cascade_lengths(w);
     CHECK(lengths[0] == 120.0f);
     CHECK((lengths[0] > lengths[1] && lengths[1] > lengths[2]));
+    // Distance fade: cascade 0 carries the dominant wave and fades exactly where Gerstner wave 0 does.
+    const auto longest = render::water::fft_cascade_wavelengths(w);
+    const f32 gerstner_dominant = 2.0f * std::numbers::pi_v<f32> / render::water::build_gerstner_waves(w)[0].k;
+    CHECK(std::abs(longest[0] - gerstner_dominant) < 1e-3f * gerstner_dominant);
+    CHECK((longest[0] > longest[1] && longest[1] > longest[2]));
+    CHECK(longest[1] <= lengths[1]);
 }
 
 TEST_CASE("GPU FFT butterfly kernel matches a CPU 2D inverse DFT", "[pbr][water][fft][vulkan]") {
