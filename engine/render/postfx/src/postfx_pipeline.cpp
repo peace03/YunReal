@@ -163,6 +163,8 @@ Result<void> PostFxPipeline::execute_all(rhi::IRhiDevice& device,
         if (auto r = execute_taa(device, cmd_list, settings, inputs); !r) {
             return r;
         }
+    } else {
+        impl_->taa_has_history = false; // re-enabling must not blend a long-stale history
     }
     if (auto r = execute_dof(device, cmd_list, settings, inputs); !r) {
         return r;
