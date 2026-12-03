@@ -262,7 +262,7 @@ TEST_CASE("Physics sync cleans up destroyed entities and isolates bad ones", "[p
     const u64 before = world.state_hash();
 
     good.destruct();
-    CHECK_FALSE(world.sync_from_ecs(ecs_world).has_value()); // bad는 여전히 실패
+    CHECK(world.sync_from_ecs(ecs_world).has_value()); // bad는 기록되어 재시도·재보고하지 않음
     CHECK(world.state_hash() != before);                     // good의 바디는 정리됨
     CHECK(world.state_hash() == empty_hash);
 }

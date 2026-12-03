@@ -42,6 +42,12 @@ MeshProvider test_provider(int* calls = nullptr) {
             src->meshes.push_back(box_mesh(Vec3(0.5f)));
             src->instances.push_back({.mesh_index = 0, .transform = glm::translate(Mat4(1.0f), Vec3(-2, 0, 0))});
             src->instances.push_back({.mesh_index = 0, .transform = glm::translate(Mat4(1.0f), Vec3(2, 0, 0))});
+        } else if (key == "offset") { // asymmetric: one unit box at x = +3
+            src->meshes.push_back(box_mesh(Vec3(0.5f)));
+            src->instances.push_back({.mesh_index = 0, .transform = glm::translate(Mat4(1.0f), Vec3(3, 0, 0))});
+        } else if (key == "foliage") { // MASK-only model: the runtime provider drops every triangle
+            src->meshes.push_back(MeshColliderMesh{.positions = box_mesh(Vec3(0.5f)).positions, .indices = {}});
+            src->instances.push_back({});
         } else if (key == "ground") {
             src->meshes.push_back(box_mesh(Vec3(10.0f, 0.5f, 10.0f)));
             src->instances.push_back({.mesh_index = 0, .transform = glm::translate(Mat4(1.0f), Vec3(0, -0.5f, 0))});
@@ -119,6 +125,7 @@ TEST_CASE("Mesh collider failures are reported without blocking other entities",
     w.set_mesh_provider(test_provider());
     REQUIRE(w.initialize().has_value());
     CHECK_FALSE(w.sync_from_ecs(ecs_world).has_value());
+    CHECK(w.sync_from_ecs(ecs_world).has_value()); // failed entities are recorded, not retried
     const auto hit = w.raycast(Vec3(2.0f, 20.0f, 0.0f), Vec3(0, -1, 0), 30.0f);
     REQUIRE(hit.has_value());
     CHECK(hit->user_data == hull.id());
@@ -160,4 +167,64 @@ TEST_CASE("Character walks on a mesh ground and never tunnels through a 5 cm mes
             CHECK(w.character_position(*c)->y == Approx(0.0f).margin(0.03f));
         }
     }
+}
+
+TEST_CASE("Mesh collider failures are skipped once, without repeated asset loads", "[physics][mesh][validation]") {
+    ecs::World ecs_world;
+    const auto add = [&ecs_world](const char* name, const char* mesh) {
+        auto e = ecs_world.create_entity(name);
+        e.set<ecs::Transform>({});
+        if (mesh != nullptr) e.set<ecs::MeshRenderer>({.mesh = mesh});
+        e.set<ecs::Collider>({.shape = "mesh"});
+        return e;
+    };
+    add("missing_a", "nope");
+    add("missing_b", "nope");
+    add("leaves", "foliage");
+    add("no_renderer", nullptr);
+    add("empty_key", "");
+
+    int calls = 0;
+    PhysicsWorld w;
+    w.set_mesh_provider(test_provider(&calls));
+    REQUIRE(w.initialize().has_value());
+    CHECK_FALSE(w.sync_from_ecs(ecs_world).has_value());
+    CHECK(calls == 2); // "nope" once (negative cache) + "foliage" once; empty keys never asked
+    for (int i = 0; i < 3; ++i) {
+        CHECK(w.sync_from_ecs(ecs_world).has_value());
+    }
+    CHECK(calls == 2);
+    // No fallback sphere anywhere: every entity sits at the origin.
+    CHECK_FALSE(w.raycast(Vec3(0.0f, 10.0f, 0.0f), Vec3(0, -1, 0), 20.0f).has_value());
+
+    // Fixing the inputs (here: a real model) retries that entity.
+    ecs_world.raw().lookup("empty_key").set<ecs::MeshRenderer>({.mesh = "two"});
+    REQUIRE(w.sync_from_ecs(ecs_world).has_value());
+    CHECK(w.raycast(Vec3(2.0f, 10.0f, 0.0f), Vec3(0, -1, 0), 20.0f).has_value());
+}
+
+TEST_CASE("Mesh collider keeps mirrored entity scale and rejects zero scale", "[physics][mesh][scale]") {
+    ecs::World ecs_world;
+    auto parent = ecs_world.create_entity("mirror_parent");
+    parent.set<ecs::Transform>({.scale = {-1.0f, 1.0f, 1.0f}});
+    auto mirrored = ecs_world.create_entity("mirrored", parent);
+    mirrored.set<ecs::Transform>({});
+    mirrored.set<ecs::MeshRenderer>({.mesh = "offset"});
+    mirrored.set<ecs::Collider>({.shape = "mesh"});
+
+    PhysicsWorld w;
+    w.set_mesh_provider(test_provider());
+    REQUIRE(w.initialize().has_value());
+    REQUIRE(w.sync_from_ecs(ecs_world).has_value());
+    // The +3 box is mirrored to x = -3 (a normalized positive scale would leave it at +3).
+    CHECK(w.raycast(Vec3(-3.0f, 10.0f, 0.0f), Vec3(0, -1, 0), 20.0f).has_value());
+    CHECK_FALSE(w.raycast(Vec3(3.0f, 10.0f, 0.0f), Vec3(0, -1, 0), 20.0f).has_value());
+
+    auto flat = ecs_world.create_entity("flat");
+    flat.set<ecs::Transform>({.position = {0.0f, 0.0f, 20.0f}, .scale = {0.0f, 1.0f, 1.0f}});
+    flat.set<ecs::MeshRenderer>({.mesh = "offset"});
+    flat.set<ecs::Collider>({.shape = "mesh"});
+    CHECK_FALSE(w.sync_from_ecs(ecs_world).has_value()); // zero scale is rejected, not replaced by 1
+    CHECK_FALSE(w.raycast(Vec3(3.0f, 10.0f, 20.0f), Vec3(0, -1, 0), 20.0f).has_value());
+    CHECK_FALSE(w.raycast(Vec3(0.0f, 10.0f, 20.0f), Vec3(0, -1, 0), 20.0f).has_value());
 }

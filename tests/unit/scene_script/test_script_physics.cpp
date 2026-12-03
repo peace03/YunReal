@@ -156,6 +156,7 @@ export function onUpdate(ctx: ScriptContext, dt: number): void {
     ctx.setHighlight("lamp", true, { color: [0, 1, 0], intensity: 2 });
     ctx.setHighlight("lamp2", false);
     ctx.setHighlight("ghost", true); // unknown id: ignored
+    ctx.setHighlight("lamp3", true, { color: [1e30, 5, 0], intensity: 1e30 }); // clamped, not Inf
     let rejected = 0;
     try { ctx.moveCharacter([NaN, 0, 0]); } catch (e) { rejected += 1; }
     try { ctx.moveCharacter([1, 0, 0], { jump: -1 }); } catch (e) { rejected += 1; }
@@ -188,6 +189,9 @@ export function onUpdate(ctx: ScriptContext, dt: number): void {
     lamp2.set<yr::ecs::Transform>({});
     lamp2.set<yr::ecs::MeshRenderer>({.mesh = "procedural://cube"});
     lamp2.set<yr::ecs::Highlight>({});
+    flecs::entity lamp3 = world.create_entity("lamp3");
+    lamp3.set<yr::ecs::Transform>({});
+    lamp3.set<yr::ecs::MeshRenderer>({.mesh = "procedural://cube"});
     flecs::entity plain = world.create_entity("plain");
     plain.set<yr::ecs::Transform>({});
 
@@ -210,6 +214,10 @@ export function onUpdate(ctx: ScriptContext, dt: number): void {
     CHECK(lamp.get<yr::ecs::Highlight>().color[1] == Catch::Approx(1.0f));
     CHECK(lamp.get<yr::ecs::Highlight>().intensity == Catch::Approx(2.0f));
     CHECK_FALSE(lamp2.has<yr::ecs::Highlight>());
+    REQUIRE(lamp3.has<yr::ecs::Highlight>());
+    CHECK(lamp3.get<yr::ecs::Highlight>().color[0] == 10.0f);
+    CHECK(lamp3.get<yr::ecs::Highlight>().color[1] == 5.0f);
+    CHECK(lamp3.get<yr::ecs::Highlight>().intensity == 100.0f);
     CHECK(plain.get<yr::ecs::Transform>().position[0] == Catch::Approx(1.0f));
     CHECK_FALSE(plain.has<yr::ecs::CharacterInput>());
 

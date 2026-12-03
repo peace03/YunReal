@@ -217,3 +217,46 @@ TEST_CASE("Runtime: scene patch and reload rebuild mesh colliders without leakin
     CHECK(tr.position[0] > 5.5f);
     CHECK(tr.position[1] > -1.05f);
 }
+
+TEST_CASE("Runtime: unbuildable colliders and characters warn and are skipped, the scene keeps running",
+          "[runtime][physics][mesh][validation]") {
+    TempDirGuard tmp;
+    write_level(tmp.dir);
+    // MASK-only model: no solid triangles at all.
+    write_text_file(tmp.dir / "foliage.gltf", R"({
+  "asset": { "version": "2.0" },
+  "buffers": [{ "byteLength": 44,
+    "uri": "data:application/octet-stream;base64,AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAAAAABAAIAAAA=" }],
+  "bufferViews": [{ "buffer": 0, "byteOffset": 0, "byteLength": 36 }, { "buffer": 0, "byteOffset": 36, "byteLength": 6 }],
+  "accessors": [
+    { "bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3", "min": [0, 0, 0], "max": [1, 1, 0] },
+    { "bufferView": 1, "componentType": 5123, "count": 3, "type": "SCALAR" }
+  ],
+  "materials": [{ "alphaMode": "MASK" }],
+  "meshes": [{ "primitives": [{ "attributes": { "POSITION": 0 }, "indices": 1, "material": 0 }] }],
+  "nodes": [{ "mesh": 0 }],
+  "scenes": [{ "nodes": [0] }]
+})");
+    std::string scene_text(kScene);
+    scene_text.insert(scene_text.rfind(']'), R"(,
+    { "id": "Foliage", "components": { "Transform": {}, "MeshRenderer": { "mesh": "foliage.gltf" },
+        "Collider": { "shape": "mesh" } } },
+    { "id": "Missing", "components": { "Transform": {}, "MeshRenderer": { "mesh": "missing.glb" },
+        "Collider": { "shape": "mesh" } } },
+    { "id": "NoRenderer", "components": { "Transform": {}, "Collider": { "shape": "convex" } } },
+    { "id": "DynamicMesh", "components": { "Transform": {}, "MeshRenderer": { "mesh": "level.gltf" },
+        "RigidBody": { "motion_type": "dynamic" }, "Collider": { "shape": "mesh" } } },
+    { "id": "BadCharacter", "components": { "Transform": { "position": [0, 2, 3] },
+        "CharacterController": { "coyote_time": -1.0, "radius": 1.0, "height": 1.0 } } }
+  )");
+    const auto scene = tmp.dir / "broken.yun.scene.json";
+    write_text_file(scene, scene_text);
+
+    yr::runtime::EngineRuntime rt;
+    init(rt);
+    REQUIRE(rt.load_scene_file(scene).has_value());
+    REQUIRE(rt.step_simulation(180, 1.0f / 60.0f, 42).has_value());
+    CHECK(rt.physics_world()->overlap_sphere(yr::Vec3(0.0f), 50.0f).size() == 2u); // Level + Target only
+    CHECK(lookup(rt, "Player").get<yr::ecs::Transform>().position[0] > 5.5f);
+    CHECK_FALSE(lookup(rt, "BadCharacter").has<yr::ecs::CharacterState>());
+}
