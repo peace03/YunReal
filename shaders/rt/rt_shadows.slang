@@ -14,7 +14,7 @@ void cs_main(uint3 tid : SV_DispatchThreadID) {
     int2 g = gbuffer_sample(tid.xy, uv);
     float depth = g_depth_tex.Load(int3(g, 0));
     float4 nrm = g_normal_tex.Load(int3(g, 0));
-    if (depth >= 0.9999f || nrm.w < 0.5f) {
+    if (is_far_depth(depth) || nrm.w < 0.5f) {
         g_out[tid.xy] = float4(1, 1, 1, 1);
         return;
     }

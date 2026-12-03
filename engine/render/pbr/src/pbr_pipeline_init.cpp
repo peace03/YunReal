@@ -48,7 +48,8 @@ Result<void> PbrPipeline::initialize(rhi::IRhiDevice& device, const PbrPipelineD
                             std::string_view entry,
                             rhi::ShaderStage stage,
                             std::string_view name) -> Result<void> {
-        auto res = pbr_detail::compile_pbr_shader(device, compiler, shader_dir, file, entry, stage, name);
+        auto res = pbr_detail::compile_pbr_shader(device, compiler, shader_dir, file, entry, stage, name,
+                                                  impl_->desc.reversed_z);
         if (!res) {
             return std::unexpected(res.error());
         }
@@ -263,7 +264,7 @@ Result<void> PbrPipeline::initialize(rhi::IRhiDevice& device, const PbrPipelineD
             .depth_write = true,
             .cull_back = false,
             .debug_name = std::string(name),
-            .depth_compare = rhi::CompareOp::LessOrEqual,
+            .depth_compare = impl_->desc.reversed_z ? rhi::CompareOp::GreaterOrEqual : rhi::CompareOp::LessOrEqual,
         });
     };
     {

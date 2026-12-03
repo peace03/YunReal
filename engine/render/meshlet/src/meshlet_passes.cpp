@@ -15,6 +15,7 @@ namespace {
 }
 
 // Gribb-Hartmann frustum planes (world space, inward normals) for a column-major RH_ZO view-projection.
+// The 0 <= z <= w pair is convention-agnostic: under Reversed-Z the two planes just swap near/far roles.
 void extract_planes(const std::array<f32, 16>& vp, std::array<std::array<f32, 4>, 6>& planes) noexcept {
     auto row = [&](u32 i) { return std::array<f32, 4>{vp[i], vp[4 + i], vp[8 + i], vp[12 + i]}; };
     const auto r0 = row(0), r1 = row(1), r2 = row(2), r3 = row(3);
@@ -23,8 +24,8 @@ void extract_planes(const std::array<f32, 16>& vp, std::array<std::array<f32, 4>
         planes[1][k] = r3[k] - r0[k]; // right
         planes[2][k] = r3[k] + r1[k]; // bottom
         planes[3][k] = r3[k] - r1[k]; // top
-        planes[4][k] = r2[k];         // near (z in [0, 1])
-        planes[5][k] = r3[k] - r2[k]; // far
+        planes[4][k] = r2[k];         // z >= 0: near (standard Z) / far (Reversed-Z)
+        planes[5][k] = r3[k] - r2[k]; // z <= w: far (standard Z) / near (Reversed-Z)
     }
     for (auto& p : planes) {
         const f32 len = std::sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
@@ -104,7 +105,8 @@ Result<void> MeshletPipeline::Impl::record_cull_prepass(rhi::IRhiCommandList& cm
     if (!ubo) {
         return std::unexpected(ubo.error());
     }
-    cmd.begin_render_pass({.depth_target = prepass_depth, .clear_depth = true, .width = fs.width,
+    cmd.begin_render_pass({.depth_target = prepass_depth, .clear_depth = true,
+                           .depth_clear_value = desc.reversed_z ? 0.0f : 1.0f, .width = fs.width,
                            .height = fs.height, .debug_name = "meshlet_depth_prepass"});
     bind_geometry(cmd, *ubo, list_a);
     draw_visible(cmd, true, false);
@@ -176,6 +178,7 @@ Result<void> MeshletPipeline::Impl::record_visibility(rhi::IRhiCommandList& cmd,
                            .clear_colors = {clear, clear},
                            .depth_target = depth,
                            .clear_depth = true,
+                           .depth_clear_value = desc.reversed_z ? 0.0f : 1.0f,
                            .width = fs.width,
                            .height = fs.height,
                            .debug_name = "meshlet_visibility"});

@@ -1,4 +1,5 @@
 #include "meshlet_common.slang"
+#include "../common/depth.slang"
 
 [[vk::binding(0, 0)]] ConstantBuffer<FrameConstants> g_frame;
 [[vk::binding(1, 0)]] StructuredBuffer<GpuMeshlet> g_meshlets;
@@ -50,11 +51,16 @@ bool cone_backfacing(GpuMeshlet m, float4x4 model) {
 }
 
 // Conservative Hi-Z test: occluded when the nearest depth of the bounding sphere lies behind
-// the max (farthest) depth of every Hi-Z texel in its screen footprint.
+// the farthest depth of every Hi-Z texel in its screen footprint.
 bool hiz_occluded(float3 center, float radius) {
     float2 mn = float2(1e9f, 1e9f);
     float2 mx = float2(-1e9f, -1e9f);
-    float min_z = 1e9f;
+    // Nearest corner depth; starts beyond the far end of the active convention.
+#ifdef YR_REVERSED_Z
+    float near_z = -1e9f;
+#else
+    float near_z = 1e9f;
+#endif
     [unroll]
     for (uint i = 0; i < 8; ++i) {
         float3 o = float3((i & 1u) != 0u ? 1.0f : -1.0f,
@@ -68,7 +74,7 @@ bool hiz_occluded(float3 center, float radius) {
         float2 uv = float2(ndc.x * 0.5f + 0.5f, 0.5f - ndc.y * 0.5f);
         mn = min(mn, uv);
         mx = max(mx, uv);
-        min_z = min(min_z, ndc.z);
+        near_z = depth_closer(ndc.z, near_z) ? ndc.z : near_z;
     }
     mn = saturate(mn);
     mx = saturate(mx);
@@ -80,9 +86,17 @@ bool hiz_occluded(float3 center, float radius) {
     int2 lo = clamp(int2(floor(mn * float2(dim))), int2(0, 0), dim - 1);
     int2 hi = clamp(int2(floor(mx * float2(dim))), int2(0, 0), dim - 1);
     int m = (int)mip;
-    float d = max(max(g_hiz.Load(int3(lo.x, lo.y, m)), g_hiz.Load(int3(hi.x, lo.y, m))),
-                  max(g_hiz.Load(int3(lo.x, hi.y, m)), g_hiz.Load(int3(hi.x, hi.y, m))));
-    return min_z > d + g_frame.params.x;
+    float s0 = g_hiz.Load(int3(lo.x, lo.y, m));
+    float s1 = g_hiz.Load(int3(hi.x, lo.y, m));
+    float s2 = g_hiz.Load(int3(lo.x, hi.y, m));
+    float s3 = g_hiz.Load(int3(hi.x, hi.y, m));
+#ifdef YR_REVERSED_Z
+    float d = min(min(s0, s1), min(s2, s3));
+    return near_z < d - g_frame.params.x;
+#else
+    float d = max(max(s0, s1), max(s2, s3));
+    return near_z > d + g_frame.params.x;
+#endif
 }
 
 bool meshlet_passes_basic(GpuMeshlet m, out float3 center, out float radius) {

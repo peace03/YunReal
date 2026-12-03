@@ -203,7 +203,8 @@ struct CameraMatrices {
 
     CameraMatrices out{};
     out.view = glm::lookAtRH(cam_pos, cam_pos + cam_fwd, cam_up);
-    out.proj = glm::perspectiveRH_ZO(
+    // Matches the Reversed-Z runtime projection (ImGuizmo detects the reversed range itself).
+    out.proj = ecs::perspective_reversed_z(
         glm::radians(cam_cfg.fov_deg), safe_aspect, cam_cfg.near_plane, cam_cfg.far_plane);
     return out;
 }

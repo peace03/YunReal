@@ -8,6 +8,7 @@
 #include <limits>
 #include <string>
 #include <system_error>
+#include <utility>
 
 namespace yr::render::pbr_detail {
 
@@ -218,7 +219,8 @@ Result<rhi::ShaderHandle> compile_pbr_shader(rhi::IRhiDevice& device,
                                              std::string_view file_name,
                                              std::string_view entry_point,
                                              rhi::ShaderStage stage,
-                                             std::string_view debug_name) {
+                                             std::string_view debug_name,
+                                             bool reversed_z) {
     const std::filesystem::path src_path = shader_dir / std::filesystem::path(file_name);
     const std::filesystem::path common_dir = shader_dir.parent_path() / "common";
 
@@ -227,6 +229,7 @@ Result<rhi::ShaderHandle> compile_pbr_shader(rhi::IRhiDevice& device,
         .entry_point = std::string(entry_point),
         .target = asset::ShaderTarget::SpirV,
         .include_dirs = {path_to_utf8(shader_dir), path_to_utf8(common_dir)},
+        .defines = reversed_z ? std::vector<std::string>{"YR_REVERSED_Z"} : std::vector<std::string>{},
         .debug_info = true,
     });
     if (!compiled) {
@@ -315,7 +318,8 @@ void compute_csm_cascades(const PbrCameraData& camera,
         inv_vp = glm::inverse(vp);
     }
 
-    // Reconstruct full camera frustum rays in world space (RH_ZO: z in [0, 1])
+    // Reconstruct full camera frustum rays in world space (RH_ZO: z in [0, 1]; near is z = 0 for
+    // standard Z and z = 1 for Reversed-Z, resolved below by the smaller cross-section).
     constexpr std::array<Vec2, 4> kNdcCorners = {
         Vec2(-1.0f, -1.0f),
         Vec2( 1.0f, -1.0f),
@@ -329,6 +333,9 @@ void compute_csm_cascades(const PbrCameraData& camera,
         const Vec4 f_h = inv_vp * Vec4(kNdcCorners[i].x, kNdcCorners[i].y, 1.0f, 1.0f);
         frustum_near[i] = Vec3(n_h) / (std::abs(n_h.w) > 1e-6f ? n_h.w : 1.0f);
         frustum_far[i] = Vec3(f_h) / (std::abs(f_h.w) > 1e-6f ? f_h.w : 1.0f);
+    }
+    if (glm::length(frustum_near[0] - frustum_near[2]) > glm::length(frustum_far[0] - frustum_far[2])) {
+        std::swap(frustum_near, frustum_far); // Reversed-Z: NDC z = 0 is the far plane
     }
 
     const Vec3 sun_ray_dir = safe_normalize(

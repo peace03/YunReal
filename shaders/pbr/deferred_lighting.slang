@@ -1,4 +1,5 @@
 #include "../common/pbr.slang"
+#include "../common/depth.slang"
 #include "thin_translucency.slang"
 
 struct FullscreenOutput {
@@ -80,7 +81,7 @@ SamplerComparisonState g_shadow_cmp_sampler;
 float linear_view_depth(float d) {
     float n = camera_pos_near.w;
     float f = sun_dir_far.w;
-    return n * f / max(f - d * (f - n), 1e-6f);
+    return linearize_scene_depth(d, n, f, 1e-6f);
 }
 
 float interleaved_gradient_noise(float2 pixel_pos) {
@@ -244,7 +245,7 @@ float evaluate_contact_shadow(float3 world_pos, float3 N, float3 L_sun, float vi
             return 1.0f;
         }
         float scene_d = g_depth_tex.SampleLevel(g_point_clamp_sampler, suv, 0.0f);
-        if (scene_d >= 0.9999f) {
+        if (is_far_depth(scene_d)) {
             continue;
         }
         // Thin-occluder test: the ray must sit just behind the surface, not far behind a wall.
@@ -272,8 +273,8 @@ float4 fs_main(FullscreenOutput input) : SV_Target0 {
     float4 normal_sample = g_normal_tex.SampleLevel(g_point_clamp_sampler, uv, 0.0f);
 
     // Background / sky pixel
-    if (depth >= 0.9999f || normal_sample.w < 0.1f) {
-        float3 far_world = reconstruct_world_pos(uv, 1.0f);
+    if (is_far_depth(depth) || normal_sample.w < 0.1f) {
+        float3 far_world = reconstruct_world_pos(uv, kFarDepth);
         float3 ray_dir = normalize(far_world - camera_pos_near.xyz);
         if ((flags & 4u) != 0u) {
             float3 env = g_env_cubemap.SampleLevel(g_linear_clamp_sampler, ray_dir, 0.0f).rgb;

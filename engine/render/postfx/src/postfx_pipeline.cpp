@@ -44,7 +44,7 @@ PostFxPipeline::~PostFxPipeline() = default;
 PostFxPipeline::PostFxPipeline(PostFxPipeline&&) noexcept = default;
 PostFxPipeline& PostFxPipeline::operator=(PostFxPipeline&&) noexcept = default;
 
-Result<void> PostFxPipeline::initialize(rhi::IRhiDevice& device, u32 width, u32 height) {
+Result<void> PostFxPipeline::initialize(rhi::IRhiDevice& device, u32 width, u32 height, bool reversed_z) {
     if (!impl_) {
         impl_ = std::make_unique<Impl>();
     }
@@ -54,6 +54,7 @@ Result<void> PostFxPipeline::initialize(rhi::IRhiDevice& device, u32 width, u32 
     if (impl_->initialized) {
         destroy(device);
     }
+    impl_->reversed_z = reversed_z;
 
     if (auto r = postfx_detail::compile_all_pipelines(device, *impl_); !r) {
         postfx_detail::destroy_all_resources(device, *impl_);

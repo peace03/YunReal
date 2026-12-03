@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../common/depth.slang"
+
 static const float kPi = 3.14159265358979323846f;
 static const float kInv4Pi = 0.07957747154594766788f;
 
@@ -13,7 +15,7 @@ float3 safe_normalize(float3 v, float3 fallback) {
 
 float3 reconstruct_world_ray(float2 uv, float4x4 inv_view_proj, float3 camera_pos) {
     float2 ndc = float2(uv.x * 2.0f - 1.0f, 1.0f - uv.y * 2.0f);
-    float4 far_world = mul(inv_view_proj, float4(ndc.x, ndc.y, 1.0f, 1.0f));
+    float4 far_world = mul(inv_view_proj, float4(ndc.x, ndc.y, kFarDepth, 1.0f));
     float inv_w = (abs(far_world.w) > 1e-6f) ? (1.0f / far_world.w) : 1.0f;
     float3 world_pt = far_world.xyz * inv_w;
     return safe_normalize(world_pt - camera_pos, float3(0.0f, 0.0f, -1.0f));
@@ -21,8 +23,7 @@ float3 reconstruct_world_ray(float2 uv, float4x4 inv_view_proj, float3 camera_po
 
 float linearize_depth_zo(float depth_z, float near_plane, float far_plane) {
     float z = clamp(depth_z, 0.0f, 1.0f);
-    float denom = max(far_plane - z * (far_plane - near_plane), 1e-4f);
-    return (near_plane * far_plane) / denom;
+    return linearize_scene_depth(z, near_plane, far_plane, 1e-4f);
 }
 
 float henyey_greenstein_phase(float cos_theta, float g) {

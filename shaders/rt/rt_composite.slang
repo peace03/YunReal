@@ -1,3 +1,4 @@
+#include "../common/depth.slang"
 // Composites the RT signals into hdr_lit in place. The deferred pass lit every pixel with an
 // unoccluded environment; the composite swaps that environment term for the traced one:
 //   reflections: env-BRDF weight * (traced radiance - sky radiance along R)
@@ -73,7 +74,7 @@ float3 fetch_signal(Texture2D<float4> tex, int2 p, float3 P, float3 N, float dis
             int2 g = min(int2((float2(i) + 0.5f) * scale), gsize - 1);
             float dq = g_depth.Load(int3(g, 0));
             float4 nq = g_normal.Load(int3(g, 0));
-            if (dq >= 0.9999f || nq.w < 0.5f) {
+            if (is_far_depth(dq) || nq.w < 0.5f) {
                 continue; // sky texel carries no surface signal
             }
             // Distance of the tap's surface point from this pixel's tangent plane.
@@ -106,7 +107,7 @@ void cs_main(uint3 tid : SV_DispatchThreadID) {
     int2 p = int2(tid.xy);
     float depth = g_depth.Load(int3(p, 0));
     float4 nrm = g_normal.Load(int3(p, 0));
-    if (depth >= 0.9999f || nrm.w < 0.5f) {
+    if (is_far_depth(depth) || nrm.w < 0.5f) {
         return;
     }
     float3 P = world_pos(p, depth);

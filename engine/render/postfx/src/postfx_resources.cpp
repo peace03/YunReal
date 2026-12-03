@@ -154,7 +154,7 @@ Result<void> create_persistent_resources(rhi::IRhiDevice& device, PostFxState& i
     if (!black_fb) return std::unexpected(black_fb.error());
     impl.fallback_black_hdr = *black_fb;
 
-    const f32 far_depth = 1.0f;
+    const f32 far_depth = impl.reversed_z ? 0.0f : 1.0f;
     if (auto r = device.upload_texture(
             impl.fallback_depth,
             std::span<const u8>(reinterpret_cast<const u8*>(&far_depth), sizeof(far_depth))); !r) {

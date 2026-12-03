@@ -1,3 +1,4 @@
+#include "../common/depth.slang"
 // Shared bindings and helpers for the hardware ray query passes (VK_KHR_ray_query).
 static const float PI = 3.14159265358979323846f;
 

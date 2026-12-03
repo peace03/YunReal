@@ -132,7 +132,8 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     const Vec3 cam_fwd = glm::normalize(Vec3(cam_rot * Vec4(0.0f, 0.0f, -1.0f, 0.0f)));
     const Vec3 cam_up = glm::normalize(Vec3(cam_rot * Vec4(0.0f, 1.0f, 0.0f, 0.0f)));
     const Mat4 view = glm::lookAtRH(cam_pos, cam_pos + cam_fwd, cam_up);
-    const Mat4 proj_unjittered = glm::perspectiveRH_ZO(
+    // Reversed-Z (near 1, far 0): matches the reversed_z pipelines created in runtime_renderer.cpp.
+    const Mat4 proj_unjittered = ecs::perspective_reversed_z(
         glm::radians(cam_cfg.fov_deg),
         static_cast<f32>(width) / static_cast<f32>(height),
         cam_cfg.near_plane,
@@ -156,7 +157,8 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         const u32 phase = static_cast<u32>(frame_index % 16ull) + 1u;
         jitter[0] = halton(phase, 2u) - 0.5f;
         jitter[1] = halton(phase, 3u) - 0.5f;
-        // GLM perspectiveRH_ZO has proj[2][3] = -1, so ndc.x shifts by -proj[2][0].
+        // perspective_reversed_z (GLM RH_ZO, near/far swapped) keeps proj[2][3] = -1, so ndc.x
+        // shifts by -proj[2][0]; the jitter only touches x/y and is depth-convention agnostic.
         proj[2][0] -= (2.0f * jitter[0]) / static_cast<f32>(width);
         proj[2][1] += (2.0f * jitter[1]) / static_cast<f32>(height);
     }

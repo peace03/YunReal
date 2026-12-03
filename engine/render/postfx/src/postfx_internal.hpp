@@ -34,6 +34,7 @@ struct PostFxState {
     };
 
     bool initialized = false;
+    bool reversed_z = false; // scene depth convention compiled into depth-reading shaders
     u32 width = 0;
     u32 height = 0;
 
@@ -114,7 +115,8 @@ struct PostFxState {
     std::vector<rhi::ResourceBindingDesc> bindings,
     std::string_view debug_name,
     rhi::ShaderHandle& out_shader,
-    rhi::ComputePipelineHandle& out_pipeline);
+    rhi::ComputePipelineHandle& out_pipeline,
+    bool reversed_z = false);
 
 [[nodiscard]] Result<PostFxState::UboSlice> upload_ubo_slot(rhi::IRhiDevice& device,
                                                             PostFxState& state,

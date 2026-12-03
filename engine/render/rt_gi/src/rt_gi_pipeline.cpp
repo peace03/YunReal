@@ -211,6 +211,9 @@ Result<void> RtGiPipeline::initialize(rhi::IRhiDevice& device, const RtGiPipelin
         if (spec.define) {
             defines.emplace_back(spec.define);
         }
+        if (impl_->desc.reversed_z) {
+            defines.emplace_back("YR_REVERSED_Z");
+        }
         auto compiled = (*compiler)->compile({
             .source_path = to_utf8(*dir / spec.file),
             .entry_point = "cs_main",

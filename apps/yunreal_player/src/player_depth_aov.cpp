@@ -58,9 +58,13 @@ Result<std::string> capture_depth_aov_png(runtime::EngineRuntime& runtime,
     if (!compiler_res) return std::unexpected(compiler_res.error());
     const std::string shader_path =
         path_to_utf8(resolve_repo_or_existing_path("shaders/passes/pbr_forward.slang"));
-    auto vs_comp = (*compiler_res)->compile({.source_path = shader_path, .entry_point = "vs_main"});
+    // Reversed-Z like the runtime (extract_active_camera uses ecs::perspective_reversed_z).
+    const std::vector<std::string> depth_defines{"YR_REVERSED_Z"};
+    auto vs_comp = (*compiler_res)->compile(
+        {.source_path = shader_path, .entry_point = "vs_main", .defines = depth_defines});
     if (!vs_comp) return std::unexpected(vs_comp.error());
-    auto fs_comp = (*compiler_res)->compile({.source_path = shader_path, .entry_point = "fs_main"});
+    auto fs_comp = (*compiler_res)->compile(
+        {.source_path = shader_path, .entry_point = "fs_main", .defines = depth_defines});
     if (!fs_comp) return std::unexpected(fs_comp.error());
 
     struct DepthMesh {
@@ -160,6 +164,7 @@ Result<std::string> capture_depth_aov_png(runtime::EngineRuntime& runtime,
         .depth_write = true,
         .cull_back = false,
         .debug_name = "player_depth_pso",
+        .depth_compare = rhi::CompareOp::GreaterOrEqual,
     });
     if (!pso_r) return fail(pso_r.error());
     pso = *pso_r;
@@ -222,7 +227,7 @@ Result<std::string> capture_depth_aov_png(runtime::EngineRuntime& runtime,
         .clear_colors = {{.rgba = {0.0f, 0.0f, 0.0f, 1.0f}, .should_clear = true}},
         .depth_target = depth_tex,
         .clear_depth = true,
-        .depth_clear_value = 1.0f,
+        .depth_clear_value = 0.0f,
         .width = width,
         .height = height,
         .debug_name = "player_aov_depth",
