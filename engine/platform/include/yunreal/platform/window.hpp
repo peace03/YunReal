@@ -143,7 +143,20 @@ enum class EventType {
     MouseButtonDown,
     MouseButtonUp,
     MouseWheel, ///< real wheel: wheel_x / wheel_y in notches (+y = away from the user)
+    GamepadButtonDown,   ///< gamepad_id, gamepad_button
+    GamepadButtonUp,     ///< gamepad_id, gamepad_button
+    GamepadAxis,         ///< gamepad_id, gamepad_axis, gamepad_value
+    GamepadConnected,    ///< gamepad_id
+    GamepadDisconnected, ///< gamepad_id (consumers must release that pad's held state)
 };
+
+/// Gamepad button index (Event::gamepad_button), same order as SDL_GamepadButton.
+enum class GamepadButton : u8 {
+    South, East, West, North, Back, Guide, Start, LeftStick, RightStick,
+    LeftShoulder, RightShoulder, DpadUp, DpadDown, DpadLeft, DpadRight, Count,
+};
+/// Gamepad axis index (Event::gamepad_axis), same order as SDL_GamepadAxis.
+enum class GamepadAxis : u8 { LeftX, LeftY, RightX, RightY, LeftTrigger, RightTrigger, Count };
 
 struct Event {
     EventType type = EventType::None;
@@ -159,6 +172,10 @@ struct Event {
     /// Relative motion for MouseMove (meaningful in relative mouse mode).
     f32 mouse_dx = 0.0f;
     f32 mouse_dy = 0.0f;
+    u32 gamepad_id = 0;     ///< stable per-connection id (SDL joystick instance id)
+    u8 gamepad_button = 0;  ///< GamepadButton
+    u8 gamepad_axis = 0;    ///< GamepadAxis
+    f32 gamepad_value = 0.0f; ///< sticks [-1, 1] (+y = down), triggers [0, 1]; no deadzone applied
 };
 
 /// Platform window abstraction (SDL3 backend in Phase 1; supports headless null window).
@@ -177,6 +194,13 @@ public:
     /// Relative (locked, hidden cursor) mouse mode. Default: unsupported no-op.
     virtual void set_relative_mouse_mode(bool enabled) { (void)enabled; }
     [[nodiscard]] virtual bool relative_mouse_mode() const noexcept { return false; }
+
+    /// Rumbles the most recently used gamepad (motor strengths in [0, 1]). Default: no-op.
+    virtual void rumble(f32 low_freq, f32 high_freq, u32 duration_ms) {
+        (void)low_freq;
+        (void)high_freq;
+        (void)duration_ms;
+    }
 
     /// Returns Vulkan instance extensions required by this window (empty if headless).
     [[nodiscard]] virtual std::vector<std::string> required_vulkan_extensions() const = 0;

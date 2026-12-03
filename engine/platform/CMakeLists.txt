@@ -1,5 +1,8 @@
 add_library(yr_platform STATIC
     src/file_watch.cpp
+    src/gamepad.cpp
+    src/input_actions.cpp
+    src/user_store.cpp
     src/window.cpp
 )
 add_library(yr::platform ALIAS yr_platform)
@@ -15,4 +18,7 @@ target_link_libraries(yr_platform
         yr_compiler_options
     PRIVATE
         SDL3::SDL3-static
+        glaze::glaze
+        shell32
+        ole32
 )
