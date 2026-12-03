@@ -1,6 +1,7 @@
 add_executable(yr_core_ecs_tests
     test_core_ecs.cpp
     test_terrain_component.cpp
+    test_postprocess_g08.cpp
 )
 
 target_link_libraries(yr_core_ecs_tests
