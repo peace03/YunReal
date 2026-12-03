@@ -1,0 +1,45 @@
+// ECR-G03 foliage CSM casters: LOD1 geometry of the cascade's culled instances with the current
+// wind (the shadow moves with the plant). Fixed alpha cutoff: cascades have no temporal resolve.
+#include "foliage_common.slang"
+#include "foliage_wind.slang"
+
+[[vk::binding(4, 0)]] Texture2D<float4> g_albedo_tex;
+[[vk::binding(7, 0)]] SamplerState g_material_sampler;
+
+struct ShadowInput {
+    float3 position : POSITION;
+    float3 normal : NORMAL;
+    float4 tangent : TANGENT;
+    float2 uv0 : TEXCOORD0;
+    float4 color : COLOR0;
+};
+
+struct ShadowOutput {
+    float4 position : SV_Position;
+    float2 uv0 : TEXCOORD0;
+};
+
+[shader("vertex")]
+ShadowOutput vs_main(ShadowInput input, uint instance_id : SV_InstanceID) {
+    FoliageInstance inst = foliage_instance(instance_id);
+    FoliageWindVertex wv;
+    wv.base = inst.position;
+    wv.rel = foliage_rotate_yaw(input.position * inst.scale, inst.yaw);
+    wv.normal = normalize(foliage_rotate_yaw(input.normal, inst.yaw));
+    wv.has_color = (draw_info.y & 1u) != 0u;
+    wv.color = wv.has_color ? input.color : float4(1.0f, 1.0f, 1.0f, 1.0f);
+    wv.scale = inst.scale;
+    wv.seed = inst.seed;
+    ShadowOutput output;
+    output.position = mul(view_proj, float4(wv.base + wv.rel + foliage_wind_displacement(wv, false), 1.0f));
+    output.uv0 = input.uv0;
+    return output;
+}
+
+[shader("fragment")]
+void fs_main(ShadowOutput input) {
+    if (pbr_params.w > 0.0f &&
+        g_albedo_tex.Sample(g_material_sampler, input.uv0).a * base_color.a < pbr_params.w) {
+        discard;
+    }
+}

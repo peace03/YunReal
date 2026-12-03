@@ -1,0 +1,95 @@
+// ECR-G03/G04 foliage: shared constants, instance fetch and LOD dither (CPU layouts:
+// engine/render/pbr/src/foliage_internal.hpp, mirrors: engine/render/pbr/src/foliage_wind_math.cpp).
+#pragma once
+
+struct FoliageInstance {
+    float3 position; // world-space base
+    float scale;
+    float yaw;       // radians around +Y
+    uint seed;
+    uint species;
+    uint pad;
+};
+
+struct FoliageWind {
+    float4 dir_strength; // xy: normalized XZ direction, z: strength, w: gust strength
+    float4 offset_time;  // xy: CPU-integrated gust scroll offset (m), z: time (s), w: turbulence scale (m)
+    float4 params;       // x: interaction strength, y: interactor count
+};
+
+// Rotation around +Y (mirror: foliage::instance_local_to_world).
+float3 foliage_rotate_yaw(float3 v, float yaw) {
+    float s = sin(yaw);
+    float c = cos(yaw);
+    return float3(c * v.x + s * v.z, v.y, -s * v.x + c * v.z);
+}
+
+// Raster bindings (compute culling defines FOLIAGE_NO_RASTER_BINDINGS: it owns set 0 itself).
+#ifndef FOLIAGE_NO_RASTER_BINDINGS
+// Frame constants: view_proj is the jittered camera (G-Buffer) or a cascade light view-proj (CSM).
+[[vk::binding(0, 0)]]
+cbuffer FoliageFrameConstants {
+    float4x4 view_proj;
+    float4x4 prev_view_proj;
+    float4 jitter_inv_res; // xy: TAA jitter (pixels), zw: 1 / resolution
+    float4 camera_pos;     // xyz: LOD camera, w: frame index
+    float4 frame_flags;    // x: hashed alpha (TAA on), y: total instances
+    FoliageWind wind;
+    FoliageWind prev_wind;
+    float4 interactors[8];      // xyz: position, w: radius
+    float4 prev_interactors[8];
+};
+
+[[vk::binding(1, 0)]]
+cbuffer FoliageDrawConstants {
+    float4 base_color;
+    float4 pbr_params;  // x: metallic, y: roughness, z: normal map scale (0 = none), w: alpha cutoff
+    float4 lod_params;  // x: fade-in transition (< 0 = none), y: fade-out transition, z: fade width, w: translucency
+    uint4 draw_info;    // x: first list entry, y: flags (1 vertex colors, 2 trust winding, 4 double sided), z: LOD
+    float4 species0;    // x: height, y: trunk sway, z: branch flutter, w: leaf jitter
+    float4 species1;    // xyz: bounds center (scale 1), w: bounds radius
+};
+
+[[vk::binding(2, 0)]]
+StructuredBuffer<FoliageInstance> g_instances;
+
+// Visible instance ids of this draw's (phase, LOD, species) bucket start at draw_info.x.
+[[vk::binding(3, 0)]]
+StructuredBuffer<uint> g_visible;
+
+FoliageInstance foliage_instance(uint instance_id) {
+    return g_instances[g_visible[draw_info.x + instance_id]];
+}
+
+float foliage_lod_fade(float d, float transition, float width) {
+    float w = max(width, 1e-3f);
+    return saturate((d - (transition - w)) / w);
+}
+
+// (fade-in, fade-out) of this draw's LOD at instance distance d: a pixel is kept when
+// fade_out <= noise < fade_in. The neighbouring LOD uses the same value with the opposite test,
+// so the cross-fade has neither holes nor double coverage.
+float2 foliage_lod_fades(float d) {
+    float fade_in = lod_params.x < 0.0f ? 1.0f : foliage_lod_fade(d, lod_params.x, lod_params.z);
+    return float2(fade_in, foliage_lod_fade(d, lod_params.y, lod_params.z));
+}
+
+// Interleaved gradient noise, rotated per frame so TAA integrates the dither.
+float foliage_noise(float2 pixel, float offset) {
+    float2 p = pixel + (camera_pos.w + offset) * 5.588238f;
+    return frac(52.9829189f * frac(dot(p, float2(0.06711056f, 0.00583715f))));
+}
+
+bool foliage_dither_keep(float2 fades, float2 pixel) {
+    float n = foliage_noise(pixel, 0.0f);
+    return n < fades.x && n >= fades.y;
+}
+
+float2 foliage_velocity(float4 cur_clip, float4 prev_clip) {
+    float2 cur_ndc = cur_clip.xy / max(abs(cur_clip.w), 1e-6f);
+    float2 prev_ndc = prev_clip.xy / max(abs(prev_clip.w), 1e-6f);
+    float2 cur_uv = float2(cur_ndc.x * 0.5f + 0.5f, 0.5f - cur_ndc.y * 0.5f) - jitter_inv_res.xy * jitter_inv_res.zw;
+    float2 prev_uv = float2(prev_ndc.x * 0.5f + 0.5f, 0.5f - prev_ndc.y * 0.5f);
+    return cur_uv - prev_uv;
+}
+#endif // FOLIAGE_NO_RASTER_BINDINGS

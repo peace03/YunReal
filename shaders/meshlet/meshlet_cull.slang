@@ -1,5 +1,6 @@
 #include "meshlet_common.slang"
 #include "../common/depth.slang"
+#include "../common/hiz_occlusion.slang"
 
 [[vk::binding(0, 0)]] ConstantBuffer<FrameConstants> g_frame;
 [[vk::binding(1, 0)]] StructuredBuffer<GpuMeshlet> g_meshlets;
@@ -50,53 +51,9 @@ bool cone_backfacing(GpuMeshlet m, float4x4 model) {
     return dot(to_apex / dlen, axis / alen) >= cutoff;
 }
 
-// Conservative Hi-Z test: occluded when the nearest depth of the bounding sphere lies behind
-// the farthest depth of every Hi-Z texel in its screen footprint.
 bool hiz_occluded(float3 center, float radius) {
-    float2 mn = float2(1e9f, 1e9f);
-    float2 mx = float2(-1e9f, -1e9f);
-    // Nearest corner depth; starts beyond the far end of the active convention.
-#ifdef YR_REVERSED_Z
-    float near_z = -1e9f;
-#else
-    float near_z = 1e9f;
-#endif
-    [unroll]
-    for (uint i = 0; i < 8; ++i) {
-        float3 o = float3((i & 1u) != 0u ? 1.0f : -1.0f,
-                          (i & 2u) != 0u ? 1.0f : -1.0f,
-                          (i & 4u) != 0u ? 1.0f : -1.0f);
-        float4 clip = mul(g_frame.view_proj, float4(center + o * radius, 1.0f));
-        if (clip.w <= 1e-5f) {
-            return false; // crosses the near plane
-        }
-        float3 ndc = clip.xyz / clip.w;
-        float2 uv = float2(ndc.x * 0.5f + 0.5f, 0.5f - ndc.y * 0.5f);
-        mn = min(mn, uv);
-        mx = max(mx, uv);
-        near_z = depth_closer(ndc.z, near_z) ? ndc.z : near_z;
-    }
-    mn = saturate(mn);
-    mx = saturate(mx);
-    float2 size = float2(g_frame.counts.y, g_frame.counts.z);
-    float2 extent_px = (mx - mn) * size;
-    float ext = max(max(extent_px.x, extent_px.y), 1.0f);
-    uint mip = min((uint)ceil(log2(ext)), g_frame.counts.w - 1u);
-    int2 dim = int2(max(g_frame.counts.yz >> mip, uint2(1u, 1u)));
-    int2 lo = clamp(int2(floor(mn * float2(dim))), int2(0, 0), dim - 1);
-    int2 hi = clamp(int2(floor(mx * float2(dim))), int2(0, 0), dim - 1);
-    int m = (int)mip;
-    float s0 = g_hiz.Load(int3(lo.x, lo.y, m));
-    float s1 = g_hiz.Load(int3(hi.x, lo.y, m));
-    float s2 = g_hiz.Load(int3(lo.x, hi.y, m));
-    float s3 = g_hiz.Load(int3(hi.x, hi.y, m));
-#ifdef YR_REVERSED_Z
-    float d = min(min(s0, s1), min(s2, s3));
-    return near_z < d - g_frame.params.x;
-#else
-    float d = max(max(s0, s1), max(s2, s3));
-    return near_z > d + g_frame.params.x;
-#endif
+    return hiz_sphere_occluded(g_hiz, g_frame.view_proj, center, radius, g_frame.counts.yz, g_frame.counts.w,
+                               g_frame.params.x);
 }
 
 bool meshlet_passes_basic(GpuMeshlet m, out float3 center, out float radius) {

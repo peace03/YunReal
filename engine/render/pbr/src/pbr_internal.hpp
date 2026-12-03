@@ -289,6 +289,8 @@ template <typename T>
 
 } // namespace yr::render::pbr_detail
 
+#include "foliage_internal.hpp"
+
 namespace yr::render {
 
 struct PbrPipeline::Impl {
@@ -371,8 +373,9 @@ struct PbrPipeline::Impl {
     u32 prefilter_mip_levels = 5;
 
     [[nodiscard]] Result<void> init_samplers_and_fallbacks(rhi::IRhiDevice& device);
-
     pbr_detail::TerrainPassState terrain{};
+    pbr_detail::FoliagePassState foliage{};
+    [[nodiscard]] pbr_detail::FoliageContext foliage_context(rhi::IRhiDevice& device) noexcept;
     [[nodiscard]] Result<void> init_terrain(rhi::IRhiDevice& device, asset::IShaderCompiler& compiler,
                                             const std::filesystem::path& shader_dir);
     void destroy_terrain(rhi::IRhiDevice& device);
