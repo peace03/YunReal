@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <chrono>
 #include <exception>
+#include <fstream>
+#include <iterator>
+#include <string>
 #include <glaze/glaze.hpp>
 #include <system_error>
 #include <thread>
@@ -276,6 +279,7 @@ struct TsBundler::Impl {
             return out;
         }
         out.js_code = std::move(resp.code);
+        out.deps = std::move(resp.deps);
         return out;
     }
 
@@ -291,9 +295,17 @@ struct TsBundler::Impl {
         if (std::filesystem::is_regular_file(sdk_entry, ec) && !ec) {
             alias_arg = L" --alias:@yunreal/sdk=\"" + sdk_entry.wstring() + L"\"";
         }
+        // esbuild only writes a metafile (hot-reload deps, ECR-08) next to an output file, so
+        // the bundle goes to a temp file instead of stdout. Unique per process + request.
+        const auto tmp_base = std::filesystem::temp_directory_path(ec) /
+                              ("yr_esbuild_" + std::to_string(GetCurrentProcessId()) + "_" +
+                               std::to_string(next_request_id++));
+        const auto outfile = std::filesystem::path(tmp_base).concat(".js");
+        const auto metafile = std::filesystem::path(tmp_base).concat(".meta.json");
         const std::wstring common_args =
             L" --bundle --format=iife --global-name=__yrModule --platform=neutral --target=es2020" +
-            alias_arg + L" \"" + entry.wstring() + L"\"";
+            alias_arg + L" --outfile=\"" + outfile.wstring() + L"\" --metafile=\"" + metafile.wstring() +
+            L"\" \"" + entry.wstring() + L"\"";
 
         if (std::filesystem::is_regular_file(native_exe, ec) && !ec) {
             cmdline = L"\"" + native_exe.wstring() + L"\"" + common_args;
@@ -372,11 +384,18 @@ struct TsBundler::Impl {
         const auto t1 = std::chrono::steady_clock::now();
         BundleOutput out;
         out.bundle_ms = std::chrono::duration<f64, std::milli>(t1 - t0).count();
-        if (exit_code != 0) {
+        const auto slurp = [](const std::filesystem::path& p) {
+            std::ifstream in(p, std::ios::binary);
+            return std::string((std::istreambuf_iterator<char>(in)), {});
+        };
+        if (exit_code == 0) {
+            out.js_code = slurp(outfile);
+            out.deps = parse_esbuild_metafile_deps(slurp(metafile), resolved_sdk_dir, entry);
+        } else {
             out.diagnostics = parse_esbuild_stderr(stderr_data, path_to_utf8(entry));
-            return out;
         }
-        out.js_code = std::move(stdout_data);
+        std::filesystem::remove(outfile, ec);
+        std::filesystem::remove(metafile, ec);
         return out;
     }
 #endif

@@ -231,6 +231,7 @@ public:
 
     ~Sdl3Window() override {
         if (window_) {
+            set_relative_mouse_mode(false); // never leave the cursor captured
             SDL_DestroyWindow(window_);
             window_ = nullptr;
         }
@@ -269,12 +270,19 @@ public:
             switch (ev.type) {
             case SDL_EVENT_QUIT:
                 should_close_ = true;
+                set_relative_mouse_mode(false);
                 out_events.push_back(Event{.type = EventType::Quit});
                 break;
             case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
                 if (ev.window.windowID == my_window_id) {
                     should_close_ = true;
+                    set_relative_mouse_mode(false);
                     out_events.push_back(Event{.type = EventType::Quit});
+                }
+                break;
+            case SDL_EVENT_WINDOW_FOCUS_LOST:
+                if (ev.window.windowID == my_window_id) {
+                    set_relative_mouse_mode(false); // alt-tab must hand the cursor back
                 }
                 break;
             case SDL_EVENT_WINDOW_RESIZED:
@@ -311,6 +319,8 @@ public:
                         .type = EventType::MouseMove,
                         .mouse_x = ev.motion.x,
                         .mouse_y = ev.motion.y,
+                        .mouse_dx = ev.motion.xrel,
+                        .mouse_dy = ev.motion.yrel,
                     });
                 }
                 break;
@@ -349,6 +359,16 @@ public:
                 break;
             }
         }
+    }
+
+    void set_relative_mouse_mode(bool enabled) override {
+        if (window_ != nullptr && (!enabled || !should_close_)) {
+            (void)SDL_SetWindowRelativeMouseMode(window_, enabled);
+        }
+    }
+
+    [[nodiscard]] bool relative_mouse_mode() const noexcept override {
+        return window_ != nullptr && SDL_GetWindowRelativeMouseMode(window_);
     }
 
     void poll_injected_input(InjectedInput& out) override {

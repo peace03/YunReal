@@ -13,8 +13,10 @@
 #pragma warning(pop)
 #endif
 
+#include <array>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -31,6 +33,8 @@ struct BundleOutput {
     std::string js_code;
     std::vector<ScriptDiagnostic> diagnostics;
     f64 bundle_ms = 0.0;
+    /// Absolute UTF-8 paths of project modules the entry imports (entry and node_modules excluded).
+    std::vector<std::string> deps;
 };
 
 struct DaemonRequest {
@@ -52,6 +56,7 @@ struct DaemonResponse {
     std::string code;
     std::vector<DaemonMessage> errors;
     std::vector<DaemonMessage> warnings;
+    std::vector<std::string> deps;
 };
 
 class TsBundler {
@@ -72,6 +77,13 @@ private:
 [[nodiscard]] std::vector<ScriptDiagnostic> parse_esbuild_stderr(std::string_view stderr_text,
                                                                  std::string_view fallback_file);
 
+/// Extracts project-module dependencies from an esbuild metafile JSON. Input keys are relative to
+/// `working_dir`; the entry itself, node_modules and non-file inputs are skipped.
+[[nodiscard]] std::vector<std::string> parse_esbuild_metafile_deps(
+    std::string_view metafile_json,
+    const std::filesystem::path& working_dir,
+    const std::filesystem::path& entry);
+
 [[nodiscard]] Result<void> generate_yunreal_dts(const std::filesystem::path& output_dts_path);
 
 struct JsBridgeState {
@@ -86,6 +98,13 @@ struct JsBridgeState {
     u32 mouse_buttons = 0;
     f32 wheel_x = 0.0f;
     f32 wheel_y = 0.0f;
+    /// Relative motion, accumulated like the wheel and cleared after each step_update.
+    f32 mouse_dx = 0.0f;
+    f32 mouse_dy = 0.0f;
+    /// Host-drained request queues (take_audio_requests / take_hud_commands / ...).
+    std::vector<ScriptAudioRequest> audio_requests;
+    std::vector<ScriptHudCommand> hud_commands;
+    std::optional<bool> mouse_lock_request;
 };
 
 class ScopedJsValue {
@@ -145,6 +164,13 @@ private:
 };
 
 [[nodiscard]] Result<void> install_quickjs_bindings(JSContext* ctx, JsBridgeState* state);
+/// Registers the ECR-03 component/audio/HUD/mouse-lock ctx methods (quickjs_bindings_components.cpp).
+[[nodiscard]] Result<void> install_component_bindings(JSContext* ctx);
+[[nodiscard]] bool extract_entity_id(JSContext* ctx, JSValueConst val, flecs::entity_t& out_id);
+[[nodiscard]] bool read_vec3_property(JSContext* ctx,
+                                      JSValueConst obj,
+                                      const char* prop_name,
+                                      std::array<f32, 3>& out_vec);
 [[nodiscard]] ScriptDiagnostic extract_js_exception(JSContext* ctx, std::string_view fallback_file);
 
 struct LoadedModule {

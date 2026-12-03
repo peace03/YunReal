@@ -171,6 +171,10 @@ Result<void> EngineRuntime::initialize(const RuntimeConfig& config) {
             }
         }
         impl_->audio_initialized = true;
+        // AudioSource.clip / ctx.playSound ids resolve like other scene assets (ECR-01).
+        impl_->audio_engine.set_clip_resolver([impl = impl_.get()](std::string_view clip) {
+            return detail::resolve_scene_asset_path(impl->active_scene_dir, clip);
+        });
     }
 #endif
 
