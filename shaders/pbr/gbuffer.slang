@@ -172,18 +172,19 @@ GbufferFragmentOutput shade_gbuffer(GbufferVertexOutput input, bool is_front) {
     float3 T = input.world_tangent.xyz;
     T = T - N * dot(N, T);
     float t_len = length(T);
-    // Back face of a double-sided surface: mirror the normal. The tangent frame keeps its
-    // orientation, so flipping N alone mirrors the tangent-space z.
-    if (!front) {
-        N = -N;
-    }
+    // Normal mapping always runs in the authored (front) TBN frame: T, B and N stay consistent.
     if ((pbr_factors.z != 0.0f || detail_strength > 0.0f) && t_len > 1e-5f) {
         T /= t_len;
-        float3 B = cross(geo_N, T) * input.world_tangent.w;
+        float3 B = cross(N, T) * input.world_tangent.w;
         float3 mapped = normalize(T * ts_normal.x + B * ts_normal.y + N * ts_normal.z);
         if (all(isfinite(mapped))) {
             N = mapped;
         }
+    }
+    // Back face of a double-sided sheet: mirror the final normal, so the back sees the same
+    // relief from the other side instead of a re-interpreted (mismatched) tangent frame.
+    if (!front) {
+        N = -N;
     }
 
     float3 emissive = emissive_factor.rgb;

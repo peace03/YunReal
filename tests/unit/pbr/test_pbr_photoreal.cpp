@@ -396,6 +396,25 @@ TEST_CASE("Double-sided back faces flip their normal; single-sided back faces ar
     const QuadFrame culled = render_quad(device, pbr, quad, turned, one_sided, lights);
     CHECK(read_rgba8(culled.albedo, kQuadSize, c, c)[3] == 0u);
 
+    // Normal map tilted toward tangent +X: the back face mirrors the front's final normal, so
+    // both sides face the camera and keep a consistent (non-zero) tilt from one TBN frame.
+    auto tilt_tex = device.create_texture({.format = yr::rhi::Format::RGBA8_UNORM,
+                                           .debug_name = "tilted_normal"});
+    REQUIRE(tilt_tex.has_value());
+    const std::array<yr::u8, 4> tilt_texel = {217, 128, 237, 255};
+    REQUIRE(device.upload_texture(*tilt_tex, tilt_texel).has_value());
+    yr::render::PbrMaterialData mapped = two_sided;
+    mapped.normal_tex = *tilt_tex;
+    const auto front_n = read_rgba16f(render_quad(device, pbr, quad, at, mapped, lights).normal,
+                                      kQuadSize, c, c);
+    const auto back_n = read_rgba16f(render_quad(device, pbr, quad, turned, mapped, lights).normal,
+                                     kQuadSize, c, c);
+    CHECK(front_n[2] > 0.6f);
+    CHECK(back_n[2] > 0.6f);
+    CHECK(std::abs(front_n[0]) > 0.2f);
+    CHECK(std::abs(std::abs(back_n[0]) - std::abs(front_n[0])) < 0.05f);
+    device.destroy_texture(*tilt_tex);
+
     quad.destroy(device);
     pbr.destroy(device);
     device.wait_idle();
