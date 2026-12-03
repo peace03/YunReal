@@ -340,3 +340,32 @@ TEST_CASE("Audio set_ecs_voice_playing starts and stops ECS voices", "[audio][ec
     REQUIRE(engine.sync_from_ecs(world).has_value());
     CHECK(loud() > 0.01);
 }
+
+TEST_CASE("Audio master volume scales the whole mix and survives re-initialize", "[audio][ecr-u07]") {
+    AudioEngine engine = make_engine();
+    CHECK(engine.master_volume() == 1.0f);
+    REQUIRE(engine.play_tone(440.0f, 5.0f).has_value());
+    const double full = rms_of(*engine.render_pcm(4800)).left;
+    REQUIRE(full > 0.01);
+
+    engine.set_master_volume(0.5f);
+    const double half = rms_of(*engine.render_pcm(4800)).left;
+    CHECK(std::abs(half / full - 0.5) < 0.05);
+
+    engine.set_master_volume(0.0f);
+    CHECK(rms_of(*engine.render_pcm(4800)).left < 1e-6);
+
+    engine.set_master_volume(std::numeric_limits<f32>::quiet_NaN()); // ignored
+    CHECK(engine.master_volume() == 0.0f);
+    engine.set_master_volume(7.0f); // clamped
+    CHECK(engine.master_volume() == 1.0f);
+
+    engine.set_master_volume(0.25f);
+    AudioEngineDesc desc;
+    desc.backend = AudioBackend::Null;
+    REQUIRE(engine.initialize(desc).has_value()); // set before init still applies
+    engine.set_listener({});
+    REQUIRE(engine.play_tone(440.0f, 5.0f).has_value());
+    const double quarter = rms_of(*engine.render_pcm(4800)).left;
+    CHECK(std::abs(quarter / full - 0.25) < 0.05);
+}
