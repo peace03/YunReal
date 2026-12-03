@@ -195,6 +195,10 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     u32 mesh_id_counter = 1;
 #endif
     std::optional<Error> mesh_err;
+    const detail::MaterialTextureLoaderScope material_textures(
+        [this](const std::filesystem::path& path, bool srgb) {
+            return get_or_upload_texture(path, srgb);
+        });
     world.raw().each([&](flecs::entity e, const ecs::Transform& tr, const ecs::MeshRenderer& mr) {
         if (mesh_err.has_value() || !mr.visible) {
             return;

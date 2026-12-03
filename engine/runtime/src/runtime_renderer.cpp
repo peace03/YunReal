@@ -9,7 +9,6 @@
 #include <filesystem>
 #include <unordered_map>
 #include <thread>
-#include <functional>
 #include <future>
 #include <string_view>
 #include <span>
@@ -166,31 +165,9 @@ constexpr std::string_view kEmbeddedImagePrefix = "glb://";
            (srgb ? "|srgb" : "|linear");
 }
 
-/// The runtime whose frame is being built on this thread. `apply_material_file` is a free
-/// function called right after `get_or_upload_model`, so `.yun.mat` textures go through the same
-/// cache/device. ponytail: thread-local hand-off instead of threading Impl through the call.
-thread_local std::function<rhi::TextureHandle(const std::filesystem::path&, bool)>
-    t_material_texture_loader;
-thread_local const void* t_material_texture_owner = nullptr;
-
 } // namespace
 
-namespace detail {
-
-/// Declared in runtime_material.cpp. Invalid handle outside a frame build (no runtime on thread).
-rhi::TextureHandle load_material_texture(const std::filesystem::path& path, bool srgb) {
-    return t_material_texture_loader ? t_material_texture_loader(path, srgb) : rhi::TextureHandle{};
-}
-
-} // namespace detail
-
 Result<CachedGpuModel*> EngineRuntime::Impl::get_or_upload_model(const std::string& mesh_key) {
-    if (t_material_texture_owner != this) {
-        t_material_texture_owner = this;
-        t_material_texture_loader = [this](const std::filesystem::path& path, bool srgb) {
-            return get_or_upload_texture(path, srgb);
-        };
-    }
     const std::string key = mesh_key.empty() ? "procedural://uv_sphere" : mesh_key;
     if (auto it = mesh_cache.find(key); it != mesh_cache.end()) {
         return &it->second;
@@ -500,10 +477,6 @@ void EngineRuntime::Impl::clear_mesh_cache() {
 }
 
 void EngineRuntime::Impl::shutdown_gpu() {
-    if (t_material_texture_owner == this) {
-        t_material_texture_owner = nullptr;
-        t_material_texture_loader = nullptr;
-    }
     if (!device) {
         return;
     }

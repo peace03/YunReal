@@ -16,7 +16,7 @@ namespace material_detail {
 
 struct TextureRef {
     std::string path;
-    std::string color_space; // "srgb" | "linear"
+    std::string color_space; // "srgb" | "linear"; empty = slot default
 };
 
 struct MaterialDoc {
@@ -24,15 +24,36 @@ struct MaterialDoc {
     std::optional<bool> double_sided;
     std::unordered_map<std::string, f32> scalars;
     std::unordered_map<std::string, std::vector<f32>> vectors;
-    std::unordered_map<std::string, TextureRef> textures;
+    // Raw so a malformed or shorthand "textures" entry never fails the whole document.
+    std::unordered_map<std::string, glz::raw_json> textures;
 };
+
+/// Schema form `{ "path": ..., "color_space": ... }` or a bare path string; nullopt otherwise.
+std::optional<TextureRef> parse_texture_ref(const glz::raw_json& raw) {
+    TextureRef ref{};
+    if (!glz::read<glz::opts{.error_on_unknown_keys = false}>(ref, raw.str)) {
+        return ref;
+    }
+    std::string bare;
+    if (!glz::read_json(bare, raw.str)) {
+        return TextureRef{.path = std::move(bare)};
+    }
+    return std::nullopt;
+}
+
+/// Set only inside a MaterialTextureLoaderScope (the render thread's frame build).
+thread_local detail::MaterialTextureLoader t_texture_loader;
 
 } // namespace material_detail
 
 namespace detail {
 
-// Defined in runtime_renderer.cpp: uploads through the runtime building the current frame.
-rhi::TextureHandle load_material_texture(const std::filesystem::path& path, bool srgb);
+MaterialTextureLoaderScope::MaterialTextureLoaderScope(MaterialTextureLoader loader)
+    : previous_(std::exchange(material_detail::t_texture_loader, std::move(loader))) {}
+
+MaterialTextureLoaderScope::~MaterialTextureLoaderScope() {
+    material_detail::t_texture_loader = std::move(previous_);
+}
 
 void apply_material_file(const std::filesystem::path& scene_dir,
                          const std::string& mat_rel_path,
@@ -96,17 +117,21 @@ void apply_material_file(const std::filesystem::path& scene_dir,
     };
     for (const auto& [name, dst] : texture_slots) {
         const auto it = doc.textures.find(name);
-        if (it == doc.textures.end() || it->second.path.empty()) {
+        if (it == doc.textures.end() || !material_detail::t_texture_loader) {
+            continue;
+        }
+        const auto ref = material_detail::parse_texture_ref(it->second);
+        if (!ref || ref->path.empty()) {
             continue;
         }
         const std::filesystem::path tex_path =
-            detail::resolve_scene_asset_path(scene_dir, it->second.path);
+            detail::resolve_scene_asset_path(scene_dir, ref->path);
         if (tex_path.empty()) {
             continue;
         }
-        const bool srgb = it->second.color_space.empty() ? dst == &out_mat.detail_albedo_tex
-                                                          : it->second.color_space == "srgb";
-        *dst = load_material_texture(tex_path, srgb);
+        const bool srgb = ref->color_space.empty() ? dst == &out_mat.detail_albedo_tex
+                                                   : ref->color_space == "srgb";
+        *dst = material_detail::t_texture_loader(tex_path, srgb);
     }
     if (auto it = doc.vectors.find("base_color");
         it != doc.vectors.end() && it->second.size() >= 3) {
