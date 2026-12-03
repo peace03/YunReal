@@ -98,4 +98,63 @@ void EngineRuntime::Impl::install_physics_mesh_provider() {}
 
 #endif
 
+#if defined(YR_RUNTIME_HAS_PHASE3) && defined(YR_RUNTIME_HAS_SCRIPT)
+
+namespace {
+
+/// ctx.raycast / ctx.overlapSphere over the live physics world (last sync state).
+class PhysicsSceneQuery final : public script::IScriptSceneQuery {
+public:
+    PhysicsSceneQuery(const physics::PhysicsWorld& world, const bool& initialized)
+        : world_(world), initialized_(initialized) {}
+
+    script::ScriptRayHit raycast(const std::array<f32, 3>& origin, const std::array<f32, 3>& direction,
+                                 f32 max_distance, u32 layer_mask, u64 ignore_entity) const override {
+        script::ScriptRayHit out;
+        if (!initialized_) {
+            return out;
+        }
+        const auto hit = world_.raycast(
+            Vec3(origin[0], origin[1], origin[2]), Vec3(direction[0], direction[1], direction[2]), max_distance,
+            physics::QueryFilter{.layer_mask = layer_mask, .ignore_user_data = ignore_entity});
+        if (!hit) {
+            return out;
+        }
+        out.hit = true;
+        out.entity_id = hit->user_data;
+        out.point = {hit->point.x, hit->point.y, hit->point.z};
+        out.normal = {hit->normal.x, hit->normal.y, hit->normal.z};
+        out.distance = hit->distance;
+        return out;
+    }
+
+    std::vector<u64> overlap_sphere(const std::array<f32, 3>& center, f32 radius, u32 layer_mask,
+                                    u64 ignore_entity) const override {
+        std::vector<u64> ids;
+        if (!initialized_) {
+            return ids;
+        }
+        for (const physics::OverlapHit& h : world_.overlap_sphere(
+                 Vec3(center[0], center[1], center[2]), radius,
+                 physics::QueryFilter{.layer_mask = layer_mask, .ignore_user_data = ignore_entity})) {
+            if (h.user_data != 0 && (ids.empty() || ids.back() != h.user_data)) {
+                ids.push_back(h.user_data); // already sorted by user_data
+            }
+        }
+        return ids;
+    }
+
+private:
+    const physics::PhysicsWorld& world_;
+    const bool& initialized_; // physics is re-initialized per scene; queries miss while it is down
+};
+
+} // namespace
+
+std::unique_ptr<script::IScriptSceneQuery> EngineRuntime::Impl::make_scene_query() const {
+    return std::make_unique<PhysicsSceneQuery>(physics_world, physics_initialized);
+}
+
+#endif
+
 } // namespace yr::runtime

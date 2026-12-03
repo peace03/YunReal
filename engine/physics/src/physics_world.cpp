@@ -166,6 +166,7 @@ Result<BodyHandle> PhysicsWorld::create_body(const BodyDesc& desc) {
     slot.alive = true;
     slot.user_data = desc.user_data;
     slot.shape = info;
+    slot.layer = desc.collider.layer;
     m.id_to_slot[id.GetIndexAndSequenceNumber()] = index;
     return BodyHandle{index, slot.generation};
 }
@@ -258,14 +259,6 @@ void PhysicsWorld::set_mesh_provider(MeshProvider provider) {
     impl_->mesh_provider = std::move(provider);
 }
 
-std::vector<OverlapHit> PhysicsWorld::overlap_sphere(const Vec3& center, f32 radius,
-                                                     const QueryFilter& filter) const {
-    (void)center; // ECR-U05 stub
-    (void)radius;
-    (void)filter;
-    return {};
-}
-
 Result<void> PhysicsWorld::step(f32 dt) {
     Impl& m = *impl_;
     if (!m.initialized) {
@@ -344,39 +337,6 @@ u64 PhysicsWorld::state_hash() const {
         }
     }
     return h;
-}
-
-std::optional<RayHit> PhysicsWorld::raycast(const Vec3& origin, const Vec3& direction,
-                                            f32 max_distance, const QueryFilter& filter) const {
-    (void)filter; // ECR-U05 stub
-    const Impl& m = *impl_;
-    const f32 len = glm::length(direction);
-    if (!m.initialized || !std::isfinite(max_distance) || !(max_distance > 0.0f) || !finite_v(origin) ||
-        !std::isfinite(len) || !(len > 0.0f)) {
-        return std::nullopt;
-    }
-    const Vec3 dir = direction / len;
-    const JPH::RRayCast ray(to_jph(origin), to_jph(dir * max_distance));
-    JPH::RayCastResult hit;
-    if (!m.system->GetNarrowPhaseQuery().CastRay(ray, hit)) {
-        return std::nullopt;
-    }
-    const auto it = m.id_to_slot.find(hit.mBodyID.GetIndexAndSequenceNumber());
-    if (it == m.id_to_slot.end()) {
-        return std::nullopt;
-    }
-    const BodySlot& slot = m.bodies[it->second];
-    const JPH::Vec3 point = ray.GetPointOnRay(hit.mFraction);
-    RayHit out;
-    out.body = BodyHandle{it->second, slot.generation};
-    out.user_data = slot.user_data;
-    out.point = to_glm(point);
-    out.distance = hit.mFraction * max_distance;
-    const JPH::BodyLockRead lock(m.system->GetBodyLockInterface(), hit.mBodyID);
-    if (lock.Succeeded()) {
-        out.normal = to_glm(lock.GetBody().GetWorldSpaceSurfaceNormal(hit.mSubShapeID2, point));
-    }
-    return out;
 }
 
 } // namespace yr::physics

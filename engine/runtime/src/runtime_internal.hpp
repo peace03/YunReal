@@ -81,6 +81,11 @@ struct EngineRuntime::Impl {
 #ifdef YR_RUNTIME_HAS_SCRIPT
     std::unique_ptr<script::IScriptEngine> script_engine;
 #endif
+#if defined(YR_RUNTIME_HAS_PHASE3) && defined(YR_RUNTIME_HAS_SCRIPT)
+    /// ctx.raycast / ctx.overlapSphere provider over physics_world (runtime_physics.cpp).
+    std::unique_ptr<script::IScriptSceneQuery> scene_query;
+    [[nodiscard]] std::unique_ptr<script::IScriptSceneQuery> make_scene_query() const;
+#endif
 
 #ifdef YR_RUNTIME_HAS_PHASE3
     physics::PhysicsWorld physics_world;

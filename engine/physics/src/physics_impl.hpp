@@ -80,6 +80,7 @@ struct BodySlot {
     bool alive = false;
     u64 user_data = 0;
     ShapeInfo shape;
+    u32 layer = 1u; // Collider.layer query bit mask
     /// Kinematic pose to reach by the end of the next step (MoveKinematic).
     bool has_target = false;
     bool moved_last_step = false;

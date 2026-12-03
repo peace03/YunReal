@@ -11,27 +11,9 @@
 
 namespace yr::script::detail {
 
-namespace {
-
-// ponytail: bounded queues drop the oldest entry when a host never drains them (editor/headless
-// HUD); raise or switch to a ring buffer if scripts legitimately queue more per frame.
-constexpr std::size_t kMaxQueued = 1024;
-
-template <typename T>
-void push_bounded(std::vector<T>& q, T item) {
-    if (q.size() >= kMaxQueued) {
-        q.erase(q.begin());
-    }
-    q.push_back(std::move(item));
-}
-
-[[nodiscard]] JsBridgeState* get_bridge(JSContext* ctx) noexcept {
-    return static_cast<JsBridgeState*>(JS_GetContextOpaque(ctx));
-}
-
 /// Resolves argv[0] to the script's own live entity. Returns JS_EXCEPTION after throwing.
-[[nodiscard]] JSValue own_entity(JSContext* ctx, int argc, JSValueConst* argv, flecs::entity& out) {
-    auto* bridge = get_bridge(ctx);
+JSValue resolve_own_entity(JSContext* ctx, int argc, JSValueConst* argv, flecs::entity& out) {
+    auto* bridge = static_cast<JsBridgeState*>(JS_GetContextOpaque(ctx));
     if (!bridge || !bridge->active_world) {
         return JS_ThrowInternalError(ctx, "No active ECS world bound to script context");
     }
@@ -51,13 +33,31 @@ void push_bounded(std::vector<T>& q, T item) {
 }
 
 /// Narrows a JS number to a finite f32; a finite double such as 1e308 still overflows to Inf.
-[[nodiscard]] bool to_finite_f32(double d, f32& out) {
+bool to_finite_f32(double d, f32& out) {
     const f32 f = static_cast<f32>(d);
     if (!std::isfinite(f)) {
         return false;
     }
     out = f;
     return true;
+}
+
+namespace {
+
+// ponytail: bounded queues drop the oldest entry when a host never drains them (editor/headless
+// HUD); raise or switch to a ring buffer if scripts legitimately queue more per frame.
+constexpr std::size_t kMaxQueued = 1024;
+
+template <typename T>
+void push_bounded(std::vector<T>& q, T item) {
+    if (q.size() >= kMaxQueued) {
+        q.erase(q.begin());
+    }
+    q.push_back(std::move(item));
+}
+
+[[nodiscard]] JsBridgeState* get_bridge(JSContext* ctx) noexcept {
+    return static_cast<JsBridgeState*>(JS_GetContextOpaque(ctx));
 }
 
 /// Reads an optional finite number property; false on a present but invalid value.
@@ -98,7 +98,7 @@ void push_bounded(std::vector<T>& q, T item) {
 
 JSValue js_yr_set_visible(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     flecs::entity e;
-    if (JSValue r = own_entity(ctx, argc, argv, e); JS_IsException(r)) return r;
+    if (JSValue r = resolve_own_entity(ctx, argc, argv, e); JS_IsException(r)) return r;
     if (e.has<ecs::MeshRenderer>()) {
         ecs::MeshRenderer mr = e.get<ecs::MeshRenderer>();
         mr.visible = arg_bool(ctx, argc, argv, 1);
@@ -109,7 +109,7 @@ JSValue js_yr_set_visible(JSContext* ctx, JSValueConst, int argc, JSValueConst* 
 
 JSValue js_yr_set_camera_fov(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     flecs::entity e;
-    if (JSValue r = own_entity(ctx, argc, argv, e); JS_IsException(r)) return r;
+    if (JSValue r = resolve_own_entity(ctx, argc, argv, e); JS_IsException(r)) return r;
     f32 fov = 0.0f;
     if (!read_arg_number(ctx, argc, argv, 1, fov)) {
         return JS_ThrowTypeError(ctx, "setCameraFov requires a finite number");
@@ -125,7 +125,7 @@ JSValue js_yr_set_camera_fov(JSContext* ctx, JSValueConst, int argc, JSValueCons
 /// PointLight: intensity = lumens, radius applies. DirectionalLight: intensity = lux.
 JSValue js_yr_set_light(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     flecs::entity e;
-    if (JSValue r = own_entity(ctx, argc, argv, e); JS_IsException(r)) return r;
+    if (JSValue r = resolve_own_entity(ctx, argc, argv, e); JS_IsException(r)) return r;
     const JSValueConst opts = argc > 1 ? argv[1] : JS_UNDEFINED;
     const bool is_point = e.has<ecs::PointLight>();
     if (!is_point && !e.has<ecs::DirectionalLight>()) {
@@ -155,7 +155,7 @@ JSValue js_yr_set_light(JSContext* ctx, JSValueConst, int argc, JSValueConst* ar
 
 JSValue js_yr_set_particle_enabled(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     flecs::entity e;
-    if (JSValue r = own_entity(ctx, argc, argv, e); JS_IsException(r)) return r;
+    if (JSValue r = resolve_own_entity(ctx, argc, argv, e); JS_IsException(r)) return r;
     if (e.has<ecs::ParticleEmitter>()) {
         ecs::ParticleEmitter pe = e.get<ecs::ParticleEmitter>();
         pe.enabled = arg_bool(ctx, argc, argv, 1);
@@ -166,7 +166,7 @@ JSValue js_yr_set_particle_enabled(JSContext* ctx, JSValueConst, int argc, JSVal
 
 JSValue js_yr_play_sound(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     flecs::entity e;
-    if (JSValue r = own_entity(ctx, argc, argv, e); JS_IsException(r)) return r;
+    if (JSValue r = resolve_own_entity(ctx, argc, argv, e); JS_IsException(r)) return r;
     ScriptAudioRequest req{.kind = ScriptAudioRequest::Kind::PlayOneShot, .entity_id = e.id()};
     if (!read_arg_string(ctx, argc, argv, 1, req.clip) || req.clip.empty()) {
         return JS_ThrowTypeError(ctx, "playSound requires a clip id");
@@ -182,7 +182,7 @@ JSValue js_yr_play_sound(JSContext* ctx, JSValueConst, int argc, JSValueConst* a
 
 JSValue js_yr_set_audio_playing(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     flecs::entity e;
-    if (JSValue r = own_entity(ctx, argc, argv, e); JS_IsException(r)) return r;
+    if (JSValue r = resolve_own_entity(ctx, argc, argv, e); JS_IsException(r)) return r;
     if (e.has<ecs::AudioSource>()) {
         push_bounded(get_bridge(ctx)->audio_requests,
                      ScriptAudioRequest{.kind = ScriptAudioRequest::Kind::SetPlaying,

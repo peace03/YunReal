@@ -191,6 +191,10 @@ Result<void> EngineRuntime::initialize(const RuntimeConfig& config) {
             return std::unexpected(se_res.error());
         }
         impl_->script_engine = std::move(*se_res);
+#ifdef YR_RUNTIME_HAS_PHASE3
+        impl_->scene_query = impl_->make_scene_query();
+        impl_->script_engine->set_scene_query(impl_->scene_query.get());
+#endif
     }
 #endif
 
@@ -215,6 +219,9 @@ void EngineRuntime::shutdown() {
 
 #ifdef YR_RUNTIME_HAS_SCRIPT
     impl_->script_engine.reset();
+#ifdef YR_RUNTIME_HAS_PHASE3
+    impl_->scene_query.reset(); // after the engine that referenced it
+#endif
 #endif
 
 #ifdef YR_RUNTIME_HAS_PHASE3
