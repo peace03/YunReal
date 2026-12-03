@@ -2,9 +2,13 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "yunreal/ai_bridge/mcp_server.hpp"
+#include "yunreal/audio/audio_engine.hpp"
 #include "yunreal/runtime/engine_runtime.hpp"
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -664,4 +668,127 @@ TEST_CASE("Runtime: lagged per-frame GPU timings list every pass of the frame, e
             CHECK(has_pass("particle_render"));
         }
     }
+}
+
+namespace {
+
+/// 0.5 s mono 16-bit 440 Hz sine.
+void write_sine_wav(const std::filesystem::path& path) {
+    constexpr std::uint32_t rate = 44100;
+    constexpr std::uint32_t frames = rate / 2;
+    std::string bytes;
+    const auto w32 = [&](std::uint32_t v) { bytes.append(reinterpret_cast<const char*>(&v), 4); };
+    const auto w16 = [&](std::uint16_t v) { bytes.append(reinterpret_cast<const char*>(&v), 2); };
+    bytes += "RIFF";
+    w32(36 + frames * 2);
+    bytes += "WAVEfmt ";
+    w32(16);
+    w16(1);
+    w16(1);
+    w32(rate);
+    w32(rate * 2);
+    w16(2);
+    w16(16);
+    bytes += "data";
+    w32(frames * 2);
+    for (std::uint32_t i = 0; i < frames; ++i) {
+        w16(static_cast<std::uint16_t>(static_cast<std::int16_t>(
+            12000.0 * std::sin(2.0 * 3.14159265358979 * 440.0 * i / rate))));
+    }
+    write_text_file(path, bytes);
+}
+
+double pcm_peak(yr::audio::AudioEngine& audio) {
+    auto pcm = audio.render_pcm(2400);
+    REQUIRE(pcm.has_value());
+    double peak = 0.0;
+    for (const float s : pcm->samples) {
+        peak = (std::max)(peak, static_cast<double>(std::abs(s)));
+    }
+    return peak;
+}
+
+} // namespace
+
+TEST_CASE("Runtime: AudioSource clips resolve scene-relative and missing clips only warn",
+          "[runtime][audio][ecr01]") {
+    TempDirGuard tmp("audio_clips");
+    write_sine_wav(tmp.dir / "sfx" / "beep.wav");
+    const auto scene_path = tmp.dir / "scenes" / "audio.yun.scene.json";
+    write_text_file(scene_path, R"({
+  "version": "1.0",
+  "settings": { "fixed_dt": 0.016666668, "seed": 1 },
+  "entities": [
+    { "id": "Missing", "components": {
+        "Transform": {}, "AudioSource": { "clip": "sfx/missing.wav", "spatial": false } } },
+    { "id": "Beep", "components": {
+        "Transform": {}, "AudioSource": { "clip": "sfx/beep.wav", "spatial": false } } }
+  ]
+})");
+
+    yr::runtime::EngineRuntime rt;
+    REQUIRE(rt.initialize({.headless = true,
+                           .enable_rhi = false,
+                           .enable_physics = false,
+                           .enable_audio = true,
+                           .enable_animation = false,
+                           .enable_scripts = false,
+                           .width = 64,
+                           .height = 64})
+                .has_value());
+    REQUIRE(rt.audio_engine() != nullptr);
+    // The missing clip no longer aborts the load; the parent-relative clip plays.
+    REQUIRE(rt.load_scene_file(scene_path).has_value());
+    CHECK(pcm_peak(*rt.audio_engine()) > 0.01);
+    REQUIRE(rt.step_simulation(3, 1.0f / 60.0f, 1).has_value());
+}
+
+TEST_CASE("Runtime: ctx.setAudioPlaying / ctx.playSound reach the audio engine",
+          "[runtime][audio][script][ecr03]") {
+    TempDirGuard tmp("script_audio");
+    write_sine_wav(tmp.dir / "beep.wav");
+    write_text_file(tmp.dir / "toggle.ts", R"(
+let ticks = 0;
+export function onUpdate(ctx: any, dt: number): void {
+    ticks += 1;
+    if (ticks === 1) ctx.setAudioPlaying(true);
+    if (ticks === 2) ctx.setAudioPlaying(false);
+    if (ticks === 3) ctx.playSound("beep.wav", { volume: 1.0 });
+}
+)");
+    const auto scene_path = tmp.dir / "script_audio.yun.scene.json";
+    write_text_file(scene_path, R"({
+  "version": "1.0",
+  "settings": { "fixed_dt": 0.016666668, "seed": 1 },
+  "entities": [
+    { "id": "Speaker", "components": {
+        "Transform": {},
+        "AudioSource": { "clip": "tone:440", "looping": true, "play_on_start": false, "spatial": false },
+        "ScriptComponent": { "module_path": "toggle.ts", "enabled": true } } }
+  ]
+})");
+
+    yr::runtime::EngineRuntime rt;
+    REQUIRE(rt.initialize({.headless = true,
+                           .enable_rhi = false,
+                           .enable_physics = false,
+                           .enable_audio = true,
+                           .enable_animation = false,
+                           .enable_scripts = true,
+                           .width = 64,
+                           .height = 64})
+                .has_value());
+    REQUIRE(rt.load_scene_file(scene_path).has_value());
+    if (rt.script_engine() == nullptr) {
+        SKIP("TypeScript SDK unavailable; scripts disabled.");
+    }
+    auto& audio = *rt.audio_engine();
+    CHECK(pcm_peak(audio) == 0.0); // play_on_start = false
+
+    REQUIRE(rt.step_simulation(1, 1.0f / 60.0f, 1).has_value()); // setAudioPlaying(true)
+    CHECK(pcm_peak(audio) > 0.01);
+    REQUIRE(rt.step_simulation(1, 1.0f / 60.0f, 1).has_value()); // setAudioPlaying(false)
+    CHECK(pcm_peak(audio) == 0.0);
+    REQUIRE(rt.step_simulation(1, 1.0f / 60.0f, 1).has_value()); // playSound (scene-relative)
+    CHECK(pcm_peak(audio) > 0.01);
 }

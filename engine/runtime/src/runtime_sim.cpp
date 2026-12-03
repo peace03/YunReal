@@ -20,6 +20,46 @@ namespace {
 
 constexpr std::string_view kDefaultIblPreset = "procedural_day";
 
+#ifdef YR_RUNTIME_HAS_PHASE3
+/// A missing clip (NotFound) only warns: a bad AudioSource.clip must not abort scene load or the
+/// simulation. sync_from_ecs parks the failed voice, so the warning fires once per entity.
+[[nodiscard]] Result<void> sync_audio(audio::AudioEngine& audio, ecs::World& world) {
+    auto r = audio.sync_from_ecs(world);
+    if (!r && r.error().code == ErrorCode::NotFound) {
+        log_warn("Audio clip skipped: " + describe(r.error()));
+        return {};
+    }
+    return r;
+}
+
+#ifdef YR_RUNTIME_HAS_SCRIPT
+/// Applies ctx.playSound / ctx.setAudioPlaying requests drained after a script update.
+void apply_script_audio(audio::AudioEngine& audio,
+                        ecs::World& world,
+                        const std::vector<script::ScriptAudioRequest>& requests) {
+    for (const auto& q : requests) {
+        if (q.kind == script::ScriptAudioRequest::Kind::SetPlaying) {
+            audio.set_ecs_voice_playing(q.entity_id, q.playing);
+            continue;
+        }
+        audio::VoiceDesc d;
+        d.volume = q.volume;
+        d.pitch = q.pitch;
+        const flecs::entity e(world.raw(), q.entity_id);
+        if (e.is_valid() && e.is_alive() && e.has<ecs::Transform>()) {
+            const auto& p = e.get<ecs::Transform>().position;
+            d.position = Vec3(p[0], p[1], p[2]);
+        } else {
+            d.spatial = false;
+        }
+        if (auto r = audio.play_clip(q.clip, d); !r) {
+            log_warn("ctx.playSound('" + q.clip + "') failed: " + describe(r.error()));
+        }
+    }
+}
+#endif
+#endif
+
 /// Preset names pass through; anything ending in `.hdr` resolves against the scene directory.
 [[nodiscard]] std::string resolve_environment_source(const std::filesystem::path& scene_dir,
                                                      const std::optional<std::string>& hdri) {
@@ -218,7 +258,7 @@ Result<void> EngineRuntime::Impl::resync_after_scene_rebuild() {
         }
     }
     if (audio_initialized) {
-        if (auto r = audio_engine.sync_from_ecs(world); !r) {
+        if (auto r = sync_audio(audio_engine, world); !r) {
             return std::unexpected(r.error());
         }
     }
@@ -371,7 +411,7 @@ Result<ecs::SceneDocument> EngineRuntime::Impl::activate_scene(
 
 #ifdef YR_RUNTIME_HAS_PHASE3
     if (audio_initialized) {
-        if (auto a_res = audio_engine.sync_from_ecs(world); !a_res) {
+        if (auto a_res = sync_audio(audio_engine, world); !a_res) {
             return std::unexpected(a_res.error());
         }
     }
@@ -563,6 +603,13 @@ Result<SimStepResult> EngineRuntime::step_simulation(u32 steps, f32 fixed_dt, u6
             if (auto r = impl_->script_engine->step_update(impl_->world, fixed_dt); !r) {
                 return std::unexpected(r.error());
             }
+            [[maybe_unused]] const auto audio_requests =
+                impl_->script_engine->take_audio_requests();
+#ifdef YR_RUNTIME_HAS_PHASE3
+            if (impl_->audio_initialized) {
+                apply_script_audio(impl_->audio_engine, impl_->world, audio_requests);
+            }
+#endif
         }
 #endif
 
@@ -584,7 +631,7 @@ Result<SimStepResult> EngineRuntime::step_simulation(u32 steps, f32 fixed_dt, u6
             }
         }
         if (impl_->audio_initialized) {
-            if (auto r = impl_->audio_engine.sync_from_ecs(impl_->world); !r) {
+            if (auto r = sync_audio(impl_->audio_engine, impl_->world); !r) {
                 return std::unexpected(r.error());
             }
             if (impl_->config.headless) {

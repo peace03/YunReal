@@ -4,8 +4,10 @@
 
 #include <chrono>
 #include <format>
+#include <algorithm>
 #include <exception>
 #include <optional>
+#include <set>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -116,6 +118,20 @@ public:
         bridge_.mouse_buttons = state.buttons;
         bridge_.wheel_x += state.wheel_x;
         bridge_.wheel_y += state.wheel_y;
+        bridge_.mouse_dx += state.dx;
+        bridge_.mouse_dy += state.dy;
+    }
+
+    std::vector<ScriptAudioRequest> take_audio_requests() override {
+        return std::exchange(bridge_.audio_requests, {});
+    }
+
+    std::vector<ScriptHudCommand> take_hud_commands() override {
+        return std::exchange(bridge_.hud_commands, {});
+    }
+
+    std::optional<bool> take_mouse_lock_request() override {
+        return std::exchange(bridge_.mouse_lock_request, std::nullopt);
     }
 
     Result<void> set_random_seed(u64 seed) override {
@@ -194,10 +210,17 @@ public:
             // Atomically replace module (previous module preserved on any failure above).
             modules_[key] = std::move(*loaded);
 
-            if (desc_.enable_hot_reload && !watched_keys_.contains(key)) {
-                watcher_.watch(path_utf8);
-                watched_keys_[key] = path_utf8;
-                watch_utf8_to_path_[path_utf8] = ts_entry_path;
+            if (desc_.enable_hot_reload) {
+                if (!watched_keys_.contains(key)) {
+                    if (!dep_entries_.contains(path_utf8)) {
+                        watcher_.watch(path_utf8);
+                    }
+                    watched_keys_[key] = path_utf8;
+                    watch_utf8_to_path_[path_utf8] = ts_entry_path;
+                }
+                if (bundle_res->deps_valid) { // unknown deps must not unwatch shared modules
+                    update_watched_deps(key, std::move(bundle_res->deps));
+                }
             }
 
             const auto total_t1 = std::chrono::steady_clock::now();
@@ -220,14 +243,31 @@ public:
             if (!desc_.enable_hot_reload) {
                 return results;
             }
-            const std::vector<std::string> changed = watcher_.poll_changes();
-            results.reserve(changed.size());
-
-            for (const std::string& path_utf8 : changed) {
+            // Changed entries plus every entry importing a changed module, each bundled once.
+            std::vector<std::filesystem::path> to_reload;
+            std::set<std::string> queued;
+            auto enqueue = [&](const std::filesystem::path& entry) {
+                if (queued.insert(detail::normalize_path_key(entry)).second) {
+                    to_reload.push_back(entry);
+                }
+            };
+            for (const std::string& path_utf8 : watcher_.poll_changes()) {
                 const auto path_it = watch_utf8_to_path_.find(path_utf8);
-                const std::filesystem::path fs_path = (path_it != watch_utf8_to_path_.end())
-                                                          ? path_it->second
-                                                          : detail::path_from_utf8(path_utf8);
+                if (path_it != watch_utf8_to_path_.end()) {
+                    enqueue(path_it->second);
+                }
+                if (const auto dep_it = dep_entries_.find(path_utf8); dep_it != dep_entries_.end()) {
+                    for (const std::string& key : dep_it->second) {
+                        enqueue(watch_utf8_to_path_.at(watched_keys_.at(key)));
+                    }
+                } else if (path_it == watch_utf8_to_path_.end()) {
+                    enqueue(detail::path_from_utf8(path_utf8));
+                }
+            }
+            results.reserve(to_reload.size());
+
+            for (const std::filesystem::path& fs_path : to_reload) {
+                const std::string path_utf8 = detail::path_to_utf8(fs_path);
 
                 const std::size_t diag_before = diagnostics_.size();
                 const auto t0 = std::chrono::steady_clock::now();
@@ -312,7 +352,9 @@ public:
 
     Result<void> step_update(ecs::World& world, f32 dt) override {
         auto result = step_hook(world, detail::HookKind::Update, dt);
-        bridge_.wheel_x = bridge_.wheel_y = 0.0f; // each scroll is visible to one update only
+        // Wheel and relative motion are visible to one step only (fixed + update hooks).
+        bridge_.wheel_x = bridge_.wheel_y = 0.0f;
+        bridge_.mouse_dx = bridge_.mouse_dy = 0.0f;
         return result;
     }
 
@@ -433,6 +475,41 @@ private:
         }
     }
 
+    /// Replaces `key`'s dependency set after a successful bundle: newly imported modules start
+    /// being watched, modules no entry imports any more are unwatched (entries stay watched).
+    void update_watched_deps(const std::string& key, std::vector<std::string> deps) {
+        for (std::string& d : deps) {
+            d = detail::path_to_utf8(detail::path_from_utf8(d).lexically_normal());
+        }
+        std::ranges::sort(deps);
+        deps.erase(std::ranges::unique(deps).begin(), deps.end());
+        std::vector<std::string>& old = entry_deps_[key];
+        for (const std::string& d : old) {
+            if (std::ranges::binary_search(deps, d)) {
+                continue;
+            }
+            const auto it = dep_entries_.find(d);
+            if (it == dep_entries_.end()) {
+                continue;
+            }
+            it->second.erase(key);
+            if (it->second.empty()) {
+                dep_entries_.erase(it);
+                if (!watch_utf8_to_path_.contains(d)) {
+                    watcher_.unwatch(d);
+                }
+            }
+        }
+        for (const std::string& d : deps) {
+            std::set<std::string>& users = dep_entries_[d];
+            if (users.empty() && !watch_utf8_to_path_.contains(d)) {
+                watcher_.watch(d);
+            }
+            users.insert(key);
+        }
+        old = std::move(deps);
+    }
+
     void invoke_hot_reload_for_module(ecs::World& world, const std::string& mod_key) {
         ScopedActiveWorld world_guard(bridge_, &world);
         for (auto& [id, binding] : bindings_) {
@@ -451,6 +528,8 @@ private:
     platform::FileWatcher watcher_;
     std::unordered_map<std::string, std::string> watched_keys_;
     std::unordered_map<std::string, std::filesystem::path> watch_utf8_to_path_;
+    std::unordered_map<std::string, std::vector<std::string>> entry_deps_;  // entry key -> deps
+    std::unordered_map<std::string, std::set<std::string>> dep_entries_;    // dep -> entry keys
 
     JSRuntime* rt_ = nullptr;
     JSContext* ctx_ = nullptr;

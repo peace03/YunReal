@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <glaze/glaze.hpp>
+#include <map>
 #include <sstream>
 #include <system_error>
 
@@ -40,6 +42,44 @@ std::string normalize_path_key(const std::filesystem::path& path) {
     });
 #endif
     return key;
+}
+
+// Glaze reflection needs external linkage, so this stays out of the anonymous namespace.
+struct EsbuildMetafile {
+    std::map<std::string, glz::raw_json> inputs;
+};
+
+namespace {
+
+[[nodiscard]] bool is_script_source(std::string_view p) {
+    return p.ends_with(".ts") || p.ends_with(".tsx") || p.ends_with(".js");
+}
+
+} // namespace
+
+std::optional<std::vector<std::string>> parse_esbuild_metafile_deps(std::string_view metafile_json,
+                                                     const std::filesystem::path& working_dir,
+                                                     const std::filesystem::path& entry) {
+    EsbuildMetafile meta;
+    if (metafile_json.empty() ||
+        glz::read<glz::opts{.error_on_unknown_keys = false}>(meta, metafile_json)) {
+        return std::nullopt;
+    }
+    const std::string entry_key = normalize_path_key(entry);
+    std::vector<std::string> deps;
+    for (const auto& [input, _] : meta.inputs) {
+        // Non-file namespaces look like "ns:path"; a drive letter ("C:") is a real path.
+        const std::size_t colon = input.find(':');
+        if (input.starts_with('<') || input.find("node_modules") != std::string::npos ||
+            (colon != std::string::npos && colon != 1) || !is_script_source(input)) {
+            continue;
+        }
+        const std::filesystem::path abs = (working_dir / path_from_utf8(input)).lexically_normal();
+        if (normalize_path_key(abs) != entry_key) {
+            deps.push_back(path_to_utf8(abs));
+        }
+    }
+    return deps;
 }
 
 namespace {

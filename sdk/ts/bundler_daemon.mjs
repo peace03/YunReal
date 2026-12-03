@@ -18,6 +18,27 @@ function mapMessage(msg, fallbackFile) {
     };
 }
 
+// Absolute paths of project modules the bundle imported (for hot-reload dependency watching).
+// metafile.inputs keys are relative to esbuild's working directory (process.cwd()).
+function collectDeps(metafile, entry) {
+    const entryAbs = path.resolve(entry).toLowerCase();
+    const deps = [];
+    for (const key of Object.keys((metafile && metafile.inputs) || {})) {
+        if (key.startsWith("<") || key.includes("node_modules") || !/\.(ts|tsx|js)$/.test(key)) {
+            continue;
+        }
+        const colon = key.indexOf(":");
+        if (colon !== -1 && colon !== 1) {
+            continue; // non-file namespace ("ns:path"); "C:" is a drive letter
+        }
+        const abs = path.resolve(process.cwd(), key);
+        if (abs.toLowerCase() !== entryAbs) {
+            deps.push(abs);
+        }
+    }
+    return deps;
+}
+
 async function handleRequest(req) {
     const id = req && typeof req.id === "number" ? req.id : 0;
     const entry = req && typeof req.entry === "string" ? req.entry : "";
@@ -55,13 +76,14 @@ async function handleRequest(req) {
             platform: "neutral",
             target: "es2020",
             logLevel: "silent",
+            metafile: true,
             alias,
         });
 
         const code =
             result.outputFiles && result.outputFiles.length > 0 ? result.outputFiles[0].text : "";
         const warnings = (result.warnings || []).map((w) => mapMessage(w, entry));
-        return { id, ok: true, code, warnings };
+        return { id, ok: true, code, warnings, deps: collectDeps(result.metafile, entry) };
     } catch (err) {
         const rawErrors = err && Array.isArray(err.errors) ? err.errors : [];
         const errors =

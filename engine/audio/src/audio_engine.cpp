@@ -16,6 +16,7 @@
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 
 namespace yr::audio {
@@ -63,6 +64,7 @@ struct AudioEngine::Impl {
     std::vector<u32> free_slots;
     std::unordered_map<u64, VoiceHandle> ecs_voices; // entity id -> voice
     ClipResolver clip_resolver;
+    std::unordered_set<u64> pending_starts; // set_ecs_voice_playing(true) waiting for next sync
 
     ~Impl() { shutdown(); }
 
@@ -76,6 +78,7 @@ struct AudioEngine::Impl {
         voices.clear();
         free_slots.clear();
         ecs_voices.clear();
+        pending_starts.clear();
         ma_engine_uninit(&engine);
         initialized = false;
     }
@@ -95,12 +98,16 @@ struct AudioEngine::Impl {
         return (v.alive && v.generation == h.generation) ? &v : nullptr;
     }
 
+    bool finished(Voice& v) {
+        const u64 now = ma_engine_get_time_in_pcm_frames(&engine);
+        return (v.end_frame != kNoEnd && now >= v.end_frame) || ma_sound_at_end(&v.sound);
+    }
+
     /// Frees finished voices, then returns a free slot (or nullopt when max_voices is reached).
     std::optional<u32> acquire_slot() {
-        const u64 now = ma_engine_get_time_in_pcm_frames(&engine);
         for (u32 i = 0; i < voices.size(); ++i) {
             Voice& v = *voices[i];
-            if (v.alive && ((v.end_frame != kNoEnd && now >= v.end_frame) || ma_sound_at_end(&v.sound))) {
+            if (v.alive && finished(v)) {
                 release(v);
                 ++v.generation;
                 free_slots.push_back(i);
@@ -340,7 +347,8 @@ Result<void> AudioEngine::sync_from_ecs(ecs::World& world) {
             }
             return;
         }
-        if (!src.play_on_start || src.clip.empty()) {
+        const bool requested = m.pending_starts.erase(e.id()) > 0;
+        if ((!src.play_on_start && !requested) || src.clip.empty()) {
             return;
         }
         VoiceDesc d;
@@ -351,10 +359,7 @@ Result<void> AudioEngine::sync_from_ecs(ecs::World& world) {
         d.spatial = src.spatial;
         d.min_distance = src.min_distance;
         d.max_distance = src.max_distance;
-        // "tone:<hz>" plays a generated sine; anything else is a WAV path.
-        Result<VoiceHandle> voice = src.clip.starts_with("tone:")
-            ? play_tone(std::strtof(src.clip.c_str() + 5, nullptr), 1.0f, d)
-            : play_wav(src.clip, d);
+        Result<VoiceHandle> voice = play_clip(src.clip, d);
         if (!voice) {
             if (!failure) failure = voice.error();
             if (voice.error().code != ErrorCode::OutOfMemory) {
@@ -379,16 +384,35 @@ Result<VoiceHandle> AudioEngine::play_clip(std::string_view clip, const VoiceDes
         const std::string hz(clip.substr(5));
         return play_tone(std::strtof(hz.c_str(), nullptr), 1.0f, desc);
     }
-    const std::filesystem::path path = impl_->clip_resolver
-        ? impl_->clip_resolver(clip)
-        : std::filesystem::path(std::string(clip));
+    std::filesystem::path path;
+    if (impl_->clip_resolver) {
+        path = impl_->clip_resolver(clip);
+    }
+    if (path.empty()) { // unresolved: keep the legacy cwd-relative behaviour
+        path = std::filesystem::path(std::u8string_view(reinterpret_cast<const char8_t*>(clip.data()), clip.size()));
+    }
     return play_wav(path, desc);
 }
 
 void AudioEngine::set_ecs_voice_playing(u64 entity_id, bool playing) {
-    // ponytail: Phase 0 contract stub; ECR-03 implements start/stop of ECS voices.
-    (void)entity_id;
-    (void)playing;
+    Impl& m = *impl_;
+    const auto it = m.ecs_voices.find(entity_id);
+    if (!playing) {
+        m.pending_starts.erase(entity_id);
+        if (it != m.ecs_voices.end()) {
+            stop(it->second);
+        }
+        m.ecs_voices[entity_id] = VoiceHandle{}; // parked: sync_from_ecs will not restart it
+        return;
+    }
+    if (it != m.ecs_voices.end()) {
+        if (Voice* v = m.find(it->second); v != nullptr && !m.finished(*v)) {
+            return; // already playing
+        }
+        stop(it->second);
+        m.ecs_voices.erase(it);
+    }
+    m.pending_starts.insert(entity_id); // started (even if !play_on_start) by the next sync
 }
 
 } // namespace yr::audio

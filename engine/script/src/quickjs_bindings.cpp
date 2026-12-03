@@ -24,40 +24,6 @@ namespace {
     return arr;
 }
 
-[[nodiscard]] bool read_vec3_property(JSContext* ctx,
-                                      JSValueConst obj,
-                                      const char* prop_name,
-                                      std::array<f32, 3>& out_vec) {
-    ScopedJsValue prop(ctx, JS_GetPropertyStr(ctx, obj, prop_name));
-    if (JS_IsUndefined(prop.get())) {
-        return true;
-    }
-    if (!JS_IsArray(prop.get())) {
-        return false;
-    }
-    std::array<f32, 3> parsed = out_vec;
-    for (uint32_t i = 0; i < 3; ++i) {
-        ScopedJsValue elem(ctx, JS_GetPropertyUint32(ctx, prop.get(), i));
-        double d = 0.0;
-        if (JS_ToFloat64(ctx, &d, elem.get()) != 0 || !std::isfinite(d)) {
-            return false;
-        }
-        parsed[i] = static_cast<f32>(d);
-    }
-    out_vec = parsed;
-    return true;
-}
-
-[[nodiscard]] bool extract_entity_id(JSContext* ctx, JSValueConst val, flecs::entity_t& out_id) {
-    double id_double = 0.0;
-    if (JS_ToFloat64(ctx, &id_double, val) != 0 || !std::isfinite(id_double) ||
-        id_double <= 0.0 || id_double >= 9007199254740992.0) {
-        return false;
-    }
-    out_id = static_cast<flecs::entity_t>(id_double);
-    return true;
-}
-
 JSValue transform_to_js(JSContext* ctx, const ecs::Transform& tr) {
     JSValue obj = JS_NewObject(ctx);
     JS_SetPropertyStr(ctx, obj, "position", make_vec3_array(ctx, tr.position));
@@ -203,14 +169,14 @@ JSValue js_yr_is_key_down(JSContext* ctx, JSValueConst, int argc, JSValueConst* 
     return down ? JS_TRUE : JS_FALSE;
 }
 
-// Returns [x, y, buttons, wheelX, wheelY] as one array so the JS side builds the objects.
+// Returns [x, y, buttons, wheelX, wheelY, dx, dy] as one array; the JS side builds the objects.
 JSValue js_yr_get_mouse(JSContext* ctx, JSValueConst, int, JSValueConst*) {
-    auto* bridge = get_bridge(ctx);
+    const JsBridgeState empty{};
+    const JsBridgeState& b = get_bridge(ctx) ? *get_bridge(ctx) : empty;
     JSValue arr = JS_NewArray(ctx);
-    const double v[5] = {bridge ? bridge->mouse_x : 0.0, bridge ? bridge->mouse_y : 0.0,
-                         bridge ? static_cast<double>(bridge->mouse_buttons) : 0.0,
-                         bridge ? bridge->wheel_x : 0.0, bridge ? bridge->wheel_y : 0.0};
-    for (uint32_t i = 0; i < 5; ++i) {
+    const double v[7] = {b.mouse_x, b.mouse_y, static_cast<double>(b.mouse_buttons),
+                         b.wheel_x, b.wheel_y, b.mouse_dx, b.mouse_dy};
+    for (uint32_t i = 0; i < 7; ++i) {
         JS_SetPropertyUint32(ctx, arr, i, JS_NewFloat64(ctx, v[i]));
     }
     return arr;
@@ -227,7 +193,7 @@ globalThis.__yr_create_context = function(entityId, props) {
         isKeyDown: function(key) { return __yr_is_key_down(String(key)); },
         getMouse: function() {
             var m = __yr_get_mouse();
-            return { x: m[0], y: m[1], buttons: m[2], wheelX: m[3], wheelY: m[4] };
+            return { x: m[0], y: m[1], buttons: m[2], wheelX: m[3], wheelY: m[4], dx: m[5], dy: m[6] };
         },
         isMouseDown: function(button) {
             var bit = { left: 0, right: 1, middle: 2 }[button];
@@ -281,6 +247,41 @@ void try_parse_stack_location(std::string_view stack, ScriptDiagnostic& diag) {
 
 } // namespace
 
+[[nodiscard]] bool read_vec3_property(JSContext* ctx,
+                                      JSValueConst obj,
+                                      const char* prop_name,
+                                      std::array<f32, 3>& out_vec) {
+    ScopedJsValue prop(ctx, JS_GetPropertyStr(ctx, obj, prop_name));
+    if (JS_IsUndefined(prop.get())) {
+        return true;
+    }
+    if (!JS_IsArray(prop.get())) {
+        return false;
+    }
+    std::array<f32, 3> parsed = out_vec;
+    for (uint32_t i = 0; i < 3; ++i) {
+        ScopedJsValue elem(ctx, JS_GetPropertyUint32(ctx, prop.get(), i));
+        double d = 0.0;
+        // Check after narrowing: a finite double (e.g. 1e308) can still overflow f32 to Inf.
+        if (JS_ToFloat64(ctx, &d, elem.get()) != 0 ||
+            !std::isfinite(parsed[i] = static_cast<f32>(d))) {
+            return false;
+        }
+    }
+    out_vec = parsed;
+    return true;
+}
+
+[[nodiscard]] bool extract_entity_id(JSContext* ctx, JSValueConst val, flecs::entity_t& out_id) {
+    double id_double = 0.0;
+    if (JS_ToFloat64(ctx, &id_double, val) != 0 || !std::isfinite(id_double) ||
+        id_double <= 0.0 || id_double >= 9007199254740992.0) {
+        return false;
+    }
+    out_id = static_cast<flecs::entity_t>(id_double);
+    return true;
+}
+
 Result<void> install_quickjs_bindings(JSContext* ctx, JsBridgeState* state) {
     JS_SetContextOpaque(ctx, state);
 
@@ -314,7 +315,7 @@ Result<void> install_quickjs_bindings(JSContext* ctx, JsBridgeState* state) {
         return make_error(ErrorCode::CompilationError,
                           "Failed to initialize QuickJS context bootstrap", diag.message);
     }
-    return {};
+    return install_component_bindings(ctx);
 }
 
 ScriptDiagnostic extract_js_exception(JSContext* ctx, std::string_view fallback_file) {
