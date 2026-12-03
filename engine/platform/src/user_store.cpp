@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cstdio>
 #include <fstream>
 #include <string>
@@ -106,13 +107,15 @@ constexpr std::uintmax_t kMaxFileBytes = 8u << 20; // escaped payload + envelope
     return out;
 }
 
-/// Leftover `<name>.<pid>.tmp` files from killed writers (any pid but ours).
-void remove_stale_tmp(const fs::path& dst, const fs::path& own_tmp) {
+/// Leftover `<name>.<pid>[.<seq>].tmp` files from killed writers. Our own pid is skipped so a
+/// concurrent write in this process never loses its in-flight temp file.
+void remove_stale_tmp(const fs::path& dst) {
     std::error_code ec;
     const std::wstring prefix = dst.filename().wstring() + L".";
+    const std::wstring own = prefix + std::to_wstring(GetCurrentProcessId()) + L".";
     for (const auto& entry : fs::directory_iterator(dst.parent_path(), ec)) {
         const std::wstring name = entry.path().filename().wstring();
-        if (name.starts_with(prefix) && name.ends_with(L".tmp") && entry.path() != own_tmp) {
+        if (name.starts_with(prefix) && name.ends_with(L".tmp") && !name.starts_with(own)) {
             fs::remove(entry.path(), ec);
         }
     }
@@ -160,8 +163,11 @@ u32 crc32(std::string_view data) noexcept {
 
 Result<void> atomic_write_file(const fs::path& dst, std::string_view contents,
                                FileValidator backup_if_valid) {
-    const fs::path tmp = with_suffix(dst, "." + std::to_string(GetCurrentProcessId()) + ".tmp");
-    remove_stale_tmp(dst, tmp);
+    // pid + per-process sequence: unique across processes and concurrent writes in this one.
+    static std::atomic<u64> tmp_seq{0};
+    const fs::path tmp = with_suffix(dst, "." + std::to_string(GetCurrentProcessId()) + "." +
+                                              std::to_string(tmp_seq.fetch_add(1, std::memory_order_relaxed)) + ".tmp");
+    remove_stale_tmp(dst);
 
     HANDLE h = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
                            FILE_ATTRIBUTE_NORMAL, nullptr);

@@ -197,9 +197,13 @@ void InputActionSystem::handle_event(const Event& ev) {
     case EventType::GamepadDisconnected: {
         const auto it = pads_.find(ev.gamepad_id);
         if (it == pads_.end()) break;
+        // Drop the whole pad (buttons, raw axes, analog-derived buttons) and any edge it produced.
         const std::set<std::string> released = std::move(it->second.held);
         pads_.erase(it);
-        for (const auto& raw : released) source_up(raw);
+        for (const auto& raw : released) {
+            source_up(raw);
+            if (!held(raw)) pressed_.erase(raw);
+        }
         if (active_pad_ == ev.gamepad_id) {
             active_pad_.reset();
             last_device_ = InputDevice::KeyboardMouse;
@@ -208,8 +212,10 @@ void InputActionSystem::handle_event(const Event& ev) {
     }
     case EventType::GamepadButtonDown:
     case EventType::GamepadButtonUp: {
-        if (ev.gamepad_button >= kButtonNames.size()) break;
-        Pad& pad = pads_[ev.gamepad_id];
+        // Unknown pad = never connected or already removed (late event): ignore, never resurrect.
+        const auto it = pads_.find(ev.gamepad_id);
+        if (it == pads_.end() || ev.gamepad_button >= kButtonNames.size()) break;
+        Pad& pad = it->second;
         const std::string raw = "pad:" + std::string(kButtonNames[ev.gamepad_button]);
         if (ev.type == EventType::GamepadButtonDown) {
             active_pad_ = ev.gamepad_id;
@@ -222,8 +228,9 @@ void InputActionSystem::handle_event(const Event& ev) {
         break;
     }
     case EventType::GamepadAxis: {
-        if (ev.gamepad_axis >= kAxisNames.size()) break;
-        Pad& pad = pads_[ev.gamepad_id];
+        const auto it = pads_.find(ev.gamepad_id);
+        if (it == pads_.end() || ev.gamepad_axis >= kAxisNames.size()) break;
+        Pad& pad = it->second;
         pad.axes[ev.gamepad_axis] = ev.gamepad_value;
         // Only input outside the deadzone counts as "using the pad" (stick drift is ignored).
         const std::string src = "pad:" + std::string(kAxisNames[ev.gamepad_axis]);

@@ -22,7 +22,7 @@ namespace yr::platform {
 /// this returns true (so a corrupt file never overwrites a good backup).
 using FileValidator = bool (*)(std::string_view contents);
 
-/// Crash-safe replace: `<dst>.<pid>.tmp` (write + flush) -> optional `.bak` copy of a valid
+/// Crash-safe replace: `<dst>.<pid>.<seq>.tmp` (write + flush) -> optional `.bak` copy of a valid
 /// `dst` -> MoveFileExW(REPLACE_EXISTING | WRITE_THROUGH). On failure `dst` is untouched.
 [[nodiscard]] Result<void> atomic_write_file(const std::filesystem::path& dst,
                                              std::string_view contents,

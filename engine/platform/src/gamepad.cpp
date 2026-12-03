@@ -55,7 +55,10 @@ bool SdlGamepads::translate(const SDL_Event& ev, std::vector<Event>& out) {
     }
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
     case SDL_EVENT_GAMEPAD_BUTTON_UP:
-        if (ev.gbutton.button >= static_cast<u8>(GamepadButton::Count)) return true; // paddles etc.
+        // Paddles etc., or a late event from a pad we never opened / already closed.
+        if (ev.gbutton.button >= static_cast<u8>(GamepadButton::Count) || !pads_.contains(ev.gbutton.which)) {
+            return true;
+        }
         last_used_ = ev.gbutton.which;
         out.push_back(Event{
             .type = ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ? EventType::GamepadButtonDown
@@ -65,7 +68,7 @@ bool SdlGamepads::translate(const SDL_Event& ev, std::vector<Event>& out) {
         });
         return true;
     case SDL_EVENT_GAMEPAD_AXIS_MOTION:
-        if (ev.gaxis.axis >= static_cast<u8>(GamepadAxis::Count)) return true;
+        if (ev.gaxis.axis >= static_cast<u8>(GamepadAxis::Count) || !pads_.contains(ev.gaxis.which)) return true;
         last_used_ = ev.gaxis.which;
         out.push_back(Event{
             .type = EventType::GamepadAxis,
