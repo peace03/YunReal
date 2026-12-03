@@ -303,6 +303,10 @@ Result<void> create_size_dependent_resources(rhi::IRhiDevice& device,
         mip_h = std::max(1u, mip_h / 2u);
     }
 
+    if (auto r = create_cinema_targets(device, impl.cine, width, height); !r) {
+        return r;
+    }
+
     impl.width = width;
     impl.height = height;
     impl.taa_write_index = 0;
@@ -324,6 +328,7 @@ void destroy_size_dependent_resources(rhi::IRhiDevice& device, PostFxState& impl
     for (auto& h : impl.bloom_up_mips) {
         safe_destroy_tex(device, h);
     }
+    destroy_cinema_targets(device, impl.cine);
     impl.taa_write_index = 0;
     impl.taa_last_output_index = 0;
     impl.taa_has_history = false;
@@ -384,6 +389,7 @@ void destroy_all_resources(rhi::IRhiDevice& device, PostFxState& impl) {
     safe_destroy_shader(device, impl.ae_histogram_cs);
     safe_destroy_pipe(device, impl.ae_average_pipe);
     safe_destroy_shader(device, impl.ae_average_cs);
+    destroy_cinema_pipelines(device, impl);
 
     impl.initialized = false;
     impl.width = 0;

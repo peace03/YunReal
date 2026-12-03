@@ -86,6 +86,33 @@ export interface PostProcessVolume {
     tonemap_saturation?: number;
     /** 0 = Default, 1 = Punchy. */
     tonemap_look?: number;
+    /** Histogram eye adaptation (exposure_ev stays a compensation offset). Default off. */
+    auto_exposure_enabled?: boolean;
+    min_ev?: number;
+    max_ev?: number;
+    /** 1/s toward a brighter / darker scene. */
+    adaptation_speed_up?: number;
+    adaptation_speed_down?: number;
+    /** Histogram fraction ignored at the dark / bright end (0..1, low < high). */
+    histogram_low_percentile?: number;
+    histogram_high_percentile?: number;
+    /** Bokeh depth of field (physical camera). Default off. */
+    dof_enabled?: boolean;
+    focus_distance_m?: number;
+    aperture_f_stop?: number;
+    sensor_height_mm?: number;
+    /** Camera + object motion blur; 0 shutter = off. Default off. */
+    motion_blur_enabled?: boolean;
+    shutter_angle_deg?: number;
+    /** Sun ghosts/halo scaled by sun visibility (0 = off). */
+    lens_flare_intensity?: number;
+    vignette_intensity?: number;
+    chromatic_aberration?: number;
+    /** Linear RGB gains before tone mapping. */
+    white_balance?: Vec3;
+    /** Scene-relative 1024x32 PNG strip (32 slices of 32x32, blue = slice); "" = none. */
+    lut_texture?: string;
+    lut_intensity?: number;
 }
 
 )dts"
@@ -172,6 +199,30 @@ R"dts(export interface ScriptContext<TProps = Record<string, unknown>> {
     setQuitOnEscape(enabled: boolean): void;
     /** Closes the player normally after the current frame. */
     quit(): void;
+    /** Game speed 0..4 (finite; 1 on scene load). 0 pauses physics, animation, particles and
+     *  onFixedUpdate; onUpdate keeps running with dt = 0 (move free cameras with unscaledDt).
+     *  Code that moves things without multiplying by dt keeps moving while paused. */
+    setTimeScale(scale: number): void;
+    readonly timeScale: number;
+    /** Real seconds this update stands for (also while paused). */
+    readonly unscaledDt: number;
+    /** First PostProcessVolume in the scene (copy), undefined without one. */
+    getPostProcess(): PostProcessVolume | undefined;
+    /** Updates fields of the first PostProcessVolume. False (nothing changed) without a volume,
+     *  for unknown fields or out-of-range values. Restore the original values yourself. */
+    setPostProcess(values: Partial<PostProcessVolume>): boolean;
+    /** Render-only camera-space offset of this Camera entity (head-bob, shake). The Transform,
+     *  physics and raycast aiming are unaffected. Not saved; zero/omitted clears it. */
+    setCameraOffset(offset: { position?: Vec3; rotationDeg?: Vec3 }): void;
+    /** Queues a PNG of the next frame (width/height 16..8192, format "png", hideUI default true)
+     *  into the user's Pictures/<project> folder (YR_USER_DATA_DIR/<project>/screenshots when
+     *  set). False when invalid, another capture is pending or no project is connected. */
+    captureScreenshot(opts?: {
+        width?: number;
+        height?: number;
+        format?: "png";
+        hideUI?: boolean;
+    }): boolean;
 }
 
 /** Writes are synchronous and flushed to disk: call on checkpoints/menus, never every onUpdate

@@ -236,6 +236,25 @@ Result<fs::path> resolve_user_data_dir(std::string_view project_name) {
     return base / fs::path(std::string(project_name));
 }
 
+Result<fs::path> resolve_screenshot_dir(std::string_view project_name) {
+    if (!is_safe_user_name(project_name)) {
+        return make_error(ErrorCode::InvalidArgument, "Invalid project name", std::string(project_name));
+    }
+    if (const DWORD len = GetEnvironmentVariableW(L"YR_USER_DATA_DIR", nullptr, 0); len > 1) {
+        auto root = resolve_user_data_dir(project_name);
+        if (!root) return std::unexpected(root.error());
+        return *root / "screenshots";
+    }
+    PWSTR folder = nullptr;
+    if (FAILED(SHGetKnownFolderPath(FOLDERID_Pictures, 0, nullptr, &folder))) {
+        CoTaskMemFree(folder);
+        return make_error(ErrorCode::IoError, "SHGetKnownFolderPath(Pictures) failed");
+    }
+    fs::path base = folder;
+    CoTaskMemFree(folder);
+    return base / fs::path(std::string(project_name));
+}
+
 Result<UserStore> UserStore::open(std::string_view project_name) {
     auto root = resolve_user_data_dir(project_name);
     if (!root) return std::unexpected(root.error());

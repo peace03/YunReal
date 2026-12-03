@@ -13,6 +13,44 @@ namespace yr::render {
 
 namespace postfx_detail {
 
+/// Screen-size dependent targets of the cinematic passes (DoF, motion blur). Copied as a whole
+/// by PostFxPipeline::resize.
+struct CinemaTargets {
+    rhi::TextureHandle dof_half{};      ///< half-res colour + signed CoC radius (full-res px)
+    rhi::TextureHandle dof_tile{};      ///< near-field CoC max per 8x8 half-res tile
+    rhi::TextureHandle dof_far{};       ///< half-res far-field gather
+    rhi::TextureHandle dof_near{};      ///< half-res near-field gather (alpha = coverage)
+    rhi::TextureHandle dof_out{};
+    rhi::TextureHandle mb_tile{};       ///< 16x16 tile max velocity (px)
+    rhi::TextureHandle mb_neighbor{};   ///< 3x3 neighbourhood max of mb_tile
+    rhi::TextureHandle mb_out{};
+    u32 half_w = 1;
+    u32 half_h = 1;
+    u32 dof_tile_w = 1;
+    u32 dof_tile_h = 1;
+    u32 mb_tile_w = 1;
+    u32 mb_tile_h = 1;
+    bool dof_has_output = false;
+    bool mb_has_output = false;
+};
+
+struct CinemaPipelines {
+    rhi::ShaderHandle dof_prefilter_cs{};
+    rhi::ComputePipelineHandle dof_prefilter_pipe{};
+    rhi::ShaderHandle dof_tile_cs{};
+    rhi::ComputePipelineHandle dof_tile_pipe{};
+    rhi::ShaderHandle dof_gather_cs{};
+    rhi::ComputePipelineHandle dof_gather_pipe{};
+    rhi::ShaderHandle dof_composite_cs{};
+    rhi::ComputePipelineHandle dof_composite_pipe{};
+    rhi::ShaderHandle mb_tile_cs{};
+    rhi::ComputePipelineHandle mb_tile_pipe{};
+    rhi::ShaderHandle mb_neighbor_cs{};
+    rhi::ComputePipelineHandle mb_neighbor_pipe{};
+    rhi::ShaderHandle mb_gather_cs{};
+    rhi::ComputePipelineHandle mb_gather_pipe{};
+};
+
 struct PostFxState {
     static constexpr u32 kFroxelWidth = 160;
     static constexpr u32 kFroxelHeight = 90;
@@ -99,6 +137,9 @@ struct PostFxState {
     std::array<u32, kBloomMipCount> bloom_mip_widths{};
     std::array<u32, kBloomMipCount> bloom_mip_heights{};
     bool bloom_has_output = false;
+
+    CinemaPipelines cine_pipes;
+    CinemaTargets cine;
 };
 
 [[nodiscard]] constexpr u32 div_ceil(u32 n, u32 d) noexcept {
@@ -159,6 +200,35 @@ void destroy_all_resources(rhi::IRhiDevice& device, PostFxState& state);
                                         PostFxState& state,
                                         const PostFxSettings& settings,
                                         const PostFxInputs& inputs);
+
+/// HDR input of the stage after TAA: `upto` = 0 TAA/hdr_lit, 1 + DoF, 2 + motion blur.
+/// Shared by DoF, motion blur, bloom and tonemap so the chain order lives in one place.
+[[nodiscard]] rhi::TextureHandle hdr_chain_source(const PostFxState& state,
+                                                  const PostFxSettings& settings,
+                                                  const PostFxInputs& inputs,
+                                                  u32 upto) noexcept;
+
+[[nodiscard]] Result<void> compile_cinema_pipelines(rhi::IRhiDevice& device,
+                                                    asset::IShaderCompiler& compiler,
+                                                    PostFxState& state);
+void destroy_cinema_pipelines(rhi::IRhiDevice& device, PostFxState& state);
+[[nodiscard]] Result<void> create_cinema_targets(rhi::IRhiDevice& device,
+                                                 CinemaTargets& targets,
+                                                 u32 width,
+                                                 u32 height);
+void destroy_cinema_targets(rhi::IRhiDevice& device, CinemaTargets& targets);
+
+[[nodiscard]] Result<void> run_dof_pass(rhi::IRhiDevice& device,
+                                        rhi::IRhiCommandList& cmd_list,
+                                        PostFxState& state,
+                                        const PostFxSettings& settings,
+                                        const PostFxInputs& inputs);
+
+[[nodiscard]] Result<void> run_motion_blur_pass(rhi::IRhiDevice& device,
+                                                rhi::IRhiCommandList& cmd_list,
+                                                PostFxState& state,
+                                                const PostFxSettings& settings,
+                                                const PostFxInputs& inputs);
 
 [[nodiscard]] Result<void> run_bloom_pass(rhi::IRhiDevice& device,
                                           rhi::IRhiCommandList& cmd_list,

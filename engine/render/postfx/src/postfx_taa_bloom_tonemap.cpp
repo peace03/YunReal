@@ -112,10 +112,7 @@ Result<void> run_bloom_pass(rhi::IRhiDevice& device,
                           "execute_bloom requires a valid hdr_lit texture.");
     }
 
-    const bool use_taa = settings.volume.taa_enabled && impl.taa_has_history &&
-                         impl.taa_history[impl.taa_last_output_index].is_valid();
-    const rhi::TextureHandle src_hdr =
-        use_taa ? impl.taa_history[impl.taa_last_output_index] : inputs.hdr_lit;
+    const rhi::TextureHandle src_hdr = hdr_chain_source(impl, settings, inputs, 2u);
 
     const f32 threshold = std::max(settings.volume.bloom_threshold, 0.0f);
     const f32 knee = std::max(threshold * 0.5f, 1e-4f);
@@ -220,10 +217,7 @@ Result<void> run_tonemap_agx_pass(rhi::IRhiDevice& device,
                           "execute_tonemap_agx requires valid hdr_lit and out_ldr_lit textures.");
     }
 
-    const bool use_taa = settings.volume.taa_enabled && impl.taa_has_history &&
-                         impl.taa_history[impl.taa_last_output_index].is_valid();
-    const rhi::TextureHandle src_hdr =
-        use_taa ? impl.taa_history[impl.taa_last_output_index] : inputs.hdr_lit;
+    const rhi::TextureHandle src_hdr = hdr_chain_source(impl, settings, inputs, 2u);
 
     const bool use_bloom = settings.volume.bloom_enabled && impl.bloom_has_output &&
                            impl.bloom_up_mips[0].is_valid();

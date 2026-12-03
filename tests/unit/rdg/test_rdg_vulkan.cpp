@@ -58,8 +58,8 @@ TEST_CASE("RenderGraph loads and compiles default_pbr.yun.rdg.json on headless V
     REQUIRE(rdg.compile(device, 320, 180).has_value());
 
     const auto& stats = rdg.last_stats();
-    REQUIRE(stats.total_passes == 9);
-    REQUIRE(stats.active_passes == 9);
+    REQUIRE(stats.total_passes == 11);
+    REQUIRE(stats.active_passes == 11);
     REQUIRE(stats.culled_passes == 0);
     REQUIRE(stats.allocated_textures > 0);
 
@@ -76,7 +76,9 @@ TEST_CASE("RenderGraph loads and compiles default_pbr.yun.rdg.json on headless V
     REQUIRE(index_of("deferred_lighting") < index_of("sky_atmosphere"));
     REQUIRE(index_of("sky_atmosphere") < index_of("volumetric_fog"));
     REQUIRE(index_of("volumetric_fog") < index_of("taa"));
-    REQUIRE(index_of("taa") < index_of("bloom"));
+    REQUIRE(index_of("taa") < index_of("dof"));
+    REQUIRE(index_of("dof") < index_of("motion_blur"));
+    REQUIRE(index_of("motion_blur") < index_of("bloom"));
     REQUIRE(index_of("bloom") < index_of("tonemap_agx"));
 
     // Verify AOV outputs and PostFX handles remain distinct and valid

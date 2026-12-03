@@ -328,7 +328,7 @@ export function onUpdate(ctx: any, dt: number): void {
         REQUIRE(graph.compile(device, kWidth, kHeight).has_value());
 
         const auto& stats = graph.last_stats();
-        REQUIRE(stats.active_passes == 9u);
+        REQUIRE(stats.active_passes == 11u);
         REQUIRE(stats.culled_passes == 0u);
 
         auto cmd_res = device.create_command_list();
