@@ -5,6 +5,8 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
+#include "yunreal/ecs/transform_math.hpp"
+
 #include <cstring>
 #include <set>
 
@@ -21,9 +23,10 @@ std::array<f32, 16> to_array(const Mat4& m) {
     return out;
 }
 
-render::PbrCameraData make_camera(const Vec3& eye, const Vec3& target, u32 size) {
+render::PbrCameraData make_camera(const Vec3& eye, const Vec3& target, u32 size, bool reversed_z = false) {
     const Mat4 view = glm::lookAtRH(eye, target, Vec3(0.0f, 1.0f, 0.0f));
-    const Mat4 proj = glm::perspectiveRH_ZO(glm::radians(60.0f), 1.0f, 0.1f, 200.0f);
+    const Mat4 proj = reversed_z ? ecs::perspective_reversed_z(glm::radians(60.0f), 1.0f, 0.1f, 200.0f)
+                                 : glm::perspectiveRH_ZO(glm::radians(60.0f), 1.0f, 0.1f, 200.0f);
     return {
         .view_proj = to_array(proj * view),
         .view = to_array(view),
@@ -269,6 +272,48 @@ TEST_CASE("Meshlet Two-Pass Hi-Z culls occluded and out-of-frustum meshlets", "[
     CHECK(two.stats.meshlets_visible < two.stats.meshlets_total);
     CHECK(two.stats.meshlets_visible > 0);
     CHECK(summarize(two.meshlet_id).non_black > 1000);
+
+    CHECK(device->validation_error_count() == 0);
+}
+
+TEST_CASE("Meshlet Reversed-Z Hi-Z keeps MIN depth and culls like standard Z", "[meshlet][gpu][hiz][reversed_z]") {
+    auto device = make_device();
+    if (!device) {
+        return;
+    }
+    const auto wall = make_wall(15.0f, 16);
+    const auto sphere = asset::create_procedural_uv_sphere(1.0f, 16, 24);
+    const MeshletSourceMesh meshes[] = {
+        source_of(wall, Mat4(1.0f), 1),
+        source_of(sphere, glm::translate(Mat4(1.0f), Vec3(0.0f, 0.0f, -10.0f)), 2), // hidden behind the wall
+        source_of(sphere, glm::translate(Mat4(1.0f), Vec3(60.0f, 0.0f, 0.0f)), 3),  // outside the frustum
+        source_of(sphere, glm::translate(Mat4(1.0f), Vec3(2.5f, 0.0f, 4.0f)), 4),   // visible, in front of the wall
+    };
+
+    auto run = [&](bool two_pass, bool reversed_z) {
+        MeshletPipeline pipeline;
+        REQUIRE(pipeline.initialize(*device, {.two_pass_occlusion = two_pass, .reversed_z = reversed_z}).has_value());
+        REQUIRE(pipeline.build_meshlets(*device, meshes).has_value());
+        auto frame = run_frame(*device, pipeline, make_camera({0, 0, 10}, {0, 0, 0}, kSize, reversed_z));
+        pipeline.destroy(*device);
+        return frame;
+    };
+    const auto std_single = run(false, false);
+    const auto std_two = run(true, false);
+    const auto rev_single = run(false, true);
+    const auto rev_two = run(true, true);
+
+    // Frustum planes are convention-agnostic: the same meshlets survive frustum + cone culling.
+    CHECK(rev_single.stats.meshlets_visible == std_single.stats.meshlets_visible);
+    // Hi-Z (MIN = farthest under Reversed-Z) removes the hidden sphere exactly like standard Z.
+    CHECK(rev_two.stats.meshlets_visible < rev_single.stats.meshlets_visible);
+    CHECK(rev_two.stats.meshlets_visible == std_two.stats.meshlets_visible);
+    // GreaterOrEqual + clear 0: the visibility buffer covers the same pixels.
+    const u32 std_px = summarize(std_two.meshlet_id).non_black;
+    const u32 rev_px = summarize(rev_two.meshlet_id).non_black;
+    INFO("standard px " << std_px << ", reversed px " << rev_px);
+    CHECK(rev_px > 1000);
+    CHECK(rev_px == std_px);
 
     CHECK(device->validation_error_count() == 0);
 }
