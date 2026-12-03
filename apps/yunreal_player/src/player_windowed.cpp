@@ -5,6 +5,7 @@
 #include "frame_pacer.hpp"
 #include "player_hud.hpp"
 #include "player_input.hpp"
+#include "player_loading.hpp"
 #include "player_settings.hpp"
 #include "swapchain_blit.hpp"
 
@@ -251,8 +252,16 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
     hud.set_options(hud_options_of(host.settings));
     PlayerSettings applied = host.settings;
 
+    // Scene models load on worker threads behind a progress bar (the simulation waits).
+    const bool loaded = run_loading_screen(*window, runtime, host, hud, [&] {
+        const UVec2 fb = window->framebuffer_size();
+        if (fb.x > 0u && fb.y > 0u) {
+            present_frame(*device, runtime, blitter, hud, fb.x, fb.y);
+        }
+    });
+
     InputPump input;
-    bool quit_requested = false;
+    bool quit_requested = !loaded;
     f32 accumulator = 0.0f;
     i64 frame_deadline = 0;
     auto prev_time = std::chrono::steady_clock::now();

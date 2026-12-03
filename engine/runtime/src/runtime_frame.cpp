@@ -86,6 +86,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     }
 
     const auto cpu_start = std::chrono::steady_clock::now();
+    const u64 uploads_before = model_upload_count;
     const u32 width = config.width;
     const u32 height = config.height;
 
@@ -138,6 +139,9 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         postfx_settings.vignette_intensity = vol.vignette_intensity;
         postfx_settings.chromatic_aberration = vol.chromatic_aberration;
     });
+    if (!motion_blur_allowed) {
+        postfx_settings.volume.motion_blur_enabled = false; // accessibility.motion_blur
+    }
     const rhi::TextureHandle color_lut = resolve_color_lut(postfx_settings.volume);
 
     // CameraOffset (head-bob / shake) is render-only, applied in camera space on top of Transform.
@@ -481,6 +485,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         .meshlets_visible = meshlets_visible,
         .rt_instances = rt_instances,
         .alive_particles = alive_particles,
+        .model_uploads = static_cast<u32>(model_upload_count - uploads_before),
     };
     return last_stats;
 }

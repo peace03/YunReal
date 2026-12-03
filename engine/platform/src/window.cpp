@@ -291,6 +291,7 @@ public:
             case SDL_EVENT_WINDOW_FOCUS_LOST:
                 if (ev.window.windowID == my_window_id) {
                     set_relative_mouse_mode(false); // alt-tab must hand the cursor back
+                    out_events.push_back(Event{.type = EventType::FocusLost});
                 }
                 break;
             case SDL_EVENT_WINDOW_RESIZED:

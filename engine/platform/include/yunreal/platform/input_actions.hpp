@@ -43,6 +43,9 @@ struct InputSettings {
     bool invert_y = false;               ///< Delta actions only (mouse:y, pad:lefty/righty)
     f32 stick_look_speed = 600.0f;       ///< Delta units per second at full stick deflection
     f32 step_dt = 1.0f / 60.0f;          ///< fixed simulation step used for stick -> Delta
+    /// Button actions that latch: each press flips action() on/off instead of holding it
+    /// (input.toggle_actions accessibility setting). Change through set_toggle_actions().
+    std::vector<std::string> toggle_actions;
 };
 
 /// Raw SDL axis value -> [-1, 1] (-32768 clamps to -1).
@@ -90,7 +93,15 @@ public:
     /// User overrides only: {"<context>":{"<action>":["key:e", ...]}}.
     [[nodiscard]] std::string overrides_json() const;
     [[nodiscard]] Result<void> load_overrides_json(std::string_view json);
-    void reset_bindings() { overrides_.clear(); }
+    void reset_bindings() {
+        overrides_.clear();
+        latched_.clear();
+    }
+
+    /// Replaces InputSettings::toggle_actions; latches of actions no longer listed are released.
+    void set_toggle_actions(std::vector<std::string> names);
+    /// True while a toggle action is latched on.
+    [[nodiscard]] bool latched(std::string_view name) const { return latched_.contains(name); }
 
 private:
     struct Pad {
@@ -110,6 +121,10 @@ private:
     void source_up(const std::string& source);
     void update_pad_analog(Pad& pad);
     void apply_rebind(const std::string& source);
+    [[nodiscard]] bool is_toggle(std::string_view name) const;
+    /// Flips the latch of toggle Button actions in the active context that `source` just pressed
+    /// (only when none of their other bindings was already held).
+    void flip_toggles(const std::string& source);
 
     std::map<std::string, std::vector<ActionDef>, std::less<>> contexts_;
     std::map<std::string, Bindings, std::less<>> overrides_;
@@ -124,6 +139,7 @@ private:
     InputDevice last_device_ = InputDevice::KeyboardMouse;
     std::optional<PendingRebind> rebind_;
     std::optional<RebindResult> rebind_result_;
+    std::set<std::string, std::less<>> latched_; ///< toggle actions currently on
 };
 
 } // namespace yr::platform

@@ -91,6 +91,7 @@ bool sync_host_settings(PlayerHostServices& host, runtime::EngineRuntime& runtim
     if (auto* audio = runtime.audio_engine(); audio != nullptr && store != nullptr) {
         audio->set_master_volume(host.settings.master_volume);
     }
+    runtime.set_motion_blur_allowed(host.settings.motion_blur);
     return true;
 }
 

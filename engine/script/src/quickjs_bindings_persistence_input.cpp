@@ -351,6 +351,10 @@ void apply_input_settings(JsBridgeState& b) {
     if (const auto raw = b.user_store->get_setting("input.invert_y")) {
         s.invert_y = parse_json<bool>(*raw).value_or(s.invert_y);
     }
+    if (const auto raw = b.user_store->get_setting("input.toggle_actions");
+        raw && known_setting_valid("input.toggle_actions", *raw)) {
+        b.input->set_toggle_actions(parse_json<std::vector<std::string>>(*raw).value_or(std::vector<std::string>{}));
+    }
     if (const auto raw = b.user_store->get_setting(kBindingsKey)) {
         if (auto r = b.input->load_overrides_json(*raw); !r) {
             yr::log_warn("[yr_script] ignoring invalid input.bindings setting: " + r.error().message);

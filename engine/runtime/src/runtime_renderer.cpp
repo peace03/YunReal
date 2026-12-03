@@ -7,7 +7,9 @@
 #include <cmath>
 #include <cstring>
 #include <filesystem>
+#include <memory>
 #include <unordered_map>
+#include <unordered_set>
 #include <thread>
 #include <future>
 #include <string_view>
@@ -70,8 +72,6 @@ constexpr u32 kMaxFramesPerCall = 600u;
 
 } // namespace
 
-namespace {
-
 struct LoadedModel {
     std::vector<asset::MeshAsset> meshes;
     std::vector<asset::MeshInstance> instances;
@@ -79,6 +79,19 @@ struct LoadedModel {
     std::filesystem::path asset_dir;             // base for relative texture URIs
     std::vector<asset::EmbeddedImage> embedded_images; // GLB/data-URI images ("glb://" keys)
 };
+
+/// CPU half of a model load (see prepare_model): parsed meshes and decoded texture mip chains.
+struct PreparedModel {
+    std::string key;
+    LoadedModel loaded;
+    std::unordered_map<std::string, std::vector<asset::ImageRgba8>> predecoded;
+};
+
+const std::string& prepared_model_key(const PreparedModel& prepared) noexcept {
+    return prepared.key;
+}
+
+namespace {
 
 [[nodiscard]] LoadedModel single_mesh_model(asset::MeshAsset mesh) {
     LoadedModel model;
@@ -167,17 +180,17 @@ constexpr std::string_view kEmbeddedImagePrefix = "glb://";
 
 } // namespace
 
-Result<CachedGpuModel*> EngineRuntime::Impl::get_or_upload_model(const std::string& mesh_key) {
-    const std::string key = mesh_key.empty() ? "procedural://uv_sphere" : mesh_key;
-    if (auto it = mesh_cache.find(key); it != mesh_cache.end()) {
-        return &it->second;
-    }
-
-    LoadedModel loaded = load_model(active_scene_dir, key);
+std::shared_ptr<PreparedModel> prepare_model(std::filesystem::path scene_dir,
+                                             std::string key,
+                                             std::unordered_set<std::string> cached_textures) {
+    auto prepared = std::make_shared<PreparedModel>();
+    prepared->key = key;
+    prepared->loaded = load_model(scene_dir, key);
+    LoadedModel& loaded = prepared->loaded;
 
     // Decode every new texture of this model in parallel (JPEG decode + mip generation dominate
-    // load time: ~2.2 s serial for Sponza's 69 textures), then upload sequentially below.
-    std::unordered_map<std::string, std::vector<asset::ImageRgba8>> predecoded;
+    // load time: ~2.2 s serial for Sponza's 69 textures); GPU uploads happen later, sequentially.
+    std::unordered_map<std::string, std::vector<asset::ImageRgba8>>& predecoded = prepared->predecoded;
     {
         struct Request {
             std::string key;
@@ -190,7 +203,7 @@ Result<CachedGpuModel*> EngineRuntime::Impl::get_or_upload_model(const std::stri
             if (uri.empty()) return;
             const auto path = texture_path(loaded.asset_dir, uri);
             std::string tex_key = texture_cache_key(path, srgb);
-            if (texture_cache.contains(tex_key) ||
+            if (cached_textures.contains(tex_key) ||
                 std::ranges::any_of(requests, [&](const Request& r) { return r.key == tex_key; })) {
                 return;
             }
@@ -235,6 +248,30 @@ Result<CachedGpuModel*> EngineRuntime::Impl::get_or_upload_model(const std::stri
         }
         loaded.embedded_images = {}; // encoded bytes are no longer needed once decoded
     }
+    return prepared;
+}
+
+Result<CachedGpuModel*> EngineRuntime::Impl::get_or_upload_model(const std::string& mesh_key) {
+    const std::string key = mesh_key.empty() ? "procedural://uv_sphere" : mesh_key;
+    if (auto it = mesh_cache.find(key); it != mesh_cache.end()) {
+        return &it->second;
+    }
+    std::unordered_set<std::string> cached;
+    for (const auto& [tex_key, handle] : texture_cache) {
+        cached.insert(tex_key);
+    }
+    const auto prepared = prepare_model(active_scene_dir, key, std::move(cached));
+    return upload_prepared_model(*prepared);
+}
+
+Result<CachedGpuModel*> EngineRuntime::Impl::upload_prepared_model(PreparedModel& prepared) {
+    const std::string& key = prepared.key;
+    if (auto it = mesh_cache.find(key); it != mesh_cache.end()) {
+        return &it->second; // a render frame got there first
+    }
+    LoadedModel& loaded = prepared.loaded;
+    auto& predecoded = prepared.predecoded;
+    ++model_upload_count;
 
     CachedGpuModel model;
     auto destroy_partial = [&] {

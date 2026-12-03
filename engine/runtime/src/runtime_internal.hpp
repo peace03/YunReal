@@ -32,10 +32,23 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <deque>
+#include <future>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace yr::runtime {
+
+struct PreparedModel; // runtime_renderer.cpp
+
+/// CPU half of a MeshRenderer model load: file parse (UV sphere fallback on failure) and texture
+/// decode, skipping texture cache keys in `cached_textures`. Touches no runtime state, so it
+/// runs on worker threads (runtime_preload.cpp).
+[[nodiscard]] std::shared_ptr<PreparedModel> prepare_model(std::filesystem::path scene_dir,
+                                                           std::string key,
+                                                           std::unordered_set<std::string> cached_textures);
+[[nodiscard]] const std::string& prepared_model_key(const PreparedModel& prepared) noexcept;
 
 /// One drawable range of a cached mesh (a glTF primitive) with its resolved material.
 struct CachedMeshPart {
@@ -217,6 +230,19 @@ struct EngineRuntime::Impl {
     void shutdown_gpu();
     void clear_mesh_cache();
     [[nodiscard]] Result<CachedGpuModel*> get_or_upload_model(const std::string& mesh_key);
+    /// GPU half of a model load (render thread); counts into model_upload_count.
+    [[nodiscard]] Result<CachedGpuModel*> upload_prepared_model(PreparedModel& prepared);
+    u64 model_upload_count = 0;
+    /// begin_preload / poll_preload (runtime_preload.cpp). Futures join on destruction.
+    struct PreloadState {
+        std::vector<std::string> keys; ///< unique, not yet cached at begin_preload
+        std::deque<std::future<std::shared_ptr<PreparedModel>>> in_flight;
+        usize launched = 0;
+        usize done = 0;
+        std::string current;
+    } preload;
+    /// accessibility.motion_blur = false: forces PostProcessVolume::motion_blur_enabled off.
+    bool motion_blur_allowed = true;
     /// Invalid handle when the image cannot be loaded (the PBR pass then uses its fallback).
     [[nodiscard]] rhi::TextureHandle get_or_upload_texture(
         const std::filesystem::path& path,

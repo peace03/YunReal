@@ -104,6 +104,15 @@ struct RuntimeFrameStats {
     u32 meshlets_visible = 0;
     u32 rt_instances = 0;
     u32 alive_particles = 0;
+    u32 model_uploads = 0; ///< MeshRenderer models uploaded by this frame (0 after a finished preload)
+};
+
+/// begin_preload / poll_preload progress (models of the active scene).
+struct PreloadProgress {
+    u32 done = 0;
+    u32 total = 0;
+    std::string current; ///< MeshRenderer key uploaded by the last poll (empty if none)
+    bool finished = true;
 };
 
 /// Unjittered camera of the last rendered frame, for host-side world -> screen UI.
@@ -179,6 +188,19 @@ public:
                                                   u32 height,
                                                   const std::filesystem::path& png_path,
                                                   const CaptureOverlayFn& overlay = {});
+
+    /// Starts loading every visible MeshRenderer model of the active scene that is not cached
+    /// yet: file parsing and texture decoding run on worker threads (two models in flight).
+    /// Windowed hosts call it after load_scene_file and show progress; headless/MCP runs keep the
+    /// synchronous load inside render_frame (deterministic). Restarts a running preload.
+    void begin_preload();
+    /// Uploads at most one prepared model per call (render thread) and reports progress. A model
+    /// that fails to load still counts (it renders as the UV sphere fallback).
+    [[nodiscard]] PreloadProgress poll_preload();
+
+    /// false forces motion blur off whatever the scene's PostProcessVolume says
+    /// (accessibility.motion_blur). Default true.
+    void set_motion_blur_allowed(bool allowed) noexcept;
 
     /// Resizes offscreen rendering targets.
     [[nodiscard]] Result<void> resize(u32 width, u32 height);

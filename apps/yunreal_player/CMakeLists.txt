@@ -6,6 +6,7 @@ add_executable(yunreal_player
     src/player_depth_aov.cpp
     src/player_hud.cpp
     src/player_input.cpp
+    src/player_loading.cpp
     src/player_options.cpp
     src/player_settings.cpp
     src/player_ui_font.cpp

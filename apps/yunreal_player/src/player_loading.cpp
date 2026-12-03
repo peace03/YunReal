@@ -1,0 +1,65 @@
+#include "player_loading.hpp"
+
+#include "player_hud.hpp"
+#include "player_input.hpp"
+
+#include <algorithm>
+#include <format>
+#include <vector>
+
+namespace yr::player {
+
+namespace {
+
+constexpr f32 kBarWidth = 900.0f; // virtual pixels
+
+} // namespace
+
+std::string loading_tree_json(const runtime::PreloadProgress& progress) {
+    const f32 frac = progress.total == 0u
+                         ? 1.0f
+                         : std::clamp(static_cast<f32>(progress.done) / static_cast<f32>(progress.total), 0.0f, 1.0f);
+    return std::format(
+        R"({{"type":"panel","size":[1920,1080],"anchor":[0.5,0.5],"children":[)"
+        R"({{"type":"panel","anchor":[0.5,0.5],"size":[8000,8000],"background":[0.02,0.03,0.05,1]}},)"
+        R"({{"type":"text","anchor":[0.5,0.62],"text":"불러오는 중 {} / {}","fontSize":30,"color":[0.9,0.92,0.95,1]}},)"
+        R"({{"type":"panel","anchor":[0.5,0.68],"size":[{},12],"background":[1,1,1,0.15],"cornerRadius":6,)"
+        R"("children":[{{"type":"panel","anchor":[0,0],"size":[{:.3f},12],"background":[0.95,0.75,0.25,1],)"
+        R"("cornerRadius":6}}]}}]}})",
+        progress.done, progress.total, kBarWidth, std::max(kBarWidth * frac, 0.001f));
+}
+
+bool run_loading_screen(platform::IWindow& window,
+                        runtime::EngineRuntime& runtime,
+                        PlayerHostServices& host,
+                        PlayerHudOverlay& hud,
+                        const std::function<void()>& present) {
+    runtime.begin_preload();
+    std::vector<platform::Event> events;
+    bool open = true;
+    for (;;) {
+        window.poll_events(events);
+        for (const auto& ev : events) {
+            host.input.handle_event(ev); // keep held-key state consistent for the game afterwards
+            open = open && ev.type != platform::EventType::Quit;
+        }
+        if (!open || window.should_close()) {
+            open = false;
+            break;
+        }
+        const runtime::PreloadProgress progress = runtime.poll_preload();
+        if (progress.finished) {
+            break;
+        }
+        const script::ScriptUiCommand draw{.kind = script::ScriptUiCommand::Kind::Draw,
+                                           .id = kLoadingUiId,
+                                           .json = loading_tree_json(progress)};
+        (void)hud.apply_ui_commands(std::span(&draw, 1u));
+        present();
+    }
+    const script::ScriptUiCommand remove{.kind = script::ScriptUiCommand::Kind::Remove, .id = kLoadingUiId};
+    (void)hud.apply_ui_commands(std::span(&remove, 1u));
+    return open;
+}
+
+} // namespace yr::player

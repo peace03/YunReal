@@ -11,11 +11,11 @@ namespace yr::player {
 
 namespace {
 
-constexpr std::array<std::string_view, 15> kWatchedKeys = {
+constexpr std::array<std::string_view, 14> kWatchedKeys = {
     "video.window_mode", "video.width", "video.height", "video.vsync", "video.max_fps", "ui.scale",
     "accessibility.color_filter", "accessibility.color_filter_mode", "accessibility.color_filter_strength",
     "accessibility.motion_blur", "subtitle.enabled", "subtitle.size", "subtitle.background_opacity",
-    "input.toggle_actions", "audio.master_volume",
+    "audio.master_volume",
 };
 
 /// The stored value when present and valid for `key`.
@@ -70,7 +70,6 @@ PlayerSettings read_player_settings(const platform::UserStore* store) {
     read(store, "subtitle.enabled", s.subtitles);
     read(store, "subtitle.size", s.subtitle_size);
     read(store, "subtitle.background_opacity", s.subtitle_background_opacity);
-    read(store, "input.toggle_actions", s.toggle_actions);
     read(store, "audio.master_volume", s.master_volume);
     return s;
 }
