@@ -141,6 +141,43 @@ export function onUpdate(ctx: any, dt: number): void {
     CHECK(sun.get<yr::ecs::DirectionalLight>().color[1] == Catch::Approx(0.96f)); // untouched
 }
 
+TEST_CASE("Script: ctx.setWind updates only the script's own WindSettings", "[script][ecr][wind]") {
+    TempDir tmp("wind");
+    auto engine = make_engine();
+    const auto ts = tmp.dir / "wind.ts";
+    write_file(ts, R"(
+export function onUpdate(ctx: any, dt: number): void {
+    ctx.setWind({ direction: [3, 4], strength: 2.5, gust: 0.25 });
+    let rejected = 0;
+    try { ctx.setWind({ direction: [0, 0] }); } catch (e) { rejected += 1; }
+    try { ctx.setWind({ strength: -1 }); } catch (e) { rejected += 1; }
+    try { ctx.setWind({ gust: NaN }); } catch (e) { rejected += 1; }
+    try { ctx.setWind({ direction: [Infinity, 0] }); } catch (e) { rejected += 1; }
+    try { (globalThis as any).__yr_set_wind(ctx.props.other, { strength: 9 }); } catch (e) { rejected += 1; }
+    const tr = ctx.getTransform();
+    tr.position[0] = rejected;
+    ctx.setTransform(tr);
+}
+)");
+    yr::ecs::World world;
+    flecs::entity other = world.create_entity("other_wind");
+    other.set<yr::ecs::WindSettings>({});
+    flecs::entity e = world.create_entity("weather");
+    e.set<yr::ecs::Transform>({});
+    e.set<yr::ecs::WindSettings>({});
+    REQUIRE(engine->attach_entity_script(world, e, ts, "{\"other\":" + std::to_string(other.id()) + "}")
+                .has_value());
+    REQUIRE(engine->step_update(world, 0.016f).has_value());
+    CHECK(e.get<yr::ecs::Transform>().position[0] == Catch::Approx(5.0f));
+    const auto& w = e.get<yr::ecs::WindSettings>();
+    CHECK(w.direction[0] == Catch::Approx(0.6f));
+    CHECK(w.direction[1] == Catch::Approx(0.8f));
+    CHECK(w.strength == Catch::Approx(2.5f));
+    CHECK(w.gust_strength == Catch::Approx(0.25f));
+    CHECK(w.turbulence_scale_m == Catch::Approx(24.0f)); // untouched
+    CHECK(other.get<yr::ecs::WindSettings>().strength == Catch::Approx(1.0f)); // cross-entity write refused
+}
+
 TEST_CASE("Script: playSound / setAudioPlaying / HUD / mouse lock queue host requests",
           "[script][ecr03][ecr06]") {
     TempDir tmp("queues");

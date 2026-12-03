@@ -1,0 +1,249 @@
+// ECR-G03/G04 runtime foliage: scatters the FoliageField of the rendered Terrain entity, uploads
+// species meshes (with COLOR_0 wind weights) and baked impostors, and feeds the PBR pipeline the
+// per-frame wind (first WindSettings) and interactors (CharacterController feet).
+#include "runtime_internal.hpp"
+
+#include "yunreal/core/log.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+
+namespace yr::runtime {
+
+namespace {
+
+/// Scatter and asset inputs; everything else (LOD distances, wind weights) is refreshed per frame.
+[[nodiscard]] std::string foliage_signature(u64 entity, const std::filesystem::path& scene_dir,
+                                            const ecs::Transform& tr, const ecs::Terrain& t,
+                                            const ecs::FoliageField& f) {
+    std::string s = std::to_string(entity) + '|' + detail::path_to_utf8(scene_dir) + '|' + t.heightmap + '|' +
+                    std::to_string(t.heightmap_width) + 'x' + std::to_string(t.heightmap_height) + '|' +
+                    std::to_string(t.height_scale) + '|' + std::to_string(t.height_offset) + '|' +
+                    std::to_string(t.sample_spacing_m) + '|' + std::to_string(f.seed) + '|' +
+                    std::to_string(f.max_instances);
+    for (const f32 v : {tr.position[0], tr.position[1], tr.position[2], f.area_min[0], f.area_min[1], f.area_max[0],
+                        f.area_max[1]}) {
+        s += '|' + std::to_string(v);
+    }
+    for (const auto& m : t.splatmaps) s += '|' + m;
+    for (const auto& sp : f.species) {
+        s += '#' + sp.mesh + ',' + sp.lod1_mesh + ',' + sp.material + ',' + std::to_string(sp.impostor_distance_m > 0.0f);
+        for (const f32 v : {sp.density_per_m2, sp.min_scale, sp.max_scale, sp.min_height_m, sp.max_height_m,
+                            sp.min_normal_y, sp.min_splat_weight}) {
+            s += ',' + std::to_string(v);
+        }
+        s += ',' + std::to_string(sp.splat_layer);
+    }
+    return s;
+}
+
+[[nodiscard]] render::FoliageBounds mesh_bounds(const asset::MeshAsset& m) {
+    Vec3 lo(std::numeric_limits<f32>::max());
+    Vec3 hi(std::numeric_limits<f32>::lowest());
+    for (const auto& v : m.vertices) {
+        lo = glm::min(lo, Vec3(v.position[0], v.position[1], v.position[2]));
+        hi = glm::max(hi, Vec3(v.position[0], v.position[1], v.position[2]));
+    }
+    const Vec3 c = (lo + hi) * 0.5f;
+    f32 r = 0.0f;
+    for (const auto& v : m.vertices) r = std::max(r, glm::length(Vec3(v.position[0], v.position[1], v.position[2]) - c));
+    return {.center = {c.x, c.y, c.z}, .radius = std::max(r, 1e-3f), .height = std::max(hi.y, 1e-3f)};
+}
+
+} // namespace
+
+void EngineRuntime::Impl::destroy_foliage_gpu() {
+    pbr_pipeline.set_foliage(std::nullopt);
+    if (device && (!foliage_gpu.buffers.empty() || !foliage_gpu.textures.empty())) {
+        device->wait_idle(); // still referenced by frames in flight
+        for (const auto b : foliage_gpu.buffers) device->destroy_buffer(b);
+        for (const auto t : foliage_gpu.textures) device->destroy_texture(t);
+    }
+    foliage_gpu = {};
+}
+
+Result<render::PbrFoliageMesh> EngineRuntime::Impl::upload_foliage_mesh(const std::string& key,
+                                                                        const std::string& material) {
+    auto model = get_or_upload_model(key);
+    if (!model) return std::unexpected(model.error());
+    if ((*model)->meshes.empty()) return make_error(ErrorCode::InvalidArgument, "Foliage mesh has no geometry.", key);
+    // ponytail: the first mesh of the file is the plant; merge node meshes if assets need several.
+    const CachedGpuMesh& src = (*model)->meshes.front();
+    const asset::MeshAsset& m = src.cpu_mesh;
+    std::vector<render::FoliageVertex> verts(m.vertices.size());
+    for (usize i = 0; i < verts.size(); ++i) {
+        const auto& v = m.vertices[i];
+        verts[i] = {.position = v.position, .normal = v.normal, .tangent = v.tangent, .uv0 = v.uv0,
+                    .color = i < m.colors.size() ? m.colors[i] : 0xFFFFFFFFu};
+    }
+    const auto upload = [&](std::span<const u8> bytes, bool vertex) -> Result<rhi::BufferHandle> {
+        auto b = device->create_buffer({.size_bytes = bytes.size(), .vertex_buffer = vertex, .index_buffer = !vertex,
+                                        .debug_name = "foliage_mesh"});
+        if (!b) return std::unexpected(b.error());
+        foliage_gpu.buffers.push_back(*b);
+        if (auto r = device->upload_buffer(*b, bytes); !r) return std::unexpected(r.error());
+        return *b;
+    };
+    auto vb = upload(std::span<const u8>(reinterpret_cast<const u8*>(verts.data()), verts.size() * sizeof(verts[0])), true);
+    if (!vb) return std::unexpected(vb.error());
+    auto ib = upload(std::span<const u8>(reinterpret_cast<const u8*>(m.indices.data()), m.indices.size() * sizeof(u32)),
+                     false);
+    if (!ib) return std::unexpected(ib.error());
+    render::PbrFoliageMesh out{.vertex_buffer = *vb, .index_buffer = *ib, .has_colors = !m.colors.empty()};
+    if (src.parts.empty()) {
+        out.parts.push_back({.first_index = 0, .index_count = static_cast<u32>(m.indices.size())});
+    } else {
+        for (const auto& p : src.parts) out.parts.push_back({p.first_index, p.index_count, p.material});
+    }
+    for (auto& p : out.parts) {
+        if (!material.empty()) detail::apply_material_file(active_scene_dir, material, p.material);
+    }
+    return out;
+}
+
+Result<void> EngineRuntime::Impl::build_foliage(const ecs::Transform& tr, const ecs::Terrain& t,
+                                                const ecs::FoliageField& f) {
+    if (f.species.empty() || f.species.size() > render::kMaxFoliageSpecies) {
+        return make_error(ErrorCode::InvalidArgument, "FoliageField needs 1-16 species.");
+    }
+    auto heights = detail::load_terrain_heights(active_scene_dir, t);
+    if (!heights) return std::unexpected(heights.error());
+    std::vector<asset::ImageRgba8> splat_images;
+    for (const auto& key : t.splatmaps) {
+        std::filesystem::path path = detail::resolve_scene_asset_path(active_scene_dir, key);
+        auto img = asset::load_image_rgba8(detail::path_to_utf8(path.empty() ? detail::path_from_utf8(key) : path));
+        if (!img) return std::unexpected(img.error());
+        splat_images.push_back(std::move(*img));
+    }
+    std::vector<render::foliage::SplatView> splats;
+    for (const auto& img : splat_images) splats.push_back({.rgba = img.pixels, .width = img.width, .height = img.height});
+    const auto scattered = render::foliage::scatter_foliage(
+        f, {.heights = *heights, .width = t.heightmap_width, .depth = t.heightmap_height,
+            .spacing_m = t.sample_spacing_m, .origin = tr.position},
+        splats);
+    render::PbrFoliageData& d = foliage_gpu.data;
+    d.instance_count = static_cast<u32>(scattered.instances.size());
+    if (d.instance_count > 0u) {
+        const auto bytes = std::span<const u8>(reinterpret_cast<const u8*>(scattered.instances.data()),
+                                               scattered.instances.size() * sizeof(render::FoliageInstance));
+        auto b = device->create_buffer({.size_bytes = bytes.size(), .storage_buffer = true,
+                                        .debug_name = "foliage_instances"});
+        if (!b) return std::unexpected(b.error());
+        foliage_gpu.buffers.push_back(*b);
+        if (auto r = device->upload_buffer(*b, bytes); !r) return std::unexpected(r.error());
+        d.instances = *b;
+    }
+    const detail::MaterialTextureLoaderScope material_textures(
+        [this](const std::filesystem::path& path, bool srgb) { return get_or_upload_texture(path, srgb); });
+    for (usize i = 0; i < f.species.size(); ++i) {
+        const ecs::FoliageSpecies& src = f.species[i];
+        render::PbrFoliageSpecies sp{.first_instance = scattered.ranges[i][0], .instance_count = scattered.ranges[i][1]};
+        auto lod0 = upload_foliage_mesh(src.mesh, src.material);
+        if (!lod0) return std::unexpected(lod0.error());
+        sp.lod0 = std::move(*lod0);
+        if (!src.lod1_mesh.empty()) {
+            auto lod1 = upload_foliage_mesh(src.lod1_mesh, src.material);
+            if (!lod1) return std::unexpected(lod1.error());
+            sp.lod1 = std::move(*lod1);
+        }
+        auto model = get_or_upload_model(src.mesh);
+        if (!model) return std::unexpected(model.error());
+        sp.bounds = mesh_bounds((*model)->meshes.front().cpu_mesh);
+        if (src.impostor_distance_m > 0.0f) {
+            auto imp = pbr_pipeline.bake_foliage_impostor(*device, sp.lod0, sp.bounds);
+            if (!imp) return std::unexpected(imp.error());
+            foliage_gpu.textures.push_back(imp->albedo_alpha);
+            foliage_gpu.textures.push_back(imp->normal_thickness);
+            sp.impostor = *imp;
+        }
+        d.species.push_back(std::move(sp));
+    }
+    return {};
+}
+
+void EngineRuntime::Impl::update_foliage_render() {
+    const ecs::Transform* tr = nullptr;
+    const ecs::Terrain* terrain = nullptr;
+    const ecs::FoliageField* field = nullptr;
+    u64 entity = 0;
+    // The rendered terrain is the first one (update_terrain_render); its entity carries the field.
+    world.raw().each([&](flecs::entity e, const ecs::Transform& t, const ecs::Terrain& c) {
+        if (terrain == nullptr) {
+            tr = &t;
+            terrain = &c;
+            entity = e.id();
+            field = e.try_get<ecs::FoliageField>();
+        }
+    });
+    if (field == nullptr || !device || !pbr_initialized) {
+        if (!foliage_gpu.signature.empty()) destroy_foliage_gpu();
+        return;
+    }
+    const std::string signature = foliage_signature(entity, active_scene_dir, *tr, *terrain, *field);
+    if (signature != foliage_gpu.signature) {
+        destroy_foliage_gpu();
+        foliage_gpu.signature = signature;
+        if (auto r = build_foliage(*tr, *terrain, *field); r) {
+            foliage_gpu.built = true;
+        } else {
+            log_warn("Foliage not rendered (" + describe(r.error()) + ")"); // once per signature
+            std::string failed = std::move(foliage_gpu.signature);
+            destroy_foliage_gpu();
+            foliage_gpu.signature = std::move(failed);
+        }
+    }
+    if (!foliage_gpu.built || !field->visible || !terrain->visible) {
+        pbr_pipeline.set_foliage(std::nullopt);
+        return;
+    }
+    render::PbrFoliageData& d = foliage_gpu.data;
+    for (usize i = 0; i < d.species.size(); ++i) {
+        const ecs::FoliageSpecies& s = field->species[i];
+        render::PbrFoliageSpecies& sp = d.species[i];
+        sp.lod1_distance_m = s.lod1_distance_m;
+        sp.impostor_distance_m = s.impostor_distance_m;
+        sp.cull_distance_m = s.cull_distance_m;
+        sp.fade_width_m = s.fade_width_m;
+        sp.cast_shadows = s.cast_shadows;
+        sp.trunk_sway = s.trunk_sway;
+        sp.branch_flutter = s.branch_flutter;
+        sp.leaf_jitter = s.leaf_jitter;
+    }
+
+    // Wind: the first enabled WindSettings; the gust field scrolls by the simulated time step.
+    const f32 dt = std::clamp(sim_time_seconds - foliage_gpu.last_time_s, 0.0f, 0.25f);
+    foliage_gpu.last_time_s = sim_time_seconds;
+    render::FoliageWindState wind{.time_s = sim_time_seconds};
+    f32 radius = 0.0f;
+    bool found = false;
+    world.raw().each([&](const ecs::WindSettings& w) {
+        if (found || !w.enabled) return;
+        found = true;
+        const f32 len = std::hypot(w.direction[0], w.direction[1]);
+        const std::array<f32, 2> dir = len > 1e-4f ? std::array{w.direction[0] / len, w.direction[1] / len}
+                                                   : std::array{1.0f, 0.0f};
+        foliage_gpu.scroll_offset[0] += dir[0] * w.scroll_speed * dt;
+        foliage_gpu.scroll_offset[1] += dir[1] * w.scroll_speed * dt;
+        wind = {.direction = dir, .strength = w.strength, .gust_strength = w.gust_strength,
+                .turbulence_scale_m = w.turbulence_scale_m, .scroll_offset = foliage_gpu.scroll_offset,
+                .time_s = sim_time_seconds, .interaction_strength = w.interaction_strength};
+        radius = w.interaction_radius_m;
+    });
+    std::vector<render::FoliageInteractor> interactors;
+    if (radius > 0.0f) {
+        world.raw().each([&](const ecs::Transform& t, const ecs::CharacterController&) {
+            if (interactors.size() < render::kMaxFoliageInteractors) {
+                interactors.push_back({.position = t.position, .radius = radius});
+            }
+        });
+    }
+    d.prev_wind = foliage_gpu.has_prev ? d.wind : wind;
+    d.prev_interactors = foliage_gpu.has_prev ? d.interactors : interactors;
+    d.wind = wind;
+    d.interactors = std::move(interactors);
+    foliage_gpu.has_prev = true;
+    pbr_pipeline.set_foliage(d);
+}
+
+} // namespace yr::runtime
