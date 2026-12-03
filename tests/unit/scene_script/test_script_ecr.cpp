@@ -87,6 +87,10 @@ export function onUpdate(ctx: any, dt: number): void {
     try { ctx.setLight({ intensity: -1 }); } catch (e) { rejected += 1; }
     try { ctx.setLight({ color: [NaN, 0, 0] }); } catch (e) { rejected += 1; }
     try { ctx.setCameraFov(Infinity); } catch (e) { rejected += 1; }
+    // Finite doubles that overflow f32 to Inf are rejected too.
+    try { ctx.setCameraFov(1e308); } catch (e) { rejected += 1; }
+    try { ctx.setLight({ intensity: 1e300 }); } catch (e) { rejected += 1; }
+    try { ctx.setLight({ color: [1e39, 0, 0] }); } catch (e) { rejected += 1; }
     try { (globalThis as any).__yr_set_visible(ctx.props.other, false); } catch (e) { rejected += 1; }
     const tr = ctx.getTransform();
     tr.position[0] = rejected;
@@ -123,7 +127,7 @@ export function onUpdate(ctx: any, dt: number): void {
     REQUIRE(engine->attach_entity_script(world, sun, sun_ts).has_value());
     REQUIRE(engine->step_update(world, 0.016f).has_value());
 
-    CHECK(e.get<yr::ecs::Transform>().position[0] == Catch::Approx(4.0f)); // all 4 rejected
+    CHECK(e.get<yr::ecs::Transform>().position[0] == Catch::Approx(7.0f)); // all 7 rejected
     CHECK_FALSE(e.get<yr::ecs::MeshRenderer>().visible);
     CHECK(other.get<yr::ecs::MeshRenderer>().visible); // cross-entity write refused
     CHECK(e.get<yr::ecs::Camera>().fov_deg == Catch::Approx(179.0f));
@@ -155,6 +159,8 @@ export function onUpdate(ctx: ScriptContext, dt: number): void {
     let rejected = 0;
     try { ctx.playSound("x.wav", { pitch: 0 }); } catch (e) { rejected += 1; }
     try { ctx.hudText("bad", "t", NaN, 0); } catch (e) { rejected += 1; }
+    try { ctx.hudText("big", "t", 1e300, 0); } catch (e) { rejected += 1; }
+    try { ctx.playSound("x.wav", { volume: 1e300 }); } catch (e) { rejected += 1; }
     const tr = ctx.getTransform();
     tr.position[0] = rejected;
     ctx.setTransform(tr);
@@ -168,7 +174,7 @@ export function onUpdate(ctx: ScriptContext, dt: number): void {
 
     CHECK_FALSE(engine->take_mouse_lock_request().has_value());
     REQUIRE(engine->step_update(world, 0.016f).has_value());
-    CHECK(e.get<yr::ecs::Transform>().position[0] == Catch::Approx(2.0f));
+    CHECK(e.get<yr::ecs::Transform>().position[0] == Catch::Approx(4.0f));
 
     const auto audio = engine->take_audio_requests();
     REQUIRE(audio.size() == 3u);
