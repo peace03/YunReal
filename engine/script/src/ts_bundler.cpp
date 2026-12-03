@@ -26,6 +26,10 @@ namespace yr::script::detail {
 namespace {
 
 #ifdef _WIN32
+// Daemon startup, daemon request and CLI fallback budget. Only reached when something is stuck or
+// the machine is heavily loaded (ECR-13), so it is generous.
+constexpr DWORD kBundlerTimeoutMs = 30000;
+
 [[nodiscard]] bool write_all_pipe(HANDLE h, std::string_view data) {
     std::size_t offset = 0;
     while (offset < data.size()) {
@@ -86,7 +90,7 @@ struct TsBundler::Impl {
         stdout_buffer.clear();
     }
 
-    [[nodiscard]] bool read_daemon_line(std::string& out_line, u32 timeout_ms = 5000) {
+    [[nodiscard]] bool read_daemon_line(std::string& out_line, u32 timeout_ms = kBundlerTimeoutMs) {
         const auto start = std::chrono::steady_clock::now();
         const auto deadline = start + std::chrono::milliseconds(timeout_ms);
         // Yield-poll for the first 100 ms: a sleep on Windows rounds up to the ~15.6 ms timer
@@ -369,7 +373,7 @@ struct TsBundler::Impl {
         std::thread stdout_reader([&]() { stdout_data = read_all_pipe(stdout_r); });
         std::thread stderr_reader([&]() { stderr_data = read_all_pipe(stderr_r); });
 
-        const DWORD wait_rc = WaitForSingleObject(pi.hProcess, 10000);
+        const DWORD wait_rc = WaitForSingleObject(pi.hProcess, kBundlerTimeoutMs);
         const bool timed_out = (wait_rc == WAIT_TIMEOUT);
         if (timed_out) {
             TerminateProcess(pi.hProcess, 1);
@@ -385,7 +389,8 @@ struct TsBundler::Impl {
         CloseHandle(stderr_r);
 
         if (timed_out) {
-            return make_error(ErrorCode::IoError, "esbuild CLI process timed out after 10000ms");
+            return make_error(ErrorCode::IoError, "esbuild CLI process timed out after " +
+                                                      std::to_string(kBundlerTimeoutMs) + "ms");
         }
 
         const auto t1 = std::chrono::steady_clock::now();
