@@ -808,6 +808,11 @@ void RhiCommandListVk::copy_buffer(BufferHandle src, BufferHandle dst, u64 size_
         set_error(ErrorCode::InvalidArgument, "copy_buffer range exceeds buffer bounds.");
         return;
     }
+    if (src == dst && src_offset_bytes < dst_offset_bytes + size_bytes &&
+        dst_offset_bytes < src_offset_bytes + size_bytes) {
+        set_error(ErrorCode::InvalidArgument, "copy_buffer source and destination ranges overlap.");
+        return;
+    }
     retained_resources_.push_back(d->buffer);
     retained_resources_.push_back(s->buffer);
     copied_buffers_.push_back(dst);
