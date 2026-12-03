@@ -1,5 +1,6 @@
 #pragma once
 
+#include "water_internal.hpp"
 #include "yunreal/render/pbr_passes.hpp"
 
 #include <array>
@@ -347,7 +348,7 @@ struct PbrPipeline::Impl {
 
     // Owned optional shadow array when caller leaves out_csm.shadow_array_tex invalid
     rhi::TextureHandle owned_shadow_array_tex{};
-    // hdr_lit snapshot the transparent pass refracts; (re)created at hdr_lit's extent
+    // hdr_lit snapshot the water and transparent passes refract; (re)created at hdr_lit's extent
     rhi::TextureHandle scene_color_copy{};
     /// Copies replaced on resize while up to two frames may still read them on the GPU: freed
     /// once completed_submission_count() reaches ready_epoch (never wait_idle mid-recording).
@@ -371,6 +372,10 @@ struct PbrPipeline::Impl {
     u32 prefilter_mip_levels = 5;
 
     [[nodiscard]] Result<void> init_samplers_and_fallbacks(rhi::IRhiDevice& device);
+    /// Copies src into dst, (re)creating dst at w x h (the old one is retired, not freed).
+    [[nodiscard]] Result<void> snapshot_texture(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,
+                                                rhi::TextureHandle& dst, rhi::TextureHandle src, u32 width,
+                                                u32 height, rhi::Format format, const char* name);
 
     pbr_detail::TerrainPassState terrain{};
     [[nodiscard]] Result<void> init_terrain(rhi::IRhiDevice& device, asset::IShaderCompiler& compiler,
@@ -391,6 +396,17 @@ struct PbrPipeline::Impl {
                                                      const PbrCameraData& camera,
                                                      const std::array<f32, 16>& light_view_proj,
                                                      rhi::TextureHandle shadow_array, u32 cascade);
+
+    pbr_detail::WaterPassState water{};
+    [[nodiscard]] Result<void> init_water(rhi::IRhiDevice& device, asset::IShaderCompiler& compiler,
+                                          const std::filesystem::path& shader_dir);
+    void destroy_water(rhi::IRhiDevice& device);
+    [[nodiscard]] bool water_drawable() const noexcept;
+    /// Ocean over hdr_lit: snapshots depth/hdr_lit, then writes the surface into both targets.
+    [[nodiscard]] Result<void> render_water(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,
+                                            const PbrCameraData& camera, const PbrLightData& lights,
+                                            const IblResources& ibl, rhi::TextureHandle depth,
+                                            rhi::TextureHandle hdr_lit, u32 width, u32 height);
 };
 
 } // namespace yr::render

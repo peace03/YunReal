@@ -1,0 +1,86 @@
+// ECR-G05/G06 runtime ocean: converts the first visible WaterSurface into PbrWaterData each frame.
+#include "runtime_internal.hpp"
+
+#include "yunreal/core/log.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace yr::runtime {
+
+namespace detail {
+
+render::PbrWaterData water_render_data(const ecs::WaterSurface& s, f32 time_seconds) {
+    const auto reflection = [&] {
+        if (s.reflection_mode == "ibl") return render::WaterReflectionMode::Ibl;
+        if (s.reflection_mode == "planar") return render::WaterReflectionMode::Planar;
+        if (s.reflection_mode == "rt") return render::WaterReflectionMode::Rt;
+        return render::WaterReflectionMode::Ssr; // "ssr" and unknown values
+    }();
+    return render::PbrWaterData{
+        .sea_level_y = s.sea_level_y,
+        .time_seconds = time_seconds,
+        .wave_mode = s.wave_mode == "fft" ? render::WaterWaveMode::Fft : render::WaterWaveMode::Gerstner,
+        .wave_height_m = s.wave_height_m,
+        .wave_length_m = s.wave_length_m,
+        .wind_speed_mps = s.wind_speed_mps,
+        .wind_dir_deg = s.wind_dir_deg,
+        .wind_spread = s.wind_spread,
+        .choppiness = s.choppiness,
+        .wave_speed_scale = s.wave_speed_scale,
+        .wave_seed = s.wave_seed,
+        .absorption_rgb = s.absorption_rgb,
+        .scatter_color = s.scatter_color,
+        .scatter_strength = s.scatter_strength,
+        .max_depth_m = s.max_depth_m,
+        .edge_fade_m = s.edge_fade_m,
+        .shore_foam_depth_m = s.shore_foam_depth_m,
+        .shore_foam_intensity = s.shore_foam_intensity,
+        .crest_foam_threshold = s.crest_foam_threshold,
+        .crest_foam_intensity = s.crest_foam_intensity,
+        .clipmap_levels = std::clamp(s.clipmap_levels, 1u, 12u),
+        .clipmap_cell_m = s.clipmap_cell_m,
+        .reflection_mode = reflection,
+        .reflection_strength = s.reflection_strength,
+        .caustics_intensity = s.caustics_intensity,
+        .caustics_scale_m = s.caustics_scale_m,
+        .caustics_max_depth_m = s.caustics_max_depth_m,
+        .wet_band_m = s.wet_band_m,
+        .wet_runup_m = s.wet_runup_m,
+        .wet_darken = s.wet_darken,
+        .wet_roughness_drop = s.wet_roughness_drop,
+    };
+}
+
+} // namespace detail
+
+void EngineRuntime::Impl::update_water_render() {
+    const ecs::WaterSurface* surface = nullptr;
+    // ponytail: one global ocean (the first visible); lakes/pools need per-body instances later.
+    world.raw().each([&](const ecs::WaterSurface& w) {
+        if (surface == nullptr && w.visible) {
+            surface = &w;
+        }
+    });
+    if (surface == nullptr || !device) {
+        pbr_pipeline.set_water(std::nullopt);
+        return;
+    }
+    if (surface->wave_mode != "gerstner" && surface->wave_mode != "fft" && !warned_water_mode) {
+        log_warn("WaterSurface.wave_mode '" + surface->wave_mode + "' is unknown; using gerstner.");
+        warned_water_mode = true;
+    }
+    // Deterministic 60 Hz clock (like the transparent pass), wrapped so f32 phases stay precise.
+    const auto time = static_cast<f32>(
+        std::fmod(static_cast<f64>(frame_index) / 60.0, static_cast<f64>(render::water::kRepeatSeconds)));
+    render::PbrWaterData data = detail::water_render_data(*surface, time);
+    const auto texture = [&](const std::string& key) {
+        return key.empty() ? rhi::TextureHandle{}
+                           : get_or_upload_texture(detail::resolve_scene_asset_path(active_scene_dir, key), false);
+    };
+    data.foam_tex = texture(surface->foam_texture);
+    data.detail_normal_tex = texture(surface->detail_normal_texture);
+    pbr_pipeline.set_water(data);
+}
+
+} // namespace yr::runtime

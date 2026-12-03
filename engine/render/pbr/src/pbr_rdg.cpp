@@ -179,7 +179,8 @@ Result<void> PbrPipeline::register_with_rdg(RenderGraph& graph,
                         .shader = "shaders/pbr/deferred_lighting.slang",
                         .reads = {"gbuffer_albedo", "gbuffer_normal", "gbuffer_roughness_metallic", "gbuffer_emissive", "depth",
                                   "gtao", "shadow_cascades"},
-                        .writes = {"hdr_lit"}},
+                        // The ocean (set_water) writes its surface depth so sky/fog/TAA keep it.
+                        .writes = {"hdr_lit", "depth"}},
             [this, state](rhi::IRhiCommandList& cmd, const RdgExecutionContext& ctx) -> Result<void> {
                 if (!ctx.device) {
                     return make_error(ErrorCode::InvalidArgument, "RDG execution context has null device.");
@@ -204,9 +205,9 @@ Result<void> PbrPipeline::register_with_rdg(RenderGraph& graph,
                     !lit) {
                     return lit;
                 }
-                // Transparent forward runs inside this pass (it reads depth and rewrites hdr_lit,
-                // both already declared), so it lands right after the opaque lighting in every
-                // graph. No transparent draw = no copy, no draw.
+                // Water + transparent forward run inside this pass (they read depth and rewrite
+                // hdr_lit/depth, all declared), so they land right after the opaque lighting in
+                // every graph. No water and no transparent draw = no copy, no draw.
                 return render_transparent(*ctx.device, cmd, cam, state->lights, state->draws, impl_->last_ibl,
                                           gbuffer.depth, hdr_lit);
             });

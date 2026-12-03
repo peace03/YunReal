@@ -162,6 +162,50 @@ struct Terrain {
     u32 layer = 1u; // query layer bit mask (like Collider.layer)
 };
 
+/// Ocean water surface (ECR-G05/G06): an infinite camera-centered clipmap at `sea_level_y`
+/// (Transform only anchors the entity; its horizontal position is ignored). The first visible
+/// WaterSurface is rendered. Waves come from `wave_mode` ("gerstner" | "fft"); `reflection_mode`
+/// "ibl" | "ssr" | "planar" | "rt" (unsupported modes fall back to "ssr").
+struct WaterSurface {
+    bool visible = true;
+    f32 sea_level_y = 0.0f;
+    std::string wave_mode = "gerstner";
+    f32 wave_height_m = 0.6f;  // significant wave height Hs
+    f32 wave_length_m = 40.0f; // dominant wavelength (also the shore swell)
+    f32 wind_speed_mps = 8.0f;
+    f32 wind_dir_deg = 0.0f;   // from +X toward +Z
+    f32 wind_spread = 0.7f;    // directional spread 0-1
+    f32 choppiness = 0.6f;     // Gerstner steepness Q / FFT lambda
+    f32 wave_speed_scale = 1.0f;
+    u32 wave_seed = 1u;
+    // Optics: Beer-Lambert absorption (1/m) and in-scattering
+    std::array<f32, 3> absorption_rgb{0.45f, 0.07f, 0.02f};
+    std::array<f32, 3> scatter_color{0.0f, 0.20f, 0.26f};
+    f32 scatter_strength = 1.0f;
+    f32 max_depth_m = 60.0f; // absorption path cap (independent of the refraction offset cap)
+    f32 edge_fade_m = 0.15f;
+    // Foam
+    f32 shore_foam_depth_m = 1.2f;
+    f32 shore_foam_intensity = 1.0f;
+    f32 crest_foam_threshold = 0.0f; // Jacobian below threshold (+ soft band) foams
+    f32 crest_foam_intensity = 1.0f;
+    std::string foam_texture;          // optional (procedural noise without it)
+    std::string detail_normal_texture; // optional tiling ripple normal map
+    // Clipmap
+    u32 clipmap_levels = 6;
+    f32 clipmap_cell_m = 0.5f;
+    // G06
+    std::string reflection_mode = "ssr";
+    f32 reflection_strength = 1.0f;
+    f32 caustics_intensity = 1.0f;
+    f32 caustics_scale_m = 6.0f;
+    f32 caustics_max_depth_m = 12.0f;
+    f32 wet_band_m = 0.6f;  // wet height above sea level
+    f32 wet_runup_m = 0.8f; // wave run-up amplitude
+    f32 wet_darken = 0.5f;
+    f32 wet_roughness_drop = 0.7f;
+};
+
 // ---- Transient runtime components (never serialized into scenes) ----------------------
 
 /// Movement request for the next physics step; consumed (removed) by physics sync_to_ecs.
