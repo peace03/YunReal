@@ -48,11 +48,38 @@ void load_fonts(ImGuiIO& io) {
         ImVec4(c[0], c[1], c[2], std::clamp(c[3] * alpha_scale, 0.0f, 1.0f)));
 }
 
+/// Makes `ctx` current for a scope and restores whatever context was current before
+/// (e.g. the editor's), so the HUD never leaks its context into the host process.
+class ScopedImGuiContext {
+public:
+    explicit ScopedImGuiContext(ImGuiContext* ctx) : prev_(ImGui::GetCurrentContext()) {
+        if (ctx != nullptr) {
+            ImGui::SetCurrentContext(ctx);
+        }
+    }
+    ~ScopedImGuiContext() {
+        ImGui::SetCurrentContext(prev_ == destroyed_ ? nullptr : prev_);
+    }
+    ScopedImGuiContext(const ScopedImGuiContext&) = delete;
+    ScopedImGuiContext& operator=(const ScopedImGuiContext&) = delete;
+
+    /// Destroys `ctx` (which may be current); the restore then skips it if it was `prev_`.
+    void destroy(ImGuiContext* ctx) {
+        destroyed_ = ctx;
+        ImGui::DestroyContext(ctx);
+    }
+
+private:
+    ImGuiContext* prev_;
+    ImGuiContext* destroyed_ = nullptr;
+};
+
 } // namespace
 
 PlayerHudOverlay::~PlayerHudOverlay() {
     if (context_ != nullptr) { // destroy() was not called (no device); release CPU state only
-        ImGui::DestroyContext(context_);
+        ScopedImGuiContext scope(nullptr);
+        scope.destroy(context_);
     }
 }
 
@@ -62,6 +89,7 @@ Result<void> PlayerHudOverlay::initialize(rhi::IRhiDevice& device,
         return {};
     }
     IMGUI_CHECKVERSION();
+    ScopedImGuiContext scope(nullptr); // CreateContext() makes the new context current
     context_ = ImGui::CreateContext();
     if (context_ == nullptr) {
         return make_error(ErrorCode::Unknown, "Failed to create HUD Dear ImGui context.");
@@ -75,7 +103,7 @@ Result<void> PlayerHudOverlay::initialize(rhi::IRhiDevice& device,
     load_fonts(io);
 
     if (auto r = renderer_.initialize(device, shader_root); !r) {
-        ImGui::DestroyContext(context_);
+        scope.destroy(context_);
         context_ = nullptr;
         return std::unexpected(r.error());
     }
@@ -83,11 +111,12 @@ Result<void> PlayerHudOverlay::initialize(rhi::IRhiDevice& device,
 }
 
 void PlayerHudOverlay::destroy(rhi::IRhiDevice& device) {
+    ScopedImGuiContext scope(context_);
     if (renderer_.is_initialized()) {
         renderer_.destroy(device);
     }
     if (context_ != nullptr) {
-        ImGui::DestroyContext(context_);
+        scope.destroy(context_);
         context_ = nullptr;
     }
 }
@@ -131,7 +160,7 @@ Result<void> PlayerHudOverlay::render(rhi::IRhiDevice& device,
     if (items_.empty() || context_ == nullptr || !renderer_.is_initialized()) {
         return {};
     }
-    ImGui::SetCurrentContext(context_);
+    ScopedImGuiContext scope(context_);
     ImGuiIO& io = ImGui::GetIO();
     io.DisplaySize = ImVec2(static_cast<f32>(width), static_cast<f32>(height));
     io.DisplayFramebufferScale = ImVec2(1.0f, 1.0f);

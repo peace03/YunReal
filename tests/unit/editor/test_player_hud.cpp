@@ -2,6 +2,8 @@
 
 #include "player_hud.hpp"
 
+#include <imgui.h>
+
 #include <vector>
 
 namespace {
@@ -117,4 +119,57 @@ TEST_CASE("PlayerHud: overlay draws over existing pixels without clearing them",
 
     hud.destroy(device);
     device.destroy_texture(*tex);
+}
+
+TEST_CASE("PlayerHud: initialize/render/destroy preserve the host ImGui context",
+          "[player][hud][gpu]") {
+    auto device_res = yr::rhi::create_rhi_device({.headless = true, .enable_validation = true});
+    if (!device_res) {
+        SKIP("Headless Vulkan unavailable: " << device_res.error().message);
+    }
+    yr::rhi::IRhiDevice& device = **device_res;
+
+    ImGuiContext* host = ImGui::CreateContext();
+    REQUIRE(host != nullptr);
+    CHECK(ImGui::GetCurrentContext() == host);
+
+    auto tex = device.create_texture({.width = 64,
+                                      .height = 32,
+                                      .format = yr::rhi::Format::RGBA8_UNORM,
+                                      .render_target = true,
+                                      .debug_name = "hud_ctx_target"});
+    REQUIRE(tex.has_value());
+
+    {
+        yr::player::PlayerHudOverlay hud;
+        auto init = hud.initialize(device);
+        if (!init) {
+            ImGui::DestroyContext(host);
+            SKIP("HUD overlay unavailable (shaders?): " << init.error().message);
+        }
+        CHECK(ImGui::GetCurrentContext() == host);
+
+        hud.apply_commands(std::vector{text_cmd("a", "A")});
+        REQUIRE(hud.render(device, *tex, yr::rhi::Format::RGBA8_UNORM, 64, 32).has_value());
+        CHECK(ImGui::GetCurrentContext() == host);
+
+        hud.destroy(device);
+        CHECK(ImGui::GetCurrentContext() == host);
+    }
+    device.wait_idle();
+    device.destroy_texture(*tex);
+
+    // Host context is still usable and untouched by the HUD's fonts/frames.
+    ImGui::GetIO().DisplaySize = ImVec2(64, 32);
+    CHECK(ImGui::GetCurrentContext() == host);
+    ImGui::DestroyContext(host);
+
+    // With no host context the HUD must not leave a dangling current context behind.
+    {
+        yr::player::PlayerHudOverlay hud;
+        REQUIRE(hud.initialize(device).has_value());
+        CHECK(ImGui::GetCurrentContext() == nullptr);
+        hud.destroy(device);
+        CHECK(ImGui::GetCurrentContext() == nullptr);
+    }
 }
