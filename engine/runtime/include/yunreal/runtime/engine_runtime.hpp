@@ -106,6 +106,19 @@ struct RuntimeFrameStats {
     u32 alive_particles = 0;
 };
 
+/// Unjittered camera of the last rendered frame, for host-side world -> screen UI.
+struct CameraView {
+    /// Column-major; clip = view_proj * (world, 1). Screen: x = (ndc.x * 0.5 + 0.5) * width,
+    /// y = (0.5 - ndc.y * 0.5) * height (NDC +y is up).
+    std::array<f32, 16> view_proj{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    std::array<f32, 3> position{0.0f, 0.0f, 0.0f};
+    /// Compass heading of the view direction: 0 = -Z (north), 90 = +X (east), 0..360.
+    f32 heading_deg = 0.0f;
+    /// Camera roll (Transform + CameraOffset z rotation), degrees.
+    f32 roll_deg = 0.0f;
+    bool valid = false; ///< false before the first rendered frame
+};
+
 using LiveSyncCallback =
     std::function<void(std::string_view event_name, std::string_view payload_json)>;
 
@@ -172,6 +185,9 @@ public:
 
     /// Renders a single frame through RDG + PBR + PostFX (+ optional Meshlet/RT-GI/Particles).
     [[nodiscard]] Result<RuntimeFrameStats> render_frame();
+
+    /// Camera of the last render_frame() / capture frame (CameraView::valid = false before).
+    [[nodiscard]] CameraView camera_view() const noexcept;
 
     /// Returns the final tonemapped LDR texture produced by the last render_frame() call.
     [[nodiscard]] rhi::TextureHandle last_lit_texture() const noexcept;

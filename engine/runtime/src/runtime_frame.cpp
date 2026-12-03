@@ -4,6 +4,7 @@
 #include "yunreal/ecs/transform_math.hpp"
 
 #include <chrono>
+#include <cmath>
 #include <cstring>
 #include <filesystem>
 #include <glm/gtc/matrix_transform.hpp>
@@ -198,6 +199,17 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     };
     prev_view_proj = mat4_to_array(vp_unjittered);
     has_prev_view_proj = true;
+    {
+        f32 heading = glm::degrees(std::atan2(cam_fwd.x, -cam_fwd.z));
+        heading = heading < 0.0f ? heading + 360.0f : heading;
+        last_camera_view = CameraView{
+            .view_proj = mat4_to_array(vp_unjittered),
+            .position = {cam_pos.x, cam_pos.y, cam_pos.z},
+            .heading_deg = heading >= 360.0f ? 0.0f : heading,
+            .roll_deg = cam_tr.rotation_euler_deg[2] + cam_offset.rotation_deg[2],
+            .valid = true,
+        };
+    }
 
     // Pass exact CSM cascade matrices to volumetric fog for aligned god rays.
     render::CsmCascadeData csm_for_fog{};
@@ -471,6 +483,10 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         .alive_particles = alive_particles,
     };
     return last_stats;
+}
+
+CameraView EngineRuntime::camera_view() const noexcept {
+    return impl_ ? impl_->last_camera_view : CameraView{};
 }
 
 } // namespace yr::runtime

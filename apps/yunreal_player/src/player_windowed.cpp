@@ -169,6 +169,7 @@ void present_frame(rhi::IRhiDevice& device,
     if (auto r = blitter.blit(device, runtime.last_lit_texture(), *target, fb_w, fb_h); !r) {
         yr::log_error("Swapchain blit failed: " + r.error().message);
     }
+    hud.set_camera(runtime.camera_view());
     if (auto r = hud.render(device, *target, blitter.target_format(), fb_w, fb_h); !r) {
         yr::log_warn("HUD render failed: " + r.error().message);
     }

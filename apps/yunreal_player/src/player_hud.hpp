@@ -2,6 +2,7 @@
 
 #include "player_ui_font.hpp"
 #include "player_ui_layout.hpp"
+#include "player_ui_widgets.hpp"
 
 #include "yunreal/core/result.hpp"
 #include "yunreal/core/types.hpp"
@@ -79,6 +80,9 @@ public:
     [[nodiscard]] const HudOptions& options() const noexcept { return options_; }
     /// Advances toasts (expired ones are dropped) and stores the frame inputs.
     void update(const HudFrameContext& frame);
+    /// Camera the world-space widgets (worldPrompt, compass, minimap, viewfinder) project with;
+    /// set it after the frame it belongs to was rendered.
+    void set_camera(const runtime::CameraView& camera) { camera_ = camera; }
 
     /// Draws everything over `target` (existing contents preserved). No-op when there is nothing
     /// to draw or the overlay is not initialized. `scale` maps hudText framebuffer pixels to the
@@ -111,6 +115,8 @@ private:
     UiFontCache fonts_;
     HudOptions options_;
     HudFrameContext frame_;
+    runtime::CameraView camera_;
+    UiImageCache images_;
     std::vector<Item> items_;   // insertion order = draw order
     std::vector<UiTree> trees_; // first draw order = draw order
     std::vector<Toast> toasts_;

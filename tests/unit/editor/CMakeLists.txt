@@ -6,6 +6,8 @@ add_executable(yr_editor_tests
     "${CMAKE_SOURCE_DIR}/apps/yunreal_player/src/player_hud.cpp"
     "${CMAKE_SOURCE_DIR}/apps/yunreal_player/src/player_ui_font.cpp"
     "${CMAKE_SOURCE_DIR}/apps/yunreal_player/src/player_ui_layout.cpp"
+    "${CMAKE_SOURCE_DIR}/apps/yunreal_player/src/player_ui_widgets.cpp"
+    "${CMAKE_SOURCE_DIR}/apps/yunreal_player/src/player_options.cpp"
 )
 
 target_include_directories(yr_editor_tests

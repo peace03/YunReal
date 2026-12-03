@@ -159,6 +159,7 @@ struct EngineRuntime::Impl {
         0.0f, 0.0f, 0.0f, 1.0f,
     };
     bool has_prev_view_proj = false;
+    CameraView last_camera_view{};
 
     u64 frame_index = 0;
     u64 total_sim_steps = 0;

@@ -19,11 +19,6 @@ namespace {
 constexpr f32 kToastFontSize = 26.0f; // virtual pixels
 constexpr f32 kToastFade = 0.4f;      // seconds of fade in / out
 
-[[nodiscard]] ImU32 to_col(const std::array<f32, 4>& c, f32 alpha_scale) {
-    return ImGui::ColorConvertFloat4ToU32(
-        ImVec4(c[0], c[1], c[2], std::clamp(c[3] * alpha_scale, 0.0f, 1.0f)));
-}
-
 /// Makes `ctx` current for a scope and restores whatever context was current before
 /// (e.g. the editor's), so the HUD never leaks its context into the host process.
 class ScopedImGuiContext {
@@ -50,27 +45,12 @@ private:
     ImGuiContext* destroyed_ = nullptr;
 };
 
-[[nodiscard]] ImVec2 text_size(ImFont* font, f32 px, std::string_view text, f32 wrap) {
-    return font->CalcTextSizeA(px, FLT_MAX, wrap, text.data(), text.data() + text.size());
-}
-
-/// Text with a soft drop shadow (readable on any background).
-void draw_text(ImDrawList* list, ImFont* font, f32 px, ImVec2 pos, const std::array<f32, 4>& color,
-               std::string_view text, f32 wrap = 0.0f) {
-    const f32 shadow = std::max(1.0f, px / 16.0f);
-    const char* b = text.data();
-    const char* e = b + text.size();
-    list->AddText(font, px, ImVec2(pos.x + shadow, pos.y + shadow),
-                  IM_COL32(0, 0, 0, static_cast<int>(std::clamp(color[3], 0.0f, 1.0f) * 160.0f)), b, e, wrap);
-    list->AddText(font, px, pos, to_col(color, 1.0f), b, e, wrap);
-}
-
 /// Panel background and text content of a laid-out node; widgets draw the rest.
 void draw_basic(ImDrawList* list, ImFont* font, const UiLayoutItem& item, f32 scale) {
     const UiNode& n = *item.node;
     const UiRect& r = item.rect;
-    if (n.background[3] > 0.0f) {
-        list->AddRectFilled(ImVec2(r.x, r.y), ImVec2(r.x + r.w, r.y + r.h), to_col(n.background, 1.0f),
+    if (n.background[3] > 0.0f && n.type != "subtitle" && n.type != "worldPrompt") { // widgets own those
+        list->AddRectFilled(ImVec2(r.x, r.y), ImVec2(r.x + r.w, r.y + r.h), ui_color(n.background, 1.0f),
                             n.corner_radius * scale);
     }
     if (n.type != "text" || n.text.empty()) {
@@ -79,10 +59,21 @@ void draw_basic(ImDrawList* list, ImFont* font, const UiLayoutItem& item, f32 sc
     const f32 px = n.font_size * scale;
     const f32 pad = n.padding * scale;
     const f32 wrap = n.wrap_width * scale;
-    const ImVec2 size = text_size(font, px, n.text, wrap);
+    const ImVec2 size = ui_text_size(font, px, n.text, wrap);
     const f32 free = r.w - 2.0f * pad - size.x;
     const f32 x = r.x + pad + (n.align == "center" ? free * 0.5f : n.align == "end" ? free : 0.0f);
-    draw_text(list, font, px, ImVec2(x, r.y + pad), n.color, n.text, wrap);
+    ui_draw_text(list, font, px, ImVec2(x, r.y + pad), n.color, n.text, wrap);
+}
+
+/// subtitle.* settings override the script's subtitle styling (accessibility wins).
+void restyle_subtitles(UiNode& n, const HudOptions& o) {
+    if (n.type == "subtitle") {
+        n.font_size = o.subtitle_size;
+        n.background = {0.0f, 0.0f, 0.0f, o.subtitle_background_opacity};
+        n.wrap_width = n.wrap_width > 0.0f ? n.wrap_width : 1400.0f;
+        n.padding = n.padding > 0.0f ? n.padding : 12.0f;
+    }
+    for (UiNode& child : n.children) restyle_subtitles(child, o);
 }
 
 void request_tree(UiFontCache& fonts, const UiNode& n, f32 scale) {
@@ -130,6 +121,7 @@ Result<void> PlayerHudOverlay::initialize(rhi::IRhiDevice& device,
 }
 
 void PlayerHudOverlay::destroy(rhi::IRhiDevice& device) {
+    images_.destroy(device);
     ScopedImGuiContext scope(context_);
     if (renderer_.is_initialized()) {
         renderer_.destroy(device);
@@ -217,7 +209,10 @@ bool PlayerHudOverlay::font_has_glyph(char32_t codepoint) const {
 void PlayerHudOverlay::request_glyphs(u32 width, u32 height, f32 scale) {
     for (const auto& item : items_) fonts_.request(item.text, item.size * scale);
     const f32 ui = ui_scale_for(width, height, options_.ui_scale);
-    for (const auto& tree : trees_) request_tree(fonts_, tree.root, ui);
+    for (auto& tree : trees_) {
+        restyle_subtitles(tree.root, options_);
+        request_tree(fonts_, tree.root, ui);
+    }
     for (const auto& toast : toasts_) fonts_.request(toast.text, kToastFontSize * ui);
 }
 
@@ -246,20 +241,33 @@ Result<void> PlayerHudOverlay::render(rhi::IRhiDevice& device,
     ImDrawList* list = ImGui::GetForegroundDrawList();
     ImFont* font = ImGui::GetFont();
     for (const auto& item : items_) {
-        draw_text(list, font, item.size * scale, ImVec2(item.x * scale, item.y * scale), item.color, item.text);
+        ui_draw_text(list, font, item.size * scale, ImVec2(item.x * scale, item.y * scale), item.color, item.text);
     }
 
     const f32 ui = ui_scale_for(width, height, options_.ui_scale);
     const UiTextMeasure measure = [font](std::string_view text, f32 px, f32 wrap) {
-        const ImVec2 s = text_size(font, px, text, wrap);
+        const ImVec2 s = ui_text_size(font, px, text, wrap);
         return std::array<f32, 2>{s.x, s.y};
     };
     const UiRect screen{0.0f, 0.0f, static_cast<f32>(width), static_cast<f32>(height)};
     std::vector<UiLayoutItem> laid_out;
+    const WidgetFrame widgets{.list = list,
+                              .font = font,
+                              .scale = ui,
+                              .width = screen.w,
+                              .height = screen.h,
+                              .camera = camera_,
+                              .subtitles = options_.subtitles,
+                              .device = &device,
+                              .images = &images_,
+                              .scene_dir = frame_.scene_dir};
     for (const auto& tree : trees_) {
         laid_out.clear();
         layout_ui(tree.root, screen, ui, measure, laid_out);
-        for (const auto& item : laid_out) draw_basic(list, font, item, ui);
+        for (const auto& item : laid_out) {
+            draw_basic(list, font, item, ui);
+            draw_widget(widgets, item);
+        }
     }
 
     // Toasts: newest at the bottom of a stack hugging the top-right corner.
@@ -268,11 +276,11 @@ Result<void> PlayerHudOverlay::render(rhi::IRhiDevice& device,
         const f32 alpha = std::clamp(std::min(t.age, t.seconds - t.age) / kToastFade, 0.0f, 1.0f);
         const f32 px = kToastFontSize * ui;
         const f32 pad = 12.0f * ui;
-        const ImVec2 s = text_size(font, px, t.text, 520.0f * ui);
+        const ImVec2 s = ui_text_size(font, px, t.text, 520.0f * ui);
         const ImVec2 p0(static_cast<f32>(width) - 24.0f * ui - s.x - 2.0f * pad, y);
         const ImVec2 p1(p0.x + s.x + 2.0f * pad, y + s.y + 2.0f * pad);
-        list->AddRectFilled(p0, p1, to_col({0.05f, 0.06f, 0.08f, 0.75f}, alpha), 8.0f * ui);
-        draw_text(list, font, px, ImVec2(p0.x + pad, p0.y + pad), {1.0f, 1.0f, 1.0f, alpha}, t.text, 520.0f * ui);
+        list->AddRectFilled(p0, p1, ui_color({0.05f, 0.06f, 0.08f, 0.75f}, alpha), 8.0f * ui);
+        ui_draw_text(list, font, px, ImVec2(p0.x + pad, p0.y + pad), {1.0f, 1.0f, 1.0f, alpha}, t.text, 520.0f * ui);
         y = p1.y + 8.0f * ui;
     }
     ImGui::Render();
@@ -308,7 +316,8 @@ std::optional<Result<std::filesystem::path>> process_screenshot_request(
 
     runtime::EngineRuntime::CaptureOverlayFn overlay;
     if (!request->hide_ui && hud != nullptr && live_height > 0) {
-        overlay = [hud, live_height](rhi::IRhiDevice& device, rhi::TextureHandle target, u32 w, u32 h) {
+        overlay = [hud, live_height, &runtime](rhi::IRhiDevice& device, rhi::TextureHandle target, u32 w, u32 h) {
+            hud->set_camera(runtime.camera_view()); // the capture's own aspect ratio
             return hud->render(device, target, rhi::Format::RGBA8_UNORM, w, h,
                                static_cast<f32>(h) / static_cast<f32>(live_height));
         };
