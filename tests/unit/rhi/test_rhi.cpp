@@ -14,6 +14,7 @@
 #include <memory>
 #include <span>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -553,6 +554,15 @@ TEST_CASE("RHI texture initialState, odd buffer upload, command validation, and 
         (*cmd)->copy_buffer(*src, ring[0], kBytes * 2);
         (*cmd)->end();
         CHECK_FALSE(device->submit(**cmd).has_value());
+        // Overlapping ranges inside one buffer are rejected (vkCmdCopyBuffer forbids them).
+        for (const auto [from, to] : {std::pair<yr::u64, yr::u64>{0, 512}, {512, 0}, {256, 256}}) {
+            (*cmd)->begin();
+            (*cmd)->copy_buffer(*src, *src, kBytes, from, to);
+            (*cmd)->end();
+            const auto overlap = device->submit(**cmd);
+            REQUIRE_FALSE(overlap.has_value());
+            CHECK(overlap.error().code == yr::ErrorCode::InvalidArgument);
+        }
         device->wait_idle();
         for (auto r : ring) device->destroy_buffer(r);
         device->destroy_buffer(*src);

@@ -11,11 +11,13 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <numbers>
 #include <string>
 #include <string_view>
+#include <thread>
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -133,9 +135,68 @@ TEST_CASE("Runtime SVT: .yun.vt page packs round-trip from memory and disk", "[r
     auto bad = *bytes;
     bad[0] = 'X';
     CHECK_FALSE(runtime::vt::VtPageSource::from_memory(bad).has_value());
+    // Page offsets must point at page data: not into the header or offset table, not past the end.
+    const auto with_first_offset = [&](u64 value) {
+        auto b = *bytes;
+        std::memcpy(b.data() + sizeof(runtime::vt::VtPackHeader), &value, sizeof(value));
+        return b;
+    };
+    const u64 data_start = sizeof(runtime::vt::VtPackHeader) + 5u * sizeof(u64);
+    CHECK_FALSE(runtime::vt::VtPageSource::from_memory(with_first_offset(0)).has_value());
+    CHECK_FALSE(runtime::vt::VtPageSource::from_memory(with_first_offset(data_start - 1u)).has_value());
+    CHECK_FALSE(
+        runtime::vt::VtPageSource::from_memory(with_first_offset(bytes->size() - runtime::vt::kPageBytes + 1u)).has_value());
+    CHECK(runtime::vt::VtPageSource::from_memory(with_first_offset(data_start)).has_value());
     bytes->resize(bytes->size() - 1u);
     CHECK_FALSE(runtime::vt::VtPageSource::from_memory(*bytes).has_value());
     CHECK_FALSE(runtime::vt::VtPageSource::open_file(tmp.dir / "missing.yun.vt").has_value());
+}
+
+TEST_CASE("Runtime SVT: a page uploaded this frame is not the LRU victim of the same update",
+          "[runtime][terrain][vt][gpu]") {
+    auto device = terrain_test::make_device();
+    if (!device) {
+        WARN("Skipping SVT LRU test: no Vulkan device");
+        return;
+    }
+    auto bytes = runtime::vt::build_vt_pack(512, vt_texel); // 4x4 pages at mip 0
+    REQUIRE(bytes.has_value());
+    auto source = runtime::vt::VtPageSource::from_memory(std::move(*bytes));
+    REQUIRE(source.has_value());
+    runtime::vt::VtStreamer vt;
+    // Root + 2 streamed slots.
+    REQUIRE(vt.init(*device, *source, {.max_uploads_per_frame = 8, .max_physical_pages = 3, .srgb = false}).has_value());
+    REQUIRE(vt.capacity() == 3u);
+    const auto page = [](u32 x) { return tvt::pack_page_id(0, x, 0); };
+    // Loads run on the worker; give them time so the next update() uploads them together.
+    const auto let_loads_finish = [] { std::this_thread::sleep_for(std::chrono::milliseconds(200)); };
+
+    const std::array<u32, 2> ab{page(0), page(1)};
+    vt.update(*device, ab);
+    let_loads_finish();
+    vt.update(*device, {});
+    REQUIRE(vt.stats().uploads == 2u);
+    REQUIRE(vt.resolved_mip(0, 0, 0) == 0u);
+    REQUIRE(vt.resolved_mip(0, 1, 0) == 0u);
+
+    const std::array<u32, 2> cd{page(2), page(3)};
+    vt.update(*device, cd);
+    let_loads_finish();
+    // A is used this frame, B is stale: the first of C/D to upload replaces B. The other one then
+    // finds only pages used this frame (A, and the page uploaded a moment ago) and waits; it must
+    // not evict the page this update just uploaded.
+    const std::array<u32, 1> a{page(0)};
+    vt.update(*device, a);
+    CHECK(vt.stats().uploads == 1u);
+    CHECK(vt.stats().evictions == 1u);
+    CHECK(vt.resolved_mip(0, 0, 0) == 0u); // A
+    CHECK(vt.resolved_mip(0, 1, 0) != 0u); // B evicted
+    const bool c = vt.resolved_mip(0, 2, 0) == 0u;
+    const bool d = vt.resolved_mip(0, 3, 0) == 0u;
+    CHECK(c != d); // exactly one of C/D resident
+    CHECK(device->validation_error_count() == 0u);
+    device->wait_idle();
+    vt.destroy(*device);
 }
 
 TEST_CASE("Runtime SVT: 600 frames of fast camera motion stream pages within budget, never black",

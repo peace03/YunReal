@@ -287,3 +287,40 @@ TEST_CASE("Terrain SVT depth feedback reports the page ids in view", "[pbr][terr
     CHECK(core >= 6u);
     CHECK(rig.device->validation_error_count() == 0u);
 }
+
+TEST_CASE("Terrain SVT feedback ring survives slots whose command list is never submitted",
+          "[pbr][terrain][vt][vulkan]") {
+    TerrainRig rig;
+    if (!rig.init(false, kSamples, 1.0f, Vec3(0.0f), [](f32, f32) { return 0.0f; })) return;
+    VtRig vt;
+    vt.init(*rig.device, 32, 2);
+    vt.upload_page(0, [](u32, u32) { return Rgba{128, 128, 128, 255}; });
+    vt.resident[{5, 0, 0}] = 0;
+    vt.commit();
+    rig.pbr.set_terrain(vt_terrain(rig, vt));
+    const auto cam = camera_at(Vec3(100.0f, 60.0f, 140.0f), Vec3(100.0f, 0.0f, 140.0f), rig.width, rig.height);
+    const auto record_and_drop = [&] {
+        auto cmd = rig.device->create_command_list();
+        REQUIRE(cmd.has_value());
+        (*cmd)->begin();
+        REQUIRE(rig.pbr.render_gbuffer(*rig.device, **cmd, cam, {}, rig.bundle.targets).has_value());
+        (*cmd)->end(); // discarded: never submitted
+    };
+
+    rig.gbuffer(cam);
+    REQUIRE_FALSE(rig.pbr.take_terrain_vt_feedback(*rig.device).empty());
+    // The freed slot still holds that completed copy; a new unsubmitted copy must not report it.
+    record_and_drop();
+    CHECK(rig.pbr.take_terrain_vt_feedback(*rig.device).empty());
+
+    // Fill the whole ring with dropped copies, then render normally: feedback resumes.
+    record_and_drop();
+    record_and_drop();
+    bool resumed = false;
+    for (int frame = 0; frame < 40 && !resumed; ++frame) {
+        rig.gbuffer(cam);
+        resumed = !rig.pbr.take_terrain_vt_feedback(*rig.device).empty();
+    }
+    CHECK(resumed);
+    CHECK(rig.device->validation_error_count() == 0u);
+}
