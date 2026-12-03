@@ -319,11 +319,58 @@ struct AudioSource {
     bool spatial = true;
     f32 min_distance = 1.0f;
     f32 max_distance = 50.0f;
+    std::string attenuation = "inverse"; // "inverse" | "linear" | "exponential" | "none"
+    f32 rolloff = 1.0f;
+    f32 doppler_factor = 0.0f; // 0 = no doppler (existing scenes unchanged); ignored with "none"
+    bool occlusion_enabled = false;
+    f32 occlusion_lpf_min_hz = 800.0f; // low-pass cutoff when fully occluded
+    f32 occlusion_gain_db = -12.0f;    // gain when fully occluded
 };
 
 struct AudioListener {
     bool active = true;
     f32 master_volume = 1.0f;
+};
+
+/// Listener-driven reverb volume (axis-aligned around the Transform position; rotation/scale
+/// ignored). Overlapping zones are blended by priority; parameters cross-fade over ~0.75 s.
+struct ReverbZone {
+    std::string shape = "box"; // "box" | "sphere"
+    std::array<f32, 3> half_extents{5.0f, 5.0f, 5.0f};
+    f32 radius = 5.0f;
+    f32 blend_distance_m = 2.0f;
+    i32 priority = 0;
+    f32 decay_time_s = 1.5f;
+    f32 early_delay_ms = 20.0f;
+    f32 early_gain = 0.3f;
+    f32 lowpass_hz = 8000.0f;
+    f32 wet = 0.35f;
+};
+
+/// Looping ambience bed (non-spatial) faded by a mixer parameter with equal-power edges.
+/// Empty `parameter` = always on. Built-in parameter: "altitude" (listener y).
+struct AmbientLayer {
+    std::string clip;
+    f32 volume = 1.0f;
+    std::string parameter;
+    f32 range_min = 0.0f;
+    f32 range_max = 1.0f;
+    f32 fade_width = 0.1f;
+    f32 fade_seconds = 1.0f;
+};
+
+/// Random spatial one-shots around the listener (birds, waves...). Deterministic per seed.
+struct AmbientOneShot {
+    std::vector<std::string> clips;
+    f32 interval_min_s = 5.0f;
+    f32 interval_max_s = 15.0f;
+    f32 radius_min_m = 5.0f;
+    f32 radius_max_m = 20.0f;
+    f32 volume = 1.0f;
+    f32 pitch_jitter = 0.1f;
+    std::string parameter;
+    f32 range_min = 0.0f;
+    f32 range_max = 1.0f;
 };
 
 struct AnimationPlayer {

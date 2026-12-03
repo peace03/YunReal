@@ -51,6 +51,15 @@ void apply_components(flecs::entity e, const SceneComponents& sc) {
     if (sc.audio_listener.has_value()) {
         e.set<AudioListener>(*sc.audio_listener);
     }
+    if (sc.reverb_zone.has_value()) {
+        e.set<ReverbZone>(*sc.reverb_zone);
+    }
+    if (sc.ambient_layer.has_value()) {
+        e.set<AmbientLayer>(*sc.ambient_layer);
+    }
+    if (sc.ambient_one_shot.has_value()) {
+        e.set<AmbientOneShot>(*sc.ambient_one_shot);
+    }
     if (sc.animation_player.has_value()) {
         e.set<AnimationPlayer>(*sc.animation_player);
     }
@@ -128,6 +137,18 @@ SceneComponents extract_entity_components(flecs::entity e,
     }
     if (has_comp.template operator()<AudioListener>()) {
         sc.audio_listener = e.get<AudioListener>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<ReverbZone>()) {
+        sc.reverb_zone = e.get<ReverbZone>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<AmbientLayer>()) {
+        sc.ambient_layer = e.get<AmbientLayer>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<AmbientOneShot>()) {
+        sc.ambient_one_shot = e.get<AmbientOneShot>();
         out_has_comps = true;
     }
     if (has_comp.template operator()<AnimationPlayer>()) {
@@ -764,6 +785,9 @@ Result<std::string> inspect_world_json(const World& world, std::string_view quer
         bool has_collider = e.has<Collider>();
         bool has_audio_source = e.has<AudioSource>();
         bool has_audio_listener = e.has<AudioListener>();
+        bool has_reverb_zone = e.has<ReverbZone>();
+        bool has_ambient_layer = e.has<AmbientLayer>();
+        bool has_ambient_one_shot = e.has<AmbientOneShot>();
         bool has_animation_player = e.has<AnimationPlayer>();
         bool has_particle_emitter = e.has<ParticleEmitter>();
         bool has_character_controller = e.has<CharacterController>();
@@ -821,6 +845,15 @@ Result<std::string> inspect_world_json(const World& world, std::string_view quer
                 matches = true;
             }
             if (!matches && has_audio_listener && std::string_view("audiolistener").find(lower_filter) != std::string_view::npos) {
+                matches = true;
+            }
+            if (!matches && has_reverb_zone && std::string_view("reverbzone").find(lower_filter) != std::string_view::npos) {
+                matches = true;
+            }
+            if (!matches && has_ambient_layer && std::string_view("ambientlayer").find(lower_filter) != std::string_view::npos) {
+                matches = true;
+            }
+            if (!matches && has_ambient_one_shot && std::string_view("ambientoneshot").find(lower_filter) != std::string_view::npos) {
                 matches = true;
             }
             if (!matches && has_animation_player && std::string_view("animationplayer").find(lower_filter) != std::string_view::npos) {
