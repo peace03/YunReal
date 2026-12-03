@@ -73,6 +73,31 @@ std::span<const std::byte> embedded_image_bytes(const fastgltf::Asset& asset,
     return all.subspan(view.byteOffset, view.byteLength);
 }
 
+/// ponytail: more than 5% of triangles with normals over ~75 degrees off the face (or opposed) marks
+/// the whole primitive; split primitives per surface if one ever needs mixed treatment.
+bool normals_match_winding(const MeshAsset& mesh, size_t first_index) {
+    const auto vec = [](const std::array<f32, 3>& a) { return glm::vec3(a[0], a[1], a[2]); };
+    size_t total = 0;
+    size_t contradicting = 0;
+    for (size_t i = first_index; i + 2 < mesh.indices.size(); i += 3) {
+        const Vertex& a = mesh.vertices[mesh.indices[i]];
+        const Vertex& b = mesh.vertices[mesh.indices[i + 1]];
+        const Vertex& c = mesh.vertices[mesh.indices[i + 2]];
+        const glm::vec3 e1 = vec(b.position) - vec(a.position);
+        const glm::vec3 e2 = vec(c.position) - vec(a.position);
+        const glm::vec3 face = glm::cross(e1, e2);
+        const glm::vec3 shading = vec(a.normal) + vec(b.normal) + vec(c.normal);
+        const f32 area = glm::length(face);
+        const f32 weight = glm::length(shading);
+        // Degenerate (relative to its edges, so mesh units do not matter) or normal-less: no facing.
+        if (area > 1e-6f * glm::length(e1) * glm::length(e2) && weight > 1e-6f) {
+            ++total;
+            contradicting += glm::dot(face, shading) < 0.25f * area * weight ? 1u : 0u;
+        }
+    }
+    return contradicting * 20u <= total;
+}
+
 /// File URI as written in the glTF, or a `glb://<source>#image/<i>` key for embedded images
 /// (bytes copied once into `scene.embedded_images`). Empty when the image has no usable data.
 std::string extract_texture_path(const fastgltf::Asset& asset,
@@ -613,6 +638,8 @@ Result<SceneAsset> load_gltf_scene(const std::string& path) {
                                               *primitive.materialIndex < scene.materials.size()
                                           ? static_cast<i32>(*primitive.materialIndex)
                                           : -1,
+                    .normals_match_winding = norm_it == primitive.attributes.end() ||
+                                             normals_match_winding(mesh, prim_first_index),
                 });
             }
         }

@@ -47,7 +47,7 @@ cbuffer GbufferDrawConstants {
     float4 emissive_factor; // rgb: emissive color, w: alpha cutoff (0 = opaque)
     uint4 instance_params;  // x: index of this draw's first entry in g_instances
     float4 detail_params;   // xy: detail UV tiling, z: detail strength (0 = off), w: translucency
-    float4 triplanar_params; // x: |N.y| slope threshold, y: triplanar strength (0 = off), z: double sided
+    float4 triplanar_params; // x: |N.y| slope threshold, y: triplanar strength (0 = off), z: double sided, w: ignore winding
 };
 
 struct InstanceData {
@@ -130,7 +130,8 @@ GbufferFragmentOutput shade_gbuffer(GbufferVertexOutput input, bool is_front) {
 
     // The rasterizer treats clockwise as front (RHI default) while glTF fronts are CCW, so the
     // authored front face arrives with is_front == false. Mirrored instances flip the winding.
-    bool front = (input.winding_sign < 0.0f) == is_front;
+    // An unreliable winding (normals contradict it) counts as front: no culling, authored normals.
+    bool front = triplanar_params.w > 0.5f || (input.winding_sign < 0.0f) == is_front;
     if (!front && triplanar_params.z < 0.5f) {
         discard; // single-sided material (glTF doubleSided = false): back faces are culled
     }

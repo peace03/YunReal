@@ -90,6 +90,9 @@ struct PbrMaterialData {
     f32 absorption_distance = 4.0f;
     /// false = back faces culled (glTF doubleSided / .yun.mat double_sided).
     bool double_sided = true;
+    /// false = winding is unreliable (asset::SubMesh::normals_match_winding): draw both faces with
+    /// the authored vertex normals, ignoring double_sided.
+    bool trust_winding = true;
     /// Thin-surface back-lighting share (foliage, cloth); 0 = off.
     f32 translucency = 0.0f;
     /// Detail layer: tiled albedo/normal blended over the base maps by detail_strength.
