@@ -260,6 +260,10 @@ void EngineRuntime::Impl::update_terrain_render() {
             terrain_gpu.data = *built;
         } else {
             log_warn("Terrain not rendered (" + describe(built.error()) + ")"); // once per signature
+            // Free textures created before the failing step; keep the signature so it is not retried.
+            std::string failed = std::move(terrain_gpu.signature);
+            destroy_terrain_gpu();
+            terrain_gpu.signature = std::move(failed);
         }
     }
     if (!terrain_gpu.data || !terrain->visible) {
@@ -286,7 +290,7 @@ void EngineRuntime::Impl::update_terrain_render() {
     d.detail_fade_start_m = terrain->detail_fade_start_m;
     d.detail_fade_end_m = terrain->detail_fade_end_m;
     d.clipmap_cell_m = terrain->clipmap_cell_m;
-    d.clipmap_levels = terrain->clipmap_levels;
+    d.clipmap_levels = std::clamp(terrain->clipmap_levels, 1u, render::terrain::kMaxLevels);
     d.cast_shadows = terrain->cast_shadows;
     pbr_pipeline.set_terrain(d);
 }
