@@ -421,6 +421,47 @@ TEST_CASE("Double-sided back faces flip their normal; single-sided back faces ar
     REQUIRE(device.validation_error_count() == 0);
 }
 
+TEST_CASE("Shade side keeps ambient luminance when authored normals contradict the winding",
+          "[pbr][foliage][vulkan]") {
+    // ECR-11: lathe trunks wound clockwise (normals outward) rendered their far wall, nearly black.
+    auto device_ptr = make_sync_validated_device();
+    auto& device = *device_ptr;
+    yr::render::PbrPipeline pbr;
+    init_quad_pipeline(device, pbr);
+    auto inverted_mesh = make_facing_quad();
+    inverted_mesh.indices = {0, 2, 1, 0, 3, 2};
+    UploadedMesh quad = upload_mesh(device, make_facing_quad());
+    UploadedMesh inverted = upload_mesh(device, inverted_mesh);
+    const auto back_light = sun_only({0.0f, -0.25f, 0.97f}); // camera sees the shade side
+    const yr::Mat4 at = glm::translate(yr::Mat4(1.0f), yr::Vec3(0.0f, 0.7f, 0.0f));
+    constexpr yr::u32 c = kQuadSize / 2u;
+
+    yr::render::PbrMaterialData material{.base_color_factor = {0.6f, 0.6f, 0.6f, 1.0f},
+                                         .metallic_factor = 0.0f};
+    material.double_sided = false;
+    const QuadFrame good = render_quad(device, pbr, quad, at, material, back_light);
+    const yr::f32 floor = 0.9f * luminance(read_rgba16f(good.hdr, kQuadSize, c, c));
+    REQUIRE(floor > 0.0f);
+
+    material.trust_winding = false;
+    // Mirrored (negative determinant) instances must keep the authored normal too.
+    const yr::Mat4 mirrored = at * glm::scale(yr::Mat4(1.0f), yr::Vec3(-1.0f, 1.0f, 1.0f));
+    for (const auto& [model, double_sided] :
+         {std::pair{at, false}, std::pair{at, true}, std::pair{mirrored, false}}) {
+        material.double_sided = double_sided;
+        const QuadFrame f = render_quad(device, pbr, inverted, model, material, back_light);
+        REQUIRE(read_rgba8(f.albedo, kQuadSize, c, c)[3] == 255u);   // not culled
+        CHECK(read_rgba16f(f.normal, kQuadSize, c, c)[2] > 0.9f);   // authored normal kept
+        CHECK(luminance(read_rgba16f(f.hdr, kQuadSize, c, c)) >= floor);
+    }
+
+    quad.destroy(device);
+    inverted.destroy(device);
+    pbr.destroy(device);
+    device.wait_idle();
+    REQUIRE(device.validation_error_count() == 0);
+}
+
 TEST_CASE("Translucent foliage transmits sun light from behind", "[pbr][foliage][vulkan]") {
     auto device_ptr = make_sync_validated_device();
     auto& device = *device_ptr;

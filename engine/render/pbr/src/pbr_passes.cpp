@@ -228,7 +228,7 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
                 draw.material.triplanar_slope_threshold,
                 draw.material.triplanar_strength,
                 draw.material.double_sided ? 1.0f : 0.0f,
-                0.0f,
+                draw.material.trust_winding ? 0.0f : 1.0f,
             },
             .highlight = draw.material.highlight,
         };
