@@ -188,8 +188,8 @@ Result<void> ImGuiRhiRenderer::upload_font_atlas(rhi::IRhiDevice& device) {
         return up;
     }
     if (font_texture_.is_valid()) {
-        device.wait_idle(); // frames in flight may still sample the old atlas
-        device.destroy_texture(font_texture_);
+        // Frames in flight may still sample the old atlas: retire it instead of wait_idle().
+        retired_font_textures_.push_back({.handle = font_texture_, .frames_left = kFontRetireFrames});
     }
     font_texture_ = *tex_res;
     io.Fonts->SetTexID(encode_texture_id(font_texture_));
@@ -214,6 +214,10 @@ void ImGuiRhiRenderer::destroy(rhi::IRhiDevice& device) {
         }
     }
     retired_buffers_.clear();
+    for (const auto& retired : retired_font_textures_) {
+        device.destroy_texture(retired.handle);
+    }
+    retired_font_textures_.clear();
 
     for (auto& slot : slots_) {
         if (slot.uniform_buffer.is_valid()) device.destroy_buffer(slot.uniform_buffer);
@@ -290,6 +294,17 @@ void ImGuiRhiRenderer::collect_retired_buffers(rhi::IRhiDevice& device) {
             ++it;
         }
     }
+}
+
+void ImGuiRhiRenderer::collect_retired_textures(rhi::IRhiDevice& device) {
+    std::erase_if(retired_font_textures_, [&](RetiredTexture& t) {
+        if (t.frames_left > 0u) {
+            --t.frames_left;
+            return false;
+        }
+        device.destroy_texture(t.handle);
+        return true;
+    });
 }
 
 Result<rhi::PipelineHandle> ImGuiRhiRenderer::get_or_create_pipeline(

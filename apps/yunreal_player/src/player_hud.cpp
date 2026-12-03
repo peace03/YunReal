@@ -172,12 +172,19 @@ u32 PlayerHudOverlay::apply_ui_commands(std::span<const script::ScriptUiCommand>
         } else if (cmd.kind == Kind::Remove) {
             std::erase_if(trees_, [&](const UiTree& t) { return t.id == cmd.id; });
         } else if (cmd.kind == Kind::Toast) {
+            if (toasts_.size() >= kMaxToasts) {
+                toasts_.erase(toasts_.begin()); // the oldest makes room
+            }
             toasts_.push_back({.text = cmd.json, .seconds = cmd.seconds});
         } else if (auto tree = parse_ui_tree(cmd.json); !tree) {
             ++rejected;
             yr::log_warn("ctx.ui.draw('" + cmd.id + "') rejected: " + describe(tree.error()));
         } else if (auto it = std::ranges::find(trees_, cmd.id, &UiTree::id); it != trees_.end()) {
             it->root = std::move(*tree);
+        } else if (trees_.size() >= kMaxUiTrees) {
+            ++rejected;
+            yr::log_warn("ctx.ui.draw('" + cmd.id + "') rejected: more than " + std::to_string(kMaxUiTrees) +
+                         " trees (remove unused ones)");
         } else {
             trees_.push_back({.id = cmd.id, .root = std::move(*tree)});
         }

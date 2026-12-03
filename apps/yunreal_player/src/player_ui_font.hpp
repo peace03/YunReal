@@ -11,12 +11,16 @@
 namespace yr::player {
 
 /// Dynamic glyph atlas for the HUD: only code points that were actually drawn (plus Latin-1 and
-/// Hangul jamo) are baked, at the pixel size they are drawn at, so 4K text is crisp without
+/// Hangul jamo, ~250 frequent Hangul syllables) are baked, at the pixel size they are drawn at, so 4K text is crisp without
 /// baking all 11,172 Hangul syllables. Fonts: Malgun Gothic, then color emoji and Segoe UI
 /// Symbol merged in for the symbol blocks, then a painted U+1FAA8 rock (ECR-12) when no font
 /// has it. Missing fonts never fail (the ImGui default font remains).
 class UiFontCache {
 public:
+    /// Pre-registers the common Hangul syllables (kCommonHangul) so ordinary Korean subtitles and
+    /// prompts rarely add a new code point (= an atlas rebuild).
+    UiFontCache();
+
     /// Marks the code points of `utf8` and the pixel size it will be drawn at this frame.
     void request(std::string_view utf8, f32 pixel_size);
 

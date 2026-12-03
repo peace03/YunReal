@@ -100,6 +100,7 @@ Result<ImGuiRenderStats> ImGuiRhiRenderer::render_frame(
     }
 
     collect_retired_buffers(device);
+    collect_retired_textures(device);
 
     auto pipe_res = get_or_create_pipeline(device, target_format);
     if (!pipe_res) {

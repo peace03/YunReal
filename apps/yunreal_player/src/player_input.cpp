@@ -92,6 +92,8 @@ bool sync_host_settings(PlayerHostServices& host, runtime::EngineRuntime& runtim
         audio->set_master_volume(host.settings.master_volume);
     }
     runtime.set_motion_blur_allowed(host.settings.motion_blur);
+    // Replaces the whole list, so an emptied or deleted setting releases every latch.
+    host.input.set_toggle_actions(host.settings.toggle_actions);
     return true;
 }
 

@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <exception>
 
 namespace yr::runtime {
 
@@ -52,12 +53,23 @@ PreloadProgress EngineRuntime::poll_preload() {
     p.current.clear();
     if (!p.in_flight.empty() &&
         p.in_flight.front().wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
-        const std::shared_ptr<PreparedModel> prepared = p.in_flight.front().get();
+        // Jobs finish in launch order, so the front job is keys[done].
+        p.current = p.keys[p.done];
+        std::shared_ptr<PreparedModel> prepared;
+        try {
+            prepared = p.in_flight.front().get();
+        } catch (const std::exception& e) { // a worker exception must not escape the frame loop
+            log_warn("Preload failed for '" + p.current + "': " + e.what() + " (loaded on first use instead)");
+        } catch (...) {
+            log_warn("Preload failed for '" + p.current + "' (loaded on first use instead)");
+        }
         p.in_flight.pop_front();
-        p.current = prepared_model_key(*prepared);
-        if (im.device) {
-            if (auto r = im.upload_prepared_model(*prepared); !r) {
-                log_warn("Preload upload failed for '" + p.current + "': " + r.error().message);
+        if (prepared) {
+            p.current = prepared_model_key(*prepared);
+            if (im.device) {
+                if (auto r = im.upload_prepared_model(*prepared); !r) {
+                    log_warn("Preload upload failed for '" + p.current + "': " + r.error().message);
+                }
             }
         }
         ++p.done;

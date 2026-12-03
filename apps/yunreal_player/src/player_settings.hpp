@@ -29,6 +29,7 @@ struct PlayerSettings {
     f32 subtitle_size = 32.0f; ///< virtual pixels (1080p reference)
     f32 subtitle_background_opacity = 0.5f;
     f32 master_volume = 1.0f;
+    std::vector<std::string> toggle_actions; ///< input.toggle_actions; empty when unset or invalid
 };
 
 /// Defaults when `store` is null.

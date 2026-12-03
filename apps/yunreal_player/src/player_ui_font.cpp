@@ -25,6 +25,17 @@ constexpr u32 kShrinkFrames = 300u;
 constexpr std::size_t kLargeGlyphSet = 3000u;
 constexpr f32 kLargeGlyphSetMaxPx = 48.0f;
 
+/// Frequent Hangul syllables (everyday words, UI/game vocabulary, verb endings) baked up front.
+/// ponytail: hand-picked list; swap for a corpus-ranked KS X 1001 subset if rebuilds still show.
+constexpr std::string_view kCommonHangul =
+    "이다의는에을를가한하고서지로기도수있사대자인전정나어없것거그아우리시해제부보주게"
+    "면만상들소장일오비원생무내되여요물동성러적때방라연회경문화말모중더신국민실관안녕"
+    "세감합니네예괜찮잠깐려디야빨조심위험와줘살뭐왜떻누구언저금늘좋싫알았르겠래맞틀렸"
+    "진짜같혼친엄마빠형선님왕공법검패활몬스터던숲산강바땅불람번개얼음작종료계속설옵션"
+    "량막키드확취돌택열닫용버획득완퀘트임목표치레벨체력격점간남은초분발견착출프달앉숨"
+    "매판골코템갑옷반걸포쇠침북왼쪽른앞뒤했습까입였데으처럼테께과랑든너녀당두엇새운된"
+    "큰많높낮느린약쁜";
+
 constexpr char32_t kRockCodepoint = 0x1FAA8; // Emoji 13: absent from Windows 10 system fonts
 constexpr f32 kRockFraction = 22.0f / 24.0f;  // painted rock size relative to the font size
 
@@ -109,6 +120,11 @@ void add_rock_fallback(ImFontAtlas& atlas, int rect_id, int rock_px) {
 }
 
 } // namespace
+
+UiFontCache::UiFontCache() {
+    request(kCommonHangul, 0.0f);
+    frame_max_px_ = 0.0f;
+}
 
 f32 UiFontCache::bucket_for(f32 pixel_size) noexcept {
     for (const f32 b : kBuckets) {

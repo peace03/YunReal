@@ -24,6 +24,10 @@ struct ImGuiContext;
 namespace yr::player {
 
 /// User settings the HUD applies (ui.scale, subtitle.*).
+/// Bounds on what scripts can pile up: extra toasts drop the oldest, extra tree ids are rejected.
+inline constexpr usize kMaxToasts = 32u;
+inline constexpr usize kMaxUiTrees = 64u;
+
 struct HudOptions {
     f32 ui_scale = 1.0f;
     bool subtitles = true;
