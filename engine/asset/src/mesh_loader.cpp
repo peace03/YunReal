@@ -290,13 +290,14 @@ MeshAsset create_procedural_uv_sphere(f32 radius, u32 rings, u32 sectors) {
             const u32 cur = r * (sectors + 1) + s;
             const u32 next = (r + 1) * (sectors + 1) + s;
 
+            // Counter-clockwise seen from outside (glTF front-face convention).
             mesh.indices.push_back(cur);
-            mesh.indices.push_back(next);
             mesh.indices.push_back(next + 1);
+            mesh.indices.push_back(next);
 
             mesh.indices.push_back(cur);
-            mesh.indices.push_back(next + 1);
             mesh.indices.push_back(cur + 1);
+            mesh.indices.push_back(next + 1);
         }
     }
 
