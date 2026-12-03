@@ -39,6 +39,8 @@ struct SceneComponents {
     std::optional<ParticleEmitter> particle_emitter;
     std::optional<CharacterController> character_controller;
     std::optional<Terrain> terrain;
+    std::optional<FoliageField> foliage_field;
+    std::optional<WindSettings> wind_settings;
 };
 
 struct SceneEntityDesc {
@@ -103,7 +105,9 @@ struct glz::meta<yr::ecs::SceneComponents> {
         "AnimationPlayer", &T::animation_player,
         "ParticleEmitter", &T::particle_emitter,
         "CharacterController", &T::character_controller,
-        "Terrain", &T::terrain);
+        "Terrain", &T::terrain,
+        "FoliageField", &T::foliage_field,
+        "WindSettings", &T::wind_settings);
 };
 
 template <>

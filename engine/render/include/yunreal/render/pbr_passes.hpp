@@ -17,6 +17,13 @@
 
 namespace yr::render {
 
+// GPU-driven foliage (ECR-G03/G04), defined in yunreal/render/foliage.hpp.
+struct PbrFoliageData;
+struct PbrFoliageMesh;
+struct PbrFoliageImpostor;
+struct FoliageBounds;
+struct FoliageStats;
+
 struct PbrCameraData {
     std::array<f32, 16> view_proj{
         1.0f, 0.0f, 0.0f, 0.0f,
@@ -331,6 +338,18 @@ public:
     /// Deduplicated SVT page ids (terrain_vt::pack_page_id) of every feedback readback that has
     /// completed since the last call. Never waits: empty while the GPU still owns the slots.
     [[nodiscard]] std::vector<u32> take_terrain_vt_feedback(rhi::IRhiDevice& device);
+    /// Foliage culled and drawn by render_gbuffer (2-phase Hi-Z, passes "foliage_gbuffer" /
+    /// "foliage_gbuffer_late") and render_shadow_cascades ("foliage_shadow_<c>") until replaced;
+    /// std::nullopt removes it. Buffers and textures stay owned by the caller.
+    void set_foliage(std::optional<PbrFoliageData> foliage);
+    /// Counters of the newest foliage frame whose readback completed (never waits; valid = false
+    /// until one did).
+    [[nodiscard]] FoliageStats last_foliage_stats(rhi::IRhiDevice& device);
+    /// Bakes the 8 x 8 hemi-octahedral impostor atlases of `mesh` in one 64-instance draw, dilates
+    /// the background and builds coverage-preserving mips (submits and waits; load time only).
+    [[nodiscard]] Result<PbrFoliageImpostor> bake_foliage_impostor(rhi::IRhiDevice& device,
+                                                                  const PbrFoliageMesh& mesh,
+                                                                  const FoliageBounds& bounds);
     [[nodiscard]] Result<void> register_with_rdg(RenderGraph& graph,
                                                  const PbrCameraData& camera,
                                                  const PbrLightData& lights,

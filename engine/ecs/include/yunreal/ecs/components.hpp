@@ -162,6 +162,55 @@ struct Terrain {
     u32 layer = 1u; // query layer bit mask (like Collider.layer)
 };
 
+/// One scattered foliage species (ECR-G03): LOD0 `mesh`, optional `lod1_mesh` (empty = LOD0 mesh
+/// again) and an 8x8 octahedral impostor baked at load past `impostor_distance_m` (0 = none).
+/// Density, scale, height, slope (`min_normal_y`) and splat rules drive the deterministic scatter.
+struct FoliageSpecies {
+    std::string mesh;
+    std::string lod1_mesh;
+    std::string material; // optional .yun.mat.json override of the mesh materials
+    f32 lod1_distance_m = 30.0f;
+    f32 impostor_distance_m = 80.0f;
+    f32 cull_distance_m = 400.0f;
+    f32 fade_width_m = 4.0f;
+    f32 density_per_m2 = 0.1f;
+    f32 min_scale = 0.8f;
+    f32 max_scale = 1.2f;
+    f32 min_height_m = -10000.0f;
+    f32 max_height_m = 10000.0f;
+    f32 min_normal_y = 0.8f;
+    i32 splat_layer = -1; // terrain layer (0-7) whose splat weight gates placement; -1 = any
+    f32 min_splat_weight = 0.5f;
+    bool cast_shadows = true;
+    f32 trunk_sway = 1.0f;     // ECR-G04 wind response weights
+    f32 branch_flutter = 1.0f;
+    f32 leaf_jitter = 1.0f;
+};
+
+/// GPU-driven foliage scattered over the Terrain of the same entity (ECR-G03). `area_min/max`
+/// limit the scatter to a terrain-local XZ rectangle (both zero = whole terrain).
+struct FoliageField {
+    std::vector<FoliageSpecies> species; // at most 16
+    u32 seed = 1;
+    u32 max_instances = 500000;
+    std::array<f32, 2> area_min{0.0f, 0.0f};
+    std::array<f32, 2> area_max{0.0f, 0.0f};
+    bool visible = true;
+};
+
+/// Global wind field (ECR-G04, first one in the world): drives foliage trunk sway, branch flutter
+/// and leaf jitter; characters (CharacterController feet) push foliage within interaction_radius_m.
+struct WindSettings {
+    std::array<f32, 2> direction{1.0f, 0.0f}; // world XZ
+    f32 strength = 1.0f;
+    f32 gust_strength = 0.5f;
+    f32 turbulence_scale_m = 24.0f;
+    f32 scroll_speed = 4.0f; // m/s the gust noise travels along direction
+    f32 interaction_radius_m = 0.8f;
+    f32 interaction_strength = 1.0f;
+    bool enabled = true;
+};
+
 // ---- Transient runtime components (never serialized into scenes) ----------------------
 
 /// Movement request for the next physics step; consumed (removed) by physics sync_to_ecs.

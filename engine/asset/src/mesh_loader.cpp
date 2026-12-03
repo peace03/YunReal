@@ -151,15 +151,19 @@ Result<void> optimize_and_build_meshlets(MeshAsset& mesh) {
 
     const size_t index_count = mesh.indices.size();
 
-    // 1. Generate vertex remap table
+    const bool has_colors = mesh.colors.size() == vertex_count;
+    if (!has_colors) {
+        mesh.colors.clear();
+    }
+
+    // 1. Generate vertex remap table (vertex colors take part in the dedup key)
     std::vector<unsigned int> remap(vertex_count);
-    const size_t total_vertices = meshopt_generateVertexRemap(
-        remap.data(),
-        mesh.indices.data(),
-        index_count,
-        mesh.vertices.data(),
-        vertex_count,
-        sizeof(Vertex));
+    const std::array<meshopt_Stream, 2> streams = {{
+        {mesh.vertices.data(), sizeof(Vertex), sizeof(Vertex)},
+        {mesh.colors.data(), sizeof(u32), sizeof(u32)},
+    }};
+    const size_t total_vertices = meshopt_generateVertexRemapMulti(
+        remap.data(), mesh.indices.data(), index_count, vertex_count, streams.data(), has_colors ? 2u : 1u);
 
     // 2. Remap vertex and index buffers
     std::vector<Vertex> remapped_vertices(total_vertices);
@@ -177,6 +181,10 @@ Result<void> optimize_and_build_meshlets(MeshAsset& mesh) {
         mesh.indices.data(),
         index_count,
         remap.data());
+    std::vector<u32> remapped_colors(has_colors ? total_vertices : 0u);
+    if (has_colors) {
+        meshopt_remapVertexBuffer(remapped_colors.data(), mesh.colors.data(), vertex_count, sizeof(u32), remap.data());
+    }
 
     // 3-4. Optimize vertex cache and overdraw. Triangles are only reordered inside each
     //      submesh so per-primitive index ranges (materials) stay valid.
@@ -196,16 +204,20 @@ Result<void> optimize_and_build_meshlets(MeshAsset& mesh) {
                                  1.05f);
     }
 
-    // 5. Optimize vertex fetch
-    std::vector<Vertex> fetched_vertices(total_vertices);
-    const size_t unique_vertices = meshopt_optimizeVertexFetch(
-        fetched_vertices.data(),
-        remapped_indices.data(),
-        index_count,
-        remapped_vertices.data(),
-        total_vertices,
-        sizeof(Vertex));
-    fetched_vertices.resize(unique_vertices);
+    // 5. Optimize vertex fetch (one fetch remap reorders vertices and colors alike)
+    std::vector<unsigned int> fetch_remap(total_vertices);
+    const size_t unique_vertices = meshopt_optimizeVertexFetchRemap(
+        fetch_remap.data(), remapped_indices.data(), index_count, total_vertices);
+    meshopt_remapIndexBuffer(remapped_indices.data(), remapped_indices.data(), index_count, fetch_remap.data());
+    std::vector<Vertex> fetched_vertices(unique_vertices);
+    meshopt_remapVertexBuffer(fetched_vertices.data(), remapped_vertices.data(), total_vertices, sizeof(Vertex),
+                              fetch_remap.data());
+    if (has_colors) {
+        std::vector<u32> fetched_colors(unique_vertices);
+        meshopt_remapVertexBuffer(fetched_colors.data(), remapped_colors.data(), total_vertices, sizeof(u32),
+                                  fetch_remap.data());
+        mesh.colors = std::move(fetched_colors);
+    }
 
     mesh.vertices = std::move(fetched_vertices);
     mesh.indices = std::move(remapped_indices);
@@ -596,6 +608,40 @@ Result<SceneAsset> load_gltf_scene(const std::string& path) {
                     [&](const glm::vec2& uv, size_t idx) {
                         mesh.vertices[vert_start + idx].uv0 = {uv.x, uv.y};
                     });
+            }
+
+            // COLOR_0 (vec3/vec4, float or normalized integers) packed to RGBA8
+            const auto col_it = primitive.findAttribute("COLOR_0");
+            if (col_it != primitive.attributes.end()) {
+                if (col_it->accessorIndex >= gltf_asset.accessors.size()) {
+                    return make_error(ErrorCode::ParseError,
+                                      "glTF COLOR_0 accessor index out of bounds in: " + path);
+                }
+                const auto& col_acc = gltf_asset.accessors[col_it->accessorIndex];
+                const bool rgba = col_acc.type == fastgltf::AccessorType::Vec4;
+                if ((!rgba && col_acc.type != fastgltf::AccessorType::Vec3) || col_acc.count != pos_acc.count) {
+                    return make_error(ErrorCode::ParseError, "glTF COLOR_0 accessor mismatch in: " + path);
+                }
+                mesh.colors.resize(vert_start, 0xFFFFFFFFu); // earlier primitives without colors: white
+                mesh.colors.resize(mesh.vertices.size(), 0xFFFFFFFFu);
+                const auto pack = [](glm::vec4 c) {
+                    u32 out = 0;
+                    for (int k = 0; k < 4; ++k) {
+                        out |= static_cast<u32>(std::lround(std::clamp(c[k], 0.0f, 1.0f) * 255.0f)) << (8 * k);
+                    }
+                    return out;
+                };
+                if (rgba) {
+                    fastgltf::iterateAccessorWithIndex<glm::vec4>(gltf_asset, col_acc, [&](const glm::vec4& c, size_t idx) {
+                        mesh.colors[vert_start + idx] = pack(c);
+                    });
+                } else {
+                    fastgltf::iterateAccessorWithIndex<glm::vec3>(gltf_asset, col_acc, [&](const glm::vec3& c, size_t idx) {
+                        mesh.colors[vert_start + idx] = pack(glm::vec4(c, 1.0f));
+                    });
+                }
+            } else if (!mesh.colors.empty()) {
+                mesh.colors.resize(mesh.vertices.size(), 0xFFFFFFFFu);
             }
 
             // Indices

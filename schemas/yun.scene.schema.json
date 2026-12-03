@@ -176,6 +176,60 @@
             "layer": { "type": "integer", "minimum": 0, "maximum": 4294967295, "default": 1 }
           }
         },
+        "FoliageField": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "species": {
+              "type": "array",
+              "maxItems": 16,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "mesh": { "type": "string" },
+                  "lod1_mesh": { "type": "string", "default": "" },
+                  "material": { "type": "string", "default": "" },
+                  "lod1_distance_m": { "type": "number", "minimum": 0.0, "default": 30.0 },
+                  "impostor_distance_m": { "type": "number", "minimum": 0.0, "default": 80.0 },
+                  "cull_distance_m": { "type": "number", "exclusiveMinimum": 0.0, "default": 400.0 },
+                  "fade_width_m": { "type": "number", "minimum": 0.0, "default": 4.0 },
+                  "density_per_m2": { "type": "number", "minimum": 0.0, "default": 0.1 },
+                  "min_scale": { "type": "number", "exclusiveMinimum": 0.0, "default": 0.8 },
+                  "max_scale": { "type": "number", "exclusiveMinimum": 0.0, "default": 1.2 },
+                  "min_height_m": { "type": "number", "default": -10000.0 },
+                  "max_height_m": { "type": "number", "default": 10000.0 },
+                  "min_normal_y": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.8 },
+                  "splat_layer": { "type": "integer", "minimum": -1, "maximum": 7, "default": -1 },
+                  "min_splat_weight": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.5 },
+                  "cast_shadows": { "type": "boolean", "default": true },
+                  "trunk_sway": { "type": "number", "minimum": 0.0, "default": 1.0 },
+                  "branch_flutter": { "type": "number", "minimum": 0.0, "default": 1.0 },
+                  "leaf_jitter": { "type": "number", "minimum": 0.0, "default": 1.0 }
+                }
+              }
+            },
+            "seed": { "type": "integer", "minimum": 0, "maximum": 4294967295, "default": 1 },
+            "max_instances": { "type": "integer", "minimum": 0, "maximum": 4294967295, "default": 500000 },
+            "area_min": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+            "area_max": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+            "visible": { "type": "boolean", "default": true }
+          }
+        },
+        "WindSettings": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "direction": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+            "strength": { "type": "number", "minimum": 0.0, "default": 1.0 },
+            "gust_strength": { "type": "number", "minimum": 0.0, "default": 0.5 },
+            "turbulence_scale_m": { "type": "number", "exclusiveMinimum": 0.0, "default": 24.0 },
+            "scroll_speed": { "type": "number", "default": 4.0 },
+            "interaction_radius_m": { "type": "number", "minimum": 0.0, "default": 0.8 },
+            "interaction_strength": { "type": "number", "minimum": 0.0, "default": 1.0 },
+            "enabled": { "type": "boolean", "default": true }
+          }
+        },
         "Script": {
           "type": "object",
           "required": ["module"],

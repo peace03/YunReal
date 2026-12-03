@@ -63,6 +63,12 @@ void apply_components(flecs::entity e, const SceneComponents& sc) {
     if (sc.terrain.has_value()) {
         e.set<Terrain>(*sc.terrain);
     }
+    if (sc.foliage_field.has_value()) {
+        e.set<FoliageField>(*sc.foliage_field);
+    }
+    if (sc.wind_settings.has_value()) {
+        e.set<WindSettings>(*sc.wind_settings);
+    }
 }
 
 SceneComponents extract_entity_components(flecs::entity e,
@@ -135,6 +141,14 @@ SceneComponents extract_entity_components(flecs::entity e,
     }
     if (has_comp.template operator()<Terrain>()) {
         sc.terrain = e.get<Terrain>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<FoliageField>()) {
+        sc.foliage_field = e.get<FoliageField>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<WindSettings>()) {
+        sc.wind_settings = e.get<WindSettings>();
         out_has_comps = true;
     }
     return sc;
@@ -747,6 +761,8 @@ Result<std::string> inspect_world_json(const World& world, std::string_view quer
         bool has_particle_emitter = e.has<ParticleEmitter>();
         bool has_character_controller = e.has<CharacterController>();
         bool has_terrain = e.has<Terrain>();
+        bool has_foliage = e.has<FoliageField>();
+        bool has_wind = e.has<WindSettings>();
         bool has_name = e.has<Name>();
 
         if (!lower_filter.empty()) {
@@ -809,6 +825,12 @@ Result<std::string> inspect_world_json(const World& world, std::string_view quer
                 matches = true;
             }
             if (!matches && has_terrain && std::string_view("terrain").find(lower_filter) != std::string_view::npos) {
+                matches = true;
+            }
+            if (!matches && has_foliage && std::string_view("foliagefield").find(lower_filter) != std::string_view::npos) {
+                matches = true;
+            }
+            if (!matches && has_wind && std::string_view("windsettings").find(lower_filter) != std::string_view::npos) {
                 matches = true;
             }
 

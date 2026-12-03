@@ -153,6 +153,41 @@ JSValue js_yr_set_light(JSContext* ctx, JSValueConst, int argc, JSValueConst* ar
     return JS_UNDEFINED;
 }
 
+/// WindSettings of this entity: direction [x, z] (normalized), strength and gust (>= 0).
+JSValue js_yr_set_wind(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+    flecs::entity e;
+    if (JSValue r = resolve_own_entity(ctx, argc, argv, e); JS_IsException(r)) return r;
+    if (!e.has<ecs::WindSettings>()) {
+        return JS_UNDEFINED;
+    }
+    const JSValueConst opts = argc > 1 ? argv[1] : JS_UNDEFINED;
+    ecs::WindSettings w = e.get<ecs::WindSettings>();
+    bool ok = read_number(ctx, opts, "strength", w.strength) && read_number(ctx, opts, "gust", w.gust_strength) &&
+              w.strength >= 0.0f && w.gust_strength >= 0.0f;
+    if (ok && JS_IsObject(opts)) {
+        ScopedJsValue dir(ctx, JS_GetPropertyStr(ctx, opts, "direction"));
+        if (!JS_IsUndefined(dir.get())) {
+            std::array<f32, 2> d{};
+            ok = JS_IsArray(dir.get());
+            for (uint32_t i = 0; ok && i < 2; ++i) {
+                ScopedJsValue c(ctx, JS_GetPropertyUint32(ctx, dir.get(), i));
+                double v = 0.0;
+                ok = JS_ToFloat64(ctx, &v, c.get()) == 0 && to_finite_f32(v, d[i]);
+            }
+            const f32 len = std::sqrt(d[0] * d[0] + d[1] * d[1]);
+            ok = ok && std::isfinite(len) && len > 1e-6f;
+            if (ok) {
+                w.direction = {d[0] / len, d[1] / len};
+            }
+        }
+    }
+    if (!ok) {
+        return JS_ThrowRangeError(ctx, "setWind needs a finite non-zero [x, z] direction, strength >= 0 and gust >= 0");
+    }
+    e.set<ecs::WindSettings>(w);
+    return JS_UNDEFINED;
+}
+
 JSValue js_yr_set_particle_enabled(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     flecs::entity e;
     if (JSValue r = resolve_own_entity(ctx, argc, argv, e); JS_IsException(r)) return r;
@@ -251,6 +286,7 @@ constexpr const char* kComponentsJs = R"js(
         c.setCameraFov = function(f) { __yr_set_camera_fov(entityId, Number(f)); };
         c.setLight = function(o) { __yr_set_light(entityId, o); };
         c.setParticleEnabled = function(v) { __yr_set_particle_enabled(entityId, !!v); };
+        c.setWind = function(o) { __yr_set_wind(entityId, o); };
         c.playSound = function(clip, o) { __yr_play_sound(entityId, String(clip), o); };
         c.setAudioPlaying = function(v) { __yr_set_audio_playing(entityId, !!v); };
         c.setMouseLocked = function(v) { __yr_set_mouse_locked(!!v); };
@@ -276,6 +312,7 @@ Result<void> install_component_bindings(JSContext* ctx) {
         {"__yr_set_camera_fov", js_yr_set_camera_fov, 2},
         {"__yr_set_light", js_yr_set_light, 2},
         {"__yr_set_particle_enabled", js_yr_set_particle_enabled, 2},
+        {"__yr_set_wind", js_yr_set_wind, 2},
         {"__yr_play_sound", js_yr_play_sound, 3},
         {"__yr_set_audio_playing", js_yr_set_audio_playing, 2},
         {"__yr_set_mouse_locked", js_yr_set_mouse_locked, 1},

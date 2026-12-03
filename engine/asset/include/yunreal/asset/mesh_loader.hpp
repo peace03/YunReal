@@ -41,6 +41,9 @@ struct MeshAsset {
     std::vector<MeshletDesc> meshlets;
     /// Per-primitive ranges (glTF). Empty for procedural meshes = one range, default material.
     std::vector<SubMesh> submeshes;
+    /// glTF COLOR_0 as packed RGBA8 (R lowest byte), parallel to `vertices`; empty when no
+    /// primitive has vertex colors (primitives without COLOR_0 then read opaque white).
+    std::vector<u32> colors;
 };
 
 struct MaterialAsset {

@@ -111,6 +111,8 @@ export interface ScriptContext<TProps = Record<string, unknown>> {
     setLight(opts: { color?: Vec3; intensity?: number; radius?: number }): void;
     /** Enables/disables this entity's ParticleEmitter. */
     setParticleEnabled(enabled: boolean): void;
+    /** Updates this entity's WindSettings: direction [x, z] (normalized), strength, gust (>= 0). */
+    setWind(opts: { direction?: [number, number]; strength?: number; gust?: number }): void;
     /** Plays a one-shot clip at this entity. */
     playSound(clip: string, opts?: { volume?: number; pitch?: number }): void;
     /** Starts/stops this entity's AudioSource voice. */
