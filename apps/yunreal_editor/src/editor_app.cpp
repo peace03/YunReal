@@ -131,6 +131,8 @@ Result<void> EditorApp::initialize(const EditorConfig& config) {
         }
         // Color emoji (COLRv0) merged on top; silently skipped when the font file is absent.
         merge_emoji_font(io, "C:/Windows/Fonts/seguiemj.ttf");
+        // Symbols the emoji font lacks (e.g. U+2605); earlier merges keep priority.
+        merge_emoji_font(io, "C:/Windows/Fonts/seguisym.ttf");
     }
 
     if (!config.headless && config.window && config.window->native_handle()) {
