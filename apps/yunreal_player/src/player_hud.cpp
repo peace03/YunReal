@@ -58,8 +58,13 @@ void add_rock_fallback(ImFontAtlas& atlas, int rect_id) {
     static const ImVec2 kFacet[] = {{0.14f, 0.46f}, {0.32f, 0.22f}, {0.57f, 0.14f},
                                     {0.52f, 0.46f}, {0.34f, 0.56f}};
     constexpr int kSamples = 4; // per axis, for anti-aliased edges
-    for (int py = 0; py < kRockPixels; ++py) {
-        for (int px = 0; px < kRockPixels; ++px) {
+    // Never write past the packed rect or the atlas buffer, whatever the packer returned.
+    const int draw_w = std::min({kRockPixels, static_cast<int>(rect->Width),
+                                 width - static_cast<int>(rect->X)});
+    const int draw_h = std::min({kRockPixels, static_cast<int>(rect->Height),
+                                 height - static_cast<int>(rect->Y)});
+    for (int py = 0; py < draw_h; ++py) {
+        for (int px = 0; px < draw_w; ++px) {
             int covered = 0;
             for (int s = 0; s < kSamples * kSamples; ++s) {
                 const f32 u = (static_cast<f32>(px * kSamples + s % kSamples) + 0.5f) /
