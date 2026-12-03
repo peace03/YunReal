@@ -9,7 +9,6 @@
 struct ShadowInput {
     float3 position : POSITION;
     float3 normal : NORMAL;
-    float4 tangent : TANGENT;
     float2 uv0 : TEXCOORD0;
     float4 color : COLOR0;
 };

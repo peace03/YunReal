@@ -206,8 +206,9 @@ struct FoliagePassState {
     return {.set = 0, .binding = b, .is_texture = tex, .kind = kind};
 }
 
-[[nodiscard]] inline std::vector<rhi::VertexAttribute> foliage_vertex_attributes() {
-    return {
+/// Locations follow the order: shaders without normal mapping (shadow, bake) skip TANGENT.
+[[nodiscard]] inline std::vector<rhi::VertexAttribute> foliage_vertex_attributes(bool tangent = true) {
+    std::vector<rhi::VertexAttribute> a = {
         {.semantic_name = "POSITION", .format = rhi::Format::RGB32_FLOAT,
          .offset_bytes = static_cast<u32>(offsetof(FoliageVertex, position))},
         {.semantic_name = "NORMAL", .format = rhi::Format::RGB32_FLOAT,
@@ -219,6 +220,8 @@ struct FoliagePassState {
         {.semantic_name = "COLOR", .format = rhi::Format::RGBA8_UNORM,
          .offset_bytes = static_cast<u32>(offsetof(FoliageVertex, color))},
     };
+    if (!tangent) a.erase(a.begin() + 2);
+    return a;
 }
 
 [[nodiscard]] inline std::vector<rhi::Format> foliage_gbuffer_formats(bool emissive) {

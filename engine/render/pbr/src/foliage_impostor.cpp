@@ -91,7 +91,7 @@ Result<void> FoliagePassState::init_impostor(rhi::IRhiDevice& device, asset::ISh
         (emissive ? impostor_pso : impostor_legacy_pso) = *p;
     }
     auto bake = device.create_graphics_pipeline(
-        {.vertex_shader = sh[3], .fragment_shader = sh[4], .vertex_attributes = foliage_vertex_attributes(),
+        {.vertex_shader = sh[3], .fragment_shader = sh[4], .vertex_attributes = foliage_vertex_attributes(false),
          .bindings = {foliage_bind(0, BK::ConstantBuffer), foliage_bind(4, BK::TextureSrv), foliage_bind(7, BK::Sampler)},
          .vertex_stride_bytes = sizeof(FoliageVertex),
          .color_formats = {rhi::Format::RGBA8_UNORM, rhi::Format::RGBA8_UNORM}, .depth_format = rhi::Format::D32_FLOAT,

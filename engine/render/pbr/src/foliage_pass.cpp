@@ -118,7 +118,7 @@ Result<void> FoliagePassState::ensure_initialized(rhi::IRhiDevice& device, bool 
         return fail(r.error());
     }
     auto sp = device.create_graphics_pipeline({.vertex_shader = sh[3], .fragment_shader = sh[4],
-                                               .vertex_attributes = foliage_vertex_attributes(),
+                                               .vertex_attributes = foliage_vertex_attributes(false),
                                                .bindings = {foliage_bind(0, BK::ConstantBuffer), foliage_bind(1, BK::ConstantBuffer),
                                                             foliage_bind(2, BK::StorageBufferSrv), foliage_bind(3, BK::StorageBufferSrv),
                                                             foliage_bind(4, BK::TextureSrv), foliage_bind(7, BK::Sampler)},
