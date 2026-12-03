@@ -210,7 +210,8 @@ TEST_CASE("FFT spectrum -> FFT -> resolve chain matches the directly summed wave
         using K = rhi::BindingKind;
         const auto spectrum = g.kernel("water_fft_spectrum.slang", {K::TextureSrv, K::TextureUav, K::TextureUav});
         const auto butterfly = g.kernel("water_fft_butterfly.slang", {K::TextureUav, K::TextureUav});
-        const auto resolve = g.kernel("water_fft_resolve.slang", {K::TextureUav, K::TextureUav, K::TextureUav, K::TextureUav});
+        const auto resolve = g.kernel("water_fft_resolve.slang",
+                                      {K::TextureUav, K::TextureUav, K::TextureUav, K::TextureUav, K::TextureUav});
         const render::PbrWaterData w{.wave_height_m = 1.5f, .wave_length_m = 12.0f, .wind_dir_deg = 30.0f};
         const auto h0_all = render::water::build_fft_h0(w);
         const std::vector<f32> h0(h0_all.begin(), h0_all.begin() + static_cast<std::ptrdiff_t>(kN) * kN * 4);
@@ -221,6 +222,7 @@ TEST_CASE("FFT spectrum -> FFT -> resolve chain matches the directly summed wave
         const auto s1 = g.array(rhi::Format::RGBA32_FLOAT, true);
         const auto disp = g.array(rhi::Format::RGBA16_FLOAT, true);
         const auto slope = g.array(rhi::Format::RGBA16_FLOAT, true);
+        const auto slope_div = g.array(rhi::Format::RGBA16_FLOAT, true);
         constexpr u32 all = std::numeric_limits<u32>::max();
         auto cmd = dev->create_command_list();
         REQUIRE(cmd.has_value());
@@ -240,20 +242,24 @@ TEST_CASE("FFT spectrum -> FFT -> resolve chain matches the directly summed wave
         c.set_storage_texture(0, 2, s1, 0, all);
         c.set_storage_texture(0, 3, disp, 0, all);
         c.set_storage_texture(0, 4, slope, 0, all);
+        c.set_storage_texture(0, 5, slope_div, 0, all);
         c.dispatch(kN / 16u, kN / 16u, kLayers, "test_fft_resolve");
         c.end();
         REQUIRE(dev->submit(c).has_value());
         dev->wait_idle();
         auto rb = dev->readback_texture(disp);
         REQUIRE(rb.has_value());
+        auto rb_lap = dev->readback_texture(slope_div);
+        REQUIRE(rb_lap.has_value());
 
         // Direct sum of cascade 0: h(x) = sum_k [h0 e^{i w t} + conj(h0(-k)) e^{-i w t}] e^{i k.x}.
         const f64 step = kTwoPi / render::water::kRepeatSeconds;
-        f32 max_err_h = 0.0f, max_err_dx = 0.0f, max_h = 0.0f;
+        f32 max_err_h = 0.0f, max_err_dx = 0.0f, max_h = 0.0f, max_err_lap = 0.0f, max_lap = 0.0f;
+        const f64 texel = lengths[0] / static_cast<f64>(kN);
         for (u32 s = 0; s < 12u; ++s) {
             const u32 px = (s * 97u + 13u) % kN;
             const u32 py = (s * 53u + 101u) % kN;
-            cd h_sum{}, dx_sum{};
+            cd h_sum{}, dx_sum{}, lap_sum{};
             for (u32 b = 0; b < kN; ++b) {
                 for (u32 a = 0; a < kN; ++a) {
                     const f32* t0 = &h0[(static_cast<usize>(b) * kN + a) * 4u];
@@ -268,6 +274,8 @@ TEST_CASE("FFT spectrum -> FFT -> resolve chain matches the directly summed wave
                     const cd wave = std::polar(1.0, kTwoPi * (n * px + m * py) / kN);
                     h_sum += h * wave;
                     dx_sum += cd(0.0, kl > 0.0 ? kx / kl : 0.0) * h * wave;
+                    // slope_div: central differences of the exact slopes, i.e. -k sin(k texel) / texel per axis.
+                    lap_sum += -(kx * std::sin(kx * texel) + kz * std::sin(kz * texel)) / texel * h * wave;
                 }
             }
             const auto half = [&](u32 ch) {
@@ -276,11 +284,17 @@ TEST_CASE("FFT spectrum -> FFT -> resolve chain matches the directly summed wave
             max_err_h = std::max(max_err_h, std::abs(half(1) - static_cast<f32>(h_sum.real())));
             max_err_dx = std::max(max_err_dx, std::abs(half(0) - static_cast<f32>(dx_sum.real())));
             max_h = std::max(max_h, static_cast<f32>(std::abs(h_sum.real())));
+            const f32 lap_gpu = pbr_test::read_rgba16f(*rb_lap, kN, px, py)[0];
+            max_err_lap = std::max(max_err_lap, std::abs(lap_gpu - static_cast<f32>(lap_sum.real())));
+            max_lap = std::max(max_lap, static_cast<f32>(std::abs(lap_sum.real())));
         }
-        INFO("max |h| " << max_h << " err h " << max_err_h << " err Dx " << max_err_dx);
+        INFO("max |h| " << max_h << " err h " << max_err_h << " err Dx " << max_err_dx << " max |lap| " << max_lap
+                        << " err lap " << max_err_lap);
         CHECK(max_h > 0.05f);
         CHECK(max_err_h < 3e-3f);
         CHECK(max_err_dx < 3e-3f);
+        CHECK(max_lap > 0.05f);
+        CHECK(max_err_lap < 3e-3f + 0.01f * max_lap);
     }
     REQUIRE(dev->validation_error_count() == 0u);
 }

@@ -1,9 +1,12 @@
 // ECR-G06 acceptance: shoreline wetness darkens and smooths the terrain G-Buffer inside the wet band,
 // the run-up line follows the shore swell, distant (coarse clipmap) shores get wet too, and without
-// water (or with wetness off) the terrain G-Buffer is bit-identical.
+// water (or with wetness off) the terrain G-Buffer is bit-identical. Meshes on the shore get the
+// same wet band in gbuffer.slang.
 #include "test_pbr_water_rig.hpp"
 
 #include <catch2/generators/catch_generators.hpp>
+
+#include <glm/gtc/matrix_transform.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -148,5 +151,70 @@ TEST_CASE("Distant shores in coarse terrain clipmap levels get wet too", "[pbr][
     }
     INFO("far wet pixels " << far_wet);
     CHECK(far_wet > 20u);
+    REQUIRE(rig.device->validation_error_count() == 0u);
+}
+
+TEST_CASE("Shore meshes get wet in the band only; no water is bit-identical", "[pbr][water][wetness][vulkan]") {
+    const bool rz = GENERATE(false, true);
+    water_test::Rig rig;
+    if (!rig.init(rz)) return;
+    // 20 m ramp (a flattened cube tilted about Z): top surface y = 0.102 - 0.2 x crosses the sea at x ~ 0.5.
+    const f32 slope = 0.2f;
+    auto mesh = pbr_test::upload_mesh(*rig.device, asset::create_procedural_cube(1.0f));
+    const Mat4 model = glm::rotate(Mat4(1.0f), -std::atan(slope), Vec3(0.0f, 0.0f, 1.0f)) *
+                       glm::scale(Mat4(1.0f), Vec3(20.0f, 0.2f, 20.0f));
+    const std::vector<render::PbrDrawItem> draws{{.model_matrix = pbr_test::to_array(model),
+                                                  .prev_model_matrix = pbr_test::to_array(model),
+                                                  .vertex_buffer = mesh.vb,
+                                                  .index_buffer = mesh.ib,
+                                                  .index_count = mesh.index_count,
+                                                  .material = {.base_color_factor = {0.8f, 0.7f, 0.5f, 1.0f},
+                                                               .metallic_factor = 0.0f,
+                                                               .roughness_factor = 0.9f}}};
+    const f32 top_c = 0.1f / std::cos(std::atan(slope));
+    const auto cam = water_test::camera(Vec3(0.0f, 20.0f, 0.001f), Vec3(0.0f, 0.0f, 0.0f), rig.width, rig.height, rz);
+    const auto ramp_height = [&](u32 x, u32 y) {
+        f32 h = 0.0f;
+        for (int i = 0; i < 4; ++i) h = top_c - slope * water_test::pixel_on_plane(cam, x, y, h).x;
+        return h;
+    };
+    const auto lights = water_test::sun_light();
+
+    rig.pbr.set_water(std::nullopt);
+    const auto dry = rig.render(cam, lights, draws);
+    auto off = wet_water(0.6f, 0.0f);
+    off.wet_darken = 0.0f;
+    off.wet_roughness_drop = 0.0f;
+    rig.pbr.set_water(off);
+    const auto disabled = rig.render(cam, lights, draws);
+    rig.pbr.set_water(wet_water(0.6f, 0.0f));
+    const auto wet = rig.render(cam, lights, draws);
+
+    CHECK(disabled.albedo == dry.albedo);
+    CHECK(disabled.rm == dry.rm);
+
+    u32 band = 0, darker = 0, smoother = 0, high = 0, high_changed = 0;
+    for (u32 y = 2; y + 2 < rig.height; ++y) {
+        for (u32 x = 2; x + 2 < rig.width; ++x) {
+            const f32 h = ramp_height(x, y);
+            if (h > -1.0f && h < 0.4f) {
+                ++band;
+                darker += albedo_lum(wet, x, y) < 0.85f * albedo_lum(dry, x, y) ? 1u : 0u;
+                smoother += wet.rm_at(x, y)[1] + 8u < dry.rm_at(x, y)[1] ? 1u : 0u;
+            } else if (h > 0.8f) {
+                ++high;
+                high_changed += wet.albedo_at(x, y) != dry.albedo_at(x, y) || wet.rm_at(x, y) != dry.rm_at(x, y) ? 1u : 0u;
+            }
+        }
+    }
+    INFO("rz " << rz << " band " << band << " darker " << darker << " smoother " << smoother << " high " << high
+               << " changed " << high_changed);
+    REQUIRE(band > 200u);
+    REQUIRE(high > 200u);
+    CHECK(darker * 10u >= band * 9u);
+    CHECK(smoother * 10u >= band * 9u);
+    CHECK(high_changed == 0u);
+    rig.device->wait_idle();
+    mesh.destroy(*rig.device);
     REQUIRE(rig.device->validation_error_count() == 0u);
 }

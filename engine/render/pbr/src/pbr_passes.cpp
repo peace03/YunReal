@@ -162,12 +162,15 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
     const u32 width = (std::max)(camera.width, 1u);
     const u32 height = (std::max)(camera.height, 1u);
 
+    const auto wet = pbr_detail::water_wet_constants(impl_->water.data);
     pbr_detail::GbufferFrameConstantsGpu frame_const{
         .view_proj = camera.view_proj,
         .prev_view_proj = camera.prev_view_proj,
         .jitter = camera.jitter,
         .inv_resolution = {1.0f / static_cast<f32>(width), 1.0f / static_cast<f32>(height)},
         .camera_pos = {camera.position[0], camera.position[1], camera.position[2], 1.0f},
+        .wet0 = wet[0],
+        .wet1 = wet[1],
     };
     auto frame_slice = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(frame_const));
     if (!frame_slice) {
@@ -420,6 +423,15 @@ Result<void> PbrPipeline::render_deferred_lighting(rhi::IRhiDevice& device,
     if (!ubo_slice) {
         return std::unexpected(ubo_slice.error());
     }
+    // ECR-G06 underwater caustics. The FFT Laplacian is last frame's resolve (the FFT runs in the
+    // water pass, after this one): a one-frame lag nobody can see.
+    const auto& fft = impl_->water.fft;
+    const bool fft_ready = fft.resolved && fft.slope_div.is_valid();
+    const auto fx_const = pbr_detail::water_fx_constants(impl_->water.data, fft_ready);
+    auto fx_slice = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(fx_const));
+    if (!fx_slice) {
+        return std::unexpected(fx_slice.error());
+    }
 
     cmd_list.begin_render_pass({
         .color_targets = {out_hdr_lit},
@@ -446,6 +458,9 @@ Result<void> PbrPipeline::render_deferred_lighting(rhi::IRhiDevice& device,
     cmd_list.set_sampler(0, 13, impl_->point_clamp_sampler);
     cmd_list.set_sampler(0, 14, impl_->shadow_cmp_sampler);
     cmd_list.set_texture(0, 15, gbuffer.emissive.is_valid() ? gbuffer.emissive : impl_->fallback_black_tex);
+    cmd_list.set_uniform_buffer(0, 16, fx_slice->buffer, fx_slice->offset_bytes, fx_slice->size_bytes);
+    cmd_list.set_texture(0, 17, fx_const.wind[2] > 0.5f ? fft.slope_div : impl_->water.fallback_fft);
+    cmd_list.set_sampler(0, 18, impl_->linear_repeat_sampler);
     cmd_list.draw({.vertex_count = 3});
     cmd_list.end_render_pass();
 

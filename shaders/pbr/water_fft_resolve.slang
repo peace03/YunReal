@@ -1,5 +1,6 @@
 // ECR-G05 FFT waves, pass 3: undo the centered-k phase ((-1)^(x+y), k index n - N/2) and unpack the
-// real fields into the arrays water_surface.slang samples.
+// real fields into the arrays water_surface.slang samples, plus the height Laplacian (caustic focus,
+// sampled by deferred_lighting.slang) from central differences of the periodic slope field.
 
 [[vk::binding(0, 0)]]
 cbuffer FftConstants {
@@ -11,6 +12,7 @@ cbuffer FftConstants {
 [[vk::image_format("rgba32f")]] [[vk::binding(2, 0)]] RWTexture2DArray<float4> g_spec1;
 [[vk::image_format("rgba16f")]] [[vk::binding(3, 0)]] RWTexture2DArray<float4> g_disp;  // Dx, Dy, Dz, Dxz
 [[vk::image_format("rgba16f")]] [[vk::binding(4, 0)]] RWTexture2DArray<float4> g_slope; // dh/dx, dh/dz, Dxx, Dzz
+[[vk::image_format("rgba16f")]] [[vk::binding(5, 0)]] RWTexture2DArray<float4> g_slope_div; // x: d2h/dx2 + d2h/dz2
 
 [shader("compute")]
 [numthreads(16, 16, 1)]
@@ -20,4 +22,12 @@ void cs_main(uint3 id : SV_DispatchThreadID) {
     float4 b = g_spec1[id] * sign;
     g_disp[id] = float4(a.y, a.x, a.z, a.w);
     g_slope[id] = b;
+    // Neighbors have the opposite (-1)^(x+y) sign; the tile is 256 texels of `tile` meters.
+    float tile = id.z == 0u ? lengths_time.x : (id.z == 1u ? lengths_time.y : lengths_time.z);
+    uint3 xp = uint3((id.x + 1u) & 255u, id.y, id.z);
+    uint3 xm = uint3((id.x + 255u) & 255u, id.y, id.z);
+    uint3 zp = uint3(id.x, (id.y + 1u) & 255u, id.z);
+    uint3 zm = uint3(id.x, (id.y + 255u) & 255u, id.z);
+    float diff = g_spec1[xp].x - g_spec1[xm].x + g_spec1[zp].y - g_spec1[zm].y;
+    g_slope_div[id] = float4(-sign * diff * (256.0f / (2.0f * tile)), 0.0f, 0.0f, 0.0f);
 }

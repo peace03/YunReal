@@ -72,3 +72,45 @@ void apply_shore_wetness(float3 world_pos, float3 N, inout float3 albedo, inout 
     albedo *= lerp(1.0f, 1.0f - wet0.w, w);
     roughness = lerp(roughness, 0.06f, w * wet1.w);
 }
+
+// ECR-G06 underwater caustics. Two Voronoi edge networks scrolled along the wind (rotated domain,
+// whole cells per 240 s wave clock so the pattern wraps seamlessly), sharpened into bright lines.
+float2 water_hash2(float2 p) {
+    float3 q = frac(float3(p.x, p.y, p.x) * float3(0.1031f, 0.1030f, 0.0973f));
+    q += dot(q, q.yzx + 33.33f);
+    return frac((q.xx + q.yz) * q.zy);
+}
+
+// F2 - F1: distance to the nearest cell edge (0 on an edge).
+float water_cell_edge(float2 p) {
+    float2 i = floor(p);
+    float2 f = p - i;
+    float f1 = 8.0f;
+    float f2 = 8.0f;
+    [unroll]
+    for (int y = -1; y <= 1; ++y) {
+        [unroll]
+        for (int x = -1; x <= 1; ++x) {
+            float2 g = float2(float(x), float(y));
+            float d = length(g + water_hash2(i + g) - f);
+            f2 = d < f1 ? f1 : min(f2, d);
+            f1 = min(f1, d);
+        }
+    }
+    return f2 - f1;
+}
+
+// Cell pattern in [0, 1] at surface point `xz`: `wind` unit XZ, `inv_scale` cells per meter.
+float caustic_pattern(float2 xz, float t, float2 wind, float inv_scale) {
+    float2 p = float2(dot(xz, wind), dot(xz, float2(-wind.y, wind.x))) * inv_scale;
+    float a = water_cell_edge(p + float2(0.1f * t, 0.0f));                     // 24 cells / 240 s
+    float b = water_cell_edge(p * 1.37f + float2(17.3f, -0.075f * t + 5.1f)); // 18 cells / 240 s
+    float e = saturate(1.0f - 2.5f * min(a, b));
+    return e * e * e * e;
+}
+
+// Light focusing under a curved surface: the refracted sun rays spread by 1 + d (1 - 1/n) lap(h)
+// at depth d (n = 1.333). Linearized, so it averages to 1 over the surface (energy conserving).
+float caustic_focus(float slope_div, float depth) {
+    return clamp(1.0f - 0.25f * depth * slope_div, 0.0f, 4.0f);
+}

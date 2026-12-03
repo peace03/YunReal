@@ -30,6 +30,16 @@ struct alignas(16) WaterConstantsGpu {
 };
 static_assert(sizeof(WaterConstantsGpu) == 608);
 
+/// cbuffer WaterFxConstants (shaders/pbr/deferred_lighting.slang): underwater sun caustics.
+struct alignas(16) WaterFxConstantsGpu {
+    std::array<f32, 4> caustics{};   // x: sea level, y: intensity (0 = off), z: cells per meter, w: max depth (m)
+    std::array<f32, 4> absorption{}; // rgb: sigma (1/m), w: wrapped wave clock (s)
+    std::array<f32, 4> wind{};       // xy: unit wind direction XZ, z: 1 = FFT slope_div texture
+    std::array<f32, 4> fft{};        // xyz: FFT cascade lengths (m)
+    std::array<std::array<f32, 4>, 2 * water::kMaxWaves> waves{}; // same packing as WaterConstantsGpu
+};
+static_assert(sizeof(WaterFxConstantsGpu) == 320);
+
 inline constexpr u32 kWaterFlagIbl = 1u;
 inline constexpr u32 kWaterFlagFoamTex = 2u;
 inline constexpr u32 kWaterFlagDetailNormal = 4u;
@@ -50,7 +60,9 @@ struct WaterFftState {
     rhi::TextureHandle spec1{};
     rhi::TextureHandle disp{};  ///< per cascade: Dx, Dy, Dz, Dxz
     rhi::TextureHandle slope{}; ///< per cascade: dh/dx, dh/dz, Dxx, Dzz
+    rhi::TextureHandle slope_div{}; ///< per cascade: x = height Laplacian (deferred caustics)
     u64 h0_key = 0;             ///< spectrum parameter hash h0 was built from (0 = none yet)
+    bool resolved = false;      ///< the resolve pass has been recorded at least once
 };
 
 /// Ocean pipeline, depth snapshot and the FFT backend textures.
@@ -68,6 +80,10 @@ struct WaterPassState {
 
 /// Terrain shoreline wetness constants (TerrainConstants wet0/wet1); zero without water.
 [[nodiscard]] std::array<std::array<f32, 4>, 2> water_wet_constants(const std::optional<PbrWaterData>& water) noexcept;
+
+/// Deferred caustic constants; intensity 0 (no water, or caustics off) leaves lighting bit-identical.
+/// `fft_ready`: the FFT slope_div texture holds a resolved frame and is bound.
+[[nodiscard]] WaterFxConstantsGpu water_fx_constants(const std::optional<PbrWaterData>& water, bool fft_ready) noexcept;
 
 /// Wave clock wrapped into [0, water::kRepeatSeconds).
 [[nodiscard]] f32 wrapped_water_time(f32 t) noexcept;

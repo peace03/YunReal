@@ -77,8 +77,10 @@ struct alignas(16) GbufferFrameConstantsGpu {
     std::array<f32, 2> jitter{0.0f, 0.0f};
     std::array<f32, 2> inv_resolution{1.0f, 1.0f};
     std::array<f32, 4> camera_pos{0.0f, 0.0f, 0.0f, 1.0f}; // xyz: rim highlight view origin
+    std::array<f32, 4> wet0{}; // ECR-G06 mesh shore wetness (water_wet_constants); zero = no water
+    std::array<f32, 4> wet1{};
 };
-static_assert(sizeof(GbufferFrameConstantsGpu) == 160);
+static_assert(sizeof(GbufferFrameConstantsGpu) == 192);
 
 struct alignas(16) GbufferDrawConstantsGpu {
     std::array<f32, 4> base_color_factor{1.0f, 1.0f, 1.0f, 1.0f};

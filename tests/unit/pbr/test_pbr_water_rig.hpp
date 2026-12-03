@@ -169,7 +169,7 @@ struct Rig {
     }
 };
 
-/// Calm, foam-free water for optics tests.
+/// Calm, foam-free, caustics-free water for optics tests.
 inline render::PbrWaterData calm_water() {
     return render::PbrWaterData{.wave_height_m = 0.0f,
                                 .choppiness = 0.0f,
@@ -178,6 +178,7 @@ inline render::PbrWaterData calm_water() {
                                 .crest_foam_intensity = 0.0f,
                                 .reflection_mode = render::WaterReflectionMode::Ibl,
                                 .reflection_strength = 0.0f,
+                                .caustics_intensity = 0.0f,
                                 .wet_darken = 0.0f,
                                 .wet_roughness_drop = 0.0f};
 }

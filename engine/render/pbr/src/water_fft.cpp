@@ -154,7 +154,7 @@ Result<void> PbrPipeline::Impl::init_water_fft(rhi::IRhiDevice& device, asset::I
          {.binding = 2, .is_texture = true, .kind = K::TextureUav}},
         {{.binding = 0, .kind = K::ConstantBuffer}, {.binding = 1, .is_texture = true, .kind = K::TextureUav},
          {.binding = 2, .is_texture = true, .kind = K::TextureUav}, {.binding = 3, .is_texture = true, .kind = K::TextureUav},
-         {.binding = 4, .is_texture = true, .kind = K::TextureUav}},
+         {.binding = 4, .is_texture = true, .kind = K::TextureUav}, {.binding = 5, .is_texture = true, .kind = K::TextureUav}},
     }};
     for (usize i = 0; i < files.size(); ++i) {
         auto cs = pbr_detail::compile_pbr_shader(device, compiler, shader_dir, files[i], "cs_main",
@@ -177,7 +177,7 @@ void PbrPipeline::Impl::destroy_water_fft(rhi::IRhiDevice& device) {
     for (auto& s : f.cs) {
         if (s.is_valid()) device.destroy_shader(s);
     }
-    for (rhi::TextureHandle* t : {&f.h0, &f.spec0, &f.spec1, &f.disp, &f.slope}) {
+    for (rhi::TextureHandle* t : {&f.h0, &f.spec0, &f.spec1, &f.disp, &f.slope, &f.slope_div}) {
         if (t->is_valid()) device.destroy_texture(*t);
     }
     f = {};
@@ -202,6 +202,7 @@ Result<void> PbrPipeline::Impl::update_water_fft(rhi::IRhiDevice& device, rhi::I
         if (auto r = make(f.spec1, rhi::Format::RGBA32_FLOAT, true, "pbr_water_fft_spec1"); !r) return r;
         if (auto r = make(f.disp, rhi::Format::RGBA16_FLOAT, true, "pbr_water_fft_disp"); !r) return r;
         if (auto r = make(f.slope, rhi::Format::RGBA16_FLOAT, true, "pbr_water_fft_slope"); !r) return r;
+        if (auto r = make(f.slope_div, rhi::Format::RGBA16_FLOAT, true, "pbr_water_fft_slope_div"); !r) return r;
         f.h0_key = 0;
     }
     if (const u64 key = spectrum_key(w); key != f.h0_key) {
@@ -248,7 +249,9 @@ Result<void> PbrPipeline::Impl::update_water_fft(rhi::IRhiDevice& device, rhi::I
     cmd_list.set_storage_texture(0, 2, f.spec1, 0, all);
     cmd_list.set_storage_texture(0, 3, f.disp, 0, all);
     cmd_list.set_storage_texture(0, 4, f.slope, 0, all);
+    cmd_list.set_storage_texture(0, 5, f.slope_div, 0, all);
     cmd_list.dispatch(n / 16u, n / 16u, layers, "pbr_water_fft_resolve");
+    f.resolved = true;
     return {};
 }
 

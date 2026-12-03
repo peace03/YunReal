@@ -51,6 +51,29 @@ std::array<std::array<f32, 4>, 2> water_wet_constants(const std::optional<PbrWat
               std::clamp(finite_max(w.wet_roughness_drop, 0.0f, 0.0f), 0.0f, 1.0f)}}};
 }
 
+WaterFxConstantsGpu water_fx_constants(const std::optional<PbrWaterData>& water, bool fft_ready) noexcept {
+    WaterFxConstantsGpu c{};
+    if (!water.has_value() || !std::isfinite(water->sea_level_y)) {
+        return c;
+    }
+    const PbrWaterData& w = *water;
+    const auto waves = water::build_gerstner_waves(w);
+    const auto lengths = water::fft_cascade_lengths(w);
+    const bool fft = fft_ready && w.wave_mode == WaterWaveMode::Fft;
+    c.caustics = {w.sea_level_y, finite_max(w.caustics_intensity, 0.0f, 0.0f),
+                  1.0f / finite_max(w.caustics_scale_m, 0.05f, 6.0f), finite_max(w.caustics_max_depth_m, 0.0f, 0.0f)};
+    c.absorption = {finite_max(w.absorption_rgb[0], 0.0f, 0.0f), finite_max(w.absorption_rgb[1], 0.0f, 0.0f),
+                    finite_max(w.absorption_rgb[2], 0.0f, 0.0f), wrapped_water_time(w.time_seconds)};
+    c.wind = {waves[0].dir.x, waves[0].dir.y, fft ? 1.0f : 0.0f, 0.0f};
+    c.fft = {lengths[0], lengths[1], lengths[2], 0.0f};
+    for (u32 i = 0; i < water::kMaxWaves; ++i) {
+        const auto& g = waves[i];
+        c.waves[2u * i] = {g.dir.x, g.dir.y, g.k, g.amplitude};
+        c.waves[2u * i + 1u] = {g.omega, g.phase, g.steepness, 0.0f};
+    }
+    return c;
+}
+
 } // namespace pbr_detail
 
 Result<void> PbrPipeline::Impl::init_water(rhi::IRhiDevice& device, asset::IShaderCompiler& compiler,
