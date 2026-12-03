@@ -282,6 +282,7 @@ Result<CachedGpuModel*> EngineRuntime::Impl::get_or_upload_model(const std::stri
                 part.material.metallic_roughness_tex = tex(m.metallic_roughness_texture, false);
                 part.material.emissive_tex = tex(m.emissive_texture, true);
             }
+            part.material.trust_winding = sub.normals_match_winding;
             parts.push_back(part);
         }
 

@@ -227,7 +227,7 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
                 draw.material.triplanar_slope_threshold,
                 draw.material.triplanar_strength,
                 draw.material.double_sided ? 1.0f : 0.0f,
-                0.0f,
+                draw.material.trust_winding ? 0.0f : 1.0f,
             },
         };
         auto draw_slice = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(draw_const));

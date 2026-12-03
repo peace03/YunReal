@@ -29,6 +29,9 @@ struct SubMesh {
     u32 first_index = 0;
     u32 index_count = 0;
     i32 material_index = -1; // into SceneAsset::materials, -1 = default material
+    /// false = authored vertex normals contradict the triangle winding (inverted lathes, spherical
+    /// foliage normals): the winding must not drive back-face culling or normal flipping.
+    bool normals_match_winding = true;
 };
 
 struct MeshAsset {
