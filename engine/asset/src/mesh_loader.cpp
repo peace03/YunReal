@@ -83,12 +83,16 @@ bool normals_match_winding(const MeshAsset& mesh, size_t first_index) {
         const Vertex& a = mesh.vertices[mesh.indices[i]];
         const Vertex& b = mesh.vertices[mesh.indices[i + 1]];
         const Vertex& c = mesh.vertices[mesh.indices[i + 2]];
-        const glm::vec3 face = glm::cross(vec(b.position) - vec(a.position), vec(c.position) - vec(a.position));
+        const glm::vec3 e1 = vec(b.position) - vec(a.position);
+        const glm::vec3 e2 = vec(c.position) - vec(a.position);
+        const glm::vec3 face = glm::cross(e1, e2);
         const glm::vec3 shading = vec(a.normal) + vec(b.normal) + vec(c.normal);
-        const f32 scale = glm::length(face) * glm::length(shading);
-        if (scale > 1e-12f) { // degenerate triangles have no facing
+        const f32 area = glm::length(face);
+        const f32 weight = glm::length(shading);
+        // Degenerate (relative to its edges, so mesh units do not matter) or normal-less: no facing.
+        if (area > 1e-6f * glm::length(e1) * glm::length(e2) && weight > 1e-6f) {
             ++total;
-            contradicting += glm::dot(face, shading) < 0.25f * scale ? 1u : 0u;
+            contradicting += glm::dot(face, shading) < 0.25f * area * weight ? 1u : 0u;
         }
     }
     return contradicting * 20u <= total;

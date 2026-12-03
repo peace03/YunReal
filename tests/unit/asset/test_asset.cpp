@@ -718,6 +718,76 @@ TEST_CASE("glTF primitives whose normals contradict the winding are flagged", "[
     CHECK(submeshes[2].normals_match_winding); // fallback normals say nothing about the winding
 }
 
+namespace {
+
+/// One-primitive glTF (float positions + normals, u32 indices) loaded back through the engine;
+/// returns that submesh's normals_match_winding.
+bool loaded_winding_flag(const std::vector<float>& positions, const std::vector<float>& normals,
+                         const std::vector<u32>& indices) {
+    const auto dir = std::filesystem::temp_directory_path();
+    const std::size_t vec_bytes = positions.size() * sizeof(float);
+    const std::size_t index_bytes = indices.size() * sizeof(u32);
+    {
+        std::ofstream bin(dir / "yr_winding_edge.bin", std::ios::binary);
+        bin.write(reinterpret_cast<const char*>(positions.data()), static_cast<std::streamsize>(vec_bytes));
+        bin.write(reinterpret_cast<const char*>(normals.data()), static_cast<std::streamsize>(vec_bytes));
+        bin.write(reinterpret_cast<const char*>(indices.data()), static_cast<std::streamsize>(index_bytes));
+        const std::string count = std::to_string(positions.size() / 3u);
+        const std::string vec = std::to_string(vec_bytes);
+        std::ofstream json(dir / "yr_winding_edge.gltf", std::ios::binary);
+        json << R"({"asset":{"version":"2.0"},"buffers":[{"uri":"yr_winding_edge.bin","byteLength":)"
+             << 2u * vec_bytes + index_bytes << R"(}],"bufferViews":[{"buffer":0,"byteLength":)" << vec
+             << R"(},{"buffer":0,"byteOffset":)" << vec << R"(,"byteLength":)" << vec
+             << R"(},{"buffer":0,"byteOffset":)" << 2u * vec_bytes << R"(,"byteLength":)" << index_bytes
+             << R"(}],"accessors":[{"bufferView":0,"componentType":5126,"type":"VEC3","min":[0,0,0],"max":[1,1,0],"count":)" << count
+             << R"(},{"bufferView":1,"componentType":5126,"type":"VEC3","count":)" << count
+             << R"(},{"bufferView":2,"componentType":5125,"type":"SCALAR","count":)" << indices.size()
+             << R"(}],"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1},"indices":2}]}]})";
+    }
+    auto scene = yr::asset::load_gltf_scene((dir / "yr_winding_edge.gltf").string());
+    INFO((scene ? std::string() : scene.error().message));
+    REQUIRE(scene.has_value());
+    return scene->meshes.at(0).submeshes.at(0).normals_match_winding;
+}
+
+} // namespace
+
+TEST_CASE("Winding check ignores degenerate triangles and zero normals", "[asset][gltf]") {
+    const std::vector<float> up = {0, 0, 1, 0, 0, 1, 0, 0, 1};
+    const std::vector<float> zero(9, 0.0f);
+    const std::vector<float> tri = {0, 0, 0, 1, 0, 0, 0, 1, 0};
+    const std::vector<u32> cw = {0, 2, 1};
+
+    // No usable facing at all: keep the default (trusted).
+    CHECK(loaded_winding_flag({0, 0, 0, 0, 0, 0, 0, 0, 0}, up, cw));  // collapsed to a point
+    CHECK(loaded_winding_flag({0, 0, 0, 1, 0, 0, 2, 0, 0}, up, cw));  // exactly collinear
+    CHECK(loaded_winding_flag(tri, zero, cw));
+    // A sliver that is collinear within float noise has no meaningful facing either.
+    CHECK(loaded_winding_flag({0, 0, 0, 1000, 0, 0, 2000, 1e-4f, 0}, up, cw));
+    // Small but well-shaped triangles still count.
+    CHECK_FALSE(loaded_winding_flag({0, 0, 0, 1e-4f, 0, 0, 0, 1e-4f, 0}, up, cw));
+    CHECK_FALSE(loaded_winding_flag({0, 0, 0, 1e-7f, 0, 0, 0, 1e-7f, 0}, up, cw));
+}
+
+TEST_CASE("Winding check tolerates up to 5 percent contradicting triangles", "[asset][gltf]") {
+    const std::vector<float> positions = {0, 0, 0, 1, 0, 0, 0, 1, 0};
+    const std::vector<float> normals = {0, 0, 1, 0, 0, 1, 0, 0, 1};
+    const auto indices = [](u32 good, u32 bad) {
+        std::vector<u32> out;
+        for (u32 i = 0; i < good + bad; ++i) {
+            const bool inverted = i >= good;
+            out.insert(out.end(), {0u, inverted ? 2u : 1u, inverted ? 1u : 2u});
+        }
+        return out;
+    };
+    CHECK(loaded_winding_flag(positions, normals, indices(19, 1)));       // exactly 5 %
+    CHECK_FALSE(loaded_winding_flag(positions, normals, indices(18, 1))); // above 5 %
+    // Degenerate triangles do not dilute the share.
+    auto padded = indices(18, 1);
+    padded.insert(padded.end(), 300u, 0u);
+    CHECK_FALSE(loaded_winding_flag(positions, normals, padded));
+}
+
 TEST_CASE("Mip chain keeps alpha-test coverage of cutout masks", "[asset][image][mips]") {
     // 4x4 mask (one soft texel): level 0 has 4/16 texels >= 0.5. A plain box filter gives
     // level-1 alphas {64, 114, 64, 0}: nothing passes. Rescaling must bring block (1,0) back.
