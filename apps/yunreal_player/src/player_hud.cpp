@@ -13,10 +13,89 @@ namespace {
 constexpr f32 kAtlasPixelSize = 24.0f; // baked size; Item::size scales from it
 constexpr const char* kKoreanFont = "C:/Windows/Fonts/malgun.ttf";
 constexpr const char* kEmojiFont = "C:/Windows/Fonts/seguiemj.ttf";
+constexpr const char* kSymbolFont = "C:/Windows/Fonts/seguisym.ttf";
 
 [[nodiscard]] bool file_exists(const char* path) {
     std::error_code ec;
     return std::filesystem::is_regular_file(path, ec);
+}
+
+constexpr ImWchar kRockCodepoint = 0x1FAA8; // Emoji 13: absent from Windows 10 system fonts
+constexpr int kRockPixels = 22;
+
+[[nodiscard]] bool inside_polygon(std::span<const ImVec2> poly, f32 x, f32 y) {
+    bool inside = false;
+    for (std::size_t i = 0, j = poly.size() - 1; i < poly.size(); j = i++) {
+        const ImVec2 a = poly[i];
+        const ImVec2 b = poly[j];
+        if ((a.y > y) != (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) {
+            inside = !inside;
+        }
+    }
+    return inside;
+}
+
+/// Paints a small boulder into the reserved atlas rect and registers it as U+1FAA8, only when no
+/// loaded font supplied that code point (ECR-12). Must run after the atlas is built.
+void add_rock_fallback(ImFontAtlas& atlas, int rect_id) {
+    ImFont* font = atlas.Fonts[0];
+    if (font->FindGlyphNoFallback(kRockCodepoint) != nullptr) {
+        return;
+    }
+    unsigned char* pixels = nullptr;
+    int width = 0;
+    int height = 0;
+    atlas.GetTexDataAsRGBA32(&pixels, &width, &height);
+    const ImFontAtlasCustomRect* rect = atlas.GetCustomRectByIndex(rect_id);
+    if (pixels == nullptr || !rect->IsPacked()) {
+        return;
+    }
+
+    // Unit-square outline and the lit upper-left facet.
+    static const ImVec2 kBody[] = {{0.04f, 0.76f}, {0.14f, 0.46f}, {0.32f, 0.22f},
+                                   {0.57f, 0.14f}, {0.80f, 0.30f}, {0.96f, 0.64f},
+                                   {0.90f, 0.84f}, {0.70f, 0.92f}, {0.20f, 0.90f}};
+    static const ImVec2 kFacet[] = {{0.14f, 0.46f}, {0.32f, 0.22f}, {0.57f, 0.14f},
+                                    {0.52f, 0.46f}, {0.34f, 0.56f}};
+    constexpr int kSamples = 4; // per axis, for anti-aliased edges
+    // Never write past the packed rect or the atlas buffer, whatever the packer returned.
+    const int draw_w = std::min({kRockPixels, static_cast<int>(rect->Width),
+                                 width - static_cast<int>(rect->X)});
+    const int draw_h = std::min({kRockPixels, static_cast<int>(rect->Height),
+                                 height - static_cast<int>(rect->Y)});
+    for (int py = 0; py < draw_h; ++py) {
+        for (int px = 0; px < draw_w; ++px) {
+            int covered = 0;
+            for (int s = 0; s < kSamples * kSamples; ++s) {
+                const f32 u = (static_cast<f32>(px * kSamples + s % kSamples) + 0.5f) /
+                              (kRockPixels * kSamples);
+                const f32 v = (static_cast<f32>(py * kSamples + s / kSamples) + 0.5f) /
+                              (kRockPixels * kSamples);
+                covered += inside_polygon(kBody, u, v) ? 1 : 0;
+            }
+            const f32 u = (static_cast<f32>(px) + 0.5f) / kRockPixels;
+            const f32 v = (static_cast<f32>(py) + 0.5f) / kRockPixels;
+            const int shade = inside_polygon(kFacet, u, v) ? 180 : (v > 0.68f ? 100 : 138);
+            unsigned char* out = pixels + (static_cast<std::size_t>(rect->Y + py) * width +
+                                           static_cast<std::size_t>(rect->X + px)) * 4u;
+            out[0] = static_cast<unsigned char>(shade + 8); // slightly warm grey
+            out[1] = static_cast<unsigned char>(shade);
+            out[2] = static_cast<unsigned char>(shade - 10);
+            out[3] = static_cast<unsigned char>(covered * 255 / (kSamples * kSamples));
+        }
+    }
+
+    ImVec2 uv0;
+    ImVec2 uv1;
+    atlas.CalcCustomRectUV(rect, &uv0, &uv1);
+    const f32 scale = font->FontSize / kAtlasPixelSize; // the built-in fallback font is smaller
+    const f32 min = 1.0f * scale;
+    const f32 max = min + kRockPixels * scale;
+    font->AddGlyph(nullptr, kRockCodepoint, min, min, max, max, uv0.x, uv0.y, uv1.x, uv1.y,
+                   kAtlasPixelSize * scale);
+    font->BuildLookupTable();
+    font->FindGlyphNoFallback(kRockCodepoint)->Colored = 1; // keep its colors, like emoji
+    atlas.TexPixelsUseColors = true;
 }
 
 /// Missing fonts never fail: the ImGui default font stays (Hangul/emoji then render as '?').
@@ -32,14 +111,23 @@ void load_fonts(ImGuiIO& io) {
     if (!has_base) {
         io.Fonts->AddFontDefault();
     }
-    if (file_exists(kEmojiFont)) {
-        static const ImWchar kEmojiRanges[] = {0x2600, 0x27BF, 0x1F300, 0x1FAFF, 0};
+    // Merge order is priority: color emoji first, then Segoe UI Symbol fills what it lacks
+    // (e.g. U+2605, which seguiemj.ttf does not contain).
+    static const ImWchar kSymbolRanges[] = {0x2600, 0x27BF, 0x1F300, 0x1FAFF, 0};
+    for (const char* path : {kEmojiFont, kSymbolFont}) {
+        if (!file_exists(path)) {
+            continue;
+        }
         ImFontConfig cfg{};
         cfg.MergeMode = true;
         cfg.OversampleH = 1;
         cfg.OversampleV = 1;
         cfg.FontBuilderFlags |= ImGuiFreeTypeBuilderFlags_LoadColor;
-        io.Fonts->AddFontFromFileTTF(kEmojiFont, kAtlasPixelSize, &cfg, kEmojiRanges);
+        io.Fonts->AddFontFromFileTTF(path, kAtlasPixelSize, &cfg, kSymbolRanges);
+    }
+    const int rock_rect = io.Fonts->AddCustomRectRegular(kRockPixels, kRockPixels);
+    if (io.Fonts->Build()) {
+        add_rock_fallback(*io.Fonts, rock_rect);
     }
 }
 

@@ -45,6 +45,21 @@ float3 agx_default_contrast_approx(float3 x) {
            - 0.00232f;
 }
 
+// Punchy highlight lift (ECR-10): relaxes AgX's shoulder on display-referred values. A C1 bump over
+// [kPivot, 1] leaves shadows, mid grey and white untouched; kLift < (1 - kPivot) / 3.08 keeps the
+// curve monotonic. Scaling by the luma ratio preserves the look's chroma.
+float3 punchy_highlight_lift(float3 val) {
+    const float kPivot = 0.5f;
+    const float kLift = 0.13f;
+    float luma = luminance_rec709(val);
+    if (!(luma > kPivot)) {
+        return val; // also covers NaN
+    }
+    float t = saturate((luma - kPivot) / (1.0f - kPivot));
+    float lifted = luma + kLift * 16.0f * t * t * (1.0f - t) * (1.0f - t);
+    return saturate(val * (lifted / luma));
+}
+
 float3 tonemap_agx_linear(float3 color) {
     static const float3x3 kAgxInset = float3x3(
         0.842479062253094f,  0.0784335999999992f, 0.0792237451477643f,
@@ -83,6 +98,9 @@ float3 tonemap_agx_linear(float3 color) {
     }
     val = mul(kAgxOutset, val);
     val = saturate(val);
+    if (punchy) {
+        val = punchy_highlight_lift(val);
+    }
     // AgX contrast curve output is display-referred (~2.2); guard against pow(0, y) UB in SPIR-V.
     float3 safe_val = max(val, float3(1e-7f, 1e-7f, 1e-7f));
     float3 linear_rgb = pow(safe_val, float3(2.2f, 2.2f, 2.2f));
