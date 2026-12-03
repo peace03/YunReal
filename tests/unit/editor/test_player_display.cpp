@@ -193,6 +193,7 @@ TEST_CASE("Player settings persist in YR_USER_DATA_DIR; out-of-range values fall
                  {"subtitle.enabled", "false"},
                  {"subtitle.size", "40"},
                  {"subtitle.background_opacity", "0.25"},
+                 {"input.toggle_actions", R"(["crouch","aim"])"},
              }) {
             REQUIRE(store->set_setting(k, v).has_value());
         }
@@ -212,13 +213,15 @@ TEST_CASE("Player settings persist in YR_USER_DATA_DIR; out-of-range values fall
     CHECK_FALSE(s.subtitles);
     CHECK(s.subtitle_size == 40.0f);
     CHECK(s.subtitle_background_opacity == 0.25f);
+    CHECK(s.toggle_actions == std::vector<std::string>{"crouch", "aim"});
     REQUIRE(color_filter_of(s).has_value());
     CHECK(*color_filter_of(s) == color_filter_matrix(ColorFilter::Deuteranopia, ColorFilterMode::Correct, 0.75f));
 
     // A hand-edited file with out-of-range values: each one falls back to its default.
     for (const auto& [k, v] : std::initializer_list<std::pair<const char*, const char*>>{
              {"video.window_mode", R"("maximized")"}, {"video.max_fps", "20"}, {"ui.scale", "9"},
-             {"accessibility.color_filter", R"("mono")"}, {"subtitle.size", "500"}}) {
+             {"accessibility.color_filter", R"("mono")"}, {"subtitle.size", "500"},
+             {"input.toggle_actions", R"("crouch")"}}) {
         REQUIRE(store->set_setting(k, v).has_value());
     }
     s = read_player_settings(&*store);
@@ -228,7 +231,10 @@ TEST_CASE("Player settings persist in YR_USER_DATA_DIR; out-of-range values fall
     CHECK(s.color_filter == ColorFilter::Off);
     CHECK_FALSE(color_filter_of(s).has_value());
     CHECK(s.subtitle_size == 32.0f);
+    CHECK(s.toggle_actions.empty()); // an invalid list never keeps the previous one
     CHECK_FALSE(s.vsync); // valid keys are unaffected
+    REQUIRE(store->set_setting("input.toggle_actions", "[]").has_value());
+    CHECK(read_player_settings(&*store).toggle_actions.empty());
 
     // Headless window / device: applying display settings is a safe no-op.
     auto window = platform::create_window({.headless = true});

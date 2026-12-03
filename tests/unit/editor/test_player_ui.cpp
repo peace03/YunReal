@@ -5,6 +5,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "player_hud.hpp"
+#include "player_ui_font.hpp"
 #include "player_ui_layout.hpp"
 #include "player_ui_widgets.hpp"
 
@@ -165,6 +166,42 @@ TEST_CASE("HUD: ctx.ui trees upsert/remove/clear, invalid trees are counted, toa
 
     hud.apply_ui_commands(std::vector{script::ScriptUiCommand{.kind = Kind::Clear}});
     CHECK(hud.ui_tree_count() == 0u);
+}
+
+TEST_CASE("HUD: toasts and trees are capped", "[player][hud][ui][ecr-u01]") {
+    PlayerHudOverlay hud;
+    using Kind = script::ScriptUiCommand::Kind;
+    std::vector<script::ScriptUiCommand> cmds;
+    for (int i = 0; i < 40; ++i) cmds.push_back({.kind = Kind::Toast, .json = std::to_string(i)});
+    for (int i = 0; i < 70; ++i) cmds.push_back(draw_cmd("t" + std::to_string(i), R"({"type":"panel"})"));
+    CHECK(hud.apply_ui_commands(cmds) == 6u); // trees past the cap are rejected
+    REQUIRE(hud.toasts().size() == kMaxToasts);
+    CHECK(hud.toasts().front().text == "8"); // the oldest toasts made room
+    CHECK(hud.toasts().back().text == "39");
+    CHECK(hud.ui_tree_count() == kMaxUiTrees);
+    CHECK(hud.find_ui_tree("t64") == nullptr);
+    // At the cap an existing id still updates in place.
+    CHECK(hud.apply_ui_commands(std::vector{draw_cmd("t0", R"({"type":"text","text":"x"})")}) == 0u);
+    CHECK(hud.find_ui_tree("t0")->root.text == "x");
+}
+
+TEST_CASE("UI font cache: common Hangul is pre-registered, rare syllables trigger a rebuild",
+          "[player][ui][font][ecr-u01]") {
+    UiFontCache fonts;
+    CHECK(fonts.requested(U'이')); // U+C774
+    CHECK(fonts.requested(U'다')); // U+B2E4
+    CHECK_FALSE(fonts.requested(U'뷁'));
+    ImFontAtlas atlas;
+    CHECK(fonts.build_if_needed(atlas)); // first bake
+    CHECK((atlas.Fonts[0]->FindGlyphNoFallback(static_cast<ImWchar>(0xC774)) != nullptr ||
+          !std::filesystem::exists("C:/Windows/Fonts/malgun.ttf")));
+    // An everyday sentence (U+C548 U+B155 U+D558 U+C138 U+C694) needs no rebuild ...
+    fonts.request("안녕하세요", 24.0f);
+    CHECK_FALSE(fonts.build_if_needed(atlas));
+    // ... a rare syllable does.
+    fonts.request("뷁", 24.0f);
+    CHECK(fonts.build_if_needed(atlas));
+    CHECK(fonts.requested(U'뷁'));
 }
 
 TEST_CASE("World prompts: centre, edge clamp, behind the camera and distance fade", "[player][ui][prompt][ecr-u01]") {

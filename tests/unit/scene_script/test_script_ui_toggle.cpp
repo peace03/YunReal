@@ -263,5 +263,17 @@ TEST_CASE("Settings: input.toggle_actions persists and applies on host attach", 
     CHECK(in.settings.toggle_actions[0] == "crouch");
     tap(in, "c");
     CHECK(in.action("crouch"));
+
+    // Emptied or invalid (= deleted) setting: the old list is dropped and the latch released.
+    REQUIRE(store->set_setting("input.toggle_actions", "[]").has_value());
+    engine->set_host_services(&*store, &in);
+    CHECK(in.settings.toggle_actions.empty());
+    CHECK_FALSE(in.action("crouch"));
+    REQUIRE(store->set_setting("input.toggle_actions", R"(["crouch"])").has_value());
+    engine->set_host_services(&*store, &in);
+    REQUIRE(in.settings.toggle_actions.size() == 1u);
+    REQUIRE(store->set_setting("input.toggle_actions", "7").has_value());
+    engine->set_host_services(&*store, &in);
+    CHECK(in.settings.toggle_actions.empty());
     engine->set_host_services(nullptr, nullptr);
 }
