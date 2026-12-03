@@ -57,12 +57,13 @@ namespace {
 
 } // namespace
 
-std::vector<std::string> parse_esbuild_metafile_deps(std::string_view metafile_json,
+std::optional<std::vector<std::string>> parse_esbuild_metafile_deps(std::string_view metafile_json,
                                                      const std::filesystem::path& working_dir,
                                                      const std::filesystem::path& entry) {
     EsbuildMetafile meta;
-    if (glz::read<glz::opts{.error_on_unknown_keys = false}>(meta, metafile_json)) {
-        return {};
+    if (metafile_json.empty() ||
+        glz::read<glz::opts{.error_on_unknown_keys = false}>(meta, metafile_json)) {
+        return std::nullopt;
     }
     const std::string entry_key = normalize_path_key(entry);
     std::vector<std::string> deps;

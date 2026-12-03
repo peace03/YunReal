@@ -50,6 +50,16 @@ void push_bounded(std::vector<T>& q, T item) {
     return JS_UNDEFINED;
 }
 
+/// Narrows a JS number to a finite f32; a finite double such as 1e308 still overflows to Inf.
+[[nodiscard]] bool to_finite_f32(double d, f32& out) {
+    const f32 f = static_cast<f32>(d);
+    if (!std::isfinite(f)) {
+        return false;
+    }
+    out = f;
+    return true;
+}
+
 /// Reads an optional finite number property; false on a present but invalid value.
 [[nodiscard]] bool read_number(JSContext* ctx, JSValueConst obj, const char* name, f32& out) {
     if (!JS_IsObject(obj)) {
@@ -60,20 +70,12 @@ void push_bounded(std::vector<T>& q, T item) {
         return true;
     }
     double d = 0.0;
-    if (JS_ToFloat64(ctx, &d, v.get()) != 0 || !std::isfinite(d)) {
-        return false;
-    }
-    out = static_cast<f32>(d);
-    return true;
+    return JS_ToFloat64(ctx, &d, v.get()) == 0 && to_finite_f32(d, out);
 }
 
 [[nodiscard]] bool read_arg_number(JSContext* ctx, int argc, JSValueConst* argv, int i, f32& out) {
     double d = 0.0;
-    if (i >= argc || JS_ToFloat64(ctx, &d, argv[i]) != 0 || !std::isfinite(d)) {
-        return false;
-    }
-    out = static_cast<f32>(d);
-    return true;
+    return i < argc && JS_ToFloat64(ctx, &d, argv[i]) == 0 && to_finite_f32(d, out);
 }
 
 [[nodiscard]] bool read_arg_string(JSContext* ctx, int argc, JSValueConst* argv, int i,
@@ -214,8 +216,7 @@ JSValue js_yr_hud_text(JSContext* ctx, JSValueConst, int argc, JSValueConst* arg
             for (uint32_t i = 0; ok && i < 4; ++i) {
                 ScopedJsValue c(ctx, JS_GetPropertyUint32(ctx, color.get(), i));
                 double d = 0.0;
-                ok = JS_ToFloat64(ctx, &d, c.get()) == 0 && std::isfinite(d);
-                cmd.color[i] = static_cast<f32>(d);
+                ok = JS_ToFloat64(ctx, &d, c.get()) == 0 && to_finite_f32(d, cmd.color[i]);
             }
         }
     }

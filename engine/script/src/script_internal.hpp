@@ -35,6 +35,8 @@ struct BundleOutput {
     f64 bundle_ms = 0.0;
     /// Absolute UTF-8 paths of project modules the entry imports (entry and node_modules excluded).
     std::vector<std::string> deps;
+    /// False when the dependency list could not be determined; callers keep the previous one.
+    bool deps_valid = false;
 };
 
 struct DaemonRequest {
@@ -56,7 +58,7 @@ struct DaemonResponse {
     std::string code;
     std::vector<DaemonMessage> errors;
     std::vector<DaemonMessage> warnings;
-    std::vector<std::string> deps;
+    std::optional<std::vector<std::string>> deps; // absent = unknown (keep previous watches)
 };
 
 class TsBundler {
@@ -79,7 +81,8 @@ private:
 
 /// Extracts project-module dependencies from an esbuild metafile JSON. Input keys are relative to
 /// `working_dir`; the entry itself, node_modules and non-file inputs are skipped.
-[[nodiscard]] std::vector<std::string> parse_esbuild_metafile_deps(
+/// nullopt when the metafile is missing or malformed.
+[[nodiscard]] std::optional<std::vector<std::string>> parse_esbuild_metafile_deps(
     std::string_view metafile_json,
     const std::filesystem::path& working_dir,
     const std::filesystem::path& entry);

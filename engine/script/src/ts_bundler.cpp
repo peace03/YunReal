@@ -1,4 +1,5 @@
 #include "script_internal.hpp"
+#include "yunreal/core/log.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -279,7 +280,13 @@ struct TsBundler::Impl {
             return out;
         }
         out.js_code = std::move(resp.code);
-        out.deps = std::move(resp.deps);
+        if (resp.deps) {
+            out.deps = std::move(*resp.deps);
+            out.deps_valid = true;
+        } else {
+            log_warn("Bundler daemon returned no dependency list; keeping previous hot-reload "
+                     "watches for " + path_to_utf8(entry));
+        }
         return out;
     }
 
@@ -390,7 +397,13 @@ struct TsBundler::Impl {
         };
         if (exit_code == 0) {
             out.js_code = slurp(outfile);
-            out.deps = parse_esbuild_metafile_deps(slurp(metafile), resolved_sdk_dir, entry);
+            if (auto deps = parse_esbuild_metafile_deps(slurp(metafile), resolved_sdk_dir, entry)) {
+                out.deps = std::move(*deps);
+                out.deps_valid = true;
+            } else {
+                log_warn("esbuild metafile unreadable; keeping previous hot-reload watches for " +
+                         path_to_utf8(entry));
+            }
         } else {
             out.diagnostics = parse_esbuild_stderr(stderr_data, path_to_utf8(entry));
         }

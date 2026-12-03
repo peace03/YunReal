@@ -218,7 +218,9 @@ public:
                     watched_keys_[key] = path_utf8;
                     watch_utf8_to_path_[path_utf8] = ts_entry_path;
                 }
-                update_watched_deps(key, std::move(bundle_res->deps));
+                if (bundle_res->deps_valid) { // unknown deps must not unwatch shared modules
+                    update_watched_deps(key, std::move(bundle_res->deps));
+                }
             }
 
             const auto total_t1 = std::chrono::steady_clock::now();

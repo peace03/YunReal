@@ -262,10 +262,11 @@ void try_parse_stack_location(std::string_view stack, ScriptDiagnostic& diag) {
     for (uint32_t i = 0; i < 3; ++i) {
         ScopedJsValue elem(ctx, JS_GetPropertyUint32(ctx, prop.get(), i));
         double d = 0.0;
-        if (JS_ToFloat64(ctx, &d, elem.get()) != 0 || !std::isfinite(d)) {
+        // Check after narrowing: a finite double (e.g. 1e308) can still overflow f32 to Inf.
+        if (JS_ToFloat64(ctx, &d, elem.get()) != 0 ||
+            !std::isfinite(parsed[i] = static_cast<f32>(d))) {
             return false;
         }
-        parsed[i] = static_cast<f32>(d);
     }
     out_vec = parsed;
     return true;
