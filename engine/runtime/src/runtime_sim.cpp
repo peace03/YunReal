@@ -396,6 +396,7 @@ Result<ecs::SceneDocument> EngineRuntime::Impl::activate_scene(
     has_prev_view_proj = false;
     total_sim_steps = 0;
     sim_time_seconds = 0.0f;
+    adapt_time_seconds = 0.0f;
     if (load_res->settings) {
         active_settings = *load_res->settings;
     } else {
@@ -428,6 +429,11 @@ Result<ecs::SceneDocument> EngineRuntime::Impl::activate_scene(
     if (auto r = apply_random_seed(active_settings.seed); !r) {
         return std::unexpected(r.error());
     }
+#ifdef YR_RUNTIME_HAS_SCRIPT
+    if (script_engine) {
+        script_engine->set_time_scale(1.0f); // a pause never leaks into the next scene
+    }
+#endif
     if (auto s_res = attach_scene_scripts(); !s_res) {
         return std::unexpected(s_res.error());
     }
@@ -555,6 +561,45 @@ Result<void> EngineRuntime::poll_hot_reload() {
     return {};
 }
 
+f32 EngineRuntime::time_scale() const noexcept {
+#ifdef YR_RUNTIME_HAS_SCRIPT
+    if (impl_ && impl_->script_engine) {
+        return impl_->script_engine->time_scale();
+    }
+#endif
+    return 1.0f;
+}
+
+Result<void> EngineRuntime::Impl::run_paused_step(f32 unscaled_dt) {
+    adapt_time_seconds += unscaled_dt;
+#ifdef YR_RUNTIME_HAS_SCRIPT
+    if (script_engine) {
+        script_engine->set_unscaled_dt(unscaled_dt);
+        if (auto r = script_engine->step_update(world, 0.0f); !r) {
+            return std::unexpected(r.error());
+        }
+        [[maybe_unused]] const auto audio_requests = script_engine->take_audio_requests();
+#ifdef YR_RUNTIME_HAS_PHASE3
+        if (audio_initialized) {
+            apply_script_audio(audio_engine, world, audio_requests);
+        }
+#endif
+    }
+#endif
+    return {};
+}
+
+Result<void> EngineRuntime::step_paused(f32 unscaled_dt) {
+    if (!impl_ || !impl_->initialized) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "EngineRuntime must be initialized before step_paused().");
+    }
+    if (!std::isfinite(unscaled_dt) || unscaled_dt < 0.0f || unscaled_dt > 1.0f) {
+        return make_error(ErrorCode::InvalidArgument, "unscaled_dt must be finite and in [0, 1].");
+    }
+    return impl_->run_paused_step(unscaled_dt);
+}
+
 Result<SimStepResult> EngineRuntime::step_simulation(u32 steps, f32 fixed_dt, u64 seed) {
     if (!impl_ || !impl_->initialized) {
         return make_error(ErrorCode::InvalidArgument,
@@ -599,8 +644,18 @@ Result<SimStepResult> EngineRuntime::step_simulation(u32 steps, f32 fixed_dt, u6
 #endif
 
     for (u32 s = 0; s < steps; ++s) {
+        // A script may pause mid-call: the remaining steps only tick scripts with real dt.
+        const f32 scale = time_scale();
+        if (scale <= 0.0f) {
+            if (auto r = impl_->run_paused_step(fixed_dt); !r) {
+                return std::unexpected(r.error());
+            }
+            continue;
+        }
+        impl_->adapt_time_seconds += fixed_dt / scale;
 #ifdef YR_RUNTIME_HAS_SCRIPT
         if (impl_->script_engine) {
+            impl_->script_engine->set_unscaled_dt(fixed_dt / scale);
             if (auto r = impl_->script_engine->step_fixed_update(impl_->world, fixed_dt); !r) {
                 return std::unexpected(r.error());
             }

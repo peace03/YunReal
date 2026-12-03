@@ -1,8 +1,9 @@
 #include "postfx_common.slang"
 
 // Histogram eye adaptation: cs_ae_histogram bins log2 luminance into 64 buckets (bucket 0 = black),
-// cs_ae_average (single 64-thread group) averages the histogram, resets it, and exponentially
-// adapts a 1x1 exposure multiplier toward 0.18 / average luminance.
+// cs_ae_average (single 64-thread group) averages the histogram between the low/high percentiles
+// (partial bins split proportionally), resets it, and exponentially adapts a 1x1 exposure
+// multiplier toward 0.18 / average luminance.
 
 static const uint kBinCount = 64u;
 
@@ -16,6 +17,10 @@ cbuffer AutoExposureConstants {
     float speed_up;
     float speed_down;
     uint has_history;
+    float low_fraction;
+    float high_fraction;
+    float _pad0;
+    float _pad1;
 };
 
 [[vk::binding(1, 0)]]
@@ -59,7 +64,6 @@ void cs_ae_histogram(uint3 gid : SV_DispatchThreadID, uint gi : SV_GroupIndex) {
     }
 }
 
-groupshared float g_weighted[kBinCount];
 groupshared float g_counts[kBinCount];
 
 [shader("compute")]
@@ -69,22 +73,28 @@ void cs_ae_average(uint gi : SV_GroupIndex) {
     histogram[gi] = 0u; // Reset for next frame.
     // Bucket 0 holds black pixels; excluding it keeps sky-less/black borders from over-exposing.
     g_counts[gi] = (gi == 0u) ? 0.0f : count;
-    g_weighted[gi] = (gi == 0u) ? 0.0f : count * float(gi);
     GroupMemoryBarrierWithGroupSync();
-
-    for (uint stride = kBinCount / 2u; stride > 0u; stride >>= 1u) {
-        if (gi < stride) {
-            g_counts[gi] += g_counts[gi + stride];
-            g_weighted[gi] += g_weighted[gi + stride];
-        }
-        GroupMemoryBarrierWithGroupSync();
-    }
 
     if (gi != 0u) {
         return;
     }
 
-    float avg_bin = (g_counts[0] > 0.0f) ? (g_weighted[0] / g_counts[0]) : 1.0f;
+    float total = 0.0f;
+    for (uint i = 1u; i < kBinCount; ++i) {
+        total += g_counts[i];
+    }
+    float lo = low_fraction * total;
+    float hi = high_fraction * total;
+    float cum = 0.0f;
+    float kept = 0.0f;
+    float kept_bins = 0.0f;
+    for (uint i = 1u; i < kBinCount; ++i) {
+        float inside = max(min(cum + g_counts[i], hi) - max(cum, lo), 0.0f);
+        kept += inside;
+        kept_bins += inside * float(i);
+        cum += g_counts[i];
+    }
+    float avg_bin = (kept > 0.0f) ? (kept_bins / kept) : 1.0f;
     float avg_log_lum = (avg_bin - 0.5f) / 62.0f * log_lum_range + min_log_lum;
     float target_ev = log2(0.18f) - avg_log_lum;
 

@@ -91,11 +91,14 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     // 1. Collect camera, lights, atmosphere, and post-process volume from ECS.
     ecs::Transform cam_tr{.position = {0.0f, 1.5f, 5.0f}};
     ecs::Camera cam_cfg{};
+    ecs::CameraOffset cam_offset{};
     bool found_camera = false;
-    world.raw().each([&](flecs::entity, const ecs::Transform& tr, const ecs::Camera& cam) {
+    world.raw().each([&](flecs::entity e, const ecs::Transform& tr, const ecs::Camera& cam) {
         if (!found_camera || cam.primary) {
             cam_tr = tr;
             cam_cfg = cam;
+            const ecs::CameraOffset* off = e.try_get<ecs::CameraOffset>();
+            cam_offset = off != nullptr ? *off : ecs::CameraOffset{};
             found_camera = true;
         }
     });
@@ -117,6 +120,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     render::PostFxSettings postfx_settings{};
     postfx_settings.sun_direction = {sun_to_sky.x, sun_to_sky.y, sun_to_sky.z};
     postfx_settings.time_seconds = sim_time_seconds;
+    postfx_settings.adapt_time_seconds = adapt_time_seconds;
     postfx_settings.frame_index = static_cast<u32>(frame_index);
     postfx_settings.use_hdri_skybox = ibl.is_custom_hdri;
     world.raw().each([&](flecs::entity, const ecs::SkyAtmosphere& sky) { postfx_settings.sky = sky; });
@@ -125,10 +129,22 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         postfx_settings.aerial_perspective_strength = vol.aerial_perspective_strength;
         postfx_settings.contrast = vol.tonemap_contrast;
         postfx_settings.saturation = vol.tonemap_saturation;
+        postfx_settings.auto_exposure_enabled = vol.auto_exposure_enabled;
+        postfx_settings.min_ev = vol.min_ev;
+        postfx_settings.max_ev = vol.max_ev;
+        postfx_settings.adaptation_speed_up = vol.adaptation_speed_up;
+        postfx_settings.adaptation_speed_down = vol.adaptation_speed_down;
+        postfx_settings.vignette_intensity = vol.vignette_intensity;
+        postfx_settings.chromatic_aberration = vol.chromatic_aberration;
     });
+    const rhi::TextureHandle color_lut = resolve_color_lut(postfx_settings.volume);
 
-    const Vec3 cam_pos(cam_tr.position[0], cam_tr.position[1], cam_tr.position[2]);
-    const Mat4 cam_rot = ecs::euler_yxz_deg_to_mat4(cam_tr.rotation_euler_deg);
+    // CameraOffset (head-bob / shake) is render-only, applied in camera space on top of Transform.
+    const Mat4 cam_base_rot = ecs::euler_yxz_deg_to_mat4(cam_tr.rotation_euler_deg);
+    const Vec3 cam_pos = Vec3(cam_tr.position[0], cam_tr.position[1], cam_tr.position[2]) +
+                         Vec3(cam_base_rot * Vec4(cam_offset.position[0], cam_offset.position[1],
+                                                  cam_offset.position[2], 0.0f));
+    const Mat4 cam_rot = cam_base_rot * ecs::euler_yxz_deg_to_mat4(cam_offset.rotation_deg);
     const Vec3 cam_fwd = glm::normalize(Vec3(cam_rot * Vec4(0.0f, 0.0f, -1.0f, 0.0f)));
     const Vec3 cam_up = glm::normalize(Vec3(cam_rot * Vec4(0.0f, 1.0f, 0.0f, 0.0f)));
     const Mat4 view = glm::lookAtRH(cam_pos, cam_pos + cam_fwd, cam_up);
@@ -336,7 +352,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         }
     }
 #endif
-    if (auto r = postfx_pipeline.register_with_rdg(render_graph, postfx_settings, camera); !r) {
+    if (auto r = postfx_pipeline.register_with_rdg(render_graph, postfx_settings, camera, color_lut); !r) {
         return std::unexpected(r.error());
     }
     if (auto r = render_graph.mark_output("final_ldr"); !r) {
@@ -396,7 +412,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         if (!emitters.empty()) {
             particles_graph.clear();
             if (auto r = gpu_particles.register_with_rdg(
-                    particles_graph, camera, emitters, config.fixed_dt);
+                    particles_graph, camera, emitters, particles_frozen() ? 0.0f : config.fixed_dt);
                 !r) {
                 return std::unexpected(r.error());
             }

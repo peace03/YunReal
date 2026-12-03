@@ -71,6 +71,24 @@ void World::register_core_components() {
         .member<float>("tonemap_contrast")
         .member<float>("tonemap_saturation")
         .member<uint32_t>("tonemap_look")
+        .member<bool>("auto_exposure_enabled")
+        .member<float>("min_ev")
+        .member<float>("max_ev")
+        .member<float>("adaptation_speed_up")
+        .member<float>("adaptation_speed_down")
+        .member<float>("histogram_low_percentile")
+        .member<float>("histogram_high_percentile")
+        .member<bool>("dof_enabled")
+        .member<float>("focus_distance_m")
+        .member<float>("aperture_f_stop")
+        .member<float>("sensor_height_mm")
+        .member<bool>("motion_blur_enabled")
+        .member<float>("shutter_angle_deg")
+        .member<float>("lens_flare_intensity")
+        .member<float>("vignette_intensity")
+        .member<float>("chromatic_aberration")
+        .member<float>("white_balance", 3)
+        .member<float>("lut_intensity")
         .add(flecs::OnInstantiate, flecs::Inherit);
 
     world_.component<RigidBody>("yr.RigidBody")
@@ -126,6 +144,7 @@ void World::register_core_components() {
     world_.component<CharacterInput>("yr.CharacterInput");
     world_.component<CharacterState>("yr.CharacterState");
     world_.component<Highlight>("yr.Highlight");
+    world_.component<CameraOffset>("yr.CameraOffset");
 
     world_.component<ParticleEmitter>("yr.ParticleEmitter")
         .member<float>("rate_per_sec")

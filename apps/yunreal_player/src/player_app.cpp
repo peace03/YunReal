@@ -110,18 +110,30 @@ int run_headless(const PlayerOptions& opts, PlayerHostServices& host) {
     f64 gpu_ms_sum = 0.0;
     u32 gpu_ms_count = 0;
     for (u32 f = 0; f < opts.frames; ++f) {
-        auto sim_res = runtime.step_simulation(1u, opts.fixed_dt, opts.seed);
-        if (!sim_res) {
-            std::cerr << "Error: simulation step failed: " << sim_res.error().message << '\n';
-            runtime.shutdown();
-            return 1;
+        if (runtime.time_scale() <= 0.0f) { // ctx.setTimeScale(0): scripts tick, sim frozen
+            if (auto r = step_paused_frame(host, runtime, opts.fixed_dt, opts.fixed_dt); !r) {
+                std::cerr << "Error: paused step failed: " << r.error().message << '\n';
+                runtime.shutdown();
+                return 1;
+            }
+        } else {
+            auto sim_res = runtime.step_simulation(1u, opts.fixed_dt, opts.seed);
+            if (!sim_res) {
+                std::cerr << "Error: simulation step failed: " << sim_res.error().message << '\n';
+                runtime.shutdown();
+                return 1;
+            }
+            last_physics_hash = sim_res->physics_state_hash;
         }
-        last_physics_hash = sim_res->physics_state_hash;
         // No window/overlay in headless mode: drain script queues so they never grow.
         if (auto* scripts = runtime.script_engine()) {
             (void)scripts->take_hud_commands();
             (void)scripts->take_mouse_lock_request();
             (void)scripts->take_rumble_request();
+        }
+        if (auto shot = process_screenshot_request(runtime, opts.project_name, nullptr, 0u);
+            shot && !*shot) {
+            std::cerr << "Warning: screenshot failed: " << describe(shot->error()) << '\n';
         }
 
         auto frame_res = runtime.render_frame();
@@ -461,7 +473,18 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
         const f32 frame_dt =
             std::clamp(std::chrono::duration<f32>(now - prev_time).count(), 0.0f, 0.1f);
         prev_time = now;
-        accumulator += frame_dt;
+        // ctx.setTimeScale: sim time advances by frame_dt * scale; at 0 only scripts tick
+        // (photo-mode free camera) with the real frame time.
+        const f32 time_scale = runtime.time_scale();
+        if (time_scale <= 0.0f) {
+            accumulator = 0.0f;
+            if (auto r = step_paused_frame(host, runtime, frame_dt, opts.fixed_dt); !r) {
+                yr::log_error("Paused step failed: " + r.error().message);
+                quit_requested = true;
+            }
+        } else {
+            accumulator += frame_dt * time_scale;
+        }
 
         u32 substeps = 0;
         while (accumulator >= opts.fixed_dt && substeps < 8u) {
@@ -472,6 +495,10 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
             }
             accumulator -= opts.fixed_dt;
             ++substeps;
+            if (runtime.time_scale() <= 0.0f) {
+                accumulator = 0.0f; // paused by a script: drop the remaining backlog
+                break;
+            }
         }
         if (substeps == 8u) {
             accumulator = 0.0f; // drop backlog instead of growing it forever (spiral of death)
@@ -496,6 +523,13 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
             yr::log_warn("Hot reload poll warning: " + r.error().message);
         }
 
+        if (auto shot = process_screenshot_request(runtime, opts.project_name, &hud, fb_h); shot) {
+            if (*shot) {
+                yr::log_info("Screenshot saved: " + shot->value().filename().string());
+            } else {
+                yr::log_warn("Screenshot failed: " + describe(shot->error()));
+            }
+        }
         if (auto r = runtime.render_frame(); !r) {
             yr::log_error("Render frame failed: " + r.error().message);
             break;

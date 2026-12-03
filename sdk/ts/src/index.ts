@@ -52,6 +52,8 @@ export type {
     Vec3,
 };
 
+export * from "./camera";
+
 export function vec3(x = 0, y = 0, z = 0): Vec3 {
     return [x, y, z];
 }

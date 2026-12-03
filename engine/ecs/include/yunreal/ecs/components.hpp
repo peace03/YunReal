@@ -81,6 +81,32 @@ struct PostProcessVolume {
     f32 tonemap_contrast = 1.0f;
     f32 tonemap_saturation = 1.0f;
     u32 tonemap_look = 0; // 0 = Default, 1 = Punchy
+
+    // ECR-G08 camera finishing. Defaults keep existing scenes unchanged (AE, DoF, motion blur,
+    // flare and LUT off; vignette 0.15; CA 0).
+    bool auto_exposure_enabled = false;
+    f32 min_ev = -4.0f;
+    f32 max_ev = 8.0f;
+    f32 adaptation_speed_up = 3.0f;
+    f32 adaptation_speed_down = 1.5f;
+    /// Fraction of the luminance histogram ignored at the dark / bright end (AE metering).
+    f32 histogram_low_percentile = 0.1f;
+    f32 histogram_high_percentile = 0.9f;
+    bool dof_enabled = false;
+    f32 focus_distance_m = 10.0f;
+    f32 aperture_f_stop = 2.8f;
+    f32 sensor_height_mm = 24.0f;
+    bool motion_blur_enabled = false;
+    f32 shutter_angle_deg = 180.0f;
+    f32 lens_flare_intensity = 0.0f;
+    f32 vignette_intensity = 0.15f;
+    f32 chromatic_aberration = 0.0f;
+    /// Linear RGB gains applied before tone mapping.
+    std::array<f32, 3> white_balance{1.0f, 1.0f, 1.0f};
+    f32 lut_intensity = 1.0f;
+    /// Scene-relative 1024x32 PNG strip (32 slices of 32x32, slice = blue); empty = no LUT.
+    /// Kept last: flecs reflection registers the members before it only.
+    std::string lut_texture;
 };
 
 // ---- Phase 3 components -------------------------------------------------
@@ -269,6 +295,13 @@ struct CharacterState {
     bool on_steep_slope = false;
     std::array<f32, 3> velocity{0.0f, 0.0f, 0.0f};
     std::array<f32, 3> ground_normal{0.0f, 1.0f, 0.0f};
+};
+
+/// Render-only camera-space offset (ctx.setCameraOffset): head-bob / shake never move the
+/// Transform, so physics and raycast aiming stay steady. Transient, never serialized.
+struct CameraOffset {
+    std::array<f32, 3> position{0.0f, 0.0f, 0.0f};
+    std::array<f32, 3> rotation_deg{0.0f, 0.0f, 0.0f}; // pitch (x), yaw (y), roll (z)
 };
 
 /// Render-only rim highlight (ctx.setHighlight); added to the G-Buffer emissive.

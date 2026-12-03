@@ -163,6 +163,16 @@ struct EngineRuntime::Impl {
     u64 frame_index = 0;
     u64 total_sim_steps = 0;
     f32 sim_time_seconds = 0.0f;
+    /// Real (unscaled) clock for eye adaptation; keeps running while the time scale is 0.
+    f32 adapt_time_seconds = 0.0f;
+    /// Last resolved PostProcessVolume::lut_texture: the file is looked up (and a bad one warned
+    /// about) only when the path or the scene directory changes, never every frame.
+    struct ColorLutCache {
+        std::string lut_path;
+        std::filesystem::path scene_dir;
+        rhi::TextureHandle handle; // invalid = missing or not a 1024x32 strip
+        bool resolved = false;
+    } color_lut_cache;
     RuntimeFrameStats last_stats{};
     std::vector<ai_bridge::PassTimingReport> last_pass_reports;
 
@@ -176,6 +186,8 @@ struct EngineRuntime::Impl {
     /// old entities, so scripts must be re-attached or gameplay stops.
     [[nodiscard]] Result<void> resync_after_scene_rebuild();
     [[nodiscard]] Result<void> apply_random_seed(u64 seed);
+    /// Time scale 0 frame: onUpdate(dt = 0) with ctx.unscaledDt, script queues; nothing advances.
+    [[nodiscard]] Result<void> run_paused_step(f32 unscaled_dt);
     /// Feeds "mesh"/"convex" colliders with CPU geometry of MeshRenderer keys (runtime_physics.cpp).
     void install_physics_mesh_provider();
     /// Feeds Terrain heightfield colliders from the same heightmap loader as the renderer.
@@ -218,6 +230,20 @@ struct EngineRuntime::Impl {
         const ai_bridge::AovCaptureRequest& request);
     [[nodiscard]] Result<ai_bridge::FrameReport> profile_frame_internal(u32 frames);
     [[nodiscard]] rhi::TextureHandle resolve_aov_texture(std::string_view aov_name) const noexcept;
+    /// Sets config.width/height and resizes the post-fx targets (runtime_screenshot.cpp).
+    [[nodiscard]] Result<void> set_render_size(u32 width, u32 height);
+    /// Restores the live render size on every exit path of a temporary capture resolution.
+    struct LiveSizeRestore {
+        Impl& self;
+        u32 width;
+        u32 height;
+        ~LiveSizeRestore();
+    };
+    /// True while particles must not advance (time scale 0 or a screenshot warm-up).
+    [[nodiscard]] bool particles_frozen() const noexcept;
+    bool capture_in_progress = false;
+    /// PostProcessVolume::lut_texture as a 1024x32 strip, or invalid (missing / wrong size).
+    [[nodiscard]] rhi::TextureHandle resolve_color_lut(const ecs::PostProcessVolume& volume);
 };
 
 namespace detail {

@@ -463,6 +463,7 @@ Result<void> EngineRuntime::Impl::initialize_gpu() {
 }
 
 void EngineRuntime::Impl::clear_mesh_cache() {
+    color_lut_cache = {}; // its handle lives in texture_cache
     if (!device) {
         mesh_cache.clear();
         texture_cache.clear();
@@ -558,34 +559,9 @@ Result<std::vector<std::string>> EngineRuntime::Impl::capture_aov_internal(
     }
 
     // Capture resolution is temporary: restore the live render size on every exit path.
-    const u32 live_w = config.width;
-    const u32 live_h = config.height;
-    struct RestoreLiveSize {
-        Impl& self;
-        u32 w;
-        u32 h;
-        ~RestoreLiveSize() {
-            if (self.config.width == w && self.config.height == h) {
-                return;
-            }
-            self.config.width = w;
-            self.config.height = h;
-            if (self.device && self.postfx_initialized) {
-                self.device->wait_idle();
-                (void)self.postfx_pipeline.resize(*self.device, w, h);
-            }
-        }
-    } restore_live_size{*this, live_w, live_h};
-
-    if (target_w != config.width || target_h != config.height) {
-        config.width = target_w;
-        config.height = target_h;
-        if (device && postfx_initialized) {
-            device->wait_idle();
-            if (auto r = postfx_pipeline.resize(*device, target_w, target_h); !r) {
-                return std::unexpected(r.error());
-            }
-        }
+    const LiveSizeRestore restore_live_size{*this, config.width, config.height};
+    if (auto r = set_render_size(target_w, target_h); !r) {
+        return std::unexpected(r.error());
     }
 
     std::vector<std::string> aovs = request.aovs;

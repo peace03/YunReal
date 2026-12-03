@@ -240,6 +240,10 @@ Result<void> compile_all_pipelines(rhi::IRhiDevice& device, PostFxState& impl) {
         return r;
     }
 
+    if (auto r = compile_cinema_pipelines(device, compiler, impl); !r) {
+        return r;
+    }
+
     return compile_compute_pipeline(
         device, compiler, "shaders/postfx/tonemap_agx.slang", "cs_tonemap_agx",
         {
@@ -249,6 +253,8 @@ Result<void> compile_all_pipelines(rhi::IRhiDevice& device, PostFxState& impl) {
             B{.set = 0, .binding = 3, .kind = K::Sampler},
             B{.set = 0, .binding = 4, .is_texture = true, .kind = K::TextureUav},
             B{.set = 0, .binding = 5, .is_texture = true, .kind = K::TextureSrv},
+            B{.set = 0, .binding = 6, .is_texture = true, .kind = K::TextureSrv},
+            B{.set = 0, .binding = 7, .is_texture = true, .kind = K::TextureSrv},
         },
         "PostFxTonemapAgxPipe", impl.tonemap_cs, impl.tonemap_pipe, impl.reversed_z);
 }

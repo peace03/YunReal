@@ -67,6 +67,19 @@ void attach_host_services(PlayerHostServices& host, runtime::EngineRuntime& runt
     sync_host_settings(host, runtime);
 }
 
+Result<void> step_paused_frame(PlayerHostServices& host,
+                               runtime::EngineRuntime& runtime,
+                               f32 frame_dt,
+                               f32 fixed_dt) {
+    struct RestoreStepDt {
+        platform::InputActionSystem& input;
+        f32 fixed_dt;
+        ~RestoreStepDt() { input.settings.step_dt = fixed_dt; }
+    } restore{host.input, fixed_dt};
+    host.input.settings.step_dt = frame_dt;
+    return runtime.step_paused(frame_dt);
+}
+
 void sync_host_settings(PlayerHostServices& host, runtime::EngineRuntime& runtime) {
     if (!host.store) {
         return;

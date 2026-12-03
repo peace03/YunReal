@@ -87,6 +87,14 @@ struct ScriptRumbleRequest {
     u32 duration_ms = 0;
 };
 
+/// Photo-mode capture queued by ctx.captureScreenshot() (one pending at most), drained by the
+/// player. Scripts never choose the path: the host writes into its screenshot folder.
+struct ScriptScreenshotRequest {
+    u32 width = 3840;
+    u32 height = 2160;
+    bool hide_ui = true;
+};
+
 /// Result of IScriptSceneQuery::raycast (entity_id = 0 when nothing was hit).
 struct ScriptRayHit {
     bool hit = false;
@@ -188,6 +196,20 @@ public:
 
     /// Latest ctx.input.rumble() request since the last call (nullopt = none).
     [[nodiscard]] virtual std::optional<ScriptRumbleRequest> take_rumble_request() { return std::nullopt; }
+
+    /// Game time scale set by ctx.setTimeScale() (0..4; 0 = paused, host then calls
+    /// step_paused instead of fixed steps). Reset to 1 by the host on scene load.
+    [[nodiscard]] virtual f32 time_scale() const noexcept { return 1.0f; }
+    virtual void set_time_scale(f32 scale) { (void)scale; }
+
+    /// Real seconds represented by the next update (ctx.unscaledDt). While paused the host also
+    /// uses it as the input system's stick -> delta step.
+    virtual void set_unscaled_dt(f32 seconds) { (void)seconds; }
+
+    /// Pending ctx.captureScreenshot() request (nullopt = none); clears it.
+    [[nodiscard]] virtual std::optional<ScriptScreenshotRequest> take_screenshot_request() {
+        return std::nullopt;
+    }
 };
 
 /// Creates the QuickJS-NG TypeScript scripting runtime instance.

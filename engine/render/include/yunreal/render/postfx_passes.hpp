@@ -17,6 +17,9 @@ struct PostFxSettings {
     ecs::PostProcessVolume volume;
     std::array<f32, 3> sun_direction{0.4f, 0.8f, 0.3f};
     f32 time_seconds = 0.0f;
+    /// Unscaled (real) seconds driving eye adaptation, so AE keeps adapting while the game is
+    /// paused (time scale 0). Going backwards (scene reload) snaps exposure to the new target.
+    f32 adapt_time_seconds = 0.0f;
     u32 frame_index = 0;
     /// A custom HDRI env cubemap already painted the background in deferred lighting: the sky
     /// pass then leaves it alone instead of replacing it with procedural atmosphere.
@@ -32,6 +35,8 @@ struct PostFxSettings {
     f32 aerial_perspective_strength = 1.0f;
 
     // Histogram-based eye adaptation (opt-in; manual exposure_ev stays as a compensation offset).
+    // These finishing fields mirror PostProcessVolume (the runtime copies them from `volume`);
+    // DoF, motion blur, flare, LUT, white balance and metering percentiles read `volume` directly.
     bool auto_exposure_enabled = false;
     f32 min_ev = -4.0f;
     f32 max_ev = 8.0f;
@@ -54,9 +59,12 @@ struct PostFxInputs {
     rhi::TextureHandle velocity{};
     rhi::TextureHandle shadow_cascades{};
     rhi::TextureHandle out_ldr_lit{};
+    /// Optional 1024x32 RGBA8 colour grading strip (volume.lut_texture); other sizes are ignored.
+    rhi::TextureHandle color_lut{};
 };
 
-/// Sky atmosphere, 3D froxel volumetric fog, TAA, Dual-Kawase bloom, and AgX tonemap pipeline.
+/// Sky atmosphere, 3D froxel volumetric fog, TAA, Bokeh DoF, motion blur, Dual-Kawase bloom,
+/// histogram auto exposure and AgX tonemap (lens flare, white balance, 3D LUT, vignette) pipeline.
 class PostFxPipeline {
 public:
     PostFxPipeline();
@@ -84,6 +92,16 @@ public:
                                            rhi::IRhiCommandList& cmd_list,
                                            const PostFxSettings& settings,
                                            const PostFxInputs& inputs);
+    /// Half-res near/far gather Bokeh depth of field (volume.dof_enabled).
+    [[nodiscard]] Result<void> execute_dof(rhi::IRhiDevice& device,
+                                           rhi::IRhiCommandList& cmd_list,
+                                           const PostFxSettings& settings,
+                                           const PostFxInputs& inputs);
+    /// Tile-max velocity reconstruction motion blur (volume.motion_blur_enabled).
+    [[nodiscard]] Result<void> execute_motion_blur(rhi::IRhiDevice& device,
+                                                   rhi::IRhiCommandList& cmd_list,
+                                                   const PostFxSettings& settings,
+                                                   const PostFxInputs& inputs);
     [[nodiscard]] Result<void> execute_bloom(rhi::IRhiDevice& device,
                                              rhi::IRhiCommandList& cmd_list,
                                              const PostFxSettings& settings,
@@ -98,10 +116,14 @@ public:
                                            const PostFxInputs& inputs);
     [[nodiscard]] Result<void> register_with_rdg(RenderGraph& graph,
                                                  const PostFxSettings& settings,
-                                                 const PbrCameraData& camera);
+                                                 const PbrCameraData& camera,
+                                                 rhi::TextureHandle color_lut = {});
 
     [[nodiscard]] rhi::TextureHandle taa_output() const noexcept;
     [[nodiscard]] rhi::TextureHandle bloom_output() const noexcept;
+    /// Last DoF / motion blur result (invalid until the pass ran).
+    [[nodiscard]] rhi::TextureHandle dof_output() const noexcept;
+    [[nodiscard]] rhi::TextureHandle motion_blur_output() const noexcept;
     void destroy(rhi::IRhiDevice& device);
 
 private:

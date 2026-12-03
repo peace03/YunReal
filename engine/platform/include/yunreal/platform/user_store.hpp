@@ -31,6 +31,11 @@ using FileValidator = bool (*)(std::string_view contents);
 /// `YR_USER_DATA_DIR/<project>` when the env var is set, else `%LOCALAPPDATA%/<project>`.
 [[nodiscard]] Result<std::filesystem::path> resolve_user_data_dir(std::string_view project_name);
 
+/// Photo-mode screenshot folder: `YR_USER_DATA_DIR/<project>/screenshots` when the env var is
+/// set (tests never touch the real Pictures folder), else `FOLDERID_Pictures/<project>`.
+/// The directory is not created here.
+[[nodiscard]] Result<std::filesystem::path> resolve_screenshot_dir(std::string_view project_name);
+
 struct SaveData {
     u32 data_version = 0;
     std::string payload; ///< JSON text written by the game

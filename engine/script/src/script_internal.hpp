@@ -116,6 +116,11 @@ struct JsBridgeState {
     bool quit_requested = false;
     bool quit_on_escape = true;
     std::optional<ScriptRumbleRequest> rumble_request;
+    /// ECR-U06 photo mode: script-set time scale (0..4), the real dt of the current step and a
+    /// pending ctx.captureScreenshot request (one at a time).
+    f32 time_scale = 1.0f;
+    f32 unscaled_dt = 0.0f;
+    std::optional<ScriptScreenshotRequest> screenshot_request;
 };
 
 class ScopedJsValue {
@@ -182,6 +187,9 @@ private:
 /// Registers the ECR-U07/U02 ctx.save / settings / input / quit members
 /// (quickjs_bindings_persistence_input.cpp).
 [[nodiscard]] Result<void> install_persistence_input_bindings(JSContext* ctx);
+/// Registers the ECR-U06/U03 time scale / post-process / camera offset / screenshot members
+/// (quickjs_bindings_photo.cpp).
+[[nodiscard]] Result<void> install_photo_bindings(JSContext* ctx);
 /// Applies the stored input.* settings (sensitivity, invert_y, binding overrides) to state.input.
 void apply_input_settings(JsBridgeState& state);
 /// End of one simulation step: persists a finished rebind, then consumes input edges/deltas.

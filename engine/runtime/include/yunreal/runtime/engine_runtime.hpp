@@ -145,6 +145,28 @@ public:
                                                         f32 fixed_dt = 1.0f / 60.0f,
                                                         u64 seed = 42);
 
+    /// Script-controlled time scale (ctx.setTimeScale; 1 without scripts). Hosts advance their
+    /// fixed-step accumulator by frame_dt * time_scale() and call step_paused() while it is 0.
+    [[nodiscard]] f32 time_scale() const noexcept;
+
+    /// One paused frame (time scale 0): onUpdate(ctx, dt = 0) with ctx.unscaledDt = unscaled_dt,
+    /// input consumption and script queues only. Physics, animation, onFixedUpdate, ECS systems,
+    /// particles and sim time stay frozen; eye adaptation keeps using unscaled_dt.
+    [[nodiscard]] Result<void> step_paused(f32 unscaled_dt);
+
+    /// Draws UI into the captured `final_ldr` (RGBA8) before readback; arguments are the target
+    /// and the capture size.
+    using CaptureOverlayFn =
+        std::function<Result<void>(rhi::IRhiDevice&, rhi::TextureHandle target, u32 width, u32 height)>;
+
+    /// Renders the current (frozen) frame at width x height (16..8192), warms TAA/streaming up
+    /// for a few frames and writes the tonemapped image as PNG to `png_path`. The live size is
+    /// restored afterwards. `overlay` (may be empty) composites UI before readback.
+    [[nodiscard]] Result<void> capture_screenshot(u32 width,
+                                                  u32 height,
+                                                  const std::filesystem::path& png_path,
+                                                  const CaptureOverlayFn& overlay = {});
+
     /// Resizes offscreen rendering targets.
     [[nodiscard]] Result<void> resize(u32 width, u32 height);
 

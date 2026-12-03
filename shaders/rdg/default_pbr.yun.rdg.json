@@ -96,6 +96,24 @@
       "uav": true
     },
     {
+      "name": "dof_output",
+      "kind": "texture_2d",
+      "format": "RGBA16_FLOAT",
+      "scale": 1.0,
+      "transient": true,
+      "render_target": false,
+      "uav": true
+    },
+    {
+      "name": "motion_blur_output",
+      "kind": "texture_2d",
+      "format": "RGBA16_FLOAT",
+      "scale": 1.0,
+      "transient": true,
+      "render_target": false,
+      "uav": true
+    },
+    {
       "name": "bloom_result",
       "kind": "texture_2d",
       "format": "RGBA16_FLOAT",
@@ -214,13 +232,45 @@
       ]
     },
     {
+      "name": "dof",
+      "type": "compute",
+      "shader": "shaders/postfx/dof.slang",
+      "enabled": true,
+      "reads": [
+        "hdr_lit",
+        "taa_output",
+        "depth"
+      ],
+      "writes": [
+        "dof_output"
+      ]
+    },
+    {
+      "name": "motion_blur",
+      "type": "compute",
+      "shader": "shaders/postfx/motion_blur.slang",
+      "enabled": true,
+      "reads": [
+        "hdr_lit",
+        "taa_output",
+        "dof_output",
+        "gbuffer_velocity",
+        "depth"
+      ],
+      "writes": [
+        "motion_blur_output"
+      ]
+    },
+    {
       "name": "bloom",
       "type": "compute",
       "shader": "shaders/postfx/bloom.slang",
       "enabled": true,
       "reads": [
         "hdr_lit",
-        "taa_output"
+        "taa_output",
+        "dof_output",
+        "motion_blur_output"
       ],
       "writes": [
         "bloom_result"
@@ -234,7 +284,10 @@
       "reads": [
         "hdr_lit",
         "taa_output",
-        "bloom_result"
+        "dof_output",
+        "motion_blur_output",
+        "bloom_result",
+        "depth"
       ],
       "writes": [
         "final_ldr"

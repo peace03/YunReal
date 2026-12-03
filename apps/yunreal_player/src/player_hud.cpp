@@ -1,9 +1,13 @@
 #include "player_hud.hpp"
 
+#include "yunreal/platform/user_store.hpp"
+
 #include <imgui.h>
 #include <imgui_freetype.h>
 
 #include <algorithm>
+#include <chrono>
+#include <format>
 #include <system_error>
 
 namespace yr::player {
@@ -244,7 +248,8 @@ Result<void> PlayerHudOverlay::render(rhi::IRhiDevice& device,
                                       rhi::TextureHandle target,
                                       rhi::Format format,
                                       u32 width,
-                                      u32 height) {
+                                      u32 height,
+                                      f32 scale) {
     if (items_.empty() || context_ == nullptr || !renderer_.is_initialized()) {
         return {};
     }
@@ -258,12 +263,13 @@ Result<void> PlayerHudOverlay::render(rhi::IRhiDevice& device,
     ImDrawList* list = ImGui::GetForegroundDrawList();
     ImFont* font = ImGui::GetFont();
     for (const auto& item : items_) {
-        const f32 shadow = std::max(1.0f, item.size / 16.0f);
-        list->AddText(font, item.size, ImVec2(item.x + shadow, item.y + shadow),
+        const f32 size = item.size * scale;
+        const ImVec2 pos(item.x * scale, item.y * scale);
+        const f32 shadow = std::max(1.0f, size / 16.0f);
+        list->AddText(font, size, ImVec2(pos.x + shadow, pos.y + shadow),
                       IM_COL32(0, 0, 0, static_cast<int>(item.color[3] * 160.0f)),
                       item.text.c_str());
-        list->AddText(font, item.size, ImVec2(item.x, item.y), to_col(item.color, 1.0f),
-                      item.text.c_str());
+        list->AddText(font, size, pos, to_col(item.color, 1.0f), item.text.c_str());
     }
     ImGui::Render();
 
@@ -274,6 +280,40 @@ Result<void> PlayerHudOverlay::render(rhi::IRhiDevice& device,
         return std::unexpected(stats.error());
     }
     return {};
+}
+
+std::optional<Result<std::filesystem::path>> process_screenshot_request(
+    runtime::EngineRuntime& runtime,
+    std::string_view project_name,
+    PlayerHudOverlay* hud,
+    u32 live_height) {
+    auto* scripts = runtime.script_engine();
+    const auto request = scripts != nullptr ? scripts->take_screenshot_request()
+                                            : std::optional<script::ScriptScreenshotRequest>{};
+    if (!request) {
+        return std::nullopt;
+    }
+    auto dir = platform::resolve_screenshot_dir(project_name);
+    if (!dir) {
+        return std::unexpected(dir.error());
+    }
+    const auto now = std::chrono::system_clock::now();
+    const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()) % 1000;
+    const std::string stamp =
+        std::format("{:%Y%m%d_%H%M%S}_{:03}", std::chrono::floor<std::chrono::seconds>(now), ms.count());
+    std::filesystem::path path = *dir / (std::string(project_name) + "_" + stamp + ".png");
+
+    runtime::EngineRuntime::CaptureOverlayFn overlay;
+    if (!request->hide_ui && hud != nullptr && live_height > 0) {
+        overlay = [hud, live_height](rhi::IRhiDevice& device, rhi::TextureHandle target, u32 w, u32 h) {
+            return hud->render(device, target, rhi::Format::RGBA8_UNORM, w, h,
+                               static_cast<f32>(h) / static_cast<f32>(live_height));
+        };
+    }
+    if (auto r = runtime.capture_screenshot(request->width, request->height, path, overlay); !r) {
+        return std::unexpected(r.error());
+    }
+    return path;
 }
 
 } // namespace yr::player

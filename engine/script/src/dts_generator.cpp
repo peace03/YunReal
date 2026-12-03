@@ -86,6 +86,33 @@ export interface PostProcessVolume {
     tonemap_saturation?: number;
     /** 0 = Default, 1 = Punchy. */
     tonemap_look?: number;
+    /** Histogram eye adaptation (exposure_ev stays a compensation offset). Default off. */
+    auto_exposure_enabled?: boolean;
+    min_ev?: number;
+    max_ev?: number;
+    /** 1/s toward a brighter / darker scene. */
+    adaptation_speed_up?: number;
+    adaptation_speed_down?: number;
+    /** Histogram fraction ignored at the dark / bright end (0..1, low < high). */
+    histogram_low_percentile?: number;
+    histogram_high_percentile?: number;
+    /** Bokeh depth of field (physical camera). Default off. */
+    dof_enabled?: boolean;
+    focus_distance_m?: number;
+    aperture_f_stop?: number;
+    sensor_height_mm?: number;
+    /** Camera + object motion blur; 0 shutter = off. Default off. */
+    motion_blur_enabled?: boolean;
+    shutter_angle_deg?: number;
+    /** Sun ghosts/halo scaled by sun visibility (0 = off). */
+    lens_flare_intensity?: number;
+    vignette_intensity?: number;
+    chromatic_aberration?: number;
+    /** Linear RGB gains before tone mapping. */
+    white_balance?: Vec3;
+    /** Scene-relative 1024x32 PNG strip (32 slices of 32x32, blue = slice); "" = none. */
+    lut_texture?: string;
+    lut_intensity?: number;
 }
 
 )dts"
@@ -174,6 +201,30 @@ R"dts(export interface ScriptContext<TProps = Record<string, unknown>> {
     setQuitOnEscape(enabled: boolean): void;
     /** Closes the player normally after the current frame. */
     quit(): void;
+    /** Game speed 0..4 (finite; 1 on scene load). 0 pauses physics, animation, particles and
+     *  onFixedUpdate; onUpdate keeps running with dt = 0 (move free cameras with unscaledDt).
+     *  Code that moves things without multiplying by dt keeps moving while paused. */
+    setTimeScale(scale: number): void;
+    readonly timeScale: number;
+    /** Real seconds this update stands for (also while paused). */
+    readonly unscaledDt: number;
+    /** First PostProcessVolume in the scene (copy), undefined without one. */
+    getPostProcess(): PostProcessVolume | undefined;
+    /** Updates fields of the first PostProcessVolume. False (nothing changed) without a volume,
+     *  for unknown fields or out-of-range values. Restore the original values yourself. */
+    setPostProcess(values: Partial<PostProcessVolume>): boolean;
+    /** Render-only camera-space offset of this Camera entity (head-bob, shake). The Transform,
+     *  physics and raycast aiming are unaffected. Not saved; zero/omitted clears it. */
+    setCameraOffset(offset: { position?: Vec3; rotationDeg?: Vec3 }): void;
+    /** Queues a PNG of the next frame (width/height 16..8192, format "png", hideUI default true)
+     *  into the user's Pictures/<project> folder (YR_USER_DATA_DIR/<project>/screenshots when
+     *  set). False when invalid, another capture is pending or no project is connected. */
+    captureScreenshot(opts?: {
+        width?: number;
+        height?: number;
+        format?: "png";
+        hideUI?: boolean;
+    }): boolean;
 }
 
 /** Writes are synchronous and flushed to disk: call on checkpoints/menus, never every onUpdate
@@ -282,6 +333,137 @@ export declare const Log: {
 export declare function vec3(x?: number, y?: number, z?: number): Vec3;
 export declare function addVec3(a: Vec3, b: Vec3): Vec3;
 export declare function scaleVec3(v: Vec3, scalar: number): Vec3;
+)dts"
+R"dts(
+/** Frame-rate independent smoothing: closes half of the gap to `target` every `halfLife`
+ *  seconds (same result at 30/60/144 Hz). dt <= 0 keeps `current`; halfLife <= 0 snaps. */
+export declare function damp(current: number, target: number, halfLife: number, dt: number): number;
+export declare function dampVec3(current: Vec3, target: Vec3, halfLife: number, dt: number): Vec3;
+/** Shortest signed difference b - a in degrees, in [-180, 180). */
+export declare function deltaAngleDeg(a: number, b: number): number;
+/** Smoothstep easing for camera tracks. */
+export declare function easeInOut(u: number): number;
+/** Unit forward (-Z) of a yaw/pitch camera in degrees (YXZ order, like Transform). */
+export declare function forwardFromYawPitch(yawDeg: number, pitchDeg: number): Vec3;
+
+/** Player-facing camera toggles; every effect can be switched off on its own. */
+export interface CameraFeelOptions {
+    /** false: the arm snaps to the collision distance without easing (still never clips). */
+    springArm: boolean;
+    headBob: boolean;
+    /** Head-bob amplitude multiplier 0..1. */
+    headBobStrength: number;
+    fovKick: boolean;
+    /** Handheld shake on camera tracks. */
+    splineShake: boolean;
+}
+export declare const defaultCameraFeelOptions: Readonly<CameraFeelOptions>;
+/** Reads camera.spring_arm / head_bob / head_bob_strength / fov_kick / spline_shake from
+ *  ctx.settings (defaults when missing or not connected). */
+export declare function loadCameraFeelOptions(ctx: ScriptContext<any>): CameraFeelOptions;
+
+export interface SpringArmOptions {
+    /** Rest length in metres. */
+    length: number;
+    /** Half-size of the probe square around the centre ray (default 0.2). */
+    probeRadius?: number;
+    /** Shortest arm length (default 0.2). */
+    minLength?: number;
+    /** Collider layers that block the camera (default all). */
+    layerMask?: number;
+    /** Half-life of growing back after an obstacle is gone (default 0.15; shrinking is instant). */
+    returnHalfLife?: number;
+}
+/** Third-person boom: five rays (centre + four probe corners) from the pivot along `back`. */
+export declare class SpringArm {
+    length: number;
+    probeRadius: number;
+    minLength: number;
+    layerMask: number | undefined;
+    returnHalfLife: number;
+    /** Current arm length after collision and easing. */
+    current: number;
+    constructor(opts: SpringArmOptions);
+    /** Collision-limited arm length for this frame (no easing). */
+    probe(ctx: ScriptContext<any>, pivot: Vec3, back: Vec3): number;
+    /** Camera position: obstacles shorten the arm at once, it grows back with returnHalfLife
+     *  (instantly when `smooth` is false). */
+    update(ctx: ScriptContext<any>, pivot: Vec3, back: Vec3, dt: number, smooth?: boolean): Vec3;
+}
+
+export interface HeadBobOptions {
+    /** Metres walked per left-right cycle (default 1.4). */
+    stepLength?: number;
+    /** Vertical amplitude in metres (default 0.035). */
+    amplitude?: number;
+    /** Lateral sway in metres (default 0.02). */
+    sway?: number;
+    /** Roll in degrees (default 0.5). */
+    rollDeg?: number;
+    /** Fade in/out half-life (default 0.08). */
+    halfLife?: number;
+}
+/** Walk bob driven by distance travelled, applied with ctx.setCameraOffset (render-only). */
+export declare class HeadBob {
+    stepLength: number;
+    amplitude: number;
+    sway: number;
+    rollDeg: number;
+    halfLife: number;
+    phase: number;
+    weight: number;
+    constructor(opts?: HeadBobOptions);
+    /** `speed`: horizontal ground speed in m/s (0 while airborne). Returns the applied offset. */
+    update(
+        ctx: ScriptContext<any>,
+        speed: number,
+        dt: number,
+        options?: Pick<CameraFeelOptions, "headBob" | "headBobStrength">
+    ): { position: Vec3; rotationDeg: Vec3 };
+}
+
+/** FOV kick: impulses (landing, hit) plus a sustained offset (sprint), both eased. */
+export declare class FovKick {
+    baseFovDeg: number;
+    maxKickDeg: number;
+    halfLife: number;
+    sustained: number;
+    current: number;
+    impulse: number;
+    constructor(baseFovDeg: number, opts?: { maxKickDeg?: number; halfLife?: number });
+    kick(deg: number): void;
+    setSustained(deg: number): void;
+    /** Applies and returns the field of view (base only when `enabled` is false). */
+    update(ctx: ScriptContext<any>, dt: number, enabled?: boolean): number;
+}
+
+export interface CameraKey {
+    /** Seconds from the start of the track. */
+    t: number;
+    position: Vec3;
+    rotationDeg: Vec3;
+    fovDeg?: number;
+}
+export interface CameraSample {
+    position: Vec3;
+    rotationDeg: Vec3;
+    fovDeg?: number;
+}
+/** Catmull-Rom camera rail (keys sorted by t; a later key with the same t wins; non-finite keys
+ *  dropped). Rotations take the shortest way. */
+export declare class CameraTrack {
+    readonly keys: CameraKey[];
+    loop: boolean;
+    ease: (u: number) => number;
+    /** Handheld shake amplitude in degrees (0 = off). */
+    shakeDeg: number;
+    constructor(keys: CameraKey[], opts?: { loop?: boolean; ease?: (u: number) => number; shakeDeg?: number });
+    readonly duration: number;
+    /** Pose at `time` seconds (clamped, or wrapped when looping); undefined without keys. */
+    sample(time: number, shake?: boolean): CameraSample | undefined;
+    /** Moves this script's camera to the pose at `time` (scale kept). False without keys. */
+    apply(ctx: ScriptContext<any>, time: number, options?: Pick<CameraFeelOptions, "splineShake">): boolean;
+}
 
 declare global {
     function __yr_get_transform(entityId: number): Transform;
