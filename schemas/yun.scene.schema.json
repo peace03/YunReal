@@ -164,6 +164,7 @@
             "cliff_slope_threshold": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.82 },
             "blend_depth": { "type": "number", "exclusiveMinimum": 0.0, "default": 0.2 },
             "macro_albedo": { "type": "string" },
+            "virtual_texture_pack": { "type": "string", "default": "" },
             "detail_fade_start_m": { "type": "number", "minimum": 0.0, "default": 40.0 },
             "detail_fade_end_m": { "type": "number", "minimum": 0.0, "default": 120.0 },
             "clipmap_cell_m": { "type": "number", "exclusiveMinimum": 0.0, "default": 0.5 },
