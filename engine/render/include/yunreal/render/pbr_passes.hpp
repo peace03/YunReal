@@ -9,6 +9,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -188,6 +189,35 @@ struct CsmCascadeData {
     rhi::TextureHandle shadow_array_tex{};
 };
 
+/// GPU data of one heightfield terrain (ECR-G01), drawn as a geometry clipmap inside the
+/// G-Buffer pass (pass "terrain_gbuffer", after the meshes, depth/colors loaded) and every CSM
+/// cascade (passes "terrain_shadow_<c>"). Built by the runtime from an ecs::Terrain.
+struct PbrTerrainData {
+    static constexpr u32 kMaxLayers = 8;
+    rhi::TextureHandle heights{};            ///< R32_FLOAT, width x depth samples, meters (local Y)
+    std::array<rhi::TextureHandle, 2> splatmaps{}; ///< RGBA8 weights of layers 0-3 / 4-7 (UV = local XZ / extent)
+    rhi::TextureHandle layer_albedo_height{}; ///< Texture2DArray RGBA8_SRGB: rgb albedo, a height
+    rhi::TextureHandle layer_normal{};       ///< Texture2DArray RGBA8_UNORM tangent-space normals
+    rhi::TextureHandle layer_orm{};          ///< Texture2DArray RGBA8_UNORM occlusion/roughness/metallic
+    rhi::TextureHandle macro_albedo{};       ///< Optional far-distance color over the whole terrain
+    std::array<f32, 3> origin{0.0f, 0.0f, 0.0f}; ///< world position of sample (0, 0)
+    u32 width = 0;
+    u32 depth = 0;
+    f32 sample_spacing_m = 1.0f;
+    f32 min_height = 0.0f; ///< local height range (culling bounds)
+    f32 max_height = 0.0f;
+    u32 layer_count = 0;
+    std::array<f32, kMaxLayers> layer_tiling_m{2.0f, 2.0f, 2.0f, 2.0f, 2.0f, 2.0f, 2.0f, 2.0f};
+    u32 cliff_layer = 0;
+    f32 cliff_slope_threshold = 0.82f;
+    f32 blend_depth = 0.2f;
+    f32 detail_fade_start_m = 40.0f;
+    f32 detail_fade_end_m = 120.0f;
+    f32 clipmap_cell_m = 0.5f;
+    u32 clipmap_levels = 7;
+    bool cast_shadows = true;
+};
+
 struct PbrPipelineDesc {
     u32 shadow_map_resolution = 2048;
     u32 ibl_env_size = 512;
@@ -259,6 +289,11 @@ public:
                                                   const IblResources& ibl,
                                                   rhi::TextureHandle depth_tex,
                                                   rhi::TextureHandle hdr_lit);
+    /// Terrain drawn by render_gbuffer/render_shadow_cascades (and their RDG passes) until
+    /// replaced; std::nullopt removes it. The textures stay owned by the caller.
+    void set_terrain(std::optional<PbrTerrainData> terrain);
+    /// Clipmap patches drawn by the last terrain G-Buffer pass (after frustum culling).
+    [[nodiscard]] u32 last_terrain_patch_count() const noexcept;
     [[nodiscard]] Result<void> register_with_rdg(RenderGraph& graph,
                                                  const PbrCameraData& camera,
                                                  const PbrLightData& lights,

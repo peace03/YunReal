@@ -4,9 +4,15 @@
 
 #include <array>
 #include <cstddef>
+#include <filesystem>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
+
+namespace yr::asset {
+class IShaderCompiler;
+}
 
 namespace yr::render::pbr_detail {
 
@@ -150,6 +156,46 @@ struct alignas(16) TransparentDrawConstantsGpu {
 };
 static_assert(sizeof(TransparentDrawConstantsGpu) == 96);
 
+/// cbuffer TerrainConstants (shaders/pbr/terrain_common.slang).
+struct alignas(16) TerrainConstantsGpu {
+    std::array<f32, 16> view_proj{};
+    std::array<f32, 16> prev_view_proj{};
+    std::array<f32, 4> jitter_inv_res{0.0f, 0.0f, 1.0f, 1.0f};
+    std::array<f32, 4> camera_pos{0.0f, 0.0f, 0.0f, 1.0f};
+    std::array<f32, 4> lod_camera{0.0f, 0.0f, 48.0f, 61.0f};
+    std::array<f32, 4> origin_spacing{0.0f, 0.0f, 0.0f, 1.0f};
+    std::array<f32, 4> extent_samples{0.0f, 0.0f, 2.0f, 2.0f};
+    std::array<f32, 4> material0{0.0f, 0.0f, 0.82f, 0.2f};
+    std::array<f32, 4> material1{40.0f, 120.0f, 0.0f, 0.0f};
+    std::array<f32, 8> layer_tiling{2.0f, 2.0f, 2.0f, 2.0f, 2.0f, 2.0f, 2.0f, 2.0f};
+};
+static_assert(sizeof(TerrainConstantsGpu) == 272);
+
+/// StructuredBuffer<TerrainPatch> element.
+struct alignas(16) TerrainPatchGpu {
+    std::array<f32, 4> origin_cell_level{};
+    std::array<u32, 4> quads{};
+};
+static_assert(sizeof(TerrainPatchGpu) == 32);
+
+/// Terrain clipmap pipelines, shared patch mesh and the active terrain (terrain_pass.cpp).
+struct TerrainPassState {
+    rhi::ShaderHandle vs{};
+    rhi::ShaderHandle fs{};
+    rhi::ShaderHandle legacy_fs{};
+    rhi::ShaderHandle shadow_vs{};
+    rhi::ShaderHandle shadow_fs{};
+    rhi::PipelineHandle gbuffer_pso{};
+    rhi::PipelineHandle gbuffer_legacy_pso{};
+    rhi::PipelineHandle shadow_pso{};
+    rhi::BufferHandle patch_vb{}; ///< float2 grid coordinates of the 34 x 34 patch vertices
+    rhi::BufferHandle patch_ib{};
+    u32 patch_index_count = 0;
+    rhi::TextureHandle fallback_layers{}; ///< 2-slice RGBA8 array for terrains without layers
+    std::optional<PbrTerrainData> data;
+    u32 last_patch_count = 0;
+};
+
 struct BufferSlice {
     rhi::BufferHandle buffer{};
     u64 offset_bytes = 0;
@@ -290,6 +336,20 @@ struct PbrPipeline::Impl {
     u32 prefilter_mip_levels = 5;
 
     [[nodiscard]] Result<void> init_samplers_and_fallbacks(rhi::IRhiDevice& device);
+
+    pbr_detail::TerrainPassState terrain{};
+    [[nodiscard]] Result<void> init_terrain(rhi::IRhiDevice& device, asset::IShaderCompiler& compiler,
+                                            const std::filesystem::path& shader_dir);
+    void destroy_terrain(rhi::IRhiDevice& device);
+    /// Clipmap terrain into the G-Buffer (own render pass, loads what the meshes wrote).
+    [[nodiscard]] Result<void> render_terrain_gbuffer(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,
+                                                      const PbrCameraData& camera,
+                                                      const PbrGbufferTargets& targets);
+    /// Clipmap terrain as a caster into one CSM cascade slice (own render pass, depth loaded).
+    [[nodiscard]] Result<void> render_terrain_shadow(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,
+                                                     const PbrCameraData& camera,
+                                                     const std::array<f32, 16>& light_view_proj,
+                                                     rhi::TextureHandle shadow_array, u32 cascade);
 };
 
 } // namespace yr::render
