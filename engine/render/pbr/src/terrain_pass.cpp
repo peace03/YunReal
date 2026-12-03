@@ -33,10 +33,12 @@ constexpr u32 kVerts = terrain::kPatchVertsPerSide;
     const Vec2 lod = lod_camera_local(t, camera);
     const u32 width = std::max(camera.width, 1u);
     const u32 height = std::max(camera.height, 1u);
-    u32 splat_count = 0;
-    for (const auto& s : t.splatmaps) {
-        splat_count += s.is_valid() ? 1u : 0u;
-    }
+    // Map 1 without map 0 would shift layer indices: count only the valid prefix.
+    const u32 splat_count = !t.splatmaps[0].is_valid() ? 0u : (t.splatmaps[1].is_valid() ? 2u : 1u);
+    // Layers need all three arrays (the white fallback is no valid normal/ORM data).
+    const bool has_layers =
+        t.layer_albedo_height.is_valid() && t.layer_normal.is_valid() && t.layer_orm.is_valid();
+    const u32 layer_count = has_layers ? std::min(t.layer_count, PbrTerrainData::kMaxLayers) : 0u;
     pbr_detail::TerrainConstantsGpu c{
         .view_proj = view_proj,
         .prev_view_proj = camera.prev_view_proj,
@@ -46,7 +48,7 @@ constexpr u32 kVerts = terrain::kPatchVertsPerSide;
         .lod_camera = {lod.x, lod.y, terrain::kMorphStartCells, terrain::kMorphEndCells},
         .origin_spacing = {t.origin[0], t.origin[1], t.origin[2], t.sample_spacing_m},
         .extent_samples = {extent.x, extent.y, static_cast<f32>(t.width), static_cast<f32>(t.depth)},
-        .material0 = {static_cast<f32>(std::min(t.layer_count, PbrTerrainData::kMaxLayers)),
+        .material0 = {static_cast<f32>(layer_count),
                       static_cast<f32>(t.cliff_layer), t.cliff_slope_threshold, std::max(t.blend_depth, 1e-3f)},
         .material1 = {t.detail_fade_start_m, std::max(t.detail_fade_end_m, t.detail_fade_start_m + 1e-3f),
                       t.macro_albedo.is_valid() ? 1.0f : 0.0f, static_cast<f32>(splat_count)},

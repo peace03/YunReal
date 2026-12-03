@@ -196,6 +196,7 @@ struct PbrTerrainData {
     static constexpr u32 kMaxLayers = 8;
     rhi::TextureHandle heights{};            ///< R32_FLOAT, width x depth samples, meters (local Y)
     std::array<rhi::TextureHandle, 2> splatmaps{}; ///< RGBA8 weights of layers 0-3 / 4-7 (UV = local XZ / extent)
+    /// Layer arrays need array_size >= 2 (a single slice gets a plain 2D view).
     rhi::TextureHandle layer_albedo_height{}; ///< Texture2DArray RGBA8_SRGB: rgb albedo, a height
     rhi::TextureHandle layer_normal{};       ///< Texture2DArray RGBA8_UNORM tangent-space normals
     rhi::TextureHandle layer_orm{};          ///< Texture2DArray RGBA8_UNORM occlusion/roughness/metallic

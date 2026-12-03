@@ -163,4 +163,54 @@ inline std::unique_ptr<rhi::IRhiDevice> make_device() {
     return std::move(*dev);
 }
 
+/// Headless PBR pipeline + G-Buffer targets rendering one terrain.
+struct TerrainRig {
+    std::unique_ptr<rhi::IRhiDevice> device;
+    render::PbrPipeline pbr;
+    pbr_test::GbufferTargetBundle bundle{};
+    rhi::TextureHandle emissive{};
+    HeightTexture heights{};
+    u32 width = 320;
+    u32 height = 180;
+
+    bool init(bool csm, u32 samples, f32 spacing, Vec3 origin, const std::function<f32(f32, f32)>& fn) {
+        device = make_device();
+        if (!device) {
+            WARN("Skipping terrain GPU test: no Vulkan device");
+            return false;
+        }
+        REQUIRE(pbr.initialize(*device, {.shadow_map_resolution = 1024, .ibl_env_size = 32, .enable_gtao = false,
+                                         .enable_csm = csm, .reversed_z = true})
+                    .has_value());
+        bundle = pbr_test::GbufferTargetBundle::create(*device, width, height);
+        auto em = device->create_texture({.width = width, .height = height, .format = rhi::Format::RGBA16_FLOAT,
+                                          .render_target = true, .debug_name = "test_terrain_emissive"});
+        REQUIRE(em.has_value());
+        emissive = *em;
+        bundle.targets.emissive = emissive;
+        heights = make_heights(*device, samples, samples, spacing, fn);
+        pbr.set_terrain(terrain_data(heights, samples, samples, spacing, origin));
+        return true;
+    }
+
+    void gbuffer(const render::PbrCameraData& cam, DepthReader* depth = nullptr) {
+        auto cmd = device->create_command_list();
+        REQUIRE(cmd.has_value());
+        (*cmd)->begin();
+        REQUIRE(pbr.render_gbuffer(*device, **cmd, cam, {}, bundle.targets).has_value());
+        if (depth) depth->record(*device, **cmd, bundle.targets.depth, width, height);
+        (*cmd)->end();
+        REQUIRE(device->submit(**cmd).has_value());
+    }
+
+    ~TerrainRig() {
+        if (!device) return;
+        device->wait_idle();
+        pbr.destroy(*device);
+        device->destroy_texture(heights.tex);
+        device->destroy_texture(emissive);
+        bundle.destroy(*device);
+    }
+};
+
 } // namespace yr::terrain_test

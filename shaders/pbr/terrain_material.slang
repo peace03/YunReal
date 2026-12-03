@@ -1,4 +1,30 @@
-// ECR-G01 terrain material (filled in by the splat/triplanar material commit).
+// ECR-G01/G02 terrain material: height-blended splat layers (top 4 of up to 8), a triplanar cliff
+// layer with whiteout normal blending, and a detail -> macro albedo fade with distance.
+// Included after terrain_common.slang (material0/material1/layer_tiling constants).
+
+[[vk::binding(3, 0)]]
+Texture2D<float4> g_splat0; // weights of layers 0-3
+
+[[vk::binding(4, 0)]]
+Texture2D<float4> g_splat1; // weights of layers 4-7
+
+[[vk::binding(5, 0)]]
+Texture2DArray<float4> g_layer_albedo_height; // rgb albedo (sRGB), a height
+
+[[vk::binding(6, 0)]]
+Texture2DArray<float4> g_layer_normal;
+
+[[vk::binding(7, 0)]]
+Texture2DArray<float4> g_layer_orm; // r occlusion, g roughness, b metallic
+
+[[vk::binding(8, 0)]]
+Texture2D<float4> g_macro_albedo;
+
+[[vk::binding(9, 0)]]
+SamplerState g_layer_sampler; // linear repeat, anisotropic
+
+[[vk::binding(10, 0)]]
+SamplerState g_clamp_sampler;
 
 struct TerrainSurface {
     float3 albedo;
@@ -7,11 +33,137 @@ struct TerrainSurface {
     float metallic;
 };
 
+struct LayerTexel {
+    float4 albedo_height;
+    float3 tangent_normal; // [-1, 1], z up
+    float3 orm;
+};
+
+float layer_tiling_m(uint layer) {
+    return max(layer_tiling[layer >> 2u][layer & 3u], 1e-3f);
+}
+
+LayerTexel sample_layer(uint layer, float2 uv, float2 duv_dx, float2 duv_dy) {
+    float3 coord = float3(uv, float(layer));
+    LayerTexel t;
+    t.albedo_height = g_layer_albedo_height.SampleGrad(g_layer_sampler, coord, duv_dx, duv_dy);
+    t.tangent_normal = g_layer_normal.SampleGrad(g_layer_sampler, coord, duv_dx, duv_dy).xyz * 2.0f - 1.0f;
+    t.orm = g_layer_orm.SampleGrad(g_layer_sampler, coord, duv_dx, duv_dy).rgb;
+    return t;
+}
+
 TerrainSurface terrain_surface(float3 world_pos, float2 local_xz, float3 N) {
+    // Implicit-derivative work stays in uniform control flow; the branches below use SampleGrad.
+    float3 wdx = ddx(world_pos);
+    float3 wdy = ddy(world_pos);
+    float2 splat_uv = local_xz / max(extent_samples.xy, float2(1e-3f, 1e-3f));
+    float4 s0 = g_splat0.Sample(g_clamp_sampler, splat_uv);
+    float4 s1 = g_splat1.Sample(g_clamp_sampler, splat_uv);
+    float3 macro = g_macro_albedo.Sample(g_clamp_sampler, splat_uv).rgb;
+
+    uint layer_count = min(uint(material0.x), 8u);
+    bool has_macro = material1.z > 0.5f;
+    // Detail fade: layers (and their normals) give way to the macro albedo / heightmap normal.
+    float fade = saturate((length(world_pos - camera_pos.xyz) - material1.x) / max(material1.y - material1.x, 1e-3f));
+
     TerrainSurface s;
-    s.albedo = float3(0.5f, 0.5f, 0.5f);
+    s.albedo = has_macro ? macro : float3(0.5f, 0.5f, 0.5f);
     s.normal = N;
-    s.roughness = 0.9f;
+    s.roughness = 0.85f;
     s.metallic = 0.0f;
+    if (layer_count == 0u || (has_macro && fade >= 1.0f)) {
+        return s; // far field: macro color only, no layer samples
+    }
+
+    // Splat weights (no splat map = layer 0 everywhere), top 4 by weight.
+    float w[8] = { s0.r, s0.g, s0.b, s0.a, s1.r, s1.g, s1.b, s1.a };
+    if (material1.w < 0.5f) {
+        w[0] = 1.0f;
+    }
+    if (material1.w < 1.5f) {
+        w[4] = 0.0f; w[5] = 0.0f; w[6] = 0.0f; w[7] = 0.0f;
+    }
+    uint top_id[4] = { 0u, 0u, 0u, 0u };
+    float top_w[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+    [unroll]
+    for (uint i = 0u; i < 8u; ++i) {
+        float v = i < layer_count ? w[i] : 0.0f;
+        uint id = i;
+        [unroll]
+        for (uint k = 0u; k < 4u; ++k) {
+            if (v > top_w[k]) {
+                float tv = top_w[k]; top_w[k] = v; v = tv;
+                uint ti = top_id[k]; top_id[k] = id; id = ti;
+            }
+        }
+    }
+
+    // Height blend over painted layers only: w' = saturate((h + w) - max(h + w) + depth),
+    // zero-weight layers excluded from both the max and the sum, then normalized.
+    LayerTexel texel[4];
+    float hw[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+    float hmax = -1e9f;
+    [unroll]
+    for (uint k = 0u; k < 4u; ++k) {
+        texel[k] = (LayerTexel)0;
+        if (top_w[k] > 1e-3f) {
+            float inv_tiling = 1.0f / layer_tiling_m(top_id[k]);
+            texel[k] = sample_layer(top_id[k], world_pos.xz * inv_tiling, wdx.xz * inv_tiling, wdy.xz * inv_tiling);
+            hw[k] = texel[k].albedo_height.a + top_w[k];
+            hmax = max(hmax, hw[k]);
+        }
+    }
+    float3 albedo = float3(0.0f, 0.0f, 0.0f);
+    float3 tn = float3(0.0f, 0.0f, 0.0f);
+    float3 orm = float3(0.0f, 0.0f, 0.0f);
+    float bsum = 0.0f;
+    [unroll]
+    for (uint k = 0u; k < 4u; ++k) {
+        float b = top_w[k] > 1e-3f ? saturate(hw[k] - hmax + material0.w) : 0.0f;
+        albedo += texel[k].albedo_height.rgb * b;
+        tn += texel[k].tangent_normal * b;
+        orm += texel[k].orm * b;
+        bsum += b;
+    }
+    if (bsum > 1e-5f) {
+        albedo /= bsum;
+        tn /= bsum;
+        orm /= bsum;
+    } else {
+        albedo = s.albedo;
+        tn = float3(0.0f, 0.0f, 1.0f);
+        orm = float3(1.0f, s.roughness, 0.0f);
+    }
+    // Planar (top-down) layers: whiteout onto the heightmap normal (Y projection).
+    float3 n = normalize(float3(tn.x + N.x, abs(tn.z) * N.y, tn.y + N.z));
+
+    // Steep slopes: cliff layer projected on the three world axes (no stretching on walls).
+    uint cliff = uint(material0.y);
+    float cliff_w = 1.0f - smoothstep(material0.z - 0.03f, material0.z + 0.03f, abs(N.y));
+    if (cliff < layer_count && cliff_w > 0.0f) {
+        float inv_tiling = 1.0f / layer_tiling_m(cliff);
+        float3 tw = pow(abs(N), float3(4.0f, 4.0f, 4.0f));
+        tw /= max(tw.x + tw.y + tw.z, 1e-5f);
+        LayerTexel lx = sample_layer(cliff, world_pos.zy * inv_tiling, wdx.zy * inv_tiling, wdy.zy * inv_tiling);
+        LayerTexel ly = sample_layer(cliff, world_pos.xz * inv_tiling, wdx.xz * inv_tiling, wdy.xz * inv_tiling);
+        LayerTexel lz = sample_layer(cliff, world_pos.xy * inv_tiling, wdx.xy * inv_tiling, wdy.xy * inv_tiling);
+        float3 tx = float3(lx.tangent_normal.xy + N.zy, abs(lx.tangent_normal.z) * N.x);
+        float3 ty = float3(ly.tangent_normal.xy + N.xz, abs(ly.tangent_normal.z) * N.y);
+        float3 tz = float3(lz.tangent_normal.xy + N.xy, abs(lz.tangent_normal.z) * N.z);
+        float3 cliff_n = normalize(tx.zyx * tw.x + ty.xzy * tw.y + tz.xyz * tw.z);
+        float3 cliff_albedo = lx.albedo_height.rgb * tw.x + ly.albedo_height.rgb * tw.y + lz.albedo_height.rgb * tw.z;
+        float3 cliff_orm = lx.orm * tw.x + ly.orm * tw.y + lz.orm * tw.z;
+        albedo = lerp(albedo, cliff_albedo, cliff_w);
+        orm = lerp(orm, cliff_orm, cliff_w);
+        n = normalize(lerp(n, cliff_n, cliff_w));
+    }
+
+    // AO has no G-Buffer channel: fold a gentle share of it into the albedo.
+    albedo *= lerp(1.0f, orm.r, 0.5f);
+
+    s.albedo = has_macro ? lerp(albedo, s.albedo, fade) : albedo;
+    s.normal = all(isfinite(n)) ? normalize(lerp(n, N, fade)) : N;
+    s.roughness = lerp(orm.g, s.roughness, fade);
+    s.metallic = lerp(orm.b, 0.0f, fade);
     return s;
 }
