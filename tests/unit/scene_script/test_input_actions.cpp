@@ -50,6 +50,7 @@ InputActionSystem movement_system(std::string_view overrides = {}) {
         {.name = "look_y", .kind = ActionKind::Delta, .bindings = {"mouse:y", "pad:righty"}},
     });
     in.set_context("movement");
+    in.handle_event(Event{.type = EventType::GamepadConnected, .gamepad_id = 1});
     return in;
 }
 
@@ -271,4 +272,43 @@ TEST_CASE("Input I6: sensitivity and invert-Y only affect look actions", "[input
 
     in.handle_event(key("d", true));
     CHECK(in.action_axis("move_x") == Approx(1.0f)); // movement axis ignores sensitivity/invert
+}
+
+TEST_CASE("Input I2b: disconnect clears every pad state and late events cannot resurrect it", "[input_actions]") {
+    InputActionSystem in = movement_system();
+    in.handle_event(pad_button(GamepadButton::South, true));
+    in.handle_event(pad_axis(GamepadAxis::LeftTrigger, 1.0f));
+    in.handle_event(pad_axis(GamepadAxis::LeftX, 1.0f));
+    in.handle_event(pad_axis(GamepadAxis::RightX, 1.0f));
+    REQUIRE(in.action_pressed("jump"));
+    REQUIRE(in.action("sprint"));
+    REQUIRE(in.action_axis("move_x") == Approx(1.0f));
+
+    in.handle_event(Event{.type = EventType::GamepadDisconnected, .gamepad_id = 1});
+    CHECK_FALSE(in.action("jump"));
+    CHECK_FALSE(in.action_pressed("jump")); // edge from the removed pad is dropped too
+    CHECK_FALSE(in.action("sprint"));
+    CHECK(in.action_axis("move_x") == 0.0f);
+    CHECK(in.action_axis("look_x") == 0.0f);
+    CHECK(in.last_device() == InputDevice::KeyboardMouse);
+
+    // Late events after removal (or from a pad never connected) are ignored.
+    in.handle_event(pad_axis(GamepadAxis::LeftX, 1.0f));
+    in.handle_event(pad_axis(GamepadAxis::LeftTrigger, 1.0f));
+    in.handle_event(pad_button(GamepadButton::South, true));
+    in.handle_event(pad_button(GamepadButton::East, true, 7));
+    CHECK_FALSE(in.action("jump"));
+    CHECK_FALSE(in.action_pressed("jump"));
+    CHECK_FALSE(in.action("sprint"));
+    CHECK(in.action_axis("move_x") == 0.0f);
+    CHECK(in.last_device() == InputDevice::KeyboardMouse);
+
+    // Reconnecting starts from a clean pad: no stale axes or held buttons.
+    in.handle_event(Event{.type = EventType::GamepadConnected, .gamepad_id = 1});
+    CHECK(in.action_axis("move_x") == 0.0f);
+    CHECK_FALSE(in.action("sprint"));
+    in.handle_event(pad_button(GamepadButton::South, false)); // stray release is harmless
+    in.handle_event(pad_button(GamepadButton::South, true));
+    CHECK(in.action_pressed("jump"));
+    CHECK(in.last_device() == InputDevice::Gamepad);
 }

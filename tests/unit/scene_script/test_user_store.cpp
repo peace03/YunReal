@@ -10,10 +10,13 @@
 #endif
 #include <windows.h>
 
+#include <atomic>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <random>
+#include <thread>
+#include <vector>
 #include <string>
 
 namespace fs = std::filesystem;
@@ -103,6 +106,30 @@ TEST_CASE("UserStore: save round trip and payload validation", "[user_store]") {
     CHECK(slurp(store.root() / "saves" / "slot1.sav.json").starts_with(R"({"format":"yunreal.save","envelope":1,)"));
     CHECK_FALSE(store.write_save("slot1", 1, "{not json").has_value());
     CHECK_FALSE(store.write_save("slot1", 1, std::string(yr::platform::kMaxSavePayloadBytes + 1, ' ')).has_value());
+}
+
+TEST_CASE("UserStore: concurrent writes in one process use distinct temp files", "[user_store]") {
+    UserDataDir env;
+    UserStore store = open_store();
+    REQUIRE(store.write_save("c", 0, "0").has_value());
+    std::vector<std::thread> writers;
+    std::atomic<int> failures{0};
+    for (int t = 0; t < 4; ++t) {
+        writers.emplace_back([&store, &failures, t] {
+            for (int i = 0; i < 10; ++i) {
+                const auto r = store.write_save("c", static_cast<yr::u32>(t + 1), std::to_string(t * 100 + i));
+                if (!r) ++failures;
+            }
+        });
+    }
+    for (auto& w : writers) w.join();
+    CHECK(failures == 0);
+    const auto data = store.read_save("c", 10);
+    REQUIRE(data.has_value());
+    CHECK(data->payload == std::to_string((data->data_version - 1) * 100 + 9)); // a whole, last write
+    for (const auto& e : fs::directory_iterator(store.root() / "saves")) {
+        CHECK_FALSE(e.path().filename().string().ends_with(".tmp"));
+    }
 }
 
 TEST_CASE("UserStore S2: interrupted states recover", "[user_store]") {
