@@ -200,15 +200,20 @@ Result<void> PbrPipeline::register_with_rdg(RenderGraph& graph,
                     .emissive = ctx.texture("gbuffer_emissive"),
                 };
                 const rhi::TextureHandle hdr_lit = ctx.texture("hdr_lit");
+                // ECR-G07: LUTs, cloud shadow and the dynamic IBL first (no-op without dynamic sky).
+                if (auto atmo = render_atmosphere(*ctx.device, cmd, cam); !atmo) {
+                    return atmo;
+                }
+                const IblResources ibl = current_ibl();
                 if (auto lit = render_deferred_lighting(
-                        *ctx.device, cmd, cam, state->lights, gbuffer, impl_->last_ibl, state->csm, hdr_lit);
+                        *ctx.device, cmd, cam, state->lights, gbuffer, ibl, state->csm, hdr_lit);
                     !lit) {
                     return lit;
                 }
                 // Water + transparent forward run inside this pass (they read depth and rewrite
                 // hdr_lit/depth, all declared), so they land right after the opaque lighting in
                 // every graph. No water and no transparent draw = no copy, no draw.
-                return render_transparent(*ctx.device, cmd, cam, state->lights, state->draws, impl_->last_ibl,
+                return render_transparent(*ctx.device, cmd, cam, state->lights, state->draws, ibl,
                                           gbuffer.depth, hdr_lit);
             });
         !r) {

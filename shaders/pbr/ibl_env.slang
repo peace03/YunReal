@@ -1,3 +1,5 @@
+#include "../atmosphere/atmosphere_common.slang"
+
 static const float PI = 3.14159265358979323846f;
 
 struct FullscreenOutput {
@@ -13,6 +15,8 @@ cbuffer IblEnvConstants {
     float pad0;
     float3 sun_dir;
     float pad1;
+    AtmosphereGpu atmo; // fs_sky only
+    float4 cloud;       // fs_sky: x = overcast blend
 };
 
 // Equirectangular source for custom HDRI bakes (fs_equirect only).
@@ -92,5 +96,18 @@ float4 fs_equirect(FullscreenOutput input) : SV_Target0 {
     float3 dir = cubemap_direction(face_index, input.uv);
     float2 uv = float2(atan2(dir.z, dir.x) / (2.0f * PI) + 0.5f, acos(clamp(dir.y, -1.0f, 1.0f)) / PI);
     float3 env = g_equirect.SampleLevel(g_equirect_sampler, uv, 0.0f).rgb;
+    return float4(max(env, float3(0.0f, 0.0f, 0.0f)), 1.0f);
+}
+
+// ECR-G07 dynamic env face: the Sky-View LUT (bound as g_equirect) without the sun disc, so the
+// direct sun is never counted twice in the specular IBL; clouds grey the upper hemisphere.
+[shader("fragment")]
+float4 fs_sky(FullscreenOutput input) : SV_Target0 {
+    float3 dir = cubemap_direction(face_index, input.uv);
+    float3 env = atmo_sky_view_radiance(g_equirect, g_equirect_sampler, atmo, dir);
+    if (cloud.x > 0.0f && dir.y > 0.0f) {
+        float grey = dot(env, float3(0.2126f, 0.7152f, 0.0722f));
+        env = lerp(env, float3(grey, grey, grey) * 0.6f, 0.7f * saturate(cloud.x) * saturate(dir.y * 4.0f));
+    }
     return float4(max(env, float3(0.0f, 0.0f, 0.0f)), 1.0f);
 }
