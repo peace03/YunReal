@@ -145,11 +145,13 @@ float4 fs_main(VertexOutput input) : SV_Target0 {
     bool has_ibl = (flags & 1u) != 0u;
     float3 R = reflect(-V, N);
     float3 hemi_sky = lerp(float3(0.04f, 0.04f, 0.05f), float3(0.18f, 0.24f, 0.32f), R.y * 0.5f + 0.5f);
+    // Irradiance alpha: 1 for baked IBL, the dynamic sky's specular scale otherwise (sky_sh.slang).
+    float4 irradiance_s = has_ibl ? g_irradiance_cubemap.SampleLevel(g_linear_clamp_sampler, N, 0.0f)
+                                  : float4(hemi_sky, 1.0f);
     float3 prefiltered = has_ibl
-        ? g_prefilter_cubemap.SampleLevel(g_linear_clamp_sampler, R, roughness * prefilter_max_mip).rgb
+        ? g_prefilter_cubemap.SampleLevel(g_linear_clamp_sampler, R, roughness * prefilter_max_mip).rgb * irradiance_s.a
         : hemi_sky;
-    float3 irradiance = has_ibl ? g_irradiance_cubemap.SampleLevel(g_linear_clamp_sampler, N, 0.0f).rgb
-                                : hemi_sky;
+    float3 irradiance = irradiance_s.rgb;
     float2 dfg = has_ibl ? g_brdf_lut.SampleLevel(g_linear_clamp_sampler, float2(NdotV, roughness), 0.0f)
                          : float2(1.0f, 0.0f);
     float3 specular_ibl = prefiltered * (F0 * dfg.x + dfg.y);

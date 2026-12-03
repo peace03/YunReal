@@ -127,6 +127,13 @@ Result<rhi::TextureHandle> run_cloud_pass(rhi::IRhiDevice& device, rhi::IRhiComm
         }
     }
 
+    // A frame without the cloud pass in between (frame_index jumped) leaves a stale history.
+    const u32 frame_index = inputs.camera.frame_index;
+    if (frame_index != 0u && frame_index != t.last_frame_index + 1u) {
+        t.has_history = false;
+    }
+    t.last_frame_index = frame_index;
+
     const u32 slot = t.frame % 16u;
     u32 bayer_index = 0;
     for (u32 i = 0; i < 16u; ++i) {

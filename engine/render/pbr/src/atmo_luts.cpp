@@ -272,8 +272,10 @@ Result<void> PbrPipeline::render_atmosphere(rhi::IRhiDevice& device, rhi::IRhiCo
         a.static_lut_key = key;
     }
     if (auto r = dispatch(2u, pbr_detail::kSkyViewW, pbr_detail::kSkyViewH, 1u, "atmo_sky_view_lut"); !r) return r;
-    constexpr u32 ap = atmosphere::kAerialSlices;
-    if (auto r = dispatch(3u, ap, ap, ap, "atmo_aerial_perspective"); !r) return r;
+    if (f.dynamic_sky) { // clouds-only frames never sample the aerial perspective froxels
+        constexpr u32 ap = atmosphere::kAerialSlices;
+        if (auto r = dispatch(3u, ap, ap, ap, "atmo_aerial_perspective"); !r) return r;
+    }
     if (f.clouds) {
         if (auto r = impl_->record_clouds(device, cmd_list, camera); !r) return r;
     }

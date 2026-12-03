@@ -379,6 +379,13 @@ struct PbrPipeline::Impl {
     /// command list can still read it after bake_ibl returns.
     rhi::TextureHandle hdri_equirect_tex{};
     u32 prefilter_mip_levels = 5;
+    /// Highest prefilter mip of the IBL actually bound: the dynamic-sky set or the last bake.
+    [[nodiscard]] f32 prefilter_max_mip_for(const IblResources& ibl) const noexcept {
+        const bool dynamic = ibl.prefilter_cubemap.is_valid() && (ibl.prefilter_cubemap == atmo.ibl.prefilter[0] ||
+                                                                 ibl.prefilter_cubemap == atmo.ibl.prefilter[1]);
+        const u32 mips = dynamic ? pbr_detail::kSkyIblPrefilterMips : prefilter_mip_levels;
+        return static_cast<f32>((mips > 1u ? mips : 1u) - 1u);
+    }
 
     [[nodiscard]] Result<void> init_samplers_and_fallbacks(rhi::IRhiDevice& device);
     /// Copies src into dst, (re)creating dst at w x h (the old one is retired, not freed).

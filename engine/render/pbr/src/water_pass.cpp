@@ -264,7 +264,7 @@ Result<void> PbrPipeline::Impl::render_water(rhi::IRhiDevice& device, rhi::IRhiC
         .sun_radiance_time = {lights.sun.color[0] * sun_scale, lights.sun.color[1] * sun_scale,
                               lights.sun.color[2] * sun_scale, t},
         .screen = {1.0f / static_cast<f32>(width), 1.0f / static_cast<f32>(height),
-                   static_cast<f32>(std::max(prefilter_mip_levels, 1u) - 1u), std::bit_cast<f32>(flags)},
+                   prefilter_max_mip_for(ibl), std::bit_cast<f32>(flags)},
         .grid = {origin.x, origin.y, w.sea_level_y, push},
         .grid_lod = {cam_local.x, cam_local.y, terrain::kMorphStartCells, terrain::kMorphEndCells},
         .outer_square = {outer_x, outer_z, outer_x + 2.0f * half_span, outer_z + 2.0f * half_span},

@@ -64,6 +64,7 @@ struct CloudTargets {
     u32 write = 0;
     u32 frame = 0;
     bool has_history = false;
+    u32 last_frame_index = 0; ///< camera.frame_index of the last cloud frame (continuity check)
     std::array<f32, 2> prev_offset{0.0f, 0.0f};
 };
 

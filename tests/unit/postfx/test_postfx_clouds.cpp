@@ -4,6 +4,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "yunreal/ai_bridge/image_diff.hpp"
+#include "yunreal/ecs/transform_math.hpp"
 #include "yunreal/render/pbr_passes.hpp"
 #include "yunreal/render/postfx_passes.hpp"
 #include "yunreal/rhi/rhi_device.hpp"
@@ -52,9 +53,12 @@ struct CloudHarness {
     yr::Mat4 proj{1.0f};
     yr::Mat4 prev_vp{1.0f};
     bool has_prev = false;
+    bool reversed_z = false;
+    std::array<f32, 3> sun{0.5f, 0.45f, -0.6f}; ///< toward the sun
     std::vector<yr::rhi::TextureHandle> owned;
 
-    bool init(u32 width, u32 height) {
+    bool init(u32 width, u32 height, bool rz = false) {
+        reversed_z = rz;
         auto dev = yr::rhi::create_rhi_device(
             {.backend = yr::rhi::BackendKind::Vulkan, .headless = true, .enable_validation = true});
         if (!dev) {
@@ -63,9 +67,9 @@ struct CloudHarness {
         }
         device = std::move(*dev);
         REQUIRE(pbr.initialize(*device, {.shadow_map_resolution = 256, .ibl_env_size = 32, .enable_gtao = false,
-                                         .enable_csm = false})
+                                         .enable_csm = false, .reversed_z = rz})
                     .has_value());
-        REQUIRE(postfx.initialize(*device, width, height).has_value());
+        REQUIRE(postfx.initialize(*device, width, height, rz).has_value());
         make_targets(width, height);
         return true;
     }
@@ -84,7 +88,9 @@ struct CloudHarness {
         inputs.hdr_lit = make({.width = w, .height = h, .format = yr::rhi::Format::RGBA16_FLOAT, .render_target = true,
                                .uav = true});
         inputs.depth = make({.width = w, .height = h, .format = yr::rhi::Format::D32_FLOAT, .render_target = true});
-        proj = glm::perspectiveRH_ZO(glm::radians(60.0f), static_cast<f32>(w) / static_cast<f32>(h), kNear, kFar);
+        const f32 aspect = static_cast<f32>(w) / static_cast<f32>(h);
+        proj = reversed_z ? yr::ecs::perspective_reversed_z(glm::radians(60.0f), aspect, kNear, kFar)
+                          : glm::perspectiveRH_ZO(glm::radians(60.0f), aspect, kNear, kFar);
         has_prev = false;
     }
 
@@ -113,7 +119,10 @@ struct CloudHarness {
         has_prev = true;
     }
 
-    /// Standard-Z depth of a surface `dist_m` straight ahead (1 = sky).
+    /// Cleared depth of the sky (no geometry) in this harness's depth convention.
+    [[nodiscard]] f32 sky_depth() const { return reversed_z ? 0.0f : 1.0f; }
+
+    /// Depth of a surface `dist_m` straight ahead in this harness's depth convention.
     [[nodiscard]] f32 depth_at(f32 dist_m) const {
         const yr::Vec4 clip = proj * yr::Vec4(0.0f, 0.0f, -dist_m, 1.0f);
         return clip.z / clip.w;
@@ -122,11 +131,11 @@ struct CloudHarness {
     /// One frame: clear HDR to `grey` and depth to `depth`, atmosphere LUTs + clouds, sky pass.
     std::vector<f32> frame(const yr::ecs::SkyAtmosphere& sky, f32 depth, f32 grey = 0.5f, f32 aerial = 1.0f,
                            bool reference = false) {
-        REQUIRE(pbr.set_atmosphere(*device, {.sky = sky, .sun_direction = {0.5f, 0.45f, -0.6f},
+        REQUIRE(pbr.set_atmosphere(*device, {.sky = sky, .sun_direction = sun,
                                              .camera_position = inputs.camera.position})
                     .has_value());
         yr::render::PostFxSettings s{};
-        s.sun_direction = {0.5f, 0.45f, -0.6f};
+        s.sun_direction = sun;
         s.aerial_perspective_strength = aerial;
         s.cloud_full_res_reference = reference;
         s.atmosphere = pbr.atmosphere_frame();
@@ -282,4 +291,53 @@ TEST_CASE("ECR-G07 T7: 1/4 trace + Bayer reprojection converges to the full-res 
     fresh.finish();
     q.finish();
     ref.finish();
+}
+
+TEST_CASE("ECR-G07 M1: night clouds stay at the night-sky level (no horizon glow)", "[postfx][clouds]") {
+    CloudHarness hx;
+    if (!hx.init(64, 48)) return;
+    const f32 e = glm::radians(-20.0f);
+    hx.sun = {std::cos(e), std::sin(e), 0.0f};
+    hx.set_camera(0.0f);
+    const auto sky = sky_with(true, true, 0.8f);
+    std::vector<f32> img;
+    for (u32 i = 0; i < 16u; ++i) img = hx.frame(sky, hx.sky_depth());
+    const auto night = yr::render::atmosphere::make_atmosphere_gpu(yr::render::atmosphere::sanitize(sky), hx.sun, 2.0f)
+                           .night;
+    const f32 night_lum = 0.2126f * night[0] + 0.7152f * night[1] + 0.0722f * night[2];
+    REQUIRE(night_lum > 0.0f);
+    f32 max_lum = 0.0f;
+    double r = 0.0, b = 0.0;
+    for (size_t i = 0; i < img.size(); i += 4) {
+        max_lum = std::max(max_lum, 0.2126f * img[i] + 0.7152f * img[i + 1] + 0.0722f * img[i + 2]);
+        r += img[i];
+        b += img[i + 2];
+    }
+    INFO("max luminance " << max_lum << " night floor " << night_lum);
+    CHECK(max_lum < 2.0f * night_lum); // fixed: ~0.75x; the horizon-transmittance glow was ~4x
+    CHECK(b > r); // moonlit blue, not a sunset-orange glow
+    hx.finish();
+}
+
+TEST_CASE("ECR-G07 T6/T7 Reversed-Z: clouds match standard Z and leave geometry untouched", "[postfx][clouds][reversed_z]") {
+    constexpr u32 kW = 96, kH = 64;
+    CloudHarness std_z, rev_z;
+    if (!std_z.init(kW, kH)) return;
+    REQUIRE(rev_z.init(kW, kH, true));
+    std_z.set_camera(0.0f);
+    rev_z.set_camera(0.0f);
+    const auto sky = sky_with(true, true, 0.6f);
+    std::vector<f32> a, b;
+    for (u32 i = 0; i < 16u; ++i) {
+        a = std_z.frame(sky, std_z.sky_depth());
+        b = rev_z.frame(sky, rev_z.sky_depth());
+    }
+    const double err = flip_mean(a, b, kW, kH);
+    INFO("standard vs reversed FLIP " << err);
+    CHECK(err < 0.02);
+    CHECK(mean_abs_diff(b, rev_z.frame(sky_with(true, false), rev_z.sky_depth())) > 0.05);
+    const f32 ground = rev_z.depth_at(50.0f);
+    CHECK(same(rev_z.frame(sky_with(false, true, 1.0f), ground), rev_z.frame(sky_with(false, false), ground)));
+    std_z.finish();
+    rev_z.finish();
 }

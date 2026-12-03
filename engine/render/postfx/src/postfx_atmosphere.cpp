@@ -75,6 +75,9 @@ Result<void> run_sky_pass(rhi::IRhiDevice& device,
     const bool dynamic = atm.atmosphere && atm.dynamic_sky && atm.sky_view_lut.is_valid() &&
                          atm.transmittance_lut.is_valid() && atm.aerial_perspective.is_valid();
     const bool clouds = atm.atmosphere && atm.clouds;
+    if (!clouds) {
+        impl.clouds.has_history = false; // re-enabling must not blend a long-stale history
+    }
     // An HDRI background is kept as-is; only geometry still receives aerial perspective.
     if (settings.use_hdri_skybox && aerial <= 0.0f && !dynamic && !clouds) {
         return {};

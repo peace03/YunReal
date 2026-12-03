@@ -129,10 +129,9 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     // every consumer of lights.sun, and replaces the HDRI background.
     const bool dynamic_sky = render::atmosphere::sanitize(postfx_settings.sky).dynamic_sky;
     if (dynamic_sky) {
-        static bool warned_hdri = false;
-        if (ibl.is_custom_hdri && !warned_hdri) {
+        if (ibl.is_custom_hdri && !warned_dynamic_sky_hdri) {
             log_warn("SkyAtmosphere.dynamic_sky overrides environment_hdri (dynamic Sky-SH / IBL is used).");
-            warned_hdri = true;
+            warned_dynamic_sky_hdri = true;
         }
         const auto light = render::atmosphere::direct_light(postfx_settings.sky, postfx_settings.sun_direction);
         for (usize i = 0; i < 3u; ++i) {

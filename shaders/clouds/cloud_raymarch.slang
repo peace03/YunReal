@@ -69,8 +69,10 @@ float4 trace_clouds(float3 d, float jitter, out float rep_dist) {
     float dt = (t1 - t0) / float(kViewSteps);
     float3 L = normalize(cloud.sun.xyz);
     float cos_t = dot(d, L);
-    float sun_alt_km = atmo.radii.x + (cloud.layer.x + 0.5f * cloud.layer.y) * 0.001f;
-    float3 sun_rad = atmo_sample_transmittance(g_transmittance, g_linear_clamp, atmo, sun_alt_km, L.y) * atmo.sun.w;
+    // Mid-layer sun light, zero once the planet shadows it (night: no horizon-transmittance glow).
+    float mid_alt_km = (cloud.layer.x + 0.5f * cloud.layer.y) * 0.001f;
+    float3 sun_rad = atmo_sun_transmittance_at(g_transmittance, g_linear_clamp, atmo,
+                                               float3(0.0f, atmo.radii.x + mid_alt_km, 0.0f), L) * atmo.sun.w;
     float3 sky_up = atmo_sky_view_radiance(g_sky_view, g_linear_clamp, atmo, float3(0.0f, 1.0f, 0.0f));
     float3 ambient = sky_up; // isotropic in-scatter of a (roughly) uniform sky
     float3 scatter = float3(0.0f, 0.0f, 0.0f);

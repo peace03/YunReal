@@ -413,7 +413,7 @@ Result<void> PbrPipeline::render_deferred_lighting(rhi::IRhiDevice& device,
     def_const.point_light_count = pl_count;
     def_const.cascade_count = (std::min)(csm.cascade_count, CsmCascadeData::kMaxCascades);
     def_const.flags = flags;
-    def_const.prefilter_max_mip = static_cast<f32>((std::max)(impl_->prefilter_mip_levels, 1u) - 1u);
+    def_const.prefilter_max_mip = impl_->prefilter_max_mip_for(ibl);
     const u32 csm_res = has_csm ? device.texture_extent(csm.shadow_array_tex).x : 0u;
     const u32 shadow_res = csm_res != 0u ? csm_res : impl_->desc.shadow_map_resolution;
     def_const.shadow_texel_size = 1.0f / static_cast<f32>((std::max)(shadow_res, 64u));

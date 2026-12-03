@@ -15,11 +15,14 @@ namespace yr::render {
 
 namespace {
 
+/// Parameters whose change forces a full (42-job) specular refresh. sun_intensity is left out (the
+/// irradiance-alpha luminance ratio rescales the specular set) and cloud_coverage is quantized to
+/// quarter steps (finer, continuous drifts are picked up by the next round-robin cycle).
 [[nodiscard]] u64 sky_ibl_key(const ecs::SkyAtmosphere& s) noexcept {
     u64 h = 1469598103934665603ull;
-    for (const f32 v : {s.sun_intensity, s.rayleigh_scattering[0], s.rayleigh_scattering[1], s.rayleigh_scattering[2],
-                        s.mie_scattering, s.mie_anisotropy, s.planet_radius_km, s.atmosphere_height_km, s.ozone_density,
-                        s.cloud_enabled ? s.cloud_coverage : -1.0f}) {
+    for (const f32 v : {s.rayleigh_scattering[0], s.rayleigh_scattering[1], s.rayleigh_scattering[2], s.mie_scattering,
+                        s.mie_anisotropy, s.planet_radius_km, s.atmosphere_height_km, s.ozone_density,
+                        s.cloud_enabled ? std::round(s.cloud_coverage * 4.0f) : -1.0f}) {
         h = (h ^ std::bit_cast<u32>(v)) * 1099511628211ull;
     }
     return h | 1ull;

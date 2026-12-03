@@ -138,8 +138,7 @@ TEST_CASE("ECR-G07 T2: CPU sun transmittance and moon hand-off", "[pbr][atmosphe
         prev_light = light;
     }
     CHECK(saw_moon);
-    CHECK(render::atmosphere::moon_weight(0.0f) == 0.0f);
-    CHECK(render::atmosphere::moon_weight(-12.0f * kDeg) == 1.0f);
+    CHECK((render::atmosphere::moon_weight(0.0f) == 0.0f && render::atmosphere::moon_weight(-12.0f * kDeg) == 1.0f));
     const auto night = render::atmosphere::direct_light(sky, sun_at(-30.0f));
     CHECK(night.moon);
     CHECK(night.direction_to_light[1] > 0.0f);
@@ -323,6 +322,9 @@ TEST_CASE("ECR-G07 T10: round-robin specular IBL budget and cycle result", "[pbr
     for (usize i = 0; i < pa.size(); ++i) max_rel = std::max(max_rel, std::abs(pa[i] - pb[i]) / std::max(pb[i], 1e-2f));
     CHECK(max_rel < 1e-2f);
 
+    // A continuous sun_intensity drift stays on the round-robin budget.
+    a.frame({.sky = [&] { auto k = sky; k.sun_intensity = 22.0f; return k; }(), .sun_direction = moved});
+    CHECK(a.pbr.last_sky_ibl_jobs() <= render::atmosphere::kSkyIblJobsPerFrame);
     // A sun jump beyond 10 deg restarts the cycle as a full refresh.
     a.frame({.sky = sky, .sun_direction = sun_at(60.0f)});
     CHECK(a.pbr.last_sky_ibl_jobs() == 42u);
