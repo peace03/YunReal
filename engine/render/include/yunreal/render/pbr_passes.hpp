@@ -105,6 +105,9 @@ struct PbrMaterialData {
     /// Water: shoreline foam depth (meters, 0 = off) and normal-map scroll speed.
     f32 water_foam_depth = 0.0f;
     f32 water_normal_scroll_speed = 0.0f;
+    /// Rim highlight (ctx.setHighlight): rgb color, a intensity (0 = off). Added to the
+    /// G-Buffer emissive before TAA, so highlighted instances batch separately.
+    std::array<f32, 4> highlight{0.0f, 0.0f, 0.0f, 0.0f};
 
     /// Skipped by CSM and the G-Buffer; drawn back-to-front by render_transparent.
     [[nodiscard]] bool is_transparent() const noexcept {

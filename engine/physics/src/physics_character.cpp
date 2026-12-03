@@ -41,7 +41,41 @@ Result<CharacterHandle> PhysicsWorld::create_character(const CharacterDesc& desc
     return CharacterHandle{static_cast<u32>(m.characters.size() - 1), 1};
 }
 
-Result<void> PhysicsWorld::move_character(CharacterHandle handle, const Vec3& desired_velocity, f32 dt) {
+void PhysicsWorld::destroy_character(CharacterHandle handle) {
+    (void)handle; // ECR-U04 stub
+}
+
+Result<void> PhysicsWorld::set_character_position(CharacterHandle handle, const Vec3& feet) {
+    Impl& m = *impl_;
+    if (handle.index >= m.characters.size() || handle.generation != 1) {
+        return make_error(ErrorCode::NotFound, "Invalid character handle.");
+    }
+    if (!finite_v(feet)) {
+        return make_error(ErrorCode::InvalidArgument, "Character position must be finite.");
+    }
+    m.characters[handle.index].character->SetPosition(JPH::RVec3(to_jph(feet)));
+    m.characters[handle.index].character->SetLinearVelocity(JPH::Vec3::sZero());
+    return {};
+}
+
+Result<CharacterStatus> PhysicsWorld::character_status(CharacterHandle handle) const {
+    const Impl& m = *impl_;
+    if (handle.index >= m.characters.size() || handle.generation != 1) {
+        return make_error(ErrorCode::NotFound, "Invalid character handle.");
+    }
+    const JPH::CharacterVirtual& c = *m.characters[handle.index].character;
+    CharacterStatus s;
+    s.position = to_glm(JPH::Vec3(c.GetPosition()));
+    s.velocity = to_glm(c.GetLinearVelocity());
+    s.ground_normal = to_glm(c.GetGroundNormal());
+    s.grounded = c.GetGroundState() == JPH::CharacterVirtual::EGroundState::OnGround;
+    s.on_steep_slope = c.GetGroundState() == JPH::CharacterVirtual::EGroundState::OnSteepGround;
+    return s;
+}
+
+Result<void> PhysicsWorld::move_character(CharacterHandle handle, const Vec3& desired_velocity, f32 dt,
+                                          f32 jump_speed) {
+    (void)jump_speed; // ECR-U04 stub
     Impl& m = *impl_;
     if (handle.index >= m.characters.size() || handle.generation != 1) {
         return make_error(ErrorCode::NotFound, "Invalid character handle.");

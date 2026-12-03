@@ -105,6 +105,35 @@
             "radius": { "type": "number", "exclusiveMinimum": 0.0 }
           }
         },
+        "Collider": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "shape": { "type": "string", "enum": ["box", "sphere", "capsule", "mesh", "convex"] },
+            "half_extents": { "$ref": "#/$defs/Vec3" },
+            "radius": { "type": "number", "minimum": 0.0 },
+            "height": { "type": "number", "minimum": 0.0 },
+            "friction": { "type": "number", "minimum": 0.0 },
+            "restitution": { "type": "number", "minimum": 0.0 },
+            "is_trigger": { "type": "boolean" },
+            "layer": { "type": "integer", "minimum": 0, "maximum": 4294967295, "default": 1 }
+          }
+        },
+        "CharacterController": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "radius": { "type": "number", "exclusiveMinimum": 0.0, "default": 0.3 },
+            "height": { "type": "number", "exclusiveMinimum": 0.0, "default": 1.8 },
+            "max_slope_deg": { "type": "number", "minimum": 0.0, "maximum": 90.0, "default": 35.0 },
+            "step_height": { "type": "number", "minimum": 0.0, "default": 0.2 },
+            "eye_height": { "type": "number", "default": 0.0 },
+            "gravity_factor": { "type": "number", "default": 1.0 },
+            "coyote_time": { "type": "number", "minimum": 0.0, "default": 0.1 },
+            "jump_buffer": { "type": "number", "minimum": 0.0, "default": 0.1 },
+            "enabled": { "type": "boolean", "default": true }
+          }
+        },
         "Script": {
           "type": "object",
           "required": ["module"],

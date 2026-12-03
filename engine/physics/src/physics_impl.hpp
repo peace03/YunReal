@@ -118,6 +118,7 @@ struct PhysicsWorld::Impl {
     std::unordered_map<u32, u32> id_to_slot; // JPH body id -> slot index
     std::vector<CharSlot> characters;
     std::unordered_map<u64, BodyHandle> ecs_bodies; // entity id -> body
+    MeshProvider mesh_provider; // survives shutdown(): owned by the host
 
     ~Impl() { shutdown(); }
     void shutdown();

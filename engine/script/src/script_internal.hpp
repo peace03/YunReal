@@ -108,6 +108,8 @@ struct JsBridgeState {
     std::vector<ScriptAudioRequest> audio_requests;
     std::vector<ScriptHudCommand> hud_commands;
     std::optional<bool> mouse_lock_request;
+    /// Host scene query provider for ctx.raycast / ctx.overlapSphere (non-owning, may be null).
+    const IScriptSceneQuery* scene_query = nullptr;
 };
 
 class ScopedJsValue {

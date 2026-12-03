@@ -200,6 +200,23 @@ Result<void> PhysicsWorld::set_body_transform(BodyHandle handle, const Vec3& pos
     return {};
 }
 
+Result<void> PhysicsWorld::set_kinematic_target(BodyHandle handle, const Vec3& position,
+                                                const Quat& rotation) {
+    return set_body_transform(handle, position, rotation); // ECR-U04 stub
+}
+
+void PhysicsWorld::set_mesh_provider(MeshProvider provider) {
+    impl_->mesh_provider = std::move(provider);
+}
+
+std::vector<OverlapHit> PhysicsWorld::overlap_sphere(const Vec3& center, f32 radius,
+                                                     const QueryFilter& filter) const {
+    (void)center; // ECR-U05 stub
+    (void)radius;
+    (void)filter;
+    return {};
+}
+
 Result<void> PhysicsWorld::step(f32 dt) {
     Impl& m = *impl_;
     if (!m.initialized) {
@@ -255,7 +272,8 @@ u64 PhysicsWorld::state_hash() const {
 }
 
 std::optional<RayHit> PhysicsWorld::raycast(const Vec3& origin, const Vec3& direction,
-                                            f32 max_distance) const {
+                                            f32 max_distance, const QueryFilter& filter) const {
+    (void)filter; // ECR-U05 stub
     const Impl& m = *impl_;
     const f32 len = glm::length(direction);
     if (!m.initialized || !std::isfinite(max_distance) || !(max_distance > 0.0f) || !finite_v(origin) ||

@@ -138,6 +138,27 @@ export interface ScriptContext<TProps = Record<string, unknown>> {
     ): void;
     /** Removes HUD text `id`, or all HUD text when omitted. */
     hudClear(id?: string): void;
+    /** Moves this entity's CharacterController next physics step: horizontal m/s (y ignored).
+     *  `jump` = initial up speed (m/s); buffered and coyote-time aware. No call = no input. */
+    moveCharacter(velocity: Vec3, opts?: { jump?: number }): void;
+    /** This entity's character state after the last physics step; undefined without one. */
+    getCharacterState():
+        | { grounded: boolean; onSteepSlope: boolean; velocity: Vec3; groundNormal: Vec3 }
+        | undefined;
+    /** Enables/disables this entity's CharacterController (disabled: Transform is script-owned). */
+    setCharacterEnabled(enabled: boolean): void;
+    /** Closest non-trigger collider hit (this entity excluded). `entity` is a scene id usable
+     *  with findTransform / setHighlight. layerMask matches Collider.layer (default all). */
+    raycast(
+        origin: Vec3,
+        dir: Vec3,
+        maxDist: number,
+        layerMask?: number
+    ): { hit: boolean; entity?: string; point?: Vec3; normal?: Vec3; distance?: number };
+    /** Scene ids of non-trigger colliders overlapping the sphere (this entity excluded), sorted. */
+    overlapSphere(center: Vec3, radius: number, layerMask?: number): string[];
+    /** Render-only rim highlight of any entity by scene id (not saved with the scene). */
+    setHighlight(entityId: string, on: boolean, opts?: { color?: Vec3; intensity?: number }): void;
 }
 
 export type Entity<TProps = Record<string, unknown>> = ScriptContext<TProps>;

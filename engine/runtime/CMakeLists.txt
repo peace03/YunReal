@@ -4,6 +4,7 @@ add_library(yr_runtime STATIC
     src/runtime_frame.cpp
     src/runtime_material.cpp
     src/runtime_mcp_bridge.cpp
+    src/runtime_physics.cpp
     src/runtime_renderer.cpp
     src/runtime_sim.cpp
 )

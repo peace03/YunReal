@@ -90,6 +90,23 @@ void World::register_core_components() {
     world_.component<AnimationPlayer>("yr.AnimationPlayer")
         .add(flecs::OnInstantiate, flecs::Inherit);
 
+    world_.component<CharacterController>("yr.CharacterController")
+        .member<float>("radius")
+        .member<float>("height")
+        .member<float>("max_slope_deg")
+        .member<float>("step_height")
+        .member<float>("eye_height")
+        .member<float>("gravity_factor")
+        .member<float>("coyote_time")
+        .member<float>("jump_buffer")
+        .member<bool>("enabled")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+
+    // Transient runtime state: registered for ECS use only, never written by the scene codec.
+    world_.component<CharacterInput>("yr.CharacterInput");
+    world_.component<CharacterState>("yr.CharacterState");
+    world_.component<Highlight>("yr.Highlight");
+
     world_.component<ParticleEmitter>("yr.ParticleEmitter")
         .member<float>("rate_per_sec")
         .member<float>("lifetime_sec")
