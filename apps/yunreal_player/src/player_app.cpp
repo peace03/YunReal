@@ -2,6 +2,7 @@
 
 #include "player_aov_extras.hpp"
 #include "player_hud.hpp"
+#include "player_input.hpp"
 #include "swapchain_blit.hpp"
 #include "yunreal/script/script_engine.hpp"
 #include "yunreal/ai_bridge/mcp_server.hpp"
@@ -80,7 +81,7 @@ constexpr i32 kKeyEscape = 27; // SDLK_ESCAPE
     return cfg;
 }
 
-int run_headless(const PlayerOptions& opts) {
+int run_headless(const PlayerOptions& opts, PlayerHostServices& host) {
     const std::filesystem::path scene_path = resolve_repo_or_existing_path(opts.scene_path);
     std::error_code ec;
     if (!std::filesystem::is_regular_file(scene_path, ec) || ec) {
@@ -96,6 +97,7 @@ int run_headless(const PlayerOptions& opts) {
         return 1;
     }
 
+    attach_host_services(host, runtime, opts.fixed_dt); // before onInit runs
     if (auto r = runtime.load_scene_file(scene_path); !r) {
         std::cerr << "Error: failed to load scene '" << opts.scene_path
                   << "': " << describe(r.error()) << '\n';
@@ -119,6 +121,7 @@ int run_headless(const PlayerOptions& opts) {
         if (auto* scripts = runtime.script_engine()) {
             (void)scripts->take_hud_commands();
             (void)scripts->take_mouse_lock_request();
+            (void)scripts->take_rumble_request();
         }
 
         auto frame_res = runtime.render_frame();
@@ -265,7 +268,7 @@ int run_mcp_server(const PlayerOptions& opts) {
     return 0;
 }
 
-int run_windowed(const PlayerOptions& opts) {
+int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
     const std::filesystem::path scene_path = resolve_repo_or_existing_path(opts.scene_path);
     std::error_code ec;
     if (!std::filesystem::is_regular_file(scene_path, ec) || ec) {
@@ -303,6 +306,7 @@ int run_windowed(const PlayerOptions& opts) {
         return 1;
     }
 
+    attach_host_services(host, runtime, opts.fixed_dt); // before onInit runs
     if (auto r = runtime.load_scene_file(scene_path); !r) {
         std::cerr << "Error: failed to load scene '" << opts.scene_path
                   << "': " << describe(r.error()) << '\n';
@@ -351,6 +355,9 @@ int run_windowed(const PlayerOptions& opts) {
         f32 mouse_dx = 0.0f; // relative motion accumulated this frame (consumed by step_update)
         f32 mouse_dy = 0.0f;
         for (const auto& ev : events) {
+            const bool escape_quit = ev.type == platform::EventType::KeyDown && ev.key_code == kKeyEscape &&
+                                     escape_quits(runtime, host); // before the event can end a rebind
+            host.input.handle_event(ev);
             if (ev.type == platform::EventType::MouseMove) {
                 real_mouse_x = ev.mouse_x;
                 real_mouse_y = ev.mouse_y;
@@ -373,7 +380,7 @@ int run_windowed(const PlayerOptions& opts) {
             }
             if (ev.type == platform::EventType::Quit) {
                 quit_requested = true;
-            } else if (ev.type == platform::EventType::KeyDown && ev.key_code == kKeyEscape) {
+            } else if (escape_quit) {
                 quit_requested = true;
             } else if (ev.type == platform::EventType::KeyDown && !ev.key_name.empty() &&
                        std::ranges::find(pressed_keys, ev.key_name) == pressed_keys.end()) {
@@ -402,7 +409,9 @@ int run_windowed(const PlayerOptions& opts) {
             const auto& k = injected_event.key;
             const std::string name = platform::injected_key_name(k.vk);
             if (name.empty()) continue;
-            if (k.down && name == "escape") {
+            const bool escape_quit = k.down && name == "escape" && escape_quits(runtime, host);
+            feed_injected_key(host, name, k.down);
+            if (escape_quit) {
                 quit_requested = true;
             } else if (k.down) {
                 if (std::ranges::find(pressed_keys, name) == pressed_keys.end()) {
@@ -473,7 +482,12 @@ int run_windowed(const PlayerOptions& opts) {
             }
             const auto hud_cmds = scripts->take_hud_commands();
             hud.apply_commands(hud_cmds);
+            if (const auto rumble = scripts->take_rumble_request()) {
+                window->rumble(rumble->low_freq, rumble->high_freq, rumble->duration_ms);
+            }
+            quit_requested = quit_requested || scripts->quit_requested(); // ctx.quit()
         }
+        sync_host_settings(host, runtime);
         if (quit_requested) {
             break;
         }
@@ -538,10 +552,15 @@ int run_player_app(const PlayerOptions& options) {
     if (options.mcp_mode) {
         return run_mcp_server(options);
     }
-    if (options.headless) {
-        return run_headless(options);
+    // Declared before the runtime inside run_*: the script engine holds raw pointers to it.
+    PlayerHostServices host;
+    PlayerOptions opts = options;
+    open_user_store(opts, opts.headless, host);
+    apply_video_settings(host, opts); // before the window is created; --width/--height win
+    if (opts.headless) {
+        return run_headless(opts, host);
     }
-    return run_windowed(options);
+    return run_windowed(opts, host);
 }
 
 } // namespace yr::player

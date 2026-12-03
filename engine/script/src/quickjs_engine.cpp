@@ -138,6 +138,24 @@ public:
         bridge_.scene_query = query;
     }
 
+    void set_host_services(platform::UserStore* store, platform::InputActionSystem* input) override {
+        bridge_.user_store = store;
+        bridge_.input = input;
+        detail::apply_input_settings(bridge_);
+    }
+
+    bool quit_requested() const noexcept override {
+        return bridge_.quit_requested;
+    }
+
+    bool quit_on_escape() const noexcept override {
+        return bridge_.quit_on_escape;
+    }
+
+    std::optional<ScriptRumbleRequest> take_rumble_request() override {
+        return std::exchange(bridge_.rumble_request, std::nullopt);
+    }
+
     Result<void> set_random_seed(u64 seed) override {
         // sfc32 seeded from the two 32-bit halves; warm-up rounds decorrelate small seeds.
         const std::string src = std::format(
@@ -359,6 +377,7 @@ public:
         // Wheel and relative motion are visible to one step only (fixed + update hooks).
         bridge_.wheel_x = bridge_.wheel_y = 0.0f;
         bridge_.mouse_dx = bridge_.mouse_dy = 0.0f;
+        detail::end_input_step(bridge_);
         return result;
     }
 

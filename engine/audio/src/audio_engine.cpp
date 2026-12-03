@@ -9,6 +9,7 @@
 #pragma warning(pop)
 #endif
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <limits>
@@ -60,6 +61,7 @@ struct AudioEngine::Impl {
     AudioEngineDesc desc;
     ma_engine engine{};
     bool initialized = false;
+    f32 master_volume = 1.0f;
     std::vector<std::unique_ptr<Voice>> voices; // stable addresses for ma_sound
     std::vector<u32> free_slots;
     std::unordered_map<u64, VoiceHandle> ecs_voices; // entity id -> voice
@@ -160,7 +162,23 @@ Result<void> AudioEngine::initialize(const AudioEngineDesc& desc) {
     }
     m.desc = desc;
     m.initialized = true;
+    ma_engine_set_volume(&m.engine, m.master_volume);
     return {};
+}
+
+void AudioEngine::set_master_volume(f32 volume) {
+    if (!std::isfinite(volume)) {
+        return;
+    }
+    Impl& m = *impl_;
+    m.master_volume = std::clamp(volume, 0.0f, 1.0f);
+    if (m.initialized) {
+        ma_engine_set_volume(&m.engine, m.master_volume);
+    }
+}
+
+f32 AudioEngine::master_volume() const noexcept {
+    return impl_->master_volume;
 }
 
 void AudioEngine::shutdown() {

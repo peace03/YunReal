@@ -79,6 +79,10 @@ public:
     void shutdown();
 
     void set_listener(const ListenerState& listener);
+    /// Master gain applied to the whole mix (settings `audio.master_volume`), clamped to [0, 1].
+    /// Non-finite values are ignored. Kept across initialize()/shutdown().
+    void set_master_volume(f32 volume);
+    [[nodiscard]] f32 master_volume() const noexcept;
     [[nodiscard]] Result<VoiceHandle> play_tone(f32 frequency_hz,
                                                 f32 duration_sec,
                                                 const VoiceDesc& desc = {});

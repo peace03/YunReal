@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <fstream>
 #include <glaze/glaze.hpp>
+#include <map>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -175,6 +176,65 @@ TEST_CASE("External project: cli project new + player --project headless",
     CHECK(played.out.find("\"ok\":true") != std::string::npos);
     CHECK(played.out.find("\"validation_errors\":0") != std::string::npos);
     CHECK(played.out.find("main.yun.scene.json") != std::string::npos);
+}
+
+/// settings.json written by the player (all values numeric in the S6 script).
+struct E2eSettingsDoc {
+    int version = 0;
+    std::map<std::string, double> values;
+};
+
+TEST_CASE("External project: settings and saves persist across headless player runs (S6)",
+          "[integration][external_project][gpu][ecr-u07]") {
+    const fs::path cli = fs::path(YR_EXTPROJ_CLI_EXE);
+    const fs::path player = fs::path(YR_EXTPROJ_PLAYER_EXE);
+    TempDir tmp;
+    const fs::path proj = tmp.dir / "SettingsGame";
+    const fs::path user_data = tmp.dir / "userdata";
+    REQUIRE(run(cli, L"project new \"" + proj.wstring() + L"\" --name E2eSettingsGame").exit_code == 0u);
+    {
+        std::ofstream ts(proj / "scripts/main.ts", std::ios::binary | std::ios::trunc);
+        ts << R"TS(import type { ScriptContext } from "@yunreal/sdk";
+export function onInit(ctx: ScriptContext): void {
+    const runs = ctx.settings.get("e2e.runs", 0) + 1;
+    ctx.settings.set("e2e.runs", runs);
+    const prev = ctx.save.read<{ runs: number }>("progress");
+    ctx.settings.set("e2e.loaded", prev === undefined ? -1 : prev.runs);
+    ctx.save.write("progress", { runs });
+    if (runs === 1) ctx.settings.set("video.width", 320);
+}
+)TS";
+    }
+    const auto read_settings = [&] {
+        E2eSettingsDoc doc;
+        const std::string text = slurp(user_data / "E2eSettingsGame" / "settings.json");
+        INFO(text);
+        REQUIRE_FALSE(glz::read<glz::opts{.error_on_unknown_keys = false}>(doc, text));
+        return doc;
+    };
+    const std::wstring args = L"--project \"" + proj.wstring() + L"\" --headless --frames 2 --height 144";
+
+    // Plain headless (no YR_USER_DATA_DIR) never connects the store: deterministic, nothing written.
+    REQUIRE(run(player, args).exit_code == 0u);
+    CHECK_FALSE(fs::exists(user_data));
+
+    SetEnvironmentVariableW(L"YR_USER_DATA_DIR", user_data.c_str());
+    const auto first = run(player, args);
+    const auto second = run(player, args);
+    const auto third = run(player, args + L" --width 256");
+    SetEnvironmentVariableW(L"YR_USER_DATA_DIR", nullptr);
+
+    INFO("run1: " << first.out << first.err << "\nrun2: " << second.out << second.err);
+    REQUIRE(first.exit_code == 0u);
+    REQUIRE(second.exit_code == 0u);
+    REQUIRE(third.exit_code == 0u);
+    CHECK(first.out.find("\"width\":1280") != std::string::npos);  // manifest size on first launch
+    CHECK(second.out.find("\"width\":320") != std::string::npos);  // video.width from run 1
+    CHECK(third.out.find("\"width\":256") != std::string::npos);   // --width beats the setting
+    const E2eSettingsDoc doc = read_settings();
+    CHECK(doc.values.at("e2e.runs") == 3.0);
+    CHECK(doc.values.at("e2e.loaded") == 2.0); // run 3 read the save written by run 2
+    CHECK(fs::is_regular_file(user_data / "E2eSettingsGame" / "saves" / "progress.sav.json"));
 }
 
 #endif
