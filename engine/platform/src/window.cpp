@@ -1,5 +1,7 @@
 #include "yunreal/platform/window.hpp"
 
+#include "gamepad_internal.hpp"
+
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -356,9 +358,14 @@ public:
                 }
                 break;
             default:
+                (void)gamepads_.translate(ev, out_events);
                 break;
             }
         }
+    }
+
+    void rumble(f32 low_freq, f32 high_freq, u32 duration_ms) override {
+        gamepads_.rumble(low_freq, high_freq, duration_ms);
     }
 
     void set_relative_mouse_mode(bool enabled) override {
@@ -430,6 +437,7 @@ private:
     WindowDesc desc_;
     bool should_close_ = false;
     InjectedInputBuffer injected_;
+    detail::SdlGamepads gamepads_; // SDL_INIT_GAMEPAD; failure only logs a warning
 };
 
 } // namespace
