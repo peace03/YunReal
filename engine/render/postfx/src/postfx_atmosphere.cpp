@@ -48,8 +48,8 @@ struct alignas(16) FogConstants {
     std::array<f32, 4> csm_split_depths{};
     std::array<Mat4, 4> csm_light_view_proj{};
     u32 has_csm_matrices = 0;
-    f32 pad0 = 0.0f;
-    f32 pad1 = 0.0f;
+    f32 fog_height_falloff = 0.035f;
+    f32 fog_base_height = 0.0f;
     f32 pad2 = 0.0f;
 };
 static_assert(sizeof(FogConstants) == 432);
@@ -120,7 +120,13 @@ Result<void> run_volumetric_fog_pass(rhi::IRhiDevice& device,
 
     const f32 near_z = std::max(inputs.camera.near_plane, 0.05f);
     const f32 far_z = std::max(inputs.camera.far_plane, near_z + 1.0f);
-    const f32 fog_max_dist = std::clamp(far_z, near_z + 1.0f, 200.0f);
+    // Volume cap (default 200 m keeps the previous look); never beyond the camera far plane.
+    const f32 requested_max = std::isfinite(settings.volume.fog_max_distance) ? settings.volume.fog_max_distance : 200.0f;
+    const f32 fog_max_dist = std::clamp(requested_max, near_z + 1.0f, far_z);
+    const f32 height_falloff = std::isfinite(settings.volume.fog_height_falloff)
+                                   ? std::clamp(settings.volume.fog_height_falloff, 0.0f, 10.0f)
+                                   : 0.035f;
+    const f32 base_height = std::isfinite(settings.volume.fog_base_height) ? settings.volume.fog_base_height : 0.0f;
 
     const FogConstants constants{
         .inv_view_proj = inputs.camera.inv_view_proj,
@@ -144,6 +150,8 @@ Result<void> run_volumetric_fog_pass(rhi::IRhiDevice& device,
                              settings.csm_split_depths.z, settings.csm_split_depths.w},
         .csm_light_view_proj = settings.csm_light_view_proj,
         .has_csm_matrices = settings.has_csm_matrices ? 1u : 0u,
+        .fog_height_falloff = height_falloff,
+        .fog_base_height = base_height,
     };
 
     auto ubo = upload_ubo_struct(device, impl, constants);

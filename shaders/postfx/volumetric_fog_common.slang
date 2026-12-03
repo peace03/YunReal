@@ -24,8 +24,8 @@ cbuffer FogConstants {
     float4 csm_split_depths;
     float4x4 csm_light_view_proj[4];
     uint has_csm_matrices;
-    float _pad0;
-    float _pad1;
+    float fog_height_falloff;
+    float fog_base_height;
     float _pad2;
 };
 

@@ -86,7 +86,7 @@ void cs_froxel_inject(uint3 gid : SV_DispatchThreadID) {
     float3 world_pos = camera_pos + ray_dir * linear_z;
     float3 sun_dir = safe_normalize(sun_direction, float3(0.4f, 0.8f, 0.3f));
 
-    float height_falloff = exp(-max(world_pos.y, 0.0f) * 0.035f);
+    float height_falloff = exp(-max(world_pos.y - fog_base_height, 0.0f) * fog_height_falloff);
     float density = max(fog_density, 0.0f) * height_falloff;
 
     float cos_theta = dot(ray_dir, sun_dir);

@@ -120,7 +120,12 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     postfx_settings.frame_index = static_cast<u32>(frame_index);
     postfx_settings.use_hdri_skybox = ibl.is_custom_hdri;
     world.raw().each([&](flecs::entity, const ecs::SkyAtmosphere& sky) { postfx_settings.sky = sky; });
-    world.raw().each([&](flecs::entity, const ecs::PostProcessVolume& vol) { postfx_settings.volume = vol; });
+    world.raw().each([&](flecs::entity, const ecs::PostProcessVolume& vol) {
+        postfx_settings.volume = vol;
+        postfx_settings.aerial_perspective_strength = vol.aerial_perspective_strength;
+        postfx_settings.contrast = vol.tonemap_contrast;
+        postfx_settings.saturation = vol.tonemap_saturation;
+    });
 
     const Vec3 cam_pos(cam_tr.position[0], cam_tr.position[1], cam_tr.position[2]);
     const Mat4 cam_rot = ecs::euler_yxz_deg_to_mat4(cam_tr.rotation_euler_deg);
