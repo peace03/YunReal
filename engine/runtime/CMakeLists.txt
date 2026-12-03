@@ -7,6 +7,7 @@ add_library(yr_runtime STATIC
     src/runtime_physics.cpp
     src/runtime_renderer.cpp
     src/runtime_sim.cpp
+    src/runtime_terrain.cpp
 )
 add_library(yr::runtime ALIAS yr_runtime)
 

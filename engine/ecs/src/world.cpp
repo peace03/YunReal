@@ -90,6 +90,9 @@ void World::register_core_components() {
     world_.component<AnimationPlayer>("yr.AnimationPlayer")
         .add(flecs::OnInstantiate, flecs::Inherit);
 
+    world_.component<Terrain>("yr.Terrain")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+
     world_.component<CharacterController>("yr.CharacterController")
         .member<float>("radius")
         .member<float>("height")
@@ -173,5 +176,6 @@ template Result<std::string> World::json_schema_for<AudioSource>();
 template Result<std::string> World::json_schema_for<AudioListener>();
 template Result<std::string> World::json_schema_for<AnimationPlayer>();
 template Result<std::string> World::json_schema_for<ParticleEmitter>();
+template Result<std::string> World::json_schema_for<Terrain>();
 
 } // namespace yr::ecs

@@ -120,6 +120,14 @@ Result<void> PbrPipeline::render_shadow_cascades(rhi::IRhiDevice& device,
         }
 
         cmd_list.end_render_pass();
+        // Terrain casters in their own pass (timed as terrain_shadow_<c>); also for terrain-only scenes.
+        if (impl_->desc.enable_csm && lights.sun.cast_shadows) {
+            if (auto r = impl_->render_terrain_shadow(device, cmd_list, camera, out_csm.light_view_proj[c],
+                                                      out_csm.shadow_array_tex, c);
+                !r) {
+                return r;
+            }
+        }
     }
 
     return {};
@@ -253,7 +261,7 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
     }
 
     cmd_list.end_render_pass();
-    return {};
+    return impl_->render_terrain_gbuffer(device, cmd_list, camera, targets);
 }
 
 Result<void> PbrPipeline::render_gtao(rhi::IRhiDevice& device,

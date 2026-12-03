@@ -64,6 +64,19 @@ struct MeshColliderSource {
 using MeshProvider =
     std::function<std::shared_ptr<const MeshColliderSource>(std::string_view mesh_key)>;
 
+/// Heightfield samples of one ecs::Terrain in entity-local meters: sample (x, z) sits at
+/// (x * spacing, heights[z * width + x], z * spacing) relative to Transform.position.
+struct HeightfieldSource {
+    u32 width = 0;
+    u32 depth = 0;
+    f32 spacing = 1.0f;
+    std::vector<f32> heights;
+};
+
+/// Resolves a Terrain to its heights; nullptr = unavailable (no collider is created).
+using HeightfieldProvider =
+    std::function<std::shared_ptr<const HeightfieldSource>(const ecs::Terrain& terrain)>;
+
 /// Scene query filter: Collider.layer bit mask, sensors and one excluded body owner.
 struct QueryFilter {
     u32 layer_mask = 0xFFFFFFFFu;
@@ -152,9 +165,13 @@ public:
     /// Geometry source for "mesh"/"convex" colliders. Kept across initialize()/shutdown();
     /// the built-shape cache is cleared by both.
     void set_mesh_provider(MeshProvider provider);
+    /// Height source for ecs::Terrain colliders (generate_collider): one static Jolt
+    /// HeightFieldShape per terrain entity (user_data = entity id), rebuilt when the terrain's
+    /// heightmap inputs, position, friction or layer change. Kept across initialize()/shutdown().
+    void set_heightfield_provider(HeightfieldProvider provider);
 
     /// Creates bodies for ECS entities holding RigidBody + Collider (mesh/convex colliders need no
-    /// RigidBody: static) and characters for CharacterController entities (returns created
+    /// RigidBody: static), Terrain heightfields and characters for CharacterController entities (returns created
     /// body count). Reads CharacterInput into the next step().
     [[nodiscard]] Result<u32> sync_from_ecs(ecs::World& world);
     /// Writes simulated transforms back to ecs::Transform, CharacterState for characters, and

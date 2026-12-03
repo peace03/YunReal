@@ -61,6 +61,14 @@ struct CachedGpuModel {
     std::vector<CachedModelInstance> instances;
 };
 
+/// GPU assets of the rendered Terrain (runtime_terrain.cpp), rebuilt when its asset inputs change.
+struct TerrainGpuState {
+    std::string signature; ///< empty = nothing built
+    std::optional<render::PbrTerrainData> data; ///< nullopt = build failed (warned once)
+    std::vector<rhi::TextureHandle> owned;
+    bool warned_transform = false;
+};
+
 struct EngineRuntime::Impl {
     bool initialized = false;
     RuntimeConfig config{};
@@ -118,6 +126,7 @@ struct EngineRuntime::Impl {
     std::unordered_map<std::string, CachedGpuModel> mesh_cache;
     /// Material textures by "<path>|srgb" / "<path>|linear"; uploaded once with a full mip chain.
     std::unordered_map<std::string, rhi::TextureHandle> texture_cache;
+    TerrainGpuState terrain_gpu;
     std::unordered_map<u64, std::array<f32, 16>> prev_model_matrices;
     std::array<f32, 16> prev_view_proj{
         1.0f, 0.0f, 0.0f, 0.0f,
@@ -145,6 +154,11 @@ struct EngineRuntime::Impl {
     [[nodiscard]] Result<void> apply_random_seed(u64 seed);
     /// Feeds "mesh"/"convex" colliders with CPU geometry of MeshRenderer keys (runtime_physics.cpp).
     void install_physics_mesh_provider();
+    /// Feeds Terrain heightfield colliders from the same heightmap loader as the renderer.
+    void install_physics_heightfield_provider();
+    /// Passes the first Terrain to the PBR pipeline (uploading its assets on change); call per frame.
+    void update_terrain_render();
+    void destroy_terrain_gpu();
     /// Swaps the live world to the scene produced by `load_into` and re-initializes physics,
     /// audio and scripts for it.
     [[nodiscard]] Result<ecs::SceneDocument> activate_scene(
@@ -181,6 +195,9 @@ namespace detail {
     const std::filesystem::path& active_scene_dir,
     std::string_view asset_path_utf8);
 [[nodiscard]] std::string aov_to_rdg_resource(std::string_view aov_name);
+/// Terrain heights in entity-local meters (height_offset + height_scale * normalized sample).
+[[nodiscard]] Result<std::vector<f32>> load_terrain_heights(const std::filesystem::path& scene_dir,
+                                                            const ecs::Terrain& terrain);
 
 /// Uploads a `.yun.mat` texture (path, srgb) through a runtime's texture cache.
 using MaterialTextureLoader =

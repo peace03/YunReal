@@ -1,0 +1,79 @@
+#include "terrain_common.slang"
+#include "terrain_material.slang"
+
+struct TerrainVertexInput {
+    float2 grid : TEXCOORD0; // patch vertex (i, j)
+};
+
+struct TerrainVertexOutput {
+    float4 position : SV_Position;
+    float2 local_xz : TEXCOORD0;
+    float4 cur_clip : TEXCOORD1;
+    float4 prev_clip : TEXCOORD2;
+    float3 world_pos : TEXCOORD3;
+};
+
+struct TerrainFragmentOutput {
+    float4 albedo : SV_Target0;
+    float4 normal : SV_Target1;
+    float4 roughness_metallic : SV_Target2;
+    float2 velocity : SV_Target3;
+    float4 emissive : SV_Target4;
+};
+
+struct TerrainLegacyFragmentOutput {
+    float4 albedo : SV_Target0;
+    float4 normal : SV_Target1;
+    float4 roughness_metallic : SV_Target2;
+    float2 velocity : SV_Target3;
+};
+
+[shader("vertex")]
+TerrainVertexOutput vs_main(TerrainVertexInput input, uint instance_id : SV_InstanceID) {
+    TerrainVertexOutput output;
+    float2 local_xz = terrain_vertex_local(input.grid, instance_id);
+    float3 world_pos = terrain_world_pos(local_xz);
+    float4 cur_clip = mul(view_proj, float4(world_pos, 1.0f));
+    output.position = cur_clip;
+    output.cur_clip = cur_clip;
+    // ponytail: static terrain, so motion comes from the camera only (morph motion ignored).
+    output.prev_clip = mul(prev_view_proj, float4(world_pos, 1.0f));
+    output.local_xz = local_xz;
+    output.world_pos = world_pos;
+    return output;
+}
+
+TerrainFragmentOutput shade_terrain(TerrainVertexOutput input) {
+    float3 N = terrain_normal(input.local_xz);
+    TerrainSurface s = terrain_surface(input.world_pos, input.local_xz, N);
+
+    // Same velocity convention as gbuffer.slang so TAA reprojects terrain and meshes alike.
+    float2 cur_ndc = input.cur_clip.xy / max(abs(input.cur_clip.w), 1e-6f);
+    float2 prev_ndc = input.prev_clip.xy / max(abs(input.prev_clip.w), 1e-6f);
+    float2 cur_uv = float2(cur_ndc.x * 0.5f + 0.5f, 0.5f - cur_ndc.y * 0.5f) - jitter_inv_res.xy * jitter_inv_res.zw;
+    float2 prev_uv = float2(prev_ndc.x * 0.5f + 0.5f, 0.5f - prev_ndc.y * 0.5f);
+
+    TerrainFragmentOutput output;
+    output.albedo = float4(saturate(s.albedo), 1.0f);
+    output.normal = float4(s.normal, 1.0f);
+    output.roughness_metallic = float4(0.0f, clamp(s.roughness, 0.04f, 1.0f), saturate(s.metallic), 1.0f);
+    output.velocity = cur_uv - prev_uv;
+    output.emissive = float4(0.0f, 0.0f, 0.0f, 1.0f);
+    return output;
+}
+
+[shader("fragment")]
+TerrainFragmentOutput fs_main(TerrainVertexOutput input) {
+    return shade_terrain(input);
+}
+
+[shader("fragment")]
+TerrainLegacyFragmentOutput fs_main_legacy(TerrainVertexOutput input) {
+    TerrainFragmentOutput full = shade_terrain(input);
+    TerrainLegacyFragmentOutput output;
+    output.albedo = full.albedo;
+    output.normal = full.normal;
+    output.roughness_metallic = full.roughness_metallic;
+    output.velocity = full.velocity;
+    return output;
+}

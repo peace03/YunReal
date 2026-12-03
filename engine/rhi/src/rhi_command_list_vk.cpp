@@ -812,15 +812,16 @@ void RhiCommandListVk::record_write_buffer(nvrhi::IBuffer* buffer,
 void RhiCommandListVk::record_write_texture(nvrhi::ITexture* texture,
                                             std::vector<u8> data,
                                             size_t row_pitch,
-                                            u32 mip_level) {
+                                            u32 mip_level,
+                                            u32 array_slice) {
     if (!is_open_ || is_closed_ || recorded_error_.has_value()) {
         return;
     }
     nvrhi::TextureHandle tex(texture);
     retained_resources_.push_back(tex);
     auto payload = std::make_shared<std::vector<u8>>(std::move(data));
-    recorded_ops_.push_back([tex, payload, row_pitch, mip_level](nvrhi::ICommandList& cmd) {
-        cmd.writeTexture(tex, 0, mip_level, payload->data(), row_pitch, 0);
+    recorded_ops_.push_back([tex, payload, row_pitch, mip_level, array_slice](nvrhi::ICommandList& cmd) {
+        cmd.writeTexture(tex, array_slice, mip_level, payload->data(), row_pitch, 0);
     });
 }
 

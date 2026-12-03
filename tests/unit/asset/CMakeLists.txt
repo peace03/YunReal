@@ -2,6 +2,7 @@ add_executable(yr_asset_tests
     test_asset.cpp
     test_asset_importer.cpp
     test_asset_hdr.cpp
+    test_asset_heightmap.cpp
 )
 
 target_link_libraries(yr_asset_tests

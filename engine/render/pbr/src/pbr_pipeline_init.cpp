@@ -360,6 +360,9 @@ Result<void> PbrPipeline::initialize(rhi::IRhiDevice& device, const PbrPipelineD
     if (auto res = impl_->init_samplers_and_fallbacks(device); !res) {
         return fail_init(res.error());
     }
+    if (auto res = impl_->init_terrain(device, compiler, shader_dir); !res) {
+        return fail_init(res.error());
+    }
 
     impl_->initialized = true;
     return {};

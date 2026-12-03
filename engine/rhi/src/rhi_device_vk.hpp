@@ -138,6 +138,10 @@ public:
     [[nodiscard]] Result<void> upload_texture(TextureHandle handle,
                                               std::span<const u8> rgba_data,
                                               u32 mip_level = 0) override;
+    [[nodiscard]] Result<void> upload_texture_slice(TextureHandle handle,
+                                                    std::span<const u8> data,
+                                                    u32 mip_level,
+                                                    u32 array_slice) override;
 
     [[nodiscard]] Result<std::unique_ptr<IRhiCommandList>> create_command_list() override;
     [[nodiscard]] Result<void> submit(IRhiCommandList& cmd_list) override;

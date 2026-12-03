@@ -225,6 +225,7 @@ Result<void> EngineRuntime::Impl::reinit_physics_for_scene(const std::array<f32,
         physics_initialized = false;
     }
     install_physics_mesh_provider();
+    install_physics_heightfield_provider();
     physics::PhysicsWorldDesc desc{};
     desc.worker_threads = 0; // deterministic single-threaded stepping
     desc.gravity = Vec3(gravity[0], gravity[1], gravity[2]);

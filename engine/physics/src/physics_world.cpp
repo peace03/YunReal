@@ -156,38 +156,42 @@ Result<BodyHandle> PhysicsWorld::create_body(const BodyDesc& desc) {
         return make_error(ErrorCode::OutOfMemory, "Jolt body limit reached.");
     }
 
+    return m.add_body_slot(id, desc.user_data, info, desc.collider.layer);
+}
+
+BodyHandle PhysicsWorld::Impl::add_body_slot(JPH::BodyID id, u64 user_data, const ShapeInfo& info, u32 layer) {
     u32 index;
-    if (!m.free_bodies.empty()) {
-        index = m.free_bodies.back();
-        m.free_bodies.pop_back();
+    if (!free_bodies.empty()) {
+        index = free_bodies.back();
+        free_bodies.pop_back();
     } else {
-        index = static_cast<u32>(m.bodies.size());
-        m.bodies.emplace_back();
+        index = static_cast<u32>(bodies.size());
+        bodies.emplace_back();
     }
-    BodySlot& slot = m.bodies[index];
-    slot.id = id;
-    slot.alive = true;
-    slot.user_data = desc.user_data;
-    slot.shape = info;
-    slot.layer = desc.collider.layer;
-    m.id_to_slot[id.GetIndexAndSequenceNumber()] = index;
+    BodySlot& slot = bodies[index];
+    slot = BodySlot{.id = id, .generation = slot.generation, .alive = true, .user_data = user_data,
+                    .shape = info, .layer = layer};
+    id_to_slot[id.GetIndexAndSequenceNumber()] = index;
     return BodyHandle{index, slot.generation};
 }
 
-void PhysicsWorld::destroy_body(BodyHandle handle) {
-    Impl& m = *impl_;
-    BodySlot* slot = m.find(handle);
+void PhysicsWorld::Impl::remove_body(BodyHandle handle) {
+    BodySlot* slot = find(handle);
     if (slot == nullptr) {
         return;
     }
-    JPH::BodyInterface& bi = m.system->GetBodyInterface();
+    JPH::BodyInterface& bi = system->GetBodyInterface();
     bi.RemoveBody(slot->id);
     bi.DestroyBody(slot->id);
-    m.id_to_slot.erase(slot->id.GetIndexAndSequenceNumber());
+    id_to_slot.erase(slot->id.GetIndexAndSequenceNumber());
     slot->alive = false;
     ++slot->generation;
-    m.free_bodies.push_back(handle.index);
-    std::erase_if(m.ecs_bodies, [&](const auto& kv) { return kv.second == handle; });
+    free_bodies.push_back(handle.index);
+}
+
+void PhysicsWorld::destroy_body(BodyHandle handle) {
+    impl_->remove_body(handle);
+    std::erase_if(impl_->ecs_bodies, [&](const auto& kv) { return kv.second == handle; });
 }
 
 Result<BodyState> PhysicsWorld::body_state(BodyHandle handle) const {

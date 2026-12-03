@@ -93,7 +93,8 @@ public:
     void record_write_texture(nvrhi::ITexture* texture,
                               std::vector<u8> data,
                               size_t row_pitch,
-                              u32 mip_level = 0);
+                              u32 mip_level = 0,
+                              u32 array_slice = 0);
     void encode_to_nvrhi();
 
     void resolve_timer_queries();

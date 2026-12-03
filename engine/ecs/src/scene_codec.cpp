@@ -60,6 +60,9 @@ void apply_components(flecs::entity e, const SceneComponents& sc) {
     if (sc.character_controller.has_value()) {
         e.set<CharacterController>(*sc.character_controller);
     }
+    if (sc.terrain.has_value()) {
+        e.set<Terrain>(*sc.terrain);
+    }
 }
 
 SceneComponents extract_entity_components(flecs::entity e,
@@ -128,6 +131,10 @@ SceneComponents extract_entity_components(flecs::entity e,
     }
     if (has_comp.template operator()<CharacterController>()) {
         sc.character_controller = e.get<CharacterController>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<Terrain>()) {
+        sc.terrain = e.get<Terrain>();
         out_has_comps = true;
     }
     return sc;
@@ -739,6 +746,7 @@ Result<std::string> inspect_world_json(const World& world, std::string_view quer
         bool has_animation_player = e.has<AnimationPlayer>();
         bool has_particle_emitter = e.has<ParticleEmitter>();
         bool has_character_controller = e.has<CharacterController>();
+        bool has_terrain = e.has<Terrain>();
         bool has_name = e.has<Name>();
 
         if (!lower_filter.empty()) {
@@ -798,6 +806,9 @@ Result<std::string> inspect_world_json(const World& world, std::string_view quer
                 matches = true;
             }
             if (!matches && has_character_controller && std::string_view("charactercontroller").find(lower_filter) != std::string_view::npos) {
+                matches = true;
+            }
+            if (!matches && has_terrain && std::string_view("terrain").find(lower_filter) != std::string_view::npos) {
                 matches = true;
             }
 
