@@ -8,6 +8,8 @@ add_executable(yunreal_player
     src/player_input.cpp
     src/player_options.cpp
     src/player_settings.cpp
+    src/player_ui_font.cpp
+    src/player_ui_layout.cpp
     src/player_windowed.cpp
     src/swapchain_blit.cpp
 )

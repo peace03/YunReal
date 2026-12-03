@@ -128,6 +128,7 @@ int run_headless(const PlayerOptions& opts, PlayerHostServices& host) {
         // No window/overlay in headless mode: drain script queues so they never grow.
         if (auto* scripts = runtime.script_engine()) {
             (void)scripts->take_hud_commands();
+            (void)scripts->take_ui_commands();
             (void)scripts->take_mouse_lock_request();
             (void)scripts->take_rumble_request();
         }

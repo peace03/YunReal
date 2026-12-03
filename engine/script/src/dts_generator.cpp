@@ -115,8 +115,7 @@ export interface PostProcessVolume {
     lut_intensity?: number;
 }
 
-)dts"
-R"dts(export interface ScriptContext<TProps = Record<string, unknown>> {
+export interface ScriptContext<TProps = Record<string, unknown>> {
     readonly entityId: number;
     readonly props: TProps;
     getTransform(): Transform;
@@ -225,6 +224,9 @@ R"dts(export interface ScriptContext<TProps = Record<string, unknown>> {
         format?: "png";
         hideUI?: boolean;
     }): boolean;
+    /** Declarative HUD drawn by the player over the frame (and into captures unless hideUI).
+     *  Not connected headless: calls are accepted and ignored. */
+    readonly ui: ScriptUi;
 }
 
 /** Writes are synchronous and flushed to disk: call on checkpoints/menus, never every onUpdate
@@ -241,10 +243,17 @@ export interface ScriptSave {
     ): T | undefined;
 }
 
-/** Engine-applied keys: input.mouse_sensitivity, input.gamepad_sensitivity (0.01..100),
- *  input.invert_y, input.bindings, audio.master_volume (0..1) apply immediately;
- *  video.width / video.height (16..16384) apply on the next launch unless --width/--height are
- *  given; video.preset is stored only. Any other key is free-form JSON for the game. */
+/** Engine-applied keys (out-of-range values are rejected, also when hand-edited):
+ *  input.mouse_sensitivity, input.gamepad_sensitivity (0.01..100), input.invert_y,
+ *  input.bindings, input.toggle_actions (Button action names that latch instead of hold),
+ *  audio.master_volume (0..1), video.window_mode ("windowed" | "borderless" | "fullscreen"),
+ *  video.width / video.height (16..16384; also the size at the next launch unless
+ *  --width/--height are given), video.vsync, video.max_fps (0 = unlimited or 30..360),
+ *  ui.scale (0.5..2), accessibility.color_filter ("off" | "protanopia" | "deuteranopia" |
+ *  "tritanopia"), accessibility.color_filter_mode ("simulate" | "correct"),
+ *  accessibility.color_filter_strength (0..1), accessibility.motion_blur (false forces it off),
+ *  subtitle.enabled, subtitle.size (12..96), subtitle.background_opacity (0..1) apply
+ *  immediately; video.preset is stored only. Any other key is free-form JSON for the game. */
 export interface ScriptSettings {
     /** Stored value, or `fallback` when missing, not connected or of a different type. */
     get<T>(key: string, fallback: T): T;
@@ -264,7 +273,8 @@ export interface InputActionDef {
 }
 
 export interface ScriptInput {
-    /** Registers default bindings of a context (idempotent; saved user rebinds stay on top). */
+)dts"
+R"dts(    /** Registers default bindings of a context (idempotent; saved user rebinds stay on top). */
     define(context: InputContextName, actions: Record<string, InputActionDef>): void;
     /** One context is active; buttons held at the switch must be released first. */
     setContext(context: InputContextName): void;
@@ -285,6 +295,81 @@ export interface ScriptInput {
     resetBindings(): void;
     /** Rumbles the last used gamepad; motors in [0, 1], duration up to 10000 ms. */
     rumble(low: number, high: number, ms: number): void;
+}
+
+/** Compass / minimap marker. */
+export interface UiMarker {
+    worldPos: Vec3;
+    color?: [number, number, number, number];
+    label?: string;
+}
+
+/** One node of a ctx.ui tree. Lengths are virtual pixels of a 1920x1080 screen, scaled by
+ *  min(width / 1920, height / 1080) * ui.scale; anchor and pivot are 0..1 fractions of the
+ *  parent and own rect (pivot defaults to anchor, so [1, 1] hugs the bottom-right corner).
+ *  Limits: depth 16, 512 nodes, 256 KiB of JSON, finite numbers; a bad tree is rejected and the
+ *  previous one with that id stays. */
+export interface UiNode {
+    type:
+        | "panel"
+        | "stack"
+        | "text"
+        | "image"
+        | "compass"
+        | "minimap"
+        | "viewfinder"
+        | "subtitle"
+        | "worldPrompt";
+    anchor?: [number, number];
+    pivot?: [number, number];
+    offset?: [number, number];
+    /** 0 = automatic (content size or the widget default). */
+    size?: [number, number];
+    padding?: number;
+    /** stack: spacing between children; direction "row" | "column" (default). */
+    gap?: number;
+    direction?: "row" | "column";
+    /** stack: cross-axis alignment; text: horizontal alignment. */
+    align?: "start" | "center" | "end";
+    /** RGBA 0..1: text / tint / marker color. */
+    color?: [number, number, number, number];
+    background?: [number, number, number, number];
+    cornerRadius?: number;
+    /** text, subtitle, worldPrompt (UTF-8; up to 4096 bytes). */
+    text?: string;
+    fontSize?: number;
+    /** 0 = no wrapping. */
+    wrapWidth?: number;
+    /** image / minimap: PNG relative to the scene folder ("..", absolute paths rejected). */
+    image?: string;
+    /** worldPrompt: projected every frame; behind the camera or off screen it sticks to the
+     *  screen edge with an arrow (clampToEdge, default true). Fades out between fadeStart and
+     *  fadeEnd metres (defaults 15 / 25). */
+    worldPos?: Vec3;
+    fadeStart?: number;
+    fadeEnd?: number;
+    clampToEdge?: boolean;
+    /** minimap: world XZ rectangle covered by the image (north = -Z is up). */
+    worldMin?: [number, number];
+    worldMax?: [number, number];
+    /** compass: visible heading range in degrees (default 180; north = -Z). */
+    fovDeg?: number;
+    /** viewfinder: rule-of-thirds grid and level line (default true). */
+    grid?: boolean;
+    horizon?: boolean;
+    markers?: UiMarker[];
+    children?: UiNode[];
+}
+
+export interface ScriptUi {
+    /** Shows or replaces tree `id` (draw order = first draw order). False when the tree is too
+     *  large or the queue is full; validation errors are logged by the player. */
+    draw(id: string, tree: UiNode): boolean;
+    remove(id: string): void;
+    /** Removes every tree (toasts finish on their own). */
+    clear(): void;
+    /** Short message stacked at the top-right, faded out after `seconds` (0.5..30, default 3). */
+    toast(text: string, opts?: { seconds?: number }): boolean;
 }
 
 export type Entity<TProps = Record<string, unknown>> = ScriptContext<TProps>;
@@ -333,8 +418,7 @@ export declare const Log: {
 export declare function vec3(x?: number, y?: number, z?: number): Vec3;
 export declare function addVec3(a: Vec3, b: Vec3): Vec3;
 export declare function scaleVec3(v: Vec3, scalar: number): Vec3;
-)dts"
-R"dts(
+
 /** Frame-rate independent smoothing: closes half of the gap to `target` every `halfLife`
  *  seconds (same result at 30/60/144 Hz). dt <= 0 keeps `current`; halfLife <= 0 snaps. */
 export declare function damp(current: number, target: number, halfLife: number, dt: number): number;

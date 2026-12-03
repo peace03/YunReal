@@ -139,38 +139,11 @@ Result<void> ImGuiRhiRenderer::initialize(rhi::IRhiDevice& device,
                           "ImGui context must be created before ImGuiRhiRenderer::initialize().");
     }
 
+    if (auto up = upload_font_atlas(device); !up) {
+        destroy(device);
+        return up;
+    }
     ImGuiIO& io = ImGui::GetIO();
-    unsigned char* font_pixels = nullptr;
-    int font_w = 0;
-    int font_h = 0;
-    io.Fonts->GetTexDataAsRGBA32(&font_pixels, &font_w, &font_h);
-    if (!font_pixels || font_w <= 0 || font_h <= 0) {
-        destroy(device);
-        return make_error(ErrorCode::RhiError, "Failed to build Dear ImGui RGBA32 font atlas.");
-    }
-
-    auto tex_res = device.create_texture({
-        .width = static_cast<u32>(font_w),
-        .height = static_cast<u32>(font_h),
-        .format = rhi::Format::RGBA8_UNORM,
-        .render_target = false,
-        .debug_name = "imgui_font_atlas",
-    });
-    if (!tex_res) {
-        destroy(device);
-        return std::unexpected(tex_res.error());
-    }
-    font_texture_ = *tex_res;
-
-    const usize atlas_bytes = static_cast<usize>(font_w) * static_cast<usize>(font_h) * 4u;
-    if (auto up = device.upload_texture(
-            font_texture_, std::span<const u8>(font_pixels, atlas_bytes));
-        !up) {
-        destroy(device);
-        return std::unexpected(up.error());
-    }
-
-    io.Fonts->SetTexID(encode_texture_id(font_texture_));
     io.BackendRendererName = "yunreal_rhi";
     io.BackendFlags |= ImGuiBackendFlags_RendererHasVtxOffset;
 
@@ -188,6 +161,46 @@ Result<void> ImGuiRhiRenderer::initialize(rhi::IRhiDevice& device,
 
     initialized_ = true;
     return {};
+}
+
+Result<void> ImGuiRhiRenderer::upload_font_atlas(rhi::IRhiDevice& device) {
+    ImGuiIO& io = ImGui::GetIO();
+    unsigned char* font_pixels = nullptr;
+    int font_w = 0;
+    int font_h = 0;
+    io.Fonts->GetTexDataAsRGBA32(&font_pixels, &font_w, &font_h);
+    if (!font_pixels || font_w <= 0 || font_h <= 0) {
+        return make_error(ErrorCode::RhiError, "Failed to build Dear ImGui RGBA32 font atlas.");
+    }
+    auto tex_res = device.create_texture({
+        .width = static_cast<u32>(font_w),
+        .height = static_cast<u32>(font_h),
+        .format = rhi::Format::RGBA8_UNORM,
+        .render_target = false,
+        .debug_name = "imgui_font_atlas",
+    });
+    if (!tex_res) {
+        return std::unexpected(tex_res.error());
+    }
+    const usize atlas_bytes = static_cast<usize>(font_w) * static_cast<usize>(font_h) * 4u;
+    if (auto up = device.upload_texture(*tex_res, std::span<const u8>(font_pixels, atlas_bytes)); !up) {
+        device.destroy_texture(*tex_res);
+        return up;
+    }
+    if (font_texture_.is_valid()) {
+        device.wait_idle(); // frames in flight may still sample the old atlas
+        device.destroy_texture(font_texture_);
+    }
+    font_texture_ = *tex_res;
+    io.Fonts->SetTexID(encode_texture_id(font_texture_));
+    return {};
+}
+
+Result<void> ImGuiRhiRenderer::rebuild_font_atlas(rhi::IRhiDevice& device) {
+    if (!initialized_ || ImGui::GetCurrentContext() == nullptr) {
+        return make_error(ErrorCode::InvalidArgument, "rebuild_font_atlas needs an initialized renderer and ImGui context.");
+    }
+    return upload_font_atlas(device);
 }
 
 void ImGuiRhiRenderer::destroy(rhi::IRhiDevice& device) {

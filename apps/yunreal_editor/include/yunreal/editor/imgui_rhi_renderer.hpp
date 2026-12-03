@@ -59,6 +59,11 @@ public:
         return font_texture_;
     }
 
+    /// Re-uploads the current ImGui context's font atlas after the fonts were rebuilt (e.g. new
+    /// glyphs or a new pixel size) and points the atlas TexID at the new texture. The old texture
+    /// is released after a device idle wait. Call outside NewFrame/Render.
+    [[nodiscard]] Result<void> rebuild_font_atlas(rhi::IRhiDevice& device);
+
     /// Losslessly packs a generational rhi::TextureHandle into an ImTextureID (never 0 if valid).
     [[nodiscard]] static constexpr ImTextureID encode_texture_id(
         rhi::TextureHandle handle) noexcept {
@@ -142,6 +147,7 @@ private:
                                                   bool is_uniform,
                                                   const char* debug_name);
     void collect_retired_buffers(rhi::IRhiDevice& device);
+    [[nodiscard]] Result<void> upload_font_atlas(rhi::IRhiDevice& device);
     [[nodiscard]] ImGuiTextureMode resolve_texture_mode(rhi::TextureHandle handle) const noexcept;
 
     bool initialized_ = false;

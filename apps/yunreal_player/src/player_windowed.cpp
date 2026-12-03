@@ -141,6 +141,13 @@ private:
     u32 real_buttons_ = 0;
 };
 
+[[nodiscard]] HudOptions hud_options_of(const PlayerSettings& s) {
+    return {.ui_scale = s.ui_scale,
+            .subtitles = s.subtitles,
+            .subtitle_size = s.subtitle_size,
+            .subtitle_background_opacity = s.subtitle_background_opacity};
+}
+
 /// Blit + HUD into the frame target, color filter onto the backbuffer, present.
 void present_frame(rhi::IRhiDevice& device,
                    runtime::EngineRuntime& runtime,
@@ -240,6 +247,7 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
 
     (void)sync_host_settings(host, runtime);
     apply_display_settings(host.settings, nullptr, *window, *device, blitter);
+    hud.set_options(hud_options_of(host.settings));
     PlayerSettings applied = host.settings;
 
     InputPump input;
@@ -313,6 +321,7 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
                 window->set_relative_mouse_mode(*lock);
             }
             hud.apply_commands(scripts->take_hud_commands());
+            (void)hud.apply_ui_commands(scripts->take_ui_commands());
             if (const auto rumble = scripts->take_rumble_request()) {
                 window->rumble(rumble->low_freq, rumble->high_freq, rumble->duration_ms);
             }
@@ -321,7 +330,9 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
         if (sync_host_settings(host, runtime)) {
             apply_display_settings(host.settings, &applied, *window, *device, blitter);
             applied = host.settings;
+            hud.set_options(hud_options_of(host.settings));
         }
+        hud.update({.dt = frame_dt, .scene_dir = runtime.active_scene_path().parent_path()});
         if (quit_requested) {
             break;
         }

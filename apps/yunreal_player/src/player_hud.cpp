@@ -1,11 +1,13 @@
 #include "player_hud.hpp"
 
+#include "yunreal/core/log.hpp"
 #include "yunreal/platform/user_store.hpp"
 
 #include <imgui.h>
-#include <imgui_freetype.h>
 
 #include <algorithm>
+#include <cfloat>
+#include <cmath>
 #include <chrono>
 #include <format>
 #include <system_error>
@@ -14,126 +16,8 @@ namespace yr::player {
 
 namespace {
 
-constexpr f32 kAtlasPixelSize = 24.0f; // baked size; Item::size scales from it
-constexpr const char* kKoreanFont = "C:/Windows/Fonts/malgun.ttf";
-constexpr const char* kEmojiFont = "C:/Windows/Fonts/seguiemj.ttf";
-constexpr const char* kSymbolFont = "C:/Windows/Fonts/seguisym.ttf";
-
-[[nodiscard]] bool file_exists(const char* path) {
-    std::error_code ec;
-    return std::filesystem::is_regular_file(path, ec);
-}
-
-constexpr ImWchar kRockCodepoint = 0x1FAA8; // Emoji 13: absent from Windows 10 system fonts
-constexpr int kRockPixels = 22;
-
-[[nodiscard]] bool inside_polygon(std::span<const ImVec2> poly, f32 x, f32 y) {
-    bool inside = false;
-    for (std::size_t i = 0, j = poly.size() - 1; i < poly.size(); j = i++) {
-        const ImVec2 a = poly[i];
-        const ImVec2 b = poly[j];
-        if ((a.y > y) != (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) {
-            inside = !inside;
-        }
-    }
-    return inside;
-}
-
-/// Paints a small boulder into the reserved atlas rect and registers it as U+1FAA8, only when no
-/// loaded font supplied that code point (ECR-12). Must run after the atlas is built.
-void add_rock_fallback(ImFontAtlas& atlas, int rect_id) {
-    ImFont* font = atlas.Fonts[0];
-    if (font->FindGlyphNoFallback(kRockCodepoint) != nullptr) {
-        return;
-    }
-    unsigned char* pixels = nullptr;
-    int width = 0;
-    int height = 0;
-    atlas.GetTexDataAsRGBA32(&pixels, &width, &height);
-    const ImFontAtlasCustomRect* rect = atlas.GetCustomRectByIndex(rect_id);
-    if (pixels == nullptr || !rect->IsPacked()) {
-        return;
-    }
-
-    // Unit-square outline and the lit upper-left facet.
-    static const ImVec2 kBody[] = {{0.04f, 0.76f}, {0.14f, 0.46f}, {0.32f, 0.22f},
-                                   {0.57f, 0.14f}, {0.80f, 0.30f}, {0.96f, 0.64f},
-                                   {0.90f, 0.84f}, {0.70f, 0.92f}, {0.20f, 0.90f}};
-    static const ImVec2 kFacet[] = {{0.14f, 0.46f}, {0.32f, 0.22f}, {0.57f, 0.14f},
-                                    {0.52f, 0.46f}, {0.34f, 0.56f}};
-    constexpr int kSamples = 4; // per axis, for anti-aliased edges
-    // Never write past the packed rect or the atlas buffer, whatever the packer returned.
-    const int draw_w = std::min({kRockPixels, static_cast<int>(rect->Width),
-                                 width - static_cast<int>(rect->X)});
-    const int draw_h = std::min({kRockPixels, static_cast<int>(rect->Height),
-                                 height - static_cast<int>(rect->Y)});
-    for (int py = 0; py < draw_h; ++py) {
-        for (int px = 0; px < draw_w; ++px) {
-            int covered = 0;
-            for (int s = 0; s < kSamples * kSamples; ++s) {
-                const f32 u = (static_cast<f32>(px * kSamples + s % kSamples) + 0.5f) /
-                              (kRockPixels * kSamples);
-                const f32 v = (static_cast<f32>(py * kSamples + s / kSamples) + 0.5f) /
-                              (kRockPixels * kSamples);
-                covered += inside_polygon(kBody, u, v) ? 1 : 0;
-            }
-            const f32 u = (static_cast<f32>(px) + 0.5f) / kRockPixels;
-            const f32 v = (static_cast<f32>(py) + 0.5f) / kRockPixels;
-            const int shade = inside_polygon(kFacet, u, v) ? 180 : (v > 0.68f ? 100 : 138);
-            unsigned char* out = pixels + (static_cast<std::size_t>(rect->Y + py) * width +
-                                           static_cast<std::size_t>(rect->X + px)) * 4u;
-            out[0] = static_cast<unsigned char>(shade + 8); // slightly warm grey
-            out[1] = static_cast<unsigned char>(shade);
-            out[2] = static_cast<unsigned char>(shade - 10);
-            out[3] = static_cast<unsigned char>(covered * 255 / (kSamples * kSamples));
-        }
-    }
-
-    ImVec2 uv0;
-    ImVec2 uv1;
-    atlas.CalcCustomRectUV(rect, &uv0, &uv1);
-    const f32 scale = font->FontSize / kAtlasPixelSize; // the built-in fallback font is smaller
-    const f32 min = 1.0f * scale;
-    const f32 max = min + kRockPixels * scale;
-    font->AddGlyph(nullptr, kRockCodepoint, min, min, max, max, uv0.x, uv0.y, uv1.x, uv1.y,
-                   kAtlasPixelSize * scale);
-    font->BuildLookupTable();
-    font->FindGlyphNoFallback(kRockCodepoint)->Colored = 1; // keep its colors, like emoji
-    atlas.TexPixelsUseColors = true;
-}
-
-/// Missing fonts never fail: the ImGui default font stays (Hangul/emoji then render as '?').
-void load_fonts(ImGuiIO& io) {
-    bool has_base = false;
-    if (file_exists(kKoreanFont)) {
-        ImFontConfig cfg{};
-        cfg.OversampleH = 1;
-        cfg.OversampleV = 1;
-        has_base = io.Fonts->AddFontFromFileTTF(kKoreanFont, kAtlasPixelSize, &cfg,
-                                                io.Fonts->GetGlyphRangesKorean()) != nullptr;
-    }
-    if (!has_base) {
-        io.Fonts->AddFontDefault();
-    }
-    // Merge order is priority: color emoji first, then Segoe UI Symbol fills what it lacks
-    // (e.g. U+2605, which seguiemj.ttf does not contain).
-    static const ImWchar kSymbolRanges[] = {0x2600, 0x27BF, 0x1F300, 0x1FAFF, 0};
-    for (const char* path : {kEmojiFont, kSymbolFont}) {
-        if (!file_exists(path)) {
-            continue;
-        }
-        ImFontConfig cfg{};
-        cfg.MergeMode = true;
-        cfg.OversampleH = 1;
-        cfg.OversampleV = 1;
-        cfg.FontBuilderFlags |= ImGuiFreeTypeBuilderFlags_LoadColor;
-        io.Fonts->AddFontFromFileTTF(path, kAtlasPixelSize, &cfg, kSymbolRanges);
-    }
-    const int rock_rect = io.Fonts->AddCustomRectRegular(kRockPixels, kRockPixels);
-    if (io.Fonts->Build()) {
-        add_rock_fallback(*io.Fonts, rock_rect);
-    }
-}
+constexpr f32 kToastFontSize = 26.0f; // virtual pixels
+constexpr f32 kToastFade = 0.4f;      // seconds of fade in / out
 
 [[nodiscard]] ImU32 to_col(const std::array<f32, 4>& c, f32 alpha_scale) {
     return ImGui::ColorConvertFloat4ToU32(
@@ -166,6 +50,49 @@ private:
     ImGuiContext* destroyed_ = nullptr;
 };
 
+[[nodiscard]] ImVec2 text_size(ImFont* font, f32 px, std::string_view text, f32 wrap) {
+    return font->CalcTextSizeA(px, FLT_MAX, wrap, text.data(), text.data() + text.size());
+}
+
+/// Text with a soft drop shadow (readable on any background).
+void draw_text(ImDrawList* list, ImFont* font, f32 px, ImVec2 pos, const std::array<f32, 4>& color,
+               std::string_view text, f32 wrap = 0.0f) {
+    const f32 shadow = std::max(1.0f, px / 16.0f);
+    const char* b = text.data();
+    const char* e = b + text.size();
+    list->AddText(font, px, ImVec2(pos.x + shadow, pos.y + shadow),
+                  IM_COL32(0, 0, 0, static_cast<int>(std::clamp(color[3], 0.0f, 1.0f) * 160.0f)), b, e, wrap);
+    list->AddText(font, px, pos, to_col(color, 1.0f), b, e, wrap);
+}
+
+/// Panel background and text content of a laid-out node; widgets draw the rest.
+void draw_basic(ImDrawList* list, ImFont* font, const UiLayoutItem& item, f32 scale) {
+    const UiNode& n = *item.node;
+    const UiRect& r = item.rect;
+    if (n.background[3] > 0.0f) {
+        list->AddRectFilled(ImVec2(r.x, r.y), ImVec2(r.x + r.w, r.y + r.h), to_col(n.background, 1.0f),
+                            n.corner_radius * scale);
+    }
+    if (n.type != "text" || n.text.empty()) {
+        return;
+    }
+    const f32 px = n.font_size * scale;
+    const f32 pad = n.padding * scale;
+    const f32 wrap = n.wrap_width * scale;
+    const ImVec2 size = text_size(font, px, n.text, wrap);
+    const f32 free = r.w - 2.0f * pad - size.x;
+    const f32 x = r.x + pad + (n.align == "center" ? free * 0.5f : n.align == "end" ? free : 0.0f);
+    draw_text(list, font, px, ImVec2(x, r.y + pad), n.color, n.text, wrap);
+}
+
+void request_tree(UiFontCache& fonts, const UiNode& n, f32 scale) {
+    if (!n.text.empty()) fonts.request(n.text, n.font_size * scale);
+    for (const UiMarker& m : n.markers) {
+        if (!m.label.empty()) fonts.request(m.label, n.font_size * scale);
+    }
+    for (const UiNode& child : n.children) request_tree(fonts, child, scale);
+}
+
 } // namespace
 
 PlayerHudOverlay::~PlayerHudOverlay() {
@@ -192,7 +119,7 @@ Result<void> PlayerHudOverlay::initialize(rhi::IRhiDevice& device,
     io.LogFilename = nullptr;
     io.DisplayFramebufferScale = ImVec2(1.0f, 1.0f);
     io.DisplaySize = ImVec2(1.0f, 1.0f);
-    load_fonts(io);
+    (void)fonts_.build_if_needed(*io.Fonts); // initial atlas: Latin-1 + Hangul jamo
 
     if (auto r = renderer_.initialize(device, shader_root); !r) {
         scope.destroy(context_);
@@ -244,17 +171,73 @@ const PlayerHudOverlay::Item* PlayerHudOverlay::find(std::string_view id) const 
     return it == items_.end() ? nullptr : &*it;
 }
 
+u32 PlayerHudOverlay::apply_ui_commands(std::span<const script::ScriptUiCommand> commands) {
+    using Kind = script::ScriptUiCommand::Kind;
+    u32 rejected = 0;
+    for (const auto& cmd : commands) {
+        if (cmd.kind == Kind::Clear) {
+            trees_.clear();
+        } else if (cmd.kind == Kind::Remove) {
+            std::erase_if(trees_, [&](const UiTree& t) { return t.id == cmd.id; });
+        } else if (cmd.kind == Kind::Toast) {
+            toasts_.push_back({.text = cmd.json, .seconds = cmd.seconds});
+        } else if (auto tree = parse_ui_tree(cmd.json); !tree) {
+            ++rejected;
+            yr::log_warn("ctx.ui.draw('" + cmd.id + "') rejected: " + describe(tree.error()));
+        } else if (auto it = std::ranges::find(trees_, cmd.id, &UiTree::id); it != trees_.end()) {
+            it->root = std::move(*tree);
+        } else {
+            trees_.push_back({.id = cmd.id, .root = std::move(*tree)});
+        }
+    }
+    return rejected;
+}
+
+const PlayerHudOverlay::UiTree* PlayerHudOverlay::find_ui_tree(std::string_view id) const noexcept {
+    const auto it = std::ranges::find(trees_, id, &UiTree::id);
+    return it == trees_.end() ? nullptr : &*it;
+}
+
+void PlayerHudOverlay::update(const HudFrameContext& frame) {
+    frame_ = frame;
+    const f32 dt = std::isfinite(frame.dt) ? std::max(0.0f, frame.dt) : 0.0f;
+    for (Toast& t : toasts_) t.age += dt;
+    std::erase_if(toasts_, [](const Toast& t) { return t.age >= t.seconds; });
+}
+
+bool PlayerHudOverlay::font_has_glyph(char32_t codepoint) const {
+    if (context_ == nullptr) {
+        return false;
+    }
+    ScopedImGuiContext scope(context_);
+    const ImFontAtlas* atlas = ImGui::GetIO().Fonts;
+    return !atlas->Fonts.empty() && atlas->Fonts[0]->FindGlyphNoFallback(static_cast<ImWchar>(codepoint)) != nullptr;
+}
+
+void PlayerHudOverlay::request_glyphs(u32 width, u32 height, f32 scale) {
+    for (const auto& item : items_) fonts_.request(item.text, item.size * scale);
+    const f32 ui = ui_scale_for(width, height, options_.ui_scale);
+    for (const auto& tree : trees_) request_tree(fonts_, tree.root, ui);
+    for (const auto& toast : toasts_) fonts_.request(toast.text, kToastFontSize * ui);
+}
+
 Result<void> PlayerHudOverlay::render(rhi::IRhiDevice& device,
                                       rhi::TextureHandle target,
                                       rhi::Format format,
                                       u32 width,
                                       u32 height,
                                       f32 scale) {
-    if (items_.empty() || context_ == nullptr || !renderer_.is_initialized()) {
+    if (!has_content() || context_ == nullptr || !renderer_.is_initialized() || width == 0u || height == 0u) {
         return {};
     }
     ScopedImGuiContext scope(context_);
     ImGuiIO& io = ImGui::GetIO();
+    request_glyphs(width, height, scale);
+    if (fonts_.build_if_needed(*io.Fonts)) {
+        if (auto r = renderer_.rebuild_font_atlas(device); !r) {
+            return r;
+        }
+    }
     io.DisplaySize = ImVec2(static_cast<f32>(width), static_cast<f32>(height));
     io.DisplayFramebufferScale = ImVec2(1.0f, 1.0f);
     io.DeltaTime = 1.0f / 60.0f;
@@ -263,18 +246,38 @@ Result<void> PlayerHudOverlay::render(rhi::IRhiDevice& device,
     ImDrawList* list = ImGui::GetForegroundDrawList();
     ImFont* font = ImGui::GetFont();
     for (const auto& item : items_) {
-        const f32 size = item.size * scale;
-        const ImVec2 pos(item.x * scale, item.y * scale);
-        const f32 shadow = std::max(1.0f, size / 16.0f);
-        list->AddText(font, size, ImVec2(pos.x + shadow, pos.y + shadow),
-                      IM_COL32(0, 0, 0, static_cast<int>(item.color[3] * 160.0f)),
-                      item.text.c_str());
-        list->AddText(font, size, pos, to_col(item.color, 1.0f), item.text.c_str());
+        draw_text(list, font, item.size * scale, ImVec2(item.x * scale, item.y * scale), item.color, item.text);
+    }
+
+    const f32 ui = ui_scale_for(width, height, options_.ui_scale);
+    const UiTextMeasure measure = [font](std::string_view text, f32 px, f32 wrap) {
+        const ImVec2 s = text_size(font, px, text, wrap);
+        return std::array<f32, 2>{s.x, s.y};
+    };
+    const UiRect screen{0.0f, 0.0f, static_cast<f32>(width), static_cast<f32>(height)};
+    std::vector<UiLayoutItem> laid_out;
+    for (const auto& tree : trees_) {
+        laid_out.clear();
+        layout_ui(tree.root, screen, ui, measure, laid_out);
+        for (const auto& item : laid_out) draw_basic(list, font, item, ui);
+    }
+
+    // Toasts: newest at the bottom of a stack hugging the top-right corner.
+    f32 y = 24.0f * ui;
+    for (const Toast& t : toasts_) {
+        const f32 alpha = std::clamp(std::min(t.age, t.seconds - t.age) / kToastFade, 0.0f, 1.0f);
+        const f32 px = kToastFontSize * ui;
+        const f32 pad = 12.0f * ui;
+        const ImVec2 s = text_size(font, px, t.text, 520.0f * ui);
+        const ImVec2 p0(static_cast<f32>(width) - 24.0f * ui - s.x - 2.0f * pad, y);
+        const ImVec2 p1(p0.x + s.x + 2.0f * pad, y + s.y + 2.0f * pad);
+        list->AddRectFilled(p0, p1, to_col({0.05f, 0.06f, 0.08f, 0.75f}, alpha), 8.0f * ui);
+        draw_text(list, font, px, ImVec2(p0.x + pad, p0.y + pad), {1.0f, 1.0f, 1.0f, alpha}, t.text, 520.0f * ui);
+        y = p1.y + 8.0f * ui;
     }
     ImGui::Render();
 
-    auto stats = renderer_.render_frame(device, target, format, width, height,
-                                        ImGui::GetDrawData(),
+    auto stats = renderer_.render_frame(device, target, format, width, height, ImGui::GetDrawData(),
                                         {.rgba = {0, 0, 0, 0}, .should_clear = false});
     if (!stats) {
         return std::unexpected(stats.error());

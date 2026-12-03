@@ -121,6 +121,8 @@ struct JsBridgeState {
     f32 time_scale = 1.0f;
     f32 unscaled_dt = 0.0f;
     std::optional<ScriptScreenshotRequest> screenshot_request;
+    /// ECR-U01 ctx.ui commands (bounded; see quickjs_bindings_ui.cpp).
+    std::vector<ScriptUiCommand> ui_commands;
 };
 
 class ScopedJsValue {
@@ -190,6 +192,8 @@ private:
 /// Registers the ECR-U06/U03 time scale / post-process / camera offset / screenshot members
 /// (quickjs_bindings_photo.cpp).
 [[nodiscard]] Result<void> install_photo_bindings(JSContext* ctx);
+/// Registers the ECR-U01 ctx.ui members (quickjs_bindings_ui.cpp).
+[[nodiscard]] Result<void> install_ui_bindings(JSContext* ctx);
 /// Applies the stored input.* settings (sensitivity, invert_y, binding overrides) to state.input.
 void apply_input_settings(JsBridgeState& state);
 /// End of one simulation step: persists a finished rebind, then consumes input edges/deltas.

@@ -80,6 +80,16 @@ struct ScriptHudCommand {
     bool clear_all = false;
 };
 
+/// Declarative UI command queued by ctx.ui.draw / remove / clear / toast, drained by the player.
+/// Draw carries the tree as JSON; the host parses and validates it (depth, node count, numbers).
+struct ScriptUiCommand {
+    enum class Kind : u8 { Draw, Remove, Clear, Toast };
+    Kind kind = Kind::Draw;
+    std::string id;   ///< Draw / Remove
+    std::string json; ///< Draw: tree; Toast: text (UTF-8)
+    f32 seconds = 3.0f; ///< Toast lifetime
+};
+
 /// Gamepad rumble queued by ctx.input.rumble(), drained by the player (motors in [0, 1]).
 struct ScriptRumbleRequest {
     f32 low_freq = 0.0f;
@@ -205,6 +215,9 @@ public:
     /// Real seconds represented by the next update (ctx.unscaledDt). While paused the host also
     /// uses it as the input system's stick -> delta step.
     virtual void set_unscaled_dt(f32 seconds) { (void)seconds; }
+
+    /// Queued ctx.ui commands in call order; clears the queue.
+    [[nodiscard]] virtual std::vector<ScriptUiCommand> take_ui_commands() { return {}; }
 
     /// Pending ctx.captureScreenshot() request (nullopt = none); clears it.
     [[nodiscard]] virtual std::optional<ScriptScreenshotRequest> take_screenshot_request() {

@@ -169,6 +169,10 @@ public:
         bridge_.unscaled_dt = std::isfinite(seconds) ? std::max(seconds, 0.0f) : 0.0f;
     }
 
+    std::vector<ScriptUiCommand> take_ui_commands() override {
+        return std::exchange(bridge_.ui_commands, {});
+    }
+
     std::optional<ScriptScreenshotRequest> take_screenshot_request() override {
         return std::exchange(bridge_.screenshot_request, std::nullopt);
     }
