@@ -218,7 +218,12 @@ struct TerrainPassState {
     rhi::ComputePipelineHandle vt_feedback_pso{};
     rhi::BufferHandle vt_feedback_buf{};
     std::array<rhi::BufferHandle, kVtRing> vt_staging{};
+    /// Takes a slot may stay unreadable before it is dropped (its command list was never
+    /// submitted, e.g. discarded after an error); the GPU runs at most ~3 frames behind.
+    static constexpr u32 kVtMaxSlotAge = 16;
     std::array<u64, kVtRing> vt_slot_seq{}; ///< 0 = free, else order the slot was filled in
+    std::array<u64, kVtRing> vt_slot_recorded_at{}; ///< device last_submission_id() when recorded
+    std::array<u32, kVtRing> vt_slot_age{};         ///< takes since recorded
     u64 vt_next_seq = 1;
     u32 vt_feedback_count = 0;              ///< ids per slot (feedback grid size)
     u32 vt_frame = 0;

@@ -104,6 +104,8 @@ Result<void> PbrPipeline::Impl::render_terrain_vt_feedback(rhi::IRhiDevice& devi
     const usize slot = static_cast<usize>(free_slot - t.vt_slot_seq.begin());
     cmd_list.copy_buffer(t.vt_feedback_buf, t.vt_staging[slot], static_cast<u64>(t.vt_feedback_count) * sizeof(u32));
     *free_slot = t.vt_next_seq++;
+    t.vt_slot_recorded_at[slot] = device.last_submission_id();
+    t.vt_slot_age[slot] = 0;
     return {};
 }
 
@@ -112,7 +114,15 @@ std::vector<u32> PbrPipeline::take_terrain_vt_feedback(rhi::IRhiDevice& device) 
     if (!impl_) return out;
     auto& t = impl_->terrain;
     t.vt_ids.resize(t.vt_feedback_count);
-    // Oldest slot first; stop at the first one still in flight (later ones are newer).
+    // A slot whose list never reaches the GPU would block the ring forever: drop it once it
+    // stayed unreadable far longer than frames in flight allow.
+    for (usize i = 0; i < t.vt_slot_seq.size(); ++i) {
+        if (t.vt_slot_seq[i] != 0u && ++t.vt_slot_age[i] > pbr_detail::TerrainPassState::kVtMaxSlotAge) {
+            t.vt_slot_seq[i] = 0;
+        }
+    }
+    // Oldest slot first; stop at the first one not submitted yet or still in flight (later ones
+    // are newer).
     for (;;) {
         u64 best = 0;
         usize slot = 0;
@@ -123,6 +133,9 @@ std::vector<u32> PbrPipeline::take_terrain_vt_feedback(rhi::IRhiDevice& device) 
             }
         }
         if (best == 0u) break;
+        // Nothing submitted since recording: the copy is still in an open command list and a read
+        // would return the slot's previous contents.
+        if (device.last_submission_id() <= t.vt_slot_recorded_at[slot]) break;
         auto ready = device.read_buffer(t.vt_staging[slot], std::span<u8>(reinterpret_cast<u8*>(t.vt_ids.data()),
                                                                           t.vt_ids.size() * sizeof(u32)));
         if (!ready || !*ready) break;
