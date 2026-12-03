@@ -149,8 +149,43 @@ Result<void> PbrPipeline::Impl::render_water(rhi::IRhiDevice& device, rhi::IRhiC
                                         .extent = Vec2(2.0f * margin),
                                         .min_height = -(2.0f * amp + 1.0f),
                                         .max_height = 2.0f * amp + 1.0f};
+    // Horizon skirt: the vertex shader pushes the coarsest level's outer edge `push` meters out.
+    const f32 outer_x = terrain::level_origin(cam_local.x, coarse);
+    const f32 outer_z = terrain::level_origin(cam_local.y, coarse);
+    const f32 half_span = 0.5f * static_cast<f32>(terrain::kLevelCells) * coarse;
+    const f32 push = std::max(0.6f * camera.far_plane - half_span, 0.0f);
+    const Mat4 view_proj = pbr_detail::mat4_from_array(camera.view_proj);
     const auto all = terrain::build_clipmap_patches(cam_local, cell, levels);
-    const auto kept = terrain::cull_and_sort_patches(all, pbr_detail::mat4_from_array(camera.view_proj), bounds, cam_local);
+    std::vector<terrain::ClipmapPatch> inner;
+    std::vector<terrain::ClipmapPatch> skirts;
+    for (const auto& p : all) {
+        const bool edge = p.level + 1u == levels &&
+                          (p.origin_x <= outer_x + 1e-3f || p.origin_z <= outer_z + 1e-3f ||
+                           p.origin_x + static_cast<f32>(p.quads_x) * p.cell >= outer_x + 2.0f * half_span - 1e-3f ||
+                           p.origin_z + static_cast<f32>(p.quads_z) * p.cell >= outer_z + 2.0f * half_span - 1e-3f);
+        (edge && push > 0.0f ? skirts : inner).push_back(p);
+    }
+    auto kept = terrain::cull_and_sort_patches(inner, view_proj, bounds, cam_local);
+    // Skirt patches are culled by their pushed footprint (their unpushed AABB can be off screen while
+    // the horizon they stretch to is in view, e.g. from high above), then drawn last (farthest).
+    const terrain::ClipmapBounds skirt_bounds{.origin = bounds.origin - Vec3(push, 0.0f, push),
+                                              .extent = bounds.extent + Vec2(2.0f * push),
+                                              .min_height = bounds.min_height,
+                                              .max_height = bounds.max_height};
+    for (const auto& p : skirts) {
+        f32 x0 = p.origin_x, z0 = p.origin_z;
+        f32 x1 = x0 + static_cast<f32>(p.quads_x) * p.cell, z1 = z0 + static_cast<f32>(p.quads_z) * p.cell;
+        x0 -= x0 <= outer_x + 1e-3f ? push : 0.0f;
+        z0 -= z0 <= outer_z + 1e-3f ? push : 0.0f;
+        x1 += x1 >= outer_x + 2.0f * half_span - 1e-3f ? push : 0.0f;
+        z1 += z1 >= outer_z + 2.0f * half_span - 1e-3f ? push : 0.0f;
+        // Footprint proxy in skirt_bounds' frame (shifted by push; culling clamps to [0, extent]).
+        const terrain::ClipmapPatch proxy{.origin_x = x0 + push, .origin_z = z0 + push, .cell = std::max(x1 - x0, z1 - z0) / 32.0f,
+                                          .level = p.level, .quads_x = 32u, .quads_z = 32u};
+        if (!terrain::cull_and_sort_patches(std::span(&proxy, 1u), view_proj, skirt_bounds, cam_local).empty()) {
+            kept.push_back(p);
+        }
+    }
     if (kept.empty()) {
         return {};
     }
@@ -167,6 +202,7 @@ Result<void> PbrPipeline::Impl::render_water(rhi::IRhiDevice& device, rhi::IRhiC
         if (auto r = update_water_fft(device, cmd_list); !r) return r;
     }
     const auto fft_lengths = water::fft_cascade_lengths(w);
+    const auto fft_waves = water::fft_cascade_wavelengths(w);
 
     const UVec2 depth_extent = device.texture_extent(depth);
     if (auto r = snapshot_texture(device, cmd_list, scene_color_copy, hdr_lit, width, height, rhi::Format::RGBA16_FLOAT,
@@ -186,10 +222,6 @@ Result<void> PbrPipeline::Impl::render_water(rhi::IRhiDevice& device, rhi::IRhiC
                       (w.foam_tex.is_valid() ? pbr_detail::kWaterFlagFoamTex : 0u) |
                       (w.detail_normal_tex.is_valid() ? pbr_detail::kWaterFlagDetailNormal : 0u);
     const f32 t = pbr_detail::wrapped_water_time(w.time_seconds);
-    const f32 outer_x = terrain::level_origin(cam_local.x, coarse);
-    const f32 outer_z = terrain::level_origin(cam_local.y, coarse);
-    const f32 half_span = 0.5f * static_cast<f32>(terrain::kLevelCells) * coarse;
-    const f32 push = std::max(0.6f * camera.far_plane - half_span, 0.0f);
     const bool ssr = w.reflection_mode != WaterReflectionMode::Ibl;
     if ((w.reflection_mode == WaterReflectionMode::Planar || w.reflection_mode == WaterReflectionMode::Rt) &&
         !water.warned_reflection) {
@@ -221,7 +253,8 @@ Result<void> PbrPipeline::Impl::render_water(rhi::IRhiDevice& device, rhi::IRhiC
         .reflection = {ssr ? 1.0f : 0.0f, finite_max(w.reflection_strength, 0.0f, 1.0f),
                        static_cast<f32>(camera.frame_index % 1024u), kRefractionCapM},
         .fft = {fft_lengths[0], fft_lengths[1], fft_lengths[2], fft ? 1.0f : 0.0f},
-        .fft_params = {std::clamp(finite_max(w.choppiness, 0.0f, 0.0f), 0.0f, 2.0f), 0.0f, 0.0f, 0.0f},
+        .fft_params = {std::clamp(finite_max(w.choppiness, 0.0f, 0.0f), 0.0f, 2.0f), fft_waves[0],
+                       fft_waves[1], fft_waves[2]},
     };
     for (u32 i = 0; i < water::kMaxWaves; ++i) {
         const auto& g = waves[i];

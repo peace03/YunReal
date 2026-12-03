@@ -341,6 +341,9 @@ inline constexpr u32 kFftSize = 256;
 inline constexpr u32 kFftCascades = 3;
 /// Tile length (m) of each cascade, longest first (4 dominant wavelengths, then / 7.3 each).
 [[nodiscard]] std::array<f32, kFftCascades> fft_cascade_lengths(const PbrWaterData& w) noexcept;
+/// Longest wave each cascade carries (cascade 0: the dominant wave, as Gerstner wave 0; c > 0: its
+/// band start L_c / 6). The shader fades a cascade out exactly like a Gerstner wave of that length.
+[[nodiscard]] std::array<f32, kFftCascades> fft_cascade_wavelengths(const PbrWaterData& w) noexcept;
 /// Initial spectrum, RGBA32F per texel ((c * N + y) * N + x): xy = h0(k), zw = conj(h0(-k)), with
 /// k = 2 pi (x - N/2, y - N/2) / L_c. Directional JONSWAP shape peaking at wave_length_m, each
 /// cascade owning its own wavenumber band, normalized so the time-averaged Hs is wave_height_m.

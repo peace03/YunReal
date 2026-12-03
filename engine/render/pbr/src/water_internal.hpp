@@ -25,7 +25,7 @@ struct alignas(16) WaterConstantsGpu {
     std::array<f32, 4> shore{0.0f, 0.0f, 0.0f, 0.0f};            // xy: shore wave vector, z: omega * t, w: last level
     std::array<f32, 4> reflection{1.0f, 1.0f, 0.0f, 1.5f};       // x: mode (0 ibl, 1 ssr), y: strength, z: frame, w: refraction cap
     std::array<f32, 4> fft{400.0f, 100.0f, 25.0f, 0.0f};          // xyz: cascade lengths (m), w: 1 = FFT waves
-    std::array<f32, 4> fft_params{0.6f, 0.0f, 0.0f, 0.0f};       // x: choppiness lambda
+    std::array<f32, 4> fft_params{0.6f, 0.0f, 0.0f, 0.0f};       // x: choppiness lambda, yzw: longest wave per cascade
     std::array<std::array<f32, 4>, 2 * water::kMaxWaves> waves{}; // (dir.xz, k, A), (omega, phase, Q, 0)
 };
 static_assert(sizeof(WaterConstantsGpu) == 608);

@@ -24,7 +24,7 @@ cbuffer WaterConstants {
     float4 shore;             // xy: shore wave vector, z: omega * t, w: last clipmap level
     float4 reflection;        // x: 0 IBL / 1 SSR, y: strength, z: frame index, w: refraction cap (m)
     float4 fft;               // xyz: cascade lengths (m), w: 1 = FFT waves
-    float4 fft_params;        // x: choppiness lambda
+    float4 fft_params;        // x: choppiness lambda, yzw: longest wave per cascade (m)
     float4 waves[16];         // Gerstner: (dir.xz, k, A), (omega, phase, Q, 0)
 };
 
@@ -52,15 +52,16 @@ static const uint kFlagDetailNormal = 4u;
 
 uint water_flags() { return asuint(screen.w); }
 
-// FFT cascades: tiles repeating every fft.xyz meters; a cascade fades out once its waves (~L / 16)
-// get shorter than 4 x fade_cell, like the Gerstner fade.
+// FFT cascades: tiles repeating every fft.xyz meters; a cascade fades out once its longest wave
+// (fft_params.yzw) gets shorter than 4 x fade_cell, exactly like a Gerstner wave of that length.
 WaveSample fft_sample(float2 xz, float fade_cell) {
     float4 disp = float4(0.0f, 0.0f, 0.0f, 0.0f);
     float4 slope = float4(0.0f, 0.0f, 0.0f, 0.0f);
     [unroll]
     for (uint c = 0; c < 3; ++c) {
         float tile = c == 0u ? fft.x : (c == 1u ? fft.y : fft.z);
-        float fade = fade_cell > 0.0f ? saturate(tile / (64.0f * fade_cell) - 1.0f) : 1.0f;
+        float longest = c == 0u ? fft_params.y : (c == 1u ? fft_params.z : fft_params.w);
+        float fade = fade_cell > 0.0f ? saturate(longest / (4.0f * fade_cell) - 1.0f) : 1.0f;
         float3 uvw = float3(xz / tile, float(c));
         disp += g_fft_disp.SampleLevel(g_linear_repeat, uvw, 0.0f) * fade;
         slope += g_fft_slope.SampleLevel(g_linear_repeat, uvw, 0.0f) * fade;

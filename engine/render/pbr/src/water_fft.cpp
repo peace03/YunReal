@@ -66,6 +66,12 @@ std::array<f32, kFftCascades> fft_cascade_lengths(const PbrWaterData& w) noexcep
     return {l0, l0 / kCascadeRatio, l0 / (kCascadeRatio * kCascadeRatio)};
 }
 
+std::array<f32, kFftCascades> fft_cascade_wavelengths(const PbrWaterData& w) noexcept {
+    const auto lengths = fft_cascade_lengths(w);
+    const f32 dominant = std::max(finite_or(w.wave_length_m, 40.0f), 0.1f);
+    return {std::min(dominant, lengths[0]), lengths[1] / kBandStartCycles, lengths[2] / kBandStartCycles};
+}
+
 std::vector<f32> build_fft_h0(const PbrWaterData& w) {
     constexpr u32 n = kFftSize;
     const auto lengths = fft_cascade_lengths(w);
