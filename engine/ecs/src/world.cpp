@@ -99,7 +99,17 @@ void World::register_core_components() {
         .member<float>("chromatic_aberration")
         .member<float>("white_balance", 3)
         .member<float>("lut_intensity")
+        .member<bool>("contact_shadows_enabled")
+        .member<float>("contact_shadow_max_length_m")
+        .member<float>("micro_shadow_intensity")
         .add(flecs::OnInstantiate, flecs::Inherit);
+
+    // ECR-G09: std::string 선두 멤버 -> 불투명(opaque) 등록. StreamedCell은 저장되지 않는 태그.
+    world_.component<WorldPartition>("yr.WorldPartition")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<Decal>("yr.Decal")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<StreamedCell>("yr.StreamedCell");
 
     world_.component<RigidBody>("yr.RigidBody")
         .add(flecs::OnInstantiate, flecs::Inherit);
@@ -226,5 +236,7 @@ template Result<std::string> World::json_schema_for<Terrain>();
 template Result<std::string> World::json_schema_for<FoliageField>();
 template Result<std::string> World::json_schema_for<WindSettings>();
 template Result<std::string> World::json_schema_for<WaterSurface>();
+template Result<std::string> World::json_schema_for<WorldPartition>();
+template Result<std::string> World::json_schema_for<Decal>();
 
 } // namespace yr::ecs

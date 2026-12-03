@@ -120,10 +120,54 @@ struct PostProcessVolume {
     /// Linear RGB gains applied before tone mapping.
     std::array<f32, 3> white_balance{1.0f, 1.0f, 1.0f};
     f32 lut_intensity = 1.0f;
+    /// ECR-G09 screen-space contact shadows of the sun (depth-buffer march toward the sun) and
+    /// micro-shadowing (AO-driven direct light occlusion). Defaults keep existing scenes unchanged.
+    bool contact_shadows_enabled = true;
+    f32 contact_shadow_max_length_m = 0.5f;
+    f32 micro_shadow_intensity = 0.0f; ///< 0 = off, 1 = full saturate(|NdotL| + 2 ao^2 - 1)
     /// Scene-relative 1024x32 PNG strip (32 slices of 32x32, slice = blue); empty = no LUT.
     /// Kept last: flecs reflection registers the members before it only.
     std::string lut_texture;
 };
+
+/// ECR-G09 World Partition (one per scene, on a persistent entity; its Transform.position is the
+/// grid origin). Cells `cell_<x>_<z>.yun.cell.json` in `cells_dir` (scene-relative) cover
+/// [x, x + 1) * cell_size_m by [z, z + 1) * cell_size_m and stream in around the camera: loaded
+/// within load_radius_m, unloaded past unload_radius_m (hysteresis), HLOD proxies (cells_dir
+/// `hlod.manifest.json`) shown up to hlod_radius_m while the detailed cell is not active.
+struct WorldPartition {
+    std::string cells_dir;
+    f32 cell_size_m = 128.0f;
+    f32 load_radius_m = 256.0f;
+    f32 unload_radius_m = 320.0f;
+    f32 hlod_radius_m = 1200.0f;
+    /// Main-thread time per frame spent on GPU uploads and entity creation of loaded cells.
+    f32 commit_budget_ms = 1.5f;
+    /// Frames an unloaded cell's GPU assets survive (and until their last submission completed).
+    u32 destroy_delay_frames = 3;
+};
+
+/// ECR-G09 deferred decal: projects onto the G-Buffer inside the entity's unit box
+/// (Transform: local [-0.5, 0.5]^3, projected along local -Y). Textures are scene-relative.
+struct Decal {
+    std::string albedo;
+    std::string normal;
+    std::array<f32, 4> color{1.0f, 1.0f, 1.0f, 1.0f}; ///< rgb tint, a opacity
+    f32 albedo_strength = 1.0f;
+    f32 normal_strength = 1.0f;
+    f32 roughness = 0.5f;
+    f32 roughness_strength = 0.0f; ///< 0 = roughness untouched
+    /// Surfaces tilted past this angle from the projection axis fade out.
+    f32 angle_fade_deg = 70.0f;
+    /// Camera distance (m) past which the decal fades out (0 = never).
+    f32 fade_distance_m = 64.0f;
+    i32 sort_order = 0; ///< higher draws later (on top)
+    bool visible = true;
+};
+
+/// Runtime-only tag of entities created by World Partition streaming (cells and HLOD proxies):
+/// never saved, checkpointed or patched.
+struct StreamedCell {};
 
 // ---- Phase 3 components -------------------------------------------------
 

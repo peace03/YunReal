@@ -292,6 +292,38 @@
             "moon_intensity": { "type": "number", "minimum": 0.0, "default": 0.02 }
           }
         },
+        "WorldPartition": {
+          "type": "object",
+          "additionalProperties": false,
+          "$comment": "ECR-G09: cells_dir holds cell_<x>_<z>.yun.cell.json (SceneDocument; Transform, MeshRenderer, static Collider, PointLight, AudioSource, Decal, tags) and an optional hlod.manifest.json { \"cells\": [ { \"cell\": [x, z], \"hlod_mesh\": \"...\" } ] }.",
+          "properties": {
+            "cells_dir": { "type": "string" },
+            "cell_size_m": { "type": "number", "exclusiveMinimum": 0.0, "default": 128.0 },
+            "load_radius_m": { "type": "number", "minimum": 0.0, "default": 256.0 },
+            "unload_radius_m": { "type": "number", "minimum": 0.0, "default": 320.0 },
+            "hlod_radius_m": { "type": "number", "minimum": 0.0, "default": 1200.0 },
+            "commit_budget_ms": { "type": "number", "exclusiveMinimum": 0.0, "default": 1.5 },
+            "destroy_delay_frames": { "type": "integer", "minimum": 0, "default": 3 }
+          }
+        },
+        "Decal": {
+          "type": "object",
+          "additionalProperties": false,
+          "$comment": "ECR-G09 deferred decal: unit box of the entity Transform, projected along local -Y.",
+          "properties": {
+            "albedo": { "type": "string" },
+            "normal": { "type": "string" },
+            "color": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4, "default": [1.0, 1.0, 1.0, 1.0] },
+            "albedo_strength": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 1.0 },
+            "normal_strength": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 1.0 },
+            "roughness": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.5 },
+            "roughness_strength": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.0 },
+            "angle_fade_deg": { "type": "number", "minimum": 0.0, "maximum": 90.0, "default": 70.0 },
+            "fade_distance_m": { "type": "number", "minimum": 0.0, "default": 64.0 },
+            "sort_order": { "type": "integer", "default": 0 },
+            "visible": { "type": "boolean", "default": true }
+          }
+        },
         "Script": {
           "type": "object",
           "required": ["module"],

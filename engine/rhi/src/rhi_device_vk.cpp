@@ -595,7 +595,8 @@ Result<PipelineHandle> RhiDeviceVk::create_graphics_pipeline(const GraphicsPipel
     nvrhi_desc.renderState.rasterState.fillMode =
         desc.wireframe ? nvrhi::RasterFillMode::Wireframe : nvrhi::RasterFillMode::Solid;
     nvrhi_desc.renderState.rasterState.cullMode =
-        desc.cull_back ? nvrhi::RasterCullMode::Back : nvrhi::RasterCullMode::None;
+        desc.cull_front ? nvrhi::RasterCullMode::Front
+                        : (desc.cull_back ? nvrhi::RasterCullMode::Back : nvrhi::RasterCullMode::None);
     nvrhi_desc.renderState.rasterState.depthBias = desc.depth_bias;
     nvrhi_desc.renderState.rasterState.slopeScaledDepthBias = desc.slope_scaled_depth_bias;
 
@@ -608,6 +609,10 @@ Result<PipelineHandle> RhiDeviceVk::create_graphics_pipeline(const GraphicsPipel
                 .setSrcBlendAlpha(nvrhi::BlendFactor::One)
                 .setDestBlendAlpha(nvrhi::BlendFactor::InvSrcAlpha);
         }
+    }
+    for (size_t i = 0; i < desc.color_write_masks.size() && i < desc.color_formats.size(); ++i) {
+        nvrhi_desc.renderState.blendState.targets[i].setColorWriteMask(
+            static_cast<nvrhi::ColorMask>(desc.color_write_masks[i] & kColorWriteAll));
     }
 
     if (desc.depth_format != Format::Unknown) {

@@ -72,6 +72,12 @@ void apply_components(flecs::entity e, const SceneComponents& sc) {
     if (sc.water_surface.has_value()) {
         e.set<WaterSurface>(*sc.water_surface);
     }
+    if (sc.world_partition.has_value()) {
+        e.set<WorldPartition>(*sc.world_partition);
+    }
+    if (sc.decal.has_value()) {
+        e.set<Decal>(*sc.decal);
+    }
 }
 
 SceneComponents extract_entity_components(flecs::entity e,
@@ -156,6 +162,14 @@ SceneComponents extract_entity_components(flecs::entity e,
     }
     if (has_comp.template operator()<WaterSurface>()) {
         sc.water_surface = e.get<WaterSurface>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<WorldPartition>()) {
+        sc.world_partition = e.get<WorldPartition>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<Decal>()) {
+        sc.decal = e.get<Decal>();
         out_has_comps = true;
     }
     return sc;
@@ -309,7 +323,7 @@ Result<void> validate_scene_document_structure(
 
 } // namespace
 
-Result<SceneDocument> load_scene_json(World& world, std::string_view json_text) {
+Result<SceneDocument> parse_scene_document(std::string_view json_text) {
     // Windows editors and PowerShell's `-Encoding utf8` prepend a UTF-8 BOM; JSON parsers reject it.
     if (json_text.starts_with("\xEF\xBB\xBF")) {
         json_text.remove_prefix(3);
@@ -322,7 +336,28 @@ Result<SceneDocument> load_scene_json(World& world, std::string_view json_text) 
                               "Failed to parse scene JSON",
                               glz::format_error(ec, json_text));
         }
+        if (auto val = validate_scene_document_structure(doc); !val) {
+            return std::unexpected(val.error());
+        }
+        return doc;
+    } catch (const std::exception& e) {
+        return make_error(ErrorCode::Unknown, "Unexpected exception while parsing scene JSON", e.what());
+    }
+}
 
+Result<SceneDocument> load_scene_json(World& world, std::string_view json_text) {
+    auto doc = parse_scene_document(json_text);
+    if (!doc) {
+        return std::unexpected(doc.error());
+    }
+    if (auto created = instantiate_scene_document(world, *doc); !created) {
+        return std::unexpected(created.error());
+    }
+    return doc;
+}
+
+Result<std::vector<flecs::entity>> instantiate_scene_document(World& world, const SceneDocument& doc) {
+    try {
         std::unordered_set<std::string_view> seen_ids;
         if (auto val = validate_scene_document_structure(doc, &seen_ids); !val) {
             return std::unexpected(val.error());
@@ -388,11 +423,14 @@ Result<SceneDocument> load_scene_json(World& world, std::string_view json_text) 
         // Pass 1: Instantiate entities (parented children are created unnamed first to avoid root collisions)
         std::unordered_map<std::string, flecs::entity> created_entities;
         created_entities.reserve(doc.entities.size());
+        std::vector<flecs::entity> created_in_order;
+        created_in_order.reserve(doc.entities.size());
         for (const auto& entity_desc : doc.entities) {
             flecs::entity e = entity_desc.parent.has_value()
                                   ? world.raw().entity()
                                   : world.raw().entity(entity_desc.id.c_str());
             created_entities[entity_desc.id] = e;
+            created_in_order.push_back(e);
         }
 
         // Pass 2a: Wire ChildOf edges first so scoped lookup names resolve cleanly
@@ -466,7 +504,7 @@ Result<SceneDocument> load_scene_json(World& world, std::string_view json_text) 
             }
         }
 
-        return doc;
+        return created_in_order;
     } catch (const std::exception& e) {
         return make_error(ErrorCode::Unknown,
                           "Unexpected exception while loading scene JSON",
@@ -548,7 +586,7 @@ Result<std::string> save_scene_json(const World& world, const SceneSettings& set
 
         std::vector<flecs::entity> entities;
         world.raw().each([&](flecs::entity e) {
-            if (is_user_scene_entity(e)) {
+            if (is_user_scene_entity(e) && !e.has<StreamedCell>()) {
                 entities.push_back(e);
             }
         });
@@ -771,6 +809,8 @@ Result<std::string> inspect_world_json(const World& world, std::string_view quer
         bool has_foliage = e.has<FoliageField>();
         bool has_wind = e.has<WindSettings>();
         bool has_water = e.has<WaterSurface>();
+        bool has_partition = e.has<WorldPartition>();
+        bool has_decal = e.has<Decal>();
         bool has_name = e.has<Name>();
 
         if (!lower_filter.empty()) {
@@ -842,6 +882,12 @@ Result<std::string> inspect_world_json(const World& world, std::string_view quer
                 matches = true;
             }
             if (!matches && has_water && std::string_view("watersurface").find(lower_filter) != std::string_view::npos) {
+                matches = true;
+            }
+            if (!matches && has_partition && std::string_view("worldpartition").find(lower_filter) != std::string_view::npos) {
+                matches = true;
+            }
+            if (!matches && has_decal && std::string_view("decal").find(lower_filter) != std::string_view::npos) {
                 matches = true;
             }
 

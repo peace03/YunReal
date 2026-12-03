@@ -25,14 +25,24 @@
         "triplanar_strength": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.0 },
         "max_refraction_path": { "type": "number", "minimum": 0.0, "default": 1.0 },
         "water_foam_depth": { "type": "number", "minimum": 0.0, "default": 0.0 },
-        "water_normal_scroll_speed": { "type": "number", "default": 0.0 }
+        "water_normal_scroll_speed": { "type": "number", "default": 0.0 },
+        "moss_amount": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.0, "$comment": "ECR-G09 layering: moss on up-facing, concave/occluded areas" },
+        "dust_amount": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.0, "$comment": "ECR-G09 layering: dust on up-facing, flat areas" },
+        "wetness": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.0, "$comment": "ECR-G09 layering: darker albedo, lower roughness" },
+        "moss_roughness": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.85 },
+        "dust_roughness": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.95 },
+        "up_threshold": { "type": "number", "minimum": -1.0, "maximum": 1.0, "default": 0.5, "$comment": "world normal.y where moss/dust start" },
+        "curvature_strength": { "type": "number", "minimum": 0.0, "default": 1.0 },
+        "use_occlusion": { "type": "number", "enum": [0, 1], "default": 0, "$comment": "1 = drive moss with the ORM occlusion (red) channel" }
       },
       "additionalProperties": { "type": "number" }
     },
     "vectors": {
       "type": "object",
       "properties": {
-        "detail_tiling": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2, "default": [8.0, 8.0] }
+        "detail_tiling": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2, "default": [8.0, 8.0] },
+        "moss_color": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "default": [0.16, 0.24, 0.07] },
+        "dust_color": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "default": [0.55, 0.5, 0.42] }
       },
       "additionalProperties": {
         "type": "array",
