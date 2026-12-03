@@ -114,7 +114,6 @@ private:
     };
     struct Loaded {
         u32 id = 0;
-        u64 frame = 0;
         std::vector<u8> bytes; ///< empty = read failed
     };
     [[nodiscard]] usize page_index(u32 mip, u32 x, u32 y) const noexcept;

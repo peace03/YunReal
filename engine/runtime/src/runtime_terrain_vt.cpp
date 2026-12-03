@@ -115,8 +115,10 @@ Result<std::shared_ptr<VtPageSource>> make_source(std::unique_ptr<VtPageSource::
                  sizeof(h))) {
         return make_error(ErrorCode::InvalidArgument, "VT pack offset table is truncated.");
     }
+    // Pages live after the header and offset table; an offset into either is corrupt.
+    const u64 data_start = sizeof(h) + static_cast<u64>(h.page_count) * sizeof(u64);
     for (const u64 o : impl->offsets) {
-        if (o > total_bytes || total_bytes - o < kPageBytes) {
+        if (o < data_start || o > total_bytes || total_bytes - o < kPageBytes) {
             return make_error(ErrorCode::InvalidArgument, "VT pack page lies outside the file.");
         }
     }
@@ -287,7 +289,9 @@ void VtStreamer::upload_loaded(rhi::IRhiDevice& device) {
             refresh_subtree(om, ox, oy);
             ++stats_.evictions;
         }
-        s = {.id = l.id, .last_used = l.frame};
+        // Used now: a request frame from the past would let the next upload of this very update
+        // pick it as the LRU victim again (thrashing).
+        s = {.id = l.id, .last_used = frame_};
         state = slot;
         refresh_subtree(m, x, y);
         ++stats_.uploads;
@@ -325,10 +329,10 @@ void VtStreamer::update(rhi::IRhiDevice& device, std::span<const u32> feedback) 
         const u32 m = tvt::page_mip(id), x = tvt::page_x(id), y = tvt::page_y(id);
         slot_of_[m][page_index(m, x, y)] = -2;
         ++inflight_;
-        jobs_->executor().silent_async([shared = shared_, id, m, x, y, frame = frame_] {
+        jobs_->executor().silent_async([shared = shared_, id, m, x, y] {
             auto page = shared->source->read_page(m, x, y);
             std::scoped_lock lock(shared->mutex);
-            shared->done.push_back({.id = id, .frame = frame, .bytes = page ? std::move(*page) : std::vector<u8>{}});
+            shared->done.push_back({.id = id, .bytes = page ? std::move(*page) : std::vector<u8>{}});
         });
     }
     upload_loaded(device);
