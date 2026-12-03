@@ -13,6 +13,7 @@ cbuffer TerrainConstants {
     float4 material0;         // x: layer count, y: cliff layer, z: cliff |N.y| threshold, w: blend depth
     float4 material1;         // x: detail fade start (m), y: fade end (m), z: has macro, w: splat map count
     float4 layer_tiling[2];   // tiling (m) of layers 0-7
+    float4 vt_params;         // x: SVT macro albedo on, y: pages per side at mip 0, z: mip count
 };
 
 // Heights in meters (R32_FLOAT); read with Load() only (R32F linear filtering is optional).
