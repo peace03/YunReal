@@ -1,5 +1,6 @@
 #pragma once
 
+#include "atmo_internal.hpp"
 #include "water_internal.hpp"
 #include "yunreal/render/pbr_passes.hpp"
 
@@ -29,8 +30,10 @@ struct alignas(16) IblEnvConstantsGpu {
     f32 pad0 = 0.0f;
     std::array<f32, 3> sun_dir{0.4f, 0.8f, 0.3f};
     f32 pad1 = 0.0f;
+    AtmosphereGpu atmo{};          // fs_sky (ECR-G07 dynamic env) only
+    std::array<f32, 4> cloud{};    // x: overcast blend
 };
-static_assert(sizeof(IblEnvConstantsGpu) == 32);
+static_assert(sizeof(IblEnvConstantsGpu) == 144);
 
 struct alignas(16) IblIrradianceConstantsGpu {
     u32 face_index = 0;
@@ -403,6 +406,21 @@ struct PbrPipeline::Impl {
                                                      const PbrCameraData& camera,
                                                      const std::array<f32, 16>& light_view_proj,
                                                      rhi::TextureHandle shadow_array, u32 cascade);
+
+    // ECR-G07 dynamic sky (atmo_luts.cpp, cloud_noise.cpp, pbr_sky_ibl.cpp); compiled on first use.
+    pbr_detail::AtmospherePassState atmo{};
+    [[nodiscard]] Result<void> init_atmosphere(rhi::IRhiDevice& device);
+    void destroy_atmosphere(rhi::IRhiDevice& device);
+    [[nodiscard]] Result<void> init_clouds(rhi::IRhiDevice& device, asset::IShaderCompiler& compiler,
+                                           const std::filesystem::path& shader_dir);
+    [[nodiscard]] Result<void> record_clouds(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,
+                                             const PbrCameraData& camera);
+    [[nodiscard]] Result<void> init_sky_ibl(rhi::IRhiDevice& device, asset::IShaderCompiler& compiler,
+                                            const std::filesystem::path& shader_dir);
+    [[nodiscard]] Result<void> record_sky_ibl(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,
+                                              const pbr_detail::AtmosphereGpu& gpu);
+    /// The dynamic IBL set, or nullopt until dynamic_sky produced a complete one.
+    [[nodiscard]] std::optional<IblResources> sky_ibl() const noexcept;
 
     pbr_detail::WaterPassState water{};
     [[nodiscard]] Result<void> init_water(rhi::IRhiDevice& device, asset::IShaderCompiler& compiler,

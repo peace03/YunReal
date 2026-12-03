@@ -357,6 +357,88 @@ inline constexpr u32 kFftCascades = 3;
 [[nodiscard]] std::vector<f32> build_fft_h0(const PbrWaterData& w);
 } // namespace water
 
+/// ECR-G07 dynamic sky inputs, refreshed every frame (PbrPipeline::set_atmosphere).
+struct AtmosphereSettings {
+    ecs::SkyAtmosphere sky;
+    std::array<f32, 3> sun_direction{0.4f, 0.8f, 0.3f}; ///< toward the sun (normalized internally)
+    std::array<f32, 3> camera_position{0.0f, 0.0f, 0.0f};
+    /// Sim time (s): cloud wind drift, frozen while the game is paused or capturing.
+    f32 time_seconds = 0.0f;
+    /// Test hook: w > 0 projects this constant radiance into the Sky-SH instead of the Sky-View LUT.
+    std::array<f32, 4> sh_constant_radiance{0.0f, 0.0f, 0.0f, 0.0f};
+};
+
+/// GPU products of the dynamic sky, owned by PbrPipeline (valid until the next set_atmosphere
+/// that disables them). Sky-View / Aerial Perspective / IBL / cloud shadow are recorded by
+/// render_atmosphere (inside the deferred_lighting RDG pass, before the PostFX sky pass).
+struct AtmosphereFrame {
+    bool atmosphere = false; ///< LUT handles valid (dynamic_sky or cloud_enabled)
+    bool dynamic_sky = false;
+    bool clouds = false;     ///< noise, weather and cloud shadow handles valid
+    ecs::SkyAtmosphere sky;  ///< sanitized copy (finite, clamped)
+    std::array<f32, 3> sun_direction{0.4f, 0.8f, 0.3f}; ///< unit, toward the sun
+    f32 time_seconds = 0.0f;
+    std::array<f32, 2> cloud_offset_m{0.0f, 0.0f}; ///< wind drift = cloud_wind * time
+    rhi::TextureHandle transmittance_lut{};  ///< 256 x 64 RGBA16F
+    rhi::TextureHandle multi_scatter_lut{};  ///< 32 x 32 RGBA16F
+    rhi::TextureHandle sky_view_lut{};       ///< 192 x 108 RGBA16F, radiance in sun_intensity units
+    rhi::TextureHandle aerial_perspective{}; ///< 32^3 RGBA16F froxels: rgb in-scatter, a mean transmittance
+    rhi::TextureHandle cloud_shape_noise{};  ///< 128^3 RGBA8 Perlin-Worley + Worley fbm
+    rhi::TextureHandle cloud_detail_noise{}; ///< 32^3 RGBA8 Worley fbm
+    rhi::TextureHandle cloud_weather{};      ///< 512^2 RGBA8: r coverage, g type
+    rhi::TextureHandle cloud_shadow{};       ///< 512^2 R16F sun transmittance through the layer
+    /// xy: world XZ of the shadow map's center, z: 1 / extent (m), w: strength (0 = off).
+    std::array<f32, 4> cloud_shadow_params{0.0f, 0.0f, 0.0f, 0.0f};
+};
+
+/// CPU side of the dynamic sky (ECR-G07): the same density profiles as the LUT shaders.
+namespace atmosphere {
+/// Aerial perspective froxel range (m) and slice count of AtmosphereFrame::aerial_perspective.
+inline constexpr f32 kAerialMaxDistanceM = 32000.0f;
+inline constexpr u32 kAerialSlices = 32;
+/// Cloud shadow map extent (m, camera centred) and resolution.
+inline constexpr f32 kCloudShadowExtentM = 8000.0f;
+inline constexpr u32 kCloudShadowSize = 512;
+/// Specular IBL jobs (one env face or one prefilter mip face) recorded per frame.
+inline constexpr u32 kSkyIblJobsPerFrame = 2;
+/// Finite, clamped copy (cloud_thickness_m > 0, coverage in [0, 1], ...).
+[[nodiscard]] ecs::SkyAtmosphere sanitize(const ecs::SkyAtmosphere& sky) noexcept;
+/// Sun transmittance (per channel, [0, 1]) through the atmosphere at `elevation_rad` above the
+/// horizon, seen from `altitude_m`; fades to 0 as the sun disc sinks below the horizon.
+[[nodiscard]] Vec3 sun_transmittance(const ecs::SkyAtmosphere& sky, f32 elevation_rad, f32 altitude_m = 0.0f) noexcept;
+/// Moonlight weight in [0, 1]: 0 above -4 deg sun elevation, 1 below -10 deg (smooth).
+[[nodiscard]] f32 moon_weight(f32 sun_elevation_rad) noexcept;
+struct DirectLight {
+    std::array<f32, 3> direction_to_light{0.0f, 1.0f, 0.0f};
+    std::array<f32, 3> color_scale{1.0f, 1.0f, 1.0f}; ///< multiplies the DirectionalLight color
+    bool moon = false;
+};
+/// Sun (atmosphere transmittance applied) or, once it is dark, the moon opposite the sun.
+/// ponytail: the moon is the antipode of the sun, not a real orbit; add moon_direction if needed.
+[[nodiscard]] DirectLight direct_light(const ecs::SkyAtmosphere& sky, const std::array<f32, 3>& sun_to_sky) noexcept;
+/// Shader mirror of struct AtmosphereGpu (shaders/atmosphere/atmosphere_common.slang).
+struct alignas(16) AtmosphereGpu {
+    std::array<f32, 4> radii{6360.0f, 6420.0f, 6360.05f, 0.8f}; ///< bottom, top, view height (km), Mie g
+    std::array<f32, 4> rayleigh{};                                ///< xyz Rayleigh (1/km), w Mie scattering
+    std::array<f32, 4> ozone{};                                   ///< xyz ozone absorption, w Mie extinction
+    std::array<f32, 4> sun{0.0f, 1.0f, 0.0f, 20.0f};              ///< xyz toward the sun, w sun_intensity
+    std::array<f32, 4> misc{0.3f, kAerialMaxDistanceM, static_cast<f32>(kAerialSlices), 0.0f}; ///< albedo, AP range, slices
+    std::array<f32, 4> night{};                                   ///< rgb night sky floor
+};
+static_assert(sizeof(AtmosphereGpu) == 96);
+/// Shader mirror of struct CloudGpu (shaders/clouds/cloud_common.slang).
+struct alignas(16) CloudGpu {
+    std::array<f32, 4> layer{1500.0f, 2500.0f, 0.5f, 0.5f}; ///< base (m), thickness (m), coverage, type
+    std::array<f32, 4> shape{0.03f, 1.0f / 6000.0f, 1.0f / 900.0f, 1.0f / 24000.0f}; ///< extinction, 1/tiles (m)
+    std::array<f32, 4> wind{};                              ///< xy drift (m), z planet radius (m), w camera altitude (m)
+    std::array<f32, 4> sun{0.0f, 1.0f, 0.0f, 1.0f};         ///< xyz toward the sun, w shadow strength
+};
+static_assert(sizeof(CloudGpu) == 64);
+[[nodiscard]] AtmosphereGpu make_atmosphere_gpu(const ecs::SkyAtmosphere& sky, const std::array<f32, 3>& sun,
+                                                f32 camera_altitude_m) noexcept;
+[[nodiscard]] CloudGpu make_cloud_gpu(const AtmosphereFrame& frame, f32 camera_altitude_m) noexcept;
+} // namespace atmosphere
+
 struct PbrPipelineDesc {
     u32 shadow_map_resolution = 2048;
     u32 ibl_env_size = 512;
@@ -456,6 +538,20 @@ public:
     [[nodiscard]] u32 last_water_patch_count() const noexcept;
     /// Graphics PSO of the water surface (identical for every wave mode).
     [[nodiscard]] rhi::PipelineHandle water_pipeline() const noexcept;
+    /// ECR-G07 dynamic sky / clouds (both opt-in). Creates the LUT, noise and shadow textures on
+    /// first use; everything off releases nothing and records nothing.
+    [[nodiscard]] Result<void> set_atmosphere(rhi::IRhiDevice& device, const AtmosphereSettings& settings);
+    [[nodiscard]] AtmosphereFrame atmosphere_frame() const noexcept;
+    /// Records this frame's Sky-View / Aerial Perspective LUTs, cloud shadow, Sky-SH irradiance
+    /// and round-robin specular IBL jobs (no-op when off). The deferred_lighting RDG pass runs it
+    /// first; direct callers record it before render_deferred_lighting.
+    [[nodiscard]] Result<void> render_atmosphere(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,
+                                                 const PbrCameraData& camera);
+    /// IBL deferred lighting uses: the dynamic Sky-SH/round-robin set while dynamic_sky is on,
+    /// otherwise the last bake_ibl result.
+    [[nodiscard]] IblResources current_ibl() const noexcept;
+    /// Specular IBL jobs the last render_atmosphere recorded (all of them on a full refresh).
+    [[nodiscard]] u32 last_sky_ibl_jobs() const noexcept;
     [[nodiscard]] Result<void> register_with_rdg(RenderGraph& graph,
                                                  const PbrCameraData& camera,
                                                  const PbrLightData& lights,

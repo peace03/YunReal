@@ -51,6 +51,16 @@ void World::register_core_components() {
         .member<float>("planet_radius_km")
         .member<float>("atmosphere_height_km")
         .member<float>("ozone_density")
+        .member<bool>("dynamic_sky")
+        .member<bool>("cloud_enabled")
+        .member<float>("cloud_coverage")
+        .member<float>("cloud_type")
+        .member<float>("cloud_density")
+        .member<float>("cloud_base_m")
+        .member<float>("cloud_thickness_m")
+        .member<float>("cloud_wind", 2)
+        .member<float>("cloud_shadow_strength")
+        .member<float>("moon_intensity")
         .add(flecs::OnInstantiate, flecs::Inherit);
 
     world_.component<PostProcessVolume>("yr.PostProcessVolume")

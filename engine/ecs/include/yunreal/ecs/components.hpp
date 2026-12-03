@@ -61,6 +61,22 @@ struct SkyAtmosphere {
     f32 planet_radius_km = 6360.0f;
     f32 atmosphere_height_km = 60.0f;
     f32 ozone_density = 1.0f;
+
+    // ECR-G07 dynamic sky (opt-in: both false keeps the previous sky, IBL and lighting).
+    /// Hillaire 2020 LUT sky + per-frame Sky-SH/round-robin IBL; overrides environment_hdri and
+    /// tints the DirectionalLight by the atmosphere's sun transmittance (moon below -4 deg).
+    bool dynamic_sky = false;
+    /// Raymarched volumetric clouds (spherical shell) and their shadow on the ground.
+    bool cloud_enabled = false;
+    f32 cloud_coverage = 0.5f;     ///< 0 = clear sky, 1 = overcast
+    f32 cloud_type = 0.5f;         ///< 0 = stratus (flat) .. 1 = cumulus (towering)
+    f32 cloud_density = 1.0f;      ///< extinction multiplier
+    f32 cloud_base_m = 1500.0f;    ///< layer bottom above the ground
+    f32 cloud_thickness_m = 2500.0f;
+    std::array<f32, 2> cloud_wind{10.0f, 0.0f}; ///< XZ drift (m/s of sim time)
+    f32 cloud_shadow_strength = 1.0f;           ///< 0 = no cloud shadow on direct sun light
+    /// Moonlight as a fraction of the DirectionalLight intensity (opposite the sun, bluish).
+    f32 moon_intensity = 0.02f;
 };
 
 struct PostProcessVolume {
