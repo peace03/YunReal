@@ -6,8 +6,10 @@
 #include "yunreal/asset/shader_compiler.hpp"
 #include "yunreal/core/types.hpp"
 
+#include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -594,4 +596,113 @@ TEST_CASE("glTF HDR emissive strength, BLEND, transmission, IOR and volume reach
     CHECK_FALSE(stone.transparent);
     CHECK(stone.base_color_factor[3] == 1.0f);
     CHECK(stone.absorption_distance == Catch::Approx(4.0f));
+}
+
+namespace {
+
+void append_u32(std::vector<u8>& out, u32 v) {
+    for (int i = 0; i < 4; ++i) out.push_back(static_cast<u8>((v >> (8 * i)) & 0xFFu));
+}
+
+/// Minimal GLB: one triangle + a PNG stored in the BIN chunk through a bufferView.
+std::vector<u8> make_glb_with_embedded_png(const std::vector<u8>& png) {
+    std::vector<u8> bin(36, 0); // 3 x VEC3 float positions
+    const float positions[9] = {0, 0, 0, 1, 0, 0, 0, 1, 0};
+    std::memcpy(bin.data(), positions, sizeof(positions));
+    bin.insert(bin.end(), png.begin(), png.end());
+    const std::size_t bin_len = bin.size();
+    while (bin.size() % 4u != 0u) bin.push_back(0);
+
+    std::string json = R"({"asset":{"version":"2.0"},"buffers":[{"byteLength":)" +
+                       std::to_string(bin_len) +
+                       R"(}],"bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":36},)"
+                       R"({"buffer":0,"byteOffset":36,"byteLength":)" +
+                       std::to_string(png.size()) +
+                       R"(}],"accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3",)"
+                       R"("min":[0,0,0],"max":[1,1,0]}],)"
+                       R"("images":[{"bufferView":1,"mimeType":"image/png"}],"textures":[{"source":0}],)"
+                       R"("materials":[{"pbrMetallicRoughness":{"baseColorTexture":{"index":0}},)"
+                       R"("emissiveTexture":{"index":0},"doubleSided":true},{"name":"single"}],)"
+                       R"("meshes":[{"primitives":[{"attributes":{"POSITION":0},"material":0}]}],)"
+                       R"("nodes":[{"mesh":0}],"scenes":[{"nodes":[0]}],"scene":0})";
+    while (json.size() % 4u != 0u) json.push_back(' ');
+
+    std::vector<u8> glb;
+    append_u32(glb, 0x46546C67u); // "glTF"
+    append_u32(glb, 2u);
+    append_u32(glb, static_cast<u32>(12u + 8u + json.size() + 8u + bin.size()));
+    append_u32(glb, static_cast<u32>(json.size()));
+    append_u32(glb, 0x4E4F534Au); // JSON
+    glb.insert(glb.end(), json.begin(), json.end());
+    append_u32(glb, static_cast<u32>(bin.size()));
+    append_u32(glb, 0x004E4942u); // BIN
+    glb.insert(glb.end(), bin.begin(), bin.end());
+    return glb;
+}
+
+std::vector<u8> read_file_bytes(const std::filesystem::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+} // namespace
+
+TEST_CASE("GLB bufferView images become embedded images with glb:// texture keys",
+          "[asset][gltf][glb]") {
+    const yr::asset::ImageRgba8 src{.width = 2, .height = 2, .pixels = {
+        255, 0, 0, 255,   0, 255, 0, 255,
+        0, 0, 255, 255,   10, 20, 30, 255}};
+    const auto png_path = std::filesystem::temp_directory_path() / "yr_glb_embedded_src.png";
+    REQUIRE(yr::asset::write_png_rgba8(png_path.string(), src).has_value());
+    const std::vector<u8> png = read_file_bytes(png_path);
+    REQUIRE(png.size() > 8u);
+
+    const auto glb_path = std::filesystem::temp_directory_path() / "yr_embedded_image_test.glb";
+    {
+        const auto glb = make_glb_with_embedded_png(png);
+        std::ofstream out(glb_path, std::ios::binary);
+        out.write(reinterpret_cast<const char*>(glb.data()), static_cast<std::streamsize>(glb.size()));
+    }
+    auto scene = yr::asset::load_gltf_scene(glb_path.string());
+    REQUIRE(scene.has_value());
+
+    // Two slots reference the same image: one embedded copy, one shared virtual key.
+    REQUIRE(scene->embedded_images.size() == 1u);
+    const auto& embedded = scene->embedded_images.front();
+    CHECK(embedded.name == "glb://" + glb_path.string() + "#image/0");
+    CHECK(embedded.bytes == png);
+    REQUIRE(scene->materials.size() == 2u);
+    CHECK(scene->materials[0].base_color_texture == embedded.name);
+    CHECK(scene->materials[0].emissive_texture == embedded.name);
+    CHECK(scene->materials[0].double_sided);
+    CHECK_FALSE(scene->materials[1].double_sided); // glTF default doubleSided = false
+
+    auto decoded = yr::asset::load_image_rgba8_from_memory(embedded.bytes);
+    REQUIRE(decoded.has_value());
+    CHECK(decoded->width == 2u);
+    CHECK(decoded->height == 2u);
+    CHECK(decoded->pixels == src.pixels);
+
+    CHECK_FALSE(yr::asset::load_image_rgba8_from_memory({}).has_value());
+}
+
+TEST_CASE("Mip chain keeps alpha-test coverage of cutout masks", "[asset][image][mips]") {
+    // 4x4 mask (one soft texel): level 0 has 4/16 texels >= 0.5. A plain box filter gives
+    // level-1 alphas {64, 114, 64, 0}: nothing passes. Rescaling must bring block (1,0) back.
+    yr::asset::ImageRgba8 mask{.width = 4, .height = 4, .pixels = std::vector<u8>(4 * 4 * 4, 0)};
+    auto set_alpha = [&](u32 x, u32 y, u8 a) { mask.pixels[(y * 4u + x) * 4u + 3u] = a; };
+    set_alpha(0, 0, 255);
+    set_alpha(2, 0, 255);
+    set_alpha(3, 0, 200);
+    set_alpha(0, 2, 255);
+    const auto chain = yr::asset::generate_mip_chain(mask, false);
+    REQUIRE(chain.size() == 3u);
+    CHECK(chain[1].pixels[1 * 4 + 3] >= 128); // block (1,0): the only passing texel, as in level 0
+    CHECK(chain[1].pixels[0 * 4 + 3] < 128);
+    CHECK(chain[1].pixels[3 * 4 + 3] == 0);
+
+    // Soft (non-binary) alpha keeps the plain box filter.
+    yr::asset::ImageRgba8 soft{.width = 2, .height = 2, .pixels = std::vector<u8>(2 * 2 * 4, 100)};
+    const auto soft_chain = yr::asset::generate_mip_chain(soft, false);
+    CHECK(soft_chain[1].pixels[3] == 100);
 }

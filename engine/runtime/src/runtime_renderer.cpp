@@ -10,6 +10,7 @@
 #include <unordered_map>
 #include <thread>
 #include <future>
+#include <string_view>
 #include <span>
 #include <string>
 #include <system_error>
@@ -76,6 +77,7 @@ struct LoadedModel {
     std::vector<asset::MeshInstance> instances;
     std::vector<asset::MaterialAsset> materials; // glTF materials referenced by mesh submeshes
     std::filesystem::path asset_dir;             // base for relative texture URIs
+    std::vector<asset::EmbeddedImage> embedded_images; // GLB/data-URI images ("glb://" keys)
 };
 
 [[nodiscard]] LoadedModel single_mesh_model(asset::MeshAsset mesh) {
@@ -101,7 +103,8 @@ struct LoadedModel {
         return LoadedModel{.meshes = std::move(gltf->meshes),
                            .instances = std::move(gltf->instances),
                            .materials = std::move(gltf->materials),
-                           .asset_dir = mp.parent_path()};
+                           .asset_dir = mp.parent_path(),
+                           .embedded_images = std::move(gltf->embedded_images)};
     }
     return single_mesh_model(asset::create_procedural_uv_sphere(0.55f, 20u, 28u));
 }
@@ -133,8 +136,33 @@ namespace {
     return asset::generate_mip_chain(*image, srgb);
 }
 
+[[nodiscard]] std::vector<asset::ImageRgba8> decode_embedded_mips(std::span<const u8> bytes,
+                                                                  bool srgb) {
+    auto image = asset::load_image_rgba8_from_memory(bytes);
+    if (!image) {
+        log_warn("Embedded material texture skipped (" + describe(image.error()) + ")");
+        return {};
+    }
+    return asset::generate_mip_chain(*image, srgb);
+}
+
+constexpr std::string_view kEmbeddedImagePrefix = "glb://";
+
+[[nodiscard]] bool is_embedded_uri(std::string_view uri) noexcept {
+    return uri.starts_with(kEmbeddedImagePrefix);
+}
+
+/// Embedded keys are already unique virtual paths; never join or normalize them.
+[[nodiscard]] std::filesystem::path texture_path(const std::filesystem::path& asset_dir,
+                                                 const std::string& uri) {
+    return is_embedded_uri(uri) ? detail::path_from_utf8(uri)
+                                : asset_dir / detail::path_from_utf8(uri);
+}
+
 [[nodiscard]] std::string texture_cache_key(const std::filesystem::path& path, bool srgb) {
-    return detail::path_to_utf8(path.lexically_normal()) + (srgb ? "|srgb" : "|linear");
+    const std::string utf8 = detail::path_to_utf8(path);
+    return (is_embedded_uri(utf8) ? utf8 : detail::path_to_utf8(path.lexically_normal())) +
+           (srgb ? "|srgb" : "|linear");
 }
 
 } // namespace
@@ -155,17 +183,25 @@ Result<CachedGpuModel*> EngineRuntime::Impl::get_or_upload_model(const std::stri
             std::string key;
             std::filesystem::path path;
             bool srgb = false;
+            const asset::EmbeddedImage* embedded = nullptr;
         };
         std::vector<Request> requests;
         auto want = [&](const std::string& uri, bool srgb) {
             if (uri.empty()) return;
-            const auto path = loaded.asset_dir / detail::path_from_utf8(uri);
+            const auto path = texture_path(loaded.asset_dir, uri);
             std::string tex_key = texture_cache_key(path, srgb);
             if (texture_cache.contains(tex_key) ||
                 std::ranges::any_of(requests, [&](const Request& r) { return r.key == tex_key; })) {
                 return;
             }
-            requests.push_back({std::move(tex_key), path, srgb});
+            const asset::EmbeddedImage* embedded = nullptr;
+            if (is_embedded_uri(uri)) {
+                const auto it = std::ranges::find(loaded.embedded_images, uri,
+                                                  &asset::EmbeddedImage::name);
+                if (it == loaded.embedded_images.end()) return;
+                embedded = &*it;
+            }
+            requests.push_back({std::move(tex_key), path, srgb, embedded});
         };
         for (const auto& mesh : loaded.meshes) {
             for (const auto& sub : mesh.submeshes) {
@@ -187,13 +223,17 @@ Result<CachedGpuModel*> EngineRuntime::Impl::get_or_upload_model(const std::stri
             const usize last = std::min(requests.size(), first + max_parallel);
             std::vector<std::future<std::vector<asset::ImageRgba8>>> jobs;
             for (usize i = first; i < last; ++i) {
-                jobs.push_back(std::async(std::launch::async, decode_texture_mips,
-                                          requests[i].path, requests[i].srgb));
+                const Request& req = requests[i];
+                jobs.push_back(std::async(std::launch::async, [&req] {
+                    return req.embedded != nullptr ? decode_embedded_mips(req.embedded->bytes, req.srgb)
+                                                   : decode_texture_mips(req.path, req.srgb);
+                }));
             }
             for (usize i = first; i < last; ++i) {
                 predecoded.emplace(requests[i].key, jobs[i - first].get());
             }
         }
+        loaded.embedded_images = {}; // encoded bytes are no longer needed once decoded
     }
 
     CachedGpuModel model;
@@ -218,7 +258,7 @@ Result<CachedGpuModel*> EngineRuntime::Impl::get_or_upload_model(const std::stri
                 const auto& m = loaded.materials[static_cast<usize>(sub.material_index)];
                 auto tex = [&](const std::string& uri, bool srgb) {
                     if (uri.empty()) return rhi::TextureHandle{};
-                    const auto path = loaded.asset_dir / detail::path_from_utf8(uri);
+                    const auto path = texture_path(loaded.asset_dir, uri);
                     const auto it = predecoded.find(texture_cache_key(path, srgb));
                     rhi::TextureHandle handle = get_or_upload_texture(
                         path, srgb, it != predecoded.end() ? &it->second : nullptr);
@@ -236,6 +276,7 @@ Result<CachedGpuModel*> EngineRuntime::Impl::get_or_upload_model(const std::stri
                 part.material.transmission = m.transmission;
                 part.material.ior = m.ior;
                 part.material.absorption_distance = m.absorption_distance;
+                part.material.double_sided = m.double_sided;
                 part.material.albedo_tex = tex(m.base_color_texture, true);
                 part.material.normal_tex = tex(m.normal_texture, false);
                 part.material.metallic_roughness_tex = tex(m.metallic_roughness_texture, false);

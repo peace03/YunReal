@@ -265,6 +265,56 @@ Result<void> write_hdr_rgba32f(const std::string& path,
     return write_binary_file(path_from_utf8(path), path, encoded_hdr);
 }
 
+namespace {
+
+/// Castano 2010 coverage-preserving alpha: for cutout masks (foliage, fences) a plain box filter
+/// drags alpha toward the 0.5 cutoff and distant leaves thin out. Each level's alpha is rescaled so
+/// the share of texels passing the cutoff matches level 0. Gradient (blend) alpha is untouched.
+void preserve_alpha_coverage(std::vector<ImageRgba8>& chain) {
+    // ponytail: fixed 0.5 cutoff (glTF default); the real material cutoff is unknown at decode time.
+    constexpr f32 kCutoff = 127.5f;
+    const ImageRgba8& base = chain.front();
+    const std::size_t base_count = base.pixels.size() / 4u;
+    std::size_t binary = 0;
+    std::size_t passing = 0;
+    for (std::size_t i = 0; i < base_count; ++i) {
+        const u8 a = base.pixels[i * 4u + 3u];
+        binary += (a <= 16u || a >= 239u) ? 1u : 0u;
+        passing += (static_cast<f32>(a) >= kCutoff) ? 1u : 0u;
+    }
+    if (passing == 0 || passing == base_count || binary * 10u < base_count * 9u) {
+        return; // opaque, fully cut, or a soft gradient: nothing to preserve
+    }
+    const f32 target = static_cast<f32>(passing) / static_cast<f32>(base_count);
+    auto coverage = [](const ImageRgba8& img, f32 scale) {
+        const std::size_t count = img.pixels.size() / 4u;
+        std::size_t n = 0;
+        for (std::size_t i = 0; i < count; ++i) {
+            n += (static_cast<f32>(img.pixels[i * 4u + 3u]) * scale >= kCutoff) ? 1u : 0u;
+        }
+        return static_cast<f32>(n) / static_cast<f32>(count);
+    };
+    for (std::size_t level = 1; level < chain.size(); ++level) {
+        ImageRgba8& img = chain[level];
+        f32 lo = 0.0f;
+        f32 hi = 256.0f; // any non-zero alpha passes at this scale
+        for (int iter = 0; iter < 20; ++iter) {
+            const f32 mid = 0.5f * (lo + hi);
+            (coverage(img, mid) < target ? lo : hi) = mid;
+        }
+        // Pick whichever bracket lands closer to the base coverage.
+        const f32 scale = std::abs(coverage(img, lo) - target) < std::abs(coverage(img, hi) - target)
+                              ? lo
+                              : hi;
+        for (std::size_t i = 3; i < img.pixels.size(); i += 4u) {
+            img.pixels[i] = static_cast<u8>(
+                std::min(255.0f, std::round(static_cast<f32>(img.pixels[i]) * scale)));
+        }
+    }
+}
+
+} // namespace
+
 std::vector<ImageRgba8> generate_mip_chain(const ImageRgba8& base, bool srgb) {
     std::vector<ImageRgba8> chain;
     if (base.width == 0 || base.height == 0 ||
@@ -317,6 +367,7 @@ std::vector<ImageRgba8> generate_mip_chain(const ImageRgba8& base, bool srgb) {
         }
         chain.push_back(std::move(dst));
     }
+    preserve_alpha_coverage(chain);
     return chain;
 }
 

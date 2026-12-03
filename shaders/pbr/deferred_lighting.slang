@@ -1,4 +1,5 @@
 #include "../common/pbr.slang"
+#include "thin_translucency.slang"
 
 struct FullscreenOutput {
     float4 position : SV_Position;
@@ -320,6 +321,15 @@ float4 fs_main(FullscreenOutput input) : SV_Target0 {
     }
     float3 Lo = evaluate_pbr_direct_ms(
         N, V, L_sun, sun_radiance_shadows.rgb, albedo, metallic, roughness, energy_comp) * shadow;
+    float translucency = saturate(1.0f - rm_sample.a);
+    if (translucency > 0.0f) {
+        // Back-lit side: shadow the transmitted light from the sun-facing side of the sheet.
+        float back_shadow = dot(N, L_sun) > 0.0f
+                                ? shadow
+                                : evaluate_csm_shadow(world_pos, -N, L_sun, view_depth, noise * 2.0f * PI);
+        Lo += evaluate_thin_translucency(N, V, L_sun, sun_radiance_shadows.rgb, albedo, metallic,
+                                         translucency) * back_shadow;
+    }
 
     // 2. Direct point lights
     for (uint i = 0; i < point_light_count; ++i) {

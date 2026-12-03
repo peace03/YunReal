@@ -77,8 +77,10 @@ struct alignas(16) GbufferDrawConstantsGpu {
     std::array<f32, 4> pbr_factors{1.0f, 1.0f, 0.0f, 0.0f};
     std::array<f32, 4> emissive_factor{0.0f, 0.0f, 0.0f, 0.0f};
     std::array<u32, 4> instance_params{0u, 0u, 0u, 0u}; // x: first entry in instance buffer
+    std::array<f32, 4> detail_params{8.0f, 8.0f, 0.0f, 0.0f};    // xy: tiling, z: strength, w: translucency
+    std::array<f32, 4> triplanar_params{0.82f, 0.0f, 1.0f, 0.0f}; // x: slope threshold, y: strength, z: double sided
 };
-static_assert(sizeof(GbufferDrawConstantsGpu) == 64);
+static_assert(sizeof(GbufferDrawConstantsGpu) == 96);
 
 struct alignas(16) GtaoConstantsGpu {
     std::array<f32, 16> inv_view_proj{};

@@ -175,7 +175,25 @@ namespace detail {
     std::string_view asset_path_utf8);
 [[nodiscard]] std::string aov_to_rdg_resource(std::string_view aov_name);
 
-/// Overrides `out_mat` with the scalars/vectors of a `.yun.mat.json` (missing/invalid file: no-op).
+/// Uploads a `.yun.mat` texture (path, srgb) through a runtime's texture cache.
+using MaterialTextureLoader =
+    std::function<rhi::TextureHandle(const std::filesystem::path&, bool)>;
+
+/// Binds the loader `apply_material_file` uses on this thread for the guard's lifetime and
+/// restores the previous binding on scope exit (early return or exception included).
+class MaterialTextureLoaderScope {
+public:
+    explicit MaterialTextureLoaderScope(MaterialTextureLoader loader);
+    ~MaterialTextureLoaderScope();
+    MaterialTextureLoaderScope(const MaterialTextureLoaderScope&) = delete;
+    MaterialTextureLoaderScope& operator=(const MaterialTextureLoaderScope&) = delete;
+
+private:
+    MaterialTextureLoader previous_;
+};
+
+/// Overrides `out_mat` with the scalars/vectors/textures of a `.yun.mat.json`
+/// (missing/invalid file: no-op). Textures load only inside a MaterialTextureLoaderScope.
 void apply_material_file(const std::filesystem::path& scene_dir,
                          const std::string& mat_rel_path,
                          render::PbrMaterialData& out_mat);

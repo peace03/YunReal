@@ -217,6 +217,18 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
                 draw.material.alpha_cutoff,
             },
             .instance_params = {instances->first[i], 0u, 0u, 0u},
+            .detail_params = {
+                draw.material.detail_tiling[0],
+                draw.material.detail_tiling[1],
+                draw.material.detail_strength,
+                draw.material.translucency,
+            },
+            .triplanar_params = {
+                draw.material.triplanar_slope_threshold,
+                draw.material.triplanar_strength,
+                draw.material.double_sided ? 1.0f : 0.0f,
+                0.0f,
+            },
         };
         auto draw_slice = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(draw_const));
         if (!draw_slice) {
@@ -229,6 +241,8 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
         cmd_list.set_texture(0, 3, has_normal ? draw.material.normal_tex : impl_->fallback_normal_tex);
         cmd_list.set_texture(0, 4, draw.material.metallic_roughness_tex.is_valid() ? draw.material.metallic_roughness_tex : impl_->fallback_white_tex);
         cmd_list.set_texture(0, 5, has_emissive ? draw.material.emissive_tex : impl_->fallback_black_tex);
+        cmd_list.set_texture(0, 8, draw.material.detail_albedo_tex.is_valid() ? draw.material.detail_albedo_tex : impl_->fallback_white_tex);
+        cmd_list.set_texture(0, 9, draw.material.detail_normal_tex.is_valid() ? draw.material.detail_normal_tex : impl_->fallback_normal_tex);
         cmd_list.set_vertex_buffer(0, draw.vertex_buffer, 0);
         cmd_list.set_index_buffer(draw.index_buffer, 0, true);
         cmd_list.draw_indexed({.index_count = draw.index_count,

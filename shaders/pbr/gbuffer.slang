@@ -12,6 +12,8 @@ struct GbufferVertexOutput {
     float2 uv0 : TEXCOORD0;
     float4 cur_clip : TEXCOORD1;
     float4 prev_clip : TEXCOORD2;
+    float3 world_pos : TEXCOORD3;
+    nointerpolation float winding_sign : TEXCOORD4; // -1 for mirrored (negative-determinant) instances
 };
 
 struct GbufferFragmentOutput {
@@ -44,6 +46,8 @@ cbuffer GbufferDrawConstants {
     float4 pbr_factors;     // x: metallic, y: roughness, z: normal map scale (0 = none), w: use_emissive_map
     float4 emissive_factor; // rgb: emissive color, w: alpha cutoff (0 = opaque)
     uint4 instance_params;  // x: index of this draw's first entry in g_instances
+    float4 detail_params;   // xy: detail UV tiling, z: detail strength (0 = off), w: translucency
+    float4 triplanar_params; // x: |N.y| slope threshold, y: triplanar strength (0 = off), z: double sided
 };
 
 struct InstanceData {
@@ -71,6 +75,12 @@ Texture2D<float4> g_emissive_tex;
 [[vk::binding(6, 0)]]
 SamplerState g_material_sampler;
 
+[[vk::binding(8, 0)]]
+Texture2D<float4> g_detail_albedo_tex;
+
+[[vk::binding(9, 0)]]
+Texture2D<float4> g_detail_normal_tex;
+
 [shader("vertex")]
 GbufferVertexOutput vs_main(GbufferVertexInput input, uint instance_id : SV_InstanceID) {
     GbufferVertexOutput output;
@@ -96,15 +106,51 @@ GbufferVertexOutput vs_main(GbufferVertexInput input, uint instance_id : SV_Inst
     output.world_tangent = float4(tw_len > 1e-5f ? (tw / tw_len) : float3(1.0f, 0.0f, 0.0f),
                                   input.tangent.w >= 0.0f ? 1.0f : -1.0f);
     output.uv0 = input.uv0;
+    output.world_pos = world_pos.xyz;
+    output.winding_sign = determinant(mmat) < 0.0f ? -1.0f : 1.0f;
     return output;
 }
 
-GbufferFragmentOutput shade_gbuffer(GbufferVertexOutput input) {
+// World-space 3-axis projection of the base albedo: cliffs keep texel density where the UVs of a
+// height-field terrain stretch. Weights favour the dominant axis of the geometric normal.
+float3 sample_triplanar_albedo(float3 world_pos, float3 N, float2 tiling) {
+    // ponytail: world scale = detail_tiling / 8 (1 repeat per meter by default); add a dedicated
+    // triplanar_scale material param if art needs it decoupled from the detail layer.
+    float2 s = tiling * 0.125f;
+    float3 w = pow(abs(N), float3(4.0f, 4.0f, 4.0f));
+    w /= max(w.x + w.y + w.z, 1e-5f);
+    float3 x_proj = g_albedo_tex.Sample(g_material_sampler, world_pos.zy * s).rgb;
+    float3 y_proj = g_albedo_tex.Sample(g_material_sampler, world_pos.xz * s).rgb;
+    float3 z_proj = g_albedo_tex.Sample(g_material_sampler, world_pos.xy * s).rgb;
+    return x_proj * w.x + y_proj * w.y + z_proj * w.z;
+}
+
+GbufferFragmentOutput shade_gbuffer(GbufferVertexOutput input, bool is_front) {
     GbufferFragmentOutput output;
+
+    // The rasterizer treats clockwise as front (RHI default) while glTF fronts are CCW, so the
+    // authored front face arrives with is_front == false. Mirrored instances flip the winding.
+    bool front = (input.winding_sign < 0.0f) == is_front;
+    if (!front && triplanar_params.z < 0.5f) {
+        discard; // single-sided material (glTF doubleSided = false): back faces are culled
+    }
 
     float4 albedo_sample = g_albedo_tex.Sample(g_material_sampler, input.uv0);
     if (emissive_factor.w > 0.0f && albedo_sample.a * base_color_factor.a < emissive_factor.w) {
         discard; // glTF alphaMode MASK (foliage, chains)
+    }
+    float3 geo_N = normalize(input.world_normal); // vertex normal, before normal mapping
+    if (triplanar_params.y > 0.0f) {
+        // Samples stay outside the per-pixel slope test (implicit derivatives need uniform flow).
+        float3 tri = sample_triplanar_albedo(input.world_pos, geo_N, detail_params.xy);
+        float slope = saturate((triplanar_params.x - abs(geo_N.y)) * 8.0f);
+        albedo_sample.rgb = lerp(albedo_sample.rgb, tri, slope * saturate(triplanar_params.y));
+    }
+    float detail_strength = saturate(detail_params.z);
+    float2 detail_uv = input.uv0 * detail_params.xy;
+    if (detail_strength > 0.0f) {
+        float3 detail = g_detail_albedo_tex.Sample(g_material_sampler, detail_uv).rgb;
+        albedo_sample.rgb *= lerp(float3(1.0f, 1.0f, 1.0f), detail, detail_strength);
     }
     float3 base_color = saturate(base_color_factor.rgb * albedo_sample.rgb);
 
@@ -112,21 +158,33 @@ GbufferFragmentOutput shade_gbuffer(GbufferVertexOutput input) {
     float roughness = clamp(pbr_factors.y * mr_sample.g, 0.04f, 1.0f);
     float metallic = clamp(pbr_factors.x * mr_sample.b, 0.0f, 1.0f);
 
-    float3 N = normalize(input.world_normal);
+    float3 N = geo_N;
+    float3 ts_normal = float3(0.0f, 0.0f, 1.0f);
     if (pbr_factors.z != 0.0f) {
-        float3 T = input.world_tangent.xyz;
-        T = T - N * dot(N, T);
-        float t_len = length(T);
-        if (t_len > 1e-5f) {
-            T /= t_len;
-            float3 B = cross(N, T) * input.world_tangent.w;
-            float3 ts_normal = g_normal_tex.Sample(g_material_sampler, input.uv0).xyz * 2.0f - 1.0f;
-            ts_normal.xy *= pbr_factors.z; // glTF normalTexture.scale
-            float3 mapped = normalize(T * ts_normal.x + B * ts_normal.y + N * ts_normal.z);
-            if (all(isfinite(mapped))) {
-                N = mapped;
-            }
+        ts_normal = g_normal_tex.Sample(g_material_sampler, input.uv0).xyz * 2.0f - 1.0f;
+        ts_normal.xy *= pbr_factors.z; // glTF normalTexture.scale
+    }
+    if (detail_strength > 0.0f) {
+        // Whiteout-style blend: add the detail slope; the flat fallback normal adds nothing.
+        float2 d = g_detail_normal_tex.Sample(g_material_sampler, detail_uv).xy * 2.0f - 1.0f;
+        ts_normal.xy += d * detail_strength;
+    }
+    float3 T = input.world_tangent.xyz;
+    T = T - N * dot(N, T);
+    float t_len = length(T);
+    // Normal mapping always runs in the authored (front) TBN frame: T, B and N stay consistent.
+    if ((pbr_factors.z != 0.0f || detail_strength > 0.0f) && t_len > 1e-5f) {
+        T /= t_len;
+        float3 B = cross(N, T) * input.world_tangent.w;
+        float3 mapped = normalize(T * ts_normal.x + B * ts_normal.y + N * ts_normal.z);
+        if (all(isfinite(mapped))) {
+            N = mapped;
         }
+    }
+    // Back face of a double-sided sheet: mirror the final normal, so the back sees the same
+    // relief from the other side instead of a re-interpreted (mismatched) tangent frame.
+    if (!front) {
+        N = -N;
     }
 
     float3 emissive = emissive_factor.rgb;
@@ -144,20 +202,22 @@ GbufferFragmentOutput shade_gbuffer(GbufferVertexOutput input) {
 
     output.albedo = float4(base_color, 1.0f);
     output.normal = float4(N, 1.0f);
-    output.roughness_metallic = float4(emissive_strength, roughness, metallic, 1.0f);
+    // .a = 1 - translucency: opaque materials keep the historical 1.0 (deferred_lighting decodes).
+    output.roughness_metallic =
+        float4(emissive_strength, roughness, metallic, 1.0f - saturate(detail_params.w));
     output.velocity = cur_uv - prev_uv;
     output.emissive = float4(min(emissive, float3(60000.0f, 60000.0f, 60000.0f)), 1.0f); // half-float max
     return output;
 }
 
 [shader("fragment")]
-GbufferFragmentOutput fs_main(GbufferVertexOutput input) {
-    return shade_gbuffer(input);
+GbufferFragmentOutput fs_main(GbufferVertexOutput input, bool is_front : SV_IsFrontFace) {
+    return shade_gbuffer(input, is_front);
 }
 
 [shader("fragment")]
-GbufferLegacyFragmentOutput fs_main_legacy(GbufferVertexOutput input) {
-    GbufferFragmentOutput full = shade_gbuffer(input);
+GbufferLegacyFragmentOutput fs_main_legacy(GbufferVertexOutput input, bool is_front : SV_IsFrontFace) {
+    GbufferFragmentOutput full = shade_gbuffer(input, is_front);
     GbufferLegacyFragmentOutput output;
     output.albedo = full.albedo;
     output.normal = full.normal;

@@ -5,6 +5,9 @@
 #include <cstring>
 #include <filesystem>
 #include <numbers>
+#include <span>
+#include <string>
+#include <variant>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -36,8 +39,45 @@ glm::vec3 compute_orthogonal_tangent(const glm::vec3& normal) {
     return glm::vec3(1.0f, 0.0f, 0.0f);
 }
 
+/// Bytes held in memory by a buffer/image source (GLB BIN chunk, decoded data URI), else empty.
+std::span<const std::byte> inline_source_bytes(const fastgltf::DataSource& src) {
+    if (const auto* a = std::get_if<fastgltf::sources::Array>(&src)) {
+        return {a->bytes.data(), a->bytes.size()};
+    }
+    if (const auto* v = std::get_if<fastgltf::sources::Vector>(&src)) {
+        return {v->bytes.data(), v->bytes.size()};
+    }
+    if (const auto* b = std::get_if<fastgltf::sources::ByteView>(&src)) {
+        return b->bytes;
+    }
+    return {};
+}
+
+std::span<const std::byte> embedded_image_bytes(const fastgltf::Asset& asset,
+                                                const fastgltf::DataSource& src) {
+    const auto* bv = std::get_if<fastgltf::sources::BufferView>(&src);
+    if (bv == nullptr) {
+        return inline_source_bytes(src);
+    }
+    if (bv->bufferViewIndex >= asset.bufferViews.size()) {
+        return {};
+    }
+    const auto& view = asset.bufferViews[bv->bufferViewIndex];
+    if (view.bufferIndex >= asset.buffers.size()) {
+        return {};
+    }
+    const auto all = inline_source_bytes(asset.buffers[view.bufferIndex].data);
+    if (view.byteOffset > all.size() || view.byteLength > all.size() - view.byteOffset) {
+        return {};
+    }
+    return all.subspan(view.byteOffset, view.byteLength);
+}
+
+/// File URI as written in the glTF, or a `glb://<source>#image/<i>` key for embedded images
+/// (bytes copied once into `scene.embedded_images`). Empty when the image has no usable data.
 std::string extract_texture_path(const fastgltf::Asset& asset,
-                                const std::optional<fastgltf::TextureInfo>& tex_info) {
+                                 const std::optional<fastgltf::TextureInfo>& tex_info,
+                                 SceneAsset& scene) {
     if (!tex_info.has_value() || tex_info->textureIndex >= asset.textures.size()) {
         return {};
     }
@@ -49,7 +89,19 @@ std::string extract_texture_path(const fastgltf::Asset& asset,
     if (std::holds_alternative<fastgltf::sources::URI>(img.data)) {
         return std::string(std::get<fastgltf::sources::URI>(img.data).uri->string());
     }
-    return img.name;
+    std::string key = "glb://" + scene.source_path + "#image/" + std::to_string(*tex.imageIndex);
+    if (std::ranges::any_of(scene.embedded_images,
+                            [&](const EmbeddedImage& e) { return e.name == key; })) {
+        return key;
+    }
+    const auto bytes = embedded_image_bytes(asset, img.data);
+    if (bytes.empty()) {
+        return {};
+    }
+    const auto* first = reinterpret_cast<const u8*>(bytes.data());
+    scene.embedded_images.push_back(
+        EmbeddedImage{.name = key, .bytes = std::vector<u8>(first, first + bytes.size())});
+    return key;
 }
 
 } // namespace
@@ -290,13 +342,14 @@ MeshAsset create_procedural_uv_sphere(f32 radius, u32 rings, u32 sectors) {
             const u32 cur = r * (sectors + 1) + s;
             const u32 next = (r + 1) * (sectors + 1) + s;
 
+            // Counter-clockwise seen from outside (glTF front-face convention).
             mesh.indices.push_back(cur);
-            mesh.indices.push_back(next);
             mesh.indices.push_back(next + 1);
+            mesh.indices.push_back(next);
 
             mesh.indices.push_back(cur);
-            mesh.indices.push_back(next + 1);
             mesh.indices.push_back(cur + 1);
+            mesh.indices.push_back(next + 1);
         }
     }
 
@@ -354,14 +407,15 @@ Result<SceneAsset> load_gltf_scene(const std::string& path) {
             mat.pbrData.baseColorFactor[3],
         };
         material.metallic_factor = mat.pbrData.metallicFactor;
+        material.double_sided = mat.doubleSided;
         material.roughness_factor = mat.pbrData.roughnessFactor;
 
-        material.base_color_texture = extract_texture_path(gltf_asset, mat.pbrData.baseColorTexture);
-        material.metallic_roughness_texture = extract_texture_path(gltf_asset, mat.pbrData.metallicRoughnessTexture);
+        material.base_color_texture = extract_texture_path(gltf_asset, mat.pbrData.baseColorTexture, scene);
+        material.metallic_roughness_texture = extract_texture_path(gltf_asset, mat.pbrData.metallicRoughnessTexture, scene);
         if (mat.normalTexture.has_value()) {
-            material.normal_texture = extract_texture_path(gltf_asset, *mat.normalTexture);
+            material.normal_texture = extract_texture_path(gltf_asset, *mat.normalTexture, scene);
         }
-        material.emissive_texture = extract_texture_path(gltf_asset, mat.emissiveTexture);
+        material.emissive_texture = extract_texture_path(gltf_asset, mat.emissiveTexture, scene);
         const f32 emissive_strength = (std::max)(static_cast<f32>(mat.emissiveStrength), 0.0f);
         material.emissive_factor = {mat.emissiveFactor[0] * emissive_strength,
                                     mat.emissiveFactor[1] * emissive_strength,
