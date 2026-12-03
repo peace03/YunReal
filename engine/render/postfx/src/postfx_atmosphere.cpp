@@ -23,9 +23,10 @@ struct alignas(16) SkyConstants {
     u32 height = 1;
     f32 aerial_perspective_strength = 1.0f;
     u32 keep_background = 0;
-    f32 pad0 = 0.0f;
+    u32 dynamic_flags = 0; // bit0: LUT sky + aerial perspective, bit1: clouds
+    atmosphere::AtmosphereGpu atmo{};
 };
-static_assert(sizeof(SkyConstants) == 144);
+static_assert(sizeof(SkyConstants) == 240);
 
 struct alignas(16) FogConstants {
     std::array<f32, 16> inv_view_proj{};
@@ -51,8 +52,10 @@ struct alignas(16) FogConstants {
     f32 fog_height_falloff = 0.035f;
     f32 fog_base_height = 0.0f;
     f32 pad2 = 0.0f;
+    std::array<f32, 4> sun_tint{1.0f, 1.0f, 1.0f, 0.0f}; // rgb: atmosphere transmittance, w: cloud base (m)
+    std::array<f32, 4> cloud_shadow{};                   // AtmosphereFrame::cloud_shadow_params (w 0 = off)
 };
-static_assert(sizeof(FogConstants) == 432);
+static_assert(sizeof(FogConstants) == 464);
 static_assert(sizeof(Mat4) == 64);
 
 } // namespace
@@ -68,9 +71,21 @@ Result<void> run_sky_pass(rhi::IRhiDevice& device,
     const f32 aerial = std::isfinite(settings.aerial_perspective_strength)
                            ? std::clamp(settings.aerial_perspective_strength, 0.0f, 100.0f)
                            : 0.0f;
+    const AtmosphereFrame& atm = settings.atmosphere;
+    const bool dynamic = atm.atmosphere && atm.dynamic_sky && atm.sky_view_lut.is_valid() &&
+                         atm.transmittance_lut.is_valid() && atm.aerial_perspective.is_valid();
+    const bool clouds = atm.atmosphere && atm.clouds;
     // An HDRI background is kept as-is; only geometry still receives aerial perspective.
-    if (settings.use_hdri_skybox && aerial <= 0.0f) {
+    if (settings.use_hdri_skybox && aerial <= 0.0f && !dynamic && !clouds) {
         return {};
+    }
+    rhi::TextureHandle cloud_tex = impl.fallback_black_hdr;
+    if (clouds) {
+        auto c = run_cloud_pass(device, cmd_list, impl, settings, inputs);
+        if (!c) {
+            return std::unexpected(c.error());
+        }
+        cloud_tex = *c;
     }
 
     const SkyConstants constants{
@@ -88,6 +103,8 @@ Result<void> run_sky_pass(rhi::IRhiDevice& device,
         .height = impl.height,
         .aerial_perspective_strength = aerial,
         .keep_background = settings.use_hdri_skybox ? 1u : 0u,
+        .dynamic_flags = (dynamic ? 1u : 0u) | (clouds ? 2u : 0u),
+        .atmo = atmosphere::make_atmosphere_gpu(atm.sky, atm.sun_direction, inputs.camera.position[1]),
     };
 
     auto ubo = upload_ubo_struct(device, impl, constants);
@@ -103,6 +120,11 @@ Result<void> run_sky_pass(rhi::IRhiDevice& device,
     cmd_list.set_texture(0, 1, inputs.hdr_lit);
     cmd_list.set_texture(0, 2, depth_tex);
     cmd_list.set_storage_texture(0, 3, impl.hdr_work);
+    cmd_list.set_texture(0, 4, dynamic ? atm.sky_view_lut : impl.fallback_black_hdr);
+    cmd_list.set_texture(0, 5, dynamic ? atm.transmittance_lut : impl.fallback_black_hdr);
+    cmd_list.set_texture(0, 6, dynamic ? atm.aerial_perspective : impl.froxel_integrated);
+    cmd_list.set_sampler(0, 7, impl.linear_clamp_sampler);
+    cmd_list.set_texture(0, 8, cloud_tex);
     cmd_list.dispatch(div_ceil(impl.width, 8u), div_ceil(impl.height, 8u), 1u, "PostFx_Sky");
     cmd_list.copy_texture(inputs.hdr_lit, impl.hdr_work);
     return {};
@@ -127,6 +149,15 @@ Result<void> run_volumetric_fog_pass(rhi::IRhiDevice& device,
                                    ? std::clamp(settings.volume.fog_height_falloff, 0.0f, 10.0f)
                                    : 0.035f;
     const f32 base_height = std::isfinite(settings.volume.fog_base_height) ? settings.volume.fog_base_height : 0.0f;
+    // ECR-G07: the dynamic sky tints the fog's sun by the same transmittance as the direct light.
+    const AtmosphereFrame& atm = settings.atmosphere;
+    std::array<f32, 4> sun_tint{1.0f, 1.0f, 1.0f, atm.sky.cloud_base_m};
+    if (atm.atmosphere && atm.dynamic_sky) {
+        const auto light = atmosphere::direct_light(atm.sky, atm.sun_direction);
+        sun_tint = {light.color_scale[0], light.color_scale[1], light.color_scale[2], atm.sky.cloud_base_m};
+    }
+    const bool cloud_shadow = atm.atmosphere && atm.clouds && atm.cloud_shadow.is_valid() &&
+                              atm.cloud_shadow_params[3] > 0.0f;
 
     const FogConstants constants{
         .inv_view_proj = inputs.camera.inv_view_proj,
@@ -152,6 +183,8 @@ Result<void> run_volumetric_fog_pass(rhi::IRhiDevice& device,
         .has_csm_matrices = settings.has_csm_matrices ? 1u : 0u,
         .fog_height_falloff = height_falloff,
         .fog_base_height = base_height,
+        .sun_tint = sun_tint,
+        .cloud_shadow = cloud_shadow ? atm.cloud_shadow_params : std::array<f32, 4>{},
     };
 
     auto ubo = upload_ubo_struct(device, impl, constants);
@@ -170,6 +203,7 @@ Result<void> run_volumetric_fog_pass(rhi::IRhiDevice& device,
     cmd_list.set_texture(0, 1, shadow_tex);
     cmd_list.set_sampler(0, 2, impl.nearest_clamp_sampler);
     cmd_list.set_storage_texture(0, 3, impl.froxel_scatter);
+    cmd_list.set_texture(0, 4, cloud_shadow ? atm.cloud_shadow : impl.fallback_black_hdr);
     cmd_list.dispatch(div_ceil(PostFxState::kFroxelWidth, 8u),
                       div_ceil(PostFxState::kFroxelHeight, 8u),
                       PostFxState::kFroxelDepth,

@@ -118,6 +118,11 @@ Result<void> compile_all_pipelines(rhi::IRhiDevice& device, PostFxState& impl) {
                 B{.set = 0, .binding = 1, .is_texture = true, .kind = K::TextureSrv},
                 B{.set = 0, .binding = 2, .is_texture = true, .kind = K::TextureSrv},
                 B{.set = 0, .binding = 3, .is_texture = true, .kind = K::TextureUav},
+                B{.set = 0, .binding = 4, .is_texture = true, .kind = K::TextureSrv},
+                B{.set = 0, .binding = 5, .is_texture = true, .kind = K::TextureSrv},
+                B{.set = 0, .binding = 6, .is_texture = true, .kind = K::TextureSrv},
+                B{.set = 0, .binding = 7, .kind = K::Sampler},
+                B{.set = 0, .binding = 8, .is_texture = true, .kind = K::TextureSrv},
             },
             "PostFxSkyPipe", impl.sky_cs, impl.sky_pipe, impl.reversed_z);
         !r) {
@@ -131,6 +136,7 @@ Result<void> compile_all_pipelines(rhi::IRhiDevice& device, PostFxState& impl) {
                 B{.set = 0, .binding = 1, .is_texture = true, .kind = K::TextureSrv},
                 B{.set = 0, .binding = 2, .kind = K::Sampler},
                 B{.set = 0, .binding = 3, .is_texture = true, .kind = K::TextureUav},
+                B{.set = 0, .binding = 4, .is_texture = true, .kind = K::TextureSrv},
             },
             "PostFxFogInjectPipe", impl.fog_inject_cs, impl.fog_inject_pipe, impl.reversed_z);
         !r) {

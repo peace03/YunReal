@@ -1,4 +1,5 @@
 #include "volumetric_fog_common.slang"
+#include "../clouds/cloud_common.slang"
 
 [[vk::binding(1, 0)]]
 Texture2DArray<float> shadow_cascades;
@@ -9,6 +10,9 @@ SamplerState linear_clamp;
 [[vk::binding(3, 0)]]
 [[vk::image_format("rgba16f")]]
 RWTexture3D<float4> out_froxel_scatter;
+
+[[vk::binding(4, 0)]]
+Texture2D<float> g_cloud_shadow;
 
 // Real CSM lookup with the same cascade split + UV convention as deferred lighting.
 float sample_csm_visibility(float3 world_pos, float view_depth) {
@@ -92,9 +96,12 @@ void cs_froxel_inject(uint3 gid : SV_DispatchThreadID) {
     float cos_theta = dot(ray_dir, sun_dir);
     float phase = henyey_greenstein_phase(cos_theta, fog_anisotropy);
     float visibility = sample_shadow_visibility(world_pos, linear_z, sun_dir);
+    if (cloud_shadow.w > 0.0f) {
+        visibility *= sample_cloud_shadow(g_cloud_shadow, linear_clamp, cloud_shadow, sun_tint.w, world_pos, sun_dir);
+    }
 
     float sun_elev = saturate(sun_dir.y * 0.5f + 0.5f);
-    float3 sun_radiance = float3(1.0f, 0.94f, 0.86f) * (0.15f * max(sun_intensity, 0.0f));
+    float3 sun_radiance = float3(1.0f, 0.94f, 0.86f) * (0.15f * max(sun_intensity, 0.0f)) * sun_tint.rgb;
     float3 ambient_fog = float3(0.16f, 0.22f, 0.32f) * (0.25f + 0.75f * sun_elev);
 
     float3 scattering_coeff = float3(density * 0.85f);
