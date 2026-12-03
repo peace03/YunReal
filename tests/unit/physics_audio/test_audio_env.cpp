@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -367,4 +368,120 @@ TEST_CASE("G10 audio components round-trip through the scene codec", "[audio][g1
     CHECK(e.get<ecs::AmbientLayer>().parameter == "rain");
     CHECK(e.get<ecs::AmbientOneShot>().clips.size() == 2u);
     CHECK(e.get<ecs::AmbientOneShot>().interval_min_s == 2.0f);
+}
+
+namespace {
+
+bool all_finite(const PcmSnapshot& pcm) {
+    for (const f32 s : pcm.samples) {
+        if (!std::isfinite(s)) return false;
+    }
+    return true;
+}
+
+} // namespace
+
+TEST_CASE("G10 review M1: a full voice pool never turns an AmbientLayer into an update error",
+          "[audio][g10][regression]") {
+    AudioEngine e;
+    AudioEngineDesc desc;
+    desc.backend = AudioBackend::Null;
+    desc.max_voices = 1;
+    REQUIRE(e.initialize(desc).has_value());
+    ecs::World w;
+    add_listener(w);
+    auto src = w.create_entity("src");
+    src.set<ecs::Transform>({});
+    src.set<ecs::AudioSource>({.clip = "tone:440", .looping = true, .spatial = false});
+    auto bed = w.create_entity("bed");
+    bed.set<ecs::AmbientLayer>({.clip = "tone:300"});
+    for (int i = 0; i < 10; ++i) {
+        REQUIRE(e.update(w, 1.0f / 60.0f).has_value()); // layer waits for a voice, quietly
+        REQUIRE(e.render_pcm(800).has_value());
+    }
+    CHECK(e.stats().active_voices == 1u);
+    src.destruct(); // the freed voice goes to the layer on a later update
+    REQUIRE(e.update(w, 1.0f / 60.0f).has_value());
+    REQUIRE(e.update(w, 1.0f / 60.0f).has_value());
+    CHECK(render_rms(e, 2400) > 0.01);
+}
+
+TEST_CASE("G10 review: non-finite dt and component fields never produce NaN audio",
+          "[audio][g10][regression]") {
+    const f32 nan = std::numeric_limits<f32>::quiet_NaN();
+    const f32 inf = std::numeric_limits<f32>::infinity();
+    AudioEngine e = make_engine();
+    ecs::World w;
+    add_listener(w);
+    auto good = w.create_entity("good_zone");
+    good.set<ecs::Transform>({});
+    good.set<ecs::ReverbZone>({});
+    auto bad = w.create_entity("bad_zone");
+    bad.set<ecs::Transform>({});
+    bad.set<ecs::ReverbZone>({.priority = 5, .decay_time_s = inf, .early_delay_ms = nan, .wet = nan});
+    auto bed = w.create_entity("bed");
+    bed.set<ecs::AmbientLayer>({.clip = "tone:300", .volume = nan, .parameter = "rain", .range_min = nan,
+                                .fade_seconds = nan});
+    auto bed2 = w.create_entity("bed2");
+    bed2.set<ecs::AmbientLayer>({.clip = "tone:500", .parameter = "rain", .fade_seconds = nan});
+    auto shots = w.create_entity("shots");
+    shots.set<ecs::AmbientOneShot>({.clips = {"tone:700"}, .interval_min_s = nan, .interval_max_s = inf});
+    auto src = w.create_entity("src");
+    src.set<ecs::Transform>({.position = {0.0f, 0.0f, -2.0f}});
+    src.set<ecs::AudioSource>({.clip = "tone:440", .looping = true, .doppler_factor = 1.0f});
+    e.set_ambience_parameter("rain", 0.5f);
+    for (const f32 dt : {1.0f / 60.0f, nan, inf, -1.0f, 1.0f / 60.0f, 0.0f, 1.0f / 60.0f}) {
+        REQUIRE(e.update(w, dt).has_value());
+        auto pcm = e.render_pcm(800);
+        REQUIRE(pcm.has_value());
+        CHECK(all_finite(*pcm));
+        CHECK(std::isfinite(e.stats().reverb_wet));
+        CHECK(std::isfinite(e.stats().reverb_decay_s));
+    }
+    CHECK(render_rms(e, 2400) > 0.01); // the healthy source and layer still play
+}
+
+TEST_CASE("G10 review: moving between zones with different early delays swaps the delay safely",
+          "[audio][g10][regression]") {
+    AudioEngine e = make_engine();
+    ecs::World w;
+    auto listener = add_listener(w);
+    auto near_zone = w.create_entity("near");
+    near_zone.set<ecs::Transform>({.position = {-10.0f, 0.0f, 0.0f}});
+    near_zone.set<ecs::ReverbZone>({.blend_distance_m = 4.0f, .early_delay_ms = 10.0f, .early_gain = 0.5f});
+    auto far_zone = w.create_entity("far");
+    far_zone.set<ecs::Transform>({.position = {10.0f, 0.0f, 0.0f}});
+    far_zone.set<ecs::ReverbZone>({.blend_distance_m = 4.0f, .early_delay_ms = 120.0f, .early_gain = 0.5f});
+    auto src = w.create_entity("src");
+    src.set<ecs::AudioSource>({.clip = "tone:600", .looping = true});
+    for (int step = 0; step < 240; ++step) { // two full sweeps between the zones
+        const f32 x = 15.0f * std::sin(static_cast<f32>(step) * 0.0523599f);
+        listener.set<ecs::Transform>({.position = {x, 0.0f, 0.0f}});
+        src.set<ecs::Transform>({.position = {x, 0.0f, -2.0f}});
+        REQUIRE(e.update(w, 1.0f / 60.0f).has_value());
+        auto pcm = e.render_pcm(800);
+        REQUIRE(pcm.has_value());
+        CHECK(all_finite(*pcm));
+        CHECK(rms(pcm->samples) > 0.01);
+    }
+}
+
+TEST_CASE("G10 review: the first active listener wins and removing it restores the volume",
+          "[audio][g10][regression]") {
+    AudioEngine e = make_engine();
+    e.set_master_volume(0.5f);
+    ecs::World w;
+    auto first = add_listener(w);
+    first.set<ecs::AudioListener>({.master_volume = 0.5f});
+    auto second = w.create_entity("listener2");
+    second.set<ecs::Transform>({});
+    second.set<ecs::AudioListener>({.master_volume = 1.0f});
+    REQUIRE(e.play_tone(440.0f, 5.0f, {.spatial = false}).has_value());
+    REQUIRE(e.sync_from_ecs(w).has_value());
+    const double quarter = render_rms(e, 4800);
+    first.destruct();
+    second.destruct();
+    REQUIRE(e.sync_from_ecs(w).has_value()); // no listener: settings volume alone (0.5)
+    const double half = render_rms(e, 4800);
+    CHECK(std::abs(half / quarter - 2.0) < 0.05);
 }

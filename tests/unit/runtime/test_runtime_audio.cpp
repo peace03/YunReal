@@ -128,3 +128,27 @@ export function onUpdate(ctx: any, dt: number): void {
     REQUIRE(rt.step_simulation(1, 1.0f / 60.0f, 1).has_value());
     CHECK(render_rms(audio) > 0.05);
 }
+
+TEST_CASE("Runtime G10 review M1: broken ambience only warns, step_simulation keeps running",
+          "[runtime][audio][g10][regression]") {
+    TempDirGuard tmp("ambience_errors");
+    const auto scene = tmp.dir / "broken.yun.scene.json";
+    write_text_file(scene, R"({
+  "version": "1.0",
+  "settings": { "fixed_dt": 0.016666668, "seed": 1 },
+  "entities": [
+    { "id": "Ear", "components": { "Transform": {}, "AudioListener": {} } },
+    { "id": "Speaker", "components": { "Transform": {},
+        "AudioSource": { "clip": "tone:440", "looping": true, "spatial": false } } },
+    { "id": "MissingBed", "components": { "AmbientLayer": { "clip": "sfx/missing_rain.ogg" } } },
+    { "id": "BadTone", "components": { "AmbientLayer": { "clip": "tone:abc" } } },
+    { "id": "MissingShots", "components": {
+        "AmbientOneShot": { "clips": ["sfx/missing_gull.wav"], "interval_min_s": 0.05, "interval_max_s": 0.1 } } }
+  ]
+})");
+    yr::runtime::EngineRuntime rt;
+    REQUIRE(rt.initialize(make_config(false, false)).has_value());
+    REQUIRE(rt.load_scene_file(scene).has_value());
+    REQUIRE(rt.step_simulation(30, 1.0f / 60.0f, 1).has_value());
+    CHECK(render_rms(*rt.audio_engine()) > 0.01); // the healthy source keeps playing
+}
