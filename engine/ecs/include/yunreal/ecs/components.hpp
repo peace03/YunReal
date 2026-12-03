@@ -150,6 +150,7 @@ struct Terrain {
     f32 cliff_slope_threshold = 0.82f; // |N.y| below this switches to the triplanar cliff layer
     f32 blend_depth = 0.2f;
     std::string macro_albedo;          // far-distance color (replaces the layers past the fade)
+    std::string virtual_texture_pack;  // optional .yun.vt SVT pack streamed instead of macro_albedo
     f32 detail_fade_start_m = 40.0f;
     f32 detail_fade_end_m = 120.0f;
     f32 clipmap_cell_m = 0.5f;

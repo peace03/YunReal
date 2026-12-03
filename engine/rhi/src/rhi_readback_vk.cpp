@@ -1,6 +1,7 @@
 #include "rhi_device_vk.hpp"
 #include "rhi_format_utils.hpp"
 
+#include <algorithm>
 #include <cstring>
 #include <limits>
 #include <optional>
@@ -324,6 +325,26 @@ Result<std::vector<u8>> RhiDeviceVk::readback_texture(TextureHandle handle) {
     std::vector<u8> result(total_bytes);
     std::memcpy(result.data(), res.mapped_ptr, total_bytes);
     return result;
+}
+
+Result<bool> RhiDeviceVk::read_buffer(BufferHandle handle, std::span<u8> out) {
+    auto* b = buffers_.get(handle);
+    if (!b || !b->buffer || !b->desc.cpu_readable) {
+        return make_error(ErrorCode::InvalidArgument, "read_buffer needs a cpu_readable buffer.");
+    }
+    const u64 done = vk_nvrhi_device_->queueGetCompletedInstance(nvrhi::CommandQueue::Graphics);
+    if (b->last_copy_submission == 0 || b->last_copy_submission > done) {
+        return false; // nothing copied yet, or the copy is still in flight: never wait
+    }
+    // The copy's submission completed, so NVRHI's last-use wait inside mapBuffer returns at once.
+    void* mapped = nvrhi_device_->mapBuffer(b->buffer, nvrhi::CpuAccessMode::Read);
+    if (!mapped) {
+        return make_error(ErrorCode::RhiError, "Failed to map readback buffer.");
+    }
+    const usize bytes = static_cast<usize>(std::min<u64>(out.size(), b->desc.size_bytes));
+    std::memcpy(out.data(), mapped, bytes);
+    nvrhi_device_->unmapBuffer(b->buffer);
+    return true;
 }
 
 } // namespace yr::rhi

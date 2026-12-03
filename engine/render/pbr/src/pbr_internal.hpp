@@ -168,8 +168,19 @@ struct alignas(16) TerrainConstantsGpu {
     std::array<f32, 4> material0{0.0f, 0.0f, 0.82f, 0.2f};
     std::array<f32, 4> material1{40.0f, 120.0f, 0.0f, 0.0f};
     std::array<f32, 8> layer_tiling{2.0f, 2.0f, 2.0f, 2.0f, 2.0f, 2.0f, 2.0f, 2.0f};
+    std::array<f32, 4> vt_params{0.0f, 0.0f, 0.0f, 0.0f}; // x: SVT on, y: pages at mip 0, z: mips
 };
-static_assert(sizeof(TerrainConstantsGpu) == 272);
+static_assert(sizeof(TerrainConstantsGpu) == 288);
+
+/// cbuffer VtFeedbackConstants (shaders/pbr/terrain_vt_feedback.slang).
+struct alignas(16) VtFeedbackConstantsGpu {
+    std::array<f32, 16> inv_view_proj{};
+    std::array<f32, 4> origin_inv_extent{0.0f, 0.0f, 1.0f, 1.0f};
+    std::array<f32, 4> vt_params{0.0f, 0.0f, 0.0f, 0.0f}; // x: pages at mip 0, y: mips, z: reversed-Z
+    std::array<u32, 4> dims{};                            // depth size, feedback grid size
+    std::array<u32, 4> sample_offset{};                   // pixel inside each 8 x 8 block
+};
+static_assert(sizeof(VtFeedbackConstantsGpu) == 128);
 
 /// StructuredBuffer<TerrainPatch> element.
 struct alignas(16) TerrainPatchGpu {
@@ -177,6 +188,12 @@ struct alignas(16) TerrainPatchGpu {
     std::array<u32, 4> quads{};
 };
 static_assert(sizeof(TerrainPatchGpu) == 32);
+
+/// True when the terrain samples its macro albedo from the SVT page cache.
+[[nodiscard]] inline bool terrain_vt_enabled(const PbrTerrainData& t) noexcept {
+    return t.vt_indirection.is_valid() && t.vt_physical.is_valid() && t.vt_pages > 0u &&
+           t.vt_pages <= terrain_vt::kMaxPagesPerSide && t.vt_mip_count > 0u && t.vt_mip_count <= terrain_vt::kMaxMips;
+}
 
 /// Terrain clipmap pipelines, shared patch mesh and the active terrain (terrain_pass.cpp).
 struct TerrainPassState {
@@ -194,6 +211,24 @@ struct TerrainPassState {
     rhi::TextureHandle fallback_layers{}; ///< 2-slice RGBA8 array for terrains without layers
     std::optional<PbrTerrainData> data;
     u32 last_patch_count = 0;
+
+    // SVT feedback (terrain_vt.cpp): GPU page ids -> ring of cpu_readable staging slots.
+    static constexpr u32 kVtRing = 3;
+    rhi::ShaderHandle vt_feedback_cs{};
+    rhi::ComputePipelineHandle vt_feedback_pso{};
+    rhi::BufferHandle vt_feedback_buf{};
+    std::array<rhi::BufferHandle, kVtRing> vt_staging{};
+    /// Takes a slot may stay unreadable before it is dropped (its command list was never
+    /// submitted, e.g. discarded after an error); the GPU runs at most ~3 frames behind.
+    static constexpr u32 kVtMaxSlotAge = 16;
+    std::array<u64, kVtRing> vt_slot_seq{}; ///< 0 = free, else order the slot was filled in
+    std::array<u64, kVtRing> vt_slot_recorded_at{}; ///< device last_submission_id() when recorded
+    std::array<u32, kVtRing> vt_slot_age{};         ///< takes since recorded
+    u64 vt_next_seq = 1;
+    u32 vt_feedback_count = 0;              ///< ids per slot (feedback grid size)
+    u32 vt_frame = 0;
+    std::vector<u32> vt_ids;                ///< readback scratch
+    std::vector<u8> vt_seen;                ///< dedupe marks indexed by page id
 };
 
 struct BufferSlice {
@@ -345,6 +380,12 @@ struct PbrPipeline::Impl {
     [[nodiscard]] Result<void> render_terrain_gbuffer(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,
                                                       const PbrCameraData& camera,
                                                       const PbrGbufferTargets& targets);
+    [[nodiscard]] Result<void> init_terrain_vt(rhi::IRhiDevice& device, asset::IShaderCompiler& compiler,
+                                               const std::filesystem::path& shader_dir);
+    void destroy_terrain_vt(rhi::IRhiDevice& device);
+    /// SVT page-id feedback from the depth buffer (after the terrain G-Buffer pass, outside it).
+    [[nodiscard]] Result<void> render_terrain_vt_feedback(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,
+                                                          const PbrCameraData& camera, rhi::TextureHandle depth);
     /// Clipmap terrain as a caster into one CSM cascade slice (own render pass, depth loaded).
     [[nodiscard]] Result<void> render_terrain_shadow(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,
                                                      const PbrCameraData& camera,

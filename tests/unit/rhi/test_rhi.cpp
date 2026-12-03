@@ -5,6 +5,7 @@
 #include "yunreal/rhi/rhi_device.hpp"
 #include "rhi_phase3_spirv.hpp"
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstring>
@@ -13,6 +14,7 @@
 #include <memory>
 #include <span>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -482,6 +484,88 @@ TEST_CASE("RHI texture initialState, odd buffer upload, command validation, and 
             device->upload_texture_slice(*tex_ret, std::span<const yr::u8>(slice0).first(8), 0, 1);
         REQUIRE_FALSE(short_payload.has_value());
         device->destroy_texture(*tex_ret);
+        REQUIRE(device->validation_error_count() == 0);
+    }
+
+    SECTION("copy_buffer into a ring of staging buffers reads back without waiting") {
+        constexpr yr::u64 kBytes = 1024;
+        constexpr yr::u32 kFrames = 7;
+        constexpr yr::u32 kRing = 3;
+        auto src = device->create_buffer({.size_bytes = kBytes * kFrames, .storage_buffer = true,
+                                          .debug_name = "ReadbackSrc"});
+        REQUIRE(src.has_value());
+        std::array<yr::rhi::BufferHandle, kRing> ring{};
+        for (auto& r : ring) {
+            auto b = device->create_buffer({.size_bytes = kBytes + 32, .cpu_readable = true,
+                                            .debug_name = "ReadbackRing"});
+            REQUIRE(b.has_value());
+            r = *b;
+        }
+        auto pattern = [&](yr::u32 frame) {
+            std::vector<yr::u8> v(kBytes);
+            for (std::size_t i = 0; i < v.size(); ++i) {
+                v[i] = static_cast<yr::u8>((i * 13u + frame * 71u + 5u) % 251u);
+            }
+            return v;
+        };
+        std::vector<yr::u8> out(kBytes + 32);
+        // Never copied: not ready (and no wait). Non-readable buffers are rejected.
+        auto fresh = device->read_buffer(ring[0], out);
+        REQUIRE(fresh.has_value());
+        CHECK_FALSE(*fresh);
+        CHECK_FALSE(device->read_buffer(*src, out).has_value());
+
+        auto cmd = device->create_command_list();
+        REQUIRE(cmd.has_value());
+        std::array<yr::u32, kRing> slot_frame{};
+        yr::u32 ready_reads = 0;
+        for (yr::u32 f = 0; f < kFrames; ++f) {
+            // Each frame writes its own source range, so in-flight copies never see newer data.
+            REQUIRE(device->upload_buffer(*src, pattern(f), kBytes * f).has_value());
+            const yr::u32 slot = f % kRing;
+            if (f >= kRing) {
+                // The slot about to be reused holds frame f - kRing once its copy completed.
+                auto ready = device->read_buffer(ring[slot], out);
+                REQUIRE(ready.has_value());
+                if (*ready) {
+                    ++ready_reads;
+                    CHECK(std::equal(out.begin() + 32, out.end(), pattern(slot_frame[slot]).begin()));
+                }
+            }
+            (*cmd)->begin();
+            (*cmd)->copy_buffer(*src, ring[slot], kBytes, kBytes * f, 32);
+            (*cmd)->end();
+            REQUIRE(device->submit_async(**cmd).has_value());
+            slot_frame[slot] = f;
+            device->wait_for_submission(device->last_submission_id() > 1 ? device->last_submission_id() - 1 : 0);
+        }
+        device->wait_for_submission(device->last_submission_id());
+        for (yr::u32 s = 0; s < kRing; ++s) {
+            auto ready = device->read_buffer(ring[s], out);
+            REQUIRE(ready.has_value());
+            REQUIRE(*ready);
+            CHECK(std::equal(out.begin() + 32, out.end(), pattern(slot_frame[s]).begin()));
+        }
+        INFO("ring slots ready before reuse: " << ready_reads);
+        CHECK(ready_reads > 0u); // pacing to one frame in flight leaves 3-frame-old slots done
+
+        // Out-of-range copies fail at submit.
+        (*cmd)->begin();
+        (*cmd)->copy_buffer(*src, ring[0], kBytes * 2);
+        (*cmd)->end();
+        CHECK_FALSE(device->submit(**cmd).has_value());
+        // Overlapping ranges inside one buffer are rejected (vkCmdCopyBuffer forbids them).
+        for (const auto [from, to] : {std::pair<yr::u64, yr::u64>{0, 512}, {512, 0}, {256, 256}}) {
+            (*cmd)->begin();
+            (*cmd)->copy_buffer(*src, *src, kBytes, from, to);
+            (*cmd)->end();
+            const auto overlap = device->submit(**cmd);
+            REQUIRE_FALSE(overlap.has_value());
+            CHECK(overlap.error().code == yr::ErrorCode::InvalidArgument);
+        }
+        device->wait_idle();
+        for (auto r : ring) device->destroy_buffer(r);
+        device->destroy_buffer(*src);
         REQUIRE(device->validation_error_count() == 0);
     }
 

@@ -14,7 +14,7 @@ namespace {
 
 constexpr u32 kVerts = terrain::kPatchVertsPerSide;
 // Must match cbuffer TerrainConstants in shaders/pbr/terrain_common.slang.
-static_assert(sizeof(pbr_detail::TerrainConstantsGpu) == 272);
+static_assert(sizeof(pbr_detail::TerrainConstantsGpu) == 288);
 static_assert(sizeof(pbr_detail::TerrainPatchGpu) == 32);
 
 [[nodiscard]] bool terrain_drawable(const std::optional<PbrTerrainData>& t) noexcept {
@@ -42,6 +42,7 @@ static_assert(sizeof(pbr_detail::TerrainPatchGpu) == 32);
     const bool has_layers =
         t.layer_albedo_height.is_valid() && t.layer_normal.is_valid() && t.layer_orm.is_valid();
     const u32 layer_count = has_layers ? std::min(t.layer_count, PbrTerrainData::kMaxLayers) : 0u;
+    const bool vt = pbr_detail::terrain_vt_enabled(t);
     pbr_detail::TerrainConstantsGpu c{
         .view_proj = view_proj,
         .prev_view_proj = camera.prev_view_proj,
@@ -54,7 +55,8 @@ static_assert(sizeof(pbr_detail::TerrainPatchGpu) == 32);
         .material0 = {static_cast<f32>(layer_count),
                       static_cast<f32>(t.cliff_layer), t.cliff_slope_threshold, std::max(t.blend_depth, 1e-3f)},
         .material1 = {t.detail_fade_start_m, std::max(t.detail_fade_end_m, t.detail_fade_start_m + 1e-3f),
-                      t.macro_albedo.is_valid() ? 1.0f : 0.0f, static_cast<f32>(splat_count)},
+                      (vt || t.macro_albedo.is_valid()) ? 1.0f : 0.0f, static_cast<f32>(splat_count)},
+        .vt_params = {vt ? 1.0f : 0.0f, static_cast<f32>(t.vt_pages), static_cast<f32>(t.vt_mip_count), 0.0f},
     };
     std::copy(t.layer_tiling_m.begin(), t.layer_tiling_m.end(), c.layer_tiling.begin());
     return c;
@@ -116,6 +118,8 @@ Result<void> PbrPipeline::Impl::init_terrain(rhi::IRhiDevice& device, asset::ISh
     }
     bindings.push_back({.set = 0, .binding = 9, .kind = rhi::BindingKind::Sampler});
     bindings.push_back({.set = 0, .binding = 10, .kind = rhi::BindingKind::Sampler});
+    bindings.push_back({.set = 0, .binding = 11, .is_texture = true, .kind = rhi::BindingKind::TextureSrv});
+    bindings.push_back({.set = 0, .binding = 12, .is_texture = true, .kind = rhi::BindingKind::TextureSrv});
 
     const auto make_gbuffer = [&](rhi::ShaderHandle fs, std::vector<rhi::Format> formats, const char* name) {
         return device.create_graphics_pipeline({
@@ -203,7 +207,7 @@ Result<void> PbrPipeline::Impl::init_terrain(rhi::IRhiDevice& device, asset::ISh
     for (u32 s = 0; s < 2; ++s) {
         if (auto r = device.upload_texture_slice(t.fallback_layers, white, 0, s); !r) return r;
     }
-    return {};
+    return init_terrain_vt(device, compiler, shader_dir);
 }
 
 void PbrPipeline::Impl::destroy_terrain(rhi::IRhiDevice& device) {
@@ -220,6 +224,7 @@ void PbrPipeline::Impl::destroy_terrain(rhi::IRhiDevice& device) {
         if (b->is_valid()) device.destroy_buffer(*b);
         *b = {};
     }
+    destroy_terrain_vt(device);
     if (t.fallback_layers.is_valid()) device.destroy_texture(t.fallback_layers);
     t.fallback_layers = {};
     t.data.reset();
@@ -274,12 +279,15 @@ Result<void> PbrPipeline::Impl::render_terrain_gbuffer(rhi::IRhiDevice& device, 
     cmd_list.set_texture(0, 8, t.macro_albedo.is_valid() ? t.macro_albedo : fallback_white_tex);
     cmd_list.set_sampler(0, 9, linear_repeat_sampler);
     cmd_list.set_sampler(0, 10, linear_clamp_sampler);
+    const bool vt = pbr_detail::terrain_vt_enabled(t);
+    cmd_list.set_texture(0, 11, vt ? t.vt_indirection : fallback_black_tex);
+    cmd_list.set_texture(0, 12, vt ? t.vt_physical : terrain.fallback_layers);
     cmd_list.set_vertex_buffer(0, terrain.patch_vb, 0);
     cmd_list.set_index_buffer(terrain.patch_ib, 0, true);
     cmd_list.draw_indexed({.index_count = terrain.patch_index_count, .instance_count = static_cast<u32>(patches.size())});
     cmd_list.end_render_pass();
     terrain.last_patch_count = static_cast<u32>(patches.size());
-    return {};
+    return render_terrain_vt_feedback(device, cmd_list, camera, targets.depth);
 }
 
 Result<void> PbrPipeline::Impl::render_terrain_shadow(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,

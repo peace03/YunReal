@@ -189,6 +189,32 @@ struct CsmCascadeData {
     rhi::TextureHandle shadow_array_tex{};
 };
 
+/// Software sparse virtual texture of the terrain macro albedo (ECR-G02): 128 px pages with a
+/// 4 px border (136 px payload, one Texture2DArray slice each) addressed per mip through an RGBA8
+/// indirection texture. A 1/8-resolution compute pass after the terrain G-Buffer turns depth into
+/// the page ids pixels need (take_terrain_vt_feedback reads them back a few frames later).
+namespace terrain_vt {
+inline constexpr u32 kPageTexels = 128;
+inline constexpr u32 kPageBorder = 4;
+inline constexpr u32 kPagePayload = kPageTexels + 2u * kPageBorder; // 136
+inline constexpr u32 kMaxPagesPerSide = 256;                       // 32768 px virtual
+inline constexpr u32 kMaxMips = 9;                                 // 256 -> 1 pages per side
+inline constexpr u32 kFeedbackDownscale = 8;
+inline constexpr u32 kNoPage = 0xFFFFFFFFu;
+
+[[nodiscard]] constexpr u32 pack_page_id(u32 mip, u32 x, u32 y) noexcept {
+    return (mip << 16u) | (y << 8u) | x;
+}
+[[nodiscard]] constexpr u32 page_mip(u32 id) noexcept { return id >> 16u; }
+[[nodiscard]] constexpr u32 page_y(u32 id) noexcept { return (id >> 8u) & 0xFFu; }
+[[nodiscard]] constexpr u32 page_x(u32 id) noexcept { return id & 0xFFu; }
+/// Indirection texel of a page: physical slice (r low byte, g high byte), resident mip (b), a = 255.
+[[nodiscard]] constexpr std::array<u8, 4> indirection_texel(u32 slice, u32 resident_mip) noexcept {
+    return {static_cast<u8>(slice & 0xFFu), static_cast<u8>((slice >> 8u) & 0xFFu),
+            static_cast<u8>(resident_mip), 255u};
+}
+} // namespace terrain_vt
+
 /// GPU data of one heightfield terrain (ECR-G01), drawn as a geometry clipmap inside the
 /// G-Buffer pass (pass "terrain_gbuffer", after the meshes, depth/colors loaded) and every CSM
 /// cascade (passes "terrain_shadow_<c>"). Built by the runtime from an ecs::Terrain.
@@ -201,6 +227,13 @@ struct PbrTerrainData {
     rhi::TextureHandle layer_normal{};       ///< Texture2DArray RGBA8_UNORM tangent-space normals
     rhi::TextureHandle layer_orm{};          ///< Texture2DArray RGBA8_UNORM occlusion/roughness/metallic
     rhi::TextureHandle macro_albedo{};       ///< Optional far-distance color over the whole terrain
+    /// Optional SVT macro albedo (used instead of macro_albedo when both handles are valid):
+    /// RGBA8_UNORM indirection of vt_pages^2 texels with vt_mip_count mips (terrain_vt texels) and
+    /// the 136 x 136 page cache Texture2DArray (array_size >= 2). UV = local XZ / extent.
+    rhi::TextureHandle vt_indirection{};
+    rhi::TextureHandle vt_physical{};
+    u32 vt_pages = 0;     ///< pages per side at mip 0 (power of two <= 256)
+    u32 vt_mip_count = 0; ///< log2(vt_pages) + 1
     std::array<f32, 3> origin{0.0f, 0.0f, 0.0f}; ///< world position of sample (0, 0)
     u32 width = 0;
     u32 depth = 0;
@@ -295,6 +328,9 @@ public:
     void set_terrain(std::optional<PbrTerrainData> terrain);
     /// Clipmap patches drawn by the last terrain G-Buffer pass (after frustum culling).
     [[nodiscard]] u32 last_terrain_patch_count() const noexcept;
+    /// Deduplicated SVT page ids (terrain_vt::pack_page_id) of every feedback readback that has
+    /// completed since the last call. Never waits: empty while the GPU still owns the slots.
+    [[nodiscard]] std::vector<u32> take_terrain_vt_feedback(rhi::IRhiDevice& device);
     [[nodiscard]] Result<void> register_with_rdg(RenderGraph& graph,
                                                  const PbrCameraData& camera,
                                                  const PbrLightData& lights,

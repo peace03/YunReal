@@ -26,6 +26,40 @@ SamplerState g_layer_sampler; // linear repeat, anisotropic
 [[vk::binding(10, 0)]]
 SamplerState g_clamp_sampler;
 
+// SVT (ECR-G02): per page and mip the physical slice (r + 256 g) and resident mip (b); missing
+// pages point at their nearest resident ancestor (the root page is always resident).
+[[vk::binding(11, 0)]]
+Texture2D<float4> g_vt_indirection;
+
+[[vk::binding(12, 0)]]
+Texture2DArray<float4> g_vt_physical; // 136 px pages: 128 px payload + 4 px border per side
+
+static const float kVtPageTexels = 128.0f;
+static const float kVtBorder = 4.0f;
+static const float kVtPayload = 136.0f;
+
+// Virtual mip a pixel needs (terrain_vt_feedback.slang requests pages with the same rule).
+uint vt_mip(float2 duv_dx, float2 duv_dy) {
+    float texels = vt_params.y * kVtPageTexels;
+    float2 dx = duv_dx * texels;
+    float2 dy = duv_dy * texels;
+    float rho2 = max(dot(dx, dx), dot(dy, dy));
+    return uint(clamp(floor(0.5f * log2(max(rho2, 1e-12f))), 0.0f, vt_params.z - 1.0f));
+}
+
+float3 sample_virtual_albedo(float2 uv, uint mip) {
+    uv = clamp(uv, float2(0.0f, 0.0f), float2(0.999999f, 0.999999f));
+    uint pages0 = uint(vt_params.y);
+    int2 page = int2(uv * float(pages0 >> mip));
+    float4 e = g_vt_indirection.Load(int3(page, int(mip)));
+    uint slice = uint(e.r * 255.0f + 0.5f) + 256u * uint(e.g * 255.0f + 0.5f);
+    uint resident = uint(e.b * 255.0f + 0.5f);
+    // Position inside the resident (possibly coarser) page; the border keeps bilinear in-page.
+    float2 in_page = frac(uv * float(pages0 >> resident));
+    float2 puv = (kVtBorder + in_page * kVtPageTexels) / kVtPayload;
+    return g_vt_physical.SampleLevel(g_clamp_sampler, float3(puv, float(slice)), 0.0f).rgb;
+}
+
 struct TerrainSurface {
     float3 albedo;
     float3 normal;
@@ -59,7 +93,12 @@ TerrainSurface terrain_surface(float3 world_pos, float2 local_xz, float3 N) {
     float2 splat_uv = local_xz / max(extent_samples.xy, float2(1e-3f, 1e-3f));
     float4 s0 = g_splat0.Sample(g_clamp_sampler, splat_uv);
     float4 s1 = g_splat1.Sample(g_clamp_sampler, splat_uv);
-    float3 macro = g_macro_albedo.Sample(g_clamp_sampler, splat_uv).rgb;
+    float3 macro;
+    if (vt_params.x > 0.5f) {
+        macro = sample_virtual_albedo(splat_uv, vt_mip(ddx(splat_uv), ddy(splat_uv)));
+    } else {
+        macro = g_macro_albedo.Sample(g_clamp_sampler, splat_uv).rgb;
+    }
 
     uint layer_count = min(uint(material0.x), 8u);
     bool has_macro = material1.z > 0.5f;

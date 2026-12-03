@@ -54,6 +54,8 @@ public:
     void dispatch(u32 groups_x, u32 groups_y, u32 groups_z,
                   std::string_view debug_name = {}) override;
     void copy_texture(TextureHandle dst, TextureHandle src) override;
+    void copy_buffer(BufferHandle src, BufferHandle dst, u64 size_bytes, u64 src_offset_bytes = 0,
+                     u64 dst_offset_bytes = 0) override;
 
     void dispatch_indirect(BufferHandle indirect_buffer, u64 offset_bytes = 0) override;
     void draw_indexed_indirect(BufferHandle indirect_buffer, u64 offset_bytes,
@@ -109,6 +111,10 @@ public:
     /// submission completes (the command list may be reused or destroyed before that).
     [[nodiscard]] std::vector<PendingTiming> take_pending_timings() noexcept {
         return std::move(pending_timings_);
+    }
+    /// copy_buffer destinations of this recording (the device stamps their submission id).
+    [[nodiscard]] std::vector<BufferHandle> take_copied_buffers() noexcept {
+        return std::move(copied_buffers_);
     }
 
 private:
@@ -168,6 +174,7 @@ private:
     nvrhi::TimerQueryHandle current_timer_query_;
 
     std::vector<PendingTiming> pending_timings_;
+    std::vector<BufferHandle> copied_buffers_;
     std::vector<GpuPassTiming> pass_timings_;
     std::vector<std::function<void(nvrhi::ICommandList&)>> recorded_ops_;
 };

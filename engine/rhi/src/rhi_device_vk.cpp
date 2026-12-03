@@ -309,6 +309,7 @@ Result<void> RhiDeviceVk::initialize() {
     vk_physical_device_ = phys_device.physical_device;
     min_ubo_offset_alignment_ = std::max<u64>(
         1, phys_device.properties.limits.minUniformBufferOffsetAlignment);
+    max_texture_array_layers_ = std::max<u32>(1, phys_device.properties.limits.maxImageArrayLayers);
 
     for (u32 i = 0; i < phys_device.memory_properties.memoryHeapCount; ++i) {
         if (phys_device.memory_properties.memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) {
@@ -923,6 +924,11 @@ Result<void> RhiDeviceVk::submit_command_list(RhiCommandListVk& vk_cmd, bool int
         return make_error(ErrorCode::RhiError, "NVRHI executeCommandLists failed.");
     }
     last_graphics_submission_id_ = submission_id;
+    for (const BufferHandle h : vk_cmd.take_copied_buffers()) {
+        if (auto* b = buffers_.get(h)) {
+            b->last_copy_submission = submission_id;
+        }
+    }
 
     // No CPU wait here (submit() adds it; submit_async() does not). Resource lifetimes of
     // in-flight work are held by NVRHI's command buffers. Timer queries are resolved once the

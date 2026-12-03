@@ -64,7 +64,8 @@ constexpr std::array<u8, 4> kDefaultOrm{255, 230, 0, 255};     // no occlusion, 
 [[nodiscard]] std::string asset_signature(u64 entity, const std::filesystem::path& scene_dir, const ecs::Terrain& t) {
     std::string s = std::to_string(entity) + '|' + detail::path_to_utf8(scene_dir) + '|' + t.heightmap + '|' +
                     std::to_string(t.heightmap_width) + 'x' + std::to_string(t.heightmap_height) + '|' +
-                    std::to_string(t.height_scale) + '|' + std::to_string(t.height_offset) + '|' + t.macro_albedo;
+                    std::to_string(t.height_scale) + '|' + std::to_string(t.height_offset) + '|' + t.macro_albedo +
+                    '|' + t.virtual_texture_pack;
     for (const auto& m : t.splatmaps) s += '|' + m;
     for (const auto& l : t.layers) s += '|' + l.albedo + ',' + l.normal + ',' + l.orm + ',' + l.height;
     return s;
@@ -223,13 +224,25 @@ Result<render::PbrTerrainData> build_terrain(TerrainBuilder& b, const std::files
     return d;
 }
 
+/// SVT streamer of Terrain.virtual_texture_pack; nullptr (macro_albedo fallback) when it fails.
+std::unique_ptr<vt::VtStreamer> open_terrain_vt(rhi::IRhiDevice& device, const std::filesystem::path& scene_dir,
+                                                std::string_view key) {
+    auto source = vt::VtPageSource::open_file(detail::resolve_terrain_asset(scene_dir, key));
+    auto streamer = std::make_unique<vt::VtStreamer>();
+    Result<void> started = source ? streamer->init(device, *source) : Result<void>(std::unexpected(source.error()));
+    if (started) return streamer;
+    log_warn("Terrain virtual texture disabled (" + describe(started.error()) + ")");
+    return nullptr;
+}
+
 } // namespace
 
 void EngineRuntime::Impl::destroy_terrain_gpu() {
     pbr_pipeline.set_terrain(std::nullopt);
-    if (device && !terrain_gpu.owned.empty()) {
+    if (device && (!terrain_gpu.owned.empty() || terrain_gpu.vt)) {
         device->wait_idle(); // textures may still be referenced by frames in flight
         for (const auto t : terrain_gpu.owned) device->destroy_texture(t);
+        if (terrain_gpu.vt) terrain_gpu.vt->destroy(*device);
     }
     terrain_gpu = {};
 }
@@ -258,6 +271,9 @@ void EngineRuntime::Impl::update_terrain_render() {
         auto built = build_terrain(builder, active_scene_dir, *terrain);
         if (built) {
             terrain_gpu.data = *built;
+            if (!terrain->virtual_texture_pack.empty()) {
+                terrain_gpu.vt = open_terrain_vt(*device, active_scene_dir, terrain->virtual_texture_pack);
+            }
         } else {
             log_warn("Terrain not rendered (" + describe(built.error()) + ")"); // once per signature
             // Free textures created before the failing step; keep the signature so it is not retried.
@@ -292,6 +308,11 @@ void EngineRuntime::Impl::update_terrain_render() {
     d.clipmap_cell_m = terrain->clipmap_cell_m;
     d.clipmap_levels = std::clamp(terrain->clipmap_levels, 1u, render::terrain::kMaxLevels);
     d.cast_shadows = terrain->cast_shadows;
+    if (terrain_gpu.vt) {
+        // Feedback from frames that already finished on the GPU; never waits.
+        terrain_gpu.vt->update(*device, pbr_pipeline.take_terrain_vt_feedback(*device));
+        terrain_gpu.vt->apply(d);
+    }
     pbr_pipeline.set_terrain(d);
 }
 

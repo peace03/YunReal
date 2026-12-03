@@ -56,6 +56,11 @@ public:
                                     std::span<const TlasInstanceDesc> /*instances*/) {}
     virtual void set_accel_struct(u32 /*set*/, u32 /*binding*/, AccelStructHandle /*handle*/) {}
 
+    /// Copies `size_bytes` from `src` to `dst` outside any render pass. A cpu_readable `dst` becomes
+    /// readable with IRhiDevice::read_buffer once this list's submission has completed.
+    virtual void copy_buffer(BufferHandle /*src*/, BufferHandle /*dst*/, u64 /*size_bytes*/,
+                             u64 /*src_offset_bytes*/ = 0, u64 /*dst_offset_bytes*/ = 0) {}
+
     virtual void end() = 0;
 };
 

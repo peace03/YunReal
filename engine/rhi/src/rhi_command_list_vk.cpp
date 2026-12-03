@@ -38,6 +38,7 @@ void RhiCommandListVk::begin() {
     vertex_buffer_active_.fill(false);
     index_buffer_ = nvrhi::IndexBufferBinding{};
     pending_timings_.clear();
+    copied_buffers_.clear();
     pass_timings_.clear();
     recorded_ops_.clear();
 
@@ -780,6 +781,45 @@ void RhiCommandListVk::copy_texture(TextureHandle dst, TextureHandle src) {
     nvrhi::TextureHandle src_tex = s->texture;
     recorded_ops_.push_back([dst_tex, src_tex](nvrhi::ICommandList& cmd) {
         cmd.copyTexture(dst_tex, nvrhi::TextureSlice(), src_tex, nvrhi::TextureSlice());
+    });
+}
+
+void RhiCommandListVk::copy_buffer(BufferHandle src, BufferHandle dst, u64 size_bytes,
+                                   u64 src_offset_bytes, u64 dst_offset_bytes) {
+    if (recorded_error_.has_value()) {
+        return;
+    }
+    if (!is_open_ || is_closed_ || in_render_pass_) {
+        set_error(ErrorCode::InvalidArgument,
+                  "copy_buffer requires an open command list outside any active render pass.");
+        return;
+    }
+    const auto* d = device_.get_buffer(dst);
+    const auto* s = device_.get_buffer(src);
+    if (!d || !d->buffer || !s || !s->buffer) {
+        set_error(ErrorCode::InvalidArgument, "Invalid source or destination buffer for copy.");
+        return;
+    }
+    const auto fits = [size_bytes](u64 offset, u64 buffer_size) {
+        return offset <= buffer_size && size_bytes <= buffer_size - offset;
+    };
+    if (size_bytes == 0 || !fits(src_offset_bytes, s->desc.size_bytes) ||
+        !fits(dst_offset_bytes, d->desc.size_bytes)) {
+        set_error(ErrorCode::InvalidArgument, "copy_buffer range exceeds buffer bounds.");
+        return;
+    }
+    if (src == dst && src_offset_bytes < dst_offset_bytes + size_bytes &&
+        dst_offset_bytes < src_offset_bytes + size_bytes) {
+        set_error(ErrorCode::InvalidArgument, "copy_buffer source and destination ranges overlap.");
+        return;
+    }
+    retained_resources_.push_back(d->buffer);
+    retained_resources_.push_back(s->buffer);
+    copied_buffers_.push_back(dst);
+    nvrhi::BufferHandle dst_buf = d->buffer;
+    nvrhi::BufferHandle src_buf = s->buffer;
+    recorded_ops_.push_back([=](nvrhi::ICommandList& cmd) {
+        cmd.copyBuffer(dst_buf, dst_offset_bytes, src_buf, src_offset_bytes, size_bytes);
     });
 }
 
