@@ -403,6 +403,7 @@ Result<ecs::SceneDocument> EngineRuntime::Impl::activate_scene(
     decal_texture_paths.clear();
     has_prev_view_proj = false;
     warned_dynamic_sky_hdri = false;
+    warned_extra_terrains.clear(); // a new scene warns about its own ignored Terrains
     total_sim_steps = 0;
     sim_time_seconds = 0.0f;
     adapt_time_seconds = 0.0f;

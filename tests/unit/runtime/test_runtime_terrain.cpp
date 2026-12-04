@@ -408,4 +408,23 @@ TEST_CASE("Runtime: a second Terrain is ignored with one warning naming it", "[r
     CHECK(std::ranges::none_of(log.lines, [](const std::string& l) {
         return l.find("'Ground'") != std::string::npos; // the rendered one is not reported
     }));
+
+    const auto warnings = [&] {
+        return std::ranges::count_if(log.lines, [](const std::string& l) {
+            return l.find("Ground2") != std::string::npos && l.find("ignored") != std::string::npos;
+        });
+    };
+    // Reloading the scene recreates Ground2: it warns again (once), the list does not carry over.
+    REQUIRE(rt.load_scene_file(scene).has_value());
+    for (int i = 0; i < 3; ++i) REQUIRE(rt.profile_frame(1).has_value());
+    CHECK(warnings() == 2);
+    // Dropping its Terrain forgets it; adding one back is a new ignored Terrain.
+    flecs::entity g2 = rt.world().raw().lookup("Ground2");
+    REQUIRE(g2.is_valid());
+    const yr::ecs::Terrain kept = g2.get<yr::ecs::Terrain>();
+    g2.remove<yr::ecs::Terrain>();
+    REQUIRE(rt.profile_frame(1).has_value());
+    g2.set<yr::ecs::Terrain>(kept);
+    for (int i = 0; i < 2; ++i) REQUIRE(rt.profile_frame(1).has_value());
+    CHECK(warnings() == 3);
 }
