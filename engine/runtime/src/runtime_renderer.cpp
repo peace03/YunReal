@@ -698,6 +698,7 @@ Result<ai_bridge::FrameReport> EngineRuntime::Impl::profile_frame_internal(u32 f
                : 0.0;
     report.validation_errors = latest.validation_errors;
     report.passes = last_pass_reports;
+    report.foliage = latest.foliage;
     return report;
 }
 

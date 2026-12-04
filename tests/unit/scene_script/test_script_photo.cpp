@@ -1,5 +1,6 @@
 // ECR-U06/U03 script API: ctx.setTimeScale / timeScale / unscaledDt, get/setPostProcess with
-// validation, setCameraOffset as a transient component and captureScreenshot request rules.
+// validation, setCameraOffset as a transient component and captureScreenshot request rules,
+// plus the ECR-G03 ctx.getFoliageStats() host-pushed counters.
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -242,4 +243,36 @@ TEST_CASE("Script: captureScreenshot validates options and keeps one request pen
         CHECK(req->hide_ui); // default hides the HUD
         engine->set_host_services(nullptr, nullptr);
     }
+}
+
+TEST_CASE("Script: ctx.getFoliageStats returns the host-pushed counters", "[script][foliage][ecr-g03]") {
+    TempDir tmp("foliage");
+    auto engine = make_engine();
+    write_file(tmp.dir / "stats.ts", R"(
+import type { ScriptContext } from "./yunreal";
+export function onUpdate(ctx: ScriptContext, dt: number): void {
+    const s = ctx.getFoliageStats();
+    const tr = ctx.getTransform();
+    tr.position = [s.valid ? 1 : 0, s.totalInstances + s.culledInstances + s.impostorInstances,
+                   s.drawCalls * 100 + s.shadowDrawCalls];
+    ctx.setTransform(tr);
+}
+)");
+    ecs::World world;
+    flecs::entity e = world.create_entity("e");
+    e.set<ecs::Transform>({});
+    REQUIRE(engine->attach_entity_script(world, e, tmp.dir / "stats.ts").has_value());
+
+    // Before the host pushes anything: an all-zero, invalid object.
+    REQUIRE(engine->step_update(world, 0.016f).has_value());
+    CHECK(e.get<ecs::Transform>().position[0] == 0.0f);
+    CHECK(e.get<ecs::Transform>().position[1] == 0.0f);
+
+    engine->set_foliage_stats({.total_instances = 1000, .visible_instances = 700, .culled_instances = 300,
+                               .lod_instances = {500, 150, 60}, .draw_calls = 6, .shadow_draw_calls = 12,
+                               .valid = true});
+    REQUIRE(engine->step_update(world, 0.016f).has_value());
+    CHECK(e.get<ecs::Transform>().position[0] == 1.0f);
+    CHECK(e.get<ecs::Transform>().position[1] == Catch::Approx(1360.0f));
+    CHECK(e.get<ecs::Transform>().position[2] == Catch::Approx(612.0f));
 }

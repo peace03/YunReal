@@ -126,6 +126,8 @@ struct FoliageStats {
     u32 phase1_rejected = 0;            ///< failed the previous-frame Hi-Z test
     u32 phase2_recovered = 0;           ///< ... but passed the current-frame Hi-Z test
     u32 shadow_casters = 0;             ///< summed over cascades
+    u32 camera_draw_calls = 0;          ///< indirect G-Buffer draws of the last recorded frame (both phases)
+    u32 shadow_draw_calls = 0;          ///< indirect shadow draws of the last recorded frame (all cascades)
     bool valid = false;
 };
 

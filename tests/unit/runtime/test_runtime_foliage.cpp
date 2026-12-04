@@ -180,10 +180,25 @@ TEST_CASE("Runtime: a Terrain FoliageField renders GPU-driven foliage with wind"
     }
     CHECK(report->validation_errors == 0u);
 
+    // ECR-G03 counters reach frame_report once a readback completed (non-blocking, a few frames).
+    auto counted = report;
+    for (int i = 0; i < 8 && !counted->foliage.valid; ++i) {
+        counted = rt.profile_frame(1);
+        REQUIRE(counted.has_value());
+    }
+    const auto& f = counted->foliage;
+    REQUIRE(f.valid);
+    CHECK(f.total_instances > 0u);
+    CHECK(f.visible_instances > 0u);
+    CHECK(f.culled_instances == f.total_instances - f.visible_instances);
+    CHECK(f.draw_calls > 0u);
+    CHECK(f.shadow_draw_calls > 0u);
+
     // Hiding the field removes every foliage pass.
     rt.world().raw().lookup("Ground").get_mut<yr::ecs::FoliageField>().visible = false;
     const auto hidden = rt.profile_frame(1);
     REQUIRE(hidden.has_value());
     CHECK_FALSE(has_pass(hidden->passes, "foliage_"));
+    CHECK_FALSE(hidden->foliage.valid);
     CHECK(hidden->validation_errors == 0u);
 }

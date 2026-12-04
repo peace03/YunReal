@@ -121,6 +121,8 @@ struct JsBridgeState {
     f32 time_scale = 1.0f;
     f32 unscaled_dt = 0.0f;
     std::optional<ScriptScreenshotRequest> screenshot_request;
+    /// ECR-G03 ctx.getFoliageStats() (host-pushed after each rendered frame).
+    ScriptFoliageStats foliage_stats;
     /// ECR-U01 ctx.ui commands (bounded; see quickjs_bindings_ui.cpp).
     std::vector<ScriptUiCommand> ui_commands;
 };

@@ -171,6 +171,9 @@ struct FoliagePassState {
     u64 stats_next_seq = 1;
     FoliageStats last_stats{};
     u32 frame = 0;
+    // Indirect draws (camera, shadow) being recorded and those of the last finished render_gbuffer.
+    std::array<u32, 2> frame_draws{};
+    std::array<u32, 2> last_frame_draws{};
 
     [[nodiscard]] Result<void> ensure_initialized(rhi::IRhiDevice& device, bool reversed_z_depth);
     [[nodiscard]] Result<void> init_pipelines(rhi::IRhiDevice& device, bool reversed_z_depth);

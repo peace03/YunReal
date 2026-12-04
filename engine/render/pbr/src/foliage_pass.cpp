@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstddef>
 #include <string>
+#include <utility>
 
 namespace yr::render {
 
@@ -247,7 +248,7 @@ namespace {
 /// Records the draws of `group` (phase or cascade) from `draws` with the bound frame constants.
 static Result<void> record_draws(FoliageContext& ctx, rhi::IRhiCommandList& cmd, FoliagePassState& st,
                                  const std::vector<FoliageDrawRef>& draws, u32 group, const BufferSlice& frame,
-                                 rhi::PipelineHandle mesh_pso, rhi::PipelineHandle impostor_pso) {
+                                 rhi::PipelineHandle mesh_pso, rhi::PipelineHandle impostor_pso, u32& issued) {
     rhi::PipelineHandle bound{};
     for (const FoliageDrawRef& d : draws) {
         if (d.group != group) continue;
@@ -280,6 +281,7 @@ static Result<void> record_draws(FoliageContext& ctx, rhi::IRhiCommandList& cmd,
         }
         cmd.set_sampler(0, 7, ctx.sampler);
         cmd.draw_indexed_indirect(st.args, static_cast<u64>(d.arg) * 5u * sizeof(u32), 1u);
+        ++issued;
     }
     return {};
 }
@@ -311,10 +313,12 @@ Result<void> FoliagePassState::render_gbuffer(FoliageContext& ctx, rhi::IRhiComm
                                .debug_name = phase == 0u ? "foliage_gbuffer" : "foliage_gbuffer_late"});
         auto r = record_draws(ctx, cmd, *this, camera_draws, phase, *frame_cb,
                               emissive ? gbuffer_pso : gbuffer_legacy_pso,
-                              emissive ? impostor_pso : impostor_legacy_pso);
+                              emissive ? impostor_pso : impostor_legacy_pso, frame_draws[0]);
         cmd.end_render_pass();
         if (!r) return r;
     }
+    // Shadow cascades record before the G-Buffer, so this closes one frame's draw counts.
+    last_frame_draws = std::exchange(frame_draws, {});
     record_stats_copy(ctx.device, cmd);
     return {};
 }
@@ -328,7 +332,7 @@ Result<void> FoliagePassState::render_shadow(FoliageContext& ctx, rhi::IRhiComma
     if (!frame_cb) return std::unexpected(frame_cb.error());
     cmd.begin_render_pass({.depth_target = shadow_array, .clear_depth = false,
                            .debug_name = "foliage_shadow_" + std::to_string(cascade), .depth_array_slice = cascade});
-    auto r = record_draws(ctx, cmd, *this, shadow_draws, cascade, *frame_cb, shadow_pso, {});
+    auto r = record_draws(ctx, cmd, *this, shadow_draws, cascade, *frame_cb, shadow_pso, {}, frame_draws[1]);
     cmd.end_render_pass();
     return r;
 }
@@ -361,6 +365,8 @@ FoliageStats FoliagePassState::read_stats(rhi::IRhiDevice& device) {
         for (u32 i = kFoliageCounterShadow; i < kFoliageCounterCount; ++i) s.shadow_casters += raw[i];
         last_stats = s;
     }
+    last_stats.camera_draw_calls = last_frame_draws[0];
+    last_stats.shadow_draw_calls = last_frame_draws[1];
     return last_stats;
 }
 

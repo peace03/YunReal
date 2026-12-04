@@ -99,6 +99,7 @@ struct FoliageGpuState {
     std::vector<rhi::BufferHandle> buffers;
     std::vector<rhi::TextureHandle> textures;
     bool has_prev = false;
+    bool rendered = false; ///< handed to the PBR pipeline by the last update_foliage_render
 };
 
 /// Gust-field scroll of the foliage wind. Lives outside FoliageGpuState so a rebuild (scatter or
@@ -224,6 +225,8 @@ struct EngineRuntime::Impl {
     void destroy_terrain_gpu();
     /// Passes the FoliageField of the rendered Terrain entity (after update_terrain_render).
     void update_foliage_render();
+    /// FoliageStats of the last completed GPU frame (valid = false without rendered foliage).
+    [[nodiscard]] ai_bridge::FoliageFrameReport foliage_frame_report();
     void destroy_foliage_gpu();
     [[nodiscard]] Result<void> build_foliage(const ecs::Transform& tr, const ecs::Terrain& terrain,
                                              const ecs::FoliageField& field);

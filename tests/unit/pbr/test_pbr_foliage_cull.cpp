@@ -38,6 +38,15 @@ TEST_CASE("Foliage draw calls stay constant from 1k to 200k visible instances", 
     CHECK(big.total_instances == 202500u);
     CHECK(small_calls > 0u);
     CHECK(small_calls == big_calls);
+    // The CPU-side draw count exposed to scripts / frame_report matches the RHI count of the
+    // G-Buffer passes (both phases); cull / Hi-Z dispatches are not draws of the foliage.
+    u64 gbuffer_calls = 0;
+    for (const auto& t : rig.device->last_pass_timings()) {
+        if (t.pass_name.starts_with("foliage_gbuffer")) gbuffer_calls += t.draw_calls;
+    }
+    CHECK(big.camera_draw_calls > 0u);
+    CHECK(big.camera_draw_calls == gbuffer_calls);
+    CHECK(big.shadow_draw_calls == 0u);
     CHECK(rig.device->validation_error_count() == 0u);
 }
 
@@ -136,6 +145,7 @@ TEST_CASE("Foliage behind the camera still casts a ground shadow", "[pbr][foliag
                     << darker);
     CHECK(s.visible_instances == 0u);
     CHECK(s.shadow_casters > 0u);
+    CHECK(s.shadow_draw_calls > 0u);
     CHECK(darker > 200u);
     bool timed = false;
     for (const auto& t : rig.device->last_pass_timings()) timed = timed || t.pass_name.starts_with("foliage_shadow_");

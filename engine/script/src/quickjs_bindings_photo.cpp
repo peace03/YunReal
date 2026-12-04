@@ -1,5 +1,6 @@
 // ECR-U06/U03 ScriptContext members for photo mode and camera feel: time scale, post-process
 // access to the first PostProcessVolume, render-only camera offsets and screenshot requests.
+// Also ECR-G03 ctx.getFoliageStats() (render counters pushed by the host).
 #include "script_internal.hpp"
 #include "yunreal/ecs/components.hpp"
 
@@ -9,6 +10,7 @@
 #include <cmath>
 #include <cstring>
 #include <string>
+#include <utility>
 
 namespace yr::script::detail {
 
@@ -189,6 +191,23 @@ JSValue js_yr_capture_screenshot(JSContext* ctx, JSValueConst, int argc, JSValue
     return JS_TRUE;
 }
 
+JSValue js_yr_get_foliage_stats(JSContext* ctx, JSValueConst, int, JSValueConst*) {
+    const auto* bridge = get_bridge(ctx);
+    const ScriptFoliageStats s = bridge != nullptr ? bridge->foliage_stats : ScriptFoliageStats{};
+    JSValue o = JS_NewObject(ctx);
+    JS_SetPropertyStr(ctx, o, "valid", JS_NewBool(ctx, s.valid));
+    const std::pair<const char*, u32> fields[] = {
+        {"totalInstances", s.total_instances},   {"visibleInstances", s.visible_instances},
+        {"culledInstances", s.culled_instances}, {"lod0Instances", s.lod_instances[0]},
+        {"lod1Instances", s.lod_instances[1]},   {"impostorInstances", s.lod_instances[2]},
+        {"phase1Rejected", s.phase1_rejected},   {"phase2Recovered", s.phase2_recovered},
+        {"shadowCasters", s.shadow_casters},     {"drawCalls", s.draw_calls},
+        {"shadowDrawCalls", s.shadow_draw_calls},
+    };
+    for (const auto& [name, v] : fields) JS_SetPropertyStr(ctx, o, name, JS_NewUint32(ctx, v));
+    return o;
+}
+
 constexpr const char* kPhotoJs = R"js(
 (function(base) {
     globalThis.__yr_create_context = function(entityId, props) {
@@ -200,6 +219,7 @@ constexpr const char* kPhotoJs = R"js(
         c.setPostProcess = function(v) { return __yr_set_post_process(v); };
         c.setCameraOffset = function(o) { __yr_set_camera_offset(entityId, o); };
         c.captureScreenshot = function(o) { return __yr_capture_screenshot(o); };
+        c.getFoliageStats = function() { return __yr_get_foliage_stats(); };
         return c;
     };
 })(globalThis.__yr_create_context);
@@ -221,6 +241,7 @@ Result<void> install_photo_bindings(JSContext* ctx) {
         {"__yr_set_post_process", js_yr_set_post_process, 1},
         {"__yr_set_camera_offset", js_yr_set_camera_offset, 2},
         {"__yr_capture_screenshot", js_yr_capture_screenshot, 1},
+        {"__yr_get_foliage_stats", js_yr_get_foliage_stats, 0},
     };
     ScopedJsValue global(ctx, JS_GetGlobalObject(ctx));
     for (const Fn& f : kFns) {
