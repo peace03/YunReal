@@ -1,0 +1,214 @@
+#include "yunreal/render/gpu_particles.hpp"
+#include "yunreal/render/vfx_review_renderer.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/type_ptr.hpp>
+
+#include <algorithm>
+#include <cstring>
+#include <span>
+#include <vector>
+
+using namespace yr;
+using namespace yr::render;
+
+namespace {
+
+constexpr u32 kW = 96;
+constexpr u32 kH = 64;
+
+PbrCameraData camera_at(Vec3 pos, Vec3 target) {
+    const Mat4 view = glm::lookAtRH(pos, target, Vec3(0, 1, 0));
+    const Mat4 proj = glm::perspectiveRH_ZO(glm::radians(60.0f), static_cast<f32>(kW) / kH, 0.05f, 100.0f);
+    const Mat4 vp = proj * view;
+    const Mat4 inv = glm::inverse(vp);
+    PbrCameraData cam;
+    std::memcpy(cam.view.data(), glm::value_ptr(view), 64);
+    std::memcpy(cam.proj.data(), glm::value_ptr(proj), 64);
+    std::memcpy(cam.view_proj.data(), glm::value_ptr(vp), 64);
+    std::memcpy(cam.inv_view_proj.data(), glm::value_ptr(inv), 64);
+    cam.position = {pos.x, pos.y, pos.z};
+    cam.width = kW;
+    cam.height = kH;
+    return cam;
+}
+
+PbrCameraData front_camera() { return camera_at(Vec3(0.0f, 1.5f, 6.0f), Vec3(0.0f, 1.2f, 0.0f)); }
+
+VfxRecipe swirl_recipe(u64 seed) {
+    VfxRecipe r{.name = "swirl", .seed = seed};
+    VfxLayerDesc sprites{.name = "sprites", .count = 400, .lifetime_sec = 1.5f};
+    sprites.emitter = {.shape = "ring", .radius = 0.8f, .spread = 0.3f, .speed = {0.2f, 0.6f}};
+    sprites.forces.drag = 4.0f;
+    sprites.forces.vortex = {.tangential = 3.0f, .radial = 0.3f, .lift = 1.2f};
+    sprites.size = {0.15f, 0.3f};
+    sprites.color_start = {1.0f, 0.6f, 0.2f, 0.8f};
+    sprites.intensity = 2.0f;
+    VfxLayerDesc ribbons{.name = "ribbons", .renderer = "ribbon", .count = 12, .lifetime_sec = 1.5f,
+                         .blend = "additive", .ribbon_points = 12};
+    ribbons.emitter = sprites.emitter;
+    ribbons.forces = sprites.forces;
+    ribbons.size = {0.08f, 0.04f};
+    ribbons.color_start = {0.3f, 0.8f, 1.0f, 1.0f};
+    ribbons.intensity = 3.0f;
+    r.layers = {sprites, ribbons};
+    return r;
+}
+
+std::vector<u8> render_after(rhi::IRhiDevice& device, const VfxRecipe& recipe, u32 steps,
+                             VfxBackground bg = VfxBackground::Dark) {
+    VfxReviewRenderer r;
+    REQUIRE(r.initialize(device, recipe, {.width = kW, .height = kH}).has_value());
+    REQUIRE(r.advance(steps, 1.0f / 25.0f).has_value());
+    auto img = r.render(front_camera(), bg);
+    REQUIRE(img.has_value());
+    return std::move(img->pixels);
+}
+
+usize differing_pixels(const std::vector<u8>& a, const std::vector<u8>& b) {
+    usize n = 0;
+    for (usize i = 0; i + 3 < a.size(); i += 4) n += std::memcmp(&a[i], &b[i], 3) != 0 ? 1 : 0;
+    return n;
+}
+
+} // namespace
+
+TEST_CASE("VfxReviewRenderer renders sprites and ribbons deterministically", "[vfx][review][vulkan]") {
+    auto dev = rhi::create_rhi_device({.backend = rhi::BackendKind::Vulkan, .headless = true,
+                                       .enable_validation = true, .enable_gpu_timestamps = false});
+    REQUIRE(dev.has_value());
+    auto& device = **dev;
+
+    const auto background = render_after(device, swirl_recipe(42), 0);
+    const auto a = render_after(device, swirl_recipe(42), 30);
+    const auto b = render_after(device, swirl_recipe(42), 30);
+    const auto c = render_after(device, swirl_recipe(7), 30);
+    REQUIRE(a.size() == usize{kW} * kH * 4);
+    CHECK(differing_pixels(background, a) > 200); // particles are visible over the background
+    CHECK((a == b));                              // same seed and steps -> bit-identical
+    CHECK((a != c));                              // different seed -> different image
+
+    // Ribbons alone (additive) also draw.
+    VfxRecipe ribbon_only = swirl_recipe(42);
+    ribbon_only.layers.erase(ribbon_only.layers.begin());
+    CHECK(differing_pixels(background, render_after(device, ribbon_only, 30)) > 20);
+
+    // reset() returns to t = 0: the next frame equals a fresh renderer's.
+    VfxReviewRenderer r;
+    REQUIRE(r.initialize(device, swirl_recipe(42), {.width = kW, .height = kH}).has_value());
+    REQUIRE(r.advance(10, 1.0f / 25.0f).has_value());
+    REQUIRE(r.reset().has_value());
+    REQUIRE(r.advance(30, 1.0f / 25.0f).has_value());
+    auto again = r.render(front_camera(), VfxBackground::Dark);
+    REQUIRE(again.has_value());
+    CHECK((again->pixels == a));
+    r.destroy();
+
+    device.wait_idle();
+    CHECK(device.validation_error_count() == 0);
+}
+
+TEST_CASE("VfxReviewRenderer counts overdraw exactly", "[vfx][review][vulkan]") {
+    auto dev = rhi::create_rhi_device({.backend = rhi::BackendKind::Vulkan, .headless = true,
+                                       .enable_validation = true, .enable_gpu_timestamps = false});
+    REQUIRE(dev.has_value());
+    auto& device = **dev;
+
+    // 4 motionless sprites at one point, respawned in place: every covered pixel has 4 layers.
+    VfxRecipe stack{.name = "stack"};
+    VfxLayerDesc l{.name = "p", .count = 4, .lifetime_sec = 0.2f};
+    l.emitter.position = {0.0f, 1.2f, 0.0f};
+    l.emitter.speed = {0.0f, 0.0f};
+    l.size = {1.0f, 1.0f};
+    stack.layers = {l};
+    VfxReviewRenderer r;
+    REQUIRE(r.initialize(device, stack, {.width = kW, .height = kH}).has_value());
+    REQUIRE(r.advance(10, 1.0f / 25.0f).has_value()); // all 4 staggered spawns are born
+    auto od = r.measure_overdraw(front_camera());
+    REQUIRE(od.has_value());
+    CHECK(od->max_layers == 4u);
+    CHECK(od->coverage > 0.01);
+    CHECK(od->mean_covered_layers == 4.0);
+    CHECK(od->fragments == static_cast<u64>(od->coverage * kW * kH + 0.5) * 4u);
+    r.destroy();
+
+    device.wait_idle();
+    CHECK(device.validation_error_count() == 0);
+}
+
+TEST_CASE("VfxReviewRenderer creates GPU state lazily and fails once without retrying", "[vfx][review][vulkan]") {
+    auto dev = rhi::create_rhi_device({.backend = rhi::BackendKind::Vulkan, .headless = true,
+                                       .enable_validation = true, .enable_gpu_timestamps = false});
+    REQUIRE(dev.has_value());
+    auto& device = **dev;
+
+    VfxReviewRenderer idle;
+    REQUIRE(idle.initialize(device, swirl_recipe(42), {.width = kW, .height = kH}).has_value());
+    CHECK_FALSE(idle.gpu_resources_created()); // initialize alone compiles and allocates nothing
+    REQUIRE(idle.render(front_camera(), VfxBackground::Light).has_value());
+    CHECK(idle.gpu_resources_created());
+    idle.destroy();
+    CHECK_FALSE(idle.gpu_resources_created());
+
+    VfxReviewRenderer broken;
+    REQUIRE(broken.initialize(device, swirl_recipe(42), {.width = kW, .height = kH, .shader_dir = "does/not/exist"}).has_value());
+    auto first = broken.render(front_camera(), VfxBackground::Dark);
+    REQUIRE_FALSE(first.has_value());
+    CHECK(first.error().code == ErrorCode::NotFound);
+    auto second = broken.advance(1, 0.04f);
+    REQUIRE_FALSE(second.has_value());
+    CHECK(second.error().message == first.error().message); // cached, not retried
+    CHECK_FALSE(broken.gpu_resources_created());
+
+    REQUIRE_FALSE(idle.initialize(device, VfxRecipe{}, {}).has_value()); // no layers
+    REQUIRE_FALSE(idle.initialize(device, swirl_recipe(1), {.width = 4, .height = 4}).has_value());
+    device.wait_idle();
+    CHECK(device.validation_error_count() == 0);
+}
+
+TEST_CASE("VfxReviewRenderer leaves the legacy GpuParticles path untouched", "[vfx][review][particles][vulkan]") {
+    auto dev = rhi::create_rhi_device({.backend = rhi::BackendKind::Vulkan, .headless = true,
+                                       .enable_validation = true, .enable_gpu_timestamps = false});
+    REQUIRE(dev.has_value());
+    auto& device = **dev;
+
+    // The legacy runtime graph (particle_emit/simulate/render) must register the same passes and
+    // produce the same coverage whether or not a review renderer ran on the device.
+    const auto legacy = [&]() {
+        GpuParticles particles;
+        REQUIRE(particles.initialize(device, {.max_particles = 1024, .max_emitters = 4, .seed = 42}).has_value());
+        GpuParticleEmitter e;
+        e.emitter.rate_per_sec = 300.0f;
+        e.emitter.lifetime_sec = 1.0f;
+        e.emitter.start_size = 0.2f;
+        e.world_position = {0.0f, 1.0f, 0.0f};
+        RenderGraph graph;
+        std::vector<u8> mask;
+        for (int f = 0; f < 6; ++f) {
+            REQUIRE(particles.register_with_rdg(graph, front_camera(), std::span(&e, 1), 1.0f / 30.0f).has_value());
+            REQUIRE(graph.compile(device, kW, kH).has_value());
+            auto cmd = device.create_command_list();
+            REQUIRE(cmd.has_value());
+            (*cmd)->begin();
+            REQUIRE(graph.execute(device, **cmd).has_value());
+            (*cmd)->end();
+            REQUIRE(device.submit(**cmd).has_value());
+        }
+        auto rb = device.readback_texture(graph.get_texture("particles_color"));
+        REQUIRE(rb.has_value());
+        for (usize i = 0; i + 7 < rb->size(); i += 8) mask.push_back((rb->at(i + 6) | (rb->at(i + 7) & 0x7Fu)) != 0 ? 1 : 0);
+        auto order = graph.last_stats().execution_order;
+        graph.release_gpu_resources(device);
+        particles.destroy(device);
+        return std::make_pair(mask, order);
+    };
+    const auto before = legacy();
+    (void)render_after(device, swirl_recipe(42), 20);
+    const auto after = legacy();
+    CHECK((before.first == after.first));
+    CHECK((before.second == after.second));
+    CHECK(std::ranges::none_of(after.second, [](const std::string& p) { return p.starts_with("vfx_"); }));
+    device.wait_idle();
+    CHECK(device.validation_error_count() == 0);
+}
