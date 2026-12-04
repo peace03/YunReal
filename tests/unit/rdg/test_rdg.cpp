@@ -202,9 +202,11 @@ TEST_CASE("RenderGraph topological sort handles out-of-order passes, RW/WAR/WAW,
                     .has_value());
         // Appended, it would run after taa (taa reads the earlier writer "lit").
         REQUIRE(rdg.add_pass_before("taa", {.name = "fx", .reads = {"hdr"}, .writes = {"hdr"}}).has_value());
-        // Unknown anchor appends; duplicate names are still rejected.
-        REQUIRE(rdg.add_pass_before("missing", {.name = "tail", .reads = {"taa_out"}, .writes = {"taa_out"}})
-                    .has_value());
+        // Unknown anchor: NotFound and nothing added; duplicate names are still rejected.
+        const auto missing = rdg.add_pass_before("missing", {.name = "tail", .reads = {"taa_out"}, .writes = {"taa_out"}});
+        REQUIRE_FALSE(missing.has_value());
+        CHECK(missing.error().code == yr::ErrorCode::NotFound);
+        REQUIRE(rdg.add_pass({.name = "tail", .reads = {"taa_out"}, .writes = {"taa_out"}}).has_value());
         REQUIRE_FALSE(rdg.add_pass_before("taa", {.name = "fx", .writes = {"hdr"}}).has_value());
         REQUIRE(rdg.set_pass_callback("taa", {}).has_value()); // indices stay valid after the shift
 

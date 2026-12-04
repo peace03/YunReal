@@ -145,3 +145,77 @@ TEST_CASE("GpuParticles renders billboards, moves under gravity and is determini
     device.wait_idle();
     CHECK(device.validation_error_count() == 0);
 }
+
+TEST_CASE("GpuParticles keys spawn remainders by emitter id, reset empties the pool, missing anchor appends",
+          "[vfx][particles][vulkan]") {
+    auto dev_res = rhi::create_rhi_device({.backend = rhi::BackendKind::Vulkan, .headless = true,
+                                           .enable_validation = true, .enable_gpu_timestamps = false});
+    REQUIRE(dev_res.has_value());
+    auto& device = *dev_res.value();
+    const auto cam = make_camera();
+
+    SECTION("removing an emitter does not hand its remainder to the next one") {
+        GpuParticles particles;
+        REQUIRE(particles.initialize(device, {.max_particles = 256, .max_emitters = 8}).has_value());
+        auto make = [](u64 id, f32 rate) {
+            GpuParticleEmitter e;
+            e.id = id;
+            e.emitter.rate_per_sec = rate;
+            e.emitter.lifetime_sec = 10.0f;
+            e.world_position = {0.0f, 0.0f, -3.0f};
+            return e;
+        };
+        RenderGraph graph;
+        // dt 0.25: A gathers 0.75, B 0.25 (exact in binary). Neither spawns yet.
+        const std::array both = {make(1, 3.0f), make(2, 1.0f)};
+        REQUIRE(particles.register_with_rdg(graph, cam, both, 0.25f).has_value());
+        CHECK(particles.stats().alive_estimate == 0);
+        // A is gone. Keyed by position, B would inherit A's 0.75 and spawn now (1.0).
+        const std::array only_b = {make(2, 1.0f)};
+        REQUIRE(particles.register_with_rdg(graph, cam, only_b, 0.25f).has_value()); // B 0.5
+        CHECK(particles.stats().alive_estimate == 0);
+        REQUIRE(particles.register_with_rdg(graph, cam, only_b, 0.25f).has_value()); // B 0.75
+        CHECK(particles.stats().alive_estimate == 0);
+        REQUIRE(particles.register_with_rdg(graph, cam, only_b, 0.25f).has_value()); // B 1.0
+        CHECK(particles.stats().alive_estimate == 1);
+        particles.destroy(device);
+    }
+
+    SECTION("reset kills frozen particles; a missing insert_before anchor still renders") {
+        GpuParticles particles;
+        REQUIRE(particles.initialize(device, {.max_particles = 4096, .max_emitters = 8,
+                                              .insert_before = "no_such_pass"})
+                    .has_value());
+        GpuParticleEmitter emitter;
+        emitter.emitter.rate_per_sec = 600.0f;
+        emitter.emitter.lifetime_sec = 2.0f;
+        emitter.emitter.start_speed = 0.5f;
+        emitter.emitter.start_size = 0.15f;
+        emitter.world_position = {0.0f, 0.0f, -3.0f};
+        RenderGraph graph;
+        auto frame = [&](f32 dt) {
+            REQUIRE(particles.register_with_rdg(graph, cam, std::span(&emitter, 1), dt).has_value());
+            REQUIRE(graph.compile(device, kW, kH).has_value());
+            auto cmd = device.create_command_list();
+            REQUIRE(cmd.has_value());
+            (*cmd)->begin();
+            REQUIRE(graph.execute(device, **cmd).has_value());
+            (*cmd)->end();
+            REQUIRE(device.submit(**cmd).has_value());
+            device.wait_idle();
+            auto rb = device.readback_texture(graph.get_texture("particles_color"));
+            REQUIRE(rb.has_value());
+            return analyze(std::move(*rb));
+        };
+        for (int f = 0; f < 3; ++f) frame(1.0f / 30.0f);
+        CHECK(frame(0.0f).lit > 20); // dt 0: nothing spawns or dies, the pool is frozen
+        REQUIRE(particles.reset(device).has_value());
+        CHECK(particles.stats().alive_estimate == 0);
+        CHECK(frame(0.0f).lit == 0);
+        CHECK(frame(1.0f / 30.0f).lit > 0); // emission restarts from an empty pool
+        graph.release_gpu_resources(device);
+        particles.destroy(device);
+    }
+    device.wait_idle();
+    CHECK(device.validation_error_count() == 0);
+}

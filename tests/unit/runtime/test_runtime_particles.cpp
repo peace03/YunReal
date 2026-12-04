@@ -199,3 +199,70 @@ TEST_CASE("Runtime particles: turning an emitter off leaves no TAA trail", "[run
     CHECK(d.max <= 2);
     CHECK(s.rt.rhi_device()->validation_error_count() == 0u);
 }
+
+TEST_CASE("Runtime particles: re-lit emitters and scene changes start from an empty pool",
+          "[runtime][particles][gpu]") {
+    TempDirGuard tmp;
+    constexpr int kOn = 4;
+    constexpr int kOff = 32;
+    const auto base_scene = write_scene(tmp.dir, "base", "");
+    if (render_ldr(base_scene, 1).empty()) {
+        SKIP("Headless Vulkan runtime unavailable");
+    }
+
+    SECTION("off, moved behind the wall, on again: the frozen sprites on the left do not come back") {
+        Session s(write_scene(tmp.dir, "relit", emitter("Open", kOpenPos, true)));
+        REQUIRE(s.ok);
+        s.frames(kOn);
+        auto e = s.rt.world().raw().lookup("Open");
+        REQUIRE(e.is_valid());
+        yr::ecs::ParticleEmitter pe = e.get<yr::ecs::ParticleEmitter>();
+        pe.enabled = false;
+        e.set<yr::ecs::ParticleEmitter>(pe);
+        s.frames(kOff); // TAA history of the sprites decays
+        yr::ecs::Transform tr = e.get<yr::ecs::Transform>();
+        tr.position = {2.5f, 1.5f, -1.5f}; // behind the wall: new sprites are depth-hidden
+        e.set<yr::ecs::Transform>(tr);
+        pe.enabled = true;
+        e.set<yr::ecs::ParticleEmitter>(pe);
+        s.frames(1);
+        const DiffStats d = diff(s.read("lit"), render_ldr(base_scene, kOn + kOff + 1));
+        INFO("max channel diff after re-lighting behind the wall: " << d.max);
+        CHECK(d.max <= 2);
+    }
+
+    SECTION("scene change: particles of the previous scene do not carry over") {
+        Session s(write_scene(tmp.dir, "a", emitter("Open", kOpenPos, true)));
+        REQUIRE(s.ok);
+        s.frames(kOn);
+        // The next scene keeps an emitter running (hidden), so only a reset clears the pool.
+        REQUIRE(s.rt.load_scene_file(write_scene(tmp.dir, "b", emitter("Hidden", kHiddenPos, true))).has_value());
+        s.frames(kOff); // < lifetime 1 s: unreset sprites would still be alive on the left
+        const DiffStats d = diff(s.read("lit"), render_ldr(base_scene, kOn + kOff));
+        INFO("max channel diff after the scene change: " << d.max);
+        CHECK(d.max <= 2);
+        CHECK(s.rt.rhi_device()->validation_error_count() == 0u);
+    }
+}
+
+TEST_CASE("Runtime particles: a parented emitter spawns at its world position", "[runtime][particles][gpu]") {
+    TempDirGuard tmp;
+    const auto base = render_ldr(write_scene(tmp.dir, "base", ""), kFrames);
+    if (base.empty()) {
+        SKIP("Headless Vulkan runtime unavailable");
+    }
+    // Local position 0 under a parent on the left: the local origin would sit mid-screen.
+    const std::string parented = std::string(R"(,
+    { "id": "Holder", "components": { "Transform": { "position": )") + kOpenPos + R"( } } })" +
+                                 R"(,
+    { "id": "Child", "parent": "Holder", "components": { "Transform": { "position": [0, 0, 0] },
+        "ParticleEmitter": { "rate_per_sec": 200.0, "lifetime_sec": 1.0, "start_speed": 0.0,
+        "start_size": 0.3, "start_color": [8.0, 4.0, 1.0, 1.0], "gravity": [0, 0, 0], "enabled": true } } })";
+    Session s(write_scene(tmp.dir, "parented", parented));
+    REQUIRE(s.ok);
+    s.frames(kFrames);
+    const DiffStats d = diff(s.read("lit"), base);
+    INFO("left " << d.left << " right " << d.right);
+    CHECK(d.max > 32);
+    CHECK(d.left > 4 * d.right);
+}
