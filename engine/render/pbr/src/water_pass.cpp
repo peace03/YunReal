@@ -254,12 +254,16 @@ u32 PbrPipeline::Impl::select_water_variant(rhi::IRhiDevice& device, const PbrCa
         // A camera under the sea has no mirror image above it: SSR.
         if (camera.position[1] > w.sea_level_y) variant = pbr_detail::kWaterVariantPlanar;
     } else if (w.reflection_mode == WaterReflectionMode::Rt) {
-        if (water.ray_scene) scene = water.ray_scene();
-        if (device.capabilities().ray_query_supported && scene.tlas.is_valid() && scene.instances.is_valid()) {
-            variant = pbr_detail::kWaterVariantRt;
-        } else if (!water.warned_rt) {
-            log_warn("WaterSurface.reflection_mode rt needs ray query and the RT-GI scene; using ssr.");
-            water.warned_rt = true;
+        if (!device.capabilities().ray_query_supported) {
+            if (!water.warned_rt) {
+                log_warn("WaterSurface.reflection_mode rt needs ray query; using ssr.");
+                water.warned_rt = true;
+            }
+        } else {
+            // No/empty RT scene (still loading, no meshes, or RT-GI setup failed, which the runtime
+            // warns about) is transient or reported elsewhere: fall back to ssr silently this frame.
+            if (water.ray_scene) scene = water.ray_scene();
+            if (scene.tlas.is_valid() && scene.instances.is_valid()) variant = pbr_detail::kWaterVariantRt;
         }
     }
     if (variant == pbr_detail::kWaterVariantNone) return variant;
