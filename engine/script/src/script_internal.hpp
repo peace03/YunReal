@@ -115,6 +115,9 @@ struct JsBridgeState {
     platform::InputActionSystem* input = nullptr;
     bool quit_requested = false;
     bool quit_on_escape = true;
+    /// ctx.setWind on an entity without WindSettings warned (once per engine: it is a silent
+    /// no-op otherwise, and wind is global, so scripts on a camera easily miss it).
+    bool warned_set_wind = false;
     std::optional<ScriptRumbleRequest> rumble_request;
     /// ECR-U06 photo mode: script-set time scale (0..4), the real dt of the current step and a
     /// pending ctx.captureScreenshot request (one at a time).

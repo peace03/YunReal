@@ -1,6 +1,7 @@
 // ECR-03/06/07 ScriptContext methods: component control (own entity only), audio/HUD request
 // queues and mouse-lock requests. Split from quickjs_bindings.cpp to keep both files small.
 #include "script_internal.hpp"
+#include "yunreal/core/log.hpp"
 #include "yunreal/ecs/components.hpp"
 
 #include <algorithm>
@@ -160,6 +161,13 @@ JSValue js_yr_set_wind(JSContext* ctx, JSValueConst, int argc, JSValueConst* arg
     flecs::entity e;
     if (JSValue r = resolve_own_entity(ctx, argc, argv, e); JS_IsException(r)) return r;
     if (!e.has<ecs::WindSettings>()) {
+        auto* bridge = static_cast<JsBridgeState*>(JS_GetContextOpaque(ctx));
+        if (bridge != nullptr && !bridge->warned_set_wind) {
+            bridge->warned_set_wind = true;
+            log_warn(std::string("[yr_script] ctx.setWind ignored: entity '") + e.name().c_str() +
+                     "' has no WindSettings (setWind only changes the script's own entity; attach the "
+                     "script to the WindSettings entity)");
+        }
         return JS_UNDEFINED;
     }
     const JSValueConst opts = argc > 1 ? argv[1] : JS_UNDEFINED;

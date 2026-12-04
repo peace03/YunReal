@@ -57,6 +57,8 @@ using streaming::StreamingState;
 constexpr f32 kMaxRadiusCells = 64.0f;
 constexpr u32 kMaxDestroyDelayFrames = 3600;
 constexpr f64 kMaxCoordM = 1.0e9; ///< beyond this the camera is treated as invalid (no cell math)
+/// More step-only updates than a player frame has substeps (8): the host is not rendering.
+constexpr u32 kMaxStepsPerRenderedFrame = 8;
 
 /// floor(v / size) clamped to a safe i32 range (extreme / non-finite input cannot overflow the cast).
 [[nodiscard]] i32 cell_index(f64 v, f64 size) {
@@ -79,7 +81,7 @@ void warn_once(StreamingState& s, const std::string& message) {
 
 } // namespace
 
-void EngineRuntime::Impl::update_streaming() {
+void EngineRuntime::Impl::update_streaming(bool render) {
     if (!streaming) {
         streaming = std::make_shared<StreamingState>();
     }
@@ -277,7 +279,10 @@ void EngineRuntime::Impl::update_streaming() {
                     .prepare_gpu = device != nullptr && pbr_initialized,
                 };
                 for (const auto& [key, model] : mesh_cache) req.resident_models.insert(key);
-                for (const auto& [key, tex] : texture_cache) req.resident_textures.insert(key);
+                for (const auto& [key, tex] : texture_cache) {
+                    // A texture staged for a model still committing may yet be released: decode it.
+                    if (!texture_staged(key)) req.resident_textures.insert(key);
+                }
 #ifdef YR_RUNTIME_HAS_PHASE3
                 req.physics = physics_initialized ? &physics_world : nullptr;
 #endif
@@ -296,8 +301,18 @@ void EngineRuntime::Impl::update_streaming() {
         }
     }
 
-    // 4. Commit under the frame budget: HLOD uploads, then per cell its models, then entity batches.
+    // 4. Commit under the frame budget: per cell its models then entity batches, then HLOD uploads.
+    if (!render && s.steps_since_render <= kMaxStepsPerRenderedFrame) ++s.steps_since_render; // saturates
+    if (!s.frame_open || s.steps_since_render > kMaxStepsPerRenderedFrame) {
+        s.frame_commit_ms = 0.0;
+        s.frame_commit_units = 0;
+        s.frame_open = true;
+    }
     commit_streamed_cells();
+    if (render) {
+        s.frame_open = false;
+        s.steps_since_render = 0;
+    }
 
     // 5. HLOD proxies: visible within hlod_radius_m while their cell is not Active.
     s.stats.hlod_visible = 0;
@@ -324,26 +339,33 @@ void EngineRuntime::Impl::commit_streamed_cells() {
     const f64 budget = (std::max)(static_cast<f64>(s.cfg.commit_budget_ms), 0.0);
     const f64 start = now_ms(config);
     u32 units = 0;
-    // At least one unit per update; then stop once the budget is spent (overshoot <= one unit).
-    auto may_run = [&] { return sync || units == 0 || now_ms(config) - start < budget; };
-    auto upload = [&](std::shared_ptr<PreparedModel>& m) {
+    // At least one unit per frame; then stop once the frame's budget is spent (overshoot <= one unit).
+    auto may_run = [&] {
+        return sync || s.frame_commit_units + units == 0 || s.frame_commit_ms + (now_ms(config) - start) < budget;
+    };
+    // One unit: one texture of the model or, once all are uploaded, its buffers (a textured model
+    // in one unit overshot the budget by 1-4 ms per HLOD). Returns true once the model is done.
+    // ponytail: a single large texture (2K: ~22 MB of mips) is still one unit; split per mip if
+    // streamed cells carry such textures.
+    auto upload = [&](std::shared_ptr<PreparedModel>& m, std::vector<std::string>& staged) {
+        ++units;
         if (m && device && !mesh_cache.contains(prepared_model_key(*m))) {
+            if (auto key = upload_next_texture(*m)) {
+                staged.push_back(std::move(*key));
+                return false;
+            }
             if (auto r = upload_prepared_model(*m); r) {
                 s.owned_models.insert(prepared_model_key(*m));
             } else {
                 warn_once(s, "upload failed for '" + prepared_model_key(*m) + "': " + r.error().message);
             }
         }
+        release_staged_textures(staged); // only the ones no model ended up using
         m.reset();
-        ++units;
+        return true;
     };
+    // Cells near the camera first (their colliders matter); HLOD proxies take what is left.
     bool stopped = false;
-    for (auto& [coord, h] : s.hlod) {
-        if (h.prepared) {
-            if (!may_run()) { stopped = true; break; }
-            upload(h.prepared);
-        }
-    }
     for (auto it = s.cells.begin(); it != s.cells.end() && !stopped; ++it) {
         Cell& c = it->second;
         if (c.state != CellState::Ready && c.state != CellState::Committing) continue;
@@ -355,7 +377,7 @@ void EngineRuntime::Impl::commit_streamed_cells() {
         }
         while (c.next_model < p.models.size()) {
             if (!may_run()) { stopped = true; break; }
-            upload(p.models[c.next_model++]);
+            if (upload(p.models[c.next_model], c.staged)) ++c.next_model;
         }
         if (stopped) break;
         if (c.next_model == p.models.size() && device && pbr_initialized) {
@@ -385,8 +407,17 @@ void EngineRuntime::Impl::commit_streamed_cells() {
         c.payload.reset();
         ++s.stats.cell_loads;
     }
+    for (auto& [coord, h] : s.hlod) {
+        if (stopped) break;
+        while (h.prepared) {
+            if (!may_run()) { stopped = true; break; }
+            (void)upload(h.prepared, h.staged);
+        }
+    }
     s.stats.commit_units_last_update = units;
     s.stats.commit_ms_last_update = now_ms(config) - start;
+    s.frame_commit_units += units;
+    s.frame_commit_ms += s.stats.commit_ms_last_update;
 }
 
 } // namespace yr::runtime

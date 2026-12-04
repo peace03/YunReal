@@ -3,10 +3,15 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "yunreal/core/log.hpp"
 #include "yunreal/ecs/components.hpp"
 #include "yunreal/ecs/world.hpp"
 #include "yunreal/script/script_engine.hpp"
 
+#include <spdlog/sinks/callback_sink.h>
+#include <spdlog/spdlog.h>
+
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -176,6 +181,44 @@ export function onUpdate(ctx: any, dt: number): void {
     CHECK(w.gust_strength == Catch::Approx(100.0f));
     CHECK(w.turbulence_scale_m == Catch::Approx(24.0f)); // untouched
     CHECK(other.get<yr::ecs::WindSettings>().strength == Catch::Approx(1.0f)); // cross-entity write refused
+}
+
+TEST_CASE("Script: ctx.setWind on an entity without WindSettings warns once", "[script][ecr][wind]") {
+    TempDir tmp("wind_missing");
+    auto engine = make_engine();
+    const auto ts = tmp.dir / "calm.ts";
+    write_file(ts, R"(
+export function onUpdate(ctx: any, dt: number): void {
+    ctx.setWind({ strength: 0 });
+}
+)");
+    /// Captures log lines; the sink leaves the global logger even when a REQUIRE throws.
+    struct LogCapture {
+        std::vector<std::string> lines;
+        std::shared_ptr<spdlog::logger> logger = yr::get_logger();
+        std::shared_ptr<spdlog::sinks::callback_sink_st> sink = std::make_shared<spdlog::sinks::callback_sink_st>(
+            [this](const spdlog::details::log_msg& msg) { lines.emplace_back(msg.payload.data(), msg.payload.size()); });
+        LogCapture() { logger->sinks().push_back(sink); }
+        ~LogCapture() { std::erase(logger->sinks(), sink); }
+        LogCapture(const LogCapture&) = delete;
+        LogCapture& operator=(const LogCapture&) = delete;
+    } log;
+    yr::ecs::World world;
+    flecs::entity wind = world.create_entity("wind"); // the script on the wind entity: a normal call
+    wind.set<yr::ecs::Transform>({});
+    wind.set<yr::ecs::WindSettings>({});
+    flecs::entity cam = world.create_entity("cam"); // the same script on a camera: ignored
+    cam.set<yr::ecs::Transform>({});
+    REQUIRE(engine->attach_entity_script(world, wind, ts).has_value());
+    REQUIRE(engine->attach_entity_script(world, cam, ts).has_value());
+    REQUIRE(engine->step_update(world, 0.016f).has_value());
+    REQUIRE(engine->step_update(world, 0.016f).has_value());
+    const auto count = [&](std::string_view text) {
+        return std::ranges::count_if(log.lines, [&](const std::string& l) { return l.find(text) != std::string::npos; });
+    };
+    CHECK(count("ctx.setWind ignored: entity 'cam' has no WindSettings") == 1);
+    CHECK(count("ctx.setWind ignored") == 1); // the normal call on 'wind' never warns
+    CHECK(wind.get<yr::ecs::WindSettings>().strength == 0.0f);
 }
 
 TEST_CASE("Script: playSound / setAudioPlaying / HUD / mouse lock queue host requests",

@@ -15,6 +15,21 @@ using streaming::StreamingState;
 
 constexpr u64 kMotionKeyMul = 0x9E3779B97F4A7C15ull; // runtime_frame.cpp motion key
 
+[[nodiscard]] bool texture_in_use(const std::unordered_map<std::string, CachedGpuModel>& models,
+                                  rhi::TextureHandle t) {
+    for (const auto& [k, model] : models) {
+        for (const auto& mesh : model.meshes) {
+            for (const auto& part : mesh.parts) {
+                const auto& m = part.material;
+                if (m.albedo_tex == t || m.normal_tex == t || m.metallic_roughness_tex == t || m.emissive_tex == t) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
 } // namespace
 
 void EngineRuntime::Impl::forget_motion(flecs::entity e) {
@@ -50,6 +65,7 @@ void EngineRuntime::Impl::unload_streamed_cell(streaming::Cell& c) {
             evict_streamed_model(key);
         }
     }
+    release_staged_textures(c.staged); // a model left half uploaded
     const bool failed = c.failed;
     c = streaming::Cell{};
     c.failed = failed;
@@ -75,21 +91,9 @@ void EngineRuntime::Impl::evict_streamed_model(const std::string& key) {
         }
     }
     mesh_cache.erase(mit);
-    auto still_used = [&](rhi::TextureHandle t) {
-        for (const auto& [k, model] : mesh_cache) {
-            for (const auto& mesh : model.meshes) {
-                for (const auto& part : mesh.parts) {
-                    const auto& m = part.material;
-                    if (m.albedo_tex == t || m.normal_tex == t || m.metallic_roughness_tex == t || m.emissive_tex == t) {
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
-    };
     for (auto it = texture_cache.begin(); it != texture_cache.end();) {
-        if (it->second.is_valid() && std::ranges::find(used, it->second) != used.end() && !still_used(it->second)) {
+        if (it->second.is_valid() && std::ranges::find(used, it->second) != used.end() &&
+            !texture_in_use(mesh_cache, it->second) && !texture_staged(it->first)) {
             pd.textures.push_back(it->second);
             it = texture_cache.erase(it);
         } else {
@@ -97,6 +101,32 @@ void EngineRuntime::Impl::evict_streamed_model(const std::string& key) {
         }
     }
     if (!pd.buffers.empty() || !pd.textures.empty()) s.pending.push_back(std::move(pd));
+}
+
+bool EngineRuntime::Impl::texture_staged(const std::string& key) const {
+    if (!streaming) return false;
+    for (const auto& [coord, c] : streaming->cells) {
+        if (std::ranges::find(c.staged, key) != c.staged.end()) return true;
+    }
+    for (const auto& [coord, h] : streaming->hlod) {
+        if (std::ranges::find(h.staged, key) != h.staged.end()) return true;
+    }
+    return false;
+}
+
+void EngineRuntime::Impl::release_staged_textures(std::vector<std::string>& keys) {
+    StreamingState& s = *streaming;
+    streaming::PendingDestroy pd{.frame = s.update_index + s.cfg.destroy_delay_frames,
+                                 .submission = device ? device->last_submission_id() : 0u};
+    for (const auto& key : keys) {
+        const auto it = texture_cache.find(key);
+        if (it == texture_cache.end()) continue;
+        if (it->second.is_valid() && texture_in_use(mesh_cache, it->second)) continue;
+        if (it->second.is_valid()) pd.textures.push_back(it->second);
+        texture_cache.erase(it);
+    }
+    keys.clear();
+    if (!pd.textures.empty()) s.pending.push_back(std::move(pd));
 }
 
 void EngineRuntime::Impl::reset_streaming(bool immediate) {
@@ -115,6 +145,7 @@ void EngineRuntime::Impl::reset_streaming(bool immediate) {
             forget_motion(e);
             e.destruct();
         }
+        release_staged_textures(h.staged);
     }
     for (std::string key : std::vector<std::string>(s.owned_models.begin(), s.owned_models.end())) {
         evict_streamed_model(key); // HLOD meshes (never ref-counted)

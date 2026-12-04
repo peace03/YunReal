@@ -1,8 +1,9 @@
 // ECR-G09 World Partition acceptance: 16x9 sweep, round-trip baseline, hysteresis, delayed GPU
 // destruction, commit budget, save/shutdown safety, missing/corrupt cells, physics determinism
-// and gap-free HLOD switching.
+// gap-free HLOD switching and per-texture commit units.
 #include <catch2/catch_test_macros.hpp>
 
+#include "yunreal/asset/image_io.hpp"
 #include "yunreal/ecs/components.hpp"
 #include "yunreal/ecs/scene_codec.hpp"
 #include "yunreal/runtime/engine_runtime.hpp"
@@ -15,6 +16,7 @@
 #include <set>
 #include <string>
 #include <thread>
+#include <vector>
 
 namespace {
 
@@ -136,6 +138,45 @@ bool hlod_visible(EngineRuntime& rt, int x, int z) {
     auto e = rt.world().raw().lookup(("hlod__c" + std::to_string(x) + "_" + std::to_string(z) + "__").c_str());
     REQUIRE(e.is_valid());
     return e.get<yr::ecs::MeshRenderer>().visible;
+}
+
+/// One-triangle `<name>.gltf` textured with `images` as base color, normal, metallic-roughness and
+/// emissive (in that order; default `<name>_b.png`, `<name>_n.png`). Each image is a solid 8x8 PNG.
+void write_textured_model(const fs::path& dir, const std::string& name, std::vector<std::string> images = {}) {
+    if (images.empty()) images = {name + "_b.png", name + "_n.png"};
+    REQUIRE(images.size() <= 4u);
+    const char* slots[] = {R"("pbrMetallicRoughness":{"baseColorTexture":{"index":0}})", R"("normalTexture":{"index":1})",
+                           R"("pbrMetallicRoughness":{"baseColorTexture":{"index":0},"metallicRoughnessTexture":{"index":2}})",
+                           R"("emissiveTexture":{"index":3})"};
+    std::string material = slots[0], textures, uris;
+    for (std::size_t i = 0; i < images.size(); ++i) {
+        if (i == 1 || i == 3) material += std::string(",") + slots[i];
+        if (i == 2) material.replace(0, std::string(slots[0]).size(), slots[2]);
+        textures += (i ? "," : "") + std::string(R"({"source":)") + std::to_string(i) + "}";
+        uris += (i ? "," : "") + std::string(R"({"uri":")") + images[i] + R"("})";
+    }
+    const float attrs[] = {0, 0, 0, 1, 0, 0, 0, 0, 1,  // POSITION
+                           0, 1, 0, 0, 1, 0, 0, 1, 0,  // NORMAL
+                           0, 0, 1, 0, 0, 1};          // TEXCOORD_0
+    const yr::u32 idx[] = {0, 2, 1};
+    std::string bin(reinterpret_cast<const char*>(attrs), sizeof(attrs));
+    bin.append(reinterpret_cast<const char*>(idx), sizeof(idx));
+    write(dir / (name + ".bin"), bin);
+    write(dir / (name + ".gltf"), R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],
+        "meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2},"indices":3,"material":0}]}],
+        "materials":[{)" + material + R"(}],"textures":[)" + textures + R"(],"images":[)" + uris + R"(],
+        "buffers":[{"uri":")" + name + R"(.bin","byteLength":108}],
+        "bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":36},
+          {"buffer":0,"byteOffset":72,"byteLength":24},{"buffer":0,"byteOffset":96,"byteLength":12}],
+        "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,0,1]},
+          {"bufferView":1,"componentType":5126,"count":3,"type":"VEC3"},
+          {"bufferView":2,"componentType":5126,"count":3,"type":"VEC2"},
+          {"bufferView":3,"componentType":5125,"count":3,"type":"SCALAR"}]})");
+    yr::asset::ImageRgba8 img{.width = 8, .height = 8};
+    img.pixels.assign(8u * 8u * 4u, 200);
+    for (const auto& image : images) {
+        REQUIRE(yr::asset::write_png_rgba8((dir / image).string(), img).has_value());
+    }
 }
 
 } // namespace
@@ -410,4 +451,182 @@ TEST_CASE("ECR-G09 streaming 12: invalid configuration and extreme coordinates a
         CHECK(rt.streaming_stats().cells_loading == 0u);
     }
     CHECK(rt.rhi_device()->validation_error_count() == 0u);
+}
+
+TEST_CASE("ECR-G09 streaming 13: one commit budget per frame, one texture per unit; mid-commit unloads free them",
+          "[runtime][streaming][gpu]") {
+    TempDir tmp;
+    write_textured_model(tmp.dir, "hlod");
+    write_textured_model(tmp.dir, "tex");
+    write(tmp.dir / "cells" / "hlod.manifest.json",
+          R"({ "cells": [{ "cell": [0, 0], "hlod_mesh": "hlod.gltf" }, { "cell": [5, 0], "hlod_mesh": "" }] })");
+    write(tmp.dir / "cells" / "cell_0_0.yun.cell.json", R"({ "version": "1.0", "entities": [] })");
+    write(tmp.dir / "cells" / "cell_5_0.yun.cell.json", R"({ "version": "1.0", "entities": [{ "id": "Tex",
+        "components": { "Transform": { "position": [55, 0, 5] }, "MeshRenderer": { "mesh": "tex.gltf" } } }] })");
+    const auto scene = tmp.dir / "world.yun.scene.json";
+    write(scene, R"({ "version": "1.0", "entities": [
+        { "id": "Cam", "components": { "Transform": { "position": [200, 2, 5] }, "Camera": { "primary": true } } },
+        { "id": "World", "components": { "Transform": {}, "WorldPartition": { "cells_dir": "cells", "cell_size_m": 10,
+          "load_radius_m": 12, "unload_radius_m": 18, "hlod_radius_m": 60, "commit_budget_ms": 1.5,
+          "destroy_delay_frames": 1 } } }] })");
+    EngineRuntime rt;
+    double fake_ms = 0.0;
+    auto cfg = gpu_config(false);
+    cfg.streaming_clock = [&fake_ms] { return fake_ms += 2.0; }; // every query spends the budget: one unit
+    if (!rt.initialize(cfg)) SKIP("Headless Vulkan runtime unavailable");
+    REQUIRE(rt.load_scene_file(scene).has_value());
+    const auto base = rt.streaming_stats();
+    bool texture_ahead = false;
+    int rendered = 0;
+    // A player frame: fixed-step substeps, then the render. All of them share one budget.
+    auto run_until = [&](auto done) {
+        for (int i = 0; i < 400; ++i) {
+            yr::u32 frame_units = 0;
+            for (int step = 0; step < 2; ++step) {
+                REQUIRE(rt.step_simulation(1, 1.0f / 60.0f, 1).has_value());
+                frame_units += rt.streaming_stats().commit_units_last_update;
+            }
+            (void)frame(rt);
+            const auto s = rt.streaming_stats();
+            frame_units += s.commit_units_last_update;
+            if (rendered++ > 0) CHECK(frame_units <= 1u); // until the first render every update refills
+            texture_ahead |= s.resident_textures > base.resident_textures && s.resident_models == base.resident_models;
+            if (done(s)) return s;
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        FAIL("streaming did not reach the expected state");
+        return rt.streaming_stats();
+    };
+    // 1. HLOD: texture, texture, then buffers in three updates; the textures are resident first.
+    const auto hlod = run_until([&](const auto& s) { return s.resident_models == base.resident_models + 1u; });
+    CHECK(texture_ahead);
+    CHECK(hlod.resident_textures == base.resident_textures + 2u);
+
+    // 2. The cell leaves range after its model's first texture: that texture is released at once.
+    move_camera(rt, 55.0f, 5.0f);
+    (void)run_until([&](const auto& s) {
+        return s.cells_committing == 1u && s.resident_textures == hlod.resident_textures + 1u;
+    });
+    move_camera(rt, 200.0f, 5.0f);
+    (void)frame(rt);
+    auto s = rt.streaming_stats();
+    CHECK(s.cells_committing == 0u);
+    CHECK(s.resident_textures == hlod.resident_textures);
+    CHECK(s.resident_models == hlod.resident_models);
+    CHECK(s.pending_destroys >= 1u);
+
+    // 3. A full load uploads both textures and the model; leaving range evicts all of it again.
+    move_camera(rt, 55.0f, 5.0f);
+    const auto loaded = run_until([](const auto& st) {
+        return st.cells_active == 1u && st.cells_loading == 0u && st.cells_committing == 0u;
+    });
+    CHECK(loaded.resident_models == hlod.resident_models + 1u);
+    CHECK(loaded.resident_textures == hlod.resident_textures + 2u);
+    CHECK(loaded.streamed_entities == 1u);
+    move_camera(rt, 200.0f, 5.0f);
+    (void)frame(rt);
+    s = rt.streaming_stats();
+    CHECK(s.resident_models == hlod.resident_models);
+    CHECK(s.resident_textures == hlod.resident_textures);
+    CHECK(rt.rhi_device()->validation_error_count() == 0u);
+}
+
+TEST_CASE("ECR-G09 streaming 14: evicting a model keeps a texture another cell staged mid-commit",
+          "[runtime][streaming][gpu]") {
+    TempDir tmp;
+    // X (cell 5) stages the shared texture first (smallest key), then three more; Y (cell 3, earlier in
+    // commit order) uses only the shared one and commits and unloads while X is still committing.
+    write_textured_model(tmp.dir, "x", {"a_shared.png", "z1.png", "z2.png", "z3.png"});
+    write_textured_model(tmp.dir, "y", {"a_shared.png"});
+    write(tmp.dir / "cells" / "hlod.manifest.json",
+          R"({ "cells": [{ "cell": [3, 0], "hlod_mesh": "" }, { "cell": [5, 0], "hlod_mesh": "" }] })");
+    write(tmp.dir / "cells" / "cell_3_0.yun.cell.json", R"({ "version": "1.0", "entities": [{ "id": "Y",
+        "components": { "Transform": { "position": [35, 0, 5] }, "MeshRenderer": { "mesh": "y.gltf" } } }] })");
+    write(tmp.dir / "cells" / "cell_5_0.yun.cell.json", R"({ "version": "1.0", "entities": [{ "id": "X",
+        "components": { "Transform": { "position": [55, 0, 5] }, "MeshRenderer": { "mesh": "x.gltf" } } }] })");
+    const auto scene = tmp.dir / "world.yun.scene.json";
+    write(scene, R"({ "version": "1.0", "entities": [
+        { "id": "Cam", "components": { "Transform": { "position": [59, 2, 5] }, "Camera": { "primary": true } } },
+        { "id": "World", "components": { "Transform": {}, "WorldPartition": { "cells_dir": "cells", "cell_size_m": 10,
+          "load_radius_m": 12, "unload_radius_m": 18, "hlod_radius_m": 0, "commit_budget_ms": 1.5,
+          "destroy_delay_frames": 1 } } }] })");
+    EngineRuntime rt;
+    double fake_ms = 0.0;
+    auto cfg = gpu_config(false);
+    cfg.streaming_clock = [&fake_ms] { return fake_ms += 2.0; }; // one unit per frame
+    if (!rt.initialize(cfg)) SKIP("Headless Vulkan runtime unavailable");
+    REQUIRE(rt.load_scene_file(scene).has_value());
+    const auto base = rt.streaming_stats();
+    auto run_until = [&](auto done) {
+        for (int i = 0; i < 400; ++i) {
+            (void)frame(rt);
+            const auto s = rt.streaming_stats();
+            if (done(s)) return s;
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        FAIL_CHECK("streaming did not reach the expected state"); // FAIL would leave the return unreachable (C4702)
+        return rt.streaming_stats();
+    };
+    // 1. Only X is in range (Y is 19 m away): X stages the shared texture.
+    (void)run_until([&](const auto& s) {
+        return s.cells_committing == 1u && s.resident_textures == base.resident_textures + 1u;
+    });
+    // 2. Y comes into range; its load finishes while nothing updates, so Y commits before X goes on.
+    move_camera(rt, 50.0f, 5.0f);
+    (void)frame(rt); // requests Y; X stages z1
+    std::this_thread::sleep_for(std::chrono::milliseconds(500));
+    const auto y_active = run_until([](const auto& s) { return s.cells_active == 1u; });
+    REQUIRE(y_active.cells_committing == 1u); // X still mid-commit
+    CHECK(y_active.resident_textures == base.resident_textures + 2u);
+    // 3. Y leaves range: evicting its model must keep the shared texture X staged (X stages z2).
+    move_camera(rt, 59.0f, 5.0f);
+    (void)frame(rt);
+    auto s = rt.streaming_stats();
+    CHECK(s.cells_active == 0u);
+    CHECK(s.resident_textures == base.resident_textures + 3u);
+    const auto x_active = run_until([](const auto& st) {
+        return st.cells_active == 1u && st.cells_loading == 0u && st.cells_committing == 0u;
+    });
+    CHECK(x_active.resident_models == base.resident_models + 1u);
+    CHECK(x_active.resident_textures == base.resident_textures + 4u);
+    // 4. X leaves too: every texture goes (an invalid entry for a lost texture would stay cached).
+    move_camera(rt, 200.0f, 5.0f);
+    (void)frame(rt);
+    s = rt.streaming_stats();
+    CHECK(s.resident_models == base.resident_models);
+    CHECK(s.resident_textures == base.resident_textures);
+    CHECK(rt.rhi_device()->validation_error_count() == 0u);
+}
+
+TEST_CASE("ECR-G09 streaming 15: a host that only steps after rendering commits every step",
+          "[runtime][streaming][gpu]") {
+    TempDir tmp;
+    write_textured_model(tmp.dir, "tex");
+    write(tmp.dir / "cells" / "hlod.manifest.json", R"({ "cells": [{ "cell": [5, 0], "hlod_mesh": "" }] })");
+    write(tmp.dir / "cells" / "cell_5_0.yun.cell.json", R"({ "version": "1.0", "entities": [{ "id": "Tex",
+        "components": { "Transform": { "position": [55, 0, 5] }, "MeshRenderer": { "mesh": "tex.gltf" } } }] })");
+    const auto scene = tmp.dir / "world.yun.scene.json";
+    write(scene, R"({ "version": "1.0", "entities": [
+        { "id": "Cam", "components": { "Transform": { "position": [200, 2, 5] }, "Camera": { "primary": true } } },
+        { "id": "World", "components": { "Transform": {}, "WorldPartition": { "cells_dir": "cells", "cell_size_m": 10,
+          "load_radius_m": 12, "unload_radius_m": 18, "hlod_radius_m": 0, "commit_budget_ms": 1.5 } } }] })");
+    EngineRuntime rt;
+    double fake_ms = 0.0;
+    auto cfg = gpu_config(false);
+    cfg.streaming_clock = [&fake_ms] { return fake_ms += 2.0; }; // one unit per budget
+    if (!rt.initialize(cfg)) SKIP("Headless Vulkan runtime unavailable");
+    REQUIRE(rt.load_scene_file(scene).has_value());
+    (void)frame(rt); // the runtime has rendered (editor), then a playtest steps without rendering
+    move_camera(rt, 55.0f, 5.0f);
+    bool active = false;
+    for (int step = 1; step <= 400 && !active; ++step) {
+        const auto prev = rt.streaming_stats();
+        REQUIRE(rt.step_simulation(1, 1.0f / 60.0f, 1).has_value());
+        const auto s = rt.streaming_stats();
+        // The first 8 steps may still be one player frame's substeps sharing a budget.
+        if (step > 8 && prev.cells_committing > 0u) CHECK(s.commit_units_last_update >= 1u);
+        active = s.cells_active == 1u && s.cells_committing == 0u;
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    CHECK(active);
 }
