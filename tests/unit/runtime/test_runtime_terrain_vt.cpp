@@ -4,7 +4,9 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "../pbr/terrain_test_helpers.hpp"
+#include "cmd_vt.hpp"
 #include "runtime_terrain_vt.hpp"
+#include "yunreal/asset/image_io.hpp"
 #include "yunreal/runtime/engine_runtime.hpp"
 
 #include <algorithm>
@@ -320,4 +322,49 @@ TEST_CASE("Runtime SVT: Terrain.virtual_texture_pack streams into the rendered t
     INFO("center albedo " << int((*albedo)[center]) << "," << int((*albedo)[center + 1]) << ","
                           << int((*albedo)[center + 2]));
     CHECK(std::abs(int((*albedo)[center + 2]) - 67) <= 8);
+}
+
+TEST_CASE("yunreal_cli vt build turns an image into a .yun.vt pack", "[runtime][terrain][vt]") {
+    TempDirGuard tmp;
+    asset::ImageRgba8 img{.width = 300, .height = 200};
+    for (u32 y = 0; y < img.height; ++y) {
+        for (u32 x = 0; x < img.width; ++x) {
+            img.pixels.insert(img.pixels.end(), {static_cast<u8>(x % 256u), static_cast<u8>(y % 256u), 7, 255});
+        }
+    }
+    const auto png = tmp.dir / "macro.png";
+    REQUIRE(asset::write_png_rgba8(png.string(), img).has_value());
+
+    CHECK(cli::default_vt_size(300, 200) == 512u);
+    CHECK(cli::default_vt_size(128, 1) == 128u);
+    CHECK(cli::default_vt_size(4096, 4096) == 4096u);
+    const std::string out = (tmp.dir / "macro.yun.vt").string();
+    const std::string png_arg = png.string();
+    std::array<std::string_view, 4> args{"build", png_arg, "--out", out};
+    REQUIRE(cli::handle_vt(args) == 0);
+    auto pack = runtime::vt::VtPageSource::open_file(tmp.dir / "macro.yun.vt");
+    REQUIRE(pack.has_value());
+    CHECK((*pack)->header().virtual_size == 512u);
+    CHECK((*pack)->header().mip_count == 3u); // 4x4, 2x2, 1x1 pages
+    CHECK((*pack)->header().page_count == 21u);
+    CHECK(std::filesystem::file_size(tmp.dir / "macro.yun.vt") == 32u + 21u * 8u + 21u * runtime::vt::kPageBytes);
+    auto page = (*pack)->read_page(0, 0, 0);
+    REQUIRE(page.has_value());
+    const auto at = [&](u32 i, u32 j) {
+        const u8* p = page->data() + (static_cast<usize>(j) * tvt::kPagePayload + i) * 4u;
+        return std::array<u8, 4>{p[0], p[1], p[2], p[3]};
+    };
+    CHECK(at(tvt::kPageBorder, tvt::kPageBorder) == std::array<u8, 4>{0, 0, 7, 255}); // virtual (0, 0)
+    CHECK(at(0, 0) == at(tvt::kPageBorder, tvt::kPageBorder));                       // clamped border
+
+    // Explicit size, and the errors.
+    auto r = cli::build_vt_from_image(png, tmp.dir / "small.yun.vt", 256);
+    REQUIRE(r.has_value());
+    CHECK(r->source_width == 300u);
+    CHECK(r->virtual_size == 256u);
+    CHECK(r->page_count == 5u);
+    CHECK_FALSE(cli::build_vt_from_image(png, tmp.dir / "bad.yun.vt", 300).has_value());
+    CHECK_FALSE(cli::build_vt_from_image(tmp.dir / "missing.png", tmp.dir / "m.yun.vt", 0).has_value());
+    std::array<std::string_view, 1> no_out{"build"};
+    CHECK(cli::handle_vt(no_out) == 1);
 }

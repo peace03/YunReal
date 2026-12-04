@@ -1,5 +1,6 @@
 #include "cmd_asset_import.hpp"
 #include "cmd_project.hpp"
+#include "cmd_vt.hpp"
 #include "headless_renderer.hpp"
 #include "hlod_baker.hpp"
 #if YR_HAS_VFX_REVIEW
@@ -85,6 +86,8 @@ void print_usage() {
               << "            [--no-bottom-pivot] [--no-collider]          Import glTF into prefab + report\n"
               << "  hlod      bake --scene <path> [--tile-size 256] [--max-atlas 4096] [--ratio 0.25]\n"
               << "                                                        Bake World Partition HLOD meshes + atlases\n"
+              << "  vt        build <image> --out <pack.yun.vt> [--size <128*2^k>]\n"
+              << "                                                        Image -> SVT page pack (Terrain.virtual_texture_pack)\n"
               << "  vfx-review <recipe.json> --out <dir> [--width 384] [--height 216] [--fps 25] [--seed <u64>]\n"
               << "             [--cost-width 1600] [--cost-height 900] [--golden <dir>]\n"
               << "             [--p2 [--tier low|medium|high]]  (P2 quality floor; exit 2 when a gate fails)\n"
@@ -397,6 +400,9 @@ int main(int argc, char** argv) {
         }
         if (subcommand == "hlod") {
             return yr::cli::handle_hlod(sub_args);
+        }
+        if (subcommand == "vt") {
+            return yr::cli::handle_vt(sub_args);
         }
 #if YR_HAS_VFX_REVIEW
         if (subcommand == "vfx-review") {
