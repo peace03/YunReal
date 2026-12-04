@@ -35,7 +35,13 @@ Instead of rewriting a 5,000-line scene file and risking accidental entity delet
 
 ## 4. 지형 컴포넌트 (`Terrain`, ECR-G01/G02)
 - `Terrain`은 `Transform.position`을 원점으로 하는 하이트필드 지형입니다(회전 없음·단위 스케일 필수, 위반 시 렌더·콜라이더 모두 경고 후 생략). `.r16` 샘플 (x, z)는 `position + (x, 0, z)·sample_spacing_m`, 높이 `height_offset + height_scale·정규화값`에 놓입니다.
-- 필드: `heightmap`/`heightmap_width`/`heightmap_height`, `sample_spacing_m`, `height_scale`, `height_offset`, `splatmaps`(RGBA8 1~2장, 레이어 0-3/4-7 가중치), `layers`(1~8개 `TerrainLayer{albedo, normal, orm, height, tiling_m}`), `cliff_layer`, `cliff_slope_threshold`, `blend_depth`, `macro_albedo`, `detail_fade_start_m`/`detail_fade_end_m`, `clipmap_cell_m`/`clipmap_levels`, `visible`, `cast_shadows`, `generate_collider`, `friction`, `layer`(쿼리 레이어 비트).
+- 필드: `heightmap`/`heightmap_width`/`heightmap_height`, `sample_spacing_m`, `height_scale`, `height_offset`, `splatmaps`(RGBA8 1~2장, 레이어 0-3/4-7 가중치), `layers`(1~8개 `TerrainLayer{albedo, normal, orm, height, tiling_m}`), `cliff_layer`, `cliff_slope_threshold`, `blend_depth`, `macro_albedo`, `detail_fade_start_m`/`detail_fade_end_m`, `macro_tint_strength`/`macro_tint_blur_m`, `holes`, `clipmap_cell_m`/`clipmap_levels`, `visible`, `cast_shadows`, `generate_collider`, `friction`, `layer`(쿼리 레이어 비트).
+- **Hole** (`holes`, 최대 8개 `TerrainHole{min, max, cut_collider}`): 지형 로컬 XZ(미터, `Transform.position` 기준, `FoliageField.area_min/max`와 같은 좌표) 사각형 `min <= p < max` 안의 지형을 그리지 않습니다. G-Buffer, CSM 캐스터, SVT 피드백이 모두 건너뜁니다. 히어로 메시나 동굴 입구를 그 자리에 놓을 때 씁니다. 콜라이더는 기본으로 유지되고, `cut_collider: true`면 하이트필드 콜라이더에서도 뺍니다. 콜라이더 구멍은 샘플 격자 단위라 사각형 안에 완전히 들어가는 셀만 빠집니다(안쪽으로 내림, 두 모서리 셀의 대각선 반대쪽 반 셀은 남음). min이 max보다 작지 않거나 유한하지 않은 사각형과 9번째부터는 한 번 경고하고 무시합니다. 식생(`FoliageField`)과 렌더하지 않는 해석 높이는 hole을 보지 않습니다. 예:
+  ```json
+  "Terrain": { "...": "...", "holes": [ { "min": [338.7, 630.5], "max": [581.1, 754.0] } ],
+               "macro_tint_strength": 1.0, "macro_tint_blur_m": 4.0 }
+  ```
+- **근경 매크로 틴트** (`macro_tint_strength` 0~1, 기본 0 = 꺼짐): 근경 레이어 알베도에 `매크로 저주파 색 / 레이어 타일 평균` 비율을 곱해, 레이어 디테일은 남기고 평균 색만 매크로를 따르게 합니다. `macro_tint_blur_m`(기본 0)은 틴트에 쓰는 매크로의 텍셀 하한(미터)입니다. 0이면 평소 매크로 샘플을 그대로 쓰고, 4면 4m보다 고운 매크로 무늬는 틴트에서 빠집니다. 매크로(`macro_albedo` 또는 `virtual_texture_pack`)가 없으면 효과가 없습니다.
 - **런타임** (`runtime_terrain.cpp`): 첫 `Terrain` 엔티티를 렌더합니다. 하이트맵을 미터로 변환해 R32F로 올리고, 레이어 텍스처는 모두 같은 정사각 해상도여야 하며(아니면 경고 후 미렌더) 빈 슬롯은 기본값(알베도 회색, 노멀 (128,128,255), ORM (255,230,0))으로 채워 밉 체인과 함께 `Texture2DArray` 3종(albedo+height(A) sRGB, normal, ORM)으로 구성합니다. GPU 자산은 엔티티·경로 시그니처가 바뀔 때만 다시 만들고, 머티리얼 스칼라는 매 프레임 반영합니다.
 - **물리**: `generate_collider`이면 같은 하이트맵 로더(`detail::load_terrain_heights`)를 쓰는 `PhysicsWorld::set_heightfield_provider`로 정적 Jolt `HeightFieldShape`(user_data = 엔티티 id, `friction`, `layer`)를 자동 생성하며, `ctx.raycast`와 물리 쿼리가 렌더와 같은 표면을 봅니다. 입력이 바뀌면 재생성, 컴포넌트 제거 시 바디를 제거합니다.
 
