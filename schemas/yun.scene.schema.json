@@ -279,6 +279,7 @@
             "crest_foam_threshold": { "type": "number", "default": 0.0 },
             "crest_foam_intensity": { "type": "number", "minimum": 0.0, "default": 1.0 },
             "foam_texture": { "type": "string", "default": "" },
+            "shore_foam_mask": { "type": "string", "default": "" },
             "detail_normal_texture": { "type": "string", "default": "" },
             "clipmap_levels": { "type": "integer", "minimum": 1, "maximum": 12, "default": 6 },
             "clipmap_cell_m": { "type": "number", "exclusiveMinimum": 0.0, "default": 0.5 },

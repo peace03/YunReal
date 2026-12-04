@@ -378,6 +378,8 @@ struct PbrWaterData {
     f32 crest_foam_threshold = 0.0f;
     f32 crest_foam_intensity = 1.0f;
     rhi::TextureHandle foam_tex{};          ///< optional RGBA8 foam pattern (R), tiles every 4 m
+    rhi::TextureHandle shore_foam_mask_tex{}; ///< optional RGBA8 mask (R scales shore foam) over shore_foam_mask_rect
+    std::array<f32, 4> shore_foam_mask_rect{}; ///< world XZ of mask uv (0, 0) and the XZ extent of uv (1, 1)
     rhi::TextureHandle detail_normal_tex{}; ///< optional tangent-space ripple normals, tiles every 8 m
     u32 clipmap_levels = 6;
     f32 clipmap_cell_m = 0.5f;

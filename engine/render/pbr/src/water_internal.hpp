@@ -28,8 +28,9 @@ struct alignas(16) WaterConstantsGpu {
     std::array<f32, 4> fft{400.0f, 100.0f, 25.0f, 0.0f};          // xyz: cascade lengths (m), w: 1 = FFT waves
     std::array<f32, 4> fft_params{0.6f, 0.0f, 0.0f, 0.0f};       // x: choppiness lambda, yzw: longest wave per cascade
     std::array<std::array<f32, 4>, 2 * water::kMaxWaves> waves{}; // (dir.xz, k, A), (omega, phase, Q, 0)
+    std::array<f32, 4> foam_mask{};                               // xy: mask uv (0, 0) world XZ, zw: 1 / extent
 };
-static_assert(sizeof(WaterConstantsGpu) == 608);
+static_assert(sizeof(WaterConstantsGpu) == 624);
 
 /// cbuffer WaterFxConstants (shaders/pbr/deferred_lighting.slang): underwater sun caustics.
 struct alignas(16) WaterFxConstantsGpu {
@@ -73,6 +74,7 @@ struct WaterReflectionVariant {
 inline constexpr u32 kWaterFlagIbl = 1u;
 inline constexpr u32 kWaterFlagFoamTex = 2u;
 inline constexpr u32 kWaterFlagDetailNormal = 4u;
+inline constexpr u32 kWaterFlagFoamMask = 8u;
 
 /// cbuffer FftConstants (shaders/pbr/water_fft_*.slang).
 struct alignas(16) WaterFftConstantsGpu {

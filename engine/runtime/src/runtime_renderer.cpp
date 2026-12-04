@@ -396,6 +396,18 @@ rhi::TextureHandle EngineRuntime::Impl::upload_texture_mips(const std::string& k
                                                             const std::string& debug_name,
                                                             bool srgb,
                                                             const std::vector<asset::ImageRgba8>& mips) {
+    const rhi::TextureHandle handle = create_texture_mips(debug_name, srgb, mips);
+    texture_cache.emplace(key, handle); // cache failures too: never retry every frame
+    return handle;
+}
+
+rhi::TextureHandle EngineRuntime::Impl::upload_uncached_texture(const std::filesystem::path& path, bool srgb) {
+    return create_texture_mips(detail::path_to_utf8(path.filename()), srgb, decode_texture_mips(path, srgb));
+}
+
+rhi::TextureHandle EngineRuntime::Impl::create_texture_mips(const std::string& debug_name,
+                                                            bool srgb,
+                                                            const std::vector<asset::ImageRgba8>& mips) {
     rhi::TextureHandle handle{};
     if (!mips.empty()) {
         auto created = device->create_texture({
@@ -417,7 +429,6 @@ rhi::TextureHandle EngineRuntime::Impl::upload_texture_mips(const std::string& k
             }
         }
     }
-    texture_cache.emplace(key, handle); // cache failures too: never retry every frame
     return handle;
 }
 
@@ -581,6 +592,7 @@ void EngineRuntime::Impl::shutdown_gpu() {
 
     destroy_foliage_gpu();
     destroy_terrain_gpu();
+    destroy_water_foam_mask();
     if (pbr_initialized) {
         pbr_pipeline.destroy(*device);
         pbr_initialized = false;

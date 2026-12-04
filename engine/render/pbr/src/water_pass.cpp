@@ -44,6 +44,7 @@ constexpr f32 kRtNormalBias = 0.02f;
     }
     bindings.push_back({.set = 0, .binding = 13, .kind = rhi::BindingKind::ConstantBuffer}); // ECR-G07 cloud shadow
     bindings.push_back({.set = 0, .binding = 14, .is_texture = true, .kind = rhi::BindingKind::TextureSrv});
+    bindings.push_back({.set = 0, .binding = 20, .is_texture = true, .kind = rhi::BindingKind::TextureSrv}); // foam mask
     return bindings;
 }
 
@@ -384,7 +385,12 @@ Result<void> PbrPipeline::Impl::render_water(rhi::IRhiDevice& device, rhi::IRhiC
                                                                        : glm::normalize(Vec3(-0.4f, 0.8f, -0.3f));
     const f32 sun_scale = std::max(0.0f, lights.sun.intensity_lux) / 30000.0f;
     const bool has_ibl = ibl.irradiance_cubemap.is_valid() && ibl.prefilter_cubemap.is_valid();
-    const u32 flags = (has_ibl ? pbr_detail::kWaterFlagIbl : 0u) |
+    const f32 mask_w = w.shore_foam_mask_rect[2];
+    const f32 mask_d = w.shore_foam_mask_rect[3];
+    const bool foam_mask = w.shore_foam_mask_tex.is_valid() && std::isfinite(w.shore_foam_mask_rect[0]) &&
+                           std::isfinite(w.shore_foam_mask_rect[1]) && std::isfinite(mask_w) && std::isfinite(mask_d) &&
+                           mask_w > 0.0f && mask_d > 0.0f;
+    const u32 flags = (has_ibl ? pbr_detail::kWaterFlagIbl : 0u) | (foam_mask ? pbr_detail::kWaterFlagFoamMask : 0u) |
                       (w.foam_tex.is_valid() ? pbr_detail::kWaterFlagFoamTex : 0u) |
                       (w.detail_normal_tex.is_valid() ? pbr_detail::kWaterFlagDetailNormal : 0u);
     const f32 t = pbr_detail::wrapped_water_time(w.time_seconds);
@@ -418,6 +424,9 @@ Result<void> PbrPipeline::Impl::render_water(rhi::IRhiDevice& device, rhi::IRhiC
         .fft = {fft_lengths[0], fft_lengths[1], fft_lengths[2], fft ? 1.0f : 0.0f},
         .fft_params = {std::clamp(finite_max(w.choppiness, 0.0f, 0.0f), 0.0f, 2.0f), fft_waves[0],
                        fft_waves[1], fft_waves[2]},
+        .foam_mask = foam_mask ? std::array<f32, 4>{w.shore_foam_mask_rect[0], w.shore_foam_mask_rect[1], 1.0f / mask_w,
+                                                    1.0f / mask_d}
+                               : std::array<f32, 4>{},
     };
     for (u32 i = 0; i < water::kMaxWaves; ++i) {
         const auto& g = waves[i];
@@ -531,6 +540,7 @@ Result<void> PbrPipeline::Impl::render_water(rhi::IRhiDevice& device, rhi::IRhiC
     cmd_list.set_sampler(0, 12, point_clamp_sampler);
     cmd_list.set_uniform_buffer(0, 13, cloud_cb->buffer, cloud_cb->offset_bytes, cloud_cb->size_bytes);
     cmd_list.set_texture(0, 14, pbr_detail::cloud_shadow_on(atmo.frame) ? atmo.frame.cloud_shadow : fallback_white_tex);
+    cmd_list.set_texture(0, 20, foam_mask ? w.shore_foam_mask_tex : fallback_white_tex);
     if (reflection_tex.is_valid()) {
         cmd_list.set_texture(0, 15, reflection_tex);
     }

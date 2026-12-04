@@ -115,7 +115,50 @@ void EngineRuntime::Impl::update_water_render() {
     };
     data.foam_tex = texture(surface->foam_texture);
     data.detail_normal_tex = texture(surface->detail_normal_texture);
+    if (!surface->shore_foam_mask.empty()) {
+        // Same UV as Terrain.splatmaps / FoliageField.placement_masks: the first Terrain's extent.
+        const ecs::Transform* tr = nullptr;
+        const ecs::Terrain* terrain = nullptr;
+        world.raw().each([&](const ecs::Transform& t, const ecs::Terrain& c) {
+            if (terrain == nullptr) {
+                tr = &t;
+                terrain = &c;
+            }
+        });
+        // Same validity rule as update_terrain_render (a 0 / negative / non-finite spacing is not rendered).
+        if (terrain != nullptr && terrain->heightmap_width > 1u && terrain->heightmap_height > 1u &&
+            std::isfinite(terrain->sample_spacing_m) && terrain->sample_spacing_m > 0.0f) {
+            data.shore_foam_mask_tex = water_foam_mask_texture(surface->shore_foam_mask);
+            data.shore_foam_mask_rect = {tr->position[0], tr->position[2],
+                                         static_cast<f32>(terrain->heightmap_width - 1u) * terrain->sample_spacing_m,
+                                         static_cast<f32>(terrain->heightmap_height - 1u) * terrain->sample_spacing_m};
+        } else if (!warned_water_foam_mask) {
+            log_warn("WaterSurface.shore_foam_mask needs a Terrain with sample_spacing_m > 0 (its splat UV); "
+                     "the mask is ignored.");
+            warned_water_foam_mask = true;
+        }
+    }
+    if (surface->shore_foam_mask.empty()) destroy_water_foam_mask();
     pbr_pipeline.set_water(data);
+}
+
+rhi::TextureHandle EngineRuntime::Impl::water_foam_mask_texture(const std::string& key) {
+    const std::string signature = detail::path_to_utf8(active_scene_dir) + '|' + key + '#' +
+                                  detail::file_stamp(water_foam_mask_files, active_scene_dir, {key});
+    if (signature != water_foam_mask.signature) {
+        destroy_water_foam_mask();
+        water_foam_mask.signature = signature;
+        water_foam_mask.tex = upload_uncached_texture(detail::resolve_terrain_asset(active_scene_dir, key), false);
+    }
+    return water_foam_mask.tex; // invalid (unmasked foam) while the file is missing or undecodable
+}
+
+void EngineRuntime::Impl::destroy_water_foam_mask() {
+    if (device && water_foam_mask.tex.is_valid()) {
+        device->wait_idle(); // still referenced by frames in flight
+        device->destroy_texture(water_foam_mask.tex);
+    }
+    water_foam_mask = {};
 }
 
 } // namespace yr::runtime
