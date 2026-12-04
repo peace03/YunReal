@@ -422,6 +422,14 @@ Result<ecs::SceneDocument> EngineRuntime::Impl::activate_scene(
     if (world.raw().count<ecs::ParticleEmitter>() > 0) {
         (void)ensure_particles();
     }
+    // Same for VfxEffect: pipelines and every recipe of the scene are ready before its first frame.
+    vfx_recipes.clear();
+    if (world.raw().count<ecs::VfxEffect>() > 0 && ensure_vfx_effects()) {
+        world.raw().each([&](const ecs::VfxEffect& fx) {
+            std::string key;
+            (void)vfx_recipe_for(fx, key);
+        });
+    }
 #endif
 
     if (config.enable_hot_reload) {

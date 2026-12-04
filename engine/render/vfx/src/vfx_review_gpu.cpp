@@ -27,7 +27,9 @@ namespace {
     return {reinterpret_cast<const char*>(u.data()), u.size()};
 }
 
-[[nodiscard]] Result<std::filesystem::path> resolve_shader_dir(const std::string& override_dir) {
+} // namespace
+
+Result<std::filesystem::path> resolve_shader_dir(const std::string& override_dir) {
     std::error_code ec;
     if (!override_dir.empty()) {
         const std::filesystem::path dir = std::filesystem::path(std::u8string_view(
@@ -50,8 +52,6 @@ namespace {
     if (auto p = search(std::filesystem::path(__FILE__).parent_path()); !p.empty()) return p;
     return make_error(ErrorCode::NotFound, "Unable to locate shaders/vfx/vfx_review.slang.");
 }
-
-} // namespace
 
 PackedLayers pack_layers(std::span<const VfxEffectPlacement> effects) {
     PackedLayers out;

@@ -526,3 +526,39 @@ void cs_tonemap(uint3 tid : SV_DispatchThreadID) {
     float3 hdr = g_src.Load(int3(tid.xy, 0)).rgb + bloom * post.y;
     g_ldr_out[tid.xy] = float4(linear_to_srgb(aces_fitted(hdr * post.z)), 1.0f);
 }
+
+// ---- Main runtime (VfxEffect component, render::VfxEffects) -----------------------------------
+// Same particles as fs_draw_p2, composited onto the engine's hdr_lit: the scene distance comes from
+// the D32 depth (reversed-Z, 0 = sky) via inv_view_proj, lighting from the runtime sun + IBL
+// irradiance, and the output is premultiplied (blend One / InvSrcAlpha): alpha layers (rgb*a, a),
+// additive layers (rgb*a, 0), so both share one back-to-front draw. p2.yz = viewport size.
+[[vk::binding(13, 0)]] TextureCube<float4> g_irradiance;
+[[vk::binding(14, 0)]] SamplerState g_linear_clamp;
+
+float scene_distance(float2 pixel) {
+    float d = g_depth.Load(int3(int2(pixel), 0));
+    if (d <= 0.0f) return kSky;
+    float2 uv = pixel / float2(p2.yz);
+    float2 ndc = float2(uv.x * 2.0f - 1.0f, 1.0f - uv.y * 2.0f);
+    float4 world_h = mul(inv_view_proj, float4(ndc, d, 1.0f));
+    return length(world_h.xyz / max(abs(world_h.w), 1e-6f) - cam_pos.xyz);
+}
+
+[shader("fragment")]
+float4 fs_draw_main(VsOut i) : SV_Target {
+    float scene = scene_distance(i.position.xy);
+    float3 to_frag = i.world - cam_pos.xyz;
+    float dist = length(to_frag);
+    float fade = i.shade.y > 0.0f ? saturate((scene - dist) / i.shade.y) : (dist <= scene ? 1.0f : 0.0f);
+    if (fade <= 0.0f) discard;
+    float3 n = -to_frag / max(dist, 1e-6f);
+    if (i.mode.x == 0u) {
+        n = normalize(cam_right.xyz * i.uv.x + cam_up.xyz * i.uv.y + n * sqrt(saturate(1.0f - dot(i.uv, i.uv))));
+    }
+    float wrap = saturate(dot(n, sun_dir.xyz) * 0.5f + 0.5f);
+    float3 light = g_irradiance.SampleLevel(g_linear_clamp, n, 0.0f).rgb + sun_color.rgb * wrap / 3.14159265f;
+    float r2 = i.mode.x == 1u ? i.uv.x * i.uv.x : dot(i.uv, i.uv);
+    float a = i.color.a * saturate(1.0f - r2) * fade;
+    float3 rgb = (i.color.rgb * lerp(float3(1.0f, 1.0f, 1.0f), light, i.shade.x) + i.emission) * a;
+    return float4(rgb, i.mode.y == 1u ? 0.0f : a);
+}

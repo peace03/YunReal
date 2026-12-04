@@ -23,7 +23,8 @@ struct Unit {
 // ponytail: CPU sort after a state readback (deterministic, O(n log n) per render). The main-runtime
 // path (next bundle) wants a GPU bitonic sort over the same keys instead of the readback.
 std::vector<u32> build_draw_order(const PackedLayers& packed, std::span<const VfxEffectPlacement> effects,
-                                  std::span<const u8> state, const DrawView& view, u32 layer_mask) {
+                                  std::span<const u8> state, const DrawView& view, u32 layer_mask,
+                                  bool include_dead) {
     // Effects back-to-front (lower sort_priority first), then by index for determinism.
     std::vector<u32> effect_order(effects.size());
     std::vector<f32> anchor(effects.size());
@@ -58,7 +59,7 @@ std::vector<u32> build_draw_order(const PackedLayers& packed, std::span<const Vf
                 std::memcpy(&steps, s + 36, sizeof(steps));
                 const f32 age = f[3];
                 const f32 life = f[7];
-                if (age < 0.0f || life <= 0.0f || (ribbon && steps < 2u)) continue; // drawn degenerate anyway
+                if (!include_dead && (age < 0.0f || life <= 0.0f || (ribbon && steps < 2u))) continue; // drawn degenerate anyway
                 units.push_back({view_depth({f[0], f[1], f[2]}, view), l.draw[1] / 6u + k * segments, segments});
             }
         }

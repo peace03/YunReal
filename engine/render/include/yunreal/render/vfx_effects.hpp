@@ -1,0 +1,72 @@
+#pragma once
+
+// AI VFX P2: recipe effects (ecs::VfxEffect) in the main render graph.
+
+#include "yunreal/core/result.hpp"
+#include "yunreal/core/types.hpp"
+#include "yunreal/render/pbr_passes.hpp"
+#include "yunreal/render/render_graph.hpp"
+#include "yunreal/render/vfx_recipe.hpp"
+#include "yunreal/rhi/rhi_device.hpp"
+
+#include <array>
+#include <memory>
+#include <span>
+#include <string>
+
+namespace yr::render {
+
+struct VfxEffectsDesc {
+    std::string output_resource = "hdr_lit"; ///< RGBA16_FLOAT, composited premultiplied (RGB only, alpha kept)
+    std::string depth_resource = "depth";     ///< D32 reversed-Z scene depth, read as SRV (soft particles, occlusion)
+    std::string insert_before = "taa";        ///< passes go before this one when the graph has it, else appended
+    std::string shader_dir;                   ///< empty = locate shaders/vfx automatically
+};
+
+struct VfxEffectInstance {
+    const VfxRecipe* recipe = nullptr; ///< tier already applied; must outlive the frame
+    std::array<f32, 3> position{0.0f, 0.0f, 0.0f};
+    u64 id = 0;           ///< stable identity (entity id)
+    std::string key;      ///< recipe identity (path + tier): a change rebuilds and restarts the effect
+};
+
+struct VfxEffectsLighting {
+    std::array<f32, 3> to_sun{0.0f, 1.0f, 0.0f}; ///< unit, toward the sun
+    std::array<f32, 3> sun_radiance{0.0f, 0.0f, 0.0f};
+    rhi::TextureHandle irradiance_cubemap{};      ///< required (IBL diffuse)
+};
+
+struct VfxEffectsStats {
+    u32 effects = 0;     ///< instances drawn in the last frame
+    u32 particles = 0;   ///< simulated slots
+    f64 sort_ms = 0.0;   ///< CPU draw-order build of the last frame
+};
+
+/// Simulates and draws VfxEffect recipes: compute "vfx_effects_simulate" + graphics "vfx_effects_draw"
+/// before TAA (bloom and tone mapping apply). Pipelines are compiled by initialize() (scene activation);
+/// register_with_rdg() never compiles. Draw order: effects by sort_priority then distance, particles
+/// back-to-front from a non-blocking state readback two frames old. Register nothing when there is no
+/// instance: such frames have no VFX pass or resource.
+class VfxEffects {
+public:
+    VfxEffects();
+    ~VfxEffects();
+    VfxEffects(const VfxEffects&) = delete;
+    VfxEffects& operator=(const VfxEffects&) = delete;
+
+    [[nodiscard]] Result<void> initialize(rhi::IRhiDevice& device, const VfxEffectsDesc& desc = {});
+    /// `instances` must not be empty. At most kVfxMaxLayers layers / kVfxMaxSlots slots over all
+    /// instances: later instances past either limit are skipped (warned once).
+    [[nodiscard]] Result<void> register_with_rdg(RenderGraph& graph, const PbrCameraData& camera,
+                                                 std::span<const VfxEffectInstance> instances, f32 dt,
+                                                 const VfxEffectsLighting& lighting);
+    [[nodiscard]] VfxEffectsStats stats() const noexcept;
+    [[nodiscard]] bool initialized() const noexcept;
+    void destroy(rhi::IRhiDevice& device);
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+
+} // namespace yr::render

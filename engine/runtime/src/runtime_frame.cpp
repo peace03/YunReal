@@ -103,6 +103,39 @@ bool EngineRuntime::Impl::ensure_particles() {
     particles_initialized = true;
     return true;
 }
+
+bool EngineRuntime::Impl::ensure_vfx_effects() {
+    if (vfx_effects.initialized()) {
+        return true;
+    }
+    if (vfx_failed || !config.enable_particles || !device) {
+        return false;
+    }
+    if (auto r = vfx_effects.initialize(*device); !r) {
+        vfx_failed = true;
+        log_warn("VFX effects unavailable, VfxEffect skipped: " + describe(r.error()));
+        return false;
+    }
+    return true;
+}
+
+const render::VfxRecipe* EngineRuntime::Impl::vfx_recipe_for(const ecs::VfxEffect& fx, std::string& key) {
+    const std::filesystem::path path = detail::resolve_scene_asset_path(active_scene_dir, fx.recipe);
+    key = (path.empty() ? fx.recipe : path.generic_string()) + "|" + fx.tier;
+    auto it = vfx_recipes.find(key);
+    if (it == vfx_recipes.end()) {
+        Result<render::VfxRecipe> recipe = path.empty()
+            ? Result<render::VfxRecipe>(make_error(ErrorCode::NotFound, "VFX recipe not found.", fx.recipe))
+            : render::load_vfx_recipe(path);
+        if (recipe) {
+            auto tier = render::parse_vfx_tier(fx.tier);
+            recipe = tier ? render::apply_vfx_tier(*recipe, *tier) : Result<render::VfxRecipe>(std::unexpected(tier.error()));
+        }
+        if (!recipe) log_warn("VfxEffect '" + fx.recipe + "' skipped: " + describe(recipe.error()));
+        it = vfx_recipes.emplace(key, recipe ? std::optional(std::move(*recipe)) : std::nullopt).first;
+    }
+    return it->second ? &*it->second : nullptr;
+}
 #endif
 
 Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
@@ -477,6 +510,35 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
             return std::unexpected(r.error());
         }
         alive_particles = gpu_particles.stats().alive_estimate;
+    }
+    // AI VFX P2: enabled VfxEffects, same composite point as the particles above. None = no pass.
+    std::vector<render::VfxEffectInstance> vfx_instances;
+    if (config.enable_particles && !vfx_failed) {
+        world.raw().each([&](flecs::entity e, const ecs::Transform& tr, const ecs::VfxEffect& fx) {
+            std::string key;
+            if (!fx.enabled) return;
+            const render::VfxRecipe* recipe = vfx_recipe_for(fx, key);
+            if (!recipe) return;
+            const Mat4 m = ecs::world_matrix(e, tr);
+            vfx_instances.push_back({.recipe = recipe, .position = {m[3][0], m[3][1], m[3][2]},
+                                     .id = static_cast<u64>(e.id()), .key = std::move(key)});
+        });
+    }
+    if (!vfx_instances.empty() && ensure_vfx_effects()) {
+        const render::IblResources env = dynamic_sky ? pbr_pipeline.current_ibl() : ibl;
+        const auto& d = lights.sun_direction; // travel direction; the shader wants toward the sun
+        const f32 len = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+        const f32 inv = len > 0.0f ? -1.0f / len : 0.0f;
+        const f32 sun_scale = (std::max)(0.0f, lights.sun.intensity_lux) / 30000.0f; // as pbr_transparent
+        const render::VfxEffectsLighting vfx_light{
+            .to_sun = {d[0] * inv, d[1] * inv, d[2] * inv},
+            .sun_radiance = {lights.sun.color[0] * sun_scale, lights.sun.color[1] * sun_scale, lights.sun.color[2] * sun_scale},
+            .irradiance_cubemap = env.irradiance_cubemap};
+        if (auto r = vfx_effects.register_with_rdg(render_graph, camera, vfx_instances,
+                                                   particles_frozen() ? 0.0f : config.fixed_dt, vfx_light);
+            !r) {
+            return std::unexpected(r.error());
+        }
     }
 #endif
     if (auto r = render_graph.mark_output("final_ldr"); !r) {

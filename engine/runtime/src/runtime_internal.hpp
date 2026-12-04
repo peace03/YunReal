@@ -19,6 +19,7 @@
 #include "yunreal/render/gpu_particles.hpp"
 #include "yunreal/render/meshlet_pipeline.hpp"
 #include "yunreal/render/rt_gi_pipeline.hpp"
+#include "yunreal/render/vfx_effects.hpp"
 #endif
 
 #ifdef YR_RUNTIME_HAS_SCRIPT
@@ -172,6 +173,15 @@ struct EngineRuntime::Impl {
     bool particles_need_reset = false;  ///< scene changed or no emitter ran: clear the pool before reuse
     /// Creates the particle pipelines/buffers once; false when particles are off or init failed.
     [[nodiscard]] bool ensure_particles();
+    /// AI VFX P2 VfxEffect recipes. Pipelines are built at scene activation when the scene has a
+    /// VfxEffect (no shader compile on a frame), else on first use.
+    render::VfxEffects vfx_effects;
+    bool vfx_failed = false; ///< init failed (warned once): VfxEffects stay skipped
+    /// Tiered recipes by "<resolved path>|<tier>"; nullopt = failed to load (warned once).
+    std::unordered_map<std::string, std::optional<render::VfxRecipe>> vfx_recipes;
+    [[nodiscard]] bool ensure_vfx_effects();
+    /// Loads (once) the recipe of `fx` for the active scene; nullptr when it cannot be used.
+    [[nodiscard]] const render::VfxRecipe* vfx_recipe_for(const ecs::VfxEffect& fx, std::string& key);
 #endif
 
     std::unordered_map<std::string, CachedGpuModel> mesh_cache;

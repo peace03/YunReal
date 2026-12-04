@@ -553,6 +553,8 @@ void EngineRuntime::Impl::shutdown_gpu() {
         particles_initialized = false;
     }
     particles_failed = false;
+    vfx_effects.destroy(*device);
+    vfx_failed = false;
     if (rt_gi_initialized) {
         rt_gi_pipeline.destroy(*device);
         rt_gi_initialized = false;

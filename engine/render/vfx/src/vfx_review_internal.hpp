@@ -76,9 +76,11 @@ struct DrawView {
 /// P2 draw order: global quad ids (vertex / 6 of the P1 single draw), effects back-to-front by
 /// sort_priority then bounds centre, each effect's live particles/ribbons back-to-front (sort =
 /// "depth") or in slot order ("none"). Layers whose bit is clear in `layer_mask` and dead or unborn
-/// particles are left out. `state` is the readback of the particle state buffer.
+/// particles are left out (kept when `include_dead`: a stale readback must not hide live particles).
+/// `state` is the readback of the particle state buffer.
 [[nodiscard]] std::vector<u32> build_draw_order(const PackedLayers& packed, std::span<const VfxEffectPlacement> effects,
-                                                std::span<const u8> state, const DrawView& view, u32 layer_mask);
+                                                std::span<const u8> state, const DrawView& view, u32 layer_mask,
+                                                bool include_dead = false);
 
 struct Pipelines {
     std::vector<rhi::ShaderHandle> shaders;
@@ -90,6 +92,10 @@ struct Pipelines {
 
     void release(rhi::IRhiDevice& device);
 };
+
+/// Directory holding vfx_review.slang: `override_dir` when set, else found from the working directory
+/// or this source tree.
+[[nodiscard]] Result<std::filesystem::path> resolve_shader_dir(const std::string& override_dir);
 
 /// Compiles shaders/vfx/vfx_review.slang (from `shader_dir`, or located automatically) and builds
 /// every pipeline. Leaves nothing allocated on failure.
