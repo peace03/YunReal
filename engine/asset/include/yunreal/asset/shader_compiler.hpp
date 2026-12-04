@@ -4,6 +4,7 @@
 #include "yunreal/core/types.hpp"
 
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -47,18 +48,26 @@ public:
     [[nodiscard]] virtual Result<CompiledShader> compile(const ShaderCompileDesc& desc) = 0;
 };
 
-/// Disk cache folder used by create_slang_compiler(): `YR_SHADER_CACHE_DIR` when set ("off" or "0"
-/// disables the cache), else `<exe dir>/shader-cache` when that folder exists (shipped by package.ps1),
+/// Writable disk cache folder: `YR_SHADER_CACHE_DIR` when set ("off" or "0" disables the cache),
 /// else `%LOCALAPPDATA%/YunReal/shader-cache`. Empty = no cache.
 [[nodiscard]] std::filesystem::path default_shader_cache_dir();
 
-/// Creates the default Slang runtime compiler instance with the default_shader_cache_dir() cache.
+/// Creates the default Slang runtime compiler. With `YR_SHADER_CACHE_DIR` set, that folder is the
+/// only cache. Otherwise new entries go to default_shader_cache_dir() (keyed per source folder, so
+/// several engine checkouts do not overwrite each other) and a `<exe dir>/shader-cache` folder
+/// shipped by package.ps1 is read but never written.
 [[nodiscard]] Result<std::unique_ptr<IShaderCompiler>> create_slang_compiler();
 
-/// Same, with an explicit cache folder (empty = no cache). Entries are keyed by content, not by
-/// absolute path: every file the compile read (#include / import, transitively) is re-hashed on each
-/// lookup, so an edited shader never reuses stale SPIR-V. The Slang global session is created only on
-/// the first cache miss.
+/// Same, with one explicit cache folder (empty = no cache), keyed without any absolute path so it
+/// can be shipped. An entry stores the hash of every byte Slang read (#include / import,
+/// transitively) and every path it probed and did not find; a lookup must see the same bytes and the
+/// same absences, so an edited or newly shadowing shader never reuses stale SPIR-V. The Slang
+/// global session is created only on the first cache miss.
 [[nodiscard]] Result<std::unique_ptr<IShaderCompiler>> create_slang_compiler(std::filesystem::path cache_dir);
+
+namespace detail {
+/// Test only: called after a successful compile, before its cache entry is written.
+void set_shader_cache_test_hook(std::function<void()> hook);
+} // namespace detail
 
 } // namespace yr::asset

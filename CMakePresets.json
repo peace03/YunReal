@@ -56,9 +56,6 @@
       "configurePreset": "windows-msvc-debug",
       "output": {
         "outputOnFailure": true
-      },
-      "environment": {
-        "YR_SHADER_CACHE_DIR": "off"
       }
     },
     {
@@ -66,9 +63,6 @@
       "configurePreset": "windows-msvc-release",
       "output": {
         "outputOnFailure": true
-      },
-      "environment": {
-        "YR_SHADER_CACHE_DIR": "off"
       }
     }
   ]

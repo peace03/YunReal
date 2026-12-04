@@ -30,11 +30,14 @@ struct Fixture {
 
     Fixture() {
         write_text(src, "#include \"common.slang\"\n"
+                        "#include \"sub/extra.slang\"\n"
                         "#ifndef SCALE\n#define SCALE 1.0\n#endif\n"
                         "RWStructuredBuffer<float> out_buf;\n"
                         "[shader(\"compute\")][numthreads(1, 1, 1)]\n"
-                        "void cs_main(uint3 id : SV_DispatchThreadID) { out_buf[id.x] = kValue * SCALE; }\n");
+                        "void cs_main(uint3 id : SV_DispatchThreadID) { out_buf[id.x] = kValue * SCALE * kExtra; }\n");
         write_text(inc_dir / "common.slang", "static const float kValue = 2.0;\n");
+        write_text(inc_dir / "sub" / "extra.slang", "static const float kExtra = 1.0;\n");
+        write_text(src.parent_path() / "sub" / "notes.txt", "unrelated\n"); // the sub-folder already exists
     }
     ~Fixture() {
         std::error_code ec;
@@ -118,12 +121,52 @@ TEST_CASE("Shader cache is invalidated by include edits, defines and shadowing f
         CHECK(scaled.bytecode == f.compile({}, {"SCALE=4.0"}).bytecode);
         CHECK(f.compile(f.cache).from_cache); // the original entry is still valid
     }
+    SECTION("include overwritten with its old timestamp kept") {
+        const auto inc = f.inc_dir / "common.slang";
+        const auto old_time = fs::last_write_time(inc);
+        write_text(inc, "static const float kValue = 3.0;\n");
+        fs::last_write_time(inc, old_time);
+        const auto after = f.compile(f.cache);
+        CHECK_FALSE(after.from_cache);
+        CHECK(after.bytecode == f.compile({}).bytecode);
+    }
+    SECTION("new file in an existing sub-folder that would shadow a sub-folder include") {
+        write_text(f.src.parent_path() / "sub" / "extra.slang", "static const float kExtra = 7.0;\n");
+        const auto shadowed = f.compile(f.cache);
+        CHECK_FALSE(shadowed.from_cache);
+        CHECK(shadowed.bytecode != before.bytecode);
+        CHECK(shadowed.bytecode == f.compile({}).bytecode);
+    }
     SECTION("new file that would shadow the include") {
         write_text(f.src.parent_path() / "common.slang", "static const float kValue = 5.0;\n");
         const auto shadowed = f.compile(f.cache);
         CHECK_FALSE(shadowed.from_cache);
         CHECK(shadowed.bytecode == f.compile({}).bytecode);
     }
+}
+
+TEST_CASE("Shader cache never pairs bytes changed during a compile with that compile's SPIR-V",
+          "[asset][slang][shader_cache]") {
+    Fixture f;
+    const auto inc = f.inc_dir / "common.slang";
+    const auto old_bytes = f.compile({}).bytecode;
+
+    // Slang has already read the include; it is then replaced (timestamp kept, as a copy tool does)
+    // before the entry is written.
+    asset::detail::set_shader_cache_test_hook([&] {
+        const auto old_time = fs::last_write_time(inc);
+        write_text(inc, "static const float kValue = 3.0;\n");
+        fs::last_write_time(inc, old_time);
+    });
+    const auto during = f.compile(f.cache);
+    asset::detail::set_shader_cache_test_hook({});
+    CHECK(during.bytecode == old_bytes);
+
+    const auto next = f.compile(f.cache);
+    CHECK_FALSE(next.from_cache);
+    CHECK(next.bytecode != old_bytes);
+    CHECK(next.bytecode == f.compile({}).bytecode);
+    CHECK(f.compile(f.cache).from_cache);
 }
 
 TEST_CASE("Corrupt or truncated shader cache entries are recompiled and rewritten", "[asset][slang][shader_cache]") {

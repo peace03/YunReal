@@ -1,6 +1,5 @@
 #include "yunreal/asset/shader_compiler.hpp"
 
-#include <algorithm>
 #include <atomic>
 #include <cctype>
 #include <cstdio>
@@ -11,7 +10,8 @@
 #include <mutex>
 #include <optional>
 #include <system_error>
-#include <unordered_set>
+#include <functional>
+#include <unordered_map>
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -71,13 +71,14 @@ constexpr const char* kDxilProfile = "sm_6_6";
 constexpr const char* kSpirvCaps[] = {"spvMeshShadingEXT", "spvRayQueryKHR"};
 
 // ---- SPIR-V disk cache -------------------------------------------------------------------------
-// One file per (key) under the cache folder. The key holds no absolute path, so a cache filled on
-// one machine / folder serves another with the same shader tree (package.ps1 ships one). Validity is
-// re-proven on every lookup by hashing the content of every file the compile read; anything that
-// cannot be proven (unknown Slang version, unreadable file, file touched during the compile, path
-// outside the source folder's drive) skips the cache and compiles.
+// One file per key under the cache folder. Validity is re-proven on every lookup: Slang reads every
+// file through RecordingFileSystem, so an entry stores the hash of the exact bytes the compile saw
+// plus every probed path that did not exist; a lookup re-reads those paths and must find the same
+// bytes and the same absences (an include that would now resolve elsewhere, even in a sub-folder,
+// misses). Anything that cannot be proven (unknown Slang version, a path with no form relative to
+// the source folder, one file read twice with different bytes) skips the cache and compiles.
 constexpr u32 kCacheMagic = 0x43535259u; // "YRSC"
-constexpr u32 kCacheFormat = 1u;
+constexpr u32 kCacheFormat = 2u;
 
 struct Hash128 {
     u64 a = 0;
@@ -97,28 +98,13 @@ Hash128 hash_bytes(std::string_view bytes) noexcept {
 }
 
 std::optional<std::string> read_file(const std::filesystem::path& path) {
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(path, ec)) return std::nullopt;
     std::ifstream in(path, std::ios::binary);
     if (!in) return std::nullopt;
     std::string data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     if (in.bad()) return std::nullopt;
     return data;
-}
-
-/// Sorted file names of one folder (non-recursive): a new file that could shadow an include changes it.
-std::optional<Hash128> listing_hash(const std::filesystem::path& dir) {
-    std::error_code ec;
-    std::vector<std::string> names;
-    for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
-        names.push_back(path_to_utf8(it->path().filename()));
-    }
-    if (ec) return std::nullopt;
-    std::sort(names.begin(), names.end());
-    std::string joined;
-    for (const auto& n : names) {
-        joined += n;
-        joined += '\n';
-    }
-    return hash_bytes(joined);
 }
 
 /// `path` relative to `base` ('/'-separated), or nullopt when it has no relative form.
@@ -131,15 +117,53 @@ std::optional<std::string> relative_to(const std::filesystem::path& path, const 
     return path_to_utf8(rel.generic_u8string());
 }
 
+std::function<void()> test_hook_after_compile; // detail::set_shader_cache_test_hook
+
+/// Session file system: plain OS reads, recording what every loadFile() returned.
+class RecordingFileSystem final : public ISlangFileSystem {
+public:
+    struct Read {
+        std::filesystem::path path;
+        std::optional<Hash128> hash; // nullopt = the path could not be read (probe that missed)
+    };
+    std::vector<Read> reads;
+
+    SLANG_NO_THROW SlangResult SLANG_MCALL queryInterface(SlangUUID const& uuid, void** out) override {
+        if (uuid == ISlangUnknown::getTypeGuid() || uuid == ISlangCastable::getTypeGuid() ||
+            uuid == ISlangFileSystem::getTypeGuid()) {
+            *out = static_cast<ISlangFileSystem*>(this);
+            return SLANG_OK;
+        }
+        *out = nullptr;
+        return SLANG_E_NO_INTERFACE;
+    }
+    // Owned by compile(), which outlives every Slang object that could hold a reference.
+    SLANG_NO_THROW uint32_t SLANG_MCALL addRef() override { return 1; }
+    SLANG_NO_THROW uint32_t SLANG_MCALL release() override { return 1; }
+    SLANG_NO_THROW void* SLANG_MCALL castAs(const SlangUUID& guid) override {
+        void* out = nullptr;
+        return SLANG_SUCCEEDED(queryInterface(guid, &out)) ? out : nullptr;
+    }
+    SLANG_NO_THROW SlangResult SLANG_MCALL loadFile(char const* path, ISlangBlob** out_blob) override {
+        *out_blob = nullptr;
+        const auto p = path_from_utf8(path ? path : "");
+        auto data = read_file(p);
+        reads.push_back({p, data ? std::optional<Hash128>(hash_bytes(*data)) : std::nullopt});
+        if (!data) return SLANG_E_NOT_FOUND;
+        *out_blob = slang_createBlob(data->data(), data->size());
+        return *out_blob ? SLANG_OK : SLANG_FAIL;
+    }
+};
+
 struct CacheFileRef {
     std::string rel; // relative to the source file's folder
-    Hash128 hash;    // content (files) or listing (folders)
+    Hash128 hash;    // content hash (unused for `missing`)
 };
 
 struct CacheEntry {
     std::string key;
-    std::vector<CacheFileRef> files;
-    std::vector<CacheFileRef> dirs;
+    std::vector<CacheFileRef> files;   // read by the compile: must still have these bytes
+    std::vector<CacheFileRef> missing; // probed by the compile and absent: must still be unreadable
     CompiledShader shader;
 };
 
@@ -164,7 +188,7 @@ std::string serialize(const CacheEntry& e) {
     put_u32(out, kCacheFormat);
     put_str(out, e.key);
     put_refs(out, e.files);
-    put_refs(out, e.dirs);
+    put_refs(out, e.missing);
     put_str(out, std::string_view(reinterpret_cast<const char*>(e.shader.bytecode.data()), e.shader.bytecode.size()));
     put_u32(out, static_cast<u32>(e.shader.bindings.size()));
     for (const auto& b : e.shader.bindings) {
@@ -239,7 +263,7 @@ std::optional<CacheEntry> deserialize(std::string_view bytes) {
     CacheEntry e;
     e.key = r.str();
     e.files = r.refs();
-    e.dirs = r.refs();
+    e.missing = r.refs();
     const std::string code = r.str();
     e.shader.bytecode.assign(code.begin(), code.end());
     const u32 nb = r.u32v();
@@ -256,8 +280,9 @@ std::optional<CacheEntry> deserialize(std::string_view bytes) {
     return e;
 }
 
-/// Writes via a unique temp file + rename so readers never see a partial entry. Failures are ignored
-/// (read-only folder, another process holding the file): the cache is only an accelerator.
+/// Writes via a unique temp file + MoveFileEx(REPLACE_EXISTING) so readers never see a partial entry
+/// and an existing entry is overwritten. Failures are ignored (read-only folder, another process
+/// holding the file): the caller already has the compiled result; the cache is only an accelerator.
 void write_atomically(const std::filesystem::path& dst, const std::string& bytes) {
     static std::atomic<u32> counter{0};
     std::error_code ec;
@@ -278,18 +303,34 @@ void write_atomically(const std::filesystem::path& dst, const std::string& bytes
             return;
         }
     }
+#ifdef _WIN32
+    const bool moved = MoveFileExW(tmp.c_str(), dst.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+#else
     std::filesystem::rename(tmp, dst, ec);
-    if (ec) std::filesystem::remove(tmp, ec);
+    const bool moved = !ec;
+#endif
+    if (!moved) std::filesystem::remove(tmp, ec);
 }
+
+/// One cache folder. `portable` entries are keyed without any absolute path (a packaged cache must
+/// match on another PC); the per-user folder salts the key with the source folder so several
+/// checkouts of the engine (worktrees) keep separate entries instead of overwriting each other.
+struct CacheDir {
+    std::filesystem::path dir;
+    bool portable = true;
+};
 
 class SlangShaderCompiler final : public IShaderCompiler {
 public:
-    explicit SlangShaderCompiler(std::filesystem::path cache_dir) : m_cache_dir(std::move(cache_dir)) {
+    /// `writable` gets new entries; `read_only` (a packaged cache next to the exe) is only consulted.
+    SlangShaderCompiler(CacheDir writable, CacheDir read_only)
+        : m_writable(std::move(writable)), m_read_only(std::move(read_only)) {
         // An unversioned Slang build cannot prove which compiler produced a cached entry.
         const char* tag = spGetBuildTagString();
         m_slang_tag = tag ? tag : "";
         if (m_slang_tag.empty() || m_slang_tag.find("unknown") != std::string::npos) {
-            m_cache_dir.clear();
+            m_writable.dir.clear();
+            m_read_only.dir.clear();
         }
     }
 
@@ -310,16 +351,17 @@ public:
         std::error_code abs_ec;
         const auto src_dir = std::filesystem::absolute(src_path, abs_ec).lexically_normal().parent_path();
         std::optional<std::string> key;
-        std::vector<CacheFileRef> search_dirs; // listed before the compile (see store())
-        if (!m_cache_dir.empty() && desc.use_cache && !abs_ec) key = cache_key(desc, src_path, src_dir, search_dirs);
-        std::filesystem::path entry_path;
+        if (desc.use_cache && !abs_ec && (!m_writable.dir.empty() || !m_read_only.dir.empty())) {
+            key = cache_key(desc, src_path, src_dir);
+        }
         if (key) {
-            const Hash128 kh = hash_bytes(*key);
-            char name[40];
-            std::snprintf(name, sizeof(name), "%016llx%016llx.spv", static_cast<unsigned long long>(kh.a),
-                          static_cast<unsigned long long>(kh.b));
-            entry_path = m_cache_dir / name;
-            if (auto hit = lookup(entry_path, *key, src_dir)) return std::move(*hit);
+            // A hit is valid for the bytes on disk at this moment; an edit landing after this check
+            // is equivalent to an edit landing just after a fresh compile read the file.
+            for (const CacheDir* c : {&m_writable, &m_read_only}) {
+                if (c->dir.empty()) continue;
+                const std::string k = entry_key(*c, *key, src_dir);
+                if (auto hit = lookup(entry_path(*c, k), k, src_dir)) return std::move(*hit);
+            }
         }
 
         if (!m_global_session) {
@@ -329,20 +371,22 @@ public:
                 return make_error(ErrorCode::CompilationError, "Failed to initialize Slang global session");
             }
         }
-        const auto started = std::filesystem::file_time_type::clock::now();
-        std::vector<std::filesystem::path> deps;
-        auto compiled = compile_slang(desc, src_path, deps);
-        if (compiled && key) store(entry_path, *key, src_path, src_dir, deps, std::move(search_dirs), started, *compiled);
+        RecordingFileSystem file_system;
+        auto compiled = compile_slang(desc, src_path, file_system);
+        if (compiled && key && !m_writable.dir.empty()) {
+            if (test_hook_after_compile) test_hook_after_compile();
+            const std::string k = entry_key(m_writable, *key, src_dir);
+            store(entry_path(m_writable, k), k, src_dir, file_system.reads, *compiled);
+        }
         return compiled;
     }
 
 private:
-    /// Every compile input except file contents and folder listings (those are validated per entry, so
-    /// an edit overwrites the same entry instead of adding one). Include folders enter as paths relative
-    /// to the source folder; nullopt (no caching) when one has no relative form or cannot be listed.
+    /// Every compile input except file contents (validated per entry, so an edit overwrites the
+    /// same entry instead of adding one). Include folders enter as paths relative to the source
+    /// folder; nullopt (no caching) when one has no relative form.
     std::optional<std::string> cache_key(const ShaderCompileDesc& desc, const std::filesystem::path& src_path,
-                                         const std::filesystem::path& src_dir,
-                                         std::vector<CacheFileRef>& search_dirs) const {
+                                         const std::filesystem::path& src_dir) const {
         std::string k = "slang=" + m_slang_tag + "\n";
         if (desc.target == ShaderTarget::SpirV) {
             k += std::string("target=spirv profile=") + kSpirvProfile + " flags=direct caps=";
@@ -354,22 +398,29 @@ private:
         k += "\nentry=" + desc.entry_point;
         k += "\nsource=" + path_to_utf8(src_path.filename());
         for (const auto& d : desc.defines) k += "\ndefine=" + d;
-        std::vector<std::filesystem::path> dirs;
-        for (const auto& d : desc.include_dirs) dirs.push_back(path_from_utf8(d));
-        dirs.push_back(src_dir);
-        for (const auto& d : dirs) {
-            const auto rel = relative_to(d, src_dir);
-            const auto listing = listing_hash(d);
-            if (!rel || !listing) return std::nullopt;
+        for (const auto& d : desc.include_dirs) {
+            const auto rel = relative_to(path_from_utf8(d), src_dir);
+            if (!rel) return std::nullopt;
             k += "\ninclude=" + *rel;
-            search_dirs.push_back({*rel, *listing});
         }
         return k;
     }
 
-    std::optional<CompiledShader> lookup(const std::filesystem::path& entry_path, const std::string& key,
-                                         const std::filesystem::path& src_dir) const {
-        const auto bytes = read_file(entry_path);
+    static std::string entry_key(const CacheDir& c, const std::string& key, const std::filesystem::path& src_dir) {
+        return c.portable ? key : key + "\nroot=" + path_to_utf8(src_dir);
+    }
+
+    static std::filesystem::path entry_path(const CacheDir& c, const std::string& key) {
+        const Hash128 kh = hash_bytes(key);
+        char name[40];
+        std::snprintf(name, sizeof(name), "%016llx%016llx.spv", static_cast<unsigned long long>(kh.a),
+                      static_cast<unsigned long long>(kh.b));
+        return c.dir / name;
+    }
+
+    static std::optional<CompiledShader> lookup(const std::filesystem::path& path, const std::string& key,
+                                                const std::filesystem::path& src_dir) {
+        const auto bytes = read_file(path);
         if (!bytes) return std::nullopt;
         auto entry = deserialize(*bytes);
         if (!entry || entry->key != key || entry->files.empty()) return std::nullopt;
@@ -377,49 +428,40 @@ private:
             const auto content = read_file(src_dir / path_from_utf8(f.rel));
             if (!content || !(hash_bytes(*content) == f.hash)) return std::nullopt;
         }
-        for (const auto& d : entry->dirs) {
-            const auto listing = listing_hash(src_dir / path_from_utf8(d.rel));
-            if (!listing || !(*listing == d.hash)) return std::nullopt;
+        for (const auto& m : entry->missing) {
+            if (read_file(src_dir / path_from_utf8(m.rel))) return std::nullopt;
         }
         entry->shader.from_cache = true;
         return std::move(entry->shader);
     }
 
-    void store(const std::filesystem::path& entry_path, const std::string& key, const std::filesystem::path& src_path,
-               const std::filesystem::path& src_dir, std::vector<std::filesystem::path> deps,
-               std::vector<CacheFileRef> search_dirs, std::filesystem::file_time_type started,
-               const CompiledShader& compiled) const {
-        deps.push_back(src_path);
-        CacheEntry e{.key = key, .dirs = std::move(search_dirs), .shader = compiled};
-        std::unordered_set<std::string> seen_files;
-        std::unordered_set<std::string> seen_dirs;
-        for (const auto& d : e.dirs) seen_dirs.insert(d.rel);
-        for (const auto& dep : deps) {
-            std::error_code ec;
-            // Edited after the compile started: the hash below may not match what Slang read.
-            const auto written = std::filesystem::last_write_time(dep, ec);
-            if (ec || written >= started) return;
-            const auto rel = relative_to(dep, src_dir);
-            const auto content = read_file(dep);
-            if (!rel || !content) return;
-            if (seen_files.insert(*rel).second) e.files.push_back({*rel, hash_bytes(*content)});
-            const auto dir_rel = relative_to(std::filesystem::absolute(dep, ec).lexically_normal().parent_path(), src_dir);
-            if (!dir_rel) return;
-            if (seen_dirs.insert(*dir_rel).second) {
-                // Listed after the compile: a file added meanwhile changes the folder's write time.
-                const auto dir = src_dir / path_from_utf8(*dir_rel);
-                const auto dir_written = std::filesystem::last_write_time(dir, ec);
-                const auto listing = listing_hash(dir);
-                if (ec || dir_written >= started || !listing) return;
-                e.dirs.push_back({*dir_rel, *listing});
+    /// Records exactly what Slang read (no re-reading after the compile, so a file replaced meanwhile,
+    /// even with its old timestamp kept, cannot pair new bytes with old SPIR-V).
+    static void store(const std::filesystem::path& path, const std::string& key, const std::filesystem::path& src_dir,
+                      const std::vector<RecordingFileSystem::Read>& reads, const CompiledShader& compiled) {
+        CacheEntry e{.key = key, .shader = compiled};
+        std::unordered_map<std::string, std::optional<Hash128>> seen;
+        for (const auto& r : reads) {
+            const auto rel = relative_to(r.path, src_dir);
+            if (!rel) return;
+            const auto [it, inserted] = seen.emplace(*rel, r.hash);
+            if (!inserted) {
+                if (!(it->second == r.hash)) return; // changed between two reads of one compile
+                continue;
+            }
+            if (r.hash) {
+                e.files.push_back({*rel, *r.hash});
+            } else {
+                e.missing.push_back({*rel, {}});
             }
         }
+        if (e.files.empty()) return;
         e.shader.from_cache = false;
-        write_atomically(entry_path, serialize(e));
+        write_atomically(path, serialize(e));
     }
 
     Result<CompiledShader> compile_slang(const ShaderCompileDesc& desc, const std::filesystem::path& src_path,
-                                         std::vector<std::filesystem::path>& deps) {
+                                         RecordingFileSystem& file_system) {
         // Configure target
         slang::TargetDesc target_desc{};
         if (desc.target == ShaderTarget::SpirV) {
@@ -507,6 +549,7 @@ private:
         session_desc.preprocessorMacroCount = static_cast<SlangInt>(macro_descs.size());
         session_desc.compilerOptionEntries = compiler_options.data();
         session_desc.compilerOptionEntryCount = static_cast<uint32_t>(compiler_options.size());
+        session_desc.fileSystem = &file_system;
 
         Slang::ComPtr<slang::ISession> session;
         SlangResult session_res = m_global_session->createSession(session_desc, session.writeRef());
@@ -527,9 +570,6 @@ private:
             return make_error(ErrorCode::CompilationError,
                               "Failed to compile Slang module: " + desc.source_path,
                               diag);
-        }
-        for (SlangInt32 i = 0; i < module->getDependencyFileCount(); ++i) {
-            if (const char* dep = module->getDependencyFilePath(i)) deps.push_back(path_from_utf8(dep));
         }
 
         Slang::ComPtr<slang::IEntryPoint> entry_point;
@@ -657,35 +697,38 @@ private:
     }
 
     std::mutex m_mutex;
-    std::filesystem::path m_cache_dir;
+    CacheDir m_writable;
+    CacheDir m_read_only;
     std::string m_slang_tag;
     Slang::ComPtr<slang::IGlobalSession> m_global_session; // created on the first cache miss
 };
 
+#ifdef _WIN32
+std::wstring env_var(const wchar_t* name) {
+    wchar_t* value = nullptr;
+    size_t len = 0;
+    std::wstring out;
+    if (_wdupenv_s(&value, &len, name) == 0 && value) out = value;
+    free(value);
+    return out;
+}
+#endif
+
 } // namespace
+
+namespace detail {
+void set_shader_cache_test_hook(std::function<void()> hook) {
+    test_hook_after_compile = std::move(hook);
+}
+} // namespace detail
 
 std::filesystem::path default_shader_cache_dir() {
 #ifdef _WIN32
-    auto env = [](const wchar_t* name) {
-        wchar_t* value = nullptr;
-        size_t len = 0;
-        std::wstring out;
-        if (_wdupenv_s(&value, &len, name) == 0 && value) out = value;
-        free(value);
-        return out;
-    };
-    if (const std::wstring v = env(L"YR_SHADER_CACHE_DIR"); !v.empty()) {
+    if (const std::wstring v = env_var(L"YR_SHADER_CACHE_DIR"); !v.empty()) {
         if (v == L"off" || v == L"0") return {};
         return std::filesystem::path(v);
     }
-    std::wstring exe(32768, L'\0');
-    exe.resize(GetModuleFileNameW(nullptr, exe.data(), static_cast<DWORD>(exe.size())));
-    std::error_code ec;
-    if (!exe.empty()) {
-        const auto shipped = std::filesystem::path(exe).parent_path() / "shader-cache";
-        if (std::filesystem::is_directory(shipped, ec)) return shipped;
-    }
-    if (const std::wstring local = env(L"LOCALAPPDATA"); !local.empty()) {
+    if (const std::wstring local = env_var(L"LOCALAPPDATA"); !local.empty()) {
         return std::filesystem::path(local) / "YunReal" / "shader-cache";
     }
 #endif
@@ -693,11 +736,25 @@ std::filesystem::path default_shader_cache_dir() {
 }
 
 Result<std::unique_ptr<IShaderCompiler>> create_slang_compiler() {
+    CacheDir shipped;
+#ifdef _WIN32
+    // An explicit YR_SHADER_CACHE_DIR (package.ps1 filling the shipped cache, tests) is the only
+    // cache; otherwise a cache shipped next to the exe is read and never written (the install folder
+    // may be read-only), and new entries go to the per-user folder.
+    if (env_var(L"YR_SHADER_CACHE_DIR").empty()) {
+        std::wstring exe(32768, L'\0');
+        exe.resize(GetModuleFileNameW(nullptr, exe.data(), static_cast<DWORD>(exe.size())));
+        std::error_code ec;
+        const auto dir = std::filesystem::path(exe).parent_path() / "shader-cache";
+        if (!exe.empty() && std::filesystem::is_directory(dir, ec)) shipped.dir = dir;
+        return std::make_unique<SlangShaderCompiler>(CacheDir{default_shader_cache_dir(), false}, std::move(shipped));
+    }
+#endif
     return create_slang_compiler(default_shader_cache_dir());
 }
 
 Result<std::unique_ptr<IShaderCompiler>> create_slang_compiler(std::filesystem::path cache_dir) {
-    return std::make_unique<SlangShaderCompiler>(std::move(cache_dir));
+    return std::make_unique<SlangShaderCompiler>(CacheDir{std::move(cache_dir), true}, CacheDir{});
 }
 
 } // namespace yr::asset
