@@ -174,3 +174,23 @@ TEST_CASE("VFX recipe P2: scalability tiers drop, scale and attenuate to the bud
     CHECK_FALSE(parse_vfx_tier("ultra").has_value());
     expect_error(with_layer(R"(,"min_tier":"ultra")"), "is not one of");
 }
+
+TEST_CASE("VFX recipe P2: tier attenuation never exceeds the budget", "[vfx][recipe][p2]") {
+    VfxRecipe r{.name = "t"};
+    r.layers = {{.name = "a", .count = 5000}, {.name = "b", .count = 7}, {.name = "c", .count = 1}, {.name = "d", .count = 300}};
+    for (const u32 budget : {4u, 5u, 9u, 100u, 1001u, 5307u}) {
+        r.budget.high = budget;
+        auto t = apply_vfx_tier(r, VfxTier::High);
+        REQUIRE(t.has_value());
+        u64 sum = 0;
+        for (const auto& l : t->layers) {
+            CHECK(l.count >= 1u);
+            sum += l.count;
+        }
+        CHECK(sum <= budget);
+    }
+    r.budget.high = 3; // below the 4 active layers
+    auto too_small = apply_vfx_tier(r, VfxTier::High);
+    REQUIRE_FALSE(too_small.has_value());
+    CHECK(too_small.error().message.find("active layers") != std::string::npos);
+}

@@ -190,3 +190,13 @@ TEST_CASE("vfx-review --p2 gates minimum-zoom readability through the exit code"
     CHECK(json.find("funnel_silhouette") != std::string::npos);
     std::filesystem::remove_all(tmp);
 }
+
+TEST_CASE("vfx-review readability gates fail when no far still was measured", "[vfx][review][cli][p2]") {
+    const auto gates = cli::readability_gates({}, {});
+    REQUIRE(gates.size() == 2u);
+    CHECK_FALSE(gates[0].passed);
+    CHECK_FALSE(gates[1].passed);
+    const auto ok = cli::readability_gates({{.file = "a", .coverage = 0.5, .contrast = 0.5}}, {});
+    CHECK(ok[0].passed);
+    CHECK(ok[1].passed);
+}

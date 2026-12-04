@@ -191,14 +191,19 @@ template <typename T>
             .contrast = covered ? delta / static_cast<f64>(covered) : 0.0};
 }
 
-[[nodiscard]] std::vector<VfxGateReport> readability_gates(const std::vector<VfxReadabilityStill>& stills,
-                                                           const render::VfxReadabilityDesc& want) {
+} // namespace
+
+std::vector<VfxGateReport> readability_gates(const std::vector<VfxReadabilityStill>& stills, const render::VfxReadabilityDesc& want) {
     VfxGateReport cov{.gate = "far_coverage", .value = 1.0, .threshold = want.min_far_coverage,
                       .hint = "the effect covers too little of the screen at minimum zoom: raise density/size of a "
                               "far-LOD layer (lods: [far]) or add a silhouette layer"};
     VfxGateReport con{.gate = "far_contrast", .value = 1.0, .threshold = want.min_far_contrast,
                       .hint = "the effect does not stand out from the background at minimum zoom: raise alpha/intensity "
                               "of the far-LOD layers or shift their colour away from both backgrounds"};
+    if (stills.empty()) { // nothing measured is not a pass
+        cov.value = con.value = 0.0;
+        cov.worst = con.worst = "(no far stills)";
+    }
     for (const auto& s : stills) {
         if (s.coverage < cov.value) cov.value = s.coverage, cov.worst = s.file;
         if (s.contrast < con.value) con.value = s.contrast, con.worst = s.file;
@@ -209,6 +214,8 @@ template <typename T>
     if (con.passed) con.hint.clear();
     return {cov, con};
 }
+
+namespace {
 
 /// Built-in probe effect for the overlap test: a dense magenta alpha cloud that sits half inside the
 /// reviewed effect, so some yaws see it in front and others behind.

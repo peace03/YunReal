@@ -125,8 +125,8 @@ inline constexpr std::array<f32, 3> kVfxTierCountScale{0.25f, 0.5f, 1.0f};
 
 /// Recipe as run at `tier`: layers whose min_tier is above it are dropped, counts are scaled by
 /// kVfxTierCountScale, then, if the total still exceeds that tier's budget, every layer is attenuated
-/// proportionally (floor, at least 1). Fails when no layer is left. High tier within budget is the
-/// recipe unchanged.
+/// proportionally (at least 1 each, the sum never above the budget). Fails when no layer is left or
+/// the budget is below the number of active layers. High tier within budget is the recipe unchanged.
 [[nodiscard]] Result<VfxRecipe> apply_vfx_tier(const VfxRecipe& recipe, VfxTier tier);
 
 /// LOD index 0..2 for screen fraction `s` (see kVfxLodScreenThresholds).

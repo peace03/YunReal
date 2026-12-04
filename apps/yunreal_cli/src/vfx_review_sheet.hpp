@@ -3,6 +3,7 @@
 #include "yunreal/ai_bridge/frame_report.hpp"
 #include "yunreal/ai_bridge/review_pack.hpp"
 #include "yunreal/core/result.hpp"
+#include "yunreal/render/vfx_recipe.hpp"
 
 #include <array>
 #include <optional>
@@ -129,6 +130,10 @@ struct VfxCostReport {
     std::optional<f64> sort_cpu_ms;               ///< --p2: median CPU draw-order build per render
     std::optional<std::vector<VfxTierCost>> tiers; ///< --p2: the same recipe at low / medium / high
 };
+
+/// Minimum-zoom readability gates over the far stills; an empty list fails both gates.
+[[nodiscard]] std::vector<VfxGateReport> readability_gates(const std::vector<VfxReadabilityStill>& stills,
+                                                           const render::VfxReadabilityDesc& want);
 
 /// Renders the review sheet of one recipe into opts.out_dir (stills/, frames/, review.gif,
 /// contact_sheet.png, review.json, gpu_cost.json).

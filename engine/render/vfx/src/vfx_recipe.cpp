@@ -273,9 +273,18 @@ Result<VfxRecipe> apply_vfx_tier(const VfxRecipe& recipe, VfxTier tier) {
         return make_error(ErrorCode::InvalidArgument, "VFX recipe has no layer at tier " + std::string(kVfxTierNames[t]) + ".");
     }
     const std::array<u32, 3> budgets{recipe.budget.low, recipe.budget.medium, recipe.budget.high};
-    if (total > budgets[t]) {
-        const f64 factor = static_cast<f64>(budgets[t]) / static_cast<f64>(total);
-        for (auto& l : out.layers) l.count = (std::max)(1u, static_cast<u32>(static_cast<f64>(l.count) * factor));
+    const u64 budget = budgets[t];
+    const u64 layers = out.layers.size();
+    if (budget < layers) {
+        return make_error(ErrorCode::InvalidArgument, "VFX budget " + std::to_string(budget) + " at tier " + std::string(kVfxTierNames[t]) +
+                                                          " is below its " + std::to_string(layers) + " active layers (each needs >= 1 particle).");
+    }
+    if (total > budget) {
+        // One particle per layer first, the rest split in proportion to (count - 1): the sum never
+        // exceeds the budget (total > budget >= layers keeps the denominator positive).
+        const u64 rest = budget - layers;
+        const u64 spare = total - layers;
+        for (auto& l : out.layers) l.count = 1u + static_cast<u32>((u64{l.count} - 1u) * rest / spare);
     }
     return out;
 }
