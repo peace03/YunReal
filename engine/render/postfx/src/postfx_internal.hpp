@@ -49,6 +49,12 @@ struct CinemaPipelines {
     rhi::ComputePipelineHandle mb_neighbor_pipe{};
     rhi::ShaderHandle mb_gather_cs{};
     rhi::ComputePipelineHandle mb_gather_pipe{};
+    // A failed lazy compile is remembered per effect: warn once, skip the effect, never retry.
+    bool dof_compile_failed = false;
+    bool mb_compile_failed = false;
+    // Test-only fault injection (survives destroy): make the next lazy compile fail.
+    bool inject_dof_failure = false;
+    bool inject_mb_failure = false;
 };
 
 /// ECR-G07 cloud temporal targets (created on first cloud frame, dropped with the screen size).
@@ -243,9 +249,10 @@ void destroy_cloud_pipelines(rhi::IRhiDevice& device, PostFxState& state);
                                                   const PostFxInputs& inputs,
                                                   u32 upto) noexcept;
 
-[[nodiscard]] Result<void> compile_cinema_pipelines(rhi::IRhiDevice& device,
-                                                    asset::IShaderCompiler& compiler,
-                                                    PostFxState& state);
+[[nodiscard]] Result<void> compile_dof_pipelines(rhi::IRhiDevice& device, PostFxState& state);
+[[nodiscard]] Result<void> compile_motion_blur_pipelines(rhi::IRhiDevice& device, PostFxState& state);
+void destroy_dof_pipelines(rhi::IRhiDevice& device, PostFxState& state);
+void destroy_motion_blur_pipelines(rhi::IRhiDevice& device, PostFxState& state);
 void destroy_cinema_pipelines(rhi::IRhiDevice& device, PostFxState& state);
 [[nodiscard]] Result<void> create_cinema_targets(rhi::IRhiDevice& device,
                                                  CinemaTargets& targets,

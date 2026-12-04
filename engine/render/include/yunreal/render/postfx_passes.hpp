@@ -127,6 +127,11 @@ public:
     [[nodiscard]] rhi::TextureHandle taa_output() const noexcept;
     [[nodiscard]] rhi::TextureHandle bloom_output() const noexcept;
     /// Last DoF / motion blur result (invalid until the pass ran).
+    /// DoF / motion blur pipelines compile lazily on the first enabled frame (false until then).
+    [[nodiscard]] bool dof_pipelines_ready() const noexcept;
+    [[nodiscard]] bool motion_blur_pipelines_ready() const noexcept;
+    /// Test hook: force the lazy DoF / motion blur compile to fail (frames must still succeed).
+    void set_cinema_compile_failure_for_testing(bool dof, bool motion_blur) noexcept;
     [[nodiscard]] rhi::TextureHandle dof_output() const noexcept;
     [[nodiscard]] rhi::TextureHandle motion_blur_output() const noexcept;
     void destroy(rhi::IRhiDevice& device);

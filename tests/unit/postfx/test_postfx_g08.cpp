@@ -576,3 +576,97 @@ TEST_CASE("G08 auto exposure: tunnel to daylight converges monotonically, asymme
     hr.finish();
 }
 
+
+TEST_CASE("G08 cinematic pipelines compile lazily: none at boot, created on first enable, kept across toggles",
+          "[postfx][vulkan][g08][lazy]") {
+    G08Harness hr;
+    if (!hr.init(96, 64)) return;
+    auto off = neutral_settings();
+    const auto img = spot_image(96, 64);
+    hr.prepare(0.0f, hr.depth_at(8.0f), &img);
+
+    // Default (off): nothing is compiled at boot or by a disabled frame, output is the plain tonemap.
+    CHECK_FALSE(hr.postfx.dof_pipelines_ready());
+    CHECK_FALSE(hr.postfx.motion_blur_pipelines_ready());
+    hr.run([&] { REQUIRE(hr.postfx.execute_all(*hr.device, *hr.cmd, off, hr.inputs).has_value()); });
+    CHECK_FALSE(hr.postfx.dof_pipelines_ready());
+    CHECK_FALSE(hr.postfx.motion_blur_pipelines_ready());
+    const auto base = hr.ldr();
+    hr.run([&] { REQUIRE(hr.postfx.execute_all(*hr.device, *hr.cmd, off, hr.inputs).has_value()); });
+    CHECK(hr.ldr() == base);
+
+    // Enable DoF only: DoF pipelines appear, motion blur stays uncompiled.
+    auto dof = off;
+    dof.volume.dof_enabled = true;
+    dof.volume.focus_distance_m = 0.278f;
+    dof.volume.aperture_f_stop = 1.4f;
+    hr.run([&] { REQUIRE(hr.postfx.execute_all(*hr.device, *hr.cmd, dof, hr.inputs).has_value()); });
+    CHECK(hr.postfx.dof_pipelines_ready());
+    CHECK_FALSE(hr.postfx.motion_blur_pipelines_ready());
+    CHECK(hr.postfx.dof_output().is_valid());
+    CHECK(hr.ldr() != base);
+
+    // Motion blur on top (shutter > 0), then everything off again and on again.
+    auto both = dof;
+    both.volume.motion_blur_enabled = true;
+    both.volume.shutter_angle_deg = 180.0f;
+    hr.run([&] { REQUIRE(hr.postfx.execute_all(*hr.device, *hr.cmd, both, hr.inputs).has_value()); });
+    CHECK(hr.postfx.motion_blur_pipelines_ready());
+
+    hr.run([&] { REQUIRE(hr.postfx.execute_all(*hr.device, *hr.cmd, off, hr.inputs).has_value()); });
+    CHECK(hr.ldr() == base); // disabling again restores the bit-identical default image
+    hr.run([&] { REQUIRE(hr.postfx.execute_all(*hr.device, *hr.cmd, dof, hr.inputs).has_value()); });
+    CHECK(hr.ldr() != base);
+    hr.finish();
+}
+
+TEST_CASE("G08 lazy cinematic compile failure is remembered: frame succeeds, effect skipped, no retry",
+          "[postfx][vulkan][g08][lazy]") {
+    G08Harness hr;
+    if (!hr.init(96, 64)) return;
+    auto off = neutral_settings();
+    const auto img = spot_image(96, 64);
+    hr.prepare(0.0f, hr.depth_at(8.0f), &img);
+    hr.run([&] { REQUIRE(hr.postfx.execute_all(*hr.device, *hr.cmd, off, hr.inputs).has_value()); });
+    const auto base = hr.ldr();
+
+    auto both = off;
+    both.volume.dof_enabled = true;
+    both.volume.focus_distance_m = 0.278f;
+    both.volume.aperture_f_stop = 1.4f;
+    both.volume.motion_blur_enabled = true;
+    both.volume.shutter_angle_deg = 180.0f;
+
+    hr.postfx.set_cinema_compile_failure_for_testing(true, true);
+    for (int i = 0; i < 2; ++i) {
+        hr.run([&] { REQUIRE(hr.postfx.execute_all(*hr.device, *hr.cmd, both, hr.inputs).has_value()); });
+        CHECK_FALSE(hr.postfx.dof_pipelines_ready());
+        CHECK_FALSE(hr.postfx.motion_blur_pipelines_ready());
+        CHECK(hr.ldr() == base); // both effects skipped: the default image
+    }
+
+    // Failure is sticky: with the fault cleared the effects are still not retried.
+    hr.postfx.set_cinema_compile_failure_for_testing(false, false);
+    hr.run([&] { REQUIRE(hr.postfx.execute_all(*hr.device, *hr.cmd, both, hr.inputs).has_value()); });
+    CHECK_FALSE(hr.postfx.dof_pipelines_ready());
+    CHECK_FALSE(hr.postfx.motion_blur_pipelines_ready());
+    CHECK(hr.ldr() == base);
+    hr.finish();
+}
+
+TEST_CASE("G08 lazy compile failure is per effect: failed DoF does not block motion blur",
+          "[postfx][vulkan][g08][lazy]") {
+    G08Harness hr;
+    if (!hr.init(96, 64)) return;
+    auto s = neutral_settings();
+    const auto img = spot_image(96, 64);
+    hr.prepare(0.0f, hr.depth_at(8.0f), &img);
+    s.volume.dof_enabled = true;
+    s.volume.motion_blur_enabled = true;
+    s.volume.shutter_angle_deg = 180.0f;
+    hr.postfx.set_cinema_compile_failure_for_testing(true, false);
+    hr.run([&] { REQUIRE(hr.postfx.execute_all(*hr.device, *hr.cmd, s, hr.inputs).has_value()); });
+    CHECK_FALSE(hr.postfx.dof_pipelines_ready());
+    CHECK(hr.postfx.motion_blur_pipelines_ready());
+    hr.finish();
+}

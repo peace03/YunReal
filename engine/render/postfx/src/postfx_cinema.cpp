@@ -5,6 +5,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <span>
+#include <string>
+
+#include "yunreal/core/log.hpp"
 
 namespace yr::render::postfx_detail {
 
@@ -89,44 +93,24 @@ rhi::TextureHandle hdr_chain_source(const PostFxState& state,
     return use_taa ? state.taa_history[state.taa_last_output_index] : inputs.hdr_lit;
 }
 
-Result<void> compile_cinema_pipelines(rhi::IRhiDevice& device,
-                                      asset::IShaderCompiler& compiler,
-                                      PostFxState& state) {
-    using B = rhi::ResourceBindingDesc;
-    using K = rhi::BindingKind;
-    const B ubo{.set = 0, .binding = 0, .kind = K::ConstantBuffer};
-    auto srv = [](u32 binding) { return B{.set = 0, .binding = binding, .is_texture = true, .kind = K::TextureSrv}; };
-    auto uav = [](u32 binding) { return B{.set = 0, .binding = binding, .is_texture = true, .kind = K::TextureUav}; };
-    const B sampler{.set = 0, .binding = 3, .kind = K::Sampler};
-    CinemaPipelines& p = state.cine_pipes;
-    const char* dof = "shaders/postfx/dof.slang";
-    const char* mb = "shaders/postfx/motion_blur.slang";
-    struct Job {
-        const char* path;
-        const char* entry;
-        std::vector<B> bindings;
-        const char* name;
-        rhi::ShaderHandle& shader;
-        rhi::ComputePipelineHandle& pipe;
-    };
-    Job jobs[] = {
-        {dof, "cs_dof_prefilter", {ubo, srv(1), srv(2), uav(8)}, "PostFxDofPrefilterPipe",
-         p.dof_prefilter_cs, p.dof_prefilter_pipe},
-        {dof, "cs_dof_near_tile", {ubo, srv(4), uav(10)}, "PostFxDofNearTilePipe", p.dof_tile_cs,
-         p.dof_tile_pipe},
-        {dof, "cs_dof_gather", {ubo, srv(4), srv(5), uav(8), uav(9)}, "PostFxDofGatherPipe",
-         p.dof_gather_cs, p.dof_gather_pipe},
-        {dof, "cs_dof_composite", {ubo, srv(1), srv(2), sampler, srv(6), srv(7), uav(8)},
-         "PostFxDofCompositePipe", p.dof_composite_cs, p.dof_composite_pipe},
-        {mb, "cs_mb_tile_max", {ubo, srv(2), srv(3), uav(5)}, "PostFxMbTilePipe", p.mb_tile_cs,
-         p.mb_tile_pipe},
-        {mb, "cs_mb_neighbor_max", {ubo, srv(4), uav(5)}, "PostFxMbNeighborPipe", p.mb_neighbor_cs,
-         p.mb_neighbor_pipe},
-        {mb, "cs_mb_gather", {ubo, srv(1), srv(2), srv(3), srv(4), uav(6)}, "PostFxMbGatherPipe",
-         p.mb_gather_cs, p.mb_gather_pipe},
-    };
-    for (Job& j : jobs) {
-        if (auto r = compile_compute_pipeline(device, compiler, j.path, j.entry, std::move(j.bindings),
+namespace {
+
+struct PipeJob {
+    const char* path;
+    const char* entry;
+    std::vector<rhi::ResourceBindingDesc> bindings;
+    const char* name;
+    rhi::ShaderHandle& shader;
+    rhi::ComputePipelineHandle& pipe;
+};
+
+Result<void> compile_jobs(rhi::IRhiDevice& device, PostFxState& state, std::span<PipeJob> jobs) {
+    auto compiler = asset::create_slang_compiler();
+    if (!compiler) {
+        return std::unexpected(compiler.error());
+    }
+    for (PipeJob& j : jobs) {
+        if (auto r = compile_compute_pipeline(device, **compiler, j.path, j.entry, std::move(j.bindings),
                                               j.name, j.shader, j.pipe, state.reversed_z);
             !r) {
             return r;
@@ -135,15 +119,70 @@ Result<void> compile_cinema_pipelines(rhi::IRhiDevice& device,
     return {};
 }
 
-void destroy_cinema_pipelines(rhi::IRhiDevice& device, PostFxState& state) {
+} // namespace
+
+// DoF/motion blur are off by default: their pipelines compile on first enabled frame, not at boot.
+Result<void> compile_dof_pipelines(rhi::IRhiDevice& device, PostFxState& state) {
+    using B = rhi::ResourceBindingDesc;
+    using K = rhi::BindingKind;
+    const B ubo{.set = 0, .binding = 0, .kind = K::ConstantBuffer};
+    auto srv = [](u32 binding) { return B{.set = 0, .binding = binding, .is_texture = true, .kind = K::TextureSrv}; };
+    auto uav = [](u32 binding) { return B{.set = 0, .binding = binding, .is_texture = true, .kind = K::TextureUav}; };
+    const B sampler{.set = 0, .binding = 3, .kind = K::Sampler};
+    CinemaPipelines& p = state.cine_pipes;
+    const char* dof = "shaders/postfx/dof.slang";
+    PipeJob jobs[] = {
+        {dof, "cs_dof_prefilter", {ubo, srv(1), srv(2), uav(8)}, "PostFxDofPrefilterPipe",
+         p.dof_prefilter_cs, p.dof_prefilter_pipe},
+        {dof, "cs_dof_near_tile", {ubo, srv(4), uav(10)}, "PostFxDofNearTilePipe", p.dof_tile_cs,
+         p.dof_tile_pipe},
+        {dof, "cs_dof_gather", {ubo, srv(4), srv(5), uav(8), uav(9)}, "PostFxDofGatherPipe",
+         p.dof_gather_cs, p.dof_gather_pipe},
+        {dof, "cs_dof_composite", {ubo, srv(1), srv(2), sampler, srv(6), srv(7), uav(8)},
+         "PostFxDofCompositePipe", p.dof_composite_cs, p.dof_composite_pipe},
+    };
+    return compile_jobs(device, state, jobs);
+}
+
+Result<void> compile_motion_blur_pipelines(rhi::IRhiDevice& device, PostFxState& state) {
+    using B = rhi::ResourceBindingDesc;
+    using K = rhi::BindingKind;
+    const B ubo{.set = 0, .binding = 0, .kind = K::ConstantBuffer};
+    auto srv = [](u32 binding) { return B{.set = 0, .binding = binding, .is_texture = true, .kind = K::TextureSrv}; };
+    auto uav = [](u32 binding) { return B{.set = 0, .binding = binding, .is_texture = true, .kind = K::TextureUav}; };
+    CinemaPipelines& p = state.cine_pipes;
+    const char* mb = "shaders/postfx/motion_blur.slang";
+    PipeJob jobs[] = {
+        {mb, "cs_mb_tile_max", {ubo, srv(2), srv(3), uav(5)}, "PostFxMbTilePipe", p.mb_tile_cs,
+         p.mb_tile_pipe},
+        {mb, "cs_mb_neighbor_max", {ubo, srv(4), uav(5)}, "PostFxMbNeighborPipe", p.mb_neighbor_cs,
+         p.mb_neighbor_pipe},
+        {mb, "cs_mb_gather", {ubo, srv(1), srv(2), srv(3), srv(4), uav(6)}, "PostFxMbGatherPipe",
+         p.mb_gather_cs, p.mb_gather_pipe},
+    };
+    return compile_jobs(device, state, jobs);
+}
+
+void destroy_dof_pipelines(rhi::IRhiDevice& device, PostFxState& state) {
     CinemaPipelines& p = state.cine_pipes;
     destroy_pipe(device, p.dof_prefilter_pipe, p.dof_prefilter_cs);
     destroy_pipe(device, p.dof_tile_pipe, p.dof_tile_cs);
     destroy_pipe(device, p.dof_gather_pipe, p.dof_gather_cs);
     destroy_pipe(device, p.dof_composite_pipe, p.dof_composite_cs);
+}
+
+void destroy_motion_blur_pipelines(rhi::IRhiDevice& device, PostFxState& state) {
+    CinemaPipelines& p = state.cine_pipes;
     destroy_pipe(device, p.mb_tile_pipe, p.mb_tile_cs);
     destroy_pipe(device, p.mb_neighbor_pipe, p.mb_neighbor_cs);
     destroy_pipe(device, p.mb_gather_pipe, p.mb_gather_cs);
+}
+
+void destroy_cinema_pipelines(rhi::IRhiDevice& device, PostFxState& state) {
+    destroy_dof_pipelines(device, state);
+    destroy_motion_blur_pipelines(device, state);
+    state.cine_pipes.dof_compile_failed = false;
+    state.cine_pipes.mb_compile_failed = false;
 }
 
 Result<void> create_cinema_targets(rhi::IRhiDevice& device, CinemaTargets& t, u32 width, u32 height) {
@@ -203,6 +242,21 @@ Result<void> run_dof_pass(rhi::IRhiDevice& device,
     t.dof_has_output = false;
     if (!vol.dof_enabled || !t.dof_out.is_valid()) {
         return {};
+    }
+    CinemaPipelines& cp = state.cine_pipes;
+    if (cp.dof_compile_failed) {
+        return {}; // compile failed once: DoF stays skipped, the frame renders without it
+    }
+    if (!cp.dof_composite_pipe.is_valid()) {
+        auto r = cp.inject_dof_failure
+                     ? Result<void>(make_error(ErrorCode::InvalidArgument, "injected DoF compile failure"))
+                     : compile_dof_pipelines(device, state);
+        if (!r) {
+            destroy_dof_pipelines(device, state);
+            cp.dof_compile_failed = true;
+            log_warn("PostFx: DoF pipeline compile failed, DoF disabled: " + r.error().message);
+            return {};
+        }
     }
     const rhi::TextureHandle src = hdr_chain_source(state, settings, inputs, 0u);
     if (!src.is_valid()) {
@@ -281,6 +335,21 @@ Result<void> run_motion_blur_pass(rhi::IRhiDevice& device,
     const f32 shutter = finite_clamp(settings.volume.shutter_angle_deg, 0.0f, 360.0f, 0.0f);
     if (!settings.volume.motion_blur_enabled || shutter <= 0.0f || !t.mb_out.is_valid()) {
         return {}; // shutter 0 = no blur: the chain keeps its previous stage untouched
+    }
+    CinemaPipelines& cp = state.cine_pipes;
+    if (cp.mb_compile_failed) {
+        return {}; // compile failed once: motion blur stays skipped
+    }
+    if (!cp.mb_gather_pipe.is_valid()) {
+        auto r = cp.inject_mb_failure
+                     ? Result<void>(make_error(ErrorCode::InvalidArgument, "injected motion blur compile failure"))
+                     : compile_motion_blur_pipelines(device, state);
+        if (!r) {
+            destroy_motion_blur_pipelines(device, state);
+            cp.mb_compile_failed = true;
+            log_warn("PostFx: motion blur pipeline compile failed, motion blur disabled: " + r.error().message);
+            return {};
+        }
     }
     const rhi::TextureHandle src = hdr_chain_source(state, settings, inputs, 1u);
     if (!src.is_valid()) {
