@@ -169,6 +169,7 @@
             "detail_fade_end_m": { "type": "number", "minimum": 0.0, "default": 120.0 },
             "macro_tint_strength": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.0 },
             "macro_tint_blur_m": { "type": "number", "minimum": 0.0, "default": 0.0 },
+            "anti_tiling": { "type": "boolean", "default": false },
             "holes": {
               "type": "array",
               "maxItems": 8,

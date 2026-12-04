@@ -257,6 +257,11 @@ void EngineRuntime::Impl::update_terrain_render() {
             tr = &t;
             terrain = &c;
             entity = e.id();
+        } else if (std::ranges::find(warned_extra_terrains, e.id()) == warned_extra_terrains.end()) {
+            warned_extra_terrains.push_back(e.id());
+            log_warn("Terrain on entity '" + std::string(e.name().c_str() ? e.name().c_str() : "") + "' (id " +
+                     std::to_string(e.id()) + ") ignored: only one Terrain is rendered (entity id " +
+                     std::to_string(entity) + ").");
         }
     });
     if (terrain == nullptr || !device) {
@@ -307,6 +312,7 @@ void EngineRuntime::Impl::update_terrain_render() {
     d.detail_fade_end_m = terrain->detail_fade_end_m;
     d.macro_tint_strength = std::isfinite(terrain->macro_tint_strength) ? terrain->macro_tint_strength : 0.0f;
     d.macro_tint_blur_m = std::isfinite(terrain->macro_tint_blur_m) ? terrain->macro_tint_blur_m : 0.0f;
+    d.anti_tiling = terrain->anti_tiling;
     d.hole_count = 0;
     static_assert(render::PbrTerrainData::kMaxHoles == ecs::kMaxTerrainHoles);
     for (const ecs::TerrainHole& h : terrain->holes) {

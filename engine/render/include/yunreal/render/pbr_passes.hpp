@@ -312,6 +312,7 @@ struct PbrTerrainData {
     /// Near-field macro tint 0-1 (0 = off): layer albedo * low-frequency macro / layer tile average.
     f32 macro_tint_strength = 0.0f;
     f32 macro_tint_blur_m = 0.0f; ///< tint macro texel floor (m); 0 = the regular macro sample
+    bool anti_tiling = false;     ///< noise-picked layer UV offsets against tile repetition
     /// Terrain-local XZ rectangles (min x, min z, max x, max z) that no terrain pass draws
     /// (G-Buffer, CSM casters, SVT feedback); the first hole_count are used.
     std::array<std::array<f32, 4>, kMaxHoles> holes{};

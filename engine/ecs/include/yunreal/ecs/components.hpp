@@ -262,6 +262,9 @@ struct Terrain {
     /// layer tile average, so the layers keep their detail but average to the macro color.
     f32 macro_tint_strength = 0.0f;
     f32 macro_tint_blur_m = 0.0f;      // macro texel floor (m) of the tint color; 0 = macro resolution
+    /// Layer anti-tiling: noise-picked per-area UV offsets break the tile repetition (a second
+    /// fetch only in transition bands). false = unchanged output.
+    bool anti_tiling = false;
     std::vector<TerrainHole> holes;    // at most 8
     f32 clipmap_cell_m = 0.5f;
     u32 clipmap_levels = 7;

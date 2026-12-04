@@ -102,18 +102,67 @@ float2 pattern_floor_grad(float2 g) {
     return len < 1.0f ? g * pow(len, -detail_pattern_fade(len)) : g;
 }
 
-// All layer samples go through here (planar and triplanar). uv / gradients are in tile units, so
-// a future per-sample UV transform (anti-tiling rotation / offset, two-scale mix) applies to both
-// and keeps the pattern floor correct.
-LayerTexel sample_layer(uint layer, float2 uv, float2 duv_dx, float2 duv_dy) {
-    duv_dx = pattern_floor_grad(duv_dx);
-    duv_dy = pattern_floor_grad(duv_dy);
+LayerTexel fetch_layer(uint layer, float2 uv, float2 duv_dx, float2 duv_dy) {
     float3 coord = float3(uv, float(layer));
     LayerTexel t;
     t.albedo_height = g_layer_albedo_height.SampleGrad(g_layer_sampler, coord, duv_dx, duv_dy);
     t.tangent_normal = g_layer_normal.SampleGrad(g_layer_sampler, coord, duv_dx, duv_dy).xyz * 2.0f - 1.0f;
     t.orm = g_layer_orm.SampleGrad(g_layer_sampler, coord, duv_dx, duv_dy).rgb;
     return t;
+}
+
+// Anti-tiling (detail0.x): integer lattice hash -> [0, 1).
+float anti_tiling_hash(int2 p) {
+    uint h = uint(p.x) * 0x8da6b343u ^ uint(p.y) * 0xd8163841u;
+    h = (h ^ (h >> 16u)) * 0x7feb352du;
+    h = (h ^ (h >> 15u)) * 0x846ca68bu;
+    return float(h ^ (h >> 16u)) * (1.0f / 4294967296.0f);
+}
+
+// Smooth value noise with one cell per kAntiTilingCellTiles tiles.
+static const float kAntiTilingCellTiles = 2.0f;
+static const float kAntiTilingLevels = 8.0f;
+
+float anti_tiling_noise(float2 uv) {
+    float2 p = uv / kAntiTilingCellTiles;
+    float2 i = floor(p);
+    float2 f = p - i;
+    f = f * f * (3.0f - 2.0f * f);
+    int2 c = int2(i);
+    return lerp(lerp(anti_tiling_hash(c), anti_tiling_hash(c + int2(1, 0)), f.x),
+                lerp(anti_tiling_hash(c + int2(0, 1)), anti_tiling_hash(c + int2(1, 1)), f.x), f.y);
+}
+
+// All layer samples go through here (planar and triplanar). uv / gradients are in tile units, so
+// the pattern floor sees the same footprint with or without anti-tiling.
+// Anti-tiling: low-frequency noise picks one of kAntiTilingLevels random UV offsets; pixels in the
+// transition band between two levels blend both offsets, the rest fetch one. Albedo / height,
+// normal and ORM share the offsets, and an offset leaves the gradients unchanged: no rotation of
+// tangent normals and no mip seams. Off = the single fetch below, bit for bit.
+LayerTexel sample_layer(uint layer, float2 uv, float2 duv_dx, float2 duv_dy) {
+    duv_dx = pattern_floor_grad(duv_dx);
+    duv_dy = pattern_floor_grad(duv_dy);
+    if (detail0.x <= 0.5f) {
+        return fetch_layer(layer, uv, duv_dx, duv_dy);
+    }
+    float k = anti_tiling_noise(uv + float(layer) * 17.0f) * kAntiTilingLevels;
+    int ia = int(floor(k));
+    float t = smoothstep(0.35f, 0.65f, k - float(ia));
+    int2 lv = int2(ia, ia + 1);
+    float2 oa = float2(anti_tiling_hash(int2(lv.x, int(layer))), anti_tiling_hash(int2(int(layer), lv.x + 64)));
+    float2 ob = float2(anti_tiling_hash(int2(lv.y, int(layer))), anti_tiling_hash(int2(int(layer), lv.y + 64)));
+    if (t <= 0.0f || t >= 1.0f) { // ~70% of pixels: one offset, one fetch per texture
+        return fetch_layer(layer, uv + (t <= 0.0f ? oa : ob), duv_dx, duv_dy);
+    }
+    LayerTexel a = fetch_layer(layer, uv + oa, duv_dx, duv_dy);
+    LayerTexel b = fetch_layer(layer, uv + ob, duv_dx, duv_dy);
+    // Height-sharpened transition: the higher texel wins earlier.
+    t = saturate(t + 0.5f * (b.albedo_height.a - a.albedo_height.a));
+    LayerTexel r;
+    r.albedo_height = lerp(a.albedo_height, b.albedo_height, t);
+    r.tangent_normal = lerp(a.tangent_normal, b.tangent_normal, t);
+    r.orm = lerp(a.orm, b.orm, t);
+    return r;
 }
 
 // Tile average of a layer's shaded albedo: albedo and occlusion from their last (~1 x 1) mips with
