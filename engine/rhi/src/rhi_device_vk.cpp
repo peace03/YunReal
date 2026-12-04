@@ -245,7 +245,6 @@ Result<void> RhiDeviceVk::initialize() {
     VkPhysicalDeviceFeatures vk10_features{};
     vk10_features.fillModeNonSolid = VK_TRUE;
     vk10_features.samplerAnisotropy = VK_TRUE; // material sampler uses 8x anisotropic filtering
-    vk10_features.textureCompressionBC = VK_TRUE; // Terrain.compress_layers (every desktop GPU has it)
 
     selector.set_required_features(vk10_features);
     selector.set_required_features_13(vk13_features);
@@ -269,6 +268,11 @@ Result<void> RhiDeviceVk::initialize() {
         VkPhysicalDeviceFeatures b{};
         b.independentBlend = VK_TRUE;
         caps_.independent_blend_supported = phys_device.enable_features_if_present(b);
+        if (desc_.prefer_bc_compression) {
+            VkPhysicalDeviceFeatures bc{};
+            bc.textureCompressionBC = VK_TRUE; // Terrain.compress_layers
+            caps_.bc_compression_supported = phys_device.enable_features_if_present(bc);
+        }
     }
 
     if (desc_.prefer_mesh_shaders) {
@@ -426,6 +430,9 @@ Result<TextureHandle> RhiDeviceVk::create_texture(const TextureDesc& desc) {
                           "Cubemap textures require depth == 1 and array_size a multiple of 6.");
     }
 
+    if (format_block_bytes(desc.format) != 0u && !caps_.bc_compression_supported) {
+        return make_error(ErrorCode::UnsupportedFeature, "BC texture formats are not supported by this device.");
+    }
     const nvrhi::Format nvrhi_format = to_nvrhi_format(desc.format);
     if (nvrhi_format == nvrhi::Format::UNKNOWN) {
         return make_error(ErrorCode::InvalidArgument, "Unsupported texture format.");

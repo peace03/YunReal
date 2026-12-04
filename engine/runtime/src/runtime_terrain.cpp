@@ -60,6 +60,14 @@ Result<std::vector<f32>> load_terrain_heights(const std::filesystem::path& scene
     return heights;
 }
 
+bool terrain_use_bc(bool requested, bool supported, bool& warned) {
+    if (requested && !supported && !warned) {
+        log_warn("Terrain compress_layers ignored: the GPU has no BC texture formats (layers stay RGBA8).");
+        warned = true;
+    }
+    return requested && supported;
+}
+
 } // namespace detail
 
 namespace {
@@ -330,7 +338,9 @@ void EngineRuntime::Impl::update_terrain_render() {
     if (signature != terrain_gpu.signature) {
         destroy_terrain_gpu();
         terrain_gpu.signature = signature;
-        TerrainBuilder builder(*device, active_scene_dir, terrain_gpu.owned, terrain->compress_layers);
+        const bool bc = detail::terrain_use_bc(terrain->compress_layers, device->capabilities().bc_compression_supported,
+                                               warned_terrain_bc);
+        TerrainBuilder builder(*device, active_scene_dir, terrain_gpu.owned, bc);
         auto built = build_terrain(builder, active_scene_dir, *terrain);
         if (built) {
             terrain_gpu.data = *built;
@@ -347,7 +357,7 @@ void EngineRuntime::Impl::update_terrain_render() {
             std::snprintf(line, sizeof(line), "Terrain GPU textures: %.1f MiB (layer arrays %.1f MiB %s, SVT cache %.1f MiB)",
                           static_cast<f64>(terrain_gpu.texture_bytes) / 1048576.0,
                           static_cast<f64>(builder.layer_bytes()) / 1048576.0,
-                          terrain->compress_layers ? "BC3/BC1" : "RGBA8", static_cast<f64>(vt_bytes) / 1048576.0);
+                          bc ? "BC3/BC1" : "RGBA8", static_cast<f64>(vt_bytes) / 1048576.0);
             log_info(line);
         } else {
             log_warn("Terrain not rendered (" + describe(built.error()) + ")"); // once per signature

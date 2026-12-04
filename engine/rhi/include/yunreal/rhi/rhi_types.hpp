@@ -171,6 +171,8 @@ struct DeviceCapabilities {
     bool ray_query_supported = false;
     /// Per-render-target blend state / color write masks (Vulkan independentBlend).
     bool independent_blend_supported = false;
+    /// BC1 / BC3 textures (Vulkan textureCompressionBC); create_texture rejects them when false.
+    bool bc_compression_supported = false;
 };
 
 struct ShaderDesc {

@@ -32,6 +32,7 @@ struct RhiDeviceDesc {
     bool enable_gpu_timestamps = true;
     bool prefer_mesh_shaders = true;
     bool prefer_ray_query = true;
+    bool prefer_bc_compression = true; ///< false leaves textureCompressionBC off (tests the fallback)
     platform::IWindow* window = nullptr;
 };
 

@@ -4,6 +4,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "runtime_internal.hpp"
 #include "yunreal/asset/image_io.hpp"
 #include "yunreal/core/log.hpp"
 #include "yunreal/ecs/components.hpp"
@@ -398,6 +399,18 @@ TEST_CASE("Runtime: compress_layers block-compresses the layer arrays and report
     INFO("mean abs diff " << diff / static_cast<double>(raw.size()));
     CHECK(diff / static_cast<double>(raw.size()) < 6.0);
     CHECK(raw != bc);
+}
+
+TEST_CASE("Runtime: compress_layers falls back to RGBA8 with one warning without BC support", "[runtime][terrain]") {
+    LogCapture log;
+    bool warned = false;
+    CHECK(yr::runtime::detail::terrain_use_bc(true, true, warned));
+    CHECK_FALSE(yr::runtime::detail::terrain_use_bc(false, false, warned));
+    CHECK_FALSE(warned);
+    CHECK_FALSE(yr::runtime::detail::terrain_use_bc(true, false, warned));
+    CHECK_FALSE(yr::runtime::detail::terrain_use_bc(true, false, warned));
+    CHECK(warned);
+    CHECK(log.count("compress_layers ignored") == 1);
 }
 
 TEST_CASE("Runtime: Terrain G-Buffer pass fits the 1080p budget on a discrete GPU",

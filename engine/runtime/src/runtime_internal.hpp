@@ -201,6 +201,7 @@ struct EngineRuntime::Impl {
     std::unordered_map<std::string, rhi::TextureHandle> texture_cache;
     TerrainGpuState terrain_gpu;
     FileStampCache terrain_files; ///< outside terrain_gpu: a rebuild keeps the throttle
+    bool warned_terrain_bc = false; ///< compress_layers on a device without BC (warned once)
     std::vector<u64> warned_extra_terrains; ///< ignored Terrain entities already warned about
     FoliageGpuState foliage_gpu;
     FileStampCache foliage_files;
@@ -411,6 +412,10 @@ void apply_material_file(const std::filesystem::path& scene_dir,
 [[nodiscard]] std::shared_ptr<const physics::MeshColliderSource> load_collision_model(
     const std::filesystem::path& scene_dir, std::string_view key);
 #endif
+
+/// Terrain.compress_layers honored only when the device has BC formats; otherwise warns once
+/// (`warned`) and the layers stay RGBA8.
+[[nodiscard]] bool terrain_use_bc(bool requested, bool supported, bool& warned);
 
 /// Starts a new material-cache frame: the next lookup of each material re-checks its mtime.
 void advance_material_cache_frame() noexcept;
