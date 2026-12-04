@@ -61,7 +61,8 @@ std::vector<u32> build_draw_order(const PackedLayers& packed, std::span<const Vf
                 std::memcpy(&steps, s + 36, sizeof(steps));
                 const f32 age = f[3];
                 const f32 life = f[7];
-                if (!include_dead && (age < 0.0f || life <= 0.0f || (ribbon && steps < 2u))) continue; // drawn degenerate anyway
+                const bool waiting = l.misc[3] == 1u && age >= life; // P3 burst between bursts
+                if (!include_dead && (age < 0.0f || life <= 0.0f || waiting || (ribbon && steps < 2u))) continue; // drawn degenerate anyway
                 units.push_back({view_depth({f[0], f[1], f[2]}, view), l.draw[1] / 6u + k * segments, segments});
             }
         }

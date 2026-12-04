@@ -45,6 +45,23 @@ struct VfxForcesDesc {
     VfxNoiseDesc noise;
 };
 
+/// AI VFX P3 common semantic knobs. Every default is the identity: a recipe without knobs is
+/// unchanged bit for bit. Baked into the low-level fields at parse time (see bake_vfx_knobs).
+struct VfxColorKnob {
+    f32 hue = 0.0f;        ///< degrees, rotates rgb around the grey axis
+    f32 saturation = 1.0f; ///< x chroma around Rec.709 luma
+};
+
+struct VfxKnobs {
+    f32 intensity = 1.0f;   ///< x intensity, emissive (brightness / bloom)
+    f32 scale = 1.0f;       ///< x every length: emitter, sizes, speeds, forces (recipe level: bounds too)
+    f32 speed = 1.0f;       ///< x playback rate: velocities, drag, 1/lifetime (same shape, faster)
+    f32 density = 1.0f;     ///< x particle count
+    f32 lifetime = 1.0f;    ///< x lifetime and count (emission rate kept: longer plumes and trails)
+    f32 readability = 0.0f; ///< 0..1 boost of far-LOD layers: size, count, alpha
+    VfxColorKnob color;
+};
+
 struct VfxLayerDesc {
     std::string name;
     std::string renderer = "sprite"; ///< sprite | ribbon
@@ -68,6 +85,11 @@ struct VfxLayerDesc {
     f32 soft = 0.15f;    ///< P2 soft particles: alpha fades over this many meters before opaque geometry (0 = hard cut)
     f32 lit = 0.0f;      ///< P2 0 = unlit emission (P1 look) .. 1 = colour lit by the scene sun + ambient (smoke, dust)
     f32 emissive = 0.0f; ///< P2 extra HDR emission (x colour) added after lighting; drives bloom on lit layers
+    // AI VFX P3.
+    std::string motif;                   ///< preset the layer was expanded from (kVfxMotifNames); informational after parse
+    std::string emission = "continuous"; ///< continuous (count / lifetime per second) | burst (all at once, every lifetime)
+    u32 bands = 0;                       ///< toon shading: alpha / light quantised into this many steps (0 = smooth)
+    VfxKnobs knobs;                      ///< per-layer knobs, combined with the recipe's (baked, identity after parse)
 };
 
 struct VfxBoundsDesc {
@@ -104,7 +126,37 @@ struct VfxRecipe {
     i32 sort_priority = 0;
     VfxReadabilityDesc readability;
     VfxBudgetDesc budget;      ///< between effects: higher draws later (on top); ties sort back-to-front by bounds centre
+    // AI VFX P3.
+    VfxKnobs knobs;                  ///< recipe-wide knobs (baked, identity after parse)
+    std::string style = "realistic"; ///< style profile (kVfxStyleNames), baked at parse time
+    std::string camera = "review";   ///< camera profile the review sheet and its gates use (kVfxCameraNames)
 };
+
+/// AI VFX P3 axes. Motifs the current renderer expresses honestly (screen and decal/dissolve need
+/// renderer plugins that do not exist yet and are rejected with a fix hint).
+inline constexpr std::array<std::string_view, 6> kVfxMotifNames{"burst", "sustained", "trail", "field", "ambient", "impact"};
+inline constexpr std::array<std::string_view, 2> kVfxStyleNames{"realistic", "toon"};
+inline constexpr std::array<std::string_view, 3> kVfxCameraNames{"review", "topdown", "fps"};
+
+/// Bakes recipe x layer knobs into the low-level fields and resets them to the identity
+/// (idempotent). Identity knobs change nothing.
+void bake_vfx_knobs(VfxRecipe& recipe);
+
+/// Applies a style profile in place ("realistic" = unchanged; "toon" = 3 shading bands, +30%
+/// saturation, half glow) and records it in recipe.style.
+[[nodiscard]] Result<void> apply_vfx_style(VfxRecipe& recipe, std::string_view style);
+
+/// One linter finding: `fix` says how to resolve it.
+struct VfxLintIssue {
+    std::string severity; ///< error | warning
+    std::string path;     ///< JSON path, e.g. $.layers[2].lods
+    std::string message;
+    std::string fix;
+};
+
+/// Static checks on a parsed recipe that the schema cannot express (likely-invisible layers, no
+/// far-LOD layer, emitters outside the bounds, burst stills that miss the burst, over budget).
+[[nodiscard]] std::vector<VfxLintIssue> lint_vfx_recipe(const VfxRecipe& recipe);
 
 inline constexpr u32 kVfxMaxLayers = 16;
 inline constexpr u32 kVfxMaxSlots = 1u << 18; ///< particles + ribbons over all layers
@@ -138,10 +190,17 @@ inline constexpr std::array<f32, 3> kVfxTierCountScale{0.25f, 0.5f, 1.0f};
 /// additionalProperties, enum, minimum/maximum, minItems/maxItems, items, minLength, $ref) and
 /// returns the recipe. Errors name the offending JSON path. A schema keyword outside that subset,
 /// or one with the wrong JSON type, is itself a SchemaValidationError.
-[[nodiscard]] Result<VfxRecipe> parse_vfx_recipe(std::string_view json, std::string_view schema_json);
+/// P3: layers naming a `motif` are first deep-merged over that motif's preset (the layer's own keys
+/// win); after validation the knobs are baked and the style profile applied (`style` overrides the
+/// recipe's own). Error messages end with " Fix: ..." saying how to resolve them.
+[[nodiscard]] Result<VfxRecipe> parse_vfx_recipe(std::string_view json, std::string_view schema_json,
+                                                 std::string_view style = {});
 
 /// Reads the recipe file and validates it against schemas/yun.vfx.schema.json.
-[[nodiscard]] Result<VfxRecipe> load_vfx_recipe(const std::filesystem::path& path);
+[[nodiscard]] Result<VfxRecipe> load_vfx_recipe(const std::filesystem::path& path, std::string_view style = {});
+
+/// Motif preset (a layer JSON fragment) or empty when unknown.
+[[nodiscard]] std::string_view vfx_motif_preset(std::string_view motif) noexcept;
 
 /// Locates schemas/yun.vfx.schema.json (walks up from the working directory, then this source tree).
 [[nodiscard]] Result<std::filesystem::path> find_vfx_recipe_schema();
