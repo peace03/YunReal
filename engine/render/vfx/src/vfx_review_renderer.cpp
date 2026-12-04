@@ -263,6 +263,17 @@ struct VfxReviewRenderer::Impl {
         return device->upload_buffer(order_buf, {reinterpret_cast<const u8*>(order.data()), order.size() * sizeof(u32)});
     }
 
+    /// P2 zoom LOD: bit i set when packed layer i draws at its effect's LOD for `cam`.
+    [[nodiscard]] u32 lod_layer_mask(const PbrCameraData& cam) const {
+        u32 mask = 0;
+        u32 bit = 0;
+        for (const auto& e : effects) {
+            const u32 lod = vfx_select_lod(e.recipe.bounds, e.offset, cam);
+            for (const auto& l : e.recipe.layers) mask |= (vfx_layer_in_lod(l, lod) ? 1u : 0u) << bit++;
+        }
+        return mask;
+    }
+
     Result<void> ensure_gpu() {
         if (gpu_ready) return {};
         if (gpu_error) return std::unexpected(*gpu_error);
@@ -276,6 +287,21 @@ struct VfxReviewRenderer::Impl {
         return {};
     }
 };
+
+u32 vfx_select_lod(const VfxBoundsDesc& bounds, const std::array<f32, 3>& offset, const PbrCameraData& camera) {
+    f32 radius_sq = 0.0f;
+    f32 dist_sq = 0.0f;
+    for (usize k = 0; k < 3; ++k) {
+        const f32 half = 0.5f * (bounds.max[k] - bounds.min[k]);
+        const f32 d = 0.5f * (bounds.min[k] + bounds.max[k]) + offset[k] - camera.position[k];
+        radius_sq += half * half;
+        dist_sq += d * d;
+    }
+    // Same radius floor as the review camera fit (ai_bridge::compute_review_camera_poses).
+    const f32 radius = (std::max)(std::sqrt(radius_sq), 0.5f);
+    const f32 s = radius * camera.proj[5] / (std::max)(std::sqrt(dist_sq), 1e-3f); // proj[5] = 1 / tan(fov_y / 2)
+    return vfx_lod_for_screen_fraction(s);
+}
 
 VfxReviewRenderer::VfxReviewRenderer() : impl_(std::make_unique<Impl>()) {}
 VfxReviewRenderer::~VfxReviewRenderer() { destroy(); }
@@ -365,8 +391,7 @@ Result<asset::ImageRgba8> VfxReviewRenderer::render(const PbrCameraData& camera,
     i.constants.grid = bg.grid;
     i.draw_particles = particles;
     if (i.desc.quality_floor && particles) {
-        const u32 all_layers = (1u << i.packed.layers.size()) - 1u;
-        if (auto r = i.prepare_order(camera, all_layers); !r) return std::unexpected(r.error());
+        if (auto r = i.prepare_order(camera, i.lod_layer_mask(camera)); !r) return std::unexpected(r.error());
     }
     if (i.desc.quality_floor) {
         const SceneLight& light = background == VfxBackground::Light ? kLightLight : kDarkLight;

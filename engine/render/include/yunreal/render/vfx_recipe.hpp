@@ -60,6 +60,10 @@ struct VfxLayerDesc {
     f32 fade_in = 0.0f;   ///< fraction of the lifetime used to fade alpha in
     std::string blend = "alpha"; ///< alpha | additive
     u32 ribbon_points = 16;      ///< trail samples per ribbon (one per simulation step)
+    // AI VFX P2 (read only by the quality-floor renderer).
+    /// Zoom LODs the layer draws at (near | combat | far): e.g. fine detail ["near", "combat"],
+    /// a minimum-zoom silhouette layer ["far"]. See vfx_select_lod.
+    std::vector<std::string> lods{"near", "combat", "far"};
 };
 
 struct VfxBoundsDesc {
@@ -83,6 +87,17 @@ struct VfxRecipe {
 inline constexpr u32 kVfxMaxLayers = 16;
 inline constexpr u32 kVfxMaxSlots = 1u << 18; ///< particles + ribbons over all layers
 inline constexpr u32 kVfxMaxRibbonPoints = 64;
+
+/// Zoom LOD by projected size: s = bounds radius / (distance * tan(fov_y / 2)) (fraction of the half
+/// screen height). LOD 0 "near" if s >= [0], 1 "combat" if s >= [1], else 2 "far". The review
+/// cameras (vfx-review near/combat/far) land at s ~ 0.79 / 0.39 / 0.20.
+inline constexpr std::array<f32, 2> kVfxLodScreenThresholds{0.55f, 0.28f};
+inline constexpr std::array<std::string_view, 3> kVfxLodNames{"near", "combat", "far"};
+
+/// LOD index 0..2 for screen fraction `s` (see kVfxLodScreenThresholds).
+[[nodiscard]] u32 vfx_lod_for_screen_fraction(f32 s) noexcept;
+/// True when `layer.lods` lists the LOD.
+[[nodiscard]] bool vfx_layer_in_lod(const VfxLayerDesc& layer, u32 lod) noexcept;
 
 /// Validates `json` against `schema_json` (JSON Schema subset: type, properties, required,
 /// additionalProperties, enum, minimum/maximum, minItems/maxItems, items, minLength, $ref) and

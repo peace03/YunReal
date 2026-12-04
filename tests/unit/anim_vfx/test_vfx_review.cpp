@@ -299,3 +299,32 @@ TEST_CASE("VfxReviewRenderer P2 sorts effects back-to-front and honours sort_pri
     device.wait_idle();
     CHECK(device.validation_error_count() == 0);
 }
+
+TEST_CASE("VfxReviewRenderer P2 draws a layer only at its zoom LODs", "[vfx][review][p2][vulkan]") {
+    auto dev = rhi::create_rhi_device({.backend = rhi::BackendKind::Vulkan, .headless = true,
+                                       .enable_validation = true, .enable_gpu_timestamps = false});
+    REQUIRE(dev.has_value());
+    auto& device = **dev;
+    VfxRecipe far_only = swirl_recipe(42);
+    far_only.layers.resize(1);
+    far_only.layers[0].lods = {"far"};
+    const auto near_cam = camera_at(Vec3(0.0f, 1.5f, 4.0f), Vec3(0.0f, 1.2f, 0.0f)); // ~4 m: near
+    const auto far_cam = camera_at(Vec3(0.0f, 4.0f, 22.0f), Vec3(0.0f, 1.2f, 0.0f)); // ~22 m: far
+    CHECK(vfx_select_lod(far_only.bounds, {}, near_cam) == 0u);
+    CHECK(vfx_select_lod(far_only.bounds, {}, far_cam) == 2u);
+    VfxReviewRenderer r;
+    REQUIRE(r.initialize(device, far_only, {.width = kW, .height = kH, .quality_floor = true}).has_value());
+    REQUIRE(r.advance(30, 1.0f / 25.0f).has_value());
+    const auto diff = [&](const PbrCameraData& cam) {
+        auto with = r.render(cam, VfxBackground::Dark);
+        auto without = r.render(cam, VfxBackground::Dark, false);
+        REQUIRE(with.has_value());
+        REQUIRE(without.has_value());
+        return differing_pixels(with->pixels, without->pixels);
+    };
+    CHECK(diff(near_cam) == 0u);
+    CHECK(diff(far_cam) > 0u);
+    r.destroy();
+    device.wait_idle();
+    CHECK(device.validation_error_count() == 0);
+}

@@ -99,7 +99,12 @@
         "intensity": { "type": "number", "minimum": 0, "maximum": 64, "default": 1 },
         "fade_in": { "type": "number", "minimum": 0, "maximum": 1, "default": 0 },
         "blend": { "type": "string", "enum": ["alpha", "additive"], "default": "alpha" },
-        "ribbon_points": { "type": "integer", "minimum": 2, "maximum": 64, "default": 16 }
+        "ribbon_points": { "type": "integer", "minimum": 2, "maximum": 64, "default": 16 },
+        "lods": {
+          "type": "array", "minItems": 1, "maxItems": 3,
+          "description": "P2: zoom LODs the layer draws at (by projected size). Fine detail: [near, combat]; minimum-zoom silhouette: [far].",
+          "items": { "type": "string", "enum": ["near", "combat", "far"] }
+        }
       }
     }
   }

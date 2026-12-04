@@ -49,6 +49,10 @@ struct VfxOverdrawStats {
     u64 fragments = 0;
 };
 
+/// P2 zoom LOD (0 near, 1 combat, 2 far) of an effect placed at `offset`, from its bounds radius,
+/// camera distance and vertical field of view (camera.proj).
+[[nodiscard]] u32 vfx_select_lod(const VfxBoundsDesc& bounds, const std::array<f32, 3>& offset, const PbrCameraData& camera);
+
 /// Standalone AI-VFX review renderer (P1): fixed background -> recipe particles (sprite, ribbon)
 /// -> bloom -> tonemap in its own RenderGraph. It never touches the main render graph, the RHI
 /// blend modes or the legacy ParticleEmitter path. GPU resources and shaders are created lazily

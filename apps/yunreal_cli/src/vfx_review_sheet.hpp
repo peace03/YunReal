@@ -46,6 +46,12 @@ struct VfxOverdrawReport {
     u32 max_layers = 0;
 };
 
+struct VfxLodReport {
+    std::string zoom;
+    std::string lod;                 ///< LOD the effect selects at this review zoom
+    std::vector<std::string> layers; ///< layers drawn at that LOD
+};
+
 /// P2 additions to review.json (absent unless --p2).
 struct VfxQualityFloorReport {
     std::string overlap_sheet;              ///< effect + probe effect + opaque occluder, near zoom, 8 yaws
@@ -53,6 +59,7 @@ struct VfxQualityFloorReport {
     std::array<f32, 3> probe_offset{};
     std::array<f32, 3> occluder_min{};
     std::array<f32, 3> occluder_max{};
+    std::vector<VfxLodReport> lods;
 };
 
 /// review.json: deterministic for a given recipe + seed (no timings).

@@ -318,6 +318,16 @@ Result<VfxReviewReport> run_vfx_review(const VfxReviewOptions& opts) {
         auto q = render_overlap(dev, *recipe, opts, center, fit, far_plane, prewarm_steps, dt, out);
         if (!q) return std::unexpected(q.error());
         report.quality_floor = std::move(*q);
+        for (const Zoom& z : kZooms) {
+            const auto cam = make_camera(orbit_pose(z.name, center, fit * z.distance_scale, 0.0f, z.pitch_deg), opts.width,
+                                         opts.height, far_plane);
+            const u32 lod = render::vfx_select_lod(recipe->bounds, {}, cam);
+            VfxLodReport l{.zoom = z.name, .lod = std::string(render::kVfxLodNames[lod])};
+            for (const auto& layer : recipe->layers) {
+                if (render::vfx_layer_in_lod(layer, lod)) l.layers.push_back(layer.name);
+            }
+            report.quality_floor->lods.push_back(std::move(l));
+        }
     }
 
     if (opts.cost_width > 0 && opts.cost_height > 0) {

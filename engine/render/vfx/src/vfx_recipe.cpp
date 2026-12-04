@@ -175,6 +175,7 @@ using Json = glz::generic;
         if (length3(l.emitter.direction) < 1e-6f) return fail(path + ".emitter.direction", "must be non-zero");
         if (length3(l.forces.vortex.axis) < 1e-6f) return fail(path + ".forces.vortex.axis", "must be non-zero");
         if (l.color_start[3] > 1.0f || l.color_end[3] > 1.0f) return fail(path, "color alpha must be <= 1");
+        if (std::set<std::string>(l.lods.begin(), l.lods.end()).size() != l.lods.size()) return fail(path + ".lods", "duplicate LOD");
         slots += l.count;
         if (l.renderer == "ribbon") ribbon_points += u64{l.count} * l.ribbon_points;
     }
@@ -234,6 +235,14 @@ Result<std::filesystem::path> find_vfx_recipe_schema() {
     }
     if (auto p = search(std::filesystem::path(__FILE__).parent_path()); !p.empty()) return p;
     return make_error(ErrorCode::NotFound, "Unable to locate schemas/yun.vfx.schema.json.");
+}
+
+u32 vfx_lod_for_screen_fraction(f32 s) noexcept {
+    return s >= kVfxLodScreenThresholds[0] ? 0u : s >= kVfxLodScreenThresholds[1] ? 1u : 2u;
+}
+
+bool vfx_layer_in_lod(const VfxLayerDesc& layer, u32 lod) noexcept {
+    return lod < kVfxLodNames.size() && std::ranges::find(layer.lods, kVfxLodNames[lod]) != layer.lods.end();
 }
 
 Result<VfxRecipe> load_vfx_recipe(const std::filesystem::path& path) {

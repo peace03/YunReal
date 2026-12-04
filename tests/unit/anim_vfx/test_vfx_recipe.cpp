@@ -127,3 +127,24 @@ TEST_CASE("VFX recipe v0: a malformed or unsupported schema keyword is an error"
     expect_schema_error(R"({"type":"object","properties":{"a":{"exclusiveMinimum":0}}})", "\"exclusiveMinimum\" is not supported");
     expect_schema_error(R"({"type":"object","properties":{"a":1}})", "schema node must be an object");
 }
+
+TEST_CASE("VFX recipe P2: zoom LOD fields and thresholds", "[vfx][recipe][p2]") {
+    CHECK(vfx_lod_for_screen_fraction(0.79f) == 0u);
+    CHECK(vfx_lod_for_screen_fraction(0.39f) == 1u);
+    CHECK(vfx_lod_for_screen_fraction(0.20f) == 2u);
+    auto r = parse_vfx_recipe(with_layer(R"(,"lods":["far"])"), schema());
+    REQUIRE(r.has_value());
+    CHECK_FALSE(vfx_layer_in_lod(r->layers[0], 0));
+    CHECK(vfx_layer_in_lod(r->layers[0], 2));
+    auto all = parse_vfx_recipe(with_layer(""), schema());
+    REQUIRE(all.has_value());
+    CHECK(vfx_layer_in_lod(all->layers[0], 0));
+    CHECK(vfx_layer_in_lod(all->layers[0], 2));
+    CHECK(all->sort == "depth");
+    expect_error(with_layer(R"(,"lods":["far","far"])"), "duplicate LOD");
+    expect_error(with_layer(R"(,"lods":["mid"])"), "is not one of");
+    expect_error(with_layer(R"(,"lods":[])"), "at least 1");
+    auto p2 = load_vfx_recipe(repo_root() / "samples" / "vfx" / "vortex_p2.yun.vfx.json");
+    INFO((p2 ? std::string() : p2.error().message));
+    REQUIRE(p2.has_value());
+}
