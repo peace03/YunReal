@@ -44,6 +44,39 @@ function Copy-Tree([string]$RelPath) {
     Copy-Item -Recurse -Force $src $dst
 }
 
+# 셰이더 SPIR-V 캐시를 미리 채운다: 패키지를 headless 로 한 번 돌려 dist\shader-cache 에 쓴다.
+# 플레이어는 exe 옆 shader-cache 폴더를 캐시로 쓰므로(asset::default_shader_cache_dir) 대상 PC 의 첫 실행도
+# Slang 컴파일을 건너뛴다. 키가 절대 경로가 아닌 내용 기준이라 다른 폴더·PC 에서도 맞고, 셰이더가 다르면 그냥
+# 다시 컴파일한다. 실패해도 패키지는 그대로 동작하므로(첫 실행만 느림) 경고만 남긴다.
+function Initialize-ShaderCache {
+    $cache = Join-Path $OutDir "shader-cache"
+    $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("yr_package_warm_" + [guid]::NewGuid().ToString("N"))
+    $prevCache = $env:YR_SHADER_CACHE_DIR
+    $prevUser = $env:YR_USER_DATA_DIR
+    try {
+        New-Item -ItemType Directory -Force -Path $cache, $tmp | Out-Null
+        $env:YR_SHADER_CACHE_DIR = $cache
+        $env:YR_USER_DATA_DIR = $tmp   # 사용자 세이브·설정을 건드리지 않는다
+        $p = Start-Process -FilePath (Join-Path $OutDir "$GameName.exe") -WorkingDirectory $OutDir -PassThru -WindowStyle Hidden `
+            -ArgumentList @("--headless", "--frames", "30", "--no-validation", "--out", "`"$tmp`"") `
+            -RedirectStandardOutput (Join-Path $tmp "out.log") -RedirectStandardError (Join-Path $tmp "err.log")
+        $null = $p.Handle   # 핸들을 잡아 두지 않으면 종료 후 ExitCode 가 비어 있다
+        if (-not $p.WaitForExit(300000)) {
+            Stop-Process -Id $p.Id -Force
+            throw "headless 실행이 300초 안에 끝나지 않았습니다."
+        }
+        $count = @(Get-ChildItem $cache -Filter "*.spv" -File).Count
+        if ($p.ExitCode -ne 0) { throw "headless 실행 실패 (exit $($p.ExitCode)), 캐시 항목 $count 개" }
+        Write-Host "==> 셰이더 캐시 $count 개 생성: $cache"
+    } catch {
+        Write-Warning "셰이더 캐시를 미리 채우지 못했습니다. 패키지는 동작하지만 첫 실행이 느립니다: $_"
+    } finally {
+        $env:YR_SHADER_CACHE_DIR = $prevCache
+        $env:YR_USER_DATA_DIR = $prevUser
+        Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+    }
+}
+
 # 1. 실행 파일 (게임 이름으로)
 Copy-Item $exe (Join-Path $OutDir "$GameName.exe")
 
@@ -80,6 +113,7 @@ if ($Project) {
         $src = Join-Path $Project $d
         if (Test-Path $src) { Copy-Item -Recurse -Force $src (Join-Path $OutDir $d) }
     }
+    Initialize-ShaderCache
     $sizeMb = [math]::Round(((Get-ChildItem $OutDir -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), 1)
     Write-Host "==> 패키지 완료: $OutDir ($sizeMb MB)"
     return
@@ -96,6 +130,7 @@ YunReal Arena — 오브 수집 데모
 
 요구 사항: Windows 10/11 x64, Vulkan 1.3을 지원하는 GPU 드라이버
 "@ | Out-File -Encoding utf8 (Join-Path $OutDir "README.txt")
+Initialize-ShaderCache
 
 $sizeMb = [math]::Round(((Get-ChildItem $OutDir -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), 1)
 Write-Host "==> 패키지 완료: $OutDir ($sizeMb MB)"
