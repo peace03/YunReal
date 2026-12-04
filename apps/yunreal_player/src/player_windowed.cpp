@@ -257,6 +257,8 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
         const UVec2 fb = window->framebuffer_size();
         if (fb.x > 0u && fb.y > 0u) {
             present_frame(*device, runtime, blitter, hud, fb.x, fb.y);
+        } else {
+            platform::precise_sleep(16'000'000); // minimized: no vsync pacing, don't spin
         }
     });
 
@@ -281,7 +283,8 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
         }
 
         const UVec2 cur_fb = window->framebuffer_size();
-        if (cur_fb.x == 0u || cur_fb.y == 0u) {
+        if (cur_fb.x == 0u || cur_fb.y == 0u) { // minimized: skip sim and rendering until restored
+            platform::precise_sleep(16'000'000);
             prev_time = std::chrono::steady_clock::now();
             continue;
         }

@@ -190,6 +190,7 @@ class IWindow {
 public:
     virtual ~IWindow() = default;
 
+    /// Drawable size in pixels; 0x0 while the window is minimized (nothing to render or present).
     [[nodiscard]] virtual UVec2 framebuffer_size() const noexcept = 0;
     [[nodiscard]] virtual bool is_headless() const noexcept = 0;
     [[nodiscard]] virtual bool should_close() const noexcept = 0;

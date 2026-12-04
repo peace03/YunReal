@@ -17,6 +17,14 @@ namespace yr::rhi {
     return fb.x > 0u && fb.y > 0u;
 }
 
+/// Swapchain (re)creation needs a drawable window and a successfully queried, non-empty surface
+/// extent. Anything else (minimizing, failed capability query) skips creation; the next
+/// begin_swapchain_frame retries.
+[[nodiscard]] constexpr bool swapchain_create_allowed(UVec2 window_fb, bool surface_caps_ok,
+                                                      UVec2 surface_extent) noexcept {
+    return swapchain_extent_drawable(window_fb) && surface_caps_ok && swapchain_extent_drawable(surface_extent);
+}
+
 struct RhiDeviceDesc {
     BackendKind backend = BackendKind::Vulkan;
     bool headless = false;
@@ -89,7 +97,7 @@ public:
     }
 
     /// Windowed swapchain hooks (returns active backbuffer TextureHandle). A minimized window
-    /// (framebuffer 0 in any axis, see swapchain_extent_drawable) makes begin_swapchain_frame
+    /// (framebuffer or surface extent 0 in any axis, see swapchain_extent_drawable) makes begin_swapchain_frame
     /// fail softly without touching Vulkan; the swapchain is recreated once it is restored.
     [[nodiscard]] virtual Result<TextureHandle> begin_swapchain_frame() = 0;
     [[nodiscard]] virtual Result<void> present_swapchain() = 0;

@@ -254,6 +254,11 @@ public:
         if (!window_) {
             return {desc_.width, desc_.height};
         }
+        // Minimized: SDL's Windows backend keeps reporting the last size (empty client rect), but
+        // nothing is drawable. 0x0 tells every caller (RHI swapchain, player, editor) to skip frames.
+        if ((SDL_GetWindowFlags(window_) & SDL_WINDOW_MINIMIZED) != 0u) {
+            return {0u, 0u};
+        }
         int w = 0;
         int h = 0;
         if (!SDL_GetWindowSizeInPixels(window_, &w, &h)) {
