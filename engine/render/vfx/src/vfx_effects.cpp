@@ -6,6 +6,7 @@
 #include "yunreal/core/log.hpp"
 #include "yunreal/render/vfx_review_renderer.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <vector>
@@ -44,6 +45,9 @@ struct VfxEffects::Impl {
     bool initialized = false;
     bool warned_anchor = false;
     bool warned_limit = false;
+    bool warned_irradiance = false;
+    /// Instance set whose buffer build failed (warned once): skipped until the set changes.
+    std::vector<std::pair<u64, std::string>> failed_keys;
 
     std::vector<rhi::ShaderHandle> shaders;
     rhi::ComputePipelineHandle reset_pipe, simulate_pipe;
@@ -329,46 +333,69 @@ Result<void> VfxEffects::initialize(rhi::IRhiDevice& device, const VfxEffectsDes
     return {};
 }
 
-Result<void> VfxEffects::register_with_rdg(RenderGraph& graph, const PbrCameraData& camera,
+Result<bool> VfxEffects::register_with_rdg(RenderGraph& graph, const PbrCameraData& camera,
                                            std::span<const VfxEffectInstance> instances, f32 dt,
                                            const VfxEffectsLighting& lighting) {
     Impl* impl = impl_.get();
     if (!impl->initialized) return make_error(ErrorCode::InvalidArgument, "VfxEffects must be initialized first.");
     if (!(dt >= 0.0f) || !std::isfinite(dt)) return make_error(ErrorCode::InvalidArgument, "dt must be finite and non-negative.");
     if (!lighting.irradiance_cubemap.is_valid()) {
-        return make_error(ErrorCode::InvalidArgument, "VfxEffects needs an IBL irradiance cubemap.");
+        if (!impl->warned_irradiance) {
+            impl->warned_irradiance = true;
+            log_warn("VFX effects: no IBL irradiance cubemap; VfxEffects are not drawn.");
+        }
+        return false;
     }
-    // Instances within the layer / slot caps, in the given order.
+    // Entity id order: the ECS iteration order (it changes when unrelated components or tags are
+    // added) must neither restart the effects nor change which ones the caps skip.
+    std::vector<const VfxEffectInstance*> sorted;
+    for (const auto& inst : instances) {
+        const auto& p = inst.position;
+        if (inst.recipe && !inst.recipe->layers.empty() && std::isfinite(p[0]) && std::isfinite(p[1]) && std::isfinite(p[2])) {
+            sorted.push_back(&inst);
+        }
+    }
+    std::ranges::stable_sort(sorted, [](const auto* x, const auto* y) { return x->id < y->id; });
     std::vector<VfxEffectInstance> kept;
     u32 layers = 0;
     u64 slots = 0;
-    for (const auto& inst : instances) {
-        if (!inst.recipe || inst.recipe->layers.empty()) continue;
+    usize skipped = 0;
+    for (const auto* inst : sorted) {
         u64 s = 0;
-        for (const auto& l : inst.recipe->layers) s += l.count;
-        if (layers + inst.recipe->layers.size() > kVfxMaxLayers || slots + s > kVfxMaxSlots) {
-            if (!impl->warned_limit) {
-                impl->warned_limit = true;
-                log_warn("VFX effects: more than " + std::to_string(kVfxMaxLayers) + " layers or kVfxMaxSlots particles in view; extra effects skipped.");
-            }
+        for (const auto& l : inst->recipe->layers) s += l.count;
+        if (layers + inst->recipe->layers.size() > kVfxMaxLayers || slots + s > kVfxMaxSlots) {
+            ++skipped;
             continue;
         }
-        layers += static_cast<u32>(inst.recipe->layers.size());
+        layers += static_cast<u32>(inst->recipe->layers.size());
         slots += s;
-        kept.push_back(inst);
+        kept.push_back(*inst);
     }
-    if (kept.empty()) return make_error(ErrorCode::InvalidArgument, "VfxEffects::register_with_rdg needs at least one effect.");
+    if (skipped > 0 && !impl->warned_limit) {
+        impl->warned_limit = true;
+        log_warn("VFX effects: " + std::to_string(skipped) + " VfxEffect(s) skipped: all drawn effects share at most " +
+                 std::to_string(kVfxMaxLayers) + " layers and " + std::to_string(kVfxMaxSlots) +
+                 " particles (taken in entity id order).");
+    }
+    if (kept.empty()) {
+        release_effects();
+        return false;
+    }
 
     rhi::IRhiDevice& device = *impl->rhi;
-    bool same = kept.size() == impl->set_keys.size();
-    for (usize i = 0; same && i < kept.size(); ++i) same = impl->set_keys[i] == std::pair{kept[i].id, kept[i].key};
-    if (!same) {
+    std::vector<std::pair<u64, std::string>> keys;
+    for (const auto& k : kept) keys.emplace_back(k.id, k.key);
+    if (keys != impl->set_keys) {
+        if (keys == impl->failed_keys) return false; // warned when it failed; retried once the set changes
         if (auto r = impl->rebuild(device, kept); !r) {
             impl->release_set(device);
-            return r;
+            impl->failed_keys = std::move(keys);
+            log_warn("VFX effects: buffers for this VfxEffect set could not be created, skipped: " + describe(r.error()));
+            return false;
         }
+        impl->failed_keys.clear();
     }
-    if (auto r = impl->plan_frame(device, camera, kept, dt, lighting); !r) return r;
+    if (auto r = impl->plan_frame(device, camera, kept, dt, lighting); !r) return std::unexpected(r.error());
 
     if (auto r = graph.add_resource({.name = "vfx_effects_state", .kind = RdgResourceKind::Buffer});
         !r && r.error().code != ErrorCode::AlreadyExists) {
@@ -380,9 +407,9 @@ Result<void> VfxEffects::register_with_rdg(RenderGraph& graph, const PbrCameraDa
                                      [impl](rhi::IRhiCommandList& cmd, const RdgExecutionContext& ctx) -> Result<void> {
                                          return impl->record_simulate(*ctx.device, cmd, ctx.width, ctx.height);
                                      });
-        !r) return r;
+        !r) return std::unexpected(r.error());
     const rhi::TextureHandle irradiance = lighting.irradiance_cubemap;
-    return impl->register_pass(graph,
+    if (auto r = impl->register_pass(graph,
                                {.name = "vfx_effects_draw", .type = RdgPassType::Graphics,
                                 .shader = "shaders/vfx/vfx_review.slang",
                                 .reads = {"vfx_effects_state", impl->desc.depth_resource},
@@ -390,6 +417,16 @@ Result<void> VfxEffects::register_with_rdg(RenderGraph& graph, const PbrCameraDa
                                [impl, irradiance](rhi::IRhiCommandList& cmd, const RdgExecutionContext& ctx) -> Result<void> {
                                    return impl->record_draw(cmd, ctx, irradiance);
                                });
+        !r) return std::unexpected(r.error());
+    return true;
+}
+
+void VfxEffects::release_effects() {
+    if (impl_->rhi && !impl_->set_keys.empty()) {
+        impl_->rhi->wait_idle(); // the last frame may still read the buffers
+        impl_->release_set(*impl_->rhi);
+    }
+    impl_->failed_keys.clear();
 }
 
 VfxEffectsStats VfxEffects::stats() const noexcept { return impl_->stats; }

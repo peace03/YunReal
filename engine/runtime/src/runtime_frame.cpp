@@ -120,10 +120,12 @@ bool EngineRuntime::Impl::ensure_vfx_effects() {
 }
 
 const render::VfxRecipe* EngineRuntime::Impl::vfx_recipe_for(const ecs::VfxEffect& fx, std::string& key) {
-    const std::filesystem::path path = detail::resolve_scene_asset_path(active_scene_dir, fx.recipe);
-    key = (path.empty() ? fx.recipe : path.generic_string()) + "|" + fx.tier;
+    // Keyed by the component's own strings (the cache is per scene), so frames never touch the
+    // file system once a recipe was looked up.
+    key = fx.recipe + "|" + fx.tier;
     auto it = vfx_recipes.find(key);
     if (it == vfx_recipes.end()) {
+        const std::filesystem::path path = detail::resolve_scene_asset_path(active_scene_dir, fx.recipe);
         Result<render::VfxRecipe> recipe = path.empty()
             ? Result<render::VfxRecipe>(make_error(ErrorCode::NotFound, "VFX recipe not found.", fx.recipe))
             : render::load_vfx_recipe(path);
@@ -463,6 +465,24 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         pbr_pipeline.set_water_ray_scene({});
     }
 #endif
+#ifdef YR_RUNTIME_HAS_PHASE3
+    // AI VFX P2: enabled VfxEffects (registered after the particles below).
+    std::vector<render::VfxEffectInstance> vfx_instances;
+    if (config.enable_particles && !vfx_failed) {
+        world.raw().each([&](flecs::entity e, const ecs::Transform& tr, const ecs::VfxEffect& fx) {
+            std::string key;
+            if (!fx.enabled) return;
+            const render::VfxRecipe* recipe = vfx_recipe_for(fx, key);
+            if (!recipe) return;
+            const Mat4 m = ecs::world_matrix(e, tr);
+            vfx_instances.push_back({.recipe = recipe, .position = {m[3][0], m[3][1], m[3][2]},
+                                     .id = static_cast<u64>(e.id()), .key = std::move(key)});
+        });
+    }
+    if (!vfx_instances.empty()) {
+        (void)ensure_vfx_effects();
+    }
+#endif
     if (auto r = pbr_pipeline.register_with_rdg(render_graph, camera, lights, draws); !r) {
         return std::unexpected(r.error());
     }
@@ -511,20 +531,11 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         }
         alive_particles = gpu_particles.stats().alive_estimate;
     }
-    // AI VFX P2: enabled VfxEffects, same composite point as the particles above. None = no pass.
-    std::vector<render::VfxEffectInstance> vfx_instances;
-    if (config.enable_particles && !vfx_failed) {
-        world.raw().each([&](flecs::entity e, const ecs::Transform& tr, const ecs::VfxEffect& fx) {
-            std::string key;
-            if (!fx.enabled) return;
-            const render::VfxRecipe* recipe = vfx_recipe_for(fx, key);
-            if (!recipe) return;
-            const Mat4 m = ecs::world_matrix(e, tr);
-            vfx_instances.push_back({.recipe = recipe, .position = {m[3][0], m[3][1], m[3][2]},
-                                     .id = static_cast<u64>(e.id()), .key = std::move(key)});
-        });
-    }
-    if (!vfx_instances.empty() && ensure_vfx_effects()) {
+    // AI VFX P2: enabled VfxEffects (gathered above), same composite point as the particles. None =
+    // no pass.
+    if (vfx_instances.empty()) {
+        vfx_effects.release_effects(); // all off or none in the scene: free the buffers, restart later
+    } else {
         const render::IblResources env = dynamic_sky ? pbr_pipeline.current_ibl() : ibl;
         const auto& d = lights.sun_direction; // travel direction; the shader wants toward the sun
         const f32 len = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
@@ -534,10 +545,12 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
             .to_sun = {d[0] * inv, d[1] * inv, d[2] * inv},
             .sun_radiance = {lights.sun.color[0] * sun_scale, lights.sun.color[1] * sun_scale, lights.sun.color[2] * sun_scale},
             .irradiance_cubemap = env.irradiance_cubemap};
-        if (auto r = vfx_effects.register_with_rdg(render_graph, camera, vfx_instances,
-                                                   particles_frozen() ? 0.0f : config.fixed_dt, vfx_light);
-            !r) {
-            return std::unexpected(r.error());
+        if (vfx_effects.initialized()) {
+            if (auto r = vfx_effects.register_with_rdg(render_graph, camera, vfx_instances,
+                                                       particles_frozen() ? 0.0f : config.fixed_dt, vfx_light);
+                !r) {
+                return std::unexpected(r.error());
+            }
         }
     }
 #endif

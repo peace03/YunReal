@@ -423,7 +423,10 @@ Result<ecs::SceneDocument> EngineRuntime::Impl::activate_scene(
         (void)ensure_particles();
     }
     // Same for VfxEffect: pipelines and every recipe of the scene are ready before its first frame.
+    // A new scene retries a failed VFX init once (warned again) and never keeps the old effects.
     vfx_recipes.clear();
+    vfx_failed = false;
+    vfx_effects.release_effects();
     if (world.raw().count<ecs::VfxEffect>() > 0 && ensure_vfx_effects()) {
         world.raw().each([&](const ecs::VfxEffect& fx) {
             std::string key;

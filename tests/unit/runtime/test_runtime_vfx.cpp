@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -206,4 +207,96 @@ TEST_CASE("Runtime VFX: a legacy ParticleEmitter scene is bit-identical with a d
     CHECK(s.ran_pass("particle_"));
     CHECK_FALSE(s.ran_pass("vfx_effects_"));
     CHECK(s.read() == legacy);
+}
+
+namespace {
+
+struct UnrelatedTag {};
+
+std::string vfx2(std::string_view id, std::string_view pos) { return vfx(id, pos, true); }
+
+// Dark tinted glass pane (transparent forward): what is behind it is mostly absorbed.
+constexpr std::string_view kDarkGlass = R"({ "shader": "pbr_deferred",
+    "scalars": { "roughness": 0.05, "metallic": 0.0, "transmission": 1.0, "ior": 1.0, "absorption_distance": 0.02 },
+    "vectors": { "base_color": [0.05, 0.05, 0.05, 1.0] } })";
+
+std::string pane(std::string_view pos) {
+    return std::string(R"(,
+    { "id": "Pane", "components": { "Transform": { "position": )") + std::string(pos) +
+           R"(, "scale": [1.4, 1.0, 0.05] }, "MeshRenderer": { "mesh": "procedural://cube", "material": "glass.yun.mat.json", "visible": true } } })";
+}
+
+std::string water() {
+    return R"(,
+    { "id": "Sea", "components": { "WaterSurface": { "visible": true, "sea_level_y": 0.05, "wave_height_m": 0.2 } } })";
+}
+
+std::filesystem::path write_glass_scene(const std::filesystem::path& dir, std::string_view name, std::string_view extra) {
+    write_file(dir / "glass.yun.mat.json", kDarkGlass);
+    return write_scene(dir, name, extra);
+}
+
+} // namespace
+
+TEST_CASE("Runtime VFX: ECS iteration order neither restarts effects nor changes the image",
+          "[runtime][vfx][gpu]") {
+    TempDirGuard tmp;
+    const auto scene = write_scene(tmp.dir, "two", vfx2("FxA", kOpenPos) + vfx2("FxB", "[-0.5, 1.0, 1.0]"));
+    const auto ref = render_ldr(scene, kFrames);
+    if (ref.empty()) {
+        SKIP("Headless Vulkan runtime unavailable");
+    }
+    Session s(scene);
+    REQUIRE(s.ok);
+    s.frames(kFrames / 2);
+    // Moves FxA to another archetype table: flecs now visits FxB first.
+    auto a = s.rt.world().raw().lookup("FxA");
+    REQUIRE(a.is_valid());
+    a.add<UnrelatedTag>();
+    s.frames(kFrames - kFrames / 2);
+    CHECK(s.read() == ref);
+}
+
+TEST_CASE("Runtime VFX: all effects off then on restarts them; a non-finite position is skipped",
+          "[runtime][vfx][gpu]") {
+    TempDirGuard tmp;
+    constexpr int kOn = 4;
+    constexpr int kOff = 32; // TAA history of the old sprites decays
+    const auto scene = write_scene(tmp.dir, "fx", vfx("Fx", kOpenPos, true));
+    if (render_ldr(write_scene(tmp.dir, "base", ""), 1).empty()) {
+        SKIP("Headless Vulkan runtime unavailable");
+    }
+    const auto toggle = [](Session& s, bool on) {
+        auto e = s.rt.world().raw().lookup("Fx");
+        REQUIRE(e.is_valid());
+        yr::ecs::VfxEffect fx = e.get<yr::ecs::VfxEffect>();
+        fx.enabled = on;
+        e.set<yr::ecs::VfxEffect>(fx);
+    };
+    // Reference: off from the start, then on. Under test: on, off, on again.
+    Session ref(scene);
+    REQUIRE(ref.ok);
+    toggle(ref, false);
+    ref.frames(kOn + kOff);
+    toggle(ref, true);
+    ref.frames(kFrames);
+    Session s(scene);
+    REQUIRE(s.ok);
+    s.frames(kOn);
+    toggle(s, false);
+    s.frames(kOff);
+    CHECK_FALSE(s.ran_pass("vfx_effects_"));
+    toggle(s, true);
+    s.frames(kFrames);
+    const DiffStats d = diff(s.read(), ref.read());
+    INFO("max channel diff vs a fresh start: " << d.max);
+    CHECK(d.max <= 2);
+
+    auto e = s.rt.world().raw().lookup("Fx");
+    yr::ecs::Transform tr = e.get<yr::ecs::Transform>();
+    tr.position = {std::numeric_limits<yr::f32>::quiet_NaN(), 1.5f, 0.0f};
+    e.set<yr::ecs::Transform>(tr);
+    s.frames(2); // the effect is skipped, the frame still renders
+    CHECK_FALSE(s.ran_pass("vfx_effects_"));
+    CHECK(s.rt.rhi_device()->validation_error_count() == 0u);
 }

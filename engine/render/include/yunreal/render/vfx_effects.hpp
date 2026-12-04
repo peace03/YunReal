@@ -33,8 +33,9 @@ struct VfxEffectInstance {
 struct VfxEffectsLighting {
     std::array<f32, 3> to_sun{0.0f, 1.0f, 0.0f}; ///< unit, toward the sun
     std::array<f32, 3> sun_radiance{0.0f, 0.0f, 0.0f};
-    rhi::TextureHandle irradiance_cubemap{};      ///< required (IBL diffuse)
+    rhi::TextureHandle irradiance_cubemap{};      ///< IBL diffuse; invalid = effects skipped (warned once)
 };
+
 
 struct VfxEffectsStats {
     u32 effects = 0;     ///< instances drawn in the last frame
@@ -55,11 +56,17 @@ public:
     VfxEffects& operator=(const VfxEffects&) = delete;
 
     [[nodiscard]] Result<void> initialize(rhi::IRhiDevice& device, const VfxEffectsDesc& desc = {});
-    /// `instances` must not be empty. At most kVfxMaxLayers layers / kVfxMaxSlots slots over all
-    /// instances: later instances past either limit are skipped (warned once).
-    [[nodiscard]] Result<void> register_with_rdg(RenderGraph& graph, const PbrCameraData& camera,
+    /// `instances` must not be empty; they are taken in ascending id order (ECS iteration order
+    /// does not matter). At most kVfxMaxLayers layers / kVfxMaxSlots slots over all instances:
+    /// instances past either limit, in id order, are skipped (warned once). Instances with a
+    /// non-finite position are skipped. A missing irradiance cubemap or a failed buffer build
+    /// registers nothing (warned once per instance set) instead of failing the frame.
+    /// Returns whether the passes were registered (false = nothing drawn this frame).
+    [[nodiscard]] Result<bool> register_with_rdg(RenderGraph& graph, const PbrCameraData& camera,
                                                  std::span<const VfxEffectInstance> instances, f32 dt,
                                                  const VfxEffectsLighting& lighting);
+    /// Frees the per-instance-set buffers (no effect left, scene change). The next set restarts.
+    void release_effects();
     [[nodiscard]] VfxEffectsStats stats() const noexcept;
     [[nodiscard]] bool initialized() const noexcept;
     void destroy(rhi::IRhiDevice& device);
