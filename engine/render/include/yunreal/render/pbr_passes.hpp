@@ -66,6 +66,11 @@ struct PbrCameraData {
     f32 gtao_intensity = 1.0f;
     /// Monotonic frame counter: rotates GTAO/PCSS/contact-shadow noise per frame so TAA converges it.
     u32 frame_index = 0;
+    /// ECR-G09 (PostProcessVolume): sun contact shadows (march length capped at the max, meters)
+    /// and micro-shadowing of the sun term by AO (0 = off). Defaults = the previous image.
+    bool contact_shadows_enabled = false;
+    f32 contact_shadow_max_length_m = 0.5f;
+    f32 micro_shadow_intensity = 0.0f;
 };
 
 struct PbrLightData {
@@ -73,6 +78,52 @@ struct PbrLightData {
     std::array<f32, 3> sun_direction{0.4f, -0.8f, 0.3f};
     std::vector<ecs::PointLight> point_lights;
     std::vector<std::array<f32, 3>> point_light_positions;
+};
+
+/// ECR-G09 material layering (moss / dust / wetness over the base material), evaluated in the
+/// G-Buffer from the world normal, a curvature estimate and optionally ORM occlusion. All amounts
+/// 0 = the base material, pixel for pixel.
+struct PbrMaterialLayering {
+    f32 moss_amount = 0.0f;
+    f32 dust_amount = 0.0f;
+    f32 wetness = 0.0f;
+    std::array<f32, 3> moss_color{0.16f, 0.24f, 0.07f};
+    f32 moss_roughness = 0.85f;
+    std::array<f32, 3> dust_color{0.55f, 0.5f, 0.42f};
+    f32 dust_roughness = 0.95f;
+    /// World normal.y where moss and dust begin (full coverage toward 1).
+    f32 up_threshold = 0.5f;
+    /// Concavity response of moss / flatness response of dust (0 = ignore curvature).
+    f32 curvature_strength = 1.0f;
+    /// true = moss also grows where the ORM texture's red (occlusion) channel is dark.
+    bool use_occlusion = false;
+
+    [[nodiscard]] bool active() const noexcept {
+        return moss_amount > 0.0f || dust_amount > 0.0f || wetness > 0.0f;
+    }
+    [[nodiscard]] bool operator==(const PbrMaterialLayering&) const noexcept = default;
+};
+
+/// ECR-G09 deferred decal: a box (model maps the unit cube [-0.5, 0.5]^3 to world) projected
+/// along its local -Y onto the G-Buffer. Albedo/normal/roughness blend by color.a times the
+/// per-channel strengths; emissive, metallic and translucency stay untouched.
+struct PbrDecalData {
+    std::array<f32, 16> model{
+        1.0f, 0.0f, 0.0f, 0.0f,
+        0.0f, 1.0f, 0.0f, 0.0f,
+        0.0f, 0.0f, 1.0f, 0.0f,
+        0.0f, 0.0f, 0.0f, 1.0f,
+    };
+    rhi::TextureHandle albedo_tex{}; ///< invalid = color only
+    rhi::TextureHandle normal_tex{}; ///< invalid = normals untouched
+    std::array<f32, 4> color{1.0f, 1.0f, 1.0f, 1.0f};
+    f32 albedo_strength = 1.0f;
+    f32 normal_strength = 1.0f;
+    f32 roughness = 0.5f;
+    f32 roughness_strength = 0.0f;
+    f32 angle_fade_deg = 70.0f;
+    f32 fade_distance_m = 64.0f; ///< 0 = no distance fade
+    i32 sort_order = 0;          ///< ascending draw order (higher on top)
 };
 
 struct PbrMaterialData {
@@ -119,6 +170,8 @@ struct PbrMaterialData {
     /// Rim highlight (ctx.setHighlight): rgb color, a intensity (0 = off). Added to the
     /// G-Buffer emissive before TAA, so highlighted instances batch separately.
     std::array<f32, 4> highlight{0.0f, 0.0f, 0.0f, 0.0f};
+    /// ECR-G09 moss / dust / wetness layers.
+    PbrMaterialLayering layering{};
 
     /// Skipped by CSM and the G-Buffer; drawn back-to-front by render_transparent.
     [[nodiscard]] bool is_transparent() const noexcept {
@@ -257,6 +310,8 @@ struct PbrTerrainData {
     f32 clipmap_cell_m = 0.5f;
     u32 clipmap_levels = 7;
     bool cast_shadows = true;
+    /// ECR-G09 moss / dust / wetness over the splatted layers (all 0 = unchanged terrain).
+    PbrMaterialLayering layering{};
 };
 
 enum class WaterWaveMode : u32 { Gerstner = 0, Fft = 1 };
@@ -547,6 +602,17 @@ public:
     /// first; direct callers record it before render_deferred_lighting.
     [[nodiscard]] Result<void> render_atmosphere(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,
                                                  const PbrCameraData& camera);
+    /// ECR-G09 deferred decals drawn by render_decals (RDG pass "decals": after "gbuffer", before
+    /// "gtao" / "deferred_lighting") until replaced; empty removes them. Textures stay owned by
+    /// the caller. Draw order is sort_order ascending (stable).
+    void set_decals(std::vector<PbrDecalData> decals);
+    /// Blends the decals into albedo (rgb), normal (xyz) and roughness_metallic (g only) of
+    /// `targets`, reading `targets.depth`. Boxes draw their far faces without depth test, so a
+    /// camera inside a box still gets the decal. No decals = no render pass.
+    [[nodiscard]] Result<void> render_decals(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,
+                                             const PbrCameraData& camera, const PbrGbufferTargets& targets);
+    /// Decals drawn by the last render_decals.
+    [[nodiscard]] u32 last_decal_count() const noexcept;
     /// IBL deferred lighting uses: the dynamic Sky-SH/round-robin set while dynamic_sky is on,
     /// otherwise the last bake_ibl result.
     [[nodiscard]] IblResources current_ibl() const noexcept;

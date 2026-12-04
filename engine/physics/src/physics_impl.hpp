@@ -28,6 +28,7 @@
 #endif
 
 #include <cmath>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -171,6 +172,8 @@ struct PhysicsWorld::Impl {
     };
     std::unordered_map<u64, TerrainBody> ecs_terrains;
     std::unordered_map<std::string, CachedModelShape> shape_cache; // "mesh|key" / "convex|key"
+    /// Guards shape_cache: prepare_mesh_shape (ECR-G09 streaming workers) fills it concurrently.
+    std::mutex shape_mutex;
     /// ECS entities whose body creation failed, keyed to the inputs that failed: skipped (no
     /// retry, no repeated asset I/O, no repeated error) until those inputs change.
     std::unordered_map<u64, std::string> failed_bodies;

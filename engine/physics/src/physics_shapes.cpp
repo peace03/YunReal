@@ -88,6 +88,7 @@ Trs decompose_trs(const Mat4& m) {
 Result<JPH::ShapeRefC> PhysicsWorld::Impl::build_model_shape(const std::string& mesh_key, bool convex,
                                                              const Vec3& scale) {
     const std::string cache_key = (convex ? "convex|" : "mesh|") + mesh_key;
+    std::scoped_lock lock(shape_mutex);
     auto it = shape_cache.find(cache_key);
     if (it == shape_cache.end()) {
         if (!mesh_provider) {
@@ -140,6 +141,33 @@ Result<JPH::ShapeRefC> PhysicsWorld::Impl::build_model_shape(const std::string& 
                           std::string(result.GetError().c_str()));
     }
     return result.Get();
+}
+
+Result<void> PhysicsWorld::prepare_mesh_shape(std::string_view mesh_key, const MeshColliderSource& source,
+                                              bool convex) {
+    if (!impl_->initialized) {
+        return make_error(ErrorCode::InvalidArgument, "PhysicsWorld must be initialized before prepare_mesh_shape.");
+    }
+    const std::string cache_key = (convex ? "convex|" : "mesh|") + std::string(mesh_key);
+    {
+        std::scoped_lock lock(impl_->shape_mutex);
+        if (impl_->shape_cache.contains(cache_key)) {
+            return {};
+        }
+    }
+    // Cook outside the lock (the world keeps stepping); the Jolt factory stays alive meanwhile.
+    acquire_jolt_global();
+    CachedModelShape cached;
+    cached.instances = source.instances;
+    for (const MeshColliderMesh& mesh : source.meshes) {
+        cached.meshes.push_back(convex ? build_convex(mesh) : build_mesh(mesh));
+    }
+    {
+        std::scoped_lock lock(impl_->shape_mutex);
+        impl_->shape_cache.try_emplace(cache_key, std::move(cached));
+    }
+    release_jolt_global();
+    return {};
 }
 
 } // namespace yr::physics

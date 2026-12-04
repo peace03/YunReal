@@ -41,6 +41,10 @@
 namespace yr::runtime {
 
 struct PreparedModel; // runtime_renderer.cpp
+namespace streaming {
+struct StreamingState; // runtime_streaming.hpp
+struct Cell;
+} // namespace streaming
 
 /// CPU half of a MeshRenderer model load: file parse (UV sphere fallback on failure) and texture
 /// decode, skipping texture cache keys in `cached_textures`. Touches no runtime state, so it
@@ -224,6 +228,10 @@ struct EngineRuntime::Impl {
                                                                     const std::string& material);
     /// Passes the first visible WaterSurface to the PBR pipeline (nullopt without one); call per frame.
     void update_water_render();
+    /// ECR-G09: passes every visible Decal to the PBR "decals" pass (runtime_decal.cpp); per frame.
+    void update_decal_render();
+    /// Decal texture path -> resolved file (empty = missing); cleared with the scene.
+    std::unordered_map<std::string, std::filesystem::path> decal_texture_paths;
     bool warned_water_mode = false;
     /// Swaps the live world to the scene produced by `load_into` and re-initializes physics,
     /// audio and scripts for it.
@@ -277,6 +285,25 @@ struct EngineRuntime::Impl {
     bool capture_in_progress = false;
     /// PostProcessVolume::lut_texture as a 1024x32 strip, or invalid (missing / wrong size).
     [[nodiscard]] rhi::TextureHandle resolve_color_lut(const ecs::PostProcessVolume& volume);
+
+    /// ECR-G09 World Partition (runtime_streaming.cpp): launches / commits / unloads cells around
+    /// the primary camera and toggles HLOD proxies. Called at the start of every rendered frame
+    /// and once per step_simulation call.
+    void update_streaming();
+    /// Joins the workers, destroys every streamed entity and releases its models. `immediate`
+    /// (shutdown) waits for the GPU and destroys evicted buffers now instead of deferring them.
+    void reset_streaming(bool immediate = false);
+    [[nodiscard]] StreamingStats collect_streaming_stats() const;
+    void commit_streamed_cells();
+    /// Destroys a cell's entities and releases its model references (any state -> Unloaded).
+    void unload_streamed_cell(streaming::Cell& cell);
+    /// Drops a streamer-uploaded model from mesh_cache (and its now unused textures); the GPU
+    /// objects are destroyed destroy_delay_frames later, once their last submission completed.
+    void evict_streamed_model(const std::string& key);
+    /// Erases the motion-vector history of an entity's model instances.
+    void forget_motion(flecs::entity e);
+    /// Declared last: destroyed first, joining its worker threads before anything they use.
+    std::shared_ptr<streaming::StreamingState> streaming;
 };
 
 namespace detail {
@@ -313,9 +340,22 @@ private:
 
 /// Overrides `out_mat` with the scalars/vectors/textures of a `.yun.mat.json`
 /// (missing/invalid file: no-op). Textures load only inside a MaterialTextureLoaderScope.
+/// Parsed documents are cached by path and re-read only when the file's last_write_time changes
+/// (checked once per advance_material_cache_frame).
 void apply_material_file(const std::filesystem::path& scene_dir,
                          const std::string& mat_rel_path,
                          render::PbrMaterialData& out_mat);
+#ifdef YR_RUNTIME_HAS_PHASE3
+/// CPU collision geometry of a MeshRenderer key (renderer key resolution; a missing or broken
+/// file yields nullptr, never the renderer's fallback sphere). Thread-safe.
+[[nodiscard]] std::shared_ptr<const physics::MeshColliderSource> load_collision_model(
+    const std::filesystem::path& scene_dir, std::string_view key);
+#endif
+
+/// Starts a new material-cache frame: the next lookup of each material re-checks its mtime.
+void advance_material_cache_frame() noexcept;
+/// `.yun.mat.json` files opened and read so far (process-wide; tests).
+[[nodiscard]] u64 material_file_read_count() noexcept;
 
 } // namespace detail
 

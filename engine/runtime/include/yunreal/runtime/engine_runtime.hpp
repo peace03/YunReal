@@ -59,6 +59,33 @@ struct RuntimeConfig {
     platform::IWindow* window = nullptr;
     /// Restricts MCP tool path arguments to these roots; empty = unrestricted.
     std::vector<std::filesystem::path> allowed_path_roots{};
+    /// ECR-G09 World Partition: load and commit cells inline on the calling thread with no
+    /// per-frame budget (deterministic tests, offline captures). false = worker threads + budget.
+    bool synchronous_streaming = false;
+    /// Millisecond clock for the streaming commit budget; empty = steady_clock (tests inject one).
+    std::function<f64()> streaming_clock{};
+    /// Jolt body capacity (streamed worlds hold many static colliders).
+    u32 physics_max_bodies = 8192;
+};
+
+/// ECR-G09 World Partition streaming counters (EngineRuntime::streaming_stats).
+struct StreamingStats {
+    bool active = false;             ///< a WorldPartition entity is driving the streamer
+    u32 cells_loading = 0;           ///< on a worker (or queued)
+    u32 cells_committing = 0;        ///< loaded, being committed under the frame budget
+    u32 cells_active = 0;
+    std::vector<std::array<i32, 2>> active_cells; ///< sorted (x, z)
+    u64 cell_loads = 0;              ///< cells that became Active (cumulative)
+    u64 cell_unloads = 0;            ///< Active / committing cells unloaded (cumulative)
+    u64 load_failures = 0;           ///< missing or corrupt cell files (each warned once)
+    u32 streamed_entities = 0;       ///< live entities created from cells
+    u32 hlod_visible = 0;            ///< HLOD proxies drawn this frame
+    u32 resident_models = 0;         ///< GPU model cache entries
+    u32 resident_textures = 0;       ///< GPU texture cache entries
+    u32 motion_entries = 0;          ///< previous-frame model matrices kept for motion vectors
+    u32 pending_destroys = 0;        ///< evicted GPU batches waiting for their last submission
+    u32 commit_units_last_update = 0;
+    f64 commit_ms_last_update = 0.0;
 };
 
 /// Per-entity transform delta emitted by deterministic simulation stepping.
@@ -197,6 +224,9 @@ public:
     /// Uploads at most one prepared model per call (render thread) and reports progress. A model
     /// that fails to load still counts (it renders as the UV sphere fallback).
     [[nodiscard]] PreloadProgress poll_preload();
+
+    /// ECR-G09 World Partition streaming state (zeroed without a WorldPartition entity).
+    [[nodiscard]] StreamingStats streaming_stats() const;
 
     /// false forces motion blur off whatever the scene's PostProcessVolume says
     /// (accessibility.motion_blur). Default true.

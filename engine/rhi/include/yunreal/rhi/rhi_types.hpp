@@ -166,6 +166,8 @@ struct DeviceCapabilities {
     bool bindless_supported = false;
     bool mesh_shaders_supported = false;
     bool ray_query_supported = false;
+    /// Per-render-target blend state / color write masks (Vulkan independentBlend).
+    bool independent_blend_supported = false;
 };
 
 struct ShaderDesc {
@@ -206,7 +208,20 @@ struct GraphicsPipelineDesc {
     CompareOp depth_compare = CompareOp::LessOrEqual;
     i32 depth_bias = 0;
     f32 slope_scaled_depth_bias = 0.0f;
+    /// Per color target write mask (bit0 R, bit1 G, bit2 B, bit3 A); targets without an entry
+    /// write all four channels. Lets a pass update one G-Buffer channel and keep the others.
+    std::vector<u8> color_write_masks;
+    /// Culls front faces (cull_back is then ignored): closed volumes drawn by their far faces,
+    /// which stay visible while the camera is inside them.
+    bool cull_front = false;
 };
+
+/// GraphicsPipelineDesc::color_write_masks bits.
+inline constexpr u8 kColorWriteR = 1u;
+inline constexpr u8 kColorWriteG = 2u;
+inline constexpr u8 kColorWriteB = 4u;
+inline constexpr u8 kColorWriteA = 8u;
+inline constexpr u8 kColorWriteAll = 15u;
 
 struct ComputePipelineDesc {
     ShaderHandle compute_shader;

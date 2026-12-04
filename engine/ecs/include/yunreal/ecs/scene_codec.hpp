@@ -45,6 +45,8 @@ struct SceneComponents {
     std::optional<FoliageField> foliage_field;
     std::optional<WindSettings> wind_settings;
     std::optional<WaterSurface> water_surface;
+    std::optional<WorldPartition> world_partition;
+    std::optional<Decal> decal;
 };
 
 struct SceneEntityDesc {
@@ -64,6 +66,15 @@ struct SceneDocument {
     std::vector<SceneEntityDesc> entities;
 };
 
+/// Parses and structurally validates `.yun.scene.json` text (ids, versions, in-document parent
+/// cycles) without touching any World, so it is safe on worker threads.
+[[nodiscard]] Result<SceneDocument> parse_scene_document(std::string_view json_text);
+
+/// Creates the entities of a parsed document in `world` (parents/prefabs outside the document
+/// resolve against it). Returns the created entities in document order.
+[[nodiscard]] Result<std::vector<flecs::entity>> instantiate_scene_document(World& world,
+                                                                            const SceneDocument& doc);
+
 /// Parses canonical `.yun.scene.json` text into a `yr::ecs::World`.
 [[nodiscard]] Result<SceneDocument> load_scene_json(World& world, std::string_view json_text);
 
@@ -71,7 +82,8 @@ struct SceneDocument {
 [[nodiscard]] Result<SceneDocument> load_scene_file(World& world,
                                                     const std::filesystem::path& scene_path);
 
-/// Exports the active `yr::ecs::World` into canonical `.yun.scene.json` text.
+/// Exports the active `yr::ecs::World` into canonical `.yun.scene.json` text. Entities tagged
+/// StreamedCell (World Partition cells) are runtime state and never written.
 [[nodiscard]] Result<std::string> save_scene_json(const World& world,
                                                   const SceneSettings& settings = {});
 
@@ -115,7 +127,9 @@ struct glz::meta<yr::ecs::SceneComponents> {
         "Terrain", &T::terrain,
         "FoliageField", &T::foliage_field,
         "WindSettings", &T::wind_settings,
-        "WaterSurface", &T::water_surface);
+        "WaterSurface", &T::water_surface,
+        "WorldPartition", &T::world_partition,
+        "Decal", &T::decal);
 };
 
 template <>

@@ -165,6 +165,11 @@ public:
     /// Geometry source for "mesh"/"convex" colliders. Kept across initialize()/shutdown();
     /// the built-shape cache is cleared by both.
     void set_mesh_provider(MeshProvider provider);
+    /// ECR-G09: cooks and caches the shared shapes of a "mesh"/"convex" collider of `mesh_key` from
+    /// `source`. Thread-safe (streaming workers call it while the world steps); a later
+    /// sync_from_ecs uses the cached shapes instead of the mesh provider. Requires initialize().
+    [[nodiscard]] Result<void> prepare_mesh_shape(std::string_view mesh_key, const MeshColliderSource& source,
+                                                  bool convex);
     /// Height source for ecs::Terrain colliders (generate_collider): one static Jolt
     /// HeightFieldShape per terrain entity (user_data = entity id), rebuilt when the terrain's
     /// heightmap inputs, position, friction or layer change. Kept across initialize()/shutdown().

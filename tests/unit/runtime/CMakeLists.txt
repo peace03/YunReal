@@ -16,6 +16,8 @@ add_executable(yr_runtime_tests
     test_runtime_photo.cpp
     test_runtime_preload.cpp
     test_runtime_dynamic_sky.cpp
+    test_runtime_material_cache.cpp
+    test_runtime_streaming.cpp
 )
 
 # SVT streamer tests drive the runtime-internal VtStreamer directly.

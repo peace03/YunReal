@@ -1,4 +1,5 @@
 #include "../common/water_common.slang"
+#include "material_layering.slang"
 
 struct GbufferVertexInput {
     float3 position : POSITION;
@@ -54,6 +55,10 @@ cbuffer GbufferDrawConstants {
     float4 detail_params;   // xy: detail UV tiling, z: detail strength (0 = off), w: translucency
     float4 triplanar_params; // x: |N.y| slope threshold, y: triplanar strength (0 = off), z: double sided, w: ignore winding
     float4 highlight;        // rgb: rim highlight color, w: intensity (0 = off)
+    float4 layer0;           // ECR-G09 layering (material_layering.slang); all amounts 0 = off
+    float4 layer1;
+    float4 layer2;
+    float4 layer3;
 };
 
 struct InstanceData {
@@ -138,6 +143,8 @@ GbufferFragmentOutput shade_gbuffer(GbufferVertexOutput input, bool is_front) {
     // authored front face arrives with is_front == false. Mirrored instances flip the winding.
     // An unreliable winding (normals contradict it) counts as front: no culling, authored normals.
     bool front = triplanar_params.w > 0.5f || (input.winding_sign < 0.0f) == is_front;
+    // Layering curvature from the geometric normal; derivatives are taken before any discard.
+    float layer_curvature = layering_curvature(normalize(input.world_normal), input.world_pos);
     if (!front && triplanar_params.z < 0.5f) {
         discard; // single-sided material (glTF doubleSided = false): back faces are culled
     }
@@ -215,6 +222,8 @@ GbufferFragmentOutput shade_gbuffer(GbufferVertexOutput input, bool is_front) {
     float2 cur_uv = float2(cur_ndc.x * 0.5f + 0.5f, 0.5f - cur_ndc.y * 0.5f) - jitter * inv_resolution;
     float2 prev_uv = float2(prev_ndc.x * 0.5f + 0.5f, 0.5f - prev_ndc.y * 0.5f);
 
+    // ECR-G09 moss / dust / wetness (ORM red = occlusion when the material opts in).
+    apply_material_layering(layer0, layer1, layer2, layer3, N, layer_curvature, mr_sample.r, base_color, roughness);
     // ECR-G06: meshes on the shoreline get wet like the terrain (no-op without water).
     apply_shore_wetness(input.world_pos, N, base_color, roughness, wet0, wet1);
 

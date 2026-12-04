@@ -31,8 +31,8 @@ cbuffer DeferredConstants {
     float prefilter_max_mip;
     float shadow_texel_size;      // 1 / shadow map resolution (uv units)
     uint frame_index;
-    float pad1;
-    float pad2;
+    float contact_shadow_max_length; // ECR-G09: sun contact-shadow march cap (m); 0 = off
+    float micro_shadow_intensity;    // ECR-G09: AO micro-shadowing of the sun term; 0 = off
 };
 
 [[vk::binding(1, 0)]]
@@ -259,7 +259,7 @@ float evaluate_csm_shadow(float3 world_pos, float3 N, float3 L_sun, float view_d
 // contact that shadow-map texels and bias miss (feet, crevices, props on tables).
 float evaluate_contact_shadow(float3 world_pos, float3 N, float3 L_sun, float view_depth, float jitter) {
     static const uint kSteps = 8u;
-    float ray_len = clamp(0.03f * view_depth, 0.05f, 0.5f);
+    float ray_len = clamp(0.03f * view_depth, min(0.05f, contact_shadow_max_length), contact_shadow_max_length);
     float3 origin = world_pos + N * (0.002f * view_depth);
     for (uint i = 0; i < kSteps; ++i) {
         float t = (float(i) + jitter) / float(kSteps) * ray_len;
@@ -364,20 +364,32 @@ float4 fs_main(FullscreenOutput input) : SV_Target0 {
     float Ess = clamp(dfg.x + dfg.y, 0.05f, 1.0f);
     float3 energy_comp = 1.0f + F0 * (1.0f / Ess - 1.0f); // Turquin 2019
 
+    // 0. Ambient occlusion first (GTAO, bilateral upsample): micro-shadowing needs it for the sun.
+    float ao = 1.0f;
+    if ((flags & 2u) != 0u) {
+        ao = clamp(sample_gtao_bilateral(uv, depth, N), 0.0f, 1.0f);
+    }
+
     // 1. Direct sun lighting: CSM PCSS soft shadows + screen-space contact shadows
     float noise = interleaved_gradient_noise(input.position.xy);
     float shadow = 1.0f;
     if (dot(N, L_sun) > 0.0f) {
         shadow = evaluate_csm_shadow(world_pos, N, L_sun, view_depth, noise * 2.0f * PI);
-        if (sun_radiance_shadows.w >= 0.5f && shadow > 0.0f) {
+        if (sun_radiance_shadows.w >= 0.5f && shadow > 0.0f && contact_shadow_max_length > 0.0f) {
             shadow *= evaluate_contact_shadow(world_pos, N, L_sun, view_depth, noise);
         }
     }
     float cloud_shadow = sample_cloud_shadow(g_cloud_shadow, g_linear_clamp_sampler, cloud_shadow_params,
                                              cloud_shadow_base.x, world_pos, L_sun);
     shadow *= cloud_shadow;
+    // Micro-shadowing (ECR-G09): AO also occludes the direct sun in crevices.
+    float micro_shadow = 1.0f;
+    if (micro_shadow_intensity > 0.0f) {
+        float micro = saturate(abs(dot(N, L_sun)) + 2.0f * ao * ao - 1.0f);
+        micro_shadow = lerp(1.0f, micro, saturate(micro_shadow_intensity));
+    }
     float3 Lo = evaluate_pbr_direct_ms(
-        N, V, L_sun, sun_radiance_shadows.rgb, albedo, metallic, roughness, energy_comp) * shadow;
+        N, V, L_sun, sun_radiance_shadows.rgb, albedo, metallic, roughness, energy_comp) * (shadow * micro_shadow);
     float sun_ndotl = dot(N, L_sun);
     if (fx_caustics.y > 0.0f && sun_ndotl > 0.0f && shadow > 0.0f && world_pos.y < fx_caustics.x) {
         // Diffuse sun light concentrated by the waves; shadowed and absorbed (red first) like the sun.
@@ -415,11 +427,7 @@ float4 fs_main(FullscreenOutput input) : SV_Target0 {
         }
     }
 
-    // 3. Ambient occlusion (GTAO, bilateral upsample): multi-bounce diffuse AO, Lagarde specular AO
-    float ao = 1.0f;
-    if ((flags & 2u) != 0u) {
-        ao = clamp(sample_gtao_bilateral(uv, depth, N), 0.0f, 1.0f);
-    }
+    // 3. Ambient occlusion (computed above): multi-bounce diffuse AO, Lagarde specular AO
     float3 diffuse_ao = multi_bounce_ao(ao, albedo);
     float specular_ao = compute_specular_occlusion(NdotV, ao, roughness);
 

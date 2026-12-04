@@ -232,6 +232,7 @@ Result<void> EngineRuntime::Impl::reinit_physics_for_scene(const std::array<f32,
     install_physics_heightfield_provider();
     physics::PhysicsWorldDesc desc{};
     desc.worker_threads = 0; // deterministic single-threaded stepping
+    desc.max_bodies = (std::max)(config.physics_max_bodies, 1u);
     desc.gravity = Vec3(gravity[0], gravity[1], gravity[2]);
     desc.fixed_dt = fixed_dt;
     if (auto res = physics_world.initialize(desc); !res) {
@@ -262,6 +263,7 @@ Result<void> EngineRuntime::Impl::apply_random_seed(u64 seed) {
 }
 
 Result<void> EngineRuntime::Impl::resync_after_scene_rebuild() {
+    reset_streaming(); // the rebuild destroyed every streamed entity: cells load again
     prev_model_matrices.clear();
 #ifdef YR_RUNTIME_HAS_PHASE3
     if (physics_initialized) {
@@ -387,6 +389,7 @@ Result<ecs::SceneDocument> EngineRuntime::Impl::activate_scene(
     }
 #endif
     loaded_script_modules.clear();
+    reset_streaming(); // joins cell workers before physics / entities are torn down
     clear_user_scene_entities(world);
 
     auto load_res = load_into(world);
@@ -397,6 +400,7 @@ Result<ecs::SceneDocument> EngineRuntime::Impl::activate_scene(
     active_scene_path = scene_path;
     active_scene_dir = scene_path.parent_path();
     prev_model_matrices.clear();
+    decal_texture_paths.clear();
     has_prev_view_proj = false;
     warned_dynamic_sky_hdri = false;
     total_sim_steps = 0;
@@ -623,6 +627,7 @@ Result<SimStepResult> EngineRuntime::step_simulation(u32 steps, f32 fixed_dt, u6
     if (auto r = impl_->apply_random_seed(seed); !r) {
         return std::unexpected(r.error());
     }
+    impl_->update_streaming(); // ECR-G09: cells around the camera exist before the physics sync
 
     struct TransformSnapshot {
         std::string name;

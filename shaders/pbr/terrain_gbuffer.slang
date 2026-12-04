@@ -1,6 +1,7 @@
 #include "terrain_common.slang"
 #include "terrain_material.slang"
 #include "../common/water_common.slang"
+#include "material_layering.slang"
 
 struct TerrainVertexInput {
     float2 grid : TEXCOORD0; // patch vertex (i, j)
@@ -46,7 +47,10 @@ TerrainVertexOutput vs_main(TerrainVertexInput input, uint instance_id : SV_Inst
 
 TerrainFragmentOutput shade_terrain(TerrainVertexOutput input) {
     float3 N = terrain_normal(input.local_xz);
+    float layer_curvature = layering_curvature(N, input.world_pos);
     TerrainSurface s = terrain_surface(input.world_pos, input.local_xz, N);
+    // ECR-G09 moss / dust / wetness over the splatted layers (terrain AO is folded into albedo).
+    apply_material_layering(layer0, layer1, layer2, layer3, s.normal, layer_curvature, 1.0f, s.albedo, s.roughness);
     apply_shore_wetness(input.world_pos, s.normal, s.albedo, s.roughness, wet0, wet1);
 
     // Same velocity convention as gbuffer.slang so TAA reprojects terrain and meshes alike.

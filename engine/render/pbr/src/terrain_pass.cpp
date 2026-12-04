@@ -14,7 +14,7 @@ namespace {
 
 constexpr u32 kVerts = terrain::kPatchVertsPerSide;
 // Must match cbuffer TerrainConstants in shaders/pbr/terrain_common.slang.
-static_assert(sizeof(pbr_detail::TerrainConstantsGpu) == 320);
+static_assert(sizeof(pbr_detail::TerrainConstantsGpu) == 384);
 static_assert(sizeof(pbr_detail::TerrainPatchGpu) == 32);
 
 [[nodiscard]] bool terrain_drawable(const std::optional<PbrTerrainData>& t) noexcept {
@@ -248,6 +248,7 @@ Result<void> PbrPipeline::Impl::render_terrain_gbuffer(rhi::IRhiDevice& device, 
     const auto wet = pbr_detail::water_wet_constants(water.data);
     constants.wet0 = wet[0];
     constants.wet1 = wet[1];
+    constants.layering = pbr_detail::layering_constants(t.layering);
     auto cb = ubo_arena.upload(device, pbr_detail::as_bytes(constants));
     if (!cb) return std::unexpected(cb.error());
     auto inst = instance_arena.upload(device, std::span<const u8>(reinterpret_cast<const u8*>(patches.data()),

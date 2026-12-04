@@ -52,9 +52,11 @@ namespace {
     return src;
 }
 
-/// Mirrors the renderer's MeshRenderer key resolution, but a missing/broken file yields no collider
-/// (the renderer's UV-sphere fallback would be an invisible obstacle).
-[[nodiscard]] std::shared_ptr<const physics::MeshColliderSource> load_collision_model(
+} // namespace
+
+namespace detail {
+
+std::shared_ptr<const physics::MeshColliderSource> load_collision_model(
     const std::filesystem::path& scene_dir, std::string_view key) {
     if (key.empty()) {
         return nullptr; // no MeshRenderer.mesh: never an invisible fallback sphere
@@ -87,11 +89,11 @@ namespace {
     return src;
 }
 
-} // namespace
+} // namespace detail
 
 void EngineRuntime::Impl::install_physics_mesh_provider() {
     physics_world.set_mesh_provider([this](std::string_view key) {
-        return load_collision_model(active_scene_dir, key);
+        return detail::load_collision_model(active_scene_dir, key);
     });
 }
 

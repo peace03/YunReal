@@ -111,6 +111,38 @@ export interface PostProcessVolume {
     /** Scene-relative 1024x32 PNG strip (32 slices of 32x32, blue = slice); "" = none. */
     lut_texture?: string;
     lut_intensity?: number;
+    /** ECR-G09 sun contact shadows (screen-space march up to the max length, meters). Default on, 0.5. */
+    contact_shadows_enabled?: boolean;
+    contact_shadow_max_length_m?: number;
+    /** AO-driven occlusion of the direct sun light (0 = off .. 1). Default 0. */
+    micro_shadow_intensity?: number;
+}
+
+/** ECR-G09 World Partition: cells_dir/cell_<x>_<z>.yun.cell.json streamed around the camera. */
+export interface WorldPartition {
+    cells_dir: string;
+    cell_size_m?: number;
+    load_radius_m?: number;
+    unload_radius_m?: number;
+    hlod_radius_m?: number;
+    commit_budget_ms?: number;
+    destroy_delay_frames?: number;
+}
+
+/** ECR-G09 deferred decal: the entity's unit box, projected along local -Y. */
+export interface Decal {
+    albedo?: string;
+    normal?: string;
+    /** rgb tint, a opacity. */
+    color?: [number, number, number, number];
+    albedo_strength?: number;
+    normal_strength?: number;
+    roughness?: number;
+    roughness_strength?: number;
+    angle_fade_deg?: number;
+    fade_distance_m?: number;
+    sort_order?: number;
+    visible?: boolean;
 }
 
 export interface ScriptContext<TProps = Record<string, unknown>> {

@@ -265,6 +265,9 @@ Result<void> RhiDeviceVk::initialize() {
         VkPhysicalDeviceFeatures m{};
         m.multiDrawIndirect = VK_TRUE;
         multi_draw_indirect_supported_ = phys_device.enable_features_if_present(m);
+        VkPhysicalDeviceFeatures b{};
+        b.independentBlend = VK_TRUE;
+        caps_.independent_blend_supported = phys_device.enable_features_if_present(b);
     }
 
     if (desc_.prefer_mesh_shaders) {
@@ -595,7 +598,8 @@ Result<PipelineHandle> RhiDeviceVk::create_graphics_pipeline(const GraphicsPipel
     nvrhi_desc.renderState.rasterState.fillMode =
         desc.wireframe ? nvrhi::RasterFillMode::Wireframe : nvrhi::RasterFillMode::Solid;
     nvrhi_desc.renderState.rasterState.cullMode =
-        desc.cull_back ? nvrhi::RasterCullMode::Back : nvrhi::RasterCullMode::None;
+        desc.cull_front ? nvrhi::RasterCullMode::Front
+                        : (desc.cull_back ? nvrhi::RasterCullMode::Back : nvrhi::RasterCullMode::None);
     nvrhi_desc.renderState.rasterState.depthBias = desc.depth_bias;
     nvrhi_desc.renderState.rasterState.slopeScaledDepthBias = desc.slope_scaled_depth_bias;
 
@@ -608,6 +612,18 @@ Result<PipelineHandle> RhiDeviceVk::create_graphics_pipeline(const GraphicsPipel
                 .setSrcBlendAlpha(nvrhi::BlendFactor::One)
                 .setDestBlendAlpha(nvrhi::BlendFactor::InvSrcAlpha);
         }
+    }
+    if (!caps_.independent_blend_supported) {
+        for (size_t i = 1; i < desc.color_write_masks.size() && i < desc.color_formats.size(); ++i) {
+            if (desc.color_write_masks[i] != desc.color_write_masks[0]) {
+                return make_error(ErrorCode::UnsupportedFeature,
+                                  "Per-target color write masks need the independentBlend device feature.");
+            }
+        }
+    }
+    for (size_t i = 0; i < desc.color_write_masks.size() && i < desc.color_formats.size(); ++i) {
+        nvrhi_desc.renderState.blendState.targets[i].setColorWriteMask(
+            static_cast<nvrhi::ColorMask>(desc.color_write_masks[i] & kColorWriteAll));
     }
 
     if (desc.depth_format != Format::Unknown) {

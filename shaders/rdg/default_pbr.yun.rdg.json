@@ -160,6 +160,20 @@
       ]
     },
     {
+      "name": "decals",
+      "type": "graphics",
+      "shader": "shaders/pbr/decal.slang",
+      "enabled": true,
+      "reads": [
+        "depth"
+      ],
+      "writes": [
+        "gbuffer_albedo",
+        "gbuffer_normal",
+        "gbuffer_roughness_metallic"
+      ]
+    },
+    {
       "name": "gtao",
       "type": "compute",
       "shader": "shaders/pbr/gtao.slang",
