@@ -415,6 +415,14 @@ Result<ecs::SceneDocument> EngineRuntime::Impl::activate_scene(
     }
     sync_environment_ibl(device.get(), pbr_initialized, pbr_pipeline, ibl, active_scene_dir,
                          active_settings.environment_hdri);
+#ifdef YR_RUNTIME_HAS_PHASE3
+    // A new scene never inherits particles. Build the particle GPU state now when the scene has
+    // any emitter (even a disabled one), so lighting it later does not stall a frame on shaders.
+    particles_need_reset = true;
+    if (world.raw().count<ecs::ParticleEmitter>() > 0) {
+        (void)ensure_particles();
+    }
+#endif
 
     if (config.enable_hot_reload) {
         scene_mgr.watch_file(scene_path);

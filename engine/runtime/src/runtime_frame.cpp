@@ -80,6 +80,31 @@ private:
 
 } // namespace
 
+#ifdef YR_RUNTIME_HAS_PHASE3
+bool EngineRuntime::Impl::ensure_particles() {
+    if (particles_initialized) {
+        return true;
+    }
+    if (particles_failed || !config.enable_particles || !device) {
+        return false;
+    }
+    if (auto r = gpu_particles.initialize(*device, {.max_particles = 4096,
+                                                    .max_emitters = 32,
+                                                    .output_resource = "hdr_lit",
+                                                    .clear_output = false,
+                                                    .depth_resource = "depth",
+                                                    .reversed_z = true,
+                                                    .insert_before = "taa"});
+        !r) {
+        particles_failed = true;
+        log_warn("GPU particles unavailable, ParticleEmitter skipped: " + r.error().message);
+        return false;
+    }
+    particles_initialized = true;
+    return true;
+}
+#endif
+
 Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     const std::vector<std::string>& extra_aov_outputs, bool exact_timings) {
     if (!device || !pbr_initialized || !postfx_initialized) {
@@ -423,32 +448,29 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
 #ifdef YR_RUNTIME_HAS_PHASE3
     // Enabled ParticleEmitters composite onto hdr_lit after sky/fog and before TAA (so bloom and
     // tone mapping apply), depth-tested against the opaque scene. No enabled emitter = no
-    // particle pass, resource or pipeline, so such frames render exactly as without particles.
+    // particle pass or resource, so such frames render exactly as without particles.
     std::vector<render::GpuParticleEmitter> emitters;
     if (config.enable_particles && !particles_failed) {
-        world.raw().each([&](flecs::entity, const ecs::Transform& tr, const ecs::ParticleEmitter& pe) {
+        world.raw().each([&](flecs::entity e, const ecs::Transform& tr, const ecs::ParticleEmitter& pe) {
             if (pe.enabled) {
-                emitters.push_back(render::GpuParticleEmitter{.emitter = pe, .world_position = tr.position});
+                const Mat4 m = ecs::world_matrix(e, tr); // parented emitters follow their parent
+                emitters.push_back(render::GpuParticleEmitter{.emitter = pe,
+                                                              .world_position = {m[3][0], m[3][1], m[3][2]},
+                                                              .id = static_cast<u64>(e.id())});
             }
         });
     }
-    if (!emitters.empty() && !particles_initialized) {
-        if (auto r = gpu_particles.initialize(*device, {.max_particles = 4096,
-                                                        .max_emitters = 32,
-                                                        .output_resource = "hdr_lit",
-                                                        .clear_output = false,
-                                                        .depth_resource = "depth",
-                                                        .reversed_z = true,
-                                                        .insert_before = "taa"});
-            r) {
-            particles_initialized = true;
-        } else {
-            particles_failed = true;
-            emitters.clear();
-            log_warn("GPU particles unavailable, ParticleEmitter skipped: " + r.error().message);
+    if (emitters.empty()) {
+        // The pool freezes while no emitter runs: clear it before the next one lights up, so
+        // particles from the old state do not reappear where they stopped.
+        particles_need_reset = true;
+    } else if (ensure_particles()) {
+        if (particles_need_reset) {
+            if (auto r = gpu_particles.reset(*device); !r) {
+                return std::unexpected(r.error());
+            }
+            particles_need_reset = false;
         }
-    }
-    if (!emitters.empty()) {
         if (auto r = gpu_particles.register_with_rdg(render_graph, camera, emitters,
                                                      particles_frozen() ? 0.0f : config.fixed_dt);
             !r) {

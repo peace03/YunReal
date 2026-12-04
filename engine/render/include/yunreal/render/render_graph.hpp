@@ -108,7 +108,7 @@ public:
 
     [[nodiscard]] Result<void> add_resource(const RdgResourceDesc& desc);
     [[nodiscard]] Result<void> add_pass(const RdgPassDesc& desc, RdgPassCallback callback = {});
-    /// add_pass, but declared right before pass `anchor` (appended when `anchor` is absent).
+    /// add_pass, but declared right before pass `anchor`; NotFound (nothing added) when absent.
     /// Writers of one resource run in declaration order, so this places a pass mid-chain,
     /// e.g. an hdr_lit writer before "taa" in a JSON-loaded graph.
     [[nodiscard]] Result<void> add_pass_before(std::string_view anchor,

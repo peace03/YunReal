@@ -31,6 +31,9 @@ struct GpuParticlesDesc {
 struct GpuParticleEmitter {
     ecs::ParticleEmitter emitter;
     std::array<f32, 3> world_position{0.0f, 0.0f, 0.0f};
+    /// Stable identity (e.g. entity id) that keeps this emitter's fractional spawn across frames
+    /// when the emitter list changes; 0 = keyed by list position.
+    u64 id = 0;
 };
 
 struct GpuParticleStats {
@@ -56,6 +59,9 @@ public:
                                                  const PbrCameraData& camera,
                                                  std::span<const GpuParticleEmitter> emitters,
                                                  f32 dt);
+
+    /// Kills every live particle and drops the spawn accounting (scene change, emitters re-lit).
+    [[nodiscard]] Result<void> reset(rhi::IRhiDevice& device);
 
     [[nodiscard]] GpuParticleStats stats() const noexcept;
     void destroy(rhi::IRhiDevice& device);
