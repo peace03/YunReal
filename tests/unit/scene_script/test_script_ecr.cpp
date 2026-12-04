@@ -3,10 +3,15 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "yunreal/core/log.hpp"
 #include "yunreal/ecs/components.hpp"
 #include "yunreal/ecs/world.hpp"
 #include "yunreal/script/script_engine.hpp"
 
+#include <spdlog/sinks/callback_sink.h>
+#include <spdlog/spdlog.h>
+
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -176,6 +181,36 @@ export function onUpdate(ctx: any, dt: number): void {
     CHECK(w.gust_strength == Catch::Approx(100.0f));
     CHECK(w.turbulence_scale_m == Catch::Approx(24.0f)); // untouched
     CHECK(other.get<yr::ecs::WindSettings>().strength == Catch::Approx(1.0f)); // cross-entity write refused
+}
+
+TEST_CASE("Script: ctx.setWind on an entity without WindSettings warns once", "[script][ecr][wind]") {
+    TempDir tmp("wind_missing");
+    auto engine = make_engine();
+    const auto ts = tmp.dir / "cam.ts";
+    write_file(ts, R"(
+export function onUpdate(ctx: any, dt: number): void {
+    ctx.setWind({ strength: 0 }); // a camera script: wind lives on another entity
+}
+)");
+    std::vector<std::string> lines;
+    auto logger = yr::get_logger();
+    auto sink = std::make_shared<spdlog::sinks::callback_sink_st>(
+        [&lines](const spdlog::details::log_msg& msg) { lines.emplace_back(msg.payload.data(), msg.payload.size()); });
+    logger->sinks().push_back(sink);
+    yr::ecs::World world;
+    flecs::entity wind = world.create_entity("wind");
+    wind.set<yr::ecs::WindSettings>({});
+    flecs::entity cam = world.create_entity("cam");
+    cam.set<yr::ecs::Transform>({});
+    REQUIRE(engine->attach_entity_script(world, cam, ts).has_value());
+    REQUIRE(engine->step_update(world, 0.016f).has_value());
+    REQUIRE(engine->step_update(world, 0.016f).has_value());
+    std::erase(logger->sinks(), sink);
+    const auto warned = std::ranges::count_if(lines, [](const std::string& l) {
+        return l.find("ctx.setWind ignored: entity 'cam' has no WindSettings") != std::string::npos;
+    });
+    CHECK(warned == 1);
+    CHECK(wind.get<yr::ecs::WindSettings>().strength == 1.0f); // still not written: own entity only
 }
 
 TEST_CASE("Script: playSound / setAudioPlaying / HUD / mouse lock queue host requests",
