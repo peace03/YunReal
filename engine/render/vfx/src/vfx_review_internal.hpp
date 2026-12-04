@@ -67,6 +67,18 @@ struct PackedLayers {
 
 [[nodiscard]] PackedLayers pack_layers(std::span<const VfxEffectPlacement> effects);
 
+struct DrawView {
+    std::array<f32, 3> cam_pos{};
+    std::array<f32, 3> forward{};
+};
+
+/// P2 draw order: global quad ids (vertex / 6 of the P1 single draw), effects back-to-front by
+/// sort_priority then bounds centre, each effect's live particles/ribbons back-to-front (sort =
+/// "depth") or in slot order ("none"). Layers whose bit is clear in `layer_mask` and dead or unborn
+/// particles are left out. `state` is the readback of the particle state buffer.
+[[nodiscard]] std::vector<u32> build_draw_order(const PackedLayers& packed, std::span<const VfxEffectPlacement> effects,
+                                                std::span<const u8> state, const DrawView& view, u32 layer_mask);
+
 struct Pipelines {
     std::vector<rhi::ShaderHandle> shaders;
     rhi::ComputePipelineHandle reset, simulate, background, prefilter, blur_h, blur_v, tonemap;

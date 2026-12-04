@@ -142,6 +142,7 @@ Result<Pipelines> create_pipelines(rhi::IRhiDevice& device, const std::string& s
     const B ldr_out{.binding = 9, .is_texture = true, .kind = BindingKind::TextureUav};
     const B depth_out{.binding = 10, .is_texture = true, .kind = BindingKind::TextureUav};
     const B depth_in{.binding = 11, .is_texture = true, .kind = BindingKind::TextureSrv};
+    const B order{.binding = 12, .kind = BindingKind::StorageBufferSrv};
 
     struct ComputeSpec {
         rhi::ComputePipelineHandle* out;
@@ -202,7 +203,9 @@ Result<Pipelines> create_pipelines(rhi::IRhiDevice& device, const std::string& s
     p.scene = *scene_pso;
     auto fs_p2 = compile("fs_draw_p2", rhi::ShaderStage::Fragment);
     if (!fs_p2) return fail(fs_p2.error());
-    auto draw_p2 = graphics(*fs_p2, rhi::Format::RGBA16_FLOAT, "vfx_draw_p2_pso", {depth_in});
+    auto vs_p2 = compile("vs_draw_p2", rhi::ShaderStage::Vertex);
+    if (!vs_p2) return fail(vs_p2.error());
+    auto draw_p2 = graphics(*fs_p2, rhi::Format::RGBA16_FLOAT, "vfx_draw_p2_pso", {depth_in, order}, *vs_p2);
     if (!draw_p2) return fail(draw_p2.error());
     p.draw_p2 = *draw_p2;
     return p;

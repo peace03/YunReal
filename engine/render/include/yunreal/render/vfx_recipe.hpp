@@ -75,6 +75,9 @@ struct VfxRecipe {
     f32 prewarm_sec = 2.0f;  ///< simulated before the first still / clip frame
     VfxBoundsDesc bounds;    ///< framing volume for the review cameras
     std::vector<VfxLayerDesc> layers;
+    // AI VFX P2 (read only by the quality-floor renderer, `vfx-review --p2`).
+    std::string sort = "depth"; ///< depth: particles of this effect back-to-front over all layers | none: recipe/slot order
+    i32 sort_priority = 0;      ///< between effects: higher draws later (on top); ties sort back-to-front by bounds centre
 };
 
 inline constexpr u32 kVfxMaxLayers = 16;

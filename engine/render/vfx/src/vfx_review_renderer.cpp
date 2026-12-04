@@ -4,6 +4,7 @@
 #include "yunreal/core/log.hpp"
 #include "yunreal/render/render_graph.hpp"
 
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <optional>
@@ -54,6 +55,11 @@ struct VfxReviewRenderer::Impl {
     std::optional<Error> gpu_error; // sticky: warned once, never retried
     Pipelines pipes;
     rhi::BufferHandle ubo, layers_buf, state, history;
+    // P2 (quality_floor): CPU-sorted draw order.
+    rhi::BufferHandle order_buf, state_staging;
+    std::vector<u8> state_cpu;
+    u32 order_quads = 0;
+    f64 last_sort_ms = 0.0;
     rhi::TextureHandle overdraw_target;
     RenderGraph graph;
     ConstantsGpu constants;
@@ -64,7 +70,7 @@ struct VfxReviewRenderer::Impl {
         graph.release_gpu_resources(*device);
         graph.clear();
         pipes.release(*device);
-        for (auto* b : {&ubo, &layers_buf, &state, &history}) {
+        for (auto* b : {&ubo, &layers_buf, &state, &history, &order_buf, &state_staging}) {
             if (b->is_valid()) device->destroy_buffer(*b);
             *b = {};
         }
@@ -191,8 +197,12 @@ struct VfxReviewRenderer::Impl {
                     if (draw_particles) {
                         cmd.set_pipeline(p2 ? pipes.draw_p2 : pipes.draw);
                         bind_particles_ro(cmd);
-                        if (p2) cmd.set_texture(0, 11, ctx.texture("vfx_scene_depth"));
-                        cmd.draw({.vertex_count = packed.total_vertices});
+                        if (p2) {
+                            cmd.set_texture(0, 11, ctx.texture("vfx_scene_depth"));
+                            cmd.set_storage_buffer(0, 12, order_buf);
+                        }
+                        const u32 vertices = p2 ? order_quads * 6u : packed.total_vertices;
+                        if (vertices > 0) cmd.draw({.vertex_count = vertices});
                     }
                     cmd.end_render_pass();
                     return {};
@@ -219,9 +229,38 @@ struct VfxReviewRenderer::Impl {
                                            .storage_buffer = true, .debug_name = "vfx_review_history"}); !r) return r;
         if (auto r = device->upload_buffer(layers_buf, {reinterpret_cast<const u8*>(packed.layers.data()),
                                                         packed.layers.size() * sizeof(LayerGpu)}); !r) return r;
+        if (desc.quality_floor) {
+            const u64 state_bytes = u64{packed.total_slots} * kStateBytes;
+            if (auto r = make_buffer(order_buf, {.size_bytes = (std::max)(u64{packed.total_vertices / 6u}, u64{1}) * 4u,
+                                                 .storage_buffer = true, .debug_name = "vfx_review_order"}); !r) return r;
+            if (auto r = make_buffer(state_staging, {.size_bytes = state_bytes, .cpu_readable = true,
+                                                     .debug_name = "vfx_review_state_readback"}); !r) return r;
+            state_cpu.resize(state_bytes);
+        }
         if (auto r = build_graph(); !r) return r;
         gpu_ready = true;
         return reset_state();
+    }
+
+    /// P2: reads the particle state back and uploads the sorted quad list for `cam`.
+    Result<void> prepare_order(const PbrCameraData& cam, u32 layer_mask) {
+        if (auto r = submit([&](rhi::IRhiCommandList& cmd) -> Result<void> {
+                cmd.copy_buffer(state, state_staging, state_cpu.size());
+                return {};
+            });
+            !r) return r;
+        device->wait_idle();
+        auto ready = device->read_buffer(state_staging, state_cpu);
+        if (!ready) return std::unexpected(ready.error());
+        if (!*ready) return make_error(ErrorCode::RhiError, "VFX state readback did not complete.");
+        const auto& v = cam.view;
+        const DrawView view{.cam_pos = cam.position, .forward = {-v[2], -v[6], -v[10]}};
+        const auto t0 = std::chrono::steady_clock::now();
+        const auto order = build_draw_order(packed, effects, state_cpu, view, layer_mask);
+        last_sort_ms = std::chrono::duration<f64, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        order_quads = static_cast<u32>(order.size());
+        if (order.empty()) return {};
+        return device->upload_buffer(order_buf, {reinterpret_cast<const u8*>(order.data()), order.size() * sizeof(u32)});
     }
 
     Result<void> ensure_gpu() {
@@ -325,6 +364,10 @@ Result<asset::ImageRgba8> VfxReviewRenderer::render(const PbrCameraData& camera,
     i.constants.bg_bottom = bg.bottom;
     i.constants.grid = bg.grid;
     i.draw_particles = particles;
+    if (i.desc.quality_floor && particles) {
+        const u32 all_layers = (1u << i.packed.layers.size()) - 1u;
+        if (auto r = i.prepare_order(camera, all_layers); !r) return std::unexpected(r.error());
+    }
     if (i.desc.quality_floor) {
         const SceneLight& light = background == VfxBackground::Light ? kLightLight : kDarkLight;
         i.constants.sun_color = light.sun_color;
@@ -388,6 +431,8 @@ Result<VfxOverdrawStats> VfxReviewRenderer::measure_overdraw(const PbrCameraData
     s.mean_covered_layers = covered ? static_cast<f64>(s.fragments) / static_cast<f64>(covered) : 0.0;
     return s;
 }
+
+f64 VfxReviewRenderer::last_sort_ms() const noexcept { return impl_ ? impl_->last_sort_ms : 0.0; }
 
 bool VfxReviewRenderer::gpu_resources_created() const noexcept { return impl_ && impl_->gpu_ready; }
 

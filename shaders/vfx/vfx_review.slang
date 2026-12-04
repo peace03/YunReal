@@ -45,6 +45,7 @@ cbuffer VfxConstants {
 [[vk::binding(9, 0)]] [[vk::image_format("rgba8")]] RWTexture2D<float4> g_ldr_out;
 [[vk::binding(10, 0)]] [[vk::image_format("r32f")]] RWTexture2D<float> g_depth_out; // P2 scene view distance
 [[vk::binding(11, 0)]] Texture2D<float> g_depth;
+[[vk::binding(12, 0)]] ByteAddressBuffer g_order; // P2 draw order: global quad ids, back-to-front
 
 struct Layer {
     uint first_slot, count, renderer, points;
@@ -269,8 +270,7 @@ static const uint kCorners[6] = { 0u, 1u, 2u, 2u, 1u, 3u };
 
 // One non-indexed draw covers every layer in recipe order: 6 vertices per sprite, 6 per ribbon
 // segment. Dead or unborn particles collapse to a zero-area triangle.
-[shader("vertex")]
-VsOut vs_draw(uint vertex_id : SV_VulkanVertexID) {
+VsOut draw_vertex(uint vertex_id) {
     uint li = 0;
     for (uint i = 0; i < info.x; ++i) {
         uint2 range = g_layers.Load2(i * kLayerBytes + 20); // vertex_base, vertex_count
@@ -316,6 +316,16 @@ VsOut vs_draw(uint vertex_id : SV_VulkanVertexID) {
     o.mode = uint2(l.renderer, l.blend);
     o.world = world;
     return o;
+}
+
+[shader("vertex")]
+VsOut vs_draw(uint vertex_id : SV_VulkanVertexID) { return draw_vertex(vertex_id); }
+
+// P2: the CPU-sorted quad list replaces the fixed recipe order (dead particles are not listed).
+[shader("vertex")]
+VsOut vs_draw_p2(uint vertex_id : SV_VulkanVertexID) {
+    uint quad = g_order.Load((vertex_id / 6u) * 4u);
+    return draw_vertex(quad * 6u + vertex_id % 6u);
 }
 
 // The RHI only offers SrcAlpha/InvSrcAlpha blending. Additive layers are emitted premultiplied:

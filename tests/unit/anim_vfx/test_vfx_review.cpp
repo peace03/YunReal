@@ -255,3 +255,47 @@ TEST_CASE("VfxReviewRenderer P2 depth scene hides particles behind opaque geomet
     device.wait_idle();
     CHECK(device.validation_error_count() == 0);
 }
+
+TEST_CASE("VfxReviewRenderer P2 sorts effects back-to-front and honours sort_priority", "[vfx][review][p2][vulkan]") {
+    auto dev = rhi::create_rhi_device({.backend = rhi::BackendKind::Vulkan, .headless = true,
+                                       .enable_validation = true, .enable_gpu_timestamps = false});
+    REQUIRE(dev.has_value());
+    auto& device = **dev;
+
+    const auto cloud = [](std::array<f32, 4> color) {
+        VfxRecipe r{.name = "cloud"};
+        VfxLayerDesc l{.name = "c", .count = 32, .lifetime_sec = 0.5f};
+        l.emitter = {.shape = "sphere", .position = {0.0f, 1.2f, 0.0f}, .radius = 0.1f, .speed = {0.0f, 0.0f}};
+        l.size = {1.2f, 1.2f};
+        l.color_start = color;
+        l.color_end = color;
+        r.layers = {l};
+        return r;
+    };
+    // Red nearer the front camera (z = +1), blue farther (z = -1); blue is listed last (P1 order wins).
+    std::vector<VfxEffectPlacement> scene{{.recipe = cloud({1.0f, 0.0f, 0.0f, 1.0f}), .offset = {0.0f, 0.0f, 1.0f}},
+                                          {.recipe = cloud({0.0f, 0.0f, 1.0f, 1.0f}), .offset = {0.0f, 0.0f, -1.0f}}};
+    const auto centre = [&](const VfxReviewDesc& d, const PbrCameraData& cam) {
+        VfxReviewRenderer r;
+        REQUIRE(r.initialize(device, scene, d).has_value());
+        REQUIRE(r.advance(15, 1.0f / 25.0f).has_value());
+        auto img = r.render(cam, VfxBackground::Dark);
+        REQUIRE(img.has_value());
+        const usize p = (usize{kH / 2} * kW + kW / 2) * 4u;
+        return std::array<u8, 3>{img->pixels[p], img->pixels[p + 1], img->pixels[p + 2]};
+    };
+    const VfxReviewDesc p1{.width = kW, .height = kH};
+    const VfxReviewDesc p2{.width = kW, .height = kH, .quality_floor = true};
+    const auto back = camera_at(Vec3(0.0f, 1.5f, -6.0f), Vec3(0.0f, 1.2f, 0.0f));
+    const auto front_p1 = centre(p1, front_camera());
+    CHECK(front_p1[2] > front_p1[0]); // P1: fixed order, the farther blue cloud paints over red
+    const auto front = centre(p2, front_camera());
+    CHECK(front[0] > front[2]);       // P2: red is nearer, drawn last
+    const auto behind = centre(p2, back);
+    CHECK(behind[2] > behind[0]);     // from behind, blue is nearer
+    scene[1].recipe.sort_priority = 1;
+    const auto forced = centre(p2, front_camera());
+    CHECK(forced[2] > forced[0]);     // priority overrides distance
+    device.wait_idle();
+    CHECK(device.validation_error_count() == 0);
+}

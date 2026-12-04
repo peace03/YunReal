@@ -80,6 +80,8 @@ public:
                                                    bool particles = true);
     [[nodiscard]] Result<VfxOverdrawStats> measure_overdraw(const PbrCameraData& camera);
 
+    /// P2: CPU time (ms) of the last draw-order build (sort), excluding the state readback.
+    [[nodiscard]] f64 last_sort_ms() const noexcept;
     [[nodiscard]] bool gpu_resources_created() const noexcept;
     void destroy();
 
