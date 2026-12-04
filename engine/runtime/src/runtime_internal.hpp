@@ -271,6 +271,7 @@ struct EngineRuntime::Impl {
     /// Decal texture path -> resolved file (empty = missing); cleared with the scene.
     std::unordered_map<std::string, std::filesystem::path> decal_texture_paths;
     bool warned_water_mode = false;
+    bool warned_water_foam_mask = false;
     /// Swaps the live world to the scene produced by `load_into` and re-initializes physics,
     /// audio and scripts for it.
     [[nodiscard]] Result<ecs::SceneDocument> activate_scene(

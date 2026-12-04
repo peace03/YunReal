@@ -27,6 +27,7 @@ cbuffer WaterConstants {
     float4 fft;               // xyz: cascade lengths (m), w: 1 = FFT waves
     float4 fft_params;        // x: choppiness lambda, yzw: longest wave per cascade (m)
     float4 waves[16];         // Gerstner: (dir.xz, k, A), (omega, phase, Q, 0)
+    float4 foam_mask;         // xy: mask uv (0, 0) world XZ, zw: 1 / extent (kFlagFoamMask)
 };
 
 struct WaterPatch {
@@ -53,6 +54,8 @@ cbuffer CloudShadowConstants {
     float4 cloud_shadow_base; // x: cloud base (m)
 };
 [[vk::binding(14, 0)]] Texture2D<float> g_cloud_shadow;
+// Shore foam mask (R) over the first Terrain's splat UV; bindings 16-19 belong to WATER_RT_TRACE.
+[[vk::binding(20, 0)]] Texture2D<float4> g_foam_mask;
 #if defined(WATER_PLANAR)
 // G06 planar reflection: mirrored opaque radiance per screen pixel (water_planar.slang), a = 1 where
 // a mirrored pixel landed.
@@ -66,6 +69,7 @@ cbuffer CloudShadowConstants {
 static const uint kFlagIbl = 1u;
 static const uint kFlagFoamTex = 2u;
 static const uint kFlagDetailNormal = 4u;
+static const uint kFlagFoamMask = 8u;
 
 uint water_flags() { return asuint(screen.w); }
 
@@ -404,6 +408,9 @@ float4 fs_main(WaterVertexOutput input) : SV_Target0 {
         float edge = 1.0f - smoothstep(0.0f, 0.12f * shore_depth, depth_v);
         float band = 1.0f - smoothstep(0.75f * shore_depth, shore_depth, depth_v);
         foam = saturate((max(front, tail) * pattern + edge) * band) * foam_params.y;
+        if ((water_flags() & kFlagFoamMask) != 0u) {
+            foam *= g_foam_mask.SampleLevel(g_linear_clamp, (input.base_xz - foam_mask.xy) * foam_mask.zw, 0.0f).r;
+        }
     }
     float crest_foam = (1.0f - smoothstep(foam_params.z, foam_params.z + 0.5f, ws.jacobian)) * foam_params.w;
     foam = saturate(foam + crest_foam * lerp(0.5f, 1.0f, pattern));

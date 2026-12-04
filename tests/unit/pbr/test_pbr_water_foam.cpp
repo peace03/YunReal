@@ -117,3 +117,67 @@ TEST_CASE("Crest foam appears only on choppy waves (Jacobian)", "[pbr][water][fo
     CHECK(choppy > 100u);
     REQUIRE(rig.device->validation_error_count() == 0u);
 }
+
+TEST_CASE("Shore foam mask scales shore foam per world XZ", "[pbr][water][foam][vulkan]") {
+    water_test::Rig rig;
+    if (!rig.init(true)) return;
+    rig.seabed(129, 0.25f, Vec3(-16.0f, 0.0f, -16.0f), ramp_height);
+    auto water = water_test::calm_water();
+    water.wave_length_m = 16.0f;
+    water.time_seconds = 10.3f;
+    water.shore_foam_depth_m = 1.5f;
+    water.shore_foam_intensity = 1.0f;
+    const auto cam = water_test::camera(Vec3(-8.0f, 14.0f, 0.001f), Vec3(-8.0f, 0.0f, 0.0f), rig.width, rig.height, true);
+    // 2 x 1 mask (R 0 | 255) over world x [-13, -12]: texel centers at x -12.75 and -12.25, clamped past them.
+    const auto mask_tex = [&](u8 left, u8 right) {
+        auto tex = rig.device->create_texture({.width = 2, .height = 1, .format = rhi::Format::RGBA8_UNORM,
+                                               .debug_name = "test_water_foam_mask"});
+        REQUIRE(tex.has_value());
+        const std::vector<u8> texels = {left, left, left, 255u, right, right, right, 255u};
+        REQUIRE(rig.device->upload_texture(*tex, texels).has_value());
+        return *tex;
+    };
+    const auto render_with = [&](rhi::TextureHandle mask, f32 intensity) {
+        auto w = water;
+        w.shore_foam_intensity = intensity;
+        w.shore_foam_mask_tex = mask;
+        w.shore_foam_mask_rect = {-13.0f, -16.0f, 1.0f, 32.0f};
+        rig.pbr.set_water(w);
+        return rig.render(cam, water_test::sun_light());
+    };
+    const auto on = render_with({}, 1.0f);
+    const auto off = render_with({}, 0.0f);
+    const auto white = mask_tex(255u, 255u);
+    const auto black = mask_tex(0u, 0u);
+    const auto split = mask_tex(0u, 255u);
+    const auto f_white = render_with(white, 1.0f);
+    const auto f_black = render_with(black, 1.0f);
+    const auto f_split = render_with(split, 1.0f);
+    u32 white_diff = 0, black_diff = 0, foam_left = 0, foam_right = 0, split_left = 0, split_right = 0;
+    for (u32 y = 0; y < rig.height; ++y) {
+        for (u32 x = 0; x < rig.width; ++x) {
+            white_diff += f_white.at(x, y) != on.at(x, y) ? 1u : 0u;
+            black_diff += f_black.at(x, y) != off.at(x, y) ? 1u : 0u;
+            const f32 wx = water_test::pixel_on_plane(cam, x, y, 0.0f).x;
+            const bool foamy = on.at(x, y) != off.at(x, y);
+            if (wx < -12.85f) {
+                foam_left += foamy ? 1u : 0u;
+                split_left += f_split.at(x, y) != off.at(x, y) ? 1u : 0u;
+            } else if (wx > -12.15f) {
+                foam_right += foamy ? 1u : 0u;
+                split_right += f_split.at(x, y) != on.at(x, y) ? 1u : 0u;
+            }
+        }
+    }
+    INFO("white " << white_diff << " black " << black_diff << " foam left " << foam_left << " right " << foam_right
+                  << " split left " << split_left << " right " << split_right);
+    CHECK(white_diff == 0u); // mask 1: unmasked foam, bit-identical
+    CHECK(black_diff == 0u); // mask 0: no shore foam, as intensity 0
+    REQUIRE(foam_left > 20u);
+    REQUIRE(foam_right > 20u);
+    CHECK(split_left == 0u);
+    CHECK(split_right == 0u);
+    rig.device->wait_idle();
+    for (auto t : {white, black, split}) rig.device->destroy_texture(t);
+    REQUIRE(rig.device->validation_error_count() == 0u);
+}

@@ -367,6 +367,10 @@ struct WaterSurface {
     f32 crest_foam_threshold = 0.0f; // Jacobian below threshold (+ soft band) foams
     f32 crest_foam_intensity = 1.0f;
     std::string foam_texture;          // optional (procedural noise without it)
+    /// Optional RGBA8 shore foam mask: R (linear 0-1) scales shore_foam_intensity per world XZ, with the
+    /// same UV as Terrain.splatmaps / FoliageField.placement_masks of the first Terrain (clamped past its
+    /// edges). Crest foam is not masked. Empty = unmasked (bit-identical).
+    std::string shore_foam_mask;
     std::string detail_normal_texture; // optional tiling ripple normal map
     // Clipmap
     u32 clipmap_levels = 6;

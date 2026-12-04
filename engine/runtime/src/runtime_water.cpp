@@ -115,6 +115,26 @@ void EngineRuntime::Impl::update_water_render() {
     };
     data.foam_tex = texture(surface->foam_texture);
     data.detail_normal_tex = texture(surface->detail_normal_texture);
+    if (!surface->shore_foam_mask.empty()) {
+        // Same UV as Terrain.splatmaps / FoliageField.placement_masks: the first Terrain's extent.
+        const ecs::Transform* tr = nullptr;
+        const ecs::Terrain* terrain = nullptr;
+        world.raw().each([&](const ecs::Transform& t, const ecs::Terrain& c) {
+            if (terrain == nullptr) {
+                tr = &t;
+                terrain = &c;
+            }
+        });
+        if (terrain != nullptr && terrain->heightmap_width > 1u && terrain->heightmap_height > 1u) {
+            data.shore_foam_mask_tex = texture(surface->shore_foam_mask);
+            data.shore_foam_mask_rect = {tr->position[0], tr->position[2],
+                                         static_cast<f32>(terrain->heightmap_width - 1u) * terrain->sample_spacing_m,
+                                         static_cast<f32>(terrain->heightmap_height - 1u) * terrain->sample_spacing_m};
+        } else if (!warned_water_foam_mask) {
+            log_warn("WaterSurface.shore_foam_mask needs a Terrain (its splat UV); the mask is ignored.");
+            warned_water_foam_mask = true;
+        }
+    }
     pbr_pipeline.set_water(data);
 }
 
