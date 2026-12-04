@@ -196,6 +196,14 @@ rhi::TextureHandle PostFxPipeline::bloom_output() const noexcept {
     return impl_->bloom_up_mips[0];
 }
 
+bool PostFxPipeline::dof_pipelines_ready() const noexcept {
+    return impl_ && impl_->cine_pipes.dof_composite_pipe.is_valid();
+}
+
+bool PostFxPipeline::motion_blur_pipelines_ready() const noexcept {
+    return impl_ && impl_->cine_pipes.mb_gather_pipe.is_valid();
+}
+
 rhi::TextureHandle PostFxPipeline::dof_output() const noexcept {
     return impl_ && impl_->cine.dof_has_output ? impl_->cine.dof_out : rhi::TextureHandle{};
 }

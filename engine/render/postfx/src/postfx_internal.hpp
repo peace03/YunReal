@@ -243,9 +243,10 @@ void destroy_cloud_pipelines(rhi::IRhiDevice& device, PostFxState& state);
                                                   const PostFxInputs& inputs,
                                                   u32 upto) noexcept;
 
-[[nodiscard]] Result<void> compile_cinema_pipelines(rhi::IRhiDevice& device,
-                                                    asset::IShaderCompiler& compiler,
-                                                    PostFxState& state);
+[[nodiscard]] Result<void> compile_dof_pipelines(rhi::IRhiDevice& device, PostFxState& state);
+[[nodiscard]] Result<void> compile_motion_blur_pipelines(rhi::IRhiDevice& device, PostFxState& state);
+void destroy_dof_pipelines(rhi::IRhiDevice& device, PostFxState& state);
+void destroy_motion_blur_pipelines(rhi::IRhiDevice& device, PostFxState& state);
 void destroy_cinema_pipelines(rhi::IRhiDevice& device, PostFxState& state);
 [[nodiscard]] Result<void> create_cinema_targets(rhi::IRhiDevice& device,
                                                  CinemaTargets& targets,

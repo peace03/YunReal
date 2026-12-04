@@ -246,10 +246,6 @@ Result<void> compile_all_pipelines(rhi::IRhiDevice& device, PostFxState& impl) {
         return r;
     }
 
-    if (auto r = compile_cinema_pipelines(device, compiler, impl); !r) {
-        return r;
-    }
-
     return compile_compute_pipeline(
         device, compiler, "shaders/postfx/tonemap_agx.slang", "cs_tonemap_agx",
         {
