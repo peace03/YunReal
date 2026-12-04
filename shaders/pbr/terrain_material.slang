@@ -246,7 +246,8 @@ float3 terrain_base_normal(float3 N, float2 splat_uv, float3 world_pos, float3 w
     return B;
 }
 
-TerrainSurface terrain_surface(float3 world_pos, float2 local_xz, float3 N) {
+// Layer blending over the base shading normal NB; slope weights use the heightmap N.
+TerrainSurface terrain_surface_over(float3 world_pos, float2 local_xz, float3 N, float3 NB) {
     // Implicit-derivative work stays in uniform control flow; the branches below use SampleGrad.
     float3 wdx = ddx(world_pos);
     float3 wdy = ddy(world_pos);
@@ -255,8 +256,6 @@ TerrainSurface terrain_surface(float3 world_pos, float2 local_xz, float3 N) {
     float4 s1 = g_splat1.Sample(g_clamp_sampler, splat_uv);
     float2 splat_dx = ddx(splat_uv);
     float2 splat_dy = ddy(splat_uv);
-    // Shading base normal (macro normal / steep detail); slope weights below keep the heightmap N.
-    float3 NB = terrain_base_normal(N, splat_uv, world_pos, wdx, wdy);
     float3 macro;
     uint macro_mip = 0u;
     if (vt_params.x > 0.5f) {
@@ -412,4 +411,16 @@ TerrainSurface terrain_surface(float3 world_pos, float2 local_xz, float3 N) {
     s.roughness = lerp(orm.g, s.roughness, fade);
     s.metallic = lerp(orm.b, 0.0f, fade);
     return s;
+}
+
+// Two call sites on purpose: with macro normal and steep detail both off, NB is N itself (not a value
+// merged from a branch), so the compiler generates the same math as without the features. A merged
+// value changed the rounding of a few pixels by one 8-bit step.
+TerrainSurface terrain_surface(float3 world_pos, float2 local_xz, float3 N) {
+    if (detail0.y > 0.0f || detail0.z > 0.0f) {
+        float2 splat_uv = local_xz / max(extent_samples.xy, float2(1e-3f, 1e-3f));
+        float3 NB = terrain_base_normal(N, splat_uv, world_pos, ddx(world_pos), ddy(world_pos));
+        return terrain_surface_over(world_pos, local_xz, N, NB);
+    }
+    return terrain_surface_over(world_pos, local_xz, N, N);
 }
