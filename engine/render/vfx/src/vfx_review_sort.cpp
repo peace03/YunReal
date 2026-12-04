@@ -1,7 +1,11 @@
 // AI VFX P2: CPU draw order for the quality-floor review renderer (inter- and intra-effect sorting).
 #include "vfx_review_internal.hpp"
 
+#include "yunreal/render/vfx_effects.hpp"
+
 #include <algorithm>
+#include <cmath>
+#include <limits>
 #include <cstring>
 
 namespace yr::render::vfx_detail {
@@ -25,15 +29,13 @@ struct Unit {
 std::vector<u32> build_draw_order(const PackedLayers& packed, std::span<const VfxEffectPlacement> effects,
                                   std::span<const u8> state, const DrawView& view, u32 layer_mask,
                                   bool include_dead, std::vector<std::pair<u32, u32>>* spans) {
-    // Effects back-to-front (lower sort_priority first), then by index for determinism.
+    // Effects back-to-front (lower sort_priority first) by the squared camera distance of their
+    // bounds centre: the same key the runtime interleaves transparent meshes with.
     std::vector<u32> effect_order(effects.size());
     std::vector<f32> anchor(effects.size());
     for (u32 e = 0; e < effects.size(); ++e) {
-        const auto& b = effects[e].recipe.bounds;
-        const auto& o = effects[e].offset;
-        anchor[e] = view_depth({0.5f * (b.min[0] + b.max[0]) + o[0], 0.5f * (b.min[1] + b.max[1]) + o[1],
-                                0.5f * (b.min[2] + b.max[2]) + o[2]},
-                               view);
+        const f32 d = vfx_effect_distance_sq(effects[e].recipe, effects[e].offset, view.cam_pos);
+        anchor[e] = std::isnan(d) ? std::numeric_limits<f32>::infinity() : d; // NaN breaks the sort
         effect_order[e] = e;
     }
     std::ranges::stable_sort(effect_order, [&](u32 a, u32 b) {

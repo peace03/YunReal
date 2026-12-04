@@ -75,7 +75,7 @@ struct DrawView {
 };
 
 /// P2 draw order: global quad ids (vertex / 6 of the P1 single draw), effects back-to-front by
-/// sort_priority then bounds centre, each effect's live particles/ribbons back-to-front (sort =
+/// sort_priority then squared camera distance of the bounds centre (vfx_effect_distance_sq), each effect's live particles/ribbons back-to-front (sort =
 /// "depth") or in slot order ("none"). Layers whose bit is clear in `layer_mask` and dead or unborn
 /// particles are left out (kept when `include_dead`; `spans`, when given, receives (effect index,
 /// end quad offset) per effect in draw order: a stale readback must not hide live particles).
