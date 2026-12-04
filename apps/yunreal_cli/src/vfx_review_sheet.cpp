@@ -1,0 +1,341 @@
+#include "vfx_review_sheet.hpp"
+
+#include "gif_writer.hpp"
+#include "yunreal/ai_bridge/image_diff.hpp"
+#include "yunreal/ecs/transform_math.hpp"
+#include "yunreal/render/vfx_recipe.hpp"
+#include "yunreal/render/vfx_review_renderer.hpp"
+
+#include <algorithm>
+#include <charconv>
+#include <array>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <glaze/glaze.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/type_ptr.hpp>
+#include <iostream>
+#include <map>
+#include <system_error>
+
+namespace yr::cli {
+
+namespace {
+
+constexpr f64 kPi = 3.14159265358979323846;
+constexpr u32 kCostRepeats = 9;
+constexpr u32 kGutter = 2;
+
+struct Zoom {
+    const char* name;
+    f32 distance_scale; ///< x the orbit distance that fits the recipe bounds
+    f32 pitch_deg;
+};
+// near = closest look, combat = typical play distance, far = minimum-zoom readability.
+constexpr std::array<Zoom, 3> kZooms{{{"near", 1.0f, -15.0f}, {"combat", 2.0f, -30.0f}, {"far", 4.0f, -50.0f}}};
+
+[[nodiscard]] std::filesystem::path path_from_utf8(std::string_view s) {
+    return std::filesystem::path(std::u8string_view(reinterpret_cast<const char8_t*>(s.data()), s.size()));
+}
+
+[[nodiscard]] std::string utf8(const std::filesystem::path& p) {
+    const auto u = p.generic_u8string();
+    return {reinterpret_cast<const char*>(u.data()), u.size()};
+}
+
+/// Orbit pose around `center` at `distance`, engine Transform convention (YXZ degrees, looks down -Z).
+[[nodiscard]] ai_bridge::ReviewCameraPose orbit_pose(std::string name, const std::array<f32, 3>& center, f32 distance,
+                                                     f32 yaw_deg, f32 pitch_deg) {
+    const f64 yaw = yaw_deg * kPi / 180.0;
+    const f64 pitch = pitch_deg * kPi / 180.0;
+    const std::array<f64, 3> fwd{-std::cos(pitch) * std::sin(yaw), std::sin(pitch), -std::cos(pitch) * std::cos(yaw)};
+    ai_bridge::ReviewCameraPose pose{.name = std::move(name), .rotation_euler_deg = {pitch_deg, yaw_deg, 0.0f}};
+    for (usize i = 0; i < 3; ++i) pose.position[i] = static_cast<f32>(center[i] - distance * fwd[i]);
+    return pose;
+}
+
+[[nodiscard]] render::PbrCameraData make_camera(const ai_bridge::ReviewCameraPose& pose, u32 width, u32 height,
+                                                f32 far_plane) {
+    const Mat4 rot = ecs::euler_yxz_deg_to_mat4(pose.rotation_euler_deg);
+    const Vec3 pos(pose.position[0], pose.position[1], pose.position[2]);
+    const Vec3 fwd = glm::normalize(Vec3(rot * Vec4(0.0f, 0.0f, -1.0f, 0.0f)));
+    const Vec3 up = glm::normalize(Vec3(rot * Vec4(0.0f, 1.0f, 0.0f, 0.0f)));
+    const Mat4 view = glm::lookAtRH(pos, pos + fwd, up);
+    const Mat4 proj = glm::perspectiveRH_ZO(glm::radians(60.0f), static_cast<f32>(width) / static_cast<f32>(height),
+                                            0.05f, far_plane);
+    const Mat4 vp = proj * view;
+    const Mat4 inv = glm::inverse(vp);
+    render::PbrCameraData cam;
+    std::memcpy(cam.view.data(), glm::value_ptr(view), 64);
+    std::memcpy(cam.proj.data(), glm::value_ptr(proj), 64);
+    std::memcpy(cam.view_proj.data(), glm::value_ptr(vp), 64);
+    std::memcpy(cam.inv_view_proj.data(), glm::value_ptr(inv), 64);
+    cam.position = pose.position;
+    cam.width = width;
+    cam.height = height;
+    cam.far_plane = far_plane;
+    return cam;
+}
+
+[[nodiscard]] Result<void> write_text(const std::filesystem::path& path, const std::string& text) {
+    std::ofstream f(path, std::ios::binary);
+    if (!f) return make_error(ErrorCode::IoError, "Cannot write file.", utf8(path));
+    f << text;
+    return f ? Result<void>{} : make_error(ErrorCode::IoError, "Failed writing file.", utf8(path));
+}
+
+template <typename T>
+[[nodiscard]] Result<void> write_json(const std::filesystem::path& path, const T& value) {
+    std::string text;
+    if (auto ec = glz::write<glz::opts{.prettify = true}>(value, text); ec) {
+        return make_error(ErrorCode::Unknown, "JSON serialisation failed.", utf8(path));
+    }
+    return write_text(path, text);
+}
+
+/// Stills in row-major order (rows = background x zoom, columns = 8 yaws) tiled with gutters.
+[[nodiscard]] asset::ImageRgba8 contact_sheet(const std::vector<asset::ImageRgba8>& stills, u32 cols) {
+    const u32 w = stills[0].width;
+    const u32 h = stills[0].height;
+    const u32 rows = static_cast<u32>(stills.size()) / cols;
+    asset::ImageRgba8 sheet{.width = cols * w + (cols + 1) * kGutter, .height = rows * h + (rows + 1) * kGutter};
+    sheet.pixels.assign(usize{sheet.width} * sheet.height * 4u, 0);
+    for (usize i = 0; i < sheet.pixels.size(); i += 4) {
+        sheet.pixels[i] = sheet.pixels[i + 1] = sheet.pixels[i + 2] = 96;
+        sheet.pixels[i + 3] = 255;
+    }
+    for (u32 i = 0; i < stills.size(); ++i) {
+        const u32 x0 = kGutter + (i % cols) * (w + kGutter);
+        const u32 y0 = kGutter + (i / cols) * (h + kGutter);
+        for (u32 y = 0; y < h; ++y) {
+            std::memcpy(&sheet.pixels[(usize{y0 + y} * sheet.width + x0) * 4u], &stills[i].pixels[usize{y} * w * 4u], usize{w} * 4u);
+        }
+    }
+    return sheet;
+}
+
+[[nodiscard]] f64 median(std::vector<f64> v) {
+    if (v.empty()) return 0.0;
+    std::ranges::sort(v);
+    return v[v.size() / 2];
+}
+
+/// GPU timings and overdraw at the budget resolution (separate renderer, same recipe and steps).
+[[nodiscard]] Result<VfxCostReport> measure_cost(rhi::IRhiDevice& device, const render::VfxRecipe& recipe,
+                                                 const VfxReviewOptions& opts, u32 prewarm_steps, f32 dt,
+                                                 const std::vector<std::pair<std::string, ai_bridge::ReviewCameraPose>>& views,
+                                                 f32 far_plane, std::vector<VfxOverdrawReport>& overdraw) {
+    render::VfxReviewRenderer r;
+    if (auto i = r.initialize(device, recipe, {.width = opts.cost_width, .height = opts.cost_height}); !i) {
+        return std::unexpected(i.error());
+    }
+    if (auto a = r.advance(prewarm_steps, dt); !a) return std::unexpected(a.error());
+    std::map<std::string, std::vector<f64>> samples;
+    const auto collect = [&](bool sim_only) {
+        std::map<std::string, f64> frame;
+        for (const auto& t : device.last_pass_timings()) {
+            if (t.pass_name.starts_with("vfx_") && (sim_only == (t.pass_name == "vfx_simulate"))) frame[t.pass_name] += t.gpu_time_ms;
+        }
+        for (const auto& [name, ms] : frame) samples[name].push_back(ms);
+    };
+    const auto cam = make_camera(views.front().second, opts.cost_width, opts.cost_height, far_plane);
+    for (u32 i = 0; i < kCostRepeats; ++i) {
+        if (auto a = r.advance(1, dt); !a) return std::unexpected(a.error());
+        collect(true);
+        if (auto img = r.render(cam, render::VfxBackground::Dark); !img) return std::unexpected(img.error());
+        collect(false);
+    }
+    for (const auto& [name, pose] : views) {
+        auto od = r.measure_overdraw(make_camera(pose, opts.cost_width, opts.cost_height, far_plane));
+        if (!od) return std::unexpected(od.error());
+        overdraw.push_back({.view = name, .mean_layers = od->mean_layers, .mean_covered_layers = od->mean_covered_layers,
+                            .coverage = od->coverage, .max_layers = od->max_layers});
+    }
+    VfxCostReport cost{.width = opts.cost_width, .height = opts.cost_height, .repeats = kCostRepeats};
+    for (const auto& [name, v] : samples) {
+        const f64 ms = median(v);
+        cost.passes.push_back({.pass = name, .gpu_ms = ms});
+        if (name == "vfx_simulate" || name == "vfx_draw") {
+            cost.vfx_ms += ms;
+        } else {
+            cost.review_post_ms += ms;
+        }
+    }
+    cost.within_budget = cost.vfx_ms <= cost.budget_ms;
+    return cost;
+}
+
+} // namespace
+
+Result<VfxReviewReport> run_vfx_review(const VfxReviewOptions& opts) {
+    if (opts.fps == 0 || opts.fps > 100) return make_error(ErrorCode::InvalidArgument, "--fps must be within 1..100.");
+    auto recipe = render::load_vfx_recipe(path_from_utf8(opts.recipe_path));
+    if (!recipe) return std::unexpected(recipe.error());
+    if (opts.seed) recipe->seed = *opts.seed;
+
+    const auto out = path_from_utf8(opts.out_dir);
+    std::error_code ec;
+    std::filesystem::create_directories(out / "stills", ec);
+    std::filesystem::create_directories(out / "frames", ec);
+    if (ec) return make_error(ErrorCode::IoError, "Cannot create output directory.", opts.out_dir);
+
+    auto base = ai_bridge::compute_review_camera_poses(recipe->bounds.min, recipe->bounds.max, {"orbit_front"});
+    if (!base) return std::unexpected(base.error());
+    std::array<f32, 3> center{};
+    f32 fit = 0.0f;
+    for (usize i = 0; i < 3; ++i) {
+        center[i] = 0.5f * (recipe->bounds.min[i] + recipe->bounds.max[i]);
+        fit += (base->front().position[i] - center[i]) * (base->front().position[i] - center[i]);
+    }
+    fit = std::sqrt(fit);
+    const f32 far_plane = fit * kZooms.back().distance_scale * 4.0f + 10.0f;
+
+    auto device = rhi::create_rhi_device({.backend = rhi::BackendKind::Vulkan, .headless = true,
+                                          .enable_validation = false, .enable_gpu_timestamps = true});
+    if (!device) return std::unexpected(device.error());
+    auto& dev = **device;
+
+    const f32 dt = 1.0f / static_cast<f32>(opts.fps);
+    const u32 prewarm_steps = static_cast<u32>(std::lround(recipe->prewarm_sec * static_cast<f32>(opts.fps)));
+    const u32 clip_frames = (std::max)(1u, static_cast<u32>(std::lround(recipe->duration_sec * static_cast<f32>(opts.fps))));
+
+    VfxReviewReport report{.recipe = opts.recipe_path, .name = recipe->name, .seed = recipe->seed, .width = opts.width,
+                           .height = opts.height, .fps = opts.fps, .prewarm_steps = prewarm_steps};
+    {
+        render::VfxReviewRenderer renderer;
+        if (auto r = renderer.initialize(dev, *recipe, {.width = opts.width, .height = opts.height}); !r) return std::unexpected(r.error());
+        if (auto r = renderer.advance(prewarm_steps, dt); !r) return std::unexpected(r.error());
+
+        // 2 backgrounds x 3 zooms x 8 yaws from the same simulated instant.
+        std::vector<asset::ImageRgba8> stills;
+        for (const auto bg : {render::VfxBackground::Dark, render::VfxBackground::Light}) {
+            const std::string bg_name = bg == render::VfxBackground::Dark ? "dark" : "light";
+            for (const Zoom& z : kZooms) {
+                for (u32 k = 0; k < 8; ++k) {
+                    char file[64];
+                    std::snprintf(file, sizeof(file), "stills/%s_%s_yaw%03u.png", bg_name.c_str(), z.name, k * 45u);
+                    const f32 yaw = static_cast<f32>(k) * 45.0f;
+                    auto pose = orbit_pose(file, center, fit * z.distance_scale, yaw, z.pitch_deg);
+                    auto img = renderer.render(make_camera(pose, opts.width, opts.height, far_plane), bg);
+                    if (!img) return std::unexpected(img.error());
+                    if (auto w = asset::write_png_rgba8(utf8(out / file), *img); !w) return std::unexpected(w.error());
+                    report.stills.push_back({.file = file, .background = bg_name, .zoom = z.name, .yaw_deg = yaw, .pose = pose});
+                    stills.push_back(std::move(*img));
+                }
+            }
+        }
+        report.contact_sheet = "contact_sheet.png";
+        if (auto w = asset::write_png_rgba8(utf8(out / report.contact_sheet), contact_sheet(stills, 8)); !w) return std::unexpected(w.error());
+
+        // Clip: combat zoom, 3/4 view, dark background, one simulation step per frame.
+        const auto clip_cam = make_camera(orbit_pose("clip", center, fit * kZooms[1].distance_scale, 45.0f, kZooms[1].pitch_deg),
+                                          opts.width, opts.height, far_plane);
+        std::vector<asset::ImageRgba8> frames;
+        for (u32 f = 0; f < clip_frames; ++f) {
+            if (f > 0) {
+                if (auto r = renderer.advance(1, dt); !r) return std::unexpected(r.error());
+            }
+            auto img = renderer.render(clip_cam, render::VfxBackground::Dark);
+            if (!img) return std::unexpected(img.error());
+            char file[64];
+            std::snprintf(file, sizeof(file), "frames/frame_%03u.png", f);
+            if (auto w = asset::write_png_rgba8(utf8(out / file), *img); !w) return std::unexpected(w.error());
+            report.frames.emplace_back(file);
+            frames.push_back(std::move(*img));
+        }
+        report.gif = "review.gif";
+        const auto delay = static_cast<u16>((std::max)(1L, std::lround(100.0 / opts.fps)));
+        if (auto w = write_gif(utf8(out / report.gif), frames, delay); !w) return std::unexpected(w.error());
+    }
+
+    if (opts.cost_width > 0 && opts.cost_height > 0) {
+        const std::vector<std::pair<std::string, ai_bridge::ReviewCameraPose>> views{
+            {"combat_yaw045", orbit_pose("combat_yaw045", center, fit * kZooms[1].distance_scale, 45.0f, kZooms[1].pitch_deg)},
+            {"near_yaw000", orbit_pose("near_yaw000", center, fit * kZooms[0].distance_scale, 0.0f, kZooms[0].pitch_deg)},
+        };
+        auto cost = measure_cost(dev, *recipe, opts, prewarm_steps, dt, views, far_plane, report.overdraw);
+        if (!cost) return std::unexpected(cost.error());
+        if (auto w = write_json(out / "gpu_cost.json", *cost); !w) return std::unexpected(w.error());
+    }
+
+    if (!opts.golden_dir.empty()) {
+        auto diff = ai_bridge::compare_png_files(utf8(out / report.contact_sheet),
+                                                 utf8(path_from_utf8(opts.golden_dir) / "contact_sheet.png"));
+        if (!diff) return std::unexpected(diff.error());
+        report.golden = *diff;
+    }
+    if (auto w = write_json(out / "review.json", report); !w) return std::unexpected(w.error());
+    return report;
+}
+
+int handle_vfx_review(std::span<std::string_view> args) {
+    VfxReviewOptions opts;
+    const auto parse_u64 = [](std::string_view sv, u64 lo, u64 hi, u64& out) {
+        u64 v = 0;
+        const auto res = std::from_chars(sv.data(), sv.data() + sv.size(), v, 10);
+        if (res.ec != std::errc{} || res.ptr != sv.data() + sv.size() || v < lo || v > hi) return false;
+        out = v;
+        return true;
+    };
+    for (usize i = 0; i < args.size(); ++i) {
+        const std::string_view a = args[i];
+        if (!a.starts_with("--")) {
+            if (!opts.recipe_path.empty()) {
+                std::cerr << "Error: vfx-review takes one recipe path.\n";
+                return 1;
+            }
+            opts.recipe_path = std::string(a);
+            continue;
+        }
+        if (i + 1 >= args.size()) {
+            std::cerr << "Error: " << a << " requires a value.\n";
+            return 1;
+        }
+        const std::string_view v = args[++i];
+        u64 n = 0;
+        bool ok = true;
+        if (a == "--out") {
+            opts.out_dir = std::string(v);
+        } else if (a == "--golden") {
+            opts.golden_dir = std::string(v);
+        } else if (a == "--seed") {
+            ok = parse_u64(v, 0, UINT64_MAX, n);
+            opts.seed = n;
+        } else if (a == "--width" || a == "--height" || a == "--cost-width" || a == "--cost-height") {
+            ok = parse_u64(v, a.starts_with("--cost") ? 0 : 8, 8192, n);
+            (a == "--width" ? opts.width : a == "--height" ? opts.height : a == "--cost-width" ? opts.cost_width : opts.cost_height) =
+                static_cast<u32>(n);
+        } else if (a == "--fps") {
+            ok = parse_u64(v, 1, 100, n);
+            opts.fps = static_cast<u32>(n);
+        } else {
+            std::cerr << "Error: unknown argument for vfx-review: " << a << '\n';
+            return 1;
+        }
+        if (!ok) {
+            std::cerr << "Error: invalid value for " << a << ": " << v << '\n';
+            return 1;
+        }
+    }
+    if (opts.recipe_path.empty() || opts.out_dir.empty()) {
+        std::cerr << "Error: usage: vfx-review <recipe.json> --out <dir>\n";
+        return 1;
+    }
+    auto report = run_vfx_review(opts);
+    if (!report) {
+        std::string msg;
+        (void)glz::write_json(describe(report.error()), msg);
+        std::cout << "{\"ok\":false,\"error\":" << msg << "}\n";
+        return 1;
+    }
+    std::string dir;
+    (void)glz::write_json(opts.out_dir, dir);
+    std::cout << "{\"ok\":true,\"out\":" << dir << ",\"stills\":" << report->stills.size()
+              << ",\"frames\":" << report->frames.size() << "}\n";
+    return 0;
+}
+
+} // namespace yr::cli

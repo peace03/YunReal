@@ -1,0 +1,95 @@
+#pragma once
+
+#include "yunreal/core/result.hpp"
+#include "yunreal/core/types.hpp"
+
+#include <array>
+#include <filesystem>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace yr::render {
+
+// VFX recipe format v0 (AI VFX P1). Declarative JSON validated against
+// schemas/yun.vfx.schema.json; these aggregates mirror that schema (defaults = schema defaults).
+
+struct VfxEmitterDesc {
+    std::string shape = "point"; ///< point | sphere | disc | ring (disc/ring lie in the plane normal to `direction`)
+    std::array<f32, 3> position{0.0f, 0.0f, 0.0f};
+    f32 radius = 0.0f;
+    std::array<f32, 3> direction{0.0f, 1.0f, 0.0f};
+    f32 spread = 0.0f; ///< 0 = along `direction`, 1 = hemisphere, 2 = full sphere
+    std::array<f32, 2> speed{1.0f, 1.0f}; ///< min, max
+};
+
+/// Rankine vortex velocity field around a line through `origin` along `axis`.
+struct VfxVortexDesc {
+    std::array<f32, 3> origin{0.0f, 0.0f, 0.0f};
+    std::array<f32, 3> axis{0.0f, 1.0f, 0.0f};
+    f32 tangential = 0.0f;  ///< swirl speed (m/s) at core_radius
+    f32 radial = 0.0f;      ///< outward speed (m/s); negative pulls inward
+    f32 lift = 0.0f;        ///< speed along the axis (m/s)
+    f32 core_radius = 0.25f;
+};
+
+struct VfxNoiseDesc {
+    f32 strength = 0.0f; ///< m/s
+    f32 frequency = 1.0f;
+};
+
+struct VfxForcesDesc {
+    std::array<f32, 3> gravity{0.0f, 0.0f, 0.0f};
+    f32 drag = 0.0f; ///< 1/s: how fast velocity follows the vortex+noise field (0 = ballistic)
+    VfxVortexDesc vortex;
+    VfxNoiseDesc noise;
+};
+
+struct VfxLayerDesc {
+    std::string name;
+    std::string renderer = "sprite"; ///< sprite | ribbon
+    u32 count = 100;                  ///< particles (sprite) or ribbons (ribbon)
+    f32 lifetime_sec = 1.0f;
+    f32 lifetime_jitter = 0.0f; ///< 0..1 fraction of lifetime removed at random
+    VfxEmitterDesc emitter;
+    VfxForcesDesc forces;
+    std::array<f32, 2> size{0.1f, 0.1f}; ///< start, end (sprite edge / ribbon width, meters)
+    std::array<f32, 4> color_start{1.0f, 1.0f, 1.0f, 1.0f};
+    std::array<f32, 4> color_end{1.0f, 1.0f, 1.0f, 0.0f};
+    f32 intensity = 1.0f; ///< HDR multiplier on rgb (values above the bloom threshold glow)
+    f32 fade_in = 0.0f;   ///< fraction of the lifetime used to fade alpha in
+    std::string blend = "alpha"; ///< alpha | additive
+    u32 ribbon_points = 16;      ///< trail samples per ribbon (one per simulation step)
+};
+
+struct VfxBoundsDesc {
+    std::array<f32, 3> min{-1.0f, 0.0f, -1.0f};
+    std::array<f32, 3> max{1.0f, 2.0f, 1.0f};
+};
+
+struct VfxRecipe {
+    std::string version = "0";
+    std::string name;
+    u64 seed = 42;
+    f32 duration_sec = 3.0f; ///< length of the review clip (GIF)
+    f32 prewarm_sec = 2.0f;  ///< simulated before the first still / clip frame
+    VfxBoundsDesc bounds;    ///< framing volume for the review cameras
+    std::vector<VfxLayerDesc> layers;
+};
+
+inline constexpr u32 kVfxMaxLayers = 16;
+inline constexpr u32 kVfxMaxSlots = 1u << 18; ///< particles + ribbons over all layers
+inline constexpr u32 kVfxMaxRibbonPoints = 64;
+
+/// Validates `json` against `schema_json` (JSON Schema subset: type, properties, required,
+/// additionalProperties, enum, minimum/maximum, minItems/maxItems, items, minLength, $ref) and
+/// returns the recipe. Errors name the offending JSON path.
+[[nodiscard]] Result<VfxRecipe> parse_vfx_recipe(std::string_view json, std::string_view schema_json);
+
+/// Reads the recipe file and validates it against schemas/yun.vfx.schema.json.
+[[nodiscard]] Result<VfxRecipe> load_vfx_recipe(const std::filesystem::path& path);
+
+/// Locates schemas/yun.vfx.schema.json (walks up from the working directory, then this source tree).
+[[nodiscard]] Result<std::filesystem::path> find_vfx_recipe_schema();
+
+} // namespace yr::render

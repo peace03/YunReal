@@ -20,3 +20,10 @@ target_link_libraries(yunreal_cli
         meshoptimizer
         yr_compiler_options
 )
+
+# AI VFX P1 review sheet (`vfx-review`) needs the Phase 3 VFX module.
+if(TARGET yr::render_vfx)
+    target_sources(yunreal_cli PRIVATE src/gif_writer.cpp src/vfx_review_sheet.cpp)
+    target_link_libraries(yunreal_cli PRIVATE yr::render_vfx)
+    target_compile_definitions(yunreal_cli PRIVATE YR_HAS_VFX_REVIEW=1)
+endif()

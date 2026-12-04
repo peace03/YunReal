@@ -1,0 +1,68 @@
+{
+  "$schema": "../../schemas/yun.vfx.schema.json",
+  "version": "0",
+  "name": "vortex",
+  "seed": 42,
+  "duration_sec": 3.0,
+  "prewarm_sec": 3.0,
+  "bounds": { "min": [-2.2, 0.0, -2.2], "max": [2.2, 4.0, 2.2] },
+  "layers": [
+    {
+      "name": "funnel",
+      "renderer": "sprite",
+      "count": 2500,
+      "lifetime_sec": 2.6,
+      "lifetime_jitter": 0.3,
+      "emitter": { "shape": "ring", "radius": 0.35, "direction": [0, 1, 0], "spread": 0.2, "speed": [0.2, 0.6] },
+      "forces": {
+        "drag": 4.0,
+        "vortex": { "tangential": 4.0, "radial": 0.45, "lift": 1.6, "core_radius": 0.25 },
+        "noise": { "strength": 0.3, "frequency": 2.0 }
+      },
+      "size": [0.10, 0.22],
+      "color_start": [0.45, 0.65, 1.0, 0.35],
+      "color_end": [0.75, 0.9, 1.0, 0.0],
+      "intensity": 0.8,
+      "fade_in": 0.15,
+      "blend": "additive"
+    },
+    {
+      "name": "bands",
+      "renderer": "ribbon",
+      "count": 36,
+      "lifetime_sec": 2.4,
+      "lifetime_jitter": 0.25,
+      "ribbon_points": 20,
+      "emitter": { "shape": "ring", "radius": 0.45, "direction": [0, 1, 0], "speed": [0.3, 0.5] },
+      "forces": {
+        "drag": 5.0,
+        "vortex": { "tangential": 4.5, "radial": 0.55, "lift": 1.4, "core_radius": 0.3 }
+      },
+      "size": [0.10, 0.04],
+      "color_start": [0.4, 0.85, 1.0, 0.9],
+      "color_end": [0.6, 0.9, 1.0, 0.0],
+      "intensity": 3.0,
+      "fade_in": 0.1,
+      "blend": "additive"
+    },
+    {
+      "name": "dust",
+      "renderer": "sprite",
+      "count": 600,
+      "lifetime_sec": 3.0,
+      "lifetime_jitter": 0.4,
+      "emitter": { "shape": "disc", "radius": 2.4, "direction": [0, 1, 0], "spread": 0.5, "speed": [0.1, 0.4] },
+      "forces": {
+        "drag": 2.0,
+        "vortex": { "tangential": 2.5, "radial": -0.8, "lift": 0.4, "core_radius": 0.5 },
+        "noise": { "strength": 0.4, "frequency": 1.5 }
+      },
+      "size": [0.25, 0.6],
+      "color_start": [0.45, 0.38, 0.30, 0.35],
+      "color_end": [0.40, 0.35, 0.30, 0.0],
+      "intensity": 1.0,
+      "fade_in": 0.3,
+      "blend": "alpha"
+    }
+  ]
+}

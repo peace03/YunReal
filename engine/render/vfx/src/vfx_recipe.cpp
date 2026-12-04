@@ -1,0 +1,210 @@
+#include "yunreal/render/vfx_recipe.hpp"
+
+#include <cmath>
+#include <fstream>
+#include <glaze/glaze.hpp>
+#include <set>
+#include <sstream>
+#include <system_error>
+
+namespace yr::render {
+
+namespace {
+
+using Json = glz::generic;
+
+[[nodiscard]] const Json* member(const Json& obj, std::string_view key) {
+    const auto* o = obj.get_if<Json::object_t>();
+    if (!o) return nullptr;
+    for (const auto& [k, v] : *o) {
+        if (k == key) return &v;
+    }
+    return nullptr;
+}
+
+[[nodiscard]] std::unexpected<Error> fail(const std::string& path, const std::string& msg) {
+    return std::unexpected(Error{ErrorCode::SchemaValidationError, "VFX recipe " + path + ": " + msg, {}});
+}
+
+[[nodiscard]] std::string dump(const Json& v) {
+    auto s = v.dump();
+    return s ? *s : std::string("?");
+}
+
+[[nodiscard]] bool type_matches(const Json& v, std::string_view type) {
+    if (type == "object") return v.holds<Json::object_t>();
+    if (type == "array") return v.holds<Json::array_t>();
+    if (type == "string") return v.holds<std::string>();
+    if (type == "boolean") return v.holds<bool>();
+    if (type == "number") return v.holds<double>();
+    if (type == "integer") {
+        const auto* d = v.get_if<double>();
+        return d && std::isfinite(*d) && std::floor(*d) == *d;
+    }
+    return false;
+}
+
+// ponytail: JSON Schema subset the recipe schema uses; add keywords here when the schema needs them.
+[[nodiscard]] Result<void> validate(const Json& v, const Json& s, const Json& root, const std::string& path) {
+    if (const Json* ref = member(s, "$ref")) {
+        constexpr std::string_view kPrefix = "#/$defs/";
+        const auto* str = ref->get_if<std::string>();
+        if (!str || !str->starts_with(kPrefix)) return fail(path, "schema uses an unsupported $ref");
+        const Json* defs = member(root, "$defs");
+        const Json* target = defs ? member(*defs, std::string_view(*str).substr(kPrefix.size())) : nullptr;
+        if (!target) return fail(path, "schema $ref does not resolve: " + *str);
+        return validate(v, *target, root, path);
+    }
+    if (const Json* t = member(s, "type")) {
+        const auto* type = t->get_if<std::string>();
+        if (type && !type_matches(v, *type)) return fail(path, "expected " + *type + ", got " + dump(v));
+    }
+    if (const Json* e = member(s, "enum")) {
+        const auto* items = e->get_if<Json::array_t>();
+        bool found = false;
+        std::string allowed;
+        for (const auto& item : items ? *items : Json::array_t{}) {
+            found = found || dump(item) == dump(v);
+            allowed += (allowed.empty() ? "" : ", ") + dump(item);
+        }
+        if (!found) return fail(path, dump(v) + " is not one of [" + allowed + "]");
+    }
+    if (const auto* d = v.get_if<double>()) {
+        if (!std::isfinite(*d)) return fail(path, "must be finite");
+        const Json* lo = member(s, "minimum");
+        const Json* hi = member(s, "maximum");
+        if (lo && lo->holds<double>() && *d < lo->get<double>()) return fail(path, dump(v) + " < minimum " + dump(*lo));
+        if (hi && hi->holds<double>() && *d > hi->get<double>()) return fail(path, dump(v) + " > maximum " + dump(*hi));
+    }
+    if (const auto* str = v.get_if<std::string>()) {
+        const Json* min_len = member(s, "minLength");
+        if (min_len && min_len->holds<double>() && static_cast<double>(str->size()) < min_len->get<double>()) {
+            return fail(path, "string is shorter than minLength " + dump(*min_len));
+        }
+    }
+    if (const auto* arr = v.get_if<Json::array_t>()) {
+        const Json* lo = member(s, "minItems");
+        const Json* hi = member(s, "maxItems");
+        const auto n = static_cast<double>(arr->size());
+        if (lo && lo->holds<double>() && n < lo->get<double>()) return fail(path, "needs at least " + dump(*lo) + " items");
+        if (hi && hi->holds<double>() && n > hi->get<double>()) return fail(path, "allows at most " + dump(*hi) + " items");
+        if (const Json* items = member(s, "items")) {
+            for (usize i = 0; i < arr->size(); ++i) {
+                if (auto r = validate((*arr)[i], *items, root, path + "[" + std::to_string(i) + "]"); !r) return r;
+            }
+        }
+    }
+    if (const auto* obj = v.get_if<Json::object_t>()) {
+        if (const Json* req = member(s, "required"); req && req->holds<Json::array_t>()) {
+            for (const auto& key : req->get<Json::array_t>()) {
+                const auto* k = key.get_if<std::string>();
+                if (k && !member(v, *k)) return fail(path, "missing required key \"" + *k + "\"");
+            }
+        }
+        const Json* props = member(s, "properties");
+        const Json* extra = member(s, "additionalProperties");
+        const bool closed = extra && extra->holds<bool>() && !extra->get<bool>();
+        for (const auto& [key, value] : *obj) {
+            const Json* sub = props ? member(*props, key) : nullptr;
+            if (!sub) {
+                if (closed) return fail(path, "unknown key \"" + key + "\"");
+                continue;
+            }
+            if (auto r = validate(value, *sub, root, path + "." + key); !r) return r;
+        }
+    }
+    return {};
+}
+
+[[nodiscard]] f32 length3(const std::array<f32, 3>& v) {
+    return std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+}
+
+/// Cross-field rules the schema cannot express.
+[[nodiscard]] Result<void> check_semantics(const VfxRecipe& r) {
+    for (usize i = 0; i < 3; ++i) {
+        if (r.bounds.max[i] < r.bounds.min[i]) return fail("$.bounds", "max must be >= min on every axis");
+    }
+    std::set<std::string> names;
+    u64 slots = 0;
+    u64 ribbon_points = 0;
+    for (usize i = 0; i < r.layers.size(); ++i) {
+        const auto& l = r.layers[i];
+        const std::string path = "$.layers[" + std::to_string(i) + "]";
+        if (!names.insert(l.name).second) return fail(path + ".name", "duplicate layer name \"" + l.name + "\"");
+        if (l.emitter.speed[0] > l.emitter.speed[1]) return fail(path + ".emitter.speed", "min must be <= max");
+        if (length3(l.emitter.direction) < 1e-6f) return fail(path + ".emitter.direction", "must be non-zero");
+        if (length3(l.forces.vortex.axis) < 1e-6f) return fail(path + ".forces.vortex.axis", "must be non-zero");
+        if (l.color_start[3] > 1.0f || l.color_end[3] > 1.0f) return fail(path, "color alpha must be <= 1");
+        slots += l.count;
+        if (l.renderer == "ribbon") ribbon_points += u64{l.count} * l.ribbon_points;
+    }
+    if (slots > kVfxMaxSlots) {
+        return fail("$.layers", "total count " + std::to_string(slots) + " exceeds " + std::to_string(kVfxMaxSlots));
+    }
+    if (ribbon_points > u64{kVfxMaxSlots} * 4u) {
+        return fail("$.layers", "ribbon count x ribbon_points exceeds " + std::to_string(u64{kVfxMaxSlots} * 4u));
+    }
+    return {};
+}
+
+[[nodiscard]] Result<std::string> read_text(const std::filesystem::path& path) {
+    std::ifstream f(path, std::ios::binary);
+    if (!f) return make_error(ErrorCode::IoError, "Cannot open file.", path.string());
+    std::stringstream ss;
+    ss << f.rdbuf();
+    return ss.str();
+}
+
+} // namespace
+
+Result<VfxRecipe> parse_vfx_recipe(std::string_view json, std::string_view schema_json) {
+    Json doc;
+    if (auto ec = glz::read_json(doc, json); ec) {
+        return make_error(ErrorCode::ParseError, "VFX recipe is not valid JSON: " + glz::format_error(ec, json));
+    }
+    Json schema;
+    if (auto ec = glz::read_json(schema, schema_json); ec) {
+        return make_error(ErrorCode::ParseError, "VFX recipe schema is not valid JSON: " + glz::format_error(ec, schema_json));
+    }
+    if (auto r = validate(doc, schema, schema, "$"); !r) return std::unexpected(r.error());
+
+    VfxRecipe recipe;
+    // Unknown keys were already rejected by the schema; "$schema" is the only one left to skip.
+    if (auto ec = glz::read<glz::opts{.error_on_unknown_keys = false}>(recipe, json); ec) {
+        return make_error(ErrorCode::SchemaValidationError, "VFX recipe: " + glz::format_error(ec, json));
+    }
+    if (auto r = check_semantics(recipe); !r) return std::unexpected(r.error());
+    return recipe;
+}
+
+Result<std::filesystem::path> find_vfx_recipe_schema() {
+    const auto search = [](std::filesystem::path base) -> std::filesystem::path {
+        for (int i = 0; i < 8; ++i) {
+            std::error_code ec;
+            const auto candidate = base / "schemas" / "yun.vfx.schema.json";
+            if (std::filesystem::is_regular_file(candidate, ec)) return candidate.lexically_normal();
+            if (!base.has_parent_path() || base.parent_path() == base) break;
+            base = base.parent_path();
+        }
+        return {};
+    };
+    std::error_code ec;
+    if (const auto cwd = std::filesystem::current_path(ec); !ec) {
+        if (auto p = search(cwd); !p.empty()) return p;
+    }
+    if (auto p = search(std::filesystem::path(__FILE__).parent_path()); !p.empty()) return p;
+    return make_error(ErrorCode::NotFound, "Unable to locate schemas/yun.vfx.schema.json.");
+}
+
+Result<VfxRecipe> load_vfx_recipe(const std::filesystem::path& path) {
+    auto json = read_text(path);
+    if (!json) return std::unexpected(json.error());
+    auto schema_path = find_vfx_recipe_schema();
+    if (!schema_path) return std::unexpected(schema_path.error());
+    auto schema = read_text(*schema_path);
+    if (!schema) return std::unexpected(schema.error());
+    return parse_vfx_recipe(*json, *schema);
+}
+
+} // namespace yr::render

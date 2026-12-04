@@ -1,0 +1,190 @@
+#include "vfx_review_internal.hpp"
+
+#include "yunreal/asset/shader_compiler.hpp"
+
+#include <cmath>
+#include <system_error>
+
+namespace yr::render::vfx_detail {
+
+namespace {
+
+[[nodiscard]] std::array<f32, 4> normalized(const std::array<f32, 3>& v, f32 w) {
+    const f32 len = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    return {v[0] / len, v[1] / len, v[2] / len, w}; // recipes reject zero vectors
+}
+
+[[nodiscard]] u32 shape_index(const std::string& shape) {
+    if (shape == "sphere") return 1u;
+    if (shape == "disc") return 2u;
+    if (shape == "ring") return 3u;
+    return 0u;
+}
+
+[[nodiscard]] std::string utf8(const std::filesystem::path& p) {
+    const auto u = p.u8string();
+    return {reinterpret_cast<const char*>(u.data()), u.size()};
+}
+
+[[nodiscard]] Result<std::filesystem::path> resolve_shader_dir(const std::string& override_dir) {
+    std::error_code ec;
+    if (!override_dir.empty()) {
+        const std::filesystem::path dir = std::filesystem::path(std::u8string_view(
+            reinterpret_cast<const char8_t*>(override_dir.data()), override_dir.size()));
+        if (std::filesystem::is_regular_file(dir / "vfx_review.slang", ec)) return dir;
+        return make_error(ErrorCode::NotFound, "vfx_review.slang not found in shader_dir.", override_dir);
+    }
+    const auto search = [&](std::filesystem::path base) -> std::filesystem::path {
+        for (int i = 0; i < 8; ++i) {
+            const auto candidate = base / "shaders" / "vfx";
+            if (std::filesystem::is_regular_file(candidate / "vfx_review.slang", ec)) return candidate.lexically_normal();
+            if (!base.has_parent_path() || base.parent_path() == base) break;
+            base = base.parent_path();
+        }
+        return {};
+    };
+    if (const auto cwd = std::filesystem::current_path(ec); !ec) {
+        if (auto p = search(cwd); !p.empty()) return p;
+    }
+    if (auto p = search(std::filesystem::path(__FILE__).parent_path()); !p.empty()) return p;
+    return make_error(ErrorCode::NotFound, "Unable to locate shaders/vfx/vfx_review.slang.");
+}
+
+} // namespace
+
+PackedLayers pack_layers(const VfxRecipe& recipe) {
+    PackedLayers out;
+    for (usize i = 0; i < recipe.layers.size(); ++i) {
+        const VfxLayerDesc& l = recipe.layers[i];
+        const bool ribbon = l.renderer == "ribbon";
+        const u32 points = ribbon ? l.ribbon_points : 1u;
+        const u32 vertices = l.count * 6u * (ribbon ? points - 1u : 1u);
+        const auto& f = l.forces;
+        LayerGpu g;
+        g.slots = {out.total_slots, l.count, ribbon ? 1u : 0u, points};
+        g.draw = {out.history_points, out.total_vertices, vertices, l.blend == "additive" ? 1u : 0u};
+        g.emit_pos = {l.emitter.position[0], l.emitter.position[1], l.emitter.position[2], l.emitter.radius};
+        g.emit_dir = normalized(l.emitter.direction, l.emitter.spread);
+        g.speed_life = {l.emitter.speed[0], l.emitter.speed[1], l.lifetime_sec, l.lifetime_jitter};
+        g.gravity_drag = {f.gravity[0], f.gravity[1], f.gravity[2], f.drag};
+        g.vortex_origin = {f.vortex.origin[0], f.vortex.origin[1], f.vortex.origin[2], f.vortex.tangential};
+        g.vortex_axis = normalized(f.vortex.axis, f.vortex.radial);
+        g.vortex_misc = {f.vortex.lift, f.vortex.core_radius, f.noise.strength, f.noise.frequency};
+        g.size_misc = {l.size[0], l.size[1], l.intensity, l.fade_in};
+        g.color_start = l.color_start;
+        g.color_end = l.color_end;
+        g.misc = {shape_index(l.emitter.shape), static_cast<u32>(i), 0u, 0u};
+        out.layers.push_back(g);
+        out.total_slots += l.count;
+        out.total_vertices += vertices;
+        if (ribbon) out.history_points += l.count * points;
+    }
+    return out;
+}
+
+void Pipelines::release(rhi::IRhiDevice& device) {
+    for (auto* p : {&reset, &simulate, &background, &prefilter, &blur_h, &blur_v, &tonemap}) {
+        if (p->is_valid()) device.destroy_compute_pipeline(*p);
+        *p = {};
+    }
+    for (auto* p : {&draw, &overdraw}) {
+        if (p->is_valid()) device.destroy_pipeline(*p);
+        *p = {};
+    }
+    for (auto s : shaders) {
+        if (s.is_valid()) device.destroy_shader(s);
+    }
+    shaders.clear();
+}
+
+Result<Pipelines> create_pipelines(rhi::IRhiDevice& device, const std::string& shader_dir) {
+    auto dir = resolve_shader_dir(shader_dir);
+    if (!dir) return std::unexpected(dir.error());
+    auto compiler = asset::create_slang_compiler();
+    if (!compiler) return std::unexpected(compiler.error());
+
+    Pipelines p;
+    const auto fail = [&](const Error& e) -> std::unexpected<Error> {
+        p.release(device);
+        return std::unexpected(e);
+    };
+    const auto compile = [&](std::string_view entry, rhi::ShaderStage stage) -> Result<rhi::ShaderHandle> {
+        auto c = (*compiler)->compile({
+            .source_path = utf8(*dir / "vfx_review.slang"),
+            .entry_point = std::string(entry),
+            .target = asset::ShaderTarget::SpirV,
+            .include_dirs = {utf8(*dir)},
+            .debug_info = true,
+        });
+        if (!c) return std::unexpected(c.error());
+        auto s = device.create_shader({.stage = stage, .spirv = std::move(c->bytecode), .entry_point = "main",
+                                       .debug_name = std::string(entry)});
+        if (!s) return std::unexpected(s.error());
+        p.shaders.push_back(*s);
+        return *s;
+    };
+
+    using rhi::BindingKind;
+    using B = rhi::ResourceBindingDesc;
+    const B cbv{.binding = 0, .kind = BindingKind::ConstantBuffer};
+    const B layers{.binding = 1, .kind = BindingKind::StorageBufferSrv};
+    const B state_rw{.binding = 2, .kind = BindingKind::StorageBufferUav};
+    const B state_ro{.binding = 3, .kind = BindingKind::StorageBufferSrv};
+    const B history_rw{.binding = 4, .kind = BindingKind::StorageBufferUav};
+    const B history_ro{.binding = 5, .kind = BindingKind::StorageBufferSrv};
+    const B hdr_out{.binding = 6, .is_texture = true, .kind = BindingKind::TextureUav};
+    const B src{.binding = 7, .is_texture = true, .kind = BindingKind::TextureSrv};
+    const B bloom{.binding = 8, .is_texture = true, .kind = BindingKind::TextureSrv};
+    const B ldr_out{.binding = 9, .is_texture = true, .kind = BindingKind::TextureUav};
+
+    struct ComputeSpec {
+        rhi::ComputePipelineHandle* out;
+        std::string_view entry;
+        std::vector<B> bindings;
+    };
+    const std::array<ComputeSpec, 7> computes{{
+        {&p.reset, "cs_reset", {cbv, layers, state_rw}},
+        {&p.simulate, "cs_simulate", {cbv, layers, state_rw, history_rw}},
+        {&p.background, "cs_background", {cbv, hdr_out}},
+        {&p.prefilter, "cs_bloom_prefilter", {cbv, src, hdr_out}},
+        {&p.blur_h, "cs_bloom_blur_h", {cbv, src, hdr_out}},
+        {&p.blur_v, "cs_bloom_blur_v", {cbv, src, hdr_out}},
+        {&p.tonemap, "cs_tonemap", {cbv, src, bloom, ldr_out}},
+    }};
+    for (const auto& c : computes) {
+        auto cs = compile(c.entry, rhi::ShaderStage::Compute);
+        if (!cs) return fail(cs.error());
+        auto pso = device.create_compute_pipeline(
+            {.compute_shader = *cs, .bindings = c.bindings, .debug_name = std::string(c.entry)});
+        if (!pso) return fail(pso.error());
+        *c.out = *pso;
+    }
+
+    auto vs = compile("vs_draw", rhi::ShaderStage::Vertex);
+    if (!vs) return fail(vs.error());
+    auto fs = compile("fs_draw", rhi::ShaderStage::Fragment);
+    if (!fs) return fail(fs.error());
+    auto fs_od = compile("fs_overdraw", rhi::ShaderStage::Fragment);
+    if (!fs_od) return fail(fs_od.error());
+    const auto graphics = [&](rhi::ShaderHandle frag, rhi::Format format, const char* name) {
+        return device.create_graphics_pipeline({.vertex_shader = *vs,
+                                                .fragment_shader = frag,
+                                                .bindings = {cbv, layers, state_ro, history_ro},
+                                                .color_formats = {format},
+                                                .depth_format = rhi::Format::Unknown,
+                                                .depth_test = false,
+                                                .depth_write = false,
+                                                .cull_back = false,
+                                                .debug_name = name,
+                                                .blend_enable = true});
+    };
+    auto draw = graphics(*fs, rhi::Format::RGBA16_FLOAT, "vfx_draw_pso");
+    if (!draw) return fail(draw.error());
+    p.draw = *draw;
+    auto overdraw = graphics(*fs_od, rhi::Format::RGBA32_FLOAT, "vfx_overdraw_pso");
+    if (!overdraw) return fail(overdraw.error());
+    p.overdraw = *overdraw;
+    return p;
+}
+
+} // namespace yr::render::vfx_detail
