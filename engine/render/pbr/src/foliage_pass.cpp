@@ -290,6 +290,18 @@ Result<void> FoliagePassState::render_gbuffer(FoliageContext& ctx, rhi::IRhiComm
                                               const PbrCameraData& camera, const PbrGbufferTargets& targets) {
     if (!drawable()) return {};
     if (!ensure_initialized(ctx.device, ctx.reversed_z)) return {}; // warned once; draw the frame without foliage
+    auto r = record_gbuffer(ctx, cmd, camera, targets);
+    // Closes one frame's draw counts, also on errors (a failed frame never adds to the next one).
+    // The default graph records the shadow cascades before the G-Buffer; a graph that records them
+    // after would report its shadow draws one frame late (same steady-state value).
+    last_frame_draws = std::exchange(frame_draws, {});
+    if (!r) return r;
+    record_stats_copy(ctx.device, cmd);
+    return {};
+}
+
+Result<void> FoliagePassState::record_gbuffer(FoliageContext& ctx, rhi::IRhiCommandList& cmd,
+                                              const PbrCameraData& camera, const PbrGbufferTargets& targets) {
     if (auto r = prepare_frame(ctx.device); !r) return r;
     ++frame;
     const auto fc = make_foliage_frame(*data, camera, camera.view_proj, camera.prev_view_proj);
@@ -317,9 +329,6 @@ Result<void> FoliagePassState::render_gbuffer(FoliageContext& ctx, rhi::IRhiComm
         cmd.end_render_pass();
         if (!r) return r;
     }
-    // Shadow cascades record before the G-Buffer, so this closes one frame's draw counts.
-    last_frame_draws = std::exchange(frame_draws, {});
-    record_stats_copy(ctx.device, cmd);
     return {};
 }
 
@@ -337,7 +346,15 @@ Result<void> FoliagePassState::render_shadow(FoliageContext& ctx, rhi::IRhiComma
     return r;
 }
 
+void FoliagePassState::reset_stats() noexcept {
+    last_stats = {};
+    frame_draws = {};
+    last_frame_draws = {};
+    stats_seq.fill(0u); // in-flight copies of the old data are dropped, their slots reused later
+}
+
 FoliageStats FoliagePassState::read_stats(rhi::IRhiDevice& device) {
+    if (!drawable()) return {}; // nothing rendered (no data, zero instances): never a stale valid
     std::array<u32, kFoliageCounterCount> raw{};
     // Oldest slot first; stop at the first one still in an open or in-flight command list.
     for (;;) {
@@ -378,7 +395,14 @@ pbr_detail::FoliageContext PbrPipeline::Impl::foliage_context(rhi::IRhiDevice& d
 }
 
 void PbrPipeline::set_foliage(std::optional<PbrFoliageData> foliage) {
-    impl_->foliage.data = std::move(foliage);
+    auto& st = impl_->foliage;
+    // Called every frame; new instance data (scene change, rebuild, hide) starts the counters over
+    // so no readback of the old data is reported against it.
+    const bool same_instances = foliage.has_value() && st.data.has_value() &&
+                                foliage->instances == st.data->instances &&
+                                foliage->instance_count == st.data->instance_count;
+    if (!same_instances) st.reset_stats();
+    st.data = std::move(foliage);
 }
 
 FoliageStats PbrPipeline::last_foliage_stats(rhi::IRhiDevice& device) {
