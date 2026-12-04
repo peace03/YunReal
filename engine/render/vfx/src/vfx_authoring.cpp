@@ -161,12 +161,18 @@ Result<void> apply_vfx_style(VfxRecipe& recipe, std::string_view style) {
     }
     recipe.style = std::string(style);
     if (style == "realistic") return {};
-    // Toon / cel: stepped sprite edges and light, stronger colour, half the bloom.
+    // Toon / cel: 2-step hard sprite edges and light, strong flat colour. Additive glow is halved so
+    // it stops blowing out to white (the hue stays visible), alpha fills become denser.
     for (auto& l : recipe.layers) {
-        if (l.bands == 0) l.bands = 3;
-        recolor(l.color_start, {.saturation = 1.3f});
-        recolor(l.color_end, {.saturation = 1.3f});
-        if (l.blend == "additive") l.intensity *= 0.75f;
+        if (l.bands == 0) l.bands = 2;
+        recolor(l.color_start, {.saturation = 1.8f});
+        recolor(l.color_end, {.saturation = 1.8f});
+        if (l.blend == "additive") {
+            l.intensity *= 0.5f;
+        } else {
+            l.color_start[3] = (std::min)(l.color_start[3] * 1.5f, 1.0f);
+            l.color_end[3] = (std::min)(l.color_end[3] * 1.5f, 1.0f);
+        }
         l.emissive *= 0.5f;
     }
     return {};

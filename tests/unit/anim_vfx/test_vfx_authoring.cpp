@@ -156,8 +156,9 @@ TEST_CASE("VFX styles: realistic is the identity, toon bands and saturates", "[v
     CHECK(dump(real) == dump(real2));
     const auto toon = parse_ok(json, "toon");
     CHECK(toon.style == "toon");
-    for (const auto& l : toon.layers) CHECK(l.bands == 3u);
-    CHECK(toon.layers[2].intensity == real.layers[2].intensity * 0.75f); // additive glow
+    for (const auto& l : toon.layers) CHECK(l.bands == 2u);
+    CHECK(toon.layers[2].intensity == real.layers[2].intensity * 0.5f);        // additive glow halved
+    CHECK(toon.layers[1].color_end[3] == real.layers[1].color_end[3] * 1.5f);  // alpha fill denser
     CHECK_FALSE(parse_vfx_recipe(json, schema(), "anime").has_value());
 }
 
@@ -247,7 +248,8 @@ TEST_CASE("VFX LLM catalog: examples parse, every axis is documented, it stays s
         at += 8;
         const usize end = doc.find("```", at);
         REQUIRE(end != std::string::npos);
-        parse_ok(doc.substr(at, end - at));
+        const auto example = parse_ok(doc.substr(at, end - at));
+        CHECK(lint_vfx_recipe(example).empty()); // vfx-lint clean, not just parseable
         ++examples;
     }
     CHECK(examples >= 3u);
@@ -270,4 +272,32 @@ TEST_CASE("vortex_p3 passes the gates in all four style x camera combinations", 
         }
     }
     std::filesystem::remove_all(tmp);
+}
+
+TEST_CASE("VFX knobs: non-finite and out-of-range values are rejected", "[vfx][p3][knobs]") {
+    struct Knob {
+        const char* key;
+        const char* too_big;
+    };
+    // Each knob, written at the recipe and at the layer level.
+    for (const Knob k : {Knob{"intensity", "17"}, Knob{"scale", "21"}, Knob{"speed", "21"}, Knob{"density", "21"},
+                         Knob{"lifetime", "21"}, Knob{"readability", "1.5"}, Knob{"hue", "361"}, Knob{"saturation", "5"}}) {
+        const bool color = std::string_view(k.key) == "hue" || std::string_view(k.key) == "saturation";
+        for (const char* v : {"NaN", "Infinity", "-Infinity", "1e999", "1e39", k.too_big, "-1e39"}) {
+            const std::string knob = color ? std::string(R"({"color":{")") + k.key + "\":" + v + "}}"
+                                           : std::string("{\"") + k.key + "\":" + v + "}";
+            for (const bool layer : {false, true}) {
+                const std::string json =
+                    layer ? R"({"version":"0","name":"k","layers":[{"name":"a","motif":"field","knobs":)" + knob + "}]}"
+                          : R"({"version":"0","name":"k","knobs":)" + knob + R"(,"layers":[{"name":"a","motif":"field"}]})";
+                INFO(json);
+                auto r = parse_vfx_recipe(json, schema());
+                REQUIRE_FALSE(r.has_value());
+                // Valid JSON numbers fail the schema range (path + fix); NaN / Infinity / overflow are not JSON.
+                const bool parse_error = r.error().code == ErrorCode::ParseError;
+                CHECK((parse_error || r.error().message.find("Fix: keep it within") != std::string::npos));
+                if (!parse_error) CHECK(r.error().message.find(std::string(k.key)) != std::string::npos);
+            }
+        }
+    }
 }
