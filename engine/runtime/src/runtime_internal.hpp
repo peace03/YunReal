@@ -269,6 +269,16 @@ struct EngineRuntime::Impl {
         const std::filesystem::path& path,
         bool srgb,
         std::vector<asset::ImageRgba8>* predecoded_mips = nullptr);
+    /// Creates and uploads one texture from its decoded mips and caches it under `key` (an
+    /// invalid handle is cached too when creation or upload fails).
+    rhi::TextureHandle upload_texture_mips(const std::string& key,
+                                           const std::string& debug_name,
+                                           bool srgb,
+                                           const std::vector<asset::ImageRgba8>& mips);
+    /// Uploads one not yet cached texture of `prepared` and returns its texture_cache key; nullopt
+    /// when none is left (then upload_prepared_model only creates the buffers). Lets the streamer
+    /// spend its frame budget one texture at a time.
+    [[nodiscard]] std::optional<std::string> upload_next_texture(PreparedModel& prepared);
     /// `exact_timings`: block until this frame's GPU work finishes so its pass timings are
     /// reported (profile/capture). Otherwise timings lag one frame and the GPU overlaps the CPU.
     [[nodiscard]] Result<RuntimeFrameStats> render_frame_internal(
@@ -295,8 +305,8 @@ struct EngineRuntime::Impl {
 
     /// ECR-G09 World Partition (runtime_streaming.cpp): launches / commits / unloads cells around
     /// the primary camera and toggles HLOD proxies. Called at the start of every rendered frame
-    /// and once per step_simulation call.
-    void update_streaming();
+    /// (`render`: it closes the frame's commit budget) and once per step_simulation call.
+    void update_streaming(bool render = false);
     /// Joins the workers, destroys every streamed entity and releases its models. `immediate`
     /// (shutdown) waits for the GPU and destroys evicted buffers now instead of deferring them.
     void reset_streaming(bool immediate = false);
@@ -307,6 +317,9 @@ struct EngineRuntime::Impl {
     /// Drops a streamer-uploaded model from mesh_cache (and its now unused textures); the GPU
     /// objects are destroyed destroy_delay_frames later, once their last submission completed.
     void evict_streamed_model(const std::string& key);
+    /// Destroys (delayed) textures upload_next_texture staged for a model that no cached model
+    /// references, e.g. its cell unloaded mid-commit; clears `keys`.
+    void release_staged_textures(std::vector<std::string>& keys);
     /// Erases the motion-vector history of an entity's model instances.
     void forget_motion(flecs::entity e);
     /// Declared last: destroyed first, joining its worker threads before anything they use.

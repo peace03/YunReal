@@ -384,20 +384,26 @@ rhi::TextureHandle EngineRuntime::Impl::get_or_upload_texture(
     if (const auto it = texture_cache.find(key); it != texture_cache.end()) {
         return it->second;
     }
-    rhi::TextureHandle handle{};
     std::vector<asset::ImageRgba8> decoded;
     if (predecoded_mips == nullptr) {
         decoded = decode_texture_mips(path, srgb);
         predecoded_mips = &decoded;
     }
-    const auto& mips = *predecoded_mips;
+    return upload_texture_mips(key, detail::path_to_utf8(path.filename()), srgb, *predecoded_mips);
+}
+
+rhi::TextureHandle EngineRuntime::Impl::upload_texture_mips(const std::string& key,
+                                                            const std::string& debug_name,
+                                                            bool srgb,
+                                                            const std::vector<asset::ImageRgba8>& mips) {
+    rhi::TextureHandle handle{};
     if (!mips.empty()) {
         auto created = device->create_texture({
             .width = mips.front().width,
             .height = mips.front().height,
             .mip_levels = static_cast<u32>(mips.size()),
             .format = srgb ? rhi::Format::RGBA8_SRGB : rhi::Format::RGBA8_UNORM,
-            .debug_name = detail::path_to_utf8(path.filename()),
+            .debug_name = debug_name,
         });
         if (created) {
             handle = *created;
@@ -413,6 +419,16 @@ rhi::TextureHandle EngineRuntime::Impl::get_or_upload_texture(
     }
     texture_cache.emplace(key, handle); // cache failures too: never retry every frame
     return handle;
+}
+
+std::optional<std::string> EngineRuntime::Impl::upload_next_texture(PreparedModel& prepared) {
+    for (auto& [key, mips] : prepared.predecoded) {
+        if (mips.empty() || texture_cache.contains(key)) continue; // failed decode / shared: model upload
+        (void)upload_texture_mips(key, key.substr(0, key.rfind('|')), key.ends_with("|srgb"), mips);
+        mips = {}; // upload_prepared_model now finds it in texture_cache
+        return key;
+    }
+    return std::nullopt;
 }
 
 Result<void> EngineRuntime::Impl::initialize_gpu() {

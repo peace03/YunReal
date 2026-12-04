@@ -5,7 +5,8 @@
 // Cell life cycle: Unloaded -> Loading (JobSystem worker: file read, parse, id prefixing,
 // component filtering, glTF load + texture decode, physics shape cooking; no ECS / RHI access)
 // -> Ready -> Committing (main thread under WorldPartition::commit_budget_ms: model uploads first,
-// then entity batches, so entities only appear once their GPU data is resident) -> Active ->
+// one texture per unit and then the buffers, then entity batches, so entities only appear once
+// their GPU data is resident) -> Active ->
 // Unloading (entities destroyed, model refs released, GPU buffers destroyed destroy_delay_frames
 // later once their last submission completed) -> Unloaded.
 //
@@ -71,6 +72,7 @@ struct Cell {
     usize next_batch = 0;
     bool refs_taken = false;
     std::vector<std::string> model_refs; ///< keys this cell holds a reference on
+    std::vector<std::string> staged; ///< texture keys uploaded for the model being committed
     std::vector<flecs::entity_t> entities;
     bool failed = false; ///< missing / corrupt: warned once, never retried
 };
@@ -86,6 +88,7 @@ struct HlodProxy {
     std::string mesh;
     flecs::entity_t entity = 0;
     std::shared_ptr<PreparedModel> prepared; ///< until uploaded
+    std::vector<std::string> staged;         ///< its textures already uploaded
     bool visible = false;
 };
 
@@ -113,6 +116,15 @@ struct StreamingState {
     std::unordered_set<std::string> owned_models;    ///< uploaded by the streamer (evictable)
     std::vector<PendingDestroy> pending;
     u64 update_index = 0;
+    /// The commit budget is per rendered frame, shared by its step_simulation substeps and the
+    /// render (a per-update budget let N substeps commit N + 1 budgets in one frame). It refills at
+    /// the first update after a render, every update while nothing renders, and after
+    /// kCommitFrameMaxMs without a render (a host stepping without rendering still commits).
+    f64 frame_commit_ms = 0.0;
+    u32 frame_commit_units = 0;
+    f64 frame_start_ms = 0.0;
+    bool frame_open = false;
+    bool rendered = false;
 
     std::shared_ptr<DoneQueue> done = std::make_shared<DoneQueue>();
     StreamingStats stats{};
