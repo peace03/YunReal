@@ -23,6 +23,7 @@
 #include <functional>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -458,4 +459,61 @@ TEST_CASE("Runtime: a second Terrain is ignored with one warning naming it", "[r
     g2.set<yr::ecs::Terrain>(kept);
     for (int i = 0; i < 2; ++i) REQUIRE(rt.profile_frame(1).has_value());
     CHECK(warnings() == 3);
+}
+
+TEST_CASE("Runtime: a bad macro_normal is skipped with a warning and same-path edits are re-read",
+          "[runtime][terrain][gpu][macro_normal]") {
+    TempDirGuard tmp;
+    constexpr yr::u32 kN = 65;
+    (void)write_r16(tmp.dir / "height.r16", kN);
+    write_text_file(tmp.dir / "probe.ts", "export function onUpdate(ctx: any, dt: number): void {}\n");
+    const auto scene = tmp.dir / "terrain.yun.scene.json";
+    write_layers(tmp.dir, 64);
+    write_text_file(scene, terrain_scene(kN, 1.0f, R"("Transform": { "position": [0, 40, 0] },)", true));
+    struct LogCapture {
+        std::vector<std::string> lines;
+        std::shared_ptr<spdlog::logger> logger = yr::get_logger();
+        std::shared_ptr<spdlog::sinks::callback_sink_st> sink = std::make_shared<spdlog::sinks::callback_sink_st>(
+            [this](const spdlog::details::log_msg& msg) { lines.emplace_back(msg.payload.data(), msg.payload.size()); });
+        LogCapture() { logger->sinks().push_back(sink); }
+        ~LogCapture() { std::erase(logger->sinks(), sink); }
+        LogCapture(const LogCapture&) = delete;
+        LogCapture& operator=(const LogCapture&) = delete;
+        [[nodiscard]] long count(std::string_view needle) const {
+            return static_cast<long>(std::ranges::count_if(lines, [&](const std::string& l) { return l.find(needle) != std::string::npos; }));
+        }
+    } log;
+    yr::runtime::EngineRuntime rt;
+    if (auto init = rt.initialize({.headless = true, .enable_validation = true, .enable_rhi = true,
+                                   .enable_physics = false, .enable_audio = false, .enable_animation = false,
+                                   .enable_scripts = false, .enable_particles = false, .enable_hot_reload = false,
+                                   .width = 64, .height = 64});
+        !init) {
+        SKIP("Headless Vulkan runtime unavailable: " << yr::describe(init.error()));
+    }
+    REQUIRE(rt.load_scene_file(scene).has_value());
+    const auto frames = [&](int n) {
+        for (int i = 0; i < n; ++i) {
+            const auto r = rt.profile_frame(1);
+            REQUIRE(r.has_value());
+            CHECK(has_pass(r->passes, "terrain_gbuffer")); // the terrain renders throughout
+            CHECK(r->validation_errors == 0u);
+        }
+    };
+    rt.world().raw().lookup("Ground").get_mut<yr::ecs::Terrain>().macro_normal = "macro_n.png";
+    frames(3);
+    CHECK(log.count("Terrain macro_normal skipped") == 1); // missing file: once, not per frame
+    CHECK(log.count("Terrain not rendered") == 0);
+    // Same path, now a valid image: picked up within a second (content stamp), no new warning.
+    std::this_thread::sleep_for(std::chrono::milliseconds(1100));
+    write_png(tmp.dir / "macro_n.png", 16, [](yr::u32, yr::u32) { return std::array<yr::u8, 4>{128, 128, 255, 255}; });
+    std::this_thread::sleep_for(std::chrono::milliseconds(1100));
+    frames(2);
+    CHECK(log.count("Terrain macro_normal skipped") == 1);
+    // Same path, now not an image: rebuilt again, warned again, still rendered.
+    std::this_thread::sleep_for(std::chrono::milliseconds(1100));
+    write_text_file(tmp.dir / "macro_n.png", "not a png");
+    std::this_thread::sleep_for(std::chrono::milliseconds(1100));
+    frames(2);
+    CHECK(log.count("Terrain macro_normal skipped") == 2);
 }

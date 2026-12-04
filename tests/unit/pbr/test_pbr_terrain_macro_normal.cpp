@@ -227,3 +227,23 @@ TEST_CASE("Terrain steep detail adds far cliff relief and fades out below a few 
     CHECK(again.rm == base.rm);
     CHECK(rig.device->validation_error_count() == 0u);
 }
+
+TEST_CASE("Terrain macro normal samples are normalized before the whiteout", "[pbr][terrain][macro_normal][vulkan]") {
+    TerrainRig rig;
+    // 45 degree slope rising along +x: N = (-1, 1, 0) / sqrt(2).
+    if (!rig.init(false, 129, 1.0f, Vec3(0.0f), [](f32 x, f32) { return x; })) return;
+    TestTextures tx{rig.device.get()};
+    auto t = terrain_data(rig.heights, 129, 129, 1.0f, Vec3(0.0f));
+    t.layer_count = 1;
+    t.cliff_layer = 7;
+    t.layer_albedo_height = tx.solid(2, {128, 128, 128, 128});
+    t.layer_normal = tx.solid(2, {128, 128, 255, 255});
+    t.layer_orm = tx.solid(2, {255, 230, 0, 255});
+    // Short tangent (0.25, 0, 0.25) (e.g. an averaged mip): normalized it is (0.71, 0, 0.71), whose
+    // whiteout cancels the slope exactly (normal straight up); unnormalized it would stay tilted.
+    t.macro_normal = tx.solid(1, {160, 128, 160, 255});
+    const auto cam = camera_at(Vec3(64.0f, 150.0f, 64.0f), Vec3(64.0f, 64.0f, 64.0f), rig.width, rig.height);
+    const Gbuffer g = draw(rig, t, cam);
+    CHECK(near_vec(normal_at(g, rig.width, rig.width / 2u, rig.height / 2u), Vec3(0.0f, 1.0f, 0.0f), 0.03f));
+    CHECK(rig.device->validation_error_count() == 0u);
+}
