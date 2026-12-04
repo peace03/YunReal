@@ -98,9 +98,15 @@ void write_tile(asset::ImageRgba8& atlas, u32 ox, u32 oy, u32 tile, u32 pad, con
 }
 
 /// GLB with POSITION/NORMAL/TEXCOORD_0 + u32 indices and one material sampling `image_uri`.
-std::vector<u8> encode_glb(std::span<const BakeVertex> verts, std::span<const u32> indices,
+Result<std::vector<u8>> encode_glb(std::span<const BakeVertex> verts, std::span<const u32> indices,
                            const std::string& image_uri, f32 metallic, f32 roughness, bool masked,
                            bool double_sided) {
+    // Upper bound of the JSON (numbers are short): checked before any allocation.
+    if (!fits_glb(verts.size(), indices.size(), 4096 + image_uri.size())) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "merged mesh too large for GLB (" + std::to_string(verts.size()) + " vertices, " +
+                              std::to_string(indices.size()) + " indices)");
+    }
     std::array<f32, 3> lo{}, hi{};
     lo.fill(std::numeric_limits<f32>::max());
     hi.fill(std::numeric_limits<f32>::lowest());

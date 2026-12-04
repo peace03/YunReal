@@ -21,7 +21,6 @@
 #include <cmath>
 #include <fstream>
 #include <iterator>
-#include <limits>
 #include <map>
 #include <utility>
 
@@ -151,7 +150,14 @@ struct CellOut {
             const asset::MeshAsset& mesh = model.meshes[inst.mesh_index];
             Mat4 m = entity_world * glm::make_mat4(inst.world.data());
             m = glm::translate(Mat4(1.0f), -Vec3(b.origin[0], b.origin[1], b.origin[2])) * m;
+            const f32 det = glm::determinant(glm::mat3(m));
+            if (!std::isfinite(det)) {
+                return make_error(ErrorCode::InvalidArgument, what + ": non-finite transform");
+            }
+            if (det == 0.0f) continue; // zero scale: draws nothing at runtime, and has no normal matrix
             const glm::mat3 nm = glm::transpose(glm::inverse(glm::mat3(m)));
+            // A mirroring transform reverses the winding: swap two corners to keep front faces.
+            const std::array<u32, 3> corner = det < 0.0f ? std::array<u32, 3>{0, 2, 1} : std::array<u32, 3>{0, 1, 2};
             for (const asset::SubMesh& sub : mesh.submeshes) {
                 const auto mi = static_cast<usize>(sub.material_index);
                 if (sub.material_index < 0 || mi >= model.materials.size() ||
@@ -171,12 +177,15 @@ struct CellOut {
                 masked |= !opaque;
                 double_sided |= mat.double_sided;
                 const u32 tris = sub.index_count / 3;
+                if (soup.size() + static_cast<u64>(tris) * 3 >= 0xFFFFFFFFull) { // welded with u32 indices
+                    return make_error(ErrorCode::InvalidArgument, where + ": too many triangles for one HLOD mesh");
+                }
                 metallic += static_cast<f64>(mat.metallic_factor) * tris;
                 roughness += static_cast<f64>(mat.roughness_factor) * tris;
                 for (u32 t = 0; t < tris; ++t) {
                     std::array<BakeVertex, 3> tri{};
                     for (u32 k = 0; k < 3; ++k) {
-                        const asset::Vertex& src = mesh.vertices[mesh.indices[sub.first_index + t * 3 + k]];
+                        const asset::Vertex& src = mesh.vertices[mesh.indices[sub.first_index + t * 3 + corner[k]]];
                         const Vec3 p = Vec3(m * glm::vec4(src.position[0], src.position[1], src.position[2], 1.0f));
                         const Vec3 n = glm::normalize(nm * Vec3(src.normal[0], src.normal[1], src.normal[2]));
                         tri[k] = {.p = {p.x, p.y, p.z}, .n = {n.x, n.y, n.z}, .uv = src.uv0};
@@ -251,8 +260,10 @@ struct CellOut {
 
     const auto tris = static_cast<f64>(soup.size() / 3);
     const std::string image = "hlod_" + std::to_string(coord[0]) + "_" + std::to_string(coord[1]) + ".png";
-    out.glb = hlod_detail::encode_glb(final_verts, indices, image, static_cast<f32>(metallic / tris),
-                                      static_cast<f32>(roughness / tris), masked, double_sided);
+    auto glb = hlod_detail::encode_glb(final_verts, indices, image, static_cast<f32>(metallic / tris),
+                                       static_cast<f32>(roughness / tris), masked, double_sided);
+    if (!glb) return make_error(glb.error().code, where + ": " + glb.error().message);
+    out.glb = std::move(*glb);
     out.report = {.cell = coord,
                   .source_triangles = static_cast<u32>(soup.size() / 3),
                   .triangles = static_cast<u32>(indices.size() / 3),
@@ -308,7 +319,16 @@ Result<HlodBakeReport> bake_hlod(const HlodBakeOptions& options) {
         return make_error(ErrorCode::InvalidArgument, "WorldPartition origin is not finite");
     }
     const fs::path rel = from_utf8(cells_dir_key);
-    const fs::path cells_dir = rel.is_absolute() ? rel : b.scene_dir / rel;
+    // Same resolution as the runtime streamer (absolute, else scene-relative), but the baker writes
+    // there: it must stay inside the scene's directory.
+    std::error_code ec_cells, ec_root;
+    const fs::path cells_dir = fs::weakly_canonical(rel.is_absolute() ? rel : b.scene_dir / rel, ec_cells);
+    const fs::path scene_root = fs::weakly_canonical(fs::absolute(b.scene_dir), ec_root);
+    const fs::path inside = cells_dir.lexically_relative(scene_root);
+    if (ec_cells || ec_root || inside.empty() || *inside.begin() == ".." || inside.is_absolute()) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "cells_dir '" + cells_dir_key + "' is outside the scene directory " + to_utf8(scene_root));
+    }
     std::map<std::array<i32, 2>, fs::path> files;
     for (const auto& entry : fs::directory_iterator(cells_dir, ec)) {
         std::array<i32, 2> c{};
@@ -328,27 +348,50 @@ Result<HlodBakeReport> bake_hlod(const HlodBakeOptions& options) {
         outs.push_back(std::move(*out));
     }
 
-    // Everything baked: write.
-    fs::create_directories(cells_dir / "hlod", ec);
-    if (ec) return make_error(ErrorCode::IoError, "cannot create " + to_utf8(cells_dir / "hlod"), ec.message());
-    HlodBakeReport report{.manifest = to_utf8(cells_dir / "hlod.manifest.json")};
+    // Everything baked: write into `hlod.tmp`, then swap it in (old outputs restored on failure).
+    const fs::path tmp = cells_dir / "hlod.tmp", dst = cells_dir / "hlod", old = cells_dir / "hlod.old";
+    const fs::path manifest_path = cells_dir / "hlod.manifest.json";
+    HlodBakeReport report{.manifest = to_utf8(manifest_path)};
+    bool swapped = false; // dst holds this bake's files
+    auto fail = [&](std::string msg, std::string detail = {}) -> Result<HlodBakeReport> {
+        std::error_code ignore;
+        fs::remove_all(tmp, ignore);
+        if (swapped) fs::remove_all(dst, ignore);
+        if (fs::exists(old, ignore)) fs::rename(old, dst, ignore);
+        return make_error(ErrorCode::IoError, std::move(msg), std::move(detail));
+    };
+    fs::remove_all(tmp, ec);
+    fs::remove_all(old, ec);
+    if (!fs::create_directories(tmp, ec) || ec) return fail("cannot create " + to_utf8(tmp), ec.message());
     for (CellOut& o : outs) {
         const std::string stem = "hlod_" + std::to_string(o.report.cell[0]) + "_" + std::to_string(o.report.cell[1]);
-        std::ofstream glb(cells_dir / "hlod" / (stem + ".glb"), std::ios::binary | std::ios::trunc);
+        std::ofstream glb(tmp / (stem + ".glb"), std::ios::binary | std::ios::trunc);
         glb.write(reinterpret_cast<const char*>(o.glb.data()), static_cast<std::streamsize>(o.glb.size()));
-        if (!glb) return make_error(ErrorCode::IoError, "cannot write " + stem + ".glb");
-        if (auto w = asset::write_png_rgba8(to_utf8(cells_dir / "hlod" / (stem + ".png")), o.atlas); !w) {
-            return std::unexpected(w.error());
+        glb.close();
+        if (!glb) return fail("cannot write " + stem + ".glb");
+        if (auto w = asset::write_png_rgba8(to_utf8(tmp / (stem + ".png")), o.atlas); !w) {
+            return fail(w.error().message, w.error().detail);
         }
         report.cells.push_back(std::move(o.report));
     }
     std::string text;
-    if (glz::write<glz::opts{.prettify = true}>(manifest, text)) {
-        return make_error(ErrorCode::Unknown, "manifest serialization failed");
+    if (glz::write<glz::opts{.prettify = true}>(manifest, text)) return fail("manifest serialization failed");
+    {
+        std::ofstream mf(tmp / "hlod.manifest.json", std::ios::binary | std::ios::trunc);
+        mf << text << '\n';
+        mf.close();
+        if (!mf) return fail("cannot write " + report.manifest);
     }
-    std::ofstream mf(cells_dir / "hlod.manifest.json", std::ios::binary | std::ios::trunc);
-    mf << text << '\n';
-    if (!mf) return make_error(ErrorCode::IoError, "cannot write " + report.manifest);
+    if (fs::exists(dst, ec)) {
+        fs::rename(dst, old, ec);
+        if (ec) return fail("cannot move aside " + to_utf8(dst), ec.message());
+    }
+    fs::rename(tmp, dst, ec);
+    if (ec) return fail("cannot move " + to_utf8(tmp) + " into place", ec.message());
+    swapped = true;
+    fs::rename(dst / "hlod.manifest.json", manifest_path, ec);
+    if (ec) return fail("cannot write " + report.manifest, ec.message());
+    fs::remove_all(old, ec); // best effort: a leftover hlod.old is removed by the next bake
     return report;
 }
 

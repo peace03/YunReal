@@ -56,10 +56,19 @@ static_assert(sizeof(BakeVertex) == 32, "welded byte-wise: no padding");
 /// times `factor` (linear), inside a `pad`-texel clamped border; alpha 255 when `opaque`.
 void write_tile(asset::ImageRgba8& atlas, u32 ox, u32 oy, u32 tile, u32 pad, const asset::ImageRgba8& src,
                 std::array<f32, 4> factor, bool opaque);
+/// GLB lengths are u32 and the merged mesh uses u32 indices: false when either would overflow.
+[[nodiscard]] constexpr bool fits_glb(u64 vertex_count, u64 index_count, u64 json_bytes) {
+    constexpr u64 kMax = 0xFFFFFFFFull;
+    if (vertex_count >= kMax || index_count >= kMax || json_bytes >= kMax) return false;
+    const u64 bin = vertex_count * sizeof(BakeVertex) + index_count * 4; // no u64 overflow below 2^32 each
+    return 12 + 8 + (json_bytes + 3) + 8 + (bin + 3) <= kMax;
+}
+
 /// GLB 2.0 bytes: POSITION/NORMAL/TEXCOORD_0, u32 indices, one material sampling `image_uri`.
-[[nodiscard]] std::vector<u8> encode_glb(std::span<const BakeVertex> verts, std::span<const u32> indices,
-                                         const std::string& image_uri, f32 metallic, f32 roughness,
-                                         bool masked, bool double_sided);
+/// Fails when the result would not fit GLB's 32-bit lengths (fits_glb).
+[[nodiscard]] Result<std::vector<u8>> encode_glb(std::span<const BakeVertex> verts, std::span<const u32> indices,
+                                                 const std::string& image_uri, f32 metallic, f32 roughness,
+                                                 bool masked, bool double_sided);
 } // namespace hlod_detail
 
 } // namespace yr::cli

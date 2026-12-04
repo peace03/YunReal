@@ -1,6 +1,7 @@
 // ECR-G09 offline HLOD baker (`yunreal_cli hlod bake`): bake -> runtime load, merged geometry and
 // atlas content, determinism, and rejected inputs (empty cell, non-finite data, missing texture,
-// procedural mesh, oversized atlas) that must leave no output behind.
+// procedural mesh, oversized atlas, cells_dir outside the scene) that must leave no output behind;
+// mirrored / zero-scale transforms, GLB 32-bit limits, and rollback of a failed write.
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -203,6 +204,9 @@ TEST_CASE("ECR-G09 HLOD bake: invalid inputs fail and write nothing", "[runtime]
     SECTION("missing texture") {
         expect_fail(entity("T", "nopng.gltf", "{}"), "texture not loadable");
     }
+    SECTION("only zero-scale meshes") {
+        expect_fail(entity("Z", "red.gltf", R"({ "scale": [0, 0, 0] })"), "no visible mesh");
+    }
     SECTION("procedural mesh has no texture") {
         expect_fail(entity("P", "procedural://cube", "{}"), "procedural");
     }
@@ -249,4 +253,82 @@ TEST_CASE("ECR-G09 HLOD bake: runtime streams the baked proxies", "[runtime][hlo
     REQUIRE(model.meshes.size() == 1u);
     CHECK(model.meshes[0].indices.size() == r->cells[0].triangles * 3u);
     CHECK(rt.rhi_device()->validation_error_count() == 0u);
+}
+
+TEST_CASE("ECR-G09 HLOD bake: cells_dir outside the scene directory is rejected", "[runtime][hlod]") {
+    TempDir tmp;
+    write_world(tmp);
+    fs::create_directories(tmp.dir / "sub");
+    for (const std::string cells : {std::string("../cells"), (tmp.dir / "cells").generic_string()}) {
+        const auto scene = tmp.dir / "sub" / "world.yun.scene.json";
+        write(scene, R"({ "version": "1.0", "entities": [ { "id": "World", "components": { "Transform": {},
+            "WorldPartition": { "cells_dir": ")" + cells + R"(", "cell_size_m": 10 } } } ] })");
+        auto r = bake(scene);
+        REQUIRE_FALSE(r.has_value());
+        CHECK(yr::describe(r.error()).find("outside the scene directory") != std::string::npos);
+        CHECK_FALSE(fs::exists(tmp.dir / "cells" / "hlod"));
+        CHECK_FALSE(fs::exists(tmp.dir / "cells" / "hlod.manifest.json"));
+    }
+}
+
+TEST_CASE("ECR-G09 HLOD bake: mirrored transforms keep front faces, zero scale is skipped", "[runtime][hlod]") {
+    TempDir tmp;
+    const auto scene = write_world(tmp);
+    write(tmp.dir / "cells" / "cell_2_0.yun.cell.json",
+          R"({ "version": "1.0", "entities": [)" +
+              entity("M", "red.gltf", R"({ "position": [125, 0, 55], "scale": [-1, 1, 1] })") + "," +
+              entity("Z", "red.gltf", R"({ "position": [125, 0, 55], "scale": [0, 0, 0] })") + "] }");
+    auto r = bake(scene);
+    REQUIRE(r.has_value());
+    REQUIRE(r->cells.size() == 3u);
+    CHECK(r->cells[2].source_triangles == 128u); // the zero-scale copy adds nothing
+    for (const char* name : {"hlod_0_0.glb", "hlod_2_0.glb"}) {
+        auto glb = yr::asset::load_gltf_scene((tmp.dir / "cells" / "hlod" / name).string());
+        REQUIRE(glb.has_value());
+        const auto& m = glb->meshes[0];
+        for (size_t i = 0; i < m.indices.size(); i += 3) {
+            const auto& a = m.vertices[m.indices[i]].position;
+            const auto& b = m.vertices[m.indices[i + 1]].position;
+            const auto& c = m.vertices[m.indices[i + 2]].position;
+            // Geometric normal y of (b - a) x (c - a): every plane faces +Y.
+            const float ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
+            CHECK(ny > 0.0f);
+        }
+    }
+}
+
+TEST_CASE("ECR-G09 HLOD bake: GLB 32-bit limits", "[runtime][hlod]") {
+    using yr::cli::hlod_detail::fits_glb;
+    STATIC_REQUIRE(fits_glb(100'000'000, 3, 4096));        // 3.2 GB binary chunk
+    STATIC_REQUIRE_FALSE(fits_glb(135'000'000, 3, 4096));  // 4.32 GB > u32 length
+    STATIC_REQUIRE_FALSE(fits_glb(0xFFFFFFFFull, 3, 0));   // vertex index not representable
+    STATIC_REQUIRE_FALSE(fits_glb(3, 0xFFFFFFFFull, 0));   // index count not representable
+    STATIC_REQUIRE_FALSE(fits_glb(3, 3, 0xFFFFFFFFull));   // JSON chunk length
+}
+
+TEST_CASE("ECR-G09 HLOD bake: a failed write leaves the previous outputs untouched", "[runtime][hlod]") {
+    TempDir tmp;
+    const auto scene = write_world(tmp);
+    const auto manifest = tmp.dir / "cells" / "hlod.manifest.json";
+    auto block_manifest = [&] { // a non-empty directory where the manifest goes: the final rename fails
+        std::error_code ec;
+        fs::remove(manifest, ec);
+        fs::create_directories(manifest / "keep");
+    };
+    SECTION("first bake") {
+        block_manifest();
+        REQUIRE_FALSE(bake(scene).has_value());
+        CHECK_FALSE(fs::exists(tmp.dir / "cells" / "hlod"));
+    }
+    SECTION("re-bake") {
+        REQUIRE(bake(scene).has_value());
+        const auto glb = slurp(tmp.dir / "cells" / "hlod" / "hlod_0_0.glb");
+        write(tmp.dir / "cells" / "hlod" / "stale.txt", "previous bake");
+        block_manifest();
+        REQUIRE_FALSE(bake(scene).has_value());
+        CHECK(glb == slurp(tmp.dir / "cells" / "hlod" / "hlod_0_0.glb"));
+        CHECK(fs::exists(tmp.dir / "cells" / "hlod" / "stale.txt")); // the old directory came back whole
+    }
+    CHECK_FALSE(fs::exists(tmp.dir / "cells" / "hlod.tmp"));
+    CHECK_FALSE(fs::exists(tmp.dir / "cells" / "hlod.old"));
 }
