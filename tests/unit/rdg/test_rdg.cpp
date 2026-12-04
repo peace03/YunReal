@@ -192,6 +192,29 @@ TEST_CASE("RenderGraph topological sort handles out-of-order passes, RW/WAR/WAW,
         REQUIRE(device.live_textures.empty());
     }
 
+    SECTION("add_pass_before declares an hdr writer ahead of an already declared reader") {
+        yr::render::RenderGraph rdg;
+        REQUIRE(rdg.add_resource({.name = "hdr", .format = "RGBA16_FLOAT"}).has_value());
+        REQUIRE(rdg.add_resource({.name = "taa_out", .format = "RGBA16_FLOAT"}).has_value());
+        REQUIRE(rdg.add_pass({.name = "lit", .writes = {"hdr"}}).has_value());
+        REQUIRE(rdg.add_pass({.name = "taa", .reads = {"hdr"}, .writes = {"taa_out"}}).has_value());
+        REQUIRE(rdg.add_pass({.name = "tonemap", .reads = {"hdr", "taa_out"}, .writes = {"taa_out"}})
+                    .has_value());
+        // Appended, it would run after taa (taa reads the earlier writer "lit").
+        REQUIRE(rdg.add_pass_before("taa", {.name = "fx", .reads = {"hdr"}, .writes = {"hdr"}}).has_value());
+        // Unknown anchor appends; duplicate names are still rejected.
+        REQUIRE(rdg.add_pass_before("missing", {.name = "tail", .reads = {"taa_out"}, .writes = {"taa_out"}})
+                    .has_value());
+        REQUIRE_FALSE(rdg.add_pass_before("taa", {.name = "fx", .writes = {"hdr"}}).has_value());
+        REQUIRE(rdg.set_pass_callback("taa", {}).has_value()); // indices stay valid after the shift
+
+        REQUIRE(rdg.mark_output("taa_out").has_value());
+        REQUIRE(rdg.compile(device, 64, 64).has_value());
+        REQUIRE(rdg.last_stats().execution_order ==
+                std::vector<std::string>{"lit", "fx", "taa", "tonemap", "tail"});
+        rdg.release_gpu_resources(device);
+    }
+
     SECTION("Dependency cycle returns InvalidArgument naming cyclic passes") {
         yr::render::RenderGraph rdg;
         REQUIRE(rdg.add_resource({.name = "tex_a", .format = "RGBA8_UNORM"}).has_value());
