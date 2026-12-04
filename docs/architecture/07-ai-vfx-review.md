@@ -71,3 +71,22 @@ shaders/vfx/vfx_review.slang                 ── reset·simulate·background�
 - 오버드로는 fp32 반감 방식이라 픽셀당 최대 150겹에서 잘립니다.
 - 입력 상한: `advance()`는 한 번에 최대 `kVfxMaxAdvanceSteps`(4096)스텝이며 넘으면 `InvalidArgument`입니다(CLI 최대는 prewarm 30초 × 100fps = 3000). CLI는 정지 컷 48장과 클립 프레임을 메모리에 들고 GIF·시트를 만들기 때문에 `(48 + 프레임 수) × 폭 × 높이`가 2^28 픽셀(RGBA8 1 GiB)을 넘으면 GPU 작업 전에 거부합니다. GIF 인코더 자체에는 별도 총량 상한이 없습니다.
 - 스키마 검증기는 위 키워드 부분집합만 지원합니다. 스키마 파일을 런타임에 읽으므로, 지원하지 않는 키워드나 타입이 틀린 키워드(예: 문자열 `minimum`)가 있으면 검사를 건너뛰지 않고 오류로 거부합니다.
+
+## 6. 3단계 — AI 입구 (조절값·모티프·프로필·린터·카탈로그)
+
+AI용 요약은 [docs/ai/vfx-catalog.md](../ai/vfx-catalog.md)에 있습니다. 이 절은 구현 위치와 규칙만 적습니다.
+
+| 축 | 위치 | 동작 |
+|---|---|---|
+| 모티프 | `engine/render/vfx/src/vfx_authoring.cpp` `kMotifPresets` | `parse_vfx_recipe`가 스키마 검사 **전에** `motif`가 있는 레이어를 프리셋 위에 깊은 병합합니다(레이어 키가 이김). 모티프가 하나도 없으면 원문 그대로 읽습니다 |
+| 조절값 | `bake_vfx_knobs` | 스키마·의미 검사 뒤에 레시피 × 레이어 조절값을 저수준 값에 굽고 항등값으로 되돌립니다. 모든 연산은 항등값일 때 건너뛰므로 기존 레시피는 비트 단위로 같습니다. 구운 뒤 의미 검사를 한 번 더 합니다 |
+| 스타일 | `apply_vfx_style` | 파싱 끝에 적용합니다(`load_vfx_recipe(path, style)`로 덮어쓰기). `toon`은 레이어 `bands`(셰이더 단계화)와 색·발광 값을 바꿉니다 |
+| 카메라 | `apps/yunreal_cli/src/vfx_review_sheet.cpp` `kCameraProfiles` | 리뷰 카메라 줌·피치와 게이트 기준값. `fps`는 near 스틸의 강한 가림(채널 차 ≥ 64/255) 비율 게이트를 더합니다 |
+| 린터 | `lint_vfx_recipe` + `yunreal_cli vfx-lint` | 스키마·의미 오류 메시지는 모두 ` Fix: ...`로 끝납니다. 린터는 이를 `path / message / fix`로 나누고 정적 경고를 더합니다 |
+
+렌더러 변경은 레이어 GPU 구조의 빈 칸 두 개만 씁니다.
+
+- `misc.w` = `emission`(1 = burst): 모든 슬롯이 나이 0에서 함께 태어나고, 수명이 끝나면 `lifetime_sec` 주기가 될 때까지 그려지지 않다가 다시 함께 태어납니다. CPU 정렬도 기다리는 입자를 뺍니다
+- `shading.w` = `bands`: 스프라이트 감쇠 `ceil(m·n)/n`, 조명 wrap `round(w·n)/n`. 리뷰(`fs_draw`, `fs_draw_p2`)와 메인 런타임(`fs_draw_main`) 모두 적용합니다
+
+두 값 모두 기본 0이라 기존 셰이더 경로의 결과는 바뀌지 않습니다(P1·P2 리뷰 출력 sha256 동일).
