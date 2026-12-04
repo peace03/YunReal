@@ -360,3 +360,90 @@ TEST_CASE("Terrain macro tint keeps the layer detail and averages to the macro, 
     CHECK(on.red_ratio > 1.35f);                  // the checker detail survives the tint
     CHECK(rig.device->validation_error_count() == 0u);
 }
+
+TEST_CASE("Terrain anti-tiling breaks the tile repetition and keeps normal / ORM on the albedo's UVs",
+          "[pbr][terrain][material][antitile][vulkan]") {
+    TerrainRig rig;
+    if (!rig.init(false, 257, 1.0f, Vec3(0.0f), [](f32, f32) { return 0.0f; })) return;
+    Textures tx{rig.device.get()};
+    // 16 x 16 random texels v in [16, 255]: albedo r, height, ORM roughness and normal x all carry v,
+    // so any UV mismatch between the three arrays shows up per pixel.
+    std::array<u8, 256> v{};
+    u32 seed = 12345u;
+    for (u8& x : v) {
+        seed = seed * 1664525u + 1013904223u;
+        x = static_cast<u8>(16u + (seed >> 24u) % 240u);
+    }
+    const auto at = [&](u32 x, u32 y) { return v[(y % 16u) * 16u + (x % 16u)]; };
+    auto t = terrain_data(rig.heights, 257, 257, 1.0f, Vec3(0.0f));
+    t.layer_count = 1;
+    t.cliff_layer = 7;
+    t.layer_albedo_height = tx.make(16, 2, [&](u32, u32 x, u32 y) { return Rgba{at(x, y), 64, 64, at(x, y)}; });
+    t.layer_normal = tx.make(16, 2, [&](u32, u32 x, u32 y) { return Rgba{at(x, y), 128, 255, 255}; });
+    t.layer_orm = tx.make(16, 2, [&](u32, u32 x, u32 y) { return Rgba{255, at(x, y), 0, 255}; });
+    // Straight down from 10 m: an affine view where one tile spans exactly kPeriod pixels.
+    constexpr u32 kPeriod = 32;
+    const f32 px_per_m = static_cast<f32>(rig.height) / (2.0f * 10.0f * std::tan(glm::radians(30.0f)));
+    t.layer_tiling_m[0] = static_cast<f32>(kPeriod) / px_per_m;
+    const auto cam = camera_at(Vec3(128.0f, 10.0f, 128.0f), Vec3(128.0f, 0.0f, 128.0f), rig.width, rig.height);
+
+    struct Frame {
+        std::vector<u8> albedo, normal, rm;
+    };
+    const auto render = [&](bool on) {
+        t.anti_tiling = on;
+        rig.pbr.set_terrain(t);
+        Frame f;
+        f.albedo = render_albedo(rig, cam);
+        auto n = rig.device->readback_texture(rig.bundle.targets.normal);
+        auto rm = rig.device->readback_texture(rig.bundle.targets.roughness_metallic);
+        REQUIRE(n.has_value());
+        REQUIRE(rm.has_value());
+        f.normal = std::move(*n);
+        f.rm = std::move(*rm);
+        return f;
+    };
+    struct Stats {
+        f32 repeat_diff = 0.0f; // mean |r(x, y) - r(x + kPeriod, y)|
+        f32 mean_r = 0.0f;
+        f32 worst_orm = 0.0f;    // max |roughness - albedo r| (8-bit units)
+        f32 worst_normal = 0.0f; // max |normal x / y - (2 r - 1)| (tangent normal x from the same texel)
+    };
+    const auto stats = [&](const Frame& f) {
+        Stats s;
+        f32 n = 0.0f;
+        for (u32 y = 10u; y < rig.height - 10u; ++y) {
+            for (u32 x = 10u; x + kPeriod < rig.width - 10u; ++x) {
+                const Rgba a = read_rgba8(f.albedo, rig.width, x, y);
+                REQUIRE(a[3] == 255u);
+                s.repeat_diff += std::abs(static_cast<f32>(a[0]) - read_rgba8(f.albedo, rig.width, x + kPeriod, y)[0]);
+                s.mean_r += a[0];
+                s.worst_orm = std::max(s.worst_orm, std::abs(static_cast<f32>(read_rgba8(f.rm, rig.width, x, y)[1]) - a[0]));
+                const auto nn = read_rgba16f(f.normal, rig.width, x, y);
+                const f32 want = static_cast<f32>(a[0]) / 255.0f * 2.0f - 1.0f;
+                s.worst_normal = std::max(s.worst_normal, std::abs(nn[0] / nn[1] - want));
+                n += 1.0f;
+            }
+        }
+        s.repeat_diff /= n;
+        s.mean_r /= n;
+        INFO("repeat " << s.repeat_diff << " mean " << s.mean_r << " orm " << s.worst_orm << " normal " << s.worst_normal);
+        return s;
+    };
+    const Frame off_frame = render(false);
+    const Stats off = stats(off_frame);
+    const Stats on = stats(render(true));
+    INFO("off: repeat " << off.repeat_diff << " mean " << off.mean_r << " | on: repeat " << on.repeat_diff << " mean "
+                        << on.mean_r << " orm " << on.worst_orm << " normal " << on.worst_normal);
+    CHECK(off.repeat_diff < 2.0f);                        // off: every tile is the same
+    CHECK(on.repeat_diff > 20.0f);                        // on: neighboring tiles differ
+    CHECK(std::abs(on.mean_r - off.mean_r) < 0.1f * off.mean_r); // same texture statistics
+    CHECK(on.worst_orm <= 3.0f);                          // ORM follows the albedo's offsets
+    CHECK(on.worst_normal < 0.03f);                       // so does the normal
+    // Off again: bit for bit the first off frame (no state left behind).
+    const Frame again = render(false);
+    CHECK(again.albedo == off_frame.albedo);
+    CHECK(again.normal == off_frame.normal);
+    CHECK(again.rm == off_frame.rm);
+    CHECK(rig.device->validation_error_count() == 0u);
+}

@@ -188,6 +188,7 @@ struct EngineRuntime::Impl {
     /// Material textures by "<path>|srgb" / "<path>|linear"; uploaded once with a full mip chain.
     std::unordered_map<std::string, rhi::TextureHandle> texture_cache;
     TerrainGpuState terrain_gpu;
+    std::vector<u64> warned_extra_terrains; ///< ignored Terrain entities already warned about
     FoliageGpuState foliage_gpu;
     FoliageWindClock foliage_wind;
     std::unordered_map<u64, std::array<f32, 16>> prev_model_matrices;
