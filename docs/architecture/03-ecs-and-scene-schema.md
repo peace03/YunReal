@@ -49,3 +49,16 @@ Instead of rewriting a 5,000-line scene file and risking accidental entity delet
 - 젖은 해안선(G06): 지형 G-Buffer가 같은 `shore_phase`로 `sea_level_y + wet_band_m + wet_runup_m·runup(φ)` 아래를 적셔 알베도를 `wet_darken`만큼 어둡게 하고 러프니스를 `wet_roughness_drop`만큼 0.06 쪽으로 낮춥니다(G-Buffer에 스페큘러 채널이 없어 F0는 0.04 고정). 수면이 없으면 지형 출력은 비트 단위로 같습니다. `caustics_*` 필드는 후속 코스틱스(W5)용으로 미리 정의돼 있습니다.
 - FFT 백엔드: 초기 스펙트럼 h0(방향성 JONSWAP 형태, 피크 = `wave_length_m`, 캐스케이드 길이 4λ·4λ/7.3·4λ/7.3²)는 CPU에서 결정적으로 만들어 파라미터가 바뀔 때만 업로드하고, 매 프레임 Compute 3패스(h(k,t)·미분 스펙트럼 → 행/열 groupshared 역FFT → 부호 보정·resolve)가 `Dx,Dy,Dz,Dxz`/`dh/dx,dh/dz,Dxx,Dzz` 배열을 갱신합니다. 스펙트럼 크기는 Hs로 정규화하므로 `wind_speed_mps`는 현재 두 모드 모두 쓰지 않습니다.
 - 알려진 한계: 물은 속도 버퍼를 쓰지 않아 TAA가 바닥 속도로 재투영합니다. 카메라가 수면 아래일 때의 수중 표현은 범위 밖입니다. RT-GI `rt_composite`는 물 픽셀을 아직 제외하지 않습니다.
+
+## 6. World Partition HLOD 오프라인 베이크 (`yunreal_cli hlod bake`, ECR-G09)
+
+```powershell
+yunreal_cli hlod bake --scene <scene.yun.scene.json> [--tile-size 256] [--max-atlas 4096] [--ratio 0.25]
+```
+
+- 씬에서 첫 `WorldPartition` 엔티티의 `cells_dir`·`Transform.position`(원점)을 읽고, `cells_dir`의 모든 `cell_<x>_<z>.yun.cell.json`을 좌표 순서로 굽습니다.
+- 셀마다 보이는 `MeshRenderer`의 glTF 인스턴스를 월드 공간(부모 계층 포함)에서 원점을 뺀 좌표로 펼칩니다. 런타임이 프록시를 원점에 놓기 때문입니다. 서로 다른 (베이스 컬러 텍스처, `baseColorFactor`) 조합마다 아틀라스 타일 하나를 만들고(팩터는 선형 공간에서 곱함, 가장자리 패딩 `tile/32`), meshoptimizer로 용접·단순화(`--ratio`, 오차 2%)합니다.
+- 산출물: `<cells_dir>/hlod/hlod_<x>_<z>.glb`(POSITION/NORMAL/TEXCOORD_0, 머티리얼 1개, MASK 원본이 하나라도 있으면 MASK 0.5), 같은 이름의 `.png` 아틀라스, 런타임이 그대로 읽는 `<cells_dir>/hlod.manifest.json`(`hlod_mesh`는 씬 기준 상대 경로). 런타임 코드·셰이더는 바뀌지 않습니다.
+- 오류(아무것도 쓰지 않음): 셀 파일 없음, 보이는 메시가 없는 셀, 비유한 좌표·법선·UV, 베이스 컬러 텍스처가 없거나 읽을 수 없는 머티리얼, `procedural://` 메시, `--max-atlas`를 넘는 아틀라스, 잘못된 옵션.
+- 같은 입력이면 바이트 단위로 같은 출력이 나옵니다(테스트: `tests/unit/runtime/test_runtime_hlod_bake.cpp`).
+- 한계: 아틀라스 타일은 반복되지 않으므로 UV를 삼각형 단위로 한 반복 구간으로 옮긴 뒤 [0,1]로 자릅니다(한 반복을 넘는 삼각형은 늘어남). 노멀·ORM·이미시브 텍스처와 `MeshRenderer.material` 오버라이드는 굽지 않고, 금속성·거칠기는 삼각형 수 가중 평균 상수입니다.
