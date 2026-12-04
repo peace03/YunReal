@@ -357,3 +357,41 @@ TEST_CASE("Runtime VFX: with an effect on, glass takes the late path whatever it
     INFO("far pane against the sky: max " << d.max << ", left sum " << d.left);
     CHECK(d.max > 16);
 }
+
+// AI VFX P3: the main runtime runs the same vfx_review.slang kernels, so `emission: "burst"` must
+// spawn every slot at once (early frames: far more drawn than continuous emission) and hide dead
+// particles until the next burst (late frames: far fewer drawn than continuous emission).
+TEST_CASE("Runtime VFX: burst emission spawns together and waits for the next burst", "[runtime][vfx][p3][gpu]") {
+    TempDirGuard tmp;
+    const auto base_scene = write_scene(tmp.dir, "base", "");
+    const auto base6 = render_ldr(base_scene, 6);
+    if (base6.empty()) {
+        SKIP("Headless Vulkan runtime unavailable");
+    }
+    const auto base57 = render_ldr(base_scene, 57); // same frame count: TAA history matches
+    const auto render = [&](std::string_view emission, int frames) {
+        const std::string recipe = std::string(R"({ "version": "0", "name": "burst_test", "seed": 3,
+          "bounds": { "min": [-0.6, -0.6, -0.6], "max": [0.6, 0.6, 0.6] },
+          "layers": [ { "name": "glow", "renderer": "sprite", "count": 200, "lifetime_sec": 1.0, "lifetime_jitter": 1.0,
+            "emission": ")") + std::string(emission) + R"(", "blend": "additive",
+            "emitter": { "shape": "sphere", "radius": 0.4, "speed": [0, 0] },
+            "size": [0.12, 0.12], "color_start": [8, 4, 1, 1], "color_end": [8, 4, 1, 1] } ] })";
+        const std::string name = std::string(emission) + std::to_string(frames);
+        const auto scene = write_scene(tmp.dir, name, vfx("Fx", kOpenPos, true));
+        write_file(tmp.dir / "ball.yun.vfx.json", recipe); // write_scene wrote the default ball
+        Session s(scene);
+        s.frames(frames);
+        CHECK(s.rt.rhi_device()->validation_error_count() == 0u);
+        return diff(s.read(), frames == 6 ? base6 : base57).left;
+    };
+    // 6 frames = 0.1 s: burst ~ all 200 alive, continuous ~ 10% born.
+    const long long burst_early = render("burst", 6);
+    const long long cont_early = render("continuous", 6);
+    // 57 frames = 0.95 s: burst lives are U(0, 1] s -> ~5% still alive; continuous keeps emitting.
+    const long long burst_late = render("burst", 57);
+    const long long cont_late = render("continuous", 57);
+    INFO("early burst " << burst_early << " continuous " << cont_early << ", late burst " << burst_late << " continuous " << cont_late);
+    CHECK(burst_early > 3 * cont_early);
+    CHECK(cont_late > 3 * burst_late);
+    CHECK(burst_late > 0); // the long-lived few are still drawn
+}
