@@ -245,6 +245,7 @@ Result<void> RhiDeviceVk::initialize() {
     VkPhysicalDeviceFeatures vk10_features{};
     vk10_features.fillModeNonSolid = VK_TRUE;
     vk10_features.samplerAnisotropy = VK_TRUE; // material sampler uses 8x anisotropic filtering
+    vk10_features.textureCompressionBC = VK_TRUE; // Terrain.compress_layers (every desktop GPU has it)
 
     selector.set_required_features(vk10_features);
     selector.set_required_features_13(vk13_features);
@@ -800,9 +801,15 @@ Result<void> RhiDeviceVk::upload_texture_slice(TextureHandle handle,
     if (array_slice >= std::max(1u, t->desc.array_size)) {
         return make_error(ErrorCode::InvalidArgument, "Texture upload array slice out of range.");
     }
-    const u32 mip_width = std::max(1u, t->desc.width >> mip_level);
-    const u32 mip_height = std::max(1u, t->desc.height >> mip_level);
-    const u32 bpp = format_bytes_per_pixel(t->desc.format);
+    u32 mip_width = std::max(1u, t->desc.width >> mip_level);
+    u32 mip_height = std::max(1u, t->desc.height >> mip_level);
+    u32 bpp = format_bytes_per_pixel(t->desc.format);
+    if (const u32 block = format_block_bytes(t->desc.format); block != 0u) {
+        // Block-compressed: one "pixel" per 4x4 block, rows of blocks.
+        mip_width = (mip_width + 3u) / 4u;
+        mip_height = (mip_height + 3u) / 4u;
+        bpp = block;
+    }
     if (static_cast<size_t>(mip_width) > std::numeric_limits<size_t>::max() / bpp) {
         return make_error(ErrorCode::InvalidArgument, "Texture row pitch overflows size_t.");
     }

@@ -809,7 +809,7 @@ TEST_CASE("Mip chain keeps alpha-test coverage of cutout masks", "[asset][image]
     CHECK(soft_chain[1].pixels[3] == 100);
 }
 
-TEST_CASE("Images resample bilinearly", "[asset][image]") {
+TEST_CASE("Images resample bilinearly and block-compress to BC1 / BC3", "[asset][image][bc]") {
     // 2x1 black | white -> 4x1: clamped ends, interpolated middle (texel centers aligned).
     yr::asset::ImageRgba8 src{.width = 2, .height = 1, .pixels = {0, 0, 0, 0, 255, 255, 255, 255}};
     const auto up = yr::asset::resize_rgba8(src, 4, 1);
@@ -820,4 +820,15 @@ TEST_CASE("Images resample bilinearly", "[asset][image]") {
     CHECK(up.pixels[12] == 255);
     const auto same = yr::asset::resize_rgba8(src, 2, 1);
     CHECK(same.pixels == src.pixels);
+
+    // 6x5 -> 2x2 blocks; a solid color survives BC1 / BC3 (565 endpoints) closely.
+    yr::asset::ImageRgba8 solid{.width = 6, .height = 5, .pixels = {}};
+    for (int i = 0; i < 30; ++i) solid.pixels.insert(solid.pixels.end(), {255, 0, 0, 77});
+    const auto bc1 = yr::asset::encode_bc(solid, false);
+    const auto bc3 = yr::asset::encode_bc(solid, true);
+    CHECK(bc1.size() == 4u * 8u);
+    CHECK(bc3.size() == 4u * 16u);
+    CHECK(bc1[0] == 0x00); // color0 = 565 pure red (0xF800, little endian)
+    CHECK(bc1[1] == 0xF8);
+    CHECK(bc3[0] == 77);   // BC3 alpha endpoint 0
 }

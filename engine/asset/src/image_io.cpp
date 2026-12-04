@@ -1,6 +1,7 @@
 #include "yunreal/asset/image_io.hpp"
 #include <cmath>
 #include <array>
+#include <cstring>
 #include <tuple>
 #include <algorithm>
 
@@ -17,6 +18,9 @@
 
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include <stb_image_write.h>
+
+#define STB_DXT_IMPLEMENTATION
+#include <stb_dxt.h>
 
 namespace yr::asset {
 
@@ -398,6 +402,29 @@ ImageRgba8 resize_rgba8(const ImageRgba8& src, u32 width, u32 height) {
         }
     }
     return dst;
+}
+
+std::vector<u8> encode_bc(const ImageRgba8& image, bool alpha) {
+    const u32 bw = (image.width + 3u) / 4u;
+    const u32 bh = (image.height + 3u) / 4u;
+    const std::size_t block_bytes = alpha ? 16u : 8u;
+    std::vector<u8> out(static_cast<std::size_t>(bw) * bh * block_bytes);
+    if (image.pixels.size() < static_cast<std::size_t>(image.width) * image.height * 4u) return {};
+    std::array<u8, 64> block{};
+    for (u32 by = 0; by < bh; ++by) {
+        for (u32 bx = 0; bx < bw; ++bx) {
+            for (u32 j = 0; j < 4; ++j) {
+                const u32 y = std::min(by * 4u + j, image.height - 1u);
+                for (u32 i = 0; i < 4; ++i) {
+                    const u32 x = std::min(bx * 4u + i, image.width - 1u);
+                    std::memcpy(&block[(j * 4u + i) * 4u], &image.pixels[(static_cast<std::size_t>(y) * image.width + x) * 4u], 4u);
+                }
+            }
+            stb_compress_dxt_block(&out[(static_cast<std::size_t>(by) * bw + bx) * block_bytes], block.data(),
+                                   alpha ? 1 : 0, STB_DXT_NORMAL);
+        }
+    }
+    return out;
 }
 
 } // namespace yr::asset

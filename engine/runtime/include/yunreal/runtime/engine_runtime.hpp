@@ -132,6 +132,7 @@ struct RuntimeFrameStats {
     u32 rt_instances = 0;
     u32 alive_particles = 0;
     u32 model_uploads = 0; ///< MeshRenderer models uploaded by this frame (0 after a finished preload)
+    u64 terrain_texture_bytes = 0; ///< GPU bytes of the rendered Terrain's textures (mips, SVT page cache)
     ai_bridge::FoliageFrameReport foliage{}; ///< ECR-G03 counters of the last completed GPU frame
 };
 

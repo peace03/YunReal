@@ -8,6 +8,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <execution>
 
 namespace yr::runtime {
 
@@ -81,7 +83,7 @@ constexpr std::array<u8, 4> kDefaultOrm{255, 230, 0, 255};     // no occlusion, 
     std::string s = std::to_string(entity) + '|' + detail::path_to_utf8(scene_dir) + '|' + t.heightmap + '|' +
                     std::to_string(t.heightmap_width) + 'x' + std::to_string(t.heightmap_height) + '|' +
                     std::to_string(t.height_scale) + '|' + std::to_string(t.height_offset) + '|' + t.macro_albedo +
-                    '|' + t.virtual_texture_pack + '|' + t.macro_normal;
+                    '|' + t.virtual_texture_pack + '|' + t.macro_normal + (t.compress_layers ? "|bc" : "");
     for (const auto& m : t.splatmaps) s += '|' + m;
     for (const auto& l : t.layers) s += '|' + l.albedo + ',' + l.normal + ',' + l.orm + ',' + l.height;
     return s;
@@ -97,8 +99,13 @@ constexpr std::array<u8, 4> kDefaultOrm{255, 230, 0, 255};     // no occlusion, 
 
 class TerrainBuilder {
 public:
-    TerrainBuilder(rhi::IRhiDevice& device, const std::filesystem::path& scene_dir, std::vector<rhi::TextureHandle>& owned)
-        : device_(device), scene_dir_(scene_dir), owned_(owned) {}
+    TerrainBuilder(rhi::IRhiDevice& device, const std::filesystem::path& scene_dir, std::vector<rhi::TextureHandle>& owned,
+                   bool compress_layers = false)
+        : device_(device), scene_dir_(scene_dir), owned_(owned), compress_layers_(compress_layers) {}
+
+    /// GPU bytes of every texture created so far (mips included) and of the layer arrays alone.
+    [[nodiscard]] u64 bytes() const noexcept { return bytes_; }
+    [[nodiscard]] u64 layer_bytes() const noexcept { return layer_bytes_; }
 
     Result<rhi::TextureHandle> heights(const std::vector<f32>& values, u32 w, u32 d) {
         auto tex = device_.create_texture({.width = w, .height = d, .format = rhi::Format::R32_FLOAT,
@@ -106,6 +113,7 @@ public:
         if (!tex) return std::unexpected(tex.error());
         owned_.push_back(*tex);
         auto bytes = std::span<const u8>(reinterpret_cast<const u8*>(values.data()), values.size() * sizeof(f32));
+        bytes_ += bytes.size();
         if (auto r = device_.upload_texture(*tex, bytes); !r) return std::unexpected(r.error());
         return *tex;
     }
@@ -128,25 +136,40 @@ public:
         while (slices.size() < 2u) slices.push_back(slices.back());
         std::vector<std::vector<asset::ImageRgba8>> mips;
         for (const auto& s : slices) mips.push_back(asset::generate_mip_chain(s, srgb));
-        return upload_array(mips, srgb, name);
+        const u64 before = bytes_;
+        auto tex = upload_array(mips, srgb, name, compress_layers_);
+        layer_bytes_ += bytes_ - before;
+        return tex;
     }
 
 private:
+    /// `compress`: the sRGB array (albedo + height in alpha) as BC3, the linear ones (normal, ORM) as BC1.
+    // ponytail: BC1 normals band slightly; BC5 + z reconstruction in the shader if that shows.
     Result<rhi::TextureHandle> upload_array(const std::vector<std::vector<asset::ImageRgba8>>& slices, bool srgb,
-                                            const char* name) {
+                                            const char* name, bool compress = false) {
         const auto& base = slices.front().front();
+        const rhi::Format format = compress ? (srgb ? rhi::Format::BC3_SRGB : rhi::Format::BC1_UNORM)
+                                            : (srgb ? rhi::Format::RGBA8_SRGB : rhi::Format::RGBA8_UNORM);
         auto tex = device_.create_texture({.width = base.width, .height = base.height,
                                            .mip_levels = static_cast<u32>(slices.front().size()),
-                                           .format = srgb ? rhi::Format::RGBA8_SRGB : rhi::Format::RGBA8_UNORM,
+                                           .format = format,
                                            .debug_name = name,
                                            .array_size = slices.size() > 1u ? static_cast<u32>(slices.size()) : 1u});
         if (!tex) return std::unexpected(tex.error());
         owned_.push_back(*tex);
+        std::vector<std::vector<std::vector<u8>>> blocks(compress ? slices.size() : 0u);
+        std::for_each(std::execution::par, blocks.begin(), blocks.end(), [&](std::vector<std::vector<u8>>& out) {
+            const auto& chain = slices[static_cast<usize>(&out - blocks.data())];
+            for (const auto& level : chain) out.push_back(asset::encode_bc(level, srgb));
+        });
         for (u32 s = 0; s < slices.size(); ++s) {
             for (u32 level = 0; level < slices[s].size(); ++level) {
-                if (auto r = device_.upload_texture_slice(*tex, slices[s][level].pixels, level, s); !r) {
+                const std::span<const u8> payload = compress ? std::span<const u8>(blocks[s][level])
+                                                             : std::span<const u8>(slices[s][level].pixels);
+                if (auto r = device_.upload_texture_slice(*tex, payload, level, s); !r) {
                     return std::unexpected(r.error());
                 }
+                bytes_ += payload.size();
             }
         }
         return *tex;
@@ -155,6 +178,9 @@ private:
     rhi::IRhiDevice& device_;
     const std::filesystem::path& scene_dir_;
     std::vector<rhi::TextureHandle>& owned_;
+    bool compress_layers_ = false;
+    u64 bytes_ = 0;
+    u64 layer_bytes_ = 0;
 };
 
 [[nodiscard]] asset::ImageRgba8 solid(u32 res, std::array<u8, 4> c) {
@@ -304,13 +330,25 @@ void EngineRuntime::Impl::update_terrain_render() {
     if (signature != terrain_gpu.signature) {
         destroy_terrain_gpu();
         terrain_gpu.signature = signature;
-        TerrainBuilder builder(*device, active_scene_dir, terrain_gpu.owned);
+        TerrainBuilder builder(*device, active_scene_dir, terrain_gpu.owned, terrain->compress_layers);
         auto built = build_terrain(builder, active_scene_dir, *terrain);
         if (built) {
             terrain_gpu.data = *built;
+            terrain_gpu.texture_bytes = builder.bytes();
             if (!terrain->virtual_texture_pack.empty()) {
                 terrain_gpu.vt = open_terrain_vt(*device, active_scene_dir, terrain->virtual_texture_pack);
             }
+            // ponytail: SVT counts its page cache only (the indirection mips are a few hundred KB at most).
+            const u64 vt_bytes = terrain_gpu.vt ? u64{terrain_gpu.vt->capacity()} * render::terrain_vt::kPagePayload *
+                                                      render::terrain_vt::kPagePayload * 4u
+                                                : 0u;
+            terrain_gpu.texture_bytes += vt_bytes;
+            char line[192];
+            std::snprintf(line, sizeof(line), "Terrain GPU textures: %.1f MiB (layer arrays %.1f MiB %s, SVT cache %.1f MiB)",
+                          static_cast<f64>(terrain_gpu.texture_bytes) / 1048576.0,
+                          static_cast<f64>(builder.layer_bytes()) / 1048576.0,
+                          terrain->compress_layers ? "BC3/BC1" : "RGBA8", static_cast<f64>(vt_bytes) / 1048576.0);
+            log_info(line);
         } else {
             log_warn("Terrain not rendered (" + describe(built.error()) + ")"); // once per signature
             // Free textures created before the failing step; keep the signature so it is not retried.

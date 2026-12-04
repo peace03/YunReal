@@ -677,6 +677,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         .rt_instances = rt_instances,
         .alive_particles = alive_particles,
         .model_uploads = static_cast<u32>(model_upload_count - uploads_before),
+        .terrain_texture_bytes = terrain_gpu.data ? terrain_gpu.texture_bytes : 0u,
         .foliage = foliage_frame_report(),
     };
 #ifdef YR_RUNTIME_HAS_SCRIPT

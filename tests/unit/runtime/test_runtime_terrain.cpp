@@ -342,6 +342,64 @@ TEST_CASE("Runtime: Terrain layers of different resolutions are resampled to the
     CHECK(log.count("Terrain not rendered") == 0);
 }
 
+TEST_CASE("Runtime: compress_layers block-compresses the layer arrays and reports the VRAM",
+          "[runtime][terrain][gpu]") {
+    TempDirGuard tmp;
+    constexpr yr::u32 kN = 129;
+    (void)write_r16(tmp.dir / "height.r16", kN);
+    write_layers(tmp.dir, 64);
+    const auto scene = tmp.dir / "terrain.yun.scene.json";
+    write_text_file(scene, terrain_scene(kN, 1.0f,
+                                         R"("Transform": { "position": [0, 40, 60], "rotation_euler_deg": [-30, 0, 0] },)",
+                                         true));
+    LogCapture log;
+    yr::runtime::EngineRuntime rt;
+    if (auto init = rt.initialize({.headless = true,
+                                   .enable_validation = true,
+                                   .enable_rhi = true,
+                                   .enable_physics = false,
+                                   .enable_audio = false,
+                                   .enable_animation = false,
+                                   .enable_scripts = false,
+                                   .enable_particles = false,
+                                   .enable_hot_reload = false,
+                                   .width = 96,
+                                   .height = 64});
+        !init) {
+        SKIP("Headless Vulkan runtime unavailable: " << yr::describe(init.error()));
+    }
+    REQUIRE(rt.load_scene_file(scene).has_value());
+    const auto frame = [&] {
+        const auto report = rt.profile_frame(1);
+        REQUIRE(report.has_value());
+        CHECK(has_pass(report->passes, "terrain_gbuffer"));
+        CHECK(report->validation_errors == 0u);
+        rt.rhi_device()->wait_idle();
+        auto albedo = rt.rhi_device()->readback_texture(rt.aov_texture("albedo"));
+        REQUIRE(albedo.has_value());
+        return std::pair{rt.last_frame_stats().terrain_texture_bytes, std::move(*albedo)};
+    };
+    const auto [raw_bytes, raw] = frame();
+    auto& terrain = rt.world().raw().lookup("Ground").get_mut<yr::ecs::Terrain>();
+    terrain.compress_layers = true;
+    const auto [bc_bytes, bc] = frame();
+    // Fixed part: 129^2 R32F heights + 128^2 splat RGBA8 with mips. Layers: 4 slices of 64^2 with mips,
+    // 12 bytes per texel RGBA8 vs 2 bytes BC3 + BC1 + BC1 (the 1x1 / 2x2 mips round up to a block).
+    constexpr yr::u64 kFixed = 129u * 129u * 4u + 21845u * 4u;
+    constexpr yr::u64 kLayerTexels = 4u * (4096u + 1024u + 256u + 64u + 16u + 4u + 1u);
+    CHECK(raw_bytes == kFixed + kLayerTexels * 12u);
+    CHECK(bc_bytes == kFixed + 4u * 2u * (256u + 64u + 16u + 4u + 1u + 1u + 1u) * 16u);
+    CHECK(log.count("layer arrays") == 2);
+    CHECK(log.count("BC3/BC1") == 1);
+    // Same picture up to the BC quantization.
+    REQUIRE(raw.size() == bc.size());
+    double diff = 0.0;
+    for (std::size_t i = 0; i < raw.size(); ++i) diff += std::abs(int(raw[i]) - int(bc[i]));
+    INFO("mean abs diff " << diff / static_cast<double>(raw.size()));
+    CHECK(diff / static_cast<double>(raw.size()) < 6.0);
+    CHECK(raw != bc);
+}
+
 TEST_CASE("Runtime: Terrain G-Buffer pass fits the 1080p budget on a discrete GPU",
           "[runtime][terrain][gpu][perf]") {
     TempDirGuard tmp;

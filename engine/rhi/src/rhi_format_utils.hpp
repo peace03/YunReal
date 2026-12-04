@@ -79,10 +79,19 @@ namespace yr::rhi {
         return nvrhi::Format::R11G11B10_FLOAT;
     case Format::R32_UINT:
         return nvrhi::Format::R32_UINT;
+    case Format::BC1_UNORM:
+        return nvrhi::Format::BC1_UNORM;
+    case Format::BC3_SRGB:
+        return nvrhi::Format::BC3_UNORM_SRGB;
     case Format::Unknown:
     default:
         return nvrhi::Format::UNKNOWN;
     }
+}
+
+/// Bytes per 4x4 block of a block-compressed format, 0 for the others.
+[[nodiscard]] constexpr u32 format_block_bytes(Format format) noexcept {
+    return format == Format::BC1_UNORM ? 8u : (format == Format::BC3_SRGB ? 16u : 0u);
 }
 
 [[nodiscard]] constexpr u32 format_bytes_per_pixel(Format format) noexcept {

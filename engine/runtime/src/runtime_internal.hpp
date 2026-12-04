@@ -89,6 +89,7 @@ struct TerrainGpuState {
     std::optional<render::PbrTerrainData> data; ///< nullopt = build failed (warned once)
     std::vector<rhi::TextureHandle> owned;
     std::unique_ptr<vt::VtStreamer> vt; ///< SVT macro albedo (Terrain.virtual_texture_pack)
+    u64 texture_bytes = 0; ///< GPU texture bytes of the last successful build (RuntimeFrameStats)
     bool warned_transform = false;
     bool warned_holes = false;
 };

@@ -275,6 +275,9 @@ struct Terrain {
     /// Layer anti-tiling: noise-picked per-area UV offsets break the tile repetition (a second
     /// fetch only in transition bands). false = unchanged output.
     bool anti_tiling = false;
+    /// Layer arrays block-compressed at load (albedo + height BC3, normal / ORM BC1): ~1/6 of the
+    /// RGBA8 VRAM, small color / normal quantization. false = uncompressed, unchanged output.
+    bool compress_layers = false;
     std::vector<TerrainHole> holes;    // at most 8
     f32 clipmap_cell_m = 0.5f;
     u32 clipmap_levels = 7;

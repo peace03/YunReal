@@ -31,6 +31,8 @@ enum class Format {
     R32_FLOAT,
     R11G11B10_FLOAT,
     R32_UINT, ///< storage-image atomics (InterlockedMin); not filterable
+    BC1_UNORM, ///< 4x4 blocks of 8 bytes (rgb); upload payloads are block rows, no readback
+    BC3_SRGB,  ///< 4x4 blocks of 16 bytes (sRGB rgb + linear alpha)
 };
 
 enum class ShaderStage : u32 {

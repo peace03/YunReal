@@ -34,7 +34,9 @@ struct HdrImage {
 /// Bilinear resample to `width` x `height` (texel centers aligned, edges clamped), channels
 /// interpolated as stored. Meant for upscaling / mild size changes: no prefilter when shrinking.
 [[nodiscard]] ImageRgba8 resize_rgba8(const ImageRgba8& src, u32 width, u32 height);
-
+/// Block-compressed copy of `image`: BC1 (8 bytes per 4x4 block, rgb) or, with `alpha`, BC3 (16
+/// bytes, rgba). Blocks row-major; edge blocks repeat the clamped edge texels.
+[[nodiscard]] std::vector<u8> encode_bc(const ImageRgba8& image, bool alpha);
 
 [[nodiscard]] Result<void> write_png_rgba8(const std::string& path, const ImageRgba8& image);
 [[nodiscard]] Result<void> write_hdr_rgba32f(const std::string& path,
