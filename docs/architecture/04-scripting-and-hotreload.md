@@ -51,9 +51,11 @@ export function onDestroy(self: Entity): void {}
 
 ### 2.5 렌더 카운터 (`ctx.getFoliageStats()`, ECR-G03)
 
-- `ctx.getFoliageStats()`는 마지막으로 끝난 GPU 프레임(1~2프레임 전)의 식생 카운터를 돌려줍니다. 헤드리스에서도 동작합니다.
+- `ctx.getFoliageStats()`는 식생 카운터를 돌려줍니다. 헤드리스에서도 동작합니다.
+- 인스턴스 카운터(`totalInstances`~`shadowCasters`)는 마지막으로 완료된 GPU 리드백 값이라 수 프레임 늦습니다(GPU 완료 시점에 따라 다름). `drawCalls`·`shadowDrawCalls`는 마지막으로 기록한 프레임의 CPU 집계입니다. 그래서 한 번의 호출 안에서도 두 값의 기준 프레임이 다를 수 있습니다.
+- 값은 렌더 프레임이 끝날 때마다 갱신됩니다. 씬을 로드한 직후 첫 `onUpdate`에서는 이전 씬의 값이 보입니다.
 - 필드: `valid`, `totalInstances`, `visibleInstances`, `culledInstances`(= total - visible), `lod0Instances`·`lod1Instances`·`impostorInstances`(페이드 구간은 두 번 셈), `phase1Rejected`, `phase2Recovered`, `shadowCasters`, `drawCalls`(G-Buffer 간접 드로, 두 페이즈 합), `shadowDrawCalls`(모든 캐스케이드 합).
-- 식생이 그려지지 않거나 아직 읽어 온 카운터가 없으면 `valid`가 `false`이고 나머지는 0입니다.
+- 식생이 그려지지 않거나(데이터 없음, 인스턴스 0, 숨김) 현재 인스턴스 데이터의 카운터를 아직 읽어 오지 못했으면 `valid`가 `false`이고 나머지는 0입니다. 씬 전환이나 재빌드로 인스턴스 데이터가 바뀌면 카운터가 초기화됩니다.
 - 같은 값이 헤드리스 `frame_report.json`의 `foliage` 객체(`snake_case` 필드, `lod0_instances`·`draw_calls` 등)에도 기록됩니다.
 
 ## 3. State-Preserving Hot-Reload (< 30 ms)

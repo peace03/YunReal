@@ -271,8 +271,11 @@ export interface ScriptContext<TProps = Record<string, unknown>> {
     /** Declarative HUD drawn by the player over the frame (and into captures unless hideUI).
      *  Not connected headless: calls are accepted and ignored. */
     readonly ui: ScriptUi;
-    /** ECR-G03 GPU foliage counters of the last completed frame (1-2 frames behind; headless
-     *  included). valid is false without rendered foliage or before the first readback. */
+    /** ECR-G03 foliage counters (headless included). Instance counters come from the last GPU
+     *  readback (a few frames behind, depending on GPU completion); drawCalls / shadowDrawCalls
+     *  from the last recorded frame. Updated after each rendered frame, so the first onUpdate after
+     *  a scene load still sees the previous values. valid is false without drawable foliage or
+     *  before the first readback of the current instance data. */
     getFoliageStats(): FoliageStats;
 }
 
