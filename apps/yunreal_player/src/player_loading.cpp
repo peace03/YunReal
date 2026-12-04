@@ -12,6 +12,7 @@ namespace yr::player {
 namespace {
 
 constexpr f32 kBarWidth = 900.0f; // virtual pixels
+constexpr i32 kKeyEscape = 27;    // SDLK_ESCAPE
 
 } // namespace
 
@@ -29,6 +30,11 @@ std::string loading_tree_json(const runtime::PreloadProgress& progress) {
         progress.done, progress.total, kBarWidth, std::max(kBarWidth * frac, 0.001f));
 }
 
+bool loading_event_quits(const platform::Event& ev) noexcept {
+    return ev.type == platform::EventType::Quit ||
+           (ev.type == platform::EventType::KeyDown && ev.key_code == kKeyEscape);
+}
+
 bool run_loading_screen(platform::IWindow& window,
                         runtime::EngineRuntime& runtime,
                         PlayerHostServices& host,
@@ -41,7 +47,7 @@ bool run_loading_screen(platform::IWindow& window,
         window.poll_events(events);
         for (const auto& ev : events) {
             host.input.handle_event(ev); // keep held-key state consistent for the game afterwards
-            open = open && ev.type != platform::EventType::Quit;
+            open = open && !loading_event_quits(ev);
         }
         if (!open || window.should_close()) {
             open = false;

@@ -266,3 +266,20 @@ TEST_CASE("Loading overlay: a valid ctx.ui tree with done / total and a proporti
     REQUIRE(empty.has_value());
     CHECK(empty->children[2].children[0].size[0] == 900.0f);
 }
+
+TEST_CASE("Loading screen: Escape and window close end it, other keys do not",
+          "[player][loading][ecr-u08]") {
+    platform::Event esc;
+    esc.type = platform::EventType::KeyDown;
+    esc.key_code = 27;
+    CHECK(loading_event_quits(esc));
+    platform::Event quit;
+    quit.type = platform::EventType::Quit;
+    CHECK(loading_event_quits(quit));
+    platform::Event w;
+    w.type = platform::EventType::KeyDown;
+    w.key_code = 'w';
+    CHECK_FALSE(loading_event_quits(w));
+    esc.type = platform::EventType::KeyUp;
+    CHECK_FALSE(loading_event_quits(esc));
+}

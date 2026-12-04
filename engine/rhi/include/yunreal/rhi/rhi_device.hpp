@@ -11,6 +11,12 @@
 
 namespace yr::rhi {
 
+/// False for a minimized window (0 in any axis): Vulkan forbids a 0x0 swapchain, so the RHI skips
+/// (re)creation and frames until the size is back.
+[[nodiscard]] constexpr bool swapchain_extent_drawable(UVec2 fb) noexcept {
+    return fb.x > 0u && fb.y > 0u;
+}
+
 struct RhiDeviceDesc {
     BackendKind backend = BackendKind::Vulkan;
     bool headless = false;
@@ -82,7 +88,9 @@ public:
         return submit(cmd_list);
     }
 
-    /// Windowed swapchain hooks (returns active backbuffer TextureHandle).
+    /// Windowed swapchain hooks (returns active backbuffer TextureHandle). A minimized window
+    /// (framebuffer 0 in any axis, see swapchain_extent_drawable) makes begin_swapchain_frame
+    /// fail softly without touching Vulkan; the swapchain is recreated once it is restored.
     [[nodiscard]] virtual Result<TextureHandle> begin_swapchain_frame() = 0;
     [[nodiscard]] virtual Result<void> present_swapchain() = 0;
     /// Actual back-buffer format (BGRA8 preferred, RGBA8 fallback); Unknown without a swapchain.

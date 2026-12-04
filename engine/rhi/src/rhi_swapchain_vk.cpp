@@ -208,8 +208,17 @@ Result<void> RhiDeviceVk::create_swapchain_resources() {
     render_finished_semaphores_.clear();
 
     const UVec2 fb_size = desc_.window->framebuffer_size();
-    const u32 target_w = std::max<u32>(1, fb_size.x);
-    const u32 target_h = std::max<u32>(1, fb_size.y);
+    if (!swapchain_extent_drawable(fb_size)) {
+        // Minimized: no swapchain until restored (begin_swapchain_frame recreates it then).
+        if (old_swapchain.swapchain != VK_NULL_HANDLE) {
+            vkb::destroy_swapchain(old_swapchain);
+        }
+        vkb_swapchain_ = {};
+        swapchain_frame_active_ = false;
+        return {};
+    }
+    const u32 target_w = fb_size.x;
+    const u32 target_h = fb_size.y;
 
     vkb::SwapchainBuilder swap_builder{vkb_device_};
     if (vsync_) {
@@ -340,6 +349,9 @@ Result<TextureHandle> RhiDeviceVk::begin_swapchain_frame() {
     if (swapchain_frame_active_) {
         return make_error(ErrorCode::InvalidArgument,
                           "begin_swapchain_frame called while previous frame has not been presented.");
+    }
+    if (desc_.window && !swapchain_extent_drawable(desc_.window->framebuffer_size())) {
+        return make_error(ErrorCode::RhiError, "Swapchain skipped: window is minimized (0x0).");
     }
     // Recreate eagerly when the window was resized, instead of waiting for OUT_OF_DATE: callers
     // size their render passes from the window framebuffer, which must match the back buffer.
