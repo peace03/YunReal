@@ -97,14 +97,31 @@ Hash128 hash_bytes(std::string_view bytes) noexcept {
     return h;
 }
 
-std::optional<std::string> read_file(const std::filesystem::path& path) {
+/// What a read of one path found. `Absent` is only a confirmed non-file (nothing there, or a
+/// folder); a denied, locked or failing read is `Error`, which the cache must not treat as absence.
+struct Probe {
+    enum class Kind { Read, Absent, Error } kind = Kind::Error;
+    std::string data; // Kind::Read only
+};
+
+Probe probe_file(const std::filesystem::path& path) {
     std::error_code ec;
-    if (!std::filesystem::is_regular_file(path, ec)) return std::nullopt;
+    const auto st = std::filesystem::status(path, ec);
+    if (st.type() == std::filesystem::file_type::not_found || st.type() == std::filesystem::file_type::directory) {
+        return {Probe::Kind::Absent, {}};
+    }
+    if (ec || st.type() != std::filesystem::file_type::regular) return {};
     std::ifstream in(path, std::ios::binary);
-    if (!in) return std::nullopt;
+    if (!in) return {};
     std::string data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    if (in.bad()) return std::nullopt;
-    return data;
+    if (in.bad()) return {};
+    return {Probe::Kind::Read, std::move(data)};
+}
+
+std::optional<std::string> read_file(const std::filesystem::path& path) {
+    auto p = probe_file(path);
+    if (p.kind != Probe::Kind::Read) return std::nullopt;
+    return std::move(p.data);
 }
 
 /// `path` relative to `base` ('/'-separated), or nullopt when it has no relative form.
@@ -124,9 +141,12 @@ class RecordingFileSystem final : public ISlangFileSystem {
 public:
     struct Read {
         std::filesystem::path path;
-        std::optional<Hash128> hash; // nullopt = the path could not be read (probe that missed)
+        std::optional<Hash128> hash; // nullopt = confirmed absent (an include candidate that missed)
     };
     std::vector<Read> reads;
+    /// A read failed for a reason other than absence (access denied, sharing violation, I/O error):
+    /// what Slang resolved may depend on that transient failure, so the result is not cached.
+    bool uncertain = false;
 
     SLANG_NO_THROW SlangResult SLANG_MCALL queryInterface(SlangUUID const& uuid, void** out) override {
         if (uuid == ISlangUnknown::getTypeGuid() || uuid == ISlangCastable::getTypeGuid() ||
@@ -147,10 +167,20 @@ public:
     SLANG_NO_THROW SlangResult SLANG_MCALL loadFile(char const* path, ISlangBlob** out_blob) override {
         *out_blob = nullptr;
         const auto p = path_from_utf8(path ? path : "");
-        auto data = read_file(p);
-        reads.push_back({p, data ? std::optional<Hash128>(hash_bytes(*data)) : std::nullopt});
-        if (!data) return SLANG_E_NOT_FOUND;
-        *out_blob = slang_createBlob(data->data(), data->size());
+        const Probe probe = probe_file(p);
+        switch (probe.kind) {
+        case Probe::Kind::Absent:
+            reads.push_back({p, std::nullopt});
+            return SLANG_E_NOT_FOUND;
+        case Probe::Kind::Error:
+            uncertain = true;
+            return SLANG_E_NOT_FOUND; // same include resolution as before; only caching changes
+        case Probe::Kind::Read:
+            break;
+        }
+        reads.push_back({p, hash_bytes(probe.data)});
+        *out_blob = slang_createBlob(probe.data.data(), probe.data.size());
+        if (!*out_blob) uncertain = true;
         return *out_blob ? SLANG_OK : SLANG_FAIL;
     }
 };
@@ -373,7 +403,7 @@ public:
         }
         RecordingFileSystem file_system;
         auto compiled = compile_slang(desc, src_path, file_system);
-        if (compiled && key && !m_writable.dir.empty()) {
+        if (compiled && key && !m_writable.dir.empty() && !file_system.uncertain) {
             if (test_hook_after_compile) test_hook_after_compile();
             const std::string k = entry_key(m_writable, *key, src_dir);
             store(entry_path(m_writable, k), k, src_dir, file_system.reads, *compiled);
@@ -429,7 +459,8 @@ private:
             if (!content || !(hash_bytes(*content) == f.hash)) return std::nullopt;
         }
         for (const auto& m : entry->missing) {
-            if (read_file(src_dir / path_from_utf8(m.rel))) return std::nullopt;
+            // Only a confirmed absence counts: a path that now exists, or cannot be checked, misses.
+            if (probe_file(src_dir / path_from_utf8(m.rel)).kind != Probe::Kind::Absent) return std::nullopt;
         }
         entry->shader.from_cache = true;
         return std::move(entry->shader);

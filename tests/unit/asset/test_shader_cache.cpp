@@ -11,6 +11,11 @@
 #include <string>
 #include <vector>
 
+#include <fcntl.h>
+#include <io.h>
+#include <share.h>
+#include <sys/stat.h>
+
 using namespace yr;
 namespace fs = std::filesystem;
 
@@ -167,6 +172,41 @@ TEST_CASE("Shader cache never pairs bytes changed during a compile with that com
     CHECK(next.bytecode != old_bytes);
     CHECK(next.bytecode == f.compile({}).bytecode);
     CHECK(f.compile(f.cache).from_cache);
+}
+
+TEST_CASE("A read error is not recorded as an absent include", "[asset][slang][shader_cache]") {
+    Fixture f;
+    // An include candidate searched before inc/ exists but cannot be read (held with no sharing, as
+    // another process or a virus scanner can). Slang falls back to inc/common.slang; caching that
+    // as "candidate absent" would keep serving it once the candidate becomes readable.
+    const auto candidate = f.src.parent_path() / "common.slang";
+    write_text(candidate, "static const float kValue = 5.0;\n");
+    int fd = -1;
+    REQUIRE(_wsopen_s(&fd, candidate.c_str(), _O_RDONLY | _O_BINARY, _SH_DENYRW, _S_IREAD) == 0);
+
+    SECTION("compile: not stored") {
+        const auto locked = f.compile(f.cache); // the compile result itself is still returned
+        CHECK_FALSE(locked.from_cache);
+        CHECK(f.entries().empty());
+        _close(fd);
+        const auto readable = f.compile(f.cache);
+        CHECK_FALSE(readable.from_cache);
+        CHECK(readable.bytecode != locked.bytecode);
+        CHECK(readable.bytecode == f.compile({}).bytecode);
+    }
+    SECTION("lookup: an entry recorded the candidate as absent, which can no longer be confirmed") {
+        _close(fd);
+        fs::remove(candidate);
+        const auto before = f.compile(f.cache);
+        REQUIRE(f.compile(f.cache).from_cache);
+        write_text(candidate, "static const float kValue = 5.0;\n");
+        REQUIRE(_wsopen_s(&fd, candidate.c_str(), _O_RDONLY | _O_BINARY, _SH_DENYRW, _S_IREAD) == 0);
+        CHECK_FALSE(f.compile(f.cache).from_cache);
+        _close(fd);
+        const auto after = f.compile(f.cache);
+        CHECK_FALSE(after.from_cache);
+        CHECK(after.bytecode != before.bytecode);
+    }
 }
 
 TEST_CASE("Corrupt or truncated shader cache entries are recompiled and rewritten", "[asset][slang][shader_cache]") {
