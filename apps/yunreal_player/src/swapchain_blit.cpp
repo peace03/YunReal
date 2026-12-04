@@ -167,6 +167,7 @@ Result<void> SwapchainBlitter::initialize(rhi::IRhiDevice& device, rhi::Format t
         .source_path = shader_utf8,
         .entry_point = "vs_main",
         .target = asset::ShaderTarget::SpirV,
+        .use_cache = false, // unique temp file name: an entry could never be hit again
     });
     if (!vs_comp) {
         return std::unexpected(vs_comp.error());
@@ -175,6 +176,7 @@ Result<void> SwapchainBlitter::initialize(rhi::IRhiDevice& device, rhi::Format t
         .source_path = shader_utf8,
         .entry_point = "fs_main",
         .target = asset::ShaderTarget::SpirV,
+        .use_cache = false, // unique temp file name: an entry could never be hit again
     });
     if (!fs_comp) {
         return std::unexpected(fs_comp.error());
@@ -183,6 +185,7 @@ Result<void> SwapchainBlitter::initialize(rhi::IRhiDevice& device, rhi::Format t
         .source_path = shader_utf8,
         .entry_point = "fs_filter",
         .target = asset::ShaderTarget::SpirV,
+        .use_cache = false, // unique temp file name: an entry could never be hit again
     });
     if (!filter_comp) {
         return std::unexpected(filter_comp.error());

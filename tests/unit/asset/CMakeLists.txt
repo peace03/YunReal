@@ -3,6 +3,7 @@ add_executable(yr_asset_tests
     test_asset_importer.cpp
     test_asset_hdr.cpp
     test_asset_heightmap.cpp
+    test_shader_cache.cpp
 )
 
 target_link_libraries(yr_asset_tests
