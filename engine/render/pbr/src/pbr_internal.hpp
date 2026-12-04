@@ -191,7 +191,7 @@ struct alignas(16) TerrainConstantsGpu {
     std::array<std::array<f32, 4>, 4> layering{}; // ECR-G09 layer0..3 (G-Buffer only)
     std::array<f32, 4> tint_holes{}; // x: macro tint, y: tint texel floor (m), z: hole count, w: SVT floor mip
     std::array<std::array<f32, 4>, PbrTerrainData::kMaxHoles> holes{}; // local XZ min / max
-    std::array<f32, 4> detail0{}; // x: layer anti-tiling
+    std::array<f32, 4> detail0{}; // x: anti-tiling, y: macro normal strength, z: steep tiling (m), w: steep strength
 };
 static_assert(sizeof(TerrainConstantsGpu) == 544);
 

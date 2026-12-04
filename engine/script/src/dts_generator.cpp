@@ -190,6 +190,14 @@ export interface Terrain {
     blend_depth?: number;
     macro_albedo?: string;
     virtual_texture_pack?: string;
+    /** Detail normal over the whole terrain (same UV as macro_albedo): RGBA8 tangent normal over the heightmap, R = +X, G = +Z, B = up. */
+    macro_normal?: string;
+    /** 0..1 (default 1): scale of the macro_normal tangent xy. */
+    macro_normal_strength?: number;
+    /** Cliff-layer normal triplanar tile size (m) on cliff slopes at every distance; default 0 = off. */
+    steep_detail_tiling_m?: number;
+    /** 0..1 (default 1). */
+    steep_detail_strength?: number;
     detail_fade_start_m?: number;
     detail_fade_end_m?: number;
     /** Near-field macro tint 0..1 (default 0 = off): layers keep their detail, averaged to the macro color. */

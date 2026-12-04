@@ -13,15 +13,31 @@ namespace yr::runtime {
 
 namespace detail {
 
-namespace {
-
-[[nodiscard]] std::filesystem::path resolve_terrain_asset(const std::filesystem::path& scene_dir,
-                                                          std::string_view key) {
+std::filesystem::path resolve_terrain_asset(const std::filesystem::path& scene_dir, std::string_view key) {
     std::filesystem::path path = resolve_scene_asset_path(scene_dir, key);
     return path.empty() ? path_from_utf8(key) : path;
 }
 
-} // namespace
+const std::string& file_stamp(FileStampCache& cache, const std::filesystem::path& scene_dir,
+                              const std::vector<std::string>& keys) {
+    std::string joined = path_to_utf8(scene_dir);
+    for (const auto& k : keys) joined += '|' + k;
+    const auto now = std::chrono::steady_clock::now();
+    if (joined == cache.keys && now - cache.checked < FileStampCache::kFileStampInterval) return cache.stamp;
+    cache.keys = std::move(joined);
+    cache.checked = now;
+    cache.stamp.clear();
+    for (const auto& k : keys) {
+        if (k.empty()) continue;
+        const std::filesystem::path p = resolve_terrain_asset(scene_dir, k);
+        std::error_code ec, ec2;
+        const auto mtime = std::filesystem::last_write_time(p, ec);
+        const auto size = std::filesystem::file_size(p, ec2);
+        cache.stamp += (ec || ec2) ? std::string("|-")
+                                   : '|' + std::to_string(mtime.time_since_epoch().count()) + ':' + std::to_string(size);
+    }
+    return cache.stamp;
+}
 
 Result<std::vector<f32>> load_terrain_heights(const std::filesystem::path& scene_dir, const ecs::Terrain& terrain) {
     if (terrain.heightmap.empty()) {
@@ -65,10 +81,18 @@ constexpr std::array<u8, 4> kDefaultOrm{255, 230, 0, 255};     // no occlusion, 
     std::string s = std::to_string(entity) + '|' + detail::path_to_utf8(scene_dir) + '|' + t.heightmap + '|' +
                     std::to_string(t.heightmap_width) + 'x' + std::to_string(t.heightmap_height) + '|' +
                     std::to_string(t.height_scale) + '|' + std::to_string(t.height_offset) + '|' + t.macro_albedo +
-                    '|' + t.virtual_texture_pack;
+                    '|' + t.virtual_texture_pack + '|' + t.macro_normal;
     for (const auto& m : t.splatmaps) s += '|' + m;
     for (const auto& l : t.layers) s += '|' + l.albedo + ',' + l.normal + ',' + l.orm + ',' + l.height;
     return s;
+}
+
+/// Every file the builder reads (the content stamp joins the signature).
+[[nodiscard]] std::vector<std::string> asset_files(const ecs::Terrain& t) {
+    std::vector<std::string> keys{t.heightmap, t.macro_albedo, t.macro_normal, t.virtual_texture_pack};
+    keys.insert(keys.end(), t.splatmaps.begin(), t.splatmaps.end());
+    for (const auto& l : t.layers) keys.insert(keys.end(), {l.albedo, l.normal, l.orm, l.height});
+    return keys;
 }
 
 class TerrainBuilder {
@@ -214,6 +238,14 @@ Result<render::PbrTerrainData> build_terrain(TerrainBuilder& b, const std::files
         if (!m) return std::unexpected(m.error());
         d.macro_albedo = *m;
     }
+    if (!t.macro_normal.empty()) {
+        // Optional detail: a failed load is warned (once per asset signature) and skipped.
+        if (auto m = b.texture(t.macro_normal, false); m) {
+            d.macro_normal = *m;
+        } else {
+            log_warn("Terrain macro_normal skipped (" + describe(m.error()) + ")");
+        }
+    }
     for (const auto& l : t.layers) {
         const f32 density = render::terrain::detail_texels_per_meter(res, l.tiling_m);
         if (density < 1024.0f) {
@@ -272,7 +304,8 @@ void EngineRuntime::Impl::update_terrain_render() {
         if (!terrain_gpu.signature.empty()) destroy_terrain_gpu();
         return;
     }
-    const std::string signature = asset_signature(entity, active_scene_dir, *terrain);
+    const std::string signature = asset_signature(entity, active_scene_dir, *terrain) + '#' +
+                                  detail::file_stamp(terrain_files, active_scene_dir, asset_files(*terrain));
     if (signature != terrain_gpu.signature) {
         destroy_terrain_gpu();
         terrain_gpu.signature = signature;
@@ -317,6 +350,9 @@ void EngineRuntime::Impl::update_terrain_render() {
     d.macro_tint_strength = std::isfinite(terrain->macro_tint_strength) ? terrain->macro_tint_strength : 0.0f;
     d.macro_tint_blur_m = std::isfinite(terrain->macro_tint_blur_m) ? terrain->macro_tint_blur_m : 0.0f;
     d.anti_tiling = terrain->anti_tiling;
+    d.macro_normal_strength = terrain->macro_normal_strength;
+    d.steep_detail_tiling_m = terrain->steep_detail_tiling_m;
+    d.steep_detail_strength = terrain->steep_detail_strength;
     d.hole_count = 0;
     static_assert(render::PbrTerrainData::kMaxHoles == ecs::kMaxTerrainHoles);
     for (const ecs::TerrainHole& h : terrain->holes) {

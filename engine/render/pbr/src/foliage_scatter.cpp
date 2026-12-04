@@ -81,6 +81,11 @@ ScatterResult scatter_foliage(const ecs::FoliageField& field, const HeightfieldV
                 const f32 scale = rng.range_f32(lo, hi);
                 const auto bits = static_cast<u32>(rng.next_u64() >> 32u);
                 if (x >= x1 || z >= z1) continue;
+                if (std::ranges::any_of(terrain.holes, [&](const std::array<f32, 4>& r) {
+                        return x >= r[0] && z >= r[1] && x < r[2] && z < r[3];
+                    })) {
+                    continue;
+                }
                 const f32 h = height_at(x, z);
                 const f32 y = terrain.origin[1] + h;
                 if (y < sp.min_height_m || y > sp.max_height_m) continue;

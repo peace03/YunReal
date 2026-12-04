@@ -34,6 +34,13 @@ Texture2D<float4> g_vt_indirection;
 [[vk::binding(12, 0)]]
 Texture2DArray<float4> g_vt_physical; // 136 px pages: 128 px payload + 4 px border per side
 
+// Detail normal over the whole terrain (Terrain.macro_normal), UV = splat UV: rgb = t * 0.5 + 0.5 of a
+// tangent normal relative to the heightmap surface, top-down projected like the planar layers: r = +X,
+// g = +Z, b = up; (128, 128, 255) is flat up to the 8-bit offset (~0.3 degrees). Sampled directly in the SVT path as well (the SVT
+// holds the macro albedo only).
+[[vk::binding(13, 0)]]
+Texture2D<float4> g_macro_normal;
+
 static const float kVtPageTexels = 128.0f;
 static const float kVtBorder = 4.0f;
 static const float kVtPayload = 136.0f;
@@ -194,6 +201,51 @@ float3 macro_tint_color(float3 macro, float2 splat_uv, float2 duv_dx, float2 duv
     return g_macro_albedo.SampleLevel(g_clamp_sampler, splat_uv, max(pixel_lod, floor_lod)).rgb;
 }
 
+// Steep-slope weight of the triplanar cliff layer (heightmap normal: stable slope masks).
+float terrain_cliff_weight(float3 N) {
+    return 1.0f - smoothstep(material0.z - 0.03f, material0.z + 0.03f, abs(N.y));
+}
+
+// Unit tangent normal of `layer` (no anti-tiling); the pattern floor fades it to the tile average,
+// which normalizes to (0, 0, 1): an unperturbed base normal, so far / grazing tiles cannot moire.
+float3 steep_detail_tap(uint layer, float2 uv, float2 duv_dx, float2 duv_dy) {
+    float3 t = g_layer_normal.SampleGrad(g_layer_sampler, float3(uv, float(layer)), pattern_floor_grad(duv_dx),
+                                         pattern_floor_grad(duv_dy)).xyz * 2.0f - 1.0f;
+    return dot(t, t) > 1e-8f ? normalize(t) : float3(0.0f, 0.0f, 1.0f);
+}
+
+// Base shading normal (before the layers): the heightmap normal N with the macro detail normal
+// whiteout-blended on top (tangent xy scaled by detail0.y) and, on cliff-layer slopes, perturbed by the cliff layer's normal map triplanar at
+// detail0.z meters per tile (detail0.w strength). Independent of the camera distance, so the
+// detail -> macro fade has no seam; both off = N, bit for bit.
+float3 terrain_base_normal(float3 N, float2 splat_uv, float3 world_pos, float3 wdx, float3 wdy) {
+    float3 B = N;
+    if (detail0.y > 0.0f) {
+        float3 t = g_macro_normal.Sample(g_clamp_sampler, splat_uv).xyz * 2.0f - 1.0f;
+        t = dot(t, t) > 1e-8f ? normalize(t) : float3(0.0f, 0.0f, 1.0f); // like steep_detail_tap
+        t.xy *= saturate(detail0.y);
+        float3 r = normalize(float3(t.x + N.x, abs(t.z) * N.y, t.y + N.z));
+        B = all(isfinite(r)) ? r : N;
+    }
+    uint cliff = uint(material0.y);
+    float cliff_w = terrain_cliff_weight(N);
+    if (detail0.z > 0.0f && detail0.w > 0.0f && cliff < min(uint(material0.x), 8u) && cliff_w > 0.0f) {
+        float inv_tiling = 1.0f / detail0.z;
+        float3 tw = pow(abs(N), float3(4.0f, 4.0f, 4.0f));
+        tw /= max(tw.x + tw.y + tw.z, 1e-5f);
+        float3 lx = steep_detail_tap(cliff, world_pos.zy * inv_tiling, wdx.zy * inv_tiling, wdy.zy * inv_tiling);
+        float3 ly = steep_detail_tap(cliff, world_pos.xz * inv_tiling, wdx.xz * inv_tiling, wdy.xz * inv_tiling);
+        float3 lz = steep_detail_tap(cliff, world_pos.xy * inv_tiling, wdx.xy * inv_tiling, wdy.xy * inv_tiling);
+        float3 tx = float3(lx.xy + B.zy, abs(lx.z) * B.x);
+        float3 ty = float3(ly.xy + B.xz, abs(ly.z) * B.y);
+        float3 tz = float3(lz.xy + B.xy, abs(lz.z) * B.z);
+        float3 steep = normalize(tx.zyx * tw.x + ty.xzy * tw.y + tz.xyz * tw.z);
+        float3 r = normalize(lerp(B, steep, cliff_w * saturate(detail0.w)));
+        B = all(isfinite(r)) ? r : B;
+    }
+    return B;
+}
+
 TerrainSurface terrain_surface(float3 world_pos, float2 local_xz, float3 N) {
     // Implicit-derivative work stays in uniform control flow; the branches below use SampleGrad.
     float3 wdx = ddx(world_pos);
@@ -203,6 +255,8 @@ TerrainSurface terrain_surface(float3 world_pos, float2 local_xz, float3 N) {
     float4 s1 = g_splat1.Sample(g_clamp_sampler, splat_uv);
     float2 splat_dx = ddx(splat_uv);
     float2 splat_dy = ddy(splat_uv);
+    // Shading base normal (macro normal / steep detail); slope weights below keep the heightmap N.
+    float3 NB = terrain_base_normal(N, splat_uv, world_pos, wdx, wdy);
     float3 macro;
     uint macro_mip = 0u;
     if (vt_params.x > 0.5f) {
@@ -220,7 +274,7 @@ TerrainSurface terrain_surface(float3 world_pos, float2 local_xz, float3 N) {
 
     TerrainSurface s;
     s.albedo = has_macro ? macro : float3(0.5f, 0.5f, 0.5f);
-    s.normal = N;
+    s.normal = NB;
     s.roughness = 0.85f;
     s.metallic = 0.0f;
     if (layer_count == 0u || (has_macro && fade >= 1.0f)) {
@@ -252,7 +306,7 @@ TerrainSurface terrain_surface(float3 world_pos, float2 local_xz, float3 N) {
 
     // Steep slopes blend in the triplanar cliff layer (sampled further below).
     uint cliff = uint(material0.y);
-    float cliff_w = 1.0f - smoothstep(material0.z - 0.03f, material0.z + 0.03f, abs(N.y));
+    float cliff_w = terrain_cliff_weight(N);
     bool use_cliff = cliff < layer_count && cliff_w > 0.0f;
 
     // Pattern fade to the macro by the coarsest layer painted here (+ the cliff layer when it shows),
@@ -320,7 +374,7 @@ TerrainSurface terrain_surface(float3 world_pos, float2 local_xz, float3 N) {
         average = s.albedo;
     }
     // Planar (top-down) layers: whiteout onto the heightmap normal (Y projection).
-    float3 n = normalize(float3(tn.x + N.x, abs(tn.z) * N.y, tn.y + N.z));
+    float3 n = normalize(float3(tn.x + NB.x, abs(tn.z) * NB.y, tn.y + NB.z));
 
     // Steep slopes: cliff layer projected on the three world axes (no stretching on walls).
     if (use_cliff) {
@@ -330,9 +384,9 @@ TerrainSurface terrain_surface(float3 world_pos, float2 local_xz, float3 N) {
         LayerTexel lx = sample_layer(cliff, world_pos.zy * inv_tiling, wdx.zy * inv_tiling, wdy.zy * inv_tiling);
         LayerTexel ly = sample_layer(cliff, world_pos.xz * inv_tiling, wdx.xz * inv_tiling, wdy.xz * inv_tiling);
         LayerTexel lz = sample_layer(cliff, world_pos.xy * inv_tiling, wdx.xy * inv_tiling, wdy.xy * inv_tiling);
-        float3 tx = float3(lx.tangent_normal.xy + N.zy, abs(lx.tangent_normal.z) * N.x);
-        float3 ty = float3(ly.tangent_normal.xy + N.xz, abs(ly.tangent_normal.z) * N.y);
-        float3 tz = float3(lz.tangent_normal.xy + N.xy, abs(lz.tangent_normal.z) * N.z);
+        float3 tx = float3(lx.tangent_normal.xy + NB.zy, abs(lx.tangent_normal.z) * NB.x);
+        float3 ty = float3(ly.tangent_normal.xy + NB.xz, abs(ly.tangent_normal.z) * NB.y);
+        float3 tz = float3(lz.tangent_normal.xy + NB.xy, abs(lz.tangent_normal.z) * NB.z);
         float3 cliff_n = normalize(tx.zyx * tw.x + ty.xzy * tw.y + tz.xyz * tw.z);
         float3 cliff_albedo = lx.albedo_height.rgb * tw.x + ly.albedo_height.rgb * tw.y + lz.albedo_height.rgb * tw.z;
         float3 cliff_orm = lx.orm * tw.x + ly.orm * tw.y + lz.orm * tw.z;
@@ -354,7 +408,7 @@ TerrainSurface terrain_surface(float3 world_pos, float2 local_xz, float3 N) {
     }
 
     s.albedo = has_macro ? lerp(albedo, s.albedo, fade) : albedo;
-    s.normal = all(isfinite(n)) ? normalize(lerp(n, N, fade)) : N;
+    s.normal = all(isfinite(n)) ? normalize(lerp(n, NB, fade)) : NB;
     s.roughness = lerp(orm.g, s.roughness, fade);
     s.metallic = lerp(orm.b, 0.0f, fade);
     return s;

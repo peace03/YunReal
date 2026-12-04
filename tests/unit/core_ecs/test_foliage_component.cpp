@@ -9,6 +9,7 @@
 #include <glaze/glaze.hpp>
 #include <sstream>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -47,6 +48,7 @@ TEST_CASE("FoliageField and WindSettings round-trip through the scene codec", "[
     const std::string json = R"({"version":"1.0","entities":[
         {"id":"island","components":{"Transform":{},
             "FoliageField":{"seed":7,"max_instances":1234,"area_min":[1.0,2.0],"area_max":[30.0,40.0],
+                "placement_masks":["masks/m0.png"],"respect_holes":true,
                 "species":[{"mesh":"plants/fern.glb","lod1_mesh":"plants/fern_lod1.glb","density_per_m2":2.5,
                             "splat_layer":2,"min_normal_y":0.9,"cast_shadows":false,"leaf_jitter":0.25},
                            {"mesh":"plants/tree.glb","impostor_distance_m":120.0}]}}},
@@ -69,6 +71,9 @@ TEST_CASE("FoliageField and WindSettings round-trip through the scene codec", "[
         CHECK(f.species[1].impostor_distance_m == 120.0f);
         CHECK(f.species[1].cull_distance_m == 400.0f); // default kept
         CHECK(f.visible);
+        CHECK(f.placement_masks == std::vector<std::string>{"masks/m0.png"});
+        CHECK(f.respect_holes);
+        CHECK_FALSE(yr::ecs::FoliageField{}.respect_holes); // scatter over holes by default
         const yr::ecs::WindSettings& wind = w.raw().lookup("weather").get<yr::ecs::WindSettings>();
         CHECK(wind.direction[1] == 1.0f);
         CHECK(wind.strength == 2.0f);

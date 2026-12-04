@@ -2,6 +2,8 @@
 // a FoliageField renders GPU-culled foliage (G-Buffer, Hi-Z, CSM, impostor LOD) with wind.
 #include <catch2/catch_test_macros.hpp>
 
+#include "yunreal/asset/image_io.hpp"
+#include "yunreal/core/log.hpp"
 #include "yunreal/asset/mesh_loader.hpp"
 #include "yunreal/ecs/components.hpp"
 #include "yunreal/runtime/engine_runtime.hpp"
@@ -15,7 +17,11 @@
 #include <fstream>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
+
+#include <spdlog/sinks/callback_sink.h>
+#include <spdlog/spdlog.h>
 
 namespace {
 
@@ -201,4 +207,117 @@ TEST_CASE("Runtime: a Terrain FoliageField renders GPU-driven foliage with wind"
     CHECK_FALSE(has_pass(hidden->passes, "foliage_"));
     CHECK_FALSE(hidden->foliage.valid);
     CHECK(hidden->validation_errors == 0u);
+}
+
+TEST_CASE("Runtime: FoliageField placement masks and holes gate the scatter", "[runtime][foliage][gpu][mask]") {
+    TempDirGuard tmp;
+    write_plant_gltf(tmp.dir / "plant.gltf");
+    write_file(tmp.dir / "height.r16", std::string(129u * 129u * 2u, '\0'));
+    // 16 x 16 RGBA8 images over the 128 m terrain (pixel (0, 0) = local (0, 0), rows along +Z).
+    const auto png = [&](const char* name, auto red) {
+        yr::asset::ImageRgba8 img{.width = 16, .height = 16};
+        img.pixels.assign(16u * 16u * 4u, 0u);
+        for (yr::u32 y = 0; y < 16u; ++y) {
+            for (yr::u32 x = 0; x < 16u; ++x) img.pixels[(y * 16u + x) * 4u] = red(x, y);
+        }
+        REQUIRE(yr::asset::write_png_rgba8((tmp.dir / name).string(), img).has_value());
+    };
+    png("splat.png", [](yr::u32, yr::u32) { return yr::u8{255}; });                          // layer 0 everywhere
+    png("mask_full.png", [](yr::u32, yr::u32) { return yr::u8{255}; });                      // same as the splat
+    png("mask_east.png", [](yr::u32 x, yr::u32) { return static_cast<yr::u8>(x >= 8u ? 255 : 0); });      // east half only
+    write_file(tmp.dir / "scene.yun.scene.json", R"({
+  "version": "1.0",
+  "entities": [
+    { "id": "Cam", "components": { "Transform": { "position": [0, 200, 0], "rotation_euler_deg": [-90, 0, 0] },
+        "Camera": { "fov_deg": 60.0, "far_plane": 1000.0, "primary": true } } },
+    { "id": "Ground", "components": { "Transform": { "position": [-64, 0, -64] },
+      "Terrain": { "heightmap": "height.r16", "heightmap_width": 129, "heightmap_height": 129,
+                   "sample_spacing_m": 1.0, "height_scale": 1.0, "layers": [ {} ], "splatmaps": [ "splat.png" ],
+                   "holes": [ { "min": [0, 0], "max": [64, 64] } ] },
+      "FoliageField": { "seed": 3, "species": [ { "mesh": "plant.gltf", "density_per_m2": 0.3, "cast_shadows": false,
+                        "impostor_distance_m": 0.0, "min_height_m": -1.0, "splat_layer": 0 } ] } } }
+  ]
+})");
+    struct LogCapture {
+        std::vector<std::string> lines;
+        std::shared_ptr<spdlog::logger> logger = yr::get_logger();
+        std::shared_ptr<spdlog::sinks::callback_sink_st> sink = std::make_shared<spdlog::sinks::callback_sink_st>(
+            [this](const spdlog::details::log_msg& msg) { lines.emplace_back(msg.payload.data(), msg.payload.size()); });
+        LogCapture() { logger->sinks().push_back(sink); }
+        ~LogCapture() { std::erase(logger->sinks(), sink); }
+        LogCapture(const LogCapture&) = delete;
+        LogCapture& operator=(const LogCapture&) = delete;
+        [[nodiscard]] std::size_t count(std::string_view needle) const {
+            return static_cast<std::size_t>(
+                std::count_if(lines.begin(), lines.end(), [&](const std::string& l) { return l.find(needle) != std::string::npos; }));
+        }
+    } log;
+    yr::runtime::EngineRuntime rt;
+    if (auto init = rt.initialize({.headless = true, .enable_validation = true, .enable_rhi = true,
+                                   .enable_physics = false, .enable_audio = false, .enable_animation = false,
+                                   .enable_scripts = false, .enable_particles = false, .enable_hot_reload = false,
+                                   .width = 96, .height = 64});
+        !init) {
+        SKIP("Headless Vulkan runtime unavailable: " << yr::describe(init.error()));
+    }
+    REQUIRE(rt.load_scene_file(tmp.dir / "scene.yun.scene.json").has_value());
+    // Scattered instance count once the (non-blocking) counter readback of the current field landed.
+    const auto total = [&] {
+        yr::u32 n = 0;
+        for (int i = 0; i < 8; ++i) {
+            const auto r = rt.profile_frame(1);
+            REQUIRE(r.has_value());
+            CHECK(r->validation_errors == 0u);
+            if (r->foliage.valid) n = r->foliage.total_instances;
+        }
+        return n;
+    };
+    auto field = [&]() -> yr::ecs::FoliageField& { return rt.world().raw().lookup("Ground").get_mut<yr::ecs::FoliageField>(); };
+    const yr::u32 base = total(); // splat rule, holes ignored (default)
+    REQUIRE(base > 1000u);
+    field().placement_masks = {"mask_full.png"};
+    CHECK(total() == base); // a mask equal to the splat places exactly the same instances
+    field().placement_masks = {"mask_east.png"};
+    const yr::u32 east = total();
+    CHECK(std::abs(static_cast<double>(east) / base - 0.5) < 0.05);
+    field().placement_masks.clear();
+    field().respect_holes = true; // hole = the south-west quarter
+    const yr::u32 holed = total();
+    CHECK(std::abs(static_cast<double>(holed) / base - 0.75) < 0.05);
+    field().respect_holes = false;
+    CHECK(total() == base);
+
+    // Same path, new content: the content stamp (re-checked at most once per second) re-scatters.
+    field().placement_masks = {"mask_east.png"};
+    CHECK(total() == east);
+    std::this_thread::sleep_for(std::chrono::milliseconds(1100)); // a new mtime and the throttle passed
+    png("mask_east.png", [](yr::u32, yr::u32) { return yr::u8{255}; });
+    std::this_thread::sleep_for(std::chrono::milliseconds(1100));
+    CHECK(total() == base);
+
+    // A channel past the given masks (one mask, layer 5): warned, that species is not placed.
+    field().placement_masks = {"mask_full.png"};
+    field().species[0].splat_layer = 5;
+    CHECK(total() == 0u);
+    CHECK(log.count("splat_layer 5 needs mask channel 5 but placement_masks has 4") == 1u);
+    field().species[0].splat_layer = 0;
+    CHECK(total() == base);
+
+    // A missing mask file or a third mask: warned, no foliage at all.
+    const auto no_foliage = [&] {
+        for (int i = 0; i < 3; ++i) {
+            const auto r = rt.profile_frame(1);
+            REQUIRE(r.has_value());
+            CHECK_FALSE(has_pass(r->passes, "foliage_"));
+            CHECK(r->validation_errors == 0u);
+        }
+    };
+    field().placement_masks = {"missing.png"};
+    no_foliage();
+    CHECK(log.count("Foliage not rendered") == 1u);
+    field().placement_masks = {"mask_full.png", "mask_full.png", "mask_full.png"};
+    no_foliage();
+    CHECK(log.count("at most 2 placement masks") == 1u);
+    field().placement_masks = {"mask_full.png"};
+    CHECK(total() == base);
 }

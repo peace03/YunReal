@@ -23,6 +23,7 @@
 #include <functional>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -297,6 +298,12 @@ TEST_CASE("Runtime: Terrain G-Buffer pass fits the 1080p budget on a discrete GP
     constexpr yr::u32 kN = 2049; // 2 km at 1 m
     (void)write_r16(tmp.dir / "height.r16", kN);
     write_layers(tmp.dir, 512); // 512 px over 0.5 m = 1024 px/m near-field detail
+    // 2048 px detail normal over the 2 km terrain (hashed tilts up to ~27 degrees).
+    write_png(tmp.dir / "macro_normal.png", 2048, [](yr::u32 x, yr::u32 y) {
+        const yr::u32 h = (x * 0x8da6b343u) ^ (y * 0xd8163841u);
+        return std::array<yr::u8, 4>{static_cast<yr::u8>(64u + (h >> 8u) % 128u), static_cast<yr::u8>(64u + (h >> 16u) % 128u),
+                                     230, 255};
+    });
     STATIC_REQUIRE(yr::render::terrain::detail_texels_per_meter(512, 0.5f) >= 1024.0f);
     write_text_file(tmp.dir / "probe.ts", "export function onUpdate(ctx: any, dt: number): void {}\n");
     const auto scene = tmp.dir / "terrain.yun.scene.json";
@@ -330,9 +337,28 @@ TEST_CASE("Runtime: Terrain G-Buffer pass fits the 1080p budget on a discrete GP
     const std::array<View, 3> views{{{"horizon", {900.0f, 30.0f, 900.0f}, {-5.0f, 30.0f, 0.0f}},
                                      {"oblique", {500.0f, 80.0f, 500.0f}, {-25.0f, 135.0f, 0.0f}},
                                      {"top_down", {1000.0f, 400.0f, 1000.0f}, {-89.0f, 0.0f, 0.0f}}}};
-    // Anti-tiling off and on (second fetch in the transition bands): both meet the budget.
-    for (const View& v : views) for (const bool anti_tiling : {false, true}) {
-        rt.world().raw().lookup("Ground").get_mut<yr::ecs::Terrain>().anti_tiling = anti_tiling;
+    // The default and anti-tiling (second fetch in the transition bands) states meet the budget. The
+    // stress pair puts cliffs on nearly every slope (threshold 0.99), without / with the macro normal and
+    // 16 m steep detail (three more normal fetches on almost every pixel): the pair only bounds the
+    // feature's added cost, since the triplanar cliff everywhere alone nears the budget.
+    struct State {
+        const char* name;
+        bool anti_tiling;
+        yr::f32 cliff_threshold;
+        bool macro;
+    };
+    const std::array<State, 4> states{{{"", false, 0.82f, false},
+                                       {" anti_tiling", true, 0.82f, false},
+                                       {" cliffs", false, 0.99f, false},
+                                       {" cliffs macro_normal steep", false, 0.99f, true}}};
+    std::array<double, 3> cliffs_ms{};
+    for (const State& st : states) for (std::size_t vi = 0; vi < views.size(); ++vi) { // states outer: two rebuilds
+        const View& v = views[vi];
+        auto& terrain = rt.world().raw().lookup("Ground").get_mut<yr::ecs::Terrain>();
+        terrain.anti_tiling = st.anti_tiling;
+        terrain.cliff_slope_threshold = st.cliff_threshold;
+        terrain.macro_normal = st.macro ? "macro_normal.png" : "";
+        terrain.steep_detail_tiling_m = st.macro ? 16.0f : 0.0f;
         auto& tr = cam.get_mut<yr::ecs::Transform>();
         tr.position = v.position;
         tr.rotation_euler_deg = v.rotation;
@@ -351,11 +377,17 @@ TEST_CASE("Runtime: Terrain G-Buffer pass fits the 1080p budget on a discrete GP
                 shadow_ms = sh;
             }
         }
-        UNSCOPED_INFO(v.name << (anti_tiling ? " anti_tiling" : "") << ": terrain_gbuffer " << gbuffer_ms << " ms, terrain shadows " << shadow_ms << " ms ("
+        UNSCOPED_INFO(v.name << st.name << ": terrain_gbuffer " << gbuffer_ms << " ms, terrain shadows " << shadow_ms << " ms ("
                              << caps.adapter_name << ")");
-        WARN(v.name << (anti_tiling ? " anti_tiling" : "") << ": terrain_gbuffer " << gbuffer_ms << " ms, terrain shadows " << shadow_ms << " ms");
+        WARN(v.name << st.name << ": terrain_gbuffer " << gbuffer_ms << " ms, terrain shadows " << shadow_ms << " ms");
         REQUIRE(gbuffer_ms >= 0.0);
-        CHECK(gbuffer_ms < 2.0);
+        if (st.cliff_threshold < 0.9f) {
+            CHECK(gbuffer_ms < 2.0);
+        } else if (!st.macro) {
+            cliffs_ms[vi] = gbuffer_ms;
+        } else {
+            CHECK(gbuffer_ms - cliffs_ms[vi] < 0.6); // macro normal + steep detail, worst case
+        }
     }
 }
 
@@ -427,4 +459,61 @@ TEST_CASE("Runtime: a second Terrain is ignored with one warning naming it", "[r
     g2.set<yr::ecs::Terrain>(kept);
     for (int i = 0; i < 2; ++i) REQUIRE(rt.profile_frame(1).has_value());
     CHECK(warnings() == 3);
+}
+
+TEST_CASE("Runtime: a bad macro_normal is skipped with a warning and same-path edits are re-read",
+          "[runtime][terrain][gpu][macro_normal]") {
+    TempDirGuard tmp;
+    constexpr yr::u32 kN = 65;
+    (void)write_r16(tmp.dir / "height.r16", kN);
+    write_text_file(tmp.dir / "probe.ts", "export function onUpdate(ctx: any, dt: number): void {}\n");
+    const auto scene = tmp.dir / "terrain.yun.scene.json";
+    write_layers(tmp.dir, 64);
+    write_text_file(scene, terrain_scene(kN, 1.0f, R"("Transform": { "position": [0, 40, 0] },)", true));
+    struct LogCapture {
+        std::vector<std::string> lines;
+        std::shared_ptr<spdlog::logger> logger = yr::get_logger();
+        std::shared_ptr<spdlog::sinks::callback_sink_st> sink = std::make_shared<spdlog::sinks::callback_sink_st>(
+            [this](const spdlog::details::log_msg& msg) { lines.emplace_back(msg.payload.data(), msg.payload.size()); });
+        LogCapture() { logger->sinks().push_back(sink); }
+        ~LogCapture() { std::erase(logger->sinks(), sink); }
+        LogCapture(const LogCapture&) = delete;
+        LogCapture& operator=(const LogCapture&) = delete;
+        [[nodiscard]] long count(std::string_view needle) const {
+            return static_cast<long>(std::ranges::count_if(lines, [&](const std::string& l) { return l.find(needle) != std::string::npos; }));
+        }
+    } log;
+    yr::runtime::EngineRuntime rt;
+    if (auto init = rt.initialize({.headless = true, .enable_validation = true, .enable_rhi = true,
+                                   .enable_physics = false, .enable_audio = false, .enable_animation = false,
+                                   .enable_scripts = false, .enable_particles = false, .enable_hot_reload = false,
+                                   .width = 64, .height = 64});
+        !init) {
+        SKIP("Headless Vulkan runtime unavailable: " << yr::describe(init.error()));
+    }
+    REQUIRE(rt.load_scene_file(scene).has_value());
+    const auto frames = [&](int n) {
+        for (int i = 0; i < n; ++i) {
+            const auto r = rt.profile_frame(1);
+            REQUIRE(r.has_value());
+            CHECK(has_pass(r->passes, "terrain_gbuffer")); // the terrain renders throughout
+            CHECK(r->validation_errors == 0u);
+        }
+    };
+    rt.world().raw().lookup("Ground").get_mut<yr::ecs::Terrain>().macro_normal = "macro_n.png";
+    frames(3);
+    CHECK(log.count("Terrain macro_normal skipped") == 1); // missing file: once, not per frame
+    CHECK(log.count("Terrain not rendered") == 0);
+    // Same path, now a valid image: picked up within a second (content stamp), no new warning.
+    std::this_thread::sleep_for(std::chrono::milliseconds(1100));
+    write_png(tmp.dir / "macro_n.png", 16, [](yr::u32, yr::u32) { return std::array<yr::u8, 4>{128, 128, 255, 255}; });
+    std::this_thread::sleep_for(std::chrono::milliseconds(1100));
+    frames(2);
+    CHECK(log.count("Terrain macro_normal skipped") == 1);
+    // Same path, now not an image: rebuilt again, warned again, still rendered.
+    std::this_thread::sleep_for(std::chrono::milliseconds(1100));
+    write_text_file(tmp.dir / "macro_n.png", "not a png");
+    std::this_thread::sleep_for(std::chrono::milliseconds(1100));
+    frames(2);
+    CHECK(log.count("Terrain macro_normal skipped") == 2);
 }

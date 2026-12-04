@@ -141,6 +141,8 @@ struct HeightfieldView {
     u32 depth = 0;
     f32 spacing_m = 1.0f;
     std::array<f32, 3> origin{0.0f, 0.0f, 0.0f};
+    /// Local XZ rectangles (min x, min z, max x, max z) left empty: min <= p < max, like terrain holes.
+    std::span<const std::array<f32, 4>> holes;
 };
 
 /// RGBA8 splat map covering the terrain extent (layers 4 * map_index + channel).
@@ -156,7 +158,7 @@ struct ScatterResult {
 };
 
 /// Deterministic jittered-grid scatter of every species (same inputs = same bytes). Rules:
-/// density, height range, slope (normal.y >= min_normal_y), splat weight and max_instances.
+/// density, height range, slope (normal.y >= min_normal_y), splat weight, holes and max_instances.
 [[nodiscard]] ScatterResult scatter_foliage(const ecs::FoliageField& field, const HeightfieldView& terrain,
                                             std::span<const SplatView> splats);
 

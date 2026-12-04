@@ -26,6 +26,7 @@
 #endif
 
 #include <array>
+#include <chrono>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -103,6 +104,16 @@ struct FoliageGpuState {
     bool rendered = false; ///< handed to the PBR pipeline by the last update_foliage_render
 };
 
+/// Content stamp (last_write_time + size) of the files an asset signature names, re-stat'ed at
+/// most once per kFileStampInterval (and at once when the file list changes): a same-path edit
+/// rebuilds within about a second without a disk stat every frame.
+struct FileStampCache {
+    static constexpr std::chrono::milliseconds kFileStampInterval{1000};
+    std::string keys;
+    std::string stamp;
+    std::chrono::steady_clock::time_point checked{};
+};
+
 /// Gust-field scroll of the foliage wind. Lives outside FoliageGpuState so a rebuild (scatter or
 /// asset edit) never snaps the field back to its origin; f64 so long sessions keep sub-mm steps.
 struct FoliageWindClock {
@@ -178,8 +189,10 @@ struct EngineRuntime::Impl {
     /// Material textures by "<path>|srgb" / "<path>|linear"; uploaded once with a full mip chain.
     std::unordered_map<std::string, rhi::TextureHandle> texture_cache;
     TerrainGpuState terrain_gpu;
+    FileStampCache terrain_files; ///< outside terrain_gpu: a rebuild keeps the throttle
     std::vector<u64> warned_extra_terrains; ///< ignored Terrain entities already warned about
     FoliageGpuState foliage_gpu;
+    FileStampCache foliage_files;
     FoliageWindClock foliage_wind;
     std::unordered_map<u64, std::array<f32, 16>> prev_model_matrices;
     std::array<f32, 16> prev_view_proj{
@@ -348,6 +361,12 @@ namespace detail {
 /// Terrain heights in entity-local meters (height_offset + height_scale * normalized sample).
 [[nodiscard]] Result<std::vector<f32>> load_terrain_heights(const std::filesystem::path& scene_dir,
                                                             const ecs::Terrain& terrain);
+/// Terrain asset key -> path (scene-relative, else the key itself), as the terrain builder loads it.
+[[nodiscard]] std::filesystem::path resolve_terrain_asset(const std::filesystem::path& scene_dir,
+                                                          std::string_view key);
+/// FileStampCache stamp of `keys` (empty keys skipped; a missing file stamps "-").
+[[nodiscard]] const std::string& file_stamp(FileStampCache& cache, const std::filesystem::path& scene_dir,
+                                            const std::vector<std::string>& keys);
 /// PbrWaterData of a WaterSurface (textures left invalid) at wave clock time_seconds.
 [[nodiscard]] render::PbrWaterData water_render_data(const ecs::WaterSurface& surface, f32 time_seconds);
 

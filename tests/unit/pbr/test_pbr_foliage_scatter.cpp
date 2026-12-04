@@ -6,6 +6,7 @@
 #include "yunreal/render/foliage.hpp"
 #include "yunreal/render/terrain_clipmap.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <vector>
@@ -131,4 +132,28 @@ TEST_CASE("Foliage scatter respects max_instances and the area rectangle", "[pbr
         const f32 lz = in.position[2] - kOrigin[2];
         CHECK((lx >= 10.0f && lx < 30.0f && lz >= 20.0f && lz < 50.0f));
     }
+}
+
+TEST_CASE("Foliage scatter leaves holes empty and keeps every other instance", "[pbr][foliage][scatter][holes]") {
+    Fixture fx;
+    const auto all = fx.run();
+    const std::array<std::array<f32, 4>, 2> holes{{{10.0f, 20.0f, 40.0f, 50.0f}, {100.0f, 0.0f, 128.0f, 8.0f}}};
+    const fo::SplatView view{.rgba = fx.splat, .width = 32, .height = 32};
+    const auto cut = fo::scatter_foliage(fx.field, {.heights = fx.heights, .width = kSamples, .depth = kSamples,
+                                                    .spacing_m = kSpacing, .origin = kOrigin, .holes = holes},
+                                         std::span(&view, 1u));
+    const auto inside = [&](const render::FoliageInstance& i) {
+        const f32 x = i.position[0] - kOrigin[0];
+        const f32 z = i.position[2] - kOrigin[2];
+        return std::ranges::any_of(holes, [&](const auto& r) { return x >= r[0] && z >= r[1] && x < r[2] && z < r[3]; });
+    };
+    // Fixed draws per grid cell: the cut scatter is the full one minus the instances in the holes.
+    std::vector<render::FoliageInstance> want;
+    for (const auto& i : all.instances) {
+        if (!inside(i)) want.push_back(i);
+    }
+    REQUIRE(want.size() + 100u < all.instances.size());
+    REQUIRE(cut.instances.size() == want.size());
+    CHECK(std::memcmp(cut.instances.data(), want.data(), want.size() * sizeof(want[0])) == 0);
+    CHECK(std::ranges::none_of(cut.instances, inside));
 }
