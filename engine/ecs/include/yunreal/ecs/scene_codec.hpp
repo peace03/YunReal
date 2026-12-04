@@ -35,6 +35,9 @@ struct SceneComponents {
     std::optional<Collider> collider;
     std::optional<AudioSource> audio_source;
     std::optional<AudioListener> audio_listener;
+    std::optional<ReverbZone> reverb_zone;
+    std::optional<AmbientLayer> ambient_layer;
+    std::optional<AmbientOneShot> ambient_one_shot;
     std::optional<AnimationPlayer> animation_player;
     std::optional<ParticleEmitter> particle_emitter;
     std::optional<CharacterController> character_controller;
@@ -103,6 +106,9 @@ struct glz::meta<yr::ecs::SceneComponents> {
         "Collider", &T::collider,
         "AudioSource", &T::audio_source,
         "AudioListener", &T::audio_listener,
+        "ReverbZone", &T::reverb_zone,
+        "AmbientLayer", &T::ambient_layer,
+        "AmbientOneShot", &T::ambient_one_shot,
         "AnimationPlayer", &T::animation_player,
         "ParticleEmitter", &T::particle_emitter,
         "CharacterController", &T::character_controller,

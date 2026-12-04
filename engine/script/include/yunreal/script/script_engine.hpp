@@ -57,9 +57,10 @@ struct ScriptMouseState {
     f32 dy = 0.0f;
 };
 
-/// Audio request queued by ctx.playSound() / ctx.setAudioPlaying(), drained by the runtime.
+/// Audio request queued by ctx.playSound() / ctx.setAudioPlaying() / ctx.audio.setParameter(),
+/// drained by the runtime. SetParameter: `clip` = parameter name, `volume` = value.
 struct ScriptAudioRequest {
-    enum class Kind : u8 { PlayOneShot, SetPlaying };
+    enum class Kind : u8 { PlayOneShot, SetPlaying, SetParameter };
     Kind kind = Kind::PlayOneShot;
     u64 entity_id = 0;
     std::string clip;

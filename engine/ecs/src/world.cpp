@@ -115,6 +115,13 @@ void World::register_core_components() {
         .member<float>("master_volume")
         .add(flecs::OnInstantiate, flecs::Inherit);
 
+    world_.component<ReverbZone>("yr.ReverbZone")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<AmbientLayer>("yr.AmbientLayer")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<AmbientOneShot>("yr.AmbientOneShot")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+
     world_.component<AnimationPlayer>("yr.AnimationPlayer")
         .add(flecs::OnInstantiate, flecs::Inherit);
 
@@ -220,6 +227,9 @@ template Result<std::string> World::json_schema_for<RigidBody>();
 template Result<std::string> World::json_schema_for<Collider>();
 template Result<std::string> World::json_schema_for<AudioSource>();
 template Result<std::string> World::json_schema_for<AudioListener>();
+template Result<std::string> World::json_schema_for<ReverbZone>();
+template Result<std::string> World::json_schema_for<AmbientLayer>();
+template Result<std::string> World::json_schema_for<AmbientOneShot>();
 template Result<std::string> World::json_schema_for<AnimationPlayer>();
 template Result<std::string> World::json_schema_for<ParticleEmitter>();
 template Result<std::string> World::json_schema_for<Terrain>();

@@ -136,6 +136,10 @@ struct EngineRuntime::Impl {
     animation::AnimationSystem animation_system;
     audio::AudioEngine audio_engine;
     bool audio_initialized = false;
+    bool audio_occlusion_installed = false;
+    u64 audio_listener_entity = 0; // active AudioListener, skipped by the occlusion ray
+    /// AudioEngine::update + physics-raycast occlusion query (runtime_audio.cpp).
+    [[nodiscard]] Result<void> update_audio(f32 dt);
 #endif
 
     // GPU rendering state

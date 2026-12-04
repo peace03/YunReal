@@ -231,6 +231,18 @@ JSValue js_yr_set_audio_playing(JSContext* ctx, JSValueConst, int argc, JSValueC
     return JS_UNDEFINED;
 }
 
+JSValue js_yr_audio_set_parameter(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
+    auto* bridge = get_bridge(ctx);
+    if (bridge == nullptr) return JS_UNDEFINED;
+    ScriptAudioRequest req{.kind = ScriptAudioRequest::Kind::SetParameter};
+    if (!read_arg_string(ctx, argc, argv, 0, req.clip) || req.clip.empty() ||
+        !read_arg_number(ctx, argc, argv, 1, req.volume)) {
+        return JS_ThrowRangeError(ctx, "audio.setParameter requires (name, finite value)");
+    }
+    push_bounded(bridge->audio_requests, std::move(req));
+    return JS_UNDEFINED;
+}
+
 JSValue js_yr_set_mouse_locked(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv) {
     if (auto* bridge = get_bridge(ctx); bridge != nullptr) {
         bridge->mouse_lock_request = arg_bool(ctx, argc, argv, 0);
@@ -293,6 +305,7 @@ constexpr const char* kComponentsJs = R"js(
         c.setWind = function(o) { __yr_set_wind(entityId, o); };
         c.playSound = function(clip, o) { __yr_play_sound(entityId, String(clip), o); };
         c.setAudioPlaying = function(v) { __yr_set_audio_playing(entityId, !!v); };
+        c.audio = { setParameter: function(n, v) { __yr_audio_set_parameter(String(n), Number(v)); } };
         c.setMouseLocked = function(v) { __yr_set_mouse_locked(!!v); };
         c.hudText = function(id, text, x, y, o) {
             __yr_hud_text(String(id), String(text), Number(x), Number(y), o);
@@ -318,6 +331,7 @@ Result<void> install_component_bindings(JSContext* ctx) {
         {"__yr_set_particle_enabled", js_yr_set_particle_enabled, 2},
         {"__yr_set_wind", js_yr_set_wind, 2},
         {"__yr_play_sound", js_yr_play_sound, 3},
+        {"__yr_audio_set_parameter", js_yr_audio_set_parameter, 2},
         {"__yr_set_audio_playing", js_yr_set_audio_playing, 2},
         {"__yr_set_mouse_locked", js_yr_set_mouse_locked, 1},
         {"__yr_hud_text", js_yr_hud_text, 5},

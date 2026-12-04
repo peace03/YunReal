@@ -30,6 +30,21 @@ struct AudioEngineDesc {
     u32 sample_rate = 48000;
     u32 channels = 2;
     u32 max_voices = 64;
+    u32 max_ambient_oneshots = 8; // AmbientOneShot voices beyond this are silently skipped
+    u64 seed = 1;                 // AmbientOneShot RNG seed (deterministic schedule)
+};
+
+/// Occlusion of the straight path listener -> source in [0, 1] (1 = fully blocked).
+/// Injected by the runtime (physics raycast) so yr_audio never links yr_physics.
+using OcclusionQuery = std::function<f32(const Vec3& listener, const Vec3& source, u64 source_entity)>;
+
+/// Counters for tests and diagnostics.
+struct AudioStats {
+    u32 active_voices = 0;
+    u64 oneshots_played = 0;
+    u64 oneshots_skipped = 0;
+    f32 reverb_wet = 0.0f;     // smoothed reverb send currently applied
+    f32 reverb_decay_s = 0.0f; // smoothed decay time currently applied
 };
 
 struct ListenerState {
@@ -55,7 +70,15 @@ struct VoiceDesc {
     Attenuation attenuation = Attenuation::Inverse;
     f32 min_distance = 1.0f;
     f32 max_distance = 50.0f;
+    f32 rolloff = 1.0f;
+    f32 doppler_factor = 0.0f; // velocities come from update(); 0 = no doppler
+    bool occlusion_enabled = false;
+    f32 occlusion_lpf_min_hz = 800.0f;
+    f32 occlusion_gain_db = -12.0f;
 };
+
+/// "inverse" | "linear" | "exponential" | "none" (unknown -> Inverse).
+[[nodiscard]] Attenuation parse_attenuation(std::string_view name) noexcept;
 
 /// Mixed PCM block (interleaved f32) used for headless snapshots and tests.
 struct PcmSnapshot {
@@ -102,7 +125,18 @@ public:
     void set_ecs_voice_playing(u64 entity_id, bool playing);
 
     /// Starts voices for ECS AudioSource entities and tracks the AudioListener entity.
+    /// Final engine gain = master_volume() * AudioListener.master_volume.
     [[nodiscard]] Result<void> sync_from_ecs(ecs::World& world);
+
+    /// sync_from_ecs + per-frame environment: doppler velocities (position delta / dt, > 100 m/s
+    /// treated as a teleport), occlusion (~10 Hz per voice, smoothed), ReverbZone blending,
+    /// AmbientLayer fades and AmbientOneShot scheduling.
+    [[nodiscard]] Result<void> update(ecs::World& world, f32 dt);
+
+    void set_occlusion_query(OcclusionQuery query);
+    /// Mixer parameter read by AmbientLayer / AmbientOneShot ("altitude" is built in).
+    void set_ambience_parameter(std::string_view name, f32 value);
+    [[nodiscard]] AudioStats stats() const;
 
     /// Mixes `frame_count` frames offline (null backend) and returns the interleaved PCM.
     [[nodiscard]] Result<PcmSnapshot> render_pcm(u32 frame_count);

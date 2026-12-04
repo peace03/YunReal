@@ -1,5 +1,6 @@
 add_executable(yr_runtime_tests
     test_runtime.cpp
+    test_runtime_audio.cpp
     test_runtime_hdri.cpp
     test_runtime_instancing.cpp
     test_runtime_rt_gi.cpp

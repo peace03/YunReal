@@ -51,6 +51,10 @@ void apply_script_audio(audio::AudioEngine& audio,
             audio.set_ecs_voice_playing(q.entity_id, q.playing);
             continue;
         }
+        if (q.kind == script::ScriptAudioRequest::Kind::SetParameter) {
+            audio.set_ambience_parameter(q.clip, q.volume);
+            continue;
+        }
         audio::VoiceDesc d;
         d.volume = q.volume;
         d.pitch = q.pitch;
@@ -689,7 +693,7 @@ Result<SimStepResult> EngineRuntime::step_simulation(u32 steps, f32 fixed_dt, u6
             }
         }
         if (impl_->audio_initialized) {
-            if (auto r = sync_audio(impl_->audio_engine, impl_->world); !r) {
+            if (auto r = impl_->update_audio(fixed_dt); !r) {
                 return std::unexpected(r.error());
             }
             if (impl_->config.headless) {
