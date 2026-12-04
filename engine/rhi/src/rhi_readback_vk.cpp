@@ -108,7 +108,8 @@ Result<std::vector<u8>> RhiDeviceVk::readback_texture(TextureHandle handle) {
     const nvrhi::ResourceStates restore_state = internal_tex->initial_state;
     const nvrhi::TextureHandle nvrhi_tex = internal_tex->texture;
 
-    if (tex_desc.format == Format::Unknown || is_depth_format(tex_desc.format)) {
+    if (tex_desc.format == Format::Unknown || is_depth_format(tex_desc.format) ||
+        format_block_bytes(tex_desc.format) != 0u) {
         return make_error(ErrorCode::InvalidArgument,
                           "Texture format is not supported for color readback.");
     }

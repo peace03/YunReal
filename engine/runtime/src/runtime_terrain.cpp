@@ -8,6 +8,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <execution>
 
 namespace yr::runtime {
 
@@ -58,6 +60,14 @@ Result<std::vector<f32>> load_terrain_heights(const std::filesystem::path& scene
     return heights;
 }
 
+bool terrain_use_bc(bool requested, bool supported, bool& warned) {
+    if (requested && !supported && !warned) {
+        log_warn("Terrain compress_layers ignored: the GPU has no BC texture formats (layers stay RGBA8).");
+        warned = true;
+    }
+    return requested && supported;
+}
+
 } // namespace detail
 
 namespace {
@@ -81,7 +91,7 @@ constexpr std::array<u8, 4> kDefaultOrm{255, 230, 0, 255};     // no occlusion, 
     std::string s = std::to_string(entity) + '|' + detail::path_to_utf8(scene_dir) + '|' + t.heightmap + '|' +
                     std::to_string(t.heightmap_width) + 'x' + std::to_string(t.heightmap_height) + '|' +
                     std::to_string(t.height_scale) + '|' + std::to_string(t.height_offset) + '|' + t.macro_albedo +
-                    '|' + t.virtual_texture_pack + '|' + t.macro_normal;
+                    '|' + t.virtual_texture_pack + '|' + t.macro_normal + (t.compress_layers ? "|bc" : "");
     for (const auto& m : t.splatmaps) s += '|' + m;
     for (const auto& l : t.layers) s += '|' + l.albedo + ',' + l.normal + ',' + l.orm + ',' + l.height;
     return s;
@@ -97,8 +107,13 @@ constexpr std::array<u8, 4> kDefaultOrm{255, 230, 0, 255};     // no occlusion, 
 
 class TerrainBuilder {
 public:
-    TerrainBuilder(rhi::IRhiDevice& device, const std::filesystem::path& scene_dir, std::vector<rhi::TextureHandle>& owned)
-        : device_(device), scene_dir_(scene_dir), owned_(owned) {}
+    TerrainBuilder(rhi::IRhiDevice& device, const std::filesystem::path& scene_dir, std::vector<rhi::TextureHandle>& owned,
+                   bool compress_layers = false)
+        : device_(device), scene_dir_(scene_dir), owned_(owned), compress_layers_(compress_layers) {}
+
+    /// GPU bytes of every texture created so far (mips included) and of the layer arrays alone.
+    [[nodiscard]] u64 bytes() const noexcept { return bytes_; }
+    [[nodiscard]] u64 layer_bytes() const noexcept { return layer_bytes_; }
 
     Result<rhi::TextureHandle> heights(const std::vector<f32>& values, u32 w, u32 d) {
         auto tex = device_.create_texture({.width = w, .height = d, .format = rhi::Format::R32_FLOAT,
@@ -106,6 +121,7 @@ public:
         if (!tex) return std::unexpected(tex.error());
         owned_.push_back(*tex);
         auto bytes = std::span<const u8>(reinterpret_cast<const u8*>(values.data()), values.size() * sizeof(f32));
+        bytes_ += bytes.size();
         if (auto r = device_.upload_texture(*tex, bytes); !r) return std::unexpected(r.error());
         return *tex;
     }
@@ -128,25 +144,40 @@ public:
         while (slices.size() < 2u) slices.push_back(slices.back());
         std::vector<std::vector<asset::ImageRgba8>> mips;
         for (const auto& s : slices) mips.push_back(asset::generate_mip_chain(s, srgb));
-        return upload_array(mips, srgb, name);
+        const u64 before = bytes_;
+        auto tex = upload_array(mips, srgb, name, compress_layers_);
+        layer_bytes_ += bytes_ - before;
+        return tex;
     }
 
 private:
+    /// `compress`: the sRGB array (albedo + height in alpha) as BC3, the linear ones (normal, ORM) as BC1.
+    // ponytail: BC1 normals band slightly; BC5 + z reconstruction in the shader if that shows.
     Result<rhi::TextureHandle> upload_array(const std::vector<std::vector<asset::ImageRgba8>>& slices, bool srgb,
-                                            const char* name) {
+                                            const char* name, bool compress = false) {
         const auto& base = slices.front().front();
+        const rhi::Format format = compress ? (srgb ? rhi::Format::BC3_SRGB : rhi::Format::BC1_UNORM)
+                                            : (srgb ? rhi::Format::RGBA8_SRGB : rhi::Format::RGBA8_UNORM);
         auto tex = device_.create_texture({.width = base.width, .height = base.height,
                                            .mip_levels = static_cast<u32>(slices.front().size()),
-                                           .format = srgb ? rhi::Format::RGBA8_SRGB : rhi::Format::RGBA8_UNORM,
+                                           .format = format,
                                            .debug_name = name,
                                            .array_size = slices.size() > 1u ? static_cast<u32>(slices.size()) : 1u});
         if (!tex) return std::unexpected(tex.error());
         owned_.push_back(*tex);
+        std::vector<std::vector<std::vector<u8>>> blocks(compress ? slices.size() : 0u);
+        std::for_each(std::execution::par, blocks.begin(), blocks.end(), [&](std::vector<std::vector<u8>>& out) {
+            const auto& chain = slices[static_cast<usize>(&out - blocks.data())];
+            for (const auto& level : chain) out.push_back(asset::encode_bc(level, srgb));
+        });
         for (u32 s = 0; s < slices.size(); ++s) {
             for (u32 level = 0; level < slices[s].size(); ++level) {
-                if (auto r = device_.upload_texture_slice(*tex, slices[s][level].pixels, level, s); !r) {
+                const std::span<const u8> payload = compress ? std::span<const u8>(blocks[s][level])
+                                                             : std::span<const u8>(slices[s][level].pixels);
+                if (auto r = device_.upload_texture_slice(*tex, payload, level, s); !r) {
                     return std::unexpected(r.error());
                 }
+                bytes_ += payload.size();
             }
         }
         return *tex;
@@ -155,6 +186,9 @@ private:
     rhi::IRhiDevice& device_;
     const std::filesystem::path& scene_dir_;
     std::vector<rhi::TextureHandle>& owned_;
+    bool compress_layers_ = false;
+    u64 bytes_ = 0;
+    u64 layer_bytes_ = 0;
 };
 
 [[nodiscard]] asset::ImageRgba8 solid(u32 res, std::array<u8, 4> c) {
@@ -164,16 +198,12 @@ private:
     return img;
 }
 
-/// Loads `key` (or a solid `fallback` when empty) and checks the shared layer resolution.
-Result<asset::ImageRgba8> layer_image(TerrainBuilder& b, std::string_view key, u32 res, std::array<u8, 4> fallback) {
-    if (key.empty()) return solid(res, fallback);
-    auto img = b.image(key);
-    if (!img) return std::unexpected(img.error());
-    if (img->width != res || img->height != res) {
-        return make_error(ErrorCode::InvalidArgument, "Terrain layer textures must share one square resolution.",
-                          std::string(key));
-    }
-    return img;
+/// Square `res` slice of a layer texture: a solid `fallback` when absent (width 0), the image itself
+/// when it already is res x res (unchanged bytes), else resampled.
+[[nodiscard]] asset::ImageRgba8 fit_layer(asset::ImageRgba8& img, u32 res, std::array<u8, 4> fallback) {
+    if (img.width == 0u) return solid(res, fallback);
+    if (img.width == res && img.height == res) return std::move(img);
+    return asset::resize_rgba8(img, res, res);
 }
 
 Result<render::PbrTerrainData> build_terrain(TerrainBuilder& b, const std::filesystem::path& scene_dir,
@@ -191,33 +221,32 @@ Result<render::PbrTerrainData> build_terrain(TerrainBuilder& b, const std::files
     if (!heights) return std::unexpected(heights.error());
     d.heights = *heights;
 
-    // Shared layer resolution: the first texture any layer names (4 px when all are defaults).
+    // Layer textures may differ in size: every slice of the three Texture2DArrays is resampled to the
+    // largest side among them (4 px when all are defaults); same-size square textures upload unchanged.
+    std::vector<std::array<asset::ImageRgba8, 4>> src(t.layers.size()); // albedo, normal, orm, height
     u32 res = 0;
-    for (const auto& l : t.layers) {
-        for (const std::string* key : {&l.albedo, &l.normal, &l.orm, &l.height}) {
-            if (res != 0u || key->empty()) continue;
-            auto img = b.image(*key);
+    for (usize i = 0; i < t.layers.size(); ++i) {
+        const auto& l = t.layers[i];
+        const std::array<const std::string*, 4> keys{&l.albedo, &l.normal, &l.orm, &l.height};
+        for (usize k = 0; k < keys.size(); ++k) {
+            if (keys[k]->empty()) continue;
+            auto img = b.image(*keys[k]);
             if (!img) return std::unexpected(img.error());
-            res = img->width;
+            res = std::max({res, img->width, img->height});
+            src[i][k] = std::move(*img);
         }
     }
     res = res == 0u ? 4u : res;
     std::vector<asset::ImageRgba8> albedo, normal, orm;
-    for (const auto& l : t.layers) {
-        auto a = layer_image(b, l.albedo, res, kDefaultAlbedo);
-        auto n = layer_image(b, l.normal, res, kDefaultNormal);
-        auto o = layer_image(b, l.orm, res, kDefaultOrm);
-        if (!a) return std::unexpected(a.error());
-        if (!n) return std::unexpected(n.error());
-        if (!o) return std::unexpected(o.error());
-        if (!l.height.empty()) {
-            auto h = layer_image(b, l.height, res, kDefaultAlbedo);
-            if (!h) return std::unexpected(h.error());
-            for (usize i = 0; i < a->pixels.size(); i += 4u) a->pixels[i + 3u] = h->pixels[i]; // height -> alpha
+    for (auto& s : src) {
+        asset::ImageRgba8 a = fit_layer(s[0], res, kDefaultAlbedo);
+        if (s[3].width != 0u) {
+            const asset::ImageRgba8 h = fit_layer(s[3], res, kDefaultAlbedo);
+            for (usize i = 0; i < a.pixels.size(); i += 4u) a.pixels[i + 3u] = h.pixels[i]; // height -> alpha
         }
-        albedo.push_back(std::move(*a));
-        normal.push_back(std::move(*n));
-        orm.push_back(std::move(*o));
+        albedo.push_back(std::move(a));
+        normal.push_back(fit_layer(s[1], res, kDefaultNormal));
+        orm.push_back(fit_layer(s[2], res, kDefaultOrm));
     }
     auto ah = b.layer_array(std::move(albedo), true, "terrain_layer_albedo_height");
     auto nm = b.layer_array(std::move(normal), false, "terrain_layer_normal");
@@ -309,13 +338,27 @@ void EngineRuntime::Impl::update_terrain_render() {
     if (signature != terrain_gpu.signature) {
         destroy_terrain_gpu();
         terrain_gpu.signature = signature;
-        TerrainBuilder builder(*device, active_scene_dir, terrain_gpu.owned);
+        const bool bc = detail::terrain_use_bc(terrain->compress_layers, device->capabilities().bc_compression_supported,
+                                               warned_terrain_bc);
+        TerrainBuilder builder(*device, active_scene_dir, terrain_gpu.owned, bc);
         auto built = build_terrain(builder, active_scene_dir, *terrain);
         if (built) {
             terrain_gpu.data = *built;
+            terrain_gpu.texture_bytes = builder.bytes();
             if (!terrain->virtual_texture_pack.empty()) {
                 terrain_gpu.vt = open_terrain_vt(*device, active_scene_dir, terrain->virtual_texture_pack);
             }
+            // ponytail: SVT counts its page cache only (the indirection mips are a few hundred KB at most).
+            const u64 vt_bytes = terrain_gpu.vt ? u64{terrain_gpu.vt->capacity()} * render::terrain_vt::kPagePayload *
+                                                      render::terrain_vt::kPagePayload * 4u
+                                                : 0u;
+            terrain_gpu.texture_bytes += vt_bytes;
+            char line[192];
+            std::snprintf(line, sizeof(line), "Terrain GPU textures: %.1f MiB (layer arrays %.1f MiB %s, SVT cache %.1f MiB)",
+                          static_cast<f64>(terrain_gpu.texture_bytes) / 1048576.0,
+                          static_cast<f64>(builder.layer_bytes()) / 1048576.0,
+                          bc ? "BC3/BC1" : "RGBA8", static_cast<f64>(vt_bytes) / 1048576.0);
+            log_info(line);
         } else {
             log_warn("Terrain not rendered (" + describe(built.error()) + ")"); // once per signature
             // Free textures created before the failing step; keep the signature so it is not retried.

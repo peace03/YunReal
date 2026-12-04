@@ -2,14 +2,19 @@ add_executable(yunreal_cli
     src/cmd_asset_import.cpp
     src/cmd_project.cpp
     src/cmd_hlod.cpp
+    src/cmd_vt.cpp
     src/headless_renderer.cpp
     src/hlod_write.cpp
     src/hlod_baker.cpp
     src/main.cpp
 )
 
+# `vt build` writes packs with the runtime-internal SVT pack writer.
+target_include_directories(yunreal_cli PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../engine/runtime/src")
+
 target_link_libraries(yunreal_cli
     PRIVATE
+        yr::runtime
         yr::ai_bridge
         yr::ecs
         yr::asset

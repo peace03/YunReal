@@ -206,6 +206,8 @@ export interface Terrain {
     macro_tint_blur_m?: number;
     /** Layer anti-tiling (default false): noise-picked UV offsets break the tile repetition. */
     anti_tiling?: boolean;
+    /** Block-compress the layer arrays (default false): BC3 albedo + height, BC1 normal / ORM, ~1/6 VRAM. */
+    compress_layers?: boolean;
     /** At most 8. */
     holes?: TerrainHole[];
     clipmap_cell_m?: number;

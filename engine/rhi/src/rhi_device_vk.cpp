@@ -268,6 +268,11 @@ Result<void> RhiDeviceVk::initialize() {
         VkPhysicalDeviceFeatures b{};
         b.independentBlend = VK_TRUE;
         caps_.independent_blend_supported = phys_device.enable_features_if_present(b);
+        if (desc_.prefer_bc_compression) {
+            VkPhysicalDeviceFeatures bc{};
+            bc.textureCompressionBC = VK_TRUE; // Terrain.compress_layers
+            caps_.bc_compression_supported = phys_device.enable_features_if_present(bc);
+        }
     }
 
     if (desc_.prefer_mesh_shaders) {
@@ -425,6 +430,9 @@ Result<TextureHandle> RhiDeviceVk::create_texture(const TextureDesc& desc) {
                           "Cubemap textures require depth == 1 and array_size a multiple of 6.");
     }
 
+    if (format_block_bytes(desc.format) != 0u && !caps_.bc_compression_supported) {
+        return make_error(ErrorCode::UnsupportedFeature, "BC texture formats are not supported by this device.");
+    }
     const nvrhi::Format nvrhi_format = to_nvrhi_format(desc.format);
     if (nvrhi_format == nvrhi::Format::UNKNOWN) {
         return make_error(ErrorCode::InvalidArgument, "Unsupported texture format.");
@@ -800,9 +808,15 @@ Result<void> RhiDeviceVk::upload_texture_slice(TextureHandle handle,
     if (array_slice >= std::max(1u, t->desc.array_size)) {
         return make_error(ErrorCode::InvalidArgument, "Texture upload array slice out of range.");
     }
-    const u32 mip_width = std::max(1u, t->desc.width >> mip_level);
-    const u32 mip_height = std::max(1u, t->desc.height >> mip_level);
-    const u32 bpp = format_bytes_per_pixel(t->desc.format);
+    u32 mip_width = std::max(1u, t->desc.width >> mip_level);
+    u32 mip_height = std::max(1u, t->desc.height >> mip_level);
+    u32 bpp = format_bytes_per_pixel(t->desc.format);
+    if (const u32 block = format_block_bytes(t->desc.format); block != 0u) {
+        // Block-compressed: one "pixel" per 4x4 block, rows of blocks.
+        mip_width = (mip_width + 3u) / 4u;
+        mip_height = (mip_height + 3u) / 4u;
+        bpp = block;
+    }
     if (static_cast<size_t>(mip_width) > std::numeric_limits<size_t>::max() / bpp) {
         return make_error(ErrorCode::InvalidArgument, "Texture row pitch overflows size_t.");
     }

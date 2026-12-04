@@ -4,6 +4,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "runtime_internal.hpp"
 #include "yunreal/asset/image_io.hpp"
 #include "yunreal/core/log.hpp"
 #include "yunreal/ecs/components.hpp"
@@ -123,6 +124,20 @@ std::string terrain_scene(yr::u32 n, yr::f32 spacing, std::string_view camera, b
   ]
 })";
 }
+
+struct LogCapture {
+    std::vector<std::string> lines;
+    std::shared_ptr<spdlog::logger> logger = yr::get_logger();
+    std::shared_ptr<spdlog::sinks::callback_sink_st> sink = std::make_shared<spdlog::sinks::callback_sink_st>(
+        [this](const spdlog::details::log_msg& msg) { lines.emplace_back(msg.payload.data(), msg.payload.size()); });
+    LogCapture() { logger->sinks().push_back(sink); }
+    ~LogCapture() { std::erase(logger->sinks(), sink); }
+    LogCapture(const LogCapture&) = delete;
+    LogCapture& operator=(const LogCapture&) = delete;
+    [[nodiscard]] long count(std::string_view needle) const {
+        return static_cast<long>(std::ranges::count_if(lines, [&](const std::string& l) { return l.find(needle) != std::string::npos; }));
+    }
+};
 
 bool has_pass(const std::vector<yr::ai_bridge::PassTimingReport>& passes, std::string_view prefix) {
     return std::any_of(passes.begin(), passes.end(), [&](const auto& p) { return p.pass_name.starts_with(prefix); });
@@ -254,7 +269,7 @@ TEST_CASE("Runtime: a failed Terrain asset build releases its textures and recov
     constexpr yr::u32 kN = 129;
     (void)write_r16(tmp.dir / "height.r16", kN);
     write_layers(tmp.dir, 64);
-    write_png(tmp.dir / "layer1.png", 32, [](yr::u32, yr::u32) { return std::array<yr::u8, 4>{0, 255, 0, 255}; });
+    std::filesystem::remove(tmp.dir / "layer1.png");
     const auto scene = tmp.dir / "terrain.yun.scene.json";
     write_text_file(scene, terrain_scene(kN, 1.0f,
                                          R"("Transform": { "position": [0, 40, 60], "rotation_euler_deg": [-30, 0, 0] },)",
@@ -275,21 +290,127 @@ TEST_CASE("Runtime: a failed Terrain asset build releases its textures and recov
         SKIP("Headless Vulkan runtime unavailable: " << yr::describe(init.error()));
     }
     REQUIRE(rt.load_scene_file(scene).has_value());
-    // layer1.png is 32 px while the others are 64 px: the build fails after the height texture
-    // was created; the frame renders without terrain and nothing dangles.
+    // layer1.png is missing: the build fails after the height texture was created; the frame
+    // renders without terrain and nothing dangles.
     for (int i = 0; i < 3; ++i) {
         const auto report = rt.profile_frame(1);
         REQUIRE(report.has_value());
         CHECK_FALSE(has_pass(report->passes, "terrain_gbuffer"));
         CHECK(report->validation_errors == 0u);
     }
-    // Pointing the layer at a matching texture changes the asset signature and rebuilds.
+    // Pointing the layer at an existing texture changes the asset signature and rebuilds.
     auto& terrain = rt.world().raw().lookup("Ground").get_mut<yr::ecs::Terrain>();
     terrain.layers[1].albedo = "layer2.png";
     const auto fixed = rt.profile_frame(1);
     REQUIRE(fixed.has_value());
     CHECK(has_pass(fixed->passes, "terrain_gbuffer"));
     CHECK(fixed->validation_errors == 0u);
+}
+
+TEST_CASE("Runtime: Terrain layers of different resolutions are resampled to the largest",
+          "[runtime][terrain][gpu]") {
+    TempDirGuard tmp;
+    constexpr yr::u32 kN = 129;
+    (void)write_r16(tmp.dir / "height.r16", kN);
+    write_layers(tmp.dir, 64);
+    write_png(tmp.dir / "layer1.png", 32, [](yr::u32, yr::u32) { return std::array<yr::u8, 4>{0, 255, 0, 255}; });
+    write_png(tmp.dir / "layer2.png", 128, [](yr::u32, yr::u32) { return std::array<yr::u8, 4>{0, 0, 255, 255}; });
+    const auto scene = tmp.dir / "terrain.yun.scene.json";
+    write_text_file(scene, terrain_scene(kN, 1.0f,
+                                         R"("Transform": { "position": [0, 40, 60], "rotation_euler_deg": [-30, 0, 0] },)",
+                                         true));
+    LogCapture log;
+    yr::runtime::EngineRuntime rt;
+    if (auto init = rt.initialize({.headless = true,
+                                   .enable_validation = true,
+                                   .enable_rhi = true,
+                                   .enable_physics = false,
+                                   .enable_audio = false,
+                                   .enable_animation = false,
+                                   .enable_scripts = false,
+                                   .enable_particles = false,
+                                   .enable_hot_reload = false,
+                                   .width = 96,
+                                   .height = 64});
+        !init) {
+        SKIP("Headless Vulkan runtime unavailable: " << yr::describe(init.error()));
+    }
+    REQUIRE(rt.load_scene_file(scene).has_value());
+    const auto report = rt.profile_frame(1);
+    REQUIRE(report.has_value());
+    CHECK(has_pass(report->passes, "terrain_gbuffer"));
+    CHECK(report->validation_errors == 0u);
+    CHECK(log.count("Terrain not rendered") == 0);
+}
+
+TEST_CASE("Runtime: compress_layers block-compresses the layer arrays and reports the VRAM",
+          "[runtime][terrain][gpu]") {
+    TempDirGuard tmp;
+    constexpr yr::u32 kN = 129;
+    (void)write_r16(tmp.dir / "height.r16", kN);
+    write_layers(tmp.dir, 64);
+    const auto scene = tmp.dir / "terrain.yun.scene.json";
+    write_text_file(scene, terrain_scene(kN, 1.0f,
+                                         R"("Transform": { "position": [0, 40, 60], "rotation_euler_deg": [-30, 0, 0] },)",
+                                         true));
+    LogCapture log;
+    yr::runtime::EngineRuntime rt;
+    if (auto init = rt.initialize({.headless = true,
+                                   .enable_validation = true,
+                                   .enable_rhi = true,
+                                   .enable_physics = false,
+                                   .enable_audio = false,
+                                   .enable_animation = false,
+                                   .enable_scripts = false,
+                                   .enable_particles = false,
+                                   .enable_hot_reload = false,
+                                   .width = 96,
+                                   .height = 64});
+        !init) {
+        SKIP("Headless Vulkan runtime unavailable: " << yr::describe(init.error()));
+    }
+    REQUIRE(rt.load_scene_file(scene).has_value());
+    const auto frame = [&] {
+        const auto report = rt.profile_frame(1);
+        REQUIRE(report.has_value());
+        CHECK(has_pass(report->passes, "terrain_gbuffer"));
+        CHECK(report->validation_errors == 0u);
+        rt.rhi_device()->wait_idle();
+        auto albedo = rt.rhi_device()->readback_texture(rt.aov_texture("albedo"));
+        REQUIRE(albedo.has_value());
+        return std::pair{rt.last_frame_stats().terrain_texture_bytes, std::move(*albedo)};
+    };
+    const auto [raw_bytes, raw] = frame();
+    auto& terrain = rt.world().raw().lookup("Ground").get_mut<yr::ecs::Terrain>();
+    terrain.compress_layers = true;
+    const auto [bc_bytes, bc] = frame();
+    // Fixed part: 129^2 R32F heights + 128^2 splat RGBA8 with mips. Layers: 4 slices of 64^2 with mips,
+    // 12 bytes per texel RGBA8 vs 2 bytes BC3 + BC1 + BC1 (the 1x1 / 2x2 mips round up to a block).
+    constexpr yr::u64 kFixed = 129u * 129u * 4u + 21845u * 4u;
+    constexpr yr::u64 kLayerTexels = 4u * (4096u + 1024u + 256u + 64u + 16u + 4u + 1u);
+    CHECK(raw_bytes == kFixed + kLayerTexels * 12u);
+    CHECK(bc_bytes == kFixed + 4u * 2u * (256u + 64u + 16u + 4u + 1u + 1u + 1u) * 16u);
+    CHECK(log.count("layer arrays") == 2);
+    CHECK(log.count("BC3/BC1") == 1);
+    // Same picture up to the BC quantization.
+    REQUIRE(raw.size() == bc.size());
+    double diff = 0.0;
+    for (std::size_t i = 0; i < raw.size(); ++i) diff += std::abs(int(raw[i]) - int(bc[i]));
+    INFO("mean abs diff " << diff / static_cast<double>(raw.size()));
+    CHECK(diff / static_cast<double>(raw.size()) < 6.0);
+    CHECK(raw != bc);
+}
+
+TEST_CASE("Runtime: compress_layers falls back to RGBA8 with one warning without BC support", "[runtime][terrain]") {
+    LogCapture log;
+    bool warned = false;
+    CHECK(yr::runtime::detail::terrain_use_bc(true, true, warned));
+    CHECK_FALSE(yr::runtime::detail::terrain_use_bc(false, false, warned));
+    CHECK_FALSE(warned);
+    CHECK_FALSE(yr::runtime::detail::terrain_use_bc(true, false, warned));
+    CHECK_FALSE(yr::runtime::detail::terrain_use_bc(true, false, warned));
+    CHECK(warned);
+    CHECK(log.count("compress_layers ignored") == 1);
 }
 
 TEST_CASE("Runtime: Terrain G-Buffer pass fits the 1080p budget on a discrete GPU",
@@ -407,16 +528,7 @@ TEST_CASE("Runtime: a second Terrain is ignored with one warning naming it", "[r
     write_text_file(scene, scene_json);
     write_text_file(tmp.dir / "probe.ts", "export function onUpdate(ctx: any, dt: number): void {}\n");
 
-    struct LogCapture {
-        std::vector<std::string> lines;
-        std::shared_ptr<spdlog::logger> logger = yr::get_logger();
-        std::shared_ptr<spdlog::sinks::callback_sink_st> sink = std::make_shared<spdlog::sinks::callback_sink_st>(
-            [this](const spdlog::details::log_msg& msg) { lines.emplace_back(msg.payload.data(), msg.payload.size()); });
-        LogCapture() { logger->sinks().push_back(sink); }
-        ~LogCapture() { std::erase(logger->sinks(), sink); }
-        LogCapture(const LogCapture&) = delete;
-        LogCapture& operator=(const LogCapture&) = delete;
-    } log;
+    LogCapture log;
     yr::runtime::EngineRuntime rt;
     if (auto init = rt.initialize({.headless = true,
                                    .enable_rhi = true,
@@ -470,19 +582,7 @@ TEST_CASE("Runtime: a bad macro_normal is skipped with a warning and same-path e
     const auto scene = tmp.dir / "terrain.yun.scene.json";
     write_layers(tmp.dir, 64);
     write_text_file(scene, terrain_scene(kN, 1.0f, R"("Transform": { "position": [0, 40, 0] },)", true));
-    struct LogCapture {
-        std::vector<std::string> lines;
-        std::shared_ptr<spdlog::logger> logger = yr::get_logger();
-        std::shared_ptr<spdlog::sinks::callback_sink_st> sink = std::make_shared<spdlog::sinks::callback_sink_st>(
-            [this](const spdlog::details::log_msg& msg) { lines.emplace_back(msg.payload.data(), msg.payload.size()); });
-        LogCapture() { logger->sinks().push_back(sink); }
-        ~LogCapture() { std::erase(logger->sinks(), sink); }
-        LogCapture(const LogCapture&) = delete;
-        LogCapture& operator=(const LogCapture&) = delete;
-        [[nodiscard]] long count(std::string_view needle) const {
-            return static_cast<long>(std::ranges::count_if(lines, [&](const std::string& l) { return l.find(needle) != std::string::npos; }));
-        }
-    } log;
+    LogCapture log;
     yr::runtime::EngineRuntime rt;
     if (auto init = rt.initialize({.headless = true, .enable_validation = true, .enable_rhi = true,
                                    .enable_physics = false, .enable_audio = false, .enable_animation = false,

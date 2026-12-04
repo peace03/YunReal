@@ -1443,3 +1443,23 @@ TEST_CASE("Swapchain: creation needs a drawable window and a queried non-empty s
     CHECK_FALSE(swapchain_create_allowed(UVec2(800u, 600u), false, UVec2(800u, 600u)));
     CHECK_FALSE(swapchain_create_allowed(UVec2(0u, 0u), true, UVec2(800u, 600u)));
 }
+
+TEST_CASE("RHI: BC formats are an optional feature; without it BC textures are refused", "[rhi][vulkan][bc]") {
+    for (const bool prefer : {true, false}) {
+        auto dev = yr::rhi::create_rhi_device({.headless = true, .enable_validation = true, .prefer_bc_compression = prefer});
+        if (!dev) {
+            SKIP("Headless Vulkan unavailable: " << dev.error().message);
+        }
+        const bool bc = (*dev)->capabilities().bc_compression_supported;
+        CHECK((prefer || !bc));
+        auto tex = (*dev)->create_texture({.width = 8, .height = 8, .format = yr::rhi::Format::BC1_UNORM, .debug_name = "bc"});
+        CHECK(tex.has_value() == bc);
+        if (tex) {
+            const std::vector<yr::u8> blocks(4u * 8u, 0u); // 2x2 blocks
+            CHECK((*dev)->upload_texture(*tex, blocks).has_value());
+            (*dev)->wait_idle();
+            (*dev)->destroy_texture(*tex);
+        }
+        CHECK((*dev)->validation_error_count() == 0u);
+    }
+}

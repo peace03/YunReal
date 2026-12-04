@@ -33,7 +33,7 @@ TEST_CASE("Terrain component round-trips through the scene codec", "[ecs][scene]
                               "height":"grass_h.png","tiling_m":2.0},
                              {"albedo":"rock.png","tiling_m":4.0}],
                    "cliff_layer":1,"cliff_slope_threshold":0.8,"macro_albedo":"terrain/macro.png",
-                   "clipmap_levels":8,"cast_shadows":false,"layer":4,"macro_tint_strength":0.6,"anti_tiling":true,
+                   "clipmap_levels":8,"cast_shadows":false,"layer":4,"macro_tint_strength":0.6,"anti_tiling":true,"compress_layers":true,
                    "macro_normal":"terrain/macro_n.png","macro_normal_strength":0.75,"steep_detail_tiling_m":16.0,
                    "holes":[{"min":[10.0,20.0],"max":[30.5,40.0],"cut_collider":true},{"min":[1,2],"max":[3,4]}]}}}]})";
     REQUIRE(yr::ecs::load_scene_json(world, json).has_value());
@@ -55,6 +55,7 @@ TEST_CASE("Terrain component round-trips through the scene codec", "[ecs][scene]
     CHECK(t.macro_tint_strength == 0.6f);
     CHECK(t.macro_tint_blur_m == 0.0f); // default kept
     CHECK(t.anti_tiling);
+    CHECK(t.compress_layers);
     REQUIRE(t.holes.size() == 2u);
     CHECK(t.holes[0].max[0] == 30.5f);
     CHECK(t.holes[0].cut_collider);
@@ -79,6 +80,8 @@ TEST_CASE("Terrain component round-trips through the scene codec", "[ecs][scene]
     CHECK(yr::ecs::Terrain{}.macro_normal.empty()); // macro normal and steep detail off by default
     CHECK(yr::ecs::Terrain{}.steep_detail_tiling_m == 0.0f);
     CHECK_FALSE(yr::ecs::Terrain{}.anti_tiling); // off by default
+    CHECK_FALSE(yr::ecs::Terrain{}.compress_layers);
+    CHECK(t2.compress_layers);
     REQUIRE(t2.holes.size() == 2u);
     CHECK(t2.holes[0].min[1] == 20.0f);
     CHECK(t2.holes[0].cut_collider);

@@ -184,6 +184,56 @@ TEST_CASE("Terrain cliffs use triplanar projection without stretching", "[pbr][t
     CHECK(rig.device->validation_error_count() == 0u);
 }
 
+TEST_CASE("Terrain triplanar cliffs apply the cliff layer's normal map and ORM", "[pbr][terrain][material][vulkan]") {
+    TerrainRig rig;
+    const auto wall = [](f32 x, f32) { return std::clamp((x - 50.0f) * 8.0f, 0.0f, 40.0f); };
+    if (!rig.init(false, 129, 1.0f, Vec3(0.0f), wall)) return;
+    Textures tx{rig.device.get()};
+    auto t = terrain_data(rig.heights, 129, 129, 1.0f, Vec3(0.0f));
+    t.layer_count = 2;
+    t.cliff_layer = 1;
+    t.cliff_slope_threshold = 0.5f;
+    t.layer_tiling_m[1] = 64.0f; // large tiles: no tile-pattern fade toward the default roughness / normal
+    t.layer_albedo_height = tx.make(4, 2, [](u32 s, u32, u32) { return s == 0 ? kRed : Rgba{128, 128, 128, 128}; });
+    t.layer_orm = tx.make(4, 2, [](u32 s, u32, u32) { return s == 0 ? kDefaultOrm : Rgba{255, 51, 255, 255}; });
+    const auto cam = camera_at(Vec3(20.0f, 20.0f, 64.0f), Vec3(60.0f, 20.0f, 64.0f), rig.width, rig.height);
+
+    // Wall pixels (|normal x| > 0.8): mean |normal z| (the tangent x of the X projection is world z),
+    // mean roughness and metallic (8-bit).
+    const auto measure = [&](Rgba cliff_normal) {
+        t.layer_normal = tx.make(4, 2, [&](u32 s, u32, u32) { return s == 0 ? kFlatNormal : cliff_normal; });
+        rig.pbr.set_terrain(t);
+        rig.gbuffer(cam);
+        const auto normal = rig.device->readback_texture(rig.bundle.targets.normal);
+        const auto rm = rig.device->readback_texture(rig.bundle.targets.roughness_metallic);
+        REQUIRE(normal.has_value());
+        REQUIRE(rm.has_value());
+        std::array<f32, 3> sum{};
+        u32 n = 0;
+        for (u32 y = 0; y < rig.height; ++y) {
+            for (u32 x = 0; x < rig.width; ++x) {
+                const auto nv = read_rgba16f(*normal, rig.width, x, y);
+                if (!(std::abs(nv[0]) > 0.8f)) continue;
+                const Rgba r = read_rgba8(*rm, rig.width, x, y);
+                sum[0] += std::abs(nv[2]);
+                sum[1] += r[1];
+                sum[2] += r[2];
+                ++n;
+            }
+        }
+        REQUIRE(n > rig.width * rig.height / 4u);
+        return std::array<f32, 3>{sum[0] / static_cast<f32>(n), sum[1] / static_cast<f32>(n), sum[2] / static_cast<f32>(n)};
+    };
+    const auto flat = measure(kFlatNormal);
+    const auto tilted = measure(Rgba{191, 128, 238, 255}); // tangent (0.5, 0, 0.87): 30 degrees toward +u
+    INFO("flat |nz| " << flat[0] << " tilted |nz| " << tilted[0] << " roughness " << flat[1] << " metallic " << flat[2]);
+    CHECK(flat[0] < 0.05f);
+    CHECK(tilted[0] > 0.35f); // the cliff normal map tilts the wall normal
+    CHECK(std::abs(flat[1] - 51.0f) < 10.0f);  // cliff ORM roughness, not layer 0's 230 (wall foot blends)
+    CHECK(std::abs(flat[2] - 255.0f) < 10.0f); // cliff ORM metallic, not 0
+    CHECK(rig.device->validation_error_count() == 0u);
+}
+
 TEST_CASE("Terrain cliff layer switches at the slope threshold", "[pbr][terrain][material][vulkan]") {
     TerrainRig rig;
     // 45 degree plane: |N.y| = 0.707.

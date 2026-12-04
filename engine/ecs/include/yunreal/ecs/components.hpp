@@ -210,8 +210,8 @@ struct CharacterController {
     bool enabled = true;
 };
 
-/// One terrain material layer (ECR-G01). Textures tile in world XZ every `tiling_m` meters; all
-/// layers of a terrain must share one resolution per map. `height` (R) drives height blending.
+/// One terrain material layer (ECR-G01). Textures tile in world XZ every `tiling_m` meters; sizes may
+/// differ (all are resampled to the largest side, square). `height` (R) drives height blending.
 struct TerrainLayer {
     std::string albedo;
     std::string normal;
@@ -275,6 +275,9 @@ struct Terrain {
     /// Layer anti-tiling: noise-picked per-area UV offsets break the tile repetition (a second
     /// fetch only in transition bands). false = unchanged output.
     bool anti_tiling = false;
+    /// Layer arrays block-compressed at load (albedo + height BC3, normal / ORM BC1): ~1/6 of the
+    /// RGBA8 VRAM, small color / normal quantization. false = uncompressed, unchanged output.
+    bool compress_layers = false;
     std::vector<TerrainHole> holes;    // at most 8
     f32 clipmap_cell_m = 0.5f;
     u32 clipmap_levels = 7;
