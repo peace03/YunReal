@@ -1,4 +1,4 @@
-# AI VFX 2단계 첫 묶음 — VFX 전용 품질 바닥 보고서
+# AI VFX 2단계 — VFX 품질 바닥·메인 연동 보고서
 
 - 작성일: 2026-12-05
 - 브랜치: `peace03/vfx-p2` (기준 main `a6c56a9`). main 병합·push는 하지 않았습니다.
@@ -363,3 +363,72 @@ VFX 모듈·리뷰 CLI 밖에서 바뀐 파일입니다.
 - `powershell -ExecutionPolicy Bypass -File scripts/build.ps1 -Preset windows-msvc-debug -Test`: **495개 중 495개 통과**, 컴파일 경고 0. 첫 실행은 링크 중 `vfx_review_sort.cpp.obj` 손상(LNK1236, 동시 빌드 흔적)으로 멈춰, 그 오브젝트만 지우고 다시 돌렸습니다.
 - `yr_runtime_tests "[vfx]"`: 6건 통과(순회 순서 불변, 껐다 켜기, NaN, 유리·물 비트 동일, 객체 순서 포함).
 - 바뀐 공유 파일: `engine/render/include/yunreal/render/pbr_passes.hpp`(`PbrTransparentRange`, `render_transparent` 기본 인자, `set_late_transparent_cutoff`), `engine/render/pbr/src/pbr_transparent.cpp`, `pbr_rdg.cpp`, `pbr_internal.hpp`, `engine/runtime/src/runtime_frame.cpp`, `runtime_sim.cpp`. 셰이더 변경은 없습니다.
+
+## 8. 네 번째 묶음 — 마지막 리뷰 수정
+
+### 8.1 수정 내용
+
+| 지적 | 확인과 수정 | 커밋 |
+|---|---|---|
+| Major: 거리 컷오프 깜빡임 | 코드로 확인했습니다. 7.2 의 컷오프(가장 먼 이펙트까지 거리)는 매 프레임 바뀌므로, 카메라만 움직여도 같은 유리가 deferred(하늘 앞이면 소실, 포그 적용)와 late(보임, 포그 없음)를 오갔습니다. 거리 분할을 버리고, **켜진 `VfxEffect` 가 하나라도 있으면 물이 아닌 투명 메시를 모두 late 경로**에서 이펙트와 거리순으로 교차해 그립니다(`PbrPipeline::set_late_transparents(bool)` 가 `set_late_transparent_cutoff` 를 대체). 이펙트가 없거나 모두 꺼지면 `deferred_lighting` 의 투명 그리기 목록은 이전과 같습니다 | `fca2d24` |
+| 정렬 키 통일(Codex Major, 심층 Minor-3) | 이펙트끼리는 시선 깊이, 이펙트와 유리는 유클리드 거리 제곱이었습니다. `build_draw_order` 의 이펙트 순서도 `vfx_effect_distance_sq`(경계 중심까지 거리 제곱)로 바꿔 한 키로 맞췄습니다. 리뷰 CLI 의 P2 경로도 같은 함수를 쓰므로, 시선 깊이와 거리 순서가 엇갈리는 이펙트 쌍(화면 가장자리)은 P2 리뷰 시트의 그리는 순서가 바뀔 수 있습니다. P1 경로는 이 함수를 쓰지 않습니다 | `3ef1d51` |
+| Minor-1: late 유리 IBL | late 람다가 등록 시점의 IBL 을 캡처하던 것을, 실행 시점에 `dynamic_sky ? current_ibl() : ibl` 로 읽게 바꿨습니다(`deferred_lighting` 과 같은 방식) | `fca2d24` |
+| Nit: NaN 거리 중복 | `render_transparent` 가 NaN 거리를 +inf 로 취급합니다. 거리 창은 +inf 로 끝나는 창 하나에만 들어가므로 한 번만 그려지고, 정렬 비교도 안전해집니다 | `fca2d24` |
+| Nit: 주석 위치 | `PbrTransparentRange` 를 `PbrPipeline` 문서 주석 위로 옮겼습니다 | `fca2d24` |
+| Minor-2: 가까운 유리가 레거시 파티클을 덮음 | 지시대로 고치지 않고 한계로 남깁니다(8.4) | — |
+
+- late 유리 포그: 포그는 `PostFx` 의 하늘·포그 패스가 `hdr_lit` 에 적용하므로, 그 뒤에 그리는 유리에 싸게 넣으려면 투명 셰이더에 포그 상수와 계산을 넣어야 합니다(공유 셰이더 변경). 이번에는 하지 않고 한계로 남깁니다.
+- 테스트 추가: `Runtime VFX: with an effect on, glass takes the late path whatever its distance` — 이펙트보다 **먼** 하늘 앞 유리가 이펙트가 켜져 있을 때 보이는지 확인합니다. 유리를 강제로 deferred 에 두면 차이 최대 0 으로 실패하는 것을 확인한 뒤 되돌렸습니다.
+
+### 8.2 게임 화면 동일성 (12시점)
+
+`C:\Project\Walking_Simulator_TestGame` 은 읽기만 하고, 작업 트리 상태(`6f210d2` + 미커밋 `scenes/main` 등)를 scratchpad 사본으로 복사해 썼습니다. 디버그 빌드 두 개 — 기준 main `9ac2e3e`(분리 worktree), 이 브랜치(main 병합 후 `f7f26d6`) — 의 `yunreal_player` 로 1280×720, 30프레임 헤드리스 캡처를 했습니다. 시점은 `apply_bundle2/tools/mk.py` 의 gm 8개·sea 3개와 `verify_requests_23ed0de/tools/mk.py` 의 봉수대 점화(`beacon_flame_1` 점화 높이, 스크립트 끔)이고, 태양은 15:30 에 고정했습니다.
+
+| 시점 | `lit.png` | 검증 오류(기준/브랜치) |
+|---|---|---|
+| gm_start, gm_tangerine, gm_altar, gm_altar_far, gm_orchard, gm_oreum, gm_pearl, gm_lighthouse | **8개 모두 바이트 동일** | 0 / 0 |
+| sea_coast, sea_shallow, sea_sea | **3개 모두 바이트 동일** | 0 / 0 |
+| beacon_lit | 첫 쌍은 1픽셀(1단계) 차이. 같은 빌드를 다시 돌려도 **두 빌드 모두 같은 두 해시**(`09192bd58358`, `492ad414cfb4`) 사이를 오갑니다. 기준 main 만으로도 재현되는 레거시 `ParticleEmitter` 의 실행 간 차이이며, 같은 해시끼리는 바이트 동일합니다 | 0 / 0 |
+
+- 패스 목록도 두 빌드가 같습니다(게임 씬에는 `VfxEffect` 가 없습니다).
+
+### 8.3 비용 (ms)
+
+1280×720, 60프레임, 디버그 빌드, 5회 중앙값. 7.4 와 같은 씬(맑은 유리 + 짙은 유리 + 바다 + 공 이펙트 1개)입니다. 이제 이펙트가 있으면 유리 2장이 모두 늦게 그려집니다.
+
+| 씬 | `pbr_deferred_lighting` | `vfx_effects_draw`(늦은 유리 포함) | 프레임 GPU | 프레임 CPU |
+|---|---|---|---|---|
+| 이펙트 없음 | 0.169 | — | 1.107 | 3.70 |
+| 이펙트 있음(유리 2장 모두 late) | 0.178 | 0.013 | 1.194 | 5.15 |
+
+2단계 전체 비용 요약:
+
+| 항목 | GPU | CPU |
+|---|---|---|
+| 리뷰 렌더러 P2 품질 바닥(vortex_p2, 단계 high/low) | 약 0.03 / 0.015 ms | +3.0 / +0.8 ms(CPU 정렬·리드백) |
+| 메인 런타임 이펙트 1개 + 늦은 유리 | +0.09 ms 프레임(그리기 0.013 ms) | +1.5 ms(디버그) |
+| 이펙트 없는 씬 | 0(패스·자원 없음) | 0 |
+
+### 8.4 남은 한계 (7.5 갱신)
+
+1. **이펙트를 켜고 끄면 유리 모양이 달라집니다.** 이펙트가 하나라도 켜지면 모든 비수면 투명 메시가 late 경로로 옮겨집니다. 그때는 하늘 앞 유리가 지워지지 않고(기존 결함 7.5-2 를 피함) 포그가 빠집니다. 꺼지면 main 과 같은 모습(하늘 앞 유리 소실, 포그 적용)으로 돌아갑니다. main 의 기본 동작은 바꾸지 않았습니다.
+2. **late 유리에는 포그·대기 원근이 없습니다.** 이펙트가 켜진 동안 씬의 모든 유리에 해당합니다(이전에는 이펙트보다 가까운 유리만). 투명 셰이더에 포그를 넣는 공유 셰이더 변경이 필요해 이번에는 하지 않았습니다.
+3. **가까운 유리가 레거시 파티클을 덮습니다(Minor-2).** 레거시 `ParticleEmitter` 는 late 유리보다 먼저(같은 `taa` 앞 지점) 그려지므로, 파티클이 유리 앞에 있어도 이펙트가 켜진 동안은 유리가 그 위에 그려집니다. 고치려면 레거시 파티클도 같은 교차 목록에 넣어야 합니다.
+4. 7.5 의 3·4·5·6·7 항(객체 단위 정렬, 인스턴싱 정렬, 물 굴절 속 이펙트, CPU 정렬 등)은 그대로입니다. 7.5-1 은 위 2 로 바뀌었습니다.
+5. 리뷰 P2 시트의 이펙트 간 순서 키가 시선 깊이에서 거리 제곱으로 바뀌었습니다(8.1). 대표 시트는 다시 만들지 않았습니다.
+
+### 8.5 커밋과 검증 기록
+
+- 커밋: `3ef1d51`(정렬 키 통일), `fca2d24`(late 경로 일원화·IBL·NaN·주석), `f7f26d6`(main `9ac2e3e` 병합), 이 보고서 커밋. main 병합·push 는 하지 않았습니다.
+- main 병합 후 `powershell -ExecutionPolicy Bypass -File scripts/build.ps1 -Preset windows-msvc-debug -Test`: **498개 중 498개 통과**, 컴파일 경고 0.
+- `yr_runtime_tests "[vfx]"`: 7건 통과(새 '거리와 무관한 late 경로' 포함).
+- 바뀐 공유 파일: `pbr_passes.hpp`(`set_late_transparents`, `PbrTransparentRange` 위치), `pbr_transparent.cpp`, `pbr_rdg.cpp`, `pbr_internal.hpp`, `runtime_frame.cpp`. 셰이더 변경은 없습니다.
+
+### 8.6 2단계 대표 이미지 모음
+
+| 내용 | 파일 |
+|---|---|
+| 리뷰 시트 P1 / P2(high) / 겹침 시트 | [sheet_vortex_p1](img/sheet_vortex_p1.png), [sheet_vortex_p2_high](img/sheet_vortex_p2_high.png), [overlap_sheet_p2_high](img/overlap_sheet_p2_high.png) |
+| 1~6단계 전후 | [01_depth_scene](img/01_depth_scene.png), [01_02_overlap_sort](img/01_02_overlap_sort.png), [03_lod_levels](img/03_lod_levels.png), [03_04_far_lod_gate](img/03_04_far_lod_gate.png), [05_tiers](img/05_tiers.png), [06_soft_lit](img/06_soft_lit.png) |
+| 메인 런타임 연동 전후 | [07_runtime_vfx](img/07_runtime_vfx.png), [08_runtime_vfx_crop](img/08_runtime_vfx_crop.png) |
+| 투명 순서 합성 전후 | [09_transparent_order](img/09_transparent_order.png) |
