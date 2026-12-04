@@ -26,7 +26,9 @@ constexpr yr::u32 kH = 64;
 struct Frame {
     std::vector<yr::f32> lum;
     bool water_pass = false;
+    std::vector<std::string> passes;
     yr::u32 validation_errors = 0;
+    bool ray_query = false;
 };
 
 /// Camera 5 m above the sea looking 4 degrees down, sun, sky atmosphere, fog, plus `water` entities.
@@ -65,6 +67,10 @@ Frame render(const std::string& text) {
         REQUIRE(report.has_value());
         out.water_pass = std::any_of(report->passes.begin(), report->passes.end(),
                                      [](const auto& p) { return p.pass_name == "pbr_water"; });
+        for (const auto& p : report->passes) {
+            out.passes.push_back(p.pass_name);
+        }
+        out.ray_query = rt.rhi_device()->capabilities().ray_query_supported;
         rt.rhi_device()->wait_idle();
         auto rb = rt.rhi_device()->readback_texture(rt.aov_texture("hdr_lit"));
         REQUIRE(rb.has_value());
@@ -152,5 +158,42 @@ TEST_CASE("Runtime ocean: first visible WaterSurface, horizon survives sky and f
     CHECK(max_rel_diff(low_only, ocean) > 0.05f);
     for (const Frame* f : {&ocean, &hidden, &skip_invisible, &low_only, &first_wins}) {
         CHECK(f->validation_errors == 0u);
+    }
+}
+
+TEST_CASE("Runtime water reflection modes: planar/rt add their passes only when selected", "[runtime][water][vulkan]") {
+    // A cube above the sea gives the RT scene one instance (no --rt-gi: the runtime starts an
+    // acceleration-structure-only RT-GI pipeline for reflection_mode "rt").
+    const std::string cube = R"(,
+    { "id": "Box", "components": { "Transform": { "position": [0, 2, -12], "scale": [2, 2, 2] },
+        "MeshRenderer": { "mesh": "procedural://cube" } } })";
+    const auto with_mode = [&](const char* mode) {
+        return render(scene(cube + water_entity("Sea", true, 0.0f,
+                                                (std::string(", \"reflection_mode\": \"") + mode + "\"").c_str())));
+    };
+    const auto has = [](const Frame& f, const char* name) {
+        return std::find(f.passes.begin(), f.passes.end(), name) != f.passes.end();
+    };
+    const Frame ssr = with_mode("ssr");
+    const Frame planar = with_mode("planar");
+    const Frame rt = with_mode("rt");
+    for (const Frame* f : {&ssr, &planar, &rt}) {
+        CHECK(f->water_pass);
+        CHECK(f->validation_errors == 0u);
+    }
+    CHECK_FALSE(has(ssr, "pbr_water_planar_project"));
+    CHECK_FALSE(has(ssr, "pbr_water_rt_trace"));
+    CHECK(has(planar, "pbr_water_planar_clear"));
+    CHECK(has(planar, "pbr_water_planar_project"));
+    CHECK(has(planar, "pbr_water_planar_resolve"));
+    CHECK_FALSE(has(planar, "pbr_water_rt_trace"));
+    // RT-GI trace passes stay off: only the water traces.
+    CHECK_FALSE(has(rt, "rt_reflections"));
+    CHECK_FALSE(has(rt, "rt_composite"));
+    if (rt.ray_query) {
+        CHECK(has(rt, "pbr_water_rt_trace"));
+    } else {
+        CHECK_FALSE(has(rt, "pbr_water_rt_trace"));
+        CHECK(max_rel_diff(rt, ssr) == 0.0f); // no ray query: "rt" renders as "ssr"
     }
 }
