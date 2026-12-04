@@ -165,8 +165,8 @@ struct EngineRuntime::Impl {
     bool rt_gi_water_only = false;
     bool rt_gi_water_failed = false;
     render::GpuParticles gpu_particles;
-    render::RenderGraph particles_graph;
-    bool particles_initialized = false;
+    bool particles_initialized = false; ///< lazily, on the first frame with an enabled emitter
+    bool particles_failed = false;      ///< init failed (warned once): particles stay skipped
 #endif
 
     std::unordered_map<std::string, CachedGpuModel> mesh_cache;

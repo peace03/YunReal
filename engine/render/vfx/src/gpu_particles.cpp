@@ -106,12 +106,14 @@ struct Batch {
     return std::string(reinterpret_cast<const char*>(u.data()), u.size());
 }
 
-[[nodiscard]] Result<void> register_pass(RenderGraph& graph, const RdgPassDesc& desc, RdgPassCallback cb) {
+[[nodiscard]] Result<void> register_pass(RenderGraph& graph, const RdgPassDesc& desc, RdgPassCallback cb,
+                                        const std::string& insert_before) {
     auto set = graph.set_pass_callback(desc.name, cb);
     if (set || set.error().code != ErrorCode::NotFound) {
         return set;
     }
-    return graph.add_pass(desc, std::move(cb));
+    return insert_before.empty() ? graph.add_pass(desc, std::move(cb))
+                                 : graph.add_pass_before(insert_before, desc, std::move(cb));
 }
 
 } // namespace
@@ -243,16 +245,24 @@ struct GpuParticles::Impl {
                                                      .debug_name = "particle_reset_pso"});
         if (!reset) return std::unexpected(reset.error());
         reset_pipe = *reset;
-        auto render = device.create_graphics_pipeline({.vertex_shader = render_vs,
-                                                       .fragment_shader = render_fs,
-                                                       .bindings = {cbv(0), srv(1), srv(2)},
-                                                       .color_formats = {rhi::Format::RGBA16_FLOAT},
-                                                       .depth_format = rhi::Format::Unknown,
-                                                       .depth_test = false,
-                                                       .depth_write = false,
-                                                       .cull_back = false,
-                                                       .debug_name = "particle_render_pso",
-                                                       .blend_enable = true});
+        const bool depth = !desc.depth_resource.empty();
+        rhi::GraphicsPipelineDesc pso{.vertex_shader = render_vs,
+                                      .fragment_shader = render_fs,
+                                      .bindings = {cbv(0), srv(1), srv(2)},
+                                      .color_formats = {rhi::Format::RGBA16_FLOAT},
+                                      .depth_format = depth ? rhi::Format::D32_FLOAT : rhi::Format::Unknown,
+                                      .depth_test = depth,
+                                      .depth_write = false,
+                                      .cull_back = false,
+                                      .debug_name = "particle_render_pso",
+                                      .blend_enable = true,
+                                      .depth_compare = desc.reversed_z ? rhi::CompareOp::GreaterOrEqual
+                                                                       : rhi::CompareOp::LessOrEqual};
+        if (!desc.clear_output) {
+            // Compositing onto a shared image: keep its alpha for later passes.
+            pso.color_write_masks = {rhi::kColorWriteR | rhi::kColorWriteG | rhi::kColorWriteB};
+        }
+        auto render = device.create_graphics_pipeline(pso);
         if (!render) return std::unexpected(render.error());
         render_pipe = *render;
         return {};
@@ -360,9 +370,16 @@ struct GpuParticles::Impl {
         auto ubo = ubo_ring.push(device, bytes_of(rc));
         if (!ubo) return std::unexpected(ubo.error());
 
+        const rhi::TextureHandle depth =
+            desc.depth_resource.empty() ? rhi::TextureHandle{} : ctx.texture(desc.depth_resource);
+        if (!desc.depth_resource.empty() && !depth.is_valid()) {
+            return make_error(ErrorCode::NotFound, "Particle depth texture is missing.", desc.depth_resource);
+        }
         cmd.begin_render_pass({.color_targets = {target},
                                .clear_colors = {{.rgba = {0.0f, 0.0f, 0.0f, 0.0f},
                                                  .should_clear = desc.clear_output}},
+                               .depth_target = depth,
+                               .clear_depth = false,
                                .width = ctx.width,
                                .height = ctx.height,
                                .debug_name = "particle_render"});
@@ -425,6 +442,8 @@ Result<void> GpuParticles::register_with_rdg(RenderGraph& graph,
     }
 
     std::shared_ptr<const Impl::FrameState> st = impl->plan_frame(camera, emitters, dt);
+    std::vector<std::string> render_reads = {"particle_alive"};
+    if (!impl->desc.depth_resource.empty()) render_reads.push_back(impl->desc.depth_resource);
 
     if (auto r = register_pass(
             graph,
@@ -432,7 +451,7 @@ Result<void> GpuParticles::register_with_rdg(RenderGraph& graph,
              .writes = {"particle_pool"}},
             [impl, st](rhi::IRhiCommandList& cmd, const RdgExecutionContext& ctx) -> Result<void> {
                 return impl->record_emit(*ctx.device, cmd, *st);
-            }); !r) return r;
+            }, impl->desc.insert_before); !r) return r;
     if (auto r = register_pass(
             graph,
             {.name = "particle_simulate", .type = RdgPassType::Compute,
@@ -440,15 +459,15 @@ Result<void> GpuParticles::register_with_rdg(RenderGraph& graph,
              .writes = {"particle_alive"}},
             [impl, st](rhi::IRhiCommandList& cmd, const RdgExecutionContext& ctx) -> Result<void> {
                 return impl->record_simulate(*ctx.device, cmd, *st);
-            }); !r) return r;
+            }, impl->desc.insert_before); !r) return r;
     if (auto r = register_pass(
             graph,
             {.name = "particle_render", .type = RdgPassType::Graphics,
-             .shader = "shaders/vfx/particle_render.slang", .reads = {"particle_alive"},
+             .shader = "shaders/vfx/particle_render.slang", .reads = render_reads,
              .writes = {impl->desc.output_resource}},
             [impl, st](rhi::IRhiCommandList& cmd, const RdgExecutionContext& ctx) -> Result<void> {
                 return impl->record_render(*ctx.device, cmd, *st, ctx);
-            }); !r) return r;
+            }, impl->desc.insert_before); !r) return r;
     return graph.mark_output(impl->desc.output_resource);
 }
 

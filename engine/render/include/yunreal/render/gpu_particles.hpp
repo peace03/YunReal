@@ -20,7 +20,12 @@ struct GpuParticlesDesc {
     u64 seed = 42; // deterministic emission
     /// RDG texture the billboards are rendered into (RGBA16_FLOAT). Use "hdr_lit" to composite onto the PBR output.
     std::string output_resource = "particles_color";
-    bool clear_output = true; ///< false = alpha-blend over the existing contents.
+    bool clear_output = true; ///< false = alpha-blend over the existing contents (RGB only, alpha kept).
+    /// Read-only D32 depth the billboards are tested against ("depth" in the PBR graph); empty = no test.
+    std::string depth_resource;
+    bool reversed_z = false; ///< depth_resource uses Reversed-Z (near 1, far 0).
+    /// Passes are declared before this pass when the graph has it ("taa": composite pre-TAA); empty = append.
+    std::string insert_before;
 };
 
 struct GpuParticleEmitter {

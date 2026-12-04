@@ -419,6 +419,44 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     if (auto r = postfx_pipeline.register_with_rdg(render_graph, postfx_settings, camera, color_lut); !r) {
         return std::unexpected(r.error());
     }
+    u32 alive_particles = 0;
+#ifdef YR_RUNTIME_HAS_PHASE3
+    // Enabled ParticleEmitters composite onto hdr_lit after sky/fog and before TAA (so bloom and
+    // tone mapping apply), depth-tested against the opaque scene. No enabled emitter = no
+    // particle pass, resource or pipeline, so such frames render exactly as without particles.
+    std::vector<render::GpuParticleEmitter> emitters;
+    if (config.enable_particles && !particles_failed) {
+        world.raw().each([&](flecs::entity, const ecs::Transform& tr, const ecs::ParticleEmitter& pe) {
+            if (pe.enabled) {
+                emitters.push_back(render::GpuParticleEmitter{.emitter = pe, .world_position = tr.position});
+            }
+        });
+    }
+    if (!emitters.empty() && !particles_initialized) {
+        if (auto r = gpu_particles.initialize(*device, {.max_particles = 4096,
+                                                        .max_emitters = 32,
+                                                        .output_resource = "hdr_lit",
+                                                        .clear_output = false,
+                                                        .depth_resource = "depth",
+                                                        .reversed_z = true,
+                                                        .insert_before = "taa"});
+            r) {
+            particles_initialized = true;
+        } else {
+            particles_failed = true;
+            emitters.clear();
+            log_warn("GPU particles unavailable, ParticleEmitter skipped: " + r.error().message);
+        }
+    }
+    if (!emitters.empty()) {
+        if (auto r = gpu_particles.register_with_rdg(render_graph, camera, emitters,
+                                                     particles_frozen() ? 0.0f : config.fixed_dt);
+            !r) {
+            return std::unexpected(r.error());
+        }
+        alive_particles = gpu_particles.stats().alive_estimate;
+    }
+#endif
     if (auto r = render_graph.mark_output("final_ldr"); !r) {
         return std::unexpected(r.error());
     }
@@ -443,7 +481,6 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
 
     u32 meshlets_visible = 0;
     u32 rt_instances = 0;
-    u32 alive_particles = 0;
 
 #ifdef YR_RUNTIME_HAS_PHASE3
     if (rt_gi_initialized) {
@@ -464,30 +501,6 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
             return std::unexpected(r.error());
         }
         meshlets_visible = meshlet_pipeline.last_cull_stats().meshlets_visible;
-    }
-    if (particles_initialized) {
-        std::vector<render::GpuParticleEmitter> emitters;
-        world.raw().each([&](flecs::entity, const ecs::Transform& tr, const ecs::ParticleEmitter& pe) {
-            if (pe.enabled) {
-                emitters.push_back(
-                    render::GpuParticleEmitter{.emitter = pe, .world_position = tr.position});
-            }
-        });
-        if (!emitters.empty()) {
-            particles_graph.clear();
-            if (auto r = gpu_particles.register_with_rdg(
-                    particles_graph, camera, emitters, particles_frozen() ? 0.0f : config.fixed_dt);
-                !r) {
-                return std::unexpected(r.error());
-            }
-            if (auto r = particles_graph.compile(*device, width, height); !r) {
-                return std::unexpected(r.error());
-            }
-            if (auto r = execute_graph_once(*device, particles_graph); !r) {
-                return std::unexpected(r.error());
-            }
-            alive_particles = gpu_particles.stats().alive_estimate;
-        }
     }
 #endif
 
