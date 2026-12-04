@@ -84,6 +84,9 @@ build\windows-msvc-release\apps\yunreal_cli\yunreal_cli.exe asset import model.g
 # World Partition HLOD 오프라인 베이크 (셀별 병합 메시 .glb + 베이스 컬러 아틀라스 .png + hlod.manifest.json)
 build\windows-msvc-release\apps\yunreal_cli\yunreal_cli.exe hlod bake --scene C:\Project\MyGame\scenes\world.yun.scene.json --tile-size 256 --max-atlas 4096 --ratio 0.25
 
+# AI VFX 리뷰 시트 (레시피 1개 → 3줌 × 8방향 정지 컷, GIF, 콘택트 시트, GPU 비용·오버드로 JSON)
+build\windows-msvc-debug\apps\yunreal_cli\yunreal_cli.exe vfx-review samples\vfx\vortex.yun.vfx.json --out out\vortex
+
 # 독립 실행 게임 패키징 (기본: dist/YunRealArena, -Project 지정 시: dist/<Name>/<Name>.exe)
 powershell -ExecutionPolicy Bypass -File scripts/package.ps1
 powershell -ExecutionPolicy Bypass -File scripts/package.ps1 -Project C:\Project\MyGame
@@ -135,5 +138,6 @@ YunReal/
 - [04. TypeScript 스크립팅 및 핫 리로드](docs/architecture/04-scripting-and-hotreload.md)
 - [05. AI 브릿지, MCP 및 백그라운드 입력](docs/architecture/05-ai-bridge-and-mcp.md)
 - [06. Orca 오케스트레이션 DAG](docs/architecture/06-orchestration-dag.md)
+- [07. AI VFX 레시피 v0와 헤드리스 리뷰 시트](docs/architecture/07-ai-vfx-review.md)
 - [외부 앱 백그라운드 제어 조사](docs/research/background-input-external-apps.md)
 - [웹 자료 열람 도구 조사](docs/research/web-reading-tools.md)
