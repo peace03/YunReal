@@ -77,6 +77,8 @@ namespace yr::rhi {
         return nvrhi::Format::R32_FLOAT;
     case Format::R11G11B10_FLOAT:
         return nvrhi::Format::R11G11B10_FLOAT;
+    case Format::R32_UINT:
+        return nvrhi::Format::R32_UINT;
     case Format::Unknown:
     default:
         return nvrhi::Format::UNKNOWN;
@@ -96,6 +98,7 @@ namespace yr::rhi {
     case Format::RG16_FLOAT:
     case Format::R32_FLOAT:
     case Format::R11G11B10_FLOAT:
+    case Format::R32_UINT:
         return 4;
     case Format::RG32_FLOAT:
     case Format::RGBA16_FLOAT:

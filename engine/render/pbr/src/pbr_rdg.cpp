@@ -4,6 +4,7 @@
 
 #include <array>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace yr::render {
@@ -218,13 +219,26 @@ Result<void> PbrPipeline::register_with_rdg(RenderGraph& graph,
         return std::unexpected(r.error());
     }
 
+    // G06 water "rt" reflection: the water pass (inside deferred_lighting) traces the frame's TLAS,
+    // so it reads RtGiPipeline's rt_accel_token and rt_accel_build runs first.
+    std::vector<std::string> lighting_reads = {"gbuffer_albedo", "gbuffer_normal", "gbuffer_roughness_metallic",
+                                               "gbuffer_emissive", "depth", "gtao", "shadow_cascades"};
+    if (impl_->water.ray_scene && impl_->water.data.has_value() &&
+        impl_->water.data->reflection_mode == WaterReflectionMode::Rt) {
+        auto add_token = graph.add_resource({.name = "rt_accel_token", .format = "R16_FLOAT", .fixed_width = 1u,
+                                             .fixed_height = 1u, .uav = true});
+        if (!add_token && add_token.error().code != ErrorCode::AlreadyExists) {
+            return std::unexpected(add_token.error());
+        }
+        lighting_reads.emplace_back("rt_accel_token");
+    }
+
     if (auto r = register_or_update_rdg_pass(
             graph,
             RdgPassDesc{.name = "deferred_lighting",
                         .type = RdgPassType::Graphics,
                         .shader = "shaders/pbr/deferred_lighting.slang",
-                        .reads = {"gbuffer_albedo", "gbuffer_normal", "gbuffer_roughness_metallic", "gbuffer_emissive", "depth",
-                                  "gtao", "shadow_cascades"},
+                        .reads = std::move(lighting_reads),
                         // The ocean (set_water) writes its surface depth so sky/fog/TAA keep it.
                         .writes = {"hdr_lit", "depth"}},
             [this, state](rhi::IRhiCommandList& cmd, const RdgExecutionContext& ctx) -> Result<void> {

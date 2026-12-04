@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <string>
 #include <vector>
 
 namespace yr::render {
@@ -24,6 +25,46 @@ constexpr f32 kRefractionCapM = 1.5f;
 
 [[nodiscard]] f64 shore_omega_t(const water::GerstnerWave& g, f32 t) noexcept {
     return std::fmod(static_cast<f64>(g.omega) * static_cast<f64>(t), 2.0 * std::numbers::pi);
+}
+
+/// Normal offset (m) of the G06 RT reflection rays (RT-GI uses the same bias).
+constexpr f32 kRtNormalBias = 0.02f;
+
+/// Bindings 0-14 of every water graphics PSO (shaders/pbr/water_surface.slang).
+[[nodiscard]] std::vector<rhi::ResourceBindingDesc> water_base_bindings() {
+    std::vector<rhi::ResourceBindingDesc> bindings = {
+        {.set = 0, .binding = 0, .kind = rhi::BindingKind::ConstantBuffer},
+        {.set = 0, .binding = 1, .kind = rhi::BindingKind::StorageBufferSrv},
+    };
+    for (u32 b = 2; b <= 9; ++b) {
+        bindings.push_back({.set = 0, .binding = b, .is_texture = true, .kind = rhi::BindingKind::TextureSrv});
+    }
+    for (u32 b = 10; b <= 12; ++b) {
+        bindings.push_back({.set = 0, .binding = b, .kind = rhi::BindingKind::Sampler});
+    }
+    bindings.push_back({.set = 0, .binding = 13, .kind = rhi::BindingKind::ConstantBuffer}); // ECR-G07 cloud shadow
+    bindings.push_back({.set = 0, .binding = 14, .is_texture = true, .kind = rhi::BindingKind::TextureSrv});
+    return bindings;
+}
+
+[[nodiscard]] rhi::GraphicsPipelineDesc water_pso_desc(rhi::ShaderHandle vs, rhi::ShaderHandle fs,
+                                                       std::vector<rhi::ResourceBindingDesc> bindings,
+                                                       bool reversed_z, const char* name) {
+    return {
+        .vertex_shader = vs,
+        .fragment_shader = fs,
+        .vertex_attributes = {{.semantic_name = "TEXCOORD", .format = rhi::Format::RG32_FLOAT, .offset_bytes = 0,
+                               .buffer_slot = 0}},
+        .bindings = std::move(bindings),
+        .vertex_stride_bytes = sizeof(f32) * 2u,
+        .color_formats = {rhi::Format::RGBA16_FLOAT},
+        .depth_format = rhi::Format::D32_FLOAT,
+        .depth_test = true,
+        .depth_write = true,
+        .cull_back = false,
+        .debug_name = name,
+        .depth_compare = reversed_z ? rhi::CompareOp::GreaterOrEqual : rhi::CompareOp::LessOrEqual,
+    };
 }
 
 } // namespace
@@ -87,33 +128,8 @@ Result<void> PbrPipeline::Impl::init_water(rhi::IRhiDevice& device, asset::IShad
         if (!res) return std::unexpected(res.error());
         *dst = *res;
     }
-    std::vector<rhi::ResourceBindingDesc> bindings = {
-        {.set = 0, .binding = 0, .kind = rhi::BindingKind::ConstantBuffer},
-        {.set = 0, .binding = 1, .kind = rhi::BindingKind::StorageBufferSrv},
-    };
-    for (u32 b = 2; b <= 9; ++b) {
-        bindings.push_back({.set = 0, .binding = b, .is_texture = true, .kind = rhi::BindingKind::TextureSrv});
-    }
-    for (u32 b = 10; b <= 12; ++b) {
-        bindings.push_back({.set = 0, .binding = b, .kind = rhi::BindingKind::Sampler});
-    }
-    bindings.push_back({.set = 0, .binding = 13, .kind = rhi::BindingKind::ConstantBuffer}); // ECR-G07 cloud shadow
-    bindings.push_back({.set = 0, .binding = 14, .is_texture = true, .kind = rhi::BindingKind::TextureSrv});
-    auto pso = device.create_graphics_pipeline({
-        .vertex_shader = w.vs,
-        .fragment_shader = w.fs,
-        .vertex_attributes = {{.semantic_name = "TEXCOORD", .format = rhi::Format::RG32_FLOAT, .offset_bytes = 0,
-                               .buffer_slot = 0}},
-        .bindings = std::move(bindings),
-        .vertex_stride_bytes = sizeof(f32) * 2u,
-        .color_formats = {rhi::Format::RGBA16_FLOAT},
-        .depth_format = rhi::Format::D32_FLOAT,
-        .depth_test = true,
-        .depth_write = true,
-        .cull_back = false,
-        .debug_name = "pbr_water_pso",
-        .depth_compare = desc.reversed_z ? rhi::CompareOp::GreaterOrEqual : rhi::CompareOp::LessOrEqual,
-    });
+    auto pso = device.create_graphics_pipeline(
+        water_pso_desc(w.vs, w.fs, water_base_bindings(), desc.reversed_z, "pbr_water_pso"));
     if (!pso) return std::unexpected(pso.error());
     w.pso = *pso;
 
@@ -132,6 +148,8 @@ Result<void> PbrPipeline::Impl::init_water(rhi::IRhiDevice& device, asset::IShad
 
 void PbrPipeline::Impl::destroy_water(rhi::IRhiDevice& device) {
     destroy_water_fft(device);
+    destroy_water_variant(device, pbr_detail::kWaterVariantPlanar);
+    destroy_water_variant(device, pbr_detail::kWaterVariantRt);
     auto& w = water;
     if (w.pso.is_valid()) device.destroy_pipeline(w.pso);
     for (rhi::ShaderHandle* s : {&w.vs, &w.fs}) {
@@ -141,6 +159,129 @@ void PbrPipeline::Impl::destroy_water(rhi::IRhiDevice& device) {
         if (t->is_valid()) device.destroy_texture(*t);
     }
     w = {};
+}
+
+Result<void> PbrPipeline::Impl::compile_water_variant(rhi::IRhiDevice& device, u32 variant) {
+    auto dir = pbr_detail::resolve_pbr_shader_dir();
+    if (!dir) return std::unexpected(dir.error());
+    auto compiler = asset::create_slang_compiler();
+    if (!compiler) return std::unexpected(compiler.error());
+    auto& v = water.variants[variant];
+    const bool planar = variant == pbr_detail::kWaterVariantPlanar;
+    auto fs = pbr_detail::compile_pbr_shader(device, **compiler, *dir, "water_surface.slang", "fs_main",
+                                             rhi::ShaderStage::Fragment, planar ? "pbr_water_planar_fs" : "pbr_water_rt_fs",
+                                             desc.reversed_z, {planar ? "WATER_PLANAR" : "WATER_RT"});
+    if (!fs) return std::unexpected(fs.error());
+    v.fs = *fs;
+    auto bindings = water_base_bindings();
+    bindings.push_back({.set = 0, .binding = 15, .is_texture = true, .kind = rhi::BindingKind::TextureSrv});
+    auto pso = device.create_graphics_pipeline(water_pso_desc(water.vs, v.fs, std::move(bindings), desc.reversed_z,
+                                                              planar ? "pbr_water_planar_pso" : "pbr_water_rt_pso"));
+    if (!pso) return std::unexpected(pso.error());
+    v.pso = *pso;
+
+    using K = rhi::BindingKind;
+    struct Job {
+        const char* file;
+        const char* entry;
+        const char* define;
+    };
+    std::vector<Job> jobs;
+    std::vector<rhi::ResourceBindingDesc> cs_bindings;
+    if (planar) {
+        jobs = {{"water_planar.slang", "cs_clear", nullptr},
+                {"water_planar.slang", "cs_project", nullptr},
+                {"water_planar.slang", "cs_resolve", nullptr}};
+        cs_bindings = {{.binding = 0, .kind = K::ConstantBuffer},
+                       {.binding = 1, .is_texture = true, .kind = K::TextureSrv},
+                       {.binding = 2, .is_texture = true, .kind = K::TextureSrv},
+                       {.binding = 3, .is_texture = true, .kind = K::TextureUav},
+                       {.binding = 4, .is_texture = true, .kind = K::TextureUav},
+                       {.binding = 5, .kind = K::Sampler}};
+    } else {
+        jobs = {{"water_surface.slang", "cs_rt_trace", "WATER_RT_TRACE"}};
+        cs_bindings = {{.binding = 0, .kind = K::ConstantBuffer}};
+        for (u32 b : {2u, 4u, 5u, 7u, 8u, 9u}) {
+            cs_bindings.push_back({.binding = b, .is_texture = true, .kind = K::TextureSrv});
+        }
+        for (u32 b : {10u, 11u, 12u}) {
+            cs_bindings.push_back({.binding = b, .kind = K::Sampler});
+        }
+        cs_bindings.push_back({.binding = 16, .kind = K::AccelStruct});
+        cs_bindings.push_back({.binding = 17, .kind = K::StorageBufferSrv});
+        cs_bindings.push_back({.binding = 18, .kind = K::ConstantBuffer});
+        cs_bindings.push_back({.binding = 19, .is_texture = true, .kind = K::TextureUav});
+    }
+    for (usize i = 0; i < jobs.size(); ++i) {
+        std::vector<std::string> defines;
+        if (jobs[i].define != nullptr) defines.emplace_back(jobs[i].define);
+        auto cs = pbr_detail::compile_pbr_shader(device, **compiler, *dir, jobs[i].file, jobs[i].entry,
+                                                 rhi::ShaderStage::Compute, jobs[i].entry, desc.reversed_z,
+                                                 std::move(defines));
+        if (!cs) return std::unexpected(cs.error());
+        v.cs[i] = *cs;
+        auto cps = device.create_compute_pipeline({.compute_shader = v.cs[i], .bindings = cs_bindings,
+                                                   .debug_name = jobs[i].entry});
+        if (!cps) return std::unexpected(cps.error());
+        v.cps[i] = *cps;
+    }
+    return {};
+}
+
+void PbrPipeline::Impl::destroy_water_variant(rhi::IRhiDevice& device, u32 variant) {
+    auto& v = water.variants[variant];
+    if (v.pso.is_valid()) device.destroy_pipeline(v.pso);
+    if (v.fs.is_valid()) device.destroy_shader(v.fs);
+    for (auto& p : v.cps) {
+        if (p.is_valid()) device.destroy_compute_pipeline(p);
+    }
+    for (auto& c : v.cs) {
+        if (c.is_valid()) device.destroy_shader(c);
+    }
+    for (auto& t : v.targets) {
+        if (t.is_valid()) device.destroy_texture(t);
+    }
+    const bool failed = v.failed;
+    v = {};
+    v.failed = failed;
+}
+
+u32 PbrPipeline::Impl::select_water_variant(rhi::IRhiDevice& device, const PbrCameraData& camera,
+                                            PbrRayScene& scene) {
+    const PbrWaterData& w = *water.data;
+    u32 variant = pbr_detail::kWaterVariantNone;
+    if (w.reflection_mode == WaterReflectionMode::Planar) {
+        // A camera under the sea has no mirror image above it: SSR.
+        if (camera.position[1] > w.sea_level_y) variant = pbr_detail::kWaterVariantPlanar;
+    } else if (w.reflection_mode == WaterReflectionMode::Rt) {
+        if (!device.capabilities().ray_query_supported) {
+            if (!water.warned_rt) {
+                log_warn("WaterSurface.reflection_mode rt needs ray query; using ssr.");
+                water.warned_rt = true;
+            }
+        } else {
+            // No/empty RT scene (still loading, no meshes, or RT-GI setup failed, which the runtime
+            // warns about) is transient or reported elsewhere: fall back to ssr silently this frame.
+            if (water.ray_scene) scene = water.ray_scene();
+            if (scene.tlas.is_valid() && scene.instances.is_valid()) variant = pbr_detail::kWaterVariantRt;
+        }
+    }
+    if (variant == pbr_detail::kWaterVariantNone) return variant;
+    auto& v = water.variants[variant];
+    if (v.failed) return pbr_detail::kWaterVariantNone;
+    if (!v.pso.is_valid()) {
+        auto r = water.inject_variant_failure
+                     ? Result<void>(make_error(ErrorCode::InvalidArgument, "injected water reflection compile failure"))
+                     : compile_water_variant(device, variant);
+        if (!r) {
+            destroy_water_variant(device, variant);
+            v.failed = true;
+            log_warn(std::string("Water ") + (variant == pbr_detail::kWaterVariantPlanar ? "planar" : "rt") +
+                     " reflection pipeline compile failed, using ssr: " + r.error().message);
+            return pbr_detail::kWaterVariantNone;
+        }
+    }
+    return variant;
 }
 
 bool PbrPipeline::Impl::water_drawable() const noexcept {
@@ -248,11 +389,8 @@ Result<void> PbrPipeline::Impl::render_water(rhi::IRhiDevice& device, rhi::IRhiC
                       (w.detail_normal_tex.is_valid() ? pbr_detail::kWaterFlagDetailNormal : 0u);
     const f32 t = pbr_detail::wrapped_water_time(w.time_seconds);
     const bool ssr = w.reflection_mode != WaterReflectionMode::Ibl;
-    if ((w.reflection_mode == WaterReflectionMode::Planar || w.reflection_mode == WaterReflectionMode::Rt) &&
-        !water.warned_reflection) {
-        log_warn("WaterSurface.reflection_mode planar/rt is not supported yet; using ssr.");
-        water.warned_reflection = true;
-    }
+    PbrRayScene ray_scene{};
+    const u32 variant = select_water_variant(device, camera, ray_scene);
     const auto wet = pbr_detail::water_wet_constants(water.data);
     const auto absorb = [&](usize i) { return finite_max(w.absorption_rgb[i], 0.0f, 0.0f); };
     const f32 scatter_strength = finite_max(w.scatter_strength, 0.0f, 0.0f);
@@ -295,6 +433,79 @@ Result<void> PbrPipeline::Impl::render_water(rhi::IRhiDevice& device, rhi::IRhiC
                                                                   patches.size() * sizeof(patches[0])));
     if (!inst) return std::unexpected(inst.error());
 
+    // G06 Planar / Rt: full-resolution reflection target(s) filled by compute before the draw.
+    rhi::TextureHandle reflection_tex{};
+    if (variant != pbr_detail::kWaterVariantNone) {
+        auto& v = water.variants[variant];
+        const bool planar = variant == pbr_detail::kWaterVariantPlanar;
+        const std::array<rhi::Format, 2> formats{planar ? rhi::Format::R32_UINT : rhi::Format::RGBA16_FLOAT,
+                                                 rhi::Format::RGBA16_FLOAT};
+        for (usize i = 0; i < (planar ? 2u : 1u); ++i) {
+            rhi::TextureHandle& target = v.targets[i];
+            if (target.is_valid()) {
+                const UVec2 ext = device.texture_extent(target);
+                if (ext.x != width || ext.y != height) {
+                    retired_scene_copies.push_back({target, device.completed_submission_count() + 2u}); // may be in flight
+                    target = {};
+                }
+            }
+            if (!target.is_valid()) {
+                auto tex = device.create_texture({.width = width, .height = height, .format = formats[i], .uav = true,
+                                                  .debug_name = planar ? (i == 0 ? "pbr_water_planar_key"
+                                                                                 : "pbr_water_planar_color")
+                                                                       : "pbr_water_rt_reflection"});
+                if (!tex) return std::unexpected(tex.error());
+                target = *tex;
+            }
+        }
+        const u32 gx = (width + 7u) / 8u;
+        const u32 gy = (height + 7u) / 8u;
+        if (planar) {
+            const pbr_detail::WaterPlanarConstantsGpu pc{.view_proj = camera.view_proj,
+                                                         .inv_view_proj = camera.inv_view_proj,
+                                                         .plane = {w.sea_level_y, camera.near_plane, 0.0f, 0.0f}};
+            auto pcb = ubo_arena.upload(device, pbr_detail::as_bytes(pc));
+            if (!pcb) return std::unexpected(pcb.error());
+            constexpr std::array<const char*, 3> names{"pbr_water_planar_clear", "pbr_water_planar_project",
+                                                       "pbr_water_planar_resolve"};
+            for (usize i = 0; i < names.size(); ++i) {
+                cmd_list.set_compute_pipeline(v.cps[i]);
+                cmd_list.set_uniform_buffer(0, 0, pcb->buffer, pcb->offset_bytes, pcb->size_bytes);
+                cmd_list.set_texture(0, 1, water.depth_copy);
+                cmd_list.set_texture(0, 2, scene_color_copy);
+                cmd_list.set_storage_texture(0, 3, v.targets[0]);
+                cmd_list.set_storage_texture(0, 4, v.targets[1]);
+                cmd_list.set_sampler(0, 5, point_clamp_sampler);
+                cmd_list.dispatch(gx, gy, 1u, names[i]);
+            }
+            reflection_tex = v.targets[1];
+        } else {
+            const pbr_detail::WaterRtConstantsGpu rc{
+                .params = {finite_max(ray_scene.max_distance, 0.01f, 100.0f), finite_max(ray_scene.max_radiance, 1e-3f, 64.0f),
+                           kRtNormalBias, 0.0f}};
+            auto rcb = ubo_arena.upload(device, pbr_detail::as_bytes(rc));
+            if (!rcb) return std::unexpected(rcb.error());
+            cmd_list.set_compute_pipeline(v.cps[0]);
+            cmd_list.set_uniform_buffer(0, 0, cb->buffer, cb->offset_bytes, cb->size_bytes);
+            cmd_list.set_texture(0, 2, water.depth_copy);
+            cmd_list.set_texture(0, 4, has_ibl ? ibl.prefilter_cubemap : fallback_cube_tex);
+            cmd_list.set_texture(0, 5, has_ibl ? ibl.irradiance_cubemap : fallback_cube_tex);
+            cmd_list.set_texture(0, 7, w.detail_normal_tex.is_valid() ? w.detail_normal_tex : fallback_normal_tex);
+            cmd_list.set_texture(0, 8, fft ? water.fft.disp : water.fallback_fft);
+            cmd_list.set_texture(0, 9, fft ? water.fft.slope : water.fallback_fft);
+            cmd_list.set_sampler(0, 10, linear_repeat_sampler);
+            cmd_list.set_sampler(0, 11, linear_clamp_sampler);
+            cmd_list.set_sampler(0, 12, point_clamp_sampler);
+            cmd_list.set_accel_struct(0, 16, ray_scene.tlas);
+            cmd_list.set_storage_buffer(0, 17, ray_scene.instances, ray_scene.instances_offset_bytes,
+                                        ray_scene.instances_size_bytes);
+            cmd_list.set_uniform_buffer(0, 18, rcb->buffer, rcb->offset_bytes, rcb->size_bytes);
+            cmd_list.set_storage_texture(0, 19, v.targets[0]);
+            cmd_list.dispatch(gx, gy, 1u, "pbr_water_rt_trace");
+            reflection_tex = v.targets[0];
+        }
+    }
+
     cmd_list.begin_render_pass({
         .color_targets = {hdr_lit},
         .clear_colors = {{.should_clear = false}},
@@ -304,7 +515,7 @@ Result<void> PbrPipeline::Impl::render_water(rhi::IRhiDevice& device, rhi::IRhiC
         .height = height,
         .debug_name = "pbr_water",
     });
-    cmd_list.set_pipeline(water.pso);
+    cmd_list.set_pipeline(reflection_tex.is_valid() ? water.variants[variant].pso : water.pso);
     cmd_list.set_uniform_buffer(0, 0, cb->buffer, cb->offset_bytes, cb->size_bytes);
     cmd_list.set_storage_buffer(0, 1, inst->buffer, inst->offset_bytes, inst->size_bytes);
     cmd_list.set_texture(0, 2, water.depth_copy);
@@ -320,6 +531,9 @@ Result<void> PbrPipeline::Impl::render_water(rhi::IRhiDevice& device, rhi::IRhiC
     cmd_list.set_sampler(0, 12, point_clamp_sampler);
     cmd_list.set_uniform_buffer(0, 13, cloud_cb->buffer, cloud_cb->offset_bytes, cloud_cb->size_bytes);
     cmd_list.set_texture(0, 14, pbr_detail::cloud_shadow_on(atmo.frame) ? atmo.frame.cloud_shadow : fallback_white_tex);
+    if (reflection_tex.is_valid()) {
+        cmd_list.set_texture(0, 15, reflection_tex);
+    }
     cmd_list.set_vertex_buffer(0, terrain.patch_vb, 0);
     cmd_list.set_index_buffer(terrain.patch_ib, 0, true);
     cmd_list.draw_indexed({.index_count = terrain.patch_index_count, .instance_count = static_cast<u32>(patches.size())});
@@ -338,6 +552,21 @@ u32 PbrPipeline::last_water_patch_count() const noexcept {
 
 rhi::PipelineHandle PbrPipeline::water_pipeline() const noexcept {
     return impl_ ? impl_->water.pso : rhi::PipelineHandle{};
+}
+
+void PbrPipeline::set_water_ray_scene(std::function<PbrRayScene()> provider) {
+    impl_->water.ray_scene = std::move(provider);
+}
+
+bool PbrPipeline::water_reflection_pipeline_ready(WaterReflectionMode mode) const noexcept {
+    if (!impl_) return false;
+    if (mode == WaterReflectionMode::Planar) return impl_->water.variants[pbr_detail::kWaterVariantPlanar].pso.is_valid();
+    if (mode == WaterReflectionMode::Rt) return impl_->water.variants[pbr_detail::kWaterVariantRt].pso.is_valid();
+    return impl_->water.pso.is_valid();
+}
+
+void PbrPipeline::set_water_reflection_compile_failure_for_testing(bool fail) noexcept {
+    if (impl_) impl_->water.inject_variant_failure = fail;
 }
 
 } // namespace yr::render

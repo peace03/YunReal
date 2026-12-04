@@ -161,6 +161,9 @@ struct EngineRuntime::Impl {
     bool meshlet_initialized = false;
     render::RtGiPipeline rt_gi_pipeline;
     bool rt_gi_initialized = false;
+    /// RT-GI was started (acceleration structures only) for a WaterSurface in "rt" reflection mode.
+    bool rt_gi_water_only = false;
+    bool rt_gi_water_failed = false;
     render::GpuParticles gpu_particles;
     render::RenderGraph particles_graph;
     bool particles_initialized = false;
@@ -228,6 +231,10 @@ struct EngineRuntime::Impl {
                                                                     const std::string& material);
     /// Passes the first visible WaterSurface to the PBR pipeline (nullopt without one); call per frame.
     void update_water_render();
+    /// G06: starts an acceleration-structure-only RT-GI pipeline while the first visible WaterSurface
+    /// uses reflection_mode "rt" (ray query required; --rt-gi already provides it) and stops it
+    /// again afterwards. Call per frame before collecting RT draws.
+    void update_water_rt_scene();
     /// ECR-G09: passes every visible Decal to the PBR "decals" pass (runtime_decal.cpp); per frame.
     void update_decal_render();
     /// Decal texture path -> resolved file (empty = missing); cleared with the scene.

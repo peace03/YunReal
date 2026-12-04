@@ -125,12 +125,15 @@ struct Rig {
     }
 
     /// G-Buffer -> deferred lighting -> water + transparent, then reads hdr_lit, albedo, rm, depth.
+    /// `prelude` records first (e.g. the TLAS build the water "rt" reflection traces).
     Frame render(const render::PbrCameraData& cam, const render::PbrLightData& lights,
-                 const std::vector<render::PbrDrawItem>& draws = {}) {
+                 const std::vector<render::PbrDrawItem>& draws = {},
+                 const std::function<void(rhi::IRhiCommandList&)>& prelude = {}) {
         auto cmd_ret = device->create_command_list();
         REQUIRE(cmd_ret.has_value());
         auto& cmd = **cmd_ret;
         cmd.begin();
+        if (prelude) prelude(cmd);
         render::CsmCascadeData csm{};
         REQUIRE(pbr.render_gbuffer(*device, cmd, cam, draws, bundle.targets).has_value());
         REQUIRE(pbr.render_deferred_lighting(*device, cmd, cam, lights, bundle.targets, ibl, csm, bundle.hdr_lit)

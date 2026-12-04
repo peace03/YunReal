@@ -8,6 +8,7 @@
 #include "yunreal/rhi/rhi_device.hpp"
 
 #include <array>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -315,8 +316,24 @@ struct PbrTerrainData {
 };
 
 enum class WaterWaveMode : u32 { Gerstner = 0, Fft = 1 };
-/// Planar and Rt are accepted but not implemented yet: they render as Ssr (one warning).
+/// Ssr: screen-space ray march, misses fall back to the IBL. Planar: the opaque pixels above the
+/// sea plane are projected to their mirror pixel (pixel-projected planar reflection for calm water),
+/// misses fall back to the IBL. Rt: Ssr whose misses trace the RT scene (set_water_ray_scene), RT
+/// misses fall back to the IBL. Planar/Rt pipelines compile on first use; Rt without ray query or
+/// RT scene, a failed compile, or a camera below the sea (Planar) renders as Ssr (one warning).
 enum class WaterReflectionMode : u32 { Ibl = 0, Ssr = 1, Planar = 2, Rt = 3 };
+
+/// Ray-traced scene the water "rt" reflection traces: a TLAS whose instance_id indexes
+/// `instances` (RtGiPipeline layout: per instance float4 albedo, float4 emissive, float4
+/// (roughness, metallic, 0, 0)). Returned by RtGiPipeline::ray_scene() once its TLAS is built.
+struct PbrRayScene {
+    rhi::AccelStructHandle tlas{};
+    rhi::BufferHandle instances{};
+    u64 instances_offset_bytes = 0;
+    u64 instances_size_bytes = 0;
+    f32 max_distance = 100.0f; ///< ray length (m)
+    f32 max_radiance = 64.0f;  ///< luminance clamp on traced radiance
+};
 
 /// One global ocean (ECR-G05/G06), POD mirror of ecs::WaterSurface. Drawn by render_transparent
 /// (and the RDG deferred_lighting pass) before the transparent meshes: it snapshots depth and
@@ -593,6 +610,15 @@ public:
     [[nodiscard]] u32 last_water_patch_count() const noexcept;
     /// Graphics PSO of the water surface (identical for every wave mode).
     [[nodiscard]] rhi::PipelineHandle water_pipeline() const noexcept;
+    /// RT scene source of the water "rt" reflection, called while the water pass records (after
+    /// the TLAS build of the frame). Empty (default) = no RT scene: "rt" renders as "ssr". While set
+    /// and the water is in "rt" mode, the RDG deferred_lighting pass also reads `rt_accel_token`, so
+    /// RtGiPipeline's rt_accel_build runs before it.
+    void set_water_ray_scene(std::function<PbrRayScene()> provider);
+    /// True once the Planar/Rt water reflection pipelines are compiled (they compile on first use).
+    [[nodiscard]] bool water_reflection_pipeline_ready(WaterReflectionMode mode) const noexcept;
+    /// Test hook: the next Planar/Rt pipeline compile fails (the mode then renders as "ssr").
+    void set_water_reflection_compile_failure_for_testing(bool fail) noexcept;
     /// ECR-G07 dynamic sky / clouds (both opt-in). Creates the LUT, noise and shadow textures on
     /// first use; everything off releases nothing and records nothing.
     [[nodiscard]] Result<void> set_atmosphere(rhi::IRhiDevice& device, const AtmosphereSettings& settings);

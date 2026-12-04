@@ -51,6 +51,9 @@ rhi::Format parse_rhi_format(std::string_view format_name) noexcept {
     if (format_name == "R11G11B10_FLOAT") {
         return rhi::Format::R11G11B10_FLOAT;
     }
+    if (format_name == "R32_UINT") {
+        return rhi::Format::R32_UINT;
+    }
     return rhi::Format::Unknown;
 }
 

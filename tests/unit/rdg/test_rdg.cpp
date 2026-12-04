@@ -329,13 +329,14 @@ TEST_CASE("RenderGraph dead-pass culling and transient aliasing optimize executi
                                   .fixed_height = 64,
                                   .mip_levels = 4})
                     .has_value());
+        REQUIRE(rdg.add_resource({.name = "atomic_key", .format = "R32_UINT", .uav = true}).has_value());
         REQUIRE(rdg.add_resource({.name = "out", .format = "RGBA8_UNORM", .aov = "lit"})
                     .has_value());
 
         REQUIRE(rdg.add_pass({.name = "gen",
                               .type = yr::render::RdgPassType::Compute,
                               .reads = {},
-                              .writes = {"half_res", "tiny_clamped", "froxel"}})
+                              .writes = {"half_res", "tiny_clamped", "froxel", "atomic_key"}})
                     .has_value());
         REQUIRE(rdg.add_pass({.name = "shadow_and_env",
                               .type = yr::render::RdgPassType::Graphics,
@@ -344,7 +345,7 @@ TEST_CASE("RenderGraph dead-pass culling and transient aliasing optimize executi
                     .has_value());
         REQUIRE(rdg.add_pass({.name = "combine",
                               .type = yr::render::RdgPassType::Graphics,
-                              .reads = {"half_res", "tiny_clamped", "csm", "froxel", "env_cube"},
+                              .reads = {"half_res", "tiny_clamped", "csm", "froxel", "env_cube", "atomic_key"},
                               .writes = {"out"}})
                     .has_value());
 
@@ -367,6 +368,7 @@ TEST_CASE("RenderGraph dead-pass culling and transient aliasing optimize executi
         REQUIRE(device.live_textures.at(cube_h.index).is_cubemap == true);
         REQUIRE(device.live_textures.at(cube_h.index).array_size == 6);
         REQUIRE(device.live_textures.at(cube_h.index).mip_levels == 4);
+        REQUIRE(device.live_textures.at(rdg.get_texture("atomic_key").index).format == yr::rhi::Format::R32_UINT);
 
         rdg.release_gpu_resources(device);
         REQUIRE(device.live_textures.empty());

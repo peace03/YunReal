@@ -30,6 +30,7 @@ enum class Format {
     R16_FLOAT,
     R32_FLOAT,
     R11G11B10_FLOAT,
+    R32_UINT, ///< storage-image atomics (InterlockedMin); not filterable
 };
 
 enum class ShaderStage : u32 {

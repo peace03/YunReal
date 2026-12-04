@@ -12,6 +12,8 @@
 
 namespace yr::render {
 
+/// With shadows, reflections and diffuse GI all off the pipeline only builds acceleration structures
+/// (no trace/denoise/composite pipeline is compiled), e.g. for the water "rt" reflection.
 struct RtGiPipelineDesc {
     bool enable_shadows = true;
     bool enable_reflections = true;
@@ -138,6 +140,9 @@ public:
     void set_environment(const IblResources& ibl) noexcept;
 
     [[nodiscard]] RtGiStats stats() const noexcept;
+    /// TLAS + instance materials of the last build_acceleration_structures (invalid tlas before the
+    /// first build), for PbrPipeline::set_water_ray_scene.
+    [[nodiscard]] PbrRayScene ray_scene() const noexcept;
     void destroy(rhi::IRhiDevice& device);
 
     /// Opaque; defined by the rt_gi implementation (public so its internal helpers can name it).

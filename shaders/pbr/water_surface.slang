@@ -53,6 +53,15 @@ cbuffer CloudShadowConstants {
     float4 cloud_shadow_base; // x: cloud base (m)
 };
 [[vk::binding(14, 0)]] Texture2D<float> g_cloud_shadow;
+#if defined(WATER_PLANAR)
+// G06 planar reflection: mirrored opaque radiance per screen pixel (water_planar.slang), a = 1 where
+// a mirrored pixel landed.
+[[vk::binding(15, 0)]] Texture2D<float4> g_planar_reflection;
+#endif
+#if defined(WATER_RT)
+// G06 RT reflection for the SSR misses: radiance traced per screen pixel (cs_rt_trace), a = 1 on a hit.
+[[vk::binding(15, 0)]] Texture2D<float4> g_rt_reflection;
+#endif
 
 static const uint kFlagIbl = 1u;
 static const uint kFlagFoamTex = 2u;
@@ -207,9 +216,57 @@ bool ssr_behind(float2 uv, float ray_lin, out float scene_lin) {
     return ray_lin > scene_lin;
 }
 
+#if defined(WATER_PLANAR)
+static const int2 kTaps[5] = { int2(0, 0), int2(0, -1), int2(0, 1), int2(-1, 0), int2(1, 0) };
+
+// Planar reflection: looks up the mirror image of the point the reflected ray reaches at the viewing
+// distance (flat water looks up its own pixel; wave normals shift the lookup by their parallax).
+// Uncovered pixels (sky, off-screen sources) fall back to the IBL prefilter (or the analytic sky).
+float3 water_reflection(float3 P, float3 N, float3 R, float2 suv) {
+    float3 sky = sky_reflection(R);
+    if (reflection.x < 0.5f) {
+        return sky;
+    }
+    float3 M = P + R * length(camera_pos_near.xyz - P);
+    M.y = 2.0f * grid.z - M.y;
+    float4 c = mul(view_proj, float4(M, 1.0f));
+    if (c.w <= camera_pos_near.w) {
+        return sky;
+    }
+    float2 uv = clip_to_uv(c);
+    if (any(uv < 0.0f) || any(uv >= 1.0f)) {
+        return sky;
+    }
+    uint w;
+    uint h;
+    g_planar_reflection.GetDimensions(w, h);
+    int2 size = int2(int(w), int(h));
+    int2 px = min(int2(uv * float2(size)), size - 1);
+    // Pixel projection leaves one-pixel holes where the mirror image stretches: take a neighbor.
+    [unroll]
+    for (int i = 0; i < 5; ++i) {
+        float4 m = g_planar_reflection.Load(int3(clamp(px + kTaps[i], int2(0, 0), size - 1), 0));
+        if (m.a > 0.5f) {
+            return m.rgb;
+        }
+    }
+    return sky;
+}
+#else
+#if defined(WATER_RT)
+// SSR miss: the RT radiance where cs_rt_trace hit something, else the IBL/sky fallback.
+float3 water_miss(float3 sky, float2 suv) {
+    float4 rt = g_rt_reflection.Load(int3(int2(suv / screen.xy), 0));
+    return rt.a > 0.5f ? rt.rgb : sky;
+}
+#define WATER_MISS(sky, suv) water_miss(sky, suv)
+#else
+#define WATER_MISS(sky, suv) sky
+#endif
+
 // Screen-space reflection against the opaque snapshot: perspective-correct DDA of 48 jittered steps
 // clipped to the screen, then 5 binary refinements. Misses, off-screen rays and the screen border
-// fade to the IBL prefilter (or the analytic sky).
+// fade to the IBL prefilter (or the analytic sky); with WATER_RT to the traced radiance first.
 float3 water_reflection(float3 P, float3 N, float3 R, float2 suv) {
     float3 sky = sky_reflection(R);
     if (reflection.x < 0.5f) {
@@ -223,14 +280,14 @@ float3 water_reflection(float3 P, float3 N, float3 R, float2 suv) {
         max_len = min(max_len, (c0.w - 2.0f * near_p) / -dc.w); // stay in front of the near plane
     }
     if (max_len <= 0.0f || c0.w <= near_p) {
-        return sky;
+        return WATER_MISS(sky, suv);
     }
     float4 c1 = c0 + dc * max_len;
     float2 uv0 = clip_to_uv(c0);
     float2 uv1 = clip_to_uv(c1);
     float a_end = saturate(min(axis_exit(uv0.x, uv1.x - uv0.x), axis_exit(uv0.y, uv1.y - uv0.y)));
     if (a_end * length((uv1 - uv0) / screen.xy) < 1.0f) {
-        return sky; // under one pixel of travel
+        return WATER_MISS(sky, suv); // under one pixel of travel
     }
     // Screen-space parameter a: uv and 1/w interpolate linearly.
     float inv_w0 = 1.0f / c0.w;
@@ -258,7 +315,7 @@ float3 water_reflection(float3 P, float3 N, float3 R, float2 suv) {
         prev_lin = ray_lin;
     }
     if (hi < 0.0f) {
-        return sky;
+        return WATER_MISS(sky, suv);
     }
     for (int r = 0; r < kSsrRefine; ++r) {
         float mid = 0.5f * (lo + hi);
@@ -273,8 +330,9 @@ float3 water_reflection(float3 P, float3 N, float3 R, float2 suv) {
     float2 border = min(hit_uv, 1.0f - hit_uv);
     float confidence = saturate(min(border.x, border.y) / 0.12f);
     float3 hit = g_scene_color.SampleLevel(g_linear_clamp, hit_uv, 0.0f).rgb;
-    return lerp(sky, hit, confidence);
+    return lerp(WATER_MISS(sky, suv), hit, confidence);
 }
+#endif // WATER_PLANAR
 
 [shader("fragment")]
 float4 fs_main(WaterVertexOutput input) : SV_Target0 {
@@ -372,3 +430,157 @@ float4 fs_main(WaterVertexOutput input) : SV_Target0 {
     color = clamp(color, float3(0.0f, 0.0f, 0.0f), float3(60000.0f, 60000.0f, 60000.0f));
     return float4(color, 1.0f);
 }
+
+#if defined(WATER_RT_TRACE)
+// G06 RT reflection pass (compute, before the water draw): for every pixel whose view ray reaches the
+// sea in front of the opaque snapshot, rebuild the displaced surface under it (plane hit + 3
+// fixed-point steps that undo the horizontal wave displacement), reflect off its normal and trace the
+// RT-GI TLAS. a = 1 on a hit; misses keep a = 0 so the water shader uses its own IBL/sky fallback.
+// A compute pass because the TLAS read barrier only covers the compute/ray tracing stages.
+struct WaterRtInstance {
+    float4 albedo;   // rgb: base color
+    float4 emissive; // rgb: emissive radiance
+    float4 params;   // x: roughness, y: metallic
+};
+[[vk::binding(16, 0)]] RaytracingAccelerationStructure g_rt_tlas;
+[[vk::binding(17, 0)]] StructuredBuffer<WaterRtInstance> g_rt_instances;
+[[vk::binding(18, 0)]]
+cbuffer WaterRtConstants {
+    float4 rt_params; // x: max ray distance (m), y: max radiance, z: normal bias (m)
+};
+[[vk::image_format("rgba16f")]]
+[[vk::binding(19, 0)]] RWTexture2D<float4> g_rt_out;
+
+static const float kRtIblAmbientScale = 0.45f; // rt_sky.slang / deferred_lighting IBL ambient scale
+
+bool rt_closest(float3 origin, float3 dir, out uint instance_id, out float hit_t) {
+    RayDesc ray;
+    ray.Origin = origin;
+    ray.TMin = 0.0f;
+    ray.Direction = dir;
+    ray.TMax = rt_params.x;
+    RayQuery<RAY_FLAG_NONE> q;
+    q.TraceRayInline(g_rt_tlas, RAY_FLAG_NONE, 0xFFu, ray);
+    while (q.Proceed()) {
+        if (q.CandidateType() == CANDIDATE_NON_OPAQUE_TRIANGLE) {
+            q.CommitNonOpaqueTriangleHit();
+        }
+    }
+    instance_id = 0u;
+    hit_t = rt_params.x;
+    if (q.CommittedStatus() != COMMITTED_TRIANGLE_HIT) {
+        return false;
+    }
+    instance_id = q.CommittedInstanceID();
+    hit_t = q.CommittedRayT();
+    return true;
+}
+
+bool rt_occluded(float3 origin, float3 dir) {
+    RayDesc ray;
+    ray.Origin = origin;
+    ray.TMin = 0.0f;
+    ray.Direction = dir;
+    ray.TMax = rt_params.x;
+    RayQuery<RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH> q;
+    q.TraceRayInline(g_rt_tlas, RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH, 0xFFu, ray);
+    while (q.Proceed()) {
+        if (q.CandidateType() == CANDIDATE_NON_OPAQUE_TRIANGLE) {
+            q.CommitNonOpaqueTriangleHit();
+        }
+    }
+    return q.CommittedStatus() == COMMITTED_TRIANGLE_HIT;
+}
+
+// Radiance leaving the hit toward the water, shaded like rt_common.slang hit_radiance: Lambert sun
+// (shadow-ray tested) + IBL ambient + emissive, metals reflect the sky.
+// ponytail: same facing-the-ray normal as RT-GI (no vertex fetch); upgrade both together.
+float3 rt_hit_radiance(uint instance_id, float3 origin, float3 dir, float hit_t) {
+    WaterRtInstance inst = g_rt_instances[instance_id];
+    float3 n = -dir;
+    float3 L = normalize(sun_dir_far.xyz);
+    float3 albedo = saturate(inst.albedo.rgb);
+    float metallic = saturate(inst.params.y);
+    float n_dot_l = saturate(dot(n, L));
+    float3 direct = float3(0.0f, 0.0f, 0.0f);
+    if (n_dot_l > 0.0f && !rt_occluded(origin + dir * hit_t + n * rt_params.z, L)) {
+        direct = sun_radiance_time.rgb * (n_dot_l / PI);
+    }
+    float3 ambient = (water_flags() & kFlagIbl) != 0u
+                         ? g_irradiance_cubemap.SampleLevel(g_linear_clamp, n, 0.0f).rgb * kRtIblAmbientScale
+                         : float3(0.12f, 0.15f, 0.2f);
+    float3 c = inst.emissive.rgb + albedo * (1.0f - metallic) * (direct + ambient) +
+               albedo * metallic * sky_reflection(reflect(dir, n));
+    if (any(isnan(c)) || any(isinf(c))) {
+        return float3(0.0f, 0.0f, 0.0f);
+    }
+    c = max(c, float3(0.0f, 0.0f, 0.0f));
+    float lum = dot(c, float3(0.2126f, 0.7152f, 0.0722f));
+    return lum > rt_params.y ? c * (rt_params.y / lum) : c;
+}
+
+// Where the view ray through `uv` meets the plane y = h.
+float3 sea_plane_hit(float2 uv, float h) {
+    float3 cam = camera_pos_near.xyz;
+    float3 dir = uv_depth_to_world(uv, 0.5f) - cam;
+    return cam + dir * ((h - cam.y) / dir.y);
+}
+
+[shader("compute")]
+[numthreads(8, 8, 1)]
+void cs_rt_trace(uint3 tid : SV_DispatchThreadID) {
+    uint w;
+    uint h;
+    g_rt_out.GetDimensions(w, h);
+    if (tid.x >= w || tid.y >= h) {
+        return;
+    }
+    float2 suv = (float2(tid.xy) + 0.5f) * screen.xy;
+    float3 cam = camera_pos_near.xyz;
+    float3 dir = normalize(uv_depth_to_world(suv, 0.5f) - cam);
+    float sea = grid.z;
+    float4 result = float4(0.0f, 0.0f, 0.0f, 0.0f);
+    if (dir.y < -1e-4f && cam.y > sea) {
+        float t = sun_radiance_time.w;
+        // One pixel's plane footprint (the fragment shader's fwidth(base_xz)).
+        float3 p0 = sea_plane_hit(suv, sea);
+        float3 px = sea_plane_hit(suv + float2(screen.x, 0.0f), sea);
+        float3 py = sea_plane_hit(suv + float2(0.0f, screen.y), sea);
+        float footprint = 0.5f * max(length(abs(px.xz - p0.xz) + abs(py.xz - p0.xz)), 1e-4f);
+        float2 b = p0.xz;
+        WaveSample ws = sample_waves(b, t, footprint);
+        [unroll]
+        for (int i = 0; i < 3; ++i) {
+            float s = (sea + ws.displacement.y - cam.y) / dir.y;
+            b = (cam + dir * s).xz - ws.displacement.xz;
+            ws = sample_waves(b, t, footprint);
+        }
+        float3 P = float3(b.x, sea, b.y) + ws.displacement;
+        float4 pc = mul(view_proj, float4(P, 1.0f));
+        float d_opaque = g_depth_snapshot.SampleLevel(g_point_clamp, suv, 0.0f);
+        bool occluded = !is_far_depth(d_opaque) && depth_closer(d_opaque, pc.z / max(pc.w, 1e-6f));
+        if (!occluded && pc.w > 0.0f) {
+            float3 V = normalize(cam - P);
+            float view_dist = length(cam - P);
+            float3 N = ws.normal;
+            if ((water_flags() & kFlagDetailNormal) != 0u) {
+                float2 a = g_detail_normal_tex.SampleLevel(g_linear_repeat, b / 8.0f + t * float2(0.021f, 0.013f), 0.0f).xy;
+                float2 c = g_detail_normal_tex.SampleLevel(g_linear_repeat, b / 5.3f - t * float2(0.017f, 0.023f), 0.0f).xy;
+                float2 ripple = (a + c) * 2.0f - 2.0f;
+                N = normalize(N + float3(ripple.x, 0.0f, ripple.y) * 0.25f * saturate(1.0f - view_dist / 250.0f));
+            }
+            if (dot(N, V) < 0.02f) {
+                N = normalize(N + V * (0.02f - dot(N, V)));
+            }
+            float3 R = reflect(-V, N);
+            float3 origin = P + N * rt_params.z;
+            uint inst;
+            float hit_t;
+            if (rt_closest(origin, R, inst, hit_t)) {
+                result = float4(rt_hit_radiance(inst, origin, R, hit_t), 1.0f);
+            }
+        }
+    }
+    g_rt_out[tid.xy] = result;
+}
+#endif // WATER_RT_TRACE
