@@ -49,7 +49,7 @@ function Copy-Tree([string]$RelPath) {
 # Slang 컴파일을 건너뛴다. 키가 절대 경로가 아닌 내용 기준이라 다른 폴더·PC 에서도 맞고, 셰이더가 다르면 그냥
 # 다시 컴파일한다. 실패해도 패키지는 그대로 동작하므로(첫 실행만 느림) 경고만 남긴다.
 # 패키징 PC 경로(사용자 이름 등)가 SPIR-V 디버그 문자열·진단에 실리지 않도록 dist 를 빈 드라이브 문자에
-# subst 해 그 경로에서 실행한다.
+# subst 해 그 경로에서 실행한다. subst 를 못 하면 개인 경로가 담긴 캐시를 만들지 않고 건너뛴다.
 function Initialize-ShaderCache {
     $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("yr_package_warm_" + [guid]::NewGuid().ToString("N"))
     $prevCache = $env:YR_SHADER_CACHE_DIR
@@ -57,14 +57,25 @@ function Initialize-ShaderCache {
     $drive = $null
     $cache = Join-Path $OutDir "shader-cache"
     try {
-        $used = @(Get-PSDrive -PSProvider FileSystem | ForEach-Object { $_.Name })
+        # 시스템 전체에서 쓰이는 드라이브 문자를 모은다: 이 로그온 세션의 논리 드라이브(subst·네트워크 포함),
+        # subst 목록, WMI 로컬 디스크와 네트워크 연결(끊긴 영구 매핑 포함). 고른 문자를 다른 프로세스가 먼저
+        # 차지하면 subst 가 실패하므로, 매핑 결과까지 확인해 실패면 캐시를 싣지 않는다.
+        $used = @([System.IO.Directory]::GetLogicalDrives() | ForEach-Object { $_.Substring(0, 1).ToUpper() })
+        $used += @(& subst.exe | ForEach-Object { if ($_ -match '^([A-Za-z]):') { $Matches[1].ToUpper() } })
+        $used += @(Get-CimInstance Win32_LogicalDisk -ErrorAction SilentlyContinue | ForEach-Object { $_.DeviceID.Substring(0, 1).ToUpper() })
+        $used += @(Get-CimInstance Win32_NetworkConnection -ErrorAction SilentlyContinue |
+            Where-Object { $_.LocalName } | ForEach-Object { $_.LocalName.Substring(0, 1).ToUpper() })
         $letter = @("Y", "X", "W", "V", "U", "T", "S", "R", "Q", "P") | Where-Object { $used -notcontains $_ } | Select-Object -First 1
-        $runDir = $OutDir
-        if ($letter) {
-            & subst.exe "${letter}:" $OutDir
-            if ($LASTEXITCODE -eq 0) { $drive = "${letter}:"; $runDir = "$drive\" }
+        if (-not $letter) { throw "비어 있는 드라이브 문자가 없어 subst 할 수 없습니다." }
+        $outFull = (Resolve-Path -LiteralPath $OutDir).Path.TrimEnd('\')
+        & subst.exe "${letter}:" $outFull | Out-Null
+        $substExit = $LASTEXITCODE
+        if ($substExit -eq 0) { $drive = "${letter}:" }   # 이 함수가 만든 매핑만 finally 에서 지운다
+        $mapped = @(& subst.exe | Where-Object { $_ -match "^${letter}:\\: => (.*)$" } | ForEach-Object { $Matches[1].TrimEnd('\') })
+        if ($substExit -ne 0 -or $mapped.Count -ne 1 -or $mapped[0] -ne $outFull) {
+            throw "${letter}: 에 subst 하지 못했습니다(다른 프로세스가 같은 문자를 쓰는 중일 수 있음). 캐시에 '$OutDir' 경로가 실리지 않도록 건너뜁니다."
         }
-        if (-not $drive) { Write-Warning "드라이브 문자를 subst 하지 못해 캐시의 디버그 문자열에 '$OutDir' 경로가 남습니다." }
+        $runDir = "$drive\"
 
         New-Item -ItemType Directory -Force -Path $cache, $tmp | Out-Null
         $env:YR_SHADER_CACHE_DIR = Join-Path $runDir "shader-cache"
