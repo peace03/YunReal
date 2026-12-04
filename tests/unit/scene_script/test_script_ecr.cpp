@@ -186,31 +186,39 @@ export function onUpdate(ctx: any, dt: number): void {
 TEST_CASE("Script: ctx.setWind on an entity without WindSettings warns once", "[script][ecr][wind]") {
     TempDir tmp("wind_missing");
     auto engine = make_engine();
-    const auto ts = tmp.dir / "cam.ts";
+    const auto ts = tmp.dir / "calm.ts";
     write_file(ts, R"(
 export function onUpdate(ctx: any, dt: number): void {
-    ctx.setWind({ strength: 0 }); // a camera script: wind lives on another entity
+    ctx.setWind({ strength: 0 });
 }
 )");
-    std::vector<std::string> lines;
-    auto logger = yr::get_logger();
-    auto sink = std::make_shared<spdlog::sinks::callback_sink_st>(
-        [&lines](const spdlog::details::log_msg& msg) { lines.emplace_back(msg.payload.data(), msg.payload.size()); });
-    logger->sinks().push_back(sink);
+    /// Captures log lines; the sink leaves the global logger even when a REQUIRE throws.
+    struct LogCapture {
+        std::vector<std::string> lines;
+        std::shared_ptr<spdlog::logger> logger = yr::get_logger();
+        std::shared_ptr<spdlog::sinks::callback_sink_st> sink = std::make_shared<spdlog::sinks::callback_sink_st>(
+            [this](const spdlog::details::log_msg& msg) { lines.emplace_back(msg.payload.data(), msg.payload.size()); });
+        LogCapture() { logger->sinks().push_back(sink); }
+        ~LogCapture() { std::erase(logger->sinks(), sink); }
+        LogCapture(const LogCapture&) = delete;
+        LogCapture& operator=(const LogCapture&) = delete;
+    } log;
     yr::ecs::World world;
-    flecs::entity wind = world.create_entity("wind");
+    flecs::entity wind = world.create_entity("wind"); // the script on the wind entity: a normal call
+    wind.set<yr::ecs::Transform>({});
     wind.set<yr::ecs::WindSettings>({});
-    flecs::entity cam = world.create_entity("cam");
+    flecs::entity cam = world.create_entity("cam"); // the same script on a camera: ignored
     cam.set<yr::ecs::Transform>({});
+    REQUIRE(engine->attach_entity_script(world, wind, ts).has_value());
     REQUIRE(engine->attach_entity_script(world, cam, ts).has_value());
     REQUIRE(engine->step_update(world, 0.016f).has_value());
     REQUIRE(engine->step_update(world, 0.016f).has_value());
-    std::erase(logger->sinks(), sink);
-    const auto warned = std::ranges::count_if(lines, [](const std::string& l) {
-        return l.find("ctx.setWind ignored: entity 'cam' has no WindSettings") != std::string::npos;
-    });
-    CHECK(warned == 1);
-    CHECK(wind.get<yr::ecs::WindSettings>().strength == 1.0f); // still not written: own entity only
+    const auto count = [&](std::string_view text) {
+        return std::ranges::count_if(log.lines, [&](const std::string& l) { return l.find(text) != std::string::npos; });
+    };
+    CHECK(count("ctx.setWind ignored: entity 'cam' has no WindSettings") == 1);
+    CHECK(count("ctx.setWind ignored") == 1); // the normal call on 'wind' never warns
+    CHECK(wind.get<yr::ecs::WindSettings>().strength == 0.0f);
 }
 
 TEST_CASE("Script: playSound / setAudioPlaying / HUD / mouse lock queue host requests",
