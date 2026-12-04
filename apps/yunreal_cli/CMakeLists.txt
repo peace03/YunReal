@@ -1,7 +1,10 @@
 add_executable(yunreal_cli
     src/cmd_asset_import.cpp
     src/cmd_project.cpp
+    src/cmd_hlod.cpp
     src/headless_renderer.cpp
+    src/hlod_write.cpp
+    src/hlod_baker.cpp
     src/main.cpp
 )
 
@@ -13,5 +16,7 @@ target_link_libraries(yunreal_cli
         yr::rhi
         yr::platform
         yr::core
+        glaze::glaze
+        meshoptimizer
         yr_compiler_options
 )

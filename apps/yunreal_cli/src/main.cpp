@@ -1,6 +1,7 @@
 #include "cmd_asset_import.hpp"
 #include "cmd_project.hpp"
 #include "headless_renderer.hpp"
+#include "hlod_baker.hpp"
 #include "yunreal/ai_bridge/image_diff.hpp"
 #include "yunreal/ai_bridge/mcp_server.hpp"
 #include "yunreal/asset/shader_compiler.hpp"
@@ -79,6 +80,8 @@ void print_usage() {
               << "                                                        Headless AOV capture / render\n"
               << "  asset     import <gltf> --out <dir> [--name <id>] [--target-height <m>]\n"
               << "            [--no-bottom-pivot] [--no-collider]          Import glTF into prefab + report\n"
+              << "  hlod      bake --scene <path> [--tile-size 256] [--max-atlas 4096] [--ratio 0.25]\n"
+              << "                                                        Bake World Partition HLOD meshes + atlases\n"
               << "  project   new <dir> [--name <name>] [--engine-root <path>]\n"
               << "                                                        Create an external game project\n"
               << "  mcp       [--allowed-root <path>]...                  Start JSON-RPC 2.0 MCP server loop\n"
@@ -384,6 +387,9 @@ int main(int argc, char** argv) {
         }
         if (subcommand == "asset") {
             return yr::cli::handle_asset(sub_args);
+        }
+        if (subcommand == "hlod") {
+            return yr::cli::handle_hlod(sub_args);
         }
         if (subcommand == "project") {
             return yr::cli::handle_project(sub_args);

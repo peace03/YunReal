@@ -1,0 +1,65 @@
+#pragma once
+// ECR-G09 offline HLOD baker: merges each World Partition cell's meshes into one simplified mesh
+// with one base-color atlas, writing `<cells_dir>/hlod/hlod_<x>_<z>.{glb,png}` and the
+// `hlod.manifest.json` the runtime streamer reads.
+
+#include "yunreal/asset/image_io.hpp"
+#include "yunreal/core/result.hpp"
+#include "yunreal/core/types.hpp"
+
+#include <array>
+#include <filesystem>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace yr::cli {
+
+struct HlodBakeOptions {
+    std::filesystem::path scene; ///< scene holding the WorldPartition entity
+    u32 tile_size = 256;         ///< atlas texels per source texture (incl. edge padding)
+    u32 max_atlas_size = 4096;   ///< larger atlases are an error
+    f32 ratio = 0.25f;           ///< target triangle fraction after simplification
+};
+
+struct HlodCellReport {
+    std::array<i32, 2> cell{0, 0};
+    std::string hlod_mesh; ///< scene-relative key written to the manifest
+    u32 source_triangles = 0;
+    u32 triangles = 0;
+    u32 textures = 0;
+    std::array<u32, 2> atlas{0, 0};
+};
+
+struct HlodBakeReport {
+    std::string manifest;
+    std::vector<HlodCellReport> cells;
+};
+
+/// Bakes every `cell_<x>_<z>.yun.cell.json` of the scene's partition. Nothing is written unless
+/// every cell bakes. Same inputs give byte-identical outputs.
+[[nodiscard]] Result<HlodBakeReport> bake_hlod(const HlodBakeOptions& options);
+
+/// `yunreal_cli hlod bake --scene <path> ...`; returns a process exit code.
+int handle_hlod(std::span<std::string_view> args);
+
+namespace hlod_detail {
+struct BakeVertex {
+    std::array<f32, 3> p{};
+    std::array<f32, 3> n{};
+    std::array<f32, 2> uv{}; ///< tile-local [0, 1] until the atlas layout is known
+};
+static_assert(sizeof(BakeVertex) == 32, "welded byte-wise: no padding");
+
+/// Writes one `tile`-sized square at (ox, oy) of `atlas`: `src` (prefiltered through its mip chain)
+/// times `factor` (linear), inside a `pad`-texel clamped border; alpha 255 when `opaque`.
+void write_tile(asset::ImageRgba8& atlas, u32 ox, u32 oy, u32 tile, u32 pad, const asset::ImageRgba8& src,
+                std::array<f32, 4> factor, bool opaque);
+/// GLB 2.0 bytes: POSITION/NORMAL/TEXCOORD_0, u32 indices, one material sampling `image_uri`.
+[[nodiscard]] std::vector<u8> encode_glb(std::span<const BakeVertex> verts, std::span<const u32> indices,
+                                         const std::string& image_uri, f32 metallic, f32 roughness,
+                                         bool masked, bool double_sided);
+} // namespace hlod_detail
+
+} // namespace yr::cli
