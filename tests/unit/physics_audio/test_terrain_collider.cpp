@@ -263,3 +263,35 @@ TEST_CASE("Terrain holes cut the collider only with cut_collider, rounded inward
     CHECK(ground(8.0f, 9.0f));
     CHECK(ground(0.2f, 0.2f));
 }
+
+TEST_CASE("Terrain collider cuts follow the renderer's hole cap and skip narrow holes", "[physics][terrain][holes]") {
+    const auto src = make_source(64, 64, 0.5f, [](f32, f32) { return 1.0f; });
+    PhysicsWorld w;
+    REQUIRE(w.initialize().has_value());
+    w.set_heightfield_provider([&](const ecs::Terrain&) -> std::shared_ptr<const HeightfieldSource> { return src; });
+    ecs::World world;
+    const flecs::entity e = add_terrain(world, "island", Vec3(0.0f), 64, 64);
+    const auto ground = [&](f32 x, f32 z) { return w.raycast(Vec3(x, 50.0f, z), Vec3(0, -1, 0), 100.0f).has_value(); };
+    ecs::Terrain t = e.get<ecs::Terrain>();
+    // Eight render-only holes fill the cap: a ninth (cut) hole is not drawn, so it must not cut either.
+    for (u32 i = 0; i < ecs::kMaxTerrainHoles; ++i) {
+        const f32 x = 20.0f + static_cast<f32>(i);
+        t.holes.push_back({.min = {x, 20.0f}, .max = {x + 0.5f, 20.5f}});
+    }
+    t.holes.push_back({.min = {5.2f, 6.0f}, .max = {10.2f, 12.0f}, .cut_collider = true});
+    e.set<ecs::Terrain>(t);
+    REQUIRE(w.sync_from_ecs(world).has_value());
+    CHECK(ground(8.0f, 9.0f));
+
+    // An invalid hole does not take a slot: the cut hole becomes the eighth valid one.
+    t.holes[0].max = {0.0f, 0.0f};
+    e.set<ecs::Terrain>(t);
+    REQUIRE(w.sync_from_ecs(world).has_value());
+    CHECK_FALSE(ground(8.0f, 9.0f));
+
+    // Narrower than two cells (0.5 m) along x: nothing is cut (and a warning is logged).
+    t.holes = {{.min = {5.2f, 6.0f}, .max = {6.4f, 12.0f}, .cut_collider = true}};
+    e.set<ecs::Terrain>(t);
+    REQUIRE(w.sync_from_ecs(world).has_value());
+    CHECK(ground(5.8f, 9.0f));
+}

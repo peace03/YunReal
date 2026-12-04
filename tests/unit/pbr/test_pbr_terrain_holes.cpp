@@ -135,3 +135,40 @@ TEST_CASE("Terrain holes are cut out of the CSM shadow casters", "[pbr][terrain]
     CHECK(shadow_cut > 0.85f * lit);
     CHECK(rig.device->validation_error_count() == 0u);
 }
+
+TEST_CASE("Terrain holes are cut by the legacy G-Buffer pipeline (no emissive MRT)", "[pbr][terrain][holes][vulkan]") {
+    TerrainRig rig;
+    if (!rig.init(false, 129, 1.0f, Vec3(0.0f), [](f32, f32) { return 0.0f; })) return;
+    rig.bundle.targets.emissive = {}; // the rig still owns and destroys rig.emissive
+    auto t = terrain_data(rig.heights, 129, 129, 1.0f, Vec3(0.0f));
+    rig.pbr.set_terrain(t);
+    const auto cam = camera_at(Vec3(64.0f, 80.0f, 64.0f), Vec3(64.0f, 0.0f, 64.0f), rig.width, rig.height);
+    const auto plain = render_albedo(rig, cam);
+
+    const std::array<f32, 4> hole{40.0f, 50.0f, 80.0f, 70.0f};
+    t.holes[0] = hole;
+    t.hole_count = 1;
+    rig.pbr.set_terrain(t);
+    const auto cut = render_albedo(rig, cam);
+    u32 in = 0, in_empty = 0, out = 0, out_same = 0;
+    for (u32 y = 0; y < rig.height; ++y) {
+        for (u32 x = 0; x < rig.width; ++x) {
+            const Vec2 p = ground_at(cam, x, y);
+            const usize i = (static_cast<usize>(y) * rig.width + x) * 4u;
+            if (inside(p, hole, 1.0f)) {
+                ++in;
+                in_empty += cut[i + 3u] == 0u ? 1u : 0u;
+            } else if (!inside(p, hole, -1.0f)) {
+                ++out;
+                out_same += std::equal(cut.begin() + i, cut.begin() + i + 4u, plain.begin() + i) ? 1u : 0u;
+            }
+        }
+    }
+    INFO("in " << in_empty << "/" << in << " out " << out_same << "/" << out);
+    REQUIRE(in > 1000u);
+    REQUIRE(out > 10000u);
+    CHECK(in_empty == in);
+    CHECK(out_same == out);
+    rig.bundle.targets.emissive = rig.emissive;
+    CHECK(rig.device->validation_error_count() == 0u);
+}
