@@ -19,11 +19,13 @@ struct VtBuildReport {
     u64 bytes = 0;
 };
 
-/// Smallest valid virtual size (128 * 2^k, at most 32768) covering `w` x `h`.
+/// Smallest valid virtual size (128 * 2^k) covering `w` x `h`; 0 past the 32768 limit.
 [[nodiscard]] u32 default_vt_size(u32 w, u32 h) noexcept;
 
-/// Loads `image` (sRGB color), resamples it to `virtual_size`^2 when it differs (0 = default_vt_size)
-/// and writes the pack with sRGB-correct mips to `out`.
+/// Loads `image` (sRGB color), resamples it to `virtual_size`^2 when it differs (0 = default_vt_size;
+/// an image past 32768 then fails instead of shrinking) and writes the pack with sRGB-correct mips
+/// to `out` via a temporary file (out == image is rejected). Memory: the whole mip chain, ~5.3 bytes
+/// per texel of virtual_size^2 (16384^2 ~ 1.4 GB).
 [[nodiscard]] Result<VtBuildReport> build_vt_from_image(const std::filesystem::path& image,
                                                         const std::filesystem::path& out, u32 virtual_size = 0);
 

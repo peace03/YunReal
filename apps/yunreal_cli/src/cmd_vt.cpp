@@ -14,6 +14,7 @@ namespace yr::cli {
 
 namespace {
 
+constexpr u32 kMaxVtSize = 32768u;
 constexpr const char* kUsage = "Error: usage: yunreal_cli vt build <image> --out <pack.yun.vt> [--size <128*2^k>]\n";
 
 [[nodiscard]] std::filesystem::path path_from_arg(std::string_view s) {
@@ -23,22 +24,30 @@ constexpr const char* kUsage = "Error: usage: yunreal_cli vt build <image> --out
 } // namespace
 
 u32 default_vt_size(u32 w, u32 h) noexcept {
+    if (w > kMaxVtSize || h > kMaxVtSize) return 0u;
     u32 size = render::terrain_vt::kPageTexels;
-    while (size < w || size < h) {
-        if (size >= 32768u) break;
-        size *= 2u;
-    }
+    while (size < w || size < h) size *= 2u;
     return size;
 }
 
 Result<VtBuildReport> build_vt_from_image(const std::filesystem::path& image, const std::filesystem::path& out,
                                           u32 virtual_size) {
+    std::error_code ec;
+    if (std::filesystem::weakly_canonical(image, ec) == std::filesystem::weakly_canonical(out, ec) ||
+        std::filesystem::equivalent(image, out, ec)) {
+        return make_error(ErrorCode::InvalidArgument, "VT output must not be the input image.");
+    }
     const auto utf8 = image.u8string();
     auto img = asset::load_image_rgba8(std::string(reinterpret_cast<const char*>(utf8.data()), utf8.size()));
     if (!img) return std::unexpected(img.error());
     VtBuildReport report{.source_width = img->width, .source_height = img->height};
+    if (virtual_size == 0u && default_vt_size(img->width, img->height) == 0u) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "Image " + std::to_string(img->width) + "x" + std::to_string(img->height) +
+                              " exceeds the 32768 VT limit; pass --size to downscale explicitly.");
+    }
     report.virtual_size = virtual_size != 0u ? virtual_size : default_vt_size(img->width, img->height);
-    if (report.virtual_size < render::terrain_vt::kPageTexels || report.virtual_size > 32768u ||
+    if (report.virtual_size < render::terrain_vt::kPageTexels || report.virtual_size > kMaxVtSize ||
         !std::has_single_bit(report.virtual_size)) {
         return make_error(ErrorCode::InvalidArgument, "VT virtual size must be 128 * 2^k <= 32768.");
     }
@@ -53,12 +62,24 @@ Result<VtBuildReport> build_vt_from_image(const std::filesystem::path& image, co
         const u8* p = &level.pixels[(static_cast<usize>(y) * level.width + x) * 4u];
         return std::array<u8, 4>{p[0], p[1], p[2], p[3]};
     };
-    if (auto r = runtime::vt::write_vt_pack_file(out, report.virtual_size, texel); !r) return std::unexpected(r.error());
-    auto source = runtime::vt::VtPageSource::open_file(out);
-    if (!source) return std::unexpected(source.error());
-    report.mip_count = (*source)->header().mip_count;
-    report.page_count = (*source)->header().page_count;
-    report.bytes = std::filesystem::file_size(out);
+    // Written and verified next to `out`, then moved over it: a failure never leaves a broken pack.
+    std::filesystem::path tmp = out;
+    tmp += ".tmp";
+    auto written = runtime::vt::write_vt_pack_file(tmp, report.virtual_size, texel);
+    Result<std::shared_ptr<runtime::vt::VtPageSource>> source =
+        written ? runtime::vt::VtPageSource::open_file(tmp) : std::unexpected(written.error());
+    if (source) {
+        report.mip_count = (*source)->header().mip_count;
+        report.page_count = (*source)->header().page_count;
+        source->reset(); // close the file before the move
+        report.bytes = std::filesystem::file_size(tmp, ec);
+        std::filesystem::rename(tmp, out, ec);
+        if (ec) source = make_error(ErrorCode::IoError, "Cannot replace VT pack: " + ec.message(), out.string());
+    }
+    if (!source) {
+        std::filesystem::remove(tmp, ec);
+        return std::unexpected(source.error());
+    }
     return report;
 }
 

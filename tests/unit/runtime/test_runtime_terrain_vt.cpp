@@ -338,6 +338,8 @@ TEST_CASE("yunreal_cli vt build turns an image into a .yun.vt pack", "[runtime][
     CHECK(cli::default_vt_size(300, 200) == 512u);
     CHECK(cli::default_vt_size(128, 1) == 128u);
     CHECK(cli::default_vt_size(4096, 4096) == 4096u);
+    CHECK(cli::default_vt_size(32768, 32768) == 32768u);
+    CHECK(cli::default_vt_size(32769, 16) == 0u); // past the limit: refused, never silently shrunk
     const std::string out = (tmp.dir / "macro.yun.vt").string();
     const std::string png_arg = png.string();
     std::array<std::string_view, 4> args{"build", png_arg, "--out", out};
@@ -367,4 +369,16 @@ TEST_CASE("yunreal_cli vt build turns an image into a .yun.vt pack", "[runtime][
     CHECK_FALSE(cli::build_vt_from_image(tmp.dir / "missing.png", tmp.dir / "m.yun.vt", 0).has_value());
     std::array<std::string_view, 1> no_out{"build"};
     CHECK(cli::handle_vt(no_out) == 1);
+
+    // The input is never the output, and a failed build leaves an existing pack untouched.
+    CHECK_FALSE(cli::build_vt_from_image(png, png, 0).has_value());
+    CHECK_FALSE(cli::build_vt_from_image(png, tmp.dir / "." / "macro.png", 0).has_value());
+    CHECK(asset::load_image_rgba8(png.string()).has_value());
+    const auto before = std::filesystem::file_size(tmp.dir / "small.yun.vt");
+    CHECK_FALSE(cli::build_vt_from_image(tmp.dir / "missing.png", tmp.dir / "small.yun.vt", 0).has_value());
+    CHECK(std::filesystem::file_size(tmp.dir / "small.yun.vt") == before);
+    // A successful rebuild replaces it and leaves no temporary behind.
+    REQUIRE(cli::build_vt_from_image(png, tmp.dir / "small.yun.vt", 512).has_value());
+    CHECK(std::filesystem::file_size(tmp.dir / "small.yun.vt") > before);
+    CHECK_FALSE(std::filesystem::exists(tmp.dir / "small.yun.vt.tmp"));
 }
