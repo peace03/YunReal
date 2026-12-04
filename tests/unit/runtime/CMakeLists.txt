@@ -18,14 +18,24 @@ add_executable(yr_runtime_tests
     test_runtime_dynamic_sky.cpp
     test_runtime_material_cache.cpp
     test_runtime_streaming.cpp
+    test_runtime_hlod_bake.cpp
+    # ECR-G09 offline HLOD baker lives in yunreal_cli; compiled in to test bake -> runtime load.
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../../apps/yunreal_cli/src/hlod_write.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../../apps/yunreal_cli/src/hlod_baker.cpp
 )
 
 # SVT streamer tests drive the runtime-internal VtStreamer directly.
-target_include_directories(yr_runtime_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../../engine/runtime/src")
+target_include_directories(yr_runtime_tests PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../engine/runtime/src"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../apps/yunreal_cli/src")
 
 target_link_libraries(yr_runtime_tests
     PRIVATE
         yr::runtime
+        yr::asset
+        yr::ecs
+        glaze::glaze
+        meshoptimizer
         Catch2::Catch2WithMain
         yr_compiler_options
 )

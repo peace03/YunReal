@@ -81,6 +81,9 @@ powershell -ExecutionPolicy Bypass -File scripts/run.ps1 -App player -Preset win
 # 외부 glTF/GLB 원스톱 임포트 (미터 정규화 + 바닥 피벗 + 자동 콜라이더 + .yun.prefab.json)
 build\windows-msvc-release\apps\yunreal_cli\yunreal_cli.exe asset import model.glb --out C:\Project\MyGame\assets --target-height 1.8
 
+# World Partition HLOD 오프라인 베이크 (셀별 병합 메시 .glb + 베이스 컬러 아틀라스 .png + hlod.manifest.json)
+build\windows-msvc-release\apps\yunreal_cli\yunreal_cli.exe hlod bake --scene C:\Project\MyGame\scenes\world.yun.scene.json --tile-size 256 --max-atlas 4096 --ratio 0.25
+
 # 독립 실행 게임 패키징 (기본: dist/YunRealArena, -Project 지정 시: dist/<Name>/<Name>.exe)
 powershell -ExecutionPolicy Bypass -File scripts/package.ps1
 powershell -ExecutionPolicy Bypass -File scripts/package.ps1 -Project C:\Project\MyGame
@@ -110,7 +113,7 @@ YunReal/
 │   ├── ai_bridge/     # Layer 4: 15종 MCP JSON-RPC 2.0, 리뷰 팩, NVIDIA FLIP/SSIM
 │   └── runtime/       # Layer 4: 메인 루프, MCP 브릿지, 헤드리스 자동 플레이테스트
 ├── apps/
-│   ├── yunreal_cli/   # validate, inspect, diff, render, asset import, project new, mcp
+│   ├── yunreal_cli/   # validate, inspect, diff, render, asset import, hlod bake, project new, mcp
 │   ├── yunreal_player/# 독립 게임 플레이어 (--project, --rt-gi, --rt-gi-half-res, --headless)
 │   └── yunreal_editor/# Dear ImGui + ImGuizmo + 한글/컬러 이모지 라이브 싱크 에디터
 ├── shaders/           # Slang 셰이더 (pbr, postfx, rt, meshlet, vfx, editor) & RDG JSON

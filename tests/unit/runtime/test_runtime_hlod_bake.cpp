@@ -1,0 +1,334 @@
+// ECR-G09 offline HLOD baker (`yunreal_cli hlod bake`): bake -> runtime load, merged geometry and
+// atlas content, determinism, and rejected inputs (empty cell, non-finite data, missing texture,
+// procedural mesh, oversized atlas, cells_dir outside the scene) that must leave no output behind;
+// mirrored / zero-scale transforms, GLB 32-bit limits, and rollback of a failed write.
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+
+#include "hlod_baker.hpp"
+#include "yunreal/asset/image_io.hpp"
+#include "yunreal/asset/mesh_loader.hpp"
+#include "yunreal/ecs/components.hpp"
+#include "yunreal/runtime/engine_runtime.hpp"
+
+#include <chrono>
+#include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <vector>
+
+namespace {
+
+namespace fs = std::filesystem;
+
+struct TempDir {
+    fs::path dir;
+    TempDir() {
+        const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+        dir = fs::temp_directory_path() / ("yr_hlod_bake_" + std::to_string(stamp));
+        fs::create_directories(dir / "cells");
+    }
+    ~TempDir() {
+        std::error_code ec;
+        fs::remove_all(dir, ec);
+    }
+};
+
+void write(const fs::path& p, const std::string& text) {
+    std::ofstream(p, std::ios::binary | std::ios::trunc) << text;
+}
+
+std::string slurp(const fs::path& p) {
+    std::ifstream ifs(p, std::ios::binary);
+    return {std::istreambuf_iterator<char>(ifs), std::istreambuf_iterator<char>()};
+}
+
+/// 8x8-quad 2 m plane (y = 0) with UVs tiling twice, textured with `texture` (a solid 16x16 PNG of
+/// `rgb`, written next to it unless empty).
+void write_model(const fs::path& dir, const std::string& name, const std::string& texture,
+                 std::array<yr::u8, 3> rgb) {
+    constexpr int kN = 8;
+    std::vector<float> pos, nrm, uv;
+    std::vector<yr::u32> idx;
+    for (int z = 0; z <= kN; ++z) {
+        for (int x = 0; x <= kN; ++x) {
+            pos.insert(pos.end(), {-1.0f + 2.0f * x / kN, 0.0f, -1.0f + 2.0f * z / kN});
+            nrm.insert(nrm.end(), {0.0f, 1.0f, 0.0f});
+            uv.insert(uv.end(), {2.0f * x / kN, 2.0f * z / kN});
+        }
+    }
+    for (yr::u32 z = 0; z < kN; ++z) {
+        for (yr::u32 x = 0; x < kN; ++x) {
+            const yr::u32 a = z * (kN + 1) + x;
+            idx.insert(idx.end(), {a, a + kN + 1, a + 1, a + 1, a + kN + 1, a + kN + 2});
+        }
+    }
+    std::string bin;
+    auto put = [&](const auto& v) { bin.append(reinterpret_cast<const char*>(v.data()), v.size() * sizeof(v[0])); };
+    put(pos);
+    put(nrm);
+    put(uv);
+    put(idx);
+    write(dir / (name + ".bin"), bin);
+    const size_t vc = pos.size() / 3;
+    write(dir / (name + ".gltf"),
+          R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],
+          "meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2},"indices":3,"material":0}]}],
+          "materials":[{"pbrMetallicRoughness":{"baseColorTexture":{"index":0},"metallicFactor":0}}],
+          "textures":[{"source":0}],"images":[{"uri":")" + texture + R"("}],
+          "buffers":[{"uri":")" + name + ".bin\",\"byteLength\":" + std::to_string(bin.size()) + R"(}],
+          "bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":)" + std::to_string(vc * 12) + R"(},
+            {"buffer":0,"byteOffset":)" + std::to_string(vc * 12) + R"(,"byteLength":)" + std::to_string(vc * 12) + R"(},
+            {"buffer":0,"byteOffset":)" + std::to_string(vc * 24) + R"(,"byteLength":)" + std::to_string(vc * 8) + R"(},
+            {"buffer":0,"byteOffset":)" + std::to_string(vc * 32) + R"(,"byteLength":)" + std::to_string(idx.size() * 4) + R"(}],
+          "accessors":[{"bufferView":0,"componentType":5126,"count":)" + std::to_string(vc) +
+              R"(,"type":"VEC3","min":[-1,0,-1],"max":[1,0,1]},
+            {"bufferView":1,"componentType":5126,"count":)" + std::to_string(vc) + R"(,"type":"VEC3"},
+            {"bufferView":2,"componentType":5126,"count":)" + std::to_string(vc) + R"(,"type":"VEC2"},
+            {"bufferView":3,"componentType":5125,"count":)" + std::to_string(idx.size()) + R"(,"type":"SCALAR"}]})");
+    if (texture.empty() || texture == "missing.png") return;
+    yr::asset::ImageRgba8 img{.width = 16, .height = 16};
+    for (int i = 0; i < 16 * 16; ++i) img.pixels.insert(img.pixels.end(), {rgb[0], rgb[1], rgb[2], 255});
+    REQUIRE(yr::asset::write_png_rgba8((dir / texture).string(), img).has_value());
+}
+
+std::string entity(const std::string& id, const std::string& mesh, const std::string& transform) {
+    return R"({ "id": ")" + id + R"(", "components": { "Transform": )" + transform +
+           R"(, "MeshRenderer": { "mesh": ")" + mesh + R"(" } } })";
+}
+
+/// Partition origin (100, 0, 50), 10 m cells. Cell (0, 0): red + green planes (one rotated and
+/// scaled under a parent); cell (1, 0): one red plane.
+fs::path write_world(const TempDir& tmp) {
+    write_model(tmp.dir, "red", "red.png", {255, 0, 0});
+    write_model(tmp.dir, "green", "green.png", {0, 255, 0});
+    write(tmp.dir / "cells" / "cell_0_0.yun.cell.json",
+          R"({ "version": "1.0", "entities": [)" + entity("A", "red.gltf", R"({ "position": [103, 0, 53] })") + "," +
+              R"({ "id": "Root", "components": { "Transform": { "position": [106, 1, 56] } } },)" +
+              R"({ "id": "B", "parent": "Root", "components": { "Transform": { "rotation_euler_deg": [0, 90, 0],
+                   "scale": [2, 1, 2] }, "MeshRenderer": { "mesh": "green.gltf" } } }] })");
+    write(tmp.dir / "cells" / "cell_1_0.yun.cell.json",
+          R"({ "version": "1.0", "entities": [)" + entity("A", "red.gltf", R"({ "position": [115, 0, 55] })") + "] }");
+    const auto scene = tmp.dir / "world.yun.scene.json";
+    write(scene, R"({ "version": "1.0", "entities": [
+        { "id": "Cam", "components": { "Transform": { "position": [110, 2, 110] }, "Camera": { "primary": true } } },
+        { "id": "World", "components": { "Transform": { "position": [100, 0, 50] }, "WorldPartition": {
+            "cells_dir": "cells", "cell_size_m": 10, "load_radius_m": 5, "unload_radius_m": 6,
+            "hlod_radius_m": 500 } } } ] })");
+    return scene;
+}
+
+yr::Result<yr::cli::HlodBakeReport> bake(const fs::path& scene, yr::u32 max_atlas = 4096) {
+    return yr::cli::bake_hlod({.scene = scene, .tile_size = 256, .max_atlas_size = max_atlas});
+}
+
+} // namespace
+
+TEST_CASE("ECR-G09 HLOD bake: merged mesh + atlas, deterministic", "[runtime][hlod]") {
+    TempDir tmp;
+    const auto scene = write_world(tmp);
+    auto r = bake(scene);
+    REQUIRE(r.has_value());
+    REQUIRE(r->cells.size() == 2u);
+    const auto& c0 = r->cells[0];
+    CHECK(c0.cell == std::array<yr::i32, 2>{0, 0});
+    CHECK(c0.hlod_mesh == "cells/hlod/hlod_0_0.glb");
+    CHECK(c0.source_triangles == 256u);
+    CHECK(c0.triangles < c0.source_triangles);
+    CHECK(c0.textures == 2u);
+    CHECK(c0.atlas == std::array<yr::u32, 2>{512, 256});
+    CHECK(r->cells[1].atlas == std::array<yr::u32, 2>{256, 256});
+    const auto manifest = slurp(tmp.dir / "cells" / "hlod.manifest.json");
+    CHECK(manifest.find(R"("hlod_mesh": "cells/hlod/hlod_1_0.glb")") != std::string::npos);
+
+    // Geometry: world space minus the partition origin; B is a 4 x 4 m plane at (6, 1, 6).
+    auto glb = yr::asset::load_gltf_scene((tmp.dir / "cells" / "hlod" / "hlod_0_0.glb").string());
+    REQUIRE(glb.has_value());
+    REQUIRE(glb->meshes.size() == 1u);
+    REQUIRE(glb->materials.size() == 1u);
+    CHECK(glb->materials[0].base_color_texture == "hlod_0_0.png");
+    std::array<float, 3> lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f};
+    for (const auto& v : glb->meshes[0].vertices) {
+        for (int a = 0; a < 3; ++a) {
+            lo[a] = std::min(lo[a], v.position[a]);
+            hi[a] = std::max(hi[a], v.position[a]);
+        }
+    }
+    CHECK(lo[0] == Catch::Approx(2.0f).margin(1e-4));
+    CHECK(lo[2] == Catch::Approx(2.0f).margin(1e-4));
+    CHECK(hi[0] == Catch::Approx(8.0f).margin(1e-4));
+    CHECK(hi[1] == Catch::Approx(1.0f).margin(1e-4));
+    CHECK(hi[2] == Catch::Approx(8.0f).margin(1e-4));
+
+    // Atlas: every vertex samples its own texture (red plane at y = 0, green at y = 1).
+    auto atlas = yr::asset::load_image_rgba8((tmp.dir / "cells" / "hlod" / "hlod_0_0.png").string());
+    REQUIRE(atlas.has_value());
+    for (const auto& v : glb->meshes[0].vertices) {
+        const auto px = static_cast<yr::u32>(v.uv0[0] * static_cast<float>(atlas->width));
+        const auto py = static_cast<yr::u32>(v.uv0[1] * static_cast<float>(atlas->height));
+        const yr::u8* p = &atlas->pixels[(static_cast<size_t>(py) * atlas->width + px) * 4];
+        const bool green = v.position[1] > 0.5f;
+        CHECK(p[0] == (green ? 0 : 255));
+        CHECK(p[1] == (green ? 255 : 0));
+    }
+
+    // Same input -> byte-identical output.
+    const auto glb_a = slurp(tmp.dir / "cells" / "hlod" / "hlod_0_0.glb");
+    const auto png_a = slurp(tmp.dir / "cells" / "hlod" / "hlod_0_0.png");
+    REQUIRE(bake(scene).has_value());
+    CHECK(glb_a == slurp(tmp.dir / "cells" / "hlod" / "hlod_0_0.glb"));
+    CHECK(png_a == slurp(tmp.dir / "cells" / "hlod" / "hlod_0_0.png"));
+    CHECK(manifest == slurp(tmp.dir / "cells" / "hlod.manifest.json"));
+}
+
+TEST_CASE("ECR-G09 HLOD bake: invalid inputs fail and write nothing", "[runtime][hlod]") {
+    auto expect_fail = [](const std::string& cell_entity, const std::string& needle, yr::u32 max_atlas = 4096) {
+        TempDir tmp;
+        const auto scene = write_world(tmp);
+        write_model(tmp.dir, "nopng", "missing.png", {});
+        write(tmp.dir / "cells" / "cell_2_0.yun.cell.json", R"({ "version": "1.0", "entities": [)" + cell_entity + "] }");
+        auto r = bake(scene, max_atlas);
+        REQUIRE_FALSE(r.has_value());
+        INFO(yr::describe(r.error()));
+        CHECK(yr::describe(r.error()).find(needle) != std::string::npos);
+        CHECK_FALSE(fs::exists(tmp.dir / "cells" / "hlod.manifest.json"));
+        CHECK_FALSE(fs::exists(tmp.dir / "cells" / "hlod"));
+    };
+    SECTION("empty cell") {
+        expect_fail(R"({ "id": "Empty", "components": { "Transform": {} } })", "no visible mesh");
+    }
+    SECTION("non-finite coordinates") {
+        expect_fail(entity("Huge", "red.gltf", R"({ "position": [3e38, 0, 0], "scale": [3e38, 1, 1] })"), "non-finite");
+    }
+    SECTION("missing texture") {
+        expect_fail(entity("T", "nopng.gltf", "{}"), "texture not loadable");
+    }
+    SECTION("only zero-scale meshes") {
+        expect_fail(entity("Z", "red.gltf", R"({ "scale": [0, 0, 0] })"), "no visible mesh");
+    }
+    SECTION("procedural mesh has no texture") {
+        expect_fail(entity("P", "procedural://cube", "{}"), "procedural");
+    }
+    SECTION("atlas too large") {
+        expect_fail(entity("A", "red.gltf", "{}"), "exceeds --max-atlas", 256);
+    }
+    SECTION("no partition / bad options") {
+        TempDir tmp;
+        write(tmp.dir / "s.yun.scene.json", R"({ "version": "1.0", "entities": [] })");
+        CHECK_FALSE(bake(tmp.dir / "s.yun.scene.json").has_value());
+        CHECK_FALSE(yr::cli::bake_hlod({.scene = write_world(tmp), .ratio = 0.0f}).has_value());
+        CHECK_FALSE(yr::cli::bake_hlod({.scene = write_world(tmp), .ratio = std::nanf("")}).has_value());
+    }
+}
+
+TEST_CASE("ECR-G09 HLOD bake: runtime streams the baked proxies", "[runtime][hlod][gpu]") {
+    TempDir tmp;
+    const auto scene = write_world(tmp);
+    auto r = bake(scene);
+    REQUIRE(r.has_value());
+    yr::runtime::EngineRuntime rt;
+    if (!rt.initialize({.headless = true, .enable_validation = true, .enable_rhi = true, .enable_physics = false,
+                        .enable_audio = false, .enable_animation = false, .enable_scripts = false,
+                        .enable_rt_gi = false, .enable_particles = false, .width = 64, .height = 64,
+                        .synchronous_streaming = true})) {
+        SKIP("Headless Vulkan runtime unavailable");
+    }
+    REQUIRE(rt.load_scene_file(scene).has_value());
+    yr::runtime::RuntimeFrameStats st{};
+    for (int i = 0; i < 3; ++i) {
+        auto f = rt.render_frame();
+        REQUIRE(f.has_value());
+        st = *f;
+    }
+    // Camera 50 m beyond the cells (looking -Z at them): no detail cell loads, both baked proxies show.
+    CHECK(rt.streaming_stats().cells_active == 0u);
+    CHECK(rt.streaming_stats().hlod_visible == 2u);
+    CHECK(st.scene_draws > 0u);
+    auto proxy = rt.world().raw().lookup("hlod__c0_0__");
+    REQUIRE(proxy.is_valid());
+    CHECK(proxy.get<yr::ecs::MeshRenderer>().mesh == "cells/hlod/hlod_0_0.glb");
+    // The runtime resolves the manifest key to the baked GLB (not its fallback sphere).
+    const auto model = rt.load_scene_model("cells/hlod/hlod_0_0.glb");
+    REQUIRE(model.meshes.size() == 1u);
+    CHECK(model.meshes[0].indices.size() == r->cells[0].triangles * 3u);
+    CHECK(rt.rhi_device()->validation_error_count() == 0u);
+}
+
+TEST_CASE("ECR-G09 HLOD bake: cells_dir outside the scene directory is rejected", "[runtime][hlod]") {
+    TempDir tmp;
+    write_world(tmp);
+    fs::create_directories(tmp.dir / "sub");
+    for (const std::string cells : {std::string("../cells"), (tmp.dir / "cells").generic_string()}) {
+        const auto scene = tmp.dir / "sub" / "world.yun.scene.json";
+        write(scene, R"({ "version": "1.0", "entities": [ { "id": "World", "components": { "Transform": {},
+            "WorldPartition": { "cells_dir": ")" + cells + R"(", "cell_size_m": 10 } } } ] })");
+        auto r = bake(scene);
+        REQUIRE_FALSE(r.has_value());
+        CHECK(yr::describe(r.error()).find("outside the scene directory") != std::string::npos);
+        CHECK_FALSE(fs::exists(tmp.dir / "cells" / "hlod"));
+        CHECK_FALSE(fs::exists(tmp.dir / "cells" / "hlod.manifest.json"));
+    }
+}
+
+TEST_CASE("ECR-G09 HLOD bake: mirrored transforms keep front faces, zero scale is skipped", "[runtime][hlod]") {
+    TempDir tmp;
+    const auto scene = write_world(tmp);
+    write(tmp.dir / "cells" / "cell_2_0.yun.cell.json",
+          R"({ "version": "1.0", "entities": [)" +
+              entity("M", "red.gltf", R"({ "position": [125, 0, 55], "scale": [-1, 1, 1] })") + "," +
+              entity("Z", "red.gltf", R"({ "position": [125, 0, 55], "scale": [0, 0, 0] })") + "] }");
+    auto r = bake(scene);
+    REQUIRE(r.has_value());
+    REQUIRE(r->cells.size() == 3u);
+    CHECK(r->cells[2].source_triangles == 128u); // the zero-scale copy adds nothing
+    for (const char* name : {"hlod_0_0.glb", "hlod_2_0.glb"}) {
+        auto glb = yr::asset::load_gltf_scene((tmp.dir / "cells" / "hlod" / name).string());
+        REQUIRE(glb.has_value());
+        const auto& m = glb->meshes[0];
+        for (size_t i = 0; i < m.indices.size(); i += 3) {
+            const auto& a = m.vertices[m.indices[i]].position;
+            const auto& b = m.vertices[m.indices[i + 1]].position;
+            const auto& c = m.vertices[m.indices[i + 2]].position;
+            // Geometric normal y of (b - a) x (c - a): every plane faces +Y.
+            const float ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
+            CHECK(ny > 0.0f);
+        }
+    }
+}
+
+TEST_CASE("ECR-G09 HLOD bake: GLB 32-bit limits", "[runtime][hlod]") {
+    using yr::cli::hlod_detail::fits_glb;
+    STATIC_REQUIRE(fits_glb(100'000'000, 3, 4096));        // 3.2 GB binary chunk
+    STATIC_REQUIRE_FALSE(fits_glb(135'000'000, 3, 4096));  // 4.32 GB > u32 length
+    STATIC_REQUIRE_FALSE(fits_glb(0xFFFFFFFFull, 3, 0));   // vertex index not representable
+    STATIC_REQUIRE_FALSE(fits_glb(3, 0xFFFFFFFFull, 0));   // index count not representable
+    STATIC_REQUIRE_FALSE(fits_glb(3, 3, 0xFFFFFFFFull));   // JSON chunk length
+}
+
+TEST_CASE("ECR-G09 HLOD bake: a failed write leaves the previous outputs untouched", "[runtime][hlod]") {
+    TempDir tmp;
+    const auto scene = write_world(tmp);
+    const auto manifest = tmp.dir / "cells" / "hlod.manifest.json";
+    auto block_manifest = [&] { // a non-empty directory where the manifest goes: the final rename fails
+        std::error_code ec;
+        fs::remove(manifest, ec);
+        fs::create_directories(manifest / "keep");
+    };
+    SECTION("first bake") {
+        block_manifest();
+        REQUIRE_FALSE(bake(scene).has_value());
+        CHECK_FALSE(fs::exists(tmp.dir / "cells" / "hlod"));
+    }
+    SECTION("re-bake") {
+        REQUIRE(bake(scene).has_value());
+        const auto glb = slurp(tmp.dir / "cells" / "hlod" / "hlod_0_0.glb");
+        write(tmp.dir / "cells" / "hlod" / "stale.txt", "previous bake");
+        block_manifest();
+        REQUIRE_FALSE(bake(scene).has_value());
+        CHECK(glb == slurp(tmp.dir / "cells" / "hlod" / "hlod_0_0.glb"));
+        CHECK(fs::exists(tmp.dir / "cells" / "hlod" / "stale.txt")); // the old directory came back whole
+    }
+    CHECK_FALSE(fs::exists(tmp.dir / "cells" / "hlod.tmp"));
+    CHECK_FALSE(fs::exists(tmp.dir / "cells" / "hlod.old"));
+}
