@@ -77,7 +77,37 @@ float layer_tiling_m(uint layer) {
     return max(layer_tiling[layer >> 2u][layer & 3u], 1e-3f);
 }
 
+// Tile-pattern floor (ECR-G01). A tile period of 4-16 px is below Nyquist, so the mips filter it
+// correctly; what remains is the tile-scale repetition itself, a regular grid that reads as moire
+// with a seamed / high-contrast layer texture (and past the 16x anisotropy clamp at grazing angles).
+// Once a tile shrinks from kPatternStartPx to kPatternFullPx screen pixels the layer fades to its
+// tile average. Deliberately in screen pixels: at 4K the fade sits ~3x farther than at 720p, in a
+// small AOV capture much closer.
+static const float kPatternStartPx = 16.0f;
+static const float kPatternFullPx = 4.0f;
+
+// 0 while a tile spans >= kPatternStartPx pixels, 1 at <= kPatternFullPx, smooth in log2(tile px).
+// tile_uv_per_px is a pixel footprint in tile units (1 / tile size in pixels).
+float detail_pattern_fade(float tile_uv_per_px) {
+    float tile_px_log2 = -log2(max(tile_uv_per_px, 1e-6f));
+    return 1.0f - smoothstep(log2(kPatternFullPx), log2(kPatternStartPx), tile_px_log2);
+}
+
+// Per screen axis: lengthens a tile-space gradient g (never shortens it) to len^(1 - w), a log-space
+// step toward one tile per pixel, where w comes from that axis's own tile size. At w = 1 the axis
+// samples the ~1x1 mip (the tile average); an axis with large tiles keeps its gradient, so grazing
+// ground stays sharp across the view while the compressed axis is averaged.
+float2 pattern_floor_grad(float2 g) {
+    float len = max(length(g), 1e-6f);
+    return len < 1.0f ? g * pow(len, -detail_pattern_fade(len)) : g;
+}
+
+// All layer samples go through here (planar and triplanar). uv / gradients are in tile units, so
+// a future per-sample UV transform (anti-tiling rotation / offset, two-scale mix) applies to both
+// and keeps the pattern floor correct.
 LayerTexel sample_layer(uint layer, float2 uv, float2 duv_dx, float2 duv_dy) {
+    duv_dx = pattern_floor_grad(duv_dx);
+    duv_dy = pattern_floor_grad(duv_dy);
     float3 coord = float3(uv, float(layer));
     LayerTexel t;
     t.albedo_height = g_layer_albedo_height.SampleGrad(g_layer_sampler, coord, duv_dx, duv_dy);
@@ -102,7 +132,8 @@ TerrainSurface terrain_surface(float3 world_pos, float2 local_xz, float3 N) {
 
     uint layer_count = min(uint(material0.x), 8u);
     bool has_macro = material1.z > 0.5f;
-    // Detail fade: layers (and their normals) give way to the macro albedo / heightmap normal.
+    // Detail fade: layers (and their normals) give way to the macro albedo / heightmap normal by
+    // distance (material1.xy) and, below, by the tile-pattern floor of the layers painted here.
     float fade = saturate((length(world_pos - camera_pos.xyz) - material1.x) / max(material1.y - material1.x, 1e-3f));
 
     TerrainSurface s;
@@ -135,6 +166,29 @@ TerrainSurface terrain_surface(float3 world_pos, float2 local_xz, float3 N) {
                 uint ti = top_id[k]; top_id[k] = id; id = ti;
             }
         }
+    }
+
+    // Steep slopes blend in the triplanar cliff layer (sampled further below).
+    uint cliff = uint(material0.y);
+    float cliff_w = 1.0f - smoothstep(material0.z - 0.03f, material0.z + 0.03f, abs(N.y));
+    bool use_cliff = cliff < layer_count && cliff_w > 0.0f;
+
+    // Pattern fade to the macro by the coarsest layer painted here (+ the cliff layer when it shows),
+    // measured on the longer screen-axis footprint (a slope compressed on one axis counts): the
+    // per-sample floors already average the compressed axis; this hands the remaining layer pattern
+    // over to the macro albedo, and past it skips the layer samples.
+    float max_tiling = use_cliff ? layer_tiling_m(cliff) : 0.0f;
+    [unroll]
+    for (uint k = 0u; k < 4u; ++k) {
+        if (top_w[k] > 1e-3f) {
+            max_tiling = max(max_tiling, layer_tiling_m(top_id[k]));
+        }
+    }
+    if (max_tiling > 0.0f) {
+        fade = max(fade, detail_pattern_fade(max(length(wdx), length(wdy)) / max_tiling));
+    }
+    if (has_macro && fade >= 1.0f) {
+        return s;
     }
 
     // Height blend over painted layers only: w' = saturate((h + w) - max(h + w) + depth),
@@ -177,9 +231,7 @@ TerrainSurface terrain_surface(float3 world_pos, float2 local_xz, float3 N) {
     float3 n = normalize(float3(tn.x + N.x, abs(tn.z) * N.y, tn.y + N.z));
 
     // Steep slopes: cliff layer projected on the three world axes (no stretching on walls).
-    uint cliff = uint(material0.y);
-    float cliff_w = 1.0f - smoothstep(material0.z - 0.03f, material0.z + 0.03f, abs(N.y));
-    if (cliff < layer_count && cliff_w > 0.0f) {
+    if (use_cliff) {
         float inv_tiling = 1.0f / layer_tiling_m(cliff);
         float3 tw = pow(abs(N), float3(4.0f, 4.0f, 4.0f));
         tw /= max(tw.x + tw.y + tw.z, 1e-5f);

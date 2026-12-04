@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstddef>
 #include <string>
+#include <utility>
 
 namespace yr::render {
 
@@ -247,7 +248,7 @@ namespace {
 /// Records the draws of `group` (phase or cascade) from `draws` with the bound frame constants.
 static Result<void> record_draws(FoliageContext& ctx, rhi::IRhiCommandList& cmd, FoliagePassState& st,
                                  const std::vector<FoliageDrawRef>& draws, u32 group, const BufferSlice& frame,
-                                 rhi::PipelineHandle mesh_pso, rhi::PipelineHandle impostor_pso) {
+                                 rhi::PipelineHandle mesh_pso, rhi::PipelineHandle impostor_pso, u32& issued) {
     rhi::PipelineHandle bound{};
     for (const FoliageDrawRef& d : draws) {
         if (d.group != group) continue;
@@ -280,6 +281,7 @@ static Result<void> record_draws(FoliageContext& ctx, rhi::IRhiCommandList& cmd,
         }
         cmd.set_sampler(0, 7, ctx.sampler);
         cmd.draw_indexed_indirect(st.args, static_cast<u64>(d.arg) * 5u * sizeof(u32), 1u);
+        ++issued;
     }
     return {};
 }
@@ -288,6 +290,18 @@ Result<void> FoliagePassState::render_gbuffer(FoliageContext& ctx, rhi::IRhiComm
                                               const PbrCameraData& camera, const PbrGbufferTargets& targets) {
     if (!drawable()) return {};
     if (!ensure_initialized(ctx.device, ctx.reversed_z)) return {}; // warned once; draw the frame without foliage
+    auto r = record_gbuffer(ctx, cmd, camera, targets);
+    // Closes one frame's draw counts, also on errors (a failed frame never adds to the next one).
+    // The default graph records the shadow cascades before the G-Buffer; a graph that records them
+    // after would report its shadow draws one frame late (same steady-state value).
+    last_frame_draws = std::exchange(frame_draws, {});
+    if (!r) return r;
+    record_stats_copy(ctx.device, cmd);
+    return {};
+}
+
+Result<void> FoliagePassState::record_gbuffer(FoliageContext& ctx, rhi::IRhiCommandList& cmd,
+                                              const PbrCameraData& camera, const PbrGbufferTargets& targets) {
     if (auto r = prepare_frame(ctx.device); !r) return r;
     ++frame;
     const auto fc = make_foliage_frame(*data, camera, camera.view_proj, camera.prev_view_proj);
@@ -311,11 +325,10 @@ Result<void> FoliagePassState::render_gbuffer(FoliageContext& ctx, rhi::IRhiComm
                                .debug_name = phase == 0u ? "foliage_gbuffer" : "foliage_gbuffer_late"});
         auto r = record_draws(ctx, cmd, *this, camera_draws, phase, *frame_cb,
                               emissive ? gbuffer_pso : gbuffer_legacy_pso,
-                              emissive ? impostor_pso : impostor_legacy_pso);
+                              emissive ? impostor_pso : impostor_legacy_pso, frame_draws[0]);
         cmd.end_render_pass();
         if (!r) return r;
     }
-    record_stats_copy(ctx.device, cmd);
     return {};
 }
 
@@ -328,12 +341,20 @@ Result<void> FoliagePassState::render_shadow(FoliageContext& ctx, rhi::IRhiComma
     if (!frame_cb) return std::unexpected(frame_cb.error());
     cmd.begin_render_pass({.depth_target = shadow_array, .clear_depth = false,
                            .debug_name = "foliage_shadow_" + std::to_string(cascade), .depth_array_slice = cascade});
-    auto r = record_draws(ctx, cmd, *this, shadow_draws, cascade, *frame_cb, shadow_pso, {});
+    auto r = record_draws(ctx, cmd, *this, shadow_draws, cascade, *frame_cb, shadow_pso, {}, frame_draws[1]);
     cmd.end_render_pass();
     return r;
 }
 
+void FoliagePassState::reset_stats() noexcept {
+    last_stats = {};
+    frame_draws = {};
+    last_frame_draws = {};
+    stats_seq.fill(0u); // in-flight copies of the old data are dropped, their slots reused later
+}
+
 FoliageStats FoliagePassState::read_stats(rhi::IRhiDevice& device) {
+    if (!drawable()) return {}; // nothing rendered (no data, zero instances): never a stale valid
     std::array<u32, kFoliageCounterCount> raw{};
     // Oldest slot first; stop at the first one still in an open or in-flight command list.
     for (;;) {
@@ -361,6 +382,8 @@ FoliageStats FoliagePassState::read_stats(rhi::IRhiDevice& device) {
         for (u32 i = kFoliageCounterShadow; i < kFoliageCounterCount; ++i) s.shadow_casters += raw[i];
         last_stats = s;
     }
+    last_stats.camera_draw_calls = last_frame_draws[0];
+    last_stats.shadow_draw_calls = last_frame_draws[1];
     return last_stats;
 }
 
@@ -372,7 +395,14 @@ pbr_detail::FoliageContext PbrPipeline::Impl::foliage_context(rhi::IRhiDevice& d
 }
 
 void PbrPipeline::set_foliage(std::optional<PbrFoliageData> foliage) {
-    impl_->foliage.data = std::move(foliage);
+    auto& st = impl_->foliage;
+    // Called every frame; new instance data (scene change, rebuild, hide) starts the counters over
+    // so no readback of the old data is reported against it.
+    const bool same_instances = foliage.has_value() && st.data.has_value() &&
+                                foliage->instances == st.data->instances &&
+                                foliage->instance_count == st.data->instance_count;
+    if (!same_instances) st.reset_stats();
+    st.data = std::move(foliage);
 }
 
 FoliageStats PbrPipeline::last_foliage_stats(rhi::IRhiDevice& device) {

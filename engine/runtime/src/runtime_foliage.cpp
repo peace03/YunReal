@@ -163,6 +163,7 @@ Result<void> EngineRuntime::Impl::build_foliage(const ecs::Transform& tr, const 
 }
 
 void EngineRuntime::Impl::update_foliage_render() {
+    foliage_gpu.rendered = false;
     const ecs::Transform* tr = nullptr;
     const ecs::Terrain* terrain = nullptr;
     const ecs::FoliageField* field = nullptr;
@@ -246,6 +247,25 @@ void EngineRuntime::Impl::update_foliage_render() {
     d.interactors = std::move(interactors);
     foliage_gpu.has_prev = true;
     pbr_pipeline.set_foliage(d);
+    foliage_gpu.rendered = true;
+}
+
+ai_bridge::FoliageFrameReport EngineRuntime::Impl::foliage_frame_report() {
+    if (!device || !foliage_gpu.rendered) return {};
+    const render::FoliageStats s = pbr_pipeline.last_foliage_stats(*device);
+    if (!s.valid) return {};
+    return {.valid = true,
+            .total_instances = s.total_instances,
+            .visible_instances = s.visible_instances,
+            .culled_instances = s.total_instances - std::min(s.visible_instances, s.total_instances),
+            .lod0_instances = s.lod_instances[0],
+            .lod1_instances = s.lod_instances[1],
+            .impostor_instances = s.lod_instances[2],
+            .phase1_rejected = s.phase1_rejected,
+            .phase2_recovered = s.phase2_recovered,
+            .shadow_casters = s.shadow_casters,
+            .draw_calls = s.camera_draw_calls,
+            .shadow_draw_calls = s.shadow_draw_calls};
 }
 
 } // namespace yr::runtime

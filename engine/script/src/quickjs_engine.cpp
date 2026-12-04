@@ -169,6 +169,10 @@ public:
         bridge_.unscaled_dt = std::isfinite(seconds) ? std::max(seconds, 0.0f) : 0.0f;
     }
 
+    void set_foliage_stats(const ScriptFoliageStats& stats) override {
+        bridge_.foliage_stats = stats;
+    }
+
     std::vector<ScriptUiCommand> take_ui_commands() override {
         return std::exchange(bridge_.ui_commands, {});
     }

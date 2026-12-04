@@ -569,7 +569,23 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         .rt_instances = rt_instances,
         .alive_particles = alive_particles,
         .model_uploads = static_cast<u32>(model_upload_count - uploads_before),
+        .foliage = foliage_frame_report(),
     };
+#ifdef YR_RUNTIME_HAS_SCRIPT
+    if (script_engine) {
+        const auto& f = last_stats.foliage;
+        script_engine->set_foliage_stats({.total_instances = f.total_instances,
+                                          .visible_instances = f.visible_instances,
+                                          .culled_instances = f.culled_instances,
+                                          .lod_instances = {f.lod0_instances, f.lod1_instances, f.impostor_instances},
+                                          .phase1_rejected = f.phase1_rejected,
+                                          .phase2_recovered = f.phase2_recovered,
+                                          .shadow_casters = f.shadow_casters,
+                                          .draw_calls = f.draw_calls,
+                                          .shadow_draw_calls = f.shadow_draw_calls,
+                                          .valid = f.valid});
+    }
+#endif
     return last_stats;
 }
 

@@ -171,6 +171,9 @@ struct FoliagePassState {
     u64 stats_next_seq = 1;
     FoliageStats last_stats{};
     u32 frame = 0;
+    // Indirect draws (camera, shadow) being recorded and those of the last finished render_gbuffer.
+    std::array<u32, 2> frame_draws{};
+    std::array<u32, 2> last_frame_draws{};
 
     [[nodiscard]] Result<void> ensure_initialized(rhi::IRhiDevice& device, bool reversed_z_depth);
     [[nodiscard]] Result<void> init_pipelines(rhi::IRhiDevice& device, bool reversed_z_depth);
@@ -180,10 +183,15 @@ struct FoliagePassState {
     // foliage_pass.cpp
     [[nodiscard]] Result<void> render_gbuffer(FoliageContext& ctx, rhi::IRhiCommandList& cmd,
                                               const PbrCameraData& camera, const PbrGbufferTargets& targets);
+    /// Both culling phases and their G-Buffer draws (render_gbuffer closes the frame's counts).
+    [[nodiscard]] Result<void> record_gbuffer(FoliageContext& ctx, rhi::IRhiCommandList& cmd,
+                                              const PbrCameraData& camera, const PbrGbufferTargets& targets);
     [[nodiscard]] Result<void> render_shadow(FoliageContext& ctx, rhi::IRhiCommandList& cmd,
                                              const PbrCameraData& camera, const std::array<f32, 16>& light_view_proj,
                                              rhi::TextureHandle shadow_array, u32 cascade);
     [[nodiscard]] FoliageStats read_stats(rhi::IRhiDevice& device);
+    /// Drops the counters and pending readbacks (new instance data).
+    void reset_stats() noexcept;
 
     // foliage_cull.cpp
     [[nodiscard]] Result<void> prepare_frame(rhi::IRhiDevice& device);

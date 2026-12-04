@@ -17,6 +17,23 @@ struct PassTimingReport {
     u64 meshlets = 0;
 };
 
+/// ECR-G03 GPU foliage counters (render::FoliageStats) of the last completed frame.
+/// valid = false when the scene has no foliage or no counters were read back yet.
+struct FoliageFrameReport {
+    bool valid = false;
+    u32 total_instances = 0;
+    u32 visible_instances = 0;  ///< passed distance, frustum and both occlusion phases
+    u32 culled_instances = 0;   ///< total_instances - visible_instances
+    u32 lod0_instances = 0;     ///< LOD draws; fade bands count twice
+    u32 lod1_instances = 0;
+    u32 impostor_instances = 0;
+    u32 phase1_rejected = 0;    ///< failed the previous-frame Hi-Z test
+    u32 phase2_recovered = 0;   ///< ... but passed the current-frame Hi-Z test
+    u32 shadow_casters = 0;     ///< summed over cascades
+    u32 draw_calls = 0;         ///< indirect G-Buffer draws (both phases)
+    u32 shadow_draw_calls = 0;  ///< indirect shadow draws (all cascades)
+};
+
 struct FrameReport {
     u64 frame_index = 0;
     u32 width = 1280;
@@ -26,6 +43,7 @@ struct FrameReport {
     f64 vram_used_mb = 0.0;
     u32 validation_errors = 0;
     std::vector<PassTimingReport> passes;
+    FoliageFrameReport foliage;
 };
 
 struct AovCaptureRequest {

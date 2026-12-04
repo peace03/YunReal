@@ -132,6 +132,7 @@ struct RuntimeFrameStats {
     u32 rt_instances = 0;
     u32 alive_particles = 0;
     u32 model_uploads = 0; ///< MeshRenderer models uploaded by this frame (0 after a finished preload)
+    ai_bridge::FoliageFrameReport foliage{}; ///< ECR-G03 counters of the last completed GPU frame
 };
 
 /// begin_preload / poll_preload progress (models of the active scene).

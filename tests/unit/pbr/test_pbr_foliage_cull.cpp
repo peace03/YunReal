@@ -38,6 +38,15 @@ TEST_CASE("Foliage draw calls stay constant from 1k to 200k visible instances", 
     CHECK(big.total_instances == 202500u);
     CHECK(small_calls > 0u);
     CHECK(small_calls == big_calls);
+    // The CPU-side draw count exposed to scripts / frame_report matches the RHI count of the
+    // G-Buffer passes (both phases); cull / Hi-Z dispatches are not draws of the foliage.
+    u64 gbuffer_calls = 0;
+    for (const auto& t : rig.device->last_pass_timings()) {
+        if (t.pass_name.starts_with("foliage_gbuffer")) gbuffer_calls += t.draw_calls;
+    }
+    CHECK(big.camera_draw_calls > 0u);
+    CHECK(big.camera_draw_calls == gbuffer_calls);
+    CHECK(big.shadow_draw_calls == 0u);
     CHECK(rig.device->validation_error_count() == 0u);
 }
 
@@ -100,6 +109,40 @@ TEST_CASE("Foliage 2-phase Hi-Z culls behind walls without changing the image", 
     CHECK(rig.device->validation_error_count() == 0u);
 }
 
+TEST_CASE("Foliage stats start over with new instance data and are invalid without foliage",
+          "[pbr][foliage][vulkan]") {
+    FoliageRig rig;
+    if (!rig.init_foliage(false, kFlat)) return;
+    rig.data.occlusion_culling = false;
+    const auto cam = camera_at(Vec3(0.0f, 300.0f, 0.0f), Vec3(0.0f, 0.0f, 0.01f), rig.width, rig.height);
+
+    rig.set_instances(grid(32, 32, -8.0f, -8.0f, 0.5f));
+    rig.frame(cam);
+    CHECK(rig.stats().total_instances == 1024u);
+
+    // New instance data (scene change / rebuild): the old counters are not reported against it.
+    rig.set_instances(grid(8, 8, -2.0f, -2.0f, 0.5f));
+    CHECK_FALSE(rig.pbr.last_foliage_stats(*rig.device).valid);
+    rig.frame(cam);
+    const auto s = rig.stats();
+    CHECK(s.total_instances == 64u);
+    CHECK(s.visible_instances == 64u);
+    CHECK(s.camera_draw_calls > 0u);
+
+    // A field with zero instances renders nothing: invalid, not the previous counters.
+    rig.data.instance_count = 0;
+    rig.data.species[0].instance_count = 0;
+    rig.frame(cam);
+    const auto empty = rig.pbr.last_foliage_stats(*rig.device);
+    CHECK_FALSE(empty.valid);
+    CHECK(empty.total_instances == 0u);
+    CHECK(empty.camera_draw_calls == 0u);
+
+    rig.pbr.set_foliage(std::nullopt);
+    CHECK_FALSE(rig.pbr.last_foliage_stats(*rig.device).valid);
+    CHECK(rig.device->validation_error_count() == 0u);
+}
+
 TEST_CASE("Foliage behind the camera still casts a ground shadow", "[pbr][foliage][vulkan][csm]") {
     FoliageRig rig;
     if (!rig.init_foliage(true, kFlat)) return;
@@ -136,6 +179,7 @@ TEST_CASE("Foliage behind the camera still casts a ground shadow", "[pbr][foliag
                     << darker);
     CHECK(s.visible_instances == 0u);
     CHECK(s.shadow_casters > 0u);
+    CHECK(s.shadow_draw_calls > 0u);
     CHECK(darker > 200u);
     bool timed = false;
     for (const auto& t : rig.device->last_pass_timings()) timed = timed || t.pass_name.starts_with("foliage_shadow_");

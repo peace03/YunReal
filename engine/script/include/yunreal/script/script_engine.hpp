@@ -106,6 +106,21 @@ struct ScriptScreenshotRequest {
     bool hide_ui = true;
 };
 
+/// ECR-G03 GPU foliage counters of the last completed frame, read by ctx.getFoliageStats().
+/// The host pushes them after every rendered frame; valid = false without rendered foliage.
+struct ScriptFoliageStats {
+    u32 total_instances = 0;
+    u32 visible_instances = 0;
+    u32 culled_instances = 0;
+    std::array<u32, 3> lod_instances{}; ///< LOD0 / LOD1 / impostor (fade bands count twice)
+    u32 phase1_rejected = 0;
+    u32 phase2_recovered = 0;
+    u32 shadow_casters = 0;
+    u32 draw_calls = 0;        ///< indirect G-Buffer draws
+    u32 shadow_draw_calls = 0; ///< indirect shadow draws
+    bool valid = false;
+};
+
 /// Result of IScriptSceneQuery::raycast (entity_id = 0 when nothing was hit).
 struct ScriptRayHit {
     bool hit = false;
@@ -216,6 +231,9 @@ public:
     /// Real seconds represented by the next update (ctx.unscaledDt). While paused the host also
     /// uses it as the input system's stick -> delta step.
     virtual void set_unscaled_dt(f32 seconds) { (void)seconds; }
+
+    /// Foliage counters returned by ctx.getFoliageStats() until the next call.
+    virtual void set_foliage_stats(const ScriptFoliageStats& stats) { (void)stats; }
 
     /// Queued ctx.ui commands in call order; clears the queue.
     [[nodiscard]] virtual std::vector<ScriptUiCommand> take_ui_commands() { return {}; }

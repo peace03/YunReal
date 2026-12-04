@@ -259,6 +259,29 @@ export interface ScriptContext<TProps = Record<string, unknown>> {
     /** Declarative HUD drawn by the player over the frame (and into captures unless hideUI).
      *  Not connected headless: calls are accepted and ignored. */
     readonly ui: ScriptUi;
+    /** ECR-G03 foliage counters (headless included). Instance counters come from the last GPU
+     *  readback (a few frames behind, depending on GPU completion); drawCalls / shadowDrawCalls
+     *  from the last recorded frame. Updated after each rendered frame, so the first onUpdate after
+     *  a scene load still sees the previous values. valid is false without drawable foliage or
+     *  before the first readback of the current instance data. */
+    getFoliageStats(): FoliageStats;
+}
+
+/** ctx.getFoliageStats(): instance counts (LOD counts include fade bands twice) and indirect draws. */
+export interface FoliageStats {
+    valid: boolean;
+    totalInstances: number;
+    visibleInstances: number;
+    /** totalInstances - visibleInstances (distance, frustum and Hi-Z occlusion). */
+    culledInstances: number;
+    lod0Instances: number;
+    lod1Instances: number;
+    impostorInstances: number;
+    phase1Rejected: number;
+    phase2Recovered: number;
+    shadowCasters: number;
+    drawCalls: number;
+    shadowDrawCalls: number;
 }
 
 export interface ScriptAudio {
