@@ -272,6 +272,15 @@ struct EngineRuntime::Impl {
     std::unordered_map<std::string, std::filesystem::path> decal_texture_paths;
     bool warned_water_mode = false;
     bool warned_water_foam_mask = false;
+    /// WaterSurface.shore_foam_mask: outside texture_cache so a same-path edit or a file added later
+    /// re-uploads (signature = scene dir, key and FileStampCache content stamp).
+    struct WaterFoamMask {
+        std::string signature;
+        rhi::TextureHandle tex{};
+    } water_foam_mask;
+    FileStampCache water_foam_mask_files;
+    [[nodiscard]] rhi::TextureHandle water_foam_mask_texture(const std::string& key);
+    void destroy_water_foam_mask();
     /// Swaps the live world to the scene produced by `load_into` and re-initializes physics,
     /// audio and scripts for it.
     [[nodiscard]] Result<ecs::SceneDocument> activate_scene(
@@ -307,6 +316,12 @@ struct EngineRuntime::Impl {
                                            const std::string& debug_name,
                                            bool srgb,
                                            const std::vector<asset::ImageRgba8>& mips);
+    /// Creates and uploads one texture from its decoded mips without caching it (invalid on failure).
+    [[nodiscard]] rhi::TextureHandle create_texture_mips(const std::string& debug_name,
+                                                         bool srgb,
+                                                         const std::vector<asset::ImageRgba8>& mips);
+    /// Decodes `path` (warned on failure) and creates an uncached texture; invalid on failure.
+    [[nodiscard]] rhi::TextureHandle upload_uncached_texture(const std::filesystem::path& path, bool srgb);
     /// Uploads one not yet cached texture of `prepared` and returns its texture_cache key; nullopt
     /// when none is left (then upload_prepared_model only creates the buffers). Lets the streamer
     /// spend its frame budget one texture at a time.

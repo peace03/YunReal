@@ -3,6 +3,8 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "runtime_internal.hpp"
+#include "yunreal/asset/image_io.hpp"
+#include "yunreal/core/log.hpp"
 #include "yunreal/ecs/components.hpp"
 #include "yunreal/runtime/engine_runtime.hpp"
 
@@ -16,7 +18,14 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <limits>
+#include <memory>
+#include <string_view>
+#include <thread>
 #include <vector>
+
+#include <spdlog/sinks/callback_sink.h>
+#include <spdlog/spdlog.h>
 
 namespace {
 
@@ -233,6 +242,117 @@ TEST_CASE("Runtime water reflection switches rt -> ssr -> rt in one runtime", "[
             // The accel-only RT-GI exists only while "rt" is selected (torn down on ssr, rebuilt after).
             CHECK((rt.last_frame_stats().rt_instances > 0u) == traced);
         }
+        CHECK(rt.rhi_device()->validation_error_count() == 0u);
+        rt.shutdown();
+    }
+    std::error_code ec;
+    std::filesystem::remove_all(dir, ec);
+}
+
+TEST_CASE("Runtime shore foam mask: file stamp reload and terrain spacing check", "[runtime][water][vulkan][mask]") {
+    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+    const auto dir = std::filesystem::temp_directory_path() / ("yr_runtime_water_mask_" + std::to_string(stamp));
+    std::filesystem::create_directories(dir);
+    // 33 x 33 ramp along +X: h = 2 - 0.25 * local_x (sea level 0 at local x 8), terrain origin (-16, -16).
+    {
+        std::string r16(33u * 33u * 2u, '\0');
+        for (yr::u32 z = 0; z < 33u; ++z) {
+            for (yr::u32 x = 0; x < 33u; ++x) {
+                const auto v = static_cast<yr::u16>(std::lround((9.0 - 0.25 * x) / 10.0 * 65535.0));
+                std::memcpy(r16.data() + (z * 33u + x) * 2u, &v, 2u);
+            }
+        }
+        std::ofstream(dir / "height.r16", std::ios::binary) << r16;
+    }
+    const auto png = [&](yr::u8 red) {
+        yr::asset::ImageRgba8 img{.width = 4, .height = 4};
+        img.pixels.assign(4u * 4u * 4u, 255u);
+        for (yr::u32 i = 0; i < 16u; ++i) img.pixels[i * 4u] = red;
+        REQUIRE(yr::asset::write_png_rgba8((dir / "mask.png").string(), img).has_value());
+    };
+    std::ofstream(dir / "scene.yun.scene.json", std::ios::binary) << R"({ "version": "1.0", "entities": [
+    { "id": "Cam", "components": { "Transform": { "position": [0, 20, 0], "rotation_euler_deg": [-90, 0, 0] },
+        "Camera": { "fov_deg": 60.0, "primary": true } } },
+    { "id": "Sun", "components": { "Transform": { "rotation_euler_deg": [-60, 30, 0] },
+        "DirectionalLight": { "intensity_lux": 60000.0, "cast_shadows": false } } },
+    { "id": "Ground", "components": { "Transform": { "position": [-16, 0, -16] },
+        "Terrain": { "heightmap": "height.r16", "heightmap_width": 33, "heightmap_height": 33,
+                     "sample_spacing_m": 1.0, "height_scale": 10.0, "height_offset": -7.0, "layers": [ {} ] } } },
+    { "id": "Sea", "components": { "WaterSurface": { "wave_height_m": 0.0, "choppiness": 0.0,
+        "shore_foam_depth_m": 1.5, "shore_foam_intensity": 0.0, "crest_foam_intensity": 0.0,
+        "reflection_mode": "ibl", "caustics_intensity": 0.0, "wet_darken": 0.0, "wet_roughness_drop": 0.0,
+        "shore_foam_mask": "mask.png" } } }
+] })";
+    struct LogCapture {
+        std::vector<std::string> lines;
+        std::shared_ptr<spdlog::logger> logger = yr::get_logger();
+        std::shared_ptr<spdlog::sinks::callback_sink_st> sink = std::make_shared<spdlog::sinks::callback_sink_st>(
+            [this](const spdlog::details::log_msg& msg) { lines.emplace_back(msg.payload.data(), msg.payload.size()); });
+        LogCapture() { logger->sinks().push_back(sink); }
+        ~LogCapture() { std::erase(logger->sinks(), sink); }
+        LogCapture(const LogCapture&) = delete;
+        LogCapture& operator=(const LogCapture&) = delete;
+        [[nodiscard]] std::size_t count(std::string_view needle) const {
+            return static_cast<std::size_t>(std::count_if(
+                lines.begin(), lines.end(), [&](const std::string& l) { return l.find(needle) != std::string::npos; }));
+        }
+    } log;
+    {
+        yr::runtime::EngineRuntime rt;
+        if (auto init = rt.initialize({.headless = true, .enable_validation = true, .enable_rhi = true,
+                                       .enable_physics = false, .enable_audio = false, .enable_animation = false,
+                                       .enable_scripts = false, .enable_rt_gi = false, .enable_particles = false,
+                                       .enable_hot_reload = false, .width = kW, .height = kH});
+            !init) {
+            SKIP("Headless Vulkan runtime unavailable: " << yr::describe(init.error()));
+        }
+        REQUIRE(rt.load_scene_file(dir / "scene.yun.scene.json").has_value());
+        auto sea = [&]() -> yr::ecs::WaterSurface& { return rt.world().raw().lookup("Sea").get_mut<yr::ecs::WaterSurface>(); };
+        // Mean hdr_lit luminance after a few frames (shore foam brightens the shallow band a lot).
+        const auto mean_lum = [&] {
+            for (int i = 0; i < 4; ++i) REQUIRE(rt.render_frame().has_value());
+            rt.rhi_device()->wait_idle();
+            auto rb = rt.rhi_device()->readback_texture(rt.aov_texture("hdr_lit"));
+            REQUIRE(rb.has_value());
+            REQUIRE(rb->size() >= kW * kH * 8u);
+            double sum = 0.0;
+            for (std::size_t i = 0; i < std::size_t{kW} * kH; ++i) {
+                std::array<yr::f32, 3> c{};
+                for (std::size_t k = 0; k < 3; ++k) {
+                    yr::u16 h = 0;
+                    std::memcpy(&h, rb->data() + i * 8u + k * 2u, 2u);
+                    c[k] = glm::unpackHalf1x16(h);
+                }
+                sum += 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+            }
+            return sum / (double{kW} * kH);
+        };
+        const double off = mean_lum(); // intensity 0
+        sea().shore_foam_intensity = 1.0f;
+        const double missing = mean_lum(); // no mask file yet: unmasked foam
+        INFO("off " << off << " missing-file foam " << missing);
+        REQUIRE(missing > off * 1.02);
+        const double foam = missing - off;
+
+        png(0u); // the file appears later: the content stamp (re-checked about once a second) uploads it
+        std::this_thread::sleep_for(std::chrono::milliseconds(1100));
+        const double black = mean_lum();
+        INFO("black " << black);
+        CHECK(std::abs(black - off) < 0.2 * foam);
+
+        std::this_thread::sleep_for(std::chrono::milliseconds(1100)); // a new mtime
+        png(255u);                                                    // same path, new content
+        std::this_thread::sleep_for(std::chrono::milliseconds(1100));
+        const double white = mean_lum();
+        INFO("white " << white);
+        CHECK(white - off > 0.5 * foam);
+
+        // A Terrain whose sample_spacing_m is not > 0 gives no splat UV: warned once, mask ignored.
+        for (const float bad : {0.0f, -1.0f, std::numeric_limits<float>::quiet_NaN()}) {
+            rt.world().raw().lookup("Ground").get_mut<yr::ecs::Terrain>().sample_spacing_m = bad;
+            REQUIRE(rt.render_frame().has_value());
+        }
+        CHECK(log.count("shore_foam_mask needs a Terrain with sample_spacing_m > 0") == 1u);
         CHECK(rt.rhi_device()->validation_error_count() == 0u);
         rt.shutdown();
     }
