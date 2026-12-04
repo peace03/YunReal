@@ -44,6 +44,65 @@ function Copy-Tree([string]$RelPath) {
     Copy-Item -Recurse -Force $src $dst
 }
 
+# 셰이더 SPIR-V 캐시를 미리 채운다: 패키지를 headless 로 한 번 돌려 dist\shader-cache 에 쓴다.
+# 플레이어는 exe 옆 shader-cache 를 읽기 전용 캐시로 쓰므로(asset::create_slang_compiler) 대상 PC 의 첫 실행도
+# Slang 컴파일을 건너뛴다. 키가 절대 경로가 아닌 내용 기준이라 다른 폴더·PC 에서도 맞고, 셰이더가 다르면 그냥
+# 다시 컴파일한다. 실패해도 패키지는 그대로 동작하므로(첫 실행만 느림) 경고만 남긴다.
+# 패키징 PC 경로(사용자 이름 등)가 SPIR-V 디버그 문자열·진단에 실리지 않도록 dist 를 빈 드라이브 문자에
+# subst 해 그 경로에서 실행한다. subst 를 못 하면 개인 경로가 담긴 캐시를 만들지 않고 건너뛴다.
+function Initialize-ShaderCache {
+    $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("yr_package_warm_" + [guid]::NewGuid().ToString("N"))
+    $prevCache = $env:YR_SHADER_CACHE_DIR
+    $prevUser = $env:YR_USER_DATA_DIR
+    $drive = $null
+    $cache = Join-Path $OutDir "shader-cache"
+    try {
+        # 시스템 전체에서 쓰이는 드라이브 문자를 모은다: 이 로그온 세션의 논리 드라이브(subst·네트워크 포함),
+        # subst 목록, WMI 로컬 디스크와 네트워크 연결(끊긴 영구 매핑 포함). 고른 문자를 다른 프로세스가 먼저
+        # 차지하면 subst 가 실패하므로, 매핑 결과까지 확인해 실패면 캐시를 싣지 않는다.
+        $used = @([System.IO.Directory]::GetLogicalDrives() | ForEach-Object { $_.Substring(0, 1).ToUpper() })
+        $used += @(& subst.exe | ForEach-Object { if ($_ -match '^([A-Za-z]):') { $Matches[1].ToUpper() } })
+        $used += @(Get-CimInstance Win32_LogicalDisk -ErrorAction SilentlyContinue | ForEach-Object { $_.DeviceID.Substring(0, 1).ToUpper() })
+        $used += @(Get-CimInstance Win32_NetworkConnection -ErrorAction SilentlyContinue |
+            Where-Object { $_.LocalName } | ForEach-Object { $_.LocalName.Substring(0, 1).ToUpper() })
+        $letter = @("Y", "X", "W", "V", "U", "T", "S", "R", "Q", "P") | Where-Object { $used -notcontains $_ } | Select-Object -First 1
+        if (-not $letter) { throw "비어 있는 드라이브 문자가 없어 subst 할 수 없습니다." }
+        $outFull = (Resolve-Path -LiteralPath $OutDir).Path.TrimEnd('\')
+        & subst.exe "${letter}:" $outFull | Out-Null
+        $substExit = $LASTEXITCODE
+        if ($substExit -eq 0) { $drive = "${letter}:" }   # 이 함수가 만든 매핑만 finally 에서 지운다
+        $mapped = @(& subst.exe | Where-Object { $_ -match "^${letter}:\\: => (.*)$" } | ForEach-Object { $Matches[1].TrimEnd('\') })
+        if ($substExit -ne 0 -or $mapped.Count -ne 1 -or $mapped[0] -ne $outFull) {
+            throw "${letter}: 에 subst 하지 못했습니다(다른 프로세스가 같은 문자를 쓰는 중일 수 있음). 캐시에 '$OutDir' 경로가 실리지 않도록 건너뜁니다."
+        }
+        $runDir = "$drive\"
+
+        New-Item -ItemType Directory -Force -Path $cache, $tmp | Out-Null
+        $env:YR_SHADER_CACHE_DIR = Join-Path $runDir "shader-cache"
+        $env:YR_USER_DATA_DIR = $tmp   # 사용자 세이브·설정을 건드리지 않는다
+        $p = Start-Process -FilePath (Join-Path $runDir "$GameName.exe") -WorkingDirectory $runDir -PassThru -WindowStyle Hidden `
+            -ArgumentList @("--headless", "--frames", "30", "--no-validation", "--out", "`"$tmp`"") `
+            -RedirectStandardOutput (Join-Path $tmp "out.log") -RedirectStandardError (Join-Path $tmp "err.log")
+        $null = $p.Handle   # 핸들을 잡아 두지 않으면 종료 후 ExitCode 가 비어 있다
+        if (-not $p.WaitForExit(300000)) {
+            Stop-Process -Id $p.Id -Force
+            throw "headless 실행이 300초 안에 끝나지 않았습니다."
+        }
+        $count = @(Get-ChildItem $cache -Filter "*.spv" -File).Count
+        if ($p.ExitCode -ne 0) { throw "headless 실행 실패 (exit $($p.ExitCode)), 캐시 항목 $count 개만 생성" }
+        if ($count -eq 0) { throw "headless 실행은 끝났지만 캐시 항목이 0 개입니다 (캐시가 꺼졌거나 쓰기 실패)" }
+        Write-Host "==> 셰이더 캐시 $count 개 생성: $cache"
+    } catch {
+        Write-Warning "셰이더 캐시를 미리 채우지 못했습니다. 패키지는 동작하지만 대상 PC 의 첫 실행은 셰이더를 컴파일해 느립니다: $_"
+        if (@(Get-ChildItem $cache -File -ErrorAction SilentlyContinue).Count -eq 0) { Remove-Item -Recurse -Force $cache -ErrorAction SilentlyContinue }
+    } finally {
+        $env:YR_SHADER_CACHE_DIR = $prevCache
+        $env:YR_USER_DATA_DIR = $prevUser
+        if ($drive) { & subst.exe $drive /d | Out-Null }
+        Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+    }
+}
+
 # 1. 실행 파일 (게임 이름으로)
 Copy-Item $exe (Join-Path $OutDir "$GameName.exe")
 
@@ -80,6 +139,7 @@ if ($Project) {
         $src = Join-Path $Project $d
         if (Test-Path $src) { Copy-Item -Recurse -Force $src (Join-Path $OutDir $d) }
     }
+    Initialize-ShaderCache
     $sizeMb = [math]::Round(((Get-ChildItem $OutDir -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), 1)
     Write-Host "==> 패키지 완료: $OutDir ($sizeMb MB)"
     return
@@ -96,6 +156,7 @@ YunReal Arena — 오브 수집 데모
 
 요구 사항: Windows 10/11 x64, Vulkan 1.3을 지원하는 GPU 드라이버
 "@ | Out-File -Encoding utf8 (Join-Path $OutDir "README.txt")
+Initialize-ShaderCache
 
 $sizeMb = [math]::Round(((Get-ChildItem $OutDir -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), 1)
 Write-Host "==> 패키지 완료: $OutDir ($sizeMb MB)"

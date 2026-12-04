@@ -3,6 +3,8 @@
 #include "yunreal/core/result.hpp"
 #include "yunreal/core/types.hpp"
 
+#include <filesystem>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -21,6 +23,7 @@ struct ShaderCompileDesc {
     std::vector<std::string> include_dirs;
     std::vector<std::string> defines;
     bool debug_info = true;
+    bool use_cache = true; ///< false for one-shot sources (e.g. uniquely named temp files)
 };
 
 struct ShaderBindingReflection {
@@ -34,6 +37,7 @@ struct CompiledShader {
     std::vector<u8> bytecode;
     std::vector<ShaderBindingReflection> bindings;
     std::string diagnostics;
+    bool from_cache = false; ///< true when served from the SPIR-V disk cache (no Slang compile ran).
 };
 
 /// Compiles Slang shaders to SPIR-V/DXIL and extracts reflection metadata (Phase 1).
@@ -44,7 +48,26 @@ public:
     [[nodiscard]] virtual Result<CompiledShader> compile(const ShaderCompileDesc& desc) = 0;
 };
 
-/// Creates the default Slang runtime compiler instance.
+/// Writable disk cache folder: `YR_SHADER_CACHE_DIR` when set ("off" or "0" disables the cache),
+/// else `%LOCALAPPDATA%/YunReal/shader-cache`. Empty = no cache.
+[[nodiscard]] std::filesystem::path default_shader_cache_dir();
+
+/// Creates the default Slang runtime compiler. With `YR_SHADER_CACHE_DIR` set, that folder is the
+/// only cache. Otherwise new entries go to default_shader_cache_dir() (keyed per source folder, so
+/// several engine checkouts do not overwrite each other) and a `<exe dir>/shader-cache` folder
+/// shipped by package.ps1 is read but never written.
 [[nodiscard]] Result<std::unique_ptr<IShaderCompiler>> create_slang_compiler();
+
+/// Same, with one explicit cache folder (empty = no cache), keyed without any absolute path so it
+/// can be shipped. An entry stores the hash of every byte Slang read (#include / import,
+/// transitively) and every path it probed and did not find; a lookup must see the same bytes and the
+/// same absences, so an edited or newly shadowing shader never reuses stale SPIR-V. The Slang
+/// global session is created only on the first cache miss.
+[[nodiscard]] Result<std::unique_ptr<IShaderCompiler>> create_slang_compiler(std::filesystem::path cache_dir);
+
+namespace detail {
+/// Test only: called after a successful compile, before its cache entry is written.
+void set_shader_cache_test_hook(std::function<void()> hook);
+} // namespace detail
 
 } // namespace yr::asset

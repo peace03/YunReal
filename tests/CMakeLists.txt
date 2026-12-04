@@ -1,5 +1,6 @@
-# Every test executable below gets the CRT no-dialog shim (see support/no_crash_dialogs.cpp).
-add_library(yr_test_no_crash_dialogs OBJECT support/no_crash_dialogs.cpp)
+# Every test executable below gets the CRT no-dialog shim and the no-user-shader-cache shim
+# (see support/no_crash_dialogs.cpp, support/no_user_shader_cache.cpp).
+add_library(yr_test_no_crash_dialogs OBJECT support/no_crash_dialogs.cpp support/no_user_shader_cache.cpp)
 link_libraries(yr_test_no_crash_dialogs)
 
 add_executable(yr_phase0_tests
