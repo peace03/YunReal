@@ -226,3 +226,40 @@ TEST_CASE("Characters walk a 30 degree terrain slope and slide off a 40 degree o
     CHECK(steep.climbed < 0.0f); // slid down despite pushing uphill
     CHECK(walk_uphill(40.0f).hash == steep.hash);
 }
+
+TEST_CASE("Terrain holes cut the collider only with cut_collider, rounded inward to whole cells",
+          "[physics][terrain][holes]") {
+    const auto src = make_source(64, 64, 0.5f, [](f32, f32) { return 1.0f; });
+    PhysicsWorld w;
+    REQUIRE(w.initialize().has_value());
+    w.set_heightfield_provider([&](const ecs::Terrain&) -> std::shared_ptr<const HeightfieldSource> { return src; });
+    ecs::World world;
+    const flecs::entity e = add_terrain(world, "island", Vec3(0.0f), 64, 64);
+    // Hole [5.2, 10.2) x [6, 12): the gap covers the whole cells in [5.5, 10] x [6, 12].
+    ecs::Terrain t = e.get<ecs::Terrain>();
+    t.holes.push_back({.min = {5.2f, 6.0f}, .max = {10.2f, 12.0f}});
+    e.set<ecs::Terrain>(t);
+    REQUIRE(w.sync_from_ecs(world).has_value());
+    const auto ground = [&](f32 x, f32 z) { return w.raycast(Vec3(x, 50.0f, z), Vec3(0, -1, 0), 100.0f).has_value(); };
+    CHECK(ground(8.0f, 9.0f)); // render-only hole: the collider stays
+
+    t.holes[0].cut_collider = true;
+    e.set<ecs::Terrain>(t);
+    REQUIRE(w.sync_from_ecs(world).has_value());
+    CHECK_FALSE(ground(8.0f, 9.0f));
+    CHECK_FALSE(ground(5.6f, 6.1f));
+    CHECK_FALSE(ground(9.9f, 11.9f));
+    CHECK(ground(5.4f, 9.0f));  // partial cell at the rounded-in edge keeps its collision
+    CHECK(ground(10.4f, 9.0f));
+    CHECK(ground(8.0f, 5.9f));
+    CHECK(ground(8.0f, 12.1f));
+    CHECK(ground(20.0f, 20.0f));
+
+    // Holes outside the samples or inverted are ignored.
+    t.holes = {{.min = {-10.0f, -10.0f}, .max = {-1.0f, -1.0f}, .cut_collider = true},
+               {.min = {9.0f, 9.0f}, .max = {3.0f, 3.0f}, .cut_collider = true}};
+    e.set<ecs::Terrain>(t);
+    REQUIRE(w.sync_from_ecs(world).has_value());
+    CHECK(ground(8.0f, 9.0f));
+    CHECK(ground(0.2f, 0.2f));
+}

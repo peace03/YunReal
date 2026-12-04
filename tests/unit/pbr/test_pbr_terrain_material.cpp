@@ -255,3 +255,35 @@ TEST_CASE("Terrain detail layers fade into the macro albedo with distance", "[pb
     CHECK(std::abs(static_cast<int>(read_rgba8(*rm, rig.width, cx, rig.height - 2u)[1]) - 230) <= 3);
     CHECK(rig.device->validation_error_count() == 0u);
 }
+
+TEST_CASE("Terrain near-field macro tint scales the layers toward the macro color", "[pbr][terrain][material][tint][vulkan]") {
+    TerrainRig rig;
+    if (!rig.init(false, 257, 1.0f, Vec3(0.0f), [](f32, f32) { return 0.0f; })) return;
+    Textures tx{rig.device.get()};
+    auto t = terrain_data(rig.heights, 257, 257, 1.0f, Vec3(0.0f));
+    t.layer_count = 1;
+    t.cliff_layer = 7;
+    t.layer_albedo_height = tx.make(4, 2, [](u32, u32, u32) { return Rgba{200, 100, 50, 128}; });
+    add_flat_layers(tx, t, 2);
+    const auto cam = camera_at(Vec3(128.0f, 6.0f, 128.0f), Vec3(128.0f, 0.0f, 98.0f), rig.width, rig.height);
+    const auto near_px = [&](f32 strength, f32 blur) {
+        t.macro_tint_strength = strength;
+        t.macro_tint_blur_m = blur;
+        rig.pbr.set_terrain(t);
+        return read_rgba8(render_albedo(rig, cam), rig.width, rig.width / 2u, rig.height - 2u);
+    };
+    const auto close = [](Rgba a, Rgba b) {
+        INFO(int(a[0]) << "," << int(a[1]) << "," << int(a[2]) << " vs " << int(b[0]) << "," << int(b[1]) << ","
+                       << int(b[2]));
+        return std::abs(a[0] - b[0]) <= 3 && std::abs(a[1] - b[1]) <= 3 && std::abs(a[2] - b[2]) <= 3;
+    };
+    CHECK(close(near_px(1.0f, 0.0f), {200, 100, 50, 255})); // no macro: the tint has nothing to follow
+    t.macro_albedo = tx.make(8, 1, [](u32, u32, u32) { return Rgba{60, 180, 90, 255}; });
+    const Rgba off = near_px(0.0f, 0.0f);
+    CHECK(close(off, {200, 100, 50, 255}));
+    CHECK(near_px(0.0f, 32.0f) == off);                    // blur alone changes nothing
+    CHECK(close(near_px(1.0f, 0.0f), {60, 180, 90, 255}));  // full: the layer averages to the macro
+    CHECK(close(near_px(1.0f, 32.0f), {60, 180, 90, 255})); // macro floor mip, same solid color
+    CHECK(close(near_px(0.5f, 0.0f), {130, 140, 70, 255})); // layer * lerp(1, macro / layer, 0.5)
+    CHECK(rig.device->validation_error_count() == 0u);
+}

@@ -324,3 +324,75 @@ TEST_CASE("Terrain SVT feedback ring survives slots whose command list is never 
     CHECK(resumed);
     CHECK(rig.device->validation_error_count() == 0u);
 }
+
+TEST_CASE("Terrain SVT feedback requests no pages inside terrain holes", "[pbr][terrain][vt][holes][vulkan]") {
+    TerrainRig rig;
+    if (!rig.init(false, kSamples, 1.0f, Vec3(0.0f), [](f32, f32) { return 0.0f; })) return;
+    VtRig vt;
+    vt.init(*rig.device, 32, 2);
+    vt.upload_page(0, [](u32, u32) { return Rgba{128, 128, 128, 255}; });
+    vt.resident[{5, 0, 0}] = 0;
+    vt.commit();
+    auto d = vt_terrain(rig, vt);
+    // Mip 2 pages are 31.9 m wide: pages x 0-2 lie inside the hole, page 3 straddles its edge.
+    d.holes[0] = {0.0f, 0.0f, 96.0f, kExtent};
+    d.hole_count = 1;
+    rig.pbr.set_terrain(d);
+    const auto cam = camera_at(Vec3(100.0f, 60.0f, 140.0f), Vec3(100.0f, 0.0f, 140.0f), rig.width, rig.height);
+    rig.gbuffer(cam);
+    const auto ids = rig.pbr.take_terrain_vt_feedback(*rig.device);
+    REQUIRE_FALSE(ids.empty());
+    for (const u32 id : ids) {
+        INFO("id mip " << tvt::page_mip(id) << " x " << tvt::page_x(id) << " y " << tvt::page_y(id));
+        CHECK(tvt::page_x(id) >= 3u);
+    }
+    CHECK(rig.device->validation_error_count() == 0u);
+}
+
+TEST_CASE("Terrain macro tint reads the SVT macro albedo", "[pbr][terrain][vt][tint][vulkan]") {
+    TerrainRig rig;
+    if (!rig.init(false, kSamples, 1.0f, Vec3(0.0f), [](f32, f32) { return 0.0f; })) return;
+    VtRig vt;
+    vt.init(*rig.device, 32, 2);
+    vt.upload_page(0, [](u32, u32) { return Rgba{60, 180, 90, 255}; });
+    vt.resident[{5, 0, 0}] = 0;
+    vt.commit();
+    std::vector<rhi::TextureHandle> layers;
+    const auto solid_array = [&](Rgba c) {
+        auto tex = rig.device->create_texture({.width = 4, .height = 4, .format = rhi::Format::RGBA8_UNORM,
+                                               .debug_name = "test_tint_layers", .array_size = 2});
+        REQUIRE(tex.has_value());
+        std::vector<u8> texels(4u * 4u * 4u);
+        for (usize i = 0; i < texels.size(); ++i) texels[i] = c[i % 4u];
+        for (u32 s = 0; s < 2u; ++s) REQUIRE(rig.device->upload_texture_slice(*tex, texels, 0, s).has_value());
+        layers.push_back(*tex);
+        return *tex;
+    };
+    auto d = vt_terrain(rig, vt);
+    d.layer_count = 1;
+    d.cliff_layer = 7;
+    d.layer_albedo_height = solid_array({200, 100, 50, 128});
+    d.layer_normal = solid_array({128, 128, 255, 255});
+    d.layer_orm = solid_array({255, 230, 0, 255});
+    const auto cam = camera_at(Vec3(128.0f, 6.0f, 128.0f), Vec3(128.0f, 0.0f, 98.0f), rig.width, rig.height);
+    const auto near_px = [&](f32 strength, f32 blur) {
+        d.macro_tint_strength = strength;
+        d.macro_tint_blur_m = blur;
+        rig.pbr.set_terrain(d);
+        const auto albedo = render_albedo(rig, cam);
+        const u8* p = albedo.data() + (static_cast<usize>(rig.height - 2u) * rig.width + rig.width / 2u) * 4u;
+        return Rgba{p[0], p[1], p[2], p[3]};
+    };
+    const auto near = [](Rgba a, Rgba b) {
+        INFO(int(a[0]) << "," << int(a[1]) << "," << int(a[2]) << " vs " << int(b[0]) << "," << int(b[1]) << ","
+                       << int(b[2]));
+        return std::abs(a[0] - b[0]) <= 3 && std::abs(a[1] - b[1]) <= 3 && std::abs(a[2] - b[2]) <= 3;
+    };
+    CHECK(near(near_px(0.0f, 0.0f), {200, 100, 50, 255}));  // off: the layer color
+    CHECK(near(near_px(1.0f, 0.0f), {60, 180, 90, 255}));   // full: the layer averages to the macro
+    CHECK(near(near_px(1.0f, 16.0f), {60, 180, 90, 255}));  // coarser macro mip, same solid color
+    CHECK(near(near_px(0.5f, 0.0f), {130, 140, 70, 255}));  // layer * lerp(1, macro / layer, 0.5)
+    CHECK(rig.device->validation_error_count() == 0u);
+    rig.device->wait_idle();
+    for (const auto t : layers) rig.device->destroy_texture(t);
+}
