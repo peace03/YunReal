@@ -36,7 +36,7 @@ Texture2DArray<float4> g_vt_physical; // 136 px pages: 128 px payload + 4 px bor
 
 // Detail normal over the whole terrain (Terrain.macro_normal), UV = splat UV: rgb = t * 0.5 + 0.5 of a
 // tangent normal relative to the heightmap surface, top-down projected like the planar layers: r = +X,
-// g = +Z, b = up; (128, 128, 255) changes nothing. Sampled directly in the SVT path as well (the SVT
+// g = +Z, b = up; (128, 128, 255) is flat up to the 8-bit offset (~0.3 degrees). Sampled directly in the SVT path as well (the SVT
 // holds the macro albedo only).
 [[vk::binding(13, 0)]]
 Texture2D<float4> g_macro_normal;
@@ -222,6 +222,7 @@ float3 terrain_base_normal(float3 N, float2 splat_uv, float3 world_pos, float3 w
     float3 B = N;
     if (detail0.y > 0.0f) {
         float3 t = g_macro_normal.Sample(g_clamp_sampler, splat_uv).xyz * 2.0f - 1.0f;
+        t = dot(t, t) > 1e-8f ? normalize(t) : float3(0.0f, 0.0f, 1.0f); // like steep_detail_tap
         t.xy *= saturate(detail0.y);
         float3 r = normalize(float3(t.x + N.x, abs(t.z) * N.y, t.y + N.z));
         B = all(isfinite(r)) ? r : N;

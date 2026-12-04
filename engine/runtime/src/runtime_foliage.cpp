@@ -137,8 +137,23 @@ Result<void> EngineRuntime::Impl::build_foliage(const ecs::Transform& tr, const 
     std::vector<render::foliage::SplatView> splats;
     for (const auto& img : splat_images) splats.push_back({.rgba = img.pixels, .width = img.width, .height = img.height});
     const std::vector<std::array<f32, 4>> holes = f.respect_holes ? foliage_holes(t) : std::vector<std::array<f32, 4>>{};
+    // A mask channel past the given masks would read "no data" (the rule cannot reject, i.e. place
+    // everywhere): such species are warned and not placed. Rendering splat maps keep that rule.
+    ecs::FoliageField scatter_field = f;
+    if (!f.placement_masks.empty()) {
+        const i32 channels = static_cast<i32>(4u * f.placement_masks.size());
+        for (usize i = 0; i < scatter_field.species.size(); ++i) {
+            ecs::FoliageSpecies& sp = scatter_field.species[i];
+            if (sp.splat_layer >= channels) {
+                log_warn("FoliageField species " + std::to_string(i) + " (" + sp.mesh + ") not placed: splat_layer " +
+                         std::to_string(sp.splat_layer) + " needs mask channel " + std::to_string(sp.splat_layer) +
+                         " but placement_masks has " + std::to_string(channels) + ".");
+                sp.density_per_m2 = 0.0f;
+            }
+        }
+    }
     const auto scattered = render::foliage::scatter_foliage(
-        f, {.heights = *heights, .width = t.heightmap_width, .depth = t.heightmap_height,
+        scatter_field, {.heights = *heights, .width = t.heightmap_width, .depth = t.heightmap_height,
             .spacing_m = t.sample_spacing_m, .origin = tr.position, .holes = holes},
         splats);
     render::PbrFoliageData& d = foliage_gpu.data;
@@ -200,7 +215,10 @@ void EngineRuntime::Impl::update_foliage_render() {
         if (!foliage_gpu.signature.empty()) destroy_foliage_gpu();
         return;
     }
-    const std::string signature = foliage_signature(entity, active_scene_dir, *tr, *terrain, *field);
+    std::vector<std::string> files = field->placement_masks.empty() ? terrain->splatmaps : field->placement_masks;
+    files.push_back(terrain->heightmap);
+    const std::string signature = foliage_signature(entity, active_scene_dir, *tr, *terrain, *field) + '#' +
+                                  detail::file_stamp(foliage_files, active_scene_dir, files);
     if (signature != foliage_gpu.signature) {
         destroy_foliage_gpu();
         foliage_gpu.signature = signature;

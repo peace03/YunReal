@@ -258,7 +258,8 @@ struct Terrain {
     std::string virtual_texture_pack;  // optional .yun.vt SVT pack streamed instead of macro_albedo
     /// Optional detail normal map over the whole terrain (same UV as macro_albedo, also with the SVT):
     /// RGBA8 tangent normal over the heightmap surface, top-down projected (R = +X, G = +Z, B = up);
-    /// (128, 128, 255) changes nothing.
+    /// (128, 128, 255) is flat up to the 8-bit offset (128 decodes to +1/255: ~0.3 degrees); a failed
+    /// load is warned and skipped.
     std::string macro_normal;
     f32 macro_normal_strength = 1.0f;  // 0-1 scale of its tangent xy
     /// Cliff-layer normal map triplanar at this tile size (m) on cliff slopes at every distance (mid /

@@ -234,7 +234,7 @@
             "max_instances": { "type": "integer", "minimum": 0, "maximum": 4294967295, "default": 500000 },
             "area_min": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
             "area_max": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
-            "placement_masks": { "type": "array", "items": { "type": "string" }, "maxItems": 2 },
+            "placement_masks": { "type": "array", "items": { "type": "string", "minLength": 1 }, "maxItems": 2 },
             "respect_holes": { "type": "boolean", "default": false },
             "visible": { "type": "boolean", "default": true }
           }
