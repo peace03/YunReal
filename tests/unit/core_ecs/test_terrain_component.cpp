@@ -34,6 +34,7 @@ TEST_CASE("Terrain component round-trips through the scene codec", "[ecs][scene]
                              {"albedo":"rock.png","tiling_m":4.0}],
                    "cliff_layer":1,"cliff_slope_threshold":0.8,"macro_albedo":"terrain/macro.png",
                    "clipmap_levels":8,"cast_shadows":false,"layer":4,"macro_tint_strength":0.6,"anti_tiling":true,
+                   "macro_normal":"terrain/macro_n.png","macro_normal_strength":0.75,"steep_detail_tiling_m":16.0,
                    "holes":[{"min":[10.0,20.0],"max":[30.5,40.0],"cut_collider":true},{"min":[1,2],"max":[3,4]}]}}}]})";
     REQUIRE(yr::ecs::load_scene_json(world, json).has_value());
     auto e = world.raw().lookup("island");
@@ -71,6 +72,12 @@ TEST_CASE("Terrain component round-trips through the scene codec", "[ecs][scene]
     CHECK(t2.layer == 4u);
     CHECK(t2.macro_tint_strength == 0.6f);
     CHECK(t2.anti_tiling);
+    CHECK(t2.macro_normal == "terrain/macro_n.png");
+    CHECK(t2.macro_normal_strength == 0.75f);
+    CHECK(t2.steep_detail_tiling_m == 16.0f);
+    CHECK(t2.steep_detail_strength == 1.0f); // default kept
+    CHECK(yr::ecs::Terrain{}.macro_normal.empty()); // macro normal and steep detail off by default
+    CHECK(yr::ecs::Terrain{}.steep_detail_tiling_m == 0.0f);
     CHECK_FALSE(yr::ecs::Terrain{}.anti_tiling); // off by default
     REQUIRE(t2.holes.size() == 2u);
     CHECK(t2.holes[0].min[1] == 20.0f);
