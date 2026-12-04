@@ -196,6 +196,13 @@ rhi::TextureHandle PostFxPipeline::bloom_output() const noexcept {
     return impl_->bloom_up_mips[0];
 }
 
+void PostFxPipeline::set_cinema_compile_failure_for_testing(bool dof, bool motion_blur) noexcept {
+    if (impl_) {
+        impl_->cine_pipes.inject_dof_failure = dof;
+        impl_->cine_pipes.inject_mb_failure = motion_blur;
+    }
+}
+
 bool PostFxPipeline::dof_pipelines_ready() const noexcept {
     return impl_ && impl_->cine_pipes.dof_composite_pipe.is_valid();
 }

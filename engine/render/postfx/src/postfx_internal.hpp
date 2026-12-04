@@ -49,6 +49,12 @@ struct CinemaPipelines {
     rhi::ComputePipelineHandle mb_neighbor_pipe{};
     rhi::ShaderHandle mb_gather_cs{};
     rhi::ComputePipelineHandle mb_gather_pipe{};
+    // A failed lazy compile is remembered per effect: warn once, skip the effect, never retry.
+    bool dof_compile_failed = false;
+    bool mb_compile_failed = false;
+    // Test-only fault injection (survives destroy): make the next lazy compile fail.
+    bool inject_dof_failure = false;
+    bool inject_mb_failure = false;
 };
 
 /// ECR-G07 cloud temporal targets (created on first cloud frame, dropped with the screen size).

@@ -6,6 +6,9 @@
 #include <algorithm>
 #include <cmath>
 #include <span>
+#include <string>
+
+#include "yunreal/core/log.hpp"
 
 namespace yr::render::postfx_detail {
 
@@ -178,6 +181,8 @@ void destroy_motion_blur_pipelines(rhi::IRhiDevice& device, PostFxState& state) 
 void destroy_cinema_pipelines(rhi::IRhiDevice& device, PostFxState& state) {
     destroy_dof_pipelines(device, state);
     destroy_motion_blur_pipelines(device, state);
+    state.cine_pipes.dof_compile_failed = false;
+    state.cine_pipes.mb_compile_failed = false;
 }
 
 Result<void> create_cinema_targets(rhi::IRhiDevice& device, CinemaTargets& t, u32 width, u32 height) {
@@ -238,10 +243,19 @@ Result<void> run_dof_pass(rhi::IRhiDevice& device,
     if (!vol.dof_enabled || !t.dof_out.is_valid()) {
         return {};
     }
-    if (!state.cine_pipes.dof_composite_pipe.is_valid()) {
-        if (auto r = compile_dof_pipelines(device, state); !r) {
+    CinemaPipelines& cp = state.cine_pipes;
+    if (cp.dof_compile_failed) {
+        return {}; // compile failed once: DoF stays skipped, the frame renders without it
+    }
+    if (!cp.dof_composite_pipe.is_valid()) {
+        auto r = cp.inject_dof_failure
+                     ? Result<void>(make_error(ErrorCode::InvalidArgument, "injected DoF compile failure"))
+                     : compile_dof_pipelines(device, state);
+        if (!r) {
             destroy_dof_pipelines(device, state);
-            return r;
+            cp.dof_compile_failed = true;
+            log_warn("PostFx: DoF pipeline compile failed, DoF disabled: " + r.error().message);
+            return {};
         }
     }
     const rhi::TextureHandle src = hdr_chain_source(state, settings, inputs, 0u);
@@ -322,10 +336,19 @@ Result<void> run_motion_blur_pass(rhi::IRhiDevice& device,
     if (!settings.volume.motion_blur_enabled || shutter <= 0.0f || !t.mb_out.is_valid()) {
         return {}; // shutter 0 = no blur: the chain keeps its previous stage untouched
     }
-    if (!state.cine_pipes.mb_gather_pipe.is_valid()) {
-        if (auto r = compile_motion_blur_pipelines(device, state); !r) {
+    CinemaPipelines& cp = state.cine_pipes;
+    if (cp.mb_compile_failed) {
+        return {}; // compile failed once: motion blur stays skipped
+    }
+    if (!cp.mb_gather_pipe.is_valid()) {
+        auto r = cp.inject_mb_failure
+                     ? Result<void>(make_error(ErrorCode::InvalidArgument, "injected motion blur compile failure"))
+                     : compile_motion_blur_pipelines(device, state);
+        if (!r) {
             destroy_motion_blur_pipelines(device, state);
-            return r;
+            cp.mb_compile_failed = true;
+            log_warn("PostFx: motion blur pipeline compile failed, motion blur disabled: " + r.error().message);
+            return {};
         }
     }
     const rhi::TextureHandle src = hdr_chain_source(state, settings, inputs, 1u);
