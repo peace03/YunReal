@@ -88,7 +88,9 @@ void print_usage() {
               << "  vfx-review <recipe.json> --out <dir> [--width 384] [--height 216] [--fps 25] [--seed <u64>]\n"
               << "             [--cost-width 1600] [--cost-height 900] [--golden <dir>]\n"
               << "             [--p2 [--tier low|medium|high]]  (P2 quality floor; exit 2 when a gate fails)\n"
+              << "             [--style realistic|toon] [--camera review|topdown|fps]  (P3 profiles)\n"
               << "                                                        Render a VFX recipe review sheet (stills, GIF, cost)\n"
+              << "  vfx-lint  <recipe.json> [--style realistic|toon]      Lint a VFX recipe (fix hints; exit 2 on errors)\n"
               << "  project   new <dir> [--name <name>] [--engine-root <path>]\n"
               << "                                                        Create an external game project\n"
               << "  mcp       [--allowed-root <path>]...                  Start JSON-RPC 2.0 MCP server loop\n"
@@ -401,6 +403,9 @@ int main(int argc, char** argv) {
 #if YR_HAS_VFX_REVIEW
         if (subcommand == "vfx-review") {
             return yr::cli::handle_vfx_review(sub_args);
+        }
+        if (subcommand == "vfx-lint") {
+            return yr::cli::handle_vfx_lint(sub_args);
         }
 #endif
         if (subcommand == "project") {

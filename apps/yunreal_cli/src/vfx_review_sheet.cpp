@@ -31,13 +31,19 @@ constexpr u32 kGutter = 2;
 // P2 GPU budget (simulate + draw, ms at the cost resolution) per scalability tier: low, medium, high.
 constexpr std::array<f64, 3> kTierBudgetMs{0.15, 0.3, 0.5};
 
-struct Zoom {
-    const char* name;
-    f32 distance_scale; ///< x the orbit distance that fits the recipe bounds
-    f32 pitch_deg;
-};
+using Zoom = VfxCameraZoom;
 // near = closest look, combat = typical play distance, far = minimum-zoom readability.
-constexpr std::array<Zoom, 3> kZooms{{{"near", 1.0f, -15.0f}, {"combat", 2.0f, -30.0f}, {"far", 4.0f, -50.0f}}};
+// review = the P1/P2 cameras; thresholds 0 / 1 leave the recipe's readability gate as is.
+constexpr std::array<VfxCameraProfile, 3> kCameraProfiles{{
+    {"review", {{{"near", 1.0f, -15.0f}, {"combat", 2.0f, -30.0f}, {"far", 4.0f, -50.0f}}}},
+    // RTS / top-down: steep pitch; the far zoom (s ~ 0.26) is the minimum game zoom of the design's
+    // "minimum-zoom footprint >= 2%" rule.
+    {"topdown", {{{"near", 1.0f, -50.0f}, {"combat", 2.0f, -60.0f}, {"far", 3.0f, -70.0f}}}, 0.02f, 0.06f},
+    // First person: eye level; near stills may strongly cover at most 30% of the screen.
+    {"fps", {{{"near", 1.0f, -5.0f}, {"combat", 2.0f, -8.0f}, {"far", 4.0f, -10.0f}}}, 0.005f, 0.06f, 0.30f},
+}};
+// Strong cover for the FPS occlusion gate: a channel changed by at least this much (of 255).
+constexpr int kOcclusionDelta = 64;
 
 [[nodiscard]] std::filesystem::path path_from_utf8(std::string_view s) {
     return std::filesystem::path(std::u8string_view(reinterpret_cast<const char8_t*>(s.data()), s.size()));
@@ -173,6 +179,17 @@ template <typename T>
     return cost;
 }
 
+/// Fraction of pixels the effect strongly covers (any channel changed by >= kOcclusionDelta).
+[[nodiscard]] f64 occlusion(const asset::ImageRgba8& img, const asset::ImageRgba8& bg) {
+    u64 covered = 0;
+    for (usize i = 0; i + 3 < img.pixels.size(); i += 4) {
+        const u8* a = &img.pixels[i];
+        const u8* b = &bg.pixels[i];
+        covered += (std::max)({std::abs(a[0] - b[0]), std::abs(a[1] - b[1]), std::abs(a[2] - b[2])}) >= kOcclusionDelta ? 1u : 0u;
+    }
+    return static_cast<f64>(covered) / static_cast<f64>((std::max<usize>)(img.pixels.size() / 4u, 1u));
+}
+
 /// Readability of one still against the same camera's background-only render.
 [[nodiscard]] VfxReadabilityStill readability(std::string file, const asset::ImageRgba8& img, const asset::ImageRgba8& bg) {
     const auto luma = [](const u8* p) { return (0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]) / 255.0; };
@@ -192,6 +209,13 @@ template <typename T>
 }
 
 } // namespace
+
+Result<VfxCameraProfile> vfx_camera_profile(std::string_view name) {
+    for (const auto& p : kCameraProfiles) {
+        if (p.name == name) return p;
+    }
+    return make_error(ErrorCode::InvalidArgument, "Unknown VFX camera profile \"" + std::string(name) + "\". Fix: use review | topdown | fps.");
+}
 
 std::vector<VfxGateReport> readability_gates(const std::vector<VfxReadabilityStill>& stills, const render::VfxReadabilityDesc& want) {
     VfxGateReport cov{.gate = "far_coverage", .value = 1.0, .threshold = want.min_far_coverage,
@@ -233,7 +257,7 @@ namespace {
 [[nodiscard]] Result<VfxQualityFloorReport> render_overlap(rhi::IRhiDevice& device, const render::VfxRecipe& recipe,
                                                            const VfxReviewOptions& opts, const std::array<f32, 3>& center,
                                                            f32 fit, f32 far_plane, u32 prewarm_steps, f32 dt,
-                                                           const std::filesystem::path& out) {
+                                                           const std::filesystem::path& out, const Zoom& near_zoom) {
     VfxQualityFloorReport q{.overlap_sheet = "overlap_sheet.png"};
     const auto& b = recipe.bounds;
     const f32 hx = 0.5f * (b.max[0] - b.min[0]);
@@ -259,7 +283,7 @@ namespace {
         char file[64];
         std::snprintf(file, sizeof(file), "overlap/near_yaw%03u.png", k * 45u);
         const f32 yaw = static_cast<f32>(k) * 45.0f;
-        auto pose = orbit_pose(file, center, fit * kZooms[0].distance_scale, yaw, kZooms[0].pitch_deg);
+        auto pose = orbit_pose(file, center, fit * near_zoom.distance_scale, yaw, near_zoom.pitch_deg);
         auto img = r.render(make_camera(pose, opts.width, opts.height, far_plane), render::VfxBackground::Dark);
         if (!img) return std::unexpected(img.error());
         if (auto w = asset::write_png_rgba8(utf8(out / file), *img); !w) return std::unexpected(w.error());
@@ -274,9 +298,12 @@ namespace {
 
 Result<VfxReviewReport> run_vfx_review(const VfxReviewOptions& opts) {
     if (opts.fps == 0 || opts.fps > 100) return make_error(ErrorCode::InvalidArgument, "--fps must be within 1..100.");
-    auto recipe = render::load_vfx_recipe(path_from_utf8(opts.recipe_path));
+    auto recipe = render::load_vfx_recipe(path_from_utf8(opts.recipe_path), opts.style);
     if (!recipe) return std::unexpected(recipe.error());
     if (opts.seed) recipe->seed = *opts.seed;
+    auto profile = vfx_camera_profile(opts.camera.empty() ? std::string_view(recipe->camera) : std::string_view(opts.camera));
+    if (!profile) return std::unexpected(profile.error());
+    const auto& kZooms = profile->zooms;
     const render::VfxRecipe authored = *recipe;
     if (opts.quality_floor) {
         auto tier = render::parse_vfx_tier(opts.tier);
@@ -332,6 +359,8 @@ Result<VfxReviewReport> run_vfx_review(const VfxReviewOptions& opts) {
         // 2 backgrounds x 3 zooms x 8 yaws from the same simulated instant.
         std::vector<asset::ImageRgba8> stills;
         std::vector<VfxReadabilityStill> far_readability;
+        f64 worst_occlusion = 0.0;
+        std::string worst_occlusion_still;
         for (const auto bg : {render::VfxBackground::Dark, render::VfxBackground::Light}) {
             const std::string bg_name = bg == render::VfxBackground::Dark ? "dark" : "light";
             for (const Zoom& z : kZooms) {
@@ -348,6 +377,11 @@ Result<VfxReviewReport> run_vfx_review(const VfxReviewOptions& opts) {
                         if (!empty) return std::unexpected(empty.error());
                         far_readability.push_back(readability(file, *img, *empty));
                     }
+                    if (opts.quality_floor && profile->max_near_occlusion < 1.0f && &z == &kZooms.front()) {
+                        auto empty = renderer.render(make_camera(pose, opts.width, opts.height, far_plane), bg, false);
+                        if (!empty) return std::unexpected(empty.error());
+                        if (const f64 o = occlusion(*img, *empty); o >= worst_occlusion) worst_occlusion = o, worst_occlusion_still = file;
+                    }
                     report.stills.push_back({.file = file, .background = bg_name, .zoom = z.name, .yaw_deg = yaw, .pose = pose});
                     stills.push_back(std::move(*img));
                 }
@@ -355,6 +389,15 @@ Result<VfxReviewReport> run_vfx_review(const VfxReviewOptions& opts) {
         }
         if (opts.quality_floor) {
             report.quality_floor = VfxQualityFloorReport{.far_readability = std::move(far_readability)};
+            if (profile->max_near_occlusion < 1.0f) {
+                const bool ok = worst_occlusion <= profile->max_near_occlusion;
+                report.quality_floor->gates.push_back(
+                    {.gate = "near_occlusion", .passed = ok, .value = worst_occlusion, .threshold = profile->max_near_occlusion,
+                     .worst = worst_occlusion_still,
+                     .hint = ok ? std::string()
+                                : "the effect hides too much of a first-person screen at near zoom: lower knobs.scale, knobs.density "
+                                  "or the alpha of near-LOD layers, or move bright layers to lods [combat, far]"});
+            }
         }
         report.contact_sheet = "contact_sheet.png";
         if (auto w = asset::write_png_rgba8(utf8(out / report.contact_sheet), contact_sheet(stills, 8)); !w) return std::unexpected(w.error());
@@ -381,12 +424,18 @@ Result<VfxReviewReport> run_vfx_review(const VfxReviewOptions& opts) {
     }
 
     if (opts.quality_floor) {
-        auto q = render_overlap(dev, *recipe, opts, center, fit, far_plane, prewarm_steps, dt, out);
+        auto q = render_overlap(dev, *recipe, opts, center, fit, far_plane, prewarm_steps, dt, out, kZooms[0]);
         if (!q) return std::unexpected(q.error());
         q->far_readability = std::move(report.quality_floor->far_readability);
         q->tier = opts.tier;
         for (const auto& l : recipe->layers) q->particles += l.count;
-        q->gates = readability_gates(q->far_readability, recipe->readability);
+        render::VfxReadabilityDesc want = recipe->readability;
+        want.min_far_coverage = (std::max)(want.min_far_coverage, profile->min_far_coverage);
+        want.min_far_contrast = (std::max)(want.min_far_contrast, profile->min_far_contrast);
+        q->gates = readability_gates(q->far_readability, want);
+        for (auto& g : report.quality_floor->gates) q->gates.push_back(std::move(g));
+        if (recipe->style != "realistic") q->style = recipe->style;
+        if (profile->name != "review") q->camera = std::string(profile->name);
         q->gates_passed = std::ranges::all_of(q->gates, [](const VfxGateReport& g) { return g.passed; });
         report.quality_floor = std::move(*q);
         for (const Zoom& z : kZooms) {
@@ -480,6 +529,12 @@ int handle_vfx_review(std::span<std::string_view> args) {
         } else if (a == "--tier") {
             opts.tier = std::string(v);
             ok = render::parse_vfx_tier(v).has_value();
+        } else if (a == "--style") {
+            opts.style = std::string(v);
+            ok = std::ranges::find(render::kVfxStyleNames, v) != render::kVfxStyleNames.end();
+        } else if (a == "--camera") {
+            opts.camera = std::string(v);
+            ok = vfx_camera_profile(v).has_value();
         } else if (a == "--fps") {
             ok = parse_u64(v, 1, 100, n);
             opts.fps = static_cast<u32>(n);
@@ -515,6 +570,67 @@ int handle_vfx_review(std::span<std::string_view> args) {
     (void)glz::write_json(report->quality_floor->gates, gates);
     std::cout << ",\"gates_passed\":" << (report->quality_floor->gates_passed ? "true" : "false") << ",\"gates\":" << gates << "}\n";
     return report->quality_floor->gates_passed ? 0 : 2;
+}
+
+namespace {
+
+/// "VFX recipe $.a.b: message. Fix: hint" -> issue (path, message, fix).
+[[nodiscard]] render::VfxLintIssue issue_from_error(const std::string& text) {
+    render::VfxLintIssue i{.severity = "error", .path = "$", .message = text};
+    constexpr std::string_view kPrefix = "VFX recipe ";
+    if (text.starts_with(kPrefix) && text.size() > kPrefix.size() && text[kPrefix.size()] == '$') {
+        const auto colon = text.find(": ", kPrefix.size());
+        if (colon != std::string::npos) {
+            i.path = text.substr(kPrefix.size(), colon - kPrefix.size());
+            i.message = text.substr(colon + 2);
+        }
+    }
+    if (const auto fix = i.message.find(" Fix: "); fix != std::string::npos) {
+        i.fix = i.message.substr(fix + 6);
+        i.message.resize(fix);
+    } else {
+        i.fix = "see schemas/yun.vfx.schema.json and docs/ai/vfx-catalog.md";
+    }
+    return i;
+}
+
+} // namespace
+
+int handle_vfx_lint(std::span<std::string_view> args) {
+    std::string path;
+    std::string style;
+    for (usize i = 0; i < args.size(); ++i) {
+        if (args[i] == "--style" && i + 1 < args.size()) {
+            style = std::string(args[++i]);
+        } else if (!args[i].starts_with("--") && path.empty()) {
+            path = std::string(args[i]);
+        } else {
+            std::cerr << "Error: usage: vfx-lint <recipe.json> [--style realistic|toon]\n";
+            return 1;
+        }
+    }
+    if (path.empty()) {
+        std::cerr << "Error: usage: vfx-lint <recipe.json> [--style realistic|toon]\n";
+        return 1;
+    }
+    VfxLintReport report{.recipe = path};
+    auto recipe = render::load_vfx_recipe(path_from_utf8(path), style);
+    if (!recipe) {
+        const auto code = recipe.error().code;
+        if (code != ErrorCode::SchemaValidationError && code != ErrorCode::ParseError) {
+            std::cerr << "Error: " << recipe.error().message << '\n';
+            return 1;
+        }
+        report.issues.push_back(issue_from_error(recipe.error().message));
+    } else {
+        report.issues = render::lint_vfx_recipe(*recipe);
+    }
+    for (const auto& i : report.issues) (i.severity == "error" ? report.errors : report.warnings) += 1;
+    report.ok = report.errors == 0;
+    std::string text;
+    (void)glz::write<glz::opts{.prettify = true}>(report, text);
+    std::cout << text << '\n';
+    return report.ok ? 0 : 2;
 }
 
 } // namespace yr::cli

@@ -28,6 +28,8 @@ struct VfxReviewOptions {
     /// background, overlap test scene, sorting, zoom LOD, readability gate, tiers, soft/lit shading.
     bool quality_floor = false;
     std::string tier = "high"; ///< --p2 only: scalability tier the sheet is rendered at (low | medium | high)
+    std::string style;  ///< P3 `--style`: overrides the recipe's style profile (realistic | toon)
+    std::string camera; ///< P3 `--camera`: overrides the recipe's camera profile (review | topdown | fps)
 };
 
 // Glaze-reflected report aggregates.
@@ -83,6 +85,8 @@ struct VfxQualityFloorReport {
     bool gates_passed = true; ///< false -> vfx-review exits with code 2
     std::string tier;
     u32 particles = 0; ///< simulated slots after the tier and budget were applied
+    std::optional<std::string> style;  ///< P3, only when not "realistic"
+    std::optional<std::string> camera; ///< P3, only when not "review"
 };
 
 /// review.json: deterministic for a given recipe + seed (no timings).
@@ -131,6 +135,34 @@ struct VfxCostReport {
     std::optional<std::vector<VfxTierCost>> tiers; ///< --p2: the same recipe at low / medium / high
 };
 
+/// vfx-lint stdout.
+struct VfxLintReport {
+    bool ok = true;
+    std::string recipe;
+    u32 errors = 0;
+    u32 warnings = 0;
+    std::vector<render::VfxLintIssue> issues;
+};
+
+/// P3 camera profile: review cameras (zoom distance x bounds fit, pitch) and gate thresholds.
+struct VfxCameraZoom {
+    const char* name;
+    f32 distance_scale; ///< x the orbit distance that fits the recipe bounds
+    f32 pitch_deg;
+};
+
+struct VfxCameraProfile {
+    std::string_view name;
+    std::array<VfxCameraZoom, 3> zooms; ///< near, combat, far
+    f32 min_far_coverage = 0.0f;   ///< raised to at least this (the recipe's own value wins if stricter)
+    f32 min_far_contrast = 0.0f;
+    f32 max_near_occlusion = 1.0f; ///< < 1: gate on the worst near still's strongly covered fraction
+};
+
+/// review (P2 cameras), topdown (RTS: steep pitch, 2% minimum-zoom footprint), fps (eye level,
+/// near stills may hide at most 30% of the screen). Unknown names fail with a fix hint.
+[[nodiscard]] Result<VfxCameraProfile> vfx_camera_profile(std::string_view name);
+
 /// Minimum-zoom readability gates over the far stills; an empty list fails both gates.
 [[nodiscard]] std::vector<VfxGateReport> readability_gates(const std::vector<VfxReadabilityStill>& stills,
                                                            const render::VfxReadabilityDesc& want);
@@ -142,5 +174,9 @@ struct VfxCostReport {
 /// `yunreal_cli vfx-review <recipe.json> --out <dir> [...]`; returns a process exit code
 /// (0 ok, 1 error, 2 a --p2 quality gate failed; the sheet is still written).
 int handle_vfx_review(std::span<std::string_view> args);
+
+/// `yunreal_cli vfx-lint <recipe.json> [--style s]`: schema + semantic errors and static warnings,
+/// each with a fix, as JSON on stdout. Exit 0 no errors (warnings allowed), 2 errors, 1 usage / IO.
+int handle_vfx_lint(std::span<std::string_view> args);
 
 } // namespace yr::cli
