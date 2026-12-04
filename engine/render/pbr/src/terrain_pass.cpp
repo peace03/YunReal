@@ -65,7 +65,7 @@ static_assert(sizeof(pbr_detail::TerrainPatchGpu) == 32);
     std::copy(t.layer_tiling_m.begin(), t.layer_tiling_m.end(), c.layer_tiling.begin());
     const u32 holes = terrain_hole_count(t);
     c.tint_holes = {std::clamp(t.macro_tint_strength, 0.0f, 1.0f), std::max(t.macro_tint_blur_m, 0.0f),
-                    static_cast<f32>(holes), 0.0f};
+                    static_cast<f32>(holes), static_cast<f32>(pbr_detail::terrain_vt_tint_floor_mip(t))};
     std::copy_n(t.holes.begin(), holes, c.holes.begin());
     return c;
 }

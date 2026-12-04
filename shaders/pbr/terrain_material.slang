@@ -116,22 +116,24 @@ LayerTexel sample_layer(uint layer, float2 uv, float2 duv_dx, float2 duv_dy) {
     return t;
 }
 
-// Tile average of a layer's albedo: its last (~1 x 1) mip, the color the pattern floor fades a layer
-// to. Independent of any per-sample UV transform (anti-tiling rotation / offset, two-scale mix).
+// Tile average of a layer's shaded albedo: albedo and occlusion from their last (~1 x 1) mips with
+// the same AO fold as the layer texels, i.e. the color the pattern floor fades a layer to.
+// Independent of any per-sample UV transform (anti-tiling rotation / offset, two-scale mix).
 float3 layer_tile_average(uint layer) {
-    return g_layer_albedo_height.SampleLevel(g_layer_sampler, float3(0.5f, 0.5f, float(layer)), 32.0f).rgb;
+    float3 coord = float3(0.5f, 0.5f, float(layer));
+    float3 albedo = g_layer_albedo_height.SampleLevel(g_layer_sampler, coord, 32.0f).rgb;
+    return albedo * lerp(1.0f, g_layer_orm.SampleLevel(g_layer_sampler, coord, 32.0f).r, 0.5f);
 }
 
 // Low-frequency macro color for the near-field tint: the macro at a texel floor of tint_holes.y
-// meters (never finer than the pixel footprint); 0 = the regular macro sample.
+// meters (never finer than the pixel footprint); 0 = the regular macro sample. SVT: the floor mip
+// is tint_holes.w, which terrain_vt_feedback.slang requests as well.
 float3 macro_tint_color(float3 macro, float2 splat_uv, float2 duv_dx, float2 duv_dy, uint vt_pixel_mip) {
     if (tint_holes.y <= 0.0f) {
         return macro;
     }
     if (vt_params.x > 0.5f) {
-        float floor_texels = tint_holes.y * vt_params.y * kVtPageTexels / max(extent_samples.x, 1e-3f);
-        uint floor_mip = uint(clamp(ceil(log2(max(floor_texels, 1.0f))), 0.0f, vt_params.z - 1.0f));
-        return sample_virtual_albedo(splat_uv, max(vt_pixel_mip, floor_mip));
+        return sample_virtual_albedo(splat_uv, max(vt_pixel_mip, uint(tint_holes.w)));
     }
     uint w, h, levels;
     g_macro_albedo.GetDimensions(0u, w, h, levels);
@@ -238,8 +240,8 @@ TerrainSurface terrain_surface(float3 world_pos, float2 local_xz, float3 N) {
         }
     }
     // Near-field macro tint (tint_holes.x, macro only): `average` follows the same blend weights
-    // with each layer's tile average, so albedo * macro / average keeps the layer detail and
-    // averages to the macro color, the color the pattern / distance fades end in.
+    // with each layer's AO-folded tile average, so (AO-folded) albedo * macro / average keeps the
+    // layer detail and averages to the macro color, the color the pattern / distance fades end in.
     bool tint = has_macro && tint_holes.x > 0.0f;
     float3 albedo = float3(0.0f, 0.0f, 0.0f);
     float3 average = float3(0.0f, 0.0f, 0.0f);

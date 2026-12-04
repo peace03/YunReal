@@ -85,7 +85,8 @@ Result<void> PbrPipeline::Impl::render_terrain_vt_feedback(rhi::IRhiDevice& devi
     const f32 ex = std::max(static_cast<f32>(d.width - 1u) * d.sample_spacing_m, 1e-3f);
     const f32 ez = std::max(static_cast<f32>(d.depth - 1u) * d.sample_spacing_m, 1e-3f);
     // Rotate the sampled pixel inside each 8 x 8 block so small features are seen over frames.
-    const u32 k = (t.vt_frame++ * 37u) % 64u;
+    const u32 frame = t.vt_frame++;
+    const u32 k = (frame * 37u) % 64u;
     const u32 holes = std::min(d.hole_count, PbrTerrainData::kMaxHoles);
     pbr_detail::VtFeedbackConstantsGpu c{
         .inv_view_proj = camera.inv_view_proj,
@@ -93,7 +94,7 @@ Result<void> PbrPipeline::Impl::render_terrain_vt_feedback(rhi::IRhiDevice& devi
         .vt_params = {static_cast<f32>(d.vt_pages), static_cast<f32>(d.vt_mip_count), desc.reversed_z ? 1.0f : 0.0f,
                       static_cast<f32>(holes)},
         .dims = {width, height, gw, gh},
-        .sample_offset = {k % 8u, k / 8u, 0u, 0u},
+        .sample_offset = {k % 8u, k / 8u, pbr_detail::terrain_vt_tint_floor_mip(d), frame & 1u},
     };
     std::copy_n(d.holes.begin(), holes, c.holes.begin());
     auto cb = ubo_arena.upload(device, pbr_detail::as_bytes(c));

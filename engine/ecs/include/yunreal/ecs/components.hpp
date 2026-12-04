@@ -3,6 +3,7 @@
 #include "yunreal/core/types.hpp"
 
 #include <array>
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -227,6 +228,15 @@ struct TerrainHole {
     std::array<f32, 2> max{0.0f, 0.0f};
     bool cut_collider = false;
 };
+
+/// Holes past this many valid ones are ignored by the renderer and the collider alike.
+inline constexpr u32 kMaxTerrainHoles = 8;
+
+/// A hole is used only with finite min < max on both axes (invalid ones do not count toward the cap).
+[[nodiscard]] inline bool terrain_hole_valid(const TerrainHole& h) noexcept {
+    return std::isfinite(h.min[0]) && std::isfinite(h.min[1]) && std::isfinite(h.max[0]) && std::isfinite(h.max[1]) &&
+           h.min[0] < h.max[0] && h.min[1] < h.max[1];
+}
 
 /// Heightfield terrain (ECR-G01/G02) rooted at Transform.position (rotation/scale must be
 /// identity). Sample (x, z) of the `.r16` heightmap sits at position + (x, 0, z) *

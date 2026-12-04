@@ -20,7 +20,8 @@ cbuffer TerrainConstants {
     float4 layer1;
     float4 layer2;
     float4 layer3;
-    float4 tint_holes;        // x: near-field macro tint (0 = off), y: tint macro texel floor (m), z: hole count
+    float4 tint_holes;        // x: near-field macro tint (0 = off), y: tint macro texel floor (m), z: hole count,
+                              // w: SVT mip of that floor (CPU terrain_vt_tint_floor_mip, shared with the feedback)
     float4 holes[8];          // terrain-local XZ rectangles not drawn: xy min, zw max
 };
 

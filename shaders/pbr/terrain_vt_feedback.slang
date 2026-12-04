@@ -9,7 +9,7 @@ cbuffer VtFeedbackConstants {
     float4 origin_inv_extent; // xy: terrain origin world XZ, zw: 1 / local extent (m)
     float4 vt_params;         // x: pages per side at mip 0, y: mip count, z: reversed-Z, w: hole count
     uint4 dims;               // xy: depth size, zw: feedback grid size
-    uint4 sample_offset;      // xy: sampled pixel inside each 8 x 8 block
+    uint4 sample_offset;      // xy: sampled pixel inside each 8 x 8 block, z: macro tint floor mip, w: frame parity
     float4 holes[8];          // terrain-local XZ rectangles (TerrainConstants.holes): no pages there
 };
 
@@ -65,6 +65,11 @@ void cs_main(uint3 id : SV_DispatchThreadID) {
     float texels = vt_params.x * 128.0f;
     float rho2 = max(dot(dx, dx), dot(dy, dy)) * texels * texels;
     uint mip = uint(clamp(floor(0.5f * log2(max(rho2, 1e-12f))), 0.0f, vt_params.y - 1.0f));
+    // The macro tint also reads its texel-floor mip (terrain_material.slang macro_tint_color): half
+    // the blocks (a checkerboard alternating per frame) request that page instead.
+    if (sample_offset.z > mip && ((id.x + id.y + sample_offset.w) & 1u) != 0u) {
+        mip = sample_offset.z;
+    }
     uint pages = uint(vt_params.x) >> mip;
     uint2 page = min(uint2(saturate(uv) * float(pages)), uint2(pages - 1u, pages - 1u));
     g_feedback[out_index] = (mip << 16u) | (page.y << 8u) | page.x;

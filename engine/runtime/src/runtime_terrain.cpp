@@ -308,10 +308,9 @@ void EngineRuntime::Impl::update_terrain_render() {
     d.macro_tint_strength = std::isfinite(terrain->macro_tint_strength) ? terrain->macro_tint_strength : 0.0f;
     d.macro_tint_blur_m = std::isfinite(terrain->macro_tint_blur_m) ? terrain->macro_tint_blur_m : 0.0f;
     d.hole_count = 0;
+    static_assert(render::PbrTerrainData::kMaxHoles == ecs::kMaxTerrainHoles);
     for (const ecs::TerrainHole& h : terrain->holes) {
-        const bool valid = std::isfinite(h.min[0]) && std::isfinite(h.min[1]) && std::isfinite(h.max[0]) &&
-                           std::isfinite(h.max[1]) && h.min[0] < h.max[0] && h.min[1] < h.max[1];
-        if (!valid || d.hole_count == render::PbrTerrainData::kMaxHoles) {
+        if (!ecs::terrain_hole_valid(h) || d.hole_count == render::PbrTerrainData::kMaxHoles) {
             if (!terrain_gpu.warned_holes) {
                 log_warn("Terrain hole skipped: needs finite min < max, at most " +
                          std::to_string(render::PbrTerrainData::kMaxHoles) + " holes.");
