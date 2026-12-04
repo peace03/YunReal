@@ -89,7 +89,7 @@ public:
     }
 
     /// Windowed swapchain hooks (returns active backbuffer TextureHandle). A minimized window
-    /// (framebuffer 0 in any axis, see swapchain_extent_drawable) makes begin_swapchain_frame
+    /// (framebuffer or surface extent 0 in any axis, see swapchain_extent_drawable) makes begin_swapchain_frame
     /// fail softly without touching Vulkan; the swapchain is recreated once it is restored.
     [[nodiscard]] virtual Result<TextureHandle> begin_swapchain_frame() = 0;
     [[nodiscard]] virtual Result<void> present_swapchain() = 0;

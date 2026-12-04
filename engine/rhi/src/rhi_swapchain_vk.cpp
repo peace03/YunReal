@@ -208,7 +208,14 @@ Result<void> RhiDeviceVk::create_swapchain_resources() {
     render_finished_semaphores_.clear();
 
     const UVec2 fb_size = desc_.window->framebuffer_size();
-    if (!swapchain_extent_drawable(fb_size)) {
+    // The surface is the authority: it reports 0x0 while minimized even if the window size lags
+    // (vk-bootstrap would then build the forbidden 0x0 swapchain from currentExtent).
+    VkSurfaceCapabilitiesKHR caps{};
+    const bool surface_empty =
+        vkGetPhysicalDeviceSurfaceCapabilitiesKHR(vkb_device_.physical_device.physical_device,
+                                                  vk_surface_, &caps) == VK_SUCCESS &&
+        !swapchain_extent_drawable(UVec2(caps.currentExtent.width, caps.currentExtent.height));
+    if (!swapchain_extent_drawable(fb_size) || surface_empty) {
         // Minimized: no swapchain until restored (begin_swapchain_frame recreates it then).
         if (old_swapchain.swapchain != VK_NULL_HANDLE) {
             vkb::destroy_swapchain(old_swapchain);
@@ -367,6 +374,9 @@ Result<TextureHandle> RhiDeviceVk::begin_swapchain_frame() {
         if (auto rec = create_swapchain_resources(); !rec) {
             return std::unexpected(rec.error());
         }
+        if (vkb_swapchain_.swapchain == VK_NULL_HANDLE) {
+            return make_error(ErrorCode::RhiError, "Swapchain skipped: surface is 0x0 (minimizing).");
+        }
     }
 
     auto pfn_acquire = reinterpret_cast<PFN_vkAcquireNextImageKHR>(
@@ -410,6 +420,9 @@ Result<TextureHandle> RhiDeviceVk::begin_swapchain_frame() {
             }
             if (auto rec = create_swapchain_resources(); !rec) {
                 return std::unexpected(rec.error());
+            }
+            if (vkb_swapchain_.swapchain == VK_NULL_HANDLE) {
+                return make_error(ErrorCode::RhiError, "Swapchain skipped: surface is 0x0 (minimizing).");
             }
             continue;
         }
