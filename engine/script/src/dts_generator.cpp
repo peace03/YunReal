@@ -196,6 +196,8 @@ export interface Terrain {
     macro_tint_strength?: number;
     /** Texel floor (m) of the tint's macro color; 0 = the macro resolution. */
     macro_tint_blur_m?: number;
+    /** Layer anti-tiling (default false): noise-picked UV offsets break the tile repetition. */
+    anti_tiling?: boolean;
     /** At most 8. */
     holes?: TerrainHole[];
     clipmap_cell_m?: number;

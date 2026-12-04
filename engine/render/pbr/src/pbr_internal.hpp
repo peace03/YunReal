@@ -191,8 +191,9 @@ struct alignas(16) TerrainConstantsGpu {
     std::array<std::array<f32, 4>, 4> layering{}; // ECR-G09 layer0..3 (G-Buffer only)
     std::array<f32, 4> tint_holes{}; // x: macro tint, y: tint texel floor (m), z: hole count, w: SVT floor mip
     std::array<std::array<f32, 4>, PbrTerrainData::kMaxHoles> holes{}; // local XZ min / max
+    std::array<f32, 4> detail0{}; // x: layer anti-tiling
 };
-static_assert(sizeof(TerrainConstantsGpu) == 528);
+static_assert(sizeof(TerrainConstantsGpu) == 544);
 
 /// cbuffer VtFeedbackConstants (shaders/pbr/terrain_vt_feedback.slang).
 struct alignas(16) VtFeedbackConstantsGpu {

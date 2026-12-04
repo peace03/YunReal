@@ -33,7 +33,7 @@ TEST_CASE("Terrain component round-trips through the scene codec", "[ecs][scene]
                               "height":"grass_h.png","tiling_m":2.0},
                              {"albedo":"rock.png","tiling_m":4.0}],
                    "cliff_layer":1,"cliff_slope_threshold":0.8,"macro_albedo":"terrain/macro.png",
-                   "clipmap_levels":8,"cast_shadows":false,"layer":4,"macro_tint_strength":0.6,
+                   "clipmap_levels":8,"cast_shadows":false,"layer":4,"macro_tint_strength":0.6,"anti_tiling":true,
                    "holes":[{"min":[10.0,20.0],"max":[30.5,40.0],"cut_collider":true},{"min":[1,2],"max":[3,4]}]}}}]})";
     REQUIRE(yr::ecs::load_scene_json(world, json).has_value());
     auto e = world.raw().lookup("island");
@@ -53,6 +53,7 @@ TEST_CASE("Terrain component round-trips through the scene codec", "[ecs][scene]
     CHECK(t.generate_collider);
     CHECK(t.macro_tint_strength == 0.6f);
     CHECK(t.macro_tint_blur_m == 0.0f); // default kept
+    CHECK(t.anti_tiling);
     REQUIRE(t.holes.size() == 2u);
     CHECK(t.holes[0].max[0] == 30.5f);
     CHECK(t.holes[0].cut_collider);
@@ -69,6 +70,8 @@ TEST_CASE("Terrain component round-trips through the scene codec", "[ecs][scene]
     CHECK(t2.macro_albedo == "terrain/macro.png");
     CHECK(t2.layer == 4u);
     CHECK(t2.macro_tint_strength == 0.6f);
+    CHECK(t2.anti_tiling);
+    CHECK_FALSE(yr::ecs::Terrain{}.anti_tiling); // off by default
     REQUIRE(t2.holes.size() == 2u);
     CHECK(t2.holes[0].min[1] == 20.0f);
     CHECK(t2.holes[0].cut_collider);

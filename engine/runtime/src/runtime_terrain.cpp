@@ -251,14 +251,23 @@ void EngineRuntime::Impl::update_terrain_render() {
     const ecs::Transform* tr = nullptr;
     const ecs::Terrain* terrain = nullptr;
     u64 entity = 0;
+    std::vector<u64> extras; // ignored this frame; replaces the warned list so it never outgrows the scene
     // ponytail: one rendered terrain (the first); tile multiple heightmaps when worlds need it.
     world.raw().each([&](flecs::entity e, const ecs::Transform& t, const ecs::Terrain& c) {
         if (terrain == nullptr) {
             tr = &t;
             terrain = &c;
             entity = e.id();
+            return;
+        }
+        extras.push_back(e.id());
+        if (std::ranges::find(warned_extra_terrains, e.id()) == warned_extra_terrains.end()) {
+            log_warn("Terrain on entity '" + std::string(e.name().c_str() ? e.name().c_str() : "") + "' (id " +
+                     std::to_string(e.id()) + ") ignored: only one Terrain is rendered (entity id " +
+                     std::to_string(entity) + ").");
         }
     });
+    warned_extra_terrains = std::move(extras);
     if (terrain == nullptr || !device) {
         if (!terrain_gpu.signature.empty()) destroy_terrain_gpu();
         return;
@@ -307,6 +316,7 @@ void EngineRuntime::Impl::update_terrain_render() {
     d.detail_fade_end_m = terrain->detail_fade_end_m;
     d.macro_tint_strength = std::isfinite(terrain->macro_tint_strength) ? terrain->macro_tint_strength : 0.0f;
     d.macro_tint_blur_m = std::isfinite(terrain->macro_tint_blur_m) ? terrain->macro_tint_blur_m : 0.0f;
+    d.anti_tiling = terrain->anti_tiling;
     d.hole_count = 0;
     static_assert(render::PbrTerrainData::kMaxHoles == ecs::kMaxTerrainHoles);
     for (const ecs::TerrainHole& h : terrain->holes) {

@@ -5,10 +5,14 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "yunreal/asset/image_io.hpp"
+#include "yunreal/core/log.hpp"
 #include "yunreal/ecs/components.hpp"
 #include "yunreal/physics/physics_world.hpp"
 #include "yunreal/render/terrain_clipmap.hpp"
 #include "yunreal/runtime/engine_runtime.hpp"
+
+#include <spdlog/sinks/callback_sink.h>
+#include <spdlog/spdlog.h>
 
 #include <algorithm>
 #include <array>
@@ -326,7 +330,9 @@ TEST_CASE("Runtime: Terrain G-Buffer pass fits the 1080p budget on a discrete GP
     const std::array<View, 3> views{{{"horizon", {900.0f, 30.0f, 900.0f}, {-5.0f, 30.0f, 0.0f}},
                                      {"oblique", {500.0f, 80.0f, 500.0f}, {-25.0f, 135.0f, 0.0f}},
                                      {"top_down", {1000.0f, 400.0f, 1000.0f}, {-89.0f, 0.0f, 0.0f}}}};
-    for (const View& v : views) {
+    // Anti-tiling off and on (second fetch in the transition bands): both meet the budget.
+    for (const View& v : views) for (const bool anti_tiling : {false, true}) {
+        rt.world().raw().lookup("Ground").get_mut<yr::ecs::Terrain>().anti_tiling = anti_tiling;
         auto& tr = cam.get_mut<yr::ecs::Transform>();
         tr.position = v.position;
         tr.rotation_euler_deg = v.rotation;
@@ -345,10 +351,80 @@ TEST_CASE("Runtime: Terrain G-Buffer pass fits the 1080p budget on a discrete GP
                 shadow_ms = sh;
             }
         }
-        UNSCOPED_INFO(v.name << ": terrain_gbuffer " << gbuffer_ms << " ms, terrain shadows " << shadow_ms << " ms ("
+        UNSCOPED_INFO(v.name << (anti_tiling ? " anti_tiling" : "") << ": terrain_gbuffer " << gbuffer_ms << " ms, terrain shadows " << shadow_ms << " ms ("
                              << caps.adapter_name << ")");
-        WARN(v.name << ": terrain_gbuffer " << gbuffer_ms << " ms, terrain shadows " << shadow_ms << " ms");
+        WARN(v.name << (anti_tiling ? " anti_tiling" : "") << ": terrain_gbuffer " << gbuffer_ms << " ms, terrain shadows " << shadow_ms << " ms");
         REQUIRE(gbuffer_ms >= 0.0);
         CHECK(gbuffer_ms < 2.0);
     }
+}
+
+TEST_CASE("Runtime: a second Terrain is ignored with one warning naming it", "[runtime][terrain][gpu]") {
+    TempDirGuard tmp;
+    constexpr yr::u32 kN = 65;
+    (void)write_r16(tmp.dir / "height.r16", kN);
+    std::string scene_json = terrain_scene(kN, 1.0f, R"("Transform": { "position": [0, 40, 0] },)", false);
+    const std::string probe = R"(,
+    { "id": "Probe")";
+    REQUIRE(scene_json.find(probe) != std::string::npos);
+    scene_json.replace(scene_json.find(probe), probe.size(), R"(,
+    { "id": "Ground2", "components": { "Transform": { "position": [300, 0, 0] },
+      "Terrain": { "heightmap": "height.r16", "heightmap_width": 65, "heightmap_height": 65 } } },
+    { "id": "Probe")");
+    const auto scene = tmp.dir / "terrain.yun.scene.json";
+    write_text_file(scene, scene_json);
+    write_text_file(tmp.dir / "probe.ts", "export function onUpdate(ctx: any, dt: number): void {}\n");
+
+    struct LogCapture {
+        std::vector<std::string> lines;
+        std::shared_ptr<spdlog::logger> logger = yr::get_logger();
+        std::shared_ptr<spdlog::sinks::callback_sink_st> sink = std::make_shared<spdlog::sinks::callback_sink_st>(
+            [this](const spdlog::details::log_msg& msg) { lines.emplace_back(msg.payload.data(), msg.payload.size()); });
+        LogCapture() { logger->sinks().push_back(sink); }
+        ~LogCapture() { std::erase(logger->sinks(), sink); }
+        LogCapture(const LogCapture&) = delete;
+        LogCapture& operator=(const LogCapture&) = delete;
+    } log;
+    yr::runtime::EngineRuntime rt;
+    if (auto init = rt.initialize({.headless = true,
+                                   .enable_rhi = true,
+                                   .enable_physics = false,
+                                   .enable_audio = false,
+                                   .enable_animation = false,
+                                   .enable_scripts = false,
+                                   .enable_particles = false,
+                                   .enable_hot_reload = false,
+                                   .width = 64,
+                                   .height = 64});
+        !init) {
+        SKIP("Headless Vulkan runtime unavailable: " << yr::describe(init.error()));
+    }
+    REQUIRE(rt.load_scene_file(scene).has_value());
+    for (int i = 0; i < 3; ++i) REQUIRE(rt.profile_frame(1).has_value());
+    const auto count = std::ranges::count_if(log.lines, [](const std::string& l) {
+        return l.find("Ground2") != std::string::npos && l.find("ignored") != std::string::npos;
+    });
+    CHECK(count == 1); // once, not per frame
+    CHECK(std::ranges::none_of(log.lines, [](const std::string& l) {
+        return l.find("'Ground'") != std::string::npos; // the rendered one is not reported
+    }));
+
+    const auto warnings = [&] {
+        return std::ranges::count_if(log.lines, [](const std::string& l) {
+            return l.find("Ground2") != std::string::npos && l.find("ignored") != std::string::npos;
+        });
+    };
+    // Reloading the scene recreates Ground2: it warns again (once), the list does not carry over.
+    REQUIRE(rt.load_scene_file(scene).has_value());
+    for (int i = 0; i < 3; ++i) REQUIRE(rt.profile_frame(1).has_value());
+    CHECK(warnings() == 2);
+    // Dropping its Terrain forgets it; adding one back is a new ignored Terrain.
+    flecs::entity g2 = rt.world().raw().lookup("Ground2");
+    REQUIRE(g2.is_valid());
+    const yr::ecs::Terrain kept = g2.get<yr::ecs::Terrain>();
+    g2.remove<yr::ecs::Terrain>();
+    REQUIRE(rt.profile_frame(1).has_value());
+    g2.set<yr::ecs::Terrain>(kept);
+    for (int i = 0; i < 2; ++i) REQUIRE(rt.profile_frame(1).has_value());
+    CHECK(warnings() == 3);
 }
