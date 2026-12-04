@@ -4,7 +4,9 @@
 #include "water_internal.hpp"
 #include "yunreal/render/pbr_passes.hpp"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <filesystem>
 #include <optional>
@@ -187,18 +189,21 @@ struct alignas(16) TerrainConstantsGpu {
     std::array<f32, 4> wet0{}; // ECR-G06 shore wetness (water_wet_constants); zero = no water
     std::array<f32, 4> wet1{};
     std::array<std::array<f32, 4>, 4> layering{}; // ECR-G09 layer0..3 (G-Buffer only)
+    std::array<f32, 4> tint_holes{}; // x: macro tint, y: tint texel floor (m), z: hole count, w: SVT floor mip
+    std::array<std::array<f32, 4>, PbrTerrainData::kMaxHoles> holes{}; // local XZ min / max
 };
-static_assert(sizeof(TerrainConstantsGpu) == 384);
+static_assert(sizeof(TerrainConstantsGpu) == 528);
 
 /// cbuffer VtFeedbackConstants (shaders/pbr/terrain_vt_feedback.slang).
 struct alignas(16) VtFeedbackConstantsGpu {
     std::array<f32, 16> inv_view_proj{};
     std::array<f32, 4> origin_inv_extent{0.0f, 0.0f, 1.0f, 1.0f};
-    std::array<f32, 4> vt_params{0.0f, 0.0f, 0.0f, 0.0f}; // x: pages at mip 0, y: mips, z: reversed-Z
+    std::array<f32, 4> vt_params{0.0f, 0.0f, 0.0f, 0.0f}; // x: pages at mip 0, y: mips, z: reversed-Z, w: holes
     std::array<u32, 4> dims{};                            // depth size, feedback grid size
-    std::array<u32, 4> sample_offset{};                   // pixel inside each 8 x 8 block
+    std::array<u32, 4> sample_offset{};                   // xy: pixel inside each 8 x 8 block, z: tint floor mip, w: frame
+    std::array<std::array<f32, 4>, PbrTerrainData::kMaxHoles> holes{}; // TerrainConstantsGpu::holes
 };
-static_assert(sizeof(VtFeedbackConstantsGpu) == 128);
+static_assert(sizeof(VtFeedbackConstantsGpu) == 256);
 
 /// StructuredBuffer<TerrainPatch> element.
 struct alignas(16) TerrainPatchGpu {
@@ -213,6 +218,18 @@ static_assert(sizeof(TerrainPatchGpu) == 32);
            t.vt_pages <= terrain_vt::kMaxPagesPerSide && t.vt_mip_count > 0u && t.vt_mip_count <= terrain_vt::kMaxMips;
 }
 
+/// SVT mip of the macro tint's texel floor (TerrainConstants.tint_holes.w): the tint reads these
+/// pages besides the pixel mip, so the feedback requests them too. 0 = no extra pages.
+[[nodiscard]] inline u32 terrain_vt_tint_floor_mip(const PbrTerrainData& t) noexcept {
+    if (!terrain_vt_enabled(t) || !(t.macro_tint_strength > 0.0f) || !(t.macro_tint_blur_m > 0.0f)) {
+        return 0u;
+    }
+    const f32 extent_x = std::max(static_cast<f32>(std::max(t.width, 2u) - 1u) * t.sample_spacing_m, 1e-3f);
+    const f32 texels = t.macro_tint_blur_m * static_cast<f32>(t.vt_pages * terrain_vt::kPageTexels) / extent_x;
+    const f32 mip = std::ceil(std::log2(std::max(texels, 1.0f)));
+    return mip >= 0.0f ? static_cast<u32>(std::min(mip, static_cast<f32>(t.vt_mip_count - 1u))) : 0u; // NaN -> 0
+}
+
 /// Terrain clipmap pipelines, shared patch mesh and the active terrain (terrain_pass.cpp).
 struct TerrainPassState {
     rhi::ShaderHandle vs{};
@@ -223,6 +240,14 @@ struct TerrainPassState {
     rhi::PipelineHandle gbuffer_pso{};
     rhi::PipelineHandle gbuffer_legacy_pso{};
     rhi::PipelineHandle shadow_pso{};
+    // Hole variants (discard inside PbrTerrainData::holes), bound only while hole_count > 0.
+    rhi::ShaderHandle holes_fs{};
+    rhi::ShaderHandle holes_legacy_fs{};
+    rhi::ShaderHandle holes_shadow_vs{};
+    rhi::ShaderHandle holes_shadow_fs{};
+    rhi::PipelineHandle holes_gbuffer_pso{};
+    rhi::PipelineHandle holes_gbuffer_legacy_pso{};
+    rhi::PipelineHandle holes_shadow_pso{};
     rhi::BufferHandle patch_vb{}; ///< float2 grid coordinates of the 34 x 34 patch vertices
     rhi::BufferHandle patch_ib{};
     u32 patch_index_count = 0;

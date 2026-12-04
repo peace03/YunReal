@@ -255,3 +255,108 @@ TEST_CASE("Terrain detail layers fade into the macro albedo with distance", "[pb
     CHECK(std::abs(static_cast<int>(read_rgba8(*rm, rig.width, cx, rig.height - 2u)[1]) - 230) <= 3);
     CHECK(rig.device->validation_error_count() == 0u);
 }
+
+TEST_CASE("Terrain near-field macro tint scales the layers toward the macro color", "[pbr][terrain][material][tint][vulkan]") {
+    TerrainRig rig;
+    if (!rig.init(false, 257, 1.0f, Vec3(0.0f), [](f32, f32) { return 0.0f; })) return;
+    Textures tx{rig.device.get()};
+    auto t = terrain_data(rig.heights, 257, 257, 1.0f, Vec3(0.0f));
+    t.layer_count = 1;
+    t.cliff_layer = 7;
+    t.layer_albedo_height = tx.make(4, 2, [](u32, u32, u32) { return Rgba{200, 100, 50, 128}; });
+    add_flat_layers(tx, t, 2);
+    const auto cam = camera_at(Vec3(128.0f, 6.0f, 128.0f), Vec3(128.0f, 0.0f, 98.0f), rig.width, rig.height);
+    const auto near_px = [&](f32 strength, f32 blur) {
+        t.macro_tint_strength = strength;
+        t.macro_tint_blur_m = blur;
+        rig.pbr.set_terrain(t);
+        return read_rgba8(render_albedo(rig, cam), rig.width, rig.width / 2u, rig.height - 2u);
+    };
+    const auto close = [](Rgba a, Rgba b) {
+        INFO(int(a[0]) << "," << int(a[1]) << "," << int(a[2]) << " vs " << int(b[0]) << "," << int(b[1]) << ","
+                       << int(b[2]));
+        return std::abs(a[0] - b[0]) <= 3 && std::abs(a[1] - b[1]) <= 3 && std::abs(a[2] - b[2]) <= 3;
+    };
+    CHECK(close(near_px(1.0f, 0.0f), {200, 100, 50, 255})); // no macro: the tint has nothing to follow
+    t.macro_albedo = tx.make(8, 1, [](u32, u32, u32) { return Rgba{60, 180, 90, 255}; });
+    const Rgba off = near_px(0.0f, 0.0f);
+    CHECK(close(off, {200, 100, 50, 255}));
+    CHECK(near_px(0.0f, 32.0f) == off);                    // blur alone changes nothing
+    CHECK(close(near_px(1.0f, 0.0f), {60, 180, 90, 255}));  // full: the layer averages to the macro
+    CHECK(close(near_px(1.0f, 32.0f), {60, 180, 90, 255})); // macro floor mip, same solid color
+    CHECK(close(near_px(0.5f, 0.0f), {130, 140, 70, 255})); // layer * lerp(1, macro / layer, 0.5)
+    CHECK(rig.device->validation_error_count() == 0u);
+}
+
+TEST_CASE("Terrain macro tint keeps the layer detail and averages to the macro, AO included",
+          "[pbr][terrain][material][tint][vulkan]") {
+    TerrainRig rig;
+    if (!rig.init(false, 257, 1.0f, Vec3(0.0f), [](f32, f32) { return 0.0f; })) return;
+    Textures tx{rig.device.get()};
+    // 4 x 4 one-texel checker with a full mip chain (its 2 x 2 and 1 x 1 mips are the average).
+    const auto mipped = [&](Rgba a, Rgba b) {
+        auto tex = rig.device->create_texture({.width = 4, .height = 4, .mip_levels = 3,
+                                               .format = rhi::Format::RGBA8_UNORM,
+                                               .debug_name = "test_tint_checker", .array_size = 2});
+        REQUIRE(tex.has_value());
+        tx.list.push_back(*tex);
+        Rgba avg{};
+        for (usize c = 0; c < 4u; ++c) avg[c] = static_cast<u8>((a[c] + b[c] + 1) / 2);
+        for (u32 level = 0, res = 4; level < 3u; ++level, res /= 2u) {
+            std::vector<u8> texels(static_cast<usize>(res) * res * 4u);
+            for (u32 i = 0; i < res * res; ++i) {
+                const Rgba c = level > 0u ? avg : (((i % res) + (i / res)) % 2u == 0u ? a : b);
+                std::copy(c.begin(), c.end(), texels.begin() + i * 4u);
+            }
+            for (u32 s = 0; s < 2u; ++s) REQUIRE(rig.device->upload_texture_slice(*tex, texels, level, s).has_value());
+        }
+        return *tex;
+    };
+    auto t = terrain_data(rig.heights, 257, 257, 1.0f, Vec3(0.0f));
+    t.layer_count = 1;
+    t.cliff_layer = 7;
+    t.layer_tiling_m[0] = 8.0f; // 2 m texels: several pixels each, no pattern fade near the camera
+    t.layer_albedo_height = mipped({240, 120, 60, 128}, {160, 80, 40, 128});
+    t.layer_normal = tx.make(4, 2, [](u32, u32, u32) { return kFlatNormal; });
+    t.layer_orm = mipped({128, 230, 0, 255}, {128, 230, 0, 255}); // occlusion 0.5: AO fold 0.75
+    t.macro_albedo = tx.make(8, 1, [](u32, u32, u32) { return Rgba{60, 180, 90, 255}; });
+    const auto cam = camera_at(Vec3(128.0f, 6.0f, 128.0f), Vec3(128.0f, 0.0f, 98.0f), rig.width, rig.height);
+
+    struct Stats {
+        std::array<f32, 3> mean{};
+        f32 red_ratio = 0.0f; // brightest / darkest red: the checker contrast
+    };
+    const auto near_stats = [&](f32 strength) {
+        t.macro_tint_strength = strength;
+        rig.pbr.set_terrain(t);
+        const auto albedo = render_albedo(rig, cam);
+        Stats s;
+        f32 lo = 1e9f, hi = 0.0f, n = 0.0f;
+        for (u32 y = rig.height - 30u; y < rig.height - 1u; ++y) {
+            for (u32 x = rig.width / 2u - 60u; x < rig.width / 2u + 60u; ++x) {
+                const Rgba c = read_rgba8(albedo, rig.width, x, y);
+                for (usize k = 0; k < 3u; ++k) s.mean[k] += c[k];
+                lo = std::min(lo, static_cast<f32>(c[0]));
+                hi = std::max(hi, static_cast<f32>(c[0]));
+                n += 1.0f;
+            }
+        }
+        for (f32& m : s.mean) m /= n;
+        s.red_ratio = hi / std::max(lo, 1.0f);
+        INFO("strength " << strength << " mean " << s.mean[0] << "," << s.mean[1] << "," << s.mean[2] << " red "
+                         << lo << ".." << hi);
+        return s;
+    };
+    const auto mean_near = [](const Stats& s, std::array<f32, 3> want) {
+        INFO("mean " << s.mean[0] << "," << s.mean[1] << "," << s.mean[2]);
+        return std::abs(s.mean[0] - want[0]) <= 5.0f && std::abs(s.mean[1] - want[1]) <= 5.0f &&
+               std::abs(s.mean[2] - want[2]) <= 5.0f;
+    };
+    const Stats off = near_stats(0.0f);
+    CHECK(mean_near(off, {150.0f, 75.0f, 37.5f})); // checker average (200, 100, 50) x AO fold 0.75
+    CHECK(off.red_ratio > 1.35f);                  // 240 / 160 = 1.5
+    const Stats on = near_stats(1.0f);
+    CHECK(mean_near(on, {60.0f, 180.0f, 90.0f})); // the macro color, not darkened by the AO
+    CHECK(on.red_ratio > 1.35f);                  // the checker detail survives the tint
+    CHECK(rig.device->validation_error_count() == 0u);
+}

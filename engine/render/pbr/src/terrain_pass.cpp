@@ -14,12 +14,16 @@ namespace {
 
 constexpr u32 kVerts = terrain::kPatchVertsPerSide;
 // Must match cbuffer TerrainConstants in shaders/pbr/terrain_common.slang.
-static_assert(sizeof(pbr_detail::TerrainConstantsGpu) == 384);
+static_assert(sizeof(pbr_detail::TerrainConstantsGpu) == 528);
 static_assert(sizeof(pbr_detail::TerrainPatchGpu) == 32);
 
 [[nodiscard]] bool terrain_drawable(const std::optional<PbrTerrainData>& t) noexcept {
     return t.has_value() && t->heights.is_valid() && t->width >= 2 && t->depth >= 2 && t->sample_spacing_m > 0.0f &&
            t->clipmap_cell_m > 0.0f && t->clipmap_levels > 0;
+}
+
+[[nodiscard]] u32 terrain_hole_count(const PbrTerrainData& t) noexcept {
+    return std::min(t.hole_count, PbrTerrainData::kMaxHoles);
 }
 
 [[nodiscard]] Vec2 terrain_extent(const PbrTerrainData& t) noexcept {
@@ -59,6 +63,10 @@ static_assert(sizeof(pbr_detail::TerrainPatchGpu) == 32);
         .vt_params = {vt ? 1.0f : 0.0f, static_cast<f32>(t.vt_pages), static_cast<f32>(t.vt_mip_count), 0.0f},
     };
     std::copy(t.layer_tiling_m.begin(), t.layer_tiling_m.end(), c.layer_tiling.begin());
+    const u32 holes = terrain_hole_count(t);
+    c.tint_holes = {std::clamp(t.macro_tint_strength, 0.0f, 1.0f), std::max(t.macro_tint_blur_m, 0.0f),
+                    static_cast<f32>(holes), static_cast<f32>(pbr_detail::terrain_vt_tint_floor_mip(t))};
+    std::copy_n(t.holes.begin(), holes, c.holes.begin());
     return c;
 }
 
@@ -104,6 +112,10 @@ Result<void> PbrPipeline::Impl::init_terrain(rhi::IRhiDevice& device, asset::ISh
     if (auto r = compile(t.legacy_fs, "terrain_gbuffer.slang", "fs_main_legacy", rhi::ShaderStage::Fragment, "pbr_terrain_legacy_fs"); !r) return r;
     if (auto r = compile(t.shadow_vs, "terrain_shadow.slang", "vs_main", rhi::ShaderStage::Vertex, "pbr_terrain_shadow_vs"); !r) return r;
     if (auto r = compile(t.shadow_fs, "terrain_shadow.slang", "fs_main", rhi::ShaderStage::Fragment, "pbr_terrain_shadow_fs"); !r) return r;
+    if (auto r = compile(t.holes_fs, "terrain_gbuffer.slang", "fs_main_holes", rhi::ShaderStage::Fragment, "pbr_terrain_holes_fs"); !r) return r;
+    if (auto r = compile(t.holes_legacy_fs, "terrain_gbuffer.slang", "fs_main_legacy_holes", rhi::ShaderStage::Fragment, "pbr_terrain_holes_legacy_fs"); !r) return r;
+    if (auto r = compile(t.holes_shadow_vs, "terrain_shadow.slang", "vs_main_holes", rhi::ShaderStage::Vertex, "pbr_terrain_holes_shadow_vs"); !r) return r;
+    if (auto r = compile(t.holes_shadow_fs, "terrain_shadow.slang", "fs_main_holes", rhi::ShaderStage::Fragment, "pbr_terrain_holes_shadow_fs"); !r) return r;
 
     const std::vector<rhi::VertexAttribute> grid_attr = {
         {.semantic_name = "TEXCOORD", .format = rhi::Format::RG32_FLOAT, .offset_bytes = 0, .buffer_slot = 0}};
@@ -139,28 +151,33 @@ Result<void> PbrPipeline::Impl::init_terrain(rhi::IRhiDevice& device, asset::ISh
                                              rhi::Format::RGBA8_UNORM, rhi::Format::RG16_FLOAT};
     std::vector<rhi::Format> full = legacy;
     full.push_back(rhi::Format::RGBA16_FLOAT);
-    auto gp = make_gbuffer(t.fs, full, "pbr_terrain_gbuffer_pso");
-    if (!gp) return std::unexpected(gp.error());
-    t.gbuffer_pso = *gp;
-    auto lp = make_gbuffer(t.legacy_fs, legacy, "pbr_terrain_gbuffer_legacy_pso");
-    if (!lp) return std::unexpected(lp.error());
-    t.gbuffer_legacy_pso = *lp;
-    auto sp = device.create_graphics_pipeline({
-        .vertex_shader = t.shadow_vs,
-        .fragment_shader = t.shadow_fs,
-        .vertex_attributes = grid_attr,
-        .bindings = shadow_bindings,
-        .vertex_stride_bytes = sizeof(f32) * 2u,
-        .color_formats = {},
-        .depth_format = rhi::Format::D32_FLOAT,
-        .cull_back = false,
-        .debug_name = "pbr_terrain_shadow_pso",
-        .depth_compare = rhi::CompareOp::LessOrEqual, // CSM stays standard Z
-        .depth_bias = 100,
-        .slope_scaled_depth_bias = 1.5f,
-    });
-    if (!sp) return std::unexpected(sp.error());
-    t.shadow_pso = *sp;
+    const auto make_shadow = [&](rhi::ShaderHandle vs, rhi::ShaderHandle fs, const char* name) {
+        return device.create_graphics_pipeline({
+            .vertex_shader = vs,
+            .fragment_shader = fs,
+            .vertex_attributes = grid_attr,
+            .bindings = shadow_bindings,
+            .vertex_stride_bytes = sizeof(f32) * 2u,
+            .color_formats = {},
+            .depth_format = rhi::Format::D32_FLOAT,
+            .cull_back = false,
+            .debug_name = name,
+            .depth_compare = rhi::CompareOp::LessOrEqual, // CSM stays standard Z
+            .depth_bias = 100,
+            .slope_scaled_depth_bias = 1.5f,
+        });
+    };
+    const auto keep = [](rhi::PipelineHandle& dst, Result<rhi::PipelineHandle> pso) -> Result<void> {
+        if (!pso) return std::unexpected(pso.error());
+        dst = *pso;
+        return {};
+    };
+    if (auto r = keep(t.gbuffer_pso, make_gbuffer(t.fs, full, "pbr_terrain_gbuffer_pso")); !r) return r;
+    if (auto r = keep(t.gbuffer_legacy_pso, make_gbuffer(t.legacy_fs, legacy, "pbr_terrain_gbuffer_legacy_pso")); !r) return r;
+    if (auto r = keep(t.shadow_pso, make_shadow(t.shadow_vs, t.shadow_fs, "pbr_terrain_shadow_pso")); !r) return r;
+    if (auto r = keep(t.holes_gbuffer_pso, make_gbuffer(t.holes_fs, full, "pbr_terrain_holes_gbuffer_pso")); !r) return r;
+    if (auto r = keep(t.holes_gbuffer_legacy_pso, make_gbuffer(t.holes_legacy_fs, legacy, "pbr_terrain_holes_gbuffer_legacy_pso")); !r) return r;
+    if (auto r = keep(t.holes_shadow_pso, make_shadow(t.holes_shadow_vs, t.holes_shadow_fs, "pbr_terrain_holes_shadow_pso")); !r) return r;
 
     // Shared patch mesh: 34 x 34 grid vertices, cells split along (i, j) -> (i + 1, j + 1).
     std::vector<f32> grid;
@@ -212,11 +229,13 @@ Result<void> PbrPipeline::Impl::init_terrain(rhi::IRhiDevice& device, asset::ISh
 
 void PbrPipeline::Impl::destroy_terrain(rhi::IRhiDevice& device) {
     auto& t = terrain;
-    for (rhi::PipelineHandle* p : {&t.gbuffer_pso, &t.gbuffer_legacy_pso, &t.shadow_pso}) {
+    for (rhi::PipelineHandle* p : {&t.gbuffer_pso, &t.gbuffer_legacy_pso, &t.shadow_pso, &t.holes_gbuffer_pso,
+                                   &t.holes_gbuffer_legacy_pso, &t.holes_shadow_pso}) {
         if (p->is_valid()) device.destroy_pipeline(*p);
         *p = {};
     }
-    for (rhi::ShaderHandle* s : {&t.vs, &t.fs, &t.legacy_fs, &t.shadow_vs, &t.shadow_fs}) {
+    for (rhi::ShaderHandle* s : {&t.vs, &t.fs, &t.legacy_fs, &t.shadow_vs, &t.shadow_fs, &t.holes_fs,
+                                 &t.holes_legacy_fs, &t.holes_shadow_vs, &t.holes_shadow_fs}) {
         if (s->is_valid()) device.destroy_shader(*s);
         *s = {};
     }
@@ -272,7 +291,9 @@ Result<void> PbrPipeline::Impl::render_terrain_gbuffer(rhi::IRhiDevice& device, 
         .debug_name = "terrain_gbuffer",
     });
     const auto layer_or = [&](rhi::TextureHandle h) { return h.is_valid() ? h : terrain.fallback_layers; };
-    cmd_list.set_pipeline(has_emissive ? terrain.gbuffer_pso : terrain.gbuffer_legacy_pso);
+    const bool holes = terrain_hole_count(t) > 0u;
+    cmd_list.set_pipeline(has_emissive ? (holes ? terrain.holes_gbuffer_pso : terrain.gbuffer_pso)
+                                       : (holes ? terrain.holes_gbuffer_legacy_pso : terrain.gbuffer_legacy_pso));
     cmd_list.set_uniform_buffer(0, 0, cb->buffer, cb->offset_bytes, cb->size_bytes);
     cmd_list.set_texture(0, 1, t.heights);
     cmd_list.set_storage_buffer(0, 2, inst->buffer, inst->offset_bytes, inst->size_bytes);
@@ -319,7 +340,7 @@ Result<void> PbrPipeline::Impl::render_terrain_shadow(rhi::IRhiDevice& device, r
         .debug_name = "terrain_shadow_" + std::to_string(cascade),
         .depth_array_slice = cascade,
     });
-    cmd_list.set_pipeline(terrain.shadow_pso);
+    cmd_list.set_pipeline(terrain_hole_count(t) > 0u ? terrain.holes_shadow_pso : terrain.shadow_pso);
     cmd_list.set_uniform_buffer(0, 0, cb->buffer, cb->offset_bytes, cb->size_bytes);
     cmd_list.set_texture(0, 1, t.heights);
     cmd_list.set_storage_buffer(0, 2, inst->buffer, inst->offset_bytes, inst->size_bytes);

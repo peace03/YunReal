@@ -305,6 +305,21 @@ void EngineRuntime::Impl::update_terrain_render() {
     d.blend_depth = terrain->blend_depth;
     d.detail_fade_start_m = terrain->detail_fade_start_m;
     d.detail_fade_end_m = terrain->detail_fade_end_m;
+    d.macro_tint_strength = std::isfinite(terrain->macro_tint_strength) ? terrain->macro_tint_strength : 0.0f;
+    d.macro_tint_blur_m = std::isfinite(terrain->macro_tint_blur_m) ? terrain->macro_tint_blur_m : 0.0f;
+    d.hole_count = 0;
+    static_assert(render::PbrTerrainData::kMaxHoles == ecs::kMaxTerrainHoles);
+    for (const ecs::TerrainHole& h : terrain->holes) {
+        if (!ecs::terrain_hole_valid(h) || d.hole_count == render::PbrTerrainData::kMaxHoles) {
+            if (!terrain_gpu.warned_holes) {
+                log_warn("Terrain hole skipped: needs finite min < max, at most " +
+                         std::to_string(render::PbrTerrainData::kMaxHoles) + " holes.");
+                terrain_gpu.warned_holes = true;
+            }
+            continue;
+        }
+        d.holes[d.hole_count++] = {h.min[0], h.min[1], h.max[0], h.max[1]};
+    }
     d.clipmap_cell_m = terrain->clipmap_cell_m;
     d.clipmap_levels = std::clamp(terrain->clipmap_levels, 1u, render::terrain::kMaxLevels);
     d.cast_shadows = terrain->cast_shadows;

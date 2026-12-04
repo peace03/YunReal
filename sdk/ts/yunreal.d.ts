@@ -145,6 +145,55 @@ export interface Decal {
     visible?: boolean;
 }
 
+/** ECR-G01 terrain material layer: textures tile in world XZ every tiling_m meters. */
+export interface TerrainLayer {
+    albedo?: string;
+    normal?: string;
+    orm?: string;
+    height?: string;
+    tiling_m?: number;
+}
+
+/** Terrain-local XZ rectangle the terrain does not render (G-Buffer, shadows, SVT feedback).
+ *  cut_collider also removes the whole heightfield cells inside it from the collider. */
+export interface TerrainHole {
+    min: [number, number];
+    max: [number, number];
+    cut_collider?: boolean;
+}
+
+/** ECR-G01/G02 heightfield terrain rooted at the entity position (no rotation / scale). */
+export interface Terrain {
+    heightmap: string;
+    heightmap_width: number;
+    heightmap_height: number;
+    sample_spacing_m?: number;
+    height_scale?: number;
+    height_offset?: number;
+    splatmaps?: string[];
+    layers?: TerrainLayer[];
+    cliff_layer?: number;
+    cliff_slope_threshold?: number;
+    blend_depth?: number;
+    macro_albedo?: string;
+    virtual_texture_pack?: string;
+    detail_fade_start_m?: number;
+    detail_fade_end_m?: number;
+    /** Near-field macro tint 0..1 (default 0 = off): layers keep their detail, averaged to the macro color. */
+    macro_tint_strength?: number;
+    /** Texel floor (m) of the tint's macro color; 0 = the macro resolution. */
+    macro_tint_blur_m?: number;
+    /** At most 8. */
+    holes?: TerrainHole[];
+    clipmap_cell_m?: number;
+    clipmap_levels?: number;
+    visible?: boolean;
+    cast_shadows?: boolean;
+    generate_collider?: boolean;
+    friction?: number;
+    layer?: number;
+}
+
 export interface ScriptContext<TProps = Record<string, unknown>> {
     readonly entityId: number;
     readonly props: TProps;

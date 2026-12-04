@@ -33,7 +33,8 @@ TEST_CASE("Terrain component round-trips through the scene codec", "[ecs][scene]
                               "height":"grass_h.png","tiling_m":2.0},
                              {"albedo":"rock.png","tiling_m":4.0}],
                    "cliff_layer":1,"cliff_slope_threshold":0.8,"macro_albedo":"terrain/macro.png",
-                   "clipmap_levels":8,"cast_shadows":false,"layer":4}}}]})";
+                   "clipmap_levels":8,"cast_shadows":false,"layer":4,"macro_tint_strength":0.6,
+                   "holes":[{"min":[10.0,20.0],"max":[30.5,40.0],"cut_collider":true},{"min":[1,2],"max":[3,4]}]}}}]})";
     REQUIRE(yr::ecs::load_scene_json(world, json).has_value());
     auto e = world.raw().lookup("island");
     REQUIRE(e.is_valid());
@@ -50,6 +51,12 @@ TEST_CASE("Terrain component round-trips through the scene codec", "[ecs][scene]
     CHECK(t.clipmap_cell_m == 0.5f); // default kept
     CHECK_FALSE(t.cast_shadows);
     CHECK(t.generate_collider);
+    CHECK(t.macro_tint_strength == 0.6f);
+    CHECK(t.macro_tint_blur_m == 0.0f); // default kept
+    REQUIRE(t.holes.size() == 2u);
+    CHECK(t.holes[0].max[0] == 30.5f);
+    CHECK(t.holes[0].cut_collider);
+    CHECK_FALSE(t.holes[1].cut_collider);
 
     auto saved = yr::ecs::save_scene_json(world, yr::ecs::SceneSettings{});
     REQUIRE(saved.has_value());
@@ -61,6 +68,10 @@ TEST_CASE("Terrain component round-trips through the scene codec", "[ecs][scene]
     CHECK(t2.layers[0].height == "grass_h.png");
     CHECK(t2.macro_albedo == "terrain/macro.png");
     CHECK(t2.layer == 4u);
+    CHECK(t2.macro_tint_strength == 0.6f);
+    REQUIRE(t2.holes.size() == 2u);
+    CHECK(t2.holes[0].min[1] == 20.0f);
+    CHECK(t2.holes[0].cut_collider);
 
     auto inspected = yr::ecs::inspect_world_json(world, "terrain");
     REQUIRE(inspected.has_value());
@@ -71,6 +82,7 @@ TEST_CASE("Terrain component round-trips through the scene codec", "[ecs][scene]
 TEST_CASE("yun.scene.schema.json lists every Terrain field the codec writes", "[ecs][scene][terrain][schema]") {
     yr::ecs::Terrain terrain;
     terrain.layers.push_back({});
+    terrain.holes.push_back({});
     std::string written;
     REQUIRE_FALSE(glz::write_json(terrain, written));
     glz::generic parsed;
@@ -83,7 +95,7 @@ TEST_CASE("yun.scene.schema.json lists every Terrain field the codec writes", "[
         INFO(key);
         CHECK(section.find('"' + key + '"') != std::string::npos);
     }
-    for (const char* layer_key : {"albedo", "normal", "orm", "height", "tiling_m"}) {
+    for (const char* layer_key : {"albedo", "normal", "orm", "height", "tiling_m", "min", "max", "cut_collider"}) {
         CHECK(section.find('"' + std::string(layer_key) + '"') != std::string::npos);
     }
 }

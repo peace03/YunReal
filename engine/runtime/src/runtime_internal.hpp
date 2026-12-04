@@ -88,6 +88,7 @@ struct TerrainGpuState {
     std::vector<rhi::TextureHandle> owned;
     std::unique_ptr<vt::VtStreamer> vt; ///< SVT macro albedo (Terrain.virtual_texture_pack)
     bool warned_transform = false;
+    bool warned_holes = false;
 };
 
 /// GPU foliage of the rendered Terrain's FoliageField (runtime_foliage.cpp), rebuilt when the

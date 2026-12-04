@@ -116,6 +116,35 @@ LayerTexel sample_layer(uint layer, float2 uv, float2 duv_dx, float2 duv_dy) {
     return t;
 }
 
+// Tile average of a layer's shaded albedo: albedo and occlusion from their last (~1 x 1) mips with
+// the same AO fold as the layer texels, i.e. the color the pattern floor fades a layer to.
+// Independent of any per-sample UV transform (anti-tiling rotation / offset, two-scale mix).
+float3 layer_tile_average(uint layer) {
+    float3 coord = float3(0.5f, 0.5f, float(layer));
+    float3 albedo = g_layer_albedo_height.SampleLevel(g_layer_sampler, coord, 32.0f).rgb;
+    return albedo * lerp(1.0f, g_layer_orm.SampleLevel(g_layer_sampler, coord, 32.0f).r, 0.5f);
+}
+
+// Low-frequency macro color for the near-field tint: the macro at a texel floor of tint_holes.y
+// meters (never finer than the pixel footprint); 0 = the regular macro sample. SVT: the floor mip
+// is tint_holes.w, which terrain_vt_feedback.slang requests as well.
+float3 macro_tint_color(float3 macro, float2 splat_uv, float2 duv_dx, float2 duv_dy, uint vt_pixel_mip) {
+    if (tint_holes.y <= 0.0f) {
+        return macro;
+    }
+    if (vt_params.x > 0.5f) {
+        return sample_virtual_albedo(splat_uv, max(vt_pixel_mip, uint(tint_holes.w)));
+    }
+    uint w, h, levels;
+    g_macro_albedo.GetDimensions(0u, w, h, levels);
+    float2 texels = float2(float(w), float(h));
+    float2 dx = duv_dx * texels;
+    float2 dy = duv_dy * texels;
+    float pixel_lod = 0.5f * log2(max(max(dot(dx, dx), dot(dy, dy)), 1e-12f));
+    float floor_lod = log2(max(tint_holes.y * texels.x / max(extent_samples.x, 1e-3f), 1.0f));
+    return g_macro_albedo.SampleLevel(g_clamp_sampler, splat_uv, max(pixel_lod, floor_lod)).rgb;
+}
+
 TerrainSurface terrain_surface(float3 world_pos, float2 local_xz, float3 N) {
     // Implicit-derivative work stays in uniform control flow; the branches below use SampleGrad.
     float3 wdx = ddx(world_pos);
@@ -123,9 +152,13 @@ TerrainSurface terrain_surface(float3 world_pos, float2 local_xz, float3 N) {
     float2 splat_uv = local_xz / max(extent_samples.xy, float2(1e-3f, 1e-3f));
     float4 s0 = g_splat0.Sample(g_clamp_sampler, splat_uv);
     float4 s1 = g_splat1.Sample(g_clamp_sampler, splat_uv);
+    float2 splat_dx = ddx(splat_uv);
+    float2 splat_dy = ddy(splat_uv);
     float3 macro;
+    uint macro_mip = 0u;
     if (vt_params.x > 0.5f) {
-        macro = sample_virtual_albedo(splat_uv, vt_mip(ddx(splat_uv), ddy(splat_uv)));
+        macro_mip = vt_mip(splat_dx, splat_dy);
+        macro = sample_virtual_albedo(splat_uv, macro_mip);
     } else {
         macro = g_macro_albedo.Sample(g_clamp_sampler, splat_uv).rgb;
     }
@@ -206,7 +239,12 @@ TerrainSurface terrain_surface(float3 world_pos, float2 local_xz, float3 N) {
             hmax = max(hmax, hw[k]);
         }
     }
+    // Near-field macro tint (tint_holes.x, macro only): `average` follows the same blend weights
+    // with each layer's AO-folded tile average, so (AO-folded) albedo * macro / average keeps the
+    // layer detail and averages to the macro color, the color the pattern / distance fades end in.
+    bool tint = has_macro && tint_holes.x > 0.0f;
     float3 albedo = float3(0.0f, 0.0f, 0.0f);
+    float3 average = float3(0.0f, 0.0f, 0.0f);
     float3 tn = float3(0.0f, 0.0f, 0.0f);
     float3 orm = float3(0.0f, 0.0f, 0.0f);
     float bsum = 0.0f;
@@ -217,15 +255,20 @@ TerrainSurface terrain_surface(float3 world_pos, float2 local_xz, float3 N) {
         tn += texel[k].tangent_normal * b;
         orm += texel[k].orm * b;
         bsum += b;
+        if (tint && b > 0.0f) {
+            average += layer_tile_average(top_id[k]) * b;
+        }
     }
     if (bsum > 1e-5f) {
         albedo /= bsum;
         tn /= bsum;
         orm /= bsum;
+        average /= bsum;
     } else {
         albedo = s.albedo;
         tn = float3(0.0f, 0.0f, 1.0f);
         orm = float3(1.0f, s.roughness, 0.0f);
+        average = s.albedo;
     }
     // Planar (top-down) layers: whiteout onto the heightmap normal (Y projection).
     float3 n = normalize(float3(tn.x + N.x, abs(tn.z) * N.y, tn.y + N.z));
@@ -246,11 +289,20 @@ TerrainSurface terrain_surface(float3 world_pos, float2 local_xz, float3 N) {
         float3 cliff_orm = lx.orm * tw.x + ly.orm * tw.y + lz.orm * tw.z;
         albedo = lerp(albedo, cliff_albedo, cliff_w);
         orm = lerp(orm, cliff_orm, cliff_w);
+        if (tint) {
+            average = lerp(average, layer_tile_average(cliff), cliff_w);
+        }
         n = normalize(lerp(n, cliff_n, cliff_w));
     }
 
     // AO has no G-Buffer channel: fold a gentle share of it into the albedo.
     albedo *= lerp(1.0f, orm.r, 0.5f);
+    if (tint) {
+        float3 ratio = min(macro_tint_color(s.albedo, splat_uv, splat_dx, splat_dy, macro_mip) /
+                               max(average, float3(1.0f / 64.0f, 1.0f / 64.0f, 1.0f / 64.0f)),
+                           float3(4.0f, 4.0f, 4.0f));
+        albedo *= lerp(float3(1.0f, 1.0f, 1.0f), ratio, saturate(tint_holes.x));
+    }
 
     s.albedo = has_macro ? lerp(albedo, s.albedo, fade) : albedo;
     s.normal = all(isfinite(n)) ? normalize(lerp(n, N, fade)) : N;

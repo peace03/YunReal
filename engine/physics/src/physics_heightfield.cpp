@@ -12,6 +12,8 @@
 #pragma warning(pop)
 #endif
 
+#include "yunreal/core/log.hpp"
+
 #include <cstring>
 
 namespace yr::physics {
@@ -21,6 +23,19 @@ namespace {
 constexpr u32 kBlockSize = 4;
 constexpr u32 kBitsPerSample = 8;
 constexpr u32 kMaxSampleCount = 8192;
+
+/// cut_collider holes among the ones the renderer draws (valid, first ecs::kMaxTerrainHoles of them):
+/// a hole the renderer ignores must not open an invisible gap in the ground.
+[[nodiscard]] std::vector<ecs::TerrainHole> collider_cuts(const ecs::Terrain& t) {
+    std::vector<ecs::TerrainHole> out;
+    u32 valid = 0;
+    for (const ecs::TerrainHole& h : t.holes) {
+        if (!ecs::terrain_hole_valid(h) || valid == ecs::kMaxTerrainHoles) continue; // the runtime warns
+        ++valid;
+        if (h.cut_collider) out.push_back(h);
+    }
+    return out;
+}
 
 /// Inputs the built shape depends on, as raw bytes (NaN compares equal to itself).
 [[nodiscard]] std::string terrain_signature(const ecs::Terrain& t, const ecs::Transform& tr) {
@@ -34,6 +49,9 @@ constexpr u32 kMaxSampleCount = 8192;
                   tr.scale[0], tr.scale[1], tr.scale[2]}) {
         put(v);
     }
+    for (const ecs::TerrainHole& h : collider_cuts(t)) {
+        for (f32 v : {h.min[0], h.min[1], h.max[0], h.max[1]}) put(v);
+    }
     return sig;
 }
 
@@ -46,7 +64,32 @@ constexpr u32 kMaxSampleCount = 8192;
     return true;
 }
 
-[[nodiscard]] Result<JPH::ShapeRefC> build_heightfield(const HeightfieldSource& src) {
+/// Marks the samples of the collider_cuts() holes cNoCollisionValue. Jolt drops every triangle
+/// touching a marked sample, so only samples one cell inside the rectangle are marked: the gap covers
+/// the whole cells inside it (two corner half-cells stay, on the diagonal's other side). A hole less
+/// than two cells wide (or off the samples) cuts nothing and is warned about (once per rebuild).
+void cut_holes(std::vector<float>& samples, u32 count, const HeightfieldSource& src,
+               const std::vector<ecs::TerrainHole>& cuts) {
+    for (const ecs::TerrainHole& h : cuts) {
+        const f32 x0 = std::ceil(h.min[0] / src.spacing) + 1.0f;
+        const f32 z0 = std::ceil(h.min[1] / src.spacing) + 1.0f;
+        const f32 x1 = std::min(std::floor(h.max[0] / src.spacing) - 1.0f, static_cast<f32>(src.width - 1u));
+        const f32 z1 = std::min(std::floor(h.max[1] / src.spacing) - 1.0f, static_cast<f32>(src.depth - 1u));
+        if (!(x0 <= x1) || !(z0 <= z1) || x1 < 0.0f || z1 < 0.0f) {
+            log_warn("Terrain hole cut_collider cuts nothing: it needs two whole heightfield cells per axis on "
+                     "the terrain (cell " + std::to_string(src.spacing) + " m).");
+            continue;
+        }
+        for (u32 z = static_cast<u32>(std::max(z0, 0.0f)); z <= static_cast<u32>(z1); ++z) {
+            for (u32 x = static_cast<u32>(std::max(x0, 0.0f)); x <= static_cast<u32>(x1); ++x) {
+                samples[static_cast<usize>(z) * count + x] = JPH::HeightFieldShapeConstants::cNoCollisionValue;
+            }
+        }
+    }
+}
+
+[[nodiscard]] Result<JPH::ShapeRefC> build_heightfield(const HeightfieldSource& src,
+                                                       const std::vector<ecs::TerrainHole>& holes) {
     const u64 expected = u64{src.width} * src.depth;
     if (src.width < 2 || src.depth < 2 || src.heights.size() != expected || !std::isfinite(src.spacing) ||
         !(src.spacing > 0.0f)) {
@@ -70,6 +113,7 @@ constexpr u32 kMaxSampleCount = 8192;
             samples[static_cast<usize>(z) * count + x] = h;
         }
     }
+    cut_holes(samples, count, src, holes);
     JPH::HeightFieldShapeSettings settings(samples.data(), JPH::Vec3::sZero(),
                                            JPH::Vec3(src.spacing, 1.0f, src.spacing), count);
     settings.mBlockSize = kBlockSize;
@@ -138,7 +182,7 @@ std::optional<Error> PhysicsWorld::Impl::sync_terrains(ecs::World& world, u32& c
                           .detail = terrain.heightmap});
             return;
         }
-        auto shape = build_heightfield(*source);
+        auto shape = build_heightfield(*source, collider_cuts(terrain));
         if (!shape) {
             fail(e, shape.error());
             return;
