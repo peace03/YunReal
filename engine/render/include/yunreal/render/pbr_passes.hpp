@@ -281,6 +281,7 @@ inline constexpr u32 kNoPage = 0xFFFFFFFFu;
 /// cascade (passes "terrain_shadow_<c>"). Built by the runtime from an ecs::Terrain.
 struct PbrTerrainData {
     static constexpr u32 kMaxLayers = 8;
+    static constexpr u32 kMaxHoles = 8;
     rhi::TextureHandle heights{};            ///< R32_FLOAT, width x depth samples, meters (local Y)
     std::array<rhi::TextureHandle, 2> splatmaps{}; ///< RGBA8 weights of layers 0-3 / 4-7 (UV = local XZ / extent)
     /// Layer arrays need array_size >= 2 (a single slice gets a plain 2D view).
@@ -308,6 +309,13 @@ struct PbrTerrainData {
     f32 blend_depth = 0.2f;
     f32 detail_fade_start_m = 40.0f;
     f32 detail_fade_end_m = 120.0f;
+    /// Near-field macro tint 0-1 (0 = off): layer albedo * low-frequency macro / layer tile average.
+    f32 macro_tint_strength = 0.0f;
+    f32 macro_tint_blur_m = 0.0f; ///< tint macro texel floor (m); 0 = the regular macro sample
+    /// Terrain-local XZ rectangles (min x, min z, max x, max z) that no terrain pass draws
+    /// (G-Buffer, CSM casters, SVT feedback); the first hole_count are used.
+    std::array<std::array<f32, 4>, kMaxHoles> holes{};
+    u32 hole_count = 0;
     f32 clipmap_cell_m = 0.5f;
     u32 clipmap_levels = 7;
     bool cast_shadows = true;

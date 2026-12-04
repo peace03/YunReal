@@ -20,6 +20,8 @@ cbuffer TerrainConstants {
     float4 layer1;
     float4 layer2;
     float4 layer3;
+    float4 tint_holes;        // x: near-field macro tint (0 = off), y: tint macro texel floor (m), z: hole count
+    float4 holes[8];          // terrain-local XZ rectangles not drawn: xy min, zw max
 };
 
 // Heights in meters (R32_FLOAT); read with Load() only (R32F linear filtering is optional).
@@ -90,6 +92,18 @@ float2 terrain_vertex_local(float2 grid, uint instance) {
     float2 odd = g - 2.0f * floor(g * 0.5f);
     p = (g - odd * alpha) * cell;
     return clamp(p, float2(0.0f, 0.0f), extent_samples.xy);
+}
+
+// True inside a hole rectangle (hole pipelines discard these fragments; no holes = never called).
+bool terrain_in_hole(float2 local_xz) {
+    uint count = min(uint(tint_holes.z), 8u);
+    for (uint i = 0u; i < count; ++i) {
+        float4 r = holes[i];
+        if (all(local_xz >= r.xy) && all(local_xz < r.zw)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 float3 terrain_world_pos(float2 local_xz) {

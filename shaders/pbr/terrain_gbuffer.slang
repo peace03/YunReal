@@ -73,13 +73,36 @@ TerrainFragmentOutput fs_main(TerrainVertexOutput input) {
     return shade_terrain(input);
 }
 
-[shader("fragment")]
-TerrainLegacyFragmentOutput fs_main_legacy(TerrainVertexOutput input) {
-    TerrainFragmentOutput full = shade_terrain(input);
+TerrainLegacyFragmentOutput to_legacy(TerrainFragmentOutput full) {
     TerrainLegacyFragmentOutput output;
     output.albedo = full.albedo;
     output.normal = full.normal;
     output.roughness_metallic = full.roughness_metallic;
     output.velocity = full.velocity;
     return output;
+}
+
+[shader("fragment")]
+TerrainLegacyFragmentOutput fs_main_legacy(TerrainVertexOutput input) {
+    return to_legacy(shade_terrain(input));
+}
+
+// Hole variants (bound only while the terrain has holes, so the hole-free pipelines keep early-Z).
+// The discard comes after shading: the quad's derivatives stay valid at the hole edge.
+[shader("fragment")]
+TerrainFragmentOutput fs_main_holes(TerrainVertexOutput input) {
+    TerrainFragmentOutput output = shade_terrain(input);
+    if (terrain_in_hole(input.local_xz)) {
+        discard;
+    }
+    return output;
+}
+
+[shader("fragment")]
+TerrainLegacyFragmentOutput fs_main_legacy_holes(TerrainVertexOutput input) {
+    TerrainFragmentOutput output = shade_terrain(input);
+    if (terrain_in_hole(input.local_xz)) {
+        discard;
+    }
+    return to_legacy(output);
 }

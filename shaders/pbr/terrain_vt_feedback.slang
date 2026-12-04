@@ -7,9 +7,10 @@
 cbuffer VtFeedbackConstants {
     float4x4 inv_view_proj;
     float4 origin_inv_extent; // xy: terrain origin world XZ, zw: 1 / local extent (m)
-    float4 vt_params;         // x: pages per side at mip 0, y: mip count, z: reversed-Z
+    float4 vt_params;         // x: pages per side at mip 0, y: mip count, z: reversed-Z, w: hole count
     uint4 dims;               // xy: depth size, zw: feedback grid size
     uint4 sample_offset;      // xy: sampled pixel inside each 8 x 8 block
+    float4 holes[8];          // terrain-local XZ rectangles (TerrainConstants.holes): no pages there
 };
 
 [[vk::binding(1, 0)]]
@@ -19,6 +20,18 @@ Texture2D<float> g_depth;
 RWStructuredBuffer<uint> g_feedback;
 
 static const uint kNoPage = 0xFFFFFFFFu;
+
+// Same test as terrain_in_hole() (terrain_common.slang): the terrain is not drawn there.
+bool in_hole(float2 uv) {
+    float2 local_xz = uv / origin_inv_extent.zw;
+    uint count = min(uint(vt_params.w), 8u);
+    for (uint i = 0u; i < count; ++i) {
+        if (all(local_xz >= holes[i].xy) && all(local_xz < holes[i].zw)) {
+            return true;
+        }
+    }
+    return false;
+}
 
 // Terrain UV of pixel p; false for far-plane (sky) pixels.
 bool terrain_uv(int2 p, out float2 uv) {
@@ -41,7 +54,7 @@ void cs_main(uint3 id : SV_DispatchThreadID) {
     uint out_index = id.y * dims.z + id.x;
     int2 p = int2(id.xy * 8u + sample_offset.xy);
     float2 uv;
-    if (any(p >= int2(dims.xy)) || !terrain_uv(p, uv) || any(uv < 0.0f) || any(uv > 1.0f)) {
+    if (any(p >= int2(dims.xy)) || !terrain_uv(p, uv) || any(uv < 0.0f) || any(uv > 1.0f) || in_hole(uv)) {
         g_feedback[out_index] = kNoPage;
         return;
     }

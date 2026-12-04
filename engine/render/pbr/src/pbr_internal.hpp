@@ -187,18 +187,21 @@ struct alignas(16) TerrainConstantsGpu {
     std::array<f32, 4> wet0{}; // ECR-G06 shore wetness (water_wet_constants); zero = no water
     std::array<f32, 4> wet1{};
     std::array<std::array<f32, 4>, 4> layering{}; // ECR-G09 layer0..3 (G-Buffer only)
+    std::array<f32, 4> tint_holes{}; // x: macro tint, y: tint texel floor (m), z: hole count
+    std::array<std::array<f32, 4>, PbrTerrainData::kMaxHoles> holes{}; // local XZ min / max
 };
-static_assert(sizeof(TerrainConstantsGpu) == 384);
+static_assert(sizeof(TerrainConstantsGpu) == 528);
 
 /// cbuffer VtFeedbackConstants (shaders/pbr/terrain_vt_feedback.slang).
 struct alignas(16) VtFeedbackConstantsGpu {
     std::array<f32, 16> inv_view_proj{};
     std::array<f32, 4> origin_inv_extent{0.0f, 0.0f, 1.0f, 1.0f};
-    std::array<f32, 4> vt_params{0.0f, 0.0f, 0.0f, 0.0f}; // x: pages at mip 0, y: mips, z: reversed-Z
+    std::array<f32, 4> vt_params{0.0f, 0.0f, 0.0f, 0.0f}; // x: pages at mip 0, y: mips, z: reversed-Z, w: holes
     std::array<u32, 4> dims{};                            // depth size, feedback grid size
     std::array<u32, 4> sample_offset{};                   // pixel inside each 8 x 8 block
+    std::array<std::array<f32, 4>, PbrTerrainData::kMaxHoles> holes{}; // TerrainConstantsGpu::holes
 };
-static_assert(sizeof(VtFeedbackConstantsGpu) == 128);
+static_assert(sizeof(VtFeedbackConstantsGpu) == 256);
 
 /// StructuredBuffer<TerrainPatch> element.
 struct alignas(16) TerrainPatchGpu {
@@ -223,6 +226,14 @@ struct TerrainPassState {
     rhi::PipelineHandle gbuffer_pso{};
     rhi::PipelineHandle gbuffer_legacy_pso{};
     rhi::PipelineHandle shadow_pso{};
+    // Hole variants (discard inside PbrTerrainData::holes), bound only while hole_count > 0.
+    rhi::ShaderHandle holes_fs{};
+    rhi::ShaderHandle holes_legacy_fs{};
+    rhi::ShaderHandle holes_shadow_vs{};
+    rhi::ShaderHandle holes_shadow_fs{};
+    rhi::PipelineHandle holes_gbuffer_pso{};
+    rhi::PipelineHandle holes_gbuffer_legacy_pso{};
+    rhi::PipelineHandle holes_shadow_pso{};
     rhi::BufferHandle patch_vb{}; ///< float2 grid coordinates of the 34 x 34 patch vertices
     rhi::BufferHandle patch_ib{};
     u32 patch_index_count = 0;

@@ -167,6 +167,21 @@
             "virtual_texture_pack": { "type": "string", "default": "" },
             "detail_fade_start_m": { "type": "number", "minimum": 0.0, "default": 40.0 },
             "detail_fade_end_m": { "type": "number", "minimum": 0.0, "default": 120.0 },
+            "macro_tint_strength": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.0 },
+            "macro_tint_blur_m": { "type": "number", "minimum": 0.0, "default": 0.0 },
+            "holes": {
+              "type": "array",
+              "maxItems": 8,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "min": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+                  "max": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+                  "cut_collider": { "type": "boolean", "default": false }
+                }
+              }
+            },
             "clipmap_cell_m": { "type": "number", "exclusiveMinimum": 0.0, "default": 0.5 },
             "clipmap_levels": { "type": "integer", "minimum": 1, "maximum": 10, "default": 7 },
             "visible": { "type": "boolean", "default": true },
