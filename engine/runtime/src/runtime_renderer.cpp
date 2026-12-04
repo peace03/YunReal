@@ -487,13 +487,6 @@ Result<void> EngineRuntime::Impl::initialize_gpu() {
         }
         rt_gi_initialized = true;
     }
-    if (config.enable_particles) {
-        if (auto r = gpu_particles.initialize(*device, {.max_particles = 4096, .max_emitters = 32});
-            !r) {
-            return r;
-        }
-        particles_initialized = true;
-    }
 #endif
 
     return {};
@@ -531,12 +524,11 @@ void EngineRuntime::Impl::shutdown_gpu() {
     render_graph.clear();
 
 #ifdef YR_RUNTIME_HAS_PHASE3
-    particles_graph.release_gpu_resources(*device);
-    particles_graph.clear();
     if (particles_initialized) {
         gpu_particles.destroy(*device);
         particles_initialized = false;
     }
+    particles_failed = false;
     if (rt_gi_initialized) {
         rt_gi_pipeline.destroy(*device);
         rt_gi_initialized = false;

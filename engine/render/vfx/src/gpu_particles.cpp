@@ -1,6 +1,7 @@
 #include "yunreal/render/gpu_particles.hpp"
 
 #include "yunreal/asset/shader_compiler.hpp"
+#include "yunreal/core/log.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -9,6 +10,7 @@
 #include <memory>
 #include <string>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 namespace yr::render {
@@ -106,10 +108,24 @@ struct Batch {
     return std::string(reinterpret_cast<const char*>(u.data()), u.size());
 }
 
-[[nodiscard]] Result<void> register_pass(RenderGraph& graph, const RdgPassDesc& desc, RdgPassCallback cb) {
+[[nodiscard]] Result<void> register_pass(RenderGraph& graph, const RdgPassDesc& desc, RdgPassCallback cb,
+                                        const std::string& insert_before, bool& warned_anchor) {
     auto set = graph.set_pass_callback(desc.name, cb);
     if (set || set.error().code != ErrorCode::NotFound) {
         return set;
+    }
+    if (insert_before.empty()) {
+        return graph.add_pass(desc, std::move(cb));
+    }
+    auto added = graph.add_pass_before(insert_before, desc, cb);
+    if (added || added.error().code != ErrorCode::NotFound) {
+        return added;
+    }
+    // Appended instead: an hdr_lit writer after tone mapping would not reach the screen.
+    if (!warned_anchor) {
+        warned_anchor = true;
+        log_warn("GPU particles: insert_before pass '" + insert_before +
+                 "' is not in the graph; particle passes are appended at the end.");
     }
     return graph.add_pass(desc, std::move(cb));
 }
@@ -129,8 +145,10 @@ struct GpuParticles::Impl {
 
     u32 cursor = 0;
     u32 frame_index = 0;
-    std::vector<f32> accumulators;
+    /// Fractional spawn carried per emitter, keyed by GpuParticleEmitter::id (rebuilt each frame).
+    std::vector<std::pair<u64, f32>> accumulators;
     std::vector<Batch> batches;
+    bool warned_anchor = false;
 
     struct FrameState {
         PbrCameraData camera;
@@ -243,16 +261,24 @@ struct GpuParticles::Impl {
                                                      .debug_name = "particle_reset_pso"});
         if (!reset) return std::unexpected(reset.error());
         reset_pipe = *reset;
-        auto render = device.create_graphics_pipeline({.vertex_shader = render_vs,
-                                                       .fragment_shader = render_fs,
-                                                       .bindings = {cbv(0), srv(1), srv(2)},
-                                                       .color_formats = {rhi::Format::RGBA16_FLOAT},
-                                                       .depth_format = rhi::Format::Unknown,
-                                                       .depth_test = false,
-                                                       .depth_write = false,
-                                                       .cull_back = false,
-                                                       .debug_name = "particle_render_pso",
-                                                       .blend_enable = true});
+        const bool depth = !desc.depth_resource.empty();
+        rhi::GraphicsPipelineDesc pso{.vertex_shader = render_vs,
+                                      .fragment_shader = render_fs,
+                                      .bindings = {cbv(0), srv(1), srv(2)},
+                                      .color_formats = {rhi::Format::RGBA16_FLOAT},
+                                      .depth_format = depth ? rhi::Format::D32_FLOAT : rhi::Format::Unknown,
+                                      .depth_test = depth,
+                                      .depth_write = false,
+                                      .cull_back = false,
+                                      .debug_name = "particle_render_pso",
+                                      .blend_enable = true,
+                                      .depth_compare = desc.reversed_z ? rhi::CompareOp::GreaterOrEqual
+                                                                       : rhi::CompareOp::LessOrEqual};
+        if (!desc.clear_output) {
+            // Compositing onto a shared image: keep its alpha for later passes.
+            pso.color_write_masks = {rhi::kColorWriteR | rhi::kColorWriteG | rhi::kColorWriteB};
+        }
+        auto render = device.create_graphics_pipeline(pso);
         if (!render) return std::unexpected(render.error());
         render_pipe = *render;
         return {};
@@ -269,7 +295,8 @@ struct GpuParticles::Impl {
         for (auto& b : batches) b.remaining -= dt;
         std::erase_if(batches, [](const Batch& b) { return b.remaining <= 0.0f; });
 
-        accumulators.resize(emitters.size(), 0.0f);
+        std::vector<std::pair<u64, f32>> next_acc;
+        next_acc.reserve(emitters.size());
         u32 total = 0;
         u32 active = 0;
         for (usize i = 0; i < emitters.size() && st->emitters.size() < desc.max_emitters; ++i) {
@@ -279,12 +306,16 @@ struct GpuParticles::Impl {
                 !std::isfinite(emitters[i].world_position[1]) || !std::isfinite(emitters[i].world_position[2]) || !std::isfinite(e.start_size) ||
                 !(e.rate_per_sec > 0.0f) || !(e.lifetime_sec > 0.0f)) continue;
             ++active;
-            accumulators[i] += e.rate_per_sec * dt;
+            const u64 key = emitters[i].id != 0 ? emitters[i].id : (u64{1} << 63u) | i;
+            const auto prev = std::find_if(accumulators.begin(), accumulators.end(),
+                                           [key](const auto& a) { return a.first == key; });
+            f32 acc = (prev != accumulators.end() ? prev->second : 0.0f) + e.rate_per_sec * dt;
             // Clamp before the cast: float->u32 of huge values is undefined behavior.
             const u32 wanted = static_cast<u32>(
-                (std::min)(std::floor(accumulators[i]), static_cast<f32>(desc.max_particles)));
+                (std::min)(std::floor(acc), static_cast<f32>(desc.max_particles)));
             const u32 count = (std::min)({wanted, e.max_particles, desc.max_particles - total});
-            accumulators[i] -= static_cast<f32>(wanted); // dropped spawns are not carried over
+            acc -= static_cast<f32>(wanted); // dropped spawns are not carried over
+            next_acc.emplace_back(key, acc);
             EmitterGpu g;
             g.pos_life = {emitters[i].world_position[0], emitters[i].world_position[1],
                           emitters[i].world_position[2], e.lifetime_sec};
@@ -297,6 +328,7 @@ struct GpuParticles::Impl {
             if (count > 0) batches.push_back({count, e.lifetime_sec});
         }
 
+        accumulators = std::move(next_acc);
         u32 alive_est = 0;
         for (const auto& b : batches) alive_est += b.count;
         stats = {.alive_estimate = (std::min)(alive_est, desc.max_particles), .emitters = active};
@@ -360,9 +392,16 @@ struct GpuParticles::Impl {
         auto ubo = ubo_ring.push(device, bytes_of(rc));
         if (!ubo) return std::unexpected(ubo.error());
 
+        const rhi::TextureHandle depth =
+            desc.depth_resource.empty() ? rhi::TextureHandle{} : ctx.texture(desc.depth_resource);
+        if (!desc.depth_resource.empty() && !depth.is_valid()) {
+            return make_error(ErrorCode::NotFound, "Particle depth texture is missing.", desc.depth_resource);
+        }
         cmd.begin_render_pass({.color_targets = {target},
                                .clear_colors = {{.rgba = {0.0f, 0.0f, 0.0f, 0.0f},
                                                  .should_clear = desc.clear_output}},
+                               .depth_target = depth,
+                               .clear_depth = false,
                                .width = ctx.width,
                                .height = ctx.height,
                                .debug_name = "particle_render"});
@@ -425,6 +464,8 @@ Result<void> GpuParticles::register_with_rdg(RenderGraph& graph,
     }
 
     std::shared_ptr<const Impl::FrameState> st = impl->plan_frame(camera, emitters, dt);
+    std::vector<std::string> render_reads = {"particle_alive"};
+    if (!impl->desc.depth_resource.empty()) render_reads.push_back(impl->desc.depth_resource);
 
     if (auto r = register_pass(
             graph,
@@ -432,7 +473,7 @@ Result<void> GpuParticles::register_with_rdg(RenderGraph& graph,
              .writes = {"particle_pool"}},
             [impl, st](rhi::IRhiCommandList& cmd, const RdgExecutionContext& ctx) -> Result<void> {
                 return impl->record_emit(*ctx.device, cmd, *st);
-            }); !r) return r;
+            }, impl->desc.insert_before, impl->warned_anchor); !r) return r;
     if (auto r = register_pass(
             graph,
             {.name = "particle_simulate", .type = RdgPassType::Compute,
@@ -440,16 +481,29 @@ Result<void> GpuParticles::register_with_rdg(RenderGraph& graph,
              .writes = {"particle_alive"}},
             [impl, st](rhi::IRhiCommandList& cmd, const RdgExecutionContext& ctx) -> Result<void> {
                 return impl->record_simulate(*ctx.device, cmd, *st);
-            }); !r) return r;
+            }, impl->desc.insert_before, impl->warned_anchor); !r) return r;
     if (auto r = register_pass(
             graph,
             {.name = "particle_render", .type = RdgPassType::Graphics,
-             .shader = "shaders/vfx/particle_render.slang", .reads = {"particle_alive"},
+             .shader = "shaders/vfx/particle_render.slang", .reads = render_reads,
              .writes = {impl->desc.output_resource}},
             [impl, st](rhi::IRhiCommandList& cmd, const RdgExecutionContext& ctx) -> Result<void> {
                 return impl->record_render(*ctx.device, cmd, *st, ctx);
-            }); !r) return r;
+            }, impl->desc.insert_before, impl->warned_anchor); !r) return r;
     return graph.mark_output(impl->desc.output_resource);
+}
+
+Result<void> GpuParticles::reset(rhi::IRhiDevice& device) {
+    Impl* impl = impl_.get();
+    impl->cursor = 0;
+    impl->frame_index = 0;
+    impl->accumulators.clear();
+    impl->batches.clear();
+    impl->stats = {};
+    if (!impl->initialized) return {};
+    device.wait_idle(); // the pool may still be read by an in-flight frame
+    const std::vector<u8> zeros(static_cast<usize>(u64{impl->desc.max_particles} * kParticleBytes), 0);
+    return device.upload_buffer(impl->particles, zeros); // life 0 = dead
 }
 
 GpuParticleStats GpuParticles::stats() const noexcept { return impl_->stats; }

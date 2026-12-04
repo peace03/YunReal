@@ -1,5 +1,7 @@
 #include "rdg_internal.hpp"
 
+#include <algorithm>
+
 namespace yr::render {
 
 rhi::TextureHandle RdgExecutionContext::texture(std::string_view name) const noexcept {
@@ -70,6 +72,24 @@ Result<void> RenderGraph::add_pass(const RdgPassDesc& desc, RdgPassCallback call
         .callback = std::move(callback),
     });
     impl_->compiled = false;
+    return {};
+}
+
+Result<void> RenderGraph::add_pass_before(std::string_view anchor,
+                                          const RdgPassDesc& desc,
+                                          RdgPassCallback callback) {
+    if (!impl_ || !impl_->pass_indices.contains(anchor)) {
+        return make_error(ErrorCode::NotFound, "RDG anchor pass not found: " + std::string(anchor),
+                          desc.name);
+    }
+    if (auto r = add_pass(desc, std::move(callback)); !r) {
+        return r;
+    }
+    const u32 at = impl_->pass_indices.find(anchor)->second;
+    std::rotate(impl_->passes.begin() + at, impl_->passes.end() - 1, impl_->passes.end());
+    for (u32 i = at; i < impl_->passes.size(); ++i) {
+        impl_->pass_indices[impl_->passes[i].desc.name] = i;
+    }
     return {};
 }
 
