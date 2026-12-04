@@ -65,7 +65,7 @@ constexpr std::array<u8, 4> kDefaultOrm{255, 230, 0, 255};     // no occlusion, 
     std::string s = std::to_string(entity) + '|' + detail::path_to_utf8(scene_dir) + '|' + t.heightmap + '|' +
                     std::to_string(t.heightmap_width) + 'x' + std::to_string(t.heightmap_height) + '|' +
                     std::to_string(t.height_scale) + '|' + std::to_string(t.height_offset) + '|' + t.macro_albedo +
-                    '|' + t.virtual_texture_pack;
+                    '|' + t.virtual_texture_pack + '|' + t.macro_normal;
     for (const auto& m : t.splatmaps) s += '|' + m;
     for (const auto& l : t.layers) s += '|' + l.albedo + ',' + l.normal + ',' + l.orm + ',' + l.height;
     return s;
@@ -214,6 +214,11 @@ Result<render::PbrTerrainData> build_terrain(TerrainBuilder& b, const std::files
         if (!m) return std::unexpected(m.error());
         d.macro_albedo = *m;
     }
+    if (!t.macro_normal.empty()) {
+        auto m = b.texture(t.macro_normal, false);
+        if (!m) return std::unexpected(m.error());
+        d.macro_normal = *m;
+    }
     for (const auto& l : t.layers) {
         const f32 density = render::terrain::detail_texels_per_meter(res, l.tiling_m);
         if (density < 1024.0f) {
@@ -317,6 +322,9 @@ void EngineRuntime::Impl::update_terrain_render() {
     d.macro_tint_strength = std::isfinite(terrain->macro_tint_strength) ? terrain->macro_tint_strength : 0.0f;
     d.macro_tint_blur_m = std::isfinite(terrain->macro_tint_blur_m) ? terrain->macro_tint_blur_m : 0.0f;
     d.anti_tiling = terrain->anti_tiling;
+    d.macro_normal_strength = terrain->macro_normal_strength;
+    d.steep_detail_tiling_m = terrain->steep_detail_tiling_m;
+    d.steep_detail_strength = terrain->steep_detail_strength;
     d.hole_count = 0;
     static_assert(render::PbrTerrainData::kMaxHoles == ecs::kMaxTerrainHoles);
     for (const ecs::TerrainHole& h : terrain->holes) {

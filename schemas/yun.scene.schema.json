@@ -165,6 +165,10 @@
             "blend_depth": { "type": "number", "exclusiveMinimum": 0.0, "default": 0.2 },
             "macro_albedo": { "type": "string" },
             "virtual_texture_pack": { "type": "string", "default": "" },
+            "macro_normal": { "type": "string", "default": "" },
+            "macro_normal_strength": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 1.0 },
+            "steep_detail_tiling_m": { "type": "number", "minimum": 0.0, "default": 0.0 },
+            "steep_detail_strength": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 1.0 },
             "detail_fade_start_m": { "type": "number", "minimum": 0.0, "default": 40.0 },
             "detail_fade_end_m": { "type": "number", "minimum": 0.0, "default": 120.0 },
             "macro_tint_strength": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.0 },
@@ -230,6 +234,8 @@
             "max_instances": { "type": "integer", "minimum": 0, "maximum": 4294967295, "default": 500000 },
             "area_min": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
             "area_max": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+            "placement_masks": { "type": "array", "items": { "type": "string" }, "maxItems": 2 },
+            "respect_holes": { "type": "boolean", "default": false },
             "visible": { "type": "boolean", "default": true }
           }
         },

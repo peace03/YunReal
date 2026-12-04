@@ -256,6 +256,15 @@ struct Terrain {
     f32 blend_depth = 0.2f;
     std::string macro_albedo;          // far-distance color (replaces the layers past the fade)
     std::string virtual_texture_pack;  // optional .yun.vt SVT pack streamed instead of macro_albedo
+    /// Optional detail normal map over the whole terrain (same UV as macro_albedo, also with the SVT):
+    /// RGBA8 tangent normal over the heightmap surface, top-down projected (R = +X, G = +Z, B = up);
+    /// (128, 128, 255) changes nothing.
+    std::string macro_normal;
+    f32 macro_normal_strength = 1.0f;  // 0-1 scale of its tangent xy
+    /// Cliff-layer normal map triplanar at this tile size (m) on cliff slopes at every distance (mid /
+    /// far cliff relief past the detail fade); 0 = off.
+    f32 steep_detail_tiling_m = 0.0f;
+    f32 steep_detail_strength = 1.0f;  // 0-1
     f32 detail_fade_start_m = 40.0f;
     f32 detail_fade_end_m = 120.0f;
     /// Near-field macro tint 0-1 (0 = off): layer albedo scaled by low-frequency macro color /
@@ -308,6 +317,11 @@ struct FoliageField {
     u32 max_instances = 500000;
     std::array<f32, 2> area_min{0.0f, 0.0f};
     std::array<f32, 2> area_max{0.0f, 0.0f};
+    /// Optional RGBA8 placement masks (0-2, channels 0-3 / 4-7, same UV as Terrain.splatmaps): when set,
+    /// FoliageSpecies.splat_layer reads these channels instead of the rendering splat maps.
+    std::vector<std::string> placement_masks;
+    /// Skip instances inside the Terrain's holes (the renderer's valid ones); false = scatter over them.
+    bool respect_holes = false;
     bool visible = true;
 };
 

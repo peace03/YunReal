@@ -23,7 +23,8 @@ cbuffer TerrainConstants {
     float4 tint_holes;        // x: near-field macro tint (0 = off), y: tint macro texel floor (m), z: hole count,
                               // w: SVT mip of that floor (CPU terrain_vt_tint_floor_mip, shared with the feedback)
     float4 holes[8];          // terrain-local XZ rectangles not drawn: xy min, zw max
-    float4 detail0;           // x: layer anti-tiling (0 = off)
+    float4 detail0;           // x: layer anti-tiling (0 = off), y: macro normal strength (0 = off),
+                              // z: steep detail tiling (m, 0 = off), w: steep detail strength
 };
 
 // Heights in meters (R32_FLOAT); read with Load() only (R32F linear filtering is optional).

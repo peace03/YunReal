@@ -5,6 +5,7 @@
 #include "yunreal/render/terrain_clipmap.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -68,6 +69,12 @@ static_assert(sizeof(pbr_detail::TerrainPatchGpu) == 32);
                     static_cast<f32>(holes), static_cast<f32>(pbr_detail::terrain_vt_tint_floor_mip(t))};
     std::copy_n(t.holes.begin(), holes, c.holes.begin());
     c.detail0[0] = t.anti_tiling ? 1.0f : 0.0f;
+    // NaN-safe clamps: off (0) unless a valid positive value is given.
+    const auto unit = [](f32 v) { return v > 0.0f ? std::min(v, 1.0f) : 0.0f; };
+    c.detail0[1] = t.macro_normal.is_valid() ? unit(t.macro_normal_strength) : 0.0f;
+    const bool steep = t.steep_detail_tiling_m > 0.0f && std::isfinite(t.steep_detail_tiling_m);
+    c.detail0[2] = steep ? t.steep_detail_tiling_m : 0.0f;
+    c.detail0[3] = steep ? unit(t.steep_detail_strength) : 0.0f;
     return c;
 }
 
@@ -133,6 +140,7 @@ Result<void> PbrPipeline::Impl::init_terrain(rhi::IRhiDevice& device, asset::ISh
     bindings.push_back({.set = 0, .binding = 10, .kind = rhi::BindingKind::Sampler});
     bindings.push_back({.set = 0, .binding = 11, .is_texture = true, .kind = rhi::BindingKind::TextureSrv});
     bindings.push_back({.set = 0, .binding = 12, .is_texture = true, .kind = rhi::BindingKind::TextureSrv});
+    bindings.push_back({.set = 0, .binding = 13, .is_texture = true, .kind = rhi::BindingKind::TextureSrv});
 
     const auto make_gbuffer = [&](rhi::ShaderHandle fs, std::vector<rhi::Format> formats, const char* name) {
         return device.create_graphics_pipeline({
@@ -309,6 +317,7 @@ Result<void> PbrPipeline::Impl::render_terrain_gbuffer(rhi::IRhiDevice& device, 
     const bool vt = pbr_detail::terrain_vt_enabled(t);
     cmd_list.set_texture(0, 11, vt ? t.vt_indirection : fallback_black_tex);
     cmd_list.set_texture(0, 12, vt ? t.vt_physical : terrain.fallback_layers);
+    cmd_list.set_texture(0, 13, t.macro_normal.is_valid() ? t.macro_normal : fallback_white_tex);
     cmd_list.set_vertex_buffer(0, terrain.patch_vb, 0);
     cmd_list.set_index_buffer(terrain.patch_ib, 0, true);
     cmd_list.draw_indexed({.index_count = terrain.patch_index_count, .instance_count = static_cast<u32>(patches.size())});

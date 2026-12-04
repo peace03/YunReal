@@ -289,6 +289,9 @@ struct PbrTerrainData {
     rhi::TextureHandle layer_normal{};       ///< Texture2DArray RGBA8_UNORM tangent-space normals
     rhi::TextureHandle layer_orm{};          ///< Texture2DArray RGBA8_UNORM occlusion/roughness/metallic
     rhi::TextureHandle macro_albedo{};       ///< Optional far-distance color over the whole terrain
+    /// Optional RGBA8_UNORM detail normal over the whole terrain (UV = local XZ / extent, also with the
+    /// SVT): tangent normal over the heightmap surface, top-down projected; r = +X, g = +Z, b = up.
+    rhi::TextureHandle macro_normal{};
     /// Optional SVT macro albedo (used instead of macro_albedo when both handles are valid):
     /// RGBA8_UNORM indirection of vt_pages^2 texels with vt_mip_count mips (terrain_vt texels) and
     /// the 136 x 136 page cache Texture2DArray (array_size >= 2). UV = local XZ / extent.
@@ -313,6 +316,10 @@ struct PbrTerrainData {
     f32 macro_tint_strength = 0.0f;
     f32 macro_tint_blur_m = 0.0f; ///< tint macro texel floor (m); 0 = the regular macro sample
     bool anti_tiling = false;     ///< noise-picked layer UV offsets against tile repetition
+    f32 macro_normal_strength = 1.0f; ///< 0-1 scale of the macro detail tangent xy (used only with macro_normal)
+    /// Cliff-layer normal map triplanar at this tile size (m) on cliff slopes at every distance; 0 = off.
+    f32 steep_detail_tiling_m = 0.0f;
+    f32 steep_detail_strength = 1.0f; ///< 0-1
     /// Terrain-local XZ rectangles (min x, min z, max x, max z) that no terrain pass draws
     /// (G-Buffer, CSM casters, SVT feedback); the first hole_count are used.
     std::array<std::array<f32, 4>, kMaxHoles> holes{};
