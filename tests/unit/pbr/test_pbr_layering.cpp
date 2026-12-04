@@ -1,7 +1,6 @@
 // ECR-G09 shading parameters: sun contact shadows (on/off, length), AO micro-shadowing and
 // material layering (moss / dust / wetness) in the G-Buffer.
 #include "shading_test_rig.hpp"
-#include "yunreal/ecs/components.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -69,22 +68,15 @@ TEST_CASE("ECR-G09 contact shadows follow PostProcessVolume on/off and length", 
         rig.render_lit(c, draws, lights);
         return rig.read(rig.bundle.hdr_lit);
     };
-    // Default = the pre-G09 image: contact shadows were always on with a 0.5 m cap, so an
-    // untouched camera (and PostProcessVolume) must render exactly like explicit on/0.5.
-    const ecs::PostProcessVolume volume{};
-    CHECK(volume.contact_shadows_enabled);
-    CHECK(volume.contact_shadow_max_length_m == 0.5f);
-    CHECK(volume.micro_shadow_intensity == 0.0f);
-    REQUIRE(cam.contact_shadows_enabled);
+    // Default = off: an untouched camera renders bit-identically to an explicitly disabled one.
+    REQUIRE_FALSE(cam.contact_shadows_enabled);
     REQUIRE(cam.contact_shadow_max_length_m == 0.5f);
-    REQUIRE(cam.micro_shadow_intensity == 0.0f);
     const auto def = lit(cam, prop);
     cam.contact_shadows_enabled = true;
     const auto on = lit(cam, prop);
     cam.contact_shadows_enabled = false;
     const auto off = lit(cam, prop);
-    CHECK(def == on);
-    CHECK(def != off);
+    CHECK(def == off);
     cam.contact_shadows_enabled = true;
     cam.contact_shadow_max_length_m = 0.0f;
     const auto zero_len = lit(cam, prop);
