@@ -59,6 +59,8 @@ yunreal_cli hlod bake --scene <scene.yun.scene.json> [--tile-size 256] [--max-at
 - 씬에서 첫 `WorldPartition` 엔티티의 `cells_dir`·`Transform.position`(원점)을 읽고, `cells_dir`의 모든 `cell_<x>_<z>.yun.cell.json`을 좌표 순서로 굽습니다.
 - 셀마다 보이는 `MeshRenderer`의 glTF 인스턴스를 월드 공간(부모 계층 포함)에서 원점을 뺀 좌표로 펼칩니다. 런타임이 프록시를 원점에 놓기 때문입니다. 서로 다른 (베이스 컬러 텍스처, `baseColorFactor`) 조합마다 아틀라스 타일 하나를 만들고(팩터는 선형 공간에서 곱함, 가장자리 패딩 `tile/32`), meshoptimizer로 용접·단순화(`--ratio`, 오차 2%)합니다.
 - 산출물: `<cells_dir>/hlod/hlod_<x>_<z>.glb`(POSITION/NORMAL/TEXCOORD_0, 머티리얼 1개, MASK 원본이 하나라도 있으면 MASK 0.5), 같은 이름의 `.png` 아틀라스, 런타임이 그대로 읽는 `<cells_dir>/hlod.manifest.json`(`hlod_mesh`는 씬 기준 상대 경로). 런타임 코드·셰이더는 바뀌지 않습니다.
-- 오류(아무것도 쓰지 않음): 셀 파일 없음, 보이는 메시가 없는 셀, 비유한 좌표·법선·UV, 베이스 컬러 텍스처가 없거나 읽을 수 없는 머티리얼, `procedural://` 메시, `--max-atlas`를 넘는 아틀라스, 잘못된 옵션.
+- 오류(아무것도 쓰지 않음): 셀 파일 없음, 보이는 메시가 없는 셀, 비유한 좌표·법선·UV, 베이스 컬러 텍스처가 없거나 읽을 수 없는 머티리얼, `procedural://` 메시, `--max-atlas`를 넘는 아틀라스, 씬 디렉터리 밖을 가리키는 `cells_dir`(절대 경로·`..` 포함), u32 인덱스나 GLB 32비트 길이를 넘는 병합 메시, 잘못된 옵션.
+- 변환: 행렬식이 음수인(반사) 변환은 삼각형 감김 순서를 뒤집어 앞면을 유지하고, 행렬식이 0인(0 스케일) 인스턴스는 런타임에도 그려지지 않으므로 건너뜁니다.
+- 쓰기: 모든 파일을 `<cells_dir>/hlod.tmp`에 쓴 뒤 기존 `hlod` 디렉터리와 통째로 교체하고 매니페스트를 마지막에 옮깁니다. 중간에 실패하면 임시 파일을 지우고 이전 `hlod` 디렉터리와 매니페스트를 그대로 둡니다. `hlod` 디렉터리는 베이커 전용이므로 다른 파일을 두지 마십시오.
 - 같은 입력이면 바이트 단위로 같은 출력이 나옵니다(테스트: `tests/unit/runtime/test_runtime_hlod_bake.cpp`).
 - 한계: 아틀라스 타일은 반복되지 않으므로 UV를 삼각형 단위로 한 반복 구간으로 옮긴 뒤 [0,1]로 자릅니다(한 반복을 넘는 삼각형은 늘어남). 노멀·ORM·이미시브 텍스처와 `MeshRenderer.material` 오버라이드는 굽지 않고, 금속성·거칠기는 삼각형 수 가중 평균 상수입니다.
