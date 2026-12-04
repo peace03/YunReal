@@ -49,6 +49,13 @@ export function onDestroy(self: Entity): void {}
 ### 2.4 종료 제어
 - 기본적으로 Escape는 플레이어를 닫습니다. `ctx.setQuitOnEscape(false)`를 호출하면 Escape는 일반 키(`isKeyDown("escape")`, `key:escape`)가 되고, 게임이 `ctx.quit()`으로 직접 종료해야 합니다. `ctx.quit()`은 현재 프레임 뒤 정상 종료합니다.
 
+### 2.5 렌더 카운터 (`ctx.getFoliageStats()`, ECR-G03)
+
+- `ctx.getFoliageStats()`는 마지막으로 끝난 GPU 프레임(1~2프레임 전)의 식생 카운터를 돌려줍니다. 헤드리스에서도 동작합니다.
+- 필드: `valid`, `totalInstances`, `visibleInstances`, `culledInstances`(= total - visible), `lod0Instances`·`lod1Instances`·`impostorInstances`(페이드 구간은 두 번 셈), `phase1Rejected`, `phase2Recovered`, `shadowCasters`, `drawCalls`(G-Buffer 간접 드로, 두 페이즈 합), `shadowDrawCalls`(모든 캐스케이드 합).
+- 식생이 그려지지 않거나 아직 읽어 온 카운터가 없으면 `valid`가 `false`이고 나머지는 0입니다.
+- 같은 값이 헤드리스 `frame_report.json`의 `foliage` 객체(`snake_case` 필드, `lod0_instances`·`draw_calls` 등)에도 기록됩니다.
+
 ## 3. State-Preserving Hot-Reload (< 30 ms)
 When a `.ts` file changes (or `script.reload` is invoked via MCP):
 1. `tsc` / `esbuild` validates and rebuilds the bundle. If an error occurs, the previous running script remains active and structured diagnostics are returned.

@@ -13,7 +13,7 @@ Both `yunreal_cli --mcp` (stdio JSON-RPC 2.0) and a running `yunreal_editor` / `
 | `scene.inspect` | Optional `query` (Flecs DSL), `entity_id` | Matching entities + JSON component snapshots |
 | `scene.patch` | RFC 6902 JSON Patch array + `atomic` flag | Patched diff summary or schema/path error details |
 | `render.capture_aov` | `camera_entity` or pose, `width`, `height`, `aovs[]`, `out_dir` | File paths to PNG/EXR captures + frame metrics |
-| `render.profile_frame` | `frames` (warmup + sample count) | Per-pass GPU timestamps (ms), drawcalls, triangles, meshlets, VRAM MB |
+| `render.profile_frame` | `frames` (warmup + sample count) | Per-pass GPU timestamps (ms), drawcalls, triangles, meshlets, VRAM MB, `foliage` (ECR-G03 instance/cull/draw counters) |
 | `render.compare_golden` | `candidate_path`, `golden_path`, `flip_threshold` | NVIDIA FLIP mean/max/95th error, SSIM, PSNR, `passed` boolean |
 | `shader.recompile` | `shader_path` (or `"all"`) | Success or structured Slang diagnostics (`file`, `line`, `message`) |
 | `script.reload` | `module_path` (or `"all"`) | Compile duration (ms), success or TypeScript/QuickJS diagnostics |
