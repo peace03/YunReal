@@ -68,11 +68,15 @@ TEST_CASE("ECR-G09 contact shadows follow PostProcessVolume on/off and length", 
         rig.render_lit(c, draws, lights);
         return rig.read(rig.bundle.hdr_lit);
     };
-    REQUIRE(cam.contact_shadows_enabled);
+    // Default = off: an untouched camera renders bit-identically to an explicitly disabled one.
+    REQUIRE_FALSE(cam.contact_shadows_enabled);
     REQUIRE(cam.contact_shadow_max_length_m == 0.5f);
+    const auto def = lit(cam, prop);
+    cam.contact_shadows_enabled = true;
     const auto on = lit(cam, prop);
     cam.contact_shadows_enabled = false;
     const auto off = lit(cam, prop);
+    CHECK(def == off);
     cam.contact_shadows_enabled = true;
     cam.contact_shadow_max_length_m = 0.0f;
     const auto zero_len = lit(cam, prop);
@@ -85,6 +89,7 @@ TEST_CASE("ECR-G09 contact shadows follow PostProcessVolume on/off and length", 
 
     // A lone plane never shadows itself.
     cam.contact_shadow_max_length_m = 0.5f;
+    cam.contact_shadows_enabled = true;
     const auto plane_on = lit(cam, plane);
     cam.contact_shadows_enabled = false;
     const auto plane_off = lit(cam, plane);

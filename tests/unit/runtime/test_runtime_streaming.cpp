@@ -11,6 +11,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <set>
 #include <string>
 #include <thread>
@@ -45,6 +46,8 @@ struct WorldOptions {
     bool physics_ground = false; ///< static box ground + mesh crate in cell (0, 0)
     bool ball = false;          ///< dynamic sphere in the base scene above cell (0, 0)
     int destroy_delay = 2;
+    float cell = 10.0f;         ///< cell size (radii scale: load 1.2, unload 1.8, HLOD 6 cells)
+    std::string partition_json; ///< overrides the WorldPartition numbers (after cells_dir) when set
 };
 
 /// 10 m cells (load 12 m, unload 18 m, HLOD 60 m). Each cell: three rocks with a per-cell model key
@@ -55,8 +58,8 @@ fs::path write_world(const TempDir& tmp, const WorldOptions& o = {}) {
         for (int x = 0; x < kGridX; ++x) {
             manifest += (x || z ? "," : "") + std::string(R"({ "cell": [)") + std::to_string(x) + "," +
                         std::to_string(z) + R"(], "hlod_mesh": "procedural://cube" })";
-            const float cx = static_cast<float>(x) * 10.0f + 5.0f;
-            const float cz = static_cast<float>(z) * 10.0f + 5.0f;
+            const float cx = (static_cast<float>(x) + 0.5f) * o.cell;
+            const float cz = (static_cast<float>(z) + 0.5f) * o.cell;
             const std::string key = "cellmesh_" + std::to_string(x) + "_" + std::to_string(z) + ".gltf";
             std::string cell = R"({ "version": "1.0", "entities": [)";
             for (int i = 0; i < 3; ++i) {
@@ -86,8 +89,15 @@ fs::path write_world(const TempDir& tmp, const WorldOptions& o = {}) {
     write(scene, R"({ "version": "1.0", "entities": [
         { "id": "Cam", "components": { "Transform": { "position": [5, 2, 5] }, "Camera": { "primary": true } } },
         { "id": "World", "components": { "Transform": {}, "WorldPartition": { "cells_dir": "cells",
-            "cell_size_m": 10, "load_radius_m": 12, "unload_radius_m": 18, "hlod_radius_m": 60,
-            "commit_budget_ms": 1.5, "destroy_delay_frames": )" + std::to_string(o.destroy_delay) + R"( } } })" +
+            )" +
+                     (o.partition_json.empty()
+                          ? R"("cell_size_m": )" + std::to_string(o.cell) + R"(, "load_radius_m": )" +
+                                std::to_string(o.cell * 1.2f) + R"(, "unload_radius_m": )" +
+                                std::to_string(o.cell * 1.8f) + R"(, "hlod_radius_m": )" + std::to_string(o.cell * 6.0f) +
+                                R"(, "commit_budget_ms": 1.5, "destroy_delay_frames": )" +
+                                std::to_string(o.destroy_delay)
+                          : o.partition_json) +
+                     R"( } } })" +
                      (o.ball ? R"(, { "id": "Ball", "components": { "Transform": { "position": [5, 3, 5] },
             "RigidBody": { "motion_type": "dynamic" }, "Collider": { "shape": "sphere", "radius": 0.5 } } })"
                              : "") +
@@ -321,5 +331,83 @@ TEST_CASE("ECR-G09 streaming 9: HLOD proxies switch without empty frames and cut
     }
     CHECK(far_draws > 0u);
     CHECK(far_draws < near_draws);
+    CHECK(rt.rhi_device()->validation_error_count() == 0u);
+}
+
+TEST_CASE("ECR-G09 streaming 10: 1.6 km traverse keeps residency and memory bounded",
+          "[runtime][streaming][gpu]") {
+    TempDir tmp;
+    EngineRuntime rt;
+    if (!rt.initialize(gpu_config(true))) SKIP("Headless Vulkan runtime unavailable");
+    // 16 x 9 cells of 100 m = 1.6 km x 0.9 km; unload radius 180 m keeps at most 5 x 5 cells.
+    REQUIRE(rt.load_scene_file(write_world(tmp, {.cell = 100.0f})).has_value());
+    yr::u32 peak_cells = 0, peak_models = 0, peak_entities = 0, peak_pending = 0;
+    std::set<std::array<yr::i32, 2>> seen;
+    for (float x = 50.0f; x <= 1550.0f; x += 25.0f) {
+        move_camera(rt, x, 450.0f);
+        (void)frame(rt);
+        const auto s = rt.streaming_stats();
+        peak_cells = std::max(peak_cells, s.cells_active);
+        peak_models = std::max(peak_models, s.resident_models);
+        peak_entities = std::max(peak_entities, s.streamed_entities);
+        peak_pending = std::max(peak_pending, s.pending_destroys);
+        for (const auto& c : s.active_cells) seen.insert(c);
+    }
+    CHECK(peak_cells <= 25u);
+    CHECK(peak_entities <= 25u * 3u);
+    CHECK(peak_models <= 25u + 1u); // one model per active cell + the shared HLOD cube
+    CHECK(peak_pending <= 25u * 3u); // evicted GPU data is reclaimed, not accumulated
+    CHECK(seen.size() >= 16u * 3u);  // the sweep really crossed the whole 1.6 km span
+    CHECK(rt.streaming_stats().load_failures == 0u);
+    CHECK(rt.rhi_device()->validation_error_count() == 0u);
+}
+
+TEST_CASE("ECR-G09 streaming 11: a cell-load frame adds < 3 ms of commit time", "[runtime][streaming][gpu]") {
+    TempDir tmp;
+    EngineRuntime rt;
+    if (!rt.initialize(gpu_config(false))) SKIP("Headless Vulkan runtime unavailable");
+    REQUIRE(rt.load_scene_file(write_world(tmp, {.markers = 40})).has_value());
+    double worst = 0.0;
+    for (int i = 0; i < 400; ++i) {
+        (void)frame(rt);
+        const auto s = rt.streaming_stats();
+        worst = std::max(worst, s.commit_ms_last_update);
+        if (s.cells_active == 4u && s.cells_loading == 0u && s.cells_committing == 0u) break;
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    CHECK(rt.streaming_stats().cells_active == 4u);
+    CHECK(worst < 3.0); // 1.5 ms budget + at most one unit of overshoot
+}
+
+TEST_CASE("ECR-G09 streaming 12: invalid configuration and extreme coordinates are survivable",
+          "[runtime][streaming][gpu]") {
+    TempDir tmp;
+    EngineRuntime rt;
+    if (!rt.initialize(gpu_config(true))) SKIP("Headless Vulkan runtime unavailable");
+    // JSON cannot carry NaN/inf: use values the codec accepts but a streamer must clamp.
+    const std::string bad = R"("cell_size_m": 10, "load_radius_m": 12, "unload_radius_m": -5,
+        "hlod_radius_m": -1, "commit_budget_ms": -3, "destroy_delay_frames": 4000000000)";
+    REQUIRE(rt.load_scene_file(write_world(tmp, {.partition_json = bad})).has_value());
+    for (int i = 0; i < 3; ++i) (void)frame(rt);
+    CHECK(rt.streaming_stats().cells_active == 4u); // unload < load raised to load; streaming still works
+
+    auto& part = rt.world().raw().lookup("World").get_mut<yr::ecs::WorldPartition>();
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    const float inf = std::numeric_limits<float>::infinity();
+    part.unload_radius_m = nan;
+    part.hlod_radius_m = inf;
+    part.commit_budget_ms = nan;
+    part.load_radius_m = inf; // invalid -> 2 cells
+    for (int i = 0; i < 3; ++i) (void)frame(rt);
+    CHECK(rt.streaming_stats().cells_active > 0u);
+    CHECK(rt.streaming_stats().cells_active <= 25u);
+    part.load_radius_m = 1.0e30f; // capped to 64 cells: no cell explosion
+    (void)frame(rt);
+
+    for (const float v : {1.0e30f, -1.0e30f, nan, inf, -inf}) {
+        move_camera(rt, v, v);
+        (void)frame(rt); // no crash, no integer-overflow UB, no load storm
+        CHECK(rt.streaming_stats().cells_loading == 0u);
+    }
     CHECK(rt.rhi_device()->validation_error_count() == 0u);
 }

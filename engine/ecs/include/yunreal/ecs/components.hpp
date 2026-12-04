@@ -121,8 +121,8 @@ struct PostProcessVolume {
     std::array<f32, 3> white_balance{1.0f, 1.0f, 1.0f};
     f32 lut_intensity = 1.0f;
     /// ECR-G09 screen-space contact shadows of the sun (depth-buffer march toward the sun) and
-    /// micro-shadowing (AO-driven direct light occlusion). Defaults keep existing scenes unchanged.
-    bool contact_shadows_enabled = true;
+    /// micro-shadowing (AO-driven direct light occlusion). Defaults (off) keep existing scenes bit-identical.
+    bool contact_shadows_enabled = false;
     f32 contact_shadow_max_length_m = 0.5f;
     f32 micro_shadow_intensity = 0.0f; ///< 0 = off, 1 = full saturate(|NdotL| + 2 ao^2 - 1)
     /// Scene-relative 1024x32 PNG strip (32 slices of 32x32, slice = blue); empty = no LUT.

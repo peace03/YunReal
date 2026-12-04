@@ -68,7 +68,7 @@ struct PbrCameraData {
     u32 frame_index = 0;
     /// ECR-G09 (PostProcessVolume): sun contact shadows (march length capped at the max, meters)
     /// and micro-shadowing of the sun term by AO (0 = off). Defaults = the previous image.
-    bool contact_shadows_enabled = true;
+    bool contact_shadows_enabled = false;
     f32 contact_shadow_max_length_m = 0.5f;
     f32 micro_shadow_intensity = 0.0f;
 };

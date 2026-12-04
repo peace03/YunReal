@@ -54,6 +54,17 @@ using streaming::StreamingState;
     return std::sqrt(dx * dx + dz * dz);
 }
 
+constexpr f32 kMaxRadiusCells = 64.0f;
+constexpr u32 kMaxDestroyDelayFrames = 3600;
+constexpr f64 kMaxCoordM = 1.0e9; ///< beyond this the camera is treated as invalid (no cell math)
+
+/// floor(v / size) clamped to a safe i32 range (extreme / non-finite input cannot overflow the cast).
+[[nodiscard]] i32 cell_index(f64 v, f64 size) {
+    const f64 q = std::floor(v / size);
+    if (!std::isfinite(q)) return 0;
+    return static_cast<i32>(std::clamp(q, -1.0e9, 1.0e9));
+}
+
 [[nodiscard]] bool same_partition(const ecs::WorldPartition& a, const ecs::WorldPartition& b) {
     return a.cells_dir == b.cells_dir && a.cell_size_m == b.cell_size_m && a.load_radius_m == b.load_radius_m &&
            a.unload_radius_m == b.unload_radius_m && a.hlod_radius_m == b.hlod_radius_m &&
@@ -103,11 +114,38 @@ void EngineRuntime::Impl::update_streaming() {
         if (s.configured) reset_streaming();
         return;
     }
-    if (!(cfg.cell_size_m > 0.0f) || !std::isfinite(cfg.cell_size_m) || !std::isfinite(cfg.load_radius_m)) {
-        warn_once(s, "cell_size_m must be positive and the radii finite; streaming disabled.");
+    if (!(cfg.cell_size_m > 0.0f) || !std::isfinite(cfg.cell_size_m)) {
+        warn_once(s, "cell_size_m must be positive and finite; streaming disabled.");
         return;
     }
-    cfg.unload_radius_m = (std::max)(cfg.unload_radius_m, cfg.load_radius_m);
+    // Invalid radii / budget / delay fall back to safe values (one warning each); radii are capped so a
+    // huge value cannot enumerate millions of cells.
+    const f32 max_radius = kMaxRadiusCells * cfg.cell_size_m;
+    if (!std::isfinite(cfg.load_radius_m) || cfg.load_radius_m <= 0.0f) {
+        warn_once(s, "load_radius_m must be positive and finite; using 2 cells.");
+        cfg.load_radius_m = 2.0f * cfg.cell_size_m;
+    }
+    cfg.load_radius_m = (std::min)(cfg.load_radius_m, max_radius);
+    if (!std::isfinite(cfg.unload_radius_m)) {
+        warn_once(s, "unload_radius_m must be finite; using load_radius_m * 1.25.");
+        cfg.unload_radius_m = cfg.load_radius_m * 1.25f;
+    } else if (cfg.unload_radius_m < cfg.load_radius_m) {
+        warn_once(s, "unload_radius_m < load_radius_m; raised to load_radius_m.");
+        cfg.unload_radius_m = cfg.load_radius_m;
+    }
+    cfg.unload_radius_m = (std::min)(cfg.unload_radius_m, (std::max)(max_radius, cfg.load_radius_m));
+    if (!std::isfinite(cfg.hlod_radius_m) || cfg.hlod_radius_m < 0.0f) {
+        warn_once(s, "hlod_radius_m must be finite and >= 0; HLOD proxies disabled.");
+        cfg.hlod_radius_m = 0.0f;
+    }
+    if (!std::isfinite(cfg.commit_budget_ms) || cfg.commit_budget_ms < 0.0f) {
+        warn_once(s, "commit_budget_ms must be finite and >= 0; using 1.5.");
+        cfg.commit_budget_ms = 1.5f;
+    }
+    if (cfg.destroy_delay_frames > kMaxDestroyDelayFrames) {
+        warn_once(s, "destroy_delay_frames too large; clamped.");
+        cfg.destroy_delay_frames = kMaxDestroyDelayFrames;
+    }
     if (s.configured && (s.partition != part.id() || !same_partition(cfg, s.cfg) || origin != s.origin ||
                          s.scene_dir != active_scene_dir)) {
         reset_streaming();
@@ -199,7 +237,10 @@ void EngineRuntime::Impl::update_streaming() {
     bool have_camera = false;
     Vec3 cam{};
     world.raw().each([&](flecs::entity, const ecs::Transform& tr, const ecs::Camera& cam_cfg) {
-        if (!have_camera || cam_cfg.primary) {
+        const bool sane = std::isfinite(tr.position[0]) && std::isfinite(tr.position[2]) &&
+                          std::abs(static_cast<f64>(tr.position[0]) - origin[0]) < kMaxCoordM &&
+                          std::abs(static_cast<f64>(tr.position[2]) - origin[2]) < kMaxCoordM;
+        if (sane && (!have_camera || cam_cfg.primary)) {
             cam = Vec3(tr.position[0], tr.position[1], tr.position[2]);
             have_camera = true;
         }
@@ -210,16 +251,16 @@ void EngineRuntime::Impl::update_streaming() {
                 unload_streamed_cell(c);
             }
         }
-        const f32 size = s.cfg.cell_size_m;
-        const f32 r = s.cfg.load_radius_m;
-        const auto lo_x = static_cast<i32>(std::floor((cam.x - origin[0] - r) / size));
-        const auto hi_x = static_cast<i32>(std::floor((cam.x - origin[0] + r) / size));
-        const auto lo_z = static_cast<i32>(std::floor((cam.z - origin[2] - r) / size));
-        const auto hi_z = static_cast<i32>(std::floor((cam.z - origin[2] + r) / size));
+        const f64 size = s.cfg.cell_size_m;
+        const f64 r = s.cfg.load_radius_m;
+        const i32 lo_x = cell_index(static_cast<f64>(cam.x) - origin[0] - r, size);
+        const i32 hi_x = cell_index(static_cast<f64>(cam.x) - origin[0] + r, size);
+        const i32 lo_z = cell_index(static_cast<f64>(cam.z) - origin[2] - r, size);
+        const i32 hi_z = cell_index(static_cast<f64>(cam.z) - origin[2] + r, size);
         for (i32 z = lo_z; z <= hi_z; ++z) {
             for (i32 x = lo_x; x <= hi_x; ++x) {
                 const CellCoord coord{x, z};
-                if (cell_distance(s, coord, cam.x, cam.z) > r) continue;
+                if (cell_distance(s, coord, cam.x, cam.z) > s.cfg.load_radius_m) continue;
                 Cell* c = nullptr;
                 if (s.manifest_bounds) {
                     const auto it = s.cells.find(coord);
