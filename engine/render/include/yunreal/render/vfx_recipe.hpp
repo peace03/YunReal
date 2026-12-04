@@ -65,6 +65,9 @@ struct VfxLayerDesc {
     /// a minimum-zoom silhouette layer ["far"]. See vfx_select_lod.
     std::vector<std::string> lods{"near", "combat", "far"};
     std::string min_tier = "low"; ///< P2 scalability: dropped below this tier (low | medium | high)
+    f32 soft = 0.15f;    ///< P2 soft particles: alpha fades over this many meters before opaque geometry (0 = hard cut)
+    f32 lit = 0.0f;      ///< P2 0 = unlit emission (P1 look) .. 1 = colour lit by the scene sun + ambient (smoke, dust)
+    f32 emissive = 0.0f; ///< P2 extra HDR emission (x colour) added after lighting; drives bloom on lit layers
 };
 
 struct VfxBoundsDesc {

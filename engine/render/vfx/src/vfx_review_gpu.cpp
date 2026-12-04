@@ -77,6 +77,7 @@ PackedLayers pack_layers(std::span<const VfxEffectPlacement> effects) {
             g.color_start = l.color_start;
             g.color_end = l.color_end;
             g.misc = {shape_index(l.emitter.shape), index++, static_cast<u32>(e), 0u};
+            g.shading = {l.lit, l.soft, l.emissive, 0.0f};
             out.layers.push_back(g);
             out.total_slots += l.count;
             out.total_vertices += vertices;

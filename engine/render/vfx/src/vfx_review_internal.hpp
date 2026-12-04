@@ -14,7 +14,7 @@
 
 namespace yr::render::vfx_detail {
 
-/// Must match Layer in shaders/vfx/vfx_review.slang (13 x 16 bytes).
+/// Must match Layer in shaders/vfx/vfx_review.slang (14 x 16 bytes).
 struct LayerGpu {
     std::array<u32, 4> slots{};   // first_slot, count, renderer, points
     std::array<u32, 4> draw{};    // history_base, vertex_base, vertex_count, blend
@@ -29,8 +29,9 @@ struct LayerGpu {
     std::array<f32, 4> color_start{};
     std::array<f32, 4> color_end{};
     std::array<u32, 4> misc{}; // shape, layer index, effect index, 0
+    std::array<f32, 4> shading{}; // P2: lit, soft, emissive, 0
 };
-static_assert(sizeof(LayerGpu) == 208);
+static_assert(sizeof(LayerGpu) == 224);
 
 /// Must match cbuffer VfxConstants in shaders/vfx/vfx_review.slang.
 struct alignas(16) ConstantsGpu {

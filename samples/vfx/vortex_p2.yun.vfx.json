@@ -78,7 +78,8 @@
       "lods": [
         "near",
         "combat"
-      ]
+      ],
+      "soft": 0.3
     },
     {
       "name": "funnel_silhouette",
@@ -241,7 +242,9 @@
         "near",
         "combat"
       ],
-      "min_tier": "medium"
+      "min_tier": "medium",
+      "lit": 1.0,
+      "soft": 0.4
     }
   ]
 }

@@ -328,3 +328,35 @@ TEST_CASE("VfxReviewRenderer P2 draws a layer only at its zoom LODs", "[vfx][rev
     device.wait_idle();
     CHECK(device.validation_error_count() == 0);
 }
+
+TEST_CASE("VfxReviewRenderer P2 soft, lit and emissive shading", "[vfx][review][p2][vulkan]") {
+    auto dev = rhi::create_rhi_device({.backend = rhi::BackendKind::Vulkan, .headless = true,
+                                       .enable_validation = true, .enable_gpu_timestamps = false});
+    REQUIRE(dev.has_value());
+    auto& device = **dev;
+
+    // Grey sprites half sunk into the ground (y = 0.1, size 1.5).
+    const auto brightness = [&](f32 soft, f32 lit, f32 emissive) {
+        VfxRecipe r{.name = "s"};
+        VfxLayerDesc l{.name = "p", .count = 16, .lifetime_sec = 0.5f, .soft = soft, .lit = lit, .emissive = emissive};
+        l.emitter = {.shape = "disc", .position = {0.0f, 0.1f, 0.0f}, .radius = 0.8f, .speed = {0.0f, 0.0f}};
+        l.size = {1.5f, 1.5f};
+        l.color_start = {0.6f, 0.6f, 0.6f, 0.9f};
+        l.color_end = l.color_start;
+        r.layers = {l};
+        VfxReviewRenderer rr;
+        REQUIRE(rr.initialize(device, r, {.width = kW, .height = kH, .quality_floor = true}).has_value());
+        REQUIRE(rr.advance(15, 1.0f / 25.0f).has_value());
+        auto img = rr.render(front_camera(), VfxBackground::Dark);
+        REQUIRE(img.has_value());
+        u64 sum = 0;
+        for (usize i = 0; i + 3 < img->pixels.size(); i += 4) sum += img->pixels[i] + img->pixels[i + 1] + img->pixels[i + 2];
+        return sum;
+    };
+    const u64 hard = brightness(0.0f, 0.0f, 0.0f);
+    CHECK(brightness(1.0f, 0.0f, 0.0f) < hard);       // soft fade removes light near the ground contact
+    CHECK(brightness(0.0f, 1.0f, 0.0f) < hard);       // lit by dim moonlight instead of full emission
+    CHECK(brightness(0.0f, 1.0f, 4.0f) > brightness(0.0f, 1.0f, 0.0f)); // emission adds on top
+    device.wait_idle();
+    CHECK(device.validation_error_count() == 0);
+}

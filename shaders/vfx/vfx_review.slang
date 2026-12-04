@@ -5,8 +5,8 @@
 // single non-indexed draw, so blend order is fixed and identical seeds give identical images.
 #include "particle_common.slang" // pcg_hash, rand01
 
-// Layer = 13 x 16 bytes (see vfx_review_renderer.cpp LayerGpu).
-static const uint kLayerBytes = 208;
+// Layer = 14 x 16 bytes (see vfx_review_internal.hpp LayerGpu).
+static const uint kLayerBytes = 224;
 // Particle = 48 bytes: [0] pos.xyz, age | [16] vel.xyz, life | [32] generation, steps, 0, 0.
 static const uint kStateBytes = 48;
 static const float kTwoPi = 6.28318530718f;
@@ -61,6 +61,7 @@ struct Layer {
     float4 color_start;
     float4 color_end;
     uint shape, index;
+    float lit, soft, emissive; // P2
 };
 
 Layer load_layer(uint i) {
@@ -90,6 +91,8 @@ Layer load_layer(uint i) {
     l.color_start = asfloat(g_layers.Load4(b + 160));
     l.color_end = asfloat(g_layers.Load4(b + 176));
     l.shape = r12.x; l.index = r12.y;
+    float4 r13 = asfloat(g_layers.Load4(b + 208));
+    l.lit = r13.x; l.soft = r13.y; l.emissive = r13.z;
     return l;
 }
 
@@ -247,6 +250,8 @@ struct VsOut {
     float2 uv : TEXCOORD1;
     nointerpolation uint2 mode : TEXCOORD2; // renderer, blend
     float3 world : TEXCOORD3;
+    float3 emission : TEXCOORD4;                // P2: colour x emissive
+    nointerpolation float2 shade : TEXCOORD5;   // P2: lit, soft
 };
 
 float3 history_point(Layer l, uint slot, State s, uint k) {
@@ -263,6 +268,8 @@ VsOut degenerate() {
     o.uv = float2(0.0f, 0.0f);
     o.mode = uint2(0u, 0u);
     o.world = float3(0.0f, 0.0f, 0.0f);
+    o.emission = float3(0.0f, 0.0f, 0.0f);
+    o.shade = float2(0.0f, 0.0f);
     return o;
 }
 
@@ -315,6 +322,8 @@ VsOut draw_vertex(uint vertex_id) {
     o.color = float4(color.rgb * l.intensity, color.a);
     o.mode = uint2(l.renderer, l.blend);
     o.world = world;
+    o.emission = color.rgb * l.emissive;
+    o.shade = float2(l.lit, l.soft);
     return o;
 }
 
@@ -343,12 +352,27 @@ float4 shade_particle(VsOut i) {
 float4 fs_draw(VsOut i) : SV_Target { return shade_particle(i); }
 
 // P2: particles are depth tested in the shader against the opaque scene's view distance (no depth
-// attachment, so the main renderer can later do the same with its depth SRV).
+// attachment, so the main renderer can later do the same with its depth SRV). Soft particles fade
+// over `soft` meters before the geometry; lit layers take the fixed review sun + ambient on a
+// sphere-impostor normal (sprites) or a camera-facing normal (ribbons); emission is added after.
 [shader("fragment")]
 float4 fs_draw_p2(VsOut i) : SV_Target {
     float scene = g_depth.Load(int3(int2(i.position.xy), 0));
-    if (length(i.world - cam_pos.xyz) > scene) discard;
-    return shade_particle(i);
+    float3 to_frag = i.world - cam_pos.xyz;
+    float dist = length(to_frag);
+    float fade = i.shade.y > 0.0f ? saturate((scene - dist) / i.shade.y) : (dist <= scene ? 1.0f : 0.0f);
+    if (fade <= 0.0f) discard;
+    float3 v = to_frag / max(dist, 1e-6f);
+    float3 n = -v;
+    if (i.mode.x == 0u) {
+        n = normalize(cam_right.xyz * i.uv.x + cam_up.xyz * i.uv.y + n * sqrt(saturate(1.0f - dot(i.uv, i.uv))));
+    }
+    float wrap = saturate(dot(n, sun_dir.xyz) * 0.5f + 0.5f); // wrap lighting: translucent media
+    float3 light = ambient.rgb + sun_color.rgb * wrap;
+    VsOut j = i;
+    j.color.rgb = i.color.rgb * lerp(float3(1.0f, 1.0f, 1.0f), light, i.shade.x) + i.emission;
+    j.color.a *= fade;
+    return shade_particle(j);
 }
 
 // Overdraw: every rasterized fragment halves the cleared 1.0, so layers = -log2(value) (exact in fp32).

@@ -120,6 +120,9 @@
         "blend": { "type": "string", "enum": ["alpha", "additive"], "default": "alpha" },
         "ribbon_points": { "type": "integer", "minimum": 2, "maximum": 64, "default": 16 },
         "min_tier": { "type": "string", "enum": ["low", "medium", "high"], "default": "low", "description": "P2: layer is dropped below this scalability tier." },
+        "soft": { "type": "number", "minimum": 0, "maximum": 100, "default": 0.15, "description": "P2 soft particles: fade distance (m) before opaque geometry; 0 = hard depth cut." },
+        "lit": { "type": "number", "minimum": 0, "maximum": 1, "default": 0, "description": "P2: 0 = unlit emission, 1 = lit by the review sun + ambient." },
+        "emissive": { "type": "number", "minimum": 0, "maximum": 64, "default": 0, "description": "P2: HDR emission (x colour) added after lighting." },
         "lods": {
           "type": "array", "minItems": 1, "maxItems": 3,
           "description": "P2: zoom LODs the layer draws at (by projected size). Fine detail: [near, combat]; minimum-zoom silhouette: [far].",
