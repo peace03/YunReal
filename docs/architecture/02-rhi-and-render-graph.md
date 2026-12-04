@@ -17,12 +17,19 @@
 - **Why Slang**: Clean module imports (`import common.pbr;`), generics/interfaces, cross-compilation to SPIR-V (Vulkan) and DXIL (DX12), and full parameter reflection.
 - **Reflection Sync**: Compiling a `.slang` shader extracts uniform/push-constant/resource bindings into JSON reflection data, automatically validating material parameter compatibility with `.yun.mat.json`.
 - **Hot-Reload**: File watcher triggers incremental Slang compilation; compilation diagnostics return structured `{ file, line, column, severity, message }` JSON to both the editor and AI Bridge (`shader.recompile`).
-- **SPIR-V 디스크 캐시** (`shader_compiler.cpp`): `IShaderCompiler::compile` 결과(SPIR-V, 리플렉션, 진단)를 디스크에 두고 다음 실행에서 Slang 컴파일을 건너뜁니다. 글로벌 세션도 첫 캐시 미스 때만 만듭니다.
-  - 위치: `YR_SHADER_CACHE_DIR`(`off`·`0`이면 끔) → exe 옆 `shader-cache` 폴더(있을 때. `package.ps1`이 headless로 한 번 돌려 채워 싣습니다) → `%LOCALAPPDATA%/YunReal/shader-cache` 순으로 정합니다. `ctest` 프리셋은 `off`이고, 캐시 테스트는 임시 폴더를 씁니다.
-  - 키: Slang 빌드 태그, 타깃·프로필·옵션, 엔트리, 정의, 소스 파일 이름, 소스 폴더 기준 상대 include 경로입니다. 절대 경로는 넣지 않으므로 다른 폴더나 PC에서도 맞습니다.
-  - 무효화: 조회할 때마다 컴파일이 읽은 모든 파일(`#include`·`import`, 전이 포함)의 내용 해시와, include 폴더·의존 파일 폴더의 파일 이름 목록 해시를 다시 계산해 맞춰 봅니다. 하나라도 다르면 컴파일하고 같은 항목을 덮어씁니다. 폴더 목록을 보므로 앞선 검색 경로에 같은 이름의 파일이 새로 생겨 include를 가로채도 다시 컴파일합니다.
-  - 확신할 수 없으면 캐시를 쓰지 않습니다. 버전 없는 Slang 빌드, 컴파일 중에 수정된 파일·폴더, 상대 경로로 바꿀 수 없는 경로, `use_cache=false`(임시 파일 소스)가 여기에 해당합니다. 잘리거나 깨진 항목은 체크섬으로 걸러 다시 컴파일하고, 쓰기는 임시 파일을 만든 뒤 이름을 바꿔 원자적으로 합니다.
-  - 한계: 캐시 항목의 SPIR-V 디버그 정보에는 처음 컴파일한 곳의 소스 경로 문자열이 남습니다. 실행 결과에는 영향이 없습니다. 오래된 항목을 지우는 정리 기능은 없습니다. 항목은 셰이더 변형 하나에 파일 하나이고, 내용이 바뀌면 같은 파일을 덮어씁니다.
+- **SPIR-V 디스크 캐시** (`shader_compiler.cpp`): `IShaderCompiler::compile` 결과(SPIR-V, 리플렉션, 진단)를 디스크에 둡니다. 다음 실행부터는 Slang 컴파일을 건너뛰고, 글로벌 세션도 첫 캐시 미스 때만 만듭니다.
+  - 위치: `YR_SHADER_CACHE_DIR`가 있으면 그 폴더 하나만 씁니다(`off`·`0`이면 끔). 없으면 새 항목은 `%LOCALAPPDATA%/YunReal/shader-cache`에 씁니다. exe 옆 `shader-cache` 폴더는 읽기만 합니다. 이 폴더는 `package.ps1`이 headless로 한 번 돌려 채워 함께 싣습니다. 그래서 설치 폴더가 읽기 전용이어도 됩니다.
+  - 테스트: 모든 테스트 exe가 시작할 때 `YR_SHADER_CACHE_DIR=off`를 둡니다(`tests/support/no_user_shader_cache.cpp`). ctest로 돌리든 exe를 직접 돌리든 사용자 캐시를 쓰지 않습니다. 캐시 테스트는 임시 폴더를 넘깁니다.
+  - 키: Slang 빌드 태그, 타깃·프로필·옵션, 엔트리, 정의, 소스 파일 이름, 소스 폴더 기준 상대 include 경로입니다. 명시 폴더와 배포 캐시의 키에는 절대 경로가 없어 다른 폴더나 PC에서도 맞습니다. 사용자 폴더의 키에는 소스 폴더 절대 경로를 더하므로, 엔진 체크아웃(워크트리) 여러 개가 서로의 항목을 덮어쓰지 않습니다.
+  - 무효화: 세션 파일 시스템(`ISlangFileSystem` 래퍼)이 Slang의 모든 `loadFile`을 기록합니다.
+    - 항목에는 Slang이 실제로 읽은 바이트의 해시와, 찾아봤지만 없던 경로(include 후보)를 함께 저장합니다.
+    - 조회 때는 같은 경로들을 다시 읽어, 바이트가 모두 같고 없던 경로가 여전히 없어야 적중합니다.
+    - 그래서 다음 경우에는 다시 컴파일하고 같은 항목을 덮어씁니다. 컴파일 중이나 뒤에 파일이 바뀐 경우(타임스탬프를 보존하는 복사 포함), 앞선 검색 경로의 하위 폴더에 같은 이름 파일이 새로 생겨 include를 가로채는 경우입니다.
+  - 확신할 수 없으면 캐시를 쓰지 않습니다. 버전 없는 Slang 빌드, 소스 폴더 기준 상대 경로로 바꿀 수 없는 경로, 한 컴파일 안에서 같은 파일이 다른 바이트로 읽힌 경우, `use_cache=false`(임시 파일 소스)가 여기에 해당합니다.
+  - 깨진 항목과 쓰기: 잘리거나 깨진 항목은 체크섬으로 걸러 다시 컴파일합니다. 쓰기는 임시 파일을 만든 뒤 `MoveFileExW(REPLACE_EXISTING)`로 원자적으로 교체합니다. 쓰기가 실패해도 컴파일 결과는 그대로 씁니다.
+  - 디버그 정보: Slang이 이 파일 시스템을 쓰면 include 파일의 SPIR-V 디버그 문자열이 `이름:내용해시`가 됩니다. 메인 소스는 경로 그대로입니다. 실행 코드는 같으므로 렌더 결과에는 영향이 없습니다.
+  - 배포 캐시와 경로: 패키징 PC 경로(사용자 이름)가 실리지 않도록 `package.ps1`은 dist를 빈 드라이브 문자에 `subst`한 뒤 실행해 채웁니다. 디버그 문자열과 진단에는 `Y:\shaders\...`만 남습니다.
+  - 한계: 오래된 항목을 지우는 정리 기능은 없습니다. 항목은 셰이더 변형 하나에 파일 하나이고, 내용이 바뀌면 같은 파일을 덮어씁니다.
 
 ## 3. Declarative Render Graph (`yr_rdg`)
 - Render pipelines can be inspected and composed declaratively via `.yun.rdg.json` or the C++ `RenderGraphBuilder` API.
