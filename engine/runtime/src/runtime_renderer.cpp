@@ -422,13 +422,21 @@ rhi::TextureHandle EngineRuntime::Impl::upload_texture_mips(const std::string& k
 }
 
 std::optional<std::string> EngineRuntime::Impl::upload_next_texture(PreparedModel& prepared) {
-    for (auto& [key, mips] : prepared.predecoded) {
-        if (mips.empty() || texture_cache.contains(key)) continue; // failed decode / shared: model upload
-        (void)upload_texture_mips(key, key.substr(0, key.rfind('|')), key.ends_with("|srgb"), mips);
-        mips = {}; // upload_prepared_model now finds it in texture_cache
-        return key;
+    // Smallest key first: a deterministic order (unordered_map iteration is not).
+    auto next = prepared.predecoded.end();
+    for (auto it = prepared.predecoded.begin(); it != prepared.predecoded.end(); ++it) {
+        if (it->second.empty() || texture_cache.contains(it->first)) continue; // failed decode / shared
+        if (next == prepared.predecoded.end() || it->first < next->first) next = it;
     }
-    return std::nullopt;
+    if (next == prepared.predecoded.end()) return std::nullopt;
+    std::string key = next->first;
+    const std::string path = key.substr(0, key.rfind('|'));
+    (void)upload_texture_mips(key, detail::path_to_utf8(detail::path_from_utf8(path).filename()),
+                              key.ends_with("|srgb"), next->second);
+    // Erased, not emptied: should the cached texture be gone by the time the model uploads, the
+    // model decodes it again instead of binding an empty (invalid) texture.
+    prepared.predecoded.erase(next);
+    return key;
 }
 
 Result<void> EngineRuntime::Impl::initialize_gpu() {

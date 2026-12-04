@@ -57,7 +57,8 @@ using streaming::StreamingState;
 constexpr f32 kMaxRadiusCells = 64.0f;
 constexpr u32 kMaxDestroyDelayFrames = 3600;
 constexpr f64 kMaxCoordM = 1.0e9; ///< beyond this the camera is treated as invalid (no cell math)
-constexpr f64 kCommitFrameMaxMs = 100.0; ///< see StreamingState::frame_commit_ms
+/// More step-only updates than a player frame has substeps (8): the host is not rendering.
+constexpr u32 kMaxStepsPerRenderedFrame = 8;
 
 /// floor(v / size) clamped to a safe i32 range (extreme / non-finite input cannot overflow the cast).
 [[nodiscard]] i32 cell_index(f64 v, f64 size) {
@@ -278,7 +279,10 @@ void EngineRuntime::Impl::update_streaming(bool render) {
                     .prepare_gpu = device != nullptr && pbr_initialized,
                 };
                 for (const auto& [key, model] : mesh_cache) req.resident_models.insert(key);
-                for (const auto& [key, tex] : texture_cache) req.resident_textures.insert(key);
+                for (const auto& [key, tex] : texture_cache) {
+                    // A texture staged for a model still committing may yet be released: decode it.
+                    if (!texture_staged(key)) req.resident_textures.insert(key);
+                }
 #ifdef YR_RUNTIME_HAS_PHASE3
                 req.physics = physics_initialized ? &physics_world : nullptr;
 #endif
@@ -297,18 +301,17 @@ void EngineRuntime::Impl::update_streaming(bool render) {
         }
     }
 
-    // 4. Commit under the frame budget: HLOD uploads, then per cell its models, then entity batches.
-    if (const f64 now = now_ms(config);
-        !s.frame_open || !s.rendered || now - s.frame_start_ms > kCommitFrameMaxMs) {
+    // 4. Commit under the frame budget: per cell its models then entity batches, then HLOD uploads.
+    if (!render && s.steps_since_render <= kMaxStepsPerRenderedFrame) ++s.steps_since_render; // saturates
+    if (!s.frame_open || s.steps_since_render > kMaxStepsPerRenderedFrame) {
         s.frame_commit_ms = 0.0;
         s.frame_commit_units = 0;
-        s.frame_start_ms = now;
         s.frame_open = true;
     }
     commit_streamed_cells();
     if (render) {
         s.frame_open = false;
-        s.rendered = true;
+        s.steps_since_render = 0;
     }
 
     // 5. HLOD proxies: visible within hlod_radius_m while their cell is not Active.
@@ -361,14 +364,8 @@ void EngineRuntime::Impl::commit_streamed_cells() {
         m.reset();
         return true;
     };
+    // Cells near the camera first (their colliders matter); HLOD proxies take what is left.
     bool stopped = false;
-    for (auto& [coord, h] : s.hlod) {
-        while (h.prepared) {
-            if (!may_run()) { stopped = true; break; }
-            (void)upload(h.prepared, h.staged);
-        }
-        if (stopped) break;
-    }
     for (auto it = s.cells.begin(); it != s.cells.end() && !stopped; ++it) {
         Cell& c = it->second;
         if (c.state != CellState::Ready && c.state != CellState::Committing) continue;
@@ -409,6 +406,13 @@ void EngineRuntime::Impl::commit_streamed_cells() {
         c.state = CellState::Active;
         c.payload.reset();
         ++s.stats.cell_loads;
+    }
+    for (auto& [coord, h] : s.hlod) {
+        if (stopped) break;
+        while (h.prepared) {
+            if (!may_run()) { stopped = true; break; }
+            (void)upload(h.prepared, h.staged);
+        }
     }
     s.stats.commit_units_last_update = units;
     s.stats.commit_ms_last_update = now_ms(config) - start;

@@ -93,7 +93,7 @@ void EngineRuntime::Impl::evict_streamed_model(const std::string& key) {
     mesh_cache.erase(mit);
     for (auto it = texture_cache.begin(); it != texture_cache.end();) {
         if (it->second.is_valid() && std::ranges::find(used, it->second) != used.end() &&
-            !texture_in_use(mesh_cache, it->second)) {
+            !texture_in_use(mesh_cache, it->second) && !texture_staged(it->first)) {
             pd.textures.push_back(it->second);
             it = texture_cache.erase(it);
         } else {
@@ -101,6 +101,17 @@ void EngineRuntime::Impl::evict_streamed_model(const std::string& key) {
         }
     }
     if (!pd.buffers.empty() || !pd.textures.empty()) s.pending.push_back(std::move(pd));
+}
+
+bool EngineRuntime::Impl::texture_staged(const std::string& key) const {
+    if (!streaming) return false;
+    for (const auto& [coord, c] : streaming->cells) {
+        if (std::ranges::find(c.staged, key) != c.staged.end()) return true;
+    }
+    for (const auto& [coord, h] : streaming->hlod) {
+        if (std::ranges::find(h.staged, key) != h.staged.end()) return true;
+    }
+    return false;
 }
 
 void EngineRuntime::Impl::release_staged_textures(std::vector<std::string>& keys) {

@@ -118,13 +118,12 @@ struct StreamingState {
     u64 update_index = 0;
     /// The commit budget is per rendered frame, shared by its step_simulation substeps and the
     /// render (a per-update budget let N substeps commit N + 1 budgets in one frame). It refills at
-    /// the first update after a render, every update while nothing renders, and after
-    /// kCommitFrameMaxMs without a render (a host stepping without rendering still commits).
+    /// the first update after a render, and at every update once more step-only updates ran than
+    /// a frame has substeps (a host that steps without rendering: headless, playtest, minimized).
     f64 frame_commit_ms = 0.0;
     u32 frame_commit_units = 0;
-    f64 frame_start_ms = 0.0;
     bool frame_open = false;
-    bool rendered = false;
+    u32 steps_since_render = 9; ///< > kMaxStepsPerRenderedFrame (8): never rendered, every update refills
 
     std::shared_ptr<DoneQueue> done = std::make_shared<DoneQueue>();
     StreamingStats stats{};

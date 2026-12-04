@@ -320,6 +320,8 @@ struct EngineRuntime::Impl {
     /// Destroys (delayed) textures upload_next_texture staged for a model that no cached model
     /// references, e.g. its cell unloaded mid-commit; clears `keys`.
     void release_staged_textures(std::vector<std::string>& keys);
+    /// True while a model still committing (cell or HLOD) staged the texture `key`: evictions keep it.
+    [[nodiscard]] bool texture_staged(const std::string& key) const;
     /// Erases the motion-vector history of an entity's model instances.
     void forget_motion(flecs::entity e);
     /// Declared last: destroyed first, joining its worker threads before anything they use.
