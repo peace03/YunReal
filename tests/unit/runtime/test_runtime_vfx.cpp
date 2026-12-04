@@ -341,3 +341,19 @@ TEST_CASE("Runtime VFX: effects and glass composite in object order", "[runtime]
     CHECK(shown.max > 32);
     CHECK(hidden.max * 4 < shown.max);
 }
+
+TEST_CASE("Runtime VFX: with an effect on, glass takes the late path whatever its distance",
+          "[runtime][vfx][transparent][gpu]") {
+    TempDirGuard tmp;
+    // Pane against the sky, farther than the effect (off to the right): the early path loses it to
+    // the sky pass, the late path keeps it. A per-frame distance split used to pick the early one.
+    const std::string fx = vfx("Fx", "[0.5, 0.6, 3.0]", true);
+    const auto without = render_ldr(write_glass_scene(tmp.dir, "fx", fx), kFrames);
+    if (without.empty()) {
+        SKIP("Headless Vulkan runtime unavailable");
+    }
+    const auto with = render_ldr(write_glass_scene(tmp.dir, "fxp", fx + pane("[-1.5, 1.5, -1.5]")), kFrames);
+    const DiffStats d = diff(with, without);
+    INFO("far pane against the sky: max " << d.max << ", left sum " << d.left);
+    CHECK(d.max > 16);
+}

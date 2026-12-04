@@ -529,14 +529,14 @@ struct PbrPipelineDesc {
     bool reversed_z = false;
 };
 
-/// Deferred PBR rendering pipeline (CSM shadows, G-Buffer, IBL bake, GTAO, Cook-Torrance lighting).
-/// Distance window of PbrPipeline::render_transparent (squared camera distances).
+/// Distance window of PbrPipeline::render_transparent (squared camera distances; NaN counts as +inf).
 struct PbrTransparentRange {
     f32 near_sq = 0.0f;
     f32 far_sq = std::numeric_limits<f32>::infinity();
     bool water = true;
 };
 
+/// Deferred PBR rendering pipeline (CSM shadows, G-Buffer, IBL bake, GTAO, Cook-Torrance lighting).
 class PbrPipeline {
 public:
     PbrPipeline();
@@ -602,11 +602,11 @@ public:
                                                   rhi::TextureHandle depth_tex,
                                                   rhi::TextureHandle hdr_lit,
                                                   const PbrTransparentRange& range = {});
-    /// AI VFX P2: transparent draws nearer than `distance_sq` (squared camera distance of their
-    /// origin) are left out of the RDG deferred_lighting pass from the next register_with_rdg on;
-    /// the caller draws them later, interleaved with the VFX effects (render_transparent with
-    /// range {.., .., water = false}). 0 (default) = every transparent draw in deferred_lighting.
-    void set_late_transparent_cutoff(f32 distance_sq) noexcept;
+    /// AI VFX P2: `true` leaves every transparent draw (not the water) out of the RDG
+    /// deferred_lighting pass from the next register_with_rdg on; the caller draws them later,
+    /// interleaved with the VFX effects (render_transparent with range {.., .., water = false}).
+    /// false (default) = every transparent draw in deferred_lighting.
+    void set_late_transparents(bool late) noexcept;
     /// Terrain drawn by render_gbuffer/render_shadow_cascades (and their RDG passes) until
     /// replaced; std::nullopt removes it. The textures stay owned by the caller.
     void set_terrain(std::optional<PbrTerrainData> terrain);

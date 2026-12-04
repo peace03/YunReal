@@ -465,11 +465,11 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     } else {
         pbr_pipeline.set_water_ray_scene({});
     }
-    // AI VFX P2: enabled VfxEffects. Transparent draws nearer than the farthest effect leave
-    // deferred_lighting and composite with the effects (object-level order, see below). No effect =
-    // cutoff 0 = the transparent and water paths exactly as without VFX.
+    // AI VFX P2: enabled VfxEffects. While any is on, every transparent mesh (not the water) leaves
+    // deferred_lighting and composites with the effects (object-level order, see below); a
+    // per-frame distance split would flip glass between the two paths as the camera moves. No
+    // effect = the transparent and water paths exactly as without VFX.
     std::vector<render::VfxEffectInstance> vfx_instances;
-    f32 late_cutoff_sq = 0.0f;
     std::vector<render::PbrDrawItem> late_transparents;
     if (config.enable_particles && !vfx_failed) {
         world.raw().each([&](flecs::entity e, const ecs::Transform& tr, const ecs::VfxEffect& fx) {
@@ -483,16 +483,11 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         });
     }
     if (!vfx_instances.empty() && ensure_vfx_effects()) {
-        for (const auto& inst : vfx_instances) {
-            const f32 d = render::vfx_effect_distance_sq(*inst.recipe, inst.position, camera.position);
-            if (std::isfinite(d)) late_cutoff_sq = (std::max)(late_cutoff_sq, d);
-        }
         for (const auto& d : draws) {
             if (d.material.is_transparent()) late_transparents.push_back(d);
         }
-        if (late_transparents.empty()) late_cutoff_sq = 0.0f;
     }
-    pbr_pipeline.set_late_transparent_cutoff(late_cutoff_sq);
+    pbr_pipeline.set_late_transparents(!late_transparents.empty());
 #endif
     if (auto r = pbr_pipeline.register_with_rdg(render_graph, camera, lights, draws); !r) {
         return std::unexpected(r.error());
@@ -543,8 +538,8 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         alive_particles = gpu_particles.stats().alive_estimate;
     }
     // AI VFX P2: enabled VfxEffects (gathered above), same composite point as the particles. None =
-    // no pass. Transparent objects nearer than the farthest effect were left out of deferred_lighting
-    // and composite here, interleaved with the effects by distance.
+    // no pass. The transparent meshes left out of deferred_lighting composite here, interleaved with
+    // the effects by squared camera distance.
     if (vfx_instances.empty()) {
         vfx_effects.release_effects(); // all off or none in the scene: free the buffers, restart later
     } else {
@@ -558,16 +553,18 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
             .sun_radiance = {lights.sun.color[0] * sun_scale, lights.sun.color[1] * sun_scale, lights.sun.color[2] * sun_scale},
             .irradiance_cubemap = env.irradiance_cubemap};
         render::VfxTransparentDraw late;
-        if (late_cutoff_sq > 0.0f) {
-            late = [this, cam = camera, lights, env, cutoff = late_cutoff_sq,
+        if (!late_transparents.empty()) {
+            late = [this, cam = camera, lights, dynamic_sky,
                     glass = std::move(late_transparents)](rhi::IRhiCommandList& cmd, const render::RdgExecutionContext& ctx,
                                                           f32 near_sq, f32 far_sq) -> Result<void> {
                 render::PbrCameraData c = cam;
                 c.width = ctx.width;
                 c.height = ctx.height;
-                return pbr_pipeline.render_transparent(*ctx.device, cmd, c, lights, glass, env, ctx.texture("depth"),
+                // Read at execution, as deferred_lighting does: a dynamic_sky rebake this frame applies.
+                const render::IblResources glass_env = dynamic_sky ? pbr_pipeline.current_ibl() : ibl;
+                return pbr_pipeline.render_transparent(*ctx.device, cmd, c, lights, glass, glass_env, ctx.texture("depth"),
                                                        ctx.texture("hdr_lit"),
-                                                       {.near_sq = near_sq, .far_sq = (std::min)(far_sq, cutoff), .water = false});
+                                                       {.near_sq = near_sq, .far_sq = far_sq, .water = false});
             };
         }
         auto registered = vfx_effects.initialized()

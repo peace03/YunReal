@@ -54,9 +54,11 @@ Result<void> PbrPipeline::render_transparent(rhi::IRhiDevice& device,
         if (!draws[i].material.is_transparent()) {
             continue;
         }
-        const f32 d = distance_sq_to_camera(draws[i], camera);
-        // Default range keeps every draw, NaN/inf distances included (as before the range existed).
-        if (!(d < range.near_sq) && (std::isinf(range.far_sq) || !(d >= range.far_sq))) {
+        // NaN sorts and windows as +inf: in exactly one of the caller's [near, far) windows (the one
+        // ending at +inf), so the default range keeps every draw, as before the range existed.
+        const f32 raw = distance_sq_to_camera(draws[i], camera);
+        const f32 d = std::isnan(raw) ? std::numeric_limits<f32>::infinity() : raw;
+        if (d >= range.near_sq && (d < range.far_sq || std::isinf(range.far_sq))) {
             order.emplace_back(d, i);
         }
     }
@@ -189,8 +191,8 @@ Result<void> PbrPipeline::render_transparent(rhi::IRhiDevice& device,
     return {};
 }
 
-void PbrPipeline::set_late_transparent_cutoff(f32 distance_sq) noexcept {
-    if (impl_) impl_->late_transparent_cutoff_sq = std::isfinite(distance_sq) ? (std::max)(distance_sq, 0.0f) : 0.0f;
+void PbrPipeline::set_late_transparents(bool late) noexcept {
+    if (impl_) impl_->late_transparents = late;
 }
 
 Result<void> PbrPipeline::Impl::snapshot_texture(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,
