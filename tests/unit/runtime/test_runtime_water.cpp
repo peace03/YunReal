@@ -197,3 +197,45 @@ TEST_CASE("Runtime water reflection modes: planar/rt add their passes only when 
         CHECK(max_rel_diff(rt, ssr) == 0.0f); // no ray query: "rt" renders as "ssr"
     }
 }
+
+TEST_CASE("Runtime water reflection switches rt -> ssr -> rt in one runtime", "[runtime][water][vulkan]") {
+    // Switching away from "rt" tears the acceleration-structure-only RT-GI down; switching back
+    // rebuilds it and the water traces again, with the sync-validated device staying clean.
+    const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+    const auto dir = std::filesystem::temp_directory_path() / ("yr_runtime_water_switch_" + std::to_string(stamp));
+    std::filesystem::create_directories(dir);
+    const auto path = dir / "water.yun.scene.json";
+    std::ofstream(path, std::ios::binary) << scene(R"(,
+    { "id": "Box", "components": { "Transform": { "position": [0, 2, -12], "scale": [2, 2, 2] },
+        "MeshRenderer": { "mesh": "procedural://cube" } } })" +
+                                                   water_entity("Sea", true, 0.0f, ", \"reflection_mode\": \"rt\""));
+    {
+        yr::runtime::EngineRuntime rt;
+        REQUIRE(rt.initialize({.headless = true, .enable_validation = true, .enable_rhi = true,
+                               .enable_physics = false, .enable_audio = false, .enable_animation = false,
+                               .enable_scripts = false, .enable_rt_gi = false, .enable_particles = false,
+                               .width = kW, .height = kH}));
+        REQUIRE(rt.load_scene_file(path).has_value());
+        const bool ray_query = rt.rhi_device()->capabilities().ray_query_supported;
+        for (const char* mode : {"rt", "ssr", "rt"}) {
+            rt.world().raw().each([&](yr::ecs::WaterSurface& w) { w.reflection_mode = mode; });
+            REQUIRE(rt.render_frame().has_value());
+            auto report = rt.profile_frame(1);
+            REQUIRE(report.has_value());
+            const auto has = [&](const char* name) {
+                return std::any_of(report->passes.begin(), report->passes.end(),
+                                   [&](const auto& p) { return p.pass_name == name; });
+            };
+            const bool traced = ray_query && std::string(mode) == "rt";
+            INFO("mode " << mode << " ray_query " << ray_query);
+            CHECK(has("pbr_water"));
+            CHECK(has("pbr_water_rt_trace") == traced);
+            // The accel-only RT-GI exists only while "rt" is selected (torn down on ssr, rebuilt after).
+            CHECK((rt.last_frame_stats().rt_instances > 0u) == traced);
+        }
+        CHECK(rt.rhi_device()->validation_error_count() == 0u);
+        rt.shutdown();
+    }
+    std::error_code ec;
+    std::filesystem::remove_all(dir, ec);
+}
