@@ -83,7 +83,8 @@ inline constexpr u32 kVfxMaxRibbonPoints = 64;
 
 /// Validates `json` against `schema_json` (JSON Schema subset: type, properties, required,
 /// additionalProperties, enum, minimum/maximum, minItems/maxItems, items, minLength, $ref) and
-/// returns the recipe. Errors name the offending JSON path.
+/// returns the recipe. Errors name the offending JSON path. A schema keyword outside that subset,
+/// or one with the wrong JSON type, is itself a SchemaValidationError.
 [[nodiscard]] Result<VfxRecipe> parse_vfx_recipe(std::string_view json, std::string_view schema_json);
 
 /// Reads the recipe file and validates it against schemas/yun.vfx.schema.json.

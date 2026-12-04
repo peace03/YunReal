@@ -12,6 +12,9 @@
 
 namespace yr::render {
 
+/// Upper bound for one advance() call: 30 s prewarm at the CLI maximum of 100 fps is 3000 steps.
+inline constexpr u32 kVfxMaxAdvanceSteps = 4096;
+
 enum class VfxBackground : u32 { Dark = 0, Light };
 
 struct VfxReviewDesc {
@@ -50,6 +53,7 @@ public:
     /// Back to t = 0 (unborn particles, staggered first spawns).
     [[nodiscard]] Result<void> reset();
     /// Runs `steps` fixed simulation steps in one submission ("vfx_simulate" timings).
+    /// More than kVfxMaxAdvanceSteps is rejected with InvalidArgument (split long warmups).
     [[nodiscard]] Result<void> advance(u32 steps, f32 dt);
     /// Renders the current state; returns display-referred sRGB RGBA8.
     [[nodiscard]] Result<asset::ImageRgba8> render(const PbrCameraData& camera, VfxBackground background);

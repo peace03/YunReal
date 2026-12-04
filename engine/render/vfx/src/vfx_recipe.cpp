@@ -1,5 +1,7 @@
 #include "yunreal/render/vfx_recipe.hpp"
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <fstream>
 #include <glaze/glaze.hpp>
@@ -44,8 +46,45 @@ using Json = glz::generic;
     return false;
 }
 
+/// The schema is read from disk at run time (or passed in), so a malformed keyword must fail
+/// instead of silently disabling its check.
+[[nodiscard]] Result<void> check_schema_node(const Json& s, const std::string& path) {
+    const auto bad = [&](std::string_view key, std::string_view want) {
+        return fail(path, "schema keyword \"" + std::string(key) + "\" must be " + std::string(want));
+    };
+    const auto* node = s.get_if<Json::object_t>();
+    if (!node) return fail(path, "schema node must be an object");
+    constexpr std::array<std::string_view, 18> kKeywords{
+        "$schema", "$id", "title", "description", "default", "$defs", "$ref", "type", "minimum", "maximum",
+        "minLength", "minItems", "maxItems", "items", "enum", "properties", "required", "additionalProperties"};
+    for (const auto& [key, value] : *node) {
+        if (std::ranges::find(kKeywords, key) == kKeywords.end()) return fail(path, "schema keyword \"" + key + "\" is not supported");
+    }
+    if (const Json* t = member(s, "type")) {
+        constexpr std::array<std::string_view, 6> kTypes{"object", "array", "string", "boolean", "number", "integer"};
+        const auto* type = t->get_if<std::string>();
+        if (!type || std::ranges::find(kTypes, *type) == kTypes.end()) return bad("type", "one of object|array|string|boolean|number|integer");
+    }
+    for (const std::string_view key : {"minimum", "maximum", "minLength", "minItems", "maxItems"}) {
+        const Json* k = member(s, key);
+        if (k && (!k->holds<double>() || !std::isfinite(k->get<double>()))) return bad(key, "a finite number");
+    }
+    for (const std::string_view key : {"properties", "items", "$defs"}) {
+        const Json* k = member(s, key);
+        if (k && !k->holds<Json::object_t>()) return bad(key, "an object");
+    }
+    if (const Json* e = member(s, "enum"); e && !e->holds<Json::array_t>()) return bad("enum", "an array");
+    if (const Json* r = member(s, "required")) {
+        const auto* arr = r->get_if<Json::array_t>();
+        if (!arr || std::ranges::any_of(*arr, [](const Json& k) { return !k.holds<std::string>(); })) return bad("required", "an array of strings");
+    }
+    if (const Json* a = member(s, "additionalProperties"); a && !a->holds<bool>()) return bad("additionalProperties", "a boolean");
+    return {};
+}
+
 // ponytail: JSON Schema subset the recipe schema uses; add keywords here when the schema needs them.
 [[nodiscard]] Result<void> validate(const Json& v, const Json& s, const Json& root, const std::string& path) {
+    if (auto r = check_schema_node(s, path); !r) return r;
     if (const Json* ref = member(s, "$ref")) {
         constexpr std::string_view kPrefix = "#/$defs/";
         const auto* str = ref->get_if<std::string>();

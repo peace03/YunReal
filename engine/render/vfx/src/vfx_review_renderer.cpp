@@ -240,6 +240,9 @@ Result<void> VfxReviewRenderer::reset() {
 
 Result<void> VfxReviewRenderer::advance(u32 steps, f32 dt) {
     if (!(dt > 0.0f) || !std::isfinite(dt)) return make_error(ErrorCode::InvalidArgument, "dt must be finite and > 0.");
+    if (steps > kVfxMaxAdvanceSteps) {
+        return make_error(ErrorCode::InvalidArgument, "advance() steps " + std::to_string(steps) + " exceeds " + std::to_string(kVfxMaxAdvanceSteps) + ".");
+    }
     Impl& i = *impl_;
     if (auto r = i.ensure_gpu(); !r) return r;
     if (steps == 0) return {};

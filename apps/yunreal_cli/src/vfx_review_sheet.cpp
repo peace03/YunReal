@@ -193,14 +193,21 @@ Result<VfxReviewReport> run_vfx_review(const VfxReviewOptions& opts) {
     fit = std::sqrt(fit);
     const f32 far_plane = fit * kZooms.back().distance_scale * 4.0f + 10.0f;
 
+    const f32 dt = 1.0f / static_cast<f32>(opts.fps);
+    const u32 prewarm_steps = static_cast<u32>(std::lround(recipe->prewarm_sec * static_cast<f32>(opts.fps)));
+    const u32 clip_frames = (std::max)(1u, static_cast<u32>(std::lround(recipe->duration_sec * static_cast<f32>(opts.fps))));
+    // Stills and clip frames are held in memory for the contact sheet and the GIF: cap their pixels
+    // (2^28 = 1 GiB of RGBA8; the 384x216 default with 3 s at 25 fps is ~10M).
+    if (opts.width > 8192 || opts.height > 8192 || (48u + u64{clip_frames}) * opts.width * opts.height > (u64{1} << 28)) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "Review sheet too large: (48 stills + " + std::to_string(clip_frames) +
+                              " frames) x width x height exceeds 2^28 pixels; lower --width/--height/--fps or duration_sec.");
+    }
+
     auto device = rhi::create_rhi_device({.backend = rhi::BackendKind::Vulkan, .headless = true,
                                           .enable_validation = false, .enable_gpu_timestamps = true});
     if (!device) return std::unexpected(device.error());
     auto& dev = **device;
-
-    const f32 dt = 1.0f / static_cast<f32>(opts.fps);
-    const u32 prewarm_steps = static_cast<u32>(std::lround(recipe->prewarm_sec * static_cast<f32>(opts.fps)));
-    const u32 clip_frames = (std::max)(1u, static_cast<u32>(std::lround(recipe->duration_sec * static_cast<f32>(opts.fps))));
 
     VfxReviewReport report{.recipe = opts.recipe_path, .name = recipe->name, .seed = recipe->seed, .width = opts.width,
                            .height = opts.height, .fps = opts.fps, .prewarm_steps = prewarm_steps};

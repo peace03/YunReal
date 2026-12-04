@@ -154,3 +154,19 @@ TEST_CASE("vfx-review renders the sample vortex sheet bit-identically for one se
     CHECK(golden->golden->ssim == 1.0);
     std::filesystem::remove_all(tmp);
 }
+
+TEST_CASE("vfx-review rejects a sheet whose stills and frames exceed the pixel budget", "[vfx][review][cli]") {
+    // Checked before any GPU work: 3 s at 100 fps of 4096x4096 would hold ~60 GiB of frames.
+    cli::VfxReviewOptions o{.recipe_path = (repo_root() / "samples" / "vfx" / "vortex.yun.vfx.json").string(),
+                            .out_dir = (std::filesystem::temp_directory_path() / "yr_vfx_review_budget").string(),
+                            .width = 4096,
+                            .height = 4096,
+                            .fps = 100,
+                            .cost_width = 0};
+    auto r = cli::run_vfx_review(o);
+    REQUIRE_FALSE(r.has_value());
+    CHECK(r.error().code == ErrorCode::InvalidArgument);
+    CHECK(r.error().message.find("too large") != std::string::npos);
+    std::filesystem::remove_all(o.out_dir);
+}
+

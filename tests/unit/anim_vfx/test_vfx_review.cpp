@@ -148,6 +148,10 @@ TEST_CASE("VfxReviewRenderer creates GPU state lazily and fails once without ret
     CHECK_FALSE(idle.gpu_resources_created()); // initialize alone compiles and allocates nothing
     REQUIRE(idle.render(front_camera(), VfxBackground::Light).has_value());
     CHECK(idle.gpu_resources_created());
+    REQUIRE(idle.advance(kVfxMaxAdvanceSteps, 0.01f).has_value()); // the cap itself is allowed
+    auto too_many = idle.advance(kVfxMaxAdvanceSteps + 1u, 0.01f);
+    REQUIRE_FALSE(too_many.has_value());
+    CHECK(too_many.error().code == ErrorCode::InvalidArgument);
     idle.destroy();
     CHECK_FALSE(idle.gpu_resources_created());
 

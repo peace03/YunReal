@@ -103,3 +103,27 @@ TEST_CASE("VFX recipe v0: invalid input is rejected with the JSON path", "[vfx][
     REQUIRE_FALSE(not_json.has_value());
     CHECK(not_json.error().code == ErrorCode::ParseError);
 }
+
+TEST_CASE("VFX recipe v0: a malformed or unsupported schema keyword is an error", "[vfx][recipe]") {
+    // The schema is read from disk at run time, so a broken keyword must not silently skip its check.
+    const auto expect_schema_error = [](const std::string& schema_json, const std::string& fragment) {
+        auto r = parse_vfx_recipe(R"({"a":1})", schema_json);
+        REQUIRE_FALSE(r.has_value());
+        CHECK(r.error().code == ErrorCode::SchemaValidationError);
+        INFO(r.error().message);
+        CHECK(r.error().message.find(fragment) != std::string::npos);
+    };
+    expect_schema_error(R"({"type":"object","properties":{"a":{"type":5}}})", "\"type\" must be");
+    expect_schema_error(R"({"type":"dict"})", "\"type\" must be");
+    expect_schema_error(R"({"type":"object","properties":{"a":{"minimum":"0"}}})", "\"minimum\" must be");
+    expect_schema_error(R"({"type":"object","properties":{"a":{"maximum":null}}})", "\"maximum\" must be");
+    expect_schema_error(R"({"type":"object","properties":{"a":{"maxItems":true}}})", "\"maxItems\" must be");
+    expect_schema_error(R"({"type":"object","properties":{"a":{"minItems":"1"}}})", "\"minItems\" must be");
+    expect_schema_error(R"({"type":"object","properties":{"a":{"minLength":[1]}}})", "\"minLength\" must be");
+    expect_schema_error(R"({"type":"object","properties":[]})", "\"properties\" must be");
+    expect_schema_error(R"({"type":"object","properties":{"a":{"enum":1}}})", "\"enum\" must be");
+    expect_schema_error(R"({"type":"object","required":"a"})", "\"required\" must be");
+    expect_schema_error(R"({"type":"object","additionalProperties":"no"})", "\"additionalProperties\" must be");
+    expect_schema_error(R"({"type":"object","properties":{"a":{"exclusiveMinimum":0}}})", "\"exclusiveMinimum\" is not supported");
+    expect_schema_error(R"({"type":"object","properties":{"a":1}})", "schema node must be an object");
+}
