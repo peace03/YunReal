@@ -183,3 +183,114 @@
 - `yr_anim_vfx_tests "[vfx]"`: 20건, 1471개 단언 통과. 단계마다 실행했습니다.
   - 3단계 중 1회 실행에서 일부가 중단되듯 실패했습니다(단언 793개만 실행). 이어서 3회 연속 다시 돌렸을 때는 모두 통과해 재현되지 않았습니다. GPU 공유에 따른 흔들림으로 봅니다. P1 보고서에도 같은 현상이 있었습니다.
 - P1 비트 동일: 단계 1~6 커밋마다 `vortex` 시트 126개 파일의 sha256이 변경 전 빌드와 같았습니다.
+
+## 6. 두 번째 묶음 — RHI 블렌드 모드와 메인 런타임 연동
+
+### 6.0 요약
+
+| 커밋 | 내용 |
+|---|---|
+| `7267fc6` | Codex 교차 리뷰 지적 수정: 단계 감쇠가 예산을 넘지 않도록(예산 < 활성 레이어 수면 오류), 빈 가독성 측정은 게이트 실패로 처리. 테스트 2건 추가 |
+| `8cffbd8` | B1: `rhi::BlendEquation {Alpha(기본), Additive, Premultiplied}` + `GraphicsPipelineDesc::blend_equation`, Vulkan(NVRHI) 계수 매핑, `[rhi][blend]` 테스트(31개 단언) |
+| `a1cbe13` | B2-1: `ecs::VfxEffect {recipe, tier, enabled}` 컴포넌트, 씬 코덱(직렬화·필터), `yun.scene.schema.json`, Flecs 등록·스키마 리플렉션, 스트리밍 셀 제거 목록 |
+| `9922ab0` | B2-2: `render::VfxEffects` 와 런타임 연동 — `taa` 앞 `hdr_lit` 합성, 깊이 SRV 비교(가림·소프트), 태양+IBL 조명, 프리멀티 블렌드, 정렬, 씬 활성화 사전 생성. 런타임 테스트 2건 |
+
+- 기존 블렌드의 기본값은 `Alpha` = 이전과 같은 SrcAlpha/InvSrcAlpha(색), One/InvSrcAlpha(알파)입니다. 테스트가 기본값과 `Alpha` 결과가 같음을 픽셀 값으로 확인합니다.
+- 메싱렛 파이프라인에 이미 있는 `rhi::BlendMode {Opaque, AlphaBlend}`와 이름이 겹치지 않도록 새 enum은 `BlendEquation`으로 두었습니다.
+
+### 6.1 메인 런타임 경로
+
+프레임 순서(실측 패스 목록): `pbr_deferred_lighting`(물·투명 포함) → `PostFx_Sky` → 볼류메트릭 포그 → **`vfx_effects_simulate` → `vfx_effects_draw`** → `PostFx_TAA` → 블룸 → 톤매핑. 블룸은 VFX 가 그린 HDR 을 그대로 받습니다.
+
+- **합성**: 레거시 `ParticleEmitter` 와 같은 방식(`add_pass_before("taa")`, 없으면 경고 후 끝에 추가). RGB 만 쓰고 `hdr_lit` 알파는 보존합니다.
+- **깊이**: 메인 `depth`(D32, reversed-Z)를 SRV 로 읽어 `inv_view_proj` 로 장면 거리를 복원합니다(0 = 하늘). 이 거리로 가림과 소프트 파티클(`soft` m 페이드)을 셰이더에서 처리합니다. 깊이 첨부는 쓰지 않습니다.
+- **조명**: 런타임 `lights.sun`(색 × lux / 30000, `pbr_transparent` 와 같은 환산)과 IBL 조도 큐브맵(`dynamic_sky` 면 `current_ibl()`)을 씁니다. 확산 = 조도 + 태양 × wrap / π.
+- **블렌드**: `Premultiplied`(One / InvSrcAlpha). 알파 레이어는 (rgb·a, a), 가산 레이어는 (rgb·a, 0)을 내므로 둘이 한 번의 정렬된 드로를 공유합니다. 런타임 경로에는 P1 의 1/256 우회가 없습니다.
+- **정렬**: 이펙트 간은 `sort_priority` → 경계 중심 거리, 이펙트 안은 입자 깊이(리뷰와 같은 `build_draw_order`). 상태 버퍼를 3칸 링으로 복사하고 **2프레임 전 것을 비차단으로 읽습니다**(`read_buffer`, `wait_idle` 없음). 오래된 상태이므로 죽은 입자도 목록에 남기고 버텍스 셰이더에서 퇴화시킵니다(팝 방지).
+- **LOD·단계**: `vfx_select_lod`(게임 카메라 기준)와 `apply_vfx_tier`(컴포넌트의 `tier`)를 그대로 씁니다.
+- **사전 생성**: 씬에 `VfxEffect` 가 하나라도 있으면(꺼져 있어도) 씬 활성화 때 셰이더 컴파일·PSO 생성과 레시피 로드·티어 적용을 끝냅니다. 프레임 스레드에서는 셰이더를 컴파일하지 않습니다. 인스턴스 집합(엔티티 id·레시피 키)이 바뀌면 버퍼만 다시 만들고 GPU 에서 리셋합니다. 위치 변화는 매 프레임 레이어 버퍼에 반영됩니다.
+- **없을 때**: 켜진 `VfxEffect` 가 없으면 패스도, RDG 리소스도, 버퍼 업로드도 없습니다.
+
+### 6.2 비트 동일 확인
+
+| 확인 | 결과 |
+|---|---|
+| `VfxEffect` 없는 씬 vs 꺼진 `VfxEffect` 씬 (`[runtime][vfx]`) | 최종 이미지 바이트 동일, `vfx_effects_*` 패스 없음 |
+| 레거시 `ParticleEmitter` 씬 vs 같은 씬 + 꺼진 `VfxEffect` | 바이트 동일, `particle_*` 패스는 돌고 VFX 패스는 없음 |
+| 벽 뒤에 완전히 가려진 `VfxEffect` | VFX 패스는 돌지만 최종 이미지 바이트 동일(깊이 가림) |
+| 보이는 `VfxEffect` | 최대 채널 차이 > 32, 변화의 80% 이상이 이펙트가 있는 왼쪽 절반 |
+| 1280×720 캡처: 효과 없음 vs 꺼진 `VfxEffect` | `lit.png` 바이트 동일 |
+| 리뷰 렌더러 P1(`vortex` 시트 126개 파일 sha256) | 변경 전 빌드와 동일 |
+| 레거시 파티클 테스트 `[particles]` | 5건 403개 단언 통과 |
+
+### 6.3 비용 (ms)
+
+`yunreal_player --headless`, 1280×720, 120프레임, 디버그 빌드, 5회 중앙값. 카메라 12 m(far LOD). GPU 는 마지막 프레임의 패스 타이머입니다.
+
+| 씬 | `vfx_effects_simulate` GPU | `vfx_effects_draw` GPU | 그려진 삼각형 | 프레임 CPU | 프레임 GPU |
+|---|---|---|---|---|---|
+| 효과 없음 | — | — | — | 5.42 | 1.095 |
+| `vortex_p2` high | 0.0058 | 0.0240 | 7568 | 8.46 (+3.0) | 1.123 |
+| `vortex_p2` low | 0.0050 | 0.0104 | 1100 | 6.25 (+0.8) | 1.107 |
+
+- GPU 비용은 0.03 ms 안팎입니다. 레거시 파티클과 같은 자릿수입니다.
+- CPU 증가분 대부분은 매 프레임 정렬 목록을 다시 만드는 비용과 레이어 재패킹입니다(디버그 빌드, high 16k 슬롯). 릴리스 빌드에서는 크게 줄겠지만, 입자 수에 비례하므로 GPU 정렬로 옮기는 것이 다음 할 일입니다(6.6).
+
+### 6.4 캡처
+
+![런타임 VFX: 효과 없음 / high / low](img/07_runtime_vfx.png)
+
+*그림 6.1 — 메인 런타임(`yunreal_player`) 1280×720, 왼쪽부터 효과 없음, `vortex_p2` high, low. 바닥 먼지는 태양·IBL 로 조명되고 소프트 파티클로 바닥과 부드럽게 만납니다.*
+
+![런타임 VFX 확대](img/08_runtime_vfx_crop.png)
+
+*그림 6.2 — high 확대. 깔때기·먼지·파편 리본이 한 번의 정렬된 프리멀티 드로로 합성되고, TAA·블룸·톤매핑을 거칩니다.*
+
+### 6.5 바뀐 공유 파일과 셰이더
+
+VFX 모듈·리뷰 CLI 밖에서 바뀐 파일입니다.
+
+| 영역 | 파일 | 변경 |
+|---|---|---|
+| RHI 공개 헤더(PM 잠금 해제분) | `engine/rhi/include/yunreal/rhi/rhi_types.hpp` | `BlendEquation` enum, `GraphicsPipelineDesc::blend_equation`(기본 `Alpha`) |
+| RHI Vulkan | `engine/rhi/src/rhi_device_vk.cpp` | 블렌드 계수 매핑(기본 경로는 이전과 같은 계수) |
+| ECS | `engine/ecs/include/yunreal/ecs/components.hpp`, `scene_codec.hpp`, `src/scene_codec.cpp`, `src/world.cpp` | `VfxEffect` 컴포넌트·코덱·등록 |
+| 스키마 | `schemas/yun.scene.schema.json` | `VfxEffect` 절 |
+| 런타임 | `engine/runtime/src/runtime_internal.hpp`, `runtime_frame.cpp`, `runtime_sim.cpp`, `runtime_renderer.cpp`, `runtime_streaming_cells.cpp` | 사전 생성·프레임 등록·해제·스트리밍 제거 목록 |
+| 테스트 | `tests/unit/rhi/test_rhi.cpp`, `tests/unit/runtime/test_runtime_vfx.cpp`(새 파일), `tests/unit/runtime/CMakeLists.txt` | |
+
+- 셰이더: `shaders/vfx/vfx_review.slang` 에 `fs_draw_main` 과 바인딩 13(조도 큐브)·14(샘플러)를 **추가만** 했습니다. 기존 엔트리는 그대로이고 P1 SPIR-V 결과도 같습니다(시트 해시 동일). PBR·PostFX 셰이더와 렌더 그래프 JSON 은 바꾸지 않았습니다.
+- VFX 모듈 안: `vfx_effects.hpp/.cpp`(새 파일), `resolve_shader_dir` 공개, `build_draw_order(..., include_dead)` 인자 추가(기본값 = 이전 동작).
+
+### 6.6 한계
+
+1. **CPU 정렬**: 2프레임 늦은 상태로 정렬합니다. 빠르게 움직이는 입자는 순서가 잠깐 틀릴 수 있습니다. CPU 비용은 입자 수에 비례합니다(디버그 high +3 ms). GPU 비토닉 정렬이 다음 단계입니다.
+2. **레이어 상한**: 한 프레임의 모든 `VfxEffect` 를 합쳐 `kVfxMaxLayers`(16) 레이어와 `kVfxMaxSlots` 입자까지만 그립니다. 넘는 이펙트는 경고 한 번 뒤 건너뜁니다. 정렬용 레이어 마스크가 `u32` 이기도 합니다. 여러 이펙트를 동시에 쓰는 게임 씬에는 이펙트별 패킹(드로 여러 번)이나 64비트 이상 마스크가 필요합니다.
+3. **시드 공유**: 모든 인스턴스가 첫 이펙트의 `seed` 를 씁니다(리뷰 렌더러와 같음). 같은 레시피를 두 곳에 두면 무늬가 같아집니다. 엔티티 id 를 시드에 섞는 것은 작은 변경입니다.
+4. **포그·대기 원근 미적용**: VFX 는 볼류메트릭 포그 **뒤에** 합성되므로 먼 이펙트가 안개에 잠기지 않습니다.
+5. **인스턴스 집합이 바뀌면 리셋**: 켜고 끄거나 레시피·티어를 바꾸면 그 프레임에 `wait_idle` 한 번과 버퍼 재생성이 일어나고 모든 효과가 처음부터 다시 시작합니다.
+6. **씬 활성화 뒤 추가된 컴포넌트**: 런타임에 처음 추가되면 그 프레임에서 파이프라인을 만듭니다(이때만 셰이더 컴파일). 레시피 핫 리로드는 없습니다.
+7. **리뷰 렌더러 P2 는 아직 1/256 가산 우회를 씁니다.** 런타임과 셰이딩이 조금 다릅니다. `draw_p2` 를 `Premultiplied` PSO 로 바꾸는 것은 P2 결과만 바꾸는 작은 후속 작업입니다.
+
+### 6.7 투명·물과의 순서와 OIT — 필요한 변경과 규모 (이번에 구현하지 않음)
+
+**지금 동작**: 물과 `transparent_forward` 는 `pbr_deferred_lighting` 패스 **안에서** 그려지고, VFX 는 그 뒤(하늘·포그 다음)에 그려집니다.
+
+- 바다(`WaterSurface`)는 표면 깊이를 기록하므로 수면 아래 VFX 는 가려집니다. 수면 너머로 비쳐 보이는 굴절은 없습니다.
+- 유리 같은 투명 메시는 깊이를 기록하지 않으므로, **유리 뒤의 VFX 가 유리 앞에 그려집니다**(유리 색·굴절을 무시하고 덮음).
+- VFX 끼리의 순서는 맞습니다(6.1 정렬).
+
+| 단계 | 필요한 변경 | 규모(추정) |
+|---|---|---|
+| A. 객체 단위 정렬 합성 | `render_transparent` 가 투명 드로와 VFX 이펙트 드로를 한 목록으로 받아 카메라 거리로 정렬해 번갈아 그립니다. `VfxEffects` 는 이펙트별 드로 범위(정렬 목록 오프셋·길이)를 내보내고 `PbrPipeline` 에 콜백으로 넘깁니다. VFX 그리기를 `deferred_lighting` 안으로 옮기므로 포그는 VFX 에 셰이더로 적용해야 합니다. | 공유 PBR 3~4파일(`pbr_rdg.cpp`, `pbr_transparent.cpp`, `pbr_passes.hpp`, 런타임 연동) + VFX 1파일, 약 300~400줄. 새 렌더 타깃 없음. GPU 비용 변화 거의 없음 |
+| B. 포그·대기 원근 | VFX 셰이더가 포그 적분 볼륨(froxel)과 대기 원근 LUT 를 SRV 로 읽어 투과율·산란을 곱합니다. | VFX 셰이더 + `PostFxPipeline` 공개 접근자 1~2개, 약 100줄 |
+| C. 가중 블렌드 OIT(WBOIT) | 투명·VFX 를 누적(RGBA16F)과 노출도(R16F) 두 타깃에 순서 없이 그리고 합성 패스 하나를 추가합니다. `transparent_forward.slang`, `fs_draw_main`, 물의 반투명 부분 출력이 모두 바뀝니다. 정렬은 필요 없어지지만 가산 레이어와 매우 진한 연기에서 색이 흐려지는 WBOIT 특유의 오차가 생기므로, 품질 바닥 기준을 다시 재야 합니다. | 공유 PBR·PostFX·RHI 그래프 5~7파일, 약 600~900줄, 셰이더 3개. 1080p 기준 타깃 약 20 MB, GPU 0.3~0.5 ms 추가(추정) |
+| D. 물과 VFX 굴절 | 물 셰이더가 굴절 샘플에 VFX 를 포함하려면 VFX 를 물보다 먼저 그리고 장면 색 복사본을 다시 떠야 합니다. | 물 패스 구조 변경, 중~대 |
+
+권장 순서는 **A → B** 입니다(작고, 공유 렌더 변경이 한정적이며, 정렬이 이미 있으므로 품질 손해가 없음). OIT(C)는 투명 객체가 많은 씬이 실제로 생겨 A 의 객체 단위 정렬이 깨질 때 판단합니다.
+
+### 6.8 검증 기록
+
+- `powershell -ExecutionPolicy Bypass -File scripts/build.ps1 -Preset windows-msvc-debug -Test`(커밋 `9922ab0` 기준): **491개 중 491개 통과**, 컴파일 경고 0(`/W4 /WX`).
+- `yr_rhi_tests "[blend]"`: 31개 단언 통과. `yr_runtime_tests "[vfx]"`: 2건 99개 단언 통과. `"[particles]"`: 5건 403개 단언 통과.
+- 리뷰 렌더러 P1 비트 동일: `vortex` 시트 126개 파일 sha256 이 변경 전 빌드와 같음.
