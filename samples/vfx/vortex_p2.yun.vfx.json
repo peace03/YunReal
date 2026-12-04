@@ -17,6 +17,11 @@
       2.2
     ]
   },
+  "budget": {
+    "low": 600,
+    "medium": 4096,
+    "high": 16384
+  },
   "layers": [
     {
       "name": "funnel",
@@ -235,7 +240,8 @@
       "lods": [
         "near",
         "combat"
-      ]
+      ],
+      "min_tier": "medium"
     }
   ]
 }

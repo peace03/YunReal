@@ -26,6 +26,7 @@ struct VfxReviewOptions {
     /// AI VFX P2 quality floor (`--p2`, default off: output is bit-identical to P1). On: depth scene
     /// background, overlap test scene, sorting, zoom LOD, readability gate, tiers, soft/lit shading.
     bool quality_floor = false;
+    std::string tier = "high"; ///< --p2 only: scalability tier the sheet is rendered at (low | medium | high)
 };
 
 // Glaze-reflected report aggregates.
@@ -79,6 +80,8 @@ struct VfxQualityFloorReport {
     std::vector<VfxReadabilityStill> far_readability;
     std::vector<VfxGateReport> gates;
     bool gates_passed = true; ///< false -> vfx-review exits with code 2
+    std::string tier;
+    u32 particles = 0; ///< simulated slots after the tier and budget were applied
 };
 
 /// review.json: deterministic for a given recipe + seed (no timings).
@@ -104,6 +107,15 @@ struct VfxPassCost {
     f64 gpu_ms = 0.0; ///< median of the measured repeats
 };
 
+struct VfxTierCost {
+    std::string tier;
+    u32 particles = 0;
+    f64 vfx_ms = 0.0;      ///< vfx_simulate + vfx_draw at cost_width x cost_height
+    f64 sort_cpu_ms = 0.0; ///< CPU draw-order build per render
+    f64 budget_ms = 0.0;
+    bool within_budget = true;
+};
+
 /// gpu_cost.json: GPU timings (vary run to run).
 struct VfxCostReport {
     u32 width = 0;
@@ -114,6 +126,8 @@ struct VfxCostReport {
     f64 review_post_ms = 0.0;   ///< background + bloom + tonemap of the review renderer only
     f64 budget_ms = 0.5;
     bool within_budget = true;
+    std::optional<f64> sort_cpu_ms;               ///< --p2: median CPU draw-order build per render
+    std::optional<std::vector<VfxTierCost>> tiers; ///< --p2: the same recipe at low / medium / high
 };
 
 /// Renders the review sheet of one recipe into opts.out_dir (stills/, frames/, review.gif,

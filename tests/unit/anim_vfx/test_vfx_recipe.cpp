@@ -148,3 +148,29 @@ TEST_CASE("VFX recipe P2: zoom LOD fields and thresholds", "[vfx][recipe][p2]") 
     INFO((p2 ? std::string() : p2.error().message));
     REQUIRE(p2.has_value());
 }
+
+TEST_CASE("VFX recipe P2: scalability tiers drop, scale and attenuate to the budget", "[vfx][recipe][p2]") {
+    VfxRecipe r{.name = "t"};
+    r.layers = {{.name = "a", .count = 1000}, {.name = "b", .count = 200, .min_tier = "medium"}, {.name = "c", .count = 3, .min_tier = "high"}};
+    r.budget = {.low = 100, .medium = 32768, .high = 131072};
+
+    auto high = apply_vfx_tier(r, VfxTier::High);
+    REQUIRE(high.has_value());
+    REQUIRE(high->layers.size() == 3);
+    CHECK(high->layers[0].count == 1000u); // unchanged within budget
+    auto medium = apply_vfx_tier(r, VfxTier::Medium);
+    REQUIRE(medium.has_value());
+    REQUIRE(medium->layers.size() == 2); // c dropped
+    CHECK(medium->layers[0].count == 500u);
+    CHECK(medium->layers[1].count == 100u);
+    auto low = apply_vfx_tier(r, VfxTier::Low);
+    REQUIRE(low.has_value());
+    REQUIRE(low->layers.size() == 1);
+    CHECK(low->layers[0].count == 100u); // 250 scaled, attenuated to the budget of 100
+
+    r.layers = {{.name = "only", .count = 5, .min_tier = "high"}};
+    CHECK_FALSE(apply_vfx_tier(r, VfxTier::Low).has_value());
+    CHECK(parse_vfx_tier("medium").value() == VfxTier::Medium);
+    CHECK_FALSE(parse_vfx_tier("ultra").has_value());
+    expect_error(with_layer(R"(,"min_tier":"ultra")"), "is not one of");
+}

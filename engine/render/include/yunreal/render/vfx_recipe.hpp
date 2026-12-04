@@ -64,6 +64,7 @@ struct VfxLayerDesc {
     /// Zoom LODs the layer draws at (near | combat | far): e.g. fine detail ["near", "combat"],
     /// a minimum-zoom silhouette layer ["far"]. See vfx_select_lod.
     std::vector<std::string> lods{"near", "combat", "far"};
+    std::string min_tier = "low"; ///< P2 scalability: dropped below this tier (low | medium | high)
 };
 
 struct VfxBoundsDesc {
@@ -80,6 +81,13 @@ struct VfxReadabilityDesc {
     f32 min_far_contrast = 0.06f;
 };
 
+/// P2 particle budget per scalability tier: simulated slots (sprites + ribbons) over all layers.
+struct VfxBudgetDesc {
+    u32 low = 8192;
+    u32 medium = 32768;
+    u32 high = 131072;
+};
+
 struct VfxRecipe {
     std::string version = "0";
     std::string name;
@@ -91,7 +99,8 @@ struct VfxRecipe {
     // AI VFX P2 (read only by the quality-floor renderer, `vfx-review --p2`).
     std::string sort = "depth"; ///< depth: particles of this effect back-to-front over all layers | none: recipe/slot order
     i32 sort_priority = 0;
-    VfxReadabilityDesc readability;      ///< between effects: higher draws later (on top); ties sort back-to-front by bounds centre
+    VfxReadabilityDesc readability;
+    VfxBudgetDesc budget;      ///< between effects: higher draws later (on top); ties sort back-to-front by bounds centre
 };
 
 inline constexpr u32 kVfxMaxLayers = 16;
@@ -103,6 +112,19 @@ inline constexpr u32 kVfxMaxRibbonPoints = 64;
 /// cameras (vfx-review near/combat/far) land at s ~ 0.79 / 0.39 / 0.20.
 inline constexpr std::array<f32, 2> kVfxLodScreenThresholds{0.55f, 0.28f};
 inline constexpr std::array<std::string_view, 3> kVfxLodNames{"near", "combat", "far"};
+
+/// P2 scalability tier (defined inside the VFX module only; the engine has no global quality tier).
+enum class VfxTier : u32 { Low = 0, Medium, High };
+inline constexpr std::array<std::string_view, 3> kVfxTierNames{"low", "medium", "high"};
+inline constexpr std::array<f32, 3> kVfxTierCountScale{0.25f, 0.5f, 1.0f};
+
+[[nodiscard]] Result<VfxTier> parse_vfx_tier(std::string_view name);
+
+/// Recipe as run at `tier`: layers whose min_tier is above it are dropped, counts are scaled by
+/// kVfxTierCountScale, then, if the total still exceeds that tier's budget, every layer is attenuated
+/// proportionally (floor, at least 1). Fails when no layer is left. High tier within budget is the
+/// recipe unchanged.
+[[nodiscard]] Result<VfxRecipe> apply_vfx_tier(const VfxRecipe& recipe, VfxTier tier);
 
 /// LOD index 0..2 for screen fraction `s` (see kVfxLodScreenThresholds).
 [[nodiscard]] u32 vfx_lod_for_screen_fraction(f32 s) noexcept;

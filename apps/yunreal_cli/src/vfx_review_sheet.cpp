@@ -28,6 +28,8 @@ namespace {
 constexpr f64 kPi = 3.14159265358979323846;
 constexpr u32 kCostRepeats = 9;
 constexpr u32 kGutter = 2;
+// P2 GPU budget (simulate + draw, ms at the cost resolution) per scalability tier: low, medium, high.
+constexpr std::array<f64, 3> kTierBudgetMs{0.15, 0.3, 0.5};
 
 struct Zoom {
     const char* name;
@@ -134,6 +136,7 @@ template <typename T>
     }
     if (auto a = r.advance(prewarm_steps, dt); !a) return std::unexpected(a.error());
     std::map<std::string, std::vector<f64>> samples;
+    std::vector<f64> sort_ms;
     const auto collect = [&](bool sim_only) {
         std::map<std::string, f64> frame;
         for (const auto& t : device.last_pass_timings()) {
@@ -147,6 +150,7 @@ template <typename T>
         collect(true);
         if (auto img = r.render(cam, render::VfxBackground::Dark); !img) return std::unexpected(img.error());
         collect(false);
+        sort_ms.push_back(r.last_sort_ms());
     }
     for (const auto& [name, pose] : views) {
         auto od = r.measure_overdraw(make_camera(pose, opts.cost_width, opts.cost_height, far_plane));
@@ -165,6 +169,7 @@ template <typename T>
         }
     }
     cost.within_budget = cost.vfx_ms <= cost.budget_ms;
+    if (opts.quality_floor) cost.sort_cpu_ms = median(sort_ms);
     return cost;
 }
 
@@ -265,6 +270,14 @@ Result<VfxReviewReport> run_vfx_review(const VfxReviewOptions& opts) {
     auto recipe = render::load_vfx_recipe(path_from_utf8(opts.recipe_path));
     if (!recipe) return std::unexpected(recipe.error());
     if (opts.seed) recipe->seed = *opts.seed;
+    const render::VfxRecipe authored = *recipe;
+    if (opts.quality_floor) {
+        auto tier = render::parse_vfx_tier(opts.tier);
+        if (!tier) return std::unexpected(tier.error());
+        auto tiered = render::apply_vfx_tier(*recipe, *tier);
+        if (!tiered) return std::unexpected(tiered.error());
+        recipe = std::move(*tiered);
+    }
 
     const auto out = path_from_utf8(opts.out_dir);
     std::error_code ec;
@@ -364,6 +377,8 @@ Result<VfxReviewReport> run_vfx_review(const VfxReviewOptions& opts) {
         auto q = render_overlap(dev, *recipe, opts, center, fit, far_plane, prewarm_steps, dt, out);
         if (!q) return std::unexpected(q.error());
         q->far_readability = std::move(report.quality_floor->far_readability);
+        q->tier = opts.tier;
+        for (const auto& l : recipe->layers) q->particles += l.count;
         q->gates = readability_gates(q->far_readability, recipe->readability);
         q->gates_passed = std::ranges::all_of(q->gates, [](const VfxGateReport& g) { return g.passed; });
         report.quality_floor = std::move(*q);
@@ -386,6 +401,21 @@ Result<VfxReviewReport> run_vfx_review(const VfxReviewOptions& opts) {
         };
         auto cost = measure_cost(dev, *recipe, opts, prewarm_steps, dt, views, far_plane, report.overdraw);
         if (!cost) return std::unexpected(cost.error());
+        if (opts.quality_floor) {
+            cost->tiers.emplace();
+            for (u32 t = 0; t < 3; ++t) {
+                auto tiered = render::apply_vfx_tier(authored, static_cast<render::VfxTier>(t));
+                if (!tiered) continue; // no layer left at this tier
+                std::vector<VfxOverdrawReport> unused;
+                auto c = measure_cost(dev, *tiered, opts, prewarm_steps, dt, {views.front()}, far_plane, unused);
+                if (!c) return std::unexpected(c.error());
+                VfxTierCost tc{.tier = std::string(render::kVfxTierNames[t]), .vfx_ms = c->vfx_ms,
+                               .sort_cpu_ms = c->sort_cpu_ms.value_or(0.0), .budget_ms = kTierBudgetMs[t]};
+                for (const auto& l : tiered->layers) tc.particles += l.count;
+                tc.within_budget = tc.vfx_ms <= tc.budget_ms;
+                cost->tiers->push_back(tc);
+            }
+        }
         if (auto w = write_json(out / "gpu_cost.json", *cost); !w) return std::unexpected(w.error());
     }
 
@@ -440,6 +470,9 @@ int handle_vfx_review(std::span<std::string_view> args) {
             ok = parse_u64(v, a.starts_with("--cost") ? 0 : 8, 8192, n);
             (a == "--width" ? opts.width : a == "--height" ? opts.height : a == "--cost-width" ? opts.cost_width : opts.cost_height) =
                 static_cast<u32>(n);
+        } else if (a == "--tier") {
+            opts.tier = std::string(v);
+            ok = render::parse_vfx_tier(v).has_value();
         } else if (a == "--fps") {
             ok = parse_u64(v, 1, 100, n);
             opts.fps = static_cast<u32>(n);
