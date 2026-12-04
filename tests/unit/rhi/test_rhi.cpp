@@ -1351,3 +1351,14 @@ TEST_CASE("Swapchain: a minimized window (0 in any axis) is not drawable", "[rhi
     CHECK_FALSE(yr::rhi::swapchain_extent_drawable(yr::UVec2(800u, 0u)));
     CHECK(yr::rhi::swapchain_extent_drawable(yr::UVec2(1u, 1u)));
 }
+
+TEST_CASE("Swapchain: creation needs a drawable window and a queried non-empty surface", "[rhi][swapchain]") {
+    using yr::UVec2;
+    using yr::rhi::swapchain_create_allowed;
+    CHECK(swapchain_create_allowed(UVec2(800u, 600u), true, UVec2(800u, 600u)));
+    // Window size lags while minimizing (SDL reports the last size), the surface is already 0x0.
+    CHECK_FALSE(swapchain_create_allowed(UVec2(800u, 600u), true, UVec2(0u, 0u)));
+    // Capability query failed: never build from an unknown extent, retry next frame.
+    CHECK_FALSE(swapchain_create_allowed(UVec2(800u, 600u), false, UVec2(800u, 600u)));
+    CHECK_FALSE(swapchain_create_allowed(UVec2(0u, 0u), true, UVec2(800u, 600u)));
+}

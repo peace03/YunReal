@@ -213,6 +213,7 @@ int run_windowed(const CliOptions& opts) {
         const auto fb = window->framebuffer_size();
         if (fb.x == 0 || fb.y == 0) {
             SDL_Delay(16);
+            last_time = std::chrono::steady_clock::now(); // restore must not see the minimized time as dt
             continue;
         }
         if (fb.x != editor.config().width || fb.y != editor.config().height) {
