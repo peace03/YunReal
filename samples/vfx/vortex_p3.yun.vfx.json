@@ -1,0 +1,26 @@
+{
+  "$schema": "../../schemas/yun.vfx.schema.json",
+  "version": "0",
+  "name": "vortex_p3",
+  "prewarm_sec": 3.0,
+  "bounds": { "min": [-2.2, 0.0, -2.2], "max": [2.2, 4.0, 2.2] },
+  "budget": { "low": 600, "medium": 4096, "high": 16384 },
+  "knobs": { "readability": 0.8 },
+  "layers": [
+    { "name": "funnel", "motif": "field", "count": 2500, "lods": ["near", "combat"], "soft": 0.3,
+      "emitter": { "radius": 0.35 }, "forces": { "vortex": { "radial": 0.45, "lift": 1.6, "core_radius": 0.25 } },
+      "size": [0.1, 0.22], "color_start": [0.45, 0.65, 1.0, 0.35], "intensity": 0.8 },
+    { "name": "funnel_silhouette", "motif": "field", "count": 900, "lods": ["far"],
+      "emitter": { "radius": 0.35 }, "forces": { "vortex": { "radial": 0.45, "lift": 1.6, "core_radius": 0.25 } },
+      "size": [0.25, 1.4], "color_start": [0.1, 0.28, 0.75, 0.8], "color_end": [0.2, 0.45, 0.9, 0.2], "blend": "alpha" },
+    { "name": "bands", "motif": "trail", "count": 36, "ribbon_points": 20, "lifetime_sec": 2.4,
+      "emitter": { "radius": 0.45 }, "forces": { "drag": 5.0, "vortex": { "tangential": 4.5, "radial": 0.55, "lift": 1.4, "core_radius": 0.3 } },
+      "size": [0.1, 0.04], "color_start": [0.4, 0.85, 1.0, 0.9], "intensity": 3.0 },
+    { "name": "dust", "motif": "ambient", "count": 600, "lifetime_sec": 3.0, "lods": ["near", "combat"], "min_tier": "medium",
+      "emitter": { "radius": 2.4, "spread": 0.5, "speed": [0.1, 0.4] },
+      "forces": { "drag": 2.0, "gravity": [0, 0, 0], "vortex": { "tangential": 2.5, "radial": -0.8, "lift": 0.4, "core_radius": 0.5 },
+                  "noise": { "strength": 0.4, "frequency": 1.5 } },
+      "size": [0.25, 0.6], "color_start": [0.45, 0.38, 0.3, 0.35], "color_end": [0.4, 0.35, 0.3, 0.0],
+      "intensity": 1.0, "blend": "alpha", "lit": 1.0, "soft": 0.4 }
+  ]
+}

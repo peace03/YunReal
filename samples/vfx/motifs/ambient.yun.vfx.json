@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../schemas/yun.vfx.schema.json",
+  "version": "0",
+  "name": "dust_motes",
+  "prewarm_sec": 4.0,
+  "bounds": { "min": [-2.5, 0.0, -2.5], "max": [2.5, 2.0, 2.5] },
+  "layers": [
+    { "name": "motes", "motif": "ambient" }
+  ]
+}
