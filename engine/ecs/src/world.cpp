@@ -109,6 +109,8 @@ void World::register_core_components() {
         .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<Decal>("yr.Decal")
         .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<VfxEffect>("yr.VfxEffect")
+        .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<StreamedCell>("yr.StreamedCell");
 
     world_.component<RigidBody>("yr.RigidBody")
@@ -248,5 +250,6 @@ template Result<std::string> World::json_schema_for<WindSettings>();
 template Result<std::string> World::json_schema_for<WaterSurface>();
 template Result<std::string> World::json_schema_for<WorldPartition>();
 template Result<std::string> World::json_schema_for<Decal>();
+template Result<std::string> World::json_schema_for<VfxEffect>();
 
 } // namespace yr::ecs

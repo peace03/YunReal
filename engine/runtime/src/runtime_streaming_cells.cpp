@@ -39,6 +39,7 @@ void filter_components(const std::string& id, ecs::SceneComponents& c, std::vect
     drop(c.audio_listener, "AudioListener");
     drop(c.animation_player, "AnimationPlayer");
     drop(c.particle_emitter, "ParticleEmitter");
+    drop(c.vfx_effect, "VfxEffect");
     drop(c.character_controller, "CharacterController");
     drop(c.terrain, "Terrain");
     drop(c.foliage_field, "FoliageField");

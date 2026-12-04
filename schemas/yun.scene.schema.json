@@ -405,6 +405,17 @@
             "visible": { "type": "boolean", "default": true }
           }
         },
+        "VfxEffect": {
+          "type": "object",
+          "required": ["recipe"],
+          "additionalProperties": false,
+          "$comment": "AI VFX P2 recipe effect at the entity's world position, composited onto hdr_lit before TAA.",
+          "properties": {
+            "recipe": { "type": "string", "minLength": 1, "$comment": ".yun.vfx.json path relative to the scene file" },
+            "tier": { "type": "string", "enum": ["low", "medium", "high"], "default": "high" },
+            "enabled": { "type": "boolean", "default": true }
+          }
+        },
         "Script": {
           "type": "object",
           "required": ["module"],

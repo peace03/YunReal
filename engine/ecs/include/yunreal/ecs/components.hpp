@@ -477,4 +477,12 @@ struct ParticleEmitter {
     bool enabled = true;
 };
 
+/// AI VFX P2: recipe effect (yun.vfx.json) placed at the entity's world position, composited onto
+/// hdr_lit before TAA. No VfxEffect in the scene = no VFX pass and no VFX resource.
+struct VfxEffect {
+    std::string recipe;        ///< .yun.vfx.json, relative to the scene file
+    std::string tier = "high"; ///< low | medium | high (apply_vfx_tier)
+    bool enabled = true;
+};
+
 } // namespace yr::ecs
