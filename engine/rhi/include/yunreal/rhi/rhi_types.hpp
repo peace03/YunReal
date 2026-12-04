@@ -192,6 +192,13 @@ struct ResourceBindingDesc {
     BindingKind kind = BindingKind::ConstantBuffer;
 };
 
+/// Colour blend equation used when GraphicsPipelineDesc::blend_enable is set.
+enum class BlendEquation : u8 {
+    Alpha = 0,     ///< rgb: src * srcA + dst * (1 - srcA); alpha: src + dst * (1 - srcA) (default, unchanged behaviour)
+    Additive,      ///< rgb: src * srcA + dst; alpha: dst kept
+    Premultiplied, ///< rgb: src + dst * (1 - srcA); alpha: src + dst * (1 - srcA). srcA = 0 adds rgb (glow).
+};
+
 struct GraphicsPipelineDesc {
     ShaderHandle vertex_shader;
     ShaderHandle fragment_shader;
@@ -215,6 +222,8 @@ struct GraphicsPipelineDesc {
     /// Culls front faces (cull_back is then ignored): closed volumes drawn by their far faces,
     /// which stay visible while the camera is inside them.
     bool cull_front = false;
+    /// Blend equation for every colour target when blend_enable is set (ignored otherwise).
+    BlendEquation blend_equation = BlendEquation::Alpha;
 };
 
 /// GraphicsPipelineDesc::color_write_masks bits.

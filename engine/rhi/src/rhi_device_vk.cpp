@@ -604,13 +604,20 @@ Result<PipelineHandle> RhiDeviceVk::create_graphics_pipeline(const GraphicsPipel
     nvrhi_desc.renderState.rasterState.slopeScaledDepthBias = desc.slope_scaled_depth_bias;
 
     if (desc.blend_enable) {
+        using F = nvrhi::BlendFactor;
+        struct Factors {
+            F src, dst, src_a, dst_a;
+        };
+        const Factors f = desc.blend_equation == BlendEquation::Additive        ? Factors{F::SrcAlpha, F::One, F::Zero, F::One}
+                          : desc.blend_equation == BlendEquation::Premultiplied ? Factors{F::One, F::InvSrcAlpha, F::One, F::InvSrcAlpha}
+                                                                        : Factors{F::SrcAlpha, F::InvSrcAlpha, F::One, F::InvSrcAlpha};
         for (size_t i = 0; i < desc.color_formats.size(); ++i) {
             nvrhi_desc.renderState.blendState.targets[i]
                 .setBlendEnable(true)
-                .setSrcBlend(nvrhi::BlendFactor::SrcAlpha)
-                .setDestBlend(nvrhi::BlendFactor::InvSrcAlpha)
-                .setSrcBlendAlpha(nvrhi::BlendFactor::One)
-                .setDestBlendAlpha(nvrhi::BlendFactor::InvSrcAlpha);
+                .setSrcBlend(f.src)
+                .setDestBlend(f.dst)
+                .setSrcBlendAlpha(f.src_a)
+                .setDestBlendAlpha(f.dst_a);
         }
     }
     if (!caps_.independent_blend_supported) {
