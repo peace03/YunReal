@@ -52,6 +52,22 @@ struct VfxLodReport {
     std::vector<std::string> layers; ///< layers drawn at that LOD
 };
 
+struct VfxReadabilityStill {
+    std::string file;
+    f64 coverage = 0.0; ///< fraction of pixels visibly changed by the effect
+    f64 contrast = 0.0; ///< mean |luma delta| over those pixels
+};
+
+/// One quality gate; `hint` says how to fix a failure (linter style).
+struct VfxGateReport {
+    std::string gate;
+    bool passed = true;
+    f64 value = 0.0;     ///< worst still
+    f64 threshold = 0.0;
+    std::string worst;   ///< still holding the worst value
+    std::string hint;
+};
+
 /// P2 additions to review.json (absent unless --p2).
 struct VfxQualityFloorReport {
     std::string overlap_sheet;              ///< effect + probe effect + opaque occluder, near zoom, 8 yaws
@@ -60,6 +76,9 @@ struct VfxQualityFloorReport {
     std::array<f32, 3> occluder_min{};
     std::array<f32, 3> occluder_max{};
     std::vector<VfxLodReport> lods;
+    std::vector<VfxReadabilityStill> far_readability;
+    std::vector<VfxGateReport> gates;
+    bool gates_passed = true; ///< false -> vfx-review exits with code 2
 };
 
 /// review.json: deterministic for a given recipe + seed (no timings).
@@ -101,7 +120,8 @@ struct VfxCostReport {
 /// contact_sheet.png, review.json, gpu_cost.json).
 [[nodiscard]] Result<VfxReviewReport> run_vfx_review(const VfxReviewOptions& opts);
 
-/// `yunreal_cli vfx-review <recipe.json> --out <dir> [...]`; returns a process exit code.
+/// `yunreal_cli vfx-review <recipe.json> --out <dir> [...]`; returns a process exit code
+/// (0 ok, 1 error, 2 a --p2 quality gate failed; the sheet is still written).
 int handle_vfx_review(std::span<std::string_view> args);
 
 } // namespace yr::cli

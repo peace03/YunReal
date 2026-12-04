@@ -71,6 +71,15 @@ struct VfxBoundsDesc {
     std::array<f32, 3> max{1.0f, 2.0f, 1.0f};
 };
 
+/// P2 minimum-zoom readability gate (vfx-review --p2): every far-zoom still, both backgrounds, all
+/// 8 yaws must reach these. coverage = fraction of pixels the effect visibly changes (any channel
+/// >= 8/255 vs the background-only render); contrast = mean |luma delta| (0..1) over those pixels.
+struct VfxReadabilityDesc {
+    f32 min_far_coverage = 0.005f; ///< the review far camera fits the bounds sphere to ~1.7% of the screen
+    ///< (s = 0.20); the design's "RTS minimum zoom >= 2%" belongs to a game camera profile (P3)
+    f32 min_far_contrast = 0.06f;
+};
+
 struct VfxRecipe {
     std::string version = "0";
     std::string name;
@@ -81,7 +90,8 @@ struct VfxRecipe {
     std::vector<VfxLayerDesc> layers;
     // AI VFX P2 (read only by the quality-floor renderer, `vfx-review --p2`).
     std::string sort = "depth"; ///< depth: particles of this effect back-to-front over all layers | none: recipe/slot order
-    i32 sort_priority = 0;      ///< between effects: higher draws later (on top); ties sort back-to-front by bounds centre
+    i32 sort_priority = 0;
+    VfxReadabilityDesc readability;      ///< between effects: higher draws later (on top); ties sort back-to-front by bounds centre
 };
 
 inline constexpr u32 kVfxMaxLayers = 16;

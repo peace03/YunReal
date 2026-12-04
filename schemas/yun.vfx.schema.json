@@ -24,6 +24,15 @@
     },
     "sort": { "type": "string", "enum": ["depth", "none"], "default": "depth", "description": "P2: depth = this effect's particles back-to-front over all layers; none = recipe/slot order." },
     "sort_priority": { "type": "integer", "minimum": -1000, "maximum": 1000, "default": 0, "description": "P2: between effects, higher draws later (on top); ties sort back-to-front." },
+    "readability": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "P2 minimum-zoom readability gate (vfx-review --p2 exit code 2 when missed).",
+      "properties": {
+        "min_far_coverage": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.005 },
+        "min_far_contrast": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.06 }
+      }
+    },
     "layers": {
       "type": "array",
       "minItems": 1,

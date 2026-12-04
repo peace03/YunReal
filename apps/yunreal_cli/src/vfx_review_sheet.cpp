@@ -168,6 +168,43 @@ template <typename T>
     return cost;
 }
 
+/// Readability of one still against the same camera's background-only render.
+[[nodiscard]] VfxReadabilityStill readability(std::string file, const asset::ImageRgba8& img, const asset::ImageRgba8& bg) {
+    const auto luma = [](const u8* p) { return (0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]) / 255.0; };
+    u64 covered = 0;
+    f64 delta = 0.0;
+    for (usize i = 0; i + 3 < img.pixels.size(); i += 4) {
+        const u8* a = &img.pixels[i];
+        const u8* b = &bg.pixels[i];
+        const int d = (std::max)({std::abs(a[0] - b[0]), std::abs(a[1] - b[1]), std::abs(a[2] - b[2])});
+        if (d < 8) continue;
+        ++covered;
+        delta += std::abs(luma(a) - luma(b));
+    }
+    const f64 pixels = static_cast<f64>(img.pixels.size() / 4u);
+    return {.file = std::move(file), .coverage = static_cast<f64>(covered) / pixels,
+            .contrast = covered ? delta / static_cast<f64>(covered) : 0.0};
+}
+
+[[nodiscard]] std::vector<VfxGateReport> readability_gates(const std::vector<VfxReadabilityStill>& stills,
+                                                           const render::VfxReadabilityDesc& want) {
+    VfxGateReport cov{.gate = "far_coverage", .value = 1.0, .threshold = want.min_far_coverage,
+                      .hint = "the effect covers too little of the screen at minimum zoom: raise density/size of a "
+                              "far-LOD layer (lods: [far]) or add a silhouette layer"};
+    VfxGateReport con{.gate = "far_contrast", .value = 1.0, .threshold = want.min_far_contrast,
+                      .hint = "the effect does not stand out from the background at minimum zoom: raise alpha/intensity "
+                              "of the far-LOD layers or shift their colour away from both backgrounds"};
+    for (const auto& s : stills) {
+        if (s.coverage < cov.value) cov.value = s.coverage, cov.worst = s.file;
+        if (s.contrast < con.value) con.value = s.contrast, con.worst = s.file;
+    }
+    cov.passed = cov.value >= cov.threshold;
+    con.passed = con.value >= con.threshold;
+    if (cov.passed) cov.hint.clear();
+    if (con.passed) con.hint.clear();
+    return {cov, con};
+}
+
 /// Built-in probe effect for the overlap test: a dense magenta alpha cloud that sits half inside the
 /// reviewed effect, so some yaws see it in front and others behind.
 [[nodiscard]] render::VfxRecipe probe_recipe(f32 extent) {
@@ -274,6 +311,7 @@ Result<VfxReviewReport> run_vfx_review(const VfxReviewOptions& opts) {
 
         // 2 backgrounds x 3 zooms x 8 yaws from the same simulated instant.
         std::vector<asset::ImageRgba8> stills;
+        std::vector<VfxReadabilityStill> far_readability;
         for (const auto bg : {render::VfxBackground::Dark, render::VfxBackground::Light}) {
             const std::string bg_name = bg == render::VfxBackground::Dark ? "dark" : "light";
             for (const Zoom& z : kZooms) {
@@ -285,10 +323,18 @@ Result<VfxReviewReport> run_vfx_review(const VfxReviewOptions& opts) {
                     auto img = renderer.render(make_camera(pose, opts.width, opts.height, far_plane), bg);
                     if (!img) return std::unexpected(img.error());
                     if (auto w = asset::write_png_rgba8(utf8(out / file), *img); !w) return std::unexpected(w.error());
+                    if (opts.quality_floor && &z == &kZooms.back()) {
+                        auto empty = renderer.render(make_camera(pose, opts.width, opts.height, far_plane), bg, false);
+                        if (!empty) return std::unexpected(empty.error());
+                        far_readability.push_back(readability(file, *img, *empty));
+                    }
                     report.stills.push_back({.file = file, .background = bg_name, .zoom = z.name, .yaw_deg = yaw, .pose = pose});
                     stills.push_back(std::move(*img));
                 }
             }
+        }
+        if (opts.quality_floor) {
+            report.quality_floor = VfxQualityFloorReport{.far_readability = std::move(far_readability)};
         }
         report.contact_sheet = "contact_sheet.png";
         if (auto w = asset::write_png_rgba8(utf8(out / report.contact_sheet), contact_sheet(stills, 8)); !w) return std::unexpected(w.error());
@@ -317,6 +363,9 @@ Result<VfxReviewReport> run_vfx_review(const VfxReviewOptions& opts) {
     if (opts.quality_floor) {
         auto q = render_overlap(dev, *recipe, opts, center, fit, far_plane, prewarm_steps, dt, out);
         if (!q) return std::unexpected(q.error());
+        q->far_readability = std::move(report.quality_floor->far_readability);
+        q->gates = readability_gates(q->far_readability, recipe->readability);
+        q->gates_passed = std::ranges::all_of(q->gates, [](const VfxGateReport& g) { return g.passed; });
         report.quality_floor = std::move(*q);
         for (const Zoom& z : kZooms) {
             const auto cam = make_camera(orbit_pose(z.name, center, fit * z.distance_scale, 0.0f, z.pitch_deg), opts.width,
@@ -417,8 +466,15 @@ int handle_vfx_review(std::span<std::string_view> args) {
     std::string dir;
     (void)glz::write_json(opts.out_dir, dir);
     std::cout << "{\"ok\":true,\"out\":" << dir << ",\"stills\":" << report->stills.size()
-              << ",\"frames\":" << report->frames.size() << "}\n";
-    return 0;
+              << ",\"frames\":" << report->frames.size();
+    if (!report->quality_floor) {
+        std::cout << "}\n";
+        return 0;
+    }
+    std::string gates;
+    (void)glz::write_json(report->quality_floor->gates, gates);
+    std::cout << ",\"gates_passed\":" << (report->quality_floor->gates_passed ? "true" : "false") << ",\"gates\":" << gates << "}\n";
+    return report->quality_floor->gates_passed ? 0 : 2;
 }
 
 } // namespace yr::cli
