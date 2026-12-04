@@ -210,8 +210,8 @@ struct CharacterController {
     bool enabled = true;
 };
 
-/// One terrain material layer (ECR-G01). Textures tile in world XZ every `tiling_m` meters; all
-/// layers of a terrain must share one resolution per map. `height` (R) drives height blending.
+/// One terrain material layer (ECR-G01). Textures tile in world XZ every `tiling_m` meters; sizes may
+/// differ (all are resampled to the largest side, square). `height` (R) drives height blending.
 struct TerrainLayer {
     std::string albedo;
     std::string normal;

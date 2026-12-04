@@ -31,6 +31,10 @@ struct HdrImage {
 /// Full mip chain (level 0 = `base`) down to 1x1 with a 2x2 box filter. `srgb` averages in
 /// linear space so colour textures do not darken toward the smaller levels.
 [[nodiscard]] std::vector<ImageRgba8> generate_mip_chain(const ImageRgba8& base, bool srgb);
+/// Bilinear resample to `width` x `height` (texel centers aligned, edges clamped), channels
+/// interpolated as stored. Meant for upscaling / mild size changes: no prefilter when shrinking.
+[[nodiscard]] ImageRgba8 resize_rgba8(const ImageRgba8& src, u32 width, u32 height);
+
 
 [[nodiscard]] Result<void> write_png_rgba8(const std::string& path, const ImageRgba8& image);
 [[nodiscard]] Result<void> write_hdr_rgba32f(const std::string& path,

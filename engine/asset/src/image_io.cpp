@@ -1,6 +1,7 @@
 #include "yunreal/asset/image_io.hpp"
 #include <cmath>
 #include <array>
+#include <tuple>
 #include <algorithm>
 
 #include <filesystem>
@@ -369,6 +370,34 @@ std::vector<ImageRgba8> generate_mip_chain(const ImageRgba8& base, bool srgb) {
     }
     preserve_alpha_coverage(chain);
     return chain;
+}
+
+ImageRgba8 resize_rgba8(const ImageRgba8& src, u32 width, u32 height) {
+    ImageRgba8 dst{.width = width, .height = height};
+    if (src.width == 0 || src.height == 0 || width == 0 || height == 0) return dst;
+    dst.pixels.resize(static_cast<std::size_t>(width) * height * 4u);
+    const auto axis = [](u32 i, u32 dst_n, u32 src_n) {
+        const f32 p = std::clamp((static_cast<f32>(i) + 0.5f) * static_cast<f32>(src_n) / static_cast<f32>(dst_n) - 0.5f,
+                                 0.0f, static_cast<f32>(src_n - 1u));
+        const u32 i0 = static_cast<u32>(p);
+        return std::tuple{i0, std::min(i0 + 1u, src_n - 1u), p - static_cast<f32>(i0)};
+    };
+    for (u32 y = 0; y < height; ++y) {
+        const auto [y0, y1, fy] = axis(y, height, src.height);
+        for (u32 x = 0; x < width; ++x) {
+            const auto [x0, x1, fx] = axis(x, width, src.width);
+            const auto at = [&](u32 xx, u32 yy, u32 c) {
+                return static_cast<f32>(src.pixels[(static_cast<std::size_t>(yy) * src.width + xx) * 4u + c]);
+            };
+            for (u32 c = 0; c < 4; ++c) {
+                const f32 top = at(x0, y0, c) + (at(x1, y0, c) - at(x0, y0, c)) * fx;
+                const f32 bottom = at(x0, y1, c) + (at(x1, y1, c) - at(x0, y1, c)) * fx;
+                dst.pixels[(static_cast<std::size_t>(y) * width + x) * 4u + c] =
+                    static_cast<u8>(top + (bottom - top) * fy + 0.5f);
+            }
+        }
+    }
+    return dst;
 }
 
 } // namespace yr::asset

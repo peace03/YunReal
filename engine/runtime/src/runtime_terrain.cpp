@@ -164,16 +164,12 @@ private:
     return img;
 }
 
-/// Loads `key` (or a solid `fallback` when empty) and checks the shared layer resolution.
-Result<asset::ImageRgba8> layer_image(TerrainBuilder& b, std::string_view key, u32 res, std::array<u8, 4> fallback) {
-    if (key.empty()) return solid(res, fallback);
-    auto img = b.image(key);
-    if (!img) return std::unexpected(img.error());
-    if (img->width != res || img->height != res) {
-        return make_error(ErrorCode::InvalidArgument, "Terrain layer textures must share one square resolution.",
-                          std::string(key));
-    }
-    return img;
+/// Square `res` slice of a layer texture: a solid `fallback` when absent (width 0), the image itself
+/// when it already is res x res (unchanged bytes), else resampled.
+[[nodiscard]] asset::ImageRgba8 fit_layer(asset::ImageRgba8& img, u32 res, std::array<u8, 4> fallback) {
+    if (img.width == 0u) return solid(res, fallback);
+    if (img.width == res && img.height == res) return std::move(img);
+    return asset::resize_rgba8(img, res, res);
 }
 
 Result<render::PbrTerrainData> build_terrain(TerrainBuilder& b, const std::filesystem::path& scene_dir,
@@ -191,33 +187,32 @@ Result<render::PbrTerrainData> build_terrain(TerrainBuilder& b, const std::files
     if (!heights) return std::unexpected(heights.error());
     d.heights = *heights;
 
-    // Shared layer resolution: the first texture any layer names (4 px when all are defaults).
+    // Layer textures may differ in size: every slice of the three Texture2DArrays is resampled to the
+    // largest side among them (4 px when all are defaults); same-size square textures upload unchanged.
+    std::vector<std::array<asset::ImageRgba8, 4>> src(t.layers.size()); // albedo, normal, orm, height
     u32 res = 0;
-    for (const auto& l : t.layers) {
-        for (const std::string* key : {&l.albedo, &l.normal, &l.orm, &l.height}) {
-            if (res != 0u || key->empty()) continue;
-            auto img = b.image(*key);
+    for (usize i = 0; i < t.layers.size(); ++i) {
+        const auto& l = t.layers[i];
+        const std::array<const std::string*, 4> keys{&l.albedo, &l.normal, &l.orm, &l.height};
+        for (usize k = 0; k < keys.size(); ++k) {
+            if (keys[k]->empty()) continue;
+            auto img = b.image(*keys[k]);
             if (!img) return std::unexpected(img.error());
-            res = img->width;
+            res = std::max({res, img->width, img->height});
+            src[i][k] = std::move(*img);
         }
     }
     res = res == 0u ? 4u : res;
     std::vector<asset::ImageRgba8> albedo, normal, orm;
-    for (const auto& l : t.layers) {
-        auto a = layer_image(b, l.albedo, res, kDefaultAlbedo);
-        auto n = layer_image(b, l.normal, res, kDefaultNormal);
-        auto o = layer_image(b, l.orm, res, kDefaultOrm);
-        if (!a) return std::unexpected(a.error());
-        if (!n) return std::unexpected(n.error());
-        if (!o) return std::unexpected(o.error());
-        if (!l.height.empty()) {
-            auto h = layer_image(b, l.height, res, kDefaultAlbedo);
-            if (!h) return std::unexpected(h.error());
-            for (usize i = 0; i < a->pixels.size(); i += 4u) a->pixels[i + 3u] = h->pixels[i]; // height -> alpha
+    for (auto& s : src) {
+        asset::ImageRgba8 a = fit_layer(s[0], res, kDefaultAlbedo);
+        if (s[3].width != 0u) {
+            const asset::ImageRgba8 h = fit_layer(s[3], res, kDefaultAlbedo);
+            for (usize i = 0; i < a.pixels.size(); i += 4u) a.pixels[i + 3u] = h.pixels[i]; // height -> alpha
         }
-        albedo.push_back(std::move(*a));
-        normal.push_back(std::move(*n));
-        orm.push_back(std::move(*o));
+        albedo.push_back(std::move(a));
+        normal.push_back(fit_layer(s[1], res, kDefaultNormal));
+        orm.push_back(fit_layer(s[2], res, kDefaultOrm));
     }
     auto ah = b.layer_array(std::move(albedo), true, "terrain_layer_albedo_height");
     auto nm = b.layer_array(std::move(normal), false, "terrain_layer_normal");

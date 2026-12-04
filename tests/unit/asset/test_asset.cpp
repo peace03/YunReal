@@ -808,3 +808,16 @@ TEST_CASE("Mip chain keeps alpha-test coverage of cutout masks", "[asset][image]
     const auto soft_chain = yr::asset::generate_mip_chain(soft, false);
     CHECK(soft_chain[1].pixels[3] == 100);
 }
+
+TEST_CASE("Images resample bilinearly", "[asset][image]") {
+    // 2x1 black | white -> 4x1: clamped ends, interpolated middle (texel centers aligned).
+    yr::asset::ImageRgba8 src{.width = 2, .height = 1, .pixels = {0, 0, 0, 0, 255, 255, 255, 255}};
+    const auto up = yr::asset::resize_rgba8(src, 4, 1);
+    REQUIRE(up.pixels.size() == 16u);
+    CHECK(up.pixels[0] == 0);
+    CHECK(up.pixels[4] == 64);
+    CHECK(up.pixels[8] == 191);
+    CHECK(up.pixels[12] == 255);
+    const auto same = yr::asset::resize_rgba8(src, 2, 1);
+    CHECK(same.pixels == src.pixels);
+}
