@@ -26,6 +26,14 @@ struct BackgroundColors {
 constexpr BackgroundColors kDark{{0.010f, 0.012f, 0.018f, 0.0f}, {0.035f, 0.040f, 0.050f, 0.0f}, {0.10f, 0.11f, 0.13f, 0.8f}};
 constexpr BackgroundColors kLight{{0.45f, 0.52f, 0.62f, 0.0f}, {0.80f, 0.82f, 0.85f, 0.0f}, {0.38f, 0.40f, 0.43f, 0.8f}};
 
+// P2 fixed lighting (quality_floor): one directional light + flat ambient per background, linear HDR.
+struct SceneLight {
+    std::array<f32, 4> sun_color, ambient;
+};
+constexpr std::array<f32, 4> kSunDir{0.4364f, 0.8729f, 0.2182f, 0.0f}; // normalize(0.4, 0.8, 0.2)
+constexpr SceneLight kDarkLight{{0.30f, 0.33f, 0.42f, 0.0f}, {0.035f, 0.042f, 0.060f, 0.0f}}; // moonlight
+constexpr SceneLight kLightLight{{1.10f, 1.02f, 0.90f, 0.0f}, {0.34f, 0.37f, 0.44f, 0.0f}};   // overcast day
+
 template <typename T>
 [[nodiscard]] std::span<const u8> bytes_of(const T& v) {
     return {reinterpret_cast<const u8*>(&v), sizeof(T)};
@@ -37,11 +45,12 @@ template <typename T>
 
 struct VfxReviewRenderer::Impl {
     rhi::IRhiDevice* device = nullptr;
-    VfxRecipe recipe;
+    std::vector<VfxEffectPlacement> effects;
     VfxReviewDesc desc;
     PackedLayers packed;
 
     bool gpu_ready = false;
+    bool draw_particles = true;
     std::optional<Error> gpu_error; // sticky: warned once, never retried
     Pipelines pipes;
     rhi::BufferHandle ubo, layers_buf, state, history;
@@ -141,6 +150,22 @@ struct VfxReviewRenderer::Impl {
             });
     }
 
+    /// P2: analytic opaque scene (ground + optional occluder) -> HDR colour + view distance.
+    Result<void> add_scene_pass() {
+        if (auto a = graph.add_resource({.name = "vfx_scene_depth", .format = "R32_FLOAT", .uav = true}); !a) return a;
+        return graph.add_pass(
+            {.name = "vfx_background", .type = RdgPassType::Compute, .shader = "shaders/vfx/vfx_review.slang",
+             .writes = {"vfx_review_hdr", "vfx_scene_depth"}},
+            [this](rhi::IRhiCommandList& cmd, const RdgExecutionContext& ctx) -> Result<void> {
+                cmd.set_compute_pipeline(pipes.scene);
+                bind_constants(cmd);
+                cmd.set_storage_texture(0, 6, ctx.texture("vfx_review_hdr"));
+                cmd.set_storage_texture(0, 10, ctx.texture("vfx_scene_depth"));
+                cmd.dispatch(div_ceil(ctx.width, 8u), div_ceil(ctx.height, 8u), 1, "vfx_background");
+                return {};
+            });
+    }
+
     Result<void> build_graph() {
         const auto tex = [](std::string name, std::string format, f32 scale, bool rt) {
             return RdgResourceDesc{.name = std::move(name), .format = std::move(format), .scale = scale,
@@ -150,19 +175,25 @@ struct VfxReviewRenderer::Impl {
                               tex("vfx_bloom_b", "RGBA16_FLOAT", 0.5f, false), tex("vfx_review_ldr", "RGBA8_UNORM", 1.0f, false)}) {
             if (auto a = graph.add_resource(r); !a) return a;
         }
-        if (auto r = add_compute_pass("vfx_background", {}, "vfx_review_hdr", &pipes.background); !r) return r;
+        const bool p2 = desc.quality_floor;
+        if (auto r = p2 ? add_scene_pass() : add_compute_pass("vfx_background", {}, "vfx_review_hdr", &pipes.background); !r) return r;
+        std::vector<std::string> draw_reads;
+        if (p2) draw_reads.emplace_back("vfx_scene_depth");
         if (auto r = graph.add_pass(
                 {.name = "vfx_draw", .type = RdgPassType::Graphics, .shader = "shaders/vfx/vfx_review.slang",
-                 .writes = {"vfx_review_hdr"}},
-                [this](rhi::IRhiCommandList& cmd, const RdgExecutionContext& ctx) -> Result<void> {
+                 .reads = draw_reads, .writes = {"vfx_review_hdr"}},
+                [this, p2](rhi::IRhiCommandList& cmd, const RdgExecutionContext& ctx) -> Result<void> {
                     cmd.begin_render_pass({.color_targets = {ctx.texture("vfx_review_hdr")},
                                            .clear_colors = {{.should_clear = false}},
                                            .width = ctx.width,
                                            .height = ctx.height,
                                            .debug_name = "vfx_draw"});
-                    cmd.set_pipeline(pipes.draw);
-                    bind_particles_ro(cmd);
-                    cmd.draw({.vertex_count = packed.total_vertices});
+                    if (draw_particles) {
+                        cmd.set_pipeline(p2 ? pipes.draw_p2 : pipes.draw);
+                        bind_particles_ro(cmd);
+                        if (p2) cmd.set_texture(0, 11, ctx.texture("vfx_scene_depth"));
+                        cmd.draw({.vertex_count = packed.total_vertices});
+                    }
                     cmd.end_render_pass();
                     return {};
                 });
@@ -176,7 +207,7 @@ struct VfxReviewRenderer::Impl {
     }
 
     Result<void> create_gpu() {
-        auto p = create_pipelines(*device, desc.shader_dir);
+        auto p = create_pipelines(*device, desc.shader_dir, desc.quality_floor);
         if (!p) return std::unexpected(p.error());
         pipes = std::move(*p);
         if (auto r = make_buffer(ubo, {.size_bytes = kUboBytes * kUboSlots, .uniform_buffer = true, .debug_name = "vfx_review_ubo"}); !r) return r;
@@ -213,23 +244,44 @@ VfxReviewRenderer::VfxReviewRenderer(VfxReviewRenderer&&) noexcept = default;
 VfxReviewRenderer& VfxReviewRenderer::operator=(VfxReviewRenderer&&) noexcept = default;
 
 Result<void> VfxReviewRenderer::initialize(rhi::IRhiDevice& device, const VfxRecipe& recipe, const VfxReviewDesc& desc) {
+    const VfxEffectPlacement one{.recipe = recipe};
+    return initialize(device, std::span(&one, 1), desc);
+}
+
+Result<void> VfxReviewRenderer::initialize(rhi::IRhiDevice& device, std::span<const VfxEffectPlacement> effects,
+                                           const VfxReviewDesc& desc) {
     if (desc.width < 8 || desc.height < 8 || desc.width > 8192 || desc.height > 8192) {
         return make_error(ErrorCode::InvalidArgument, "VfxReviewDesc size must be within 8..8192.");
     }
-    if (recipe.layers.empty() || recipe.layers.size() > kVfxMaxLayers) {
+    usize layer_count = 0;
+    u64 slots = 0;
+    for (const auto& e : effects) {
+        if (e.recipe.layers.empty()) return make_error(ErrorCode::InvalidArgument, "Every VFX effect needs at least one layer.");
+        layer_count += e.recipe.layers.size();
+        for (const auto& l : e.recipe.layers) slots += l.count;
+    }
+    if (layer_count == 0 || layer_count > kVfxMaxLayers) {
         return make_error(ErrorCode::InvalidArgument, "VFX recipe needs 1..16 layers.");
     }
+    if (slots > kVfxMaxSlots) return make_error(ErrorCode::InvalidArgument, "VFX scene exceeds kVfxMaxSlots particles.");
     destroy();
     Impl& i = *impl_;
     i.device = &device;
-    i.recipe = recipe;
+    i.effects.assign(effects.begin(), effects.end());
     i.desc = desc;
-    i.packed = pack_layers(recipe);
+    i.packed = pack_layers(effects);
     i.gpu_error.reset();
     i.constants = {};
+    const u64 seed = effects.front().recipe.seed;
     i.constants.info = {static_cast<u32>(i.packed.layers.size()), i.packed.total_slots,
-                        static_cast<u32>(recipe.seed & 0xFFFFFFFFu), static_cast<u32>(recipe.seed >> 32u)};
+                        static_cast<u32>(seed & 0xFFFFFFFFu), static_cast<u32>(seed >> 32u)};
     i.constants.post = {desc.bloom_threshold, desc.bloom_intensity, desc.exposure, 0.0f};
+    if (desc.quality_floor) {
+        i.constants.p2 = {1u | (desc.occluder ? 2u : 0u), 0u, 0u, 0u};
+        i.constants.sun_dir = kSunDir;
+        i.constants.occ_min = {desc.occluder_min[0], desc.occluder_min[1], desc.occluder_min[2], 0.0f};
+        i.constants.occ_max = {desc.occluder_max[0], desc.occluder_max[1], desc.occluder_max[2], 0.0f};
+    }
     return {};
 }
 
@@ -263,7 +315,8 @@ Result<void> VfxReviewRenderer::advance(u32 steps, f32 dt) {
     });
 }
 
-Result<asset::ImageRgba8> VfxReviewRenderer::render(const PbrCameraData& camera, VfxBackground background) {
+Result<asset::ImageRgba8> VfxReviewRenderer::render(const PbrCameraData& camera, VfxBackground background,
+                                                    bool particles) {
     Impl& i = *impl_;
     if (auto r = i.ensure_gpu(); !r) return std::unexpected(r.error());
     const BackgroundColors& bg = background == VfxBackground::Light ? kLight : kDark;
@@ -271,6 +324,12 @@ Result<asset::ImageRgba8> VfxReviewRenderer::render(const PbrCameraData& camera,
     i.constants.bg_top = bg.top;
     i.constants.bg_bottom = bg.bottom;
     i.constants.grid = bg.grid;
+    i.draw_particles = particles;
+    if (i.desc.quality_floor) {
+        const SceneLight& light = background == VfxBackground::Light ? kLightLight : kDarkLight;
+        i.constants.sun_color = light.sun_color;
+        i.constants.ambient = light.ambient;
+    }
     if (auto r = i.upload_constants(); !r) return std::unexpected(r.error());
     if (auto r = i.submit([&](rhi::IRhiCommandList& cmd) { return i.graph.execute(*i.device, cmd); }); !r) {
         return std::unexpected(r.error());

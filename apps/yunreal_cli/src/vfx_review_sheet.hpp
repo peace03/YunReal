@@ -4,6 +4,7 @@
 #include "yunreal/ai_bridge/review_pack.hpp"
 #include "yunreal/core/result.hpp"
 
+#include <array>
 #include <optional>
 #include <span>
 #include <string>
@@ -22,6 +23,9 @@ struct VfxReviewOptions {
     u32 cost_width = 1600; ///< 0 skips the GPU cost run
     u32 cost_height = 900;
     std::string golden_dir; ///< optional previous review: contact sheets are compared
+    /// AI VFX P2 quality floor (`--p2`, default off: output is bit-identical to P1). On: depth scene
+    /// background, overlap test scene, sorting, zoom LOD, readability gate, tiers, soft/lit shading.
+    bool quality_floor = false;
 };
 
 // Glaze-reflected report aggregates.
@@ -42,6 +46,15 @@ struct VfxOverdrawReport {
     u32 max_layers = 0;
 };
 
+/// P2 additions to review.json (absent unless --p2).
+struct VfxQualityFloorReport {
+    std::string overlap_sheet;              ///< effect + probe effect + opaque occluder, near zoom, 8 yaws
+    std::vector<VfxReviewStill> overlap;
+    std::array<f32, 3> probe_offset{};
+    std::array<f32, 3> occluder_min{};
+    std::array<f32, 3> occluder_max{};
+};
+
 /// review.json: deterministic for a given recipe + seed (no timings).
 struct VfxReviewReport {
     std::string recipe;
@@ -57,6 +70,7 @@ struct VfxReviewReport {
     std::vector<VfxReviewStill> stills;
     std::vector<VfxOverdrawReport> overdraw; ///< measured at cost_width x cost_height
     std::optional<ai_bridge::ImageDiffResult> golden;
+    std::optional<VfxQualityFloorReport> quality_floor;
 };
 
 struct VfxPassCost {

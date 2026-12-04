@@ -216,3 +216,42 @@ TEST_CASE("VfxReviewRenderer leaves the legacy GpuParticles path untouched", "[v
     device.wait_idle();
     CHECK(device.validation_error_count() == 0);
 }
+
+TEST_CASE("VfxReviewRenderer P2 depth scene hides particles behind opaque geometry", "[vfx][review][p2][vulkan]") {
+    auto dev = rhi::create_rhi_device({.backend = rhi::BackendKind::Vulkan, .headless = true,
+                                       .enable_validation = true, .enable_gpu_timestamps = false});
+    REQUIRE(dev.has_value());
+    auto& device = **dev;
+
+    // Motionless cloud at z = -2, behind a wall at z = 0 that covers it from the front camera.
+    VfxRecipe hidden{.name = "hidden"};
+    VfxLayerDesc l{.name = "p", .count = 64, .lifetime_sec = 0.5f};
+    l.emitter = {.shape = "sphere", .position = {0.0f, 1.2f, -2.0f}, .radius = 0.6f, .speed = {0.0f, 0.0f}};
+    l.size = {0.4f, 0.4f};
+    l.color_start = {1.0f, 0.5f, 0.2f, 1.0f};
+    l.intensity = 4.0f;
+    hidden.layers = {l};
+    const VfxReviewDesc wall{.width = kW, .height = kH, .quality_floor = true, .occluder = true,
+                             .occluder_min = {-3.0f, 0.0f, -0.2f}, .occluder_max = {3.0f, 4.0f, 0.2f}};
+    const auto pair = [&](const VfxReviewDesc& d) {
+        VfxReviewRenderer r;
+        REQUIRE(r.initialize(device, hidden, d).has_value());
+        REQUIRE(r.advance(15, 1.0f / 25.0f).has_value());
+        auto with = r.render(front_camera(), VfxBackground::Dark);
+        auto without = r.render(front_camera(), VfxBackground::Dark, false);
+        REQUIRE(with.has_value());
+        REQUIRE(without.has_value());
+        return std::make_pair(std::move(with->pixels), std::move(without->pixels));
+    };
+    const auto occluded = pair(wall);
+    CHECK((occluded.first == occluded.second)); // nothing leaks through the wall, not even bloom
+    VfxReviewDesc open = wall;
+    open.occluder = false;
+    const auto visible = pair(open);
+    CHECK(differing_pixels(visible.first, visible.second) > 100);
+    VfxReviewDesc p1{.width = kW, .height = kH};
+    const auto legacy = pair(p1);
+    CHECK((legacy.second != occluded.second)); // the wall is drawn only in the P2 scene
+    device.wait_idle();
+    CHECK(device.validation_error_count() == 0);
+}

@@ -129,7 +129,7 @@ template <typename T>
                                                  const std::vector<std::pair<std::string, ai_bridge::ReviewCameraPose>>& views,
                                                  f32 far_plane, std::vector<VfxOverdrawReport>& overdraw) {
     render::VfxReviewRenderer r;
-    if (auto i = r.initialize(device, recipe, {.width = opts.cost_width, .height = opts.cost_height}); !i) {
+    if (auto i = r.initialize(device, recipe, {.width = opts.cost_width, .height = opts.cost_height, .quality_floor = opts.quality_floor}); !i) {
         return std::unexpected(i.error());
     }
     if (auto a = r.advance(prewarm_steps, dt); !a) return std::unexpected(a.error());
@@ -166,6 +166,59 @@ template <typename T>
     }
     cost.within_budget = cost.vfx_ms <= cost.budget_ms;
     return cost;
+}
+
+/// Built-in probe effect for the overlap test: a dense magenta alpha cloud that sits half inside the
+/// reviewed effect, so some yaws see it in front and others behind.
+[[nodiscard]] render::VfxRecipe probe_recipe(f32 extent) {
+    render::VfxLayerDesc l{.name = "probe", .count = 48, .lifetime_sec = 1.0f};
+    l.emitter = {.shape = "sphere", .radius = 0.22f * extent, .speed = {0.0f, 0.0f}};
+    l.size = {0.3f * extent, 0.3f * extent};
+    l.color_start = {0.60f, 0.16f, 0.52f, 0.85f};
+    l.color_end = l.color_start;
+    return {.name = "overlap_probe", .seed = 7, .layers = {l}};
+}
+
+/// P2 overlap test scene: the recipe + the probe effect + an opaque pillar crossing the effect volume,
+/// near zoom, dark background, 8 yaws -> overlap/*.png and overlap_sheet.png.
+[[nodiscard]] Result<VfxQualityFloorReport> render_overlap(rhi::IRhiDevice& device, const render::VfxRecipe& recipe,
+                                                           const VfxReviewOptions& opts, const std::array<f32, 3>& center,
+                                                           f32 fit, f32 far_plane, u32 prewarm_steps, f32 dt,
+                                                           const std::filesystem::path& out) {
+    VfxQualityFloorReport q{.overlap_sheet = "overlap_sheet.png"};
+    const auto& b = recipe.bounds;
+    const f32 hx = 0.5f * (b.max[0] - b.min[0]);
+    const f32 hz = 0.5f * (b.max[2] - b.min[2]);
+    const f32 extent = (std::max)({hx, hz, 0.25f});
+    q.probe_offset = {center[0] + 0.55f * extent, center[1], center[2]};
+    q.occluder_min = {center[0] - 0.65f * extent, b.min[1], center[2] - 0.12f * extent};
+    q.occluder_max = {center[0] - 0.40f * extent, b.max[1], center[2] + 0.12f * extent};
+    if (recipe.layers.size() + 1 > render::kVfxMaxLayers) return q; // no room for the probe layer
+    const std::array<render::VfxEffectPlacement, 2> effects{{{.recipe = recipe},
+                                                            {.recipe = probe_recipe(extent), .offset = q.probe_offset}}};
+    render::VfxReviewRenderer r;
+    if (auto i = r.initialize(device, effects,
+                              {.width = opts.width, .height = opts.height, .quality_floor = true, .occluder = true,
+                               .occluder_min = q.occluder_min, .occluder_max = q.occluder_max});
+        !i) {
+        return std::unexpected(i.error());
+    }
+    if (auto a = r.advance(prewarm_steps, dt); !a) return std::unexpected(a.error());
+    std::filesystem::create_directories(out / "overlap");
+    std::vector<asset::ImageRgba8> stills;
+    for (u32 k = 0; k < 8; ++k) {
+        char file[64];
+        std::snprintf(file, sizeof(file), "overlap/near_yaw%03u.png", k * 45u);
+        const f32 yaw = static_cast<f32>(k) * 45.0f;
+        auto pose = orbit_pose(file, center, fit * kZooms[0].distance_scale, yaw, kZooms[0].pitch_deg);
+        auto img = r.render(make_camera(pose, opts.width, opts.height, far_plane), render::VfxBackground::Dark);
+        if (!img) return std::unexpected(img.error());
+        if (auto w = asset::write_png_rgba8(utf8(out / file), *img); !w) return std::unexpected(w.error());
+        q.overlap.push_back({.file = file, .background = "dark", .zoom = "near", .yaw_deg = yaw, .pose = pose});
+        stills.push_back(std::move(*img));
+    }
+    if (auto w = asset::write_png_rgba8(utf8(out / q.overlap_sheet), contact_sheet(stills, 8)); !w) return std::unexpected(w.error());
+    return q;
 }
 
 } // namespace
@@ -213,7 +266,10 @@ Result<VfxReviewReport> run_vfx_review(const VfxReviewOptions& opts) {
                            .height = opts.height, .fps = opts.fps, .prewarm_steps = prewarm_steps};
     {
         render::VfxReviewRenderer renderer;
-        if (auto r = renderer.initialize(dev, *recipe, {.width = opts.width, .height = opts.height}); !r) return std::unexpected(r.error());
+        if (auto r = renderer.initialize(dev, *recipe, {.width = opts.width, .height = opts.height, .quality_floor = opts.quality_floor});
+            !r) {
+            return std::unexpected(r.error());
+        }
         if (auto r = renderer.advance(prewarm_steps, dt); !r) return std::unexpected(r.error());
 
         // 2 backgrounds x 3 zooms x 8 yaws from the same simulated instant.
@@ -258,6 +314,12 @@ Result<VfxReviewReport> run_vfx_review(const VfxReviewOptions& opts) {
         if (auto w = write_gif(utf8(out / report.gif), frames, delay); !w) return std::unexpected(w.error());
     }
 
+    if (opts.quality_floor) {
+        auto q = render_overlap(dev, *recipe, opts, center, fit, far_plane, prewarm_steps, dt, out);
+        if (!q) return std::unexpected(q.error());
+        report.quality_floor = std::move(*q);
+    }
+
     if (opts.cost_width > 0 && opts.cost_height > 0) {
         const std::vector<std::pair<std::string, ai_bridge::ReviewCameraPose>> views{
             {"combat_yaw045", orbit_pose("combat_yaw045", center, fit * kZooms[1].distance_scale, 45.0f, kZooms[1].pitch_deg)},
@@ -295,6 +357,10 @@ int handle_vfx_review(std::span<std::string_view> args) {
                 return 1;
             }
             opts.recipe_path = std::string(a);
+            continue;
+        }
+        if (a == "--p2") {
+            opts.quality_floor = true;
             continue;
         }
         if (i + 1 >= args.size()) {

@@ -7,7 +7,9 @@
 #include "yunreal/render/vfx_recipe.hpp"
 #include "yunreal/rhi/rhi_device.hpp"
 
+#include <array>
 #include <memory>
+#include <span>
 #include <string>
 
 namespace yr::render {
@@ -24,6 +26,19 @@ struct VfxReviewDesc {
     f32 bloom_intensity = 0.6f;
     f32 exposure = 1.0f;
     std::string shader_dir; ///< empty = locate shaders/vfx automatically
+    /// AI VFX P2 feature flag (default off = the P1 renderer, bit-identical). On: the background is an
+    /// opaque scene with depth (ground plane y = 0, optional occluder box) that particles are depth
+    /// tested against, plus the P2 sorting/LOD/shading paths.
+    bool quality_floor = false;
+    bool occluder = false; ///< quality_floor only: opaque box occluder_min..occluder_max (overlap test scene)
+    std::array<f32, 3> occluder_min{0.0f, 0.0f, 0.0f};
+    std::array<f32, 3> occluder_max{0.0f, 0.0f, 0.0f};
+};
+
+/// One effect of a review scene: its recipe translated by `offset` (meters).
+struct VfxEffectPlacement {
+    VfxRecipe recipe;
+    std::array<f32, 3> offset{0.0f, 0.0f, 0.0f};
 };
 
 struct VfxOverdrawStats {
@@ -50,13 +65,19 @@ public:
 
     /// CPU-only: validates sizes and packs the layers. `device` must outlive this renderer.
     [[nodiscard]] Result<void> initialize(rhi::IRhiDevice& device, const VfxRecipe& recipe, const VfxReviewDesc& desc);
+    /// Several effects in one scene (overlap test). Layers over all effects are capped at kVfxMaxLayers;
+    /// the first effect's seed drives the whole scene.
+    [[nodiscard]] Result<void> initialize(rhi::IRhiDevice& device, std::span<const VfxEffectPlacement> effects,
+                                          const VfxReviewDesc& desc);
     /// Back to t = 0 (unborn particles, staggered first spawns).
     [[nodiscard]] Result<void> reset();
     /// Runs `steps` fixed simulation steps in one submission ("vfx_simulate" timings).
     /// More than kVfxMaxAdvanceSteps is rejected with InvalidArgument (split long warmups).
     [[nodiscard]] Result<void> advance(u32 steps, f32 dt);
-    /// Renders the current state; returns display-referred sRGB RGBA8.
-    [[nodiscard]] Result<asset::ImageRgba8> render(const PbrCameraData& camera, VfxBackground background);
+    /// Renders the current state; returns display-referred sRGB RGBA8. `particles = false` renders
+    /// the background (scene) alone through the same post chain.
+    [[nodiscard]] Result<asset::ImageRgba8> render(const PbrCameraData& camera, VfxBackground background,
+                                                   bool particles = true);
     [[nodiscard]] Result<VfxOverdrawStats> measure_overdraw(const PbrCameraData& camera);
 
     [[nodiscard]] bool gpu_resources_created() const noexcept;

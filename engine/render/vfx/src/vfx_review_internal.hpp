@@ -3,10 +3,12 @@
 // Private to yr_render_vfx: GPU layouts and pipeline setup of VfxReviewRenderer.
 
 #include "yunreal/render/vfx_recipe.hpp"
+#include "yunreal/render/vfx_review_renderer.hpp"
 #include "yunreal/rhi/rhi_device.hpp"
 
 #include <array>
 #include <filesystem>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -26,7 +28,7 @@ struct LayerGpu {
     std::array<f32, 4> size_misc{};
     std::array<f32, 4> color_start{};
     std::array<f32, 4> color_end{};
-    std::array<u32, 4> misc{}; // shape, layer index
+    std::array<u32, 4> misc{}; // shape, layer index, effect index, 0
 };
 static_assert(sizeof(LayerGpu) == 208);
 
@@ -43,8 +45,15 @@ struct alignas(16) ConstantsGpu {
     std::array<f32, 4> post{};
     std::array<u32, 4> info{};
     std::array<f32, 4> sim{};
+    // AI VFX P2 (zero and unused while VfxReviewDesc::quality_floor is off).
+    std::array<u32, 4> p2{};       // flags (bit0 quality floor, bit1 occluder), 0, 0, 0
+    std::array<f32, 4> sun_dir{};  // xyz toward the light
+    std::array<f32, 4> sun_color{};
+    std::array<f32, 4> ambient{};
+    std::array<f32, 4> occ_min{};
+    std::array<f32, 4> occ_max{};
 };
-static_assert(sizeof(ConstantsGpu) == 272);
+static_assert(sizeof(ConstantsGpu) == 368);
 
 inline constexpr u64 kStateBytes = 48;
 inline constexpr u64 kHistoryPointBytes = 16;
@@ -56,18 +65,21 @@ struct PackedLayers {
     u32 total_vertices = 0;
 };
 
-[[nodiscard]] PackedLayers pack_layers(const VfxRecipe& recipe);
+[[nodiscard]] PackedLayers pack_layers(std::span<const VfxEffectPlacement> effects);
 
 struct Pipelines {
     std::vector<rhi::ShaderHandle> shaders;
     rhi::ComputePipelineHandle reset, simulate, background, prefilter, blur_h, blur_v, tonemap;
     rhi::PipelineHandle draw, overdraw;
+    // quality_floor only (left invalid otherwise, so the P1 path compiles exactly what it did).
+    rhi::ComputePipelineHandle scene;
+    rhi::PipelineHandle draw_p2;
 
     void release(rhi::IRhiDevice& device);
 };
 
 /// Compiles shaders/vfx/vfx_review.slang (from `shader_dir`, or located automatically) and builds
 /// every pipeline. Leaves nothing allocated on failure.
-[[nodiscard]] Result<Pipelines> create_pipelines(rhi::IRhiDevice& device, const std::string& shader_dir);
+[[nodiscard]] Result<Pipelines> create_pipelines(rhi::IRhiDevice& device, const std::string& shader_dir, bool quality_floor);
 
 } // namespace yr::render::vfx_detail
