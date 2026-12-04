@@ -4,6 +4,7 @@
 #include "yunreal/ecs/components.hpp"
 #include "yunreal/ecs/transform_math.hpp"
 
+#include <limits>
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -102,6 +103,41 @@ bool EngineRuntime::Impl::ensure_particles() {
     }
     particles_initialized = true;
     return true;
+}
+
+bool EngineRuntime::Impl::ensure_vfx_effects() {
+    if (vfx_effects.initialized()) {
+        return true;
+    }
+    if (vfx_failed || !config.enable_particles || !device) {
+        return false;
+    }
+    if (auto r = vfx_effects.initialize(*device); !r) {
+        vfx_failed = true;
+        log_warn("VFX effects unavailable, VfxEffect skipped: " + describe(r.error()));
+        return false;
+    }
+    return true;
+}
+
+const render::VfxRecipe* EngineRuntime::Impl::vfx_recipe_for(const ecs::VfxEffect& fx, std::string& key) {
+    // Keyed by the component's own strings (the cache is per scene), so frames never touch the
+    // file system once a recipe was looked up.
+    key = fx.recipe + "|" + fx.tier;
+    auto it = vfx_recipes.find(key);
+    if (it == vfx_recipes.end()) {
+        const std::filesystem::path path = detail::resolve_scene_asset_path(active_scene_dir, fx.recipe);
+        Result<render::VfxRecipe> recipe = path.empty()
+            ? Result<render::VfxRecipe>(make_error(ErrorCode::NotFound, "VFX recipe not found.", fx.recipe))
+            : render::load_vfx_recipe(path);
+        if (recipe) {
+            auto tier = render::parse_vfx_tier(fx.tier);
+            recipe = tier ? render::apply_vfx_tier(*recipe, *tier) : Result<render::VfxRecipe>(std::unexpected(tier.error()));
+        }
+        if (!recipe) log_warn("VfxEffect '" + fx.recipe + "' skipped: " + describe(recipe.error()));
+        it = vfx_recipes.emplace(key, recipe ? std::optional(std::move(*recipe)) : std::nullopt).first;
+    }
+    return it->second ? &*it->second : nullptr;
 }
 #endif
 
@@ -429,6 +465,29 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     } else {
         pbr_pipeline.set_water_ray_scene({});
     }
+    // AI VFX P2: enabled VfxEffects. While any is on, every transparent mesh (not the water) leaves
+    // deferred_lighting and composites with the effects (object-level order, see below); a
+    // per-frame distance split would flip glass between the two paths as the camera moves. No
+    // effect = the transparent and water paths exactly as without VFX.
+    std::vector<render::VfxEffectInstance> vfx_instances;
+    std::vector<render::PbrDrawItem> late_transparents;
+    if (config.enable_particles && !vfx_failed) {
+        world.raw().each([&](flecs::entity e, const ecs::Transform& tr, const ecs::VfxEffect& fx) {
+            std::string key;
+            if (!fx.enabled) return;
+            const render::VfxRecipe* recipe = vfx_recipe_for(fx, key);
+            if (!recipe) return;
+            const Mat4 m = ecs::world_matrix(e, tr);
+            vfx_instances.push_back({.recipe = recipe, .position = {m[3][0], m[3][1], m[3][2]},
+                                     .id = static_cast<u64>(e.id()), .key = std::move(key)});
+        });
+    }
+    if (!vfx_instances.empty() && ensure_vfx_effects()) {
+        for (const auto& d : draws) {
+            if (d.material.is_transparent()) late_transparents.push_back(d);
+        }
+    }
+    pbr_pipeline.set_late_transparents(!late_transparents.empty());
 #endif
     if (auto r = pbr_pipeline.register_with_rdg(render_graph, camera, lights, draws); !r) {
         return std::unexpected(r.error());
@@ -477,6 +536,55 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
             return std::unexpected(r.error());
         }
         alive_particles = gpu_particles.stats().alive_estimate;
+    }
+    // AI VFX P2: enabled VfxEffects (gathered above), same composite point as the particles. None =
+    // no pass. The transparent meshes left out of deferred_lighting composite here, interleaved with
+    // the effects by squared camera distance.
+    if (vfx_instances.empty()) {
+        vfx_effects.release_effects(); // all off or none in the scene: free the buffers, restart later
+    } else {
+        const render::IblResources env = dynamic_sky ? pbr_pipeline.current_ibl() : ibl;
+        const auto& d = lights.sun_direction; // travel direction; the shader wants toward the sun
+        const f32 len = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+        const f32 inv = len > 0.0f ? -1.0f / len : 0.0f;
+        const f32 sun_scale = (std::max)(0.0f, lights.sun.intensity_lux) / 30000.0f; // as pbr_transparent
+        const render::VfxEffectsLighting vfx_light{
+            .to_sun = {d[0] * inv, d[1] * inv, d[2] * inv},
+            .sun_radiance = {lights.sun.color[0] * sun_scale, lights.sun.color[1] * sun_scale, lights.sun.color[2] * sun_scale},
+            .irradiance_cubemap = env.irradiance_cubemap};
+        render::VfxTransparentDraw late;
+        if (!late_transparents.empty()) {
+            late = [this, cam = camera, lights, dynamic_sky,
+                    glass = std::move(late_transparents)](rhi::IRhiCommandList& cmd, const render::RdgExecutionContext& ctx,
+                                                          f32 near_sq, f32 far_sq) -> Result<void> {
+                render::PbrCameraData c = cam;
+                c.width = ctx.width;
+                c.height = ctx.height;
+                // Read at execution, as deferred_lighting does: a dynamic_sky rebake this frame applies.
+                const render::IblResources glass_env = dynamic_sky ? pbr_pipeline.current_ibl() : ibl;
+                return pbr_pipeline.render_transparent(*ctx.device, cmd, c, lights, glass, glass_env, ctx.texture("depth"),
+                                                       ctx.texture("hdr_lit"),
+                                                       {.near_sq = near_sq, .far_sq = far_sq, .water = false});
+            };
+        }
+        auto registered = vfx_effects.initialized()
+            ? vfx_effects.register_with_rdg(render_graph, camera, vfx_instances,
+                                            particles_frozen() ? 0.0f : config.fixed_dt, vfx_light, late)
+            : Result<bool>(false);
+        if (!registered) {
+            return std::unexpected(registered.error());
+        }
+        if (!*registered && late) {
+            // No effect drawn after all: the transparents held back from deferred_lighting still draw.
+            const render::RdgPassDesc pass{.name = "late_transparent", .type = render::RdgPassType::Graphics,
+                                           .reads = {"depth"}, .writes = {"hdr_lit"}};
+            auto cb = [late](rhi::IRhiCommandList& cmd, const render::RdgExecutionContext& ctx) -> Result<void> {
+                return late(cmd, ctx, 0.0f, std::numeric_limits<f32>::infinity());
+            };
+            auto added = render_graph.add_pass_before("taa", pass, cb);
+            if (!added && added.error().code == ErrorCode::NotFound) added = render_graph.add_pass(pass, cb);
+            if (!added) return std::unexpected(added.error());
+        }
     }
 #endif
     if (auto r = render_graph.mark_output("final_ldr"); !r) {

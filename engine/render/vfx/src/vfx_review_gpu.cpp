@@ -3,6 +3,7 @@
 #include "yunreal/asset/shader_compiler.hpp"
 
 #include <cmath>
+#include <optional>
 #include <system_error>
 
 namespace yr::render::vfx_detail {
@@ -26,7 +27,9 @@ namespace {
     return {reinterpret_cast<const char*>(u.data()), u.size()};
 }
 
-[[nodiscard]] Result<std::filesystem::path> resolve_shader_dir(const std::string& override_dir) {
+} // namespace
+
+Result<std::filesystem::path> resolve_shader_dir(const std::string& override_dir) {
     std::error_code ec;
     if (!override_dir.empty()) {
         const std::filesystem::path dir = std::filesystem::path(std::u8string_view(
@@ -50,44 +53,46 @@ namespace {
     return make_error(ErrorCode::NotFound, "Unable to locate shaders/vfx/vfx_review.slang.");
 }
 
-} // namespace
-
-PackedLayers pack_layers(const VfxRecipe& recipe) {
+PackedLayers pack_layers(std::span<const VfxEffectPlacement> effects) {
     PackedLayers out;
-    for (usize i = 0; i < recipe.layers.size(); ++i) {
-        const VfxLayerDesc& l = recipe.layers[i];
-        const bool ribbon = l.renderer == "ribbon";
-        const u32 points = ribbon ? l.ribbon_points : 1u;
-        const u32 vertices = l.count * 6u * (ribbon ? points - 1u : 1u);
-        const auto& f = l.forces;
-        LayerGpu g;
-        g.slots = {out.total_slots, l.count, ribbon ? 1u : 0u, points};
-        g.draw = {out.history_points, out.total_vertices, vertices, l.blend == "additive" ? 1u : 0u};
-        g.emit_pos = {l.emitter.position[0], l.emitter.position[1], l.emitter.position[2], l.emitter.radius};
-        g.emit_dir = normalized(l.emitter.direction, l.emitter.spread);
-        g.speed_life = {l.emitter.speed[0], l.emitter.speed[1], l.lifetime_sec, l.lifetime_jitter};
-        g.gravity_drag = {f.gravity[0], f.gravity[1], f.gravity[2], f.drag};
-        g.vortex_origin = {f.vortex.origin[0], f.vortex.origin[1], f.vortex.origin[2], f.vortex.tangential};
-        g.vortex_axis = normalized(f.vortex.axis, f.vortex.radial);
-        g.vortex_misc = {f.vortex.lift, f.vortex.core_radius, f.noise.strength, f.noise.frequency};
-        g.size_misc = {l.size[0], l.size[1], l.intensity, l.fade_in};
-        g.color_start = l.color_start;
-        g.color_end = l.color_end;
-        g.misc = {shape_index(l.emitter.shape), static_cast<u32>(i), 0u, 0u};
-        out.layers.push_back(g);
-        out.total_slots += l.count;
-        out.total_vertices += vertices;
-        if (ribbon) out.history_points += l.count * points;
+    u32 index = 0;
+    for (usize e = 0; e < effects.size(); ++e) {
+        const auto& o = effects[e].offset;
+        for (const VfxLayerDesc& l : effects[e].recipe.layers) {
+            const bool ribbon = l.renderer == "ribbon";
+            const u32 points = ribbon ? l.ribbon_points : 1u;
+            const u32 vertices = l.count * 6u * (ribbon ? points - 1u : 1u);
+            const auto& f = l.forces;
+            LayerGpu g;
+            g.slots = {out.total_slots, l.count, ribbon ? 1u : 0u, points};
+            g.draw = {out.history_points, out.total_vertices, vertices, l.blend == "additive" ? 1u : 0u};
+            g.emit_pos = {l.emitter.position[0] + o[0], l.emitter.position[1] + o[1], l.emitter.position[2] + o[2], l.emitter.radius};
+            g.emit_dir = normalized(l.emitter.direction, l.emitter.spread);
+            g.speed_life = {l.emitter.speed[0], l.emitter.speed[1], l.lifetime_sec, l.lifetime_jitter};
+            g.gravity_drag = {f.gravity[0], f.gravity[1], f.gravity[2], f.drag};
+            g.vortex_origin = {f.vortex.origin[0] + o[0], f.vortex.origin[1] + o[1], f.vortex.origin[2] + o[2], f.vortex.tangential};
+            g.vortex_axis = normalized(f.vortex.axis, f.vortex.radial);
+            g.vortex_misc = {f.vortex.lift, f.vortex.core_radius, f.noise.strength, f.noise.frequency};
+            g.size_misc = {l.size[0], l.size[1], l.intensity, l.fade_in};
+            g.color_start = l.color_start;
+            g.color_end = l.color_end;
+            g.misc = {shape_index(l.emitter.shape), index++, static_cast<u32>(e), 0u};
+            g.shading = {l.lit, l.soft, l.emissive, 0.0f};
+            out.layers.push_back(g);
+            out.total_slots += l.count;
+            out.total_vertices += vertices;
+            if (ribbon) out.history_points += l.count * points;
+        }
     }
     return out;
 }
 
 void Pipelines::release(rhi::IRhiDevice& device) {
-    for (auto* p : {&reset, &simulate, &background, &prefilter, &blur_h, &blur_v, &tonemap}) {
+    for (auto* p : {&reset, &simulate, &background, &prefilter, &blur_h, &blur_v, &tonemap, &scene}) {
         if (p->is_valid()) device.destroy_compute_pipeline(*p);
         *p = {};
     }
-    for (auto* p : {&draw, &overdraw}) {
+    for (auto* p : {&draw, &overdraw, &draw_p2}) {
         if (p->is_valid()) device.destroy_pipeline(*p);
         *p = {};
     }
@@ -97,7 +102,7 @@ void Pipelines::release(rhi::IRhiDevice& device) {
     shaders.clear();
 }
 
-Result<Pipelines> create_pipelines(rhi::IRhiDevice& device, const std::string& shader_dir) {
+Result<Pipelines> create_pipelines(rhi::IRhiDevice& device, const std::string& shader_dir, bool quality_floor) {
     auto dir = resolve_shader_dir(shader_dir);
     if (!dir) return std::unexpected(dir.error());
     auto compiler = asset::create_slang_compiler();
@@ -136,6 +141,9 @@ Result<Pipelines> create_pipelines(rhi::IRhiDevice& device, const std::string& s
     const B src{.binding = 7, .is_texture = true, .kind = BindingKind::TextureSrv};
     const B bloom{.binding = 8, .is_texture = true, .kind = BindingKind::TextureSrv};
     const B ldr_out{.binding = 9, .is_texture = true, .kind = BindingKind::TextureUav};
+    const B depth_out{.binding = 10, .is_texture = true, .kind = BindingKind::TextureUav};
+    const B depth_in{.binding = 11, .is_texture = true, .kind = BindingKind::TextureSrv};
+    const B order{.binding = 12, .kind = BindingKind::StorageBufferSrv};
 
     struct ComputeSpec {
         rhi::ComputePipelineHandle* out;
@@ -166,10 +174,13 @@ Result<Pipelines> create_pipelines(rhi::IRhiDevice& device, const std::string& s
     if (!fs) return fail(fs.error());
     auto fs_od = compile("fs_overdraw", rhi::ShaderStage::Fragment);
     if (!fs_od) return fail(fs_od.error());
-    const auto graphics = [&](rhi::ShaderHandle frag, rhi::Format format, const char* name) {
-        return device.create_graphics_pipeline({.vertex_shader = *vs,
+    const auto graphics = [&](rhi::ShaderHandle frag, rhi::Format format, const char* name,
+                              std::vector<B> extra = {}, std::optional<rhi::ShaderHandle> vert = std::nullopt) {
+        std::vector<B> bindings{cbv, layers, state_ro, history_ro};
+        bindings.insert(bindings.end(), extra.begin(), extra.end());
+        return device.create_graphics_pipeline({.vertex_shader = vert.value_or(*vs),
                                                 .fragment_shader = frag,
-                                                .bindings = {cbv, layers, state_ro, history_ro},
+                                                .bindings = std::move(bindings),
                                                 .color_formats = {format},
                                                 .depth_format = rhi::Format::Unknown,
                                                 .depth_test = false,
@@ -184,6 +195,20 @@ Result<Pipelines> create_pipelines(rhi::IRhiDevice& device, const std::string& s
     auto overdraw = graphics(*fs_od, rhi::Format::RGBA32_FLOAT, "vfx_overdraw_pso");
     if (!overdraw) return fail(overdraw.error());
     p.overdraw = *overdraw;
+    if (!quality_floor) return p;
+
+    auto scene = compile("cs_scene", rhi::ShaderStage::Compute);
+    if (!scene) return fail(scene.error());
+    auto scene_pso = device.create_compute_pipeline({.compute_shader = *scene, .bindings = {cbv, hdr_out, depth_out}, .debug_name = "cs_scene"});
+    if (!scene_pso) return fail(scene_pso.error());
+    p.scene = *scene_pso;
+    auto fs_p2 = compile("fs_draw_p2", rhi::ShaderStage::Fragment);
+    if (!fs_p2) return fail(fs_p2.error());
+    auto vs_p2 = compile("vs_draw_p2", rhi::ShaderStage::Vertex);
+    if (!vs_p2) return fail(vs_p2.error());
+    auto draw_p2 = graphics(*fs_p2, rhi::Format::RGBA16_FLOAT, "vfx_draw_p2_pso", {depth_in, order}, *vs_p2);
+    if (!draw_p2) return fail(draw_p2.error());
+    p.draw_p2 = *draw_p2;
     return p;
 }
 

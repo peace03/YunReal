@@ -40,11 +40,13 @@ Result<void> PbrPipeline::register_with_rdg(RenderGraph& graph,
         PbrLightData lights;
         std::vector<PbrDrawItem> draws;
         CsmCascadeData csm{};
+        bool late_transparents = false;
     };
     auto state = std::make_shared<RdgFrameState>();
     state->camera = camera;
     state->lights = lights;
     state->draws.assign(draws.begin(), draws.end());
+    state->late_transparents = impl_->late_transparents;
 
     const u32 shadow_res = impl_->desc.shadow_map_resolution;
     const std::array<RdgResourceDesc, 9> resources = {
@@ -274,7 +276,9 @@ Result<void> PbrPipeline::register_with_rdg(RenderGraph& graph,
                 // hdr_lit/depth, all declared), so they land right after the opaque lighting in
                 // every graph. No water and no transparent draw = no copy, no draw.
                 return render_transparent(*ctx.device, cmd, cam, state->lights, state->draws, ibl,
-                                          gbuffer.depth, hdr_lit);
+                                          gbuffer.depth, hdr_lit,
+                                          // far 0 = no draw (all d >= 0): only the water stays here.
+                                          {.far_sq = state->late_transparents ? 0.0f : std::numeric_limits<f32>::infinity()});
             });
         !r) {
         return std::unexpected(r.error());

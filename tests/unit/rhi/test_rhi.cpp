@@ -998,6 +998,87 @@ TEST_CASE("RHI Phase 2 compute dispatch UAV, sampler, 2DArray/3D textures, copy_
     REQUIRE(device->validation_error_count() == 0);
 }
 
+TEST_CASE("RHI blend equations: alpha (default), additive and premultiplied", "[rhi][blend]") {
+    auto dev_ret = yr::rhi::create_rhi_device({.backend = yr::rhi::BackendKind::Vulkan, .headless = true,
+                                               .enable_validation = true, .enable_gpu_timestamps = false});
+    if (!dev_ret) {
+        WARN("Skipping blend test: " << dev_ret.error().message);
+        return;
+    }
+    auto& device = *dev_ret;
+    const auto spirv = [](const uint32_t* words, size_t bytes) {
+        return std::vector<yr::u8>(reinterpret_cast<const yr::u8*>(words), reinterpret_cast<const yr::u8*>(words) + bytes);
+    };
+    auto vs = device->create_shader({.stage = yr::rhi::ShaderStage::Vertex,
+                                     .spirv = spirv(kVertexShaderSpirv, sizeof(kVertexShaderSpirv)), .entry_point = "main"});
+    auto fs = device->create_shader({.stage = yr::rhi::ShaderStage::Fragment,
+                                     .spirv = spirv(kFragmentShaderSpirv, sizeof(kFragmentShaderSpirv)), .entry_point = "main"});
+    REQUIRE(vs.has_value());
+    REQUIRE(fs.has_value());
+    // Full-screen triangle of colour (0, 0.5, 1) with alpha 0.5 over a cleared (0.2, 0.2, 0.2, 1).
+    const TestVertex verts[] = {{{-1.0f, -1.0f, 0.0f, 1.0f}, {0.0f, 0.5f, 1.0f, 0.5f}},
+                                {{3.0f, -1.0f, 0.0f, 1.0f}, {0.0f, 0.5f, 1.0f, 0.5f}},
+                                {{-1.0f, 3.0f, 0.0f, 1.0f}, {0.0f, 0.5f, 1.0f, 0.5f}}};
+    auto vb = device->create_buffer({.size_bytes = sizeof(verts), .vertex_buffer = true});
+    REQUIRE(vb.has_value());
+    REQUIRE(device->upload_buffer(*vb, {reinterpret_cast<const yr::u8*>(verts), sizeof(verts)}).has_value());
+    auto rt = device->create_texture({.width = 8, .height = 8, .format = yr::rhi::Format::RGBA8_UNORM, .render_target = true});
+    REQUIRE(rt.has_value());
+
+    const auto draw = [&](bool blend, yr::rhi::BlendEquation mode) {
+        yr::rhi::GraphicsPipelineDesc d{
+            .vertex_shader = *vs,
+            .fragment_shader = *fs,
+            .vertex_attributes = {{.semantic_name = "inPos", .format = yr::rhi::Format::RGBA32_FLOAT, .offset_bytes = 0},
+                                  {.semantic_name = "inColor", .format = yr::rhi::Format::RGBA32_FLOAT,
+                                   .offset_bytes = offsetof(TestVertex, color)}},
+            .vertex_stride_bytes = sizeof(TestVertex),
+            .color_formats = {yr::rhi::Format::RGBA8_UNORM},
+            .depth_test = false,
+            .depth_write = false,
+            .cull_back = false,
+            .blend_enable = blend,
+            .blend_equation = mode,
+        };
+        auto pso = device->create_graphics_pipeline(d);
+        REQUIRE(pso.has_value());
+        auto cmd_ret = device->create_command_list();
+        REQUIRE(cmd_ret.has_value());
+        auto& cmd = **cmd_ret;
+        cmd.begin();
+        cmd.begin_render_pass({.color_targets = {*rt}, .clear_colors = {{.rgba = {0.2f, 0.2f, 0.2f, 1.0f}, .should_clear = true}},
+                               .width = 8, .height = 8, .debug_name = "BlendModePass"});
+        cmd.set_pipeline(*pso);
+        cmd.set_vertex_buffer(0, *vb, 0);
+        cmd.draw({.vertex_count = 3});
+        cmd.end_render_pass();
+        cmd.end();
+        REQUIRE(device->submit(cmd).has_value());
+        auto px = device->readback_texture(*rt);
+        REQUIRE(px.has_value());
+        device->wait_idle();
+        device->destroy_pipeline(*pso);
+        return std::array<int, 4>{(*px)[0], (*px)[1], (*px)[2], (*px)[3]};
+    };
+    const auto near = [](std::array<int, 4> got, std::array<int, 4> want) {
+        for (int i = 0; i < 4; ++i) {
+            if (std::abs(got[i] - want[i]) > 2) return false;
+        }
+        return true;
+    };
+    CHECK(near(draw(false, yr::rhi::BlendEquation::Additive), {0, 128, 255, 128}));            // mode ignored without blend
+    CHECK(near(draw(true, yr::rhi::BlendEquation::Alpha), {26, 89, 153, 255}));                 // 0.1, 0.35, 0.6; alpha 0.5 + 1 * 0.5
+    CHECK(near(draw(true, yr::rhi::GraphicsPipelineDesc{}.blend_equation), {26, 89, 153, 255})); // default = alpha
+    CHECK(near(draw(true, yr::rhi::BlendEquation::Additive), {51, 115, 179, 255}));             // 0.2, 0.45, 0.7, dst alpha kept
+    CHECK(near(draw(true, yr::rhi::BlendEquation::Premultiplied), {26, 153, 255, 255}));        // src + 0.5 * dst: 0.1, 0.6, 1.0
+
+    device->destroy_texture(*rt);
+    device->destroy_buffer(*vb);
+    device->destroy_shader(*fs);
+    device->destroy_shader(*vs);
+    CHECK(device->validation_error_count() == 0);
+}
+
 // ---------------------------------------------------------------------------
 // Phase 3 Stage 1: indirect dispatch, mesh shaders, ray query acceleration structures.
 // ---------------------------------------------------------------------------

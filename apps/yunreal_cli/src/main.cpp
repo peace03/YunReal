@@ -87,6 +87,7 @@ void print_usage() {
               << "                                                        Bake World Partition HLOD meshes + atlases\n"
               << "  vfx-review <recipe.json> --out <dir> [--width 384] [--height 216] [--fps 25] [--seed <u64>]\n"
               << "             [--cost-width 1600] [--cost-height 900] [--golden <dir>]\n"
+              << "             [--p2 [--tier low|medium|high]]  (P2 quality floor; exit 2 when a gate fails)\n"
               << "                                                        Render a VFX recipe review sheet (stills, GIF, cost)\n"
               << "  project   new <dir> [--name <name>] [--engine-root <path>]\n"
               << "                                                        Create an external game project\n"

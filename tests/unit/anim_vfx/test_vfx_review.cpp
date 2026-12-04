@@ -216,3 +216,147 @@ TEST_CASE("VfxReviewRenderer leaves the legacy GpuParticles path untouched", "[v
     device.wait_idle();
     CHECK(device.validation_error_count() == 0);
 }
+
+TEST_CASE("VfxReviewRenderer P2 depth scene hides particles behind opaque geometry", "[vfx][review][p2][vulkan]") {
+    auto dev = rhi::create_rhi_device({.backend = rhi::BackendKind::Vulkan, .headless = true,
+                                       .enable_validation = true, .enable_gpu_timestamps = false});
+    REQUIRE(dev.has_value());
+    auto& device = **dev;
+
+    // Motionless cloud at z = -2, behind a wall at z = 0 that covers it from the front camera.
+    VfxRecipe hidden{.name = "hidden"};
+    VfxLayerDesc l{.name = "p", .count = 64, .lifetime_sec = 0.5f};
+    l.emitter = {.shape = "sphere", .position = {0.0f, 1.2f, -2.0f}, .radius = 0.6f, .speed = {0.0f, 0.0f}};
+    l.size = {0.4f, 0.4f};
+    l.color_start = {1.0f, 0.5f, 0.2f, 1.0f};
+    l.intensity = 4.0f;
+    hidden.layers = {l};
+    const VfxReviewDesc wall{.width = kW, .height = kH, .quality_floor = true, .occluder = true,
+                             .occluder_min = {-3.0f, 0.0f, -0.2f}, .occluder_max = {3.0f, 4.0f, 0.2f}};
+    const auto pair = [&](const VfxReviewDesc& d) {
+        VfxReviewRenderer r;
+        REQUIRE(r.initialize(device, hidden, d).has_value());
+        REQUIRE(r.advance(15, 1.0f / 25.0f).has_value());
+        auto with = r.render(front_camera(), VfxBackground::Dark);
+        auto without = r.render(front_camera(), VfxBackground::Dark, false);
+        REQUIRE(with.has_value());
+        REQUIRE(without.has_value());
+        return std::make_pair(std::move(with->pixels), std::move(without->pixels));
+    };
+    const auto occluded = pair(wall);
+    CHECK((occluded.first == occluded.second)); // nothing leaks through the wall, not even bloom
+    VfxReviewDesc open = wall;
+    open.occluder = false;
+    const auto visible = pair(open);
+    CHECK(differing_pixels(visible.first, visible.second) > 100);
+    VfxReviewDesc p1{.width = kW, .height = kH};
+    const auto legacy = pair(p1);
+    CHECK((legacy.second != occluded.second)); // the wall is drawn only in the P2 scene
+    device.wait_idle();
+    CHECK(device.validation_error_count() == 0);
+}
+
+TEST_CASE("VfxReviewRenderer P2 sorts effects back-to-front and honours sort_priority", "[vfx][review][p2][vulkan]") {
+    auto dev = rhi::create_rhi_device({.backend = rhi::BackendKind::Vulkan, .headless = true,
+                                       .enable_validation = true, .enable_gpu_timestamps = false});
+    REQUIRE(dev.has_value());
+    auto& device = **dev;
+
+    const auto cloud = [](std::array<f32, 4> color) {
+        VfxRecipe r{.name = "cloud"};
+        VfxLayerDesc l{.name = "c", .count = 32, .lifetime_sec = 0.5f};
+        l.emitter = {.shape = "sphere", .position = {0.0f, 1.2f, 0.0f}, .radius = 0.1f, .speed = {0.0f, 0.0f}};
+        l.size = {1.2f, 1.2f};
+        l.color_start = color;
+        l.color_end = color;
+        r.layers = {l};
+        return r;
+    };
+    // Red nearer the front camera (z = +1), blue farther (z = -1); blue is listed last (P1 order wins).
+    std::vector<VfxEffectPlacement> scene{{.recipe = cloud({1.0f, 0.0f, 0.0f, 1.0f}), .offset = {0.0f, 0.0f, 1.0f}},
+                                          {.recipe = cloud({0.0f, 0.0f, 1.0f, 1.0f}), .offset = {0.0f, 0.0f, -1.0f}}};
+    const auto centre = [&](const VfxReviewDesc& d, const PbrCameraData& cam) {
+        VfxReviewRenderer r;
+        REQUIRE(r.initialize(device, scene, d).has_value());
+        REQUIRE(r.advance(15, 1.0f / 25.0f).has_value());
+        auto img = r.render(cam, VfxBackground::Dark);
+        REQUIRE(img.has_value());
+        const usize p = (usize{kH / 2} * kW + kW / 2) * 4u;
+        return std::array<u8, 3>{img->pixels[p], img->pixels[p + 1], img->pixels[p + 2]};
+    };
+    const VfxReviewDesc p1{.width = kW, .height = kH};
+    const VfxReviewDesc p2{.width = kW, .height = kH, .quality_floor = true};
+    const auto back = camera_at(Vec3(0.0f, 1.5f, -6.0f), Vec3(0.0f, 1.2f, 0.0f));
+    const auto front_p1 = centre(p1, front_camera());
+    CHECK(front_p1[2] > front_p1[0]); // P1: fixed order, the farther blue cloud paints over red
+    const auto front = centre(p2, front_camera());
+    CHECK(front[0] > front[2]);       // P2: red is nearer, drawn last
+    const auto behind = centre(p2, back);
+    CHECK(behind[2] > behind[0]);     // from behind, blue is nearer
+    scene[1].recipe.sort_priority = 1;
+    const auto forced = centre(p2, front_camera());
+    CHECK(forced[2] > forced[0]);     // priority overrides distance
+    device.wait_idle();
+    CHECK(device.validation_error_count() == 0);
+}
+
+TEST_CASE("VfxReviewRenderer P2 draws a layer only at its zoom LODs", "[vfx][review][p2][vulkan]") {
+    auto dev = rhi::create_rhi_device({.backend = rhi::BackendKind::Vulkan, .headless = true,
+                                       .enable_validation = true, .enable_gpu_timestamps = false});
+    REQUIRE(dev.has_value());
+    auto& device = **dev;
+    VfxRecipe far_only = swirl_recipe(42);
+    far_only.layers.resize(1);
+    far_only.layers[0].lods = {"far"};
+    const auto near_cam = camera_at(Vec3(0.0f, 1.5f, 4.0f), Vec3(0.0f, 1.2f, 0.0f)); // ~4 m: near
+    const auto far_cam = camera_at(Vec3(0.0f, 4.0f, 22.0f), Vec3(0.0f, 1.2f, 0.0f)); // ~22 m: far
+    CHECK(vfx_select_lod(far_only.bounds, {}, near_cam) == 0u);
+    CHECK(vfx_select_lod(far_only.bounds, {}, far_cam) == 2u);
+    VfxReviewRenderer r;
+    REQUIRE(r.initialize(device, far_only, {.width = kW, .height = kH, .quality_floor = true}).has_value());
+    REQUIRE(r.advance(30, 1.0f / 25.0f).has_value());
+    const auto diff = [&](const PbrCameraData& cam) {
+        auto with = r.render(cam, VfxBackground::Dark);
+        auto without = r.render(cam, VfxBackground::Dark, false);
+        REQUIRE(with.has_value());
+        REQUIRE(without.has_value());
+        return differing_pixels(with->pixels, without->pixels);
+    };
+    CHECK(diff(near_cam) == 0u);
+    CHECK(diff(far_cam) > 0u);
+    r.destroy();
+    device.wait_idle();
+    CHECK(device.validation_error_count() == 0);
+}
+
+TEST_CASE("VfxReviewRenderer P2 soft, lit and emissive shading", "[vfx][review][p2][vulkan]") {
+    auto dev = rhi::create_rhi_device({.backend = rhi::BackendKind::Vulkan, .headless = true,
+                                       .enable_validation = true, .enable_gpu_timestamps = false});
+    REQUIRE(dev.has_value());
+    auto& device = **dev;
+
+    // Grey sprites half sunk into the ground (y = 0.1, size 1.5).
+    const auto brightness = [&](f32 soft, f32 lit, f32 emissive) {
+        VfxRecipe r{.name = "s"};
+        VfxLayerDesc l{.name = "p", .count = 16, .lifetime_sec = 0.5f, .soft = soft, .lit = lit, .emissive = emissive};
+        l.emitter = {.shape = "disc", .position = {0.0f, 0.1f, 0.0f}, .radius = 0.8f, .speed = {0.0f, 0.0f}};
+        l.size = {1.5f, 1.5f};
+        l.color_start = {0.6f, 0.6f, 0.6f, 0.9f};
+        l.color_end = l.color_start;
+        r.layers = {l};
+        VfxReviewRenderer rr;
+        REQUIRE(rr.initialize(device, r, {.width = kW, .height = kH, .quality_floor = true}).has_value());
+        REQUIRE(rr.advance(15, 1.0f / 25.0f).has_value());
+        auto img = rr.render(front_camera(), VfxBackground::Dark);
+        REQUIRE(img.has_value());
+        u64 sum = 0;
+        for (usize i = 0; i + 3 < img->pixels.size(); i += 4) sum += img->pixels[i] + img->pixels[i + 1] + img->pixels[i + 2];
+        return sum;
+    };
+    const u64 hard = brightness(0.0f, 0.0f, 0.0f);
+    CHECK(brightness(1.0f, 0.0f, 0.0f) < hard);       // soft fade removes light near the ground contact
+    CHECK(brightness(0.0f, 1.0f, 0.0f) < hard);       // lit by dim moonlight instead of full emission
+    CHECK(brightness(0.0f, 1.0f, 4.0f) > brightness(0.0f, 1.0f, 0.0f)); // emission adds on top
+    device.wait_idle();
+    CHECK(device.validation_error_count() == 0);
+}

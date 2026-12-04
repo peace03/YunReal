@@ -170,3 +170,33 @@ TEST_CASE("vfx-review rejects a sheet whose stills and frames exceed the pixel b
     std::filesystem::remove_all(o.out_dir);
 }
 
+
+TEST_CASE("vfx-review --p2 gates minimum-zoom readability through the exit code", "[vfx][review][cli][p2][vulkan]") {
+    const auto tmp = std::filesystem::temp_directory_path() / "yr_vfx_review_gate";
+    std::filesystem::remove_all(tmp);
+    const auto run = [&](const char* recipe, const char* out) {
+        const std::string path = (repo_root() / "samples" / "vfx" / recipe).string();
+        const std::string dir = (tmp / out).string();
+        std::vector<std::string_view> args{path, "--out", dir, "--p2", "--fps", "5", "--cost-width", "0"};
+        return cli::handle_vfx_review(args);
+    };
+    // P1 vortex: fine particles only, too small and faint at the far zoom.
+    CHECK(run("vortex.yun.vfx.json", "p1") == 2);
+    CHECK(std::filesystem::exists(tmp / "p1" / "overlap_sheet.png")); // the sheet is written even when gated
+    // vortex_p2: a far-LOD silhouette layer passes.
+    CHECK(run("vortex_p2.yun.vfx.json", "p2") == 0);
+    const auto json = read_bytes(tmp / "p2" / "review.json");
+    CHECK(json.find("\"gates_passed\": true") != std::string::npos);
+    CHECK(json.find("funnel_silhouette") != std::string::npos);
+    std::filesystem::remove_all(tmp);
+}
+
+TEST_CASE("vfx-review readability gates fail when no far still was measured", "[vfx][review][cli][p2]") {
+    const auto gates = cli::readability_gates({}, {});
+    REQUIRE(gates.size() == 2u);
+    CHECK_FALSE(gates[0].passed);
+    CHECK_FALSE(gates[1].passed);
+    const auto ok = cli::readability_gates({{.file = "a", .coverage = 0.5, .contrast = 0.5}}, {});
+    CHECK(ok[0].passed);
+    CHECK(ok[1].passed);
+}

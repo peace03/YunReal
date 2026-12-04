@@ -8,6 +8,7 @@
 #include "yunreal/rhi/rhi_device.hpp"
 
 #include <array>
+#include <limits>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -536,6 +537,13 @@ struct PbrPipelineDesc {
     bool reversed_z = false;
 };
 
+/// Distance window of PbrPipeline::render_transparent (squared camera distances; NaN counts as +inf).
+struct PbrTransparentRange {
+    f32 near_sq = 0.0f;
+    f32 far_sq = std::numeric_limits<f32>::infinity();
+    bool water = true;
+};
+
 /// Deferred PBR rendering pipeline (CSM shadows, G-Buffer, IBL bake, GTAO, Cook-Torrance lighting).
 class PbrPipeline {
 public:
@@ -590,7 +598,9 @@ public:
     /// internal scene color, then draws back-to-front with screen-space refraction, Beer-Lambert
     /// absorption, Fresnel IBL/sun reflection and emissive, tested against the opaque `depth_tex`.
     /// The ocean (set_water) is drawn first and writes its surface into `hdr_lit` and `depth_tex`.
-    /// No water and no transparent draw = no copy, no draw.
+    /// No water and no transparent draw = no copy, no draw. `range` limits the pass to the
+    /// transparent draws whose squared camera distance lies in [near_sq, far_sq) and to the water
+    /// when `range.water` (default: everything, as before).
     [[nodiscard]] Result<void> render_transparent(rhi::IRhiDevice& device,
                                                   rhi::IRhiCommandList& cmd_list,
                                                   const PbrCameraData& camera,
@@ -598,7 +608,13 @@ public:
                                                   std::span<const PbrDrawItem> draws,
                                                   const IblResources& ibl,
                                                   rhi::TextureHandle depth_tex,
-                                                  rhi::TextureHandle hdr_lit);
+                                                  rhi::TextureHandle hdr_lit,
+                                                  const PbrTransparentRange& range = {});
+    /// AI VFX P2: `true` leaves every transparent draw (not the water) out of the RDG
+    /// deferred_lighting pass from the next register_with_rdg on; the caller draws them later,
+    /// interleaved with the VFX effects (render_transparent with range {.., .., water = false}).
+    /// false (default) = every transparent draw in deferred_lighting.
+    void set_late_transparents(bool late) noexcept;
     /// Terrain drawn by render_gbuffer/render_shadow_cascades (and their RDG passes) until
     /// replaced; std::nullopt removes it. The textures stay owned by the caller.
     void set_terrain(std::optional<PbrTerrainData> terrain);

@@ -47,6 +47,7 @@ struct SceneComponents {
     std::optional<WaterSurface> water_surface;
     std::optional<WorldPartition> world_partition;
     std::optional<Decal> decal;
+    std::optional<VfxEffect> vfx_effect;
 };
 
 struct SceneEntityDesc {
@@ -129,7 +130,8 @@ struct glz::meta<yr::ecs::SceneComponents> {
         "WindSettings", &T::wind_settings,
         "WaterSurface", &T::water_surface,
         "WorldPartition", &T::world_partition,
-        "Decal", &T::decal);
+        "Decal", &T::decal,
+        "VfxEffect", &T::vfx_effect);
 };
 
 template <>

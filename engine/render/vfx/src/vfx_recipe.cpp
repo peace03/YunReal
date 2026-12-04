@@ -175,6 +175,8 @@ using Json = glz::generic;
         if (length3(l.emitter.direction) < 1e-6f) return fail(path + ".emitter.direction", "must be non-zero");
         if (length3(l.forces.vortex.axis) < 1e-6f) return fail(path + ".forces.vortex.axis", "must be non-zero");
         if (l.color_start[3] > 1.0f || l.color_end[3] > 1.0f) return fail(path, "color alpha must be <= 1");
+        if (!parse_vfx_tier(l.min_tier)) return fail(path + ".min_tier", "must be low | medium | high");
+        if (std::set<std::string>(l.lods.begin(), l.lods.end()).size() != l.lods.size()) return fail(path + ".lods", "duplicate LOD");
         slots += l.count;
         if (l.renderer == "ribbon") ribbon_points += u64{l.count} * l.ribbon_points;
     }
@@ -234,6 +236,57 @@ Result<std::filesystem::path> find_vfx_recipe_schema() {
     }
     if (auto p = search(std::filesystem::path(__FILE__).parent_path()); !p.empty()) return p;
     return make_error(ErrorCode::NotFound, "Unable to locate schemas/yun.vfx.schema.json.");
+}
+
+u32 vfx_lod_for_screen_fraction(f32 s) noexcept {
+    return s >= kVfxLodScreenThresholds[0] ? 0u : s >= kVfxLodScreenThresholds[1] ? 1u : 2u;
+}
+
+bool vfx_layer_in_lod(const VfxLayerDesc& layer, u32 lod) noexcept {
+    return lod < kVfxLodNames.size() && std::ranges::find(layer.lods, kVfxLodNames[lod]) != layer.lods.end();
+}
+
+Result<VfxTier> parse_vfx_tier(std::string_view name) {
+    for (u32 t = 0; t < kVfxTierNames.size(); ++t) {
+        if (kVfxTierNames[t] == name) return static_cast<VfxTier>(t);
+    }
+    return make_error(ErrorCode::InvalidArgument, "Unknown VFX tier \"" + std::string(name) + "\" (low | medium | high).");
+}
+
+Result<VfxRecipe> apply_vfx_tier(const VfxRecipe& recipe, VfxTier tier) {
+    const u32 t = static_cast<u32>(tier);
+    VfxRecipe out = recipe;
+    out.layers.clear();
+    u64 total = 0;
+    for (const auto& l : recipe.layers) {
+        auto min_tier = parse_vfx_tier(l.min_tier);
+        if (!min_tier) return std::unexpected(min_tier.error());
+        if (static_cast<u32>(*min_tier) > t) continue;
+        VfxLayerDesc scaled = l;
+        if (kVfxTierCountScale[t] != 1.0f) {
+            scaled.count = (std::max)(1u, static_cast<u32>(std::lround(static_cast<f64>(l.count) * kVfxTierCountScale[t])));
+        }
+        total += scaled.count;
+        out.layers.push_back(std::move(scaled));
+    }
+    if (out.layers.empty()) {
+        return make_error(ErrorCode::InvalidArgument, "VFX recipe has no layer at tier " + std::string(kVfxTierNames[t]) + ".");
+    }
+    const std::array<u32, 3> budgets{recipe.budget.low, recipe.budget.medium, recipe.budget.high};
+    const u64 budget = budgets[t];
+    const u64 layers = out.layers.size();
+    if (budget < layers) {
+        return make_error(ErrorCode::InvalidArgument, "VFX budget " + std::to_string(budget) + " at tier " + std::string(kVfxTierNames[t]) +
+                                                          " is below its " + std::to_string(layers) + " active layers (each needs >= 1 particle).");
+    }
+    if (total > budget) {
+        // One particle per layer first, the rest split in proportion to (count - 1): the sum never
+        // exceeds the budget (total > budget >= layers keeps the denominator positive).
+        const u64 rest = budget - layers;
+        const u64 spare = total - layers;
+        for (auto& l : out.layers) l.count = 1u + static_cast<u32>((u64{l.count} - 1u) * rest / spare);
+    }
+    return out;
 }
 
 Result<VfxRecipe> load_vfx_recipe(const std::filesystem::path& path) {

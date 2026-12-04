@@ -87,6 +87,9 @@ void apply_components(flecs::entity e, const SceneComponents& sc) {
     if (sc.decal.has_value()) {
         e.set<Decal>(*sc.decal);
     }
+    if (sc.vfx_effect.has_value()) {
+        e.set<VfxEffect>(*sc.vfx_effect);
+    }
 }
 
 SceneComponents extract_entity_components(flecs::entity e,
@@ -191,6 +194,10 @@ SceneComponents extract_entity_components(flecs::entity e,
     }
     if (has_comp.template operator()<Decal>()) {
         sc.decal = e.get<Decal>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<VfxEffect>()) {
+        sc.vfx_effect = e.get<VfxEffect>();
         out_has_comps = true;
     }
     return sc;
@@ -835,6 +842,7 @@ Result<std::string> inspect_world_json(const World& world, std::string_view quer
         bool has_water = e.has<WaterSurface>();
         bool has_partition = e.has<WorldPartition>();
         bool has_decal = e.has<Decal>();
+        bool has_vfx_effect = e.has<VfxEffect>();
         bool has_name = e.has<Name>();
 
         if (!lower_filter.empty()) {
@@ -921,6 +929,9 @@ Result<std::string> inspect_world_json(const World& world, std::string_view quer
                 matches = true;
             }
             if (!matches && has_decal && std::string_view("decal").find(lower_filter) != std::string_view::npos) {
+                matches = true;
+            }
+            if (!matches && has_vfx_effect && std::string_view("vfxeffect").find(lower_filter) != std::string_view::npos) {
                 matches = true;
             }
 

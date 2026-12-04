@@ -350,6 +350,7 @@ template <typename T>
 namespace yr::render {
 
 struct PbrPipeline::Impl {
+    bool late_transparents = false; ///< set_late_transparents
     bool initialized = false;
     PbrPipelineDesc desc{};
 

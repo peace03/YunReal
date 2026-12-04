@@ -5,8 +5,8 @@
 // single non-indexed draw, so blend order is fixed and identical seeds give identical images.
 #include "particle_common.slang" // pcg_hash, rand01
 
-// Layer = 13 x 16 bytes (see vfx_review_renderer.cpp LayerGpu).
-static const uint kLayerBytes = 208;
+// Layer = 14 x 16 bytes (see vfx_review_internal.hpp LayerGpu).
+static const uint kLayerBytes = 224;
 // Particle = 48 bytes: [0] pos.xyz, age | [16] vel.xyz, life | [32] generation, steps, 0, 0.
 static const uint kStateBytes = 48;
 static const float kTwoPi = 6.28318530718f;
@@ -25,6 +25,13 @@ cbuffer VfxConstants {
     float4 post;      // bloom threshold, bloom intensity, exposure, 0
     uint4 info;       // layer count, total slots, seed lo, seed hi
     float4 sim;       // dt
+    // AI VFX P2 (quality floor); zero while the flag is off.
+    uint4 p2;         // flags (bit0 quality floor, bit1 occluder), 0, 0, 0
+    float4 sun_dir;   // xyz toward the light
+    float4 sun_color;
+    float4 ambient;
+    float4 occ_min;   // opaque occluder box (overlap test scene)
+    float4 occ_max;
 };
 
 [[vk::binding(1, 0)]] ByteAddressBuffer g_layers;
@@ -36,6 +43,9 @@ cbuffer VfxConstants {
 [[vk::binding(7, 0)]] Texture2D<float4> g_src;
 [[vk::binding(8, 0)]] Texture2D<float4> g_bloom;
 [[vk::binding(9, 0)]] [[vk::image_format("rgba8")]] RWTexture2D<float4> g_ldr_out;
+[[vk::binding(10, 0)]] [[vk::image_format("r32f")]] RWTexture2D<float> g_depth_out; // P2 scene view distance
+[[vk::binding(11, 0)]] Texture2D<float> g_depth;
+[[vk::binding(12, 0)]] ByteAddressBuffer g_order; // P2 draw order: global quad ids, back-to-front
 
 struct Layer {
     uint first_slot, count, renderer, points;
@@ -51,6 +61,7 @@ struct Layer {
     float4 color_start;
     float4 color_end;
     uint shape, index;
+    float lit, soft, emissive; // P2
 };
 
 Layer load_layer(uint i) {
@@ -80,6 +91,8 @@ Layer load_layer(uint i) {
     l.color_start = asfloat(g_layers.Load4(b + 160));
     l.color_end = asfloat(g_layers.Load4(b + 176));
     l.shape = r12.x; l.index = r12.y;
+    float4 r13 = asfloat(g_layers.Load4(b + 208));
+    l.lit = r13.x; l.soft = r13.y; l.emissive = r13.z;
     return l;
 }
 
@@ -236,6 +249,9 @@ struct VsOut {
     float4 color : TEXCOORD0;
     float2 uv : TEXCOORD1;
     nointerpolation uint2 mode : TEXCOORD2; // renderer, blend
+    float3 world : TEXCOORD3;
+    float3 emission : TEXCOORD4;                // P2: colour x emissive
+    nointerpolation float2 shade : TEXCOORD5;   // P2: lit, soft
 };
 
 float3 history_point(Layer l, uint slot, State s, uint k) {
@@ -251,6 +267,9 @@ VsOut degenerate() {
     o.color = float4(0.0f, 0.0f, 0.0f, 0.0f);
     o.uv = float2(0.0f, 0.0f);
     o.mode = uint2(0u, 0u);
+    o.world = float3(0.0f, 0.0f, 0.0f);
+    o.emission = float3(0.0f, 0.0f, 0.0f);
+    o.shade = float2(0.0f, 0.0f);
     return o;
 }
 
@@ -258,8 +277,7 @@ static const uint kCorners[6] = { 0u, 1u, 2u, 2u, 1u, 3u };
 
 // One non-indexed draw covers every layer in recipe order: 6 vertices per sprite, 6 per ribbon
 // segment. Dead or unborn particles collapse to a zero-area triangle.
-[shader("vertex")]
-VsOut vs_draw(uint vertex_id : SV_VulkanVertexID) {
+VsOut draw_vertex(uint vertex_id) {
     uint li = 0;
     for (uint i = 0; i < info.x; ++i) {
         uint2 range = g_layers.Load2(i * kLayerBytes + 20); // vertex_base, vertex_count
@@ -303,19 +321,58 @@ VsOut vs_draw(uint vertex_id : SV_VulkanVertexID) {
     o.position = mul(view_proj, float4(world, 1.0f));
     o.color = float4(color.rgb * l.intensity, color.a);
     o.mode = uint2(l.renderer, l.blend);
+    o.world = world;
+    o.emission = color.rgb * l.emissive;
+    o.shade = float2(l.lit, l.soft);
     return o;
+}
+
+[shader("vertex")]
+VsOut vs_draw(uint vertex_id : SV_VulkanVertexID) { return draw_vertex(vertex_id); }
+
+// P2: the CPU-sorted quad list replaces the fixed recipe order (dead particles are not listed).
+[shader("vertex")]
+VsOut vs_draw_p2(uint vertex_id : SV_VulkanVertexID) {
+    uint quad = g_order.Load((vertex_id / 6u) * 4u);
+    return draw_vertex(quad * 6u + vertex_id % 6u);
 }
 
 // The RHI only offers SrcAlpha/InvSrcAlpha blending. Additive layers are emitted premultiplied:
 // rgb / a' with a tiny a', so src*a' = premultiplied colour and dst keeps (1 - 1/256) of itself.
-[shader("fragment")]
-float4 fs_draw(VsOut i) : SV_Target {
+float4 shade_particle(VsOut i) {
     float r2 = i.mode.x == 1u ? i.uv.x * i.uv.x : dot(i.uv, i.uv);
     float a = i.color.a * saturate(1.0f - r2);
     if (i.mode.y == 1u) {
         return float4(i.color.rgb * a / kAdditiveAlpha, kAdditiveAlpha);
     }
     return float4(i.color.rgb, a);
+}
+
+[shader("fragment")]
+float4 fs_draw(VsOut i) : SV_Target { return shade_particle(i); }
+
+// P2: particles are depth tested in the shader against the opaque scene's view distance (no depth
+// attachment, so the main renderer can later do the same with its depth SRV). Soft particles fade
+// over `soft` meters before the geometry; lit layers take the fixed review sun + ambient on a
+// sphere-impostor normal (sprites) or a camera-facing normal (ribbons); emission is added after.
+[shader("fragment")]
+float4 fs_draw_p2(VsOut i) : SV_Target {
+    float scene = g_depth.Load(int3(int2(i.position.xy), 0));
+    float3 to_frag = i.world - cam_pos.xyz;
+    float dist = length(to_frag);
+    float fade = i.shade.y > 0.0f ? saturate((scene - dist) / i.shade.y) : (dist <= scene ? 1.0f : 0.0f);
+    if (fade <= 0.0f) discard;
+    float3 v = to_frag / max(dist, 1e-6f);
+    float3 n = -v;
+    if (i.mode.x == 0u) {
+        n = normalize(cam_right.xyz * i.uv.x + cam_up.xyz * i.uv.y + n * sqrt(saturate(1.0f - dot(i.uv, i.uv))));
+    }
+    float wrap = saturate(dot(n, sun_dir.xyz) * 0.5f + 0.5f); // wrap lighting: translucent media
+    float3 light = ambient.rgb + sun_color.rgb * wrap;
+    VsOut j = i;
+    j.color.rgb = i.color.rgb * lerp(float3(1.0f, 1.0f, 1.0f), light, i.shade.x) + i.emission;
+    j.color.a *= fade;
+    return shade_particle(j);
 }
 
 // Overdraw: every rasterized fragment halves the cleared 1.0, so layers = -log2(value) (exact in fp32).
@@ -326,19 +383,18 @@ float4 fs_overdraw(VsOut i) : SV_Target {
 
 // ---- Background, bloom, tonemap ---------------------------------------------------------------
 
-[shader("compute")]
-[numthreads(8, 8, 1)]
-void cs_background(uint3 tid : SV_DispatchThreadID) {
-    uint w, h;
-    g_hdr_out.GetDimensions(w, h);
-    if (tid.x >= w || tid.y >= h) return;
-    float2 uv = (float2(tid.xy) + 0.5f) / float2(w, h);
+// Sky gradient + ground grid on y = 0 (1 m cells) as an orientation cue. `ground` = view distance to
+// the ground plane, or kSky when the pixel sees sky.
+static const float kSky = 1.0e30f;
+
+float3 background_color(float2 uv, out float ground, out float3 ray) {
     float3 color = lerp(bg_top.rgb, bg_bottom.rgb, uv.y);
-    // Ground grid on y = 0 (1 m cells) as an orientation cue. Compute has no derivatives, so the
-    // line width grows with the hit distance instead.
+    // Compute has no derivatives, so the line width grows with the hit distance instead.
     float2 ndc = float2(uv.x * 2.0f - 1.0f, 1.0f - uv.y * 2.0f);
     float4 far_h = mul(inv_view_proj, float4(ndc, 1.0f, 1.0f));
     float3 dir = far_h.xyz / far_h.w - cam_pos.xyz;
+    ray = dir;
+    ground = kSky;
     if (dir.y < -1e-4f && cam_pos.y > 0.0f) {
         float t = -cam_pos.y / dir.y;
         float3 hit = cam_pos.xyz + dir * t;
@@ -347,8 +403,57 @@ void cs_background(uint3 tid : SV_DispatchThreadID) {
         float grid_line = 1.0f - smoothstep(0.0f, width, min(cell.x, cell.y));
         float fade = saturate(1.0f - length(hit.xz) / 30.0f);
         color = lerp(color, grid.rgb, grid_line * fade * grid.w);
+        ground = t * length(dir);
+    }
+    return color;
+}
+
+[shader("compute")]
+[numthreads(8, 8, 1)]
+void cs_background(uint3 tid : SV_DispatchThreadID) {
+    uint w, h;
+    g_hdr_out.GetDimensions(w, h);
+    if (tid.x >= w || tid.y >= h) return;
+    float2 uv = (float2(tid.xy) + 0.5f) / float2(w, h);
+    float ground;
+    float3 ray;
+    float3 color = background_color(uv, ground, ray);
+    g_hdr_out[tid.xy] = float4(max(color, 0.0f), 1.0f);
+}
+
+// P2 opaque scene: the same sky and ground, the ground now opaque with depth, plus an optional
+// lit box occluder (overlap test). Writes colour and view distance.
+[shader("compute")]
+[numthreads(8, 8, 1)]
+void cs_scene(uint3 tid : SV_DispatchThreadID) {
+    uint w, h;
+    g_hdr_out.GetDimensions(w, h);
+    if (tid.x >= w || tid.y >= h) return;
+    float2 uv = (float2(tid.xy) + 0.5f) / float2(w, h);
+    float dist;
+    float3 ray;
+    float3 color = background_color(uv, dist, ray);
+    if ((p2.x & 2u) != 0u) {
+        float len = length(ray);
+        float3 d = ray / len;
+        float3 inv = 1.0f / select(abs(d) < 1e-6f, float3(1e-6f, 1e-6f, 1e-6f), d);
+        float3 t0 = (occ_min.xyz - cam_pos.xyz) * inv;
+        float3 t1 = (occ_max.xyz - cam_pos.xyz) * inv;
+        float3 tn = min(t0, t1);
+        float3 tf = max(t0, t1);
+        float t_near = max(tn.x, max(tn.y, tn.z));
+        float t_far = min(tf.x, min(tf.y, tf.z));
+        if (t_near > 0.0f && t_near <= t_far && t_near < dist) {
+            float3 n = tn.x >= tn.y && tn.x >= tn.z ? float3(-sign(d.x), 0.0f, 0.0f)
+                     : tn.y >= tn.z               ? float3(0.0f, -sign(d.y), 0.0f)
+                                                  : float3(0.0f, 0.0f, -sign(d.z));
+            float3 albedo = float3(0.30f, 0.28f, 0.26f);
+            color = albedo * (ambient.rgb + sun_color.rgb * saturate(dot(n, sun_dir.xyz)));
+            dist = t_near;
+        }
     }
     g_hdr_out[tid.xy] = float4(max(color, 0.0f), 1.0f);
+    g_depth_out[tid.xy] = dist;
 }
 
 [shader("compute")]
@@ -420,4 +525,40 @@ void cs_tonemap(uint3 tid : SV_DispatchThreadID) {
     float3 bloom = lerp(lerp(b00, b10, f.x), lerp(b01, b11, f.x), f.y);
     float3 hdr = g_src.Load(int3(tid.xy, 0)).rgb + bloom * post.y;
     g_ldr_out[tid.xy] = float4(linear_to_srgb(aces_fitted(hdr * post.z)), 1.0f);
+}
+
+// ---- Main runtime (VfxEffect component, render::VfxEffects) -----------------------------------
+// Same particles as fs_draw_p2, composited onto the engine's hdr_lit: the scene distance comes from
+// the D32 depth (reversed-Z, 0 = sky) via inv_view_proj, lighting from the runtime sun + IBL
+// irradiance, and the output is premultiplied (blend One / InvSrcAlpha): alpha layers (rgb*a, a),
+// additive layers (rgb*a, 0), so both share one back-to-front draw. p2.yz = viewport size.
+[[vk::binding(13, 0)]] TextureCube<float4> g_irradiance;
+[[vk::binding(14, 0)]] SamplerState g_linear_clamp;
+
+float scene_distance(float2 pixel) {
+    float d = g_depth.Load(int3(int2(pixel), 0));
+    if (d <= 0.0f) return kSky;
+    float2 uv = pixel / float2(p2.yz);
+    float2 ndc = float2(uv.x * 2.0f - 1.0f, 1.0f - uv.y * 2.0f);
+    float4 world_h = mul(inv_view_proj, float4(ndc, d, 1.0f));
+    return length(world_h.xyz / max(abs(world_h.w), 1e-6f) - cam_pos.xyz);
+}
+
+[shader("fragment")]
+float4 fs_draw_main(VsOut i) : SV_Target {
+    float scene = scene_distance(i.position.xy);
+    float3 to_frag = i.world - cam_pos.xyz;
+    float dist = length(to_frag);
+    float fade = i.shade.y > 0.0f ? saturate((scene - dist) / i.shade.y) : (dist <= scene ? 1.0f : 0.0f);
+    if (fade <= 0.0f) discard;
+    float3 n = -to_frag / max(dist, 1e-6f);
+    if (i.mode.x == 0u) {
+        n = normalize(cam_right.xyz * i.uv.x + cam_up.xyz * i.uv.y + n * sqrt(saturate(1.0f - dot(i.uv, i.uv))));
+    }
+    float wrap = saturate(dot(n, sun_dir.xyz) * 0.5f + 0.5f);
+    float3 light = g_irradiance.SampleLevel(g_linear_clamp, n, 0.0f).rgb + sun_color.rgb * wrap / 3.14159265f;
+    float r2 = i.mode.x == 1u ? i.uv.x * i.uv.x : dot(i.uv, i.uv);
+    float a = i.color.a * saturate(1.0f - r2) * fade;
+    float3 rgb = (i.color.rgb * lerp(float3(1.0f, 1.0f, 1.0f), light, i.shade.x) + i.emission) * a;
+    return float4(rgb, i.mode.y == 1u ? 0.0f : a);
 }
