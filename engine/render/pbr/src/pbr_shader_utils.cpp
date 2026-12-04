@@ -220,16 +220,20 @@ Result<rhi::ShaderHandle> compile_pbr_shader(rhi::IRhiDevice& device,
                                              std::string_view entry_point,
                                              rhi::ShaderStage stage,
                                              std::string_view debug_name,
-                                             bool reversed_z) {
+                                             bool reversed_z,
+                                             std::vector<std::string> extra_defines) {
     const std::filesystem::path src_path = shader_dir / std::filesystem::path(file_name);
     const std::filesystem::path common_dir = shader_dir.parent_path() / "common";
+    if (reversed_z) {
+        extra_defines.insert(extra_defines.begin(), "YR_REVERSED_Z");
+    }
 
     auto compiled = compiler.compile({
         .source_path = path_to_utf8(src_path),
         .entry_point = std::string(entry_point),
         .target = asset::ShaderTarget::SpirV,
         .include_dirs = {path_to_utf8(shader_dir), path_to_utf8(common_dir)},
-        .defines = reversed_z ? std::vector<std::string>{"YR_REVERSED_Z"} : std::vector<std::string>{},
+        .defines = std::move(extra_defines),
         .debug_info = true,
     });
     if (!compiled) {

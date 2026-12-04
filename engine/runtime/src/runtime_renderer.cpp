@@ -540,7 +540,9 @@ void EngineRuntime::Impl::shutdown_gpu() {
     if (rt_gi_initialized) {
         rt_gi_pipeline.destroy(*device);
         rt_gi_initialized = false;
+        rt_gi_water_only = false;
     }
+    rt_gi_water_failed = false;
     meshlet_graph.release_gpu_resources(*device);
     meshlet_graph.clear();
     if (meshlet_initialized) {

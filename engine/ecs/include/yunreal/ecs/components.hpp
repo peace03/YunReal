@@ -300,7 +300,7 @@ struct WindSettings {
 /// Ocean water surface (ECR-G05/G06): an infinite camera-centered clipmap at `sea_level_y`
 /// (Transform only anchors the entity; its horizontal position is ignored). The first visible
 /// WaterSurface is rendered. Waves come from `wave_mode` ("gerstner" | "fft"); `reflection_mode`
-/// "ibl" | "ssr" | "planar" | "rt" (unsupported modes fall back to "ssr").
+/// "ibl" | "ssr" | "planar" (calm water) | "rt" (ray query; falls back to "ssr" without it).
 struct WaterSurface {
     bool visible = true;
     f32 sea_level_y = 0.0f;

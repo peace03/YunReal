@@ -467,6 +467,11 @@ struct PbrPipeline::Impl {
     /// the spectrum parameters change); afterwards water.fft.disp/slope hold this frame's waves.
     [[nodiscard]] Result<void> update_water_fft(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list);
     [[nodiscard]] bool water_drawable() const noexcept;
+    /// G06 Planar/Rt: the reflection variant drawn this frame (kWaterVariantNone = SSR); compiles it
+    /// on first use. `scene` receives the RT scene for kWaterVariantRt.
+    [[nodiscard]] u32 select_water_variant(rhi::IRhiDevice& device, const PbrCameraData& camera, PbrRayScene& scene);
+    [[nodiscard]] Result<void> compile_water_variant(rhi::IRhiDevice& device, u32 variant);
+    void destroy_water_variant(rhi::IRhiDevice& device, u32 variant);
     /// Ocean over hdr_lit: snapshots depth/hdr_lit, then writes the surface into both targets.
     [[nodiscard]] Result<void> render_water(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,
                                             const PbrCameraData& camera, const PbrLightData& lights,

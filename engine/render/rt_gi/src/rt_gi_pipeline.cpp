@@ -205,7 +205,9 @@ Result<void> RtGiPipeline::initialize(rhi::IRhiDevice& device, const RtGiPipelin
     composite_bindings.insert(composite_bindings.end(), std::begin(sky_bindings),
                               std::end(sky_bindings));
 
-    for (u32 i = 0; i < RtGiPipeline::Impl::kPsoCount; ++i) {
+    // Acceleration-structure-only pipeline: nothing traces through RT-GI, so nothing to compile.
+    const bool accel_only = !desc.enable_shadows && !desc.enable_reflections && !desc.enable_diffuse_gi;
+    for (u32 i = 0; i < (accel_only ? 0u : RtGiPipeline::Impl::kPsoCount); ++i) {
         const PsoSpec& spec = kPsoSpecs[i];
         std::vector<std::string> defines;
         if (spec.define) {
@@ -255,6 +257,19 @@ Result<void> RtGiPipeline::initialize(rhi::IRhiDevice& device, const RtGiPipelin
 }
 
 RtGiStats RtGiPipeline::stats() const noexcept { return impl_->stats; }
+
+PbrRayScene RtGiPipeline::ray_scene() const noexcept {
+    const auto& s = *impl_;
+    if (!s.tlas.is_valid() || !s.instance_slice.buffer.is_valid()) {
+        return {};
+    }
+    return {.tlas = s.tlas,
+            .instances = s.instance_slice.buffer,
+            .instances_offset_bytes = s.instance_slice.offset_bytes,
+            .instances_size_bytes = s.instance_slice.size_bytes,
+            .max_distance = s.desc.max_ray_distance,
+            .max_radiance = s.desc.max_radiance};
+}
 
 void RtGiPipeline::set_environment(const IblResources& ibl) noexcept { impl_->environment = ibl; }
 

@@ -4,6 +4,7 @@
 #include "yunreal/render/pbr_passes.hpp"
 
 #include <array>
+#include <functional>
 #include <optional>
 
 namespace yr::render::pbr_detail {
@@ -40,6 +41,35 @@ struct alignas(16) WaterFxConstantsGpu {
 };
 static_assert(sizeof(WaterFxConstantsGpu) == 320);
 
+/// cbuffer PlanarConstants (shaders/pbr/water_planar.slang).
+struct alignas(16) WaterPlanarConstantsGpu {
+    std::array<f32, 16> view_proj{};
+    std::array<f32, 16> inv_view_proj{};
+    std::array<f32, 4> plane{}; // x: sea level, y: near plane
+};
+static_assert(sizeof(WaterPlanarConstantsGpu) == 144);
+
+/// cbuffer WaterRtConstants (shaders/pbr/water_surface.slang, WATER_RT_TRACE).
+struct alignas(16) WaterRtConstantsGpu {
+    std::array<f32, 4> params{}; // x: max ray distance (m), y: max radiance, z: normal bias (m)
+};
+static_assert(sizeof(WaterRtConstantsGpu) == 16);
+
+inline constexpr u32 kWaterVariantPlanar = 0u;
+inline constexpr u32 kWaterVariantRt = 1u;
+inline constexpr u32 kWaterVariantNone = 2u;
+
+/// G06 Planar / Rt reflection, compiled on first use: the water fragment variant reading the
+/// reflection target, its compute passes and full-resolution targets.
+struct WaterReflectionVariant {
+    rhi::ShaderHandle fs{};
+    rhi::PipelineHandle pso{};
+    std::array<rhi::ShaderHandle, 3> cs{};
+    std::array<rhi::ComputePipelineHandle, 3> cps{}; ///< planar: clear, project, resolve; rt: trace
+    std::array<rhi::TextureHandle, 2> targets{};     ///< planar: key (R32_UINT), color; rt: radiance
+    bool failed = false;                              ///< compile failed once: stays on SSR
+};
+
 inline constexpr u32 kWaterFlagIbl = 1u;
 inline constexpr u32 kWaterFlagFoamTex = 2u;
 inline constexpr u32 kWaterFlagDetailNormal = 4u;
@@ -75,7 +105,10 @@ struct WaterPassState {
     rhi::TextureHandle fallback_fft{}; ///< 2-slice RGBA16F zero array bound while waves are Gerstner
     std::optional<PbrWaterData> data;
     u32 last_patch_count = 0;
-    bool warned_reflection = false;
+    std::array<WaterReflectionVariant, 2> variants{}; ///< kWaterVariantPlanar, kWaterVariantRt
+    std::function<PbrRayScene()> ray_scene;
+    bool inject_variant_failure = false;
+    bool warned_rt = false;
 };
 
 /// Terrain shoreline wetness constants (TerrainConstants wet0/wet1); zero without water.

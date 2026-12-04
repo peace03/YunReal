@@ -54,6 +54,41 @@ render::PbrWaterData water_render_data(const ecs::WaterSurface& s, f32 time_seco
 
 } // namespace detail
 
+void EngineRuntime::Impl::update_water_rt_scene() {
+#ifdef YR_RUNTIME_HAS_PHASE3
+    if (!device) {
+        return;
+    }
+    const ecs::WaterSurface* surface = nullptr;
+    world.raw().each([&](const ecs::WaterSurface& w) {
+        if (surface == nullptr && w.visible) {
+            surface = &w;
+        }
+    });
+    const bool wants = surface != nullptr && surface->reflection_mode == "rt";
+    if (rt_gi_water_only && !wants) {
+        rt_gi_pipeline.destroy(*device); // waits for the GPU; only on a mode/scene switch
+        rt_gi_initialized = false;
+        rt_gi_water_only = false;
+        return;
+    }
+    if (!wants || rt_gi_initialized || rt_gi_water_failed || !device->capabilities().ray_query_supported) {
+        return; // no ray query: the water warns once and renders "rt" as "ssr"
+    }
+    if (auto r = rt_gi_pipeline.initialize(*device, {.enable_shadows = false,
+                                                     .enable_reflections = false,
+                                                     .enable_diffuse_gi = false,
+                                                     .reversed_z = true});
+        !r) {
+        log_warn("WaterSurface rt reflection: RT scene setup failed, using ssr: " + r.error().message);
+        rt_gi_water_failed = true;
+        return;
+    }
+    rt_gi_initialized = true;
+    rt_gi_water_only = true;
+#endif
+}
+
 void EngineRuntime::Impl::update_water_render() {
     const ecs::WaterSurface* surface = nullptr;
     // ponytail: one global ocean (the first visible); lakes/pools need per-body instances later.

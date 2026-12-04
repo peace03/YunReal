@@ -4,7 +4,9 @@
 #include "yunreal/asset/shader_compiler.hpp"
 
 #include <filesystem>
+#include <string>
 #include <string_view>
+#include <vector>
 
 namespace yr::render::pbr_detail {
 
@@ -17,7 +19,8 @@ namespace yr::render::pbr_detail {
                                                            std::string_view entry_point,
                                                            rhi::ShaderStage stage,
                                                            std::string_view debug_name,
-                                                           bool reversed_z = false);
+                                                           bool reversed_z = false,
+                                                           std::vector<std::string> extra_defines = {});
 
 [[nodiscard]] Mat4 mat4_from_array(const std::array<f32, 16>& arr) noexcept;
 [[nodiscard]] std::array<f32, 16> array_from_mat4(const Mat4& mat) noexcept;

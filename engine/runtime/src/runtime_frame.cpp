@@ -260,6 +260,9 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
                                             csm_for_fog.split_depths[2], csm_for_fog.split_depths[3]);
     postfx_settings.has_csm_matrices = lights.sun.cast_shadows;
 
+#ifdef YR_RUNTIME_HAS_PHASE3
+    update_water_rt_scene();
+#endif
     // 2. Collect draw items (PBR + optional RT-GI / Meshlets).
     std::vector<render::PbrDrawItem> draws;
     DrawBatcher batcher(draws);
@@ -394,6 +397,14 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     update_foliage_render();
     update_water_render();
     update_decal_render();
+#ifdef YR_RUNTIME_HAS_PHASE3
+    // G06 water "rt" reflection traces the TLAS registered below (rt_accel_build runs first).
+    if (rt_gi_initialized && !rt_draws.empty()) {
+        pbr_pipeline.set_water_ray_scene([this] { return rt_gi_pipeline.ray_scene(); });
+    } else {
+        pbr_pipeline.set_water_ray_scene({});
+    }
+#endif
     if (auto r = pbr_pipeline.register_with_rdg(render_graph, camera, lights, draws); !r) {
         return std::unexpected(r.error());
     }
