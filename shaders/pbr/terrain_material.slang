@@ -77,7 +77,32 @@ float layer_tiling_m(uint layer) {
     return max(layer_tiling[layer >> 2u][layer & 3u], 1e-3f);
 }
 
+// Anti-moire (ECR-G01): once a tile spans only a few pixels, the tile-scale pattern itself (not
+// sub-texel detail, which the mips already filter) beats against the pixel grid. Weight 0 while a
+// tile covers >= kPatternStartPx pixels, 1 at <= kPatternFullPx. tile_uv_per_px is the pixel
+// footprint in tile units (1 / tile size in pixels); callers pass the geometric mean of the two
+// screen axes (area footprint), so grazing ground near the camera keeps its detail.
+static const float kPatternStartPx = 16.0f;
+static const float kPatternFullPx = 4.0f;
+
+float detail_pattern_fade(float tile_uv_per_px) {
+    return 1.0f - smoothstep(kPatternFullPx, kPatternStartPx, 1.0f / max(tile_uv_per_px, 1e-6f));
+}
+
+// Lengthens a tile-space gradient toward one tile per pixel by `w` (never shortens it): at w = 1
+// the sample comes from the ~1x1 mip, i.e. the tile's average, so no tile pattern is left.
+float2 pattern_floor_grad(float2 g, float w) {
+    float len = length(g);
+    return len < 1.0f ? g * lerp(1.0f, 1.0f / max(len, 1e-6f), w) : g;
+}
+
+// All layer samples go through here (planar and triplanar). uv / gradients are in tile units, so
+// a future per-sample UV transform (anti-tiling rotation / offset, two-scale mix) applies to both
+// and keeps the pattern floor correct.
 LayerTexel sample_layer(uint layer, float2 uv, float2 duv_dx, float2 duv_dy) {
+    float w = detail_pattern_fade(sqrt(length(duv_dx) * length(duv_dy)));
+    duv_dx = pattern_floor_grad(duv_dx, w);
+    duv_dy = pattern_floor_grad(duv_dy, w);
     float3 coord = float3(uv, float(layer));
     LayerTexel t;
     t.albedo_height = g_layer_albedo_height.SampleGrad(g_layer_sampler, coord, duv_dx, duv_dy);
@@ -102,8 +127,15 @@ TerrainSurface terrain_surface(float3 world_pos, float2 local_xz, float3 N) {
 
     uint layer_count = min(uint(material0.x), 8u);
     bool has_macro = material1.z > 0.5f;
-    // Detail fade: layers (and their normals) give way to the macro albedo / heightmap normal.
+    // Detail fade: layers (and their normals) give way to the macro albedo / heightmap normal, by
+    // distance and, sooner at grazing angles, once the finest layer's tiles shrink to a few pixels.
     float fade = saturate((length(world_pos - camera_pos.xyz) - material1.x) / max(material1.y - material1.x, 1e-3f));
+    float min_tiling = 1e9f;
+    for (uint li = 0u; li < layer_count; ++li) {
+        min_tiling = min(min_tiling, layer_tiling_m(li));
+    }
+    float footprint_m = sqrt(length(wdx) * length(wdy)); // meters per pixel (area footprint)
+    fade = max(fade, detail_pattern_fade(footprint_m / min_tiling));
 
     TerrainSurface s;
     s.albedo = has_macro ? macro : float3(0.5f, 0.5f, 0.5f);
