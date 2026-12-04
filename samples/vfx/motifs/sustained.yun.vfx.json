@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../schemas/yun.vfx.schema.json",
+  "version": "0",
+  "name": "torch_fire",
+  "bounds": { "min": [-1.0, 0.0, -1.0], "max": [1.0, 3.0, 1.0] },
+  "layers": [
+    { "name": "flame", "motif": "sustained" },
+    { "name": "smoke", "motif": "sustained", "count": 300, "lifetime_sec": 2.5,
+      "emitter": { "position": [0, 1.0, 0], "speed": [0.4, 0.8] },
+      "size": [0.3, 0.9], "color_start": [0.3, 0.3, 0.3, 0.5], "color_end": [0.4, 0.4, 0.4, 0.0],
+      "intensity": 1.0, "blend": "alpha", "lit": 1.0 }
+  ]
+}

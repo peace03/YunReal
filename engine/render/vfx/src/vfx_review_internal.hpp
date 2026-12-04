@@ -29,8 +29,8 @@ struct LayerGpu {
     std::array<f32, 4> size_misc{};
     std::array<f32, 4> color_start{};
     std::array<f32, 4> color_end{};
-    std::array<u32, 4> misc{}; // shape, layer index, effect index, 0
-    std::array<f32, 4> shading{}; // P2: lit, soft, emissive, 0
+    std::array<u32, 4> misc{}; // shape, layer index, effect index, P3 emission (1 = burst)
+    std::array<f32, 4> shading{}; // P2: lit, soft, emissive, P3 toon bands
 };
 static_assert(sizeof(LayerGpu) == 224);
 

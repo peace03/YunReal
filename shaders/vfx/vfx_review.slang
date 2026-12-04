@@ -62,6 +62,8 @@ struct Layer {
     float4 color_end;
     uint shape, index;
     float lit, soft, emissive; // P2
+    uint emission; // P3: 0 continuous, 1 burst (every slot spawns together, once per lifetime)
+    float bands;   // P3 toon: alpha / light steps (0 = smooth)
 };
 
 Layer load_layer(uint i) {
@@ -90,9 +92,9 @@ Layer load_layer(uint i) {
     l.size_start = r9.x; l.size_end = r9.y; l.intensity = r9.z; l.fade_in = r9.w;
     l.color_start = asfloat(g_layers.Load4(b + 160));
     l.color_end = asfloat(g_layers.Load4(b + 176));
-    l.shape = r12.x; l.index = r12.y;
+    l.shape = r12.x; l.index = r12.y; l.emission = r12.w;
     float4 r13 = asfloat(g_layers.Load4(b + 208));
-    l.lit = r13.x; l.soft = r13.y; l.emissive = r13.z;
+    l.lit = r13.x; l.soft = r13.y; l.emissive = r13.z; l.bands = r13.w;
     return l;
 }
 
@@ -154,7 +156,7 @@ void cs_reset(uint3 tid : SV_DispatchThreadID) {
     State s;
     // Staggered first spawns give a steady emission rate of count / lifetime.
     s.pos = l.emit_pos;
-    s.age = -float(slot - l.first_slot) * l.lifetime / float(l.count);
+    s.age = l.emission == 1u ? 0.0f : -float(slot - l.first_slot) * l.lifetime / float(l.count);
     s.vel = float3(0.0f, 0.0f, 0.0f);
     s.life = 0.0f;
     s.generation = 0u;
@@ -224,9 +226,13 @@ void cs_simulate(uint3 tid : SV_DispatchThreadID) {
         store_state(slot, s);
         return;
     }
+    if (l.emission == 1u && s.life > 0.0f && s.age >= s.life && s.age < l.lifetime) {
+        store_state(slot, s); // burst: dead until the next burst
+        return;
+    }
     if (s.life <= 0.0f || s.age >= s.life) {
         if (s.life > 0.0f) {
-            s.age = max(s.age - s.life, 0.0f);
+            s.age = max(s.age - (l.emission == 1u ? l.lifetime : s.life), 0.0f);
             s.generation += 1u;
         }
         spawn(l, slot, s);
@@ -252,6 +258,7 @@ struct VsOut {
     float3 world : TEXCOORD3;
     float3 emission : TEXCOORD4;                // P2: colour x emissive
     nointerpolation float2 shade : TEXCOORD5;   // P2: lit, soft
+    nointerpolation float bands : TEXCOORD6;    // P3 toon steps (0 = smooth)
 };
 
 float3 history_point(Layer l, uint slot, State s, uint k) {
@@ -270,6 +277,7 @@ VsOut degenerate() {
     o.world = float3(0.0f, 0.0f, 0.0f);
     o.emission = float3(0.0f, 0.0f, 0.0f);
     o.shade = float2(0.0f, 0.0f);
+    o.bands = 0.0f;
     return o;
 }
 
@@ -293,6 +301,7 @@ VsOut draw_vertex(uint vertex_id) {
     uint slot = l.first_slot + (l.renderer == 1u ? quad / segments : quad);
     State s = load_state_ro(slot);
     if (s.age < 0.0f || s.life <= 0.0f) return degenerate();
+    if (l.emission == 1u && s.age >= s.life) return degenerate(); // burst particle waiting for the next burst
     float t = saturate(s.age / s.life);
     float size = lerp(l.size_start, l.size_end, t);
     float4 color = lerp(l.color_start, l.color_end, t);
@@ -324,6 +333,7 @@ VsOut draw_vertex(uint vertex_id) {
     o.world = world;
     o.emission = color.rgb * l.emissive;
     o.shade = float2(l.lit, l.soft);
+    o.bands = l.bands;
     return o;
 }
 
@@ -341,7 +351,9 @@ VsOut vs_draw_p2(uint vertex_id : SV_VulkanVertexID) {
 // rgb / a' with a tiny a', so src*a' = premultiplied colour and dst keeps (1 - 1/256) of itself.
 float4 shade_particle(VsOut i) {
     float r2 = i.mode.x == 1u ? i.uv.x * i.uv.x : dot(i.uv, i.uv);
-    float a = i.color.a * saturate(1.0f - r2);
+    float m = saturate(1.0f - r2);
+    if (i.bands > 0.0f) m = ceil(m * i.bands) / i.bands; // toon: hard-edged stepped falloff
+    float a = i.color.a * m;
     if (i.mode.y == 1u) {
         return float4(i.color.rgb * a / kAdditiveAlpha, kAdditiveAlpha);
     }
@@ -368,6 +380,7 @@ float4 fs_draw_p2(VsOut i) : SV_Target {
         n = normalize(cam_right.xyz * i.uv.x + cam_up.xyz * i.uv.y + n * sqrt(saturate(1.0f - dot(i.uv, i.uv))));
     }
     float wrap = saturate(dot(n, sun_dir.xyz) * 0.5f + 0.5f); // wrap lighting: translucent media
+    if (i.bands > 0.0f) wrap = floor(wrap * i.bands + 0.5f) / i.bands; // toon: cel-shaded light
     float3 light = ambient.rgb + sun_color.rgb * wrap;
     VsOut j = i;
     j.color.rgb = i.color.rgb * lerp(float3(1.0f, 1.0f, 1.0f), light, i.shade.x) + i.emission;
@@ -556,9 +569,12 @@ float4 fs_draw_main(VsOut i) : SV_Target {
         n = normalize(cam_right.xyz * i.uv.x + cam_up.xyz * i.uv.y + n * sqrt(saturate(1.0f - dot(i.uv, i.uv))));
     }
     float wrap = saturate(dot(n, sun_dir.xyz) * 0.5f + 0.5f);
+    if (i.bands > 0.0f) wrap = floor(wrap * i.bands + 0.5f) / i.bands; // P3 toon
     float3 light = g_irradiance.SampleLevel(g_linear_clamp, n, 0.0f).rgb + sun_color.rgb * wrap / 3.14159265f;
     float r2 = i.mode.x == 1u ? i.uv.x * i.uv.x : dot(i.uv, i.uv);
-    float a = i.color.a * saturate(1.0f - r2) * fade;
+    float m = saturate(1.0f - r2);
+    if (i.bands > 0.0f) m = ceil(m * i.bands) / i.bands; // P3 toon
+    float a = i.color.a * m * fade;
     float3 rgb = (i.color.rgb * lerp(float3(1.0f, 1.0f, 1.0f), light, i.shade.x) + i.emission) * a;
     return float4(rgb, i.mode.y == 1u ? 0.0f : a);
 }

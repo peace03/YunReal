@@ -82,6 +82,16 @@ using Json = glz::generic;
     return {};
 }
 
+[[nodiscard]] std::string key_list(const Json& props) {
+    std::string out;
+    if (const auto* o = props.get_if<Json::object_t>()) {
+        for (const auto& [k, v] : *o) {
+            if (k != "$schema") out += (out.empty() ? "" : ", ") + k;
+        }
+    }
+    return out;
+}
+
 // ponytail: JSON Schema subset the recipe schema uses; add keywords here when the schema needs them.
 [[nodiscard]] Result<void> validate(const Json& v, const Json& s, const Json& root, const std::string& path) {
     if (auto r = check_schema_node(s, path); !r) return r;
@@ -96,7 +106,7 @@ using Json = glz::generic;
     }
     if (const Json* t = member(s, "type")) {
         const auto* type = t->get_if<std::string>();
-        if (type && !type_matches(v, *type)) return fail(path, "expected " + *type + ", got " + dump(v));
+        if (type && !type_matches(v, *type)) return fail(path, "expected " + *type + ", got " + dump(v) + ". Fix: write a JSON " + *type + " here");
     }
     if (const Json* e = member(s, "enum")) {
         const auto* items = e->get_if<Json::array_t>();
@@ -106,27 +116,28 @@ using Json = glz::generic;
             found = found || dump(item) == dump(v);
             allowed += (allowed.empty() ? "" : ", ") + dump(item);
         }
-        if (!found) return fail(path, dump(v) + " is not one of [" + allowed + "]");
+        if (!found) return fail(path, dump(v) + " is not one of [" + allowed + "]. Fix: use one of [" + allowed + "]");
     }
     if (const auto* d = v.get_if<double>()) {
-        if (!std::isfinite(*d)) return fail(path, "must be finite");
+        if (!std::isfinite(*d)) return fail(path, "must be finite. Fix: write a finite number");
         const Json* lo = member(s, "minimum");
         const Json* hi = member(s, "maximum");
-        if (lo && lo->holds<double>() && *d < lo->get<double>()) return fail(path, dump(v) + " < minimum " + dump(*lo));
-        if (hi && hi->holds<double>() && *d > hi->get<double>()) return fail(path, dump(v) + " > maximum " + dump(*hi));
+        const std::string range = " Fix: keep it within [" + (lo ? dump(*lo) : std::string("-inf")) + ", " + (hi ? dump(*hi) : std::string("inf")) + "]";
+        if (lo && lo->holds<double>() && *d < lo->get<double>()) return fail(path, dump(v) + " < minimum " + dump(*lo) + "." + range);
+        if (hi && hi->holds<double>() && *d > hi->get<double>()) return fail(path, dump(v) + " > maximum " + dump(*hi) + "." + range);
     }
     if (const auto* str = v.get_if<std::string>()) {
         const Json* min_len = member(s, "minLength");
         if (min_len && min_len->holds<double>() && static_cast<double>(str->size()) < min_len->get<double>()) {
-            return fail(path, "string is shorter than minLength " + dump(*min_len));
+            return fail(path, "string is shorter than minLength " + dump(*min_len) + ". Fix: write a non-empty name");
         }
     }
     if (const auto* arr = v.get_if<Json::array_t>()) {
         const Json* lo = member(s, "minItems");
         const Json* hi = member(s, "maxItems");
         const auto n = static_cast<double>(arr->size());
-        if (lo && lo->holds<double>() && n < lo->get<double>()) return fail(path, "needs at least " + dump(*lo) + " items");
-        if (hi && hi->holds<double>() && n > hi->get<double>()) return fail(path, "allows at most " + dump(*hi) + " items");
+        if (lo && lo->holds<double>() && n < lo->get<double>()) return fail(path, "needs at least " + dump(*lo) + " items. Fix: add items");
+        if (hi && hi->holds<double>() && n > hi->get<double>()) return fail(path, "allows at most " + dump(*hi) + " items. Fix: remove items (layers: merge or drop one)");
         if (const Json* items = member(s, "items")) {
             for (usize i = 0; i < arr->size(); ++i) {
                 if (auto r = validate((*arr)[i], *items, root, path + "[" + std::to_string(i) + "]"); !r) return r;
@@ -137,7 +148,7 @@ using Json = glz::generic;
         if (const Json* req = member(s, "required"); req && req->holds<Json::array_t>()) {
             for (const auto& key : req->get<Json::array_t>()) {
                 const auto* k = key.get_if<std::string>();
-                if (k && !member(v, *k)) return fail(path, "missing required key \"" + *k + "\"");
+                if (k && !member(v, *k)) return fail(path, "missing required key \"" + *k + "\". Fix: add \"" + *k + "\", or a \"motif\" that supplies it");
             }
         }
         const Json* props = member(s, "properties");
@@ -146,7 +157,7 @@ using Json = glz::generic;
         for (const auto& [key, value] : *obj) {
             const Json* sub = props ? member(*props, key) : nullptr;
             if (!sub) {
-                if (closed) return fail(path, "unknown key \"" + key + "\"");
+                if (closed) return fail(path, "unknown key \"" + key + "\". Fix: remove it or use one of: " + key_list(*props));
                 continue;
             }
             if (auto r = validate(value, *sub, root, path + "." + key); !r) return r;
@@ -162,7 +173,7 @@ using Json = glz::generic;
 /// Cross-field rules the schema cannot express.
 [[nodiscard]] Result<void> check_semantics(const VfxRecipe& r) {
     for (usize i = 0; i < 3; ++i) {
-        if (r.bounds.max[i] < r.bounds.min[i]) return fail("$.bounds", "max must be >= min on every axis");
+        if (r.bounds.max[i] < r.bounds.min[i]) return fail("$.bounds", "max must be >= min on every axis. Fix: swap the offending min/max values");
     }
     std::set<std::string> names;
     u64 slots = 0;
@@ -170,23 +181,81 @@ using Json = glz::generic;
     for (usize i = 0; i < r.layers.size(); ++i) {
         const auto& l = r.layers[i];
         const std::string path = "$.layers[" + std::to_string(i) + "]";
-        if (!names.insert(l.name).second) return fail(path + ".name", "duplicate layer name \"" + l.name + "\"");
-        if (l.emitter.speed[0] > l.emitter.speed[1]) return fail(path + ".emitter.speed", "min must be <= max");
-        if (length3(l.emitter.direction) < 1e-6f) return fail(path + ".emitter.direction", "must be non-zero");
-        if (length3(l.forces.vortex.axis) < 1e-6f) return fail(path + ".forces.vortex.axis", "must be non-zero");
-        if (l.color_start[3] > 1.0f || l.color_end[3] > 1.0f) return fail(path, "color alpha must be <= 1");
-        if (!parse_vfx_tier(l.min_tier)) return fail(path + ".min_tier", "must be low | medium | high");
-        if (std::set<std::string>(l.lods.begin(), l.lods.end()).size() != l.lods.size()) return fail(path + ".lods", "duplicate LOD");
+        if (!names.insert(l.name).second) return fail(path + ".name", "duplicate layer name \"" + l.name + "\". Fix: give every layer a unique name");
+        if (l.emitter.speed[0] > l.emitter.speed[1]) return fail(path + ".emitter.speed", "min must be <= max. Fix: write [min, max]");
+        if (length3(l.emitter.direction) < 1e-6f) return fail(path + ".emitter.direction", "must be non-zero. Fix: e.g. [0, 1, 0] (up)");
+        if (length3(l.forces.vortex.axis) < 1e-6f) return fail(path + ".forces.vortex.axis", "must be non-zero. Fix: e.g. [0, 1, 0] (up)");
+        if (l.color_start[3] > 1.0f || l.color_end[3] > 1.0f) return fail(path, "color alpha must be <= 1. Fix: alpha (4th value) in 0..1; brightness goes in rgb or intensity");
+        if (!parse_vfx_tier(l.min_tier)) return fail(path + ".min_tier", "must be low | medium | high. Fix: use low | medium | high");
+        if (std::set<std::string>(l.lods.begin(), l.lods.end()).size() != l.lods.size()) return fail(path + ".lods", "duplicate LOD. Fix: list each of near | combat | far once");
         slots += l.count;
         if (l.renderer == "ribbon") ribbon_points += u64{l.count} * l.ribbon_points;
     }
     if (slots > kVfxMaxSlots) {
-        return fail("$.layers", "total count " + std::to_string(slots) + " exceeds " + std::to_string(kVfxMaxSlots));
+        return fail("$.layers", "total count " + std::to_string(slots) + " exceeds " + std::to_string(kVfxMaxSlots) +
+                                    ". Fix: lower layer counts or knobs.density");
     }
     if (ribbon_points > u64{kVfxMaxSlots} * 4u) {
-        return fail("$.layers", "ribbon count x ribbon_points exceeds " + std::to_string(u64{kVfxMaxSlots} * 4u));
+        return fail("$.layers", "ribbon count x ribbon_points exceeds " + std::to_string(u64{kVfxMaxSlots} * 4u) +
+                                    ". Fix: fewer ribbons or ribbon_points");
     }
     return {};
+}
+
+/// `over` wins; nested objects merge key by key.
+void merge_into(Json& base, const Json& over) {
+    auto* b = base.get_if<Json::object_t>();
+    const auto* o = over.get_if<Json::object_t>();
+    if (!b || !o) {
+        base = over;
+        return;
+    }
+    for (const auto& [k, v] : *o) {
+        auto it = b->find(k);
+        if (it == b->end()) {
+            (*b)[k] = v;
+        } else {
+            merge_into(it->second, v);
+        }
+    }
+}
+
+/// P3: every layer with a "motif" becomes preset <- layer (deep merge, layer keys win). True when
+/// any layer was expanded.
+[[nodiscard]] Result<bool> expand_motifs(Json& doc) {
+    Json* layers = nullptr;
+    if (auto* o = doc.get_if<Json::object_t>()) {
+        if (auto it = o->find("layers"); it != o->end()) layers = &it->second;
+    }
+    auto* arr = layers ? layers->get_if<Json::array_t>() : nullptr;
+    if (!arr) return false;
+    bool expanded = false;
+    std::string names;
+    for (const auto m : kVfxMotifNames) names += (names.empty() ? "" : " | ") + std::string(m);
+    for (usize i = 0; i < arr->size(); ++i) {
+        const Json* motif = member((*arr)[i], "motif");
+        if (!motif) continue;
+        const std::string path = "$.layers[" + std::to_string(i) + "].motif";
+        const auto* name = motif->get_if<std::string>();
+        if (name && name->empty()) { // a serialised VfxLayerDesc writes "motif": "" = no motif
+            (*arr)[i].get<Json::object_t>().erase("motif");
+            continue;
+        }
+        const std::string_view preset = name ? vfx_motif_preset(*name) : std::string_view{};
+        if (preset.empty()) {
+            const std::string got = name ? *name : dump(*motif);
+            const bool planned = got == "screen" || got == "decal" || got == "dissolve";
+            return fail(path, "\"" + got + "\" is not a motif" +
+                                  (planned ? std::string(" yet (needs a screen/decal renderer plugin, P6)") : std::string()) +
+                                  ". Fix: use one of " + names);
+        }
+        Json merged;
+        if (auto ec = glz::read_json(merged, preset); ec) return fail(path, "motif preset is not valid JSON");
+        merge_into(merged, (*arr)[i]);
+        (*arr)[i] = std::move(merged);
+        expanded = true;
+    }
+    return expanded;
 }
 
 [[nodiscard]] Result<std::string> read_text(const std::filesystem::path& path) {
@@ -199,7 +268,7 @@ using Json = glz::generic;
 
 } // namespace
 
-Result<VfxRecipe> parse_vfx_recipe(std::string_view json, std::string_view schema_json) {
+Result<VfxRecipe> parse_vfx_recipe(std::string_view json, std::string_view schema_json, std::string_view style) {
     Json doc;
     if (auto ec = glz::read_json(doc, json); ec) {
         return make_error(ErrorCode::ParseError, "VFX recipe is not valid JSON: " + glz::format_error(ec, json));
@@ -208,14 +277,30 @@ Result<VfxRecipe> parse_vfx_recipe(std::string_view json, std::string_view schem
     if (auto ec = glz::read_json(schema, schema_json); ec) {
         return make_error(ErrorCode::ParseError, "VFX recipe schema is not valid JSON: " + glz::format_error(ec, schema_json));
     }
+    auto motifs = expand_motifs(doc);
+    if (!motifs) return std::unexpected(motifs.error());
     if (auto r = validate(doc, schema, schema, "$"); !r) return std::unexpected(r.error());
+    // Recipes without motifs are read from the original text (exact u64 seeds, no double round trip).
+    std::string expanded(json);
+    if (*motifs) {
+        auto text = doc.dump();
+        if (!text) return make_error(ErrorCode::Unknown, "VFX recipe: cannot re-serialise the expanded recipe.");
+        expanded = std::move(*text);
+    }
 
     VfxRecipe recipe;
     // Unknown keys were already rejected by the schema; "$schema" is the only one left to skip.
-    if (auto ec = glz::read<glz::opts{.error_on_unknown_keys = false}>(recipe, json); ec) {
-        return make_error(ErrorCode::SchemaValidationError, "VFX recipe: " + glz::format_error(ec, json));
+    if (auto ec = glz::read<glz::opts{.error_on_unknown_keys = false}>(recipe, expanded); ec) {
+        return make_error(ErrorCode::SchemaValidationError, "VFX recipe: " + glz::format_error(ec, expanded));
     }
     if (auto r = check_semantics(recipe); !r) return std::unexpected(r.error());
+    bake_vfx_knobs(recipe);
+    if (auto r = apply_vfx_style(recipe, style.empty() ? std::string_view(recipe.style) : style); !r) {
+        return make_error(ErrorCode::SchemaValidationError, "VFX recipe $.style: " + r.error().message);
+    }
+    if (auto r = check_semantics(recipe); !r) { // knobs can push counts over the limits
+        return make_error(ErrorCode::SchemaValidationError, r.error().message + " (after knobs)");
+    }
     return recipe;
 }
 
@@ -289,14 +374,14 @@ Result<VfxRecipe> apply_vfx_tier(const VfxRecipe& recipe, VfxTier tier) {
     return out;
 }
 
-Result<VfxRecipe> load_vfx_recipe(const std::filesystem::path& path) {
+Result<VfxRecipe> load_vfx_recipe(const std::filesystem::path& path, std::string_view style) {
     auto json = read_text(path);
     if (!json) return std::unexpected(json.error());
     auto schema_path = find_vfx_recipe_schema();
     if (!schema_path) return std::unexpected(schema_path.error());
     auto schema = read_text(*schema_path);
     if (!schema) return std::unexpected(schema.error());
-    return parse_vfx_recipe(*json, *schema);
+    return parse_vfx_recipe(*json, *schema, style);
 }
 
 } // namespace yr::render

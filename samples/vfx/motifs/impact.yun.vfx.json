@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../schemas/yun.vfx.schema.json",
+  "version": "0",
+  "name": "ground_impact",
+  "prewarm_sec": 0.2,
+  "duration_sec": 1.8,
+  "bounds": { "min": [-1.5, 0.0, -1.5], "max": [1.5, 2.0, 1.5] },
+  "layers": [
+    { "name": "debris", "motif": "impact" },
+    { "name": "dust_ring", "motif": "impact", "count": 120, "lifetime_sec": 0.9,
+      "emitter": { "shape": "ring", "radius": 0.2, "spread": 0.1, "direction": [0, 0.15, 1], "speed": [1.5, 2.5] },
+      "forces": { "gravity": [0, 0, 0], "drag": 2.0 },
+      "size": [0.25, 0.7], "color_start": [0.5, 0.42, 0.32, 0.6], "color_end": [0.5, 0.45, 0.4, 0.0],
+      "intensity": 1.0, "blend": "alpha", "lit": 1.0 }
+  ]
+}

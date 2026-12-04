@@ -43,6 +43,9 @@
         "min_far_contrast": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.06 }
       }
     },
+    "knobs": { "$ref": "#/$defs/knobs" },
+    "style": { "type": "string", "enum": ["realistic", "toon"], "default": "realistic", "description": "P3 style profile: toon = 3 shading bands, +30% saturation, half glow. vfx-review --style overrides." },
+    "camera": { "type": "string", "enum": ["review", "topdown", "fps"], "default": "review", "description": "P3 camera profile of the review sheet and its gates. vfx-review --camera overrides." },
     "layers": {
       "type": "array",
       "minItems": 1,
@@ -100,12 +103,37 @@
         "noise": { "$ref": "#/$defs/noise" }
       }
     },
+    "knobs": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "P3 semantic knobs (identity by default). Recipe knobs apply to every layer; layer knobs combine with them (x, hue +).",
+      "properties": {
+        "intensity": { "type": "number", "minimum": 0, "maximum": 16, "default": 1, "description": "x brightness and glow." },
+        "scale": { "type": "number", "minimum": 0.05, "maximum": 20, "default": 1, "description": "x size of everything (emitters, sprites, speeds, forces; recipe level also bounds)." },
+        "speed": { "type": "number", "minimum": 0.05, "maximum": 20, "default": 1, "description": "x playback rate (velocities, drag, 1/lifetime)." },
+        "density": { "type": "number", "minimum": 0.01, "maximum": 20, "default": 1, "description": "x particle count." },
+        "lifetime": { "type": "number", "minimum": 0.05, "maximum": 20, "default": 1, "description": "x lifetime and count (same emission rate, longer plumes)." },
+        "readability": { "type": "number", "minimum": 0, "maximum": 1, "default": 0, "description": "Minimum-zoom boost of far-LOD layers: size and count x(1+r), alpha toward 1." },
+        "color": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "hue": { "type": "number", "minimum": -360, "maximum": 360, "default": 0, "description": "Degrees of hue rotation." },
+            "saturation": { "type": "number", "minimum": 0, "maximum": 4, "default": 1, "description": "x chroma." }
+          }
+        }
+      }
+    },
     "layer": {
       "type": "object",
       "additionalProperties": false,
       "required": ["name", "renderer", "count", "lifetime_sec"],
       "properties": {
         "name": { "type": "string", "minLength": 1 },
+        "motif": { "type": "string", "enum": ["burst", "sustained", "trail", "field", "ambient", "impact"], "description": "P3: the layer is deep-merged over this motif preset (its own keys win), so a preset supplies renderer/count/lifetime_sec." },
+        "emission": { "type": "string", "enum": ["continuous", "burst"], "default": "continuous", "description": "P3: continuous = count/lifetime per second; burst = every particle at once, repeating every lifetime_sec." },
+        "bands": { "type": "integer", "minimum": 0, "maximum": 8, "default": 0, "description": "P3 toon: sprite falloff and light quantised into this many steps (0 = smooth). The toon style sets 3." },
+        "knobs": { "$ref": "#/$defs/knobs" },
         "renderer": { "type": "string", "enum": ["sprite", "ribbon"] },
         "count": { "type": "integer", "minimum": 1, "maximum": 262144 },
         "lifetime_sec": { "type": "number", "minimum": 0.01, "maximum": 60 },
