@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yunreal.dev/schemas/yun.vfx.schema.json",
+  "title": "YunReal VFX recipe v0",
+  "description": "Declarative VFX recipe rendered by yunreal_cli vfx-review. Layers = emitter + forces + renderer + material.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "name", "layers"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "type": "string", "enum": ["0"] },
+    "name": { "type": "string", "minLength": 1 },
+    "seed": { "type": "integer", "minimum": 0, "default": 42 },
+    "duration_sec": { "type": "number", "minimum": 0.04, "maximum": 30, "default": 3 },
+    "prewarm_sec": { "type": "number", "minimum": 0, "maximum": 30, "default": 2 },
+    "bounds": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Framing volume for the review cameras (meters).",
+      "properties": {
+        "min": { "$ref": "#/$defs/vec3" },
+        "max": { "$ref": "#/$defs/vec3" }
+      }
+    },
+    "layers": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": { "$ref": "#/$defs/layer" }
+    }
+  },
+  "$defs": {
+    "vec3": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "number" } },
+    "range2": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": 0 } },
+    "color": {
+      "type": "array", "minItems": 4, "maxItems": 4,
+      "description": "Linear RGBA; rgb may exceed 1 for HDR glow, alpha in 0..1.",
+      "items": { "type": "number", "minimum": 0, "maximum": 64 }
+    },
+    "emitter": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "shape": { "type": "string", "enum": ["point", "sphere", "disc", "ring"], "default": "point" },
+        "position": { "$ref": "#/$defs/vec3" },
+        "radius": { "type": "number", "minimum": 0, "maximum": 1000, "default": 0 },
+        "direction": { "$ref": "#/$defs/vec3" },
+        "spread": { "type": "number", "minimum": 0, "maximum": 2, "default": 0 },
+        "speed": { "$ref": "#/$defs/range2" }
+      }
+    },
+    "vortex": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "origin": { "$ref": "#/$defs/vec3" },
+        "axis": { "$ref": "#/$defs/vec3" },
+        "tangential": { "type": "number", "minimum": -1000, "maximum": 1000, "default": 0 },
+        "radial": { "type": "number", "minimum": -1000, "maximum": 1000, "default": 0 },
+        "lift": { "type": "number", "minimum": -1000, "maximum": 1000, "default": 0 },
+        "core_radius": { "type": "number", "minimum": 0.001, "maximum": 1000, "default": 0.25 }
+      }
+    },
+    "noise": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "strength": { "type": "number", "minimum": 0, "maximum": 1000, "default": 0 },
+        "frequency": { "type": "number", "minimum": 0, "maximum": 100, "default": 1 }
+      }
+    },
+    "forces": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "gravity": { "$ref": "#/$defs/vec3" },
+        "drag": { "type": "number", "minimum": 0, "maximum": 100, "default": 0 },
+        "vortex": { "$ref": "#/$defs/vortex" },
+        "noise": { "$ref": "#/$defs/noise" }
+      }
+    },
+    "layer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "renderer", "count", "lifetime_sec"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "renderer": { "type": "string", "enum": ["sprite", "ribbon"] },
+        "count": { "type": "integer", "minimum": 1, "maximum": 262144 },
+        "lifetime_sec": { "type": "number", "minimum": 0.01, "maximum": 60 },
+        "lifetime_jitter": { "type": "number", "minimum": 0, "maximum": 1, "default": 0 },
+        "emitter": { "$ref": "#/$defs/emitter" },
+        "forces": { "$ref": "#/$defs/forces" },
+        "size": { "$ref": "#/$defs/range2" },
+        "color_start": { "$ref": "#/$defs/color" },
+        "color_end": { "$ref": "#/$defs/color" },
+        "intensity": { "type": "number", "minimum": 0, "maximum": 64, "default": 1 },
+        "fade_in": { "type": "number", "minimum": 0, "maximum": 1, "default": 0 },
+        "blend": { "type": "string", "enum": ["alpha", "additive"], "default": "alpha" },
+        "ribbon_points": { "type": "integer", "minimum": 2, "maximum": 64, "default": 16 }
+      }
+    }
+  }
+}

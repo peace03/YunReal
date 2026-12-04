@@ -1,0 +1,86 @@
+#pragma once
+
+#include "yunreal/ai_bridge/frame_report.hpp"
+#include "yunreal/ai_bridge/review_pack.hpp"
+#include "yunreal/core/result.hpp"
+
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace yr::cli {
+
+struct VfxReviewOptions {
+    std::string recipe_path;
+    std::string out_dir;
+    u32 width = 384;  ///< stills and clip frames
+    u32 height = 216;
+    u32 fps = 25;     ///< clip rate; also the fixed simulation step (1 / fps)
+    std::optional<u64> seed; ///< overrides the recipe seed
+    u32 cost_width = 1600; ///< 0 skips the GPU cost run
+    u32 cost_height = 900;
+    std::string golden_dir; ///< optional previous review: contact sheets are compared
+};
+
+// Glaze-reflected report aggregates.
+
+struct VfxReviewStill {
+    std::string file;
+    std::string background;
+    std::string zoom;
+    f32 yaw_deg = 0.0f;
+    ai_bridge::ReviewCameraPose pose;
+};
+
+struct VfxOverdrawReport {
+    std::string view;
+    f64 mean_layers = 0.0;
+    f64 mean_covered_layers = 0.0;
+    f64 coverage = 0.0;
+    u32 max_layers = 0;
+};
+
+/// review.json: deterministic for a given recipe + seed (no timings).
+struct VfxReviewReport {
+    std::string recipe;
+    std::string name;
+    u64 seed = 0;
+    u32 width = 0;
+    u32 height = 0;
+    u32 fps = 0;
+    u32 prewarm_steps = 0;
+    std::string contact_sheet;
+    std::string gif;
+    std::vector<std::string> frames;
+    std::vector<VfxReviewStill> stills;
+    std::vector<VfxOverdrawReport> overdraw; ///< measured at cost_width x cost_height
+    std::optional<ai_bridge::ImageDiffResult> golden;
+};
+
+struct VfxPassCost {
+    std::string pass;
+    f64 gpu_ms = 0.0; ///< median of the measured repeats
+};
+
+/// gpu_cost.json: GPU timings (vary run to run).
+struct VfxCostReport {
+    u32 width = 0;
+    u32 height = 0;
+    u32 repeats = 0;
+    std::vector<VfxPassCost> passes;
+    f64 vfx_ms = 0.0;           ///< vfx_simulate (one step) + vfx_draw: what an in-game effect would cost
+    f64 review_post_ms = 0.0;   ///< background + bloom + tonemap of the review renderer only
+    f64 budget_ms = 0.5;
+    bool within_budget = true;
+};
+
+/// Renders the review sheet of one recipe into opts.out_dir (stills/, frames/, review.gif,
+/// contact_sheet.png, review.json, gpu_cost.json).
+[[nodiscard]] Result<VfxReviewReport> run_vfx_review(const VfxReviewOptions& opts);
+
+/// `yunreal_cli vfx-review <recipe.json> --out <dir> [...]`; returns a process exit code.
+int handle_vfx_review(std::span<std::string_view> args);
+
+} // namespace yr::cli

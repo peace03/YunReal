@@ -2,6 +2,9 @@
 #include "cmd_project.hpp"
 #include "headless_renderer.hpp"
 #include "hlod_baker.hpp"
+#if YR_HAS_VFX_REVIEW
+#include "vfx_review_sheet.hpp"
+#endif
 #include "yunreal/ai_bridge/image_diff.hpp"
 #include "yunreal/ai_bridge/mcp_server.hpp"
 #include "yunreal/asset/shader_compiler.hpp"
@@ -82,6 +85,9 @@ void print_usage() {
               << "            [--no-bottom-pivot] [--no-collider]          Import glTF into prefab + report\n"
               << "  hlod      bake --scene <path> [--tile-size 256] [--max-atlas 4096] [--ratio 0.25]\n"
               << "                                                        Bake World Partition HLOD meshes + atlases\n"
+              << "  vfx-review <recipe.json> --out <dir> [--width 384] [--height 216] [--fps 25] [--seed <u64>]\n"
+              << "             [--cost-width 1600] [--cost-height 900] [--golden <dir>]\n"
+              << "                                                        Render a VFX recipe review sheet (stills, GIF, cost)\n"
               << "  project   new <dir> [--name <name>] [--engine-root <path>]\n"
               << "                                                        Create an external game project\n"
               << "  mcp       [--allowed-root <path>]...                  Start JSON-RPC 2.0 MCP server loop\n"
@@ -391,6 +397,11 @@ int main(int argc, char** argv) {
         if (subcommand == "hlod") {
             return yr::cli::handle_hlod(sub_args);
         }
+#if YR_HAS_VFX_REVIEW
+        if (subcommand == "vfx-review") {
+            return yr::cli::handle_vfx_review(sub_args);
+        }
+#endif
         if (subcommand == "project") {
             return yr::cli::handle_project(sub_args);
         }

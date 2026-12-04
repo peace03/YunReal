@@ -1,0 +1,129 @@
+#include "yunreal/render/vfx_recipe.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+#include <glaze/glaze.hpp>
+
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+#include <string>
+
+using namespace yr;
+using namespace yr::render;
+
+namespace {
+
+std::filesystem::path repo_root() {
+    auto p = std::filesystem::path(__FILE__).parent_path();
+    for (int i = 0; i < 6 && !std::filesystem::exists(p / "schemas"); ++i) p = p.parent_path();
+    return p;
+}
+
+std::string read_file(const std::filesystem::path& p) {
+    std::ifstream f(p, std::ios::binary);
+    std::stringstream ss;
+    ss << f.rdbuf();
+    return ss.str();
+}
+
+const std::string& schema() {
+    static const std::string s = read_file(repo_root() / "schemas" / "yun.vfx.schema.json");
+    return s;
+}
+
+std::string with_layer(const std::string& layer_fields) {
+    return R"({"version":"0","name":"t","layers":[{"name":"a","renderer":"sprite","count":10,"lifetime_sec":1.0)" +
+           layer_fields + "}]}";
+}
+
+void expect_error(const std::string& json, const std::string& fragment) {
+    auto r = parse_vfx_recipe(json, schema());
+    REQUIRE_FALSE(r.has_value());
+    CHECK(r.error().code == ErrorCode::SchemaValidationError);
+    INFO(r.error().message);
+    CHECK(r.error().message.find(fragment) != std::string::npos);
+}
+
+} // namespace
+
+TEST_CASE("VFX recipe v0: the sample vortex loads with schema defaults", "[vfx][recipe]") {
+    auto r = load_vfx_recipe(repo_root() / "samples" / "vfx" / "vortex.yun.vfx.json");
+    REQUIRE(r.has_value());
+    CHECK(r->name == "vortex");
+    REQUIRE(r->layers.size() == 3);
+    CHECK(r->layers[1].renderer == "ribbon");
+    CHECK(r->layers[1].ribbon_points == 20u);
+    CHECK(r->layers[0].blend == "additive");
+    CHECK(r->layers[2].forces.vortex.axis[1] == 1.0f); // default kept
+
+    auto minimal = parse_vfx_recipe(with_layer(""), schema());
+    REQUIRE(minimal.has_value());
+    CHECK(minimal->seed == 42u);
+    CHECK(minimal->layers[0].emitter.shape == "point");
+}
+
+TEST_CASE("VFX recipe v0: every C++ field is declared by the schema", "[vfx][recipe]") {
+    // A recipe serialised from the aggregates must pass the closed schema: a field added to the
+    // struct without a schema entry fails here.
+    VfxRecipe recipe{.name = "roundtrip"};
+    recipe.layers.push_back({.name = "a"});
+    recipe.layers.push_back({.name = "b", .renderer = "ribbon", .blend = "additive"});
+    std::string json;
+    REQUIRE_FALSE(glz::write_json(recipe, json));
+    auto r = parse_vfx_recipe(json, schema());
+    INFO((r ? std::string() : r.error().message));
+    REQUIRE(r.has_value());
+    CHECK(r->layers.size() == 2);
+}
+
+TEST_CASE("VFX recipe v0: invalid input is rejected with the JSON path", "[vfx][recipe]") {
+    expect_error(with_layer(R"(,"colour":[1,1,1,1])"), "unknown key \"colour\"");
+    expect_error(with_layer(R"(,"count":"many")"), "$.layers[0].count");
+    expect_error(with_layer(R"(,"count":0)"), "minimum");
+    expect_error(with_layer(R"(,"count":2.5)"), "expected integer");
+    expect_error(with_layer(R"(,"blend":"multiply")"), "is not one of");
+    expect_error(with_layer(R"(,"size":[0.1])"), "at least 2");
+    expect_error(with_layer(R"(,"emitter":{"spread":3})"), "$.layers[0].emitter.spread");
+    expect_error(with_layer(R"(,"emitter":{"speed":[2,1]})"), "min must be <= max");
+    expect_error(with_layer(R"(,"color_start":[1,1,1,2])"), "alpha");
+    expect_error(with_layer(R"(,"forces":{"vortex":{"axis":[0,0,0]}})"), "non-zero");
+    expect_error(R"({"version":"0","name":"t","layers":[]})", "at least 1");
+    expect_error(R"({"version":"1","name":"t","layers":[{"name":"a","renderer":"sprite","count":1,"lifetime_sec":1}]})",
+                 "is not one of");
+    expect_error(R"({"name":"t","layers":[{"name":"a","renderer":"sprite","count":1,"lifetime_sec":1}]})",
+                 "missing required key \"version\"");
+    expect_error(R"({"version":"0","name":"t","layers":[{"name":"a","renderer":"sprite","count":1,"lifetime_sec":1},
+                                                        {"name":"a","renderer":"ribbon","count":1,"lifetime_sec":1}]})",
+                 "duplicate layer name");
+    expect_error(R"({"version":"0","name":"t","bounds":{"min":[0,0,0],"max":[1,-1,1]},
+                    "layers":[{"name":"a","renderer":"sprite","count":1,"lifetime_sec":1}]})",
+                 "$.bounds");
+
+    auto not_json = parse_vfx_recipe("{", schema());
+    REQUIRE_FALSE(not_json.has_value());
+    CHECK(not_json.error().code == ErrorCode::ParseError);
+}
+
+TEST_CASE("VFX recipe v0: a malformed or unsupported schema keyword is an error", "[vfx][recipe]") {
+    // The schema is read from disk at run time, so a broken keyword must not silently skip its check.
+    const auto expect_schema_error = [](const std::string& schema_json, const std::string& fragment) {
+        auto r = parse_vfx_recipe(R"({"a":1})", schema_json);
+        REQUIRE_FALSE(r.has_value());
+        CHECK(r.error().code == ErrorCode::SchemaValidationError);
+        INFO(r.error().message);
+        CHECK(r.error().message.find(fragment) != std::string::npos);
+    };
+    expect_schema_error(R"({"type":"object","properties":{"a":{"type":5}}})", "\"type\" must be");
+    expect_schema_error(R"({"type":"dict"})", "\"type\" must be");
+    expect_schema_error(R"({"type":"object","properties":{"a":{"minimum":"0"}}})", "\"minimum\" must be");
+    expect_schema_error(R"({"type":"object","properties":{"a":{"maximum":null}}})", "\"maximum\" must be");
+    expect_schema_error(R"({"type":"object","properties":{"a":{"maxItems":true}}})", "\"maxItems\" must be");
+    expect_schema_error(R"({"type":"object","properties":{"a":{"minItems":"1"}}})", "\"minItems\" must be");
+    expect_schema_error(R"({"type":"object","properties":{"a":{"minLength":[1]}}})", "\"minLength\" must be");
+    expect_schema_error(R"({"type":"object","properties":[]})", "\"properties\" must be");
+    expect_schema_error(R"({"type":"object","properties":{"a":{"enum":1}}})", "\"enum\" must be");
+    expect_schema_error(R"({"type":"object","required":"a"})", "\"required\" must be");
+    expect_schema_error(R"({"type":"object","additionalProperties":"no"})", "\"additionalProperties\" must be");
+    expect_schema_error(R"({"type":"object","properties":{"a":{"exclusiveMinimum":0}}})", "\"exclusiveMinimum\" is not supported");
+    expect_schema_error(R"({"type":"object","properties":{"a":1}})", "schema node must be an object");
+}
