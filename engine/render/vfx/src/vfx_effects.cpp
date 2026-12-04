@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <limits>
 #include <vector>
 
 namespace yr::render {
@@ -62,6 +63,8 @@ struct VfxEffects::Impl {
     std::array<rhi::BufferHandle, kReadbackRing> staging{};
     std::vector<u8> state_cpu; // latest completed readback (zero = unsorted slot order)
     bool need_reset = false;
+    std::vector<std::pair<u32, u32>> spans; // (effect, end quad) in draw order, this frame
+    std::vector<f32> anchors_sq;           // per effect: squared camera distance of its bounds centre
     u32 frame = 0;
 
     ConstantsGpu constants;
@@ -232,7 +235,10 @@ struct VfxEffects::Impl {
         const DrawView view{.cam_pos = cam.position, .forward = {-v[2], -v[6], -v[10]}};
         const auto t0 = std::chrono::steady_clock::now();
         // Dead particles stay listed: the readback is stale and the vertex shader degenerates them.
-        const auto order = build_draw_order(packed, placements, state_cpu, view, lod_layer_mask(cam), true);
+        spans.clear();
+        const auto order = build_draw_order(packed, placements, state_cpu, view, lod_layer_mask(cam), true, &spans);
+        anchors_sq.clear();
+        for (const auto& e : placements) anchors_sq.push_back(vfx_effect_distance_sq(e.recipe, e.offset, cam.position));
         stats.sort_ms = std::chrono::duration<f64, std::milli>(std::chrono::steady_clock::now() - t0).count();
         order_quads = static_cast<u32>(order.size());
         if (!order.empty()) {
@@ -275,12 +281,9 @@ struct VfxEffects::Impl {
         return {};
     }
 
-    Result<void> record_draw(rhi::IRhiCommandList& cmd, const RdgExecutionContext& ctx, rhi::TextureHandle irradiance) {
-        const rhi::TextureHandle target = ctx.texture(desc.output_resource);
-        const rhi::TextureHandle depth = ctx.texture(desc.depth_resource);
-        if (!target.is_valid() || !depth.is_valid()) {
-            return make_error(ErrorCode::NotFound, "VFX effects output or depth texture is missing.");
-        }
+    /// Quads [first, end) of the sorted order list in one render pass.
+    void draw_quads(rhi::IRhiCommandList& cmd, const RdgExecutionContext& ctx, rhi::TextureHandle target,
+                    rhi::TextureHandle depth, rhi::TextureHandle irradiance, u32 first, u32 end) const {
         cmd.begin_render_pass({.color_targets = {target},
                                .clear_colors = {{.should_clear = false}},
                                .width = ctx.width,
@@ -295,9 +298,36 @@ struct VfxEffects::Impl {
         cmd.set_storage_buffer(0, 12, order_buf);
         cmd.set_texture(0, 13, irradiance);
         cmd.set_sampler(0, 14, linear_clamp);
-        if (order_quads > 0) cmd.draw({.vertex_count = order_quads * 6u});
+        if (end > first) cmd.draw({.vertex_count = (end - first) * 6u, .first_vertex = first * 6u});
         cmd.end_render_pass();
-        return {};
+    }
+
+    Result<void> record_draw(rhi::IRhiCommandList& cmd, const RdgExecutionContext& ctx, rhi::TextureHandle irradiance,
+                             const VfxTransparentDraw& transparents) {
+        const rhi::TextureHandle target = ctx.texture(desc.output_resource);
+        const rhi::TextureHandle depth = ctx.texture(desc.depth_resource);
+        if (!target.is_valid() || !depth.is_valid()) {
+            return make_error(ErrorCode::NotFound, "VFX effects output or depth texture is missing.");
+        }
+        if (!transparents) {
+            draw_quads(cmd, ctx, target, depth, irradiance, 0u, order_quads);
+            return {};
+        }
+        // Object-level order: before each effect, the deferred transparents farther than it (and
+        // nearer than everything drawn so far) go first; the rest after the last effect. Effects keep
+        // their own order (sort_priority may draw a farther effect later).
+        f32 bound = std::numeric_limits<f32>::infinity();
+        u32 first = 0;
+        for (const auto& [effect, end] : spans) {
+            const f32 a = anchors_sq[effect];
+            if (a < bound) {
+                if (auto r = transparents(cmd, ctx, a, bound); !r) return r;
+                bound = a;
+            }
+            draw_quads(cmd, ctx, target, depth, irradiance, first, end);
+            first = end;
+        }
+        return transparents(cmd, ctx, 0.0f, bound);
     }
 
     Result<void> register_pass(RenderGraph& graph, const RdgPassDesc& pass, RdgPassCallback cb) {
@@ -335,7 +365,7 @@ Result<void> VfxEffects::initialize(rhi::IRhiDevice& device, const VfxEffectsDes
 
 Result<bool> VfxEffects::register_with_rdg(RenderGraph& graph, const PbrCameraData& camera,
                                            std::span<const VfxEffectInstance> instances, f32 dt,
-                                           const VfxEffectsLighting& lighting) {
+                                           const VfxEffectsLighting& lighting, VfxTransparentDraw transparents) {
     Impl* impl = impl_.get();
     if (!impl->initialized) return make_error(ErrorCode::InvalidArgument, "VfxEffects must be initialized first.");
     if (!(dt >= 0.0f) || !std::isfinite(dt)) return make_error(ErrorCode::InvalidArgument, "dt must be finite and non-negative.");
@@ -414,8 +444,9 @@ Result<bool> VfxEffects::register_with_rdg(RenderGraph& graph, const PbrCameraDa
                                 .shader = "shaders/vfx/vfx_review.slang",
                                 .reads = {"vfx_effects_state", impl->desc.depth_resource},
                                 .writes = {impl->desc.output_resource}},
-                               [impl, irradiance](rhi::IRhiCommandList& cmd, const RdgExecutionContext& ctx) -> Result<void> {
-                                   return impl->record_draw(cmd, ctx, irradiance);
+                               [impl, irradiance, transparents = std::move(transparents)](
+                                   rhi::IRhiCommandList& cmd, const RdgExecutionContext& ctx) -> Result<void> {
+                                   return impl->record_draw(cmd, ctx, irradiance, transparents);
                                });
         !r) return std::unexpected(r.error());
     return true;
@@ -427,6 +458,16 @@ void VfxEffects::release_effects() {
         impl_->release_set(*impl_->rhi);
     }
     impl_->failed_keys.clear();
+}
+
+f32 vfx_effect_distance_sq(const VfxRecipe& recipe, const std::array<f32, 3>& position,
+                           const std::array<f32, 3>& camera_pos) noexcept {
+    f32 d2 = 0.0f;
+    for (usize k = 0; k < 3; ++k) {
+        const f32 d = 0.5f * (recipe.bounds.min[k] + recipe.bounds.max[k]) + position[k] - camera_pos[k];
+        d2 += d * d;
+    }
+    return d2;
 }
 
 VfxEffectsStats VfxEffects::stats() const noexcept { return impl_->stats; }

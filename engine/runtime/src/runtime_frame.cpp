@@ -4,6 +4,7 @@
 #include "yunreal/ecs/components.hpp"
 #include "yunreal/ecs/transform_math.hpp"
 
+#include <limits>
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -464,10 +465,12 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     } else {
         pbr_pipeline.set_water_ray_scene({});
     }
-#endif
-#ifdef YR_RUNTIME_HAS_PHASE3
-    // AI VFX P2: enabled VfxEffects (registered after the particles below).
+    // AI VFX P2: enabled VfxEffects. Transparent draws nearer than the farthest effect leave
+    // deferred_lighting and composite with the effects (object-level order, see below). No effect =
+    // cutoff 0 = the transparent and water paths exactly as without VFX.
     std::vector<render::VfxEffectInstance> vfx_instances;
+    f32 late_cutoff_sq = 0.0f;
+    std::vector<render::PbrDrawItem> late_transparents;
     if (config.enable_particles && !vfx_failed) {
         world.raw().each([&](flecs::entity e, const ecs::Transform& tr, const ecs::VfxEffect& fx) {
             std::string key;
@@ -479,9 +482,17 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
                                      .id = static_cast<u64>(e.id()), .key = std::move(key)});
         });
     }
-    if (!vfx_instances.empty()) {
-        (void)ensure_vfx_effects();
+    if (!vfx_instances.empty() && ensure_vfx_effects()) {
+        for (const auto& inst : vfx_instances) {
+            const f32 d = render::vfx_effect_distance_sq(*inst.recipe, inst.position, camera.position);
+            if (std::isfinite(d)) late_cutoff_sq = (std::max)(late_cutoff_sq, d);
+        }
+        for (const auto& d : draws) {
+            if (d.material.is_transparent()) late_transparents.push_back(d);
+        }
+        if (late_transparents.empty()) late_cutoff_sq = 0.0f;
     }
+    pbr_pipeline.set_late_transparent_cutoff(late_cutoff_sq);
 #endif
     if (auto r = pbr_pipeline.register_with_rdg(render_graph, camera, lights, draws); !r) {
         return std::unexpected(r.error());
@@ -532,7 +543,8 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         alive_particles = gpu_particles.stats().alive_estimate;
     }
     // AI VFX P2: enabled VfxEffects (gathered above), same composite point as the particles. None =
-    // no pass.
+    // no pass. Transparent objects nearer than the farthest effect were left out of deferred_lighting
+    // and composite here, interleaved with the effects by distance.
     if (vfx_instances.empty()) {
         vfx_effects.release_effects(); // all off or none in the scene: free the buffers, restart later
     } else {
@@ -545,12 +557,36 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
             .to_sun = {d[0] * inv, d[1] * inv, d[2] * inv},
             .sun_radiance = {lights.sun.color[0] * sun_scale, lights.sun.color[1] * sun_scale, lights.sun.color[2] * sun_scale},
             .irradiance_cubemap = env.irradiance_cubemap};
-        if (vfx_effects.initialized()) {
-            if (auto r = vfx_effects.register_with_rdg(render_graph, camera, vfx_instances,
-                                                       particles_frozen() ? 0.0f : config.fixed_dt, vfx_light);
-                !r) {
-                return std::unexpected(r.error());
-            }
+        render::VfxTransparentDraw late;
+        if (late_cutoff_sq > 0.0f) {
+            late = [this, cam = camera, lights, env, cutoff = late_cutoff_sq,
+                    glass = std::move(late_transparents)](rhi::IRhiCommandList& cmd, const render::RdgExecutionContext& ctx,
+                                                          f32 near_sq, f32 far_sq) -> Result<void> {
+                render::PbrCameraData c = cam;
+                c.width = ctx.width;
+                c.height = ctx.height;
+                return pbr_pipeline.render_transparent(*ctx.device, cmd, c, lights, glass, env, ctx.texture("depth"),
+                                                       ctx.texture("hdr_lit"),
+                                                       {.near_sq = near_sq, .far_sq = (std::min)(far_sq, cutoff), .water = false});
+            };
+        }
+        auto registered = vfx_effects.initialized()
+            ? vfx_effects.register_with_rdg(render_graph, camera, vfx_instances,
+                                            particles_frozen() ? 0.0f : config.fixed_dt, vfx_light, late)
+            : Result<bool>(false);
+        if (!registered) {
+            return std::unexpected(registered.error());
+        }
+        if (!*registered && late) {
+            // No effect drawn after all: the transparents held back from deferred_lighting still draw.
+            const render::RdgPassDesc pass{.name = "late_transparent", .type = render::RdgPassType::Graphics,
+                                           .reads = {"depth"}, .writes = {"hdr_lit"}};
+            auto cb = [late](rhi::IRhiCommandList& cmd, const render::RdgExecutionContext& ctx) -> Result<void> {
+                return late(cmd, ctx, 0.0f, std::numeric_limits<f32>::infinity());
+            };
+            auto added = render_graph.add_pass_before("taa", pass, cb);
+            if (!added && added.error().code == ErrorCode::NotFound) added = render_graph.add_pass(pass, cb);
+            if (!added) return std::unexpected(added.error());
         }
     }
 #endif

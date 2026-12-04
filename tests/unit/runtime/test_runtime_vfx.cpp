@@ -300,3 +300,44 @@ TEST_CASE("Runtime VFX: all effects off then on restarts them; a non-finite posi
     CHECK_FALSE(s.ran_pass("vfx_effects_"));
     CHECK(s.rt.rhi_device()->validation_error_count() == 0u);
 }
+
+TEST_CASE("Runtime VFX: glass and water render bit-identically without an enabled VfxEffect",
+          "[runtime][vfx][transparent][water][gpu]") {
+    TempDirGuard tmp;
+    const std::string glass_water = pane("[-1.5, 1.5, 2.0]") + water();
+    Session base(write_glass_scene(tmp.dir, "gw", glass_water));
+    if (!base.ok) {
+        SKIP("Headless Vulkan runtime unavailable");
+    }
+    base.frames(kFrames);
+    Session off(write_glass_scene(tmp.dir, "gw_off", glass_water + vfx("Fx", kOpenPos, false)));
+    off.frames(kFrames);
+    const auto names = [](const Session& s) {
+        std::vector<std::string> n;
+        for (const auto& p : s.rt.last_pass_reports()) n.push_back(p.pass_name);
+        return n;
+    };
+    CHECK(names(off) == names(base));
+    CHECK_FALSE(off.ran_pass("late_transparent"));
+    CHECK(off.read() == base.read());
+}
+
+TEST_CASE("Runtime VFX: effects and glass composite in object order", "[runtime][vfx][transparent][gpu]") {
+    TempDirGuard tmp;
+    // Below the horizon (floor behind): the sky pass replaces far-depth pixels, glass included.
+    const std::string fx_pos = "[-1.5, 0.6, 0]";
+    // Glass between the camera and the effect: the dark pane must absorb the effect (drawn after it).
+    const auto front_pane = render_ldr(write_glass_scene(tmp.dir, "p1", pane("[-1.5, 0.6, 2.0]")), kFrames);
+    if (front_pane.empty()) {
+        SKIP("Headless Vulkan runtime unavailable");
+    }
+    const auto behind = render_ldr(write_glass_scene(tmp.dir, "p1fx", pane("[-1.5, 0.6, 2.0]") + vfx("Fx", fx_pos, true)), kFrames);
+    // Glass behind the effect: the effect draws over it.
+    const auto back_pane = render_ldr(write_glass_scene(tmp.dir, "p2", pane("[-1.5, 0.6, -1.5]")), kFrames);
+    const auto in_front = render_ldr(write_glass_scene(tmp.dir, "p2fx", pane("[-1.5, 0.6, -1.5]") + vfx("Fx", fx_pos, true)), kFrames);
+    const DiffStats hidden = diff(behind, front_pane);
+    const DiffStats shown = diff(in_front, back_pane);
+    INFO("effect behind dark glass: max " << hidden.max << ", effect in front of it: max " << shown.max);
+    CHECK(shown.max > 32);
+    CHECK(hidden.max * 4 < shown.max);
+}

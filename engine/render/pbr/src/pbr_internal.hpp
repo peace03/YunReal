@@ -349,6 +349,7 @@ template <typename T>
 namespace yr::render {
 
 struct PbrPipeline::Impl {
+    f32 late_transparent_cutoff_sq = 0.0f; ///< set_late_transparent_cutoff
     bool initialized = false;
     PbrPipelineDesc desc{};
 

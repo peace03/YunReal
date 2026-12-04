@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace yr::render::vfx_detail {
@@ -76,11 +77,13 @@ struct DrawView {
 /// P2 draw order: global quad ids (vertex / 6 of the P1 single draw), effects back-to-front by
 /// sort_priority then bounds centre, each effect's live particles/ribbons back-to-front (sort =
 /// "depth") or in slot order ("none"). Layers whose bit is clear in `layer_mask` and dead or unborn
-/// particles are left out (kept when `include_dead`: a stale readback must not hide live particles).
+/// particles are left out (kept when `include_dead`; `spans`, when given, receives (effect index,
+/// end quad offset) per effect in draw order: a stale readback must not hide live particles).
 /// `state` is the readback of the particle state buffer.
 [[nodiscard]] std::vector<u32> build_draw_order(const PackedLayers& packed, std::span<const VfxEffectPlacement> effects,
                                                 std::span<const u8> state, const DrawView& view, u32 layer_mask,
-                                                bool include_dead = false);
+                                                bool include_dead = false,
+                                                std::vector<std::pair<u32, u32>>* spans = nullptr);
 
 struct Pipelines {
     std::vector<rhi::ShaderHandle> shaders;

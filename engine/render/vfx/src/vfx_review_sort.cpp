@@ -24,7 +24,7 @@ struct Unit {
 // path (next bundle) wants a GPU bitonic sort over the same keys instead of the readback.
 std::vector<u32> build_draw_order(const PackedLayers& packed, std::span<const VfxEffectPlacement> effects,
                                   std::span<const u8> state, const DrawView& view, u32 layer_mask,
-                                  bool include_dead) {
+                                  bool include_dead, std::vector<std::pair<u32, u32>>* spans) {
     // Effects back-to-front (lower sort_priority first), then by index for determinism.
     std::vector<u32> effect_order(effects.size());
     std::vector<f32> anchor(effects.size());
@@ -69,6 +69,7 @@ std::vector<u32> build_draw_order(const PackedLayers& packed, std::span<const Vf
         for (const Unit& u : units) {
             for (u32 q = 0; q < u.quads; ++q) order.push_back(u.first_quad + q);
         }
+        if (spans) spans->emplace_back(e, static_cast<u32>(order.size()));
     }
     return order;
 }

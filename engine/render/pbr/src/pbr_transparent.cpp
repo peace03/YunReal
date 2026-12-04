@@ -30,7 +30,8 @@ Result<void> PbrPipeline::render_transparent(rhi::IRhiDevice& device,
                                              std::span<const PbrDrawItem> draws,
                                              const IblResources& ibl,
                                              rhi::TextureHandle depth_tex,
-                                             rhi::TextureHandle hdr_lit) {
+                                             rhi::TextureHandle hdr_lit,
+                                             const PbrTransparentRange& range) {
     if (!impl_ || !impl_->initialized) {
         return make_error(ErrorCode::InvalidArgument,
                           "PbrPipeline must be initialized before render_transparent.");
@@ -50,13 +51,18 @@ Result<void> PbrPipeline::render_transparent(rhi::IRhiDevice& device,
     // order; split them into separate draws if overlapping instanced glass must sort.
     std::vector<std::pair<f32, usize>> order;
     for (usize i = 0; i < draws.size(); ++i) {
-        if (draws[i].material.is_transparent()) {
-            order.emplace_back(distance_sq_to_camera(draws[i], camera), i);
+        if (!draws[i].material.is_transparent()) {
+            continue;
+        }
+        const f32 d = distance_sq_to_camera(draws[i], camera);
+        // Default range keeps every draw, NaN/inf distances included (as before the range existed).
+        if (!(d < range.near_sq) && (std::isinf(range.far_sq) || !(d >= range.far_sq))) {
+            order.emplace_back(d, i);
         }
     }
-    const bool water = impl_->water_drawable();
+    const bool water = range.water && impl_->water_drawable();
     if (order.empty() && !water) {
-        impl_->water.last_patch_count = 0;
+        if (range.water) impl_->water.last_patch_count = 0;
         return {}; // opaque-only frame: no copy, no draw
     }
     if (!depth_tex.is_valid() || !hdr_lit.is_valid()) {
@@ -69,8 +75,10 @@ Result<void> PbrPipeline::render_transparent(rhi::IRhiDevice& device,
 
     // The ocean is always the farthest transparent layer: it draws first and writes depth, so the
     // glass below re-snapshots hdr_lit (refracting the water) and is depth-tested against it.
-    if (auto r = impl_->render_water(device, cmd_list, camera, lights, ibl, depth_tex, hdr_lit, width, height); !r) {
-        return r;
+    if (range.water) {
+        if (auto r = impl_->render_water(device, cmd_list, camera, lights, ibl, depth_tex, hdr_lit, width, height); !r) {
+            return r;
+        }
     }
     if (order.empty()) {
         return {};
@@ -179,6 +187,10 @@ Result<void> PbrPipeline::render_transparent(rhi::IRhiDevice& device,
     }
     cmd_list.end_render_pass();
     return {};
+}
+
+void PbrPipeline::set_late_transparent_cutoff(f32 distance_sq) noexcept {
+    if (impl_) impl_->late_transparent_cutoff_sq = std::isfinite(distance_sq) ? (std::max)(distance_sq, 0.0f) : 0.0f;
 }
 
 Result<void> PbrPipeline::Impl::snapshot_texture(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,
