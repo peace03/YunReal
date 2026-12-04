@@ -45,19 +45,31 @@ function Copy-Tree([string]$RelPath) {
 }
 
 # 셰이더 SPIR-V 캐시를 미리 채운다: 패키지를 headless 로 한 번 돌려 dist\shader-cache 에 쓴다.
-# 플레이어는 exe 옆 shader-cache 폴더를 캐시로 쓰므로(asset::default_shader_cache_dir) 대상 PC 의 첫 실행도
+# 플레이어는 exe 옆 shader-cache 를 읽기 전용 캐시로 쓰므로(asset::create_slang_compiler) 대상 PC 의 첫 실행도
 # Slang 컴파일을 건너뛴다. 키가 절대 경로가 아닌 내용 기준이라 다른 폴더·PC 에서도 맞고, 셰이더가 다르면 그냥
 # 다시 컴파일한다. 실패해도 패키지는 그대로 동작하므로(첫 실행만 느림) 경고만 남긴다.
+# 패키징 PC 경로(사용자 이름 등)가 SPIR-V 디버그 문자열·진단에 실리지 않도록 dist 를 빈 드라이브 문자에
+# subst 해 그 경로에서 실행한다.
 function Initialize-ShaderCache {
-    $cache = Join-Path $OutDir "shader-cache"
     $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("yr_package_warm_" + [guid]::NewGuid().ToString("N"))
     $prevCache = $env:YR_SHADER_CACHE_DIR
     $prevUser = $env:YR_USER_DATA_DIR
+    $drive = $null
+    $cache = Join-Path $OutDir "shader-cache"
     try {
+        $used = @(Get-PSDrive -PSProvider FileSystem | ForEach-Object { $_.Name })
+        $letter = @("Y", "X", "W", "V", "U", "T", "S", "R", "Q", "P") | Where-Object { $used -notcontains $_ } | Select-Object -First 1
+        $runDir = $OutDir
+        if ($letter) {
+            & subst.exe "${letter}:" $OutDir
+            if ($LASTEXITCODE -eq 0) { $drive = "${letter}:"; $runDir = "$drive\" }
+        }
+        if (-not $drive) { Write-Warning "드라이브 문자를 subst 하지 못해 캐시의 디버그 문자열에 '$OutDir' 경로가 남습니다." }
+
         New-Item -ItemType Directory -Force -Path $cache, $tmp | Out-Null
-        $env:YR_SHADER_CACHE_DIR = $cache
+        $env:YR_SHADER_CACHE_DIR = Join-Path $runDir "shader-cache"
         $env:YR_USER_DATA_DIR = $tmp   # 사용자 세이브·설정을 건드리지 않는다
-        $p = Start-Process -FilePath (Join-Path $OutDir "$GameName.exe") -WorkingDirectory $OutDir -PassThru -WindowStyle Hidden `
+        $p = Start-Process -FilePath (Join-Path $runDir "$GameName.exe") -WorkingDirectory $runDir -PassThru -WindowStyle Hidden `
             -ArgumentList @("--headless", "--frames", "30", "--no-validation", "--out", "`"$tmp`"") `
             -RedirectStandardOutput (Join-Path $tmp "out.log") -RedirectStandardError (Join-Path $tmp "err.log")
         $null = $p.Handle   # 핸들을 잡아 두지 않으면 종료 후 ExitCode 가 비어 있다
@@ -66,13 +78,16 @@ function Initialize-ShaderCache {
             throw "headless 실행이 300초 안에 끝나지 않았습니다."
         }
         $count = @(Get-ChildItem $cache -Filter "*.spv" -File).Count
-        if ($p.ExitCode -ne 0) { throw "headless 실행 실패 (exit $($p.ExitCode)), 캐시 항목 $count 개" }
+        if ($p.ExitCode -ne 0) { throw "headless 실행 실패 (exit $($p.ExitCode)), 캐시 항목 $count 개만 생성" }
+        if ($count -eq 0) { throw "headless 실행은 끝났지만 캐시 항목이 0 개입니다 (캐시가 꺼졌거나 쓰기 실패)" }
         Write-Host "==> 셰이더 캐시 $count 개 생성: $cache"
     } catch {
-        Write-Warning "셰이더 캐시를 미리 채우지 못했습니다. 패키지는 동작하지만 첫 실행이 느립니다: $_"
+        Write-Warning "셰이더 캐시를 미리 채우지 못했습니다. 패키지는 동작하지만 대상 PC 의 첫 실행은 셰이더를 컴파일해 느립니다: $_"
+        if (@(Get-ChildItem $cache -File -ErrorAction SilentlyContinue).Count -eq 0) { Remove-Item -Recurse -Force $cache -ErrorAction SilentlyContinue }
     } finally {
         $env:YR_SHADER_CACHE_DIR = $prevCache
         $env:YR_USER_DATA_DIR = $prevUser
+        if ($drive) { & subst.exe $drive /d | Out-Null }
         Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
     }
 }
