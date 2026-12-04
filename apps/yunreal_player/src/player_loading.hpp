@@ -18,6 +18,10 @@ inline constexpr const char* kLoadingUiId = "__yr_loading";
 /// bar whose fill width is done / total of the track (full when total is 0).
 [[nodiscard]] std::string loading_tree_json(const runtime::PreloadProgress& progress);
 
+/// Whether an event ends the loading screen: window close or Escape (the game has not started,
+/// so no script opt-out or rebind applies yet).
+[[nodiscard]] bool loading_event_quits(const platform::Event& ev) noexcept;
+
 /// Preloads the active scene's models (EngineRuntime::begin_preload / poll_preload) while
 /// presenting the loading overlay every frame, so the window stays responsive. Input events are
 /// still fed to the action system. `present` draws one frame (blit + HUD). Returns false when

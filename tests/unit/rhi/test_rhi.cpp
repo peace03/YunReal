@@ -1344,3 +1344,10 @@ TEST_CASE("ECR-U08: VSync toggles and window modes are safe no-ops without a swa
     (*dev)->wait_idle();
     CHECK((*dev)->validation_error_count() == 0u);
 }
+
+TEST_CASE("Swapchain: a minimized window (0 in any axis) is not drawable", "[rhi][swapchain]") {
+    CHECK_FALSE(yr::rhi::swapchain_extent_drawable(yr::UVec2(0u, 0u)));
+    CHECK_FALSE(yr::rhi::swapchain_extent_drawable(yr::UVec2(0u, 600u)));
+    CHECK_FALSE(yr::rhi::swapchain_extent_drawable(yr::UVec2(800u, 0u)));
+    CHECK(yr::rhi::swapchain_extent_drawable(yr::UVec2(1u, 1u)));
+}
