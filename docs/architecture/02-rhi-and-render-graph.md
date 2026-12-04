@@ -48,7 +48,7 @@
 - **포토리얼리즘 업그레이드 (Phase A·B)**:
   - **PBR/그림자/AO/발광/투명**: Turquin+Fdez-Agüera 멀티스캐터링 에너지 보존, Lagarde Specular Occlusion, Jimenez Multi-Bounce AO, CSM 2048×2048 + 16-tap Vogel PCSS(IGN 회전·캐스케이드 10% 블렌딩), 8-step Screen-Space Contact Shadows, GTAO 시간적 회전 + 3×3 깊이·노멀 bilateral 필터, **HDR 컬러 발광 MRT**(`gbuffer_emissive` RGBA16F + glTF `KHR_materials_emissive_strength`), **유리/물 투명·굴절 포워드 패스**(`render_transparent`: Back-to-Front 스크린 스페이스 굴절·Beer-Lambert 흡수·IOR Schlick Fresnel·IBL/태양 GGX, 불투명 씬 0 오버헤드, epoch 지연 해제).
   - **PostFX/시네마틱**: Halton(2,3) 16-phase TAA 지터 + 3×3 Closest-Depth Velocity Dilation + 5-tap Catmull-Rom + RCAS 샤프닝, 실제 CSM 행렬 연동 Volumetric Fog 갓레이 + IGN 지터, 원경 Aerial Perspective, 64-bin 히스토그램 Auto Exposure(옵트인), 6-mip 에너지 보존 Bloom, AgX 카메라 마감(Vignette/대비/채도).
-  - **하드웨어 RT-GI (`--rt-gi`, `--rt-gi-half-res`)**: `VK_KHR_ray_query` 기반 RT 반사·확산 GI·콘 소프트 섀도우에 velocity 재투영 Temporal + 깊이·노멀 인지 2-pass À-Trous 디노이저를 적용하고, `rt_composite` 패스가 반사·간접광(색 번짐)을 메인 `hdr_lit`에 물리적으로 합성합니다. `RtGiPipelineDesc::half_res_trace`(`--rt-gi-half-res`)는 반해상도 트레이싱·디노이징 후 풀 해상도 깊이·노멀 인지 2×2 바이래터럴 업샘플로 4K 고성능 RT-GI를 지원합니다(기본값 `enable_rt_gi = false`).
+  - **하드웨어 RT-GI (`--rt-gi`, `--rt-gi-half-res`)**: `VK_KHR_ray_query` 기반 RT 반사·확산 GI·콘 소프트 섀도우에 velocity 재투영 Temporal + 깊이·노멀 인지 2-pass À-Trous 디노이저를 적용하고, `rt_composite` 패스가 반사·간접광(색 번짐)을 메인 `hdr_lit`에 물리적으로 합성합니다. `RtGiPipelineDesc::half_res_trace`(`--rt-gi-half-res`)는 반해상도 트레이싱·디노이징 후 풀 해상도 깊이·노멀 인지 2×2 바이래터럴 업샘플로 4K 고성능 RT-GI를 지원합니다(기본값 `enable_rt_gi = false`). 세 RT 패스를 모두 끈 `RtGiPipelineDesc`는 가속 구조만 빌드하며(파이프라인 컴파일 없음) `RtGiPipeline::ray_scene()`으로 TLAS·인스턴스 머티리얼을 넘깁니다. 수면 `reflection_mode: "rt"`(ECR-G06)가 이 경로를 씁니다.
 - 재현 가능한 대형 씬 측정: `scripts/bench_sponza.ps1`.
 
 ## 7. 지형 (ECR-G01/G02 1부)
