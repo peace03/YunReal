@@ -910,10 +910,14 @@ nvrhi::BindingSetHandle RhiDeviceVk::get_or_create_binding_set(const nvrhi::Bind
 }
 
 void RhiDeviceVk::evict_stale_binding_sets() {
-    // Ticks are user submits (several per frame). Keep sets alive for a few seconds of
-    // frames; they also hold references that delay freeing of destroyed resources.
-    constexpr u64 kEvictAfterTicks = 256;
-    if (++binding_cache_tick_ % 64 != 0) {
+    // Ticks are user submits (the player does ~3 per frame). A set the frame keeps drawing is
+    // touched every frame; any change to a frame's draw list (streamed cells, HLOD switches)
+    // shifts the UBO ring offsets and instance ranges baked into the descriptors, so each draw
+    // misses once and creates a set (its own descriptor pool, ~100 KB of driver memory). Keeping
+    // misses for 256 ticks held ~20k sets (~2 GB working set) on a streamed island: keep them
+    // for about ten frames. Sets also hold references that delay freeing destroyed resources.
+    constexpr u64 kEvictAfterTicks = 32;
+    if (++binding_cache_tick_ % 16 != 0) {
         return;
     }
     std::erase_if(binding_set_cache_, [&](const auto& entry) {
