@@ -6,6 +6,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include <limits>
+#include <numeric>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -86,7 +87,8 @@ Result<void> RingBufferArena::initialize(rhi::IRhiDevice& device,
 }
 
 Result<BufferSlice> RingBufferArena::upload(rhi::IRhiDevice& device,
-                                            std::span<const u8> data) {
+                                            std::span<const u8> data,
+                                            u64 alignment) {
     if (pages_.empty() || !pages_.front().buffer.is_valid()) {
         return make_error(ErrorCode::InvalidArgument, "RingBufferArena is not initialized.");
     }
@@ -97,9 +99,11 @@ Result<BufferSlice> RingBufferArena::upload(rhi::IRhiDevice& device,
     const u64 aligned_size = align_up(static_cast<u64>(data.size()), kUboAlignment);
     const u64 epoch = device.completed_submission_count();
 
+    // Start offset: next multiple of `alignment` (not necessarily a power of two).
+    const auto start_of = [alignment](u64 cursor) { return (cursor + alignment - 1ull) / alignment * alignment; };
     Page* target_page = nullptr;
     for (auto& page : pages_) {
-        if (page.used_epoch == epoch && page.cursor + aligned_size <= page.capacity) {
+        if (page.used_epoch == epoch && start_of(page.cursor) + aligned_size <= page.capacity) {
             target_page = &page;
             break;
         }
@@ -134,11 +138,11 @@ Result<BufferSlice> RingBufferArena::upload(rhi::IRhiDevice& device,
         target_page = &pages_.back();
     }
 
-    const u64 offset = target_page->cursor;
+    const u64 offset = start_of(target_page->cursor);
     if (auto res = device.upload_buffer(target_page->buffer, data, offset); !res) {
         return std::unexpected(res.error());
     }
-    target_page->cursor += aligned_size;
+    target_page->cursor = offset + aligned_size;
     return BufferSlice{
         .buffer = target_page->buffer,
         .offset_bytes = offset,
@@ -183,12 +187,21 @@ Result<InstanceUpload> upload_draw_instances(rhi::IRhiDevice& device,
     if (gpu.empty()) {
         gpu.emplace_back(); // keep the StructuredBuffer binding valid for an empty pass
     }
-    auto slice = arena.upload(device, std::span<const u8>(reinterpret_cast<const u8*>(gpu.data()),
-                                                          gpu.size() * sizeof(InstanceDataGpu)));
+    // Start on an element boundary that is also UBO-aligned (lcm(192, 256) = 768), so the page can
+    // be bound whole and `first` indexes it directly.
+    constexpr u64 kStride = sizeof(InstanceDataGpu);
+    constexpr u64 kInstanceAlignment = std::lcm(kStride, kUboAlignment);
+    auto slice = arena.upload(device,
+                              std::span<const u8>(reinterpret_cast<const u8*>(gpu.data()), gpu.size() * kStride),
+                              kInstanceAlignment);
     if (!slice) {
         return std::unexpected(slice.error());
     }
-    out.slice = *slice;
+    const u32 base = static_cast<u32>(slice->offset_bytes / kStride);
+    for (usize i = 0; i < draws.size(); ++i) {
+        out.first[i] += base;
+    }
+    out.slice = BufferSlice{.buffer = slice->buffer, .offset_bytes = 0, .size_bytes = 0};
     return out;
 }
 
