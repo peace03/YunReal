@@ -233,7 +233,8 @@ TEST_CASE("vfx-lint exit codes", "[vfx][p3][lint][cli]") {
 }
 
 TEST_CASE("VFX LLM catalog: examples parse, every axis is documented, it stays small", "[vfx][p3][catalog]") {
-    const std::string doc = read_file(repo_root() / "docs" / "ai" / "vfx-catalog.md");
+    std::string doc = read_file(repo_root() / "docs" / "ai" / "vfx-catalog.md");
+    std::erase(doc, '\r'); // core.autocrlf=true checks the doc out as CRLF.
     REQUIRE_FALSE(doc.empty());
     // ponytail: ~3 bytes per token for mixed Korean / JSON; a real tokenizer is not worth a dependency.
     CHECK(doc.size() < 3u * 4000u);
