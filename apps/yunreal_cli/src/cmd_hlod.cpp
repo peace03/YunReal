@@ -43,6 +43,8 @@ int handle_hlod(std::span<std::string_view> args) {
             ok = parse_number(v, opts.max_atlas_size);
         } else if (a == "--ratio") {
             ok = parse_number(v, opts.ratio);
+        } else if (a == "--masked-ratio") {
+            ok = parse_number(v, opts.masked_ratio);
         } else {
             std::cerr << "Error: unknown argument for hlod bake: " << a << '\n' << kUsage;
             return 1;

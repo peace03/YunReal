@@ -47,7 +47,7 @@ std::string slurp(const fs::path& p) {
 /// 8x8-quad 2 m plane (y = 0) with UVs tiling twice, textured with `texture` (a solid 16x16 PNG of
 /// `rgb`, written next to it unless empty).
 void write_model(const fs::path& dir, const std::string& name, const std::string& texture,
-                 std::array<yr::u8, 3> rgb) {
+                 std::array<yr::u8, 3> rgb, const std::string& material_extra = "") {
     constexpr int kN = 8;
     std::vector<float> pos, nrm, uv;
     std::vector<yr::u32> idx;
@@ -75,7 +75,7 @@ void write_model(const fs::path& dir, const std::string& name, const std::string
     write(dir / (name + ".gltf"),
           R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],
           "meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2},"indices":3,"material":0}]}],
-          "materials":[{"pbrMetallicRoughness":{"baseColorTexture":{"index":0},"metallicFactor":0}}],
+          "materials":[{"pbrMetallicRoughness":{"baseColorTexture":{"index":0},"metallicFactor":0})" + material_extra + R"(}],
           "textures":[{"source":0}],"images":[{"uri":")" + texture + R"("}],
           "buffers":[{"uri":")" + name + ".bin\",\"byteLength\":" + std::to_string(bin.size()) + R"(}],
           "bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":)" + std::to_string(vc * 12) + R"(},
@@ -220,6 +220,39 @@ TEST_CASE("ECR-G09 HLOD bake: invalid inputs fail and write nothing", "[runtime]
         CHECK_FALSE(yr::cli::bake_hlod({.scene = write_world(tmp), .ratio = 0.0f}).has_value());
         CHECK_FALSE(yr::cli::bake_hlod({.scene = write_world(tmp), .ratio = std::nanf("")}).has_value());
     }
+}
+
+TEST_CASE("ECR-G09 HLOD bake: alpha-tested triangles keep their own simplification ratio", "[runtime][hlod]") {
+    TempDir tmp;
+    write_model(tmp.dir, "red", "red.png", {255, 0, 0});
+    write_model(tmp.dir, "leaf", "leaf.png", {0, 255, 0}, R"(,"alphaMode":"MASK","alphaCutoff":0.5)");
+    write(tmp.dir / "cells" / "cell_0_0.yun.cell.json",
+          R"({ "version": "1.0", "entities": [)" + entity("A", "red.gltf", R"({ "position": [103, 0, 53] })") + "," +
+              entity("L", "leaf.gltf", R"({ "position": [106, 1, 56] })") + "] }");
+    const auto scene = tmp.dir / "world.yun.scene.json";
+    write(scene, R"({ "version": "1.0", "entities": [
+        { "id": "World", "components": { "Transform": { "position": [100, 0, 50] }, "WorldPartition": {
+            "cells_dir": "cells", "cell_size_m": 10, "load_radius_m": 5, "unload_radius_m": 6 } } } ] })");
+    auto count_leaf = [&] {
+        auto glb = yr::asset::load_gltf_scene((tmp.dir / "cells" / "hlod" / "hlod_0_0.glb").string());
+        REQUIRE(glb.has_value());
+        const auto& m = glb->meshes[0];
+        yr::u32 leaf = 0;
+        for (size_t i = 0; i < m.indices.size(); i += 3) leaf += m.vertices[m.indices[i]].position[1] > 0.5f ? 1u : 0u;
+        return leaf;
+    };
+    // Default: the masked plane keeps all 128 triangles, the opaque one is still simplified.
+    auto r = yr::cli::bake_hlod({.scene = scene});
+    REQUIRE(r.has_value());
+    CHECK(r->cells[0].source_triangles == 256u);
+    CHECK(count_leaf() == 128u);
+    CHECK(r->cells[0].triangles - 128u < 128u / 2);
+    // --masked-ratio simplifies the alpha triangles too.
+    r = yr::cli::bake_hlod({.scene = scene, .masked_ratio = 0.25f});
+    REQUIRE(r.has_value());
+    CHECK(count_leaf() < 128u);
+    CHECK_FALSE(yr::cli::bake_hlod({.scene = scene, .masked_ratio = 0.0f}).has_value());
+    CHECK_FALSE(yr::cli::bake_hlod({.scene = scene, .masked_ratio = 1.5f}).has_value());
 }
 
 TEST_CASE("ECR-G09 HLOD bake: runtime streams the baked proxies", "[runtime][hlod][gpu]") {

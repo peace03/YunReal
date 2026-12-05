@@ -20,7 +20,8 @@ struct HlodBakeOptions {
     std::filesystem::path scene; ///< scene holding the WorldPartition entity
     u32 tile_size = 256;         ///< atlas texels per source texture (incl. edge padding)
     u32 max_atlas_size = 4096;   ///< larger atlases are an error
-    f32 ratio = 0.25f;           ///< target triangle fraction after simplification
+    f32 ratio = 0.25f;           ///< target triangle fraction after simplification (opaque triangles)
+    f32 masked_ratio = 1.0f;     ///< same for alpha-tested/blended triangles; 1 keeps them all
 };
 
 struct HlodCellReport {

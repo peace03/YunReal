@@ -242,15 +242,24 @@ struct CellOut {
                                                      sizeof(BakeVertex));
     std::vector<BakeVertex> verts(unique);
     meshopt_remapVertexBuffer(verts.data(), soup.data(), soup.size(), sizeof(BakeVertex), remap.data());
-    std::vector<u32> indices = remap; // soup index i -> welded vertex
-    if (b.opt->ratio < 1.0f) {
-        const usize target = std::max<usize>(3, static_cast<usize>(static_cast<f64>(indices.size() / 3) * b.opt->ratio) * 3);
-        std::vector<u32> simplified(indices.size());
-        simplified.resize(meshopt_simplify(simplified.data(), indices.data(), indices.size(), &verts[0].p[0],
-                                           verts.size(), sizeof(BakeVertex), target, 0.02f, 0, nullptr));
-        if (simplified.empty()) return make_error(ErrorCode::InvalidArgument, where + ": simplified to nothing");
-        indices = std::move(simplified);
+    // Opaque and alpha-tested triangles simplify separately: leaf cards and grass blades are small
+    // disjoint quads that a shared collapse budget erases first (thin forests, faded grass fields).
+    std::vector<u32> indices, masked_indices;
+    for (usize i = 0; i < remap.size(); ++i) {
+        (tiles[tri_tile[i / 3]].opaque ? indices : masked_indices).push_back(remap[i]);
     }
+    auto simplify = [&](std::vector<u32>& idx, f32 ratio) {
+        if (idx.empty() || ratio >= 1.0f) return;
+        const usize target = std::max<usize>(3, static_cast<usize>(static_cast<f64>(idx.size() / 3) * ratio) * 3);
+        std::vector<u32> simplified(idx.size());
+        simplified.resize(meshopt_simplify(simplified.data(), idx.data(), idx.size(), &verts[0].p[0], verts.size(),
+                                           sizeof(BakeVertex), target, 0.02f, 0, nullptr));
+        idx = std::move(simplified);
+    };
+    simplify(indices, b.opt->ratio);
+    simplify(masked_indices, b.opt->masked_ratio);
+    indices.insert(indices.end(), masked_indices.begin(), masked_indices.end());
+    if (indices.empty()) return make_error(ErrorCode::InvalidArgument, where + ": simplified to nothing");
     std::vector<u32> compact(verts.size());
     const usize used = meshopt_generateVertexRemap(compact.data(), indices.data(), indices.size(), verts.data(),
                                                    verts.size(), sizeof(BakeVertex));
@@ -295,6 +304,9 @@ Result<HlodBakeReport> bake_hlod(const HlodBakeOptions& options) {
     }
     if (!(options.ratio > 0.0f && options.ratio <= 1.0f)) {
         return make_error(ErrorCode::InvalidArgument, "--ratio must be in (0, 1]");
+    }
+    if (!(options.masked_ratio > 0.0f && options.masked_ratio <= 1.0f)) {
+        return make_error(ErrorCode::InvalidArgument, "--masked-ratio must be in (0, 1]");
     }
     std::error_code ec;
     if (!fs::is_regular_file(options.scene, ec)) {
