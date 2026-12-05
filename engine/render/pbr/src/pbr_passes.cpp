@@ -1,5 +1,6 @@
 #include "pbr_internal.hpp"
 #include "pbr_shader_utils.hpp"
+#include "yunreal/render/clip_cull.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -9,6 +10,16 @@
 #include <vector>
 
 namespace yr::render {
+
+namespace {
+
+/// A cullable draw whose world bounds miss the pass's clip volume draws nothing there.
+[[nodiscard]] bool outside_pass(const PbrDrawItem& draw, const Mat4& view_proj) noexcept {
+    const auto& b = draw.world_bounds;
+    return draw.cullable && aabb_outside_clip(view_proj, Vec3(b[0], b[1], b[2]), Vec3(b[3], b[4], b[5]));
+}
+
+} // namespace
 
 void PbrPipeline::compute_csm_cascades(const PbrCameraData& camera,
                                        const PbrLightData& lights,
@@ -82,6 +93,7 @@ Result<void> PbrPipeline::render_shadow_cascades(rhi::IRhiDevice& device,
 
         if (draw_casters) {
             rhi::PipelineHandle bound_pso{};
+            const Mat4 cascade_view_proj = pbr_detail::mat4_from_array(out_csm.light_view_proj[c]);
             for (usize i = 0; i < draws.size(); ++i) {
                 const PbrDrawItem& draw = draws[i];
                 // ponytail: transparent surfaces cast no CSM shadow (no colored/partial shadows).
@@ -89,12 +101,6 @@ Result<void> PbrPipeline::render_shadow_cascades(rhi::IRhiDevice& device,
                     continue;
                 }
                 const bool masked = draw.material.alpha_cutoff > 0.0f;
-                const rhi::PipelineHandle pso =
-                    masked ? impl_->shadow_mask_pso : impl_->shadow_pso;
-                if (!(pso == bound_pso)) {
-                    cmd_list.set_pipeline(pso);
-                    bound_pso = pso;
-                }
                 pbr_detail::ShadowDrawConstantsGpu draw_const{
                     .light_view_proj = out_csm.light_view_proj[c],
                     .mask_params = {draw.material.alpha_cutoff,
@@ -105,6 +111,16 @@ Result<void> PbrPipeline::render_shadow_cascades(rhi::IRhiDevice& device,
                 if (!slice_res) {
                     cmd_list.end_render_pass();
                     return std::unexpected(slice_res.error());
+                }
+                // Culled after the upload: the ring offsets of later draws stay view-independent.
+                if (outside_pass(draw, cascade_view_proj)) {
+                    continue;
+                }
+                const rhi::PipelineHandle pso =
+                    masked ? impl_->shadow_mask_pso : impl_->shadow_pso;
+                if (!(pso == bound_pso)) {
+                    cmd_list.set_pipeline(pso);
+                    bound_pso = pso;
                 }
                 cmd_list.set_uniform_buffer(0, 0, slice_res->buffer, slice_res->offset_bytes, slice_res->size_bytes);
                 cmd_list.set_storage_buffer(0, 3, instances.slice.buffer, instances.slice.offset_bytes,
@@ -216,6 +232,7 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
     cmd_list.set_storage_buffer(0, 7, instances->slice.buffer, instances->slice.offset_bytes,
                                 instances->slice.size_bytes);
 
+    const Mat4 camera_view_proj = pbr_detail::mat4_from_array(camera.view_proj); // jittered, as rasterized
     for (usize i = 0; i < draws.size(); ++i) {
         const PbrDrawItem& draw = draws[i];
         if (instances->count[i] == 0u || draw.material.is_transparent()) {
@@ -258,6 +275,9 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
         if (!draw_slice) {
             cmd_list.end_render_pass();
             return std::unexpected(draw_slice.error());
+        }
+        if (outside_pass(draw, camera_view_proj)) {
+            continue; // after the upload, like the CSM passes
         }
 
         cmd_list.set_uniform_buffer(0, 1, draw_slice->buffer, draw_slice->offset_bytes, draw_slice->size_bytes);

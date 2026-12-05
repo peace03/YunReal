@@ -731,3 +731,51 @@ TEST_CASE("ECR-G09 streaming 17: launch pins are released by an unload mid-load 
     }
     CHECK(rt.rhi_device()->validation_error_count() == 0u);
 }
+
+TEST_CASE("ECR-G09 streaming 18: culling streamed draws per pass records fewer draws, renders byte-identically",
+          "[runtime][streaming][gpu]") {
+    // Same walk twice, culling on and off: the final image of every frame must match byte for byte
+    // (cells committing, HLOD proxies switching, shadows of off-screen cells) while the culled run
+    // records fewer draws.
+    struct Run {
+        std::vector<std::vector<yr::u8>> frames;
+        yr::u64 draw_calls = 0;
+    };
+    const auto run = [](bool cull, Run& out) {
+        TempDir tmp;
+        EngineRuntime rt;
+        auto cfg = gpu_config(true);
+        cfg.width = 160;
+        cfg.height = 90;
+        cfg.cull_streamed_draws = cull;
+        if (!rt.initialize(cfg)) return false;
+        REQUIRE(rt.load_scene_file(write_world(tmp)).has_value());
+        auto sun = rt.world().raw().entity("Sun");
+        sun.set(yr::ecs::Transform{.rotation_euler_deg = {-35.0f, 60.0f, 0.0f}});
+        sun.set(yr::ecs::DirectionalLight{});
+        auto& cam = rt.world().raw().lookup("Cam").get_mut<yr::ecs::Transform>();
+        cam.rotation_euler_deg = {-12.0f, -70.0f, 0.0f}; // looks along the grid: proxies in and out of view
+        for (float x = 20.0f; x <= 60.0f; x += 5.0f) {
+            rt.world().raw().lookup("Cam").get_mut<yr::ecs::Transform>().position = {x, 6.0f, 40.0f};
+            out.draw_calls += frame(rt).draw_calls;
+            rt.rhi_device()->wait_idle();
+            auto rb = rt.rhi_device()->readback_texture(rt.aov_texture("final_ldr"));
+            REQUIRE(rb.has_value());
+            out.frames.push_back(std::move(*rb));
+        }
+        CHECK(rt.rhi_device()->validation_error_count() == 0u);
+        return true;
+    };
+    Run culled, full;
+    if (!run(true, culled)) SKIP("Headless Vulkan runtime unavailable");
+    REQUIRE(run(false, full));
+    REQUIRE(culled.frames.size() == full.frames.size());
+    for (std::size_t i = 0; i < culled.frames.size(); ++i) {
+        INFO("frame " << i);
+        CHECK(culled.frames[i] == full.frames[i]);
+    }
+    // Not a blank image: the walk really draws cells and proxies.
+    const auto& last = full.frames.back();
+    CHECK(std::ranges::any_of(last, [&](yr::u8 v) { return v != last.front(); }));
+    CHECK(culled.draw_calls < full.draw_calls);
+}

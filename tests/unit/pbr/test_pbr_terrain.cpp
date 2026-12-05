@@ -2,6 +2,8 @@
 // under sub-cell camera motion, no popping across snap boundaries and terrain-only CSM shadows.
 #include "terrain_test_helpers.hpp"
 
+#include "yunreal/render/clip_cull.hpp"
+
 #include <catch2/catch_approx.hpp>
 
 #include <cmath>
@@ -135,6 +137,28 @@ TEST_CASE("Clipmap level seams have no T-junction cracks after geomorphing", "[p
 TEST_CASE("Clipmap level count is clamped", "[pbr][terrain][clipmap]") {
     CHECK(tc::build_clipmap_patches(Vec2(0.0f), 0.5f, 40).size() == 16u + 12u * (tc::kMaxLevels - 1u));
     CHECK(tc::build_clipmap_patches(Vec2(0.0f), 0.5f, 0).empty());
+}
+
+TEST_CASE("aabb_outside_clip rejects only boxes wholly outside one clip plane", "[pbr][terrain][clipmap]") {
+    using render::aabb_outside_clip;
+    // Eye at the origin looking down -Z, 90 deg vertical FOV, square: the side planes are |x| = -z.
+    const Mat4 persp = glm::perspectiveRH_ZO(glm::radians(90.0f), 1.0f, 0.1f, 100.0f);
+    CHECK_FALSE(aabb_outside_clip(persp, Vec3(-1, -1, -11), Vec3(1, 1, -9)));  // ahead
+    CHECK(aabb_outside_clip(persp, Vec3(11.5f, -1, -11), Vec3(13, 1, -9)));       // right of x = -z
+    CHECK(aabb_outside_clip(persp, Vec3(-13, -1, -11), Vec3(-11.5f, 1, -9)));     // left
+    CHECK(aabb_outside_clip(persp, Vec3(-1, 11.5f, -11), Vec3(1, 13, -9)));       // above
+    CHECK_FALSE(aabb_outside_clip(persp, Vec3(9, -1, -11), Vec3(13, 1, -9)));  // straddles x = -z
+    CHECK(aabb_outside_clip(persp, Vec3(-1, -1, 5), Vec3(1, 1, 9)));           // behind the eye
+    CHECK_FALSE(aabb_outside_clip(persp, Vec3(-1, -1, -1), Vec3(1, 1, 1)));    // around the eye
+    // Past the far plane is kept: depth is never tested.
+    CHECK_FALSE(aabb_outside_clip(persp, Vec3(-1, -1, -500), Vec3(1, 1, -400)));
+    // Orthographic (CSM): only X/Y reject; a box beyond the light's depth range still casts.
+    const Mat4 ortho = glm::orthoRH_ZO(-10.0f, 10.0f, -10.0f, 10.0f, 0.0f, 50.0f);
+    CHECK_FALSE(aabb_outside_clip(ortho, Vec3(-1, -1, -900), Vec3(1, 1, -800)));
+    CHECK_FALSE(aabb_outside_clip(ortho, Vec3(-1, -1, 10), Vec3(1, 1, 20)));
+    CHECK(aabb_outside_clip(ortho, Vec3(10.5f, -1, -5), Vec3(12, 1, -1)));
+    CHECK(aabb_outside_clip(ortho, Vec3(-1, -12, -5), Vec3(1, -10.5f, -1)));
+    CHECK_FALSE(aabb_outside_clip(ortho, Vec3(9.5f, -1, -5), Vec3(12, 1, -1)));
 }
 
 TEST_CASE("Clipmap patches are frustum culled and sorted front to back", "[pbr][terrain][clipmap]") {

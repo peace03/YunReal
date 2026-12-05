@@ -220,6 +220,12 @@ struct PbrDrawItem {
     u32 first_index = 0; // sub-range of a shared index buffer (one glTF primitive)
     PbrMaterialData material;
     std::vector<PbrInstanceTransform> instances;
+    /// World AABB of every instance (min xyz, max xyz); read only when `cullable`.
+    std::array<f32, 6> world_bounds{};
+    /// true: the CSM and G-Buffer passes skip this draw where world_bounds lies outside the pass's
+    /// clip volume (its per-draw constants are still uploaded, so ring offsets do not depend on the
+    /// view). The runtime sets it for World Partition streamed entities only.
+    bool cullable = false;
 };
 
 struct PbrGbufferTargets {
