@@ -78,6 +78,9 @@ struct LoadedModel {
     std::vector<asset::MaterialAsset> materials; // glTF materials referenced by mesh submeshes
     std::filesystem::path asset_dir;             // base for relative texture URIs
     std::vector<asset::EmbeddedImage> embedded_images; // GLB/data-URI images ("glb://" keys)
+    /// `<cells_dir>/hlod/hlod_*.glb` (yunreal_cli hlod bake): its own `.mips<N>.png` textures carry a
+    /// baked mip strip. Any other model's textures never do, whatever their name.
+    bool hlod_proxy = false;
 };
 
 /// CPU half of a model load (see prepare_model): parsed meshes and decoded texture mip chains.
@@ -117,7 +120,10 @@ namespace {
                            .instances = std::move(gltf->instances),
                            .materials = std::move(gltf->materials),
                            .asset_dir = mp.parent_path(),
-                           .embedded_images = std::move(gltf->embedded_images)};
+                           .embedded_images = std::move(gltf->embedded_images),
+                           .hlod_proxy = mp.parent_path().filename() == "hlod" &&
+                                         mp.extension() == ".glb" &&
+                                         detail::path_to_utf8(mp.filename()).starts_with("hlod_")};
     }
     return single_mesh_model(asset::create_procedural_uv_sphere(0.55f, 20u, 28u));
 }
@@ -139,14 +145,26 @@ namespace {
 
 /// CPU half of a texture load (decode + mip chain): independent per image, so a mesh's textures
 /// are prepared on worker threads while GPU uploads stay on the render thread.
+/// `mip_strip_levels` > 0 (HLOD proxy atlases only, see LoadedModel::hlod_proxy): the image holds
+/// its own tile-aware chain, cut where a tile is one texel (max LOD).
 [[nodiscard]] std::vector<asset::ImageRgba8> decode_texture_mips(const std::filesystem::path& path,
-                                                                 bool srgb) {
+                                                                 bool srgb, u32 mip_strip_levels = 0) {
     auto image = asset::load_image_rgba8(detail::path_to_utf8(path));
     if (!image) {
         log_warn("Material texture skipped (" + describe(image.error()) + ")");
         return {};
     }
+    if (mip_strip_levels > 0) {
+        if (auto chain = asset::unpack_mip_strip(*image, mip_strip_levels); !chain.empty()) return chain;
+        log_warn("Malformed HLOD mip strip, uploaded as a plain texture: " + detail::path_to_utf8(path));
+    }
     return asset::generate_mip_chain(*image, srgb);
+}
+
+/// Baked mip strip levels of `uri` in `model` (0 = generate mips as usual).
+[[nodiscard]] u32 baked_mip_levels(const LoadedModel& model, const std::string& uri) {
+    if (!model.hlod_proxy || uri.find_first_of("/\\") != std::string::npos) return 0;
+    return asset::mip_strip_levels(uri);
 }
 
 [[nodiscard]] std::vector<asset::ImageRgba8> decode_embedded_mips(std::span<const u8> bytes,
@@ -197,6 +215,7 @@ std::shared_ptr<PreparedModel> prepare_model(std::filesystem::path scene_dir,
             std::filesystem::path path;
             bool srgb = false;
             const asset::EmbeddedImage* embedded = nullptr;
+            u32 strip_levels = 0;
         };
         std::vector<Request> requests;
         auto want = [&](const std::string& uri, bool srgb) {
@@ -214,7 +233,7 @@ std::shared_ptr<PreparedModel> prepare_model(std::filesystem::path scene_dir,
                 if (it == loaded.embedded_images.end()) return;
                 embedded = &*it;
             }
-            requests.push_back({std::move(tex_key), path, srgb, embedded});
+            requests.push_back({std::move(tex_key), path, srgb, embedded, baked_mip_levels(loaded, uri)});
         };
         for (const auto& mesh : loaded.meshes) {
             for (const auto& sub : mesh.submeshes) {
@@ -239,7 +258,7 @@ std::shared_ptr<PreparedModel> prepare_model(std::filesystem::path scene_dir,
                 const Request& req = requests[i];
                 jobs.push_back(std::async(std::launch::async, [&req] {
                     return req.embedded != nullptr ? decode_embedded_mips(req.embedded->bytes, req.srgb)
-                                                   : decode_texture_mips(req.path, req.srgb);
+                                                   : decode_texture_mips(req.path, req.srgb, req.strip_levels);
                 }));
             }
             for (usize i = first; i < last; ++i) {
@@ -298,7 +317,7 @@ Result<CachedGpuModel*> EngineRuntime::Impl::upload_prepared_model(PreparedModel
                     const auto path = texture_path(loaded.asset_dir, uri);
                     const auto it = predecoded.find(texture_cache_key(path, srgb));
                     rhi::TextureHandle handle = get_or_upload_texture(
-                        path, srgb, it != predecoded.end() ? &it->second : nullptr);
+                        path, srgb, it != predecoded.end() ? &it->second : nullptr, baked_mip_levels(loaded, uri));
                     if (it != predecoded.end()) {
                         it->second = {}; // free the CPU copy as soon as it is on the GPU
                     }
@@ -388,14 +407,15 @@ Result<CachedGpuModel*> EngineRuntime::Impl::upload_prepared_model(PreparedModel
 rhi::TextureHandle EngineRuntime::Impl::get_or_upload_texture(
     const std::filesystem::path& path,
     bool srgb,
-    std::vector<asset::ImageRgba8>* predecoded_mips) {
+    std::vector<asset::ImageRgba8>* predecoded_mips,
+    u32 mip_strip_levels) {
     const std::string key = texture_cache_key(path, srgb);
     if (const auto it = texture_cache.find(key); it != texture_cache.end()) {
         return it->second;
     }
     std::vector<asset::ImageRgba8> decoded;
     if (predecoded_mips == nullptr) {
-        decoded = decode_texture_mips(path, srgb);
+        decoded = decode_texture_mips(path, srgb, mip_strip_levels);
         predecoded_mips = &decoded;
     }
     return upload_texture_mips(key, detail::path_to_utf8(path.filename()), srgb, *predecoded_mips);

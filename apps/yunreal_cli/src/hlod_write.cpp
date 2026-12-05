@@ -1,5 +1,5 @@
-// ECR-G09 HLOD baker output encoding (see hlod_baker.hpp): atlas tiles (prefiltered through the
-// mip chain, resampled in linear space, times the material factor, back to sRGB) and the GLB.
+// ECR-G09 HLOD baker output encoding (see hlod_baker.hpp): atlas tiles at every mip level (the
+// source's own mips times the material factor in linear space) and the GLB.
 #include "hlod_baker.hpp"
 
 #include <algorithm>
@@ -20,26 +20,6 @@ namespace {
 }
 [[nodiscard]] u8 to_u8(f32 v) {
     return static_cast<u8>(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f);
-}
-
-/// Bilinear sample of `src` (clamped) at normalized (u, v); returns linear-space rgb + alpha.
-[[nodiscard]] std::array<f32, 4> sample(const asset::ImageRgba8& src, f32 u, f32 v) {
-    const f32 x = std::clamp(u * static_cast<f32>(src.width) - 0.5f, 0.0f, static_cast<f32>(src.width - 1));
-    const f32 y = std::clamp(v * static_cast<f32>(src.height) - 0.5f, 0.0f, static_cast<f32>(src.height - 1));
-    const u32 x0 = static_cast<u32>(x), y0 = static_cast<u32>(y);
-    const u32 x1 = std::min(x0 + 1, src.width - 1), y1 = std::min(y0 + 1, src.height - 1);
-    const f32 fx = x - static_cast<f32>(x0), fy = y - static_cast<f32>(y0);
-    std::array<f32, 4> out{};
-    for (u32 c = 0; c < 4; ++c) {
-        auto at = [&](u32 px, u32 py) {
-            const f32 raw = static_cast<f32>(src.pixels[(static_cast<usize>(py) * src.width + px) * 4 + c]) / 255.0f;
-            return c < 3 ? to_linear(raw) : raw;
-        };
-        const f32 top = at(x0, y0) + (at(x1, y0) - at(x0, y0)) * fx;
-        const f32 bottom = at(x0, y1) + (at(x1, y1) - at(x0, y1)) * fx;
-        out[c] = top + (bottom - top) * fy;
-    }
-    return out;
 }
 
 /// Appends `json` and `bin` as a GLB 2.0 container.
@@ -74,35 +54,43 @@ void append(std::vector<u8>& bin, const T& value) {
 
 } // namespace
 
-/// Writes one `tile`-sized square at (ox, oy) of `atlas`: the texture (prefiltered through its mip
-/// chain) times the material factor, with a `pad`-texel clamped border against bilinear bleeding.
-// ponytail: the border only covers the first log2(pad) atlas mips; tiles bleed into each other at
-// the smallest mips (invisible at HLOD distances). Widen pad if that ever shows.
-void write_tile(asset::ImageRgba8& atlas, u32 ox, u32 oy, u32 tile, u32 pad, const asset::ImageRgba8& src,
-                std::array<f32, 4> factor, bool opaque) {
-    const u32 inner = tile - 2 * pad;
-    const auto chain = asset::generate_mip_chain(src, true);
-    usize level = 0;
-    while (level + 1 < chain.size() && chain[level + 1].width >= inner && chain[level + 1].height >= inner) ++level;
-    const asset::ImageRgba8& img = chain[level];
-    for (u32 ty = 0; ty < tile; ++ty) {
-        for (u32 tx = 0; tx < tile; ++tx) {
-            const f32 u = (static_cast<f32>(tx) - static_cast<f32>(pad) + 0.5f) / static_cast<f32>(inner);
-            const f32 v = (static_cast<f32>(ty) - static_cast<f32>(pad) + 0.5f) / static_cast<f32>(inner);
-            const auto s = sample(img, u, v);
-            u8* dst = &atlas.pixels[(static_cast<usize>(oy + ty) * atlas.width + ox + tx) * 4];
-            for (u32 c = 0; c < 3; ++c) dst[c] = to_u8(to_srgb(s[c] * factor[c]));
-            dst[3] = opaque ? u8{255} : to_u8(s[3] * factor[3]);
+void write_tile(std::span<asset::ImageRgba8> levels, u32 cx, u32 tile, const asset::ImageRgba8& src,
+                std::array<f32, 4> factor, f32 cutoff, f32 atlas_cutoff) {
+    const auto chain = asset::generate_mip_chain(src, true); // the chain the runtime builds for `src`
+    const f32 c = std::min(cutoff, 0.999f), t = std::clamp(atlas_cutoff, 0.001f, 0.999f);
+    for (usize l = 0; l < levels.size(); ++l) {
+        const u32 s = std::max(1u, tile >> l);
+        // Same screen size: the source level whose texels per tile match this level's.
+        usize j = 0;
+        while (j + 1 < chain.size() && chain[j + 1].width >= s && chain[j + 1].height >= s) ++j;
+        const asset::ImageRgba8 img = asset::resize_rgba8(chain[j], s, s);
+        asset::ImageRgba8& dst = levels[l];
+        const u32 ox = cx * kCellTiles * s;
+        for (u32 y = 0; y < s; ++y) {
+            for (u32 x = 0; x < kCellTiles * s; ++x) {
+                const u8* p = &img.pixels[(static_cast<usize>(y) * s + x % s) * 4];
+                u8* d = &dst.pixels[(static_cast<usize>(y) * dst.width + ox + x) * 4];
+                for (u32 k = 0; k < 3; ++k) {
+                    d[k] = factor[k] == 1.0f ? p[k] : to_u8(to_srgb(to_linear(p[k] / 255.0f) * factor[k]));
+                }
+                const f32 a = p[3] / 255.0f * factor[3];
+                // Unchanged when the tile's cutoff is the atlas's; else c -> t, piecewise linear.
+                d[3] = cutoff <= 0.0f   ? u8{255}
+                       : c == t         ? to_u8(a)
+                       : a < c          ? to_u8(t * a / c)
+                                        : to_u8(t + (1.0f - t) * (a - c) / (1.0f - c));
+            }
         }
     }
 }
 
-/// GLB with POSITION/NORMAL/TEXCOORD_0 + u32 indices and one material sampling `image_uri`.
+/// GLB with POSITION/NORMAL/TEXCOORD_0 + u32 indices; one primitive, material and image per `prims`.
 Result<std::vector<u8>> encode_glb(std::span<const BakeVertex> verts, std::span<const u32> indices,
-                           const std::string& image_uri, f32 metallic, f32 roughness, bool masked,
-                           bool double_sided) {
+                                   std::span<const GlbPrimitive> prims) {
     // Upper bound of the JSON (numbers are short): checked before any allocation.
-    if (!fits_glb(verts.size(), indices.size(), 4096 + image_uri.size())) {
+    u64 json_bound = 4096;
+    for (const auto& p : prims) json_bound += 768 + p.image_uri.size() + p.mr_uri.size();
+    if (!fits_glb(verts.size(), indices.size(), json_bound)) {
         return make_error(ErrorCode::InvalidArgument,
                           "merged mesh too large for GLB (" + std::to_string(verts.size()) + " vertices, " +
                               std::to_string(indices.size()) + " indices)");
@@ -122,15 +110,39 @@ Result<std::vector<u8>> encode_glb(std::span<const BakeVertex> verts, std::span<
     for (const auto& v : verts) append(bin, v.uv);
     for (const u32 i : indices) append(bin, i);
     const usize vc = verts.size();
+    std::string primitives, materials, textures, images, index_accessors;
+    usize tex_count = 0;
+    auto add_texture = [&](const std::string& uri) {
+        const std::string t = std::to_string(tex_count);
+        textures += (tex_count == 0 ? "" : ",") + std::string(R"({"source":)") + t + R"(,"sampler":0})";
+        images += (tex_count++ == 0 ? "" : ",") + std::string(R"({"uri":")") + uri + R"("})";
+        return t;
+    };
+    for (usize i = 0; i < prims.size(); ++i) {
+        const GlbPrimitive& p = prims[i];
+        const std::string k = std::to_string(i);
+        const std::string sep = i == 0 ? "" : ",";
+        primitives += sep + R"({"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2},"indices":)" +
+                      std::to_string(3 + i) + R"(,"material":)" + k + "}";
+        const auto& f = p.base_color_factor;
+        const std::string base_tex = add_texture(p.image_uri);
+        const std::string mr_tex = p.mr_uri.empty() ? std::string() : add_texture(p.mr_uri);
+        materials += sep + R"({"pbrMetallicRoughness":{"baseColorTexture":{"index":)" + base_tex +
+                     (mr_tex.empty() ? "" : R"(},"metallicRoughnessTexture":{"index":)" + mr_tex) +
+                     R"(},"baseColorFactor":[)" + num(f[0]) + "," + num(f[1]) + "," + num(f[2]) + "," + num(f[3]) +
+                     R"(],"metallicFactor":)" + num(p.metallic) + R"(,"roughnessFactor":)" + num(p.roughness) + "}" +
+                     (p.alpha_cutoff > 0.0f ? R"(,"alphaMode":"MASK","alphaCutoff":)" + num(p.alpha_cutoff) : "") +
+                     R"(,"doubleSided":)" + (p.double_sided ? "true" : "false") + "}";
+        index_accessors += R"(,{"bufferView":3,"byteOffset":)" + std::to_string(static_cast<u64>(p.first) * 4) +
+                           R"(,"componentType":5125,"count":)" + std::to_string(p.count) + R"(,"type":"SCALAR"})";
+    }
     const std::string json =
         R"({"asset":{"version":"2.0","generator":"yunreal_cli hlod bake"},"scene":0,"scenes":[{"nodes":[0]}],)"
-        R"("nodes":[{"mesh":0}],"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2},)"
-        R"("indices":3,"material":0}]}],"materials":[{"pbrMetallicRoughness":{"baseColorTexture":{"index":0},)"
-        R"("metallicFactor":)" + num(metallic) + R"(,"roughnessFactor":)" +
-        num(roughness) + "}" + (masked ? R"(,"alphaMode":"MASK","alphaCutoff":0.5)" : "") +
-        R"(,"doubleSided":)" + (double_sided ? "true" : "false") + R"(}],"textures":[{"source":0,"sampler":0}],)"
-        R"("samplers":[{"wrapS":33071,"wrapT":33071}],"images":[{"uri":")" + image_uri + R"("}],)"
-        R"("buffers":[{"byteLength":)" + std::to_string(bin.size()) + R"(}],"bufferViews":[)"
+        R"("nodes":[{"mesh":0}],"meshes":[{"primitives":[)" + primitives + R"(]}],"materials":[)" + materials +
+        R"(],"textures":[)" + textures +
+        // Repeat: the atlas row relies on V wrapping inside the tile (and the runtime samples so anyway).
+        R"(],"samplers":[{"wrapS":10497,"wrapT":10497}],"images":[)" + images +
+        R"(],"buffers":[{"byteLength":)" + std::to_string(bin.size()) + R"(}],"bufferViews":[)"
         R"({"buffer":0,"byteOffset":0,"byteLength":)" + std::to_string(vc * 12) + R"(,"target":34962},)"
         R"({"buffer":0,"byteOffset":)" + std::to_string(vc * 12) + R"(,"byteLength":)" + std::to_string(vc * 12) +
         R"(,"target":34962},{"buffer":0,"byteOffset":)" + std::to_string(vc * 24) + R"(,"byteLength":)" +
@@ -140,8 +152,7 @@ Result<std::vector<u8>> encode_glb(std::span<const BakeVertex> verts, std::span<
         num(lo[0]) + "," + num(lo[1]) + "," + num(lo[2]) + "],\"max\":[" + num(hi[0]) + "," + num(hi[1]) + "," +
         num(hi[2]) + R"(]},{"bufferView":1,"componentType":5126,"count":)" + std::to_string(vc) +
         R"(,"type":"VEC3"},{"bufferView":2,"componentType":5126,"count":)" + std::to_string(vc) +
-        R"(,"type":"VEC2"},{"bufferView":3,"componentType":5125,"count":)" + std::to_string(indices.size()) +
-        R"(,"type":"SCALAR"}]})";
+        R"(,"type":"VEC2"})" + index_accessors + "]}";
     return make_glb(json, std::move(bin));
 }
 

@@ -832,3 +832,35 @@ TEST_CASE("Images resample bilinearly and block-compress to BC1 / BC3", "[asset]
     CHECK(bc1[1] == 0xF8);
     CHECK(bc3[0] == 77);   // BC3 alpha endpoint 0
 }
+
+TEST_CASE("Mip strips round-trip a precomputed chain and name their level count", "[asset][image][mips]") {
+    std::vector<yr::asset::ImageRgba8> chain;
+    for (u32 l = 0; l < 3; ++l) {
+        yr::asset::ImageRgba8 img{.width = 12u >> l, .height = 8u >> l};
+        for (u32 i = 0; i < img.width * img.height; ++i) {
+            img.pixels.insert(img.pixels.end(), {static_cast<u8>(l), static_cast<u8>(i), 7, 255});
+        }
+        chain.push_back(std::move(img));
+    }
+    const auto packed = yr::asset::pack_mip_strip(chain);
+    CHECK(packed.width == 12u);
+    CHECK(packed.height == 12u);
+    const auto back = yr::asset::unpack_mip_strip(packed, 3);
+    REQUIRE(back.size() == 3u);
+    for (u32 l = 0; l < 3; ++l) {
+        CHECK(back[l].width == chain[l].width);
+        CHECK(back[l].height == chain[l].height);
+        CHECK(back[l].pixels == chain[l].pixels);
+    }
+    CHECK(yr::asset::unpack_mip_strip(packed, 4).empty()); // 12 x 8 does not halve 3 times
+    CHECK(yr::asset::unpack_mip_strip(chain[0], 2).empty()); // no strip below level 0
+    auto truncated = packed;
+    truncated.pixels.resize(truncated.pixels.size() - 4);
+    CHECK(yr::asset::unpack_mip_strip(truncated, 3).empty()); // pixel buffer shorter than the size
+    CHECK(yr::asset::mip_strip_levels("hlod_0_0.mips7.png") == 7u);
+    CHECK(yr::asset::mip_strip_levels("hlod_-3_2.mips12.png") == 12u);
+    CHECK(yr::asset::mip_strip_levels("leaf.png") == 0u);
+    CHECK(yr::asset::mip_strip_levels("a.mips.png") == 0u);
+    CHECK(yr::asset::mip_strip_levels("a.mips3x.png") == 0u);
+    CHECK(yr::asset::mip_strip_levels("a.mips3.jpg") == 0u);
+}

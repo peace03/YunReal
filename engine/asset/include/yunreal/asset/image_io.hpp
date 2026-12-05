@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace yr::asset {
@@ -31,6 +32,13 @@ struct HdrImage {
 /// Full mip chain (level 0 = `base`) down to 1x1 with a 2x2 box filter. `srgb` averages in
 /// linear space so colour textures do not darken toward the smaller levels.
 [[nodiscard]] std::vector<ImageRgba8> generate_mip_chain(const ImageRgba8& base, bool srgb);
+/// Precomputed mip chain in one image (the HLOD baker's atlases): level 0 on top, levels 1.. left
+/// to right in a strip below it, so the image is W x (H + H/2). Every level halves exactly.
+[[nodiscard]] ImageRgba8 pack_mip_strip(std::span<const ImageRgba8> chain);
+/// Inverse of pack_mip_strip for `levels` levels; empty when the image does not hold them.
+[[nodiscard]] std::vector<ImageRgba8> unpack_mip_strip(const ImageRgba8& packed, u32 levels);
+/// Level count of a mip strip file named `<stem>.mips<N>.png`; 0 for any other name.
+[[nodiscard]] u32 mip_strip_levels(std::string_view filename) noexcept;
 /// Bilinear resample to `width` x `height` (texel centers aligned, edges clamped), channels
 /// interpolated as stored. Meant for upscaling / mild size changes: no prefilter when shrinking.
 [[nodiscard]] ImageRgba8 resize_rgba8(const ImageRgba8& src, u32 width, u32 height);

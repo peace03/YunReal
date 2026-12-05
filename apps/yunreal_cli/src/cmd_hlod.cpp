@@ -10,7 +10,7 @@ namespace yr::cli {
 namespace {
 
 constexpr const char* kUsage = "Error: usage: yunreal_cli hlod bake --scene <scene.yun.scene.json> "
-                               "[--tile-size 256] [--max-atlas 4096] [--ratio 0.25]\n";
+                               "[--tile-size 64] [--max-atlas 4096] [--ratio 0.25] [--masked-ratio 1.0]\n";
 
 template <typename T>
 [[nodiscard]] bool parse_number(std::string_view s, T& out) {
@@ -43,6 +43,8 @@ int handle_hlod(std::span<std::string_view> args) {
             ok = parse_number(v, opts.max_atlas_size);
         } else if (a == "--ratio") {
             ok = parse_number(v, opts.ratio);
+        } else if (a == "--masked-ratio") {
+            ok = parse_number(v, opts.masked_ratio);
         } else {
             std::cerr << "Error: unknown argument for hlod bake: " << a << '\n' << kUsage;
             return 1;
@@ -65,6 +67,7 @@ int handle_hlod(std::span<std::string_view> args) {
         std::cout << "{\"ok\":false,\"error\":" << msg << "}\n";
         return 1;
     }
+    for (const std::string& w : res->warnings) std::cerr << "Warning: hlod bake: " << w << '\n';
     std::string report;
     (void)glz::write_json(*res, report);
     std::cout << "{\"ok\":true,\"report\":" << report << "}\n";
