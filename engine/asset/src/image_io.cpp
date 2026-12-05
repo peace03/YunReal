@@ -399,7 +399,10 @@ ImageRgba8 pack_mip_strip(std::span<const ImageRgba8> chain) {
 
 std::vector<ImageRgba8> unpack_mip_strip(const ImageRgba8& packed, u32 levels) {
     std::vector<ImageRgba8> chain;
-    if (levels == 0 || levels > 16 || packed.width == 0) return chain;
+    if (levels == 0 || levels > 16 || packed.width == 0 ||
+        packed.pixels.size() < static_cast<std::size_t>(packed.width) * packed.height * 4u) {
+        return chain;
+    }
     const u32 w0 = packed.width;
     const u32 h0 = levels > 1 ? packed.height * 2u / 3u : packed.height;
     if ((w0 % (1u << (levels - 1))) != 0 || (h0 % (1u << (levels - 1))) != 0 ||

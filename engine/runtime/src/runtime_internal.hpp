@@ -313,7 +313,8 @@ struct EngineRuntime::Impl {
     [[nodiscard]] rhi::TextureHandle get_or_upload_texture(
         const std::filesystem::path& path,
         bool srgb,
-        std::vector<asset::ImageRgba8>* predecoded_mips = nullptr);
+        std::vector<asset::ImageRgba8>* predecoded_mips = nullptr,
+        u32 mip_strip_levels = 0); ///< > 0: HLOD atlas with a baked mip strip (runtime_renderer.cpp)
     /// Creates and uploads one texture from its decoded mips and caches it under `key` (an
     /// invalid handle is cached too when creation or upload fails).
     rhi::TextureHandle upload_texture_mips(const std::string& key,
