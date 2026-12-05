@@ -630,3 +630,44 @@ TEST_CASE("ECR-G09 streaming 15: a host that only steps after rendering commits 
     }
     CHECK(active);
 }
+
+TEST_CASE("ECR-G09 streaming 16: a model a loading cell relies on is not evicted before that cell commits",
+          "[runtime][streaming][gpu]") {
+    TempDir tmp;
+    // Y (cell 3) and X (cell 5) share m.gltf. X starts loading while Y keeps m resident, so X's worker
+    // skips m; Y unloads before X commits. Evicting m then forced X's commit to reload it on the main
+    // thread (glTF read + texture decode inside the frame).
+    write_textured_model(tmp.dir, "m");
+    write(tmp.dir / "cells" / "hlod.manifest.json",
+          R"({ "cells": [{ "cell": [3, 0], "hlod_mesh": "" }, { "cell": [5, 0], "hlod_mesh": "" }] })");
+    for (const int x : {3, 5}) {
+        write(tmp.dir / "cells" / ("cell_" + std::to_string(x) + "_0.yun.cell.json"),
+              R"({ "version": "1.0", "entities": [{ "id": "M", "components": { "Transform": { "position": [)" +
+                  std::to_string(x * 10 + 5) + R"(, 0, 5] }, "MeshRenderer": { "mesh": "m.gltf" } } }] })");
+    }
+    const auto scene = tmp.dir / "world.yun.scene.json";
+    write(scene, R"({ "version": "1.0", "entities": [
+        { "id": "Cam", "components": { "Transform": { "position": [35, 2, 5] }, "Camera": { "primary": true } } },
+        { "id": "World", "components": { "Transform": {}, "WorldPartition": { "cells_dir": "cells", "cell_size_m": 10,
+          "load_radius_m": 12, "unload_radius_m": 18, "hlod_radius_m": 0, "destroy_delay_frames": 4 } } }] })");
+    EngineRuntime rt;
+    if (!rt.initialize(gpu_config(false))) SKIP("Headless Vulkan runtime unavailable");
+    REQUIRE(rt.load_scene_file(scene).has_value());
+    settle(rt);
+    const auto base = rt.streaming_stats();
+    REQUIRE(base.cells_active == 1u);
+    move_camera(rt, 44.0f, 5.0f); // X in range (6 m), Y kept (4 m): X launches with m resident
+    (void)frame(rt);
+    std::this_thread::sleep_for(std::chrono::milliseconds(300)); // X's worker finishes
+    move_camera(rt, 60.0f, 5.0f); // Y leaves (20 m > 18 m) in the update that accepts X
+    (void)frame(rt);
+    auto s = rt.streaming_stats();
+    CHECK(s.pending_destroys == 0u); // m (buffers + textures) was not evicted
+    settle(rt);
+    s = rt.streaming_stats();
+    CHECK(s.cells_active == 1u);
+    CHECK(s.resident_models == base.resident_models);
+    CHECK(s.resident_textures == base.resident_textures);
+    CHECK(s.pending_destroys == 0u);
+    CHECK(rt.rhi_device()->validation_error_count() == 0u);
+}
