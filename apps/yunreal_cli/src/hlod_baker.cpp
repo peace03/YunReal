@@ -1,8 +1,8 @@
 // ECR-G09 offline HLOD baker (see hlod_baker.hpp). Per cell: every visible MeshRenderer's glTF
 // instances are flattened into world space (minus the partition origin, where the runtime places
-// the proxy), each distinct (base color texture, factor) becomes one atlas tile, the triangle soup
-// is welded and simplified with meshoptimizer, and the result is written as a GLB whose single
-// material samples the atlas PNG.
+// the proxy), each distinct (base color texture, factor, cutoff) becomes one atlas tile, the triangle
+// soup is welded and simplified with meshoptimizer, and the result is written as a GLB with one
+// primitive for the opaque atlas and one per alpha-tested texture.
 #include "hlod_baker.hpp"
 
 #include "yunreal/asset/image_io.hpp"
@@ -45,22 +45,29 @@ using hlod_detail::BakeVertex;
 struct TileKey {
     std::string texture; ///< resolved file path or `glb://` embedded key
     std::array<f32, 4> factor{};
-    bool opaque = true;
+    f32 cutoff = 0.0f; ///< alpha test threshold baked into the tile; 0 = opaque
     bool operator==(const TileKey&) const = default;
 };
 
 struct Bake {
     fs::path scene_dir;
+    fs::path hlod_dir; ///< canonical `<cells_dir>/hlod`: GLB image URIs are relative to it
     const HlodBakeOptions* opt = nullptr;
     std::array<f32, 3> origin{};
     std::map<std::string, asset::SceneAsset> models;   // resolved path -> parsed glTF
     std::map<std::string, asset::ImageRgba8> images;   // texture key -> decoded image
 };
 
+/// Per-tile material totals, weighted by triangle count.
+struct TileMat {
+    f64 tris = 0.0, metallic = 0.0, roughness = 0.0;
+    bool double_sided = false;
+};
+
 struct CellOut {
     HlodCellReport report;
     std::vector<u8> glb;
-    asset::ImageRgba8 atlas;
+    std::vector<std::pair<std::string, asset::ImageRgba8>> images; ///< file name -> page image
 };
 
 [[nodiscard]] std::string to_utf8(const fs::path& p) {
@@ -115,6 +122,21 @@ struct CellOut {
            std::ranges::all_of(v.uv, [](f32 f) { return std::isfinite(f); });
 }
 
+/// Mean (metallic, roughness) of a glTF metallic-roughness texture (B, G), 1 when there is none.
+[[nodiscard]] Result<std::array<f64, 2>> mr_mean(Bake& b, const asset::SceneAsset& model, const asset::MaterialAsset& mat) {
+    if (mat.metallic_roughness_texture.empty()) return std::array<f64, 2>{1.0, 1.0};
+    std::string key;
+    auto img = load_texture(b, model, mat.metallic_roughness_texture, key);
+    if (!img) return std::unexpected(img.error());
+    std::array<f64, 2> sum{};
+    for (usize i = 0; i < (*img)->pixels.size(); i += 4) {
+        sum[0] += (*img)->pixels[i + 2];
+        sum[1] += (*img)->pixels[i + 1];
+    }
+    const f64 n = 255.0 * static_cast<f64>((*img)->pixels.size() / 4);
+    return std::array<f64, 2>{sum[0] / n, sum[1] / n};
+}
+
 [[nodiscard]] Result<CellOut> bake_cell(Bake& b, std::array<i32, 2> coord, const fs::path& file) {
     const std::string where = "cell (" + std::to_string(coord[0]) + ", " + std::to_string(coord[1]) + ")";
     auto doc = ecs::parse_scene_document(read_text(file));
@@ -126,8 +148,7 @@ struct CellOut {
     std::vector<BakeVertex> soup;
     std::vector<u32> tri_tile;
     std::vector<TileKey> tiles;
-    f64 metallic = 0.0, roughness = 0.0;
-    bool masked = false, double_sided = false;
+    std::vector<TileMat> tile_mats;
     for (const flecs::entity e : *entities) {
         if (!e.has<ecs::MeshRenderer>() || e.has(flecs::Prefab)) continue;
         const auto& mr = e.get<ecs::MeshRenderer>();
@@ -169,19 +190,26 @@ struct CellOut {
                 std::string tex_key;
                 auto img = load_texture(b, model, mat.base_color_texture, tex_key);
                 if (!img) return make_error(img.error().code, what + ": " + describe(img.error()));
-                const bool opaque = mat.alpha_cutoff <= 0.0f && !mat.transparent;
-                const TileKey key{.texture = tex_key, .factor = mat.base_color_factor, .opaque = opaque};
+                auto mr_tex = mr_mean(b, model, mat);
+                if (!mr_tex) return make_error(mr_tex.error().code, what + ": " + describe(mr_tex.error()));
+                // BLEND has no cutoff: the proxy is alpha-tested at the glTF default 0.5.
+                const f32 cutoff = mat.alpha_cutoff > 0.0f ? mat.alpha_cutoff : mat.transparent ? 0.5f : 0.0f;
+                const TileKey key{.texture = tex_key, .factor = mat.base_color_factor, .cutoff = cutoff};
                 auto tit = std::ranges::find(tiles, key);
-                if (tit == tiles.end()) tit = tiles.insert(tiles.end(), key);
+                if (tit == tiles.end()) {
+                    tit = tiles.insert(tiles.end(), key);
+                    tile_mats.emplace_back();
+                }
                 const auto tile = static_cast<u32>(tit - tiles.begin());
-                masked |= !opaque;
-                double_sided |= mat.double_sided;
                 const u32 tris = sub.index_count / 3;
                 if (soup.size() + static_cast<u64>(tris) * 3 >= 0xFFFFFFFFull) { // welded with u32 indices
                     return make_error(ErrorCode::InvalidArgument, where + ": too many triangles for one HLOD mesh");
                 }
-                metallic += static_cast<f64>(mat.metallic_factor) * tris;
-                roughness += static_cast<f64>(mat.roughness_factor) * tris;
+                TileMat& tm = tile_mats[tile];
+                tm.tris += tris;
+                tm.metallic += static_cast<f64>(mat.metallic_factor) * (*mr_tex)[0] * tris;
+                tm.roughness += static_cast<f64>(mat.roughness_factor) * (*mr_tex)[1] * tris;
+                tm.double_sided |= mat.double_sided;
                 for (u32 t = 0; t < tris; ++t) {
                     std::array<BakeVertex, 3> tri{};
                     for (u32 k = 0; k < 3; ++k) {
@@ -193,11 +221,11 @@ struct CellOut {
                             return make_error(ErrorCode::InvalidArgument, what + ": non-finite vertex data");
                         }
                     }
-                    // Atlas tiles do not repeat: shift each triangle to its own UV repetition and clamp.
-                    // ponytail: triangles spanning more than one repetition get clamped (stretched).
+                    // Shift each triangle to its own UV repetition (no-op for a repeating texture); atlas
+                    // tiles, which do not repeat, also clamp it below.
                     for (u32 axis = 0; axis < 2; ++axis) {
                         const f32 lo = std::floor(std::min({tri[0].uv[axis], tri[1].uv[axis], tri[2].uv[axis]}));
-                        for (auto& v : tri) v.uv[axis] = std::clamp(v.uv[axis] - lo, 0.0f, 1.0f);
+                        for (auto& v : tri) v.uv[axis] -= lo;
                     }
                     soup.insert(soup.end(), tri.begin(), tri.end());
                     tri_tile.push_back(tile);
@@ -207,58 +235,126 @@ struct CellOut {
     }
     if (soup.empty()) return make_error(ErrorCode::InvalidArgument, where + ": no visible mesh to bake");
 
-    // Atlas layout: row-major square-ish grid of equal tiles.
+    // Pages: page 0 packs every opaque tile into one atlas. Each alpha-tested material gets a page
+    // (primitive + material) that samples its source texture file directly, with the source UVs,
+    // factor and cutoff: the runtime then builds the very mip chain the original prop uses (and
+    // shares the resident texture). A shared atlas averaged leaves with bark and empty slots in the
+    // coarse mips that sub-pixel cards sample at HLOD distance, and a resampled tile loses the alpha
+    // coverage of those mips (grey, sparse foliage). Embedded (glb://) alpha textures, which another
+    // file cannot reference, get a single-tile page with binary alpha instead.
+    struct Page {
+        std::vector<u32> tiles;
+        std::string source_uri; ///< empty: an atlas image written next to the GLB
+    };
     const u32 ts = b.opt->tile_size;
     const u32 pad = std::max(1u, ts / 32);
     const auto n = static_cast<u32>(tiles.size());
-    const auto cols = static_cast<u32>(std::ceil(std::sqrt(static_cast<f64>(n))));
-    const u32 rows = (n + cols - 1) / cols;
-    if (static_cast<u64>(cols) * ts > b.opt->max_atlas_size || static_cast<u64>(rows) * ts > b.opt->max_atlas_size) {
-        return make_error(ErrorCode::InvalidArgument,
-                          where + ": atlas " + std::to_string(cols * ts) + "x" + std::to_string(rows * ts) +
-                              " exceeds --max-atlas " + std::to_string(b.opt->max_atlas_size) + " (" +
-                              std::to_string(n) + " textures)");
+    std::vector<Page> pages;
+    std::vector<u32> tile_page(n), tile_slot(n);
+    for (u32 i = 0; i < n; ++i) {
+        if (tiles[i].cutoff > 0.0f) continue;
+        if (pages.empty()) pages.emplace_back();
+        tile_page[i] = 0;
+        tile_slot[i] = static_cast<u32>(pages[0].tiles.size());
+        pages[0].tiles.push_back(i);
+    }
+    for (u32 i = 0; i < n; ++i) {
+        if (tiles[i].cutoff <= 0.0f) continue;
+        tile_page[i] = static_cast<u32>(pages.size());
+        tile_slot[i] = 0;
+        std::string uri;
+        if (!tiles[i].texture.starts_with("glb://")) {
+            std::error_code ec;
+            const fs::path rel = fs::weakly_canonical(from_utf8(tiles[i].texture), ec).lexically_relative(b.hlod_dir);
+            if (!ec && !rel.empty()) uri = to_utf8(rel);
+        }
+        pages.push_back({.tiles = {i}, .source_uri = std::move(uri)});
     }
     CellOut out;
-    out.atlas = {.width = cols * ts, .height = rows * ts};
-    out.atlas.pixels.assign(static_cast<usize>(out.atlas.width) * out.atlas.height * 4, 0);
-    for (u32 i = 0; i < n; ++i) {
-        hlod_detail::write_tile(out.atlas, (i % cols) * ts, (i / cols) * ts, ts, pad, b.images.at(tiles[i].texture),
-                                tiles[i].factor, tiles[i].opaque);
+    std::vector<u32> page_cols(pages.size()), page_image(pages.size());
+    const std::string stem = "hlod_" + std::to_string(coord[0]) + "_" + std::to_string(coord[1]);
+    for (usize p = 0; p < pages.size(); ++p) {
+        if (!pages[p].source_uri.empty()) continue;
+        const auto count = static_cast<u32>(pages[p].tiles.size());
+        const auto cols = static_cast<u32>(std::ceil(std::sqrt(static_cast<f64>(count))));
+        const u32 rows = (count + cols - 1) / cols;
+        if (static_cast<u64>(cols) * ts > b.opt->max_atlas_size || static_cast<u64>(rows) * ts > b.opt->max_atlas_size) {
+            return make_error(ErrorCode::InvalidArgument,
+                              where + ": atlas " + std::to_string(cols * ts) + "x" + std::to_string(rows * ts) +
+                                  " exceeds --max-atlas " + std::to_string(b.opt->max_atlas_size) + " (" +
+                                  std::to_string(count) + " textures)");
+        }
+        asset::ImageRgba8 atlas{.width = cols * ts, .height = rows * ts};
+        atlas.pixels.assign(static_cast<usize>(atlas.width) * atlas.height * 4, 0);
+        for (u32 s = 0; s < count; ++s) {
+            const TileKey& t = tiles[pages[p].tiles[s]];
+            hlod_detail::write_tile(atlas, (s % cols) * ts, (s / cols) * ts, ts, pad, b.images.at(t.texture), t.factor,
+                                    t.cutoff);
+        }
+        page_cols[p] = cols;
+        page_image[p] = static_cast<u32>(out.images.size());
+        const usize k = out.images.size();
+        out.images.emplace_back(stem + (k == 0 ? "" : "_" + std::to_string(k)) + ".png", std::move(atlas));
     }
     const f32 inner = static_cast<f32>(ts - 2 * pad);
     for (usize v = 0; v < soup.size(); ++v) {
         const u32 t = tri_tile[v / 3];
+        const u32 p = tile_page[t];
+        if (!pages[p].source_uri.empty()) continue;
+        const asset::ImageRgba8& atlas = out.images[page_image[p]].second;
         for (u32 axis = 0; axis < 2; ++axis) {
-            const u32 cell = axis == 0 ? t % cols : t / cols;
-            const f32 extent = static_cast<f32>(axis == 0 ? out.atlas.width : out.atlas.height);
-            soup[v].uv[axis] = (static_cast<f32>(cell * ts + pad) + soup[v].uv[axis] * inner) / extent;
+            // ponytail: triangles spanning more than one repetition get clamped (stretched).
+            const f32 uv = std::clamp(soup[v].uv[axis], 0.0f, 1.0f);
+            const u32 cell = axis == 0 ? tile_slot[t] % page_cols[p] : tile_slot[t] / page_cols[p];
+            const f32 extent = static_cast<f32>(axis == 0 ? atlas.width : atlas.height);
+            soup[v].uv[axis] = (static_cast<f32>(cell * ts + pad) + uv * inner) / extent;
         }
     }
 
-    // Weld, simplify, compact.
+    // Weld, then simplify each page on its own: leaf cards and grass blades are small disjoint quads
+    // that a collapse budget shared with opaque geometry erases first (thin forests, faded grass).
     std::vector<u32> remap(soup.size());
     const usize unique = meshopt_generateVertexRemap(remap.data(), nullptr, soup.size(), soup.data(), soup.size(),
                                                      sizeof(BakeVertex));
     std::vector<BakeVertex> verts(unique);
     meshopt_remapVertexBuffer(verts.data(), soup.data(), soup.size(), sizeof(BakeVertex), remap.data());
-    // Opaque and alpha-tested triangles simplify separately: leaf cards and grass blades are small
-    // disjoint quads that a shared collapse budget erases first (thin forests, faded grass fields).
-    std::vector<u32> indices, masked_indices;
-    for (usize i = 0; i < remap.size(); ++i) {
-        (tiles[tri_tile[i / 3]].opaque ? indices : masked_indices).push_back(remap[i]);
+    std::vector<std::vector<u32>> page_indices(pages.size());
+    for (usize i = 0; i < remap.size(); ++i) page_indices[tile_page[tri_tile[i / 3]]].push_back(remap[i]);
+    std::vector<u32> indices;
+    std::vector<hlod_detail::GlbPrimitive> prims;
+    for (usize p = 0; p < pages.size(); ++p) {
+        std::vector<u32>& idx = page_indices[p];
+        const TileKey& first = tiles[pages[p].tiles[0]];
+        const bool masked = first.cutoff > 0.0f;
+        const bool source = !pages[p].source_uri.empty();
+        const f32 ratio = masked ? b.opt->masked_ratio : b.opt->ratio;
+        if (ratio < 1.0f) {
+            const usize target = std::max<usize>(3, static_cast<usize>(static_cast<f64>(idx.size() / 3) * ratio) * 3);
+            std::vector<u32> simplified(idx.size());
+            simplified.resize(meshopt_simplify(simplified.data(), idx.data(), idx.size(), &verts[0].p[0], verts.size(),
+                                               sizeof(BakeVertex), target, 0.02f, 0, nullptr));
+            idx = std::move(simplified);
+        }
+        if (idx.empty()) continue; // its image is still written; nothing samples it
+        TileMat m;
+        for (const u32 t : pages[p].tiles) {
+            m.tris += tile_mats[t].tris;
+            m.metallic += tile_mats[t].metallic;
+            m.roughness += tile_mats[t].roughness;
+            m.double_sided |= tile_mats[t].double_sided;
+        }
+        prims.push_back({.first = static_cast<u32>(indices.size()),
+                         .count = static_cast<u32>(idx.size()),
+                         .image_uri = source ? pages[p].source_uri : out.images[page_image[p]].first,
+                         .base_color_factor = source ? first.factor : std::array<f32, 4>{1.0f, 1.0f, 1.0f, 1.0f},
+                         .metallic = static_cast<f32>(m.metallic / m.tris),
+                         .roughness = static_cast<f32>(m.roughness / m.tris),
+                         // A baked tile already has binary alpha: any cutoff in (0, 1) keeps it.
+                         .alpha_cutoff = masked ? (source ? first.cutoff : 0.5f) : 0.0f,
+                         .repeat = source,
+                         .double_sided = m.double_sided});
+        indices.insert(indices.end(), idx.begin(), idx.end());
     }
-    auto simplify = [&](std::vector<u32>& idx, f32 ratio) {
-        if (idx.empty() || ratio >= 1.0f) return;
-        const usize target = std::max<usize>(3, static_cast<usize>(static_cast<f64>(idx.size() / 3) * ratio) * 3);
-        std::vector<u32> simplified(idx.size());
-        simplified.resize(meshopt_simplify(simplified.data(), idx.data(), idx.size(), &verts[0].p[0], verts.size(),
-                                           sizeof(BakeVertex), target, 0.02f, 0, nullptr));
-        idx = std::move(simplified);
-    };
-    simplify(indices, b.opt->ratio);
-    simplify(masked_indices, b.opt->masked_ratio);
-    indices.insert(indices.end(), masked_indices.begin(), masked_indices.end());
     if (indices.empty()) return make_error(ErrorCode::InvalidArgument, where + ": simplified to nothing");
     std::vector<u32> compact(verts.size());
     const usize used = meshopt_generateVertexRemap(compact.data(), indices.data(), indices.size(), verts.data(),
@@ -267,17 +363,16 @@ struct CellOut {
     meshopt_remapVertexBuffer(final_verts.data(), verts.data(), verts.size(), sizeof(BakeVertex), compact.data());
     meshopt_remapIndexBuffer(indices.data(), indices.data(), indices.size(), compact.data());
 
-    const auto tris = static_cast<f64>(soup.size() / 3);
-    const std::string image = "hlod_" + std::to_string(coord[0]) + "_" + std::to_string(coord[1]) + ".png";
-    auto glb = hlod_detail::encode_glb(final_verts, indices, image, static_cast<f32>(metallic / tris),
-                                       static_cast<f32>(roughness / tris), masked, double_sided);
+    auto glb = hlod_detail::encode_glb(final_verts, indices, prims);
     if (!glb) return make_error(glb.error().code, where + ": " + glb.error().message);
     out.glb = std::move(*glb);
     out.report = {.cell = coord,
                   .source_triangles = static_cast<u32>(soup.size() / 3),
                   .triangles = static_cast<u32>(indices.size() / 3),
                   .textures = n,
-                  .atlas = {out.atlas.width, out.atlas.height}};
+                  .atlas = out.images.empty() ? std::array<u32, 2>{0, 0}
+                                              : std::array<u32, 2>{out.images[0].second.width, out.images[0].second.height},
+                  .primitives = static_cast<u32>(prims.size())};
     return out;
 }
 
@@ -341,6 +436,7 @@ Result<HlodBakeReport> bake_hlod(const HlodBakeOptions& options) {
         return make_error(ErrorCode::InvalidArgument,
                           "cells_dir '" + cells_dir_key + "' is outside the scene directory " + to_utf8(scene_root));
     }
+    b.hlod_dir = cells_dir / "hlod";
     std::map<std::array<i32, 2>, fs::path> files;
     for (const auto& entry : fs::directory_iterator(cells_dir, ec)) {
         std::array<i32, 2> c{};
@@ -381,8 +477,10 @@ Result<HlodBakeReport> bake_hlod(const HlodBakeOptions& options) {
         glb.write(reinterpret_cast<const char*>(o.glb.data()), static_cast<std::streamsize>(o.glb.size()));
         glb.close();
         if (!glb) return fail("cannot write " + stem + ".glb");
-        if (auto w = asset::write_png_rgba8(to_utf8(tmp / (stem + ".png")), o.atlas); !w) {
-            return fail(w.error().message, w.error().detail);
+        for (const auto& [name, image] : o.images) {
+            if (auto w = asset::write_png_rgba8(to_utf8(tmp / name), image); !w) {
+                return fail(w.error().message, w.error().detail);
+            }
         }
         report.cells.push_back(std::move(o.report));
     }

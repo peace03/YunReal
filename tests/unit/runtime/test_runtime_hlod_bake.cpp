@@ -222,7 +222,7 @@ TEST_CASE("ECR-G09 HLOD bake: invalid inputs fail and write nothing", "[runtime]
     }
 }
 
-TEST_CASE("ECR-G09 HLOD bake: alpha-tested triangles keep their own simplification ratio", "[runtime][hlod]") {
+TEST_CASE("ECR-G09 HLOD bake: alpha-tested materials get their own primitive, source texture and simplification ratio", "[runtime][hlod]") {
     TempDir tmp;
     write_model(tmp.dir, "red", "red.png", {255, 0, 0});
     write_model(tmp.dir, "leaf", "leaf.png", {0, 255, 0}, R"(,"alphaMode":"MASK","alphaCutoff":0.5)");
@@ -247,6 +247,26 @@ TEST_CASE("ECR-G09 HLOD bake: alpha-tested triangles keep their own simplificati
     CHECK(r->cells[0].source_triangles == 256u);
     CHECK(count_leaf() == 128u);
     CHECK(r->cells[0].triangles - 128u < 128u / 2);
+    // The masked material is its own primitive sampling its source texture (repeat, source cutoff):
+    // the runtime builds the same mips as for the original prop, not an atlas's averaged ones.
+    CHECK(r->cells[0].primitives == 2u);
+    {
+        auto glb = yr::asset::load_gltf_scene((tmp.dir / "cells" / "hlod" / "hlod_0_0.glb").string());
+        REQUIRE(glb.has_value());
+        REQUIRE(glb->materials.size() == 2u);
+        CHECK(glb->materials[0].base_color_texture == "hlod_0_0.png");
+        CHECK(glb->materials[0].alpha_cutoff == 0.0f);
+        CHECK(glb->materials[1].base_color_texture == "../../leaf.png");
+        CHECK(glb->materials[1].alpha_cutoff == Catch::Approx(0.5f));
+        CHECK_FALSE(fs::exists(tmp.dir / "cells" / "hlod" / "hlod_0_0_1.png"));
+        // Leaf UVs keep the source tiling (0..2), not a clamped atlas tile.
+        float uv_max = 0.0f;
+        const auto& m = glb->meshes[0];
+        for (const auto& v : m.vertices) {
+            if (v.position[1] > 0.5f) uv_max = std::max(uv_max, v.uv0[0]);
+        }
+        CHECK(uv_max > 0.99f);
+    }
     // --masked-ratio simplifies the alpha triangles too.
     r = yr::cli::bake_hlod({.scene = scene, .masked_ratio = 0.25f});
     REQUIRE(r.has_value());

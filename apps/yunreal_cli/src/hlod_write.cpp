@@ -77,9 +77,10 @@ void append(std::vector<u8>& bin, const T& value) {
 /// Writes one `tile`-sized square at (ox, oy) of `atlas`: the texture (prefiltered through its mip
 /// chain) times the material factor, with a `pad`-texel clamped border against bilinear bleeding.
 // ponytail: the border only covers the first log2(pad) atlas mips; tiles bleed into each other at
-// the smallest mips (invisible at HLOD distances). Widen pad if that ever shows.
+// the smallest mips. Sub-pixel foliage cards showed it (grey grass), so alpha-tested textures get
+// their own image (hlod_baker.cpp pages); opaque tiles still share one atlas.
 void write_tile(asset::ImageRgba8& atlas, u32 ox, u32 oy, u32 tile, u32 pad, const asset::ImageRgba8& src,
-                std::array<f32, 4> factor, bool opaque) {
+                std::array<f32, 4> factor, f32 cutoff) {
     const u32 inner = tile - 2 * pad;
     const auto chain = asset::generate_mip_chain(src, true);
     usize level = 0;
@@ -92,17 +93,18 @@ void write_tile(asset::ImageRgba8& atlas, u32 ox, u32 oy, u32 tile, u32 pad, con
             const auto s = sample(img, u, v);
             u8* dst = &atlas.pixels[(static_cast<usize>(oy + ty) * atlas.width + ox + tx) * 4];
             for (u32 c = 0; c < 3; ++c) dst[c] = to_u8(to_srgb(s[c] * factor[c]));
-            dst[3] = opaque ? u8{255} : to_u8(s[3] * factor[3]);
+            dst[3] = cutoff <= 0.0f || s[3] * factor[3] >= cutoff ? u8{255} : u8{0};
         }
     }
 }
 
-/// GLB with POSITION/NORMAL/TEXCOORD_0 + u32 indices and one material sampling `image_uri`.
+/// GLB with POSITION/NORMAL/TEXCOORD_0 + u32 indices; one primitive, material and image per `prims`.
 Result<std::vector<u8>> encode_glb(std::span<const BakeVertex> verts, std::span<const u32> indices,
-                           const std::string& image_uri, f32 metallic, f32 roughness, bool masked,
-                           bool double_sided) {
+                                   std::span<const GlbPrimitive> prims) {
     // Upper bound of the JSON (numbers are short): checked before any allocation.
-    if (!fits_glb(verts.size(), indices.size(), 4096 + image_uri.size())) {
+    u64 json_bound = 4096;
+    for (const auto& p : prims) json_bound += 512 + p.image_uri.size();
+    if (!fits_glb(verts.size(), indices.size(), json_bound)) {
         return make_error(ErrorCode::InvalidArgument,
                           "merged mesh too large for GLB (" + std::to_string(verts.size()) + " vertices, " +
                               std::to_string(indices.size()) + " indices)");
@@ -122,15 +124,30 @@ Result<std::vector<u8>> encode_glb(std::span<const BakeVertex> verts, std::span<
     for (const auto& v : verts) append(bin, v.uv);
     for (const u32 i : indices) append(bin, i);
     const usize vc = verts.size();
+    std::string primitives, materials, textures, images, index_accessors;
+    for (usize i = 0; i < prims.size(); ++i) {
+        const GlbPrimitive& p = prims[i];
+        const std::string k = std::to_string(i);
+        const std::string sep = i == 0 ? "" : ",";
+        primitives += sep + R"({"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2},"indices":)" +
+                      std::to_string(3 + i) + R"(,"material":)" + k + "}";
+        const auto& f = p.base_color_factor;
+        materials += sep + R"({"pbrMetallicRoughness":{"baseColorTexture":{"index":)" + k +
+                     R"(},"baseColorFactor":[)" + num(f[0]) + "," + num(f[1]) + "," + num(f[2]) + "," + num(f[3]) +
+                     R"(],"metallicFactor":)" + num(p.metallic) + R"(,"roughnessFactor":)" + num(p.roughness) + "}" +
+                     (p.alpha_cutoff > 0.0f ? R"(,"alphaMode":"MASK","alphaCutoff":)" + num(p.alpha_cutoff) : "") +
+                     R"(,"doubleSided":)" + (p.double_sided ? "true" : "false") + "}";
+        textures += sep + R"({"source":)" + k + R"(,"sampler":)" + (p.repeat ? "1" : "0") + "}";
+        images += sep + R"({"uri":")" + p.image_uri + R"("})";
+        index_accessors += R"(,{"bufferView":3,"byteOffset":)" + std::to_string(static_cast<u64>(p.first) * 4) +
+                           R"(,"componentType":5125,"count":)" + std::to_string(p.count) + R"(,"type":"SCALAR"})";
+    }
     const std::string json =
         R"({"asset":{"version":"2.0","generator":"yunreal_cli hlod bake"},"scene":0,"scenes":[{"nodes":[0]}],)"
-        R"("nodes":[{"mesh":0}],"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2},)"
-        R"("indices":3,"material":0}]}],"materials":[{"pbrMetallicRoughness":{"baseColorTexture":{"index":0},)"
-        R"("metallicFactor":)" + num(metallic) + R"(,"roughnessFactor":)" +
-        num(roughness) + "}" + (masked ? R"(,"alphaMode":"MASK","alphaCutoff":0.5)" : "") +
-        R"(,"doubleSided":)" + (double_sided ? "true" : "false") + R"(}],"textures":[{"source":0,"sampler":0}],)"
-        R"("samplers":[{"wrapS":33071,"wrapT":33071}],"images":[{"uri":")" + image_uri + R"("}],)"
-        R"("buffers":[{"byteLength":)" + std::to_string(bin.size()) + R"(}],"bufferViews":[)"
+        R"("nodes":[{"mesh":0}],"meshes":[{"primitives":[)" + primitives + R"(]}],"materials":[)" + materials +
+        R"(],"textures":[)" + textures +
+        R"(],"samplers":[{"wrapS":33071,"wrapT":33071},{"wrapS":10497,"wrapT":10497}],"images":[)" + images +
+        R"(],"buffers":[{"byteLength":)" + std::to_string(bin.size()) + R"(}],"bufferViews":[)"
         R"({"buffer":0,"byteOffset":0,"byteLength":)" + std::to_string(vc * 12) + R"(,"target":34962},)"
         R"({"buffer":0,"byteOffset":)" + std::to_string(vc * 12) + R"(,"byteLength":)" + std::to_string(vc * 12) +
         R"(,"target":34962},{"buffer":0,"byteOffset":)" + std::to_string(vc * 24) + R"(,"byteLength":)" +
@@ -140,8 +157,7 @@ Result<std::vector<u8>> encode_glb(std::span<const BakeVertex> verts, std::span<
         num(lo[0]) + "," + num(lo[1]) + "," + num(lo[2]) + "],\"max\":[" + num(hi[0]) + "," + num(hi[1]) + "," +
         num(hi[2]) + R"(]},{"bufferView":1,"componentType":5126,"count":)" + std::to_string(vc) +
         R"(,"type":"VEC3"},{"bufferView":2,"componentType":5126,"count":)" + std::to_string(vc) +
-        R"(,"type":"VEC2"},{"bufferView":3,"componentType":5125,"count":)" + std::to_string(indices.size()) +
-        R"(,"type":"SCALAR"}]})";
+        R"(,"type":"VEC2"})" + index_accessors + "]}";
     return make_glb(json, std::move(bin));
 }
 

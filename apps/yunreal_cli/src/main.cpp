@@ -85,6 +85,7 @@ void print_usage() {
               << "  asset     import <gltf> --out <dir> [--name <id>] [--target-height <m>]\n"
               << "            [--no-bottom-pivot] [--no-collider]          Import glTF into prefab + report\n"
               << "  hlod      bake --scene <path> [--tile-size 256] [--max-atlas 4096] [--ratio 0.25]\n"
+              << "            [--masked-ratio 1.0]\n"
               << "                                                        Bake World Partition HLOD meshes + atlases\n"
               << "  vt        build <image> --out <pack.yun.vt> [--size <128*2^k>]\n"
               << "                                                        Image -> SVT page pack (Terrain.virtual_texture_pack)\n"
