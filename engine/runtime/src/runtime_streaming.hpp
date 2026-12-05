@@ -71,8 +71,8 @@ struct Cell {
     usize next_model = 0;
     usize next_batch = 0;
     bool refs_taken = false;
-    /// Keys this cell holds a reference on: while Loading / Ready, every model the streamer had
-    /// resident at launch (the worker skipped them); from Committing on, the cell's own models.
+    /// Keys this cell holds a reference on: while Loading / Ready, the models committing / active cells
+    /// referenced at launch (the worker skipped them); from Committing on, the cell's own models.
     std::vector<std::string> model_refs;
     std::vector<std::string> staged; ///< texture keys uploaded for the model being committed
     std::vector<flecs::entity_t> entities;
