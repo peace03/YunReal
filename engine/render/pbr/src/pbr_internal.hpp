@@ -301,8 +301,10 @@ public:
                                           bool storage_buffer,
                                           std::string_view debug_name);
 
+    /// `alignment` must be a multiple of kUboAlignment (the slice offset stays bindable).
     [[nodiscard]] Result<BufferSlice> upload(rhi::IRhiDevice& device,
-                                             std::span<const u8> data);
+                                             std::span<const u8> data,
+                                             u64 alignment = kUboAlignment);
 
     void destroy(rhi::IRhiDevice& device);
 
@@ -325,8 +327,10 @@ private:
     std::string debug_name_;
 };
 
-/// Where each draw's instances start in one pass-wide instance buffer (`first`), how many it has
-/// (`count`, 0 = skipped draw), and the buffer slice holding all of them.
+/// Where each draw's instances start in the arena page (`first`, an element index into the whole
+/// page), how many it has (`count`, 0 = skipped draw), and the page to bind whole (offset 0, size 0).
+/// Binding the page instead of this frame's slice keeps the binding set key stable when the
+/// instance count changes (streamed cells, HLOD switches).
 struct InstanceUpload {
     BufferSlice slice{};
     std::vector<u32> first;
