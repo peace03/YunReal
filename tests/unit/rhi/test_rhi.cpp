@@ -2,6 +2,7 @@
 
 #include "yunreal/platform/file_watch.hpp"
 #include "yunreal/platform/window.hpp"
+#include "yunreal/asset/shader_compiler.hpp"
 #include "yunreal/rhi/rhi_device.hpp"
 #include "rhi_phase3_spirv.hpp"
 
@@ -12,6 +13,7 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <optional>
 #include <span>
 #include <thread>
 #include <utility>
@@ -1462,4 +1464,120 @@ TEST_CASE("RHI: BC formats are an optional feature; without it BC textures are r
         }
         CHECK((*dev)->validation_error_count() == 0u);
     }
+}
+
+TEST_CASE("RHI: each dispatch reads its own UBO range as uploaded by submit time", "[rhi][ubo]") {
+    // Constant buffers are copied into volatile buffers when the command list is encoded: every
+    // dispatch must still see its own (buffer, offset), including data uploaded after recording.
+    auto dev = yr::rhi::create_rhi_device({.headless = true, .enable_validation = true});
+    if (!dev) {
+        SKIP("Headless Vulkan unavailable: " << dev.error().message);
+    }
+    auto& device = **dev;
+    const auto path = std::filesystem::temp_directory_path() / "yr_rhi_ubo_offsets.slang";
+    std::ofstream(path) << R"(
+struct C { uint slot; uint value; };
+[[vk::binding(0, 0)]] ConstantBuffer<C> g_c;
+[[vk::binding(1, 0)]] RWStructuredBuffer<uint> g_out;
+[shader("compute")][numthreads(1, 1, 1)]
+void csMain() { g_out[g_c.slot] = g_c.value; }
+[shader("vertex")]
+float4 vsMain(uint id : SV_VertexID) : SV_Position {
+    return float4(id == 1 ? 3.0f : -1.0f, id == 2 ? 3.0f : -1.0f, 0.0f, 1.0f);
+}
+[shader("fragment")]
+float4 psMain() : SV_Target { return float4(float(g_c.value) / 1000.0f, 0.0f, 0.0f, 1.0f); }
+)";
+    auto compiler = yr::asset::create_slang_compiler();
+    REQUIRE(compiler.has_value());
+    const auto make = [&](const char* entry, yr::rhi::ShaderStage stage) {
+        auto code = (*compiler)->compile({.source_path = path.string(), .entry_point = entry, .use_cache = false});
+        REQUIRE(code.has_value());
+        auto sh = device.create_shader({.stage = stage, .spirv = code->bytecode, .entry_point = "main", .debug_name = entry});
+        REQUIRE(sh.has_value());
+        return *sh;
+    };
+    const auto shader = std::optional(make("csMain", yr::rhi::ShaderStage::Compute));
+    const auto vs = make("vsMain", yr::rhi::ShaderStage::Vertex);
+    const auto ps = make("psMain", yr::rhi::ShaderStage::Fragment);
+    std::filesystem::remove(path);
+    auto gfx = device.create_graphics_pipeline({.vertex_shader = vs,
+                                                .fragment_shader = ps,
+                                                .bindings = {{.set = 0, .binding = 0, .kind = yr::rhi::BindingKind::ConstantBuffer}},
+                                                .depth_test = false,
+                                                .depth_write = false,
+                                                .debug_name = "UboOffsetsGfx"});
+    REQUIRE(gfx.has_value());
+    auto rt = device.create_texture({.width = 1, .height = 1, .format = yr::rhi::Format::RGBA8_UNORM,
+                                     .render_target = true, .debug_name = "UboOffsetsRt"});
+    REQUIRE(rt.has_value());
+    auto pipe = device.create_compute_pipeline(
+        {.compute_shader = *shader,
+         .bindings = {{.set = 0, .binding = 0, .kind = yr::rhi::BindingKind::ConstantBuffer},
+                      {.set = 0, .binding = 1, .kind = yr::rhi::BindingKind::StorageBufferUav}},
+         .debug_name = "UboOffsetsPipe"});
+    REQUIRE(pipe.has_value());
+
+    auto ubo = device.create_buffer({.size_bytes = 1024, .uniform_buffer = true, .debug_name = "UboOffsets"});
+    auto out = device.create_buffer({.size_bytes = 16, .storage_buffer = true, .debug_name = "UboOut"});
+    auto staging = device.create_buffer({.size_bytes = 16, .cpu_readable = true, .debug_name = "UboStaging"});
+    REQUIRE((ubo && out && staging));
+    const auto put = [&](yr::u64 offset, yr::u32 slot, yr::u32 value) {
+        const std::array<yr::u32, 2> c{slot, value};
+        REQUIRE(device.upload_buffer(*ubo, std::span<const yr::u8>(reinterpret_cast<const yr::u8*>(c.data()), 8), offset)
+                    .has_value());
+    };
+    // Offset ~0ull = a draw (graphics bind point) reading the next listed offset's range.
+    const auto run = [&](std::initializer_list<yr::u64> offsets, auto&& after_record) {
+        auto cmd_ret = device.create_command_list();
+        REQUIRE(cmd_ret.has_value());
+        auto& cmd = **cmd_ret;
+        cmd.begin();
+        bool draw_next = false;
+        for (const yr::u64 offset : offsets) {
+            if (offset == ~0ull) {
+                draw_next = true;
+                continue;
+            }
+            cmd.set_uniform_buffer(0, 0, *ubo, offset, 256);
+            if (draw_next) {
+                draw_next = false;
+                cmd.begin_render_pass({.color_targets = {*rt}, .width = 1, .height = 1, .debug_name = "UboDraw"});
+                cmd.set_pipeline(*gfx);
+                cmd.draw({.vertex_count = 3, .instance_count = 1});
+                cmd.end_render_pass();
+                continue;
+            }
+            cmd.set_compute_pipeline(*pipe);
+            cmd.set_storage_buffer(0, 1, *out);
+            cmd.dispatch(1, 1, 1);
+        }
+        cmd.copy_buffer(*out, *staging, 16);
+        cmd.end();
+        after_record();
+        REQUIRE(device.submit(cmd).has_value());
+        std::array<yr::u32, 4> got{};
+        auto ready = device.read_buffer(*staging, std::span<yr::u8>(reinterpret_cast<yr::u8*>(got.data()), 16));
+        REQUIRE(ready.has_value());
+        REQUIRE(*ready);
+        return got;
+    };
+
+    put(0, 0, 100);
+    put(256, 1, 101);
+    put(512, 2, 102);
+    // Offset 256 twice in a row (the same source is written once), offset 768 uploaded after recording.
+    const auto first = run({0, 256, 256, 512, 768}, [&] { put(768, 3, 777); });
+    CHECK(first == std::array<yr::u32, 4>{100, 101, 102, 777});
+    // Same bindings again (cached sets): a new upload at offset 0 must be what the dispatch reads.
+    put(0, 0, 500);
+    const auto second = run({0}, [] {});
+    CHECK(second == std::array<yr::u32, 4>{500, 101, 102, 777});
+    // A draw between two dispatches writes the shared volatile slot: the second dispatch must
+    // still bind its own (latest) version, not the one the compute bind point held before.
+    put(0, 0, 600);
+    put(256, 1, 601);
+    const auto third = run({0, ~0ull, 256, 256}, [] {});
+    CHECK(third == std::array<yr::u32, 4>{600, 601, 102, 777});
+    CHECK(device.validation_error_count() == 0u);
 }
