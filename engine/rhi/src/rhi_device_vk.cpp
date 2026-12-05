@@ -330,6 +330,8 @@ Result<void> RhiDeviceVk::initialize() {
     min_ubo_offset_alignment_ = std::max<u64>(
         1, phys_device.properties.limits.minUniformBufferOffsetAlignment);
     max_texture_array_layers_ = std::max<u32>(1, phys_device.properties.limits.maxImageArrayLayers);
+    max_constant_buffer_range_ =
+        std::clamp<u64>(phys_device.properties.limits.maxUniformBufferRange, 256ull, kMaxConstantBufferRange);
 
     for (u32 i = 0; i < phys_device.memory_properties.memoryHeapCount; ++i) {
         if (phys_device.memory_properties.memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) {
@@ -502,6 +504,11 @@ Result<BufferHandle> RhiDeviceVk::create_buffer(const BufferDesc& desc) {
         return make_error(ErrorCode::InvalidArgument, "Buffer size must be non-zero.");
     }
 
+    if (desc.uniform_buffer && desc.storage_buffer) {
+        // Graphics pipelines read constant buffers from a CPU shadow; UAV writes would bypass it.
+        return make_error(ErrorCode::InvalidArgument,
+                          "A buffer cannot be both a uniform buffer and a storage buffer.");
+    }
     const u64 align = desc.uniform_buffer ? 16ull : 4ull;
     if (desc.size_bytes > std::numeric_limits<u64>::max() - (align - 1)) {
         return make_error(ErrorCode::InvalidArgument, "Buffer size overflows aligned allocation.");
@@ -779,13 +786,13 @@ Result<void> RhiDeviceVk::upload_buffer(BufferHandle handle,
     if (data.empty()) {
         return {};
     }
-    if (b->cpu_shadow) {
-        std::memcpy(b->cpu_shadow->data() + dst_offset_bytes, data.data(), data.size());
-    }
-
     auto upload_list = pending_upload_list();
     if (!upload_list) {
         return std::unexpected(upload_list.error());
+    }
+    // After the last failure point: the shadow and the GPU copy never disagree.
+    if (b->cpu_shadow) {
+        std::memcpy(b->cpu_shadow->data() + dst_offset_bytes, data.data(), data.size());
     }
     auto& vk_cmd = **upload_list;
     pending_upload_bytes_ += data.size();
@@ -998,6 +1005,17 @@ Result<void> RhiDeviceVk::submit_command_list(RhiCommandListVk& vk_cmd, bool int
         return make_error(ErrorCode::InvalidArgument, "Null command list submitted.");
     }
 
+    if (!internal_upload) {
+        // Volatile constant buffer budgets assume at most kVolatileListsInFlight user lists hold
+        // versions at once (this one included): wait for the oldest beyond that. NVRHI looks up
+        // free versions by the completed id it caches at garbage collection, so refresh it.
+        sample_completed_epoch();
+        if (user_submission_ids_.size() >= kVolatileListsInFlight) {
+            wait_for_submission(user_submission_ids_[user_submission_ids_.size() - kVolatileListsInFlight]);
+            nvrhi_device_->runGarbageCollection();
+            sample_completed_epoch();
+        }
+    }
     vk_cmd.encode_to_nvrhi();
 
     const u64 submission_id = nvrhi_device_->executeCommandLists(&raw_cmd, 1);

@@ -301,6 +301,7 @@ private:
     DeviceCapabilities caps_{};
     u64 min_ubo_offset_alignment_ = 256;
     u32 max_texture_array_layers_ = 256;
+    u64 max_constant_buffer_range_ = 65536;
     bool multi_draw_indirect_supported_ = false;
     std::atomic<u32> validation_error_count_{0};
 
@@ -388,6 +389,10 @@ public:
     /// to kVolatileListsInFlight lists in flight never exhaust an instance.
     [[nodiscard]] nvrhi::IBuffer* volatile_constant_buffer(u32 set, u32 binding, u64 size_class, u32 instance);
     static constexpr u32 kVolatileListsInFlight = 8;
+    /// Volatile size classes stop at 64 KiB (the NVIDIA maxUniformBufferRange); devices reporting
+    /// more still bind at most 64 KiB, fewer bind their own limit.
+    static constexpr u64 kMaxConstantBufferRange = 65536;
+    [[nodiscard]] u64 max_constant_buffer_range() const noexcept { return max_constant_buffer_range_; }
     /// 256 KiB of versions per list and instance (2 MiB host-visible per instance): 1024 versions
     /// of 256 B (per-draw constants), down to 8 of 32 KiB and up.
     [[nodiscard]] static constexpr u32 volatile_versions_per_list(u64 size_class) noexcept {

@@ -565,9 +565,16 @@ bool RhiCommandListVk::build_binding_sets(const std::vector<BindingSetLayoutInfo
                                   "Constant buffer binding needs a buffer created with uniform_buffer.");
                         return false;
                     }
-                    // A shader reads at most maxUniformBufferRange (64 KiB) of a constant buffer.
-                    constexpr u64 kMaxRange = 65536;
-                    const u64 bytes = (std::min)((size > 0) ? size : (buf->desc.size_bytes - offset), kMaxRange);
+                    // A shader reads at most maxUniformBufferRange of a constant buffer (capped at
+                    // 64 KiB: size classes stay <= 64 KiB). An explicit larger range is an error, as
+                    // it was for plain constant buffers; a whole-buffer binding sees its first 64 KiB.
+                    const u64 max_range = device_.max_constant_buffer_range();
+                    if (size > max_range) {
+                        set_error(ErrorCode::InvalidArgument,
+                                  "Bound uniform buffer range exceeds maxUniformBufferRange.");
+                        return false;
+                    }
+                    const u64 bytes = (size > 0) ? size : (std::min)(buf->desc.size_bytes - offset, max_range);
                     const auto slot = std::make_tuple(layout_info.set, item.binding,
                                                       (std::max)(std::bit_ceil(bytes), u64{256}));
                     u32& writes = volatile_slot_writes_[slot];
@@ -586,6 +593,8 @@ bool RhiCommandListVk::build_binding_sets(const std::vector<BindingSetLayoutInfo
                         volatile_ops_.writes.push_back(VolatileWrite{
                             .dst = dst, .src = buf->cpu_shadow, .offset_bytes = offset, .size_bytes = bytes});
                     }
+                    // Kept alive like a plain constant buffer: current.cbs compares raw pointers.
+                    retained_resources_.push_back(buf->buffer);
                     current.cbs.emplace_back(buf->buffer.Get(), offset, size);
                     set_desc.addItem(nvrhi::BindingSetItem::ConstantBuffer(item.binding, dst));
                     break;
@@ -874,6 +883,12 @@ void RhiCommandListVk::copy_buffer(BufferHandle src, BufferHandle dst, u64 size_
     const auto* s = device_.get_buffer(src);
     if (!d || !d->buffer || !s || !s->buffer) {
         set_error(ErrorCode::InvalidArgument, "Invalid source or destination buffer for copy.");
+        return;
+    }
+    if (d->cpu_shadow) {
+        // Graphics pipelines read constant buffers from the CPU shadow upload_buffer keeps.
+        set_error(ErrorCode::InvalidArgument,
+                  "copy_buffer cannot write a uniform buffer: update it with upload_buffer.");
         return;
     }
     const auto fits = [size_bytes](u64 offset, u64 buffer_size) {
