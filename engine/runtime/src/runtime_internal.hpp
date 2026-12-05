@@ -69,6 +69,8 @@ struct CachedGpuMesh {
     rhi::BufferHandle ib{};
     /// Empty for meshes without glTF materials: drawn as one range with the default material.
     std::vector<CachedMeshPart> parts;
+    /// Local AABB of cpu_mesh (min xyz, max xyz); culls streamed draws (render_frame_internal).
+    std::array<f32, 6> local_bounds{};
 };
 
 /// A MeshRenderer key's GPU data: the file's meshes plus every node placement of them. Instances

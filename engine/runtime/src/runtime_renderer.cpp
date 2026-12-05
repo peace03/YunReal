@@ -360,8 +360,17 @@ Result<CachedGpuModel*> EngineRuntime::Impl::upload_prepared_model(PreparedModel
             destroy_partial();
             return std::unexpected(!up_v ? up_v.error() : up_i.error());
         }
-        model.meshes.push_back(CachedGpuMesh{
-            .cpu_mesh = std::move(mesh), .vb = *vb, .ib = *ib, .parts = std::move(parts)});
+        std::array<f32, 6> bounds{};
+        for (usize a = 0; a < 3; ++a) {
+            const auto [lo, hi] = std::ranges::minmax(mesh.vertices, {}, [a](const asset::Vertex& v) { return v.position[a]; });
+            bounds[a] = lo.position[a];
+            bounds[a + 3] = hi.position[a];
+        }
+        model.meshes.push_back(CachedGpuMesh{.cpu_mesh = std::move(mesh),
+                                             .vb = *vb,
+                                             .ib = *ib,
+                                             .parts = std::move(parts),
+                                             .local_bounds = bounds});
     }
 
     for (const auto& inst : loaded.instances) {

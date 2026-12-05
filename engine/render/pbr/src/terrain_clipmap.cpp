@@ -1,5 +1,7 @@
 #include "yunreal/render/terrain_clipmap.hpp"
 
+#include "yunreal/render/clip_cull.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -92,19 +94,9 @@ std::vector<ClipmapPatch> cull_and_sort_patches(std::span<const ClipmapPatch> pa
         if (x0 > x1 || z0 > z1) {
             continue;
         }
-        bool outside[5] = {true, true, true, true, true};
-        for (int c = 0; c < 8; ++c) {
-            const Vec4 world(bounds.origin.x + ((c & 1) ? x1 : x0),
-                             bounds.origin.y + ((c & 2) ? bounds.max_height : bounds.min_height),
-                             bounds.origin.z + ((c & 4) ? z1 : z0), 1.0f);
-            const Vec4 clip = view_proj * world;
-            outside[0] = outside[0] && clip.x < -clip.w;
-            outside[1] = outside[1] && clip.x > clip.w;
-            outside[2] = outside[2] && clip.y < -clip.w;
-            outside[3] = outside[3] && clip.y > clip.w;
-            outside[4] = outside[4] && clip.w <= 0.0f;
-        }
-        if (outside[0] || outside[1] || outside[2] || outside[3] || outside[4]) {
+        // Margin 0: the patch set (and so the terrain output) is exactly the pre-helper one.
+        if (aabb_outside_clip(view_proj, bounds.origin + Vec3(x0, bounds.min_height, z0),
+                              bounds.origin + Vec3(x1, bounds.max_height, z1), 0.0f)) {
             continue;
         }
         const Vec2 center(0.5f * (x0 + x1), 0.5f * (z0 + z1));

@@ -731,3 +731,121 @@ TEST_CASE("ECR-G09 streaming 17: launch pins are released by an unload mid-load 
     }
     CHECK(rt.rhi_device()->validation_error_count() == 0u);
 }
+
+TEST_CASE("ECR-G09 streaming 18: culling streamed draws per pass records fewer draws, renders byte-identically",
+          "[runtime][streaming][gpu]") {
+    // Same walk twice, culling on and off: the final image of every frame must match byte for byte
+    // (cells committing, HLOD proxies switching, shadows of off-screen cells) while the culled run
+    // records fewer draws.
+    struct Run {
+        std::vector<std::vector<yr::u8>> frames;
+        yr::u64 draw_calls = 0;
+    };
+    const auto run = [](bool cull, Run& out) {
+        TempDir tmp;
+        EngineRuntime rt;
+        auto cfg = gpu_config(true);
+        cfg.width = 160;
+        cfg.height = 90;
+        cfg.cull_streamed_draws = cull;
+        if (!rt.initialize(cfg)) return false;
+        REQUIRE(rt.load_scene_file(write_world(tmp)).has_value());
+        // Non-streamed ground under the grid: it receives the cells' and proxies' shadows.
+        rt.world().raw().entity("Ground").set(yr::ecs::Transform{.position = {80.0f, -0.6f, 45.0f},
+                                                                 .scale = {400.0f, 1.0f, 400.0f}})
+            .set(yr::ecs::MeshRenderer{.mesh = "procedural://cube"});
+        auto sun = rt.world().raw().entity("Sun");
+        sun.set(yr::ecs::Transform{.rotation_euler_deg = {-35.0f, 60.0f, 0.0f}});
+        sun.set(yr::ecs::DirectionalLight{});
+        auto& cam = rt.world().raw().lookup("Cam").get_mut<yr::ecs::Transform>();
+        cam.rotation_euler_deg = {-12.0f, -70.0f, 0.0f}; // looks along the grid: proxies in and out of view
+        for (float x = 20.0f; x <= 60.0f; x += 5.0f) {
+            rt.world().raw().lookup("Cam").get_mut<yr::ecs::Transform>().position = {x, 6.0f, 40.0f};
+            out.draw_calls += frame(rt).draw_calls;
+            rt.rhi_device()->wait_idle();
+            auto rb = rt.rhi_device()->readback_texture(rt.aov_texture("final_ldr"));
+            REQUIRE(rb.has_value());
+            out.frames.push_back(std::move(*rb));
+        }
+        CHECK(rt.rhi_device()->validation_error_count() == 0u);
+        return true;
+    };
+    Run culled, full;
+    if (!run(true, culled)) SKIP("Headless Vulkan runtime unavailable");
+    REQUIRE(run(false, full));
+    REQUIRE(culled.frames.size() == full.frames.size());
+    for (std::size_t i = 0; i < culled.frames.size(); ++i) {
+        INFO("frame " << i);
+        CHECK(culled.frames[i] == full.frames[i]);
+    }
+    // Not a blank image: the walk really draws cells and proxies.
+    const auto& last = full.frames.back();
+    CHECK(std::ranges::any_of(last, [&](yr::u8 v) { return v != last.front(); }));
+    CHECK(culled.draw_calls < full.draw_calls);
+}
+
+TEST_CASE("ECR-G09 streaming 18b: culled off-screen casters still shadow the view, edge meshes still draw",
+          "[runtime][streaming][gpu]") {
+    // One 100 m cell around a camera at (50, 3, 50) looking down -Z under a low sun that also points
+    // down -Z. Streamed: a tall pillar behind the camera (culled by the G-Buffer, its shadow runs
+    // across the visible ground), a box straddling the right screen edge, a box off screen left.
+    // Each has its own mesh key (fallback sphere), so DrawBatcher cannot merge them.
+    const auto write_pillar_world = [](const TempDir& tmp, bool pillar) {
+        write(tmp.dir / "cells" / "hlod.manifest.json", R"({ "cells": [{ "cell": [0, 0], "hlod_mesh": "" }] })");
+        const auto ent = [](const char* id, const char* pos, const char* scale) {
+            return std::string(R"({ "id": ")") + id + R"(", "components": { "Transform": { "position": [)" + pos +
+                   R"(], "scale": [)" + scale + R"(] }, "MeshRenderer": { "mesh": ")" + id + R"(.gltf" } } })";
+        };
+        write(tmp.dir / "cells" / "cell_0_0.yun.cell.json",
+              R"({ "version": "1.0", "entities": [)" + (pillar ? ent("pillar", "50, 20, 62", "4, 40, 4") + "," : "") +
+                  ent("edge", "70.5, 1, 30", "4, 2, 4") + "," + ent("side", "10, 1, 30", "4, 2, 4") + "] }");
+        const auto scene = tmp.dir / "world.yun.scene.json";
+        write(scene, R"({ "version": "1.0", "entities": [
+            { "id": "Cam", "components": { "Transform": { "position": [50, 3, 50] }, "Camera": { "primary": true } } },
+            { "id": "Sun", "components": { "Transform": { "rotation_euler_deg": [-25, 0, 0] }, "DirectionalLight": {} } },
+            { "id": "Ground", "components": { "Transform": { "position": [50, -0.5, 50], "scale": [400, 1, 400] },
+              "MeshRenderer": { "mesh": "procedural://cube" } } },
+            { "id": "World", "components": { "Transform": {}, "WorldPartition": { "cells_dir": "cells",
+              "cell_size_m": 100, "load_radius_m": 150, "unload_radius_m": 200, "hlod_radius_m": 0 } } }] })");
+        return scene;
+    };
+    struct Run {
+        std::vector<std::vector<yr::u8>> frames;
+        yr::u64 draw_calls = 0;
+    };
+    const auto run = [&](bool cull, bool pillar, Run& out) {
+        TempDir tmp;
+        EngineRuntime rt;
+        auto cfg = gpu_config(true);
+        cfg.width = 160;
+        cfg.height = 90;
+        cfg.cull_streamed_draws = cull;
+        if (!rt.initialize(cfg)) return false;
+        REQUIRE(rt.load_scene_file(write_pillar_world(tmp, pillar)).has_value());
+        for (int i = 0; i < 6; ++i) {
+            move_camera(rt, 49.0f + 0.4f * static_cast<float>(i), 50.0f);
+            rt.world().raw().lookup("Cam").get_mut<yr::ecs::Transform>().position[1] = 3.0f;
+            out.draw_calls += frame(rt).draw_calls;
+            rt.rhi_device()->wait_idle();
+            auto rb = rt.rhi_device()->readback_texture(rt.aov_texture("final_ldr"));
+            REQUIRE(rb.has_value());
+            out.frames.push_back(std::move(*rb));
+        }
+        CHECK(rt.streaming_stats().cells_active == 1u);
+        CHECK(rt.rhi_device()->validation_error_count() == 0u);
+        return true;
+    };
+    Run culled, full, no_pillar;
+    if (!run(true, true, culled)) SKIP("Headless Vulkan runtime unavailable");
+    REQUIRE(run(false, true, full));
+    REQUIRE(run(true, false, no_pillar));
+    REQUIRE(culled.frames.size() == full.frames.size());
+    for (std::size_t i = 0; i < culled.frames.size(); ++i) {
+        INFO("frame " << i);
+        CHECK(culled.frames[i] == full.frames[i]);
+    }
+    // The scene really exercises the cull: the pillar's shadow is on screen although the pillar is
+    // not, and the culled run recorded fewer draws.
+    CHECK(culled.frames.back() != no_pillar.frames.back());
+    CHECK(culled.draw_calls < full.draw_calls);
+}

@@ -27,15 +27,29 @@ namespace {
     return out;
 }
 
+/// World AABB (min xyz, max xyz) of a local AABB placed by `model`.
+[[nodiscard]] std::array<f32, 6> transform_bounds(const std::array<f32, 6>& local, const Mat4& model) noexcept {
+    Vec3 lo(std::numeric_limits<f32>::max());
+    Vec3 hi(std::numeric_limits<f32>::lowest());
+    for (int c = 0; c < 8; ++c) {
+        const Vec3 p(model * Vec4(local[(c & 1) ? 3 : 0], local[(c & 2) ? 4 : 1], local[(c & 4) ? 5 : 2], 1.0f));
+        lo = glm::min(lo, p);
+        hi = glm::max(hi, p);
+    }
+    return {lo.x, lo.y, lo.z, hi.x, hi.y, hi.z};
+}
+
 /// Merges placements that share geometry range and material into one instanced PbrDrawItem, so
 /// glTF nodes and entities reusing a mesh cost one draw call per (primitive, material).
+/// `bounds` (World Partition streamed entities only, else nullopt) makes a draw cullable while
+/// every instance merged into it has bounds; its world_bounds is their union.
 class DrawBatcher {
 public:
     explicit DrawBatcher(std::vector<render::PbrDrawItem>& draws) : draws_(draws) {}
 
     void add(rhi::BufferHandle vb, rhi::BufferHandle ib, u32 first_index, u32 index_count,
              const render::PbrMaterialData& material, const std::array<f32, 16>& model,
-             const std::array<f32, 16>& prev_model) {
+             const std::array<f32, 16>& prev_model, const std::optional<std::array<f32, 6>>& bounds) {
         const u64 key = ((static_cast<u64>(vb.index) << 32u) | ib.index) ^
                         (((static_cast<u64>(first_index) << 32u) | index_count) *
                          0x9E3779B97F4A7C15ull);
@@ -45,6 +59,13 @@ public:
             if (d.vertex_buffer == vb && d.index_buffer == ib && d.first_index == first_index &&
                 d.index_count == index_count && d.material == material) {
                 d.instances.push_back({.model = model, .prev_model = prev_model});
+                d.cullable = d.cullable && bounds.has_value();
+                if (d.cullable) {
+                    for (usize a = 0; a < 3; ++a) {
+                        d.world_bounds[a] = (std::min)(d.world_bounds[a], (*bounds)[a]);
+                        d.world_bounds[a + 3] = (std::max)(d.world_bounds[a + 3], (*bounds)[a + 3]);
+                    }
+                }
                 return;
             }
         }
@@ -56,6 +77,8 @@ public:
             .first_index = first_index,
             .material = material,
             .instances = {{.model = model, .prev_model = prev_model}},
+            .world_bounds = bounds.value_or(std::array<f32, 6>{}),
+            .cullable = bounds.has_value(),
         });
     }
 
@@ -361,6 +384,9 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
             highlight = {h.color[0], h.color[1], h.color[2], h.intensity};
         }
         mat.highlight = highlight;
+        // A1: only World Partition streamed entities (cells, HLOD proxies) are culled per pass, so
+        // scenes without streaming record exactly the draws they did before.
+        const bool streamed = config.cull_streamed_draws && e.has<ecs::StreamedCell>();
 
         for (usize inst_i = 0; inst_i < model->instances.size(); ++inst_i) {
             const CachedModelInstance& inst = model->instances[inst_i];
@@ -370,7 +396,10 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
             }
             Mat4 node_world(1.0f);
             std::memcpy(&node_world, inst.world.data(), sizeof(node_world)); // column-major
-            const auto model_arr = mat4_to_array(entity_world * node_world);
+            const Mat4 placement = entity_world * node_world;
+            const auto model_arr = mat4_to_array(placement);
+            const auto bounds = streamed ? std::optional(transform_bounds(cached->local_bounds, placement))
+                                         : std::nullopt;
             // Previous-frame matrices are keyed per (entity, instance) for motion vectors.
             const u64 motion_key = eid ^ (static_cast<u64>(inst_i) * 0x9E3779B97F4A7C15ull);
             const auto prev_it = prev_model_matrices.find(motion_key);
@@ -381,7 +410,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
             if (cached->parts.empty()) {
                 batcher.add(cached->vb, cached->ib, 0u,
                             static_cast<u32>(cached->cpu_mesh.indices.size()), mat, model_arr,
-                            prev_arr);
+                            prev_arr, bounds);
             }
             // glTF primitives: one batch each per material. A .yun.mat.json on the
             // MeshRenderer still overrides the factors it specifies.
@@ -392,7 +421,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
                 }
                 part_mat.highlight = highlight;
                 batcher.add(cached->vb, cached->ib, part.first_index, part.index_count, part_mat,
-                            model_arr, prev_arr);
+                            model_arr, prev_arr, bounds);
             }
 #ifdef YR_RUNTIME_HAS_PHASE3
             if (rt_gi_initialized) {

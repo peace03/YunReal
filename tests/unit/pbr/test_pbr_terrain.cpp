@@ -2,6 +2,8 @@
 // under sub-cell camera motion, no popping across snap boundaries and terrain-only CSM shadows.
 #include "terrain_test_helpers.hpp"
 
+#include "yunreal/render/clip_cull.hpp"
+
 #include <catch2/catch_approx.hpp>
 
 #include <cmath>
@@ -135,6 +137,41 @@ TEST_CASE("Clipmap level seams have no T-junction cracks after geomorphing", "[p
 TEST_CASE("Clipmap level count is clamped", "[pbr][terrain][clipmap]") {
     CHECK(tc::build_clipmap_patches(Vec2(0.0f), 0.5f, 40).size() == 16u + 12u * (tc::kMaxLevels - 1u));
     CHECK(tc::build_clipmap_patches(Vec2(0.0f), 0.5f, 0).empty());
+}
+
+TEST_CASE("aabb_outside_clip rejects only boxes wholly outside one clip plane", "[pbr][terrain][clipmap]") {
+    const auto out = [](const Mat4& vp, Vec3 lo, Vec3 hi) {
+        // The PBR draws' margin; the terrain passes 0 (checked below where it matters).
+        return render::aabb_outside_clip(vp, lo, hi, render::kDrawCullMargin);
+    };
+    // Eye at the origin looking down -Z, 90 deg vertical FOV, square: the side planes are |x| = -z.
+    const Mat4 persp = glm::perspectiveRH_ZO(glm::radians(90.0f), 1.0f, 0.1f, 100.0f);
+    CHECK_FALSE(out(persp, Vec3(-1, -1, -11), Vec3(1, 1, -9)));      // ahead
+    CHECK(out(persp, Vec3(11.5f, -1, -11), Vec3(13, 1, -9)));        // right of x = -z
+    CHECK(out(persp, Vec3(-13, -1, -11), Vec3(-11.5f, 1, -9)));      // left
+    CHECK(out(persp, Vec3(-1, 11.5f, -11), Vec3(1, 13, -9)));        // above
+    CHECK_FALSE(out(persp, Vec3(9, -1, -11), Vec3(13, 1, -9)));      // straddles x = -z
+    CHECK(out(persp, Vec3(-1, -1, 5), Vec3(1, 1, 9)));               // behind the eye
+    CHECK_FALSE(out(persp, Vec3(-1, -1, -1), Vec3(1, 1, 1)));        // around the eye
+    CHECK_FALSE(out(persp, Vec3(-1, -1, -500), Vec3(1, 1, -400)));   // past far: depth is never tested
+    // Boundary at z = -10 (plane x = 10): touching is kept; a box beyond the plane by less than the
+    // margin (0.05 % of w) is kept, only the zero-margin test drops it; 0.2 % beyond is dropped.
+    CHECK_FALSE(out(persp, Vec3(10.0f, -1, -10), Vec3(13, 1, -10)));
+    CHECK_FALSE(render::aabb_outside_clip(persp, Vec3(10.0f, -1, -10), Vec3(13, 1, -10), 0.0f));
+    CHECK_FALSE(out(persp, Vec3(10.005f, -1, -10), Vec3(13, 1, -10)));
+    CHECK(render::aabb_outside_clip(persp, Vec3(10.005f, -1, -10), Vec3(13, 1, -10), 0.0f));
+    CHECK(out(persp, Vec3(10.02f, -1, -10), Vec3(13, 1, -10)));
+    CHECK_FALSE(out(persp, Vec3(-13, -1, -10), Vec3(-10.005f, 1, -10)));
+    CHECK_FALSE(out(persp, Vec3(-1, 10.005f, -10), Vec3(1, 13, -10)));
+    // Orthographic (CSM): only X/Y reject; a box beyond the light's depth range still casts.
+    const Mat4 ortho = glm::orthoRH_ZO(-10.0f, 10.0f, -10.0f, 10.0f, 0.0f, 50.0f);
+    CHECK_FALSE(out(ortho, Vec3(-1, -1, -900), Vec3(1, 1, -800)));
+    CHECK_FALSE(out(ortho, Vec3(-1, -1, 10), Vec3(1, 1, 20)));
+    CHECK(out(ortho, Vec3(10.5f, -1, -5), Vec3(12, 1, -1)));
+    CHECK(out(ortho, Vec3(-1, -12, -5), Vec3(1, -10.5f, -1)));
+    CHECK_FALSE(out(ortho, Vec3(9.5f, -1, -5), Vec3(12, 1, -1)));
+    CHECK_FALSE(out(ortho, Vec3(10.005f, -1, -5), Vec3(12, 1, -1))); // within the margin
+    CHECK(render::aabb_outside_clip(ortho, Vec3(10.005f, -1, -5), Vec3(12, 1, -1), 0.0f));
 }
 
 TEST_CASE("Clipmap patches are frustum culled and sorted front to back", "[pbr][terrain][clipmap]") {

@@ -62,6 +62,10 @@ struct RuntimeConfig {
     /// ECR-G09 World Partition: load and commit cells inline on the calling thread with no
     /// per-frame budget (deterministic tests, offline captures). false = worker threads + budget.
     bool synchronous_streaming = false;
+    /// ECR-G09: the CSM and G-Buffer passes skip streamed entities (cells, HLOD proxies) whose
+    /// bounds miss the pass's clip volume. Output is identical either way; false = record every
+    /// draw (comparison tests).
+    bool cull_streamed_draws = true;
     /// Millisecond clock for the streaming commit budget; empty = steady_clock (tests inject one).
     std::function<f64()> streaming_clock{};
     /// Jolt body capacity (streamed worlds hold many static colliders).
