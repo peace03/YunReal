@@ -12,6 +12,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -122,10 +123,38 @@ private:
     [[nodiscard]] nvrhi::BufferHandle resolve_indirect_buffer(BufferHandle handle,
                                                               std::string_view op_name);
     [[nodiscard]] bool check_feature(bool supported, std::string_view feature);
+    /// NVRHI binds dynamic constant buffer offsets per bind point (graphics, compute, meshlet).
+    enum class BindPoint : u8 { Graphics, Compute, Meshlet };
     [[nodiscard]] bool build_binding_sets(const std::vector<BindingSetLayoutInfo>& layouts,
                                           nvrhi::BindingSetVector& out_sets,
-                                          std::string_view op_name);
+                                          std::string_view op_name,
+                                          BindPoint bind_point);
 
+
+    /// One constant buffer copy into a volatile buffer (a new version), done at encode time right
+    /// before the state that binds it (see BindingSetLayoutInfo::volatile_cbs).
+    struct VolatileWrite {
+        nvrhi::IBuffer* dst = nullptr;
+        std::shared_ptr<const std::vector<u8>> src;
+        u64 offset_bytes = 0;
+        u64 size_bytes = 0;
+    };
+    /// What an op does before its state bind: volatile writes, then the binding sets whose
+    /// resource states NVRHI must re-require. NVRHI only does that (transitions, UAV barriers)
+    /// for sets whose handle changed since the previous state; with the ring offset out of the
+    /// key, a set can stay the same where the (buffer, offset) set used to change, so those
+    /// sets are re-required explicitly, keeping the barriers the old keys produced.
+    struct VolatileOps {
+        std::vector<VolatileWrite> writes;
+        std::vector<nvrhi::IBindingSet*> restates;
+    };
+    void apply_volatile_ops(nvrhi::ICommandList& cmd, const VolatileOps& ops);
+    /// Per binding set of the previous op on the current bind point: its handle and the
+    /// (buffer, offset, size) of each volatile constant buffer (what the old key contained).
+    struct VolatilePrevSet {
+        nvrhi::IBindingSet* set = nullptr;
+        std::vector<std::tuple<const void*, u64, u64>> cbs;
+    };
 
     struct BoundBufferRange {
         BufferHandle buffer{};
@@ -177,6 +206,19 @@ private:
     std::vector<BufferHandle> copied_buffers_;
     std::vector<GpuPassTiming> pass_timings_;
     std::vector<std::function<void(nvrhi::ICommandList&)>> recorded_ops_;
+    /// Filled by build_binding_sets; the recorded op that follows takes it.
+    VolatileOps volatile_ops_;
+    std::vector<VolatilePrevSet> volatile_prev_sets_;
+    /// Record-time mirror of what encoding will do (ops encode in record order): the source of
+    /// each volatile buffer's latest version, and the bind point of the last op. A write is
+    /// skipped only when the latest version already holds the same source and the op uses the
+    /// same bind point as the previous op (whose state bind left the latest versions bound).
+    std::map<nvrhi::IBuffer*, std::tuple<const void*, u64, u64>> volatile_sources_;
+    std::optional<BindPoint> volatile_bind_point_;
+    /// Versions written per volatile slot (set, binding, size class) in this command list; every
+    /// kVolatileVersionsPerList writes move the slot to its next buffer instance (see
+    /// RhiDeviceVk::volatile_constant_buffer) so one list never exhausts an instance's versions.
+    std::map<std::tuple<u32, u32, u64>, u32> volatile_slot_writes_;
 };
 
 } // namespace yr::rhi

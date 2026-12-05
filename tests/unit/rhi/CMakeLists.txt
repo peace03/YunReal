@@ -7,6 +7,7 @@ target_link_libraries(yr_rhi_tests
         yr::core
         yr::platform
         yr::rhi
+        yr::asset
         Catch2::Catch2WithMain
         yr_compiler_options
 )

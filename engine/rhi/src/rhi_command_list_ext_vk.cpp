@@ -58,11 +58,12 @@ void RhiCommandListVk::dispatch_indirect(BufferHandle indirect_buffer, u64 offse
 
     nvrhi::ComputeState state;
     state.setPipeline(cp->pipeline).setIndirectParams(args);
-    if (!build_binding_sets(cp->binding_layouts, state.bindings, "dispatch_indirect")) {
+    if (!build_binding_sets(cp->binding_layouts, state.bindings, "dispatch_indirect", BindPoint::Compute)) {
         return;
     }
     const auto offset = static_cast<uint32_t>(offset_bytes);
-    recorded_ops_.push_back([state, offset](nvrhi::ICommandList& cmd) {
+    recorded_ops_.push_back([this, vol = std::move(volatile_ops_), state, offset](nvrhi::ICommandList& cmd) {
+        apply_volatile_ops(cmd, vol);
         cmd.setComputeState(state);
         cmd.dispatchIndirect(offset);
     });
@@ -112,14 +113,16 @@ void RhiCommandListVk::draw_indexed_indirect(BufferHandle indirect_buffer, u64 o
     current_graphics_state_.setIndexBuffer(index_buffer_);
     current_graphics_state_.setIndirectParams(args);
     if (!build_binding_sets(pipeline->binding_layouts, current_graphics_state_.bindings,
-                            "draw_indexed_indirect")) {
+                            "draw_indexed_indirect", BindPoint::Graphics)) {
         return;
     }
 
     nvrhi::GraphicsState state = current_graphics_state_;
     current_graphics_state_.setIndirectParams(nullptr);
     const auto offset = static_cast<uint32_t>(offset_bytes);
-    recorded_ops_.push_back([state, offset, draw_count](nvrhi::ICommandList& cmd) {
+    recorded_ops_.push_back([this, vol = std::move(volatile_ops_), state, offset,
+                             draw_count](nvrhi::ICommandList& cmd) {
+        apply_volatile_ops(cmd, vol);
         cmd.setGraphicsState(state);
         cmd.drawIndexedIndirect(offset, draw_count);
     });
@@ -167,10 +170,12 @@ void RhiCommandListVk::dispatch_mesh(u32 groups_x, u32 groups_y, u32 groups_z) {
     state.setPipeline(p->pipeline)
         .setFramebuffer(current_graphics_state_.framebuffer)
         .setViewport(current_graphics_state_.viewport);
-    if (!build_binding_sets(p->binding_layouts, state.bindings, "dispatch_mesh")) {
+    if (!build_binding_sets(p->binding_layouts, state.bindings, "dispatch_mesh", BindPoint::Meshlet)) {
         return;
     }
-    recorded_ops_.push_back([state, groups_x, groups_y, groups_z](nvrhi::ICommandList& cmd) {
+    recorded_ops_.push_back([this, vol = std::move(volatile_ops_), state, groups_x, groups_y,
+                             groups_z](nvrhi::ICommandList& cmd) {
+        apply_volatile_ops(cmd, vol);
         cmd.setMeshletState(state);
         cmd.dispatchMesh(groups_x, groups_y, groups_z);
     });
@@ -214,11 +219,13 @@ void RhiCommandListVk::dispatch_mesh_indirect(BufferHandle indirect_buffer, u64 
         .setFramebuffer(current_graphics_state_.framebuffer)
         .setViewport(current_graphics_state_.viewport)
         .setIndirectParams(args);
-    if (!build_binding_sets(p->binding_layouts, state.bindings, "dispatch_mesh_indirect")) {
+    if (!build_binding_sets(p->binding_layouts, state.bindings, "dispatch_mesh_indirect", BindPoint::Meshlet)) {
         return;
     }
     const auto offset = static_cast<uint32_t>(offset_bytes);
-    recorded_ops_.push_back([state, offset, max_draw_count](nvrhi::ICommandList& cmd) {
+    recorded_ops_.push_back([this, vol = std::move(volatile_ops_), state, offset,
+                             max_draw_count](nvrhi::ICommandList& cmd) {
+        apply_volatile_ops(cmd, vol);
         cmd.setMeshletState(state);
         cmd.dispatchMeshIndirect(offset, max_draw_count);
     });

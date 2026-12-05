@@ -39,16 +39,24 @@ namespace yr::rhi {
 
 Result<std::vector<BindingSetLayoutInfo>> build_binding_layouts(
     nvrhi::IDevice* nvrhi_device,
-    const std::vector<ResourceBindingDesc>& bindings) {
+    const std::vector<ResourceBindingDesc>& bindings,
+    bool allow_volatile_cbs) {
     std::vector<BindingSetLayoutInfo> layout_infos;
     if (bindings.empty()) {
         return layout_infos;
     }
 
     std::map<u32, std::vector<ResourceBindingDesc>> sets;
+    u32 constant_buffers = 0;
     for (const auto& item : bindings) {
         sets[item.set].push_back(item);
+        constant_buffers += resolve_binding_kind(item) == BindingKind::ConstantBuffer ? 1u : 0u;
     }
+    // Dynamic (volatile) constant buffers are limited: NVRHI allows 6 per layout and Vulkan
+    // guarantees 8 per pipeline layout (maxDescriptorSetUniformBuffersDynamic). Pipelines with
+    // more keep plain constant buffers (their binding set keys keep the ring offsets).
+    const bool volatile_cbs =
+        allow_volatile_cbs && constant_buffers <= nvrhi::c_MaxVolatileConstantBuffersPerLayout;
 
     for (auto& [set_idx, items] : sets) {
         std::sort(items.begin(), items.end(),
@@ -83,7 +91,9 @@ Result<std::vector<BindingSetLayoutInfo>> build_binding_layouts(
                 break;
             case BindingKind::ConstantBuffer:
             default:
-                layout_desc.addItem(nvrhi::BindingLayoutItem::ConstantBuffer(item.binding));
+                layout_desc.addItem(volatile_cbs
+                                        ? nvrhi::BindingLayoutItem::VolatileConstantBuffer(item.binding)
+                                        : nvrhi::BindingLayoutItem::ConstantBuffer(item.binding));
                 break;
             }
         }
@@ -96,6 +106,7 @@ Result<std::vector<BindingSetLayoutInfo>> build_binding_layouts(
             .set = set_idx,
             .layout = std::move(layout),
             .items = std::move(items),
+            .volatile_cbs = volatile_cbs,
         });
     }
     return layout_infos;
@@ -147,6 +158,7 @@ RhiDeviceVk::~RhiDeviceVk() {
     // would otherwise be destroyed as members *after* nvrhi_device_ is reset below (timer
     // queries of a frame whose timings were never taken, cached binding sets).
     binding_set_cache_.clear();
+    volatile_cbs_.clear();
     pending_timers_.clear();
     resolved_timers_.clear();
 
@@ -318,6 +330,8 @@ Result<void> RhiDeviceVk::initialize() {
     min_ubo_offset_alignment_ = std::max<u64>(
         1, phys_device.properties.limits.minUniformBufferOffsetAlignment);
     max_texture_array_layers_ = std::max<u32>(1, phys_device.properties.limits.maxImageArrayLayers);
+    max_constant_buffer_range_ =
+        std::clamp<u64>(phys_device.properties.limits.maxUniformBufferRange, 256ull, kMaxConstantBufferRange);
 
     for (u32 i = 0; i < phys_device.memory_properties.memoryHeapCount; ++i) {
         if (phys_device.memory_properties.memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) {
@@ -490,6 +504,11 @@ Result<BufferHandle> RhiDeviceVk::create_buffer(const BufferDesc& desc) {
         return make_error(ErrorCode::InvalidArgument, "Buffer size must be non-zero.");
     }
 
+    if (desc.uniform_buffer && desc.storage_buffer) {
+        // Graphics pipelines read constant buffers from a CPU shadow; UAV writes would bypass it.
+        return make_error(ErrorCode::InvalidArgument,
+                          "A buffer cannot be both a uniform buffer and a storage buffer.");
+    }
     const u64 align = desc.uniform_buffer ? 16ull : 4ull;
     if (desc.size_bytes > std::numeric_limits<u64>::max() - (align - 1)) {
         return make_error(ErrorCode::InvalidArgument, "Buffer size overflows aligned allocation.");
@@ -514,7 +533,12 @@ Result<BufferHandle> RhiDeviceVk::create_buffer(const BufferDesc& desc) {
     if (!buf) {
         return make_error(ErrorCode::RhiError, "Failed to create NVRHI buffer.");
     }
-    return buffers_.allocate(InternalBuffer{.buffer = buf, .desc = desc});
+    return buffers_.allocate(InternalBuffer{
+        .buffer = buf,
+        .desc = desc,
+        .cpu_shadow = desc.uniform_buffer ? std::make_shared<std::vector<u8>>(nvrhi_desc.byteSize, u8{0})
+                                          : nullptr,
+    });
 }
 
 Result<ShaderHandle> RhiDeviceVk::create_shader(const ShaderDesc& desc) {
@@ -651,7 +675,7 @@ Result<PipelineHandle> RhiDeviceVk::create_graphics_pipeline(const GraphicsPipel
         nvrhi_desc.renderState.depthStencilState.depthWriteEnable = false;
     }
 
-    auto layouts_res = build_binding_layouts(nvrhi_device_.Get(), desc.bindings);
+    auto layouts_res = build_binding_layouts(nvrhi_device_.Get(), desc.bindings, true);
     if (!layouts_res) {
         return std::unexpected(layouts_res.error());
     }
@@ -701,7 +725,8 @@ Result<ComputePipelineHandle> RhiDeviceVk::create_compute_pipeline(
                           "Shader provided to create_compute_pipeline is not a compute shader.");
     }
 
-    auto layouts_res = build_binding_layouts(nvrhi_device_.Get(), desc.bindings);
+    auto layouts_res = build_binding_layouts(nvrhi_device_.Get(), desc.bindings,
+                                             /*allow_volatile_cbs=*/false);
     if (!layouts_res) {
         return std::unexpected(layouts_res.error());
     }
@@ -761,10 +786,13 @@ Result<void> RhiDeviceVk::upload_buffer(BufferHandle handle,
     if (data.empty()) {
         return {};
     }
-
     auto upload_list = pending_upload_list();
     if (!upload_list) {
         return std::unexpected(upload_list.error());
+    }
+    // After the last failure point: the shadow and the GPU copy never disagree.
+    if (b->cpu_shadow) {
+        std::memcpy(b->cpu_shadow->data() + dst_offset_bytes, data.data(), data.size());
     }
     auto& vk_cmd = **upload_list;
     pending_upload_bytes_ += data.size();
@@ -923,6 +951,25 @@ nvrhi::BindingSetHandle RhiDeviceVk::get_or_create_binding_set(const nvrhi::Bind
     return set;
 }
 
+nvrhi::IBuffer* RhiDeviceVk::volatile_constant_buffer(u32 set, u32 binding, u64 size_class, u32 instance) {
+    auto& buf = volatile_cbs_[{set, binding, size_class, instance}];
+    if (!buf) {
+        // ponytail: fixed version budget per instance; a list that needs more spills to the next
+        // instance (its binding sets change). Grow the budget if spills show up in normal frames.
+        nvrhi::BufferDesc d;
+        d.byteSize = size_class;
+        d.isConstantBuffer = true;
+        d.isVolatile = true;
+        d.maxVersions = volatile_versions_per_list(size_class) * kVolatileListsInFlight;
+        d.initialState = nvrhi::ResourceStates::ConstantBuffer;
+        d.keepInitialState = true;
+        d.debugName = "rhi_volatile_cb_s" + std::to_string(set) + "_b" + std::to_string(binding) + "_" +
+                      std::to_string(size_class) + "_" + std::to_string(instance);
+        buf = nvrhi_device_->createBuffer(d);
+    }
+    return buf.Get();
+}
+
 void RhiDeviceVk::evict_stale_binding_sets() {
     // Ticks are user submits (the player does ~3 per frame). A set the frame keeps drawing is
     // touched every frame; any change to a frame's draw list (streamed cells, HLOD switches)
@@ -958,6 +1005,17 @@ Result<void> RhiDeviceVk::submit_command_list(RhiCommandListVk& vk_cmd, bool int
         return make_error(ErrorCode::InvalidArgument, "Null command list submitted.");
     }
 
+    if (!internal_upload) {
+        // Volatile constant buffer budgets assume at most kVolatileListsInFlight user lists hold
+        // versions at once (this one included): wait for the oldest beyond that. NVRHI looks up
+        // free versions by the completed id it caches at garbage collection, so refresh it.
+        sample_completed_epoch();
+        if (user_submission_ids_.size() >= kVolatileListsInFlight) {
+            wait_for_submission(user_submission_ids_[user_submission_ids_.size() - kVolatileListsInFlight]);
+            nvrhi_device_->runGarbageCollection();
+            sample_completed_epoch();
+        }
+    }
     vk_cmd.encode_to_nvrhi();
 
     const u64 submission_id = nvrhi_device_->executeCommandLists(&raw_cmd, 1);
