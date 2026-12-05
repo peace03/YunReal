@@ -1466,9 +1466,11 @@ TEST_CASE("RHI: BC formats are an optional feature; without it BC textures are r
     }
 }
 
-TEST_CASE("RHI: each dispatch reads its own UBO range as uploaded by submit time", "[rhi][ubo]") {
-    // Constant buffers are copied into volatile buffers when the command list is encoded: every
-    // dispatch must still see its own (buffer, offset), including data uploaded after recording.
+TEST_CASE("RHI: each draw and dispatch reads its own UBO range as uploaded by submit time", "[rhi][ubo]") {
+    // Graphics pipelines bind constant buffers as volatile buffers filled from the CPU shadow when
+    // the list is encoded; compute keeps plain constant buffers. Every draw (one pixel of a 4x1
+    // R32_UINT target per draw, chosen by `slot`) and dispatch (g_out[slot]) must read its own
+    // (buffer, offset) range, including data uploaded after recording.
     auto dev = yr::rhi::create_rhi_device({.headless = true, .enable_validation = true});
     if (!dev) {
         SKIP("Headless Vulkan unavailable: " << dev.error().message);
@@ -1483,10 +1485,13 @@ struct C { uint slot; uint value; };
 void csMain() { g_out[g_c.slot] = g_c.value; }
 [shader("vertex")]
 float4 vsMain(uint id : SV_VertexID) : SV_Position {
-    return float4(id == 1 ? 3.0f : -1.0f, id == 2 ? 3.0f : -1.0f, 0.0f, 1.0f);
+    // A thin triangle over the center of pixel `slot` only.
+    const float cx = -1.0f + (float(g_c.slot) + 0.5f) * 0.5f;
+    const float2 p = id == 0 ? float2(cx - 0.2f, -1.0f) : (id == 1 ? float2(cx + 0.2f, -1.0f) : float2(cx, 3.0f));
+    return float4(p, 0.0f, 1.0f);
 }
 [shader("fragment")]
-float4 psMain() : SV_Target { return float4(float(g_c.value) / 1000.0f, 0.0f, 0.0f, 1.0f); }
+uint psMain() : SV_Target { return g_c.value; }
 )";
     auto compiler = yr::asset::create_slang_compiler();
     REQUIRE(compiler.has_value());
@@ -1497,87 +1502,178 @@ float4 psMain() : SV_Target { return float4(float(g_c.value) / 1000.0f, 0.0f, 0.
         REQUIRE(sh.has_value());
         return *sh;
     };
-    const auto shader = std::optional(make("csMain", yr::rhi::ShaderStage::Compute));
+    const auto cs = make("csMain", yr::rhi::ShaderStage::Compute);
     const auto vs = make("vsMain", yr::rhi::ShaderStage::Vertex);
     const auto ps = make("psMain", yr::rhi::ShaderStage::Fragment);
     std::filesystem::remove(path);
     auto gfx = device.create_graphics_pipeline({.vertex_shader = vs,
                                                 .fragment_shader = ps,
                                                 .bindings = {{.set = 0, .binding = 0, .kind = yr::rhi::BindingKind::ConstantBuffer}},
+                                                .color_formats = {yr::rhi::Format::R32_UINT},
                                                 .depth_test = false,
                                                 .depth_write = false,
+                                                .cull_back = false,
                                                 .debug_name = "UboOffsetsGfx"});
     REQUIRE(gfx.has_value());
-    auto rt = device.create_texture({.width = 1, .height = 1, .format = yr::rhi::Format::RGBA8_UNORM,
+    auto rt = device.create_texture({.width = 4, .height = 1, .format = yr::rhi::Format::R32_UINT,
                                      .render_target = true, .debug_name = "UboOffsetsRt"});
     REQUIRE(rt.has_value());
     auto pipe = device.create_compute_pipeline(
-        {.compute_shader = *shader,
+        {.compute_shader = cs,
          .bindings = {{.set = 0, .binding = 0, .kind = yr::rhi::BindingKind::ConstantBuffer},
                       {.set = 0, .binding = 1, .kind = yr::rhi::BindingKind::StorageBufferUav}},
          .debug_name = "UboOffsetsPipe"});
     REQUIRE(pipe.has_value());
 
+    constexpr yr::u64 kBigSlots = 1100; // > 1024 versions of 256 B per list: spills to instance 1
     auto ubo = device.create_buffer({.size_bytes = 1024, .uniform_buffer = true, .debug_name = "UboOffsets"});
+    auto ubo2 = device.create_buffer({.size_bytes = 256, .uniform_buffer = true, .debug_name = "UboOffsets2"});
+    auto big = device.create_buffer({.size_bytes = kBigSlots * 256, .uniform_buffer = true, .debug_name = "UboBig"});
     auto out = device.create_buffer({.size_bytes = 16, .storage_buffer = true, .debug_name = "UboOut"});
     auto staging = device.create_buffer({.size_bytes = 16, .cpu_readable = true, .debug_name = "UboStaging"});
-    REQUIRE((ubo && out && staging));
-    const auto put = [&](yr::u64 offset, yr::u32 slot, yr::u32 value) {
+    REQUIRE((ubo && ubo2 && big && out && staging));
+    const auto put = [&](yr::rhi::BufferHandle buf, yr::u64 offset, yr::u32 slot, yr::u32 value) {
         const std::array<yr::u32, 2> c{slot, value};
-        REQUIRE(device.upload_buffer(*ubo, std::span<const yr::u8>(reinterpret_cast<const yr::u8*>(c.data()), 8), offset)
+        REQUIRE(device.upload_buffer(buf, std::span<const yr::u8>(reinterpret_cast<const yr::u8*>(c.data()), 8), offset)
                     .has_value());
     };
-    // Offset ~0ull = a draw (graphics bind point) reading the next listed offset's range.
-    const auto run = [&](std::initializer_list<yr::u64> offsets, auto&& after_record) {
-        auto cmd_ret = device.create_command_list();
-        REQUIRE(cmd_ret.has_value());
-        auto& cmd = **cmd_ret;
-        cmd.begin();
-        bool draw_next = false;
-        for (const yr::u64 offset : offsets) {
-            if (offset == ~0ull) {
-                draw_next = true;
-                continue;
-            }
-            cmd.set_uniform_buffer(0, 0, *ubo, offset, 256);
-            if (draw_next) {
-                draw_next = false;
-                cmd.begin_render_pass({.color_targets = {*rt}, .width = 1, .height = 1, .debug_name = "UboDraw"});
-                cmd.set_pipeline(*gfx);
-                cmd.draw({.vertex_count = 3, .instance_count = 1});
-                cmd.end_render_pass();
-                continue;
-            }
-            cmd.set_compute_pipeline(*pipe);
-            cmd.set_storage_buffer(0, 1, *out);
-            cmd.dispatch(1, 1, 1);
-        }
-        cmd.copy_buffer(*out, *staging, 16);
-        cmd.end();
-        after_record();
-        REQUIRE(device.submit(cmd).has_value());
-        std::array<yr::u32, 4> got{};
+    using U4 = std::array<yr::u32, 4>;
+    const auto pixels = [&] {
+        auto bytes = device.readback_texture(*rt);
+        REQUIRE(bytes.has_value());
+        REQUIRE(bytes->size() == 16u);
+        U4 got{};
+        std::memcpy(got.data(), bytes->data(), 16);
+        return got;
+    };
+    const auto outputs = [&] {
+        U4 got{};
         auto ready = device.read_buffer(*staging, std::span<yr::u8>(reinterpret_cast<yr::u8*>(got.data()), 16));
         REQUIRE(ready.has_value());
         REQUIRE(*ready);
         return got;
     };
+    struct Op {
+        bool draw = true;
+        yr::rhi::BufferHandle buffer;
+        yr::u64 offset = 0;
+    };
+    // Consecutive draws share one render pass (loads, no clear); dispatches go between passes.
+    const auto record = [&](yr::rhi::IRhiCommandList& cmd, const std::vector<Op>& ops) {
+        cmd.begin();
+        for (std::size_t i = 0; i < ops.size(); ++i) {
+            const Op& op = ops[i];
+            cmd.set_uniform_buffer(0, 0, op.buffer, op.offset, 256);
+            if (!op.draw) {
+                cmd.set_compute_pipeline(*pipe);
+                cmd.set_storage_buffer(0, 1, *out);
+                cmd.dispatch(1, 1, 1);
+                continue;
+            }
+            if (i == 0 || !ops[i - 1].draw) {
+                cmd.begin_render_pass({.color_targets = {*rt},
+                                       .clear_colors = {{.should_clear = false}},
+                                       .width = 4,
+                                       .height = 1,
+                                       .debug_name = "UboDraw"});
+                cmd.set_pipeline(*gfx);
+            }
+            cmd.draw({.vertex_count = 3, .instance_count = 1});
+            if (i + 1 == ops.size() || !ops[i + 1].draw) {
+                cmd.end_render_pass();
+            }
+        }
+        cmd.copy_buffer(*out, *staging, 16);
+        cmd.end();
+    };
+    const auto run = [&](const std::vector<Op>& ops, auto&& after_record) {
+        auto cmd = device.create_command_list();
+        REQUIRE(cmd.has_value());
+        record(**cmd, ops);
+        after_record();
+        REQUIRE(device.submit(**cmd).has_value());
+    };
+    const auto D = [](yr::rhi::BufferHandle b, yr::u64 offset) { return Op{.draw = true, .buffer = b, .offset = offset}; };
+    const auto X = [](yr::rhi::BufferHandle b, yr::u64 offset) { return Op{.draw = false, .buffer = b, .offset = offset}; };
+    const auto u = *ubo;
 
-    put(0, 0, 100);
-    put(256, 1, 101);
-    put(512, 2, 102);
-    // Offset 256 twice in a row (the same source is written once), offset 768 uploaded after recording.
-    const auto first = run({0, 256, 256, 512, 768}, [&] { put(768, 3, 777); });
-    CHECK(first == std::array<yr::u32, 4>{100, 101, 102, 777});
-    // Same bindings again (cached sets): a new upload at offset 0 must be what the dispatch reads.
-    put(0, 0, 500);
-    const auto second = run({0}, [] {});
-    CHECK(second == std::array<yr::u32, 4>{500, 101, 102, 777});
-    // A draw between two dispatches writes the shared volatile slot: the second dispatch must
-    // still bind its own (latest) version, not the one the compute bind point held before.
-    put(0, 0, 600);
-    put(256, 1, 601);
-    const auto third = run({0, ~0ull, 256, 256}, [] {});
-    CHECK(third == std::array<yr::u32, 4>{600, 601, 102, 777});
+    put(u, 0, 0, 100);
+    put(u, 256, 1, 101);
+    put(u, 512, 2, 102);
+    SECTION("ranges, repeats and uploads after recording") {
+        // Offset 256 twice in a row (the same source is written once); 768 uploaded after recording.
+        run({X(u, 0), X(u, 256), X(u, 256), X(u, 512), X(u, 768)}, [&] { put(u, 768, 3, 777); });
+        CHECK(outputs() == U4{100, 101, 102, 777});
+        run({D(u, 0), D(u, 256), D(u, 256), D(u, 512), D(u, 768)}, [] {});
+        CHECK(pixels() == U4{100, 101, 102, 777});
+        // A new list with the same bindings (cached binding sets) reads the new upload at offset 0.
+        put(u, 0, 0, 500);
+        run({D(u, 0)}, [] {});
+        CHECK(pixels() == U4{500, 101, 102, 777});
+        // Same slot, same offset, another buffer right after: written, not skipped.
+        put(*ubo2, 0, 1, 901);
+        run({D(u, 0), D(*ubo2, 0)}, [] {});
+        CHECK(pixels() == U4{500, 901, 102, 777});
+    }
+    SECTION("graphics and compute interleaved") {
+        put(u, 768, 3, 703);
+        run({D(u, 768)}, [] {});
+        put(u, 0, 0, 600);
+        put(u, 256, 1, 601);
+        put(u, 512, 2, 602);
+        // The draw after a dispatch of the same range rewrites its volatile slot (NVRHI rebinds
+        // the graphics state after a compute bind).
+        run({D(u, 0), X(u, 256), D(u, 256), X(u, 0), D(u, 512)}, [] {});
+        CHECK(pixels() == U4{600, 601, 602, 703});
+        const U4 got = outputs();
+        CHECK(got[0] == 600u);
+        CHECK(got[1] == 601u);
+    }
+    SECTION("more versions than one instance holds") {
+        // 1027 distinct ranges in one list: draws 1024.. go to the slot's next instance.
+        std::vector<Op> ops;
+        for (yr::u32 i = 0; i < 1027; ++i) {
+            put(*big, yr::u64{i} * 256, i % 4, 1000 + i);
+            ops.push_back(D(*big, yr::u64{i} * 256));
+        }
+        run(ops, [] {});
+        CHECK(pixels() == U4{2024, 2025, 2026, 2023});
+    }
+    SECTION("more lists in flight than the version budget assumes") {
+        // 12 async lists of 1024 versions each into one instance: submit must pace them.
+        std::vector<std::unique_ptr<yr::rhi::IRhiCommandList>> lists;
+        for (yr::u32 k = 0; k < 12; ++k) {
+            std::vector<Op> ops;
+            for (yr::u32 i = 0; i < 1024; ++i) {
+                put(*big, yr::u64{i} * 256, i % 4, k * 10000 + i);
+                ops.push_back(D(*big, yr::u64{i} * 256));
+            }
+            auto cmd = device.create_command_list();
+            REQUIRE(cmd.has_value());
+            record(**cmd, ops);
+            REQUIRE(device.submit_async(**cmd).has_value());
+            lists.push_back(std::move(*cmd));
+        }
+        device.wait_idle();
+        CHECK(pixels() == U4{111020, 111021, 111022, 111023});
+    }
+    SECTION("constant buffers the shadow cannot follow are rejected") {
+        CHECK_FALSE(device.create_buffer({.size_bytes = 256, .uniform_buffer = true, .storage_buffer = true}).has_value());
+        auto cmd = device.create_command_list();
+        REQUIRE(cmd.has_value());
+        (*cmd)->begin();
+        (*cmd)->copy_buffer(*out, u, 16);
+        (*cmd)->end();
+        CHECK_FALSE(device.submit(**cmd).has_value());
+        // A range past maxUniformBufferRange (64 KiB here) fails as it did for plain buffers.
+        (*cmd)->begin();
+        (*cmd)->set_uniform_buffer(0, 0, *big, 0, 65536 + 256);
+        (*cmd)->begin_render_pass({.color_targets = {*rt}, .clear_colors = {{.should_clear = false}}, .width = 4, .height = 1});
+        (*cmd)->set_pipeline(*gfx);
+        (*cmd)->draw({.vertex_count = 3, .instance_count = 1});
+        (*cmd)->end_render_pass();
+        (*cmd)->end();
+        CHECK_FALSE(device.submit(**cmd).has_value());
+    }
     CHECK(device.validation_error_count() == 0u);
 }
