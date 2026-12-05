@@ -1,5 +1,5 @@
 // ECR-G09 offline HLOD baker (`yunreal_cli hlod bake`): bake -> runtime load, merged geometry and
-// atlas content, determinism, and rejected inputs (empty cell, non-finite data, missing texture,
+// atlas content and its own mip chain, determinism, and rejected inputs (empty cell, non-finite data, missing texture,
 // procedural mesh, oversized atlas, cells_dir outside the scene) that must leave no output behind;
 // mirrored / zero-scale transforms, GLB 32-bit limits, and rollback of a failed write.
 #include <catch2/catch_approx.hpp>
@@ -12,6 +12,7 @@
 #include "yunreal/runtime/engine_runtime.hpp"
 
 #include <chrono>
+#include <initializer_list>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -137,8 +138,10 @@ TEST_CASE("ECR-G09 HLOD bake: merged mesh + atlas, deterministic", "[runtime][hl
     CHECK(c0.source_triangles == 256u);
     CHECK(c0.triangles < c0.source_triangles);
     CHECK(c0.textures == 2u);
-    CHECK(c0.atlas == std::array<yr::u32, 2>{512, 256});
-    CHECK(r->cells[1].atlas == std::array<yr::u32, 2>{256, 256});
+    constexpr yr::u32 k = yr::cli::hlod_detail::kCellTiles;
+    CHECK(c0.atlas == std::array<yr::u32, 2>{2 * k * 256, 256}); // one row of k x tile cells
+    CHECK(r->cells[1].atlas == std::array<yr::u32, 2>{k * 256, 256});
+    CHECK(c0.primitives == 1u);
     const auto manifest = slurp(tmp.dir / "cells" / "hlod.manifest.json");
     CHECK(manifest.find(R"("hlod_mesh": "cells/hlod/hlod_1_0.glb")") != std::string::npos);
 
@@ -147,7 +150,17 @@ TEST_CASE("ECR-G09 HLOD bake: merged mesh + atlas, deterministic", "[runtime][hl
     REQUIRE(glb.has_value());
     REQUIRE(glb->meshes.size() == 1u);
     REQUIRE(glb->materials.size() == 1u);
-    CHECK(glb->materials[0].base_color_texture == "hlod_0_0.png");
+    CHECK(glb->materials[0].base_color_texture == "hlod_0_0.mips9.png");
+    CHECK(glb->materials[0].alpha_cutoff == 0.0f);
+    // Per-texture roughness / metallic in a 2-texel-per-cell row; the factors stay 1.
+    CHECK(glb->materials[0].metallic_roughness_texture == "hlod_0_0_mr.mips1.png");
+    CHECK(glb->materials[0].roughness_factor == 1.0f);
+    auto mr = yr::asset::load_image_rgba8((tmp.dir / "cells" / "hlod" / "hlod_0_0_mr.mips1.png").string());
+    REQUIRE(mr.has_value());
+    CHECK(mr->width == 2 * k);
+    CHECK(mr->height == 1u);
+    CHECK(mr->pixels[1] == 255); // roughness 1 (glTF default)
+    CHECK(mr->pixels[2] == 0);   // metallic 0
     std::array<float, 3> lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f};
     for (const auto& v : glb->meshes[0].vertices) {
         for (int a = 0; a < 3; ++a) {
@@ -161,24 +174,38 @@ TEST_CASE("ECR-G09 HLOD bake: merged mesh + atlas, deterministic", "[runtime][hl
     CHECK(hi[1] == Catch::Approx(1.0f).margin(1e-4));
     CHECK(hi[2] == Catch::Approx(8.0f).margin(1e-4));
 
-    // Atlas: every vertex samples its own texture (red plane at y = 0, green at y = 1).
-    auto atlas = yr::asset::load_image_rgba8((tmp.dir / "cells" / "hlod" / "hlod_0_0.png").string());
-    REQUIRE(atlas.has_value());
-    for (const auto& v : glb->meshes[0].vertices) {
-        const auto px = static_cast<yr::u32>(v.uv0[0] * static_cast<float>(atlas->width));
-        const auto py = static_cast<yr::u32>(v.uv0[1] * static_cast<float>(atlas->height));
-        const yr::u8* p = &atlas->pixels[(static_cast<size_t>(py) * atlas->width + px) * 4];
-        const bool green = v.position[1] > 0.5f;
-        CHECK(p[0] == (green ? 0 : 255));
-        CHECK(p[1] == (green ? 255 : 0));
+    // Atlas: its own 9-level chain (tile 256 -> 1); at every level, including the last (cell 2x2),
+    // the bilinear footprint of every vertex samples only its own texture (red at y = 0, green at y = 1).
+    auto packed = yr::asset::load_image_rgba8((tmp.dir / "cells" / "hlod" / "hlod_0_0.mips9.png").string());
+    REQUIRE(packed.has_value());
+    const auto chain = yr::asset::unpack_mip_strip(*packed, 9);
+    REQUIRE(chain.size() == 9u);
+    CHECK(chain[8].width == 2 * k);
+    CHECK(chain[8].height == 1u);
+    for (const auto& atlas : chain) {
+        for (const auto& v : glb->meshes[0].vertices) {
+            const bool green = v.position[1] > 0.5f;
+            for (const float du : {-0.49f, 0.49f}) {
+                for (const float dv : {-0.49f, 0.49f}) {
+                    // U: inside the cell; V: wrapped by the repeat sampler.
+                    const auto px = static_cast<yr::u32>(v.uv0[0] * static_cast<float>(atlas.width) + du);
+                    const auto h = static_cast<int>(atlas.height);
+                    const int y = static_cast<int>(std::floor(v.uv0[1] * static_cast<float>(h) + dv));
+                    const auto py = static_cast<yr::u32>((y % h + h) % h);
+                    const yr::u8* p = &atlas.pixels[(static_cast<size_t>(py) * atlas.width + px) * 4];
+                    CHECK(p[0] == (green ? 0 : 255));
+                    CHECK(p[1] == (green ? 255 : 0));
+                }
+            }
+        }
     }
 
     // Same input -> byte-identical output.
     const auto glb_a = slurp(tmp.dir / "cells" / "hlod" / "hlod_0_0.glb");
-    const auto png_a = slurp(tmp.dir / "cells" / "hlod" / "hlod_0_0.png");
+    const auto png_a = slurp(tmp.dir / "cells" / "hlod" / "hlod_0_0.mips9.png");
     REQUIRE(bake(scene).has_value());
     CHECK(glb_a == slurp(tmp.dir / "cells" / "hlod" / "hlod_0_0.glb"));
-    CHECK(png_a == slurp(tmp.dir / "cells" / "hlod" / "hlod_0_0.png"));
+    CHECK(png_a == slurp(tmp.dir / "cells" / "hlod" / "hlod_0_0.mips9.png"));
     CHECK(manifest == slurp(tmp.dir / "cells" / "hlod.manifest.json"));
 }
 
@@ -222,7 +249,7 @@ TEST_CASE("ECR-G09 HLOD bake: invalid inputs fail and write nothing", "[runtime]
     }
 }
 
-TEST_CASE("ECR-G09 HLOD bake: alpha-tested materials get their own primitive, source texture and simplification ratio", "[runtime][hlod]") {
+TEST_CASE("ECR-G09 HLOD bake: alpha-tested triangles keep their own simplification ratio in the shared atlas", "[runtime][hlod]") {
     TempDir tmp;
     write_model(tmp.dir, "red", "red.png", {255, 0, 0});
     write_model(tmp.dir, "leaf", "leaf.png", {0, 255, 0}, R"(,"alphaMode":"MASK","alphaCutoff":0.5)");
@@ -247,25 +274,14 @@ TEST_CASE("ECR-G09 HLOD bake: alpha-tested materials get their own primitive, so
     CHECK(r->cells[0].source_triangles == 256u);
     CHECK(count_leaf() == 128u);
     CHECK(r->cells[0].triangles - 128u < 128u / 2);
-    // The masked material is its own primitive sampling its source texture (repeat, source cutoff):
-    // the runtime builds the same mips as for the original prop, not an atlas's averaged ones.
-    CHECK(r->cells[0].primitives == 2u);
+    // Opaque and masked triangles share one primitive and one atlas, alpha-tested at the leaf's cutoff.
+    CHECK(r->cells[0].primitives == 1u);
     {
         auto glb = yr::asset::load_gltf_scene((tmp.dir / "cells" / "hlod" / "hlod_0_0.glb").string());
         REQUIRE(glb.has_value());
-        REQUIRE(glb->materials.size() == 2u);
-        CHECK(glb->materials[0].base_color_texture == "hlod_0_0.png");
-        CHECK(glb->materials[0].alpha_cutoff == 0.0f);
-        CHECK(glb->materials[1].base_color_texture == "../../leaf.png");
-        CHECK(glb->materials[1].alpha_cutoff == Catch::Approx(0.5f));
-        CHECK_FALSE(fs::exists(tmp.dir / "cells" / "hlod" / "hlod_0_0_1.png"));
-        // Leaf UVs keep the source tiling (0..2), not a clamped atlas tile.
-        float uv_max = 0.0f;
-        const auto& m = glb->meshes[0];
-        for (const auto& v : m.vertices) {
-            if (v.position[1] > 0.5f) uv_max = std::max(uv_max, v.uv0[0]);
-        }
-        CHECK(uv_max > 0.99f);
+        REQUIRE(glb->materials.size() == 1u);
+        CHECK(glb->materials[0].base_color_texture == "hlod_0_0.mips9.png");
+        CHECK(glb->materials[0].alpha_cutoff == Catch::Approx(0.5f));
     }
     // --masked-ratio simplifies the alpha triangles too.
     r = yr::cli::bake_hlod({.scene = scene, .masked_ratio = 0.25f});
@@ -273,6 +289,50 @@ TEST_CASE("ECR-G09 HLOD bake: alpha-tested materials get their own primitive, so
     CHECK(count_leaf() < 128u);
     CHECK_FALSE(yr::cli::bake_hlod({.scene = scene, .masked_ratio = 0.0f}).has_value());
     CHECK_FALSE(yr::cli::bake_hlod({.scene = scene, .masked_ratio = 1.5f}).has_value());
+}
+
+TEST_CASE("ECR-G09 HLOD bake: atlas tiles carry the source's own mips, wrapped, with the atlas cutoff",
+          "[runtime][hlod]") {
+    // 16 x 16 source: left half opaque blue, right half alpha 0.6 red. Cutoff 0.4 -> 0.5 in the tile.
+    yr::asset::ImageRgba8 src{.width = 16, .height = 16};
+    for (yr::u32 y = 0; y < 16; ++y) {
+        for (yr::u32 x = 0; x < 16; ++x) {
+            src.pixels.insert(src.pixels.end(), x < 8 ? std::initializer_list<yr::u8>{0, 0, 255, 255}
+                                                      : std::initializer_list<yr::u8>{255, 0, 0, 153});
+        }
+    }
+    const auto ref = yr::asset::generate_mip_chain(src, true);
+    std::vector<yr::asset::ImageRgba8> levels;
+    constexpr yr::u32 k = yr::cli::hlod_detail::kCellTiles;
+    for (yr::u32 l = 0; l < 4; ++l) { // tile 8 -> 1, two cells in a row (cell = k x tile wide)
+        levels.push_back({.width = (2 * k * 8) >> l, .height = 8u >> l});
+        levels.back().pixels.assign(levels.back().width * levels.back().height * 4, 0);
+    }
+    yr::cli::hlod_detail::write_tile(levels, 1, 8, src, {1, 1, 1, 1}, 0.4f, 0.5f);
+    for (yr::u32 l = 0; l < 4; ++l) {
+        const yr::u32 s = 8u >> l;
+        const auto& r = ref[l + 1]; // 16 -> tile 8: one level coarser than the source
+        REQUIRE(r.width == s);
+        const auto& lv = levels[l];
+        for (yr::u32 y = 0; y < s; ++y) {
+            for (yr::u32 x = 0; x < k * s; ++x) {
+                // Cell texel (x, y) shows tile texel (x mod s, y): the tile repeated k times.
+                const yr::u32 tx = x % s, ty = y;
+                const yr::u8* want = &r.pixels[(ty * s + tx) * 4];
+                const yr::u8* got = &lv.pixels[(y * lv.width + k * s + x) * 4];
+                CHECK(got[0] == want[0]);
+                CHECK(got[2] == want[2]);
+                const float a = want[3] / 255.0f;
+                CHECK((got[3] >= 128) == (a >= 0.4f)); // same alpha test at the remapped cutoff
+            }
+        }
+        // Cell (0, 0) is untouched.
+        CHECK(lv.pixels[3] == 0);
+    }
+    // A tile whose cutoff is the atlas's keeps its alpha bytes (same bilinear alpha test).
+    yr::cli::hlod_detail::write_tile(levels, 0, 8, src, {1, 1, 1, 1}, 0.4f, 0.4f);
+    CHECK(levels[0].pixels[(4 * levels[0].width + 8) * 4 + 3] == 255);
+    CHECK(levels[0].pixels[(4 * levels[0].width + 12) * 4 + 3] == 153);
 }
 
 TEST_CASE("ECR-G09 HLOD bake: runtime streams the baked proxies", "[runtime][hlod][gpu]") {

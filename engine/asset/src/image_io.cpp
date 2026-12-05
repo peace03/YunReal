@@ -1,6 +1,7 @@
 #include "yunreal/asset/image_io.hpp"
 #include <cmath>
 #include <array>
+#include <charconv>
 #include <cstring>
 #include <tuple>
 #include <algorithm>
@@ -374,6 +375,64 @@ std::vector<ImageRgba8> generate_mip_chain(const ImageRgba8& base, bool srgb) {
     }
     preserve_alpha_coverage(chain);
     return chain;
+}
+
+ImageRgba8 pack_mip_strip(std::span<const ImageRgba8> chain) {
+    if (chain.empty()) return {};
+    const ImageRgba8& base = chain.front();
+    ImageRgba8 out{.width = base.width, .height = base.height + (chain.size() > 1 ? chain[1].height : 0u)};
+    out.pixels.assign(static_cast<std::size_t>(out.width) * out.height * 4u, 0);
+    u32 x = 0;
+    for (std::size_t l = 0; l < chain.size(); ++l) {
+        const ImageRgba8& img = chain[l];
+        const u32 ox = l == 0 ? 0u : x;
+        const u32 oy = l == 0 ? 0u : base.height;
+        if (ox + img.width > out.width || oy + img.height > out.height) return {};
+        for (u32 y = 0; y < img.height; ++y) {
+            std::memcpy(&out.pixels[(static_cast<std::size_t>(oy + y) * out.width + ox) * 4u],
+                        &img.pixels[static_cast<std::size_t>(y) * img.width * 4u], img.width * 4u);
+        }
+        if (l > 0) x += img.width;
+    }
+    return out;
+}
+
+std::vector<ImageRgba8> unpack_mip_strip(const ImageRgba8& packed, u32 levels) {
+    std::vector<ImageRgba8> chain;
+    if (levels == 0 || levels > 16 || packed.width == 0) return chain;
+    const u32 w0 = packed.width;
+    const u32 h0 = levels > 1 ? packed.height * 2u / 3u : packed.height;
+    if ((w0 % (1u << (levels - 1))) != 0 || (h0 % (1u << (levels - 1))) != 0 ||
+        h0 + (levels > 1 ? h0 / 2u : 0u) != packed.height) {
+        return chain;
+    }
+    u32 x = 0;
+    for (u32 l = 0; l < levels; ++l) {
+        ImageRgba8 img{.width = w0 >> l, .height = h0 >> l};
+        const u32 ox = l == 0 ? 0u : x;
+        const u32 oy = l == 0 ? 0u : h0;
+        if (ox + img.width > packed.width) return {};
+        img.pixels.resize(static_cast<std::size_t>(img.width) * img.height * 4u);
+        for (u32 y = 0; y < img.height; ++y) {
+            std::memcpy(&img.pixels[static_cast<std::size_t>(y) * img.width * 4u],
+                        &packed.pixels[(static_cast<std::size_t>(oy + y) * packed.width + ox) * 4u], img.width * 4u);
+        }
+        if (l > 0) x += img.width;
+        chain.push_back(std::move(img));
+    }
+    return chain;
+}
+
+u32 mip_strip_levels(std::string_view filename) noexcept {
+    constexpr std::string_view tag = ".mips", ext = ".png";
+    if (!filename.ends_with(ext)) return 0;
+    filename.remove_suffix(ext.size());
+    const auto at = filename.rfind(tag);
+    if (at == std::string_view::npos) return 0;
+    const std::string_view digits = filename.substr(at + tag.size());
+    u32 n = 0;
+    const auto r = std::from_chars(digits.data(), digits.data() + digits.size(), n);
+    return r.ec == std::errc{} && r.ptr == digits.data() + digits.size() && !digits.empty() ? n : 0u;
 }
 
 ImageRgba8 resize_rgba8(const ImageRgba8& src, u32 width, u32 height) {

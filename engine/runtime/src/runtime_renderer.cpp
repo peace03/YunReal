@@ -146,6 +146,12 @@ namespace {
         log_warn("Material texture skipped (" + describe(image.error()) + ")");
         return {};
     }
+    // HLOD atlases carry their own tile-aware chain, cut where a tile is one texel (max LOD).
+    if (const u32 levels = asset::mip_strip_levels(detail::path_to_utf8(path.filename())); levels > 0) {
+        auto chain = asset::unpack_mip_strip(*image, levels);
+        if (chain.empty()) log_warn("Malformed mip strip skipped: " + detail::path_to_utf8(path));
+        return chain;
+    }
     return asset::generate_mip_chain(*image, srgb);
 }
 

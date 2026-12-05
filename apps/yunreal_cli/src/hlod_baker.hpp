@@ -1,7 +1,7 @@
 #pragma once
 // ECR-G09 offline HLOD baker: merges each World Partition cell's meshes into one simplified mesh
-// with a base-color atlas for its opaque materials (alpha-tested materials sample their source
-// textures), writing `<cells_dir>/hlod/hlod_<x>_<z>.glb`, `hlod_<x>_<z>[_<n>].png` and the
+// with one base-color atlas holding its own mip chain, writing `<cells_dir>/hlod/hlod_<x>_<z>.glb`,
+// `hlod_<x>_<z>.mips<N>.png` (asset::pack_mip_strip) and the
 // `hlod.manifest.json` the runtime streamer reads.
 
 #include "yunreal/asset/image_io.hpp"
@@ -19,7 +19,7 @@ namespace yr::cli {
 
 struct HlodBakeOptions {
     std::filesystem::path scene; ///< scene holding the WorldPartition entity
-    u32 tile_size = 256;         ///< atlas texels per source texture (incl. edge padding)
+    u32 tile_size = 256;         ///< atlas texels per source texture (power of two; cell kCellTiles x wide)
     u32 max_atlas_size = 4096;   ///< larger atlases are an error
     f32 ratio = 0.25f;           ///< target triangle fraction after simplification (opaque triangles)
     f32 masked_ratio = 1.0f;     ///< same for alpha-tested/blended triangles; 1 keeps them all
@@ -55,17 +55,25 @@ struct BakeVertex {
 };
 static_assert(sizeof(BakeVertex) == 32, "welded byte-wise: no padding");
 
-/// Writes one `tile`-sized square at (ox, oy) of `atlas`: `src` (prefiltered through its mip chain)
-/// times `factor` (linear), inside a `pad`-texel clamped border. Alpha is 255 when `cutoff` is 0,
-/// else 0/255 by `cutoff`: binary alpha keeps the runtime's coverage-preserving mips switched on.
-void write_tile(asset::ImageRgba8& atlas, u32 ox, u32 oy, u32 tile, u32 pad, const asset::ImageRgba8& src,
-                std::array<f32, 4> factor, f32 cutoff);
+/// Atlas cell width in tiles (odd): the tile repeats across the cell and UVs map to the middle copy,
+/// so filter taps up to (kCellTiles - 1) / 2 tiles off the tile still read the same texture.
+inline constexpr u32 kCellTiles = 3;
+
+/// Writes `src` times `factor` (linear) into cell `cx` of every level of a one-row atlas; cells are
+/// kCellTiles*`tile` x `tile` texels at level 0. Level L holds the source's own runtime mip
+/// (generate_mip_chain, so the same colour and alpha coverage) for a tile of tile>>L texels. The row
+/// is one tile high, so the repeat sampler wraps V inside the tile like the source; U repeats the
+/// tile across the cell (see kCellTiles). Alpha is 255 when `cutoff` is 0, else remapped so `cutoff` lands on the
+/// atlas material's `atlas_cutoff` (kept as is when they are equal: same bilinear alpha test).
+void write_tile(std::span<asset::ImageRgba8> levels, u32 cx, u32 tile, const asset::ImageRgba8& src,
+                std::array<f32, 4> factor, f32 cutoff, f32 atlas_cutoff);
 
 /// One GLB primitive: `count` indices from `first`, with its own material sampling `image_uri`.
 struct GlbPrimitive {
     u32 first = 0;
     u32 count = 0;
     std::string image_uri; ///< relative to the GLB
+    std::string mr_uri;    ///< optional metallicRoughnessTexture (G roughness, B metallic), relative too
     std::array<f32, 4> base_color_factor{1.0f, 1.0f, 1.0f, 1.0f};
     f32 metallic = 0.0f;
     f32 roughness = 1.0f;
