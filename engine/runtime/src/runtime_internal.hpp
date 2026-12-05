@@ -363,6 +363,8 @@ struct EngineRuntime::Impl {
     void commit_streamed_cells();
     /// Destroys a cell's entities and releases its model references (any state -> Unloaded).
     void unload_streamed_cell(streaming::Cell& cell);
+    /// Drops one reference per key (evicting models that reach zero) and clears `keys`.
+    void release_model_refs(std::vector<std::string>& keys);
     /// Drops a streamer-uploaded model from mesh_cache (and its now unused textures); the GPU
     /// objects are destroyed destroy_delay_frames later, once their last submission completed.
     void evict_streamed_model(const std::string& key);

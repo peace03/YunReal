@@ -204,6 +204,7 @@ void EngineRuntime::Impl::update_streaming(bool render) {
         }
         Cell& c = it->second;
         if (!p->ok) {
+            release_model_refs(c.model_refs); // the launch pins
             c.state = CellState::Unloaded;
             c.failed = true;
             ++s.stats.load_failures;
@@ -278,7 +279,18 @@ void EngineRuntime::Impl::update_streaming(bool render) {
                     .scene_dir = active_scene_dir,
                     .prepare_gpu = device != nullptr && pbr_initialized,
                 };
-                for (const auto& [key, model] : mesh_cache) req.resident_models.insert(key);
+                // Pin only models a committing / active cell references itself. Re-pinning one kept
+                // alive only by another loading cell's pin would chain while launches overlap and
+                // never evict it; the worker prepares those instead.
+                std::unordered_set<std::string> pins;
+                for (const auto& [other_coord, other] : s.cells) {
+                    if (other.state == CellState::Committing || other.state == CellState::Active) {
+                        pins.insert(other.model_refs.begin(), other.model_refs.end());
+                    }
+                }
+                for (const auto& [key, model] : mesh_cache) {
+                    if (!s.model_refs.contains(key) || pins.contains(key)) req.resident_models.insert(key);
+                }
                 for (const auto& [key, tex] : texture_cache) {
                     // A texture staged for a model still committing may yet be released: decode it.
                     if (!texture_staged(key)) req.resident_textures.insert(key);
@@ -286,6 +298,11 @@ void EngineRuntime::Impl::update_streaming(bool render) {
 #ifdef YR_RUNTIME_HAS_PHASE3
                 req.physics = physics_initialized ? &physics_world : nullptr;
 #endif
+                // The worker skips models resident now: pin the evictable ones until this cell
+                // takes its own references, or a cell unloading meanwhile would evict them and the
+                // commit would reload them on the main thread (glTF read + texture decode).
+                c->model_refs.assign(pins.begin(), pins.end());
+                for (const auto& key : c->model_refs) ++s.model_refs[key];
                 c->state = CellState::Loading;
                 if (config.synchronous_streaming) {
                     accept(streaming::load_cell(req));
@@ -372,8 +389,9 @@ void EngineRuntime::Impl::commit_streamed_cells() {
         streaming::CellPayload& p = *c.payload;
         if (c.state == CellState::Ready) {
             c.state = CellState::Committing;
-            c.model_refs = p.model_keys;
+            std::vector<std::string> pins = std::exchange(c.model_refs, p.model_keys);
             for (const auto& key : c.model_refs) ++s.model_refs[key];
+            release_model_refs(pins); // after taking the cell's own: a shared model never hits zero
         }
         while (c.next_model < p.models.size()) {
             if (!may_run()) { stopped = true; break; }

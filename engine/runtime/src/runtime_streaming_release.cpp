@@ -58,18 +58,24 @@ void EngineRuntime::Impl::unload_streamed_cell(streaming::Cell& c) {
     for (flecs::entity e : alive) {
         if (e.is_alive()) e.destruct(); // children may already be gone with their parent
     }
-    for (const auto& key : c.model_refs) {
+    release_model_refs(c.model_refs);
+    release_staged_textures(c.staged); // a model left half uploaded
+    const bool failed = c.failed;
+    c = streaming::Cell{};
+    c.failed = failed;
+    s.stats.cell_unloads += was_live ? 1u : 0u;
+}
+
+void EngineRuntime::Impl::release_model_refs(std::vector<std::string>& keys) {
+    StreamingState& s = *streaming;
+    for (const auto& key : keys) {
         const auto it = s.model_refs.find(key);
         if (it != s.model_refs.end() && --it->second == 0) {
             s.model_refs.erase(it);
             evict_streamed_model(key);
         }
     }
-    release_staged_textures(c.staged); // a model left half uploaded
-    const bool failed = c.failed;
-    c = streaming::Cell{};
-    c.failed = failed;
-    s.stats.cell_unloads += was_live ? 1u : 0u;
+    keys.clear();
 }
 
 void EngineRuntime::Impl::evict_streamed_model(const std::string& key) {

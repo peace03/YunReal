@@ -179,6 +179,24 @@ void write_textured_model(const fs::path& dir, const std::string& name, std::vec
     }
 }
 
+/// Cells 3 and 5 of a 10 m partition (load 12 m, unload 18 m, no HLOD) both draw the textured m.gltf.
+fs::path write_shared_model_world(const TempDir& tmp) {
+    write_textured_model(tmp.dir, "m");
+    write(tmp.dir / "cells" / "hlod.manifest.json",
+          R"({ "cells": [{ "cell": [3, 0], "hlod_mesh": "" }, { "cell": [5, 0], "hlod_mesh": "" }] })");
+    for (const int x : {3, 5}) {
+        write(tmp.dir / "cells" / ("cell_" + std::to_string(x) + "_0.yun.cell.json"),
+              R"({ "version": "1.0", "entities": [{ "id": "M", "components": { "Transform": { "position": [)" +
+                  std::to_string(x * 10 + 5) + R"(, 0, 5] }, "MeshRenderer": { "mesh": "m.gltf" } } }] })");
+    }
+    auto scene = tmp.dir / "world.yun.scene.json";
+    write(scene, R"({ "version": "1.0", "entities": [
+        { "id": "Cam", "components": { "Transform": { "position": [35, 2, 5] }, "Camera": { "primary": true } } },
+        { "id": "World", "components": { "Transform": {}, "WorldPartition": { "cells_dir": "cells", "cell_size_m": 10,
+          "load_radius_m": 12, "unload_radius_m": 18, "hlod_radius_m": 0, "destroy_delay_frames": 4 } } }] })");
+    return scene;
+}
+
 } // namespace
 
 TEST_CASE("ECR-G09 streaming 1: async sweep over 16x9 cells", "[runtime][streaming][gpu]") {
@@ -399,6 +417,28 @@ TEST_CASE("ECR-G09 streaming 10: 1.6 km traverse keeps residency and memory boun
     CHECK(peak_models <= 25u + 1u); // one model per active cell + the shared HLOD cube
     CHECK(peak_pending <= 25u * 3u); // evicted GPU data is reclaimed, not accumulated
     CHECK(seen.size() >= 16u * 3u);  // the sweep really crossed the whole 1.6 km span
+    CHECK(rt.streaming_stats().load_failures == 0u);
+    CHECK(rt.rhi_device()->validation_error_count() == 0u);
+}
+
+TEST_CASE("ECR-G09 streaming 10b: an async traverse without settling keeps residency bounded",
+          "[runtime][streaming][gpu]") {
+    TempDir tmp;
+    EngineRuntime rt;
+    if (!rt.initialize(gpu_config(false))) SKIP("Headless Vulkan runtime unavailable");
+    // One frame per 100 m step, so a new cell column launches every update while others load: a
+    // pin taken on a model kept alive only by another loading cell's pin would chain forever.
+    REQUIRE(rt.load_scene_file(write_world(tmp, {.cell = 100.0f})).has_value());
+    yr::u32 peak_models = 0;
+    for (int pass = 0; pass < 2; ++pass) {
+        for (float x = 50.0f; x <= 1550.0f; x += 100.0f) {
+            move_camera(rt, pass == 0 ? x : 1600.0f - x, 450.0f);
+            (void)frame(rt);
+            peak_models = std::max(peak_models, rt.streaming_stats().resident_models);
+        }
+    }
+    // Active cells (<= 25) + cells still loading or committing (<= one 5-cell column ahead) + the cube.
+    CHECK(peak_models <= 25u + 5u + 1u);
     CHECK(rt.streaming_stats().load_failures == 0u);
     CHECK(rt.rhi_device()->validation_error_count() == 0u);
 }
@@ -629,4 +669,65 @@ TEST_CASE("ECR-G09 streaming 15: a host that only steps after rendering commits 
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
     CHECK(active);
+}
+
+TEST_CASE("ECR-G09 streaming 16: a model a loading cell relies on is not evicted before that cell commits",
+          "[runtime][streaming][gpu]") {
+    TempDir tmp;
+    // Y (cell 3) and X (cell 5) share m.gltf. X starts loading while Y keeps m resident, so X's worker
+    // skips m; Y unloads before X commits. Evicting m then forced X's commit to reload it on the main
+    // thread (glTF read + texture decode inside the frame).
+    const auto scene = write_shared_model_world(tmp);
+    EngineRuntime rt;
+    if (!rt.initialize(gpu_config(false))) SKIP("Headless Vulkan runtime unavailable");
+    REQUIRE(rt.load_scene_file(scene).has_value());
+    settle(rt);
+    const auto base = rt.streaming_stats();
+    REQUIRE(base.cells_active == 1u);
+    move_camera(rt, 44.0f, 5.0f); // X in range (6 m), Y kept (4 m): X launches with m resident
+    (void)frame(rt);
+    std::this_thread::sleep_for(std::chrono::milliseconds(300)); // X's worker finishes
+    move_camera(rt, 60.0f, 5.0f); // Y leaves (20 m > 18 m) in the update that accepts X
+    (void)frame(rt);
+    auto s = rt.streaming_stats();
+    CHECK(s.pending_destroys == 0u); // m (buffers + textures) was not evicted
+    settle(rt);
+    s = rt.streaming_stats();
+    CHECK(s.cells_active == 1u);
+    CHECK(s.resident_models == base.resident_models);
+    CHECK(s.resident_textures == base.resident_textures);
+    CHECK(s.pending_destroys == 0u);
+    CHECK(rt.rhi_device()->validation_error_count() == 0u);
+}
+
+TEST_CASE("ECR-G09 streaming 17: launch pins are released by an unload mid-load and by a scene reset",
+          "[runtime][streaming][gpu]") {
+    TempDir tmp;
+    const auto scene = write_shared_model_world(tmp);
+    EngineRuntime rt;
+    if (!rt.initialize(gpu_config(false))) SKIP("Headless Vulkan runtime unavailable");
+    REQUIRE(rt.load_scene_file(scene).has_value());
+    settle(rt);
+    REQUIRE(rt.streaming_stats().resident_models == 1u);
+
+    SECTION("unloading the loading cell and the active one evicts the shared model") {
+        move_camera(rt, 44.0f, 5.0f); // X launches pinning m (Y active)
+        (void)frame(rt);
+        move_camera(rt, 150.0f, 5.0f); // both leave before X commits
+        (void)frame(rt);
+        settle(rt);
+        const auto s = rt.streaming_stats();
+        CHECK(s.cells_active == 0u);
+        CHECK(s.resident_models == 0u); // no pin left behind on m
+    }
+    SECTION("reloading the scene while a cell loads drops its pins") {
+        move_camera(rt, 44.0f, 5.0f);
+        (void)frame(rt);
+        REQUIRE(rt.load_scene_file(scene).has_value()); // joins the worker, resets streaming
+        CHECK(rt.streaming_stats().resident_models == 0u);
+        settle(rt);
+        CHECK(rt.streaming_stats().cells_active == 1u);
+        CHECK(rt.streaming_stats().resident_models == 1u);
+    }
+    CHECK(rt.rhi_device()->validation_error_count() == 0u);
 }
