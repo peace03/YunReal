@@ -16,7 +16,8 @@ namespace {
 /// A cullable draw whose world bounds miss the pass's clip volume draws nothing there.
 [[nodiscard]] bool outside_pass(const PbrDrawItem& draw, const Mat4& view_proj) noexcept {
     const auto& b = draw.world_bounds;
-    return draw.cullable && aabb_outside_clip(view_proj, Vec3(b[0], b[1], b[2]), Vec3(b[3], b[4], b[5]));
+    return draw.cullable &&
+           aabb_outside_clip(view_proj, Vec3(b[0], b[1], b[2]), Vec3(b[3], b[4], b[5]), kDrawCullMargin);
 }
 
 } // namespace

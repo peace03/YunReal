@@ -94,8 +94,9 @@ std::vector<ClipmapPatch> cull_and_sort_patches(std::span<const ClipmapPatch> pa
         if (x0 > x1 || z0 > z1) {
             continue;
         }
+        // Margin 0: the patch set (and so the terrain output) is exactly the pre-helper one.
         if (aabb_outside_clip(view_proj, bounds.origin + Vec3(x0, bounds.min_height, z0),
-                              bounds.origin + Vec3(x1, bounds.max_height, z1))) {
+                              bounds.origin + Vec3(x1, bounds.max_height, z1), 0.0f)) {
             continue;
         }
         const Vec2 center(0.5f * (x0 + x1), 0.5f * (z0 + z1));
