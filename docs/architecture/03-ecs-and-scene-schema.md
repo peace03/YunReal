@@ -78,13 +78,16 @@ Instead of rewriting a 5,000-line scene file and risking accidental entity delet
 
 ```powershell
 yunreal_cli hlod bake --scene <scene.yun.scene.json> [--tile-size 256] [--max-atlas 4096] [--ratio 0.25]
+                      [--masked-ratio 1.0]
 ```
 
 - 씬에서 첫 `WorldPartition` 엔티티의 `cells_dir`·`Transform.position`(원점)을 읽고, `cells_dir`의 모든 `cell_<x>_<z>.yun.cell.json`을 좌표 순서로 굽습니다.
-- 셀마다 보이는 `MeshRenderer`의 glTF 인스턴스를 월드 공간(부모 계층 포함)에서 원점을 뺀 좌표로 펼칩니다. 런타임이 프록시를 원점에 놓기 때문입니다. 서로 다른 (베이스 컬러 텍스처, `baseColorFactor`) 조합마다 아틀라스 타일 하나를 만들고(팩터는 선형 공간에서 곱함, 가장자리 패딩 `tile/32`), meshoptimizer로 용접·단순화(`--ratio`, 오차 2%)합니다.
-- 산출물: `<cells_dir>/hlod/hlod_<x>_<z>.glb`(POSITION/NORMAL/TEXCOORD_0, 머티리얼 1개, MASK 원본이 하나라도 있으면 MASK 0.5), 같은 이름의 `.png` 아틀라스, 런타임이 그대로 읽는 `<cells_dir>/hlod.manifest.json`(`hlod_mesh`는 씬 기준 상대 경로). 런타임 코드·셰이더는 바뀌지 않습니다.
+- 셀마다 보이는 `MeshRenderer`의 glTF 인스턴스를 월드 공간(부모 계층 포함)에서 원점을 뺀 좌표로 펼칩니다. 런타임이 프록시를 원점에 놓기 때문입니다. 서로 다른 (베이스 컬러 텍스처, `baseColorFactor`, 알파 컷오프) 조합마다 아틀라스 타일 하나를 만들고(팩터는 선형 공간에서 곱함), meshoptimizer로 용접·단순화합니다. 불투명 삼각형은 `--ratio`, 알파 테스트 삼각형은 `--masked-ratio`(기본 1 = 단순화 안 함)로 따로 줄입니다(오차 2%).
+- 아틀라스(셀당 1장, 드로 1개): 텍스처마다 `kCellTiles`(3)×`tile` × `tile` 칸을 한 줄로 놓습니다. 칸에는 타일을 가로로 3번 반복하고 UV는 가운데 사본에 매핑합니다. 줄 높이가 타일 하나라서 V는 머티리얼 샘플러의 repeat가 타일 안에서 감고, 가로 여백은 8x 비등방 탭이 이웃 칸을 덜 읽게 합니다. 베이커가 밉 체인을 직접 씁니다. 레벨 L의 타일은 원본 텍스처의 런타임 밉(`generate_mip_chain`, Castaño 알파 보정 포함) 중 같은 화면 크기 레벨이고, 체인은 타일이 1텍셀인 레벨에서 끝납니다(max LOD). 그래서 원경 서브픽셀 잎·억새 카드가 원본과 같은 색·알파 커버리지를 읽습니다. 머티리얼 컷오프는 삼각형이 가장 많은 알파 텍스처의 값이고, 다른 알파 텍스처는 그 값으로 재매핑합니다.
+- 산출물: `<cells_dir>/hlod/hlod_<x>_<z>.glb`(POSITION/NORMAL/TEXCOORD_0, 프리미티브·머티리얼 1개, 알파 원본이 있으면 MASK), 밉 체인을 한 장에 담은 `hlod_<x>_<z>.mips<N>.png`(`asset::pack_mip_strip`: 레벨 0 아래 줄에 레벨 1..을 나란히), 텍스처별 거칠기(G)·금속성(B) 상수를 같은 배치로 담은 `hlod_<x>_<z>_mr.mips1.png`(머티리얼 팩터는 1), 런타임이 읽는 `<cells_dir>/hlod.manifest.json`(`hlod_mesh`는 씬 기준 상대 경로).
+- 런타임: 파일 이름이 `<stem>.mips<N>.png`인 텍스처만 `asset::unpack_mip_strip`으로 미리 구운 N레벨 체인을 올립니다. 그 밖의 텍스처·샘플러 경로와 셰이더는 그대로입니다.
 - 오류(아무것도 쓰지 않음): 셀 파일 없음, 보이는 메시가 없는 셀, 비유한 좌표·법선·UV, 베이스 컬러 텍스처가 없거나 읽을 수 없는 머티리얼, `procedural://` 메시, `--max-atlas`를 넘는 아틀라스, 씬 디렉터리 밖을 가리키는 `cells_dir`(절대 경로·`..` 포함), u32 인덱스나 GLB 32비트 길이를 넘는 병합 메시, 잘못된 옵션.
 - 변환: 행렬식이 음수인(반사) 변환은 삼각형 감김 순서를 뒤집어 앞면을 유지하고, 행렬식이 0인(0 스케일) 인스턴스는 런타임에도 그려지지 않으므로 건너뜁니다.
 - 쓰기: 모든 파일을 `<cells_dir>/hlod.tmp`에 쓴 뒤 기존 `hlod` 디렉터리와 통째로 교체하고 매니페스트를 마지막에 옮깁니다. 중간에 실패하면 임시 파일을 지우고 이전 `hlod` 디렉터리와 매니페스트를 그대로 둡니다. `hlod` 디렉터리는 베이커 전용이므로 다른 파일을 두지 마십시오.
 - 같은 입력이면 바이트 단위로 같은 출력이 나옵니다(테스트: `tests/unit/runtime/test_runtime_hlod_bake.cpp`).
-- 한계: 아틀라스 타일은 반복되지 않으므로 UV를 삼각형 단위로 한 반복 구간으로 옮긴 뒤 [0,1]로 자릅니다(한 반복을 넘는 삼각형은 늘어남). 노멀·ORM·이미시브 텍스처와 `MeshRenderer.material` 오버라이드는 굽지 않고, 금속성·거칠기는 삼각형 수 가중 평균 상수입니다.
+- 한계: UV를 삼각형 단위로 한 반복 구간으로 옮긴 뒤 U만 [0,1]로 자릅니다(U로 한 반복을 넘는 삼각형은 늘어남, V는 repeat). 노멀·이미시브 텍스처와 `MeshRenderer.material` 오버라이드는 굽지 않고, 금속성·거칠기는 텍스처별 삼각형 수 가중 평균 상수입니다. `doubleSided`는 셀 안에 하나라도 있으면 셀 전체에 켜집니다. 아주 비스듬한 서브픽셀 카드의 U 방향 비등방 탭은 여전히 이웃 칸에 닿을 수 있습니다(가로 여백 1타일).
