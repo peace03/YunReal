@@ -3,6 +3,7 @@
 #include "rhi_format_utils.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <limits>
 #include <utility>
 
@@ -41,6 +42,11 @@ void RhiCommandListVk::begin() {
     copied_buffers_.clear();
     pass_timings_.clear();
     recorded_ops_.clear();
+    volatile_ops_ = {};
+    volatile_prev_sets_.clear();
+    volatile_sources_.clear();
+    volatile_bind_point_.reset();
+    volatile_slot_writes_.clear();
 
     if (!nvrhi_cmd_) {
         is_open_ = false;
@@ -392,13 +398,25 @@ void RhiCommandListVk::set_storage_buffer(u32 set, u32 binding, BufferHandle buf
 
 bool RhiCommandListVk::build_binding_sets(const std::vector<BindingSetLayoutInfo>& layouts,
                                             nvrhi::BindingSetVector& out_sets,
-                                            std::string_view op_name) {
+                                            std::string_view op_name,
+                                            BindPoint bind_point) {
     out_sets.resize(0);
+    volatile_ops_ = {};
+    if (volatile_bind_point_ != bind_point) {
+        volatile_sources_.clear(); // that bind point may hold older versions: rewrite (and rebind)
+        volatile_prev_sets_.clear(); // NVRHI resets the other bind points' state on a switch
+        volatile_bind_point_ = bind_point;
+    }
+    std::vector<VolatilePrevSet> current_sets;
+    std::vector<u8> set_flags; // bit0 handle changed, bit1 old key changed, bit2 has UAVs
     for (const auto& layout_info : layouts) {
         nvrhi::BindingSetDesc set_desc;
+        VolatilePrevSet current;
+        bool has_uavs = false;
         for (const auto& item : layout_info.items) {
             const auto key = std::make_pair(layout_info.set, item.binding);
             const BindingKind kind = resolve_binding_kind(item);
+            has_uavs = has_uavs || kind == BindingKind::TextureUav || kind == BindingKind::StorageBufferUav;
 
             switch (kind) {
             case BindingKind::TextureSrv: {
@@ -541,6 +559,37 @@ bool RhiCommandListVk::build_binding_sets(const std::vector<BindingSetLayoutInfo
                               "Bound uniform buffer range exceeds buffer size.");
                     return false;
                 }
+                if (layout_info.volatile_cbs) {
+                    if (!buf->cpu_shadow) {
+                        set_error(ErrorCode::InvalidArgument,
+                                  "Constant buffer binding needs a buffer created with uniform_buffer.");
+                        return false;
+                    }
+                    // A shader reads at most maxUniformBufferRange (64 KiB) of a constant buffer.
+                    constexpr u64 kMaxRange = 65536;
+                    const u64 bytes = (std::min)((size > 0) ? size : (buf->desc.size_bytes - offset), kMaxRange);
+                    const auto slot = std::make_tuple(layout_info.set, item.binding,
+                                                      (std::max)(std::bit_ceil(bytes), u64{256}));
+                    u32& writes = volatile_slot_writes_[slot];
+                    const auto [set_idx, binding_idx, size_class] = slot;
+                    nvrhi::IBuffer* dst = device_.volatile_constant_buffer(
+                        set_idx, binding_idx, size_class, writes / RhiDeviceVk::volatile_versions_per_list(size_class));
+                    if (!dst) {
+                        set_error(ErrorCode::RhiError, "Failed to create a volatile constant buffer.");
+                        return false;
+                    }
+                    const std::tuple<const void*, u64, u64> source{buf->cpu_shadow.get(), offset, bytes};
+                    auto [latest, inserted] = volatile_sources_.try_emplace(dst, source);
+                    if (inserted || latest->second != source) {
+                        latest->second = source;
+                        ++writes;
+                        volatile_ops_.writes.push_back(VolatileWrite{
+                            .dst = dst, .src = buf->cpu_shadow, .offset_bytes = offset, .size_bytes = bytes});
+                    }
+                    current.cbs.emplace_back(buf->buffer.Get(), offset, size);
+                    set_desc.addItem(nvrhi::BindingSetItem::ConstantBuffer(item.binding, dst));
+                    break;
+                }
                 const nvrhi::BufferRange range =
                     (offset == 0 && size == 0)
                         ? nvrhi::EntireBuffer
@@ -562,8 +611,30 @@ bool RhiCommandListVk::build_binding_sets(const std::vector<BindingSetLayoutInfo
             return false;
         }
         out_sets.push_back(binding_set.Get());
+        current.set = binding_set.Get();
+        const usize i = current_sets.size();
+        const bool handle_changed = i >= volatile_prev_sets_.size() || volatile_prev_sets_[i].set != current.set;
+        const bool key_changed = handle_changed || volatile_prev_sets_[i].cbs != current.cbs;
+        set_flags.push_back(static_cast<u8>((handle_changed ? 1u : 0u) | (key_changed ? 2u : 0u) | (has_uavs ? 4u : 0u)));
+        current_sets.push_back(std::move(current));
         active_binding_sets_.push_back(std::move(binding_set));
     }
+    // Mirror NVRHI's insertResourceBarriersForBindingSets as if the old keys were the handles:
+    // when any old key changed, changed sets and sets with UAVs get their states re-required.
+    const bool size_changed = current_sets.size() != volatile_prev_sets_.size();
+    const bool any_handle = size_changed || std::ranges::any_of(set_flags, [](u8 f) { return (f & 1u) != 0; });
+    const bool any_key = any_handle || std::ranges::any_of(set_flags, [](u8 f) { return (f & 2u) != 0; });
+    if (any_key) {
+        for (usize i = 0; i < set_flags.size(); ++i) {
+            const u8 f = set_flags[i];
+            const bool nvrhi_restates = any_handle && ((f & 1u) != 0 || (f & 4u) != 0);
+            const bool old_restated = (f & 2u) != 0 || (f & 4u) != 0;
+            if (old_restated && !nvrhi_restates) {
+                volatile_ops_.restates.push_back(current_sets[i].set);
+            }
+        }
+    }
+    volatile_prev_sets_ = std::move(current_sets);
     return true;
 }
 
@@ -595,7 +666,8 @@ void RhiCommandListVk::draw_indexed(const DrawIndexedDesc& desc) {
     }
     current_graphics_state_.setIndexBuffer(index_buffer_);
 
-    if (!build_binding_sets(pipeline->binding_layouts, current_graphics_state_.bindings, "draw_indexed")) {
+    if (!build_binding_sets(pipeline->binding_layouts, current_graphics_state_.bindings, "draw_indexed",
+                            BindPoint::Graphics)) {
         return;
     }
 
@@ -607,7 +679,8 @@ void RhiCommandListVk::draw_indexed(const DrawIndexedDesc& desc) {
     args.startInstanceLocation = desc.first_instance;
 
     nvrhi::GraphicsState state = current_graphics_state_;
-    recorded_ops_.push_back([state, args](nvrhi::ICommandList& cmd) {
+    recorded_ops_.push_back([this, vol = std::move(volatile_ops_), state, args](nvrhi::ICommandList& cmd) {
+        apply_volatile_ops(cmd, vol);
         cmd.setGraphicsState(state);
         cmd.drawIndexed(args);
     });
@@ -640,7 +713,7 @@ void RhiCommandListVk::draw(const DrawDesc& desc) {
     }
     current_graphics_state_.setIndexBuffer(nvrhi::IndexBufferBinding{});
 
-    if (!build_binding_sets(pipeline->binding_layouts, current_graphics_state_.bindings, "draw")) {
+    if (!build_binding_sets(pipeline->binding_layouts, current_graphics_state_.bindings, "draw", BindPoint::Graphics)) {
         return;
     }
 
@@ -651,7 +724,8 @@ void RhiCommandListVk::draw(const DrawDesc& desc) {
     args.startInstanceLocation = desc.first_instance;
 
     nvrhi::GraphicsState state = current_graphics_state_;
-    recorded_ops_.push_back([state, args](nvrhi::ICommandList& cmd) {
+    recorded_ops_.push_back([this, vol = std::move(volatile_ops_), state, args](nvrhi::ICommandList& cmd) {
+        apply_volatile_ops(cmd, vol);
         cmd.setGraphicsState(state);
         cmd.draw(args);
     });
@@ -722,7 +796,7 @@ void RhiCommandListVk::dispatch(u32 groups_x, u32 groups_y, u32 groups_z,
 
     nvrhi::ComputeState compute_state;
     compute_state.setPipeline(cp->pipeline);
-    if (!build_binding_sets(cp->binding_layouts, compute_state.bindings, "dispatch")) {
+    if (!build_binding_sets(cp->binding_layouts, compute_state.bindings, "dispatch", BindPoint::Compute)) {
         return;
     }
 
@@ -732,10 +806,12 @@ void RhiCommandListVk::dispatch(u32 groups_x, u32 groups_y, u32 groups_z,
     }
 
     recorded_ops_.push_back(
-        [compute_state, groups_x, groups_y, groups_z, timer_query](nvrhi::ICommandList& cmd) {
+        [this, vol = std::move(volatile_ops_), compute_state, groups_x, groups_y, groups_z,
+         timer_query](nvrhi::ICommandList& cmd) {
             if (timer_query) {
                 cmd.beginTimerQuery(timer_query);
             }
+            apply_volatile_ops(cmd, vol);
             cmd.setComputeState(compute_state);
             cmd.dispatch(groups_x, groups_y, groups_z);
             if (timer_query) {
@@ -863,6 +939,16 @@ void RhiCommandListVk::record_write_texture(nvrhi::ITexture* texture,
     recorded_ops_.push_back([tex, payload, row_pitch, mip_level, array_slice](nvrhi::ICommandList& cmd) {
         cmd.writeTexture(tex, array_slice, mip_level, payload->data(), row_pitch, 0);
     });
+}
+
+void RhiCommandListVk::apply_volatile_ops(nvrhi::ICommandList& cmd, const VolatileOps& ops) {
+    // Shadows are read here (submit time), when the GPU copy of the buffer would be current too.
+    for (const VolatileWrite& w : ops.writes) {
+        cmd.writeBuffer(w.dst, w.src->data() + w.offset_bytes, w.size_bytes);
+    }
+    for (nvrhi::IBindingSet* set : ops.restates) {
+        cmd.setResourceStatesForBindingSet(set);
+    }
 }
 
 void RhiCommandListVk::encode_to_nvrhi() {

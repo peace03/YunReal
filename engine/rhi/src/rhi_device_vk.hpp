@@ -28,9 +28,12 @@
 #undef far
 #endif
 
+#include <algorithm>
 #include <atomic>
 #include <unordered_map>
+#include <map>
 #include <memory>
+#include <tuple>
 #include <vector>
 
 namespace yr::rhi {
@@ -44,6 +47,10 @@ struct InternalTexture {
 struct InternalBuffer {
     nvrhi::BufferHandle buffer;
     BufferDesc desc;
+    /// Uniform buffers only: CPU copy of every upload_buffer write. Constant buffer bindings of
+    /// volatile layouts copy their bound range from here into a volatile constant buffer when the
+    /// command list is encoded (submit), which is when the GPU copy would also be current.
+    std::shared_ptr<std::vector<u8>> cpu_shadow;
     u64 last_copy_submission = 0; ///< submission of the latest copy_buffer into it (read_buffer)
 };
 
@@ -56,6 +63,10 @@ struct BindingSetLayoutInfo {
     u32 set = 0;
     nvrhi::BindingLayoutHandle layout;
     std::vector<ResourceBindingDesc> items;
+    /// Constant buffers of this layout are volatile (dynamic offsets): the binding set holds a
+    /// per-slot volatile buffer instead of (buffer, offset), so per-draw UBO ring offsets do not
+    /// enter the binding set key.
+    bool volatile_cbs = false;
 };
 
 struct InternalPipeline {
@@ -89,8 +100,12 @@ struct InternalAccelStruct {
 };
 
 /// Builds per-set NVRHI binding layouts from RHI binding descriptions.
+/// allow_volatile_cbs: constant buffers become volatile (dynamic offsets, kept out of binding set
+/// keys). Compute pipelines pass false: on NVIDIA 621.40 the GTAO compute shader produced 1-2 LSB
+/// different results with dynamic UBOs although the bytes were identical (G09 B2 12-view check).
 [[nodiscard]] Result<std::vector<BindingSetLayoutInfo>> build_binding_layouts(
-    nvrhi::IDevice* nvrhi_device, const std::vector<ResourceBindingDesc>& bindings);
+    nvrhi::IDevice* nvrhi_device, const std::vector<ResourceBindingDesc>& bindings,
+    bool allow_volatile_cbs);
 
 class RhiCommandListVk;
 
@@ -359,10 +374,25 @@ private:
     u64 binding_cache_tick_ = 0;
     void evict_stale_binding_sets();
 
+    /// Volatile constant buffers by (set, binding, size class, instance).
+    std::map<std::tuple<u32, u32, u64, u32>, nvrhi::BufferHandle> volatile_cbs_;
+
 public:
     [[nodiscard]] Result<void> flush_uploads();
     [[nodiscard]] nvrhi::BindingSetHandle get_or_create_binding_set(const nvrhi::BindingSetDesc& desc,
                                                                     nvrhi::IBindingLayout* layout);
+    /// Volatile constant buffer of `size_class` bytes (power of two) for one binding slot. Slots
+    /// never share one, so two constant buffers of a draw never overwrite each other's version.
+    /// A version stays in use until its submission completes; a command list writes at most
+    /// volatile_versions_per_list() versions into one instance before moving to the next, so up
+    /// to kVolatileListsInFlight lists in flight never exhaust an instance.
+    [[nodiscard]] nvrhi::IBuffer* volatile_constant_buffer(u32 set, u32 binding, u64 size_class, u32 instance);
+    static constexpr u32 kVolatileListsInFlight = 8;
+    /// 256 KiB of versions per list and instance (2 MiB host-visible per instance): 1024 versions
+    /// of 256 B (per-draw constants), down to 8 of 32 KiB and up.
+    [[nodiscard]] static constexpr u32 volatile_versions_per_list(u64 size_class) noexcept {
+        return static_cast<u32>(std::clamp<u64>((256ull * 1024ull) / size_class, 8ull, 1024ull));
+    }
 
 private:
     void sample_completed_epoch();

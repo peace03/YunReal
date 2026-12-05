@@ -81,7 +81,7 @@ Result<MeshletPipelineHandle> RhiDeviceVk::create_meshlet_pipeline(
     rs.depthStencilState.depthWriteEnable = has_depth && desc.depth_write;
     rs.depthStencilState.depthFunc = to_nvrhi_compare_func(desc.depth_compare);
 
-    auto layouts_res = build_binding_layouts(nvrhi_device_.Get(), desc.binding_layouts);
+    auto layouts_res = build_binding_layouts(nvrhi_device_.Get(), desc.binding_layouts, true);
     if (!layouts_res) {
         return std::unexpected(layouts_res.error());
     }
