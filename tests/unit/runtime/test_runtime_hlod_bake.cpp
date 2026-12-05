@@ -200,6 +200,12 @@ TEST_CASE("ECR-G09 HLOD bake: merged mesh + atlas, deterministic", "[runtime][hl
         }
     }
 
+    // One repeat sampler: the atlas row relies on V wrapping inside the tile.
+    const auto glb_text = slurp(tmp.dir / "cells" / "hlod" / "hlod_0_0.glb");
+    CHECK(glb_text.find(R"("samplers":[{"wrapS":10497,"wrapT":10497}])") != std::string::npos);
+    CHECK(r->warnings.empty());
+    CHECK(c0.tile_size == 256u);
+
     // Same input -> byte-identical output.
     const auto glb_a = slurp(tmp.dir / "cells" / "hlod" / "hlod_0_0.glb");
     const auto png_a = slurp(tmp.dir / "cells" / "hlod" / "hlod_0_0.mips9.png");
@@ -237,8 +243,12 @@ TEST_CASE("ECR-G09 HLOD bake: invalid inputs fail and write nothing", "[runtime]
     SECTION("procedural mesh has no texture") {
         expect_fail(entity("P", "procedural://cube", "{}"), "procedural");
     }
-    SECTION("atlas too large") {
-        expect_fail(entity("A", "red.gltf", "{}"), "exceeds --max-atlas", 256);
+    SECTION("atlas too large even at tile 8") {
+        TempDir tmp;
+        auto r = yr::cli::bake_hlod({.scene = write_world(tmp), .tile_size = 8, .max_atlas_size = 16});
+        REQUIRE_FALSE(r.has_value());
+        CHECK(yr::describe(r.error()).find("exceeds --max-atlas") != std::string::npos);
+        CHECK_FALSE(fs::exists(tmp.dir / "cells" / "hlod"));
     }
     SECTION("no partition / bad options") {
         TempDir tmp;
@@ -280,7 +290,7 @@ TEST_CASE("ECR-G09 HLOD bake: alpha-tested triangles keep their own simplificati
         auto glb = yr::asset::load_gltf_scene((tmp.dir / "cells" / "hlod" / "hlod_0_0.glb").string());
         REQUIRE(glb.has_value());
         REQUIRE(glb->materials.size() == 1u);
-        CHECK(glb->materials[0].base_color_texture == "hlod_0_0.mips9.png");
+        CHECK(glb->materials[0].base_color_texture == "hlod_0_0.mips7.png");  // default tile 64
         CHECK(glb->materials[0].alpha_cutoff == Catch::Approx(0.5f));
     }
     // --masked-ratio simplifies the alpha triangles too.
@@ -333,6 +343,48 @@ TEST_CASE("ECR-G09 HLOD bake: atlas tiles carry the source's own mips, wrapped, 
     yr::cli::hlod_detail::write_tile(levels, 0, 8, src, {1, 1, 1, 1}, 0.4f, 0.4f);
     CHECK(levels[0].pixels[(4 * levels[0].width + 8) * 4 + 3] == 255);
     CHECK(levels[0].pixels[(4 * levels[0].width + 12) * 4 + 3] == 153);
+}
+
+TEST_CASE("ECR-G09 HLOD bake: a row too wide for --max-atlas shrinks that cell's tile with a warning",
+          "[runtime][hlod]") {
+    TempDir tmp;
+    const auto scene = write_world(tmp);
+    // Cell (0, 0): 2 textures x 3 x 256 = 1536 > 1024 -> tile 128; cell (1, 0): 768 fits at 256.
+    auto r = yr::cli::bake_hlod({.scene = scene, .tile_size = 256, .max_atlas_size = 1024});
+    REQUIRE(r.has_value());
+    constexpr yr::u32 k = yr::cli::hlod_detail::kCellTiles;
+    CHECK(r->cells[0].tile_size == 128u);
+    CHECK(r->cells[0].atlas == std::array<yr::u32, 2>{2 * k * 128, 128});
+    CHECK(r->cells[1].tile_size == 256u);
+    REQUIRE(r->warnings.size() == 1u);
+    CHECK(r->warnings[0].find("tile 256 -> 128") != std::string::npos);
+    CHECK(fs::exists(tmp.dir / "cells" / "hlod" / "hlod_0_0.mips8.png"));
+    // The default options bake it as is.
+    auto d = yr::cli::bake_hlod({.scene = scene});
+    REQUIRE(d.has_value());
+    CHECK(d->cells[0].tile_size == 64u);
+    CHECK(d->warnings.empty());
+}
+
+TEST_CASE("ECR-G09 HLOD bake: an unloadable metallic-roughness texture is a warning, read once",
+          "[runtime][hlod]") {
+    TempDir tmp;
+    const auto scene = write_world(tmp);
+    // red.gltf now also names a metallic-roughness texture that does not exist.
+    std::string gltf = slurp(tmp.dir / "red.gltf");
+    const auto at = [&](const std::string& a, const std::string& b) {
+        const auto pos = gltf.find(a);
+        REQUIRE(pos != std::string::npos);
+        gltf.replace(pos, a.size(), b);
+    };
+    at(R"("metallicFactor":0})", R"("metallicFactor":0,"metallicRoughnessTexture":{"index":1}})");
+    at(R"("textures":[{"source":0}])", R"("textures":[{"source":0},{"source":1}])");
+    at(R"("images":[{"uri":"red.png"}])", R"("images":[{"uri":"red.png"},{"uri":"no_mr.png"}])");
+    write(tmp.dir / "red.gltf", gltf);
+    auto r = yr::cli::bake_hlod({.scene = scene});
+    REQUIRE(r.has_value());
+    REQUIRE(r->warnings.size() == 1u); // red.gltf is in both cells: one warning
+    CHECK(r->warnings[0].find("metallic-roughness texture ignored") != std::string::npos);
 }
 
 TEST_CASE("ECR-G09 HLOD bake: runtime streams the baked proxies", "[runtime][hlod][gpu]") {

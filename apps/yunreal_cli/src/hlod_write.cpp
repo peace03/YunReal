@@ -112,10 +112,9 @@ Result<std::vector<u8>> encode_glb(std::span<const BakeVertex> verts, std::span<
     const usize vc = verts.size();
     std::string primitives, materials, textures, images, index_accessors;
     usize tex_count = 0;
-    auto add_texture = [&](const std::string& uri, bool repeat) {
+    auto add_texture = [&](const std::string& uri) {
         const std::string t = std::to_string(tex_count);
-        textures += (tex_count == 0 ? "" : ",") + std::string(R"({"source":)") + t + R"(,"sampler":)" +
-                    (repeat ? "1" : "0") + "}";
+        textures += (tex_count == 0 ? "" : ",") + std::string(R"({"source":)") + t + R"(,"sampler":0})";
         images += (tex_count++ == 0 ? "" : ",") + std::string(R"({"uri":")") + uri + R"("})";
         return t;
     };
@@ -126,8 +125,8 @@ Result<std::vector<u8>> encode_glb(std::span<const BakeVertex> verts, std::span<
         primitives += sep + R"({"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2},"indices":)" +
                       std::to_string(3 + i) + R"(,"material":)" + k + "}";
         const auto& f = p.base_color_factor;
-        const std::string base_tex = add_texture(p.image_uri, p.repeat);
-        const std::string mr_tex = p.mr_uri.empty() ? std::string() : add_texture(p.mr_uri, p.repeat);
+        const std::string base_tex = add_texture(p.image_uri);
+        const std::string mr_tex = p.mr_uri.empty() ? std::string() : add_texture(p.mr_uri);
         materials += sep + R"({"pbrMetallicRoughness":{"baseColorTexture":{"index":)" + base_tex +
                      (mr_tex.empty() ? "" : R"(},"metallicRoughnessTexture":{"index":)" + mr_tex) +
                      R"(},"baseColorFactor":[)" + num(f[0]) + "," + num(f[1]) + "," + num(f[2]) + "," + num(f[3]) +
@@ -141,7 +140,8 @@ Result<std::vector<u8>> encode_glb(std::span<const BakeVertex> verts, std::span<
         R"({"asset":{"version":"2.0","generator":"yunreal_cli hlod bake"},"scene":0,"scenes":[{"nodes":[0]}],)"
         R"("nodes":[{"mesh":0}],"meshes":[{"primitives":[)" + primitives + R"(]}],"materials":[)" + materials +
         R"(],"textures":[)" + textures +
-        R"(],"samplers":[{"wrapS":33071,"wrapT":33071},{"wrapS":10497,"wrapT":10497}],"images":[)" + images +
+        // Repeat: the atlas row relies on V wrapping inside the tile (and the runtime samples so anyway).
+        R"(],"samplers":[{"wrapS":10497,"wrapT":10497}],"images":[)" + images +
         R"(],"buffers":[{"byteLength":)" + std::to_string(bin.size()) + R"(}],"bufferViews":[)"
         R"({"buffer":0,"byteOffset":0,"byteLength":)" + std::to_string(vc * 12) + R"(,"target":34962},)"
         R"({"buffer":0,"byteOffset":)" + std::to_string(vc * 12) + R"(,"byteLength":)" + std::to_string(vc * 12) +

@@ -56,6 +56,8 @@ struct Bake {
     std::array<f32, 3> origin{};
     std::map<std::string, asset::SceneAsset> models;   // resolved path -> parsed glTF
     std::map<std::string, asset::ImageRgba8> images;   // texture key -> decoded image
+    std::map<std::string, std::array<f64, 2>> mr_means; // metallic-roughness texture key -> mr_mean
+    std::vector<std::string> warnings;
 };
 
 /// Per-tile material totals, weighted by triangle count.
@@ -94,14 +96,14 @@ struct CellOut {
     return {};
 }
 
+[[nodiscard]] std::string texture_key(const asset::SceneAsset& model, const std::string& uri) {
+    if (uri.starts_with("glb://")) return uri;
+    return to_utf8((from_utf8(model.source_path).parent_path() / from_utf8(uri)).lexically_normal());
+}
+
 [[nodiscard]] Result<const asset::ImageRgba8*> load_texture(Bake& b, const asset::SceneAsset& model,
                                                            const std::string& uri, std::string& key) {
-    if (uri.starts_with("glb://")) {
-        key = uri;
-    } else {
-        const fs::path p = (from_utf8(model.source_path).parent_path() / from_utf8(uri)).lexically_normal();
-        key = to_utf8(p);
-    }
+    key = texture_key(model, uri);
     if (const auto it = b.images.find(key); it != b.images.end()) return &it->second;
     Result<asset::ImageRgba8> img = make_error(ErrorCode::NotFound, "missing texture " + key);
     if (uri.starts_with("glb://")) {
@@ -122,19 +124,27 @@ struct CellOut {
            std::ranges::all_of(v.uv, [](f32 f) { return std::isfinite(f); });
 }
 
-/// Mean (metallic, roughness) of a glTF metallic-roughness texture (B, G), 1 when there is none.
-[[nodiscard]] Result<std::array<f64, 2>> mr_mean(Bake& b, const asset::SceneAsset& model, const asset::MaterialAsset& mat) {
-    if (mat.metallic_roughness_texture.empty()) return std::array<f64, 2>{1.0, 1.0};
-    std::string key;
-    auto img = load_texture(b, model, mat.metallic_roughness_texture, key);
-    if (!img) return std::unexpected(img.error());
-    std::array<f64, 2> sum{};
-    for (usize i = 0; i < (*img)->pixels.size(); i += 4) {
-        sum[0] += (*img)->pixels[i + 2];
-        sum[1] += (*img)->pixels[i + 1];
+/// Mean (metallic, roughness) of a glTF metallic-roughness texture (B, G), computed once per
+/// texture. 1 (the factors alone) when there is none, or with a warning when it cannot be loaded:
+/// the proxy only needs an average, so a missing MR map never fails the bake.
+[[nodiscard]] std::array<f64, 2> mr_mean(Bake& b, const asset::SceneAsset& model, const asset::MaterialAsset& mat) {
+    if (mat.metallic_roughness_texture.empty()) return {1.0, 1.0};
+    const std::string key = texture_key(model, mat.metallic_roughness_texture);
+    if (const auto it = b.mr_means.find(key); it != b.mr_means.end()) return it->second;
+    std::array<f64, 2> mean{1.0, 1.0};
+    std::string loaded_key;
+    if (auto img = load_texture(b, model, mat.metallic_roughness_texture, loaded_key)) {
+        std::array<f64, 2> sum{};
+        for (usize i = 0; i < (*img)->pixels.size(); i += 4) {
+            sum[0] += (*img)->pixels[i + 2];
+            sum[1] += (*img)->pixels[i + 1];
+        }
+        const f64 n = 255.0 * static_cast<f64>((*img)->pixels.size() / 4);
+        mean = {sum[0] / n, sum[1] / n};
+    } else {
+        b.warnings.push_back("metallic-roughness texture ignored (factors only): " + describe(img.error()));
     }
-    const f64 n = 255.0 * static_cast<f64>((*img)->pixels.size() / 4);
-    return std::array<f64, 2>{sum[0] / n, sum[1] / n};
+    return b.mr_means.emplace(key, mean).first->second;
 }
 
 [[nodiscard]] Result<CellOut> bake_cell(Bake& b, std::array<i32, 2> coord, const fs::path& file) {
@@ -190,8 +200,7 @@ struct CellOut {
                 std::string tex_key;
                 auto img = load_texture(b, model, mat.base_color_texture, tex_key);
                 if (!img) return make_error(img.error().code, what + ": " + describe(img.error()));
-                auto mr_tex = mr_mean(b, model, mat);
-                if (!mr_tex) return make_error(mr_tex.error().code, what + ": " + describe(mr_tex.error()));
+                const std::array<f64, 2> mr_tex = mr_mean(b, model, mat);
                 // BLEND has no cutoff: the proxy is alpha-tested at the glTF default 0.5.
                 const f32 cutoff = mat.alpha_cutoff > 0.0f ? mat.alpha_cutoff : mat.transparent ? 0.5f : 0.0f;
                 const TileKey key{.texture = tex_key, .factor = mat.base_color_factor, .cutoff = cutoff};
@@ -207,8 +216,8 @@ struct CellOut {
                 }
                 TileMat& tm = tile_mats[tile];
                 tm.tris += tris;
-                tm.metallic += static_cast<f64>(mat.metallic_factor) * (*mr_tex)[0] * tris;
-                tm.roughness += static_cast<f64>(mat.roughness_factor) * (*mr_tex)[1] * tris;
+                tm.metallic += static_cast<f64>(mat.metallic_factor) * mr_tex[0] * tris;
+                tm.roughness += static_cast<f64>(mat.roughness_factor) * mr_tex[1] * tris;
                 tm.double_sided |= mat.double_sided;
                 for (u32 t = 0; t < tris; ++t) {
                     std::array<BakeVertex, 3> tri{};
@@ -241,15 +250,22 @@ struct CellOut {
     // V wraps inside the tile (row height = tile) and U has wrapped tiles either side for the 8x
     // anisotropic taps: sub-pixel foliage cards at HLOD distance keep the colour and alpha coverage
     // of the original prop while the cell stays one draw.
-    const u32 ts = b.opt->tile_size;
+    // A row too wide for --max-atlas halves this cell's tile (down to 8) with a warning.
     constexpr u32 k = hlod_detail::kCellTiles;
-    const u32 cs = k * ts;
     const auto n = static_cast<u32>(tiles.size());
+    u32 ts = b.opt->tile_size;
+    while (ts > 8 && static_cast<u64>(n) * k * ts > b.opt->max_atlas_size) ts /= 2;
+    const u32 cs = k * ts;
     if (static_cast<u64>(n) * cs > b.opt->max_atlas_size) {
         return make_error(ErrorCode::InvalidArgument,
                           where + ": atlas " + std::to_string(n * cs) + "x" + std::to_string(ts) +
                               " exceeds --max-atlas " + std::to_string(b.opt->max_atlas_size) + " (" +
                               std::to_string(n) + " textures)");
+    }
+    if (ts < b.opt->tile_size) {
+        b.warnings.push_back(where + ": " + std::to_string(n) + " textures, tile " + std::to_string(b.opt->tile_size) +
+                             " -> " + std::to_string(ts) + " to fit --max-atlas " +
+                             std::to_string(b.opt->max_atlas_size));
     }
     const auto levels = static_cast<u32>(std::bit_width(ts)); // the last: tile 1x1, row 1 texel high
     std::vector<asset::ImageRgba8> chain(levels);
@@ -339,7 +355,8 @@ struct CellOut {
                   .triangles = static_cast<u32>(indices.size() / 3),
                   .textures = n,
                   .atlas = {chain[0].width, chain[0].height},
-                  .primitives = 1};
+                  .primitives = 1,
+                  .tile_size = ts};
     return out;
 }
 
@@ -426,7 +443,7 @@ Result<HlodBakeReport> bake_hlod(const HlodBakeOptions& options) {
     // Everything baked: write into `hlod.tmp`, then swap it in (old outputs restored on failure).
     const fs::path tmp = cells_dir / "hlod.tmp", dst = cells_dir / "hlod", old = cells_dir / "hlod.old";
     const fs::path manifest_path = cells_dir / "hlod.manifest.json";
-    HlodBakeReport report{.manifest = to_utf8(manifest_path)};
+    HlodBakeReport report{.manifest = to_utf8(manifest_path), .warnings = b.warnings};
     bool swapped = false; // dst holds this bake's files
     auto fail = [&](std::string msg, std::string detail = {}) -> Result<HlodBakeReport> {
         std::error_code ignore;

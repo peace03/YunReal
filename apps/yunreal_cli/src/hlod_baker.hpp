@@ -19,7 +19,8 @@ namespace yr::cli {
 
 struct HlodBakeOptions {
     std::filesystem::path scene; ///< scene holding the WorldPartition entity
-    u32 tile_size = 256;         ///< atlas texels per source texture (power of two; cell kCellTiles x wide)
+    u32 tile_size = 64;          ///< atlas texels per source texture (power of two; cell kCellTiles x wide);
+                                 ///< halved per cell (with a warning) while the atlas row exceeds max_atlas_size
     u32 max_atlas_size = 4096;   ///< larger atlases are an error
     f32 ratio = 0.25f;           ///< target triangle fraction after simplification (opaque triangles)
     f32 masked_ratio = 1.0f;     ///< same for alpha-tested/blended triangles; 1 keeps them all
@@ -33,11 +34,13 @@ struct HlodCellReport {
     u32 textures = 0;
     std::array<u32, 2> atlas{0, 0}; ///< first baked image (the opaque atlas when the cell has one)
     u32 primitives = 0;             ///< GLB primitives = proxy draws per pass
+    u32 tile_size = 0;              ///< tile actually used (below the option when the row had to shrink)
 };
 
 struct HlodBakeReport {
     std::string manifest;
     std::vector<HlodCellReport> cells;
+    std::vector<std::string> warnings; ///< non-fatal: shrunk tiles, ignored metallic-roughness textures
 };
 
 /// Bakes every `cell_<x>_<z>.yun.cell.json` of the scene's partition. Nothing is written unless
@@ -78,7 +81,6 @@ struct GlbPrimitive {
     f32 metallic = 0.0f;
     f32 roughness = 1.0f;
     f32 alpha_cutoff = 0.0f; ///< > 0: alphaMode MASK
-    bool repeat = false;     ///< sampler wrap: repeat (source texture) or clamp (baked atlas)
     bool double_sided = false;
 };
 /// GLB lengths are u32 and the merged mesh uses u32 indices: false when either would overflow.
