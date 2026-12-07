@@ -220,7 +220,8 @@ void EngineRuntime::Impl::update_foliage_render() {
     std::vector<std::string> files = field->placement_masks.empty() ? terrain->splatmaps : field->placement_masks;
     files.push_back(terrain->heightmap);
     const std::string signature = foliage_signature(entity, active_scene_dir, *tr, *terrain, *field) + '#' +
-                                  detail::file_stamp(foliage_files, active_scene_dir, files);
+                                  detail::file_stamp(foliage_files, active_scene_dir, files,
+                                                     config.background_file_checks);
     if (signature != foliage_gpu.signature) {
         destroy_foliage_gpu();
         foliage_gpu.signature = signature;

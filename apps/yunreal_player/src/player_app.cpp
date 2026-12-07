@@ -10,6 +10,7 @@
 #include "yunreal/runtime/engine_runtime.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <filesystem>
 #include <glaze/glaze.hpp>
 #include <iostream>
@@ -35,6 +36,9 @@ struct HeadlessRunSummary {
     f64 avg_gpu_ms = 0.0;
     std::vector<std::string> outputs;
     std::string frame_report;
+    /// Wall time of each loop iteration (simulation + render), warm-up frames excluded.
+    ai_bridge::FrameTimeStats frame_ms;
+    f64 hitch_percent = 0.0;
 };
 
 } // namespace player_detail
@@ -75,6 +79,9 @@ runtime::RuntimeConfig make_runtime_config(const PlayerOptions& opts,
     cfg.fixed_dt = opts.fixed_dt;
     cfg.seed = opts.seed;
     cfg.ts_sdk_dir = ts_sdk;
+    if (!opts.project_dir.empty()) {
+        cfg.writable_roots = {path_from_utf8(opts.project_dir)}; // scene.save / asset tools
+    }
     cfg.window = window;
     return cfg;
 }
@@ -109,7 +116,12 @@ int run_headless(const PlayerOptions& opts, PlayerHostServices& host) {
     runtime::RuntimeFrameStats last_frame{};
     f64 gpu_ms_sum = 0.0;
     u32 gpu_ms_count = 0;
+    // The first frames compile pipelines and upload assets: not steady state.
+    const u32 stats_warmup = (std::min)(opts.frames / 2u, 30u);
+    std::vector<f64> frame_samples;
+    frame_samples.reserve(opts.frames);
     for (u32 f = 0; f < opts.frames; ++f) {
+        const auto frame_begin = std::chrono::steady_clock::now();
         if (runtime.time_scale() <= 0.0f) { // ctx.setTimeScale(0): scripts tick, sim frozen
             if (auto r = step_paused_frame(host, runtime, opts.fixed_dt, opts.fixed_dt); !r) {
                 std::cerr << "Error: paused step failed: " << r.error().message << '\n';
@@ -144,6 +156,11 @@ int run_headless(const PlayerOptions& opts, PlayerHostServices& host) {
             return 1;
         }
         last_frame = *frame_res;
+        if (f >= stats_warmup) {
+            frame_samples.push_back(std::chrono::duration<f64, std::milli>(
+                                        std::chrono::steady_clock::now() - frame_begin)
+                                        .count());
+        }
         if (f >= opts.frames / 2u) {
             gpu_ms_sum += last_frame.gpu_ms;
             ++gpu_ms_count;
@@ -161,6 +178,10 @@ int run_headless(const PlayerOptions& opts, PlayerHostServices& host) {
         .total_gpu_ms = last_frame.gpu_ms,
         .avg_gpu_ms = gpu_ms_count > 0 ? gpu_ms_sum / gpu_ms_count : 0.0,
     };
+    summary.frame_ms = ai_bridge::compute_frame_time_stats(frame_samples);
+    if (summary.frame_ms.frames_sampled > 0) {
+        summary.hitch_percent = 100.0 * summary.frame_ms.hitch_count / summary.frame_ms.frames_sampled;
+    }
 
     if (!opts.out_dir.empty()) {
         const std::filesystem::path out_dir = path_from_utf8(opts.out_dir);

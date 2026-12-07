@@ -3,6 +3,7 @@
 #include "yunreal/asset/image_io.hpp"
 #include "yunreal/core/log.hpp"
 
+#include <chrono>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -643,25 +644,41 @@ rhi::TextureHandle EngineRuntime::Impl::resolve_aov_texture(
     return render_graph.get_texture(res_name);
 }
 
+/// Renders from `camera` (0 = live) for the guard's lifetime. A warm-up or another viewpoint must
+/// not blend history from the live view, nor leave its own, nor become the reported camera_view.
+struct EngineRuntime::Impl::CaptureViewScope {
+    Impl& self;
+    f32 adapt_time;
+    CameraView view;
+    bool fresh;
+
+    CaptureViewScope(Impl& impl, u64 camera, bool reset)
+        : self(impl), adapt_time(impl.adapt_time_seconds), view(impl.last_camera_view), fresh(reset) {
+        self.capture_camera = camera;
+        reset_history();
+    }
+    CaptureViewScope(const CaptureViewScope&) = delete;
+    CaptureViewScope& operator=(const CaptureViewScope&) = delete;
+    ~CaptureViewScope() {
+        self.capture_camera = 0;
+        self.adapt_time_seconds = adapt_time;
+        self.last_camera_view = view;
+        reset_history();
+    }
+    void reset_history() {
+        if (fresh) {
+            self.postfx_pipeline.reset_history();
+            self.has_prev_view_proj = false;
+        }
+    }
+};
+
 namespace {
 
-/// The camera entity named by `id`: its scene id ("parent__leaf"), leaf name or Name; 0 if none.
-[[nodiscard]] u64 find_camera_entity(ecs::World& world, const std::string& id) {
-    u64 by_scene_id = 0;
-    u64 by_name = 0;
-    world.raw().each([&](flecs::entity e, const ecs::Transform&, const ecs::Camera&) {
-        std::string scene_id = e.name().c_str();
-        for (flecs::entity p = e.parent(); p.is_valid() && p.name().size() > 0; p = p.parent()) {
-            scene_id = std::string(p.name().c_str()) + "__" + scene_id;
-        }
-        const ecs::Name* name = e.try_get<ecs::Name>();
-        if (scene_id == id) {
-            by_scene_id = e.id();
-        } else if (id == e.name().c_str() || (name != nullptr && name->value == id)) {
-            by_name = e.id();
-        }
-    });
-    return by_scene_id != 0 ? by_scene_id : by_name;
+/// A camera with a Transform, by scene id or name (see detail::find_scene_entity); 0 if none.
+[[nodiscard]] u64 find_camera_entity(ecs::World& world, std::string_view id) {
+    const u64 found = detail::find_scene_entity<ecs::Camera>(world, id);
+    return found != 0 && flecs::entity(world.raw(), found).has<ecs::Transform>() ? found : 0;
 }
 
 } // namespace
@@ -692,26 +709,7 @@ Result<std::vector<std::string>> EngineRuntime::Impl::capture_aov_internal(
         }
     }
 
-    // A warm-up or another viewpoint must not blend history from the live view, nor leave its own.
-    struct CaptureScope {
-        Impl& self;
-        f32 adapt_time;
-        bool fresh;
-        ~CaptureScope() {
-            self.capture_camera = 0;
-            self.adapt_time_seconds = adapt_time;
-            if (fresh) {
-                self.postfx_pipeline.reset_history();
-                self.has_prev_view_proj = false;
-            }
-        }
-    };
-    const CaptureScope scope{*this, adapt_time_seconds, frames_to_render > 1 || camera != 0};
-    capture_camera = camera;
-    if (scope.fresh) {
-        postfx_pipeline.reset_history();
-        has_prev_view_proj = false;
-    }
+    const CaptureViewScope view_scope(*this, camera, frames_to_render > 1 || camera != 0);
 
     // Capture resolution is temporary: restore the live render size on every exit path.
     const LiveSizeRestore restore_live_size{*this, config.width, config.height};
@@ -786,11 +784,22 @@ Result<std::vector<std::string>> EngineRuntime::Impl::capture_aov_internal(
     return written_files;
 }
 
-Result<ai_bridge::FrameReport> EngineRuntime::Impl::profile_frame_internal(u32 frames) {
+Result<ai_bridge::FrameReport> EngineRuntime::Impl::profile_frame_internal(
+    u32 frames, std::string_view camera_entity) {
     if (frames > kMaxFramesPerCall) {
         return make_error(ErrorCode::InvalidArgument, "frames must be <= 600 per call.");
     }
     const u32 count = (std::max)(1u, frames);
+    u64 camera = 0;
+    if (!camera_entity.empty()) {
+        camera = find_camera_entity(world, camera_entity);
+        if (camera == 0) {
+            return make_error(ErrorCode::NotFound,
+                              "camera_entity has no Transform + Camera: " + std::string(camera_entity));
+        }
+    }
+    const CaptureViewScope view_scope(*this, camera, camera != 0);
+
     RuntimeFrameStats latest{};
     // GPUs downclock when idle and ramp up over ~100 ms of sustained load, which inflated the
     // first profiled frames 2-3x at 4K. Saturate the GPU with pipelined frames first so the
@@ -801,13 +810,30 @@ Result<ai_bridge::FrameReport> EngineRuntime::Impl::profile_frame_internal(u32 f
             return std::unexpected(r.error());
         }
     }
-    for (u32 i = 0; i < count; ++i) {
-        auto r = render_frame_internal({}, true);
-        if (!r) {
-            return std::unexpected(r.error());
+    // Several frames: wall time of each pipelined frame, as the running game paces them.
+    std::vector<f64> samples;
+    if (count > 1) {
+        samples.reserve(count);
+        for (u32 i = 0; i < count; ++i) {
+            const auto begin = std::chrono::steady_clock::now();
+            if (auto r = render_frame_internal({}, false); !r) {
+                return std::unexpected(r.error());
+            }
+            samples.push_back(
+                std::chrono::duration<f64, std::milli>(std::chrono::steady_clock::now() - begin)
+                    .count());
         }
-        latest = *r;
     }
+    // One more frame on an idle queue for exact per-pass timings (not part of the samples).
+    auto exact = render_frame_internal({}, true);
+    if (!exact) {
+        return std::unexpected(exact.error());
+    }
+    latest = *exact;
+    if (samples.empty()) {
+        samples.push_back((std::max)(latest.cpu_ms, latest.gpu_ms));
+    }
+    const ai_bridge::FrameTimeStats stats = ai_bridge::compute_frame_time_stats(samples);
 
     ai_bridge::FrameReport report{};
     report.frame_index = latest.frame_index;
@@ -821,6 +847,11 @@ Result<ai_bridge::FrameReport> EngineRuntime::Impl::profile_frame_internal(u32 f
     report.validation_errors = latest.validation_errors;
     report.passes = last_pass_reports;
     report.foliage = latest.foliage;
+    report.frames_sampled = stats.frames_sampled;
+    report.p50_ms = stats.p50_ms;
+    report.p95_ms = stats.p95_ms;
+    report.max_ms = stats.max_ms;
+    report.hitch_count = stats.hitch_count;
     return report;
 }
 

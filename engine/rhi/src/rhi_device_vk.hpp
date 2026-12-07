@@ -33,6 +33,7 @@
 #include <unordered_map>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <tuple>
 #include <vector>
 
@@ -113,6 +114,10 @@ class RhiDeviceVk final : public IRhiDevice {
 public:
     explicit RhiDeviceVk(RhiDeviceDesc desc);
     ~RhiDeviceVk() override;
+
+    /// NVRHI lists are only open inside encode_to_nvrhi, so an idle one is safe to reuse even
+    /// while its last submission is still executing (chunks are versioned by submission).
+    void recycle_command_list(nvrhi::CommandListHandle list);
 
     RhiDeviceVk(const RhiDeviceVk&) = delete;
     RhiDeviceVk& operator=(const RhiDeviceVk&) = delete;
@@ -359,6 +364,10 @@ private:
     /// submit/submit_async/readback/wait_idle (or once it holds too much data).
     [[nodiscard]] Result<RhiCommandListVk*> pending_upload_list();
     [[nodiscard]] Result<void> flush_uploads_if_large();
+    /// Idle NVRHI command lists. A list owns its upload / scratch chunks, so a fresh list per
+    /// frame meant a vkAllocateMemory per frame (tens of ms under load).
+    std::vector<nvrhi::CommandListHandle> free_command_lists_;
+    std::mutex free_command_lists_mutex_;
     std::unique_ptr<IRhiCommandList> pending_uploads_;
     usize pending_upload_bytes_ = 0;
 

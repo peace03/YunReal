@@ -303,12 +303,13 @@ Result<std::vector<std::string>> EngineRuntime::capture_aov(
     return impl_->capture_aov_internal(request);
 }
 
-Result<ai_bridge::FrameReport> EngineRuntime::profile_frame(u32 frames) {
+Result<ai_bridge::FrameReport> EngineRuntime::profile_frame(u32 frames,
+                                                            std::string_view camera_entity) {
     if (!impl_ || !impl_->initialized) {
         return make_error(ErrorCode::InvalidArgument,
                           "EngineRuntime must be initialized before profile_frame().");
     }
-    return impl_->profile_frame_internal(frames);
+    return impl_->profile_frame_internal(frames, camera_entity);
 }
 
 const std::vector<ai_bridge::PassTimingReport>& EngineRuntime::last_pass_reports() const noexcept {

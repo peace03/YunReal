@@ -20,23 +20,45 @@ std::filesystem::path resolve_terrain_asset(const std::filesystem::path& scene_d
     return path.empty() ? path_from_utf8(key) : path;
 }
 
-const std::string& file_stamp(FileStampCache& cache, const std::filesystem::path& scene_dir,
-                              const std::vector<std::string>& keys) {
-    std::string joined = path_to_utf8(scene_dir);
-    for (const auto& k : keys) joined += '|' + k;
-    const auto now = std::chrono::steady_clock::now();
-    if (joined == cache.keys && now - cache.checked < FileStampCache::kFileStampInterval) return cache.stamp;
-    cache.keys = std::move(joined);
-    cache.checked = now;
-    cache.stamp.clear();
+namespace {
+
+[[nodiscard]] std::string stamp_files(const std::filesystem::path& scene_dir, const std::vector<std::string>& keys) {
+    std::string stamp;
     for (const auto& k : keys) {
         if (k.empty()) continue;
         const std::filesystem::path p = resolve_terrain_asset(scene_dir, k);
         std::error_code ec, ec2;
         const auto mtime = std::filesystem::last_write_time(p, ec);
         const auto size = std::filesystem::file_size(p, ec2);
-        cache.stamp += (ec || ec2) ? std::string("|-")
-                                   : '|' + std::to_string(mtime.time_since_epoch().count()) + ':' + std::to_string(size);
+        stamp += (ec || ec2) ? std::string("|-")
+                             : '|' + std::to_string(mtime.time_since_epoch().count()) + ':' + std::to_string(size);
+    }
+    return stamp;
+}
+
+} // namespace
+
+const std::string& file_stamp(FileStampCache& cache, const std::filesystem::path& scene_dir,
+                              const std::vector<std::string>& keys, bool background) {
+    std::string joined = path_to_utf8(scene_dir);
+    for (const auto& k : keys) joined += '|' + k;
+    const auto now = std::chrono::steady_clock::now();
+    if (joined != cache.keys) {
+        cache.pending = {}; // a stale check belongs to the old keys (joins it)
+        cache.keys = std::move(joined);
+        cache.checked = now;
+        cache.stamp = stamp_files(scene_dir, keys);
+    } else if (cache.pending.valid()) {
+        if (cache.pending.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+            cache.stamp = cache.pending.get();
+        }
+    } else if (now - cache.checked >= FileStampCache::kFileStampInterval) {
+        cache.checked = now;
+        if (background) {
+            cache.pending = std::async(std::launch::async, stamp_files, scene_dir, keys);
+        } else {
+            cache.stamp = stamp_files(scene_dir, keys);
+        }
     }
     return cache.stamp;
 }
@@ -334,7 +356,8 @@ void EngineRuntime::Impl::update_terrain_render() {
         return;
     }
     const std::string signature = asset_signature(entity, active_scene_dir, *terrain) + '#' +
-                                  detail::file_stamp(terrain_files, active_scene_dir, asset_files(*terrain));
+                                  detail::file_stamp(terrain_files, active_scene_dir, asset_files(*terrain),
+                                                     config.background_file_checks);
     if (signature != terrain_gpu.signature) {
         destroy_terrain_gpu();
         terrain_gpu.signature = signature;

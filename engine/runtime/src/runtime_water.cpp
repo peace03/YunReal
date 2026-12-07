@@ -144,7 +144,8 @@ void EngineRuntime::Impl::update_water_render() {
 
 rhi::TextureHandle EngineRuntime::Impl::water_foam_mask_texture(const std::string& key) {
     const std::string signature = detail::path_to_utf8(active_scene_dir) + '|' + key + '#' +
-                                  detail::file_stamp(water_foam_mask_files, active_scene_dir, {key});
+                                  detail::file_stamp(water_foam_mask_files, active_scene_dir, {key},
+                                                     config.background_file_checks);
     if (signature != water_foam_mask.signature) {
         destroy_water_foam_mask();
         water_foam_mask.signature = signature;

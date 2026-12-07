@@ -24,7 +24,9 @@ struct BindingSetLayoutInfo;
 class RhiCommandListVk final : public IRhiCommandList {
 public:
     explicit RhiCommandListVk(RhiDeviceVk& device, nvrhi::CommandListHandle nvrhi_cmd);
-    ~RhiCommandListVk() override = default;
+    ~RhiCommandListVk() override; ///< hands the NVRHI list back to the device for reuse
+    /// Drops the NVRHI list (and its upload chunks) instead of recycling it.
+    void discard_on_destroy() noexcept { recycle_ = false; }
 
     RhiCommandListVk(const RhiCommandListVk&) = delete;
     RhiCommandListVk& operator=(const RhiCommandListVk&) = delete;
@@ -219,6 +221,7 @@ private:
     /// kVolatileVersionsPerList writes move the slot to its next buffer instance (see
     /// RhiDeviceVk::volatile_constant_buffer) so one list never exhausts an instance's versions.
     std::map<std::tuple<u32, u32, u64>, u32> volatile_slot_writes_;
+    bool recycle_ = true;
 };
 
 } // namespace yr::rhi

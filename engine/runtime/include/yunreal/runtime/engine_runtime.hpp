@@ -59,6 +59,12 @@ struct RuntimeConfig {
     platform::IWindow* window = nullptr;
     /// Restricts MCP tool path arguments to these roots; empty = unrestricted.
     std::vector<std::filesystem::path> allowed_path_roots{};
+    /// Extra folders (the game project) MCP disk tools may use when allowed_path_roots is empty.
+    std::vector<std::filesystem::path> writable_roots{};
+    /// Re-check watched asset files (terrain, foliage, water mask, render graph) on a worker, so
+    /// the periodic stat never stalls a frame (a change applies a few frames later). false = check
+    /// on the render thread (deterministic tests).
+    bool background_file_checks = true;
     /// ECR-G09 World Partition: load and commit cells inline on the calling thread with no
     /// per-frame budget (deterministic tests, offline captures). false = worker threads + budget.
     bool synchronous_streaming = false;
@@ -258,7 +264,10 @@ public:
         const ai_bridge::AovCaptureRequest& request);
 
     /// Profiles `frames` rendered frames and returns a Glaze-serializable FrameReport.
-    [[nodiscard]] Result<ai_bridge::FrameReport> profile_frame(u32 frames = 1);
+    /// frames > 1 also samples that many consecutive pipelined frames (p50/p95/max/hitch_count).
+    /// camera_entity (scene id or name) measures from that camera without touching the live view.
+    [[nodiscard]] Result<ai_bridge::FrameReport> profile_frame(u32 frames = 1,
+                                                               std::string_view camera_entity = {});
 
     [[nodiscard]] const RuntimeFrameStats& last_frame_stats() const noexcept;
     /// Per-pass GPU timings of the frame reported by the last render_frame() (all of its graphs:

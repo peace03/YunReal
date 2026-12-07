@@ -26,7 +26,8 @@ using McpToolHandler = std::function<Result<std::string>(std::string_view params
 /// Optional engine runtime callbacks hooked into MCP default tools.
 struct McpEngineHooks {
     std::function<Result<std::vector<std::string>>(const AovCaptureRequest&)> capture_aov;
-    std::function<Result<FrameReport>(u32 frames)> profile_frame;
+    /// camera_entity empty = the live primary camera.
+    std::function<Result<FrameReport>(u32 frames, std::string_view camera_entity)> profile_frame;
     std::function<Result<std::string>(std::string_view shader_path)> recompile_shader;
 
     // Phase 4 runtime & live-editor synchronization hooks.
@@ -55,6 +56,17 @@ struct McpEngineHooks {
     /// Live entities as text, compared around a review pack (default: serialize the world).
     std::function<Result<std::string>()> snapshot_entities;
 
+    /// asset.apply: sets MeshRenderer mesh / material of a live entity (nullopt = unchanged).
+    std::function<Result<void>(std::string_view entity_id,
+                               const std::optional<std::string>& mesh,
+                               const std::optional<std::string>& material)>
+        apply_asset;
+    /// material.write wrote `path`: reloads it now; returns the entities that render with it.
+    std::function<std::vector<std::string>(const std::filesystem::path& path)> on_material_written;
+
+    /// Extra folders (e.g. the game project) the disk tools may use when allowed_path_roots is
+    /// empty, besides the working directory and the loaded scene's folder.
+    std::vector<std::filesystem::path> writable_roots{};
     /// When non-empty, path arguments of the default tools must stay inside one of these roots.
     std::vector<std::filesystem::path> allowed_path_roots{};
 };
@@ -73,7 +85,7 @@ public:
 /// Creates a standard MCP tool registry instance.
 [[nodiscard]] std::unique_ptr<IMcpToolRegistry> create_mcp_registry();
 
-/// Registers YunReal's 16 canonical MCP tools against a live ECS world + optional runtime hooks.
+/// Registers YunReal's canonical MCP tools against a live ECS world + optional runtime hooks.
 void register_default_tools(IMcpToolRegistry& registry,
                             ecs::World& world,
                             McpEngineHooks hooks = {});

@@ -3,10 +3,13 @@
 #include "yunreal/ai_bridge/image_diff.hpp"
 #include "yunreal/asset/shader_compiler.hpp"
 #include "yunreal/core/log.hpp"
+#include "yunreal/ecs/components.hpp"
 #include "yunreal/runtime/playtest_runner.hpp"
 
 #include <chrono>
 #include <glaze/glaze.hpp>
+#include <optional>
+#include <unordered_map>
 #include <string>
 #include <string_view>
 
@@ -156,8 +159,65 @@ void EngineRuntime::Impl::bind_mcp_tools(EngineRuntime& runtime) {
     };
 
     // 5. render.profile_frame
-    hooks.profile_frame = [&runtime](u32 frames) -> Result<ai_bridge::FrameReport> {
-        return runtime.profile_frame(frames);
+    hooks.profile_frame = [&runtime](u32 frames, std::string_view camera_entity)
+        -> Result<ai_bridge::FrameReport> {
+        return runtime.profile_frame(frames, camera_entity);
+    };
+
+    // asset.apply: component edit only, so scripts and physics keep their state.
+    hooks.apply_asset = [this](std::string_view entity_id,
+                               const std::optional<std::string>& mesh,
+                               const std::optional<std::string>& material) -> Result<void> {
+        if (!initialized) {
+            return make_error(ErrorCode::InvalidArgument, "EngineRuntime is not initialized.");
+        }
+        u64 id = detail::find_scene_entity<ecs::MeshRenderer>(world, entity_id);
+        if (id == 0 && mesh) {
+            id = detail::find_scene_entity<ecs::Transform>(world, entity_id);
+        }
+        if (id == 0) {
+            return make_error(ErrorCode::NotFound,
+                              "No entity with a MeshRenderer: " + std::string(entity_id));
+        }
+        flecs::entity entity(world.raw(), id);
+        ecs::MeshRenderer renderer{};
+        if (const ecs::MeshRenderer* current = entity.try_get<ecs::MeshRenderer>()) {
+            renderer = *current;
+        }
+        if (mesh) {
+            renderer.mesh = *mesh;
+        }
+        if (material) {
+            renderer.material = *material;
+        }
+        entity.set<ecs::MeshRenderer>(renderer);
+        detail::invalidate_material_cache();
+        return {};
+    };
+
+    // material.write: re-read now and report who renders with the file.
+    hooks.on_material_written = [this](const std::filesystem::path& path) {
+        detail::invalidate_material_cache();
+        std::vector<std::string> users;
+        std::unordered_map<std::string, bool> same; // many entities share one material string
+        world.raw().each([&](flecs::entity e, const ecs::MeshRenderer& mr) {
+            if (mr.material.empty()) {
+                return;
+            }
+            auto it = same.find(mr.material);
+            if (it == same.end()) {
+                std::error_code ec;
+                const auto resolved =
+                    detail::resolve_scene_asset_path(active_scene_dir, mr.material);
+                const bool match = !resolved.empty() &&
+                                   std::filesystem::equivalent(resolved, path, ec) && !ec;
+                it = same.emplace(mr.material, match).first;
+            }
+            if (it->second) {
+                users.emplace_back(e.name().c_str());
+            }
+        });
+        return users;
     };
 
     // 6. render.compare_golden
@@ -417,6 +477,7 @@ void EngineRuntime::Impl::bind_mcp_tools(EngineRuntime& runtime) {
     };
 
     hooks.allowed_path_roots = config.allowed_path_roots;
+    hooks.writable_roots = config.writable_roots;
 
     ai_bridge::register_default_tools(*mcp_registry, world, std::move(hooks));
 }

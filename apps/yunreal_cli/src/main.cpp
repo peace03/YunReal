@@ -354,7 +354,8 @@ int handle_mcp(std::span<std::string_view> args) {
     hooks.capture_aov = [](const yr::ai_bridge::AovCaptureRequest& req) {
         return yr::cli::render_scene_headless_aovs(req, nullptr);
     };
-    hooks.profile_frame = [](yr::u32 /*frames*/) -> yr::Result<yr::ai_bridge::FrameReport> {
+    hooks.profile_frame = [](yr::u32 /*frames*/, std::string_view /*camera*/)
+        -> yr::Result<yr::ai_bridge::FrameReport> {
         return yr::ai_bridge::FrameReport{};
     };
     auto registry = yr::ai_bridge::create_mcp_registry();

@@ -1,0 +1,74 @@
+#pragma once
+
+// Path policy shared by the MCP tools that touch the disk (scene.save, asset.*, material.*).
+
+#include "yunreal/ai_bridge/mcp_server.hpp"
+#include "yunreal/core/result.hpp"
+#include "yunreal/core/vfs.hpp"
+
+#include <algorithm>
+#include <cctype>
+#include <filesystem>
+#include <functional>
+#include <initializer_list>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <vector>
+
+namespace yr::ai_bridge::tool_paths {
+
+[[nodiscard]] inline std::filesystem::path from_utf8(std::string_view utf8) {
+    return std::filesystem::path(
+        std::u8string_view(reinterpret_cast<const char8_t*>(utf8.data()), utf8.size()));
+}
+
+[[nodiscard]] inline std::string to_utf8(const std::filesystem::path& path) {
+    const std::u8string u8 = path.generic_u8string();
+    return std::string(reinterpret_cast<const char*>(u8.data()), u8.size());
+}
+
+/// Case-insensitive file name suffix check ("a.YUN.MAT.JSON" ends with ".yun.mat.json").
+[[nodiscard]] inline bool has_suffix(const std::filesystem::path& path,
+                                     std::initializer_list<std::string_view> suffixes) {
+    std::string name = to_utf8(path.filename());
+    std::ranges::transform(name, name.begin(), [](char c) {
+        return static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    });
+    return std::ranges::any_of(suffixes, [&](std::string_view s) {
+        return name.size() > s.size() && name.ends_with(s);
+    });
+}
+
+/// Always confines: to hooks.allowed_path_roots, or without any to the host's writable roots, the
+/// working directory and the loaded scene's folder. Links and junctions are resolved first and the
+/// returned path is the one to use. `relative_base` empty = the first of those fallback roots.
+[[nodiscard]] inline Result<std::filesystem::path> confine(
+    const McpEngineHooks& hooks,
+    const std::filesystem::path& candidate,
+    const std::filesystem::path& scene_dir,
+    std::filesystem::path relative_base = {}) {
+    std::vector<std::filesystem::path> roots = hooks.allowed_path_roots;
+    if (roots.empty()) {
+        std::error_code ec;
+        roots = hooks.writable_roots;
+        roots.push_back(std::filesystem::current_path(ec));
+        roots.push_back(scene_dir);
+        if (relative_base.empty()) {
+            relative_base = roots.front();
+        }
+    }
+    return validate_path_within_roots(candidate, roots, relative_base);
+}
+
+} // namespace yr::ai_bridge::tool_paths
+
+namespace yr::ai_bridge {
+
+/// asset.import, asset.apply and material.write (mcp_asset_tools.cpp). Relative paths in these
+/// tools are relative to `scene_dir()`, exactly as scene and material files reference assets.
+void register_asset_tools(IMcpToolRegistry& registry,
+                          const McpEngineHooks& hooks,
+                          std::function<std::filesystem::path()> scene_dir);
+
+} // namespace yr::ai_bridge

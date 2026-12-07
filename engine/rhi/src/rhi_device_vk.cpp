@@ -154,6 +154,7 @@ RhiDeviceVk::RhiDeviceVk(RhiDeviceDesc desc)
 RhiDeviceVk::~RhiDeviceVk() {
     pending_uploads_.reset(); // never submitted: nothing to wait for
     (void)wait_idle_checked();
+    free_command_lists_.clear();
     // Release every NVRHI object this class still owns while the NVRHI device is alive: they
     // would otherwise be destroyed as members *after* nvrhi_device_ is reset below (timer
     // queries of a frame whose timings were never taken, cached binding sets).
@@ -873,10 +874,29 @@ Result<void> RhiDeviceVk::upload_texture_slice(TextureHandle handle,
     return {};
 }
 
+void RhiDeviceVk::recycle_command_list(nvrhi::CommandListHandle list) {
+    constexpr usize kMaxIdleCommandLists = 8;
+    const std::scoped_lock lock(free_command_lists_mutex_);
+    if (list && free_command_lists_.size() < kMaxIdleCommandLists) {
+        free_command_lists_.push_back(std::move(list));
+    }
+}
+
 Result<std::unique_ptr<IRhiCommandList>> RhiDeviceVk::create_command_list() {
-    nvrhi::CommandListParameters params;
-    params.queueType = nvrhi::CommandQueue::Graphics;
-    nvrhi::CommandListHandle cmd = nvrhi_device_->createCommandList(params);
+    nvrhi::CommandListHandle cmd;
+    {
+        // Oldest first: its chunks are the most likely to have completed on the GPU.
+        const std::scoped_lock lock(free_command_lists_mutex_);
+        if (!free_command_lists_.empty()) {
+            cmd = std::move(free_command_lists_.front());
+            free_command_lists_.erase(free_command_lists_.begin());
+        }
+    }
+    if (!cmd) {
+        nvrhi::CommandListParameters params;
+        params.queueType = nvrhi::CommandQueue::Graphics;
+        cmd = nvrhi_device_->createCommandList(params);
+    }
     if (!cmd) {
         return make_error(ErrorCode::RhiError, "Failed to create NVRHI command list.");
     }
@@ -926,6 +946,11 @@ Result<void> RhiDeviceVk::flush_uploads() {
     // frame with per-draw constants). Submitting it ahead of the consumer keeps queue order:
     // every upload still lands before the GPU work recorded after it.
     auto cmd = std::move(pending_uploads_);
+    // A load-time batch grew large staging chunks: free them with the list.
+    constexpr usize kMaxRecycledUploadBytes = 8ull * 1024ull * 1024ull;
+    if (pending_upload_bytes_ > kMaxRecycledUploadBytes) {
+        static_cast<RhiCommandListVk&>(*cmd).discard_on_destroy();
+    }
     pending_upload_bytes_ = 0;
     cmd->end();
     return submit_command_list(static_cast<RhiCommandListVk&>(*cmd), true);

@@ -90,7 +90,8 @@ TEST_CASE("MCP Server: Tool Registry and JSON-RPC 2.0 dispatch", "[ai_bridge][mc
     REQUIRE(reg != nullptr);
 
     yr::ai_bridge::McpEngineHooks hooks{};
-    hooks.profile_frame = [](yr::u32 /*frames*/) -> yr::Result<yr::ai_bridge::FrameReport> {
+    hooks.profile_frame = [](yr::u32 /*frames*/, std::string_view /*camera*/)
+        -> yr::Result<yr::ai_bridge::FrameReport> {
         return yr::ai_bridge::FrameReport{
             .frame_index = 42,
             .width = 1920,

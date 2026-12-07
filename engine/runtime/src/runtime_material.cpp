@@ -291,6 +291,11 @@ std::vector<std::string> material_diagnostics() {
     return material_detail::g_diagnostics;
 }
 
+void invalidate_material_cache() {
+    std::scoped_lock lock(material_detail::g_cache_mutex);
+    material_detail::g_cache.clear();
+}
+
 u64 material_file_read_count() noexcept {
     return material_detail::g_file_reads.load(std::memory_order_relaxed);
 }

@@ -1,4 +1,5 @@
 #include "yunreal/ai_bridge/mcp_server.hpp"
+#include "mcp_tool_paths.hpp"
 #include "yunreal/ai_bridge/image_diff.hpp"
 #include "yunreal/ai_bridge/review_pack.hpp"
 #include "yunreal/asset/shader_compiler.hpp"
@@ -84,6 +85,7 @@ struct ScenePatchParams {
 
 struct ProfileFrameParams {
     u32 frames = 1;
+    std::string camera_entity;
 };
 
 struct CompareGoldenParams {
@@ -178,21 +180,18 @@ void register_default_tools(IMcpToolRegistry& registry,
                 return make_error(ErrorCode::InvalidArgument,
                                   "scene_path must name a .json scene file.");
             }
-            // Writing is always confined: to the allowed roots, or without any to the working
-            // directory and the loaded scene's folder. Links and junctions are resolved first,
-            // and the resolved path is the one written.
-            std::vector<std::filesystem::path> roots = hooks.allowed_path_roots;
-            std::filesystem::path relative_base;
-            if (roots.empty()) {
-                std::error_code cwd_ec;
-                relative_base = std::filesystem::current_path(cwd_ec);
-                roots = {relative_base,
-                         hooks.active_scene_dir ? hooks.active_scene_dir() : *loaded_dir};
-            }
-            auto resolved = validate_path_within_roots(path_from_utf8(p.scene_path), roots,
-                                                       relative_base);
+            // Writing is always confined (see tool_paths::confine). Relative paths resolve against
+            // the host's project folder when it set one, else the working directory.
+            auto resolved = tool_paths::confine(
+                hooks, path_from_utf8(p.scene_path),
+                hooks.active_scene_dir ? hooks.active_scene_dir() : *loaded_dir);
             if (!resolved) {
                 return std::unexpected(resolved.error());
+            }
+            // A link named *.json must not lead the write to another kind of file.
+            if (resolved->extension() != ".json") {
+                return make_error(ErrorCode::InvalidArgument,
+                                  "scene_path resolves to a non-.json file.");
             }
             const std::u8string resolved_u8 = resolved->u8string();
             p.scene_path.assign(reinterpret_cast<const char*>(resolved_u8.data()), resolved_u8.size());
@@ -352,8 +351,9 @@ void register_default_tools(IMcpToolRegistry& registry,
     registry.register_tool(
         McpToolInfo{
             .name = "render.profile_frame",
-            .description = "Profiles GPU and CPU frame execution metrics.",
-            .input_schema_json = R"({"type":"object","properties":{"frames":{"type":"integer","default":1}}})",
+            .description = "Profiles GPU and CPU frame metrics. frames > 1 samples that many consecutive frames "
+                           "(p50/p95/max/hitch_count); camera_entity measures from that camera.",
+            .input_schema_json = R"({"type":"object","properties":{"frames":{"type":"integer","default":1,"minimum":0,"maximum":600},"camera_entity":{"type":"string"}}})",
         },
         [hooks](std::string_view params_json) -> Result<std::string> {
             ProfileFrameParams p{};
@@ -364,7 +364,7 @@ void register_default_tools(IMcpToolRegistry& registry,
                 }
             }
             if (hooks.profile_frame) {
-                auto rep_res = hooks.profile_frame(p.frames);
+                auto rep_res = hooks.profile_frame(p.frames, p.camera_entity);
                 if (!rep_res) {
                     return std::unexpected(rep_res.error());
                 }
@@ -632,6 +632,10 @@ void register_default_tools(IMcpToolRegistry& registry,
         "Runs a headless replay playtest on the live scene and returns a PlaytestReport.",
         R"({"type":"object","properties":{"max_steps":{"type":"integer","default":600},"fixed_dt":{"type":"number"},"seed":{"type":"integer","default":42},"tracked_entity_id":{"type":"string"},"stuck_window_steps":{"type":"integer"},"stuck_min_distance":{"type":"number"},"goal_log_substring":{"type":"string"},"replay":{"type":"object"},"replay_path":{"type":"string"}}})",
         hooks.run_playtest, false, true);
+
+    register_asset_tools(registry, hooks, [hooks, loaded_dir] {
+        return hooks.active_scene_dir ? hooks.active_scene_dir() : *loaded_dir;
+    });
 
     // 10. render.capture_review_pack
     register_review_pack_tool(registry, world, std::move(hooks));

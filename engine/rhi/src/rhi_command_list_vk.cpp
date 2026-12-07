@@ -19,6 +19,12 @@ void RhiCommandListVk::set_error(ErrorCode code, std::string message) {
     }
 }
 
+RhiCommandListVk::~RhiCommandListVk() {
+    if (recycle_) {
+        device_.recycle_command_list(std::move(nvrhi_cmd_));
+    }
+}
+
 void RhiCommandListVk::begin() {
     recorded_error_.reset();
     in_render_pass_ = false;

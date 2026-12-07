@@ -2,6 +2,9 @@
 
 #include "yunreal/core/types.hpp"
 
+#include <algorithm>
+#include <cmath>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -34,6 +37,38 @@ struct FoliageFrameReport {
     u32 shadow_draw_calls = 0;  ///< indirect shadow draws (all cascades)
 };
 
+/// A frame longer than this misses 60 FPS.
+inline constexpr f64 kHitchThresholdMs = 16.6;
+
+struct FrameTimeStats {
+    u32 frames_sampled = 0;
+    f64 p50_ms = 0.0;
+    f64 p95_ms = 0.0;
+    f64 max_ms = 0.0;
+    u32 hitch_count = 0; ///< samples above kHitchThresholdMs
+};
+
+/// Nearest-rank percentiles: every reported value is a measured sample.
+[[nodiscard]] inline FrameTimeStats compute_frame_time_stats(std::span<const f64> samples_ms) {
+    FrameTimeStats stats{};
+    if (samples_ms.empty()) {
+        return stats;
+    }
+    std::vector<f64> sorted(samples_ms.begin(), samples_ms.end());
+    std::ranges::sort(sorted);
+    const auto rank = [&](f64 q) {
+        const auto n = static_cast<usize>(std::ceil(q * static_cast<f64>(sorted.size())));
+        return sorted[(std::max)(n, usize{1}) - 1];
+    };
+    stats.frames_sampled = static_cast<u32>(sorted.size());
+    stats.p50_ms = rank(0.50);
+    stats.p95_ms = rank(0.95);
+    stats.max_ms = sorted.back();
+    stats.hitch_count = static_cast<u32>(
+        std::ranges::count_if(sorted, [](f64 ms) { return ms > kHitchThresholdMs; }));
+    return stats;
+}
+
 struct FrameReport {
     u64 frame_index = 0;
     u32 width = 1280;
@@ -44,6 +79,12 @@ struct FrameReport {
     u32 validation_errors = 0;
     std::vector<PassTimingReport> passes;
     FoliageFrameReport foliage;
+    /// Frame-time distribution of the sampled frames (see compute_frame_time_stats).
+    u32 frames_sampled = 0;
+    f64 p50_ms = 0.0;
+    f64 p95_ms = 0.0;
+    f64 max_ms = 0.0;
+    u32 hitch_count = 0;
 };
 
 struct AovCaptureRequest {

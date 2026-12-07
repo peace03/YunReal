@@ -9,6 +9,8 @@
 #include <cmath>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include <optional>
@@ -476,9 +478,17 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     }
 #endif
     if (!graph_path.empty()) {
-        std::error_code ec;
-        if (std::filesystem::is_regular_file(graph_path, ec) && !ec) {
-            if (auto r = render_graph.load_from_file(graph_path); !r) {
+        // The JSON is read once and again only when the file changes (checked like other assets).
+        const std::string& stamp = detail::file_stamp(render_graph_files, {}, {detail::path_to_utf8(graph_path)},
+                                                      config.background_file_checks);
+        const std::string version = detail::path_to_utf8(graph_path) + stamp;
+        if (version != render_graph_stamp) {
+            std::ifstream file(graph_path, std::ios::in | std::ios::binary);
+            render_graph_text.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+            render_graph_stamp = version;
+        }
+        if (!render_graph_text.empty()) {
+            if (auto r = render_graph.load_from_json(render_graph_text); !r) {
                 return std::unexpected(r.error());
             }
         }

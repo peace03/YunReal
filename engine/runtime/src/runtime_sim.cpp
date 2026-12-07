@@ -290,7 +290,7 @@ Result<void> EngineRuntime::Impl::attach_scene_scripts(bool reload_modules) {
     struct PendingScript {
         flecs::entity entity;
         std::filesystem::path full_path;
-        std::string props_json;
+        ecs::ScriptComponent authored;
     };
     std::vector<PendingScript> pending;
     world.raw().each([&](flecs::entity e, const ecs::ScriptComponent& sc) {
@@ -305,7 +305,7 @@ Result<void> EngineRuntime::Impl::attach_scene_scripts(bool reload_modules) {
         pending.push_back(PendingScript{
             .entity = e,
             .full_path = std::move(mod_path),
-            .props_json = sc.props_json.empty() ? "{}" : sc.props_json,
+            .authored = sc,
         });
     });
 
@@ -321,10 +321,14 @@ Result<void> EngineRuntime::Impl::attach_scene_scripts(bool reload_modules) {
             loaded_script_modules.push_back(item.full_path);
         }
         if (auto attach_res = script_engine->attach_entity_script(
-                world, item.entity, item.full_path, item.props_json);
+                world, item.entity, item.full_path,
+                item.authored.props_json.empty() ? "{}" : item.authored.props_json);
             !attach_res) {
             return std::unexpected(attach_res.error());
         }
+        // The engine stores the resolved path; the component keeps the authored one so that
+        // scene.save writes the scene-relative reference back.
+        item.entity.set<ecs::ScriptComponent>(item.authored);
     }
 
     // A rebuild re-binds existing gameplay rather than starting it: skip onInit so it does not

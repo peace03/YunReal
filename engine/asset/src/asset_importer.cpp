@@ -1,12 +1,13 @@
 #include "yunreal/asset/asset_importer.hpp"
 
 #include "yunreal/asset/mesh_loader.hpp"
+#include "yunreal/core/vfs.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <format>
-#include <fstream>
+#include <ostream>
 #include <glaze/glaze.hpp>
 #include <limits>
 #include <string_view>
@@ -34,13 +35,8 @@ std::string vec3(const std::array<f32, 3>& v) {
 }
 
 Result<void> write_text(const std::filesystem::path& p, const std::string& text) {
-    std::ofstream out(p, std::ios::binary | std::ios::trunc); // binary: no BOM, no CRLF translation
-    out << text;
-    out.flush();
-    if (!out) {
-        return make_error(ErrorCode::IoError, "failed to write file: " + utf8_of(p));
-    }
-    return {};
+    // Binary stream (no BOM, no CRLF translation); a failed write keeps the previous file.
+    return write_file_atomic(p, [&](std::ostream& out) { out << text; });
 }
 
 // Single safe file-name token: [A-Za-z0-9_.-], not starting with '.', so no separators, drive

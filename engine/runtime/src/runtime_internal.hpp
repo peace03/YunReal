@@ -116,6 +116,7 @@ struct FileStampCache {
     std::string keys;
     std::string stamp;
     std::chrono::steady_clock::time_point checked{};
+    std::future<std::string> pending; ///< background re-check in flight
 };
 
 /// Gust-field scroll of the foliage wind. Lives outside FoliageGpuState so a rebuild (scatter or
@@ -219,6 +220,7 @@ struct EngineRuntime::Impl {
     CameraView last_camera_view{};
     /// AovCaptureRequest::camera_entity while a capture runs (0 = the primary camera).
     u64 capture_camera = 0;
+    struct CaptureViewScope; // runtime_renderer.cpp
 
     u64 frame_index = 0;
     /// "dynamic_sky overrides environment_hdri" was logged for the current scene (once per load).
@@ -285,6 +287,9 @@ struct EngineRuntime::Impl {
         rhi::TextureHandle tex{};
     } water_foam_mask;
     FileStampCache water_foam_mask_files;
+    FileStampCache render_graph_files;
+    std::string render_graph_text; ///< cached graph JSON: not read from disk every frame
+    std::string render_graph_stamp;
     [[nodiscard]] rhi::TextureHandle water_foam_mask_texture(const std::string& key);
     void destroy_water_foam_mask();
     /// Swaps the live world to the scene produced by `load_into` and re-initializes physics,
@@ -340,7 +345,8 @@ struct EngineRuntime::Impl {
     u64 prev_frame_last_submission = 0;
     [[nodiscard]] Result<std::vector<std::string>> capture_aov_internal(
         const ai_bridge::AovCaptureRequest& request);
-    [[nodiscard]] Result<ai_bridge::FrameReport> profile_frame_internal(u32 frames);
+    [[nodiscard]] Result<ai_bridge::FrameReport> profile_frame_internal(u32 frames,
+                                                                       std::string_view camera_entity);
     [[nodiscard]] rhi::TextureHandle resolve_aov_texture(std::string_view aov_name) const noexcept;
     /// Sets config.width/height and resizes the post-fx targets (runtime_screenshot.cpp).
     [[nodiscard]] Result<void> set_render_size(u32 width, u32 height);
@@ -404,8 +410,10 @@ namespace detail {
 [[nodiscard]] std::filesystem::path resolve_terrain_asset(const std::filesystem::path& scene_dir,
                                                           std::string_view key);
 /// FileStampCache stamp of `keys` (empty keys skipped; a missing file stamps "-").
+/// mtime/size stamp of `keys`, refreshed at most once per FileStampCache::kFileStampInterval.
+/// New keys are stamped inline; `background` refreshes run on a worker and apply when ready.
 [[nodiscard]] const std::string& file_stamp(FileStampCache& cache, const std::filesystem::path& scene_dir,
-                                            const std::vector<std::string>& keys);
+                                            const std::vector<std::string>& keys, bool background);
 /// PbrWaterData of a WaterSurface (textures left invalid) at wave clock time_seconds.
 [[nodiscard]] render::PbrWaterData water_render_data(const ecs::WaterSurface& surface, f32 time_seconds);
 
@@ -450,6 +458,28 @@ void advance_material_cache_frame() noexcept;
 [[nodiscard]] u64 material_file_read_count() noexcept;
 /// Latest material texture warnings (also logged), oldest first (process-wide).
 [[nodiscard]] std::vector<std::string> material_diagnostics();
+/// Forgets every parsed material (and its texture lookups): the next use reads the files again.
+void invalidate_material_cache();
+/// The entity named by `id`: its scene id ("parent__leaf") first, then leaf name or Name.
+/// Only entities with component `T` are considered; 0 if none.
+template <class T>
+[[nodiscard]] u64 find_scene_entity(ecs::World& world, std::string_view id) {
+    u64 by_scene_id = 0;
+    u64 by_name = 0;
+    world.raw().each([&](flecs::entity e, const T&) {
+        std::string scene_id = e.name().c_str();
+        for (flecs::entity p = e.parent(); p.is_valid() && p.name().size() > 0; p = p.parent()) {
+            scene_id = std::string(p.name().c_str()) + "__" + scene_id;
+        }
+        const ecs::Name* name = e.try_get<ecs::Name>();
+        if (scene_id == id) {
+            by_scene_id = e.id();
+        } else if (id == std::string_view(e.name().c_str()) || (name != nullptr && name->value == id)) {
+            by_name = e.id();
+        }
+    });
+    return by_scene_id != 0 ? by_scene_id : by_name;
+}
 
 } // namespace detail
 
