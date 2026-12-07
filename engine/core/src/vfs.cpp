@@ -1,6 +1,9 @@
 #include "yunreal/core/vfs.hpp"
 
+#include <atomic>
 #include <cctype>
+#include <chrono>
+#include <exception>
 #include <fstream>
 #include <system_error>
 
@@ -113,6 +116,57 @@ Result<std::filesystem::path> validate_path_within_roots(
     }
     return make_error(ErrorCode::InvalidArgument,
                       "Path is outside the allowed roots: " + path_to_utf8(candidate));
+}
+
+Result<void> write_file_atomic(const std::filesystem::path& target,
+                               const std::function<void(std::ostream&)>& write) {
+    // Removes the temp file on every exit before the rename succeeded. Declared before the
+    // stream, so the stream is closed first (Windows cannot delete an open file).
+    struct TempFile {
+        std::filesystem::path path;
+        bool owned = false;
+        ~TempFile() {
+            if (owned) {
+                std::error_code ec;
+                std::filesystem::remove(path, ec);
+            }
+        }
+    };
+    const auto failed = [&](const char* stage, const std::string& detail = {}) {
+        return make_error(ErrorCode::IoError,
+                          std::string("Failed to ") + stage + " file: " + path_to_utf8(target), detail);
+    };
+    try {
+        // Unique name + noreplace: never writes into a file (or link) that is already there.
+        static std::atomic<u64> counter{0};
+        TempFile temp{target};
+        temp.path += "." + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()) +
+                     "-" + std::to_string(counter.fetch_add(1)) + ".tmp";
+
+        std::ofstream file(temp.path, std::ios::out | std::ios::binary | std::ios::noreplace);
+        if (!file.is_open()) {
+            return failed("open");
+        }
+        temp.owned = true;
+        write(file);
+        file.flush();
+        if (!file) {
+            return failed("write");
+        }
+        file.close();
+        if (!file) {
+            return failed("close");
+        }
+        std::error_code ec;
+        std::filesystem::rename(temp.path, target, ec);
+        if (ec) {
+            return failed("replace", ec.message());
+        }
+        temp.owned = false;
+        return {};
+    } catch (const std::exception& e) {
+        return failed("write", e.what());
+    }
 }
 
 Vfs::Vfs(std::filesystem::path project_root)

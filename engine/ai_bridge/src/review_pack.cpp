@@ -172,11 +172,19 @@ struct CameraTarget {
     return {};
 }
 
-/// The live entities as JSON (values and order); empty when the scene cannot be serialized.
-[[nodiscard]] std::string live_entities_json(const ecs::World& world) {
+/// The live entities as JSON (values and order).
+[[nodiscard]] Result<std::string> snapshot_entities(const ecs::World& world,
+                                                    const McpEngineHooks& hooks) {
+    if (hooks.snapshot_entities) {
+        return hooks.snapshot_entities();
+    }
+    auto doc = live_document(world);
+    if (!doc) {
+        return std::unexpected(doc.error());
+    }
     std::string out;
-    if (auto doc = live_document(world); !doc || glz::write_json(doc->entities, out)) {
-        out.clear();
+    if (glz::write_json(doc->entities, out)) {
+        return make_error(ErrorCode::ParseError, "Failed to serialize the live scene entities.");
     }
     return out;
 }
@@ -189,8 +197,9 @@ struct CameraRestoreGuard {
     std::string entities_before;
     bool armed = true;
 
-    CameraRestoreGuard(const ecs::World& w, const McpEngineHooks& h, CameraTarget target)
-        : world(w), hooks(h), original(std::move(target)), entities_before(live_entities_json(w)) {}
+    CameraRestoreGuard(const ecs::World& w, const McpEngineHooks& h, CameraTarget target,
+                       std::string before)
+        : world(w), hooks(h), original(std::move(target)), entities_before(std::move(before)) {}
     CameraRestoreGuard(const CameraRestoreGuard&) = delete;
     CameraRestoreGuard& operator=(const CameraRestoreGuard&) = delete;
     ~CameraRestoreGuard() { (void)restore(); }
@@ -203,15 +212,16 @@ struct CameraRestoreGuard {
         // The outcome is judged by the scene itself, not by whether a patch was accepted.
         (void)patch_camera(world, hooks, original, original.transform.position,
                            original.transform.rotation_euler_deg);
-        if (entities_before.empty()) {
-            return false;
-        }
-        if (live_entities_json(world) == entities_before) {
+        const auto is_restored = [&] {
+            const auto now = snapshot_entities(world, hooks);
+            return now && *now == entities_before;
+        };
+        if (is_restored()) {
             return true;
         }
         (void)hooks.patch_live_scene(R"([{"op":"replace","path":"/entities","value":)" +
                                      entities_before + "}]");
-        return live_entities_json(world) == entities_before;
+        return is_restored();
     }
 };
 
@@ -393,7 +403,12 @@ void register_review_pack_tool(IMcpToolRegistry& registry,
             const bool apply_camera = camera.has_value();
             std::optional<CameraRestoreGuard> restore_guard;
             if (apply_camera) {
-                restore_guard.emplace(world, hooks, *camera);
+                // Without a snapshot the scene could not be put back: stop before the first patch.
+                auto before = snapshot_entities(world, hooks);
+                if (!before) {
+                    return std::unexpected(before.error());
+                }
+                restore_guard.emplace(world, hooks, *camera, std::move(*before));
             }
 
             const std::filesystem::path out_dir = path_from_utf8(p.output_dir);

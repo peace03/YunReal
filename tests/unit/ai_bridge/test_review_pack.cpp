@@ -299,3 +299,35 @@ TEST_CASE("Review pack: the primary camera is resolved when no pointer is given"
     }
     fs::remove_all(base);
 }
+
+TEST_CASE("Review pack aborts before posing when the scene cannot be snapshotted",
+          "[ai_bridge][review_pack][snapshot]") {
+    int patches = 0;
+    int captures = 0;
+    yr::ai_bridge::McpEngineHooks hooks;
+    hooks.capture_aov = [&captures](const yr::ai_bridge::AovCaptureRequest&)
+        -> yr::Result<std::vector<std::string>> {
+        ++captures;
+        return std::vector<std::string>{};
+    };
+    hooks.patch_live_scene = [&patches](std::string_view) -> yr::Result<std::string> {
+        ++patches;
+        return std::string("{}");
+    };
+    hooks.snapshot_entities = []() -> yr::Result<std::string> {
+        return yr::make_error(yr::ErrorCode::ParseError, "snapshot failed");
+    };
+    yr::ecs::World world;
+    REQUIRE(yr::ecs::load_scene_json(world, R"({"version":"1.0","entities":[
+        {"id":"cam","components":{"Transform":{},"Camera":{"primary":true}}}]})")
+                .has_value());
+    auto registry = yr::ai_bridge::create_mcp_registry();
+    yr::ai_bridge::register_default_tools(*registry, world, std::move(hooks));
+
+    const auto res = registry->invoke("render.capture_review_pack", R"({"output_dir":"yr_snapshot_fail"})");
+    REQUIRE_FALSE(res.has_value());
+    CHECK(res.error().message.find("snapshot failed") != std::string::npos);
+    CHECK(patches == 0);
+    CHECK(captures == 0);
+    CHECK_FALSE(std::filesystem::exists("yr_snapshot_fail"));
+}

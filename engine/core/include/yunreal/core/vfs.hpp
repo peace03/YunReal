@@ -4,6 +4,8 @@
 #include "yunreal/core/types.hpp"
 
 #include <filesystem>
+#include <functional>
+#include <iosfwd>
 #include <span>
 #include <string>
 #include <string_view>
@@ -20,6 +22,12 @@ namespace yr {
     const std::filesystem::path& candidate,
     std::span<const std::filesystem::path> allowed_roots,
     const std::filesystem::path& relative_base = {});
+
+/// Replaces `target` with what `write` puts into the stream. The data goes to a uniquely named
+/// sibling temp file that is renamed over the target; on any failure the temp file is removed and
+/// the previous target is left as it was.
+[[nodiscard]] Result<void> write_file_atomic(const std::filesystem::path& target,
+                                             const std::function<void(std::ostream&)>& write);
 
 /// Virtual filesystem with explicit project root and alias mounts (Phase 1).
 class Vfs {

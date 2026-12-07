@@ -1,4 +1,5 @@
 #include "yunreal/ecs/scene_codec.hpp"
+#include "yunreal/core/vfs.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -765,32 +766,14 @@ Result<void> save_scene_file(const World& world,
             }
         }
 
-        // Written beside the target and renamed over it: a failed write keeps the previous scene.
-        std::filesystem::path temp_path = scene_path;
-        temp_path += ".tmp";
-        {
-            std::ofstream file(temp_path, std::ios::out | std::ios::trunc | std::ios::binary);
-            if (!file.is_open()) {
-                return make_error(ErrorCode::IoError,
-                                  "Failed to open scene file for writing: " +
-                                      path_to_utf8(scene_path));
-            }
-
-            file.write(json_res->data(), static_cast<std::streamsize>(json_res->size()));
-            file.close();
-            if (!file) {
-                return make_error(ErrorCode::IoError,
-                                  "Failed to write scene file: " + path_to_utf8(scene_path));
-            }
-        }
-        std::error_code rename_ec;
-        std::filesystem::rename(temp_path, scene_path, rename_ec);
-        if (rename_ec) {
-            std::error_code ignored;
-            std::filesystem::remove(temp_path, ignored);
-            return make_error(ErrorCode::IoError,
-                              "Failed to replace scene file: " + path_to_utf8(scene_path),
-                              rename_ec.message());
+        // A failed write keeps the previous scene and leaves no temp file.
+        if (auto written = write_file_atomic(scene_path,
+                                             [&](std::ostream& out) {
+                                                 out.write(json_res->data(),
+                                                           static_cast<std::streamsize>(json_res->size()));
+                                             });
+            !written) {
+            return written;
         }
 
         return {};

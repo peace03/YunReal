@@ -50,6 +50,10 @@ struct McpEngineHooks {
     std::function<Result<void>(std::string_view scene_path)> save_scene;
     /// Loads `scene_path` only when it is not already the active scene (render.capture_review_pack).
     std::function<Result<void>(std::string_view scene_path)> ensure_scene;
+    /// Folder of the loaded scene: a scene.save base when no allowed_path_roots are set.
+    std::function<std::filesystem::path()> active_scene_dir;
+    /// Live entities as text, compared around a review pack (default: serialize the world).
+    std::function<Result<std::string>()> snapshot_entities;
 
     /// When non-empty, path arguments of the default tools must stay inside one of these roots.
     std::vector<std::filesystem::path> allowed_path_roots{};

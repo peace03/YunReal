@@ -10,6 +10,7 @@
 #include <fstream>
 #include <glaze/glaze.hpp>
 #include <glaze/json/schema.hpp>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -121,6 +122,8 @@ void register_default_tools(IMcpToolRegistry& registry,
                             ecs::World& world,
                             McpEngineHooks hooks) {
     using namespace mcp_tools_detail;
+    // Folder of the last scene.load without a runtime hook (scene.save base).
+    const auto loaded_dir = std::make_shared<std::filesystem::path>();
     // 1. scene.load
     registry.register_tool(
         McpToolInfo{
@@ -128,7 +131,7 @@ void register_default_tools(IMcpToolRegistry& registry,
             .description = "Loads a scene file into the active ECS world.",
             .input_schema_json = R"({"type":"object","properties":{"scene_path":{"type":"string"}},"required":["scene_path"]})",
         },
-        [&world, hooks](std::string_view params_json) -> Result<std::string> {
+        [&world, hooks, loaded_dir](std::string_view params_json) -> Result<std::string> {
             SceneLoadParams p{};
             if (auto ec = glz::read_json(p, params_json); ec) {
                 return make_error(ErrorCode::ParseError, "Failed to parse scene.load parameters.");
@@ -151,6 +154,7 @@ void register_default_tools(IMcpToolRegistry& registry,
             if (!load_res) {
                 return std::unexpected(load_res.error());
             }
+            *loaded_dir = path_from_utf8(p.scene_path).parent_path();
             const std::string payload = std::string(R"({"ok":true,"scene_path":)") +
                                         json_escape(p.scene_path) + "}";
             notify_live_sync(hooks, "scene.load", payload);
@@ -164,7 +168,7 @@ void register_default_tools(IMcpToolRegistry& registry,
             .description = "Saves the live scene to a .json file and verifies it parses back.",
             .input_schema_json = R"({"type":"object","properties":{"scene_path":{"type":"string"}},"required":["scene_path"]})",
         },
-        [&world, hooks](std::string_view params_json) -> Result<std::string> {
+        [&world, hooks, loaded_dir](std::string_view params_json) -> Result<std::string> {
             SceneSaveParams p{};
             if (auto ec = glz::read_json(p, params_json); ec) {
                 return make_error(ErrorCode::ParseError, "Failed to parse scene.save parameters.");
@@ -174,16 +178,24 @@ void register_default_tools(IMcpToolRegistry& registry,
                 return make_error(ErrorCode::InvalidArgument,
                                   "scene_path must name a .json scene file.");
             }
-            if (hooks.allowed_path_roots.empty()) {
-                for (const auto& part : path_from_utf8(p.scene_path)) {
-                    if (part == "..") {
-                        return make_error(ErrorCode::InvalidArgument,
-                                          "scene_path must not contain '..'.");
-                    }
-                }
-            } else if (auto ok = guard_path(hooks, p.scene_path); !ok) {
-                return std::unexpected(ok.error());
+            // Writing is always confined: to the allowed roots, or without any to the working
+            // directory and the loaded scene's folder. Links and junctions are resolved first,
+            // and the resolved path is the one written.
+            std::vector<std::filesystem::path> roots = hooks.allowed_path_roots;
+            std::filesystem::path relative_base;
+            if (roots.empty()) {
+                std::error_code cwd_ec;
+                relative_base = std::filesystem::current_path(cwd_ec);
+                roots = {relative_base,
+                         hooks.active_scene_dir ? hooks.active_scene_dir() : *loaded_dir};
             }
+            auto resolved = validate_path_within_roots(path_from_utf8(p.scene_path), roots,
+                                                       relative_base);
+            if (!resolved) {
+                return std::unexpected(resolved.error());
+            }
+            const std::u8string resolved_u8 = resolved->u8string();
+            p.scene_path.assign(reinterpret_cast<const char*>(resolved_u8.data()), resolved_u8.size());
             const auto fs_path = path_from_utf8(p.scene_path);
             auto saved = hooks.save_scene ? hooks.save_scene(p.scene_path)
                                           : ecs::save_scene_file(world, fs_path);

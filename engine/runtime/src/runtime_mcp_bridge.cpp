@@ -107,6 +107,7 @@ void EngineRuntime::Impl::bind_mcp_tools(EngineRuntime& runtime) {
     };
 
     // scene.save (keeps the active scene settings)
+    hooks.active_scene_dir = [this] { return active_scene_dir; };
     hooks.save_scene = [this](std::string_view scene_path) -> Result<void> {
         if (!initialized) {
             return make_error(ErrorCode::InvalidArgument, "EngineRuntime is not initialized.");
@@ -123,7 +124,7 @@ void EngineRuntime::Impl::bind_mcp_tools(EngineRuntime& runtime) {
                 scene_mgr.unwatch_file(active_scene_path);
                 scene_mgr.watch_file(active_scene_path);
             }
-        } else if (path.parent_path() != active_scene_dir) {
+        } else if (!std::filesystem::equivalent(path.parent_path(), active_scene_dir, ec) || ec) {
             log_warn("scene.save: written outside the scene folder; scene-relative asset paths "
                      "resolve against the new location: " + std::string(scene_path));
         }
