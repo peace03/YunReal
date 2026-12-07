@@ -182,7 +182,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     ecs::CameraOffset cam_offset{};
     bool found_camera = false;
     world.raw().each([&](flecs::entity e, const ecs::Transform& tr, const ecs::Camera& cam) {
-        if (!found_camera || cam.primary) {
+        if (capture_camera != 0 ? e.id() == capture_camera : (!found_camera || cam.primary)) {
             cam_tr = tr;
             cam_cfg = cam;
             const ecs::CameraOffset* off = e.try_get<ecs::CameraOffset>();

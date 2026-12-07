@@ -256,6 +256,7 @@ Result<void> PbrPipeline::initialize(rhi::IRhiDevice& device, const PbrPipelineD
                 {.set = 0, .binding = 7, .kind = rhi::BindingKind::StorageBufferSrv},
                 {.set = 0, .binding = 8, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
                 {.set = 0, .binding = 9, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
+                {.set = 0, .binding = 10, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
             },
             .vertex_stride_bytes = sizeof(asset::Vertex),
             .color_formats = std::move(formats),

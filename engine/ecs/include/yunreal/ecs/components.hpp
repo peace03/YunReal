@@ -40,6 +40,9 @@ struct DirectionalLight {
     std::array<f32, 3> color{1.0f, 0.96f, 0.9f};
     f32 intensity_lux = 95000.0f;
     bool cast_shadows = true;
+    /// Sun shadow range (m): the 4 CSM cascades cover [near, min(Camera.far_plane, this)], so a
+    /// shorter range means denser near-field shadows. <= 0 = no cap (the camera far plane).
+    f32 shadow_max_distance = 120.0f;
 };
 
 struct PointLight {

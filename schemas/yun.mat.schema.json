@@ -53,7 +53,7 @@
     },
     "textures": {
       "type": "object",
-      "$comment": "Known keys: detail_albedo (srgb), detail_normal (linear).",
+      "$comment": "Known keys (default colour space): albedo (srgb), normal (linear), metallic_roughness (linear, G = roughness, B = metallic), emissive (srgb), occlusion (linear, R), detail_albedo (srgb), detail_normal (linear). Unlisted slots keep the mesh (glTF) textures.",
       "additionalProperties": {
         "type": "object",
         "required": ["path", "color_space"],

@@ -138,6 +138,8 @@ struct PbrMaterialData {
     rhi::TextureHandle normal_tex{};
     rhi::TextureHandle metallic_roughness_tex{};
     rhi::TextureHandle emissive_tex{};
+    /// Red = ambient occlusion of indirect light (opaque G-buffer pass); invalid = unoccluded.
+    rhi::TextureHandle occlusion_tex{};
     /// > 0: alpha-tested (glTF MASK); fragments with albedo alpha below it are discarded.
     f32 alpha_cutoff = 0.0f;
     /// glTF normalTexture.scale: multiplies the tangent-space normal's XY.

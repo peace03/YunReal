@@ -31,6 +31,7 @@ export interface DirectionalLight {
     color: Vec3;
     intensity_lux: number;
     cast_shadows: boolean;
+    shadow_max_distance?: number;
 }
 
 export interface PointLight {

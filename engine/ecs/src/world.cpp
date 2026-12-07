@@ -27,6 +27,7 @@ void World::register_core_components() {
         .member<float>("color", 3)
         .member<float>("intensity_lux")
         .member<bool>("cast_shadows")
+        .member<float>("shadow_max_distance")
         .add(flecs::OnInstantiate, flecs::Inherit);
 
     world_.component<PointLight>("yr.PointLight")

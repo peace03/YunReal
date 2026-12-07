@@ -22,6 +22,12 @@ Validated against `schemas/yun.prefab.schema.json`.
 ### Material (`.yun.mat.json`)
 Validated against `schemas/yun.mat.schema.json`.
 - References a Slang shader/material model (e.g. `"pbr_standard"`, `"pbr_clearcoat"`, `"unlit"`), scalar/vector parameters, texture slots (sRGB vs Linear explicitly marked), and pipeline flags (`alpha_mode`, `double_sided`).
+- **PBR 텍스처 슬롯** (`textures.<슬롯>.path`/`color_space`): `albedo`(sRGB), `normal`(linear), `metallic_roughness`(linear, G=roughness, B=metallic), `emissive`(sRGB), `occlusion`(linear, R), `detail_albedo`, `detail_normal`. 지정하지 않은 슬롯은 메시(glTF)의 텍스처를 그대로 씁니다. 파일이 없거나 디코드에 실패하면 경고를 파일 버전마다 한 번 남기고 같은 폴백을 씁니다. `emissive` 텍스처를 주고 `vectors.emissive`가 없는데 계수가 0이면 1로 올립니다.
+- **occlusion**: G-Buffer albedo 알파에 담아 조명 패스에서 간접광에만 `min(GTAO, 머티리얼 AO)`로 적용합니다. 투명 forward·식생 패스는 아직 적용하지 않고, glTF `occlusionTexture`도 읽지 않습니다.
+- **핫스왑**: `.yun.mat.json`을 저장하면 다음 프레임에 반영됩니다(GLB 재패킹 불필요). 같은 경로의 이미지 내용만 바꾼 것은 반영되지 않습니다(텍스처 캐시는 경로 기준). 식생은 다시 산란할 때 반영됩니다.
+
+### DirectionalLight 그림자 거리
+- `shadow_max_distance`(미터, 기본 120): CSM 4단을 `min(camera.far_plane, shadow_max_distance)`까지 4%·12%·36%·100% 위치에서 나눕니다. 0 이하이면 이전 분할(카메라 far가 250m 이상이면 10/30/90/250m)을 씁니다. 상한 너머에는 방향광 그림자가 없습니다.
 
 ## 3. Minimal-Diff AI Editing Workflow (`RFC 6902 JSON Patch`)
 Instead of rewriting a 5,000-line scene file and risking accidental entity deletion, AI tools apply targeted patches:
@@ -32,6 +38,8 @@ Instead of rewriting a 5,000-line scene file and risking accidental entity delet
 ]
 ```
 `yr_scene` validates the patched JSON against the schema (using Glaze) *before* mutating the live `yr::World`, guaranteeing atomic rollback on invalid edits.
+
+**배열 순서 보존**: 저장·inspect·patch 결과의 `entities`는 로드한 문서 순서를 유지합니다(런타임에 만든 엔티티는 뒤에 id 순). 따라서 `/entities/N/...` 인덱스 포인터가 패치 뒤에도 같은 엔티티를 가리킵니다.
 
 ## 4. 지형 컴포넌트 (`Terrain`, ECR-G01/G02)
 - `Terrain`은 `Transform.position`을 원점으로 하는 하이트필드 지형입니다(회전 없음·단위 스케일 필수, 위반 시 렌더·콜라이더 모두 경고 후 생략). `.r16` 샘플 (x, z)는 `position + (x, 0, z)·sample_spacing_m`, 높이 `height_offset + height_scale·정규화값`에 놓입니다.

@@ -3,6 +3,7 @@
 #include "yunreal/ecs/scene_codec.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -45,9 +46,10 @@ struct ReviewPackParams {
     std::vector<std::string> views;
     u32 width = 1280;
     u32 height = 720;
-    u32 frames = 1;
+    u32 frames = 16; // TAA, auto exposure, 16-phase cloud reconstruction and SVT settle
     /// JSON pointer to the camera's Transform in the live scene document
-    /// (e.g. "/entities/0/components/Transform"). When set, each pose is applied via scene patch.
+    /// (e.g. "/entities/0/components/Transform"); omitted = the primary camera of the live scene.
+    /// Each pose is applied to that entity via scene patch.
     std::optional<std::string> camera_transform_pointer;
 };
 
@@ -73,48 +75,122 @@ struct ReviewPackParams {
     return {};
 }
 
-// `position_json` / `rotation_json` are JSON arrays spliced in verbatim.
 [[nodiscard]] std::string transform_patch_json(const std::string& pointer,
-                                               const std::string& position_json,
-                                               const std::string& rotation_json) {
+                                               const std::array<f32, 3>& position,
+                                               const std::array<f32, 3>& rotation) {
     std::string ptr;
-    (void)glz::write_json(pointer, ptr); // quoted string; splice the suffix before the closing '"'
-    ptr.pop_back();
-    return R"([{"op":"replace","path":)" + ptr + R"(/position","value":)" + position_json +
-           R"(},{"op":"replace","path":)" + ptr + R"(/rotation_euler_deg","value":)" +
-           rotation_json + "}]";
-}
-
-[[nodiscard]] std::string pose_patch_json(const std::string& pointer, const ReviewCameraPose& pose) {
     std::string pos;
     std::string rot;
-    (void)glz::write_json(pose.position, pos);
-    (void)glz::write_json(pose.rotation_euler_deg, rot);
-    return transform_patch_json(pointer, pos, rot);
+    (void)glz::write_json(pointer, ptr); // quoted string; splice the suffix before the closing '"'
+    (void)glz::write_json(position, pos);
+    (void)glz::write_json(rotation, rot);
+    ptr.pop_back();
+    return R"([{"op":"replace","path":)" + ptr + R"(/position","value":)" + pos +
+           R"(},{"op":"replace","path":)" + ptr + R"(/rotation_euler_deg","value":)" + rot + "}]";
 }
 
-// Serialized JSON of the value at `pointer`, or nullopt when the pointer does not resolve.
-[[nodiscard]] std::optional<std::string> json_at(glz::generic& doc, std::string_view pointer) {
-    std::optional<std::string> out;
-    glz::seek(
-        [&out](auto&& value) {
-            std::string text;
-            if (!glz::write_json(value, text)) {
-                out = std::move(text);
+/// The camera to pose, held by entity id: a scene patch recreates entities, so the array index of
+/// its JSON pointer is only valid until the next patch.
+struct CameraTarget {
+    std::string id;
+    bool in_overrides = false; ///< prefab instances keep their Transform under "overrides"
+    ecs::Transform transform;
+};
+
+[[nodiscard]] Result<ecs::SceneDocument> live_document(const ecs::World& world) {
+    auto json = ecs::save_scene_json(world);
+    if (!json) {
+        return std::unexpected(json.error());
+    }
+    return ecs::parse_scene_document(*json);
+}
+
+[[nodiscard]] const ecs::SceneComponents* block_of(const ecs::SceneEntityDesc& e, bool overrides) {
+    const auto& block = overrides ? e.overrides : e.components;
+    return block ? &*block : nullptr;
+}
+
+/// Resolves "/entities/<n>/(components|overrides)/Transform".
+[[nodiscard]] std::optional<CameraTarget> target_from_pointer(const ecs::SceneDocument& doc,
+                                                              std::string_view pointer) {
+    constexpr std::string_view kPrefix = "/entities/";
+    if (!pointer.starts_with(kPrefix)) {
+        return std::nullopt;
+    }
+    pointer.remove_prefix(kPrefix.size());
+    usize index = 0;
+    const auto [end, ec] = std::from_chars(pointer.data(), pointer.data() + pointer.size(), index);
+    if (ec != std::errc{} || index >= doc.entities.size()) {
+        return std::nullopt;
+    }
+    pointer.remove_prefix(static_cast<usize>(end - pointer.data()));
+    const bool overrides = pointer == "/overrides/Transform";
+    if (!overrides && pointer != "/components/Transform") {
+        return std::nullopt;
+    }
+    const auto* block = block_of(doc.entities[index], overrides);
+    if (!block || !block->transform) {
+        return std::nullopt;
+    }
+    return CameraTarget{doc.entities[index].id, overrides, *block->transform};
+}
+
+/// The camera the renderer uses: the primary one, else the first.
+[[nodiscard]] std::optional<CameraTarget> primary_camera(const ecs::SceneDocument& doc) {
+    std::optional<CameraTarget> found;
+    for (const auto& e : doc.entities) {
+        for (const bool overrides : {false, true}) {
+            const auto* block = block_of(e, overrides);
+            if (block && block->camera && block->transform &&
+                (!found || block->camera->primary)) {
+                found = CameraTarget{e.id, overrides, *block->transform};
             }
-        },
-        doc, pointer);
+        }
+    }
+    return found;
+}
+
+[[nodiscard]] Result<void> patch_camera(const ecs::World& world,
+                                        const McpEngineHooks& hooks,
+                                        const CameraTarget& target,
+                                        const std::array<f32, 3>& position,
+                                        const std::array<f32, 3>& rotation) {
+    auto doc = live_document(world);
+    if (!doc) {
+        return std::unexpected(doc.error());
+    }
+    const auto it = std::ranges::find(doc->entities, target.id, &ecs::SceneEntityDesc::id);
+    if (it == doc->entities.end()) {
+        return make_error(ErrorCode::NotFound, "Review camera entity disappeared: " + target.id);
+    }
+    const std::string pointer = "/entities/" + std::to_string(it - doc->entities.begin()) +
+                                (target.in_overrides ? "/overrides" : "/components") + "/Transform";
+    auto patched = hooks.patch_live_scene(transform_patch_json(pointer, position, rotation));
+    if (!patched) {
+        return std::unexpected(patched.error());
+    }
+    return {};
+}
+
+/// The live entities as JSON (values and order); empty when the scene cannot be serialized.
+[[nodiscard]] std::string live_entities_json(const ecs::World& world) {
+    std::string out;
+    if (auto doc = live_document(world); !doc || glz::write_json(doc->entities, out)) {
+        out.clear();
+    }
     return out;
 }
 
-/// Patches the live camera back to its original Transform when the capture scope exits.
+/// Puts the live scene back when the capture scope exits, and verifies that it is back.
 struct CameraRestoreGuard {
+    const ecs::World& world;
     const McpEngineHooks& hooks;
-    std::string restore_patch;
+    CameraTarget original;
+    std::string entities_before;
     bool armed = true;
 
-    CameraRestoreGuard(const McpEngineHooks& h, std::string patch)
-        : hooks(h), restore_patch(std::move(patch)) {}
+    CameraRestoreGuard(const ecs::World& w, const McpEngineHooks& h, CameraTarget target)
+        : world(w), hooks(h), original(std::move(target)), entities_before(live_entities_json(w)) {}
     CameraRestoreGuard(const CameraRestoreGuard&) = delete;
     CameraRestoreGuard& operator=(const CameraRestoreGuard&) = delete;
     ~CameraRestoreGuard() { (void)restore(); }
@@ -124,7 +200,18 @@ struct CameraRestoreGuard {
             return false;
         }
         armed = false;
-        return hooks.patch_live_scene(restore_patch).has_value();
+        // The outcome is judged by the scene itself, not by whether a patch was accepted.
+        (void)patch_camera(world, hooks, original, original.transform.position,
+                           original.transform.rotation_euler_deg);
+        if (entities_before.empty()) {
+            return false;
+        }
+        if (live_entities_json(world) == entities_before) {
+            return true;
+        }
+        (void)hooks.patch_live_scene(R"([{"op":"replace","path":"/entities","value":)" +
+                                     entities_before + "}]");
+        return live_entities_json(world) == entities_before;
     }
 };
 
@@ -241,7 +328,7 @@ void register_review_pack_tool(IMcpToolRegistry& registry,
                 "Captures multi-view review screenshots (hero, 4 orbits, top-down) and writes an "
                 "exposure diagnostics report (review_report.json).",
             .input_schema_json =
-                R"({"type":"object","properties":{"output_dir":{"type":"string"},"scene_path":{"type":"string"},"bounds_min":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"bounds_max":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"views":{"type":"array","maxItems":12,"items":{"type":"string","enum":["hero","orbit_front","orbit_right","orbit_back","orbit_left","top_down"]}},"width":{"type":"integer","default":1280,"maximum":4096},"height":{"type":"integer","default":720,"maximum":4096},"frames":{"type":"integer","default":1},"camera_transform_pointer":{"type":"string"}},"required":["output_dir"]})",
+                R"({"type":"object","properties":{"output_dir":{"type":"string"},"scene_path":{"type":"string"},"bounds_min":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"bounds_max":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"views":{"type":"array","maxItems":12,"items":{"type":"string","enum":["hero","orbit_front","orbit_right","orbit_back","orbit_left","top_down"]}},"width":{"type":"integer","default":1280,"maximum":4096},"height":{"type":"integer","default":720,"maximum":4096},"frames":{"type":"integer","default":16},"camera_transform_pointer":{"type":"string"}},"required":["output_dir"]})",
         },
         [&world, hooks](std::string_view params_json) -> Result<std::string> {
             ReviewPackParams p{};
@@ -270,8 +357,7 @@ void register_review_pack_tool(IMcpToolRegistry& registry,
                 return make_error(ErrorCode::NotImplemented,
                                   "render.capture_aov hook is not bound.");
             }
-            const bool apply_camera = p.camera_transform_pointer.has_value();
-            if (apply_camera && !hooks.patch_live_scene) {
+            if (p.camera_transform_pointer && !hooks.patch_live_scene) {
                 return make_error(ErrorCode::NotImplemented,
                                   "camera_transform_pointer requires the live scene patch hook.");
             }
@@ -280,26 +366,34 @@ void register_review_pack_tool(IMcpToolRegistry& registry,
                 return std::unexpected(poses.error());
             }
 
-            // Read the camera's original Transform before the first patch so it can be restored.
+            // Pick the camera (and its original Transform) before the first patch.
+            std::optional<CameraTarget> camera;
+            if (hooks.patch_live_scene) {
+                if (!p.scene_path.empty() && hooks.ensure_scene) {
+                    if (auto ok = hooks.ensure_scene(p.scene_path); !ok) {
+                        return std::unexpected(ok.error());
+                    }
+                }
+                auto doc = live_document(world);
+                if (!doc) {
+                    return std::unexpected(doc.error());
+                }
+                if (p.camera_transform_pointer) {
+                    camera = target_from_pointer(*doc, *p.camera_transform_pointer);
+                    if (!camera) {
+                        return make_error(ErrorCode::InvalidArgument,
+                                          "camera_transform_pointer does not resolve to a "
+                                          "/entities/<n>/(components|overrides)/Transform: " +
+                                              *p.camera_transform_pointer);
+                    }
+                } else {
+                    camera = primary_camera(*doc);
+                }
+            }
+            const bool apply_camera = camera.has_value();
             std::optional<CameraRestoreGuard> restore_guard;
             if (apply_camera) {
-                auto scene = ecs::save_scene_json(world);
-                if (!scene) {
-                    return std::unexpected(scene.error());
-                }
-                glz::generic doc{};
-                if (glz::read_json(doc, *scene)) {
-                    return make_error(ErrorCode::ParseError, "Failed to parse live scene JSON.");
-                }
-                const std::string& ptr = *p.camera_transform_pointer;
-                auto pos = json_at(doc, ptr + "/position");
-                auto rot = json_at(doc, ptr + "/rotation_euler_deg");
-                if (!pos || !rot) {
-                    return make_error(ErrorCode::InvalidArgument,
-                                      "camera_transform_pointer does not resolve to a Transform "
-                                      "with position/rotation_euler_deg: " + ptr);
-                }
-                restore_guard.emplace(hooks, transform_patch_json(ptr, *pos, *rot));
+                restore_guard.emplace(world, hooks, *camera);
             }
 
             const std::filesystem::path out_dir = path_from_utf8(p.output_dir);
@@ -307,18 +401,21 @@ void register_review_pack_tool(IMcpToolRegistry& registry,
                 .output_dir = p.output_dir,
                 .report_path = path_to_utf8(out_dir / "review_report.json"),
                 .camera_applied = apply_camera,
+                .camera_entity = apply_camera ? camera->id : std::string{},
             };
             const auto capture_view = [&](const ReviewCameraPose& pose) -> Result<ReviewViewResult> {
                 if (apply_camera) {
-                    auto patched =
-                        hooks.patch_live_scene(pose_patch_json(*p.camera_transform_pointer, pose));
+                    auto patched = patch_camera(world, hooks, *camera, pose.position,
+                                                pose.rotation_euler_deg);
                     if (!patched) {
                         return std::unexpected(patched.error());
                     }
                 }
                 auto files = hooks.capture_aov(AovCaptureRequest{
-                    .scene_path = p.scene_path,
-                    .camera_entity = pose.name,
+                    // Already ensured above: a per-view reload would discard the pose and edits.
+                    .scene_path = hooks.patch_live_scene && hooks.ensure_scene ? std::string{}
+                                                                              : p.scene_path,
+                    .camera_entity = apply_camera ? camera->id : std::string{},
                     .width = p.width,
                     .height = p.height,
                     .aovs = {"lit"},

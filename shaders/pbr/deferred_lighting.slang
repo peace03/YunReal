@@ -339,7 +339,9 @@ float4 fs_main(FullscreenOutput input) : SV_Target0 {
         return float4(sky_bg, 1.0f);
     }
 
-    float3 albedo = g_albedo_tex.SampleLevel(g_point_clamp_sampler, uv, 0.0f).rgb;
+    float4 albedo_sample = g_albedo_tex.SampleLevel(g_point_clamp_sampler, uv, 0.0f);
+    float3 albedo = albedo_sample.rgb;
+    float material_ao = albedo_sample.a; // 1 except where a material has an occlusion map
     float4 rm_sample = g_roughness_metallic_tex.SampleLevel(g_point_clamp_sampler, uv, 0.0f);
     float emissive_strength = rm_sample.r;
     float roughness = clamp(rm_sample.g, 0.04f, 1.0f);
@@ -428,8 +430,9 @@ float4 fs_main(FullscreenOutput input) : SV_Target0 {
     }
 
     // 3. Ambient occlusion (computed above): multi-bounce diffuse AO, Lagarde specular AO
-    float3 diffuse_ao = multi_bounce_ao(ao, albedo);
-    float specular_ao = compute_specular_occlusion(NdotV, ao, roughness);
+    float indirect_ao = min(ao, material_ao);
+    float3 diffuse_ao = multi_bounce_ao(indirect_ao, albedo);
+    float specular_ao = compute_specular_occlusion(NdotV, indirect_ao, roughness);
 
     // 4. Image-based lighting: split-sum with Fdez-Aguera 2019 multiple-scattering compensation.
     float3 F_r = fresnel_schlick_roughness(NdotV, F0, roughness);

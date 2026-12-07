@@ -5,6 +5,7 @@
 #include "yunreal/ecs/scene_codec.hpp"
 
 #include <array>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -43,6 +44,9 @@ private:
     u64 next_id_ = 1;
 };
 
+/// World-space terrain surface height at (x, z); nullopt where no terrain covers the point.
+using TerrainHeightFn = std::function<std::optional<f32>(f32 x, f32 z)>;
+
 struct GroundedPlaceRequest {
     std::string entity_id;
     f32 x = 0.0f;
@@ -61,11 +65,15 @@ struct GroundedPlaceResult {
     std::array<f32, 3> final_position{0.0f, 0.0f, 0.0f};
     std::optional<std::string> support_entity_id;
     bool shifted_for_overlap = false;
+    /// True when the terrain surface is the support.
+    bool on_terrain = false;
 };
 
-/// Moves (or creates) an entity so its bottom face rests exactly on the highest support at (x, z).
+/// Moves (or creates) an entity so its bottom face centre rests on the highest support at (x, z):
+/// entity box tops and the terrain surface. `default_ground_y` applies only where there is neither.
 [[nodiscard]] Result<GroundedPlaceResult> place_grounded(ecs::SceneDocument& doc,
-                                                         const GroundedPlaceRequest& req);
+                                                         const GroundedPlaceRequest& req,
+                                                         const TerrainHeightFn& terrain_height = {});
 
 struct ScatterRequest {
     std::string id_prefix = "scatter";
@@ -84,7 +92,7 @@ struct ScatterRequest {
 
 /// Deterministically scatters `count` grounded entities ("<prefix>_<i>") honoring min spacing.
 /// The document is left untouched on failure. Returns the created entity ids.
-[[nodiscard]] Result<std::vector<std::string>> scatter_grounded(ecs::SceneDocument& doc,
-                                                                const ScatterRequest& req);
+[[nodiscard]] Result<std::vector<std::string>> scatter_grounded(
+    ecs::SceneDocument& doc, const ScatterRequest& req, const TerrainHeightFn& terrain_height = {});
 
 } // namespace yr::scene

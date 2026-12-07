@@ -643,6 +643,29 @@ rhi::TextureHandle EngineRuntime::Impl::resolve_aov_texture(
     return render_graph.get_texture(res_name);
 }
 
+namespace {
+
+/// The camera entity named by `id`: its scene id ("parent__leaf"), leaf name or Name; 0 if none.
+[[nodiscard]] u64 find_camera_entity(ecs::World& world, const std::string& id) {
+    u64 by_scene_id = 0;
+    u64 by_name = 0;
+    world.raw().each([&](flecs::entity e, const ecs::Transform&, const ecs::Camera&) {
+        std::string scene_id = e.name().c_str();
+        for (flecs::entity p = e.parent(); p.is_valid() && p.name().size() > 0; p = p.parent()) {
+            scene_id = std::string(p.name().c_str()) + "__" + scene_id;
+        }
+        const ecs::Name* name = e.try_get<ecs::Name>();
+        if (scene_id == id) {
+            by_scene_id = e.id();
+        } else if (id == e.name().c_str() || (name != nullptr && name->value == id)) {
+            by_name = e.id();
+        }
+    });
+    return by_scene_id != 0 ? by_scene_id : by_name;
+}
+
+} // namespace
+
 Result<std::vector<std::string>> EngineRuntime::Impl::capture_aov_internal(
     const ai_bridge::AovCaptureRequest& request) {
     if (request.output_dir.empty()) {
@@ -656,6 +679,40 @@ Result<std::vector<std::string>> EngineRuntime::Impl::capture_aov_internal(
                           "AOV capture extent exceeds 8192 pixels per axis.");
     }
 
+    if (request.frames > kMaxFramesPerCall) {
+        return make_error(ErrorCode::InvalidArgument, "frames must be <= 600 per call.");
+    }
+    const u32 frames_to_render = (std::max)(1u, request.frames);
+    u64 camera = 0;
+    if (!request.camera_entity.empty()) {
+        camera = find_camera_entity(world, request.camera_entity);
+        if (camera == 0) {
+            return make_error(ErrorCode::NotFound,
+                              "camera_entity has no Transform + Camera: " + request.camera_entity);
+        }
+    }
+
+    // A warm-up or another viewpoint must not blend history from the live view, nor leave its own.
+    struct CaptureScope {
+        Impl& self;
+        f32 adapt_time;
+        bool fresh;
+        ~CaptureScope() {
+            self.capture_camera = 0;
+            self.adapt_time_seconds = adapt_time;
+            if (fresh) {
+                self.postfx_pipeline.reset_history();
+                self.has_prev_view_proj = false;
+            }
+        }
+    };
+    const CaptureScope scope{*this, adapt_time_seconds, frames_to_render > 1 || camera != 0};
+    capture_camera = camera;
+    if (scope.fresh) {
+        postfx_pipeline.reset_history();
+        has_prev_view_proj = false;
+    }
+
     // Capture resolution is temporary: restore the live render size on every exit path.
     const LiveSizeRestore restore_live_size{*this, config.width, config.height};
     if (auto r = set_render_size(target_w, target_h); !r) {
@@ -667,11 +724,10 @@ Result<std::vector<std::string>> EngineRuntime::Impl::capture_aov_internal(
         aovs.push_back("lit");
     }
 
-    if (request.frames > kMaxFramesPerCall) {
-        return make_error(ErrorCode::InvalidArgument, "frames must be <= 600 per call.");
-    }
-    const u32 frames_to_render = (std::max)(1u, request.frames);
     for (u32 i = 0; i < frames_to_render; ++i) {
+        if (i > 0) {
+            adapt_time_seconds += 0.25f; // no tick runs between warm-up frames: let AE converge
+        }
         if (auto r = render_frame_internal(aovs, true); !r) {
             return std::unexpected(r.error());
         }
@@ -709,6 +765,13 @@ Result<std::vector<std::string>> EngineRuntime::Impl::capture_aov_internal(
         } else {
             return make_error(ErrorCode::RhiError,
                               "Unsupported readback byte count for AOV: " + aov_name);
+        }
+
+        if (aov_name == "albedo" || aov_name == "gbuffer_albedo") {
+            for (usize a = 3; a < pixels.size(); a += 4) {
+                // G-buffer albedo.a holds material occlusion (> 0 on geometry): export coverage.
+                pixels[a] = pixels[a] > 0 ? 255 : 0;
+            }
         }
 
         const std::string png_path = detail::path_to_utf8(out_dir / (aov_name + ".png"));

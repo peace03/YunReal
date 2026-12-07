@@ -217,6 +217,8 @@ struct EngineRuntime::Impl {
     };
     bool has_prev_view_proj = false;
     CameraView last_camera_view{};
+    /// AovCaptureRequest::camera_entity while a capture runs (0 = the primary camera).
+    u64 capture_camera = 0;
 
     u64 frame_index = 0;
     /// "dynamic_sky overrides environment_hdri" was logged for the current scene (once per load).
@@ -394,6 +396,10 @@ namespace detail {
 /// Terrain heights in entity-local meters (height_offset + height_scale * normalized sample).
 [[nodiscard]] Result<std::vector<f32>> load_terrain_heights(const std::filesystem::path& scene_dir,
                                                             const ecs::Terrain& terrain);
+/// World-space surface height over every terrain of `world` (empty function without terrains) for
+/// grounded placement. Fails when a terrain heightmap cannot be loaded.
+[[nodiscard]] Result<scene::TerrainHeightFn> make_terrain_height_fn(
+    ecs::World& world, const std::filesystem::path& scene_dir);
 /// Terrain asset key -> path (scene-relative, else the key itself), as the terrain builder loads it.
 [[nodiscard]] std::filesystem::path resolve_terrain_asset(const std::filesystem::path& scene_dir,
                                                           std::string_view key);
@@ -442,6 +448,8 @@ void apply_material_file(const std::filesystem::path& scene_dir,
 void advance_material_cache_frame() noexcept;
 /// `.yun.mat.json` files opened and read so far (process-wide; tests).
 [[nodiscard]] u64 material_file_read_count() noexcept;
+/// Latest material texture warnings (also logged), oldest first (process-wide).
+[[nodiscard]] std::vector<std::string> material_diagnostics();
 
 } // namespace detail
 

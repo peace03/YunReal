@@ -420,4 +420,76 @@ void EngineRuntime::Impl::update_terrain_render() {
     pbr_pipeline.set_terrain(d);
 }
 
+namespace detail {
+
+Result<scene::TerrainHeightFn> make_terrain_height_fn(ecs::World& world,
+                                                      const std::filesystem::path& scene_dir) {
+    struct Field {
+        std::vector<f32> heights; // entity-local meters
+        u32 width = 0;
+        u32 depth = 0;
+        f32 spacing = 1.0f;
+        std::array<f32, 3> origin{};
+        std::vector<ecs::TerrainHole> holes;
+    };
+    auto fields = std::make_shared<std::vector<Field>>();
+    std::optional<Error> failure;
+    world.raw().each([&](flecs::entity, const ecs::Transform& tr, const ecs::Terrain& t) {
+        // Same rules as the renderer / collider; a terrain neither shows nor collides is no ground.
+        if (failure || (!t.visible && !t.generate_collider) || !identity_transform(tr) ||
+            !std::isfinite(t.sample_spacing_m) || !(t.sample_spacing_m > 0.0f)) {
+            return;
+        }
+        auto heights = load_terrain_heights(scene_dir, t);
+        if (!heights) {
+            failure = heights.error();
+            return;
+        }
+        Field f{.heights = std::move(*heights),
+                .width = t.heightmap_width,
+                .depth = t.heightmap_height,
+                .spacing = t.sample_spacing_m,
+                .origin = tr.position};
+        for (const ecs::TerrainHole& h : t.holes) {
+            if (f.holes.size() < ecs::kMaxTerrainHoles && ecs::terrain_hole_valid(h) &&
+                (t.visible || h.cut_collider)) {
+                f.holes.push_back(h);
+            }
+        }
+        fields->push_back(std::move(f));
+    });
+    if (failure) {
+        return std::unexpected(*failure);
+    }
+    if (fields->empty()) {
+        return scene::TerrainHeightFn{};
+    }
+    return scene::TerrainHeightFn([fields](f32 x, f32 z) -> std::optional<f32> {
+        std::optional<f32> best;
+        for (const Field& f : *fields) {
+            const f32 lx = x - f.origin[0];
+            const f32 lz = z - f.origin[2];
+            if (lx < 0.0f || lz < 0.0f || lx > static_cast<f32>(f.width - 1u) * f.spacing ||
+                lz > static_cast<f32>(f.depth - 1u) * f.spacing) {
+                continue;
+            }
+            const bool in_hole = std::ranges::any_of(f.holes, [&](const ecs::TerrainHole& h) {
+                return lx > h.min[0] && lx < h.max[0] && lz > h.min[1] && lz < h.max[1];
+            });
+            if (in_hole) {
+                continue;
+            }
+            // The renderer's / Jolt's triangle interpolation, so objects touch what is drawn.
+            const f32 y = f.origin[1] + render::terrain::sample_heightfield(f.heights, f.width,
+                                                                            f.depth, f.spacing, lx, lz);
+            if (!best || y > *best) {
+                best = y;
+            }
+        }
+        return best;
+    });
+}
+
+} // namespace detail
+
 } // namespace yr::runtime

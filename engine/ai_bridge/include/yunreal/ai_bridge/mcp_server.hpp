@@ -46,6 +46,10 @@ struct McpEngineHooks {
     std::function<Result<std::string>(std::string_view params_json)> rollback_scene;
     std::function<Result<std::string>(std::string_view params_json)> run_playtest;
     std::function<void(std::string_view event_name, std::string_view payload_json)> on_live_sync;
+    /// scene.save writer (falls back to ecs::save_scene_file of the registry's world).
+    std::function<Result<void>(std::string_view scene_path)> save_scene;
+    /// Loads `scene_path` only when it is not already the active scene (render.capture_review_pack).
+    std::function<Result<void>(std::string_view scene_path)> ensure_scene;
 
     /// When non-empty, path arguments of the default tools must stay inside one of these roots.
     std::vector<std::filesystem::path> allowed_path_roots{};
@@ -65,7 +69,7 @@ public:
 /// Creates a standard MCP tool registry instance.
 [[nodiscard]] std::unique_ptr<IMcpToolRegistry> create_mcp_registry();
 
-/// Registers YunReal's 14 canonical MCP tools against a live ECS world + optional runtime hooks.
+/// Registers YunReal's 16 canonical MCP tools against a live ECS world + optional runtime hooks.
 void register_default_tools(IMcpToolRegistry& registry,
                             ecs::World& world,
                             McpEngineHooks hooks = {});

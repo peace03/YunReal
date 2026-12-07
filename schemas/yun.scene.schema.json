@@ -93,7 +93,8 @@
           "properties": {
             "color": { "$ref": "#/$defs/Vec3" },
             "intensity_lux": { "type": "number", "minimum": 0.0 },
-            "cast_shadows": { "type": "boolean" }
+            "cast_shadows": { "type": "boolean" },
+            "shadow_max_distance": { "type": "number", "default": 120.0, "$comment": "CSM range (m) = min(Camera.far_plane, this); <= 0 = camera far plane" }
           }
         },
         "PointLight": {

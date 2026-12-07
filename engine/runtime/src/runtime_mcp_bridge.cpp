@@ -2,6 +2,7 @@
 
 #include "yunreal/ai_bridge/image_diff.hpp"
 #include "yunreal/asset/shader_compiler.hpp"
+#include "yunreal/core/log.hpp"
 #include "yunreal/runtime/playtest_runner.hpp"
 
 #include <chrono>
@@ -103,6 +104,43 @@ void EngineRuntime::Impl::bind_mcp_tools(EngineRuntime& runtime) {
             return make_error(ErrorCode::ParseError, "Failed to serialize scene.load response.");
         }
         return out;
+    };
+
+    // scene.save (keeps the active scene settings)
+    hooks.save_scene = [this](std::string_view scene_path) -> Result<void> {
+        if (!initialized) {
+            return make_error(ErrorCode::InvalidArgument, "EngineRuntime is not initialized.");
+        }
+        const std::filesystem::path path = detail::path_from_utf8(scene_path);
+        if (auto saved = ecs::save_scene_file(world, path, active_settings); !saved) {
+            return saved;
+        }
+        std::error_code ec;
+        if (!active_scene_path.empty() &&
+            std::filesystem::equivalent(path, active_scene_path, ec) && !ec) {
+            // Our own write must not hot-reload (and reset) the scene it came from.
+            if (config.enable_hot_reload) {
+                scene_mgr.unwatch_file(active_scene_path);
+                scene_mgr.watch_file(active_scene_path);
+            }
+        } else if (path.parent_path() != active_scene_dir) {
+            log_warn("scene.save: written outside the scene folder; scene-relative asset paths "
+                     "resolve against the new location: " + std::string(scene_path));
+        }
+        return {};
+    };
+
+    // review pack: load a requested scene before its camera is looked up
+    hooks.ensure_scene = [&runtime](std::string_view scene_path) -> Result<void> {
+        const std::filesystem::path path = detail::path_from_utf8(scene_path);
+        std::error_code ec;
+        // Reloading the active scene would drop unsaved live edits.
+        if (!std::filesystem::equivalent(path, runtime.active_scene_path(), ec) || ec) {
+            if (auto doc = runtime.load_scene_file(path); !doc) {
+                return std::unexpected(doc.error());
+            }
+        }
+        return {};
     };
 
     // 3. scene.patch (live world atomic patch)
@@ -262,14 +300,18 @@ void EngineRuntime::Impl::bind_mcp_tools(EngineRuntime& runtime) {
     };
 
     // 10. scene.place_grounded
-    hooks.place_grounded = [edit_scene](std::string_view params) -> Result<std::string> {
+    hooks.place_grounded = [this, edit_scene](std::string_view params) -> Result<std::string> {
         auto req = mcp_bridge_detail::parse_params<scene::GroundedPlaceRequest>(
             params, "scene.place_grounded");
         if (!req) {
             return std::unexpected(req.error());
         }
+        auto terrain = detail::make_terrain_height_fn(world, active_scene_dir);
+        if (!terrain) {
+            return std::unexpected(terrain.error());
+        }
         return edit_scene([&](ecs::SceneDocument& doc) -> Result<std::string> {
-            auto placed = scene::place_grounded(doc, *req);
+            auto placed = scene::place_grounded(doc, *req, *terrain);
             if (!placed) {
                 return std::unexpected(placed.error());
             }
@@ -278,14 +320,18 @@ void EngineRuntime::Impl::bind_mcp_tools(EngineRuntime& runtime) {
     };
 
     // 11. scene.scatter_grounded
-    hooks.scatter_grounded = [edit_scene](std::string_view params) -> Result<std::string> {
+    hooks.scatter_grounded = [this, edit_scene](std::string_view params) -> Result<std::string> {
         auto req = mcp_bridge_detail::parse_params<scene::ScatterRequest>(
             params, "scene.scatter_grounded");
         if (!req) {
             return std::unexpected(req.error());
         }
+        auto terrain = detail::make_terrain_height_fn(world, active_scene_dir);
+        if (!terrain) {
+            return std::unexpected(terrain.error());
+        }
         return edit_scene([&](ecs::SceneDocument& doc) -> Result<std::string> {
-            auto ids = scene::scatter_grounded(doc, *req);
+            auto ids = scene::scatter_grounded(doc, *req, *terrain);
             if (!ids) {
                 return std::unexpected(ids.error());
             }

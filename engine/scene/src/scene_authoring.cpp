@@ -89,10 +89,24 @@ struct Box {
     Half half{};
 };
 
+// The terrain (sampled through TerrainHeightFn) and entities that only configure the environment
+// have no body to stand on, although they carry a Transform.
+bool is_box_support(const ecs::SceneComponents& c) {
+    if (c.terrain) {
+        return false;
+    }
+    if (c.mesh_renderer || c.collider) {
+        return true;
+    }
+    return !(c.camera || c.directional_light || c.point_light || c.sky_atmosphere ||
+             c.post_process_volume || c.water_surface || c.wind_settings || c.world_partition);
+}
+
 std::vector<Box> collect_boxes(const ecs::SceneDocument& doc, std::string_view exclude_id) {
     std::vector<Box> boxes;
     for (const auto& e : doc.entities) {
-        if (e.id == exclude_id || !e.components || !e.components->transform) {
+        if (e.id == exclude_id || !e.components || !e.components->transform ||
+            !is_box_support(*e.components)) {
             continue;
         }
         boxes.push_back(Box{.id = &e.id,
@@ -122,23 +136,32 @@ bool overlaps_3d(const Box& a, const Box& b) {
 struct Support {
     f32 top_y = 0.0f;
     const std::string* id = nullptr;
+    bool on_terrain = false;
 };
 
-Support find_support(const std::vector<Box>& boxes, f32 x, f32 z, f32 ground_y) {
-    Support best{.top_y = ground_y};
+// Highest of the terrain surface and the box tops under (x, z); `ground_y` when there is neither.
+Support find_support(const std::vector<Box>& boxes, const TerrainHeightFn& terrain_height, f32 x,
+                     f32 z, f32 ground_y) {
+    std::optional<Support> best;
+    if (terrain_height) {
+        if (const auto h = terrain_height(x, z)) {
+            best = Support{.top_y = *h, .on_terrain = true};
+        }
+    }
     for (const auto& b : boxes) {
         const f32 top = b.center[1] + b.half[1];
-        if (contains_xz(b, x, z) && top > best.top_y) {
+        if (contains_xz(b, x, z) && (!best || top > best->top_y)) {
             best = Support{.top_y = top, .id = b.id};
         }
     }
-    return best;
+    return best.value_or(Support{.top_y = ground_y});
 }
 
 } // namespace
 
 Result<GroundedPlaceResult> place_grounded(ecs::SceneDocument& doc,
-                                           const GroundedPlaceRequest& req) {
+                                           const GroundedPlaceRequest& req,
+                                           const TerrainHeightFn& terrain_height) {
     if (req.entity_id.empty()) {
         return make_error(ErrorCode::InvalidArgument, "place_grounded: entity_id is empty");
     }
@@ -155,7 +178,14 @@ Result<GroundedPlaceResult> place_grounded(ecs::SceneDocument& doc,
 
     const std::vector<Box> others = collect_boxes(doc, req.entity_id);
     const Box* fixed_support = nullptr;
+    bool terrain_only = false;
     if (req.support_entity_id) {
+        const auto target = std::ranges::find(doc.entities, *req.support_entity_id,
+                                              &ecs::SceneEntityDesc::id);
+        terrain_only = target != doc.entities.end() && target->components &&
+                       target->components->terrain.has_value();
+    }
+    if (req.support_entity_id && !terrain_only) {
         const auto sit = std::ranges::find_if(
             others, [&](const Box& b) { return *b.id == *req.support_entity_id; });
         if (sit == others.end()) {
@@ -171,11 +201,13 @@ Result<GroundedPlaceResult> place_grounded(ecs::SceneDocument& doc,
     }
     const Half half = estimate_half_extents(probe_components);
 
+    const std::vector<Box> no_boxes;
     const auto evaluate = [&](f32 x, f32 z) {
         const Support s = fixed_support
                               ? Support{.top_y = fixed_support->center[1] + fixed_support->half[1],
                                         .id = fixed_support->id}
-                              : find_support(others, x, z, req.default_ground_y);
+                              : find_support(terrain_only ? no_boxes : others, terrain_height, x, z,
+                                             req.default_ground_y);
         return std::pair{Box{.center = {x, s.top_y + half[1], z}, .half = half}, s};
     };
     const auto is_free = [&](const Box& candidate) {
@@ -218,6 +250,7 @@ Result<GroundedPlaceResult> place_grounded(ecs::SceneDocument& doc,
         .final_position = box.center,
         .support_entity_id = support.id ? std::optional<std::string>(*support.id) : std::nullopt,
         .shifted_for_overlap = shifted,
+        .on_terrain = support.on_terrain,
     };
 
     if (it == doc.entities.end()) {
@@ -235,7 +268,8 @@ Result<GroundedPlaceResult> place_grounded(ecs::SceneDocument& doc,
 }
 
 Result<std::vector<std::string>> scatter_grounded(ecs::SceneDocument& doc,
-                                                  const ScatterRequest& req) {
+                                                  const ScatterRequest& req,
+                                                  const TerrainHeightFn& terrain_height) {
     if (!all_finite({req.min_x, req.max_x, req.min_z, req.max_z, req.min_spacing,
                      req.default_ground_y, req.scale[0], req.scale[1], req.scale[2]}) ||
         req.min_x > req.max_x || req.min_z > req.max_z || req.min_spacing < 0.0f ||
@@ -272,12 +306,14 @@ Result<std::vector<std::string>> scatter_grounded(ecs::SceneDocument& doc,
             comps.transform = ecs::Transform{.scale = req.scale};
             work.entities.push_back(
                 ecs::SceneEntityDesc{.id = id, .prefab = req.prefab, .components = comps});
-            auto placed_result = place_grounded(work, GroundedPlaceRequest{
-                                                          .entity_id = id,
-                                                          .x = x,
-                                                          .z = z,
-                                                          .default_ground_y = req.default_ground_y,
-                                                      });
+            auto placed_result = place_grounded(work,
+                                                GroundedPlaceRequest{
+                                                    .entity_id = id,
+                                                    .x = x,
+                                                    .z = z,
+                                                    .default_ground_y = req.default_ground_y,
+                                                },
+                                                terrain_height);
             if (!placed_result) {
                 return std::unexpected(placed_result.error());
             }

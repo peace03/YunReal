@@ -12,6 +12,12 @@
 
 namespace yr::ecs {
 
+/// Position of an entity in the document it was loaded from. flecs recycles ids when a patch
+/// rebuilds the world, so saving by id would reorder "entities" and break index JSON pointers.
+struct SceneEntityOrder {
+    u32 index = 0;
+};
+
 namespace {
 
 void apply_components(flecs::entity e, const SceneComponents& sc) {
@@ -457,6 +463,7 @@ Result<std::vector<flecs::entity>> instantiate_scene_document(World& world, cons
             flecs::entity e = entity_desc.parent.has_value()
                                   ? world.raw().entity()
                                   : world.raw().entity(entity_desc.id.c_str());
+            e.set<SceneEntityOrder>({static_cast<u32>(created_in_order.size())});
             created_entities[entity_desc.id] = e;
             created_in_order.push_back(e);
         }
@@ -618,8 +625,13 @@ Result<std::string> save_scene_json(const World& world, const SceneSettings& set
                 entities.push_back(e);
             }
         });
-        std::sort(entities.begin(), entities.end(), [](flecs::entity a, flecs::entity b) {
-            return a.id() < b.id();
+        // Document order first; entities created at runtime follow, by id.
+        const auto order_key = [](flecs::entity e) {
+            const SceneEntityOrder* order = e.try_get<SceneEntityOrder>();
+            return std::pair<u32, flecs::entity_t>{order != nullptr ? order->index : ~0u, e.id()};
+        };
+        std::sort(entities.begin(), entities.end(), [&](flecs::entity a, flecs::entity b) {
+            return order_key(a) < order_key(b);
         });
 
         std::unordered_map<std::string, size_t> leaf_counts;
@@ -753,17 +765,32 @@ Result<void> save_scene_file(const World& world,
             }
         }
 
-        std::ofstream file(scene_path, std::ios::out | std::ios::trunc | std::ios::binary);
-        if (!file.is_open()) {
-            return make_error(ErrorCode::IoError,
-                              "Failed to open scene file for writing: " +
-                                  path_to_utf8(scene_path));
-        }
+        // Written beside the target and renamed over it: a failed write keeps the previous scene.
+        std::filesystem::path temp_path = scene_path;
+        temp_path += ".tmp";
+        {
+            std::ofstream file(temp_path, std::ios::out | std::ios::trunc | std::ios::binary);
+            if (!file.is_open()) {
+                return make_error(ErrorCode::IoError,
+                                  "Failed to open scene file for writing: " +
+                                      path_to_utf8(scene_path));
+            }
 
-        file.write(json_res->data(), static_cast<std::streamsize>(json_res->size()));
-        if (!file) {
+            file.write(json_res->data(), static_cast<std::streamsize>(json_res->size()));
+            file.close();
+            if (!file) {
+                return make_error(ErrorCode::IoError,
+                                  "Failed to write scene file: " + path_to_utf8(scene_path));
+            }
+        }
+        std::error_code rename_ec;
+        std::filesystem::rename(temp_path, scene_path, rename_ec);
+        if (rename_ec) {
+            std::error_code ignored;
+            std::filesystem::remove(temp_path, ignored);
             return make_error(ErrorCode::IoError,
-                              "Failed to write scene file: " + path_to_utf8(scene_path));
+                              "Failed to replace scene file: " + path_to_utf8(scene_path),
+                              rename_ec.message());
         }
 
         return {};

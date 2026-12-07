@@ -74,6 +74,14 @@ Result<void> PostFxPipeline::resize(rhi::IRhiDevice& device, u32 width, u32 heig
     return {};
 }
 
+void PostFxPipeline::reset_history() noexcept {
+    if (impl_) {
+        impl_->taa_has_history = false;
+        impl_->ae_has_history = false;
+        impl_->clouds.has_history = false;
+    }
+}
+
 Result<void> PostFxPipeline::execute_sky(rhi::IRhiDevice& device,
                                          rhi::IRhiCommandList& cmd_list,
                                          const PostFxSettings& settings,

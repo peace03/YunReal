@@ -47,6 +47,8 @@ struct ReviewPackReport {
     bool camera_applied = false;
     /// True when the camera's original Transform was patched back after capturing.
     bool camera_restored = false;
+    /// Scene entity id of the camera that was posed (empty when camera_applied is false).
+    std::string camera_entity;
     bool passed = true;
     std::vector<ReviewViewResult> views;
 };

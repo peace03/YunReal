@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <optional>
 #include <string>
 
 using Catch::Approx;
@@ -272,4 +273,84 @@ TEST_CASE("place_grounded and scatter_grounded reject invalid float input", "[sc
     r = base;
     r.scale = {1.0f, 1.0f, kNaN};
     CHECK(rejects(r));
+}
+
+namespace {
+
+// A 20 x 20 m ramp centred on the origin: height = 2 + 0.25 x, nothing outside.
+std::optional<float> ramp(float x, float z) {
+    if (std::abs(x) > 10.0f || std::abs(z) > 10.0f) {
+        return std::nullopt;
+    }
+    return 2.0f + 0.25f * x;
+}
+
+} // namespace
+
+TEST_CASE("place_grounded rests on the terrain surface", "[scene][authoring][terrain]") {
+    SceneDocument doc;
+    doc.entities.push_back(make_box("crate", {0.0f, 20.0f, 0.0f}, {1.0f, 1.0f, 1.0f}));
+    // The terrain entity itself and environment-only entities are never box supports.
+    auto terrain = make_box("land", {4.0f, 8.0f, 0.0f}, {1.0f, 1.0f, 1.0f});
+    terrain.components->terrain = yr::ecs::Terrain{};
+    doc.entities.push_back(terrain);
+    auto volume = make_box("grade", {4.0f, 9.0f, 0.0f}, {1.0f, 1.0f, 1.0f});
+    volume.components->post_process_volume = yr::ecs::PostProcessVolume{};
+    doc.entities.push_back(volume);
+
+    SECTION("slope height wins over default_ground_y, even above it") {
+        auto r = yr::scene::place_grounded(
+            doc, {.entity_id = "crate", .x = 4.0f, .z = 0.0f, .default_ground_y = 50.0f}, ramp);
+        REQUIRE(r);
+        CHECK(r->final_position[1] == Approx(3.0f + 0.5f));
+        CHECK(r->on_terrain);
+        CHECK_FALSE(r->support_entity_id.has_value());
+    }
+
+    SECTION("a support above the terrain wins; a buried one does not") {
+        doc.entities.push_back(make_box("table", {-4.0f, 3.0f, 0.0f}, {2.0f, 1.0f, 2.0f})); // top 3.5
+        doc.entities.push_back(make_box("buried", {6.0f, 0.0f, 0.0f}, {2.0f, 1.0f, 2.0f})); // top 0.5
+        auto on_table = yr::scene::place_grounded(doc, {.entity_id = "crate", .x = -4.0f}, ramp);
+        REQUIRE(on_table);
+        CHECK(on_table->final_position[1] == Approx(4.0f));
+        CHECK_FALSE(on_table->on_terrain);
+        REQUIRE(on_table->support_entity_id);
+        CHECK(*on_table->support_entity_id == "table");
+
+        auto over_buried = yr::scene::place_grounded(doc, {.entity_id = "crate", .x = 6.0f}, ramp);
+        REQUIRE(over_buried);
+        CHECK(over_buried->final_position[1] == Approx(3.5f + 0.5f));
+        CHECK(over_buried->on_terrain);
+    }
+
+    SECTION("default_ground_y only where neither terrain nor support exists") {
+        auto r = yr::scene::place_grounded(
+            doc, {.entity_id = "crate", .x = 30.0f, .z = 0.0f, .default_ground_y = -2.0f}, ramp);
+        REQUIRE(r);
+        CHECK(r->final_position[1] == Approx(-1.5f));
+        CHECK_FALSE(r->on_terrain);
+    }
+
+    SECTION("the terrain entity as explicit support means its surface") {
+        auto r = yr::scene::place_grounded(
+            doc, {.entity_id = "crate", .x = -8.0f, .support_entity_id = "land"}, ramp);
+        REQUIRE(r);
+        CHECK(r->final_position[1] == Approx(0.0f + 0.5f));
+        CHECK(r->on_terrain);
+    }
+
+    SECTION("scatter follows the surface") {
+        auto ids = yr::scene::scatter_grounded(
+            doc, {.id_prefix = "rock", .count = 8, .min_x = -8.0f, .max_x = 8.0f, .min_z = -8.0f,
+                  .max_z = 8.0f, .min_spacing = 1.0f},
+            ramp);
+        REQUIRE(ids);
+        for (const auto& id : *ids) {
+            const auto& p = transform_of(doc, id).position;
+            // Rocks may stack on the earlier crate (x = z = 0); anywhere else they sit on the ramp.
+            if (std::abs(p[0]) > 0.5f || std::abs(p[2]) > 0.5f) {
+                CHECK(p[1] - 0.5f >= *ramp(p[0], p[2]) - 1e-4f);
+            }
+        }
+    }
 }

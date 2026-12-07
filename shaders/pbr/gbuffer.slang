@@ -89,6 +89,9 @@ SamplerState g_material_sampler;
 [[vk::binding(8, 0)]]
 Texture2D<float4> g_detail_albedo_tex;
 
+[[vk::binding(10, 0)]]
+Texture2D<float4> g_occlusion_tex; // red = material occlusion (white when absent)
+
 [[vk::binding(9, 0)]]
 Texture2D<float4> g_detail_normal_tex;
 
@@ -227,7 +230,10 @@ GbufferFragmentOutput shade_gbuffer(GbufferVertexOutput input, bool is_front) {
     // ECR-G06: meshes on the shoreline get wet like the terrain (no-op without water).
     apply_shore_wetness(input.world_pos, N, base_color, roughness, wet0, wet1);
 
-    output.albedo = float4(base_color, 1.0f);
+    // .a = material occlusion: deferred_lighting applies it to indirect light.
+    // Never 0: albedo captures tell geometry from the cleared background by alpha.
+    float material_ao = max(g_occlusion_tex.Sample(g_material_sampler, input.uv0).r, 1.0f / 255.0f);
+    output.albedo = float4(base_color, material_ao);
     output.normal = float4(N, 1.0f);
     // .a = 1 - translucency: opaque materials keep the historical 1.0 (deferred_lighting decodes).
     output.roughness_metallic =

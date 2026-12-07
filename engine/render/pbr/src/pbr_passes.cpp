@@ -288,6 +288,7 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
         cmd_list.set_texture(0, 5, has_emissive ? draw.material.emissive_tex : impl_->fallback_black_tex);
         cmd_list.set_texture(0, 8, draw.material.detail_albedo_tex.is_valid() ? draw.material.detail_albedo_tex : impl_->fallback_white_tex);
         cmd_list.set_texture(0, 9, draw.material.detail_normal_tex.is_valid() ? draw.material.detail_normal_tex : impl_->fallback_normal_tex);
+        cmd_list.set_texture(0, 10, draw.material.occlusion_tex.is_valid() ? draw.material.occlusion_tex : impl_->fallback_white_tex);
         cmd_list.set_vertex_buffer(0, draw.vertex_buffer, 0);
         cmd_list.set_index_buffer(draw.index_buffer, 0, true);
         cmd_list.draw_indexed({.index_count = draw.index_count,

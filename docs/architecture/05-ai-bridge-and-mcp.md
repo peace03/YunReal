@@ -12,13 +12,14 @@ Both `yunreal_cli --mcp` (stdio JSON-RPC 2.0) and a running `yunreal_editor` / `
 | `scene.load` | `scene_path` | Entity count, load duration (ms), validation status |
 | `scene.inspect` | Optional `query` (Flecs DSL), `entity_id` | Matching entities + JSON component snapshots |
 | `scene.patch` | RFC 6902 JSON Patch array + `atomic` flag | Patched diff summary or schema/path error details |
-| `render.capture_aov` | `camera_entity` or pose, `width`, `height`, `aovs[]`, `out_dir` | File paths to PNG/EXR captures + frame metrics |
+| `scene.save` | `scene_path` (`.json`) | 라이브 씬을 저장하고 다시 파싱해 검증. `entity_count` 반환 |
+| `render.capture_aov` | optional `camera_entity`, `width`, `height`, `aovs[]`, `out_dir` | File paths to PNG/EXR captures + frame metrics |
 | `render.profile_frame` | `frames` (warmup + sample count) | Per-pass GPU timestamps (ms), drawcalls, triangles, meshlets, VRAM MB, `foliage` (ECR-G03 instance/cull/draw counters) |
 | `render.compare_golden` | `candidate_path`, `golden_path`, `flip_threshold` | NVIDIA FLIP mean/max/95th error, SSIM, PSNR, `passed` boolean |
 | `shader.recompile` | `shader_path` (or `"all"`) | Success or structured Slang diagnostics (`file`, `line`, `message`) |
 | `script.reload` | `module_path` (or `"all"`) | Compile duration (ms), success or TypeScript/QuickJS diagnostics |
 | `sim.step` | `steps`, `fixed_dt`, `seed` | Deterministic post-step entity diffs, physics contacts, console logs |
-| `render.capture_review_pack` | `bounds_min/max`, `views[]` (최대 12), `output_dir`, optional `camera_transform_pointer` | 6방위(hero·4방위 궤도·top_down) 캡처 + Rec.709 노출/암부/클리핑 자동 경고(`review_report.json`), 카메라 RAII 복구 |
+| `render.capture_review_pack` | `bounds_min/max`, `views[]` (최대 12), `output_dir`, optional `camera_transform_pointer`, `frames`(기본 16) | 6방위(hero·4방위 궤도·top_down) 캡처 + Rec.709 노출/암부/클리핑 자동 경고(`review_report.json`), 카메라 RAII 복구 |
 | `scene.place_grounded` | `entity_id`, `x`, `z`, `avoid_overlap`, optional `support_entity_id` | 지지체 상단면 자동 접지 + 겹침 나선 회피 배치 후 라이브 월드 반영 |
 | `scene.scatter_grounded` | `id_prefix`, `count`, `min/max_x/z`, `min_spacing`, `seed` | 결정론적 시드 기반 다중 엔티티 바닥 접지 산포 배치 |
 | `scene.checkpoint` | `label` | 현재 씬 JSON 스냅샷 저장(최대 32 FIFO) 및 체크포인트 목록 반환 |
@@ -27,14 +28,16 @@ Both `yunreal_cli --mcp` (stdio JSON-RPC 2.0) and a running `yunreal_editor` / `
 
 ### 2.1 AI 대화형 제작 워크플로우 도구 (Phase 5+)
 - **공간 접지 배치 & 체크포인트 (`yr_scene`: `scene_authoring.hpp`)**: `SceneCheckpointStack`(최대 32 깊이 FIFO 스냅샷·ID/최신 롤백), `place_grounded`(지지체 상단면 자동 접지 + `avoid_overlap` 나선 회피), `scatter_grounded`(시드 결정론·최소 간격 산포).
-- **멀티뷰 자가-비평 팩 (`yr_ai_bridge`: `review_pack.hpp`, MCP `render.capture_review_pack`)**: 바운딩 박스 기준 6방위 카메라 포즈 자동 생성, Rec.709 휘도 백분위·암부 크러시·하이라이트 클리핑 진단(`near_black_frame`/`underexposed`/`overexposed`/`flat_contrast`), 중간 실패 시 부분 보고서 기록 및 라이브 카메라 RAII 복구.
+  - **지형 접지**: 런타임에 연결하면 `Terrain` 하이트맵(원점·`sample_spacing_m`·`height_scale`·`height_offset`·`holes`)을 샘플합니다. 렌더러·Jolt와 같은 셀당 삼각형 2개(대각선 (0,0)-(1,1)) 보간이라 바이리니어가 아닙니다. 지형 높이와 박스 지지체 상단 중 높은 쪽에 놓고, 둘 다 없을 때만 `default_ground_y`를 씁니다. 카메라·조명처럼 메시와 콜라이더가 없는 환경 엔티티는 지지체가 아닙니다. 하이트맵을 읽지 못하면 오류를 반환합니다. 경사면에서는 바닥면 중심만 닿습니다.
+- **멀티뷰 자가-비평 팩 (`yr_ai_bridge`: `review_pack.hpp`, MCP `render.capture_review_pack`)**: 바운딩 박스 기준 6방위 카메라 포즈 자동 생성, Rec.709 휘도 백분위·암부 크러시·하이라이트 클리핑 진단(`near_black_frame`/`underexposed`/`overexposed`/`flat_contrast`), 중간 실패 시 부분 보고서 기록 및 라이브 카메라 RAII 복구. `camera_transform_pointer`를 생략하면 라이브 씬의 primary 카메라(없으면 첫 카메라)를 찾아 포즈를 바꾸고, 보고서의 `camera_entity`에 남깁니다. 대상은 엔티티 id로 추적합니다. 끝나면 라이브 엔티티 전체(값과 배열 순서)를 호출 전과 비교해, 다르면 호출 전 `entities` 배열로 한 번 더 되돌리고, 그래도 다르면 `camera_restored=false`를 반환합니다.
+- **캡처 카메라와 워밍업 (`render.capture_aov`)**: `camera_entity`(씬 id, 잎 이름 또는 `Name`)를 주면 그 카메라로 찍고, 없는 이름이면 `NotFound`입니다. `frames > 1`이거나 `camera_entity`를 주면 TAA·자동 노출·구름 이력을 버리고 시작하며, 끝난 뒤에도 버립니다. 워밍업 프레임마다 노출 적응 시간을 0.25초씩 진행합니다. `yunreal_cli --mcp` 자체 헤드리스 렌더러는 `camera_entity`를 아직 쓰지 않습니다.
 - **헤드리스 자동 플레이테스트 (`yr_runtime`: `playtest_runner.hpp`)**: `.yun.replay.json` 입력 타임라인 기반 결정론적 고속 시뮬레이션(`run_headless_playtest`), 추적 엔티티 이동 거리·정체(끼임) 자동 감지, 목표 로그 달성 시 조기 종료, 스레드 안전 영구 `spdlog` 콜백 싱크.
 - **원스톱 glTF 애셋 임포터 (`yr_asset`: `asset_importer.hpp`, CLI `yunreal_cli asset import`)**: 미터 단위 스케일 정규화(`--target-height`), 바닥 피벗(`min_y = 0`) 정렬, 수직 중심 정렬된 자식 `Collider` 포함 `.yun.prefab.json` 및 `import_report.json` 자동 생성(`prefab_name` 경로 탈출 차단).
 
 ## 3. Supported AOV Channels (`yr::rhi::AovKind`)
 - `Lit`: Final tonemapped LDR beauty frame
 - `HdrLit`: Linear HDR scene color (EXR)
-- `Albedo`: Base color buffer
+- `Albedo`: Base color buffer (G-Buffer 알파는 머티리얼 occlusion이며, PNG 캡처의 알파는 이전처럼 커버리지(형상 255, 배경 0)입니다)
 - `Normal`: World-space normal visualization
 - `RoughnessMetallic`: PBR surface channels (`R=AO, G=Roughness, B=Metallic`)
 - `Depth`: Normalized linearized depth
@@ -48,7 +51,7 @@ Both `yunreal_cli --mcp` (stdio JSON-RPC 2.0) and a running `yunreal_editor` / `
 Every rendering milestone saves golden reference PNGs under `tests/visual_golden/`. CI / local verification runs headless captures and rejects regressions exceeding the configured **NVIDIA FLIP** perceptual error budget.
 
 ## 5. 신뢰 모델과 입력 상한
-- **신뢰 모델 및 허용 루트 제한**: MCP 전송은 로컬 stdio / 로컬 파이프만 지원합니다. `RuntimeConfig::allowed_path_roots` / `McpEngineHooks::allowed_path_roots` 및 `yunreal_cli --mcp --allowed-root <dir>`(반복 지정 가능)를 설정하면 `scene.load`, `scene.patch`, `render.capture_aov`(`scene_path`·`output_dir`), `render.compare_golden`(`candidate_path`·`golden_path`), `shader.recompile`, `script.reload`(`"all"` 제외)의 모든 경로 인자를 `yr::validate_path_within_roots()`로 검증해 루트 밖 접근(`..`·심볼릭 링크·임의 절대 경로)을 `InvalidArgument`로 차단합니다. 미지정(빈 목록)이면 하위 호환을 위해 제한 없이 동작합니다. (범위 외: 씬 JSON 내부 에셋/스크립트 경로, 셰이더 `#include`/`import`, 검증 후 링크 교체 TOCTOU.)
+- **신뢰 모델 및 허용 루트 제한**: MCP 전송은 로컬 stdio / 로컬 파이프만 지원합니다. `RuntimeConfig::allowed_path_roots` / `McpEngineHooks::allowed_path_roots` 및 `yunreal_cli --mcp --allowed-root <dir>`(반복 지정 가능)를 설정하면 `scene.load`, `scene.save`, `scene.patch`, `render.capture_aov`(`scene_path`·`output_dir`), `render.compare_golden`(`candidate_path`·`golden_path`), `shader.recompile`, `script.reload`(`"all"` 제외)의 모든 경로 인자를 `yr::validate_path_within_roots()`로 검증해 루트 밖 접근(`..`·심볼릭 링크·임의 절대 경로)을 `InvalidArgument`로 차단합니다. 미지정(빈 목록)이면 하위 호환을 위해 제한 없이 동작합니다. 단, `scene.save`는 파일을 덮어쓰므로 항상 `.json`만 허용하고, 루트가 없으면 `..`가 든 경로를 거부합니다. (범위 외: 씬 JSON 내부 에셋/스크립트 경로, 셰이더 `#include`/`import`, 검증 후 링크 교체 TOCTOU.)
 - **AOV 파일명**: 출력 파일명은 알려진 AOV 이름에서만 만들어지므로 경로 조작이 불가능합니다.
 - **작업량 상한**: 도구는 호출 스레드(에디터 UI 포함)에서 동기 실행되므로 `sim.step.steps` ≤ 10000, `render.profile_frame.frames` / `render.capture_aov.frames` ≤ 600, 캡처 해상도는 축당 ≤ 8192로 제한합니다. 초과 요청은 `InvalidArgument`로 거부됩니다.
 - **해상도 복원**: `render.capture_aov`가 요청한 해상도는 캡처 동안에만 적용되며, 종료 시 라이브 렌더 해상도로 복원됩니다.

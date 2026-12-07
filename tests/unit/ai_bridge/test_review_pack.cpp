@@ -130,13 +130,14 @@ TEST_CASE("Review pack: render.capture_review_pack MCP end-to-end", "[ai_bridge]
     hooks.capture_aov = [&seen, &fail_view](const yr::ai_bridge::AovCaptureRequest& req)
         -> yr::Result<std::vector<std::string>> {
         seen.push_back(req);
-        if (req.camera_entity == fail_view) {
+        const std::string view = fs::path(req.output_dir).filename().string();
+        if (view == fail_view) {
             return yr::make_error(yr::ErrorCode::RhiError, "simulated device lost");
         }
         fs::create_directories(fs::path(req.output_dir));
         const std::string png = (fs::path(req.output_dir) / "lit.png").string();
         // top_down renders black so the pack fails; every other view is a healthy gradient.
-        const auto img = req.camera_entity == "top_down"
+        const auto img = view == "top_down"
                              ? make_image(64, 32, [](u32, u32) { return u8{0}; })
                              : make_image(64, 32, kGradient);
         if (auto r = yr::asset::write_png_rgba8(png, img); !r) {
@@ -174,7 +175,8 @@ TEST_CASE("Review pack: render.capture_review_pack MCP end-to-end", "[ai_bridge]
         check_transform_patch(patches.back(), orig_pos, orig_rot);
         for (const auto& req : seen) {
             CHECK(fs::path(req.output_dir).parent_path().filename() == "pack");
-            CHECK(fs::path(req.output_dir).filename() == req.camera_entity);
+            CHECK(req.camera_entity == "cam"); // the entity behind camera_transform_pointer
+            CHECK(req.frames == 16);           // default warm-up: TAA / AE / clouds / SVT settle
             CHECK(req.width == 64);
         }
 
@@ -241,4 +243,59 @@ TEST_CASE("Review pack: render.capture_review_pack MCP end-to-end", "[ai_bridge]
         CHECK(seen.empty());
         CHECK_FALSE(fs::exists(base / "out"));
     }
+}
+
+TEST_CASE("Review pack: the primary camera is resolved when no pointer is given",
+          "[ai_bridge][review_pack][mcp]") {
+    namespace fs = std::filesystem;
+    const fs::path base = fs::temp_directory_path() / "yr_review_pack_primary";
+    fs::remove_all(base);
+    fs::create_directories(base);
+
+    std::vector<yr::ai_bridge::AovCaptureRequest> seen;
+    std::vector<std::string> patches;
+    yr::ai_bridge::McpEngineHooks hooks;
+    hooks.capture_aov = [&seen](const yr::ai_bridge::AovCaptureRequest& req)
+        -> yr::Result<std::vector<std::string>> {
+        seen.push_back(req);
+        fs::create_directories(fs::path(req.output_dir));
+        const std::string png = (fs::path(req.output_dir) / "lit.png").string();
+        if (auto r = yr::asset::write_png_rgba8(png, make_image(64, 32, kGradient)); !r) {
+            return std::unexpected(r.error());
+        }
+        return std::vector<std::string>{png};
+    };
+    hooks.patch_live_scene = [&patches](std::string_view patch) -> yr::Result<std::string> {
+        patches.emplace_back(patch);
+        return std::string("{}");
+    };
+    yr::ecs::World world;
+    REQUIRE(yr::ecs::load_scene_json(world, R"({"version":"1.0","entities":[
+        {"id":"spare","components":{"Transform":{"position":[9,9,9]},"Camera":{}}},
+        {"id":"hero_cam","components":{"Transform":{"position":[1,2,3]},"Camera":{"primary":true}}}]})")
+                .has_value());
+    auto registry = yr::ai_bridge::create_mcp_registry();
+    yr::ai_bridge::register_default_tools(*registry, world, std::move(hooks));
+
+    std::string dir;
+    REQUIRE_FALSE(glz::write_json((base / "pack").generic_string(), dir));
+    auto res = registry->invoke("render.capture_review_pack",
+                                R"({"output_dir":)" + dir + R"(,"width":64,"height":32,"frames":3})");
+    REQUIRE(res.has_value());
+    yr::ai_bridge::ReviewPackReport report{};
+    REQUIRE_FALSE(glz::read_json(report, *res));
+    CHECK(report.camera_applied);
+    CHECK(report.camera_restored);
+    CHECK(report.camera_entity == "hero_cam");
+    REQUIRE(seen.size() == 6);
+    REQUIRE(patches.size() == 7);
+    CHECK(seen.front().camera_entity == "hero_cam");
+    CHECK(seen.front().frames == 3); // an explicit frame count is respected
+    for (std::size_t i = 0; i < 6; ++i) {
+        CHECK(patches[i].find("/entities/") != std::string::npos);
+        for (std::size_t j = 0; j < i; ++j) {
+            CHECK(patches[i] != patches[j]); // six distinct poses
+        }
+    }
+    fs::remove_all(base);
 }

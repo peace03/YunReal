@@ -1,5 +1,9 @@
 #include "runtime_internal.hpp"
 
+#include "yunreal/core/log.hpp"
+
+#include <algorithm>
+#include <array>
 #include <atomic>
 #include <filesystem>
 #include <fstream>
@@ -47,13 +51,28 @@ std::optional<TextureRef> parse_texture_ref(const glz::raw_json& raw) {
 /// Set only inside a MaterialTextureLoaderScope (the render thread's frame build).
 thread_local detail::MaterialTextureLoader t_texture_loader;
 
-enum class TexSlot : u8 { DetailAlbedo, DetailNormal };
+struct SlotInfo {
+    const char* name;
+    rhi::TextureHandle render::PbrMaterialData::* target;
+    bool srgb; ///< default colour space
+};
+
+constexpr SlotInfo kSlots[] = {
+    {"albedo", &render::PbrMaterialData::albedo_tex, true},
+    {"normal", &render::PbrMaterialData::normal_tex, false},
+    {"metallic_roughness", &render::PbrMaterialData::metallic_roughness_tex, false},
+    {"emissive", &render::PbrMaterialData::emissive_tex, true},
+    {"occlusion", &render::PbrMaterialData::occlusion_tex, false},
+    {"detail_albedo", &render::PbrMaterialData::detail_albedo_tex, true},
+    {"detail_normal", &render::PbrMaterialData::detail_normal_tex, false},
+};
 
 /// A material texture resolved once at parse time (no filesystem lookups per frame).
 struct ResolvedTexture {
-    TexSlot slot = TexSlot::DetailAlbedo;
+    const SlotInfo* slot = nullptr;
     std::filesystem::path path;
     bool srgb = true;
+    mutable bool failure_reported = false; ///< under g_cache_mutex
 };
 
 /// F3 (ECR-G09): parsed `.yun.mat.json` keyed by (scene dir, path). Re-read only when the file's
@@ -71,6 +90,17 @@ std::mutex g_cache_mutex;
 std::unordered_map<std::string, CacheEntry> g_cache;
 std::atomic<u64> g_file_reads{0};
 std::atomic<u64> g_frame{1};
+std::vector<std::string> g_diagnostics; ///< newest kMaxDiagnostics warnings, under g_cache_mutex
+constexpr usize kMaxDiagnostics = 64;
+
+void warn_texture(const std::filesystem::path& material, const std::string& what) {
+    std::string message = "Material '" + detail::path_to_utf8(material.filename()) + "': " + what;
+    log_warn(message);
+    if (g_diagnostics.size() >= kMaxDiagnostics) {
+        g_diagnostics.erase(g_diagnostics.begin());
+    }
+    g_diagnostics.push_back(std::move(message));
+}
 
 void reload_entry(CacheEntry& entry, const std::filesystem::path& scene_dir) {
     entry.parsed = false;
@@ -87,25 +117,29 @@ void reload_entry(CacheEntry& entry, const std::filesystem::path& scene_dir) {
         return;
     }
     entry.parsed = true;
-    const std::pair<const char*, TexSlot> slots[] = {
-        {"detail_albedo", TexSlot::DetailAlbedo},
-        {"detail_normal", TexSlot::DetailNormal},
-    };
-    for (const auto& [name, slot] : slots) {
-        const auto it = entry.doc.textures.find(name);
+    for (const auto& [name, raw] : entry.doc.textures) {
+        if (std::ranges::none_of(kSlots, [&](const SlotInfo& s) { return name == s.name; })) {
+            warn_texture(entry.resolved, "unknown texture slot '" + name + "' ignored");
+        }
+    }
+    // Table order, so loads are deterministic.
+    for (const SlotInfo& slot : kSlots) {
+        const auto it = entry.doc.textures.find(slot.name);
         if (it == entry.doc.textures.end()) {
             continue;
         }
         const auto ref = parse_texture_ref(it->second);
         if (!ref || ref->path.empty()) {
+            warn_texture(entry.resolved, std::string("texture '") + slot.name + "' has no usable path");
             continue;
         }
         std::filesystem::path tex_path = detail::resolve_scene_asset_path(scene_dir, ref->path);
         if (tex_path.empty()) {
+            warn_texture(entry.resolved, std::string("texture '") + slot.name + "' not found: " + ref->path);
             continue;
         }
-        const bool srgb = ref->color_space.empty() ? slot == TexSlot::DetailAlbedo : ref->color_space == "srgb";
-        entry.textures.push_back({.slot = slot, .path = std::move(tex_path), .srgb = srgb});
+        const bool srgb = ref->color_space.empty() ? slot.srgb : ref->color_space == "srgb";
+        entry.textures.push_back({.slot = &slot, .path = std::move(tex_path), .srgb = srgb});
     }
 }
 
@@ -195,9 +229,21 @@ void apply_doc(const CacheEntry& entry, render::PbrMaterialData& out_mat) {
     }
     if (t_texture_loader) {
         for (const ResolvedTexture& tex : entry.textures) {
-            rhi::TextureHandle& dst =
-                tex.slot == TexSlot::DetailAlbedo ? out_mat.detail_albedo_tex : out_mat.detail_normal_tex;
-            dst = t_texture_loader(tex.path, tex.srgb);
+            const rhi::TextureHandle handle = t_texture_loader(tex.path, tex.srgb);
+            if (!handle.is_valid()) { // keep the mesh's own texture
+                if (!tex.failure_reported) {
+                    tex.failure_reported = true;
+                    warn_texture(entry.resolved, std::string("texture '") + tex.slot->name +
+                                                     "' failed to load: " + detail::path_to_utf8(tex.path));
+                }
+                continue;
+            }
+            out_mat.*(tex.slot->target) = handle;
+            // An emissive map needs a factor to show; vectors.emissive below still wins.
+            if (tex.slot->target == &render::PbrMaterialData::emissive_tex &&
+                out_mat.emissive_factor == std::array<f32, 3>{0.0f, 0.0f, 0.0f}) {
+                out_mat.emissive_factor = {1.0f, 1.0f, 1.0f};
+            }
         }
     }
     if (auto it = doc.vectors.find("base_color"); it != doc.vectors.end() && it->second.size() >= 3) {
@@ -238,6 +284,11 @@ void apply_material_file(const std::filesystem::path& scene_dir,
 
 void advance_material_cache_frame() noexcept {
     material_detail::g_frame.fetch_add(1, std::memory_order_relaxed);
+}
+
+std::vector<std::string> material_diagnostics() {
+    std::scoped_lock lock(material_detail::g_cache_mutex);
+    return material_detail::g_diagnostics;
 }
 
 u64 material_file_read_count() noexcept {

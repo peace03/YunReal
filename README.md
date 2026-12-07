@@ -2,7 +2,7 @@
 
 **AI와 대화하는 것만으로 AAA급 3D 게임을 설계·구현·검증할 수 있도록 처음부터 만든 AI-Native C++23 & TypeScript 게임 엔진.**
 
-YunReal은 AI 코딩 에이전트와 사람 개발자가 동일한 텍스트 기반 데이터(JSON/TypeScript), 스키마 검증, 헤드리스 GPU 렌더링, 15종 MCP 도구, 결정론적 자동 플레이테스트, 실시간 라이브 에디터를 공유하며 작업할 수 있게 설계되었습니다.
+YunReal은 AI 코딩 에이전트와 사람 개발자가 동일한 텍스트 기반 데이터(JSON/TypeScript), 스키마 검증, 헤드리스 GPU 렌더링, 16종 MCP 도구, 결정론적 자동 플레이테스트, 실시간 라이브 에디터를 공유하며 작업할 수 있게 설계되었습니다.
 
 ---
 
@@ -17,10 +17,11 @@ YunReal은 AI 코딩 에이전트와 사람 개발자가 동일한 텍스트 기
    - **시네마틱 PostFX**: Halton(2,3) 16-phase TAA + 3×3 Closest-Depth Velocity Dilation + 5-tap Catmull-Rom + RCAS 샤프닝, 실제 CSM 행렬 연동 3D Froxel Volumetric Fog 갓레이, 원경 Aerial Perspective, 64-bin 히스토그램 Auto Exposure(옵트인), 6-mip 에너지 보존 Bloom, AgX 카메라 마감.
    - **하드웨어 레이트레이싱 (`VK_KHR_ray_query`, `--rt-gi` / `--rt-gi-half-res`)**: RT 반사·확산 GI(색 번짐)·콘 소프트 섀도우 + velocity 재투영 Temporal & 깊이·노멀 인지 À-Trous 디노이저 + 반해상도 2×2 바이래터럴 업샘플 메인 프레임 합성.
    - **고성능 GPU 파이프라인**: 2프레임 비동기 제출(`submit_async`), 업로드 배칭, 바인딩 세트 캐시, RDG 텍스처 풀, **glTF GPU 인스턴싱**(`StructuredBuffer` + `SV_InstanceID`), Meshlet + Hi-Z + `VK_EXT_mesh_shader`.
-3. **AI 폐루프 런타임 & 15종 MCP JSON-RPC 도구 (`yr_ai_bridge` + `yr_runtime`)**
+3. **AI 폐루프 런타임 & 16종 MCP JSON-RPC 도구 (`yr_ai_bridge` + `yr_runtime`)**
    - **기본 9종**: `scene.load`, `scene.inspect`, `scene.patch`, `render.capture_aov`, `render.profile_frame`, `render.compare_golden`(NVIDIA FLIP/SSIM), `shader.recompile`, `script.reload`, `sim.step`.
+   - **씬 저장**: `scene.save`(라이브 씬 → `.json`, 저장 후 파싱 검증).
    - **AI 제작 워크플로우 6종**:
-     - `scene.place_grounded` / `scene.scatter_grounded`: 지지체 상단면 자동 접지 및 겹침 회피 배치
+     - `scene.place_grounded` / `scene.scatter_grounded`: 지형 하이트맵·지지체 상단면 자동 접지 및 겹침 회피 배치
      - `scene.checkpoint` / `scene.rollback`: 최대 32단계 스냅샷 저장 및 원자적 롤백
      - `render.capture_review_pack`: 6방위(hero·4방위 궤도·top_down) 자동 촬영 + Rec.709 노출/암부/클리핑 자동 진단 + 카메라 RAII 복구
      - `sim.playtest`: `.yun.replay.json` 기반 헤드리스 초고속 자동 플레이테스트·끼임 감지·결정론 해시 검증
@@ -113,7 +114,7 @@ YunReal/
 │   ├── audio/         # Layer 2: miniaudio 3D
 │   ├── scene/         # Layer 3: Prefab IsA, 핫워치, 접지 배치, 체크포인트/롤백
 │   ├── script/        # Layer 3: QuickJS-NG + esbuild TypeScript 핫 리로드
-│   ├── ai_bridge/     # Layer 4: 15종 MCP JSON-RPC 2.0, 리뷰 팩, NVIDIA FLIP/SSIM
+│   ├── ai_bridge/     # Layer 4: 16종 MCP JSON-RPC 2.0, 리뷰 팩, NVIDIA FLIP/SSIM
 │   └── runtime/       # Layer 4: 메인 루프, MCP 브릿지, 헤드리스 자동 플레이테스트
 ├── apps/
 │   ├── yunreal_cli/   # validate, inspect, diff, render, asset import, hlod bake, project new, mcp

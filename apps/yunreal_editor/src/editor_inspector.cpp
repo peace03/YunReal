@@ -87,6 +87,7 @@ void draw_lighting_sections(EditorApp& app, std::string_view eid, flecs::entity 
         changed |= ImGui::ColorEdit3("Sun Color", dl.color.data());
         changed |= ImGui::DragFloat("Intensity (lux)", &dl.intensity_lux, 500.0f, 0.0f, 500000.0f);
         changed |= ImGui::Checkbox("Cast Shadows##dir", &dl.cast_shadows);
+        changed |= ImGui::DragFloat("Shadow Distance (m)", &dl.shadow_max_distance, 1.0f, 0.0f, 2000.0f);
         if (changed) {
             commit_component_patch(app, eid, "DirectionalLight", dl);
         }

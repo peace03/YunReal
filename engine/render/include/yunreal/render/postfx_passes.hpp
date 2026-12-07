@@ -124,6 +124,8 @@ public:
                                                  const PbrCameraData& camera,
                                                  rhi::TextureHandle color_lut = {});
 
+    /// Drops TAA, auto exposure and cloud history: the next frame starts a fresh accumulation.
+    void reset_history() noexcept;
     [[nodiscard]] rhi::TextureHandle taa_output() const noexcept;
     [[nodiscard]] rhi::TextureHandle bloom_output() const noexcept;
     /// Last DoF / motion blur result (invalid until the pass ran).

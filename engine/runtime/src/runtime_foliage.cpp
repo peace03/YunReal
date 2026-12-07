@@ -113,6 +113,8 @@ Result<render::PbrFoliageMesh> EngineRuntime::Impl::upload_foliage_mesh(const st
     } else {
         for (const auto& p : src.parts) out.parts.push_back({p.first_index, p.index_count, p.material});
     }
+    const detail::MaterialTextureLoaderScope material_textures(
+        [this](const std::filesystem::path& path, bool srgb) { return get_or_upload_texture(path, srgb); });
     for (auto& p : out.parts) {
         if (!material.empty()) detail::apply_material_file(active_scene_dir, material, p.material);
     }

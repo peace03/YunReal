@@ -60,6 +60,16 @@ struct SceneLoadParams {
     std::string scene_path;
 };
 
+struct SceneSaveParams {
+    std::string scene_path;
+};
+
+struct SceneSaveReport {
+    bool ok = true;
+    std::string scene_path;
+    u64 entity_count = 0;
+};
+
 struct SceneInspectParams {
     std::string query;
 };
@@ -145,6 +155,56 @@ void register_default_tools(IMcpToolRegistry& registry,
                                         json_escape(p.scene_path) + "}";
             notify_live_sync(hooks, "scene.load", payload);
             return payload;
+        });
+
+    // scene.save: live world -> disk, then re-parsed to prove the file loads.
+    registry.register_tool(
+        McpToolInfo{
+            .name = "scene.save",
+            .description = "Saves the live scene to a .json file and verifies it parses back.",
+            .input_schema_json = R"({"type":"object","properties":{"scene_path":{"type":"string"}},"required":["scene_path"]})",
+        },
+        [&world, hooks](std::string_view params_json) -> Result<std::string> {
+            SceneSaveParams p{};
+            if (auto ec = glz::read_json(p, params_json); ec) {
+                return make_error(ErrorCode::ParseError, "Failed to parse scene.save parameters.");
+            }
+            // Only .json targets: the tool must not overwrite scripts, assets or binaries.
+            if (p.scene_path.empty() || path_from_utf8(p.scene_path).extension() != ".json") {
+                return make_error(ErrorCode::InvalidArgument,
+                                  "scene_path must name a .json scene file.");
+            }
+            if (hooks.allowed_path_roots.empty()) {
+                for (const auto& part : path_from_utf8(p.scene_path)) {
+                    if (part == "..") {
+                        return make_error(ErrorCode::InvalidArgument,
+                                          "scene_path must not contain '..'.");
+                    }
+                }
+            } else if (auto ok = guard_path(hooks, p.scene_path); !ok) {
+                return std::unexpected(ok.error());
+            }
+            const auto fs_path = path_from_utf8(p.scene_path);
+            auto saved = hooks.save_scene ? hooks.save_scene(p.scene_path)
+                                          : ecs::save_scene_file(world, fs_path);
+            if (!saved) {
+                return std::unexpected(saved.error());
+            }
+            std::ifstream file(fs_path, std::ios::in | std::ios::binary);
+            const std::string text((std::istreambuf_iterator<char>(file)),
+                                   std::istreambuf_iterator<char>());
+            auto doc = ecs::parse_scene_document(text);
+            if (!doc) {
+                return std::unexpected(doc.error());
+            }
+            std::string out;
+            if (glz::write_json(SceneSaveReport{.ok = true,
+                                                .scene_path = p.scene_path,
+                                                .entity_count = doc->entities.size()},
+                                out)) {
+                return make_error(ErrorCode::ParseError, "Failed to serialize scene.save result.");
+            }
+            return out;
         });
 
     // 2. scene.inspect
@@ -536,7 +596,8 @@ void register_default_tools(IMcpToolRegistry& registry,
     };
     register_hook_tool(
         "scene.place_grounded",
-        "Moves (or creates) an entity so its bottom face rests on the highest support at (x, z).",
+        "Moves (or creates) an entity so its bottom face rests on the highest support at (x, z): "
+        "terrain surface or entity top.",
         R"({"type":"object","properties":{"entity_id":{"type":"string"},"x":{"type":"number"},"z":{"type":"number"},"create_if_missing":{"type":"boolean","default":false},"support_entity_id":{"type":"string"},"default_ground_y":{"type":"number","default":0},"avoid_overlap":{"type":"boolean","default":false},"overlap_search_step":{"type":"number","default":0.25}},"required":["entity_id","x","z"]})",
         hooks.place_grounded, true, false);
     register_hook_tool(

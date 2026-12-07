@@ -305,6 +305,20 @@ void compute_csm_cascades(const PbrCameraData& camera,
     const f32 near_p = (std::max)(camera.near_plane, 0.01f);
     const f32 far_p = (std::max)(camera.far_plane, near_p + 1.0f);
 
+    // DirectionalLight.shadow_max_distance: the cascades cover [near_p, min(far_p, cap)] in the
+    // proportions of the default splits (10 / 30 / 90 / 250 m). Recomputed on every call.
+    const f32 cap = lights.sun.shadow_max_distance;
+    const bool capped = std::isfinite(cap) && cap > 0.0f;
+    if (capped) {
+        constexpr std::array<f32, CsmCascadeData::kMaxCascades> kRatios{0.04f, 0.12f, 0.36f, 1.0f};
+        const f32 range = (std::max)((std::min)(far_p, cap), near_p + 1.0f) - near_p;
+        for (u32 i = 0; i < count; ++i) {
+            // Fewer cascades still end at the full range.
+            const f32 ratio = i + 1u == count ? 1.0f : kRatios[i];
+            out_csm.split_depths[i] = near_p + range * ratio;
+        }
+    }
+
     // Validate or synthesize practical split depths within [near_p, far_p]
     bool valid_splits = true;
     for (u32 i = 0; i < count; ++i) {
