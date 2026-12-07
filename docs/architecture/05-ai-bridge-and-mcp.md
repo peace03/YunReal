@@ -24,7 +24,7 @@ Both `yunreal_cli --mcp` (stdio JSON-RPC 2.0) and a running `yunreal_editor` / `
 | `scene.scatter_grounded` | `id_prefix`, `count`, `min/max_x/z`, `min_spacing`, `seed` | 결정론적 시드 기반 다중 엔티티 바닥 접지 산포 배치 |
 | `scene.checkpoint` | `label` | 현재 씬 JSON 스냅샷 저장(최대 32 FIFO) 및 체크포인트 목록 반환 |
 | `scene.rollback` | optional `id` (생략 시 최신) | 지정/최신 체크포인트로 원자적 롤백(적용 실패 시 스택 보존) |
-| `asset.import` | `dest_dir`, `source_path` 또는 `data_base64`+`file_name`(텍스처), `generate_prefab`, `target_height_meters` | 텍스처(`.png/.jpg/.hdr`)·모델(`.gltf/.glb` + 버퍼·이미지) 임포트. 씬 폴더 기준 `path`, `written[]`, `prefab_path` 반환 |
+| `asset.import` | `dest_dir`, `source_path` 또는 `data_base64`+`file_name`(텍스처), `generate_prefab`, `target_height_meters` | 텍스처(`.png/.jpg/.jpeg/.tga/.bmp`)·환경맵(`.hdr`)·모델(`.gltf/.glb` + 버퍼·이미지) 임포트. 씬 폴더 기준 `path`, `written[]`, `prefab_path` 반환 |
 | `material.write` | `material_path`(`.yun.mat.json`), `textures{}`(7슬롯), `base_color_factor`, `metallic_factor`, `roughness_factor`, `emissive_factor`, `double_sided`, `scalars`, `vectors`, `merge`(기본 true) | 재질 생성·갱신. 그 파일을 쓰는 라이브 엔티티 목록(`entities`)을 반환하고 다음 프레임부터 반영 |
 | `asset.apply` | `entity_id`, `mesh`, `material`(`""`는 해제) | 라이브 엔티티의 `MeshRenderer`에 즉시 바인딩(씬 재구성 없음) |
 | `sim.playtest` | `max_steps`, `fixed_dt`, `seed`, `tracked_entity_id`, `replay` / `replay_path` | 헤드리스 초고속 자동 플레이테스트 성적표(이동 거리·끼임 감지·목표 달성, `replay_path` 루트 검증) |
@@ -42,6 +42,8 @@ Both `yunreal_cli --mcp` (stdio JSON-RPC 2.0) and a running `yunreal_editor` / `
 - **경로 기준**: 세 도구의 상대 경로는 **로드된 씬 폴더** 기준이며, 씬·재질 파일에 그 문자열이 그대로 저장됩니다.
 - **쓰기 범위**: `allowed_path_roots`가 있으면 그 안, 없으면 `writable_roots`(플레이어 `--project` 폴더), 현재 작업 디렉터리, 씬 폴더 안입니다. 링크·junction을 해석한 뒤 판정하고 확장자 화이트리스트를 해석 전후에 모두 확인합니다. 각 파일은 임시 파일 + 이름 변경으로 씁니다.
 - **덮어쓰기 금지**: `asset.import`는 내용이 다른 기존 파일을 덮어쓰지 않습니다(`AlreadyExists`). GPU에 캐시된 에셋과 손으로 고친 파일이 유지됩니다. 같은 내용의 재요청은 성공이며 아무것도 쓰지 않습니다. 중간에 실패하면 이번 호출이 만든 파일을 지웁니다.
+- **텍스처 형식**: `material.write` 슬롯과 `asset.import` 텍스처는 런타임 로더가 읽는 LDR 형식(`.png/.jpg/.jpeg/.tga/.bmp`)만 받고, 내용까지 디코딩해 확인합니다. 확장자를 바꾼 HDR도 거부합니다.
+- **인라인 데이터**: `data_base64`는 공백 없는 RFC 4648 형식(패딩 필수, 남는 비트 0)만 받습니다. 파일당 256 MiB 상한을 디코딩 전에 검사하며, 한 번의 임포트는 합계 512 MiB까지입니다.
 - **glTF 의존 파일**: 외부 URI는 원본 폴더 아래의 `.bin/.png/.jpg/.jpeg`만 허용합니다. `..`, 절대 경로, 스킴은 거부합니다.
 
 ## 3. Supported AOV Channels (`yr::rhi::AovKind`)

@@ -16,4 +16,7 @@ target_link_libraries(yr_ai_bridge_tests
         yr_compiler_options
 )
 
+# decode_base64's size limit is tested directly through the private header.
+target_include_directories(yr_ai_bridge_tests PRIVATE "${PROJECT_SOURCE_DIR}/engine/ai_bridge/src")
+
 catch_discover_tests(yr_ai_bridge_tests)

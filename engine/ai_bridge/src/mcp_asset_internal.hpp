@@ -1,0 +1,146 @@
+#pragma once
+
+// Types and helpers shared by the asset.import / material.write / asset.apply implementation files.
+
+#include "mcp_tool_paths.hpp"
+
+#include <glaze/glaze.hpp>
+
+#include <initializer_list>
+#include <map>
+#include <optional>
+
+namespace yr::ai_bridge::asset_tools_detail {
+
+namespace fs = std::filesystem;
+using tool_paths::from_utf8;
+using tool_paths::has_suffix;
+using tool_paths::to_utf8;
+
+/// Largest single file asset.* reads, writes or decodes from base64.
+inline constexpr std::uintmax_t kMaxAssetBytes = 256u * 1024u * 1024u;
+/// Largest sum of the files of one import (a model with its buffers and images).
+inline constexpr std::uintmax_t kMaxImportBytes = 2u * kMaxAssetBytes;
+
+/// LDR formats of the runtime texture loader (stb_image). .hdr is an environment map, not a texture.
+inline constexpr std::initializer_list<std::string_view> kLdrImageSuffixes = {
+    ".png", ".jpg", ".jpeg", ".tga", ".bmp"};
+
+/// Length of the padded base64 text of `bytes` bytes.
+[[nodiscard]] constexpr std::uintmax_t base64_length(std::uintmax_t bytes) {
+    return (bytes + 2u) / 3u * 4u;
+}
+
+struct ImportParams {
+    std::string source_path;
+    std::string data_base64;
+    std::string file_name;
+    std::string dest_dir;
+    bool generate_prefab = true;
+    f32 target_height_meters = 0.0f;
+};
+
+struct ImportResponse {
+    bool ok = true;
+    std::string kind; ///< "texture" | "model" | "environment"
+    std::string path; ///< scene-relative: use it in material.write / asset.apply
+    std::vector<std::string> written; ///< files created by this call (empty = already imported)
+    std::optional<std::string> prefab_path;
+    u32 mesh_count = 0;
+    u64 triangle_count = 0;
+};
+
+struct MaterialParams {
+    std::string material_path;
+    std::optional<std::map<std::string, std::optional<std::string>>> textures;
+    std::optional<std::vector<f64>> base_color_factor;
+    std::optional<f64> metallic_factor;
+    std::optional<f64> roughness_factor;
+    std::optional<std::vector<f64>> emissive_factor;
+    std::optional<bool> double_sided;
+    std::optional<std::map<std::string, f64>> scalars;
+    std::optional<std::map<std::string, std::vector<f64>>> vectors;
+    bool merge = true;
+};
+
+struct MaterialResponse {
+    bool ok = true;
+    std::string material_path; ///< scene-relative
+    bool created = false;
+    std::vector<std::string> entities; ///< live entities already rendering with it
+};
+
+struct ApplyParams {
+    std::string entity_id;
+    std::optional<std::string> mesh;
+    std::optional<std::string> material;
+};
+
+struct ApplyResponse {
+    bool ok = true;
+    std::string entity_id;
+    std::optional<std::string> mesh;
+    std::optional<std::string> material;
+};
+
+template <class T>
+[[nodiscard]] Result<T> parse_params(std::string_view json, std::string_view tool) {
+    T value{};
+    if (auto ec = glz::read_json(value, json); ec) {
+        return make_error(ErrorCode::ParseError,
+                          "Failed to parse " + std::string(tool) + " parameters.",
+                          glz::format_error(ec, json));
+    }
+    return value;
+}
+
+template <class T>
+[[nodiscard]] Result<std::string> to_json(const T& value) {
+    std::string out;
+    if (glz::write_json(value, out)) {
+        return make_error(ErrorCode::ParseError, "Failed to serialize MCP tool response.");
+    }
+    return out;
+}
+
+// ---- mcp_asset_validation.cpp ---------------------------------------------------------------
+
+[[nodiscard]] Result<std::string> read_file(const fs::path& path);
+/// The form stored in scene / material files: relative to the scene folder when possible.
+[[nodiscard]] std::string scene_relative(const fs::path& resolved, const fs::path& scene_dir);
+[[nodiscard]] fs::path base_dir(const fs::path& scene_dir);
+/// Confines `path` (relative = to the scene folder) and requires one of `suffixes` both as given
+/// and after links are resolved.
+[[nodiscard]] Result<fs::path> checked_path(const McpEngineHooks& hooks,
+                                            const fs::path& scene_dir,
+                                            const std::string& path,
+                                            std::initializer_list<std::string_view> suffixes,
+                                            std::string_view what);
+/// Relative input is stored as given; absolute input is rebased onto the scene folder.
+[[nodiscard]] std::string stored_form(const std::string& input,
+                                      const fs::path& resolved,
+                                      const fs::path& scene_dir);
+/// Strict RFC 4648: padded, no whitespace, unused bits zero. The size limit is checked before
+/// anything is allocated.
+[[nodiscard]] Result<std::string> decode_base64(std::string_view in, std::uintmax_t max_bytes);
+/// Rejects bytes that are not a decodable LDR image (a renamed .hdr decodes too, so by magic).
+[[nodiscard]] Result<void> check_ldr_image(std::string_view bytes, const std::string& name);
+/// One safe file name: no separators, drive letters, "..", leading '.' or shell metacharacters.
+[[nodiscard]] bool is_safe_file_name(std::string_view name);
+[[nodiscard]] std::string percent_decode(std::string_view uri);
+/// External file URIs (buffers, images) of a .gltf document or a .glb JSON chunk.
+[[nodiscard]] Result<std::vector<std::string>> gltf_uris(const std::string& bytes, bool binary);
+
+// ---- tool implementations (mcp_asset_import.cpp, mcp_asset_material.cpp) --------------------
+
+[[nodiscard]] Result<std::string> import_asset(const McpEngineHooks& hooks,
+                                               const fs::path& scene_dir,
+                                               const ImportParams& p);
+[[nodiscard]] Result<std::string> write_material(const McpEngineHooks& hooks,
+                                                 const fs::path& scene_dir,
+                                                 const MaterialParams& p);
+[[nodiscard]] Result<std::string> apply_asset(const McpEngineHooks& hooks,
+                                              const fs::path& scene_dir,
+                                              ApplyParams p);
+
+} // namespace yr::ai_bridge::asset_tools_detail

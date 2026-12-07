@@ -5,8 +5,11 @@
 #include "yunreal/ai_bridge/mcp_server.hpp"
 #include "yunreal/asset/image_io.hpp"
 
+#include "mcp_asset_internal.hpp"
+
 #include <glaze/glaze.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
@@ -214,4 +217,144 @@ TEST_CASE("render.profile_frame passes frames and camera_entity to the hook", "[
     for (const char* field : {"frames_sampled", "p50_ms", "p95_ms", "max_ms", "hitch_count"}) {
         CHECK(report->find(field) != std::string::npos);
     }
+}
+
+namespace {
+
+/// RFC 4648 encoder for building asset.import inline payloads.
+std::string base64(const std::string& bytes) {
+    static constexpr char kTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string out;
+    for (std::size_t i = 0; i < bytes.size(); i += 3) {
+        const std::size_t n = std::min<std::size_t>(3, bytes.size() - i);
+        yr::u32 v = 0;
+        for (std::size_t j = 0; j < 3; ++j) {
+            v = (v << 8) | (j < n ? static_cast<unsigned char>(bytes[i + j]) : 0u);
+        }
+        for (std::size_t j = 0; j < 4; ++j) out += j <= n ? kTable[(v >> (18 - 6 * j)) & 63u] : '=';
+    }
+    return out;
+}
+
+void write_bytes(const fs::path& path, const std::string& bytes) {
+    fs::create_directories(path.parent_path());
+    std::ofstream(path, std::ios::binary) << bytes;
+}
+
+/// 1x1 uncompressed 32-bit TGA.
+std::string tiny_tga() {
+    std::string tga(18, '\0');
+    tga[2] = 2;
+    tga[12] = 1;
+    tga[14] = 1;
+    tga[16] = 32;
+    return tga + std::string("\x00\x00\xff\xff", 4);
+}
+
+/// 1x1 24-bit BMP.
+std::string tiny_bmp() {
+    std::string bmp(54, '\0');
+    bmp[0] = 'B';
+    bmp[1] = 'M';
+    bmp[2] = 58;
+    bmp[10] = 54;
+    bmp[14] = 40;
+    bmp[18] = 1;
+    bmp[22] = 1;
+    bmp[26] = 1;
+    bmp[28] = 24;
+    return bmp + std::string("\x00\x00\xff\x00", 4);
+}
+
+const std::string kTinyHdr = std::string("#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 1 +X 1\n") +
+                             std::string("\x80\x40\x20\x81", 4);
+
+} // namespace
+
+TEST_CASE("asset.import accepts only canonical base64", "[ai_bridge][asset_import][security]") {
+    Project p;
+    p.png(p.root / "red.png", 255);
+    std::string png = read_text(p.root / "red.png");
+    while (png.size() % 3 != 1) png += '\0'; // trailing bytes after IEND: two '=' of padding
+    const std::string good = base64(png);
+    REQUIRE(good.ends_with("=="));
+
+    const auto import = [&](const std::string& data, const char* name) {
+        return p.call("asset.import", R"({"dest_dir":"../assets","file_name":")" + std::string(name) +
+                                          R"(","data_base64":")" + data + R"("})");
+    };
+    REQUIRE(import(good, "ok.png").has_value());
+    CHECK(read_text(p.root / "assets" / "ok.png") == png);
+
+    const std::string body = good.substr(0, good.size() - 2);
+    std::string dirty = body;
+    ++dirty.back(); // unused low bits of the last symbol are no longer zero
+    for (const std::string& bad : {body, body + "=", good + "====", dirty + "==",
+                                   good.substr(0, 4) + "====" + good.substr(4),
+                                   good.substr(0, 4) + "\\n" + good.substr(4)}) {
+        const auto r = import(bad, "bad.png");
+        REQUIRE_FALSE(r.has_value());
+        CHECK(r.error().code == yr::ErrorCode::InvalidArgument);
+    }
+    CHECK_FALSE(fs::exists(p.root / "assets" / "bad.png"));
+}
+
+TEST_CASE("Material textures must be LDR images the runtime loader decodes",
+          "[ai_bridge][material][security]") {
+    Project p;
+    write_bytes(p.root / "assets" / "a.tga", tiny_tga());
+    write_bytes(p.root / "assets" / "b.bmp", tiny_bmp());
+    write_bytes(p.root / "assets" / "sky.hdr", kTinyHdr);
+    write_bytes(p.root / "assets" / "disguised.png", kTinyHdr);
+    write_bytes(p.root / "assets" / "text.png", "not an image");
+    write_bytes(p.root / "assets" / "anim.gif", "GIF89a");
+
+    const auto write = [&](const char* texture) {
+        return p.call("material.write", R"({"material_path":"m.yun.mat.json","textures":{"albedo":"../assets/)" +
+                                            std::string(texture) + R"("}})");
+    };
+    for (const char* bad : {"sky.hdr", "disguised.png", "text.png", "anim.gif"}) {
+        const auto r = write(bad);
+        REQUIRE_FALSE(r.has_value());
+        CHECK(r.error().code == yr::ErrorCode::InvalidArgument);
+    }
+    CHECK_FALSE(fs::exists(p.scene / "m.yun.mat.json"));
+    CHECK(write("a.tga").has_value());
+    CHECK(write("b.bmp").has_value());
+
+    // asset.import takes the same formats and applies the same content check.
+    CHECK(p.call("asset.import", R"({"source_path":"../assets/a.tga","dest_dir":"../imported"})").has_value());
+    CHECK(p.call("asset.import", R"({"source_path":"../assets/b.bmp","dest_dir":"../imported"})").has_value());
+    CHECK(p.fails("asset.import", R"({"source_path":"../assets/disguised.png","dest_dir":"../imported"})",
+                  yr::ErrorCode::InvalidArgument));
+}
+
+TEST_CASE("asset.import reads a repeated glTF URI once", "[ai_bridge][asset_import][security]") {
+    Project p;
+    write_bytes(p.root / "incoming" / "a.bin", "1234");
+    write_bytes(p.root / "incoming" / "m.gltf",
+                R"({"asset":{"version":"2.0"},"buffers":[{"byteLength":4,"uri":"a.bin"},{"byteLength":4,"uri":"./a.bin"}]})");
+    const auto r = p.call("asset.import",
+                          R"({"source_path":"../incoming/m.gltf","dest_dir":"../assets","generate_prefab":false})");
+    REQUIRE(r.has_value());
+    const auto first = r->find("a.bin");
+    REQUIRE(first != std::string::npos);
+    CHECK(r->find("a.bin", first + 1) == std::string::npos);
+}
+
+TEST_CASE("decode_base64 refuses oversized input before decoding", "[ai_bridge][asset_import][security]") {
+    using yr::ai_bridge::asset_tools_detail::decode_base64;
+    CHECK(decode_base64("", 3).value() == "");
+    CHECK(decode_base64("YWJj", 3).value() == "abc");
+    CHECK(decode_base64("YWI=", 2).value() == "ab");
+    CHECK(decode_base64("YQ==", 1).value() == "a");
+
+    // Over the encoded length limit: reported as too large without looking at the symbols.
+    const auto long_input = decode_base64("!!!!!!!!", 3);
+    REQUIRE_FALSE(long_input.has_value());
+    CHECK(long_input.error().message.find("too large") != std::string::npos);
+    // Within the encoded length limit but one decoded byte over.
+    const auto one_over = decode_base64("YWI=", 1);
+    REQUIRE_FALSE(one_over.has_value());
+    CHECK(one_over.error().message.find("too large") != std::string::npos);
 }

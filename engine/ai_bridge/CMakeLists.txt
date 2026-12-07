@@ -1,6 +1,9 @@
 add_library(yr_ai_bridge STATIC
     src/image_diff.cpp
+    src/mcp_asset_import.cpp
+    src/mcp_asset_material.cpp
     src/mcp_asset_tools.cpp
+    src/mcp_asset_validation.cpp
     src/mcp_default_tools.cpp
     src/mcp_server.cpp
     src/review_pack.cpp
