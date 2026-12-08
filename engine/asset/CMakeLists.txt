@@ -5,7 +5,14 @@ add_library(yr_asset STATIC
     src/heightmap.cpp
     src/image_io.cpp
     src/mesh_loader.cpp
+    src/mesh_glb_writer.cpp
+    src/mesh_lint.cpp
+    src/mesh_lint_geometry.cpp
+    src/mesh_lint_options.cpp
     src/mesh_lod.cpp
+    src/mesh_recipe.cpp
+    src/mesh_recipe_eval.cpp
+    src/mesh_surface.cpp
     src/shader_compiler.cpp
 )
 add_library(yr::asset ALIAS yr_asset)
@@ -22,6 +29,7 @@ target_link_libraries(yr_asset
     PRIVATE
         Vulkan::Slang
         fastgltf::fastgltf
+        manifold
         glaze::glaze
         meshoptimizer
         stb::stb

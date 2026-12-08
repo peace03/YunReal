@@ -1,0 +1,678 @@
+{
+ "version": 1,
+ "units": "m",
+ "segments": 32,
+ "hard_angle_deg": 35,
+ "uv_scale": 1.0,
+ "materials": {
+  "white_paint": {
+   "base_color": [
+    0.88,
+    0.88,
+    0.85,
+    1
+   ],
+   "roughness": 0.5
+  },
+  "red_paint": {
+   "base_color": [
+    0.62,
+    0.08,
+    0.06,
+    1
+   ],
+   "roughness": 0.45
+  },
+  "iron": {
+   "base_color": [
+    0.08,
+    0.08,
+    0.09,
+    1
+   ],
+   "metallic": 1,
+   "roughness": 0.45
+  },
+  "glass": {
+   "base_color": [
+    0.55,
+    0.7,
+    0.75,
+    1
+   ],
+   "roughness": 0.08
+  },
+  "lens": {
+   "base_color": [
+    1.0,
+    0.92,
+    0.6,
+    1
+   ],
+   "roughness": 0.2,
+   "emissive": [
+    4.0,
+    3.4,
+    1.8
+   ]
+  }
+ },
+ "lint": {
+  "min_thickness": 0.004
+ },
+ "parts": [
+  {
+   "name": "tower",
+   "material": "white_paint",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0,
+     0.5,
+     0
+    ],
+    "children": [
+     {
+      "op": "cylinder",
+      "radius": 0.9,
+      "height": 1.0,
+      "segments": 48
+     }
+    ]
+   }
+  },
+  {
+   "name": "gallery_deck",
+   "material": "iron",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0,
+     1.06,
+     0
+    ],
+    "children": [
+     {
+      "op": "cylinder",
+      "radius": 1.2,
+      "height": 0.12,
+      "segments": 48
+     }
+    ]
+   }
+  },
+  {
+   "name": "rail_post_0",
+   "material": "iron",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     1.12,
+     1.57,
+     0.0
+    ],
+    "children": [
+     {
+      "op": "cylinder",
+      "radius": 0.025,
+      "height": 0.9,
+      "segments": 16
+     }
+    ]
+   }
+  },
+  {
+   "name": "rail_post_1",
+   "material": "iron",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0.79196,
+     1.57,
+     0.79196
+    ],
+    "children": [
+     {
+      "op": "cylinder",
+      "radius": 0.025,
+      "height": 0.9,
+      "segments": 16
+     }
+    ]
+   }
+  },
+  {
+   "name": "rail_post_2",
+   "material": "iron",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0.0,
+     1.57,
+     1.12
+    ],
+    "children": [
+     {
+      "op": "cylinder",
+      "radius": 0.025,
+      "height": 0.9,
+      "segments": 16
+     }
+    ]
+   }
+  },
+  {
+   "name": "rail_post_3",
+   "material": "iron",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     -0.79196,
+     1.57,
+     0.79196
+    ],
+    "children": [
+     {
+      "op": "cylinder",
+      "radius": 0.025,
+      "height": 0.9,
+      "segments": 16
+     }
+    ]
+   }
+  },
+  {
+   "name": "rail_post_4",
+   "material": "iron",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     -1.12,
+     1.57,
+     0.0
+    ],
+    "children": [
+     {
+      "op": "cylinder",
+      "radius": 0.025,
+      "height": 0.9,
+      "segments": 16
+     }
+    ]
+   }
+  },
+  {
+   "name": "rail_post_5",
+   "material": "iron",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     -0.79196,
+     1.57,
+     -0.79196
+    ],
+    "children": [
+     {
+      "op": "cylinder",
+      "radius": 0.025,
+      "height": 0.9,
+      "segments": 16
+     }
+    ]
+   }
+  },
+  {
+   "name": "rail_post_6",
+   "material": "iron",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     -0.0,
+     1.57,
+     -1.12
+    ],
+    "children": [
+     {
+      "op": "cylinder",
+      "radius": 0.025,
+      "height": 0.9,
+      "segments": 16
+     }
+    ]
+   }
+  },
+  {
+   "name": "rail_post_7",
+   "material": "iron",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0.79196,
+     1.57,
+     -0.79196
+    ],
+    "children": [
+     {
+      "op": "cylinder",
+      "radius": 0.025,
+      "height": 0.9,
+      "segments": 16
+     }
+    ]
+   }
+  },
+  {
+   "name": "top_rail",
+   "material": "iron",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0,
+     2.045,
+     0
+    ],
+    "children": [
+     {
+      "op": "difference",
+      "children": [
+       {
+        "op": "cylinder",
+        "radius": 1.145,
+        "height": 0.05,
+        "segments": 48
+       },
+       {
+        "op": "cylinder",
+        "radius": 1.095,
+        "height": 0.07,
+        "segments": 48
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "parapet",
+   "material": "white_paint",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0,
+     1.32,
+     0
+    ],
+    "children": [
+     {
+      "op": "cylinder",
+      "radius": 0.8,
+      "height": 0.4,
+      "segments": 48
+     }
+    ]
+   }
+  },
+  {
+   "name": "lantern_frame",
+   "material": "iron",
+   "shape": {
+    "op": "union",
+    "children": [
+     {
+      "op": "translate",
+      "offset": [
+       0,
+       1.545,
+       0
+      ],
+      "children": [
+       {
+        "op": "difference",
+        "children": [
+         {
+          "op": "cylinder",
+          "radius": 0.8,
+          "height": 0.05,
+          "segments": 48
+         },
+         {
+          "op": "cylinder",
+          "radius": 0.7,
+          "height": 0.07,
+          "segments": 48
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       0,
+       2.695,
+       0
+      ],
+      "children": [
+       {
+        "op": "difference",
+        "children": [
+         {
+          "op": "cylinder",
+          "radius": 0.8,
+          "height": 0.05,
+          "segments": 48
+         },
+         {
+          "op": "cylinder",
+          "radius": 0.7,
+          "height": 0.07,
+          "segments": 48
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       0.78,
+       2.12,
+       0.0
+      ],
+      "children": [
+       {
+        "op": "rotate",
+        "degrees": [
+         0,
+         -0.0,
+         0
+        ],
+        "children": [
+         {
+          "op": "box",
+          "size": [
+           0.04,
+           1.14,
+           0.04
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       0.39,
+       2.12,
+       0.6755
+      ],
+      "children": [
+       {
+        "op": "rotate",
+        "degrees": [
+         0,
+         -60.0,
+         0
+        ],
+        "children": [
+         {
+          "op": "box",
+          "size": [
+           0.04,
+           1.14,
+           0.04
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       -0.39,
+       2.12,
+       0.6755
+      ],
+      "children": [
+       {
+        "op": "rotate",
+        "degrees": [
+         0,
+         -120.0,
+         0
+        ],
+        "children": [
+         {
+          "op": "box",
+          "size": [
+           0.04,
+           1.14,
+           0.04
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       -0.78,
+       2.12,
+       0.0
+      ],
+      "children": [
+       {
+        "op": "rotate",
+        "degrees": [
+         0,
+         -180.0,
+         0
+        ],
+        "children": [
+         {
+          "op": "box",
+          "size": [
+           0.04,
+           1.14,
+           0.04
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       -0.39,
+       2.12,
+       -0.6755
+      ],
+      "children": [
+       {
+        "op": "rotate",
+        "degrees": [
+         0,
+         -240.0,
+         0
+        ],
+        "children": [
+         {
+          "op": "box",
+          "size": [
+           0.04,
+           1.14,
+           0.04
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       0.39,
+       2.12,
+       -0.6755
+      ],
+      "children": [
+       {
+        "op": "rotate",
+        "degrees": [
+         0,
+         -300.0,
+         0
+        ],
+        "children": [
+         {
+          "op": "box",
+          "size": [
+           0.04,
+           1.14,
+           0.04
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "glazing",
+   "material": "glass",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0,
+     2.12,
+     0
+    ],
+    "children": [
+     {
+      "op": "difference",
+      "children": [
+       {
+        "op": "cylinder",
+        "radius": 0.74,
+        "height": 1.1,
+        "segments": 48
+       },
+       {
+        "op": "cylinder",
+        "radius": 0.72,
+        "height": 1.12,
+        "segments": 48
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "lens_pedestal",
+   "material": "iron",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0,
+     1.72,
+     0
+    ],
+    "children": [
+     {
+      "op": "cylinder",
+      "radius": 0.08,
+      "height": 0.4,
+      "segments": 24
+     }
+    ]
+   }
+  },
+  {
+   "name": "lens",
+   "material": "lens",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0,
+     2.095,
+     0
+    ],
+    "children": [
+     {
+      "op": "cylinder",
+      "radius": 0.2,
+      "height": 0.35,
+      "segments": 32
+     }
+    ]
+   }
+  },
+  {
+   "name": "roof",
+   "material": "red_paint",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0,
+     2.995,
+     0
+    ],
+    "children": [
+     {
+      "op": "cylinder",
+      "radius": 0.9,
+      "height": 0.55,
+      "segments": 48,
+      "radius_top": 0.08
+     }
+    ]
+   }
+  },
+  {
+   "name": "vent_stem",
+   "material": "iron",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0,
+     3.33,
+     0
+    ],
+    "children": [
+     {
+      "op": "cylinder",
+      "radius": 0.06,
+      "height": 0.12,
+      "segments": 24
+     }
+    ]
+   }
+  },
+  {
+   "name": "vent_ball",
+   "material": "red_paint",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0,
+     3.49,
+     0
+    ],
+    "children": [
+     {
+      "op": "sphere",
+      "radius": 0.1,
+      "segments": 24
+     }
+    ]
+   }
+  }
+ ]
+}

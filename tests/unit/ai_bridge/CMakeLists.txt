@@ -1,6 +1,7 @@
 add_executable(yr_ai_bridge_tests
     test_ai_bridge.cpp
     test_asset_tools.cpp
+    test_mesh_tools.cpp
     test_review_pack.cpp
     test_scene_save_paths.cpp
 )

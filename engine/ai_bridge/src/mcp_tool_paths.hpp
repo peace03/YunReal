@@ -71,4 +71,9 @@ void register_asset_tools(IMcpToolRegistry& registry,
                           const McpEngineHooks& hooks,
                           std::function<std::filesystem::path()> scene_dir);
 
+/// mesh.generate and mesh.lint (mcp_mesh_tools.cpp), with the same path rules.
+void register_mesh_tools(IMcpToolRegistry& registry,
+                         const McpEngineHooks& hooks,
+                         std::function<std::filesystem::path()> scene_dir);
+
 } // namespace yr::ai_bridge

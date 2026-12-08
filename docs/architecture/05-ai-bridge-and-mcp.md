@@ -27,6 +27,8 @@ Both `yunreal_cli --mcp` (stdio JSON-RPC 2.0) and a running `yunreal_editor` / `
 | `asset.import` | `dest_dir`, `source_path` 또는 `data_base64`+`file_name`(텍스처), `generate_prefab`, `target_height_meters` | 텍스처(`.png/.jpg/.jpeg/.tga/.bmp`)·환경맵(`.hdr`)·모델(`.gltf/.glb` + 버퍼·이미지) 임포트. 씬 폴더 기준 `path`, `written[]`, `prefab_path` 반환 |
 | `material.write` | `material_path`(`.yun.mat.json`), `textures{}`(7슬롯), `base_color_factor`, `metallic_factor`, `roughness_factor`, `emissive_factor`, `double_sided`, `scalars`, `vectors`, `merge`(기본 true) | 재질 생성·갱신. 그 파일을 쓰는 라이브 엔티티 목록(`entities`)을 반환하고 다음 프레임부터 반영 |
 | `asset.apply` | `entity_id`, `mesh`, `material`(`""`는 해제) | 라이브 엔티티의 `MeshRenderer`에 즉시 바인딩(씬 재구성 없음) |
+| `mesh.generate` | `output_path`(`.glb`), `recipe`(인라인 JSON 연산 트리) 또는 `recipe_path`(`.json`), `strict`(기본 false), `overwrite`(기본 false), `lint{}`(옵션 덮어쓰기) | 클린룸 JSON 연산 트리를 elalish/manifold로 평가해 기계 Lint 후 watertight `.glb`를 원자적으로 저장. `strict`이면 결함이 있을 때 쓰지 않음(`exported:false`). `build_ms`·`lint_ms`·`export_ms`·`total_ms`, `triangle_count`, `part_count`, `lint{defects[]}` 반환 |
+| `mesh.lint` | `recipe` / `recipe_path` / `glb_path` 중 하나, `lint{}` | 쓰기 없이 Lint만 실행. 결함 `{type, part, other_part, value, unit, hint, parts}` 목록(`non_manifold`, `empty_volume`, `penetration`, `thin_wall`, `floating`, `disconnected`) |
 | `sim.playtest` | `max_steps`, `fixed_dt`, `seed`, `tracked_entity_id`, `replay` / `replay_path` | 헤드리스 초고속 자동 플레이테스트 성적표(이동 거리·끼임 감지·목표 달성, `replay_path` 루트 검증) |
 
 ### 2.1 AI 대화형 제작 워크플로우 도구 (Phase 5+)
@@ -45,6 +47,14 @@ Both `yunreal_cli --mcp` (stdio JSON-RPC 2.0) and a running `yunreal_editor` / `
 - **텍스처 형식**: `material.write` 슬롯과 `asset.import` 텍스처는 런타임 로더가 읽는 LDR 형식(`.png/.jpg/.jpeg/.tga/.bmp`)만 받고, 내용까지 디코딩해 확인합니다. 확장자를 바꾼 HDR도 거부합니다.
 - **인라인 데이터**: `data_base64`는 공백 없는 RFC 4648 형식(패딩 필수, 남는 비트 0)만 받습니다. 파일당 256 MiB 상한을 디코딩 전에 검사하며, 한 번의 임포트는 합계 512 MiB까지입니다.
 - **glTF 의존 파일**: 외부 URI는 원본 폴더 아래의 `.bin/.png/.jpg/.jpeg`만 허용합니다. `..`, 절대 경로, 스킴은 거부합니다.
+
+### 2.3 절차적 하드서페이스 메시 도구 (`mesh.generate`, `mesh.lint`)
+- **레시피 형식 (클린룸)**: `{"segments", "hard_angle_deg", "uv_scale", "materials":{이름:{base_color, metallic, roughness, emissive}}, "lint":{...}, "parts":[{"name","material","shape":노드}]}`. 노드는 `box`·`cylinder`(`radius_top`로 테이퍼)·`cone`·`sphere`, `translate`·`rotate`(도, X→Y→Z 순)·`scale`, `union`·`difference`(첫 자식 − 나머지)·`intersection`입니다. 단위는 미터, +Y가 위이며 프리미티브는 기본적으로 원점 중심입니다(`"center": false`면 y = 0에서 시작). 형식 전체는 `engine/asset/include/yunreal/asset/mesh_recipe.hpp` 머리 주석에 있습니다.
+- **출력**: 부품마다 노드·메시·프리미티브 1개, 부품 재질의 PBR 기본 머티리얼. `hard_angle_deg`를 넘는 모서리는 정점을 나누고 그 밖은 각도 가중 평균 법선, 박스 투영 UV(`uv_scale` 미터당 1타일), 노멀과 직교하는 단위 `TANGENT`(w = ±1, glTF 규약: 녹색 +Y가 이미지 위쪽)를 씁니다.
+- **Lint 항목**: `non_manifold`(열린/비다양체 모서리 수), `empty_volume`, `disconnected`(한 부품 안의 분리된 솔리드 또는 지지 부품과 떨어진 섬), `penetration`(교집합 솔리드의 면적 가중 90% 두께가 `max_penetration` 초과), `thin_wall`(바운딩 최소 치수 또는 내향 레이 두께가 `min_thickness` 미만인 면적이 5% 이상), `floating`(바로 아래 지지면이 가장 가까운 섬). 접촉 그래프는 교집합 체적 > 0 또는 `MinGap ≤ contact_tolerance`로 만들고 지면(`ground_y`) 접촉 부품과 `anchored_parts`에서 BFS합니다. 도달하지 못한 섬은 한 번만 보고하고 `parts[]`에 섬 전체를 담습니다.
+- **기본 공차**: `contact_tolerance` 0.2 mm, `max_penetration` 1 mm, `min_thickness` 4 mm. `allowed_overlaps`로 의도한 끼움(장부 등) 쌍을 허용하고, `single_assembly: true`면 지면에 따로 선 섬도 `disconnected`입니다.
+- **DoS 상한**: 요청 1 MiB + 64 KiB, JSON 중첩 깊이(파싱 전 검사), 노드 4,096개, 노드 깊이 32, 원 세그먼트 3~128, 부품 128개, 불리언 입력 프리미티브 삼각형 합계 1,000,000개, 출력 128 MiB, `glb_path` 입력 64 MiB.
+- **경로**: 2.2와 같은 규칙(씬 폴더 기준, 링크 해석 후 가둠, 해석 전후 확장자 `.glb`/`.json` 검사, 임시 파일 + 이름 변경). `mesh.generate`는 기존 파일을 `overwrite: true`일 때만 바꿉니다.
 
 ## 3. Supported AOV Channels (`yr::rhi::AovKind`)
 - `Lit`: Final tonemapped LDR beauty frame

@@ -1,0 +1,439 @@
+{
+ "version": 1,
+ "units": "m",
+ "segments": 32,
+ "hard_angle_deg": 35,
+ "uv_scale": 0.5,
+ "materials": {
+  "oak": {
+   "base_color": [
+    0.56,
+    0.4,
+    0.24,
+    1
+   ],
+   "roughness": 0.6
+  },
+  "walnut": {
+   "base_color": [
+    0.33,
+    0.21,
+    0.13,
+    1
+   ],
+   "roughness": 0.55
+  }
+ },
+ "lint": {
+  "min_thickness": 0.004
+ },
+ "parts": [
+  {
+   "name": "table_top",
+   "material": "oak",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0,
+     0.725,
+     0
+    ],
+    "children": [
+     {
+      "op": "intersection",
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         1.6,
+         0.05,
+         0.8
+        ]
+       },
+       {
+        "op": "rotate",
+        "degrees": [
+         45,
+         0,
+         0
+        ],
+        "children": [
+         {
+          "op": "box",
+          "size": [
+           1.7,
+           0.58569,
+           0.58569
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "table_leg_0",
+   "material": "oak",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     -0.72,
+     0.35,
+     -0.32
+    ],
+    "children": [
+     {
+      "op": "rotate",
+      "degrees": [
+       0,
+       45,
+       0
+      ],
+      "children": [
+       {
+        "op": "cylinder",
+        "radius": 0.0495,
+        "height": 0.7,
+        "segments": 4,
+        "radius_top": 0.06138
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "table_leg_1",
+   "material": "oak",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     -0.72,
+     0.35,
+     0.32
+    ],
+    "children": [
+     {
+      "op": "rotate",
+      "degrees": [
+       0,
+       45,
+       0
+      ],
+      "children": [
+       {
+        "op": "cylinder",
+        "radius": 0.0495,
+        "height": 0.7,
+        "segments": 4,
+        "radius_top": 0.06138
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "table_leg_2",
+   "material": "oak",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0.72,
+     0.35,
+     -0.32
+    ],
+    "children": [
+     {
+      "op": "rotate",
+      "degrees": [
+       0,
+       45,
+       0
+      ],
+      "children": [
+       {
+        "op": "cylinder",
+        "radius": 0.0495,
+        "height": 0.7,
+        "segments": 4,
+        "radius_top": 0.06138
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "table_leg_3",
+   "material": "oak",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0.72,
+     0.35,
+     0.32
+    ],
+    "children": [
+     {
+      "op": "rotate",
+      "degrees": [
+       0,
+       45,
+       0
+      ],
+      "children": [
+       {
+        "op": "cylinder",
+        "radius": 0.0495,
+        "height": 0.7,
+        "segments": 4,
+        "radius_top": 0.06138
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "apron_x_0",
+   "material": "oak",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0,
+     0.66,
+     -0.32
+    ],
+    "children": [
+     {
+      "op": "box",
+      "size": [
+       1.3532,
+       0.08,
+       0.025
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "apron_x_1",
+   "material": "oak",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0,
+     0.66,
+     0.32
+    ],
+    "children": [
+     {
+      "op": "box",
+      "size": [
+       1.3532,
+       0.08,
+       0.025
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "apron_z_0",
+   "material": "oak",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     -0.72,
+     0.66,
+     0
+    ],
+    "children": [
+     {
+      "op": "box",
+      "size": [
+       0.025,
+       0.08,
+       0.5532
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "apron_z_1",
+   "material": "oak",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0.72,
+     0.66,
+     0
+    ],
+    "children": [
+     {
+      "op": "box",
+      "size": [
+       0.025,
+       0.08,
+       0.5532
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "bench_seat",
+   "material": "walnut",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0,
+     0.425,
+     0.75
+    ],
+    "children": [
+     {
+      "op": "box",
+      "size": [
+       1.4,
+       0.05,
+       0.35
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "bench_leg_0",
+   "material": "walnut",
+   "shape": {
+    "op": "difference",
+    "children": [
+     {
+      "op": "translate",
+      "offset": [
+       -0.55,
+       0.2,
+       0.75
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.05,
+         0.4,
+         0.3
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       -0.55,
+       0,
+       0.75
+      ],
+      "children": [
+       {
+        "op": "rotate",
+        "degrees": [
+         0,
+         0,
+         90
+        ],
+        "children": [
+         {
+          "op": "cylinder",
+          "radius": 0.08,
+          "height": 0.1,
+          "segments": 32
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "bench_leg_1",
+   "material": "walnut",
+   "shape": {
+    "op": "difference",
+    "children": [
+     {
+      "op": "translate",
+      "offset": [
+       0.55,
+       0.2,
+       0.75
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.05,
+         0.4,
+         0.3
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       0.55,
+       0,
+       0.75
+      ],
+      "children": [
+       {
+        "op": "rotate",
+        "degrees": [
+         0,
+         0,
+         90
+        ],
+        "children": [
+         {
+          "op": "cylinder",
+          "radius": 0.08,
+          "height": 0.1,
+          "segments": 32
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "bench_stretcher",
+   "material": "walnut",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0,
+     0.13,
+     0.75
+    ],
+    "children": [
+     {
+      "op": "box",
+      "size": [
+       1.05,
+       0.06,
+       0.04
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

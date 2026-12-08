@@ -176,6 +176,30 @@ if(YR_ENABLE_ASSETS)
         add_library(stb::stb ALIAS stb_headers)
         target_include_directories(stb_headers SYSTEM INTERFACE "${stb_SOURCE_DIR}")
     endif()
+
+    # elalish/manifold (Apache-2.0): guaranteed-manifold mesh CSG for yr_asset's procedural
+    # recipes and mechanical lint. Static, serial (no TBB), no bindings / tests / Clipper2.
+    CPMAddPackage(
+        NAME manifold
+        GITHUB_REPOSITORY elalish/manifold
+        GIT_TAG v3.5.5
+        OPTIONS
+            "BUILD_SHARED_LIBS OFF"
+            "MANIFOLD_PYBIND OFF"
+            "MANIFOLD_JSBIND OFF"
+            "MANIFOLD_CBIND OFF"
+            "MANIFOLD_TEST OFF"
+            "MANIFOLD_FUZZ OFF"
+            "MANIFOLD_CROSS_SECTION OFF"
+            "MANIFOLD_EXPORT OFF"
+            "MANIFOLD_PAR OFF"
+            "MANIFOLD_DEBUG OFF"
+            "MANIFOLD_DOWNLOADS OFF"
+            "MANIFOLD_STRICT OFF"
+    )
+    if(MSVC AND TARGET manifold)
+        target_compile_options(manifold PRIVATE /W0)
+    endif()
 endif()
 
 # ---------------------------------------------------------------------------

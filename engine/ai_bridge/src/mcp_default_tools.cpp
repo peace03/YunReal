@@ -657,6 +657,9 @@ void register_default_tools(IMcpToolRegistry& registry,
     register_asset_tools(registry, hooks, [hooks, loaded_dir] {
         return hooks.active_scene_dir ? hooks.active_scene_dir() : *loaded_dir;
     });
+    register_mesh_tools(registry, hooks, [hooks, loaded_dir] {
+        return hooks.active_scene_dir ? hooks.active_scene_dir() : *loaded_dir;
+    });
 
     // 10. render.capture_review_pack
     register_review_pack_tool(registry, world, std::move(hooks));
