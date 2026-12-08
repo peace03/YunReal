@@ -403,7 +403,10 @@ Result<ecs::SceneDocument> EngineRuntime::Impl::activate_scene(
     }
 
     active_scene_path = scene_path;
-    active_scene_dir = scene_path.parent_path();
+    // A bare file name has no directory part; its assets sit in the working directory.
+    std::error_code cwd_ec;
+    active_scene_dir = scene_path.has_parent_path() ? scene_path.parent_path()
+                                                    : std::filesystem::current_path(cwd_ec);
     prev_model_matrices.clear();
     lod_levels.clear();
     decal_texture_paths.clear();

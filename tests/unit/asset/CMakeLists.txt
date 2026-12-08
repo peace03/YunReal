@@ -11,6 +11,7 @@ target_link_libraries(yr_asset_tests
     PRIVATE
         yr::core
         yr::asset
+        glaze::glaze
         Catch2::Catch2WithMain
         yr_compiler_options
 )

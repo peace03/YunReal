@@ -63,7 +63,8 @@ std::string to_json(const AssetImportReport& r) {
         "{{\n  \"source_path\": {},\n  \"prefab_path\": {},\n  \"mesh_count\": {},\n"
         "  \"vertex_count\": {},\n  \"triangle_count\": {},\n  \"material_count\": {},\n"
         "  \"raw_bounds_min\": {},\n  \"raw_bounds_max\": {},\n  \"computed_scale\": {},\n"
-        "  \"pivot_offset\": {},\n  \"collider_half_extents\": {},\n  \"warnings\": {}\n}}\n",
+        "  \"pivot_offset\": {},\n  \"collider_half_extents\": {},\n"
+        "  \"collider_center_offset\": {},\n  \"warnings\": {}\n}}\n",
         q(r.source_path), q(r.prefab_path), r.mesh_count, r.vertex_count, r.triangle_count,
         r.material_count, vec3(r.raw_bounds_min), vec3(r.raw_bounds_max), r.computed_scale,
         vec3(r.pivot_offset), vec3(r.collider_half_extents), vec3(r.collider_center_offset), warnings);

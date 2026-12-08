@@ -2,6 +2,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
+#include <glaze/glaze.hpp>
 
 #include <array>
 #include <cstring>
@@ -115,5 +116,33 @@ TEST_CASE("import_gltf_asset rejects unsafe prefab names", "[asset][importer]") 
         CHECK(res.error().code == yr::ErrorCode::InvalidArgument);
     }
     CHECK_FALSE(fs::exists(dir / "escape.yun.prefab.json"));
+    fs::remove_all(dir);
+}
+
+TEST_CASE("import report JSON carries the warning strings", "[asset][importer]") {
+    const fs::path dir = fs::temp_directory_path() / "yr_importer_warning_test";
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    write_test_model(dir, dir / "tower.gltf"); // 100 m tall: warns when no target height is given
+
+    yr::asset::AssetImportOptions opts;
+    opts.source_gltf_path = (dir / "tower.gltf").generic_string();
+    opts.output_dir = (dir / "out").generic_string();
+    auto res = yr::asset::import_gltf_asset(opts);
+    REQUIRE(res.has_value());
+    REQUIRE(res->warnings.size() == 1);
+
+    std::string text;
+    {
+        std::ifstream in(dir / "out" / "import_report.json", std::ios::binary);
+        text.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+    yr::asset::AssetImportReport parsed;
+    const auto err = glz::read_json(parsed, text);
+    INFO(text);
+    REQUIRE_FALSE(err);
+    CHECK(parsed.warnings == res->warnings);
+    CHECK(parsed.collider_center_offset == res->collider_center_offset);
+
     fs::remove_all(dir);
 }

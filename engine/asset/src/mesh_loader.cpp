@@ -418,8 +418,10 @@ Result<SceneAsset> load_gltf_scene(const std::string& path) {
                             fastgltf::Extensions::KHR_materials_ior |
                             fastgltf::Extensions::KHR_materials_volume);
     const auto options = fastgltf::Options::LoadExternalBuffers | fastgltf::Options::GenerateMeshIndices;
+    // fastgltf rejects an empty base directory, which is what a bare file name yields.
     auto expected_asset = parser.loadGltf(data_buffer.get(),
-                                          fs_path.parent_path(),
+                                          fs_path.has_parent_path() ? fs_path.parent_path()
+                                                                    : std::filesystem::path("."),
                                           options);
     if (expected_asset.error() != fastgltf::Error::None) {
         return make_error(ErrorCode::ParseError,

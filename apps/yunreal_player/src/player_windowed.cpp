@@ -345,7 +345,10 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
             applied = host.settings;
             hud.set_options(hud_options_of(host.settings));
         }
-        hud.update({.dt = frame_dt, .scene_dir = runtime.active_scene_path().parent_path()});
+        // absolute(): HUD images need a directory even when --scene was a bare file name.
+        std::error_code scene_ec;
+        hud.update({.dt = frame_dt,
+                    .scene_dir = std::filesystem::absolute(runtime.active_scene_path(), scene_ec).parent_path()});
         if (quit_requested) {
             break;
         }
