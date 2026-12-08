@@ -33,11 +33,19 @@ struct DdsInfo {
 
 inline constexpr usize kDdsHeaderBytes = 148; ///< magic + DDS_HEADER + DDS_HEADER_DXT10
 
-/// Bytes of one mip level (partial blocks count as whole ones).
+/// Largest accepted sum of all mips (the MCP asset size limit).
+inline constexpr u64 kMaxDdsPayloadBytes = 256ull * 1024ull * 1024ull;
+
+/// Length of the full mip chain: at most 32, 0 for an empty extent.
+[[nodiscard]] u32 max_mip_levels(u32 width, u32 height) noexcept;
+
+/// Bytes of one mip level (partial blocks count as whole ones). 0 for a level outside the chain;
+/// saturates at the u64 maximum instead of wrapping.
 [[nodiscard]] u64 bc_level_bytes(u32 width, u32 height, u32 level) noexcept;
 
 /// Validates a DDS (DX10 header, 2D, one slice, BC5/BC7) from its first kDdsHeaderBytes bytes and
-/// the size of the whole file, which must hold exactly the declared mips.
+/// the size of the whole file, which must hold exactly the declared mips, at most
+/// kMaxDdsPayloadBytes of them.
 [[nodiscard]] Result<DdsInfo> parse_dds_header(std::span<const u8> header, u64 file_size);
 [[nodiscard]] Result<BcImage> parse_dds(std::span<const u8> bytes);
 [[nodiscard]] Result<BcImage> load_dds(const std::filesystem::path& path);

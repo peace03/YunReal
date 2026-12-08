@@ -8,6 +8,9 @@
 #include <array>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <limits>
 
 using namespace yr;
 
@@ -134,4 +137,55 @@ TEST_CASE("DDS BC5 / BC7 round trips and rejects malformed files", "[asset][dds]
     longer.push_back(0);
     CHECK_FALSE(asset::parse_dds(longer).has_value()); // trailing bytes
     CHECK_FALSE(asset::parse_dds(std::span(good).first(64)).has_value());
+}
+
+TEST_CASE("DDS mip sizes never shift past 31 bits or wrap around", "[asset][dds]") {
+    constexpr u32 kHuge = std::numeric_limits<u32>::max();
+    CHECK(asset::bc_level_bytes(1024, 1024, 10) == 16u); // last level of an 11-level chain
+    for (const u32 level : {11u, 31u, 32u, 33u, 64u, kHuge}) {
+        CHECK(asset::bc_level_bytes(1024, 1024, level) == 0u);
+    }
+    CHECK(asset::bc_level_bytes(kHuge, kHuge, 31) == 16u);
+    CHECK(asset::bc_level_bytes(kHuge, kHuge, 32) == 0u);
+    // 2^30 x 2^30 blocks of 16 bytes is 2^64: it must saturate, not wrap to 0.
+    CHECK(asset::bc_level_bytes(kHuge, kHuge, 0) == std::numeric_limits<u64>::max());
+}
+
+TEST_CASE("DDS headers with abnormal mips, dimensions or payload size are rejected", "[asset][dds]") {
+    const auto base = asset::write_dds(asset::compress_bc(
+        asset::ImageRgba8{.width = 4, .height = 4, .pixels = std::vector<u8>(64, 128)},
+        asset::BcFormat::BC7Unorm, false));
+    const auto header = [&](u32 width, u32 height, u32 mips) {
+        std::vector<u8> h(base.begin(), base.begin() + asset::kDdsHeaderBytes);
+        std::memcpy(h.data() + 16, &width, sizeof(width));
+        std::memcpy(h.data() + 12, &height, sizeof(height));
+        std::memcpy(h.data() + 28, &mips, sizeof(mips));
+        return h;
+    };
+    // File size matching a full chain, so only the limits can reject the header.
+    const auto file_size = [](u32 extent, u32 mips) {
+        u64 size = asset::kDdsHeaderBytes;
+        for (u32 level = 0; level < mips; ++level) size += asset::bc_level_bytes(extent, extent, level);
+        return size;
+    };
+    constexpr u32 kHuge = std::numeric_limits<u32>::max();
+    for (const u32 mips : {16u, 32u, 33u, 64u, kHuge}) {
+        CHECK_FALSE(asset::parse_dds_header(header(16384, 16384, mips), file_size(16384, 15)).has_value());
+    }
+    CHECK_FALSE(asset::parse_dds_header(header(kHuge, kHuge, 1), asset::kDdsHeaderBytes).has_value());
+    CHECK_FALSE(asset::parse_dds_header(header(65536, 65536, 17), asset::kDdsHeaderBytes).has_value());
+
+    // 256 MiB of payload is the limit: one 16384^2 level fits exactly, its mip chain does not.
+    CHECK(asset::parse_dds_header(header(16384, 16384, 1), file_size(16384, 1)).has_value());
+    const auto oversize = header(16384, 16384, 15);
+    CHECK_FALSE(asset::parse_dds_header(oversize, file_size(16384, 15)).has_value());
+
+    // The same header on disk, through the header-only probe.
+    const auto path = std::filesystem::temp_directory_path() / "yr_test_oversize.dds";
+    std::ofstream(path, std::ios::binary)
+        .write(reinterpret_cast<const char*>(oversize.data()), static_cast<std::streamsize>(oversize.size()));
+    std::filesystem::resize_file(path, file_size(16384, 15));
+    CHECK_FALSE(asset::probe_dds(path).has_value());
+    CHECK_FALSE(asset::load_dds(path).has_value());
+    std::filesystem::remove(path);
 }

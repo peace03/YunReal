@@ -5,6 +5,7 @@
 #include <bit>
 #include <cstring>
 #include <fstream>
+#include <limits>
 #include <system_error>
 
 namespace yr::asset {
@@ -17,7 +18,6 @@ constexpr u32 kDxgiBc5Unorm = 83u;
 constexpr u32 kDxgiBc7Unorm = 98u;
 constexpr u32 kDxgiBc7Srgb = 99u;
 constexpr u32 kMaxExtent = 16384u;
-constexpr u64 kMaxFileBytes = 512ull * 1024ull * 1024ull;
 
 [[nodiscard]] u32 read_u32(std::span<const u8> bytes, usize offset) noexcept {
     u32 value = 0;
@@ -32,10 +32,19 @@ constexpr u64 kMaxFileBytes = 512ull * 1024ull * 1024ull;
 
 } // namespace
 
+u32 max_mip_levels(u32 width, u32 height) noexcept {
+    return static_cast<u32>(std::bit_width(std::max(width, height)));
+}
+
 u64 bc_level_bytes(u32 width, u32 height, u32 level) noexcept {
+    if (level >= max_mip_levels(width, height)) {
+        return 0; // also keeps the shifts below under 32 bits
+    }
     const u64 w = std::max(1u, width >> level);
     const u64 h = std::max(1u, height >> level);
-    return ((w + 3u) / 4u) * ((h + 3u) / 4u) * 16u;
+    const u64 blocks = ((w + 3u) / 4u) * ((h + 3u) / 4u); // at most 2^60
+    constexpr u64 kMax = std::numeric_limits<u64>::max();
+    return blocks > kMax / 16u ? kMax : blocks * 16u;
 }
 
 Result<DdsInfo> parse_dds_header(std::span<const u8> header, u64 file_size) {
@@ -67,14 +76,18 @@ Result<DdsInfo> parse_dds_header(std::span<const u8> header, u64 file_size) {
     if (info.width == 0 || info.height == 0 || info.width > kMaxExtent || info.height > kMaxExtent) {
         return bad("dimensions must be in [1, 16384].");
     }
-    if (info.mip_levels > static_cast<u32>(std::bit_width(std::max(info.width, info.height)))) {
+    if (info.mip_levels > max_mip_levels(info.width, info.height)) {
         return bad("more mip levels than the dimensions allow.");
     }
-    u64 expected = kDdsHeaderBytes;
+    u64 payload = 0;
     for (u32 level = 0; level < info.mip_levels; ++level) {
-        expected += bc_level_bytes(info.width, info.height, level);
+        const u64 bytes = bc_level_bytes(info.width, info.height, level);
+        if (bytes > kMaxDdsPayloadBytes - payload) { // checked add: payload never passes the limit
+            return bad("texture data exceeds 256 MiB.");
+        }
+        payload += bytes;
     }
-    if (expected != file_size) {
+    if (kDdsHeaderBytes + payload != file_size) {
         return bad("payload size does not match the declared mip levels.");
     }
     return info;
@@ -110,7 +123,7 @@ Result<DdsInfo> probe_dds(const std::filesystem::path& path) {
 Result<BcImage> load_dds(const std::filesystem::path& path) {
     std::error_code ec;
     const auto size = std::filesystem::file_size(path, ec);
-    if (ec || size > kMaxFileBytes) {
+    if (ec || size > kDdsHeaderBytes + kMaxDdsPayloadBytes) {
         return make_error(ErrorCode::IoError, "Cannot read DDS (missing or too large): " + utf8(path));
     }
     std::ifstream file(path, std::ios::binary);
