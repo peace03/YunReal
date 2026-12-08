@@ -43,6 +43,26 @@ void register_asset_tools(IMcpToolRegistry& registry,
 
     registry.register_tool(
         McpToolInfo{
+            .name = "asset.convert_generated",
+            .description =
+                "Offline conversion of a generated (e.g. TRELLIS.2) PBR .glb: decimates to max_triangles, "
+                "converts textures to BC5/BC7 .dds and writes <name>.glb, <name>.yun.mat.json and a prefab "
+                "into dest_dir. textures overrides slots with .png/.jpg files. Bind the result with "
+                "asset.apply (mesh + material). No network access.",
+            .input_schema_json = R"({"type":"object","properties":{"source_path":{"type":"string"},"dest_dir":{"type":"string"},"name":{"type":"string"},"max_triangles":{"type":"integer","minimum":100,"maximum":2000000,"default":30000},"textures":{"type":"object","properties":{"albedo":{"type":"string"},"normal":{"type":"string"},"metallic_roughness":{"type":"string"},"emissive":{"type":"string"},"occlusion":{"type":"string"}},"additionalProperties":false},"generate_prefab":{"type":"boolean","default":true},"target_height_meters":{"type":"number","default":0},"overwrite":{"type":"boolean","default":false}},"required":["source_path","dest_dir"]})",
+        },
+        [hooks, scene_dir, notify](std::string_view params_json) -> Result<std::string> {
+            auto p = parse_params<ConvertParams>(params_json, "asset.convert_generated");
+            if (!p) {
+                return std::unexpected(p.error());
+            }
+            auto result = convert_generated(hooks, scene_dir(), *p);
+            notify(hooks, "asset.convert_generated", result);
+            return result;
+        });
+
+    registry.register_tool(
+        McpToolInfo{
             .name = "material.write",
             .description =
                 "Creates or updates a .yun.mat.json PBR material (texture slots + factors). "

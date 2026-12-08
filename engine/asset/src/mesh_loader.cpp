@@ -460,6 +460,9 @@ Result<SceneAsset> load_gltf_scene(const std::string& path) {
             material.normal_texture = extract_texture_path(gltf_asset, *mat.normalTexture, scene);
         }
         material.emissive_texture = extract_texture_path(gltf_asset, mat.emissiveTexture, scene);
+        if (mat.occlusionTexture.has_value()) {
+            material.occlusion_texture = extract_texture_path(gltf_asset, *mat.occlusionTexture, scene);
+        }
         const f32 emissive_strength = (std::max)(static_cast<f32>(mat.emissiveStrength), 0.0f);
         material.emissive_factor = {mat.emissiveFactor[0] * emissive_strength,
                                     mat.emissiveFactor[1] * emissive_strength,

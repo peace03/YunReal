@@ -168,6 +168,10 @@ Result<AssetImportReport> import_gltf_asset(const AssetImportOptions& opts) {
         "      \"MeshRenderer\": {{\n        \"mesh\": {3},\n        \"cast_shadows\": true,\n"
         "        \"visible\": true\n      }}",
         qname, vec3(rep.pivot_offset), s, q(mesh_ref));
+    if (!opts.material_path.empty()) {
+        // Inside the MeshRenderer object that the format above just closed.
+        prefab.insert(prefab.rfind("\n      }"), ",\n        \"material\": " + q(opts.material_path));
+    }
     prefab += "\n    }\n  }";
     if (opts.generate_collider) {
         // Collider has no center offset field, so it lives on a child entity at the AABB center.

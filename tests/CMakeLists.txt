@@ -48,3 +48,12 @@ add_subdirectory(unit/runtime)
 if(YR_ENABLE_EDITOR)
     add_subdirectory(unit/editor)
 endif()
+
+# Experiment D M3: the TRELLIS bridge adapter against a loopback mock worker, with the real CLI.
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_Interpreter_FOUND AND TARGET yunreal_cli)
+    add_test(NAME trellis_bridge_client_mock_e2e
+        COMMAND "${Python3_EXECUTABLE}" -B -m unittest discover -s "${PROJECT_SOURCE_DIR}/tools/trellis_bridge" -v)
+    set_tests_properties(trellis_bridge_client_mock_e2e PROPERTIES
+        ENVIRONMENT "YUNREAL_CLI=$<TARGET_FILE:yunreal_cli>")
+endif()

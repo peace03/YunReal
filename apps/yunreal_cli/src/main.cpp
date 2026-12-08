@@ -1,6 +1,7 @@
 #include "cmd_asset_import.hpp"
 #include "cmd_project.hpp"
 #include "cmd_texture.hpp"
+#include "cmd_trellis.hpp"
 #include "cmd_vt.hpp"
 #include "headless_renderer.hpp"
 #include "hlod_baker.hpp"
@@ -89,6 +90,8 @@ void print_usage() {
               << "            [--masked-ratio 1.0]\n"
               << "                                                        Bake World Partition HLOD meshes + atlases\n"
               << "  texture   compress <image> --out <file.dds> --format bc7|bc7-srgb|bc5 [--no-mips]\n"
+              << "  trellis   import <glb> --out <dir> [--max-triangles <n>] [--albedo <png>] [--normal <png>] ...\n"
+              << "                                                        Generated PBR .glb -> budgeted mesh + BC5/BC7 DDS + material\n"
               << "  vt        build <image> --out <pack.yun.vt> [--size <128*2^k>]\n"
               << "                                                        Image -> SVT page pack (Terrain.virtual_texture_pack)\n"
               << "  vfx-review <recipe.json> --out <dir> [--width 384] [--height 216] [--fps 25] [--seed <u64>]\n"
@@ -409,6 +412,9 @@ int main(int argc, char** argv) {
         }
         if (subcommand == "texture") {
             return yr::cli::handle_texture(sub_args);
+        }
+        if (subcommand == "trellis") {
+            return yr::cli::handle_trellis(sub_args);
         }
         if (subcommand == "vt") {
             return yr::cli::handle_vt(sub_args);

@@ -1,6 +1,6 @@
-// Binary glTF 2.0 writer for evaluated recipes: one node / mesh / primitive per part.
+// Binary glTF 2.0 writer: one node / mesh / primitive per input mesh (recipes, generated assets).
 
-#include "yunreal/asset/mesh_recipe.hpp"
+#include "mesh_glb_internal.hpp"
 
 #include <glaze/glaze.hpp>
 
@@ -61,6 +61,8 @@ struct GMaterial {
     GPbr pbrMetallicRoughness;
     std::array<f32, 3> emissiveFactor{0, 0, 0};
     bool doubleSided = false;
+    std::optional<std::string> alphaMode;
+    std::optional<f32> alphaCutoff;
 };
 struct GScene {
     std::vector<u32> nodes;
@@ -98,19 +100,28 @@ void pad_to_4(std::vector<u8>& out, u8 fill) {
 
 } // namespace glb_detail
 
-Result<GlbExport> write_recipe_glb(const MeshRecipeModel& model, u64 max_output_bytes) {
+Result<GlbExport> write_mesh_glb(std::span<const GlbMesh> meshes, std::span<const GlbMaterial> materials,
+                                 u64 max_output_bytes) {
     using namespace glb_detail;
     GDocument doc;
     GlbExport result;
     std::vector<u8> bin;
-    std::map<std::string, u32> material_index;
-    for (const RecipeMaterial& m : model.materials) {
-        material_index[m.name] = static_cast<u32>(doc.materials.size());
-        doc.materials.push_back({.name = m.name,
-                                 .pbrMetallicRoughness = {.baseColorFactor = m.base_color,
-                                                          .metallicFactor = m.metallic,
-                                                          .roughnessFactor = m.roughness},
-                                 .emissiveFactor = m.emissive});
+    for (const GlbMaterial& m : materials) {
+        GMaterial out{.name = m.name,
+                      .pbrMetallicRoughness = {.baseColorFactor = m.base_color,
+                                               .metallicFactor = m.metallic,
+                                               .roughnessFactor = m.roughness},
+                      .emissiveFactor = m.emissive,
+                      .doubleSided = m.double_sided,
+                      .alphaMode = std::nullopt,
+                      .alphaCutoff = std::nullopt};
+        if (m.blend) {
+            out.alphaMode = "BLEND";
+        } else if (m.alpha_cutoff > 0.0f) {
+            out.alphaMode = "MASK";
+            out.alphaCutoff = m.alpha_cutoff;
+        }
+        doc.materials.push_back(std::move(out));
     }
     const auto add_view = [&](const void* data, u64 bytes, u32 target) {
         pad_to_4(bin, 0);
@@ -126,12 +137,8 @@ Result<GlbExport> write_recipe_glb(const MeshRecipeModel& model, u64 max_output_
     };
 
     doc.scenes.emplace_back();
-    for (const PartMesh& part : model.parts) {
-        if (part.indices.empty()) {
-            result.skipped_parts.push_back(part.name);
-            continue;
-        }
-        const MeshAsset mesh = build_surface_mesh(part, model.hard_angle_deg, model.uv_scale);
+    for (const GlbMesh& input : meshes) {
+        const MeshAsset& mesh = *input.mesh;
         const u64 vcount = mesh.vertices.size();
         std::vector<f32> positions, normals, tangents, uvs;
         positions.reserve(vcount * 3);
@@ -166,19 +173,15 @@ Result<GlbExport> write_recipe_glb(const MeshRecipeModel& model, u64 max_output_
             {.bufferView = add_view(uvs.data(), uvs.size() * 4u, 34962), .count = vcount, .type = "VEC2"});
         prim.indices = add_accessor({.bufferView = add_view(mesh.indices.data(), mesh.indices.size() * 4u, 34963),
                                      .componentType = 5125, .count = mesh.indices.size(), .type = "SCALAR"});
-        const auto mat = material_index.find(part.material);
-        if (mat == material_index.end()) {
-            return make_error(ErrorCode::InvalidArgument, "Unknown material for part: " + part.name);
-        }
-        prim.material = mat->second;
+        prim.material = input.material;
         doc.scenes[0].nodes.push_back(static_cast<u32>(doc.nodes.size()));
-        doc.nodes.push_back({.name = part.name, .mesh = static_cast<u32>(doc.meshes.size())});
-        doc.meshes.push_back({.name = part.name, .primitives = {prim}});
+        doc.nodes.push_back({.name = input.name, .mesh = static_cast<u32>(doc.meshes.size())});
+        doc.meshes.push_back({.name = input.name, .primitives = {prim}});
         result.triangle_count += mesh.indices.size() / 3;
         result.vertex_count += vcount;
     }
     if (doc.meshes.empty()) {
-        return make_error(ErrorCode::InvalidArgument, "The recipe produced no geometry to export.");
+        return make_error(ErrorCode::InvalidArgument, "There is no geometry to export.");
     }
     if (doc.materials.empty()) {
         doc.materials.push_back({.name = "default"});
@@ -210,6 +213,37 @@ Result<GlbExport> write_recipe_glb(const MeshRecipeModel& model, u64 max_output_
     append_u32(out, 0x004E4942u); // "BIN\0"
     out.insert(out.end(), bin.begin(), bin.end());
     result.mesh_count = static_cast<u32>(doc.meshes.size());
+    return result;
+}
+
+Result<GlbExport> write_recipe_glb(const MeshRecipeModel& model, u64 max_output_bytes) {
+    std::vector<GlbMaterial> materials;
+    std::map<std::string, u32> material_index;
+    for (const RecipeMaterial& m : model.materials) {
+        material_index[m.name] = static_cast<u32>(materials.size());
+        materials.push_back({.name = m.name, .base_color = m.base_color, .metallic = m.metallic,
+                             .roughness = m.roughness, .emissive = m.emissive});
+    }
+    std::vector<MeshAsset> surfaces;
+    surfaces.reserve(model.parts.size()); // GlbMesh points into it
+    std::vector<GlbMesh> meshes;
+    std::vector<std::string> skipped;
+    for (const PartMesh& part : model.parts) {
+        if (part.indices.empty()) {
+            skipped.push_back(part.name);
+            continue;
+        }
+        const auto mat = material_index.find(part.material);
+        if (mat == material_index.end()) {
+            return make_error(ErrorCode::InvalidArgument, "Unknown material for part: " + part.name);
+        }
+        surfaces.push_back(build_surface_mesh(part, model.hard_angle_deg, model.uv_scale));
+        meshes.push_back({.name = part.name, .mesh = &surfaces.back(), .material = mat->second});
+    }
+    auto result = write_mesh_glb(meshes, materials, max_output_bytes);
+    if (result) {
+        result->skipped_parts = std::move(skipped);
+    }
     return result;
 }
 

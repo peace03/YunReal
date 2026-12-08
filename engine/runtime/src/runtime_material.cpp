@@ -169,6 +169,14 @@ void reload_entry(CacheEntry& entry, const std::filesystem::path& scene_dir) {
         }
         std::filesystem::path tex_path = detail::resolve_scene_asset_path(scene_dir, ref->path);
         if (tex_path.empty()) {
+            // Self-contained asset folders (the generated-asset bridge) name files next to the material.
+            std::error_code sibling_ec;
+            const auto sibling = entry.resolved.parent_path() / detail::path_from_utf8(ref->path);
+            if (std::filesystem::is_regular_file(sibling, sibling_ec)) {
+                tex_path = sibling.lexically_normal();
+            }
+        }
+        if (tex_path.empty()) {
             issue("texture_not_found", slot.name, ref->path,
                   std::string("texture '") + slot.name + "' not found: " + ref->path);
             continue;

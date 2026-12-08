@@ -86,6 +86,17 @@ struct ApplyResponse {
     std::vector<AssetWarning> warnings;
 };
 
+struct ConvertParams {
+    std::string source_path;
+    std::string dest_dir;
+    std::string name;
+    u32 max_triangles = 30000;
+    std::optional<std::map<std::string, std::string>> textures; ///< slot -> .png / .jpg override
+    bool generate_prefab = true;
+    f32 target_height_meters = 0.0f;
+    bool overwrite = false;
+};
+
 template <class T>
 [[nodiscard]] Result<T> parse_params(std::string_view json, std::string_view tool) {
     T value{};
@@ -140,6 +151,9 @@ template <class T>
 [[nodiscard]] Result<std::string> import_asset(const McpEngineHooks& hooks,
                                                const fs::path& scene_dir,
                                                const ImportParams& p);
+[[nodiscard]] Result<std::string> convert_generated(const McpEngineHooks& hooks,
+                                                    const fs::path& scene_dir,
+                                                    const ConvertParams& p);
 [[nodiscard]] Result<std::string> write_material(const McpEngineHooks& hooks,
                                                  const fs::path& scene_dir,
                                                  const MaterialParams& p);

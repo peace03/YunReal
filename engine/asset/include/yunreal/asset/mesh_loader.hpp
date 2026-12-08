@@ -57,6 +57,7 @@ struct MaterialAsset {
     std::string normal_texture;
     std::string metallic_roughness_texture;
     std::string emissive_texture;
+    std::string occlusion_texture;
     /// Linear HDR radiance: glTF emissiveFactor x KHR_materials_emissive_strength (may exceed 1).
     std::array<f32, 3> emissive_factor{0.0f, 0.0f, 0.0f};
     /// glTF alphaMode MASK cutoff; 0 = opaque (alpha ignored).

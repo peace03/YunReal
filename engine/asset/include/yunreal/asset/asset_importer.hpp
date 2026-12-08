@@ -16,6 +16,7 @@ struct AssetImportOptions {
     f32 target_height_meters = 0.0f; // > 0: uniform scale so model height equals this; 0: keep scale 1
     bool align_bottom_pivot = true;  // min_y -> 0, XZ center -> 0
     bool generate_collider = true;
+    std::string material_path; // MeshRenderer.material as written in the prefab; empty = none
 };
 
 struct AssetImportReport {

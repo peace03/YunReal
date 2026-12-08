@@ -25,6 +25,7 @@ Both `yunreal_cli --mcp` (stdio JSON-RPC 2.0) and a running `yunreal_editor` / `
 | `scene.checkpoint` | `label` | 현재 씬 JSON 스냅샷 저장(최대 32 FIFO) 및 체크포인트 목록 반환 |
 | `scene.rollback` | optional `id` (생략 시 최신) | 지정/최신 체크포인트로 원자적 롤백(적용 실패 시 스택 보존) |
 | `asset.import` | `dest_dir`, `source_path` 또는 `data_base64`+`file_name`(텍스처), `generate_prefab`, `target_height_meters` | 텍스처(`.png/.jpg/.jpeg/.tga/.bmp`)·환경맵(`.hdr`)·모델(`.gltf/.glb` + 버퍼·이미지) 임포트. 씬 폴더 기준 `path`, `written[]`, `prefab_path` 반환 |
+| `asset.convert_generated` | `source_path`(.glb), `dest_dir`, `name`, `max_triangles`(기본 30000), `textures`(슬롯별 PNG/JPEG 대체), `generate_prefab`, `target_height_meters`, `overwrite` | 생성 모델(TRELLIS.2 등) 산출물의 오프라인 변환: 감면 GLB + BC5/BC7 DDS + `.yun.mat.json` + 프리팹. 씬 폴더 기준 `mesh`·`material`·`prefab`과 `report` 반환. 네트워크 호출 없음 |
 | `material.write` | `material_path`(`.yun.mat.json`), `textures{}`(7슬롯), `base_color_factor`, `metallic_factor`, `roughness_factor`, `emissive_factor`, `double_sided`, `scalars`, `vectors`, `merge`(기본 true) | 재질 생성·갱신. 그 파일을 쓰는 라이브 엔티티 목록(`entities`)을 반환하고 다음 프레임부터 반영 |
 | `asset.apply` | `entity_id`, `mesh`, `material`(`""`는 해제) | 라이브 엔티티의 `MeshRenderer`에 즉시 바인딩(씬 재구성 없음) |
 | `mesh.generate` | `output_path`(`.glb`), `recipe`(인라인 JSON 연산 트리) 또는 `recipe_path`(`.json`), `strict`(기본 false), `overwrite`(기본 false), `lint{}`(옵션 덮어쓰기) | 클린룸 JSON 연산 트리를 elalish/manifold로 평가해 기계 Lint 후 watertight `.glb`를 원자적으로 저장. `strict`이면 결함이 있을 때 쓰지 않음(`exported:false`). `build_ms`·`lint_ms`·`export_ms`·`total_ms`, `triangle_count`, `part_count`, `lint{defects[]}` 반환 |
@@ -42,6 +43,7 @@ Both `yunreal_cli --mcp` (stdio JSON-RPC 2.0) and a running `yunreal_editor` / `
 ### 2.2 에셋·재질 팩토리 도구
 - **호출 순서**: `asset.import` → `material.write` → `asset.apply` → `render.capture_aov` / `render.capture_review_pack`. 외부 파일 작업 없이 MCP 호출만으로 끝납니다.
 - **경로 기준**: 세 도구의 상대 경로는 **로드된 씬 폴더** 기준이며, 씬·재질 파일에 그 문자열이 그대로 저장됩니다.
+- **재질 텍스처 해석**: 런타임은 `.yun.mat.json`의 텍스처 경로를 씬 폴더(→ 상위 폴더 → 저장소) 기준으로 찾고, 어디에도 없을 때만 **재질 파일 폴더** 기준으로 찾습니다. `asset.convert_generated`가 만드는 재질은 같은 폴더의 `.dds`를 파일 이름으로 가리키므로 폴더째 옮겨도 동작합니다.
 - **쓰기 범위**: `allowed_path_roots`가 있으면 그 안, 없으면 `writable_roots`(플레이어 `--project` 폴더), 현재 작업 디렉터리, 씬 폴더 안입니다. 링크·junction을 해석한 뒤 판정하고 확장자 화이트리스트를 해석 전후에 모두 확인합니다. 각 파일은 임시 파일 + 이름 변경으로 씁니다.
 - **덮어쓰기 금지**: `asset.import`는 내용이 다른 기존 파일을 덮어쓰지 않습니다(`AlreadyExists`). GPU에 캐시된 에셋과 손으로 고친 파일이 유지됩니다. 같은 내용의 재요청은 성공이며 아무것도 쓰지 않습니다. 중간에 실패하면 이번 호출이 만든 파일을 지웁니다.
 - **텍스처 형식**: `material.write` 슬롯과 `asset.import` 텍스처는 런타임 로더가 읽는 LDR 형식(`.png/.jpg/.jpeg/.tga/.bmp`)만 받고, 내용까지 디코딩해 확인합니다. 확장자를 바꾼 HDR도 거부합니다.

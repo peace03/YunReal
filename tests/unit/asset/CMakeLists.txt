@@ -4,6 +4,7 @@ add_executable(yr_asset_tests
     test_asset_lod_dds.cpp
     test_asset_hdr.cpp
     test_asset_heightmap.cpp
+    test_generated_asset.cpp
     test_mesh_lint.cpp
     test_mesh_recipe.cpp
     test_shader_cache.cpp
@@ -21,5 +22,7 @@ target_link_libraries(yr_asset_tests
 # Experiment D prop recipes are linted as part of the suite.
 target_compile_definitions(yr_asset_tests PRIVATE
     YR_EXP_D_RECIPES_DIR="${PROJECT_SOURCE_DIR}/docs/experiments/exp_d_manifold_lint/recipes")
+
+target_include_directories(yr_asset_tests PRIVATE "${PROJECT_SOURCE_DIR}/tests/support")
 
 catch_discover_tests(yr_asset_tests)
