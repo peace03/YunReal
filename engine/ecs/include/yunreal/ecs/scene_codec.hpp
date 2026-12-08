@@ -65,6 +65,8 @@ struct SceneDocument {
     std::string version = "1.0";
     std::optional<SceneSettings> settings;
     std::vector<SceneEntityDesc> entities;
+    /// Ignored on load and never saved: scene.patch responses may carry MCP asset warnings.
+    std::optional<std::vector<glz::raw_json>> warnings{};
 };
 
 /// Parses and structurally validates `.yun.scene.json` text (ids, versions, in-document parent
@@ -141,5 +143,6 @@ struct glz::meta<yr::ecs::SceneDocument> {
         "$schema", &T::schema,
         "version", &T::version,
         "settings", &T::settings,
-        "entities", &T::entities);
+        "entities", &T::entities,
+        "warnings", &T::warnings);
 };

@@ -1,6 +1,7 @@
 add_executable(yr_asset_tests
     test_asset.cpp
     test_asset_importer.cpp
+    test_asset_lod_dds.cpp
     test_asset_hdr.cpp
     test_asset_heightmap.cpp
     test_shader_cache.cpp

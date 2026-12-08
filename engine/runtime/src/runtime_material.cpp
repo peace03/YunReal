@@ -1,5 +1,6 @@
 #include "runtime_internal.hpp"
 
+#include "yunreal/asset/dds.hpp"
 #include "yunreal/core/log.hpp"
 
 #include <algorithm>
@@ -72,6 +73,7 @@ struct ResolvedTexture {
     const SlotInfo* slot = nullptr;
     std::filesystem::path path;
     bool srgb = true;
+    std::string authored; ///< path as written in the material
     mutable bool failure_reported = false; ///< under g_cache_mutex
 };
 
@@ -83,6 +85,8 @@ struct CacheEntry {
     bool parsed = false;
     MaterialDoc doc;
     std::vector<ResolvedTexture> textures;
+    std::vector<ai_bridge::AssetWarning> issues; ///< of this file version (slot / path)
+    bool missing_reported = false;
     u64 checked_frame = 0;
 };
 
@@ -102,24 +106,54 @@ void warn_texture(const std::filesystem::path& material, const std::string& what
     g_diagnostics.push_back(std::move(message));
 }
 
+/// Header-level check of a resolved texture: {warning code, reason}, empty = usable by `slot`.
+std::pair<std::string, std::string> probe_texture(const std::filesystem::path& path, const SlotInfo& slot,
+                                                  bool srgb) {
+    std::string extension = detail::path_to_utf8(path.extension());
+    std::ranges::transform(extension, extension.begin(), [](char c) {
+        return static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    });
+    if (extension != ".dds") {
+        return {};
+    }
+    const auto info = asset::probe_dds(path);
+    if (!info) {
+        return {"texture_invalid", info.error().message};
+    }
+    if (info->format == asset::BcFormat::BC5Unorm &&
+        (srgb || slot.target == &render::PbrMaterialData::metallic_roughness_tex)) {
+        return {"texture_format_mismatch", "BC5 holds only two channels; this slot needs colour"};
+    }
+    return {};
+}
+
 void reload_entry(CacheEntry& entry, const std::filesystem::path& scene_dir) {
+    entry.issues.clear();
     entry.parsed = false;
     entry.doc = {};
     entry.textures.clear();
     std::ifstream ifs(entry.resolved, std::ios::in | std::ios::binary);
     if (!ifs) {
+        entry.mtime = {}; // transiently locked: try again next frame
         return;
     }
     g_file_reads.fetch_add(1, std::memory_order_relaxed);
     const std::string text((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
     if (glz::read<glz::opts{.error_on_unknown_keys = false}>(entry.doc, text)) {
         entry.doc = {};
+        warn_texture(entry.resolved, "is not valid material JSON; mesh defaults are used");
         return;
     }
+    const auto issue = [&](const std::string& code, const std::string& slot, const std::string& path,
+                           const std::string& what) {
+        warn_texture(entry.resolved, what);
+        entry.issues.push_back({.code = code, .message = what, .material = {}, .slot = slot, .path = path,
+                                .entities = {}});
+    };
     entry.parsed = true;
     for (const auto& [name, raw] : entry.doc.textures) {
         if (std::ranges::none_of(kSlots, [&](const SlotInfo& s) { return name == s.name; })) {
-            warn_texture(entry.resolved, "unknown texture slot '" + name + "' ignored");
+            issue("unknown_texture_slot", name, {}, "unknown texture slot '" + name + "' ignored");
         }
     }
     // Table order, so loads are deterministic.
@@ -130,21 +164,28 @@ void reload_entry(CacheEntry& entry, const std::filesystem::path& scene_dir) {
         }
         const auto ref = parse_texture_ref(it->second);
         if (!ref || ref->path.empty()) {
-            warn_texture(entry.resolved, std::string("texture '") + slot.name + "' has no usable path");
+            issue("invalid_texture_ref", slot.name, {}, std::string("texture '") + slot.name + "' has no usable path");
             continue;
         }
         std::filesystem::path tex_path = detail::resolve_scene_asset_path(scene_dir, ref->path);
         if (tex_path.empty()) {
-            warn_texture(entry.resolved, std::string("texture '") + slot.name + "' not found: " + ref->path);
+            issue("texture_not_found", slot.name, ref->path,
+                  std::string("texture '") + slot.name + "' not found: " + ref->path);
             continue;
         }
         const bool srgb = ref->color_space.empty() ? slot.srgb : ref->color_space == "srgb";
-        entry.textures.push_back({.slot = &slot, .path = std::move(tex_path), .srgb = srgb});
+        if (const auto [code, why] = probe_texture(tex_path, slot, srgb); !code.empty()) {
+            issue(code, slot.name, ref->path,
+                  std::string("texture '") + slot.name + "' rejected (" + why + "): " + ref->path);
+            continue;
+        }
+        entry.textures.push_back({.slot = &slot, .path = std::move(tex_path), .srgb = srgb,
+                                  .authored = ref->path});
     }
 }
 
-/// The parsed entry of `mat_rel_path` (validated against the file once per frame), or nullptr.
-const CacheEntry* lookup(const std::filesystem::path& scene_dir, const std::string& mat_rel_path) {
+/// The cache entry of `mat_rel_path`, validated against the file once per frame.
+const CacheEntry& lookup(const std::filesystem::path& scene_dir, const std::string& mat_rel_path) {
     const u64 frame = g_frame.load(std::memory_order_relaxed);
     std::string key = detail::path_to_utf8(scene_dir);
     key.push_back('\n');
@@ -161,14 +202,20 @@ const CacheEntry* lookup(const std::filesystem::path& scene_dir, const std::stri
         const auto mtime = entry.resolved.empty() ? std::filesystem::file_time_type{}
                                                   : std::filesystem::last_write_time(entry.resolved, ec);
         if (entry.resolved.empty() || ec) {
+            if (!entry.missing_reported) {
+                entry.missing_reported = true;
+                warn_texture(detail::path_from_utf8(mat_rel_path), "file not found; mesh defaults are used");
+            }
             entry.resolved.clear(); // deleted or moved: resolve again next frame
+            entry.mtime = {};
             entry.parsed = false;
-        } else if (!entry.parsed || mtime != entry.mtime) {
+        } else if (mtime != entry.mtime) {
+            // A broken file is parsed (and warned about) once per version, not every frame.
             entry.mtime = mtime;
             reload_entry(entry, scene_dir);
         }
     }
-    return entry.parsed ? &entry : nullptr;
+    return entry;
 }
 
 void apply_doc(const CacheEntry& entry, render::PbrMaterialData& out_mat) {
@@ -277,9 +324,35 @@ void apply_material_file(const std::filesystem::path& scene_dir,
         return;
     }
     std::scoped_lock lock(material_detail::g_cache_mutex);
-    if (const auto* entry = material_detail::lookup(scene_dir, mat_rel_path)) {
-        material_detail::apply_doc(*entry, out_mat);
+    if (const auto& entry = material_detail::lookup(scene_dir, mat_rel_path); entry.parsed) {
+        material_detail::apply_doc(entry, out_mat);
     }
+}
+
+std::vector<ai_bridge::AssetWarning> material_warnings(
+    const std::filesystem::path& scene_dir, const std::string& mat_rel_path,
+    const std::function<bool(const std::filesystem::path&, bool)>& load_failed) {
+    std::scoped_lock lock(material_detail::g_cache_mutex);
+    const material_detail::CacheEntry& entry = material_detail::lookup(scene_dir, mat_rel_path);
+    std::vector<ai_bridge::AssetWarning> out;
+    if (entry.resolved.empty()) {
+        out.push_back({.code = "material_not_found", .message = "material file not found: " + mat_rel_path,
+                       .material = {}, .slot = {}, .path = mat_rel_path, .entities = {}});
+    } else if (!entry.parsed) {
+        out.push_back({.code = "material_parse_error", .message = "material is not valid JSON: " + mat_rel_path,
+                       .material = {}, .slot = {}, .path = mat_rel_path, .entities = {}});
+    } else {
+        out = entry.issues;
+        for (const auto& tex : entry.textures) {
+            if (load_failed(tex.path, tex.srgb)) {
+                out.push_back({.code = "texture_load_failed",
+                               .message = std::string("texture '") + tex.slot->name + "' failed to load: " + tex.authored,
+                               .material = {}, .slot = tex.slot->name, .path = tex.authored, .entities = {}});
+            }
+        }
+    }
+    for (auto& warning : out) warning.material = mat_rel_path;
+    return out;
 }
 
 void advance_material_cache_frame() noexcept {

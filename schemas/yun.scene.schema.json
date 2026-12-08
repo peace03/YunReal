@@ -84,7 +84,10 @@
             "mesh": { "type": "string" },
             "material": { "type": "string" },
             "cast_shadows": { "type": "boolean" },
-            "visible": { "type": "boolean" }
+            "visible": { "type": "boolean" },
+            "lod_enabled": { "type": "boolean", "default": true },
+            "lod1_distance": { "type": "number", "default": 0.0, "$comment": "m; <= 0 = automatic" },
+            "lod2_distance": { "type": "number", "default": 0.0, "$comment": "m; <= 0 = automatic" }
           }
         },
         "DirectionalLight": {

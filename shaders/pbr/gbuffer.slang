@@ -1,3 +1,4 @@
+#include "../common/normal_map.slang"
 #include "../common/water_common.slang"
 #include "material_layering.slang"
 
@@ -178,7 +179,7 @@ GbufferFragmentOutput shade_gbuffer(GbufferVertexOutput input, bool is_front) {
     float3 N = geo_N;
     float3 ts_normal = float3(0.0f, 0.0f, 1.0f);
     if (pbr_factors.z != 0.0f) {
-        ts_normal = g_normal_tex.Sample(g_material_sampler, input.uv0).xyz * 2.0f - 1.0f;
+        ts_normal = decode_normal_map(g_normal_tex.Sample(g_material_sampler, input.uv0));
         ts_normal.xy *= pbr_factors.z; // glTF normalTexture.scale
     }
     if (detail_strength > 0.0f) {

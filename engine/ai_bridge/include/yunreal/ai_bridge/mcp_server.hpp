@@ -23,6 +23,18 @@ struct McpToolInfo {
 
 using McpToolHandler = std::function<Result<std::string>(std::string_view params_json)>;
 
+/// A material / texture / mesh problem that makes the render fall back (MCP "warnings" field).
+struct AssetWarning {
+    std::string code;     ///< material_not_found | material_parse_error | unknown_texture_slot |
+                          ///< invalid_texture_ref | texture_not_found | texture_invalid |
+                          ///< texture_format_mismatch | texture_load_failed | mesh_load_failed
+    std::string message;
+    std::string material; ///< MeshRenderer.material as authored (empty when not tied to one)
+    std::string slot;     ///< texture slot
+    std::string path;     ///< texture / mesh path as authored
+    std::vector<std::string> entities; ///< entities rendering with the fallback (first 16)
+};
+
 /// Optional engine runtime callbacks hooked into MCP default tools.
 struct McpEngineHooks {
     std::function<Result<std::vector<std::string>>(const AovCaptureRequest&)> capture_aov;
@@ -61,6 +73,11 @@ struct McpEngineHooks {
                                const std::optional<std::string>& mesh,
                                const std::optional<std::string>& material)>
         apply_asset;
+    /// Current asset warnings: of one entity, of one material file, or (both empty) of the scene.
+    /// Surfaced by scene.load / scene.inspect / scene.patch / asset.apply / material.write.
+    std::function<std::vector<AssetWarning>(std::string_view entity_id,
+                                            const std::filesystem::path& material)>
+        asset_warnings;
     /// material.write wrote `path`: reloads it now; returns the entities that render with it.
     std::function<std::vector<std::string>(const std::filesystem::path& path)> on_material_written;
 

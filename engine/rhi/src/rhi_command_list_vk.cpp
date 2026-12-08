@@ -701,7 +701,7 @@ void RhiCommandListVk::draw_indexed(const DrawIndexedDesc& desc) {
     });
 
     current_pass_draw_calls_++;
-    current_pass_triangles_ += desc.index_count / 3;
+    current_pass_triangles_ += static_cast<u64>(desc.index_count / 3) * desc.instance_count;
 }
 
 void RhiCommandListVk::draw(const DrawDesc& desc) {
@@ -746,7 +746,7 @@ void RhiCommandListVk::draw(const DrawDesc& desc) {
     });
 
     current_pass_draw_calls_++;
-    current_pass_triangles_ += desc.vertex_count / 3;
+    current_pass_triangles_ += static_cast<u64>(desc.vertex_count / 3) * desc.instance_count;
 }
 
 void RhiCommandListVk::end_render_pass() {

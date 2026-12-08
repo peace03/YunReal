@@ -1,8 +1,11 @@
 add_library(yr_asset STATIC
     src/asset_importer.cpp
+    src/bc_encode.cpp
+    src/dds.cpp
     src/heightmap.cpp
     src/image_io.cpp
     src/mesh_loader.cpp
+    src/mesh_lod.cpp
     src/shader_compiler.cpp
 )
 add_library(yr::asset ALIAS yr_asset)

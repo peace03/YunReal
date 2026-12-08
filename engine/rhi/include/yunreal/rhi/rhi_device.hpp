@@ -115,6 +115,11 @@ public:
         return UVec2(0u);
     }
 
+    /// GPU memory the driver requires for the texture, all mips (0 for an invalid handle).
+    [[nodiscard]] virtual u64 texture_memory_bytes(TextureHandle /*handle*/) const noexcept {
+        return 0;
+    }
+
     /// Reads back an RGBA8/RGBA16F texture to CPU memory for headless AOV capture.
     [[nodiscard]] virtual Result<std::vector<u8>> readback_texture(TextureHandle handle) = 0;
 

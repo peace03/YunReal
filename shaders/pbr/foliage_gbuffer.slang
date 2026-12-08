@@ -1,5 +1,6 @@
 // ECR-G03 foliage mesh LODs into the G-Buffer (indirect draws of GPU-culled instances). MRT
 // encoding, velocity and back-face normal conventions match shaders/pbr/gbuffer.slang.
+#include "../common/normal_map.slang"
 #include "foliage_common.slang"
 #include "foliage_wind.slang"
 #include "foliage_surface.slang"
@@ -87,7 +88,7 @@ FoliageFragmentOutput shade_foliage(FoliageVertexOutput input, bool is_front) {
     float4 mr = g_metallic_roughness_tex.Sample(g_material_sampler, input.uv0);
     float3 N = normalize(input.world_normal);
     if (pbr_params.z != 0.0f) {
-        float3 ts = g_normal_tex.Sample(g_material_sampler, input.uv0).xyz * 2.0f - 1.0f;
+        float3 ts = decode_normal_map(g_normal_tex.Sample(g_material_sampler, input.uv0));
         ts.xy *= pbr_params.z;
         float3 T = input.world_tangent.xyz - N * dot(N, input.world_tangent.xyz);
         if (length(T) > 1e-5f) {

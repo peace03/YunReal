@@ -21,7 +21,7 @@ void register_asset_tools(IMcpToolRegistry& registry,
         McpToolInfo{
             .name = "asset.import",
             .description =
-                "Imports a texture (.png/.jpg/.tga/.bmp), .hdr environment map or model (.gltf/.glb with its buffers and "
+                "Imports a texture (.png/.jpg/.tga/.bmp, BC5/BC7 .dds), .hdr environment map or model (.gltf/.glb with its buffers and "
                 "images) into dest_dir, from source_path or inline data_base64 (textures, padded "
                 "RFC 4648 without whitespace). "
                 "Relative paths are relative to the scene folder. Never overwrites a different file.",

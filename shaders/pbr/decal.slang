@@ -4,6 +4,7 @@
 // [-0.5, 0.5]^3. Blending (SrcAlpha / InvSrcAlpha) plus per-target write masks touch albedo.rgb,
 // normal.xyz and roughness_metallic.g only.
 #include "../common/depth.slang"
+#include "../common/normal_map.slang"
 
 [[vk::binding(0, 0)]]
 cbuffer DecalFrameConstants {
@@ -112,7 +113,7 @@ DecalFragmentOutput fs_main(DecalVertexOutput input) {
     float normal_alpha = 0.0f;
     float3 n_out = surf_n;
     if (flags.y > 0.5f) {
-        float3 ts = g_decal_normal.SampleGrad(g_decal_sampler, uv, duvdx, duvdy).xyz * 2.0f - 1.0f;
+        float3 ts = decode_normal_map(g_decal_normal.SampleGrad(g_decal_sampler, uv, duvdx, duvdy));
         float3 t = axis_x - surf_n * dot(axis_x, surf_n);
         float t_len = length(t);
         t = t_len > 1e-5f ? t / t_len : float3(1.0f, 0.0f, 0.0f);

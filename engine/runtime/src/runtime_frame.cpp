@@ -1,4 +1,5 @@
 #include "runtime_internal.hpp"
+#include "runtime_lod.hpp"
 
 #include "yunreal/core/log.hpp"
 #include "yunreal/ecs/components.hpp"
@@ -358,6 +359,10 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     u32 mesh_id_counter = 1;
 #endif
     std::optional<Error> mesh_err;
+    std::array<u32, asset::kMeshLodCount> mesh_lod_instances{};
+    // Screen size shrinks with a wider FOV: automatic LOD distances scale with it (1 at 60 deg).
+    const f32 lod_fov_scale = std::tan(glm::radians(30.0f)) /
+                              std::tan(glm::radians(std::clamp(cam_cfg.fov_deg, 1.0f, 170.0f)) * 0.5f);
     detail::advance_material_cache_frame();
     const detail::MaterialTextureLoaderScope material_textures(
         [this](const std::filesystem::path& path, bool srgb) {
@@ -409,20 +414,54 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
                 (prev_it != prev_model_matrices.end()) ? prev_it->second : model_arr;
             prev_model_matrices[motion_key] = model_arr;
 
+            // One level per instance: the CSM and G-Buffer passes share these draws, so shadows
+            // always match the visible geometry.
+            u32 lod = 0;
+            if (mr.lod_enabled && !cached->lods.empty()) {
+                const auto& b = cached->local_bounds;
+                const Vec3 center(placement * Vec4((b[0] + b[3]) * 0.5f, (b[1] + b[4]) * 0.5f,
+                                                   (b[2] + b[5]) * 0.5f, 1.0f));
+                const f32 scale = (std::max)({glm::length(Vec3(placement[0])), glm::length(Vec3(placement[1])),
+                                              glm::length(Vec3(placement[2]))});
+                const f32 radius = 0.5f * glm::length(Vec3(b[3] - b[0], b[4] - b[1], b[5] - b[2])) * scale;
+                const f32 auto_unit = radius * lod_fov_scale;
+                const f32 lod1 = mr.lod1_distance > 0.0f ? mr.lod1_distance : auto_unit * detail::kAutoLod1Radii;
+                const f32 lod2 = (std::max)(lod1, mr.lod2_distance > 0.0f ? mr.lod2_distance
+                                                                          : auto_unit * detail::kAutoLod2Radii);
+                // Another capture camera neither reads nor disturbs the live view's history.
+                std::optional<u32> previous;
+                if (const auto it = lod_levels.find(motion_key); capture_camera == 0 && it != lod_levels.end()) {
+                    previous = it->second;
+                }
+                lod = detail::select_mesh_lod(glm::distance(cam_pos, center), lod1, lod2, previous);
+                if (capture_camera == 0) {
+                    lod_levels[motion_key] = static_cast<u8>(lod);
+                }
+            }
+            ++mesh_lod_instances[lod];
+
             if (cached->parts.empty()) {
-                batcher.add(cached->vb, cached->ib, 0u,
-                            static_cast<u32>(cached->cpu_mesh.indices.size()), mat, model_arr,
+                const asset::LodRange range =
+                    cached->lods.empty()
+                        ? asset::LodRange{.index_count = static_cast<u32>(cached->cpu_mesh.indices.size())}
+                        : cached->lods.front()[lod];
+                batcher.add(cached->vb, cached->ib, range.first_index, range.index_count, mat, model_arr,
                             prev_arr, bounds);
             }
             // glTF primitives: one batch each per material. A .yun.mat.json on the
             // MeshRenderer still overrides the factors it specifies.
-            for (const auto& part : cached->parts) {
+            for (usize part_i = 0; part_i < cached->parts.size(); ++part_i) {
+                const CachedMeshPart& part = cached->parts[part_i];
+                const asset::LodRange range =
+                    part_i < cached->lods.size()
+                        ? cached->lods[part_i][lod]
+                        : asset::LodRange{.first_index = part.first_index, .index_count = part.index_count};
                 render::PbrMaterialData part_mat = part.material;
                 if (!mr.material.empty()) {
                     detail::apply_material_file(active_scene_dir, mr.material, part_mat);
                 }
                 part_mat.highlight = highlight;
-                batcher.add(cached->vb, cached->ib, part.first_index, part.index_count, part_mat,
+                batcher.add(cached->vb, cached->ib, range.first_index, range.index_count, part_mat,
                             model_arr, prev_arr, bounds);
             }
 #ifdef YR_RUNTIME_HAS_PHASE3
@@ -718,6 +757,8 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         .model_uploads = static_cast<u32>(model_upload_count - uploads_before),
         .terrain_texture_bytes = terrain_gpu.data ? terrain_gpu.texture_bytes : 0u,
         .foliage = foliage_frame_report(),
+        .mesh_lod_instances = mesh_lod_instances,
+        .material_texture_bytes = material_texture_bytes(),
     };
 #ifdef YR_RUNTIME_HAS_SCRIPT
     if (script_engine) {

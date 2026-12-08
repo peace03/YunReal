@@ -118,6 +118,23 @@ struct SimStepFallbackReport {
     std::vector<std::string> logs;
 };
 
+/// Appends "warnings" to a JSON object response; unchanged when there is nothing to report.
+[[nodiscard]] std::string with_warnings(const McpEngineHooks& hooks, std::string json) {
+    if (!hooks.asset_warnings) {
+        return json;
+    }
+    const std::vector<AssetWarning> warnings = hooks.asset_warnings({}, {});
+    std::string list;
+    const usize close = json.rfind('}');
+    if (warnings.empty() || close == std::string::npos || glz::write_json(warnings, list)) {
+        return json;
+    }
+    const usize last = json.find_last_not_of(" \t\r\n", close - 1);
+    const char* separator = last != std::string::npos && json[last] == '{' ? "" : ",";
+    json.insert(close, separator + std::string("\"warnings\":") + list);
+    return json;
+}
+
 } // namespace mcp_tools_detail
 
 void register_default_tools(IMcpToolRegistry& registry,
@@ -222,10 +239,11 @@ void register_default_tools(IMcpToolRegistry& registry,
     registry.register_tool(
         McpToolInfo{
             .name = "scene.inspect",
-            .description = "Inspects active ECS world entities and components as JSON.",
+            .description = "Inspects active ECS world entities and components as JSON. "
+                           "Broken materials / textures / meshes are listed in \"warnings\".",
             .input_schema_json = R"({"type":"object","properties":{"query":{"type":"string"}}})",
         },
-        [&world](std::string_view params_json) -> Result<std::string> {
+        [&world, hooks](std::string_view params_json) -> Result<std::string> {
             SceneInspectParams p{};
             if (!params_json.empty()) {
                 if (auto ec = glz::read_json(p, params_json); ec) {
@@ -237,7 +255,10 @@ void register_default_tools(IMcpToolRegistry& registry,
             if (!inspect_res && inspect_res.error().code == ErrorCode::NotImplemented) {
                 return world.export_world_json();
             }
-            return inspect_res;
+            if (!inspect_res) {
+                return inspect_res;
+            }
+            return with_warnings(hooks, std::move(*inspect_res));
         });
 
     // 3. scene.patch
@@ -269,7 +290,7 @@ void register_default_tools(IMcpToolRegistry& registry,
                         return std::unexpected(live_res.error());
                     }
                     notify_live_sync(hooks, "scene.patch", *live_res);
-                    return live_res;
+                    return with_warnings(hooks, std::move(*live_res));
                 }
                 return make_error(ErrorCode::InvalidArgument,
                                   "scene.patch requires either scene_json, scene_path, or a live scene hook.");

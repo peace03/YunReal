@@ -2,8 +2,11 @@
 
 #include "yunreal/runtime/engine_runtime.hpp"
 
+#include "yunreal/ai_bridge/mcp_server.hpp"
+
 #include "yunreal/asset/image_io.hpp"
 #include "yunreal/asset/mesh_loader.hpp"
+#include "yunreal/asset/mesh_lod.hpp"
 #include "yunreal/render/foliage.hpp"
 #include "yunreal/render/pbr_passes.hpp"
 #include "yunreal/render/postfx_passes.hpp"
@@ -56,6 +59,15 @@ struct Cell;
                                                            std::unordered_set<std::string> cached_textures);
 [[nodiscard]] const std::string& prepared_model_key(const PreparedModel& prepared) noexcept;
 
+/// CPU texture ready for upload: an RGBA8 mip chain or block-compressed (DDS) mips.
+struct TextureData {
+    rhi::Format format = rhi::Format::RGBA8_UNORM;
+    u32 width = 0;
+    u32 height = 0;
+    std::vector<std::vector<u8>> mips;
+    [[nodiscard]] bool empty() const noexcept { return mips.empty(); }
+};
+
 /// One drawable range of a cached mesh (a glTF primitive) with its resolved material.
 struct CachedMeshPart {
     u32 first_index = 0;
@@ -71,6 +83,9 @@ struct CachedGpuMesh {
     std::vector<CachedMeshPart> parts;
     /// Local AABB of cpu_mesh (min xyz, max xyz); culls streamed draws (render_frame_internal).
     std::array<f32, 6> local_bounds{};
+    /// LOD index ranges per part (one for a mesh without parts); empty = LOD0 only. `ib` holds
+    /// cpu_mesh.indices (LOD0, what RT / meshlets / physics read) followed by LOD1 / LOD2.
+    std::vector<asset::LodRanges> lods;
 };
 
 /// A MeshRenderer key's GPU data: the file's meshes plus every node placement of them. Instances
@@ -83,6 +98,7 @@ struct CachedModelInstance {
 struct CachedGpuModel {
     std::vector<CachedGpuMesh> meshes;
     std::vector<CachedModelInstance> instances;
+    bool fallback = false; ///< the file did not load: the placeholder sphere is drawn instead
 };
 
 /// GPU assets of the rendered Terrain (runtime_terrain.cpp), rebuilt when its asset inputs change.
@@ -210,6 +226,8 @@ struct EngineRuntime::Impl {
     FileStampCache foliage_files;
     FoliageWindClock foliage_wind;
     std::unordered_map<u64, std::array<f32, 16>> prev_model_matrices;
+    /// Last LOD level per motion key (hysteresis); cleared together with prev_model_matrices.
+    std::unordered_map<u64, u8> lod_levels;
     std::array<f32, 16> prev_view_proj{
         1.0f, 0.0f, 0.0f, 0.0f,
         0.0f, 1.0f, 0.0f, 0.0f,
@@ -320,18 +338,16 @@ struct EngineRuntime::Impl {
     [[nodiscard]] rhi::TextureHandle get_or_upload_texture(
         const std::filesystem::path& path,
         bool srgb,
-        std::vector<asset::ImageRgba8>* predecoded_mips = nullptr,
+        TextureData* predecoded = nullptr,
         u32 mip_strip_levels = 0); ///< > 0: HLOD atlas with a baked mip strip (runtime_renderer.cpp)
     /// Creates and uploads one texture from its decoded mips and caches it under `key` (an
     /// invalid handle is cached too when creation or upload fails).
     rhi::TextureHandle upload_texture_mips(const std::string& key,
                                            const std::string& debug_name,
-                                           bool srgb,
-                                           const std::vector<asset::ImageRgba8>& mips);
+                                           const TextureData& data);
     /// Creates and uploads one texture from its decoded mips without caching it (invalid on failure).
     [[nodiscard]] rhi::TextureHandle create_texture_mips(const std::string& debug_name,
-                                                         bool srgb,
-                                                         const std::vector<asset::ImageRgba8>& mips);
+                                                         const TextureData& data);
     /// Decodes `path` (warned on failure) and creates an uncached texture; invalid on failure.
     [[nodiscard]] rhi::TextureHandle upload_uncached_texture(const std::filesystem::path& path, bool srgb);
     /// Uploads one not yet cached texture of `prepared` and returns its texture_cache key; nullopt
@@ -347,6 +363,19 @@ struct EngineRuntime::Impl {
         const ai_bridge::AovCaptureRequest& request);
     [[nodiscard]] Result<ai_bridge::FrameReport> profile_frame_internal(u32 frames,
                                                                        std::string_view camera_entity);
+    /// MCP "warnings": of one entity, one material file, or (both empty) the scene
+    /// (runtime_warnings.cpp).
+    [[nodiscard]] std::vector<ai_bridge::AssetWarning> collect_asset_warnings(
+        std::string_view entity_id, const std::filesystem::path& material);
+    /// Drops failed texture uploads from the cache, so an edited asset is tried again.
+    void retry_failed_textures() {
+        std::erase_if(texture_cache, [](const auto& entry) { return !entry.second.is_valid(); });
+    }
+    [[nodiscard]] u64 material_texture_bytes() const noexcept {
+        u64 total = 0;
+        for (const auto& [key, tex] : texture_cache) total += device->texture_memory_bytes(tex);
+        return total;
+    }
     [[nodiscard]] rhi::TextureHandle resolve_aov_texture(std::string_view aov_name) const noexcept;
     /// Sets config.width/height and resizes the post-fx targets (runtime_screenshot.cpp).
     [[nodiscard]] Result<void> set_render_size(u32 width, u32 height);
@@ -399,6 +428,8 @@ namespace detail {
     const std::filesystem::path& active_scene_dir,
     std::string_view asset_path_utf8);
 [[nodiscard]] std::string aov_to_rdg_resource(std::string_view aov_name);
+/// texture_cache key of a material texture.
+[[nodiscard]] std::string texture_cache_key(const std::filesystem::path& path, bool srgb);
 /// Terrain heights in entity-local meters (height_offset + height_scale * normalized sample).
 [[nodiscard]] Result<std::vector<f32>> load_terrain_heights(const std::filesystem::path& scene_dir,
                                                             const ecs::Terrain& terrain);
@@ -452,6 +483,11 @@ void apply_material_file(const std::filesystem::path& scene_dir,
 /// (`warned`) and the layers stay RGBA8.
 [[nodiscard]] bool terrain_use_bc(bool requested, bool supported, bool& warned);
 
+/// Current problems of one material file; `load_failed(path, srgb)` tells whether the GPU upload of
+/// a texture already failed (runtime_material.cpp).
+[[nodiscard]] std::vector<ai_bridge::AssetWarning> material_warnings(
+    const std::filesystem::path& scene_dir, const std::string& mat_rel_path,
+    const std::function<bool(const std::filesystem::path&, bool)>& load_failed);
 /// Starts a new material-cache frame: the next lookup of each material re-checks its mtime.
 void advance_material_cache_frame() noexcept;
 /// `.yun.mat.json` files opened and read so far (process-wide; tests).

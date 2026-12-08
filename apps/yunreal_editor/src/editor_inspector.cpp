@@ -290,6 +290,7 @@ void draw_additional_sections(EditorApp& app, std::string_view eid, flecs::entit
         changed |= input_text_string("Mesh", mr.mesh);
         changed |= input_text_string("Material", mr.material);
         changed |= ImGui::Checkbox("Cast Shadows##mr", &mr.cast_shadows);
+        changed |= ImGui::Checkbox("Distance LOD##mr", &mr.lod_enabled);
         changed |= ImGui::Checkbox("Visible", &mr.visible);
         if (changed) {
             commit_component_patch(app, eid, "MeshRenderer", mr);

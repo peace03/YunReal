@@ -2,6 +2,7 @@
 
 #include "mcp_asset_internal.hpp"
 
+#include "yunreal/asset/dds.hpp"
 #include "yunreal/asset/image_io.hpp"
 
 #include <cstring>
@@ -115,7 +116,15 @@ namespace yr::ai_bridge::asset_tools_detail {
     return out;
 }
 
-[[nodiscard]] Result<void> check_ldr_image(std::string_view bytes, const std::string& name) {
+[[nodiscard]] Result<void> check_texture(std::string_view bytes, const std::string& name) {
+    if (has_suffix(from_utf8(name), {".dds"})) {
+        const std::span<const u8> data(reinterpret_cast<const u8*>(bytes.data()), bytes.size());
+        if (auto info = asset::parse_dds_header(data, data.size()); !info) {
+            return make_error(ErrorCode::InvalidArgument, "Not a supported DDS texture: " + name,
+                              info.error().message);
+        }
+        return {};
+    }
     if (bytes.starts_with("#?")) {
         return make_error(ErrorCode::InvalidArgument, "HDR data is not an LDR texture: " + name);
     }

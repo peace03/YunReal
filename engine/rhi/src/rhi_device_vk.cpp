@@ -497,6 +497,7 @@ Result<TextureHandle> RhiDeviceVk::create_texture(const TextureDesc& desc) {
         .texture = tex,
         .desc = desc,
         .initial_state = nvrhi_desc.initialState,
+        .memory_bytes = nvrhi_device_->getTextureMemoryRequirements(tex).size,
     });
 }
 

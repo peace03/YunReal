@@ -85,6 +85,8 @@ struct FrameReport {
     f64 p95_ms = 0.0;
     f64 max_ms = 0.0;
     u32 hitch_count = 0;
+    std::vector<u32> mesh_lod_instances; ///< MeshRenderer node instances drawn at LOD0 / 1 / 2
+    u64 material_texture_bytes = 0;      ///< GPU bytes of the cached material textures (all mips)
 };
 
 struct AovCaptureRequest {

@@ -1,5 +1,6 @@
 #include "../common/pbr.slang"
 #include "../common/depth.slang"
+#include "../common/normal_map.slang"
 
 // Transparent forward pass (glass, water, alpha-blended surfaces), drawn back-to-front over
 // hdr_lit after deferred lighting. Depth is tested in the shader against the opaque G-Buffer
@@ -119,12 +120,12 @@ float4 fs_main(VertexOutput input) : SV_Target0 {
         if (t_len > 1e-5f) {
             T /= t_len;
             float3 B = cross(Ng, T) * input.world_tangent.w;
-            float3 ts = g_normal_tex.Sample(g_material_sampler, input.uv0).xyz * 2.0f - 1.0f;
+            float3 ts = decode_normal_map(g_normal_tex.Sample(g_material_sampler, input.uv0));
             if (water_params.y > 0.0f) {
                 // Two counter-scrolling samples at different scales; summed xy keeps ripples, z renormalises.
                 float tsec = sun_radiance.w * water_params.y;
-                float3 a = g_normal_tex.Sample(g_material_sampler, input.uv0 + tsec * float2(0.031f, 0.017f)).xyz * 2.0f - 1.0f;
-                float3 b = g_normal_tex.Sample(g_material_sampler, input.uv0 * 1.7f - tsec * float2(0.023f, 0.029f)).xyz * 2.0f - 1.0f;
+                float3 a = decode_normal_map(g_normal_tex.Sample(g_material_sampler, input.uv0 + tsec * float2(0.031f, 0.017f)));
+                float3 b = decode_normal_map(g_normal_tex.Sample(g_material_sampler, input.uv0 * 1.7f - tsec * float2(0.023f, 0.029f)));
                 ts = normalize(float3(a.xy + b.xy, max(a.z * b.z, 1e-3f)));
             }
             ts.xy *= pbr_factors.z;

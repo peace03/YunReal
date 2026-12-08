@@ -1,5 +1,6 @@
 #include "cmd_asset_import.hpp"
 #include "cmd_project.hpp"
+#include "cmd_texture.hpp"
 #include "cmd_vt.hpp"
 #include "headless_renderer.hpp"
 #include "hlod_baker.hpp"
@@ -87,6 +88,7 @@ void print_usage() {
               << "  hlod      bake --scene <path> [--tile-size 64] [--max-atlas 4096] [--ratio 0.25]\n"
               << "            [--masked-ratio 1.0]\n"
               << "                                                        Bake World Partition HLOD meshes + atlases\n"
+              << "  texture   compress <image> --out <file.dds> --format bc7|bc7-srgb|bc5 [--no-mips]\n"
               << "  vt        build <image> --out <pack.yun.vt> [--size <128*2^k>]\n"
               << "                                                        Image -> SVT page pack (Terrain.virtual_texture_pack)\n"
               << "  vfx-review <recipe.json> --out <dir> [--width 384] [--height 216] [--fps 25] [--seed <u64>]\n"
@@ -404,6 +406,9 @@ int main(int argc, char** argv) {
         }
         if (subcommand == "hlod") {
             return yr::cli::handle_hlod(sub_args);
+        }
+        if (subcommand == "texture") {
+            return yr::cli::handle_texture(sub_args);
         }
         if (subcommand == "vt") {
             return yr::cli::handle_vt(sub_args);

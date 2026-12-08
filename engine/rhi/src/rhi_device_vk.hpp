@@ -43,6 +43,7 @@ struct InternalTexture {
     nvrhi::TextureHandle texture;
     TextureDesc desc;
     nvrhi::ResourceStates initial_state = nvrhi::ResourceStates::Common;
+    u64 memory_bytes = 0; ///< vkGetImageMemoryRequirements size
 };
 
 struct InternalBuffer {
@@ -174,6 +175,10 @@ public:
     void set_vsync(bool enabled) override {
         present_mode_dirty_ = present_mode_dirty_ || enabled != vsync_;
         vsync_ = enabled;
+    }
+    [[nodiscard]] u64 texture_memory_bytes(TextureHandle handle) const noexcept override {
+        const auto* t = textures_.get(handle);
+        return t != nullptr ? t->memory_bytes : 0u;
     }
     [[nodiscard]] UVec2 texture_extent(TextureHandle handle) const noexcept override {
         const auto* t = textures_.get(handle);

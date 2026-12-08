@@ -265,6 +265,7 @@ Result<void> EngineRuntime::Impl::apply_random_seed(u64 seed) {
 Result<void> EngineRuntime::Impl::resync_after_scene_rebuild() {
     reset_streaming(); // the rebuild destroyed every streamed entity: cells load again
     prev_model_matrices.clear();
+    lod_levels.clear();
 #ifdef YR_RUNTIME_HAS_PHASE3
     if (physics_initialized) {
         sync_physics(physics_world, world);
@@ -404,6 +405,7 @@ Result<ecs::SceneDocument> EngineRuntime::Impl::activate_scene(
     active_scene_path = scene_path;
     active_scene_dir = scene_path.parent_path();
     prev_model_matrices.clear();
+    lod_levels.clear();
     decal_texture_paths.clear();
     has_prev_view_proj = false;
     warned_dynamic_sky_hdri = false;

@@ -33,6 +33,9 @@ enum class Format {
     R32_UINT, ///< storage-image atomics (InterlockedMin); not filterable
     BC1_UNORM, ///< 4x4 blocks of 8 bytes (rgb); upload payloads are block rows, no readback
     BC3_SRGB,  ///< 4x4 blocks of 16 bytes (sRGB rgb + linear alpha)
+    BC5_UNORM, ///< 4x4 blocks of 16 bytes (two channels: normal XY)
+    BC7_UNORM, ///< 4x4 blocks of 16 bytes (rgba)
+    BC7_SRGB,  ///< 4x4 blocks of 16 bytes (sRGB rgb + linear alpha)
 };
 
 enum class ShaderStage : u32 {
@@ -171,7 +174,7 @@ struct DeviceCapabilities {
     bool ray_query_supported = false;
     /// Per-render-target blend state / color write masks (Vulkan independentBlend).
     bool independent_blend_supported = false;
-    /// BC1 / BC3 textures (Vulkan textureCompressionBC); create_texture rejects them when false.
+    /// BC1 / BC3 / BC5 / BC7 textures (Vulkan textureCompressionBC); create_texture rejects them when false.
     bool bc_compression_supported = false;
 };
 

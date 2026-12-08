@@ -34,6 +34,11 @@ struct MeshRenderer {
     std::string material;
     bool cast_shadows = true;
     bool visible = true;
+    /// Distance LOD (meshes of 2000+ triangles get LOD1/LOD2 at load); false = always LOD0.
+    bool lod_enabled = true;
+    /// Camera distance (m) where LOD1 / LOD2 start; <= 0 = automatic from the mesh size and FOV.
+    f32 lod1_distance = 0.0f;
+    f32 lod2_distance = 0.0f;
 };
 
 struct DirectionalLight {

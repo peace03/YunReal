@@ -41,6 +41,7 @@ void EngineRuntime::Impl::forget_motion(flecs::entity e) {
     }
     for (usize i = 0; i < instances; ++i) {
         prev_model_matrices.erase(eid ^ (static_cast<u64>(i) * kMotionKeyMul));
+        lod_levels.erase(eid ^ (static_cast<u64>(i) * kMotionKeyMul));
     }
 }
 

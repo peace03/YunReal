@@ -51,12 +51,12 @@ struct CreatedFiles {
         return make_error(ErrorCode::InvalidArgument,
                           "file_name must use [A-Za-z0-9_.-] without a leading '.': " + name);
     }
-    const bool texture = has_suffix(from_utf8(name), kLdrImageSuffixes);
+    const bool texture = has_suffix(from_utf8(name), kTextureSuffixes);
     const bool environment = has_suffix(from_utf8(name), {".hdr"});
     const bool model = has_suffix(from_utf8(name), {".gltf", ".glb"});
     if (!texture && !environment && !model) {
         return make_error(ErrorCode::InvalidArgument,
-                          "Only .png/.jpg/.jpeg/.tga/.bmp/.hdr/.gltf/.glb can be imported: " + name);
+                          "Only .png/.jpg/.jpeg/.tga/.bmp/.dds/.hdr/.gltf/.glb can be imported: " + name);
     }
     if (inline_data && !texture) {
         return make_error(ErrorCode::InvalidArgument, "data_base64 imports textures only.");
@@ -99,7 +99,7 @@ struct CreatedFiles {
     } else {
         auto source = checked_path(
             hooks, scene_dir, p.source_path,
-            {".png", ".jpg", ".jpeg", ".tga", ".bmp", ".hdr", ".gltf", ".glb"}, "source_path");
+            {".png", ".jpg", ".jpeg", ".tga", ".bmp", ".dds", ".hdr", ".gltf", ".glb"}, "source_path");
         if (!source) {
             return std::unexpected(source.error());
         }
@@ -151,7 +151,7 @@ struct CreatedFiles {
 
     const PlannedFile& main_file = plan.back();
     if (texture) {
-        if (auto r = check_ldr_image(main_file.bytes, name); !r) {
+        if (auto r = check_texture(main_file.bytes, name); !r) {
             return std::unexpected(r.error());
         }
     } else if (environment && !main_file.bytes.starts_with("#?")) {

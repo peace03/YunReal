@@ -2,6 +2,7 @@ add_executable(yunreal_cli
     src/cmd_asset_import.cpp
     src/cmd_project.cpp
     src/cmd_hlod.cpp
+    src/cmd_texture.cpp
     src/cmd_vt.cpp
     src/headless_renderer.cpp
     src/hlod_write.cpp

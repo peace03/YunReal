@@ -151,6 +151,7 @@ Result<void> EngineRuntime::initialize(const RuntimeConfig& config) {
     impl_->last_stats = RuntimeFrameStats{};
     impl_->has_prev_view_proj = false;
     impl_->prev_model_matrices.clear();
+    impl_->lod_levels.clear();
 
 #ifdef YR_RUNTIME_HAS_PHASE3
     if (config.enable_physics) {
@@ -238,6 +239,7 @@ void EngineRuntime::shutdown() {
 
     impl_->loaded_script_modules.clear();
     impl_->prev_model_matrices.clear();
+    impl_->lod_levels.clear();
     impl_->has_prev_view_proj = false;
     impl_->initialized = false;
 }

@@ -2,7 +2,10 @@
 
 #include "mcp_asset_internal.hpp"
 
+#include "yunreal/asset/dds.hpp"
+
 #include <array>
+#include <span>
 #include <cmath>
 #include <ostream>
 
@@ -106,7 +109,7 @@ constexpr std::array<std::string_view, 7> kTextureSlots = {
                 textures.erase(slot);
                 continue;
             }
-            auto resolved = checked_path(hooks, scene_dir, *path, kLdrImageSuffixes,
+            auto resolved = checked_path(hooks, scene_dir, *path, kTextureSuffixes,
                                          "texture '" + slot + "'");
             if (!resolved) {
                 return std::unexpected(resolved.error());
@@ -119,11 +122,18 @@ constexpr std::array<std::string_view, 7> kTextureSlots = {
             if (!bytes) {
                 return std::unexpected(bytes.error());
             }
-            if (auto r = check_ldr_image(*bytes, *path); !r) {
+            if (auto r = check_texture(*bytes, *path); !r) {
                 return std::unexpected(r.error());
             }
             const bool srgb =
                 slot == "albedo" || slot == "emissive" || slot == "detail_albedo";
+            if (has_suffix(*resolved, {".dds"}) && (srgb || slot == "metallic_roughness")) {
+                const std::span<const u8> data(reinterpret_cast<const u8*>(bytes->data()), bytes->size());
+                const auto info = asset::parse_dds_header(data, data.size());
+                if (info && info->format == asset::BcFormat::BC5Unorm) {
+                    return bad("Texture '" + slot + "' needs color channels; BC5 holds only two: " + *path);
+                }
+            }
             glz::generic::object_t ref;
             ref["path"] = stored_form(*path, *resolved, scene_dir);
             ref["color_space"] = std::string(srgb ? "srgb" : "linear");
@@ -178,6 +188,9 @@ constexpr std::array<std::string_view, 7> kTextureSlots = {
     if (hooks.on_material_written) {
         resp.entities = hooks.on_material_written(*target);
     }
+    if (hooks.asset_warnings) {
+        resp.warnings = hooks.asset_warnings({}, *target);
+    }
     return to_json(resp);
 }
 
@@ -220,7 +233,11 @@ constexpr std::array<std::string_view, 7> kTextureSlots = {
     if (auto r = hooks.apply_asset(p.entity_id, p.mesh, p.material); !r) {
         return std::unexpected(r.error());
     }
-    return to_json(ApplyResponse{.entity_id = p.entity_id, .mesh = p.mesh, .material = p.material});
+    ApplyResponse resp{.entity_id = p.entity_id, .mesh = p.mesh, .material = p.material, .warnings = {}};
+    if (hooks.asset_warnings) {
+        resp.warnings = hooks.asset_warnings(p.entity_id, {});
+    }
+    return to_json(resp);
 }
 
 } // namespace yr::ai_bridge::asset_tools_detail

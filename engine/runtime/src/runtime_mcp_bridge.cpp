@@ -22,6 +22,7 @@ struct SceneLoadResponse {
     std::string scene_path;
     u64 entity_count = 0;
     f64 load_ms = 0.0;
+    std::vector<ai_bridge::AssetWarning> warnings;
 };
 
 struct ShaderRecompileResponse {
@@ -89,7 +90,7 @@ void EngineRuntime::Impl::bind_mcp_tools(EngineRuntime& runtime) {
     ai_bridge::McpEngineHooks hooks{};
 
     // 1. scene.load
-    hooks.load_scene = [&runtime](std::string_view scene_path) -> Result<std::string> {
+    hooks.load_scene = [this, &runtime](std::string_view scene_path) -> Result<std::string> {
         const auto t0 = std::chrono::steady_clock::now();
         auto doc = runtime.load_scene_file(detail::path_from_utf8(scene_path));
         if (!doc) {
@@ -101,6 +102,7 @@ void EngineRuntime::Impl::bind_mcp_tools(EngineRuntime& runtime) {
             .scene_path = std::string(scene_path),
             .entity_count = static_cast<u64>(doc->entities.size()),
             .load_ms = std::chrono::duration<f64, std::milli>(t1 - t0).count(),
+            .warnings = collect_asset_warnings({}, {}),
         };
         std::string out;
         if (glz::write_json(resp, out)) {
@@ -192,12 +194,18 @@ void EngineRuntime::Impl::bind_mcp_tools(EngineRuntime& runtime) {
         }
         entity.set<ecs::MeshRenderer>(renderer);
         detail::invalidate_material_cache();
+        retry_failed_textures();
         return {};
     };
 
     // material.write: re-read now and report who renders with the file.
+    hooks.asset_warnings = [this](std::string_view entity_id, const std::filesystem::path& material) {
+        return collect_asset_warnings(entity_id, material);
+    };
+
     hooks.on_material_written = [this](const std::filesystem::path& path) {
         detail::invalidate_material_cache();
+        retry_failed_textures();
         std::vector<std::string> users;
         std::unordered_map<std::string, bool> same; // many entities share one material string
         world.raw().each([&](flecs::entity e, const ecs::MeshRenderer& mr) {

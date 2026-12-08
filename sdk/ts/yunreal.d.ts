@@ -25,6 +25,9 @@ export interface MeshRenderer {
     material: string;
     cast_shadows: boolean;
     visible: boolean;
+    lod_enabled?: boolean;
+    lod1_distance?: number;
+    lod2_distance?: number;
 }
 
 export interface DirectionalLight {

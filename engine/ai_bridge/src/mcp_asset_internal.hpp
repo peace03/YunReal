@@ -22,9 +22,10 @@ inline constexpr std::uintmax_t kMaxAssetBytes = 256u * 1024u * 1024u;
 /// Largest sum of the files of one import (a model with its buffers and images).
 inline constexpr std::uintmax_t kMaxImportBytes = 2u * kMaxAssetBytes;
 
-/// LDR formats of the runtime texture loader (stb_image). .hdr is an environment map, not a texture.
-inline constexpr std::initializer_list<std::string_view> kLdrImageSuffixes = {
-    ".png", ".jpg", ".jpeg", ".tga", ".bmp"};
+/// Formats of the runtime texture loader: stb_image LDR images and BC5 / BC7 DDS. .hdr is an
+/// environment map, not a texture.
+inline constexpr std::initializer_list<std::string_view> kTextureSuffixes = {
+    ".png", ".jpg", ".jpeg", ".tga", ".bmp", ".dds"};
 
 /// Length of the padded base64 text of `bytes` bytes.
 [[nodiscard]] constexpr std::uintmax_t base64_length(std::uintmax_t bytes) {
@@ -68,6 +69,7 @@ struct MaterialResponse {
     std::string material_path; ///< scene-relative
     bool created = false;
     std::vector<std::string> entities; ///< live entities already rendering with it
+    std::vector<AssetWarning> warnings;
 };
 
 struct ApplyParams {
@@ -81,6 +83,7 @@ struct ApplyResponse {
     std::string entity_id;
     std::optional<std::string> mesh;
     std::optional<std::string> material;
+    std::vector<AssetWarning> warnings;
 };
 
 template <class T>
@@ -123,8 +126,9 @@ template <class T>
 /// Strict RFC 4648: padded, no whitespace, unused bits zero. The size limit is checked before
 /// anything is allocated.
 [[nodiscard]] Result<std::string> decode_base64(std::string_view in, std::uintmax_t max_bytes);
-/// Rejects bytes that are not a decodable LDR image (a renamed .hdr decodes too, so by magic).
-[[nodiscard]] Result<void> check_ldr_image(std::string_view bytes, const std::string& name);
+/// Rejects bytes that are not what the name says: a decodable LDR image (a renamed .hdr decodes
+/// too, so by magic) or, for .dds, a complete BC5 / BC7 DDS.
+[[nodiscard]] Result<void> check_texture(std::string_view bytes, const std::string& name);
 /// One safe file name: no separators, drive letters, "..", leading '.' or shell metacharacters.
 [[nodiscard]] bool is_safe_file_name(std::string_view name);
 [[nodiscard]] std::string percent_decode(std::string_view uri);
