@@ -25,6 +25,12 @@ inline constexpr u64 kUniformRingCapacity = 2ull * 1024ull * 1024ull;
 inline constexpr u64 kStorageRingCapacity = 256ull * 1024ull;
 inline constexpr u32 kMaxPointLightsPerDraw = 256u;
 
+/// Shader flag of a bound normal map: 1 for two-channel BC5 (shaders/common/normal_map.slang rebuilds Z).
+/// Taken from the texture itself, so it cannot disagree with what is sampled.
+[[nodiscard]] inline u32 is_bc5(const rhi::IRhiDevice& device, rhi::TextureHandle texture) noexcept {
+    return device.texture_format(texture) == rhi::Format::BC5_UNORM ? 1u : 0u;
+}
+
 struct alignas(16) IblEnvConstantsGpu {
     u32 face_index = 0;
     u32 preset_id = 0;

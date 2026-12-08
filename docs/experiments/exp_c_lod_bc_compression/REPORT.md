@@ -13,7 +13,7 @@
 | BC5/BC7 업로드 + DDS/KTX2 | DDS(DX10)만 지원, KTX2 미지원 | 달성 (컨테이너는 DDS 하나) |
 | VRAM 4배 이상 절감 | **3.999배** | **미달 (근소)** |
 | MCP 재질 경고 노출 | `scene.inspect`·`material.write`·`asset.apply`·`scene.patch`·`scene.load` | 달성 |
-| 기존 테스트 + 신규 회귀 테스트 | Debug 582/582 통과 | 달성 |
+| 기존 테스트 + 신규 회귀 테스트 | Debug 587/587 통과 | 달성 |
 | Vulkan 검증 에러 0건 / 60 FPS 예산 | 0건 / arena 샘플 GPU 2.19 ms | 달성 |
 
 ## 2. 거리별 LOD
@@ -60,7 +60,7 @@ RT-GI의 BLAS, meshlet AOV, 물리는 LOD0을 그대로 씁니다. 스키마·Ty
 | 컨테이너 | DDS DX10 헤더, 2D 단일 텍스처, 밉 체인, 페이로드 크기 정확 일치 검사, 전체 밉 합계 256 MiB 이하(MCP 에셋 상한과 동일) | `engine/asset/src/dds.cpp:41` |
 | 인코더 | BC5(stb_dxt, 밉마다 노멀 재정규화), BC7 mode 6(자체 구현) | `engine/asset/src/bc_encode.cpp:153` |
 | 런타임 업로드 | CPU 디코딩 없이 블록을 직접 업로드. sRGB 여부는 슬롯이 결정, sRGB 슬롯의 BC5는 거부 | `engine/runtime/src/runtime_renderer.cpp:165`, `:493` |
-| 노멀 복원 | 파랑 채널이 0이면 Z 재구성 (gbuffer, foliage_gbuffer, decal, transparent_forward) | `shaders/common/normal_map.slang:6`, `shaders/pbr/gbuffer.slang:182` |
+| 노멀 복원 | 바인딩한 텍스처의 형식이 `BC5_UNORM`이면 GPU 상수에 표식을 넣어 Z 재구성 (gbuffer, foliage_gbuffer, decal, transparent_forward). 텍셀 값으로는 판별하지 않음. detail 노멀(gbuffer, water)은 XY만 읽어 표식이 필요 없음 | `engine/render/pbr/src/pbr_internal.hpp:30`, `shaders/common/normal_map.slang:6` |
 | MCP 검증 | `.dds` 허용 목록, 헤더/크기 검사, 색 채널이 필요한 슬롯의 BC5 거부 | `engine/ai_bridge/src/mcp_asset_validation.cpp:119`, `engine/ai_bridge/src/mcp_asset_material.cpp:134` |
 | 메모리 측정 | 드라이버가 요구하는 텍스처 메모리 조회 | `engine/rhi/src/rhi_device_vk.hpp:179` |
 
@@ -101,6 +101,14 @@ yunreal_cli texture compress <image> --out <file.dds> --format bc7|bc7-srgb|bc5 
 
 검증 에러는 0건입니다.
 
+파랑 채널이 0에 가까워도 형식에 따라 디코딩되는지 확인한 노멀 AOV 중심 픽셀:
+
+| 입력 | 값 |
+| --- | --- |
+| RGB PNG, 접선 노멀 (0.99, 0.0, 0.02) | (0.999512, 0.003948, 0.019745) |
+| RGB PNG, 텍셀 (230, 128, 0) | (0.626465, 0.003056, -0.779297). 수정 전에는 BC5로 오판해 (0.803711, 0.003922, 0.594238) |
+| BC5, 원본 텍셀 (230, 128, 203) | (0.803711, 0.003922, 0.594238), Z 복원 |
+
 ## 4. MCP 재질 경고
 
 ### 4.1 형식
@@ -125,16 +133,18 @@ yunreal_cli texture compress <image> --out <file.dds> --format bc7|bc7-srgb|bc5 
 
 | 항목 | 결과 |
 | --- | --- |
-| Debug 전체 테스트 | 582 통과 / 0 실패 (2,905.36초) |
+| Debug 전체 테스트 | 587 통과 / 0 실패 (2,577.18초) |
 | 프로젝트 코드 `/W4 /WX` 경고 | 0건 (서드파티 `_deps`의 경고는 제외) |
 | Release 빌드 | 성공 |
 | Vulkan 검증 에러(VUID) | 0건 |
 
-신규 테스트 10개:
+신규 테스트 15개:
 
 - `tests/unit/asset/test_asset_lod_dds.cpp` (5): LOD 축소 비율, BC7 인코더, DDS 왕복·손상 파일 거부, mip 크기 계산의 시프트·오버플로 차단, 비정상 mip 수·치수·상한 초과 헤더 거부
 - `tests/unit/runtime/test_runtime_lod.cpp` (3): 히스테리시스, 기존 씬 기본값, G-Buffer/CSM 일치(그림자 삼각형 = G-Buffer의 4배)
 - `tests/unit/runtime/test_runtime_bc_textures.cpp` (2): PNG 대 BC 렌더 일치와 메모리, MCP DDS·경고
+- `tests/unit/runtime/test_runtime_normal_formats.cpp` (4): 파랑 0 RGB 노멀의 3채널 디코딩, BC5 Z 복원, detail 노멀 RGB/BC5 일치, 데칼·투명 패스의 BC5 표식
+- `tests/unit/runtime/test_runtime_foliage.cpp` (1): 식생 패스의 BC5 표식
 
 전체 실행에서 관찰한 불안정 테스트:
 
@@ -171,7 +181,6 @@ LOD 인스턴스는 13 / 0 / 0으로 기존 장면의 화면에는 변화가 없
 - 새로 저장한 씬에는 `lod_*` 키가 들어가며 이전 빌드는 읽지 못합니다.
 - terrain 레이어, HLOD 베이커, glTF 임포트 의존 파일 허용 목록은 DDS를 받지 않습니다.
 - BC7 인코더는 mode 6만 사용하므로 색이 복잡한 블록의 화질이 전용 인코더보다 낮을 수 있습니다.
-- BC5 노멀 판별은 파랑 채널 0에 의존합니다.
 - 16384x16384 전체 밉 체인 DDS(약 341 MiB)는 256 MiB 상한으로 거부됩니다. 변환 CLI는 이런 파일도 만들 수 있습니다.
 - `textureCompressionBC`가 없는 장치에서는 DDS를 CPU로 풀어 주는 대체 경로가 없습니다.
 - 헤더는 정상이지만 데이터가 손상된 이미지는 프레임을 렌더한 뒤에야 경고에 나타납니다.

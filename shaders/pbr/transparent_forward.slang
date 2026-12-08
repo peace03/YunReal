@@ -40,7 +40,7 @@ cbuffer TransparentDrawConstants {
     float4 pbr_factors;     // x: metallic, y: roughness, z: normal map scale (0 = none), w: use_emissive_map
     float4 emissive_factor; // rgb: HDR emissive
     float4 transmission;    // x: transmission factor, y: ior, z: absorption distance (m), w: max refraction path (m)
-    uint4 instance_params;  // x: index of this draw's first entry in g_instances
+    uint4 instance_params;  // x: index of this draw's first entry in g_instances, y: normal map is BC5
     float4 water_params;    // x: shoreline foam depth (m, 0 = off), y: normal scroll speed (0 = off)
 };
 
@@ -120,12 +120,13 @@ float4 fs_main(VertexOutput input) : SV_Target0 {
         if (t_len > 1e-5f) {
             T /= t_len;
             float3 B = cross(Ng, T) * input.world_tangent.w;
-            float3 ts = decode_normal_map(g_normal_tex.Sample(g_material_sampler, input.uv0));
+            bool bc5 = instance_params.y != 0u;
+            float3 ts = decode_normal_map(g_normal_tex.Sample(g_material_sampler, input.uv0), bc5);
             if (water_params.y > 0.0f) {
                 // Two counter-scrolling samples at different scales; summed xy keeps ripples, z renormalises.
                 float tsec = sun_radiance.w * water_params.y;
-                float3 a = decode_normal_map(g_normal_tex.Sample(g_material_sampler, input.uv0 + tsec * float2(0.031f, 0.017f)));
-                float3 b = decode_normal_map(g_normal_tex.Sample(g_material_sampler, input.uv0 * 1.7f - tsec * float2(0.023f, 0.029f)));
+                float3 a = decode_normal_map(g_normal_tex.Sample(g_material_sampler, input.uv0 + tsec * float2(0.031f, 0.017f)), bc5);
+                float3 b = decode_normal_map(g_normal_tex.Sample(g_material_sampler, input.uv0 * 1.7f - tsec * float2(0.023f, 0.029f)), bc5);
                 ts = normalize(float3(a.xy + b.xy, max(a.z * b.z, 1e-3f)));
             }
             ts.xy *= pbr_factors.z;

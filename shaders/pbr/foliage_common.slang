@@ -72,7 +72,7 @@ cbuffer FoliageDrawConstants {
     float4 base_color;
     float4 pbr_params;  // x: metallic, y: roughness, z: normal map scale (0 = none), w: alpha cutoff
     float4 lod_params;  // x: fade-in transition (< 0 = none), y: fade-out transition, z: fade width, w: translucency
-    uint4 draw_info;    // x: first list entry, y: flags (1 vertex colors, 2 trust winding, 4 double sided), z: LOD
+    uint4 draw_info;    // x: first list entry, y: flags (1 vertex colors, 2 trust winding, 4 double sided, 8 BC5 normal), z: LOD
     float4 species0;    // x: height, y: trunk sway, z: branch flutter, w: leaf jitter
     float4 species1;    // xyz: bounds center (scale 1), w: bounds radius
 };

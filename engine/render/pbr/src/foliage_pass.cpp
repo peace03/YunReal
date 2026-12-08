@@ -221,8 +221,8 @@ bool FoliagePassState::drawable() const noexcept {
 
 namespace {
 
-[[nodiscard]] FoliageDrawConstantsGpu draw_constants(const PbrFoliageSpecies& s, const FoliageDrawRef& d,
-                                                     const std::array<f32, 4>& ends) {
+[[nodiscard]] FoliageDrawConstantsGpu draw_constants(const rhi::IRhiDevice& device, const PbrFoliageSpecies& s,
+                                                     const FoliageDrawRef& d, const std::array<f32, 4>& ends) {
     FoliageDrawConstantsGpu c{};
     const PbrMaterialData* m = d.mesh != nullptr ? &d.mesh->parts[d.part].material
                                                  : (s.lod0.parts.empty() ? nullptr : &s.lod0.parts[0].material);
@@ -233,7 +233,8 @@ namespace {
                         d.mesh != nullptr ? m->alpha_cutoff : 0.5f};
         c.lod_params[3] = m->translucency;
         const bool colors = d.mesh != nullptr && d.mesh->has_colors;
-        c.draw_info[1] = (colors ? 1u : 0u) | (m->trust_winding ? 2u : 0u) | (m->double_sided ? 4u : 0u);
+        c.draw_info[1] = (colors ? 1u : 0u) | (m->trust_winding ? 2u : 0u) | (m->double_sided ? 4u : 0u) |
+                         (is_bc5(device, m->normal_tex) != 0u ? 8u : 0u);
     }
     if (d.mesh == nullptr) c.base_color = {1.0f, 1.0f, 1.0f, 1.0f}; // baked into the impostor atlas
     c.draw_info[0] = d.list_offset;
@@ -259,7 +260,7 @@ static Result<void> record_draws(FoliageContext& ctx, rhi::IRhiCommandList& cmd,
             cmd.set_pipeline(pso);
             bound = pso;
         }
-        auto cb = ctx.ubo.upload(ctx.device, as_bytes(draw_constants(s, d, foliage_lod_ends(s))));
+        auto cb = ctx.ubo.upload(ctx.device, as_bytes(draw_constants(ctx.device, s, d, foliage_lod_ends(s))));
         if (!cb) return std::unexpected(cb.error());
         cmd.set_uniform_buffer(0, 0, frame.buffer, frame.offset_bytes, frame.size_bytes);
         cmd.set_uniform_buffer(0, 1, cb->buffer, cb->offset_bytes, cb->size_bytes);

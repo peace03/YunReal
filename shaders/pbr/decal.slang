@@ -21,7 +21,7 @@ cbuffer DecalConstants {
     float4 color;           // rgb tint, a opacity
     float4 strengths;       // x albedo, y normal, z roughness value, w roughness strength
     float4 fade;            // x cos(angle_fade), y cos(angle_fade - 10 deg), z fade distance (0 = off)
-    float4 flags;           // x has albedo texture, y has normal texture
+    float4 flags;           // x has albedo texture, y has normal texture, z normal texture is BC5
 };
 
 [[vk::binding(2, 0)]]
@@ -113,7 +113,7 @@ DecalFragmentOutput fs_main(DecalVertexOutput input) {
     float normal_alpha = 0.0f;
     float3 n_out = surf_n;
     if (flags.y > 0.5f) {
-        float3 ts = decode_normal_map(g_decal_normal.SampleGrad(g_decal_sampler, uv, duvdx, duvdy));
+        float3 ts = decode_normal_map(g_decal_normal.SampleGrad(g_decal_sampler, uv, duvdx, duvdy), flags.z > 0.5f);
         float3 t = axis_x - surf_n * dot(axis_x, surf_n);
         float t_len = length(t);
         t = t_len > 1e-5f ? t / t_len : float3(1.0f, 0.0f, 0.0f);

@@ -52,7 +52,7 @@ cbuffer GbufferDrawConstants {
     float4 base_color_factor;
     float4 pbr_factors;     // x: metallic, y: roughness, z: normal map scale (0 = none), w: use_emissive_map
     float4 emissive_factor; // rgb: emissive color, w: alpha cutoff (0 = opaque)
-    uint4 instance_params;  // x: index of this draw's first entry in g_instances
+    uint4 instance_params;  // x: index of this draw's first entry in g_instances, y: normal map is BC5
     float4 detail_params;   // xy: detail UV tiling, z: detail strength (0 = off), w: translucency
     float4 triplanar_params; // x: |N.y| slope threshold, y: triplanar strength (0 = off), z: double sided, w: ignore winding
     float4 highlight;        // rgb: rim highlight color, w: intensity (0 = off)
@@ -179,11 +179,12 @@ GbufferFragmentOutput shade_gbuffer(GbufferVertexOutput input, bool is_front) {
     float3 N = geo_N;
     float3 ts_normal = float3(0.0f, 0.0f, 1.0f);
     if (pbr_factors.z != 0.0f) {
-        ts_normal = decode_normal_map(g_normal_tex.Sample(g_material_sampler, input.uv0));
+        ts_normal = decode_normal_map(g_normal_tex.Sample(g_material_sampler, input.uv0), instance_params.y != 0u);
         ts_normal.xy *= pbr_factors.z; // glTF normalTexture.scale
     }
     if (detail_strength > 0.0f) {
         // Whiteout-style blend: add the detail slope; the flat fallback normal adds nothing.
+        // Only XY is read, so RGB and BC5 detail maps decode alike.
         float2 d = g_detail_normal_tex.Sample(g_material_sampler, detail_uv).xy * 2.0f - 1.0f;
         ts_normal.xy += d * detail_strength;
     }

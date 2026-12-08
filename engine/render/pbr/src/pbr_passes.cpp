@@ -256,7 +256,7 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
                 draw.material.emissive_factor[2],
                 draw.material.alpha_cutoff,
             },
-            .instance_params = {instances->first[i], 0u, 0u, 0u},
+            .instance_params = {instances->first[i], pbr_detail::is_bc5(device, draw.material.normal_tex), 0u, 0u},
             .detail_params = {
                 draw.material.detail_tiling[0],
                 draw.material.detail_tiling[1],

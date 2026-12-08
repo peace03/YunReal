@@ -166,7 +166,7 @@ Result<void> PbrPipeline::render_transparent(rhi::IRhiDevice& device,
             .transmission = {std::clamp(mat.transmission, 0.0f, 1.0f), (std::max)(mat.ior, 1.0f),
                              (std::max)(mat.absorption_distance, 1e-3f),
                              finite_clamp(mat.max_refraction_path, 0.01f, 50.0f, 1.0f)},
-            .instance_params = {instances->first[i], 0u, 0u, 0u},
+            .instance_params = {instances->first[i], pbr_detail::is_bc5(device, mat.normal_tex), 0u, 0u},
             .water_params = {finite_clamp(mat.water_foam_depth, 0.0f, 50.0f, 0.0f),
                              finite_clamp(mat.water_normal_scroll_speed, 0.0f, 10.0f, 0.0f), 0.0f, 0.0f},
         };

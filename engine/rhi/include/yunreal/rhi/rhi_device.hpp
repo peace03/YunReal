@@ -115,6 +115,11 @@ public:
         return UVec2(0u);
     }
 
+    /// Format the texture was created with (Unknown for an invalid handle).
+    [[nodiscard]] virtual Format texture_format(TextureHandle /*handle*/) const noexcept {
+        return Format::Unknown;
+    }
+
     /// GPU memory the driver requires for the texture, all mips (0 for an invalid handle).
     [[nodiscard]] virtual u64 texture_memory_bytes(TextureHandle /*handle*/) const noexcept {
         return 0;

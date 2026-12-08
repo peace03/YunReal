@@ -184,6 +184,10 @@ public:
         const auto* t = textures_.get(handle);
         return t ? UVec2(t->desc.width, t->desc.height) : UVec2(0u);
     }
+    [[nodiscard]] Format texture_format(TextureHandle handle) const noexcept override {
+        const auto* t = textures_.get(handle);
+        return t ? t->desc.format : Format::Unknown;
+    }
 
     [[nodiscard]] Result<std::vector<u8>> readback_texture(TextureHandle handle) override;
     [[nodiscard]] Result<bool> read_buffer(BufferHandle handle, std::span<u8> out) override;

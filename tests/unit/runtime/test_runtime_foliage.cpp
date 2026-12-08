@@ -2,6 +2,7 @@
 // a FoliageField renders GPU-culled foliage (G-Buffer, Hi-Z, CSM, impostor LOD) with wind.
 #include <catch2/catch_test_macros.hpp>
 
+#include "yunreal/asset/dds.hpp"
 #include "yunreal/asset/image_io.hpp"
 #include "yunreal/core/log.hpp"
 #include "yunreal/asset/mesh_loader.hpp"
@@ -65,7 +66,8 @@ void append(std::vector<unsigned char>& buf, const std::vector<T>& values) {
 
 /// Two crossed 1 x 2 m quads with COLOR_0: bottom (0, 0, 0.1, 1), top (1, 1, 0.5, 0.5).
 /// `uncolored_twin` adds a second primitive over the same geometry without COLOR_0.
-void write_plant_gltf(const std::filesystem::path& path, bool uncolored_twin = false) {
+void write_plant_gltf(const std::filesystem::path& path, bool uncolored_twin = false,
+                      const std::string& normal_map = {}) {
     std::vector<float> pos, nrm, uv, col;
     const auto quad = [&](float ax, float az, float nx, float nz) {
         for (const auto& [s, y] : {std::array{-0.5f, 0.0f}, {0.5f, 0.0f}, {0.5f, 2.0f}, {-0.5f, 2.0f}}) {
@@ -86,8 +88,12 @@ void write_plant_gltf(const std::filesystem::path& path, bool uncolored_twin = f
     append(buf, col); // 128
     append(buf, idx); // 48
     const std::string twin = uncolored_twin ? R"(,{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2},"indices":4})" : "";
-    const std::string json = R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],
-"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2,"COLOR_0":3},"indices":4})" + twin + R"(]}],
+    const std::string material = normal_map.empty() ? "" : R"(,"material":0)";
+    const std::string materials =
+        normal_map.empty() ? "" : R"("materials":[{"normalTexture":{"index":0},"doubleSided":true}],
+"textures":[{"source":0}],"images":[{"uri":")" + normal_map + R"("}],)";
+    const std::string json = R"({)" + materials + R"("asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],
+"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2,"COLOR_0":3},"indices":4)" + material + "}" + twin + R"(]}],
 "buffers":[{"byteLength":)" + std::to_string(buf.size()) + R"(,"uri":"data:application/octet-stream;base64,)" +
                              base64(buf) + R"("}],
 "bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":96},{"buffer":0,"byteOffset":96,"byteLength":96},
@@ -320,4 +326,50 @@ TEST_CASE("Runtime: FoliageField placement masks and holes gate the scatter", "[
     CHECK(log.count("at most 2 placement masks") == 1u);
     field().placement_masks = {"mask_full.png"};
     CHECK(total() == base);
+}
+
+TEST_CASE("Runtime: foliage BC5 normal maps shade like their RGB source", "[runtime][foliage][gpu][normal]") {
+    TempDirGuard tmp;
+    yr::asset::ImageRgba8 img{.width = 16, .height = 16};
+    for (int i = 0; i < 16 * 16; ++i) img.pixels.insert(img.pixels.end(), {200, 100, 229, 255}); // unit normal
+    REQUIRE(yr::asset::write_png_rgba8((tmp.dir / "n.png").string(), img).has_value());
+    const auto dds = yr::asset::write_dds(yr::asset::compress_bc(img, yr::asset::BcFormat::BC5Unorm));
+    write_file(tmp.dir / "n.dds", std::string_view(reinterpret_cast<const char*>(dds.data()), dds.size()));
+    write_file(tmp.dir / "height.r16", std::string(129u * 129u * 2u, '\0'));
+
+    const auto render = [&](const std::string& ext) {
+        write_plant_gltf(tmp.dir / ("plant_" + ext + ".gltf"), false, "n." + ext);
+        write_file(tmp.dir / (ext + ".yun.scene.json"), R"({ "version": "1.0", "entities": [
+    { "id": "Cam", "components": { "Transform": { "position": [0, 3, 8], "rotation_euler_deg": [-15, 0, 0] },
+        "Camera": { "fov_deg": 60.0, "far_plane": 1000.0, "primary": true },
+        "PostProcessVolume": { "taa_enabled": false, "auto_exposure_enabled": false } } },
+    { "id": "Ground", "components": { "Transform": { "position": [-64, 0, -64] },
+      "Terrain": { "heightmap": "height.r16", "heightmap_width": 129, "heightmap_height": 129,
+                   "sample_spacing_m": 1.0, "height_scale": 1.0, "layers": [ {} ] },
+      "FoliageField": { "seed": 3, "species": [ { "mesh": "plant_)" + ext + R"(.gltf", "density_per_m2": 0.3,
+                        "impostor_distance_m": 0.0, "min_height_m": -1.0 } ] } } } ] })");
+        yr::runtime::EngineRuntime rt;
+        if (!rt.initialize({.headless = true, .enable_validation = true, .enable_rhi = true,
+                            .enable_physics = false, .enable_audio = false, .enable_animation = false,
+                            .enable_scripts = false, .enable_particles = false, .enable_hot_reload = false,
+                            .width = 160, .height = 96})) {
+            SKIP("Headless Vulkan runtime unavailable");
+        }
+        REQUIRE(rt.load_scene_file(tmp.dir / (ext + ".yun.scene.json")).has_value());
+        for (int i = 0; i < 3; ++i) REQUIRE(rt.render_frame().has_value());
+        rt.rhi_device()->wait_idle();
+        const auto normal = rt.rhi_device()->readback_texture(rt.aov_texture("normal"));
+        REQUIRE(normal.has_value());
+        CHECK(rt.rhi_device()->validation_error_count() == 0u);
+        rt.shutdown();
+        return *normal;
+    };
+    const auto png = render("png");
+    const auto bc = render("dds");
+    REQUIRE(png.size() == bc.size());
+    // RGBA16F: compare high bytes (sign, exponent, top mantissa bits) allowing one step.
+    std::size_t differing = 0;
+    for (std::size_t i = 1; i < png.size(); i += 2) differing += std::abs(png[i] - bc[i]) > 1 ? 1u : 0u;
+    WARN("foliage normal AOV channels differing between RGB and BC5: " << differing);
+    CHECK(differing < png.size() / 2000u);
 }

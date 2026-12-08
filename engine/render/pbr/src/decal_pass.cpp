@@ -208,7 +208,8 @@ Result<void> PbrPipeline::render_decals(rhi::IRhiDevice& device, rhi::IRhiComman
             .strengths = {decal.albedo_strength, decal.normal_strength, decal.roughness, decal.roughness_strength},
             .fade = {std::cos(angle * kDegToRad), std::cos((std::max)(angle - 10.0f, 0.0f) * kDegToRad),
                      (std::max)(decal.fade_distance_m, 0.0f), 0.0f},
-            .flags = {decal.albedo_tex.is_valid() ? 1.0f : 0.0f, decal.normal_tex.is_valid() ? 1.0f : 0.0f, 0.0f, 0.0f},
+            .flags = {decal.albedo_tex.is_valid() ? 1.0f : 0.0f, decal.normal_tex.is_valid() ? 1.0f : 0.0f,
+                      static_cast<f32>(pbr_detail::is_bc5(device, decal.normal_tex)), 0.0f},
         };
         auto slice = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(dc));
         if (!slice) {

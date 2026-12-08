@@ -88,7 +88,7 @@ FoliageFragmentOutput shade_foliage(FoliageVertexOutput input, bool is_front) {
     float4 mr = g_metallic_roughness_tex.Sample(g_material_sampler, input.uv0);
     float3 N = normalize(input.world_normal);
     if (pbr_params.z != 0.0f) {
-        float3 ts = decode_normal_map(g_normal_tex.Sample(g_material_sampler, input.uv0));
+        float3 ts = decode_normal_map(g_normal_tex.Sample(g_material_sampler, input.uv0), (draw_info.y & 8u) != 0u);
         ts.xy *= pbr_params.z;
         float3 T = input.world_tangent.xyz - N * dot(N, input.world_tangent.xyz);
         if (length(T) > 1e-5f) {
