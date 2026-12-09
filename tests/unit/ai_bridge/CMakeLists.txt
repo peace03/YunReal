@@ -4,6 +4,7 @@ add_executable(yr_ai_bridge_tests
     test_generated_asset_tool.cpp
     test_look_qa_tools.cpp
     test_mesh_tools.cpp
+    test_qa_dag_tools.cpp
     test_review_pack.cpp
     test_scene_save_paths.cpp
 )

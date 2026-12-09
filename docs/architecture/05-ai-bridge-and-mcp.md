@@ -169,3 +169,24 @@ Every rendering milestone saves golden reference PNGs under `tests/visual_golden
 - `output_mode:"gate"`(`camera.frame_qa`, `mesh.lint`): `{passed,status,failures[{code,metric,value,limit,target?,fix?}],omitted_count,suggested_patches}`를 **1,800 바이트 이하**로 만듭니다. 초과하면 실패 목록을 절반씩 줄이고(그다음 패치를 줄임) `omitted_count`(패치가 잘리면 `omitted_patches`)에 기록합니다. `compact:true`는 full 응답에서 힌트·통과 샷을 뺍니다. 기본값(`full`)은 기존 응답과 같습니다.
 - `mesh.lint`의 `suggested_patches`는 요청 본문 기준 RFC 6902 패치로, 의도된 겹침(`/lint/allowed_overlaps`)·고정 부품(`/lint/anchored_parts`) 면제만 제안합니다(기하 수정은 제안하지 않음).
 - `tools.index` → `tools.domain` → `tools.describe`(`fields` 발췌) → `tools.template`는 호출 시점의 레지스트리를 조회하므로 나중에 등록된 도구도 포함합니다. 도메인은 도구 이름의 `.` 앞부분입니다.
+
+## 8. AI UX P1: 메시 품질 지표 · `mesh.shape_diff` · `batch.run` 조건부 DAG
+
+클린룸 구현입니다(외부 AGPL 코드·스키마를 열람하거나 이식하지 않았고, 표준 기하·영상처리·그래프 알고리즘으로 새로 설계했습니다). 실측 수치는 `docs/experiments/exp_ff_p1_qa_dag/REPORT.md`에 있습니다.
+
+### 8.1 렌더 품질 지표 (`yr_asset` `mesh_quality.hpp`, MCP `mesh.lint`의 `quality`)
+- `quality` 객체를 주면 기계 Lint 결과에 다음 지표를 더합니다(주지 않으면 응답은 기존과 같음). 결함 유형과 게이트 `metric` 이름: `razor_edge`(`razor_edge_ratio`, 볼록 에지 중 면 법선이 `razor_angle_deg`=100° 넘게 꺾이는 에지의 **길이 비율**, 한도 0.02), `shading_pinch`(`shading_pinch_count`, `pinch_angle_deg`=12° 미만 모서리가 6개 이상 모이고 그 법선이 10° 넘게 퍼진 정점 수 — 평면 캡 팬은 제외, 한도 0), `sliver`(`sliver_ratio`, 최장 변² / (2·면적) > 100인 삼각형 비율, 한도 0.05), `uv_overlap`(`uv_overlap_ratio`, 부품별 UV 래스터에서 2회 이상 덮인 셀 / 덮인 셀, top-left 채움 규칙, 한도 0.01), `texel_density`(`texel_density_cv`, 삼각형별 √(UV 면적/표면 면적)의 면적 가중 변동계수, 한도 0.35).
+- 위상 지표는 위치가 비트 단위로 같은 정점을 용접한 메시에서, UV 지표는 렌더 정점(하드 에지·UV 이음 분리)에서 잽니다. 레시피는 내보낼 렌더 메시(박스 투영 UV)를 그대로 쓰며, 박스 투영 UV는 의도적으로 타일링되므로 `check_uv_overlap` 기본값이 레시피는 `false`, `.glb`는 `true`입니다.
+- 게이트의 `suggested_patches`는 위반한 한도를 측정값으로 올리는 면제 패치(`add /quality/max_*`)입니다.
+
+### 8.2 `mesh.shape_diff` (`yr_asset` `mesh_shape_diff.hpp`)
+- 레시피·`.glb` 메시를 `front`(+Z에서, 오른쪽 +X)·`side`(+X에서, 오른쪽 −Z)·`top`(+Y에서, 오른쪽 +X·위 −Z) 직교 투영으로 CPU 래스터화(픽셀 중심 샘플)합니다. 레퍼런스 `.png`는 `bg_mode:"alpha"`(α ≥ 128) 또는 `"corner_color"`(네 귀퉁이 평균색과 채널 차 > `bg_tolerance`)로 전경을 분리하고, 작업 해상도(`resolution`, 긴 변 기본 256)로 다수결 축소한 뒤 사방에 긴 변의 1/4만큼 여백을 둡니다.
+- 등방 정렬: 높이 맞춤(가로 중심) 후보와 너비 맞춤(아래·위·중앙 고정) 후보 중 IoU 최대를 고르되, 너비 맞춤은 IoU를 0.02 넘게 올릴 때만 채택합니다(가로 늘어남은 "모든 슬라이스가 넓음"으로, 상단이 잘린 메시는 남은 부분에 맞춰 "상단 슬라이스 누락"으로 읽히게 하기 위함).
+- 지표: `silhouette_iou`, `contour_chamfer_px`(두 외곽선 사이 평균 거리, 정확한 유클리드 거리 변환), `aspect_ratio_err_pct`(투영 경계 vs 레퍼런스 원본 해상도 경계), `slice_errors[]`(두 실루엣이 덮는 행을 위에서부터 N등분: 평균 폭, `width_err_pct`, `scale_x_hint`, `offset_x_m`, `status` ok·too_wide·too_narrow·missing·extra·empty), 모든 슬라이스가 같은 배율을 원하면 `global_scale_x_hint`.
+- 읽기 전용입니다. `diff_overlay_out`은 확장자 `.png`·경로 가둠·링크 해석·레퍼런스 자체 덮어쓰기 금지·`overwrite` 없이는 기존 파일 보존 규칙으로 원자적 저장합니다(초록 일치, 빨강 메시만, 파랑 레퍼런스만, 어두운 배경). 레퍼런스는 32 MiB·한 변 8192px 이하입니다.
+
+### 8.3 `batch.run` 조건부 DAG
+- `{steps:[{id, tool, params, only_if_pass?}], dry_run, output_mode, include_outputs}`. `06-orchestration-dag.md`(워커 DAG: 소유 범위를 나눠 충돌 없이 병렬 실행하고 게이트에서 통합)와 같은 원칙으로, **실행 전에 계획 전체를 검증**하고 실패를 격리합니다: 스텝 1~32개, id `[A-Za-z0-9_-]{1,64}` 중복 금지, 등록된 도구만, `batch.run` 중첩 금지, `params`는 객체, `@id…` 참조와 `only_if_pass` 대상 존재, 순환 없음(칸 알고리즘, 준비된 스텝은 선언 순). 검증 실패는 `dry_run`과 실제 실행 모두 오류로 거부합니다.
+- `params` 안의 문자열 `"@step.a.0.b"`는 그 스텝 출력 JSON의 값(타입 유지)으로 바뀝니다. `"@@…"`는 `@`로 시작하는 리터럴입니다. 참조는 암묵적 의존성입니다.
+- 스텝의 `passed`는 출력의 `passed` 불리언, 없으면 `ok` 불리언, 둘 다 없으면 참입니다. `only_if_pass` 대상이 실행되지 않았거나 통과하지 않으면 `skipped`, 읽는 스텝이 `failed`/`skipped`면 역시 `skipped`, 도구 오류는 `failed`(독립 스텝은 계속 실행).
+- 영수증: `status`(`ok` = 실패한 스텝 없음, `failed`, dry_run은 `valid`), `passed`(전 스텝 실행·통과), `order`, 스텝별 `status`·`duration_ms`·`passed`·`summary`(최상위 스칼라 최대 8개)·`output`(full 모드). `output_mode:"gate"`는 통과하지 못한 스텝만 실패 목록으로 담은 1,800 바이트 이하 게이트 응답입니다.

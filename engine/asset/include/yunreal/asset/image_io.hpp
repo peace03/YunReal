@@ -47,6 +47,8 @@ struct HdrImage {
 [[nodiscard]] std::vector<u8> encode_bc(const ImageRgba8& image, bool alpha);
 
 [[nodiscard]] Result<void> write_png_rgba8(const std::string& path, const ImageRgba8& image);
+/// PNG bytes of `image` in memory (the caller writes them, e.g. atomically).
+[[nodiscard]] Result<std::vector<u8>> encode_png_rgba8(const ImageRgba8& image);
 [[nodiscard]] Result<void> write_hdr_rgba32f(const std::string& path,
                                              u32 width,
                                              u32 height,
