@@ -13,8 +13,12 @@ add_library(yr_asset STATIC
     src/mesh_lint_geometry.cpp
     src/mesh_lint_options.cpp
     src/mesh_lod.cpp
+    src/mesh_quality.cpp
+    src/mesh_quality_uv.cpp
     src/mesh_recipe.cpp
     src/mesh_recipe_eval.cpp
+    src/mesh_shape_diff.cpp
+    src/mesh_shape_raster.cpp
     src/mesh_surface.cpp
     src/shader_compiler.cpp
 )

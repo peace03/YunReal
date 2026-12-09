@@ -89,4 +89,7 @@ void register_frame_qa_tool(IMcpToolRegistry& registry, const McpEngineHooks& ho
 /// registry up on every call, so tools registered later are included.
 void register_meta_tools(IMcpToolRegistry& registry);
 
+/// batch.run (mcp_batch_tool.cpp): conditional DAG of the registry's other tools.
+void register_batch_tool(IMcpToolRegistry& registry);
+
 } // namespace yr::ai_bridge

@@ -1,5 +1,6 @@
 add_library(yr_ai_bridge STATIC
     src/image_diff.cpp
+    src/mcp_batch_tool.cpp
     src/mcp_asset_generated.cpp
     src/mcp_asset_import.cpp
     src/mcp_asset_material.cpp
@@ -12,6 +13,8 @@ add_library(yr_ai_bridge STATIC
     src/qa_gate.cpp
     src/mcp_default_tools.cpp
     src/mcp_mesh_tools.cpp
+    src/mcp_mesh_quality.cpp
+    src/mcp_shape_diff_tool.cpp
     src/mcp_server.cpp
     src/review_pack.cpp
 )

@@ -773,6 +773,7 @@ void register_default_tools(IMcpToolRegistry& registry,
     // 10. render.capture_review_pack
     register_review_pack_tool(registry, world, std::move(hooks));
     register_meta_tools(registry);
+    register_batch_tool(registry);
 }
 
 } // namespace yr::ai_bridge

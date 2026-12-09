@@ -6,6 +6,8 @@ add_executable(yr_asset_tests
     test_asset_heightmap.cpp
     test_generated_asset.cpp
     test_mesh_lint.cpp
+    test_mesh_quality.cpp
+    test_mesh_shape_diff.cpp
     test_mesh_recipe.cpp
     test_shader_cache.cpp
 )

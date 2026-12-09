@@ -3,23 +3,15 @@
 // parts) back. Paths use the asset tools' policy: confined, links resolved, .json / .glb only,
 // atomic writes.
 
-#include "mcp_asset_internal.hpp"
-#include "qa_gate.hpp"
+#include "mcp_mesh_internal.hpp"
 
 #include "yunreal/asset/mesh_loader.hpp"
-#include "yunreal/asset/mesh_recipe.hpp"
 
-#include <chrono>
 #include <ostream>
 
 namespace yr::ai_bridge {
 
 namespace mesh_tools_detail {
-
-using namespace asset_tools_detail;
-
-/// Largest .glb mesh.lint reads back.
-inline constexpr std::uintmax_t kMaxLintGlbBytes = 64u * 1024u * 1024u;
 
 struct MeshGenerateParams {
     std::optional<glz::raw_json> recipe;
@@ -35,6 +27,7 @@ struct MeshLintParams {
     std::optional<std::string> recipe_path;
     std::optional<std::string> glb_path;
     std::optional<glz::raw_json> lint;
+    std::optional<glz::raw_json> quality; ///< render-quality metrics (MeshQualityOptions keys)
     std::string output_mode = "full"; ///< "gate": short verdict, <= 1800 bytes
     bool compact = false;             ///< full mode without hint texts and part lists
     u32 max_issues = qa_gate::kDefaultMaxIssues;
@@ -66,85 +59,11 @@ struct MeshLintResponse {
     f64 build_ms = 0.0;
     f64 total_ms = 0.0;
     asset::MeshLintReport lint;
+    std::optional<asset::MeshQualityReport> quality;
 };
 
-[[nodiscard]] f64 since(std::chrono::steady_clock::time_point start) {
+f64 since(std::chrono::steady_clock::time_point start) {
     return std::chrono::duration<f64, std::milli>(std::chrono::steady_clock::now() - start).count();
-}
-
-[[nodiscard]] qa_gate::GateFailure gate_failure(const asset::MeshLintDefect& d, const asset::MeshLintOptions& o) {
-    f64 limit = 0.0;
-    std::string metric = d.unit == "m" ? d.type + "_m" : d.type + "_" + d.unit;
-    if (d.type == "penetration") {
-        limit = o.max_penetration;
-    } else if (d.type == "thin_wall") {
-        limit = o.min_thickness;
-    } else if (d.type == "floating") {
-        limit = o.contact_tolerance;
-    }
-    qa_gate::GateFailure f{.code = d.type, .metric = std::move(metric), .value = d.value, .limit = limit};
-    if (!d.part.empty()) {
-        f.target = d.other_part.empty() ? d.part : d.part + "/" + d.other_part;
-    }
-    if (!d.hint.empty()) {
-        f.fix = d.hint;
-    }
-    return f;
-}
-
-/// Structured patches of the mesh.lint request that waive an intended defect: an allowed overlap
-/// pair (penetration) or an anchored part (floating). Merged into the request's own lint options.
-[[nodiscard]] std::vector<qa_gate::GatePatchOp> waiver_patches(const asset::MeshLintReport& report,
-                                                               const std::optional<glz::raw_json>& lint) {
-    std::vector<std::array<std::string, 2>> overlaps;
-    std::vector<std::string> anchored;
-    for (const auto& d : report.defects) {
-        if (d.type == "penetration" && !d.part.empty() && !d.other_part.empty()) {
-            overlaps.push_back({d.part, d.other_part});
-        } else if (d.type == "floating" && !d.part.empty()) {
-            anchored.push_back(d.part);
-        }
-    }
-    std::vector<qa_gate::GatePatchOp> ops;
-    if (overlaps.empty() && anchored.empty()) {
-        return ops;
-    }
-    glz::generic existing{};
-    const bool has_lint = lint && !glz::read_json(existing, lint->str) && existing.is_object();
-    const auto has_key = [&](const char* key) {
-        return has_lint && existing.get_object().contains(key);
-    };
-    const auto add = [&](const char* key, const auto& values) {
-        if (values.empty()) {
-            return;
-        }
-        if (!has_lint) {
-            return; // folded into the single "add /lint" op below
-        }
-        if (has_key(key)) {
-            for (const auto& v : values) {
-                ops.push_back({"add", std::string("/lint/") + key + "/-", qa_gate::raw_value(v)});
-            }
-        } else {
-            ops.push_back({"add", std::string("/lint/") + key, qa_gate::raw_value(values)});
-        }
-    };
-    if (!has_lint) {
-        std::string body = "{";
-        std::string a;
-        std::string b;
-        if (!overlaps.empty() && !glz::write_json(overlaps, a)) {
-            body += R"("allowed_overlaps":)" + a;
-        }
-        if (!anchored.empty() && !glz::write_json(anchored, b)) {
-            body += std::string(body.size() > 1 ? "," : "") + R"("anchored_parts":)" + b;
-        }
-        ops.push_back({"add", "/lint", glz::raw_json{body + "}"}});
-        return ops;
-    }
-    add("allowed_overlaps", overlaps);
-    add("anchored_parts", anchored);
-    return ops;
 }
 
 /// The recipe text, inline (an object) or from a confined .json file, within the byte limit.
@@ -171,11 +90,11 @@ struct MeshLintResponse {
     return read_file(*path);
 }
 
-[[nodiscard]] Result<asset::MeshRecipeModel> build_model(const McpEngineHooks& hooks,
-                                                         const fs::path& scene_dir,
-                                                         const std::optional<glz::raw_json>& recipe,
-                                                         const std::optional<std::string>& recipe_path,
-                                                         const std::optional<glz::raw_json>& lint) {
+Result<asset::MeshRecipeModel> build_model(const McpEngineHooks& hooks,
+                                           const fs::path& scene_dir,
+                                           const std::optional<glz::raw_json>& recipe,
+                                           const std::optional<std::string>& recipe_path,
+                                           const std::optional<glz::raw_json>& lint) {
     const asset::MeshRecipeLimits limits{};
     auto text = recipe_text(hooks, scene_dir, recipe, recipe_path, limits);
     if (!text) {
@@ -193,8 +112,8 @@ struct MeshLintResponse {
     return model;
 }
 
-/// One welded part per placed glTF mesh, in world space.
-[[nodiscard]] Result<std::vector<asset::PartMesh>> glb_parts(const fs::path& path, u64& triangles) {
+Result<std::vector<asset::PartMesh>> glb_parts(const fs::path& path, u64& triangles,
+                                               std::vector<asset::QualityMesh>* quality) {
     std::error_code ec;
     const auto size = fs::file_size(path, ec);
     if (ec || size > kMaxLintGlbBytes) {
@@ -247,6 +166,9 @@ struct MeshLintResponse {
             name += "#" + std::to_string(n);
         }
         triangles += mesh.indices.size() / 3;
+        if (quality) {
+            quality->push_back(asset::quality_mesh_from_asset(name, mesh, m));
+        }
         parts.push_back(asset::weld_part(std::move(name), positions, mesh.indices));
     }
     return parts;
@@ -317,6 +239,7 @@ struct MeshLintResponse {
     const auto start = std::chrono::steady_clock::now();
     MeshLintResponse resp;
     std::vector<asset::PartMesh> parts;
+    std::vector<asset::QualityMesh> quality_meshes;
     asset::MeshLintOptions options;
     if (p.glb_path) {
         if (p.recipe || p.recipe_path) {
@@ -326,7 +249,7 @@ struct MeshLintResponse {
         if (!path) {
             return std::unexpected(path.error());
         }
-        auto loaded = glb_parts(*path, resp.triangle_count);
+        auto loaded = glb_parts(*path, resp.triangle_count, p.quality ? &quality_meshes : nullptr);
         if (!loaded) {
             return std::unexpected(loaded.error());
         }
@@ -342,6 +265,9 @@ struct MeshLintResponse {
         if (!model) {
             return std::unexpected(model.error());
         }
+        if (p.quality) {
+            quality_meshes = asset::quality_meshes_from_recipe(*model);
+        }
         parts = std::move(model->parts);
         options = std::move(model->lint);
         resp.build_ms = model->build_ms;
@@ -354,6 +280,16 @@ struct MeshLintResponse {
     if (!report) {
         return std::unexpected(report.error());
     }
+    QualityRun quality;
+    if (p.quality) {
+        auto run = run_quality(quality_meshes, *p.quality, resp.source == "recipe");
+        if (!run) {
+            return std::unexpected(run.error());
+        }
+        quality = std::move(*run);
+        report->defects.insert(report->defects.end(), quality.report.defects.begin(), quality.report.defects.end());
+        report->ok = report->ok && quality.report.ok;
+    }
     auto gate_mode = qa_gate::parse_output_mode(p.output_mode);
     if (!gate_mode) {
         return std::unexpected(gate_mode.error());
@@ -362,14 +298,22 @@ struct MeshLintResponse {
         qa_gate::GateReport g;
         g.passed = report->ok;
         for (const auto& d : report->defects) {
-            g.failures.push_back(gate_failure(d, options));
+            g.failures.push_back(gate_failure(d, options, quality.options));
         }
         g.suggested_patches = waiver_patches(*report, p.lint);
+        if (p.quality) {
+            auto more = quality_patches(quality.report);
+            g.suggested_patches.insert(g.suggested_patches.end(), more.begin(), more.end());
+        }
         return qa_gate::serialize_gate(std::move(g), p.max_issues);
     }
     resp.ok = report->ok;
     resp.part_count = report->part_count;
     resp.lint = std::move(*report);
+    if (p.quality) {
+        quality.report.defects.clear(); // already in lint.defects
+        resp.quality = std::move(quality.report);
+    }
     if (p.compact) {
         resp.lint.grounded_parts.clear();
         for (auto& d : resp.lint.defects) {
@@ -381,8 +325,7 @@ struct MeshLintResponse {
     return to_json(resp);
 }
 
-/// Refuses oversized or deeply nested requests before glaze parses them.
-[[nodiscard]] Result<void> check_request(std::string_view params_json) {
+Result<void> check_request(std::string_view params_json) {
     const asset::MeshRecipeLimits limits{};
     if (params_json.size() > limits.max_json_bytes + 65536u) {
         return make_error(ErrorCode::InvalidArgument, "mesh request is too large.");
@@ -432,8 +375,10 @@ void register_mesh_tools(IMcpToolRegistry& registry,
                 "Lints a JSON operation tree (recipe / recipe_path) or the meshes of a .glb "
                 "(glb_path) without writing anything: returns defects {type, part, other_part, "
                 "value, unit, hint, parts} for non_manifold, empty_volume, penetration, thin_wall, "
-                "floating and disconnected.",
-            .input_schema_json = R"({"type":"object","properties":{"recipe":{"type":"object"},"recipe_path":{"type":"string"},"glb_path":{"type":"string"},"lint":{"type":"object"},"output_mode":{"type":"string","enum":["full","gate"],"default":"full"},"compact":{"type":"boolean","default":false},"max_issues":{"type":"integer","default":8}}})",
+                "floating and disconnected. quality (object) adds render-quality metrics "
+                "razor_edge_ratio, shading_pinch_count, sliver_ratio, uv_overlap_ratio and "
+                "texel_density_cv with their limits.",
+            .input_schema_json = R"({"type":"object","properties":{"recipe":{"type":"object"},"recipe_path":{"type":"string"},"glb_path":{"type":"string"},"lint":{"type":"object"},"quality":{"type":"object","properties":{"razor_angle_deg":{"type":"number","default":100},"max_razor_edge_ratio":{"type":"number","default":0.02},"pinch_angle_deg":{"type":"number","default":12},"pinch_min_narrow":{"type":"integer","default":6},"pinch_curvature_deg":{"type":"number","default":10},"max_shading_pinch_count":{"type":"integer","default":0},"sliver_aspect":{"type":"number","default":100},"max_sliver_ratio":{"type":"number","default":0.05},"check_uv_overlap":{"type":"boolean"},"max_uv_overlap_ratio":{"type":"number","default":0.01},"max_texel_density_cv":{"type":"number","default":0.35},"uv_grid":{"type":"integer","default":256}},"additionalProperties":false},"output_mode":{"type":"string","enum":["full","gate"],"default":"full"},"compact":{"type":"boolean","default":false},"max_issues":{"type":"integer","default":8}}})",
         },
         [hooks, scene_dir](std::string_view params_json) -> Result<std::string> {
             if (auto r = check_request(params_json); !r) {
@@ -445,6 +390,8 @@ void register_mesh_tools(IMcpToolRegistry& registry,
             }
             return lint(hooks, scene_dir(), *p);
         });
+
+    register_shape_diff_tool(registry, hooks, scene_dir);
 }
 
 } // namespace yr::ai_bridge

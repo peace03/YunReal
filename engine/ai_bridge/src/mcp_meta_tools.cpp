@@ -18,10 +18,10 @@ struct DomainInfo {
     std::string_view summary;
 };
 
-constexpr std::array<DomainInfo, 11> kDomains{{
+constexpr std::array<DomainInfo, 12> kDomains{{
     {"scene", "Live scene: load, save, patch, inspect, grounded placement, checkpoints, looks"},
     {"render", "Capture, profile and compare rendered frames"},
-    {"mesh", "Generate and lint hard-surface meshes"},
+    {"mesh", "Generate, lint and shape-compare hard-surface meshes"},
     {"asset", "Import, convert and apply model / texture assets"},
     {"material", "Write material files"},
     {"camera", "Render-free camera framing checks"},
@@ -30,6 +30,7 @@ constexpr std::array<DomainInfo, 11> kDomains{{
     {"shader", "Shader recompilation"},
     {"script", "Script hot reload"},
     {"tools", "Tool lookup: index, domain, describe, template"},
+    {"batch", "Run several tool calls as one conditional DAG"},
 }};
 
 [[nodiscard]] std::string domain_of(const std::string& tool) {

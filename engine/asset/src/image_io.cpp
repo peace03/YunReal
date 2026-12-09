@@ -194,7 +194,7 @@ Result<HdrImage> load_hdr_rgba32f(const std::filesystem::path& fs_path) {
     };
 }
 
-Result<void> write_png_rgba8(const std::string& path, const ImageRgba8& image) {
+Result<std::vector<u8>> encode_png_rgba8(const ImageRgba8& image) {
     if (image.width == 0 || image.height == 0) {
         return make_error(ErrorCode::InvalidArgument, "Cannot write empty image (width/height is 0)");
     }
@@ -226,10 +226,17 @@ Result<void> write_png_rgba8(const std::string& path, const ImageRgba8& image) {
         image.pixels.data(),
         stride_in_bytes);
     if (!ok || encoded_png.empty()) {
-        return make_error(ErrorCode::IoError, "stbi_write_png_to_func failed for: " + path);
+        return make_error(ErrorCode::IoError, "stbi_write_png_to_func failed.");
     }
+    return encoded_png;
+}
 
-    return write_binary_file(path_from_utf8(path), path, encoded_png);
+Result<void> write_png_rgba8(const std::string& path, const ImageRgba8& image) {
+    auto encoded_png = encode_png_rgba8(image);
+    if (!encoded_png) {
+        return make_error(encoded_png.error().code, encoded_png.error().message + " (" + path + ")");
+    }
+    return write_binary_file(path_from_utf8(path), path, *encoded_png);
 }
 
 Result<void> write_hdr_rgba32f(const std::string& path,
