@@ -4,6 +4,7 @@
 // atomic writes.
 
 #include "mcp_asset_internal.hpp"
+#include "qa_gate.hpp"
 
 #include "yunreal/asset/mesh_loader.hpp"
 #include "yunreal/asset/mesh_recipe.hpp"
@@ -34,6 +35,9 @@ struct MeshLintParams {
     std::optional<std::string> recipe_path;
     std::optional<std::string> glb_path;
     std::optional<glz::raw_json> lint;
+    std::string output_mode = "full"; ///< "gate": short verdict, <= 1800 bytes
+    bool compact = false;             ///< full mode without hint texts and part lists
+    u32 max_issues = qa_gate::kDefaultMaxIssues;
 };
 
 struct MeshGenerateResponse {
@@ -66,6 +70,81 @@ struct MeshLintResponse {
 
 [[nodiscard]] f64 since(std::chrono::steady_clock::time_point start) {
     return std::chrono::duration<f64, std::milli>(std::chrono::steady_clock::now() - start).count();
+}
+
+[[nodiscard]] qa_gate::GateFailure gate_failure(const asset::MeshLintDefect& d, const asset::MeshLintOptions& o) {
+    f64 limit = 0.0;
+    std::string metric = d.unit == "m" ? d.type + "_m" : d.type + "_" + d.unit;
+    if (d.type == "penetration") {
+        limit = o.max_penetration;
+    } else if (d.type == "thin_wall") {
+        limit = o.min_thickness;
+    } else if (d.type == "floating") {
+        limit = o.contact_tolerance;
+    }
+    qa_gate::GateFailure f{.code = d.type, .metric = std::move(metric), .value = d.value, .limit = limit};
+    if (!d.part.empty()) {
+        f.target = d.other_part.empty() ? d.part : d.part + "/" + d.other_part;
+    }
+    if (!d.hint.empty()) {
+        f.fix = d.hint;
+    }
+    return f;
+}
+
+/// Structured patches of the mesh.lint request that waive an intended defect: an allowed overlap
+/// pair (penetration) or an anchored part (floating). Merged into the request's own lint options.
+[[nodiscard]] std::vector<qa_gate::GatePatchOp> waiver_patches(const asset::MeshLintReport& report,
+                                                               const std::optional<glz::raw_json>& lint) {
+    std::vector<std::array<std::string, 2>> overlaps;
+    std::vector<std::string> anchored;
+    for (const auto& d : report.defects) {
+        if (d.type == "penetration" && !d.part.empty() && !d.other_part.empty()) {
+            overlaps.push_back({d.part, d.other_part});
+        } else if (d.type == "floating" && !d.part.empty()) {
+            anchored.push_back(d.part);
+        }
+    }
+    std::vector<qa_gate::GatePatchOp> ops;
+    if (overlaps.empty() && anchored.empty()) {
+        return ops;
+    }
+    glz::generic existing{};
+    const bool has_lint = lint && !glz::read_json(existing, lint->str) && existing.is_object();
+    const auto has_key = [&](const char* key) {
+        return has_lint && existing.get_object().contains(key);
+    };
+    const auto add = [&](const char* key, const auto& values) {
+        if (values.empty()) {
+            return;
+        }
+        if (!has_lint) {
+            return; // folded into the single "add /lint" op below
+        }
+        if (has_key(key)) {
+            for (const auto& v : values) {
+                ops.push_back({"add", std::string("/lint/") + key + "/-", qa_gate::raw_value(v)});
+            }
+        } else {
+            ops.push_back({"add", std::string("/lint/") + key, qa_gate::raw_value(values)});
+        }
+    };
+    if (!has_lint) {
+        std::string body = "{";
+        std::string a;
+        std::string b;
+        if (!overlaps.empty() && !glz::write_json(overlaps, a)) {
+            body += R"("allowed_overlaps":)" + a;
+        }
+        if (!anchored.empty() && !glz::write_json(anchored, b)) {
+            body += std::string(body.size() > 1 ? "," : "") + R"("anchored_parts":)" + b;
+        }
+        ops.push_back({"add", "/lint", glz::raw_json{body + "}"}});
+        return ops;
+    }
+    add("allowed_overlaps", overlaps);
+    add("anchored_parts", anchored);
+    return ops;
 }
 
 /// The recipe text, inline (an object) or from a confined .json file, within the byte limit.
@@ -275,9 +354,29 @@ struct MeshLintResponse {
     if (!report) {
         return std::unexpected(report.error());
     }
+    auto gate_mode = qa_gate::parse_output_mode(p.output_mode);
+    if (!gate_mode) {
+        return std::unexpected(gate_mode.error());
+    }
+    if (*gate_mode) {
+        qa_gate::GateReport g;
+        g.passed = report->ok;
+        for (const auto& d : report->defects) {
+            g.failures.push_back(gate_failure(d, options));
+        }
+        g.suggested_patches = waiver_patches(*report, p.lint);
+        return qa_gate::serialize_gate(std::move(g), p.max_issues);
+    }
     resp.ok = report->ok;
     resp.part_count = report->part_count;
     resp.lint = std::move(*report);
+    if (p.compact) {
+        resp.lint.grounded_parts.clear();
+        for (auto& d : resp.lint.defects) {
+            d.hint.clear();
+            d.parts.clear();
+        }
+    }
     resp.total_ms = since(start);
     return to_json(resp);
 }
@@ -334,7 +433,7 @@ void register_mesh_tools(IMcpToolRegistry& registry,
                 "(glb_path) without writing anything: returns defects {type, part, other_part, "
                 "value, unit, hint, parts} for non_manifold, empty_volume, penetration, thin_wall, "
                 "floating and disconnected.",
-            .input_schema_json = R"({"type":"object","properties":{"recipe":{"type":"object"},"recipe_path":{"type":"string"},"glb_path":{"type":"string"},"lint":{"type":"object"}}})",
+            .input_schema_json = R"({"type":"object","properties":{"recipe":{"type":"object"},"recipe_path":{"type":"string"},"glb_path":{"type":"string"},"lint":{"type":"object"},"output_mode":{"type":"string","enum":["full","gate"],"default":"full"},"compact":{"type":"boolean","default":false},"max_issues":{"type":"integer","default":8}}})",
         },
         [hooks, scene_dir](std::string_view params_json) -> Result<std::string> {
             if (auto r = check_request(params_json); !r) {

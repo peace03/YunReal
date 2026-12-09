@@ -1,4 +1,5 @@
 #include "yunreal/ai_bridge/review_pack.hpp"
+#include "look_live.hpp"
 #include "yunreal/core/vfs.hpp"
 #include "yunreal/ecs/scene_codec.hpp"
 
@@ -51,6 +52,10 @@ struct ReviewPackParams {
     /// (e.g. "/entities/0/components/Transform"); omitted = the primary camera of the live scene.
     /// Each pose is applied to that entity via scene patch.
     std::optional<std::string> camera_transform_pointer;
+    /// Named look applied for the whole pack (look.list_presets); the live scene is restored after.
+    std::string look_preset;
+    std::optional<glz::raw_json> look_overrides;
+    std::string look_pack_path;
 };
 
 [[nodiscard]] std::filesystem::path path_from_utf8(std::string_view utf8) {
@@ -338,7 +343,7 @@ void register_review_pack_tool(IMcpToolRegistry& registry,
                 "Captures multi-view review screenshots (hero, 4 orbits, top-down) and writes an "
                 "exposure diagnostics report (review_report.json).",
             .input_schema_json =
-                R"({"type":"object","properties":{"output_dir":{"type":"string"},"scene_path":{"type":"string"},"bounds_min":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"bounds_max":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"views":{"type":"array","maxItems":12,"items":{"type":"string","enum":["hero","orbit_front","orbit_right","orbit_back","orbit_left","top_down"]}},"width":{"type":"integer","default":1280,"maximum":4096},"height":{"type":"integer","default":720,"maximum":4096},"frames":{"type":"integer","default":16},"camera_transform_pointer":{"type":"string"}},"required":["output_dir"]})",
+                R"({"type":"object","properties":{"output_dir":{"type":"string"},"scene_path":{"type":"string"},"bounds_min":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"bounds_max":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"views":{"type":"array","maxItems":12,"items":{"type":"string","enum":["hero","orbit_front","orbit_right","orbit_back","orbit_left","top_down"]}},"width":{"type":"integer","default":1280,"maximum":4096},"height":{"type":"integer","default":720,"maximum":4096},"frames":{"type":"integer","default":16},"camera_transform_pointer":{"type":"string"},"look_preset":{"type":"string"},"look_overrides":{"type":"object"},"look_pack_path":{"type":"string"}},"required":["output_dir"]})",
         },
         [&world, hooks](std::string_view params_json) -> Result<std::string> {
             ReviewPackParams p{};
@@ -366,6 +371,14 @@ void register_review_pack_tool(IMcpToolRegistry& registry,
             if (!hooks.capture_aov) {
                 return make_error(ErrorCode::NotImplemented,
                                   "render.capture_aov hook is not bound.");
+            }
+            if (!p.look_preset.empty() && !hooks.patch_live_scene) {
+                return make_error(ErrorCode::NotImplemented,
+                                  "look_preset requires the live scene patch hook.");
+            }
+            if (p.look_preset.empty() && (p.look_overrides || !p.look_pack_path.empty())) {
+                return make_error(ErrorCode::InvalidArgument,
+                                  "look_overrides / look_pack_path need a look_preset.");
             }
             if (p.camera_transform_pointer && !hooks.patch_live_scene) {
                 return make_error(ErrorCode::NotImplemented,
@@ -409,6 +422,19 @@ void register_review_pack_tool(IMcpToolRegistry& registry,
                     return std::unexpected(before.error());
                 }
                 restore_guard.emplace(world, hooks, *camera, std::move(*before));
+            }
+
+            // The look goes on after the camera snapshot, so restoring it also restores the camera.
+            std::unique_ptr<look_live::LookSession> look;
+            if (!p.look_preset.empty()) {
+                auto begun = look_live::LookSession::begin(
+                    world, hooks, hooks.active_scene_dir ? hooks.active_scene_dir() : std::filesystem::path{},
+                    look_live::LookRequest{p.look_preset, p.look_overrides ? p.look_overrides->str : std::string{},
+                                           p.look_pack_path});
+                if (!begun) {
+                    return std::unexpected(begun.error());
+                }
+                look = std::move(*begun);
             }
 
             const std::filesystem::path out_dir = path_from_utf8(p.output_dir);
@@ -478,6 +504,10 @@ void register_review_pack_tool(IMcpToolRegistry& registry,
                 }
                 report.passed = report.passed && view->exposure.warnings.empty();
                 report.views.push_back(std::move(*view));
+            }
+            if (look) {
+                report.look_preset = p.look_preset;
+                report.look_restored = look->restore();
             }
             if (restore_guard) {
                 report.camera_restored = restore_guard->restore();

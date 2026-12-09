@@ -67,6 +67,9 @@ struct McpEngineHooks {
     std::function<std::filesystem::path()> active_scene_dir;
     /// Live entities as text, compared around a review pack (default: serialize the world).
     std::function<Result<std::string>()> snapshot_entities;
+    /// World-space terrain height lookup of the live scene (camera.frame_qa); unbound = no terrain.
+    /// Returns an empty function when the scene has no terrain.
+    std::function<Result<std::function<std::optional<f32>(f32 x, f32 z)>>()> terrain_height_fn;
 
     /// asset.apply: sets MeshRenderer mesh / material of a live entity (nullopt = unchanged).
     std::function<Result<void>(std::string_view entity_id,

@@ -149,3 +149,23 @@ Every rendering milestone saves golden reference PNGs under `tests/visual_golden
 - 실제 SDL 이벤트(이동·버튼·`SDL_EVENT_MOUSE_WHEEL`)와 주입 이벤트를 모두 반영합니다. 주입 제스처가 활성(마지막 마우스 메시지 후 1.5초 이내이거나 재생 대기 중)인 동안은 에디터와 같은 규칙으로 **주입 위치·버튼만** 쓰고 실제 커서는 무시하며, 끝나면 실제 상태로 돌아갑니다.
 - 휠은 누적되어 다음 `step_update` 한 번에만 보이고 그 뒤 0이 됩니다(프레임에 고정 스텝이 0개든 여러 개든 한 번만 소비). 헤드리스·MCP `sim.step`은 `set_mouse_state`를 호출하지 않으므로 항상 x=y=0, 버튼 0, 휠 0이라 결정론적입니다.
 - 실측(플레이어, `%TEMP%` 씬의 로그 스크립트): 클릭 → `btn=1`이 약 100ms, 드래그 5스텝 → 프레임당 (20,12)px씩 `x=320…400`, 휠 +3노치 → `wheel=0,1`, 휠 −2노치 → `wheel=0,-1`, 1.5초 후 `x=0,y=0`(실제 커서 미이동).
+
+## 7. AI UX P0: 룩 프리셋 · `camera.frame_qa` · 도구 조회와 QA 게이트 규약
+
+클린룸 구현입니다(외부 AGPL 코드·스키마를 열람하거나 이식하지 않았고, 값과 스키마는 YunReal 컴포넌트 필드에 맞춰 새로 정했습니다). 실측 수치는 `docs/experiments/exp_ff_p0_ai_ux/REPORT.md`에 있습니다.
+
+### 7.1 룩 프리셋 (`yr_scene` `look_preset.hpp`)
+- `LookPresetRegistry::with_builtins()`가 8종(`studio_pbr`, `cinematic_agx`, `daylight_exterior`, `cine_golden_hour`, `cine_storm`, `jeju_morning_haze`, `jeju_overcast_wind`, `jeju_golden_coast`)을 담습니다. 각 프리셋은 `PostProcessVolume`·`SkyAtmosphere`·`DirectionalLight` 필드의 **부분 델타**와 태양 각도(`sun_elevation_deg` = 라이트 피치의 부호 반전, `sun_azimuth_deg` = 라이트 요)입니다.
+- 병합 규칙: 기존 컴포넌트 ⊕ 프리셋 델타 ⊕ 호출자 `look_overrides`(객체는 재귀 병합, 그 외 값은 교체). 알 수 없는 필드·잘못된 타입은 `InvalidArgument`입니다.
+- 선택적 JSON 프리셋 팩: `{"presets":[{"name","description","look":{...}}]}`(최대 256 KiB·64개, 이름 `[a-z0-9_]{1,48}`, 내장 이름 덮어쓰기 금지, 전부 성공하거나 전부 실패). 경로는 `mesh.*`와 같은 경로 정책(`allowed_path_roots` 또는 작업 폴더·씬 폴더로 제한, `.json`만)을 따릅니다.
+- MCP: `look.list_presets`, `scene.apply_look_preset`(라이브 씬에 남김), `render.capture_aov`·`render.capture_review_pack`의 `look_preset`/`look_overrides`/`look_pack_path`. 캡처용 룩은 `/entities` 교체 패치로 적용하고 캡처 뒤(실패 포함) 스냅샷으로 되돌려 같은지 검증합니다(`ReviewPackReport.look_restored`).
+
+### 7.2 `camera.frame_qa` (`yr_scene` `camera_frame_qa.hpp`)
+- 렌더 0회의 CPU 진단입니다. 대상 AABB(Transform 스케일의 단위 상자 또는 Collider, 회전 반영)를 핀홀 카메라(YXZ 오일러, -Z 전방, 수직 FOV)로 투영해 `screen_coverage`·`headroom`·가장자리 여백을 계산하고, 근평면 앞 클리핑을 처리합니다. 카메라 구체(`near_clearance`)는 지형 높이(`terrain_height_fn` 훅)와 모든 엔티티 AABB에 대해 검사하며, `horizon_roll_deg`는 카메라 오른쪽 벡터의 수평 기울기입니다.
+- 씬을 수정하지 않습니다. 실패한 샷마다 "대상 합집합 중심을 보며 여백·점유율 한도를 만족하는 최소 거리 → 지형/상자 밖으로 밀어내기"를 반복해 포즈를 제안하고, 제안 포즈가 다시 검사를 통과해야 `resolved`로 표시합니다. 패치는 RFC 6902(`/entities/<n>/components/Transform/…` 또는 `/camera_keys/<i>/…`)입니다.
+- 한계: 부모 Transform과 임의 메시 경계는 반영하지 않습니다(`scene.place_grounded`와 같은 단위 상자 가정). 지형이 없는 씬은 지형 검사를 건너뜁니다.
+
+### 7.3 QA 게이트 응답 규약과 도구 조회
+- `output_mode:"gate"`(`camera.frame_qa`, `mesh.lint`): `{passed,status,failures[{code,metric,value,limit,target?,fix?}],omitted_count,suggested_patches}`를 **1,800 바이트 이하**로 만듭니다. 초과하면 실패 목록을 절반씩 줄이고(그다음 패치를 줄임) `omitted_count`(패치가 잘리면 `omitted_patches`)에 기록합니다. `compact:true`는 full 응답에서 힌트·통과 샷을 뺍니다. 기본값(`full`)은 기존 응답과 같습니다.
+- `mesh.lint`의 `suggested_patches`는 요청 본문 기준 RFC 6902 패치로, 의도된 겹침(`/lint/allowed_overlaps`)·고정 부품(`/lint/anchored_parts`) 면제만 제안합니다(기하 수정은 제안하지 않음).
+- `tools.index` → `tools.domain` → `tools.describe`(`fields` 발췌) → `tools.template`는 호출 시점의 레지스트리를 조회하므로 나중에 등록된 도구도 포함합니다. 도메인은 도구 이름의 `.` 앞부분입니다.

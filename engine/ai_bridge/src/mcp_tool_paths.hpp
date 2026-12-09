@@ -76,4 +76,17 @@ void register_mesh_tools(IMcpToolRegistry& registry,
                          const McpEngineHooks& hooks,
                          std::function<std::filesystem::path()> scene_dir);
 
+/// look.list_presets and scene.apply_look_preset (mcp_look_tools.cpp).
+void register_look_tools(IMcpToolRegistry& registry,
+                         const McpEngineHooks& hooks,
+                         ecs::World& world,
+                         std::function<std::filesystem::path()> scene_dir);
+
+/// camera.frame_qa (mcp_frame_qa_tool.cpp).
+void register_frame_qa_tool(IMcpToolRegistry& registry, const McpEngineHooks& hooks, ecs::World& world);
+
+/// tools.index / tools.domain / tools.describe / tools.template (mcp_meta_tools.cpp). Looks the
+/// registry up on every call, so tools registered later are included.
+void register_meta_tools(IMcpToolRegistry& registry);
+
 } // namespace yr::ai_bridge

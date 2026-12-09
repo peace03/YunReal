@@ -24,6 +24,7 @@ add_executable(yr_runtime_tests
     test_runtime_motion_blur_headless.cpp
     test_runtime_terrain_grounding.cpp
     test_runtime_capture_save.cpp
+    test_runtime_look_preset.cpp
     test_runtime_material_textures.cpp
     test_runtime_asset_mcp.cpp
     test_runtime_lod.cpp

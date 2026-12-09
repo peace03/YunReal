@@ -1,5 +1,6 @@
 #include "yunreal/ai_bridge/mcp_server.hpp"
 #include "mcp_tool_paths.hpp"
+#include "look_live.hpp"
 #include "yunreal/ai_bridge/image_diff.hpp"
 #include "yunreal/ai_bridge/review_pack.hpp"
 #include "yunreal/asset/shader_compiler.hpp"
@@ -118,6 +119,81 @@ struct SimStepFallbackReport {
     std::vector<std::string> logs;
 };
 
+/// look_preset / look_overrides / look_pack_path of a capture request, split from the rest.
+struct LookArgs {
+    std::string preset;
+    std::string overrides;
+    std::string pack;
+};
+
+[[nodiscard]] Result<std::optional<LookArgs>> split_look_args(std::string_view params_json, std::string& rest) {
+    rest.assign(params_json);
+    if (params_json.find("\"look_") == std::string_view::npos) {
+        return std::optional<LookArgs>{};
+    }
+    glz::generic doc{};
+    if (glz::read_json(doc, params_json) || !doc.is_object()) {
+        return make_error(ErrorCode::ParseError, "Failed to parse render.capture_aov parameters.");
+    }
+    auto& obj = doc.get_object();
+    LookArgs look;
+    const auto take_string = [&](const char* key, std::string& out) -> Result<void> {
+        const auto it = obj.find(key);
+        if (it == obj.end()) {
+            return {};
+        }
+        if (!it->second.is_string()) {
+            return make_error(ErrorCode::InvalidArgument, std::string(key) + " must be a string.");
+        }
+        out = it->second.get_string();
+        obj.erase(it);
+        return {};
+    };
+    if (auto r = take_string("look_preset", look.preset); !r) {
+        return std::unexpected(r.error());
+    }
+    if (auto r = take_string("look_pack_path", look.pack); !r) {
+        return std::unexpected(r.error());
+    }
+    if (const auto it = obj.find("look_overrides"); it != obj.end()) {
+        if (!it->second.is_object() || glz::write_json(it->second, look.overrides)) {
+            return make_error(ErrorCode::InvalidArgument, "look_overrides must be an object.");
+        }
+        obj.erase(it);
+    }
+    if (look.preset.empty()) {
+        return make_error(ErrorCode::InvalidArgument, "look_overrides / look_pack_path need a look_preset.");
+    }
+    rest.clear();
+    if (glz::write_json(doc, rest)) {
+        return make_error(ErrorCode::ParseError, "Failed to re-serialize render.capture_aov parameters.");
+    }
+    return std::optional<LookArgs>(std::move(look));
+}
+
+/// Adds the look_* properties to the generated capture_aov schema.
+[[nodiscard]] std::string with_look_properties(const std::string& schema) {
+    glz::generic doc{};
+    if (glz::read_json(doc, schema) || !doc.is_object()) {
+        return schema;
+    }
+    auto& obj = doc.get_object();
+    auto props = obj.find("properties");
+    if (props == obj.end() || !props->second.is_object()) {
+        return schema;
+    }
+    glz::generic extra{};
+    if (glz::read_json(extra, std::string_view(
+            R"({"look_preset":{"type":"string","description":"Named look (look.list_presets); applied during the capture, the live scene is restored afterwards."},"look_overrides":{"type":"object","description":"Partial override of the preset."},"look_pack_path":{"type":"string"}})"))) {
+        return schema;
+    }
+    for (auto& [key, value] : extra.get_object()) {
+        props->second.get_object()[key] = value;
+    }
+    std::string out;
+    return glz::write_json(doc, out) ? schema : out;
+}
+
 /// Appends "warnings" to a JSON object response; unchanged when there is nothing to report.
 [[nodiscard]] std::string with_warnings(const McpEngineHooks& hooks, std::string json) {
     if (!hooks.asset_warnings) {
@@ -143,6 +219,9 @@ void register_default_tools(IMcpToolRegistry& registry,
     using namespace mcp_tools_detail;
     // Folder of the last scene.load without a runtime hook (scene.save base).
     const auto loaded_dir = std::make_shared<std::filesystem::path>();
+    const std::function<std::filesystem::path()> scene_dir_fn = [hooks, loaded_dir] {
+        return hooks.active_scene_dir ? hooks.active_scene_dir() : *loaded_dir;
+    };
     // 1. scene.load
     registry.register_tool(
         McpToolInfo{
@@ -336,12 +415,18 @@ void register_default_tools(IMcpToolRegistry& registry,
     registry.register_tool(
         McpToolInfo{
             .name = "render.capture_aov",
-            .description = "Captures rendered AOV layers to disk.",
-            .input_schema_json = std::move(aov_schema),
+            .description = "Captures rendered AOV layers to disk. look_preset (+ look_overrides) renders "
+                           "with a named look and restores the live scene afterwards.",
+            .input_schema_json = with_look_properties(aov_schema),
         },
-        [hooks](std::string_view params_json) -> Result<std::string> {
+        [&world, hooks, scene_dir_fn](std::string_view params_json) -> Result<std::string> {
             AovCaptureRequest req{};
-            if (auto ec = glz::read_json(req, params_json); ec) {
+            std::string capture_json;
+            auto look = split_look_args(params_json, capture_json);
+            if (!look) {
+                return std::unexpected(look.error());
+            }
+            if (auto ec = glz::read_json(req, capture_json); ec) {
                 return make_error(ErrorCode::ParseError,
                                   "Failed to parse render.capture_aov parameters.");
             }
@@ -357,7 +442,28 @@ void register_default_tools(IMcpToolRegistry& registry,
                     }
                 }
             }
+            std::unique_ptr<look_live::LookSession> session;
+            if (*look) {
+                if (!req.scene_path.empty() && hooks.ensure_scene) {
+                    // Load first: a per-capture reload would discard the look.
+                    if (auto ok = hooks.ensure_scene(req.scene_path); !ok) {
+                        return std::unexpected(ok.error());
+                    }
+                    req.scene_path.clear();
+                }
+                auto begun = look_live::LookSession::begin(
+                    world, hooks, scene_dir_fn(),
+                    look_live::LookRequest{(*look)->preset, (*look)->overrides, (*look)->pack});
+                if (!begun) {
+                    return std::unexpected(begun.error());
+                }
+                session = std::move(*begun);
+            }
             auto cap_res = hooks.capture_aov(req);
+            if (session && !session->restore()) {
+                return make_error(ErrorCode::Unknown,
+                                  "The live scene could not be restored after the look capture.");
+            }
             if (!cap_res) {
                 return std::unexpected(cap_res.error());
             }
@@ -661,8 +767,12 @@ void register_default_tools(IMcpToolRegistry& registry,
         return hooks.active_scene_dir ? hooks.active_scene_dir() : *loaded_dir;
     });
 
+    register_look_tools(registry, hooks, world, scene_dir_fn);
+    register_frame_qa_tool(registry, hooks, world);
+
     // 10. render.capture_review_pack
     register_review_pack_tool(registry, world, std::move(hooks));
+    register_meta_tools(registry);
 }
 
 } // namespace yr::ai_bridge

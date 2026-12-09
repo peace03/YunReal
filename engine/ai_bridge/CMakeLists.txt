@@ -5,6 +5,11 @@ add_library(yr_ai_bridge STATIC
     src/mcp_asset_material.cpp
     src/mcp_asset_tools.cpp
     src/mcp_asset_validation.cpp
+    src/mcp_frame_qa_tool.cpp
+    src/mcp_look_tools.cpp
+    src/mcp_meta_tools.cpp
+    src/look_live.cpp
+    src/qa_gate.cpp
     src/mcp_default_tools.cpp
     src/mcp_mesh_tools.cpp
     src/mcp_server.cpp
@@ -22,6 +27,7 @@ target_link_libraries(yr_ai_bridge
         yr::core
         yr::ecs
         yr::asset
+        yr::scene
         glaze::glaze
         yr_compiler_options
 )

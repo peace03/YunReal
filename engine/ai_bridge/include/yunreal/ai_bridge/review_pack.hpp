@@ -51,6 +51,10 @@ struct ReviewPackReport {
     std::string camera_entity;
     bool passed = true;
     std::vector<ReviewViewResult> views;
+    /// The look the pack was rendered with (empty = the scene as authored).
+    std::string look_preset;
+    /// True when the live scene again equals its state before the look was applied.
+    bool look_restored = true;
 };
 
 /// Default view set used when `views` is empty.

@@ -368,6 +368,11 @@ void EngineRuntime::Impl::bind_mcp_tools(EngineRuntime& runtime) {
         return out;
     };
 
+    // camera.frame_qa: terrain surface under the camera
+    hooks.terrain_height_fn = [this]() -> Result<scene::TerrainHeightFn> {
+        return detail::make_terrain_height_fn(world, active_scene_dir);
+    };
+
     // 10. scene.place_grounded
     hooks.place_grounded = [this, edit_scene](std::string_view params) -> Result<std::string> {
         auto req = mcp_bridge_detail::parse_params<scene::GroundedPlaceRequest>(
