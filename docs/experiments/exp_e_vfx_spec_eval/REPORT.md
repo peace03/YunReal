@@ -89,7 +89,7 @@ GPL 계열 자산은 없었습니다.
 | 1. 검증·컴파일 시험 | **충족** | `[p4][palette]`: hex의 sRGB→선형 변환(#808080 → 0.2158), `$name@a`·`#hex@a`·선형 배열 팔레트가 같은 배열 레시피와 동일, 정의 안 된 이름·잘못된 hex·알파 범위·팔레트 이름·배열 길이 오류가 모두 경로와 `Fix:`를 가짐. `[p4]`: 새 필드·지면·`scale`/`speed` 조절값 반영. 기존 "모든 C++ 필드가 스키마에 있음" 시험이 새 필드로도 통과 |
 | 2. Vulkan 렌더 증거 | **충족** | `vfx-review --p2` 4개 샘플 모두 종료 코드 0(아래 표), 시험 `vfx-review --p2 passes the gates for the environment samples`. 스틸: 이 폴더의 `*_dark_near.png`, `*_light_combat.png` |
 | 3. 효과 측정 | **충족** | `VFX P4 velocity sprites stretch along the motion`: 떨어지는 입자의 화면 높이가 정사각 대비 3배 이상, 폭은 같고 꼬리가 머리 위쪽. 마스크 4종이 `soft`와 다른 화소. `VFX P4 ground plane`: 지면 없음 → 지평선 아래 화소 다수, `die` → 변화 화소 0, `bounce` → 지평선 아래 0·위에는 남음. 모두 Vulkan 검증 오류 0 |
-| 4. 기존 시험 전부 통과 | 아래 8.4 | |
+| 4. 기존 시험 전부 통과 | **충족(변경과 무관한 3건 제외)** | 아래 8.4 |
 | 5. AI 규약 일관성 | **충족** | 카탈로그 시험(모티프 10종 모두 문서화, 예시 JSON 파싱·린트 무경고, 12 KB 상한) 통과. 새 오류 메시지는 모두 `Fix:`로 끝남 |
 
 `vfx-review --p2`(기본 `review` 카메라) 원경 가독성 게이트 실측:
@@ -107,6 +107,15 @@ GPL 계열 자산은 없었습니다.
 | ![rain light](rain_light_combat.png) | ![campfire smoke dark](campfire_smoke_dark_near.png) | ![embers light](embers_light_combat.png) | ![sea spray light](sea_spray_light_combat.png) |
 
 원경 게이트는 각 샘플의 `lods: ["far"]` 실루엣 레이어(굵은 빗줄기·짙은 연기·불투명 불티·짙은 물안개)로 맞췄습니다. 근·중경 레이어만으로는 원경에서 0.0003~0.0023에 그쳤습니다(작고 옅은 환경 입자의 본성). 원경 실루엣은 기존 P2 규약(`vortex_p3`의 `funnel_silhouette`)과 같은 방식입니다.
+
+### 8.4 전체 빌드·시험
+
+- `scripts/build.ps1 -Preset windows-msvc-debug`: `/W4 /WX` 빌드 성공(1705단계).
+- ctest 641개 중 **638개 통과**. VFX 관련 시험(레시피·저작·리뷰·리뷰 시트·런타임 VFX, 신규 P4 포함)은 전부 통과.
+- 이 작업 공간에서 처음 돌릴 때 스크립트 시험 31개가 `sdk/ts/node_modules`(tsc) 미설치로 실패했고, `sdk/ts`에서 `npm ci` 후 재실행해 전부 통과했습니다(환경 준비 문제, 코드 무관).
+- 남은 실패 3건은 이 변경과 무관합니다.
+  - #39 `RHI texture initialState, odd buffer upload, command validation, and multi-frame GC`: SIGSEGV가 재현됩니다. `yr_rhi_tests`는 `yr::core`·`yr::platform`·`yr::rhi`·`yr::asset`만 링크하며 이 PR은 그 대상을 하나도 바꾸지 않았습니다.
+  - #490 스트리밍 셀 커밋 < 3 ms(실측 7.69, 재실행 3.09 ms), #608 지형 G-Buffer < 2 ms(실측 2.39~2.63 ms): 시간 예산 시험입니다. 측정 중 같은 GPU(RTX 3070 Laptop)를 배경화면 렌더러(43%)와 FormFrame P1 워커의 `yr_runtime_tests`가 함께 쓰고 있었습니다. 두 시험 모두 `VfxEffect`가 없어 VFX 패스가 등록되지 않는 경로입니다.
 
 ### 8.3 남은 한계·다음 단계
 
