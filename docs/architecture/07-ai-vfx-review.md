@@ -90,3 +90,23 @@ AI용 요약은 [docs/ai/vfx-catalog.md](../ai/vfx-catalog.md)에 있습니다. 
 - `shading.w` = `bands`: 스프라이트 감쇠 `ceil(m·n)/n`, 조명 wrap `round(w·n)/n`. 리뷰(`fs_draw`, `fs_draw_p2`)와 메인 런타임(`fs_draw_main`) 모두 적용합니다
 
 두 값 모두 기본 0이라 기존 셰이더 경로의 결과는 바뀌지 않습니다(P1·P2 리뷰 출력 sha256 동일).
+
+## 7. 4단계 — 환경 이펙트 표현(팔레트·늘림 스프라이트·마스크·지면)
+
+제주올레 환경 이펙트(비·모닥불 연기·불씨·바다 물보라)를 위해 레시피 v0에 선택 필드를 더했습니다. 평가와 결정 근거는 [exp_e_vfx_spec_eval/REPORT.md](../experiments/exp_e_vfx_spec_eval/REPORT.md)에 있습니다. 새 필드를 쓰지 않은 레시피는 파싱 결과가 같고, 렌더 경로의 기본값(카메라 정면, `soft`, 지면 없음)은 P1~P3과 같은 식입니다.
+
+| 축 | 위치 | 동작 |
+|---|---|---|
+| 팔레트·hex 색 | `engine/render/vfx/src/vfx_palette.cpp` | 모티프 확장 뒤, 스키마 검사 전에 `palette`와 레이어 `color_start`/`color_end` 문자열(`$name`, `$name@a`, `#rrggbb[aa]`, `#…@a`)을 선형 RGBA 배열로 바꾸고 `palette` 키를 지웁니다. sRGB → 선형 변환, 알파는 선형. 오류는 `$.layers[i].color_start ... Fix:` 형식 |
+| 늘림 스프라이트 | `draw_vertex`(`shaders/vfx/vfx_review.slang`) | `orient: velocity`면 긴 축 = 시선 평면에 투영한 속도, 머리는 입자 위치, 꼬리는 `속력 × stretch`만큼 뒤로. `aspect`는 길이/폭(카메라 정면 모드에서는 화면 위쪽 배율) |
+| 마스크 | `sprite_mask` | `soft`(P1 식 `1 - r²`), `disc`, `spark`, `ring`, `puff`(입자별 시드 2옥타브 값 노이즈). 리뷰(`fs_draw`, `fs_draw_p2`)와 메인(`fs_draw_main`)이 같은 함수를 씁니다 |
+| 지면 | `cs_simulate` | `forces.ground.response`가 `die`면 평면을 위에서 뚫은 입자에 상태 플래그(48바이트 상태의 [40] bit0)를 세워 수명 끝까지 숨기고(방출률 유지), `bounce`면 법선 속도 × `bounce`, 접선 속도 × (1 - `friction`)로 튕깁니다. CPU 정렬도 플래그 입자를 뺍니다 |
+| 모티프 | `kMotifPresets` | `rain`, `smoke`, `embers`, `spray` 추가. 프리셋 색은 hex로 쓰고 팔레트 단계가 풉니다 |
+| 조절값 | `bake_layer` | `scale`은 `forces.ground.height`도 키우고, `speed`는 `stretch`를 나눠 같은 줄기 길이를 유지합니다 |
+| 린터 | `lint_vfx_recipe` | 움직이지 않는 velocity 스프라이트, 리본에 쓴 스프라이트 전용 필드, 지면 아래에서 아래로 쏘는 이미터를 경고합니다 |
+
+GPU 레이어 구조는 14행(224 B)에서 16행(256 B)으로 늘었습니다: 14행 `stretch, aspect, ground height, bounce`, 15행 `orient, mask, ground mode, friction 비트`.
+
+샘플: `samples/vfx/motifs/{rain,smoke,embers,spray}.yun.vfx.json`(모티프별 최소 예), `samples/vfx/env/{rain,campfire_smoke,embers,sea_spray}.yun.vfx.json`(층을 갖춘 제주올레용 예).
+
+한계: 지면은 레시피 공간의 수평 평면 하나입니다(지형 높이·경사 없음). 착지 지점에서 자식 입자를 낳는 기능은 없어, 비의 땅 튐은 지면 근처 별도 `spray` 레이어로 근사합니다. 카메라를 따라다니는 비 볼륨도 없습니다(레시피 `bounds` 안에서만 내림).

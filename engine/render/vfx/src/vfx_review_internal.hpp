@@ -15,7 +15,7 @@
 
 namespace yr::render::vfx_detail {
 
-/// Must match Layer in shaders/vfx/vfx_review.slang (14 x 16 bytes).
+/// Must match Layer in shaders/vfx/vfx_review.slang (16 x 16 bytes).
 struct LayerGpu {
     std::array<u32, 4> slots{};   // first_slot, count, renderer, points
     std::array<u32, 4> draw{};    // history_base, vertex_base, vertex_count, blend
@@ -31,8 +31,10 @@ struct LayerGpu {
     std::array<f32, 4> color_end{};
     std::array<u32, 4> misc{}; // shape, layer index, effect index, P3 emission (1 = burst)
     std::array<f32, 4> shading{}; // P2: lit, soft, emissive, P3 toon bands
+    std::array<f32, 4> sprite{};  // P4: stretch, aspect, ground height, ground bounce
+    std::array<u32, 4> modes{};   // P4: orient (1 = velocity), mask (kVfxMaskNames index), ground (1 die, 2 bounce), friction bits
 };
-static_assert(sizeof(LayerGpu) == 224);
+static_assert(sizeof(LayerGpu) == 256);
 
 /// Must match cbuffer VfxConstants in shaders/vfx/vfx_review.slang.
 struct alignas(16) ConstantsGpu {
@@ -57,7 +59,8 @@ struct alignas(16) ConstantsGpu {
 };
 static_assert(sizeof(ConstantsGpu) == 368);
 
-inline constexpr u64 kStateBytes = 48;
+inline constexpr u64 kStateBytes = 48; ///< [32] generation, steps, P4 flags (bit0 = died on the ground), 0
+inline constexpr u32 kStateGroundedFlag = 1u;
 inline constexpr u64 kHistoryPointBytes = 16;
 
 struct PackedLayers {

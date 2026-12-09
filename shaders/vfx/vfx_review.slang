@@ -5,9 +5,11 @@
 // single non-indexed draw, so blend order is fixed and identical seeds give identical images.
 #include "particle_common.slang" // pcg_hash, rand01
 
-// Layer = 14 x 16 bytes (see vfx_review_internal.hpp LayerGpu).
-static const uint kLayerBytes = 224;
-// Particle = 48 bytes: [0] pos.xyz, age | [16] vel.xyz, life | [32] generation, steps, 0, 0.
+// Layer = 16 x 16 bytes (see vfx_review_internal.hpp LayerGpu).
+static const uint kLayerBytes = 256;
+// Particle = 48 bytes: [0] pos.xyz, age | [16] vel.xyz, life | [32] generation, steps, flags, 0.
+// flags bit0 (P4): died on the ground, hidden until its lifetime ends (the emission rate is kept).
+static const uint kGroundedFlag = 1u;
 static const uint kStateBytes = 48;
 static const float kTwoPi = 6.28318530718f;
 static const float kAdditiveAlpha = 1.0f / 256.0f;
@@ -64,6 +66,9 @@ struct Layer {
     float lit, soft, emissive; // P2
     uint emission; // P3: 0 continuous, 1 burst (every slot spawns together, once per lifetime)
     float bands;   // P3 toon: alpha / light steps (0 = smooth)
+    float stretch, aspect, ground_height, bounce; // P4
+    uint orient, mask, ground;                    // P4: orient 1 = velocity; ground 1 = die, 2 = bounce
+    float friction;                               // P4
 };
 
 Layer load_layer(uint i) {
@@ -95,6 +100,10 @@ Layer load_layer(uint i) {
     l.shape = r12.x; l.index = r12.y; l.emission = r12.w;
     float4 r13 = asfloat(g_layers.Load4(b + 208));
     l.lit = r13.x; l.soft = r13.y; l.emissive = r13.z; l.bands = r13.w;
+    float4 r14 = asfloat(g_layers.Load4(b + 224));
+    uint4 r15 = g_layers.Load4(b + 240);
+    l.stretch = r14.x; l.aspect = r14.y; l.ground_height = r14.z; l.bounce = r14.w;
+    l.orient = r15.x; l.mask = r15.y; l.ground = r15.z; l.friction = asfloat(r15.w);
     return l;
 }
 
@@ -109,16 +118,16 @@ uint layer_of_slot(uint slot) {
 struct State {
     float3 pos; float age;
     float3 vel; float life;
-    uint generation, steps;
+    uint generation, steps, flags;
 };
 
 State load_state(uint slot) {
     uint b = slot * kStateBytes;
     float4 a = asfloat(g_state.Load4(b));
     float4 v = asfloat(g_state.Load4(b + 16));
-    uint2 g = g_state.Load2(b + 32);
+    uint3 g = g_state.Load3(b + 32);
     State s;
-    s.pos = a.xyz; s.age = a.w; s.vel = v.xyz; s.life = v.w; s.generation = g.x; s.steps = g.y;
+    s.pos = a.xyz; s.age = a.w; s.vel = v.xyz; s.life = v.w; s.generation = g.x; s.steps = g.y; s.flags = g.z;
     return s;
 }
 
@@ -126,9 +135,9 @@ State load_state_ro(uint slot) {
     uint b = slot * kStateBytes;
     float4 a = asfloat(g_state_ro.Load4(b));
     float4 v = asfloat(g_state_ro.Load4(b + 16));
-    uint2 g = g_state_ro.Load2(b + 32);
+    uint3 g = g_state_ro.Load3(b + 32);
     State s;
-    s.pos = a.xyz; s.age = a.w; s.vel = v.xyz; s.life = v.w; s.generation = g.x; s.steps = g.y;
+    s.pos = a.xyz; s.age = a.w; s.vel = v.xyz; s.life = v.w; s.generation = g.x; s.steps = g.y; s.flags = g.z;
     return s;
 }
 
@@ -136,7 +145,7 @@ void store_state(uint slot, State s) {
     uint b = slot * kStateBytes;
     g_state.Store4(b, asuint(float4(s.pos, s.age)));
     g_state.Store4(b + 16, asuint(float4(s.vel, s.life)));
-    g_state.Store4(b + 32, uint4(s.generation, s.steps, 0u, 0u));
+    g_state.Store4(b + 32, uint4(s.generation, s.steps, s.flags, 0u));
 }
 
 void basis(float3 n, out float3 t1, out float3 t2) {
@@ -161,6 +170,7 @@ void cs_reset(uint3 tid : SV_DispatchThreadID) {
     s.life = 0.0f;
     s.generation = 0u;
     s.steps = 0u;
+    s.flags = 0u;
     store_state(slot, s);
 }
 
@@ -192,6 +202,7 @@ void spawn(Layer l, uint slot, inout State s) {
     s.vel = dir * lerp(l.speed_min, l.speed_max, u[5]);
     s.life = l.lifetime * (1.0f - l.lifetime_jitter * u[6]);
     s.steps = 0u;
+    s.flags = 0u;
 }
 
 // Rankine vortex (solid core, 1/r outside) + inflow + lift + a cheap static sine noise field.
@@ -237,9 +248,22 @@ void cs_simulate(uint3 tid : SV_DispatchThreadID) {
         }
         spawn(l, slot, s);
     }
+    if ((s.flags & kGroundedFlag) != 0u) { // P4: died on the ground, waits for its lifetime to end
+        store_state(slot, s);
+        return;
+    }
     float follow = min(l.drag * dt, 1.0f);
     s.vel += (field_velocity(l, s.pos) - s.vel) * follow + l.gravity * dt;
     s.pos += s.vel * dt;
+    if (l.ground != 0u && s.pos.y < l.ground_height && s.vel.y < 0.0f) { // P4 ground plane, hit from above
+        s.pos.y = l.ground_height;
+        if (l.ground == 1u) {
+            s.flags |= kGroundedFlag;
+            s.vel = float3(0.0f, 0.0f, 0.0f);
+        } else {
+            s.vel = float3(s.vel.x * (1.0f - l.friction), -s.vel.y * l.bounce, s.vel.z * (1.0f - l.friction));
+        }
+    }
     if (l.renderer == 1u) {
         uint base = l.history_base + (slot - l.first_slot) * l.points;
         g_history.Store4((base + s.steps % l.points) * 16u, asuint(float4(s.pos, 1.0f)));
@@ -254,11 +278,12 @@ struct VsOut {
     float4 position : SV_Position;
     float4 color : TEXCOORD0;
     float2 uv : TEXCOORD1;
-    nointerpolation uint2 mode : TEXCOORD2; // renderer, blend
+    nointerpolation uint3 mode : TEXCOORD2; // renderer, blend, P4 mask
     float3 world : TEXCOORD3;
     float3 emission : TEXCOORD4;                // P2: colour x emissive
     nointerpolation float2 shade : TEXCOORD5;   // P2: lit, soft
     nointerpolation float bands : TEXCOORD6;    // P3 toon steps (0 = smooth)
+    nointerpolation float seed : TEXCOORD7;     // P4 per-particle noise offset (puff mask)
 };
 
 float3 history_point(Layer l, uint slot, State s, uint k) {
@@ -273,11 +298,12 @@ VsOut degenerate() {
     o.position = float4(0.0f, 0.0f, 0.0f, 1.0f);
     o.color = float4(0.0f, 0.0f, 0.0f, 0.0f);
     o.uv = float2(0.0f, 0.0f);
-    o.mode = uint2(0u, 0u);
+    o.mode = uint3(0u, 0u, 0u);
     o.world = float3(0.0f, 0.0f, 0.0f);
     o.emission = float3(0.0f, 0.0f, 0.0f);
     o.shade = float2(0.0f, 0.0f);
     o.bands = 0.0f;
+    o.seed = 0.0f;
     return o;
 }
 
@@ -302,6 +328,7 @@ VsOut draw_vertex(uint vertex_id) {
     State s = load_state_ro(slot);
     if (s.age < 0.0f || s.life <= 0.0f) return degenerate();
     if (l.emission == 1u && s.age >= s.life) return degenerate(); // burst particle waiting for the next burst
+    if ((s.flags & kGroundedFlag) != 0u) return degenerate();      // P4 died on the ground
     float t = saturate(s.age / s.life);
     float size = lerp(l.size_start, l.size_end, t);
     float4 color = lerp(l.color_start, l.color_end, t);
@@ -323,17 +350,37 @@ VsOut draw_vertex(uint vertex_id) {
         world = p + side * (corner.x * 0.5f * size * tail);
         color.a *= tail;
         o.uv = float2(corner.x, 0.0f);
+    } else if (l.orient == 1u) {
+        // P4 velocity sprite: long axis = the velocity projected onto the view plane, head at the
+        // particle, `stretch` seconds of that motion trailing behind it.
+        float3 to_cam = cam_pos.xyz - s.pos;
+        float3 axis = s.vel - to_cam * (dot(s.vel, to_cam) / max(dot(to_cam, to_cam), 1e-12f));
+        float speed = length(axis);
+        float3 side = cam_right.xyz;
+        if (speed > 1e-5f) {
+            axis /= speed;
+            float3 c = cross(axis, to_cam);
+            float cl = length(c);
+            side = cl > 1e-6f ? c / cl : cam_right.xyz;
+        } else {
+            axis = cam_up.xyz;
+        }
+        float trail = speed * l.stretch;
+        float len = size * l.aspect + trail;
+        world = s.pos - axis * (0.5f * trail) + side * (corner.x * 0.5f * size) + axis * (corner.y * 0.5f * len);
+        o.uv = corner;
     } else {
-        world = s.pos + (cam_right.xyz * corner.x + cam_up.xyz * corner.y) * (0.5f * size);
+        world = s.pos + (cam_right.xyz * corner.x + cam_up.xyz * (corner.y * l.aspect)) * (0.5f * size);
         o.uv = corner;
     }
     o.position = mul(view_proj, float4(world, 1.0f));
     o.color = float4(color.rgb * l.intensity, color.a);
-    o.mode = uint2(l.renderer, l.blend);
+    o.mode = uint3(l.renderer, l.blend, l.mask);
     o.world = world;
     o.emission = color.rgb * l.emissive;
     o.shade = float2(l.lit, l.soft);
     o.bands = l.bands;
+    o.seed = float(pcg_hash(slot * 0x9E3779B9u + s.generation) & 0xFFFFu) * (1.0f / 1024.0f);
     return o;
 }
 
@@ -347,11 +394,45 @@ VsOut vs_draw_p2(uint vertex_id : SV_VulkanVertexID) {
     return draw_vertex(quad * 6u + vertex_id % 6u);
 }
 
+// P4 sprite masks (uv in [-1, 1]^2; for velocity sprites y runs along the motion). Ribbons and
+// mask 0 keep the P1 falloff 1 - r^2.
+float value_noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = p - i;
+    f = f * f * (3.0f - 2.0f * f);
+    uint2 c = uint2(int2(i) + 4096);
+    float a = float(pcg_hash(c.x * 73856093u ^ c.y * 19349663u) & 0xFFFFu) / 65535.0f;
+    float b = float(pcg_hash((c.x + 1u) * 73856093u ^ c.y * 19349663u) & 0xFFFFu) / 65535.0f;
+    float d = float(pcg_hash(c.x * 73856093u ^ (c.y + 1u) * 19349663u) & 0xFFFFu) / 65535.0f;
+    float e = float(pcg_hash((c.x + 1u) * 73856093u ^ (c.y + 1u) * 19349663u) & 0xFFFFu) / 65535.0f;
+    return lerp(lerp(a, b, f.x), lerp(d, e, f.x), f.y);
+}
+
+float sprite_mask(VsOut i) {
+    if (i.mode.x == 1u) return saturate(1.0f - i.uv.x * i.uv.x);
+    float r2 = dot(i.uv, i.uv);
+    if (i.mode.z == 1u) return saturate((1.0f - sqrt(r2)) * 6.0f); // disc: hard round edge
+    if (i.mode.z == 2u) {                                            // spark: thin hot core, tapered ends
+        float across = saturate(1.0f - abs(i.uv.x));
+        return across * across * across * saturate(1.0f - i.uv.y * i.uv.y);
+    }
+    if (i.mode.z == 3u) { // ring: thin rim at 72% of the radius
+        float rim = saturate(1.0f - abs(sqrt(r2) - 0.72f) / 0.22f);
+        return rim * rim;
+    }
+    if (i.mode.z == 4u) { // puff: soft disc eroded by two octaves of value noise (lumpy smoke)
+        float2 p = i.uv * 1.6f + float2(i.seed, i.seed * 0.61f);
+        float n = value_noise(p * 1.7f) * 0.65f + value_noise(p * 3.9f + 17.0f) * 0.35f;
+        float base = saturate(1.0f - r2);
+        return base * saturate(n * 1.8f - 0.35f + base * 0.6f);
+    }
+    return saturate(1.0f - r2);
+}
+
 // The RHI only offers SrcAlpha/InvSrcAlpha blending. Additive layers are emitted premultiplied:
 // rgb / a' with a tiny a', so src*a' = premultiplied colour and dst keeps (1 - 1/256) of itself.
 float4 shade_particle(VsOut i) {
-    float r2 = i.mode.x == 1u ? i.uv.x * i.uv.x : dot(i.uv, i.uv);
-    float m = saturate(1.0f - r2);
+    float m = sprite_mask(i);
     if (i.bands > 0.0f) m = ceil(m * i.bands) / i.bands; // toon: hard-edged stepped falloff
     float a = i.color.a * m;
     if (i.mode.y == 1u) {
@@ -571,8 +652,7 @@ float4 fs_draw_main(VsOut i) : SV_Target {
     float wrap = saturate(dot(n, sun_dir.xyz) * 0.5f + 0.5f);
     if (i.bands > 0.0f) wrap = floor(wrap * i.bands + 0.5f) / i.bands; // P3 toon
     float3 light = g_irradiance.SampleLevel(g_linear_clamp, n, 0.0f).rgb + sun_color.rgb * wrap / 3.14159265f;
-    float r2 = i.mode.x == 1u ? i.uv.x * i.uv.x : dot(i.uv, i.uv);
-    float m = saturate(1.0f - r2);
+    float m = sprite_mask(i);
     if (i.bands > 0.0f) m = ceil(m * i.bands) / i.bands; // P3 toon
     float a = i.color.a * m * fade;
     float3 rgb = (i.color.rgb * lerp(float3(1.0f, 1.0f, 1.0f), light, i.shade.x) + i.emission) * a;

@@ -38,11 +38,21 @@ struct VfxNoiseDesc {
     f32 frequency = 1.0f;
 };
 
+/// P4 flat ground plane y = height (in effect space). Particles that cross it from above die (no
+/// longer drawn until their lifetime ends, so the emission rate is kept) or bounce.
+struct VfxGroundDesc {
+    std::string response = "none"; ///< none | die | bounce
+    f32 height = 0.0f;
+    f32 bounce = 0.3f;   ///< bounce: fraction of the into-ground speed kept
+    f32 friction = 0.2f; ///< bounce: fraction of the along-ground speed lost per bounce
+};
+
 struct VfxForcesDesc {
     std::array<f32, 3> gravity{0.0f, 0.0f, 0.0f};
     f32 drag = 0.0f; ///< 1/s: how fast velocity follows the vortex+noise field (0 = ballistic)
     VfxVortexDesc vortex;
     VfxNoiseDesc noise;
+    VfxGroundDesc ground; ///< P4
 };
 
 /// AI VFX P3 common semantic knobs. Every default is the identity: a recipe without knobs is
@@ -90,6 +100,11 @@ struct VfxLayerDesc {
     std::string emission = "continuous"; ///< continuous (count / lifetime per second) | burst (all at once, every lifetime)
     u32 bands = 0;                       ///< toon shading: alpha / light quantised into this many steps (0 = smooth)
     VfxKnobs knobs;                      ///< per-layer knobs, combined with the recipe's (baked, identity after parse)
+    // AI VFX P4 (environment effects). Sprites only; ribbons ignore them.
+    std::string orient = "camera"; ///< camera: screen-aligned square | velocity: long axis along the motion (rain, sparks)
+    f32 stretch = 0.0f;            ///< velocity: seconds of motion added to the length (length += |v| x stretch)
+    f32 aspect = 1.0f;             ///< length / width of the sprite (velocity: along the motion; camera: screen up)
+    std::string mask = "soft";     ///< soft (1 - r^2) | disc (hard round) | spark (sharp core) | ring | puff (noise-eroded smoke)
 };
 
 struct VfxBoundsDesc {
@@ -134,7 +149,9 @@ struct VfxRecipe {
 
 /// AI VFX P3 axes. Motifs the current renderer expresses honestly (screen and decal/dissolve need
 /// renderer plugins that do not exist yet and are rejected with a fix hint).
-inline constexpr std::array<std::string_view, 6> kVfxMotifNames{"burst", "sustained", "trail", "field", "ambient", "impact"};
+inline constexpr std::array<std::string_view, 10> kVfxMotifNames{"burst", "sustained", "trail", "field", "ambient", "impact",
+                                                                 "rain", "smoke", "embers", "spray"};
+inline constexpr std::array<std::string_view, 5> kVfxMaskNames{"soft", "disc", "spark", "ring", "puff"};
 inline constexpr std::array<std::string_view, 2> kVfxStyleNames{"realistic", "toon"};
 inline constexpr std::array<std::string_view, 3> kVfxCameraNames{"review", "topdown", "fps"};
 
@@ -198,6 +215,10 @@ inline constexpr std::array<f32, 3> kVfxTierCountScale{0.25f, 0.5f, 1.0f};
 
 /// Reads the recipe file and validates it against schemas/yun.vfx.schema.json.
 [[nodiscard]] Result<VfxRecipe> load_vfx_recipe(const std::filesystem::path& path, std::string_view style = {});
+
+/// P4: sRGB hex "#rrggbb" or "#rrggbbaa" -> linear RGBA (alpha stays linear 0..1). Fails on any
+/// other text.
+[[nodiscard]] Result<std::array<f32, 4>> parse_vfx_hex_color(std::string_view hex);
 
 /// Motif preset (a layer JSON fragment) or empty when unknown.
 [[nodiscard]] std::string_view vfx_motif_preset(std::string_view motif) noexcept;

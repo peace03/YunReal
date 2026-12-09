@@ -58,11 +58,14 @@ std::vector<u32> build_draw_order(const PackedLayers& packed, std::span<const Vf
                 std::array<f32, 8> f{};
                 std::memcpy(f.data(), s, sizeof(f));
                 u32 steps = 0;
+                u32 flags = 0;
                 std::memcpy(&steps, s + 36, sizeof(steps));
+                std::memcpy(&flags, s + 40, sizeof(flags));
                 const f32 age = f[3];
                 const f32 life = f[7];
                 const bool waiting = l.misc[3] == 1u && age >= life; // P3 burst between bursts
-                if (!include_dead && (age < 0.0f || life <= 0.0f || waiting || (ribbon && steps < 2u))) continue; // drawn degenerate anyway
+                const bool grounded = (flags & kStateGroundedFlag) != 0u; // P4 died on the ground
+                if (!include_dead && (age < 0.0f || life <= 0.0f || waiting || grounded || (ribbon && steps < 2u))) continue; // drawn degenerate anyway
                 units.push_back({view_depth({f[0], f[1], f[2]}, view), l.draw[1] / 6u + k * segments, segments});
             }
         }

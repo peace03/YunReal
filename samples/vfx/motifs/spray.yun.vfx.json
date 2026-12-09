@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../schemas/yun.vfx.schema.json",
+  "version": "0",
+  "name": "spray",
+  "prewarm_sec": 1.6,
+  "bounds": { "min": [-2.0, 0.0, -2.0], "max": [2.0, 1.6, 2.0] },
+  "layers": [
+    { "name": "droplets", "motif": "spray" }
+  ]
+}

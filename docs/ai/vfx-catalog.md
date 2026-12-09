@@ -40,9 +40,29 @@ AI가 VFX 레시피(`*.yun.vfx.json`)를 쓸 때 읽는 요약입니다. 전체 
 | `field` | 축 둘레를 도는 입자 장(소용돌이·자기장·흡입) | ring, vortex(tangential 4, lift 1.4), 1200개 |
 | `ambient` | 넓은 영역에 떠도는 입자(먼지·반딧불·눈) | disc 반경 2.5, 느린 상승, 300개, 4초 |
 | `impact` | 표면에서 위로 튀고 떨어짐(착탄·충돌) | burst, disc, 위쪽 spread 0.9, 중력 -9.8 |
+| `rain` | 높이 7 m 원판에서 떨어지는 빗줄기, 땅에서 소멸 | 2400개, velocity·spark, ground die |
+| `smoke` | 천천히 오르며 커지는 연기(모닥불·굴뚝) | puff, lit 0.7, 알파 회색 |
+| `embers` | 솟구쳐 흔들리는 불씨·불티 | velocity·spark, HDR 주황 가산 |
+| `spray` | 포물선으로 튀었다 떨어지는 물방울(물보라·파도) | 중력, ground die, lit 0.6 |
 
 - `burst`·`impact`는 `prewarm_sec`을 lifetime의 1/4 정도로 두어야 정지 컷에 잡힙니다(린터가 경고합니다).
 - **아직 없는 모티프**: `screen`(화면 왜곡·흔들림), `decal`·`dissolve`(표면 효과). 지금 렌더러에는 화면 효과·데칼 패스가 없습니다. 쓰면 오류가 나며, 렌더러 플러그인(P6)이 필요합니다.
+
+### 환경 표현 필드 (P4, 스프라이트 전용)
+
+- 색은 배열 대신 `"#rrggbb"`, `"#rrggbbaa"`(sRGB), 팔레트 이름 `"$name"`도 됩니다. `@알파`로 알파만 바꿉니다: `"$smoke@0"`
+- 최상위 `palette{이름: "#hex" | [선형 RGBA]}`에 색을 모아 두면 색 수정이 한 줄입니다(이름은 a-z, 0-9, _)
+- `orient: velocity` + `stretch`(초): 긴 축이 운동 방향, 길이 += 속력 × stretch. `aspect` = 길이 / 폭
+- `mask`: `soft`(기본) | `disc` | `spark`(가는 심) | `ring` | `puff`(노이즈 연기)
+- `forces.ground{response: die|bounce, height, bounce, friction}`: 지면을 위에서 뚫으면 숨김(수명 끝까지) 또는 튕김
+- 체크: 주·부·세부 레이어 3단(예: 빗줄기 + 옅은 줄기 + 땅 튐), 비·물방울은 공중에서 사라지지 않게 ground, 연기는 알파·lit, 불은 가산·HDR
+
+```json
+{ "version": "0", "name": "drizzle", "prewarm_sec": 1,
+  "bounds": { "min": [-4.5, 0, -4.5], "max": [4.5, 7.5, 4.5] },
+  "palette": { "drop": "#9fb4cf" },
+  "layers": [ { "name": "drops", "motif": "rain", "count": 1200, "color_start": "$drop@0.5", "color_end": "$drop@0.5" } ] }
+```
 
 ## 4. 공통 조절값 (`knobs`)
 
@@ -113,4 +133,4 @@ AI가 VFX 레시피(`*.yun.vfx.json`)를 쓸 때 읽는 요약입니다. 전체 
 
 오너 피드백 "겉이 짜쳐, 꽉 채워" → 레시피 diff 한 줄: `"knobs": { "density": 1.4, "intensity": 1.2 }`
 
-더 많은 예: `samples/vfx/motifs/*.yun.vfx.json`(모티프별 1개), `samples/vfx/vortex_p3.yun.vfx.json`(4조합 게이트 통과본).
+더 많은 예: `samples/vfx/motifs/*.yun.vfx.json`(모티프별 1개), `samples/vfx/env/*.yun.vfx.json`(비·모닥불 연기·불씨·물보라), `samples/vfx/vortex_p3.yun.vfx.json`(4조합 게이트 통과본).
