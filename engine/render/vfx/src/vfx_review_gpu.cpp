@@ -2,6 +2,7 @@
 
 #include "yunreal/asset/shader_compiler.hpp"
 
+#include <bit>
 #include <cmath>
 #include <optional>
 #include <system_error>
@@ -20,6 +21,14 @@ namespace {
     if (shape == "disc") return 2u;
     if (shape == "ring") return 3u;
     return 0u;
+}
+
+template <usize N>
+[[nodiscard]] u32 index_of(const std::array<std::string_view, N>& names, const std::string& name) {
+    for (u32 i = 0; i < N; ++i) {
+        if (names[i] == name) return i;
+    }
+    return 0u; // the recipe was validated: unreachable
 }
 
 [[nodiscard]] std::string utf8(const std::filesystem::path& p) {
@@ -78,6 +87,9 @@ PackedLayers pack_layers(std::span<const VfxEffectPlacement> effects) {
             g.color_end = l.color_end;
             g.misc = {shape_index(l.emitter.shape), index++, static_cast<u32>(e), l.emission == "burst" ? 1u : 0u};
             g.shading = {l.lit, l.soft, l.emissive, static_cast<f32>(l.bands)};
+            g.sprite = {l.stretch, l.aspect, f.ground.height + o[1], f.ground.bounce};
+            g.modes = {l.orient == "velocity" ? 1u : 0u, index_of(kVfxMaskNames, l.mask),
+                       f.ground.response == "die" ? 1u : f.ground.response == "bounce" ? 2u : 0u, std::bit_cast<u32>(f.ground.friction)};
             out.layers.push_back(g);
             out.total_slots += l.count;
             out.total_vertices += vertices;

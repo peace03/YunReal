@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../schemas/yun.vfx.schema.json",
+  "version": "0",
+  "name": "jeju_embers",
+  "prewarm_sec": 2.5,
+  "bounds": { "min": [-0.6, 0.0, -0.6], "max": [0.6, 2.2, 0.6] },
+  "palette": { "glow": "#ff9a40", "char": "#d2561c", "ash": "#5a2410" },
+  "layers": [
+    { "name": "embers", "motif": "embers", "count": 220, "size": [0.05, 0.02], "lods": ["near", "combat"] },
+    { "name": "glow", "renderer": "sprite", "count": 12, "lifetime_sec": 1.2, "lifetime_jitter": 0.3, "lods": ["near", "combat"],
+      "emitter": { "shape": "disc", "position": [0, 0.1, 0], "radius": 0.2, "speed": [0.0, 0.05] },
+      "size": [0.9, 0.9], "color_start": "$glow@0.35", "color_end": "$glow@0.35",
+      "fade_in": 0.3, "blend": "additive", "intensity": 1.5 },
+    { "name": "embers_far", "motif": "embers", "count": 220, "lods": ["far"], "orient": "camera", "mask": "soft",
+      "blend": "alpha", "size": [0.5, 0.2], "color_start": "$char@0.95", "color_end": "$ash@0" }
+  ]
+}

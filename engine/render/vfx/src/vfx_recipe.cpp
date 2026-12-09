@@ -1,5 +1,7 @@
 #include "yunreal/render/vfx_recipe.hpp"
 
+#include "vfx_palette.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -279,10 +281,13 @@ Result<VfxRecipe> parse_vfx_recipe(std::string_view json, std::string_view schem
     }
     auto motifs = expand_motifs(doc);
     if (!motifs) return std::unexpected(motifs.error());
+    auto palette = vfx_detail::expand_vfx_palette(doc); // P4: after motifs, so presets may use hex colours
+    if (!palette) return std::unexpected(palette.error());
     if (auto r = validate(doc, schema, schema, "$"); !r) return std::unexpected(r.error());
-    // Recipes without motifs are read from the original text (exact u64 seeds, no double round trip).
+    // Recipes without motifs or colour strings are read from the original text (exact u64 seeds, no
+    // double round trip).
     std::string expanded(json);
-    if (*motifs) {
+    if (*motifs || *palette) {
         auto text = doc.dump();
         if (!text) return make_error(ErrorCode::Unknown, "VFX recipe: cannot re-serialise the expanded recipe.");
         expanded = std::move(*text);

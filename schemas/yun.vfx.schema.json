@@ -44,6 +44,7 @@
       }
     },
     "knobs": { "$ref": "#/$defs/knobs" },
+    "palette": { "type": "object", "description": "P4 named colours: name -> sRGB \"#rrggbb[aa]\" or linear RGBA array. Layer colours may then be \"$name\", \"$name@alpha\", \"#rrggbb[aa]\" or \"#rrggbb@alpha\"; they are resolved to linear RGBA before validation." },
     "style": { "type": "string", "enum": ["realistic", "toon"], "default": "realistic", "description": "P3 style profile: toon = 3 shading bands, +30% saturation, half glow. vfx-review --style overrides." },
     "camera": { "type": "string", "enum": ["review", "topdown", "fps"], "default": "review", "description": "P3 camera profile of the review sheet and its gates. vfx-review --camera overrides." },
     "layers": {
@@ -58,7 +59,7 @@
     "range2": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": 0 } },
     "color": {
       "type": "array", "minItems": 4, "maxItems": 4,
-      "description": "Linear RGBA; rgb may exceed 1 for HDR glow, alpha in 0..1.",
+      "description": "Linear RGBA; rgb may exceed 1 for HDR glow, alpha in 0..1. P4: \"$name[@alpha]\" / \"#rrggbb[aa][@alpha]\" strings are resolved to this before validation.",
       "items": { "type": "number", "minimum": 0, "maximum": 64 }
     },
     "emitter": {
@@ -100,7 +101,19 @@
         "gravity": { "$ref": "#/$defs/vec3" },
         "drag": { "type": "number", "minimum": 0, "maximum": 100, "default": 0 },
         "vortex": { "$ref": "#/$defs/vortex" },
-        "noise": { "$ref": "#/$defs/noise" }
+        "noise": { "$ref": "#/$defs/noise" },
+        "ground": { "$ref": "#/$defs/ground" }
+      }
+    },
+    "ground": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "P4 flat ground plane y = height: particles crossing it from above die (stay hidden until their lifetime ends) or bounce.",
+      "properties": {
+        "response": { "type": "string", "enum": ["none", "die", "bounce"], "default": "none" },
+        "height": { "type": "number", "minimum": -1000, "maximum": 1000, "default": 0 },
+        "bounce": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.3, "description": "Fraction of the into-ground speed kept." },
+        "friction": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.2, "description": "Fraction of the along-ground speed lost per bounce." }
       }
     },
     "knobs": {
@@ -130,7 +143,7 @@
       "required": ["name", "renderer", "count", "lifetime_sec"],
       "properties": {
         "name": { "type": "string", "minLength": 1 },
-        "motif": { "type": "string", "enum": ["burst", "sustained", "trail", "field", "ambient", "impact"], "description": "P3: the layer is deep-merged over this motif preset (its own keys win), so a preset supplies renderer/count/lifetime_sec." },
+        "motif": { "type": "string", "enum": ["burst", "sustained", "trail", "field", "ambient", "impact", "rain", "smoke", "embers", "spray"], "description": "P3: the layer is deep-merged over this motif preset (its own keys win), so a preset supplies renderer/count/lifetime_sec." },
         "emission": { "type": "string", "enum": ["continuous", "burst"], "default": "continuous", "description": "P3: continuous = count/lifetime per second; burst = every particle at once, repeating every lifetime_sec." },
         "bands": { "type": "integer", "minimum": 0, "maximum": 8, "default": 0, "description": "P3 toon: sprite falloff and light quantised into this many steps (0 = smooth). The toon style sets 3." },
         "knobs": { "$ref": "#/$defs/knobs" },
@@ -151,6 +164,10 @@
         "soft": { "type": "number", "minimum": 0, "maximum": 100, "default": 0.15, "description": "P2 soft particles: fade distance (m) before opaque geometry; 0 = hard depth cut." },
         "lit": { "type": "number", "minimum": 0, "maximum": 1, "default": 0, "description": "P2: 0 = unlit emission, 1 = lit by the review sun + ambient." },
         "emissive": { "type": "number", "minimum": 0, "maximum": 64, "default": 0, "description": "P2: HDR emission (x colour) added after lighting." },
+        "orient": { "type": "string", "enum": ["camera", "velocity"], "default": "camera", "description": "P4 sprites: camera = screen-aligned square; velocity = long axis along the motion (rain, sparks)." },
+        "stretch": { "type": "number", "minimum": 0, "maximum": 10, "default": 0, "description": "P4 velocity sprites: seconds of motion added to the length." },
+        "aspect": { "type": "number", "minimum": 0.05, "maximum": 64, "default": 1, "description": "P4 sprites: length / width (velocity: along the motion; camera: screen up)." },
+        "mask": { "type": "string", "enum": ["soft", "disc", "spark", "ring", "puff"], "default": "soft", "description": "P4 sprite shape: soft falloff, hard disc, sharp spark core, ring, noise-eroded smoke puff." },
         "lods": {
           "type": "array", "minItems": 1, "maxItems": 3,
           "description": "P2: zoom LODs the layer draws at (by projected size). Fine detail: [near, combat]; minimum-zoom silhouette: [far].",

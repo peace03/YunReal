@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../schemas/yun.vfx.schema.json",
+  "version": "0",
+  "name": "jeju_campfire_smoke",
+  "prewarm_sec": 4.5,
+  "bounds": { "min": [-0.8, 0.0, -0.8], "max": [0.8, 3.2, 0.8] },
+  "palette": { "flame": "#ff6a1a", "core": "#ffd27a", "smoke": "#5f5a56", "haze": "#8d8985" },
+  "layers": [
+    { "name": "flame", "motif": "sustained", "count": 420, "lifetime_sec": 0.6,
+      "emitter": { "radius": 0.2, "speed": [0.5, 1.0] }, "forces": { "vortex": { "lift": 1.2 }, "noise": { "strength": 0.6, "frequency": 3.0 } },
+      "size": [0.22, 0.04], "color_start": "$core@0.8", "color_end": "$flame@0", "intensity": 2.2 },
+    { "name": "smoke", "motif": "smoke", "lifetime_sec": 4.5, "lods": ["near", "combat"], "emitter": { "position": [0, 0.45, 0] },
+      "forces": { "vortex": { "lift": 0.75 } }, "size": [0.35, 1.8],
+      "color_start": "$smoke@0.6", "color_end": "$haze@0.06" },
+    { "name": "smoke_far", "motif": "smoke", "count": 100, "lifetime_sec": 4.5, "lods": ["far"], "emitter": { "position": [0, 0.45, 0] },
+      "forces": { "vortex": { "lift": 0.75 } }, "size": [0.6, 2.4],
+      "color_start": "$smoke@0.8", "color_end": "$haze@0.2" }
+  ]
+}

@@ -15,7 +15,7 @@ namespace {
 // Layer JSON fragments; the layer's own keys are deep-merged over them (vfx_recipe.cpp).
 // ponytail: presets live in code so parse_vfx_recipe keeps its (json, schema) signature; move them to
 // a data file next to the schema when packs (P6) need user-defined motifs.
-constexpr std::array<std::pair<std::string_view, std::string_view>, 6> kMotifPresets{{
+constexpr std::array<std::pair<std::string_view, std::string_view>, 10> kMotifPresets{{
     {"burst", R"({"renderer":"sprite","count":400,"lifetime_sec":1.2,"lifetime_jitter":0.4,"emission":"burst",
         "emitter":{"shape":"sphere","radius":0.1,"spread":2.0,"speed":[1.5,3.5]},
         "forces":{"drag":1.5,"gravity":[0,-1.5,0]},
@@ -47,6 +47,27 @@ constexpr std::array<std::pair<std::string_view, std::string_view>, 6> kMotifPre
         "forces":{"drag":0.8,"gravity":[0,-9.8,0]},
         "size":[0.12,0.04],"color_start":[1.0,0.85,0.5,1.0],"color_end":[1.0,0.4,0.1,0.0],
         "intensity":2.5,"blend":"additive"})"},
+    // P4 environment motifs (colours are sRGB hex, resolved by vfx_palette.cpp after the merge).
+    {"rain", R"({"renderer":"sprite","count":2400,"lifetime_sec":0.6,
+        "emitter":{"shape":"disc","position":[0,7,0],"radius":4.0,"direction":[0.06,-1,0.03],"spread":0.01,"speed":[9,11]},
+        "forces":{"gravity":[0,-9.8,0],"ground":{"response":"die"}},
+        "size":[0.02,0.02],"orient":"velocity","stretch":0.03,"aspect":3,"mask":"spark",
+        "color_start":"#9fb4cf@0.6","color_end":"#9fb4cf@0.6","fade_in":0.05,"soft":0.05})"},
+    {"smoke", R"({"renderer":"sprite","count":140,"lifetime_sec":4.0,"lifetime_jitter":0.3,
+        "emitter":{"shape":"disc","radius":0.15,"spread":0.25,"speed":[0.3,0.6]},
+        "forces":{"drag":0.6,"vortex":{"lift":0.8},"noise":{"strength":0.3,"frequency":1.2}},
+        "size":[0.3,1.6],"mask":"puff","color_start":"#5f5a56@0.5","color_end":"#8d8985@0",
+        "fade_in":0.15,"lit":0.7,"soft":0.3})"},
+    {"embers", R"({"renderer":"sprite","count":90,"lifetime_sec":2.0,"lifetime_jitter":0.5,
+        "emitter":{"shape":"disc","radius":0.25,"spread":0.4,"speed":[0.8,1.6]},
+        "forces":{"drag":1.0,"vortex":{"tangential":0.4,"lift":1.3,"core_radius":0.5},"noise":{"strength":0.7,"frequency":2.5}},
+        "size":[0.035,0.015],"orient":"velocity","stretch":0.04,"aspect":1.5,"mask":"spark",
+        "color_start":[4.0,1.4,0.3,1.0],"color_end":[1.6,0.25,0.05,0.0],"blend":"additive"})"},
+    {"spray", R"({"renderer":"sprite","count":500,"lifetime_sec":1.6,"lifetime_jitter":0.3,
+        "emitter":{"shape":"disc","radius":1.0,"spread":0.45,"speed":[2.5,5.0]},
+        "forces":{"gravity":[0,-9.8,0],"drag":0.3,"ground":{"response":"die"}},
+        "size":[0.05,0.09],"orient":"velocity","stretch":0.02,
+        "color_start":"#f2f7fa@0.8","color_end":"#d8e6ee@0","lit":0.6,"soft":0.1})"},
 }};
 
 [[nodiscard]] bool in_far_lod(const VfxLayerDesc& l) { return vfx_layer_in_lod(l, 2); }
@@ -99,6 +120,7 @@ void bake_layer(VfxLayerDesc& l, const VfxKnobs& k) {
         f.noise.strength *= s, f.noise.frequency /= s;
         l.size[0] *= s, l.size[1] *= s;
         l.soft *= s;
+        f.ground.height *= s; // P4: the ground moves with the emitters it catches
     }
     if (k.speed != 1.0f) { // time runs k times faster: same paths, shorter lives
         const f32 v = k.speed;
@@ -108,6 +130,7 @@ void bake_layer(VfxLayerDesc& l, const VfxKnobs& k) {
         f.noise.strength *= v;
         f.drag *= v;
         l.lifetime_sec /= v;
+        l.stretch /= v; // P4: same streak length at the faster speed
     }
     if (k.lifetime != 1.0f) { // emission rate count / lifetime is kept
         l.lifetime_sec *= k.lifetime;
@@ -132,6 +155,8 @@ void bake_layer(VfxLayerDesc& l, const VfxKnobs& k) {
     }
     l.knobs = {};
 }
+
+[[nodiscard]] f32 length_sq(const std::array<f32, 3>& v) { return v[0] * v[0] + v[1] * v[1] + v[2] * v[2]; }
 
 [[nodiscard]] f32 max_alpha(const VfxLayerDesc& l) { return (std::max)(l.color_start[3], l.color_end[3]); }
 
@@ -209,6 +234,20 @@ std::vector<VfxLintIssue> lint_vfx_recipe(const VfxRecipe& r) {
                                           "% of its lifetime, when most of it has faded",
                      std::format("set prewarm_sec to about {:.2f} (a quarter of lifetime_sec)", 0.25f * l.lifetime_sec));
             }
+        }
+        if (l.renderer == "ribbon" && (l.orient != "camera" || l.mask != "soft" || l.stretch > 0.0f || l.aspect != 1.0f)) {
+            warn(path, "ribbon \"" + l.name + "\" ignores orient, stretch, aspect and mask (sprite-only fields)",
+                 "remove them, or set renderer to \"sprite\"");
+        }
+        if (l.orient == "velocity" && l.emitter.speed[1] <= 0.0f && length_sq(l.forces.gravity) == 0.0f &&
+            l.forces.vortex.lift == 0.0f && l.forces.vortex.tangential == 0.0f && l.forces.vortex.radial == 0.0f) {
+            warn(path + ".orient", "\"" + l.name + "\" never moves, a velocity sprite has no direction to stretch along",
+                 "give it emitter.speed or forces, or use orient \"camera\"");
+        }
+        if (l.forces.ground.response != "none" && p[1] - l.emitter.radius < l.forces.ground.height &&
+            l.emitter.direction[1] <= 0.0f) {
+            warn(path + ".forces.ground", "emitter of \"" + l.name + "\" starts at or below the ground and aims down, its particles hit the ground at once",
+                 "raise emitter.position[1] above forces.ground.height, or aim emitter.direction up");
         }
         if (l.renderer == "ribbon" && l.lifetime_sec * 25.0f < static_cast<f32>(l.ribbon_points)) {
             warn(path + ".ribbon_points", "ribbon \"" + l.name + "\" dies before it records ribbon_points samples (one per 1/25 s step)",

@@ -1,0 +1,11 @@
+{
+  "$schema": "../../../schemas/yun.vfx.schema.json",
+  "version": "0",
+  "name": "rain",
+  "prewarm_sec": 1.0,
+  "duration_sec": 2.0,
+  "bounds": { "min": [-4.5, 0.0, -4.5], "max": [4.5, 7.5, 4.5] },
+  "layers": [
+    { "name": "drops", "motif": "rain" }
+  ]
+}

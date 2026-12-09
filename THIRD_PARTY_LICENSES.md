@@ -215,3 +215,35 @@ YunReal 엔진은 아래 서드파티 소스를 정적으로 링크해 배포합
    See the License for the specific language governing permissions and
    limitations under the License.
 ```
+
+## Pluh Inc. Godot 4 VFX 애드온(2026) — MIT License (설계 참고, 코드 미포함)
+
+- 저작권: Copyright (c) 2026 Pluh Inc.
+- 사용 범위: 코드·셰이더·텍스처·문서를 복사하지 않았습니다. VFX 레시피 v0 P4(`engine/render/vfx/src/vfx_palette.cpp`, `shaders/vfx/vfx_review.slang`의 늘림 스프라이트·마스크·지면, 환경 모티프)를 설계할 때 그 공개 문서의 아이디어(이름 붙은 팔레트 색, 속도 방향 스프라이트, 지면 충돌, 환경 이펙트 층 구성)를 참고했고, 수식·프리셋 값은 새로 정했습니다. 평가 기록: `docs/experiments/exp_e_vfx_spec_eval/REPORT.md`.
+- 그 제품의 이름과 로고는 상표이며 MIT 범위 밖이므로 이 저장소에서 쓰지 않습니다. 함께 배포되던 글꼴(SIL OFL)·CC0 모델·게임 화면 자산도 쓰지 않았습니다.
+
+아래는 그 저장소의 `LICENSE` 전문입니다.
+
+```text
+MIT License
+
+Copyright (c) 2026 Pluh Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
