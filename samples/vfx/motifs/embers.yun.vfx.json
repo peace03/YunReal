@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../schemas/yun.vfx.schema.json",
+  "version": "0",
+  "name": "embers",
+  "prewarm_sec": 2.0,
+  "bounds": { "min": [-0.8, 0.0, -0.8], "max": [0.8, 2.5, 0.8] },
+  "layers": [
+    { "name": "sparks", "motif": "embers" }
+  ]
+}

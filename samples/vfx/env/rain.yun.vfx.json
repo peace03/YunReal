@@ -1,0 +1,22 @@
+{
+  "$schema": "../../../schemas/yun.vfx.schema.json",
+  "version": "0",
+  "name": "jeju_rain",
+  "prewarm_sec": 1.2,
+  "duration_sec": 2.0,
+  "bounds": { "min": [-4.5, 0.0, -4.5], "max": [4.5, 7.5, 4.5] },
+  "palette": { "drop": "#9fb4cf", "splash": "#d6e2ef", "curtain": "#5f7591" },
+  "layers": [
+    { "name": "drops", "motif": "rain", "lods": ["near", "combat"], "color_start": "$drop@0.6", "color_end": "$drop@0.6" },
+    { "name": "sheet", "motif": "rain", "count": 1600, "size": [0.013, 0.013], "lods": ["near", "combat"],
+      "emitter": { "direction": [0.07, -1, 0.035], "speed": [10, 12] },
+      "color_start": "$drop@0.35", "color_end": "$drop@0.35" },
+    { "name": "curtain", "motif": "rain", "count": 2600, "lods": ["far"], "size": [0.25, 0.25], "aspect": 3,
+      "color_start": "$curtain@0.75", "color_end": "$curtain@0.75" },
+    { "name": "splash", "motif": "spray", "count": 900, "lifetime_sec": 0.35, "lods": ["near", "combat"],
+      "emitter": { "position": [0, 0.01, 0], "radius": 4.2, "spread": 0.5, "speed": [0.8, 1.6] },
+      "forces": { "drag": 0.0, "ground": { "response": "bounce", "bounce": 0.25 } },
+      "size": [0.03, 0.015], "stretch": 0.03, "lit": 0.3,
+      "color_start": "$splash@0.7", "color_end": "$splash@0" }
+  ]
+}
