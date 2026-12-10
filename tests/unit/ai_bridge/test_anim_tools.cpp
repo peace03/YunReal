@@ -151,6 +151,15 @@ TEST_CASE("anim.qa gate stays under 1800 B with many defects; impacts exempt", "
     CHECK_FALSE(p.call("anim.qa", R"({"source_path":"chars/walker.gltf","options":{"jerk_limit":-1}})").has_value());
     CHECK_FALSE(p.call("anim.qa", R"({"source_path":"chars/walker.gltf","clip_path":"x.yrclip.json"})").has_value());
     CHECK_FALSE(p.call("anim.edit", R"({"source_path":"chars/walker.gltf","ops":[],"out_path":"a.yrclip.json"})").has_value());
+    // Size limits hold on the MCP paths too: a retime chain past 600 s fails in anim.edit and in
+    // anim.qa's in-memory edits, and too many impacts are an options error.
+    const std::string stretch = R"([{"op":"retime","t0":0,"t1":2,"speed":0.05},{"op":"retime","t0":0,"t1":40,"speed":0.05}])";
+    CHECK_FALSE(p.call("anim.edit", R"({"source_path":"chars/walker.gltf","ops":)" + stretch +
+                                        R"(,"out_path":"anims/long.yrclip.json"})").has_value());
+    CHECK_FALSE(p.call("anim.qa", R"({"source_path":"chars/walker.gltf","edits":)" + stretch + "}").has_value());
+    std::string impacts;
+    for (int i = 0; i < 257; ++i) impacts += (i ? "," : "") + std::string(R"({"time_sec":0.5})");
+    CHECK_FALSE(p.call("anim.qa", R"({"source_path":"chars/walker.gltf","options":{"impacts":[)" + impacts + "]}}").has_value());
 }
 
 TEST_CASE("batch.run: anim.import -> anim.qa gate -> anim.edit only when the QA passes", "[ai_bridge][anim][batch][p2]") {

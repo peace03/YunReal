@@ -12,6 +12,13 @@
 
 namespace yr::animation {
 
+/// Motion QA input limits (also enforced by sample_motion before it allocates): joints match the
+/// skeleton rule, frames cover 600 s at 240 fps, and joint-frames bound the sample memory.
+inline constexpr usize kMaxMotionJoints = 1024;
+inline constexpr u32 kMaxMotionFrames = 144'001;
+inline constexpr usize kMaxMotionJointFrames = usize{1} << 22;
+inline constexpr usize kMaxMotionOptionList = 256; ///< feet, impacts, ignore_joints
+
 /// Uniformly sampled poses of one clip (frame-major arrays: [frame * joint_count + joint]).
 struct MotionSamples {
     f32 fps = 30.0f;

@@ -11,6 +11,11 @@
 
 namespace yr::animation {
 
+/// Edit limits: the input clip and every intermediate result stay within these (retime can
+/// stretch a clip, and a window is resampled on the fps grid for every target joint).
+inline constexpr f32 kMaxEditClipDurationSec = 600.0f;
+inline constexpr usize kMaxEditClipKeys = usize{1} << 22; ///< keys over every channel
+
 /// One keyframe edit of a ClipDesc (aggregate: serialized as-is by the MCP tools). `op` selects
 /// the fields that apply; the others are ignored.
 ///  - "smooth": joint ("" = every joint), t0..t1, passes, fps. Resamples the window at `fps` and
@@ -45,6 +50,7 @@ struct ClipEditOp {
 [[nodiscard]] f32 clip_edit_weight(const ClipEditOp& op, f32 t) noexcept;
 
 /// Applies one edit. `skeleton` gives joint names and the bind pose used for empty channels.
+/// Clips over kMaxEditClipDurationSec or kMaxEditClipKeys (before or after the edit) are rejected.
 [[nodiscard]] Result<ClipDesc> apply_clip_edit(std::span<const JointDesc> skeleton, const ClipDesc& clip,
                                                const ClipEditOp& op);
 

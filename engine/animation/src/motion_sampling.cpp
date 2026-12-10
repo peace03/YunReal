@@ -22,6 +22,12 @@ Result<MotionSamples> sample_motion(std::span<const JointDesc> skeleton, const C
     out.fps = fps;
     out.frame_count = static_cast<u32>(std::floor(clip.duration_sec * fps + 1e-3f)) + 1u;
     const usize joints = skeleton.size();
+    // frame_count <= 144001 and joints <= 1024, so the product cannot overflow.
+    if (joints == 0 || joints > kMaxMotionJoints || out.frame_count > kMaxMotionFrames ||
+        static_cast<usize>(out.frame_count) * joints > kMaxMotionJointFrames) {
+        return make_error(ErrorCode::InvalidArgument, "Motion sampling exceeds the joint / frame limits (1024 joints, "
+                                                      "144001 frames, 4194304 joint-frames).");
+    }
     for (const auto& j : skeleton) {
         out.joint_names.push_back(j.name);
         out.parents.push_back(j.parent);

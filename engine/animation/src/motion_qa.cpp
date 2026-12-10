@@ -199,8 +199,14 @@ void check_jerk(const Ctx& c, MotionQaReport& r, const std::vector<MotionSpan>& 
 
 [[nodiscard]] Result<void> validate(const MotionSamples& s, const MotionQaOptions& o) {
     const usize j = s.joint_names.size();
+    // Bound both factors before multiplying: j <= 1024 and frames <= 144001 cannot overflow usize.
+    if (j == 0 || j > kMaxMotionJoints || s.frame_count > kMaxMotionFrames ||
+        static_cast<usize>(s.frame_count) * j > kMaxMotionJointFrames) {
+        return make_error(ErrorCode::InvalidArgument, "Motion samples exceed the joint / frame limits (1024 joints, "
+                                                      "144001 frames, 4194304 joint-frames).");
+    }
     const usize n = static_cast<usize>(s.frame_count) * j;
-    if (j == 0 || s.parents.size() != j || s.local_rotations.size() != n || s.model_positions.size() != n ||
+    if (s.parents.size() != j || s.local_rotations.size() != n || s.model_positions.size() != n ||
         s.model_rotations.size() != n) {
         return make_error(ErrorCode::InvalidArgument, "Motion samples are inconsistent (joints x frames).");
     }
@@ -223,6 +229,15 @@ void check_jerk(const Ctx& c, MotionQaReport& r, const std::vector<MotionSpan>& 
         !std::isfinite(o.contact_guard_sec) || o.contact_guard_sec < 0.0f ||
         (o.ground_height && !std::isfinite(*o.ground_height))) {
         return make_error(ErrorCode::InvalidArgument, "Motion QA limits must be finite (and positive where required).");
+    }
+    if (o.feet.size() > kMaxMotionOptionList || o.impacts.size() > kMaxMotionOptionList ||
+        o.ignore_joints.size() > kMaxMotionOptionList) {
+        return make_error(ErrorCode::InvalidArgument, "feet, impacts and ignore_joints hold at most 256 entries each.");
+    }
+    for (const auto& foot : o.feet) {
+        if (foot.joints.size() > kMaxMotionJoints) {
+            return make_error(ErrorCode::InvalidArgument, "A foot lists more than 1024 joints.");
+        }
     }
     for (const auto& im : o.impacts) {
         if (!std::isfinite(im.time_sec) || !std::isfinite(im.radius_sec) || im.radius_sec < 0.0f) {

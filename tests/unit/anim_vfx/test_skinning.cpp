@@ -13,10 +13,12 @@
 #include <catch2/catch_test_macros.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
+#include <limits>
 #include <string>
 
 using namespace yr;
@@ -146,4 +148,55 @@ TEST_CASE("P2 GPU skinning matches CPU LBS and renders the walk", "[animation][s
     }
     renderer.destroy();
     CHECK(device.validation_error_count() == 0u);
+}
+
+TEST_CASE("P2 skin weights: NaN, negative and all-zero are rejected, other sums are normalized",
+          "[animation][skin][p2]") {
+    const f32 nan = std::numeric_limits<f32>::quiet_NaN();
+    const f32 inf = std::numeric_limits<f32>::infinity();
+    const auto rejects = [](Vec4 w) {
+        const std::vector<Vec4> one{Vec4(0.25f), w};
+        auto r = render::normalize_skin_weights(one);
+        return !r.has_value() && r.error().message.find("vertex 1") != std::string::npos;
+    };
+    CHECK(rejects({nan, 0.5f, 0.5f, 0.0f}));
+    CHECK(rejects({1.0f, inf, 0.0f, 0.0f}));
+    CHECK(rejects({1.2f, -0.2f, 0.0f, 0.0f}));
+    CHECK(rejects({0.0f, 0.0f, 0.0f, 0.0f}));
+    CHECK(rejects({1e-8f, 0.0f, 0.0f, 0.0f}));
+    CHECK(rejects({3e38f, 3e38f, 0.0f, 0.0f})); // the sum overflows to Inf
+
+    const std::vector<Vec4> in{{2.0f, 1.0f, 1.0f, 0.0f}, {0.1f, 0.1f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f, 0.0f}};
+    auto out = render::normalize_skin_weights(in);
+    REQUIRE(out.has_value());
+    for (const Vec4& w : *out) CHECK(std::abs(w.x + w.y + w.z + w.w - 1.0f) < 1e-6f);
+    CHECK(std::abs((*out)[0].x - 0.5f) < 1e-6f);
+    CHECK(std::abs((*out)[1].y - 0.5f) < 1e-6f);
+    CHECK((*out)[2] == Vec4(1.0f, 0.0f, 0.0f, 0.0f));
+
+    // The renderer applies the same rule before anything reaches the GPU.
+    auto dev = rhi::create_rhi_device({.headless = true, .enable_validation = true});
+    if (!dev) {
+        SKIP("Headless Vulkan unavailable: " << dev.error().message);
+    }
+    WalkerRig w = load_walker();
+    for (const Vec4 bad : {Vec4(nan, 0.0f, 0.0f, 0.0f), Vec4(-1.0f, 2.0f, 0.0f, 0.0f), Vec4(0.0f)}) {
+        render::SkinnedMeshGpuData data = gpu_data(w.rig.meshes[0]);
+        data.weights[7] = bad;
+        render::SkinnedMeshRenderer renderer;
+        CHECK_FALSE(renderer.initialize(**dev, data, 19, {.width = 16, .height = 16}).has_value());
+    }
+    render::SkinnedMeshGpuData scaled = gpu_data(w.rig.meshes[0]);
+    for (Vec4& wt : scaled.weights) wt *= 3.0f; // un-normalized but valid: accepted
+    render::SkinnedMeshRenderer renderer;
+    REQUIRE(renderer.initialize(**dev, scaled, 19, {.width = 16, .height = 16}).has_value());
+    // With an identity palette the skinned position equals the rest position only if the GPU got
+    // weights summing to 1 (un-normalized x3 weights would triple it).
+    const std::vector<Mat4> identity(19, Mat4(1.0f));
+    REQUIRE(renderer.skin(identity).has_value());
+    auto skinned = renderer.read_skinned_positions();
+    REQUIRE(skinned.has_value());
+    f32 worst = 0.0f;
+    for (usize i = 0; i < skinned->size(); ++i) worst = (std::max)(worst, glm::length((*skinned)[i] - scaled.positions[i]));
+    CHECK(worst < 1e-5f);
 }
