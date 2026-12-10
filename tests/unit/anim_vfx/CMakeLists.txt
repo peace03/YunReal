@@ -18,11 +18,14 @@ target_link_libraries(yr_anim_vfx_tests
         yr::render_rdg
         yr::render_pbr
         yr::render_vfx
+        yr::render_skin
         yr::asset
         yr::ai_bridge
         glaze::glaze
         Catch2::Catch2WithMain
         yr_compiler_options
 )
+
+target_compile_definitions(yr_anim_vfx_tests PRIVATE YR_SAMPLES_DIR="${PROJECT_SOURCE_DIR}/samples")
 
 catch_discover_tests(yr_anim_vfx_tests)

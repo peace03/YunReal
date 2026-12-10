@@ -190,3 +190,21 @@ Every rendering milestone saves golden reference PNGs under `tests/visual_golden
 - `params` 안의 문자열 `"@step.a.0.b"`는 그 스텝 출력 JSON의 값(타입 유지)으로 바뀝니다. `"@@…"`는 `@`로 시작하는 리터럴입니다. 참조는 암묵적 의존성입니다.
 - 스텝의 `passed`는 출력의 `passed` 불리언, 없으면 `ok` 불리언, 둘 다 없으면 참입니다. `only_if_pass` 대상이 실행되지 않았거나 통과하지 않으면 `skipped`, 읽는 스텝이 `failed`/`skipped`면 역시 `skipped`, 도구 오류는 `failed`(독립 스텝은 계속 실행).
 - 영수증: `status`(`ok` = 실패한 스텝 없음, `failed`, dry_run은 `valid`), `passed`(전 스텝 실행·통과), `order`, 스텝별 `status`·`duration_ms`·`passed`·`summary`(최상위 스칼라 최대 8개)·`output`(full 모드). `output_mode:"gate"`는 통과하지 못한 스텝만 실패 목록으로 담은 1,800 바이트 이하 게이트 응답입니다.
+
+## 9. AI UX P2: GPU 스키닝 · 클립 임포트/편집 · 모션 QA (`anim.*`)
+
+클린룸 구현입니다(외부 AGPL 코드·스키마를 열람하거나 이식하지 않았고, 표준 스키닝·수치 미분·계산 기하 알고리즘으로 새로 설계했습니다). 실측 수치는 `docs/experiments/exp_ff_p2_motion/REPORT.md`에 있습니다.
+
+### 9.1 glTF 리그와 GPU 스키닝
+- `yr_animation` `gltf_rig.hpp`: `load_gltf_rig()`가 스킨 관절(부모를 스킨 안으로 재매핑, 관절이 아닌 조상 노드 변환은 루트 관절에 접음)·IBM·TRS 애니메이션(LINEAR, STEP은 다음 키 직전 복제 키, CUBICSPLINE은 값만)·스킨 메시(POSITION·NORMAL·JOINTS_0·WEIGHTS_0, 가중치 정규화)를 읽습니다. 트랙 순서 = 스킨 관절 순서 = 팔레트 순서. `skin_vertices_lbs()`는 CPU 기준 LBS입니다.
+- `AnimationSystem::sample_pose()`는 ozz SamplingJob + LocalToModelJob 결과(로컬 TRS, 모델 행렬)를 돌려줍니다.
+- `yr_render_skin` `SkinnedMeshRenderer`(`shaders/skin/skinning.slang`): 컴퓨트 `cs_skin`이 본 팔레트(StructuredBuffer `float4x4`, 열 우선)로 정점별 4-본 LBS를 계산해 스키닝 버퍼(위치·법선)에 쓰고, 래스터 패스가 그 버퍼를 `SV_VertexID`로 읽어 깊이 시험·램버트로 그립니다. 메인 렌더 그래프와 독립입니다(본편 PBR 경로·ECS 연결은 다음 단계).
+
+### 9.2 클립 편집 (`yr_animation` `clip_edit.hpp`, MCP `anim.import`·`anim.edit`)
+- `ClipEditOp{op, joint, t0, t1, ...}`: `smooth`(창을 `fps` 격자로 재샘플 후 [1 2 1]/4 필터 `passes`회, 창 끝 키 고정), `bridge`(창 안쪽을 양 끝 값과 창 바깥 한 프레임 차분 기울기로 정한 3차 Hermite 곡선으로 교체 — 스파이크·점프 제거, 회전은 시작 키 기준 회전 벡터로 보간), `rotate_delta`(부모 공간 축·각도, `rotation' = delta(w·angle)·rotation`), `translate_delta`(부모 공간 오프셋), `retime`(구간 재생 속도 `speed`, 뒤 키 이동·길이 변경). 블렌드 `w(t)`: `bump`(smoothstep 진입·이탈 `blend_sec`), `ramp_hold`(구간에서 0→1, 이후 1 유지), `step`. 편집 창은 원 곡선 샘플로 조밀화하므로 창 밖 곡선은 변하지 않습니다. 잘못된 연산은 전부 거부(원자적).
+- 파일 `.yrclip.json`(`format:"yunreal.anim_clip.v1"`): 스켈레톤 바인드 포즈 + 관절별 `[time,x,y,z(,w)]` 키. `anim.import`는 glTF 애니메이션마다 하나를 쓰고(`overwrite` 없이는 덮어쓰지 않음, 전부 검증 후 기록), `anim.edit`는 `ops`를 순서대로 적용해 ozz로 빌드 검증 후 원자적으로 씁니다. 경로 규칙은 다른 MCP 파일 도구와 같습니다.
+
+### 9.3 모션 QA (`yr_animation` `motion_qa.hpp`, MCP `anim.qa`)
+- `sample_motion()`(ozz 샘플링) → `analyze_motion()`(순수 함수). 검사: `popping`(로컬 회전의 각가속도 = 쿼터니언 로그 각속도의 차분, 접지 전환 ±`contact_guard_sec` 밖), `jerk`(관절 모델 위치의 3차 차분; 조상 관절의 팝핑으로 설명되는 구간은 생략), `foot_slide`(접지 중인 접촉점의 수평 속도·이동 거리), `com_drift`(뼈 길이 가중 질량 중심의 지면 투영이 접지 접촉점 사각형들의 볼록 껍질에서 `support_margin_m` 넘게 벗어난 구간). 접지는 접촉점별 최저 높이 + `contact_height_m`. `impacts`(의도된 타격) 창과 겹치는 구간은 면제(`exempt`).
+- `suggested_edits`는 9.2 연산입니다: 팝핑 → 해당 관절 `smooth`(초과 비율로 통과 수·여유 프레임 결정), 저크 → 전 관절 `smooth`, 미끄러짐 → 루트 `translate_delta`(`ramp_hold`, 미끄러진 거리 상쇄), 드리프트 → 상체 균형 관절 `rotate_delta`(지지 다각형 쪽으로 기울임, 각가속도 한도의 절반을 넘지 않는 블렌드).
+- `anim.qa`는 `edits`를 먼저 적용한 뒤 분석합니다. `output_mode:"gate"`의 `suggested_patches`는 `{"op":"add","path":"/edits/-","value":<편집 연산>}`이라 같은 요청에 적용해 재실행하면 재검사가 되고, 같은 값을 `anim.edit`의 `ops`로 쓰면 고친 클립이 저장됩니다. `batch.run`에서 `anim.import → anim.qa(gate) → anim.edit(only_if_pass)`로 묶을 수 있습니다.

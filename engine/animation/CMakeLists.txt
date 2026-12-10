@@ -13,4 +13,5 @@ target_link_libraries(yr_animation
         ozz_animation
         ozz_animation_offline
         ozz_base
+        fastgltf::fastgltf
 )

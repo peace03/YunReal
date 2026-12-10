@@ -76,6 +76,11 @@ void register_mesh_tools(IMcpToolRegistry& registry,
                          const McpEngineHooks& hooks,
                          std::function<std::filesystem::path()> scene_dir);
 
+/// anim.import, anim.edit and anim.qa (mcp_anim_tools.cpp), with the same path rules.
+void register_anim_tools(IMcpToolRegistry& registry,
+                         const McpEngineHooks& hooks,
+                         std::function<std::filesystem::path()> scene_dir);
+
 /// look.list_presets and scene.apply_look_preset (mcp_look_tools.cpp).
 void register_look_tools(IMcpToolRegistry& registry,
                          const McpEngineHooks& hooks,
