@@ -12,12 +12,14 @@
 
 namespace yr::animation {
 
-/// Motion QA input limits (also enforced by sample_motion before it allocates): joints match the
-/// skeleton rule, frames cover 600 s at 240 fps, and joint-frames bound the sample memory.
+/// Motion QA input limits, also enforced by sample_motion before it builds ozz data or allocates:
+/// joints match the skeleton rule, frames cover 600 s at 240 fps, joint-frames bound the sample
+/// memory and clip keys match the clip edit limit.
 inline constexpr usize kMaxMotionJoints = 1024;
 inline constexpr u32 kMaxMotionFrames = 144'001;
 inline constexpr usize kMaxMotionJointFrames = usize{1} << 22;
 inline constexpr usize kMaxMotionOptionList = 256; ///< feet, impacts, ignore_joints
+inline constexpr usize kMaxMotionClipKeys = kMaxEditClipKeys; ///< keys over every channel of the sampled clip
 
 /// Uniformly sampled poses of one clip (frame-major arrays: [frame * joint_count + joint]).
 struct MotionSamples {
@@ -31,6 +33,7 @@ struct MotionSamples {
 };
 
 /// Samples `clip` with ozz (SamplingJob + LocalToModelJob) at `fps` from 0 to the clip end.
+/// Input over the limits above is rejected before any ozz skeleton or animation is built.
 [[nodiscard]] Result<MotionSamples> sample_motion(std::span<const JointDesc> skeleton, const ClipDesc& clip, f32 fps);
 
 /// Contact points of one foot (e.g. ankle and toe joints).

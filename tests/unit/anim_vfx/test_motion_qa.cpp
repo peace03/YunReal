@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <span>
 #include <string>
 
@@ -322,7 +323,29 @@ TEST_CASE("P2 motion QA and clip edits enforce joint / frame / key limits before
     const ClipDesc long_clip{.name = "long", .duration_sec = 600.0f, .tracks = std::vector<JointTrack>(chain.size())};
     auto big = sample_motion(chain, long_clip, 240.0f);
     REQUIRE_FALSE(big.has_value());
-    CHECK(big.error().message.find("limits") != std::string::npos);
+    CHECK(big.error().message.find("size limits") != std::string::npos);
+
+    // The limits are checked before ozz runs: each input below also carries something ozz would
+    // reject with its own message (a NaN key, too many joints), so getting the size-limit error
+    // proves no ozz skeleton or animation was built.
+    const f32 nan = std::numeric_limits<f32>::quiet_NaN();
+    ClipDesc poisoned = long_clip;
+    poisoned.tracks[0].translations.push_back({0.0f, Vec3(nan)});
+    auto pre_ozz = sample_motion(chain, poisoned, 240.0f); // joint-frames over the limit
+    REQUIRE_FALSE(pre_ozz.has_value());
+    CHECK(pre_ozz.error().message.find("size limits") != std::string::npos);
+    std::vector<JointDesc> too_many = chain;
+    too_many.push_back({.name = "extra", .parent = 0});
+    const ClipDesc short_clip{.name = "short", .duration_sec = 1.0f, .tracks = {}};
+    auto joints_over = sample_motion(too_many, short_clip, 30.0f); // build_skeleton says "joint count"
+    REQUIRE_FALSE(joints_over.has_value());
+    CHECK(joints_over.error().message.find("size limits") != std::string::npos);
+    ClipDesc many_keys{.name = "keys", .duration_sec = 1.0f, .tracks = std::vector<JointTrack>(walker().joints.size())};
+    many_keys.tracks[0].translations.assign(kMaxMotionClipKeys + 1u, {0.5f, Vec3(0.0f)});
+    many_keys.tracks[0].translations.front().value = Vec3(nan);
+    auto keys_over = sample_motion(walker().joints, many_keys, 30.0f);
+    REQUIRE_FALSE(keys_over.has_value());
+    CHECK(keys_over.error().message.find("size limits") != std::string::npos);
 
     // Clip edits: over-long input, retime chains past 600 s and windows past the key budget fail.
     const ClipDesc too_long{.name = "x", .duration_sec = 601.0f, .tracks = {}};
@@ -336,4 +359,22 @@ TEST_CASE("P2 motion QA and clip edits enforce joint / frame / key limits before
     REQUIRE_FALSE(budget.has_value()); // 144001 keys x 2048 channels
     CHECK(budget.error().message.find("keys") != std::string::npos);
     CHECK(apply_clip_edit(chain, long_clip, {.op = "smooth", .joint = "j3", .t0 = 0.0f, .t1 = 600.0f, .fps = 240.0f}).has_value());
+
+    // The budget counts exactly: keys a window replaces are subtracted. 14 joints keyed on both
+    // channels at 240 fps for 600 s hold 4032028 keys; re-smoothing one of them keeps the count,
+    // so it is accepted although count + window (4320030) is over the limit.
+    ClipDesc dense = long_clip;
+    for (usize j = 0; j < 14; ++j) {
+        for (u32 f = 0; f <= 144'000u; ++f) {
+            const f32 t = static_cast<f32>(f) / 240.0f;
+            dense.tracks[j].translations.push_back({t, Vec3(0.0f)});
+            dense.tracks[j].rotations.push_back({t, Quat(1, 0, 0, 0)});
+        }
+    }
+    REQUIRE(clip_key_count(dense) == 4'032'028u);
+    auto resmoothed = apply_clip_edit(chain, dense, {.op = "smooth", .joint = "j0", .t0 = 0.0f, .t1 = 600.0f, .fps = 240.0f});
+    REQUIRE(resmoothed.has_value());
+    CHECK(clip_key_count(*resmoothed) == 4'032'028u);
+    // A fresh joint adds a whole window on two channels and does not fit.
+    CHECK_FALSE(apply_clip_edit(chain, dense, {.op = "smooth", .joint = "j20", .t0 = 0.0f, .t1 = 600.0f, .fps = 240.0f}).has_value());
 }
