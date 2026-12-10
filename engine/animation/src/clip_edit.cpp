@@ -60,6 +60,16 @@ void densify(std::vector<K>& keys, const std::vector<f32>& times, Sampler sample
     keys = std::move(out);
 }
 
+/// Rejects an edit whose densified windows (`grid_keys` per channel, `channels` channels) could
+/// push the clip past kMaxEditClipKeys. Factors are bounded (grid <= 144002 for a 600 s window at
+/// 240 fps, channels <= 2 * 1024), so the product cannot overflow.
+[[nodiscard]] Result<void> key_budget(const ClipDesc& clip, usize grid_keys, usize channels) {
+    if (clip_key_count(clip) + grid_keys * channels > kMaxEditClipKeys) {
+        return make_error(ErrorCode::InvalidArgument, "Clip edit would exceed 4194304 keys; narrow the window or joint.");
+    }
+    return {};
+}
+
 struct Window {
     f32 t0;
     f32 t1;
@@ -234,8 +244,14 @@ f32 clip_edit_weight(const ClipEditOp& op, f32 t) noexcept {
 }
 
 Result<ClipDesc> apply_clip_edit(std::span<const JointDesc> skeleton, const ClipDesc& clip_in, const ClipEditOp& op) {
-    if (!(clip_in.duration_sec > 0.0f) || !std::isfinite(clip_in.duration_sec)) {
-        return make_error(ErrorCode::InvalidArgument, "Clip duration must be positive and finite.");
+    if (!(clip_in.duration_sec > 0.0f) || !(clip_in.duration_sec <= kMaxEditClipDurationSec)) {
+        return make_error(ErrorCode::InvalidArgument, "Clip duration must be in (0, 600] s for editing.");
+    }
+    if (clip_key_count(clip_in) > kMaxEditClipKeys) {
+        return make_error(ErrorCode::InvalidArgument, "Clip has more than 4194304 keys.");
+    }
+    if (skeleton.empty() || skeleton.size() > 1024) {
+        return make_error(ErrorCode::InvalidArgument, "Clip edit skeleton must have 1..1024 joints.");
     }
     if (clip_in.tracks.size() > skeleton.size()) {
         return make_error(ErrorCode::InvalidArgument, "Clip has more tracks than skeleton joints.");
@@ -276,6 +292,9 @@ Result<ClipDesc> apply_clip_edit(std::span<const JointDesc> skeleton, const Clip
             for (auto& k : tr.scales) k.time = remap_time(k.time, win->t0, win->t1, op.speed);
         }
         clip.duration_sec = remap_time(clip.duration_sec, win->t0, win->t1, op.speed);
+        if (!(clip.duration_sec <= kMaxEditClipDurationSec)) {
+            return make_error(ErrorCode::InvalidArgument, "retime would make the clip longer than 600 s.");
+        }
         return clip;
     }
 
@@ -291,6 +310,7 @@ Result<ClipDesc> apply_clip_edit(std::span<const JointDesc> skeleton, const Clip
     if (!joints) return std::unexpected(joints.error());
     if (is_bridge) {
         const auto times = grid(win->t0, win->t1, op.fps);
+        if (auto b = key_budget(clip, times.size(), joints->size() * 2u); !b) return std::unexpected(b.error());
         if (times.size() < 3u) return make_error(ErrorCode::InvalidArgument, "bridge window needs a key inside t0..t1.");
         const f32 step = 1.0f / op.fps;
         for (const usize j : *joints) {
@@ -309,6 +329,7 @@ Result<ClipDesc> apply_clip_edit(std::span<const JointDesc> skeleton, const Clip
     if (is_smooth) {
         if (op.passes == 0 || op.passes > 64) return make_error(ErrorCode::InvalidArgument, "smooth passes must be 1..64.");
         const auto times = grid(win->t0, win->t1, op.fps);
+        if (auto b = key_budget(clip, times.size(), joints->size() * 2u); !b) return std::unexpected(b.error());
         for (const usize j : *joints) smooth_track(clip.tracks[j], skeleton[j], times, op.passes);
         return clip;
     }
@@ -324,6 +345,7 @@ Result<ClipDesc> apply_clip_edit(std::span<const JointDesc> skeleton, const Clip
     // ramp_hold keeps the offset to the end of the clip: resample through the end.
     const f32 dense_end = op.blend == "ramp_hold" ? clip.duration_sec : win->t1;
     const auto times = grid(win->t0, dense_end, op.fps);
+    if (auto b = key_budget(clip, times.size(), 1u); !b) return std::unexpected(b.error());
     const usize j = joints->front();
     JointTrack& tr = clip.tracks[j];
     if (is_rotate) {

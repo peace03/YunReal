@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstring>
 #include <filesystem>
+#include <string>
 #include <system_error>
 
 namespace yr::render {
@@ -174,12 +175,12 @@ struct SkinnedMeshRenderer::Impl {
         return graphics("vs_ground", "fs_ground", {cbv}, ground_pso);
     }
 
-    Result<void> upload(const SkinnedMeshGpuData& mesh) {
+    Result<void> upload(const SkinnedMeshGpuData& mesh, const std::vector<Vec4>& weights) {
         std::vector<RestVertexGpu> rest_cpu(vertex_count);
         for (u32 i = 0; i < vertex_count; ++i) {
             const Vec3& p = mesh.positions[i];
             const Vec3& n = mesh.normals[i];
-            const Vec4& w = mesh.weights[i];
+            const Vec4& w = weights[i];
             rest_cpu[i] = {{p.x, p.y, p.z, 1.0f}, {n.x, n.y, n.z, 0.0f}, mesh.joints[i], {w.x, w.y, w.z, w.w}};
         }
         const u64 skinned_bytes = u64{vertex_count} * 32u;
@@ -217,6 +218,28 @@ SkinnedMeshRenderer::~SkinnedMeshRenderer() {
 SkinnedMeshRenderer::SkinnedMeshRenderer(SkinnedMeshRenderer&&) noexcept = default;
 SkinnedMeshRenderer& SkinnedMeshRenderer::operator=(SkinnedMeshRenderer&&) noexcept = default;
 
+Result<std::vector<Vec4>> normalize_skin_weights(std::span<const Vec4> weights) {
+    std::vector<Vec4> out;
+    out.reserve(weights.size());
+    for (usize i = 0; i < weights.size(); ++i) {
+        const Vec4& w = weights[i];
+        f32 sum = 0.0f;
+        for (int k = 0; k < 4; ++k) {
+            if (!std::isfinite(w[k]) || w[k] < 0.0f) {
+                return make_error(ErrorCode::InvalidArgument,
+                                  "Skin weights must be finite and non-negative (vertex " + std::to_string(i) + ").");
+            }
+            sum += w[k];
+        }
+        if (!(sum > kMinSkinWeightSum) || !std::isfinite(sum)) {
+            return make_error(ErrorCode::InvalidArgument,
+                              "Skin weights of a vertex must not all be zero (vertex " + std::to_string(i) + ").");
+        }
+        out.push_back(w / sum);
+    }
+    return out;
+}
+
 Result<void> SkinnedMeshRenderer::initialize(rhi::IRhiDevice& device, const SkinnedMeshGpuData& mesh, u32 joint_count,
                                              const SkinnedRenderDesc& desc) {
     impl_->release();
@@ -233,9 +256,11 @@ Result<void> SkinnedMeshRenderer::initialize(rhi::IRhiDevice& device, const Skin
     for (const u32 i : mesh.indices) {
         if (i >= n) return make_error(ErrorCode::InvalidArgument, "Skinned mesh index out of range.");
     }
+    auto weights = normalize_skin_weights(mesh.weights);
+    if (!weights) return std::unexpected(weights.error());
     for (usize i = 0; i < n; ++i) {
         for (int k = 0; k < 4; ++k) {
-            if (mesh.weights[i][k] != 0.0f && mesh.joints[i][static_cast<usize>(k)] >= joint_count) {
+            if ((*weights)[i][k] != 0.0f && mesh.joints[i][static_cast<usize>(k)] >= joint_count) {
                 return make_error(ErrorCode::InvalidArgument, "Skinned vertex references a joint past joint_count.");
             }
         }
@@ -254,7 +279,7 @@ Result<void> SkinnedMeshRenderer::initialize(rhi::IRhiDevice& device, const Skin
         impl_->release();
         return r;
     }
-    if (auto r = impl_->upload(mesh); !r) {
+    if (auto r = impl_->upload(mesh, *weights); !r) {
         impl_->release();
         return r;
     }

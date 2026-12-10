@@ -284,3 +284,56 @@ TEST_CASE("P2 motion QA validates its input", "[animation][motion_qa][p2][valida
     CHECK_FALSE(sample_motion(walker().joints, walker().walk, 0.0f).has_value());
 }
 
+
+TEST_CASE("P2 motion QA and clip edits enforce joint / frame / key limits before indexing", "[animation][motion_qa][clip_edit][p2][validation]") {
+    // Sizes that only "match" through a huge or wrapped product are rejected by the caps first.
+    MotionSamples tiny;
+    tiny.fps = 30.0f;
+    tiny.joint_names = {"root"};
+    tiny.parents = {-1};
+    for (const u32 frames : {kMaxMotionFrames + 1u, 0xFFFF'FFFFu}) {
+        tiny.frame_count = frames;
+        CHECK_FALSE(analyze_motion(tiny, {}).has_value());
+    }
+    MotionSamples wide;
+    wide.fps = 30.0f;
+    wide.frame_count = 4;
+    wide.joint_names.assign(kMaxMotionJoints + 1u, "j");
+    wide.parents.assign(kMaxMotionJoints + 1u, -1);
+    const usize n = wide.joint_names.size() * 4u;
+    wide.local_rotations.assign(n, Quat(1, 0, 0, 0));
+    wide.model_positions.assign(n, Vec3(0.0f));
+    wide.model_rotations.assign(n, Quat(1, 0, 0, 0));
+    CHECK_FALSE(analyze_motion(wide, {}).has_value()); // consistent sizes, but over 1024 joints
+
+    // A walker sample within the limits still passes validation; option lists are capped.
+    auto s = sample_motion(walker().joints, walker().walk, 30.0f);
+    REQUIRE(s.has_value());
+    MotionQaOptions many;
+    many.impacts.assign(kMaxMotionOptionList + 1u, MotionImpact{.time_sec = 0.5f});
+    CHECK_FALSE(analyze_motion(*s, many).has_value());
+
+    // 1024 joints x 600 s at 240 fps is over the joint-frame budget: refused before sampling.
+    std::vector<JointDesc> chain(1024);
+    for (usize i = 0; i < chain.size(); ++i) {
+        chain[i].name = "j" + std::to_string(i);
+        chain[i].parent = static_cast<i32>(i) - 1;
+    }
+    const ClipDesc long_clip{.name = "long", .duration_sec = 600.0f, .tracks = std::vector<JointTrack>(chain.size())};
+    auto big = sample_motion(chain, long_clip, 240.0f);
+    REQUIRE_FALSE(big.has_value());
+    CHECK(big.error().message.find("limits") != std::string::npos);
+
+    // Clip edits: over-long input, retime chains past 600 s and windows past the key budget fail.
+    const ClipDesc too_long{.name = "x", .duration_sec = 601.0f, .tracks = {}};
+    CHECK_FALSE(apply_clip_edit(walker().joints, too_long, {.op = "smooth", .t0 = 0, .t1 = 1}).has_value());
+    const std::vector<ClipEditOp> stretch{{.op = "retime", .t0 = 0.0f, .t1 = 2.0f, .speed = 0.05f},
+                                          {.op = "retime", .t0 = 0.0f, .t1 = 40.0f, .speed = 0.05f}};
+    auto stretched = apply_clip_edits(walker().joints, walker().walk, stretch); // 2 s -> 40 s -> 800 s
+    REQUIRE_FALSE(stretched.has_value());
+    CHECK(stretched.error().message.find("600") != std::string::npos);
+    auto budget = apply_clip_edit(chain, long_clip, {.op = "smooth", .t0 = 0.0f, .t1 = 600.0f, .fps = 240.0f});
+    REQUIRE_FALSE(budget.has_value()); // 144001 keys x 2048 channels
+    CHECK(budget.error().message.find("keys") != std::string::npos);
+    CHECK(apply_clip_edit(chain, long_clip, {.op = "smooth", .joint = "j3", .t0 = 0.0f, .t1 = 600.0f, .fps = 240.0f}).has_value());
+}

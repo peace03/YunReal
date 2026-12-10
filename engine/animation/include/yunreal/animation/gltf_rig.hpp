@@ -19,7 +19,7 @@ struct SkinnedMeshData {
     std::vector<Vec3> positions;
     std::vector<Vec3> normals;
     std::vector<std::array<u32, 4>> joints;
-    std::vector<Vec4> weights; ///< normalized to sum 1
+    std::vector<Vec4> weights; ///< divided by their sum; NaN, negative or all-zero rejects the file
     std::vector<u32> indices;
 };
 

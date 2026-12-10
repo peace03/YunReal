@@ -22,6 +22,12 @@ struct SkinnedMeshGpuData {
     std::vector<u32> indices;
 };
 
+/// Skin weight rule (the same as load_gltf_rig): every weight must be finite and >= 0 and the
+/// four must sum to more than kMinSkinWeightSum; valid weights are divided by their sum so they
+/// add up to 1. NaN / Inf, negative and all-zero weights are rejected with the vertex index.
+inline constexpr f32 kMinSkinWeightSum = 1e-6f;
+[[nodiscard]] Result<std::vector<Vec4>> normalize_skin_weights(std::span<const Vec4> weights);
+
 struct SkinnedRenderDesc {
     u32 width = 480;
     u32 height = 480;
@@ -43,7 +49,8 @@ public:
     SkinnedMeshRenderer(SkinnedMeshRenderer&&) noexcept;
     SkinnedMeshRenderer& operator=(SkinnedMeshRenderer&&) noexcept;
 
-    /// Validates the mesh, compiles the shaders and uploads the bind-space vertices.
+    /// Validates the mesh (normalize_skin_weights, index and joint ranges), compiles the shaders
+    /// and uploads the bind-space vertices with the normalized weights.
     /// `device` must outlive this renderer.
     [[nodiscard]] Result<void> initialize(rhi::IRhiDevice& device, const SkinnedMeshGpuData& mesh, u32 joint_count,
                                           const SkinnedRenderDesc& desc);

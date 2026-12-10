@@ -11,12 +11,15 @@
 #include <cstring>
 #include <filesystem>
 #include <optional>
+#include <string>
 #include <system_error>
 #include <variant>
 
 namespace yr::animation {
 
 namespace {
+
+constexpr f32 kMinWeightSum = 1e-6f; // = render::kMinSkinWeightSum
 
 std::filesystem::path path_from_utf8(std::string_view utf8) {
     return std::filesystem::path(std::u8string_view(reinterpret_cast<const char8_t*>(utf8.data()), utf8.size()));
@@ -196,14 +199,21 @@ template <class T>
             }
         }
         for (usize i = 0; i < n; ++i) {
-            const Vec4 w = glm::max((*wgt)[i], Vec4(0.0f));
+            // Same rule as render::normalize_skin_weights: finite, >= 0, not all zero; then / sum.
+            const Vec4 w = (*wgt)[i];
             const f32 sum = w.x + w.y + w.z + w.w;
+            const bool valid = std::isfinite(w.x) && std::isfinite(w.y) && std::isfinite(w.z) && std::isfinite(w.w) &&
+                               w.x >= 0.0f && w.y >= 0.0f && w.z >= 0.0f && w.w >= 0.0f && std::isfinite(sum);
+            if (!valid || !(sum > kMinWeightSum)) {
+                return make_error(ErrorCode::ParseError, "Skinned glTF vertex " + std::to_string(i) +
+                                                             " has NaN, negative or all-zero WEIGHTS_0.");
+            }
             const glm::u16vec4 j = (*jnt)[i];
             out.positions.push_back((*pos)[i]);
             const f32 nl = glm::length(nrm[i]);
             out.normals.push_back(nl > 1e-12f ? nrm[i] / nl : Vec3(0.0f, 1.0f, 0.0f));
             out.joints.push_back({j.x, j.y, j.z, j.w});
-            out.weights.push_back(sum > 1e-8f ? w / sum : Vec4(1.0f, 0.0f, 0.0f, 0.0f));
+            out.weights.push_back(w / sum);
         }
     }
     return out;
