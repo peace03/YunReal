@@ -7,7 +7,8 @@ add_executable(yr_anim_vfx_tests
     ${CMAKE_CURRENT_SOURCE_DIR}/../../../apps/yunreal_cli/src/vfx_review_sheet.cpp
 )
 
-target_include_directories(yr_anim_vfx_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../../apps/yunreal_cli/src")
+target_include_directories(yr_anim_vfx_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../../../apps/yunreal_cli/src"
+    "${PROJECT_SOURCE_DIR}/tests/support")
 
 target_link_libraries(yr_anim_vfx_tests
     PRIVATE

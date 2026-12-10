@@ -7,6 +7,7 @@ add_executable(yr_ai_bridge_tests
     test_mesh_tools.cpp
     test_qa_dag_tools.cpp
     test_review_pack.cpp
+    test_rig_tools.cpp
     test_scene_save_paths.cpp
 )
 
@@ -18,6 +19,7 @@ target_link_libraries(yr_ai_bridge_tests
         yr::asset
         yr::scene
         yr::ai_bridge
+        yr::animation
         Catch2::Catch2WithMain
         yr_compiler_options
 )

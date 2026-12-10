@@ -81,6 +81,11 @@ void register_anim_tools(IMcpToolRegistry& registry,
                          const McpEngineHooks& hooks,
                          std::function<std::filesystem::path()> scene_dir);
 
+/// rig.qa, rig.weight_edit and rig.auto (mcp_rig_tools.cpp, mcp_rig_auto_tool.cpp), same path rules.
+void register_rig_tools(IMcpToolRegistry& registry,
+                        const McpEngineHooks& hooks,
+                        std::function<std::filesystem::path()> scene_dir);
+
 /// look.list_presets and scene.apply_look_preset (mcp_look_tools.cpp).
 void register_look_tools(IMcpToolRegistry& registry,
                          const McpEngineHooks& hooks,
