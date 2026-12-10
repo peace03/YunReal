@@ -767,6 +767,7 @@ void register_default_tools(IMcpToolRegistry& registry,
         return hooks.active_scene_dir ? hooks.active_scene_dir() : *loaded_dir;
     });
 
+    register_anim_tools(registry, hooks, scene_dir_fn);
     register_look_tools(registry, hooks, world, scene_dir_fn);
     register_frame_qa_tool(registry, hooks, world);
 

@@ -325,6 +325,61 @@ Result<std::vector<Mat4>> AnimationSystem::evaluate(SkeletonHandle skeleton,
     return palette;
 }
 
+Result<PoseSample> AnimationSystem::sample_pose(SkeletonHandle skeleton, ClipHandle clip_handle,
+                                               f32 time_sec) const {
+    const SkeletonData* sk = impl_->find(skeleton);
+    const ClipData* clip = impl_->find(clip_handle);
+    if (!sk || !clip || clip->skeleton_index != skeleton.index) {
+        return make_error(ErrorCode::InvalidArgument, "Invalid skeleton or clip handle for sample_pose.");
+    }
+    if (!std::isfinite(time_sec)) {
+        return make_error(ErrorCode::InvalidArgument, "sample_pose time must be finite.");
+    }
+    const ozz::animation::Skeleton& ozz_skel = *sk->skeleton;
+    const int num_joints = ozz_skel.num_joints();
+    std::vector<ozz::math::SoaTransform> local(static_cast<usize>(ozz_skel.num_soa_joints()));
+    ozz::animation::SamplingJob::Context context(num_joints);
+    ozz::animation::SamplingJob job;
+    job.animation = clip->animation.get();
+    job.context = &context;
+    job.ratio = std::clamp(time_sec / clip->animation->duration(), 0.0f, 1.0f);
+    job.output = ozz::make_span(local);
+    if (!job.Run()) {
+        return make_error(ErrorCode::InvalidArgument, "ozz SamplingJob failed.");
+    }
+    std::vector<ozz::math::Float4x4> models(static_cast<usize>(num_joints) + 3u);
+    ozz::animation::LocalToModelJob l2m;
+    l2m.skeleton = &ozz_skel;
+    l2m.input = ozz::make_span(local);
+    l2m.output = ozz::make_span(models);
+    if (!l2m.Run()) {
+        return make_error(ErrorCode::InvalidArgument, "ozz LocalToModelJob failed.");
+    }
+    PoseSample out;
+    out.local.resize(sk->joints.size());
+    out.model.resize(sk->joints.size());
+    for (usize i = 0; i < sk->joints.size(); ++i) {
+        const usize oz = static_cast<usize>(sk->ozz_index[i]);
+        const ozz::math::SoaTransform& soa = local[oz / 4u];
+        const usize lane = oz % 4u;
+        const ozz::math::SimdFloat4* parts[10] = {&soa.translation.x, &soa.translation.y, &soa.translation.z,
+                                                   &soa.rotation.x,    &soa.rotation.y,    &soa.rotation.z,
+                                                   &soa.rotation.w,    &soa.scale.x,       &soa.scale.y,
+                                                   &soa.scale.z};
+        f32 c[10];
+        for (int k = 0; k < 10; ++k) {
+            f32 lanes[4];
+            ozz::math::StorePtrU(*parts[k], lanes); // the 4 joints of this SoA block
+            c[k] = lanes[lane];
+        }
+        out.local[i] = {.translation = {c[0], c[1], c[2]},
+                        .rotation = Quat{c[6], c[3], c[4], c[5]},
+                        .scale = {c[7], c[8], c[9]}};
+        out.model[i] = to_glm(models[oz]);
+    }
+    return out;
+}
+
 Result<void> AnimationSystem::sync_from_ecs(ecs::World& world, f32 dt) {
     if (!(dt >= 0.0f) || !std::isfinite(dt)) {
         return make_error(ErrorCode::InvalidArgument, "dt must be finite and non-negative.");

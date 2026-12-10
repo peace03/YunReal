@@ -1,0 +1,13 @@
+add_library(yr_render_skin STATIC
+    src/skinned_mesh_renderer.cpp
+)
+add_library(yr::render_skin ALIAS yr_render_skin)
+
+target_link_libraries(yr_render_skin
+    PUBLIC
+        yr_render_headers
+        yr::rhi
+        yr::asset
+        yr::core
+        yr_compiler_options
+)

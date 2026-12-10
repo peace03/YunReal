@@ -7,6 +7,7 @@ target_include_directories(yr_render_headers
 add_subdirectory(rdg)
 add_subdirectory(pbr)
 add_subdirectory(postfx)
+add_subdirectory(skin)
 if(YR_ENABLE_PHASE3_SUBSYSTEMS)
     add_subdirectory(meshlet)
     add_subdirectory(rt_gi)
@@ -21,6 +22,7 @@ target_link_libraries(yr_render
         yr::render_rdg
         yr::render_pbr
         yr::render_postfx
+        yr::render_skin
 )
 
 if(YR_ENABLE_PHASE3_SUBSYSTEMS)

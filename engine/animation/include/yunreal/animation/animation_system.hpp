@@ -59,6 +59,19 @@ struct ClipDesc {
     std::vector<JointTrack> tracks; // one per skeleton joint
 };
 
+/// Local (parent-space) transform of one joint.
+struct JointPose {
+    Vec3 translation{0.0f};
+    Quat rotation{1.0f, 0.0f, 0.0f, 0.0f};
+    Vec3 scale{1.0f};
+};
+
+/// One sampled pose in skeleton desc joint order: local transforms and model-space matrices.
+struct PoseSample {
+    std::vector<JointPose> local;
+    std::vector<Mat4> model;
+};
+
 struct BlendLayer {
     ClipHandle clip{};
     f32 time_sec = 0.0f;
@@ -84,6 +97,10 @@ public:
     /// (model * inverse_bind), one Mat4 per joint.
     [[nodiscard]] Result<std::vector<Mat4>> evaluate(SkeletonHandle skeleton,
                                                      std::span<const BlendLayer> layers) const;
+
+    /// Samples one clip at `time_sec` (clamped to the clip) and returns local and model transforms
+    /// (no inverse bind). Motion QA reads poses through this.
+    [[nodiscard]] Result<PoseSample> sample_pose(SkeletonHandle skeleton, ClipHandle clip, f32 time_sec) const;
 
     /// Advances ECS AnimationPlayer components by dt.
     [[nodiscard]] Result<void> sync_from_ecs(ecs::World& world, f32 dt);
