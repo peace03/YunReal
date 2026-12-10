@@ -1,6 +1,7 @@
-// rig.qa / rig.weight_edit MCP tools: the clean walker passes the gate, a rig with injected
+// rig.qa / rig.weight_edit / rig.auto MCP tools: the clean walker passes the gate, a rig with injected
 // defects (bleed, spike, twist spread) fails it, the RFC 6902 patches appended to /weight_edits
-// make the re-check pass, rig.weight_edit writes the fixed rig, and the source stays unchanged.
+// make the re-check pass, rig.weight_edit writes the fixed rig, rig.auto rigs and skins a static
+// humanoid, and the sources stay unchanged.
 #include <catch2/catch_test_macros.hpp>
 
 #include "rig_defects.hpp"
@@ -174,5 +175,36 @@ TEST_CASE("batch.run: rig.qa gate -> rig.weight_edit only when the QA passes", "
     CHECK(bad["steps"].get_array()[1]["status"].get_string() == "skipped");
     CHECK_FALSE(fs::exists(p.scene / "chars" / "broken_copy.glb"));
     auto idx = p.ok("tools.domain", R"({"domain":"rig"})");
-    CHECK(idx["tools"].get_array().size() >= 2u);
+    CHECK(idx["tools"].get_array().size() >= 3u);
+}
+
+TEST_CASE("rig.auto: static humanoid -> skinned glTF that walks and passes rig.qa", "[ai_bridge][rig][autorig]") {
+    Project p;
+    fs::copy_file(fs::path(YR_SAMPLES_DIR) / "rig" / "humanoid_a.glb", p.scene / "chars" / "humanoid_a.glb");
+    const std::string before = file_bytes(p.scene / "chars" / "humanoid_a.glb");
+    auto r = p.ok("rig.auto", R"({"source_path":"chars/humanoid_a.glb","out_path":"chars/humanoid_a_rig.glb","clip_source":"chars/walker.gltf"})");
+    CHECK(r["ok"].get_boolean());
+    CHECK(r["joints"].get_array().size() == 19u);
+    CHECK(r["joints"].get_array()[0]["role"].get_string() == "pelvis");
+    CHECK(r["bind_method"].get_string() == "geodesic");
+    CHECK(r["clips"].get_number() == 1);
+    CHECK(r["qa"]["passed"].get_boolean());
+    CHECK(file_bytes(p.scene / "chars" / "humanoid_a.glb") == before);
+    // The written rig loads as a skinned glTF and passes the rig.qa gate from disk.
+    auto rig = yr::animation::load_gltf_rig((p.scene / "chars" / "humanoid_a_rig.glb").string());
+    REQUIRE(rig.has_value());
+    CHECK(rig->skin.joints.size() == 19u);
+    CHECK(rig->clips.size() == 1u);
+    CHECK(p.ok("rig.qa", R"({"source_path":"chars/humanoid_a_rig.glb","output_mode":"gate"})")["passed"].get_boolean());
+    // Landmarks are applied; bad requests are errors and the source is never the target.
+    auto lm = p.ok("rig.auto", R"({"source_path":"chars/humanoid_a.glb","out_path":"chars/lm.glb","qa":false,"landmarks":[{"role":"head","position":[0,1.46,0]}]})");
+    CHECK(lm["landmarks_applied"].get_array().size() == 1u);
+    CHECK_FALSE(lm.contains("qa"));
+    CHECK_FALSE(p.call("rig.auto", R"({"source_path":"chars/humanoid_a.glb","out_path":"chars/humanoid_a.glb","overwrite":true})").has_value());
+    CHECK_FALSE(p.call("rig.auto", R"({"source_path":"chars/humanoid_a.glb","out_path":"chars/lm.glb"})").has_value());
+    CHECK_FALSE(p.call("rig.auto", R"({"source_path":"chars/humanoid_a.glb","out_path":"chars/x.glb","voxel_resolution":4096})").has_value());
+    CHECK_FALSE(p.call("rig.auto", R"({"source_path":"chars/humanoid_a.glb","out_path":"chars/x.glb","bind_method":"heat"})").has_value());
+    CHECK_FALSE(p.call("rig.auto", R"({"source_path":"chars/humanoid_a.glb","out_path":"chars/x.glb","landmarks":[{"role":"tail","position":[0,0,0]}]})").has_value());
+    CHECK_FALSE(p.call("rig.auto", R"({"source_path":"../../../outside.glb","out_path":"chars/x.glb"})").has_value());
+    CHECK(file_bytes(p.scene / "chars" / "humanoid_a.glb") == before);
 }
