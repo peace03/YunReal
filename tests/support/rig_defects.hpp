@@ -85,14 +85,17 @@ inline usize spike(SkinnedMeshData& m, std::span<const JointDesc> joints, u32 v,
     return 1;
 }
 
-/// Vertices bound only to `bone` get `share` of it and 1 - share of its parent (a blend spread
+/// Vertices bound (>= 95%) to `bone` get `share` of it and 1 - share of its parent (a blend spread
 /// over the whole bone).
 inline usize spread(SkinnedMeshData& m, std::span<const JointDesc> joints, const std::string& bone, f32 share = 0.55f) {
     const u32 b = joint(joints, bone);
     const i32 p = joints[b].parent;
     usize count = 0;
     for (usize v = 0; v < m.positions.size(); ++v) {
-        if (m.joints[v][0] != b || m.weights[v][0] < 0.999f) continue;
+        if (dominant(m, v) != b) continue;
+        f32 w = 0.0f;
+        for (int k = 0; k < 4; ++k) w += m.joints[v][static_cast<usize>(k)] == b ? m.weights[v][k] : 0.0f;
+        if (w < 0.95f) continue;
         set_weights(m, v, {{b, share}, {static_cast<u32>(p), 1.0f - share}});
         ++count;
     }

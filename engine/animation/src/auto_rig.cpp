@@ -171,7 +171,8 @@ Result<BodyScan> scan_body(std::span<const Vec3> positions, std::span<const u32>
     for (usize i = 0; i < g.cells.size(); ++i) scan.dbf[i] = field[g.cells[i]];
     scan.floor = g.bounds_min.y;
     scan.height = g.bounds_max.y - g.bounds_min.y;
-    if (scan.height < 0.5f * std::max(g.bounds_max.x - g.bounds_min.x, g.bounds_max.z - g.bounds_min.z) * 0.5f) {
+    // A standing humanoid (arms included) is not much wider than tall; a lying one is.
+    if (scan.height < 0.25f * std::max(g.bounds_max.x - g.bounds_min.x, g.bounds_max.z - g.bounds_min.z)) {
         return make_error(ErrorCode::InvalidArgument, "Mesh is not an upright humanoid (Y up expected).");
     }
     find_frame(scan, options);
