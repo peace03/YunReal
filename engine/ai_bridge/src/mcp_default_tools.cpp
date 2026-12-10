@@ -768,6 +768,7 @@ void register_default_tools(IMcpToolRegistry& registry,
     });
 
     register_anim_tools(registry, hooks, scene_dir_fn);
+    register_rig_tools(registry, hooks, scene_dir_fn);
     register_look_tools(registry, hooks, world, scene_dir_fn);
     register_frame_qa_tool(registry, hooks, world);
 
