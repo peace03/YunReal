@@ -11,6 +11,15 @@ Result<MotionSamples> sample_motion(std::span<const JointDesc> skeleton, const C
     if (!(clip.duration_sec > 0.0f) || !std::isfinite(clip.duration_sec) || clip.duration_sec > 600.0f) {
         return make_error(ErrorCode::InvalidArgument, "Clip duration must be in (0, 600] s for motion sampling.");
     }
+    // Every size limit is checked before ozz builds the skeleton and clip, so oversized input
+    // costs nothing. frame_count <= 144001 and joints <= 1024, so the product cannot overflow.
+    const usize joints = skeleton.size();
+    const u32 frame_count = static_cast<u32>(std::floor(clip.duration_sec * fps + 1e-3f)) + 1u;
+    if (joints == 0 || joints > kMaxMotionJoints || frame_count > kMaxMotionFrames ||
+        static_cast<usize>(frame_count) * joints > kMaxMotionJointFrames || clip_key_count(clip) > kMaxMotionClipKeys) {
+        return make_error(ErrorCode::InvalidArgument, "Motion sampling exceeds the size limits (1024 joints, 144001 frames, "
+                                                      "4194304 joint-frames, 4194304 clip keys).");
+    }
     AnimationSystem sys;
     SkeletonDesc desc{.joints = std::vector<JointDesc>(skeleton.begin(), skeleton.end())};
     auto sk = sys.build_skeleton(desc);
@@ -20,14 +29,7 @@ Result<MotionSamples> sample_motion(std::span<const JointDesc> skeleton, const C
 
     MotionSamples out;
     out.fps = fps;
-    out.frame_count = static_cast<u32>(std::floor(clip.duration_sec * fps + 1e-3f)) + 1u;
-    const usize joints = skeleton.size();
-    // frame_count <= 144001 and joints <= 1024, so the product cannot overflow.
-    if (joints == 0 || joints > kMaxMotionJoints || out.frame_count > kMaxMotionFrames ||
-        static_cast<usize>(out.frame_count) * joints > kMaxMotionJointFrames) {
-        return make_error(ErrorCode::InvalidArgument, "Motion sampling exceeds the joint / frame limits (1024 joints, "
-                                                      "144001 frames, 4194304 joint-frames).");
-    }
+    out.frame_count = frame_count;
     for (const auto& j : skeleton) {
         out.joint_names.push_back(j.name);
         out.parents.push_back(j.parent);

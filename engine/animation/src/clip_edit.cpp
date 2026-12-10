@@ -35,7 +35,10 @@ void normalize_keys(std::vector<K>& keys, f32 duration) {
     std::vector<f32> out{t0};
     const f32 step = 1.0f / fps;
     const f32 gap = (std::max)(kTimeEps, 0.25f * step);
-    for (f32 t = (std::floor(t0 * fps) + 1.0f) * step; t < t1 - gap; t += step) {
+    // Index-based (k / fps), not accumulated, so long windows keep exact frame times.
+    for (f64 k = std::floor(static_cast<f64>(t0) * fps) + 1.0;; k += 1.0) {
+        const f32 t = static_cast<f32>(k / static_cast<f64>(fps));
+        if (!(t < t1 - gap)) break;
         if (t > t0 + gap) out.push_back(t);
     }
     if (t1 > t0 + kTimeEps) out.push_back(t1);
@@ -60,11 +63,24 @@ void densify(std::vector<K>& keys, const std::vector<f32>& times, Sampler sample
     keys = std::move(out);
 }
 
-/// Rejects an edit whose densified windows (`grid_keys` per channel, `channels` channels) could
-/// push the clip past kMaxEditClipKeys. Factors are bounded (grid <= 144002 for a 600 s window at
-/// 240 fps, channels <= 2 * 1024), so the product cannot overflow.
-[[nodiscard]] Result<void> key_budget(const ClipDesc& clip, usize grid_keys, usize channels) {
-    if (clip_key_count(clip) + grid_keys * channels > kMaxEditClipKeys) {
+/// Rejects an edit whose densified windows would push the clip past kMaxEditClipKeys. densify()
+/// replaces the keys inside [times.front(), times.back()] of each edited channel with `times`, so
+/// those keys are subtracted before the grid is added (exact count, not a conservative bound).
+/// Factors are bounded (grid <= 144002 for a 600 s window at 240 fps, <= 1024 joints).
+[[nodiscard]] Result<void> key_budget(const ClipDesc& clip, std::span<const usize> joints, const std::vector<f32>& times,
+                                      bool translations, bool rotations) {
+    const f32 t0 = times.front() - kTimeEps;
+    const f32 t1 = times.back() + kTimeEps;
+    const auto inside = [&](const auto& keys) {
+        return static_cast<usize>(std::ranges::count_if(keys, [&](const auto& k) { return k.time >= t0 && k.time <= t1; }));
+    };
+    usize total = clip_key_count(clip);
+    for (const usize j : joints) {
+        const JointTrack& tr = clip.tracks[j];
+        if (translations) total = total - inside(tr.translations) + times.size();
+        if (rotations) total = total - inside(tr.rotations) + times.size();
+    }
+    if (total > kMaxEditClipKeys) {
         return make_error(ErrorCode::InvalidArgument, "Clip edit would exceed 4194304 keys; narrow the window or joint.");
     }
     return {};
@@ -310,7 +326,7 @@ Result<ClipDesc> apply_clip_edit(std::span<const JointDesc> skeleton, const Clip
     if (!joints) return std::unexpected(joints.error());
     if (is_bridge) {
         const auto times = grid(win->t0, win->t1, op.fps);
-        if (auto b = key_budget(clip, times.size(), joints->size() * 2u); !b) return std::unexpected(b.error());
+        if (auto b = key_budget(clip, *joints, times, true, true); !b) return std::unexpected(b.error());
         if (times.size() < 3u) return make_error(ErrorCode::InvalidArgument, "bridge window needs a key inside t0..t1.");
         const f32 step = 1.0f / op.fps;
         for (const usize j : *joints) {
@@ -329,7 +345,7 @@ Result<ClipDesc> apply_clip_edit(std::span<const JointDesc> skeleton, const Clip
     if (is_smooth) {
         if (op.passes == 0 || op.passes > 64) return make_error(ErrorCode::InvalidArgument, "smooth passes must be 1..64.");
         const auto times = grid(win->t0, win->t1, op.fps);
-        if (auto b = key_budget(clip, times.size(), joints->size() * 2u); !b) return std::unexpected(b.error());
+        if (auto b = key_budget(clip, *joints, times, true, true); !b) return std::unexpected(b.error());
         for (const usize j : *joints) smooth_track(clip.tracks[j], skeleton[j], times, op.passes);
         return clip;
     }
@@ -345,7 +361,9 @@ Result<ClipDesc> apply_clip_edit(std::span<const JointDesc> skeleton, const Clip
     // ramp_hold keeps the offset to the end of the clip: resample through the end.
     const f32 dense_end = op.blend == "ramp_hold" ? clip.duration_sec : win->t1;
     const auto times = grid(win->t0, dense_end, op.fps);
-    if (auto b = key_budget(clip, times.size(), 1u); !b) return std::unexpected(b.error());
+    if (auto b = key_budget(clip, std::span<const usize>(&joints->front(), 1), times, is_translate, is_rotate); !b) {
+        return std::unexpected(b.error());
+    }
     const usize j = joints->front();
     JointTrack& tr = clip.tracks[j];
     if (is_rotate) {
