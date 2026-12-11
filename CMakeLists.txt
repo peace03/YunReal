@@ -27,6 +27,8 @@ option(YR_ENABLE_EDITOR "Enable Dear ImGui + ImGuizmo Editor and Player apps (Ph
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
+# Before any target, third-party ones included: compiler launcher, debug info format, link flags.
+include(BuildCache)
 include(CompilerOptions)
 include(Dependencies)
 include(RuntimeDlls)
