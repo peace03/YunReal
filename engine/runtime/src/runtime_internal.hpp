@@ -73,6 +73,7 @@ struct CachedMeshPart {
     u32 first_index = 0;
     u32 index_count = 0;
     render::PbrMaterialData material{};
+    std::string material_name; ///< glTF material name (empty without one); foliage part overrides
 };
 
 struct CachedGpuMesh {
@@ -288,7 +289,7 @@ struct EngineRuntime::Impl {
     [[nodiscard]] Result<void> build_foliage(const ecs::Transform& tr, const ecs::Terrain& terrain,
                                              const ecs::FoliageField& field);
     [[nodiscard]] Result<render::PbrFoliageMesh> upload_foliage_mesh(const std::string& key,
-                                                                    const std::string& material);
+                                                                    const ecs::FoliageSpecies& species);
     /// Passes every visible WaterSurface (oceans first, at most render::kMaxWaterBodies) to the PBR
     /// pipeline (none without one); call per frame.
     void update_water_render();
@@ -461,6 +462,20 @@ namespace detail {
                                             const std::vector<std::string>& keys, bool background);
 /// PbrWaterData of a WaterSurface (textures left invalid) at wave clock time_seconds.
 [[nodiscard]] render::PbrWaterData water_render_data(const ecs::WaterSurface& surface, f32 time_seconds);
+
+/// Names a FoliageSpecies.part_materials key can match for one part of a foliage mesh.
+struct FoliagePartNames {
+    std::string material; ///< glTF material name (empty without one)
+    std::string mesh;     ///< glTF mesh name of the part
+};
+/// Which part_materials entries apply to each part (in list order), and the entries matching none.
+/// A key matches a part by glTF material name, glTF mesh name or "#<part index>"; the first 16 count.
+struct FoliagePartAssignment {
+    std::vector<std::vector<usize>> per_part;
+    std::vector<usize> unmatched;
+};
+[[nodiscard]] FoliagePartAssignment assign_foliage_part_materials(std::span<const FoliagePartNames> parts,
+                                                                  std::span<const ecs::FoliagePartMaterial> overrides);
 
 /// Uploads a `.yun.mat` texture (path, srgb) through a runtime's texture cache.
 using MaterialTextureLoader =

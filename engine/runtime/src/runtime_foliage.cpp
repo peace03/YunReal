@@ -46,6 +46,7 @@ namespace {
     }
     for (const auto& sp : f.species) {
         s += '#' + sp.mesh + ',' + sp.lod1_mesh + ',' + sp.material + ',' + std::to_string(sp.impostor_distance_m > 0.0f);
+        for (const auto& o : sp.part_materials) s += ",pm:" + o.part + '=' + o.material;
         for (const f32 v : {sp.density_per_m2, sp.min_scale, sp.max_scale, sp.min_height_m, sp.max_height_m,
                             sp.min_normal_y, sp.min_splat_weight}) {
             s += ',' + std::to_string(v);
@@ -79,6 +80,30 @@ namespace {
 
 } // namespace
 
+namespace detail {
+
+FoliagePartAssignment assign_foliage_part_materials(std::span<const FoliagePartNames> parts,
+                                                    std::span<const ecs::FoliagePartMaterial> overrides) {
+    FoliagePartAssignment out;
+    out.per_part.resize(parts.size());
+    const usize n = std::min<usize>(overrides.size(), 16u);
+    for (usize oi = 0; oi < n; ++oi) {
+        const ecs::FoliagePartMaterial& o = overrides[oi];
+        if (o.part.empty() || o.material.empty()) continue;
+        bool matched = false;
+        for (usize pi = 0; pi < parts.size(); ++pi) {
+            if (o.part == parts[pi].material || o.part == parts[pi].mesh || o.part == "#" + std::to_string(pi)) {
+                out.per_part[pi].push_back(oi);
+                matched = true;
+            }
+        }
+        if (!matched) out.unmatched.push_back(oi);
+    }
+    return out;
+}
+
+} // namespace detail
+
 void EngineRuntime::Impl::destroy_foliage_gpu() {
     pbr_pipeline.set_foliage(std::nullopt);
     if (device && (!foliage_gpu.buffers.empty() || !foliage_gpu.textures.empty())) {
@@ -90,7 +115,7 @@ void EngineRuntime::Impl::destroy_foliage_gpu() {
 }
 
 Result<render::PbrFoliageMesh> EngineRuntime::Impl::upload_foliage_mesh(const std::string& key,
-                                                                        const std::string& material) {
+                                                                        const ecs::FoliageSpecies& species) {
     auto model = get_or_upload_model(key);
     if (!model) return std::unexpected(model.error());
     if ((*model)->meshes.empty()) return make_error(ErrorCode::InvalidArgument, "Foliage mesh has no geometry.", key);
@@ -117,15 +142,33 @@ Result<render::PbrFoliageMesh> EngineRuntime::Impl::upload_foliage_mesh(const st
                      false);
     if (!ib) return std::unexpected(ib.error());
     render::PbrFoliageMesh out{.vertex_buffer = *vb, .index_buffer = *ib, .has_colors = !m.colors.empty()};
+    std::vector<std::string> part_names; // glTF material name per part
     if (src.parts.empty()) {
         out.parts.push_back({.first_index = 0, .index_count = static_cast<u32>(m.indices.size())});
+        part_names.emplace_back();
     } else {
-        for (const auto& p : src.parts) out.parts.push_back({p.first_index, p.index_count, p.material});
+        for (const auto& p : src.parts) {
+            out.parts.push_back({p.first_index, p.index_count, p.material});
+            part_names.push_back(p.material_name);
+        }
     }
     const detail::MaterialTextureLoaderScope material_textures(
         [this](const std::filesystem::path& path, bool srgb) { return get_or_upload_texture(path, srgb); });
     for (auto& p : out.parts) {
-        if (!material.empty()) detail::apply_material_file(active_scene_dir, material, p.material);
+        if (!species.material.empty()) detail::apply_material_file(active_scene_dir, species.material, p.material);
+    }
+    // Per-part overrides after the whole-mesh one; a key matching no part is warned (once per build).
+    std::vector<detail::FoliagePartNames> names;
+    for (const auto& n : part_names) names.push_back({.material = n, .mesh = m.name});
+    const auto assigned = detail::assign_foliage_part_materials(names, species.part_materials);
+    for (usize pi = 0; pi < out.parts.size(); ++pi) {
+        for (const usize oi : assigned.per_part[pi]) {
+            detail::apply_material_file(active_scene_dir, species.part_materials[oi].material, out.parts[pi].material);
+        }
+    }
+    for (const usize oi : assigned.unmatched) {
+        log_warn("FoliageSpecies " + key + ": part_materials part '" + species.part_materials[oi].part +
+                 "' matches no part (" + std::to_string(out.parts.size()) + " parts).");
     }
     return out;
 }
@@ -191,11 +234,11 @@ Result<void> EngineRuntime::Impl::build_foliage(const ecs::Transform& tr, const 
     for (usize i = 0; i < f.species.size(); ++i) {
         const ecs::FoliageSpecies& src = f.species[i];
         render::PbrFoliageSpecies sp{.first_instance = scattered.ranges[i][0], .instance_count = scattered.ranges[i][1]};
-        auto lod0 = upload_foliage_mesh(src.mesh, src.material);
+        auto lod0 = upload_foliage_mesh(src.mesh, src);
         if (!lod0) return std::unexpected(lod0.error());
         sp.lod0 = std::move(*lod0);
         if (!src.lod1_mesh.empty()) {
-            auto lod1 = upload_foliage_mesh(src.lod1_mesh, src.material);
+            auto lod1 = upload_foliage_mesh(src.lod1_mesh, src);
             if (!lod1) return std::unexpected(lod1.error());
             sp.lod1 = std::move(*lod1);
         }
