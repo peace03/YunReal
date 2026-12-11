@@ -39,7 +39,7 @@ ScatterResult scatter_foliage(const ecs::FoliageField& field, const HeightfieldV
     const usize species_count = std::min<usize>(field.species.size(), kMaxFoliageSpecies);
     out.ranges.assign(species_count, {0u, 0u});
     if (terrain.width < 2u || terrain.depth < 2u || terrain.spacing_m <= 0.0f ||
-        terrain.heights.size() < static_cast<usize>(terrain.width) * terrain.depth || field.max_instances == 0u) {
+        terrain.heights.size() < static_cast<usize>(terrain.width) * terrain.depth) {
         return out;
     }
     const f32 extent_x = static_cast<f32>(terrain.width - 1u) * terrain.spacing_m;
@@ -53,15 +53,50 @@ ScatterResult scatter_foliage(const ecs::FoliageField& field, const HeightfieldV
     }
     const f32 w = x1 - x0;
     const f32 d = z1 - z0;
-    if (w <= 0.0f || d <= 0.0f) return out;
+    const bool scatter_area = w > 0.0f && d > 0.0f; // an empty area still keeps the placements
     const auto height_at = [&](f32 x, f32 z) {
         return terrain::sample_heightfield(terrain.heights, terrain.width, terrain.depth, terrain.spacing_m, x, z);
     };
 
     std::vector<Candidate> all;
+    std::vector<Candidate> placed; // explicit placements: never thinned
+    const auto chunk_key = [](f32 wx, f32 wz) {
+        const auto cx = static_cast<u64>(static_cast<i64>(std::floor(wx / kChunkSize)) & 0xFFFF);
+        const auto cz = static_cast<u64>(static_cast<i64>(std::floor(wz / kChunkSize)) & 0xFFFF);
+        return (cz << 16u) | cx;
+    };
     for (usize si = 0; si < species_count; ++si) {
         const ecs::FoliageSpecies& sp = field.species[si];
-        if (!(sp.density_per_m2 > 0.0f) || !std::isfinite(sp.density_per_m2)) continue;
+        const usize n = std::min<usize>(sp.placements.size(), ecs::kMaxFoliagePlacements);
+        for (usize pi = 0; pi < n; ++pi) {
+            const ecs::FoliagePlacement& p = sp.placements[pi];
+            if (!std::isfinite(p.position[0]) || !std::isfinite(p.position[1]) || !std::isfinite(p.position[2]) ||
+                !std::isfinite(p.yaw_deg) || !std::isfinite(p.scale) || !(p.scale > 0.0f)) {
+                continue;
+            }
+            const f32 base = sp.placements_on_terrain ? height_at(p.position[0], p.position[2]) : 0.0f;
+            const f32 wx = terrain.origin[0] + p.position[0];
+            const f32 wz = terrain.origin[2] + p.position[2];
+            // Per-instance random bits (wind phase, dither): a hash of seed, species and index.
+            u64 h = (static_cast<u64>(field.seed) << 32u) ^ (static_cast<u64>(si) << 24u) ^ pi;
+            h = (h ^ (h >> 30u)) * 0xBF58476D1CE4E5B9ull;
+            h = (h ^ (h >> 27u)) * 0x94D049BB133111EBull;
+            h ^= h >> 31u;
+            f32 yaw = std::fmod(p.yaw_deg, 360.0f) * (kTwoPi / 360.0f);
+            if (yaw < 0.0f) yaw += kTwoPi;
+            placed.push_back({.instance = {.position = {wx, terrain.origin[1] + base + p.position[1], wz},
+                                           .scale = p.scale, .yaw = yaw, .seed = static_cast<u32>(h >> 32u),
+                                           .species = static_cast<u32>(si)},
+                              .order = (chunk_key(wx, wz) << 32u) | (placed.size() & 0xFFFFFFFFull)});
+        }
+    }
+    const u32 scatter_budget =
+        field.max_instances > placed.size() ? field.max_instances - static_cast<u32>(placed.size()) : 0u;
+    for (usize si = 0; si < species_count; ++si) {
+        const ecs::FoliageSpecies& sp = field.species[si];
+        if (!scatter_area || scatter_budget == 0u || !(sp.density_per_m2 > 0.0f) || !std::isfinite(sp.density_per_m2)) {
+            continue;
+        }
         // ponytail: over-budget densities coarsen the grid to 4x max_instances cells (the final
         // thinning caps the count anyway); a 4 km^2 field at 100/m^2 would otherwise loop 400M times.
         const f64 cells = static_cast<f64>(w) * d * sp.density_per_m2;
@@ -99,26 +134,27 @@ ScatterResult scatter_foliage(const ecs::FoliageField& field, const HeightfieldV
                 }
                 const f32 wx = terrain.origin[0] + x;
                 const f32 wz = terrain.origin[2] + z;
-                const auto cx = static_cast<u64>(static_cast<i64>(std::floor(wx / kChunkSize)) & 0xFFFF);
-                const auto cz = static_cast<u64>(static_cast<i64>(std::floor(wz / kChunkSize)) & 0xFFFF);
                 all.push_back({.instance = {.position = {wx, y, wz}, .scale = scale, .yaw = yaw, .seed = bits,
                                             .species = static_cast<u32>(si)},
-                               .order = (((cz << 16u) | cx) << 32u) | (all.size() & 0xFFFFFFFFull)});
+                               .order = (chunk_key(wx, wz) << 32u) | (all.size() & 0xFFFFFFFFull)});
             }
         }
     }
-    if (all.size() > field.max_instances) {
-        // Uniform thinning: keep the max_instances smallest (seed, index) keys.
+    if (all.size() > scatter_budget) {
+        // Uniform thinning: keep the scatter_budget smallest (seed, index) keys.
         std::vector<u64> keys(all.size());
         for (usize i = 0; i < all.size(); ++i) keys[i] = (static_cast<u64>(all[i].instance.seed) << 32u) | i;
-        std::nth_element(keys.begin(), keys.begin() + field.max_instances, keys.end());
-        keys.resize(field.max_instances);
+        std::nth_element(keys.begin(), keys.begin() + scatter_budget, keys.end());
+        keys.resize(scatter_budget);
         std::sort(keys.begin(), keys.end(), [](u64 a, u64 b) { return (a & 0xFFFFFFFFull) < (b & 0xFFFFFFFFull); });
         std::vector<Candidate> kept;
         kept.reserve(keys.size());
         for (const u64 k : keys) kept.push_back(all[k & 0xFFFFFFFFull]);
         all = std::move(kept);
     }
+    // Placements sort after the scatter of their chunk (scatter indices stay as before).
+    for (Candidate& c : placed) c.order |= 0x80000000ull;
+    all.insert(all.end(), placed.begin(), placed.end());
     std::sort(all.begin(), all.end(), [](const Candidate& a, const Candidate& b) {
         return a.instance.species != b.instance.species ? a.instance.species < b.instance.species : a.order < b.order;
     });

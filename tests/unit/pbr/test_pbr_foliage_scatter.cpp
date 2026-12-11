@@ -157,3 +157,66 @@ TEST_CASE("Foliage scatter leaves holes empty and keeps every other instance", "
     CHECK(std::memcmp(cut.instances.data(), want.data(), want.size() * sizeof(want[0])) == 0);
     CHECK(std::ranges::none_of(cut.instances, inside));
 }
+
+TEST_CASE("Foliage placements are kept exactly, skip the rules and are never thinned", "[pbr][foliage][scatter][placements]") {
+    Fixture fx;
+    const auto before = fx.run();
+    // Grass (species 0): one on the steep east half (slope/height/splat rules would reject it),
+    // one 0.5 m above the surface. Rock (species 1): placed relative to the terrain origin.
+    fx.field.species[0].placements = {{.position = {100.0f, 0.0f, 100.0f}, .yaw_deg = 90.0f, .scale = 3.0f},
+                                      {.position = {10.0f, 0.5f, 12.0f}, .yaw_deg = -90.0f, .scale = 0.5f},
+                                      {.position = {5.0f, 0.0f, std::nanf("")}},   // non-finite: skipped
+                                      {.position = {6.0f, 0.0f, 6.0f}, .scale = 0.0f}}; // scale <= 0: skipped
+    fx.field.species[1].placements_on_terrain = false;
+    fx.field.species[1].placements = {{.position = {20.0f, 7.0f, 30.0f}}};
+    const auto with = fx.run();
+    REQUIRE(with.instances.size() == before.instances.size() + 3u);
+    CHECK(with.ranges[0][1] == before.ranges[0][1] + 2u);
+    CHECK(with.ranges[1][1] == before.ranges[1][1] + 1u);
+    const auto find = [&](f32 lx, f32 lz) -> const render::FoliageInstance* {
+        for (const auto& in : with.instances) {
+            if (in.position[0] == kOrigin[0] + lx && in.position[2] == kOrigin[2] + lz) return &in;
+        }
+        return nullptr;
+    };
+    const auto* a = find(100.0f, 100.0f);
+    const auto* b = find(10.0f, 12.0f);
+    const auto* c = find(20.0f, 30.0f);
+    REQUIRE(a != nullptr);
+    REQUIRE(b != nullptr);
+    REQUIRE(c != nullptr);
+    CHECK(a->species == 0u);
+    CHECK(a->scale == 3.0f);
+    CHECK(std::abs(a->yaw - 1.5707963f) < 1e-5f);
+    CHECK(std::abs(a->position[1] - (kOrigin[1] + height_at(fx, 100.0f, 100.0f))) < 1e-4f);
+    CHECK(std::abs(b->yaw - 4.7123890f) < 1e-5f); // -90 deg wraps to 270
+    CHECK(std::abs(b->position[1] - (kOrigin[1] + height_at(fx, 10.0f, 12.0f) + 0.5f)) < 1e-4f);
+    CHECK(c->species == 1u);
+    CHECK(c->position[1] == kOrigin[1] + 7.0f);
+    // Ranges stay sorted by species with the placements inside their species' range.
+    for (usize i = 0; i < with.instances.size(); ++i) {
+        CHECK(with.instances[i].species == (i < with.ranges[0][1] ? 0u : 1u));
+    }
+
+    // max_instances thins the scatter only: the 3 placements survive any budget, even 2.
+    fx.field.max_instances = 100;
+    const auto capped = fx.run();
+    CHECK(capped.instances.size() == 100u);
+    CHECK(std::ranges::count_if(capped.instances, [&](const auto& in) {
+              return (in.scale == 3.0f || in.scale == 0.5f || in.position[1] == kOrigin[1] + 7.0f);
+          }) >= 3);
+    fx.field.max_instances = 2;
+    const auto tiny = fx.run();
+    CHECK(tiny.instances.size() == 3u);
+
+    // Placements only (density 0) and an empty area keep exactly the placements.
+    fx.field.max_instances = 500000;
+    fx.field.species[0].density_per_m2 = 0.0f;
+    fx.field.species[1].density_per_m2 = 0.0f;
+    const auto only = fx.run();
+    CHECK(only.instances.size() == 3u);
+    fx.field.species[0].density_per_m2 = 0.5f;
+    fx.field.area_min = {10.0f, 10.0f};
+    fx.field.area_max = {10.0f, 30.0f};
+    CHECK(fx.run().instances.size() == 3u);
+}

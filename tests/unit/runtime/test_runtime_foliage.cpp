@@ -217,6 +217,55 @@ TEST_CASE("Runtime: a Terrain FoliageField renders GPU-driven foliage with wind"
     CHECK(hidden->validation_errors == 0u);
 }
 
+TEST_CASE("Runtime: FoliageField placements from scene JSON and scene.patch", "[runtime][foliage][gpu][placements]") {
+    TempDirGuard tmp;
+    write_plant_gltf(tmp.dir / "plant.gltf");
+    write_file(tmp.dir / "height.r16", std::string(129u * 129u * 2u, '\0'));
+    write_file(tmp.dir / "scene.yun.scene.json", R"({
+  "version": "1.0",
+  "entities": [
+    { "id": "Cam", "components": { "Transform": { "position": [0, 6, 30], "rotation_euler_deg": [-10, 0, 0] },
+        "Camera": { "fov_deg": 60.0, "far_plane": 1000.0, "primary": true } } },
+    { "id": "Sun", "components": { "Transform": { "rotation_euler_deg": [-40, 30, 0] },
+        "DirectionalLight": { "intensity_lux": 80000.0, "cast_shadows": false } } },
+    { "id": "Ground", "components": { "Transform": { "position": [-64, 0, -64] },
+      "Terrain": { "heightmap": "height.r16", "heightmap_width": 129, "heightmap_height": 129,
+                   "sample_spacing_m": 1.0, "height_scale": 1.0, "layers": [ {} ] },
+      "FoliageField": { "species": [ { "mesh": "plant.gltf", "density_per_m2": 0.0, "impostor_distance_m": 0.0,
+                        "placements": [ { "position": [60, 0, 80], "yaw_deg": 30, "scale": 2.0 },
+                                        { "position": [64, 0, 84] }, { "position": [68, 0.5, 80], "scale": 0.7 } ] } ] } } }
+  ]
+})");
+    yr::runtime::EngineRuntime rt;
+    if (auto init = rt.initialize({.headless = true, .enable_validation = true, .enable_rhi = true,
+                                   .enable_physics = false, .enable_audio = false, .enable_animation = false,
+                                   .enable_scripts = false, .enable_particles = false, .enable_hot_reload = false,
+                                   .width = 160, .height = 96});
+        !init) {
+        SKIP("Headless Vulkan runtime unavailable: " << yr::describe(init.error()));
+    }
+    REQUIRE(rt.load_scene_file(tmp.dir / "scene.yun.scene.json").has_value());
+    const auto total = [&]() -> yr::u32 {
+        for (int i = 0; i < 10; ++i) {
+            auto r = rt.profile_frame(1);
+            REQUIRE(r.has_value());
+            CHECK(r->validation_errors == 0u);
+            if (r->foliage.valid) return r->foliage.total_instances;
+        }
+        return 0u;
+    };
+    CHECK(total() == 3u);
+    // MCP scene.patch (patch_scene_atomic) appends a fourth placement: the field is rebuilt with it.
+    REQUIRE(rt.patch_scene_atomic(
+                  R"([{"op":"add","path":"/entities/2/components/FoliageField/species/0/placements/-",)"
+                  R"("value":{"position":[56,0,80],"yaw_deg":-45,"scale":1.2}}])")
+                .has_value());
+    CHECK(total() == 4u);
+    const auto& field = rt.world().raw().lookup("Ground").get<yr::ecs::FoliageField>();
+    REQUIRE(field.species[0].placements.size() == 4u);
+    CHECK(field.species[0].placements[3].yaw_deg == -45.0f);
+}
+
 TEST_CASE("Runtime: FoliageField placement masks and holes gate the scatter", "[runtime][foliage][gpu][mask]") {
     TempDirGuard tmp;
     write_plant_gltf(tmp.dir / "plant.gltf");
