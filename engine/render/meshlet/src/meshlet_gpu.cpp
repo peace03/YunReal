@@ -1,6 +1,7 @@
 #include "meshlet_internal.hpp"
 
 #include "yunreal/asset/shader_compiler.hpp"
+#include "yunreal/core/source_path.hpp"
 
 #include <algorithm>
 #include <system_error>
@@ -106,7 +107,7 @@ Result<std::filesystem::path> resolve_meshlet_shader_dir() {
             return found;
         }
     }
-    const std::filesystem::path this_file(__FILE__);
+    const std::filesystem::path this_file = yr::source_path(__FILE__);
     if (this_file.has_parent_path()) {
         if (auto found = search_upward(this_file.parent_path()); !found.empty()) {
             return found;

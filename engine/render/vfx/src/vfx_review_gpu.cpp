@@ -1,6 +1,7 @@
 #include "vfx_review_internal.hpp"
 
 #include "yunreal/asset/shader_compiler.hpp"
+#include "yunreal/core/source_path.hpp"
 
 #include <bit>
 #include <cmath>
@@ -58,7 +59,7 @@ Result<std::filesystem::path> resolve_shader_dir(const std::string& override_dir
     if (const auto cwd = std::filesystem::current_path(ec); !ec) {
         if (auto p = search(cwd); !p.empty()) return p;
     }
-    if (auto p = search(std::filesystem::path(__FILE__).parent_path()); !p.empty()) return p;
+    if (auto p = search(yr::source_path(__FILE__).parent_path()); !p.empty()) return p;
     return make_error(ErrorCode::NotFound, "Unable to locate shaders/vfx/vfx_review.slang.");
 }
 

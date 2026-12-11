@@ -1,6 +1,7 @@
 #include "yunreal/editor/imgui_rhi_renderer.hpp"
 
 #include "yunreal/asset/shader_compiler.hpp"
+#include "yunreal/core/source_path.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -50,7 +51,7 @@ namespace {
     if (auto cwd_hit = search_up(std::filesystem::current_path(ec)); !cwd_hit.empty()) {
         return cwd_hit;
     }
-    return search_up(std::filesystem::path(__FILE__).parent_path());
+    return search_up(yr::source_path(__FILE__).parent_path());
 }
 
 [[nodiscard]] u64 pack_handle_key(rhi::TextureHandle h) noexcept {

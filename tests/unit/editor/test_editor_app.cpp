@@ -8,6 +8,7 @@
 #include "yunreal/editor/imgui_rhi_renderer.hpp"
 
 #include "yunreal/ecs/transform_math.hpp"
+#include "yunreal/core/source_path.hpp"
 
 #include <imgui_internal.h>
 
@@ -60,7 +61,7 @@ struct TempDirGuard {
     if (auto hit = search_up(std::filesystem::current_path(ec)); !hit.empty()) {
         return hit;
     }
-    return search_up(std::filesystem::path(__FILE__).parent_path());
+    return search_up(yr::source_path(__FILE__).parent_path());
 }
 
 [[nodiscard]] std::size_t count_non_black_pixels(const std::vector<yr::u8>& rgba) {

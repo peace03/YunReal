@@ -6,6 +6,7 @@
 #include "yunreal/ecs/scene_codec.hpp"
 #include "yunreal/ecs/transform_math.hpp"
 #include "yunreal/ecs/world.hpp"
+#include "yunreal/core/source_path.hpp"
 
 #include <imgui.h>
 #include <ImGuizmo.h>
@@ -111,7 +112,7 @@ namespace yr::editor::detail {
     if (auto hit = search_up(std::filesystem::current_path(ec)); !hit.empty()) {
         return hit;
     }
-    return search_up(std::filesystem::path(__FILE__).parent_path());
+    return search_up(yr::source_path(__FILE__).parent_path());
 }
 
 [[nodiscard]] inline std::filesystem::path find_repo_file(const std::filesystem::path& rel_path) {
@@ -136,7 +137,7 @@ namespace yr::editor::detail {
     if (auto hit = search_up(std::filesystem::current_path(ec)); !hit.empty()) {
         return hit;
     }
-    return search_up(std::filesystem::path(__FILE__).parent_path());
+    return search_up(yr::source_path(__FILE__).parent_path());
 }
 
 [[nodiscard]] inline bool is_user_scene_entity(flecs::entity entity) {

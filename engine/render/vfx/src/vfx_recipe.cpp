@@ -1,4 +1,5 @@
 #include "yunreal/render/vfx_recipe.hpp"
+#include "yunreal/core/source_path.hpp"
 
 #include "vfx_palette.hpp"
 
@@ -324,7 +325,7 @@ Result<std::filesystem::path> find_vfx_recipe_schema() {
     if (const auto cwd = std::filesystem::current_path(ec); !ec) {
         if (auto p = search(cwd); !p.empty()) return p;
     }
-    if (auto p = search(std::filesystem::path(__FILE__).parent_path()); !p.empty()) return p;
+    if (auto p = search(yr::source_path(__FILE__).parent_path()); !p.empty()) return p;
     return make_error(ErrorCode::NotFound, "Unable to locate schemas/yun.vfx.schema.json.");
 }
 

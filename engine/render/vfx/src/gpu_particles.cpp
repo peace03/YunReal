@@ -2,6 +2,7 @@
 
 #include "yunreal/asset/shader_compiler.hpp"
 #include "yunreal/core/log.hpp"
+#include "yunreal/core/source_path.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -99,7 +100,7 @@ struct Batch {
     if (!ec) {
         if (auto p = search(cwd); !p.empty()) return p;
     }
-    if (auto p = search(std::filesystem::path(__FILE__).parent_path()); !p.empty()) return p;
+    if (auto p = search(yr::source_path(__FILE__).parent_path()); !p.empty()) return p;
     return make_error(ErrorCode::NotFound, "Unable to locate shaders/vfx.");
 }
 
