@@ -1,5 +1,6 @@
-// ECR-G05/G06 runtime acceptance: WaterSurface maps onto PbrWaterData, the scene's first visible
-// WaterSurface draws the pbr_water pass, and the horizon ocean survives sky atmosphere and fog.
+// ECR-G05/G06 runtime acceptance: WaterSurface maps onto PbrWaterData, every visible WaterSurface
+// draws in the pbr_water pass (bounded ones only inside bounds_xz), and the horizon ocean survives
+// sky atmosphere and fog.
 #include <catch2/catch_test_macros.hpp>
 
 #include "runtime_internal.hpp"
@@ -14,6 +15,7 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -57,7 +59,7 @@ std::string water_entity(const char* id, bool visible, float sea, const char* ex
            (visible ? "true" : "false") + ", \"sea_level_y\": " + std::to_string(sea) + extra + " } } }";
 }
 
-Frame render(const std::string& text) {
+Frame render(const std::string& text, const std::filesystem::path& screenshot = {}) {
     const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
     const auto dir = std::filesystem::temp_directory_path() / ("yr_runtime_water_" + std::to_string(stamp));
     std::filesystem::create_directories(dir);
@@ -94,6 +96,9 @@ Frame render(const std::string& text) {
             }
             out.lum[i] = 0.2126f * c[0] + 0.7152f * c[1] + 0.0722f * c[2];
         }
+        if (!screenshot.empty()) {
+            REQUIRE(rt.capture_screenshot(960, 540, screenshot).has_value());
+        }
         out.validation_errors = rt.rhi_device()->validation_error_count();
         rt.shutdown();
     }
@@ -108,6 +113,23 @@ yr::f32 max_rel_diff(const Frame& a, const Frame& b) {
         m = std::max(m, std::abs(a.lum[i] - b.lum[i]) / std::max(std::max(a.lum[i], b.lum[i]), 1e-3f));
     }
     return m;
+}
+
+/// Largest relative luminance difference inside rows [y0, y1) x columns [x0, x1).
+yr::f32 region_diff(const Frame& a, const Frame& b, yr::u32 y0, yr::u32 y1, yr::u32 x0, yr::u32 x1) {
+    yr::f32 m = 0.0f;
+    for (yr::u32 y = y0; y < y1; ++y) {
+        for (yr::u32 x = x0; x < x1; ++x) {
+            const std::size_t i = static_cast<std::size_t>(y) * kW + x;
+            m = std::max(m, std::abs(a.lum[i] - b.lum[i]) / std::max(std::max(a.lum[i], b.lum[i]), 1e-3f));
+        }
+    }
+    return m;
+}
+
+std::filesystem::path evidence_path(const char* name) {
+    const char* dir = std::getenv("YR_WATER_EVIDENCE_DIR");
+    return dir != nullptr && *dir != '\0' ? std::filesystem::path(dir) / name : std::filesystem::path{};
 }
 
 } // namespace
@@ -139,7 +161,7 @@ TEST_CASE("WaterSurface maps onto PbrWaterData", "[runtime][water]") {
     CHECK(yr::runtime::detail::water_render_data(s, 0.0f).wave_mode == yr::render::WaterWaveMode::Gerstner);
 }
 
-TEST_CASE("Runtime ocean: first visible WaterSurface, horizon survives sky and fog", "[runtime][water][vulkan]") {
+TEST_CASE("Runtime ocean: visible WaterSurfaces, horizon survives sky and fog", "[runtime][water][vulkan]") {
     const Frame ocean = render(scene(water_entity("Sea", true, 0.0f)));
     const Frame hidden = render(scene(water_entity("Sea", false, 0.0f)));
     CHECK(ocean.water_pass);
@@ -158,14 +180,65 @@ TEST_CASE("Runtime ocean: first visible WaterSurface, horizon survives sky and f
     INFO("horizon pixels changed " << changed << "/" << total);
     CHECK(changed * 10u >= total * 9u);
 
-    // Only the first visible WaterSurface renders: an invisible one is skipped, a later one ignored.
+    // Every visible WaterSurface renders: an invisible one is skipped, two visible ones both draw.
     const Frame skip_invisible = render(scene(water_entity("A", false, -2.0f) + water_entity("B", true, 0.0f)));
     const Frame low_only = render(scene(water_entity("A", true, -2.0f)));
-    const Frame first_wins = render(scene(water_entity("A", true, -2.0f) + water_entity("B", true, 0.0f)));
+    const Frame both = render(scene(water_entity("A", true, -2.0f) + water_entity("B", true, 0.0f)));
     CHECK(max_rel_diff(skip_invisible, ocean) < 1e-3f);
-    CHECK(max_rel_diff(first_wins, low_only) < 1e-3f);
+    CHECK(max_rel_diff(both, low_only) > 0.05f);
     CHECK(max_rel_diff(low_only, ocean) > 0.05f);
-    for (const Frame* f : {&ocean, &hidden, &skip_invisible, &low_only, &first_wins}) {
+    for (const Frame* f : {&ocean, &hidden, &skip_invisible, &low_only, &both}) {
+        CHECK(f->validation_errors == 0u);
+    }
+}
+
+TEST_CASE("Runtime water: an ocean and a bounded lake render together, each with its own level",
+          "[runtime][water][vulkan]") {
+    // Ocean 2 m below a calm green lake clamped to x [-20, 20], z [-60, -15] in front of the camera
+    // (screen rows ~33-46 at 96 x 64; its far edge spans only the middle columns).
+    const std::string lake = water_entity(
+        "Lake", true, 0.0f,
+        R"(, "wave_height_m": 0.05, "wave_length_m": 6.0, "scatter_color": [0.05, 0.35, 0.12],
+             "absorption_rgb": [0.9, 0.2, 0.5], "bounds_xz": [-20.0, -60.0, 20.0, -15.0])");
+    const std::string ocean = water_entity("Sea", true, -2.0f, R"(, "wave_mode": "fft", "wave_height_m": 1.2)");
+    const std::filesystem::path shot = evidence_path("water_ocean_and_rect_lake.png");
+    const Frame ocean_only = render(scene(ocean));
+    const Frame with_lake = render(scene(lake + ocean), shot); // lake listed first: oceans sort first
+    const Frame lake_only = render(scene(lake));
+    CHECK(with_lake.water_pass);
+    // Inside the lake rectangle the lake is drawn over the ocean ...
+    CHECK(region_diff(with_lake, ocean_only, 37, 44, 40, 56) > 0.05f);
+    // ... outside it (near water below the lake's z range, far sides) the ocean is untouched.
+    CHECK(region_diff(with_lake, ocean_only, 52, 64, 0, kW) < 2e-3f);
+    CHECK(region_diff(with_lake, ocean_only, 33, 37, 0, 6) < 2e-3f); // far rows: the lake is narrower than the view
+    // The lake alone is clamped: the water-less rows below it differ from the ocean scene.
+    CHECK(region_diff(lake_only, ocean_only, 52, 64, 0, kW) > 0.05f);
+    for (const Frame* f : {&ocean_only, &with_lake, &lake_only}) {
+        CHECK(f->validation_errors == 0u);
+    }
+}
+
+TEST_CASE("Runtime water: a disc lake around its Transform with a soft rim over the ocean",
+          "[runtime][water][vulkan][disc]") {
+    // Lake disc: center (0, -35), radius 15 m (z -50..-20), 4 m soft rim, own absorption/foam/caustics.
+    const std::string lake = std::string(",\n    { \"id\": \"Lake\", \"components\": { \"Transform\": "
+                                         "{ \"position\": [0, 0, -35] }, \"WaterSurface\": { \"sea_level_y\": 0.0, ") +
+                             R"("radius_m": 15.0, "edge_softness_m": 4.0, "wave_height_m": 0.05, "wave_length_m": 3.0,
+                                "absorption_rgb": [0.9, 0.12, 0.35], "scatter_color": [0.04, 0.3, 0.1],
+                                "shore_foam_intensity": 0.2, "caustics_intensity": 0.5 } } })";
+    const std::string ocean = water_entity("Sea", true, -2.0f, R"(, "wave_mode": "fft", "wave_height_m": 1.2)");
+    const Frame ocean_only = render(scene(ocean));
+    const Frame with_lake = render(scene(lake + ocean), evidence_path("water_ocean_and_disc_lake.png"));
+    std::string hard = lake;
+    hard.replace(hard.find("\"edge_softness_m\": 4.0"), 22, "\"edge_softness_m\": 0.0");
+    const Frame hard_rim = render(scene(hard + ocean));
+    CHECK(region_diff(with_lake, ocean_only, 36, 41, 44, 52) > 0.05f); // lake center
+    CHECK(region_diff(with_lake, ocean_only, 52, 64, 0, kW) < 2e-3f);  // nearer than z -20: ocean
+    CHECK(region_diff(with_lake, ocean_only, 33, 37, 0, 6) < 2e-3f);   // far sides: ocean
+    // The soft rim blends the lake into the ocean: it differs from a hard rim near the edge only.
+    CHECK(region_diff(with_lake, hard_rim, 30, 52, 0, kW) > 0.05f);
+    CHECK(region_diff(with_lake, hard_rim, 38, 40, 46, 50) < 0.02f); // refraction/SSR see the rim a little
+    for (const Frame* f : {&ocean_only, &with_lake, &hard_rim}) {
         CHECK(f->validation_errors == 0u);
     }
 }

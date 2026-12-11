@@ -28,6 +28,8 @@ cbuffer WaterConstants {
     float4 fft_params;        // x: choppiness lambda, yzw: longest wave per cascade (m)
     float4 waves[16];         // Gerstner: (dir.xz, k, A), (omega, phase, Q, 0)
     float4 foam_mask;         // xy: mask uv (0, 0) world XZ, zw: 1 / extent (kFlagFoamMask)
+    float4 bounds;            // world XZ rect: min xy, max zw (unbounded unless max > min)
+    float4 disc;              // xy: disc center XZ, z: radius (0 = none), w: edge softness (m)
 };
 
 struct WaterPatch {
@@ -70,6 +72,7 @@ static const uint kFlagIbl = 1u;
 static const uint kFlagFoamTex = 2u;
 static const uint kFlagDetailNormal = 4u;
 static const uint kFlagFoamMask = 8u;
+static const uint kFlagBounded = 16u;
 
 uint water_flags() { return asuint(screen.w); }
 
@@ -137,6 +140,10 @@ WaterVertexOutput vs_main(float2 grid_vertex : TEXCOORD0, uint instance_id : SV_
         }
     }
     float2 xz = grid.xy + p;
+    if ((water_flags() & kFlagBounded) != 0u) {
+        // Lakes/pools: clamping the grid maps it exactly onto the rect/disc (outside cells collapse).
+        xz = water_region_clamp(xz, bounds, disc);
+    }
     WaveSample ws = sample_waves(xz, sun_radiance_time.w, fade_cell);
     float3 world = float3(xz.x, grid.z, xz.y) + ws.displacement;
     WaterVertexOutput output;
@@ -434,6 +441,10 @@ float4 fs_main(WaterVertexOutput input) : SV_Target0 {
     float edge_alpha = far_floor ? 1.0f : saturate(depth_v / max(scatter.w, 1e-4f));
     float3 straight = g_scene_color.SampleLevel(g_linear_clamp, suv, 0.0f).rgb;
     color = lerp(straight, color, max(edge_alpha, foam));
+    if ((water_flags() & kFlagBounded) != 0u) {
+        // Soft lake/pool rim: fade into the unrefracted scene over the last edge-softness meters.
+        color = lerp(straight, color, water_region_weight(input.base_xz, bounds, disc));
+    }
     color = clamp(color, float3(0.0f, 0.0f, 0.0f), float3(60000.0f, 60000.0f, 60000.0f));
     return float4(color, 1.0f);
 }

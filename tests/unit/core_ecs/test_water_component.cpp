@@ -2,6 +2,7 @@
 
 #include "yunreal/ecs/scene_codec.hpp"
 
+#include <array>
 #include <filesystem>
 #include <fstream>
 #include <glaze/glaze.hpp>
@@ -29,7 +30,8 @@ TEST_CASE("WaterSurface component round-trips through the scene codec", "[ecs][s
         "Transform":{"position":[0.0,0.0,0.0]},
         "WaterSurface":{"sea_level_y":-1.5,"wave_mode":"fft","wave_height_m":1.8,"wind_dir_deg":35.0,
                         "absorption_rgb":[0.5,0.08,0.03],"foam_texture":"water/foam.png",
-                        "reflection_mode":"planar","clipmap_levels":8,"wet_band_m":0.9}}}]})";
+                        "reflection_mode":"planar","clipmap_levels":8,"wet_band_m":0.9,
+                        "bounds_xz":[-10.0,-20.0,30.0,40.0],"radius_m":20.0,"edge_softness_m":2.5}}}]})";
     REQUIRE(yr::ecs::load_scene_json(world, json).has_value());
     auto e = world.raw().lookup("ocean");
     REQUIRE(e.is_valid());
@@ -53,6 +55,9 @@ TEST_CASE("WaterSurface component round-trips through the scene codec", "[ecs][s
     CHECK(w2.wind_dir_deg == 35.0f);
     CHECK(w2.wet_band_m == 0.9f);
     CHECK(w2.absorption_rgb[2] == 0.03f);
+    CHECK(w2.bounds_xz == std::array<float, 4>{-10.0f, -20.0f, 30.0f, 40.0f});
+    CHECK(w2.radius_m == 20.0f);
+    CHECK(w2.edge_softness_m == 2.5f);
 
     auto inspected = yr::ecs::inspect_world_json(world, "watersurface");
     REQUIRE(inspected.has_value());

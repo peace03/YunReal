@@ -350,10 +350,12 @@ struct WindSettings {
     bool enabled = true;
 };
 
-/// Ocean water surface (ECR-G05/G06): an infinite camera-centered clipmap at `sea_level_y`
-/// (Transform only anchors the entity; its horizontal position is ignored). The first visible
-/// WaterSurface is rendered. Waves come from `wave_mode` ("gerstner" | "fft"); `reflection_mode`
-/// "ibl" | "ssr" | "planar" (calm water) | "rt" (ray query; falls back to "ssr" without it).
+/// Water surface (ECR-G05/G06): a camera-centered clipmap at `sea_level_y`, infinite (ocean) or
+/// clamped to a disc of `radius_m` around the entity's world XZ position and/or the world rectangle
+/// `bounds_xz` (lake, pool; the rim fades over `edge_softness_m`). Transform is otherwise ignored. Every visible WaterSurface is rendered with its own parameters (up to 8; unbounded
+/// ones first, the first body drives shore wetness, caustics and shore_foam_mask). Waves come from
+/// `wave_mode` ("gerstner" | "fft"); `reflection_mode` "ibl" | "ssr" | "planar" (calm water) |
+/// "rt" (ray query; falls back to "ssr" without it).
 struct WaterSurface {
     bool visible = true;
     f32 sea_level_y = 0.0f;
@@ -396,6 +398,14 @@ struct WaterSurface {
     f32 wet_runup_m = 0.8f; // wave run-up amplitude
     f32 wet_darken = 0.5f;
     f32 wet_roughness_drop = 0.7f;
+    /// World XZ rectangle (min x, min z, max x, max z) the surface covers; max <= min on either
+    /// axis (default all zero) = unbounded ocean.
+    std::array<f32, 4> bounds_xz{0.0f, 0.0f, 0.0f, 0.0f};
+    /// Disc radius (m) around the entity's world XZ position; 0 = no disc. With bounds_xz too, the
+    /// surface covers their intersection.
+    f32 radius_m = 0.0f;
+    /// Rim fade width (m) of a disc/rectangle body (also fades its caustics at the rim).
+    f32 edge_softness_m = 1.0f;
 };
 
 // ---- Transient runtime components (never serialized into scenes) ----------------------

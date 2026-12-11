@@ -69,6 +69,15 @@ struct CausticsScene {
 
     std::vector<u8> render(const std::optional<render::PbrWaterData>& water, bool shadows = true) {
         pbr.set_water(water);
+        return render_set(shadows);
+    }
+
+    std::vector<u8> render_bodies(std::vector<render::PbrWaterData> bodies) {
+        pbr.set_waters(std::move(bodies));
+        return render_set(true);
+    }
+
+    std::vector<u8> render_set(bool shadows) {
         const auto cam = camera();
         const auto lights = sun(shadows);
         auto cmd_ret = device->create_command_list();
@@ -267,5 +276,47 @@ TEST_CASE("Caustics read the FFT slope Laplacian once the FFT has resolved", "[p
     REQUIRE(floor > 2000u);
     CHECK(lit * 2u > floor);
     CHECK(focused * 4u > floor);
+    REQUIRE(s.device->validation_error_count() == 0u);
+}
+
+TEST_CASE("Caustics are per water body: a disc lake lights only the floor inside its rim",
+          "[pbr][water][caustics][bodies][vulkan]") {
+    CausticsScene s;
+    if (!s.init(true)) return;
+    auto ocean = caustic_water();
+    ocean.caustics_intensity = 0.0f; // the primary body has caustics off
+    auto lake = caustic_water();
+    lake.disc_xz_radius = {6.0f, 6.0f, 7.0f};
+    lake.edge_softness_m = 1.0f;
+    lake.absorption_rgb = {0.1f, 0.6f, 0.9f}; // blue/green absorbed first: unlike the ocean default
+    const auto off = s.render(ocean);
+    const auto both = s.render_bodies({ocean, lake});
+    u32 inside = 0, inside_lit = 0, outside = 0, outside_changed = 0;
+    f64 tint[3] = {0.0, 0.0, 0.0};
+    const auto cam = s.camera();
+    for (u32 y = 3; y + 3 < kH; ++y) {
+        for (u32 x = 3; x + 3 < kW; ++x) {
+            if (!s.floor_pixel(x, y)) continue;
+            const Vec3 p = water_test::pixel_on_plane(cam, x, y, -1.0f);
+            const f32 r = std::hypot(p.x - 6.0f, p.z - 6.0f);
+            if (r > 8.0f) {
+                ++outside;
+                outside_changed += same_px(both, off, x, y) ? 0u : 1u;
+            } else if (r < 5.0f) {
+                const auto a = px(both, x, y), o = px(off, x, y);
+                if (pbr_test::luminance(o) < 1e-3f) continue;
+                ++inside;
+                inside_lit += pbr_test::luminance(a) > pbr_test::luminance(o) * 1.001f ? 1u : 0u;
+                for (int c = 0; c < 3; ++c) tint[c] += static_cast<f64>(a[c] - o[c]);
+            }
+        }
+    }
+    INFO("inside " << inside << " lit " << inside_lit << " outside " << outside << " changed " << outside_changed
+                   << " tint " << tint[0] << "/" << tint[1] << "/" << tint[2]);
+    REQUIRE(inside > 100u);
+    REQUIRE(outside > 500u);
+    CHECK(inside_lit * 3u > inside);
+    CHECK(outside_changed == 0u);
+    CHECK(tint[0] > tint[2]); // the lake's own absorption (red survives), not the ocean's
     REQUIRE(s.device->validation_error_count() == 0u);
 }

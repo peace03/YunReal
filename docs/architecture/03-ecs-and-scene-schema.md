@@ -65,7 +65,13 @@ Instead of rewriting a 5,000-line scene file and risking accidental entity delet
 - **물리**: `generate_collider`이면 같은 하이트맵 로더(`detail::load_terrain_heights`)를 쓰는 `PhysicsWorld::set_heightfield_provider`로 정적 Jolt `HeightFieldShape`(user_data = 엔티티 id, `friction`, `layer`)를 자동 생성하며, `ctx.raycast`와 물리 쿼리가 렌더와 같은 표면을 봅니다. 입력이 바뀌면 재생성, 컴포넌트 제거 시 바디를 제거합니다.
 
 ## 5. 수면 컴포넌트 (`WaterSurface`, ECR-G05/G06)
-- `WaterSurface`는 `sea_level_y` 높이의 무한 바다입니다. 카메라 중심 지오메트리 클립맵(`clipmap_levels`·`clipmap_cell_m`, 지형 클립맵 수학 재사용)으로 그리며, 가장 바깥 레벨 가장자리는 수평선까지 평평한 스커트로 늘립니다. `Transform`은 엔티티 존재용이며 수평 위치는 무시합니다. 첫 번째 `visible` 인스턴스 하나만 렌더합니다(다수 수체는 후속).
+- `WaterSurface`는 `sea_level_y` 높이의 무한 바다입니다. 카메라 중심 지오메트리 클립맵(`clipmap_levels`·`clipmap_cell_m`, 지형 클립맵 수학 재사용)으로 그리며, 가장 바깥 레벨 가장자리는 수평선까지 평평한 스커트로 늘립니다. `Transform`은 엔티티 존재용이며 수평 위치는 무시합니다.
+- 여러 수체(바다 + 호수·웅덩이): `visible`인 `WaterSurface`를 최대 8개(`render::kMaxWaterBodies`, 넘으면 경고 1회 후 무시) 동시에 각자의 `sea_level_y`·파도·흡수·산란·포말·반사·코스틱스 파라미터로 그립니다.
+  - 범위: `radius_m`(> 0)이면 엔티티 월드 XZ 위치(Transform, 부모 포함) 중심의 원판, `bounds_xz`(월드 XZ `[min x, min z, max x, max z]`)이면 사각형, 둘 다 주면 교집합입니다. 둘 다 없으면(기본) 무한 바다입니다. 클립맵 정점을 범위 안으로 클램프해 범위만 덮고(밖 패치는 그리지 않음), 가장자리 `edge_softness_m`(기본 1 m) 동안 수면이 굴절 없는 장면 색으로 부드럽게 사라집니다.
+  - 순서: 무한 바다 먼저, 그다음 범위 수체(각각 엔티티 순서). 수체마다 깊이·장면 색 스냅샷을 다시 떠서 앞에 그린 수면을 굴절로 봅니다.
+  - 코스틱스: `caustics_*`·`absorption_rgb`가 수체별입니다. 디퍼드 조명이 픽셀 위 가장 가까운 수면(범위 안, 가장자리 페이드 적용)의 값으로 계산합니다. FFT 코스틱스 텍스처는 첫 수체만 쓰고, 다른 FFT 수체는 같은 파라미터의 Gerstner 근사 패턴을 씁니다.
+  - 첫 수체(첫 무한 바다, 없으면 첫 범위 수체)만 지형·메시 젖은 해안선과 `shore_foam_mask`를 구동합니다(다른 수체의 마스크는 경고 1회 후 무시). FFT 수체는 수체마다 FFT 텍스처(~10 MB)를 따로 만듭니다.
+  - 게임 쪽 사용 예(산정 원형 호수): 호수 엔티티 `Transform.position`을 호수 중심에 두고 `"WaterSurface": { "sea_level_y": 128.5, "radius_m": 20, "edge_softness_m": 2, "wave_height_m": 0.05, "wave_length_m": 3, "absorption_rgb": [0.9, 0.12, 0.35], "caustics_intensity": 0.5 }`. 바다 엔티티는 그대로 둡니다. 숨겨 둔 호수 엔티티는 `visible: true`로 켜고 메시 호수를 빼면 됩니다.
 - 파도: `wave_mode` `"gerstner"`(8파, `wave_height_m`=유의파고 Hs, `wave_length_m`=지배 파장, `wind_dir_deg`/`wind_spread`/`wave_seed`로 결정적 생성, Σ(Q·k·A) ≤ 1로 클램프해 루프 없음) 또는 `"fft"`(256² Radix-2 Compute FFT 3캐스케이드). 셰이더는 `sample_waves()`만 부르므로 모드를 바꿔도 PSO와 디스크립터 레이아웃은 같습니다. 모든 각진동수는 2π/240 s의 정수배로 양자화해 파도 시계를 240 s로 감아도 끊김이 없습니다.
 - 광학: 불투명 깊이 스냅샷으로 복원한 바닥까지의 수직 수심과 시선 경로로 Beer-Lambert 흡수(`absorption_rgb`, 경로 상한 `max_depth_m`)와 내부 산란(`scatter_color`·`scatter_strength`)을 계산합니다. 굴절 UV 오프셋 상한(1.5 m)은 흡수 경로 상한과 분리돼 있습니다. `edge_fade_m`은 해안선 알파 페이드입니다.
 - 포말: 해안 포말(`shore_foam_depth_m`·`shore_foam_intensity`)은 지배 swell 위상 `shore_phase`에 동기된 도달선(빠른 밀려옴·느린 빠짐)을 따르고, 파고 포말은 해석 Jacobian이 `crest_foam_threshold`(+0.5 소프트 대역) 아래일 때 생깁니다. `foam_texture`·`detail_normal_texture`는 선택이며 없으면 절차적 노이즈를 씁니다.
