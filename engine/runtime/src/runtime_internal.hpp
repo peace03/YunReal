@@ -474,6 +474,15 @@ struct FoliagePartAssignment {
     std::vector<std::vector<usize>> per_part;
     std::vector<usize> unmatched;
 };
+/// Every mesh placement of a model file merged into one foliage mesh (node transforms baked in,
+/// file order): parts keep their material and glTF material / mesh names.
+struct FoliageMergedMesh {
+    asset::MeshAsset mesh;
+    std::vector<CachedMeshPart> parts;
+    std::vector<FoliagePartNames> names; ///< parallel to parts
+};
+[[nodiscard]] FoliageMergedMesh merge_foliage_model(const CachedGpuModel& model);
+
 [[nodiscard]] FoliagePartAssignment assign_foliage_part_materials(std::span<const FoliagePartNames> parts,
                                                                   std::span<const ecs::FoliagePartMaterial> overrides);
 

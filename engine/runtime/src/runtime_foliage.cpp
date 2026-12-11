@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <limits>
 
 namespace yr::runtime {
@@ -82,6 +83,62 @@ namespace {
 
 namespace detail {
 
+FoliageMergedMesh merge_foliage_model(const CachedGpuModel& model) {
+    FoliageMergedMesh out;
+    asset::MeshAsset& dst = out.mesh;
+    const bool any_colors = std::ranges::any_of(model.meshes, [](const CachedGpuMesh& g) { return !g.cpu_mesh.colors.empty(); });
+    // A model without node placements (procedural / fallback) draws each mesh once, untransformed.
+    std::vector<CachedModelInstance> placements = model.instances;
+    if (placements.empty()) {
+        for (u32 i = 0; i < model.meshes.size(); ++i) placements.push_back({.mesh_index = i});
+    }
+    for (const CachedModelInstance& inst : placements) {
+        if (inst.mesh_index >= model.meshes.size()) continue;
+        const CachedGpuMesh& g = model.meshes[inst.mesh_index];
+        const asset::MeshAsset& src = g.cpu_mesh;
+        if (src.vertices.empty() || src.indices.empty()) continue;
+        Mat4 world(1.0f);
+        std::memcpy(&world[0][0], inst.world.data(), sizeof(f32) * 16u);
+        const glm::mat3 linear(world);
+        const glm::mat3 normal_m = glm::transpose(glm::inverse(linear));
+        const bool mirrored = glm::determinant(linear) < 0.0f;
+        const auto base = static_cast<u32>(dst.vertices.size());
+        for (usize i = 0; i < src.vertices.size(); ++i) {
+            asset::Vertex v = src.vertices[i];
+            const Vec3 p = Vec3(world * glm::vec4(v.position[0], v.position[1], v.position[2], 1.0f));
+            Vec3 n = normal_m * Vec3(v.normal[0], v.normal[1], v.normal[2]);
+            Vec3 t = linear * Vec3(v.tangent[0], v.tangent[1], v.tangent[2]);
+            n = glm::length(n) > 1e-12f ? glm::normalize(n) : Vec3(0.0f, 1.0f, 0.0f);
+            t = glm::length(t) > 1e-12f ? glm::normalize(t) : Vec3(1.0f, 0.0f, 0.0f);
+            v.position = {p.x, p.y, p.z};
+            v.normal = {n.x, n.y, n.z};
+            v.tangent = {t.x, t.y, t.z, mirrored ? -v.tangent[3] : v.tangent[3]};
+            dst.vertices.push_back(v);
+            if (any_colors) dst.colors.push_back(i < src.colors.size() ? src.colors[i] : 0xFF000000u);
+        }
+        const auto first = static_cast<u32>(dst.indices.size());
+        for (usize i = 0; i + 2 < src.indices.size(); i += 3) {
+            // A mirroring node transform flips the winding back.
+            dst.indices.push_back(base + src.indices[i]);
+            dst.indices.push_back(base + src.indices[mirrored ? i + 2 : i + 1]);
+            dst.indices.push_back(base + src.indices[mirrored ? i + 1 : i + 2]);
+        }
+        if (dst.name.empty()) dst.name = src.name;
+        if (g.parts.empty()) {
+            out.parts.push_back({.first_index = first, .index_count = static_cast<u32>(dst.indices.size()) - first});
+            out.names.push_back({.material = {}, .mesh = src.name});
+        } else {
+            for (const CachedMeshPart& p : g.parts) {
+                CachedMeshPart q = p;
+                q.first_index += first;
+                out.parts.push_back(std::move(q));
+                out.names.push_back({.material = p.material_name, .mesh = src.name});
+            }
+        }
+    }
+    return out;
+}
+
 FoliagePartAssignment assign_foliage_part_materials(std::span<const FoliagePartNames> parts,
                                                     std::span<const ecs::FoliagePartMaterial> overrides) {
     FoliagePartAssignment out;
@@ -118,10 +175,11 @@ Result<render::PbrFoliageMesh> EngineRuntime::Impl::upload_foliage_mesh(const st
                                                                         const ecs::FoliageSpecies& species) {
     auto model = get_or_upload_model(key);
     if (!model) return std::unexpected(model.error());
-    if ((*model)->meshes.empty()) return make_error(ErrorCode::InvalidArgument, "Foliage mesh has no geometry.", key);
-    // ponytail: the first mesh of the file is the plant; merge node meshes if assets need several.
-    const CachedGpuMesh& src = (*model)->meshes.front();
-    const asset::MeshAsset& m = src.cpu_mesh;
+    detail::FoliageMergedMesh merged = detail::merge_foliage_model(**model);
+    const asset::MeshAsset& m = merged.mesh;
+    if (m.vertices.empty() || m.indices.empty()) {
+        return make_error(ErrorCode::InvalidArgument, "Foliage mesh has no geometry.", key);
+    }
     std::vector<render::FoliageVertex> verts(m.vertices.size());
     for (usize i = 0; i < verts.size(); ++i) {
         const auto& v = m.vertices[i];
@@ -142,25 +200,14 @@ Result<render::PbrFoliageMesh> EngineRuntime::Impl::upload_foliage_mesh(const st
                      false);
     if (!ib) return std::unexpected(ib.error());
     render::PbrFoliageMesh out{.vertex_buffer = *vb, .index_buffer = *ib, .has_colors = !m.colors.empty()};
-    std::vector<std::string> part_names; // glTF material name per part
-    if (src.parts.empty()) {
-        out.parts.push_back({.first_index = 0, .index_count = static_cast<u32>(m.indices.size())});
-        part_names.emplace_back();
-    } else {
-        for (const auto& p : src.parts) {
-            out.parts.push_back({p.first_index, p.index_count, p.material});
-            part_names.push_back(p.material_name);
-        }
-    }
+    for (const auto& p : merged.parts) out.parts.push_back({p.first_index, p.index_count, p.material});
     const detail::MaterialTextureLoaderScope material_textures(
         [this](const std::filesystem::path& path, bool srgb) { return get_or_upload_texture(path, srgb); });
     for (auto& p : out.parts) {
         if (!species.material.empty()) detail::apply_material_file(active_scene_dir, species.material, p.material);
     }
     // Per-part overrides after the whole-mesh one; a key matching no part is warned (once per build).
-    std::vector<detail::FoliagePartNames> names;
-    for (const auto& n : part_names) names.push_back({.material = n, .mesh = m.name});
-    const auto assigned = detail::assign_foliage_part_materials(names, species.part_materials);
+    const auto assigned = detail::assign_foliage_part_materials(merged.names, species.part_materials);
     for (usize pi = 0; pi < out.parts.size(); ++pi) {
         for (const usize oi : assigned.per_part[pi]) {
             detail::apply_material_file(active_scene_dir, species.part_materials[oi].material, out.parts[pi].material);
@@ -244,7 +291,7 @@ Result<void> EngineRuntime::Impl::build_foliage(const ecs::Transform& tr, const 
         }
         auto model = get_or_upload_model(src.mesh);
         if (!model) return std::unexpected(model.error());
-        sp.bounds = mesh_bounds((*model)->meshes.front().cpu_mesh);
+        sp.bounds = mesh_bounds(detail::merge_foliage_model(**model).mesh);
         if (src.impostor_distance_m > 0.0f) {
             auto imp = pbr_pipeline.bake_foliage_impostor(*device, sp.lod0, sp.bounds);
             if (!imp) return std::unexpected(imp.error());

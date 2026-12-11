@@ -8,7 +8,9 @@
 
 #include <glm/gtc/packing.hpp>
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <chrono>
 #include <cstring>
 #include <filesystem>
@@ -70,6 +72,31 @@ Quad quad(float y0) {
         q.uv.insert(q.uv.end(), {s + 0.5f, 1.0f - y});
     }
     return q;
+}
+
+/// Same plant as two glTF meshes on two nodes: "trunk" (bark quad, y 0-1) and "crown" (leaf quad
+/// authored at y 0-1, its node translated 1 m up).
+void write_two_node_plant(const std::filesystem::path& path) {
+    const Quad a = quad(0.0f);
+    std::vector<unsigned char> buf;
+    append(buf, a.pos);
+    append(buf, a.nrm);
+    append(buf, a.uv);
+    append(buf, a.idx);
+    const std::string json =
+        R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0,1]}],
+"nodes":[{"mesh":0},{"mesh":1,"translation":[0,1,0]}],
+"materials":[{"name":"bark","pbrMetallicRoughness":{"baseColorFactor":[0.5,0.5,0.5,1],"metallicFactor":0},"doubleSided":true},
+             {"name":"leaf","pbrMetallicRoughness":{"baseColorFactor":[0.5,0.5,0.5,1],"metallicFactor":0},"doubleSided":true}],
+"meshes":[{"name":"trunk","primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2},"indices":3,"material":0}]},
+          {"name":"crown","primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TEXCOORD_0":2},"indices":3,"material":1}]}],
+"buffers":[{"byteLength":)" + std::to_string(buf.size()) + R"(,"uri":"data:application/octet-stream;base64,)" + base64(buf) +
+        R"("}],"bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":48},{"buffer":0,"byteOffset":48,"byteLength":48},
+{"buffer":0,"byteOffset":96,"byteLength":32},{"buffer":0,"byteOffset":128,"byteLength":24}],
+"accessors":[{"bufferView":0,"componentType":5126,"count":4,"type":"VEC3","min":[-0.5,0,0],"max":[0.5,1,0]},
+{"bufferView":1,"componentType":5126,"count":4,"type":"VEC3"},{"bufferView":2,"componentType":5126,"count":4,"type":"VEC2"},
+{"bufferView":3,"componentType":5125,"count":6,"type":"SCALAR"}]})";
+    write_file(path, json);
 }
 
 /// glTF plant: one mesh "plant" with two primitives, a grey "bark" quad (y 0-1) and a grey "leaf"
@@ -201,4 +228,86 @@ TEST_CASE("Runtime: part_materials tint only the matching foliage part", "[runti
     CHECK(redness(leaf_red) > redness(grey) + 1e-4);
     CHECK(redness(bark_red) > redness(grey) + 1e-4);
     CHECK(redness(all_red) > redness(bark_red) + 1e-4);
+}
+
+TEST_CASE("merge_foliage_model bakes every node placement of every mesh", "[runtime][foliage][merge]") {
+    using yr::runtime::CachedGpuModel;
+    using yr::runtime::CachedGpuMesh;
+    CachedGpuModel model;
+    CachedGpuMesh trunk;
+    trunk.cpu_mesh.name = "trunk";
+    trunk.cpu_mesh.vertices = {{.position = {0, 0, 0}, .normal = {1, 0, 0}, .tangent = {0, 0, 1, 1}},
+                               {.position = {1, 0, 0}, .normal = {1, 0, 0}, .tangent = {0, 0, 1, 1}},
+                               {.position = {0, 1, 0}, .normal = {1, 0, 0}, .tangent = {0, 0, 1, 1}}};
+    trunk.cpu_mesh.indices = {0, 1, 2};
+    trunk.parts = {{.first_index = 0, .index_count = 3, .material_name = "bark"}};
+    CachedGpuMesh crown = trunk;
+    crown.cpu_mesh.name = "crown";
+    crown.cpu_mesh.colors = {0x11223344u, 0x11223344u, 0x11223344u};
+    crown.parts = {{.first_index = 0, .index_count = 3, .material_name = "leaf"}};
+    model.meshes = {trunk, crown};
+    // trunk at the origin; crown twice: moved up 2 m and scaled 2x, then mirrored in X.
+    model.instances = {{.mesh_index = 0},
+                       {.mesh_index = 1, .world = {2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 2, 0, 0, 2, 0, 1}},
+                       {.mesh_index = 1, .world = {-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}}};
+    const auto merged = yr::runtime::detail::merge_foliage_model(model);
+    const auto& m = merged.mesh;
+    REQUIRE(m.vertices.size() == 9u);
+    REQUIRE(m.indices.size() == 9u);
+    REQUIRE(merged.parts.size() == 3u);
+    REQUIRE(merged.names.size() == 3u);
+    CHECK(merged.parts[1].first_index == 3u);
+    CHECK(merged.parts[2].first_index == 6u);
+    CHECK(merged.names[0].material == "bark");
+    CHECK(merged.names[0].mesh == "trunk");
+    CHECK(merged.names[2].material == "leaf");
+    CHECK(merged.names[2].mesh == "crown");
+    // Node transforms baked: scaled + raised vertex, unit normal.
+    CHECK(m.vertices[4].position == std::array<float, 3>{2.0f, 2.0f, 0.0f});
+    CHECK(m.vertices[5].position == std::array<float, 3>{0.0f, 4.0f, 0.0f});
+    CHECK(m.vertices[4].normal == std::array<float, 3>{1.0f, 0.0f, 0.0f});
+    // Mirrored placement: x flipped, normal flipped, winding reversed, tangent handedness flipped.
+    CHECK(m.vertices[7].position == std::array<float, 3>{-1.0f, 0.0f, 0.0f});
+    CHECK(m.vertices[7].normal == std::array<float, 3>{-1.0f, 0.0f, 0.0f});
+    CHECK(m.vertices[7].tangent[3] == -1.0f);
+    CHECK(m.indices[6] == 6u);
+    CHECK(m.indices[7] == 8u);
+    CHECK(m.indices[8] == 7u);
+    // Colors: kept where authored, neutral (A = 1, no wind weights) for the uncolored trunk.
+    REQUIRE(m.colors.size() == 9u);
+    CHECK(m.colors[0] == 0xFF000000u);
+    CHECK(m.colors[3] == 0x11223344u);
+
+    // One untransformed mesh: identical to the mesh itself (the previous first-mesh behavior).
+    CachedGpuModel single;
+    single.meshes = {trunk};
+    single.instances = {{.mesh_index = 0}};
+    const auto one = yr::runtime::detail::merge_foliage_model(single);
+    CHECK(one.mesh.indices == trunk.cpu_mesh.indices);
+    CHECK(one.mesh.vertices[1].position == trunk.cpu_mesh.vertices[1].position);
+    CHECK(one.mesh.colors.empty());
+}
+
+TEST_CASE("Runtime: a two-node foliage file renders like the same plant as one mesh", "[runtime][foliage][gpu][merge]") {
+    TempDir tmp;
+    write_two_material_plant(tmp.dir / "one.gltf");
+    write_two_node_plant(tmp.dir / "two.gltf");
+    write_file(tmp.dir / "height.r16", std::string(33u * 33u * 2u, '\0'));
+    write_file(tmp.dir / "red.yun.mat.json",
+               R"({ "version": "1.0", "shader": "pbr_forward", "vectors": { "base_color": [1.0, 0.0, 0.0, 1.0] } })");
+    const auto run = [&](const char* mesh, const std::string& extra) {
+        std::string text = plant_scene(extra);
+        text.replace(text.find("plant.gltf"), 10, mesh);
+        write_file(tmp.dir / "scene.yun.scene.json", text);
+        return render_mean(tmp.dir / "scene.yun.scene.json");
+    };
+    const auto one = run("one.gltf", "");
+    const auto two = run("two.gltf", "");
+    for (int k = 0; k < 3; ++k) {
+        INFO("channel " << k << " one " << one[k] << " two " << two[k]);
+        CHECK(std::abs(one[k] - two[k]) <= 1e-3 * std::max(one[k], 1e-3) + 1e-5);
+    }
+    // The crown (second mesh) is a part of its own: its mesh name selects it.
+    const auto crown_red = run("two.gltf", R"(, "part_materials": [ { "part": "crown", "material": "red.yun.mat.json" } ])");
+    CHECK(crown_red[0] - crown_red[1] > two[0] - two[1] + 1e-4);
 }
