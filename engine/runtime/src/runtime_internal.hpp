@@ -324,6 +324,8 @@ struct EngineRuntime::Impl {
     /// GPU half of a model load (render thread); counts into model_upload_count.
     [[nodiscard]] Result<CachedGpuModel*> upload_prepared_model(PreparedModel& prepared);
     u64 model_upload_count = 0;
+    u64 terrain_build_count = 0; ///< update_terrain_render rebuilds (RuntimeFrameStats::terrain_builds)
+    u64 foliage_build_count = 0; ///< update_foliage_render rebuilds (RuntimeFrameStats::foliage_builds)
     /// begin_preload / poll_preload (runtime_preload.cpp). Futures join on destruction.
     struct PreloadState {
         std::vector<std::string> keys; ///< unique, not yet cached at begin_preload

@@ -13,6 +13,8 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -372,4 +374,127 @@ TEST_CASE("Runtime: foliage BC5 normal maps shade like their RGB source", "[runt
     for (std::size_t i = 1; i < png.size(); i += 2) differing += std::abs(png[i] - bc[i]) > 1 ? 1u : 0u;
     WARN("foliage normal AOV channels differing between RGB and BC5: " << differing);
     CHECK(differing < png.size() / 2000u);
+}
+
+TEST_CASE("Runtime: a camera-only scene.patch re-uploads no GPU asset", "[runtime][foliage][gpu][patch]") {
+    TempDirGuard tmp;
+    write_plant_gltf(tmp.dir / "plant.gltf");
+    write_file(tmp.dir / "height.r16", std::string(129u * 129u * 2u, '\0'));
+    write_file(tmp.dir / "scene.yun.scene.json", R"({
+  "version": "1.0",
+  "entities": [
+    { "id": "Cam", "components": { "Transform": { "position": [0, 6, 30], "rotation_euler_deg": [-10, 0, 0] },
+        "Camera": { "fov_deg": 60.0, "far_plane": 1000.0, "primary": true } } },
+    { "id": "Sun", "components": { "Transform": { "rotation_euler_deg": [-40, 30, 0] },
+        "DirectionalLight": { "intensity_lux": 80000.0, "cast_shadows": true } } },
+    { "id": "Prop", "components": { "Transform": { "position": [2, 0, 10] }, "MeshRenderer": { "mesh": "plant.gltf" } } },
+    { "id": "Ground", "components": { "Transform": { "position": [-64, 0, -64] },
+      "Terrain": { "heightmap": "height.r16", "heightmap_width": 129, "heightmap_height": 129,
+                   "sample_spacing_m": 1.0, "height_scale": 1.0, "layers": [ {} ] },
+      "FoliageField": { "seed": 3, "species": [ { "mesh": "plant.gltf", "density_per_m2": 0.3,
+                        "lod1_distance_m": 20.0, "impostor_distance_m": 40.0, "min_height_m": -1.0 } ] } } }
+  ]
+})");
+    yr::runtime::EngineRuntime rt;
+    if (auto init = rt.initialize({.headless = true,
+                                   .enable_validation = true,
+                                   .enable_rhi = true,
+                                   .enable_physics = false,
+                                   .enable_audio = false,
+                                   .enable_animation = false,
+                                   .enable_scripts = false,
+                                   .enable_particles = false,
+                                   .enable_hot_reload = false,
+                                   .width = 160,
+                                   .height = 96});
+        !init) {
+        SKIP("Headless Vulkan runtime unavailable: " << yr::describe(init.error()));
+    }
+    REQUIRE(rt.load_scene_file(tmp.dir / "scene.yun.scene.json").has_value());
+    const auto first = rt.render_frame();
+    REQUIRE(first.has_value());
+    CHECK(first->model_uploads >= 1u);
+    CHECK(first->terrain_builds == 1u);
+    CHECK(first->foliage_builds == 1u);
+    const auto settled = rt.render_frame();
+    REQUIRE(settled.has_value());
+    CHECK(settled->model_uploads == 0u);
+    CHECK(settled->terrain_builds == 0u);
+    CHECK(settled->foliage_builds == 0u);
+
+    // scene.patch recreates every user entity (new flecs ids); only the camera moved, so no GPU
+    // asset may be rebuilt or uploaded again.
+    REQUIRE(rt.patch_scene_atomic(R"([{"op":"replace","path":"/entities/0/components/Transform/position","value":[4,8,26]}])")
+                .has_value());
+    const auto moved = rt.render_frame();
+    REQUIRE(moved.has_value());
+    CHECK(moved->model_uploads == 0u);
+    CHECK(moved->terrain_builds == 0u);
+    CHECK(moved->foliage_builds == 0u);
+    CHECK(moved->terrain_texture_bytes == settled->terrain_texture_bytes);
+    CHECK(moved->validation_errors == 0u);
+    const auto view = rt.camera_view();
+    REQUIRE(view.valid);
+    CHECK(std::abs(view.position[0] - 4.0f) < 1e-3f);
+    CHECK(std::abs(view.position[1] - 8.0f) < 1e-3f);
+    CHECK(std::abs(view.position[2] - 26.0f) < 1e-3f);
+
+    // A patch that does change a Terrain input still rebuilds it.
+    REQUIRE(rt.patch_scene_atomic(R"([{"op":"replace","path":"/entities/3/components/Terrain/height_scale","value":2.0}])")
+                .has_value());
+    const auto rescaled = rt.render_frame();
+    REQUIRE(rescaled.has_value());
+    CHECK(rescaled->terrain_builds == 1u);
+    CHECK(rescaled->foliage_builds == 1u);
+}
+
+// Manual measurement (hidden): YR_PATCH_BENCH_SCENE=<scene.yun.scene.json> and
+// YR_PATCH_BENCH_CAMERA=<entity array index of its camera>. Prints, per camera-only patch, the
+// patch call time, the next frame's time and its GPU asset upload / rebuild counts.
+TEST_CASE("Bench: camera-only scene.patch latency on a real scene", "[.][bench][patch]") {
+    const char* scene = std::getenv("YR_PATCH_BENCH_SCENE");
+    const char* camera = std::getenv("YR_PATCH_BENCH_CAMERA");
+    if (scene == nullptr || camera == nullptr) {
+        SKIP("YR_PATCH_BENCH_SCENE / YR_PATCH_BENCH_CAMERA not set");
+    }
+    yr::runtime::EngineRuntime rt;
+    if (auto init = rt.initialize({.headless = true, .enable_validation = false, .enable_rhi = true,
+                                   .enable_audio = false, .enable_scripts = false, .enable_hot_reload = false,
+                                   .width = 1280, .height = 720});
+        !init) {
+        SKIP("Headless Vulkan runtime unavailable: " << yr::describe(init.error()));
+    }
+    using Clock = std::chrono::steady_clock;
+    const auto ms = [](Clock::duration d) { return std::chrono::duration<double, std::milli>(d).count(); };
+    const auto t_load = Clock::now();
+    const auto loaded = rt.load_scene_file(std::filesystem::path(scene));
+    if (!loaded) FAIL("load_scene_file: " << yr::describe(loaded.error()));
+    for (int i = 0; i < 4; ++i) REQUIRE(rt.render_frame().has_value());
+    std::printf("[bench] load + 4 frames: %.1f ms\n", ms(Clock::now() - t_load));
+    for (int i = 0; i < 3; ++i) {
+        const auto t = Clock::now();
+        REQUIRE(rt.render_frame().has_value());
+        std::printf("[bench] steady frame %d: %.1f ms\n", i, ms(Clock::now() - t));
+    }
+    const std::string pointer = std::string("/entities/") + camera + "/components/Transform/position";
+    const auto cam_pos = rt.camera_view().position;
+    for (int i = 0; i < 4; ++i) {
+        const float dx = (i % 2 == 0) ? 3.0f : 0.0f;
+        const std::string patch = R"([{"op":"replace","path":")" + pointer + R"(","value":[)" +
+                                  std::to_string(cam_pos[0] + dx) + "," + std::to_string(cam_pos[1]) + "," +
+                                  std::to_string(cam_pos[2]) + "]}]";
+        const auto t0 = Clock::now();
+        REQUIRE(rt.patch_scene_atomic(patch).has_value());
+        const auto t1 = Clock::now();
+        const auto frame = rt.render_frame();
+        const auto t2 = Clock::now();
+        REQUIRE(frame.has_value());
+        std::printf("[bench] patch %d: patch %.1f ms, next frame %.1f ms, total %.1f ms, model_uploads %u, "
+                    "terrain_builds %u, foliage_builds %u\n",
+                    i, ms(t1 - t0), ms(t2 - t1), ms(t2 - t0), frame->model_uploads, frame->terrain_builds,
+                    frame->foliage_builds);
+        const auto t3 = Clock::now();
+        REQUIRE(rt.render_frame().has_value());
+        std::printf("[bench] patch %d: second frame %.1f ms\n", i, ms(Clock::now() - t3));
+    }
 }
