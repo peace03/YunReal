@@ -2,6 +2,7 @@
 #include "gif_writer.hpp"
 #include "vfx_review_sheet.hpp"
 #include "test_temp.hpp"
+#include "yunreal/core/source_path.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -85,7 +86,7 @@ std::map<std::string, std::string> read_tree(const std::filesystem::path& dir) {
 }
 
 std::filesystem::path repo_root() {
-    auto p = std::filesystem::path(__FILE__).parent_path();
+    auto p = yr::source_path(__FILE__).parent_path();
     for (int i = 0; i < 6 && !std::filesystem::exists(p / "schemas"); ++i) p = p.parent_path();
     return p;
 }

@@ -6,6 +6,7 @@
 #include "yunreal/asset/image_io.hpp"
 #include "yunreal/ecs/scene_codec.hpp"
 #include "yunreal/runtime/engine_runtime.hpp"
+#include "yunreal/core/source_path.hpp"
 
 #include <array>
 #include <chrono>
@@ -91,7 +92,7 @@ std::filesystem::path find_repo_file(const std::filesystem::path& rel) {
     if (auto cwd = std::filesystem::current_path(ec); !ec) {
         if (auto found = search_up(cwd); !found.empty()) return found;
     }
-    return search_up(std::filesystem::path(__FILE__).parent_path());
+    return search_up(yr::source_path(__FILE__).parent_path());
 }
 
 bool is_valid_ts_sdk_dir(const std::filesystem::path& dir) {
@@ -146,7 +147,7 @@ std::filesystem::path discover_ts_sdk_dir() {
     if (auto cwd = std::filesystem::current_path(ec); !ec) {
         if (auto found = try_base(cwd); !found.empty()) return found;
     }
-    return try_base(std::filesystem::path(__FILE__).parent_path());
+    return try_base(yr::source_path(__FILE__).parent_path());
 }
 
 std::string call_mcp_tool(ai_bridge::IMcpToolRegistry& reg, int id,

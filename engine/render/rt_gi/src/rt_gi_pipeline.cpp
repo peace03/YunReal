@@ -1,6 +1,7 @@
 #include "rt_gi_internal.hpp"
 
 #include "yunreal/asset/shader_compiler.hpp"
+#include "yunreal/core/source_path.hpp"
 
 #include <algorithm>
 #include <filesystem>
@@ -57,7 +58,7 @@ Result<std::filesystem::path> resolve_shader_dir() {
             return p;
         }
     }
-    if (auto p = search_upward(std::filesystem::path(__FILE__).parent_path()); !p.empty()) {
+    if (auto p = search_upward(yr::source_path(__FILE__).parent_path()); !p.empty()) {
         return p;
     }
     return make_error(ErrorCode::NotFound, "Unable to locate shaders/rt directory.");

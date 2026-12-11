@@ -1,4 +1,5 @@
 #include "runtime_internal.hpp"
+#include "yunreal/core/source_path.hpp"
 
 #include <cmath>
 #include <filesystem>
@@ -38,7 +39,7 @@ std::filesystem::path find_repo_file(const std::filesystem::path& rel_path) {
             cur = parent;
         }
     }
-    auto src = std::filesystem::path(__FILE__).parent_path();
+    auto src = yr::source_path(__FILE__).parent_path();
     for (int depth = 0; depth < 10 && !src.empty(); ++depth) {
         const auto candidate = src / rel_path;
         if (std::filesystem::exists(candidate, ec) && !ec) {

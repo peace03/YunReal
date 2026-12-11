@@ -2,6 +2,7 @@
 
 #include "yunreal/render/render_graph.hpp"
 #include "yunreal/rhi/rhi_device.hpp"
+#include "yunreal/core/source_path.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -23,7 +24,7 @@ std::filesystem::path find_repo_file(const std::filesystem::path& rel_path) {
             break;
         }
     }
-    std::filesystem::path from_src = std::filesystem::path(__FILE__).parent_path();
+    std::filesystem::path from_src = yr::source_path(__FILE__).parent_path();
     for (int i = 0; i < 8; ++i) {
         if (std::filesystem::exists(from_src / rel_path)) {
             return (from_src / rel_path).lexically_normal();

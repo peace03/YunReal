@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "yunreal/ecs/scene_codec.hpp"
+#include "yunreal/core/source_path.hpp"
 
 #include <filesystem>
 #include <fstream>
@@ -11,7 +12,7 @@
 namespace {
 
 std::string read_repo_schema() {
-    auto p = std::filesystem::path(__FILE__).parent_path();
+    auto p = yr::source_path(__FILE__).parent_path();
     for (int i = 0; i < 6 && !std::filesystem::exists(p / "schemas"); ++i) {
         p = p.parent_path();
     }

@@ -2,6 +2,7 @@
 
 #include "yunreal/core/vfs.hpp"
 #include "yunreal/platform/user_store.hpp"
+#include "yunreal/core/source_path.hpp"
 
 #include <algorithm>
 #include <array>
@@ -439,7 +440,7 @@ std::filesystem::path resolve_repo_or_existing_path(std::string_view raw_path) {
             return found;
         }
     }
-    if (auto found = search_up(std::filesystem::path(__FILE__).parent_path()); !found.empty()) {
+    if (auto found = search_up(yr::source_path(__FILE__).parent_path()); !found.empty()) {
         return found;
     }
     return rel;
@@ -475,7 +476,7 @@ std::filesystem::path discover_ts_sdk_dir() {
         }
     }
 
-    const auto src_dir = std::filesystem::path(__FILE__).parent_path();
+    const auto src_dir = yr::source_path(__FILE__).parent_path();
     if (auto found = search_root(src_dir); !found.empty()) {
         return found;
     }

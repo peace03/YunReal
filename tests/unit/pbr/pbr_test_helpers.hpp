@@ -5,6 +5,7 @@
 #include "yunreal/asset/mesh_loader.hpp"
 #include "yunreal/render/pbr_passes.hpp"
 #include "yunreal/rhi/rhi_device.hpp"
+#include "yunreal/core/source_path.hpp"
 
 #include <array>
 #include <cstring>
@@ -63,7 +64,7 @@ inline std::filesystem::path locate_pbr_shaders() {
             break;
         }
     }
-    const std::filesystem::path src_file(__FILE__);
+    const std::filesystem::path src_file = yr::source_path(__FILE__);
     auto p = src_file.parent_path();
     for (int i = 0; i < 8; ++i) {
         if (std::filesystem::is_directory(p / "shaders" / "pbr")) {

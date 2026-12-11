@@ -11,6 +11,7 @@
 #include "yunreal/rhi/rhi_device.hpp"
 #include "yunreal/scene/scene_manager.hpp"
 #include "yunreal/script/script_engine.hpp"
+#include "yunreal/core/source_path.hpp"
 
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
@@ -74,7 +75,7 @@ std::filesystem::path find_repo_path(std::filesystem::path rel_subpath) {
         }
         dir = parent;
     }
-    std::filesystem::path src_dir = std::filesystem::path(__FILE__).parent_path();
+    std::filesystem::path src_dir = yr::source_path(__FILE__).parent_path();
     for (int depth = 0; depth < 12 && !src_dir.empty(); ++depth) {
         const auto candidate = src_dir / rel_subpath;
         if (std::filesystem::exists(candidate, ec) && !ec) {

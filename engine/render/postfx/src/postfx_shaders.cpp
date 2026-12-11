@@ -1,4 +1,5 @@
 #include "postfx_internal.hpp"
+#include "yunreal/core/source_path.hpp"
 
 #include <filesystem>
 #include <system_error>
@@ -47,7 +48,7 @@ std::string find_shader_path(std::string_view rel_path) {
         }
     }
 
-    const std::filesystem::path source_dir = path_from_utf8(__FILE__).parent_path();
+    const std::filesystem::path source_dir = yr::source_path(__FILE__).parent_path();
     if (auto found = search_up(source_dir, 8); !found.empty()) {
         return found;
     }
