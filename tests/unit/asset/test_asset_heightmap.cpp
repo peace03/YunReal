@@ -2,6 +2,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "yunreal/asset/heightmap.hpp"
+#include "test_temp.hpp"
 
 #include <filesystem>
 #include <fstream>
@@ -19,7 +20,7 @@ void write_bytes(const std::filesystem::path& path, const std::vector<u8>& bytes
 } // namespace
 
 TEST_CASE("load_heightmap reads little-endian .r16 samples row-major", "[asset][heightmap]") {
-    const auto dir = std::filesystem::temp_directory_path() / "yr_test_heightmap";
+    const auto dir = yr::test::unique_temp_path("yr_test_heightmap");
     std::filesystem::create_directories(dir);
     const auto path = dir / "h.r16";
     // 3x2 samples: 0, 65535, 0x1234 / 0x8000, 1, 0xFF00 (LE bytes: low first).

@@ -5,6 +5,7 @@
 #include "yunreal/asset/mesh_loader.hpp"
 #include "yunreal/asset/shader_compiler.hpp"
 #include "yunreal/core/types.hpp"
+#include "test_temp.hpp"
 
 #include <cstring>
 #include <filesystem>
@@ -90,7 +91,7 @@ TEST_CASE("Slang runtime shader compiler", "[asset][slang]") {
     }
 
     SECTION("Shader compilation failure returns CompilationError with diagnostic detail") {
-        const auto temp_bad_shader = std::filesystem::temp_directory_path() / "yr_bad_shader_test.slang";
+        const auto temp_bad_shader = yr::test::unique_temp_path("yr_bad_shader_test.slang");
         {
             std::ofstream out(temp_bad_shader);
             out << "invalid slang syntax $$$ %%% ;;\n";
@@ -153,8 +154,8 @@ TEST_CASE("Procedural mesh generation and meshoptimizer pipeline", "[asset][mesh
 }
 
 TEST_CASE("Image I/O stb pipeline", "[asset][image]") {
-    const auto temp_png = std::filesystem::temp_directory_path() / "yr_test_image_io.png";
-    const auto temp_hdr = std::filesystem::temp_directory_path() / "yr_test_image_io.hdr";
+    const auto temp_png = yr::test::unique_temp_path("yr_test_image_io.png");
+    const auto temp_hdr = yr::test::unique_temp_path("yr_test_image_io.hdr");
 
     SECTION("PNG write and load round-trip") {
         yr::asset::ImageRgba8 original{
@@ -250,7 +251,7 @@ TEST_CASE("glTF 2.0 scene loading with fastgltf", "[asset][gltf]") {
   ]
 })";
 
-        const auto temp_gltf = std::filesystem::temp_directory_path() / "yr_minimal_test.gltf";
+        const auto temp_gltf = yr::test::unique_temp_path("yr_minimal_test.gltf");
         {
             std::ofstream out(temp_gltf);
             out << minimal_gltf;
@@ -352,7 +353,7 @@ TEST_CASE("Asset hardening: Slang multi-define, non-triangle glTF, and meshoptim
     }
   ]
 })";
-        const auto temp_gltf = std::filesystem::temp_directory_path() / "yr_lines_reject_test.gltf";
+        const auto temp_gltf = yr::test::unique_temp_path("yr_lines_reject_test.gltf");
         {
             std::ofstream out(temp_gltf);
             out << lines_gltf;
@@ -409,7 +410,7 @@ TEST_CASE("glTF primitives keep per-material index ranges, alpha mask and textur
     { "attributes": { "POSITION": 0 }, "indices": 1, "material": 1 }
   ] }]
 })";
-    const auto path = std::filesystem::temp_directory_path() / "yr_submesh_test.gltf";
+    const auto path = yr::test::unique_temp_path("yr_submesh_test.gltf");
     {
         std::ofstream out(path);
         out << gltf;
@@ -483,7 +484,7 @@ TEST_CASE("glTF node placements become per-mesh instances sharing vertex data",
   ],
   "scenes": [{ "nodes": [0, 1] }]
 })";
-    const auto path = std::filesystem::temp_directory_path() / "yr_nodes_test.gltf";
+    const auto path = yr::test::unique_temp_path("yr_nodes_test.gltf");
     {
         std::ofstream out(path);
         out << gltf;
@@ -532,7 +533,7 @@ TEST_CASE("glTF without a scene graph gets one identity instance per mesh", "[as
   ],
   "meshes": [{ "primitives": [{ "attributes": { "POSITION": 0 }, "indices": 1 }] }]
 })";
-    const auto path = std::filesystem::temp_directory_path() / "yr_no_nodes_test.gltf";
+    const auto path = yr::test::unique_temp_path("yr_no_nodes_test.gltf");
     {
         std::ofstream out(path);
         out << gltf;
@@ -563,7 +564,7 @@ TEST_CASE("glTF HDR emissive strength, BLEND, transmission, IOR and volume reach
     { "name": "stone", "pbrMetallicRoughness": { "baseColorFactor": [0.5, 0.5, 0.5, 0.3] } }
   ]
 })";
-    const auto path = std::filesystem::temp_directory_path() / "yr_material_ext_test.gltf";
+    const auto path = yr::test::unique_temp_path("yr_material_ext_test.gltf");
     {
         std::ofstream out(path);
         out << gltf;
@@ -652,12 +653,12 @@ TEST_CASE("GLB bufferView images become embedded images with glb:// texture keys
     const yr::asset::ImageRgba8 src{.width = 2, .height = 2, .pixels = {
         255, 0, 0, 255,   0, 255, 0, 255,
         0, 0, 255, 255,   10, 20, 30, 255}};
-    const auto png_path = std::filesystem::temp_directory_path() / "yr_glb_embedded_src.png";
+    const auto png_path = yr::test::unique_temp_path("yr_glb_embedded_src.png");
     REQUIRE(yr::asset::write_png_rgba8(png_path.string(), src).has_value());
     const std::vector<u8> png = read_file_bytes(png_path);
     REQUIRE(png.size() > 8u);
 
-    const auto glb_path = std::filesystem::temp_directory_path() / "yr_embedded_image_test.glb";
+    const auto glb_path = yr::test::unique_temp_path("yr_embedded_image_test.glb");
     {
         const auto glb = make_glb_with_embedded_png(png);
         std::ofstream out(glb_path, std::ios::binary);
@@ -693,7 +694,7 @@ TEST_CASE("glTF primitives whose normals contradict the winding are flagged", "[
     const u32 ccw_cw[3] = {0x00020100u, 0x00010200u, 0u}; // u8 indices {0,1,2} and {0,2,1}
     std::memcpy(bin.data(), data, sizeof(data));
     std::memcpy(bin.data() + 72, ccw_cw, sizeof(ccw_cw));
-    const auto dir = std::filesystem::temp_directory_path();
+    const auto dir = yr::test::unique_temp_dir("yr_winding_test");
     {
         std::ofstream out(dir / "yr_winding_test.bin", std::ios::binary);
         out.write(reinterpret_cast<const char*>(bin.data()), static_cast<std::streamsize>(bin.size()));
@@ -724,7 +725,7 @@ namespace {
 /// returns that submesh's normals_match_winding.
 bool loaded_winding_flag(const std::vector<float>& positions, const std::vector<float>& normals,
                          const std::vector<u32>& indices) {
-    const auto dir = std::filesystem::temp_directory_path();
+    const auto dir = yr::test::unique_temp_dir("yr_winding_edge");
     const std::size_t vec_bytes = positions.size() * sizeof(float);
     const std::size_t index_bytes = indices.size() * sizeof(u32);
     {

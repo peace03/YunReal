@@ -1,4 +1,5 @@
 #include "yunreal/asset/shader_compiler.hpp"
+#include "test_temp.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -37,7 +38,7 @@ void rayQueryMain(uint3 id : SV_DispatchThreadID) {
 } // namespace
 
 TEST_CASE("Slang compiles Task/Mesh/RayQuery shaders to SPIR-V", "[meshlet][slang]") {
-    const auto path = std::filesystem::temp_directory_path() / "yr_mesh_stage_test.slang";
+    const auto path = yr::test::unique_temp_path("yr_mesh_stage_test.slang");
     {
         std::ofstream out(path);
         out << kSource;

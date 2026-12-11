@@ -1,6 +1,7 @@
 // yunreal_cli `vfx-review` pieces compiled in: GIF encoder and the end-to-end review sheet.
 #include "gif_writer.hpp"
 #include "vfx_review_sheet.hpp"
+#include "test_temp.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -115,7 +116,7 @@ TEST_CASE("GIF LZW stream round-trips through a reference decoder", "[vfx][gif]"
 }
 
 TEST_CASE("vfx-review renders the sample vortex sheet bit-identically for one seed", "[vfx][review][cli][vulkan]") {
-    const auto tmp = std::filesystem::temp_directory_path() / "yr_vfx_review_test";
+    const auto tmp = yr::test::unique_temp_path("yr_vfx_review_test");
     std::filesystem::remove_all(tmp);
     const auto run = [&](const std::string& name, std::optional<u64> seed) {
         cli::VfxReviewOptions o{.recipe_path = (repo_root() / "samples" / "vfx" / "vortex.yun.vfx.json").string(),
@@ -158,7 +159,7 @@ TEST_CASE("vfx-review renders the sample vortex sheet bit-identically for one se
 TEST_CASE("vfx-review rejects a sheet whose stills and frames exceed the pixel budget", "[vfx][review][cli]") {
     // Checked before any GPU work: 3 s at 100 fps of 4096x4096 would hold ~60 GiB of frames.
     cli::VfxReviewOptions o{.recipe_path = (repo_root() / "samples" / "vfx" / "vortex.yun.vfx.json").string(),
-                            .out_dir = (std::filesystem::temp_directory_path() / "yr_vfx_review_budget").string(),
+                            .out_dir = (yr::test::unique_temp_path("yr_vfx_review_budget")).string(),
                             .width = 4096,
                             .height = 4096,
                             .fps = 100,
@@ -172,7 +173,7 @@ TEST_CASE("vfx-review rejects a sheet whose stills and frames exceed the pixel b
 
 
 TEST_CASE("vfx-review --p2 gates minimum-zoom readability through the exit code", "[vfx][review][cli][p2][vulkan]") {
-    const auto tmp = std::filesystem::temp_directory_path() / "yr_vfx_review_gate";
+    const auto tmp = yr::test::unique_temp_path("yr_vfx_review_gate");
     std::filesystem::remove_all(tmp);
     const auto run = [&](const char* recipe, const char* out) {
         const std::string path = (repo_root() / "samples" / "vfx" / recipe).string();

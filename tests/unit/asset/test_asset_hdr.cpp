@@ -2,6 +2,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "yunreal/asset/image_io.hpp"
+#include "test_temp.hpp"
 
 #include <filesystem>
 #include <fstream>
@@ -10,7 +11,7 @@
 using namespace yr;
 
 TEST_CASE("Radiance HDR round-trips through load_hdr_rgba32f", "[asset][image][hdr]") {
-    const auto dir = std::filesystem::temp_directory_path() / "yr_test_hdr_io";
+    const auto dir = yr::test::unique_temp_path("yr_test_hdr_io");
     std::filesystem::create_directories(dir);
     const auto hdr_path = dir / "roundtrip.hdr";
 

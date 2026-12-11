@@ -2,6 +2,7 @@
 
 #include "rdg_test_mock.hpp"
 #include "yunreal/render/render_graph.hpp"
+#include "test_temp.hpp"
 
 #include <filesystem>
 #include <fstream>
@@ -91,13 +92,13 @@ TEST_CASE("RenderGraph JSON and file parsing validates schema rules", "[rdg][par
 
     SECTION("load_from_file handles missing files and reads valid JSON files") {
         const auto missing =
-            std::filesystem::temp_directory_path() / "yr_nonexistent_rdg_file.yun.rdg.json";
+            yr::test::unique_temp_path("yr_nonexistent_rdg_file.yun.rdg.json");
         auto miss_res = rdg.load_from_file(missing);
         REQUIRE_FALSE(miss_res.has_value());
         REQUIRE(miss_res.error().code == yr::ErrorCode::NotFound);
 
         const auto temp_file =
-            std::filesystem::temp_directory_path() / "yr_unit_test_valid.yun.rdg.json";
+            yr::test::unique_temp_path("yr_unit_test_valid.yun.rdg.json");
         {
             std::ofstream ofs(temp_file, std::ios::binary);
             ofs << R"({"version":"1.0","resources":[{"name":"out","kind":"texture_2d","format":"RGBA8_UNORM","aov":"lit"}],"passes":[{"name":"draw","type":"graphics","reads":[],"writes":["out"]}]})";

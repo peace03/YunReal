@@ -4,6 +4,7 @@
 #include "yunreal/core/vfs.hpp"
 #include "yunreal/ecs/scene_codec.hpp"
 #include "yunreal/ecs/transform_math.hpp"
+#include "test_temp.hpp"
 
 #include <array>
 #include <bit>
@@ -15,7 +16,7 @@
 #include <glaze/glaze.hpp>
 
 TEST_CASE("Vfs mounts, relative paths, and I/O", "[core][vfs]") {
-    const auto temp_dir = std::filesystem::temp_directory_path() / "yunreal_test_vfs";
+    const auto temp_dir = yr::test::unique_temp_path("yunreal_test_vfs");
     std::filesystem::remove_all(temp_dir);
     std::filesystem::create_directories(temp_dir / "assets");
 
@@ -199,7 +200,7 @@ TEST_CASE("Scene codec load, save, patch, and inspect", "[ecs][scene]") {
     REQUIRE(cam2.get<yr::ecs::Camera>().fov_deg == 55.0f);
 
     // Save and load scene file roundtrip
-    const auto temp_scene_path = std::filesystem::temp_directory_path() / "test_roundtrip.yun.scene.json";
+    const auto temp_scene_path = yr::test::unique_temp_path("test_roundtrip.yun.scene.json");
     auto save_file_res = yr::ecs::save_scene_file(world, temp_scene_path, doc.settings.value_or(yr::ecs::SceneSettings{}));
     REQUIRE(save_file_res.has_value());
     REQUIRE(std::filesystem::exists(temp_scene_path));
@@ -259,7 +260,7 @@ TEST_CASE("Scene codec load, save, patch, and inspect", "[ecs][scene]") {
 }
 
 TEST_CASE("VFS sandbox traversal rejection and directory read guard", "[core][vfs][regression]") {
-    const auto temp_dir = std::filesystem::temp_directory_path() / "yunreal_test_vfs_sandbox";
+    const auto temp_dir = yr::test::unique_temp_path("yunreal_test_vfs_sandbox");
     std::filesystem::remove_all(temp_dir);
     std::filesystem::create_directories(temp_dir / "assets" / "sub");
 
@@ -358,7 +359,7 @@ TEST_CASE("Scene JSON loader accepts a UTF-8 BOM", "[ecs][scene][regression]") {
 
 TEST_CASE("validate_path_within_roots confines paths to allowed roots", "[core][vfs][security]") {
     namespace fs = std::filesystem;
-    const fs::path base = fs::temp_directory_path() / "yr_path_guard_core";
+    const fs::path base = yr::test::unique_temp_path("yr_path_guard_core");
     fs::remove_all(base);
     const fs::path root = base / "root";
     const fs::path other = base / "root_sibling"; // shares a name prefix with root

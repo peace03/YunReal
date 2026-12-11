@@ -3,6 +3,7 @@
 #include "vfx_review_sheet.hpp"
 #include "yunreal/render/vfx_recipe.hpp"
 #include "yunreal/render/vfx_review_renderer.hpp"
+#include "test_temp.hpp"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -292,7 +293,7 @@ TEST_CASE("VFX P4 ground plane: die hides particles, bounce keeps them above", "
 }
 
 TEST_CASE("vfx-review --p2 passes the gates for the environment samples", "[vfx][p4][review][cli][vulkan]") {
-    const auto tmp = std::filesystem::temp_directory_path() / "yr_vfx_p4_env";
+    const auto tmp = yr::test::unique_temp_path("yr_vfx_p4_env");
     std::filesystem::remove_all(tmp);
     for (const char* name : {"rain", "campfire_smoke", "embers", "sea_spray"}) {
         const std::string recipe_path = (repo_root() / "samples" / "vfx" / "env" / (std::string(name) + ".yun.vfx.json")).string();

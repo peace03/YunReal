@@ -3,6 +3,7 @@
 
 #include "yunreal/asset/dds.hpp"
 #include "yunreal/asset/mesh_lod.hpp"
+#include "test_temp.hpp"
 
 #include <algorithm>
 #include <array>
@@ -181,7 +182,7 @@ TEST_CASE("DDS headers with abnormal mips, dimensions or payload size are reject
     CHECK_FALSE(asset::parse_dds_header(oversize, file_size(16384, 15)).has_value());
 
     // The same header on disk, through the header-only probe.
-    const auto path = std::filesystem::temp_directory_path() / "yr_test_oversize.dds";
+    const auto path = yr::test::unique_temp_path("yr_test_oversize.dds");
     std::ofstream(path, std::ios::binary)
         .write(reinterpret_cast<const char*>(oversize.data()), static_cast<std::streamsize>(oversize.size()));
     std::filesystem::resize_file(path, file_size(16384, 15));

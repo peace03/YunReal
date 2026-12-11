@@ -1,6 +1,7 @@
 // AI VFX P3: motifs, semantic knobs, style / camera profiles, linter, LLM catalog.
 #include "vfx_review_sheet.hpp"
 #include "yunreal/render/vfx_recipe.hpp"
+#include "test_temp.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <glaze/glaze.hpp>
@@ -214,7 +215,7 @@ TEST_CASE("VFX linter warns with fixes", "[vfx][p3][lint]") {
 }
 
 TEST_CASE("vfx-lint exit codes", "[vfx][p3][lint][cli]") {
-    const auto tmp = std::filesystem::temp_directory_path() / "yr_vfx_lint";
+    const auto tmp = yr::test::unique_temp_path("yr_vfx_lint");
     std::filesystem::create_directories(tmp);
     const auto run = [&](const std::string& json) {
         std::ofstream(tmp / "r.json", std::ios::binary) << json;
@@ -257,7 +258,7 @@ TEST_CASE("VFX LLM catalog: examples parse, every axis is documented, it stays s
 }
 
 TEST_CASE("vortex_p3 passes the gates in all four style x camera combinations", "[vfx][p3][review][cli][vulkan]") {
-    const auto tmp = std::filesystem::temp_directory_path() / "yr_vfx_p3_combos";
+    const auto tmp = yr::test::unique_temp_path("yr_vfx_p3_combos");
     std::filesystem::remove_all(tmp);
     const std::string recipe = (repo_root() / "samples" / "vfx" / "vortex_p3.yun.vfx.json").string();
     for (const char* style : {"realistic", "toon"}) {

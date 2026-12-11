@@ -3,6 +3,7 @@
 #include "yunreal/ai_bridge/image_diff.hpp"
 #include "yunreal/ai_bridge/mcp_server.hpp"
 #include "yunreal/ecs/world.hpp"
+#include "test_temp.hpp"
 
 #include <filesystem>
 #include <glaze/glaze.hpp>
@@ -290,7 +291,7 @@ TEST_CASE("MCP JSON-RPC hardening and block SSIM regression tests",
 
 TEST_CASE("MCP default tools enforce allowed_path_roots", "[ai_bridge][mcp][security]") {
     namespace fs = std::filesystem;
-    const fs::path base = fs::temp_directory_path() / "yr_path_guard_mcp";
+    const fs::path base = yr::test::unique_temp_path("yr_path_guard_mcp");
     fs::remove_all(base);
     fs::create_directories(base / "root");
 
