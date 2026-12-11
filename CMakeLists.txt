@@ -29,6 +29,7 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
 include(CompilerOptions)
 include(Dependencies)
+include(RuntimeDlls)
 
 # Layer 0: Foundation
 add_subdirectory(engine/core)
@@ -66,3 +67,6 @@ if(YR_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
 endif()
+
+# After every executable is defined: Slang runtime DLLs next to each (cmake/RuntimeDlls.cmake).
+yr_deploy_slang_runtime()
