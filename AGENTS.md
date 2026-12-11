@@ -28,6 +28,7 @@ powershell -ExecutionPolicy Bypass -File scripts/build.ps1 -Preset windows-msvc-
 ```
 
 - 공용 CPM 소스 캐시 기본 경로: `%LOCALAPPDATA%\YunReal\cpm-cache`.
+- **빌드 캐시(새 작업 공간도 처음부터 다시 컴파일하지 않음)**: `cmake/BuildCache.cmake`가 ccache를 찾으면 컴파일러 런처로 자동 사용합니다. 모든 작업 공간과 동시 빌드가 오브젝트 캐시 하나(`%LOCALAPPDATA%\YunReal\ccache`, 최대 20 GB)를 함께 씁니다. 캐시 키는 작업 공간 경로와 무관하므로, 다른 작업 공간이 이미 컴파일한 오브젝트를 그대로 가져옵니다. 처음 한 번만 관리자 권한 없이 ccache를 설치합니다: `gh release download v4.14.3 --repo ccache/ccache --pattern "ccache-4.14.3-windows-x86_64.zip"`로 받은 zip을 `%LOCALAPPDATA%\YunReal\tools\`에 풉니다(PATH에 있는 ccache도 찾습니다). 설정 출력에 `Build cache: ...ccache.exe`가 보이면 켜진 것입니다. 적중률은 `ccache -s`(환경 변수 `CCACHE_DIR=%LOCALAPPDATA%\YunReal\ccache`)로 확인하고, 끄려면 `-DYR_BUILD_CACHE=OFF`로 설정합니다. 캐시를 쓰는 동안 MSVC 디버그 정보는 `/Z7`(오브젝트에 내장)로 바뀝니다. 그래서 캐시에서 가져온 오브젝트의 디버거 소스 경로는 처음 컴파일한 작업 공간을 가리킬 수 있습니다. 증분 링크(`.ilk`)와 C++ 모듈 스캔은 꺼져 있고, Slang DLL은 실행 파일 옆에 하드 링크로 놓입니다. 일이 끝난 작업 공간의 `build` 폴더는 지워도 됩니다. 다음 빌드가 캐시에서 빠르게 다시 만듭니다.
 - HKLM Windows 레지스트리 키는 수정하지 마십시오. Vulkan Loader 레지스트리 조회가 필요할 경우 `scripts/build.ps1`이 프로세스 범위의 `VK_ICD_FILENAMES` 대체 경로를 제공합니다.
 
 ## 3. 핵심 엔지니어링 제약 사항
