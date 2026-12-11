@@ -8,8 +8,10 @@ $env:Path = "$machinePath;$userPath"
 if (-not $env:VULKAN_SDK) {
     $vk = [Environment]::GetEnvironmentVariable("VULKAN_SDK", "Machine")
     if (-not $vk) { $vk = [Environment]::GetEnvironmentVariable("VULKAN_SDK", "User") }
-    if (-not $vk -and (Test-Path "C:\VulkanSDK")) {
-        $latest = Get-ChildItem "C:\VulkanSDK" -Directory | Sort-Object Name -Descending | Select-Object -First 1
+    # 기본 설치 경로, 그다음 관리자 권한 없이 사용자 폴더에 푼 SDK(%LOCALAPPDATA%\YunReal\VulkanSDK\<버전>).
+    foreach ($root in @("C:\VulkanSDK", $(if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA "YunReal\VulkanSDK" }))) {
+        if ($vk -or -not $root -or -not (Test-Path $root)) { continue }
+        $latest = Get-ChildItem $root -Directory | Sort-Object Name -Descending | Select-Object -First 1
         if ($latest) { $vk = $latest.FullName }
     }
     if ($vk) { $env:VULKAN_SDK = $vk }

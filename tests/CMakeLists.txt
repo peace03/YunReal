@@ -1,3 +1,13 @@
+# Windows: every test executable runs through yr_test_launcher, for Catch2 discovery and under
+# ctest. ctest starts tests with the default error mode, so only a launcher can keep a DLL missing
+# at load time (or a crash) from opening a modal system dialog that stalls the run; see
+# support/test_launcher.cpp. catch_discover_tests reads CROSSCOMPILING_EMULATOR for both.
+if(WIN32)
+    add_executable(yr_test_launcher support/test_launcher.cpp)
+    target_link_libraries(yr_test_launcher PRIVATE yr_compiler_options)
+    set(CMAKE_CROSSCOMPILING_EMULATOR "$<TARGET_FILE:yr_test_launcher>")
+endif()
+
 # Every test executable below gets the CRT no-dialog shim and the no-user-shader-cache shim
 # (see support/no_crash_dialogs.cpp, support/no_user_shader_cache.cpp).
 add_library(yr_test_no_crash_dialogs OBJECT support/no_crash_dialogs.cpp support/no_user_shader_cache.cpp)
@@ -56,4 +66,13 @@ if(Python3_Interpreter_FOUND AND TARGET yunreal_cli)
         COMMAND "${Python3_EXECUTABLE}" -B -m unittest discover -s "${PROJECT_SOURCE_DIR}/tools/trellis_bridge" -v)
     set_tests_properties(trellis_bridge_client_mock_e2e PROPERTIES
         ENVIRONMENT "YUNREAL_CLI=$<TARGET_FILE:yunreal_cli>")
+endif()
+
+# Discovery runs each test executable through the launcher right after it links.
+if(TARGET yr_test_launcher)
+    yr_collect_executables("${CMAKE_CURRENT_SOURCE_DIR}" yr_test_executables)
+    list(REMOVE_ITEM yr_test_executables yr_test_launcher)
+    foreach(test_exe IN LISTS yr_test_executables)
+        add_dependencies(${test_exe} yr_test_launcher)
+    endforeach()
 endif()
