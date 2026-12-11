@@ -216,6 +216,20 @@
                   "mesh": { "type": "string" },
                   "lod1_mesh": { "type": "string", "default": "" },
                   "material": { "type": "string", "default": "" },
+                  "part_materials": {
+                    "type": "array",
+                    "maxItems": 16,
+                    "description": "Per-part material overrides: part = glTF material name, glTF mesh name or #<index>",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "part": { "type": "string", "minLength": 1 },
+                        "material": { "type": "string", "minLength": 1 }
+                      },
+                      "required": ["part", "material"]
+                    }
+                  },
                   "lod1_distance_m": { "type": "number", "minimum": 0.0, "default": 30.0 },
                   "impostor_distance_m": { "type": "number", "minimum": 0.0, "default": 80.0 },
                   "cull_distance_m": { "type": "number", "exclusiveMinimum": 0.0, "default": 400.0 },

@@ -311,10 +311,18 @@ struct FoliagePlacement {
     f32 scale = 1.0f;
 };
 
+/// Material override of some parts of a species mesh (trunk, leaves). `part` names the glTF
+/// material or glTF mesh of the parts, or "#<n>" for the n-th part (0-based, file order).
+struct FoliagePartMaterial {
+    std::string part;
+    std::string material; // .yun.mat.json, applied after FoliageSpecies.material
+};
+
 struct FoliageSpecies {
     std::string mesh;
     std::string lod1_mesh;
-    std::string material; // optional .yun.mat.json override of the mesh materials
+    std::string material; // optional .yun.mat.json override of all the mesh materials
+    std::vector<FoliagePartMaterial> part_materials; // per-part overrides (LOD0 and LOD1), at most 16
     f32 lod1_distance_m = 30.0f;
     f32 impostor_distance_m = 80.0f;
     f32 cull_distance_m = 400.0f;

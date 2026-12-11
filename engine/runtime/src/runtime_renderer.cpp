@@ -381,6 +381,7 @@ Result<CachedGpuModel*> EngineRuntime::Impl::upload_prepared_model(PreparedModel
             if (sub.material_index >= 0 &&
                 static_cast<usize>(sub.material_index) < loaded.materials.size()) {
                 const auto& m = loaded.materials[static_cast<usize>(sub.material_index)];
+                part.material_name = m.name;
                 auto tex = [&](const std::string& uri, bool srgb) {
                     if (uri.empty()) return rhi::TextureHandle{};
                     const auto path = texture_path(loaded.asset_dir, uri);
