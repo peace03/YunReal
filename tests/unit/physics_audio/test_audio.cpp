@@ -1,5 +1,6 @@
 #include "yunreal/audio/audio_engine.hpp"
 #include "yunreal/ecs/scene_codec.hpp"
+#include "test_temp.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -113,7 +114,7 @@ TEST_CASE("Audio distance attenuation lowers loudness", "[audio]") {
 }
 
 TEST_CASE("Audio WAV playback renders sound and reports missing files", "[audio]") {
-    const auto path = std::filesystem::temp_directory_path() / "yr_audio_test_tone.wav";
+    const auto path = yr::test::unique_temp_path("yr_audio_test_tone.wav");
     write_wav(path);
     AudioEngine engine = make_engine();
     auto voice = engine.play_wav(path, {.position = Vec3(0, 0, -1)});
@@ -267,7 +268,7 @@ TEST_CASE("ECS export_world_json survives all Phase 3 components", "[ecs][phase3
 
 TEST_CASE("Audio play_clip resolves relative clip ids and falls back to the raw path",
           "[audio][ecr01]") {
-    const auto dir = std::filesystem::temp_directory_path() / "yr_audio_clip_resolver";
+    const auto dir = yr::test::unique_temp_path("yr_audio_clip_resolver");
     std::filesystem::create_directories(dir / "sfx");
     write_wav(dir / "sfx" / "beep.wav");
 

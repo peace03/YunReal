@@ -17,6 +17,7 @@
 #include "yunreal/asset/image_io.hpp"
 #include "yunreal/render/skinned_mesh_renderer.hpp"
 #include "yunreal/rhi/rhi_device.hpp"
+#include "test_temp.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -168,7 +169,7 @@ Mat4 follow_camera(const Vec3& target, u32 w, u32 h) {
 }
 
 std::string scratch_dir() {
-    const auto dir = std::filesystem::temp_directory_path() / "yr_rig_binding_test";
+    const auto dir = yr::test::unique_temp_path("yr_rig_binding_test");
     std::filesystem::create_directories(dir);
     return dir.string();
 }

@@ -1,4 +1,5 @@
 #include "yunreal/asset/asset_importer.hpp"
+#include "test_temp.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
@@ -44,7 +45,7 @@ void write_test_model(const fs::path& dir, const fs::path& gltf) {
 } // namespace
 
 TEST_CASE("import_gltf_asset normalizes scale, pivot and collider", "[asset][importer]") {
-    const fs::path dir = fs::temp_directory_path() / "yr_importer_test";
+    const fs::path dir = yr::test::unique_temp_path("yr_importer_test");
     fs::remove_all(dir);
     fs::create_directories(dir);
     write_test_model(dir, dir / "tower.gltf");
@@ -93,14 +94,14 @@ TEST_CASE("import_gltf_asset normalizes scale, pivot and collider", "[asset][imp
 TEST_CASE("import_gltf_asset returns NotFound for missing file", "[asset][importer]") {
     yr::asset::AssetImportOptions opts;
     opts.source_gltf_path = "non_existent_importer_input.gltf";
-    opts.output_dir = (std::filesystem::temp_directory_path() / "yr_importer_missing").string();
+    opts.output_dir = (yr::test::unique_temp_path("yr_importer_missing")).string();
     auto res = yr::asset::import_gltf_asset(opts);
     REQUIRE_FALSE(res.has_value());
     CHECK(res.error().code == yr::ErrorCode::NotFound);
 }
 
 TEST_CASE("import_gltf_asset rejects unsafe prefab names", "[asset][importer]") {
-    const fs::path dir = fs::temp_directory_path() / "yr_importer_name_test";
+    const fs::path dir = yr::test::unique_temp_path("yr_importer_name_test");
     fs::remove_all(dir);
     fs::create_directories(dir);
     write_test_model(dir, dir / "tower.gltf");
@@ -120,7 +121,7 @@ TEST_CASE("import_gltf_asset rejects unsafe prefab names", "[asset][importer]") 
 }
 
 TEST_CASE("import report JSON carries the warning strings", "[asset][importer]") {
-    const fs::path dir = fs::temp_directory_path() / "yr_importer_warning_test";
+    const fs::path dir = yr::test::unique_temp_path("yr_importer_warning_test");
     fs::remove_all(dir);
     fs::create_directories(dir);
     write_test_model(dir, dir / "tower.gltf"); // 100 m tall: warns when no target height is given

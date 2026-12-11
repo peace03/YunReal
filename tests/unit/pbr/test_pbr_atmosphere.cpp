@@ -4,6 +4,7 @@
 #include "test_pbr_water_rig.hpp"
 
 #include "yunreal/asset/shader_compiler.hpp"
+#include "test_temp.hpp"
 
 #include <glm/gtc/packing.hpp>
 
@@ -179,7 +180,7 @@ TEST_CASE("ECR-G07 T5: cloud noise is deterministic, tileable and varied", "[pbr
     b.frame(s);
 
     // Copy the 3D shape noise into an N x N^2 2D texture (z-major) so it can be read back.
-    const auto shader_path = std::filesystem::temp_directory_path() / "yr_g07_noise_slices.slang";
+    const auto shader_path = yr::test::unique_temp_path("yr_g07_noise_slices.slang");
     {
         std::ofstream out(shader_path);
         out << "[[vk::binding(0, 0)]] Texture3D<float4> g_src;\n"

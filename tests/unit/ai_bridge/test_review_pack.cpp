@@ -1,6 +1,7 @@
 #include "yunreal/ai_bridge/review_pack.hpp"
 #include "yunreal/ecs/scene_codec.hpp"
 #include "yunreal/ecs/transform_math.hpp"
+#include "test_temp.hpp"
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -118,7 +119,7 @@ TEST_CASE("Review pack: exposure warnings on synthetic images", "[ai_bridge][rev
 
 TEST_CASE("Review pack: render.capture_review_pack MCP end-to-end", "[ai_bridge][review_pack][mcp]") {
     namespace fs = std::filesystem;
-    const fs::path base = fs::temp_directory_path() / "yr_review_pack_mcp";
+    const fs::path base = yr::test::unique_temp_path("yr_review_pack_mcp");
     fs::remove_all(base);
     fs::create_directories(base / "root");
 
@@ -248,7 +249,7 @@ TEST_CASE("Review pack: render.capture_review_pack MCP end-to-end", "[ai_bridge]
 TEST_CASE("Review pack: the primary camera is resolved when no pointer is given",
           "[ai_bridge][review_pack][mcp]") {
     namespace fs = std::filesystem;
-    const fs::path base = fs::temp_directory_path() / "yr_review_pack_primary";
+    const fs::path base = yr::test::unique_temp_path("yr_review_pack_primary");
     fs::remove_all(base);
     fs::create_directories(base);
 

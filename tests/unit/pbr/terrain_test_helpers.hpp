@@ -5,6 +5,7 @@
 #include "yunreal/asset/shader_compiler.hpp"
 #include "yunreal/ecs/transform_math.hpp"
 #include "yunreal/render/terrain_clipmap.hpp"
+#include "test_temp.hpp"
 
 #include <algorithm>
 #include <fstream>
@@ -82,7 +83,7 @@ inline render::PbrCameraData camera_at(Vec3 eye, Vec3 target, u32 width, u32 hei
 class DepthReader {
 public:
     void init(rhi::IRhiDevice& device) {
-        const auto dir = std::filesystem::temp_directory_path() / "yr_test_terrain_depth";
+        const auto dir = yr::test::unique_temp_path("yr_test_terrain_depth");
         std::filesystem::create_directories(dir);
         const auto src = dir / "depth_copy.slang";
         std::ofstream(src) << "[[vk::binding(0, 0)]] Texture2D<float> g_src;\n"

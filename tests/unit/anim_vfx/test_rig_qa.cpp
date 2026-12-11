@@ -8,6 +8,7 @@
 #include "yunreal/animation/gltf_rig_export.hpp"
 #include "yunreal/animation/rig_qa.hpp"
 #include "yunreal/animation/skin_weight_edit.hpp"
+#include "test_temp.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -199,7 +200,7 @@ TEST_CASE("Rig QA input limits and validation", "[animation][rig][rig_qa]") {
 
 TEST_CASE("glTF rig export round-trips through load_gltf_rig", "[animation][rig][gltf_export]") {
     const GltfRig rig = walker();
-    const auto dir = std::filesystem::temp_directory_path() / "yr_rig_export_test";
+    const auto dir = yr::test::unique_temp_path("yr_rig_export_test");
     std::filesystem::create_directories(dir);
     for (const char* ext : {".glb", ".gltf"}) {
         const std::string path = (dir / (std::string("walker_copy") + ext)).string();

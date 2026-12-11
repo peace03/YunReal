@@ -12,6 +12,8 @@ endif()
 # (see support/no_crash_dialogs.cpp, support/no_user_shader_cache.cpp).
 add_library(yr_test_no_crash_dialogs OBJECT support/no_crash_dialogs.cpp support/no_user_shader_cache.cpp)
 link_libraries(yr_test_no_crash_dialogs)
+# Shared test helpers (support/test_temp.hpp: per-process temp paths) for every test below.
+include_directories("${CMAKE_CURRENT_SOURCE_DIR}/support")
 
 add_executable(yr_phase0_tests
     unit/test_phase0_contracts.cpp

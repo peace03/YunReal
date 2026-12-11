@@ -5,6 +5,7 @@
 #include "yunreal/asset/shader_compiler.hpp"
 #include "yunreal/rhi/rhi_device.hpp"
 #include "rhi_phase3_spirv.hpp"
+#include "test_temp.hpp"
 
 #include <algorithm>
 #include <array>
@@ -129,7 +130,7 @@ struct TestVertex {
 } // namespace
 
 TEST_CASE("FileWatcher detects real filesystem modifications", "[platform][filewatch]") {
-    const auto temp_dir = std::filesystem::temp_directory_path();
+    const auto temp_dir = yr::test::unique_temp_dir("yr_filewatcher_unit_test");
     const auto test_file = temp_dir / "yunreal_filewatcher_unit_test.txt";
 
     // Create initial test file
@@ -383,7 +384,7 @@ TEST_CASE("RHI Offscreen indexed triangle draw, readback and GPU profiling", "[r
 }
 
 TEST_CASE("FileWatcher deletion and recreation transitions", "[platform][filewatch][regression]") {
-    const auto temp_file = std::filesystem::temp_directory_path() / "yunreal_filewatch_recreate.txt";
+    const auto temp_file = yr::test::unique_temp_path("yunreal_filewatch_recreate.txt");
     {
         std::ofstream ofs(temp_file);
         ofs << "v1\n";
@@ -1476,7 +1477,7 @@ TEST_CASE("RHI: each draw and dispatch reads its own UBO range as uploaded by su
         SKIP("Headless Vulkan unavailable: " << dev.error().message);
     }
     auto& device = **dev;
-    const auto path = std::filesystem::temp_directory_path() / "yr_rhi_ubo_offsets.slang";
+    const auto path = yr::test::unique_temp_path("yr_rhi_ubo_offsets.slang");
     std::ofstream(path) << R"(
 struct C { uint slot; uint value; };
 [[vk::binding(0, 0)]] ConstantBuffer<C> g_c;
