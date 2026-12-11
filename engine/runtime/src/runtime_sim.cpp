@@ -407,6 +407,10 @@ Result<ecs::SceneDocument> EngineRuntime::Impl::activate_scene(
     std::error_code cwd_ec;
     active_scene_dir = scene_path.has_parent_path() ? scene_path.parent_path()
                                                     : std::filesystem::current_path(cwd_ec);
+    // Models are cached by MeshRenderer key: a key resolving to another file (or a changed one)
+    // in this scene must not reuse the old upload, nor may a preload of the last scene land now.
+    preload = {};
+    evict_stale_models();
     prev_model_matrices.clear();
     lod_levels.clear();
     decal_texture_paths.clear();

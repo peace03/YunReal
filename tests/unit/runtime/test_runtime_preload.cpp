@@ -160,3 +160,126 @@ TEST_CASE("Runtime: camera_view reports heading (north = -Z) and roll; motion bl
     rt.set_motion_blur_allowed(true);
     CHECK(rt.render_frame().has_value());
 }
+
+namespace {
+
+std::string base64(const std::string& in) {
+    static constexpr char kTable[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string out;
+    const auto byte = [&](std::size_t i) { return i < in.size() ? static_cast<unsigned char>(in[i]) : 0u; };
+    for (std::size_t i = 0; i < in.size(); i += 3) {
+        const unsigned v = (byte(i) << 16u) | (byte(i + 1) << 8u) | byte(i + 2);
+        out += kTable[(v >> 18u) & 63u];
+        out += kTable[(v >> 12u) & 63u];
+        out += i + 1 < in.size() ? kTable[(v >> 6u) & 63u] : '=';
+        out += i + 2 < in.size() ? kTable[v & 63u] : '=';
+    }
+    return out;
+}
+
+/// One 1 m triangle facing +Z, instanced by `nodes` glTF nodes spread along X.
+void write_triangle_gltf(const std::filesystem::path& path, int nodes) {
+    const float pos[9] = {-0.5f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f};
+    const float nrm[9] = {0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f};
+    const unsigned idx[3] = {0u, 1u, 2u};
+    std::string buf(reinterpret_cast<const char*>(pos), sizeof(pos));
+    buf.append(reinterpret_cast<const char*>(nrm), sizeof(nrm));
+    buf.append(reinterpret_cast<const char*>(idx), sizeof(idx));
+    std::string node_list, node_refs;
+    for (int i = 0; i < nodes; ++i) {
+        node_list += std::string(i ? "," : "") + R"({"mesh":0,"translation":[)" + std::to_string(1.5 * (i - 1)) + ",1,0]}";
+        node_refs += std::string(i ? "," : "") + std::to_string(i);
+    }
+    std::filesystem::create_directories(path.parent_path());
+    std::ofstream out(path, std::ios::binary | std::ios::trunc);
+    REQUIRE(out.is_open());
+    out << R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[)" << node_refs << R"(]}],"nodes":[)" << node_list
+        << R"(],"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1},"indices":2}]}],
+"buffers":[{"byteLength":84,"uri":"data:application/octet-stream;base64,)" << base64(buf) << R"("}],
+"bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":36},
+               {"buffer":0,"byteOffset":72,"byteLength":12}],
+"accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[-0.5,0,0],"max":[0.5,1,0]},
+             {"bufferView":1,"componentType":5126,"count":3,"type":"VEC3"},
+             {"bufferView":2,"componentType":5125,"count":3,"type":"SCALAR"}]})";
+}
+
+/// MeshRenderer node instances drawn by a frame (instancing merges them into fewer draws).
+yr::u32 drawn_instances(const yr::runtime::RuntimeFrameStats& s) {
+    return s.mesh_lod_instances[0] + s.mesh_lod_instances[1] + s.mesh_lod_instances[2];
+}
+
+/// A camera, a sun and one MeshRenderer drawing `models/thing.gltf` (scene-relative).
+std::filesystem::path write_thing_scene(const std::filesystem::path& dir) {
+    std::filesystem::create_directories(dir);
+    const auto scene = dir / "thing.yun.scene.json";
+    std::ofstream out(scene, std::ios::binary | std::ios::trunc);
+    REQUIRE(out.is_open());
+    out << R"({
+  "version": "1.0",
+  "entities": [
+    { "id": "Cam", "components": { "Transform": { "position": [0, 1, 8] }, "Camera": { "fov_deg": 60.0, "primary": true } } },
+    { "id": "Sun", "components": { "Transform": { "rotation_euler_deg": [-50, 20, 0] },
+        "DirectionalLight": { "intensity_lux": 60000.0, "cast_shadows": false } } },
+    { "id": "Thing", "components": { "Transform": {}, "MeshRenderer": { "mesh": "models/thing.gltf", "visible": true } } }
+  ]
+})";
+    return scene;
+}
+
+} // namespace
+
+TEST_CASE("Runtime: reloading a scene picks up a model file changed at the same path",
+          "[runtime][preload][mesh-cache][gpu]") {
+    TempDirGuard tmp("mesh_stale");
+    const auto scene = write_thing_scene(tmp.dir);
+    write_triangle_gltf(tmp.dir / "models" / "thing.gltf", 1);
+    yr::runtime::EngineRuntime rt;
+    if (!rt.initialize(make_config())) {
+        SKIP("Headless Vulkan runtime unavailable");
+    }
+    REQUIRE(rt.load_scene_file(scene).has_value());
+    auto first = rt.render_frame();
+    REQUIRE(first.has_value());
+    CHECK(first->model_uploads == 1u);
+    CHECK(drawn_instances(*first) == 1u);
+
+    // Unchanged file: the reload keeps the resident model.
+    REQUIRE(rt.load_scene_file(scene).has_value());
+    auto same = rt.render_frame();
+    REQUIRE(same.has_value());
+    CHECK(same->model_uploads == 0u);
+    CHECK(drawn_instances(*same) == 1u);
+
+    // Same path, new content (three instances): the reload must draw the new file.
+    write_triangle_gltf(tmp.dir / "models" / "thing.gltf", 3);
+    REQUIRE(rt.load_scene_file(scene).has_value());
+    auto changed = rt.render_frame();
+    REQUIRE(changed.has_value());
+    CHECK(changed->model_uploads == 1u);
+    CHECK(drawn_instances(*changed) == 3u);
+    CHECK(changed->validation_errors == 0u);
+}
+
+TEST_CASE("Runtime: scenes in different folders never share a model by its relative path",
+          "[runtime][preload][mesh-cache][gpu]") {
+    TempDirGuard tmp("mesh_dirs");
+    const auto scene_b = write_thing_scene(tmp.dir / "exp_b");
+    const auto scene_c = write_thing_scene(tmp.dir / "exp_c");
+    write_triangle_gltf(tmp.dir / "exp_b" / "models" / "thing.gltf", 1);
+    write_triangle_gltf(tmp.dir / "exp_c" / "models" / "thing.gltf", 3);
+    yr::runtime::EngineRuntime rt;
+    if (!rt.initialize(make_config())) {
+        SKIP("Headless Vulkan runtime unavailable");
+    }
+    REQUIRE(rt.load_scene_file(scene_b).has_value());
+    auto b = rt.render_frame();
+    REQUIRE(b.has_value());
+    CHECK(drawn_instances(*b) == 1u);
+
+    REQUIRE(rt.load_scene_file(scene_c).has_value());
+    auto c = rt.render_frame();
+    REQUIRE(c.has_value());
+    CHECK(c->model_uploads == 1u);
+    CHECK(drawn_instances(*c) == 3u);
+    CHECK(c->validation_errors == 0u);
+}

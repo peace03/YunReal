@@ -99,6 +99,9 @@ struct CachedGpuModel {
     std::vector<CachedGpuMesh> meshes;
     std::vector<CachedModelInstance> instances;
     bool fallback = false; ///< the file did not load: the placeholder sphere is drawn instead
+    /// detail::model_source_stamp when it was loaded: with the mesh_cache key it identifies the
+    /// file content. A scene activation drops the entry when the stamp no longer matches.
+    std::string source_stamp;
 };
 
 /// GPU assets of the rendered Terrain (runtime_terrain.cpp), rebuilt when its asset inputs change.
@@ -320,6 +323,9 @@ struct EngineRuntime::Impl {
     [[nodiscard]] Result<void> initialize_gpu();
     void shutdown_gpu();
     void clear_mesh_cache();
+    /// Drops mesh_cache models whose source_stamp differs from their file under active_scene_dir
+    /// (another scene folder, or the file changed); they upload again on first use.
+    void evict_stale_models();
     [[nodiscard]] Result<CachedGpuModel*> get_or_upload_model(const std::string& mesh_key);
     /// GPU half of a model load (render thread); counts into model_upload_count.
     [[nodiscard]] Result<CachedGpuModel*> upload_prepared_model(PreparedModel& prepared);
@@ -432,6 +438,9 @@ namespace detail {
 [[nodiscard]] std::string aov_to_rdg_resource(std::string_view aov_name);
 /// texture_cache key of a material texture.
 [[nodiscard]] std::string texture_cache_key(const std::filesystem::path& path, bool srgb);
+/// Identity of the file a MeshRenderer key loads from `scene_dir`: normalized resolved path plus
+/// mtime and size ("-" when missing). Procedural keys stamp as themselves.
+[[nodiscard]] std::string model_source_stamp(const std::filesystem::path& scene_dir, const std::string& key);
 /// Terrain heights in entity-local meters (height_offset + height_scale * normalized sample).
 [[nodiscard]] Result<std::vector<f32>> load_terrain_heights(const std::filesystem::path& scene_dir,
                                                             const ecs::Terrain& terrain);
