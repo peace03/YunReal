@@ -89,6 +89,7 @@ struct LoadedModel {
 /// CPU half of a model load (see prepare_model): parsed meshes and decoded texture mip chains.
 struct PreparedModel {
     std::string key;
+    std::string stamp; ///< detail::model_source_stamp, taken before the file is read
     LoadedModel loaded;
     std::unordered_map<std::string, TextureData> predecoded;
     std::vector<asset::MeshLods> lods; ///< parallel to loaded.meshes
@@ -107,6 +108,11 @@ namespace {
     return model;
 }
 
+[[nodiscard]] std::filesystem::path model_file_path(const std::filesystem::path& scene_dir, const std::string& key) {
+    std::filesystem::path mp = detail::resolve_scene_asset_path(scene_dir, key);
+    return mp.empty() ? detail::path_from_utf8(key) : mp;
+}
+
 [[nodiscard]] LoadedModel load_model(const std::filesystem::path& scene_dir, const std::string& key) {
     if (key.empty() || key == "procedural://uv_sphere") {
         return single_mesh_model(asset::create_procedural_uv_sphere(0.55f, 20u, 28u));
@@ -114,10 +120,7 @@ namespace {
     if (key == "procedural://cube") {
         return single_mesh_model(asset::create_procedural_cube(1.0f));
     }
-    std::filesystem::path mp = detail::resolve_scene_asset_path(scene_dir, key);
-    if (mp.empty()) {
-        mp = detail::path_from_utf8(key);
-    }
+    const std::filesystem::path mp = model_file_path(scene_dir, key);
     auto gltf = asset::load_gltf_scene(detail::path_to_utf8(mp));
     if (gltf && !gltf->meshes.empty() && !gltf->instances.empty()) {
         return LoadedModel{.meshes = std::move(gltf->meshes),
@@ -237,6 +240,21 @@ constexpr std::string_view kEmbeddedImagePrefix = "glb://";
 
 } // namespace
 
+std::string detail::model_source_stamp(const std::filesystem::path& scene_dir, const std::string& key) {
+    if (key.empty() || key.starts_with("procedural://")) {
+        return key;
+    }
+    const std::filesystem::path mp = model_file_path(scene_dir, key);
+    std::error_code ec, ec2;
+    const auto mtime = std::filesystem::last_write_time(mp, ec);
+    const auto size = std::filesystem::file_size(mp, ec2);
+    // ponytail: mtime + size of the main file only; a glTF whose .bin or textures change alone
+    // keeps its stamp. Hash the dependencies if assets get rewritten in place that way.
+    return detail::path_to_utf8(mp.lexically_normal()) +
+           ((ec || ec2) ? std::string("|-")
+                        : '|' + std::to_string(mtime.time_since_epoch().count()) + ':' + std::to_string(size));
+}
+
 std::string detail::texture_cache_key(const std::filesystem::path& path, bool srgb) {
     const std::string utf8 = detail::path_to_utf8(path);
     return (is_embedded_uri(utf8) ? utf8 : detail::path_to_utf8(path.lexically_normal())) +
@@ -248,6 +266,7 @@ std::shared_ptr<PreparedModel> prepare_model(std::filesystem::path scene_dir,
                                              std::unordered_set<std::string> cached_textures) {
     auto prepared = std::make_shared<PreparedModel>();
     prepared->key = key;
+    prepared->stamp = detail::model_source_stamp(scene_dir, key);
     prepared->loaded = load_model(scene_dir, key);
     LoadedModel& loaded = prepared->loaded;
 
@@ -342,6 +361,7 @@ Result<CachedGpuModel*> EngineRuntime::Impl::upload_prepared_model(PreparedModel
 
     CachedGpuModel model;
     model.fallback = loaded.fallback;
+    model.source_stamp = std::move(prepared.stamp);
     auto destroy_partial = [&] {
         for (auto& m : model.meshes) {
             if (m.ib.is_valid()) device->destroy_buffer(m.ib);
@@ -610,6 +630,34 @@ Result<void> EngineRuntime::Impl::initialize_gpu() {
 #endif
 
     return {};
+}
+
+void EngineRuntime::Impl::evict_stale_models() {
+    std::vector<std::string> stale;
+    for (const auto& [key, model] : mesh_cache) {
+        if (model.source_stamp != detail::model_source_stamp(active_scene_dir, key)) {
+            stale.push_back(key);
+        }
+    }
+    if (stale.empty()) {
+        return;
+    }
+    if (device) {
+        device->wait_idle(); // the last frames may still read these buffers
+    }
+    for (const auto& key : stale) {
+        const auto it = mesh_cache.find(key);
+        for (auto& mesh : it->second.meshes) {
+            if (device && mesh.ib.is_valid()) device->destroy_buffer(mesh.ib);
+            if (device && mesh.vb.is_valid()) device->destroy_buffer(mesh.vb);
+        }
+        mesh_cache.erase(it);
+    }
+    // Textures stay in texture_cache (keyed by their own resolved path; .yun.mat overrides may
+    // share the handles): a model from another folder brings textures under other paths.
+    // Foliage copied its species geometry from the cached models: build it again.
+    destroy_foliage_gpu();
+    log_info("Reloading " + std::to_string(stale.size()) + " model(s) whose file changed for this scene.");
 }
 
 void EngineRuntime::Impl::clear_mesh_cache() {
