@@ -82,7 +82,8 @@ FoliageFragmentOutput shade_foliage(FoliageVertexOutput input, bool is_front) {
         discard;
     }
     float4 albedo_sample = g_albedo_tex.Sample(g_material_sampler, input.uv0);
-    if (foliage_alpha_clip(albedo_sample.a * base_color.a, pbr_params.w, input.position.xy)) {
+    if (foliage_alpha_clip(albedo_sample.a * base_color.a, pbr_params.w, input.position.xy,
+                           foliage_alpha_lod(g_albedo_tex, input.uv0))) {
         discard;
     }
     float4 mr = g_metallic_roughness_tex.Sample(g_material_sampler, input.uv0);

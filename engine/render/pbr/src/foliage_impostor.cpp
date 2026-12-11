@@ -66,6 +66,8 @@ Result<void> FoliagePassState::init_impostor(rhi::IRhiDevice& device, asset::ISh
         {"foliage_impostor_bake.slang", "fs_bake", rhi::ShaderStage::Fragment},
         {"foliage_impostor_bake.slang", "cs_dilate", rhi::ShaderStage::Compute},
         {"foliage_impostor_bake.slang", "cs_downsample", rhi::ShaderStage::Compute},
+        {"foliage_impostor.slang", "vs_shadow", rhi::ShaderStage::Vertex},     // 7
+        {"foliage_impostor.slang", "fs_shadow", rhi::ShaderStage::Fragment},   // 8
     };
     std::array<rhi::ShaderHandle, std::size(kEntries)> sh{};
     for (usize i = 0; i < sh.size(); ++i) {
@@ -90,6 +92,17 @@ Result<void> FoliagePassState::init_impostor(rhi::IRhiDevice& device, asset::ISh
         if (!p) return std::unexpected(p.error());
         (emissive ? impostor_pso : impostor_legacy_pso) = *p;
     }
+    // CSM casters: depth only, standard Z and the same bias as the mesh casters (shadow_pso).
+    auto shadow = device.create_graphics_pipeline(
+        {.vertex_shader = sh[7], .fragment_shader = sh[8],
+         .bindings = {foliage_bind(0, BK::ConstantBuffer), foliage_bind(1, BK::ConstantBuffer),
+                      foliage_bind(2, BK::StorageBufferSrv), foliage_bind(3, BK::StorageBufferSrv),
+                      foliage_bind(4, BK::TextureSrv), foliage_bind(7, BK::Sampler)},
+         .color_formats = {}, .depth_format = rhi::Format::D32_FLOAT, .cull_back = false,
+         .debug_name = "pbr_foliage_impostor_shadow_pso", .depth_compare = rhi::CompareOp::LessOrEqual,
+         .depth_bias = 100, .slope_scaled_depth_bias = 1.5f});
+    if (!shadow) return std::unexpected(shadow.error());
+    impostor_shadow_pso = *shadow;
     auto bake = device.create_graphics_pipeline(
         {.vertex_shader = sh[3], .fragment_shader = sh[4], .vertex_attributes = foliage_vertex_attributes(false),
          .bindings = {foliage_bind(0, BK::ConstantBuffer), foliage_bind(4, BK::TextureSrv), foliage_bind(7, BK::Sampler)},

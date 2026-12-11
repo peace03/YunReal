@@ -28,8 +28,10 @@ static const uint kListsPerPhase = 3u;
 static const uint kCounterRejected = 96u;
 static const uint kCounterVisible = 97u; // + phase
 static const uint kCounterShadow = 128u; // + cascade * 16 + species
+static const uint kCounterShadowImpostor = 192u; // + cascade * 16 + species
 static const uint kRegionRejected = 6u;
 static const uint kRegionShadow = 7u;    // + cascade
+static const uint kRegionShadowImpostor = 11u; // + cascade
 
 [[vk::binding(0, 0)]] ConstantBuffer<FoliageCullConstants> g_cull;
 [[vk::binding(1, 0)]] StructuredBuffer<FoliageInstance> g_cull_instances;
@@ -145,8 +147,17 @@ void cs_cull_late(uint3 tid : SV_DispatchThreadID) {
     append_lods(i, inst, sp, 1u);
 }
 
-// CSM casters: LOD0/LOD1 range only (impostors cast no shadow), side planes only (no near test:
-// casters behind the camera or above the cascade still shade the visible ground).
+// CSM casters: LOD1 mesh up to the impostor transition, impostors while their LOD is active (the
+// two overlap in the dithered fade band), side planes only (no near test: casters behind the
+// camera or above the cascade still shade the visible ground).
+void append_shadow(uint counter, uint region, uint index, FoliageSpeciesGpu sp) {
+    uint slot;
+    InterlockedAdd(g_counters[counter], 1u, slot);
+    if (slot < sp.info.y && sp.info.x + slot < g_cull.counts.x) {
+        g_lists[region * g_cull.counts.x + sp.info.x + slot] = index;
+    }
+}
+
 [shader("compute")][numthreads(64, 1, 1)]
 void cs_cull_shadow(uint3 tid : SV_DispatchThreadID) {
     uint i = tid.x;
@@ -158,7 +169,10 @@ void cs_cull_shadow(uint3 tid : SV_DispatchThreadID) {
         return; // invalid species id (bad set_foliage input): never index species or counters
     }
     FoliageSpeciesGpu sp = g_species[inst.species];
-    if ((sp.info.z & 2u) == 0u || distance(g_cull.camera.xyz, inst.position) >= sp.lod_ends.y) {
+    float d = distance(g_cull.camera.xyz, inst.position);
+    bool mesh = d < sp.lod_ends.y;
+    bool impostor = lod_active(sp, 2u, d);
+    if ((sp.info.z & 2u) == 0u || !(mesh || impostor)) {
         return;
     }
     float3 c;
@@ -166,10 +180,12 @@ void cs_cull_shadow(uint3 tid : SV_DispatchThreadID) {
     instance_sphere(inst, sp, c, r);
     for (uint cascade = 0u; cascade < g_cull.params.z; ++cascade) {
         if (in_planes(c, r, 1u + cascade * 4u, 4u)) {
-            uint slot;
-            InterlockedAdd(g_counters[kCounterShadow + cascade * 16u + inst.species], 1u, slot);
-            if (slot < sp.info.y && sp.info.x + slot < g_cull.counts.x) {
-                g_lists[(kRegionShadow + cascade) * g_cull.counts.x + sp.info.x + slot] = i;
+            if (mesh) {
+                append_shadow(kCounterShadow + cascade * 16u + inst.species, kRegionShadow + cascade, i, sp);
+            }
+            if (impostor) {
+                append_shadow(kCounterShadowImpostor + cascade * 16u + inst.species, kRegionShadowImpostor + cascade,
+                              i, sp);
             }
         }
     }

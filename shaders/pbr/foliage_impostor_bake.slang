@@ -61,7 +61,13 @@ BakeTargets fs_bake(BakeVaryings input) {
         discard; // never bleed into the neighbouring cell
     }
     float4 albedo = g_bake_albedo.Sample(g_bake_sampler, input.uv0) * g_bake.base_color;
-    if (g_bake.params.x > 0.0f && albedo.a < g_bake.params.x) {
+    // The runtime's alpha test with a fixed dither: leaves thinner than a texel of the 128 px cell
+    // keep their covered share in the atlas (and its alpha-weighted mips) instead of vanishing.
+    float width = fwidth(albedo.a);
+    if (g_bake.params.x > 0.0f &&
+        foliage_coverage_value(albedo.a, g_bake.params.x, width,
+                               foliage_alpha_lod(g_bake_albedo, input.uv0)) <
+            foliage_ign(input.position.xy)) {
         discard;
     }
     float3 n = normalize(input.normal);

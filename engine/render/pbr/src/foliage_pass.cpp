@@ -189,7 +189,7 @@ Result<void> FoliagePassState::init_pipelines(rhi::IRhiDevice& device, bool reve
 
 void FoliagePassState::destroy(rhi::IRhiDevice& device) {
     for (rhi::PipelineHandle* p : {&gbuffer_pso, &gbuffer_legacy_pso, &shadow_pso, &impostor_pso, &impostor_legacy_pso,
-                                   &bake_pso}) {
+                                   &impostor_shadow_pso, &bake_pso}) {
         if (p->is_valid()) device.destroy_pipeline(*p);
         *p = {};
     }
@@ -226,7 +226,9 @@ namespace {
     FoliageDrawConstantsGpu c{};
     const PbrMaterialData* m = d.mesh != nullptr ? &d.mesh->parts[d.part].material
                                                  : (s.lod0.parts.empty() ? nullptr : &s.lod0.parts[0].material);
-    c.lod_params = {d.lod == 0u ? -1.0f : ends[d.lod - 1u], ends[d.lod], ends[3], 0.0f};
+    // Mesh casters span [0, impostor transition): no fade-in, the fade-out meets the impostor casters.
+    const bool no_fade_in = d.lod == 0u || (d.shadow && d.mesh != nullptr);
+    c.lod_params = {no_fade_in ? -1.0f : ends[d.lod - 1u], ends[d.lod], ends[3], 0.0f};
     if (m != nullptr) {
         c.base_color = m->base_color_factor;
         c.pbr_params = {m->metallic_factor, m->roughness_factor, m->normal_tex.is_valid() ? m->normal_scale : 0.0f,
@@ -334,15 +336,25 @@ Result<void> FoliagePassState::record_gbuffer(FoliageContext& ctx, rhi::IRhiComm
 }
 
 Result<void> FoliagePassState::render_shadow(FoliageContext& ctx, rhi::IRhiCommandList& cmd, const PbrCameraData& camera,
-                                             const std::array<f32, 16>& light_view_proj, rhi::TextureHandle shadow_array,
+                                             const std::array<f32, 16>& light_view_proj,
+                                             const std::array<f32, 3>& sun_direction, rhi::TextureHandle shadow_array,
                                              u32 cascade) {
     if (!drawable() || !initialized || shadow_draws.empty() || cascade >= kFoliageCascades) return {};
-    const auto fc = make_foliage_frame(*data, camera, light_view_proj, light_view_proj);
+    auto fc = make_foliage_frame(*data, camera, light_view_proj, light_view_proj);
+    // No temporal resolve in the cascades: fixed dither (frame 0) and no hashed-alpha TAA flag.
+    fc.camera_pos[3] = 0.0f;
+    fc.frame_flags[0] = 0.0f;
+    const f32 len = std::sqrt(sun_direction[0] * sun_direction[0] + sun_direction[1] * sun_direction[1] +
+                              sun_direction[2] * sun_direction[2]);
+    fc.light_dir = std::isfinite(len) && len > 1e-6f
+                       ? std::array<f32, 4>{-sun_direction[0] / len, -sun_direction[1] / len, -sun_direction[2] / len, 0.0f}
+                       : std::array<f32, 4>{0.0f, 1.0f, 0.0f, 0.0f};
     auto frame_cb = ctx.ubo.upload(ctx.device, as_bytes(fc));
     if (!frame_cb) return std::unexpected(frame_cb.error());
     cmd.begin_render_pass({.depth_target = shadow_array, .clear_depth = false,
                            .debug_name = "foliage_shadow_" + std::to_string(cascade), .depth_array_slice = cascade});
-    auto r = record_draws(ctx, cmd, *this, shadow_draws, cascade, *frame_cb, shadow_pso, {}, frame_draws[1]);
+    auto r = record_draws(ctx, cmd, *this, shadow_draws, cascade, *frame_cb, shadow_pso, impostor_shadow_pso,
+                          frame_draws[1]);
     cmd.end_render_pass();
     return r;
 }

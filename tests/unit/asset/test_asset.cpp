@@ -803,6 +803,9 @@ TEST_CASE("Mip chain keeps alpha-test coverage of cutout masks", "[asset][image]
     CHECK(chain[1].pixels[1 * 4 + 3] >= 128); // block (1,0): the only passing texel, as in level 0
     CHECK(chain[1].pixels[0 * 4 + 3] < 128);
     CHECK(chain[1].pixels[3 * 4 + 3] == 0);
+    // The 1x1 level cannot keep 25 % with any threshold (0 or 100 %): it stays box-filtered, so
+    // its alpha is the covered share (foliage tests far mips against a noise).
+    CHECK(chain[2].pixels[3] == 61);
 
     // Soft (non-binary) alpha keeps the plain box filter.
     yr::asset::ImageRgba8 soft{.width = 2, .height = 2, .pixels = std::vector<u8>(2 * 2 * 4, 100)};

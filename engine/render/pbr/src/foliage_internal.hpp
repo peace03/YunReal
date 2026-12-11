@@ -34,8 +34,9 @@ struct alignas(16) FoliageFrameConstantsGpu {
     FoliageWindGpu prev_wind{};
     std::array<std::array<f32, 4>, kMaxFoliageInteractors> interactors{};
     std::array<std::array<f32, 4>, kMaxFoliageInteractors> prev_interactors{};
+    std::array<f32, 4> light_dir{}; ///< xyz: unit direction toward the sun (CSM casters only)
 };
-static_assert(sizeof(FoliageFrameConstantsGpu) == 528);
+static_assert(sizeof(FoliageFrameConstantsGpu) == 544);
 
 struct alignas(16) FoliageDrawConstantsGpu {
     std::array<f32, 4> base_color{1.0f, 1.0f, 1.0f, 1.0f};
@@ -72,10 +73,12 @@ inline constexpr u32 kFoliageLodCount = 3;
 inline constexpr u32 kFoliageCounterRejected = 96;
 inline constexpr u32 kFoliageCounterVisible = 97;
 inline constexpr u32 kFoliageCounterShadow = 128;
-inline constexpr u32 kFoliageCounterCount = 192;
+inline constexpr u32 kFoliageCounterShadowImpostor = 192;
+inline constexpr u32 kFoliageCounterCount = 256;
 inline constexpr u32 kFoliageRegionRejected = 6;
 inline constexpr u32 kFoliageRegionShadow = 7;
-inline constexpr u32 kFoliageRegionCount = 11;
+inline constexpr u32 kFoliageRegionShadowImpostor = 11;
+inline constexpr u32 kFoliageRegionCount = 15;
 inline constexpr u32 kFoliageCascades = 4;
 
 [[nodiscard]] constexpr u32 foliage_camera_counter(u32 phase, u32 lod, u32 species) noexcept {
@@ -83,6 +86,9 @@ inline constexpr u32 kFoliageCascades = 4;
 }
 [[nodiscard]] constexpr u32 foliage_shadow_counter(u32 cascade, u32 species) noexcept {
     return kFoliageCounterShadow + cascade * kMaxFoliageSpecies + species;
+}
+[[nodiscard]] constexpr u32 foliage_shadow_impostor_counter(u32 cascade, u32 species) noexcept {
+    return kFoliageCounterShadowImpostor + cascade * kMaxFoliageSpecies + species;
 }
 
 [[nodiscard]] inline bool foliage_has_impostor(const PbrFoliageSpecies& s) noexcept {
@@ -108,6 +114,7 @@ struct FoliageDrawRef {
     u32 group = 0;    ///< phase (camera) or cascade (shadow)
     const PbrFoliageMesh* mesh = nullptr; ///< nullptr = impostor quad
     u32 part = 0;
+    bool shadow = false; ///< CSM caster: the LOD1 mesh covers [0, impostor transition) without fade-in
 };
 
 /// Resources the foliage passes borrow from PbrPipeline::Impl.
@@ -132,6 +139,7 @@ struct FoliagePassState {
     rhi::PipelineHandle shadow_pso{};
     rhi::PipelineHandle impostor_pso{};
     rhi::PipelineHandle impostor_legacy_pso{};
+    rhi::PipelineHandle impostor_shadow_pso{};
     rhi::PipelineHandle bake_pso{};
     rhi::ComputePipelineHandle cs_reset{};
     rhi::ComputePipelineHandle cs_cull{};
@@ -188,7 +196,8 @@ struct FoliagePassState {
                                               const PbrCameraData& camera, const PbrGbufferTargets& targets);
     [[nodiscard]] Result<void> render_shadow(FoliageContext& ctx, rhi::IRhiCommandList& cmd,
                                              const PbrCameraData& camera, const std::array<f32, 16>& light_view_proj,
-                                             rhi::TextureHandle shadow_array, u32 cascade);
+                                             const std::array<f32, 3>& sun_direction, rhi::TextureHandle shadow_array,
+                                             u32 cascade);
     [[nodiscard]] FoliageStats read_stats(rhi::IRhiDevice& device);
     /// Drops the counters and pending readbacks (new instance data).
     void reset_stats() noexcept;

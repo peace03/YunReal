@@ -150,7 +150,7 @@ Result<void> PbrPipeline::render_shadow_cascades(rhi::IRhiDevice& device,
                 return r;
             }
             if (auto r = impl_->foliage.render_shadow(foliage_ctx, cmd_list, camera, out_csm.light_view_proj[c],
-                                                      out_csm.shadow_array_tex, c);
+                                                      lights.sun_direction, out_csm.shadow_array_tex, c);
                 !r) {
                 return r;
             }
