@@ -176,6 +176,8 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     const auto cpu_start = std::chrono::steady_clock::now();
     update_streaming(true); // ECR-G09: cells committed now are drawn this frame
     const u64 uploads_before = model_upload_count;
+    const u64 terrain_builds_before = terrain_build_count;
+    const u64 foliage_builds_before = foliage_build_count;
     const u32 width = config.width;
     const u32 height = config.height;
 
@@ -756,6 +758,8 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         .alive_particles = alive_particles,
         .model_uploads = static_cast<u32>(model_upload_count - uploads_before),
         .terrain_texture_bytes = terrain_gpu.data ? terrain_gpu.texture_bytes : 0u,
+        .terrain_builds = static_cast<u32>(terrain_build_count - terrain_builds_before),
+        .foliage_builds = static_cast<u32>(foliage_build_count - foliage_builds_before),
         .foliage = foliage_frame_report(),
         .mesh_lod_instances = mesh_lod_instances,
         .material_texture_bytes = material_texture_bytes(),

@@ -25,10 +25,10 @@ namespace {
 }
 
 /// Scatter and asset inputs; everything else (LOD distances, wind weights) is refreshed per frame.
-[[nodiscard]] std::string foliage_signature(u64 entity, const std::filesystem::path& scene_dir,
-                                            const ecs::Transform& tr, const ecs::Terrain& t,
-                                            const ecs::FoliageField& f) {
-    std::string s = std::to_string(entity) + '|' + detail::path_to_utf8(scene_dir) + '|' + t.heightmap + '|' +
+/// No entity id: scene.patch recreates every entity (new ids) without changing any of them.
+[[nodiscard]] std::string foliage_signature(const std::filesystem::path& scene_dir, const ecs::Transform& tr,
+                                            const ecs::Terrain& t, const ecs::FoliageField& f) {
+    std::string s = detail::path_to_utf8(scene_dir) + '|' + t.heightmap + '|' +
                     std::to_string(t.heightmap_width) + 'x' + std::to_string(t.heightmap_height) + '|' +
                     std::to_string(t.height_scale) + '|' + std::to_string(t.height_offset) + '|' +
                     std::to_string(t.sample_spacing_m) + '|' + std::to_string(f.seed) + '|' +
@@ -203,13 +203,11 @@ void EngineRuntime::Impl::update_foliage_render() {
     const ecs::Transform* tr = nullptr;
     const ecs::Terrain* terrain = nullptr;
     const ecs::FoliageField* field = nullptr;
-    u64 entity = 0;
     // The rendered terrain is the first one (update_terrain_render); its entity carries the field.
     world.raw().each([&](flecs::entity e, const ecs::Transform& t, const ecs::Terrain& c) {
         if (terrain == nullptr) {
             tr = &t;
             terrain = &c;
-            entity = e.id();
             field = e.try_get<ecs::FoliageField>();
         }
     });
@@ -219,12 +217,13 @@ void EngineRuntime::Impl::update_foliage_render() {
     }
     std::vector<std::string> files = field->placement_masks.empty() ? terrain->splatmaps : field->placement_masks;
     files.push_back(terrain->heightmap);
-    const std::string signature = foliage_signature(entity, active_scene_dir, *tr, *terrain, *field) + '#' +
+    const std::string signature = foliage_signature(active_scene_dir, *tr, *terrain, *field) + '#' +
                                   detail::file_stamp(foliage_files, active_scene_dir, files,
                                                      config.background_file_checks);
     if (signature != foliage_gpu.signature) {
         destroy_foliage_gpu();
         foliage_gpu.signature = signature;
+        ++foliage_build_count;
         if (auto r = build_foliage(*tr, *terrain, *field); r) {
             foliage_gpu.built = true;
         } else {

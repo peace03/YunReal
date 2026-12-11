@@ -109,8 +109,9 @@ constexpr std::array<u8, 4> kDefaultOrm{255, 230, 0, 255};     // no occlusion, 
 }
 
 /// GPU assets depend only on these inputs; material scalars are refreshed every frame.
-[[nodiscard]] std::string asset_signature(u64 entity, const std::filesystem::path& scene_dir, const ecs::Terrain& t) {
-    std::string s = std::to_string(entity) + '|' + detail::path_to_utf8(scene_dir) + '|' + t.heightmap + '|' +
+/// No entity id: scene.patch recreates every entity (new ids) without changing any of them.
+[[nodiscard]] std::string asset_signature(const std::filesystem::path& scene_dir, const ecs::Terrain& t) {
+    std::string s = detail::path_to_utf8(scene_dir) + '|' + t.heightmap + '|' +
                     std::to_string(t.heightmap_width) + 'x' + std::to_string(t.heightmap_height) + '|' +
                     std::to_string(t.height_scale) + '|' + std::to_string(t.height_offset) + '|' + t.macro_albedo +
                     '|' + t.virtual_texture_pack + '|' + t.macro_normal + (t.compress_layers ? "|bc" : "");
@@ -355,12 +356,13 @@ void EngineRuntime::Impl::update_terrain_render() {
         if (!terrain_gpu.signature.empty()) destroy_terrain_gpu();
         return;
     }
-    const std::string signature = asset_signature(entity, active_scene_dir, *terrain) + '#' +
+    const std::string signature = asset_signature(active_scene_dir, *terrain) + '#' +
                                   detail::file_stamp(terrain_files, active_scene_dir, asset_files(*terrain),
                                                      config.background_file_checks);
     if (signature != terrain_gpu.signature) {
         destroy_terrain_gpu();
         terrain_gpu.signature = signature;
+        ++terrain_build_count;
         const bool bc = detail::terrain_use_bc(terrain->compress_layers, device->capabilities().bc_compression_supported,
                                                warned_terrain_bc);
         TerrainBuilder builder(*device, active_scene_dir, terrain_gpu.owned, bc);
