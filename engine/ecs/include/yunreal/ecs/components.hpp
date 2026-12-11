@@ -299,6 +299,18 @@ struct Terrain {
 /// One scattered foliage species (ECR-G03): LOD0 `mesh`, optional `lod1_mesh` (empty = LOD0 mesh
 /// again) and an 8x8 octahedral impostor baked at load past `impostor_distance_m` (0 = none).
 /// Density, scale, height, slope (`min_normal_y`) and splat rules drive the deterministic scatter.
+/// Most FoliageSpecies.placements one species keeps (the rest are dropped with a warning).
+inline constexpr u32 kMaxFoliagePlacements = 65536;
+
+/// One explicitly placed instance (terrain-local XZ like FoliageField.area_min; no scatter rules).
+struct FoliagePlacement {
+    /// x, z: terrain-local meters. y: meters above the terrain surface (placements_on_terrain) or
+    /// above the terrain entity origin (otherwise).
+    std::array<f32, 3> position{0.0f, 0.0f, 0.0f};
+    f32 yaw_deg = 0.0f; // around +Y
+    f32 scale = 1.0f;
+};
+
 struct FoliageSpecies {
     std::string mesh;
     std::string lod1_mesh;
@@ -319,6 +331,10 @@ struct FoliageSpecies {
     f32 trunk_sway = 1.0f;     // ECR-G04 wind response weights
     f32 branch_flutter = 1.0f;
     f32 leaf_jitter = 1.0f;
+    /// Explicit instances, in addition to the density scatter (density_per_m2 = 0: placements only).
+    /// They skip the height/slope/splat/hole/area rules and the max_instances thinning.
+    std::vector<FoliagePlacement> placements;
+    bool placements_on_terrain = true; // placement y is relative to the terrain surface
 };
 
 /// GPU-driven foliage scattered over the Terrain of the same entity (ECR-G03). `area_min/max`

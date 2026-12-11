@@ -51,6 +51,15 @@ namespace {
             s += ',' + std::to_string(v);
         }
         s += ',' + std::to_string(sp.splat_layer);
+        // Placements: FNV-1a over their bytes (lists can be large).
+        u64 h = 1469598103934665603ull;
+        for (const ecs::FoliagePlacement& p : sp.placements) {
+            const std::array<f32, 5> v{p.position[0], p.position[1], p.position[2], p.yaw_deg, p.scale};
+            const auto* bytes = reinterpret_cast<const u8*>(v.data());
+            for (usize i = 0; i < sizeof(v); ++i) h = (h ^ bytes[i]) * 1099511628211ull;
+        }
+        s += ",p" + std::to_string(sp.placements.size()) + ':' + std::to_string(h) +
+             (sp.placements_on_terrain ? "t" : "o");
     }
     return s;
 }
@@ -139,6 +148,13 @@ Result<void> EngineRuntime::Impl::build_foliage(const ecs::Transform& tr, const 
     std::vector<render::foliage::SplatView> splats;
     for (const auto& img : splat_images) splats.push_back({.rgba = img.pixels, .width = img.width, .height = img.height});
     const std::vector<std::array<f32, 4>> holes = f.respect_holes ? foliage_holes(t) : std::vector<std::array<f32, 4>>{};
+    for (usize i = 0; i < f.species.size(); ++i) {
+        if (f.species[i].placements.size() > ecs::kMaxFoliagePlacements) {
+            log_warn("FoliageField species " + std::to_string(i) + " (" + f.species[i].mesh + ") has " +
+                     std::to_string(f.species[i].placements.size()) + " placements; only the first " +
+                     std::to_string(ecs::kMaxFoliagePlacements) + " are used.");
+        }
+    }
     // A mask channel past the given masks would read "no data" (the rule cannot reject, i.e. place
     // everywhere): such species are warned and not placed. Rendering splat maps keep that rule.
     ecs::FoliageField scatter_field = f;

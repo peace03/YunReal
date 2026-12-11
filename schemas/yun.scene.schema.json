@@ -231,7 +231,23 @@
                   "cast_shadows": { "type": "boolean", "default": true },
                   "trunk_sway": { "type": "number", "minimum": 0.0, "default": 1.0 },
                   "branch_flutter": { "type": "number", "minimum": 0.0, "default": 1.0 },
-                  "leaf_jitter": { "type": "number", "minimum": 0.0, "default": 1.0 }
+                  "leaf_jitter": { "type": "number", "minimum": 0.0, "default": 1.0 },
+                  "placements": {
+                    "type": "array",
+                    "maxItems": 65536,
+                    "description": "Explicit instances (terrain-local x/z; y above the terrain surface or origin), no scatter rules",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "position": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+                        "yaw_deg": { "type": "number", "default": 0.0 },
+                        "scale": { "type": "number", "exclusiveMinimum": 0.0, "default": 1.0 }
+                      },
+                      "required": ["position"]
+                    }
+                  },
+                  "placements_on_terrain": { "type": "boolean", "default": true }
                 }
               }
             },

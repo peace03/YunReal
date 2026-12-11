@@ -159,6 +159,8 @@ struct ScatterResult {
 
 /// Deterministic jittered-grid scatter of every species (same inputs = same bytes). Rules:
 /// density, height range, slope (normal.y >= min_normal_y), splat weight, holes and max_instances.
+/// FoliageSpecies.placements (first kMaxFoliagePlacements finite ones with scale > 0) are added as
+/// given and never thinned: the scatter is thinned to max_instances minus their count.
 [[nodiscard]] ScatterResult scatter_foliage(const ecs::FoliageField& field, const HeightfieldView& terrain,
                                             std::span<const SplatView> splats);
 

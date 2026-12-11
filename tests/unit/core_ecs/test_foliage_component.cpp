@@ -2,6 +2,8 @@
 // are inspectable, and the scene schema lists every field the codec writes.
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
+
 #include "yunreal/ecs/scene_codec.hpp"
 
 #include <filesystem>
@@ -51,7 +53,9 @@ TEST_CASE("FoliageField and WindSettings round-trip through the scene codec", "[
                 "placement_masks":["masks/m0.png"],"respect_holes":true,
                 "species":[{"mesh":"plants/fern.glb","lod1_mesh":"plants/fern_lod1.glb","density_per_m2":2.5,
                             "splat_layer":2,"min_normal_y":0.9,"cast_shadows":false,"leaf_jitter":0.25},
-                           {"mesh":"plants/tree.glb","impostor_distance_m":120.0}]}}},
+                           {"mesh":"plants/tree.glb","impostor_distance_m":120.0,"placements_on_terrain":false,
+                            "placements":[{"position":[1.0,2.0,3.0],"yaw_deg":45.0,"scale":1.5},
+                                          {"position":[4.0,0.0,6.0]}]}]}}},
         {"id":"weather","components":{"WindSettings":{"direction":[0.0,1.0],"strength":2.0,"gust_strength":0.1,
             "interaction_radius_m":1.5,"enabled":false}}}]})";
     REQUIRE(yr::ecs::load_scene_json(world, json).has_value());
@@ -70,6 +74,14 @@ TEST_CASE("FoliageField and WindSettings round-trip through the scene codec", "[
         CHECK(f.species[0].leaf_jitter == 0.25f);
         CHECK(f.species[1].impostor_distance_m == 120.0f);
         CHECK(f.species[1].cull_distance_m == 400.0f); // default kept
+        CHECK(f.species[0].placements.empty());
+        CHECK(f.species[0].placements_on_terrain);
+        CHECK_FALSE(f.species[1].placements_on_terrain);
+        REQUIRE(f.species[1].placements.size() == 2u);
+        CHECK(f.species[1].placements[0].position == std::array<float, 3>{1.0f, 2.0f, 3.0f});
+        CHECK(f.species[1].placements[0].yaw_deg == 45.0f);
+        CHECK(f.species[1].placements[0].scale == 1.5f);
+        CHECK(f.species[1].placements[1].scale == 1.0f); // default
         CHECK(f.visible);
         CHECK(f.placement_masks == std::vector<std::string>{"masks/m0.png"});
         CHECK(f.respect_holes);
@@ -100,5 +112,6 @@ TEST_CASE("FoliageField and WindSettings round-trip through the scene codec", "[
 TEST_CASE("yun.scene.schema.json lists every FoliageField and WindSettings field", "[ecs][scene][foliage][schema]") {
     check_schema_lists_fields(yr::ecs::FoliageField{}, "FoliageField");
     check_schema_lists_fields(yr::ecs::FoliageSpecies{}, "FoliageField");
+    check_schema_lists_fields(yr::ecs::FoliagePlacement{}, "FoliageField");
     check_schema_lists_fields(yr::ecs::WindSettings{}, "WindSettings");
 }
