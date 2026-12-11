@@ -1,5 +1,7 @@
 // ECR-G03 foliage CSM casters: LOD1 geometry of the cascade's culled instances with the current
-// wind (the shadow moves with the plant). Fixed alpha cutoff: cascades have no temporal resolve.
+// wind (the shadow moves with the plant). Cascades have no temporal resolve: fixed alpha cutoff,
+// and the frame constants carry a fixed frame index, so the LOD dither (fade-out where the
+// impostor casters fade in) is a stable per-texel pattern.
 #include "foliage_common.slang"
 #include "foliage_wind.slang"
 
@@ -16,6 +18,7 @@ struct ShadowInput {
 struct ShadowOutput {
     float4 position : SV_Position;
     float2 uv0 : TEXCOORD0;
+    nointerpolation float2 fades : TEXCOORD1;
 };
 
 [shader("vertex")]
@@ -30,6 +33,7 @@ ShadowOutput vs_main(ShadowInput input, uint instance_id : SV_InstanceID) {
     wv.scale = inst.scale;
     wv.seed = inst.seed;
     ShadowOutput output;
+    output.fades = foliage_lod_fades(distance(camera_pos.xyz, inst.position));
     output.position = mul(view_proj, float4(wv.base + wv.rel + foliage_wind_displacement(wv, false), 1.0f));
     output.uv0 = input.uv0;
     return output;
@@ -37,8 +41,11 @@ ShadowOutput vs_main(ShadowInput input, uint instance_id : SV_InstanceID) {
 
 [shader("fragment")]
 void fs_main(ShadowOutput input) {
+    if (!foliage_dither_keep(input.fades, input.position.xy)) {
+        discard; // LOD cross-fade with the impostor casters
+    }
     if (pbr_params.w > 0.0f &&
         g_albedo_tex.Sample(g_material_sampler, input.uv0).a * base_color.a < pbr_params.w) {
-        discard;
+        discard; // fixed cutoff: the material mips preserve its coverage
     }
 }

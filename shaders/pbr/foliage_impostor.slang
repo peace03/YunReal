@@ -44,51 +44,82 @@ float2 cell_plane(float3 q, float3 v, uint2 cell) {
     return float2(dot(p, right), dot(p, up));
 }
 
-[shader("vertex")]
-ImpostorVaryings vs_main(uint vertex_id : SV_VulkanVertexID, uint instance_id : SV_InstanceID) {
-    FoliageInstance inst = foliage_instance(instance_id);
-    float radius = species1.w * inst.scale;
-    float3 center = inst.position + foliage_rotate_yaw(species1.xyz * inst.scale, inst.yaw);
-    float3 v = foliage_rotate_yaw(camera_pos.xyz - center, -inst.yaw); // object space, toward viewer
-    v = float3(v.x, max(v.y, 0.0f), v.z);
+// Billboard of one instance facing object-space direction `dir` (toward the viewer or the sun):
+// the unit-radius corner `q` and the three view cells around `dir` with their barycentric weights
+// and cell-plane coordinates.
+struct ImpostorCorner {
+    float3 q;
+    uint3 cells;
+    float3 weights;
+    float2 l[3];
+};
+
+ImpostorCorner impostor_corner(float3 dir, uint vertex_id) {
+    float3 v = float3(dir.x, max(dir.y, 0.0f), dir.z);
     v = dot(v, v) > 1e-8f ? normalize(v) : float3(0.0f, 1.0f, 0.0f);
     float3 right;
     float3 up;
     foliage_impostor_basis(v, right, up);
     float2 corner = float2((vertex_id == 1u || vertex_id == 2u) ? 1.0f : -1.0f, vertex_id >= 2u ? 1.0f : -1.0f);
-    float3 q = right * corner.x + up * corner.y; // unit-radius object space
+    ImpostorCorner o;
+    o.q = right * corner.x + up * corner.y; // unit-radius object space
 
     float2 g = foliage_hemi_oct_encode(v) * float(kImpostorGrid) - 0.5f;
     float2 b = floor(g);
     float2 f = g - b;
     int2 c0 = int2(b);
     int2 c[3];
-    float3 w;
     if (f.x + f.y < 1.0f) {
         c[0] = c0;
         c[1] = c0 + int2(1, 0);
         c[2] = c0 + int2(0, 1);
-        w = float3(1.0f - f.x - f.y, f.x, f.y);
+        o.weights = float3(1.0f - f.x - f.y, f.x, f.y);
     } else {
         c[0] = c0 + int2(1, 1);
         c[1] = c0 + int2(0, 1);
         c[2] = c0 + int2(1, 0);
-        w = float3(f.x + f.y - 1.0f, 1.0f - f.x, 1.0f - f.y);
+        o.weights = float3(f.x + f.y - 1.0f, 1.0f - f.x, 1.0f - f.y);
     }
-    ImpostorVaryings o;
-    float2 l[3];
     for (uint k = 0u; k < 3u; ++k) {
         uint2 cell = uint2(clamp(c[k], int2(0, 0), int2(int(kImpostorGrid) - 1, int(kImpostorGrid) - 1)));
         o.cells[k] = cell.x + cell.y * kImpostorGrid;
-        l[k] = cell_plane(q, v, cell);
+        o.l[k] = cell_plane(o.q, v, cell);
     }
-    float3 world = center + foliage_rotate_yaw(q * radius, inst.yaw);
+    return o;
+}
+
+float2 impostor_cell_uv(uint cell, float2 l) {
+    return (float2(cell % kImpostorGrid, cell / kImpostorGrid) + 0.5f + float2(0.5f, -0.5f) * l) /
+           float(kImpostorGrid);
+}
+
+// Atlas LOD of the explicit gradients (SampleGrad picks the same level).
+float impostor_mip(float2 grad_x, float2 grad_y) {
+    uint w;
+    uint h;
+    uint levels;
+    g_impostor_albedo.GetDimensions(0u, w, h, levels);
+    float2 dx = grad_x * float2(w, h);
+    float2 dy = grad_y * float2(w, h);
+    float rho2 = max(dot(dx, dx), dot(dy, dy));
+    return clamp(0.5f * log2(max(rho2, 1e-8f)), 0.0f, float(max(levels, 1u) - 1u));
+}
+
+[shader("vertex")]
+ImpostorVaryings vs_main(uint vertex_id : SV_VulkanVertexID, uint instance_id : SV_InstanceID) {
+    FoliageInstance inst = foliage_instance(instance_id);
+    float radius = species1.w * inst.scale;
+    float3 center = inst.position + foliage_rotate_yaw(species1.xyz * inst.scale, inst.yaw);
+    ImpostorCorner c = impostor_corner(foliage_rotate_yaw(camera_pos.xyz - center, -inst.yaw), vertex_id);
+    ImpostorVaryings o;
+    float3 world = center + foliage_rotate_yaw(c.q * radius, inst.yaw);
     o.cur_clip = mul(view_proj, float4(world, 1.0f));
     o.prev_clip = mul(prev_view_proj, float4(world, 1.0f));
     o.position = o.cur_clip;
-    o.local01 = float4(l[0], l[1]);
-    o.local2 = l[2];
-    o.weights = w;
+    o.local01 = float4(c.l[0], c.l[1]);
+    o.local2 = c.l[2];
+    o.cells = c.cells;
+    o.weights = c.weights;
     o.fades = foliage_lod_fades(distance(camera_pos.xyz, inst.position));
     o.yaw = inst.yaw;
     return o;
@@ -107,11 +138,9 @@ ImpostorTargets shade_impostor(ImpostorVaryings input) {
     if (any(abs(l) > 1.0f)) {
         discard;
     }
-    uint cell = input.cells[k];
-    float2 uv = (float2(cell % kImpostorGrid, cell / kImpostorGrid) + 0.5f + float2(0.5f, -0.5f) * l) /
-                float(kImpostorGrid);
+    float2 uv = impostor_cell_uv(input.cells[k], l);
     float4 albedo = g_impostor_albedo.SampleGrad(g_impostor_sampler, uv, grad_x, grad_y);
-    if (foliage_alpha_clip(albedo.a, 0.5f, input.position.xy)) {
+    if (foliage_impostor_alpha_clip(albedo.a, input.position.xy, impostor_mip(grad_x, grad_y))) {
         discard;
     }
     float4 nt = g_impostor_normal.SampleGrad(g_impostor_sampler, uv, grad_x, grad_y);
@@ -141,4 +170,57 @@ ImpostorLegacyTargets fs_main_legacy(ImpostorVaryings input) {
     o.roughness_metallic = full.roughness_metallic;
     o.velocity = full.velocity;
     return o;
+}
+
+// ---- CSM casters ---------------------------------------------------------------------------
+// The same atlas on a billboard facing the sun (frame light_dir), pushed back along the light by
+// kShadowPush * radius so the camera-facing impostor of the same plant is not cut in half by its
+// own shadow plane. The three cells are blended deterministically (no temporal resolve here) and
+// the LOD dither fades it in exactly where the LOD1 mesh casters fade out.
+static const float kShadowPush = 0.6f;
+
+struct ImpostorShadowVaryings {
+    float4 position : SV_Position;
+    float4 local01 : TEXCOORD0;
+    float2 local2 : TEXCOORD1;
+    nointerpolation uint3 cells : TEXCOORD2;
+    nointerpolation float3 weights : TEXCOORD3;
+    nointerpolation float2 fades : TEXCOORD4;
+};
+
+[shader("vertex")]
+ImpostorShadowVaryings vs_shadow(uint vertex_id : SV_VulkanVertexID, uint instance_id : SV_InstanceID) {
+    FoliageInstance inst = foliage_instance(instance_id);
+    float radius = species1.w * inst.scale;
+    float3 center = inst.position + foliage_rotate_yaw(species1.xyz * inst.scale, inst.yaw);
+    ImpostorCorner c = impostor_corner(foliage_rotate_yaw(light_dir.xyz, -inst.yaw), vertex_id);
+    float3 world = center + foliage_rotate_yaw(c.q * radius, inst.yaw) - light_dir.xyz * (kShadowPush * radius);
+    ImpostorShadowVaryings o;
+    o.position = mul(view_proj, float4(world, 1.0f));
+    o.local01 = float4(c.l[0], c.l[1]);
+    o.local2 = c.l[2];
+    o.cells = c.cells;
+    o.weights = c.weights;
+    o.fades = foliage_lod_fades(distance(camera_pos.xyz, inst.position));
+    return o;
+}
+
+[shader("fragment")]
+void fs_shadow(ImpostorShadowVaryings input) {
+    if (!foliage_dither_keep(input.fades, input.position.xy)) {
+        discard;
+    }
+    float2 grad_x = ddx(input.local01.xy) * float2(0.5f, -0.5f) / float(kImpostorGrid);
+    float2 grad_y = ddy(input.local01.xy) * float2(0.5f, -0.5f) / float(kImpostorGrid);
+    float alpha = 0.0f;
+    for (uint k = 0u; k < 3u; ++k) {
+        float2 l = k == 0u ? input.local01.xy : (k == 1u ? input.local01.zw : input.local2);
+        if (all(abs(l) <= 1.0f)) {
+            alpha += input.weights[k] *
+                     g_impostor_albedo.SampleGrad(g_impostor_sampler, impostor_cell_uv(input.cells[k], l), grad_x, grad_y).a;
+        }
+    }
+    if (foliage_impostor_alpha_clip(alpha, input.position.xy, impostor_mip(grad_x, grad_y))) {
+        discard;
+    }
 }

@@ -188,7 +188,12 @@ Result<void> FoliagePassState::prepare_frame(rhi::IRhiDevice& device) {
             push_mesh_draws(shadow_draws, arg, lod_mesh(sp, 1u),
                             {.counter = foliage_shadow_counter(c, s),
                              .list_offset = (kFoliageRegionShadow + c) * total + sp.first_instance,
-                             .species = s, .lod = 1u, .group = c});
+                             .species = s, .lod = 1u, .group = c, .shadow = true});
+            if (foliage_has_impostor(sp)) {
+                shadow_draws.push_back({.arg = arg++, .counter = foliage_shadow_impostor_counter(c, s),
+                                        .list_offset = (kFoliageRegionShadowImpostor + c) * total + sp.first_instance,
+                                        .species = s, .lod = 2u, .group = c, .shadow = true});
+            }
         }
     }
 

@@ -51,6 +51,45 @@ void foliage_impostor_basis(float3 d, out float3 right, out float3 up) {
     up = cross(d, right);
 }
 
+// Interleaved gradient noise of a pixel, without the per-frame rotation (stable dither).
+float foliage_ign(float2 pixel) {
+    return frac(52.9829189f * frac(dot(pixel, float2(0.06711056f, 0.00583715f))));
+}
+
+// Alpha-test threshold of the impostor atlas, whose mips are alpha-weighted box filters (alpha
+// is the covered fraction). At mip 0 the alpha is an edge: the threshold is 0.5, hashed by
+// `edge_hash` * 0.25 around it. A fixed 0.5 erases sparse crowns with distance (filtered alpha
+// 0.3 < 0.5), so the threshold blends to the uniform `noise` by mip 2: the expected kept
+// fraction then equals the filtered alpha, i.e. the baked leaf density, at every distance.
+float foliage_coverage_threshold(float mip, float noise, float edge_hash) {
+    float edge = 0.5f + (noise - 0.5f) * 0.5f * edge_hash;
+    return max(lerp(edge, noise, saturate(mip * 0.5f)), 1.0f / 255.0f);
+}
+
+// Value the mesh-material alpha tests compare with a uniform [0, 1) noise. At texture LOD 0 the
+// alpha is sharpened to a one-pixel ramp around the cutoff: thin leaves stay solid and only the
+// edge pixel dithers (TAA resolves it like alpha to coverage; the G-Buffer has no MSAA). By LOD 1
+// it is the filtered alpha itself, the covered share of the texel footprint: far mips of thin
+// foliage are nearly uniform (every texel ~ that share), where no fixed threshold can keep a
+// partial coverage (asset::generate_mip_chain leaves such levels box-filtered).
+float foliage_coverage_value(float alpha, float cutoff, float width, float mip) {
+    float sharp = (alpha - cutoff) / max(width, 1e-4f) + 0.5f;
+    return lerp(sharp, alpha, saturate(mip));
+}
+
+// Footprint LOD of `uv` on `tex` along its major axis (unclamped). Unlike the hardware LOD of an
+// anisotropic sampler (minor axis), it tracks how many texels the filtered alpha averages, so
+// grazing cards switch to the covered-share test like distant ones.
+float foliage_alpha_lod(Texture2D<float4> tex, float2 uv) {
+    uint w;
+    uint h;
+    uint levels;
+    tex.GetDimensions(0u, w, h, levels);
+    float2 dx = ddx(uv) * float2(w, h);
+    float2 dy = ddy(uv) * float2(w, h);
+    return 0.5f * log2(max(max(dot(dx, dx), dot(dy, dy)), 1e-8f));
+}
+
 // Raster bindings (compute culling defines FOLIAGE_NO_RASTER_BINDINGS: it owns set 0 itself).
 #ifndef FOLIAGE_NO_RASTER_BINDINGS
 // Frame constants: view_proj is the jittered camera (G-Buffer) or a cascade light view-proj (CSM).
@@ -65,6 +104,7 @@ cbuffer FoliageFrameConstants {
     FoliageWind prev_wind;
     float4 interactors[8];      // xyz: position, w: radius
     float4 prev_interactors[8];
+    float4 light_dir;           // xyz: unit direction toward the sun (CSM casters only)
 };
 
 [[vk::binding(1, 0)]]

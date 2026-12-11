@@ -282,7 +282,8 @@ namespace {
 
 /// Castano 2010 coverage-preserving alpha: for cutout masks (foliage, fences) a plain box filter
 /// drags alpha toward the 0.5 cutoff and distant leaves thin out. Each level's alpha is rescaled so
-/// the share of texels passing the cutoff matches level 0. Gradient (blend) alpha is untouched.
+/// the share of texels passing the cutoff matches level 0. Gradient (blend) alpha is untouched, and
+/// so are levels no rescale can bring near the base coverage.
 void preserve_alpha_coverage(std::vector<ImageRgba8>& chain) {
     // ponytail: fixed 0.5 cutoff (glTF default); the real material cutoff is unknown at decode time.
     constexpr f32 kCutoff = 127.5f;
@@ -316,9 +317,13 @@ void preserve_alpha_coverage(std::vector<ImageRgba8>& chain) {
             (coverage(img, mid) < target ? lo : hi) = mid;
         }
         // Pick whichever bracket lands closer to the base coverage.
-        const f32 scale = std::abs(coverage(img, lo) - target) < std::abs(coverage(img, hi) - target)
-                              ? lo
-                              : hi;
+        const f32 err_lo = std::abs(coverage(img, lo) - target);
+        const f32 err_hi = std::abs(coverage(img, hi) - target);
+        const f32 scale = err_lo < err_hi ? lo : hi;
+        // Nearly uniform level (far mip of thin foliage: every texel ~ the covered share): any
+        // threshold passes none or all of it. Keep the box-filtered alpha, which is that share
+        // (foliage tests it against a noise past mip 0, see foliage_coverage_value).
+        if (std::min(err_lo, err_hi) > 0.5f * target) continue;
         for (std::size_t i = 3; i < img.pixels.size(); i += 4u) {
             img.pixels[i] = static_cast<u8>(
                 std::min(255.0f, std::round(static_cast<f32>(img.pixels[i]) * scale)));
