@@ -169,6 +169,15 @@ Result<void> PbrPipeline::Impl::init_water_fft(rhi::IRhiDevice& device, asset::I
     return {};
 }
 
+void PbrPipeline::Impl::destroy_water_fft_textures(rhi::IRhiDevice& device, pbr_detail::WaterFftState& f) {
+    for (rhi::TextureHandle* t : {&f.h0, &f.spec0, &f.spec1, &f.disp, &f.slope, &f.slope_div}) {
+        if (t->is_valid()) device.destroy_texture(*t);
+        *t = {};
+    }
+    f.h0_key = 0;
+    f.resolved = false;
+}
+
 void PbrPipeline::Impl::destroy_water_fft(rhi::IRhiDevice& device) {
     auto& f = water.fft;
     for (auto& p : f.pso) {
@@ -177,15 +186,15 @@ void PbrPipeline::Impl::destroy_water_fft(rhi::IRhiDevice& device) {
     for (auto& s : f.cs) {
         if (s.is_valid()) device.destroy_shader(s);
     }
-    for (rhi::TextureHandle* t : {&f.h0, &f.spec0, &f.spec1, &f.disp, &f.slope, &f.slope_div}) {
-        if (t->is_valid()) device.destroy_texture(*t);
-    }
+    destroy_water_fft_textures(device, f);
+    for (auto& e : water.extra_fft) destroy_water_fft_textures(device, e);
+    water.extra_fft.clear();
     f = {};
 }
 
-Result<void> PbrPipeline::Impl::update_water_fft(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list) {
-    auto& f = water.fft;
-    const PbrWaterData& w = *water.data;
+Result<void> PbrPipeline::Impl::update_water_fft(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,
+                                                 const PbrWaterData& w, pbr_detail::WaterFftState& f) {
+    const auto& pso = water.fft.pso; // shared pipelines; `f` owns only this body's textures
     constexpr u32 n = water::kFftSize;
     constexpr u32 layers = water::kFftCascades;
     if (!f.h0.is_valid()) {
@@ -228,7 +237,7 @@ Result<void> PbrPipeline::Impl::update_water_fft(rhi::IRhiDevice& device, rhi::I
         return {};
     };
     // h0 -> h(k, t) and its derivative spectra, packed two real fields per complex channel.
-    cmd_list.set_compute_pipeline(f.pso[0]);
+    cmd_list.set_compute_pipeline(pso[0]);
     if (auto r = bind_cb(); !r) return r;
     cmd_list.set_texture(0, 1, f.h0);
     cmd_list.set_storage_texture(0, 2, f.spec0, 0, all);
@@ -237,13 +246,13 @@ Result<void> PbrPipeline::Impl::update_water_fft(rhi::IRhiDevice& device, rhi::I
     // In-place inverse FFT: one thread group per row, then per column, of every cascade.
     for (u32 axis = 0; axis < 2u; ++axis) {
         c.params[1] = static_cast<f32>(axis);
-        cmd_list.set_compute_pipeline(f.pso[1]);
+        cmd_list.set_compute_pipeline(pso[1]);
         if (auto r = bind_cb(); !r) return r;
         cmd_list.set_storage_texture(0, 1, f.spec0, 0, all);
         cmd_list.set_storage_texture(0, 2, f.spec1, 0, all);
         cmd_list.dispatch(n, 1u, layers, axis == 0u ? "pbr_water_fft_rows" : "pbr_water_fft_columns");
     }
-    cmd_list.set_compute_pipeline(f.pso[2]);
+    cmd_list.set_compute_pipeline(pso[2]);
     if (auto r = bind_cb(); !r) return r;
     cmd_list.set_storage_texture(0, 1, f.spec0, 0, all);
     cmd_list.set_storage_texture(0, 2, f.spec1, 0, all);

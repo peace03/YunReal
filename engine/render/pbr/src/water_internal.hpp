@@ -6,6 +6,8 @@
 #include <array>
 #include <functional>
 #include <optional>
+#include <span>
+#include <vector>
 
 namespace yr::render::pbr_detail {
 
@@ -29,18 +31,29 @@ struct alignas(16) WaterConstantsGpu {
     std::array<f32, 4> fft_params{0.6f, 0.0f, 0.0f, 0.0f};       // x: choppiness lambda, yzw: longest wave per cascade
     std::array<std::array<f32, 4>, 2 * water::kMaxWaves> waves{}; // (dir.xz, k, A), (omega, phase, Q, 0)
     std::array<f32, 4> foam_mask{};                               // xy: mask uv (0, 0) world XZ, zw: 1 / extent
+    std::array<f32, 4> bounds{};                                  // world XZ rect min xy, max zw (unbounded unless max > min)
+    std::array<f32, 4> disc{};                                    // xy: center XZ, z: radius (0 = none), w: edge softness
 };
-static_assert(sizeof(WaterConstantsGpu) == 624);
+static_assert(sizeof(WaterConstantsGpu) == 656);
 
-/// cbuffer WaterFxConstants (shaders/pbr/deferred_lighting.slang): underwater sun caustics.
-struct alignas(16) WaterFxConstantsGpu {
+/// struct WaterFxBody (shaders/pbr/deferred_lighting.slang): underwater sun caustics of one body.
+struct alignas(16) WaterFxBodyGpu {
     std::array<f32, 4> caustics{};   // x: sea level, y: intensity (0 = off), z: cells per meter, w: max depth (m)
     std::array<f32, 4> absorption{}; // rgb: sigma (1/m), w: wrapped wave clock (s)
     std::array<f32, 4> wind{};       // xy: unit wind direction XZ, z: 1 = FFT slope_div texture
     std::array<f32, 4> fft{};        // xyz: FFT cascade lengths (m)
+    std::array<f32, 4> rect{};       // world XZ rect min xy, max zw (unbounded unless max > min)
+    std::array<f32, 4> disc{};       // center xy, radius z (0 = none), edge softness w
     std::array<std::array<f32, 4>, 2 * water::kMaxWaves> waves{}; // same packing as WaterConstantsGpu
 };
-static_assert(sizeof(WaterFxConstantsGpu) == 320);
+static_assert(sizeof(WaterFxBodyGpu) == 352);
+
+/// cbuffer WaterFxConstants: the bodies with caustics (count 0 = lighting bit-identical).
+struct alignas(16) WaterFxConstantsGpu {
+    std::array<f32, 4> count{}; // x: body count
+    std::array<WaterFxBodyGpu, kMaxWaterBodies> bodies{};
+};
+static_assert(sizeof(WaterFxConstantsGpu) == 16 + 352 * kMaxWaterBodies);
 
 /// cbuffer PlanarConstants (shaders/pbr/water_planar.slang).
 struct alignas(16) WaterPlanarConstantsGpu {
@@ -75,6 +88,7 @@ inline constexpr u32 kWaterFlagIbl = 1u;
 inline constexpr u32 kWaterFlagFoamTex = 2u;
 inline constexpr u32 kWaterFlagDetailNormal = 4u;
 inline constexpr u32 kWaterFlagFoamMask = 8u;
+inline constexpr u32 kWaterFlagBounded = 16u;
 
 /// cbuffer FftConstants (shaders/pbr/water_fft_*.slang).
 struct alignas(16) WaterFftConstantsGpu {
@@ -105,7 +119,9 @@ struct WaterPassState {
     rhi::PipelineHandle pso{};
     rhi::TextureHandle depth_copy{};   ///< D32 snapshot of the opaque depth the shader reads
     rhi::TextureHandle fallback_fft{}; ///< 2-slice RGBA16F zero array bound while waves are Gerstner
-    std::optional<PbrWaterData> data;
+    std::optional<PbrWaterData> data; ///< primary body: also drives shore wetness and caustics
+    std::vector<PbrWaterData> extra;  ///< further bodies (lakes), drawn after `data`
+    std::vector<WaterFftState> extra_fft; ///< FFT textures of `extra[i]` (pipelines live in `fft`)
     u32 last_patch_count = 0;
     std::array<WaterReflectionVariant, 2> variants{}; ///< kWaterVariantPlanar, kWaterVariantRt
     std::function<PbrRayScene()> ray_scene;
@@ -116,9 +132,15 @@ struct WaterPassState {
 /// Terrain shoreline wetness constants (TerrainConstants wet0/wet1); zero without water.
 [[nodiscard]] std::array<std::array<f32, 4>, 2> water_wet_constants(const std::optional<PbrWaterData>& water) noexcept;
 
-/// Deferred caustic constants; intensity 0 (no water, or caustics off) leaves lighting bit-identical.
-/// `fft_ready`: the FFT slope_div texture holds a resolved frame and is bound.
-[[nodiscard]] WaterFxConstantsGpu water_fx_constants(const std::optional<PbrWaterData>& water, bool fft_ready) noexcept;
+/// Deferred caustic constants of `primary` then `extra` (bodies with caustics off are left out; none =
+/// lighting bit-identical). `fft_ready`: the primary's FFT slope_div texture is resolved and bound.
+[[nodiscard]] WaterFxConstantsGpu water_fx_constants(const std::optional<PbrWaterData>& primary,
+                                                     std::span<const PbrWaterData> extra, bool fft_ready) noexcept;
+
+/// True when `w` covers a finite region (bounds_xz rectangle and/or disc).
+[[nodiscard]] bool water_bounded(const PbrWaterData& w) noexcept;
+/// The region as shader vectors: rect (zero = unbounded) and disc (center xz, radius, softness).
+[[nodiscard]] std::array<std::array<f32, 4>, 2> water_region(const PbrWaterData& w) noexcept;
 
 /// Wave clock wrapped into [0, water::kRepeatSeconds).
 [[nodiscard]] f32 wrapped_water_time(f32 t) noexcept;

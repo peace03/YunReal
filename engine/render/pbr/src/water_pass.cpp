@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <numbers>
 #include <string>
 #include <vector>
@@ -72,6 +73,28 @@ constexpr f32 kRtNormalBias = 0.02f;
 
 namespace pbr_detail {
 
+std::array<std::array<f32, 4>, 2> water_region(const PbrWaterData& w) noexcept {
+    std::array<std::array<f32, 4>, 2> r{};
+    const auto& b = w.bounds_xz;
+    if (std::isfinite(b[0]) && std::isfinite(b[1]) && std::isfinite(b[2]) && std::isfinite(b[3]) && b[2] > b[0] &&
+        b[3] > b[1]) {
+        r[0] = b;
+    }
+    const auto& d = w.disc_xz_radius;
+    const f32 soft = finite_max(w.edge_softness_m, 0.0f, 1.0f);
+    if (std::isfinite(d[0]) && std::isfinite(d[1]) && std::isfinite(d[2]) && d[2] > 0.0f) {
+        r[1] = {d[0], d[1], d[2], soft};
+    } else {
+        r[1] = {0.0f, 0.0f, 0.0f, soft};
+    }
+    return r;
+}
+
+bool water_bounded(const PbrWaterData& w) noexcept {
+    const auto r = water_region(w);
+    return r[0][2] > r[0][0] || r[1][2] > 0.0f;
+}
+
 f32 wrapped_water_time(f32 t) noexcept {
     if (!std::isfinite(t)) {
         return 0.0f;
@@ -93,26 +116,36 @@ std::array<std::array<f32, 4>, 2> water_wet_constants(const std::optional<PbrWat
               std::clamp(finite_max(w.wet_roughness_drop, 0.0f, 0.0f), 0.0f, 1.0f)}}};
 }
 
-WaterFxConstantsGpu water_fx_constants(const std::optional<PbrWaterData>& water, bool fft_ready) noexcept {
+WaterFxConstantsGpu water_fx_constants(const std::optional<PbrWaterData>& primary,
+                                       std::span<const PbrWaterData> extra, bool fft_ready) noexcept {
     WaterFxConstantsGpu c{};
-    if (!water.has_value() || !std::isfinite(water->sea_level_y)) {
-        return c;
-    }
-    const PbrWaterData& w = *water;
-    const auto waves = water::build_gerstner_waves(w);
-    const auto lengths = water::fft_cascade_lengths(w);
-    const bool fft = fft_ready && w.wave_mode == WaterWaveMode::Fft;
-    c.caustics = {w.sea_level_y, finite_max(w.caustics_intensity, 0.0f, 0.0f),
-                  1.0f / finite_max(w.caustics_scale_m, 0.05f, 6.0f), finite_max(w.caustics_max_depth_m, 0.0f, 0.0f)};
-    c.absorption = {finite_max(w.absorption_rgb[0], 0.0f, 0.0f), finite_max(w.absorption_rgb[1], 0.0f, 0.0f),
-                    finite_max(w.absorption_rgb[2], 0.0f, 0.0f), wrapped_water_time(w.time_seconds)};
-    c.wind = {waves[0].dir.x, waves[0].dir.y, fft ? 1.0f : 0.0f, 0.0f};
-    c.fft = {lengths[0], lengths[1], lengths[2], 0.0f};
-    for (u32 i = 0; i < water::kMaxWaves; ++i) {
-        const auto& g = waves[i];
-        c.waves[2u * i] = {g.dir.x, g.dir.y, g.k, g.amplitude};
-        c.waves[2u * i + 1u] = {g.omega, g.phase, g.steepness, 0.0f};
-    }
+    u32 n = 0;
+    const auto add = [&](const PbrWaterData& w, bool fft_bound) {
+        if (n >= kMaxWaterBodies || !std::isfinite(w.sea_level_y) || !(finite_max(w.caustics_intensity, 0.0f, 0.0f) > 0.0f)) {
+            return;
+        }
+        WaterFxBodyGpu& b = c.bodies[n++];
+        const auto waves = water::build_gerstner_waves(w);
+        const auto lengths = water::fft_cascade_lengths(w);
+        const bool fft = fft_bound && w.wave_mode == WaterWaveMode::Fft;
+        b.caustics = {w.sea_level_y, finite_max(w.caustics_intensity, 0.0f, 0.0f),
+                      1.0f / finite_max(w.caustics_scale_m, 0.05f, 6.0f), finite_max(w.caustics_max_depth_m, 0.0f, 0.0f)};
+        b.absorption = {finite_max(w.absorption_rgb[0], 0.0f, 0.0f), finite_max(w.absorption_rgb[1], 0.0f, 0.0f),
+                        finite_max(w.absorption_rgb[2], 0.0f, 0.0f), wrapped_water_time(w.time_seconds)};
+        b.wind = {waves[0].dir.x, waves[0].dir.y, fft ? 1.0f : 0.0f, 0.0f};
+        b.fft = {lengths[0], lengths[1], lengths[2], 0.0f};
+        const auto region = water_region(w);
+        b.rect = region[0];
+        b.disc = region[1];
+        for (u32 i = 0; i < water::kMaxWaves; ++i) {
+            const auto& g = waves[i];
+            b.waves[2u * i] = {g.dir.x, g.dir.y, g.k, g.amplitude};
+            b.waves[2u * i + 1u] = {g.omega, g.phase, g.steepness, 0.0f};
+        }
+    };
+    if (primary.has_value()) add(*primary, fft_ready); // only the primary's FFT texture is bound
+    for (const PbrWaterData& w : extra) add(w, false);
+    c.count = {static_cast<f32>(n), 0.0f, 0.0f, 0.0f};
     return c;
 }
 
@@ -248,8 +281,7 @@ void PbrPipeline::Impl::destroy_water_variant(rhi::IRhiDevice& device, u32 varia
 }
 
 u32 PbrPipeline::Impl::select_water_variant(rhi::IRhiDevice& device, const PbrCameraData& camera,
-                                            PbrRayScene& scene) {
-    const PbrWaterData& w = *water.data;
+                                            const PbrWaterData& w, PbrRayScene& scene) {
     u32 variant = pbr_detail::kWaterVariantNone;
     if (w.reflection_mode == WaterReflectionMode::Planar) {
         // A camera under the sea has no mirror image above it: SSR.
@@ -285,10 +317,14 @@ u32 PbrPipeline::Impl::select_water_variant(rhi::IRhiDevice& device, const PbrCa
     return variant;
 }
 
+bool PbrPipeline::Impl::water_body_drawable(const PbrWaterData& w) const noexcept {
+    return water.pso.is_valid() && std::isfinite(w.clipmap_cell_m) && w.clipmap_cell_m > 0.0f &&
+           w.clipmap_levels > 0u && std::isfinite(w.sea_level_y);
+}
+
 bool PbrPipeline::Impl::water_drawable() const noexcept {
-    return water.data.has_value() && water.pso.is_valid() && std::isfinite(water.data->clipmap_cell_m) &&
-           water.data->clipmap_cell_m > 0.0f && water.data->clipmap_levels > 0u &&
-           std::isfinite(water.data->sea_level_y);
+    if (water.data.has_value() && water_body_drawable(*water.data)) return true;
+    return std::ranges::any_of(water.extra, [this](const PbrWaterData& w) { return water_body_drawable(w); });
 }
 
 Result<void> PbrPipeline::Impl::render_water(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,
@@ -296,10 +332,42 @@ Result<void> PbrPipeline::Impl::render_water(rhi::IRhiDevice& device, rhi::IRhiC
                                              const IblResources& ibl, rhi::TextureHandle depth,
                                              rhi::TextureHandle hdr_lit, u32 width, u32 height) {
     water.last_patch_count = 0;
-    if (!water_drawable()) {
-        return {};
+    if (water.data.has_value() && water_body_drawable(*water.data)) {
+        if (auto r = render_water_body(device, cmd_list, camera, lights, ibl, depth, hdr_lit, width, height,
+                                       *water.data, water.fft);
+            !r) return r;
     }
-    const PbrWaterData& w = *water.data;
+    // Never shrunk here (the textures may be in flight); destroy_water_fft frees them.
+    if (water.extra_fft.size() < water.extra.size()) water.extra_fft.resize(water.extra.size());
+    for (usize i = 0; i < water.extra.size(); ++i) {
+        if (!water_body_drawable(water.extra[i])) continue;
+        if (auto r = render_water_body(device, cmd_list, camera, lights, ibl, depth, hdr_lit, width, height,
+                                       water.extra[i], water.extra_fft[i]);
+            !r) return r;
+    }
+    return {};
+}
+
+Result<void> PbrPipeline::Impl::render_water_body(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,
+                                                  const PbrCameraData& camera, const PbrLightData& lights,
+                                                  const IblResources& ibl, rhi::TextureHandle depth,
+                                                  rhi::TextureHandle hdr_lit, u32 width, u32 height,
+                                                  const PbrWaterData& w, pbr_detail::WaterFftState& fft_tex) {
+    const bool bounded = pbr_detail::water_bounded(w);
+    const auto region = pbr_detail::water_region(w);
+    // World XZ AABB of the region (rect and/or disc).
+    std::array<f32, 4> box{-std::numeric_limits<f32>::max(), -std::numeric_limits<f32>::max(),
+                           std::numeric_limits<f32>::max(), std::numeric_limits<f32>::max()};
+    if (region[0][2] > region[0][0]) box = region[0];
+    if (region[1][2] > 0.0f) {
+        box = {std::max(box[0], region[1][0] - region[1][2]), std::max(box[1], region[1][1] - region[1][2]),
+               std::min(box[2], region[1][0] + region[1][2]), std::min(box[3], region[1][1] + region[1][2])};
+    }
+    // Bounded bodies: patches (or pushed skirt footprints) off the region collapse to degenerate
+    // triangles under the vertex clamp, so they are not drawn at all.
+    const auto overlaps = [&](f32 x0, f32 z0, f32 x1, f32 z1, Vec2 o) {
+        return !bounded || (o.x + x1 >= box[0] && o.x + x0 <= box[2] && o.y + z1 >= box[1] && o.y + z0 <= box[3]);
+    };
     const u32 levels = std::clamp(w.clipmap_levels, 1u, terrain::kMaxLevels);
     const f32 cell = w.clipmap_cell_m;
     const f32 coarse = cell * static_cast<f32>(1u << (levels - 1u));
@@ -330,7 +398,12 @@ Result<void> PbrPipeline::Impl::render_water(rhi::IRhiDevice& device, rhi::IRhiC
                           (p.origin_x <= outer_x + 1e-3f || p.origin_z <= outer_z + 1e-3f ||
                            p.origin_x + static_cast<f32>(p.quads_x) * p.cell >= outer_x + 2.0f * half_span - 1e-3f ||
                            p.origin_z + static_cast<f32>(p.quads_z) * p.cell >= outer_z + 2.0f * half_span - 1e-3f);
-        (edge && push > 0.0f ? skirts : inner).push_back(p);
+        if (edge && push > 0.0f) {
+            skirts.push_back(p);
+        } else if (overlaps(p.origin_x, p.origin_z, p.origin_x + static_cast<f32>(p.quads_x) * p.cell,
+                            p.origin_z + static_cast<f32>(p.quads_z) * p.cell, origin)) {
+            inner.push_back(p);
+        }
     }
     auto kept = terrain::cull_and_sort_patches(inner, view_proj, bounds, cam_local);
     // Skirt patches are culled by their pushed footprint (their unpushed AABB can be off screen while
@@ -346,6 +419,7 @@ Result<void> PbrPipeline::Impl::render_water(rhi::IRhiDevice& device, rhi::IRhiC
         z0 -= z0 <= outer_z + 1e-3f ? push : 0.0f;
         x1 += x1 >= outer_x + 2.0f * half_span - 1e-3f ? push : 0.0f;
         z1 += z1 >= outer_z + 2.0f * half_span - 1e-3f ? push : 0.0f;
+        if (!overlaps(x0, z0, x1, z1, origin)) continue;
         // Footprint proxy in skirt_bounds' frame (shifted by push; culling clamps to [0, extent]).
         const terrain::ClipmapPatch proxy{.origin_x = x0 + push, .origin_z = z0 + push, .cell = std::max(x1 - x0, z1 - z0) / 32.0f,
                                           .level = p.level, .quads_x = 32u, .quads_z = 32u};
@@ -366,7 +440,7 @@ Result<void> PbrPipeline::Impl::render_water(rhi::IRhiDevice& device, rhi::IRhiC
     // FFT waves: compute passes before the snapshots; textures bound at the fixed slots 8/9.
     const bool fft = w.wave_mode == WaterWaveMode::Fft;
     if (fft) {
-        if (auto r = update_water_fft(device, cmd_list); !r) return r;
+        if (auto r = update_water_fft(device, cmd_list, w, fft_tex); !r) return r;
     }
     const auto fft_lengths = water::fft_cascade_lengths(w);
     const auto fft_waves = water::fft_cascade_wavelengths(w);
@@ -392,12 +466,13 @@ Result<void> PbrPipeline::Impl::render_water(rhi::IRhiDevice& device, rhi::IRhiC
                            mask_w > 0.0f && mask_d > 0.0f;
     const u32 flags = (has_ibl ? pbr_detail::kWaterFlagIbl : 0u) | (foam_mask ? pbr_detail::kWaterFlagFoamMask : 0u) |
                       (w.foam_tex.is_valid() ? pbr_detail::kWaterFlagFoamTex : 0u) |
-                      (w.detail_normal_tex.is_valid() ? pbr_detail::kWaterFlagDetailNormal : 0u);
+                      (w.detail_normal_tex.is_valid() ? pbr_detail::kWaterFlagDetailNormal : 0u) |
+                      (bounded ? pbr_detail::kWaterFlagBounded : 0u);
     const f32 t = pbr_detail::wrapped_water_time(w.time_seconds);
     const bool ssr = w.reflection_mode != WaterReflectionMode::Ibl;
     PbrRayScene ray_scene{};
-    const u32 variant = select_water_variant(device, camera, ray_scene);
-    const auto wet = pbr_detail::water_wet_constants(water.data);
+    const u32 variant = select_water_variant(device, camera, w, ray_scene);
+    const auto wet = pbr_detail::water_wet_constants(std::optional<PbrWaterData>(w));
     const auto absorb = [&](usize i) { return finite_max(w.absorption_rgb[i], 0.0f, 0.0f); };
     const f32 scatter_strength = finite_max(w.scatter_strength, 0.0f, 0.0f);
     pbr_detail::WaterConstantsGpu c{
@@ -427,6 +502,8 @@ Result<void> PbrPipeline::Impl::render_water(rhi::IRhiDevice& device, rhi::IRhiC
         .foam_mask = foam_mask ? std::array<f32, 4>{w.shore_foam_mask_rect[0], w.shore_foam_mask_rect[1], 1.0f / mask_w,
                                                     1.0f / mask_d}
                                : std::array<f32, 4>{},
+        .bounds = region[0],
+        .disc = region[1],
     };
     for (u32 i = 0; i < water::kMaxWaves; ++i) {
         const auto& g = waves[i];
@@ -500,8 +577,8 @@ Result<void> PbrPipeline::Impl::render_water(rhi::IRhiDevice& device, rhi::IRhiC
             cmd_list.set_texture(0, 4, has_ibl ? ibl.prefilter_cubemap : fallback_cube_tex);
             cmd_list.set_texture(0, 5, has_ibl ? ibl.irradiance_cubemap : fallback_cube_tex);
             cmd_list.set_texture(0, 7, w.detail_normal_tex.is_valid() ? w.detail_normal_tex : fallback_normal_tex);
-            cmd_list.set_texture(0, 8, fft ? water.fft.disp : water.fallback_fft);
-            cmd_list.set_texture(0, 9, fft ? water.fft.slope : water.fallback_fft);
+            cmd_list.set_texture(0, 8, fft ? fft_tex.disp : water.fallback_fft);
+            cmd_list.set_texture(0, 9, fft ? fft_tex.slope : water.fallback_fft);
             cmd_list.set_sampler(0, 10, linear_repeat_sampler);
             cmd_list.set_sampler(0, 11, linear_clamp_sampler);
             cmd_list.set_sampler(0, 12, point_clamp_sampler);
@@ -533,8 +610,8 @@ Result<void> PbrPipeline::Impl::render_water(rhi::IRhiDevice& device, rhi::IRhiC
     cmd_list.set_texture(0, 5, has_ibl ? ibl.irradiance_cubemap : fallback_cube_tex);
     cmd_list.set_texture(0, 6, w.foam_tex.is_valid() ? w.foam_tex : fallback_white_tex);
     cmd_list.set_texture(0, 7, w.detail_normal_tex.is_valid() ? w.detail_normal_tex : fallback_normal_tex);
-    cmd_list.set_texture(0, 8, fft ? water.fft.disp : water.fallback_fft);
-    cmd_list.set_texture(0, 9, fft ? water.fft.slope : water.fallback_fft);
+    cmd_list.set_texture(0, 8, fft ? fft_tex.disp : water.fallback_fft);
+    cmd_list.set_texture(0, 9, fft ? fft_tex.slope : water.fallback_fft);
     cmd_list.set_sampler(0, 10, linear_repeat_sampler);
     cmd_list.set_sampler(0, 11, linear_clamp_sampler);
     cmd_list.set_sampler(0, 12, point_clamp_sampler);
@@ -548,12 +625,24 @@ Result<void> PbrPipeline::Impl::render_water(rhi::IRhiDevice& device, rhi::IRhiC
     cmd_list.set_index_buffer(terrain.patch_ib, 0, true);
     cmd_list.draw_indexed({.index_count = terrain.patch_index_count, .instance_count = static_cast<u32>(patches.size())});
     cmd_list.end_render_pass();
-    water.last_patch_count = static_cast<u32>(patches.size());
+    water.last_patch_count += static_cast<u32>(patches.size());
     return {};
 }
 
 void PbrPipeline::set_water(std::optional<PbrWaterData> water) {
     impl_->water.data = std::move(water);
+    impl_->water.extra.clear();
+}
+
+void PbrPipeline::set_waters(std::vector<PbrWaterData> bodies) {
+    if (bodies.size() > kMaxWaterBodies) bodies.resize(kMaxWaterBodies);
+    if (bodies.empty()) {
+        set_water(std::nullopt);
+        return;
+    }
+    impl_->water.data = bodies.front();
+    bodies.erase(bodies.begin());
+    impl_->water.extra = std::move(bodies);
 }
 
 u32 PbrPipeline::last_water_patch_count() const noexcept {

@@ -114,3 +114,30 @@ float caustic_pattern(float2 xz, float t, float2 wind, float inv_scale) {
 float caustic_focus(float slope_div, float depth) {
     return clamp(1.0f - 0.25f * depth * slope_div, 0.0f, 4.0f);
 }
+
+// Water body region (rect: world XZ min xy / max zw, unbounded unless max > min on both axes;
+// disc: center xy, radius z (0 = none), edge softness w in meters). 1 inside, fading to 0 over the
+// last `softness` meters before the edge (rect and disc intersect).
+float water_region_weight(float2 xz, float4 rect, float4 disc) {
+    float d = 1e30f;
+    if (rect.z > rect.x && rect.w > rect.y) {
+        d = min(min(xz.x - rect.x, rect.z - xz.x), min(xz.y - rect.y, rect.w - xz.y));
+    }
+    if (disc.z > 0.0f) {
+        d = min(d, disc.z - length(xz - disc.xy));
+    }
+    return d >= 1e29f ? 1.0f : saturate(d / max(disc.w, 1e-4f));
+}
+
+// Clamps a world XZ point into the region: the clipmap grid then maps exactly onto it.
+float2 water_region_clamp(float2 xz, float4 rect, float4 disc) {
+    if (rect.z > rect.x && rect.w > rect.y) {
+        xz = clamp(xz, rect.xy, rect.zw);
+    }
+    if (disc.z > 0.0f) {
+        float2 d = xz - disc.xy;
+        float len = length(d);
+        if (len > disc.z) xz = disc.xy + d * (disc.z / len);
+    }
+    return xz;
+}

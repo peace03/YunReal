@@ -1,10 +1,14 @@
-// ECR-G05/G06 runtime ocean: converts the first visible WaterSurface into PbrWaterData each frame.
+// ECR-G05/G06 runtime water: converts every visible WaterSurface (up to render::kMaxWaterBodies)
+// into PbrWaterData each frame.
 #include "runtime_internal.hpp"
 
 #include "yunreal/core/log.hpp"
+#include "yunreal/ecs/transform_math.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <string>
+#include <vector>
 
 namespace yr::runtime {
 
@@ -49,6 +53,8 @@ render::PbrWaterData water_render_data(const ecs::WaterSurface& s, f32 time_seco
         .wet_runup_m = s.wet_runup_m,
         .wet_darken = s.wet_darken,
         .wet_roughness_drop = s.wet_roughness_drop,
+        .bounds_xz = s.bounds_xz,
+        .edge_softness_m = s.edge_softness_m,
     };
 }
 
@@ -59,13 +65,8 @@ void EngineRuntime::Impl::update_water_rt_scene() {
     if (!device) {
         return;
     }
-    const ecs::WaterSurface* surface = nullptr;
-    world.raw().each([&](const ecs::WaterSurface& w) {
-        if (surface == nullptr && w.visible) {
-            surface = &w;
-        }
-    });
-    const bool wants = surface != nullptr && surface->reflection_mode == "rt";
+    bool wants = false;
+    world.raw().each([&](const ecs::WaterSurface& w) { wants = wants || (w.visible && w.reflection_mode == "rt"); });
     if (rt_gi_water_only && !wants) {
         rt_gi_pipeline.destroy(*device); // waits for the GPU; only on a mode/scene switch
         rt_gi_initialized = false;
@@ -90,32 +91,70 @@ void EngineRuntime::Impl::update_water_rt_scene() {
 }
 
 void EngineRuntime::Impl::update_water_render() {
-    const ecs::WaterSurface* surface = nullptr;
-    // ponytail: one global ocean (the first visible); lakes/pools need per-body instances later.
-    world.raw().each([&](const ecs::WaterSurface& w) {
-        if (surface == nullptr && w.visible) {
-            surface = &w;
-        }
+    // Every visible body: unbounded oceans first (the primary body drives shore wetness/caustics),
+    // then bounded lakes/pools, each in entity order.
+    std::vector<const ecs::WaterSurface*> surfaces;
+    std::vector<std::array<f32, 2>> centers; // world XZ of each entity (disc center)
+    world.raw().each([&](flecs::entity e, const ecs::WaterSurface& w) {
+        if (!w.visible) return;
+        surfaces.push_back(&w);
+        const Mat4 m = ecs::world_matrix(e);
+        centers.push_back({m[3][0], m[3][2]});
     });
-    if (surface == nullptr || !device) {
-        pbr_pipeline.set_water(std::nullopt);
-        return;
+    std::vector<usize> order(surfaces.size());
+    for (usize i = 0; i < order.size(); ++i) order[i] = i;
+    const auto bounded = [&](usize i) {
+        const ecs::WaterSurface* s = surfaces[i];
+        return s->radius_m > 0.0f || (s->bounds_xz[2] > s->bounds_xz[0] && s->bounds_xz[3] > s->bounds_xz[1]);
+    };
+    std::ranges::stable_sort(order, [&](usize a, usize b) { return !bounded(a) && bounded(b); });
+    {
+        std::vector<const ecs::WaterSurface*> s2;
+        std::vector<std::array<f32, 2>> c2;
+        for (const usize i : order) {
+            s2.push_back(surfaces[i]);
+            c2.push_back(centers[i]);
+        }
+        surfaces = std::move(s2);
+        centers = std::move(c2);
     }
-    if (surface->wave_mode != "gerstner" && surface->wave_mode != "fft" && !warned_water_mode) {
-        log_warn("WaterSurface.wave_mode '" + surface->wave_mode + "' is unknown; using gerstner.");
-        warned_water_mode = true;
+    if (surfaces.size() > render::kMaxWaterBodies) {
+        if (!warned_water_count) {
+            log_warn("More than " + std::to_string(render::kMaxWaterBodies) +
+                     " visible WaterSurface entities; the rest are not rendered.");
+            warned_water_count = true;
+        }
+        surfaces.resize(render::kMaxWaterBodies);
+        centers.resize(render::kMaxWaterBodies);
+    }
+    if (surfaces.empty() || !device) {
+        pbr_pipeline.set_water(std::nullopt);
+        destroy_water_foam_mask();
+        return;
     }
     // Deterministic 60 Hz clock (like the transparent pass), wrapped so f32 phases stay precise.
     const auto time = static_cast<f32>(
         std::fmod(static_cast<f64>(frame_index) / 60.0, static_cast<f64>(render::water::kRepeatSeconds)));
-    render::PbrWaterData data = detail::water_render_data(*surface, time);
     const auto texture = [&](const std::string& key) {
         return key.empty() ? rhi::TextureHandle{}
                            : get_or_upload_texture(detail::resolve_scene_asset_path(active_scene_dir, key), false);
     };
-    data.foam_tex = texture(surface->foam_texture);
-    data.detail_normal_tex = texture(surface->detail_normal_texture);
-    if (!surface->shore_foam_mask.empty()) {
+    std::vector<render::PbrWaterData> bodies;
+    bodies.reserve(surfaces.size());
+    for (usize bi = 0; bi < surfaces.size(); ++bi) {
+        const ecs::WaterSurface* surface = surfaces[bi];
+        if (surface->wave_mode != "gerstner" && surface->wave_mode != "fft" && !warned_water_mode) {
+            log_warn("WaterSurface.wave_mode '" + surface->wave_mode + "' is unknown; using gerstner.");
+            warned_water_mode = true;
+        }
+        render::PbrWaterData data = detail::water_render_data(*surface, time);
+        data.foam_tex = texture(surface->foam_texture);
+        data.detail_normal_tex = texture(surface->detail_normal_texture);
+        if (surface->radius_m > 0.0f) data.disc_xz_radius = {centers[bi][0], centers[bi][1], surface->radius_m};
+        bodies.push_back(data);
+    }
+    const ecs::WaterSurface& primary = *surfaces.front();
+    if (!primary.shore_foam_mask.empty()) {
         // Same UV as Terrain.splatmaps / FoliageField.placement_masks: the first Terrain's extent.
         const ecs::Transform* tr = nullptr;
         const ecs::Terrain* terrain = nullptr;
@@ -128,18 +167,27 @@ void EngineRuntime::Impl::update_water_render() {
         // Same validity rule as update_terrain_render (a 0 / negative / non-finite spacing is not rendered).
         if (terrain != nullptr && terrain->heightmap_width > 1u && terrain->heightmap_height > 1u &&
             std::isfinite(terrain->sample_spacing_m) && terrain->sample_spacing_m > 0.0f) {
-            data.shore_foam_mask_tex = water_foam_mask_texture(surface->shore_foam_mask);
-            data.shore_foam_mask_rect = {tr->position[0], tr->position[2],
-                                         static_cast<f32>(terrain->heightmap_width - 1u) * terrain->sample_spacing_m,
-                                         static_cast<f32>(terrain->heightmap_height - 1u) * terrain->sample_spacing_m};
+            bodies.front().shore_foam_mask_tex = water_foam_mask_texture(primary.shore_foam_mask);
+            bodies.front().shore_foam_mask_rect = {
+                tr->position[0], tr->position[2],
+                static_cast<f32>(terrain->heightmap_width - 1u) * terrain->sample_spacing_m,
+                static_cast<f32>(terrain->heightmap_height - 1u) * terrain->sample_spacing_m};
         } else if (!warned_water_foam_mask) {
             log_warn("WaterSurface.shore_foam_mask needs a Terrain with sample_spacing_m > 0 (its splat UV); "
                      "the mask is ignored.");
             warned_water_foam_mask = true;
         }
     }
-    if (surface->shore_foam_mask.empty()) destroy_water_foam_mask();
-    pbr_pipeline.set_water(data);
+    if (primary.shore_foam_mask.empty()) destroy_water_foam_mask();
+    // ponytail: one foam mask texture (the primary body's); other bodies' masks are ignored.
+    if (!warned_water_extra_mask &&
+        std::any_of(surfaces.begin() + 1, surfaces.end(), [](const ecs::WaterSurface* s) {
+            return !s->shore_foam_mask.empty();
+        })) {
+        log_warn("WaterSurface.shore_foam_mask is only used on the primary (first unbounded) body; ignored on the others.");
+        warned_water_extra_mask = true;
+    }
+    pbr_pipeline.set_waters(std::move(bodies));
 }
 
 rhi::TextureHandle EngineRuntime::Impl::water_foam_mask_texture(const std::string& key) {

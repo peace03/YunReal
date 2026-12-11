@@ -295,7 +295,15 @@
             "wet_band_m": { "type": "number", "minimum": 0.0, "default": 0.6 },
             "wet_runup_m": { "type": "number", "minimum": 0.0, "default": 0.8 },
             "wet_darken": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.5 },
-            "wet_roughness_drop": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.7 }
+            "wet_roughness_drop": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.7 },
+            "bounds_xz": {
+              "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4,
+              "default": [0.0, 0.0, 0.0, 0.0],
+              "description": "World XZ rect (min x, min z, max x, max z); max <= min = unbounded ocean"
+            },
+            "radius_m": { "type": "number", "minimum": 0.0, "default": 0.0,
+                          "description": "Disc radius around the entity's world XZ position; 0 = no disc" },
+            "edge_softness_m": { "type": "number", "minimum": 0.0, "default": 1.0 }
           }
         },
         "SkyAtmosphere": {

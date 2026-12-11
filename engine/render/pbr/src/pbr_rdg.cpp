@@ -2,6 +2,7 @@
 
 #include "yunreal/core/log.hpp"
 
+#include <algorithm>
 #include <array>
 #include <memory>
 #include <string>
@@ -225,8 +226,9 @@ Result<void> PbrPipeline::register_with_rdg(RenderGraph& graph,
     // so it reads RtGiPipeline's rt_accel_token and rt_accel_build runs first.
     std::vector<std::string> lighting_reads = {"gbuffer_albedo", "gbuffer_normal", "gbuffer_roughness_metallic",
                                                "gbuffer_emissive", "depth", "gtao", "shadow_cascades"};
-    if (impl_->water.ray_scene && impl_->water.data.has_value() &&
-        impl_->water.data->reflection_mode == WaterReflectionMode::Rt) {
+    const auto rt_body = [](const PbrWaterData& w) { return w.reflection_mode == WaterReflectionMode::Rt; };
+    if (impl_->water.ray_scene && ((impl_->water.data.has_value() && rt_body(*impl_->water.data)) ||
+                                   std::ranges::any_of(impl_->water.extra, rt_body))) {
         auto add_token = graph.add_resource({.name = "rt_accel_token", .format = "R16_FLOAT", .fixed_width = 1u,
                                              .fixed_height = 1u, .uav = true});
         if (!add_token && add_token.error().code != ErrorCode::AlreadyExists) {

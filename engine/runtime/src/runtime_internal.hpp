@@ -289,9 +289,10 @@ struct EngineRuntime::Impl {
                                              const ecs::FoliageField& field);
     [[nodiscard]] Result<render::PbrFoliageMesh> upload_foliage_mesh(const std::string& key,
                                                                     const std::string& material);
-    /// Passes the first visible WaterSurface to the PBR pipeline (nullopt without one); call per frame.
+    /// Passes every visible WaterSurface (oceans first, at most render::kMaxWaterBodies) to the PBR
+    /// pipeline (none without one); call per frame.
     void update_water_render();
-    /// G06: starts an acceleration-structure-only RT-GI pipeline while the first visible WaterSurface
+    /// G06: starts an acceleration-structure-only RT-GI pipeline while any visible WaterSurface
     /// uses reflection_mode "rt" (ray query required; --rt-gi already provides it) and stops it
     /// again afterwards. Call per frame before collecting RT draws.
     void update_water_rt_scene();
@@ -301,6 +302,8 @@ struct EngineRuntime::Impl {
     std::unordered_map<std::string, std::filesystem::path> decal_texture_paths;
     bool warned_water_mode = false;
     bool warned_water_foam_mask = false;
+    bool warned_water_count = false;
+    bool warned_water_extra_mask = false;
     /// WaterSurface.shore_foam_mask: outside texture_cache so a same-path edit or a file added later
     /// re-uploads (signature = scene dir, key and FileStampCache content stamp).
     struct WaterFoamMask {

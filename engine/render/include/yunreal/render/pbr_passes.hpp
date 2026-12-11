@@ -360,7 +360,10 @@ struct PbrRayScene {
     f32 max_radiance = 64.0f;  ///< luminance clamp on traced radiance
 };
 
-/// One global ocean (ECR-G05/G06), POD mirror of ecs::WaterSurface. Drawn by render_transparent
+/// Most water bodies set_waters draws per frame (the rest are ignored).
+inline constexpr u32 kMaxWaterBodies = 8;
+
+/// One water body (ECR-G05/G06), POD mirror of ecs::WaterSurface. Drawn by render_transparent
 /// (and the RDG deferred_lighting pass) before the transparent meshes: it snapshots depth and
 /// hdr_lit, then writes the displaced surface into hdr_lit and the real depth buffer.
 struct PbrWaterData {
@@ -400,6 +403,13 @@ struct PbrWaterData {
     f32 wet_runup_m = 0.8f;
     f32 wet_darken = 0.5f;
     f32 wet_roughness_drop = 0.7f;
+    /// World XZ rectangle (min x, min z, max x, max z) the surface is clamped to (lakes, pools);
+    /// max <= min on either axis (the default all zero) = unbounded ocean.
+    std::array<f32, 4> bounds_xz{};
+    /// World XZ disc (center x, center z, radius; radius <= 0 = none), intersected with bounds_xz.
+    std::array<f32, 3> disc_xz_radius{};
+    /// Rim of a bounded body fades into the scene over this many meters (also scales its caustics).
+    f32 edge_softness_m = 1.0f;
 };
 
 /// CPU mirror of shaders/common/water_common.slang (tests, gameplay buoyancy).
@@ -648,7 +658,11 @@ public:
     /// Ocean drawn by render_transparent until replaced; std::nullopt removes it (and the
     /// terrain shoreline wetness). Textures stay owned by the caller.
     void set_water(std::optional<PbrWaterData> water);
-    /// Clipmap patches drawn by the last water pass (after frustum culling; 0 without water).
+    /// Several water bodies, each with its own level, bounds and parameters (first kMaxWaterBodies,
+    /// drawn in order, each re-snapshotting depth/hdr_lit). bodies[0] also drives terrain/mesh shore
+    /// wetness and underwater caustics. Empty = no water; one body = set_water(bodies[0]).
+    void set_waters(std::vector<PbrWaterData> bodies);
+    /// Clipmap patches drawn by the last water pass, summed over bodies (after culling; 0 without water).
     [[nodiscard]] u32 last_water_patch_count() const noexcept;
     /// Graphics PSO of the water surface (identical for every wave mode).
     [[nodiscard]] rhi::PipelineHandle water_pipeline() const noexcept;

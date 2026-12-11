@@ -457,7 +457,7 @@ Result<void> PbrPipeline::render_deferred_lighting(rhi::IRhiDevice& device,
     // water pass, after this one): a one-frame lag nobody can see.
     const auto& fft = impl_->water.fft;
     const bool fft_ready = fft.resolved && fft.slope_div.is_valid();
-    const auto fx_const = pbr_detail::water_fx_constants(impl_->water.data, fft_ready);
+    const auto fx_const = pbr_detail::water_fx_constants(impl_->water.data, impl_->water.extra, fft_ready);
     auto fx_slice = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(fx_const));
     if (!fx_slice) {
         return std::unexpected(fx_slice.error());
@@ -496,7 +496,8 @@ Result<void> PbrPipeline::render_deferred_lighting(rhi::IRhiDevice& device,
     cmd_list.set_sampler(0, 14, impl_->shadow_cmp_sampler);
     cmd_list.set_texture(0, 15, gbuffer.emissive.is_valid() ? gbuffer.emissive : impl_->fallback_black_tex);
     cmd_list.set_uniform_buffer(0, 16, fx_slice->buffer, fx_slice->offset_bytes, fx_slice->size_bytes);
-    cmd_list.set_texture(0, 17, fx_const.wind[2] > 0.5f ? fft.slope_div : impl_->water.fallback_fft);
+    // Only body 0 (the primary, when its caustics are on) may read the FFT Laplacian.
+    cmd_list.set_texture(0, 17, fx_const.bodies[0].wind[2] > 0.5f ? fft.slope_div : impl_->water.fallback_fft);
     cmd_list.set_sampler(0, 18, impl_->linear_repeat_sampler);
     cmd_list.set_uniform_buffer(0, 19, cloud_slice->buffer, cloud_slice->offset_bytes, cloud_slice->size_bytes);
     cmd_list.set_texture(0, 20, pbr_detail::cloud_shadow_on(impl_->atmo.frame) ? impl_->atmo.frame.cloud_shadow
