@@ -76,7 +76,14 @@ struct CreatedFiles {
                    .card_grow = q.card_grow, .card_seed = q.card_seed, .card_materials = q.card_materials,
                    .simplify_ratio = q.simplify_ratio, .exclude_materials = q.exclude_materials,
                    .vertex_colors = *mode, .alpha_to_mask = q.alpha_to_mask, .alpha_cutoff = q.alpha_cutoff,
-                   .alpha_maps = q.alpha_maps, .auto_alpha_maps = q.auto_alpha_maps};
+                   .alpha_maps = q.alpha_maps, .auto_alpha_maps = q.auto_alpha_maps,
+                   .material_alpha_modes = q.material_alpha_modes, .material_uv_transforms = {}};
+        for (const auto& [material, t] : q.material_uv_transforms) {
+            process.material_uv_transforms[material] = {
+                .offset = {static_cast<f32>(t.offset[0]), static_cast<f32>(t.offset[1])},
+                .scale = {static_cast<f32>(t.scale[0]), static_cast<f32>(t.scale[1])},
+                .rotation = static_cast<f32>(t.rotation)};
+        }
     }
 
     auto dest = tool_paths::confine(hooks, from_utf8(p.dest_dir), scene_dir, base_dir(scene_dir));

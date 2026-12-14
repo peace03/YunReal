@@ -69,10 +69,30 @@ static_assert(sizeof(IblBrdfConstantsGpu) == 16);
 
 struct alignas(16) ShadowDrawConstantsGpu {
     std::array<f32, 16> light_view_proj{};
-    std::array<f32, 4> mask_params{0.0f, 1.0f, 0.0f, 0.0f}; // x: cutoff, y: base alpha
+    std::array<f32, 4> mask_params{0.0f, 1.0f, 0.0f, 0.0f}; // x: cutoff, y: base alpha, zw: UV offset
     std::array<u32, 4> instance_params{0u, 0u, 0u, 0u};     // x: first entry in instance buffer
+    std::array<f32, 4> uv_matrix{1.0f, 0.0f, 0.0f, 1.0f};   // material UV transform (alpha-tested draws)
 };
-static_assert(sizeof(ShadowDrawConstantsGpu) == 96);
+static_assert(sizeof(ShadowDrawConstantsGpu) == 112);
+
+/// Finite, non-negative light scale (0 for NaN / negative input, capped at 1000).
+[[nodiscard]] inline f32 light_scale(f32 v) noexcept {
+    return std::isfinite(v) ? std::clamp(v, 0.0f, 1000.0f) : 0.0f;
+}
+
+/// DeferredConstants.sky_params: visible sky radiance scale (rgb) and IBL intensity (w).
+[[nodiscard]] inline std::array<f32, 4> sky_params_of(const PbrCameraData& c) noexcept {
+    return {light_scale(c.sky_radiance_scale[0]), light_scale(c.sky_radiance_scale[1]),
+            light_scale(c.sky_radiance_scale[2]), light_scale(c.ibl_intensity)};
+}
+
+/// uv_matrix / uv_offset of shaders/common/uv_transform.slang from PbrMaterialData::uv_transform.
+[[nodiscard]] inline std::array<f32, 4> uv_matrix_of(const PbrMaterialData& m) noexcept {
+    return {m.uv_transform[0], m.uv_transform[1], m.uv_transform[2], m.uv_transform[3]};
+}
+[[nodiscard]] inline std::array<f32, 4> uv_offset_of(const PbrMaterialData& m) noexcept {
+    return {m.uv_transform[4], m.uv_transform[5], 0.0f, 0.0f};
+}
 
 /// StructuredBuffer<InstanceData> element shared by the G-Buffer and CSM vertex shaders.
 struct alignas(16) InstanceDataGpu {
@@ -102,8 +122,10 @@ struct alignas(16) GbufferDrawConstantsGpu {
     std::array<f32, 4> triplanar_params{0.82f, 0.0f, 1.0f, 0.0f}; // x: slope threshold, y: strength, z: double sided
     std::array<f32, 4> highlight{0.0f, 0.0f, 0.0f, 0.0f}; // rgb: rim color, w: intensity (0 = off)
     std::array<std::array<f32, 4>, 4> layering{};          // ECR-G09 layer0..3 (layering_constants)
+    std::array<f32, 4> uv_matrix{1.0f, 0.0f, 0.0f, 1.0f};  // material UV transform (uv_matrix_of)
+    std::array<f32, 4> uv_offset{0.0f, 0.0f, 0.0f, 0.0f};  // xy: UV offset (uv_offset_of)
 };
-static_assert(sizeof(GbufferDrawConstantsGpu) == 176);
+static_assert(sizeof(GbufferDrawConstantsGpu) == 208);
 
 /// layer0..3 of shaders/pbr/material_layering.slang.
 [[nodiscard]] inline std::array<std::array<f32, 4>, 4> layering_constants(const PbrMaterialLayering& l) noexcept {
@@ -154,8 +176,9 @@ struct alignas(16) DeferredConstantsGpu {
     u32 frame_index = 0;
     f32 contact_shadow_max_length = 0.5f; // ECR-G09; 0 = contact shadows off
     f32 micro_shadow_intensity = 0.0f;    // ECR-G09; 0 = off
+    std::array<f32, 4> sky_params{1.0f, 1.0f, 1.0f, 1.0f}; // rgb: visible sky scale, w: IBL intensity
 };
-static_assert(sizeof(DeferredConstantsGpu) == 544);
+static_assert(sizeof(DeferredConstantsGpu) == 560);
 
 struct alignas(16) TransparentFrameConstantsGpu {
     std::array<f32, 16> view_proj{};
@@ -166,8 +189,9 @@ struct alignas(16) TransparentFrameConstantsGpu {
     std::array<f32, 2> inv_resolution{1.0f, 1.0f};
     f32 prefilter_max_mip = 4.0f;
     u32 flags = 0; // bit0: has_ibl
+    std::array<f32, 4> ibl_params{1.0f, 0.0f, 0.0f, 0.0f}; // x: IBL intensity (SkyAtmosphere.ibl_intensity)
 };
-static_assert(sizeof(TransparentFrameConstantsGpu) == 192);
+static_assert(sizeof(TransparentFrameConstantsGpu) == 208);
 
 struct alignas(16) TransparentDrawConstantsGpu {
     std::array<f32, 4> base_color_factor{1.0f, 1.0f, 1.0f, 1.0f};
@@ -176,8 +200,10 @@ struct alignas(16) TransparentDrawConstantsGpu {
     std::array<f32, 4> transmission{0.0f, 1.5f, 4.0f, 1.0f}; // factor, ior, absorption distance, max refraction path
     std::array<u32, 4> instance_params{0u, 0u, 0u, 0u};
     std::array<f32, 4> water_params{0.0f, 0.0f, 0.0f, 0.0f}; // x: foam depth (m), y: normal scroll speed
+    std::array<f32, 4> uv_matrix{1.0f, 0.0f, 0.0f, 1.0f};    // material UV transform (uv_matrix_of)
+    std::array<f32, 4> uv_offset{0.0f, 0.0f, 0.0f, 0.0f};    // xy: UV offset
 };
-static_assert(sizeof(TransparentDrawConstantsGpu) == 96);
+static_assert(sizeof(TransparentDrawConstantsGpu) == 128);
 
 /// cbuffer TerrainConstants (shaders/pbr/terrain_common.slang).
 struct alignas(16) TerrainConstantsGpu {

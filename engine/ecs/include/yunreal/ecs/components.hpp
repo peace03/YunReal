@@ -86,6 +86,16 @@ struct SkyAtmosphere {
     f32 cloud_shadow_strength = 1.0f;           ///< 0 = no cloud shadow on direct sun light
     /// Moonlight as a fraction of the DirectionalLight intensity (opposite the sun, bluish).
     f32 moon_intensity = 0.02f;
+
+    // Sky brightness apart from the camera exposure (defaults keep the previous image).
+    /// Radiance scale of the visible sky (environment_hdri / default environment background, the
+    /// analytic and dynamic sky) and of its mirror image on water. Raise PostProcessVolume.exposure_ev
+    /// for a dark forest floor and lower this to keep the sky from blowing out.
+    f32 sky_intensity = 1.0f;
+    /// Linear RGB tint of the visible sky (e.g. warm a white-cloud HDRI toward a dusk sky).
+    std::array<f32, 3> sky_tint{1.0f, 1.0f, 1.0f};
+    /// Scale of the image-based (environment) diffuse and specular light on every lit surface.
+    f32 ibl_intensity = 1.0f;
 };
 
 struct PostProcessVolume {

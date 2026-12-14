@@ -1,6 +1,7 @@
 #include "../common/pbr.slang"
 #include "../common/depth.slang"
 #include "../common/normal_map.slang"
+#include "../common/uv_transform.slang"
 
 // Transparent forward pass (glass, water, alpha-blended surfaces), drawn back-to-front over
 // hdr_lit after deferred lighting. Depth is tested in the shader against the opaque G-Buffer
@@ -32,6 +33,7 @@ cbuffer TransparentFrameConstants {
     float2 inv_resolution;
     float prefilter_max_mip;
     uint flags;             // bit0: has_ibl
+    float4 ibl_params;      // x: IBL intensity (SkyAtmosphere.ibl_intensity)
 };
 
 [[vk::binding(1, 0)]]
@@ -42,6 +44,8 @@ cbuffer TransparentDrawConstants {
     float4 transmission;    // x: transmission factor, y: ior, z: absorption distance (m), w: max refraction path (m)
     uint4 instance_params;  // x: index of this draw's first entry in g_instances, y: normal map is BC5
     float4 water_params;    // x: shoreline foam depth (m, 0 = off), y: normal scroll speed (0 = off)
+    float4 uv_matrix;       // material UV transform (uv_transform.slang)
+    float4 uv_offset;       // xy: UV offset
 };
 
 struct InstanceData {
@@ -108,8 +112,9 @@ float4 fs_main(VertexOutput input) : SV_Target0 {
         discard;
     }
 
-    float4 base = base_color_factor * g_albedo_tex.Sample(g_material_sampler, input.uv0);
-    float4 mr = g_metallic_roughness_tex.Sample(g_material_sampler, input.uv0);
+    float2 uv = apply_uv_transform(input.uv0, uv_matrix, uv_offset.xy);
+    float4 base = base_color_factor * g_albedo_tex.Sample(g_material_sampler, uv);
+    float4 mr = g_metallic_roughness_tex.Sample(g_material_sampler, uv);
     float roughness = clamp(pbr_factors.y * mr.g, 0.04f, 1.0f);
     float metallic = clamp(pbr_factors.x * mr.b, 0.0f, 1.0f);
 
@@ -121,15 +126,15 @@ float4 fs_main(VertexOutput input) : SV_Target0 {
             T /= t_len;
             float3 B = cross(Ng, T) * input.world_tangent.w;
             bool bc5 = instance_params.y != 0u;
-            float3 ts = decode_normal_map(g_normal_tex.Sample(g_material_sampler, input.uv0), bc5);
+            float3 ts = decode_normal_map(g_normal_tex.Sample(g_material_sampler, uv), bc5);
             if (water_params.y > 0.0f) {
                 // Two counter-scrolling samples at different scales; summed xy keeps ripples, z renormalises.
                 float tsec = sun_radiance.w * water_params.y;
-                float3 a = decode_normal_map(g_normal_tex.Sample(g_material_sampler, input.uv0 + tsec * float2(0.031f, 0.017f)), bc5);
-                float3 b = decode_normal_map(g_normal_tex.Sample(g_material_sampler, input.uv0 * 1.7f - tsec * float2(0.023f, 0.029f)), bc5);
+                float3 a = decode_normal_map(g_normal_tex.Sample(g_material_sampler, uv + tsec * float2(0.031f, 0.017f)), bc5);
+                float3 b = decode_normal_map(g_normal_tex.Sample(g_material_sampler, uv * 1.7f - tsec * float2(0.023f, 0.029f)), bc5);
                 ts = normalize(float3(a.xy + b.xy, max(a.z * b.z, 1e-3f)));
             }
-            ts.xy *= pbr_factors.z;
+            ts.xy = uv_transform_normal_xy(ts.xy, uv_matrix) * pbr_factors.z;
             float3 mapped = normalize(T * ts.x + B * ts.y + Ng * ts.z);
             if (all(isfinite(mapped))) {
                 N = mapped;
@@ -156,6 +161,10 @@ float4 fs_main(VertexOutput input) : SV_Target0 {
     float3 irradiance = irradiance_s.rgb;
     float2 dfg = has_ibl ? g_brdf_lut.SampleLevel(g_linear_clamp_sampler, float2(NdotV, roughness), 0.0f)
                          : float2(1.0f, 0.0f);
+    if (has_ibl) {
+        irradiance *= ibl_params.x;
+        prefiltered *= ibl_params.x;
+    }
     float3 specular_ibl = prefiltered * (F0 * dfg.x + dfg.y);
 
     // Sun: GGX specular for every surface, Lambert only for the non-transmitted share.
@@ -170,7 +179,7 @@ float4 fs_main(VertexOutput input) : SV_Target0 {
 
     float3 emissive = emissive_factor.rgb;
     if (pbr_factors.w > 0.5f) {
-        emissive *= g_emissive_tex.Sample(g_material_sampler, input.uv0).rgb;
+        emissive *= g_emissive_tex.Sample(g_material_sampler, uv).rgb;
     }
 
     float t = saturate(transmission.x) * (1.0f - metallic);

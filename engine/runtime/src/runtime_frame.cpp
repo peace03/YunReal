@@ -219,7 +219,15 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     world.raw().each([&](flecs::entity, const ecs::SkyAtmosphere& sky) { postfx_settings.sky = sky; });
     // ECR-G07 dynamic sky: the atmosphere tints the sun (or hands over to the moon at night) for
     // every consumer of lights.sun, and replaces the HDRI background.
-    const bool dynamic_sky = render::atmosphere::sanitize(postfx_settings.sky).dynamic_sky;
+    const ecs::SkyAtmosphere sky_sane = render::atmosphere::sanitize(postfx_settings.sky);
+    const bool dynamic_sky = sky_sane.dynamic_sky;
+    // Sky brightness apart from the exposure: visible sky (background, water mirror) and IBL light.
+    struct {
+        std::array<f32, 3> sky_radiance_scale;
+        f32 ibl_intensity;
+    } const sky_light{{sky_sane.sky_tint[0] * sky_sane.sky_intensity, sky_sane.sky_tint[1] * sky_sane.sky_intensity,
+                       sky_sane.sky_tint[2] * sky_sane.sky_intensity},
+                      sky_sane.ibl_intensity};
     if (dynamic_sky) {
         if (ibl.is_custom_hdri && !warned_dynamic_sky_hdri) {
             log_warn("SkyAtmosphere.dynamic_sky overrides environment_hdri (dynamic Sky-SH / IBL is used).");
@@ -313,6 +321,8 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         .contact_shadows_enabled = postfx_settings.volume.contact_shadows_enabled,
         .contact_shadow_max_length_m = postfx_settings.volume.contact_shadow_max_length_m,
         .micro_shadow_intensity = postfx_settings.volume.micro_shadow_intensity,
+        .sky_radiance_scale = sky_light.sky_radiance_scale,
+        .ibl_intensity = sky_light.ibl_intensity,
     };
     prev_view_proj = mat4_to_array(vp_unjittered);
     has_prev_view_proj = true;

@@ -11,10 +11,21 @@
     "shader": { "type": "string", "minLength": 1 },
     "alpha_mode": {
       "type": "string",
-      "enum": ["opaque", "mask", "blend"],
-      "default": "opaque"
+      "enum": ["OPAQUE", "MASK", "BLEND", "opaque", "mask", "blend"],
+      "$comment": "glTF alphaMode (case-insensitive). Absent = the mesh's own glTF mode. Foliage tests BLEND for coverage at 0.5."
     },
-    "alpha_cutoff": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.5 },
+    "alpha_cutoff": { "type": "number", "exclusiveMinimum": 0.0, "maximum": 1.0, "default": 0.5,
+                      "$comment": "MASK cutoff; without alpha_mode it only retunes a mesh that is already MASK" },
+    "uv_transform": {
+      "type": "object",
+      "additionalProperties": false,
+      "$comment": "glTF KHR_texture_transform fields (T * R * S), applied to TEXCOORD_0 for every texture slot but the detail layer, on top of any transform baked at import",
+      "properties": {
+        "offset": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2, "default": [0.0, 0.0] },
+        "scale": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2, "default": [1.0, 1.0] },
+        "rotation": { "type": "number", "default": 0.0, "$comment": "radians, counter-clockwise" }
+      }
+    },
     "double_sided": { "type": "boolean", "default": true },
     "scalars": {
       "type": "object",

@@ -7,6 +7,8 @@
 #include <glaze/glaze.hpp>
 #include <iostream>
 #include <string>
+#include <vector>
+#include <algorithm>
 
 namespace yr::cli {
 
@@ -17,7 +19,9 @@ int handle_asset(std::span<std::string_view> args) {
                      "[--card-keep <0..1>] [--card-count <n>] [--card-grow <s>] [--card-seed <n>] "
                      "[--card-material <name>]... [--simplify <0..1>] [--exclude-material <name>]... "
                      "[--vertex-colors keep|drop|wind_tree|wind_plant] [--alpha-to-mask] [--alpha-cutoff <c>] "
-                     "[--alpha-map <material>=<path>]... [--auto-alpha-maps]\n";
+                     "[--alpha-map <material>=<path>]... [--auto-alpha-maps] "
+                     "[--alpha-mode <material>=OPAQUE|MASK|BLEND]... "
+                     "[--uv-transform <material>=<offset_u>,<offset_v>,<scale_u>,<scale_v>[,<rotation_rad>]]...\n";
         return 1;
     }
     yr::asset::AssetImportOptions opts;
@@ -97,6 +101,43 @@ int handle_asset(std::span<std::string_view> args) {
                 return 1;
             }
             po.alpha_maps[v.substr(0, eq)] = v.substr(eq + 1);
+        } else if (a == "--alpha-mode") {
+            std::string v;
+            if (!value(v)) return 1;
+            const auto eq = v.find('=');
+            const std::string mode = eq == std::string::npos ? std::string() : v.substr(eq + 1);
+            if (eq == 0 || (mode != "OPAQUE" && mode != "MASK" && mode != "BLEND")) {
+                std::cerr << "Error: --alpha-mode needs <material>=OPAQUE|MASK|BLEND.\n";
+                return 1;
+            }
+            po.material_alpha_modes[v.substr(0, eq)] = mode;
+        } else if (a == "--uv-transform") {
+            std::string v;
+            if (!value(v)) return 1;
+            const auto eq = v.find('=');
+            std::vector<f32> n;
+            for (size_t at = eq == std::string::npos ? v.size() : eq + 1; at < v.size();) {
+                const size_t comma = std::min(v.find(',', at), v.size());
+                f32 x = 0.0f;
+                const auto r = std::from_chars(v.data() + at, v.data() + comma, x);
+                if (r.ec != std::errc{} || r.ptr != v.data() + comma) {
+                    n.clear();
+                    break;
+                }
+                n.push_back(x);
+                at = comma + 1;
+            }
+            if (eq == 0 || eq == std::string::npos || (n.size() != 4u && n.size() != 5u)) {
+                std::cerr << "Error: --uv-transform needs <material>=<ou>,<ov>,<su>,<sv>[,<rotation_rad>].\n";
+                return 1;
+            }
+            const yr::asset::MaterialUvTransform t{.offset = {n[0], n[1]}, .scale = {n[2], n[3]},
+                                                   .rotation = n.size() == 5u ? n[4] : 0.0f};
+            if (auto m = yr::asset::uv_transform_matrix(t); !m) {
+                std::cerr << "Error: --uv-transform: " << m.error().message << '\n';
+                return 1;
+            }
+            po.material_uv_transforms[v.substr(0, eq)] = t;
         } else if (!a.starts_with("--") && opts.source_gltf_path.empty()) {
             opts.source_gltf_path = std::string(a);
         } else {

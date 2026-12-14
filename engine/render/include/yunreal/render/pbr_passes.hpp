@@ -73,6 +73,11 @@ struct PbrCameraData {
     bool contact_shadows_enabled = false;
     f32 contact_shadow_max_length_m = 0.5f;
     f32 micro_shadow_intensity = 0.0f;
+    /// SkyAtmosphere sky_intensity * sky_tint: radiance scale of the visible sky (HDRI or default
+    /// environment background), independent of the exposure. (1, 1, 1) = the previous image.
+    std::array<f32, 3> sky_radiance_scale{1.0f, 1.0f, 1.0f};
+    /// SkyAtmosphere.ibl_intensity: scale of the image-based (environment) diffuse and specular light.
+    f32 ibl_intensity = 1.0f;
 };
 
 struct PbrLightData {
@@ -142,6 +147,10 @@ struct PbrMaterialData {
     rhi::TextureHandle occlusion_tex{};
     /// > 0: alpha-tested (glTF MASK); fragments with albedo alpha below it are discarded.
     f32 alpha_cutoff = 0.0f;
+    /// UV transform of every material texture slot but the detail layer, applied in the shaders to
+    /// TEXCOORD_0 (which already holds any baked glTF KHR_texture_transform):
+    /// u' = [0] * u + [1] * v + [4], v' = [2] * u + [3] * v + [5]. Identity by default.
+    std::array<f32, 6> uv_transform{1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f};
     /// glTF normalTexture.scale: multiplies the tangent-space normal's XY.
     f32 normal_scale = 1.0f;
     /// glTF alphaMode BLEND: alpha-blended in the transparent forward pass.
@@ -177,9 +186,19 @@ struct PbrMaterialData {
     /// ECR-G09 moss / dust / wetness layers.
     PbrMaterialLayering layering{};
 
-    /// Skipped by CSM and the G-Buffer; drawn back-to-front by render_transparent.
+    /// Skipped by CSM and the G-Buffer; drawn back-to-front by render_transparent. An alpha-tested
+    /// (MASK) material stays in the G-Buffer whatever its base color alpha: glTF multiplies that
+    /// alpha into the cutoff test instead of blending.
     [[nodiscard]] bool is_transparent() const noexcept {
-        return transparent || transmission > 0.0f || base_color_factor[3] < 0.999f;
+        return transparent || transmission > 0.0f || (alpha_cutoff <= 0.0f && base_color_factor[3] < 0.999f);
+    }
+
+    /// Alpha-test cutoff of the passes that cannot blend (foliage G-Buffer and casters, impostor
+    /// bake): MASK keeps its cutoff, BLEND without transmission is tested at 0.5 (coverage, resolved
+    /// by TAA), anything else is opaque (0).
+    [[nodiscard]] f32 coverage_cutoff() const noexcept {
+        if (alpha_cutoff > 0.0f) return alpha_cutoff;
+        return transparent && transmission <= 0.0f ? 0.5f : 0.0f;
     }
 
     [[nodiscard]] bool operator==(const PbrMaterialData&) const noexcept = default;

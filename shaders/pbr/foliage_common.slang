@@ -115,6 +115,8 @@ cbuffer FoliageDrawConstants {
     uint4 draw_info;    // x: first list entry, y: flags (1 vertex colors, 2 trust winding, 4 double sided, 8 BC5 normal), z: LOD
     float4 species0;    // x: height, y: trunk sway, z: branch flutter, w: leaf jitter
     float4 species1;    // xyz: bounds center (scale 1), w: bounds radius
+    float4 uv_matrix;   // material UV transform of mesh draws (../common/uv_transform.slang)
+    float4 uv_offset;   // xy: UV offset
 };
 
 [[vk::binding(2, 0)]]

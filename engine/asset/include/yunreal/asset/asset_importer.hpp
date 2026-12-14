@@ -23,6 +23,17 @@ enum class VertexColorMode : u8 {
 /// "keep" | "drop" | "wind_tree" | "wind_plant".
 [[nodiscard]] Result<VertexColorMode> parse_vertex_color_mode(std::string_view text);
 
+/// UV transform of one material, glTF KHR_texture_transform fields (rotation in radians).
+struct MaterialUvTransform {
+    std::array<f32, 2> offset{0.0f, 0.0f};
+    std::array<f32, 2> scale{1.0f, 1.0f};
+    f32 rotation = 0.0f;
+};
+
+/// Affine form u' = [0] u + [1] v + [4], v' = [2] u + [3] v + [5] (T * R * S, as glTF); error when
+/// a value is not finite or a scale is 0.
+[[nodiscard]] Result<std::array<f32, 6>> uv_transform_matrix(const MaterialUvTransform& t);
+
 /// Optional mesh / material processing. Anything but the defaults makes the importer write a
 /// processed `<prefab_name>.processed.glb` (geometry, tangents and baked texture transforms) next to
 /// the prefab, plus merged RGBA textures, and point the prefab at it. Deterministic. With
@@ -60,6 +71,13 @@ struct AssetProcessOptions {
     std::map<std::string, std::string> alpha_maps;
     /// Also find alpha maps next to each base color image by name (alpha_map_candidates).
     bool auto_alpha_maps = false;
+    /// Material name -> glTF alphaMode written to the processed .glb ("OPAQUE" | "MASK" | "BLEND"),
+    /// applied after the alpha steps above; MASK without a cutoff takes alpha_cutoff.
+    std::map<std::string, std::string> material_alpha_modes;
+    /// Material name -> UV transform baked into TEXCOORD_0 of its primitives (tangents follow), like
+    /// the loader bakes KHR_texture_transform: e.g. one region of a texture atlas. Vertices shared
+    /// with other materials are split, so only this material's primitives move.
+    std::map<std::string, MaterialUvTransform> material_uv_transforms;
 };
 
 /// Sibling file names that may hold the separate alpha of the base color image `image_uri`

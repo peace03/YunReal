@@ -43,6 +43,8 @@ struct alignas(16) BakeConstantsGpu {
     std::array<f32, 4> bounds{};
     std::array<f32, 4> base_color{};
     std::array<f32, 4> params{};
+    std::array<f32, 4> uv_matrix{1.0f, 0.0f, 0.0f, 1.0f}; // material UV transform
+    std::array<f32, 4> uv_offset{};                       // xy: UV offset
 };
 
 struct alignas(16) PostConstantsGpu {
@@ -178,7 +180,9 @@ Result<PbrFoliageImpostor> FoliagePassState::bake_impostor(FoliageContext& ctx, 
         const PbrMaterialData& m = part.material;
         const BakeConstantsGpu c{.bounds = {bounds.center[0], bounds.center[1], bounds.center[2], bounds.radius},
                                  .base_color = m.base_color_factor,
-                                 .params = {m.alpha_cutoff, mesh.has_colors ? 1.0f : 0.0f, 0.0f, 0.0f}};
+                                 .params = {m.coverage_cutoff(), mesh.has_colors ? 1.0f : 0.0f, 0.0f, 0.0f},
+                                 .uv_matrix = {m.uv_transform[0], m.uv_transform[1], m.uv_transform[2], m.uv_transform[3]},
+                                 .uv_offset = {m.uv_transform[4], m.uv_transform[5], 0.0f, 0.0f}};
         auto cb = ctx.ubo.upload(device, as_bytes(c));
         if (!cb) {
             cmd.end_render_pass();

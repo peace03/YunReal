@@ -33,6 +33,7 @@ cbuffer DeferredConstants {
     uint frame_index;
     float contact_shadow_max_length; // ECR-G09: sun contact-shadow march cap (m); 0 = off
     float micro_shadow_intensity;    // ECR-G09: AO micro-shadowing of the sun term; 0 = off
+    float4 sky_params;               // rgb: visible sky radiance scale, w: IBL intensity (1 = authored)
 };
 
 [[vk::binding(1, 0)]]
@@ -356,11 +357,12 @@ float4 fs_main(FullscreenOutput input) : SV_Target0 {
         if ((flags & 4u) != 0u) {
             float3 env = g_env_cubemap.SampleLevel(g_linear_clamp_sampler, ray_dir, 0.0f).rgb;
             // A custom HDRI is the visible skybox at its authored radiance.
-            return float4(env * (((flags & 8u) != 0u) ? 1.0f : 0.25f), 1.0f);
+            // sky_params.rgb (SkyAtmosphere sky_intensity * sky_tint) scales the background only.
+            return float4(env * (((flags & 8u) != 0u) ? 1.0f : 0.25f) * sky_params.rgb, 1.0f);
         }
         float sky_t = clamp(ray_dir.y * 0.5f + 0.5f, 0.0f, 1.0f);
         float3 sky_bg = lerp(float3(0.03f, 0.04f, 0.05f), float3(0.08f, 0.13f, 0.22f), sky_t);
-        return float4(sky_bg, 1.0f);
+        return float4(sky_bg * sky_params.rgb, 1.0f);
     }
 
     float4 albedo_sample = g_albedo_tex.SampleLevel(g_point_clamp_sampler, uv, 0.0f);
@@ -474,7 +476,7 @@ float4 fs_main(FullscreenOutput input) : SV_Target0 {
         float3 R = reflect(-V, N);
         float mip = roughness * prefilter_max_mip;
         float3 prefiltered = g_prefilter_cubemap.SampleLevel(g_linear_clamp_sampler, R, mip).rgb * irradiance_s.a;
-        ambient = (FmsEms + k_D) * irradiance * diffuse_ao + FssEss * prefiltered * specular_ao;
+        ambient = ((FmsEms + k_D) * irradiance * diffuse_ao + FssEss * prefiltered * specular_ao) * sky_params.w;
     } else {
         float hemi = N.y * 0.5f + 0.5f;
         float3 hemi_sky = lerp(float3(0.04f, 0.04f, 0.05f), float3(0.18f, 0.24f, 0.32f), hemi);

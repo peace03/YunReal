@@ -6,6 +6,7 @@
 
 #include <glaze/glaze.hpp>
 
+#include <array>
 #include <initializer_list>
 #include <map>
 #include <optional>
@@ -32,6 +33,13 @@ inline constexpr std::initializer_list<std::string_view> kTextureSuffixes = {
     return (bytes + 2u) / 3u * 4u;
 }
 
+/// material.write `uv_transform` / asset.import `process.material_uv_transforms` (glTF KHR_texture_transform fields; rotation in radians).
+struct MaterialUvTransformParams {
+    std::array<f64, 2> offset{0.0, 0.0};
+    std::array<f64, 2> scale{1.0, 1.0};
+    f64 rotation = 0.0;
+};
+
 /// asset.import `process` (models only): yr::asset::AssetProcessOptions field for field.
 struct ImportProcessParams {
     std::vector<std::string> include_nodes;
@@ -47,6 +55,8 @@ struct ImportProcessParams {
     f32 alpha_cutoff = 0.5f;
     std::map<std::string, std::string> alpha_maps; ///< material -> image relative to the source glTF folder
     bool auto_alpha_maps = false;
+    std::map<std::string, std::string> material_alpha_modes;                ///< material -> OPAQUE | MASK | BLEND
+    std::map<std::string, MaterialUvTransformParams> material_uv_transforms; ///< material -> baked UV transform
 };
 
 struct ImportParams {
@@ -82,6 +92,13 @@ struct ImportResponse {
 
 struct MaterialParams {
     std::string material_path;
+    /// "OPAQUE" | "MASK" | "BLEND"; "" removes the override (the mesh's own glTF alphaMode).
+    std::optional<std::string> alpha_mode;
+    /// MASK cutoff in (0, 1]; a negative value removes it.
+    std::optional<f64> alpha_cutoff;
+    /// UV transform of every slot but the detail layer; reset = true removes it.
+    std::optional<MaterialUvTransformParams> uv_transform;
+    bool reset_uv_transform = false;
     std::optional<std::map<std::string, std::optional<std::string>>> textures;
     std::optional<std::vector<f64>> base_color_factor;
     std::optional<f64> metallic_factor;

@@ -356,7 +356,12 @@
             "cloud_thickness_m": { "type": "number", "exclusiveMinimum": 0.0, "default": 2500.0 },
             "cloud_wind": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
             "cloud_shadow_strength": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 1.0 },
-            "moon_intensity": { "type": "number", "minimum": 0.0, "default": 0.02 }
+            "moon_intensity": { "type": "number", "minimum": 0.0, "default": 0.02 },
+            "sky_intensity": { "type": "number", "minimum": 0.0, "default": 1.0,
+                               "description": "Visible sky radiance scale (HDRI / environment background, analytic and dynamic sky, water sky reflection), independent of PostProcessVolume.exposure_ev" },
+            "sky_tint": { "$ref": "#/$defs/Vec3", "description": "Linear RGB tint of the visible sky; default [1, 1, 1]" },
+            "ibl_intensity": { "type": "number", "minimum": 0.0, "default": 1.0,
+                               "description": "Image-based (environment) diffuse + specular light scale on lit surfaces" }
           }
         },
         "AudioSource": {

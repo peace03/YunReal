@@ -190,7 +190,8 @@ void fold_cutoff(ImageRgba8& image, f32 cutoff) {
 bool process_requested(const AssetProcessOptions& o) noexcept {
     return !o.include_nodes.empty() || o.card_keep_ratio < 1.0f || o.card_target_count > 0 || o.simplify_ratio < 1.0f ||
            !o.exclude_materials.empty() || o.vertex_colors != VertexColorMode::Keep || o.alpha_to_mask ||
-           !o.alpha_maps.empty() || o.auto_alpha_maps;
+           !o.alpha_maps.empty() || o.auto_alpha_maps || !o.material_alpha_modes.empty() ||
+           !o.material_uv_transforms.empty();
 }
 
 Result<std::vector<OutputFile>> process_scene(SceneAsset& scene, const AssetImportOptions& opts,
@@ -300,6 +301,11 @@ Result<std::vector<OutputFile>> process_scene(SceneAsset& scene, const AssetImpo
         if (!rewrite && po.alpha_cutoff != 0.5f) {
             report.warnings.push_back("material '" + mat.name + "': cutoff kept as is (no base texture to fold it into)");
         }
+    }
+
+    // 1b. Explicit alpha modes and UV transforms (before geometry: cards are told by their MASK).
+    if (auto r = apply_material_overrides(scene, po, report); !r) {
+        return std::unexpected(r.error());
     }
 
     // 2. Geometry: excluded materials, card thinning, solid simplification, wind weights.

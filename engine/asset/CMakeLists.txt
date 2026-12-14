@@ -2,6 +2,7 @@ add_library(yr_asset STATIC
     src/asset_importer.cpp
     src/asset_import_cards.cpp
     src/asset_import_process.cpp
+    src/asset_import_material.cpp
     src/bc_encode.cpp
     src/dds.cpp
     src/generated_asset.cpp

@@ -104,9 +104,10 @@ Result<void> PbrPipeline::render_shadow_cascades(rhi::IRhiDevice& device,
                 const bool masked = draw.material.alpha_cutoff > 0.0f;
                 pbr_detail::ShadowDrawConstantsGpu draw_const{
                     .light_view_proj = out_csm.light_view_proj[c],
-                    .mask_params = {draw.material.alpha_cutoff,
-                                    draw.material.base_color_factor[3], 0.0f, 0.0f},
+                    .mask_params = {draw.material.alpha_cutoff, draw.material.base_color_factor[3],
+                                    draw.material.uv_transform[4], draw.material.uv_transform[5]},
                     .instance_params = {instances.first[i], 0u, 0u, 0u},
+                    .uv_matrix = pbr_detail::uv_matrix_of(draw.material),
                 };
                 auto slice_res = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(draw_const));
                 if (!slice_res) {
@@ -271,6 +272,8 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
             },
             .highlight = draw.material.highlight,
             .layering = pbr_detail::layering_constants(draw.material.layering),
+            .uv_matrix = pbr_detail::uv_matrix_of(draw.material),
+            .uv_offset = pbr_detail::uv_offset_of(draw.material),
         };
         auto draw_slice = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(draw_const));
         if (!draw_slice) {
@@ -448,6 +451,7 @@ Result<void> PbrPipeline::render_deferred_lighting(rhi::IRhiDevice& device,
     def_const.micro_shadow_intensity = std::isfinite(camera.micro_shadow_intensity)
                                            ? std::clamp(camera.micro_shadow_intensity, 0.0f, 1.0f)
                                            : 0.0f;
+    def_const.sky_params = pbr_detail::sky_params_of(camera);
 
     auto ubo_slice = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(def_const));
     if (!ubo_slice) {

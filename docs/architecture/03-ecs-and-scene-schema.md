@@ -23,8 +23,16 @@ Validated against `schemas/yun.prefab.schema.json`.
 Validated against `schemas/yun.mat.schema.json`.
 - References a Slang shader/material model (e.g. `"pbr_standard"`, `"pbr_clearcoat"`, `"unlit"`), scalar/vector parameters, texture slots (sRGB vs Linear explicitly marked), and pipeline flags (`alpha_mode`, `double_sided`).
 - **PBR 텍스처 슬롯** (`textures.<슬롯>.path`/`color_space`): `albedo`(sRGB), `normal`(linear), `metallic_roughness`(linear, G=roughness, B=metallic), `emissive`(sRGB), `occlusion`(linear, R), `detail_albedo`, `detail_normal`. 지정하지 않은 슬롯은 메시(glTF)의 텍스처를 그대로 씁니다. 파일이 없거나 디코드에 실패하면 경고를 파일 버전마다 한 번 남기고 같은 폴백을 씁니다. `emissive` 텍스처를 주고 `vectors.emissive`가 없는데 계수가 0이면 1로 올립니다.
+- **알파 모드** (`alpha_mode`, `alpha_cutoff`): glTF `alphaMode`와 같은 `"OPAQUE"`/`"MASK"`/`"BLEND"`(소문자도 받음)로 메시(glTF) 재질의 모드를 덮습니다. 없으면 메시의 모드를 그대로 씁니다. `OPAQUE`는 기본 색 알파를 무시(1)하고 `scalars.transparent`보다 우선합니다. `MASK`의 컷오프는 `alpha_cutoff`((0, 1]) → 메시의 컷오프 → 0.5 순입니다. `alpha_mode` 없이 `alpha_cutoff`만 주면 이미 MASK인 메시의 컷오프만 바꿉니다(OPAQUE를 MASK로 만들지 않음). 잘못된 값은 경고(`invalid_alpha_mode`·`invalid_alpha_cutoff`)하고 무시합니다.
+  - 패스별 사용: 메시 G-Buffer와 CSM 그림자는 `알파 × base_color.a < 컷오프`를 버립니다(고정 컷오프). MASK는 기본 색 알파가 1보다 작아도 반투명 패스로 가지 않습니다(glTF 규약). `BLEND`(투과 없음)는 메시는 반투명 전방 패스로 가고 그림자를 드리우지 않으며, **식생**(G-Buffer·그림자 캐스터·임포스터 베이크)은 섞을 수 없어 컷오프 0.5의 커버리지 알파 테스트(TAA 알파 투 커버리지)로 그립니다. 이전에는 식생 BLEND 잎이 불투명 사각형으로 그려졌습니다.
+- **UV 변환** (`uv_transform: { "offset": [u, v], "scale": [u, v], "rotation": 라디안 }`): glTF `KHR_texture_transform`과 같은 T·R·S 순서로 `TEXCOORD_0`을 변환해 모든 텍스처 슬롯(`albedo`·`normal`·`metallic_roughness`·`emissive`·`occlusion`)을 읽습니다. `detail_*` 층과 삼면 투영은 변환하지 않습니다(원래 UV·월드 좌표 기준). 로더가 glTF의 `KHR_texture_transform`을 이미 UV에 구웠다면 그 위에 한 번 더 적용됩니다. 노멀 맵의 기울기는 변환의 회전·반전을 따라 메시 탄젠트 기준으로 돌려 받습니다. 메시 G-Buffer, 그림자, 반투명, 식생 G-Buffer·그림자, 임포스터 베이크가 같은 변환을 씁니다. 0 배율이나 유한하지 않은 값은 경고(`invalid_uv_transform`)하고 무시합니다. 예: 잎 아틀라스 오른쪽 위 4분의 1을 카드에 입히기 `{"offset":[0.5,0],"scale":[0.5,0.5]}`.
 - **occlusion**: G-Buffer albedo 알파에 담아 조명 패스에서 간접광에만 `min(GTAO, 머티리얼 AO)`로 적용합니다. 투명 forward·식생 패스는 아직 적용하지 않고, glTF `occlusionTexture`도 읽지 않습니다.
-- **핫스왑**: `.yun.mat.json`을 저장하면 다음 프레임에 반영됩니다(GLB 재패킹 불필요). 같은 경로의 이미지 내용만 바꾼 것은 반영되지 않습니다(텍스처 캐시는 경로 기준). 식생은 다시 산란할 때 반영됩니다.
+- **핫스왑**: `.yun.mat.json`을 저장하면 다음 프레임에 반영됩니다(GLB 재패킹 불필요). 같은 경로의 이미지 내용만 바꾼 것은 반영되지 않습니다(텍스처 캐시는 경로 기준). 식생은 다시 산란할 때 반영됩니다(`FoliageField`가 바뀌지 않은 채 같은 씬을 다시 불러오면 식생을 다시 만들지 않으므로, 재질 파일만 고친 것은 보이지 않습니다).
+
+### 하늘 밝기와 노출 (`SkyAtmosphere`)
+- `sky_intensity`(기본 1), `sky_tint`(기본 `[1, 1, 1]`, 선형 RGB): **보이는 하늘**의 복사 휘도 배율입니다. `settings.environment_hdri` 배경과 기본 환경 배경, 절차 하늘·동적 하늘(`dynamic_sky`)의 배경, 물에 비친 하늘(환경 반사)에 적용됩니다. 노출(`PostProcessVolume.exposure_ev`)과 별개라, 숲 바닥을 밝히려고 노출을 올릴 때 하늘이 날아가지 않게 이 값을 낮춥니다. 예: `exposure_ev +1`, `sky_intensity 0.5`이면 하늘은 그대로, 지면은 2배. 구름 합성과 대기 원근(지오메트리에 더해지는 산란)은 바꾸지 않습니다.
+- `ibl_intensity`(기본 1): 이미지 기반 조명(환경 확산·반사광)의 배율입니다. 디퍼드 조명, 반투명 전방 패스, 물의 환경 산란광에 적용되며 하늘 배경은 바꾸지 않습니다. RT GI 경로의 하늘 조명에는 아직 적용하지 않습니다.
+- 세 필드는 `SkyAtmosphere` 엔티티가 있을 때만 쓰입니다. 없거나 기본값이면 이전 이미지와 같습니다. 유한하지 않거나 음수인 값은 기본값/0으로 고정되고, 상한은 1000입니다.
 
 ### DirectionalLight 그림자 거리
 - `shadow_max_distance`(미터, 기본 120): CSM 4단을 `min(camera.far_plane, shadow_max_distance)`까지 4%·12%·36%·100% 위치에서 나눕니다. 0 이하이면 이전 분할(카메라 far가 250m 이상이면 10/30/90/250m)을 씁니다. 상한 너머에는 방향광 그림자가 없습니다.

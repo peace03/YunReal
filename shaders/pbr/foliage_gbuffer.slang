@@ -1,6 +1,7 @@
 // ECR-G03 foliage mesh LODs into the G-Buffer (indirect draws of GPU-culled instances). MRT
 // encoding, velocity and back-face normal conventions match shaders/pbr/gbuffer.slang.
 #include "../common/normal_map.slang"
+#include "../common/uv_transform.slang"
 #include "foliage_common.slang"
 #include "foliage_wind.slang"
 #include "foliage_surface.slang"
@@ -83,16 +84,17 @@ FoliageFragmentOutput shade_foliage(FoliageVertexOutput input, bool is_front) {
     if (!front && (draw_info.y & 4u) == 0u) {
         discard;
     }
-    float4 albedo_sample = g_albedo_tex.Sample(g_material_sampler, input.uv0);
+    float2 uv = apply_uv_transform(input.uv0, uv_matrix, uv_offset.xy);
+    float4 albedo_sample = g_albedo_tex.Sample(g_material_sampler, uv);
     if (foliage_alpha_clip(albedo_sample.a * base_color.a, pbr_params.w, input.position.xy,
-                           foliage_alpha_lod(g_albedo_tex, input.uv0))) {
+                           foliage_alpha_lod(g_albedo_tex, uv))) {
         discard;
     }
-    float4 mr = g_metallic_roughness_tex.Sample(g_material_sampler, input.uv0);
+    float4 mr = g_metallic_roughness_tex.Sample(g_material_sampler, uv);
     float3 N = normalize(input.world_normal);
     if (pbr_params.z != 0.0f) {
-        float3 ts = decode_normal_map(g_normal_tex.Sample(g_material_sampler, input.uv0), (draw_info.y & 8u) != 0u);
-        ts.xy *= pbr_params.z;
+        float3 ts = decode_normal_map(g_normal_tex.Sample(g_material_sampler, uv), (draw_info.y & 8u) != 0u);
+        ts.xy = uv_transform_normal_xy(ts.xy, uv_matrix) * pbr_params.z;
         float3 T = input.world_tangent.xyz - N * dot(N, input.world_tangent.xyz);
         if (length(T) > 1e-5f) {
             T = normalize(T);

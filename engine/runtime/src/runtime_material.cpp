@@ -4,8 +4,10 @@
 #include "yunreal/core/log.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <array>
 #include <atomic>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <glaze/glaze.hpp>
@@ -27,9 +29,22 @@ struct TextureRef {
     std::string color_space; // "srgb" | "linear"; empty = slot default
 };
 
+/// glTF KHR_texture_transform fields (rotation in radians, counter-clockwise like glTF).
+struct UvTransformDoc {
+    std::array<f32, 2> offset{0.0f, 0.0f};
+    std::array<f32, 2> scale{1.0f, 1.0f};
+    f32 rotation = 0.0f;
+};
+
 struct MaterialDoc {
     std::string shader = "pbr_deferred";
     std::optional<bool> double_sided;
+    /// glTF alphaMode: "OPAQUE" | "MASK" | "BLEND"; absent = the mesh's own mode.
+    std::optional<std::string> alpha_mode;
+    /// glTF alphaCutoff of MASK, in (0, 1]; absent = the mesh's cutoff, else 0.5.
+    std::optional<f32> alpha_cutoff;
+    /// Runtime UV transform of every texture slot but the detail layer, on top of TEXCOORD_0.
+    std::optional<UvTransformDoc> uv_transform;
     std::unordered_map<std::string, f32> scalars;
     std::unordered_map<std::string, std::vector<f32>> vectors;
     // Raw so a malformed or shorthand "textures" entry never fails the whole document.
@@ -79,11 +94,16 @@ struct ResolvedTexture {
 
 /// F3 (ECR-G09): parsed `.yun.mat.json` keyed by (scene dir, path). Re-read only when the file's
 /// last_write_time changes, checked at most once per frame (advance_material_cache_frame).
+enum class AlphaMode : u8 { Opaque, Mask, Blend };
+
 struct CacheEntry {
     std::filesystem::path resolved; ///< empty = unresolved (retried once per frame)
     std::filesystem::file_time_type mtime{};
     bool parsed = false;
     MaterialDoc doc;
+    std::optional<AlphaMode> alpha_mode;          ///< validated doc.alpha_mode
+    std::optional<f32> alpha_cutoff;              ///< validated doc.alpha_cutoff
+    std::optional<std::array<f32, 6>> uv_matrix;  ///< doc.uv_transform as PbrMaterialData::uv_transform
     std::vector<ResolvedTexture> textures;
     std::vector<ai_bridge::AssetWarning> issues; ///< of this file version (slot / path)
     bool missing_reported = false;
@@ -127,10 +147,20 @@ std::pair<std::string, std::string> probe_texture(const std::filesystem::path& p
     return {};
 }
 
+/// glTF T * R * S of a KHR_texture_transform-style UV transform (mesh_loader's bake uses the same).
+std::array<f32, 6> uv_matrix_of(const UvTransformDoc& t) {
+    const f32 cs = std::cos(t.rotation);
+    const f32 sn = std::sin(t.rotation);
+    return {cs * t.scale[0], sn * t.scale[1], -sn * t.scale[0], cs * t.scale[1], t.offset[0], t.offset[1]};
+}
+
 void reload_entry(CacheEntry& entry, const std::filesystem::path& scene_dir) {
     entry.issues.clear();
     entry.parsed = false;
     entry.doc = {};
+    entry.alpha_mode.reset();
+    entry.alpha_cutoff.reset();
+    entry.uv_matrix.reset();
     entry.textures.clear();
     std::ifstream ifs(entry.resolved, std::ios::in | std::ios::binary);
     if (!ifs) {
@@ -151,6 +181,37 @@ void reload_entry(CacheEntry& entry, const std::filesystem::path& scene_dir) {
                                 .entities = {}});
     };
     entry.parsed = true;
+    if (const auto& raw_mode = entry.doc.alpha_mode) {
+        std::string mode = *raw_mode; // glTF spelling; the material schema's lower case works too
+        std::ranges::transform(mode, mode.begin(), [](char c) {
+            return static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        });
+        if (mode == "OPAQUE") {
+            entry.alpha_mode = AlphaMode::Opaque;
+        } else if (mode == "MASK") {
+            entry.alpha_mode = AlphaMode::Mask;
+        } else if (mode == "BLEND") {
+            entry.alpha_mode = AlphaMode::Blend;
+        } else {
+            issue("invalid_alpha_mode", {}, {}, "alpha_mode '" + *raw_mode + "' ignored (OPAQUE, MASK or BLEND)");
+        }
+    }
+    if (const auto& cutoff = entry.doc.alpha_cutoff) {
+        if (std::isfinite(*cutoff) && *cutoff > 0.0f && *cutoff <= 1.0f) {
+            entry.alpha_cutoff = *cutoff;
+        } else {
+            issue("invalid_alpha_cutoff", {}, {}, "alpha_cutoff must be in (0, 1]; ignored");
+        }
+    }
+    if (const auto& t = entry.doc.uv_transform) {
+        const bool finite = std::isfinite(t->offset[0]) && std::isfinite(t->offset[1]) && std::isfinite(t->scale[0]) &&
+                            std::isfinite(t->scale[1]) && std::isfinite(t->rotation);
+        if (finite && t->scale[0] != 0.0f && t->scale[1] != 0.0f) {
+            entry.uv_matrix = uv_matrix_of(*t);
+        } else {
+            issue("invalid_uv_transform", {}, {}, "uv_transform needs finite values and non-zero scale; ignored");
+        }
+    }
     for (const auto& [name, raw] : entry.doc.textures) {
         if (std::ranges::none_of(kSlots, [&](const SlotInfo& s) { return name == s.name; })) {
             issue("unknown_texture_slot", name, {}, "unknown texture slot '" + name + "' ignored");
@@ -311,6 +372,23 @@ void apply_doc(const CacheEntry& entry, render::PbrMaterialData& out_mat) {
     }
     if (auto it = doc.vectors.find("emissive"); it != doc.vectors.end() && it->second.size() >= 3) {
         out_mat.emissive_factor = {it->second[0], it->second[1], it->second[2]};
+    }
+    if (entry.uv_matrix) {
+        out_mat.uv_transform = *entry.uv_matrix;
+    }
+    // glTF alphaMode last: it wins over scalars.transparent and decides what base_color alpha means.
+    if (entry.alpha_mode == AlphaMode::Opaque) {
+        out_mat.alpha_cutoff = 0.0f;
+        out_mat.transparent = false;
+        out_mat.base_color_factor[3] = 1.0f; // OPAQUE ignores alpha
+    } else if (entry.alpha_mode == AlphaMode::Mask) {
+        out_mat.alpha_cutoff = entry.alpha_cutoff.value_or(out_mat.alpha_cutoff > 0.0f ? out_mat.alpha_cutoff : 0.5f);
+        out_mat.transparent = false;
+    } else if (entry.alpha_mode == AlphaMode::Blend) {
+        out_mat.alpha_cutoff = 0.0f;
+        out_mat.transparent = true;
+    } else if (entry.alpha_cutoff && out_mat.alpha_cutoff > 0.0f) {
+        out_mat.alpha_cutoff = *entry.alpha_cutoff; // retunes the mesh's own MASK
     }
 }
 

@@ -231,8 +231,12 @@ namespace {
     c.lod_params = {no_fade_in ? -1.0f : ends[d.lod - 1u], ends[d.lod], ends[3], 0.0f};
     if (m != nullptr) {
         c.base_color = m->base_color_factor;
+        // MASK keeps its cutoff and BLEND is tested for coverage (resolved by TAA) like the impostor
+        // bake; the impostor atlas itself is always tested at 0.5.
         c.pbr_params = {m->metallic_factor, m->roughness_factor, m->normal_tex.is_valid() ? m->normal_scale : 0.0f,
-                        d.mesh != nullptr ? m->alpha_cutoff : 0.5f};
+                        d.mesh != nullptr ? m->coverage_cutoff() : 0.5f};
+        c.uv_matrix = {m->uv_transform[0], m->uv_transform[1], m->uv_transform[2], m->uv_transform[3]};
+        c.uv_offset = {m->uv_transform[4], m->uv_transform[5], 0.0f, 0.0f};
         c.lod_params[3] = m->translucency;
         const bool colors = d.mesh != nullptr && d.mesh->has_colors;
         c.draw_info[1] = (colors ? 1u : 0u) | (m->trust_winding ? 2u : 0u) | (m->double_sided ? 4u : 0u) |

@@ -1,3 +1,5 @@
+#include "../common/uv_transform.slang"
+
 struct ShadowVertexInput {
     float3 position : POSITION;
 };
@@ -9,8 +11,9 @@ struct ShadowVertexOutput {
 [[vk::binding(0, 0)]]
 cbuffer ShadowDrawConstants {
     float4x4 light_view_proj;
-    float4 mask_params; // x: alpha cutoff, y: base color alpha factor (alpha-tested draws only)
+    float4 mask_params; // x: alpha cutoff, y: base color alpha factor, zw: material UV offset (alpha-tested draws only)
     uint4 instance_params; // x: index of this draw's first entry in g_instances
+    float4 uv_matrix;      // material UV transform (uv_transform.slang), alpha-tested draws only
 };
 
 struct InstanceData {
@@ -67,7 +70,7 @@ ShadowMaskVertexOutput vs_mask(ShadowMaskVertexInput input, uint instance_id : S
 
 [shader("fragment")]
 void fs_mask(ShadowMaskVertexOutput input) {
-    float alpha = g_mask_albedo_tex.Sample(g_mask_sampler, input.uv0).a * mask_params.y;
+    float alpha = g_mask_albedo_tex.Sample(g_mask_sampler, apply_uv_transform(input.uv0, uv_matrix, mask_params.zw)).a * mask_params.y;
     if (alpha < mask_params.x) {
         discard;
     }

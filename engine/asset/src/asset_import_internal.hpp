@@ -50,6 +50,10 @@ void write_vertex_colors(SceneAsset& scene, const SubmeshFlags& is_card, VertexC
 /// Deterministic hash in [0, 1) of (seed, n).
 [[nodiscard]] f32 hash01(u64 seed, u64 n) noexcept;
 
+/// AssetProcessOptions::material_alpha_modes / material_uv_transforms (asset_import_material.cpp).
+[[nodiscard]] Result<void> apply_material_overrides(SceneAsset& scene, const AssetProcessOptions& opts,
+                                                    AssetImportReport& report);
+
 /// Files of the processed import, relative to output_dir, written by the importer.
 struct OutputFile {
     std::string name;

@@ -25,8 +25,9 @@ struct alignas(16) SkyConstants {
     u32 keep_background = 0;
     u32 dynamic_flags = 0; // bit0: LUT sky + aerial perspective, bit1: clouds
     atmosphere::AtmosphereGpu atmo{};
+    std::array<f32, 4> sky_scale{1.0f, 1.0f, 1.0f, 0.0f}; // rgb: SkyAtmosphere sky_intensity * sky_tint
 };
-static_assert(sizeof(SkyConstants) == 240);
+static_assert(sizeof(SkyConstants) == 256);
 
 struct alignas(16) FogConstants {
     std::array<f32, 16> inv_view_proj{};
@@ -57,6 +58,13 @@ struct alignas(16) FogConstants {
 };
 static_assert(sizeof(FogConstants) == 464);
 static_assert(sizeof(Mat4) == 64);
+
+/// Visible-sky radiance scale (the HDRI background is scaled in deferred lighting instead).
+[[nodiscard]] std::array<f32, 4> sky_scale_of(const ecs::SkyAtmosphere& raw) noexcept {
+    const ecs::SkyAtmosphere sky = atmosphere::sanitize(raw);
+    return {sky.sky_tint[0] * sky.sky_intensity, sky.sky_tint[1] * sky.sky_intensity,
+            sky.sky_tint[2] * sky.sky_intensity, 0.0f};
+}
 
 } // namespace
 
@@ -108,6 +116,7 @@ Result<void> run_sky_pass(rhi::IRhiDevice& device,
         .keep_background = settings.use_hdri_skybox ? 1u : 0u,
         .dynamic_flags = (dynamic ? 1u : 0u) | (clouds ? 2u : 0u),
         .atmo = atmosphere::make_atmosphere_gpu(atm.sky, atm.sun_direction, inputs.camera.position[1]),
+        .sky_scale = sky_scale_of(settings.sky),
     };
 
     auto ubo = upload_ubo_struct(device, impl, constants);

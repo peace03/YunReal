@@ -67,6 +67,9 @@ export interface SkyAtmosphere {
     cloud_wind?: [number, number];
     cloud_shadow_strength?: number;
     moon_intensity?: number;
+    sky_intensity?: number;
+    sky_tint?: Vec3;
+    ibl_intensity?: number;
 }
 
 export interface PostProcessVolume {

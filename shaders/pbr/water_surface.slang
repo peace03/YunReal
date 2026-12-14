@@ -30,6 +30,7 @@ cbuffer WaterConstants {
     float4 foam_mask;         // xy: mask uv (0, 0) world XZ, zw: 1 / extent (kFlagFoamMask)
     float4 bounds;            // world XZ rect: min xy, max zw (unbounded unless max > min)
     float4 disc;              // xy: disc center XZ, z: radius (0 = none), w: edge softness (m)
+    float4 sky_params;        // rgb: visible sky scale (environment reflections), w: IBL intensity (ambient)
 };
 
 struct WaterPatch {
@@ -196,9 +197,10 @@ float3 sky_reflection(float3 R) {
     if ((water_flags() & kFlagIbl) != 0u) {
         // Irradiance alpha: dynamic-sky specular scale (1 for baked IBL), see sky_sh.slang.
         float spec_scale = g_irradiance_cubemap.SampleLevel(g_linear_clamp, float3(0.0f, 1.0f, 0.0f), 0.0f).a;
-        return g_prefilter_cubemap.SampleLevel(g_linear_clamp, R, 0.06f * screen.z).rgb * spec_scale;
+        // The mirrored sky matches the visible sky (SkyAtmosphere sky_intensity * sky_tint).
+        return g_prefilter_cubemap.SampleLevel(g_linear_clamp, R, 0.06f * screen.z).rgb * spec_scale * sky_params.rgb;
     }
-    return lerp(float3(0.04f, 0.04f, 0.05f), float3(0.18f, 0.24f, 0.32f), R.y * 0.5f + 0.5f);
+    return lerp(float3(0.04f, 0.04f, 0.05f), float3(0.18f, 0.24f, 0.32f), R.y * 0.5f + 0.5f) * sky_params.rgb;
 }
 
 // Interleaved gradient noise (Jimenez 2014), shifted per frame so TAA averages the SSR jitter.
@@ -393,7 +395,7 @@ float4 fs_main(WaterVertexOutput input) : SV_Target0 {
     float3 sun = sun_radiance_time.rgb *
                  sample_cloud_shadow(g_cloud_shadow, g_linear_clamp, cloud_shadow_params, cloud_shadow_base.x, P, L);
     bool has_ibl = (water_flags() & kFlagIbl) != 0u;
-    float3 ambient = has_ibl ? g_irradiance_cubemap.SampleLevel(g_linear_clamp, float3(0.0f, 1.0f, 0.0f), 0.0f).rgb
+    float3 ambient = has_ibl ? g_irradiance_cubemap.SampleLevel(g_linear_clamp, float3(0.0f, 1.0f, 0.0f), 0.0f).rgb * sky_params.w
                              : float3(0.12f, 0.15f, 0.2f);
     float3 light_in = ambient + sun * saturate(L.y) / PI;
     // Open ocean (no floor): infinitely deep, so only the in-scattered body color remains.
@@ -525,7 +527,7 @@ float3 rt_hit_radiance(uint instance_id, float3 origin, float3 dir, float hit_t)
         direct = sun_radiance_time.rgb * (n_dot_l / PI);
     }
     float3 ambient = (water_flags() & kFlagIbl) != 0u
-                         ? g_irradiance_cubemap.SampleLevel(g_linear_clamp, n, 0.0f).rgb * kRtIblAmbientScale
+                         ? g_irradiance_cubemap.SampleLevel(g_linear_clamp, n, 0.0f).rgb * kRtIblAmbientScale * sky_params.w
                          : float3(0.12f, 0.15f, 0.2f);
     float3 c = inst.emissive.rgb + albedo * (1.0f - metallic) * (direct + ambient) +
                albedo * metallic * sky_reflection(reflect(dir, n));

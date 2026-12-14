@@ -4,7 +4,9 @@
 
 #include "yunreal/asset/dds.hpp"
 
+#include <algorithm>
 #include <array>
+#include <cctype>
 #include <span>
 #include <cmath>
 #include <ostream>
@@ -75,6 +77,27 @@ constexpr std::array<std::string_view, 7> kTextureSlots = {
         return bad("emissive_factor must be 3 non-negative numbers.");
     }
 
+    std::optional<std::string> alpha_mode = p.alpha_mode; // upper case, as glTF spells it
+    if (alpha_mode) {
+        std::ranges::transform(*alpha_mode, alpha_mode->begin(), [](char c) {
+            return static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        });
+        if (!alpha_mode->empty() && *alpha_mode != "OPAQUE" && *alpha_mode != "MASK" && *alpha_mode != "BLEND") {
+            return bad("alpha_mode must be OPAQUE, MASK or BLEND (\"\" removes it).");
+        }
+    }
+    if (p.alpha_cutoff && !(std::isfinite(*p.alpha_cutoff) && (*p.alpha_cutoff < 0.0 ||
+                                                              (*p.alpha_cutoff > 0.0 && *p.alpha_cutoff <= 1.0)))) {
+        return bad("alpha_cutoff must be in (0, 1] (a negative value removes it).");
+    }
+    if (p.uv_transform) {
+        const auto& t = *p.uv_transform;
+        const std::vector<f64> all{t.offset[0], t.offset[1], t.scale[0], t.scale[1], t.rotation};
+        if (!all_finite(all) || t.scale[0] == 0.0 || t.scale[1] == 0.0) {
+            return bad("uv_transform needs finite offset / scale / rotation and a non-zero scale.");
+        }
+    }
+
     glz::generic doc{};
     doc = glz::generic::object_t{};
     std::error_code ec;
@@ -97,6 +120,30 @@ constexpr std::array<std::string_view, 7> kTextureSlots = {
     }
     if (p.double_sided) {
         root["double_sided"] = *p.double_sided;
+    }
+    if (alpha_mode) {
+        if (alpha_mode->empty()) {
+            root.erase("alpha_mode");
+        } else {
+            root["alpha_mode"] = *alpha_mode;
+        }
+    }
+    if (p.alpha_cutoff) {
+        if (*p.alpha_cutoff < 0.0) {
+            root.erase("alpha_cutoff");
+        } else {
+            root["alpha_cutoff"] = *p.alpha_cutoff;
+        }
+    }
+    if (p.reset_uv_transform) {
+        root.erase("uv_transform");
+    }
+    if (p.uv_transform) {
+        glz::generic::object_t t;
+        t["offset"] = number_array({p.uv_transform->offset[0], p.uv_transform->offset[1]});
+        t["scale"] = number_array({p.uv_transform->scale[0], p.uv_transform->scale[1]});
+        t["rotation"] = p.uv_transform->rotation;
+        root["uv_transform"] = std::move(t);
     }
 
     if (p.textures) {

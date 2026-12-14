@@ -43,6 +43,11 @@ ecs::SkyAtmosphere sanitize(const ecs::SkyAtmosphere& in) noexcept {
     s.cloud_wind = {fin(in.cloud_wind[0], 0.0f, -500.0f, 500.0f), fin(in.cloud_wind[1], 0.0f, -500.0f, 500.0f)};
     s.cloud_shadow_strength = fin(in.cloud_shadow_strength, d.cloud_shadow_strength, 0.0f, 1.0f);
     s.moon_intensity = fin(in.moon_intensity, d.moon_intensity, 0.0f, 1.0f);
+    s.sky_intensity = fin(in.sky_intensity, d.sky_intensity, 0.0f, 1000.0f);
+    for (usize i = 0; i < 3u; ++i) {
+        s.sky_tint[i] = fin(in.sky_tint[i], d.sky_tint[i], 0.0f, 1000.0f);
+    }
+    s.ibl_intensity = fin(in.ibl_intensity, d.ibl_intensity, 0.0f, 1000.0f);
     return s;
 }
 

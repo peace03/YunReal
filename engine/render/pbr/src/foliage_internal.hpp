@@ -45,8 +45,10 @@ struct alignas(16) FoliageDrawConstantsGpu {
     std::array<u32, 4> draw_info{0u, 0u, 0u, 0u};
     std::array<f32, 4> species0{1.0f, 1.0f, 1.0f, 1.0f};
     std::array<f32, 4> species1{0.0f, 0.0f, 0.0f, 1.0f};
+    std::array<f32, 4> uv_matrix{1.0f, 0.0f, 0.0f, 1.0f}; // material UV transform (mesh draws)
+    std::array<f32, 4> uv_offset{0.0f, 0.0f, 0.0f, 0.0f}; // xy: UV offset
 };
-static_assert(sizeof(FoliageDrawConstantsGpu) == 96);
+static_assert(sizeof(FoliageDrawConstantsGpu) == 128);
 
 struct alignas(16) FoliageSpeciesGpu {
     std::array<f32, 4> lod_ends{};

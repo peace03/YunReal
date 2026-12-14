@@ -19,6 +19,7 @@ cbuffer SkyConstants {
     uint keep_background;
     uint dynamic_flags; // ECR-G07 bit0: Hillaire LUT sky + aerial perspective, bit1: composite clouds
     AtmosphereGpu atmo;
+    float4 sky_scale; // rgb: visible sky radiance scale (SkyAtmosphere sky_intensity * sky_tint)
 };
 
 [[vk::binding(1, 0)]]
@@ -201,11 +202,11 @@ void cs_sky_atmosphere(uint3 gid : SV_DispatchThreadID) {
 
     if (is_far_depth(depth)) {
         if ((dynamic_flags & 1u) != 0u) {
-            out_hdr[gid.xy] = float4(composite_clouds(gid.xy, dynamic_sky_radiance(ray_dir)), 1.0f);
+            out_hdr[gid.xy] = float4(composite_clouds(gid.xy, dynamic_sky_radiance(ray_dir) * sky_scale.rgb), 1.0f);
         } else if (keep_background != 0u) {
             out_hdr[gid.xy] = float4(composite_clouds(gid.xy, sanitize_hdr(existing.rgb)), existing.a);
         } else {
-            out_hdr[gid.xy] = float4(composite_clouds(gid.xy, evaluate_sky_radiance(ray_dir, true)), 1.0f);
+            out_hdr[gid.xy] = float4(composite_clouds(gid.xy, evaluate_sky_radiance(ray_dir, true) * sky_scale.rgb), 1.0f);
         }
         return;
     }

@@ -77,6 +77,33 @@ struct Project {
 
 } // namespace
 
+TEST_CASE("material.write sets alpha_mode, alpha_cutoff and uv_transform", "[ai_bridge][material][alpha][uv]") {
+    Project p;
+    const fs::path file = p.root / "materials" / "leaf.yun.mat.json";
+    REQUIRE(p.call("material.write", R"({"material_path":"../materials/leaf.yun.mat.json","alpha_mode":"mask",
+                                         "alpha_cutoff":0.4,
+                                         "uv_transform":{"offset":[0.5,0],"scale":[0.5,1],"rotation":0.25}})"));
+    std::string text = read_text(file);
+    CHECK(text.find(R"("alpha_mode": "MASK")") != std::string::npos); // glTF spelling
+    CHECK(text.find(R"("alpha_cutoff": 0.4)") != std::string::npos);
+    CHECK(text.find(R"("uv_transform")") != std::string::npos);
+    CHECK(text.find(R"("rotation": 0.25)") != std::string::npos);
+    // Merge keeps them; "" / a negative cutoff / reset_uv_transform remove them.
+    REQUIRE(p.call("material.write", R"({"material_path":"../materials/leaf.yun.mat.json","roughness_factor":0.7})"));
+    CHECK(read_text(file).find("uv_transform") != std::string::npos);
+    REQUIRE(p.call("material.write", R"({"material_path":"../materials/leaf.yun.mat.json","alpha_mode":"",
+                                         "alpha_cutoff":-1,"reset_uv_transform":true})"));
+    text = read_text(file);
+    CHECK(text.find("alpha_mode") == std::string::npos);
+    CHECK(text.find("alpha_cutoff") == std::string::npos);
+    CHECK(text.find("uv_transform") == std::string::npos);
+    using yr::ErrorCode;
+    CHECK(p.fails("material.write", R"({"material_path":"a.yun.mat.json","alpha_mode":"CUTOUT"})", ErrorCode::InvalidArgument));
+    CHECK(p.fails("material.write", R"({"material_path":"a.yun.mat.json","alpha_cutoff":0})", ErrorCode::InvalidArgument));
+    CHECK(p.fails("material.write", R"({"material_path":"a.yun.mat.json","uv_transform":{"scale":[0,1]}})",
+                  ErrorCode::InvalidArgument));
+}
+
 TEST_CASE("material.write creates, merges and stays inside the project", "[ai_bridge][material][security]") {
     Project p;
     p.png(p.root / "assets" / "red.png", 255);

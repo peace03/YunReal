@@ -336,3 +336,57 @@ TEST_CASE("Importer without processing options keeps referencing the source", "[
     CHECK_FALSE(fs::exists(dir / "out" / "tree.processed.glb"));
     CHECK(read_all(dir / "out" / "tree.yun.prefab.json").find("\"mesh\": \"../tree.gltf\"") != std::string::npos);
 }
+
+TEST_CASE("Importer sets material alpha modes and bakes a material UV transform", "[asset][importer][process][uv]") {
+    const fs::path dir = yr::test::unique_temp_dir("yr_import_alpha_uv");
+    // Leaf quad (material 0) and bark quad (material 1) on the same corners: the loader may weld them.
+    yr::test::write_gltf(dir / "tree.gltf",
+                         {quad({{{0, 1}, {1, 1}, {1, 0}, {0, 0}}}, 0), quad({{{0, 1}, {1, 1}, {1, 0}, {0, 0}}}, 1)},
+                         R"([{"name":"leaf"},{"name":"bark","alphaMode":"MASK","alphaCutoff":0.3}])");
+    auto o = options(dir);
+    o.align_bottom_pivot = false;
+    o.process.material_alpha_modes = {{"leaf", "MASK"}, {"bark", "OPAQUE"}, {"petal", "BLEND"}};
+    // Leaf: the right half of an atlas, turned by pi/2 (u' = 0.5 v + 0.5, v' = -u).
+    o.process.material_uv_transforms = {{"leaf", {.offset = {0.5f, 0.0f}, .scale = {1.0f, 0.5f}, .rotation = 1.5707963f}}};
+    auto r = yr::asset::import_gltf_asset(o);
+    REQUIRE(r.has_value());
+    CHECK(std::ranges::any_of(r->warnings, [](const std::string& w) { return w.find("petal") != std::string::npos; }));
+    auto s = yr::asset::load_gltf_scene((dir / "out" / "tree.processed.glb").string());
+    REQUIRE(s.has_value());
+    REQUIRE(s->materials.size() == 2);
+    const auto& leaf = s->materials[0].name == "leaf" ? s->materials[0] : s->materials[1];
+    const auto& bark = s->materials[0].name == "leaf" ? s->materials[1] : s->materials[0];
+    CHECK(leaf.alpha_cutoff == 0.5f);
+    CHECK(bark.alpha_cutoff == 0.0f);
+    // Leaf vertex at the quad's (0, 1) corner: authored uv (0, 0) -> (0.5, 0); (1, 0) corner: uv (1, 1)
+    // -> (0.5 * 1 + 0.5, -1) = (1.0, -1.0). Bark UVs stay.
+    std::vector<const yr::asset::Vertex*> leaf_v, bark_v;
+    for (const auto& m : s->meshes) {
+        for (const auto& sub : m.submeshes) {
+            auto& out = s->materials[static_cast<size_t>(sub.material_index)].name == "leaf" ? leaf_v : bark_v;
+            for (yr::u32 i = sub.first_index; i < sub.first_index + sub.index_count; ++i) out.push_back(&m.vertices[m.indices[i]]);
+        }
+    }
+    REQUIRE(!leaf_v.empty());
+    REQUIRE(!bark_v.empty());
+    const auto find = [](const std::vector<const yr::asset::Vertex*>& vs, float x, float y) {
+        const auto it = std::ranges::find_if(vs, [&](const yr::asset::Vertex* v) {
+            return std::abs(v->position[0] - x) < 1e-4f && std::abs(v->position[1] - y) < 1e-4f;
+        });
+        REQUIRE(it != vs.end());
+        return *it;
+    };
+    CHECK_THAT(find(leaf_v, 0, 1)->uv0[0], WithinAbs(0.5, 1e-4));
+    CHECK_THAT(find(leaf_v, 0, 1)->uv0[1], WithinAbs(0.0, 1e-4));
+    CHECK_THAT(find(leaf_v, 1, 0)->uv0[0], WithinAbs(1.0, 1e-4));
+    CHECK_THAT(find(leaf_v, 1, 0)->uv0[1], WithinAbs(-1.0, 1e-4));
+    CHECK_THAT(find(bark_v, 1, 0)->uv0[0], WithinAbs(1.0, 1e-4));
+    CHECK_THAT(find(bark_v, 1, 0)->uv0[1], WithinAbs(1.0, 1e-4));
+    // Tangent follows the new U: u' grows with v, i.e. down the quad (-Y); T was +X before.
+    const auto& t = find(leaf_v, 0, 1)->tangent;
+    CHECK_THAT(t[0], WithinAbs(0.0, 1e-3));
+    CHECK_THAT(t[1], WithinAbs(-1.0, 1e-3));
+    // A bad transform is refused.
+    o.process.material_uv_transforms = {{"leaf", {.scale = {0.0f, 1.0f}}}};
+    CHECK_FALSE(yr::asset::import_gltf_asset(o).has_value());
+}

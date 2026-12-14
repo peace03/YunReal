@@ -2,6 +2,7 @@
 // wind (the shadow moves with the plant). Cascades have no temporal resolve: fixed alpha cutoff,
 // and the frame constants carry a fixed frame index, so the LOD dither (fade-out where the
 // impostor casters fade in) is a stable per-texel pattern.
+#include "../common/uv_transform.slang"
 #include "foliage_common.slang"
 #include "foliage_wind.slang"
 
@@ -45,7 +46,7 @@ void fs_main(ShadowOutput input) {
         discard; // LOD cross-fade with the impostor casters
     }
     if (pbr_params.w > 0.0f &&
-        g_albedo_tex.Sample(g_material_sampler, input.uv0).a * base_color.a < pbr_params.w) {
+        g_albedo_tex.Sample(g_material_sampler, apply_uv_transform(input.uv0, uv_matrix, uv_offset.xy)).a * base_color.a < pbr_params.w) {
         discard; // fixed cutoff: the material mips preserve its coverage
     }
 }

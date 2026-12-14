@@ -33,8 +33,9 @@ struct alignas(16) WaterConstantsGpu {
     std::array<f32, 4> foam_mask{};                               // xy: mask uv (0, 0) world XZ, zw: 1 / extent
     std::array<f32, 4> bounds{};                                  // world XZ rect min xy, max zw (unbounded unless max > min)
     std::array<f32, 4> disc{};                                    // xy: center XZ, z: radius (0 = none), w: edge softness
+    std::array<f32, 4> sky_params{1.0f, 1.0f, 1.0f, 1.0f};        // rgb: visible sky scale, w: IBL intensity
 };
-static_assert(sizeof(WaterConstantsGpu) == 656);
+static_assert(sizeof(WaterConstantsGpu) == 672);
 
 /// struct WaterFxBody (shaders/pbr/deferred_lighting.slang): underwater sun caustics of one body.
 struct alignas(16) WaterFxBodyGpu {

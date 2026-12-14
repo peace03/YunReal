@@ -124,6 +124,7 @@ Result<void> PbrPipeline::render_transparent(rhi::IRhiDevice& device,
         .inv_resolution = {1.0f / static_cast<f32>(width), 1.0f / static_cast<f32>(height)},
         .prefilter_max_mip = impl_->prefilter_max_mip_for(ibl),
         .flags = has_ibl ? 1u : 0u,
+        .ibl_params = {pbr_detail::light_scale(camera.ibl_intensity), 0.0f, 0.0f, 0.0f},
     };
     auto frame_slice = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(frame_const));
     if (!frame_slice) {
@@ -169,6 +170,8 @@ Result<void> PbrPipeline::render_transparent(rhi::IRhiDevice& device,
             .instance_params = {instances->first[i], pbr_detail::is_bc5(device, mat.normal_tex), 0u, 0u},
             .water_params = {finite_clamp(mat.water_foam_depth, 0.0f, 50.0f, 0.0f),
                              finite_clamp(mat.water_normal_scroll_speed, 0.0f, 10.0f, 0.0f), 0.0f, 0.0f},
+            .uv_matrix = pbr_detail::uv_matrix_of(mat),
+            .uv_offset = pbr_detail::uv_offset_of(mat),
         };
         auto draw_slice = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(draw_const));
         if (!draw_slice) {

@@ -62,6 +62,9 @@ void World::register_core_components() {
         .member<float>("cloud_wind", 2)
         .member<float>("cloud_shadow_strength")
         .member<float>("moon_intensity")
+        .member<float>("sky_intensity")
+        .member<float>("sky_tint", 3)
+        .member<float>("ibl_intensity")
         .add(flecs::OnInstantiate, flecs::Inherit);
 
     world_.component<PostProcessVolume>("yr.PostProcessVolume")

@@ -1,4 +1,5 @@
 #include "../common/normal_map.slang"
+#include "../common/uv_transform.slang"
 #include "../common/water_common.slang"
 #include "material_layering.slang"
 
@@ -60,6 +61,8 @@ cbuffer GbufferDrawConstants {
     float4 layer1;
     float4 layer2;
     float4 layer3;
+    float4 uv_matrix;        // runtime material UV transform (uv_transform.slang); identity (1, 0, 0, 1)
+    float4 uv_offset;        // xy: UV offset
 };
 
 struct InstanceData {
@@ -153,7 +156,9 @@ GbufferFragmentOutput shade_gbuffer(GbufferVertexOutput input, bool is_front) {
         discard; // single-sided material (glTF doubleSided = false): back faces are culled
     }
 
-    float4 albedo_sample = g_albedo_tex.Sample(g_material_sampler, input.uv0);
+    // Material UV transform: every base slot reads `uv`; the detail layer tiles the mesh UV.
+    float2 uv = apply_uv_transform(input.uv0, uv_matrix, uv_offset.xy);
+    float4 albedo_sample = g_albedo_tex.Sample(g_material_sampler, uv);
     if (emissive_factor.w > 0.0f && albedo_sample.a * base_color_factor.a < emissive_factor.w) {
         discard; // glTF alphaMode MASK (foliage, chains)
     }
@@ -172,14 +177,15 @@ GbufferFragmentOutput shade_gbuffer(GbufferVertexOutput input, bool is_front) {
     }
     float3 base_color = saturate(base_color_factor.rgb * albedo_sample.rgb);
 
-    float4 mr_sample = g_metallic_roughness_tex.Sample(g_material_sampler, input.uv0);
+    float4 mr_sample = g_metallic_roughness_tex.Sample(g_material_sampler, uv);
     float roughness = clamp(pbr_factors.y * mr_sample.g, 0.04f, 1.0f);
     float metallic = clamp(pbr_factors.x * mr_sample.b, 0.0f, 1.0f);
 
     float3 N = geo_N;
     float3 ts_normal = float3(0.0f, 0.0f, 1.0f);
     if (pbr_factors.z != 0.0f) {
-        ts_normal = decode_normal_map(g_normal_tex.Sample(g_material_sampler, input.uv0), instance_params.y != 0u);
+        ts_normal = decode_normal_map(g_normal_tex.Sample(g_material_sampler, uv), instance_params.y != 0u);
+        ts_normal.xy = uv_transform_normal_xy(ts_normal.xy, uv_matrix);
         ts_normal.xy *= pbr_factors.z; // glTF normalTexture.scale
     }
     if (detail_strength > 0.0f) {
@@ -208,7 +214,7 @@ GbufferFragmentOutput shade_gbuffer(GbufferVertexOutput input, bool is_front) {
 
     float3 emissive = emissive_factor.rgb;
     if (pbr_factors.w > 0.5f) {
-        emissive *= g_emissive_tex.Sample(g_material_sampler, input.uv0).rgb;
+        emissive *= g_emissive_tex.Sample(g_material_sampler, uv).rgb;
     }
     emissive = max(emissive, float3(0.0f, 0.0f, 0.0f));
     if (highlight.w > 0.0f) {
@@ -234,7 +240,7 @@ GbufferFragmentOutput shade_gbuffer(GbufferVertexOutput input, bool is_front) {
 
     // .a = material occlusion: deferred_lighting applies it to indirect light.
     // Never 0: albedo captures tell geometry from the cleared background by alpha.
-    float material_ao = max(g_occlusion_tex.Sample(g_material_sampler, input.uv0).r, 1.0f / 255.0f);
+    float material_ao = max(g_occlusion_tex.Sample(g_material_sampler, uv).r, 1.0f / 255.0f);
     output.albedo = float4(base_color, material_ao);
     output.normal = float4(N, 1.0f);
     // .a = 1 - translucency: opaque materials keep the historical 1.0 (deferred_lighting decodes).

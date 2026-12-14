@@ -3,11 +3,14 @@
 // bleeds covered colors into empty texels and an alpha-weighted box filter builds the mips.
 #define FOLIAGE_NO_RASTER_BINDINGS
 #include "foliage_common.slang"
+#include "../common/uv_transform.slang"
 
 struct BakeConstants {
     float4 bounds;     // xyz: sphere center, w: radius (mesh space)
     float4 base_color;
     float4 params;     // x: alpha cutoff, y: 1 = vertex colors (thickness in alpha)
+    float4 uv_matrix;  // material UV transform (../common/uv_transform.slang)
+    float4 uv_offset;  // xy: UV offset
 };
 
 [[vk::binding(0, 0)]] ConstantBuffer<BakeConstants> g_bake;
@@ -60,13 +63,14 @@ BakeTargets fs_bake(BakeVaryings input) {
     if (any(abs(input.local) > 1.0f)) {
         discard; // never bleed into the neighbouring cell
     }
-    float4 albedo = g_bake_albedo.Sample(g_bake_sampler, input.uv0) * g_bake.base_color;
+    float2 uv = apply_uv_transform(input.uv0, g_bake.uv_matrix, g_bake.uv_offset.xy);
+    float4 albedo = g_bake_albedo.Sample(g_bake_sampler, uv) * g_bake.base_color;
     // The runtime's alpha test with a fixed dither: leaves thinner than a texel of the 128 px cell
     // keep their covered share in the atlas (and its alpha-weighted mips) instead of vanishing.
     float width = fwidth(albedo.a);
     if (g_bake.params.x > 0.0f &&
         foliage_coverage_value(albedo.a, g_bake.params.x, width,
-                               foliage_alpha_lod(g_bake_albedo, input.uv0)) <
+                               foliage_alpha_lod(g_bake_albedo, uv)) <
             foliage_ign(input.position.xy)) {
         discard;
     }
