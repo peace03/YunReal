@@ -440,6 +440,18 @@ struct WaterSurface {
     f32 radius_m = 0.0f;
     /// Rim fade width (m) of a disc/rectangle body (also fades its caustics at the rim).
     f32 edge_softness_m = 1.0f;
+    // Open-ocean FFT options (all opt-in: the defaults render exactly as before).
+    /// Sea state: "manual" (peak wavelength wave_length_m, Hs wave_height_m) | "jonswap" (fetch-limited
+    /// peak and Hs from wind_speed_mps and fetch_km) | "phillips" (Tessendorf, fully developed from
+    /// wind_speed_mps). Drives the FFT spectrum, the Gerstner set and the shore swell alike.
+    std::string wave_spectrum = "manual";
+    f32 fetch_km = 100.0f; // "jonswap" fetch (km)
+    /// 0-1: breaks the FFT tile repetition (offset-tile blend and cascade amplitude / whitecap
+    /// variation by world-space noise). 0 = off.
+    f32 detiling = 0.0f;
+    /// Waves (displacement, normals) fade out toward the shore over this water depth (m), and crest
+    /// foam turns into surf on the way to the shore foam. 0 = off.
+    f32 shallow_depth_m = 0.0f;
 };
 
 // ---- Transient runtime components (never serialized into scenes) ----------------------

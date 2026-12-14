@@ -1,0 +1,7 @@
+[
+ {"tool": "scene.load", "args": {"scene_path": "<SCENE>"}},
+ {"tool": "scene.inspect", "args": {"query": "watersurface"}},
+ {"tool": "render.capture_aov", "args": {"camera_entity": "<CAMERA>", "width": 1920, "height": 1080, "aovs": ["lit"], "frames": 32, "output_dir": "<OUT>/before"}},
+ {"tool": "render.profile_frame", "args": {"frames": 60, "camera_entity": "<CAMERA>"}},
+ {"tool": "render.profile_frame", "args": {"frames": 300, "camera_entity": "<CAMERA>"}}
+]

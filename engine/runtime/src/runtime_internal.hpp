@@ -302,6 +302,7 @@ struct EngineRuntime::Impl {
     /// Decal texture path -> resolved file (empty = missing); cleared with the scene.
     std::unordered_map<std::string, std::filesystem::path> decal_texture_paths;
     bool warned_water_mode = false;
+    bool warned_water_spectrum = false;
     bool warned_water_foam_mask = false;
     bool warned_water_count = false;
     bool warned_water_extra_mask = false;

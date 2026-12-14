@@ -1,0 +1,13 @@
+[
+ {"tool": "scene.load", "args": {"scene_path": "<SCENE>"}},
+ {"tool": "scene.patch", "args": {"patch": [
+  {"op": "replace", "path": "/entities/<WATER_INDEX>/components/WaterSurface/wave_mode", "value": "fft"},
+  {"op": "add", "path": "/entities/<WATER_INDEX>/components/WaterSurface/wave_spectrum", "value": "jonswap"},
+  {"op": "add", "path": "/entities/<WATER_INDEX>/components/WaterSurface/fetch_km", "value": 120.0},
+  {"op": "add", "path": "/entities/<WATER_INDEX>/components/WaterSurface/detiling", "value": 1.0},
+  {"op": "add", "path": "/entities/<WATER_INDEX>/components/WaterSurface/shallow_depth_m", "value": 3.0}
+ ]}},
+ {"tool": "render.capture_aov", "args": {"camera_entity": "<CAMERA>", "width": 1920, "height": 1080, "aovs": ["lit"], "frames": 32, "output_dir": "<OUT>/after"}},
+ {"tool": "render.profile_frame", "args": {"frames": 60, "camera_entity": "<CAMERA>"}},
+ {"tool": "render.profile_frame", "args": {"frames": 300, "camera_entity": "<CAMERA>"}}
+]

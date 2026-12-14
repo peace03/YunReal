@@ -1,0 +1,191 @@
+{
+  "version": "1.0",
+  "settings": {
+    "fixed_dt": 0.016666666666666666,
+    "seed": 7,
+    "gravity": [
+      0.0,
+      -9.81,
+      0.0
+    ]
+  },
+  "entities": [
+    {
+      "id": "beach_cam",
+      "components": {
+        "Transform": {
+          "position": [
+            0.0,
+            3.2,
+            4.0
+          ],
+          "rotation_euler_deg": [
+            -6.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Camera": {
+          "fov_deg": 60.0,
+          "near_plane": 0.1,
+          "far_plane": 6000.0,
+          "primary": true
+        }
+      }
+    },
+    {
+      "id": "high_cam",
+      "components": {
+        "Transform": {
+          "position": [
+            0.0,
+            45.0,
+            40.0
+          ],
+          "rotation_euler_deg": [
+            -12.0,
+            0.0,
+            0.0
+          ]
+        },
+        "Camera": {
+          "fov_deg": 60.0,
+          "near_plane": 0.1,
+          "far_plane": 6000.0,
+          "primary": false
+        }
+      }
+    },
+    {
+      "id": "far_cam",
+      "components": {
+        "Transform": {
+          "position": [
+            0.0,
+            160.0,
+            60.0
+          ],
+          "rotation_euler_deg": [
+            -24.0,
+            20.0,
+            0.0
+          ]
+        },
+        "Camera": {
+          "fov_deg": 60.0,
+          "near_plane": 0.1,
+          "far_plane": 6000.0,
+          "primary": false
+        }
+      }
+    },
+    {
+      "id": "sun",
+      "components": {
+        "Transform": {
+          "rotation_euler_deg": [
+            -28.0,
+            150.0,
+            0.0
+          ]
+        },
+        "DirectionalLight": {
+          "color": [
+            1.0,
+            0.9,
+            0.78
+          ],
+          "intensity_lux": 60000.0,
+          "cast_shadows": true,
+          "shadow_max_distance": 120.0
+        }
+      }
+    },
+    {
+      "id": "sky",
+      "components": {
+        "SkyAtmosphere": {
+          "dynamic_sky": true,
+          "sun_intensity": 22.0
+        },
+        "PostProcessVolume": {
+          "taa_enabled": true,
+          "bloom_intensity": 0.08,
+          "exposure_ev": 0.0,
+          "auto_exposure_enabled": false,
+          "tonemap_look": 1
+        }
+      }
+    },
+    {
+      "id": "beach",
+      "components": {
+        "Transform": {
+          "position": [
+            -512.0,
+            0.0,
+            -824.0
+          ]
+        },
+        "Terrain": {
+          "heightmap": "terrain/beach.r16",
+          "heightmap_width": 257,
+          "heightmap_height": 257,
+          "sample_spacing_m": 4.0,
+          "height_scale": 60.0,
+          "height_offset": -30.0,
+          "splatmaps": [
+            "terrain/splat.png"
+          ],
+          "layers": [
+            {
+              "albedo": "terrain/sand.png",
+              "tiling_m": 3.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ocean",
+      "components": {
+        "Transform": {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "WaterSurface": {
+          "sea_level_y": 0.0,
+          "wave_mode": "fft",
+          "wave_height_m": 1.0,
+          "wave_length_m": 45.0,
+          "wind_speed_mps": 8.0,
+          "wind_dir_deg": 100.0,
+          "wind_spread": 0.6,
+          "choppiness": 0.8,
+          "absorption_rgb": [
+            0.42,
+            0.075,
+            0.03
+          ],
+          "scatter_color": [
+            0.0,
+            0.18,
+            0.22
+          ],
+          "shore_foam_depth_m": 1.0,
+          "crest_foam_threshold": 0.15,
+          "reflection_mode": "ssr",
+          "clipmap_levels": 8,
+          "clipmap_cell_m": 0.4,
+          "wave_spectrum": "jonswap",
+          "fetch_km": 120.0,
+          "detiling": 1.0,
+          "shallow_depth_m": 4.0
+        }
+      }
+    }
+  ]
+}

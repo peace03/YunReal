@@ -505,6 +505,8 @@ Result<void> PbrPipeline::Impl::render_water_body(rhi::IRhiDevice& device, rhi::
         .bounds = region[0],
         .disc = region[1],
         .sky_params = pbr_detail::sky_params_of(camera),
+        .ocean = {fft ? std::clamp(finite_max(w.detiling, 0.0f, 0.0f), 0.0f, 1.0f) : 0.0f,
+                  finite_max(w.shallow_depth_m, 0.0f, 0.0f), 0.0f, 0.0f},
     };
     for (u32 i = 0; i < water::kMaxWaves; ++i) {
         const auto& g = waves[i];

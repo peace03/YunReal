@@ -1,0 +1,22 @@
+[
+ {
+  "tool": "scene.load",
+  "args": {
+   "scene_path": "docs/experiments/fft_ocean/ocean_before.yun.scene.json"
+  }
+ },
+ {
+  "tool": "render.profile_frame",
+  "args": {
+   "frames": 60,
+   "camera_entity": "high_cam"
+  }
+ },
+ {
+  "tool": "render.profile_frame",
+  "args": {
+   "frames": 300,
+   "camera_entity": "high_cam"
+  }
+ }
+]

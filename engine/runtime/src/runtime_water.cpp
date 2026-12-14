@@ -55,6 +55,12 @@ render::PbrWaterData water_render_data(const ecs::WaterSurface& s, f32 time_seco
         .wet_roughness_drop = s.wet_roughness_drop,
         .bounds_xz = s.bounds_xz,
         .edge_softness_m = s.edge_softness_m,
+        .wave_spectrum = s.wave_spectrum == "jonswap"    ? render::WaterSpectrum::Jonswap
+                         : s.wave_spectrum == "phillips" ? render::WaterSpectrum::Phillips
+                                                         : render::WaterSpectrum::Manual,
+        .fetch_km = s.fetch_km,
+        .detiling = s.detiling,
+        .shallow_depth_m = s.shallow_depth_m,
     };
 }
 
@@ -146,6 +152,11 @@ void EngineRuntime::Impl::update_water_render() {
         if (surface->wave_mode != "gerstner" && surface->wave_mode != "fft" && !warned_water_mode) {
             log_warn("WaterSurface.wave_mode '" + surface->wave_mode + "' is unknown; using gerstner.");
             warned_water_mode = true;
+        }
+        if (surface->wave_spectrum != "manual" && surface->wave_spectrum != "jonswap" &&
+            surface->wave_spectrum != "phillips" && !warned_water_spectrum) {
+            log_warn("WaterSurface.wave_spectrum '" + surface->wave_spectrum + "' is unknown; using manual.");
+            warned_water_spectrum = true;
         }
         render::PbrWaterData data = detail::water_render_data(*surface, time);
         data.foam_tex = texture(surface->foam_texture);

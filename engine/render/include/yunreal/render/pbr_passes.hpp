@@ -360,6 +360,9 @@ struct PbrTerrainData {
 };
 
 enum class WaterWaveMode : u32 { Gerstner = 0, Fft = 1 };
+/// Sea state source: Manual (wave_length_m, wave_height_m), Jonswap (fetch-limited, from
+/// wind_speed_mps and fetch_km), Phillips (Tessendorf, fully developed from wind_speed_mps).
+enum class WaterSpectrum : u32 { Manual = 0, Jonswap = 1, Phillips = 2 };
 /// Ssr: screen-space ray march, misses fall back to the IBL. Planar: the opaque pixels above the
 /// sea plane are projected to their mirror pixel (pixel-projected planar reflection for calm water),
 /// misses fall back to the IBL. Rt: Ssr whose misses trace the RT scene (set_water_ray_scene), RT
@@ -429,6 +432,12 @@ struct PbrWaterData {
     std::array<f32, 3> disc_xz_radius{};
     /// Rim of a bounded body fades into the scene over this many meters (also scales its caustics).
     f32 edge_softness_m = 1.0f;
+    WaterSpectrum wave_spectrum = WaterSpectrum::Manual;
+    f32 fetch_km = 100.0f;
+    /// 0-1 FFT tile-repetition breakup (0 = off, bit-identical).
+    f32 detiling = 0.0f;
+    /// Waves fade toward the shore over this water depth (m); 0 = off (bit-identical).
+    f32 shallow_depth_m = 0.0f;
 };
 
 /// CPU mirror of shaders/common/water_common.slang (tests, gameplay buoyancy).
@@ -453,6 +462,16 @@ struct WaveSample {
     f32 jacobian = 1.0f;     ///< < 0: the surface folds over (crest foam)
 };
 
+/// Effective sea state of `w`: dominant (peak) wavelength and significant wave height Hs.
+struct SeaState {
+    f32 wavelength_m = 40.0f;
+    f32 hs_m = 0.6f;
+};
+/// Manual: (wave_length_m, wave_height_m). Jonswap: Hasselmann et al. 1973 fetch-limited growth,
+/// omega_p = 22 (g^2 / (U F))^(1/3), Hs = 0.0016 sqrt(g F / U^2) U^2 / g, both capped at the fully
+/// developed Pierson-Moskowitz sea (omega_p >= 0.855 g / U, Hs <= 0.21 U^2 / g). Phillips: fully
+/// developed, peak at k = 1 / (sqrt(2) L), L = U^2 / g, Hs = 0.21 U^2 / g.
+[[nodiscard]] SeaState sea_state(const PbrWaterData& w) noexcept;
 /// Deterministic 8-wave set of `w` (dominant wave first, along the wind).
 [[nodiscard]] std::array<GerstnerWave, kMaxWaves> build_gerstner_waves(const PbrWaterData& w) noexcept;
 /// Analytic displacement, normal and Jacobian; `fade_cell_m` fades waves shorter than 4 cells.
@@ -480,8 +499,9 @@ inline constexpr u32 kFftCascades = 3;
 /// band start L_c / 6). The shader fades a cascade out exactly like a Gerstner wave of that length.
 [[nodiscard]] std::array<f32, kFftCascades> fft_cascade_wavelengths(const PbrWaterData& w) noexcept;
 /// Initial spectrum, RGBA32F per texel ((c * N + y) * N + x): xy = h0(k), zw = conj(h0(-k)), with
-/// k = 2 pi (x - N/2, y - N/2) / L_c. Directional JONSWAP shape peaking at wave_length_m, each
-/// cascade owning its own wavenumber band, normalized so the time-averaged Hs is wave_height_m.
+/// k = 2 pi (x - N/2, y - N/2) / L_c. Directional JONSWAP shape (Phillips for WaterSpectrum::
+/// Phillips) peaking at sea_state().wavelength_m, each cascade owning its own wavenumber band,
+/// normalized so the time-averaged Hs is sea_state().hs_m.
 [[nodiscard]] std::vector<f32> build_fft_h0(const PbrWaterData& w);
 } // namespace water
 

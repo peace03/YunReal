@@ -44,38 +44,48 @@ constexpr f32 kBandStartCycles = 6.0f; // cascade c > 0 owns |k| >= 6 cycles per
     return Vec2(r * std::cos(kTwoPi * u2), r * std::sin(kTwoPi * u2));
 }
 
-/// Directional JONSWAP-shaped wavenumber spectrum (unnormalized).
-[[nodiscard]] f32 spectrum(Vec2 k, f32 kp, Vec2 wind, f32 spread_exp) noexcept {
+/// Directional wavenumber spectrum (unnormalized): JONSWAP-shaped, or Phillips (Tessendorf 2001,
+/// L = 1 / (sqrt 2 kp), small waves below L / 1000 suppressed).
+[[nodiscard]] f32 spectrum(Vec2 k, f32 kp, Vec2 wind, f32 spread_exp, bool phillips) noexcept {
     const f32 kl = glm::length(k);
     if (kl < 1e-6f) {
         return 0.0f;
     }
-    const f32 r = std::sqrt(kl / kp) - 1.0f;
-    const f32 sigma = kl <= kp ? 0.07f : 0.09f;
-    const f32 peak = std::pow(3.3f, std::exp(-(r * r) / (2.0f * sigma * sigma)));
-    const f32 base = std::exp(-1.25f * (kp / kl) * (kp / kl)) / (kl * kl * kl * kl);
+    f32 radial = 0.0f;
+    if (phillips) {
+        const f32 big_l = 1.0f / (std::numbers::sqrt2_v<f32> * kp);
+        const f32 small_l = big_l * 1e-3f;
+        radial = std::exp(-1.0f / (kl * big_l * kl * big_l) - kl * kl * small_l * small_l) / (kl * kl * kl * kl);
+    } else {
+        const f32 r = std::sqrt(kl / kp) - 1.0f;
+        const f32 sigma = kl <= kp ? 0.07f : 0.09f;
+        const f32 peak = std::pow(3.3f, std::exp(-(r * r) / (2.0f * sigma * sigma)));
+        radial = std::exp(-1.25f * (kp / kl) * (kp / kl)) / (kl * kl * kl * kl) * peak;
+    }
     // cos^2s(half angle to the wind): a smooth single-lobe spreading, 0 straight upwind.
     const f32 half_cos = std::sqrt(std::max(0.5f * (1.0f + glm::dot(k / kl, wind)), 0.0f));
-    return base * peak * std::pow(half_cos, 2.0f * spread_exp);
+    return radial * std::pow(half_cos, 2.0f * spread_exp);
 }
 
 } // namespace
 
 std::array<f32, kFftCascades> fft_cascade_lengths(const PbrWaterData& w) noexcept {
-    const f32 l0 = std::clamp(4.0f * finite_or(w.wave_length_m, 40.0f), 16.0f, 4000.0f);
+    const f32 l0 = std::clamp(4.0f * finite_or(sea_state(w).wavelength_m, 40.0f), 16.0f, 4000.0f);
     return {l0, l0 / kCascadeRatio, l0 / (kCascadeRatio * kCascadeRatio)};
 }
 
 std::array<f32, kFftCascades> fft_cascade_wavelengths(const PbrWaterData& w) noexcept {
     const auto lengths = fft_cascade_lengths(w);
-    const f32 dominant = std::max(finite_or(w.wave_length_m, 40.0f), 0.1f);
+    const f32 dominant = std::max(finite_or(sea_state(w).wavelength_m, 40.0f), 0.1f);
     return {std::min(dominant, lengths[0]), lengths[1] / kBandStartCycles, lengths[2] / kBandStartCycles};
 }
 
 std::vector<f32> build_fft_h0(const PbrWaterData& w) {
     constexpr u32 n = kFftSize;
     const auto lengths = fft_cascade_lengths(w);
-    const f32 kp = kTwoPi / std::max(finite_or(w.wave_length_m, 40.0f), 0.1f);
+    const SeaState state = sea_state(w);
+    const bool phillips = w.wave_spectrum == WaterSpectrum::Phillips;
+    const f32 kp = kTwoPi / std::max(finite_or(state.wavelength_m, 40.0f), 0.1f);
     const f32 dir = finite_or(w.wind_dir_deg, 0.0f) * (std::numbers::pi_v<f32> / 180.0f);
     const Vec2 wind(std::cos(dir), std::sin(dir));
     const f32 spread = std::clamp(finite_or(w.wind_spread, 0.7f), 0.0f, 1.0f);
@@ -92,7 +102,7 @@ std::vector<f32> build_fft_h0(const PbrWaterData& w) {
                 const Vec2 k = Vec2(static_cast<f32>(x) - 0.5f * n, static_cast<f32>(y) - 0.5f * n) * dk;
                 const f32 kl = glm::length(k);
                 if (kl < k_lo || kl >= k_hi) continue;
-                const f32 amp = std::sqrt(spectrum(k, kp, wind, spread_exp)) * dk;
+                const f32 amp = std::sqrt(spectrum(k, kp, wind, spread_exp, phillips)) * dk;
                 const Vec2 g = gaussian2(w.wave_seed, (c * n + y) * n + x) * amp;
                 f32* t = &out[((static_cast<usize>(c) * n + y) * n + x) * 4u];
                 t[0] = g.x;
@@ -102,7 +112,7 @@ std::vector<f32> build_fft_h0(const PbrWaterData& w) {
         }
     }
     // Time-averaged height variance is 2 sum |h0|^2; Hs = 4 sigma.
-    const f32 hs = std::max(finite_or(w.wave_height_m, 0.0f), 0.0f);
+    const f32 hs = std::max(finite_or(state.hs_m, 0.0f), 0.0f);
     const f32 scale = energy > 0.0 ? static_cast<f32>((0.25 * hs) / std::sqrt(2.0 * energy)) : 0.0f;
     for (u32 c = 0; c < kFftCascades; ++c) {
         for (u32 y = 0; y < n; ++y) {
@@ -134,8 +144,11 @@ namespace {
         const auto* b = static_cast<const u8*>(p);
         for (usize i = 0; i < size; ++i) h = (h ^ b[i]) * 1099511628211ull;
     };
-    for (f32 v : {w.wave_height_m, w.wave_length_m, w.wind_dir_deg, w.wind_spread}) mix(&v, sizeof(v));
+    for (f32 v : {w.wave_height_m, w.wave_length_m, w.wind_dir_deg, w.wind_spread, w.wind_speed_mps, w.fetch_km}) {
+        mix(&v, sizeof(v));
+    }
     mix(&w.wave_seed, sizeof(w.wave_seed));
+    mix(&w.wave_spectrum, sizeof(w.wave_spectrum));
     return h == 0u ? 1u : h;
 }
 

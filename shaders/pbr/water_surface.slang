@@ -31,6 +31,7 @@ cbuffer WaterConstants {
     float4 bounds;            // world XZ rect: min xy, max zw (unbounded unless max > min)
     float4 disc;              // xy: disc center XZ, z: radius (0 = none), w: edge softness (m)
     float4 sky_params;        // rgb: visible sky scale (environment reflections), w: IBL intensity (ambient)
+    float4 ocean_params;      // x: FFT detiling 0-1, y: shallow depth (m); 0 = off (unchanged output)
 };
 
 struct WaterPatch {
@@ -77,8 +78,31 @@ static const uint kFlagBounded = 16u;
 
 uint water_flags() { return asuint(screen.w); }
 
+// Static world-space value noise in [0, 1] (FFT detiling and whitecap coverage).
+float detile_hash(float2 p) {
+    float3 p3 = frac(float3(p.xyx) * 0.1031f);
+    p3 += dot(p3, p3.yzx + 33.33f);
+    return frac((p3.x + p3.y) * p3.z);
+}
+
+float detile_noise(float2 p) {
+    float2 i = floor(p);
+    float2 f = p - i;
+    float2 u = f * f * (3.0f - 2.0f * f);
+    return lerp(lerp(detile_hash(i), detile_hash(i + float2(1.0f, 0.0f)), u.x),
+                lerp(detile_hash(i + float2(0.0f, 1.0f)), detile_hash(i + float2(1.0f, 1.0f)), u.x), u.y);
+}
+
+// Detiling rotation of each cascade's second copy: (cos, sin) of 23, -31 and 17 degrees.
+static const float2 kDetileRot[3] = { float2(0.920505f, 0.390731f), float2(0.857167f, -0.515038f),
+                                      float2(0.956305f, 0.292372f) };
+
 // FFT cascades: tiles repeating every fft.xyz meters; a cascade fades out once its longest wave
 // (fft_params.yzw) gets shorter than 4 x fade_cell, exactly like a Gerstner wave of that length.
+// Detiling (ocean_params.x > 0): each cascade blends, by world-space noise, with a copy of itself
+// rotated by a few tens of degrees (a different, non-axis-aligned lattice, so the sum stops repeating
+// every tile) and varies its amplitude; the blend is variance-preserving and the rotated copy's
+// vectors and Jacobian tensor are rotated back to world axes.
 WaveSample fft_sample(float2 xz, float fade_cell) {
     float4 disp = float4(0.0f, 0.0f, 0.0f, 0.0f);
     float4 slope = float4(0.0f, 0.0f, 0.0f, 0.0f);
@@ -88,8 +112,31 @@ WaveSample fft_sample(float2 xz, float fade_cell) {
         float longest = c == 0u ? fft_params.y : (c == 1u ? fft_params.z : fft_params.w);
         float fade = fade_cell > 0.0f ? saturate(longest / (4.0f * fade_cell) - 1.0f) : 1.0f;
         float3 uvw = float3(xz / tile, float(c));
-        disp += g_fft_disp.SampleLevel(g_linear_repeat, uvw, 0.0f) * fade;
-        slope += g_fft_slope.SampleLevel(g_linear_repeat, uvw, 0.0f) * fade;
+        float4 d0 = g_fft_disp.SampleLevel(g_linear_repeat, uvw, 0.0f);
+        float4 s0 = g_fft_slope.SampleLevel(g_linear_repeat, uvw, 0.0f);
+        if (ocean_params.x > 0.0f) {
+            float2 q = xz / (tile * 1.37f) + float2(11.3f, 7.1f) * float(c + 1u);
+            float b = ocean_params.x * smoothstep(0.3f, 0.7f, detile_noise(q));
+            float2 r = kDetileRot[c];
+            float2 rxz = float2(r.x * xz.x - r.y * xz.y, r.y * xz.x + r.x * xz.y);
+            float3 uvw2 = float3(rxz / tile + float2(0.37f, 0.71f), float(c));
+            float4 d1 = g_fft_disp.SampleLevel(g_linear_repeat, uvw2, 0.0f);
+            float4 s1 = g_fft_slope.SampleLevel(g_linear_repeat, uvw2, 0.0f);
+            float cc = r.x * r.x;
+            float ss = r.y * r.y;
+            float cs = r.x * r.y;
+            float txx = s1.z * cc + 2.0f * d1.w * cs + s1.w * ss;
+            float tzz = s1.z * ss - 2.0f * d1.w * cs + s1.w * cc;
+            float txz = (s1.w - s1.z) * cs + d1.w * (cc - ss);
+            d1 = float4(r.x * d1.x + r.y * d1.z, d1.y, -r.y * d1.x + r.x * d1.z, txz);
+            s1 = float4(r.x * s1.x + r.y * s1.y, -r.y * s1.x + r.x * s1.y, txx, tzz);
+            float amp = (1.0f + ocean_params.x * 0.3f * (2.0f * detile_noise(q * 0.53f + 19.1f) - 1.0f)) *
+                        rsqrt((1.0f - b) * (1.0f - b) + b * b);
+            d0 = lerp(d0, d1, b) * amp;
+            s0 = lerp(s0, s1, b) * amp;
+        }
+        disp += d0 * fade;
+        slope += s0 * fade;
     }
     float lambda = fft_params.x;
     float jxx = 1.0f + lambda * slope.z;
@@ -109,6 +156,54 @@ WaveSample sample_waves(float2 xz, float t, float fade_cell) {
         return fft_sample(xz, fade_cell);
     }
     return gerstner_sample(waves, xz, t, fade_cell);
+}
+
+float2 world_to_uv(float3 p, out bool on_screen) {
+    float4 clip = mul(view_proj, float4(p, 1.0f));
+    float2 ndc = clip.xy / max(abs(clip.w), 1e-6f);
+    float2 uv = float2(ndc.x * 0.5f + 0.5f, 0.5f - ndc.y * 0.5f);
+    on_screen = clip.w > 1e-4f && all(uv > 0.0f) && all(uv < 1.0f);
+    return uv;
+}
+
+float3 uv_depth_to_world(float2 uv, float d) {
+    float4 wp = mul(inv_view_proj, float4(uv.x * 2.0f - 1.0f, 1.0f - uv.y * 2.0f, d, 1.0f));
+    return wp.xyz / wp.w;
+}
+
+// Shallow water (ocean_params.y > 0): wave amplitude 1 in water deeper than shallow_depth_m, down
+// to 0.1 at the waterline (shore foam and the run-up take over there).
+float shallow_factor(float depth) {
+    return lerp(0.1f, 1.0f, smoothstep(0.0f, ocean_params.y, depth));
+}
+
+void attenuate_waves(inout WaveSample ws, float a) {
+    ws.displacement *= a;
+    ws.normal = normalize(float3(ws.normal.x * a, ws.normal.y, ws.normal.z * a));
+    ws.jacobian = 1.0f + a * (ws.jacobian - 1.0f);
+}
+
+// Water depth under an undisplaced vertex from the opaque depth snapshot (screen space; vertices just
+// off screen read the nearest border pixel so edge triangles do not jump). Ground in front of the
+// water point that is low (below sea level + shallow depth: the beach) counts as dry shore; anything
+// taller (rock, pier, character) only hides the water and leaves its waves alone.
+float vertex_shallow_factor(float2 xz) {
+    float3 p = float3(xz.x, grid.z, xz.y);
+    bool on_screen = false;
+    float2 uv = world_to_uv(p, on_screen);
+    if (mul(view_proj, float4(p, 1.0f)).w <= camera_pos_near.w) {
+        return 1.0f;
+    }
+    uv = clamp(uv, 0.5f * screen.xy, 1.0f - 0.5f * screen.xy);
+    float d = g_depth_snapshot.SampleLevel(g_point_clamp, uv, 0.0f);
+    if (is_far_depth(d)) {
+        return 1.0f;
+    }
+    float3 f = uv_depth_to_world(uv, d);
+    if (dot(f - p, p - camera_pos_near.xyz) < 0.0f && f.y > grid.z + ocean_params.y) {
+        return 1.0f;
+    }
+    return shallow_factor(grid.z - f.y);
 }
 
 struct WaterVertexOutput {
@@ -146,25 +241,15 @@ WaterVertexOutput vs_main(float2 grid_vertex : TEXCOORD0, uint instance_id : SV_
         xz = water_region_clamp(xz, bounds, disc);
     }
     WaveSample ws = sample_waves(xz, sun_radiance_time.w, fade_cell);
+    if (ocean_params.y > 0.0f) {
+        attenuate_waves(ws, vertex_shallow_factor(xz));
+    }
     float3 world = float3(xz.x, grid.z, xz.y) + ws.displacement;
     WaterVertexOutput output;
     output.position = mul(view_proj, float4(world, 1.0f));
     output.world_pos = world;
     output.base_xz = xz;
     return output;
-}
-
-float2 world_to_uv(float3 p, out bool on_screen) {
-    float4 clip = mul(view_proj, float4(p, 1.0f));
-    float2 ndc = clip.xy / max(abs(clip.w), 1e-6f);
-    float2 uv = float2(ndc.x * 0.5f + 0.5f, 0.5f - ndc.y * 0.5f);
-    on_screen = clip.w > 1e-4f && all(uv > 0.0f) && all(uv < 1.0f);
-    return uv;
-}
-
-float3 uv_depth_to_world(float2 uv, float d) {
-    float4 wp = mul(inv_view_proj, float4(uv.x * 2.0f - 1.0f, 1.0f - uv.y * 2.0f, d, 1.0f));
-    return wp.xyz / wp.w;
 }
 
 float linear_view_depth(float d) {
@@ -357,10 +442,22 @@ float4 fs_main(WaterVertexOutput input) : SV_Target0 {
     float3 V = normalize(camera_pos_near.xyz - P);
     float view_dist = length(camera_pos_near.xyz - P);
 
+    // Optics: vertical depth to the opaque floor and the view path through the water.
+    float max_depth = absorption.w;
+    float3 floor_pos = far_floor ? P - float3(0.0f, max_depth, 0.0f) : uv_depth_to_world(suv, d_opaque);
+    float depth_v = far_floor ? max_depth : max(P.y - floor_pos.y, 0.0f);
+    float path = far_floor ? max_depth : min(length(floor_pos - P), max_depth);
+
     // Per-pixel waves faded by the pixel footprint (anti-aliased normals toward the horizon).
     // fade_cell 0.5 px: waves fade between 2 and 4 pixels per wavelength (normal Nyquist).
     float footprint = 0.5f * max(length(fwidth(input.base_xz)), 1e-4f);
     WaveSample ws = sample_waves(input.base_xz, t, footprint);
+    float shoal = 1.0f;          // 0 at the waterline, 1 deeper than the shallow depth
+    float deep_j = ws.jacobian;  // Jacobian before the shallow fade (surf foam)
+    if (ocean_params.y > 0.0f) {
+        shoal = far_floor ? 1.0f : smoothstep(0.0f, ocean_params.y, depth_v);
+        attenuate_waves(ws, lerp(0.1f, 1.0f, shoal));
+    }
     float3 N = ws.normal;
     if ((water_flags() & kFlagDetailNormal) != 0u) {
         float2 a = g_detail_normal_tex.Sample(g_linear_repeat, input.base_xz / 8.0f + t * float2(0.021f, 0.013f)).xy;
@@ -372,12 +469,6 @@ float4 fs_main(WaterVertexOutput input) : SV_Target0 {
         N = normalize(N + V * (0.02f - dot(N, V)));
     }
     float NdotV = saturate(dot(N, V));
-
-    // Optics: vertical depth to the opaque floor and the view path through the water.
-    float max_depth = absorption.w;
-    float3 floor_pos = far_floor ? P - float3(0.0f, max_depth, 0.0f) : uv_depth_to_world(suv, d_opaque);
-    float depth_v = far_floor ? max_depth : max(P.y - floor_pos.y, 0.0f);
-    float path = far_floor ? max_depth : min(length(floor_pos - P), max_depth);
 
     // Refraction offset capped separately (reflection.w) from the absorption path.
     float3 refr_dir = refract(-V, N, 1.0f / 1.333f);
@@ -421,7 +512,19 @@ float4 fs_main(WaterVertexOutput input) : SV_Target0 {
             foam *= g_foam_mask.SampleLevel(g_linear_clamp, (input.base_xz - foam_mask.xy) * foam_mask.zw, 0.0f).r;
         }
     }
-    float crest_foam = (1.0f - smoothstep(foam_params.z, foam_params.z + 0.5f, ws.jacobian)) * foam_params.w;
+    float crest_threshold = foam_params.z;
+    if (ocean_params.x > 0.0f) {
+        // Whitecap coverage varies across the sea (gust patches) with the FFT detiling.
+        crest_threshold += ocean_params.x * 0.35f * (2.0f * detile_noise(input.base_xz / (fft.x * 2.3f) + 31.7f) - 1.0f);
+    }
+    float crest_foam = (1.0f - smoothstep(crest_threshold, crest_threshold + 0.5f, ws.jacobian)) * foam_params.w;
+    if (ocean_params.y > 0.0f) {
+        // Surf zone: the crests that would break (low Jacobian before the fade) foam mid-way to the
+        // shore, where the shore foam takes over.
+        float surf = 0.7f * saturate(4.0f * shoal * (1.0f - shoal)) *
+                     (1.0f - smoothstep(foam_params.z + 0.4f, foam_params.z + 0.9f, deep_j));
+        crest_foam = max(crest_foam, surf * foam_params.w);
+    }
     foam = saturate(foam + crest_foam * lerp(0.5f, 1.0f, pattern));
 
     // Reflection (SSR with IBL fallback, or IBL only) + sun glints.

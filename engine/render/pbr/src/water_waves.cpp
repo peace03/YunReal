@@ -43,9 +43,34 @@ constexpr std::array<f32, kMaxWaves> kLengthRatio{1.0f, 0.62f, 0.41f, 0.27f, 0.1
 
 } // namespace
 
+SeaState sea_state(const PbrWaterData& w) noexcept {
+    if (w.wave_spectrum == WaterSpectrum::Manual) {
+        return SeaState{.wavelength_m = w.wave_length_m, .hs_m = w.wave_height_m};
+    }
+    const f32 u = std::clamp(finite_or(w.wind_speed_mps, 0.0f), 0.0f, 60.0f);
+    if (!(u > 0.0f)) {
+        return SeaState{.wavelength_m = std::max(finite_or(w.wave_length_m, 40.0f), 0.1f), .hs_m = 0.0f};
+    }
+    // omega_p -> deep-water peak wavelength 2 pi g / omega_p^2.
+    const auto wavelength = [](f32 omega_p) { return kTwoPi * kGravity / (omega_p * omega_p); };
+    const f32 u2g = u * u / kGravity;
+    constexpr f32 kPmHs = 0.21f;      // fully developed Hs * g / U^2 (Pierson-Moskowitz)
+    constexpr f32 kPmOmega = 0.855f;  // fully developed omega_p * U / g
+    if (w.wave_spectrum == WaterSpectrum::Phillips) {
+        // Peak of exp(-1 / (k L)^2) / k^4 at k = 1 / (sqrt 2 L), L = U^2 / g.
+        return SeaState{.wavelength_m = kTwoPi * std::numbers::sqrt2_v<f32> * u2g, .hs_m = kPmHs * u2g};
+    }
+    const f32 fetch_m = std::clamp(finite_or(w.fetch_km, 100.0f), 0.01f, 1.0e5f) * 1000.0f;
+    const f32 fetch_nd = kGravity * fetch_m / (u * u); // dimensionless fetch g F / U^2
+    const f32 omega_p = std::max(22.0f * (kGravity / u) * std::pow(fetch_nd, -1.0f / 3.0f), kPmOmega * kGravity / u);
+    const f32 hs = std::min(0.0016f * std::sqrt(fetch_nd) * u2g, kPmHs * u2g);
+    return SeaState{.wavelength_m = wavelength(omega_p), .hs_m = hs};
+}
+
 std::array<GerstnerWave, kMaxWaves> build_gerstner_waves(const PbrWaterData& w) noexcept {
-    const f32 length = std::max(finite_or(w.wave_length_m, 40.0f), 0.1f);
-    const f32 hs = std::max(finite_or(w.wave_height_m, 0.0f), 0.0f);
+    const SeaState state = sea_state(w);
+    const f32 length = std::max(finite_or(state.wavelength_m, 40.0f), 0.1f);
+    const f32 hs = std::max(finite_or(state.hs_m, 0.0f), 0.0f);
     const f32 spread = std::clamp(finite_or(w.wind_spread, 0.7f), 0.0f, 1.0f);
     const f32 wind = finite_or(w.wind_dir_deg, 0.0f) * (std::numbers::pi_v<f32> / 180.0f);
     std::array<GerstnerWave, kMaxWaves> waves{};

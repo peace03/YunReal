@@ -1,0 +1,47 @@
+[
+ {
+  "tool": "scene.load",
+  "args": {
+   "scene_path": "docs/experiments/fft_ocean/ocean_after.yun.scene.json"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "camera_entity": "beach_cam",
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 32,
+   "output_dir": "docs/experiments/fft_ocean/out/after_beach_cam"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "camera_entity": "high_cam",
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 32,
+   "output_dir": "docs/experiments/fft_ocean/out/after_high_cam"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "camera_entity": "far_cam",
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 32,
+   "output_dir": "docs/experiments/fft_ocean/out/after_far_cam"
+  }
+ }
+]

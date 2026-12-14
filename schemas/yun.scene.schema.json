@@ -333,7 +333,14 @@
             },
             "radius_m": { "type": "number", "minimum": 0.0, "default": 0.0,
                           "description": "Disc radius around the entity's world XZ position; 0 = no disc" },
-            "edge_softness_m": { "type": "number", "minimum": 0.0, "default": 1.0 }
+            "edge_softness_m": { "type": "number", "minimum": 0.0, "default": 1.0 },
+            "wave_spectrum": { "type": "string", "enum": ["manual", "jonswap", "phillips"], "default": "manual",
+                               "description": "Sea state: manual (wave_length_m, wave_height_m), jonswap (wind_speed_mps + fetch_km), phillips (wind_speed_mps, fully developed)" },
+            "fetch_km": { "type": "number", "exclusiveMinimum": 0.0, "default": 100.0 },
+            "detiling": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.0,
+                          "description": "FFT tile-repetition breakup strength; 0 = off" },
+            "shallow_depth_m": { "type": "number", "minimum": 0.0, "default": 0.0,
+                                 "description": "Waves fade toward the shore over this water depth (m); 0 = off" }
           }
         },
         "SkyAtmosphere": {
