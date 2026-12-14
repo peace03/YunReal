@@ -1,0 +1,182 @@
+[
+ {
+  "tool": "scene.load",
+  "args": {
+   "scene_path": "docs/experiments/prompt_to_scene/scene_b/walktest_cabin.yun.scene.json"
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 60
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 60
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 60
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 60
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 60
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 60
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 60
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 60
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 60
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 60
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 60
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 60
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 60
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 60
+  }
+ },
+ {
+  "tool": "scene.load",
+  "args": {
+   "scene_path": "docs/experiments/prompt_to_scene/scene_b/walktest_tree.yun.scene.json"
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 60
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 60
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 60
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 60
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 60
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 60
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 60
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 60
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 60
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 60
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 60
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 60
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 60
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 60
+  }
+ }
+]

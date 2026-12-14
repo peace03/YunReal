@@ -1,0 +1,8 @@
+# 재생성 가능한 생성물: python tools/gen_assets.py + tools/mcp_run.py steps/build_all.json
+textures/
+terrain/
+meshes/
+materials/
+out/
+walktest_*.yun.scene.json
+__pycache__/

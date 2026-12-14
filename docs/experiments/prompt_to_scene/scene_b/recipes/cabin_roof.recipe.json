@@ -1,0 +1,87 @@
+{
+ "segments": 24,
+ "hard_angle_deg": 35,
+ "uv_scale": 1.0,
+ "materials": {
+  "roof": {
+   "base_color": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "metallic": 0.7,
+   "roughness": 0.45
+  }
+ },
+ "lint": {
+  "single_assembly": false
+ },
+ "parts": [
+  {
+   "name": "roof",
+   "material": "roof",
+   "shape": {
+    "op": "union",
+    "children": [
+     {
+      "op": "translate",
+      "offset": [
+       0,
+       3.5848314710021882,
+       -1.425
+      ],
+      "children": [
+       {
+        "op": "rotate",
+        "degrees": [
+         -22.0,
+         0,
+         0
+        ],
+        "children": [
+         {
+          "op": "box",
+          "size": [
+           8.1,
+           0.08,
+           3.073824016631113
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       0,
+       3.5848314710021882,
+       1.425
+      ],
+      "children": [
+       {
+        "op": "rotate",
+        "degrees": [
+         22.0,
+         0,
+         0
+        ],
+        "children": [
+         {
+          "op": "box",
+          "size": [
+           8.1,
+           0.08,
+           3.073824016631113
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

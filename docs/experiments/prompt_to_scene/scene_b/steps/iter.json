@@ -1,0 +1,166 @@
+[
+ {
+  "tool": "scene.load",
+  "args": {
+   "scene_path": "docs/experiments/prompt_to_scene/scene_b/forest_cabin.yun.scene.json"
+  }
+ },
+ {
+  "tool": "scene.apply_look_preset",
+  "args": {
+   "look_preset": "cine_golden_hour",
+   "look_overrides": {
+    "sun_elevation_deg": 10,
+    "sun_azimuth_deg": 190,
+    "directional_light": {
+     "color": [
+      1.0,
+      0.8,
+      0.62
+     ],
+     "intensity_lux": 32000
+    },
+    "post_process_volume": {
+     "auto_exposure_enabled": false,
+     "exposure_ev": 1.2,
+     "fog_density": 0.002,
+     "fog_anisotropy": 0.3,
+     "fog_height_falloff": 0.02,
+     "aerial_perspective_strength": 1.4,
+     "tonemap_saturation": 1.0,
+     "tonemap_contrast": 1.05,
+     "white_balance": [
+      1.02,
+      1.0,
+      0.96
+     ]
+    },
+    "sky_atmosphere": {
+     "cloud_enabled": true,
+     "cloud_coverage": 0.5,
+     "cloud_type": 0.3
+    }
+   }
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/scene_b/out/it_player",
+   "frames": 48
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/1/components/Transform",
+     "value": {
+      "position": [
+       -3.5,
+       4.1,
+       7.0
+      ],
+      "rotation_euler_deg": [
+       4.0,
+       -12.0,
+       0.0
+      ]
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/scene_b/out/it_close",
+   "frames": 48,
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/1/components/Transform",
+     "value": {
+      "position": [
+       -1.0,
+       3.6,
+       8.0
+      ],
+      "rotation_euler_deg": [
+       6.0,
+       -22.0,
+       0.0
+      ]
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/scene_b/out/it_concept",
+   "frames": 48,
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/1/components/Transform",
+     "value": {
+      "position": [
+       90.0,
+       60.0,
+       90.0
+      ],
+      "rotation_euler_deg": [
+       -12.0,
+       25.0,
+       0.0
+      ]
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/scene_b/out/it_overview",
+   "frames": 48,
+   "camera_entity": "review_cam"
+  }
+ }
+]

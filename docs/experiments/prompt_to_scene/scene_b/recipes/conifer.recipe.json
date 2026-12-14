@@ -1,0 +1,303 @@
+{
+ "segments": 10,
+ "hard_angle_deg": 50,
+ "uv_scale": 1.0,
+ "materials": {
+  "bark": {
+   "base_color": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "roughness": 0.9
+  },
+  "needles": {
+   "base_color": [
+    0.028,
+    0.05,
+    0.022,
+    1
+   ],
+   "roughness": 0.75
+  }
+ },
+ "lint": {
+  "single_assembly": false
+ },
+ "parts": [
+  {
+   "name": "trunk",
+   "material": "bark",
+   "shape": {
+    "op": "cylinder",
+    "radius": 0.32,
+    "radius_top": 0.04,
+    "height": 20.5,
+    "center": false,
+    "segments": 10
+   }
+  },
+  {
+   "name": "crown",
+   "material": "needles",
+   "shape": {
+    "op": "union",
+    "children": [
+     {
+      "op": "translate",
+      "offset": [
+       0,
+       1.0,
+       0
+      ],
+      "children": [
+       {
+        "op": "rotate",
+        "degrees": [
+         0,
+         0.0,
+         0
+        ],
+        "children": [
+         {
+          "op": "cylinder",
+          "radius": 2.8,
+          "radius_top": 0.2,
+          "height": 5.0,
+          "segments": 11,
+          "center": false
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       0,
+       3.125,
+       0
+      ],
+      "children": [
+       {
+        "op": "rotate",
+        "degrees": [
+         0,
+         37.0,
+         0
+        ],
+        "children": [
+         {
+          "op": "cylinder",
+          "radius": 2.5317567333471502,
+          "radius_top": 0.2,
+          "height": 4.725,
+          "segments": 11,
+          "center": false
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       0,
+       5.25,
+       0
+      ],
+      "children": [
+       {
+        "op": "rotate",
+        "degrees": [
+         0,
+         74.0,
+         0
+        ],
+        "children": [
+         {
+          "op": "cylinder",
+          "radius": 2.2576817063378174,
+          "radius_top": 0.2,
+          "height": 4.45,
+          "segments": 11,
+          "center": false
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       0,
+       7.375,
+       0
+      ],
+      "children": [
+       {
+        "op": "rotate",
+        "degrees": [
+         0,
+         111.0,
+         0
+        ],
+        "children": [
+         {
+          "op": "cylinder",
+          "radius": 1.976633052472244,
+          "radius_top": 0.2,
+          "height": 4.175,
+          "segments": 11,
+          "center": false
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       0,
+       9.5,
+       0
+      ],
+      "children": [
+       {
+        "op": "rotate",
+        "degrees": [
+         0,
+         148.0,
+         0
+        ],
+        "children": [
+         {
+          "op": "cylinder",
+          "radius": 1.6869618400848063,
+          "radius_top": 0.2,
+          "height": 3.9,
+          "segments": 11,
+          "center": false
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       0,
+       11.625,
+       0
+      ],
+      "children": [
+       {
+        "op": "rotate",
+        "degrees": [
+         0,
+         185.0,
+         0
+        ],
+        "children": [
+         {
+          "op": "cylinder",
+          "radius": 1.3860919286890654,
+          "radius_top": 0.2,
+          "height": 3.625,
+          "segments": 11,
+          "center": false
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       0,
+       13.75,
+       0
+      ],
+      "children": [
+       {
+        "op": "rotate",
+        "degrees": [
+         0,
+         222.0,
+         0
+        ],
+        "children": [
+         {
+          "op": "cylinder",
+          "radius": 1.0694652583405726,
+          "radius_top": 0.2,
+          "height": 3.3499999999999996,
+          "segments": 11,
+          "center": false
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       0,
+       15.875,
+       0
+      ],
+      "children": [
+       {
+        "op": "rotate",
+        "degrees": [
+         0,
+         259.0,
+         0
+        ],
+        "children": [
+         {
+          "op": "cylinder",
+          "radius": 0.7268875802357486,
+          "radius_top": 0.2,
+          "height": 3.0749999999999997,
+          "segments": 11,
+          "center": false
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       0,
+       18.0,
+       0
+      ],
+      "children": [
+       {
+        "op": "rotate",
+        "degrees": [
+         0,
+         296.0,
+         0
+        ],
+        "children": [
+         {
+          "op": "cylinder",
+          "radius": 0.3,
+          "radius_top": 0.2,
+          "height": 2.8,
+          "segments": 11,
+          "center": false
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

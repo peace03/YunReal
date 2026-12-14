@@ -1,0 +1,35 @@
+{
+ "look_preset": "cine_golden_hour",
+ "look_overrides": {
+  "sun_elevation_deg": 10,
+  "sun_azimuth_deg": 190,
+  "directional_light": {
+   "color": [
+    1.0,
+    0.8,
+    0.62
+   ],
+   "intensity_lux": 32000
+  },
+  "post_process_volume": {
+   "auto_exposure_enabled": false,
+   "exposure_ev": 1.8,
+   "fog_density": 0.002,
+   "fog_anisotropy": 0.3,
+   "fog_height_falloff": 0.02,
+   "aerial_perspective_strength": 1.4,
+   "tonemap_saturation": 1.0,
+   "tonemap_contrast": 1.15,
+   "white_balance": [
+    1.05,
+    1.0,
+    0.93
+   ]
+  },
+  "sky_atmosphere": {
+   "cloud_enabled": true,
+   "cloud_coverage": 0.65,
+   "cloud_type": 0.3
+  }
+ }
+}

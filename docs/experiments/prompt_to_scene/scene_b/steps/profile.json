@@ -1,0 +1,14 @@
+[
+ {
+  "tool": "scene.load",
+  "args": {
+   "scene_path": "docs/experiments/prompt_to_scene/scene_b/forest_cabin_final.yun.scene.json"
+  }
+ },
+ {
+  "tool": "render.profile_frame",
+  "args": {
+   "frames": 300
+  }
+ }
+]

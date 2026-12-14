@@ -1,0 +1,306 @@
+{
+ "segments": 24,
+ "hard_angle_deg": 35,
+ "uv_scale": 1.0,
+ "materials": {
+  "trim": {
+   "base_color": [
+    0.08,
+    0.06,
+    0.045,
+    1
+   ],
+   "roughness": 0.85
+  },
+  "glass": {
+   "base_color": [
+    0.02,
+    0.025,
+    0.03,
+    1
+   ],
+   "metallic": 0.0,
+   "roughness": 0.08,
+   "emissive": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "stone": {
+   "base_color": [
+    0.22,
+    0.21,
+    0.2,
+    1
+   ],
+   "roughness": 0.9
+  },
+  "chimney": {
+   "base_color": [
+    0.05,
+    0.05,
+    0.05,
+    1
+   ],
+   "metallic": 0.8,
+   "roughness": 0.5
+  }
+ },
+ "lint": {
+  "single_assembly": false
+ },
+ "parts": [
+  {
+   "name": "floor",
+   "material": "trim",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0,
+     0.35,
+     0
+    ],
+    "children": [
+     {
+      "op": "box",
+      "size": [
+       7.2,
+       0.2,
+       4.8
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "piers",
+   "material": "stone",
+   "shape": {
+    "op": "union",
+    "children": [
+     {
+      "op": "translate",
+      "offset": [
+       -3.3000000000000003,
+       -0.17500000000000002,
+       -2.1
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.35,
+         0.8500000000000001,
+         0.35
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       -3.3000000000000003,
+       -0.17500000000000002,
+       2.1
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.35,
+         0.8500000000000001,
+         0.35
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       3.3000000000000003,
+       -0.17500000000000002,
+       -2.1
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.35,
+         0.8500000000000001,
+         0.35
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       3.3000000000000003,
+       -0.17500000000000002,
+       2.1
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.35,
+         0.8500000000000001,
+         0.35
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "window_glass",
+   "material": "glass",
+   "shape": {
+    "op": "union",
+    "children": [
+     {
+      "op": "translate",
+      "offset": [
+       0.8,
+       2.0,
+       2.28
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         1.1,
+         0.9,
+         0.04
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       3.48,
+       2.0,
+       0.4
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.04,
+         0.9,
+         0.9
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "door",
+   "material": "trim",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     -2.2,
+     1.43,
+     2.3
+    ],
+    "children": [
+     {
+      "op": "box",
+      "size": [
+       0.86,
+       1.96,
+       0.05
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "porch",
+   "material": "trim",
+   "shape": {
+    "op": "union",
+    "children": [
+     {
+      "op": "translate",
+      "offset": [
+       -2.2,
+       0.39,
+       3.05
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         2.2,
+         0.12,
+         1.3
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       -2.2,
+       0.18,
+       3.9
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         1.2,
+         0.12,
+         0.4
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "chimney",
+   "material": "chimney",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     1.8,
+     3.5348314710021884,
+     -0.8
+    ],
+    "children": [
+     {
+      "op": "cylinder",
+      "radius": 0.11,
+      "height": 1.9,
+      "center": false
+     },
+     {
+      "op": "translate",
+      "offset": [
+       0,
+       1.9,
+       0
+      ],
+      "children": [
+       {
+        "op": "cylinder",
+        "radius": 0.2,
+        "height": 0.08,
+        "center": false
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}
