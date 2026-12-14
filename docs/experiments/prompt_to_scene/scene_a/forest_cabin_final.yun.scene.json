@@ -1,0 +1,4423 @@
+{
+   "$schema": "../../schemas/yun.scene.schema.json",
+   "version": "1.0",
+   "settings": {
+      "fixed_dt": 0.016666668,
+      "seed": 42,
+      "gravity": [
+         0,
+         -9.81,
+         0
+      ]
+   },
+   "entities": [
+      {
+         "id": "player",
+         "name": "player",
+         "components": {
+            "Transform": {
+               "position": [
+                  -7,
+                  3.1725452,
+                  16
+               ],
+               "rotation_euler_deg": [
+                  3,
+                  -5,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "Camera": {
+               "fov_deg": 62,
+               "near_plane": 0.08,
+               "far_plane": 4000,
+               "primary": true
+            },
+            "ScriptComponent": {
+               "module_path": "scripts/fp_walker.ts",
+               "props_json": "{}",
+               "enabled": true
+            },
+            "AudioListener": {
+               "active": true,
+               "master_volume": 1
+            },
+            "CharacterController": {
+               "radius": 0.3,
+               "height": 1.75,
+               "max_slope_deg": 40,
+               "step_height": 0.3,
+               "eye_height": 1.6,
+               "gravity_factor": 1,
+               "coyote_time": 0.1,
+               "jump_buffer": 0.1,
+               "enabled": true
+            }
+         }
+      },
+      {
+         "id": "review_cam",
+         "name": "review_cam",
+         "components": {
+            "Transform": {
+               "position": [
+                  70,
+                  55,
+                  75
+               ],
+               "rotation_euler_deg": [
+                  -24,
+                  40,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "Camera": {
+               "fov_deg": 60,
+               "near_plane": 0.3,
+               "far_plane": 2000,
+               "primary": false
+            }
+         }
+      },
+      {
+         "id": "sun",
+         "name": "sun",
+         "components": {
+            "Transform": {
+               "position": [
+                  0,
+                  0,
+                  0
+               ],
+               "rotation_euler_deg": [
+                  -5,
+                  180,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "DirectionalLight": {
+               "color": [
+                  1,
+                  0.62,
+                  0.32
+               ],
+               "intensity_lux": 45000,
+               "cast_shadows": true,
+               "shadow_max_distance": 90
+            }
+         }
+      },
+      {
+         "id": "sky",
+         "name": "sky",
+         "components": {
+            "SkyAtmosphere": {
+               "sun_intensity": 22,
+               "rayleigh_scattering": [
+                  0.0000058,
+                  0.0000135,
+                  0.0000331
+               ],
+               "mie_scattering": 0.000003996,
+               "mie_anisotropy": 0.8,
+               "planet_radius_km": 6360,
+               "atmosphere_height_km": 60,
+               "ozone_density": 1,
+               "dynamic_sky": true,
+               "cloud_enabled": true,
+               "cloud_coverage": 0.38,
+               "cloud_type": 0.35,
+               "cloud_density": 0.8,
+               "cloud_base_m": 1600,
+               "cloud_thickness_m": 1800,
+               "cloud_wind": [
+                  4,
+                  1
+               ],
+               "cloud_shadow_strength": 1,
+               "moon_intensity": 0.02
+            },
+            "PostProcessVolume": {
+               "bloom_enabled": true,
+               "bloom_intensity": 0.15,
+               "bloom_threshold": 0.85,
+               "taa_enabled": true,
+               "exposure_ev": 1,
+               "volumetric_fog_enabled": true,
+               "fog_density": 0.003,
+               "fog_anisotropy": 0.75,
+               "gtao_radius": 1.5,
+               "gtao_intensity": 1,
+               "fog_max_distance": 2000,
+               "fog_height_falloff": 0.03,
+               "fog_base_height": 0,
+               "aerial_perspective_strength": 1,
+               "tonemap_contrast": 1.1,
+               "tonemap_saturation": 1.1,
+               "tonemap_look": 1,
+               "auto_exposure_enabled": false,
+               "min_ev": -8,
+               "max_ev": 8,
+               "adaptation_speed_up": 3,
+               "adaptation_speed_down": 1.5,
+               "histogram_low_percentile": 0.1,
+               "histogram_high_percentile": 0.9,
+               "dof_enabled": false,
+               "focus_distance_m": 10,
+               "aperture_f_stop": 2.8,
+               "sensor_height_mm": 24,
+               "motion_blur_enabled": false,
+               "shutter_angle_deg": 180,
+               "lens_flare_intensity": 0,
+               "vignette_intensity": 0.28,
+               "chromatic_aberration": 0,
+               "white_balance": [
+                  1.08,
+                  1,
+                  0.88
+               ],
+               "lut_intensity": 1,
+               "contact_shadows_enabled": true,
+               "contact_shadow_max_length_m": 0.5,
+               "micro_shadow_intensity": 0.6,
+               "lut_texture": ""
+            },
+            "WindSettings": {
+               "direction": [
+                  0.8,
+                  0.6
+               ],
+               "strength": 0.5,
+               "gust_strength": 0.35,
+               "turbulence_scale_m": 24,
+               "scroll_speed": 4,
+               "interaction_radius_m": 0.8,
+               "interaction_strength": 1,
+               "enabled": true
+            }
+         }
+      },
+      {
+         "id": "terrain",
+         "name": "terrain",
+         "components": {
+            "Transform": {
+               "position": [
+                  -1024,
+                  0,
+                  -1500
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "Terrain": {
+               "heightmap": "terrain/height.r16",
+               "heightmap_width": 1025,
+               "heightmap_height": 1025,
+               "sample_spacing_m": 2,
+               "height_scale": 700,
+               "height_offset": -12,
+               "splatmaps": [
+                  "terrain/splat.png"
+               ],
+               "layers": [
+                  {
+                     "albedo": "textures/forest_floor_albedo.png",
+                     "normal": "textures/forest_floor_normal.png",
+                     "orm": "textures/forest_floor_orm.png",
+                     "height": "textures/forest_floor_height.png",
+                     "tiling_m": 3
+                  },
+                  {
+                     "albedo": "textures/gravel_albedo.png",
+                     "normal": "textures/gravel_normal.png",
+                     "orm": "textures/gravel_orm.png",
+                     "height": "textures/gravel_height.png",
+                     "tiling_m": 1.6
+                  },
+                  {
+                     "albedo": "textures/rock_albedo.png",
+                     "normal": "textures/rock_normal.png",
+                     "orm": "textures/rock_orm.png",
+                     "height": "textures/rock_height.png",
+                     "tiling_m": 6
+                  },
+                  {
+                     "albedo": "textures/mud_albedo.png",
+                     "normal": "textures/mud_normal.png",
+                     "orm": "textures/mud_orm.png",
+                     "height": "textures/mud_height.png",
+                     "tiling_m": 2.5
+                  }
+               ],
+               "cliff_layer": 2,
+               "cliff_slope_threshold": 0.7,
+               "blend_depth": 0.2,
+               "macro_albedo": "terrain/macro.png",
+               "virtual_texture_pack": "",
+               "macro_normal": "",
+               "macro_normal_strength": 1,
+               "steep_detail_tiling_m": 24,
+               "steep_detail_strength": 1,
+               "detail_fade_start_m": 50,
+               "detail_fade_end_m": 160,
+               "macro_tint_strength": 0.3,
+               "macro_tint_blur_m": 0,
+               "anti_tiling": true,
+               "compress_layers": true,
+               "holes": [],
+               "clipmap_cell_m": 0.5,
+               "clipmap_levels": 7,
+               "visible": true,
+               "cast_shadows": true,
+               "generate_collider": true,
+               "friction": 0.5,
+               "layer": 1
+            },
+            "FoliageField": {
+               "species": [
+                  {
+                     "mesh": "meshes/conifer.glb",
+                     "lod1_mesh": "",
+                     "material": "",
+                     "part_materials": [
+                        {
+                           "part": "trunk",
+                           "material": "materials/bark.yun.mat.json"
+                        }
+                     ],
+                     "lod1_distance_m": 60,
+                     "impostor_distance_m": 70,
+                     "cull_distance_m": 1800,
+                     "fade_width_m": 6,
+                     "density_per_m2": 0.01,
+                     "min_scale": 0.7,
+                     "max_scale": 1.5,
+                     "min_height_m": -10000,
+                     "max_height_m": 10000,
+                     "min_normal_y": 0.6,
+                     "splat_layer": 0,
+                     "min_splat_weight": 0.5,
+                     "cast_shadows": true,
+                     "trunk_sway": 0.4,
+                     "branch_flutter": 0.6,
+                     "leaf_jitter": 1,
+                     "placements": [
+                        {
+                           "position": [
+                              1060.6003,
+                              0,
+                              1539.8337
+                           ],
+                           "yaw_deg": 0,
+                           "scale": 0.78189653
+                        },
+                        {
+                           "position": [
+                              1083.9011,
+                              0,
+                              1523.4988
+                           ],
+                           "yaw_deg": 47,
+                           "scale": 0.6555296
+                        },
+                        {
+                           "position": [
+                              1016.1937,
+                              0,
+                              1557.2896
+                           ],
+                           "yaw_deg": 94,
+                           "scale": 0.95395494
+                        },
+                        {
+                           "position": [
+                              1065.3077,
+                              0,
+                              1496.2025
+                           ],
+                           "yaw_deg": 141,
+                           "scale": 0.77186036
+                        },
+                        {
+                           "position": [
+                              1045.5018,
+                              0,
+                              1546.3593
+                           ],
+                           "yaw_deg": 188,
+                           "scale": 0.6522933
+                        },
+                        {
+                           "position": [
+                              1002.9931,
+                              0,
+                              1539.6526
+                           ],
+                           "yaw_deg": 235,
+                           "scale": 0.69240344
+                        },
+                        {
+                           "position": [
+                              981.88464,
+                              0,
+                              1528.3438
+                           ],
+                           "yaw_deg": 282,
+                           "scale": 0.7518448
+                        },
+                        {
+                           "position": [
+                              1059.8727,
+                              0,
+                              1479.7292
+                           ],
+                           "yaw_deg": 329,
+                           "scale": 0.6939031
+                        },
+                        {
+                           "position": [
+                              1059.9856,
+                              0,
+                              1508.2422
+                           ],
+                           "yaw_deg": 16,
+                           "scale": 0.7778733
+                        },
+                        {
+                           "position": [
+                              1078.1228,
+                              0,
+                              1496.9397
+                           ],
+                           "yaw_deg": 63,
+                           "scale": 0.97139895
+                        },
+                        {
+                           "position": [
+                              1052.9706,
+                              0,
+                              1525.8109
+                           ],
+                           "yaw_deg": 110,
+                           "scale": 0.85789233
+                        },
+                        {
+                           "position": [
+                              1047.0667,
+                              0,
+                              1521.7156
+                           ],
+                           "yaw_deg": 157,
+                           "scale": 0.7194306
+                        },
+                        {
+                           "position": [
+                              1010.85504,
+                              0,
+                              1538.7831
+                           ],
+                           "yaw_deg": 204,
+                           "scale": 0.72121394
+                        },
+                        {
+                           "position": [
+                              1050.8412,
+                              0,
+                              1539.9286
+                           ],
+                           "yaw_deg": 251,
+                           "scale": 0.61878926
+                        },
+                        {
+                           "position": [
+                              1012.1471,
+                              0,
+                              1513.0913
+                           ],
+                           "yaw_deg": 298,
+                           "scale": 0.7657695
+                        },
+                        {
+                           "position": [
+                              1079.0227,
+                              0,
+                              1488.3142
+                           ],
+                           "yaw_deg": 345,
+                           "scale": 0.730938
+                        },
+                        {
+                           "position": [
+                              1039.7723,
+                              0,
+                              1553.1709
+                           ],
+                           "yaw_deg": 32,
+                           "scale": 0.9656545
+                        },
+                        {
+                           "position": [
+                              986.521,
+                              0,
+                              1541.4414
+                           ],
+                           "yaw_deg": 79,
+                           "scale": 0.62076676
+                        },
+                        {
+                           "position": [
+                              1066.9647,
+                              0,
+                              1542.0238
+                           ],
+                           "yaw_deg": 126,
+                           "scale": 0.6129052
+                        },
+                        {
+                           "position": [
+                              1023.01306,
+                              0,
+                              1513.0867
+                           ],
+                           "yaw_deg": 173,
+                           "scale": 0.5978179
+                        },
+                        {
+                           "position": [
+                              1067.7251,
+                              0,
+                              1484.2631
+                           ],
+                           "yaw_deg": 220,
+                           "scale": 0.7512055
+                        },
+                        {
+                           "position": [
+                              1052.4961,
+                              0,
+                              1507.6425
+                           ],
+                           "yaw_deg": 267,
+                           "scale": 0.8608491
+                        },
+                        {
+                           "position": [
+                              1036.1136,
+                              0,
+                              1548.0378
+                           ],
+                           "yaw_deg": 314,
+                           "scale": 0.7072767
+                        },
+                        {
+                           "position": [
+                              1045.641,
+                              0,
+                              1537.4537
+                           ],
+                           "yaw_deg": 1,
+                           "scale": 0.9734311
+                        },
+                        {
+                           "position": [
+                              1009.084,
+                              0,
+                              1529.2113
+                           ],
+                           "yaw_deg": 48,
+                           "scale": 0.7037353
+                        },
+                        {
+                           "position": [
+                              1068.5216,
+                              0,
+                              1508.036
+                           ],
+                           "yaw_deg": 95,
+                           "scale": 0.8764048
+                        },
+                        {
+                           "position": [
+                              1021.2609,
+                              0,
+                              1542.4794
+                           ],
+                           "yaw_deg": 142,
+                           "scale": 0.55905515
+                        },
+                        {
+                           "position": [
+                              1035.7596,
+                              0,
+                              1531.6057
+                           ],
+                           "yaw_deg": 189,
+                           "scale": 0.7861333
+                        },
+                        {
+                           "position": [
+                              1030.3136,
+                              0,
+                              1525.6006
+                           ],
+                           "yaw_deg": 236,
+                           "scale": 0.63600075
+                        },
+                        {
+                           "position": [
+                              993.60974,
+                              0,
+                              1545.4326
+                           ],
+                           "yaw_deg": 283,
+                           "scale": 0.62366235
+                        },
+                        {
+                           "position": [
+                              1045.3512,
+                              0,
+                              1507.674
+                           ],
+                           "yaw_deg": 330,
+                           "scale": 0.79706395
+                        },
+                        {
+                           "position": [
+                              1022.60175,
+                              0,
+                              1551.8568
+                           ],
+                           "yaw_deg": 17,
+                           "scale": 0.64067274
+                        },
+                        {
+                           "position": [
+                              1051.9281,
+                              0,
+                              1481.3687
+                           ],
+                           "yaw_deg": 64,
+                           "scale": 0.6370372
+                        },
+                        {
+                           "position": [
+                              993.0705,
+                              0,
+                              1519.2123
+                           ],
+                           "yaw_deg": 111,
+                           "scale": 0.96469384
+                        },
+                        {
+                           "position": [
+                              1002.7117,
+                              0,
+                              1520.7009
+                           ],
+                           "yaw_deg": 158,
+                           "scale": 0.7781571
+                        },
+                        {
+                           "position": [
+                              1010.5612,
+                              0,
+                              1554.4866
+                           ],
+                           "yaw_deg": 205,
+                           "scale": 0.71843934
+                        },
+                        {
+                           "position": [
+                              977.6027,
+                              0,
+                              1498.032
+                           ],
+                           "yaw_deg": 252,
+                           "scale": 0.91050124
+                        },
+                        {
+                           "position": [
+                              1075.5914,
+                              0,
+                              1526.8444
+                           ],
+                           "yaw_deg": 299,
+                           "scale": 0.66746706
+                        },
+                        {
+                           "position": [
+                              972.52325,
+                              0,
+                              1510.0288
+                           ],
+                           "yaw_deg": 346,
+                           "scale": 0.6328172
+                        },
+                        {
+                           "position": [
+                              1058.6024,
+                              0,
+                              1490.2202
+                           ],
+                           "yaw_deg": 33,
+                           "scale": 0.74854743
+                        },
+                        {
+                           "position": [
+                              972.0765,
+                              0,
+                              1493.5148
+                           ],
+                           "yaw_deg": 80,
+                           "scale": 0.9761311
+                        },
+                        {
+                           "position": [
+                              1036.734,
+                              0,
+                              1514.5538
+                           ],
+                           "yaw_deg": 127,
+                           "scale": 0.9120055
+                        },
+                        {
+                           "position": [
+                              979.6774,
+                              0,
+                              1509.017
+                           ],
+                           "yaw_deg": 174,
+                           "scale": 0.66230935
+                        },
+                        {
+                           "position": [
+                              987.6178,
+                              0,
+                              1523.9672
+                           ],
+                           "yaw_deg": 221,
+                           "scale": 0.6356015
+                        },
+                        {
+                           "position": [
+                              1075.7852,
+                              0,
+                              1478.7872
+                           ],
+                           "yaw_deg": 268,
+                           "scale": 0.66904
+                        },
+                        {
+                           "position": [
+                              997.799,
+                              0,
+                              1532.1317
+                           ],
+                           "yaw_deg": 315,
+                           "scale": 0.99652463
+                        },
+                        {
+                           "position": [
+                              1060.9667,
+                              0,
+                              1525.0132
+                           ],
+                           "yaw_deg": 2,
+                           "scale": 0.77041733
+                        },
+                        {
+                           "position": [
+                              1000.4584,
+                              0,
+                              1509.1085
+                           ],
+                           "yaw_deg": 49,
+                           "scale": 0.58078784
+                        },
+                        {
+                           "position": [
+                              1071.7107,
+                              0,
+                              1538.8756
+                           ],
+                           "yaw_deg": 96,
+                           "scale": 0.69965327
+                        },
+                        {
+                           "position": [
+                              1005.87823,
+                              0,
+                              1510.0778
+                           ],
+                           "yaw_deg": 143,
+                           "scale": 0.721113
+                        },
+                        {
+                           "position": [
+                              1051.7386,
+                              0,
+                              1533.0286
+                           ],
+                           "yaw_deg": 190,
+                           "scale": 0.95349985
+                        },
+                        {
+                           "position": [
+                              986.70215,
+                              0,
+                              1499.4158
+                           ],
+                           "yaw_deg": 237,
+                           "scale": 0.79788303
+                        },
+                        {
+                           "position": [
+                              1057.4115,
+                              0,
+                              1513.455
+                           ],
+                           "yaw_deg": 284,
+                           "scale": 0.78338504
+                        },
+                        {
+                           "position": [
+                              1033.884,
+                              0,
+                              1554.2941
+                           ],
+                           "yaw_deg": 331,
+                           "scale": 0.6353896
+                        },
+                        {
+                           "position": [
+                              1058.4191,
+                              0,
+                              1496.1324
+                           ],
+                           "yaw_deg": 18,
+                           "scale": 0.7560362
+                        },
+                        {
+                           "position": [
+                              1078.7708,
+                              0,
+                              1514.3253
+                           ],
+                           "yaw_deg": 65,
+                           "scale": 0.809413
+                        },
+                        {
+                           "position": [
+                              992.03033,
+                              0,
+                              1510.8136
+                           ],
+                           "yaw_deg": 112,
+                           "scale": 0.9979343
+                        },
+                        {
+                           "position": [
+                              1029.1537,
+                              0,
+                              1509.6018
+                           ],
+                           "yaw_deg": 159,
+                           "scale": 0.5962604
+                        },
+                        {
+                           "position": [
+                              1017.13715,
+                              0,
+                              1546.3271
+                           ],
+                           "yaw_deg": 206,
+                           "scale": 0.5528223
+                        },
+                        {
+                           "position": [
+                              1014.2881,
+                              0,
+                              1526.5717
+                           ],
+                           "yaw_deg": 253,
+                           "scale": 0.80990213
+                        },
+                        {
+                           "position": [
+                              1049.0594,
+                              0,
+                              1499.2915
+                           ],
+                           "yaw_deg": 300,
+                           "scale": 0.7567392
+                        },
+                        {
+                           "position": [
+                              1025.8818,
+                              0,
+                              1519.4862
+                           ],
+                           "yaw_deg": 347,
+                           "scale": 0.7292924
+                        },
+                        {
+                           "position": [
+                              1075.189,
+                              0,
+                              1503.43
+                           ],
+                           "yaw_deg": 34,
+                           "scale": 0.7518888
+                        },
+                        {
+                           "position": [
+                              1061.7852,
+                              0,
+                              1502.5509
+                           ],
+                           "yaw_deg": 81,
+                           "scale": 0.59302056
+                        },
+                        {
+                           "position": [
+                              1023.4537,
+                              0,
+                              1526.1016
+                           ],
+                           "yaw_deg": 128,
+                           "scale": 0.5576394
+                        },
+                        {
+                           "position": [
+                              1035.9259,
+                              0,
+                              1524.5571
+                           ],
+                           "yaw_deg": 175,
+                           "scale": 0.64237463
+                        },
+                        {
+                           "position": [
+                              968.5497,
+                              0,
+                              1503.5939
+                           ],
+                           "yaw_deg": 222,
+                           "scale": 0.84450984
+                        },
+                        {
+                           "position": [
+                              985.27985,
+                              0,
+                              1507.9579
+                           ],
+                           "yaw_deg": 269,
+                           "scale": 0.97504914
+                        },
+                        {
+                           "position": [
+                              1026.7289,
+                              0,
+                              1536.9613
+                           ],
+                           "yaw_deg": 316,
+                           "scale": 0.93939227
+                        },
+                        {
+                           "position": [
+                              1038.5951,
+                              0,
+                              1488.0646
+                           ],
+                           "yaw_deg": 3,
+                           "scale": 0.8048421
+                        }
+                     ],
+                     "placements_on_terrain": true
+                  },
+                  {
+                     "mesh": "meshes/fern.glb",
+                     "lod1_mesh": "",
+                     "material": "",
+                     "part_materials": [],
+                     "lod1_distance_m": 30,
+                     "impostor_distance_m": 0,
+                     "cull_distance_m": 55,
+                     "fade_width_m": 8,
+                     "density_per_m2": 0.35,
+                     "min_scale": 0.6,
+                     "max_scale": 1.3,
+                     "min_height_m": -10000,
+                     "max_height_m": 10000,
+                     "min_normal_y": 0.7,
+                     "splat_layer": 1,
+                     "min_splat_weight": 0.4,
+                     "cast_shadows": false,
+                     "trunk_sway": 1,
+                     "branch_flutter": 1,
+                     "leaf_jitter": 1,
+                     "placements": [],
+                     "placements_on_terrain": true
+                  },
+                  {
+                     "mesh": "meshes/bush.glb",
+                     "lod1_mesh": "",
+                     "material": "",
+                     "part_materials": [],
+                     "lod1_distance_m": 30,
+                     "impostor_distance_m": 0,
+                     "cull_distance_m": 70,
+                     "fade_width_m": 8,
+                     "density_per_m2": 0.06,
+                     "min_scale": 0.35,
+                     "max_scale": 0.9,
+                     "min_height_m": -10000,
+                     "max_height_m": 10000,
+                     "min_normal_y": 0.7,
+                     "splat_layer": 1,
+                     "min_splat_weight": 0.4,
+                     "cast_shadows": true,
+                     "trunk_sway": 1,
+                     "branch_flutter": 1,
+                     "leaf_jitter": 1,
+                     "placements": [],
+                     "placements_on_terrain": true
+                  }
+               ],
+               "seed": 7,
+               "max_instances": 300000,
+               "area_min": [
+                  0,
+                  0
+               ],
+               "area_max": [
+                  0,
+                  0
+               ],
+               "placement_masks": [
+                  "terrain/foliage_mask.png"
+               ],
+               "respect_holes": false,
+               "visible": true
+            }
+         }
+      },
+      {
+         "id": "lake",
+         "name": "lake",
+         "components": {
+            "Transform": {
+               "position": [
+                  -60,
+                  0,
+                  -230
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "WaterSurface": {
+               "visible": true,
+               "sea_level_y": 0.35,
+               "wave_mode": "gerstner",
+               "wave_height_m": 0.06,
+               "wave_length_m": 5,
+               "wind_speed_mps": 2,
+               "wind_dir_deg": 0,
+               "wind_spread": 0.7,
+               "choppiness": 0.2,
+               "wave_speed_scale": 1,
+               "wave_seed": 1,
+               "absorption_rgb": [
+                  0.35,
+                  0.12,
+                  0.08
+               ],
+               "scatter_color": [
+                  0.02,
+                  0.08,
+                  0.07
+               ],
+               "scatter_strength": 0.6,
+               "max_depth_m": 60,
+               "edge_fade_m": 0.15,
+               "shore_foam_depth_m": 1.2,
+               "shore_foam_intensity": 0.05,
+               "crest_foam_threshold": 0,
+               "crest_foam_intensity": 0,
+               "foam_texture": "",
+               "shore_foam_mask": "",
+               "detail_normal_texture": "",
+               "clipmap_levels": 6,
+               "clipmap_cell_m": 0.5,
+               "reflection_mode": "ssr",
+               "reflection_strength": 1,
+               "caustics_intensity": 0.3,
+               "caustics_scale_m": 6,
+               "caustics_max_depth_m": 12,
+               "wet_band_m": 0.6,
+               "wet_runup_m": 0.8,
+               "wet_darken": 0.5,
+               "wet_roughness_drop": 0.7,
+               "bounds_xz": [
+                  -305,
+                  -445,
+                  185,
+                  -15
+               ],
+               "radius_m": 0,
+               "edge_softness_m": 2
+            }
+         }
+      },
+      {
+         "id": "cabin_wood",
+         "name": "cabin_wood",
+         "components": {
+            "Transform": {
+               "position": [
+                  6,
+                  2.3022811,
+                  -2
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  -20,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "meshes/cabin_wood.glb",
+               "material": "materials/wood_planks.yun.mat.json",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "mesh",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.5,
+               "height": 1,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "cabin_roof",
+         "name": "cabin_roof",
+         "components": {
+            "Transform": {
+               "position": [
+                  6,
+                  2.3022811,
+                  -2
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  -20,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "meshes/cabin_roof.glb",
+               "material": "materials/metal_roof.yun.mat.json",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "cabin_trim",
+         "name": "cabin_trim",
+         "components": {
+            "Transform": {
+               "position": [
+                  6,
+                  2.3022811,
+                  -2
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  -20,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "meshes/cabin_trim.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "mesh",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.5,
+               "height": 1,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "chimney_smoke",
+         "name": "chimney_smoke",
+         "components": {
+            "Transform": {
+               "position": [
+                  7.9650626,
+                  7.837113,
+                  -2.136118
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "VfxEffect": {
+               "recipe": "vfx/chimney_smoke.yun.vfx.json",
+               "tier": "medium",
+               "enabled": true
+            }
+         }
+      },
+      {
+         "id": "tree_col_00",
+         "name": "tree_col_00",
+         "components": {
+            "Transform": {
+               "position": [
+                  36.60035,
+                  4.7085814,
+                  39.833782
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.3127586,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_01",
+         "name": "tree_col_01",
+         "components": {
+            "Transform": {
+               "position": [
+                  59.901134,
+                  4.8205395,
+                  23.498756
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.26221183,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_02",
+         "name": "tree_col_02",
+         "components": {
+            "Transform": {
+               "position": [
+                  -7.806294,
+                  4.235864,
+                  57.28955
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.38158196,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_03",
+         "name": "tree_col_03",
+         "components": {
+            "Transform": {
+               "position": [
+                  41.307724,
+                  4.701252,
+                  -3.7975101
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.30874413,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_04",
+         "name": "tree_col_04",
+         "components": {
+            "Transform": {
+               "position": [
+                  21.501783,
+                  4.550161,
+                  46.35929
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.26091734,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_05",
+         "name": "tree_col_05",
+         "components": {
+            "Transform": {
+               "position": [
+                  -21.006882,
+                  4.399424,
+                  39.65261
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.2769614,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_06",
+         "name": "tree_col_06",
+         "components": {
+            "Transform": {
+               "position": [
+                  -42.11537,
+                  4.791831,
+                  28.34376
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.30073795,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_07",
+         "name": "tree_col_07",
+         "components": {
+            "Transform": {
+               "position": [
+                  35.872738,
+                  4.719314,
+                  -20.270773
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.27756125,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_08",
+         "name": "tree_col_08",
+         "components": {
+            "Transform": {
+               "position": [
+                  35.985542,
+                  4.653526,
+                  8.242154
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.3111493,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_09",
+         "name": "tree_col_09",
+         "components": {
+            "Transform": {
+               "position": [
+                  54.122757,
+                  4.6193523,
+                  -3.0603476
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.38855958,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_10",
+         "name": "tree_col_10",
+         "components": {
+            "Transform": {
+               "position": [
+                  28.9706,
+                  4.7314363,
+                  25.81092
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.34315693,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_11",
+         "name": "tree_col_11",
+         "components": {
+            "Transform": {
+               "position": [
+                  23.066673,
+                  4.6087046,
+                  21.715614
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.28777227,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_12",
+         "name": "tree_col_12",
+         "components": {
+            "Transform": {
+               "position": [
+                  -13.14493,
+                  4.292901,
+                  38.78306
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.28848556,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_13",
+         "name": "tree_col_13",
+         "components": {
+            "Transform": {
+               "position": [
+                  26.84115,
+                  4.5668716,
+                  39.9286
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.24751571,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_14",
+         "name": "tree_col_14",
+         "components": {
+            "Transform": {
+               "position": [
+                  -11.85291,
+                  4.691283,
+                  13.091254
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.3063078,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_15",
+         "name": "tree_col_15",
+         "components": {
+            "Transform": {
+               "position": [
+                  55.02276,
+                  4.6234155,
+                  -11.685826
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.2923752,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_16",
+         "name": "tree_col_16",
+         "components": {
+            "Transform": {
+               "position": [
+                  15.772333,
+                  4.5085125,
+                  53.170914
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.3862618,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_17",
+         "name": "tree_col_17",
+         "components": {
+            "Transform": {
+               "position": [
+                  -37.479008,
+                  4.5473113,
+                  41.441463
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.2483067,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_18",
+         "name": "tree_col_18",
+         "components": {
+            "Transform": {
+               "position": [
+                  42.964672,
+                  4.815909,
+                  42.023796
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.24516207,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_19",
+         "name": "tree_col_19",
+         "components": {
+            "Transform": {
+               "position": [
+                  -0.986916,
+                  4.669194,
+                  13.086631
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.23912717,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_20",
+         "name": "tree_col_20",
+         "components": {
+            "Transform": {
+               "position": [
+                  43.725067,
+                  4.6075463,
+                  -15.736887
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.30048218,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_21",
+         "name": "tree_col_21",
+         "components": {
+            "Transform": {
+               "position": [
+                  28.496038,
+                  4.6702,
+                  7.6425066
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.34433964,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_22",
+         "name": "tree_col_22",
+         "components": {
+            "Transform": {
+               "position": [
+                  12.113685,
+                  4.494728,
+                  48.03789
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.28291067,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_23",
+         "name": "tree_col_23",
+         "components": {
+            "Transform": {
+               "position": [
+                  21.641014,
+                  4.583988,
+                  37.453766
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.38937247,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_24",
+         "name": "tree_col_24",
+         "components": {
+            "Transform": {
+               "position": [
+                  -14.915995,
+                  4.309786,
+                  29.211292
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.2814941,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_25",
+         "name": "tree_col_25",
+         "components": {
+            "Transform": {
+               "position": [
+                  44.521645,
+                  4.622755,
+                  8.036052
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.35056192,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_26",
+         "name": "tree_col_26",
+         "components": {
+            "Transform": {
+               "position": [
+                  -2.7390628,
+                  4.326826,
+                  42.47942
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.22362207,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_27",
+         "name": "tree_col_27",
+         "components": {
+            "Transform": {
+               "position": [
+                  11.759657,
+                  4.5011826,
+                  31.605755
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.3144533,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_28",
+         "name": "tree_col_28",
+         "components": {
+            "Transform": {
+               "position": [
+                  6.3136115,
+                  4.4993677,
+                  25.600616
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.2544003,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_29",
+         "name": "tree_col_29",
+         "components": {
+            "Transform": {
+               "position": [
+                  -30.390259,
+                  4.3443694,
+                  45.432568
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.24946494,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_30",
+         "name": "tree_col_30",
+         "components": {
+            "Transform": {
+               "position": [
+                  21.351162,
+                  4.720732,
+                  7.6739016
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.31882557,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_31",
+         "name": "tree_col_31",
+         "components": {
+            "Transform": {
+               "position": [
+                  -1.3982602,
+                  4.2087917,
+                  51.856842
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.2562691,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_32",
+         "name": "tree_col_32",
+         "components": {
+            "Transform": {
+               "position": [
+                  27.928093,
+                  4.7886095,
+                  -18.631384
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.2548149,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_33",
+         "name": "tree_col_33",
+         "components": {
+            "Transform": {
+               "position": [
+                  -30.92951,
+                  4.6657624,
+                  19.21225
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.38587752,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_34",
+         "name": "tree_col_34",
+         "components": {
+            "Transform": {
+               "position": [
+                  -21.28834,
+                  4.5809174,
+                  20.7009
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.31126285,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_35",
+         "name": "tree_col_35",
+         "components": {
+            "Transform": {
+               "position": [
+                  -13.438761,
+                  4.2445703,
+                  54.486626
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.28737575,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_36",
+         "name": "tree_col_36",
+         "components": {
+            "Transform": {
+               "position": [
+                  -46.397293,
+                  5.1307,
+                  -1.9680085
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.3642005,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_37",
+         "name": "tree_col_37",
+         "components": {
+            "Transform": {
+               "position": [
+                  51.59142,
+                  4.8483033,
+                  26.844318
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.26698682,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_38",
+         "name": "tree_col_38",
+         "components": {
+            "Transform": {
+               "position": [
+                  -51.476772,
+                  5.0744886,
+                  10.028836
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.2531269,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_39",
+         "name": "tree_col_39",
+         "components": {
+            "Transform": {
+               "position": [
+                  34.602413,
+                  4.6951485,
+                  -9.779826
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.299419,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_40",
+         "name": "tree_col_40",
+         "components": {
+            "Transform": {
+               "position": [
+                  -51.923523,
+                  5.4185743,
+                  -6.485248
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.3904524,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_41",
+         "name": "tree_col_41",
+         "components": {
+            "Transform": {
+               "position": [
+                  12.733978,
+                  4.6399755,
+                  14.553806
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.36480218,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_42",
+         "name": "tree_col_42",
+         "components": {
+            "Transform": {
+               "position": [
+                  -44.322594,
+                  4.97352,
+                  9.0169525
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.26492375,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_43",
+         "name": "tree_col_43",
+         "components": {
+            "Transform": {
+               "position": [
+                  -36.38222,
+                  4.8368115,
+                  23.967215
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.2542406,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_44",
+         "name": "tree_col_44",
+         "components": {
+            "Transform": {
+               "position": [
+                  51.78521,
+                  4.5984983,
+                  -21.212793
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.267616,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_45",
+         "name": "tree_col_45",
+         "components": {
+            "Transform": {
+               "position": [
+                  -26.200993,
+                  4.519045,
+                  32.131676
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.39860985,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_46",
+         "name": "tree_col_46",
+         "components": {
+            "Transform": {
+               "position": [
+                  36.966713,
+                  4.6796474,
+                  25.013206
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.30816692,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_47",
+         "name": "tree_col_47",
+         "components": {
+            "Transform": {
+               "position": [
+                  -23.54165,
+                  4.7165604,
+                  9.1085005
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.23231514,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_48",
+         "name": "tree_col_48",
+         "components": {
+            "Transform": {
+               "position": [
+                  47.710716,
+                  4.7708716,
+                  38.875656
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.2798613,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_49",
+         "name": "tree_col_49",
+         "components": {
+            "Transform": {
+               "position": [
+                  -18.12175,
+                  4.7100983,
+                  10.077791
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.28844523,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_50",
+         "name": "tree_col_50",
+         "components": {
+            "Transform": {
+               "position": [
+                  27.738668,
+                  4.6439953,
+                  33.02862
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.38139993,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_51",
+         "name": "tree_col_51",
+         "components": {
+            "Transform": {
+               "position": [
+                  -37.29783,
+                  5.068986,
+                  -0.58420414
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.31915322,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_52",
+         "name": "tree_col_52",
+         "components": {
+            "Transform": {
+               "position": [
+                  33.41147,
+                  4.590683,
+                  13.4550085
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.31335402,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_53",
+         "name": "tree_col_53",
+         "components": {
+            "Transform": {
+               "position": [
+                  9.8840475,
+                  4.289646,
+                  54.29412
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.25415584,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_54",
+         "name": "tree_col_54",
+         "components": {
+            "Transform": {
+               "position": [
+                  34.41906,
+                  4.733374,
+                  -3.8675077
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.30241448,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_55",
+         "name": "tree_col_55",
+         "components": {
+            "Transform": {
+               "position": [
+                  54.770782,
+                  4.693247,
+                  14.32531
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.3237652,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_56",
+         "name": "tree_col_56",
+         "components": {
+            "Transform": {
+               "position": [
+                  -31.969692,
+                  4.743888,
+                  10.8135395
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.3991737,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_57",
+         "name": "tree_col_57",
+         "components": {
+            "Transform": {
+               "position": [
+                  5.153688,
+                  4.9081964,
+                  9.601787
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.23850417,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_58",
+         "name": "tree_col_58",
+         "components": {
+            "Transform": {
+               "position": [
+                  -6.8628454,
+                  4.2882757,
+                  46.32716
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.22112891,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_59",
+         "name": "tree_col_59",
+         "components": {
+            "Transform": {
+               "position": [
+                  -9.711932,
+                  4.366917,
+                  26.57165
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.32396084,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_60",
+         "name": "tree_col_60",
+         "components": {
+            "Transform": {
+               "position": [
+                  25.059467,
+                  4.81658,
+                  -0.7085341
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.3026957,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_61",
+         "name": "tree_col_61",
+         "components": {
+            "Transform": {
+               "position": [
+                  1.8817785,
+                  4.545304,
+                  19.486172
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.29171696,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_62",
+         "name": "tree_col_62",
+         "components": {
+            "Transform": {
+               "position": [
+                  51.18896,
+                  4.5913806,
+                  3.4300315
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.30075553,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_63",
+         "name": "tree_col_63",
+         "components": {
+            "Transform": {
+               "position": [
+                  37.78512,
+                  4.6881347,
+                  2.5509493
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.23720822,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_64",
+         "name": "tree_col_64",
+         "components": {
+            "Transform": {
+               "position": [
+                  -0.5463383,
+                  4.457426,
+                  26.101597
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.22305578,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_65",
+         "name": "tree_col_65",
+         "components": {
+            "Transform": {
+               "position": [
+                  11.925913,
+                  4.45982,
+                  24.557175
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.25694987,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_66",
+         "name": "tree_col_66",
+         "components": {
+            "Transform": {
+               "position": [
+                  -55.450325,
+                  5.271766,
+                  3.5938246
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.33780393,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_67",
+         "name": "tree_col_67",
+         "components": {
+            "Transform": {
+               "position": [
+                  -38.72015,
+                  4.967357,
+                  7.9578733
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.39001966,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_68",
+         "name": "tree_col_68",
+         "components": {
+            "Transform": {
+               "position": [
+                  2.7288759,
+                  4.3818755,
+                  36.961334
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.37575692,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "tree_col_69",
+         "name": "tree_col_69",
+         "components": {
+            "Transform": {
+               "position": [
+                  14.595144,
+                  4.862383,
+                  -11.935374
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "capsule",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.32193685,
+               "height": 6,
+               "friction": 0.5,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      }
+   ]
+}

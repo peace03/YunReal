@@ -1,0 +1,123 @@
+[
+ {
+  "tool": "mesh.generate",
+  "args": {
+   "recipe_path": "recipes/cabin_wood.recipe.json",
+   "output_path": "meshes/cabin_wood.glb",
+   "overwrite": true
+  }
+ },
+ {
+  "tool": "mesh.generate",
+  "args": {
+   "recipe_path": "recipes/cabin_roof.recipe.json",
+   "output_path": "meshes/cabin_roof.glb",
+   "overwrite": true
+  }
+ },
+ {
+  "tool": "mesh.generate",
+  "args": {
+   "recipe_path": "recipes/cabin_trim.recipe.json",
+   "output_path": "meshes/cabin_trim.glb",
+   "overwrite": true
+  }
+ },
+ {
+  "tool": "mesh.generate",
+  "args": {
+   "recipe_path": "recipes/conifer.recipe.json",
+   "output_path": "meshes/conifer.glb",
+   "overwrite": true
+  }
+ },
+ {
+  "tool": "mesh.generate",
+  "args": {
+   "recipe_path": "recipes/bush.recipe.json",
+   "output_path": "meshes/bush.glb",
+   "overwrite": true
+  }
+ },
+ {
+  "tool": "material.write",
+  "args": {
+   "material_path": "materials/wood_planks.yun.mat.json",
+   "merge": false,
+   "textures": {
+    "albedo": "textures/wood_planks_albedo.png",
+    "normal": "textures/wood_planks_normal.png",
+    "metallic_roughness": "textures/wood_planks_orm.png",
+    "occlusion": "textures/wood_planks_orm.png"
+   },
+   "base_color_factor": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "metallic_factor": 1.0,
+   "roughness_factor": 1.0
+  }
+ },
+ {
+  "tool": "material.write",
+  "args": {
+   "material_path": "materials/metal_roof.yun.mat.json",
+   "merge": false,
+   "textures": {
+    "albedo": "textures/metal_roof_albedo.png",
+    "normal": "textures/metal_roof_normal.png",
+    "metallic_roughness": "textures/metal_roof_orm.png",
+    "occlusion": "textures/metal_roof_orm.png"
+   },
+   "base_color_factor": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "metallic_factor": 1.0,
+   "roughness_factor": 1.0
+  }
+ },
+ {
+  "tool": "material.write",
+  "args": {
+   "material_path": "materials/bark.yun.mat.json",
+   "merge": false,
+   "textures": {
+    "albedo": "textures/bark_albedo.png",
+    "normal": "textures/bark_normal.png",
+    "metallic_roughness": "textures/bark_orm.png",
+    "occlusion": "textures/bark_orm.png"
+   },
+   "base_color_factor": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "metallic_factor": 1.0,
+   "roughness_factor": 1.0
+  }
+ },
+ {
+  "tool": "scene.load",
+  "args": {
+   "scene_path": "docs/experiments/prompt_to_scene/scene_a/forest_cabin.yun.scene.json"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1280,
+   "height": 720,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/scene_a/out/it01",
+   "frames": 24
+  }
+ }
+]

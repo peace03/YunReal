@@ -1,0 +1,74 @@
+[
+ {
+  "tool": "scene.load",
+  "args": {
+   "scene_path": "docs/experiments/prompt_to_scene/scene_a/walktest_cabin.yun.scene.json"
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 300
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 300
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 300
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 300
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 300
+  }
+ },
+ {
+  "tool": "scene.load",
+  "args": {
+   "scene_path": "docs/experiments/prompt_to_scene/scene_a/walktest_tree.yun.scene.json"
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 300
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 300
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 300
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 300
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 300
+  }
+ }
+]

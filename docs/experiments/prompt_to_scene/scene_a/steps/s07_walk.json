@@ -1,0 +1,92 @@
+[
+ {
+  "tool": "scene.load",
+  "args": {
+   "scene_path": "docs/experiments/prompt_to_scene/scene_a/forest_cabin.yun.scene.json"
+  }
+ },
+ {
+  "tool": "scene.apply_look_preset",
+  "args": {
+   "look_preset": "cine_golden_hour",
+   "look_overrides": {
+    "sun_elevation_deg": 5,
+    "sun_azimuth_deg": 180,
+    "post_process_volume": {
+     "auto_exposure_enabled": false,
+     "exposure_ev": 1.0,
+     "fog_density": 0.003,
+     "fog_height_falloff": 0.03,
+     "aerial_perspective_strength": 1.0
+    },
+    "sky_atmosphere": {
+     "cloud_enabled": true
+    }
+   }
+  }
+ },
+ {
+  "tool": "scene.save",
+  "args": {
+   "scene_path": "docs/experiments/prompt_to_scene/scene_a/forest_cabin_final.yun.scene.json"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/0/components/Transform/rotation_euler_deg",
+     "value": [
+      0.0,
+      -35.8,
+      0.0
+     ]
+    },
+    {
+     "op": "replace",
+     "path": "/entities/0/components/ScriptComponent/props_json",
+     "value": "{\"autoWalkSec\": 20}"
+    }
+   ]
+  },
+  "max": 1
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 60
+  }
+ },
+ {
+  "tool": "scene.inspect",
+  "args": {
+   "entity_id": "player"
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 600
+  }
+ },
+ {
+  "tool": "scene.inspect",
+  "args": {
+   "entity_id": "player"
+  }
+ },
+ {
+  "tool": "sim.step",
+  "args": {
+   "steps": 600
+  }
+ },
+ {
+  "tool": "scene.inspect",
+  "args": {
+   "entity_id": "player"
+  }
+ }
+]

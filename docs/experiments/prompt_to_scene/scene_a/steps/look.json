@@ -1,0 +1,22 @@
+{
+ "look": {
+  "tool": "scene.apply_look_preset",
+  "args": {
+   "look_preset": "cine_golden_hour",
+   "look_overrides": {
+    "sun_elevation_deg": 5,
+    "sun_azimuth_deg": 180,
+    "post_process_volume": {
+     "auto_exposure_enabled": false,
+     "exposure_ev": 1.0,
+     "fog_density": 0.003,
+     "fog_height_falloff": 0.03,
+     "aerial_perspective_strength": 1.0
+    },
+    "sky_atmosphere": {
+     "cloud_enabled": true
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,42 @@
+{
+ "version": "0",
+ "name": "chimney_smoke",
+ "seed": 3,
+ "prewarm_sec": 6.0,
+ "bounds": {
+  "min": [
+   -2.0,
+   0.0,
+   -2.0
+  ],
+  "max": [
+   2.0,
+   6.0,
+   2.0
+  ]
+ },
+ "layers": [
+  {
+   "name": "smoke",
+   "motif": "smoke",
+   "count": 60,
+   "lifetime_sec": 7.0,
+   "size": [
+    0.4,
+    2.6
+   ],
+   "color_start": [
+    0.55,
+    0.55,
+    0.58,
+    0.22
+   ],
+   "color_end": [
+    0.6,
+    0.6,
+    0.65,
+    0.0
+   ]
+  }
+ ]
+}

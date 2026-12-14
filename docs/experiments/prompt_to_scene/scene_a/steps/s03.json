@@ -1,0 +1,136 @@
+[
+ {
+  "tool": "scene.load",
+  "args": {
+   "scene_path": "docs/experiments/prompt_to_scene/scene_a/forest_cabin.yun.scene.json"
+  }
+ },
+ {
+  "tool": "scene.apply_look_preset",
+  "args": {
+   "look_preset": "cine_golden_hour",
+   "look_overrides": {
+    "sun_elevation_deg": 5,
+    "sun_azimuth_deg": 0,
+    "post_process_volume": {
+     "auto_exposure_enabled": false,
+     "exposure_ev": 0.3,
+     "fog_density": 0.004,
+     "fog_height_falloff": 0.05,
+     "aerial_perspective_strength": 1.0
+    },
+    "sky_atmosphere": {
+     "cloud_enabled": true
+    }
+   }
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 960,
+   "height": 540,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/scene_a/out/it03_az0",
+   "frames": 24
+  }
+ },
+ {
+  "tool": "scene.apply_look_preset",
+  "args": {
+   "look_preset": "cine_golden_hour",
+   "look_overrides": {
+    "sun_elevation_deg": 5,
+    "sun_azimuth_deg": 90,
+    "post_process_volume": {
+     "auto_exposure_enabled": false,
+     "exposure_ev": 0.3,
+     "fog_density": 0.004,
+     "fog_height_falloff": 0.05,
+     "aerial_perspective_strength": 1.0
+    },
+    "sky_atmosphere": {
+     "cloud_enabled": true
+    }
+   }
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 960,
+   "height": 540,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/scene_a/out/it03_az90",
+   "frames": 24
+  }
+ },
+ {
+  "tool": "scene.apply_look_preset",
+  "args": {
+   "look_preset": "cine_golden_hour",
+   "look_overrides": {
+    "sun_elevation_deg": 5,
+    "sun_azimuth_deg": 180,
+    "post_process_volume": {
+     "auto_exposure_enabled": false,
+     "exposure_ev": 0.3,
+     "fog_density": 0.004,
+     "fog_height_falloff": 0.05,
+     "aerial_perspective_strength": 1.0
+    },
+    "sky_atmosphere": {
+     "cloud_enabled": true
+    }
+   }
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 960,
+   "height": 540,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/scene_a/out/it03_az180",
+   "frames": 24
+  }
+ },
+ {
+  "tool": "scene.apply_look_preset",
+  "args": {
+   "look_preset": "cine_golden_hour",
+   "look_overrides": {
+    "sun_elevation_deg": 5,
+    "sun_azimuth_deg": 270,
+    "post_process_volume": {
+     "auto_exposure_enabled": false,
+     "exposure_ev": 0.3,
+     "fog_density": 0.004,
+     "fog_height_falloff": 0.05,
+     "aerial_perspective_strength": 1.0
+    },
+    "sky_atmosphere": {
+     "cloud_enabled": true
+    }
+   }
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 960,
+   "height": 540,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/scene_a/out/it03_az270",
+   "frames": 24
+  }
+ }
+]

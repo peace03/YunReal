@@ -1,0 +1,48 @@
+[
+ {
+  "tool": "mesh.generate",
+  "args": {
+   "recipe_path": "recipes/conifer.recipe.json",
+   "output_path": "meshes/conifer.glb",
+   "overwrite": true
+  }
+ },
+ {
+  "tool": "scene.load",
+  "args": {
+   "scene_path": "docs/experiments/prompt_to_scene/scene_a/forest_cabin.yun.scene.json"
+  }
+ },
+ {
+  "tool": "scene.apply_look_preset",
+  "args": {
+   "look_preset": "cine_golden_hour",
+   "look_overrides": {
+    "sun_elevation_deg": 5,
+    "sun_azimuth_deg": 180,
+    "post_process_volume": {
+     "auto_exposure_enabled": false,
+     "exposure_ev": 1.0,
+     "fog_density": 0.003,
+     "fog_height_falloff": 0.03,
+     "aerial_perspective_strength": 1.0
+    },
+    "sky_atmosphere": {
+     "cloud_enabled": true
+    }
+   }
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1280,
+   "height": 720,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/scene_a/out/it06_player",
+   "frames": 24
+  }
+ }
+]

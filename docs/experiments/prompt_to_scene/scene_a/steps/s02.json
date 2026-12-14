@@ -1,0 +1,49 @@
+[
+ {
+  "tool": "mesh.generate",
+  "args": {
+   "recipe_path": "recipes/conifer.recipe.json",
+   "output_path": "meshes/conifer.glb",
+   "overwrite": true
+  }
+ },
+ {
+  "tool": "mesh.generate",
+  "args": {
+   "recipe_path": "recipes/fern.recipe.json",
+   "output_path": "meshes/fern.glb",
+   "overwrite": true
+  }
+ },
+ {
+  "tool": "scene.load",
+  "args": {
+   "scene_path": "docs/experiments/prompt_to_scene/scene_a/forest_cabin.yun.scene.json"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1280,
+   "height": 720,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/scene_a/out/it02_player",
+   "frames": 24
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1280,
+   "height": 720,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/scene_a/out/it02_review",
+   "frames": 24,
+   "camera_entity": "review_cam"
+  }
+ }
+]
