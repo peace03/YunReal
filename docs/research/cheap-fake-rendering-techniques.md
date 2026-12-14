@@ -25,7 +25,7 @@
 | 반사 | IBL, 수면 평면 반사(`water_planar`), RT 반사(선택), `reflection_mode` | SSR·시차 보정 큐브맵 프로브는 확인 못 함 |
 | 물 | FFT 바다(`water_fft_*`), 해안·마루 거품, 카우스틱, 젖음 띠 | 거품은 이미 파라미터형(`shore_foam_*`, `crest_foam_*`) |
 | 지형 | Geometry Clipmap, 스플랫·높이 블렌드, 가상 텍스처(SVT), 매크로 노말 | 원경 산은 지형 클립맵이 담당 |
-| 데칼 | `Decal` 컴포넌트, `decal.slang` | 조건: 데칼 VFX 모티프와는 별개 |
+| 데칼 | `Decal` 컴포넌트, `decal.slang` | VFX 레시피 `decal` 모티프와는 별개 |
 | 기타 | 메시렛 + Hi-Z 컬링, TAA, 모션 블러, DoF, 블룸, GTAO, 스키닝 | 군중용 VAT·애니메이션 임포스터는 확인 못 함(없다고 추정) |
 
 ## 3. 효과별 가짜 기법 후보
@@ -128,7 +128,7 @@
 | NVIDIA GPU Gems 1 6장 "Fire in the Vulcan Demo", GPU Gems 3 23장 "High-Speed, Off-Screen Particles"(Cantlay), 21장 "True Impostors" | 화염 카드, 오프스크린 파티클, 임포스터 | 책 내용, 기법만 참고 |
 | PavelDoGreat/WebGL-Fluid-Simulation (GitHub) | 2D 유체 베이크 구현 참고 | **MIT**(공개 검색으로 확인, 원 LICENSE는 직접 열어 재확인 필요). 사용 시 저작권·허가 고지를 유지하고 THIRD_PARTY에 추가 |
 | Ryan Brucks, "Octahedral Impostors" (shaderbits 블로그, 2018) | 임포스터 베이크·재질 | 블로그. 기법만 참고(엔진 쪽 구현은 이미 자체 작성) |
-| Weights/Horizon Zero Dawn 구름 (Schneider, SIGGRAPH 2015·2017) | 구름 레이마칭 + 시간 누적 | 발표. 기법만 참고 |
+| Horizon Zero Dawn 구름 (Schneider, SIGGRAPH 2015·2017) | 구름 레이마칭 + 시간 누적 | 발표. 기법만 참고 |
 | van Dongen, "Interior Mapping" (2008); Insomniac Spider-Man GDC 2018 | 인테리어 매핑 | 논문·발표. 기법만 참고 |
 | Tatarchuk, "Dynamic Parallax Occlusion Mapping" (I3D 2006) | POM | 논문. 기법만 참고 |
 | Valve, "Water Flow in Portal 2" (SIGGRAPH 2010) | 플로 맵 | 발표 |
