@@ -1,0 +1,116 @@
+[
+ {
+  "tool": "scene.load",
+  "args": {
+   "scene_path": "docs/experiments/prompt_to_scene/scene_c/forest_cabin_c.yun.scene.json"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 960,
+   "height": 540,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/scene_c/out/dbg_base",
+   "frames": 40,
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/3/components/PostProcessVolume/volumetric_fog_enabled",
+     "value": false
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 960,
+   "height": 540,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/scene_c/out/dbg_nofog",
+   "frames": 40,
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/3/components/PostProcessVolume/volumetric_fog_enabled",
+     "value": true
+    },
+    {
+     "op": "replace",
+     "path": "/entities/3/components/PostProcessVolume/gtao_intensity",
+     "value": 0.0
+    },
+    {
+     "op": "replace",
+     "path": "/entities/3/components/PostProcessVolume/contact_shadows_enabled",
+     "value": false
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 960,
+   "height": 540,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/scene_c/out/dbg_noao",
+   "frames": 40,
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/3/components/PostProcessVolume/gtao_intensity",
+     "value": 1.0
+    },
+    {
+     "op": "replace",
+     "path": "/entities/3/components/PostProcessVolume/contact_shadows_enabled",
+     "value": true
+    },
+    {
+     "op": "replace",
+     "path": "/entities/3/components/PostProcessVolume/aerial_perspective_strength",
+     "value": 0.0
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 960,
+   "height": 540,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/scene_c/out/dbg_noaerial",
+   "frames": 40,
+   "camera_entity": "review_cam"
+  }
+ }
+]

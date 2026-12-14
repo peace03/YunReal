@@ -1,0 +1,11 @@
+# 받은 에셋(재생성: python tools/fetch_assets.py)과 가공·생성물
+_dl/
+assets/
+terrain/
+meshes/
+materials/
+out/
+walktest_*.yun.scene.json
+scripts/
+vfx/
+__pycache__/

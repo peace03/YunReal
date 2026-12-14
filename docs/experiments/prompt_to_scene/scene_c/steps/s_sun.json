@@ -1,0 +1,151 @@
+[
+ {
+  "tool": "scene.load",
+  "args": {
+   "scene_path": "docs/experiments/prompt_to_scene/scene_c/forest_cabin_c.yun.scene.json"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/3/components/PostProcessVolume/fog_density",
+     "value": 0.004
+    },
+    {
+     "op": "replace",
+     "path": "/entities/3/components/PostProcessVolume/fog_anisotropy",
+     "value": 0.7
+    },
+    {
+     "op": "replace",
+     "path": "/entities/3/components/PostProcessVolume/fog_height_falloff",
+     "value": 0.02
+    },
+    {
+     "op": "replace",
+     "path": "/entities/3/components/PostProcessVolume/aerial_perspective_strength",
+     "value": 1.8
+    }
+   ]
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/2/components/Transform/rotation_euler_deg",
+     "value": [
+      -9.0,
+      140.0,
+      0.0
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 960,
+   "height": 540,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/scene_c/out/sun_140",
+   "frames": 40,
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/2/components/Transform/rotation_euler_deg",
+     "value": [
+      -9.0,
+      180.0,
+      0.0
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 960,
+   "height": 540,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/scene_c/out/sun_180",
+   "frames": 40,
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/2/components/Transform/rotation_euler_deg",
+     "value": [
+      -9.0,
+      230.0,
+      0.0
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 960,
+   "height": 540,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/scene_c/out/sun_230",
+   "frames": 40,
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/2/components/Transform/rotation_euler_deg",
+     "value": [
+      -9.0,
+      280.0,
+      0.0
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 960,
+   "height": 540,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/scene_c/out/sun_280",
+   "frames": 40,
+   "camera_entity": "review_cam"
+  }
+ }
+]

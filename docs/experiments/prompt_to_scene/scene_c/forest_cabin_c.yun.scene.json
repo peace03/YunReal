@@ -1,0 +1,2840 @@
+{
+ "version": "1.0",
+ "settings": {
+  "fixed_dt": 0.016666668,
+  "seed": 42,
+  "gravity": [
+   0.0,
+   -9.81,
+   0.0
+  ]
+ },
+ "entities": [
+  {
+   "id": "player",
+   "components": {
+    "Transform": {
+     "position": [
+      -7.0,
+      3.172545204852369,
+      16.0
+     ],
+     "rotation_euler_deg": [
+      3.0,
+      -5.0,
+      0.0
+     ]
+    },
+    "Camera": {
+     "fov_deg": 62.0,
+     "near_plane": 0.08,
+     "far_plane": 4000.0,
+     "primary": true
+    },
+    "CharacterController": {
+     "radius": 0.3,
+     "height": 1.75,
+     "eye_height": 1.6,
+     "max_slope_deg": 40.0,
+     "step_height": 0.3
+    },
+    "ScriptComponent": {
+     "module_path": "scripts/fp_walker.ts",
+     "props_json": "{}"
+    },
+    "AudioListener": {}
+   }
+  },
+  {
+   "id": "review_cam",
+   "components": {
+    "Transform": {
+     "position": [
+      -2.5,
+      4.0,
+      5.0
+     ],
+     "rotation_euler_deg": [
+      3.0,
+      -28.0,
+      0.0
+     ]
+    },
+    "Camera": {
+     "fov_deg": 60.0,
+     "near_plane": 0.1,
+     "far_plane": 4000.0,
+     "primary": false
+    }
+   }
+  },
+  {
+   "id": "sun",
+   "components": {
+    "Transform": {
+     "rotation_euler_deg": [
+      -9.0,
+      140.0,
+      0.0
+     ]
+    },
+    "DirectionalLight": {
+     "color": [
+      1.0,
+      0.7,
+      0.45
+     ],
+     "intensity_lux": 45000.0,
+     "cast_shadows": true,
+     "shadow_max_distance": 70.0
+    }
+   }
+  },
+  {
+   "id": "sky",
+   "components": {
+    "SkyAtmosphere": {
+     "dynamic_sky": true,
+     "sun_intensity": 22.0,
+     "cloud_enabled": true,
+     "cloud_coverage": 0.45,
+     "cloud_type": 0.3,
+     "cloud_density": 0.7,
+     "cloud_base_m": 1600.0,
+     "cloud_thickness_m": 1600.0,
+     "cloud_wind": [
+      4.0,
+      1.0
+     ]
+    },
+    "PostProcessVolume": {
+     "bloom_intensity": 0.12,
+     "bloom_threshold": 0.9,
+     "taa_enabled": true,
+     "volumetric_fog_enabled": true,
+     "fog_density": 0.0012,
+     "fog_anisotropy": 0.7,
+     "fog_max_distance": 2000.0,
+     "fog_height_falloff": 0.02,
+     "fog_base_height": 0.0,
+     "aerial_perspective_strength": 2.4,
+     "gtao_radius": 1.5,
+     "gtao_intensity": 1.0,
+     "tonemap_look": 1,
+     "tonemap_contrast": 1.05,
+     "tonemap_saturation": 1.0,
+     "exposure_ev": 1.3,
+     "auto_exposure_enabled": false,
+     "white_balance": [
+      1.04,
+      1.0,
+      0.92
+     ],
+     "vignette_intensity": 0.22,
+     "contact_shadows_enabled": true,
+     "micro_shadow_intensity": 0.6
+    },
+    "WindSettings": {
+     "direction": [
+      0.8,
+      0.6
+     ],
+     "strength": 0.4,
+     "gust_strength": 0.3
+    }
+   }
+  },
+  {
+   "id": "terrain",
+   "components": {
+    "Transform": {
+     "position": [
+      -1024.0,
+      0.0,
+      -1500.0
+     ]
+    },
+    "Terrain": {
+     "heightmap": "terrain/height.r16",
+     "heightmap_width": 1025,
+     "heightmap_height": 1025,
+     "sample_spacing_m": 2.0,
+     "height_scale": 700.0,
+     "height_offset": -12.0,
+     "splatmaps": [
+      "terrain/splat.png"
+     ],
+     "layers": [
+      {
+       "albedo": "_dl/mud_forest/mud_forest_diff_2k.jpg",
+       "normal": "_dl/mud_forest/mud_forest_nor_gl_2k.jpg",
+       "orm": "_dl/mud_forest/mud_forest_arm_2k.jpg",
+       "height": "_dl/mud_forest/mud_forest_disp_2k.png",
+       "tiling_m": 2.35
+      },
+      {
+       "albedo": "_dl/gravel/gravel_diff_2k.jpg",
+       "normal": "_dl/gravel/gravel_nor_gl_2k.jpg",
+       "orm": "_dl/gravel/gravel_arm_2k.jpg",
+       "height": "_dl/gravel/gravel_disp_2k.png",
+       "tiling_m": 2.0
+      },
+      {
+       "albedo": "_dl/mossy_rock/mossy_rock_diff_2k.jpg",
+       "normal": "_dl/mossy_rock/mossy_rock_nor_gl_2k.jpg",
+       "orm": "_dl/mossy_rock/mossy_rock_arm_2k.jpg",
+       "height": "_dl/mossy_rock/mossy_rock_disp_2k.png",
+       "tiling_m": 6.0
+      },
+      {
+       "albedo": "_dl/forrest_ground_01/forrest_ground_01_diff_2k.jpg",
+       "normal": "_dl/forrest_ground_01/forrest_ground_01_nor_gl_2k.jpg",
+       "orm": "_dl/forrest_ground_01/forrest_ground_01_arm_2k.jpg",
+       "height": "_dl/forrest_ground_01/forrest_ground_01_disp_2k.png",
+       "tiling_m": 2.0
+      }
+     ],
+     "cliff_layer": 0,
+     "cliff_slope_threshold": 0.7,
+     "macro_albedo": "terrain/macro.png",
+     "macro_tint_strength": 0.5,
+     "anti_tiling": true,
+     "compress_layers": true,
+     "steep_detail_tiling_m": 48.0,
+     "detail_fade_start_m": 60.0,
+     "detail_fade_end_m": 200.0
+    },
+    "FoliageField": {
+     "seed": 7,
+     "max_instances": 800000,
+     "placement_masks": [
+      "terrain/foliage_mask.png"
+     ],
+     "species": [
+      {
+       "mesh": "meshes/fir_c.glb",
+       "lod1_mesh": "meshes/fir_c_lod1.glb",
+       "density_per_m2": 0.006,
+       "splat_layer": 0,
+       "min_splat_weight": 0.5,
+       "min_scale": 0.9,
+       "max_scale": 2.4,
+       "min_normal_y": 0.6,
+       "lod1_distance_m": 11.0,
+       "impostor_distance_m": 36.0,
+       "cull_distance_m": 1800.0,
+       "fade_width_m": 6.0,
+       "part_materials": [
+        {
+         "part": "twig",
+         "material": "materials/twig.yun.mat.json"
+        }
+       ],
+       "trunk_sway": 0.3,
+       "branch_flutter": 0.5,
+       "placements": [
+        {
+         "position": [
+          1060.6003508494457,
+          0.0,
+          1539.833782922332
+         ],
+         "yaw_deg": 0.0,
+         "scale": 2.016465453209653
+        },
+        {
+         "position": [
+          1065.307724513049,
+          0.0,
+          1496.2024897551516
+         ],
+         "yaw_deg": 141.0,
+         "scale": 2.0034184659580694
+        },
+        {
+         "position": [
+          981.8846300240267,
+          0.0,
+          1528.3437589834227
+         ],
+         "yaw_deg": 282.0,
+         "scale": 1.9773982989448202
+        },
+        {
+         "position": [
+          1078.1227577434959,
+          0.0,
+          1496.9396524657748
+         ],
+         "yaw_deg": 63.0,
+         "scale": 2.262818606177572
+        },
+        {
+         "position": [
+          1010.8550696557265,
+          0.0,
+          1538.7830580401871
+         ],
+         "yaw_deg": 204.0,
+         "scale": 1.9375780918263443
+        },
+        {
+         "position": [
+          1079.0227599759246,
+          0.0,
+          1488.314173229055
+         ],
+         "yaw_deg": 345.0,
+         "scale": 1.950219448258593
+        },
+        {
+         "position": [
+          1066.964671743762,
+          0.0,
+          1542.0237974525348
+         ],
+         "yaw_deg": 126.0,
+         "scale": 1.796776739647489
+        },
+        {
+         "position": [
+          1052.4960379348272,
+          0.0,
+          1507.6425064637983
+         ],
+         "yaw_deg": 267.0,
+         "scale": 2.119103826155919
+        },
+        {
+         "position": [
+          1009.0840049775654,
+          0.0,
+          1529.2112914697618
+         ],
+         "yaw_deg": 48.0,
+         "scale": 1.9148558958348896
+        },
+        {
+         "position": [
+          1035.759656506079,
+          0.0,
+          1531.6057555334112
+         ],
+         "yaw_deg": 189.0,
+         "scale": 2.021973256149929
+        },
+        {
+         "position": [
+          1045.3511611684537,
+          0.0,
+          1507.6739015022702
+         ],
+         "yaw_deg": 330.0,
+         "scale": 2.0361831590496555
+        },
+        {
+         "position": [
+          993.0704898467724,
+          0.0,
+          1519.2122499183538
+         ],
+         "yaw_deg": 111.0,
+         "scale": 2.254101970835424
+        },
+        {
+         "position": [
+          977.6027071505891,
+          0.0,
+          1498.0319914550794
+         ],
+         "yaw_deg": 252.0,
+         "scale": 2.1836515922992854
+        },
+        {
+         "position": [
+          1058.6024116959202,
+          0.0,
+          1490.220173910573
+         ],
+         "yaw_deg": 33.0,
+         "scale": 1.9731116769602506
+        },
+        {
+         "position": [
+          979.6774079226809,
+          0.0,
+          1509.0169525827691
+         ],
+         "yaw_deg": 174.0,
+         "scale": 1.8610021626070652
+        },
+        {
+         "position": [
+          997.7990069753264,
+          0.0,
+          1532.1316765257952
+         ],
+         "yaw_deg": 315.0,
+         "scale": 2.2954819861948845
+        },
+        {
+         "position": [
+          1071.710717889075,
+          0.0,
+          1538.8756547313665
+         ],
+         "yaw_deg": 96.0,
+         "scale": 1.909549214565358
+        },
+        {
+         "position": [
+          986.7021710533731,
+          0.0,
+          1499.415795844993
+         ],
+         "yaw_deg": 237.0,
+         "scale": 2.03724792075459
+        },
+        {
+         "position": [
+          1058.419059933547,
+          0.0,
+          1496.132492410579
+         ],
+         "yaw_deg": 18.0,
+         "scale": 1.9828470584057158
+        },
+        {
+         "position": [
+          1029.153688029342,
+          0.0,
+          1509.6017866360817
+         ],
+         "yaw_deg": 159.0,
+         "scale": 1.7751385591930298
+        },
+        {
+         "position": [
+          1049.05946800542,
+          0.0,
+          1499.291465857584
+         ],
+         "yaw_deg": 300.0,
+         "scale": 1.9837609680039243
+        },
+        {
+         "position": [
+          1061.7851192813432,
+          0.0,
+          1502.5509492522908
+         ],
+         "yaw_deg": 81.0,
+         "scale": 1.7709267178475003
+        },
+        {
+         "position": [
+          968.549676723506,
+          0.0,
+          1503.5938247183992
+         ],
+         "yaw_deg": 222.0,
+         "scale": 2.0978627814013255
+        },
+        {
+         "position": [
+          1038.5951446300696,
+          0.0,
+          1488.064625347588
+         ],
+         "yaw_deg": 3.0,
+         "scale": 2.046294719073828
+        },
+        {
+         "position": [
+          1038.5,
+          0.0,
+          1504.0
+         ],
+         "yaw_deg": 144.0,
+         "scale": 2.56
+        }
+       ]
+      },
+      {
+       "mesh": "meshes/fir_b.glb",
+       "lod1_mesh": "meshes/fir_b_lod1.glb",
+       "density_per_m2": 0.005,
+       "splat_layer": 0,
+       "min_splat_weight": 0.5,
+       "min_scale": 0.9,
+       "max_scale": 2.4,
+       "min_normal_y": 0.6,
+       "lod1_distance_m": 11.0,
+       "impostor_distance_m": 36.0,
+       "cull_distance_m": 1800.0,
+       "fade_width_m": 6.0,
+       "part_materials": [
+        {
+         "part": "twig",
+         "material": "materials/twig.yun.mat.json"
+        }
+       ],
+       "trunk_sway": 0.3,
+       "branch_flutter": 0.5,
+       "placements": [
+        {
+         "position": [
+          1083.9011338078085,
+          0.0,
+          1523.4987567167386
+         ],
+         "yaw_deg": 47.0,
+         "scale": 1.852188467976847
+        },
+        {
+         "position": [
+          1045.5017839625639,
+          0.0,
+          1546.3592927443879
+         ],
+         "yaw_deg": 188.0,
+         "scale": 1.8479813372191314
+        },
+        {
+         "position": [
+          1059.872738915576,
+          0.0,
+          1479.729228017148
+         ],
+         "yaw_deg": 329.0,
+         "scale": 1.9020740227761976
+        },
+        {
+         "position": [
+          1052.9706004033376,
+          0.0,
+          1525.8109200631102
+         ],
+         "yaw_deg": 110.0,
+         "scale": 2.11526004924499
+        },
+        {
+         "position": [
+          1050.8411505580955,
+          0.0,
+          1539.9285999486403
+         ],
+         "yaw_deg": 251.0,
+         "scale": 1.8044260385402187
+        },
+        {
+         "position": [
+          1039.772332735875,
+          0.0,
+          1553.1709148895982
+         ],
+         "yaw_deg": 32.0,
+         "scale": 2.255350802083275
+        },
+        {
+         "position": [
+          1023.0130840022604,
+          0.0,
+          1513.0866306246712
+         ],
+         "yaw_deg": 173.0,
+         "scale": 1.777163299951273
+        },
+        {
+         "position": [
+          1036.1136843280356,
+          0.0,
+          1548.037891950187
+         ],
+         "yaw_deg": 314.0,
+         "scale": 1.9194597274886065
+        },
+        {
+         "position": [
+          1068.521645420946,
+          0.0,
+          1508.036051575539
+         ],
+         "yaw_deg": 95.0,
+         "scale": 2.1393262585262462
+        },
+        {
+         "position": [
+          1030.3136114933836,
+          0.0,
+          1525.6006159331844
+         ],
+         "yaw_deg": 236.0,
+         "scale": 1.8268009768281015
+        },
+        {
+         "position": [
+          1022.6017397255748,
+          0.0,
+          1551.8568433653488
+         ],
+         "yaw_deg": 17.0,
+         "scale": 1.8328745329276668
+        },
+        {
+         "position": [
+          1002.7116606032442,
+          0.0,
+          1520.700898706226
+         ],
+         "yaw_deg": 158.0,
+         "scale": 2.011604260126962
+        },
+        {
+         "position": [
+          1075.5914182632694,
+          0.0,
+          1526.844317729815
+         ],
+         "yaw_deg": 299.0,
+         "scale": 1.867707188331769
+        },
+        {
+         "position": [
+          972.0764769640806,
+          0.0,
+          1493.5147521058418
+         ],
+         "yaw_deg": 80.0,
+         "scale": 2.2689703675677597
+        },
+        {
+         "position": [
+          987.6177777851894,
+          0.0,
+          1523.9672154355385
+         ],
+         "yaw_deg": 221.0,
+         "scale": 1.8262819976461153
+        },
+        {
+         "position": [
+          1060.9667135009377,
+          0.0,
+          1525.0132070443874
+         ],
+         "yaw_deg": 2.0,
+         "scale": 2.0015425063866568
+        },
+        {
+         "position": [
+          1005.8782506262326,
+          0.0,
+          1510.077791426895
+         ],
+         "yaw_deg": 143.0,
+         "scale": 1.937446966599928
+        },
+        {
+         "position": [
+          1057.411469447066,
+          0.0,
+          1513.4550086139252
+         ],
+         "yaw_deg": 284.0,
+         "scale": 2.0184005619138636
+        },
+        {
+         "position": [
+          1078.7707836957716,
+          0.0,
+          1514.3253093231947
+         ],
+         "yaw_deg": 65.0,
+         "scale": 2.0522369032984384
+        },
+        {
+         "position": [
+          1017.1371545015254,
+          0.0,
+          1546.3271615049687
+         ],
+         "yaw_deg": 206.0,
+         "scale": 1.7186689621960958
+        },
+        {
+         "position": [
+          1025.8817784438306,
+          0.0,
+          1519.486171688017
+         ],
+         "yaw_deg": 347.0,
+         "scale": 1.948080140128843
+        },
+        {
+         "position": [
+          1023.4536617022761,
+          0.0,
+          1526.1015967503886
+         ],
+         "yaw_deg": 128.0,
+         "scale": 1.7249312807827626
+        },
+        {
+         "position": [
+          985.27984876098,
+          0.0,
+          1507.957873415295
+         ],
+         "yaw_deg": 269.0,
+         "scale": 2.267563852081601
+        },
+        {
+         "position": [
+          1020.4,
+          0.0,
+          1500.6
+         ],
+         "yaw_deg": 50.0,
+         "scale": 1.455
+        },
+        {
+         "position": [
+          1041.0,
+          0.0,
+          1491.0
+         ],
+         "yaw_deg": 191.0,
+         "scale": 2.625
+        }
+       ]
+      },
+      {
+       "mesh": "meshes/fir_a.glb",
+       "lod1_mesh": "meshes/fir_a_lod1.glb",
+       "density_per_m2": 0.004,
+       "splat_layer": 0,
+       "min_splat_weight": 0.5,
+       "min_scale": 0.9,
+       "max_scale": 2.4,
+       "min_normal_y": 0.6,
+       "lod1_distance_m": 11.0,
+       "impostor_distance_m": 36.0,
+       "cull_distance_m": 1800.0,
+       "fade_width_m": 6.0,
+       "part_materials": [
+        {
+         "part": "twig",
+         "material": "materials/twig.yun.mat.json"
+        }
+       ],
+       "trunk_sway": 0.3,
+       "branch_flutter": 0.5,
+       "placements": [
+        {
+         "position": [
+          1016.1937062670171,
+          0.0,
+          1557.2895502922217
+         ],
+         "yaw_deg": 94.0,
+         "scale": 2.240141400743501
+        },
+        {
+         "position": [
+          1002.9931173490727,
+          0.0,
+          1539.6526097578396
+         ],
+         "yaw_deg": 235.0,
+         "scale": 1.900124471131627
+        },
+        {
+         "position": [
+          1059.9855431265944,
+          0.0,
+          1508.242154586956
+         ],
+         "yaw_deg": 16.0,
+         "scale": 2.0112352258316193
+        },
+        {
+         "position": [
+          1047.0666729573795,
+          0.0,
+          1521.7156139885246
+         ],
+         "yaw_deg": 157.0,
+         "scale": 1.9352598274688
+        },
+        {
+         "position": [
+          1012.1470897591157,
+          0.0,
+          1513.0912541783218
+         ],
+         "yaw_deg": 298.0,
+         "scale": 1.9955003347801044
+        },
+        {
+         "position": [
+          986.5209928281422,
+          0.0,
+          1541.4414618937833
+         ],
+         "yaw_deg": 79.0,
+         "scale": 1.8069967999441663
+        },
+        {
+         "position": [
+          1067.725067572136,
+          0.0,
+          1484.2631134986027
+         ],
+         "yaw_deg": 220.0,
+         "scale": 1.9765671431210086
+        },
+        {
+         "position": [
+          1045.6410139655356,
+          0.0,
+          1537.4537649819251
+         ],
+         "yaw_deg": 1.0,
+         "scale": 2.2654604781511125
+        },
+        {
+         "position": [
+          1021.2609371083379,
+          0.0,
+          1542.4794192492268
+         ],
+         "yaw_deg": 142.0,
+         "scale": 1.7267717314788482
+        },
+        {
+         "position": [
+          993.6097409391698,
+          0.0,
+          1545.432565886279
+         ],
+         "yaw_deg": 283.0,
+         "scale": 1.8107610839511477
+        },
+        {
+         "position": [
+          1051.9280926435586,
+          0.0,
+          1481.3686163213451
+         ],
+         "yaw_deg": 64.0,
+         "scale": 1.8281483880485898
+        },
+        {
+         "position": [
+          1010.5612394166689,
+          0.0,
+          1554.4866253578018
+         ],
+         "yaw_deg": 205.0,
+         "scale": 1.9339711369010786
+        },
+        {
+         "position": [
+          972.5232273205366,
+          0.0,
+          1510.028836099917
+         ],
+         "yaw_deg": 346.0,
+         "scale": 1.8226623514197147
+        },
+        {
+         "position": [
+          1036.7339783195148,
+          0.0,
+          1514.5538061571342
+         ],
+         "yaw_deg": 127.0,
+         "scale": 2.185607125797877
+        },
+        {
+         "position": [
+          1075.785207768477,
+          0.0,
+          1478.7872074627353
+         ],
+         "yaw_deg": 268.0,
+         "scale": 1.8697520089747175
+        },
+        {
+         "position": [
+          1000.4583501712319,
+          0.0,
+          1509.1085003323576
+         ],
+         "yaw_deg": 49.0,
+         "scale": 1.7550242036455748
+        },
+        {
+         "position": [
+          1051.7386691733686,
+          0.0,
+          1533.0286205708414
+         ],
+         "yaw_deg": 190.0,
+         "scale": 2.2395497990593
+        },
+        {
+         "position": [
+          1033.8840479063022,
+          0.0,
+          1554.2941213870201
+         ],
+         "yaw_deg": 331.0,
+         "scale": 1.826006484525697
+        },
+        {
+         "position": [
+          992.0303072049742,
+          0.0,
+          1510.8135395335216
+         ],
+         "yaw_deg": 112.0,
+         "scale": 2.2973145632943055
+        },
+        {
+         "position": [
+          1014.2880678013673,
+          0.0,
+          1526.5716499180123
+         ],
+         "yaw_deg": 253.0,
+         "scale": 2.052872763607434
+        },
+        {
+         "position": [
+          1075.188959318599,
+          0.0,
+          1503.4300315969938
+         ],
+         "yaw_deg": 34.0,
+         "scale": 1.9774554305082277
+        },
+        {
+         "position": [
+          1035.9259124962398,
+          0.0,
+          1524.5571738309359
+         ],
+         "yaw_deg": 175.0,
+         "scale": 1.8350870385936737
+        },
+        {
+         "position": [
+          1026.7288757694878,
+          0.0,
+          1536.9613323612273
+         ],
+         "yaw_deg": 316.0,
+         "scale": 2.221209965972691
+        },
+        {
+         "position": [
+          1014.5,
+          0.0,
+          1506.5
+         ],
+         "yaw_deg": 97.0,
+         "scale": 2.495
+        },
+        {
+         "position": [
+          1012.0,
+          0.0,
+          1520.0
+         ],
+         "yaw_deg": 238.0,
+         "scale": 2.43
+        }
+       ]
+      },
+      {
+       "mesh": "meshes/fir_young.glb",
+       "density_per_m2": 0.006,
+       "splat_layer": 0,
+       "min_splat_weight": 0.5,
+       "min_scale": 0.45,
+       "max_scale": 0.9,
+       "min_normal_y": 0.6,
+       "lod1_distance_m": 200.0,
+       "impostor_distance_m": 35.0,
+       "cull_distance_m": 400.0,
+       "fade_width_m": 6.0,
+       "part_materials": [
+        {
+         "part": "twig",
+         "material": "materials/twig.yun.mat.json"
+        }
+       ],
+       "trunk_sway": 0.3,
+       "branch_flutter": 0.5
+      },
+      {
+       "mesh": "meshes/fern_0.glb",
+       "density_per_m2": 0.17,
+       "splat_layer": 1,
+       "min_splat_weight": 0.35,
+       "min_scale": 2.0,
+       "max_scale": 3.4,
+       "min_normal_y": 0.65,
+       "impostor_distance_m": 0.0,
+       "cull_distance_m": 38.0,
+       "fade_width_m": 8.0,
+       "cast_shadows": false,
+       "part_materials": [
+        {
+         "part": "fern_02",
+         "material": "materials/leaf.yun.mat.json"
+        }
+       ]
+      },
+      {
+       "mesh": "meshes/fern_1.glb",
+       "density_per_m2": 0.17,
+       "splat_layer": 1,
+       "min_splat_weight": 0.35,
+       "min_scale": 2.0,
+       "max_scale": 3.4,
+       "min_normal_y": 0.65,
+       "impostor_distance_m": 0.0,
+       "cull_distance_m": 38.0,
+       "fade_width_m": 8.0,
+       "cast_shadows": false,
+       "part_materials": [
+        {
+         "part": "fern_02",
+         "material": "materials/leaf.yun.mat.json"
+        }
+       ]
+      },
+      {
+       "mesh": "meshes/fern_2.glb",
+       "density_per_m2": 0.08,
+       "splat_layer": 1,
+       "min_splat_weight": 0.35,
+       "min_scale": 2.0,
+       "max_scale": 3.4,
+       "min_normal_y": 0.65,
+       "impostor_distance_m": 0.0,
+       "cull_distance_m": 38.0,
+       "fade_width_m": 8.0,
+       "cast_shadows": false,
+       "part_materials": [
+        {
+         "part": "fern_02",
+         "material": "materials/leaf.yun.mat.json"
+        }
+       ]
+      },
+      {
+       "mesh": "meshes/fern_3.glb",
+       "density_per_m2": 0.08,
+       "splat_layer": 1,
+       "min_splat_weight": 0.35,
+       "min_scale": 2.0,
+       "max_scale": 3.4,
+       "min_normal_y": 0.65,
+       "impostor_distance_m": 0.0,
+       "cull_distance_m": 38.0,
+       "fade_width_m": 8.0,
+       "cast_shadows": false,
+       "part_materials": [
+        {
+         "part": "fern_02",
+         "material": "materials/leaf.yun.mat.json"
+        }
+       ]
+      },
+      {
+       "mesh": "meshes/shrub.glb",
+       "density_per_m2": 0.08,
+       "splat_layer": 1,
+       "min_splat_weight": 0.4,
+       "min_scale": 3.0,
+       "max_scale": 5.5,
+       "min_normal_y": 0.65,
+       "impostor_distance_m": 0.0,
+       "cull_distance_m": 50.0,
+       "fade_width_m": 8.0,
+       "cast_shadows": false,
+       "part_materials": [
+        {
+         "part": "shrub_04",
+         "material": "materials/leaf.yun.mat.json"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "lake",
+   "components": {
+    "Transform": {
+     "position": [
+      -60.0,
+      0.0,
+      -230.0
+     ]
+    },
+    "WaterSurface": {
+     "sea_level_y": 0.35,
+     "wave_height_m": 0.04,
+     "wave_length_m": 5.0,
+     "wind_speed_mps": 1.5,
+     "choppiness": 0.15,
+     "absorption_rgb": [
+      0.35,
+      0.12,
+      0.08
+     ],
+     "scatter_color": [
+      0.03,
+      0.1,
+      0.08
+     ],
+     "scatter_strength": 0.6,
+     "shore_foam_intensity": 0.03,
+     "crest_foam_intensity": 0.0,
+     "reflection_mode": "ssr",
+     "bounds_xz": [
+      -305.0,
+      -445.0,
+      185.0,
+      -15.0
+     ],
+     "edge_softness_m": 2.0,
+     "caustics_intensity": 0.3
+    }
+   }
+  },
+  {
+   "id": "cabin",
+   "components": {
+    "Transform": {
+     "position": [
+      6.0,
+      2.302281223773557,
+      -2.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      -20.0,
+      0.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "meshes/cabin.glb"
+    },
+    "Collider": {
+     "shape": "mesh"
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "chimney_smoke",
+   "components": {
+    "Transform": {
+     "position": [
+      7.999264846407737,
+      7.302281223773557,
+      -2.230087100721114
+     ]
+    },
+    "VfxEffect": {
+     "recipe": "vfx/chimney_smoke.yun.vfx.json",
+     "tier": "medium"
+    }
+   }
+  },
+  {
+   "id": "prop_rock_0_-10",
+   "components": {
+    "Transform": {
+     "position": [
+      -10.5,
+      1.8110643167772948,
+      3.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      20.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      0.6,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "meshes/rock_0.glb"
+    }
+   }
+  },
+  {
+   "id": "prop_rock_3_-14",
+   "components": {
+    "Transform": {
+     "position": [
+      -14.0,
+      1.9900175478751807,
+      -14.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      110.0,
+      0.0
+     ],
+     "scale": [
+      0.8,
+      0.8,
+      0.8
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "meshes/rock_3.glb"
+    }
+   }
+  },
+  {
+   "id": "prop_rock_4_-20",
+   "components": {
+    "Transform": {
+     "position": [
+      -20.0,
+      2.0027428091859307,
+      -20.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      200.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "meshes/rock_4.glb"
+    }
+   }
+  },
+  {
+   "id": "prop_rock_1_-3",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.0,
+      1.9762703135728998,
+      -9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      60.0,
+      0.0
+     ],
+     "scale": [
+      0.5,
+      0.5,
+      0.5
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "meshes/rock_1.glb"
+    }
+   }
+  },
+  {
+   "id": "prop_rock_5_-26",
+   "components": {
+    "Transform": {
+     "position": [
+      -26.0,
+      2.1436438544289316,
+      -24.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      300.0,
+      0.0
+     ],
+     "scale": [
+      1.2,
+      1.2,
+      1.2
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "meshes/rock_5.glb"
+    }
+   }
+  },
+  {
+   "id": "prop_stump_-4",
+   "components": {
+    "Transform": {
+     "position": [
+      -4.5,
+      1.79854505226215,
+      2.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      30.0,
+      0.0
+     ],
+     "scale": [
+      1.4,
+      1.4,
+      1.4
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "meshes/stump.glb"
+    }
+   }
+  },
+  {
+   "id": "prop_rock_2_11",
+   "components": {
+    "Transform": {
+     "position": [
+      11.5,
+      2.173248264286259,
+      3.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      150.0,
+      0.0
+     ],
+     "scale": [
+      0.7,
+      0.7,
+      0.7
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "meshes/rock_2.glb"
+    }
+   }
+  },
+  {
+   "id": "tree_col_00",
+   "components": {
+    "Transform": {
+     "position": [
+      36.60035084944562,
+      4.708581482756112,
+      39.83378292233185
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.44110181788961156,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_01",
+   "components": {
+    "Transform": {
+     "position": [
+      59.90113380780858,
+      4.8205394532524615,
+      23.49875671673871
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.40516622736993524,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_02",
+   "components": {
+    "Transform": {
+     "position": [
+      -7.806293732982958,
+      4.235864143358475,
+      57.28955029222182
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.4900309314126408,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_03",
+   "components": {
+    "Transform": {
+     "position": [
+      41.30772451304891,
+      4.701252042701169,
+      -3.79751024484829
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.43824778942832765,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_04",
+   "components": {
+    "Transform": {
+     "position": [
+      21.501783962563792,
+      4.550161027266796,
+      46.35929274438786
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.4042459175166849,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_05",
+   "components": {
+    "Transform": {
+     "position": [
+      -21.006882650927274,
+      4.399424112735223,
+      39.65260975783957
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.41565222806004337,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_06",
+   "components": {
+    "Transform": {
+     "position": [
+      -42.1153699759733,
+      4.791830886600783,
+      28.34375898342263
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.4325558778941794,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_07",
+   "components": {
+    "Transform": {
+     "position": [
+      35.87273891557608,
+      4.719314235677541,
+      -20.270771982852
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.4160786924822932,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_08",
+   "components": {
+    "Transform": {
+     "position": [
+      35.98554312659441,
+      4.653525690314398,
+      8.24215458695609
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.43995770565066666,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_09",
+   "components": {
+    "Transform": {
+     "position": [
+      54.122757743495924,
+      4.619352283629311,
+      -3.060347534225329
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.4949915701013438,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_10",
+   "components": {
+    "Transform": {
+     "position": [
+      28.970600403337528,
+      4.731436481698427,
+      25.81092006311009
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.46271313577234147,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_11",
+   "components": {
+    "Transform": {
+     "position": [
+      23.06667295737958,
+      4.608704499918124,
+      21.715613988524638
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.42333808725879996,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_12",
+   "components": {
+    "Transform": {
+     "position": [
+      -13.144930344273412,
+      4.292901113661376,
+      38.7830580401872
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.4238452075870128,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_13",
+   "components": {
+    "Transform": {
+     "position": [
+      26.841150558095563,
+      4.566871790576948,
+      39.92859994864034
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.3947181959306728,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_14",
+   "components": {
+    "Transform": {
+     "position": [
+      -11.852910240884228,
+      4.691283255942983,
+      13.091254178321797
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.4365156982331478,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_15",
+   "components": {
+    "Transform": {
+     "position": [
+      55.022759975924586,
+      4.623415268080576,
+      -11.68582677094485
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.42661050430656716,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_16",
+   "components": {
+    "Transform": {
+     "position": [
+      15.772332735874812,
+      4.508512435921281,
+      53.17091488959828
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.49335798795571634,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_17",
+   "components": {
+    "Transform": {
+     "position": [
+      -37.479007171857745,
+      4.5473114764956755,
+      41.44146189378331
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.39528054998778633,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_18",
+   "components": {
+    "Transform": {
+     "position": [
+      42.96467174376208,
+      4.8159087941870595,
+      42.02379745253485
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.3930449117978882,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_19",
+   "components": {
+    "Transform": {
+     "position": [
+      -0.9869159977396578,
+      4.669194353757704,
+      13.08663062467113
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.38875447186434087,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_20",
+   "components": {
+    "Transform": {
+     "position": [
+      43.7250675721359,
+      4.607546271812274,
+      -15.736886501397237
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.4323740625577206,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_21",
+   "components": {
+    "Transform": {
+     "position": [
+      28.49603793482723,
+      4.670199763654909,
+      7.642506463798249
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.4635539619716073,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_22",
+   "components": {
+    "Transform": {
+     "position": [
+      12.113684328035632,
+      4.49472829635117,
+      48.037891950187074
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.41988181538813263,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_23",
+   "components": {
+    "Transform": {
+     "position": [
+      21.641013965535677,
+      4.583988303153307,
+      37.45376498192523
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.4955694795955558,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_24",
+   "components": {
+    "Transform": {
+     "position": [
+      -14.915995022434608,
+      4.30978564014349,
+      29.211291469761917
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.4188747272138821,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_25",
+   "components": {
+    "Transform": {
+     "position": [
+      44.521645420945916,
+      4.622754813576978,
+      8.036051575539076
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.46797761905261637,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_26",
+   "components": {
+    "Transform": {
+     "position": [
+      -2.7390628916621296,
+      4.326826270370983,
+      42.47941924922674
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.37773131626099804,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_27",
+   "components": {
+    "Transform": {
+     "position": [
+      11.759656506078898,
+      4.501182574196994,
+      31.605755533411084
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.4423066497827969,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_28",
+   "components": {
+    "Transform": {
+     "position": [
+      6.313611493383618,
+      4.499367615692786,
+      25.600615933184272
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.39961271368114715,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_29",
+   "components": {
+    "Transform": {
+     "position": [
+      -30.39025906083024,
+      4.344369195135972,
+      45.43256588627891
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.3961039871143135,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_30",
+   "components": {
+    "Transform": {
+     "position": [
+      21.351161168453615,
+      4.72073207164707,
+      7.673901502270233
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.44541506604211206,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_31",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.3982602744252333,
+      4.208791930007677,
+      51.856843365348794
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.40094130407792705,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_32",
+   "components": {
+    "Transform": {
+     "position": [
+      27.92809264355847,
+      4.788609367282459,
+      -18.631383678654846
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.399907459885629,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_33",
+   "components": {
+    "Transform": {
+     "position": [
+      -30.929510153227618,
+      4.665762273694119,
+      19.212249918353706
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.49308480612024896,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_34",
+   "components": {
+    "Transform": {
+     "position": [
+      -21.288339396755752,
+      4.580917188967671,
+      20.700898706226155
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.44003843190277286,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_35",
+   "components": {
+    "Transform": {
+     "position": [
+      -13.438760583331167,
+      4.24457038386951,
+      54.48662535780187
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.4230561861971109,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_36",
+   "components": {
+    "Transform": {
+     "position": [
+      -46.39729284941083,
+      5.130700010753388,
+      -1.9680085449206999
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.47767378581546865,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_37",
+   "components": {
+    "Transform": {
+     "position": [
+      51.59141826326946,
+      4.848303123576853,
+      26.84431772981486
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.40856094744757443,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_38",
+   "components": {
+    "Transform": {
+     "position": [
+      -51.47677267946332,
+      5.074488734003409,
+      10.028836099917037
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.39870738937306255,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_39",
+   "components": {
+    "Transform": {
+     "position": [
+      34.602411695920296,
+      4.695148350876192,
+      -9.779826089426848
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.43161817933505475,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_40",
+   "components": {
+    "Transform": {
+     "position": [
+      -51.92352303591935,
+      5.418574349247624,
+      -6.4852478941582135
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.4963372679054474,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_41",
+   "components": {
+    "Transform": {
+     "position": [
+      12.73397831951469,
+      4.63997567223176,
+      14.553806157134126
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.4781015587682856,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_42",
+   "components": {
+    "Transform": {
+     "position": [
+      -44.32259207731906,
+      4.973519843274374,
+      9.016952582769036
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.40709422307029547,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_43",
+   "components": {
+    "Transform": {
+     "position": [
+      -36.382222214810504,
+      4.836811685156771,
+      23.967215435538506
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.3994991869850877,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_44",
+   "components": {
+    "Transform": {
+     "position": [
+      51.785207768476994,
+      4.598498230738624,
+      -21.212792537264725
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.4090082519632194,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_45",
+   "components": {
+    "Transform": {
+     "position": [
+      -26.200993024673586,
+      4.519044890532226,
+      32.131676525795186
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.5021366844801309,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_46",
+   "components": {
+    "Transform": {
+     "position": [
+      36.966713500937644,
+      4.679647566485698,
+      25.0132070443874
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.43783742327208114,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_47",
+   "components": {
+    "Transform": {
+     "position": [
+      -23.54164982876806,
+      4.716560290775146,
+      9.108500332357558
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.38391154454746945,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_48",
+   "components": {
+    "Transform": {
+     "position": [
+      47.710717889075084,
+      4.770871799436743,
+      38.875654731366566
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.41771389068617204,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_49",
+   "components": {
+    "Transform": {
+     "position": [
+      -18.12174937376745,
+      4.710098269302915,
+      10.077791426894898
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.4238165239437342,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_50",
+   "components": {
+    "Transform": {
+     "position": [
+      27.738669173368592,
+      4.6439953437181,
+      33.02862057084141
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.4899015185442218,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_51",
+   "components": {
+    "Transform": {
+     "position": [
+      -37.29782894662682,
+      5.068986116960751,
+      -0.5842041550070647
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.44564798266506656,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_52",
+   "components": {
+    "Transform": {
+     "position": [
+      33.41146944706617,
+      4.590683029879702,
+      13.455008613925287
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.44152512291865764,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_53",
+   "components": {
+    "Transform": {
+     "position": [
+      9.884047906302172,
+      4.289645928988896,
+      54.294121387020226
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.39943891848999613,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_54",
+   "components": {
+    "Transform": {
+     "position": [
+      34.419059933547004,
+      4.7333741218462055,
+      -3.867507589420981
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.4337477940262503,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_55",
+   "components": {
+    "Transform": {
+     "position": [
+      54.770783695771456,
+      4.693246822160468,
+      14.32530932319478
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.4489268225965333,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_56",
+   "components": {
+    "Transform": {
+     "position": [
+      -31.969692795025857,
+      4.74388785135471,
+      10.813539533521535
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.5025375607206293,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_57",
+   "components": {
+    "Transform": {
+     "position": [
+      5.153688029341993,
+      4.908196459120505,
+      9.601786636081705
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.3883115598234752,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_58",
+   "components": {
+    "Transform": {
+     "position": [
+      -6.862845498474542,
+      4.2882759487424025,
+      46.327161504968686
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.3759588354803959,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_59",
+   "components": {
+    "Transform": {
+     "position": [
+      -9.711932198632653,
+      4.366916932963804,
+      26.571649918012255
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.4490659170391262,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_60",
+   "components": {
+    "Transform": {
+     "position": [
+      25.059468005420044,
+      4.816579755701703,
+      -0.7085341424160134
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.4339477117508584,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_61",
+   "components": {
+    "Transform": {
+     "position": [
+      1.8817784438307257,
+      4.545303795668445,
+      19.486171688017166
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.42614253065318436,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_62",
+   "components": {
+    "Transform": {
+     "position": [
+      51.18895931859895,
+      4.591380546434263,
+      3.430031596993892
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.43256837542367477,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_63",
+   "components": {
+    "Transform": {
+     "position": [
+      37.78511928134314,
+      4.688134464866409,
+      2.5509492522907777
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.38739021952914066,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_64",
+   "components": {
+    "Transform": {
+     "position": [
+      -0.5463382977238638,
+      4.457426089571305,
+      26.101596750388538
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.3773287176712293,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_65",
+   "components": {
+    "Transform": {
+     "position": [
+      11.925912496239746,
+      4.459819556555447,
+      24.557173830935866
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.40142528969236607,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_66",
+   "components": {
+    "Transform": {
+     "position": [
+      -55.450323276494046,
+      5.271766232621763,
+      3.5938247183991336
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.4589074834315399,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_67",
+   "components": {
+    "Transform": {
+     "position": [
+      -38.720151239019955,
+      4.967357373677564,
+      7.957873415294898
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.4960295926428501,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_68",
+   "components": {
+    "Transform": {
+     "position": [
+      2.728875769487857,
+      4.381875717917499,
+      36.961332361227235
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.4858896800565261,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_69",
+   "components": {
+    "Transform": {
+     "position": [
+      14.59514463006964,
+      4.862382886326708,
+      -11.935374652412094
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.44762696979739985,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_70",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.6,
+      5.127321278706036,
+      0.6
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.31828124999999996,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_71",
+   "components": {
+    "Transform": {
+     "position": [
+      -9.5,
+      4.804264896620127,
+      6.5
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.54578125,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_72",
+   "components": {
+    "Transform": {
+     "position": [
+      14.5,
+      5.048599984740978,
+      4.0
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.5599999999999999,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_73",
+   "components": {
+    "Transform": {
+     "position": [
+      17.0,
+      4.888380254825666,
+      -9.0
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.5742187499999999,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  },
+  {
+   "id": "tree_col_74",
+   "components": {
+    "Transform": {
+     "position": [
+      -12.0,
+      4.511863889524681,
+      20.0
+     ]
+    },
+    "Collider": {
+     "shape": "capsule",
+     "radius": 0.5315624999999999,
+     "height": 6.0
+    },
+    "RigidBody": {
+     "motion_type": "static"
+    }
+   }
+  }
+ ]
+}
