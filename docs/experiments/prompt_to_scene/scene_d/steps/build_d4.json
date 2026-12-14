@@ -1,0 +1,226 @@
+[
+ {
+  "tool": "mesh.generate",
+  "args": {
+   "recipe_path": "recipes/cabin_roof_d4.recipe.json",
+   "output_path": "meshes/cabin_roof_d4.glb",
+   "overwrite": true
+  }
+ },
+ {
+  "tool": "mesh.generate",
+  "args": {
+   "recipe_path": "recipes/cabin_trim_d4.recipe.json",
+   "output_path": "meshes/cabin_trim_d4.glb",
+   "overwrite": true
+  }
+ },
+ {
+  "tool": "mesh.generate",
+  "args": {
+   "recipe_path": "recipes/cabin_misc_d4.recipe.json",
+   "output_path": "meshes/cabin_misc_d4.glb",
+   "overwrite": true
+  }
+ },
+ {
+  "tool": "material.write",
+  "args": {
+   "material_path": "materials/cabin_wood_d4.yun.mat.json",
+   "merge": false,
+   "textures": {
+    "albedo": "_dl/planks_brown_10/planks_brown_10_diff_2k.jpg",
+    "normal": "_dl/planks_brown_10/planks_brown_10_nor_gl_2k.jpg",
+    "metallic_roughness": "_dl/planks_brown_10/planks_brown_10_arm_2k.jpg",
+    "occlusion": "_dl/planks_brown_10/planks_brown_10_arm_2k.jpg"
+   },
+   "base_color_factor": [
+    0.32,
+    0.27,
+    0.27,
+    1
+   ],
+   "metallic_factor": 1,
+   "roughness_factor": 1,
+   "uv_transform": {
+    "offset": [
+     0,
+     0
+    ],
+    "scale": [
+     0.5,
+     0.5
+    ],
+    "rotation": 0
+   }
+  }
+ },
+ {
+  "tool": "material.write",
+  "args": {
+   "material_path": "materials/cabin_roof_d4.yun.mat.json",
+   "merge": false,
+   "textures": {
+    "albedo": "_dl/box_profile_metal_sheet/box_profile_metal_sheet_diff_2k.jpg",
+    "normal": "_dl/box_profile_metal_sheet/box_profile_metal_sheet_nor_gl_2k.jpg",
+    "metallic_roughness": "_dl/box_profile_metal_sheet/box_profile_metal_sheet_arm_2k.jpg",
+    "occlusion": "_dl/box_profile_metal_sheet/box_profile_metal_sheet_arm_2k.jpg"
+   },
+   "base_color_factor": [
+    0.22,
+    0.3,
+    0.33,
+    1
+   ],
+   "metallic_factor": 0.3,
+   "roughness_factor": 1,
+   "uv_transform": {
+    "offset": [
+     0,
+     0
+    ],
+    "scale": [
+     0.5,
+     0.5
+    ],
+    "rotation": 0
+   },
+   "scalars": {
+    "roughness": 1.6
+   }
+  }
+ },
+ {
+  "tool": "material.write",
+  "args": {
+   "material_path": "materials/cabin_trim_d4.yun.mat.json",
+   "merge": false,
+   "textures": {
+    "albedo": "_dl/old_planks_02/old_planks_02_diff_2k.jpg",
+    "normal": "_dl/old_planks_02/old_planks_02_nor_gl_2k.jpg",
+    "metallic_roughness": "_dl/old_planks_02/old_planks_02_arm_2k.jpg",
+    "occlusion": "_dl/old_planks_02/old_planks_02_arm_2k.jpg"
+   },
+   "base_color_factor": [
+    0.62,
+    0.5,
+    0.4,
+    1
+   ],
+   "metallic_factor": 1,
+   "roughness_factor": 1,
+   "uv_transform": {
+    "offset": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "rotation": 0
+   }
+  }
+ },
+ {
+  "tool": "material.write",
+  "args": {
+   "material_path": "materials/forest_floor_d4.yun.mat.json",
+   "merge": false,
+   "textures": {
+    "albedo": "_dl/forest_leaves_04/forest_leaves_04_diff_2k.jpg",
+    "normal": "_dl/forest_leaves_04/forest_leaves_04_nor_gl_2k.jpg",
+    "metallic_roughness": "_dl/forest_leaves_04/forest_leaves_04_arm_2k.jpg",
+    "occlusion": "_dl/forest_leaves_04/forest_leaves_04_arm_2k.jpg"
+   },
+   "base_color_factor": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "metallic_factor": 1,
+   "roughness_factor": 1,
+   "uv_transform": {
+    "offset": [
+     0,
+     0
+    ],
+    "scale": [
+     1,
+     1
+    ],
+    "rotation": 0
+   }
+  }
+ },
+ {
+  "tool": "material.write",
+  "args": {
+   "material_path": "materials/alder_leaf_d4.yun.mat.json",
+   "merge": false,
+   "textures": {
+    "albedo": "assets/shrub03/shrub03_shrub_03_basecolor.png",
+    "normal": "_dl/shrub_03/textures/shrub_03_nor_gl_2k.jpg",
+    "metallic_roughness": "_dl/shrub_03/textures/shrub_03_arm_2k.jpg"
+   },
+   "metallic_factor": 0,
+   "double_sided": true,
+   "alpha_mode": "MASK",
+   "alpha_cutoff": 0.4,
+   "uv_transform": {
+    "offset": [
+     0,
+     0
+    ],
+    "scale": [
+     0.68,
+     0.9
+    ],
+    "rotation": 0
+   },
+   "scalars": {
+    "translucency": 0.3,
+    "roughness": 1.9
+   },
+   "base_color_factor": [
+    0.4,
+    0.5,
+    0.32,
+    1
+   ]
+  }
+ },
+ {
+  "tool": "material.write",
+  "args": {
+   "material_path": "materials/gravel_d4.yun.mat.json",
+   "merge": false,
+   "textures": {
+    "albedo": "_dl/gravel/gravel_diff_2k.jpg",
+    "normal": "_dl/gravel/gravel_nor_gl_2k.jpg",
+    "metallic_roughness": "_dl/gravel/gravel_arm_2k.jpg",
+    "occlusion": "_dl/gravel/gravel_arm_2k.jpg"
+   },
+   "base_color_factor": [
+    0.22,
+    0.21,
+    0.19,
+    1
+   ],
+   "metallic_factor": 1,
+   "roughness_factor": 1,
+   "uv_transform": {
+    "offset": [
+     0,
+     0
+    ],
+    "scale": [
+     0.3,
+     0.3
+    ],
+    "rotation": 0
+   }
+  }
+ }
+]

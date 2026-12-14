@@ -1,0 +1,981 @@
+{
+ "segments": 24,
+ "hard_angle_deg": 35,
+ "uv_scale": 1,
+ "materials": {
+  "trim": {
+   "base_color": [
+    1,
+    1,
+    1,
+    1
+   ],
+   "roughness": 0.85
+  }
+ },
+ "lint": {
+  "single_assembly": false
+ },
+ "parts": [
+  {
+   "name": "fascia",
+   "material": "trim",
+   "shape": {
+    "op": "union",
+    "children": [
+     {
+      "op": "translate",
+      "offset": [
+       0,
+       2.955,
+       -2.86
+      ],
+      "children": [
+       {
+        "op": "rotate",
+        "degrees": [
+         -22,
+         0,
+         0
+        ],
+        "children": [
+         {
+          "op": "box",
+          "size": [
+           8.2,
+           0.2,
+           0.045
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       0,
+       2.955,
+       2.86
+      ],
+      "children": [
+       {
+        "op": "rotate",
+        "degrees": [
+         22,
+         0,
+         0
+        ],
+        "children": [
+         {
+          "op": "box",
+          "size": [
+           8.2,
+           0.2,
+           0.045
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "barge",
+   "material": "trim",
+   "shape": {
+    "op": "union",
+    "children": [
+     {
+      "op": "translate",
+      "offset": [
+       -4.08,
+       3.555,
+       -1.425
+      ],
+      "children": [
+       {
+        "op": "rotate",
+        "degrees": [
+         -22,
+         0,
+         0
+        ],
+        "children": [
+         {
+          "op": "box",
+          "size": [
+           0.05,
+           0.2,
+           3.1738
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       -4.08,
+       3.555,
+       1.425
+      ],
+      "children": [
+       {
+        "op": "rotate",
+        "degrees": [
+         22,
+         0,
+         0
+        ],
+        "children": [
+         {
+          "op": "box",
+          "size": [
+           0.05,
+           0.2,
+           3.1738
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       4.08,
+       3.555,
+       -1.425
+      ],
+      "children": [
+       {
+        "op": "rotate",
+        "degrees": [
+         -22,
+         0,
+         0
+        ],
+        "children": [
+         {
+          "op": "box",
+          "size": [
+           0.05,
+           0.2,
+           3.1738
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       4.08,
+       3.555,
+       1.425
+      ],
+      "children": [
+       {
+        "op": "rotate",
+        "degrees": [
+         22,
+         0,
+         0
+        ],
+        "children": [
+         {
+          "op": "box",
+          "size": [
+           0.05,
+           0.2,
+           3.1738
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "corners",
+   "material": "trim",
+   "shape": {
+    "op": "union",
+    "children": [
+     {
+      "op": "translate",
+      "offset": [
+       -3.6,
+       1.76,
+       -2.4
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.16,
+         2.62,
+         0.16
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       -3.6,
+       1.76,
+       2.4
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.16,
+         2.62,
+         0.16
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       3.6,
+       1.76,
+       -2.4
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.16,
+         2.62,
+         0.16
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       3.6,
+       1.76,
+       2.4
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.16,
+         2.62,
+         0.16
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "window_frames",
+   "material": "trim",
+   "shape": {
+    "op": "union",
+    "children": [
+     {
+      "op": "difference",
+      "children": [
+       {
+        "op": "translate",
+        "offset": [
+         0.8,
+         2,
+         2.42
+        ],
+        "children": [
+         {
+          "op": "box",
+          "size": [
+           1.3,
+           1.1,
+           0.08
+          ]
+         }
+        ]
+       },
+       {
+        "op": "translate",
+        "offset": [
+         0.8,
+         2,
+         2.42
+        ],
+        "children": [
+         {
+          "op": "box",
+          "size": [
+           1.1,
+           0.9,
+           0.4
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "op": "difference",
+      "children": [
+       {
+        "op": "translate",
+        "offset": [
+         3.62,
+         2,
+         0.4
+        ],
+        "children": [
+         {
+          "op": "box",
+          "size": [
+           0.08,
+           1.1,
+           1.1
+          ]
+         }
+        ]
+       },
+       {
+        "op": "translate",
+        "offset": [
+         3.62,
+         2,
+         0.4
+        ],
+        "children": [
+         {
+          "op": "box",
+          "size": [
+           0.4,
+           0.9,
+           0.9
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       0.8,
+       1.5,
+       2.47
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         1.45,
+         0.05,
+         0.14
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       3.67,
+       1.5,
+       0.4
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.14,
+         0.05,
+         1.25
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "window_bars",
+   "material": "trim",
+   "shape": {
+    "op": "union",
+    "children": [
+     {
+      "op": "translate",
+      "offset": [
+       0.8,
+       2,
+       2.3
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.045,
+         0.9,
+         0.04
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       0.8,
+       2,
+       2.3
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         1.1,
+         0.045,
+         0.04
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       3.5,
+       2,
+       0.4
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.04,
+         0.9,
+         0.045
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       3.5,
+       2,
+       0.4
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.04,
+         0.045,
+         0.9
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "door_frame",
+   "material": "trim",
+   "shape": {
+    "op": "union",
+    "children": [
+     {
+      "op": "translate",
+      "offset": [
+       -2.7,
+       1.5,
+       2.43
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.1,
+         2.1,
+         0.1
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       -1.7,
+       1.5,
+       2.43
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.1,
+         2.1,
+         0.1
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       -2.2,
+       2.5,
+       2.43
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         1.1,
+         0.1,
+         0.1
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "door",
+   "material": "trim",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     -2.2,
+     1.43,
+     2.3
+    ],
+    "children": [
+     {
+      "op": "box",
+      "size": [
+       0.86,
+       1.96,
+       0.05
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "rim",
+   "material": "trim",
+   "shape": {
+    "op": "difference",
+    "children": [
+     {
+      "op": "translate",
+      "offset": [
+       0,
+       0.42,
+       0
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         7.36,
+         0.2,
+         4.96
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       0,
+       0.42,
+       0
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         7,
+         0.4,
+         4.6
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "floor",
+   "material": "trim",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0,
+     0.35,
+     0
+    ],
+    "children": [
+     {
+      "op": "box",
+      "size": [
+       7.2,
+       0.2,
+       4.8
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "deck",
+   "material": "trim",
+   "shape": {
+    "op": "union",
+    "children": [
+     {
+      "op": "translate",
+      "offset": [
+       -2.2,
+       0.425,
+       2.575
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         2.4,
+         0.05,
+         0.145
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       -2.2,
+       0.425,
+       2.7350000000000003
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         2.4,
+         0.05,
+         0.145
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       -2.2,
+       0.425,
+       2.895
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         2.4,
+         0.05,
+         0.145
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       -2.2,
+       0.425,
+       3.055
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         2.4,
+         0.05,
+         0.145
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       -2.2,
+       0.425,
+       3.2150000000000003
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         2.4,
+         0.05,
+         0.145
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       -2.2,
+       0.425,
+       3.375
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         2.4,
+         0.05,
+         0.145
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       -2.2,
+       0.425,
+       3.535
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         2.4,
+         0.05,
+         0.145
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       -2.2,
+       0.425,
+       3.6950000000000003
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         2.4,
+         0.05,
+         0.145
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "deck_joists",
+   "material": "trim",
+   "shape": {
+    "op": "union",
+    "children": [
+     {
+      "op": "translate",
+      "offset": [
+       -3.3,
+       0.325,
+       3.15
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.1,
+         0.15,
+         1.3
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       -1.1,
+       0.325,
+       3.15
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.1,
+         0.15,
+         1.3
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       -2.2,
+       0.325,
+       3.75
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         2.4,
+         0.15,
+         0.1
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       -3.3,
+       0.05,
+       3.75
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.12,
+         0.4,
+         0.12
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       -1.1,
+       0.05,
+       3.75
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.12,
+         0.4,
+         0.12
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "steps",
+   "material": "trim",
+   "shape": {
+    "op": "union",
+    "children": [
+     {
+      "op": "translate",
+      "offset": [
+       -2.2,
+       0.28,
+       3.98
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         1.2,
+         0.05,
+         0.32
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       -2.2,
+       0.13,
+       4.28
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         1.2,
+         0.05,
+         0.32
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       -2.77,
+       0.15,
+       4.12
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.06,
+         0.3,
+         0.7
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       -1.63,
+       0.15,
+       4.12
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.06,
+         0.3,
+         0.7
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

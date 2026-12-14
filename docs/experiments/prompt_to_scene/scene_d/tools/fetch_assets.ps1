@@ -1,10 +1,11 @@
-# Path D: downloads the Poly Haven CC0 files listed in assets.urls.txt into _dl/ and checks each md5
+# Path D: downloads the Poly Haven CC0 files listed in assets.urls.txt (or -List assets_d4.urls.txt) into _dl/ and checks each md5
 # (the md5 Poly Haven publishes). assets.lock.txt adds size and sha256. Existing files with a matching md5 are kept.
-#   powershell -ExecutionPolicy Bypass -File docs/experiments/prompt_to_scene/scene_d/tools/fetch_assets.ps1
+#   powershell -ExecutionPolicy Bypass -File docs/experiments/prompt_to_scene/scene_d/tools/fetch_assets.ps1 [-List assets_d4.urls.txt]
+param([string]$List = "assets.urls.txt")
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..")
 $bad = 0
-foreach ($line in Get-Content "assets.urls.txt") {
+foreach ($line in Get-Content $List) {
     if (-not $line.Trim()) { continue }
     $rel, $url, $md5 = $line -split "\s+"
     $dst = Join-Path "_dl" $rel

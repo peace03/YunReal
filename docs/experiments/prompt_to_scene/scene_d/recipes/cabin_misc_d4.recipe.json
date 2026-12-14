@@ -1,0 +1,301 @@
+{
+ "segments": 24,
+ "hard_angle_deg": 35,
+ "uv_scale": 1,
+ "materials": {
+  "glass": {
+   "base_color": [
+    0.02,
+    0.025,
+    0.03,
+    1
+   ],
+   "metallic": 0,
+   "roughness": 0.06
+  },
+  "stone": {
+   "base_color": [
+    0.22,
+    0.21,
+    0.2,
+    1
+   ],
+   "roughness": 0.9
+  },
+  "chimney": {
+   "base_color": [
+    0.04,
+    0.04,
+    0.04,
+    1
+   ],
+   "metallic": 0.8,
+   "roughness": 0.55
+  },
+  "knob": {
+   "base_color": [
+    0.3,
+    0.28,
+    0.25,
+    1
+   ],
+   "metallic": 0.9,
+   "roughness": 0.4
+  }
+ },
+ "lint": {
+  "single_assembly": false
+ },
+ "parts": [
+  {
+   "name": "window_glass",
+   "material": "glass",
+   "shape": {
+    "op": "union",
+    "children": [
+     {
+      "op": "translate",
+      "offset": [
+       0.8,
+       2,
+       2.27
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         1.1,
+         0.9,
+         0.03
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       3.47,
+       2,
+       0.4
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.03,
+         0.9,
+         0.9
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "piers",
+   "material": "stone",
+   "shape": {
+    "op": "union",
+    "children": [
+     {
+      "op": "translate",
+      "offset": [
+       -3.3,
+       -0.175,
+       -2.1
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.35,
+         0.85,
+         0.35
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       -3.3,
+       -0.175,
+       2.1
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.35,
+         0.85,
+         0.35
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       3.3,
+       -0.175,
+       -2.1
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.35,
+         0.85,
+         0.35
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       3.3,
+       -0.175,
+       2.1
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.35,
+         0.85,
+         0.35
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       0,
+       -0.175,
+       -2.1
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.35,
+         0.85,
+         0.35
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       0,
+       -0.175,
+       2.1
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.35,
+         0.85,
+         0.35
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "chimney",
+   "material": "chimney",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     1.8,
+     3.53,
+     -0.8
+    ],
+    "children": [
+     {
+      "op": "cylinder",
+      "radius": 0.1,
+      "height": 1.9,
+      "center": false
+     },
+     {
+      "op": "translate",
+      "offset": [
+       0,
+       0.22,
+       0
+      ],
+      "children": [
+       {
+        "op": "cylinder",
+        "radius": 0.2,
+        "radius_top": 0.12,
+        "height": 0.22,
+        "center": false
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       0,
+       1.98,
+       0
+      ],
+      "children": [
+       {
+        "op": "cylinder",
+        "radius": 0.24,
+        "radius_top": 0.02,
+        "height": 0.16,
+        "center": false
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       0,
+       1.9,
+       0
+      ],
+      "children": [
+       {
+        "op": "cylinder",
+        "radius": 0.025,
+        "height": 0.08,
+        "center": false
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "knob",
+   "material": "knob",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     -1.88,
+     1.42,
+     2.36
+    ],
+    "children": [
+     {
+      "op": "sphere",
+      "radius": 0.035
+     }
+    ]
+   }
+  }
+ ]
+}
