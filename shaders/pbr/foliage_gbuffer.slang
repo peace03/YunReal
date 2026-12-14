@@ -22,6 +22,7 @@ struct FoliageVertexOutput {
     float4 prev_clip : TEXCOORD2;
     nointerpolation float2 fades : TEXCOORD3;
     float thickness : TEXCOORD4;
+    float3 world_pos : TEXCOORD5;
 };
 
 struct FoliageFragmentOutput {
@@ -68,6 +69,7 @@ FoliageVertexOutput vs_main(FoliageVertexInput input, uint instance_id : SV_Inst
     output.uv0 = input.uv0;
     output.fades = foliage_lod_fades(distance(camera_pos.xyz, inst.position));
     output.thickness = wv.color.a;
+    output.world_pos = world_pos;
     return output;
 }
 
@@ -101,6 +103,15 @@ FoliageFragmentOutput shade_foliage(FoliageVertexOutput input, bool is_front) {
     }
     if (!front) {
         N = -N;
+    } else if ((draw_info.y & 2u) == 0u) {
+        // Untrusted winding (authored normals contradict the faces, e.g. a crown's spherical
+        // normals): no face tells which side is seen. A thin sheet is seen from the side its
+        // shading normal faces, so a normal pointing away (a frond seen from below with an
+        // upward normal) is mirrored across the view plane: continuous at N.V = 0, unchanged
+        // where it already faces the viewer. Left alone it shaded the far side (grazing Fresnel
+        // sky, back-light terms on the wrong side) and fronds read as blue glass (ECR-G12).
+        float3 V = normalize(camera_pos.xyz - input.world_pos);
+        N = normalize(N - 2.0f * min(dot(N, V), 0.0f) * V);
     }
     FoliageFragmentOutput output;
     output.albedo = float4(saturate(base_color.rgb * albedo_sample.rgb), 1.0f);

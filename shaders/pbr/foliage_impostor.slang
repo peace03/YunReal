@@ -173,10 +173,15 @@ ImpostorLegacyTargets fs_main_legacy(ImpostorVaryings input) {
 }
 
 // ---- CSM casters ---------------------------------------------------------------------------
-// The same atlas on a billboard facing the sun (frame light_dir), pushed back along the light by
-// kShadowPush * radius so the camera-facing impostor of the same plant is not cut in half by its
-// own shadow plane. The three cells are blended deterministically (no temporal resolve here) and
-// the LOD dither fades it in exactly where the LOD1 mesh casters fade out.
+// The same atlas on a billboard facing the sun (frame light_dir), pushed back along the light so
+// the camera-facing impostor of the same plant is not cut in half by its own shadow plane. The
+// push grows linearly with the height above the plant base (kShadowPush * radius at the bounds
+// center, 0 at the base), so it never sinks the caster under the ground the plant stands on: a
+// ground point at the base height sees the caster at s0 / (1 + a * L.y) > 0 along the light
+// instead of s0 - push (< 0 next to the trunk with a low sun). The projection onto the ground is
+// unchanged (every point moves along the light). The three cells are blended deterministically
+// (no temporal resolve here) and the LOD dither fades it in exactly where the LOD1 mesh casters
+// fade out.
 static const float kShadowPush = 0.6f;
 
 struct ImpostorShadowVaryings {
@@ -194,7 +199,11 @@ ImpostorShadowVaryings vs_shadow(uint vertex_id : SV_VulkanVertexID, uint instan
     float radius = species1.w * inst.scale;
     float3 center = inst.position + foliage_rotate_yaw(species1.xyz * inst.scale, inst.yaw);
     ImpostorCorner c = impostor_corner(foliage_rotate_yaw(light_dir.xyz, -inst.yaw), vertex_id);
-    float3 world = center + foliage_rotate_yaw(c.q * radius, inst.yaw) - light_dir.xyz * (kShadowPush * radius);
+    float3 world = center + foliage_rotate_yaw(c.q * radius, inst.yaw);
+    // Push per meter above the base (linear: exact across the quad); a tall-bounds floor of 0.5 R
+    // keeps low, wide plants from tilting the caster to the light.
+    float slope = kShadowPush * radius / max(center.y - inst.position.y, 0.5f * radius);
+    world -= light_dir.xyz * (slope * (world.y - inst.position.y));
     ImpostorShadowVaryings o;
     o.position = mul(view_proj, float4(world, 1.0f));
     o.local01 = float4(c.l[0], c.l[1]);
