@@ -1,5 +1,7 @@
 add_library(yr_asset STATIC
     src/asset_importer.cpp
+    src/asset_import_cards.cpp
+    src/asset_import_process.cpp
     src/bc_encode.cpp
     src/dds.cpp
     src/generated_asset.cpp
@@ -20,6 +22,8 @@ add_library(yr_asset STATIC
     src/mesh_shape_diff.cpp
     src/mesh_shape_raster.cpp
     src/mesh_surface.cpp
+    src/mesh_tangents.cpp
+    src/scene_glb_writer.cpp
     src/shader_compiler.cpp
 )
 add_library(yr::asset ALIAS yr_asset)

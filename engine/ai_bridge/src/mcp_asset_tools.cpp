@@ -24,8 +24,14 @@ void register_asset_tools(IMcpToolRegistry& registry,
                 "Imports a texture (.png/.jpg/.tga/.bmp, BC5/BC7 .dds), .hdr environment map or model (.gltf/.glb with its buffers and "
                 "images) into dest_dir, from source_path or inline data_base64 (textures, padded "
                 "RFC 4648 without whitespace). "
-                "Relative paths are relative to the scene folder. Never overwrites a different file.",
-            .input_schema_json = R"({"type":"object","properties":{"source_path":{"type":"string"},"data_base64":{"type":"string"},"file_name":{"type":"string"},"dest_dir":{"type":"string"},"generate_prefab":{"type":"boolean","default":true},"target_height_meters":{"type":"number","default":0}},"required":["dest_dir"]})",
+                "Relative paths are relative to the scene folder. Never overwrites a different file. "
+                "glTF without TANGENT gets UV tangents and KHR_texture_transform is baked into TEXCOORD_0. "
+                "Models: `process` writes <stem>.processed.glb for the prefab: include_nodes (pick glTF nodes), leaf-card thinning "
+                "(card_keep_ratio / card_target_count, seeded, cards grown to hold coverage), simplify_ratio for "
+                "solid parts, exclude_materials, vertex_colors (keep|drop|wind_tree|wind_plant: foliage reads "
+                "COLOR_0 as wind weights), alpha_maps / auto_alpha_maps (separate opacity image -> RGBA, MASK), "
+                "alpha_to_mask (BLEND -> MASK) and alpha_cutoff.",
+            .input_schema_json = R"({"type":"object","properties":{"source_path":{"type":"string"},"data_base64":{"type":"string"},"file_name":{"type":"string"},"dest_dir":{"type":"string"},"generate_prefab":{"type":"boolean","default":true},"target_height_meters":{"type":"number","default":0},"process":{"type":"object","properties":{"include_nodes":{"type":"array","items":{"type":"string"}},"card_keep_ratio":{"type":"number","exclusiveMinimum":0,"maximum":1,"default":1},"card_target_count":{"type":"integer","minimum":0,"default":0},"card_grow":{"type":"number","minimum":0,"maximum":10,"default":0},"card_seed":{"type":"integer","minimum":0,"default":1},"card_materials":{"type":"array","items":{"type":"string"}},"simplify_ratio":{"type":"number","exclusiveMinimum":0,"maximum":1,"default":1},"exclude_materials":{"type":"array","items":{"type":"string"}},"vertex_colors":{"type":"string","enum":["keep","drop","wind_tree","wind_plant"],"default":"keep"},"alpha_to_mask":{"type":"boolean","default":false},"alpha_cutoff":{"type":"number","exclusiveMinimum":0,"exclusiveMaximum":1,"default":0.5},"alpha_maps":{"type":"object","additionalProperties":{"type":"string"}},"auto_alpha_maps":{"type":"boolean","default":false}},"additionalProperties":false}},"required":["dest_dir"]})",
         },
         [hooks, scene_dir, notify](std::string_view params_json) -> Result<std::string> {
             // Refused before parsing copies the payload; the slack covers the other fields.

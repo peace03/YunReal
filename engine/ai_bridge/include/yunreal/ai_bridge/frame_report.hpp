@@ -77,6 +77,8 @@ struct FrameReport {
     f64 total_gpu_ms = 0.0;
     f64 vram_used_mb = 0.0;
     u32 validation_errors = 0;
+    /// Vulkan validation layer really loaded: false makes validation_errors == 0 meaningless.
+    bool validation_layer_active = false;
     std::vector<PassTimingReport> passes;
     FoliageFrameReport foliage;
     /// Frame-time distribution of the sampled frames (see compute_frame_time_stats).

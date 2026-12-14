@@ -13,10 +13,23 @@ namespace yr::cli {
 int handle_asset(std::span<std::string_view> args) {
     if (args.empty() || args[0] != "import") {
         std::cerr << "Error: usage: yunreal_cli asset import <gltf_path> --out <dir> "
-                     "[--name <id>] [--target-height <m>] [--no-bottom-pivot] [--no-collider]\n";
+                     "[--name <id>] [--target-height <m>] [--no-bottom-pivot] [--no-collider] [--node <name>]... "
+                     "[--card-keep <0..1>] [--card-count <n>] [--card-grow <s>] [--card-seed <n>] "
+                     "[--card-material <name>]... [--simplify <0..1>] [--exclude-material <name>]... "
+                     "[--vertex-colors keep|drop|wind_tree|wind_plant] [--alpha-to-mask] [--alpha-cutoff <c>] "
+                     "[--alpha-map <material>=<path>]... [--auto-alpha-maps]\n";
         return 1;
     }
     yr::asset::AssetImportOptions opts;
+    auto& po = opts.process;
+    const auto number = [](std::string_view flag, const std::string& v, auto& out) {
+        const auto r = std::from_chars(v.data(), v.data() + v.size(), out);
+        if (r.ec != std::errc{} || r.ptr != v.data() + v.size()) {
+            std::cerr << "Error: " << flag << " needs a number.\n";
+            return false;
+        }
+        return true;
+    };
     for (size_t i = 1; i < args.size(); ++i) {
         const auto a = args[i];
         auto value = [&](std::string& out) {
@@ -45,6 +58,45 @@ int handle_asset(std::span<std::string_view> args) {
             opts.align_bottom_pivot = false;
         } else if (a == "--no-collider") {
             opts.generate_collider = false;
+        } else if (a == "--card-keep" || a == "--card-count" || a == "--card-grow" || a == "--card-seed" ||
+                   a == "--simplify" || a == "--alpha-cutoff") {
+            std::string v;
+            if (!value(v)) return 1;
+            const bool ok = a == "--card-keep"    ? number(a, v, po.card_keep_ratio)
+                            : a == "--card-count" ? number(a, v, po.card_target_count)
+                            : a == "--card-grow"  ? number(a, v, po.card_grow)
+                            : a == "--card-seed"  ? number(a, v, po.card_seed)
+                            : a == "--simplify"   ? number(a, v, po.simplify_ratio)
+                                                  : number(a, v, po.alpha_cutoff);
+            if (!ok) return 1;
+        } else if (a == "--card-material" || a == "--exclude-material" || a == "--node") {
+            std::string v;
+            if (!value(v)) return 1;
+            (a == "--card-material" ? po.card_materials
+             : a == "--node"        ? po.include_nodes
+                                    : po.exclude_materials).push_back(v);
+        } else if (a == "--vertex-colors") {
+            std::string v;
+            if (!value(v)) return 1;
+            auto mode = yr::asset::parse_vertex_color_mode(v);
+            if (!mode) {
+                std::cerr << "Error: " << mode.error().message << '\n';
+                return 1;
+            }
+            po.vertex_colors = *mode;
+        } else if (a == "--alpha-to-mask") {
+            po.alpha_to_mask = true;
+        } else if (a == "--auto-alpha-maps") {
+            po.auto_alpha_maps = true;
+        } else if (a == "--alpha-map") {
+            std::string v;
+            if (!value(v)) return 1;
+            const auto eq = v.find('=');
+            if (eq == std::string::npos || eq == 0 || eq + 1 == v.size()) {
+                std::cerr << "Error: --alpha-map needs <material>=<path>.\n";
+                return 1;
+            }
+            po.alpha_maps[v.substr(0, eq)] = v.substr(eq + 1);
         } else if (!a.starts_with("--") && opts.source_gltf_path.empty()) {
             opts.source_gltf_path = std::string(a);
         } else {

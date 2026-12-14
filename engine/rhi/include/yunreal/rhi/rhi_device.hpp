@@ -143,6 +143,12 @@ public:
     /// Pass timings of the most recent submission (waits for it if it was submit_async()).
     [[nodiscard]] virtual std::vector<GpuPassTiming> last_pass_timings() const = 0;
     [[nodiscard]] virtual u32 validation_error_count() const noexcept = 0;
+    /// True only when VK_LAYER_KHRONOS_validation was found and enabled. Validation requested
+    /// without the layer installed / on the loader path runs without it (a warning is logged), so
+    /// validation_error_count() == 0 then proves nothing.
+    [[nodiscard]] virtual bool validation_layer_active() const noexcept {
+        return false;
+    }
     /// Monotonic count of GPU-completed submissions (lags submit() while work is in flight).
     [[nodiscard]] virtual u64 completed_submission_count() const noexcept {
         return 0;

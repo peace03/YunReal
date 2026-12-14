@@ -11,6 +11,11 @@
   - Timestamp Queries (per-pass GPU profiling in milliseconds)
   - Tier 3 Optional Queries: `VK_EXT_mesh_shader` (Meshlets) and `VK_KHR_ray_query` + `VK_KHR_acceleration_structure` (Hardware RT).
 - **Validation Gate**: Debug builds enable Vulkan Validation Layers by default (`RhiDeviceDesc::enable_validation = true`). Zero validation errors or warnings is a mandatory merge gate.
+- **검증 레이어가 실제로 켜졌는지 (거짓 음성 방지)**: vk-bootstrap은 로더가 찾지 못한 검증 레이어를 조용히 빼므로, 레이어 없이 돈 실행의 `validation_errors: 0`은 아무것도 증명하지 않습니다.
+  - `scripts/vulkan_env.ps1`(`build.ps1`·`run.ps1`이 dot-source)은 관리자 권한 없이 사용자 폴더에 푼 SDK(`%LOCALAPPDATA%\YunReal\VulkanSDK\<버전>`)처럼 레지스트리(`ExplicitLayers`)에 없는 SDK의 `Bin`을 `VK_ADD_LAYER_PATH` 앞에 붙이고(기존 값 유지, 프로세스 범위), 레이어 매니페스트가 있으면 `YR_REQUIRE_VALIDATION_LAYER=1`을 켭니다.
+  - 엔진은 검증을 요청했는데 `VK_LAYER_KHRONOS_validation`이 없으면 경고 로그를 남기고 `IRhiDevice::validation_layer_active() == false`를 보고합니다. 이 값은 `FrameReport.validation_layer_active`(MCP `render.profile_frame`·`frame_report.json`), `yunreal_cli render` 출력, 플레이어 헤드리스 요약에 `validation_errors` 옆으로 실립니다. **`validation_errors: 0`은 `validation_layer_active: true`일 때만 통과로 봅니다.**
+  - `YR_REQUIRE_VALIDATION_LAYER=1`이면 `yr_rhi_tests "[rhi][device]"`가 레이어 활성까지 요구하므로, 레이어가 빠진 전체 시험 실행은 실패합니다.
+  - 확인 방법: `powershell -ExecutionPolicy Bypass -File scripts/check_validation_layer.ps1` 가 (1) `vulkaninfo --summary` 레이어 목록, (2) `VK_LOADER_DEBUG=layer` 로더 로그의 `Insert instance layer "VK_LAYER_KHRONOS_validation"` 줄, (3) 엔진 보고(`validation_layer_active`), (4) 음성 대조(`VK_LOADER_LAYERS_DISABLE=VK_LAYER_KHRONOS_validation`이면 같은 시험이 실패하고 경고가 찍힘)를 차례로 확인합니다. 헤드리스 장치 생성 몇 초만 GPU를 씁니다. 수동으로는 `$env:VK_LOADER_DEBUG = "layer"`를 켜고 실행해 로더 로그를 보면 됩니다.
 
 ## 2. Slang Shading Pipeline (`shaders/` + `yr_asset`)
 - **Language**: Slang (`slangc` + `libslang` runtime API).
@@ -57,6 +62,8 @@
 ## 6. glTF 임포트
 - 프리미티브마다 인덱스 범위·재질을 보관(`MeshAsset::submeshes`)하고 런타임은 프리미티브별로 드로우합니다. 텍스처(albedo/emissive sRGB, normal/MR 선형)는 전체 밉 체인으로 올리며, 디코딩은 워커 스레드에서 병렬로 합니다.
 - `alphaMode: MASK`는 G-Buffer와 CSM 그림자 모두에서 알파 테스트됩니다.
+- **`TANGENT` 없는 프리미티브**: `TEXCOORD_0`이 있으면 UV 기준 탄젠트를 만듭니다(`generate_uv_tangents`, meshoptimizer의 MikkTSpace류 모서리별 탄젠트, glTF 규약: `B = cross(N, T) * w`가 이미지 위쪽 = 노멀 맵 녹색 +Y). 거울 UV 이음매에서는 정점을 나눕니다. UV가 없으면 이전처럼 법선에 직교하는 임의 벡터입니다. 적용한 프리미티브 수는 `SceneAsset::uv_tangent_primitives`.
+- **`KHR_texture_transform`**: 렌더러는 `TEXCOORD_0`을 그대로 샘플하므로, 로더가 재질의 변환(offset·rotation·scale, 사양의 T·R·S)을 그 재질을 쓰는 프리미티브의 UV에 굽습니다(탄젠트 생성 전). 기본 색 텍스처의 변환을 쓰고, 다른 슬롯의 변환이 다르거나 `TEXCOORD_0` 아닌 좌표를 읽으면 `SceneAsset::warnings`에 남깁니다. 적용 수는 `texture_transform_primitives`.
 - 기본 씬의 노드 변환은 노드 하나만 쓰는 메시의 정점에 구워 넣습니다. 여러 노드가 인스턴싱하는 메시는 로컬 공간을 유지하며, 런타임이 `(VB, IB, first_index, index_count, 재질)` 기준으로 그룹화해 `StructuredBuffer` + `SV_InstanceID`(베이스 오프셋은 상수 전달)로 `draw_indexed(instance_count = N)` 1회 GPU 인스턴싱 드로우로 배칭합니다.
 - **환경맵(`settings.environment_hdri`)**: 씬 설정에 `.hdr`(Radiance RGBE) 경로 또는 프리셋(`procedural_day`/`procedural_sunset`/`procedural_studio`)을 지정하면 `yr_asset::load_hdr_rgba32f` → `PbrPipeline::bake_ibl` equirectangular 큐브맵 베이크(env 512, prefilter 256~512)로 IBL과 스카이박스를 갱신합니다. 커스텀 HDRI일 때는 스카이 패스가 배경을 덮어쓰지 않으며, 잘못된 경로는 경고 후 `procedural_day`로 폴백합니다.
 - **포토리얼리즘 업그레이드 (Phase A·B)**:

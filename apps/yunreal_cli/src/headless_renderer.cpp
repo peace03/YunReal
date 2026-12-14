@@ -534,6 +534,7 @@ yr::Result<std::vector<std::string>> render_scene_headless_aovs(
     report.total_cpu_ms = cpu_ms;
     report.vram_used_mb = static_cast<f64>(device->capabilities().dedicated_vram_bytes) / (1024.0 * 1024.0);
     report.validation_errors = device->validation_error_count();
+    report.validation_layer_active = device->validation_layer_active();
     report.passes = std::move(pass_reports);
     for (const auto& p : report.passes) {
         report.total_gpu_ms += p.gpu_time_ms;

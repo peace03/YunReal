@@ -949,6 +949,7 @@ Result<ai_bridge::FrameReport> EngineRuntime::Impl::profile_frame_internal(
         device ? static_cast<f64>(device->capabilities().dedicated_vram_bytes) / (1024.0 * 1024.0)
                : 0.0;
     report.validation_errors = latest.validation_errors;
+    report.validation_layer_active = device && device->validation_layer_active();
     report.passes = last_pass_reports;
     report.foliage = latest.foliage;
     report.frames_sampled = stats.frames_sampled;

@@ -202,6 +202,9 @@ public:
     void wait_for_submission(u64 submission_id) override;
     [[nodiscard]] std::vector<GpuPassTiming> take_pass_timings(u64 up_to_submission_id) override;
 
+    [[nodiscard]] bool validation_layer_active() const noexcept override {
+        return validation_layer_active_;
+    }
     [[nodiscard]] u32 validation_error_count() const noexcept override {
         return validation_error_count_.load(std::memory_order_relaxed);
     }
@@ -318,6 +321,7 @@ private:
     u64 max_constant_buffer_range_ = 65536;
     bool multi_draw_indirect_supported_ = false;
     std::atomic<u32> validation_error_count_{0};
+    bool validation_layer_active_ = false;
 
     vkb::Instance vkb_instance_{};
     VkPhysicalDevice vk_physical_device_ = VK_NULL_HANDLE;

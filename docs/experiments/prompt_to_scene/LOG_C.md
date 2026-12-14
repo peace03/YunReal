@@ -140,3 +140,26 @@ python -P docs/experiments/prompt_to_scene/scene_a/tools/mcp_run.py docs/experim
 **있다(B와 결합 조건).** 같은 장면 뼈대에서 에셋 원천만 바꿔 A 대비 +3점과 정량 지표 전반의 개선이 나왔고, 걸린 시간은 수십 분, 사람 손은 0이다.
 남은 차이는 (1) 시안의 수종·밀도에 맞는 나무(빽빽한 가문비·솔송, 활엽 덤불)가 CC0에 없고, (2) 엔진 가져오기 경로에 감축·탄젠트·확장 처리가 없어 에이전트가 매번 전처리를 짜야 하며,
 (3) 원경 지형·안개 표현이 사진 수준에 못 미친다는 것이다. B와 견주면, B가 절차 생성으로 못 넘은 "표면 정보의 질"을 C의 사진 스캔이 채웠고, C가 못 구한 수종(솔송·가문비·오리나무·활엽 덤불)은 B의 카드 식생 작성기가 만들 수 있다. 다음 단계로 권하는 것: 막힌 곳 1~4를 엔진의 `asset.import` 옵션으로 흡수하고, 없는 에셋(오두막·활엽 덤불)만 경로 B(생성)로 채우는 혼합 경로.
+
+## 후속: 막힌 곳 1~5를 엔진 `asset.import`로 흡수 (2단계 1부)
+
+`process_assets.py`의 우회를 엔진 가져오기 옵션과 로더 자동 처리로 옮겼다(설명은 `docs/architecture/05-ai-bridge-and-mcp.md`의 "모델 가공 (process)").
+같은 Poly Haven 원본(`fir_tree_01` 2k, `fern_02`)을 Python 없이 `yunreal_cli asset import`로 가져와 견줬다.
+
+| 막힌 곳 | 우회(Python) | 엔진 기능 | 대체 |
+| --- | --- | --- | --- |
+| 1 감축 | 시드 고정 카드 솎기 + 남은 카드 확대, LOD1 정점 군집화 | `process.card_keep_ratio`/`card_target_count`/`card_seed`/`card_grow`(결정론적), `simplify_ratio`(meshoptimizer, 카드 제외), `exclude_materials`, `include_nodes` | 예 (군집화 → 속성 보존 단순화로 바뀜) |
+| 2 탄젠트 | UV 기울기 탄젠트를 `TANGENT`로 | 로더가 `TANGENT` 없고 `TEXCOORD_0` 있는 프리미티브에 UV 탄젠트 자동 생성(meshoptimizer, MikkTSpace류) | 예 (옵션 불필요) |
+| 3 `KHR_texture_transform` | UV에 굽기 | 로더가 확장을 읽어 `TEXCOORD_0`에 굽기(기본색 변환 우선, 재질 안 변환이 다르면 경고) | 예 (옵션 불필요) |
+| 4 `COLOR_0` 의미 | 정점색을 바람 가중치로 다시 씀 | `process.vertex_colors`: `keep`/`drop`/`wind_tree`/`wind_plant` | 예 |
+| 5 별도 알파 맵 + `BLEND` | RGBA png 합치기 + `MASK` | `process.alpha_maps`/`auto_alpha_maps`(이웃 `*_alpha.*` 자동 탐색), `alpha_to_mask`, `alpha_cutoff`(텍스처 알파에 접어 재질 컷오프 0.5 유지: 밉 커버리지 보존·TAA 알파 투 커버리지와 같은 기준) | 예 |
+
+측정(Debug 빌드, 결정론적):
+
+- 전나무 LOD0(`--node fir_tree_01_c_LOD0 --card-keep 0.45 --card-seed 11 --vertex-colors wind_tree --auto-alpha-maps --alpha-cutoff 0.45`): 원본 파일 전체 698만 삼각형 중 노드 하나를 가공해 25만 9,618 삼각형(Python LOD0 26~31만), 카드 9만 1,639 → 4만 1,238, 자동 확대 1.49배, UV 탄젠트 프리미티브 11, 텍스처 변환 3, 알파 맵 합침 1, `MASK` 전환 1, 경고 0, 59초.
+- 전나무 LOD1(`--card-keep 0.08 --simplify 0.1 --exclude-material fir_tree_01_dead_branches`): 4만 2,083 삼각형(Python 약 4만 1천~4만 3천), 카드 7,331.
+- 고사리(`--node fern_02_b --vertex-colors wind_plant --auto-alpha-maps --alpha-cutoff 0.4`): 노드 하나 2,384 삼각형, 알파 맵 합침·`MASK` 전환.
+- 가공 결과(`*.processed.glb`)를 헤드리스 플레이어로 24프레임 그림: `ok`, `validation_layer_active: true`, `validation_errors: 0`.
+
+남은 것: UV 없는 `trunk_c`에 원통 투영 UV를 주는 일(엔진은 UV를 만들지 않음), 정점색을 바람 가중치로 바꾸면 스캔 AO가 버려짐, 6(`occlusionTexture`)·7·8·9는 그대로.
+10(검증 레이어)은 `scripts/vulkan_env.ps1`이 SDK `Bin`을 `VK_ADD_LAYER_PATH`에 넣도록 고치고 `validation_layer_active` 보고·`scripts/check_validation_layer.ps1` 점검을 더해 해소했다(`docs/architecture/02-rhi-and-render-graph.md` §1).

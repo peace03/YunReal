@@ -4,6 +4,7 @@
 #include "yunreal/core/types.hpp"
 
 #include <array>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -85,6 +86,7 @@ struct EmbeddedImage {
 /// A mesh used by several nodes yields several instances that share its vertex data.
 struct MeshInstance {
     u32 mesh_index = 0;
+    std::string node_name; ///< glTF node name (empty without a scene graph)
     std::array<f32, 16> world{1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f,
                               0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};
 };
@@ -96,6 +98,13 @@ struct SceneAsset {
     /// Default-scene node placements. Without scene nodes: one identity instance per mesh.
     std::vector<MeshInstance> instances;
     std::vector<EmbeddedImage> embedded_images;
+    /// Primitives without TANGENT whose tangents were generated from TEXCOORD_0 (glTF convention,
+    /// split at mirrored UV seams) instead of an arbitrary vector orthogonal to the normal.
+    u32 uv_tangent_primitives = 0;
+    /// Primitives whose TEXCOORD_0 had a material's KHR_texture_transform baked in.
+    u32 texture_transform_primitives = 0;
+    /// Load notes that do not stop the load (e.g. per-texture transforms that could not all be baked).
+    std::vector<std::string> warnings;
 };
 
 /// Loads glTF 2.0 assets via fastgltf + meshoptimizer in Phase 1.
@@ -108,6 +117,13 @@ struct SceneAsset {
 [[nodiscard]] MeshAsset create_procedural_uv_sphere(f32 radius = 0.5f,
                                                     u32 rings = 24,
                                                     u32 sectors = 32);
+
+/// Per-vertex glTF-convention tangents from TEXCOORD_0 (meshoptimizer, MikkTSpace-like per-corner
+/// tangents): B = cross(N, T) * w points up the image (normal-map green +Y). Vertices whose corners
+/// disagree (mirrored UV seams) are split; `colors` stay parallel. `submeshes` lists the ranges
+/// to fill (empty = every index); other corners keep their tangents. Index positions do not move,
+/// so submesh ranges stay valid; vertex order changes.
+void generate_uv_tangents(MeshAsset& mesh, std::span<const u32> submeshes = {});
 
 /// Optimizes vertex/index cache order and builds meshlet descriptors via meshoptimizer.
 [[nodiscard]] Result<void> optimize_and_build_meshlets(MeshAsset& mesh);

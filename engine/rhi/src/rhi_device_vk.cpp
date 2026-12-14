@@ -199,6 +199,17 @@ RhiDeviceVk::~RhiDeviceVk() {
 }
 
 Result<void> RhiDeviceVk::initialize() {
+    if (desc_.enable_validation) {
+        // vk-bootstrap silently drops a requested validation layer the loader cannot find (e.g. an
+        // SDK unpacked to a user folder is not registered): say so, and report it.
+        const auto sys = vkb::SystemInfo::get_system_info();
+        validation_layer_active_ = sys && sys->validation_layers_available;
+        if (!validation_layer_active_) {
+            yr::log_warn("Vulkan validation was requested but VK_LAYER_KHRONOS_validation is not available: running "
+                         "without it, so validation_errors stays 0 (not a pass). Put the SDK Bin folder on "
+                         "VK_ADD_LAYER_PATH (dot-source scripts/vulkan_env.ps1).");
+        }
+    }
     vkb::InstanceBuilder inst_builder;
     inst_builder.set_app_name("YunReal Engine")
         .request_validation_layers(desc_.enable_validation)

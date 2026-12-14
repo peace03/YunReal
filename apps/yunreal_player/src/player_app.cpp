@@ -31,6 +31,8 @@ struct HeadlessRunSummary {
     u32 height = 0;
     u64 physics_state_hash = 0;
     u32 validation_errors = 0;
+    /// Vulkan validation layer really loaded (validation_errors == 0 without it proves nothing).
+    bool validation_layer_active = false;
     f64 total_gpu_ms = 0.0;
     /// Mean per-frame GPU time over the second half of the run (steady state, frames in flight).
     f64 avg_gpu_ms = 0.0;
@@ -270,6 +272,7 @@ int run_headless(const PlayerOptions& opts, PlayerHostServices& host) {
 
     if (const auto* dev = runtime.rhi_device()) {
         summary.validation_errors = dev->validation_error_count();
+        summary.validation_layer_active = dev->validation_layer_active();
     }
     runtime.shutdown();
 

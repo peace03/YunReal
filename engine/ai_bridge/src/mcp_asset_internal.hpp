@@ -32,6 +32,23 @@ inline constexpr std::initializer_list<std::string_view> kTextureSuffixes = {
     return (bytes + 2u) / 3u * 4u;
 }
 
+/// asset.import `process` (models only): yr::asset::AssetProcessOptions field for field.
+struct ImportProcessParams {
+    std::vector<std::string> include_nodes;
+    f32 card_keep_ratio = 1.0f;
+    u32 card_target_count = 0;
+    f32 card_grow = 0.0f;
+    u32 card_seed = 1;
+    std::vector<std::string> card_materials;
+    f32 simplify_ratio = 1.0f;
+    std::vector<std::string> exclude_materials;
+    std::string vertex_colors = "keep";
+    bool alpha_to_mask = false;
+    f32 alpha_cutoff = 0.5f;
+    std::map<std::string, std::string> alpha_maps; ///< material -> image relative to the source glTF folder
+    bool auto_alpha_maps = false;
+};
+
 struct ImportParams {
     std::string source_path;
     std::string data_base64;
@@ -39,6 +56,7 @@ struct ImportParams {
     std::string dest_dir;
     bool generate_prefab = true;
     f32 target_height_meters = 0.0f;
+    std::optional<ImportProcessParams> process;
 };
 
 struct ImportResponse {
@@ -49,6 +67,17 @@ struct ImportResponse {
     std::optional<std::string> prefab_path;
     u32 mesh_count = 0;
     u64 triangle_count = 0;
+    /// Loader work on the source: primitives given UV tangents / with KHR_texture_transform baked.
+    u32 uv_tangent_primitives = 0;
+    u32 texture_transform_primitives = 0;
+    /// With `process`: the processed mesh the prefab references, and what processing did.
+    std::optional<std::string> processed_mesh_path;
+    u64 processed_triangle_count = 0;
+    u64 cards_before = 0;
+    u64 cards_after = 0;
+    u32 alpha_maps_merged = 0;
+    u32 materials_made_mask = 0;
+    std::vector<std::string> warnings;
 };
 
 struct MaterialParams {

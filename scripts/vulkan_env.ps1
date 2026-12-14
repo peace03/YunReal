@@ -21,6 +21,26 @@ if ($env:VULKAN_SDK -and (Test-Path "$env:VULKAN_SDK\Bin")) {
     $env:Path = "$env:VULKAN_SDK\Bin;$env:Path"
 }
 
+# 검증 레이어: 관리자 권한 없이 사용자 폴더에 푼 SDK(%LOCALAPPDATA%\YunReal\VulkanSDK\<버전>)는 로더의
+# 레지스트리(ExplicitLayers)에 등록되지 않는다. 그대로 두면 vk-bootstrap이 요청한 검증 레이어를 조용히 빼고
+# validation_errors가 늘 0(거짓 음성)이 된다. 레지스트리에 이 SDK의 매니페스트가 없으면 SDK Bin을
+# VK_ADD_LAYER_PATH 앞에 붙인다(기존 값 유지, 프로세스 범위, HKLM 수정 없음).
+$layerManifest = if ($env:VULKAN_SDK) { Join-Path $env:VULKAN_SDK "Bin\VkLayer_khronos_validation.json" }
+if ($layerManifest -and (Test-Path $layerManifest)) {
+    $registered = $false
+    foreach ($key in @("HKLM:\SOFTWARE\Khronos\Vulkan\ExplicitLayers", "HKCU:\SOFTWARE\Khronos\Vulkan\ExplicitLayers")) {
+        $props = Get-ItemProperty -Path $key -ErrorAction SilentlyContinue
+        if ($props -and ($props.PSObject.Properties.Name -contains $layerManifest)) { $registered = $true }
+    }
+    $layerDir = Split-Path -Parent $layerManifest
+    $current = @(($env:VK_ADD_LAYER_PATH -split ';') | Where-Object { $_ })
+    if (-not $registered -and ($current -notcontains $layerDir)) {
+        $env:VK_ADD_LAYER_PATH = (@($layerDir) + $current) -join ';'
+    }
+    # 레이어가 있는 PC의 시험은 레이어가 실제로 켜졌는지까지 확인한다(test_rhi.cpp "[rhi][device]").
+    if (-not $env:YR_REQUIRE_VALIDATION_LAYER) { $env:YR_REQUIRE_VALIDATION_LAYER = "1" }
+}
+
 # If Vulkan Loader cannot auto-discover ICD from registry, locate DriverStore nv-vk64.json cleanly
 if (-not $env:VK_ICD_FILENAMES -and (Get-Command vulkaninfo -ErrorAction SilentlyContinue)) {
     cmd /c "vulkaninfo --summary >nul 2>&1"

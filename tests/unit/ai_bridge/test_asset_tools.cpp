@@ -6,6 +6,7 @@
 #include "yunreal/asset/image_io.hpp"
 
 #include "mcp_asset_internal.hpp"
+#include "test_gltf_builder.hpp"
 
 #include <glaze/glaze.hpp>
 
@@ -357,4 +358,37 @@ TEST_CASE("decode_base64 refuses oversized input before decoding", "[ai_bridge][
     const auto one_over = decode_base64("YWI=", 1);
     REQUIRE_FALSE(one_over.has_value());
     CHECK(one_over.error().message.find("too large") != std::string::npos);
+}
+
+TEST_CASE("asset.import process thins cards, merges a sibling alpha map and writes the processed mesh",
+          "[ai_bridge][asset_import][process]") {
+    Project p;
+    const fs::path in = p.root / "incoming";
+    fs::create_directories(in / "textures");
+    p.png(in / "textures" / "leaf_diff_2k.png", 90);
+    p.png(in / "textures" / "leaf_alpha_2k.png", 255);
+    yr::test::write_gltf(in / "fern.gltf", {yr::test::card_prim(40, 0.1f, 0)},
+                         R"([{"name":"leaf","alphaMode":"BLEND","pbrMetallicRoughness":{"baseColorTexture":{"index":0}}}])",
+                         R"("images":[{"uri":"textures/leaf_diff_2k.png"}],"textures":[{"source":0}])");
+    const auto r = p.call("asset.import", R"({"source_path":"../incoming/fern.gltf","dest_dir":"../assets/fern",)"
+                                          R"("process":{"card_keep_ratio":0.5,"vertex_colors":"wind_plant",)"
+                                          R"("auto_alpha_maps":true}})");
+    REQUIRE(r.has_value());
+    const fs::path dest = p.root / "assets" / "fern";
+    CHECK(fs::exists(dest / "textures" / "leaf_alpha_2k.png")); // the unreferenced alpha map came along
+    CHECK(fs::exists(dest / "fern.processed.glb"));
+    CHECK(fs::exists(dest / "fern_leaf_basecolor.png"));
+    CHECK(r->find(R"("processed_mesh_path":"../assets/fern/fern.processed.glb")") != std::string::npos);
+    CHECK(r->find(R"("cards_before":40,"cards_after":20)") != std::string::npos);
+    CHECK(r->find(R"("alpha_maps_merged":1,"materials_made_mask":1)") != std::string::npos);
+    CHECK(read_text(dest / "fern.yun.prefab.json").find("fern.processed.glb") != std::string::npos);
+
+    using yr::ErrorCode;
+    CHECK(p.fails("asset.import",
+                  R"({"source_path":"../incoming/fern.gltf","dest_dir":"../assets/f2","process":{"vertex_colors":"ao"}})",
+                  ErrorCode::InvalidArgument));
+    CHECK(p.fails("asset.import",
+                  R"({"source_path":"../incoming/fern.gltf","dest_dir":"../assets/f3","process":{"alpha_maps":{"leaf":"../../outside/a.png"}}})",
+                  ErrorCode::InvalidArgument));
+    CHECK(p.nothing_escaped());
 }

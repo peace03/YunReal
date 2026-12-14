@@ -81,6 +81,8 @@ powershell -ExecutionPolicy Bypass -File scripts/run.ps1 -App player -Preset win
 
 # 외부 glTF/GLB 원스톱 임포트 (미터 정규화 + 바닥 피벗 + 자동 콜라이더 + .yun.prefab.json)
 build\windows-msvc-release\apps\yunreal_cli\yunreal_cli.exe asset import model.glb --out C:\Project\MyGame\assets --target-height 1.8
+# 사진 스캔 식생: 한 그루만, 잎 카드 45% 유지, 정점색을 바람 가중치로, 별도 알파 맵 합치기 (<이름>.processed.glb)
+build\windows-msvc-release\apps\yunreal_cli\yunreal_cli.exe asset import fir_tree_01_2k.gltf --out assets\fir --node fir_tree_01_c_LOD0 --card-keep 0.45 --vertex-colors wind_tree --auto-alpha-maps --alpha-cutoff 0.45
 
 # World Partition HLOD 오프라인 베이크 (셀별 병합 메시 .glb + 베이스 컬러 아틀라스 .png + hlod.manifest.json)
 build\windows-msvc-release\apps\yunreal_cli\yunreal_cli.exe hlod bake --scene C:\Project\MyGame\scenes\world.yun.scene.json --tile-size 256 --max-atlas 4096 --ratio 0.25

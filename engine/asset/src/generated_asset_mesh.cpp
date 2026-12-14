@@ -113,29 +113,7 @@ void generate_normals(MeshAsset& mesh) {
 }
 
 void generate_tangents(MeshAsset& mesh) {
-    // glTF texture V runs down the image while normal-map +Y points up it: handing meshoptimizer
-    // flipped V gives B = cross(N, T) * w along -dP/dV, the convention of mesh_surface.cpp.
-    std::vector<std::array<f32, 2>> uvs;
-    uvs.reserve(mesh.vertices.size());
-    for (const Vertex& v : mesh.vertices) {
-        uvs.push_back({v.uv0[0], 1.0f - v.uv0[1]});
-    }
-    std::vector<std::array<f32, 4>> corners(mesh.indices.size());
-    meshopt_generateTangents(corners.front().data(), mesh.indices.data(), mesh.indices.size(),
-                             mesh.vertices.front().position.data(), mesh.vertices.size(), sizeof(Vertex),
-                             mesh.vertices.front().normal.data(), sizeof(Vertex), uvs.front().data(),
-                             sizeof(uvs.front()), 0);
-    std::vector<Vertex> split(mesh.indices.size());
-    for (usize i = 0; i < mesh.indices.size(); ++i) {
-        split[i] = mesh.vertices[mesh.indices[i]];
-        split[i].tangent = corners[i];
-    }
-    std::vector<unsigned int> remap(split.size());
-    const usize count = meshopt_generateVertexRemap(remap.data(), nullptr, split.size(), split.data(),
-                                                    split.size(), sizeof(Vertex));
-    mesh.vertices.resize(count);
-    meshopt_remapVertexBuffer(mesh.vertices.data(), split.data(), split.size(), sizeof(Vertex), remap.data());
-    mesh.indices.assign(remap.begin(), remap.end());
+    generate_uv_tangents(mesh); // the bridge's merged mesh has no vertex colors
 }
 
 f32 simplify_to_budget(MeshAsset& mesh, u32 max_triangles, bool& crossed_seams) {

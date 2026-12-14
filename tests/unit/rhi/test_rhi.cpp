@@ -10,12 +10,14 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <memory>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -190,6 +192,20 @@ TEST_CASE("RHI Device creation and hardware capabilities query", "[rhi][device]"
     REQUIRE(caps.bindless_supported == true);
 
     REQUIRE(device->validation_error_count() == 0);
+    // validation_errors == 0 proves something only with the Khronos layer really loaded. Runs that
+    // must prove it set YR_REQUIRE_VALIDATION_LAYER=1 (scripts/vulkan_env.ps1 does when it finds
+    // the SDK layer), so a layer that silently drops out fails here instead of passing everything.
+    const char* require = std::getenv("YR_REQUIRE_VALIDATION_LAYER");
+    if (require != nullptr && std::string_view(require) == "1") {
+        REQUIRE(device->validation_layer_active());
+    }
+}
+
+TEST_CASE("RHI device without validation reports no validation layer", "[rhi][device][validation]") {
+    auto device = yr::rhi::create_rhi_device({.backend = yr::rhi::BackendKind::Vulkan, .headless = true,
+                                              .enable_validation = false});
+    REQUIRE(device.has_value());
+    CHECK_FALSE((*device)->validation_layer_active());
 }
 
 TEST_CASE("RHI Offscreen indexed triangle draw, readback and GPU profiling", "[rhi][rendering]") {

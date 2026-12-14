@@ -4,7 +4,9 @@
 #include <cmath>
 #include <cstring>
 #include <filesystem>
+#include <format>
 #include <numbers>
+#include <optional>
 #include <span>
 #include <string>
 #include <variant>
@@ -131,6 +133,57 @@ std::string extract_texture_path(const fastgltf::Asset& asset,
     scene.embedded_images.push_back(
         EmbeddedImage{.name = key, .bytes = std::vector<u8>(first, first + bytes.size())});
     return key;
+}
+
+/// KHR_texture_transform as an affine UV map: u' = a*u + b*v + ou, v' = c*u + d*v + ov.
+struct UvTransform {
+    f32 a = 1.0f, b = 0.0f, c = 0.0f, d = 1.0f, ou = 0.0f, ov = 0.0f;
+    bool operator==(const UvTransform&) const = default;
+};
+
+/// Identity when the texture has no transform (the spec's T * R * S otherwise).
+UvTransform uv_transform_of(const fastgltf::TextureInfo& info) {
+    if (!info.transform) {
+        return {};
+    }
+    const auto& t = *info.transform;
+    const f32 cs = std::cos(static_cast<f32>(t.rotation));
+    const f32 sn = std::sin(static_cast<f32>(t.rotation));
+    const f32 sx = static_cast<f32>(t.uvScale[0]);
+    const f32 sy = static_cast<f32>(t.uvScale[1]);
+    return {.a = cs * sx, .b = sn * sy, .c = -sn * sx, .d = cs * sy,
+            .ou = static_cast<f32>(t.uvOffset[0]), .ov = static_cast<f32>(t.uvOffset[1])};
+}
+
+/// The transform baked into TEXCOORD_0 for primitives of `mat`: the base color texture's, else the
+/// first textured slot's. Slots that disagree with it (or read another texCoord) are reported.
+std::optional<UvTransform> material_uv_transform(const fastgltf::Material& mat, std::vector<std::string>& warnings) {
+    std::vector<const fastgltf::TextureInfo*> infos;
+    if (mat.pbrData.baseColorTexture) infos.push_back(&*mat.pbrData.baseColorTexture);
+    if (mat.pbrData.metallicRoughnessTexture) infos.push_back(&*mat.pbrData.metallicRoughnessTexture);
+    if (mat.normalTexture) infos.push_back(&*mat.normalTexture);
+    if (mat.emissiveTexture) infos.push_back(&*mat.emissiveTexture);
+    if (mat.occlusionTexture) infos.push_back(&*mat.occlusionTexture);
+    const std::string name = mat.name.empty() ? std::string("(unnamed)") : std::string(mat.name);
+    for (const auto* info : infos) {
+        const std::size_t tc = info->transform && info->transform->texCoordIndex ? *info->transform->texCoordIndex
+                                                                                 : info->texCoordIndex;
+        if (tc != 0u) {
+            warnings.push_back(std::format("material {}: a texture reads TEXCOORD_{}; only TEXCOORD_0 is used", name, tc));
+            break;
+        }
+    }
+    const auto chosen = std::ranges::find_if(infos, [](const auto* i) { return static_cast<bool>(i->transform); });
+    if (chosen == infos.end()) {
+        return std::nullopt;
+    }
+    const UvTransform t = uv_transform_of(**chosen);
+    if (std::ranges::any_of(infos, [&](const auto* i) { return !(uv_transform_of(*i) == t); })) {
+        warnings.push_back(std::format(
+            "material {}: textures use different KHR_texture_transform; the {} transform was baked into TEXCOORD_0",
+            name, chosen == infos.begin() && mat.pbrData.baseColorTexture ? "base color" : "first texture"));
+    }
+    return t;
 }
 
 } // namespace
@@ -416,7 +469,8 @@ Result<SceneAsset> load_gltf_scene(const std::string& path) {
     fastgltf::Parser parser(fastgltf::Extensions::KHR_materials_emissive_strength |
                             fastgltf::Extensions::KHR_materials_transmission |
                             fastgltf::Extensions::KHR_materials_ior |
-                            fastgltf::Extensions::KHR_materials_volume);
+                            fastgltf::Extensions::KHR_materials_volume |
+                            fastgltf::Extensions::KHR_texture_transform);
     const auto options = fastgltf::Options::LoadExternalBuffers | fastgltf::Options::GenerateMeshIndices;
     // fastgltf rejects an empty base directory, which is what a bare file name yields.
     auto expected_asset = parser.loadGltf(data_buffer.get(),
@@ -441,7 +495,10 @@ Result<SceneAsset> load_gltf_scene(const std::string& path) {
 
     // 1. Parse materials
     scene.materials.reserve(gltf_asset.materials.size());
+    std::vector<std::optional<UvTransform>> material_uv;
+    material_uv.reserve(gltf_asset.materials.size());
     for (const auto& mat : gltf_asset.materials) {
+        material_uv.push_back(material_uv_transform(mat, scene.warnings));
         MaterialAsset material;
         material.name = mat.name;
         material.base_color_factor = {
@@ -502,6 +559,7 @@ Result<SceneAsset> load_gltf_scene(const std::string& path) {
                     }
                     MeshInstance inst;
                     inst.mesh_index = static_cast<u32>(*node.meshIndex);
+                    inst.node_name = std::string(node.name);
                     std::memcpy(inst.world.data(), world.data(), sizeof(inst.world)); // column-major
                     scene.instances.push_back(inst);
                 });
@@ -513,6 +571,7 @@ Result<SceneAsset> load_gltf_scene(const std::string& path) {
     for (const auto& gltf_mesh : gltf_asset.meshes) {
         MeshAsset mesh;
         mesh.name = gltf_mesh.name;
+        std::vector<u32> uv_tangent_submeshes; // primitives without TANGENT but with TEXCOORD_0
 
         for (const auto& primitive : gltf_mesh.primitives) {
             const u32 prim_first_index = static_cast<u32>(mesh.indices.size());
@@ -590,7 +649,7 @@ Result<SceneAsset> load_gltf_scene(const std::string& path) {
                         mesh.vertices[vert_start + idx].tangent = {t.x, t.y, t.z, t.w};
                     });
             } else {
-                // Orthogonal fallback
+                // Orthogonal placeholder; replaced by UV tangents below when TEXCOORD_0 exists.
                 for (size_t i = 0; i < pos_acc.count; ++i) {
                     const auto& norm_arr = mesh.vertices[vert_start + i].normal;
                     const glm::vec3 normal(norm_arr[0], norm_arr[1], norm_arr[2]);
@@ -618,6 +677,16 @@ Result<SceneAsset> load_gltf_scene(const std::string& path) {
                     [&](const glm::vec2& uv, size_t idx) {
                         mesh.vertices[vert_start + idx].uv0 = {uv.x, uv.y};
                     });
+                // KHR_texture_transform: the engine samples TEXCOORD_0 as is, so bake the material's.
+                if (primitive.materialIndex && *primitive.materialIndex < material_uv.size() &&
+                    material_uv[*primitive.materialIndex]) {
+                    const UvTransform& t = *material_uv[*primitive.materialIndex];
+                    for (size_t i = vert_start; i < mesh.vertices.size(); ++i) {
+                        auto& uv = mesh.vertices[i].uv0;
+                        uv = {t.a * uv[0] + t.b * uv[1] + t.ou, t.c * uv[0] + t.d * uv[1] + t.ov};
+                    }
+                    ++scene.texture_transform_primitives;
+                }
             }
 
             // COLOR_0 (vec3/vec4, float or normalized integers) packed to RGBA8
@@ -687,6 +756,9 @@ Result<SceneAsset> load_gltf_scene(const std::string& path) {
 
             const u32 prim_index_count = static_cast<u32>(mesh.indices.size()) - prim_first_index;
             if (prim_index_count > 0) {
+                if (tan_it == primitive.attributes.end() && uv_it != primitive.attributes.end()) {
+                    uv_tangent_submeshes.push_back(static_cast<u32>(mesh.submeshes.size()));
+                }
                 mesh.submeshes.push_back(SubMesh{
                     .first_index = prim_first_index,
                     .index_count = prim_index_count,
@@ -700,6 +772,10 @@ Result<SceneAsset> load_gltf_scene(const std::string& path) {
             }
         }
 
+        if (!uv_tangent_submeshes.empty()) {
+            generate_uv_tangents(mesh, uv_tangent_submeshes);
+            scene.uv_tangent_primitives += static_cast<u32>(uv_tangent_submeshes.size());
+        }
         if (!mesh.vertices.empty() && !mesh.indices.empty()) {
             if (auto opt_res = optimize_and_build_meshlets(mesh); !opt_res) {
                 return std::unexpected(opt_res.error());

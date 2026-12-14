@@ -1,5 +1,6 @@
 #include "yunreal/asset/asset_importer.hpp"
 
+#include "asset_import_internal.hpp"
 #include "yunreal/asset/mesh_loader.hpp"
 #include "yunreal/core/vfs.hpp"
 
@@ -39,6 +40,20 @@ Result<void> write_text(const std::filesystem::path& p, const std::string& text)
     return write_file_atomic(p, [&](std::ostream& out) { out << text; });
 }
 
+Result<void> write_bytes(const std::filesystem::path& p, const std::vector<u8>& bytes) {
+    return write_file_atomic(p, [&](std::ostream& out) {
+        out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    });
+}
+
+std::string string_list(const std::vector<std::string>& v) {
+    std::string out = "[";
+    for (size_t i = 0; i < v.size(); ++i) {
+        out += (i ? ", " : "") + q(v[i]);
+    }
+    return out + "]";
+}
+
 // Single safe file-name token: [A-Za-z0-9_.-], not starting with '.', so no separators, drive
 // letters, "..", NUL or other escapes from output_dir are possible.
 bool is_safe_prefab_name(std::string_view n) {
@@ -54,20 +69,24 @@ bool is_safe_prefab_name(std::string_view n) {
 } // namespace
 
 std::string to_json(const AssetImportReport& r) {
-    std::string warnings = "[";
-    for (size_t i = 0; i < r.warnings.size(); ++i) {
-        warnings += (i ? ", " : "") + q(r.warnings[i]);
-    }
-    warnings += "]";
+    const std::string processed = std::format(
+        "  \"uv_tangent_primitives\": {},\n  \"texture_transform_primitives\": {},\n"
+        "  \"processed_mesh_path\": {},\n  \"processed_triangle_count\": {},\n  \"cards_before\": {},\n"
+        "  \"cards_after\": {},\n  \"card_grow\": {},\n  \"alpha_maps_merged\": {},\n"
+        "  \"materials_made_mask\": {},\n  \"written_files\": {},\n",
+        r.uv_tangent_primitives, r.texture_transform_primitives, q(r.processed_mesh_path),
+        r.processed_triangle_count, r.cards_before, r.cards_after, r.card_grow, r.alpha_maps_merged,
+        r.materials_made_mask, string_list(r.written_files));
     return std::format(
         "{{\n  \"source_path\": {},\n  \"prefab_path\": {},\n  \"mesh_count\": {},\n"
         "  \"vertex_count\": {},\n  \"triangle_count\": {},\n  \"material_count\": {},\n"
         "  \"raw_bounds_min\": {},\n  \"raw_bounds_max\": {},\n  \"computed_scale\": {},\n"
         "  \"pivot_offset\": {},\n  \"collider_half_extents\": {},\n"
-        "  \"collider_center_offset\": {},\n  \"warnings\": {}\n}}\n",
+        "  \"collider_center_offset\": {},\n{}  \"warnings\": {}\n}}\n",
         q(r.source_path), q(r.prefab_path), r.mesh_count, r.vertex_count, r.triangle_count,
         r.material_count, vec3(r.raw_bounds_min), vec3(r.raw_bounds_max), r.computed_scale,
-        vec3(r.pivot_offset), vec3(r.collider_half_extents), vec3(r.collider_center_offset), warnings);
+        vec3(r.pivot_offset), vec3(r.collider_half_extents), vec3(r.collider_center_offset), processed,
+        string_list(r.warnings));
 }
 
 Result<AssetImportReport> import_gltf_asset(const AssetImportOptions& opts) {
@@ -88,12 +107,34 @@ Result<AssetImportReport> import_gltf_asset(const AssetImportOptions& opts) {
     if (!loaded) {
         return std::unexpected(loaded.error());
     }
-    const SceneAsset& scene = *loaded;
+    SceneAsset& scene = *loaded;
 
     AssetImportReport rep;
     rep.source_path = opts.source_gltf_path;
     rep.mesh_count = static_cast<u32>(scene.meshes.size());
     rep.material_count = static_cast<u32>(scene.materials.size());
+    rep.uv_tangent_primitives = scene.uv_tangent_primitives;
+    rep.texture_transform_primitives = scene.texture_transform_primitives;
+    rep.warnings = scene.warnings;
+    for (const auto& inst : scene.instances) {
+        if (inst.mesh_index < scene.meshes.size()) {
+            rep.vertex_count += scene.meshes[inst.mesh_index].vertices.size();
+            rep.triangle_count += scene.meshes[inst.mesh_index].indices.size() / 3;
+        }
+    }
+
+    namespace fs = std::filesystem;
+    const fs::path src = path_from_utf8(opts.source_gltf_path);
+    const fs::path out_dir = path_from_utf8(opts.output_dir);
+    std::vector<import_detail::OutputFile> outputs;
+    if (import_detail::process_requested(opts.process)) {
+        auto files = import_detail::process_scene(scene, opts, name, src.has_parent_path() ? src.parent_path() : fs::path("."),
+                                                  out_dir, rep);
+        if (!files) {
+            return std::unexpected(files.error());
+        }
+        outputs = std::move(*files);
+    }
 
     constexpr f32 kInf = std::numeric_limits<f32>::infinity();
     std::array<f32, 3> lo{kInf, kInf, kInf};
@@ -103,8 +144,6 @@ Result<AssetImportReport> import_gltf_asset(const AssetImportOptions& opts) {
             continue;
         }
         const MeshAsset& mesh = scene.meshes[inst.mesh_index];
-        rep.vertex_count += mesh.vertices.size();
-        rep.triangle_count += mesh.indices.size() / 3;
         const auto& m = inst.world; // column-major
         for (const Vertex& v : mesh.vertices) {
             const auto& p = v.position;
@@ -115,7 +154,7 @@ Result<AssetImportReport> import_gltf_asset(const AssetImportOptions& opts) {
             }
         }
     }
-    if (rep.vertex_count == 0) {
+    if (rep.vertex_count == 0 || !(lo[0] <= hi[0])) {
         return make_error(ErrorCode::InvalidArgument,
                           "glTF contains no mesh vertices: " + opts.source_gltf_path);
     }
@@ -133,17 +172,16 @@ Result<AssetImportReport> import_gltf_asset(const AssetImportOptions& opts) {
             "model height {} m is outside [0.05, 50] at scale 1.0; consider --target-height", height));
     }
     const f32 s = rep.computed_scale;
-    if (opts.align_bottom_pivot) {
+    if (opts.align_bottom_pivot && rep.processed_mesh_path.empty()) {
         rep.pivot_offset = {-(lo[0] + hi[0]) * 0.5f * s, -lo[1] * s, -(lo[2] + hi[2]) * 0.5f * s};
+    } else if (opts.align_bottom_pivot) {
+        rep.pivot_offset = {0.0f, -lo[1] * s, 0.0f}; // the processed mesh already sits on its base
     }
     for (size_t a = 0; a < 3; ++a) {
         rep.collider_half_extents[a] = (hi[a] - lo[a]) * 0.5f * s;
         rep.collider_center_offset[a] = rep.pivot_offset[a] + (lo[a] + hi[a]) * 0.5f * s;
     }
 
-    namespace fs = std::filesystem;
-    const fs::path src = path_from_utf8(opts.source_gltf_path);
-    const fs::path out_dir = path_from_utf8(opts.output_dir);
     std::error_code ec;
     fs::create_directories(out_dir, ec);
     if (ec) {
@@ -152,10 +190,13 @@ Result<AssetImportReport> import_gltf_asset(const AssetImportOptions& opts) {
     const fs::path prefab_path = out_dir / path_from_utf8(name + ".yun.prefab.json");
     rep.prefab_path = utf8_of(prefab_path);
 
-    // Mesh reference: relative to the prefab when possible, else the source path as given.
+    // Mesh reference: the processed .glb next to the prefab, else the source relative to the
+    // prefab when possible, else the source path as given.
     std::string mesh_ref = opts.source_gltf_path;
     const fs::path rel = fs::absolute(src).lexically_relative(fs::absolute(out_dir));
-    if (!rel.empty()) {
+    if (!rep.processed_mesh_path.empty()) {
+        mesh_ref = rep.processed_mesh_path;
+    } else if (!rel.empty()) {
         mesh_ref = rel.generic_string();
     }
 
@@ -185,11 +226,30 @@ Result<AssetImportReport> import_gltf_asset(const AssetImportOptions& opts) {
     }
     prefab += "\n}\n";
 
-    if (auto r = write_text(prefab_path, prefab); !r) {
-        return std::unexpected(r.error());
+    // Processed files first, prefab and report last; a failure removes what this call wrote.
+    std::vector<fs::path> written;
+    const auto fail = [&](const Error& e) -> Result<AssetImportReport> {
+        for (const auto& p : written) {
+            std::error_code rm;
+            fs::remove(p, rm);
+        }
+        return std::unexpected(e);
+    };
+    for (const auto& f : outputs) {
+        if (auto r = write_bytes(out_dir / path_from_utf8(f.name), f.bytes); !r) {
+            return fail(r.error());
+        }
+        written.push_back(out_dir / path_from_utf8(f.name));
+        rep.written_files.push_back(f.name);
     }
+    rep.written_files.push_back(name + ".yun.prefab.json");
+    rep.written_files.push_back("import_report.json");
+    if (auto r = write_text(prefab_path, prefab); !r) {
+        return fail(r.error());
+    }
+    written.push_back(prefab_path);
     if (auto r = write_text(out_dir / "import_report.json", to_json(rep)); !r) {
-        return std::unexpected(r.error());
+        return fail(r.error());
     }
     return rep;
 }

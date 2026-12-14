@@ -61,6 +61,23 @@ struct CreatedFiles {
     if (inline_data && !texture) {
         return make_error(ErrorCode::InvalidArgument, "data_base64 imports textures only.");
     }
+    asset::AssetProcessOptions process;
+    if (p.process) {
+        if (!model || !p.generate_prefab) {
+            return make_error(ErrorCode::InvalidArgument,
+                              "process applies to .gltf/.glb imports with generate_prefab.");
+        }
+        auto mode = asset::parse_vertex_color_mode(p.process->vertex_colors);
+        if (!mode) {
+            return std::unexpected(mode.error());
+        }
+        const ImportProcessParams& q = *p.process;
+        process = {.include_nodes = q.include_nodes, .card_keep_ratio = q.card_keep_ratio, .card_target_count = q.card_target_count,
+                   .card_grow = q.card_grow, .card_seed = q.card_seed, .card_materials = q.card_materials,
+                   .simplify_ratio = q.simplify_ratio, .exclude_materials = q.exclude_materials,
+                   .vertex_colors = *mode, .alpha_to_mask = q.alpha_to_mask, .alpha_cutoff = q.alpha_cutoff,
+                   .alpha_maps = q.alpha_maps, .auto_alpha_maps = q.auto_alpha_maps};
+    }
 
     auto dest = tool_paths::confine(hooks, from_utf8(p.dest_dir), scene_dir, base_dir(scene_dir));
     if (!dest) {
@@ -118,18 +135,17 @@ struct CreatedFiles {
             }
             const std::array<fs::path, 1> source_root{source->parent_path()};
             std::set<fs::path> seen; // a URI listed many times is read once
-            for (const std::string& uri : *uris) {
-                const std::string decoded = percent_decode(uri);
+            const auto copy_dependency = [&](const std::string& decoded, std::string_view what,
+                                             std::initializer_list<std::string_view> suffixes) -> Result<void> {
                 const fs::path rel = from_utf8(decoded).lexically_normal();
                 if (decoded.find(':') != std::string::npos || rel.has_root_directory() ||
-                    rel.empty() || *rel.begin() == ".." ||
-                    !has_suffix(rel, {".bin", ".png", ".jpg", ".jpeg"})) {
+                    rel.empty() || *rel.begin() == ".." || !has_suffix(rel, suffixes)) {
                     return make_error(ErrorCode::InvalidArgument,
-                                      "glTF references a file outside its folder or of an "
-                                      "unsupported type: " + uri);
+                                      std::string(what) + " is outside the glTF folder or of an unsupported type: " +
+                                          decoded);
                 }
                 if (!seen.insert(rel).second) {
-                    continue;
+                    return {};
                 }
                 auto dep = validate_path_within_roots(rel, source_root);
                 if (!dep) {
@@ -139,8 +155,38 @@ struct CreatedFiles {
                 if (!dep_bytes) {
                     return std::unexpected(dep_bytes.error());
                 }
-                if (auto r = add(rel, std::move(*dep_bytes)); !r) {
+                return add(rel, std::move(*dep_bytes));
+            };
+            for (const std::string& uri : *uris) {
+                if (auto r = copy_dependency(percent_decode(uri), "glTF reference",
+                                             {".bin", ".png", ".jpg", ".jpeg"});
+                    !r) {
                     return std::unexpected(r.error());
+                }
+            }
+            // Separate alpha maps travel with the model: named ones, then siblings of its images.
+            for (const auto& [material, path] : process.alpha_maps) {
+                if (auto r = copy_dependency(path, "alpha map of '" + material + "'", {".png", ".jpg", ".jpeg"}); !r) {
+                    return std::unexpected(r.error());
+                }
+            }
+            if (process.auto_alpha_maps) {
+                for (const std::string& uri : *uris) {
+                    if (!has_suffix(from_utf8(percent_decode(uri)), {".png", ".jpg", ".jpeg"})) {
+                        continue;
+                    }
+                    for (const std::string& c : asset::alpha_map_candidates(percent_decode(uri))) {
+                        std::error_code ec;
+                        const fs::path rel = from_utf8(c).lexically_normal();
+                        if (rel.empty() || *rel.begin() == ".." ||
+                            !fs::is_regular_file(source->parent_path() / rel, ec)) {
+                            continue;
+                        }
+                        if (auto r = copy_dependency(c, "alpha map", {".png", ".jpg", ".jpeg"}); !r) {
+                            return std::unexpected(r.error());
+                        }
+                        break;
+                    }
                 }
             }
         }
@@ -206,6 +252,9 @@ struct CreatedFiles {
         for (const auto& mesh : loaded->meshes) {
             resp.triangle_count += mesh.indices.size() / 3;
         }
+        resp.uv_tangent_primitives = loaded->uv_tangent_primitives;
+        resp.texture_transform_primitives = loaded->texture_transform_primitives;
+        resp.warnings = loaded->warnings;
         if (p.generate_prefab) {
             const std::string stem = to_utf8(main_file.target.stem());
             const fs::path prefab = *dest / from_utf8(stem + ".yun.prefab.json");
@@ -215,10 +264,28 @@ struct CreatedFiles {
                     {.source_gltf_path = target_utf8,
                      .output_dir = to_utf8(*dest),
                      .prefab_name = stem,
-                     .target_height_meters = p.target_height_meters});
+                     .target_height_meters = p.target_height_meters,
+                     .process = process});
                 if (!report) {
                     return std::unexpected(report.error());
                 }
+                if (!report->processed_mesh_path.empty()) {
+                    resp.processed_mesh_path = scene_relative(*dest / from_utf8(report->processed_mesh_path), scene_dir);
+                    for (const std::string& f : report->written_files) {
+                        if (!f.ends_with(".yun.prefab.json") && f != "import_report.json") {
+                            resp.written.push_back(scene_relative(*dest / from_utf8(f), scene_dir));
+                        }
+                    }
+                }
+                resp.processed_triangle_count = report->processed_triangle_count;
+                resp.cards_before = report->cards_before;
+                resp.cards_after = report->cards_after;
+                resp.alpha_maps_merged = report->alpha_maps_merged;
+                resp.materials_made_mask = report->materials_made_mask;
+                resp.warnings = report->warnings;
+            } else if (p.process) {
+                resp.warnings.push_back("the prefab already exists: kept as is and nothing was processed "
+                                        "(choose another file_name or dest_dir to process again)");
             }
             resp.prefab_path = scene_relative(prefab, scene_dir);
         }

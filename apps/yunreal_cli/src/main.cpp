@@ -335,6 +335,7 @@ int handle_render(std::span<std::string_view> args) {
     std::string report_path_json;
     (void)glz::write_json(report_path, report_path_json);
     std::cout << "{\"ok\":true,\"validation_errors\":" << report.validation_errors
+              << ",\"validation_layer_active\":" << (report.validation_layer_active ? "true" : "false")
               << ",\"total_gpu_ms\":" << report.total_gpu_ms
               << ",\"outputs\":" << outputs_json
               << ",\"frame_report\":" << report_path_json << "}\n";
