@@ -1,6 +1,7 @@
 # 경로 D 로그: 혼합 (B 카드 식생 + C CC0 스캔), 엔진 가져오기·MCP만으로 조립
 
 헌장: [`CHARTER.md`](CHARTER.md). 앞 경로: [`LOG_A.md`](LOG_A.md), [`LOG_B.md`](LOG_B.md), [`LOG_C.md`](LOG_C.md). 장면 데이터·도구: [`scene_d/`](scene_d/).
+후속 재시험(재질 `alpha_mode`·UV 변환, 하늘 강도·노출 분리 후): [`LOG_D2.md`](LOG_D2.md).
 
 ## 결론 (한 줄)
 
