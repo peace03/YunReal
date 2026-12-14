@@ -68,3 +68,6 @@ corrugated_iron_02/corrugated_iron_02_diff_2k.jpg https://dl.polyhaven.org/file/
 corrugated_iron_02/corrugated_iron_02_nor_gl_2k.jpg https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/corrugated_iron_02/corrugated_iron_02_nor_gl_2k.jpg 7ce1e415161ddffdf06fb1f9a80bae5c
 corrugated_iron_02/corrugated_iron_02_arm_2k.jpg https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/corrugated_iron_02/corrugated_iron_02_arm_2k.jpg 290894c6b9198558707e9ca713010f02
 hdri/montorfano_4k.hdr https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/montorfano_4k.hdr 8e913c477c1b89c34d4b84fcf3917943
+rock_face/rock_face_diff_2k.jpg https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_face/rock_face_diff_2k.jpg e3964bcefad9a2a758263b077b47ed64
+rock_face/rock_face_nor_gl_2k.jpg https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_face/rock_face_nor_gl_2k.jpg 75d644e0c6a9d2534cafe783602d6c41
+rock_face/rock_face_arm_2k.jpg https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rock_face/rock_face_arm_2k.jpg 169daa0110fe6ca7eda61f7d4be9e88e
