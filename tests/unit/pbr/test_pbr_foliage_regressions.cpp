@@ -1,10 +1,17 @@
-// Foliage regressions from the game requests ECR-G11/G12: the impostor CSM caster must shadow the
-// ground right at the trunk base, and a leaf whose winding is untrusted (spherical crown normals)
-// must shade the side the camera sees (palm fronds seen from below read as blue glass).
+// Foliage regressions from the game requests ECR-G11/G12/G13: the impostor CSM caster must shadow
+// the ground right at the trunk base, a leaf whose winding is untrusted (spherical crown normals)
+// must shade the side the camera sees (palm fronds seen from below read as blue glass), and a dense
+// leaflet texture must keep its covered share under the TAA alpha test (palm fronds read stippled).
 #include "foliage_test_helpers.hpp"
 
+#include "yunreal/asset/image_io.hpp"
+
+#include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <string>
 
 using namespace yr;
 using namespace yr::pbr_test;
@@ -190,4 +197,125 @@ TEST_CASE("Untrusted-winding foliage normals face the viewer", "[pbr][foliage][v
     // Lit by the ground hemisphere like the trusted back face, not by the sky above the far side
     // (the leaning normal sees a little more sky: same order, not the several times brighter far side).
     CHECK(untrusted.rgb.y < 2.0f * trusted.rgb.y);
+}
+
+namespace {
+
+/// 512^2 palm frond (game tex_palm): a central band |u - 0.5| < 0.24 of oblique leaflets, 80 %
+/// opaque with an ~11-texel period, clear outside; with the runtime mip chain. `body_mask`: an
+/// opaque strip |u - 0.5| < 0.18, the leaflet band's inside (clear of its edge at every mip used).
+rhi::TextureHandle make_frond_texture(rhi::IRhiDevice& device, bool body_mask) {
+    constexpr u32 kSize = 512;
+    asset::ImageRgba8 base{.width = kSize, .height = kSize};
+    base.pixels.assign(static_cast<usize>(kSize) * kSize * 4u, 255u);
+    for (u32 y = 0; y < kSize; ++y) {
+        for (u32 x = 0; x < kSize; ++x) {
+            const f32 u = (static_cast<f32>(x) + 0.5f) / kSize;
+            const f32 v = (static_cast<f32>(y) + 0.5f) / kSize;
+            const f32 dx = std::abs(u - 0.5f);
+            const f32 phase = (dx * 1.2f + v) * 46.0f;
+            const bool leaflet = std::abs(phase - std::floor(phase) - 0.5f) < 0.4f && dx < 0.24f;
+            base.pixels[(static_cast<usize>(y) * kSize + x) * 4u + 3u] = (body_mask ? dx < 0.18f : leaflet) ? 255u : 0u;
+        }
+    }
+    const auto chain = asset::generate_mip_chain(base, false);
+    auto tex = device.create_texture({.width = kSize, .height = kSize, .mip_levels = static_cast<u32>(chain.size()),
+                                      .format = rhi::Format::RGBA8_UNORM, .debug_name = "test_foliage_frond"});
+    REQUIRE(tex.has_value());
+    for (u32 mip = 0; mip < chain.size(); ++mip) REQUIRE(device.upload_texture(*tex, chain[mip].pixels, mip).has_value());
+    return *tex;
+}
+
+/// Per-pixel coverage (reversed-Z depth != clear) averaged over `frames` TAA frames (jittered,
+/// rotating noise), or one still frame (no TAA: the plain cutoff).
+std::vector<f32> frond_coverage(FoliageRig& rig, DepthReader& reader, render::PbrCameraData cam, u32 frames) {
+    std::vector<f32> acc(static_cast<usize>(rig.width) * rig.height, 0.0f);
+    for (u32 f = 0; f < frames; ++f) {
+        cam.jitter = frames > 1u ? std::array<f32, 2>{0.25f * ((f % 4u) < 2u ? 1.0f : -1.0f),
+                                                      0.25f * ((f % 2u) == 0u ? 1.0f : -1.0f)}
+                                 : std::array<f32, 2>{0.0f, 0.0f};
+        cam.frame_index = f;
+        rig.gbuffer(cam, &reader);
+        rig.device->wait_idle();
+        const auto depth = reader.read(*rig.device);
+        for (usize i = 0; i < acc.size(); ++i) acc[i] += (depth[i] > 0.0f ? 1.0f : 0.0f) / static_cast<f32>(frames);
+    }
+    return acc;
+}
+
+/// With YR_FOLIAGE_EVIDENCE_DIR set: the TAA coverage map as a grey PNG (white = always covered).
+void write_coverage_png(const FoliageRig& rig, const std::vector<f32>& cov, const std::string& name) {
+    const char* dir = std::getenv("YR_FOLIAGE_EVIDENCE_DIR");
+    if (dir == nullptr || *dir == '\0') return;
+    std::filesystem::create_directories(dir);
+    asset::ImageRgba8 img{.width = rig.width, .height = rig.height};
+    img.pixels.resize(static_cast<usize>(rig.width) * rig.height * 4u, 255u);
+    for (usize i = 0; i < cov.size(); ++i) {
+        const auto v = static_cast<u8>(std::lround(255.0f * std::clamp(cov[i], 0.0f, 1.0f)));
+        img.pixels[i * 4u] = img.pixels[i * 4u + 1u] = img.pixels[i * 4u + 2u] = v;
+    }
+    REQUIRE(asset::write_png_rgba8((std::filesystem::path(dir) / name).string(), img).has_value());
+}
+
+} // namespace
+
+TEST_CASE("Dense leaflet fronds keep their covered share under the TAA alpha test", "[pbr][foliage][vulkan]") {
+    // ECR-G13: palm fronds (80 % opaque leaflet band on a 1 x 3 m card, UV 3:1) read as stippled
+    // glass under TAA: past texture LOD 1 the alpha is tested against a noise as the covered share,
+    // but the mip chain had rescaled it down (coverage preservation for a fixed 0.5 cutoff), so
+    // only ~half of the leaf body survived.
+    FoliageRig rig;
+    rig.width = 960;
+    rig.height = 540;
+    rig.plant_height = 3.0f;
+    if (!rig.init_foliage(false, kVoid)) return;
+    const auto frond = make_frond_texture(*rig.device, false);
+    const auto body = make_frond_texture(*rig.device, true);
+    auto& sp = rig.data.species[0];
+    sp.lod0.parts[0].index_count = 6; // the x-axis quad only (no second card behind the holes)
+    sp.lod1_distance_m = 1000.0f;
+    sp.cull_distance_m = 1000.0f;
+    rig.set_instances({render::FoliageInstance{}});
+    DepthReader reader;
+    reader.init(*rig.device);
+    struct View {
+        f32 dist;
+        f32 yaw_deg; // around the card's vertical axis, from its normal: foreshortens u
+    };
+    for (const View view : {View{3.0f, 0.0f}, View{8.0f, 0.0f}, View{16.0f, 0.0f}, View{6.0f, 65.0f}}) {
+        const f32 a = glm::radians(view.yaw_deg);
+        const auto cam = camera_at(Vec3(view.dist * std::sin(a), 1.5f, view.dist * std::cos(a)), Vec3(0.0f, 1.5f, 0.0f),
+                                   rig.width, rig.height);
+        sp.lod0.parts[0].material.albedo_tex = body;
+        rig.pbr.set_foliage(rig.data);
+        const auto mask = frond_coverage(rig, reader, cam, 1u);
+        sp.lod0.parts[0].material.albedo_tex = frond;
+        rig.pbr.set_foliage(rig.data);
+        const auto taa = frond_coverage(rig, reader, cam, 16u);
+        const auto fixed = frond_coverage(rig, reader, cam, 1u);
+        f64 n = 0.0;
+        f64 kept_taa = 0.0;
+        f64 kept_fixed = 0.0;
+        for (usize i = 0; i < mask.size(); ++i) {
+            if (mask[i] < 0.5f) continue;
+            n += 1.0;
+            kept_taa += taa[i];
+            kept_fixed += fixed[i];
+        }
+        const f32 share_taa = static_cast<f32>(kept_taa / std::max(n, 1.0));
+        const f32 share_fixed = static_cast<f32>(kept_fixed / std::max(n, 1.0));
+        write_coverage_png(rig, taa, "frond_" + std::to_string(static_cast<int>(view.dist)) + "m_yaw" +
+                                         std::to_string(static_cast<int>(view.yaw_deg)) + ".png");
+        WARN("frond body at " << view.dist << " m, yaw " << view.yaw_deg << ": " << n << " px, covered share TAA "
+                              << share_taa << ", fixed cutoff " << share_fixed << " (texture 0.8)");
+        CHECK(n > 300.0);
+        CHECK(share_taa > 0.72f); // regression: 0.5-0.6 once the LOD passed 1
+        CHECK(share_taa < 0.9f);  // the gaps stay (TAA blends the sub-pixel ones)
+        CHECK(share_fixed > 0.72f);
+    }
+    reader.destroy(*rig.device);
+    rig.device->wait_idle();
+    rig.device->destroy_texture(frond);
+    rig.device->destroy_texture(body);
+    CHECK(rig.device->validation_error_count() == 0u);
 }

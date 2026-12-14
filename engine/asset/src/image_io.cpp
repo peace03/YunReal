@@ -282,8 +282,9 @@ namespace {
 
 /// Castano 2010 coverage-preserving alpha: for cutout masks (foliage, fences) a plain box filter
 /// drags alpha toward the 0.5 cutoff and distant leaves thin out. Each level's alpha is rescaled so
-/// the share of texels passing the cutoff matches level 0. Gradient (blend) alpha is untouched, and
-/// so are levels no rescale can bring near the base coverage.
+/// the share of texels passing the cutoff matches level 0, scaling up only. Gradient (blend) alpha
+/// is untouched, and so are levels no rescale can bring near the base coverage and levels that pass
+/// too much (their box alpha stays the covered share the foliage TAA test reads past mip 0).
 void preserve_alpha_coverage(std::vector<ImageRgba8>& chain) {
     // ponytail: fixed 0.5 cutoff (glTF default); the real material cutoff is unknown at decode time.
     constexpr f32 kCutoff = 127.5f;
@@ -324,6 +325,11 @@ void preserve_alpha_coverage(std::vector<ImageRgba8>& chain) {
         // threshold passes none or all of it. Keep the box-filtered alpha, which is that share
         // (foliage tests it against a noise past mip 0, see foliage_coverage_value).
         if (std::min(err_lo, err_hi) > 0.5f * target) continue;
+        // Never scale down (ECR-G13): a level passes too much only when box filtering closed gaps
+        // inside dense cutouts (palm leaflets, 80 % opaque -> ~0.8 everywhere in the frond). A
+        // fixed cutoff then shows the frond solid, which is fine; scaling it to ~0.5 instead made
+        // the foliage noise test past mip 0 drop half the leaf (stippled glass).
+        if (scale < 1.0f) continue;
         for (std::size_t i = 3; i < img.pixels.size(); i += 4u) {
             img.pixels[i] = static_cast<u8>(
                 std::min(255.0f, std::round(static_cast<f32>(img.pixels[i]) * scale)));

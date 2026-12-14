@@ -807,6 +807,30 @@ TEST_CASE("Mip chain keeps alpha-test coverage of cutout masks", "[asset][image]
     // its alpha is the covered share (foliage tests far mips against a noise).
     CHECK(chain[2].pixels[3] == 61);
 
+    // ECR-G13 dense leaflets (palm frond): a 32-column band, 80 % opaque (every fifth diagonal
+    // clear), in a clear 64^2 texture. A box filter closes the gaps, so a fixed cutoff would pass the
+    // whole band; scaling alpha down to bring that back to 40 % (0.8 -> ~0.5) made the foliage TAA
+    // test, which reads far-mip alpha as the covered share, drop half the leaf. Levels are never
+    // scaled down: the band keeps its 80 % share.
+    yr::asset::ImageRgba8 frond{.width = 64, .height = 64, .pixels = std::vector<u8>(64 * 64 * 4, 0)};
+    for (u32 y = 0; y < 64; ++y) {
+        for (u32 x = 16; x < 48; ++x) frond.pixels[(y * 64u + x) * 4u + 3u] = (x + y) % 5u != 0u ? 255u : 0u;
+    }
+    const auto frond_chain = yr::asset::generate_mip_chain(frond, false);
+    for (u32 level = 1; level <= 3; ++level) {
+        const auto& img = frond_chain[level];
+        u32 sum = 0;
+        u32 n = 0;
+        for (u32 y = 0; y < img.height; ++y) {
+            for (u32 x = img.width * 5u / 16u; x < img.width * 11u / 16u; ++x) {
+                sum += img.pixels[(y * img.width + x) * 4u + 3u];
+                ++n;
+            }
+        }
+        INFO("frond band mean alpha at level " << level);
+        CHECK(static_cast<f32>(sum) / static_cast<f32>(n) > 0.75f * 255.0f); // regression: ~0.5
+    }
+
     // Soft (non-binary) alpha keeps the plain box filter.
     yr::asset::ImageRgba8 soft{.width = 2, .height = 2, .pixels = std::vector<u8>(2 * 2 * 4, 100)};
     const auto soft_chain = yr::asset::generate_mip_chain(soft, false);
