@@ -1,0 +1,13 @@
+{
+ "segments": 8,
+ "hard_angle_deg": 35,
+ "uv_scale": 0.5,
+ "materials": {"gravel": {"base_color": [1, 1, 1, 1], "roughness": 0.9}},
+ "lint": {"single_assembly": false},
+ "parts": [
+  {"name": "path", "material": "gravel", "shape": {"op": "union", "children": [
+   {"op": "translate", "offset": [8.0, -0.135, -1.9], "children": [{"op": "box", "size": [40.0, 0.33, 1.8]}]},
+   {"op": "translate", "offset": [13.2, -0.135, -0.2], "children": [{"op": "box", "size": [2.0, 0.33, 1.8]}]}
+  ]}}
+ ]
+}

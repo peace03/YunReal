@@ -1,0 +1,6 @@
+[
+ {"tool": "scene.load", "args": {"scene_path": "docs/experiments/prompt_to_scene/scene_d/walktest_cabin.yun.scene.json"}},
+ {"tool": "sim.step", "args": {"steps": 660, "fixed_dt": 0.016666668, "seed": 1}},
+ {"tool": "scene.load", "args": {"scene_path": "docs/experiments/prompt_to_scene/scene_d/walktest_tree.yun.scene.json"}},
+ {"tool": "sim.step", "args": {"steps": 480, "fixed_dt": 0.016666668, "seed": 1}}
+]

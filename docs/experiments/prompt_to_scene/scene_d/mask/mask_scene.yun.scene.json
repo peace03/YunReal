@@ -1,0 +1,21 @@
+{
+ "version": "1.0",
+ "settings": {"fixed_dt": 0.016666668, "seed": 1, "gravity": [0.0, -9.81, 0.0]},
+ "entities": [
+  {"id": "mask_cam", "components": {
+   "Transform": {"position": [0.0, 512.0, 0.0], "rotation_euler_deg": [-90.0, 0.0, 0.0]},
+   "Camera": {"fov_deg": 90.0, "near_plane": 1.0, "far_plane": 1000.0, "primary": true}}},
+  {"id": "ground_trees_and_plants", "components": {
+   "Transform": {"position": [0.0, -0.05, 0.0], "scale": [1100.0, 0.1, 1100.0]},
+   "MeshRenderer": {"mesh": "procedural://cube", "material": "../materials/mask_rg.yun.mat.json", "cast_shadows": false}}},
+  {"id": "corridor_to_lake", "components": {
+   "Transform": {"position": [15.0, 0.1, -9.5], "rotation_euler_deg": [0.0, 25.0, 0.0], "scale": [34.0, 0.1, 12.0]},
+   "MeshRenderer": {"mesh": "procedural://cube", "material": "../materials/mask_g.yun.mat.json", "cast_shadows": false}}},
+  {"id": "path_and_viewpoint", "components": {
+   "Transform": {"position": [8.0, 0.1, -2.0], "scale": [44.0, 0.1, 7.0]},
+   "MeshRenderer": {"mesh": "procedural://cube", "material": "../materials/mask_g.yun.mat.json", "cast_shadows": false}}},
+  {"id": "cabin_clearing", "components": {
+   "Transform": {"position": [11.0, 0.1, 4.6], "scale": [12.0, 0.1, 9.0]},
+   "MeshRenderer": {"mesh": "procedural://cube", "material": "../materials/mask_g.yun.mat.json", "cast_shadows": false}}}
+ ]
+}

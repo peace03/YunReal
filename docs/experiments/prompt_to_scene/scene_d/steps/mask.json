@@ -1,0 +1,6 @@
+[
+ {"tool": "material.write", "args": {"material_path": "../materials/mask_rg.yun.mat.json", "merge": false, "base_color_factor": [1, 1, 0, 1], "metallic_factor": 0, "roughness_factor": 1}},
+ {"tool": "material.write", "args": {"material_path": "../materials/mask_g.yun.mat.json", "merge": false, "base_color_factor": [0, 1, 0, 1], "metallic_factor": 0, "roughness_factor": 1}},
+ {"tool": "scene.load", "args": {"scene_path": "docs/experiments/prompt_to_scene/scene_d/mask/mask_scene.yun.scene.json"}},
+ {"tool": "render.capture_aov", "args": {"width": 1024, "height": 1024, "aovs": ["albedo"], "output_dir": "docs/experiments/prompt_to_scene/scene_d/terrain/mask_capture", "frames": 4, "camera_entity": "mask_cam"}}
+]

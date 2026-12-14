@@ -1,0 +1,7 @@
+# 받은 에셋(재생성: tools/fetch_assets.ps1)과 엔진이 만든 생성물(tools/import_assets.ps1, steps/*.json)
+_dl/
+assets/
+terrain/
+meshes/
+materials/
+out/

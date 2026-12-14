@@ -106,8 +106,10 @@ ModelFrame model_frame(const SceneAsset& scene) {
             ++n;
         }
     }
-    f.base_x = static_cast<f32>(sx / static_cast<f64>(n));
-    f.base_z = static_cast<f32>(sz / static_cast<f64>(n));
+    // n >= 1 (the lowest point always qualifies); the max keeps MSVC /O2 from reporting C4723.
+    const f64 count = static_cast<f64>(std::max<usize>(n, 1u));
+    f.base_x = static_cast<f32>(sx / count);
+    f.base_z = static_cast<f32>(sz / count);
     f.radius = 1e-3f;
     for (const auto& p : points) {
         f.radius = std::max(f.radius, std::hypot(p[0] - f.base_x, p[2] - f.base_z));
