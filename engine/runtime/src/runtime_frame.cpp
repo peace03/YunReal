@@ -217,6 +217,11 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     postfx_settings.frame_index = static_cast<u32>(frame_index);
     postfx_settings.use_hdri_skybox = ibl.is_custom_hdri;
     world.raw().each([&](flecs::entity, const ecs::SkyAtmosphere& sky) { postfx_settings.sky = sky; });
+    // Time of day: the sun position replaces the DirectionalLight rotation for every consumer.
+    if (const auto to_sun = render::atmosphere::solar_direction(postfx_settings.sky)) {
+        lights.sun_direction = {-(*to_sun)[0], -(*to_sun)[1], -(*to_sun)[2]};
+        postfx_settings.sun_direction = *to_sun;
+    }
     // ECR-G07 dynamic sky: the atmosphere tints the sun (or hands over to the moon at night) for
     // every consumer of lights.sun, and replaces the HDRI background.
     const ecs::SkyAtmosphere sky_sane = render::atmosphere::sanitize(postfx_settings.sky);

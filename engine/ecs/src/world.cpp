@@ -65,6 +65,10 @@ void World::register_core_components() {
         .member<float>("sky_intensity")
         .member<float>("sky_tint", 3)
         .member<float>("ibl_intensity")
+        .member<float>("time_of_day_h")
+        .member<float>("latitude_deg")
+        .member<float>("day_of_year")
+        .member<float>("north_heading_deg")
         .add(flecs::OnInstantiate, flecs::Inherit);
 
     world_.component<PostProcessVolume>("yr.PostProcessVolume")

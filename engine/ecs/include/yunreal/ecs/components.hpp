@@ -96,6 +96,14 @@ struct SkyAtmosphere {
     std::array<f32, 3> sky_tint{1.0f, 1.0f, 1.0f};
     /// Scale of the image-based (environment) diffuse and specular light on every lit surface.
     f32 ibl_intensity = 1.0f;
+
+    // Time of day (opt-in; the default keeps the DirectionalLight Transform rotation as the sun).
+    /// Local solar time in hours (0-24); >= 0 places the sun from it, latitude_deg and day_of_year
+    /// and overrides the DirectionalLight rotation (shadows, sky, fog and water follow).
+    f32 time_of_day_h = -1.0f;
+    f32 latitude_deg = 45.0f;   ///< -90..90 (north positive)
+    f32 day_of_year = 172.0f;   ///< 1..366 (172 = June solstice)
+    f32 north_heading_deg = 0.0f; ///< world yaw of north: 0 = north is -Z and east +X (Transform yaw sense)
 };
 
 struct PostProcessVolume {

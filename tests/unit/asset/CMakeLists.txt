@@ -11,6 +11,7 @@ add_executable(yr_asset_tests
     test_mesh_shape_diff.cpp
     test_mesh_recipe.cpp
     test_shader_cache.cpp
+    test_terrain_gen.cpp
 )
 
 target_link_libraries(yr_asset_tests

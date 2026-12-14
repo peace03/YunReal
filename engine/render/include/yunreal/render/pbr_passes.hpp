@@ -8,6 +8,7 @@
 #include "yunreal/rhi/rhi_device.hpp"
 
 #include <array>
+#include <optional>
 #include <limits>
 #include <functional>
 #include <memory>
@@ -554,6 +555,9 @@ inline constexpr u32 kSkyIblJobsPerFrame = 2;
 /// Sun transmittance (per channel, [0, 1]) through the atmosphere at `elevation_rad` above the
 /// horizon, seen from `altitude_m`; fades to 0 as the sun disc sinks below the horizon.
 [[nodiscard]] Vec3 sun_transmittance(const ecs::SkyAtmosphere& sky, f32 elevation_rad, f32 altitude_m = 0.0f) noexcept;
+/// Unit direction toward the sun from SkyAtmosphere.time_of_day_h / latitude_deg / day_of_year /
+/// north_heading_deg; nullopt when time_of_day_h < 0 (the DirectionalLight rotation stays the sun).
+[[nodiscard]] std::optional<std::array<f32, 3>> solar_direction(const ecs::SkyAtmosphere& sky) noexcept;
 /// Moonlight weight in [0, 1]: 0 above -4 deg sun elevation, 1 below -10 deg (smooth).
 [[nodiscard]] f32 moon_weight(f32 sun_elevation_rad) noexcept;
 struct DirectLight {

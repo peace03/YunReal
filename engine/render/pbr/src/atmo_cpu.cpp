@@ -48,7 +48,37 @@ ecs::SkyAtmosphere sanitize(const ecs::SkyAtmosphere& in) noexcept {
         s.sky_tint[i] = fin(in.sky_tint[i], d.sky_tint[i], 0.0f, 1000.0f);
     }
     s.ibl_intensity = fin(in.ibl_intensity, d.ibl_intensity, 0.0f, 1000.0f);
+    s.time_of_day_h = std::isfinite(in.time_of_day_h) ? std::min(in.time_of_day_h, 24.0f) : d.time_of_day_h;
+    s.latitude_deg = fin(in.latitude_deg, d.latitude_deg, -90.0f, 90.0f);
+    s.day_of_year = fin(in.day_of_year, d.day_of_year, 1.0f, 366.0f);
+    s.north_heading_deg = fin(in.north_heading_deg, d.north_heading_deg, -3600.0f, 3600.0f);
     return s;
+}
+
+std::optional<std::array<f32, 3>> solar_direction(const ecs::SkyAtmosphere& sky_in) noexcept {
+    const ecs::SkyAtmosphere sky = sanitize(sky_in);
+    if (!(sky.time_of_day_h >= 0.0f)) {
+        return std::nullopt;
+    }
+    // Declination (Cooper) and hour angle of local solar time; east / north / up components.
+    const f64 decl = -23.44 * static_cast<f64>(kDeg) *
+                     std::cos(2.0 * std::numbers::pi / 365.0 * (static_cast<f64>(sky.day_of_year) + 10.0));
+    const f64 hour = (static_cast<f64>(sky.time_of_day_h) - 12.0) * 15.0 * static_cast<f64>(kDeg);
+    const f64 lat = static_cast<f64>(sky.latitude_deg) * static_cast<f64>(kDeg);
+    const f64 east = -std::cos(decl) * std::sin(hour);
+    const f64 north = std::cos(lat) * std::sin(decl) - std::sin(lat) * std::cos(decl) * std::cos(hour);
+    const f64 up = std::sin(lat) * std::sin(decl) + std::cos(lat) * std::cos(decl) * std::cos(hour);
+    // North = yaw(heading) * (0, 0, -1), east = yaw(heading) * (1, 0, 0) (Transform yaw sense).
+    const f64 yaw = static_cast<f64>(sky.north_heading_deg) * static_cast<f64>(kDeg);
+    const f64 sy = std::sin(yaw);
+    const f64 cy = std::cos(yaw);
+    const f64 x = east * cy - north * sy;
+    const f64 z = -east * sy - north * cy;
+    const f64 len = std::sqrt(x * x + up * up + z * z);
+    if (!(len > 0.0)) {
+        return std::nullopt;
+    }
+    return std::array<f32, 3>{static_cast<f32>(x / len), static_cast<f32>(up / len), static_cast<f32>(z / len)};
 }
 
 Vec3 sun_transmittance(const ecs::SkyAtmosphere& sky_in, f32 elevation_rad, f32 altitude_m) noexcept {

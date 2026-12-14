@@ -19,6 +19,7 @@ add_library(yr_ai_bridge STATIC
     src/mcp_rig_tools.cpp
     src/mcp_rig_auto_tool.cpp
     src/mcp_shape_diff_tool.cpp
+    src/mcp_terrain_tools.cpp
     src/mcp_server.cpp
     src/review_pack.cpp
 )

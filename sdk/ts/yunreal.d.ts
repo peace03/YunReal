@@ -70,6 +70,10 @@ export interface SkyAtmosphere {
     sky_intensity?: number;
     sky_tint?: Vec3;
     ibl_intensity?: number;
+    time_of_day_h?: number;
+    latitude_deg?: number;
+    day_of_year?: number;
+    north_heading_deg?: number;
 }
 
 export interface PostProcessVolume {

@@ -76,6 +76,11 @@ void register_mesh_tools(IMcpToolRegistry& registry,
                          const McpEngineHooks& hooks,
                          std::function<std::filesystem::path()> scene_dir);
 
+/// terrain.generate (mcp_terrain_tools.cpp), with the same path rules.
+void register_terrain_tools(IMcpToolRegistry& registry,
+                            const McpEngineHooks& hooks,
+                            std::function<std::filesystem::path()> scene_dir);
+
 /// anim.import, anim.edit and anim.qa (mcp_anim_tools.cpp), with the same path rules.
 void register_anim_tools(IMcpToolRegistry& registry,
                          const McpEngineHooks& hooks,

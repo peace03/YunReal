@@ -29,6 +29,7 @@ add_executable(yr_runtime_tests
     test_runtime_material_textures.cpp
     test_runtime_material_alpha_uv.cpp
     test_runtime_sky_ibl_intensity.cpp
+    test_runtime_time_of_day.cpp
     test_runtime_asset_mcp.cpp
     test_runtime_lod.cpp
     test_runtime_bc_textures.cpp
