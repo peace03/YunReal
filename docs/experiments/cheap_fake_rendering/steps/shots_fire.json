@@ -1,0 +1,10 @@
+[
+ {"tool": "scene.load", "args": {"scene_path": "docs/experiments/cheap_fake_rendering/scenes/fx_fire_particles.yun.scene.json"}},
+ {"tool": "render.capture_aov", "args": {"width": 1920, "height": 1080, "aovs": ["lit"], "output_dir": "docs/experiments/cheap_fake_rendering/out/fire_particles_front", "frames": 48, "camera_entity": "front_cam"}},
+ {"tool": "render.capture_aov", "args": {"width": 1920, "height": 1080, "aovs": ["lit"], "output_dir": "docs/experiments/cheap_fake_rendering/out/fire_particles_45", "frames": 48, "camera_entity": "cam45"}},
+ {"tool": "scene.load", "args": {"scene_path": "docs/experiments/cheap_fake_rendering/scenes/fx_fire_flipbook.yun.scene.json"}},
+ {"tool": "render.capture_aov", "args": {"width": 1920, "height": 1080, "aovs": ["lit"], "output_dir": "docs/experiments/cheap_fake_rendering/out/fire_flipbook_front", "frames": 48, "camera_entity": "front_cam"}},
+ {"tool": "render.capture_aov", "args": {"width": 1920, "height": 1080, "aovs": ["lit"], "output_dir": "docs/experiments/cheap_fake_rendering/out/fire_flipbook_45", "frames": 48, "camera_entity": "cam45"}},
+ {"tool": "render.compare_golden", "args": {"candidate_path": "docs/experiments/cheap_fake_rendering/out/fire_flipbook_front/lit.png", "golden_path": "docs/experiments/cheap_fake_rendering/out/fire_particles_front/lit.png", "flip_threshold": 0.1}},
+ {"tool": "render.compare_golden", "args": {"candidate_path": "docs/experiments/cheap_fake_rendering/out/fire_flipbook_45/lit.png", "golden_path": "docs/experiments/cheap_fake_rendering/out/fire_particles_45/lit.png", "flip_threshold": 0.1}}
+]

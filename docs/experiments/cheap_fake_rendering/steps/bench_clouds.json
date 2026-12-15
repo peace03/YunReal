@@ -1,0 +1,8 @@
+{
+ "frames": 300, "pass_samples": 9, "width": 1920, "height": 1080,
+ "variants": [
+  {"name": "clouds_temporal_default", "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d5.yun.scene.json"},
+  {"name": "clouds_full_res", "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d5.yun.scene.json",
+   "steps": [{"tool": "scene.patch", "args": {"patch": [{"op": "add", "path": "/entities/3/components/SkyAtmosphere/cloud_full_res", "value": true}]}}]}
+ ]
+}

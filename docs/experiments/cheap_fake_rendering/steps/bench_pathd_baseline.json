@@ -1,0 +1,7 @@
+{
+ "frames": 300, "pass_samples": 9, "width": 1920, "height": 1080,
+ "variants": [
+  {"name": "pathD_player", "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d5.yun.scene.json", "exe": "build/baseline_main/yunreal_player.exe"},
+  {"name": "pathD_review", "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d5.yun.scene.json", "exe": "build/baseline_main/yunreal_player.exe", "camera": "review_cam"}
+ ]
+}

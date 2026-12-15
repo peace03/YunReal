@@ -1,0 +1,9 @@
+{
+ "frames": 300, "pass_samples": 9, "width": 1920, "height": 1080,
+ "variants": [
+  {"name": "far_mesh", "scene": "docs/experiments/cheap_fake_rendering/scenes/far_props_mesh.yun.scene.json", "camera": "cam"},
+  {"name": "far_impostor", "scene": "docs/experiments/cheap_fake_rendering/scenes/far_props_impostor.yun.scene.json", "camera": "cam"},
+  {"name": "far_none", "scene": "docs/experiments/cheap_fake_rendering/scenes/far_props_impostor.yun.scene.json", "camera": "cam",
+   "steps": [{"tool": "scene.patch", "args": {"patch": [{"op": "replace", "path": "/entities/3/components/FoliageField/visible", "value": false}]}}]}
+ ]
+}

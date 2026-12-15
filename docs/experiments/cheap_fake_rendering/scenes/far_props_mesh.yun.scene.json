@@ -1,0 +1,6652 @@
+{
+   "$schema": "../../schemas/yun.scene.schema.json",
+   "version": "1.0",
+   "settings": {
+      "fixed_dt": 0.016666668,
+      "seed": 42,
+      "gravity": [
+         0,
+         -9.81,
+         0
+      ]
+   },
+   "entities": [
+      {
+         "id": "cam",
+         "name": "cam",
+         "components": {
+            "Transform": {
+               "position": [
+                  0,
+                  30,
+                  0
+               ],
+               "rotation_euler_deg": [
+                  -4,
+                  -90,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "Camera": {
+               "fov_deg": 62,
+               "near_plane": 0.1,
+               "far_plane": 4000,
+               "primary": true
+            }
+         }
+      },
+      {
+         "id": "sun",
+         "name": "sun",
+         "components": {
+            "Transform": {
+               "position": [
+                  0,
+                  0,
+                  0
+               ],
+               "rotation_euler_deg": [
+                  -8,
+                  100,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "DirectionalLight": {
+               "color": [
+                  1,
+                  0.96,
+                  0.92
+               ],
+               "intensity_lux": 30000,
+               "cast_shadows": true,
+               "shadow_max_distance": 60
+            }
+         }
+      },
+      {
+         "id": "sky",
+         "name": "sky",
+         "components": {
+            "SkyAtmosphere": {
+               "sun_intensity": 20,
+               "rayleigh_scattering": [
+                  0.0000058,
+                  0.0000135,
+                  0.0000331
+               ],
+               "mie_scattering": 0.000012,
+               "mie_anisotropy": 0.8,
+               "planet_radius_km": 6360,
+               "atmosphere_height_km": 60,
+               "ozone_density": 1,
+               "dynamic_sky": true,
+               "cloud_enabled": true,
+               "cloud_coverage": 0.45,
+               "cloud_type": 0.25,
+               "cloud_density": 0.6,
+               "cloud_base_m": 1800,
+               "cloud_thickness_m": 1400,
+               "cloud_wind": [
+                  10,
+                  0
+               ],
+               "cloud_shadow_strength": 1,
+               "moon_intensity": 0.02,
+               "sky_intensity": 0.45,
+               "sky_tint": [
+                  1,
+                  1,
+                  1
+               ],
+               "ibl_intensity": 1,
+               "time_of_day_h": 18.2,
+               "latitude_deg": 57,
+               "day_of_year": 245,
+               "north_heading_deg": 252
+            },
+            "PostProcessVolume": {
+               "bloom_enabled": true,
+               "bloom_intensity": 0.12,
+               "bloom_threshold": 0.9,
+               "taa_enabled": true,
+               "exposure_ev": 2.5,
+               "volumetric_fog_enabled": true,
+               "fog_density": 0.0012,
+               "fog_anisotropy": 0.5,
+               "gtao_radius": 1.5,
+               "gtao_intensity": 1,
+               "fog_max_distance": 2000,
+               "fog_height_falloff": 0.12,
+               "fog_base_height": 0,
+               "aerial_perspective_strength": 1,
+               "tonemap_contrast": 1.05,
+               "tonemap_saturation": 1,
+               "tonemap_look": 1,
+               "auto_exposure_enabled": false,
+               "min_ev": -4,
+               "max_ev": 8,
+               "adaptation_speed_up": 3,
+               "adaptation_speed_down": 1.5,
+               "histogram_low_percentile": 0.1,
+               "histogram_high_percentile": 0.9,
+               "dof_enabled": false,
+               "focus_distance_m": 10,
+               "aperture_f_stop": 2.8,
+               "sensor_height_mm": 24,
+               "motion_blur_enabled": false,
+               "shutter_angle_deg": 180,
+               "lens_flare_intensity": 0,
+               "vignette_intensity": 0.22,
+               "chromatic_aberration": 0,
+               "white_balance": [
+                  1.08,
+                  1,
+                  0.88
+               ],
+               "lut_intensity": 1,
+               "contact_shadows_enabled": true,
+               "contact_shadow_max_length_m": 0.5,
+               "micro_shadow_intensity": 0.6,
+               "lut_texture": ""
+            }
+         }
+      },
+      {
+         "id": "terrain",
+         "name": "terrain",
+         "components": {
+            "Transform": {
+               "position": [
+                  -2048,
+                  0,
+                  -2048
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "Terrain": {
+               "heightmap": "../../prompt_to_scene/scene_d/terrain/d3_valley.r16",
+               "heightmap_width": 4097,
+               "heightmap_height": 4097,
+               "sample_spacing_m": 1,
+               "height_scale": 848.4283,
+               "height_offset": -35.5,
+               "splatmaps": [
+                  "../../prompt_to_scene/scene_d/terrain/d3_splat.png"
+               ],
+               "layers": [
+                  {
+                     "albedo": "../../prompt_to_scene/scene_d/_dl/mud_forest/mud_forest_diff_2k.jpg",
+                     "normal": "../../prompt_to_scene/scene_d/_dl/mud_forest/mud_forest_nor_gl_2k.jpg",
+                     "orm": "../../prompt_to_scene/scene_d/_dl/mud_forest/mud_forest_arm_2k.jpg",
+                     "height": "",
+                     "tiling_m": 2.5
+                  },
+                  {
+                     "albedo": "../../prompt_to_scene/scene_d/_dl/forest_leaves_04/forest_leaves_04_diff_2k.jpg",
+                     "normal": "../../prompt_to_scene/scene_d/_dl/forest_leaves_04/forest_leaves_04_nor_gl_2k.jpg",
+                     "orm": "../../prompt_to_scene/scene_d/_dl/forest_leaves_04/forest_leaves_04_arm_2k.jpg",
+                     "height": "",
+                     "tiling_m": 3
+                  },
+                  {
+                     "albedo": "../../prompt_to_scene/scene_d/_dl/rock_face/rock_face_diff_2k.jpg",
+                     "normal": "../../prompt_to_scene/scene_d/_dl/rock_face/rock_face_nor_gl_2k.jpg",
+                     "orm": "../../prompt_to_scene/scene_d/_dl/rock_face/rock_face_arm_2k.jpg",
+                     "height": "",
+                     "tiling_m": 8
+                  },
+                  {
+                     "albedo": "../../prompt_to_scene/scene_d/_dl/gravel/gravel_diff_2k.jpg",
+                     "normal": "../../prompt_to_scene/scene_d/_dl/gravel/gravel_nor_gl_2k.jpg",
+                     "orm": "../../prompt_to_scene/scene_d/_dl/gravel/gravel_arm_2k.jpg",
+                     "height": "",
+                     "tiling_m": 2
+                  }
+               ],
+               "cliff_layer": 2,
+               "cliff_slope_threshold": 0.6,
+               "blend_depth": 0.2,
+               "macro_albedo": "../../prompt_to_scene/scene_d/terrain/d3_macro.png",
+               "virtual_texture_pack": "",
+               "macro_normal": "../../prompt_to_scene/scene_d/terrain/d3_normal.png",
+               "macro_normal_strength": 1,
+               "steep_detail_tiling_m": 60,
+               "steep_detail_strength": 1,
+               "detail_fade_start_m": 60,
+               "detail_fade_end_m": 200,
+               "macro_tint_strength": 0.7,
+               "macro_tint_blur_m": 4,
+               "anti_tiling": true,
+               "compress_layers": true,
+               "holes": [],
+               "clipmap_cell_m": 0.5,
+               "clipmap_levels": 8,
+               "visible": true,
+               "cast_shadows": true,
+               "generate_collider": true,
+               "friction": 0.5,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "rock_000",
+         "name": "rock_000",
+         "components": {
+            "Transform": {
+               "position": [
+                  204.28,
+                  -32.355,
+                  -61.52
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  234.3,
+                  0
+               ],
+               "scale": [
+                  6.29,
+                  6.29,
+                  6.29
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_001",
+         "name": "rock_001",
+         "components": {
+            "Transform": {
+               "position": [
+                  285.74,
+                  -31.485,
+                  -32.29
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  20.9,
+                  0
+               ],
+               "scale": [
+                  8.03,
+                  8.03,
+                  8.03
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_002",
+         "name": "rock_002",
+         "components": {
+            "Transform": {
+               "position": [
+                  112.95,
+                  8.02,
+                  -6.29
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  25.1,
+                  0
+               ],
+               "scale": [
+                  6.36,
+                  6.36,
+                  6.36
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_003",
+         "name": "rock_003",
+         "components": {
+            "Transform": {
+               "position": [
+                  239.32,
+                  -32.055,
+                  67.22
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  44.6,
+                  0
+               ],
+               "scale": [
+                  6.89,
+                  6.89,
+                  6.89
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_004",
+         "name": "rock_004",
+         "components": {
+            "Transform": {
+               "position": [
+                  297.38,
+                  -31.705,
+                  117.08
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  207.8,
+                  0
+               ],
+               "scale": [
+                  7.59,
+                  7.59,
+                  7.59
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_005",
+         "name": "rock_005",
+         "components": {
+            "Transform": {
+               "position": [
+                  410.21,
+                  -31.92,
+                  -163.77
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  309,
+                  0
+               ],
+               "scale": [
+                  7.16,
+                  7.16,
+                  7.16
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_006",
+         "name": "rock_006",
+         "components": {
+            "Transform": {
+               "position": [
+                  142.84,
+                  -23.259743,
+                  -47.37
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  111.1,
+                  0
+               ],
+               "scale": [
+                  9.26,
+                  9.26,
+                  9.26
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_007",
+         "name": "rock_007",
+         "components": {
+            "Transform": {
+               "position": [
+                  162.87,
+                  -29.436226,
+                  11.15
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  230,
+                  0
+               ],
+               "scale": [
+                  7.49,
+                  7.49,
+                  7.49
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_008",
+         "name": "rock_008",
+         "components": {
+            "Transform": {
+               "position": [
+                  272.36,
+                  -32.09,
+                  -104.47
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  21.5,
+                  0
+               ],
+               "scale": [
+                  6.82,
+                  6.82,
+                  6.82
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_009",
+         "name": "rock_009",
+         "components": {
+            "Transform": {
+               "position": [
+                  337.52,
+                  -31.33,
+                  -20.5
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  113.1,
+                  0
+               ],
+               "scale": [
+                  8.34,
+                  8.34,
+                  8.34
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_010",
+         "name": "rock_010",
+         "components": {
+            "Transform": {
+               "position": [
+                  254.98,
+                  -31.1,
+                  -43.18
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  286,
+                  0
+               ],
+               "scale": [
+                  8.8,
+                  8.8,
+                  8.8
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_011",
+         "name": "rock_011",
+         "components": {
+            "Transform": {
+               "position": [
+                  185.07,
+                  -30.590244,
+                  11.55
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  189.1,
+                  0
+               ],
+               "scale": [
+                  9.5,
+                  9.5,
+                  9.5
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_012",
+         "name": "rock_012",
+         "components": {
+            "Transform": {
+               "position": [
+                  349.71,
+                  -32.265,
+                  -62.79
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  352.9,
+                  0
+               ],
+               "scale": [
+                  6.47,
+                  6.47,
+                  6.47
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_013",
+         "name": "rock_013",
+         "components": {
+            "Transform": {
+               "position": [
+                  240.65,
+                  -31.52,
+                  52.66
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  54.7,
+                  0
+               ],
+               "scale": [
+                  7.96,
+                  7.96,
+                  7.96
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_014",
+         "name": "rock_014",
+         "components": {
+            "Transform": {
+               "position": [
+                  112.6,
+                  8.09,
+                  15.97
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  275.2,
+                  0
+               ],
+               "scale": [
+                  8.29,
+                  8.29,
+                  8.29
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_015",
+         "name": "rock_015",
+         "components": {
+            "Transform": {
+               "position": [
+                  401.48,
+                  -31.31,
+                  -63.16
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  250.3,
+                  0
+               ],
+               "scale": [
+                  8.38,
+                  8.38,
+                  8.38
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_016",
+         "name": "rock_016",
+         "components": {
+            "Transform": {
+               "position": [
+                  302.76,
+                  -30.61,
+                  -11.11
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  302.4,
+                  0
+               ],
+               "scale": [
+                  9.78,
+                  9.78,
+                  9.78
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_017",
+         "name": "rock_017",
+         "components": {
+            "Transform": {
+               "position": [
+                  263.42,
+                  -31.095,
+                  36.46
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  21.8,
+                  0
+               ],
+               "scale": [
+                  8.81,
+                  8.81,
+                  8.81
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_018",
+         "name": "rock_018",
+         "components": {
+            "Transform": {
+               "position": [
+                  299.03,
+                  -31.93,
+                  131.07
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  295.9,
+                  0
+               ],
+               "scale": [
+                  7.14,
+                  7.14,
+                  7.14
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_019",
+         "name": "rock_019",
+         "components": {
+            "Transform": {
+               "position": [
+                  232.68,
+                  -31.575,
+                  33.1
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  8.1,
+                  0
+               ],
+               "scale": [
+                  7.85,
+                  7.85,
+                  7.85
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_020",
+         "name": "rock_020",
+         "components": {
+            "Transform": {
+               "position": [
+                  150.72,
+                  -25.740948,
+                  -50.08
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  21.2,
+                  0
+               ],
+               "scale": [
+                  9.07,
+                  9.07,
+                  9.07
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_021",
+         "name": "rock_021",
+         "components": {
+            "Transform": {
+               "position": [
+                  142.03,
+                  9.139999,
+                  -30.49
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  140.7,
+                  0
+               ],
+               "scale": [
+                  9.49,
+                  9.49,
+                  9.49
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_022",
+         "name": "rock_022",
+         "components": {
+            "Transform": {
+               "position": [
+                  128.09,
+                  -19.423824,
+                  -5.46
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  197.8,
+                  0
+               ],
+               "scale": [
+                  9.53,
+                  9.53,
+                  9.53
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_023",
+         "name": "rock_023",
+         "components": {
+            "Transform": {
+               "position": [
+                  368.91,
+                  7.325,
+                  116.11
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  100.2,
+                  0
+               ],
+               "scale": [
+                  7.66,
+                  7.66,
+                  7.66
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_024",
+         "name": "rock_024",
+         "components": {
+            "Transform": {
+               "position": [
+                  213.99,
+                  -32.2,
+                  71.36
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  344.8,
+                  0
+               ],
+               "scale": [
+                  6.6,
+                  6.6,
+                  6.6
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_025",
+         "name": "rock_025",
+         "components": {
+            "Transform": {
+               "position": [
+                  157.62,
+                  -26.798714,
+                  -36
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  84,
+                  0
+               ],
+               "scale": [
+                  7.94,
+                  7.94,
+                  7.94
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_026",
+         "name": "rock_026",
+         "components": {
+            "Transform": {
+               "position": [
+                  300.16,
+                  -31.66,
+                  -60.46
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  1.5,
+                  0
+               ],
+               "scale": [
+                  7.68,
+                  7.68,
+                  7.68
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_027",
+         "name": "rock_027",
+         "components": {
+            "Transform": {
+               "position": [
+                  228.88,
+                  -31.119999,
+                  12.73
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  343.1,
+                  0
+               ],
+               "scale": [
+                  8.76,
+                  8.76,
+                  8.76
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_028",
+         "name": "rock_028",
+         "components": {
+            "Transform": {
+               "position": [
+                  279.06,
+                  -32.39,
+                  27.58
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  243.4,
+                  0
+               ],
+               "scale": [
+                  6.22,
+                  6.22,
+                  6.22
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_029",
+         "name": "rock_029",
+         "components": {
+            "Transform": {
+               "position": [
+                  403.48,
+                  -30.905,
+                  96.41
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  314.8,
+                  0
+               ],
+               "scale": [
+                  9.19,
+                  9.19,
+                  9.19
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_030",
+         "name": "rock_030",
+         "components": {
+            "Transform": {
+               "position": [
+                  236.48,
+                  -31.23,
+                  -20.06
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  37.3,
+                  0
+               ],
+               "scale": [
+                  8.54,
+                  8.54,
+                  8.54
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_031",
+         "name": "rock_031",
+         "components": {
+            "Transform": {
+               "position": [
+                  113.87,
+                  -13.924022,
+                  -43.18
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  75.2,
+                  0
+               ],
+               "scale": [
+                  6.65,
+                  6.65,
+                  6.65
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_032",
+         "name": "rock_032",
+         "components": {
+            "Transform": {
+               "position": [
+                  203.81,
+                  -32.195,
+                  -80.19
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0.1,
+                  0
+               ],
+               "scale": [
+                  6.61,
+                  6.61,
+                  6.61
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_033",
+         "name": "rock_033",
+         "components": {
+            "Transform": {
+               "position": [
+                  134.63,
+                  -20.186392,
+                  -15.45
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  9.2,
+                  0
+               ],
+               "scale": [
+                  9.5,
+                  9.5,
+                  9.5
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_034",
+         "name": "rock_034",
+         "components": {
+            "Transform": {
+               "position": [
+                  301.37,
+                  -31.805,
+                  -91.39
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  90.8,
+                  0
+               ],
+               "scale": [
+                  7.39,
+                  7.39,
+                  7.39
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_035",
+         "name": "rock_035",
+         "components": {
+            "Transform": {
+               "position": [
+                  216.2,
+                  -30.515,
+                  -70.68
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  305.6,
+                  0
+               ],
+               "scale": [
+                  9.97,
+                  9.97,
+                  9.97
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_036",
+         "name": "rock_036",
+         "components": {
+            "Transform": {
+               "position": [
+                  263.07,
+                  -32.295,
+                  -3.56
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  30.9,
+                  0
+               ],
+               "scale": [
+                  6.41,
+                  6.41,
+                  6.41
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_037",
+         "name": "rock_037",
+         "components": {
+            "Transform": {
+               "position": [
+                  215.67,
+                  -32.175,
+                  -43.06
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  298.4,
+                  0
+               ],
+               "scale": [
+                  6.65,
+                  6.65,
+                  6.65
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_038",
+         "name": "rock_038",
+         "components": {
+            "Transform": {
+               "position": [
+                  100.46,
+                  -14.615648,
+                  39.87
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  190.2,
+                  0
+               ],
+               "scale": [
+                  6.59,
+                  6.59,
+                  6.59
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_039",
+         "name": "rock_039",
+         "components": {
+            "Transform": {
+               "position": [
+                  267.63,
+                  -30.545,
+                  -111.96
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  190.1,
+                  0
+               ],
+               "scale": [
+                  9.91,
+                  9.91,
+                  9.91
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_040",
+         "name": "rock_040",
+         "components": {
+            "Transform": {
+               "position": [
+                  396.74,
+                  -31.765,
+                  65.8
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  94,
+                  0
+               ],
+               "scale": [
+                  7.47,
+                  7.47,
+                  7.47
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_041",
+         "name": "rock_041",
+         "components": {
+            "Transform": {
+               "position": [
+                  154.37,
+                  -28.376936,
+                  35.79
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  191.7,
+                  0
+               ],
+               "scale": [
+                  9.12,
+                  9.12,
+                  9.12
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_042",
+         "name": "rock_042",
+         "components": {
+            "Transform": {
+               "position": [
+                  209.61,
+                  -30.53,
+                  -49.53
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  292.1,
+                  0
+               ],
+               "scale": [
+                  9.94,
+                  9.94,
+                  9.94
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_043",
+         "name": "rock_043",
+         "components": {
+            "Transform": {
+               "position": [
+                  385.39,
+                  -31.02,
+                  101.05
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  294.6,
+                  0
+               ],
+               "scale": [
+                  8.96,
+                  8.96,
+                  8.96
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_044",
+         "name": "rock_044",
+         "components": {
+            "Transform": {
+               "position": [
+                  179.34,
+                  -31.930964,
+                  2.65
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  128,
+                  0
+               ],
+               "scale": [
+                  6.12,
+                  6.12,
+                  6.12
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_045",
+         "name": "rock_045",
+         "components": {
+            "Transform": {
+               "position": [
+                  107.91,
+                  -12.447344,
+                  -20.17
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  93.3,
+                  0
+               ],
+               "scale": [
+                  8.77,
+                  8.77,
+                  8.77
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_046",
+         "name": "rock_046",
+         "components": {
+            "Transform": {
+               "position": [
+                  434.36,
+                  -30.525,
+                  -19.22
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  337.3,
+                  0
+               ],
+               "scale": [
+                  9.95,
+                  9.95,
+                  9.95
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_047",
+         "name": "rock_047",
+         "components": {
+            "Transform": {
+               "position": [
+                  431.46,
+                  -32.045,
+                  -49.14
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  79.4,
+                  0
+               ],
+               "scale": [
+                  6.91,
+                  6.91,
+                  6.91
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_048",
+         "name": "rock_048",
+         "components": {
+            "Transform": {
+               "position": [
+                  163.7,
+                  -27.178242,
+                  -41.39
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  224.7,
+                  0
+               ],
+               "scale": [
+                  9.6,
+                  9.6,
+                  9.6
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_049",
+         "name": "rock_049",
+         "components": {
+            "Transform": {
+               "position": [
+                  394.09,
+                  -30.9,
+                  -6.78
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  235.1,
+                  0
+               ],
+               "scale": [
+                  9.2,
+                  9.2,
+                  9.2
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_050",
+         "name": "rock_050",
+         "components": {
+            "Transform": {
+               "position": [
+                  128.5,
+                  9.360001,
+                  17.39
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  327.5,
+                  0
+               ],
+               "scale": [
+                  9.13,
+                  9.13,
+                  9.13
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_051",
+         "name": "rock_051",
+         "components": {
+            "Transform": {
+               "position": [
+                  362.49,
+                  -30.92,
+                  -6.67
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  64.3,
+                  0
+               ],
+               "scale": [
+                  9.16,
+                  9.16,
+                  9.16
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_052",
+         "name": "rock_052",
+         "components": {
+            "Transform": {
+               "position": [
+                  209.55,
+                  -31.71,
+                  53.96
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  349.8,
+                  0
+               ],
+               "scale": [
+                  7.58,
+                  7.58,
+                  7.58
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_053",
+         "name": "rock_053",
+         "components": {
+            "Transform": {
+               "position": [
+                  223.83,
+                  -32.16,
+                  87.93
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  260.9,
+                  0
+               ],
+               "scale": [
+                  6.68,
+                  6.68,
+                  6.68
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_054",
+         "name": "rock_054",
+         "components": {
+            "Transform": {
+               "position": [
+                  138.34,
+                  -21.082703,
+                  -41.62
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  325.7,
+                  0
+               ],
+               "scale": [
+                  9.23,
+                  9.23,
+                  9.23
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_055",
+         "name": "rock_055",
+         "components": {
+            "Transform": {
+               "position": [
+                  145.54,
+                  -27.0913,
+                  40.83
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  352.9,
+                  0
+               ],
+               "scale": [
+                  8.63,
+                  8.63,
+                  8.63
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_056",
+         "name": "rock_056",
+         "components": {
+            "Transform": {
+               "position": [
+                  222.46,
+                  -32.47,
+                  9.07
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  47.2,
+                  0
+               ],
+               "scale": [
+                  6.06,
+                  6.06,
+                  6.06
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_057",
+         "name": "rock_057",
+         "components": {
+            "Transform": {
+               "position": [
+                  436.36,
+                  -30.635,
+                  55
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  189.6,
+                  0
+               ],
+               "scale": [
+                  9.73,
+                  9.73,
+                  9.73
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_058",
+         "name": "rock_058",
+         "components": {
+            "Transform": {
+               "position": [
+                  239.72,
+                  -32.08,
+                  77.17
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  297.4,
+                  0
+               ],
+               "scale": [
+                  6.84,
+                  6.84,
+                  6.84
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_059",
+         "name": "rock_059",
+         "components": {
+            "Transform": {
+               "position": [
+                  185.32,
+                  8.190001,
+                  -32.47
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  86.6,
+                  0
+               ],
+               "scale": [
+                  8.35,
+                  8.35,
+                  8.35
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_060",
+         "name": "rock_060",
+         "components": {
+            "Transform": {
+               "position": [
+                  190.34,
+                  -30.572292,
+                  -12.93
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  47.2,
+                  0
+               ],
+               "scale": [
+                  9.64,
+                  9.64,
+                  9.64
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_061",
+         "name": "rock_061",
+         "components": {
+            "Transform": {
+               "position": [
+                  223.69,
+                  -30.69,
+                  -7.84
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  210,
+                  0
+               ],
+               "scale": [
+                  9.62,
+                  9.62,
+                  9.62
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_062",
+         "name": "rock_062",
+         "components": {
+            "Transform": {
+               "position": [
+                  232.24,
+                  7.58,
+                  84.76
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  180.6,
+                  0
+               ],
+               "scale": [
+                  8.13,
+                  8.13,
+                  8.13
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_063",
+         "name": "rock_063",
+         "components": {
+            "Transform": {
+               "position": [
+                  260.51,
+                  -32.135,
+                  -111.13
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  158.4,
+                  0
+               ],
+               "scale": [
+                  6.73,
+                  6.73,
+                  6.73
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_064",
+         "name": "rock_064",
+         "components": {
+            "Transform": {
+               "position": [
+                  98.21,
+                  -13.053711,
+                  25.14
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  62,
+                  0
+               ],
+               "scale": [
+                  7.89,
+                  7.89,
+                  7.89
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_065",
+         "name": "rock_065",
+         "components": {
+            "Transform": {
+               "position": [
+                  353.42,
+                  -31.465,
+                  16.73
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  117.4,
+                  0
+               ],
+               "scale": [
+                  8.07,
+                  8.07,
+                  8.07
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_066",
+         "name": "rock_066",
+         "components": {
+            "Transform": {
+               "position": [
+                  286.1,
+                  -31.380001,
+                  69.45
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  38.2,
+                  0
+               ],
+               "scale": [
+                  8.24,
+                  8.24,
+                  8.24
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_067",
+         "name": "rock_067",
+         "components": {
+            "Transform": {
+               "position": [
+                  183.72,
+                  16.380001,
+                  -34.74
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  278,
+                  0
+               ],
+               "scale": [
+                  8.03,
+                  8.03,
+                  8.03
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_068",
+         "name": "rock_068",
+         "components": {
+            "Transform": {
+               "position": [
+                  289.6,
+                  -31.615,
+                  64.09
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  328.5,
+                  0
+               ],
+               "scale": [
+                  7.77,
+                  7.77,
+                  7.77
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_069",
+         "name": "rock_069",
+         "components": {
+            "Transform": {
+               "position": [
+                  314.38,
+                  9.355,
+                  1.46
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  184.4,
+                  0
+               ],
+               "scale": [
+                  8.77,
+                  8.77,
+                  8.77
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_070",
+         "name": "rock_070",
+         "components": {
+            "Transform": {
+               "position": [
+                  258.22,
+                  9.450001,
+                  7.2
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  172.1,
+                  0
+               ],
+               "scale": [
+                  9.77,
+                  9.77,
+                  9.77
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_071",
+         "name": "rock_071",
+         "components": {
+            "Transform": {
+               "position": [
+                  327.72,
+                  -31.98,
+                  106.95
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  339.2,
+                  0
+               ],
+               "scale": [
+                  7.04,
+                  7.04,
+                  7.04
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_072",
+         "name": "rock_072",
+         "components": {
+            "Transform": {
+               "position": [
+                  275.67,
+                  -32.225,
+                  107.35
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  302.4,
+                  0
+               ],
+               "scale": [
+                  6.55,
+                  6.55,
+                  6.55
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_073",
+         "name": "rock_073",
+         "components": {
+            "Transform": {
+               "position": [
+                  142.4,
+                  -24.833158,
+                  -6.91
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  26.1,
+                  0
+               ],
+               "scale": [
+                  6.96,
+                  6.96,
+                  6.96
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_074",
+         "name": "rock_074",
+         "components": {
+            "Transform": {
+               "position": [
+                  124.33,
+                  18.720001,
+                  17.77
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  282.2,
+                  0
+               ],
+               "scale": [
+                  9.59,
+                  9.59,
+                  9.59
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_075",
+         "name": "rock_075",
+         "components": {
+            "Transform": {
+               "position": [
+                  151.54,
+                  -28.753456,
+                  27.74
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  237.7,
+                  0
+               ],
+               "scale": [
+                  6.57,
+                  6.57,
+                  6.57
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_076",
+         "name": "rock_076",
+         "components": {
+            "Transform": {
+               "position": [
+                  378.02,
+                  -30.595,
+                  156.13
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  79.1,
+                  0
+               ],
+               "scale": [
+                  9.81,
+                  9.81,
+                  9.81
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_077",
+         "name": "rock_077",
+         "components": {
+            "Transform": {
+               "position": [
+                  239.38,
+                  9.63,
+                  -2.55
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  356.4,
+                  0
+               ],
+               "scale": [
+                  9.33,
+                  9.33,
+                  9.33
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_078",
+         "name": "rock_078",
+         "components": {
+            "Transform": {
+               "position": [
+                  156.26,
+                  8.6050005,
+                  -8.97
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  185.6,
+                  0
+               ],
+               "scale": [
+                  7.36,
+                  7.36,
+                  7.36
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_079",
+         "name": "rock_079",
+         "components": {
+            "Transform": {
+               "position": [
+                  166.57,
+                  -29.66726,
+                  -25.52
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  260,
+                  0
+               ],
+               "scale": [
+                  6.08,
+                  6.08,
+                  6.08
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_080",
+         "name": "rock_080",
+         "components": {
+            "Transform": {
+               "position": [
+                  293.55,
+                  -31.835,
+                  -14.66
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  6.5,
+                  0
+               ],
+               "scale": [
+                  7.33,
+                  7.33,
+                  7.33
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_081",
+         "name": "rock_081",
+         "components": {
+            "Transform": {
+               "position": [
+                  318.36,
+                  18.71,
+                  3.27
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  23.1,
+                  0
+               ],
+               "scale": [
+                  9.94,
+                  9.94,
+                  9.94
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_082",
+         "name": "rock_082",
+         "components": {
+            "Transform": {
+               "position": [
+                  346.96,
+                  -31.97,
+                  144.72
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  37.7,
+                  0
+               ],
+               "scale": [
+                  7.06,
+                  7.06,
+                  7.06
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_083",
+         "name": "rock_083",
+         "components": {
+            "Transform": {
+               "position": [
+                  110.76,
+                  -18.658941,
+                  26.37
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  97.4,
+                  0
+               ],
+               "scale": [
+                  6.52,
+                  6.52,
+                  6.52
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_084",
+         "name": "rock_084",
+         "components": {
+            "Transform": {
+               "position": [
+                  233.22,
+                  15.160001,
+                  83.72
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  294.8,
+                  0
+               ],
+               "scale": [
+                  7.03,
+                  7.03,
+                  7.03
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_085",
+         "name": "rock_085",
+         "components": {
+            "Transform": {
+               "position": [
+                  142.99,
+                  -26.409859,
+                  52.38
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  205.4,
+                  0
+               ],
+               "scale": [
+                  8.8,
+                  8.8,
+                  8.8
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_086",
+         "name": "rock_086",
+         "components": {
+            "Transform": {
+               "position": [
+                  122.39,
+                  -16.441683,
+                  -47.57
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  247.8,
+                  0
+               ],
+               "scale": [
+                  7.7,
+                  7.7,
+                  7.7
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_087",
+         "name": "rock_087",
+         "components": {
+            "Transform": {
+               "position": [
+                  116.99,
+                  -19.511415,
+                  45
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  228.4,
+                  0
+               ],
+               "scale": [
+                  9.21,
+                  9.21,
+                  9.21
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_088",
+         "name": "rock_088",
+         "components": {
+            "Transform": {
+               "position": [
+                  123.59,
+                  9.065001,
+                  38.02
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  24,
+                  0
+               ],
+               "scale": [
+                  9.45,
+                  9.45,
+                  9.45
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_089",
+         "name": "rock_089",
+         "components": {
+            "Transform": {
+               "position": [
+                  256.47,
+                  -30.645,
+                  -34.77
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  199.1,
+                  0
+               ],
+               "scale": [
+                  9.71,
+                  9.71,
+                  9.71
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_090",
+         "name": "rock_090",
+         "components": {
+            "Transform": {
+               "position": [
+                  184.48,
+                  -31.676748,
+                  -59.22
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  189.7,
+                  0
+               ],
+               "scale": [
+                  6.95,
+                  6.95,
+                  6.95
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_091",
+         "name": "rock_091",
+         "components": {
+            "Transform": {
+               "position": [
+                  132.78,
+                  7.7699995,
+                  -38.7
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  18.1,
+                  0
+               ],
+               "scale": [
+                  6.81,
+                  6.81,
+                  6.81
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_092",
+         "name": "rock_092",
+         "components": {
+            "Transform": {
+               "position": [
+                  206.41,
+                  -31.92,
+                  -34.02
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  273.4,
+                  0
+               ],
+               "scale": [
+                  7.16,
+                  7.16,
+                  7.16
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_093",
+         "name": "rock_093",
+         "components": {
+            "Transform": {
+               "position": [
+                  265.08,
+                  6.87,
+                  -73.32
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  124.9,
+                  0
+               ],
+               "scale": [
+                  6.07,
+                  6.07,
+                  6.07
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_094",
+         "name": "rock_094",
+         "components": {
+            "Transform": {
+               "position": [
+                  172.4,
+                  -30.691576,
+                  -74.12
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  263.9,
+                  0
+               ],
+               "scale": [
+                  8.2,
+                  8.2,
+                  8.2
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_095",
+         "name": "rock_095",
+         "components": {
+            "Transform": {
+               "position": [
+                  166.27,
+                  -29.629868,
+                  -3.52
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  336.5,
+                  0
+               ],
+               "scale": [
+                  6.43,
+                  6.43,
+                  6.43
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_096",
+         "name": "rock_096",
+         "components": {
+            "Transform": {
+               "position": [
+                  386,
+                  -30.83,
+                  -21.96
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  178.2,
+                  0
+               ],
+               "scale": [
+                  9.34,
+                  9.34,
+                  9.34
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_097",
+         "name": "rock_097",
+         "components": {
+            "Transform": {
+               "position": [
+                  237.58,
+                  19.26,
+                  1.33
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  247.6,
+                  0
+               ],
+               "scale": [
+                  9.93,
+                  9.93,
+                  9.93
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_098",
+         "name": "rock_098",
+         "components": {
+            "Transform": {
+               "position": [
+                  211.48,
+                  -31.23,
+                  60.44
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  254.4,
+                  0
+               ],
+               "scale": [
+                  8.54,
+                  8.54,
+                  8.54
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_099",
+         "name": "rock_099",
+         "components": {
+            "Transform": {
+               "position": [
+                  239.68,
+                  -32.24,
+                  -30.78
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  19.6,
+                  0
+               ],
+               "scale": [
+                  6.52,
+                  6.52,
+                  6.52
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_100",
+         "name": "rock_100",
+         "components": {
+            "Transform": {
+               "position": [
+                  122.22,
+                  -21.342144,
+                  25.01
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  92,
+                  0
+               ],
+               "scale": [
+                  6.65,
+                  6.65,
+                  6.65
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_101",
+         "name": "rock_101",
+         "components": {
+            "Transform": {
+               "position": [
+                  124.31,
+                  18.130001,
+                  36.54
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  313.4,
+                  0
+               ],
+               "scale": [
+                  8.68,
+                  8.68,
+                  8.68
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_102",
+         "name": "rock_102",
+         "components": {
+            "Transform": {
+               "position": [
+                  194.06,
+                  7.8100004,
+                  -42.57
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  105.5,
+                  0
+               ],
+               "scale": [
+                  7.84,
+                  7.84,
+                  7.84
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_103",
+         "name": "rock_103",
+         "components": {
+            "Transform": {
+               "position": [
+                  154.98,
+                  17.210001,
+                  -7.04
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  94.8,
+                  0
+               ],
+               "scale": [
+                  9.85,
+                  9.85,
+                  9.85
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_104",
+         "name": "rock_104",
+         "components": {
+            "Transform": {
+               "position": [
+                  440.08,
+                  -30.57,
+                  17.36
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  88,
+                  0
+               ],
+               "scale": [
+                  9.86,
+                  9.86,
+                  9.86
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_105",
+         "name": "rock_105",
+         "components": {
+            "Transform": {
+               "position": [
+                  206.84,
+                  -31.735,
+                  -24.97
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0.4,
+                  0
+               ],
+               "scale": [
+                  7.53,
+                  7.53,
+                  7.53
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_106",
+         "name": "rock_106",
+         "components": {
+            "Transform": {
+               "position": [
+                  266.12,
+                  -31.49,
+                  0.62
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  72.4,
+                  0
+               ],
+               "scale": [
+                  8.02,
+                  8.02,
+                  8.02
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_107",
+         "name": "rock_107",
+         "components": {
+            "Transform": {
+               "position": [
+                  99.75,
+                  -10.217748,
+                  -19.97
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  32.3,
+                  0
+               ],
+               "scale": [
+                  7.6,
+                  7.6,
+                  7.6
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_108",
+         "name": "rock_108",
+         "components": {
+            "Transform": {
+               "position": [
+                  105.54,
+                  -11.00212,
+                  -44.62
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  109.5,
+                  0
+               ],
+               "scale": [
+                  6.93,
+                  6.93,
+                  6.93
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_109",
+         "name": "rock_109",
+         "components": {
+            "Transform": {
+               "position": [
+                  304.86,
+                  -31.185,
+                  7.46
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  270.2,
+                  0
+               ],
+               "scale": [
+                  8.63,
+                  8.63,
+                  8.63
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_110",
+         "name": "rock_110",
+         "components": {
+            "Transform": {
+               "position": [
+                  333.06,
+                  -31.85,
+                  109.48
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  140.2,
+                  0
+               ],
+               "scale": [
+                  7.3,
+                  7.3,
+                  7.3
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_111",
+         "name": "rock_111",
+         "components": {
+            "Transform": {
+               "position": [
+                  425.62,
+                  -31.215,
+                  -128.71
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  260.7,
+                  0
+               ],
+               "scale": [
+                  8.57,
+                  8.57,
+                  8.57
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_112",
+         "name": "rock_112",
+         "components": {
+            "Transform": {
+               "position": [
+                  110.81,
+                  -17.723377,
+                  31.97
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  321.1,
+                  0
+               ],
+               "scale": [
+                  8.51,
+                  8.51,
+                  8.51
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_113",
+         "name": "rock_113",
+         "components": {
+            "Transform": {
+               "position": [
+                  344.71,
+                  -31.45,
+                  92.28
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  50.2,
+                  0
+               ],
+               "scale": [
+                  8.1,
+                  8.1,
+                  8.1
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_114",
+         "name": "rock_114",
+         "components": {
+            "Transform": {
+               "position": [
+                  265.71,
+                  -30.845,
+                  76.58
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  289.7,
+                  0
+               ],
+               "scale": [
+                  9.31,
+                  9.31,
+                  9.31
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_115",
+         "name": "rock_115",
+         "components": {
+            "Transform": {
+               "position": [
+                  288.08,
+                  -31.115,
+                  98.39
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  245.8,
+                  0
+               ],
+               "scale": [
+                  8.77,
+                  8.77,
+                  8.77
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_116",
+         "name": "rock_116",
+         "components": {
+            "Transform": {
+               "position": [
+                  166.74,
+                  -30.08042,
+                  -69.08
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  47.9,
+                  0
+               ],
+               "scale": [
+                  7.44,
+                  7.44,
+                  7.44
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_117",
+         "name": "rock_117",
+         "components": {
+            "Transform": {
+               "position": [
+                  131.35,
+                  9.125,
+                  37.96
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  201.1,
+                  0
+               ],
+               "scale": [
+                  8.51,
+                  8.51,
+                  8.51
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_118",
+         "name": "rock_118",
+         "components": {
+            "Transform": {
+               "position": [
+                  315.53,
+                  -32.495,
+                  48.12
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  176.1,
+                  0
+               ],
+               "scale": [
+                  6.01,
+                  6.01,
+                  6.01
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_119",
+         "name": "rock_119",
+         "components": {
+            "Transform": {
+               "position": [
+                  371.02,
+                  7.4800005,
+                  78.3
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  181.1,
+                  0
+               ],
+               "scale": [
+                  8.14,
+                  8.14,
+                  8.14
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_120",
+         "name": "rock_120",
+         "components": {
+            "Transform": {
+               "position": [
+                  309.14,
+                  -31.994999,
+                  -117.61
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  265.2,
+                  0
+               ],
+               "scale": [
+                  7.01,
+                  7.01,
+                  7.01
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_121",
+         "name": "rock_121",
+         "components": {
+            "Transform": {
+               "position": [
+                  123.63,
+                  -17.69161,
+                  -24.6
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  262.6,
+                  0
+               ],
+               "scale": [
+                  6.82,
+                  6.82,
+                  6.82
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_122",
+         "name": "rock_122",
+         "components": {
+            "Transform": {
+               "position": [
+                  330.81,
+                  -31.735,
+                  139.3
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  177.8,
+                  0
+               ],
+               "scale": [
+                  7.53,
+                  7.53,
+                  7.53
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_123",
+         "name": "rock_123",
+         "components": {
+            "Transform": {
+               "position": [
+                  264.49,
+                  -31.265,
+                  41.03
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  276.1,
+                  0
+               ],
+               "scale": [
+                  8.47,
+                  8.47,
+                  8.47
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_124",
+         "name": "rock_124",
+         "components": {
+            "Transform": {
+               "position": [
+                  304.82,
+                  -31.99,
+                  -112.64
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  53.1,
+                  0
+               ],
+               "scale": [
+                  7.02,
+                  7.02,
+                  7.02
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_125",
+         "name": "rock_125",
+         "components": {
+            "Transform": {
+               "position": [
+                  355.3,
+                  -32.475,
+                  -58.74
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  204.4,
+                  0
+               ],
+               "scale": [
+                  6.05,
+                  6.05,
+                  6.05
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_126",
+         "name": "rock_126",
+         "components": {
+            "Transform": {
+               "position": [
+                  118.96,
+                  7.635,
+                  -23.34
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  241.9,
+                  0
+               ],
+               "scale": [
+                  8.77,
+                  8.77,
+                  8.77
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_127",
+         "name": "rock_127",
+         "components": {
+            "Transform": {
+               "position": [
+                  331.35,
+                  -31.57,
+                  -58.66
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  186,
+                  0
+               ],
+               "scale": [
+                  7.86,
+                  7.86,
+                  7.86
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_128",
+         "name": "rock_128",
+         "components": {
+            "Transform": {
+               "position": [
+                  249.89,
+                  -32.1,
+                  -82.7
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  321.7,
+                  0
+               ],
+               "scale": [
+                  6.8,
+                  6.8,
+                  6.8
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_129",
+         "name": "rock_129",
+         "components": {
+            "Transform": {
+               "position": [
+                  413.13,
+                  -31.58,
+                  158.09
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  6.3,
+                  0
+               ],
+               "scale": [
+                  7.84,
+                  7.84,
+                  7.84
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_130",
+         "name": "rock_130",
+         "components": {
+            "Transform": {
+               "position": [
+                  357.59,
+                  -31.965,
+                  147.89
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  161.8,
+                  0
+               ],
+               "scale": [
+                  7.07,
+                  7.07,
+                  7.07
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_131",
+         "name": "rock_131",
+         "components": {
+            "Transform": {
+               "position": [
+                  161.5,
+                  -29.901207,
+                  63.25
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  75.9,
+                  0
+               ],
+               "scale": [
+                  8.33,
+                  8.33,
+                  8.33
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_132",
+         "name": "rock_132",
+         "components": {
+            "Transform": {
+               "position": [
+                  149.58,
+                  -27.019005,
+                  3.02
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  343,
+                  0
+               ],
+               "scale": [
+                  6.53,
+                  6.53,
+                  6.53
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_133",
+         "name": "rock_133",
+         "components": {
+            "Transform": {
+               "position": [
+                  387.07,
+                  -31.095,
+                  2.84
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  319.3,
+                  0
+               ],
+               "scale": [
+                  8.81,
+                  8.81,
+                  8.81
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_134",
+         "name": "rock_134",
+         "components": {
+            "Transform": {
+               "position": [
+                  171.03,
+                  6.66,
+                  59.19
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  175,
+                  0
+               ],
+               "scale": [
+                  6.1,
+                  6.1,
+                  6.1
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_135",
+         "name": "rock_135",
+         "components": {
+            "Transform": {
+               "position": [
+                  101.25,
+                  -12.388338,
+                  -0.7
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  162.3,
+                  0
+               ],
+               "scale": [
+                  7.21,
+                  7.21,
+                  7.21
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_136",
+         "name": "rock_136",
+         "components": {
+            "Transform": {
+               "position": [
+                  147.97,
+                  -24.250582,
+                  -19.45
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  113.8,
+                  0
+               ],
+               "scale": [
+                  9.36,
+                  9.36,
+                  9.36
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_137",
+         "name": "rock_137",
+         "components": {
+            "Transform": {
+               "position": [
+                  98.4,
+                  -13.57473,
+                  20.98
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  302.1,
+                  0
+               ],
+               "scale": [
+                  6.48,
+                  6.48,
+                  6.48
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_138",
+         "name": "rock_138",
+         "components": {
+            "Transform": {
+               "position": [
+                  417.5,
+                  -31.92,
+                  75.31
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  324.6,
+                  0
+               ],
+               "scale": [
+                  7.16,
+                  7.16,
+                  7.16
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_139",
+         "name": "rock_139",
+         "components": {
+            "Transform": {
+               "position": [
+                  229.35,
+                  -31.32,
+                  -20.63
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  359.6,
+                  0
+               ],
+               "scale": [
+                  8.36,
+                  8.36,
+                  8.36
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_140",
+         "name": "rock_140",
+         "components": {
+            "Transform": {
+               "position": [
+                  225.84,
+                  -32.405,
+                  -13.63
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  99.1,
+                  0
+               ],
+               "scale": [
+                  6.19,
+                  6.19,
+                  6.19
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_141",
+         "name": "rock_141",
+         "components": {
+            "Transform": {
+               "position": [
+                  130.3,
+                  18.25,
+                  37.52
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  102.8,
+                  0
+               ],
+               "scale": [
+                  9.74,
+                  9.74,
+                  9.74
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_142",
+         "name": "rock_142",
+         "components": {
+            "Transform": {
+               "position": [
+                  183.67,
+                  23.775002,
+                  -36.52
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  183.9,
+                  0
+               ],
+               "scale": [
+                  6.76,
+                  6.76,
+                  6.76
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_143",
+         "name": "rock_143",
+         "components": {
+            "Transform": {
+               "position": [
+                  214.03,
+                  -30.875,
+                  86.02
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  318.3,
+                  0
+               ],
+               "scale": [
+                  9.25,
+                  9.25,
+                  9.25
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_144",
+         "name": "rock_144",
+         "components": {
+            "Transform": {
+               "position": [
+                  301.76,
+                  -31.4,
+                  108.91
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  338.7,
+                  0
+               ],
+               "scale": [
+                  8.2,
+                  8.2,
+                  8.2
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_145",
+         "name": "rock_145",
+         "components": {
+            "Transform": {
+               "position": [
+                  327.09,
+                  -31.6,
+                  -129.67
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  263.6,
+                  0
+               ],
+               "scale": [
+                  7.8,
+                  7.8,
+                  7.8
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_146",
+         "name": "rock_146",
+         "components": {
+            "Transform": {
+               "position": [
+                  360.77,
+                  -32.4,
+                  43.89
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  103,
+                  0
+               ],
+               "scale": [
+                  6.2,
+                  6.2,
+                  6.2
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_147",
+         "name": "rock_147",
+         "components": {
+            "Transform": {
+               "position": [
+                  403.85,
+                  -31.815,
+                  -130.36
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  170,
+                  0
+               ],
+               "scale": [
+                  7.37,
+                  7.37,
+                  7.37
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_148",
+         "name": "rock_148",
+         "components": {
+            "Transform": {
+               "position": [
+                  200.14,
+                  -31.98,
+                  40.62
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  351.5,
+                  0
+               ],
+               "scale": [
+                  7.04,
+                  7.04,
+                  7.04
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_149",
+         "name": "rock_149",
+         "components": {
+            "Transform": {
+               "position": [
+                  325.02,
+                  -31.71,
+                  -54.74
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  200.6,
+                  0
+               ],
+               "scale": [
+                  7.58,
+                  7.58,
+                  7.58
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_150",
+         "name": "rock_150",
+         "components": {
+            "Transform": {
+               "position": [
+                  152.24,
+                  -25.293509,
+                  -44.35
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  74.8,
+                  0
+               ],
+               "scale": [
+                  9.62,
+                  9.62,
+                  9.62
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_151",
+         "name": "rock_151",
+         "components": {
+            "Transform": {
+               "position": [
+                  266.47,
+                  -30.505001,
+                  -63.67
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  326.3,
+                  0
+               ],
+               "scale": [
+                  9.99,
+                  9.99,
+                  9.99
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_152",
+         "name": "rock_152",
+         "components": {
+            "Transform": {
+               "position": [
+                  245.84,
+                  -32.32,
+                  -76.57
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  69.3,
+                  0
+               ],
+               "scale": [
+                  6.36,
+                  6.36,
+                  6.36
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_153",
+         "name": "rock_153",
+         "components": {
+            "Transform": {
+               "position": [
+                  206.92,
+                  -31.985,
+                  -73.79
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  86.1,
+                  0
+               ],
+               "scale": [
+                  7.03,
+                  7.03,
+                  7.03
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_154",
+         "name": "rock_154",
+         "components": {
+            "Transform": {
+               "position": [
+                  283.75,
+                  -22.904999,
+                  95.43
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  269.9,
+                  0
+               ],
+               "scale": [
+                  7.65,
+                  7.65,
+                  7.65
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_155",
+         "name": "rock_155",
+         "components": {
+            "Transform": {
+               "position": [
+                  244.81,
+                  -31.825,
+                  4.96
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  135.7,
+                  0
+               ],
+               "scale": [
+                  7.35,
+                  7.35,
+                  7.35
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_156",
+         "name": "rock_156",
+         "components": {
+            "Transform": {
+               "position": [
+                  119.61,
+                  15.27,
+                  -22.56
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  348.4,
+                  0
+               ],
+               "scale": [
+                  6.5,
+                  6.5,
+                  6.5
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_157",
+         "name": "rock_157",
+         "components": {
+            "Transform": {
+               "position": [
+                  274.56,
+                  -32.07,
+                  29.93
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  310.6,
+                  0
+               ],
+               "scale": [
+                  6.86,
+                  6.86,
+                  6.86
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_158",
+         "name": "rock_158",
+         "components": {
+            "Transform": {
+               "position": [
+                  190.55,
+                  15.620001,
+                  -40.76
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  143.9,
+                  0
+               ],
+               "scale": [
+                  7.78,
+                  7.78,
+                  7.78
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_159",
+         "name": "rock_159",
+         "components": {
+            "Transform": {
+               "position": [
+                  415.5,
+                  -32.455,
+                  124.95
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  314.2,
+                  0
+               ],
+               "scale": [
+                  6.09,
+                  6.09,
+                  6.09
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_160",
+         "name": "rock_160",
+         "components": {
+            "Transform": {
+               "position": [
+                  109.58,
+                  16.18,
+                  19.43
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  322.5,
+                  0
+               ],
+               "scale": [
+                  7.89,
+                  7.89,
+                  7.89
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_161",
+         "name": "rock_161",
+         "components": {
+            "Transform": {
+               "position": [
+                  279.12,
+                  -30.645,
+                  -124.22
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  140.9,
+                  0
+               ],
+               "scale": [
+                  9.71,
+                  9.71,
+                  9.71
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_162",
+         "name": "rock_162",
+         "components": {
+            "Transform": {
+               "position": [
+                  371.84,
+                  14.65,
+                  114.12
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  350,
+                  0
+               ],
+               "scale": [
+                  6.99,
+                  6.99,
+                  6.99
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_163",
+         "name": "rock_163",
+         "components": {
+            "Transform": {
+               "position": [
+                  132.41,
+                  15.539999,
+                  -39.45
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  188.1,
+                  0
+               ],
+               "scale": [
+                  8.73,
+                  8.73,
+                  8.73
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_164",
+         "name": "rock_164",
+         "components": {
+            "Transform": {
+               "position": [
+                  422.13,
+                  -30.97,
+                  79.33
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  233,
+                  0
+               ],
+               "scale": [
+                  9.06,
+                  9.06,
+                  9.06
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_165",
+         "name": "rock_165",
+         "components": {
+            "Transform": {
+               "position": [
+                  259.82,
+                  18.900002,
+                  11.22
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  14.2,
+                  0
+               ],
+               "scale": [
+                  9.13,
+                  9.13,
+                  9.13
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_166",
+         "name": "rock_166",
+         "components": {
+            "Transform": {
+               "position": [
+                  170.29,
+                  -31.543694,
+                  62.51
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  232.4,
+                  0
+               ],
+               "scale": [
+                  7.22,
+                  7.22,
+                  7.22
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_167",
+         "name": "rock_167",
+         "components": {
+            "Transform": {
+               "position": [
+                  141.67,
+                  18.279999,
+                  -29.89
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  229.1,
+                  0
+               ],
+               "scale": [
+                  8.79,
+                  8.79,
+                  8.79
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_168",
+         "name": "rock_168",
+         "components": {
+            "Transform": {
+               "position": [
+                  130.32,
+                  -19.017769,
+                  -49.05
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  188.8,
+                  0
+               ],
+               "scale": [
+                  8.33,
+                  8.33,
+                  8.33
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_169",
+         "name": "rock_169",
+         "components": {
+            "Transform": {
+               "position": [
+                  229.53,
+                  -32.48,
+                  -54.12
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  216.4,
+                  0
+               ],
+               "scale": [
+                  6.04,
+                  6.04,
+                  6.04
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_170",
+         "name": "rock_170",
+         "components": {
+            "Transform": {
+               "position": [
+                  205.42,
+                  -31.21,
+                  -6.77
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  345.2,
+                  0
+               ],
+               "scale": [
+                  8.58,
+                  8.58,
+                  8.58
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_171",
+         "name": "rock_171",
+         "components": {
+            "Transform": {
+               "position": [
+                  409.23,
+                  -32.005,
+                  -8.47
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  84.5,
+                  0
+               ],
+               "scale": [
+                  6.99,
+                  6.99,
+                  6.99
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_172",
+         "name": "rock_172",
+         "components": {
+            "Transform": {
+               "position": [
+                  429.82,
+                  -32.455,
+                  74.42
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  110.7,
+                  0
+               ],
+               "scale": [
+                  6.09,
+                  6.09,
+                  6.09
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_173",
+         "name": "rock_173",
+         "components": {
+            "Transform": {
+               "position": [
+                  271.48,
+                  -31.985,
+                  39.96
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  151.2,
+                  0
+               ],
+               "scale": [
+                  7.03,
+                  7.03,
+                  7.03
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_174",
+         "name": "rock_174",
+         "components": {
+            "Transform": {
+               "position": [
+                  312.64,
+                  -32.43,
+                  116.32
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  81.6,
+                  0
+               ],
+               "scale": [
+                  6.14,
+                  6.14,
+                  6.14
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_175",
+         "name": "rock_175",
+         "components": {
+            "Transform": {
+               "position": [
+                  217.83,
+                  -32.105,
+                  -14.52
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  245.7,
+                  0
+               ],
+               "scale": [
+                  6.79,
+                  6.79,
+                  6.79
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_176",
+         "name": "rock_176",
+         "components": {
+            "Transform": {
+               "position": [
+                  371.39,
+                  14.960001,
+                  75.41
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  181.8,
+                  0
+               ],
+               "scale": [
+                  6.82,
+                  6.82,
+                  6.82
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_177",
+         "name": "rock_177",
+         "components": {
+            "Transform": {
+               "position": [
+                  433.99,
+                  -32.04,
+                  -69.03
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  295.2,
+                  0
+               ],
+               "scale": [
+                  6.92,
+                  6.92,
+                  6.92
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_178",
+         "name": "rock_178",
+         "components": {
+            "Transform": {
+               "position": [
+                  173.3,
+                  -30.131529,
+                  38.43
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  106.2,
+                  0
+               ],
+               "scale": [
+                  9.81,
+                  9.81,
+                  9.81
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_179",
+         "name": "rock_179",
+         "components": {
+            "Transform": {
+               "position": [
+                  264.19,
+                  13.74,
+                  -70.83
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  80.4,
+                  0
+               ],
+               "scale": [
+                  7.67,
+                  7.67,
+                  7.67
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_180",
+         "name": "rock_180",
+         "components": {
+            "Transform": {
+               "position": [
+                  309.61,
+                  -31.715,
+                  122.21
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  52.7,
+                  0
+               ],
+               "scale": [
+                  7.57,
+                  7.57,
+                  7.57
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_181",
+         "name": "rock_181",
+         "components": {
+            "Transform": {
+               "position": [
+                  160.94,
+                  -30.956154,
+                  67.52
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  51.1,
+                  0
+               ],
+               "scale": [
+                  6.21,
+                  6.21,
+                  6.21
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_182",
+         "name": "rock_182",
+         "components": {
+            "Transform": {
+               "position": [
+                  120.56,
+                  -16.129128,
+                  -10.8
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  323.3,
+                  0
+               ],
+               "scale": [
+                  9.53,
+                  9.53,
+                  9.53
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_183",
+         "name": "rock_183",
+         "components": {
+            "Transform": {
+               "position": [
+                  325.94,
+                  -31.84,
+                  144.31
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  335.4,
+                  0
+               ],
+               "scale": [
+                  7.32,
+                  7.32,
+                  7.32
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_184",
+         "name": "rock_184",
+         "components": {
+            "Transform": {
+               "position": [
+                  154.05,
+                  -29.776506,
+                  58.9
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  268.7,
+                  0
+               ],
+               "scale": [
+                  6.13,
+                  6.13,
+                  6.13
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_185",
+         "name": "rock_185",
+         "components": {
+            "Transform": {
+               "position": [
+                  330.83,
+                  -31.835,
+                  -33.76
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  134.6,
+                  0
+               ],
+               "scale": [
+                  7.33,
+                  7.33,
+                  7.33
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_186",
+         "name": "rock_186",
+         "components": {
+            "Transform": {
+               "position": [
+                  145.63,
+                  -25.57484,
+                  -64.42
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  100.7,
+                  0
+               ],
+               "scale": [
+                  7.41,
+                  7.41,
+                  7.41
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_187",
+         "name": "rock_187",
+         "components": {
+            "Transform": {
+               "position": [
+                  413.02,
+                  -32.085,
+                  -134.69
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  347.1,
+                  0
+               ],
+               "scale": [
+                  6.83,
+                  6.83,
+                  6.83
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_188",
+         "name": "rock_188",
+         "components": {
+            "Transform": {
+               "position": [
+                  216.71,
+                  -31.635,
+                  59.84
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  295.9,
+                  0
+               ],
+               "scale": [
+                  7.73,
+                  7.73,
+                  7.73
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_189",
+         "name": "rock_189",
+         "components": {
+            "Transform": {
+               "position": [
+                  117.21,
+                  -15.841526,
+                  -2.61
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  134.2,
+                  0
+               ],
+               "scale": [
+                  9.68,
+                  9.68,
+                  9.68
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_190",
+         "name": "rock_190",
+         "components": {
+            "Transform": {
+               "position": [
+                  166.48,
+                  -29.763113,
+                  -19.01
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  322.9,
+                  0
+               ],
+               "scale": [
+                  6.12,
+                  6.12,
+                  6.12
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_191",
+         "name": "rock_191",
+         "components": {
+            "Transform": {
+               "position": [
+                  235.51,
+                  -32.42,
+                  62.96
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  276,
+                  0
+               ],
+               "scale": [
+                  6.16,
+                  6.16,
+                  6.16
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_192",
+         "name": "rock_192",
+         "components": {
+            "Transform": {
+               "position": [
+                  104.75,
+                  -10.575244,
+                  -40.2
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  331.2,
+                  0
+               ],
+               "scale": [
+                  7.03,
+                  7.03,
+                  7.03
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_193",
+         "name": "rock_193",
+         "components": {
+            "Transform": {
+               "position": [
+                  341.58,
+                  -31.955,
+                  118.49
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  122.1,
+                  0
+               ],
+               "scale": [
+                  7.09,
+                  7.09,
+                  7.09
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_194",
+         "name": "rock_194",
+         "components": {
+            "Transform": {
+               "position": [
+                  433.1,
+                  -31.065,
+                  42.58
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  94.4,
+                  0
+               ],
+               "scale": [
+                  8.87,
+                  8.87,
+                  8.87
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_195",
+         "name": "rock_195",
+         "components": {
+            "Transform": {
+               "position": [
+                  207.06,
+                  -30.99,
+                  -39.38
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  1.4,
+                  0
+               ],
+               "scale": [
+                  9.02,
+                  9.02,
+                  9.02
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_196",
+         "name": "rock_196",
+         "components": {
+            "Transform": {
+               "position": [
+                  418.11,
+                  -32.45,
+                  47.13
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  339.6,
+                  0
+               ],
+               "scale": [
+                  6.1,
+                  6.1,
+                  6.1
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_197",
+         "name": "rock_197",
+         "components": {
+            "Transform": {
+               "position": [
+                  181.81,
+                  -30.11242,
+                  -3.78
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  344.4,
+                  0
+               ],
+               "scale": [
+                  9.82,
+                  9.82,
+                  9.82
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_198",
+         "name": "rock_198",
+         "components": {
+            "Transform": {
+               "position": [
+                  230.18,
+                  -31.515,
+                  -48.72
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  154.8,
+                  0
+               ],
+               "scale": [
+                  7.97,
+                  7.97,
+                  7.97
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "rock_199",
+         "name": "rock_199",
+         "components": {
+            "Transform": {
+               "position": [
+                  409.94,
+                  -31.025,
+                  -111.52
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  288.9,
+                  0
+               ],
+               "scale": [
+                  8.95,
+                  8.95,
+                  8.95
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "../../prompt_to_scene/scene_d/assets/rock2_07/rock2_07.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            }
+         }
+      }
+   ]
+}

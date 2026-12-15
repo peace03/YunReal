@@ -1,0 +1,5 @@
+[
+ {"tool": "scene.load", "args": {"scene_path": "docs/experiments/cheap_fake_rendering/scenes/fx_fire_particles.yun.scene.json"}},
+ {"tool": "render.capture_aov", "args": {"width": 1920, "height": 1080, "aovs": ["lit"], "output_dir": "docs/experiments/cheap_fake_rendering/out/probe_fire_front", "frames": 48, "camera_entity": "front_cam"}},
+ {"tool": "render.profile_frame", "args": {"frames": 60, "camera_entity": "front_cam"}}
+]

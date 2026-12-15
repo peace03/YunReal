@@ -1,0 +1,730 @@
+{
+ "$schema": "../../../../schemas/yun.scene.schema.json",
+ "version": "1.0",
+ "settings": {
+  "fixed_dt": 0.016666668,
+  "seed": 42,
+  "gravity": [
+   0,
+   -9.81,
+   0
+  ]
+ },
+ "entities": [
+  {
+   "id": "front_cam",
+   "name": "front_cam",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      4,
+      9
+     ],
+     "rotation_euler_deg": [
+      -14,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Camera": {
+     "fov_deg": 50,
+     "near_plane": 0.1,
+     "far_plane": 500,
+     "primary": true
+    }
+   }
+  },
+  {
+   "id": "cam45",
+   "name": "cam45",
+   "components": {
+    "Transform": {
+     "position": [
+      2.55,
+      1.35,
+      2.55
+     ],
+     "rotation_euler_deg": [
+      -2,
+      45,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Camera": {
+     "fov_deg": 50,
+     "near_plane": 0.1,
+     "far_plane": 500,
+     "primary": false
+    }
+   }
+  },
+  {
+   "id": "sun",
+   "name": "sun",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      10,
+      0
+     ],
+     "rotation_euler_deg": [
+      -20,
+      150,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "DirectionalLight": {
+     "color": [
+      1,
+      0.92,
+      0.85
+     ],
+     "intensity_lux": 3000,
+     "cast_shadows": true
+    }
+   }
+  },
+  {
+   "id": "sky",
+   "name": "sky",
+   "components": {
+    "SkyAtmosphere": {
+     "sun_intensity": 2
+    }
+   }
+  },
+  {
+   "id": "ground",
+   "name": "ground",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      -0.5,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      40,
+      1,
+      40
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "wall",
+   "name": "wall",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      2,
+      -4
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      12,
+      4,
+      0.5
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "fire01",
+   "name": "fire01",
+   "components": {
+    "Transform": {
+     "position": [
+      -5.0,
+      0,
+      2.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "VfxEffect": {
+     "recipe": "vfx/torch_fire_flipbook.yun.vfx.json",
+     "tier": "high",
+     "enabled": true
+    }
+   }
+  },
+  {
+   "id": "fire02",
+   "name": "fire02",
+   "components": {
+    "Transform": {
+     "position": [
+      -2.5,
+      0,
+      2.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "VfxEffect": {
+     "recipe": "vfx/torch_fire_flipbook.yun.vfx.json",
+     "tier": "high",
+     "enabled": true
+    }
+   }
+  },
+  {
+   "id": "fire03",
+   "name": "fire03",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      0,
+      2.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "VfxEffect": {
+     "recipe": "vfx/torch_fire_flipbook.yun.vfx.json",
+     "tier": "high",
+     "enabled": true
+    }
+   }
+  },
+  {
+   "id": "fire04",
+   "name": "fire04",
+   "components": {
+    "Transform": {
+     "position": [
+      2.5,
+      0,
+      2.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "VfxEffect": {
+     "recipe": "vfx/torch_fire_flipbook.yun.vfx.json",
+     "tier": "high",
+     "enabled": true
+    }
+   }
+  },
+  {
+   "id": "fire05",
+   "name": "fire05",
+   "components": {
+    "Transform": {
+     "position": [
+      5.0,
+      0,
+      2.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "VfxEffect": {
+     "recipe": "vfx/torch_fire_flipbook.yun.vfx.json",
+     "tier": "high",
+     "enabled": true
+    }
+   }
+  },
+  {
+   "id": "fire06",
+   "name": "fire06",
+   "components": {
+    "Transform": {
+     "position": [
+      -5.0,
+      0,
+      0.5
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "VfxEffect": {
+     "recipe": "vfx/torch_fire_flipbook.yun.vfx.json",
+     "tier": "high",
+     "enabled": true
+    }
+   }
+  },
+  {
+   "id": "fire07",
+   "name": "fire07",
+   "components": {
+    "Transform": {
+     "position": [
+      -2.5,
+      0,
+      0.5
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "VfxEffect": {
+     "recipe": "vfx/torch_fire_flipbook.yun.vfx.json",
+     "tier": "high",
+     "enabled": true
+    }
+   }
+  },
+  {
+   "id": "fire08",
+   "name": "fire08",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      0,
+      0.5
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "VfxEffect": {
+     "recipe": "vfx/torch_fire_flipbook.yun.vfx.json",
+     "tier": "high",
+     "enabled": true
+    }
+   }
+  },
+  {
+   "id": "fire09",
+   "name": "fire09",
+   "components": {
+    "Transform": {
+     "position": [
+      2.5,
+      0,
+      0.5
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "VfxEffect": {
+     "recipe": "vfx/torch_fire_flipbook.yun.vfx.json",
+     "tier": "high",
+     "enabled": true
+    }
+   }
+  },
+  {
+   "id": "fire10",
+   "name": "fire10",
+   "components": {
+    "Transform": {
+     "position": [
+      5.0,
+      0,
+      0.5
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "VfxEffect": {
+     "recipe": "vfx/torch_fire_flipbook.yun.vfx.json",
+     "tier": "high",
+     "enabled": true
+    }
+   }
+  },
+  {
+   "id": "fire11",
+   "name": "fire11",
+   "components": {
+    "Transform": {
+     "position": [
+      -5.0,
+      0,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "VfxEffect": {
+     "recipe": "vfx/torch_fire_flipbook.yun.vfx.json",
+     "tier": "high",
+     "enabled": true
+    }
+   }
+  },
+  {
+   "id": "fire12",
+   "name": "fire12",
+   "components": {
+    "Transform": {
+     "position": [
+      -2.5,
+      0,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "VfxEffect": {
+     "recipe": "vfx/torch_fire_flipbook.yun.vfx.json",
+     "tier": "high",
+     "enabled": true
+    }
+   }
+  },
+  {
+   "id": "fire13",
+   "name": "fire13",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      0,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "VfxEffect": {
+     "recipe": "vfx/torch_fire_flipbook.yun.vfx.json",
+     "tier": "high",
+     "enabled": true
+    }
+   }
+  },
+  {
+   "id": "fire14",
+   "name": "fire14",
+   "components": {
+    "Transform": {
+     "position": [
+      2.5,
+      0,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "VfxEffect": {
+     "recipe": "vfx/torch_fire_flipbook.yun.vfx.json",
+     "tier": "high",
+     "enabled": true
+    }
+   }
+  },
+  {
+   "id": "fire15",
+   "name": "fire15",
+   "components": {
+    "Transform": {
+     "position": [
+      5.0,
+      0,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "VfxEffect": {
+     "recipe": "vfx/torch_fire_flipbook.yun.vfx.json",
+     "tier": "high",
+     "enabled": true
+    }
+   }
+  },
+  {
+   "id": "fire16",
+   "name": "fire16",
+   "components": {
+    "Transform": {
+     "position": [
+      -5.0,
+      0,
+      -2.5
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "VfxEffect": {
+     "recipe": "vfx/torch_fire_flipbook.yun.vfx.json",
+     "tier": "high",
+     "enabled": true
+    }
+   }
+  },
+  {
+   "id": "fire17",
+   "name": "fire17",
+   "components": {
+    "Transform": {
+     "position": [
+      -2.5,
+      0,
+      -2.5
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "VfxEffect": {
+     "recipe": "vfx/torch_fire_flipbook.yun.vfx.json",
+     "tier": "high",
+     "enabled": true
+    }
+   }
+  },
+  {
+   "id": "fire18",
+   "name": "fire18",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      0,
+      -2.5
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "VfxEffect": {
+     "recipe": "vfx/torch_fire_flipbook.yun.vfx.json",
+     "tier": "high",
+     "enabled": true
+    }
+   }
+  },
+  {
+   "id": "fire19",
+   "name": "fire19",
+   "components": {
+    "Transform": {
+     "position": [
+      2.5,
+      0,
+      -2.5
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "VfxEffect": {
+     "recipe": "vfx/torch_fire_flipbook.yun.vfx.json",
+     "tier": "high",
+     "enabled": true
+    }
+   }
+  },
+  {
+   "id": "fire20",
+   "name": "fire20",
+   "components": {
+    "Transform": {
+     "position": [
+      5.0,
+      0,
+      -2.5
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "VfxEffect": {
+     "recipe": "vfx/torch_fire_flipbook.yun.vfx.json",
+     "tier": "high",
+     "enabled": true
+    }
+   }
+  }
+ ]
+}

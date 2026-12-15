@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../../../schemas/yun.vfx.schema.json",
+  "version": "0", "name": "smoke_wall_8", "seed": 11, "prewarm_sec": 6.0,
+  "bounds": { "min": [-3.0, 0.0, -2.0], "max": [3.0, 5.0, 2.0] },
+  "layers": [
+    { "name": "smoke1", "motif": "smoke", "count": 220, "lifetime_sec": 5.0, "emitter": { "shape": "disc", "position": [-2.25, 0.2, 0], "radius": 0.5, "spread": 0.3, "speed": [0.3, 0.7] }, "size": [0.6, 2.4] },
+    { "name": "smoke2", "motif": "smoke", "count": 220, "lifetime_sec": 5.0, "emitter": { "shape": "disc", "position": [-1.5, 0.2, 0], "radius": 0.5, "spread": 0.3, "speed": [0.3, 0.7] }, "size": [0.6, 2.4] },
+    { "name": "smoke3", "motif": "smoke", "count": 220, "lifetime_sec": 5.0, "emitter": { "shape": "disc", "position": [-0.75, 0.2, 0], "radius": 0.5, "spread": 0.3, "speed": [0.3, 0.7] }, "size": [0.6, 2.4] },
+    { "name": "smoke4", "motif": "smoke", "count": 220, "lifetime_sec": 5.0, "emitter": { "shape": "disc", "position": [0, 0.2, 0], "radius": 0.5, "spread": 0.3, "speed": [0.3, 0.7] }, "size": [0.6, 2.4] },
+    { "name": "smoke5", "motif": "smoke", "count": 220, "lifetime_sec": 5.0, "emitter": { "shape": "disc", "position": [0.75, 0.2, 0], "radius": 0.5, "spread": 0.3, "speed": [0.3, 0.7] }, "size": [0.6, 2.4] },
+    { "name": "smoke6", "motif": "smoke", "count": 220, "lifetime_sec": 5.0, "emitter": { "shape": "disc", "position": [1.5, 0.2, 0], "radius": 0.5, "spread": 0.3, "speed": [0.3, 0.7] }, "size": [0.6, 2.4] },
+    { "name": "smoke7", "motif": "smoke", "count": 220, "lifetime_sec": 5.0, "emitter": { "shape": "disc", "position": [2.25, 0.2, 0], "radius": 0.5, "spread": 0.3, "speed": [0.3, 0.7] }, "size": [0.6, 2.4] },
+    { "name": "smoke8", "motif": "smoke", "count": 220, "lifetime_sec": 5.0, "emitter": { "shape": "disc", "position": [0.4, 0.2, 0], "radius": 0.5, "spread": 0.3, "speed": [0.3, 0.7] }, "size": [0.6, 2.4] }
+  ]
+}

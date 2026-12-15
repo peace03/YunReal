@@ -1,0 +1,8 @@
+[
+ {"tool": "scene.load", "args": {"scene_path": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d5.yun.scene.json"}},
+ {"tool": "scene.patch", "args": {"patch": [{"op": "replace", "path": "/entities/1/components/Transform", "value": {"position": [-40, 45, 40], "rotation_euler_deg": [8, -55, 0]}}]}},
+ {"tool": "render.capture_aov", "args": {"width": 1920, "height": 1080, "aovs": ["lit"], "output_dir": "docs/experiments/cheap_fake_rendering/out/clouds_temporal", "frames": 48, "camera_entity": "review_cam"}},
+ {"tool": "scene.patch", "args": {"patch": [{"op": "add", "path": "/entities/3/components/SkyAtmosphere/cloud_full_res", "value": true}]}},
+ {"tool": "render.capture_aov", "args": {"width": 1920, "height": 1080, "aovs": ["lit"], "output_dir": "docs/experiments/cheap_fake_rendering/out/clouds_full", "frames": 48, "camera_entity": "review_cam"}},
+ {"tool": "render.compare_golden", "args": {"candidate_path": "docs/experiments/cheap_fake_rendering/out/clouds_temporal/lit.png", "golden_path": "docs/experiments/cheap_fake_rendering/out/clouds_full/lit.png", "flip_threshold": 0.05}}
+]

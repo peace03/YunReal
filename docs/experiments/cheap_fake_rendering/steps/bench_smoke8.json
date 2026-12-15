@@ -1,0 +1,8 @@
+{
+ "frames": 300, "pass_samples": 9, "width": 1920, "height": 1080,
+ "variants": [
+  {"name": "smoke8_full", "scene": "docs/experiments/cheap_fake_rendering/scenes/fx_smoke8.yun.scene.json", "camera": "front_cam"},
+  {"name": "smoke8_half", "scene": "docs/experiments/cheap_fake_rendering/scenes/fx_smoke8.yun.scene.json", "camera": "front_cam",
+   "steps": [{"tool": "scene.patch", "args": {"patch": [{"op": "replace", "path": "/entities/6/components/VfxEffect/recipe", "value": "vfx/smoke_wall_8_half.yun.vfx.json"}]}}]}
+ ]
+}

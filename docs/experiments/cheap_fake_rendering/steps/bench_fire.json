@@ -1,0 +1,14 @@
+{
+ "frames": 300, "pass_samples": 9, "width": 1920, "height": 1080,
+ "variants": [
+  {"name": "particle_fire", "scene": "docs/experiments/cheap_fake_rendering/scenes/fx_fire_particles.yun.scene.json", "camera": "front_cam"},
+  {"name": "flipbook_fire", "scene": "docs/experiments/cheap_fake_rendering/scenes/fx_fire_flipbook.yun.scene.json", "camera": "front_cam"},
+  {"name": "nofire", "scene": "docs/experiments/cheap_fake_rendering/scenes/fx_fire_flipbook.yun.scene.json", "camera": "front_cam",
+   "steps": [{"tool": "scene.patch", "args": {"patch": [{"op": "replace", "path": "/entities/6/components/VfxEffect/enabled", "value": false}]}}]},
+  {"name": "flipbook_fire20", "scene": "docs/experiments/cheap_fake_rendering/scenes/fx_fire20_flipbook.yun.scene.json", "camera": "front_cam"},
+  {"name": "nofire20", "scene": "docs/experiments/cheap_fake_rendering/scenes/fx_fire_flipbook.yun.scene.json", "camera": "front_cam",
+   "steps": [{"tool": "scene.patch", "args": {"patch": [{"op": "replace", "path": "/entities/6/components/VfxEffect/enabled", "value": false},
+                                                        {"op": "replace", "path": "/entities/0/components/Transform/position", "value": [0, 4, 9]},
+                                                        {"op": "replace", "path": "/entities/0/components/Transform/rotation_euler_deg", "value": [-14, 0, 0]}]}}]}
+ ]
+}

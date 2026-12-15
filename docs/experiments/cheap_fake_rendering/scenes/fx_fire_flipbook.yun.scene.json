@@ -1,0 +1,53 @@
+{
+  "$schema": "../../../../schemas/yun.scene.schema.json",
+  "version": "1.0",
+  "settings": { "fixed_dt": 0.016666668, "seed": 42, "gravity": [0, -9.81, 0] },
+  "entities": [
+    {
+      "id": "front_cam", "name": "front_cam",
+      "components": {
+        "Transform": { "position": [0, 1.35, 3.6], "rotation_euler_deg": [-2, 0, 0], "scale": [1, 1, 1] },
+        "Camera": { "fov_deg": 50, "near_plane": 0.1, "far_plane": 500, "primary": true }
+      }
+    },
+    {
+      "id": "cam45", "name": "cam45",
+      "components": {
+        "Transform": { "position": [2.55, 1.35, 2.55], "rotation_euler_deg": [-2, 45, 0], "scale": [1, 1, 1] },
+        "Camera": { "fov_deg": 50, "near_plane": 0.1, "far_plane": 500, "primary": false }
+      }
+    },
+    {
+      "id": "sun", "name": "sun",
+      "components": {
+        "Transform": { "position": [0, 10, 0], "rotation_euler_deg": [-20, 150, 0], "scale": [1, 1, 1] },
+        "DirectionalLight": { "color": [1, 0.92, 0.85], "intensity_lux": 3000, "cast_shadows": true }
+      }
+    },
+    {
+      "id": "sky", "name": "sky",
+      "components": { "SkyAtmosphere": { "sun_intensity": 2 } }
+    },
+    {
+      "id": "ground", "name": "ground",
+      "components": {
+        "Transform": { "position": [0, -0.5, 0], "rotation_euler_deg": [0, 0, 0], "scale": [40, 1, 40] },
+        "MeshRenderer": { "mesh": "procedural://cube", "cast_shadows": true, "visible": true }
+      }
+    },
+    {
+      "id": "wall", "name": "wall",
+      "components": {
+        "Transform": { "position": [0, 2, -4], "rotation_euler_deg": [0, 0, 0], "scale": [12, 4, 0.5] },
+        "MeshRenderer": { "mesh": "procedural://cube", "cast_shadows": true, "visible": true }
+      }
+    },
+    {
+      "id": "fire", "name": "fire",
+      "components": {
+        "Transform": { "position": [0, 0, 0], "rotation_euler_deg": [0, 0, 0], "scale": [1, 1, 1] },
+        "VfxEffect": { "recipe": "vfx/torch_fire_flipbook.yun.vfx.json", "tier": "high", "enabled": true }
+      }
+    }
+  ]
+}

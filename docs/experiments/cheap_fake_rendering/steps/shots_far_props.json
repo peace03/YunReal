@@ -1,0 +1,7 @@
+[
+ {"tool": "scene.load", "args": {"scene_path": "docs/experiments/cheap_fake_rendering/scenes/far_props_mesh.yun.scene.json"}},
+ {"tool": "render.capture_aov", "args": {"width": 1920, "height": 1080, "aovs": ["lit"], "output_dir": "docs/experiments/cheap_fake_rendering/out/far_props_mesh", "frames": 48, "camera_entity": "cam"}},
+ {"tool": "scene.load", "args": {"scene_path": "docs/experiments/cheap_fake_rendering/scenes/far_props_impostor.yun.scene.json"}},
+ {"tool": "render.capture_aov", "args": {"width": 1920, "height": 1080, "aovs": ["lit"], "output_dir": "docs/experiments/cheap_fake_rendering/out/far_props_impostor", "frames": 48, "camera_entity": "cam"}},
+ {"tool": "render.compare_golden", "args": {"candidate_path": "docs/experiments/cheap_fake_rendering/out/far_props_impostor/lit.png", "golden_path": "docs/experiments/cheap_fake_rendering/out/far_props_mesh/lit.png", "flip_threshold": 0.1}}
+]

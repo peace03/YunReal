@@ -1,0 +1,1614 @@
+[
+{
+"tool": "scene.load",
+"args": {
+"scene_path": "docs/experiments/cheap_fake_rendering/scenes/far_props_mesh.yun.scene.json"
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_000",
+"x": 204.28,
+"z": -61.52
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_001",
+"x": 285.74,
+"z": -32.29
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_002",
+"x": 112.95,
+"z": -6.29
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_003",
+"x": 239.32,
+"z": 67.22
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_004",
+"x": 297.38,
+"z": 117.08
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_005",
+"x": 410.21,
+"z": -163.77
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_006",
+"x": 142.84,
+"z": -47.37
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_007",
+"x": 162.87,
+"z": 11.15
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_008",
+"x": 272.36,
+"z": -104.47
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_009",
+"x": 337.52,
+"z": -20.5
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_010",
+"x": 254.98,
+"z": -43.18
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_011",
+"x": 185.07,
+"z": 11.55
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_012",
+"x": 349.71,
+"z": -62.79
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_013",
+"x": 240.65,
+"z": 52.66
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_014",
+"x": 112.6,
+"z": 15.97
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_015",
+"x": 401.48,
+"z": -63.16
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_016",
+"x": 302.76,
+"z": -11.11
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_017",
+"x": 263.42,
+"z": 36.46
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_018",
+"x": 299.03,
+"z": 131.07
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_019",
+"x": 232.68,
+"z": 33.1
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_020",
+"x": 150.72,
+"z": -50.08
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_021",
+"x": 142.03,
+"z": -30.49
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_022",
+"x": 128.09,
+"z": -5.46
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_023",
+"x": 368.91,
+"z": 116.11
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_024",
+"x": 213.99,
+"z": 71.36
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_025",
+"x": 157.62,
+"z": -36.0
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_026",
+"x": 300.16,
+"z": -60.46
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_027",
+"x": 228.88,
+"z": 12.73
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_028",
+"x": 279.06,
+"z": 27.58
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_029",
+"x": 403.48,
+"z": 96.41
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_030",
+"x": 236.48,
+"z": -20.06
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_031",
+"x": 113.87,
+"z": -43.18
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_032",
+"x": 203.81,
+"z": -80.19
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_033",
+"x": 134.63,
+"z": -15.45
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_034",
+"x": 301.37,
+"z": -91.39
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_035",
+"x": 216.2,
+"z": -70.68
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_036",
+"x": 263.07,
+"z": -3.56
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_037",
+"x": 215.67,
+"z": -43.06
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_038",
+"x": 100.46,
+"z": 39.87
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_039",
+"x": 267.63,
+"z": -111.96
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_040",
+"x": 396.74,
+"z": 65.8
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_041",
+"x": 154.37,
+"z": 35.79
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_042",
+"x": 209.61,
+"z": -49.53
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_043",
+"x": 385.39,
+"z": 101.05
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_044",
+"x": 179.34,
+"z": 2.65
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_045",
+"x": 107.91,
+"z": -20.17
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_046",
+"x": 434.36,
+"z": -19.22
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_047",
+"x": 431.46,
+"z": -49.14
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_048",
+"x": 163.7,
+"z": -41.39
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_049",
+"x": 394.09,
+"z": -6.78
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_050",
+"x": 128.5,
+"z": 17.39
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_051",
+"x": 362.49,
+"z": -6.67
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_052",
+"x": 209.55,
+"z": 53.96
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_053",
+"x": 223.83,
+"z": 87.93
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_054",
+"x": 138.34,
+"z": -41.62
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_055",
+"x": 145.54,
+"z": 40.83
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_056",
+"x": 222.46,
+"z": 9.07
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_057",
+"x": 436.36,
+"z": 55.0
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_058",
+"x": 239.72,
+"z": 77.17
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_059",
+"x": 185.32,
+"z": -32.47
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_060",
+"x": 190.34,
+"z": -12.93
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_061",
+"x": 223.69,
+"z": -7.84
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_062",
+"x": 232.24,
+"z": 84.76
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_063",
+"x": 260.51,
+"z": -111.13
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_064",
+"x": 98.21,
+"z": 25.14
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_065",
+"x": 353.42,
+"z": 16.73
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_066",
+"x": 286.1,
+"z": 69.45
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_067",
+"x": 183.72,
+"z": -34.74
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_068",
+"x": 289.6,
+"z": 64.09
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_069",
+"x": 314.38,
+"z": 1.46
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_070",
+"x": 258.22,
+"z": 7.2
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_071",
+"x": 327.72,
+"z": 106.95
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_072",
+"x": 275.67,
+"z": 107.35
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_073",
+"x": 142.4,
+"z": -6.91
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_074",
+"x": 124.33,
+"z": 17.77
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_075",
+"x": 151.54,
+"z": 27.74
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_076",
+"x": 378.02,
+"z": 156.13
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_077",
+"x": 239.38,
+"z": -2.55
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_078",
+"x": 156.26,
+"z": -8.97
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_079",
+"x": 166.57,
+"z": -25.52
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_080",
+"x": 293.55,
+"z": -14.66
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_081",
+"x": 318.36,
+"z": 3.27
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_082",
+"x": 346.96,
+"z": 144.72
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_083",
+"x": 110.76,
+"z": 26.37
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_084",
+"x": 233.22,
+"z": 83.72
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_085",
+"x": 142.99,
+"z": 52.38
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_086",
+"x": 122.39,
+"z": -47.57
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_087",
+"x": 116.99,
+"z": 45.0
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_088",
+"x": 123.59,
+"z": 38.02
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_089",
+"x": 256.47,
+"z": -34.77
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_090",
+"x": 184.48,
+"z": -59.22
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_091",
+"x": 132.78,
+"z": -38.7
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_092",
+"x": 206.41,
+"z": -34.02
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_093",
+"x": 265.08,
+"z": -73.32
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_094",
+"x": 172.4,
+"z": -74.12
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_095",
+"x": 166.27,
+"z": -3.52
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_096",
+"x": 386.0,
+"z": -21.96
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_097",
+"x": 237.58,
+"z": 1.33
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_098",
+"x": 211.48,
+"z": 60.44
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_099",
+"x": 239.68,
+"z": -30.78
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_100",
+"x": 122.22,
+"z": 25.01
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_101",
+"x": 124.31,
+"z": 36.54
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_102",
+"x": 194.06,
+"z": -42.57
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_103",
+"x": 154.98,
+"z": -7.04
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_104",
+"x": 440.08,
+"z": 17.36
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_105",
+"x": 206.84,
+"z": -24.97
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_106",
+"x": 266.12,
+"z": 0.62
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_107",
+"x": 99.75,
+"z": -19.97
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_108",
+"x": 105.54,
+"z": -44.62
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_109",
+"x": 304.86,
+"z": 7.46
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_110",
+"x": 333.06,
+"z": 109.48
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_111",
+"x": 425.62,
+"z": -128.71
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_112",
+"x": 110.81,
+"z": 31.97
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_113",
+"x": 344.71,
+"z": 92.28
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_114",
+"x": 265.71,
+"z": 76.58
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_115",
+"x": 288.08,
+"z": 98.39
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_116",
+"x": 166.74,
+"z": -69.08
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_117",
+"x": 131.35,
+"z": 37.96
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_118",
+"x": 315.53,
+"z": 48.12
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_119",
+"x": 371.02,
+"z": 78.3
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_120",
+"x": 309.14,
+"z": -117.61
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_121",
+"x": 123.63,
+"z": -24.6
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_122",
+"x": 330.81,
+"z": 139.3
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_123",
+"x": 264.49,
+"z": 41.03
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_124",
+"x": 304.82,
+"z": -112.64
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_125",
+"x": 355.3,
+"z": -58.74
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_126",
+"x": 118.96,
+"z": -23.34
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_127",
+"x": 331.35,
+"z": -58.66
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_128",
+"x": 249.89,
+"z": -82.7
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_129",
+"x": 413.13,
+"z": 158.09
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_130",
+"x": 357.59,
+"z": 147.89
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_131",
+"x": 161.5,
+"z": 63.25
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_132",
+"x": 149.58,
+"z": 3.02
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_133",
+"x": 387.07,
+"z": 2.84
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_134",
+"x": 171.03,
+"z": 59.19
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_135",
+"x": 101.25,
+"z": -0.7
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_136",
+"x": 147.97,
+"z": -19.45
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_137",
+"x": 98.4,
+"z": 20.98
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_138",
+"x": 417.5,
+"z": 75.31
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_139",
+"x": 229.35,
+"z": -20.63
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_140",
+"x": 225.84,
+"z": -13.63
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_141",
+"x": 130.3,
+"z": 37.52
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_142",
+"x": 183.67,
+"z": -36.52
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_143",
+"x": 214.03,
+"z": 86.02
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_144",
+"x": 301.76,
+"z": 108.91
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_145",
+"x": 327.09,
+"z": -129.67
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_146",
+"x": 360.77,
+"z": 43.89
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_147",
+"x": 403.85,
+"z": -130.36
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_148",
+"x": 200.14,
+"z": 40.62
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_149",
+"x": 325.02,
+"z": -54.74
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_150",
+"x": 152.24,
+"z": -44.35
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_151",
+"x": 266.47,
+"z": -63.67
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_152",
+"x": 245.84,
+"z": -76.57
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_153",
+"x": 206.92,
+"z": -73.79
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_154",
+"x": 283.75,
+"z": 95.43
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_155",
+"x": 244.81,
+"z": 4.96
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_156",
+"x": 119.61,
+"z": -22.56
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_157",
+"x": 274.56,
+"z": 29.93
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_158",
+"x": 190.55,
+"z": -40.76
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_159",
+"x": 415.5,
+"z": 124.95
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_160",
+"x": 109.58,
+"z": 19.43
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_161",
+"x": 279.12,
+"z": -124.22
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_162",
+"x": 371.84,
+"z": 114.12
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_163",
+"x": 132.41,
+"z": -39.45
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_164",
+"x": 422.13,
+"z": 79.33
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_165",
+"x": 259.82,
+"z": 11.22
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_166",
+"x": 170.29,
+"z": 62.51
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_167",
+"x": 141.67,
+"z": -29.89
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_168",
+"x": 130.32,
+"z": -49.05
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_169",
+"x": 229.53,
+"z": -54.12
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_170",
+"x": 205.42,
+"z": -6.77
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_171",
+"x": 409.23,
+"z": -8.47
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_172",
+"x": 429.82,
+"z": 74.42
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_173",
+"x": 271.48,
+"z": 39.96
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_174",
+"x": 312.64,
+"z": 116.32
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_175",
+"x": 217.83,
+"z": -14.52
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_176",
+"x": 371.39,
+"z": 75.41
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_177",
+"x": 433.99,
+"z": -69.03
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_178",
+"x": 173.3,
+"z": 38.43
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_179",
+"x": 264.19,
+"z": -70.83
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_180",
+"x": 309.61,
+"z": 122.21
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_181",
+"x": 160.94,
+"z": 67.52
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_182",
+"x": 120.56,
+"z": -10.8
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_183",
+"x": 325.94,
+"z": 144.31
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_184",
+"x": 154.05,
+"z": 58.9
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_185",
+"x": 330.83,
+"z": -33.76
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_186",
+"x": 145.63,
+"z": -64.42
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_187",
+"x": 413.02,
+"z": -134.69
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_188",
+"x": 216.71,
+"z": 59.84
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_189",
+"x": 117.21,
+"z": -2.61
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_190",
+"x": 166.48,
+"z": -19.01
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_191",
+"x": 235.51,
+"z": 62.96
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_192",
+"x": 104.75,
+"z": -40.2
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_193",
+"x": 341.58,
+"z": 118.49
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_194",
+"x": 433.1,
+"z": 42.58
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_195",
+"x": 207.06,
+"z": -39.38
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_196",
+"x": 418.11,
+"z": 47.13
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_197",
+"x": 181.81,
+"z": -3.78
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_198",
+"x": 230.18,
+"z": -48.72
+}
+},
+{
+"tool": "scene.place_grounded",
+"args": {
+"entity_id": "rock_199",
+"x": 409.94,
+"z": -111.52
+}
+},
+{
+"tool": "scene.save",
+"args": {
+"scene_path": "docs/experiments/cheap_fake_rendering/scenes/far_props_mesh.yun.scene.json"
+}
+}
+]

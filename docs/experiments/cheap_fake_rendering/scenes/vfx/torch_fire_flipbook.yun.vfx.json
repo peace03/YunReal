@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../../../schemas/yun.vfx.schema.json",
+  "version": "0",
+  "name": "torch_fire_flipbook",
+  "bounds": { "min": [-1.0, 0.0, -1.0], "max": [1.0, 3.0, 1.0] },
+  "layers": [
+    { "name": "flame", "renderer": "sprite", "count": 3, "lifetime_sec": 3.0, "lifetime_jitter": 0.2,
+      "emitter": { "shape": "disc", "position": [0, 0.85, 0], "radius": 0.08, "speed": [0.0, 0.0] },
+      "size": [1.9, 1.9], "color_start": [1.0, 0.5, 0.18, 1.0], "color_end": [1.0, 0.5, 0.18, 0.0],
+      "intensity": 2.5, "fade_in": 0.2, "blend": "additive", "soft": 0.15,
+      "flipbook": { "source": "fire", "fps": 24 } },
+    { "name": "smoke", "renderer": "sprite", "count": 2, "lifetime_sec": 4.0, "lifetime_jitter": 0.2,
+      "emitter": { "shape": "disc", "position": [0, 1.7, 0], "radius": 0.1, "speed": [0.15, 0.25] },
+      "size": [1.4, 2.0], "color_start": [0.3, 0.3, 0.3, 0.55], "color_end": [0.4, 0.4, 0.4, 0.0],
+      "fade_in": 0.25, "blend": "alpha", "lit": 1.0, "soft": 0.3,
+      "flipbook": { "source": "smoke", "fps": 16, "motion_vectors": false } }
+  ]
+}

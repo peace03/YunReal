@@ -1,0 +1,9 @@
+{
+ "frames": 300, "pass_samples": 9, "width": 1920, "height": 1080,
+ "variants": [
+  {"name": "nosmoke", "scene": "docs/experiments/cheap_fake_rendering/scenes/fx_smoke8.yun.scene.json", "exe": "build/baseline_main/yunreal_player.exe", "camera": "front_cam",
+   "steps": [{"tool": "scene.patch", "args": {"patch": [{"op": "replace", "path": "/entities/6/components/VfxEffect/enabled", "value": false}]}}]},
+  {"name": "smoke8_full", "scene": "docs/experiments/cheap_fake_rendering/scenes/fx_smoke8.yun.scene.json", "exe": "build/baseline_main/yunreal_player.exe", "camera": "front_cam"}
+ ]
+}
+
