@@ -47,6 +47,7 @@
     "palette": { "type": "object", "description": "P4 named colours: name -> sRGB \"#rrggbb[aa]\" or linear RGBA array. Layer colours may then be \"$name\", \"$name@alpha\", \"#rrggbb[aa]\" or \"#rrggbb@alpha\"; they are resolved to linear RGBA before validation." },
     "style": { "type": "string", "enum": ["realistic", "toon"], "default": "realistic", "description": "P3 style profile: toon = 3 shading bands, +30% saturation, half glow. vfx-review --style overrides." },
     "camera": { "type": "string", "enum": ["review", "topdown", "fps"], "default": "review", "description": "P3 camera profile of the review sheet and its gates. vfx-review --camera overrides." },
+    "resolution": { "type": "string", "enum": ["full", "half"], "default": "full", "description": "Cheap-fake: half = main renderer draws this effect at half resolution (offscreen, depth-aware upsample, composited before full-resolution effects and transparents). For soft overdraw-heavy effects (smoke, dust, fog); vfx-review ignores it." },
     "layers": {
       "type": "array",
       "minItems": 1,
@@ -116,6 +117,18 @@
         "friction": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.2, "description": "Fraction of the along-ground speed lost per bounce." }
       }
     },
+    "flipbook": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Cheap-fake: the sprite plays a looping 64-frame flipbook the engine bakes from a 2D fluid simulation (one card replaces many particles). Main renderer only; vfx-review draws the mask.",
+      "properties": {
+        "source": { "type": "string", "enum": ["", "fire", "smoke"], "default": "", "description": "Baked simulation: fire (R = heat, ramps colour to white-hot) or smoke (R = self-shadow). Empty = off." },
+        "fps": { "type": "number", "minimum": 0, "maximum": 120, "default": 24, "description": "Playback frames per second." },
+        "motion_vectors": { "type": "boolean", "default": true, "description": "Blend neighbouring frames along the baked motion (smooth playback at low fps)." },
+        "resolution": { "type": "integer", "minimum": 16, "maximum": 256, "default": 128, "description": "Baked cell size in pixels (64 cells per source)." },
+        "random_start": { "type": "boolean", "default": true, "description": "Each card starts at a random frame." }
+      }
+    },
     "knobs": {
       "type": "object",
       "additionalProperties": false,
@@ -168,6 +181,7 @@
         "stretch": { "type": "number", "minimum": 0, "maximum": 10, "default": 0, "description": "P4 velocity sprites: seconds of motion added to the length." },
         "aspect": { "type": "number", "minimum": 0.05, "maximum": 64, "default": 1, "description": "P4 sprites: length / width (velocity: along the motion; camera: screen up)." },
         "mask": { "type": "string", "enum": ["soft", "disc", "spark", "ring", "puff"], "default": "soft", "description": "P4 sprite shape: soft falloff, hard disc, sharp spark core, ring, noise-eroded smoke puff." },
+        "flipbook": { "$ref": "#/$defs/flipbook" },
         "lods": {
           "type": "array", "minItems": 1, "maxItems": 3,
           "description": "P2: zoom LODs the layer draws at (by projected size). Fine detail: [near, combat]; minimum-zoom silhouette: [far].",

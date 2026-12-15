@@ -4,6 +4,7 @@
 #include "vfx_review_internal.hpp"
 #include "yunreal/asset/shader_compiler.hpp"
 #include "yunreal/core/log.hpp"
+#include "yunreal/render/vfx_flipbook.hpp"
 #include "yunreal/render/vfx_review_renderer.hpp"
 
 #include <algorithm>
@@ -54,12 +55,19 @@ struct VfxEffects::Impl {
     rhi::ComputePipelineHandle reset_pipe, simulate_pipe;
     rhi::PipelineHandle draw_pipe;
     rhi::SamplerHandle linear_clamp;
+    rhi::TextureHandle flipbook_dummy; // 1x1 bound while no layer plays a flipbook
+    // Cheap-fake ⑤: resolution "half" effects (2x2-nearest depth, offscreen draw, upsample).
+    rhi::ComputePipelineHandle depth_half_pipe;
+    rhi::PipelineHandle half_draw_pipe, upsample_pipe;
+    rhi::TextureHandle half_color, half_depth; // sized by ensure_half_targets
+    u32 half_w = 0, half_h = 0;
 
     // Per instance set (rebuilt when ids or recipe keys change).
     std::vector<std::pair<u64, std::string>> set_keys;
     std::vector<VfxEffectPlacement> placements;
     PackedLayers packed;
     rhi::BufferHandle ubo, layers_buf, state, history, order_buf;
+    rhi::TextureHandle flipbook_atlas; // cheap-fake ①: stacked source atlases (invalid = none used)
     std::array<rhi::BufferHandle, kReadbackRing> staging{};
     std::vector<u8> state_cpu; // latest completed readback (zero = unsorted slot order)
     bool need_reset = false;
@@ -80,9 +88,40 @@ struct VfxEffects::Impl {
             if (b.is_valid()) device.destroy_buffer(b);
             b = {};
         }
+        if (flipbook_atlas.is_valid()) device.destroy_texture(flipbook_atlas);
+        flipbook_atlas = {};
         set_keys.clear();
         placements.clear();
         packed = {};
+    }
+
+    void release_half_targets(rhi::IRhiDevice& device) {
+        for (auto* t : {&half_color, &half_depth}) {
+            if (t->is_valid()) device.destroy_texture(*t);
+            *t = {};
+        }
+        half_w = half_h = 0;
+    }
+
+    Result<void> ensure_half_targets(rhi::IRhiDevice& device, u32 width, u32 height) {
+        const u32 w = div_ceil(width, 2u), h = div_ceil(height, 2u);
+        if (w == half_w && h == half_h && half_color.is_valid()) return {};
+        device.wait_idle(); // in-flight frames may still read the old targets
+        release_half_targets(device);
+        auto color = device.create_texture({.width = w, .height = h, .format = rhi::Format::RGBA16_FLOAT,
+                                            .render_target = true, .debug_name = "vfx_effects_half_color"});
+        if (!color) return std::unexpected(color.error());
+        half_color = *color;
+        auto depth = device.create_texture({.width = w, .height = h, .format = rhi::Format::R32_FLOAT, .uav = true,
+                                            .debug_name = "vfx_effects_half_depth"});
+        if (!depth) {
+            release_half_targets(device);
+            return std::unexpected(depth.error());
+        }
+        half_depth = *depth;
+        half_w = w;
+        half_h = h;
+        return {};
     }
 
     void release(rhi::IRhiDevice& device) {
@@ -90,7 +129,16 @@ struct VfxEffects::Impl {
         if (reset_pipe.is_valid()) device.destroy_compute_pipeline(reset_pipe);
         if (simulate_pipe.is_valid()) device.destroy_compute_pipeline(simulate_pipe);
         if (draw_pipe.is_valid()) device.destroy_pipeline(draw_pipe);
+        if (depth_half_pipe.is_valid()) device.destroy_compute_pipeline(depth_half_pipe);
+        if (half_draw_pipe.is_valid()) device.destroy_pipeline(half_draw_pipe);
+        if (upsample_pipe.is_valid()) device.destroy_pipeline(upsample_pipe);
+        release_half_targets(device);
+        depth_half_pipe = {};
+        half_draw_pipe = {};
+        upsample_pipe = {};
         if (linear_clamp.is_valid()) device.destroy_sampler(linear_clamp);
+        if (flipbook_dummy.is_valid()) device.destroy_texture(flipbook_dummy);
+        flipbook_dummy = {};
         for (auto s : shaders) {
             if (s.is_valid()) device.destroy_shader(s);
         }
@@ -132,6 +180,7 @@ struct VfxEffects::Impl {
         const B order{.binding = 12, .kind = BindingKind::StorageBufferSrv};
         const B irradiance{.binding = 13, .is_texture = true, .kind = BindingKind::TextureSrv};
         const B sampler{.binding = 14, .kind = BindingKind::Sampler};
+        const B flipbook{.binding = 15, .is_texture = true, .kind = BindingKind::TextureSrv};
 
         auto reset_cs = compile("cs_reset", rhi::ShaderStage::Compute);
         if (!reset_cs) return std::unexpected(reset_cs.error());
@@ -141,6 +190,12 @@ struct VfxEffects::Impl {
         if (!vs) return std::unexpected(vs.error());
         auto fs = compile("fs_draw_main", rhi::ShaderStage::Fragment);
         if (!fs) return std::unexpected(fs.error());
+        auto half_cs = compile("cs_depth_half", rhi::ShaderStage::Compute);
+        if (!half_cs) return std::unexpected(half_cs.error());
+        auto full_vs = compile("vs_fullscreen", rhi::ShaderStage::Vertex);
+        if (!full_vs) return std::unexpected(full_vs.error());
+        auto up_fs = compile("fs_upsample", rhi::ShaderStage::Fragment);
+        if (!up_fs) return std::unexpected(up_fs.error());
 
         auto reset = device.create_compute_pipeline(
             {.compute_shader = *reset_cs, .bindings = {cbv, layers, state_rw}, .debug_name = "vfx_effects_reset"});
@@ -151,25 +206,81 @@ struct VfxEffects::Impl {
                                                    .debug_name = "vfx_effects_simulate"});
         if (!sim) return std::unexpected(sim.error());
         simulate_pipe = *sim;
-        auto draw = device.create_graphics_pipeline(
-            {.vertex_shader = *vs,
-             .fragment_shader = *fs,
-             .bindings = {cbv, layers, state_ro, history_ro, depth_in, order, irradiance, sampler},
+        const auto draw_desc = [&](const char* name, u8 write_mask) {
+            return rhi::GraphicsPipelineDesc{
+                .vertex_shader = *vs,
+                .fragment_shader = *fs,
+                .bindings = {cbv, layers, state_ro, history_ro, depth_in, order, irradiance, sampler, flipbook},
+                .color_formats = {rhi::Format::RGBA16_FLOAT},
+                .depth_format = rhi::Format::Unknown, // depth test in the shader (soft particles read it)
+                .depth_test = false,
+                .depth_write = false,
+                .cull_back = false,
+                .debug_name = name,
+                .blend_enable = true,
+                .color_write_masks = {write_mask},
+                .blend_equation = rhi::BlendEquation::Premultiplied};
+        };
+        constexpr u8 kRgb = rhi::kColorWriteR | rhi::kColorWriteG | rhi::kColorWriteB;
+        auto draw = device.create_graphics_pipeline(draw_desc("vfx_effects_draw", kRgb));
+        if (!draw) return std::unexpected(draw.error());
+        draw_pipe = *draw;
+        // Offscreen half-res target: alpha accumulates the coverage the upsample composites with.
+        auto half_draw = device.create_graphics_pipeline(draw_desc("vfx_effects_draw_half", static_cast<u8>(kRgb | rhi::kColorWriteA)));
+        if (!half_draw) return std::unexpected(half_draw.error());
+        half_draw_pipe = *half_draw;
+        auto depth_half = device.create_compute_pipeline(
+            {.compute_shader = *half_cs,
+             .bindings = {depth_in, {.binding = 10, .is_texture = true, .kind = BindingKind::TextureUav}},
+             .debug_name = "vfx_effects_depth_half"});
+        if (!depth_half) return std::unexpected(depth_half.error());
+        depth_half_pipe = *depth_half;
+        auto upsample = device.create_graphics_pipeline(
+            {.vertex_shader = *full_vs,
+             .fragment_shader = *up_fs,
+             .bindings = {depth_in, {.binding = 16, .is_texture = true, .kind = BindingKind::TextureSrv},
+                          {.binding = 17, .is_texture = true, .kind = BindingKind::TextureSrv}},
              .color_formats = {rhi::Format::RGBA16_FLOAT},
-             .depth_format = rhi::Format::Unknown, // depth test in the shader (soft particles read it)
+             .depth_format = rhi::Format::Unknown,
              .depth_test = false,
              .depth_write = false,
              .cull_back = false,
-             .debug_name = "vfx_effects_draw",
+             .debug_name = "vfx_effects_upsample",
              .blend_enable = true,
-             .color_write_masks = {rhi::kColorWriteR | rhi::kColorWriteG | rhi::kColorWriteB},
+             .color_write_masks = {kRgb},
              .blend_equation = rhi::BlendEquation::Premultiplied});
-        if (!draw) return std::unexpected(draw.error());
-        draw_pipe = *draw;
+        if (!upsample) return std::unexpected(upsample.error());
+        upsample_pipe = *upsample;
         auto s = device.create_sampler({.mip_filter = rhi::FilterMode::Linear, .debug_name = "vfx_effects_linear_clamp"});
         if (!s) return std::unexpected(s.error());
         linear_clamp = *s;
-        return {};
+        auto dummy = device.create_texture({.width = 1, .height = 1, .format = rhi::Format::RGBA8_UNORM,
+                                            .debug_name = "vfx_effects_flipbook_dummy"});
+        if (!dummy) return std::unexpected(dummy.error());
+        flipbook_dummy = *dummy;
+        const std::array<u8, 4> zero{0, 0, 128, 128};
+        return device.upload_texture(flipbook_dummy, zero);
+    }
+
+    /// Cheap-fake ①: one RGBA8 atlas with a band per kVfxFlipbookSources entry (bands of sources no
+    /// layer plays stay empty), baked at the largest requested cell size.
+    Result<void> build_flipbook_atlas(rhi::IRhiDevice& device) {
+        if (packed.flipbook_sources == 0u) return {};
+        const u32 res = std::clamp(packed.flipbook_resolution, 16u, 256u);
+        const u32 band = res * kVfxFlipbookGrid;
+        const u32 bands = static_cast<u32>(kVfxFlipbookSources.size());
+        std::vector<u8> rgba(static_cast<usize>(band) * band * bands * 4u, 0u);
+        for (u32 s = 0; s < bands; ++s) {
+            if ((packed.flipbook_sources & (1u << s)) == 0u) continue;
+            auto img = cached_vfx_flipbook(kVfxFlipbookSources[s], res, 7u);
+            if (!img) return std::unexpected(img.error());
+            std::copy((*img)->rgba.begin(), (*img)->rgba.end(), rgba.begin() + static_cast<std::ptrdiff_t>(s) * band * band * 4);
+        }
+        auto tex = device.create_texture({.width = band, .height = band * bands, .format = rhi::Format::RGBA8_UNORM,
+                                          .debug_name = "vfx_effects_flipbook_atlas"});
+        if (!tex) return std::unexpected(tex.error());
+        flipbook_atlas = *tex;
+        return device.upload_texture(flipbook_atlas, rgba);
     }
 
     Result<void> make_buffer(rhi::IRhiDevice& device, rhi::BufferHandle& out, rhi::BufferDesc d) {
@@ -200,6 +311,7 @@ struct VfxEffects::Impl {
         for (auto& b : staging) {
             if (auto r = make_buffer(device, b, {.size_bytes = state_bytes, .cpu_readable = true, .debug_name = "vfx_effects_readback"}); !r) return r;
         }
+        if (auto r = build_flipbook_atlas(device); !r) return r;
         state_cpu.assign(state_bytes, 0);
         need_reset = true;
         frame = 0;
@@ -210,12 +322,12 @@ struct VfxEffects::Impl {
         return {};
     }
 
-    [[nodiscard]] u32 lod_layer_mask(const PbrCameraData& cam) const {
-        u32 mask = 0;
+    [[nodiscard]] u64 lod_layer_mask(const PbrCameraData& cam) const {
+        u64 mask = 0;
         u32 bit = 0;
         for (const auto& e : placements) {
             const u32 lod = vfx_select_lod(e.recipe.bounds, e.offset, cam);
-            for (const auto& l : e.recipe.layers) mask |= (vfx_layer_in_lod(l, lod) ? 1u : 0u) << bit++;
+            for (const auto& l : e.recipe.layers) mask |= (vfx_layer_in_lod(l, lod) ? u64{1} : u64{0}) << bit++;
         }
         return mask;
     }
@@ -289,7 +401,14 @@ struct VfxEffects::Impl {
                                .width = ctx.width,
                                .height = ctx.height,
                                .debug_name = "vfx_effects_draw"});
-        cmd.set_pipeline(draw_pipe);
+        bind_draw(cmd, draw_pipe, depth, irradiance);
+        if (end > first) cmd.draw({.vertex_count = (end - first) * 6u, .first_vertex = first * 6u});
+        cmd.end_render_pass();
+    }
+
+    void bind_draw(rhi::IRhiCommandList& cmd, rhi::PipelineHandle pipe, rhi::TextureHandle depth,
+                   rhi::TextureHandle irradiance) const {
+        cmd.set_pipeline(pipe);
         cmd.set_uniform_buffer(0, 0, ubo, 0, kUboBytes);
         cmd.set_storage_buffer(0, 1, layers_buf);
         cmd.set_storage_buffer(0, 3, state);
@@ -298,8 +417,47 @@ struct VfxEffects::Impl {
         cmd.set_storage_buffer(0, 12, order_buf);
         cmd.set_texture(0, 13, irradiance);
         cmd.set_sampler(0, 14, linear_clamp);
-        if (end > first) cmd.draw({.vertex_count = (end - first) * 6u, .first_vertex = first * 6u});
+        cmd.set_texture(0, 15, flipbook_atlas.is_valid() ? flipbook_atlas : flipbook_dummy);
+    }
+
+    [[nodiscard]] bool effect_is_half(u32 effect) const { return placements[effect].recipe.resolution == "half"; }
+
+    /// Cheap-fake ⑤: every resolution "half" effect, in draw order, into the half-res target, then
+    /// composited onto `target` by the depth-aware upsample. Returns false when there was none.
+    Result<bool> draw_half(rhi::IRhiCommandList& cmd, const RdgExecutionContext& ctx, rhi::TextureHandle target,
+                           rhi::TextureHandle depth, rhi::TextureHandle irradiance) {
+        std::vector<std::pair<u32, u32>> ranges;
+        u32 first = 0;
+        for (const auto& [effect, end] : spans) {
+            if (end > first && effect_is_half(effect)) ranges.emplace_back(first, end);
+            first = end;
+        }
+        if (ranges.empty()) return false;
+        if (auto r = ensure_half_targets(*ctx.device, ctx.width, ctx.height); !r) return std::unexpected(r.error());
+        cmd.set_compute_pipeline(depth_half_pipe);
+        cmd.set_texture(0, 11, depth);
+        cmd.set_storage_texture(0, 10, half_depth);
+        cmd.dispatch(div_ceil(half_w, 8u), div_ceil(half_h, 8u), 1, "vfx_effects_depth_half");
+        cmd.begin_render_pass({.color_targets = {half_color},
+                               .clear_colors = {{.rgba = {0.0f, 0.0f, 0.0f, 0.0f}}},
+                               .width = half_w,
+                               .height = half_h,
+                               .debug_name = "vfx_effects_draw_half"});
+        bind_draw(cmd, half_draw_pipe, half_depth, irradiance);
+        for (const auto& [a, b] : ranges) cmd.draw({.vertex_count = (b - a) * 6u, .first_vertex = a * 6u});
         cmd.end_render_pass();
+        cmd.begin_render_pass({.color_targets = {target},
+                               .clear_colors = {{.should_clear = false}},
+                               .width = ctx.width,
+                               .height = ctx.height,
+                               .debug_name = "vfx_effects_upsample"});
+        cmd.set_pipeline(upsample_pipe);
+        cmd.set_texture(0, 11, depth);
+        cmd.set_texture(0, 16, half_depth);
+        cmd.set_texture(0, 17, half_color);
+        cmd.draw({.vertex_count = 3u});
+        cmd.end_render_pass();
+        return true;
     }
 
     Result<void> record_draw(rhi::IRhiCommandList& cmd, const RdgExecutionContext& ctx, rhi::TextureHandle irradiance,
@@ -309,25 +467,35 @@ struct VfxEffects::Impl {
         if (!target.is_valid() || !depth.is_valid()) {
             return make_error(ErrorCode::NotFound, "VFX effects output or depth texture is missing.");
         }
-        if (!transparents) {
+        auto half = draw_half(cmd, ctx, target, depth, irradiance);
+        if (!half) return std::unexpected(half.error());
+        if (!transparents && !*half) {
             draw_quads(cmd, ctx, target, depth, irradiance, 0u, order_quads);
             return {};
         }
         // Object-level order: before each effect, the deferred transparents farther than it (and
         // nearer than everything drawn so far) go first; the rest after the last effect. Effects keep
-        // their own order (sort_priority may draw a farther effect later).
+        // their own order (sort_priority may draw a farther effect later). Half-res effects were
+        // composited above, behind all of these; consecutive full-res effects share one pass.
         f32 bound = std::numeric_limits<f32>::infinity();
-        u32 first = 0;
+        u32 first = 0, run = 0;
         for (const auto& [effect, end] : spans) {
+            if (effect_is_half(effect)) {
+                if (first > run) draw_quads(cmd, ctx, target, depth, irradiance, run, first);
+                first = run = end;
+                continue;
+            }
             const f32 a = anchors_sq[effect];
-            if (a < bound) {
+            if (transparents && a < bound) {
+                if (first > run) draw_quads(cmd, ctx, target, depth, irradiance, run, first);
+                run = first;
                 if (auto r = transparents(cmd, ctx, a, bound); !r) return r;
                 bound = a;
             }
-            draw_quads(cmd, ctx, target, depth, irradiance, first, end);
             first = end;
         }
-        return transparents(cmd, ctx, 0.0f, bound);
+        if (first > run) draw_quads(cmd, ctx, target, depth, irradiance, run, first);
+        return transparents ? transparents(cmd, ctx, 0.0f, bound) : Result<void>{};
     }
 
     Result<void> register_pass(RenderGraph& graph, const RdgPassDesc& pass, RdgPassCallback cb) {

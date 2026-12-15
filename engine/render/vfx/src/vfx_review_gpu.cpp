@@ -2,7 +2,9 @@
 
 #include "yunreal/asset/shader_compiler.hpp"
 #include "yunreal/core/source_path.hpp"
+#include "yunreal/render/vfx_flipbook.hpp"
 
+#include <algorithm>
 #include <bit>
 #include <cmath>
 #include <optional>
@@ -91,6 +93,17 @@ PackedLayers pack_layers(std::span<const VfxEffectPlacement> effects) {
             g.sprite = {l.stretch, l.aspect, f.ground.height + o[1], f.ground.bounce};
             g.modes = {l.orient == "velocity" ? 1u : 0u, index_of(kVfxMaskNames, l.mask),
                        f.ground.response == "die" ? 1u : f.ground.response == "bounce" ? 2u : 0u, std::bit_cast<u32>(f.ground.friction)};
+            if (!l.flipbook.source.empty() && !ribbon) {
+                // Every source has a fixed band of the stacked atlas (see flipbook_atlas_sources).
+                const u32 source = index_of(kVfxFlipbookSources, l.flipbook.source);
+                const f32 scale = 1.0f / static_cast<f32>(kVfxFlipbookSources.size());
+                const u32 flags = kFlipbookEnabled | (l.flipbook.motion_vectors ? kFlipbookMotionVectors : 0u) |
+                                  (l.flipbook.random_start ? kFlipbookRandomStart : 0u) | (source << 8u);
+                g.flipbook = {flags, std::bit_cast<u32>(l.flipbook.fps), std::bit_cast<u32>(scale * static_cast<f32>(source)),
+                              std::bit_cast<u32>(scale)};
+                out.flipbook_sources |= 1u << source;
+                out.flipbook_resolution = (std::max)(out.flipbook_resolution, l.flipbook.resolution);
+            }
             out.layers.push_back(g);
             out.total_slots += l.count;
             out.total_vertices += vertices;

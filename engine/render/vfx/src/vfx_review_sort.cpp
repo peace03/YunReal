@@ -27,7 +27,7 @@ struct Unit {
 // ponytail: CPU sort after a state readback (deterministic, O(n log n) per render). The main-runtime
 // path (next bundle) wants a GPU bitonic sort over the same keys instead of the readback.
 std::vector<u32> build_draw_order(const PackedLayers& packed, std::span<const VfxEffectPlacement> effects,
-                                  std::span<const u8> state, const DrawView& view, u32 layer_mask,
+                                  std::span<const u8> state, const DrawView& view, u64 layer_mask,
                                   bool include_dead, std::vector<std::pair<u32, u32>>* spans) {
     // Effects back-to-front (lower sort_priority first) by the squared camera distance of their
     // bounds centre: the same key the runtime interleaves transparent meshes with.
@@ -50,7 +50,7 @@ std::vector<u32> build_draw_order(const PackedLayers& packed, std::span<const Vf
         units.clear();
         for (u32 li = 0; li < packed.layers.size(); ++li) {
             const LayerGpu& l = packed.layers[li];
-            if (l.misc[2] != e || ((layer_mask >> li) & 1u) == 0u) continue;
+            if (l.misc[2] != e || ((layer_mask >> li) & u64{1}) == 0u) continue;
             const bool ribbon = l.slots[2] == 1u;
             const u32 segments = ribbon ? (std::max)(l.slots[3], 2u) - 1u : 1u;
             for (u32 k = 0; k < l.slots[1]; ++k) {

@@ -249,6 +249,15 @@ std::vector<VfxLintIssue> lint_vfx_recipe(const VfxRecipe& r) {
             warn(path + ".forces.ground", "emitter of \"" + l.name + "\" starts at or below the ground and aims down, its particles hit the ground at once",
                  "raise emitter.position[1] above forces.ground.height, or aim emitter.direction up");
         }
+        if (!l.flipbook.source.empty()) {
+            if (l.renderer == "ribbon") {
+                warn(path + ".flipbook", "ribbon \"" + l.name + "\" ignores flipbook (sprite-only field)",
+                     "remove flipbook, or set renderer to \"sprite\"");
+            } else {
+                warn(path + ".flipbook", "flipbook of \"" + l.name + "\" plays in the main renderer only; vfx-review stills draw its mask",
+                     "judge the flipbook in a scene capture (render.capture_aov), or ignore this for review-only recipes");
+            }
+        }
         if (l.renderer == "ribbon" && l.lifetime_sec * 25.0f < static_cast<f32>(l.ribbon_points)) {
             warn(path + ".ribbon_points", "ribbon \"" + l.name + "\" dies before it records ribbon_points samples (one per 1/25 s step)",
                  "lower ribbon_points to " + std::to_string(static_cast<int>(l.lifetime_sec * 25.0f)) + " or raise lifetime_sec");

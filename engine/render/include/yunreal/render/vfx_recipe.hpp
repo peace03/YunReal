@@ -72,6 +72,17 @@ struct VfxKnobs {
     VfxColorKnob color;
 };
 
+/// Cheap-fake ①: the sprite plays a baked flipbook (vfx_flipbook.hpp) instead of a procedural mask.
+/// The atlas R channel scales the colour (fire: heat ramp, smoke: self-shadowed shade), G is the
+/// opacity. Empty `source` = off (the layer renders exactly as before).
+struct VfxFlipbookDesc {
+    std::string source;          ///< "" (off) | fire | smoke
+    f32 fps = 24.0f;             ///< frames per second of playback (64 looping frames)
+    bool motion_vectors = true;  ///< blend neighbouring frames along the baked motion (no stepping)
+    u32 resolution = 128;        ///< baked cell size in pixels (16..256)
+    bool random_start = true;    ///< each particle starts at a random frame
+};
+
 struct VfxLayerDesc {
     std::string name;
     std::string renderer = "sprite"; ///< sprite | ribbon
@@ -105,6 +116,7 @@ struct VfxLayerDesc {
     f32 stretch = 0.0f;            ///< velocity: seconds of motion added to the length (length += |v| x stretch)
     f32 aspect = 1.0f;             ///< length / width of the sprite (velocity: along the motion; camera: screen up)
     std::string mask = "soft";     ///< soft (1 - r^2) | disc (hard round) | spark (sharp core) | ring | puff (noise-eroded smoke)
+    VfxFlipbookDesc flipbook;      ///< cheap-fake ①: main-renderer sprites only (vfx-review draws the mask)
 };
 
 struct VfxBoundsDesc {
@@ -145,6 +157,10 @@ struct VfxRecipe {
     VfxKnobs knobs;                  ///< recipe-wide knobs (baked, identity after parse)
     std::string style = "realistic"; ///< style profile (kVfxStyleNames), baked at parse time
     std::string camera = "review";   ///< camera profile the review sheet and its gates use (kVfxCameraNames)
+    /// Cheap-fake ⑤ (main renderer only): "half" draws the effect into a half-resolution offscreen
+    /// target (2x2-nearest depth) composited with a depth-aware upsample, before the full-resolution
+    /// effects and the deferred transparents. For soft, overdraw-heavy effects (smoke, dust, fog).
+    std::string resolution = "full";
 };
 
 /// AI VFX P3 axes. Motifs the current renderer expresses honestly (screen and decal/dissolve need
@@ -175,7 +191,7 @@ struct VfxLintIssue {
 /// far-LOD layer, emitters outside the bounds, burst stills that miss the burst, over budget).
 [[nodiscard]] std::vector<VfxLintIssue> lint_vfx_recipe(const VfxRecipe& recipe);
 
-inline constexpr u32 kVfxMaxLayers = 16;
+inline constexpr u32 kVfxMaxLayers = 64; ///< over all effects of a frame (a recipe holds at most 16); the LOD layer mask is 64 bits
 inline constexpr u32 kVfxMaxSlots = 1u << 18; ///< particles + ribbons over all layers
 inline constexpr u32 kVfxMaxRibbonPoints = 64;
 

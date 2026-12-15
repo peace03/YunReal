@@ -5,8 +5,8 @@
 // single non-indexed draw, so blend order is fixed and identical seeds give identical images.
 #include "particle_common.slang" // pcg_hash, rand01
 
-// Layer = 16 x 16 bytes (see vfx_review_internal.hpp LayerGpu).
-static const uint kLayerBytes = 256;
+// Layer = 17 x 16 bytes (see vfx_review_internal.hpp LayerGpu).
+static const uint kLayerBytes = 272;
 // Particle = 48 bytes: [0] pos.xyz, age | [16] vel.xyz, life | [32] generation, steps, flags, 0.
 // flags bit0 (P4): died on the ground, hidden until its lifetime ends (the emission rate is kept).
 static const uint kGroundedFlag = 1u;
@@ -69,6 +69,8 @@ struct Layer {
     float stretch, aspect, ground_height, bounce; // P4
     uint orient, mask, ground;                    // P4: orient 1 = velocity; ground 1 = die, 2 = bounce
     float friction;                               // P4
+    uint flip_flags;                              // cheap-fake ①: bit0 on, bit1 motion vectors, bit2 random start, 8..15 source
+    float flip_fps, flip_v0, flip_vscale;         // playback rate, atlas band of the source
 };
 
 Layer load_layer(uint i) {
@@ -104,6 +106,8 @@ Layer load_layer(uint i) {
     uint4 r15 = g_layers.Load4(b + 240);
     l.stretch = r14.x; l.aspect = r14.y; l.ground_height = r14.z; l.bounce = r14.w;
     l.orient = r15.x; l.mask = r15.y; l.ground = r15.z; l.friction = asfloat(r15.w);
+    uint4 r16 = g_layers.Load4(b + 256);
+    l.flip_flags = r16.x; l.flip_fps = asfloat(r16.y); l.flip_v0 = asfloat(r16.z); l.flip_vscale = asfloat(r16.w);
     return l;
 }
 
@@ -284,6 +288,7 @@ struct VsOut {
     nointerpolation float2 shade : TEXCOORD5;   // P2: lit, soft
     nointerpolation float bands : TEXCOORD6;    // P3 toon steps (0 = smooth)
     nointerpolation float seed : TEXCOORD7;     // P4 per-particle noise offset (puff mask)
+    nointerpolation float4 flip : TEXCOORD8;    // cheap-fake ①: flags, frame position, atlas v0, atlas v scale
 };
 
 float3 history_point(Layer l, uint slot, State s, uint k) {
@@ -304,6 +309,7 @@ VsOut degenerate() {
     o.shade = float2(0.0f, 0.0f);
     o.bands = 0.0f;
     o.seed = 0.0f;
+    o.flip = float4(0.0f, 0.0f, 0.0f, 0.0f);
     return o;
 }
 
@@ -381,6 +387,12 @@ VsOut draw_vertex(uint vertex_id) {
     o.shade = float2(l.lit, l.soft);
     o.bands = l.bands;
     o.seed = float(pcg_hash(slot * 0x9E3779B9u + s.generation) & 0xFFFFu) * (1.0f / 1024.0f);
+    o.flip = float4(0.0f, 0.0f, 0.0f, 0.0f);
+    if ((l.flip_flags & 1u) != 0u && l.renderer == 0u) {
+        float start = (l.flip_flags & 4u) != 0u
+            ? float(pcg_hash(slot * 0x85EBCA6Bu + s.generation * 0xC2B2AE35u) & 0xFFFFu) * (64.0f / 65536.0f) : 0.0f;
+        o.flip = float4(float(l.flip_flags), s.age * l.flip_fps + start, l.flip_v0, l.flip_vscale);
+    }
     return o;
 }
 
@@ -625,14 +637,48 @@ void cs_tonemap(uint3 tid : SV_DispatchThreadID) {
 // Same particles as fs_draw_p2, composited onto the engine's hdr_lit: the scene distance comes from
 // the D32 depth (reversed-Z, 0 = sky) via inv_view_proj, lighting from the runtime sun + IBL
 // irradiance, and the output is premultiplied (blend One / InvSrcAlpha): alpha layers (rgb*a, a),
-// additive layers (rgb*a, 0), so both share one back-to-front draw. p2.yz = viewport size.
+// additive layers (rgb*a, 0), so both share one back-to-front draw.
 [[vk::binding(13, 0)]] TextureCube<float4> g_irradiance;
 [[vk::binding(14, 0)]] SamplerState g_linear_clamp;
+[[vk::binding(15, 0)]] Texture2D<float4> g_flipbook; // cheap-fake ①: stacked 8x8 atlases (vfx_flipbook.hpp)
+
+static const float kFlipGrid = 8.0f;
+static const float kFlipFrames = 64.0f;
+static const float kFlipMaxMotion = 0.08f; // kVfxFlipbookMaxMotion
+
+float4 flip_texel(float frame, float2 uv, float4 flip) {
+    float2 dims;
+    g_flipbook.GetDimensions(dims.x, dims.y);
+    float2 cell = float2(1.0f / kFlipGrid, flip.w / kFlipGrid);
+    float2 half_texel = 0.5f / dims;
+    float2 local = clamp(uv, float2(0.0f, 0.0f), float2(1.0f, 1.0f)) * cell;
+    local = clamp(local, half_texel, cell - half_texel);
+    float2 origin = float2(fmod(frame, kFlipGrid), floor(frame / kFlipGrid)) * cell + float2(0.0f, flip.z);
+    return g_flipbook.SampleLevel(g_linear_clamp, origin + local, 0.0f);
+}
+
+// Atlas texel of the card at uv (0..1, row 0 = top): two neighbouring frames, each shifted along its
+// baked motion toward the in-between time (no stepping between frames), blended by the fraction.
+float4 flipbook_sample(float2 uv, float4 flip) {
+    uint flags = uint(flip.x);
+    float pos = fmod(max(flip.y, 0.0f), kFlipFrames);
+    float f0 = floor(pos);
+    float f1 = fmod(f0 + 1.0f, kFlipFrames);
+    float w = pos - f0;
+    if ((flags & 2u) == 0u) return lerp(flip_texel(f0, uv, flip), flip_texel(f1, uv, flip), w);
+    float2 m0 = (flip_texel(f0, uv, flip).ba * 2.0f - 1.0f) * kFlipMaxMotion;
+    float2 m1 = (flip_texel(f1, uv, flip).ba * 2.0f - 1.0f) * kFlipMaxMotion;
+    float4 a = flip_texel(f0, uv - m0 * w, flip);
+    float4 b = flip_texel(f1, uv + m1 * (1.0f - w), flip);
+    return lerp(a, b, w);
+}
 
 float scene_distance(float2 pixel) {
     float d = g_depth.Load(int3(int2(pixel), 0));
     if (d <= 0.0f) return kSky;
-    float2 uv = pixel / float2(p2.yz);
+    float2 dims; // full-res scene depth, or the half-res one for resolution "half" effects
+    g_depth.GetDimensions(dims.x, dims.y);
+    float2 uv = pixel / dims;
     float2 ndc = float2(uv.x * 2.0f - 1.0f, 1.0f - uv.y * 2.0f);
     float4 world_h = mul(inv_view_proj, float4(ndc, d, 1.0f));
     return length(world_h.xyz / max(abs(world_h.w), 1e-6f) - cam_pos.xyz);
@@ -640,6 +686,23 @@ float scene_distance(float2 pixel) {
 
 [shader("fragment")]
 float4 fs_draw_main(VsOut i) : SV_Target {
+    // Flipbook card: the atlas replaces the procedural mask (sampled first: most of a card is empty
+    // and leaves before the depth and lighting work). Fire (source 0): R = heat ramps the colour to
+    // white-hot; smoke: R = baked self-shadow.
+    float m = 1.0f;
+    float3 base = i.color.rgb;
+    bool flip = (uint(i.flip.x) & 1u) != 0u;
+    if (flip) {
+        float4 t = flipbook_sample(float2(i.uv.x * 0.5f + 0.5f, 0.5f - i.uv.y * 0.5f), i.flip);
+        m = t.g;
+        if (m * i.color.a < 1.0f / 512.0f) discard;
+        if (((uint(i.flip.x) >> 8u) & 0xFFu) == 0u) {
+            float h = t.r;
+            base = i.color.rgb * (h * 2.2f) + float3(1.0f, 0.85f, 0.6f) * (h * h * h * 2.0f);
+        } else {
+            base = i.color.rgb * t.r;
+        }
+    }
     float scene = scene_distance(i.position.xy);
     float3 to_frag = i.world - cam_pos.xyz;
     float dist = length(to_frag);
@@ -652,9 +715,75 @@ float4 fs_draw_main(VsOut i) : SV_Target {
     float wrap = saturate(dot(n, sun_dir.xyz) * 0.5f + 0.5f);
     if (i.bands > 0.0f) wrap = floor(wrap * i.bands + 0.5f) / i.bands; // P3 toon
     float3 light = g_irradiance.SampleLevel(g_linear_clamp, n, 0.0f).rgb + sun_color.rgb * wrap / 3.14159265f;
-    float m = sprite_mask(i);
+    if (!flip) m = sprite_mask(i);
     if (i.bands > 0.0f) m = ceil(m * i.bands) / i.bands; // P3 toon
     float a = i.color.a * m * fade;
-    float3 rgb = (i.color.rgb * lerp(float3(1.0f, 1.0f, 1.0f), light, i.shade.x) + i.emission) * a;
+    float3 rgb = (base * lerp(float3(1.0f, 1.0f, 1.0f), light, i.shade.x) + i.emission) * a;
     return float4(rgb, i.mode.y == 1u ? 0.0f : a);
+}
+
+
+// ---- Cheap-fake ⑤: half-resolution offscreen particles (GPU Gems 3 ch. 23) -------------------
+// cs_depth_half: half-res depth = the nearest (largest reversed-Z) of each 2x2 block, so a
+// particle is never drawn over a foreground pixel of the block. fs_upsample composites the half-res
+// premultiplied particles onto hdr_lit: bilinear where the four half-res depths agree with the
+// full-res depth, else the half-res sample whose depth is closest (no halo around opaque edges).
+[[vk::binding(16, 0)]] Texture2D<float> g_half_depth;
+[[vk::binding(17, 0)]] Texture2D<float4> g_half_color;
+
+[shader("compute")]
+[numthreads(8, 8, 1)]
+void cs_depth_half(uint3 tid : SV_DispatchThreadID) {
+    uint2 half_dims;
+    g_depth_out.GetDimensions(half_dims.x, half_dims.y);
+    if (any(tid.xy >= half_dims)) return;
+    uint2 full_dims;
+    g_depth.GetDimensions(full_dims.x, full_dims.y);
+    uint2 base = tid.xy * 2u;
+    float d = 0.0f;
+    for (uint k = 0; k < 4u; ++k) {
+        uint2 p = min(base + uint2(k & 1u, k >> 1u), full_dims - 1u);
+        d = max(d, g_depth.Load(int3(int2(p), 0)));
+    }
+    g_depth_out[tid.xy] = d;
+}
+
+struct FullscreenOut {
+    float4 position : SV_Position;
+};
+
+[shader("vertex")]
+FullscreenOut vs_fullscreen(uint vertex_id : SV_VulkanVertexID) {
+    float2 uv = float2(float((vertex_id << 1u) & 2u), float(vertex_id & 2u));
+    FullscreenOut o;
+    o.position = float4(uv * 2.0f - 1.0f, 0.0f, 1.0f);
+    return o;
+}
+
+float linear_depth(float d) { return 1.0f / max(d, 1e-7f); } // reversed-Z: proportional to view depth
+
+[shader("fragment")]
+float4 fs_upsample(FullscreenOut i) : SV_Target {
+    int2 full = int2(i.position.xy);
+    float z = linear_depth(g_depth.Load(int3(full, 0)));
+    uint2 hd;
+    g_half_color.GetDimensions(hd.x, hd.y);
+    float2 h = (float2(full) + 0.5f) * 0.5f - 0.5f;
+    int2 h0 = int2(floor(h));
+    float2 f = h - float2(h0);
+    float4 c[4];
+    float w[4] = { (1.0f - f.x) * (1.0f - f.y), f.x * (1.0f - f.y), (1.0f - f.x) * f.y, f.x * f.y };
+    float best = 3.4e38f;
+    uint pick = 0u;
+    bool agree = true;
+    for (uint k = 0; k < 4u; ++k) {
+        int2 p = clamp(h0 + int2(int(k & 1u), int(k >> 1u)), int2(0, 0), int2(hd) - 1);
+        c[k] = g_half_color.Load(int3(p, 0));
+        float dz = abs(linear_depth(g_half_depth.Load(int3(p, 0))) - z) / z;
+        agree = agree && dz < 0.1f;
+        if (dz < best) { best = dz; pick = k; }
+    }
+    float4 r = agree ? c[0] * w[0] + c[1] * w[1] + c[2] * w[2] + c[3] * w[3] : c[pick];
+    if (r.a <= 0.0f && all(r.rgb <= 0.0f)) discard;
+    return r;
 }

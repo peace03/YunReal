@@ -15,7 +15,7 @@
 
 namespace yr::render::vfx_detail {
 
-/// Must match Layer in shaders/vfx/vfx_review.slang (16 x 16 bytes).
+/// Must match Layer in shaders/vfx/vfx_review.slang (17 x 16 bytes).
 struct LayerGpu {
     std::array<u32, 4> slots{};   // first_slot, count, renderer, points
     std::array<u32, 4> draw{};    // history_base, vertex_base, vertex_count, blend
@@ -33,8 +33,14 @@ struct LayerGpu {
     std::array<f32, 4> shading{}; // P2: lit, soft, emissive, P3 toon bands
     std::array<f32, 4> sprite{};  // P4: stretch, aspect, ground height, ground bounce
     std::array<u32, 4> modes{};   // P4: orient (1 = velocity), mask (kVfxMaskNames index), ground (1 die, 2 bounce), friction bits
+    std::array<u32, 4> flipbook{}; // cheap-fake ①: flags (kFlipbook*), fps bits, atlas v0 bits, atlas v scale bits
 };
-static_assert(sizeof(LayerGpu) == 256);
+static_assert(sizeof(LayerGpu) == 272);
+
+/// LayerGpu::flipbook[0] bits; the source index (kVfxFlipbookSources) sits in bits 8..15.
+inline constexpr u32 kFlipbookEnabled = 1u;
+inline constexpr u32 kFlipbookMotionVectors = 2u;
+inline constexpr u32 kFlipbookRandomStart = 4u;
 
 /// Must match cbuffer VfxConstants in shaders/vfx/vfx_review.slang.
 struct alignas(16) ConstantsGpu {
@@ -68,6 +74,8 @@ struct PackedLayers {
     u32 total_slots = 0;
     u32 history_points = 0;
     u32 total_vertices = 0;
+    u32 flipbook_sources = 0;    ///< bit per kVfxFlipbookSources entry some sprite layer plays
+    u32 flipbook_resolution = 0; ///< largest requested cell size (the atlas bakes every source at it)
 };
 
 [[nodiscard]] PackedLayers pack_layers(std::span<const VfxEffectPlacement> effects);
@@ -84,7 +92,7 @@ struct DrawView {
 /// end quad offset) per effect in draw order: a stale readback must not hide live particles).
 /// `state` is the readback of the particle state buffer.
 [[nodiscard]] std::vector<u32> build_draw_order(const PackedLayers& packed, std::span<const VfxEffectPlacement> effects,
-                                                std::span<const u8> state, const DrawView& view, u32 layer_mask,
+                                                std::span<const u8> state, const DrawView& view, u64 layer_mask,
                                                 bool include_dead = false,
                                                 std::vector<std::pair<u32, u32>>* spans = nullptr);
 

@@ -22,6 +22,8 @@ add_executable(yr_runtime_tests
     test_runtime_hlod_bake.cpp
     test_runtime_particles.cpp
     test_runtime_vfx.cpp
+    test_runtime_vfx_flipbook.cpp
+    test_runtime_vfx_halfres.cpp
     test_runtime_motion_blur_headless.cpp
     test_runtime_terrain_grounding.cpp
     test_runtime_capture_save.cpp

@@ -243,7 +243,7 @@ struct VfxReviewRenderer::Impl {
     }
 
     /// P2: reads the particle state back and uploads the sorted quad list for `cam`.
-    Result<void> prepare_order(const PbrCameraData& cam, u32 layer_mask) {
+    Result<void> prepare_order(const PbrCameraData& cam, u64 layer_mask) {
         if (auto r = submit([&](rhi::IRhiCommandList& cmd) -> Result<void> {
                 cmd.copy_buffer(state, state_staging, state_cpu.size());
                 return {};
@@ -264,12 +264,12 @@ struct VfxReviewRenderer::Impl {
     }
 
     /// P2 zoom LOD: bit i set when packed layer i draws at its effect's LOD for `cam`.
-    [[nodiscard]] u32 lod_layer_mask(const PbrCameraData& cam) const {
-        u32 mask = 0;
+    [[nodiscard]] u64 lod_layer_mask(const PbrCameraData& cam) const {
+        u64 mask = 0;
         u32 bit = 0;
         for (const auto& e : effects) {
             const u32 lod = vfx_select_lod(e.recipe.bounds, e.offset, cam);
-            for (const auto& l : e.recipe.layers) mask |= (vfx_layer_in_lod(l, lod) ? 1u : 0u) << bit++;
+            for (const auto& l : e.recipe.layers) mask |= (vfx_layer_in_lod(l, lod) ? u64{1} : u64{0}) << bit++;
         }
         return mask;
     }

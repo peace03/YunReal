@@ -18,7 +18,8 @@ AI가 VFX 레시피(`*.yun.vfx.json`)를 쓸 때 읽는 요약입니다. 전체 
   "layers": [ { "name": "core", "motif": "sustained" } ] }
 ```
 
-- 최상위 키: `name`, `seed`, `prewarm_sec`(정지 컷 시점), `duration_sec`(GIF 길이), `bounds`(리뷰 카메라가 맞추는 상자), `knobs`, `style`, `camera`, `budget{low,medium,high}`, `readability{min_far_coverage,min_far_contrast}`, `sort`, `sort_priority`, `layers[]`(최대 16개)
+- 최상위 키: `name`, `seed`, `prewarm_sec`(정지 컷 시점), `duration_sec`(GIF 길이), `bounds`(리뷰 카메라가 맞추는 상자), `knobs`, `style`, `camera`, `budget{low,medium,high}`, `readability{min_far_coverage,min_far_contrast}`, `sort`, `sort_priority`, `resolution`, `layers[]`(최대 16개)
+- `resolution`: `full`(기본) | `half`. 메인 렌더러 전용입니다. `half`로 두면 효과를 반해상도 오프스크린에 그린 뒤, 깊이를 보고 업샘플해 합성합니다(가장자리 헤일로 없음). 픽셀 비용이 약 1/4로 줄어 겹침이 많은 연기·먼지·안개에 씁니다. 다만 `half` 효과는 전해상도 효과와 반투명 물체보다 먼저(뒤에) 합성됩니다. 날카로운 불꽃·불티는 `full`로 둡니다.
 - 레이어 = 이미터 + 힘 + 렌더러 + 재질
   - `renderer`: `sprite` | `ribbon`(궤적 띠, `ribbon_points`개 점)
   - `emitter{shape: point|sphere|disc|ring, position, radius, direction, spread 0..2, speed[min,max]}`
@@ -56,6 +57,7 @@ AI가 VFX 레시피(`*.yun.vfx.json`)를 쓸 때 읽는 요약입니다. 전체 
 - `mask`: `soft`(기본) | `disc` | `spark`(가는 심) | `ring` | `puff`(노이즈 연기)
 - `forces.ground{response: die|bounce, height, bounce, friction}`: 지면을 위에서 뚫으면 숨김(수명 끝까지) 또는 튕김
 - 체크: 주·부·세부 레이어 3단(예: 빗줄기 + 옅은 줄기 + 땅 튐), 비·물방울은 공중에서 사라지지 않게 ground, 연기는 알파·lit, 불은 가산·HDR
+- `flipbook{source, fps, motion_vectors, resolution, random_start}`(스프라이트 전용, 메인 렌더러만): 엔진이 2D 유체 시뮬레이션(Stable Fluids)으로 처음 한 번 구운 64프레임 반복 아틀라스를 카드 한 장에 재생합니다. `source`는 `fire`(R = 열, 색을 짙은 주황→흰빛으로) 또는 `smoke`(R = 자체 그림자), G가 불투명도입니다. `motion_vectors`(기본 켬)는 이웃 프레임을 굽힌 흐름 방향으로 섞어 낮은 fps에서도 끊기지 않습니다. 입자 수백 개 대신 카드 2~4장이면 같은 크기 불이 되고, `vfx-review` 스틸은 플립북 대신 `mask`를 그립니다(린터 경고). 예: `samples` 대신 [`torch_fire_flipbook`](../experiments/cheap_fake_rendering/scenes/vfx/torch_fire_flipbook.yun.vfx.json)
 
 ```json
 { "version": "0", "name": "drizzle", "prewarm_sec": 1,
@@ -82,7 +84,7 @@ AI가 VFX 레시피(`*.yun.vfx.json`)를 쓸 때 읽는 요약입니다. 전체 
 
 - `realistic`(기본): 변경 없음. 부드러운 원형 감쇠, 조명, 블룸
 - `toon`: 모든 레이어 `bands 3`(스프라이트 가장자리와 조명이 3단계로 끊김), 채도 ×1.3, 가산 레이어 intensity ×0.75, emissive ×0.5
-- 외곽선과 플립북 프레임레이트는 아직 없습니다(플립북 텍스처 미지원).
+- 외곽선과 플립북 프레임레이트 계단(툰 스타일의 프레임 건너뛰기)은 아직 없습니다. 플립북 자체는 위 `flipbook` 필드로 씁니다.
 
 ## 6. 카메라 프로필 (`camera`, `--camera`)
 
