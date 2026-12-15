@@ -26,6 +26,10 @@ Validated against `schemas/yun.mat.schema.json`.
 - **알파 모드** (`alpha_mode`, `alpha_cutoff`): glTF `alphaMode`와 같은 `"OPAQUE"`/`"MASK"`/`"BLEND"`(소문자도 받음)로 메시(glTF) 재질의 모드를 덮습니다. 없으면 메시의 모드를 그대로 씁니다. `OPAQUE`는 기본 색 알파를 무시(1)하고 `scalars.transparent`보다 우선합니다. `MASK`의 컷오프는 `alpha_cutoff`((0, 1]) → 메시의 컷오프 → 0.5 순입니다. `alpha_mode` 없이 `alpha_cutoff`만 주면 이미 MASK인 메시의 컷오프만 바꿉니다(OPAQUE를 MASK로 만들지 않음). 잘못된 값은 경고(`invalid_alpha_mode`·`invalid_alpha_cutoff`)하고 무시합니다.
   - 패스별 사용: 메시 G-Buffer와 CSM 그림자는 `알파 × base_color.a < 컷오프`를 버립니다(고정 컷오프). MASK는 기본 색 알파가 1보다 작아도 반투명 패스로 가지 않습니다(glTF 규약). `BLEND`(투과 없음)는 메시는 반투명 전방 패스로 가고 그림자를 드리우지 않으며, **식생**(G-Buffer·그림자 캐스터·임포스터 베이크)은 섞을 수 없어 컷오프 0.5의 커버리지 알파 테스트(TAA 알파 투 커버리지)로 그립니다. 이전에는 식생 BLEND 잎이 불투명 사각형으로 그려졌습니다.
 - **UV 변환** (`uv_transform: { "offset": [u, v], "scale": [u, v], "rotation": 라디안 }`): glTF `KHR_texture_transform`과 같은 T·R·S 순서로 `TEXCOORD_0`을 변환해 모든 텍스처 슬롯(`albedo`·`normal`·`metallic_roughness`·`emissive`·`occlusion`)을 읽습니다. `detail_*` 층과 삼면 투영은 변환하지 않습니다(원래 UV·월드 좌표 기준). 로더가 glTF의 `KHR_texture_transform`을 이미 UV에 구웠다면 그 위에 한 번 더 적용됩니다. 노멀 맵의 기울기는 변환의 회전·반전을 따라 메시 탄젠트 기준으로 돌려 받습니다. 메시 G-Buffer, 그림자, 반투명, 식생 G-Buffer·그림자, 임포스터 베이크가 같은 변환을 씁니다. 0 배율이나 유한하지 않은 값은 경고(`invalid_uv_transform`)하고 무시합니다. 예: 잎 아틀라스 오른쪽 위 4분의 1을 카드에 입히기 `{"offset":[0.5,0],"scale":[0.5,0.5]}`.
+- **유리 반사** (`scalars.ssr_reflection`, `scalars.env_reflection`): 반투명 전방 패스(`transmission`/`transparent` 재질)의 반사 출처를 고릅니다.
+  - `ssr_reflection`(0~1, 기본 0): 화면 공간 반사(물과 같은 깊이 행진)를 그 비율만큼 환경 큐브맵 반사 위에 섞습니다. 화면 밖이나 가려진 광선은 큐브맵으로 돌아갑니다.
+  - `env_reflection`(0~4, 기본 1): 큐브맵 반사의 배율이며 반사 차폐로 씁니다. 예를 들어 처마 밑 창이 열린 하늘을 그대로 비추지 않게 0.2 정도로 낮춥니다.
+  - 두 값이 기본값이면 이전 이미지와 같습니다. 태양 GGX 반사점은 바꾸지 않습니다.
 - **occlusion**: G-Buffer albedo 알파에 담아 조명 패스에서 간접광에만 `min(GTAO, 머티리얼 AO)`로 적용합니다. 투명 forward·식생 패스는 아직 적용하지 않고, glTF `occlusionTexture`도 읽지 않습니다.
 - **핫스왑**: `.yun.mat.json`을 저장하면 다음 프레임에 반영됩니다(GLB 재패킹 불필요). 같은 경로의 이미지 내용만 바꾼 것은 반영되지 않습니다(텍스처 캐시는 경로 기준). 식생은 다시 산란할 때 반영됩니다(`FoliageField`가 바뀌지 않은 채 같은 씬을 다시 불러오면 식생을 다시 만들지 않으므로, 재질 파일만 고친 것은 보이지 않습니다).
 
@@ -38,6 +42,21 @@ Validated against `schemas/yun.mat.schema.json`.
 - `time_of_day_h`(기본 -1 = 끔, 0~24 지방 태양시), `latitude_deg`(기본 45, -90~90), `day_of_year`(기본 172 = 하지, 1~366), `north_heading_deg`(기본 0 = 북쪽이 −Z, 동쪽이 +X; Transform 요(yaw)와 같은 회전 방향): `time_of_day_h >= 0`이면 적위(Cooper 식)·시간각으로 태양 방향을 계산해 `DirectionalLight` 엔티티의 회전 대신 씁니다. 그림자(CSM), 디퍼드 조명, 하늘(동적·절차), 안개·대기 원근, 물, 구름, 식생이 모두 이 방향을 받습니다. 강도·색은 `DirectionalLight` 값이고, `dynamic_sky`를 켜면 대기 투과율이 낮은 해를 붉게 물들입니다.
 - 해 질 녘 예(위도 57°, 9월 2일 = 245일, 17.8시 → 고도 7.9°): `{"dynamic_sky": true, "cloud_enabled": true, "time_of_day_h": 17.8, "latitude_deg": 57, "day_of_year": 245, "north_heading_deg": 170}`. `north_heading_deg`로 해가 지는 방위를 장면의 원하는 쪽(예: 호수 너머)으로 돌립니다. HDRI 없이 동적 하늘(`dynamic_sky`)·구름 층(`cloud_*`)·Sky-SH IBL로 하늘·태양·환경광을 함께 만듭니다.
 - 유한하지 않은 값은 기본값으로, 범위 밖은 경계로 고정합니다(24시 초과는 24). 끄면(음수) 이전과 같습니다.
+
+### 국소 안개 (`LocalFogVolume`)
+- 엔티티 하나가 국소 안개 볼륨 하나입니다. `Transform`의 로컬 단위 상자 [-0.5, 0.5]³(위치·회전·크기)를 차지하며, 용도는 계곡 안개, 물안개, 숲 바닥 안개, 굴뚝 연기입니다. `PostProcessVolume.volumetric_fog_enabled`의 froxel 안개(160×90×64)에 밀도와 산란을 더합니다. 그래서 같은 그림자(CSM·구름 그림자)와 위상 함수를 받고, 패스는 추가되지 않습니다.
+- 필드:
+  - `shape`(`"box"`/`"ellipsoid"`)
+  - `density`(1/m)
+  - `albedo`(선형 RGB 산란 색)
+  - `height_falloff`(볼륨 바닥에서 위로 `exp(-h × falloff)`)
+  - `edge_softness`(0~1, 가장자리 페이드 폭)
+  - `noise_strength`·`noise_scale_m`: 값 노이즈 2옥타브의 가닥
+  - `wind_mps`: 노이즈가 흐르는 속도(m/s)
+  - `visible`
+- 카메라에 가까운 순으로 보이는 볼륨 10개까지만 그립니다(`render::kMaxLocalFogVolumes`). `fog_max_distance` 너머, 밀도 0, 크기 0인 볼륨은 뺍니다.
+- 주변광: 국소 볼륨은 하늘 주변광을 `sun_intensity`에 비례해 받습니다(대기 LUT의 하늘 복사가 `sun_intensity` 단위이므로). 그래서 그늘 속 연기가 어두운 얼룩이 되지 않습니다. 전역 높이 안개는 이전의 고정 주변광을 그대로 씁니다.
+- 예(굴뚝 연기): `{"Transform":{"position":[9.35,6.6,2.4],"rotation_euler_deg":[-72,0,0],"scale":[1.6,7.5,1.6]},"LocalFogVolume":{"shape":"ellipsoid","density":1.6,"albedo":[0.8,0.72,0.62],"height_falloff":0.05,"noise_strength":0.8,"noise_scale_m":1.1,"wind_mps":[0.1,0.4,-0.9]}}`
 
 ### DirectionalLight 그림자 거리
 - `shadow_max_distance`(미터, 기본 120): CSM 4단을 `min(camera.far_plane, shadow_max_distance)`까지 4%·12%·36%·100% 위치에서 나눕니다. 0 이하이면 이전 분할(카메라 far가 250m 이상이면 10/30/90/250m)을 씁니다. 상한 너머에는 방향광 그림자가 없습니다.

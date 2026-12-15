@@ -47,6 +47,7 @@ struct SceneComponents {
     std::optional<WaterSurface> water_surface;
     std::optional<WorldPartition> world_partition;
     std::optional<Decal> decal;
+    std::optional<LocalFogVolume> local_fog_volume;
     std::optional<VfxEffect> vfx_effect;
 };
 
@@ -133,6 +134,7 @@ struct glz::meta<yr::ecs::SceneComponents> {
         "WaterSurface", &T::water_surface,
         "WorldPartition", &T::world_partition,
         "Decal", &T::decal,
+        "LocalFogVolume", &T::local_fog_volume,
         "VfxEffect", &T::vfx_effect);
 };
 

@@ -9,8 +9,18 @@
 
 #include <array>
 #include <memory>
+#include <vector>
 
 namespace yr::render {
+
+/// Local fog volumes the froxel fog keeps per frame (nearest the camera first).
+inline constexpr u32 kMaxLocalFogVolumes = 10;
+
+/// One ecs::LocalFogVolume with its entity world matrix (local unit box [-0.5, 0.5]^3).
+struct LocalFogInstance {
+    ecs::LocalFogVolume volume;
+    Mat4 world{1.0f};
+};
 
 struct PostFxSettings {
     ecs::SkyAtmosphere sky;
@@ -38,6 +48,10 @@ struct PostFxSettings {
 
     /// Distance multiplier for aerial perspective on geometry (0 disables).
     f32 aerial_perspective_strength = 1.0f;
+
+    /// Local fog volumes injected into the froxel fog (runtime: every visible LocalFogVolume).
+    /// The kMaxLocalFogVolumes nearest the camera within volume.fog_max_distance render.
+    std::vector<LocalFogInstance> local_fog;
 
     // Histogram-based eye adaptation (opt-in; manual exposure_ev stays as a compensation offset).
     // These finishing fields mirror PostProcessVolume (the runtime copies them from `volume`);

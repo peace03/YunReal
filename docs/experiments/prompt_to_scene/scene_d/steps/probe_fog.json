@@ -1,0 +1,10 @@
+[
+ {"tool":"scene.load","args":{"scene_path":"docs/experiments/prompt_to_scene/scene_d/forest_cabin_d5.yun.scene.json"}},
+ {"tool":"scene.patch","args":{"patch":[
+  {"op":"replace","path":"/entities/56/components/Transform","value":{"position":[7,3,-1.5],"scale":[2,8,2]}},
+  {"op":"replace","path":"/entities/56/components/LocalFogVolume/shape","value":"box"},
+  {"op":"replace","path":"/entities/56/components/LocalFogVolume/noise_strength","value":0}]}},
+ {"tool":"render.capture_aov","args":{"width":960,"height":540,"aovs":["lit"],"output_dir":"docs/experiments/prompt_to_scene/scene_d/out/probe_fog4","frames":24,"camera_entity":"review_cam"}},
+ {"tool":"scene.patch","args":{"patch":[{"op":"remove","path":"/entities/55"},{"op":"remove","path":"/entities/54"},{"op":"remove","path":"/entities/53"},{"op":"remove","path":"/entities/52"}]}},
+ {"tool":"render.capture_aov","args":{"width":960,"height":540,"aovs":["lit"],"output_dir":"docs/experiments/prompt_to_scene/scene_d/out/probe_fog5","frames":24,"camera_entity":"review_cam"}}
+]

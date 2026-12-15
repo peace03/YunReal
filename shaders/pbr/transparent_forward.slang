@@ -43,7 +43,8 @@ cbuffer TransparentDrawConstants {
     float4 emissive_factor; // rgb: HDR emissive
     float4 transmission;    // x: transmission factor, y: ior, z: absorption distance (m), w: max refraction path (m)
     uint4 instance_params;  // x: index of this draw's first entry in g_instances, y: normal map is BC5
-    float4 water_params;    // x: shoreline foam depth (m, 0 = off), y: normal scroll speed (0 = off)
+    float4 water_params;    // x: shoreline foam depth (m, 0 = off), y: normal scroll speed (0 = off),
+                            // z: SSR share of the specular (0 = off), w: environment specular scale
     float4 uv_matrix;       // material UV transform (uv_transform.slang)
     float4 uv_offset;       // xy: UV offset
 };
@@ -83,6 +84,88 @@ float2 world_to_uv(float3 p, out bool on_screen) {
     float2 uv = float2(ndc.x * 0.5f + 0.5f, 0.5f - ndc.y * 0.5f);
     on_screen = clip.w > 1e-4f && all(uv > 0.0f) && all(uv < 1.0f);
     return uv;
+}
+
+// Screen-space reflection against the opaque snapshot (same march as water_surface.slang): a
+// perspective-correct DDA of 32 jittered steps clipped to the screen, then 5 binary refinements.
+// Returns rgb radiance and a = confidence (0 on a miss, off-screen ray or near the screen border).
+float2 clip_to_uv(float4 c) {
+    float2 ndc = c.xy / c.w;
+    return float2(ndc.x * 0.5f + 0.5f, 0.5f - ndc.y * 0.5f);
+}
+
+float axis_exit(float o, float d) {
+    return d > 1e-7f ? (1.0f - o) / d : (d < -1e-7f ? -o / d : 1e6f);
+}
+
+bool ssr_behind(float2 uv, float ray_lin, out float scene_lin) {
+    float d = g_depth_tex.SampleLevel(g_point_clamp_sampler, uv, 0.0f);
+    scene_lin = is_far_depth(d) ? 1e30f : linear_view_depth(d);
+    return ray_lin > scene_lin;
+}
+
+static const int kGlassSsrSteps = 32;
+static const int kGlassSsrRefine = 5;
+
+float4 glass_ssr(float3 P, float3 R, float2 pixel) {
+    float near_p = camera_pos_near.w;
+    float4 c0 = mul(view_proj, float4(P, 1.0f));
+    float4 dc = mul(view_proj, float4(R, 0.0f)); // clip-space change per meter along R
+    float max_len = min(0.25f * sun_dir_far.w, 200.0f);
+    if (dc.w < 0.0f) {
+        max_len = min(max_len, (c0.w - 2.0f * near_p) / -dc.w); // stay in front of the near plane
+    }
+    if (max_len <= 0.0f || c0.w <= near_p) {
+        return float4(0.0f, 0.0f, 0.0f, 0.0f);
+    }
+    float4 c1 = c0 + dc * max_len;
+    float2 uv0 = clip_to_uv(c0);
+    float2 uv1 = clip_to_uv(c1);
+    float a_end = saturate(min(axis_exit(uv0.x, uv1.x - uv0.x), axis_exit(uv0.y, uv1.y - uv0.y)));
+    if (a_end * length((uv1 - uv0) / inv_resolution) < 1.0f) {
+        return float4(0.0f, 0.0f, 0.0f, 0.0f); // under one pixel of travel (ray toward the camera)
+    }
+    float inv_w0 = 1.0f / c0.w;
+    float inv_w1 = 1.0f / c1.w;
+    float da = a_end / float(kGlassSsrSteps);
+    // Interleaved gradient noise shifted per ~frame (time) so TAA averages the step jitter.
+    float2 jp = pixel + 5.588238f * floor(sun_radiance.w * 60.0f);
+    float jitter = frac(52.9829189f * frac(dot(jp, float2(0.06711056f, 0.00583715f))));
+    float a_prev = 0.0f;
+    float prev_lin = c0.w;
+    float lo = 0.0f;
+    float hi = -1.0f;
+    for (int i = 0; i < kGlassSsrSteps; ++i) {
+        float a = (float(i) + jitter) * da;
+        float ray_lin = 1.0f / lerp(inv_w0, inv_w1, a);
+        float scene_lin;
+        if (ssr_behind(lerp(uv0, uv1, a), ray_lin, scene_lin)) {
+            float thickness = max(0.25f, 0.03f * scene_lin) + abs(ray_lin - prev_lin);
+            if (ray_lin - scene_lin < thickness) {
+                lo = a_prev;
+                hi = a;
+                break;
+            }
+        }
+        a_prev = a;
+        prev_lin = ray_lin;
+    }
+    if (hi < 0.0f) {
+        return float4(0.0f, 0.0f, 0.0f, 0.0f);
+    }
+    for (int r = 0; r < kGlassSsrRefine; ++r) {
+        float mid = 0.5f * (lo + hi);
+        float scene_lin;
+        if (ssr_behind(lerp(uv0, uv1, mid), 1.0f / lerp(inv_w0, inv_w1, mid), scene_lin)) {
+            hi = mid;
+        } else {
+            lo = mid;
+        }
+    }
+    float2 hit_uv = lerp(uv0, uv1, hi);
+    float2 border = min(hit_uv, 1.0f - hit_uv);
+    float confidence = saturate(min(border.x, border.y) / 0.12f);
+    return float4(g_scene_color.SampleLevel(g_linear_clamp_sampler, hit_uv, 0.0f).rgb, confidence);
 }
 
 [shader("vertex")]
@@ -165,7 +248,13 @@ float4 fs_main(VertexOutput input) : SV_Target0 {
         irradiance *= ibl_params.x;
         prefiltered *= ibl_params.x;
     }
-    float3 specular_ibl = prefiltered * (F0 * dfg.x + dfg.y);
+    // Reflection occlusion: canopy and eaves hide part of the sky a window would mirror.
+    float3 env_radiance = prefiltered * max(water_params.w, 0.0f);
+    if (water_params.z > 0.0f) {
+        float4 ssr = glass_ssr(input.world_pos, R, input.position.xy);
+        env_radiance = lerp(env_radiance, ssr.rgb, ssr.a * saturate(water_params.z));
+    }
+    float3 specular_ibl = env_radiance * (F0 * dfg.x + dfg.y);
 
     // Sun: GGX specular for every surface, Lambert only for the non-transmitted share.
     float3 L = normalize(sun_dir_far.xyz);

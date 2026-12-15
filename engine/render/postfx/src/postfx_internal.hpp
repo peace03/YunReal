@@ -79,7 +79,7 @@ struct PostFxState {
     static constexpr u32 kFroxelHeight = 90;
     static constexpr u32 kFroxelDepth = 64;
     static constexpr u32 kBloomMipCount = 6;
-    static constexpr u32 kUboSlotStride = 512;
+    static constexpr u32 kUboSlotStride = 1024; // local fog block (postfx_local_fog.cpp) is 976 B
     static constexpr u32 kUboPageSlots = 128;
 
     struct UboPage {
@@ -229,6 +229,29 @@ void destroy_all_resources(rhi::IRhiDevice& device, PostFxState& state);
                                                         const PostFxInputs& inputs);
 void destroy_cloud_targets(rhi::IRhiDevice& device, CloudTargets& targets);
 void destroy_cloud_pipelines(rhi::IRhiDevice& device, PostFxState& state);
+
+/// One local fog volume as the froxel inject shader reads it (volumetric_fog_inject.slang).
+struct alignas(16) LocalFogGpu {
+    std::array<f32, 4> row0{};   ///< world -> unit box ([-1, 1]^3) row 0; w: density (1/m)
+    std::array<f32, 4> row1{};   ///< row 1; w: height fall-off (1/m)
+    std::array<f32, 4> row2{};   ///< row 2; w: edge softness (negative = ellipsoid)
+    std::array<f32, 4> center{}; ///< xyz: box centre; w: lowest world y of the box
+    std::array<f32, 4> albedo{}; ///< rgb: scattering colour; w: noise strength
+    std::array<f32, 4> wind{};   ///< xyz: noise drift (m/s); w: 1 / noise scale (1/m)
+};
+static_assert(sizeof(LocalFogGpu) == 96);
+
+struct alignas(16) LocalFogConstants {
+    std::array<u32, 4> header{}; ///< x: volume count
+    std::array<LocalFogGpu, kMaxLocalFogVolumes> volumes{};
+};
+static_assert(sizeof(LocalFogConstants) <= PostFxState::kUboSlotStride);
+
+/// Sanitizes and packs the local fog volumes that can touch the froxel range (max_distance):
+/// visible, density > 0, invertible box; the kMaxLocalFogVolumes nearest `camera_pos` win.
+[[nodiscard]] LocalFogConstants pack_local_fog(std::span<const LocalFogInstance> volumes,
+                                               const std::array<f32, 3>& camera_pos,
+                                               f32 max_distance);
 
 [[nodiscard]] Result<void> run_volumetric_fog_pass(rhi::IRhiDevice& device,
                                                    rhi::IRhiCommandList& cmd_list,

@@ -14,6 +14,77 @@ RWTexture3D<float4> out_froxel_scatter;
 [[vk::binding(4, 0)]]
 Texture2D<float> g_cloud_shadow;
 
+// Local fog volumes (ecs::LocalFogVolume, packed by postfx_local_fog.cpp).
+#define MAX_LOCAL_FOG 10
+struct LocalFogVolume {
+    float4 row0;   // world -> unit box [-1, 1]^3 row 0; w: density (1/m)
+    float4 row1;   // w: height fall-off (1/m)
+    float4 row2;   // w: edge softness (negative = ellipsoid)
+    float4 center; // xyz: box centre; w: lowest world y
+    float4 albedo; // rgb: scattering colour; w: noise strength
+    float4 wind;   // xyz: noise drift (m/s); w: 1 / noise scale
+};
+
+[[vk::binding(5, 0)]]
+cbuffer LocalFogConstants {
+    uint4 local_fog_header; // x: volume count
+    LocalFogVolume local_fog[MAX_LOCAL_FOG];
+};
+
+float local_fog_hash(float3 p) {
+    p = frac(p * 0.1031f);
+    p += dot(p, p.zyx + 31.32f);
+    return frac((p.x + p.y) * p.z);
+}
+
+float local_fog_value_noise(float3 p) {
+    float3 i = floor(p);
+    float3 f = frac(p);
+    f = f * f * (3.0f - 2.0f * f);
+    float n000 = local_fog_hash(i);
+    float n100 = local_fog_hash(i + float3(1.0f, 0.0f, 0.0f));
+    float n010 = local_fog_hash(i + float3(0.0f, 1.0f, 0.0f));
+    float n110 = local_fog_hash(i + float3(1.0f, 1.0f, 0.0f));
+    float n001 = local_fog_hash(i + float3(0.0f, 0.0f, 1.0f));
+    float n101 = local_fog_hash(i + float3(1.0f, 0.0f, 1.0f));
+    float n011 = local_fog_hash(i + float3(0.0f, 1.0f, 1.0f));
+    float n111 = local_fog_hash(i + float3(1.0f, 1.0f, 1.0f));
+    float nx00 = lerp(n000, n100, f.x);
+    float nx10 = lerp(n010, n110, f.x);
+    float nx01 = lerp(n001, n101, f.x);
+    float nx11 = lerp(n011, n111, f.x);
+    return lerp(lerp(nx00, nx10, f.y), lerp(nx01, nx11, f.y), f.z);
+}
+
+// Sum of the local volumes at world_pos: xyz = albedo-weighted scattering, w = extinction.
+float4 sample_local_fog(float3 world_pos) {
+    float4 acc = float4(0.0f, 0.0f, 0.0f, 0.0f);
+    uint count = min(local_fog_header.x, (uint)MAX_LOCAL_FOG);
+    for (uint i = 0u; i < count; ++i) {
+        LocalFogVolume v = local_fog[i];
+        float3 d = world_pos - v.center.xyz;
+        float3 u = float3(dot(v.row0.xyz, d), dot(v.row1.xyz, d), dot(v.row2.xyz, d));
+        bool ellipsoid = v.row2.w < 0.0f;
+        float m = ellipsoid ? length(u) : max(max(abs(u.x), abs(u.y)), abs(u.z));
+        if (m >= 1.0f) {
+            continue;
+        }
+        float soft = max(abs(v.row2.w), 1e-4f);
+        float edge = saturate((1.0f - m) / soft);
+        edge = edge * edge * (3.0f - 2.0f * edge);
+        float dens = v.row0.w * edge * exp(-max(world_pos.y - v.center.w, 0.0f) * v.row1.w);
+        if (v.albedo.w > 0.0f) {
+            // Two drifting octaves; remapped so strong noise opens clear gaps (wisps, not haze).
+            float3 p = (world_pos - v.wind.xyz * time_seconds) * v.wind.w;
+            float n = 0.65f * local_fog_value_noise(p) + 0.35f * local_fog_value_noise(p * 2.03f + 17.1f);
+            float wisp = smoothstep(0.3f, 0.75f, n) * 1.6f;
+            dens *= lerp(1.0f, wisp, v.albedo.w);
+        }
+        acc += float4(v.albedo.rgb * dens, dens);
+    }
+    return acc;
+}
+
 // Real CSM lookup with the same cascade split + UV convention as deferred lighting.
 float sample_csm_visibility(float3 world_pos, float view_depth) {
     uint c = 3u;
@@ -91,7 +162,9 @@ void cs_froxel_inject(uint3 gid : SV_DispatchThreadID) {
     float3 sun_dir = safe_normalize(sun_direction, float3(0.4f, 0.8f, 0.3f));
 
     float height_falloff = exp(-max(world_pos.y - fog_base_height, 0.0f) * fog_height_falloff);
-    float density = max(fog_density, 0.0f) * height_falloff;
+    float global_density = max(fog_density, 0.0f) * height_falloff;
+    float4 local = sample_local_fog(world_pos);
+    float density = global_density + local.w;
 
     float cos_theta = dot(ray_dir, sun_dir);
     float phase = henyey_greenstein_phase(cos_theta, fog_anisotropy);
@@ -104,8 +177,14 @@ void cs_froxel_inject(uint3 gid : SV_DispatchThreadID) {
     float3 sun_radiance = float3(1.0f, 0.94f, 0.86f) * (0.15f * max(sun_intensity, 0.0f)) * sun_tint.rgb;
     float3 ambient_fog = float3(0.16f, 0.22f, 0.32f) * (0.25f + 0.75f * sun_elev);
 
-    float3 scattering_coeff = float3(density * 0.85f);
-    float3 in_scatter = (sun_radiance * visibility * phase + ambient_fog * kInv4Pi) * scattering_coeff;
+    float3 global_scatter = float3(global_density * 0.85f, global_density * 0.85f, global_density * 0.85f);
+    float3 local_scatter = local.xyz * 0.85f;
+    // Local volumes (mist, smoke) take their ambient from the sky, whose radiance is in sun_intensity
+    // units (atmosphere LUTs), so shaded smoke reads sky-lit instead of a dark blob. Global fog keeps
+    // its fixed ambient.
+    float3 local_ambient = ambient_fog * max(0.15f * max(sun_intensity, 0.0f), 1.0f);
+    float3 in_scatter = sun_radiance * visibility * phase * (global_scatter + local_scatter) +
+                        (ambient_fog * global_scatter + local_ambient * local_scatter) * kInv4Pi;
 
     out_froxel_scatter[gid] = float4(sanitize_hdr(in_scatter), density);
 }

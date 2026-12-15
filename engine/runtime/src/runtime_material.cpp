@@ -314,6 +314,8 @@ void apply_doc(const CacheEntry& entry, render::PbrMaterialData& out_mat) {
         {"max_refraction_path", &out_mat.max_refraction_path},
         {"water_foam_depth", &out_mat.water_foam_depth},
         {"water_normal_scroll_speed", &out_mat.water_normal_scroll_speed},
+        {"ssr_reflection", &out_mat.ssr_reflection},
+        {"env_reflection", &out_mat.env_reflection},
         // ECR-G09 material layering.
         {"moss_amount", &layer.moss_amount},
         {"dust_amount", &layer.dust_amount},

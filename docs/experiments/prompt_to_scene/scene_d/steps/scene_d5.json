@@ -1,0 +1,248 @@
+[
+ {
+  "tool": "scene.load",
+  "args": {
+   "scene_path": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d4.yun.scene.json"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/10/components/MeshRenderer/mesh",
+     "value": "meshes/cabin_misc_d5.glb"
+    },
+    {
+     "op": "add",
+     "path": "/entities/-",
+     "value": {
+      "id": "cabin_glass",
+      "components": {
+       "Transform": {
+        "position": [
+         11,
+         0,
+         4.6
+        ],
+        "rotation_euler_deg": [
+         0,
+         180,
+         0
+        ]
+       },
+       "MeshRenderer": {
+        "mesh": "meshes/cabin_glass_d5.glb",
+        "material": "materials/window_glass_d5.yun.mat.json",
+        "cast_shadows": false
+       }
+      }
+     }
+    },
+    {
+     "op": "add",
+     "path": "/entities/-",
+     "value": {
+      "id": "fog_far_shore",
+      "components": {
+       "Transform": {
+        "position": [
+         1350,
+         50,
+         -80
+        ],
+        "scale": [
+         700,
+         140,
+         1900
+        ]
+       },
+       "LocalFogVolume": {
+        "density": 0.009,
+        "height_falloff": 0.03,
+        "edge_softness": 0.9,
+        "noise_strength": 0.9,
+        "noise_scale_m": 90,
+        "albedo": [
+         0.92,
+         0.94,
+         1
+        ],
+        "wind_mps": [
+         2,
+         0,
+         0.5
+        ]
+       }
+      }
+     }
+    },
+    {
+     "op": "add",
+     "path": "/entities/-",
+     "value": {
+      "id": "fog_lake_mist",
+      "components": {
+       "Transform": {
+        "position": [
+         620,
+         3,
+         -120
+        ],
+        "scale": [
+         1200,
+         30,
+         1500
+        ]
+       },
+       "LocalFogVolume": {
+        "density": 0.008,
+        "height_falloff": 0.12,
+        "edge_softness": 0.8,
+        "noise_strength": 0.75,
+        "noise_scale_m": 40,
+        "albedo": [
+         0.9,
+         0.92,
+         0.96
+        ],
+        "wind_mps": [
+         1,
+         0,
+         0.3
+        ]
+       }
+      }
+     }
+    },
+    {
+     "op": "add",
+     "path": "/entities/-",
+     "value": {
+      "id": "fog_shore",
+      "components": {
+       "Transform": {
+        "position": [
+         60,
+         1,
+         -20
+        ],
+        "scale": [
+         70,
+         8,
+         90
+        ]
+       },
+       "LocalFogVolume": {
+        "density": 0.03,
+        "height_falloff": 0.5,
+        "edge_softness": 0.5,
+        "noise_strength": 0.8,
+        "noise_scale_m": 5,
+        "albedo": [
+         0.9,
+         0.92,
+         0.95
+        ],
+        "wind_mps": [
+         0.4,
+         0,
+         0.15
+        ]
+       }
+      }
+     }
+    },
+    {
+     "op": "add",
+     "path": "/entities/-",
+     "value": {
+      "id": "fog_forest_floor",
+      "components": {
+       "Transform": {
+        "position": [
+         5,
+         0.5,
+         0
+        ],
+        "scale": [
+         90,
+         5,
+         90
+        ]
+       },
+       "LocalFogVolume": {
+        "density": 0.02,
+        "height_falloff": 0.7,
+        "edge_softness": 0.4,
+        "noise_strength": 0.6,
+        "noise_scale_m": 4,
+        "albedo": [
+         0.85,
+         0.88,
+         0.9
+        ],
+        "wind_mps": [
+         0.3,
+         0,
+         0.1
+        ]
+       }
+      }
+     }
+    },
+    {
+     "op": "add",
+     "path": "/entities/-",
+     "value": {
+      "id": "fog_chimney_smoke",
+      "components": {
+       "Transform": {
+        "position": [
+         9.35,
+         6.6,
+         2.4
+        ],
+        "rotation_euler_deg": [
+         -72,
+         0,
+         0
+        ],
+        "scale": [
+         1.6,
+         7.5,
+         1.6
+        ]
+       },
+       "LocalFogVolume": {
+        "shape": "ellipsoid",
+        "density": 1.6,
+        "height_falloff": 0.05,
+        "edge_softness": 0.75,
+        "noise_strength": 0.8,
+        "noise_scale_m": 1.1,
+        "albedo": [
+         0.8,
+         0.72,
+         0.62
+        ],
+        "wind_mps": [
+         0.1,
+         0.4,
+         -0.9
+        ]
+       }
+      }
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "scene.save",
+  "args": {
+   "scene_path": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d5.yun.scene.json"
+  }
+ }
+]

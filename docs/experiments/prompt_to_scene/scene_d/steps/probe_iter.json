@@ -1,0 +1,6 @@
+[
+ {"tool":"scene.load","args":{"scene_path":"docs/experiments/prompt_to_scene/scene_d/forest_cabin_d5.yun.scene.json"}},
+ {"tool":"render.capture_aov","args":{"width":1920,"height":1080,"aovs":["lit"],"output_dir":"docs/experiments/prompt_to_scene/scene_d/out/iter_close","frames":48,"camera_entity":"review_cam"}},
+ {"tool":"scene.patch","args":{"patch":[{"op":"replace","path":"/entities/1/components/Transform","value":{"position":[24,1.7,-20],"rotation_euler_deg":[2,-45,0]}}]}},
+ {"tool":"render.capture_aov","args":{"width":960,"height":540,"aovs":["lit"],"output_dir":"docs/experiments/prompt_to_scene/scene_d/out/iter_lake","frames":24,"camera_entity":"review_cam"}}
+]

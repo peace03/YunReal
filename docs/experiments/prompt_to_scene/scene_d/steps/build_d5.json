@@ -1,0 +1,41 @@
+[
+ {
+  "tool": "mesh.generate",
+  "args": {
+   "recipe_path": "recipes/cabin_misc_d5.recipe.json",
+   "output_path": "meshes/cabin_misc_d5.glb",
+   "overwrite": true
+  }
+ },
+ {
+  "tool": "mesh.generate",
+  "args": {
+   "recipe_path": "recipes/cabin_glass_d5.recipe.json",
+   "output_path": "meshes/cabin_glass_d5.glb",
+   "overwrite": true
+  }
+ },
+ {
+  "tool": "material.write",
+  "args": {
+   "material_path": "materials/window_glass_d5.yun.mat.json",
+   "merge": false,
+   "base_color_factor": [
+    0.82,
+    0.86,
+    0.84,
+    1
+   ],
+   "metallic_factor": 0,
+   "roughness_factor": 0.04,
+   "scalars": {
+    "transmission": 1,
+    "ior": 1.52,
+    "absorption_distance": 0.4,
+    "max_refraction_path": 6,
+    "ssr_reflection": 1,
+    "env_reflection": 0.2
+   }
+  }
+ }
+]

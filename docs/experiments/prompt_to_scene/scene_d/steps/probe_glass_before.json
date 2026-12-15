@@ -1,0 +1,190 @@
+[
+ {
+  "tool": "scene.load",
+  "args": {
+   "scene_path": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d4.yun.scene.json"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/1/components/Transform",
+     "value": {
+      "position": [
+       4,
+       1.7,
+       -2.5
+      ],
+      "rotation_euler_deg": [
+       2,
+       -130,
+       0
+      ]
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/scene_d/out/probe_cabin_d4",
+   "frames": 48,
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/1/components/Transform",
+     "value": {
+      "position": [
+       8.6,
+       1.8,
+       -1.2
+      ],
+      "rotation_euler_deg": [
+       0,
+       -156,
+       0
+      ]
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/scene_d/out/probe_window_d4",
+   "frames": 48,
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/10/components/MeshRenderer/mesh",
+     "value": "meshes/cabin_misc_d5.glb"
+    },
+    {
+     "op": "add",
+     "path": "/entities/-",
+     "value": {
+      "id": "cabin_glass",
+      "components": {
+       "Transform": {
+        "position": [
+         11,
+         0,
+         4.6
+        ],
+        "rotation_euler_deg": [
+         0,
+         180,
+         0
+        ]
+       },
+       "MeshRenderer": {
+        "mesh": "meshes/cabin_glass_d5.glb",
+        "material": "materials/window_glass_d5.yun.mat.json",
+        "cast_shadows": false
+       }
+      }
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/1/components/Transform",
+     "value": {
+      "position": [
+       4,
+       1.7,
+       -2.5
+      ],
+      "rotation_euler_deg": [
+       2,
+       -130,
+       0
+      ]
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/scene_d/out/probe_cabin_glass_existing",
+   "frames": 48,
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/1/components/Transform",
+     "value": {
+      "position": [
+       8.6,
+       1.8,
+       -1.2
+      ],
+      "rotation_euler_deg": [
+       0,
+       -156,
+       0
+      ]
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/scene_d/out/probe_window_glass_existing",
+   "frames": 48,
+   "camera_entity": "review_cam"
+  }
+ }
+]

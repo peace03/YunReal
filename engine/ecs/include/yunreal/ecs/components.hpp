@@ -192,6 +192,23 @@ struct Decal {
     bool visible = true;
 };
 
+/// Local volumetric fog (valley fog, lake mist, forest-floor haze, smoke column): adds density to
+/// the froxel volumetric fog inside the entity's unit box (Transform: local [-0.5, 0.5]^3, like
+/// Decal). Needs PostProcessVolume.volumetric_fog_enabled and only shows within fog_max_distance;
+/// the 10 visible volumes nearest the camera render (render::kMaxLocalFogVolumes).
+struct LocalFogVolume {
+    std::string shape = "box";             ///< "box" | "ellipsoid"
+    f32 density = 0.05f;                   ///< extinction (1/m) at the lowest point of the volume
+    std::array<f32, 3> albedo{1.0f, 1.0f, 1.0f}; ///< linear scattering colour (smoke: grey)
+    /// 1/m exponential fall-off with world height above the volume's lowest point (0 = uniform).
+    f32 height_falloff = 0.0f;
+    f32 edge_softness = 0.3f;              ///< 0..1 share of the half-size faded at the border
+    f32 noise_strength = 0.5f;             ///< 0..1 density modulation by drifting 3D noise
+    f32 noise_scale_m = 6.0f;              ///< noise feature size (m)
+    std::array<f32, 3> wind_mps{0.3f, 0.0f, 0.1f}; ///< noise drift (rising smoke: +Y)
+    bool visible = true;
+};
+
 /// Runtime-only tag of entities created by World Partition streaming (cells and HLOD proxies):
 /// never saved, checkpointed or patched.
 struct StreamedCell {};

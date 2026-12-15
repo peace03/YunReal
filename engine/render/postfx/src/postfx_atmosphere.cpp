@@ -203,6 +203,11 @@ Result<void> run_volumetric_fog_pass(rhi::IRhiDevice& device,
     if (!ubo) {
         return std::unexpected(ubo.error());
     }
+    auto local_fog_ubo = upload_ubo_struct(
+        device, impl, pack_local_fog(settings.local_fog, inputs.camera.position, fog_max_dist));
+    if (!local_fog_ubo) {
+        return std::unexpected(local_fog_ubo.error());
+    }
 
     const rhi::TextureHandle shadow_tex =
         inputs.shadow_cascades.is_valid() ? inputs.shadow_cascades : impl.fallback_shadow_array;
@@ -216,6 +221,8 @@ Result<void> run_volumetric_fog_pass(rhi::IRhiDevice& device,
     cmd_list.set_sampler(0, 2, impl.nearest_clamp_sampler);
     cmd_list.set_storage_texture(0, 3, impl.froxel_scatter);
     cmd_list.set_texture(0, 4, cloud_shadow ? atm.cloud_shadow : impl.fallback_black_hdr);
+    cmd_list.set_uniform_buffer(0, 5, local_fog_ubo->buffer, local_fog_ubo->offset_bytes,
+                                PostFxState::kUboSlotStride);
     cmd_list.dispatch(div_ceil(PostFxState::kFroxelWidth, 8u),
                       div_ceil(PostFxState::kFroxelHeight, 8u),
                       PostFxState::kFroxelDepth,

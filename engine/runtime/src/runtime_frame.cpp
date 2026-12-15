@@ -265,6 +265,12 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     if (!motion_blur_allowed) {
         postfx_settings.volume.motion_blur_enabled = false; // accessibility.motion_blur
     }
+    // Local fog volumes (the froxel inject pass keeps the nearest kMaxLocalFogVolumes).
+    world.raw().each([&](flecs::entity e, const ecs::Transform& tr, const ecs::LocalFogVolume& fog) {
+        if (fog.visible) {
+            postfx_settings.local_fog.push_back({.volume = fog, .world = ecs::world_matrix(e, tr)});
+        }
+    });
     const rhi::TextureHandle color_lut = resolve_color_lut(postfx_settings.volume);
 
     // CameraOffset (head-bob / shake) is render-only, applied in camera space on top of Transform.

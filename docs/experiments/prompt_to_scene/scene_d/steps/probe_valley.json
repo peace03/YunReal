@@ -1,0 +1,126 @@
+[
+ {
+  "tool": "scene.load",
+  "args": {
+   "scene_path": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d5.yun.scene.json"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "add",
+     "path": "/entities/-",
+     "value": {
+      "id": "fog_valley",
+      "components": {
+       "Transform": {
+        "position": [
+         450,
+         10,
+         -60
+        ],
+        "scale": [
+         500,
+         50,
+         500
+        ]
+       },
+       "LocalFogVolume": {
+        "shape": "box",
+        "density": 0.025,
+        "albedo": [
+         0.9,
+         0.92,
+         0.97
+        ],
+        "height_falloff": 0.05,
+        "edge_softness": 0.8,
+        "noise_strength": 0.85,
+        "noise_scale_m": 60,
+        "wind_mps": [
+         1.5,
+         0,
+         0.4
+        ]
+       }
+      }
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 960,
+   "height": 540,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/scene_d/out/valley_c",
+   "frames": 32,
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/57",
+     "value": {
+      "id": "fog_valley",
+      "components": {
+       "Transform": {
+        "position": [
+         400,
+         8,
+         -60
+        ],
+        "scale": [
+         400,
+         36,
+         500
+        ]
+       },
+       "LocalFogVolume": {
+        "shape": "box",
+        "density": 0.035,
+        "albedo": [
+         0.9,
+         0.92,
+         0.97
+        ],
+        "height_falloff": 0.08,
+        "edge_softness": 0.8,
+        "noise_strength": 0.85,
+        "noise_scale_m": 40,
+        "wind_mps": [
+         1.5,
+         0,
+         0.4
+        ]
+       }
+      }
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 960,
+   "height": 540,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/scene_d/out/valley_d",
+   "frames": 32,
+   "camera_entity": "review_cam"
+  }
+ }
+]

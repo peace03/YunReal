@@ -94,6 +94,9 @@ void apply_components(flecs::entity e, const SceneComponents& sc) {
     if (sc.decal.has_value()) {
         e.set<Decal>(*sc.decal);
     }
+    if (sc.local_fog_volume.has_value()) {
+        e.set<LocalFogVolume>(*sc.local_fog_volume);
+    }
     if (sc.vfx_effect.has_value()) {
         e.set<VfxEffect>(*sc.vfx_effect);
     }
@@ -201,6 +204,10 @@ SceneComponents extract_entity_components(flecs::entity e,
     }
     if (has_comp.template operator()<Decal>()) {
         sc.decal = e.get<Decal>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<LocalFogVolume>()) {
+        sc.local_fog_volume = e.get<LocalFogVolume>();
         out_has_comps = true;
     }
     if (has_comp.template operator()<VfxEffect>()) {
@@ -852,6 +859,7 @@ Result<std::string> inspect_world_json(const World& world, std::string_view quer
         bool has_water = e.has<WaterSurface>();
         bool has_partition = e.has<WorldPartition>();
         bool has_decal = e.has<Decal>();
+        bool has_local_fog = e.has<LocalFogVolume>();
         bool has_vfx_effect = e.has<VfxEffect>();
         bool has_name = e.has<Name>();
 
@@ -939,6 +947,10 @@ Result<std::string> inspect_world_json(const World& world, std::string_view quer
                 matches = true;
             }
             if (!matches && has_decal && std::string_view("decal").find(lower_filter) != std::string_view::npos) {
+                matches = true;
+            }
+            if (!matches && has_local_fog &&
+                std::string_view("localfogvolume").find(lower_filter) != std::string_view::npos) {
                 matches = true;
             }
             if (!matches && has_vfx_effect && std::string_view("vfxeffect").find(lower_filter) != std::string_view::npos) {

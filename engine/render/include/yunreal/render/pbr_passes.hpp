@@ -181,6 +181,12 @@ struct PbrMaterialData {
     /// Water: shoreline foam depth (meters, 0 = off) and normal-map scroll speed.
     f32 water_foam_depth = 0.0f;
     f32 water_normal_scroll_speed = 0.0f;
+    /// Transparent surfaces (glass): share of the specular taken from a screen-space reflection
+    /// of the opaque scene (0 = environment only); misses and off-screen rays keep the environment.
+    f32 ssr_reflection = 0.0f;
+    /// Transparent surfaces: scale of the environment (IBL / sky) specular, < 1 where canopy or
+    /// eaves hide the sky that a window would mirror (reflection occlusion). SSR hits are unscaled.
+    f32 env_reflection = 1.0f;
     /// Rim highlight (ctx.setHighlight): rgb color, a intensity (0 = off). Added to the
     /// G-Buffer emissive before TAA, so highlighted instances batch separately.
     std::array<f32, 4> highlight{0.0f, 0.0f, 0.0f, 0.0f};

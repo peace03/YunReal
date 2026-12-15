@@ -199,7 +199,8 @@ struct alignas(16) TransparentDrawConstantsGpu {
     std::array<f32, 4> emissive_factor{0.0f, 0.0f, 0.0f, 0.0f};
     std::array<f32, 4> transmission{0.0f, 1.5f, 4.0f, 1.0f}; // factor, ior, absorption distance, max refraction path
     std::array<u32, 4> instance_params{0u, 0u, 0u, 0u};
-    std::array<f32, 4> water_params{0.0f, 0.0f, 0.0f, 0.0f}; // x: foam depth (m), y: normal scroll speed
+    // x: foam depth (m), y: normal scroll speed, z: SSR share, w: environment specular scale
+    std::array<f32, 4> water_params{0.0f, 0.0f, 0.0f, 1.0f};
     std::array<f32, 4> uv_matrix{1.0f, 0.0f, 0.0f, 1.0f};    // material UV transform (uv_matrix_of)
     std::array<f32, 4> uv_offset{0.0f, 0.0f, 0.0f, 0.0f};    // xy: UV offset
 };

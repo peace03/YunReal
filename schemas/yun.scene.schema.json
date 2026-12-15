@@ -474,6 +474,22 @@
             "visible": { "type": "boolean", "default": true }
           }
         },
+        "LocalFogVolume": {
+          "type": "object",
+          "additionalProperties": false,
+          "$comment": "Local volumetric fog (valley fog, lake mist, smoke column): adds froxel fog density inside the entity's unit box (Transform local [-0.5, 0.5]^3). Needs PostProcessVolume.volumetric_fog_enabled; shows within fog_max_distance; the 10 visible volumes nearest the camera render.",
+          "properties": {
+            "shape": { "type": "string", "enum": ["box", "ellipsoid"], "default": "box" },
+            "density": { "type": "number", "minimum": 0.0, "default": 0.05 },
+            "albedo": { "type": "array", "items": { "type": "number", "minimum": 0.0 }, "minItems": 3, "maxItems": 3, "default": [1.0, 1.0, 1.0] },
+            "height_falloff": { "type": "number", "minimum": 0.0, "default": 0.0 },
+            "edge_softness": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.3 },
+            "noise_strength": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.5 },
+            "noise_scale_m": { "type": "number", "exclusiveMinimum": 0.0, "default": 6.0 },
+            "wind_mps": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "default": [0.3, 0.0, 0.1] },
+            "visible": { "type": "boolean", "default": true }
+          }
+        },
         "VfxEffect": {
           "type": "object",
           "required": ["recipe"],

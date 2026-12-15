@@ -155,6 +155,21 @@ export interface Decal {
     sort_order?: number;
     visible?: boolean;
 }
+/** Local volumetric fog (valley fog, lake mist, smoke): the entity's unit box adds froxel fog density. */
+export interface LocalFogVolume {
+    /** "box" | "ellipsoid". */
+    shape?: string;
+    /** Extinction (1/m) at the volume's lowest point. */
+    density?: number;
+    albedo?: [number, number, number];
+    /** 1/m fall-off with height above the lowest point (0 = uniform). */
+    height_falloff?: number;
+    edge_softness?: number;
+    noise_strength?: number;
+    noise_scale_m?: number;
+    wind_mps?: [number, number, number];
+    visible?: boolean;
+}
 
 /** ECR-G01 terrain material layer: textures tile in world XZ every tiling_m meters. */
 export interface TerrainLayer {
