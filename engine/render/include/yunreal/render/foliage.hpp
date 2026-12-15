@@ -116,6 +116,9 @@ struct PbrFoliageData {
     std::vector<FoliageInteractor> interactors;      ///< at most kMaxFoliageInteractors
     std::vector<FoliageInteractor> prev_interactors;
     bool occlusion_culling = true; ///< 2-phase Hi-Z (false = frustum/distance only)
+    /// CSM cascades (from the nearest) whose casters use the LOD1 mesh; later cascades draw every
+    /// caster of a species with an impostor as that impostor (4 = mesh casters in every cascade).
+    u32 shadow_mesh_cascades = 4;
 };
 
 /// GPU counters of one completed foliage frame (read back without waiting).
@@ -152,15 +155,26 @@ struct SplatView {
     u32 height = 0;
 };
 
+/// Density accounting of one species' scatter (placements excluded): `requested` = instances the
+/// density and rules ask for (estimated from the coarser grid when density x area exceeds
+/// 4 x max_instances), `kept` = instances left after the max_instances thinning. kept < requested
+/// means max_instances cut the density.
+struct ScatterBudget {
+    u64 requested = 0;
+    u32 kept = 0;
+};
+
 struct ScatterResult {
     std::vector<FoliageInstance> instances; ///< sorted by species, then chunk
     std::vector<std::array<u32, 2>> ranges; ///< (first, count) per species
+    std::vector<ScatterBudget> budget;      ///< per species
 };
 
 /// Deterministic jittered-grid scatter of every species (same inputs = same bytes). Rules:
 /// density, height range, slope (normal.y >= min_normal_y), splat weight, holes and max_instances.
 /// FoliageSpecies.placements (first kMaxFoliagePlacements finite ones with scale > 0) are added as
 /// given and never thinned: the scatter is thinned to max_instances minus their count.
+/// ScatterResult.budget reports per species how much of the requested density was kept.
 [[nodiscard]] ScatterResult scatter_foliage(const ecs::FoliageField& field, const HeightfieldView& terrain,
                                             std::span<const SplatView> splats);
 

@@ -1,0 +1,188 @@
+{
+ "frames": 120,
+ "pass_samples": 5,
+ "width": 1920,
+ "height": 1080,
+ "variants": [
+  {
+   "name": "base",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d5.yun.scene.json",
+   "steps": []
+  },
+  {
+   "name": "no_ferns",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d5.yun.scene.json",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/5/density_per_m2",
+        "value": 0
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/6/density_per_m2",
+        "value": 0
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/7/density_per_m2",
+        "value": 0
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/5/placements",
+        "value": []
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/6/placements",
+        "value": []
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/7/placements",
+        "value": []
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "no_nettles",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d5.yun.scene.json",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/8/density_per_m2",
+        "value": 0
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/9/density_per_m2",
+        "value": 0
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/8/placements",
+        "value": []
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/9/placements",
+        "value": []
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "no_shrubs",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d5.yun.scene.json",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/10/density_per_m2",
+        "value": 0
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/11/density_per_m2",
+        "value": 0
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/12/density_per_m2",
+        "value": 0
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/10/placements",
+        "value": []
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/11/placements",
+        "value": []
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/12/placements",
+        "value": []
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "no_farforest",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d5.yun.scene.json",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/14/density_per_m2",
+        "value": 0
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/15/density_per_m2",
+        "value": 0
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/14/placements",
+        "value": []
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/15/placements",
+        "value": []
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "no_sapling",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d5.yun.scene.json",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/13/density_per_m2",
+        "value": 0
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/13/placements",
+        "value": []
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

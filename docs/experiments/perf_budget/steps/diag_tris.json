@@ -1,0 +1,12 @@
+{
+ "frames": 60,
+ "pass_samples": 3,
+ "width": 1920,
+ "height": 1080,
+ "variants": [
+  {
+   "name": "base",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d5.yun.scene.json"
+  }
+ ]
+}

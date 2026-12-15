@@ -22,6 +22,10 @@ namespace {
 
 } // namespace
 
+u32 PbrPipeline::csm_resolution(const PbrLightData& lights, u32 fallback) noexcept {
+    return lights.sun.shadow_resolution == 0u ? fallback : std::clamp(lights.sun.shadow_resolution, 256u, 4096u);
+}
+
 void PbrPipeline::compute_csm_cascades(const PbrCameraData& camera,
                                        const PbrLightData& lights,
                                        u32 shadow_map_resolution,

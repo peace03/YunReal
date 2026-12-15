@@ -35,6 +35,7 @@ export interface DirectionalLight {
     intensity_lux: number;
     cast_shadows: boolean;
     shadow_max_distance?: number;
+    shadow_resolution?: number;
 }
 
 export interface PointLight {

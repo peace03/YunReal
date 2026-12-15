@@ -48,6 +48,10 @@ struct DirectionalLight {
     /// Sun shadow range (m): the 4 CSM cascades cover [near, min(Camera.far_plane, this)], so a
     /// shorter range means denser near-field shadows. <= 0 = no cap (the camera far plane).
     f32 shadow_max_distance = 120.0f;
+    /// Texels per side of each CSM cascade (clamped to 256-4096; 0 = the renderer default, 2048 in
+    /// the runtime). Lower values cut the cost of alpha-tested casters (foliage) that fill the near
+    /// cascades, at the price of softer shadows.
+    u32 shadow_resolution = 0;
 };
 
 struct PointLight {
@@ -394,6 +398,11 @@ struct FoliageField {
     /// Skip instances inside the Terrain's holes (the renderer's valid ones); false = scatter over them.
     bool respect_holes = false;
     bool visible = true;
+    /// Sun shadow cascades (0-4, from the nearest) whose casters use the species' LOD1 mesh. Later
+    /// cascades draw every caster of a species with an impostor as that impostor: far cascade
+    /// texels are coarser than the mesh card detail, and the mesh casters cost most of the shadow
+    /// time. 4 = mesh casters in every cascade.
+    u32 shadow_mesh_cascades = 4;
 };
 
 /// Global wind field (ECR-G04, first one in the world): drives foliage trunk sway, branch flutter

@@ -1,0 +1,18 @@
+[
+ {
+  "tool": "render.compare_golden",
+  "args": {
+   "candidate_path": "docs/experiments/perf_budget/out/all_player/lit.png",
+   "golden_path": "docs/experiments/perf_budget/out/nw_ref_player/lit.png",
+   "flip_threshold": 0.05
+  }
+ },
+ {
+  "tool": "render.compare_golden",
+  "args": {
+   "candidate_path": "docs/experiments/perf_budget/out/all_review_cam/lit.png",
+   "golden_path": "docs/experiments/perf_budget/out/nw_ref_review_cam/lit.png",
+   "flip_threshold": 0.05
+  }
+ }
+]

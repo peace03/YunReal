@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <format>
 #include <limits>
 
 namespace yr::runtime {
@@ -264,6 +265,20 @@ Result<void> EngineRuntime::Impl::build_foliage(const ecs::Transform& tr, const 
         scatter_field, {.heights = *heights, .width = t.heightmap_width, .depth = t.heightmap_height,
             .spacing_m = t.sample_spacing_m, .origin = tr.position, .holes = holes},
         splats);
+    // max_instances thins every species uniformly (and coarsens the grid of very dense ones first):
+    // say so instead of silently drawing a sparser field than the scene asks for.
+    for (usize i = 0; i < scattered.budget.size(); ++i) {
+        const auto& b = scattered.budget[i];
+        if (b.requested == 0u || b.kept >= b.requested) continue;
+        const f64 kept = static_cast<f64>(b.kept) / static_cast<f64>(b.requested);
+        if (kept > 0.995) continue; // grid rounding, not the budget
+        ++foliage_gpu.density_cut_species;
+        foliage_gpu.min_density_kept = std::min(foliage_gpu.min_density_kept, static_cast<f32>(kept));
+        log_warn(std::format("FoliageField species {} ({}): density_per_m2 {} cut to {}% by max_instances {} ({} of ~{} "
+                             "scattered instances); raise max_instances or lower density_per_m2.",
+                             i, f.species[i].mesh, f.species[i].density_per_m2, std::lround(kept * 100.0),
+                             f.max_instances, b.kept, b.requested));
+    }
     render::PbrFoliageData& d = foliage_gpu.data;
     d.instance_count = static_cast<u32>(scattered.instances.size());
     if (d.instance_count > 0u) {
@@ -391,6 +406,7 @@ void EngineRuntime::Impl::update_foliage_render() {
     d.wind = wind;
     d.interactors = std::move(interactors);
     foliage_gpu.has_prev = true;
+    d.shadow_mesh_cascades = field->shadow_mesh_cascades;
     pbr_pipeline.set_foliage(d);
     foliage_gpu.rendered = true;
 }
@@ -410,7 +426,9 @@ ai_bridge::FoliageFrameReport EngineRuntime::Impl::foliage_frame_report() {
             .phase2_recovered = s.phase2_recovered,
             .shadow_casters = s.shadow_casters,
             .draw_calls = s.camera_draw_calls,
-            .shadow_draw_calls = s.shadow_draw_calls};
+            .shadow_draw_calls = s.shadow_draw_calls,
+            .density_cut_species = foliage_gpu.density_cut_species,
+            .min_density_kept = foliage_gpu.min_density_kept};
 }
 
 } // namespace yr::runtime

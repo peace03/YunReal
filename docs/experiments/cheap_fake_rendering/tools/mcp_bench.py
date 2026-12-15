@@ -73,19 +73,23 @@ def run_variant(v, cfg, log_path):
         log.close()
     passes = {}
     draws = {}
+    tris = {}
     for s in samples:
-        ms, dc = {}, {}
+        ms, dc, tc = {}, {}, {}
         for ps in s.get("passes", []):  # same-named passes (bloom mips) are summed per frame
             ms[ps["pass_name"]] = ms.get(ps["pass_name"], 0.0) + ps["gpu_time_ms"]
             dc[ps["pass_name"]] = dc.get(ps["pass_name"], 0) + ps.get("draw_calls", 0)
+            tc[ps["pass_name"]] = tc.get(ps["pass_name"], 0) + ps.get("triangles", 0)
         for k in ms:
             passes.setdefault(k, []).append(ms[k])
             draws.setdefault(k, []).append(dc[k])
+            tris.setdefault(k, []).append(tc[k])
     return {
         "p50_ms": long.get("p50_ms"), "p95_ms": long.get("p95_ms"),
         "gpu_ms": statistics.median([s.get("total_gpu_ms", 0.0) for s in samples]),
         "passes": {k: statistics.median(x) for k, x in passes.items()},
         "draw_calls": {k: statistics.median(x) for k, x in draws.items()},
+        "triangles": {k: statistics.median(x) for k, x in tris.items()},
         "validation_errors": long.get("validation_errors"), "foliage": long.get("foliage"),
     }
 
@@ -121,6 +125,7 @@ def main():
             "gpu_ms": statistics.median(x["gpu_ms"] for x in rs),
             "passes": {k: statistics.median(x["passes"].get(k, 0.0) for x in rs) for k in names},
             "draw_calls": {k: statistics.median(x["draw_calls"].get(k, 0) for x in rs) for k in names},
+            "triangles": {k: statistics.median(x.get("triangles", {}).get(k, 0) for x in rs) for k in names},
         }
     with open(os.path.join(out_dir, stem + ".bench.json"), "w", encoding="utf-8") as f:
         json.dump({"config": cfg, "runs": runs, "summary": summary}, f, indent=1)
@@ -128,7 +133,7 @@ def main():
         print(f"== {name}: p50 {s['p50_ms']:.3f} p95 {s['p95_ms']:.3f} gpu {s['gpu_ms']:.3f}")
         for k, ms in sorted(s["passes"].items(), key=lambda kv: -kv[1]):
             if ms >= 0.005:
-                print(f"   {k:40s} {ms:8.3f} ms  draws {s['draw_calls'][k]}")
+                print(f"   {k:40s} {ms:8.3f} ms  draws {s['draw_calls'][k]}  tris {s['triangles'][k]:.0f}")
 
 
 if __name__ == "__main__":

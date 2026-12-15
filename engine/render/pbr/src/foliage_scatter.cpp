@@ -38,6 +38,7 @@ ScatterResult scatter_foliage(const ecs::FoliageField& field, const HeightfieldV
     ScatterResult out;
     const usize species_count = std::min<usize>(field.species.size(), kMaxFoliageSpecies);
     out.ranges.assign(species_count, {0u, 0u});
+    out.budget.assign(species_count, {});
     if (terrain.width < 2u || terrain.depth < 2u || terrain.spacing_m <= 0.0f ||
         terrain.heights.size() < static_cast<usize>(terrain.width) * terrain.depth) {
         return out;
@@ -97,11 +98,14 @@ ScatterResult scatter_foliage(const ecs::FoliageField& field, const HeightfieldV
         if (!scatter_area || scatter_budget == 0u || !(sp.density_per_m2 > 0.0f) || !std::isfinite(sp.density_per_m2)) {
             continue;
         }
-        // ponytail: over-budget densities coarsen the grid to 4x max_instances cells (the final
-        // thinning caps the count anyway); a 4 km^2 field at 100/m^2 would otherwise loop 400M times.
+        // Over-budget densities coarsen the grid to 4x max_instances cells (the final thinning caps
+        // the count anyway); a 4 km^2 field at 100/m^2 would otherwise loop 400M times. Each coarse
+        // candidate stands for `coarsen` requested ones in the budget report.
         const f64 cells = static_cast<f64>(w) * d * sp.density_per_m2;
         const f64 budget = 4.0 * static_cast<f64>(field.max_instances);
-        const f32 cell = static_cast<f32>(std::sqrt((cells > budget ? cells / budget : 1.0) / sp.density_per_m2));
+        const f64 coarsen = cells > budget ? cells / budget : 1.0;
+        const f32 cell = static_cast<f32>(std::sqrt(coarsen / sp.density_per_m2));
+        const usize first_candidate = all.size();
         const u32 nx = static_cast<u32>(std::ceil(w / cell));
         const u32 nz = static_cast<u32>(std::ceil(d / cell));
         Rng rng(static_cast<u64>(field.seed) * 0x9E3779B97F4A7C15ull + si + 1u);
@@ -139,6 +143,7 @@ ScatterResult scatter_foliage(const ecs::FoliageField& field, const HeightfieldV
                                .order = (chunk_key(wx, wz) << 32u) | (all.size() & 0xFFFFFFFFull)});
             }
         }
+        out.budget[si].requested = static_cast<u64>(std::llround(static_cast<f64>(all.size() - first_candidate) * coarsen));
     }
     if (all.size() > scatter_budget) {
         // Uniform thinning: keep the scatter_budget smallest (seed, index) keys.
@@ -152,6 +157,7 @@ ScatterResult scatter_foliage(const ecs::FoliageField& field, const HeightfieldV
         for (const u64 k : keys) kept.push_back(all[k & 0xFFFFFFFFull]);
         all = std::move(kept);
     }
+    for (const Candidate& c : all) ++out.budget[c.instance.species].kept;
     // Placements sort after the scatter of their chunk (scatter indices stay as before).
     for (Candidate& c : placed) c.order |= 0x80000000ull;
     all.insert(all.end(), placed.begin(), placed.end());

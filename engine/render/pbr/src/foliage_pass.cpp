@@ -227,7 +227,8 @@ namespace {
     const PbrMaterialData* m = d.mesh != nullptr ? &d.mesh->parts[d.part].material
                                                  : (s.lod0.parts.empty() ? nullptr : &s.lod0.parts[0].material);
     // Mesh casters span [0, impostor transition): no fade-in, the fade-out meets the impostor casters.
-    const bool no_fade_in = d.lod == 0u || (d.shadow && d.mesh != nullptr);
+    // Impostor-only cascades draw every caster as an impostor, from distance 0.
+    const bool no_fade_in = d.lod == 0u || (d.shadow && (d.mesh != nullptr || d.impostor_only));
     c.lod_params = {no_fade_in ? -1.0f : ends[d.lod - 1u], ends[d.lod], ends[3], 0.0f};
     if (m != nullptr) {
         c.base_color = m->base_color_factor;

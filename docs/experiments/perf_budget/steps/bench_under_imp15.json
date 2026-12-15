@@ -1,0 +1,65 @@
+{
+ "frames": 300,
+ "pass_samples": 5,
+ "width": 1920,
+ "height": 1080,
+ "variants": [
+  {
+   "name": "base",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d5.yun.scene.json"
+  },
+  {
+   "name": "under_imp15",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d5.yun.scene.json",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/5/impostor_distance_m",
+        "value": 15
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/6/impostor_distance_m",
+        "value": 15
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/7/impostor_distance_m",
+        "value": 15
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/8/impostor_distance_m",
+        "value": 15
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/9/impostor_distance_m",
+        "value": 15
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/10/impostor_distance_m",
+        "value": 15
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/11/impostor_distance_m",
+        "value": 15
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/12/impostor_distance_m",
+        "value": 15
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

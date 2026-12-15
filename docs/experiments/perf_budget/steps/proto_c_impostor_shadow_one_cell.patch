@@ -1,0 +1,23 @@
+--- a/shaders/pbr/foliage_impostor.slang
++++ b/shaders/pbr/foliage_impostor.slang
+@@ -221,14 +221,12 @@
+     }
+     float2 grad_x = ddx(input.local01.xy) * float2(0.5f, -0.5f) / float(kImpostorGrid);
+     float2 grad_y = ddy(input.local01.xy) * float2(0.5f, -0.5f) / float(kImpostorGrid);
+-    float alpha = 0.0f;
+-    for (uint k = 0u; k < 3u; ++k) {
+-        float2 l = k == 0u ? input.local01.xy : (k == 1u ? input.local01.zw : input.local2);
+-        if (all(abs(l) <= 1.0f)) {
+-            alpha += input.weights[k] *
+-                     g_impostor_albedo.SampleGrad(g_impostor_sampler, impostor_cell_uv(input.cells[k], l), grad_x, grad_y).a;
+-        }
+-    }
++    uint k = input.weights.x >= input.weights.y ? (input.weights.x >= input.weights.z ? 0u : 2u)
++                                                 : (input.weights.y >= input.weights.z ? 1u : 2u);
++    float2 l = k == 0u ? input.local01.xy : (k == 1u ? input.local01.zw : input.local2);
++    float alpha = all(abs(l) <= 1.0f)
++                      ? g_impostor_albedo.SampleGrad(g_impostor_sampler, impostor_cell_uv(input.cells[k], l), grad_x, grad_y).a
++                      : 0.0f;
+     if (foliage_impostor_alpha_clip(alpha, input.position.xy, impostor_mip(grad_x, grad_y))) {
+         discard;
+     }

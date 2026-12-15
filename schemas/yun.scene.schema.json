@@ -97,7 +97,8 @@
             "color": { "$ref": "#/$defs/Vec3" },
             "intensity_lux": { "type": "number", "minimum": 0.0 },
             "cast_shadows": { "type": "boolean" },
-            "shadow_max_distance": { "type": "number", "default": 120.0, "$comment": "CSM range (m) = min(Camera.far_plane, this); <= 0 = camera far plane" }
+            "shadow_max_distance": { "type": "number", "default": 120.0, "$comment": "CSM range (m) = min(Camera.far_plane, this); <= 0 = camera far plane" },
+            "shadow_resolution": { "type": "integer", "minimum": 0, "maximum": 4096, "default": 0, "$comment": "texels per side of each CSM cascade (clamped to 256-4096); 0 = renderer default (2048)" }
           }
         },
         "PointLight": {
@@ -271,7 +272,8 @@
             "area_max": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
             "placement_masks": { "type": "array", "items": { "type": "string", "minLength": 1 }, "maxItems": 2 },
             "respect_holes": { "type": "boolean", "default": false },
-            "visible": { "type": "boolean", "default": true }
+            "visible": { "type": "boolean", "default": true },
+            "shadow_mesh_cascades": { "type": "integer", "minimum": 0, "maximum": 4, "default": 4 }
           }
         },
         "WindSettings": {

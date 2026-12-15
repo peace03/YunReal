@@ -59,5 +59,7 @@
 | D3 | 대안 ① D2 + 지형 생성(`terrain.generate`)과 시각 기반 동적 하늘(`time_of_day_h`) | 실사도 개선 1단계, [`LOG_D3.md`](LOG_D3.md) |
 | D4 | 대안 ② D3 + CC0 스캔 에셋 보강(소나무·어린 전나무·관목·바닥 소품, 오두막 스캔 재질 + 디테일 레시피), 원경 산 임포스터 산포를 지형 배치 마스크와 엮음 | 실사도 개선 2단계, [`LOG_D4.md`](LOG_D4.md) |
 | D5 | 대안 ③ D4 + 엔진 국소 안개 볼륨(`LocalFogVolume`: 계곡·물가·숲 바닥 안개, 굴뚝 연기)과 유리 반사 출처(`ssr_reflection`·`env_reflection`)로 창 유리 렌더 | 실사도 개선 3단계, [`LOG_D5.md`](LOG_D5.md) |
+| D6 | D5 그대로, 저비용 가짜 렌더링 ①③⑤를 켠 main에서 재측정 | 재측정, [`LOG_D6.md`](LOG_D6.md) |
+| D7 | D5 + 성능 예산 확보: 먼 그림자 캐스케이드 임포스터 캐스터(`shadow_mesh_cascades`), 그림자 맵 1024(`shadow_resolution`), 관목 임포스터 14 m. 1080p p50 16.62 → 10.98 ms | 성능 예산 1단계, [`LOG_D7.md`](LOG_D7.md), [`../perf_budget/REPORT.md`](../perf_budget/REPORT.md) |
 
 기준에 못 미친 경로는 [`IMPOSSIBLE.md`](IMPOSSIBLE.md)에 이유와 함께 기록한다.

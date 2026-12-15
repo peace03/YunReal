@@ -1,0 +1,37 @@
+[
+ {
+  "op": "add",
+  "path": "/entities/4/components/FoliageField/shadow_mesh_cascades",
+  "value": 0
+ },
+ {
+  "op": "replace",
+  "path": "/entities/4/components/FoliageField/species/10/lod1_distance_m",
+  "value": 10
+ },
+ {
+  "op": "replace",
+  "path": "/entities/4/components/FoliageField/species/10/impostor_distance_m",
+  "value": 14
+ },
+ {
+  "op": "replace",
+  "path": "/entities/4/components/FoliageField/species/11/lod1_distance_m",
+  "value": 10
+ },
+ {
+  "op": "replace",
+  "path": "/entities/4/components/FoliageField/species/11/impostor_distance_m",
+  "value": 14
+ },
+ {
+  "op": "replace",
+  "path": "/entities/4/components/FoliageField/species/12/lod1_distance_m",
+  "value": 10
+ },
+ {
+  "op": "replace",
+  "path": "/entities/4/components/FoliageField/species/12/impostor_distance_m",
+  "value": 14
+ }
+]

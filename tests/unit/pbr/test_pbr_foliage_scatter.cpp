@@ -220,3 +220,31 @@ TEST_CASE("Foliage placements are kept exactly, skip the rules and are never thi
     fx.field.area_max = {10.0f, 30.0f};
     CHECK(fx.run().instances.size() == 3u);
 }
+
+TEST_CASE("Foliage scatter reports the density max_instances cut per species", "[pbr][foliage][scatter][budget]") {
+    Fixture fx;
+    const auto full = fx.run();
+    REQUIRE(full.budget.size() == 2u);
+    for (usize s = 0; s < 2u; ++s) { // enough budget: everything requested is kept
+        CHECK(full.budget[s].kept == full.ranges[s][1]);
+        CHECK(full.budget[s].requested == full.budget[s].kept);
+    }
+    // 128 x 128 m at 0.5/m^2 = 8192 grass cells > 4 x 1000: the grass grid is coarsened, then both
+    // species are thinned to 1000 together. The report still sees the full request.
+    fx.field.max_instances = 1000;
+    const auto cut = fx.run();
+    REQUIRE(cut.budget.size() == 2u);
+    CHECK(cut.budget[0].kept + cut.budget[1].kept == 1000u);
+    for (usize s = 0; s < 2u; ++s) {
+        CHECK(cut.budget[s].kept == cut.ranges[s][1]);
+        CHECK(cut.budget[s].kept < cut.budget[s].requested);
+    }
+    CHECK(cut.budget[1].requested == full.budget[1].requested); // rock: same grid, exact count
+    const f64 grass_ratio = static_cast<f64>(cut.budget[0].requested) / static_cast<f64>(full.budget[0].requested);
+    CHECK(std::abs(grass_ratio - 1.0) < 0.1); // grass: estimated from the coarse grid
+    // Placements are not part of the scatter budget.
+    fx.field.species[1].placements = {{.position = {5.0f, 0.0f, 5.0f}}};
+    const auto placed = fx.run();
+    CHECK(placed.budget[1].kept + placed.budget[0].kept == 999u);
+    CHECK(placed.ranges[1][1] == placed.budget[1].kept + 1u);
+}

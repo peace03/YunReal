@@ -116,6 +116,9 @@ public:
                                                RdgPassCallback callback = {});
     [[nodiscard]] Result<void> set_pass_callback(std::string_view pass_name,
                                                  RdgPassCallback callback);
+    /// Overrides the fixed extent of a declared texture resource (e.g. a scene's shadow map size
+    /// over the JSON default); NotFound when absent, InvalidArgument for a zero extent.
+    [[nodiscard]] Result<void> set_resource_extent(std::string_view name, u32 width, u32 height);
     [[nodiscard]] Result<void> import_external_texture(std::string_view name,
                                                        rhi::TextureHandle texture);
     [[nodiscard]] Result<void> mark_output(std::string_view resource_name);

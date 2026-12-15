@@ -634,6 +634,9 @@ public:
                                                 std::string_view hdri_or_preset = {});
     /// `hdri_or_preset` of the last successful bake_ibl (empty before the first one).
     [[nodiscard]] const std::string& ibl_source() const noexcept;
+    /// CSM texels per side for `lights`: DirectionalLight.shadow_resolution clamped to 256-4096,
+    /// or `fallback` (the graph / pipeline size) when it is 0.
+    [[nodiscard]] static u32 csm_resolution(const PbrLightData& lights, u32 fallback) noexcept;
     static void compute_csm_cascades(const PbrCameraData& camera,
                                      const PbrLightData& lights,
                                      u32 shadow_map_resolution,

@@ -104,6 +104,13 @@ Result<void> PbrPipeline::register_with_rdg(RenderGraph& graph,
             return std::unexpected(add_res.error());
         }
     }
+    // DirectionalLight.shadow_resolution (when set) wins over the graph's declared cascade size.
+    if (lights.sun.shadow_resolution != 0u) {
+        const u32 res = csm_resolution(lights, shadow_res);
+        if (auto r = graph.set_resource_extent("shadow_cascades", res, res); !r) {
+            return std::unexpected(r.error());
+        }
+    }
 
     if (auto r = register_or_update_rdg_pass(
             graph,

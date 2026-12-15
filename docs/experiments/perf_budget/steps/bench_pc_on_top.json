@@ -1,0 +1,106 @@
+{
+ "frames": 300,
+ "pass_samples": 5,
+ "width": 1920,
+ "height": 1080,
+ "variants": [
+  {
+   "name": "gentle_sr",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d5.yun.scene.json",
+   "cwd": "docs/experiments/perf_budget/out/sr1024",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "add",
+        "path": "/entities/4/components/FoliageField/shadow_mesh_cascades",
+        "value": 0
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/10/lod1_distance_m",
+        "value": 10
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/10/impostor_distance_m",
+        "value": 14
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/11/lod1_distance_m",
+        "value": 10
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/11/impostor_distance_m",
+        "value": 14
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/12/lod1_distance_m",
+        "value": 10
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/12/impostor_distance_m",
+        "value": 14
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "gentle_all",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d5.yun.scene.json",
+   "cwd": "docs/experiments/perf_budget/out/sp",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "add",
+        "path": "/entities/4/components/FoliageField/shadow_mesh_cascades",
+        "value": 0
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/10/lod1_distance_m",
+        "value": 10
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/10/impostor_distance_m",
+        "value": 14
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/11/lod1_distance_m",
+        "value": 10
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/11/impostor_distance_m",
+        "value": 14
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/12/lod1_distance_m",
+        "value": 10
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/12/impostor_distance_m",
+        "value": 14
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

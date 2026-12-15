@@ -185,14 +185,19 @@ Result<void> FoliagePassState::prepare_frame(rhi::IRhiDevice& device) {
         for (u32 s = 0; s < d.species.size(); ++s) {
             const PbrFoliageSpecies& sp = d.species[s];
             if (!sp.cast_shadows) continue;
-            push_mesh_draws(shadow_draws, arg, lod_mesh(sp, 1u),
-                            {.counter = foliage_shadow_counter(c, s),
-                             .list_offset = (kFoliageRegionShadow + c) * total + sp.first_instance,
-                             .species = s, .lod = 1u, .group = c, .shadow = true});
+            // Cascades from shadow_mesh_cascades on draw a species with an impostor as impostors only.
+            const bool impostor_only = foliage_has_impostor(sp) && c >= d.shadow_mesh_cascades;
+            if (!impostor_only) {
+                push_mesh_draws(shadow_draws, arg, lod_mesh(sp, 1u),
+                                {.counter = foliage_shadow_counter(c, s),
+                                 .list_offset = (kFoliageRegionShadow + c) * total + sp.first_instance,
+                                 .species = s, .lod = 1u, .group = c, .shadow = true});
+            }
             if (foliage_has_impostor(sp)) {
                 shadow_draws.push_back({.arg = arg++, .counter = foliage_shadow_impostor_counter(c, s),
                                         .list_offset = (kFoliageRegionShadowImpostor + c) * total + sp.first_instance,
-                                        .species = s, .lod = 2u, .group = c, .shadow = true});
+                                        .species = s, .lod = 2u, .group = c, .shadow = true,
+                                        .impostor_only = impostor_only});
             }
         }
     }
@@ -312,7 +317,7 @@ Result<void> FoliagePassState::cull_shadows(FoliageContext& ctx, rhi::IRhiComman
         const auto planes = extract_planes(csm.light_view_proj[k]);
         for (u32 p = 0; p < 4u; ++p) c.shadow_planes[k * 4u + p] = planes[p]; // sides only, no near/far
     }
-    c.params = {0u, 0u, cascades, 0u};
+    c.params = {std::min(data->shadow_mesh_cascades, cascades), 0u, cascades, 0u}; // x: mesh caster cascades
     auto cb = ctx.ubo.upload(ctx.device, as_bytes(c));
     if (!cb) return std::unexpected(cb.error());
     cmd.set_compute_pipeline(cs_cull_shadow);

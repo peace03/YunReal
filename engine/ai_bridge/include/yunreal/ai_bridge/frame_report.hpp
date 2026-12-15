@@ -35,6 +35,8 @@ struct FoliageFrameReport {
     u32 shadow_casters = 0;     ///< summed over cascades
     u32 draw_calls = 0;         ///< indirect G-Buffer draws (both phases)
     u32 shadow_draw_calls = 0;  ///< indirect shadow draws (all cascades)
+    u32 density_cut_species = 0; ///< species whose density_per_m2 the max_instances budget cut (warned at load)
+    f32 min_density_kept = 1.0f; ///< smallest share of the requested scatter kept over the species
 };
 
 /// A frame longer than this misses 60 FPS.

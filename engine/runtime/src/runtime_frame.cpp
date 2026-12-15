@@ -362,7 +362,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
 
     // Pass exact CSM cascade matrices to volumetric fog for aligned god rays.
     render::CsmCascadeData csm_for_fog{};
-    render::PbrPipeline::compute_csm_cascades(camera, lights, 2048u, csm_for_fog);
+    render::PbrPipeline::compute_csm_cascades(camera, lights, render::PbrPipeline::csm_resolution(lights, 2048u), csm_for_fog);
     for (u32 c = 0; c < render::CsmCascadeData::kMaxCascades; ++c) {
         std::memcpy(&postfx_settings.csm_light_view_proj[c], csm_for_fog.light_view_proj[c].data(), sizeof(Mat4));
     }

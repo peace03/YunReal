@@ -20,7 +20,7 @@ struct FoliageCullConstants {
     float4 shadow_planes[16];   // 4 side planes per cascade
     float4 camera;              // xyz: LOD camera position
     uint4 counts;               // x: total instances, yz: Hi-Z size, w: Hi-Z mips
-    uint4 params;               // x: phase, y: Hi-Z test on, z: cascade count, w: reset/draw start
+    uint4 params;               // x: phase (shadow cull: mesh caster cascades), y: Hi-Z test on, z: cascade count, w: reset/draw start
     uint4 params2;              // x: reset/draw count, y: species count (cull passes)
 };
 
@@ -149,7 +149,9 @@ void cs_cull_late(uint3 tid : SV_DispatchThreadID) {
 
 // CSM casters: LOD1 mesh up to the impostor transition, impostors while their LOD is active (the
 // two overlap in the dithered fade band), side planes only (no near test: casters behind the
-// camera or above the cascade still shade the visible ground).
+// camera or above the cascade still shade the visible ground). Cascades from params.x on draw
+// every caster of a species with an impostor as its impostor (no mesh, no fade band): their
+// texels are too coarse for the LOD1 card detail.
 void append_shadow(uint counter, uint region, uint index, FoliageSpeciesGpu sp) {
     uint slot;
     InterlockedAdd(g_counters[counter], 1u, slot);
@@ -178,12 +180,14 @@ void cs_cull_shadow(uint3 tid : SV_DispatchThreadID) {
     float3 c;
     float r;
     instance_sphere(inst, sp, c, r);
+    bool has_impostor = (sp.info.z & 1u) != 0u;
     for (uint cascade = 0u; cascade < g_cull.params.z; ++cascade) {
         if (in_planes(c, r, 1u + cascade * 4u, 4u)) {
-            if (mesh) {
+            bool impostor_only = has_impostor && cascade >= g_cull.params.x;
+            if (mesh && !impostor_only) {
                 append_shadow(kCounterShadow + cascade * 16u + inst.species, kRegionShadow + cascade, i, sp);
             }
-            if (impostor) {
+            if (impostor || impostor_only) {
                 append_shadow(kCounterShadowImpostor + cascade * 16u + inst.species, kRegionShadowImpostor + cascade,
                               i, sp);
             }

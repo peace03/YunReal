@@ -110,6 +110,27 @@ Result<void> RenderGraph::set_pass_callback(std::string_view pass_name, RdgPassC
     return {};
 }
 
+Result<void> RenderGraph::set_resource_extent(std::string_view name, u32 width, u32 height) {
+    if (width == 0u || height == 0u) {
+        return make_error(ErrorCode::InvalidArgument, "RDG resource extent must be greater than zero.",
+                          std::string(name));
+    }
+    if (!impl_) {
+        return make_error(ErrorCode::NotFound, "RDG resource not found: " + std::string(name), std::string(name));
+    }
+    const auto it = impl_->resource_indices.find(name);
+    if (it == impl_->resource_indices.end()) {
+        return make_error(ErrorCode::NotFound, "RDG resource not found: " + std::string(name), std::string(name));
+    }
+    RdgResourceDesc& desc = impl_->resources[it->second].desc;
+    if (desc.fixed_width != width || desc.fixed_height != height) {
+        desc.fixed_width = width;
+        desc.fixed_height = height;
+        impl_->compiled = false;
+    }
+    return {};
+}
+
 Result<void> RenderGraph::import_external_texture(std::string_view name,
                                                   rhi::TextureHandle texture) {
     if (!impl_) {

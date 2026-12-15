@@ -117,6 +117,7 @@ struct FoliageDrawRef {
     const PbrFoliageMesh* mesh = nullptr; ///< nullptr = impostor quad
     u32 part = 0;
     bool shadow = false; ///< CSM caster: the LOD1 mesh covers [0, impostor transition) without fade-in
+    bool impostor_only = false; ///< CSM impostor caster of a cascade without mesh casters: no fade-in either
 };
 
 /// Resources the foliage passes borrow from PbrPipeline::Impl.

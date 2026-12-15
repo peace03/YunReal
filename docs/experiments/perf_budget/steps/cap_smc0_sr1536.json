@@ -1,0 +1,52 @@
+[
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "add",
+     "path": "/entities/-",
+     "value": {
+      "id": "flip_no_wind",
+      "components": {
+       "WindSettings": {
+        "enabled": false
+       }
+      }
+     }
+    },
+    {
+     "op": "add",
+     "path": "/entities/4/components/FoliageField/shadow_mesh_cascades",
+     "value": 0
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/perf_budget/out/smc0_sr1536_player",
+   "frames": 48,
+   "camera_entity": "player"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/perf_budget/out/smc0_sr1536_review_cam",
+   "frames": 48,
+   "camera_entity": "review_cam"
+  }
+ }
+]

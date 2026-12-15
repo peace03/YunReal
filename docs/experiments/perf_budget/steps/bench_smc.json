@@ -1,0 +1,66 @@
+{
+ "frames": 300,
+ "pass_samples": 5,
+ "width": 1920,
+ "height": 1080,
+ "variants": [
+  {
+   "name": "base",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d5.yun.scene.json"
+  },
+  {
+   "name": "smc0",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d5.yun.scene.json",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "add",
+        "path": "/entities/4/components/FoliageField/shadow_mesh_cascades",
+        "value": 0
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "smc1",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d5.yun.scene.json",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "add",
+        "path": "/entities/4/components/FoliageField/shadow_mesh_cascades",
+        "value": 1
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "smc2",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d5.yun.scene.json",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "add",
+        "path": "/entities/4/components/FoliageField/shadow_mesh_cascades",
+        "value": 2
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

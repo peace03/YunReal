@@ -1,0 +1,82 @@
+[
+ {
+  "tool": "scene.load",
+  "args": {
+   "scene_path": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d5.yun.scene.json"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/perf_budget/out/ref_player",
+   "frames": 48,
+   "camera_entity": "player"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/perf_budget/out/ref_review_cam",
+   "frames": 48,
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.load",
+  "args": {
+   "scene_path": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d5.yun.scene.json"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/perf_budget/out/ref2_player",
+   "frames": 48,
+   "camera_entity": "player"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/perf_budget/out/ref2_review_cam",
+   "frames": 48,
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "render.compare_golden",
+  "args": {
+   "candidate_path": "docs/experiments/perf_budget/out/ref2_player/lit.png",
+   "golden_path": "docs/experiments/perf_budget/out/ref_player/lit.png",
+   "flip_threshold": 0.05
+  }
+ },
+ {
+  "tool": "render.compare_golden",
+  "args": {
+   "candidate_path": "docs/experiments/perf_budget/out/ref2_review_cam/lit.png",
+   "golden_path": "docs/experiments/perf_budget/out/ref_review_cam/lit.png",
+   "flip_threshold": 0.05
+  }
+ }
+]

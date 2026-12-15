@@ -1,0 +1,61 @@
+[
+ {
+  "tool": "scene.load",
+  "args": {
+   "scene_path": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d5.yun.scene.json"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "add",
+     "path": "/entities/4/components/FoliageField/shadow_mesh_cascades",
+     "value": 0
+    },
+    {
+     "op": "add",
+     "path": "/entities/2/components/DirectionalLight/shadow_resolution",
+     "value": 1024
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/10/lod1_distance_m",
+     "value": 10
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/10/impostor_distance_m",
+     "value": 14
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/11/lod1_distance_m",
+     "value": 10
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/11/impostor_distance_m",
+     "value": 14
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/12/lod1_distance_m",
+     "value": 10
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/12/impostor_distance_m",
+     "value": 14
+    }
+   ]
+  }
+ },
+ {
+  "tool": "scene.save",
+  "args": {
+   "scene_path": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d7.yun.scene.json"
+  }
+ }
+]

@@ -379,6 +379,168 @@ TEST_CASE("Runtime: FoliageField placement masks and holes gate the scatter", "[
     CHECK(total() == base);
 }
 
+TEST_CASE("Runtime: impostor-only far cascades and a smaller shadow map keep the foliage shadow",
+          "[runtime][foliage][gpu][shadow]") {
+    TempDirGuard tmp;
+    write_plant_gltf(tmp.dir / "plant.gltf");
+    write_file(tmp.dir / "height.r16", std::string(129u * 129u * 2u, '\0'));
+    // Dense 2 m plants around a camera looking down at the ground, low sun: every cascade has casters.
+    write_file(tmp.dir / "scene.yun.scene.json", R"({
+  "version": "1.0",
+  "entities": [
+    { "id": "Cam", "components": { "Transform": { "position": [0, 8, 12], "rotation_euler_deg": [-35, 0, 0] },
+        "Camera": { "fov_deg": 60.0, "far_plane": 1000.0, "primary": true } } },
+    { "id": "Sun", "components": { "Transform": { "rotation_euler_deg": [-35, 60, 0] },
+        "DirectionalLight": { "intensity_lux": 80000.0, "cast_shadows": true, "shadow_max_distance": 60.0 } } },
+    { "id": "Ground", "components": { "Transform": { "position": [-64, 0, -64] },
+      "Terrain": { "heightmap": "height.r16", "heightmap_width": 129, "heightmap_height": 129,
+                   "sample_spacing_m": 1.0, "height_scale": 1.0, "layers": [ {} ] },
+      "FoliageField": { "seed": 5, "species": [ { "mesh": "plant.gltf", "density_per_m2": 0.25,
+                        "lod1_distance_m": 10.0, "impostor_distance_m": 25.0, "min_height_m": -1.0 } ] } } }
+  ]
+})");
+    yr::runtime::EngineRuntime rt;
+    if (auto init = rt.initialize({.headless = true, .enable_validation = true, .enable_rhi = true,
+                                   .enable_physics = false, .enable_audio = false, .enable_animation = false,
+                                   .enable_scripts = false, .enable_particles = false, .enable_hot_reload = false,
+                                   .width = 160, .height = 96});
+        !init) {
+        SKIP("Headless Vulkan runtime unavailable: " << yr::describe(init.error()));
+    }
+    REQUIRE(rt.load_scene_file(tmp.dir / "scene.yun.scene.json").has_value());
+    auto field = [&]() -> yr::ecs::FoliageField& { return rt.world().raw().lookup("Ground").get_mut<yr::ecs::FoliageField>(); };
+    auto sun = [&]() -> yr::ecs::DirectionalLight& { return rt.world().raw().lookup("Sun").get_mut<yr::ecs::DirectionalLight>(); };
+    // Mean lit luminance of the lower half (the ground under the plants) and the shadow draw count.
+    struct Shot {
+        double ground = 0.0;
+        yr::u32 shadow_draws = 0;
+    };
+    int shot_index = 0;
+    const auto shoot = [&]() -> Shot {
+        Shot out;
+        for (int i = 0; i < 8; ++i) {
+            const auto r = rt.profile_frame(1);
+            REQUIRE(r.has_value());
+            CHECK(r->validation_errors == 0u);
+            if (r->foliage.valid) out.shadow_draws = r->foliage.shadow_draw_calls;
+        }
+        const auto dir = tmp.dir / ("shot" + std::to_string(shot_index++));
+        REQUIRE(rt.capture_aov({.width = 160, .height = 96, .aovs = {"lit"}, .output_dir = dir.string(), .frames = 8})
+                    .has_value());
+        const auto img = yr::asset::load_image_rgba8((dir / "lit.png").string());
+        REQUIRE(img.has_value());
+        double sum = 0.0;
+        for (yr::u32 y = img->height / 2u; y < img->height; ++y) {
+            for (yr::u32 x = 0; x < img->width; ++x) {
+                const auto* p = &img->pixels[(static_cast<std::size_t>(y) * img->width + x) * 4u];
+                sum += 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2];
+            }
+        }
+        out.ground = sum / (static_cast<double>(img->width) * (img->height - img->height / 2u));
+        return out;
+    };
+    const Shot mesh = shoot(); // default: LOD1 mesh casters in all 4 cascades
+    field().species[0].cast_shadows = false;
+    const Shot unshadowed = shoot();
+    field().species[0].cast_shadows = true;
+    REQUIRE(unshadowed.ground > mesh.ground + 2.0); // the plants' shadow is visible at all
+    const double mesh_dark = unshadowed.ground - mesh.ground;
+
+    // Impostor casters from cascade 1 on, then in every cascade: fewer draws, about the same shadow.
+    field().shadow_mesh_cascades = 1u;
+    const Shot one = shoot();
+    field().shadow_mesh_cascades = 0u;
+    const Shot none = shoot();
+    CHECK(one.shadow_draws == 2u + 3u);  // cascade 0: mesh + impostor, cascades 1-3: impostor only
+    CHECK(none.shadow_draws == 4u);      // impostor only
+    CHECK(mesh.shadow_draws == 8u);
+    CHECK(std::abs((unshadowed.ground - one.ground) / mesh_dark - 1.0) < 0.25);
+    CHECK(std::abs((unshadowed.ground - none.ground) / mesh_dark - 1.0) < 0.25);
+
+    // A 1024 shadow map (scene override of the graph's 2048): same shadow within the softer edge.
+    field().shadow_mesh_cascades = 4u;
+    sun().shadow_resolution = 1024u;
+    const Shot small = shoot();
+    CHECK(small.shadow_draws == 8u);
+    CHECK(std::abs((unshadowed.ground - small.ground) / mesh_dark - 1.0) < 0.25);
+}
+
+TEST_CASE("Runtime: a FoliageField density cut by max_instances is warned and reported", "[runtime][foliage][gpu][budget]") {
+    TempDirGuard tmp;
+    write_plant_gltf(tmp.dir / "plant.gltf");
+    write_file(tmp.dir / "height.r16", std::string(129u * 129u * 2u, '\0'));
+    // 128 x 128 m flat terrain: 0.5/m^2 asks for ~8200 plants, max_instances keeps 1000 (the scatter
+    // grid itself is coarsened to 4 x 1000 cells first).
+    const auto scene = [&](yr::u32 max_instances) {
+        write_file(tmp.dir / "scene.yun.scene.json", R"({
+  "version": "1.0",
+  "entities": [
+    { "id": "Cam", "components": { "Transform": { "position": [0, 200, 0], "rotation_euler_deg": [-90, 0, 0] },
+        "Camera": { "fov_deg": 60.0, "far_plane": 1000.0, "primary": true } } },
+    { "id": "Ground", "components": { "Transform": { "position": [-64, 0, -64] },
+      "Terrain": { "heightmap": "height.r16", "heightmap_width": 129, "heightmap_height": 129,
+                   "sample_spacing_m": 1.0, "height_scale": 1.0, "layers": [ {} ] },
+      "FoliageField": { "seed": 3, "max_instances": )" + std::to_string(max_instances) + R"(,
+                        "species": [ { "mesh": "plant.gltf", "density_per_m2": 0.5, "cast_shadows": false,
+                                       "impostor_distance_m": 0.0, "min_height_m": -1.0 } ] } } }
+  ]
+})");
+    };
+    struct LogCapture {
+        std::vector<std::string> lines;
+        std::shared_ptr<spdlog::logger> logger = yr::get_logger();
+        std::shared_ptr<spdlog::sinks::callback_sink_st> sink = std::make_shared<spdlog::sinks::callback_sink_st>(
+            [this](const spdlog::details::log_msg& msg) { lines.emplace_back(msg.payload.data(), msg.payload.size()); });
+        LogCapture() { logger->sinks().push_back(sink); }
+        ~LogCapture() { std::erase(logger->sinks(), sink); }
+        LogCapture(const LogCapture&) = delete;
+        LogCapture& operator=(const LogCapture&) = delete;
+        [[nodiscard]] std::size_t count(std::string_view needle) const {
+            return static_cast<std::size_t>(
+                std::count_if(lines.begin(), lines.end(), [&](const std::string& l) { return l.find(needle) != std::string::npos; }));
+        }
+    } log;
+    yr::runtime::EngineRuntime rt;
+    if (auto init = rt.initialize({.headless = true, .enable_validation = true, .enable_rhi = true,
+                                   .enable_physics = false, .enable_audio = false, .enable_animation = false,
+                                   .enable_scripts = false, .enable_particles = false, .enable_hot_reload = false,
+                                   .width = 96, .height = 64});
+        !init) {
+        SKIP("Headless Vulkan runtime unavailable: " << yr::describe(init.error()));
+    }
+    const auto report = [&] {
+        yr::ai_bridge::FoliageFrameReport f{};
+        for (int i = 0; i < 8; ++i) {
+            const auto r = rt.profile_frame(1);
+            REQUIRE(r.has_value());
+            CHECK(r->validation_errors == 0u);
+            if (r->foliage.valid) f = r->foliage;
+        }
+        return f;
+    };
+    scene(1000u);
+    REQUIRE(rt.load_scene_file(tmp.dir / "scene.yun.scene.json").has_value());
+    const auto cut = report();
+    REQUIRE(cut.valid);
+    CHECK(cut.total_instances == 1000u);
+    // Warned once per build, naming the species, the kept share and the fix.
+    CHECK(log.count("FoliageField species 0 (plant.gltf): density_per_m2 0.5 cut to 12% by max_instances 1000") == 1u);
+    CHECK(log.count("raise max_instances or lower density_per_m2") == 1u);
+    CHECK(cut.density_cut_species == 1u);
+    CHECK(cut.min_density_kept > 0.10f);
+    CHECK(cut.min_density_kept < 0.14f);
+
+    // Enough budget: same field, nothing cut, nothing warned.
+    scene(500000u);
+    REQUIRE(rt.load_scene_file(tmp.dir / "scene.yun.scene.json").has_value());
+    const auto full = report();
+    REQUIRE(full.valid);
+    CHECK(full.total_instances > 8000u);
+    CHECK(full.density_cut_species == 0u);
+    CHECK(full.min_density_kept == 1.0f);
+    CHECK(log.count("cut to") == 1u);
+}
+
 TEST_CASE("Runtime: foliage BC5 normal maps shade like their RGB source", "[runtime][foliage][gpu][normal]") {
     TempDirGuard tmp;
     yr::asset::ImageRgba8 img{.width = 16, .height = 16};

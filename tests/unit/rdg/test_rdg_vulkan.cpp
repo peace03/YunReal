@@ -102,6 +102,39 @@ TEST_CASE("RenderGraph loads and compiles default_pbr.yun.rdg.json on headless V
     REQUIRE(device.validation_error_count() == 0);
 }
 
+TEST_CASE("RenderGraph set_resource_extent overrides a JSON-declared fixed size",
+          "[rdg][vulkan][default_pbr][extent]") {
+    const auto rdg_path = find_repo_file("shaders/rdg/default_pbr.yun.rdg.json");
+    REQUIRE(std::filesystem::exists(rdg_path));
+    auto dev_res = yr::rhi::create_rhi_device({.backend = yr::rhi::BackendKind::Vulkan, .headless = true,
+                                               .enable_validation = true});
+    REQUIRE(dev_res.has_value());
+    auto& device = *dev_res.value();
+
+    yr::render::RenderGraph rdg;
+    REQUIRE(rdg.load_from_file(rdg_path).has_value());
+    REQUIRE(rdg.compile(device, 320, 180).has_value());
+    CHECK(device.texture_extent(rdg.get_texture("shadow_cascades")).x == 2048u); // the JSON size
+
+    REQUIRE(rdg.set_resource_extent("shadow_cascades", 1024u, 1024u).has_value());
+    REQUIRE(rdg.compile(device, 320, 180).has_value());
+    const auto extent = device.texture_extent(rdg.get_texture("shadow_cascades"));
+    CHECK(extent.x == 1024u);
+    CHECK(extent.y == 1024u);
+    CHECK(device.texture_extent(rdg.get_texture("hdr_lit")).x == 320u); // screen-sized ones unchanged
+
+    const auto zero = rdg.set_resource_extent("shadow_cascades", 0u, 1024u);
+    REQUIRE_FALSE(zero.has_value());
+    CHECK(zero.error().code == yr::ErrorCode::InvalidArgument);
+    const auto missing = rdg.set_resource_extent("no_such_resource", 64u, 64u);
+    REQUIRE_FALSE(missing.has_value());
+    CHECK(missing.error().code == yr::ErrorCode::NotFound);
+
+    rdg.release_gpu_resources(device);
+    device.wait_idle();
+    REQUIRE(device.validation_error_count() == 0);
+}
+
 TEST_CASE("RenderGraph executes multi-pass pipeline on headless Vulkan with readback and zero validation errors",
           "[rdg][vulkan][execution]") {
     auto dev_res = yr::rhi::create_rhi_device({

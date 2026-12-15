@@ -126,6 +126,8 @@ struct FoliageGpuState {
     std::vector<rhi::TextureHandle> textures;
     bool has_prev = false;
     bool rendered = false; ///< handed to the PBR pipeline by the last update_foliage_render
+    u32 density_cut_species = 0; ///< species whose density max_instances cut (warned at build)
+    f32 min_density_kept = 1.0f; ///< smallest kept / requested scatter share over the species
 };
 
 /// Content stamp (last_write_time + size) of the files an asset signature names, re-stat'ed at
