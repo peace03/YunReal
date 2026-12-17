@@ -1,0 +1,106 @@
+[
+ {
+  "tool": "render.compare_golden",
+  "args": {
+   "candidate_path": "docs/experiments/perf_budget/out/cap10/d9/review_cam/lit.png",
+   "golden_path": "docs/experiments/perf_budget/out/cap10/base_d9/review_cam/lit.png",
+   "flip_threshold": 0.05
+  }
+ },
+ {
+  "tool": "render.compare_golden",
+  "args": {
+   "candidate_path": "docs/experiments/perf_budget/out/cap10/d9/player/lit.png",
+   "golden_path": "docs/experiments/perf_budget/out/cap10/base_d9/player/lit.png",
+   "flip_threshold": 0.05
+  }
+ },
+ {
+  "tool": "render.compare_golden",
+  "args": {
+   "candidate_path": "docs/experiments/perf_budget/out/cap10/d9/lake/lit.png",
+   "golden_path": "docs/experiments/perf_budget/out/cap10/base_d9/lake/lit.png",
+   "flip_threshold": 0.05
+  }
+ },
+ {
+  "tool": "render.compare_golden",
+  "args": {
+   "candidate_path": "docs/experiments/perf_budget/out/cap10/d9/cabin/lit.png",
+   "golden_path": "docs/experiments/perf_budget/out/cap10/base_d9/cabin/lit.png",
+   "flip_threshold": 0.05
+  }
+ },
+ {
+  "tool": "render.compare_golden",
+  "args": {
+   "candidate_path": "docs/experiments/perf_budget/out/cap10/d9_bare/rocks_e/lit.png",
+   "golden_path": "docs/experiments/perf_budget/out/cap10/base_d9_bare/rocks_e/lit.png",
+   "flip_threshold": 0.05
+  }
+ },
+ {
+  "tool": "render.compare_golden",
+  "args": {
+   "candidate_path": "docs/experiments/perf_budget/out/cap10/d9_bare/pathlow/lit.png",
+   "golden_path": "docs/experiments/perf_budget/out/cap10/base_d9_bare/pathlow/lit.png",
+   "flip_threshold": 0.05
+  }
+ },
+ {
+  "tool": "render.compare_golden",
+  "args": {
+   "candidate_path": "docs/experiments/perf_budget/out/cap10/d10/review_cam/lit.png",
+   "golden_path": "docs/experiments/perf_budget/out/cap10/d9/review_cam/lit.png",
+   "flip_threshold": 0.05
+  }
+ },
+ {
+  "tool": "render.compare_golden",
+  "args": {
+   "candidate_path": "docs/experiments/perf_budget/out/cap10/d10/player/lit.png",
+   "golden_path": "docs/experiments/perf_budget/out/cap10/d9/player/lit.png",
+   "flip_threshold": 0.05
+  }
+ },
+ {
+  "tool": "render.compare_golden",
+  "args": {
+   "candidate_path": "docs/experiments/perf_budget/out/cap10/d10/lake/lit.png",
+   "golden_path": "docs/experiments/perf_budget/out/cap10/d9/lake/lit.png",
+   "flip_threshold": 0.05
+  }
+ },
+ {
+  "tool": "render.compare_golden",
+  "args": {
+   "candidate_path": "docs/experiments/perf_budget/out/cap10/d10/cabin/lit.png",
+   "golden_path": "docs/experiments/perf_budget/out/cap10/d9/cabin/lit.png",
+   "flip_threshold": 0.05
+  }
+ },
+ {
+  "tool": "render.compare_golden",
+  "args": {
+   "candidate_path": "docs/experiments/perf_budget/out/cap10/d10_bare/rocks_e/lit.png",
+   "golden_path": "docs/experiments/perf_budget/out/cap10/d9_bare/rocks_e/lit.png",
+   "flip_threshold": 0.05
+  }
+ },
+ {
+  "tool": "render.compare_golden",
+  "args": {
+   "candidate_path": "docs/experiments/perf_budget/out/cap10/d10_bare/rock/lit.png",
+   "golden_path": "docs/experiments/perf_budget/out/cap10/d9_bare/rock/lit.png",
+   "flip_threshold": 0.05
+  }
+ },
+ {
+  "tool": "render.compare_golden",
+  "args": {
+   "candidate_path": "docs/experiments/perf_budget/out/cap10/d10_bare/pathlow/lit.png",
+   "golden_path": "docs/experiments/perf_budget/out/cap10/d9_bare/pathlow/lit.png",
+   "flip_threshold": 0.05
+  }
+ }
+]

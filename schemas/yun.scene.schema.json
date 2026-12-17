@@ -326,6 +326,24 @@
             "enabled": { "type": "boolean", "default": true }
           }
         },
+        "SurfaceWetness": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Rain wetness (first enabled one): porous darkening and water film, puddles in terrain hollows and material height maps, rain ripples",
+          "properties": {
+            "wetness": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.5 },
+            "puddle_coverage": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.3 },
+            "puddle_scale_m": { "type": "number", "exclusiveMinimum": 0.0, "default": 6.0 },
+            "hollow_radius_m": { "type": "number", "minimum": 0.0, "default": 2.0 },
+            "hollow_depth_m": { "type": "number", "exclusiveMinimum": 0.0, "default": 0.06 },
+            "puddle_roughness": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.05 },
+            "puddle_min_normal_y": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.92 },
+            "rain_intensity": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.0 },
+            "ripple_size_m": { "type": "number", "exclusiveMinimum": 0.0, "default": 0.35 },
+            "ripple_strength": { "type": "number", "minimum": 0.0, "default": 0.25 },
+            "enabled": { "type": "boolean", "default": true }
+          }
+        },
         "WaterSurface": {
           "type": "object",
           "additionalProperties": false,

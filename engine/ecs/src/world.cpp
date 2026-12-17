@@ -171,6 +171,20 @@ void World::register_core_components() {
         .member<bool>("enabled")
         .add(flecs::OnInstantiate, flecs::Inherit);
 
+    world_.component<SurfaceWetness>("yr.SurfaceWetness")
+        .member<float>("wetness")
+        .member<float>("puddle_coverage")
+        .member<float>("puddle_scale_m")
+        .member<float>("hollow_radius_m")
+        .member<float>("hollow_depth_m")
+        .member<float>("puddle_roughness")
+        .member<float>("puddle_min_normal_y")
+        .member<float>("rain_intensity")
+        .member<float>("ripple_size_m")
+        .member<float>("ripple_strength")
+        .member<bool>("enabled")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+
     world_.component<WaterSurface>("yr.WaterSurface")
         .add(flecs::OnInstantiate, flecs::Inherit);
 
@@ -265,6 +279,7 @@ template Result<std::string> World::json_schema_for<Terrain>();
 template Result<std::string> World::json_schema_for<FoliageField>();
 template Result<std::string> World::json_schema_for<GrassField>();
 template Result<std::string> World::json_schema_for<WindSettings>();
+template Result<std::string> World::json_schema_for<SurfaceWetness>();
 template Result<std::string> World::json_schema_for<WaterSurface>();
 template Result<std::string> World::json_schema_for<WorldPartition>();
 template Result<std::string> World::json_schema_for<Decal>();

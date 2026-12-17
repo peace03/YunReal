@@ -81,6 +81,7 @@ constexpr SlotInfo kSlots[] = {
     {"occlusion", &render::PbrMaterialData::occlusion_tex, false},
     {"detail_albedo", &render::PbrMaterialData::detail_albedo_tex, true},
     {"detail_normal", &render::PbrMaterialData::detail_normal_tex, false},
+    {"height", &render::PbrMaterialData::height_tex, false},
 };
 
 /// A material texture resolved once at parse time (no filesystem lookups per frame).
@@ -302,6 +303,12 @@ void apply_doc(const CacheEntry& entry, render::PbrMaterialData& out_mat) {
     if (auto it = doc.scalars.find("use_occlusion"); it != doc.scalars.end()) {
         out_mat.layering.use_occlusion = it->second != 0.0f;
     }
+    if (auto it = doc.scalars.find("pixel_depth_offset"); it != doc.scalars.end()) {
+        out_mat.pixel_depth_offset = it->second != 0.0f;
+    }
+    if (auto it = doc.scalars.find("height_puddles"); it != doc.scalars.end()) {
+        out_mat.height_puddles = it->second != 0.0f;
+    }
     render::PbrMaterialLayering& layer = out_mat.layering;
     const std::pair<const char*, f32*> extra_scalars[] = {
         {"transmission", &out_mat.transmission},
@@ -324,6 +331,13 @@ void apply_doc(const CacheEntry& entry, render::PbrMaterialData& out_mat) {
         {"dust_roughness", &layer.dust_roughness},
         {"up_threshold", &layer.up_threshold},
         {"curvature_strength", &layer.curvature_strength},
+        // 2.5-B2 extended surface: parallax occlusion over the height map, terrain blend.
+        {"parallax_depth_m", &out_mat.parallax_depth_m},
+        {"parallax_steps", &out_mat.parallax_steps},
+        {"terrain_blend_height_m", &out_mat.terrain_blend_height_m},
+        {"terrain_blend_depth", &out_mat.terrain_blend_depth},
+        {"terrain_blend_normal", &out_mat.terrain_blend_normal},
+        {"terrain_blend_up_bias", &out_mat.terrain_blend_up_bias},
     };
     for (const auto& [name, dst] : extra_scalars) {
         if (auto it = doc.scalars.find(name); it != doc.scalars.end()) {

@@ -2,6 +2,8 @@
 // layer with whiteout normal blending, and a detail -> macro albedo fade with distance.
 // Included after terrain_common.slang (material0/material1/layer_tiling constants).
 
+#include "terrain_antitiling.slang"
+
 [[vk::binding(3, 0)]]
 Texture2D<float4> g_splat0; // weights of layers 0-3
 
@@ -72,6 +74,7 @@ struct TerrainSurface {
     float3 normal;
     float roughness;
     float metallic;
+    float micro; // blended layer min(height, occlusion), 1 = no relief (rain puddle edges)
 };
 
 struct LayerTexel {
@@ -116,28 +119,6 @@ LayerTexel fetch_layer(uint layer, float2 uv, float2 duv_dx, float2 duv_dy) {
     t.tangent_normal = g_layer_normal.SampleGrad(g_layer_sampler, coord, duv_dx, duv_dy).xyz * 2.0f - 1.0f;
     t.orm = g_layer_orm.SampleGrad(g_layer_sampler, coord, duv_dx, duv_dy).rgb;
     return t;
-}
-
-// Anti-tiling (detail0.x): integer lattice hash -> [0, 1).
-float anti_tiling_hash(int2 p) {
-    uint h = uint(p.x) * 0x8da6b343u ^ uint(p.y) * 0xd8163841u;
-    h = (h ^ (h >> 16u)) * 0x7feb352du;
-    h = (h ^ (h >> 15u)) * 0x846ca68bu;
-    return float(h ^ (h >> 16u)) * (1.0f / 4294967296.0f);
-}
-
-// Smooth value noise with one cell per kAntiTilingCellTiles tiles.
-static const float kAntiTilingCellTiles = 2.0f;
-static const float kAntiTilingLevels = 8.0f;
-
-float anti_tiling_noise(float2 uv) {
-    float2 p = uv / kAntiTilingCellTiles;
-    float2 i = floor(p);
-    float2 f = p - i;
-    f = f * f * (3.0f - 2.0f * f);
-    int2 c = int2(i);
-    return lerp(lerp(anti_tiling_hash(c), anti_tiling_hash(c + int2(1, 0)), f.x),
-                lerp(anti_tiling_hash(c + int2(0, 1)), anti_tiling_hash(c + int2(1, 1)), f.x), f.y);
 }
 
 // All layer samples go through here (planar and triplanar). uv / gradients are in tile units, so
@@ -276,6 +257,7 @@ TerrainSurface terrain_surface_over(float3 world_pos, float2 local_xz, float3 N,
     s.normal = NB;
     s.roughness = 0.85f;
     s.metallic = 0.0f;
+    s.micro = 1.0f;
     if (layer_count == 0u || (has_macro && fade >= 1.0f)) {
         return s; // far field: macro color only, no layer samples
     }
@@ -349,6 +331,7 @@ TerrainSurface terrain_surface_over(float3 world_pos, float2 local_xz, float3 N,
     float3 average = float3(0.0f, 0.0f, 0.0f);
     float3 tn = float3(0.0f, 0.0f, 0.0f);
     float3 orm = float3(0.0f, 0.0f, 0.0f);
+    float relief = 0.0f;
     float bsum = 0.0f;
     [unroll]
     for (uint k = 0u; k < 4u; ++k) {
@@ -356,6 +339,7 @@ TerrainSurface terrain_surface_over(float3 world_pos, float2 local_xz, float3 N,
         albedo += texel[k].albedo_height.rgb * b;
         tn += texel[k].tangent_normal * b;
         orm += texel[k].orm * b;
+        relief += texel[k].albedo_height.a * b;
         bsum += b;
         if (tint && b > 0.0f) {
             average += layer_tile_average(top_id[k]) * b;
@@ -365,12 +349,14 @@ TerrainSurface terrain_surface_over(float3 world_pos, float2 local_xz, float3 N,
         albedo /= bsum;
         tn /= bsum;
         orm /= bsum;
+        relief /= bsum;
         average /= bsum;
     } else {
         albedo = s.albedo;
         tn = float3(0.0f, 0.0f, 1.0f);
         orm = float3(1.0f, s.roughness, 0.0f);
         average = s.albedo;
+        relief = 1.0f;
     }
     // Planar (top-down) layers: whiteout onto the heightmap normal (Y projection).
     float3 n = normalize(float3(tn.x + NB.x, abs(tn.z) * NB.y, tn.y + NB.z));
@@ -410,6 +396,7 @@ TerrainSurface terrain_surface_over(float3 world_pos, float2 local_xz, float3 N,
     s.normal = all(isfinite(n)) ? normalize(lerp(n, NB, fade)) : NB;
     s.roughness = lerp(orm.g, s.roughness, fade);
     s.metallic = lerp(orm.b, 0.0f, fade);
+    s.micro = lerp(min(relief, orm.r), 1.0f, fade);
     return s;
 }
 

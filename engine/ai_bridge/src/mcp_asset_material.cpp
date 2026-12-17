@@ -15,9 +15,9 @@ namespace yr::ai_bridge::asset_tools_detail {
 
 namespace {
 
-constexpr std::array<std::string_view, 7> kTextureSlots = {
+constexpr std::array<std::string_view, 8> kTextureSlots = {
     "albedo",    "normal",        "metallic_roughness", "emissive",
-    "occlusion", "detail_albedo", "detail_normal"};
+    "occlusion", "detail_albedo", "detail_normal",      "height"};
 
 [[nodiscard]] bool all_finite(const std::vector<f64>& values) {
     return std::ranges::all_of(values, [](f64 v) { return std::isfinite(v); });

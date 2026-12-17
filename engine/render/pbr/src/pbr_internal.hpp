@@ -110,8 +110,15 @@ struct alignas(16) GbufferFrameConstantsGpu {
     std::array<f32, 4> camera_pos{0.0f, 0.0f, 0.0f, 1.0f}; // xyz: rim highlight view origin
     std::array<f32, 4> wet0{}; // ECR-G06 mesh shore wetness (water_wet_constants); zero = no water
     std::array<f32, 4> wet1{};
+    std::array<std::array<f32, 4>, 3> wet{}; // 2.5-B2 rain wetness (surface_wetness_constants)
+    // Terrain under meshes (gbuffer_surface.slang terrain blend); tb_origin_spacing.w = 0: no terrain.
+    std::array<f32, 4> tb_origin_spacing{};
+    std::array<f32, 4> tb_extent{};
+    std::array<f32, 4> tb_material{}; // x: layers, y: blend depth, z: has macro, w: splat maps
+    std::array<f32, 8> tb_tiling_m{};
+    std::array<f32, 4> tb_misc{};     // x: anti-tiling, y: macro tint, z: reversed-Z
 };
-static_assert(sizeof(GbufferFrameConstantsGpu) == 192);
+static_assert(sizeof(GbufferFrameConstantsGpu) == 336);
 
 struct alignas(16) GbufferDrawConstantsGpu {
     std::array<f32, 4> base_color_factor{1.0f, 1.0f, 1.0f, 1.0f};
@@ -124,8 +131,35 @@ struct alignas(16) GbufferDrawConstantsGpu {
     std::array<std::array<f32, 4>, 4> layering{};          // ECR-G09 layer0..3 (layering_constants)
     std::array<f32, 4> uv_matrix{1.0f, 0.0f, 0.0f, 1.0f};  // material UV transform (uv_matrix_of)
     std::array<f32, 4> uv_offset{0.0f, 0.0f, 0.0f, 0.0f};  // xy: UV offset (uv_offset_of)
+    std::array<f32, 4> surface0{}; // terrain blend: band (m), depth, normal share, up bias
+    std::array<f32, 4> surface1{}; // parallax depth (m), steps, height-map puddles
 };
-static_assert(sizeof(GbufferDrawConstantsGpu) == 208);
+static_assert(sizeof(GbufferDrawConstantsGpu) == 240);
+
+/// wet_a / wet_b / wet_c of shaders/pbr/surface_wetness.slang (all zero = off).
+[[nodiscard]] inline std::array<std::array<f32, 4>, 3> surface_wetness_constants(const PbrSurfaceWetness& w) noexcept {
+    if (!w.enabled) return {};
+    const auto unit = [](f32 v) { return v > 0.0f ? (v < 1.0f ? v : 1.0f) : 0.0f; };
+    const auto inv = [](f32 v) { return v > 1e-4f ? 1.0f / v : 0.0f; };
+    // Ripple clock wrapped to keep float precision (the ring phase only needs frac(0.9 t + hash)).
+    const f32 t = w.time_seconds - 1000.0f * static_cast<f32>(static_cast<i64>(w.time_seconds / 1000.0f));
+    return {{{unit(w.wetness), unit(w.puddle_coverage), inv(w.puddle_scale_m), unit(w.rain_intensity)},
+             {inv(w.ripple_size_m), unit(w.puddle_roughness), unit(w.puddle_min_normal_y), t},
+             {w.hollow_radius_m > 0.0f ? w.hollow_radius_m : 0.0f, inv(w.hollow_depth_m), 1.0f,
+              w.ripple_strength > 0.0f ? w.ripple_strength : 0.0f}}};
+}
+
+/// surface0 / surface1 of gbuffer.slang for one material.
+[[nodiscard]] inline std::array<std::array<f32, 4>, 2> surface_ext_constants(const PbrMaterialData& m) noexcept {
+    const bool height = m.height_tex.is_valid();
+    const f32 band = m.terrain_blend_height_m > 0.0f ? m.terrain_blend_height_m : 0.0f;
+    const f32 depth = height && m.parallax_depth_m > 0.0f ? m.parallax_depth_m : 0.0f;
+    const f32 steps = m.parallax_steps < 4.0f ? 4.0f : (m.parallax_steps > 64.0f ? 64.0f : m.parallax_steps);
+    const auto unit = [](f32 v) { return v > 0.0f ? (v < 1.0f ? v : 1.0f) : 0.0f; };
+    return {{{band, m.terrain_blend_depth > 1e-3f ? m.terrain_blend_depth : 1e-3f, unit(m.terrain_blend_normal),
+              unit(m.terrain_blend_up_bias)},
+             {depth, steps, height && m.height_puddles ? 1.0f : 0.0f, 0.0f}}};
+}
 
 /// layer0..3 of shaders/pbr/material_layering.slang.
 [[nodiscard]] inline std::array<std::array<f32, 4>, 4> layering_constants(const PbrMaterialLayering& l) noexcept {
@@ -226,8 +260,9 @@ struct alignas(16) TerrainConstantsGpu {
     std::array<f32, 4> tint_holes{}; // x: macro tint, y: tint texel floor (m), z: hole count, w: SVT floor mip
     std::array<std::array<f32, 4>, PbrTerrainData::kMaxHoles> holes{}; // local XZ min / max
     std::array<f32, 4> detail0{}; // x: anti-tiling, y: macro normal strength, z: steep tiling (m), w: steep strength
+    std::array<std::array<f32, 4>, 3> wet{}; // 2.5-B2 rain wetness (surface_wetness_constants; G-Buffer only)
 };
-static_assert(sizeof(TerrainConstantsGpu) == 544);
+static_assert(sizeof(TerrainConstantsGpu) == 592);
 
 /// cbuffer VtFeedbackConstants (shaders/pbr/terrain_vt_feedback.slang).
 struct alignas(16) VtFeedbackConstantsGpu {
@@ -409,6 +444,11 @@ struct PbrPipeline::Impl {
     rhi::ShaderHandle gbuffer_vs{};
     rhi::ShaderHandle gbuffer_fs{};
     rhi::ShaderHandle gbuffer_legacy_fs{};
+    // 2.5-B2 extended surface (terrain blend / parallax), with and without pixel depth offset.
+    rhi::ShaderHandle gbuffer_ext_fs{};
+    rhi::ShaderHandle gbuffer_ext_legacy_fs{};
+    rhi::ShaderHandle gbuffer_pdo_fs{};
+    rhi::ShaderHandle gbuffer_pdo_legacy_fs{};
     rhi::ShaderHandle transparent_vs{};
     rhi::ShaderHandle transparent_fs{};
     rhi::ShaderHandle gtao_cs{};
@@ -425,6 +465,12 @@ struct PbrPipeline::Impl {
     rhi::PipelineHandle shadow_mask_pso{};
     rhi::PipelineHandle gbuffer_pso{};        // 5 targets (full-color HDR emissive MRT)
     rhi::PipelineHandle gbuffer_legacy_pso{}; // 4 targets (no emissive MRT)
+    rhi::PipelineHandle gbuffer_ext_pso{};
+    rhi::PipelineHandle gbuffer_ext_legacy_pso{};
+    rhi::PipelineHandle gbuffer_pdo_pso{};
+    rhi::PipelineHandle gbuffer_pdo_legacy_pso{};
+    /// 2.5-B2 rain wetness (set_surface_wetness).
+    PbrSurfaceWetness wetness{};
     rhi::PipelineHandle transparent_pso{};
     rhi::ComputePipelineHandle gtao_pso{};
     rhi::PipelineHandle deferred_pso{};

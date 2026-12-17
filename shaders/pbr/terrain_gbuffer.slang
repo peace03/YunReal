@@ -2,6 +2,7 @@
 #include "terrain_material.slang"
 #include "../common/water_common.slang"
 #include "material_layering.slang"
+#include "surface_wetness.slang"
 
 struct TerrainVertexInput {
     float2 grid : TEXCOORD0; // patch vertex (i, j)
@@ -45,6 +46,20 @@ TerrainVertexOutput vs_main(TerrainVertexInput input, uint instance_id : SV_Inst
     return output;
 }
 
+// Puddle fill signal (surface_wetness.slang): heightmap hollows (the centre below the ring average at
+// wet_c.x meters, full at 1 / wet_c.y meters deep), patch noise and the layer micro relief.
+float terrain_puddle_fill(float3 world_pos, float2 local_xz, float micro) {
+    float2 uv = local_xz / origin_spacing.w;
+    float r = max(wet_c.x / origin_spacing.w, 0.5f);
+    float hc = terrain_height_bilinear(uv);
+    float ring = 0.25f * (terrain_height_bilinear(uv + float2(r, 0.0f)) + terrain_height_bilinear(uv - float2(r, 0.0f)) +
+                          terrain_height_bilinear(uv + float2(0.0f, r)) + terrain_height_bilinear(uv - float2(0.0f, r)));
+    float hollow = saturate((ring - hc) * wet_c.y);
+    float noise = wet_patch_noise(world_pos.xz, wet_a.z);
+    // Noise centered on 0.5 (coverage ~ share of flat ground under water), hollows and low micro relief first.
+    return saturate(noise + 0.6f * hollow + 0.2f * (0.5f - micro));
+}
+
 TerrainFragmentOutput shade_terrain(TerrainVertexOutput input) {
     float3 N = terrain_normal(input.local_xz);
     float layer_curvature = layering_curvature(N, input.world_pos);
@@ -52,6 +67,12 @@ TerrainFragmentOutput shade_terrain(TerrainVertexOutput input) {
     // ECR-G09 moss / dust / wetness over the splatted layers (terrain AO is folded into albedo).
     apply_material_layering(layer0, layer1, layer2, layer3, s.normal, layer_curvature, 1.0f, s.albedo, s.roughness);
     apply_shore_wetness(input.world_pos, s.normal, s.albedo, s.roughness, wet0, wet1);
+    if (wet_enabled(wet_c)) {
+        float footprint = max(length(ddx(input.world_pos)), length(ddy(input.world_pos)));
+        float fill = terrain_puddle_fill(input.world_pos, input.local_xz, s.micro);
+        apply_surface_wetness(input.world_pos, N, fill, footprint, wet_a, wet_b, wet_c, s.albedo, s.normal, s.roughness,
+                              s.metallic);
+    }
 
     // Same velocity convention as gbuffer.slang so TAA reprojects terrain and meshes alike.
     float2 cur_ndc = input.cur_clip.xy / max(abs(input.cur_clip.w), 1e-6f);

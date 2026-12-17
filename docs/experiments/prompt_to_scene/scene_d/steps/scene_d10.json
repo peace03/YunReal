@@ -1,0 +1,130 @@
+[
+  {
+    "tool": "scene.load",
+    "args": {
+      "scene_path": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d9.yun.scene.json"
+    }
+  },
+  {
+    "tool": "material.write",
+    "args": {
+      "material_path": "materials/gravel_d10.yun.mat.json",
+      "merge": false,
+      "textures": {
+        "albedo": "_dl/gravel/gravel_diff_2k.jpg",
+        "normal": "_dl/gravel/gravel_nor_gl_2k.jpg",
+        "metallic_roughness": "_dl/gravel/gravel_arm_2k.jpg",
+        "occlusion": "_dl/gravel/gravel_arm_2k.jpg",
+        "height": "_dl/gravel/gravel_disp_2k.jpg"
+      },
+      "base_color_factor": [
+        0.22,
+        0.21,
+        0.19,
+        1
+      ],
+      "metallic_factor": 1,
+      "roughness_factor": 1,
+      "uv_transform": {
+        "offset": [
+          0,
+          0
+        ],
+        "scale": [
+          0.3,
+          0.3
+        ],
+        "rotation": 0
+      },
+      "scalars": {
+        "parallax_depth_m": 0.03,
+        "parallax_steps": 16,
+        "pixel_depth_offset": 1,
+        "height_puddles": 1
+      }
+    }
+  },
+  {
+    "tool": "material.write",
+    "args": {
+      "material_path": "materials/rock_blend_d10.yun.mat.json",
+      "merge": false,
+      "scalars": {
+        "terrain_blend_height_m": 0.6,
+        "terrain_blend_depth": 0.12,
+        "terrain_blend_normal": 0.6,
+        "terrain_blend_up_bias": 0.6
+      }
+    }
+  },
+  {
+    "tool": "scene.patch",
+    "args": {
+      "patch": [
+        {
+          "op": "replace",
+          "path": "/entities/9/components/MeshRenderer/material",
+          "value": "materials/gravel_d10.yun.mat.json"
+        },
+        {
+          "op": "replace",
+          "path": "/entities/15/components/MeshRenderer/material",
+          "value": "materials/rock_blend_d10.yun.mat.json"
+        },
+        {
+          "op": "replace",
+          "path": "/entities/16/components/MeshRenderer/material",
+          "value": "materials/rock_blend_d10.yun.mat.json"
+        },
+        {
+          "op": "replace",
+          "path": "/entities/26/components/MeshRenderer/material",
+          "value": "materials/rock_blend_d10.yun.mat.json"
+        },
+        {
+          "op": "replace",
+          "path": "/entities/27/components/MeshRenderer/material",
+          "value": "materials/rock_blend_d10.yun.mat.json"
+        },
+        {
+          "op": "replace",
+          "path": "/entities/28/components/MeshRenderer/material",
+          "value": "materials/rock_blend_d10.yun.mat.json"
+        },
+        {
+          "op": "replace",
+          "path": "/entities/29/components/MeshRenderer/material",
+          "value": "materials/rock_blend_d10.yun.mat.json"
+        },
+        {
+          "op": "add",
+          "path": "/entities/-",
+          "value": {
+            "id": "rain_wetness",
+            "components": {
+              "SurfaceWetness": {
+                "wetness": 0.35,
+                "puddle_coverage": 0.3,
+                "puddle_scale_m": 5,
+                "hollow_radius_m": 2,
+                "hollow_depth_m": 0.06,
+                "puddle_roughness": 0.05,
+                "puddle_min_normal_y": 0.95,
+                "rain_intensity": 0,
+                "ripple_size_m": 0.35,
+                "ripple_strength": 0.25,
+                "enabled": true
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "tool": "scene.save",
+    "args": {
+      "scene_path": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d10.yun.scene.json"
+    }
+  }
+]

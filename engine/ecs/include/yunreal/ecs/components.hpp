@@ -470,6 +470,24 @@ struct WindSettings {
     bool enabled = true;
 };
 
+/// Rain wetness (2.5-B2, first enabled one in the world) over the terrain and the opaque meshes:
+/// porous surfaces darken and get a water film (roughness toward ~0.1), puddles fill terrain hollows
+/// (heightmap centre below its ring average, patch noise, layer micro relief) and the low points of
+/// material height maps (`.yun.mat` height_puddles), and rain ripples ring on the puddles.
+struct SurfaceWetness {
+    f32 wetness = 0.5f;               // 0-1 darkening / film on exposed surfaces
+    f32 puddle_coverage = 0.3f;       // 0-1 water level (0 = no puddles)
+    f32 puddle_scale_m = 6.0f;        // puddle patch noise size
+    f32 hollow_radius_m = 2.0f;       // terrain hollow test radius
+    f32 hollow_depth_m = 0.06f;       // hollow depth that counts as fully low
+    f32 puddle_roughness = 0.05f;
+    f32 puddle_min_normal_y = 0.92f;  // puddles only on flatter ground
+    f32 rain_intensity = 0.0f;        // 0-1 ripple drops (0 = no rain)
+    f32 ripple_size_m = 0.35f;        // ripple cell size
+    f32 ripple_strength = 0.25f;      // ripple normal slope scale
+    bool enabled = true;
+};
+
 /// Water surface (ECR-G05/G06): a camera-centered clipmap at `sea_level_y`, infinite (ocean) or
 /// clamped to a disc of `radius_m` around the entity's world XZ position and/or the world rectangle
 /// `bounds_xz` (lake, pool; the rim fades over `edge_softness_m`). Transform is otherwise ignored. Every visible WaterSurface is rendered with its own parameters (up to 8; unbounded

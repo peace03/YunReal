@@ -44,7 +44,15 @@
         "dust_roughness": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.95 },
         "up_threshold": { "type": "number", "minimum": -1.0, "maximum": 1.0, "default": 0.5, "$comment": "world normal.y where moss/dust start" },
         "curvature_strength": { "type": "number", "minimum": 0.0, "default": 1.0 },
-        "use_occlusion": { "type": "number", "enum": [0, 1], "default": 0, "$comment": "1 = drive moss with the ORM occlusion (red) channel" }
+        "use_occlusion": { "type": "number", "enum": [0, 1], "default": 0, "$comment": "1 = drive moss with the ORM occlusion (red) channel" },
+        "parallax_depth_m": { "type": "number", "minimum": 0.0, "default": 0.0, "$comment": "2.5-B2: relief depth (m) of the height texture for parallax occlusion mapping; 0 = off" },
+        "parallax_steps": { "type": "number", "minimum": 4.0, "maximum": 64.0, "default": 16.0, "$comment": "most parallax ray-march steps (grazing views)" },
+        "pixel_depth_offset": { "type": "number", "enum": [0, 1], "default": 0, "$comment": "1 = write the parallax hit point to the depth buffer" },
+        "height_puddles": { "type": "number", "enum": [0, 1], "default": 0, "$comment": "1 = SurfaceWetness puddles fill the low points of the height texture" },
+        "terrain_blend_height_m": { "type": "number", "minimum": 0.0, "default": 0.0, "$comment": "2.5-B2: band (m above the terrain) where the terrain layers creep up the mesh; 0 = off" },
+        "terrain_blend_depth": { "type": "number", "minimum": 0.001, "default": 0.15, "$comment": "height-lerp transition depth (smaller = sharper)" },
+        "terrain_blend_normal": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.7, "$comment": "share of the terrain normal where the ground covers the mesh" },
+        "terrain_blend_up_bias": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.5, "$comment": "how much more the ground covers up-facing parts than overhangs" }
       },
       "additionalProperties": { "type": "number" }
     },
@@ -64,7 +72,7 @@
     },
     "textures": {
       "type": "object",
-      "$comment": "Known keys (default colour space): albedo (srgb), normal (linear), metallic_roughness (linear, G = roughness, B = metallic), emissive (srgb), occlusion (linear, R), detail_albedo (srgb), detail_normal (linear). Unlisted slots keep the mesh (glTF) textures.",
+      "$comment": "Known keys (default colour space): albedo (srgb), normal (linear), metallic_roughness (linear, G = roughness, B = metallic), emissive (srgb), occlusion (linear, R), detail_albedo (srgb), detail_normal (linear), height (linear, R = height, 1 = top: parallax / puddles). Unlisted slots keep the mesh (glTF) textures.",
       "additionalProperties": {
         "type": "object",
         "required": ["path", "color_space"],

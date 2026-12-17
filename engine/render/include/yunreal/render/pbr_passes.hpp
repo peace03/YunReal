@@ -118,6 +118,27 @@ struct PbrMaterialLayering {
     [[nodiscard]] bool operator==(const PbrMaterialLayering&) const noexcept = default;
 };
 
+/// 2.5-B2 rain wetness (ecs::SurfaceWetness) over the terrain and the opaque meshes
+/// (shaders/pbr/surface_wetness.slang): porous darkening and a water film everywhere rain reaches,
+/// puddles in terrain hollows and material height maps, rain ripples on the puddles.
+/// enabled = false leaves every pixel as it was.
+struct PbrSurfaceWetness {
+    bool enabled = false;
+    f32 wetness = 0.5f;             ///< 0-1: darkening / film on exposed surfaces
+    f32 puddle_coverage = 0.3f;     ///< 0-1: water level over the fill signal (0 = no puddles)
+    f32 puddle_scale_m = 6.0f;      ///< patch noise size
+    f32 hollow_radius_m = 2.0f;     ///< terrain hollow test radius (centre vs ring average)
+    f32 hollow_depth_m = 0.06f;     ///< hollow depth that counts as fully low
+    f32 puddle_roughness = 0.05f;
+    f32 puddle_min_normal_y = 0.92f; ///< puddles only on flatter ground
+    f32 rain_intensity = 0.0f;      ///< 0-1: share of ripple cells with a falling drop (0 = no rain)
+    f32 ripple_size_m = 0.35f;      ///< ripple cell size (one drop at a time per cell and layer)
+    f32 ripple_strength = 0.25f;    ///< ripple normal slope scale
+    f32 time_seconds = 0.0f;        ///< ripple clock
+
+    [[nodiscard]] bool operator==(const PbrSurfaceWetness&) const noexcept = default;
+};
+
 /// ECR-G09 deferred decal: a box (model maps the unit cube [-0.5, 0.5]^3 to world) projected
 /// along its local -Y onto the G-Buffer. Albedo/normal/roughness blend by color.a times the
 /// per-channel strengths; emissive, metallic and translucency stay untouched.
@@ -198,6 +219,32 @@ struct PbrMaterialData {
     std::array<f32, 4> highlight{0.0f, 0.0f, 0.0f, 0.0f};
     /// ECR-G09 moss / dust / wetness layers.
     PbrMaterialLayering layering{};
+    /// 2.5-B2 height map (R, 1 = top): parallax occlusion relief and rain puddles; invalid = none.
+    rhi::TextureHandle height_tex{};
+    /// Relief depth (meters) of height_tex for parallax occlusion mapping; 0 = off.
+    f32 parallax_depth_m = 0.0f;
+    /// Most ray-march steps (grazing views; 4 at normal incidence).
+    f32 parallax_steps = 16.0f;
+    /// Parallax hit written to the depth buffer (pixel depth offset).
+    bool pixel_depth_offset = false;
+    /// Rain puddles (PbrSurfaceWetness) fill the low points of height_tex.
+    bool height_puddles = false;
+    /// Terrain blend band (meters above the terrain under the mesh; 0 = off): the terrain's layers
+    /// creep up the mesh by a height-lerp against its occlusion (crevices first); ground and mesh
+    /// meet at mid band on vertical faces.
+    f32 terrain_blend_height_m = 0.0f;
+    /// Height-lerp transition depth (smaller = sharper edge between ground and mesh).
+    f32 terrain_blend_depth = 0.15f;
+    /// Share of the terrain normal taken where the ground covers the mesh.
+    f32 terrain_blend_normal = 0.7f;
+    /// 0-1: ground share added on up-facing parts (x normal.y / 2) and taken from overhangs.
+    f32 terrain_blend_up_bias = 0.5f;
+
+    /// Drawn with the extended G-Buffer shaders (terrain blend / parallax / height-map puddles).
+    [[nodiscard]] bool needs_surface_ext() const noexcept {
+        return terrain_blend_height_m > 0.0f ||
+               (height_tex.is_valid() && (parallax_depth_m > 0.0f || height_puddles));
+    }
 
     /// Skipped by CSM and the G-Buffer; drawn back-to-front by render_transparent. An alpha-tested
     /// (MASK) material stays in the G-Buffer whatever its base color alpha: glTF multiplies that
@@ -752,6 +799,9 @@ public:
     /// first; direct callers record it before render_deferred_lighting.
     [[nodiscard]] Result<void> render_atmosphere(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,
                                                  const PbrCameraData& camera);
+    /// 2.5-B2 rain wetness of the terrain and opaque mesh G-Buffer passes until replaced
+    /// (default: off). Puddles fill terrain hollows and material height maps (height_puddles).
+    void set_surface_wetness(const PbrSurfaceWetness& wetness) noexcept;
     /// ECR-G09 deferred decals drawn by render_decals (RDG pass "decals": after "gbuffer", before
     /// "gtao" / "deferred_lighting") until replaced; empty removes them. Textures stay owned by
     /// the caller. Draw order is sort_order ascending (stable).

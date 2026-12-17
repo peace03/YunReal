@@ -193,7 +193,27 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
         .camera_pos = {camera.position[0], camera.position[1], camera.position[2], 1.0f},
         .wet0 = wet[0],
         .wet1 = wet[1],
+        .wet = pbr_detail::surface_wetness_constants(impl_->wetness),
     };
+    // Terrain under meshes for the extended surface's terrain blend (no terrain: spacing 0 = off).
+    const std::optional<PbrTerrainData>& terrain = impl_->terrain.data;
+    const bool tb_layers = terrain.has_value() && terrain->heights.is_valid() && terrain->width >= 2u &&
+                           terrain->depth >= 2u && terrain->layer_albedo_height.is_valid() &&
+                           terrain->layer_normal.is_valid() && terrain->layer_orm.is_valid() && terrain->layer_count > 0u;
+    if (tb_layers) {
+        const PbrTerrainData& t = *terrain;
+        const u32 splats = !t.splatmaps[0].is_valid() ? 0u : (t.splatmaps[1].is_valid() ? 2u : 1u);
+        frame_const.tb_origin_spacing = {t.origin[0], t.origin[1], t.origin[2], t.sample_spacing_m};
+        frame_const.tb_extent = {static_cast<f32>(t.width - 1u) * t.sample_spacing_m,
+                                 static_cast<f32>(t.depth - 1u) * t.sample_spacing_m, static_cast<f32>(t.width),
+                                 static_cast<f32>(t.depth)};
+        frame_const.tb_material = {static_cast<f32>((std::min)(t.layer_count, PbrTerrainData::kMaxLayers)),
+                                   (std::max)(t.blend_depth, 1e-3f), t.macro_albedo.is_valid() ? 1.0f : 0.0f,
+                                   static_cast<f32>(splats)};
+        std::copy(t.layer_tiling_m.begin(), t.layer_tiling_m.end(), frame_const.tb_tiling_m.begin());
+        frame_const.tb_misc = {t.anti_tiling ? 1.0f : 0.0f, std::clamp(t.macro_tint_strength, 0.0f, 1.0f), 0.0f, 0.0f};
+    }
+    frame_const.tb_misc[2] = impl_->desc.reversed_z ? 1.0f : 0.0f;
     auto frame_slice = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(frame_const));
     if (!frame_slice) {
         return std::unexpected(frame_slice.error());
@@ -237,6 +257,20 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
     cmd_list.set_sampler(0, 6, impl_->linear_repeat_sampler);
     cmd_list.set_storage_buffer(0, 7, instances->slice.buffer, instances->slice.offset_bytes,
                                 instances->slice.size_bytes);
+    {
+        const auto layer_or = [&](rhi::TextureHandle h) { return tb_layers && h.is_valid() ? h : impl_->terrain.fallback_layers; };
+        const PbrTerrainData* t = tb_layers ? &*terrain : nullptr;
+        cmd_list.set_texture(0, 12, t ? t->heights : impl_->fallback_white_tex);
+        cmd_list.set_texture(0, 13, t && t->splatmaps[0].is_valid() ? t->splatmaps[0] : impl_->fallback_black_tex);
+        cmd_list.set_texture(0, 14, t && t->splatmaps[1].is_valid() ? t->splatmaps[1] : impl_->fallback_black_tex);
+        cmd_list.set_texture(0, 15, layer_or(t ? t->layer_albedo_height : rhi::TextureHandle{}));
+        cmd_list.set_texture(0, 16, layer_or(t ? t->layer_normal : rhi::TextureHandle{}));
+        cmd_list.set_texture(0, 17, layer_or(t ? t->layer_orm : rhi::TextureHandle{}));
+        cmd_list.set_texture(0, 18, t && t->macro_albedo.is_valid() ? t->macro_albedo : impl_->fallback_white_tex);
+        cmd_list.set_sampler(0, 19, impl_->linear_clamp_sampler);
+    }
+    const rhi::PipelineHandle base_pso = has_emissive_target ? impl_->gbuffer_pso : impl_->gbuffer_legacy_pso;
+    rhi::PipelineHandle bound_pso = base_pso;
 
     const Mat4 camera_view_proj = pbr_detail::mat4_from_array(camera.view_proj); // jittered, as rasterized
     for (usize i = 0; i < draws.size(); ++i) {
@@ -279,6 +313,12 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
             .uv_matrix = pbr_detail::uv_matrix_of(draw.material),
             .uv_offset = pbr_detail::uv_offset_of(draw.material),
         };
+        const bool ext = draw.material.needs_surface_ext();
+        if (ext) {
+            const auto se = pbr_detail::surface_ext_constants(draw.material);
+            draw_const.surface0 = se[0];
+            draw_const.surface1 = se[1];
+        }
         auto draw_slice = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(draw_const));
         if (!draw_slice) {
             cmd_list.end_render_pass();
@@ -288,7 +328,18 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
             continue; // after the upload, like the CSM passes
         }
 
+        rhi::PipelineHandle pso = base_pso;
+        if (ext) {
+            const bool pdo = draw.material.pixel_depth_offset && draw_const.surface1[0] > 0.0f;
+            pso = pdo ? (has_emissive_target ? impl_->gbuffer_pdo_pso : impl_->gbuffer_pdo_legacy_pso)
+                      : (has_emissive_target ? impl_->gbuffer_ext_pso : impl_->gbuffer_ext_legacy_pso);
+        }
+        if (pso != bound_pso) {
+            cmd_list.set_pipeline(pso);
+            bound_pso = pso;
+        }
         cmd_list.set_uniform_buffer(0, 1, draw_slice->buffer, draw_slice->offset_bytes, draw_slice->size_bytes);
+        cmd_list.set_texture(0, 11, draw.material.height_tex.is_valid() ? draw.material.height_tex : impl_->fallback_white_tex);
         cmd_list.set_texture(0, 2, draw.material.albedo_tex.is_valid() ? draw.material.albedo_tex : impl_->fallback_white_tex);
         cmd_list.set_texture(0, 3, has_normal ? draw.material.normal_tex : impl_->fallback_normal_tex);
         cmd_list.set_texture(0, 4, draw.material.metallic_roughness_tex.is_valid() ? draw.material.metallic_roughness_tex : impl_->fallback_white_tex);

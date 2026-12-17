@@ -25,6 +25,9 @@ cbuffer TerrainConstants {
     float4 holes[8];          // terrain-local XZ rectangles not drawn: xy min, zw max
     float4 detail0;           // x: layer anti-tiling (0 = off), y: macro normal strength (0 = off),
                               // z: steep detail tiling (m, 0 = off), w: steep detail strength
+    float4 wet_a;             // 2.5-B2 rain wetness (surface_wetness.slang); wet_c.z = 0: off
+    float4 wet_b;
+    float4 wet_c;
 };
 
 // Heights in meters (R32_FLOAT); read with Load() only (R32F linear filtering is optional).

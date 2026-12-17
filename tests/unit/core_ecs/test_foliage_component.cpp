@@ -151,3 +151,35 @@ TEST_CASE("GrassField round-trips through the scene codec and the schema lists i
     CHECK(yr::ecs::World::json_schema_for<yr::ecs::GrassField>().has_value());
     check_schema_lists_fields(yr::ecs::GrassField{}, "GrassField");
 }
+
+TEST_CASE("SurfaceWetness round-trips through the scene codec and the schema lists its fields", "[ecs][scene][wetness]") {
+    yr::ecs::World world;
+    const std::string json = R"({"version":"1.0","entities":[
+        {"id":"rain","components":{"SurfaceWetness":{"wetness":0.8,"puddle_coverage":0.45,"puddle_scale_m":4.0,
+            "hollow_depth_m":0.1,"rain_intensity":0.6,"ripple_size_m":0.5,"enabled":false}}}]})";
+    REQUIRE(yr::ecs::load_scene_json(world, json).has_value());
+    const auto check = [](yr::ecs::World& w) {
+        auto rain = w.raw().lookup("rain");
+        REQUIRE(rain.has<yr::ecs::SurfaceWetness>());
+        const yr::ecs::SurfaceWetness& s = rain.get<yr::ecs::SurfaceWetness>();
+        CHECK(s.wetness == 0.8f);
+        CHECK(s.puddle_coverage == 0.45f);
+        CHECK(s.puddle_scale_m == 4.0f);
+        CHECK(s.hollow_depth_m == 0.1f);
+        CHECK(s.rain_intensity == 0.6f);
+        CHECK(s.ripple_size_m == 0.5f);
+        CHECK_FALSE(s.enabled);
+        CHECK(s.puddle_roughness == yr::ecs::SurfaceWetness{}.puddle_roughness); // default kept
+    };
+    check(world);
+    auto saved = yr::ecs::save_scene_json(world, yr::ecs::SceneSettings{});
+    REQUIRE(saved.has_value());
+    yr::ecs::World world2;
+    REQUIRE(yr::ecs::load_scene_json(world2, *saved).has_value());
+    check(world2);
+    auto inspected = yr::ecs::inspect_world_json(world, "surfacewetness");
+    REQUIRE(inspected.has_value());
+    CHECK(inspected->find("\"rain\"") != std::string::npos);
+    CHECK(yr::ecs::World::json_schema_for<yr::ecs::SurfaceWetness>().has_value());
+    check_schema_lists_fields(yr::ecs::SurfaceWetness{}, "SurfaceWetness");
+}

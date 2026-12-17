@@ -22,7 +22,7 @@ Validated against `schemas/yun.prefab.schema.json`.
 ### Material (`.yun.mat.json`)
 Validated against `schemas/yun.mat.schema.json`.
 - References a Slang shader/material model (e.g. `"pbr_standard"`, `"pbr_clearcoat"`, `"unlit"`), scalar/vector parameters, texture slots (sRGB vs Linear explicitly marked), and pipeline flags (`alpha_mode`, `double_sided`).
-- **PBR 텍스처 슬롯** (`textures.<슬롯>.path`/`color_space`): `albedo`(sRGB), `normal`(linear), `metallic_roughness`(linear, G=roughness, B=metallic), `emissive`(sRGB), `occlusion`(linear, R), `detail_albedo`, `detail_normal`. 지정하지 않은 슬롯은 메시(glTF)의 텍스처를 그대로 씁니다. 파일이 없거나 디코드에 실패하면 경고를 파일 버전마다 한 번 남기고 같은 폴백을 씁니다. `emissive` 텍스처를 주고 `vectors.emissive`가 없는데 계수가 0이면 1로 올립니다.
+- **PBR 텍스처 슬롯** (`textures.<슬롯>.path`/`color_space`): `albedo`(sRGB), `normal`(linear), `metallic_roughness`(linear, G=roughness, B=metallic), `emissive`(sRGB), `occlusion`(linear, R), `detail_albedo`, `detail_normal`, `height`(linear, R, 아래 "높이 맵·시차·지형 혼합"). 지정하지 않은 슬롯은 메시(glTF)의 텍스처를 그대로 씁니다. 파일이 없거나 디코드에 실패하면 경고를 파일 버전마다 한 번 남기고 같은 폴백을 씁니다. `emissive` 텍스처를 주고 `vectors.emissive`가 없는데 계수가 0이면 1로 올립니다.
 - **알파 모드** (`alpha_mode`, `alpha_cutoff`): glTF `alphaMode`와 같은 `"OPAQUE"`/`"MASK"`/`"BLEND"`(소문자도 받음)로 메시(glTF) 재질의 모드를 덮습니다. 없으면 메시의 모드를 그대로 씁니다. `OPAQUE`는 기본 색 알파를 무시(1)하고 `scalars.transparent`보다 우선합니다. `MASK`의 컷오프는 `alpha_cutoff`((0, 1]) → 메시의 컷오프 → 0.5 순입니다. `alpha_mode` 없이 `alpha_cutoff`만 주면 이미 MASK인 메시의 컷오프만 바꿉니다(OPAQUE를 MASK로 만들지 않음). 잘못된 값은 경고(`invalid_alpha_mode`·`invalid_alpha_cutoff`)하고 무시합니다.
   - 패스별 사용: 메시 G-Buffer와 CSM 그림자는 `알파 × base_color.a < 컷오프`를 버립니다(고정 컷오프). MASK는 기본 색 알파가 1보다 작아도 반투명 패스로 가지 않습니다(glTF 규약). `BLEND`(투과 없음)는 메시는 반투명 전방 패스로 가고 그림자를 드리우지 않으며, **식생**(G-Buffer·그림자 캐스터·임포스터 베이크)은 섞을 수 없어 컷오프 0.5의 커버리지 알파 테스트(TAA 알파 투 커버리지)로 그립니다. 이전에는 식생 BLEND 잎이 불투명 사각형으로 그려졌습니다.
 - **UV 변환** (`uv_transform: { "offset": [u, v], "scale": [u, v], "rotation": 라디안 }`): glTF `KHR_texture_transform`과 같은 T·R·S 순서로 `TEXCOORD_0`을 변환해 모든 텍스처 슬롯(`albedo`·`normal`·`metallic_roughness`·`emissive`·`occlusion`)을 읽습니다. `detail_*` 층과 삼면 투영은 변환하지 않습니다(원래 UV·월드 좌표 기준). 로더가 glTF의 `KHR_texture_transform`을 이미 UV에 구웠다면 그 위에 한 번 더 적용됩니다. 노멀 맵의 기울기는 변환의 회전·반전을 따라 메시 탄젠트 기준으로 돌려 받습니다. 메시 G-Buffer, 그림자, 반투명, 식생 G-Buffer·그림자, 임포스터 베이크가 같은 변환을 씁니다. 0 배율이나 유한하지 않은 값은 경고(`invalid_uv_transform`)하고 무시합니다. 예: 잎 아틀라스 오른쪽 위 4분의 1을 카드에 입히기 `{"offset":[0.5,0],"scale":[0.5,0.5]}`.
@@ -30,6 +30,11 @@ Validated against `schemas/yun.mat.schema.json`.
   - `ssr_reflection`(0~1, 기본 0): 화면 공간 반사(물과 같은 깊이 행진)를 그 비율만큼 환경 큐브맵 반사 위에 섞습니다. 화면 밖이나 가려진 광선은 큐브맵으로 돌아갑니다.
   - `env_reflection`(0~4, 기본 1): 큐브맵 반사의 배율이며 반사 차폐로 씁니다. 예를 들어 처마 밑 창이 열린 하늘을 그대로 비추지 않게 0.2 정도로 낮춥니다.
   - 두 값이 기본값이면 이전 이미지와 같습니다. 태양 GGX 반사점은 바꾸지 않습니다.
+- **높이 맵·시차·지형 혼합** (스테이지 2.5 묶음2): 메시 재질에 `textures.height`(linear, R = 높이, 1 = 위)와 다음 `scalars`를 주면 확장 G-Buffer 셰이더(`fs_main_ext*`)로 그립니다. 아무것도 주지 않은 재질은 이전 셰이더 그대로라 비트 동일합니다(D9 회귀 FLIP 0).
+  - `parallax_depth_m`(> 0이면 켬, `height` 필요), `parallax_steps`(4~64, 기본 16): 시차 가림 매핑(POM). 시선 광선을 높이장 안으로 행진해 UV를 옮깁니다. 걸음 수는 정면 4 → 비스듬히 `parallax_steps`, 마지막 두 걸음 사이를 선형 보간합니다. 모든 텍스처 슬롯이 옮긴 UV를 원래 UV의 기울기로 읽어 밉이 튀지 않습니다.
+  - `pixel_depth_offset`(0/1): 시차로 들어간 깊이를 깊이 버퍼에 씁니다(PDO, `SV_Depth`). 자갈이 지형·풀과 만나는 선이 평면이 아니라 알갱이 높이로 맞물립니다. 래스터 깊이보다 앞으로 나오지는 않습니다. 비스듬한 시선에서는 깊이가 `depth / cos` 만큼 들어가므로 얇은 판 메시는 `double_sided: false`를 권합니다(뒷면이 이길 수 있음). 조기 깊이 테스트가 꺼지므로 화면을 넓게 덮는 재질에만 씁니다.
+  - `height_puddles`(0/1): 아래 `SurfaceWetness`의 웅덩이가 높이 맵의 낮은 곳(자갈 틈)부터 찹니다.
+  - `terrain_blend_height_m`(> 0이면 켬), `terrain_blend_depth`(기본 0.15), `terrain_blend_normal`(기본 0.7), `terrain_blend_up_bias`(기본 0.5): 바위·통나무처럼 지형에 놓인 메시 아래쪽에 지형 레이어(상위 2개 스플랫, 레이어 높이 블렌드·안티 타일링·매크로 틴트 포함)를 입힙니다. 메시 위치의 지형 높이 위 `terrain_blend_height_m` 띠 안에서 지면 몫이 접점 1 → 띠 중간 0.5 → 위 0으로 줄고, 위를 보는 면은 `up_bias × normal.y / 2`만큼 더, 아래를 보는 면은 덜 받습니다. 경계는 Height-Lerp(지면 몫 + 레이어 미세 높이 대 메시 몫 + 메시 AO)라 메시의 틈부터 흙이 스밉니다. 투영은 지형 노멀 위 Y 투영 + 옆면 X/Z 삼면 투영입니다. 지형이 없거나 레이어가 없으면 꺼집니다. 이음새가 남는 바위 밑동(스캔 바위의 다른 색 흙)을 지형과 잇는 용도입니다. glb 내장 재질 위에 스칼라만 있는 `.yun.mat.json`을 덧씌워 켤 수 있습니다.
 - **occlusion**: G-Buffer albedo 알파에 담아 조명 패스에서 간접광에만 `min(GTAO, 머티리얼 AO)`로 적용합니다. 투명 forward·식생 패스는 아직 적용하지 않고, glTF `occlusionTexture`도 읽지 않습니다.
 - **핫스왑**: `.yun.mat.json`을 저장하면 다음 프레임에 반영됩니다(GLB 재패킹 불필요). 같은 경로의 이미지 내용만 바꾼 것은 반영되지 않습니다(텍스처 캐시는 경로 기준). 식생은 다시 산란할 때 반영됩니다(`FoliageField`가 바뀌지 않은 채 같은 씬을 다시 불러오면 식생을 다시 만들지 않으므로, 재질 파일만 고친 것은 보이지 않습니다).
 
@@ -65,6 +70,13 @@ Validated against `schemas/yun.mat.schema.json`.
 - 용도: 숲속 오두막 지붕·자갈처럼 머리 위가 수관으로 막힌 매끈한 면이 노을 하늘을 흰 거울처럼 비추던 문제(경로 D5 "지붕 윗면 흰 반사"). 재질마다 `env_reflection`을 낮추는 대신 화면의 실제 가리개를 씁니다.
 - 대상: 러프니스 0.85 미만(0.55~0.85에서 페이드), 반투과 잎(G-Buffer `rm.a` < 0.99)은 제외, 스페큘러 몫(`F·specular_ao`)이 작은 픽셀은 건너뜁니다. 따라서 대상 픽셀만 광선을 쏩니다.
 - 비용: 경로 D8 1080p 디퍼드 조명 +0.03~0.04 ms(대상 픽셀만 광선을 쏨). 0이면 출력이 이전과 비트 단위로 같습니다.
+
+### 비 젖음·웅덩이 (`SurfaceWetness`, 스테이지 2.5 묶음2)
+장면에 하나 두는 전역 컴포넌트입니다(첫 `enabled` 엔티티만 씀). 지형 G-Buffer와 메시 G-Buffer가 같은 함수(`shaders/pbr/surface_wetness.slang`)로 적용합니다. 컴포넌트가 없거나 `enabled: false`면 셰이더가 곧바로 돌아가 이전과 비트 동일합니다. 식생·풀·반투명 패스는 적용하지 않습니다.
+- **다공성 암화** (`wetness` 0~1, 기본 0.5): 거친 비금속(러프니스 0.3 위)일수록 다공성으로 보고 알베도를 최대 0.42배까지 어둡게, 채도는 최대 1.35배로 올립니다. 물막은 `wetness²`로 러프니스를 0.12 쪽으로 내립니다(축축한 땅은 무광). 위를 보는 면이 1, 벽이 0.5, 아래를 보는 면이 0의 비를 받습니다. 금속은 물막만 받습니다.
+- **웅덩이** (`puddle_coverage` 0~1, `puddle_scale_m`, `hollow_radius_m`·`hollow_depth_m`, `puddle_roughness` 기본 0.05, `puddle_min_normal_y` 기본 0.92): 채움 신호(지형: 하이트맵 오목함 + 패치 노이즈 + 레이어 미세 높이, 메시: `height_puddles` 재질의 높이 맵 + 패치 노이즈)가 수위(`coverage` 0 = 없음, 1 = 평지 전부)를 넘는 평지에 물을 채웁니다. 물속은 노멀을 위로 평탄화하고 러프니스를 `puddle_roughness`로, 알베도를 0.75배로 낮춥니다. 둘레 0.1 띠는 물이 없어도 흠뻑 젖습니다. 반사는 디퍼드 IBL + `PostProcessVolume.ssr_sky_occlusion` 화면 공간 하늘 차폐가 맡습니다(별도 반사 패스 없음).
+- **빗방울 파문** (`rain_intensity` 0~1, `ripple_size_m` 기본 0.35, `ripple_strength` 기본 0.25): 웅덩이 위에 어긋난 칸 격자 3겹, 칸마다 무작위 중심·위상으로 퍼지는 고리(한 파장 묶음)의 해석적 노멀 기울기를 더합니다. 시간은 시뮬레이션 시각입니다. 고리 띠가 2픽셀 가까이 작아지는 거리에서 사라집니다(먼 웅덩이 반짝임 방지).
+- 런타임 `update_wetness_render()`가 매 프레임 `PbrPipeline::set_surface_wetness`로 넘깁니다. 비용(경로 D10, 1080p): 지형 G-Buffer +0.09~0.12 ms.
 
 ### DirectionalLight 그림자 거리
 - `shadow_max_distance`(미터, 기본 120): CSM 4단을 `min(camera.far_plane, shadow_max_distance)`까지 4%·12%·36%·100% 위치에서 나눕니다. 0 이하이면 이전 분할(카메라 far가 250m 이상이면 10/30/90/250m)을 씁니다. 상한 너머에는 방향광 그림자가 없습니다.

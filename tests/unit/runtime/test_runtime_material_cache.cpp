@@ -85,6 +85,32 @@ TEST_CASE("ECR-G09 F3: material file cache reads once per mtime", "[runtime][mat
     CHECK(back.roughness_factor == 0.3f);
 }
 
+TEST_CASE("2.5-B2: terrain blend and parallax scalars parse from a .yun.mat.json", "[runtime][material]") {
+    using namespace yr::runtime::detail;
+    TempDir tmp;
+    std::ofstream(tmp.dir / "rock_blend.yun.mat.json", std::ios::binary | std::ios::trunc)
+        << R"({ "scalars": { "terrain_blend_height_m": 0.35, "terrain_blend_depth": 0.1, "terrain_blend_normal": 0.5,
+                             "terrain_blend_up_bias": 0.25, "parallax_depth_m": 0.03, "parallax_steps": 24,
+                             "pixel_depth_offset": 1, "height_puddles": 1 } })";
+    advance_material_cache_frame();
+    yr::render::PbrMaterialData m{};
+    m.roughness_factor = 0.7f; // the mesh's own factors stay (scalars only)
+    apply_material_file(tmp.dir, "rock_blend.yun.mat.json", m);
+    CHECK(m.terrain_blend_height_m == 0.35f);
+    CHECK(m.terrain_blend_depth == 0.1f);
+    CHECK(m.terrain_blend_normal == 0.5f);
+    CHECK(m.terrain_blend_up_bias == 0.25f);
+    CHECK(m.parallax_depth_m == 0.03f);
+    CHECK(m.parallax_steps == 24.0f);
+    CHECK(m.pixel_depth_offset);
+    CHECK(m.height_puddles);
+    CHECK(m.roughness_factor == 0.7f);
+    // Terrain blend alone needs the extended shaders; parallax / puddles only with a height texture.
+    CHECK(m.needs_surface_ext());
+    m.terrain_blend_height_m = 0.0f;
+    CHECK_FALSE(m.needs_surface_ext());
+}
+
 TEST_CASE("ECR-G09 F3: rendering a second frame reads no material files", "[runtime][material][gpu]") {
     TempDir tmp;
     write_mat(tmp.dir / "rock.yun.mat.json", 0.5f);

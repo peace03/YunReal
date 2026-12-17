@@ -35,6 +35,24 @@ void EngineRuntime::Impl::update_grass_render() {
     grass_state.rendered = true;
 }
 
+// 2.5-B2: the first enabled SurfaceWetness (rain ripples run on the simulated clock); none = off.
+void EngineRuntime::Impl::update_wetness_render() {
+    if (!pbr_initialized) return;
+    render::PbrSurfaceWetness w{};
+    bool found = false;
+    world.raw().each([&](const ecs::SurfaceWetness& c) {
+        if (found || !c.enabled) return;
+        found = true;
+        w = {.enabled = true, .wetness = c.wetness, .puddle_coverage = c.puddle_coverage,
+             .puddle_scale_m = c.puddle_scale_m, .hollow_radius_m = c.hollow_radius_m,
+             .hollow_depth_m = c.hollow_depth_m, .puddle_roughness = c.puddle_roughness,
+             .puddle_min_normal_y = c.puddle_min_normal_y, .rain_intensity = c.rain_intensity,
+             .ripple_size_m = c.ripple_size_m, .ripple_strength = c.ripple_strength,
+             .time_seconds = sim_time_seconds};
+    });
+    pbr_pipeline.set_surface_wetness(w);
+}
+
 ai_bridge::GrassFrameReport EngineRuntime::Impl::grass_frame_report() {
     if (!device || !grass_state.rendered) return {};
     const render::GrassStats s = pbr_pipeline.last_grass_stats(*device);

@@ -2,6 +2,7 @@
 #include "../common/uv_transform.slang"
 #include "../common/water_common.slang"
 #include "material_layering.slang"
+#include "surface_wetness.slang"
 
 struct GbufferVertexInput {
     float3 position : POSITION;
@@ -46,6 +47,14 @@ cbuffer GbufferFrameConstants {
     float4 camera_pos;      // xyz: world-space camera position (rim highlight view vector)
     float4 wet0;            // ECR-G06 shore wetness: sea level, wet band, run-up, darken (0 = no water)
     float4 wet1;            // xy: shore wave vector, z: omega * t, w: roughness drop
+    float4 wet_a;           // 2.5-B2 rain wetness (surface_wetness.slang); wet_c.z = 0: off
+    float4 wet_b;
+    float4 wet_c;
+    float4 tb_origin_spacing; // terrain under meshes (gbuffer_surface.slang): xyz sample (0, 0), w spacing (0 = none)
+    float4 tb_extent;         // xy: local extent (m), zw: sample count
+    float4 tb_material;       // x: layer count, y: blend depth, z: has macro, w: splat map count
+    float4 tb_tiling_m[2];    // layer tiling (m) of layers 0-7
+    float4 tb_misc;           // x: anti-tiling, y: macro tint strength, z: reversed-Z, w: unused
 };
 
 [[vk::binding(1, 0)]]
@@ -63,6 +72,8 @@ cbuffer GbufferDrawConstants {
     float4 layer3;
     float4 uv_matrix;        // runtime material UV transform (uv_transform.slang); identity (1, 0, 0, 1)
     float4 uv_offset;        // xy: UV offset
+    float4 surface0;         // gbuffer_surface.slang: x terrain blend band (m, 0 = off), y blend depth, z normal share, w up bias
+    float4 surface1;         // x parallax depth (m, 0 = off), y max steps, z puddles on the height map (0 / 1), w unused
 };
 
 struct InstanceData {
@@ -98,6 +109,17 @@ Texture2D<float4> g_occlusion_tex; // red = material occlusion (white when absen
 
 [[vk::binding(9, 0)]]
 Texture2D<float4> g_detail_normal_tex;
+
+#include "gbuffer_surface.slang"
+
+// Material texture fetch: the base pipelines keep implicit derivatives (unchanged codegen); the
+// extended ones (EXT != 0) sample at a parallax-shifted UV with the unshifted UV's gradients.
+float4 sample_material<let EXT : int>(Texture2D<float4> tex, float2 uv, float2 duv_dx, float2 duv_dy) {
+    if (EXT != 0) {
+        return tex.SampleGrad(g_material_sampler, uv, duv_dx, duv_dy);
+    }
+    return tex.Sample(g_material_sampler, uv);
+}
 
 [shader("vertex")]
 GbufferVertexOutput vs_main(GbufferVertexInput input, uint instance_id : SV_InstanceID) {
@@ -143,8 +165,13 @@ float3 sample_triplanar_albedo(float3 world_pos, float3 N, float2 tiling) {
     return x_proj * w.x + y_proj * w.y + z_proj * w.z;
 }
 
-GbufferFragmentOutput shade_gbuffer(GbufferVertexOutput input, bool is_front) {
+struct GbufferSurfaceExtra {
+    float pixel_depth_m; // parallax hit depth below the surface (EXT only)
+};
+
+GbufferFragmentOutput shade_gbuffer<let EXT : int>(GbufferVertexOutput input, bool is_front, out GbufferSurfaceExtra extra) {
     GbufferFragmentOutput output;
+    extra.pixel_depth_m = 0.0f;
 
     // The rasterizer treats clockwise as front (RHI default) while glTF fronts are CCW, so the
     // authored front face arrives with is_front == false. Mirrored instances flip the winding.
@@ -158,7 +185,27 @@ GbufferFragmentOutput shade_gbuffer(GbufferVertexOutput input, bool is_front) {
 
     // Material UV transform: every base slot reads `uv`; the detail layer tiles the mesh UV.
     float2 uv = apply_uv_transform(input.uv0, uv_matrix, uv_offset.xy);
-    float4 albedo_sample = g_albedo_tex.Sample(g_material_sampler, uv);
+    // Extended surface: derivatives before any discard, then the parallax-shifted UV.
+    float3 wdx = float3(0.0f, 0.0f, 0.0f);
+    float3 wdy = float3(0.0f, 0.0f, 0.0f);
+    float2 duv_dx = float2(0.0f, 0.0f);
+    float2 duv_dy = float2(0.0f, 0.0f);
+    float relief_height = 1.0f;
+    if (EXT != 0) {
+        wdx = ddx(input.world_pos);
+        wdy = ddy(input.world_pos);
+        duv_dx = ddx(uv);
+        duv_dy = ddy(uv);
+        if (surface1.x > 0.0f) {
+            float3 n_face = normalize(input.world_normal) * (front ? 1.0f : -1.0f);
+            ParallaxHit hit = parallax_occlusion(uv, duv_dx, duv_dy, input.world_pos, n_face, wdx, wdy, surface1.x,
+                                                 surface1.y);
+            uv = hit.uv;
+            extra.pixel_depth_m = hit.depth_m;
+            relief_height = 1.0f - hit.depth_m / surface1.x;
+        }
+    }
+    float4 albedo_sample = sample_material<EXT>(g_albedo_tex, uv, duv_dx, duv_dy);
     if (emissive_factor.w > 0.0f && albedo_sample.a * base_color_factor.a < emissive_factor.w) {
         discard; // glTF alphaMode MASK (foliage, chains)
     }
@@ -177,14 +224,14 @@ GbufferFragmentOutput shade_gbuffer(GbufferVertexOutput input, bool is_front) {
     }
     float3 base_color = saturate(base_color_factor.rgb * albedo_sample.rgb);
 
-    float4 mr_sample = g_metallic_roughness_tex.Sample(g_material_sampler, uv);
+    float4 mr_sample = sample_material<EXT>(g_metallic_roughness_tex, uv, duv_dx, duv_dy);
     float roughness = clamp(pbr_factors.y * mr_sample.g, 0.04f, 1.0f);
     float metallic = clamp(pbr_factors.x * mr_sample.b, 0.0f, 1.0f);
 
     float3 N = geo_N;
     float3 ts_normal = float3(0.0f, 0.0f, 1.0f);
     if (pbr_factors.z != 0.0f) {
-        ts_normal = decode_normal_map(g_normal_tex.Sample(g_material_sampler, uv), instance_params.y != 0u);
+        ts_normal = decode_normal_map(sample_material<EXT>(g_normal_tex, uv, duv_dx, duv_dy), instance_params.y != 0u);
         ts_normal.xy = uv_transform_normal_xy(ts_normal.xy, uv_matrix);
         ts_normal.xy *= pbr_factors.z; // glTF normalTexture.scale
     }
@@ -214,7 +261,7 @@ GbufferFragmentOutput shade_gbuffer(GbufferVertexOutput input, bool is_front) {
 
     float3 emissive = emissive_factor.rgb;
     if (pbr_factors.w > 0.5f) {
-        emissive *= g_emissive_tex.Sample(g_material_sampler, uv).rgb;
+        emissive *= sample_material<EXT>(g_emissive_tex, uv, duv_dx, duv_dy).rgb;
     }
     emissive = max(emissive, float3(0.0f, 0.0f, 0.0f));
     if (highlight.w > 0.0f) {
@@ -240,7 +287,29 @@ GbufferFragmentOutput shade_gbuffer(GbufferVertexOutput input, bool is_front) {
 
     // .a = material occlusion: deferred_lighting applies it to indirect light.
     // Never 0: albedo captures tell geometry from the cleared background by alpha.
-    float material_ao = max(g_occlusion_tex.Sample(g_material_sampler, uv).r, 1.0f / 255.0f);
+    float material_ao = max(sample_material<EXT>(g_occlusion_tex, uv, duv_dx, duv_dy).r, 1.0f / 255.0f);
+    if (EXT != 0 && surface0.x > 0.0f) {
+        // Terrain blend: the ground creeps up the mesh's crevices near the contact line.
+        TerrainBlend tb = terrain_blend(input.world_pos, geo_N * (front ? 1.0f : -1.0f), wdx, wdy, material_ao);
+        if (tb.weight > 0.0f) {
+            base_color = lerp(base_color, tb.albedo, tb.weight);
+            N = normalize(lerp(N, tb.normal, tb.weight * saturate(surface0.z)));
+            roughness = lerp(roughness, tb.roughness, tb.weight);
+            metallic = lerp(metallic, 0.0f, tb.weight);
+            material_ao = lerp(material_ao, 1.0f, tb.weight);
+        }
+    }
+    if (wet_enabled(wet_c)) {
+        // 2.5-B2 rain: porous darkening everywhere, puddles only in material height maps (EXT).
+        float footprint = max(length(ddx(input.world_pos)), length(ddy(input.world_pos)));
+        float fill = -1.0f;
+        if (EXT != 0 && surface1.z > 0.5f) {
+            fill = saturate(0.55f * (1.0f - relief_height) + 0.45f * wet_patch_noise(input.world_pos.xz, wet_a.z));
+        }
+        float3 geo_face = geo_N * (front ? 1.0f : -1.0f);
+        apply_surface_wetness(input.world_pos, geo_face, fill, footprint, wet_a, wet_b, wet_c, base_color, N,
+                              roughness, metallic);
+    }
     output.albedo = float4(base_color, material_ao);
     output.normal = float4(N, 1.0f);
     // .a = 1 - translucency: opaque materials keep the historical 1.0 (deferred_lighting decodes).
@@ -251,14 +320,7 @@ GbufferFragmentOutput shade_gbuffer(GbufferVertexOutput input, bool is_front) {
     return output;
 }
 
-[shader("fragment")]
-GbufferFragmentOutput fs_main(GbufferVertexOutput input, bool is_front : SV_IsFrontFace) {
-    return shade_gbuffer(input, is_front);
-}
-
-[shader("fragment")]
-GbufferLegacyFragmentOutput fs_main_legacy(GbufferVertexOutput input, bool is_front : SV_IsFrontFace) {
-    GbufferFragmentOutput full = shade_gbuffer(input, is_front);
+GbufferLegacyFragmentOutput to_legacy(GbufferFragmentOutput full) {
     GbufferLegacyFragmentOutput output;
     output.albedo = full.albedo;
     output.normal = full.normal;
@@ -266,3 +328,17 @@ GbufferLegacyFragmentOutput fs_main_legacy(GbufferVertexOutput input, bool is_fr
     output.velocity = full.velocity;
     return output;
 }
+
+[shader("fragment")]
+GbufferFragmentOutput fs_main(GbufferVertexOutput input, bool is_front : SV_IsFrontFace) {
+    GbufferSurfaceExtra extra;
+    return shade_gbuffer<0>(input, is_front, extra);
+}
+
+[shader("fragment")]
+GbufferLegacyFragmentOutput fs_main_legacy(GbufferVertexOutput input, bool is_front : SV_IsFrontFace) {
+    GbufferSurfaceExtra extra;
+    return to_legacy(shade_gbuffer<0>(input, is_front, extra));
+}
+
+#include "gbuffer_ext_entry.slang"

@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 namespace yr::render {
@@ -73,6 +74,10 @@ Result<void> PbrPipeline::initialize(rhi::IRhiDevice& device, const PbrPipelineD
     if (auto r = compile_into(impl_->gbuffer_vs, "gbuffer.slang", "vs_main", rhi::ShaderStage::Vertex, "pbr_gbuffer_vs"); !r) return fail_init(r.error());
     if (auto r = compile_into(impl_->gbuffer_fs, "gbuffer.slang", "fs_main", rhi::ShaderStage::Fragment, "pbr_gbuffer_fs"); !r) return fail_init(r.error());
     if (auto r = compile_into(impl_->gbuffer_legacy_fs, "gbuffer.slang", "fs_main_legacy", rhi::ShaderStage::Fragment, "pbr_gbuffer_legacy_fs"); !r) return fail_init(r.error());
+    if (auto r = compile_into(impl_->gbuffer_ext_fs, "gbuffer.slang", "fs_main_ext", rhi::ShaderStage::Fragment, "pbr_gbuffer_ext_fs"); !r) return fail_init(r.error());
+    if (auto r = compile_into(impl_->gbuffer_ext_legacy_fs, "gbuffer.slang", "fs_main_ext_legacy", rhi::ShaderStage::Fragment, "pbr_gbuffer_ext_legacy_fs"); !r) return fail_init(r.error());
+    if (auto r = compile_into(impl_->gbuffer_pdo_fs, "gbuffer.slang", "fs_main_ext_pdo", rhi::ShaderStage::Fragment, "pbr_gbuffer_pdo_fs"); !r) return fail_init(r.error());
+    if (auto r = compile_into(impl_->gbuffer_pdo_legacy_fs, "gbuffer.slang", "fs_main_ext_pdo_legacy", rhi::ShaderStage::Fragment, "pbr_gbuffer_pdo_legacy_fs"); !r) return fail_init(r.error());
     if (auto r = compile_into(impl_->transparent_vs, "transparent_forward.slang", "vs_main", rhi::ShaderStage::Vertex, "pbr_transparent_vs"); !r) return fail_init(r.error());
     if (auto r = compile_into(impl_->transparent_fs, "transparent_forward.slang", "fs_main", rhi::ShaderStage::Fragment, "pbr_transparent_fs"); !r) return fail_init(r.error());
     if (auto r = compile_into(impl_->gtao_cs, "gtao.slang", "cs_main", rhi::ShaderStage::Compute, "pbr_gtao_cs"); !r) return fail_init(r.error());
@@ -239,25 +244,30 @@ Result<void> PbrPipeline::initialize(rhi::IRhiDevice& device, const PbrPipelineD
          .offset_bytes = static_cast<u32>(offsetof(asset::Vertex, uv0)),
          .buffer_slot = 0},
     };
+    std::vector<rhi::ResourceBindingDesc> gbuffer_bindings = {
+        {.set = 0, .binding = 0, .kind = rhi::BindingKind::ConstantBuffer},
+        {.set = 0, .binding = 1, .kind = rhi::BindingKind::ConstantBuffer},
+        {.set = 0, .binding = 2, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
+        {.set = 0, .binding = 3, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
+        {.set = 0, .binding = 4, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
+        {.set = 0, .binding = 5, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
+        {.set = 0, .binding = 6, .kind = rhi::BindingKind::Sampler},
+        {.set = 0, .binding = 7, .kind = rhi::BindingKind::StorageBufferSrv},
+        {.set = 0, .binding = 8, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
+        {.set = 0, .binding = 9, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
+        {.set = 0, .binding = 10, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
+    };
+    // 2.5-B2 extended surface (gbuffer_surface.slang): height map 11, terrain under meshes 12-18, clamp sampler 19.
+    for (u32 b = 11u; b <= 18u; ++b)
+        gbuffer_bindings.push_back({.set = 0, .binding = b, .is_texture = true, .kind = rhi::BindingKind::TextureSrv});
+    gbuffer_bindings.push_back({.set = 0, .binding = 19, .kind = rhi::BindingKind::Sampler});
     auto make_gbuffer_pso = [&](rhi::ShaderHandle fs, std::vector<rhi::Format> formats,
                                 std::string_view name) -> Result<rhi::PipelineHandle> {
         return device.create_graphics_pipeline({
             .vertex_shader = impl_->gbuffer_vs,
             .fragment_shader = fs,
             .vertex_attributes = mesh_attributes,
-            .bindings = {
-                {.set = 0, .binding = 0, .kind = rhi::BindingKind::ConstantBuffer},
-                {.set = 0, .binding = 1, .kind = rhi::BindingKind::ConstantBuffer},
-                {.set = 0, .binding = 2, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
-                {.set = 0, .binding = 3, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
-                {.set = 0, .binding = 4, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
-                {.set = 0, .binding = 5, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
-                {.set = 0, .binding = 6, .kind = rhi::BindingKind::Sampler},
-                {.set = 0, .binding = 7, .kind = rhi::BindingKind::StorageBufferSrv},
-                {.set = 0, .binding = 8, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
-                {.set = 0, .binding = 9, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
-                {.set = 0, .binding = 10, .is_texture = true, .kind = rhi::BindingKind::TextureSrv},
-            },
+            .bindings = gbuffer_bindings,
             .vertex_stride_bytes = sizeof(asset::Vertex),
             .color_formats = std::move(formats),
             .depth_format = rhi::Format::D32_FLOAT,
@@ -271,14 +281,24 @@ Result<void> PbrPipeline::initialize(rhi::IRhiDevice& device, const PbrPipelineD
     {
         const std::vector<rhi::Format> legacy_formats = {
             rhi::Format::RGBA8_UNORM, rhi::Format::RGBA16_FLOAT, rhi::Format::RGBA8_UNORM, rhi::Format::RG16_FLOAT};
-        std::vector<rhi::Format> formats = legacy_formats;
-        formats.push_back(rhi::Format::RGBA16_FLOAT); // gbuffer_emissive
-        auto p = make_gbuffer_pso(impl_->gbuffer_fs, std::move(formats), "pbr_gbuffer_pso");
+        std::vector<rhi::Format> full = legacy_formats;
+        full.push_back(rhi::Format::RGBA16_FLOAT); // gbuffer_emissive
+        auto p = make_gbuffer_pso(impl_->gbuffer_fs, full, "pbr_gbuffer_pso");
         if (!p) return fail_init(p.error());
         impl_->gbuffer_pso = *p;
         auto lp = make_gbuffer_pso(impl_->gbuffer_legacy_fs, legacy_formats, "pbr_gbuffer_legacy_pso");
         if (!lp) return fail_init(lp.error());
         impl_->gbuffer_legacy_pso = *lp;
+        const std::tuple<rhi::ShaderHandle, rhi::PipelineHandle*, const char*> ext[] = {
+            {impl_->gbuffer_ext_fs, &impl_->gbuffer_ext_pso, "pbr_gbuffer_ext_pso"},
+            {impl_->gbuffer_ext_legacy_fs, &impl_->gbuffer_ext_legacy_pso, "pbr_gbuffer_ext_legacy_pso"},
+            {impl_->gbuffer_pdo_fs, &impl_->gbuffer_pdo_pso, "pbr_gbuffer_pdo_pso"},
+            {impl_->gbuffer_pdo_legacy_fs, &impl_->gbuffer_pdo_legacy_pso, "pbr_gbuffer_pdo_legacy_pso"}};
+        for (usize i = 0; i < std::size(ext); ++i) {
+            auto e = make_gbuffer_pso(std::get<0>(ext[i]), (i % 2u) == 0u ? full : legacy_formats, std::get<2>(ext[i]));
+            if (!e) return fail_init(e.error());
+            *std::get<1>(ext[i]) = *e;
+        }
     }
     {
         std::vector<rhi::ResourceBindingDesc> bindings = {

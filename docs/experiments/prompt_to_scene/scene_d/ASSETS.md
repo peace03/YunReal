@@ -50,3 +50,11 @@
 | [Forest Leaves 04](https://polyhaven.com/a/forest_leaves_04) | 텍스처 | 2k | 지형 빈터 층(바늘잎·낙엽) | Rob Tuytel |
 
 오두막 통짜 모델은 공개 CC0 원천(Poly Haven, ambientCG)에서 찾지 못했습니다. 그래서 오두막 형태는 엔진 `mesh.generate` 레시피로 만들고, 위 CC0 스캔 텍스처를 입혔습니다.
+
+## D10 추가분 (1종, 2.5단계 묶음2)
+
+목록·잠금: [`assets_d10.urls.txt`](assets_d10.urls.txt), [`assets_d10.lock.txt`](assets_d10.lock.txt)(크기·MD5·SHA-256). `_dl/gravel/`(D4에서 받은 자갈 텍스처 폴더)에 받습니다.
+
+| 에셋 | 종류 | 받은 것 | 장면에서 | 저작자(Poly Haven 표기) |
+| --- | --- | --- | --- | --- |
+| [Gravel](https://polyhaven.com/a/gravel) | 텍스처(변위 맵만) | `gravel_disp_2k.jpg` 2k, 2.1 MB | 자갈길 재질 `height` 슬롯(POM·PDO·웅덩이 채움) | Dimitrios Savva |

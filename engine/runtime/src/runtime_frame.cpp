@@ -560,6 +560,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     update_wind_frame();
     update_foliage_render();
     update_grass_render();
+    update_wetness_render();
     update_water_render();
     update_decal_render();
 #ifdef YR_RUNTIME_HAS_PHASE3

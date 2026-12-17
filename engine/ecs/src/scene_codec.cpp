@@ -88,6 +88,9 @@ void apply_components(flecs::entity e, const SceneComponents& sc) {
     if (sc.wind_settings.has_value()) {
         e.set<WindSettings>(*sc.wind_settings);
     }
+    if (sc.surface_wetness.has_value()) {
+        e.set<SurfaceWetness>(*sc.surface_wetness);
+    }
     if (sc.water_surface.has_value()) {
         e.set<WaterSurface>(*sc.water_surface);
     }
@@ -199,6 +202,10 @@ SceneComponents extract_entity_components(flecs::entity e,
     }
     if (has_comp.template operator()<WindSettings>()) {
         sc.wind_settings = e.get<WindSettings>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<SurfaceWetness>()) {
+        sc.surface_wetness = e.get<SurfaceWetness>();
         out_has_comps = true;
     }
     if (has_comp.template operator()<WaterSurface>()) {
@@ -864,6 +871,7 @@ Result<std::string> inspect_world_json(const World& world, std::string_view quer
         bool has_foliage = e.has<FoliageField>();
         bool has_grass = e.has<GrassField>();
         bool has_wind = e.has<WindSettings>();
+        bool has_wetness = e.has<SurfaceWetness>();
         bool has_water = e.has<WaterSurface>();
         bool has_partition = e.has<WorldPartition>();
         bool has_decal = e.has<Decal>();
@@ -949,6 +957,9 @@ Result<std::string> inspect_world_json(const World& world, std::string_view quer
                 matches = true;
             }
             if (!matches && has_wind && std::string_view("windsettings").find(lower_filter) != std::string_view::npos) {
+                matches = true;
+            }
+            if (!matches && has_wetness && std::string_view("surfacewetness").find(lower_filter) != std::string_view::npos) {
                 matches = true;
             }
             if (!matches && has_water && std::string_view("watersurface").find(lower_filter) != std::string_view::npos) {

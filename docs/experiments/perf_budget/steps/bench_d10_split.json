@@ -1,0 +1,155 @@
+{
+ "frames": 300,
+ "pass_samples": 9,
+ "width": 1920,
+ "height": 1080,
+ "variants": [
+  {
+   "name": "d10",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d10.yun.scene.json",
+   "exe": "build/windows-msvc-release/apps/yunreal_player/yunreal_player.exe",
+   "camera": "review_cam",
+   "steps": []
+  },
+  {
+   "name": "d10_wet_off",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d10.yun.scene.json",
+   "exe": "build/windows-msvc-release/apps/yunreal_player/yunreal_player.exe",
+   "camera": "review_cam",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "replace",
+        "path": "/entities/63/components/SurfaceWetness/enabled",
+        "value": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "d10_pom_off",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d10.yun.scene.json",
+   "exe": "build/windows-msvc-release/apps/yunreal_player/yunreal_player.exe",
+   "camera": "review_cam",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "replace",
+        "path": "/entities/9/components/MeshRenderer/material",
+        "value": "materials/gravel_d4.yun.mat.json"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "d10_blend_off",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d10.yun.scene.json",
+   "exe": "build/windows-msvc-release/apps/yunreal_player/yunreal_player.exe",
+   "camera": "review_cam",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "replace",
+        "path": "/entities/15/components/MeshRenderer/material",
+        "value": ""
+       },
+       {
+        "op": "replace",
+        "path": "/entities/16/components/MeshRenderer/material",
+        "value": ""
+       },
+       {
+        "op": "replace",
+        "path": "/entities/26/components/MeshRenderer/material",
+        "value": ""
+       },
+       {
+        "op": "replace",
+        "path": "/entities/27/components/MeshRenderer/material",
+        "value": ""
+       },
+       {
+        "op": "replace",
+        "path": "/entities/28/components/MeshRenderer/material",
+        "value": ""
+       },
+       {
+        "op": "replace",
+        "path": "/entities/29/components/MeshRenderer/material",
+        "value": ""
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "d10_all_off",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d10.yun.scene.json",
+   "exe": "build/windows-msvc-release/apps/yunreal_player/yunreal_player.exe",
+   "camera": "review_cam",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "replace",
+        "path": "/entities/63/components/SurfaceWetness/enabled",
+        "value": false
+       },
+       {
+        "op": "replace",
+        "path": "/entities/9/components/MeshRenderer/material",
+        "value": "materials/gravel_d4.yun.mat.json"
+       },
+       {
+        "op": "replace",
+        "path": "/entities/15/components/MeshRenderer/material",
+        "value": ""
+       },
+       {
+        "op": "replace",
+        "path": "/entities/16/components/MeshRenderer/material",
+        "value": ""
+       },
+       {
+        "op": "replace",
+        "path": "/entities/26/components/MeshRenderer/material",
+        "value": ""
+       },
+       {
+        "op": "replace",
+        "path": "/entities/27/components/MeshRenderer/material",
+        "value": ""
+       },
+       {
+        "op": "replace",
+        "path": "/entities/28/components/MeshRenderer/material",
+        "value": ""
+       },
+       {
+        "op": "replace",
+        "path": "/entities/29/components/MeshRenderer/material",
+        "value": ""
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -45,6 +45,7 @@ struct SceneComponents {
     std::optional<FoliageField> foliage_field;
     std::optional<GrassField> grass_field;
     std::optional<WindSettings> wind_settings;
+    std::optional<SurfaceWetness> surface_wetness;
     std::optional<WaterSurface> water_surface;
     std::optional<WorldPartition> world_partition;
     std::optional<Decal> decal;
@@ -133,6 +134,7 @@ struct glz::meta<yr::ecs::SceneComponents> {
         "FoliageField", &T::foliage_field,
         "GrassField", &T::grass_field,
         "WindSettings", &T::wind_settings,
+        "SurfaceWetness", &T::surface_wetness,
         "WaterSurface", &T::water_surface,
         "WorldPartition", &T::world_partition,
         "Decal", &T::decal,
