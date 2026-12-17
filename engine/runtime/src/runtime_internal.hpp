@@ -146,6 +146,18 @@ struct FileStampCache {
 struct FoliageWindClock {
     std::array<f64, 2> scroll_offset{0.0, 0.0};
     f32 last_time_s = 0.0f;
+    // This frame's wind (first enabled WindSettings) and interactors (CharacterController feet),
+    // shared by the foliage and the grass (update_wind_frame).
+    render::FoliageWindState wind{};
+    std::vector<render::FoliageInteractor> interactors;
+    f32 dt = 0.0f; ///< simulated time step of this frame (clamped to 0.25 s)
+};
+
+/// Stage 2.5 grass of the rendered Terrain's GrassField (runtime_grass.cpp): per-frame parameters only.
+struct GrassRuntimeState {
+    bool has_prev = false;
+    render::FoliageWindState prev_wind{};
+    bool rendered = false; ///< handed to the PBR pipeline by the last update_grass_render
 };
 
 struct EngineRuntime::Impl {
@@ -231,6 +243,7 @@ struct EngineRuntime::Impl {
     FoliageGpuState foliage_gpu;
     FileStampCache foliage_files;
     FoliageWindClock foliage_wind;
+    GrassRuntimeState grass_state;
     std::unordered_map<u64, std::array<f32, 16>> prev_model_matrices;
     /// Last LOD level per motion key (hysteresis); cleared together with prev_model_matrices.
     std::unordered_map<u64, u8> lod_levels;
@@ -284,9 +297,12 @@ struct EngineRuntime::Impl {
     void update_terrain_render();
     void destroy_terrain_gpu();
     /// Passes the FoliageField of the rendered Terrain entity (after update_terrain_render).
+    void update_wind_frame();
     void update_foliage_render();
+    void update_grass_render();
     /// FoliageStats of the last completed GPU frame (valid = false without rendered foliage).
     [[nodiscard]] ai_bridge::FoliageFrameReport foliage_frame_report();
+    [[nodiscard]] ai_bridge::GrassFrameReport grass_frame_report();
     void destroy_foliage_gpu();
     [[nodiscard]] Result<void> build_foliage(const ecs::Transform& tr, const ecs::Terrain& terrain,
                                              const ecs::FoliageField& field);

@@ -417,6 +417,46 @@ struct FoliageField {
     u32 shadow_mesh_cascades = 4;
 };
 
+/// GPU-generated grass (stage 2.5) over the Terrain of the same entity: every frame a compute pass
+/// places opaque cubic Bezier blades on a world-anchored jittered grid around the camera (frustum
+/// and distance culled, thinned and widened with distance), clumped by two noise levels (large
+/// density patches, small clumps sharing height/lean/tint). Blades inherit the terrain albedo and
+/// normal at their root (root AO, far blades shade like the ground) and bend with the WindSettings
+/// gust field (large swell + fine flutter) and a top-down interaction render target that
+/// CharacterControllers press down and that recovers over `recover_time_s`. No alpha test, no CSM
+/// casters (they receive shadows).
+struct GrassField {
+    bool visible = true;
+    f32 density_per_m2 = 48.0f;  // blades per m2 at full density (patch/layer/slope rules multiply)
+    f32 radius_m = 32.0f;        // blades end here; they shrink into the ground over fade_m
+    f32 fade_m = 10.0f;
+    f32 lod_distance_m = 8.0f;   // 7-segment blades inside, 3-segment blades past it
+    f32 far_keep = 0.3f;         // share of blades kept at radius_m (kept ones widen to keep coverage)
+    f32 min_height_m = 0.25f;    // blade height range (clump and patch scale it)
+    f32 max_height_m = 0.55f;
+    f32 width_m = 0.012f;        // root width
+    f32 bend = 0.35f;            // rest curvature 0-1
+    std::array<f32, 3> base_color{0.10f, 0.16f, 0.035f}; // linear albedo above the ground blend
+    std::array<f32, 3> tip_color{0.30f, 0.32f, 0.10f};
+    f32 color_variation = 0.35f; // per-clump hue/value jitter 0-1
+    f32 ground_blend = 0.3f;     // share of the blade height that inherits the terrain albedo
+    f32 root_ao = 0.35f;         // material AO at the root (1 = none)
+    f32 roughness = 0.55f;
+    f32 translucency = 0.45f;
+    f32 clump_size_m = 0.7f;     // small clumps (Voronoi): shared height, lean away from the center
+    f32 clump_strength = 0.6f;   // 0-1
+    f32 patch_size_m = 10.0f;    // large density patches (value noise)
+    f32 patch_coverage = 0.65f;  // 0-1 share of the ground the patches cover
+    std::array<f32, 8> layer_density{1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f}; // per splat layer
+    f32 min_normal_y = 0.75f;    // steeper ground stays bare
+    f32 min_altitude_m = -10000.0f; // world Y range of the roots (e.g. above a lake)
+    f32 max_altitude_m = 10000.0f;
+    f32 wind_response = 1.0f;    // scales the WindSettings bend
+    f32 recover_time_s = 2.0f;   // interaction trail recovery (e-folding time)
+    u32 max_blades = 400000;
+    u32 seed = 1;
+};
+
 /// Global wind field (ECR-G04, first one in the world): drives foliage trunk sway, branch flutter
 /// and leaf jitter; characters (CharacterController feet) push foliage within interaction_radius_m.
 struct WindSettings {

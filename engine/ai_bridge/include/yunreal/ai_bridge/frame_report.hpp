@@ -39,6 +39,16 @@ struct FoliageFrameReport {
     f32 min_density_kept = 1.0f; ///< smallest share of the requested scatter kept over the species
 };
 
+/// Stage 2.5 GPU grass counters (render::GrassStats) of the last completed frame.
+/// valid = false when the scene has no GrassField or no counters were read back yet.
+struct GrassFrameReport {
+    bool valid = false;
+    u32 near_blades = 0; ///< 7-segment blades drawn
+    u32 far_blades = 0;  ///< 3-segment blades drawn
+    u32 dropped = 0;     ///< visible blades past max_blades
+    u32 grid_cells = 0;  ///< placement candidates dispatched
+};
+
 /// A frame longer than this misses 60 FPS.
 inline constexpr f64 kHitchThresholdMs = 16.6;
 
@@ -83,6 +93,7 @@ struct FrameReport {
     bool validation_layer_active = false;
     std::vector<PassTimingReport> passes;
     FoliageFrameReport foliage;
+    GrassFrameReport grass;
     /// Frame-time distribution of the sampled frames (see compute_frame_time_stats).
     u32 frames_sampled = 0;
     f64 p50_ms = 0.0;

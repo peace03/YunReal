@@ -146,6 +146,7 @@ struct RuntimeFrameStats {
     u32 terrain_builds = 0; ///< Terrain GPU asset (re)builds by this frame (0 while its inputs are unchanged)
     u32 foliage_builds = 0; ///< FoliageField GPU scatter (re)builds by this frame
     ai_bridge::FoliageFrameReport foliage{}; ///< ECR-G03 counters of the last completed GPU frame
+    ai_bridge::GrassFrameReport grass{};     ///< stage 2.5 grass counters of the last completed GPU frame
     std::array<u32, 3> mesh_lod_instances{}; ///< MeshRenderer node instances drawn at LOD0 / 1 / 2
     u64 material_texture_bytes = 0; ///< GPU bytes of the cached material textures (all mips)
 };

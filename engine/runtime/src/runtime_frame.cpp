@@ -557,7 +557,9 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         }
     }
     update_terrain_render();
+    update_wind_frame();
     update_foliage_render();
+    update_grass_render();
     update_water_render();
     update_decal_render();
 #ifdef YR_RUNTIME_HAS_PHASE3
@@ -783,6 +785,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         .terrain_builds = static_cast<u32>(terrain_build_count - terrain_builds_before),
         .foliage_builds = static_cast<u32>(foliage_build_count - foliage_builds_before),
         .foliage = foliage_frame_report(),
+        .grass = grass_frame_report(),
         .mesh_lod_instances = mesh_lod_instances,
         .material_texture_bytes = material_texture_bytes(),
     };

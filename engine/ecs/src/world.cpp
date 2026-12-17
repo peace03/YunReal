@@ -157,6 +157,9 @@ void World::register_core_components() {
     world_.component<FoliageField>("yr.FoliageField")
         .add(flecs::OnInstantiate, flecs::Inherit);
 
+    world_.component<GrassField>("yr.GrassField")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+
     world_.component<WindSettings>("yr.WindSettings")
         .member<float>("direction", 2)
         .member<float>("strength")
@@ -260,6 +263,7 @@ template Result<std::string> World::json_schema_for<AnimationPlayer>();
 template Result<std::string> World::json_schema_for<ParticleEmitter>();
 template Result<std::string> World::json_schema_for<Terrain>();
 template Result<std::string> World::json_schema_for<FoliageField>();
+template Result<std::string> World::json_schema_for<GrassField>();
 template Result<std::string> World::json_schema_for<WindSettings>();
 template Result<std::string> World::json_schema_for<WaterSurface>();
 template Result<std::string> World::json_schema_for<WorldPartition>();

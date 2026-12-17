@@ -62,5 +62,6 @@
 | D6 | D5 그대로, 저비용 가짜 렌더링 ①③⑤를 켠 main에서 재측정 | 재측정, [`LOG_D6.md`](LOG_D6.md) |
 | D7 | D5 + 성능 예산 확보: 먼 그림자 캐스케이드 임포스터 캐스터(`shadow_mesh_cascades`), 그림자 맵 1024(`shadow_resolution`), 관목 임포스터 14 m. 1080p p50 16.62 → 10.98 ms | 성능 예산 1단계, [`LOG_D7.md`](LOG_D7.md), [`../perf_budget/REPORT.md`](../perf_budget/REPORT.md) |
 | D8 | D7 + 하늘빛 안개(`fog_sky_ambient`, Sky-SH 주변광)·매끈한 froxel 복원(`fog_smooth_froxels`)·불투명 재질 반사 차폐(`ssr_sky_occlusion`)·수면 SSR 거리(`ssr_max_distance_m`), 산기슭 안개 가닥 볼륨. 실사도 13 → 14/14, 1080p p50 11.20 ms | 2단계(반사·간접광 + 안개 마감), [`LOG_D8.md`](LOG_D8.md), [`../perf_budget/REPORT.md`](../perf_budget/REPORT.md) 6절 |
+| D9 | D8 + GPU 베지어 풀 `GrassField`(컴퓨트 배치·컬링, 2단계 노이즈 Clumping, 지면 알베도·노멀 상속 + 뿌리 AO, 월드 바람 물결, 탑다운 인터랙션 RT), 바람 엔티티. 고사리 사이 맨땅을 가닥 약 9.5만 개로 덮음. 실사도 14/14 유지, 풀 3패스 +0.47~0.49 ms, 1080p p50 12.13 ms(바람의 식생 비용 +0.45 ms 포함) | 2.5단계 묶음1, [`LOG_D9.md`](LOG_D9.md), [`../perf_budget/REPORT.md`](../perf_budget/REPORT.md) 7절 |
 
 기준에 못 미친 경로는 [`IMPOSSIBLE.md`](IMPOSSIBLE.md)에 이유와 함께 기록한다.

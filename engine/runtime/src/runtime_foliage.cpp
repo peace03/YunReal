@@ -319,6 +319,40 @@ Result<void> EngineRuntime::Impl::build_foliage(const ecs::Transform& tr, const 
     return {};
 }
 
+void EngineRuntime::Impl::update_wind_frame() {
+    // Wind: the first enabled WindSettings; the gust field scrolls by the simulated time step.
+    const f32 dt = std::clamp(sim_time_seconds - foliage_wind.last_time_s, 0.0f, 0.25f);
+    foliage_wind.last_time_s = sim_time_seconds;
+    foliage_wind.dt = dt;
+    render::FoliageWindState wind{.time_s = sim_time_seconds};
+    f32 radius = 0.0f;
+    bool found = false;
+    world.raw().each([&](const ecs::WindSettings& w) {
+        if (found || !w.enabled) return;
+        found = true;
+        const f32 len = std::hypot(w.direction[0], w.direction[1]);
+        const std::array<f32, 2> dir = len > 1e-4f ? std::array{w.direction[0] / len, w.direction[1] / len}
+                                                   : std::array{1.0f, 0.0f};
+        auto& off = foliage_wind.scroll_offset;
+        off[0] += static_cast<f64>(dir[0]) * w.scroll_speed * dt;
+        off[1] += static_cast<f64>(dir[1]) * w.scroll_speed * dt;
+        wind = {.direction = dir, .strength = w.strength, .gust_strength = w.gust_strength,
+                .turbulence_scale_m = w.turbulence_scale_m,
+                .scroll_offset = {static_cast<f32>(off[0]), static_cast<f32>(off[1])},
+                .time_s = sim_time_seconds, .interaction_strength = w.interaction_strength};
+        radius = w.interaction_radius_m;
+    });
+    foliage_wind.interactors.clear();
+    if (radius > 0.0f) {
+        world.raw().each([&](const ecs::Transform& t, const ecs::CharacterController&) {
+            if (foliage_wind.interactors.size() < render::kMaxFoliageInteractors) {
+                foliage_wind.interactors.push_back({.position = t.position, .radius = radius});
+            }
+        });
+    }
+    foliage_wind.wind = wind;
+}
+
 void EngineRuntime::Impl::update_foliage_render() {
     foliage_gpu.rendered = false;
     const ecs::Transform* tr = nullptr;
@@ -372,39 +406,12 @@ void EngineRuntime::Impl::update_foliage_render() {
         sp.leaf_jitter = s.leaf_jitter;
     }
 
-    // Wind: the first enabled WindSettings; the gust field scrolls by the simulated time step.
-    const f32 dt = std::clamp(sim_time_seconds - foliage_wind.last_time_s, 0.0f, 0.25f);
-    foliage_wind.last_time_s = sim_time_seconds;
-    render::FoliageWindState wind{.time_s = sim_time_seconds};
-    f32 radius = 0.0f;
-    bool found = false;
-    world.raw().each([&](const ecs::WindSettings& w) {
-        if (found || !w.enabled) return;
-        found = true;
-        const f32 len = std::hypot(w.direction[0], w.direction[1]);
-        const std::array<f32, 2> dir = len > 1e-4f ? std::array{w.direction[0] / len, w.direction[1] / len}
-                                                   : std::array{1.0f, 0.0f};
-        auto& off = foliage_wind.scroll_offset;
-        off[0] += static_cast<f64>(dir[0]) * w.scroll_speed * dt;
-        off[1] += static_cast<f64>(dir[1]) * w.scroll_speed * dt;
-        wind = {.direction = dir, .strength = w.strength, .gust_strength = w.gust_strength,
-                .turbulence_scale_m = w.turbulence_scale_m,
-                .scroll_offset = {static_cast<f32>(off[0]), static_cast<f32>(off[1])},
-                .time_s = sim_time_seconds, .interaction_strength = w.interaction_strength};
-        radius = w.interaction_radius_m;
-    });
-    std::vector<render::FoliageInteractor> interactors;
-    if (radius > 0.0f) {
-        world.raw().each([&](const ecs::Transform& t, const ecs::CharacterController&) {
-            if (interactors.size() < render::kMaxFoliageInteractors) {
-                interactors.push_back({.position = t.position, .radius = radius});
-            }
-        });
-    }
+    const render::FoliageWindState& wind = foliage_wind.wind;
+    const std::vector<render::FoliageInteractor>& interactors = foliage_wind.interactors;
     d.prev_wind = foliage_gpu.has_prev ? d.wind : wind;
     d.prev_interactors = foliage_gpu.has_prev ? d.interactors : interactors;
     d.wind = wind;
-    d.interactors = std::move(interactors);
+    d.interactors = interactors;
     foliage_gpu.has_prev = true;
     d.shadow_mesh_cascades = field->shadow_mesh_cascades;
     pbr_pipeline.set_foliage(d);

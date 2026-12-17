@@ -26,6 +26,9 @@ struct PbrFoliageMesh;
 struct PbrFoliageImpostor;
 struct FoliageBounds;
 struct FoliageStats;
+// GPU-generated grass (stage 2.5), defined in yunreal/render/grass.hpp.
+struct PbrGrassData;
+struct GrassStats;
 
 struct PbrCameraData {
     std::array<f32, 16> view_proj{
@@ -710,6 +713,11 @@ public:
     /// Counters of the newest foliage frame whose readback completed (never waits; valid = false
     /// until one did).
     [[nodiscard]] FoliageStats last_foliage_stats(rhi::IRhiDevice& device);
+    /// Grass generated and drawn by render_gbuffer over the terrain (passes "grass_interaction",
+    /// "grass_generate", "grass_gbuffer", after the foliage) until replaced; std::nullopt removes it.
+    void set_grass(std::optional<PbrGrassData> grass);
+    /// Counters of the newest grass frame whose readback completed (never waits).
+    [[nodiscard]] GrassStats last_grass_stats(rhi::IRhiDevice& device);
     /// Bakes the 8 x 8 hemi-octahedral impostor atlases of `mesh` in one 64-instance draw, dilates
     /// the background and builds coverage-preserving mips (submits and waits; load time only).
     [[nodiscard]] Result<PbrFoliageImpostor> bake_foliage_impostor(rhi::IRhiDevice& device,

@@ -3,6 +3,7 @@ add_library(yr_runtime STATIC
     src/runtime_audio.cpp
     src/playtest_runner.cpp
     src/runtime_foliage.cpp
+    src/runtime_grass.cpp
     src/runtime_decal.cpp
     src/runtime_frame.cpp
     src/runtime_material.cpp

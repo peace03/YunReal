@@ -253,6 +253,10 @@ struct FoliagePassState {
     return f;
 }
 
+/// Gribb-Hartmann planes (world space, inward, normalized) of a column-major RH_ZO view-projection
+/// (foliage_cull.cpp; also the grass placement frustum).
+[[nodiscard]] std::array<std::array<f32, 4>, 6> extract_planes(const std::array<f32, 16>& vp) noexcept;
+
 /// Frame constants (wind, interactors, camera) for a view (camera or CSM cascade).
 [[nodiscard]] FoliageFrameConstantsGpu make_foliage_frame(const PbrFoliageData& data, const PbrCameraData& camera,
                                                           const std::array<f32, 16>& view_proj,

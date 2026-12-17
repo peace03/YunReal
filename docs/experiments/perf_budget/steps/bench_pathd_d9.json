@@ -1,0 +1,30 @@
+{
+ "frames": 300,
+ "pass_samples": 9,
+ "width": 1920,
+ "height": 1080,
+ "variants": [
+  {
+   "name": "d8_player",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d8.yun.scene.json",
+   "exe": "build/windows-msvc-release/apps/yunreal_player/yunreal_player.exe"
+  },
+  {
+   "name": "d9_player",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d9.yun.scene.json",
+   "exe": "build/windows-msvc-release/apps/yunreal_player/yunreal_player.exe"
+  },
+  {
+   "name": "d8_review_cam",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d8.yun.scene.json",
+   "exe": "build/windows-msvc-release/apps/yunreal_player/yunreal_player.exe",
+   "camera": "review_cam"
+  },
+  {
+   "name": "d9_review_cam",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d9.yun.scene.json",
+   "exe": "build/windows-msvc-release/apps/yunreal_player/yunreal_player.exe",
+   "camera": "review_cam"
+  }
+ ]
+}

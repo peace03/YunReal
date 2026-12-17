@@ -116,3 +116,38 @@ TEST_CASE("yun.scene.schema.json lists every FoliageField and WindSettings field
     check_schema_lists_fields(yr::ecs::FoliagePlacement{}, "FoliageField");
     check_schema_lists_fields(yr::ecs::WindSettings{}, "WindSettings");
 }
+
+TEST_CASE("GrassField round-trips through the scene codec and the schema lists its fields", "[ecs][scene][grass]") {
+    yr::ecs::World world;
+    const std::string json = R"({"version":"1.0","entities":[
+        {"id":"ground","components":{"Transform":{},
+            "GrassField":{"density_per_m2":120.0,"radius_m":20.0,"layer_density":[1.0,0.5,0.0,0.0,0.0,0.0,0.0,0.25],
+                "base_color":[0.1,0.2,0.05],"recover_time_s":3.5,"max_blades":1000,"seed":9,"visible":false}}}]})";
+    REQUIRE(yr::ecs::load_scene_json(world, json).has_value());
+    const auto check = [](yr::ecs::World& w) {
+        auto ground = w.raw().lookup("ground");
+        REQUIRE(ground.has<yr::ecs::GrassField>());
+        const yr::ecs::GrassField& g = ground.get<yr::ecs::GrassField>();
+        CHECK(g.density_per_m2 == 120.0f);
+        CHECK(g.radius_m == 20.0f);
+        CHECK(g.layer_density[1] == 0.5f);
+        CHECK(g.layer_density[7] == 0.25f);
+        CHECK(g.base_color[1] == 0.2f);
+        CHECK(g.recover_time_s == 3.5f);
+        CHECK(g.max_blades == 1000u);
+        CHECK(g.seed == 9u);
+        CHECK_FALSE(g.visible);
+        CHECK(g.fade_m == yr::ecs::GrassField{}.fade_m); // default kept
+    };
+    check(world);
+    auto saved = yr::ecs::save_scene_json(world, yr::ecs::SceneSettings{});
+    REQUIRE(saved.has_value());
+    yr::ecs::World world2;
+    REQUIRE(yr::ecs::load_scene_json(world2, *saved).has_value());
+    check(world2);
+    auto inspected = yr::ecs::inspect_world_json(world, "grassfield");
+    REQUIRE(inspected.has_value());
+    CHECK(inspected->find("\"ground\"") != std::string::npos);
+    CHECK(yr::ecs::World::json_schema_for<yr::ecs::GrassField>().has_value());
+    check_schema_lists_fields(yr::ecs::GrassField{}, "GrassField");
+}

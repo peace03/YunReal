@@ -14,28 +14,6 @@ namespace {
     return std::max((count + size - 1u) / size, 1u);
 }
 
-/// Gribb-Hartmann planes (world space, inward, normalized) of a column-major RH_ZO view-projection.
-/// The z >= 0 / z <= w pair is convention agnostic (Reversed-Z just swaps near and far).
-[[nodiscard]] std::array<std::array<f32, 4>, 6> extract_planes(const std::array<f32, 16>& vp) noexcept {
-    const auto row = [&](u32 i) { return std::array<f32, 4>{vp[i], vp[4 + i], vp[8 + i], vp[12 + i]}; };
-    const auto r0 = row(0), r1 = row(1), r2 = row(2), r3 = row(3);
-    std::array<std::array<f32, 4>, 6> planes{};
-    for (u32 k = 0; k < 4; ++k) {
-        planes[0][k] = r3[k] + r0[k];
-        planes[1][k] = r3[k] - r0[k];
-        planes[2][k] = r3[k] + r1[k];
-        planes[3][k] = r3[k] - r1[k];
-        planes[4][k] = r2[k];
-        planes[5][k] = r3[k] - r2[k];
-    }
-    for (auto& p : planes) {
-        const f32 len = std::sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
-        if (len > 1e-8f) {
-            for (auto& v : p) v /= len;
-        }
-    }
-    return planes;
-}
 
 [[nodiscard]] const PbrFoliageMesh& lod_mesh(const PbrFoliageSpecies& s, u32 lod) noexcept {
     return (lod == 1u && !s.lod1.parts.empty()) ? s.lod1 : s.lod0;
@@ -157,6 +135,29 @@ void push_mesh_draws(std::vector<FoliageDrawRef>& out, u32& arg, const PbrFoliag
 }
 
 } // namespace
+
+/// Gribb-Hartmann planes (world space, inward, normalized) of a column-major RH_ZO view-projection.
+/// The z >= 0 / z <= w pair is convention agnostic (Reversed-Z just swaps near and far).
+std::array<std::array<f32, 4>, 6> extract_planes(const std::array<f32, 16>& vp) noexcept {
+    const auto row = [&](u32 i) { return std::array<f32, 4>{vp[i], vp[4 + i], vp[8 + i], vp[12 + i]}; };
+    const auto r0 = row(0), r1 = row(1), r2 = row(2), r3 = row(3);
+    std::array<std::array<f32, 4>, 6> planes{};
+    for (u32 k = 0; k < 4; ++k) {
+        planes[0][k] = r3[k] + r0[k];
+        planes[1][k] = r3[k] - r0[k];
+        planes[2][k] = r3[k] + r1[k];
+        planes[3][k] = r3[k] - r1[k];
+        planes[4][k] = r2[k];
+        planes[5][k] = r3[k] - r2[k];
+    }
+    for (auto& p : planes) {
+        const f32 len = std::sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
+        if (len > 1e-8f) {
+            for (auto& v : p) v /= len;
+        }
+    }
+    return planes;
+}
 
 Result<void> FoliagePassState::prepare_frame(rhi::IRhiDevice& device) {
     const PbrFoliageData& d = *data;

@@ -1,0 +1,94 @@
+[
+  {
+    "tool": "scene.load",
+    "args": {
+      "scene_path": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d8.yun.scene.json"
+    }
+  },
+  {
+    "tool": "scene.patch",
+    "args": {
+      "patch": [
+        {
+          "op": "add",
+          "path": "/entities/4/components/GrassField",
+          "value": {
+            "density_per_m2": 220,
+            "radius_m": 30,
+            "fade_m": 10,
+            "lod_distance_m": 10,
+            "far_keep": 0.3,
+            "min_height_m": 0.15,
+            "max_height_m": 0.45,
+            "width_m": 0.02,
+            "bend": 0.5,
+            "base_color": [
+              0.045,
+              0.085,
+              0.02
+            ],
+            "tip_color": [
+              0.2,
+              0.24,
+              0.07
+            ],
+            "color_variation": 0.4,
+            "ground_blend": 0.25,
+            "root_ao": 0.4,
+            "roughness": 0.6,
+            "translucency": 0.4,
+            "clump_size_m": 0.5,
+            "clump_strength": 0.6,
+            "patch_size_m": 8,
+            "patch_coverage": 0.8,
+            "layer_density": [
+              1,
+              1,
+              0,
+              0.03,
+              0,
+              0,
+              0,
+              0
+            ],
+            "min_normal_y": 0.8,
+            "min_altitude_m": -0.06,
+            "max_altitude_m": 10000,
+            "wind_response": 1,
+            "recover_time_s": 2,
+            "max_blades": 600000,
+            "seed": 3
+          }
+        },
+        {
+          "op": "add",
+          "path": "/entities/-",
+          "value": {
+            "id": "wind",
+            "components": {
+              "WindSettings": {
+                "direction": [
+                  0.8,
+                  0.6
+                ],
+                "strength": 0.6,
+                "gust_strength": 0.6,
+                "turbulence_scale_m": 18,
+                "scroll_speed": 3,
+                "interaction_radius_m": 0.8,
+                "interaction_strength": 1,
+                "enabled": true
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  {
+    "tool": "scene.save",
+    "args": {
+      "scene_path": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d9.yun.scene.json"
+    }
+  }
+]

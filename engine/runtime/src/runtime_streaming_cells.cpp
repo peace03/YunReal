@@ -43,6 +43,7 @@ void filter_components(const std::string& id, ecs::SceneComponents& c, std::vect
     drop(c.character_controller, "CharacterController");
     drop(c.terrain, "Terrain");
     drop(c.foliage_field, "FoliageField");
+    drop(c.grass_field, "GrassField");
     drop(c.wind_settings, "WindSettings");
     drop(c.water_surface, "WaterSurface");
     drop(c.world_partition, "WorldPartition");

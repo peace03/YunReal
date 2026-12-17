@@ -952,6 +952,7 @@ Result<ai_bridge::FrameReport> EngineRuntime::Impl::profile_frame_internal(
     report.validation_layer_active = device && device->validation_layer_active();
     report.passes = last_pass_reports;
     report.foliage = latest.foliage;
+    report.grass = latest.grass;
     report.frames_sampled = stats.frames_sampled;
     report.p50_ms = stats.p50_ms;
     report.p95_ms = stats.p95_ms;

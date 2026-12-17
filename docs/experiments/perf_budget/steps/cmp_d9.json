@@ -1,0 +1,66 @@
+[
+ {
+  "tool": "render.compare_golden",
+  "args": {
+   "candidate_path": "docs/experiments/perf_budget/out/cap9/d8_review_cam/lit.png",
+   "golden_path": "docs/experiments/perf_budget/out/cap9/base_d8_review_cam/lit.png",
+   "flip_threshold": 0.05
+  }
+ },
+ {
+  "tool": "render.compare_golden",
+  "args": {
+   "candidate_path": "docs/experiments/perf_budget/out/cap9/d8_player/lit.png",
+   "golden_path": "docs/experiments/perf_budget/out/cap9/base_d8_player/lit.png",
+   "flip_threshold": 0.05
+  }
+ },
+ {
+  "tool": "render.compare_golden",
+  "args": {
+   "candidate_path": "docs/experiments/perf_budget/out/cap9/d8_lake/lit.png",
+   "golden_path": "docs/experiments/perf_budget/out/cap9/base_d8_lake/lit.png",
+   "flip_threshold": 0.05
+  }
+ },
+ {
+  "tool": "render.compare_golden",
+  "args": {
+   "candidate_path": "docs/experiments/perf_budget/out/cap9/d9_review_cam/lit.png",
+   "golden_path": "docs/experiments/perf_budget/out/cap9/d8_review_cam/lit.png",
+   "flip_threshold": 0.05
+  }
+ },
+ {
+  "tool": "render.compare_golden",
+  "args": {
+   "candidate_path": "docs/experiments/perf_budget/out/cap9/d9_player/lit.png",
+   "golden_path": "docs/experiments/perf_budget/out/cap9/d8_player/lit.png",
+   "flip_threshold": 0.05
+  }
+ },
+ {
+  "tool": "render.compare_golden",
+  "args": {
+   "candidate_path": "docs/experiments/perf_budget/out/cap9/d9_lake/lit.png",
+   "golden_path": "docs/experiments/perf_budget/out/cap9/d8_lake/lit.png",
+   "flip_threshold": 0.05
+  }
+ },
+ {
+  "tool": "render.compare_golden",
+  "args": {
+   "candidate_path": "docs/experiments/perf_budget/out/cap9/d9_cabin/lit.png",
+   "golden_path": "docs/experiments/perf_budget/out/cap9/d8_cabin/lit.png",
+   "flip_threshold": 0.05
+  }
+ },
+ {
+  "tool": "render.compare_golden",
+  "args": {
+   "candidate_path": "docs/experiments/perf_budget/out/cap9/d9_ground/lit.png",
+   "golden_path": "docs/experiments/perf_budget/out/cap9/d8_ground/lit.png",
+   "flip_threshold": 0.05
+  }
+ }
+]

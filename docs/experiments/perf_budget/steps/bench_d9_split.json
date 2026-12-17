@@ -1,0 +1,80 @@
+{
+ "frames": 300,
+ "pass_samples": 9,
+ "width": 1920,
+ "height": 1080,
+ "variants": [
+  {
+   "name": "d9",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d9.yun.scene.json",
+   "exe": "build/windows-msvc-release/apps/yunreal_player/yunreal_player.exe",
+   "camera": "review_cam",
+   "steps": []
+  },
+  {
+   "name": "d9_wind_off",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d9.yun.scene.json",
+   "exe": "build/windows-msvc-release/apps/yunreal_player/yunreal_player.exe",
+   "camera": "review_cam",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "replace",
+        "path": "/entities/62/components/WindSettings/enabled",
+        "value": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "d9_grass_off",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d9.yun.scene.json",
+   "exe": "build/windows-msvc-release/apps/yunreal_player/yunreal_player.exe",
+   "camera": "review_cam",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "replace",
+        "path": "/entities/4/components/GrassField/visible",
+        "value": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "d9_both_off",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d9.yun.scene.json",
+   "exe": "build/windows-msvc-release/apps/yunreal_player/yunreal_player.exe",
+   "camera": "review_cam",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "replace",
+        "path": "/entities/62/components/WindSettings/enabled",
+        "value": false
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/GrassField/visible",
+        "value": false
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -306,7 +306,15 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
     cmd_list.end_render_pass();
     if (auto r = impl_->render_terrain_gbuffer(device, cmd_list, camera, targets); !r) return r;
     auto foliage_ctx = impl_->foliage_context(device); // GPU-culled foliage after all opaque casters of the Hi-Z
-    return impl_->foliage.render_gbuffer(foliage_ctx, cmd_list, camera, targets);
+    if (auto r = impl_->foliage.render_gbuffer(foliage_ctx, cmd_list, camera, targets); !r) return r;
+    // Grass last: thin blades never feed the foliage Hi-Z.
+    if (!impl_->terrain.data.has_value()) return {};
+    pbr_detail::GrassContext grass_ctx{.device = device, .ubo = impl_->ubo_arena,
+                                       .clamp_sampler = impl_->linear_clamp_sampler,
+                                       .white = impl_->fallback_white_tex,
+                                       .fallback_layers = impl_->terrain.fallback_layers,
+                                       .reversed_z = impl_->desc.reversed_z};
+    return impl_->grass.render_gbuffer(grass_ctx, cmd_list, camera, targets, *impl_->terrain.data);
 }
 
 Result<void> PbrPipeline::render_gtao(rhi::IRhiDevice& device,
