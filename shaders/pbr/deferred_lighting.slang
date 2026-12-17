@@ -34,6 +34,7 @@ cbuffer DeferredConstants {
     float contact_shadow_max_length; // ECR-G09: sun contact-shadow march cap (m); 0 = off
     float micro_shadow_intensity;    // ECR-G09: AO micro-shadowing of the sun term; 0 = off
     float4 sky_params;               // rgb: visible sky radiance scale, w: IBL intensity (1 = authored)
+    float4 ssr_params;               // x: screen-space sky-reflection occlusion 0..1 (0 = off)
 };
 
 [[vk::binding(1, 0)]]
@@ -294,6 +295,44 @@ float evaluate_contact_shadow(float3 world_pos, float3 N, float3 L_sun, float vi
     return 1.0f;
 }
 
+// Screen-space reflection occlusion of the environment specular: the reflected ray marches the depth
+// buffer (16 jittered steps, denser near the surface, up to 60 m); on a hit, the occluder's sky-lit
+// diffuse colour (its G-Buffer albedo times the irradiance at its normal) replaces the sky the
+// prefiltered cubemap would reflect. rgb: occluder radiance (pre IBL intensity), a: hit weight.
+float4 trace_sky_occluder(float3 world_pos, float3 N, float3 R, float view_depth, float jitter) {
+    static const uint kSteps = 16u;
+    float ray_len = min(60.0f, 8.0f + 1.5f * view_depth);
+    float3 origin = world_pos + N * (0.004f * view_depth + 0.01f);
+    for (uint i = 0; i < kSteps; ++i) {
+        float s = (float(i) + jitter) / float(kSteps);
+        float t = s * s * ray_len;
+        float4 clip = mul(view_proj, float4(origin + R * t, 1.0f));
+        if (clip.w <= camera_pos_near.w) {
+            return float4(0.0f, 0.0f, 0.0f, 0.0f);
+        }
+        float2 ndc = clip.xy / clip.w;
+        float2 suv = float2(ndc.x * 0.5f + 0.5f, 0.5f - ndc.y * 0.5f);
+        if (any(suv <= 0.0f) || any(suv >= 1.0f)) {
+            return float4(0.0f, 0.0f, 0.0f, 0.0f);
+        }
+        float scene_d = g_depth_tex.SampleLevel(g_point_clamp_sampler, suv, 0.0f);
+        if (is_far_depth(scene_d)) {
+            continue;
+        }
+        float scene_lin = linear_view_depth(scene_d);
+        float dz = clip.w - scene_lin;
+        if (dz > 0.01f * clip.w) { // behind on-screen geometry: occluded (no thickness limit, fewer leaf-gap misses)
+            float3 hit_albedo = g_albedo_tex.SampleLevel(g_point_clamp_sampler, suv, 0.0f).rgb;
+            float3 hit_n = normalize(g_normal_tex.SampleLevel(g_point_clamp_sampler, suv, 0.0f).xyz);
+            float3 hit_irr = g_irradiance_cubemap.SampleLevel(g_linear_clamp_sampler, hit_n, 0.0f).rgb;
+            float2 border = min(suv, 1.0f - suv);
+            float conf = saturate(min(border.x, border.y) / 0.08f);
+            return float4(hit_albedo * hit_irr, conf);
+        }
+    }
+    return float4(0.0f, 0.0f, 0.0f, 0.0f);
+}
+
 // Sun light focused by the waves onto an underwater surface at `world_pos` (scales the direct sun
 // term). The sun ray is traced back up to the sea surface; zero above water or past max depth.
 float3 underwater_caustics(float3 world_pos, float3 L_sun) {
@@ -476,6 +515,14 @@ float4 fs_main(FullscreenOutput input) : SV_Target0 {
         float3 R = reflect(-V, N);
         float mip = roughness * prefilter_max_mip;
         float3 prefiltered = g_prefilter_cubemap.SampleLevel(g_linear_clamp_sampler, R, mip).rgb * irradiance_s.a;
+        if (ssr_params.x > 0.0f && roughness < 0.85f && rm_sample.a > 0.99f &&
+            dot(FssEss, float3(0.2126f, 0.7152f, 0.0722f)) * specular_ao > 0.04f) {
+            // Only where the sky reflection is visible enough to matter (grazing roofs, glossy props);
+            // thin translucent foliage (rm.a < 1) keeps the sky: its leaf sheen is not a mirror.
+            float4 occ = trace_sky_occluder(world_pos, N, R, view_depth, interleaved_gradient_noise(input.position.xy + 17.0f));
+            float w = occ.a * ssr_params.x * (1.0f - smoothstep(0.55f, 0.85f, roughness));
+            prefiltered = lerp(prefiltered, occ.rgb, w);
+        }
         ambient = ((FmsEms + k_D) * irradiance * diffuse_ao + FssEss * prefiltered * specular_ao) * sky_params.w;
     } else {
         float hemi = N.y * 0.5f + 0.5f;

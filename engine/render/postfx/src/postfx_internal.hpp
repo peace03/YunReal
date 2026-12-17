@@ -137,6 +137,8 @@ struct PostFxState {
     rhi::TextureHandle fallback_velocity{};
     rhi::TextureHandle fallback_shadow_array{};
     rhi::TextureHandle fallback_black_hdr{};
+    /// Zeroed Sky-SH stand-in (12 float4) bound to the fog inject while sky-lit fog is off.
+    rhi::BufferHandle fallback_sky_sh{};
 
     rhi::TextureHandle froxel_scatter{};
     rhi::TextureHandle froxel_integrated{};

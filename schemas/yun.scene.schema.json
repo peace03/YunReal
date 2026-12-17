@@ -342,7 +342,9 @@
             "detiling": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.0,
                           "description": "FFT tile-repetition breakup strength; 0 = off" },
             "shallow_depth_m": { "type": "number", "minimum": 0.0, "default": 0.0,
-                                 "description": "Waves fade toward the shore over this water depth (m); 0 = off" }
+                                 "description": "Waves fade toward the shore over this water depth (m); 0 = off" },
+            "ssr_max_distance_m": { "type": "number", "minimum": 0.0, "default": 0.0,
+                                    "description": "Reach (m) of the ssr reflection ray (far shores, mountains); 0 = a quarter of the camera far plane" }
           }
         },
         "SkyAtmosphere": {

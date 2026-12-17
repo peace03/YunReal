@@ -177,8 +177,9 @@ struct alignas(16) DeferredConstantsGpu {
     f32 contact_shadow_max_length = 0.5f; // ECR-G09; 0 = contact shadows off
     f32 micro_shadow_intensity = 0.0f;    // ECR-G09; 0 = off
     std::array<f32, 4> sky_params{1.0f, 1.0f, 1.0f, 1.0f}; // rgb: visible sky scale, w: IBL intensity
+    std::array<f32, 4> ssr_params{0.0f, 0.0f, 0.0f, 0.0f}; // x: ssr_sky_occlusion (0 = off)
 };
-static_assert(sizeof(DeferredConstantsGpu) == 560);
+static_assert(sizeof(DeferredConstantsGpu) == 576);
 
 struct alignas(16) TransparentFrameConstantsGpu {
     std::array<f32, 16> view_proj{};

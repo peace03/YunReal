@@ -34,7 +34,7 @@ struct alignas(16) WaterConstantsGpu {
     std::array<f32, 4> bounds{};                                  // world XZ rect min xy, max zw (unbounded unless max > min)
     std::array<f32, 4> disc{};                                    // xy: center XZ, z: radius (0 = none), w: edge softness
     std::array<f32, 4> sky_params{1.0f, 1.0f, 1.0f, 1.0f};        // rgb: visible sky scale, w: IBL intensity
-    std::array<f32, 4> ocean{};                                   // x: FFT detiling 0-1, y: shallow depth (m), 0 = off
+    std::array<f32, 4> ocean{};                                   // x: FFT detiling 0-1, y: shallow depth (m), 0 = off, z: SSR reach (m, 0 = far / 4)
 };
 static_assert(sizeof(WaterConstantsGpu) == 688);
 

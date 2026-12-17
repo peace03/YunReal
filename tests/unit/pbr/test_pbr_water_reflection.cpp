@@ -146,6 +146,42 @@ TEST_CASE("Water SSR fades into the IBL fallback at the screen border without a 
     REQUIRE(rig.device->validation_error_count() == 0u);
 }
 
+TEST_CASE("Water ssr_max_distance_m lets SSR reach a cliff past a quarter of the far plane", "[pbr][water][ssr][vulkan]") {
+    water_test::Rig rig;
+    if (!rig.init(true)) return;
+    constexpr f32 kTop = 8.0f;
+    cliff_seabed(rig, kTop);
+    // Far plane 160 m: the default reach is 40 m, short of the rays that mirror the cliff top from
+    // water about 12 m in front of the camera (about 48 m to the cliff at z = -60).
+    const auto cam = water_test::camera(Vec3(0.0f, 2.0f, 0.0f), Vec3(0.0f, 2.0f, -60.0f), rig.width, rig.height, true,
+                                        40.0f, 160.0f);
+    const auto lights = water_test::sun_light();
+    auto w = mirror_water(render::WaterReflectionMode::Ssr);
+    rig.pbr.set_water(w);
+    const auto near_reach = rig.render(cam, lights);
+    w.ssr_max_distance_m = 40.0f; // explicit 40 m: exactly the default
+    rig.pbr.set_water(w);
+    const auto explicit_default = rig.render(cam, lights);
+    w.ssr_max_distance_m = 400.0f;
+    rig.pbr.set_water(w);
+    const auto far_reach = rig.render(cam, lights);
+    rig.pbr.set_water(mirror_water(render::WaterReflectionMode::Ibl));
+    const auto ibl = rig.render(cam, lights);
+
+    const f32 mirror_row = project_row(cam, Vec3(0.0f, -kTop, kCliffEdgeZ));
+    const u32 x = rig.width / 2;
+    const u32 y = static_cast<u32>(mirror_row) - 3u; // just inside the cliff top's mirror image
+    REQUIRE(y < rig.height);
+    const f32 sky = pbr_test::luminance(ibl.at(x, y));
+    const f32 short_ray = pbr_test::luminance(near_reach.at(x, y));
+    const f32 long_ray = pbr_test::luminance(far_reach.at(x, y));
+    INFO("mirror row " << mirror_row << " ibl " << sky << " default reach " << short_ray << " 400 m reach " << long_ray);
+    CHECK(explicit_default.hdr == near_reach.hdr);
+    CHECK(std::abs(short_ray - sky) < 0.05f * sky); // default: the ray stops short, sky fallback
+    CHECK(long_ray > 1.5f * sky);                    // long reach: the cliff is mirrored there
+    REQUIRE(rig.device->validation_error_count() == 0u);
+}
+
 TEST_CASE("Water planar reflection falls back to SSR on a failed compile and below the sea", "[pbr][water][planar][vulkan]") {
     water_test::Rig rig;
     if (!rig.init(true)) return;

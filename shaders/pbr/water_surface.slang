@@ -31,7 +31,7 @@ cbuffer WaterConstants {
     float4 bounds;            // world XZ rect: min xy, max zw (unbounded unless max > min)
     float4 disc;              // xy: disc center XZ, z: radius (0 = none), w: edge softness (m)
     float4 sky_params;        // rgb: visible sky scale (environment reflections), w: IBL intensity (ambient)
-    float4 ocean_params;      // x: FFT detiling 0-1, y: shallow depth (m); 0 = off (unchanged output)
+    float4 ocean_params;      // x: FFT detiling 0-1, y: shallow depth (m); 0 = off (unchanged output), z: SSR reach (m, 0 = far / 4)
 };
 
 struct WaterPatch {
@@ -373,7 +373,7 @@ float3 water_reflection(float3 P, float3 N, float3 R, float2 suv) {
     float near_p = camera_pos_near.w;
     float4 c0 = mul(view_proj, float4(P, 1.0f));
     float4 dc = mul(view_proj, float4(R, 0.0f)); // clip-space change per meter along R
-    float max_len = 0.25f * sun_dir_far.w;
+    float max_len = ocean_params.z > 0.0f ? ocean_params.z : 0.25f * sun_dir_far.w;
     if (dc.w < 0.0f) {
         max_len = min(max_len, (c0.w - 2.0f * near_p) / -dc.w); // stay in front of the near plane
     }

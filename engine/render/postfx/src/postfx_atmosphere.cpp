@@ -52,11 +52,12 @@ struct alignas(16) FogConstants {
     u32 has_csm_matrices = 0;
     f32 fog_height_falloff = 0.035f;
     f32 fog_base_height = 0.0f;
-    f32 pad2 = 0.0f;
+    f32 fog_sky_ambient = 0.0f; // > 0: ambient from the Sky-SH buffer (binding 6) times this
     std::array<f32, 4> sun_tint{1.0f, 1.0f, 1.0f, 0.0f}; // rgb: atmosphere transmittance, w: cloud base (m)
     std::array<f32, 4> cloud_shadow{};                   // AtmosphereFrame::cloud_shadow_params (w 0 = off)
+    std::array<f32, 4> fog_params2{};                    // x: 1 = cubic B-spline froxel reconstruction
 };
-static_assert(sizeof(FogConstants) == 464);
+static_assert(sizeof(FogConstants) == 480);
 static_assert(sizeof(Mat4) == 64);
 
 /// Visible-sky radiance scale (the HDRI background is scaled in deferred lighting instead).
@@ -170,6 +171,10 @@ Result<void> run_volumetric_fog_pass(rhi::IRhiDevice& device,
     }
     const bool cloud_shadow = atm.atmosphere && atm.clouds && atm.cloud_shadow.is_valid() &&
                               atm.cloud_shadow_params[3] > 0.0f;
+    // Sky-lit fog: only with the dynamic sky's Sky-SH (otherwise the fixed ambient stays).
+    const f32 requested_sky_ambient =
+        std::isfinite(settings.volume.fog_sky_ambient) ? std::clamp(settings.volume.fog_sky_ambient, 0.0f, 16.0f) : 0.0f;
+    const bool sky_lit = requested_sky_ambient > 0.0f && atm.atmosphere && atm.dynamic_sky && atm.sky_sh.is_valid();
 
     const FogConstants constants{
         .inv_view_proj = inputs.camera.inv_view_proj,
@@ -195,8 +200,10 @@ Result<void> run_volumetric_fog_pass(rhi::IRhiDevice& device,
         .has_csm_matrices = settings.has_csm_matrices ? 1u : 0u,
         .fog_height_falloff = height_falloff,
         .fog_base_height = base_height,
+        .fog_sky_ambient = sky_lit ? requested_sky_ambient : 0.0f,
         .sun_tint = sun_tint,
         .cloud_shadow = cloud_shadow ? atm.cloud_shadow_params : std::array<f32, 4>{},
+        .fog_params2 = {settings.volume.fog_smooth_froxels ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f},
     };
 
     auto ubo = upload_ubo_struct(device, impl, constants);
@@ -223,6 +230,7 @@ Result<void> run_volumetric_fog_pass(rhi::IRhiDevice& device,
     cmd_list.set_texture(0, 4, cloud_shadow ? atm.cloud_shadow : impl.fallback_black_hdr);
     cmd_list.set_uniform_buffer(0, 5, local_fog_ubo->buffer, local_fog_ubo->offset_bytes,
                                 PostFxState::kUboSlotStride);
+    cmd_list.set_storage_buffer(0, 6, sky_lit ? atm.sky_sh : impl.fallback_sky_sh, 0, 12u * 16u);
     cmd_list.dispatch(div_ceil(PostFxState::kFroxelWidth, 8u),
                       div_ceil(PostFxState::kFroxelHeight, 8u),
                       PostFxState::kFroxelDepth,

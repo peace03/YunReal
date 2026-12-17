@@ -214,6 +214,18 @@ Result<void> create_persistent_resources(rhi::IRhiDevice& device, PostFxState& i
     }
     impl.froxel_integrated = *froxel_integrated;
 
+    auto sky_sh_fb = device.create_buffer({
+        .size_bytes = 12u * 16u, .storage_buffer = true, .debug_name = "PostFxFallbackSkySh",
+    });
+    if (!sky_sh_fb) return std::unexpected(sky_sh_fb.error());
+    impl.fallback_sky_sh = *sky_sh_fb;
+    const std::array<f32, 48> zero_sh{};
+    if (auto r = device.upload_buffer(
+            impl.fallback_sky_sh,
+            std::span<const u8>(reinterpret_cast<const u8*>(zero_sh.data()), sizeof(zero_sh))); !r) {
+        return r;
+    }
+
     auto ae_hist = device.create_buffer({
         .size_bytes = 64u * sizeof(u32), .storage_buffer = true, .debug_name = "PostFxAeHistogram",
     });
@@ -349,6 +361,10 @@ void destroy_all_resources(rhi::IRhiDevice& device, PostFxState& impl) {
     if (impl.ae_histogram.is_valid()) {
         device.destroy_buffer(impl.ae_histogram);
         impl.ae_histogram = {};
+    }
+    if (impl.fallback_sky_sh.is_valid()) {
+        device.destroy_buffer(impl.fallback_sky_sh);
+        impl.fallback_sky_sh = {};
     }
     impl.ae_has_history = false;
 

@@ -56,7 +56,15 @@ Validated against `schemas/yun.mat.schema.json`.
   - `visible`
 - 카메라에 가까운 순으로 보이는 볼륨 10개까지만 그립니다(`render::kMaxLocalFogVolumes`). `fog_max_distance` 너머, 밀도 0, 크기 0인 볼륨은 뺍니다.
 - 주변광: 국소 볼륨은 하늘 주변광을 `sun_intensity`에 비례해 받습니다(대기 LUT의 하늘 복사가 `sun_intensity` 단위이므로). 그래서 그늘 속 연기가 어두운 얼룩이 되지 않습니다. 전역 높이 안개는 이전의 고정 주변광을 그대로 씁니다.
+- **하늘빛 안개** (`PostProcessVolume.fog_sky_ambient`, 0~16, 기본 0 = 끔): 0보다 크면 froxel 안개(전역 높이 안개와 국소 볼륨 모두)의 주변광을 동적 하늘의 Sky-SH(L2, 9계수, IBL이 이미 만드는 버퍼)에서 읽고 이 값을 곱합니다. 하늘 SH를 위상 함수로 접어(Funk–Hecke, 차수 l에 `g^l`, `g` = `fog_anisotropy`) 시선 방향으로 평가하므로, 노을 쪽을 볼 때는 분홍·금빛, 반대쪽은 푸른 하늘빛을 받고 밝기도 하늘 밝기를 따라갑니다. 위 고정 주변광(`1/4π` 상수)은 실제 하늘 복사보다 한 자릿수 이상 어두워, 그늘 쪽 산기슭 안개가 원경 공기원근보다 밝게 서지 못했습니다(경로 D5 "계곡 안개"). 대기(`settings.atmosphere`)와 `SkyAtmosphere.dynamic_sky`가 켜져 있어야 하며, 없으면 이전 주변광을 씁니다(빈 SH 대체 버퍼를 묶음). 켜면 같은 밀도의 안개가 밝아지므로 장면의 안개 밀도를 다시 맞춥니다(경로 D8: 전역 0.0004, 물안개 0.003). 비용: froxel당 SH 평가 1회(1080p 안개 주입 약 +0.04 ms).
+- **매끈한 froxel 복원** (`PostProcessVolume.fog_smooth_froxels`, 기본 `false`): 안개 적용 패스가 froxel 볼륨(화면 160×90)을 화면 xy에서 3차 B-스플라인으로 복원합니다(Sigg·Hadwiger 방식의 삼선형 탭 4개, 깊이 축은 선형). 기본 삼선형은 1080p에서 12 px 크기 froxel 경계가 엷은 안개 가장자리에 계단으로 보입니다. B-스플라인은 저역 통과라 볼륨 안쪽 밝기는 그대로이고 가장자리만 부드러워집니다. 프레임마다 froxel 위치를 흔드는 방법은 TAA 이웃 클램프가 수렴을 막아 쓰지 않았습니다. 비용: 적용 패스 텍스처 탭 1 → 4(1080p 약 +0.04 ms).
 - 예(굴뚝 연기): `{"Transform":{"position":[9.35,6.6,2.4],"rotation_euler_deg":[-72,0,0],"scale":[1.6,7.5,1.6]},"LocalFogVolume":{"shape":"ellipsoid","density":1.6,"albedo":[0.8,0.72,0.62],"height_falloff":0.05,"noise_strength":0.8,"noise_scale_m":1.1,"wind_mps":[0.1,0.4,-0.9]}}`
+
+### 불투명 재질 반사 차폐 (`PostProcessVolume.ssr_sky_occlusion`)
+- 0~1, 기본 0(끔). 디퍼드 조명의 IBL 스페큘러(하늘 prefilter)를 화면 공간 반사 광선으로 차폐합니다. 반사 방향 R로 깊이 버퍼를 16단계(가까운 쪽이 촘촘한 2차 분포, 길이 `min(60 m, 8 m + 1.5 × 시선 깊이)`) 행진해 가리는 픽셀을 찾으면, 하늘 대신 그 픽셀의 알베도 × 주변광을 그 비율만큼 섞습니다. 화면 밖·카메라 뒤로 나가는 광선은 하늘을 유지하고, 화면 가장자리 8% 안에서 페이드합니다.
+- 용도: 숲속 오두막 지붕·자갈처럼 머리 위가 수관으로 막힌 매끈한 면이 노을 하늘을 흰 거울처럼 비추던 문제(경로 D5 "지붕 윗면 흰 반사"). 재질마다 `env_reflection`을 낮추는 대신 화면의 실제 가리개를 씁니다.
+- 대상: 러프니스 0.85 미만(0.55~0.85에서 페이드), 반투과 잎(G-Buffer `rm.a` < 0.99)은 제외, 스페큘러 몫(`F·specular_ao`)이 작은 픽셀은 건너뜁니다. 따라서 대상 픽셀만 광선을 쏩니다.
+- 비용: 경로 D8 1080p 디퍼드 조명 +0.03~0.04 ms(대상 픽셀만 광선을 쏨). 0이면 출력이 이전과 비트 단위로 같습니다.
 
 ### DirectionalLight 그림자 거리
 - `shadow_max_distance`(미터, 기본 120): CSM 4단을 `min(camera.far_plane, shadow_max_distance)`까지 4%·12%·36%·100% 위치에서 나눕니다. 0 이하이면 이전 분할(카메라 far가 250m 이상이면 10/30/90/250m)을 씁니다. 상한 너머에는 방향광 그림자가 없습니다.
@@ -122,6 +130,7 @@ Instead of rewriting a 5,000-line scene file and risking accidental entity delet
 - 깊이: 물 패스는 직전 `depth`를 D32 스냅샷으로 복사해 읽고, 실제 `depth`에 수면 깊이를 기록합니다. 그래서 뒤에 지형이 없는 수평선 바다도 `sky_atmosphere`·`volumetric_fog`·`taa`에서 보존됩니다. 깊이 비교는 항상 `depth.slang`의 `depth_closer`/`is_far_depth`/`linearize_scene_depth`를 써 표준 Z와 Reversed-Z에서 동일하게 동작합니다.
 - 반사(G06): `reflection_mode`(기본 `"ssr"`)와 반사 배율 `reflection_strength`.
   - `"ssr"`: 화면 공간 레이마치. 미스·화면 밖은 IBL prefilter(없으면 해석 하늘)로 폴백합니다.
+    - `ssr_max_distance_m`(m, 기본 0 = 카메라 far의 1/4): 반사 광선이 화면 공간에서 행진하는 최대 길이입니다. 단계 수(48)는 그대로이므로 늘리면 단계 간격이 커집니다. 넓은 호수에서 건너편 산기슭이 far/4보다 멀면 반사 광선이 닿지 못해 하늘이 비치던 것을 이 값으로 늘려 비춥니다(경로 D8: 4000 m, 호수 건너편 산 반사). 0이면 이전과 비트 단위로 같습니다.
   - `"ibl"`: IBL prefilter만 씁니다.
   - `"planar"`(잔잔한 호수·웅덩이용): 픽셀 투영 평면 반사(Cichocki 2017 단순화). 수면 위 불투명 픽셀을 `sea_level_y` 평면에 대칭시켜 화면에 투영하고, 같은 픽셀에 여러 점이 오면 카메라에 가장 가까운 점이 이깁니다(`R32_UINT` 키의 `InterlockedMin`). Compute 3패스(`pbr_water_planar_clear`/`_project`/`_resolve`) 뒤 수면 셰이더가 결과를 읽습니다. 잔잔한 물에서는 정확한 거울상이고 파도 노멀은 시차만큼 조회 위치를 밉니다. 아무 점도 오지 않은 픽셀(하늘, 화면 밖 물체)은 IBL로 폴백합니다. 미러 카메라로 장면을 다시 그리는 방식이 아니므로 화면 밖 물체는 비치지 않습니다. 카메라가 수면 아래면 SSR로 그립니다.
   - `"rt"`(상위 품질): SSR을 먼저 하고 SSR이 놓친 부분만 RT-GI TLAS를 트레이스하며, RT도 놓치면 IBL로 폴백합니다. 수면 그리기 직전 Compute 패스(`pbr_water_rt_trace`)가 픽셀마다 평면 교차 + 고정점 3회로 파도 변위를 되돌려 수면점·노멀을 복원하고 반사 광선 1개를 쏩니다(nvrhi의 TLAS 읽기 배리어가 compute/RT 스테이지만 덮어서 프래그먼트 셰이더 ray query 대신 compute를 씁니다). 히트 셰이딩은 RT-GI와 같습니다(그림자 광선 태양 + IBL 앰비언트 + 이미시브, 히트 노멀은 광선 반대 방향 근사). `--rt-gi`가 없으면 런타임이 가속 구조만 빌드하는 RT-GI(트레이스·디노이즈·합성 파이프라인 없음)를 수면이 `"rt"`일 때만 띄우고, 모드가 바뀌면 내립니다. RDG에서는 `deferred_lighting`이 `rt_accel_token`을 읽어 그 프레임 TLAS 빌드 뒤에 실행됩니다.

@@ -26,9 +26,10 @@ cbuffer FogConstants {
     uint has_csm_matrices;
     float fog_height_falloff;
     float fog_base_height;
-    float _pad2;
+    float fog_sky_ambient; // > 0: sky-lit ambient (Sky-SH, volumetric_fog_inject.slang) times this
     float4 sun_tint;     // ECR-G07 rgb: atmosphere sun transmittance (1 = off), w: cloud base (m)
     float4 cloud_shadow; // xy: map centre XZ, z: 1 / extent, w: strength (0 = off)
+    float4 fog_params2;  // x: 1 = smooth (cubic B-spline) froxel reconstruction across the screen
 };
 
 float slice_to_linear_depth(float slice_f, float near_z, float far_z, uint depth_slices) {

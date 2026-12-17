@@ -206,6 +206,7 @@ AtmosphereFrame PbrPipeline::atmosphere_frame() const noexcept {
         return {};
     }
     AtmosphereFrame f = impl_->atmo.frame;
+    f.sky_sh = f.dynamic_sky ? impl_->atmo.ibl.sh_buffer : rhi::BufferHandle{};
     if (!f.clouds) {
         f.cloud_shape_noise = {};
         f.cloud_detail_noise = {};

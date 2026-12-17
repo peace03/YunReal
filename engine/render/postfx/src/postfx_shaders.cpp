@@ -139,6 +139,7 @@ Result<void> compile_all_pipelines(rhi::IRhiDevice& device, PostFxState& impl) {
                 B{.set = 0, .binding = 3, .is_texture = true, .kind = K::TextureUav},
                 B{.set = 0, .binding = 4, .is_texture = true, .kind = K::TextureSrv},
                 B{.set = 0, .binding = 5, .kind = K::ConstantBuffer},
+                B{.set = 0, .binding = 6, .kind = K::StorageBufferSrv},
             },
             "PostFxFogInjectPipe", impl.fog_inject_cs, impl.fog_inject_pipe, impl.reversed_z);
         !r) {

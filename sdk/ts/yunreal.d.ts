@@ -128,6 +128,12 @@ export interface PostProcessVolume {
     contact_shadow_max_length_m?: number;
     /** AO-driven occlusion of the direct sun light (0 = off .. 1). Default 0. */
     micro_shadow_intensity?: number;
+    /** Screen-space occlusion of the sky reflection on opaque surfaces by on-screen geometry (0 = off .. 1). Default 0. */
+    ssr_sky_occlusion?: number;
+    /** Sky-lit fog: > 0 lights the froxel fog and LocalFogVolumes with this scale of the dynamic sky (Sky-SH) instead of the fixed ambient. Default 0. */
+    fog_sky_ambient?: number;
+    /** Cubic B-spline froxel reconstruction in the fog composite (no froxel blocks on noisy fog volumes). Default false. */
+    fog_smooth_froxels?: boolean;
 }
 
 /** ECR-G09 World Partition: cells_dir/cell_<x>_<z>.yun.cell.json streamed around the camera. */

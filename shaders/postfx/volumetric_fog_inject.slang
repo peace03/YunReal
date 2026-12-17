@@ -31,6 +31,24 @@ cbuffer LocalFogConstants {
     LocalFogVolume local_fog[MAX_LOCAL_FOG];
 };
 
+// Sky-SH of the dynamic sky (pbr/sky_sh.slang): [0..8] L2 radiance coefficients, sun_intensity units.
+[[vk::binding(6, 0)]]
+StructuredBuffer<float4> g_sky_sh;
+
+// In-scattered sky radiance toward the camera for a Henyey-Greenstein medium: the phase convolution
+// of the sky SH (zonal factor g^l per band, Funk-Hecke), evaluated along the view ray (forward
+// scattering brightens the fog seen against the bright horizon). Isotropic g = 0 gives the mean sky.
+float3 sky_ambient_radiance(float3 ray_dir, float g) {
+    float3 d = ray_dir;
+    float g2 = g * g;
+    float3 l = g_sky_sh[0].rgb * 0.282095f;
+    l += g * 0.488603f * (g_sky_sh[1].rgb * d.y + g_sky_sh[2].rgb * d.z + g_sky_sh[3].rgb * d.x);
+    l += g2 * (g_sky_sh[4].rgb * (1.092548f * d.x * d.y) + g_sky_sh[5].rgb * (1.092548f * d.y * d.z) +
+               g_sky_sh[6].rgb * (0.315392f * (3.0f * d.z * d.z - 1.0f)) + g_sky_sh[7].rgb * (1.092548f * d.x * d.z) +
+               g_sky_sh[8].rgb * (0.546274f * (d.x * d.x - d.y * d.y)));
+    return max(l, float3(0.0f, 0.0f, 0.0f));
+}
+
 float local_fog_hash(float3 p) {
     p = frac(p * 0.1031f);
     p += dot(p, p.zyx + 31.32f);
@@ -183,8 +201,13 @@ void cs_froxel_inject(uint3 gid : SV_DispatchThreadID) {
     // units (atmosphere LUTs), so shaded smoke reads sky-lit instead of a dark blob. Global fog keeps
     // its fixed ambient.
     float3 local_ambient = ambient_fog * max(0.15f * max(sun_intensity, 0.0f), 1.0f);
-    float3 in_scatter = sun_radiance * visibility * phase * (global_scatter + local_scatter) +
-                        (ambient_fog * global_scatter + local_ambient * local_scatter) * kInv4Pi;
+    float3 ambient_in = (ambient_fog * global_scatter + local_ambient * local_scatter) * kInv4Pi;
+    if (fog_sky_ambient > 0.0f) {
+        // Sky-lit fog: the sky radiance (already in the scene's HDR units, like the Sky-SH IBL on
+        // surfaces) scattered toward the camera; global and local media alike.
+        ambient_in = sky_ambient_radiance(ray_dir, fog_anisotropy) * fog_sky_ambient * (global_scatter + local_scatter);
+    }
+    float3 in_scatter = sun_radiance * visibility * phase * (global_scatter + local_scatter) + ambient_in;
 
     out_froxel_scatter[gid] = float4(sanitize_hdr(in_scatter), density);
 }

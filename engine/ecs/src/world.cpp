@@ -111,6 +111,9 @@ void World::register_core_components() {
         .member<bool>("contact_shadows_enabled")
         .member<float>("contact_shadow_max_length_m")
         .member<float>("micro_shadow_intensity")
+        .member<float>("ssr_sky_occlusion")
+        .member<float>("fog_sky_ambient")
+        .member<bool>("fog_smooth_froxels")
         .add(flecs::OnInstantiate, flecs::Inherit);
 
     // ECR-G09: std::string 선두 멤버 -> 불투명(opaque) 등록. StreamedCell은 저장되지 않는 태그.

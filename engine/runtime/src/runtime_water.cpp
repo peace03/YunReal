@@ -61,6 +61,7 @@ render::PbrWaterData water_render_data(const ecs::WaterSurface& s, f32 time_seco
         .fetch_km = s.fetch_km,
         .detiling = s.detiling,
         .shallow_depth_m = s.shallow_depth_m,
+        .ssr_max_distance_m = s.ssr_max_distance_m,
     };
 }
 

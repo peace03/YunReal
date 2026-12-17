@@ -1,0 +1,330 @@
+[
+ {
+  "tool": "scene.load",
+  "args": {
+   "scene_path": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d7.yun.scene.json"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "add",
+     "path": "/entities/3/components/PostProcessVolume/fog_sky_ambient",
+     "value": 1
+    },
+    {
+     "op": "add",
+     "path": "/entities/3/components/PostProcessVolume/fog_smooth_froxels",
+     "value": true
+    },
+    {
+     "op": "add",
+     "path": "/entities/3/components/PostProcessVolume/ssr_sky_occlusion",
+     "value": 1
+    },
+    {
+     "op": "replace",
+     "path": "/entities/3/components/PostProcessVolume/fog_density",
+     "value": 0.0004
+    },
+    {
+     "op": "add",
+     "path": "/entities/5/components/WaterSurface/ssr_max_distance_m",
+     "value": 4000
+    },
+    {
+     "op": "replace",
+     "path": "/entities/53/components/LocalFogVolume/density",
+     "value": 0.003
+    },
+    {
+     "op": "replace",
+     "path": "/entities/56/components/LocalFogVolume/density",
+     "value": 0.5
+    },
+    {
+     "op": "remove",
+     "path": "/entities/52"
+    },
+    {
+     "op": "add",
+     "path": "/entities/-",
+     "value": {
+      "id": "fog_valley_low",
+      "components": {
+       "Transform": {
+        "position": [
+         1400,
+         70,
+         -150
+        ],
+        "rotation_euler_deg": [
+         0,
+         0,
+         0
+        ],
+        "scale": [
+         500,
+         70,
+         1400
+        ]
+       },
+       "LocalFogVolume": {
+        "shape": "box",
+        "density": 0.02,
+        "albedo": [
+         0.95,
+         0.95,
+         0.97
+        ],
+        "height_falloff": 0.0,
+        "edge_softness": 0.5,
+        "noise_strength": 0.8,
+        "noise_scale_m": 60,
+        "wind_mps": [
+         3,
+         0.3,
+         1
+        ],
+        "visible": true
+       }
+      }
+     }
+    },
+    {
+     "op": "add",
+     "path": "/entities/-",
+     "value": {
+      "id": "fog_wisp_a",
+      "components": {
+       "Transform": {
+        "position": [
+         1450,
+         150,
+         -250
+        ],
+        "rotation_euler_deg": [
+         14,
+         0,
+         0
+        ],
+        "scale": [
+         300,
+         40,
+         700
+        ]
+       },
+       "LocalFogVolume": {
+        "shape": "ellipsoid",
+        "density": 0.02,
+        "albedo": [
+         0.95,
+         0.95,
+         0.97
+        ],
+        "height_falloff": 0.0,
+        "edge_softness": 0.6,
+        "noise_strength": 0.7,
+        "noise_scale_m": 80,
+        "wind_mps": [
+         3,
+         0.3,
+         1
+        ],
+        "visible": true
+       }
+      }
+     }
+    },
+    {
+     "op": "add",
+     "path": "/entities/-",
+     "value": {
+      "id": "fog_wisp_b",
+      "components": {
+       "Transform": {
+        "position": [
+         1500,
+         230,
+         200
+        ],
+        "rotation_euler_deg": [
+         -12,
+         0,
+         0
+        ],
+        "scale": [
+         300,
+         40,
+         600
+        ]
+       },
+       "LocalFogVolume": {
+        "shape": "ellipsoid",
+        "density": 0.02,
+        "albedo": [
+         0.95,
+         0.95,
+         0.97
+        ],
+        "height_falloff": 0.0,
+        "edge_softness": 0.6,
+        "noise_strength": 0.7,
+        "noise_scale_m": 80,
+        "wind_mps": [
+         3,
+         0.3,
+         1
+        ],
+        "visible": true
+       }
+      }
+     }
+    },
+    {
+     "op": "add",
+     "path": "/entities/-",
+     "value": {
+      "id": "fog_wisp_c",
+      "components": {
+       "Transform": {
+        "position": [
+         1420,
+         120,
+         350
+        ],
+        "rotation_euler_deg": [
+         8,
+         0,
+         0
+        ],
+        "scale": [
+         300,
+         40,
+         500
+        ]
+       },
+       "LocalFogVolume": {
+        "shape": "ellipsoid",
+        "density": 0.02,
+        "albedo": [
+         0.95,
+         0.95,
+         0.97
+        ],
+        "height_falloff": 0.0,
+        "edge_softness": 0.6,
+        "noise_strength": 0.7,
+        "noise_scale_m": 80,
+        "wind_mps": [
+         3,
+         0.3,
+         1
+        ],
+        "visible": true
+       }
+      }
+     }
+    },
+    {
+     "op": "add",
+     "path": "/entities/-",
+     "value": {
+      "id": "fog_wisp_d",
+      "components": {
+       "Transform": {
+        "position": [
+         1400,
+         300,
+         -400
+        ],
+        "rotation_euler_deg": [
+         18,
+         0,
+         0
+        ],
+        "scale": [
+         700,
+         40,
+         500
+        ]
+       },
+       "LocalFogVolume": {
+        "shape": "ellipsoid",
+        "density": 0.02,
+        "albedo": [
+         0.95,
+         0.95,
+         0.97
+        ],
+        "height_falloff": 0.0,
+        "edge_softness": 0.6,
+        "noise_strength": 0.7,
+        "noise_scale_m": 80,
+        "wind_mps": [
+         3,
+         0.3,
+         1
+        ],
+        "visible": true
+       }
+      }
+     }
+    },
+    {
+     "op": "add",
+     "path": "/entities/-",
+     "value": {
+      "id": "fog_wisp_e",
+      "components": {
+       "Transform": {
+        "position": [
+         1450,
+         390,
+         -120
+        ],
+        "rotation_euler_deg": [
+         -10,
+         0,
+         0
+        ],
+        "scale": [
+         700,
+         40,
+         400
+        ]
+       },
+       "LocalFogVolume": {
+        "shape": "ellipsoid",
+        "density": 0.02,
+        "albedo": [
+         0.95,
+         0.95,
+         0.97
+        ],
+        "height_falloff": 0.0,
+        "edge_softness": 0.6,
+        "noise_strength": 0.7,
+        "noise_scale_m": 80,
+        "wind_mps": [
+         3,
+         0.3,
+         1
+        ],
+        "visible": true
+       }
+      }
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "scene.save",
+  "args": {
+   "scene_path": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d8.yun.scene.json"
+  }
+ }
+]

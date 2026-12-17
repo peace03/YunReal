@@ -74,6 +74,9 @@ struct PbrCameraData {
     bool contact_shadows_enabled = false;
     f32 contact_shadow_max_length_m = 0.5f;
     f32 micro_shadow_intensity = 0.0f;
+    /// PostProcessVolume.ssr_sky_occlusion: screen-space occlusion of the environment specular on
+    /// opaque surfaces (0 = off, the previous image).
+    f32 ssr_sky_occlusion = 0.0f;
     /// SkyAtmosphere sky_intensity * sky_tint: radiance scale of the visible sky (HDRI or default
     /// environment background), independent of the exposure. (1, 1, 1) = the previous image.
     std::array<f32, 3> sky_radiance_scale{1.0f, 1.0f, 1.0f};
@@ -445,6 +448,8 @@ struct PbrWaterData {
     f32 detiling = 0.0f;
     /// Waves fade toward the shore over this water depth (m); 0 = off (bit-identical).
     f32 shallow_depth_m = 0.0f;
+    /// SSR reach (m) of the reflected ray; 0 = a quarter of the camera far plane (bit-identical).
+    f32 ssr_max_distance_m = 0.0f;
 };
 
 /// CPU mirror of shaders/common/water_common.slang (tests, gameplay buoyancy).
@@ -542,6 +547,9 @@ struct AtmosphereFrame {
     rhi::TextureHandle cloud_detail_noise{}; ///< 32^3 RGBA8 Worley fbm
     rhi::TextureHandle cloud_weather{};      ///< 512^2 RGBA8: r coverage, g type
     rhi::TextureHandle cloud_shadow{};       ///< 512^2 R16F sun transmittance through the layer
+    /// Sky-SH storage buffer (float4 x 12, [0..8] L2 radiance coefficients, sky_sh.slang); valid with
+    /// dynamic_sky. Written by render_atmosphere every frame, read by the sky-lit fog.
+    rhi::BufferHandle sky_sh{};
     /// xy: world XZ of the shadow map's center, z: 1 / extent (m), w: strength (0 = off).
     std::array<f32, 4> cloud_shadow_params{0.0f, 0.0f, 0.0f, 0.0f};
 };

@@ -10,8 +10,11 @@
 #include <glm/gtc/packing.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstring>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -219,6 +222,68 @@ TEST_CASE("LocalFogVolume adds froxel fog only inside its box", "[postfx][vulkan
         INFO("back-lit luma at sun 20: " << dim << ", at sun 60: " << bright);
         REQUIRE(dim > 1e-3f);
         REQUIRE(bright > dim * 2.8f);
+    }
+
+    SECTION("sky-lit fog takes the dynamic sky's colour and brightness from the Sky-SH") {
+        // A constant pink sky of radiance L projects to c00 = L * sqrt(4 pi) (other bands 0). Sky-lit
+        // fog must then scatter about L * albedo * (1 - transmittance) toward the camera: pink, not the
+        // fixed bluish ambient, and in the sky's own units (a dense box nearly reaches L).
+        const std::array<yr::f32, 3> sky_l{2.0f, 1.0f, 0.6f};
+        std::array<yr::f32, 48> sh{};
+        for (int c = 0; c < 3; ++c) sh[static_cast<size_t>(c)] = sky_l[static_cast<size_t>(c)] * 3.5449077f;
+        auto sh_buf = device.create_buffer({.size_bytes = sizeof(sh), .storage_buffer = true, .debug_name = "TestSkySh"});
+        REQUIRE(sh_buf.has_value());
+        REQUIRE(device.upload_buffer(*sh_buf, std::span<const yr::u8>(reinterpret_cast<const yr::u8*>(sh.data()),
+                                                                     sizeof(sh))).has_value());
+        settings.sun_direction = {0.3f, 0.6f, 0.74f}; // behind the camera: little direct light
+        settings.local_fog = {box_at_origin(2.0f)};
+        const auto legacy = rig.run(settings);
+        settings.volume.fog_sky_ambient = 1.0f;
+        const auto no_sky = rig.run(settings); // no dynamic sky: the fixed ambient stays
+        settings.atmosphere.atmosphere = true;
+        settings.atmosphere.dynamic_sky = true;
+        settings.atmosphere.sky_sh = *sh_buf;
+        const auto lit = rig.run(settings);
+        settings.volume.fog_sky_ambient = 0.0f;
+        const auto off = rig.run(settings); // the field at 0 ignores the Sky-SH
+        const size_t i = (static_cast<size_t>(cy) * kW + cx) * 3;
+        INFO("legacy " << legacy[i] << "," << legacy[i + 1] << "," << legacy[i + 2] << " sky-lit " << lit[i] << ","
+                       << lit[i + 1] << "," << lit[i + 2]);
+        REQUIRE(no_sky == legacy);
+        REQUIRE(legacy[i + 2] > legacy[i] * 0.9f); // fixed ambient: bluish-white
+        REQUIRE(lit[i] > lit[i + 2] * 2.5f);         // sky-lit: the sky's pink
+        REQUIRE(lit[i] > 0.6f);                      // 2 m of density 0.6: about 0.85 * 0.7 * L
+        REQUIRE(lit[i] < sky_l[0]);
+        REQUIRE(lit[i] > legacy[i] * 4.0f);
+        // Global height fog is sky-lit too.
+        settings.volume.fog_sky_ambient = 1.0f;
+        settings.local_fog.clear();
+        settings.volume.fog_density = 0.05f;
+        settings.volume.fog_height_falloff = 0.0f;
+        const auto haze = rig.run(settings);
+        REQUIRE(haze[i] > haze[i + 2] * 2.5f);
+        settings.atmosphere = {};
+        device.destroy_buffer(*sh_buf);
+    }
+
+    SECTION("smooth froxel reconstruction softens the volume edge and keeps the fog level") {
+        settings.local_fog = {box_at_origin(2.0f)};
+        const auto trilinear = rig.run(settings);
+        settings.volume.fog_smooth_froxels = true;
+        const auto smooth = rig.run(settings);
+        settings.volume.fog_smooth_froxels = false;
+        // The uniform box interior keeps its level; across the box edge the steepest step between
+        // neighbouring pixels shrinks (the B-spline spreads it over more pixels).
+        REQUIRE(std::abs(luma_at(smooth, cx, cy) - luma_at(trilinear, cx, cy)) < 0.1f * luma_at(trilinear, cx, cy));
+        auto max_step = [&](const std::vector<yr::f32>& img) {
+            yr::f32 m = 0.0f;
+            for (yr::u32 x = 1; x < kW; ++x) m = std::max(m, std::abs(luma_at(img, x, cy) - luma_at(img, x - 1, cy)));
+            return m;
+        };
+        INFO("steepest step trilinear " << max_step(trilinear) << ", smooth " << max_step(smooth));
+        REQUIRE(smooth != trilinear);
+        REQUIRE(max_step(smooth) < max_step(trilinear));
+        REQUIRE(rig.run(settings) == trilinear);
     }
 
     SECTION("more volumes than the cap keep the nearest") {

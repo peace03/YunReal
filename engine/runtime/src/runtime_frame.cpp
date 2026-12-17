@@ -332,6 +332,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         .contact_shadows_enabled = postfx_settings.volume.contact_shadows_enabled,
         .contact_shadow_max_length_m = postfx_settings.volume.contact_shadow_max_length_m,
         .micro_shadow_intensity = postfx_settings.volume.micro_shadow_intensity,
+        .ssr_sky_occlusion = postfx_settings.volume.ssr_sky_occlusion,
         .sky_radiance_scale = sky_light.sky_radiance_scale,
         .ibl_intensity = sky_light.ibl_intensity,
     };

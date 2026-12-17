@@ -188,3 +188,42 @@ TEST_CASE("ECR-G09 material layering: amounts 0 identical, moss on top faces, we
     }
     CHECK(rig.device->validation_error_count() == 0u);
 }
+
+TEST_CASE("ssr_sky_occlusion: a glossy floor reflects the wall standing on it, not the sky", "[pbr][ssr][vulkan]") {
+    ShadingRig rig(false);
+    const auto lights = low_sun({0.0f, -0.5f, -0.8f}); // sun behind the camera: the floor point stays lit
+    auto cam = rig.camera({0.0f, 0.6f, 4.0f}, {0.0f, 0.4f, 0.0f});
+    auto glossy = kGray;
+    glossy.roughness_factor = 0.15f;
+    auto dark = kGray;
+    dark.base_color_factor = {0.05f, 0.08f, 0.05f, 1.0f};
+    const std::vector<render::PbrDrawItem> draws{
+        rig.ground(glossy),
+        rig.box({0.0f, 1.0f, -1.0f}, {4.0f, 2.0f, 0.3f}, dark),
+    };
+    REQUIRE(cam.ssr_sky_occlusion == 0.0f);
+    rig.render_lit(cam, draws, lights);
+    const auto base = rig.read(rig.bundle.hdr_lit);
+    cam.ssr_sky_occlusion = 1.0f;
+    rig.render_lit(cam, draws, lights);
+    const auto occluded = rig.read(rig.bundle.hdr_lit);
+    cam.ssr_sky_occlusion = 0.0f;
+    rig.render_lit(cam, draws, lights);
+    CHECK(rig.read(rig.bundle.hdr_lit) == base); // 0 = the previous image
+
+    // Floor in front of the wall: its grazing reflection ray meets the dark wall about 1 m away.
+    const auto floor_px = ShadingRig::pixel_of(cam, {0.0f, 0.0f, 0.2f});
+    // The wall face: its reflection ray heads back past the camera (off-screen), so no change.
+    const auto wall_px = ShadingRig::pixel_of(cam, {0.0f, 1.2f, -0.85f});
+    REQUIRE(floor_px.has_value());
+    REQUIRE(wall_px.has_value());
+    const f32 f0 = luminance(read_rgba16f(base, ShadingRig::kWidth, (*floor_px)[0], (*floor_px)[1]));
+    const f32 f1 = luminance(read_rgba16f(occluded, ShadingRig::kWidth, (*floor_px)[0], (*floor_px)[1]));
+    const f32 w0 = luminance(read_rgba16f(base, ShadingRig::kWidth, (*wall_px)[0], (*wall_px)[1]));
+    const f32 w1 = luminance(read_rgba16f(occluded, ShadingRig::kWidth, (*wall_px)[0], (*wall_px)[1]));
+    INFO("floor " << f0 << " -> " << f1 << ", wall " << w0 << " -> " << w1);
+    CHECK(f1 < 0.9f * f0);
+    CHECK(std::abs(w1 - w0) <= 0.01f * w0 + 1e-4f);
+    CHECK(compare(occluded, base, 0.97f).non_finite == 0u);
+    CHECK(rig.device->validation_error_count() == 0u);
+}

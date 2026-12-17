@@ -156,6 +156,18 @@ struct PostProcessVolume {
     bool contact_shadows_enabled = false;
     f32 contact_shadow_max_length_m = 0.5f;
     f32 micro_shadow_intensity = 0.0f; ///< 0 = off, 1 = full saturate(|NdotL| + 2 ao^2 - 1)
+    /// Screen-space reflection occlusion of the environment (sky) specular on opaque surfaces:
+    /// a reflected ray that hits on-screen geometry (trees over a roof, a wall beside a window)
+    /// reflects that geometry's sky-lit colour instead of the open sky. 0 (default) = off, 1 = full.
+    f32 ssr_sky_occlusion = 0.0f;
+    /// Sky-lit fog (needs SkyAtmosphere.dynamic_sky): > 0 replaces the fixed bluish ambient of the
+    /// froxel fog and local fog volumes with this scale of the dynamic sky's radiance (Sky-SH),
+    /// phase-weighted by fog_anisotropy. 0 (default) keeps the fixed ambient (image unchanged).
+    f32 fog_sky_ambient = 0.0f;
+    /// Smooth froxel reconstruction: the fog composite samples the froxel volume with a cubic
+    /// B-spline across the screen (4 taps instead of 1), so fog volumes with high-contrast noise
+    /// (wisps, smoke) lose their froxel-sized blocks. false (default) keeps trilinear (unchanged).
+    bool fog_smooth_froxels = false;
     /// Scene-relative 1024x32 PNG strip (32 slices of 32x32, slice = blue); empty = no LUT.
     /// Kept last: flecs reflection registers the members before it only.
     std::string lut_texture;
@@ -486,6 +498,9 @@ struct WaterSurface {
     /// Waves (displacement, normals) fade out toward the shore over this water depth (m), and crest
     /// foam turns into surf on the way to the shore foam. 0 = off.
     f32 shallow_depth_m = 0.0f;
+    /// Longest reflected ray the "ssr" reflection marches (m). Far shores and mountains past the
+    /// default reach (0 = a quarter of the camera far plane) reflect the sky instead of themselves.
+    f32 ssr_max_distance_m = 0.0f;
 };
 
 // ---- Transient runtime components (never serialized into scenes) ----------------------
