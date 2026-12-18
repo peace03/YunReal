@@ -21,8 +21,13 @@ namespace {
 
 [[nodiscard]] FoliageSpeciesGpu species_gpu(const PbrFoliageData& data, const PbrFoliageSpecies& s) {
     const bool imp = foliage_has_impostor(s);
+    // Pivot wind bounds only need to know there are elements (their angle limits), not which.
+    static constexpr std::array<FoliagePivotElement, 1> kAnyPivot{};
+    const bool pivots = s.pivot_wind && (s.lod0.pivots.is_valid() || s.lod1.pivots.is_valid());
     const foliage::WindSpecies ws{.height = std::max(s.bounds.height, 1e-3f), .trunk_sway = s.trunk_sway,
-                                  .branch_flutter = s.branch_flutter, .leaf_jitter = s.leaf_jitter};
+                                  .branch_flutter = s.branch_flutter, .leaf_jitter = s.leaf_jitter,
+                                  .pivots = pivots ? std::span<const FoliagePivotElement>(kAnyPivot) : std::span<const FoliagePivotElement>{},
+                                  .radius = std::max(s.bounds.radius, 0.0f)};
     // Sway grows with the instance scale; the interactor push radius does not.
     const f32 per_scale = std::max(foliage::wind_max_displacement(data.wind, {}, ws, 1.0f),
                                    foliage::wind_max_displacement(data.prev_wind, {}, ws, 1.0f));

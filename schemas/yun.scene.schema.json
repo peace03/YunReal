@@ -247,6 +247,7 @@
                   "trunk_sway": { "type": "number", "minimum": 0.0, "default": 1.0 },
                   "branch_flutter": { "type": "number", "minimum": 0.0, "default": 1.0 },
                   "leaf_jitter": { "type": "number", "minimum": 0.0, "default": 1.0 },
+                  "pivot_wind": { "type": "boolean", "default": false, "description": "Hierarchical wind: mesh pieces rotate around baked attachment pivots (branch -> twig), trunk bends length-preserving" },
                   "placements": {
                     "type": "array",
                     "maxItems": 65536,

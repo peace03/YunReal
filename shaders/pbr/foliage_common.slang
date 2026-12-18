@@ -112,11 +112,13 @@ cbuffer FoliageDrawConstants {
     float4 base_color;
     float4 pbr_params;  // x: metallic, y: roughness, z: normal map scale (0 = none), w: alpha cutoff
     float4 lod_params;  // x: fade-in transition (< 0 = none), y: fade-out transition, z: fade width, w: translucency
-    uint4 draw_info;    // x: first list entry, y: flags (1 vertex colors, 2 trust winding, 4 double sided, 8 BC5 normal), z: LOD
+    uint4 draw_info;    // x: first list entry, y: flags (1 vertex colors, 2 trust winding, 4 double sided, 8 BC5 normal,
+                        // 16 pivot wind), z: LOD, w: first pivot element entry of g_pivots
     float4 species0;    // x: height, y: trunk sway, z: branch flutter, w: leaf jitter
     float4 species1;    // xyz: bounds center (scale 1), w: bounds radius
     float4 uv_matrix;   // material UV transform of mesh draws (../common/uv_transform.slang)
     float4 uv_offset;   // xy: UV offset
+    float4 wind_lod;    // xy: wind (WPO) fade band in camera distance (y <= x: no fade)
 };
 
 [[vk::binding(2, 0)]]
@@ -126,8 +128,23 @@ StructuredBuffer<FoliageInstance> g_instances;
 [[vk::binding(3, 0)]]
 StructuredBuffer<uint> g_visible;
 
+// Pivot Painter data of the drawn mesh (draw_info.y & 16), as uint4: element id per vertex (4 per
+// entry) before word draw_info.w (a multiple of 4), element e = entries draw_info.w / 4 + 2 e and
+// + 1 (CPU layout: render::FoliagePivotElement).
+[[vk::binding(8, 0)]]
+StructuredBuffer<uint4> g_pivots;
+
 FoliageInstance foliage_instance(uint instance_id) {
     return g_instances[g_visible[draw_info.x + instance_id]];
+}
+
+// Wind amplitude of an instance at camera distance d (mirror: foliage::wind_lod_fade).
+float foliage_wind_lod_fade(float d) {
+    if (wind_lod.y <= wind_lod.x) {
+        return 1.0f;
+    }
+    float x = saturate((d - wind_lod.x) / (wind_lod.y - wind_lod.x));
+    return 1.0f - x * x * (3.0f - 2.0f * x);
 }
 
 float foliage_lod_fade(float d, float transition, float width) {

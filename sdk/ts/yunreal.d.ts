@@ -134,6 +134,8 @@ export interface PostProcessVolume {
     fog_sky_ambient?: number;
     /** Cubic B-spline froxel reconstruction in the fog composite (no froxel blocks on noisy fog volumes). Default false. */
     fog_smooth_froxels?: boolean;
+    /** Leaf transmission: pigment-tinted back light and sky light through the back face of translucent leaves (0 = previous term .. 1). Default 0. */
+    foliage_transmission?: number;
 }
 
 /** ECR-G09 World Partition: cells_dir/cell_<x>_<z>.yun.cell.json streamed around the camera. */

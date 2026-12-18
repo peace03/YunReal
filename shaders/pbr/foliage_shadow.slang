@@ -23,7 +23,7 @@ struct ShadowOutput {
 };
 
 [shader("vertex")]
-ShadowOutput vs_main(ShadowInput input, uint instance_id : SV_InstanceID) {
+ShadowOutput vs_main(ShadowInput input, uint instance_id : SV_InstanceID, uint vertex_id : SV_VertexID) {
     FoliageInstance inst = foliage_instance(instance_id);
     FoliageWindVertex wv;
     wv.base = inst.position;
@@ -32,10 +32,14 @@ ShadowOutput vs_main(ShadowInput input, uint instance_id : SV_InstanceID) {
     wv.has_color = (draw_info.y & 1u) != 0u;
     wv.color = wv.has_color ? input.color : float4(1.0f, 1.0f, 1.0f, 1.0f);
     wv.scale = inst.scale;
+    wv.yaw = inst.yaw;
     wv.seed = inst.seed;
+    wv.vertex_id = vertex_id;
+    float inst_distance = distance(camera_pos.xyz, inst.position);
+    float wind_fade = foliage_wind_lod_fade(inst_distance);
     ShadowOutput output;
-    output.fades = foliage_lod_fades(distance(camera_pos.xyz, inst.position));
-    output.position = mul(view_proj, float4(wv.base + wv.rel + foliage_wind_displacement(wv, false), 1.0f));
+    output.fades = foliage_lod_fades(inst_distance);
+    output.position = mul(view_proj, float4(wv.base + wv.rel + foliage_wind_displacement(wv, false, wind_fade), 1.0f));
     output.uv0 = input.uv0;
     return output;
 }

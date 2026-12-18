@@ -47,8 +47,9 @@ struct alignas(16) FoliageDrawConstantsGpu {
     std::array<f32, 4> species1{0.0f, 0.0f, 0.0f, 1.0f};
     std::array<f32, 4> uv_matrix{1.0f, 0.0f, 0.0f, 1.0f}; // material UV transform (mesh draws)
     std::array<f32, 4> uv_offset{0.0f, 0.0f, 0.0f, 0.0f}; // xy: UV offset
+    std::array<f32, 4> wind_lod{0.0f, 0.0f, 0.0f, 0.0f};  // xy: wind fade band (y <= x: none)
 };
-static_assert(sizeof(FoliageDrawConstantsGpu) == 128);
+static_assert(sizeof(FoliageDrawConstantsGpu) == 144);
 
 struct alignas(16) FoliageSpeciesGpu {
     std::array<f32, 4> lod_ends{};
@@ -154,6 +155,7 @@ struct FoliagePassState {
     rhi::ComputePipelineHandle cs_impostor_dilate{};
     rhi::ComputePipelineHandle cs_impostor_down{};
     rhi::BufferHandle quad_ib{};
+    rhi::BufferHandle pivot_dummy{}; ///< binding 8 of draws without pivot data
 
     std::optional<PbrFoliageData> data;
 

@@ -1,0 +1,81 @@
+[
+ {
+  "tool": "scene.load",
+  "args": {
+   "scene_path": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d11.yun.scene.json"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "add",
+     "path": "/entities/4/components/FoliageField/species/0/pivot_wind",
+     "value": true
+    },
+    {
+     "op": "add",
+     "path": "/entities/4/components/FoliageField/species/1/pivot_wind",
+     "value": true
+    },
+    {
+     "op": "add",
+     "path": "/entities/4/components/FoliageField/species/2/pivot_wind",
+     "value": true
+    },
+    {
+     "op": "add",
+     "path": "/entities/4/components/FoliageField/species/3/pivot_wind",
+     "value": true
+    },
+    {
+     "op": "add",
+     "path": "/entities/4/components/FoliageField/species/4/pivot_wind",
+     "value": true
+    },
+    {
+     "op": "add",
+     "path": "/entities/4/components/FoliageField/species/10/pivot_wind",
+     "value": true
+    },
+    {
+     "op": "add",
+     "path": "/entities/4/components/FoliageField/species/11/pivot_wind",
+     "value": true
+    },
+    {
+     "op": "add",
+     "path": "/entities/4/components/FoliageField/species/12/pivot_wind",
+     "value": true
+    },
+    {
+     "op": "add",
+     "path": "/entities/4/components/FoliageField/species/13/pivot_wind",
+     "value": true
+    },
+    {
+     "op": "add",
+     "path": "/entities/4/components/FoliageField/species/14/pivot_wind",
+     "value": true
+    },
+    {
+     "op": "add",
+     "path": "/entities/4/components/FoliageField/species/15/pivot_wind",
+     "value": true
+    },
+    {
+     "op": "add",
+     "path": "/entities/3/components/PostProcessVolume/foliage_transmission",
+     "value": 0.4
+    }
+   ]
+  }
+ },
+ {
+  "tool": "scene.save",
+  "args": {
+   "scene_path": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json"
+  }
+ }
+]

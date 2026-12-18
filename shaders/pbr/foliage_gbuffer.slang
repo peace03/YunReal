@@ -47,7 +47,7 @@ struct FoliageLegacyFragmentOutput {
 [[vk::binding(7, 0)]] SamplerState g_material_sampler;
 
 [shader("vertex")]
-FoliageVertexOutput vs_main(FoliageVertexInput input, uint instance_id : SV_InstanceID) {
+FoliageVertexOutput vs_main(FoliageVertexInput input, uint instance_id : SV_InstanceID, uint vertex_id : SV_VertexID) {
     FoliageInstance inst = foliage_instance(instance_id);
     FoliageWindVertex wv;
     wv.base = inst.position;
@@ -56,9 +56,16 @@ FoliageVertexOutput vs_main(FoliageVertexInput input, uint instance_id : SV_Inst
     wv.has_color = (draw_info.y & 1u) != 0u;
     wv.color = wv.has_color ? input.color : float4(1.0f, 1.0f, 1.0f, 1.0f);
     wv.scale = inst.scale;
+    wv.yaw = inst.yaw;
     wv.seed = inst.seed;
-    float3 world_pos = wv.base + wv.rel + foliage_wind_displacement(wv, false);
-    float3 prev_world_pos = wv.base + wv.rel + foliage_wind_displacement(wv, true);
+    wv.vertex_id = vertex_id;
+    float inst_distance = distance(camera_pos.xyz, inst.position);
+    float wind_fade = foliage_wind_lod_fade(inst_distance);
+    float3 wind_now;
+    float3 wind_prev;
+    foliage_wind_displacement_pair(wv, wind_fade, wind_now, wind_prev);
+    float3 world_pos = wv.base + wv.rel + wind_now;
+    float3 prev_world_pos = wv.base + wv.rel + wind_prev;
 
     FoliageVertexOutput output;
     output.cur_clip = mul(view_proj, float4(world_pos, 1.0f));
@@ -68,7 +75,7 @@ FoliageVertexOutput vs_main(FoliageVertexInput input, uint instance_id : SV_Inst
     output.world_tangent = float4(normalize(foliage_rotate_yaw(input.tangent.xyz, inst.yaw)),
                                   input.tangent.w >= 0.0f ? 1.0f : -1.0f);
     output.uv0 = input.uv0;
-    output.fades = foliage_lod_fades(distance(camera_pos.xyz, inst.position));
+    output.fades = foliage_lod_fades(inst_distance);
     output.thickness = wv.color.a;
     output.world_pos = world_pos;
     return output;

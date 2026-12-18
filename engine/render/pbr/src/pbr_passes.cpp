@@ -520,7 +520,9 @@ Result<void> PbrPipeline::render_deferred_lighting(rhi::IRhiDevice& device,
                                            : 0.0f;
     def_const.sky_params = pbr_detail::sky_params_of(camera);
     def_const.ssr_params = {std::isfinite(camera.ssr_sky_occlusion) ? std::clamp(camera.ssr_sky_occlusion, 0.0f, 1.0f) : 0.0f,
-                            0.0f, 0.0f, 0.0f};
+                            std::isfinite(camera.foliage_transmission) ? std::clamp(camera.foliage_transmission, 0.0f, 1.0f)
+                                                                       : 0.0f,
+                            0.0f, 0.0f};
 
     auto ubo_slice = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(def_const));
     if (!ubo_slice) {

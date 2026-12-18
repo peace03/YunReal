@@ -84,7 +84,7 @@ Result<void> FoliagePassState::init_impostor(rhi::IRhiDevice& device, asset::ISh
     const std::vector<rhi::ResourceBindingDesc> raster = {
         foliage_bind(0, BK::ConstantBuffer), foliage_bind(1, BK::ConstantBuffer), foliage_bind(2, BK::StorageBufferSrv),
         foliage_bind(3, BK::StorageBufferSrv), foliage_bind(4, BK::TextureSrv), foliage_bind(5, BK::TextureSrv),
-        foliage_bind(6, BK::TextureSrv), foliage_bind(7, BK::Sampler)};
+        foliage_bind(6, BK::TextureSrv), foliage_bind(7, BK::Sampler), foliage_bind(8, BK::StorageBufferSrv)};
     for (const bool emissive : {true, false}) {
         auto p = device.create_graphics_pipeline({.vertex_shader = sh[0], .fragment_shader = sh[emissive ? 1 : 2],
                                                   .bindings = raster,

@@ -116,7 +116,7 @@ Result<void> FoliagePassState::init_pipelines(rhi::IRhiDevice& device, bool reve
     const std::vector<rhi::ResourceBindingDesc> raster = {
         foliage_bind(0, BK::ConstantBuffer), foliage_bind(1, BK::ConstantBuffer), foliage_bind(2, BK::StorageBufferSrv),
         foliage_bind(3, BK::StorageBufferSrv), foliage_bind(4, BK::TextureSrv), foliage_bind(5, BK::TextureSrv),
-        foliage_bind(6, BK::TextureSrv), foliage_bind(7, BK::Sampler)};
+        foliage_bind(6, BK::TextureSrv), foliage_bind(7, BK::Sampler), foliage_bind(8, BK::StorageBufferSrv)};
     const auto depth_cmp = reversed_z ? rhi::CompareOp::GreaterOrEqual : rhi::CompareOp::LessOrEqual;
     const auto graphics = [&](rhi::PipelineHandle& dst, rhi::ShaderHandle vs, rhi::ShaderHandle fs,
                               std::vector<rhi::Format> formats, const char* name) -> Result<void> {
@@ -138,7 +138,8 @@ Result<void> FoliagePassState::init_pipelines(rhi::IRhiDevice& device, bool reve
                                                .vertex_attributes = foliage_vertex_attributes(false),
                                                .bindings = {foliage_bind(0, BK::ConstantBuffer), foliage_bind(1, BK::ConstantBuffer),
                                                             foliage_bind(2, BK::StorageBufferSrv), foliage_bind(3, BK::StorageBufferSrv),
-                                                            foliage_bind(4, BK::TextureSrv), foliage_bind(7, BK::Sampler)},
+                                                            foliage_bind(4, BK::TextureSrv), foliage_bind(7, BK::Sampler),
+                                                            foliage_bind(8, BK::StorageBufferSrv)},
                                                .vertex_stride_bytes = sizeof(FoliageVertex), .color_formats = {},
                                                .depth_format = rhi::Format::D32_FLOAT, .cull_back = false,
                                                .debug_name = "pbr_foliage_shadow_pso",
@@ -183,6 +184,14 @@ Result<void> FoliagePassState::init_pipelines(rhi::IRhiDevice& device, bool reve
         !r) {
         return fail(r.error());
     }
+    const std::array<u32, 8> no_pivot = {kNoFoliagePivot, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
+    auto pb = device.create_buffer({.size_bytes = sizeof(no_pivot), .storage_buffer = true, .debug_name = "pbr_foliage_pivot_dummy"});
+    if (!pb) return fail(pb.error());
+    pivot_dummy = *pb;
+    if (auto r = device.upload_buffer(pivot_dummy, std::span<const u8>(reinterpret_cast<const u8*>(no_pivot.data()), sizeof(no_pivot)));
+        !r) {
+        return fail(r.error());
+    }
     initialized = true;
     return {};
 }
@@ -200,7 +209,7 @@ void FoliagePassState::destroy(rhi::IRhiDevice& device) {
     }
     for (auto s : shaders) device.destroy_shader(s);
     shaders.clear();
-    for (rhi::BufferHandle* b : {&quad_ib, &lists, &counters, &args, &stats_staging[0], &stats_staging[1], &stats_staging[2]}) {
+    for (rhi::BufferHandle* b : {&quad_ib, &pivot_dummy, &lists, &counters, &args, &stats_staging[0], &stats_staging[1], &stats_staging[2]}) {
         if (b->is_valid()) device.destroy_buffer(*b);
         *b = {};
     }
@@ -246,8 +255,16 @@ namespace {
     if (d.mesh == nullptr) c.base_color = {1.0f, 1.0f, 1.0f, 1.0f}; // baked into the impostor atlas
     c.draw_info[0] = d.list_offset;
     c.draw_info[2] = d.lod;
+    if (d.mesh != nullptr && s.pivot_wind && d.mesh->pivots.is_valid() && d.mesh->pivot_base > 0u &&
+        (d.mesh->pivot_base & 3u) == 0u) {
+        c.draw_info[1] |= 16u;
+        c.draw_info[3] = d.mesh->pivot_base;
+    }
     c.species0 = {std::max(s.bounds.height, 1e-3f), s.trunk_sway, s.branch_flutter, s.leaf_jitter};
     c.species1 = {s.bounds.center[0], s.bounds.center[1], s.bounds.center[2], s.bounds.radius};
+    // Static from the LOD1 -> impostor cross-fade on: the impostor meets a mesh that no longer sways.
+    const auto band = foliage::wind_lod_band(ends[0], ends[1], ends[3], foliage_has_impostor(s));
+    c.wind_lod = {band[0], band[1], 0.0f, 0.0f};
     return c;
 }
 
@@ -281,11 +298,13 @@ static Result<void> record_draws(FoliageContext& ctx, rhi::IRhiCommandList& cmd,
             cmd.set_texture(0, 6, m.metallic_roughness_tex.is_valid() ? m.metallic_roughness_tex : ctx.white);
             cmd.set_vertex_buffer(0, d.mesh->vertex_buffer, 0);
             cmd.set_index_buffer(d.mesh->index_buffer, 0, true);
+            cmd.set_storage_buffer(0, 8, d.mesh->pivots.is_valid() ? d.mesh->pivots : st.pivot_dummy);
         } else {
             cmd.set_texture(0, 4, s.impostor.albedo_alpha);
             cmd.set_texture(0, 5, s.impostor.normal_thickness);
             cmd.set_texture(0, 6, ctx.white);
             cmd.set_index_buffer(st.quad_ib, 0, true);
+            if (!d.shadow) cmd.set_storage_buffer(0, 8, st.pivot_dummy); // camera impostor layout has binding 8
         }
         cmd.set_sampler(0, 7, ctx.sampler);
         cmd.draw_indexed_indirect(st.args, static_cast<u64>(d.arg) * 5u * sizeof(u32), 1u);

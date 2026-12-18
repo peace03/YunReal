@@ -168,6 +168,11 @@ struct PostProcessVolume {
     /// B-spline across the screen (4 taps instead of 1), so fog volumes with high-contrast noise
     /// (wisps, smoke) lose their froxel-sized blocks. false (default) keeps trilinear (unchanged).
     bool fog_smooth_froxels = false;
+    /// Leaf transmission (back-lit thin translucency, stage 2.5 bundle 4): 0 (default) keeps the
+    /// previous thin-translucency term. 1 tints the light through a leaf by its pigment (albedo^2 /
+    /// luminance: same brightness, deeper yellow-green, as light crosses the pigment layer twice)
+    /// and adds the sky light that reaches the back face (irradiance from -N). Between = blend.
+    f32 foliage_transmission = 0.0f;
     /// Scene-relative 1024x32 PNG strip (32 slices of 32x32, slice = blue); empty = no LUT.
     /// Kept last: flecs reflection registers the members before it only.
     std::string lut_texture;
@@ -390,6 +395,10 @@ struct FoliageSpecies {
     f32 trunk_sway = 1.0f;     // ECR-G04 wind response weights
     f32 branch_flutter = 1.0f;
     f32 leaf_jitter = 1.0f;
+    /// Hierarchical (Pivot Painter) wind: every separate mesh piece (branch, card, frond) rotates
+    /// around its attachment point after the pieces hanging from it, the trunk bends length-
+    /// preserving. Pivots are baked from the mesh at load. false = the translation weights above.
+    bool pivot_wind = false;
     /// Explicit instances, in addition to the density scatter (density_per_m2 = 0: placements only).
     /// They skip the height/slope/splat/hole/area rules and the max_instances thinning.
     std::vector<FoliagePlacement> placements;

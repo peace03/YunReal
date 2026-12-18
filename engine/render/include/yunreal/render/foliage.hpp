@@ -43,6 +43,40 @@ struct FoliageVertex {
 };
 static_assert(sizeof(FoliageVertex) == 52);
 
+/// Element id of a vertex that belongs to no Pivot Painter element (trunk: only the trunk bend).
+inline constexpr u32 kNoFoliagePivot = 0xFFFFFFFFu;
+/// Elements chained above one vertex at most (twig -> branch -> limb -> bough).
+inline constexpr u32 kMaxFoliagePivotDepth = 4;
+
+/// One Pivot Painter element (32 B, 8 u32 in the pivot buffer): a rigid part (branch, twig card,
+/// frond) rotating around `pivot`, its attachment point, after its children. Mesh-local, scale 1.
+struct FoliagePivotElement {
+    std::array<f32, 3> pivot{0.0f, 0.0f, 0.0f};
+    /// bits 0-19: parent element (0xFFFFF = hangs from the trunk), bit 20: leaf (no children),
+    /// bits 24-31: depth (0 = attached to the trunk).
+    u32 parent_flags = 0xFFFFFu;
+    std::array<f32, 3> axis{0.0f, 1.0f, 0.0f}; ///< unit direction from the pivot into the element
+    f32 extent = 0.0f;                          ///< farthest element vertex from the pivot (m)
+};
+static_assert(sizeof(FoliagePivotElement) == 32);
+
+inline constexpr u32 kFoliagePivotParentMask = 0xFFFFFu;
+inline constexpr u32 kFoliagePivotLeafBit = 1u << 20u;
+
+[[nodiscard]] constexpr u32 foliage_pivot_parent(u32 parent_flags) noexcept {
+    return (parent_flags & kFoliagePivotParentMask) == kFoliagePivotParentMask ? kNoFoliagePivot
+                                                                               : (parent_flags & kFoliagePivotParentMask);
+}
+[[nodiscard]] constexpr bool foliage_pivot_leaf(u32 parent_flags) noexcept { return (parent_flags & kFoliagePivotLeafBit) != 0u; }
+[[nodiscard]] constexpr u32 foliage_pivot_depth(u32 parent_flags) noexcept { return parent_flags >> 24u; }
+
+/// Per-vertex element ids and the elements of one mesh (foliage::bake_pivots).
+struct FoliagePivots {
+    std::vector<u32> vertex_element; ///< one per vertex, kNoFoliagePivot = trunk
+    std::vector<FoliagePivotElement> elements;
+    u32 trunk_vertices = 0;
+};
+
 /// One material range of a foliage mesh (one indirect draw per LOD and phase).
 struct PbrFoliageMeshPart {
     u32 first_index = 0;
@@ -55,6 +89,11 @@ struct PbrFoliageMesh {
     rhi::BufferHandle index_buffer{};  ///< u32 indices
     std::vector<PbrFoliageMeshPart> parts;
     bool has_colors = false; ///< false = procedural wind weights (height, axis distance)
+    /// Pivot Painter data (u32 storage buffer): vertex element ids at [0, pivot_base), then the
+    /// FoliagePivotElement of element e at pivot_base + 8 e (pivot_base a multiple of 4: the shaders
+    /// read uint4 entries). Invalid = no elements (legacy wind).
+    rhi::BufferHandle pivots{};
+    u32 pivot_base = 0;
 };
 
 /// Local-space bounds of a species at scale 1 (sphere around `center`, plant height for sway).
@@ -86,6 +125,9 @@ struct PbrFoliageSpecies {
     f32 trunk_sway = 1.0f;
     f32 branch_flutter = 1.0f;
     f32 leaf_jitter = 1.0f;
+    /// Hierarchical wind (meshes with pivots): elements rotate around their attachment points
+    /// (branch -> twig) and the trunk bends length-preserving; false = legacy translation weights.
+    bool pivot_wind = false;
 };
 
 /// One frame of the wind field. `scroll_offset` is integrated on the CPU (offset += direction *
@@ -197,12 +239,30 @@ struct WindSpecies {
     f32 trunk_sway = 1.0f;
     f32 branch_flutter = 1.0f;
     f32 leaf_jitter = 1.0f;
+    /// Pivot elements of the drawn mesh (empty = legacy wind) and the bounds radius (scale 1) that
+    /// bounds every vertex's distance to a pivot (wind_max_displacement).
+    std::span<const FoliagePivotElement> pivots{};
+    f32 radius = 0.0f;
 };
 
-/// World-space displacement of a vertex by wind and interactors.
+/// World-space displacement of a vertex by wind and interactors. `vertex_element` is the vertex's
+/// pivot element (pivot wind when species.pivots is not empty). `lod_fade` scales the wind (not the
+/// interactors): wind_lod_fade of the camera distance.
 [[nodiscard]] Vec3 wind_displacement(const FoliageWindState& wind, std::span<const FoliageInteractor> interactors,
                                      const FoliageInstance& instance, const WindSpecies& species,
-                                     const WindVertex& vertex) noexcept;
+                                     const WindVertex& vertex, u32 vertex_element = kNoFoliagePivot,
+                                     f32 lod_fade = 1.0f) noexcept;
+/// Wind (WPO) fade band of a species with an impostor: full wind up to x, none from y on, where y is
+/// the start of the LOD1 -> impostor cross-fade, so the static impostor meets a static mesh (no pop).
+/// {0, 0} = no fade (no impostor LOD).
+[[nodiscard]] std::array<f32, 2> wind_lod_band(f32 lod1_end, f32 impostor_end, f32 fade_width, bool has_impostor) noexcept;
+/// 1 up to band[0], 0 from band[1] on, smoothstep between (band[1] <= band[0]: always 1).
+[[nodiscard]] f32 wind_lod_fade(std::array<f32, 2> band, f32 distance) noexcept;
+/// Pivot Painter elements of a mesh (mesh-local positions, triangle list), deterministic. Parts
+/// that do not share a welded vertex are elements; those touching the trunk axis near the ground
+/// (or long and near the axis) are the trunk. Each element pivots at its vertex nearest to the trunk
+/// axis and hangs from the nearest larger element there (1.5x extent), else from the trunk.
+[[nodiscard]] FoliagePivots bake_pivots(std::span<const Vec3> positions, std::span<const u32> indices);
 /// Upper bound of |wind_displacement| (culling spheres grow by it so swaying edges never pop).
 [[nodiscard]] f32 wind_max_displacement(const FoliageWindState& wind, std::span<const FoliageInteractor> interactors,
                                         const WindSpecies& species, f32 scale) noexcept;

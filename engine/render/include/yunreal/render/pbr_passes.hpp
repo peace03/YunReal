@@ -80,6 +80,9 @@ struct PbrCameraData {
     /// PostProcessVolume.ssr_sky_occlusion: screen-space occlusion of the environment specular on
     /// opaque surfaces (0 = off, the previous image).
     f32 ssr_sky_occlusion = 0.0f;
+    /// PostProcessVolume.foliage_transmission: pigment-tinted leaf transmission and sky light
+    /// through the back face of thin translucent surfaces (0 = the previous image).
+    f32 foliage_transmission = 0.0f;
     /// SkyAtmosphere sky_intensity * sky_tint: radiance scale of the visible sky (HDRI or default
     /// environment background), independent of the exposure. (1, 1, 1) = the previous image.
     std::array<f32, 3> sky_radiance_scale{1.0f, 1.0f, 1.0f};

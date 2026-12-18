@@ -464,12 +464,15 @@ float4 fs_main(FullscreenOutput input) : SV_Target0 {
               (shadow * sun_ndotl * (1.0f - metallic) / PI) * albedo;
     }
     float translucency = saturate(1.0f - rm_sample.a);
+    // Leaf transmission (PostProcessVolume.foliage_transmission, 0 = the previous term): light
+    // through a leaf is pigment-tinted (thin_transmission_tint).
+    float3 transmit_albedo = ssr_params.y > 0.0f ? thin_transmission_tint(albedo, ssr_params.y) : albedo;
     if (translucency > 0.0f) {
         // Back-lit side: shadow the transmitted light from the sun-facing side of the sheet.
         float back_shadow = dot(N, L_sun) > 0.0f
                                 ? shadow
                                 : evaluate_csm_shadow(world_pos, -N, L_sun, view_depth, noise * 2.0f * PI) * cloud_shadow;
-        Lo += evaluate_thin_translucency(N, V, L_sun, sun_radiance_shadows.rgb, albedo, metallic,
+        Lo += evaluate_thin_translucency(N, V, L_sun, sun_radiance_shadows.rgb, transmit_albedo, metallic,
                                          translucency) * back_shadow;
     }
 
@@ -489,7 +492,7 @@ float4 fs_main(FullscreenOutput input) : SV_Target0 {
             float3 radiance = pl.color_intensity.rgb * pl.color_intensity.w * atten;
             Lo += evaluate_pbr_direct_ms(N, V, L, radiance, albedo, metallic, roughness, energy_comp);
             if (translucency > 0.0f) { // ECR-G04: back-lit foliage glows under point lights too
-                Lo += evaluate_thin_translucency(N, V, L, radiance, albedo, metallic, translucency);
+                Lo += evaluate_thin_translucency(N, V, L, radiance, transmit_albedo, metallic, translucency);
             }
         }
     }
@@ -524,6 +527,13 @@ float4 fs_main(FullscreenOutput input) : SV_Target0 {
             prefiltered = lerp(prefiltered, occ.rgb, w);
         }
         ambient = ((FmsEms + k_D) * irradiance * diffuse_ao + FssEss * prefiltered * specular_ao) * sky_params.w;
+        if (translucency > 0.0f && ssr_params.y > 0.0f) {
+            // Sky light reaching the back face and crossing the sheet (a leaf seen from below
+            // against a bright sky): irradiance from -N, the same AO, pigment-tinted.
+            float3 back_irradiance = g_irradiance_cubemap.SampleLevel(g_linear_clamp_sampler, -N, 0.0f).rgb;
+            ambient += transmit_albedo * (1.0f - metallic) * back_irradiance * (translucency * ssr_params.y) *
+                       diffuse_ao * sky_params.w;
+        }
     } else {
         float hemi = N.y * 0.5f + 0.5f;
         float3 hemi_sky = lerp(float3(0.04f, 0.04f, 0.05f), float3(0.18f, 0.24f, 0.32f), hemi);

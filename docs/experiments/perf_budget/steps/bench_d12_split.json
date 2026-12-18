@@ -1,0 +1,197 @@
+{
+ "frames": 300,
+ "pass_samples": 9,
+ "width": 1920,
+ "height": 1080,
+ "variants": [
+  {
+   "name": "d12_player",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "exe": "build/windows-msvc-release/apps/yunreal_player/yunreal_player.exe"
+  },
+  {
+   "name": "d12_nopivot_player",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "exe": "build/windows-msvc-release/apps/yunreal_player/yunreal_player.exe",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/0/pivot_wind",
+        "value": false
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/1/pivot_wind",
+        "value": false
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/2/pivot_wind",
+        "value": false
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/3/pivot_wind",
+        "value": false
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/4/pivot_wind",
+        "value": false
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/10/pivot_wind",
+        "value": false
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/11/pivot_wind",
+        "value": false
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/12/pivot_wind",
+        "value": false
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/13/pivot_wind",
+        "value": false
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/14/pivot_wind",
+        "value": false
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/15/pivot_wind",
+        "value": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "d12_notransmission_player",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "exe": "build/windows-msvc-release/apps/yunreal_player/yunreal_player.exe",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "replace",
+        "path": "/entities/3/components/PostProcessVolume/foliage_transmission",
+        "value": 0.0
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "d12_review_cam",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "exe": "build/windows-msvc-release/apps/yunreal_player/yunreal_player.exe",
+   "camera": "review_cam"
+  },
+  {
+   "name": "d12_nopivot_review_cam",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "exe": "build/windows-msvc-release/apps/yunreal_player/yunreal_player.exe",
+   "camera": "review_cam",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/0/pivot_wind",
+        "value": false
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/1/pivot_wind",
+        "value": false
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/2/pivot_wind",
+        "value": false
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/3/pivot_wind",
+        "value": false
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/4/pivot_wind",
+        "value": false
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/10/pivot_wind",
+        "value": false
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/11/pivot_wind",
+        "value": false
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/12/pivot_wind",
+        "value": false
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/13/pivot_wind",
+        "value": false
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/14/pivot_wind",
+        "value": false
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/FoliageField/species/15/pivot_wind",
+        "value": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "d12_notransmission_review_cam",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "exe": "build/windows-msvc-release/apps/yunreal_player/yunreal_player.exe",
+   "camera": "review_cam",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "replace",
+        "path": "/entities/3/components/PostProcessVolume/foliage_transmission",
+        "value": 0.0
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

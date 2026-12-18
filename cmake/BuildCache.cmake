@@ -50,7 +50,38 @@ if(YR_BUILD_CACHE AND NOT CMAKE_CXX_COMPILER_LAUNCHER)
         if(NOT _yr_ccache_conf MATCHES "max_size")
             file(APPEND "${_yr_ccache_dir}/ccache.conf" "max_size = 20G\n")
         endif()
-        set(_yr_launcher "${CMAKE_COMMAND}" -E env
+        # A cache hit replays the stdout of the compile that stored it: with MSVC that includes the
+        # /showIncludes lines naming headers of the worktree that compiled it first, which ninja
+        # would record as this object's dependencies (headers edited here then rebuild nothing;
+        # LOG_D11). On Windows a small launcher (cmake/tools/yr_ccache_launcher.cpp, built here)
+        # sets the environment like `cmake -E env` and redirects such lines to this worktree.
+        set(_yr_env_runner "${CMAKE_COMMAND}" -E env)
+        if(CMAKE_HOST_WIN32 AND MSVC AND CMAKE_GENERATOR MATCHES "Ninja")
+            set(_yr_launcher_src "${CMAKE_CURRENT_LIST_DIR}/tools/yr_ccache_launcher.cpp")
+            set(_yr_launcher_exe "${CMAKE_BINARY_DIR}/yr_ccache_launcher.exe")
+            file(SHA256 "${_yr_launcher_src}" _yr_launcher_hash)
+            if(NOT EXISTS "${_yr_launcher_exe}" OR NOT YR_CCACHE_LAUNCHER_HASH STREQUAL _yr_launcher_hash)
+                try_compile(_yr_launcher_ok
+                    SOURCES "${_yr_launcher_src}"
+                    CMAKE_FLAGS "-DCMAKE_CXX_COMPILER_LAUNCHER="
+                    CXX_STANDARD 17
+                    COPY_FILE "${_yr_launcher_exe}"
+                    OUTPUT_VARIABLE _yr_launcher_log)
+                if(_yr_launcher_ok)
+                    set(YR_CCACHE_LAUNCHER_HASH "${_yr_launcher_hash}" CACHE INTERNAL "")
+                else()
+                    file(REMOVE "${_yr_launcher_exe}")
+                    message(WARNING "Build cache: yr_ccache_launcher failed to build; header dependencies of "
+                                    "cache hits may name other worktrees (rebuild with -Clean after header edits).\n"
+                                    "${_yr_launcher_log}")
+                endif()
+            endif()
+            if(EXISTS "${_yr_launcher_exe}" AND CMAKE_CL_SHOWINCLUDES_PREFIX)
+                file(WRITE "${_yr_launcher_exe}.prefix" "${CMAKE_CL_SHOWINCLUDES_PREFIX}")
+                set(_yr_env_runner "${_yr_launcher_exe}")
+            endif()
+        endif()
+        set(_yr_launcher ${_yr_env_runner}
             "CCACHE_DIR=${_yr_ccache_dir}"
             "CCACHE_BASEDIR=${PROJECT_SOURCE_DIR}"
             "CCACHE_NOHASHDIR=1"
@@ -63,7 +94,7 @@ if(YR_BUILD_CACHE AND NOT CMAKE_CXX_COMPILER_LAUNCHER)
         # ccache cannot cache a compile that uses a precompiled header (SDL3 and Jolt use them: about
         # 400 of 1250 compiles). Cached plain compiles beat a PCH that every worktree rebuilds.
         set(CMAKE_DISABLE_PRECOMPILE_HEADERS ON)
-        message(STATUS "Build cache: ${YR_CCACHE_PROGRAM} -> ${_yr_ccache_dir}")
+        message(STATUS "Build cache: ${YR_CCACHE_PROGRAM} -> ${_yr_ccache_dir} (launcher: ${_yr_env_runner})")
     else()
         message(STATUS "Build cache: ccache not found, compiling without a cache (see AGENTS.md, build cache)")
     endif()

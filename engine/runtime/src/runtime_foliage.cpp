@@ -201,6 +201,39 @@ Result<render::PbrFoliageMesh> EngineRuntime::Impl::upload_foliage_mesh(const st
                      false);
     if (!ib) return std::unexpected(ib.error());
     render::PbrFoliageMesh out{.vertex_buffer = *vb, .index_buffer = *ib, .has_colors = !m.colors.empty()};
+    // Pivot Painter elements (used when the species turns pivot_wind on): ids, then elements.
+    std::vector<Vec3> positions(m.vertices.size());
+    for (usize i = 0; i < positions.size(); ++i) {
+        positions[i] = Vec3(m.vertices[i].position[0], m.vertices[i].position[1], m.vertices[i].position[2]);
+    }
+    const render::FoliagePivots pivots = render::foliage::bake_pivots(positions, m.indices);
+    if (!pivots.elements.empty()) {
+        // The shaders read uint4 entries: elements start on a 16-byte boundary.
+        std::vector<u32> words(pivots.vertex_element);
+        const usize first = (words.size() + 3u) & ~usize{3};
+        words.resize(first + pivots.elements.size() * 8u);
+        std::memcpy(words.data() + first, pivots.elements.data(), pivots.elements.size() * sizeof(render::FoliagePivotElement));
+        auto pb = device->create_buffer({.size_bytes = words.size() * sizeof(u32), .storage_buffer = true,
+                                         .debug_name = "foliage_pivots"});
+        if (!pb) return std::unexpected(pb.error());
+        foliage_gpu.buffers.push_back(*pb);
+        if (auto r = device->upload_buffer(*pb, std::span<const u8>(reinterpret_cast<const u8*>(words.data()),
+                                                                    words.size() * sizeof(u32)));
+            !r) {
+            return std::unexpected(r.error());
+        }
+        out.pivots = *pb;
+        out.pivot_base = static_cast<u32>(first);
+        u32 depth = 0;
+        usize leaves = 0;
+        for (const auto& e : pivots.elements) {
+            if (render::foliage_pivot_depth(e.parent_flags) >= render::kMaxFoliagePivotDepth) continue; // merged up
+            depth = std::max(depth, render::foliage_pivot_depth(e.parent_flags));
+            leaves += render::foliage_pivot_leaf(e.parent_flags) ? 1u : 0u;
+        }
+        log_info(std::format("Foliage pivots {}: {} elements ({} leaves, max depth {}), {} of {} vertices on the trunk",
+                             key, pivots.elements.size(), leaves, depth, pivots.trunk_vertices, positions.size()));
+    }
     for (const auto& p : merged.parts) out.parts.push_back({p.first_index, p.index_count, p.material});
     const detail::MaterialTextureLoaderScope material_textures(
         [this](const std::filesystem::path& path, bool srgb) { return get_or_upload_texture(path, srgb); });
@@ -404,6 +437,7 @@ void EngineRuntime::Impl::update_foliage_render() {
         sp.trunk_sway = s.trunk_sway;
         sp.branch_flutter = s.branch_flutter;
         sp.leaf_jitter = s.leaf_jitter;
+        sp.pivot_wind = s.pivot_wind;
     }
 
     const render::FoliageWindState& wind = foliage_wind.wind;
