@@ -1,0 +1,251 @@
+{
+ "frames": 120,
+ "pass_samples": 5,
+ "width": 1920,
+ "height": 1080,
+ "variants": [
+  {
+   "name": "day_off",
+   "scene": "docs/experiments/lighting_2026/scenes/lighting_lab.yun.scene.json",
+   "steps": []
+  },
+  {
+   "name": "day_gi",
+   "scene": "docs/experiments/lighting_2026/scenes/lighting_lab.yun.scene.json",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "replace",
+        "path": "/entities/5/components/PostProcessVolume/probe_gi_enabled",
+        "value": true
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "day_hash",
+   "scene": "docs/experiments/lighting_2026/scenes/lighting_lab.yun.scene.json",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "replace",
+        "path": "/entities/5/components/PostProcessVolume/probe_gi_enabled",
+        "value": true
+       },
+       {
+        "op": "replace",
+        "path": "/entities/5/components/PostProcessVolume/probe_gi_method",
+        "value": 1
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "night_off",
+   "scene": "docs/experiments/lighting_2026/scenes/lighting_lab.yun.scene.json",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "replace",
+        "path": "/entities/3/components/DirectionalLight/intensity_lux",
+        "value": 300.0
+       },
+       {
+        "op": "replace",
+        "path": "/entities/3/components/DirectionalLight/color",
+        "value": [
+         0.55,
+         0.65,
+         1.0
+        ]
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/SkyAtmosphere/sky_intensity",
+        "value": 0.015
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/SkyAtmosphere/ibl_intensity",
+        "value": 0.015
+       },
+       {
+        "op": "replace",
+        "path": "/entities/5/components/PostProcessVolume/exposure_ev",
+        "value": 2.5
+       }
+      ]
+     }
+    }
+   ],
+   "camera": "street_cam"
+  },
+  {
+   "name": "night_ris",
+   "scene": "docs/experiments/lighting_2026/scenes/lighting_lab.yun.scene.json",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "replace",
+        "path": "/entities/3/components/DirectionalLight/intensity_lux",
+        "value": 300.0
+       },
+       {
+        "op": "replace",
+        "path": "/entities/3/components/DirectionalLight/color",
+        "value": [
+         0.55,
+         0.65,
+         1.0
+        ]
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/SkyAtmosphere/sky_intensity",
+        "value": 0.015
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/SkyAtmosphere/ibl_intensity",
+        "value": 0.015
+       },
+       {
+        "op": "replace",
+        "path": "/entities/5/components/PostProcessVolume/exposure_ev",
+        "value": 2.5
+       },
+       {
+        "op": "replace",
+        "path": "/entities/5/components/PostProcessVolume/many_lights_enabled",
+        "value": true
+       },
+       {
+        "op": "replace",
+        "path": "/entities/5/components/PostProcessVolume/many_lights_reuse",
+        "value": false
+       }
+      ]
+     }
+    }
+   ],
+   "camera": "street_cam"
+  },
+  {
+   "name": "night_ml",
+   "scene": "docs/experiments/lighting_2026/scenes/lighting_lab.yun.scene.json",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "replace",
+        "path": "/entities/3/components/DirectionalLight/intensity_lux",
+        "value": 300.0
+       },
+       {
+        "op": "replace",
+        "path": "/entities/3/components/DirectionalLight/color",
+        "value": [
+         0.55,
+         0.65,
+         1.0
+        ]
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/SkyAtmosphere/sky_intensity",
+        "value": 0.015
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/SkyAtmosphere/ibl_intensity",
+        "value": 0.015
+       },
+       {
+        "op": "replace",
+        "path": "/entities/5/components/PostProcessVolume/exposure_ev",
+        "value": 2.5
+       },
+       {
+        "op": "replace",
+        "path": "/entities/5/components/PostProcessVolume/many_lights_enabled",
+        "value": true
+       }
+      ]
+     }
+    }
+   ],
+   "camera": "street_cam"
+  },
+  {
+   "name": "night_gi_ml",
+   "scene": "docs/experiments/lighting_2026/scenes/lighting_lab.yun.scene.json",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "replace",
+        "path": "/entities/3/components/DirectionalLight/intensity_lux",
+        "value": 300.0
+       },
+       {
+        "op": "replace",
+        "path": "/entities/3/components/DirectionalLight/color",
+        "value": [
+         0.55,
+         0.65,
+         1.0
+        ]
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/SkyAtmosphere/sky_intensity",
+        "value": 0.015
+       },
+       {
+        "op": "replace",
+        "path": "/entities/4/components/SkyAtmosphere/ibl_intensity",
+        "value": 0.015
+       },
+       {
+        "op": "replace",
+        "path": "/entities/5/components/PostProcessVolume/exposure_ev",
+        "value": 2.5
+       },
+       {
+        "op": "replace",
+        "path": "/entities/5/components/PostProcessVolume/many_lights_enabled",
+        "value": true
+       },
+       {
+        "op": "replace",
+        "path": "/entities/5/components/PostProcessVolume/probe_gi_enabled",
+        "value": true
+       }
+      ]
+     }
+    }
+   ],
+   "camera": "street_cam"
+  }
+ ]
+}

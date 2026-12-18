@@ -209,6 +209,10 @@ void PbrPipeline::set_late_transparents(bool late) noexcept {
     if (impl_) impl_->late_transparents = late;
 }
 
+void PbrPipeline::set_external_lighting(PbrExternalLighting lighting) {
+    if (impl_) impl_->external_lighting = std::move(lighting);
+}
+
 Result<void> PbrPipeline::Impl::snapshot_texture(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,
                                                  rhi::TextureHandle& dst, rhi::TextureHandle src, u32 width,
                                                  u32 height, rhi::Format format, const char* name) {

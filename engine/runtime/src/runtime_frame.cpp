@@ -205,8 +205,17 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         lights.sun_direction = {fwd.x, fwd.y, fwd.z};
         sun_to_sky = -fwd;
     });
-    world.raw().each([&](flecs::entity, const ecs::Transform& tr, const ecs::PointLight& pl) {
-        lights.point_lights.push_back(pl);
+    world.raw().each([&](flecs::entity e, const ecs::Transform& tr, const ecs::PointLight& pl) {
+        ecs::PointLight lit = pl;
+        if (pl.flicker > 0.0f && std::isfinite(pl.flicker)) {
+            // Fire flicker: three incommensurate sines per light (phase from the entity id).
+            const f32 ph = static_cast<f32>((e.id() * 2654435761ull) & 0xFFFFull) * (6.2831853f / 65536.0f);
+            const f32 t = static_cast<f32>(sim_time_seconds);
+            const f32 n = 0.5f + 0.5f * (0.5f * std::sin(t * 11.0f + ph) + 0.3f * std::sin(t * 23.7f + 2.1f * ph) +
+                                         0.2f * std::sin(t * 41.3f + 3.7f * ph));
+            lit.intensity_lumens *= 1.0f - std::clamp(pl.flicker, 0.0f, 1.0f) * n;
+        }
+        lights.point_lights.push_back(lit);
         lights.point_light_positions.push_back(tr.position);
     });
 
@@ -374,6 +383,8 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     postfx_settings.has_csm_matrices = lights.sun.cast_shadows;
 
 #ifdef YR_RUNTIME_HAS_PHASE3
+    rt_lighting_wanted = !rt_lighting_failed && (postfx_settings.volume.probe_gi_enabled ||
+                                                 postfx_settings.volume.many_lights_enabled);
     update_water_rt_scene();
 #endif
     // 2. Collect draw items (PBR + optional RT-GI / Meshlets).
@@ -596,6 +607,10 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         }
     }
     pbr_pipeline.set_late_transparents(!late_transparents.empty());
+    // 2026 lighting (probe GI / ReSTIR DI): its textures feed deferred_lighting; {} = unchanged path.
+    const render::PbrExternalLighting rt_light_inputs = prepare_rt_lighting(
+        postfx_settings.volume, dynamic_sky ? pbr_pipeline.current_ibl() : ibl, rt_gi_initialized && !rt_draws.empty());
+    pbr_pipeline.set_external_lighting(rt_light_inputs);
 #endif
     if (auto r = pbr_pipeline.register_with_rdg(render_graph, camera, lights, draws); !r) {
         return std::unexpected(r.error());
@@ -604,6 +619,13 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     if (rt_gi_initialized && !rt_draws.empty()) {
         rt_gi_pipeline.set_environment(dynamic_sky ? pbr_pipeline.current_ibl() : ibl);
         if (auto r = rt_gi_pipeline.register_with_rdg(render_graph, camera, lights, rt_draws); !r) {
+            return std::unexpected(r.error());
+        }
+    }
+    if (!rt_light_inputs.token.empty()) {
+        if (auto r = rt_lighting.register_with_rdg(render_graph, camera, lights,
+                                                   [this] { return rt_gi_pipeline.ray_scene(); });
+            !r) {
             return std::unexpected(r.error());
         }
     }

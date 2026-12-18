@@ -244,6 +244,12 @@ Result<void> PbrPipeline::register_with_rdg(RenderGraph& graph,
         lighting_reads.emplace_back("rt_accel_token");
     }
 
+    // 2026 lighting: RtLightingPipeline's passes write the token before the deferred pass reads
+    // their textures.
+    if (!impl_->external_lighting.token.empty()) {
+        lighting_reads.push_back(impl_->external_lighting.token);
+    }
+
     if (auto r = register_or_update_rdg_pass(
             graph,
             RdgPassDesc{.name = "deferred_lighting",

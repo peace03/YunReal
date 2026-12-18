@@ -35,6 +35,8 @@ void World::register_core_components() {
         .member<float>("color", 3)
         .member<float>("intensity_lumens")
         .member<float>("radius")
+        .member<float>("source_radius")
+        .member<float>("flicker")
         .add(flecs::OnInstantiate, flecs::Inherit);
 
     // std::string 선두 멤버가 있는 컴포넌트는 member 오프셋이 어긋나므로 불투명(opaque)으로 등록
@@ -116,6 +118,14 @@ void World::register_core_components() {
         .member<bool>("fog_smooth_froxels")
         .member<float>("foliage_transmission")
         .member<float>("gtao_min_radius_px")
+        .member<bool>("probe_gi_enabled")
+        .member<float>("probe_gi_spacing_m")
+        .member<float>("probe_gi_intensity")
+        .member<uint32_t>("probe_gi_rays")
+        .member<uint32_t>("probe_gi_method")
+        .member<bool>("many_lights_enabled")
+        .member<uint32_t>("many_lights_candidates")
+        .member<bool>("many_lights_reuse")
         .add(flecs::OnInstantiate, flecs::Inherit);
 
     // ECR-G09: std::string 선두 멤버 -> 불투명(opaque) 등록. StreamedCell은 저장되지 않는 태그.

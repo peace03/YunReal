@@ -1,0 +1,9690 @@
+{
+ "$schema": "../../../../schemas/yun.scene.schema.json",
+ "version": "1.0",
+ "settings": {
+  "fixed_dt": 0.016666666666666666,
+  "seed": 42,
+  "gravity": [
+   0.0,
+   -9.81,
+   0.0
+  ]
+ },
+ "entities": [
+  {
+   "id": "main_camera",
+   "name": "main_camera",
+   "components": {
+    "Transform": {
+     "position": [
+      0.3,
+      1.5,
+      2.3
+     ],
+     "rotation_euler_deg": [
+      -8.0,
+      8.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "Camera": {
+     "fov_deg": 78.0,
+     "near_plane": 0.05,
+     "far_plane": 600.0,
+     "primary": true
+    }
+   }
+  },
+  {
+   "id": "street_cam",
+   "name": "street_cam",
+   "components": {
+    "Transform": {
+     "position": [
+      14.0,
+      7.5,
+      22.0
+     ],
+     "rotation_euler_deg": [
+      -17.0,
+      28.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "Camera": {
+     "fov_deg": 60.0,
+     "near_plane": 0.1,
+     "far_plane": 600.0,
+     "primary": false
+    }
+   }
+  },
+  {
+   "id": "outside_cam",
+   "name": "outside_cam",
+   "components": {
+    "Transform": {
+     "position": [
+      -9.0,
+      2.2,
+      6.0
+     ],
+     "rotation_euler_deg": [
+      -6.0,
+      -55.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "Camera": {
+     "fov_deg": 60.0,
+     "near_plane": 0.1,
+     "far_plane": 600.0,
+     "primary": false
+    }
+   }
+  },
+  {
+   "id": "sun",
+   "name": "sun",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      20.0,
+      0.0
+     ],
+     "rotation_euler_deg": [
+      -32.0,
+      -100.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "DirectionalLight": {
+     "color": [
+      1.0,
+      0.93,
+      0.82
+     ],
+     "intensity_lux": 90000.0,
+     "cast_shadows": true
+    }
+   }
+  },
+  {
+   "id": "sky",
+   "name": "sky",
+   "components": {
+    "SkyAtmosphere": {
+     "sky_intensity": 1.0,
+     "ibl_intensity": 1.0
+    }
+   }
+  },
+  {
+   "id": "post",
+   "name": "post",
+   "components": {
+    "PostProcessVolume": {
+     "exposure_ev": 0.0,
+     "volumetric_fog_enabled": false,
+     "bloom_intensity": 0.05,
+     "probe_gi_enabled": false,
+     "probe_gi_spacing_m": 1.0,
+     "many_lights_enabled": false
+    }
+   }
+  },
+  {
+   "id": "ground",
+   "name": "ground",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      -0.1,
+      0.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      90.0,
+      0.2,
+      90.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/ground.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "floor_in",
+   "name": "floor_in",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      0.01,
+      0.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      6.0,
+      0.02,
+      5.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/floor_wood.yun.mat.json",
+     "cast_shadows": false,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "wall_back",
+   "name": "wall_back",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      1.6,
+      -2.6
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      6.4,
+      3.2,
+      0.2
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/wall_white.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "wall_right",
+   "name": "wall_right",
+   "components": {
+    "Transform": {
+     "position": [
+      3.1,
+      1.6,
+      0.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.2,
+      3.2,
+      5.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/wall_red.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "wall_left_a",
+   "name": "wall_left_a",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.1,
+      1.6,
+      -1.8
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.2,
+      3.2,
+      1.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/wall_white.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "wall_left_b",
+   "name": "wall_left_b",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.1,
+      1.6,
+      1.8
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.2,
+      3.2,
+      1.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/wall_white.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "wall_left_sill",
+   "name": "wall_left_sill",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.1,
+      0.5,
+      0.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.2,
+      1.0,
+      2.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/wall_white.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "wall_left_head",
+   "name": "wall_left_head",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.1,
+      2.7,
+      0.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.2,
+      1.0,
+      2.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/wall_white.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "wall_front_a",
+   "name": "wall_front_a",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.85,
+      1.6,
+      2.6
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      2.7,
+      3.2,
+      0.2
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/wall_white.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "wall_front_b",
+   "name": "wall_front_b",
+   "components": {
+    "Transform": {
+     "position": [
+      1.85,
+      1.6,
+      2.6
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      2.7,
+      3.2,
+      0.2
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/wall_white.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "wall_front_head",
+   "name": "wall_front_head",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      2.7,
+      2.6
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      0.2
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/wall_white.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "roof",
+   "name": "roof",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      3.3,
+      0.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      6.8,
+      0.2,
+      5.8
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/roof.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "table",
+   "name": "table",
+   "components": {
+    "Transform": {
+     "position": [
+      0.8,
+      0.4,
+      -0.8
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.6,
+      0.8,
+      0.9
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "shelf",
+   "name": "shelf",
+   "components": {
+    "Transform": {
+     "position": [
+      2.6,
+      1.0,
+      -1.6
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      2.0,
+      1.4
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "brass_box",
+   "name": "brass_box",
+   "components": {
+    "Transform": {
+     "position": [
+      0.6,
+      1.0,
+      -0.7
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.3,
+      0.4,
+      0.3
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/brass.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_1",
+   "name": "pillar_1",
+   "components": {
+    "Transform": {
+     "position": [
+      -24.5,
+      1.5,
+      -24.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_2",
+   "name": "crate_2",
+   "components": {
+    "Transform": {
+     "position": [
+      -24.5,
+      0.5,
+      -17.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_3",
+   "name": "pillar_3",
+   "components": {
+    "Transform": {
+     "position": [
+      -24.5,
+      1.5,
+      -10.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_4",
+   "name": "crate_4",
+   "components": {
+    "Transform": {
+     "position": [
+      -24.5,
+      0.5,
+      -3.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_5",
+   "name": "pillar_5",
+   "components": {
+    "Transform": {
+     "position": [
+      -24.5,
+      1.5,
+      3.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_6",
+   "name": "crate_6",
+   "components": {
+    "Transform": {
+     "position": [
+      -24.5,
+      0.5,
+      10.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_7",
+   "name": "pillar_7",
+   "components": {
+    "Transform": {
+     "position": [
+      -24.5,
+      1.5,
+      17.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_8",
+   "name": "crate_8",
+   "components": {
+    "Transform": {
+     "position": [
+      -24.5,
+      0.5,
+      24.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_9",
+   "name": "pillar_9",
+   "components": {
+    "Transform": {
+     "position": [
+      -24.5,
+      1.5,
+      31.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_10",
+   "name": "crate_10",
+   "components": {
+    "Transform": {
+     "position": [
+      -17.5,
+      0.5,
+      -24.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_11",
+   "name": "pillar_11",
+   "components": {
+    "Transform": {
+     "position": [
+      -17.5,
+      1.5,
+      -17.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_12",
+   "name": "crate_12",
+   "components": {
+    "Transform": {
+     "position": [
+      -17.5,
+      0.5,
+      -10.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_13",
+   "name": "pillar_13",
+   "components": {
+    "Transform": {
+     "position": [
+      -17.5,
+      1.5,
+      -3.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_14",
+   "name": "crate_14",
+   "components": {
+    "Transform": {
+     "position": [
+      -17.5,
+      0.5,
+      3.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_15",
+   "name": "pillar_15",
+   "components": {
+    "Transform": {
+     "position": [
+      -17.5,
+      1.5,
+      10.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_16",
+   "name": "crate_16",
+   "components": {
+    "Transform": {
+     "position": [
+      -17.5,
+      0.5,
+      17.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_17",
+   "name": "pillar_17",
+   "components": {
+    "Transform": {
+     "position": [
+      -17.5,
+      1.5,
+      24.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_18",
+   "name": "crate_18",
+   "components": {
+    "Transform": {
+     "position": [
+      -17.5,
+      0.5,
+      31.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_19",
+   "name": "pillar_19",
+   "components": {
+    "Transform": {
+     "position": [
+      -10.5,
+      1.5,
+      -24.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_20",
+   "name": "crate_20",
+   "components": {
+    "Transform": {
+     "position": [
+      -10.5,
+      0.5,
+      -17.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_21",
+   "name": "pillar_21",
+   "components": {
+    "Transform": {
+     "position": [
+      -10.5,
+      1.5,
+      -10.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_22",
+   "name": "crate_22",
+   "components": {
+    "Transform": {
+     "position": [
+      -10.5,
+      0.5,
+      -3.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_23",
+   "name": "pillar_23",
+   "components": {
+    "Transform": {
+     "position": [
+      -10.5,
+      1.5,
+      3.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_24",
+   "name": "crate_24",
+   "components": {
+    "Transform": {
+     "position": [
+      -10.5,
+      0.5,
+      10.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_25",
+   "name": "pillar_25",
+   "components": {
+    "Transform": {
+     "position": [
+      -10.5,
+      1.5,
+      17.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_26",
+   "name": "crate_26",
+   "components": {
+    "Transform": {
+     "position": [
+      -10.5,
+      0.5,
+      24.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_27",
+   "name": "pillar_27",
+   "components": {
+    "Transform": {
+     "position": [
+      -10.5,
+      1.5,
+      31.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_28",
+   "name": "crate_28",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.5,
+      0.5,
+      -24.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_29",
+   "name": "pillar_29",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.5,
+      1.5,
+      -17.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_30",
+   "name": "crate_30",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.5,
+      0.5,
+      -10.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_31",
+   "name": "pillar_31",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.5,
+      1.5,
+      10.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_32",
+   "name": "crate_32",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.5,
+      0.5,
+      17.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_33",
+   "name": "pillar_33",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.5,
+      1.5,
+      24.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_34",
+   "name": "crate_34",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.5,
+      0.5,
+      31.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_35",
+   "name": "pillar_35",
+   "components": {
+    "Transform": {
+     "position": [
+      3.5,
+      1.5,
+      -24.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_36",
+   "name": "crate_36",
+   "components": {
+    "Transform": {
+     "position": [
+      3.5,
+      0.5,
+      -17.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_37",
+   "name": "pillar_37",
+   "components": {
+    "Transform": {
+     "position": [
+      3.5,
+      1.5,
+      -10.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_38",
+   "name": "crate_38",
+   "components": {
+    "Transform": {
+     "position": [
+      3.5,
+      0.5,
+      10.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_39",
+   "name": "pillar_39",
+   "components": {
+    "Transform": {
+     "position": [
+      3.5,
+      1.5,
+      17.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_40",
+   "name": "crate_40",
+   "components": {
+    "Transform": {
+     "position": [
+      3.5,
+      0.5,
+      24.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_41",
+   "name": "pillar_41",
+   "components": {
+    "Transform": {
+     "position": [
+      3.5,
+      1.5,
+      31.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_42",
+   "name": "crate_42",
+   "components": {
+    "Transform": {
+     "position": [
+      10.5,
+      0.5,
+      -24.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_43",
+   "name": "pillar_43",
+   "components": {
+    "Transform": {
+     "position": [
+      10.5,
+      1.5,
+      -17.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_44",
+   "name": "crate_44",
+   "components": {
+    "Transform": {
+     "position": [
+      10.5,
+      0.5,
+      -10.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_45",
+   "name": "pillar_45",
+   "components": {
+    "Transform": {
+     "position": [
+      10.5,
+      1.5,
+      -3.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_46",
+   "name": "crate_46",
+   "components": {
+    "Transform": {
+     "position": [
+      10.5,
+      0.5,
+      3.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_47",
+   "name": "pillar_47",
+   "components": {
+    "Transform": {
+     "position": [
+      10.5,
+      1.5,
+      10.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_48",
+   "name": "crate_48",
+   "components": {
+    "Transform": {
+     "position": [
+      10.5,
+      0.5,
+      17.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_49",
+   "name": "pillar_49",
+   "components": {
+    "Transform": {
+     "position": [
+      10.5,
+      1.5,
+      24.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_50",
+   "name": "crate_50",
+   "components": {
+    "Transform": {
+     "position": [
+      10.5,
+      0.5,
+      31.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_51",
+   "name": "pillar_51",
+   "components": {
+    "Transform": {
+     "position": [
+      17.5,
+      1.5,
+      -24.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_52",
+   "name": "crate_52",
+   "components": {
+    "Transform": {
+     "position": [
+      17.5,
+      0.5,
+      -17.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_53",
+   "name": "pillar_53",
+   "components": {
+    "Transform": {
+     "position": [
+      17.5,
+      1.5,
+      -10.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_54",
+   "name": "crate_54",
+   "components": {
+    "Transform": {
+     "position": [
+      17.5,
+      0.5,
+      -3.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_55",
+   "name": "pillar_55",
+   "components": {
+    "Transform": {
+     "position": [
+      17.5,
+      1.5,
+      3.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_56",
+   "name": "crate_56",
+   "components": {
+    "Transform": {
+     "position": [
+      17.5,
+      0.5,
+      10.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_57",
+   "name": "pillar_57",
+   "components": {
+    "Transform": {
+     "position": [
+      17.5,
+      1.5,
+      17.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_58",
+   "name": "crate_58",
+   "components": {
+    "Transform": {
+     "position": [
+      17.5,
+      0.5,
+      24.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_59",
+   "name": "pillar_59",
+   "components": {
+    "Transform": {
+     "position": [
+      17.5,
+      1.5,
+      31.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_60",
+   "name": "crate_60",
+   "components": {
+    "Transform": {
+     "position": [
+      24.5,
+      0.5,
+      -24.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_61",
+   "name": "pillar_61",
+   "components": {
+    "Transform": {
+     "position": [
+      24.5,
+      1.5,
+      -17.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_62",
+   "name": "crate_62",
+   "components": {
+    "Transform": {
+     "position": [
+      24.5,
+      0.5,
+      -10.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_63",
+   "name": "pillar_63",
+   "components": {
+    "Transform": {
+     "position": [
+      24.5,
+      1.5,
+      -3.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_64",
+   "name": "crate_64",
+   "components": {
+    "Transform": {
+     "position": [
+      24.5,
+      0.5,
+      3.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_65",
+   "name": "pillar_65",
+   "components": {
+    "Transform": {
+     "position": [
+      24.5,
+      1.5,
+      10.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_66",
+   "name": "crate_66",
+   "components": {
+    "Transform": {
+     "position": [
+      24.5,
+      0.5,
+      17.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_67",
+   "name": "pillar_67",
+   "components": {
+    "Transform": {
+     "position": [
+      24.5,
+      1.5,
+      24.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_68",
+   "name": "crate_68",
+   "components": {
+    "Transform": {
+     "position": [
+      24.5,
+      0.5,
+      31.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_69",
+   "name": "pillar_69",
+   "components": {
+    "Transform": {
+     "position": [
+      31.5,
+      1.5,
+      -24.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_70",
+   "name": "crate_70",
+   "components": {
+    "Transform": {
+     "position": [
+      31.5,
+      0.5,
+      -17.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_71",
+   "name": "pillar_71",
+   "components": {
+    "Transform": {
+     "position": [
+      31.5,
+      1.5,
+      -10.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_72",
+   "name": "crate_72",
+   "components": {
+    "Transform": {
+     "position": [
+      31.5,
+      0.5,
+      -3.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_73",
+   "name": "pillar_73",
+   "components": {
+    "Transform": {
+     "position": [
+      31.5,
+      1.5,
+      3.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_74",
+   "name": "crate_74",
+   "components": {
+    "Transform": {
+     "position": [
+      31.5,
+      0.5,
+      10.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_75",
+   "name": "pillar_75",
+   "components": {
+    "Transform": {
+     "position": [
+      31.5,
+      1.5,
+      17.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "crate_76",
+   "name": "crate_76",
+   "components": {
+    "Transform": {
+     "position": [
+      31.5,
+      0.5,
+      24.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/crate.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar_77",
+   "name": "pillar_77",
+   "components": {
+    "Transform": {
+     "position": [
+      31.5,
+      1.5,
+      31.5
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.6,
+      3.0,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/stone.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "post_1",
+   "name": "post_1",
+   "components": {
+    "Transform": {
+     "position": [
+      -27.0,
+      1.6,
+      -27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_1",
+   "name": "lamp_1",
+   "components": {
+    "Transform": {
+     "position": [
+      -27.0,
+      3.35,
+      -27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_2",
+   "name": "post_2",
+   "components": {
+    "Transform": {
+     "position": [
+      -27.0,
+      1.6,
+      -21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_2",
+   "name": "lamp_2",
+   "components": {
+    "Transform": {
+     "position": [
+      -27.0,
+      3.35,
+      -21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_3",
+   "name": "post_3",
+   "components": {
+    "Transform": {
+     "position": [
+      -27.0,
+      1.6,
+      -15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_3",
+   "name": "lamp_3",
+   "components": {
+    "Transform": {
+     "position": [
+      -27.0,
+      3.35,
+      -15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_4",
+   "name": "post_4",
+   "components": {
+    "Transform": {
+     "position": [
+      -27.0,
+      1.6,
+      -9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_4",
+   "name": "lamp_4",
+   "components": {
+    "Transform": {
+     "position": [
+      -27.0,
+      3.35,
+      -9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_5",
+   "name": "post_5",
+   "components": {
+    "Transform": {
+     "position": [
+      -27.0,
+      1.6,
+      -3.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_5",
+   "name": "lamp_5",
+   "components": {
+    "Transform": {
+     "position": [
+      -27.0,
+      3.35,
+      -3.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_6",
+   "name": "post_6",
+   "components": {
+    "Transform": {
+     "position": [
+      -27.0,
+      1.6,
+      3.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_6",
+   "name": "lamp_6",
+   "components": {
+    "Transform": {
+     "position": [
+      -27.0,
+      3.35,
+      3.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_7",
+   "name": "post_7",
+   "components": {
+    "Transform": {
+     "position": [
+      -27.0,
+      1.6,
+      9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_7",
+   "name": "lamp_7",
+   "components": {
+    "Transform": {
+     "position": [
+      -27.0,
+      3.35,
+      9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_8",
+   "name": "post_8",
+   "components": {
+    "Transform": {
+     "position": [
+      -27.0,
+      1.6,
+      15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_8",
+   "name": "lamp_8",
+   "components": {
+    "Transform": {
+     "position": [
+      -27.0,
+      3.35,
+      15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_9",
+   "name": "post_9",
+   "components": {
+    "Transform": {
+     "position": [
+      -27.0,
+      1.6,
+      21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_9",
+   "name": "lamp_9",
+   "components": {
+    "Transform": {
+     "position": [
+      -27.0,
+      3.35,
+      21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_10",
+   "name": "post_10",
+   "components": {
+    "Transform": {
+     "position": [
+      -27.0,
+      1.6,
+      27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_10",
+   "name": "lamp_10",
+   "components": {
+    "Transform": {
+     "position": [
+      -27.0,
+      3.35,
+      27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_11",
+   "name": "post_11",
+   "components": {
+    "Transform": {
+     "position": [
+      -21.0,
+      1.6,
+      -27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_11",
+   "name": "lamp_11",
+   "components": {
+    "Transform": {
+     "position": [
+      -21.0,
+      3.35,
+      -27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_12",
+   "name": "post_12",
+   "components": {
+    "Transform": {
+     "position": [
+      -21.0,
+      1.6,
+      -21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_12",
+   "name": "lamp_12",
+   "components": {
+    "Transform": {
+     "position": [
+      -21.0,
+      3.35,
+      -21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_13",
+   "name": "post_13",
+   "components": {
+    "Transform": {
+     "position": [
+      -21.0,
+      1.6,
+      -15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_13",
+   "name": "lamp_13",
+   "components": {
+    "Transform": {
+     "position": [
+      -21.0,
+      3.35,
+      -15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_14",
+   "name": "post_14",
+   "components": {
+    "Transform": {
+     "position": [
+      -21.0,
+      1.6,
+      -9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_14",
+   "name": "lamp_14",
+   "components": {
+    "Transform": {
+     "position": [
+      -21.0,
+      3.35,
+      -9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_15",
+   "name": "post_15",
+   "components": {
+    "Transform": {
+     "position": [
+      -21.0,
+      1.6,
+      -3.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_15",
+   "name": "lamp_15",
+   "components": {
+    "Transform": {
+     "position": [
+      -21.0,
+      3.35,
+      -3.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_16",
+   "name": "post_16",
+   "components": {
+    "Transform": {
+     "position": [
+      -21.0,
+      1.6,
+      3.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_16",
+   "name": "lamp_16",
+   "components": {
+    "Transform": {
+     "position": [
+      -21.0,
+      3.35,
+      3.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_17",
+   "name": "post_17",
+   "components": {
+    "Transform": {
+     "position": [
+      -21.0,
+      1.6,
+      9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_17",
+   "name": "lamp_17",
+   "components": {
+    "Transform": {
+     "position": [
+      -21.0,
+      3.35,
+      9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_18",
+   "name": "post_18",
+   "components": {
+    "Transform": {
+     "position": [
+      -21.0,
+      1.6,
+      15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_18",
+   "name": "lamp_18",
+   "components": {
+    "Transform": {
+     "position": [
+      -21.0,
+      3.35,
+      15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_19",
+   "name": "post_19",
+   "components": {
+    "Transform": {
+     "position": [
+      -21.0,
+      1.6,
+      21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_19",
+   "name": "lamp_19",
+   "components": {
+    "Transform": {
+     "position": [
+      -21.0,
+      3.35,
+      21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_20",
+   "name": "post_20",
+   "components": {
+    "Transform": {
+     "position": [
+      -21.0,
+      1.6,
+      27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_20",
+   "name": "lamp_20",
+   "components": {
+    "Transform": {
+     "position": [
+      -21.0,
+      3.35,
+      27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_21",
+   "name": "post_21",
+   "components": {
+    "Transform": {
+     "position": [
+      -15.0,
+      1.6,
+      -27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_21",
+   "name": "lamp_21",
+   "components": {
+    "Transform": {
+     "position": [
+      -15.0,
+      3.35,
+      -27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_22",
+   "name": "post_22",
+   "components": {
+    "Transform": {
+     "position": [
+      -15.0,
+      1.6,
+      -21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_22",
+   "name": "lamp_22",
+   "components": {
+    "Transform": {
+     "position": [
+      -15.0,
+      3.35,
+      -21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_23",
+   "name": "post_23",
+   "components": {
+    "Transform": {
+     "position": [
+      -15.0,
+      1.6,
+      -15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_23",
+   "name": "lamp_23",
+   "components": {
+    "Transform": {
+     "position": [
+      -15.0,
+      3.35,
+      -15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_24",
+   "name": "post_24",
+   "components": {
+    "Transform": {
+     "position": [
+      -15.0,
+      1.6,
+      -9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_24",
+   "name": "lamp_24",
+   "components": {
+    "Transform": {
+     "position": [
+      -15.0,
+      3.35,
+      -9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_25",
+   "name": "post_25",
+   "components": {
+    "Transform": {
+     "position": [
+      -15.0,
+      1.6,
+      -3.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_25",
+   "name": "lamp_25",
+   "components": {
+    "Transform": {
+     "position": [
+      -15.0,
+      3.35,
+      -3.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_26",
+   "name": "post_26",
+   "components": {
+    "Transform": {
+     "position": [
+      -15.0,
+      1.6,
+      3.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_26",
+   "name": "lamp_26",
+   "components": {
+    "Transform": {
+     "position": [
+      -15.0,
+      3.35,
+      3.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_27",
+   "name": "post_27",
+   "components": {
+    "Transform": {
+     "position": [
+      -15.0,
+      1.6,
+      9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_27",
+   "name": "lamp_27",
+   "components": {
+    "Transform": {
+     "position": [
+      -15.0,
+      3.35,
+      9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_28",
+   "name": "post_28",
+   "components": {
+    "Transform": {
+     "position": [
+      -15.0,
+      1.6,
+      15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_28",
+   "name": "lamp_28",
+   "components": {
+    "Transform": {
+     "position": [
+      -15.0,
+      3.35,
+      15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_29",
+   "name": "post_29",
+   "components": {
+    "Transform": {
+     "position": [
+      -15.0,
+      1.6,
+      21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_29",
+   "name": "lamp_29",
+   "components": {
+    "Transform": {
+     "position": [
+      -15.0,
+      3.35,
+      21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_30",
+   "name": "post_30",
+   "components": {
+    "Transform": {
+     "position": [
+      -15.0,
+      1.6,
+      27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_30",
+   "name": "lamp_30",
+   "components": {
+    "Transform": {
+     "position": [
+      -15.0,
+      3.35,
+      27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_31",
+   "name": "post_31",
+   "components": {
+    "Transform": {
+     "position": [
+      -9.0,
+      1.6,
+      -27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_31",
+   "name": "lamp_31",
+   "components": {
+    "Transform": {
+     "position": [
+      -9.0,
+      3.35,
+      -27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_32",
+   "name": "post_32",
+   "components": {
+    "Transform": {
+     "position": [
+      -9.0,
+      1.6,
+      -21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_32",
+   "name": "lamp_32",
+   "components": {
+    "Transform": {
+     "position": [
+      -9.0,
+      3.35,
+      -21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_33",
+   "name": "post_33",
+   "components": {
+    "Transform": {
+     "position": [
+      -9.0,
+      1.6,
+      -15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_33",
+   "name": "lamp_33",
+   "components": {
+    "Transform": {
+     "position": [
+      -9.0,
+      3.35,
+      -15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_34",
+   "name": "post_34",
+   "components": {
+    "Transform": {
+     "position": [
+      -9.0,
+      1.6,
+      -9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_34",
+   "name": "lamp_34",
+   "components": {
+    "Transform": {
+     "position": [
+      -9.0,
+      3.35,
+      -9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_35",
+   "name": "post_35",
+   "components": {
+    "Transform": {
+     "position": [
+      -9.0,
+      1.6,
+      -3.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_35",
+   "name": "lamp_35",
+   "components": {
+    "Transform": {
+     "position": [
+      -9.0,
+      3.35,
+      -3.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_36",
+   "name": "post_36",
+   "components": {
+    "Transform": {
+     "position": [
+      -9.0,
+      1.6,
+      3.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_36",
+   "name": "lamp_36",
+   "components": {
+    "Transform": {
+     "position": [
+      -9.0,
+      3.35,
+      3.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_37",
+   "name": "post_37",
+   "components": {
+    "Transform": {
+     "position": [
+      -9.0,
+      1.6,
+      9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_37",
+   "name": "lamp_37",
+   "components": {
+    "Transform": {
+     "position": [
+      -9.0,
+      3.35,
+      9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_38",
+   "name": "post_38",
+   "components": {
+    "Transform": {
+     "position": [
+      -9.0,
+      1.6,
+      15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_38",
+   "name": "lamp_38",
+   "components": {
+    "Transform": {
+     "position": [
+      -9.0,
+      3.35,
+      15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_39",
+   "name": "post_39",
+   "components": {
+    "Transform": {
+     "position": [
+      -9.0,
+      1.6,
+      21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_39",
+   "name": "lamp_39",
+   "components": {
+    "Transform": {
+     "position": [
+      -9.0,
+      3.35,
+      21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_40",
+   "name": "post_40",
+   "components": {
+    "Transform": {
+     "position": [
+      -9.0,
+      1.6,
+      27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_40",
+   "name": "lamp_40",
+   "components": {
+    "Transform": {
+     "position": [
+      -9.0,
+      3.35,
+      27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_41",
+   "name": "post_41",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.0,
+      1.6,
+      -27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_41",
+   "name": "lamp_41",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.0,
+      3.35,
+      -27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_42",
+   "name": "post_42",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.0,
+      1.6,
+      -21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_42",
+   "name": "lamp_42",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.0,
+      3.35,
+      -21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_43",
+   "name": "post_43",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.0,
+      1.6,
+      -15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_43",
+   "name": "lamp_43",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.0,
+      3.35,
+      -15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_44",
+   "name": "post_44",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.0,
+      1.6,
+      -9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_44",
+   "name": "lamp_44",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.0,
+      3.35,
+      -9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_45",
+   "name": "post_45",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.0,
+      1.6,
+      9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_45",
+   "name": "lamp_45",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.0,
+      3.35,
+      9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_46",
+   "name": "post_46",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.0,
+      1.6,
+      15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_46",
+   "name": "lamp_46",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.0,
+      3.35,
+      15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_47",
+   "name": "post_47",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.0,
+      1.6,
+      21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_47",
+   "name": "lamp_47",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.0,
+      3.35,
+      21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_48",
+   "name": "post_48",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.0,
+      1.6,
+      27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_48",
+   "name": "lamp_48",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.0,
+      3.35,
+      27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_49",
+   "name": "post_49",
+   "components": {
+    "Transform": {
+     "position": [
+      3.0,
+      1.6,
+      -27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_49",
+   "name": "lamp_49",
+   "components": {
+    "Transform": {
+     "position": [
+      3.0,
+      3.35,
+      -27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_50",
+   "name": "post_50",
+   "components": {
+    "Transform": {
+     "position": [
+      3.0,
+      1.6,
+      -21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_50",
+   "name": "lamp_50",
+   "components": {
+    "Transform": {
+     "position": [
+      3.0,
+      3.35,
+      -21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_51",
+   "name": "post_51",
+   "components": {
+    "Transform": {
+     "position": [
+      3.0,
+      1.6,
+      -15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_51",
+   "name": "lamp_51",
+   "components": {
+    "Transform": {
+     "position": [
+      3.0,
+      3.35,
+      -15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_52",
+   "name": "post_52",
+   "components": {
+    "Transform": {
+     "position": [
+      3.0,
+      1.6,
+      -9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_52",
+   "name": "lamp_52",
+   "components": {
+    "Transform": {
+     "position": [
+      3.0,
+      3.35,
+      -9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_53",
+   "name": "post_53",
+   "components": {
+    "Transform": {
+     "position": [
+      3.0,
+      1.6,
+      9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_53",
+   "name": "lamp_53",
+   "components": {
+    "Transform": {
+     "position": [
+      3.0,
+      3.35,
+      9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_54",
+   "name": "post_54",
+   "components": {
+    "Transform": {
+     "position": [
+      3.0,
+      1.6,
+      15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_54",
+   "name": "lamp_54",
+   "components": {
+    "Transform": {
+     "position": [
+      3.0,
+      3.35,
+      15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_55",
+   "name": "post_55",
+   "components": {
+    "Transform": {
+     "position": [
+      3.0,
+      1.6,
+      21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_55",
+   "name": "lamp_55",
+   "components": {
+    "Transform": {
+     "position": [
+      3.0,
+      3.35,
+      21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_56",
+   "name": "post_56",
+   "components": {
+    "Transform": {
+     "position": [
+      3.0,
+      1.6,
+      27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_56",
+   "name": "lamp_56",
+   "components": {
+    "Transform": {
+     "position": [
+      3.0,
+      3.35,
+      27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_57",
+   "name": "post_57",
+   "components": {
+    "Transform": {
+     "position": [
+      9.0,
+      1.6,
+      -27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_57",
+   "name": "lamp_57",
+   "components": {
+    "Transform": {
+     "position": [
+      9.0,
+      3.35,
+      -27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_58",
+   "name": "post_58",
+   "components": {
+    "Transform": {
+     "position": [
+      9.0,
+      1.6,
+      -21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_58",
+   "name": "lamp_58",
+   "components": {
+    "Transform": {
+     "position": [
+      9.0,
+      3.35,
+      -21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_59",
+   "name": "post_59",
+   "components": {
+    "Transform": {
+     "position": [
+      9.0,
+      1.6,
+      -15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_59",
+   "name": "lamp_59",
+   "components": {
+    "Transform": {
+     "position": [
+      9.0,
+      3.35,
+      -15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_60",
+   "name": "post_60",
+   "components": {
+    "Transform": {
+     "position": [
+      9.0,
+      1.6,
+      -9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_60",
+   "name": "lamp_60",
+   "components": {
+    "Transform": {
+     "position": [
+      9.0,
+      3.35,
+      -9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_61",
+   "name": "post_61",
+   "components": {
+    "Transform": {
+     "position": [
+      9.0,
+      1.6,
+      -3.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_61",
+   "name": "lamp_61",
+   "components": {
+    "Transform": {
+     "position": [
+      9.0,
+      3.35,
+      -3.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_62",
+   "name": "post_62",
+   "components": {
+    "Transform": {
+     "position": [
+      9.0,
+      1.6,
+      3.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_62",
+   "name": "lamp_62",
+   "components": {
+    "Transform": {
+     "position": [
+      9.0,
+      3.35,
+      3.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_63",
+   "name": "post_63",
+   "components": {
+    "Transform": {
+     "position": [
+      9.0,
+      1.6,
+      9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_63",
+   "name": "lamp_63",
+   "components": {
+    "Transform": {
+     "position": [
+      9.0,
+      3.35,
+      9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_64",
+   "name": "post_64",
+   "components": {
+    "Transform": {
+     "position": [
+      9.0,
+      1.6,
+      15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_64",
+   "name": "lamp_64",
+   "components": {
+    "Transform": {
+     "position": [
+      9.0,
+      3.35,
+      15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_65",
+   "name": "post_65",
+   "components": {
+    "Transform": {
+     "position": [
+      9.0,
+      1.6,
+      21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_65",
+   "name": "lamp_65",
+   "components": {
+    "Transform": {
+     "position": [
+      9.0,
+      3.35,
+      21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_66",
+   "name": "post_66",
+   "components": {
+    "Transform": {
+     "position": [
+      9.0,
+      1.6,
+      27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_66",
+   "name": "lamp_66",
+   "components": {
+    "Transform": {
+     "position": [
+      9.0,
+      3.35,
+      27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_67",
+   "name": "post_67",
+   "components": {
+    "Transform": {
+     "position": [
+      15.0,
+      1.6,
+      -27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_67",
+   "name": "lamp_67",
+   "components": {
+    "Transform": {
+     "position": [
+      15.0,
+      3.35,
+      -27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_68",
+   "name": "post_68",
+   "components": {
+    "Transform": {
+     "position": [
+      15.0,
+      1.6,
+      -21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_68",
+   "name": "lamp_68",
+   "components": {
+    "Transform": {
+     "position": [
+      15.0,
+      3.35,
+      -21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_69",
+   "name": "post_69",
+   "components": {
+    "Transform": {
+     "position": [
+      15.0,
+      1.6,
+      -15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_69",
+   "name": "lamp_69",
+   "components": {
+    "Transform": {
+     "position": [
+      15.0,
+      3.35,
+      -15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_70",
+   "name": "post_70",
+   "components": {
+    "Transform": {
+     "position": [
+      15.0,
+      1.6,
+      -9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_70",
+   "name": "lamp_70",
+   "components": {
+    "Transform": {
+     "position": [
+      15.0,
+      3.35,
+      -9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_71",
+   "name": "post_71",
+   "components": {
+    "Transform": {
+     "position": [
+      15.0,
+      1.6,
+      -3.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_71",
+   "name": "lamp_71",
+   "components": {
+    "Transform": {
+     "position": [
+      15.0,
+      3.35,
+      -3.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_72",
+   "name": "post_72",
+   "components": {
+    "Transform": {
+     "position": [
+      15.0,
+      1.6,
+      3.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_72",
+   "name": "lamp_72",
+   "components": {
+    "Transform": {
+     "position": [
+      15.0,
+      3.35,
+      3.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_73",
+   "name": "post_73",
+   "components": {
+    "Transform": {
+     "position": [
+      15.0,
+      1.6,
+      9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_73",
+   "name": "lamp_73",
+   "components": {
+    "Transform": {
+     "position": [
+      15.0,
+      3.35,
+      9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_74",
+   "name": "post_74",
+   "components": {
+    "Transform": {
+     "position": [
+      15.0,
+      1.6,
+      15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_74",
+   "name": "lamp_74",
+   "components": {
+    "Transform": {
+     "position": [
+      15.0,
+      3.35,
+      15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_75",
+   "name": "post_75",
+   "components": {
+    "Transform": {
+     "position": [
+      15.0,
+      1.6,
+      21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_75",
+   "name": "lamp_75",
+   "components": {
+    "Transform": {
+     "position": [
+      15.0,
+      3.35,
+      21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_76",
+   "name": "post_76",
+   "components": {
+    "Transform": {
+     "position": [
+      15.0,
+      1.6,
+      27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_76",
+   "name": "lamp_76",
+   "components": {
+    "Transform": {
+     "position": [
+      15.0,
+      3.35,
+      27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_77",
+   "name": "post_77",
+   "components": {
+    "Transform": {
+     "position": [
+      21.0,
+      1.6,
+      -27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_77",
+   "name": "lamp_77",
+   "components": {
+    "Transform": {
+     "position": [
+      21.0,
+      3.35,
+      -27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_78",
+   "name": "post_78",
+   "components": {
+    "Transform": {
+     "position": [
+      21.0,
+      1.6,
+      -21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_78",
+   "name": "lamp_78",
+   "components": {
+    "Transform": {
+     "position": [
+      21.0,
+      3.35,
+      -21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_79",
+   "name": "post_79",
+   "components": {
+    "Transform": {
+     "position": [
+      21.0,
+      1.6,
+      -15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_79",
+   "name": "lamp_79",
+   "components": {
+    "Transform": {
+     "position": [
+      21.0,
+      3.35,
+      -15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_80",
+   "name": "post_80",
+   "components": {
+    "Transform": {
+     "position": [
+      21.0,
+      1.6,
+      -9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_80",
+   "name": "lamp_80",
+   "components": {
+    "Transform": {
+     "position": [
+      21.0,
+      3.35,
+      -9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_81",
+   "name": "post_81",
+   "components": {
+    "Transform": {
+     "position": [
+      21.0,
+      1.6,
+      -3.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_81",
+   "name": "lamp_81",
+   "components": {
+    "Transform": {
+     "position": [
+      21.0,
+      3.35,
+      -3.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_82",
+   "name": "post_82",
+   "components": {
+    "Transform": {
+     "position": [
+      21.0,
+      1.6,
+      3.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_82",
+   "name": "lamp_82",
+   "components": {
+    "Transform": {
+     "position": [
+      21.0,
+      3.35,
+      3.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_83",
+   "name": "post_83",
+   "components": {
+    "Transform": {
+     "position": [
+      21.0,
+      1.6,
+      9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_83",
+   "name": "lamp_83",
+   "components": {
+    "Transform": {
+     "position": [
+      21.0,
+      3.35,
+      9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_84",
+   "name": "post_84",
+   "components": {
+    "Transform": {
+     "position": [
+      21.0,
+      1.6,
+      15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_84",
+   "name": "lamp_84",
+   "components": {
+    "Transform": {
+     "position": [
+      21.0,
+      3.35,
+      15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_85",
+   "name": "post_85",
+   "components": {
+    "Transform": {
+     "position": [
+      21.0,
+      1.6,
+      21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_85",
+   "name": "lamp_85",
+   "components": {
+    "Transform": {
+     "position": [
+      21.0,
+      3.35,
+      21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_86",
+   "name": "post_86",
+   "components": {
+    "Transform": {
+     "position": [
+      21.0,
+      1.6,
+      27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_86",
+   "name": "lamp_86",
+   "components": {
+    "Transform": {
+     "position": [
+      21.0,
+      3.35,
+      27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_87",
+   "name": "post_87",
+   "components": {
+    "Transform": {
+     "position": [
+      27.0,
+      1.6,
+      -27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_87",
+   "name": "lamp_87",
+   "components": {
+    "Transform": {
+     "position": [
+      27.0,
+      3.35,
+      -27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_88",
+   "name": "post_88",
+   "components": {
+    "Transform": {
+     "position": [
+      27.0,
+      1.6,
+      -21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_88",
+   "name": "lamp_88",
+   "components": {
+    "Transform": {
+     "position": [
+      27.0,
+      3.35,
+      -21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_89",
+   "name": "post_89",
+   "components": {
+    "Transform": {
+     "position": [
+      27.0,
+      1.6,
+      -15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_89",
+   "name": "lamp_89",
+   "components": {
+    "Transform": {
+     "position": [
+      27.0,
+      3.35,
+      -15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_90",
+   "name": "post_90",
+   "components": {
+    "Transform": {
+     "position": [
+      27.0,
+      1.6,
+      -9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_90",
+   "name": "lamp_90",
+   "components": {
+    "Transform": {
+     "position": [
+      27.0,
+      3.35,
+      -9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_91",
+   "name": "post_91",
+   "components": {
+    "Transform": {
+     "position": [
+      27.0,
+      1.6,
+      -3.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_91",
+   "name": "lamp_91",
+   "components": {
+    "Transform": {
+     "position": [
+      27.0,
+      3.35,
+      -3.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_92",
+   "name": "post_92",
+   "components": {
+    "Transform": {
+     "position": [
+      27.0,
+      1.6,
+      3.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_92",
+   "name": "lamp_92",
+   "components": {
+    "Transform": {
+     "position": [
+      27.0,
+      3.35,
+      3.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_93",
+   "name": "post_93",
+   "components": {
+    "Transform": {
+     "position": [
+      27.0,
+      1.6,
+      9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_93",
+   "name": "lamp_93",
+   "components": {
+    "Transform": {
+     "position": [
+      27.0,
+      3.35,
+      9.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_94",
+   "name": "post_94",
+   "components": {
+    "Transform": {
+     "position": [
+      27.0,
+      1.6,
+      15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_94",
+   "name": "lamp_94",
+   "components": {
+    "Transform": {
+     "position": [
+      27.0,
+      3.35,
+      15.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_95",
+   "name": "post_95",
+   "components": {
+    "Transform": {
+     "position": [
+      27.0,
+      1.6,
+      21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_95",
+   "name": "lamp_95",
+   "components": {
+    "Transform": {
+     "position": [
+      27.0,
+      3.35,
+      21.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "post_96",
+   "name": "post_96",
+   "components": {
+    "Transform": {
+     "position": [
+      27.0,
+      1.6,
+      27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.12,
+      3.2,
+      0.12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/pole.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "lamp_96",
+   "name": "lamp_96",
+   "components": {
+    "Transform": {
+     "position": [
+      27.0,
+      3.35,
+      27.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.72,
+      0.42
+     ],
+     "intensity_lumens": 1600.0,
+     "radius": 10.0,
+     "source_radius": 0.12,
+     "flicker": 0.0
+    }
+   }
+  },
+  {
+   "id": "torch_0",
+   "name": "torch_0",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.45,
+      1.9,
+      -2.3
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.55,
+      0.22
+     ],
+     "intensity_lumens": 900.0,
+     "radius": 7.0,
+     "source_radius": 0.06,
+     "flicker": 0.35
+    }
+   }
+  },
+  {
+   "id": "torch_1",
+   "name": "torch_1",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.45,
+      1.9,
+      2.3
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.55,
+      0.22
+     ],
+     "intensity_lumens": 900.0,
+     "radius": 7.0,
+     "source_radius": 0.06,
+     "flicker": 0.35
+    }
+   }
+  },
+  {
+   "id": "torch_2",
+   "name": "torch_2",
+   "components": {
+    "Transform": {
+     "position": [
+      3.45,
+      1.9,
+      -2.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.55,
+      0.22
+     ],
+     "intensity_lumens": 900.0,
+     "radius": 7.0,
+     "source_radius": 0.06,
+     "flicker": 0.35
+    }
+   }
+  },
+  {
+   "id": "torch_3",
+   "name": "torch_3",
+   "components": {
+    "Transform": {
+     "position": [
+      3.45,
+      1.9,
+      2.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.55,
+      0.22
+     ],
+     "intensity_lumens": 900.0,
+     "radius": 7.0,
+     "source_radius": 0.06,
+     "flicker": 0.35
+    }
+   }
+  },
+  {
+   "id": "torch_4",
+   "name": "torch_4",
+   "components": {
+    "Transform": {
+     "position": [
+      -2.0,
+      1.9,
+      2.95
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.55,
+      0.22
+     ],
+     "intensity_lumens": 900.0,
+     "radius": 7.0,
+     "source_radius": 0.06,
+     "flicker": 0.35
+    }
+   }
+  },
+  {
+   "id": "torch_5",
+   "name": "torch_5",
+   "components": {
+    "Transform": {
+     "position": [
+      2.0,
+      1.9,
+      2.95
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.55,
+      0.22
+     ],
+     "intensity_lumens": 900.0,
+     "radius": 7.0,
+     "source_radius": 0.06,
+     "flicker": 0.35
+    }
+   }
+  },
+  {
+   "id": "torch_6",
+   "name": "torch_6",
+   "components": {
+    "Transform": {
+     "position": [
+      -2.0,
+      1.9,
+      -2.95
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.55,
+      0.22
+     ],
+     "intensity_lumens": 900.0,
+     "radius": 7.0,
+     "source_radius": 0.06,
+     "flicker": 0.35
+    }
+   }
+  },
+  {
+   "id": "torch_7",
+   "name": "torch_7",
+   "components": {
+    "Transform": {
+     "position": [
+      2.0,
+      1.9,
+      -2.95
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.55,
+      0.22
+     ],
+     "intensity_lumens": 900.0,
+     "radius": 7.0,
+     "source_radius": 0.06,
+     "flicker": 0.35
+    }
+   }
+  },
+  {
+   "id": "brazier_0",
+   "name": "brazier_0",
+   "components": {
+    "Transform": {
+     "position": [
+      17.0,
+      0.9,
+      0.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.45,
+      0.15
+     ],
+     "intensity_lumens": 1400.0,
+     "radius": 8.0,
+     "source_radius": 0.2,
+     "flicker": 0.5
+    }
+   }
+  },
+  {
+   "id": "brazier_1",
+   "name": "brazier_1",
+   "components": {
+    "Transform": {
+     "position": [
+      14.722431864335459,
+      0.9,
+      8.499999999999998
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.45,
+      0.15
+     ],
+     "intensity_lumens": 1400.0,
+     "radius": 8.0,
+     "source_radius": 0.2,
+     "flicker": 0.5
+    }
+   }
+  },
+  {
+   "id": "brazier_2",
+   "name": "brazier_2",
+   "components": {
+    "Transform": {
+     "position": [
+      8.500000000000002,
+      0.9,
+      14.722431864335457
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.45,
+      0.15
+     ],
+     "intensity_lumens": 1400.0,
+     "radius": 8.0,
+     "source_radius": 0.2,
+     "flicker": 0.5
+    }
+   }
+  },
+  {
+   "id": "brazier_3",
+   "name": "brazier_3",
+   "components": {
+    "Transform": {
+     "position": [
+      1.0409497792752501e-15,
+      0.9,
+      17.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.45,
+      0.15
+     ],
+     "intensity_lumens": 1400.0,
+     "radius": 8.0,
+     "source_radius": 0.2,
+     "flicker": 0.5
+    }
+   }
+  },
+  {
+   "id": "brazier_4",
+   "name": "brazier_4",
+   "components": {
+    "Transform": {
+     "position": [
+      -8.499999999999996,
+      0.9,
+      14.722431864335459
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.45,
+      0.15
+     ],
+     "intensity_lumens": 1400.0,
+     "radius": 8.0,
+     "source_radius": 0.2,
+     "flicker": 0.5
+    }
+   }
+  },
+  {
+   "id": "brazier_5",
+   "name": "brazier_5",
+   "components": {
+    "Transform": {
+     "position": [
+      -14.722431864335459,
+      0.9,
+      8.499999999999998
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.45,
+      0.15
+     ],
+     "intensity_lumens": 1400.0,
+     "radius": 8.0,
+     "source_radius": 0.2,
+     "flicker": 0.5
+    }
+   }
+  },
+  {
+   "id": "brazier_6",
+   "name": "brazier_6",
+   "components": {
+    "Transform": {
+     "position": [
+      -17.0,
+      0.9,
+      2.0818995585505003e-15
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.45,
+      0.15
+     ],
+     "intensity_lumens": 1400.0,
+     "radius": 8.0,
+     "source_radius": 0.2,
+     "flicker": 0.5
+    }
+   }
+  },
+  {
+   "id": "brazier_7",
+   "name": "brazier_7",
+   "components": {
+    "Transform": {
+     "position": [
+      -14.722431864335457,
+      0.9,
+      -8.500000000000002
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.45,
+      0.15
+     ],
+     "intensity_lumens": 1400.0,
+     "radius": 8.0,
+     "source_radius": 0.2,
+     "flicker": 0.5
+    }
+   }
+  },
+  {
+   "id": "brazier_8",
+   "name": "brazier_8",
+   "components": {
+    "Transform": {
+     "position": [
+      -8.500000000000007,
+      0.9,
+      -14.722431864335455
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.45,
+      0.15
+     ],
+     "intensity_lumens": 1400.0,
+     "radius": 8.0,
+     "source_radius": 0.2,
+     "flicker": 0.5
+    }
+   }
+  },
+  {
+   "id": "brazier_9",
+   "name": "brazier_9",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.1228493378257506e-15,
+      0.9,
+      -17.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.45,
+      0.15
+     ],
+     "intensity_lumens": 1400.0,
+     "radius": 8.0,
+     "source_radius": 0.2,
+     "flicker": 0.5
+    }
+   }
+  },
+  {
+   "id": "brazier_10",
+   "name": "brazier_10",
+   "components": {
+    "Transform": {
+     "position": [
+      8.500000000000002,
+      0.9,
+      -14.722431864335457
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.45,
+      0.15
+     ],
+     "intensity_lumens": 1400.0,
+     "radius": 8.0,
+     "source_radius": 0.2,
+     "flicker": 0.5
+    }
+   }
+  },
+  {
+   "id": "brazier_11",
+   "name": "brazier_11",
+   "components": {
+    "Transform": {
+     "position": [
+      14.722431864335451,
+      0.9,
+      -8.500000000000007
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.45,
+      0.15
+     ],
+     "intensity_lumens": 1400.0,
+     "radius": 8.0,
+     "source_radius": 0.2,
+     "flicker": 0.5
+    }
+   }
+  },
+  {
+   "id": "candle_0",
+   "name": "candle_0",
+   "components": {
+    "Transform": {
+     "position": [
+      0.4,
+      0.95,
+      -0.6
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.6,
+      0.3
+     ],
+     "intensity_lumens": 120.0,
+     "radius": 4.0,
+     "source_radius": 0.02,
+     "flicker": 0.2
+    }
+   }
+  },
+  {
+   "id": "candle_1",
+   "name": "candle_1",
+   "components": {
+    "Transform": {
+     "position": [
+      1.3,
+      0.95,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.6,
+      0.3
+     ],
+     "intensity_lumens": 120.0,
+     "radius": 4.0,
+     "source_radius": 0.02,
+     "flicker": 0.2
+    }
+   }
+  },
+  {
+   "id": "candle_2",
+   "name": "candle_2",
+   "components": {
+    "Transform": {
+     "position": [
+      2.5,
+      2.15,
+      -1.3
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.6,
+      0.3
+     ],
+     "intensity_lumens": 120.0,
+     "radius": 4.0,
+     "source_radius": 0.02,
+     "flicker": 0.2
+    }
+   }
+  },
+  {
+   "id": "candle_3",
+   "name": "candle_3",
+   "components": {
+    "Transform": {
+     "position": [
+      -2.4,
+      0.4,
+      -2.2
+     ],
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      1.0,
+      1.0,
+      1.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.6,
+      0.3
+     ],
+     "intensity_lumens": 120.0,
+     "radius": 4.0,
+     "source_radius": 0.02,
+     "flicker": 0.2
+    }
+   }
+  }
+ ]
+}

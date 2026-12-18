@@ -42,6 +42,8 @@ export interface PointLight {
     color: Vec3;
     intensity_lumens: number;
     radius: number;
+    source_radius?: number;
+    flicker?: number;
 }
 
 export interface ScriptComponent {
@@ -138,6 +140,14 @@ export interface PostProcessVolume {
     foliage_transmission?: number;
     /** GTAO distance fade: AO fades out where gtao_radius projects below this many pixels (0 = off). Default 0. */
     gtao_min_radius_px?: number;
+    probe_gi_enabled?: boolean;
+    probe_gi_spacing_m?: number;
+    probe_gi_intensity?: number;
+    probe_gi_rays?: number;
+    probe_gi_method?: number;
+    many_lights_enabled?: boolean;
+    many_lights_candidates?: number;
+    many_lights_reuse?: boolean;
 }
 
 /** ECR-G09 World Partition: cells_dir/cell_<x>_<z>.yun.cell.json streamed around the camera. */

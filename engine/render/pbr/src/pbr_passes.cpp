@@ -485,6 +485,11 @@ Result<void> PbrPipeline::render_deferred_lighting(rhi::IRhiDevice& device,
     if (has_ibl) flags |= 4u;
     if (has_ibl && ibl.is_custom_hdri) flags |= 8u;
     if (gbuffer.emissive.is_valid()) flags |= 16u;
+    // 2026 lighting: probe irradiance replaces the IBL irradiance where covered; ReSTIR DI radiance
+    // replaces the point-light loop.
+    const PbrExternalLighting& ext = impl_->external_lighting;
+    if (ext.diffuse_irradiance.is_valid()) flags |= 32u;
+    if (ext.direct_radiance.is_valid()) flags |= 64u;
 
     pbr_detail::DeferredConstantsGpu def_const{};
     def_const.inv_view_proj = camera.inv_view_proj;
@@ -500,7 +505,7 @@ Result<void> PbrPipeline::render_deferred_lighting(rhi::IRhiDevice& device,
     };
     def_const.csm_split_depths = csm.split_depths;
     def_const.light_view_proj = csm.light_view_proj;
-    def_const.point_light_count = pl_count;
+    def_const.point_light_count = ext.direct_radiance.is_valid() ? 0u : pl_count;
     def_const.cascade_count = (std::min)(csm.cascade_count, CsmCascadeData::kMaxCascades);
     def_const.flags = flags;
     def_const.prefilter_max_mip = impl_->prefilter_max_mip_for(ibl);
@@ -578,6 +583,8 @@ Result<void> PbrPipeline::render_deferred_lighting(rhi::IRhiDevice& device,
     cmd_list.set_uniform_buffer(0, 19, cloud_slice->buffer, cloud_slice->offset_bytes, cloud_slice->size_bytes);
     cmd_list.set_texture(0, 20, pbr_detail::cloud_shadow_on(impl_->atmo.frame) ? impl_->atmo.frame.cloud_shadow
                                                                               : impl_->fallback_white_tex);
+    cmd_list.set_texture(0, 21, ext.diffuse_irradiance.is_valid() ? ext.diffuse_irradiance : impl_->fallback_black_tex);
+    cmd_list.set_texture(0, 22, ext.direct_radiance.is_valid() ? ext.direct_radiance : impl_->fallback_black_tex);
     cmd_list.draw({.vertex_count = 3});
     cmd_list.end_render_pass();
 

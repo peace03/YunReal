@@ -426,6 +426,7 @@ namespace yr::render {
 
 struct PbrPipeline::Impl {
     bool late_transparents = false; ///< set_late_transparents
+    PbrExternalLighting external_lighting{}; ///< set_external_lighting
     bool initialized = false;
     PbrPipelineDesc desc{};
 

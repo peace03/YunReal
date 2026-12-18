@@ -1,0 +1,33 @@
+[
+ {
+  "tool": "scene.load",
+  "args": {
+   "scene_path": "$REPO/docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "$REPO/docs/experiments/lighting_2026/out/pathd/$WHO_player",
+   "frames": 120
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "$REPO/docs/experiments/lighting_2026/out/pathd/$WHO_review",
+   "frames": 120,
+   "camera_entity": "review_cam"
+  }
+ }
+]

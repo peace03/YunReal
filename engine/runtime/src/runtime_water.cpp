@@ -76,6 +76,7 @@ void EngineRuntime::Impl::update_water_rt_scene() {
     }
     bool wants = false;
     world.raw().each([&](const ecs::WaterSurface& w) { wants = wants || (w.visible && w.reflection_mode == "rt"); });
+    wants = wants || rt_lighting_wanted; // 2026 lighting traces the same acceleration structures
     if (rt_gi_water_only && !wants) {
         rt_gi_pipeline.destroy(*device); // waits for the GPU; only on a mode/scene switch
         rt_gi_initialized = false;
@@ -90,7 +91,8 @@ void EngineRuntime::Impl::update_water_rt_scene() {
                                                      .enable_diffuse_gi = false,
                                                      .reversed_z = true});
         !r) {
-        log_warn("WaterSurface rt reflection: RT scene setup failed, using ssr: " + r.error().message);
+        log_warn("RT scene setup failed (water rt reflection uses ssr, probe GI / many lights stay off): " +
+                 r.error().message);
         rt_gi_water_failed = true;
         return;
     }

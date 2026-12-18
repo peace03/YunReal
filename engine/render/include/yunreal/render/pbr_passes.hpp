@@ -724,6 +724,19 @@ struct PbrPipelineDesc {
     bool reversed_z = false;
 };
 
+/// 2026 lighting (RtLightingPipeline): textures written before deferred_lighting. Invalid handles
+/// (the default) leave the deferred pass exactly as before.
+struct PbrExternalLighting {
+    /// RGBA16_FLOAT, render size: rgb = probe irradiance as cosine-weighted mean incoming radiance
+    /// (E / pi, IBL intensity included), a = coverage (0 keeps the IBL irradiance).
+    rhi::TextureHandle diffuse_irradiance{};
+    /// RGBA16_FLOAT, render size: rgb = denoised point-light radiance toward the camera. While
+    /// valid it replaces the deferred point-light loop.
+    rhi::TextureHandle direct_radiance{};
+    /// RDG resource the producer passes write; deferred_lighting reads it (empty = none).
+    std::string token;
+};
+
 /// Distance window of PbrPipeline::render_transparent (squared camera distances; NaN counts as +inf).
 struct PbrTransparentRange {
     f32 near_sq = 0.0f;
@@ -805,6 +818,8 @@ public:
     /// interleaved with the VFX effects (render_transparent with range {.., .., water = false}).
     /// false (default) = every transparent draw in deferred_lighting.
     void set_late_transparents(bool late) noexcept;
+    /// 2026 lighting inputs of deferred_lighting from the next register_with_rdg on ({} = off).
+    void set_external_lighting(PbrExternalLighting lighting);
     /// Terrain drawn by render_gbuffer/render_shadow_cascades (and their RDG passes) until
     /// replaced; std::nullopt removes it. The textures stay owned by the caller.
     void set_terrain(std::optional<PbrTerrainData> terrain);

@@ -322,6 +322,7 @@ std::unique_ptr<vt::VtStreamer> open_terrain_vt(rhi::IRhiDevice& device, const s
 } // namespace
 
 void EngineRuntime::Impl::destroy_terrain_gpu() {
+    rendered_terrain.reset();
     pbr_pipeline.set_terrain(std::nullopt);
     if (device && (!terrain_gpu.owned.empty() || terrain_gpu.vt)) {
         device->wait_idle(); // textures may still be referenced by frames in flight
@@ -393,6 +394,7 @@ void EngineRuntime::Impl::update_terrain_render() {
         }
     }
     if (!terrain_gpu.data || !terrain->visible) {
+        rendered_terrain.reset();
         pbr_pipeline.set_terrain(std::nullopt);
         return;
     }
@@ -402,6 +404,7 @@ void EngineRuntime::Impl::update_terrain_render() {
                      "and sample_spacing_m must be > 0.");
             terrain_gpu.warned_transform = true;
         }
+        rendered_terrain.reset();
         pbr_pipeline.set_terrain(std::nullopt);
         return;
     }
@@ -442,6 +445,7 @@ void EngineRuntime::Impl::update_terrain_render() {
         terrain_gpu.vt->update(*device, pbr_pipeline.take_terrain_vt_feedback(*device));
         terrain_gpu.vt->apply(d);
     }
+    rendered_terrain = d;
     pbr_pipeline.set_terrain(d);
 }
 

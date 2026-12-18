@@ -11,6 +11,7 @@ add_library(yr_runtime STATIC
     src/runtime_physics.cpp
     src/runtime_preload.cpp
     src/runtime_renderer.cpp
+    src/runtime_rt_lighting.cpp
     src/runtime_screenshot.cpp
     src/runtime_sim.cpp
     src/runtime_streaming.cpp

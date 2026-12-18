@@ -1,0 +1,67 @@
+{
+ "frames": 300,
+ "pass_samples": 9,
+ "width": 1920,
+ "height": 1080,
+ "variants": [
+  {
+   "name": "base_d12",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "exe": "../lighting-2026-base/build/windows-msvc-release/apps/yunreal_player/yunreal_player.exe",
+   "cwd": "../lighting-2026-base"
+  },
+  {
+   "name": "new_d12",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json"
+  },
+  {
+   "name": "new_d12_gi",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "replace",
+        "path": "/entities/3/components/PostProcessVolume/probe_gi_enabled",
+        "value": true
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "base_d12_review",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "exe": "../lighting-2026-base/build/windows-msvc-release/apps/yunreal_player/yunreal_player.exe",
+   "cwd": "../lighting-2026-base",
+   "camera": "review_cam"
+  },
+  {
+   "name": "new_d12_review",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "camera": "review_cam"
+  },
+  {
+   "name": "new_d12_review_gi",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "camera": "review_cam",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "replace",
+        "path": "/entities/3/components/PostProcessVolume/probe_gi_enabled",
+        "value": true
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

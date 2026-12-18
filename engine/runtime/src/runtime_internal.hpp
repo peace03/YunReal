@@ -22,6 +22,7 @@
 #include "yunreal/render/gpu_particles.hpp"
 #include "yunreal/render/meshlet_pipeline.hpp"
 #include "yunreal/render/rt_gi_pipeline.hpp"
+#include "yunreal/render/rt_lighting.hpp"
 #include "yunreal/render/vfx_effects.hpp"
 #endif
 
@@ -213,9 +214,17 @@ struct EngineRuntime::Impl {
     bool meshlet_initialized = false;
     render::RtGiPipeline rt_gi_pipeline;
     bool rt_gi_initialized = false;
-    /// RT-GI was started (acceleration structures only) for a WaterSurface in "rt" reflection mode.
+    /// RT-GI was started (acceleration structures only) for a WaterSurface in "rt" reflection mode
+    /// or for the 2026 lighting (probe GI / many lights).
     bool rt_gi_water_only = false;
     bool rt_gi_water_failed = false;
+    /// 2026 lighting (runtime_rt_lighting.cpp): probe GI + ReSTIR DI, started on first use.
+    render::RtLightingPipeline rt_lighting;
+    bool rt_lighting_wanted = false; ///< the PostProcessVolume asks for probe GI or many lights this frame
+    bool rt_lighting_failed = false; ///< no ray query / init failed (warned once): features stay off
+    /// Lighting inputs of this frame's deferred pass ({} = off); needs the frame's RT draws.
+    [[nodiscard]] render::PbrExternalLighting prepare_rt_lighting(const ecs::PostProcessVolume& vol,
+                                                                  const render::IblResources& env, bool has_rt_draws);
     render::GpuParticles gpu_particles;
     bool particles_initialized = false; ///< at scene load when it has a ParticleEmitter, else on first use
     bool particles_failed = false;      ///< init failed (warned once): particles stay skipped
@@ -237,6 +246,7 @@ struct EngineRuntime::Impl {
     /// Material textures by "<path>|srgb" / "<path>|linear"; uploaded once with a full mip chain.
     std::unordered_map<std::string, rhi::TextureHandle> texture_cache;
     TerrainGpuState terrain_gpu;
+    std::optional<render::PbrTerrainData> rendered_terrain; ///< last data handed to pbr_pipeline.set_terrain
     FileStampCache terrain_files; ///< outside terrain_gpu: a rebuild keeps the throttle
     bool warned_terrain_bc = false; ///< compress_layers on a device without BC (warned once)
     std::vector<u64> warned_extra_terrains; ///< ignored Terrain entities already warned about

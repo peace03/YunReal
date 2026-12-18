@@ -1,0 +1,46 @@
+[
+ {
+  "tool": "scene.load",
+  "args": {
+   "scene_path": "$REPO/docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/3/components/PostProcessVolume/probe_gi_enabled",
+     "value": true
+    }
+   ]
+  },
+  "print": 5
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "$REPO/docs/experiments/lighting_2026/out/pathd/new_gi_player",
+   "frames": 120
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "$REPO/docs/experiments/lighting_2026/out/pathd/new_gi_review",
+   "frames": 120,
+   "camera_entity": "review_cam"
+  }
+ }
+]

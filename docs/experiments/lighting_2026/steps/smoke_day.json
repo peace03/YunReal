@@ -1,0 +1,7 @@
+[
+ {"tool": "scene.load", "args": {"scene_path": "$REPO/docs/experiments/lighting_2026/scenes/lighting_lab.yun.scene.json"}},
+ {"tool": "render.capture_aov", "args": {"width": 1920, "height": 1080, "aovs": ["lit"], "output_dir": "$REPO/docs/experiments/lighting_2026/out/smoke/day_off", "frames": 30}},
+ {"tool": "scene.patch", "args": {"patch": [{"op": "replace", "path": "/entities/5/components/PostProcessVolume/probe_gi_enabled", "value": true}]}},
+ {"tool": "render.capture_aov", "args": {"width": 1920, "height": 1080, "aovs": ["lit"], "output_dir": "$REPO/docs/experiments/lighting_2026/out/smoke/day_gi", "frames": 60}},
+ {"tool": "render.profile_frame", "args": {"frames": 1}, "print": 4000}
+]

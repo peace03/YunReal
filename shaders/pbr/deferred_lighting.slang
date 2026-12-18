@@ -107,6 +107,14 @@ cbuffer CloudShadowConstants {
 [[vk::binding(20, 0)]]
 Texture2D<float> g_cloud_shadow;
 
+// 2026 lighting (RtLightingPipeline). flags bit5: probe irradiance (rgb = E / pi with the IBL
+// intensity, a = coverage); bit6: ReSTIR DI point-light radiance (replaces the point-light loop).
+[[vk::binding(21, 0)]]
+Texture2D<float4> g_probe_irradiance;
+
+[[vk::binding(22, 0)]]
+Texture2D<float4> g_direct_radiance;
+
 [[vk::binding(12, 0)]]
 SamplerState g_linear_clamp_sampler;
 
@@ -497,6 +505,10 @@ float4 fs_main(FullscreenOutput input) : SV_Target0 {
         }
     }
 
+    if ((flags & 64u) != 0u) {
+        Lo += g_direct_radiance.SampleLevel(g_point_clamp_sampler, uv, 0.0f).rgb;
+    }
+
     // 3. Ambient occlusion (computed above): multi-bounce diffuse AO, Lagarde specular AO
     float indirect_ao = min(ao, material_ao);
     float3 diffuse_ao = multi_bounce_ao(indirect_ao, albedo);
@@ -518,6 +530,16 @@ float4 fs_main(FullscreenOutput input) : SV_Target0 {
         float3 R = reflect(-V, N);
         float mip = roughness * prefilter_max_mip;
         float3 prefiltered = g_prefilter_cubemap.SampleLevel(g_linear_clamp_sampler, R, mip).rgb * irradiance_s.a;
+        if ((flags & 32u) != 0u) {
+            // Probe GI: traced sky + bounce light with Chebyshev visibility. The probe/sky
+            // irradiance ratio also occludes the sky reflection (interiors stop mirroring the sky).
+            float4 gi = g_probe_irradiance.SampleLevel(g_point_clamp_sampler, uv, 0.0f);
+            float3 probe_irr = gi.rgb / max(sky_params.w, 1e-4f);
+            const float3 kLum = float3(0.2126f, 0.7152f, 0.0722f);
+            float spec_vis = saturate(dot(probe_irr, kLum) / max(dot(irradiance, kLum), 1e-4f));
+            irradiance = lerp(irradiance, probe_irr, gi.a);
+            prefiltered *= lerp(1.0f, spec_vis, gi.a);
+        }
         if (ssr_params.x > 0.0f && roughness < 0.85f && rm_sample.a > 0.99f &&
             dot(FssEss, float3(0.2126f, 0.7152f, 0.0722f)) * specular_ao > 0.04f) {
             // Only where the sky reflection is visible enough to matter (grazing roofs, glossy props);

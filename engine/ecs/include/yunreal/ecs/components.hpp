@@ -58,6 +58,12 @@ struct PointLight {
     std::array<f32, 3> color{1.0f, 1.0f, 1.0f};
     f32 intensity_lumens = 1500.0f;
     f32 radius = 10.0f;
+    /// Emitter sphere radius (m) for the soft ray-traced shadows of PostProcessVolume.many_lights
+    /// (0 = hard point shadows). The deferred point-light loop ignores it.
+    f32 source_radius = 0.0f;
+    /// Fire flicker 0-1 (torches, braziers): the intensity follows a per-light noise of the simulated
+    /// clock down to (1 - flicker). 0 (default) = steady.
+    f32 flicker = 0.0f;
 };
 
 struct ScriptComponent {
@@ -178,6 +184,21 @@ struct PostProcessVolume {
     /// column streaks), so the AO fades to none from this size down to a third of it. 0 (default)
     /// keeps the previous image (the radius is clamped to 3 px and AO stays on at any distance).
     f32 gtao_min_radius_px = 0.0f;
+    /// 2026 lighting A (needs ray query): DDGI-style probe GI. Camera-centred scrolling probe grid in
+    /// 3 cascades (spacing probe_gi_spacing_m, x4 per cascade), rays against the RT meshes and the
+    /// terrain, Chebyshev visibility against light leaks, no bake. Replaces the IBL irradiance where
+    /// probes cover. false (default) = the previous image.
+    bool probe_gi_enabled = false;
+    f32 probe_gi_spacing_m = 2.0f;
+    f32 probe_gi_intensity = 1.0f;
+    u32 probe_gi_rays = 64;
+    u32 probe_gi_method = 0; // 0 = DDGI probe cascades, 1 = surface hash cache (comparison path)
+    /// 2026 lighting B (needs ray query): ReSTIR DI over every PointLight, with ray-traced shadows
+    /// and a spatio-temporal denoiser, at a fixed cost per pixel. Replaces the unshadowed point-light
+    /// loop. false (default) = the previous image.
+    bool many_lights_enabled = false;
+    u32 many_lights_candidates = 8;
+    bool many_lights_reuse = true; // spatiotemporal reservoir reuse (false = per-pixel RIS only)
     /// Scene-relative 1024x32 PNG strip (32 slices of 32x32, slice = blue); empty = no LUT.
     /// Kept last: flecs reflection registers the members before it only.
     std::string lut_texture;

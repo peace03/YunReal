@@ -107,7 +107,11 @@
           "properties": {
             "color": { "$ref": "#/$defs/Vec3" },
             "intensity_lumens": { "type": "number", "minimum": 0.0 },
-            "radius": { "type": "number", "exclusiveMinimum": 0.0 }
+            "radius": { "type": "number", "exclusiveMinimum": 0.0 },
+            "source_radius": { "type": "number", "minimum": 0.0, "default": 0.0,
+                               "description": "Emitter sphere radius (m): soft ray-traced shadows of PostProcessVolume.many_lights_enabled (0 = hard)" },
+            "flicker": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.0,
+                         "description": "Fire flicker: intensity follows a per-light noise down to (1 - flicker); 0 = steady" }
           }
         },
         "Collider": {
