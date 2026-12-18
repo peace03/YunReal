@@ -231,3 +231,12 @@ fir_sapling/textures/fir_sapling_twigs_nor_gl_2k.jpg https://dl.polyhaven.org/fi
 fir_sapling/textures/fir_sapling_twigs_arm_2k.jpg https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/fir_sapling/fir_sapling_twigs_arm_2k.jpg 5ccdd7aa2c40e20bd7647a66d3306825
 fir_sapling/fir_sapling.bin https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/fir_sapling/fir_sapling.bin b329143a90d95201891afc52daeb9698
 fir_sapling/textures/fir_sapling_twigs_alpha_2k.png https://dl.polyhaven.org/file/ph-assets/Models/png/2k/fir_sapling/fir_sapling_twigs_alpha_2k.png 811064f646754026bdcdcdcfe5368abb
+fir_sapling_medium/fir_sapling_medium_2k.gltf https://dl.polyhaven.org/file/ph-assets/Models/gltf/2k/fir_sapling_medium/fir_sapling_medium_2k.gltf ab770a7f4437bb1585c856e9467345cf
+fir_sapling_medium/textures/fir_sapling_medium_branches_nor_gl_2k.jpg https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/fir_sapling_medium/fir_sapling_medium_branches_nor_gl_2k.jpg 5fa93c73d145cacdb258a29e3860a1ae
+fir_sapling_medium/textures/fir_sapling_medium_branches_diff_2k.jpg https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/fir_sapling_medium/fir_sapling_medium_branches_diff_2k.jpg e9375177560503904ece137474cfde0b
+fir_sapling_medium/textures/fir_sapling_medium_branches_arm_2k.jpg https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/fir_sapling_medium/fir_sapling_medium_branches_arm_2k.jpg 1ffec60c862633f2bb5c47f2102651cf
+fir_sapling_medium/textures/fir_sapling_medium_twigs_nor_gl_2k.jpg https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/fir_sapling_medium/fir_sapling_medium_twigs_nor_gl_2k.jpg 2072f6b164184f0ca9b41f8623bfec06
+fir_sapling_medium/textures/fir_sapling_medium_twigs_diff_2k.jpg https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/fir_sapling_medium/fir_sapling_medium_twigs_diff_2k.jpg f5e2dd9085334845f662fc11c60eb713
+fir_sapling_medium/textures/fir_sapling_medium_twigs_arm_2k.jpg https://dl.polyhaven.org/file/ph-assets/Models/jpg/2k/fir_sapling_medium/fir_sapling_medium_twigs_arm_2k.jpg 2fcac76cebb4f5fdc7fba2f31e02a490
+fir_sapling_medium/fir_sapling_medium.bin https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/fir_sapling_medium/fir_sapling_medium.bin d3976657a03ce2e6eccfa56b378bbcd0
+fir_sapling_medium/textures/fir_sapling_medium_twigs_alpha_2k.png https://dl.polyhaven.org/file/ph-assets/Models/png/2k/fir_sapling_medium/fir_sapling_medium_twigs_alpha_2k.png 1d93929d869e5539ec245ae3eddb7243

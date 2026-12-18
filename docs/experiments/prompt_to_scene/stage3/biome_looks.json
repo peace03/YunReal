@@ -1,0 +1,7 @@
+{
+ "presets": [
+  {"name": "coast_clear_afternoon", "description": "Clear afternoon on a sea coast: filmic look, slight warm balance, sea haze, broken cumulus.", "look": {"post_process_volume": {"tonemap_look": 1, "tonemap_contrast": 1.08, "vignette_intensity": 0.18, "white_balance": [1.02, 1.0, 0.97]}, "sky_atmosphere": {"time_of_day_h": 16.0, "mie_scattering": 8e-06, "cloud_coverage": 0.35}}},
+  {"name": "arid_late_afternoon", "description": "Low warm sun in a dry rock valley: filmic look, warm balance, dusty air.", "look": {"post_process_volume": {"tonemap_look": 1, "tonemap_contrast": 1.08, "vignette_intensity": 0.18, "white_balance": [1.06, 1.0, 0.9]}, "sky_atmosphere": {"time_of_day_h": 17.7, "mie_scattering": 1e-05}}},
+  {"name": "alpine_early_morning", "description": "Early morning under snow peaks: filmic look, cool-neutral balance, low side light.", "look": {"post_process_volume": {"tonemap_look": 1, "tonemap_contrast": 1.06, "vignette_intensity": 0.16, "white_balance": [1.04, 1.0, 0.95], "aerial_perspective_strength": 1.8}, "sky_atmosphere": {"north_heading_deg": 330, "mie_scattering": 7e-06}}}
+ ]
+}

@@ -297,6 +297,9 @@ TEST_CASE("place_grounded rests on the terrain surface", "[scene][authoring][ter
     auto volume = make_box("grade", {4.0f, 9.0f, 0.0f}, {1.0f, 1.0f, 1.0f});
     volume.components->post_process_volume = yr::ecs::PostProcessVolume{};
     doc.entities.push_back(volume);
+    auto fog = make_box("haze", {0.0f, 10.0f, 0.0f}, {400.0f, 40.0f, 400.0f});
+    fog.components->local_fog_volume = yr::ecs::LocalFogVolume{};
+    doc.entities.push_back(fog);
 
     SECTION("slope height wins over default_ground_y, even above it") {
         auto r = yr::scene::place_grounded(
@@ -337,6 +340,20 @@ TEST_CASE("place_grounded rests on the terrain surface", "[scene][authoring][ter
         REQUIRE(r);
         CHECK(r->final_position[1] == Approx(0.0f + 0.5f));
         CHECK(r->on_terrain);
+    }
+
+    SECTION("pivot base seats a mesh on the lowest footprint point, sunk by sink_m") {
+        auto centre = yr::scene::place_grounded(doc, {.entity_id = "crate", .x = 4.0f, .pivot = "base"}, ramp);
+        REQUIRE(centre);
+        CHECK(centre->final_position[1] == Approx(3.0f));
+        auto slope = yr::scene::place_grounded(
+            doc, {.entity_id = "crate", .x = 4.0f, .pivot = "base", .ground_radius_m = 2.0f, .sink_m = 0.2f},
+            ramp);
+        REQUIRE(slope);
+        CHECK(slope->final_position[1] == Approx(2.5f - 0.2f));
+        CHECK(transform_of(doc, "crate").position[1] == Approx(2.3f));
+        auto bad = yr::scene::place_grounded(doc, {.entity_id = "crate", .x = 4.0f, .pivot = "top"}, ramp);
+        CHECK_FALSE(bad);
     }
 
     SECTION("scatter follows the surface") {

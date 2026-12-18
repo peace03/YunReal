@@ -1,0 +1,330 @@
+[
+ {
+  "tool": "scene.load",
+  "args": {
+   "scene_path": "docs/experiments/prompt_to_scene/stage3/canyon/canyon.yun.scene.json"
+  }
+ },
+ {
+  "tool": "scene.apply_look_preset",
+  "args": {
+   "look_preset": "arid_late_afternoon",
+   "look_pack_path": "../biome_looks.json"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/8/min_normal_y",
+     "value": 0.85
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/8/ground_radius_m",
+     "value": 1.4
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/8/sink_m",
+     "value": 0.3
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/9/min_normal_y",
+     "value": 0.85
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/9/ground_radius_m",
+     "value": 1.4
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/9/sink_m",
+     "value": 0.3
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/10/min_normal_y",
+     "value": 0.85
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/10/ground_radius_m",
+     "value": 1.4
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/10/sink_m",
+     "value": 0.3
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/8/cull_distance_m",
+     "value": 450
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/9/cull_distance_m",
+     "value": 450
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/10/cull_distance_m",
+     "value": 450
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/0/cull_distance_m",
+     "value": 800
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/1/cull_distance_m",
+     "value": 800
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/3/cull_distance_m",
+     "value": 55
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/4/cull_distance_m",
+     "value": 60
+    },
+    {
+     "op": "add",
+     "path": "/entities/4/components/Terrain/height_offset",
+     "value": -425.43472
+    },
+    {
+     "op": "add",
+     "path": "/entities/4/components/Terrain/height_scale",
+     "value": 925.0279
+    },
+    {
+     "op": "add",
+     "path": "/entities/4/components/Terrain/steep_detail_tiling_m",
+     "value": 40
+    },
+    {
+     "op": "add",
+     "path": "/entities/4/components/Terrain/steep_detail_strength",
+     "value": 1
+    },
+    {
+     "op": "add",
+     "path": "/entities/-",
+     "value": {
+      "id": "fog_dust",
+      "name": "fog_dust",
+      "components": {
+       "Transform": {
+        "position": [
+         0,
+         2,
+         -100
+        ],
+        "rotation_euler_deg": [
+         0,
+         0,
+         0
+        ],
+        "scale": [
+         500,
+         40,
+         1400
+        ]
+       },
+       "LocalFogVolume": {
+        "shape": "box",
+        "density": 0.004,
+        "albedo": [
+         1.0,
+         0.86,
+         0.7
+        ],
+        "height_falloff": 0.06,
+        "edge_softness": 0.6,
+        "noise_strength": 0.6,
+        "noise_scale_m": 30,
+        "wind_mps": [
+         0.6,
+         0.1,
+         0.3
+        ],
+        "visible": true
+       }
+      }
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "scene.place_grounded",
+  "args": {
+   "entity_id": "b1",
+   "x": -38,
+   "z": -232,
+   "pivot": "base",
+   "ground_radius_m": 4.5,
+   "sink_m": 0.6
+  }
+ },
+ {
+  "tool": "scene.place_grounded",
+  "args": {
+   "entity_id": "b2",
+   "x": 34,
+   "z": -180,
+   "pivot": "base",
+   "ground_radius_m": 5.4,
+   "sink_m": 0.72
+  }
+ },
+ {
+  "tool": "scene.place_grounded",
+  "args": {
+   "entity_id": "b3",
+   "x": -32,
+   "z": -100,
+   "pivot": "base",
+   "ground_radius_m": 6.3,
+   "sink_m": 0.84
+  }
+ },
+ {
+  "tool": "scene.place_grounded",
+  "args": {
+   "entity_id": "c1",
+   "x": 58,
+   "z": -40,
+   "pivot": "base",
+   "ground_radius_m": 7.5,
+   "sink_m": 1.25
+  }
+ },
+ {
+  "tool": "scene.place_grounded",
+  "args": {
+   "entity_id": "c2",
+   "x": -55,
+   "z": 40,
+   "pivot": "base",
+   "ground_radius_m": 9.0,
+   "sink_m": 1.5
+  }
+ },
+ {
+  "tool": "scene.place_grounded",
+  "args": {
+   "entity_id": "b4",
+   "x": 30,
+   "z": 120,
+   "pivot": "base",
+   "ground_radius_m": 5.4,
+   "sink_m": 0.72
+  }
+ },
+ {
+  "tool": "scene.place_grounded",
+  "args": {
+   "entity_id": "b5",
+   "x": -26,
+   "z": 200,
+   "pivot": "base",
+   "ground_radius_m": 4.05,
+   "sink_m": 0.54
+  }
+ },
+ {
+  "tool": "scene.place_grounded",
+  "args": {
+   "entity_id": "b6",
+   "x": 42,
+   "z": 262,
+   "pivot": "base",
+   "ground_radius_m": 4.5,
+   "sink_m": 0.6
+  }
+ },
+ {
+  "tool": "scene.place_grounded",
+  "args": {
+   "entity_id": "c3",
+   "x": -58,
+   "z": 330,
+   "pivot": "base",
+   "ground_radius_m": 7.5,
+   "sink_m": 1.25
+  }
+ },
+ {
+  "tool": "scene.place_grounded",
+  "args": {
+   "entity_id": "q1",
+   "x": -20,
+   "z": -205,
+   "pivot": "base",
+   "ground_radius_m": 0.68,
+   "sink_m": 0.17
+  }
+ },
+ {
+  "tool": "scene.place_grounded",
+  "args": {
+   "entity_id": "q2",
+   "x": 22,
+   "z": -62,
+   "pivot": "base",
+   "ground_radius_m": 0.6,
+   "sink_m": 0.15
+  }
+ },
+ {
+  "tool": "scene.place_grounded",
+  "args": {
+   "entity_id": "q3",
+   "x": 16,
+   "z": 36,
+   "pivot": "base",
+   "ground_radius_m": 0.44,
+   "sink_m": 0.11
+  }
+ },
+ {
+  "tool": "scene.place_grounded",
+  "args": {
+   "entity_id": "q4",
+   "x": -14,
+   "z": 150,
+   "pivot": "base",
+   "ground_radius_m": 0.76,
+   "sink_m": 0.19
+  }
+ },
+ {
+  "tool": "scene.save",
+  "args": {
+   "scene_path": "docs/experiments/prompt_to_scene/stage3/canyon/canyon.yun.scene.json"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/stage3/canyon/out/s5_player",
+   "frames": 48,
+   "camera_entity": "player"
+  }
+ }
+]

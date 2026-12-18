@@ -167,7 +167,7 @@
      },
      {
       "type": "thermal",
-      "iterations": 10,
+      "iterations": 5,
       "talus_deg": 42
      },
      {
@@ -177,7 +177,23 @@
       "octaves": 2,
       "ridged": 1,
       "persistence": 0.4,
-      "bias": 0.6
+      "bias": 0.6,
+      "center": [
+       0,
+       0
+      ],
+      "inner_m": 900,
+      "outer_m": 550
+     },
+     {
+      "type": "erode",
+      "droplets": 350000,
+      "erosion": 0.35,
+      "deposition": 0.3,
+      "capacity": 4,
+      "inertia": 0.06,
+      "max_steps": 60,
+      "radius_m": 2
      },
      {
       "type": "flatten",
@@ -289,7 +305,10 @@
        0.33,
        0.24
       ],
-      "color_noise": 0.2
+      "color_noise": 0.2,
+      "bump_m": 0.6,
+      "bump_size_m": 5,
+      "min_distance_m": 0
      },
      {
       "layer": 2,
@@ -303,7 +322,23 @@
        0.24
       ],
       "color_noise": 0.2,
-      "color_noise_size_m": 30
+      "color_noise_size_m": 30,
+      "bump_m": 1.2,
+      "bump_size_m": 8
+     },
+     {
+      "layer": 2,
+      "weight": 0.6,
+      "min_slope_deg": 36,
+      "slope_blend_deg": 8,
+      "flow": 1,
+      "color": [
+       0.3,
+       0.22,
+       0.17
+      ],
+      "color_noise": 0.2,
+      "color_noise_size_m": 10
      },
      {
       "layer": 1,

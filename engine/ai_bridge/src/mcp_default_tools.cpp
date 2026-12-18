@@ -736,8 +736,9 @@ void register_default_tools(IMcpToolRegistry& registry,
     register_hook_tool(
         "scene.place_grounded",
         "Moves (or creates) an entity so its bottom face rests on the highest support at (x, z): "
-        "terrain surface or entity top.",
-        R"({"type":"object","properties":{"entity_id":{"type":"string"},"x":{"type":"number"},"z":{"type":"number"},"create_if_missing":{"type":"boolean","default":false},"support_entity_id":{"type":"string"},"default_ground_y":{"type":"number","default":0},"avoid_overlap":{"type":"boolean","default":false},"overlap_search_step":{"type":"number","default":0.25}},"required":["entity_id","x","z"]})",
+        "terrain surface or entity top. pivot \"base\" for meshes standing on y = 0; ground_radius_m and "
+        "sink_m seat wide props on slopes.",
+        R"({"type":"object","properties":{"entity_id":{"type":"string"},"x":{"type":"number"},"z":{"type":"number"},"create_if_missing":{"type":"boolean","default":false},"support_entity_id":{"type":"string"},"default_ground_y":{"type":"number","default":0},"avoid_overlap":{"type":"boolean","default":false},"overlap_search_step":{"type":"number","default":0.25},"pivot":{"type":"string","enum":["center","base"],"default":"center","description":"base: the mesh stands on y = 0 - scans, trees, props; the pivot goes onto the support"},"ground_radius_m":{"type":"number","default":0,"description":"slope footprint: lowest terrain of the centre and 8 points on this circle"},"sink_m":{"type":"number","default":0,"description":"bury below the support, m"}},"required":["entity_id","x","z"]})",
         hooks.place_grounded, true, false);
     register_hook_tool(
         "scene.scatter_grounded",

@@ -3,12 +3,12 @@
   "tool": "terrain.generate",
   "args": {
    "recipe": {
-    "width": 2049,
-    "height": 2049,
+    "width": 4097,
+    "height": 4097,
     "sample_spacing_m": 1,
     "origin": [
-     -1024,
-     -1024
+     -2048,
+     -2048
     ],
     "seed": 57,
     "base_height_m": 4,
@@ -16,7 +16,7 @@
      0,
      0
     ],
-    "map_size": 2048,
+    "map_size": 4096,
     "ao_strength": 0.4,
     "ao_radius_m": 40,
     "ao_depth_m": 12,
@@ -32,121 +32,144 @@
       "type": "mountain",
       "points": [
        [
-        -1100,
-        760
+        -2200,
+        1500
        ],
        [
-        -450,
-        640
+        -900,
+        1250
        ],
        [
-        150,
-        700
+        0,
+        1420
        ],
        [
-        800,
-        620
+        900,
+        1220
        ],
        [
-        1100,
-        720
+        2200,
+        1450
        ]
       ],
-      "radius_m": 420,
-      "height_m": 380,
-      "ridged": 0.3,
-      "feature_size_m": 260,
-      "octaves": 6,
-      "warp_m": 150,
+      "radius_m": 650,
+      "height_m": 700,
+      "ridged": 0.25,
+      "feature_size_m": 320,
+      "octaves": 7,
+      "warp_m": 200,
       "persistence": 0.5
      },
      {
       "type": "mountain",
       "center": [
-       120,
-       780
+       150,
+       1380
       ],
-      "radius_m": 320,
-      "height_m": 260,
-      "ridged": 0.4,
-      "feature_size_m": 200,
+      "radius_m": 420,
+      "height_m": 330,
+      "ridged": 0.35,
+      "feature_size_m": 220,
       "octaves": 6,
-      "warp_m": 100
+      "warp_m": 120
      },
      {
       "type": "mountain",
       "points": [
        [
-        -760,
-        -1100
+        -2200,
+        -1600
        ],
        [
-        -560,
-        -200
+        -1200,
+        -300
        ],
        [
-        -620,
-        600
+        -950,
+        650
        ]
       ],
-      "radius_m": 320,
-      "height_m": 170,
-      "ridged": 0.4,
-      "feature_size_m": 180,
+      "radius_m": 450,
+      "height_m": 230,
+      "ridged": 0.35,
+      "feature_size_m": 220,
       "octaves": 6,
-      "warp_m": 100
+      "warp_m": 120
      },
      {
       "type": "mountain",
       "points": [
        [
-        760,
-        -1100
+        2200,
+        -1600
        ],
        [
-        580,
-        -150
+        1200,
+        -250
        ],
        [
-        680,
-        600
+        950,
+        650
        ]
       ],
-      "radius_m": 320,
-      "height_m": 150,
-      "ridged": 0.4,
-      "feature_size_m": 180,
+      "radius_m": 450,
+      "height_m": 200,
+      "ridged": 0.35,
+      "feature_size_m": 220,
       "octaves": 6,
-      "warp_m": 100
+      "warp_m": 120
+     },
+     {
+      "type": "mountain",
+      "points": [
+       [
+        -1300,
+        720
+       ],
+       [
+        0,
+        780
+       ],
+       [
+        1300,
+        680
+       ]
+      ],
+      "radius_m": 300,
+      "height_m": 140,
+      "ridged": 0.2,
+      "feature_size_m": 160,
+      "octaves": 5,
+      "warp_m": 90
      },
      {
       "type": "erode",
-      "droplets": 900000,
+      "droplets": 2500000,
       "erosion": 0.4,
       "deposition": 0.3,
       "capacity": 4,
       "inertia": 0.06,
-      "max_steps": 80,
+      "max_steps": 90,
       "radius_m": 2
      },
      {
       "type": "thermal",
-      "iterations": 8,
+      "iterations": 5,
       "talus_deg": 40
      },
      {
       "type": "smooth",
-      "iterations": 4
+      "iterations": 3
      },
      {
       "type": "smooth",
       "iterations": 10,
       "center": [
        0,
-       850
+       100
       ],
-      "radius_m": 650,
-      "falloff_m": 250
+      "radius_m": 380,
+      "falloff_m": 200
      },
      {
       "type": "flatten",
@@ -423,8 +446,28 @@
      },
      {
       "layer": 1,
-      "min_height_m": 28,
-      "height_blend_m": 10,
+      "min_height_m": 30,
+      "height_blend_m": 15,
+      "max_slope_deg": 36,
+      "noise": 0.45,
+      "noise_size_m": 40,
+      "color": [
+       0.1,
+       0.15,
+       0.08
+      ],
+      "color_noise": 0.3,
+      "color_noise_size_m": 50,
+      "max_height_m": 430,
+      "bump_m": 5,
+      "bump_size_m": 7,
+      "min_distance_m": 320,
+      "distance_blend_m": 80
+     },
+     {
+      "layer": 1,
+      "min_height_m": 430,
+      "height_blend_m": 40,
       "max_slope_deg": 36,
       "noise": 0.5,
       "noise_size_m": 18,
@@ -456,21 +499,50 @@
        0.41,
        0.4
       ],
-      "color_noise": 0.2,
-      "color_noise_size_m": 30
+      "color_noise": 0.25,
+      "color_noise_size_m": 30,
+      "bump_m": 0.6,
+      "bump_size_m": 14
+     },
+     {
+      "layer": 2,
+      "weight": 0.5,
+      "min_slope_deg": 34,
+      "slope_blend_deg": 8,
+      "flow": 1,
+      "color": [
+       0.28,
+       0.27,
+       0.27
+      ],
+      "color_noise": 0.2
+     },
+     {
+      "layer": 2,
+      "min_height_m": 480,
+      "height_blend_m": 60,
+      "max_slope_deg": 36,
+      "noise": 0.6,
+      "noise_size_m": 40,
+      "color": [
+       0.45,
+       0.44,
+       0.43
+      ],
+      "color_noise": 0.2
      },
      {
       "layer": 3,
-      "min_height_m": 135,
-      "height_blend_m": 45,
-      "max_slope_deg": 58,
+      "min_height_m": 430,
+      "height_blend_m": 80,
+      "max_slope_deg": 60,
       "slope_blend_deg": 8,
-      "noise": 0.5,
-      "noise_size_m": 30,
+      "noise": 0.6,
+      "noise_size_m": 35,
       "color": [
-       0.86,
        0.88,
-       0.92
+       0.9,
+       0.94
       ],
       "color_noise": 0.06
      }

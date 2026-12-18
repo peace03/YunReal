@@ -59,6 +59,15 @@ struct GroundedPlaceRequest {
     bool avoid_overlap = false;
     /// Radial distance unit of the overlap-avoidance spiral search.
     f32 overlap_search_step = 0.25f;
+    /// Where the entity's Transform pivot sits: "center" (default: the collider / unit-box centre,
+    /// lifted by its half height) or "base" (meshes modelled standing on y = 0: scanned rocks,
+    /// trees, props; the pivot goes onto the support itself).
+    std::string pivot = "center";
+    /// Slope footprint (m): the terrain support is the lowest of the centre and 8 points on this
+    /// circle, so the downhill side of a wide prop does not float. 0 = the centre point only.
+    f32 ground_radius_m = 0.0f;
+    /// Burying depth (m) below the support (negative lifts).
+    f32 sink_m = 0.0f;
 };
 
 struct GroundedPlaceResult {

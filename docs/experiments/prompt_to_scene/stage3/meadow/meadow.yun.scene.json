@@ -18,7 +18,7 @@
             "Transform": {
                "position": [
                   -8,
-                  2.63,
+                  2.908167,
                   52
                ],
                "rotation_euler_deg": [
@@ -134,7 +134,7 @@
                   0.0000135,
                   0.0000331
                ],
-               "mie_scattering": 0.000003996,
+               "mie_scattering": 0.000007,
                "mie_anisotropy": 0.8,
                "planet_radius_km": 6360,
                "atmosphere_height_km": 60,
@@ -162,7 +162,7 @@
                "time_of_day_h": 7.2,
                "latitude_deg": 46,
                "day_of_year": 190,
-               "north_heading_deg": 0
+               "north_heading_deg": 330
             },
             "PostProcessVolume": {
                "bloom_enabled": true,
@@ -178,10 +178,10 @@
                "fog_max_distance": 3000,
                "fog_height_falloff": 0.1,
                "fog_base_height": 0,
-               "aerial_perspective_strength": 1,
-               "tonemap_contrast": 1,
+               "aerial_perspective_strength": 1.8,
+               "tonemap_contrast": 1.06,
                "tonemap_saturation": 1,
-               "tonemap_look": 0,
+               "tonemap_look": 1,
                "auto_exposure_enabled": false,
                "min_ev": -4,
                "max_ev": 8,
@@ -196,12 +196,12 @@
                "motion_blur_enabled": false,
                "shutter_angle_deg": 180,
                "lens_flare_intensity": 0,
-               "vignette_intensity": 0.12,
+               "vignette_intensity": 0.16,
                "chromatic_aberration": 0,
                "white_balance": [
-                  1.03,
+                  1.04,
                   1,
-                  0.97
+                  0.95
                ],
                "lut_intensity": 1,
                "contact_shadows_enabled": true,
@@ -222,9 +222,9 @@
          "components": {
             "Transform": {
                "position": [
-                  -1024,
+                  -2048,
                   0,
-                  -1024
+                  -2048
                ],
                "rotation_euler_deg": [
                   0,
@@ -239,11 +239,11 @@
             },
             "Terrain": {
                "heightmap": "terrain/meadow.r16",
-               "heightmap_width": 2049,
-               "heightmap_height": 2049,
+               "heightmap_width": 4097,
+               "heightmap_height": 4097,
                "sample_spacing_m": 1,
-               "height_scale": 558.4507,
-               "height_offset": -7.3610873,
+               "height_scale": 990.94476,
+               "height_offset": -7.340958,
                "splatmaps": [
                   "terrain/meadow_splat.png"
                ],
@@ -284,7 +284,7 @@
                "virtual_texture_pack": "",
                "macro_normal": "terrain/meadow_normal.png",
                "macro_normal_strength": 1,
-               "steep_detail_tiling_m": 0,
+               "steep_detail_tiling_m": 40,
                "steep_detail_strength": 1,
                "detail_fade_start_m": 60,
                "detail_fade_end_m": 220,
@@ -294,7 +294,7 @@
                "compress_layers": true,
                "holes": [],
                "clipmap_cell_m": 0.5,
-               "clipmap_levels": 9,
+               "clipmap_levels": 10,
                "visible": true,
                "cast_shadows": true,
                "generate_collider": true,
@@ -304,17 +304,17 @@
             "FoliageField": {
                "species": [
                   {
-                     "mesh": "assets/fir_a/fir_sapling_2k.processed.glb",
-                     "lod1_mesh": "assets/fir_a_lod1/fir_sapling_2k.processed.glb",
+                     "mesh": "assets/fsm_a/fir_sapling_medium_2k.processed.glb",
+                     "lod1_mesh": "assets/fsm_a_lod1/fir_sapling_medium_2k.processed.glb",
                      "material": "",
                      "part_materials": [],
-                     "lod1_distance_m": 25,
-                     "impostor_distance_m": 100,
+                     "lod1_distance_m": 45,
+                     "impostor_distance_m": 140,
                      "cull_distance_m": 1200,
                      "fade_width_m": 8,
-                     "density_per_m2": 0.0015,
-                     "min_scale": 2.5,
-                     "max_scale": 4.5,
+                     "density_per_m2": 0.0007,
+                     "min_scale": 0.55,
+                     "max_scale": 1,
                      "min_height_m": 1.5,
                      "max_height_m": 10000,
                      "min_normal_y": 0.8,
@@ -328,63 +328,209 @@
                      "ground_radius_m": 0.1,
                      "sink_m": 0.02,
                      "area_min": [
-                        0,
-                        0
+                        1828,
+                        1798
                      ],
                      "area_max": [
-                        0,
-                        0
+                        2268,
+                        2288
                      ],
-                     "placements": [],
+                     "placements": [
+                        {
+                           "position": [
+                              1898.7374,
+                              0,
+                              2154.4507
+                           ],
+                           "yaw_deg": 286.26968,
+                           "scale": 1.12
+                        },
+                        {
+                           "position": [
+                              1921.4393,
+                              0,
+                              2168.534
+                           ],
+                           "yaw_deg": 10.441882,
+                           "scale": 0.91
+                        },
+                        {
+                           "position": [
+                              1990.6602,
+                              0,
+                              2383.8938
+                           ],
+                           "yaw_deg": 324.3242,
+                           "scale": 0.75
+                        },
+                        {
+                           "position": [
+                              2012.8145,
+                              0,
+                              2396.4795
+                           ],
+                           "yaw_deg": 195.7539,
+                           "scale": 0.96
+                        },
+                        {
+                           "position": [
+                              2140.0786,
+                              0,
+                              2161.3003
+                           ],
+                           "yaw_deg": 100.613655,
+                           "scale": 1.11
+                        },
+                        {
+                           "position": [
+                              2167.5942,
+                              0,
+                              2149.9575
+                           ],
+                           "yaw_deg": 286.97293,
+                           "scale": 0.76
+                        },
+                        {
+                           "position": [
+                              2188.7048,
+                              0,
+                              2370.7603
+                           ],
+                           "yaw_deg": 0.6389504,
+                           "scale": 1.09
+                        },
+                        {
+                           "position": [
+                              2106.2568,
+                              0,
+                              2391.293
+                           ],
+                           "yaw_deg": 353.6716,
+                           "scale": 1.09
+                        },
+                        {
+                           "position": [
+                              1876.7358,
+                              0,
+                              2375.7688
+                           ],
+                           "yaw_deg": 194.12045,
+                           "scale": 1.01
+                        },
+                        {
+                           "position": [
+                              2221.2288,
+                              0,
+                              2170.6458
+                           ],
+                           "yaw_deg": 248.6311,
+                           "scale": 1.13
+                        }
+                     ],
                      "placements_on_terrain": true
                   },
                   {
-                     "mesh": "assets/fir_b/fir_sapling_2k.processed.glb",
-                     "lod1_mesh": "assets/fir_b_lod1/fir_sapling_2k.processed.glb",
+                     "mesh": "assets/fsm_b/fir_sapling_medium_2k.processed.glb",
+                     "lod1_mesh": "assets/fsm_b_lod1/fir_sapling_medium_2k.processed.glb",
                      "material": "",
                      "part_materials": [],
-                     "lod1_distance_m": 25,
-                     "impostor_distance_m": 100,
+                     "lod1_distance_m": 45,
+                     "impostor_distance_m": 140,
+                     "cull_distance_m": 1200,
+                     "fade_width_m": 8,
+                     "density_per_m2": 0.0005,
+                     "min_scale": 0.55,
+                     "max_scale": 1,
+                     "min_height_m": 1.5,
+                     "max_height_m": 10000,
+                     "min_normal_y": 0.8,
+                     "splat_layer": 0,
+                     "min_splat_weight": 0.4,
+                     "cast_shadows": true,
+                     "trunk_sway": 0.3,
+                     "branch_flutter": 0.5,
+                     "leaf_jitter": 0.6,
+                     "pivot_wind": true,
+                     "ground_radius_m": 0.1,
+                     "sink_m": 0.02,
+                     "area_min": [
+                        1828,
+                        1798
+                     ],
+                     "area_max": [
+                        2268,
+                        2288
+                     ],
+                     "placements": [
+                        {
+                           "position": [
+                              1910.3624,
+                              0,
+                              2158.7927
+                           ],
+                           "yaw_deg": 130.02838,
+                           "scale": 0.77
+                        },
+                        {
+                           "position": [
+                              2153.8743,
+                              0,
+                              2155.3909
+                           ],
+                           "yaw_deg": 108.48927,
+                           "scale": 0.97
+                        },
+                        {
+                           "position": [
+                              1997.0203,
+                              0,
+                              2392.0676
+                           ],
+                           "yaw_deg": 121.64287,
+                           "scale": 0.84
+                        },
+                        {
+                           "position": [
+                              2199.9111,
+                              0,
+                              2384.8845
+                           ],
+                           "yaw_deg": 113.68552,
+                           "scale": 0.92
+                        },
+                        {
+                           "position": [
+                              2079.228,
+                              0,
+                              2408.342
+                           ],
+                           "yaw_deg": 351.03583,
+                           "scale": 0.71
+                        },
+                        {
+                           "position": [
+                              1864.4988,
+                              0,
+                              2180.0693
+                           ],
+                           "yaw_deg": 6.5043125,
+                           "scale": 1.05
+                        }
+                     ],
+                     "placements_on_terrain": true
+                  },
+                  {
+                     "mesh": "assets/fsm_a/fir_sapling_medium_2k.processed.glb",
+                     "lod1_mesh": "assets/fsm_a_lod1/fir_sapling_medium_2k.processed.glb",
+                     "material": "",
+                     "part_materials": [],
+                     "lod1_distance_m": 45,
+                     "impostor_distance_m": 140,
                      "cull_distance_m": 1200,
                      "fade_width_m": 8,
                      "density_per_m2": 0.001,
-                     "min_scale": 3,
-                     "max_scale": 5,
-                     "min_height_m": 1.5,
-                     "max_height_m": 10000,
-                     "min_normal_y": 0.8,
-                     "splat_layer": 0,
-                     "min_splat_weight": 0.4,
-                     "cast_shadows": true,
-                     "trunk_sway": 0.3,
-                     "branch_flutter": 0.5,
-                     "leaf_jitter": 0.6,
-                     "pivot_wind": true,
-                     "ground_radius_m": 0.1,
-                     "sink_m": 0.02,
-                     "area_min": [
-                        0,
-                        0
-                     ],
-                     "area_max": [
-                        0,
-                        0
-                     ],
-                     "placements": [],
-                     "placements_on_terrain": true
-                  },
-                  {
-                     "mesh": "assets/fir_a/fir_sapling_2k.processed.glb",
-                     "lod1_mesh": "assets/fir_a_lod1/fir_sapling_2k.processed.glb",
-                     "material": "",
-                     "part_materials": [],
-                     "lod1_distance_m": 25,
-                     "impostor_distance_m": 100,
-                     "cull_distance_m": 1200,
-                     "fade_width_m": 8,
-                     "density_per_m2": 0.002,
-                     "min_scale": 2.5,
-                     "max_scale": 4.5,
+                     "min_scale": 0.55,
+                     "max_scale": 1,
                      "min_height_m": 1.5,
                      "max_height_m": 10000,
                      "min_normal_y": 0.8,
@@ -433,12 +579,12 @@
                      "ground_radius_m": 0,
                      "sink_m": 0,
                      "area_min": [
-                        804,
-                        774
+                        1828,
+                        1798
                      ],
                      "area_max": [
-                        1244,
-                        1264
+                        2268,
+                        2288
                      ],
                      "placements": [],
                      "placements_on_terrain": true
@@ -468,12 +614,12 @@
                      "ground_radius_m": 0,
                      "sink_m": 0,
                      "area_min": [
-                        804,
-                        774
+                        1828,
+                        1798
                      ],
                      "area_max": [
-                        1244,
-                        1264
+                        2268,
+                        2288
                      ],
                      "placements": [],
                      "placements_on_terrain": true
@@ -503,12 +649,12 @@
                      "ground_radius_m": 0,
                      "sink_m": 0,
                      "area_min": [
-                        804,
-                        774
+                        1828,
+                        1798
                      ],
                      "area_max": [
-                        1244,
-                        1264
+                        2268,
+                        2288
                      ],
                      "placements": [],
                      "placements_on_terrain": true
@@ -538,12 +684,12 @@
                      "ground_radius_m": 0,
                      "sink_m": 0,
                      "area_min": [
-                        804,
-                        774
+                        1828,
+                        1798
                      ],
                      "area_max": [
-                        1244,
-                        1264
+                        2268,
+                        2288
                      ],
                      "placements": [],
                      "placements_on_terrain": true
@@ -573,12 +719,12 @@
                      "ground_radius_m": 0,
                      "sink_m": 0,
                      "area_min": [
-                        804,
-                        774
+                        1828,
+                        1798
                      ],
                      "area_max": [
-                        1244,
-                        1264
+                        2268,
+                        2288
                      ],
                      "placements": [],
                      "placements_on_terrain": true
@@ -608,12 +754,12 @@
                      "ground_radius_m": 0,
                      "sink_m": 0,
                      "area_min": [
-                        804,
-                        774
+                        1828,
+                        1798
                      ],
                      "area_max": [
-                        1244,
-                        1264
+                        2268,
+                        2288
                      ],
                      "placements": [],
                      "placements_on_terrain": true
@@ -713,12 +859,12 @@
                      "ground_radius_m": 0.08,
                      "sink_m": 0.02,
                      "area_min": [
-                        804,
-                        774
+                        1828,
+                        1798
                      ],
                      "area_max": [
-                        1244,
-                        1264
+                        2268,
+                        2288
                      ],
                      "placements": [],
                      "placements_on_terrain": true
@@ -760,7 +906,7 @@
                   }
                ],
                "seed": 11,
-               "max_instances": 800000,
+               "max_instances": 1500000,
                "area_min": [
                   0,
                   0
@@ -879,7 +1025,7 @@
                "detail_normal_texture": "",
                "clipmap_levels": 6,
                "clipmap_cell_m": 0.4,
-               "reflection_mode": "ssr",
+               "reflection_mode": "planar",
                "reflection_strength": 1,
                "caustics_intensity": 0.4,
                "caustics_scale_m": 4,
@@ -932,7 +1078,7 @@
             "Transform": {
                "position": [
                   -62,
-                  0.89,
+                  0.5801457,
                   70
                ],
                "rotation_euler_deg": [
@@ -986,7 +1132,7 @@
             "Transform": {
                "position": [
                   48,
-                  0.8,
+                  0.88427734,
                   64
                ],
                "rotation_euler_deg": [
@@ -1040,7 +1186,7 @@
             "Transform": {
                "position": [
                   -26,
-                  0.84,
+                  0.9660326,
                   62
                ],
                "rotation_euler_deg": [
@@ -1093,9 +1239,9 @@
          "components": {
             "Transform": {
                "position": [
-                  14,
-                  0.98,
-                  70
+                  10,
+                  -0.18885696,
+                  74
                ],
                "rotation_euler_deg": [
                   0,
@@ -1103,13 +1249,13 @@
                   0
                ],
                "scale": [
-                  4.2,
-                  4.2,
-                  4.2
+                  0.85,
+                  0.85,
+                  0.85
                ]
             },
             "MeshRenderer": {
-               "mesh": "assets/fir_a/fir_sapling_2k.processed.glb",
+               "mesh": "assets/fsm_a/fir_sapling_medium_2k.processed.glb",
                "material": "",
                "cast_shadows": true,
                "visible": true,
@@ -1125,9 +1271,9 @@
          "components": {
             "Transform": {
                "position": [
-                  -38,
-                  0.93,
-                  44
+                  -20,
+                  -0.12745422,
+                  77
                ],
                "rotation_euler_deg": [
                   0,
@@ -1135,19 +1281,61 @@
                   0
                ],
                "scale": [
-                  4.5,
-                  4.5,
-                  4.5
+                  0.7,
+                  0.7,
+                  0.7
                ]
             },
             "MeshRenderer": {
-               "mesh": "assets/fir_b/fir_sapling_2k.processed.glb",
+               "mesh": "assets/fsm_b/fir_sapling_medium_2k.processed.glb",
                "material": "",
                "cast_shadows": true,
                "visible": true,
                "lod_enabled": true,
                "lod1_distance": 0,
                "lod2_distance": 0
+            }
+         }
+      },
+      {
+         "id": "fog_lake",
+         "name": "fog_lake",
+         "components": {
+            "Transform": {
+               "position": [
+                  0,
+                  0.5,
+                  165
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  340,
+                  5,
+                  240
+               ]
+            },
+            "LocalFogVolume": {
+               "shape": "box",
+               "density": 0.009,
+               "albedo": [
+                  0.95,
+                  0.96,
+                  0.98
+               ],
+               "height_falloff": 0.5,
+               "edge_softness": 0.6,
+               "noise_strength": 0.9,
+               "noise_scale_m": 20,
+               "wind_mps": [
+                  0.4,
+                  0,
+                  0.2
+               ],
+               "visible": true
             }
          }
       }

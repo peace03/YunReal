@@ -98,8 +98,11 @@ bool is_box_support(const ecs::SceneComponents& c) {
     if (c.mesh_renderer || c.collider) {
         return true;
     }
+    // Volumes, effects and sound zones scale their Transform to their extent: not a body either.
     return !(c.camera || c.directional_light || c.point_light || c.sky_atmosphere ||
-             c.post_process_volume || c.water_surface || c.wind_settings || c.world_partition);
+             c.post_process_volume || c.water_surface || c.wind_settings || c.world_partition ||
+             c.local_fog_volume || c.surface_wetness || c.waterfall || c.vfx_effect || c.decal ||
+             c.reverb_zone || c.ambient_layer || c.audio_source || c.particle_emitter);
 }
 
 std::vector<Box> collect_boxes(const ecs::SceneDocument& doc, std::string_view exclude_id) {
@@ -165,8 +168,9 @@ Result<GroundedPlaceResult> place_grounded(ecs::SceneDocument& doc,
     if (req.entity_id.empty()) {
         return make_error(ErrorCode::InvalidArgument, "place_grounded: entity_id is empty");
     }
-    if (!all_finite({req.x, req.z, req.default_ground_y, req.overlap_search_step}) ||
-        req.overlap_search_step <= 0.0f) {
+    if (!all_finite({req.x, req.z, req.default_ground_y, req.overlap_search_step, req.ground_radius_m,
+                     req.sink_m}) ||
+        req.overlap_search_step <= 0.0f || req.ground_radius_m < 0.0f) {
         return make_error(ErrorCode::InvalidArgument,
                           "place_grounded: non-finite coordinate or non-positive search step",
                           req.entity_id);
@@ -200,15 +204,36 @@ Result<GroundedPlaceResult> place_grounded(ecs::SceneDocument& doc,
         probe_components = *it->components;
     }
     const Half half = estimate_half_extents(probe_components);
+    if (req.pivot != "center" && req.pivot != "base") {
+        return make_error(ErrorCode::InvalidArgument, "place_grounded: pivot must be \"center\" or \"base\"",
+                          req.pivot);
+    }
+    // The overlap box stays centred on the body; only the written pivot drops for "base".
+    const f32 lift = half[1] - req.sink_m;
+    const f32 pivot_drop = req.pivot == "base" ? half[1] : 0.0f;
+    // Slope footprint: the lowest terrain height of the centre and 8 points on the circle.
+    TerrainHeightFn footprint_height = terrain_height;
+    if (terrain_height && req.ground_radius_m > 0.0f) {
+        footprint_height = [&terrain_height, r = req.ground_radius_m](f32 x, f32 z) -> std::optional<f32> {
+            std::optional<f32> low = terrain_height(x, z);
+            for (u32 k = 0; k < 8; ++k) {
+                const f32 a = static_cast<f32>(k) * 0.785398163f;
+                if (const auto h = terrain_height(x + r * std::cos(a), z + r * std::sin(a)); h && (!low || *h < *low)) {
+                    low = h;
+                }
+            }
+            return low;
+        };
+    }
 
     const std::vector<Box> no_boxes;
     const auto evaluate = [&](f32 x, f32 z) {
         const Support s = fixed_support
                               ? Support{.top_y = fixed_support->center[1] + fixed_support->half[1],
                                         .id = fixed_support->id}
-                              : find_support(terrain_only ? no_boxes : others, terrain_height, x, z,
+                              : find_support(terrain_only ? no_boxes : others, footprint_height, x, z,
                                              req.default_ground_y);
-        return std::pair{Box{.center = {x, s.top_y + half[1], z}, .half = half}, s};
+        return std::pair{Box{.center = {x, s.top_y + lift, z}, .half = half}, s};
     };
     const auto is_free = [&](const Box& candidate) {
         return std::ranges::none_of(others,
@@ -247,7 +272,7 @@ Result<GroundedPlaceResult> place_grounded(ecs::SceneDocument& doc,
 
     // Copy the support id before mutating doc.entities (Box ids point into it).
     GroundedPlaceResult result{
-        .final_position = box.center,
+        .final_position = {box.center[0], box.center[1] - pivot_drop, box.center[2]},
         .support_entity_id = support.id ? std::optional<std::string>(*support.id) : std::nullopt,
         .shifted_for_overlap = shifted,
         .on_terrain = support.on_terrain,

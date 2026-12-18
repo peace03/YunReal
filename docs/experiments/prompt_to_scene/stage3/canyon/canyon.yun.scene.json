@@ -134,7 +134,7 @@
                   0.0000135,
                   0.0000331
                ],
-               "mie_scattering": 0.000003996,
+               "mie_scattering": 0.00001,
                "mie_anisotropy": 0.8,
                "planet_radius_km": 6360,
                "atmosphere_height_km": 60,
@@ -159,7 +159,7 @@
                   1
                ],
                "ibl_intensity": 1,
-               "time_of_day_h": 18,
+               "time_of_day_h": 17.7,
                "latitude_deg": 30,
                "day_of_year": 200,
                "north_heading_deg": 0
@@ -179,9 +179,9 @@
                "fog_height_falloff": 0.08,
                "fog_base_height": 0,
                "aerial_perspective_strength": 1,
-               "tonemap_contrast": 1,
+               "tonemap_contrast": 1.08,
                "tonemap_saturation": 1,
-               "tonemap_look": 0,
+               "tonemap_look": 1,
                "auto_exposure_enabled": false,
                "min_ev": -4,
                "max_ev": 8,
@@ -196,12 +196,12 @@
                "motion_blur_enabled": false,
                "shutter_angle_deg": 180,
                "lens_flare_intensity": 0,
-               "vignette_intensity": 0.12,
+               "vignette_intensity": 0.18,
                "chromatic_aberration": 0,
                "white_balance": [
+                  1.06,
                   1,
-                  1,
-                  1
+                  0.9
                ],
                "lut_intensity": 1,
                "contact_shadows_enabled": true,
@@ -242,8 +242,8 @@
                "heightmap_width": 2049,
                "heightmap_height": 2049,
                "sample_spacing_m": 1,
-               "height_scale": 825.8382,
-               "height_offset": -332.26825,
+               "height_scale": 925.0279,
+               "height_offset": -425.43472,
                "splatmaps": [
                   "terrain/canyon_splat.png"
                ],
@@ -284,7 +284,7 @@
                "virtual_texture_pack": "",
                "macro_normal": "terrain/canyon_normal.png",
                "macro_normal_strength": 1,
-               "steep_detail_tiling_m": 0,
+               "steep_detail_tiling_m": 40,
                "steep_detail_strength": 1,
                "detail_fade_start_m": 60,
                "detail_fade_end_m": 220,
@@ -310,7 +310,7 @@
                      "part_materials": [],
                      "lod1_distance_m": 40,
                      "impostor_distance_m": 160,
-                     "cull_distance_m": 1200,
+                     "cull_distance_m": 800,
                      "fade_width_m": 8,
                      "density_per_m2": 0.0008,
                      "min_scale": 2.5,
@@ -345,7 +345,7 @@
                      "part_materials": [],
                      "lod1_distance_m": 40,
                      "impostor_distance_m": 160,
-                     "cull_distance_m": 1200,
+                     "cull_distance_m": 800,
                      "fade_width_m": 8,
                      "density_per_m2": 0.0012,
                      "min_scale": 2.5,
@@ -415,7 +415,7 @@
                      "part_materials": [],
                      "lod1_distance_m": 40,
                      "impostor_distance_m": 0,
-                     "cull_distance_m": 90,
+                     "cull_distance_m": 55,
                      "fade_width_m": 8,
                      "density_per_m2": 0.05,
                      "min_scale": 1.6,
@@ -450,7 +450,7 @@
                      "part_materials": [],
                      "lod1_distance_m": 40,
                      "impostor_distance_m": 0,
-                     "cull_distance_m": 90,
+                     "cull_distance_m": 60,
                      "fade_width_m": 8,
                      "density_per_m2": 0.06,
                      "min_scale": 1.6,
@@ -590,14 +590,14 @@
                      "part_materials": [],
                      "lod1_distance_m": 40,
                      "impostor_distance_m": 160,
-                     "cull_distance_m": 800,
+                     "cull_distance_m": 450,
                      "fade_width_m": 8,
                      "density_per_m2": 0.002,
                      "min_scale": 3,
                      "max_scale": 9,
                      "min_height_m": -1000,
                      "max_height_m": 10000,
-                     "min_normal_y": 0.3,
+                     "min_normal_y": 0.85,
                      "splat_layer": 2,
                      "min_splat_weight": 0.4,
                      "cast_shadows": true,
@@ -605,8 +605,8 @@
                      "branch_flutter": 0,
                      "leaf_jitter": 0,
                      "pivot_wind": false,
-                     "ground_radius_m": 0.8,
-                     "sink_m": 0.1,
+                     "ground_radius_m": 1.4,
+                     "sink_m": 0.3,
                      "area_min": [
                         0,
                         0
@@ -625,14 +625,14 @@
                      "part_materials": [],
                      "lod1_distance_m": 40,
                      "impostor_distance_m": 160,
-                     "cull_distance_m": 700,
+                     "cull_distance_m": 450,
                      "fade_width_m": 8,
                      "density_per_m2": 0.003,
                      "min_scale": 3,
                      "max_scale": 8,
                      "min_height_m": -1000,
                      "max_height_m": 10000,
-                     "min_normal_y": 0.3,
+                     "min_normal_y": 0.85,
                      "splat_layer": 2,
                      "min_splat_weight": 0.4,
                      "cast_shadows": true,
@@ -640,8 +640,8 @@
                      "branch_flutter": 0,
                      "leaf_jitter": 0,
                      "pivot_wind": false,
-                     "ground_radius_m": 1.2,
-                     "sink_m": 0.15,
+                     "ground_radius_m": 1.4,
+                     "sink_m": 0.3,
                      "area_min": [
                         0,
                         0
@@ -660,14 +660,14 @@
                      "part_materials": [],
                      "lod1_distance_m": 40,
                      "impostor_distance_m": 160,
-                     "cull_distance_m": 600,
+                     "cull_distance_m": 450,
                      "fade_width_m": 8,
                      "density_per_m2": 0.003,
                      "min_scale": 3,
                      "max_scale": 8,
                      "min_height_m": -1000,
                      "max_height_m": 10000,
-                     "min_normal_y": 0.4,
+                     "min_normal_y": 0.85,
                      "splat_layer": 2,
                      "min_splat_weight": 0.4,
                      "cast_shadows": true,
@@ -675,8 +675,8 @@
                      "branch_flutter": 0,
                      "leaf_jitter": 0,
                      "pivot_wind": false,
-                     "ground_radius_m": 1,
-                     "sink_m": 0.15,
+                     "ground_radius_m": 1.4,
+                     "sink_m": 0.3,
                      "area_min": [
                         0,
                         0
@@ -885,7 +885,7 @@
             "Transform": {
                "position": [
                   -38,
-                  -0.19,
+                  -0.14219046,
                   -232
                ],
                "rotation_euler_deg": [
@@ -939,7 +939,7 @@
             "Transform": {
                "position": [
                   34,
-                  -0.41,
+                  -0.6602354,
                   -180
                ],
                "rotation_euler_deg": [
@@ -993,7 +993,7 @@
             "Transform": {
                "position": [
                   -32,
-                  0.06,
+                  -0.8800967,
                   -100
                ],
                "rotation_euler_deg": [
@@ -1047,7 +1047,7 @@
             "Transform": {
                "position": [
                   58,
-                  7.26,
+                  -0.31228638,
                   -40
                ],
                "rotation_euler_deg": [
@@ -1101,7 +1101,7 @@
             "Transform": {
                "position": [
                   -55,
-                  -0.53,
+                  -0.5340576,
                   40
                ],
                "rotation_euler_deg": [
@@ -1155,7 +1155,7 @@
             "Transform": {
                "position": [
                   30,
-                  -0.8,
+                  -0.56759477,
                   120
                ],
                "rotation_euler_deg": [
@@ -1209,7 +1209,7 @@
             "Transform": {
                "position": [
                   -26,
-                  -0.44,
+                  -0.41518044,
                   200
                ],
                "rotation_euler_deg": [
@@ -1263,7 +1263,7 @@
             "Transform": {
                "position": [
                   42,
-                  0.13,
+                  -0.5373932,
                   262
                ],
                "rotation_euler_deg": [
@@ -1317,7 +1317,7 @@
             "Transform": {
                "position": [
                   -58,
-                  10.78,
+                  -0.947464,
                   330
                ],
                "rotation_euler_deg": [
@@ -1371,7 +1371,7 @@
             "Transform": {
                "position": [
                   -20,
-                  0.36,
+                  0.060281754,
                   -205
                ],
                "rotation_euler_deg": [
@@ -1425,7 +1425,7 @@
             "Transform": {
                "position": [
                   22,
-                  0.5,
+                  -0.011173487,
                   -62
                ],
                "rotation_euler_deg": [
@@ -1479,7 +1479,7 @@
             "Transform": {
                "position": [
                   16,
-                  0.36,
+                  0.14863336,
                   36
                ],
                "rotation_euler_deg": [
@@ -1533,7 +1533,7 @@
             "Transform": {
                "position": [
                   -14,
-                  0,
+                  0.4308654,
                   150
                ],
                "rotation_euler_deg": [
@@ -1577,6 +1577,48 @@
                "restitution": 0,
                "is_trigger": false,
                "layer": 1
+            }
+         }
+      },
+      {
+         "id": "fog_dust",
+         "name": "fog_dust",
+         "components": {
+            "Transform": {
+               "position": [
+                  0,
+                  2,
+                  -100
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  500,
+                  40,
+                  1400
+               ]
+            },
+            "LocalFogVolume": {
+               "shape": "box",
+               "density": 0.004,
+               "albedo": [
+                  1,
+                  0.86,
+                  0.7
+               ],
+               "height_falloff": 0.06,
+               "edge_softness": 0.6,
+               "noise_strength": 0.6,
+               "noise_scale_m": 30,
+               "wind_mps": [
+                  0.6,
+                  0.1,
+                  0.3
+               ],
+               "visible": true
             }
          }
       }

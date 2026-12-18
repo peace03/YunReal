@@ -20,7 +20,7 @@ Both `yunreal_cli --mcp` (stdio JSON-RPC 2.0) and a running `yunreal_editor` / `
 | `script.reload` | `module_path` (or `"all"`) | Compile duration (ms), success or TypeScript/QuickJS diagnostics |
 | `sim.step` | `steps`, `fixed_dt`, `seed` | Deterministic post-step entity diffs, physics contacts, console logs |
 | `render.capture_review_pack` | `bounds_min/max`, `views[]` (최대 12), `output_dir`, optional `camera_transform_pointer`, `frames`(기본 16) | 6방위(hero·4방위 궤도·top_down) 캡처 + Rec.709 노출/암부/클리핑 자동 경고(`review_report.json`), 카메라 RAII 복구 |
-| `scene.place_grounded` | `entity_id`, `x`, `z`, `avoid_overlap`, optional `support_entity_id` | 지지체 상단면 자동 접지 + 겹침 나선 회피 배치 후 라이브 월드 반영 |
+| `scene.place_grounded` | `entity_id`, `x`, `z`, `avoid_overlap`, optional `support_entity_id`, `pivot`(`center`/`base`), `ground_radius_m`, `sink_m` | 지지체 상단면 자동 접지 + 겹침 나선 회피 배치 후 라이브 월드 반영. `pivot: "base"`는 바닥 피벗 메시(스캔·나무·소품)의 피벗을 지지면에 놓고, `ground_radius_m`은 중심과 원 위 8점 중 가장 낮은 지형을 쓰며(비탈 발자국), `sink_m`만큼 묻는다(음수면 띄움). 안개·젖음·폭포·VFX·데칼·소리 영역 같은 볼륨 엔티티는 지지체로 보지 않는다 |
 | `scene.scatter_grounded` | `id_prefix`, `count`, `min/max_x/z`, `min_spacing`, `seed` | 결정론적 시드 기반 다중 엔티티 바닥 접지 산포 배치 |
 | `scene.checkpoint` | `label` | 현재 씬 JSON 스냅샷 저장(최대 32 FIFO) 및 체크포인트 목록 반환 |
 | `scene.rollback` | optional `id` (생략 시 최신) | 지정/최신 체크포인트로 원자적 롤백(적용 실패 시 스택 보존) |

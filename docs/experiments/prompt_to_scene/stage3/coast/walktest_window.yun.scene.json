@@ -17,13 +17,13 @@
          "components": {
             "Transform": {
                "position": [
-                  -95,
-                  2.8,
-                  50
+                  -112,
+                  4.7921996,
+                  30
                ],
                "rotation_euler_deg": [
-                  2,
-                  -104,
+                  -5,
+                  -100,
                   0
                ],
                "scale": [
@@ -134,14 +134,14 @@
                   0.0000135,
                   0.0000331
                ],
-               "mie_scattering": 0.000003996,
+               "mie_scattering": 0.000008,
                "mie_anisotropy": 0.8,
                "planet_radius_km": 6360,
                "atmosphere_height_km": 60,
                "ozone_density": 1,
                "dynamic_sky": true,
                "cloud_enabled": true,
-               "cloud_coverage": 0.28,
+               "cloud_coverage": 0.35,
                "cloud_type": 0.5,
                "cloud_density": 0.6,
                "cloud_base_m": 1800,
@@ -159,7 +159,7 @@
                   1
                ],
                "ibl_intensity": 1,
-               "time_of_day_h": 15.2,
+               "time_of_day_h": 16,
                "latitude_deg": 38,
                "day_of_year": 200,
                "north_heading_deg": 150
@@ -179,9 +179,9 @@
                "fog_height_falloff": 0.08,
                "fog_base_height": 0,
                "aerial_perspective_strength": 1,
-               "tonemap_contrast": 1,
+               "tonemap_contrast": 1.08,
                "tonemap_saturation": 1,
-               "tonemap_look": 0,
+               "tonemap_look": 1,
                "auto_exposure_enabled": false,
                "min_ev": -4,
                "max_ev": 8,
@@ -196,12 +196,12 @@
                "motion_blur_enabled": false,
                "shutter_angle_deg": 180,
                "lens_flare_intensity": 0,
-               "vignette_intensity": 0.12,
+               "vignette_intensity": 0.18,
                "chromatic_aberration": 0,
                "white_balance": [
+                  1.02,
                   1,
-                  1,
-                  1
+                  0.97
                ],
                "lut_intensity": 1,
                "contact_shadows_enabled": true,
@@ -242,8 +242,8 @@
                "heightmap_width": 2049,
                "heightmap_height": 2049,
                "sample_spacing_m": 1,
-               "height_scale": 205.35173,
-               "height_offset": -28,
+               "height_scale": 488.6755,
+               "height_offset": -308.33423,
                "splatmaps": [
                   "terrain/coast_splat.png"
                ],
@@ -284,11 +284,11 @@
                "virtual_texture_pack": "",
                "macro_normal": "terrain/coast_normal.png",
                "macro_normal_strength": 1,
-               "steep_detail_tiling_m": 0,
+               "steep_detail_tiling_m": 40,
                "steep_detail_strength": 1,
                "detail_fade_start_m": 60,
                "detail_fade_end_m": 220,
-               "macro_tint_strength": 0.6,
+               "macro_tint_strength": 0.3,
                "macro_tint_blur_m": 4,
                "anti_tiling": true,
                "compress_layers": true,
@@ -312,7 +312,7 @@
                      "impostor_distance_m": 140,
                      "cull_distance_m": 1500,
                      "fade_width_m": 8,
-                     "density_per_m2": 0.0012,
+                     "density_per_m2": 0.004,
                      "min_scale": 0.8,
                      "max_scale": 1.3,
                      "min_height_m": 8,
@@ -363,12 +363,12 @@
                      "ground_radius_m": 0,
                      "sink_m": 0,
                      "area_min": [
-                        0,
-                        0
+                        574,
+                        624
                      ],
                      "area_max": [
-                        0,
-                        0
+                        1174,
+                        1424
                      ],
                      "placements": [],
                      "placements_on_terrain": true
@@ -398,12 +398,12 @@
                      "ground_radius_m": 0,
                      "sink_m": 0,
                      "area_min": [
-                        0,
-                        0
+                        574,
+                        624
                      ],
                      "area_max": [
-                        0,
-                        0
+                        1174,
+                        1424
                      ],
                      "placements": [],
                      "placements_on_terrain": true
@@ -433,12 +433,12 @@
                      "ground_radius_m": 0,
                      "sink_m": 0,
                      "area_min": [
-                        0,
-                        0
+                        574,
+                        624
                      ],
                      "area_max": [
-                        0,
-                        0
+                        1174,
+                        1424
                      ],
                      "placements": [],
                      "placements_on_terrain": true
@@ -468,12 +468,12 @@
                      "ground_radius_m": 0,
                      "sink_m": 0,
                      "area_min": [
-                        0,
-                        0
+                        574,
+                        624
                      ],
                      "area_max": [
-                        0,
-                        0
+                        1174,
+                        1424
                      ],
                      "placements": [],
                      "placements_on_terrain": true
@@ -487,9 +487,9 @@
                      "impostor_distance_m": 0,
                      "cull_distance_m": 60,
                      "fade_width_m": 8,
-                     "density_per_m2": 1.5,
-                     "min_scale": 1,
-                     "max_scale": 2.2,
+                     "density_per_m2": 6,
+                     "min_scale": 3,
+                     "max_scale": 6,
                      "min_height_m": 1.9,
                      "max_height_m": 10000,
                      "min_normal_y": 0.6,
@@ -503,12 +503,12 @@
                      "ground_radius_m": 0,
                      "sink_m": 0,
                      "area_min": [
-                        0,
-                        0
+                        874,
+                        884
                      ],
                      "area_max": [
-                        0,
-                        0
+                        964,
+                        1164
                      ],
                      "placements": [],
                      "placements_on_terrain": true
@@ -522,9 +522,9 @@
                      "impostor_distance_m": 0,
                      "cull_distance_m": 50,
                      "fade_width_m": 8,
-                     "density_per_m2": 0.4,
-                     "min_scale": 3,
-                     "max_scale": 5,
+                     "density_per_m2": 5,
+                     "min_scale": 1,
+                     "max_scale": 2,
                      "min_height_m": 1.7,
                      "max_height_m": 10000,
                      "min_normal_y": 0.6,
@@ -538,12 +538,12 @@
                      "ground_radius_m": 0,
                      "sink_m": 0,
                      "area_min": [
-                        0,
-                        0
+                        874,
+                        884
                      ],
                      "area_max": [
-                        0,
-                        0
+                        964,
+                        1164
                      ],
                      "placements": [],
                      "placements_on_terrain": true
@@ -557,9 +557,9 @@
                      "impostor_distance_m": 0,
                      "cull_distance_m": 45,
                      "fade_width_m": 8,
-                     "density_per_m2": 0.05,
+                     "density_per_m2": 0.015,
                      "min_scale": 1.5,
-                     "max_scale": 6,
+                     "max_scale": 3,
                      "min_height_m": -1000,
                      "max_height_m": 10000,
                      "min_normal_y": 0.6,
@@ -573,12 +573,12 @@
                      "ground_radius_m": 0,
                      "sink_m": 0,
                      "area_min": [
-                        0,
-                        0
+                        874,
+                        874
                      ],
                      "area_max": [
-                        0,
-                        0
+                        1084,
+                        1174
                      ],
                      "placements": [],
                      "placements_on_terrain": true
@@ -592,9 +592,9 @@
                      "impostor_distance_m": 0,
                      "cull_distance_m": 40,
                      "fade_width_m": 8,
-                     "density_per_m2": 0.04,
+                     "density_per_m2": 0.012,
                      "min_scale": 1.5,
-                     "max_scale": 5,
+                     "max_scale": 3,
                      "min_height_m": -1000,
                      "max_height_m": 10000,
                      "min_normal_y": 0.6,
@@ -608,12 +608,12 @@
                      "ground_radius_m": 0,
                      "sink_m": 0,
                      "area_min": [
-                        0,
-                        0
+                        874,
+                        874
                      ],
                      "area_max": [
-                        0,
-                        0
+                        1084,
+                        1174
                      ],
                      "placements": [],
                      "placements_on_terrain": true
@@ -627,9 +627,9 @@
                      "impostor_distance_m": 0,
                      "cull_distance_m": 40,
                      "fade_width_m": 8,
-                     "density_per_m2": 0.03,
+                     "density_per_m2": 0.01,
                      "min_scale": 2,
-                     "max_scale": 7,
+                     "max_scale": 3,
                      "min_height_m": -1000,
                      "max_height_m": 10000,
                      "min_normal_y": 0.6,
@@ -643,12 +643,12 @@
                      "ground_radius_m": 0,
                      "sink_m": 0,
                      "area_min": [
-                        0,
-                        0
+                        874,
+                        874
                      ],
                      "area_max": [
-                        0,
-                        0
+                        1084,
+                        1174
                      ],
                      "placements": [],
                      "placements_on_terrain": true
@@ -678,12 +678,12 @@
                      "ground_radius_m": 0,
                      "sink_m": 0,
                      "area_min": [
-                        0,
-                        0
+                        574,
+                        624
                      ],
                      "area_max": [
-                        0,
-                        0
+                        1174,
+                        1424
                      ],
                      "placements": [],
                      "placements_on_terrain": true
@@ -721,9 +721,9 @@
                   0.03
                ],
                "tip_color": [
-                  0.26,
-                  0.27,
-                  0.12
+                  0.36,
+                  0.34,
+                  0.17
                ],
                "color_variation": 0.45,
                "ground_blend": 0.3,
@@ -735,7 +735,7 @@
                "patch_size_m": 8,
                "patch_coverage": 0.75,
                "layer_density": [
-                  0,
+                  0.5,
                   0,
                   0,
                   1,
@@ -745,7 +745,7 @@
                   0
                ],
                "min_normal_y": 0.8,
-               "min_altitude_m": 3,
+               "min_altitude_m": 2.2,
                "max_altitude_m": 10000,
                "wind_response": 1,
                "recover_time_s": 2,
@@ -797,13 +797,13 @@
                   0.18,
                   0.22
                ],
-               "scatter_strength": 0.6,
+               "scatter_strength": 0.45,
                "max_depth_m": 60,
                "edge_fade_m": 0.15,
-               "shore_foam_depth_m": 0.7,
-               "shore_foam_intensity": 0.6,
+               "shore_foam_depth_m": 0.6,
+               "shore_foam_intensity": 0.5,
                "crest_foam_threshold": 0.3,
-               "crest_foam_intensity": 0.8,
+               "crest_foam_intensity": 0.5,
                "foam_texture": "",
                "shore_foam_mask": "",
                "detail_normal_texture": "",
@@ -829,7 +829,7 @@
                "wave_spectrum": "jonswap",
                "fetch_km": 300,
                "detiling": 1,
-               "shallow_depth_m": 3,
+               "shallow_depth_m": 2.5,
                "ssr_max_distance_m": 3000,
                "foam_decay_s": 3,
                "whitecaps_from_wind": true
@@ -852,114 +852,6 @@
                "interaction_radius_m": 0.8,
                "interaction_strength": 1,
                "enabled": true
-            }
-         }
-      },
-      {
-         "id": "cliff01",
-         "name": "cliff01",
-         "components": {
-            "Transform": {
-               "position": [
-                  86,
-                  -1.5,
-                  112
-               ],
-               "rotation_euler_deg": [
-                  0,
-                  -39,
-                  0
-               ],
-               "scale": [
-                  1,
-                  1.6,
-                  1
-               ]
-            },
-            "MeshRenderer": {
-               "mesh": "assets/cliff01/coastal_cliff_01_2k.processed.glb",
-               "material": "",
-               "cast_shadows": true,
-               "visible": true,
-               "lod_enabled": true,
-               "lod1_distance": 0,
-               "lod2_distance": 0
-            },
-            "RigidBody": {
-               "motion_type": "static",
-               "mass": 1,
-               "linear_damping": 0.05,
-               "angular_damping": 0.05,
-               "gravity_factor": 1,
-               "allow_sleeping": true
-            },
-            "Collider": {
-               "shape": "mesh",
-               "half_extents": [
-                  0.5,
-                  0.5,
-                  0.5
-               ],
-               "radius": 0.5,
-               "height": 1,
-               "friction": 0.6,
-               "restitution": 0,
-               "is_trigger": false,
-               "layer": 1
-            }
-         }
-      },
-      {
-         "id": "cliff02",
-         "name": "cliff02",
-         "components": {
-            "Transform": {
-               "position": [
-                  98,
-                  -1.5,
-                  -127
-               ],
-               "rotation_euler_deg": [
-                  0,
-                  214,
-                  0
-               ],
-               "scale": [
-                  1,
-                  1.6,
-                  1
-               ]
-            },
-            "MeshRenderer": {
-               "mesh": "assets/cliff02/coastal_cliff_02_2k.processed.glb",
-               "material": "",
-               "cast_shadows": true,
-               "visible": true,
-               "lod_enabled": true,
-               "lod1_distance": 0,
-               "lod2_distance": 0
-            },
-            "RigidBody": {
-               "motion_type": "static",
-               "mass": 1,
-               "linear_damping": 0.05,
-               "angular_damping": 0.05,
-               "gravity_factor": 1,
-               "allow_sleeping": true
-            },
-            "Collider": {
-               "shape": "mesh",
-               "half_extents": [
-                  0.5,
-                  0.5,
-                  0.5
-               ],
-               "radius": 0.5,
-               "height": 1,
-               "friction": 0.6,
-               "restitution": 0,
-               "is_trigger": false,
-               "layer": 1
             }
          }
       },
@@ -1256,6 +1148,750 @@
             },
             "MeshRenderer": {
                "mesh": "assets/landrocks03/coast_land_rocks_03_2k.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "mesh",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.5,
+               "height": 1,
+               "friction": 0.6,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "fog_spray",
+         "name": "fog_spray",
+         "components": {
+            "Transform": {
+               "position": [
+                  -60,
+                  0.5,
+                  0
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  200,
+                  8,
+                  300
+               ]
+            },
+            "LocalFogVolume": {
+               "shape": "box",
+               "density": 0.02,
+               "albedo": [
+                  0.92,
+                  0.94,
+                  0.96
+               ],
+               "height_falloff": 0.45,
+               "edge_softness": 0.6,
+               "noise_strength": 0.8,
+               "noise_scale_m": 6,
+               "wind_mps": [
+                  -1,
+                  0.1,
+                  0.2
+               ],
+               "visible": true
+            }
+         }
+      },
+      {
+         "id": "cove_cliff_0",
+         "name": "cove_cliff_0",
+         "components": {
+            "Transform": {
+               "position": [
+                  52.85,
+                  -1.5,
+                  118.71
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  19.8,
+                  0
+               ],
+               "scale": [
+                  1.33,
+                  1.04,
+                  1.33
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "assets/cliff02/coastal_cliff_02_2k.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "mesh",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.5,
+               "height": 1,
+               "friction": 0.6,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "cove_cliff_1",
+         "name": "cove_cliff_1",
+         "components": {
+            "Transform": {
+               "position": [
+                  4.58,
+                  -1.5,
+                  131.14
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0.4,
+                  0
+               ],
+               "scale": [
+                  1.03,
+                  1.3,
+                  1.03
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "assets/cliff02/coastal_cliff_02_2k.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "mesh",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.5,
+               "height": 1,
+               "friction": 0.6,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "cove_cliff_2",
+         "name": "cove_cliff_2",
+         "components": {
+            "Transform": {
+               "position": [
+                  -43.86,
+                  -1.5,
+                  120.49
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  -20.8,
+                  0
+               ],
+               "scale": [
+                  1.03,
+                  1.05,
+                  1.03
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "assets/cliff02/coastal_cliff_02_2k.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "mesh",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.5,
+               "height": 1,
+               "friction": 0.6,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "cove_cliff_3",
+         "name": "cove_cliff_3",
+         "components": {
+            "Transform": {
+               "position": [
+                  -87.35,
+                  -1.5,
+                  97.02
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  -38.1,
+                  0
+               ],
+               "scale": [
+                  1.06,
+                  1.13,
+                  1.06
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "assets/cliff02/coastal_cliff_02_2k.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "mesh",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.5,
+               "height": 1,
+               "friction": 0.6,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "cove_cliff_4",
+         "name": "cove_cliff_4",
+         "components": {
+            "Transform": {
+               "position": [
+                  -118.43,
+                  -1.5,
+                  57.76
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  -58.6,
+                  0
+               ],
+               "scale": [
+                  1.29,
+                  1.24,
+                  1.29
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "assets/cliff02/coastal_cliff_02_2k.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "mesh",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.5,
+               "height": 1,
+               "friction": 0.6,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "cove_cliff_5",
+         "name": "cove_cliff_5",
+         "components": {
+            "Transform": {
+               "position": [
+                  -133.53,
+                  -1.5,
+                  9.34
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  -91.4,
+                  0
+               ],
+               "scale": [
+                  1.43,
+                  1.17,
+                  1.43
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "assets/cliff02/coastal_cliff_02_2k.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "mesh",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.5,
+               "height": 1,
+               "friction": 0.6,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "cove_cliff_6",
+         "name": "cove_cliff_6",
+         "components": {
+            "Transform": {
+               "position": [
+                  -122.56,
+                  -1.5,
+                  -39.82
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  -112.6,
+                  0
+               ],
+               "scale": [
+                  1.15,
+                  1.49,
+                  1.15
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "assets/cliff02/coastal_cliff_02_2k.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "mesh",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.5,
+               "height": 1,
+               "friction": 0.6,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "cove_cliff_7",
+         "name": "cove_cliff_7",
+         "components": {
+            "Transform": {
+               "position": [
+                  -98.88,
+                  -1.5,
+                  -82.97
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  -129,
+                  0
+               ],
+               "scale": [
+                  1.32,
+                  1.22,
+                  1.32
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "assets/cliff02/coastal_cliff_02_2k.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "mesh",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.5,
+               "height": 1,
+               "friction": 0.6,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "cove_cliff_8",
+         "name": "cove_cliff_8",
+         "components": {
+            "Transform": {
+               "position": [
+                  -61.64,
+                  -1.5,
+                  -115.92
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  -157.2,
+                  0
+               ],
+               "scale": [
+                  1.03,
+                  1.12,
+                  1.03
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "assets/cliff02/coastal_cliff_02_2k.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "mesh",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.5,
+               "height": 1,
+               "friction": 0.6,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "cove_cliff_9",
+         "name": "cove_cliff_9",
+         "components": {
+            "Transform": {
+               "position": [
+                  -13.81,
+                  -1.5,
+                  -131.36
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  -174.9,
+                  0
+               ],
+               "scale": [
+                  1.16,
+                  1.35,
+                  1.16
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "assets/cliff02/coastal_cliff_02_2k.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "mesh",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.5,
+               "height": 1,
+               "friction": 0.6,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "cove_cliff_10",
+         "name": "cove_cliff_10",
+         "components": {
+            "Transform": {
+               "position": [
+                  44.71,
+                  -1.5,
+                  -122.84
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  -202.4,
+                  0
+               ],
+               "scale": [
+                  1.4,
+                  1.42,
+                  1.4
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "assets/cliff02/coastal_cliff_02_2k.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "mesh",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.5,
+               "height": 1,
+               "friction": 0.6,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "head_cliff_1",
+         "name": "head_cliff_1",
+         "components": {
+            "Transform": {
+               "position": [
+                  43.3,
+                  -2,
+                  133.1
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  18.6,
+                  0
+               ],
+               "scale": [
+                  1.5,
+                  2.6,
+                  1.5
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "assets/cliff02/coastal_cliff_02_2k.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "mesh",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.5,
+               "height": 1,
+               "friction": 0.6,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "head_cliff_2",
+         "name": "head_cliff_2",
+         "components": {
+            "Transform": {
+               "position": [
+                  43.3,
+                  -2,
+                  -133.1
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  -193.8,
+                  0
+               ],
+               "scale": [
+                  1.5,
+                  2.6,
+                  1.5
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "assets/cliff02/coastal_cliff_02_2k.processed.glb",
                "material": "",
                "cast_shadows": true,
                "visible": true,

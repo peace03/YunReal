@@ -186,9 +186,9 @@
        "components": {
         "Transform": {
          "position": [
-          -1024,
+          -2048,
           0,
-          -1024
+          -2048
          ],
          "rotation_euler_deg": [
           0,
@@ -203,11 +203,11 @@
         },
         "Terrain": {
          "heightmap": "terrain/meadow.r16",
-         "heightmap_width": 2049,
-         "heightmap_height": 2049,
+         "heightmap_width": 4097,
+         "heightmap_height": 4097,
          "sample_spacing_m": 1,
-         "height_scale": 558.4507,
-         "height_offset": -7.3610873,
+         "height_scale": 990.94476,
+         "height_offset": -7.340958,
          "splatmaps": [
           "terrain/meadow_splat.png"
          ],

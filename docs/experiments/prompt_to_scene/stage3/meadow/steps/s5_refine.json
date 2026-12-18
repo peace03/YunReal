@@ -1,0 +1,664 @@
+[
+ {
+  "tool": "scene.load",
+  "args": {
+   "scene_path": "docs/experiments/prompt_to_scene/stage3/meadow/meadow.yun.scene.json"
+  }
+ },
+ {
+  "tool": "scene.apply_look_preset",
+  "args": {
+   "look_preset": "alpine_early_morning",
+   "look_pack_path": "../biome_looks.json"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/3/area_min",
+     "value": [
+      1828,
+      1798
+     ]
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/3/area_max",
+     "value": [
+      2268,
+      2288
+     ]
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/4/area_min",
+     "value": [
+      1828,
+      1798
+     ]
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/4/area_max",
+     "value": [
+      2268,
+      2288
+     ]
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/5/area_min",
+     "value": [
+      1828,
+      1798
+     ]
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/5/area_max",
+     "value": [
+      2268,
+      2288
+     ]
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/6/area_min",
+     "value": [
+      1828,
+      1798
+     ]
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/6/area_max",
+     "value": [
+      2268,
+      2288
+     ]
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/7/area_min",
+     "value": [
+      1828,
+      1798
+     ]
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/7/area_max",
+     "value": [
+      2268,
+      2288
+     ]
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/8/area_min",
+     "value": [
+      1828,
+      1798
+     ]
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/8/area_max",
+     "value": [
+      2268,
+      2288
+     ]
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/11/area_min",
+     "value": [
+      1828,
+      1798
+     ]
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/11/area_max",
+     "value": [
+      2268,
+      2288
+     ]
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/0/mesh",
+     "value": "assets/fsm_a/fir_sapling_medium_2k.processed.glb"
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/0/lod1_mesh",
+     "value": "assets/fsm_a_lod1/fir_sapling_medium_2k.processed.glb"
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/0/min_scale",
+     "value": 0.55
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/0/max_scale",
+     "value": 1.0
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/0/lod1_distance_m",
+     "value": 45
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/0/impostor_distance_m",
+     "value": 140
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/0/pivot_wind",
+     "value": true
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/1/mesh",
+     "value": "assets/fsm_b/fir_sapling_medium_2k.processed.glb"
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/1/lod1_mesh",
+     "value": "assets/fsm_b_lod1/fir_sapling_medium_2k.processed.glb"
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/1/min_scale",
+     "value": 0.55
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/1/max_scale",
+     "value": 1.0
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/1/lod1_distance_m",
+     "value": 45
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/1/impostor_distance_m",
+     "value": 140
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/1/pivot_wind",
+     "value": true
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/2/mesh",
+     "value": "assets/fsm_a/fir_sapling_medium_2k.processed.glb"
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/2/lod1_mesh",
+     "value": "assets/fsm_a_lod1/fir_sapling_medium_2k.processed.glb"
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/2/min_scale",
+     "value": 0.55
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/2/max_scale",
+     "value": 1.0
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/2/lod1_distance_m",
+     "value": 45
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/2/impostor_distance_m",
+     "value": 140
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/2/pivot_wind",
+     "value": true
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/0/density_per_m2",
+     "value": 0.0006
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/1/density_per_m2",
+     "value": 0.0005
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/2/density_per_m2",
+     "value": 0.001
+    },
+    {
+     "op": "replace",
+     "path": "/entities/10/components/MeshRenderer/mesh",
+     "value": "assets/fsm_a/fir_sapling_medium_2k.processed.glb"
+    },
+    {
+     "op": "replace",
+     "path": "/entities/11/components/MeshRenderer/mesh",
+     "value": "assets/fsm_b/fir_sapling_medium_2k.processed.glb"
+    },
+    {
+     "op": "replace",
+     "path": "/entities/10/components/Transform/scale",
+     "value": [
+      0.85,
+      0.85,
+      0.85
+     ]
+    },
+    {
+     "op": "replace",
+     "path": "/entities/11/components/Transform/scale",
+     "value": [
+      0.7,
+      0.7,
+      0.7
+     ]
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/0/density_per_m2",
+     "value": 0.0007
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/0/area_min",
+     "value": [
+      1828,
+      1798
+     ]
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/0/area_max",
+     "value": [
+      2268,
+      2288
+     ]
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/1/density_per_m2",
+     "value": 0.0005
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/1/area_min",
+     "value": [
+      1828,
+      1798
+     ]
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/1/area_max",
+     "value": [
+      2268,
+      2288
+     ]
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/0/placements",
+     "value": [
+      {
+       "position": [
+        1898.7374101693383,
+        0,
+        2154.450721935564
+       ],
+       "yaw_deg": 286.2696836036508,
+       "scale": 1.12
+      },
+      {
+       "position": [
+        1921.4393914484397,
+        0,
+        2168.5339499799925
+       ],
+       "yaw_deg": 10.441882182101306,
+       "scale": 0.91
+      },
+      {
+       "position": [
+        1990.66014030199,
+        0,
+        2383.8938473188214
+       ],
+       "yaw_deg": 324.3241770302242,
+       "scale": 0.75
+      },
+      {
+       "position": [
+        2012.814414286693,
+        0,
+        2396.479436995719
+       ],
+       "yaw_deg": 195.75390932493497,
+       "scale": 0.96
+      },
+      {
+       "position": [
+        2140.0786851375333,
+        0,
+        2161.300378802783
+       ],
+       "yaw_deg": 100.61365176399971,
+       "scale": 1.11
+      },
+      {
+       "position": [
+        2167.5943527097747,
+        0,
+        2149.957625274148
+       ],
+       "yaw_deg": 286.9729169152336,
+       "scale": 0.76
+      },
+      {
+       "position": [
+        2188.7047151227966,
+        0,
+        2370.7601953953017
+       ],
+       "yaw_deg": 0.6389503929124718,
+       "scale": 1.09
+      },
+      {
+       "position": [
+        2106.2567382949705,
+        0,
+        2391.2928870153482
+       ],
+       "yaw_deg": 353.6715991773331,
+       "scale": 1.09
+      },
+      {
+       "position": [
+        1876.7358310064815,
+        0,
+        2375.7688679337007
+       ],
+       "yaw_deg": 194.12044879349182,
+       "scale": 1.01
+      },
+      {
+       "position": [
+        2221.228677087203,
+        0,
+        2170.645856006528
+       ],
+       "yaw_deg": 248.63109879848696,
+       "scale": 1.13
+      }
+     ]
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/species/1/placements",
+     "value": [
+      {
+       "position": [
+        1910.362450065459,
+        0,
+        2158.792733387123
+       ],
+       "yaw_deg": 130.0283765000583,
+       "scale": 0.77
+      },
+      {
+       "position": [
+        2153.874211457244,
+        0,
+        2155.3908382802542
+       ],
+       "yaw_deg": 108.4892762770065,
+       "scale": 0.97
+      },
+      {
+       "position": [
+        1997.020298716246,
+        0,
+        2392.067605497286
+       ],
+       "yaw_deg": 121.64287018603144,
+       "scale": 0.84
+      },
+      {
+       "position": [
+        2199.9111084478823,
+        0,
+        2384.8844711197803
+       ],
+       "yaw_deg": 113.68551810471986,
+       "scale": 0.92
+      },
+      {
+       "position": [
+        2079.2280148048453,
+        0,
+        2408.342005577215
+       ],
+       "yaw_deg": 351.03584273192473,
+       "scale": 0.71
+      },
+      {
+       "position": [
+        1864.4987701337477,
+        0,
+        2180.069285336329
+       ],
+       "yaw_deg": 6.504312736270843,
+       "scale": 1.05
+      }
+     ]
+    },
+    {
+     "op": "add",
+     "path": "/entities/4/components/Transform/position",
+     "value": [
+      -2048,
+      0,
+      -2048
+     ]
+    },
+    {
+     "op": "add",
+     "path": "/entities/4/components/Terrain/heightmap_width",
+     "value": 4097
+    },
+    {
+     "op": "add",
+     "path": "/entities/4/components/Terrain/heightmap_height",
+     "value": 4097
+    },
+    {
+     "op": "add",
+     "path": "/entities/4/components/Terrain/height_offset",
+     "value": -7.340958
+    },
+    {
+     "op": "add",
+     "path": "/entities/4/components/Terrain/height_scale",
+     "value": 990.94476
+    },
+    {
+     "op": "add",
+     "path": "/entities/4/components/Terrain/steep_detail_tiling_m",
+     "value": 40
+    },
+    {
+     "op": "add",
+     "path": "/entities/4/components/Terrain/clipmap_levels",
+     "value": 10
+    },
+    {
+     "op": "add",
+     "path": "/entities/4/components/FoliageField/max_instances",
+     "value": 1500000
+    },
+    {
+     "op": "add",
+     "path": "/entities/5/components/WaterSurface/ssr_max_distance_m",
+     "value": 4000
+    },
+    {
+     "op": "add",
+     "path": "/entities/5/components/WaterSurface/reflection_mode",
+     "value": "planar"
+    },
+    {
+     "op": "add",
+     "path": "/entities/-",
+     "value": {
+      "id": "fog_lake",
+      "name": "fog_lake",
+      "components": {
+       "Transform": {
+        "position": [
+         0,
+         0.5,
+         165
+        ],
+        "rotation_euler_deg": [
+         0,
+         0,
+         0
+        ],
+        "scale": [
+         340,
+         5,
+         240
+        ]
+       },
+       "LocalFogVolume": {
+        "shape": "box",
+        "density": 0.009,
+        "albedo": [
+         0.95,
+         0.96,
+         0.98
+        ],
+        "height_falloff": 0.5,
+        "edge_softness": 0.6,
+        "noise_strength": 0.9,
+        "noise_scale_m": 20,
+        "wind_mps": [
+         0.4,
+         0,
+         0.2
+        ],
+        "visible": true
+       }
+      }
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "scene.place_grounded",
+  "args": {
+   "entity_id": "player",
+   "x": -8,
+   "z": 52,
+   "pivot": "base",
+   "sink_m": -1.6
+  }
+ },
+ {
+  "tool": "scene.place_grounded",
+  "args": {
+   "entity_id": "b1",
+   "x": -62,
+   "z": 70,
+   "pivot": "base",
+   "ground_radius_m": 2.0,
+   "sink_m": 0.35
+  }
+ },
+ {
+  "tool": "scene.place_grounded",
+  "args": {
+   "entity_id": "b2",
+   "x": 48,
+   "z": 64,
+   "pivot": "base",
+   "ground_radius_m": 1.5,
+   "sink_m": 0.25
+  }
+ },
+ {
+  "tool": "scene.place_grounded",
+  "args": {
+   "entity_id": "b3",
+   "x": -26,
+   "z": 62,
+   "pivot": "base",
+   "ground_radius_m": 1.2,
+   "sink_m": 0.2
+  }
+ },
+ {
+  "tool": "scene.place_grounded",
+  "args": {
+   "entity_id": "p1",
+   "x": 10,
+   "z": 74,
+   "pivot": "base",
+   "ground_radius_m": 0.3,
+   "sink_m": 0.05
+  }
+ },
+ {
+  "tool": "scene.place_grounded",
+  "args": {
+   "entity_id": "p2",
+   "x": -20,
+   "z": 77,
+   "pivot": "base",
+   "ground_radius_m": 0.3,
+   "sink_m": 0.05
+  }
+ },
+ {
+  "tool": "scene.save",
+  "args": {
+   "scene_path": "docs/experiments/prompt_to_scene/stage3/meadow/meadow.yun.scene.json"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/stage3/meadow/out/s5_player",
+   "frames": 48,
+   "camera_entity": "player"
+  }
+ }
+]

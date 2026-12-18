@@ -2,7 +2,7 @@
 
 3단계 수직 슬라이스 3종([`../LOG_S3.md`](../LOG_S3.md))이 쓰는 외부 에셋의 출처와 라이선스를 모읍니다.
 
-- 출처: 모두 Poly Haven(<https://polyhaven.com>)입니다. 받기 목록은 [`assets.urls.txt`](assets.urls.txt), 크기·md5·sha256·URL은 [`assets.lock.txt`](assets.lock.txt)에 고정했습니다(45종, 파일 233개).
+- 출처: 모두 Poly Haven(<https://polyhaven.com>)입니다. 받기 목록은 [`assets.urls.txt`](assets.urls.txt), 크기·md5·sha256·URL은 [`assets.lock.txt`](assets.lock.txt)에 고정했습니다(46종, 파일 242개).
 - 라이선스: 전부 **CC0 1.0 Universal**(퍼블릭 도메인 헌정, <https://polyhaven.com/license>)입니다. 저작자 표기 의무는 없지만, 출처를 남기려고 Poly Haven이 표기한 저작자를 적습니다(Poly Haven 공개 API `info` 기준).
 - 저장소에는 에셋 파일을 넣지 않습니다. `../scene_d/tools/fetch_assets.ps1 -Dir docs/experiments/prompt_to_scene/stage3`가 `_dl/`(git 제외)로 받고 md5를 확인합니다. 엔진 가져오기 결과(`<장면>/assets/`)·지형(`<장면>/terrain/`)·캡처(`<장면>/out/`)도 git 제외입니다.
 - 받았지만 최종 장면에 쓰지 않은 것도 목록에 남겼습니다(반복 중 비교용).
@@ -54,3 +54,4 @@
 | [Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock) | 텍스처 | 초원 | Rob Tuytel(All) |
 | [Grass Path 3](https://polyhaven.com/a/grass_path_3) | 텍스처 | 초원 | Rob Tuytel(All) |
 | [Fir Sapling](https://polyhaven.com/a/fir_sapling) | 모델 | 초원 | Rob Tuytel(photography), Rico Cilliers(modeling) |
+| [Fir Sapling Medium](https://polyhaven.com/a/fir_sapling_medium) | 모델 | 초원(마일스톤 1단계 추가) | Rob Tuytel(photography), Rico Cilliers(modeling) |

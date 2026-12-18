@@ -1,0 +1,172 @@
+{
+ "note": "MS1 final: mcp_bench.py 1920x1080, 300 frames x 3 runs per variant (p50/p95 ms, GPU ms), plus validation-layer runs (240 frames). Background GPU load from other apps 8-31% (nvidia-smi).",
+ "bench": {
+  "coast": [
+   {
+    "variant": "coast_player",
+    "run": 1,
+    "p50_ms": 10.9,
+    "p95_ms": 17.29,
+    "gpu_ms": 8.97,
+    "validation_errors": 0
+   },
+   {
+    "variant": "coast_review",
+    "run": 1,
+    "p50_ms": 11.44,
+    "p95_ms": 16.22,
+    "gpu_ms": 6.14,
+    "validation_errors": 0
+   },
+   {
+    "variant": "coast_player",
+    "run": 2,
+    "p50_ms": 11.14,
+    "p95_ms": 15.6,
+    "gpu_ms": 9.05,
+    "validation_errors": 0
+   },
+   {
+    "variant": "coast_review",
+    "run": 2,
+    "p50_ms": 11.3,
+    "p95_ms": 15.9,
+    "gpu_ms": 8.79,
+    "validation_errors": 0
+   },
+   {
+    "variant": "coast_player",
+    "run": 3,
+    "p50_ms": 10.73,
+    "p95_ms": 14.92,
+    "gpu_ms": 8.53,
+    "validation_errors": 0
+   },
+   {
+    "variant": "coast_review",
+    "run": 3,
+    "p50_ms": 12.06,
+    "p95_ms": 18.74,
+    "gpu_ms": 8.36,
+    "validation_errors": 0
+   }
+  ],
+  "canyon": [
+   {
+    "variant": "canyon_player",
+    "run": 1,
+    "p50_ms": 14.41,
+    "p95_ms": 23.11,
+    "gpu_ms": 9.89,
+    "validation_errors": 0
+   },
+   {
+    "variant": "canyon_review",
+    "run": 1,
+    "p50_ms": 10.64,
+    "p95_ms": 17.29,
+    "gpu_ms": 7.93,
+    "validation_errors": 0
+   },
+   {
+    "variant": "canyon_player",
+    "run": 2,
+    "p50_ms": 14.46,
+    "p95_ms": 22.38,
+    "gpu_ms": 9.82,
+    "validation_errors": 0
+   },
+   {
+    "variant": "canyon_review",
+    "run": 2,
+    "p50_ms": 10.82,
+    "p95_ms": 15.61,
+    "gpu_ms": 7.65,
+    "validation_errors": 0
+   },
+   {
+    "variant": "canyon_player",
+    "run": 3,
+    "p50_ms": 15.06,
+    "p95_ms": 22.03,
+    "gpu_ms": 9.8,
+    "validation_errors": 0
+   },
+   {
+    "variant": "canyon_review",
+    "run": 3,
+    "p50_ms": 7.49,
+    "p95_ms": 13.38,
+    "gpu_ms": 5.17,
+    "validation_errors": 0
+   }
+  ],
+  "meadow": [
+   {
+    "variant": "meadow_player",
+    "run": 1,
+    "p50_ms": 12.79,
+    "p95_ms": 17.79,
+    "gpu_ms": 8.57,
+    "validation_errors": 0
+   },
+   {
+    "variant": "meadow_review",
+    "run": 1,
+    "p50_ms": 14.6,
+    "p95_ms": 21.92,
+    "gpu_ms": 10.19,
+    "validation_errors": 0
+   },
+   {
+    "variant": "meadow_player",
+    "run": 2,
+    "p50_ms": 12.84,
+    "p95_ms": 17.83,
+    "gpu_ms": 11.83,
+    "validation_errors": 0
+   },
+   {
+    "variant": "meadow_review",
+    "run": 2,
+    "p50_ms": 14.74,
+    "p95_ms": 22.1,
+    "gpu_ms": 9.96,
+    "validation_errors": 0
+   },
+   {
+    "variant": "meadow_player",
+    "run": 3,
+    "p50_ms": 12.56,
+    "p95_ms": 17.11,
+    "gpu_ms": 8.81,
+    "validation_errors": 0
+   },
+   {
+    "variant": "meadow_review",
+    "run": 3,
+    "p50_ms": 15.8,
+    "p95_ms": 22.28,
+    "gpu_ms": 10.81,
+    "validation_errors": 0
+   }
+  ]
+ },
+ "validation": {
+  "coast": {
+   "frames": 240,
+   "validation_errors": 0,
+   "layer_loaded": true
+  },
+  "canyon": {
+   "frames": 240,
+   "validation_errors": 0,
+   "layer_loaded": true
+  },
+  "meadow": {
+   "frames": 240,
+   "validation_errors": 0,
+   "layer_loaded": true
+  }
+ }
+}

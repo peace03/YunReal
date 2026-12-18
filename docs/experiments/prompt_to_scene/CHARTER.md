@@ -67,5 +67,6 @@
 | D11 | D10 + 폭포 `Waterfall`(Valve식 2위상 Flowmap 교차 블렌딩, 중력 가속 스트레치, Depth Fade 접촉 포말, 낙하 지점 포말 원판), 호숫가 바위 노두 5개, 기존 2D 유체 플립북 물보라 `VfxEffect`. FFT 바다 포말 지속·바람 흰 물결·RT 반사 얕은 물 감쇠. 실사도 14/14 유지, 폭포 시점 묶음 +0.11 ms, 1080p p50 12.39 ms | 2.5단계 묶음3, [`LOG_D11.md`](LOG_D11.md), [`../perf_budget/REPORT.md`](../perf_budget/REPORT.md) 9절 |
 | D12 | D11 + Pivot Painter 계층 바람(`pivot_wind`, 로드 때 메시 섬으로 피벗 자동 굽기, 나무·관목 11종), 원경 바람(WPO)을 임포스터 교차 페이드 앞에서 0으로, 잎 역광 투과 보강(`foliage_transmission` 0.4: 엽록소 색 투과 + 잎 뒤 하늘빛). 중경 SDF 알파는 킬. 실사도 14/14 유지, 묶음 p50 +0.46~0.48 ms, 1080p p50 12.99 ms | 2.5단계 묶음4, [`LOG_D12.md`](LOG_D12.md), [`../perf_budget/REPORT.md`](../perf_budget/REPORT.md) |
 | S3 | 프롬프트 한 줄 → 서로 다른 장면 3종(해안 절벽 해변·건조 바위 계곡·고산 초원과 호수)을 MCP만으로 생성, WASD 보행. 엔진 일반 기능 4개 추가(식생 비탈 접지, 종별 흩뿌림 영역, GTAO 거리 페이드, 캐릭터 스폰 관통 복구). 1080p p50 5.46 / 13.37 / 7.00 ms, 검증 오류 0, 자기 채점 6 / 11 / 9점(14점 만점) | 3단계 수직 슬라이스, [`LOG_S3.md`](LOG_S3.md), [`stage3/ASSETS.md`](stage3/ASSETS.md) |
+| MS1 | S3 3장면 실사도 끌어올리기. 3대안 비교: A 룩 프리셋 팩·레시피(채택), B 이미지 휴리스틱 자동 진단(킬), C 지형 재설계·스캔 배치·새 CC0 에셋(채택). 엔진 일반 기능: `scene.place_grounded`의 `pivot`·`ground_radius_m`·`sink_m`, 볼륨 엔티티를 지지체에서 제외. 1080p p50 10.73~11.14 / 14.41~15.06 / 12.56~12.84 ms, 검증 오류 0, WASD. 자기 채점 9 / 12 / 10점(목표 13 미달) | 마일스톤 1단계, [`LOG_MS1.md`](LOG_MS1.md) |
 
 기준에 못 미친 경로는 [`IMPOSSIBLE.md`](IMPOSSIBLE.md)에 이유와 함께 기록한다.
