@@ -63,7 +63,9 @@ Result<void> PbrPipeline::render_transparent(rhi::IRhiDevice& device,
         }
     }
     const bool water = range.water && impl_->water_drawable();
-    if (order.empty() && !water) {
+    const bool falls = range.water && !impl_->waterfall.falls.empty();
+    if (range.water) impl_->waterfall.last_draw_count = 0;
+    if (order.empty() && !water && !falls) {
         if (range.water) impl_->water.last_patch_count = 0;
         return {}; // opaque-only frame: no copy, no draw
     }
@@ -80,6 +82,13 @@ Result<void> PbrPipeline::render_transparent(rhi::IRhiDevice& device,
     if (range.water) {
         if (auto r = impl_->render_water(device, cmd_list, camera, lights, ibl, depth_tex, hdr_lit, width, height); !r) {
             return r;
+        }
+        // 2.5-B3 waterfalls over the water they pour into (depth-tested against its surface).
+        if (falls) {
+            if (auto r = impl_->render_waterfalls(device, cmd_list, camera, lights, ibl, depth_tex, hdr_lit, width, height);
+                !r) {
+                return r;
+            }
         }
     }
     if (order.empty()) {

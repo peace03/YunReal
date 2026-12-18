@@ -46,6 +46,7 @@ constexpr f32 kRtNormalBias = 0.02f;
     bindings.push_back({.set = 0, .binding = 13, .kind = rhi::BindingKind::ConstantBuffer}); // ECR-G07 cloud shadow
     bindings.push_back({.set = 0, .binding = 14, .is_texture = true, .kind = rhi::BindingKind::TextureSrv});
     bindings.push_back({.set = 0, .binding = 20, .is_texture = true, .kind = rhi::BindingKind::TextureSrv}); // foam mask
+    bindings.push_back({.set = 0, .binding = 21, .is_texture = true, .kind = rhi::BindingKind::TextureSrv}); // 2.5-B3 persistent foam
     return bindings;
 }
 
@@ -439,6 +440,7 @@ Result<void> PbrPipeline::Impl::render_water_body(rhi::IRhiDevice& device, rhi::
 
     // FFT waves: compute passes before the snapshots; textures bound at the fixed slots 8/9.
     const bool fft = w.wave_mode == WaterWaveMode::Fft;
+    const bool persist_foam = fft && std::isfinite(w.foam_decay_s) && w.foam_decay_s > 0.0f;
     if (fft) {
         if (auto r = update_water_fft(device, cmd_list, w, fft_tex); !r) return r;
     }
@@ -467,7 +469,8 @@ Result<void> PbrPipeline::Impl::render_water_body(rhi::IRhiDevice& device, rhi::
     const u32 flags = (has_ibl ? pbr_detail::kWaterFlagIbl : 0u) | (foam_mask ? pbr_detail::kWaterFlagFoamMask : 0u) |
                       (w.foam_tex.is_valid() ? pbr_detail::kWaterFlagFoamTex : 0u) |
                       (w.detail_normal_tex.is_valid() ? pbr_detail::kWaterFlagDetailNormal : 0u) |
-                      (bounded ? pbr_detail::kWaterFlagBounded : 0u);
+                      (bounded ? pbr_detail::kWaterFlagBounded : 0u) |
+                      (persist_foam ? pbr_detail::kWaterFlagFoamPersist : 0u);
     const f32 t = pbr_detail::wrapped_water_time(w.time_seconds);
     const bool ssr = w.reflection_mode != WaterReflectionMode::Ibl;
     PbrRayScene ray_scene{};
@@ -506,7 +509,8 @@ Result<void> PbrPipeline::Impl::render_water_body(rhi::IRhiDevice& device, rhi::
         .disc = region[1],
         .sky_params = pbr_detail::sky_params_of(camera),
         .ocean = {fft ? std::clamp(finite_max(w.detiling, 0.0f, 0.0f), 0.0f, 1.0f) : 0.0f,
-                  finite_max(w.shallow_depth_m, 0.0f, 0.0f), finite_max(w.ssr_max_distance_m, 0.0f, 0.0f), 0.0f},
+                  finite_max(w.shallow_depth_m, 0.0f, 0.0f), finite_max(w.ssr_max_distance_m, 0.0f, 0.0f),
+                  water::whitecap_threshold_shift(w)},
     };
     for (u32 i = 0; i < water::kMaxWaves; ++i) {
         const auto& g = waves[i];
@@ -621,6 +625,7 @@ Result<void> PbrPipeline::Impl::render_water_body(rhi::IRhiDevice& device, rhi::
     cmd_list.set_uniform_buffer(0, 13, cloud_cb->buffer, cloud_cb->offset_bytes, cloud_cb->size_bytes);
     cmd_list.set_texture(0, 14, pbr_detail::cloud_shadow_on(atmo.frame) ? atmo.frame.cloud_shadow : fallback_white_tex);
     cmd_list.set_texture(0, 20, foam_mask ? w.shore_foam_mask_tex : fallback_white_tex);
+    cmd_list.set_texture(0, 21, persist_foam ? fft_tex.slope_div : water.fallback_fft);
     if (reflection_tex.is_valid()) {
         cmd_list.set_texture(0, 15, reflection_tex);
     }

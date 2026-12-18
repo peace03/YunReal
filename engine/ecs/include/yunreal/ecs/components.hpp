@@ -559,6 +559,35 @@ struct WaterSurface {
     /// Longest reflected ray the "ssr" reflection marches (m). Far shores and mountains past the
     /// default reach (0 = a quarter of the camera far plane) reflect the sky instead of themselves.
     f32 ssr_max_distance_m = 0.0f;
+    /// FFT crest foam persists and fades over this many seconds after the crest has passed
+    /// (accumulated in the FFT tiles). 0 = off (foam only on the breaking crest itself).
+    f32 foam_decay_s = 0.0f;
+    /// Whitecap coverage follows wind_speed_mps (Monahan whitecap law, W ~ U^3.41): calmer seas lose
+    /// their whitecaps, stronger winds foam more; crest_foam_threshold is kept at 8 m/s. false = off.
+    bool whitecaps_from_wind = false;
+};
+
+/// Waterfall (2.5-B3): a falling sheet of water along `path` (entity-local points, top first,
+/// the entity's world transform applied; its local +X is the across-sheet axis). The streaks flow
+/// with a two-phase flowmap and stretch as gravity accelerates the water from `lip_speed_mps`;
+/// foam grows with the drop and where the sheet meets rocks or the pool (scene depth). A foam disc
+/// of `pool_foam_radius_m` spreads on the pool at the last point. Spray / mist at the foot: add a
+/// VfxEffect (flipbook) next to it.
+struct Waterfall {
+    std::vector<std::array<f32, 3>> path; // 2-16 points, top first
+    f32 width_m = 3.0f;
+    f32 spread = 1.5f;          // width multiplier at the foot
+    f32 bulge_m = 0.15f;        // convex bow of the cross-section
+    f32 lip_speed_mps = 1.5f;
+    f32 stretch = 1.0f;         // 0-1 gravity stretch of the streaks
+    f32 streak_scale_m = 0.5f;
+    f32 flow_cycle_s = 1.0f;    // flowmap phase period
+    f32 opacity = 0.9f;
+    f32 foam = 0.85f;
+    f32 foam_depth_m = 0.6f;    // depth-fade foam band at rocks / the pool
+    std::array<f32, 3> water_color{0.45f, 0.56f, 0.52f};
+    f32 pool_foam_radius_m = 0.0f;
+    bool enabled = true;
 };
 
 // ---- Transient runtime components (never serialized into scenes) ----------------------

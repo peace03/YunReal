@@ -1,0 +1,60 @@
+{
+ "frames": 300,
+ "pass_samples": 9,
+ "width": 1920,
+ "height": 1080,
+ "variants": [
+  {
+   "name": "ocean_after",
+   "scene": "docs/experiments/fft_ocean/ocean_after.yun.scene.json",
+   "exe": "build/windows-msvc-release/apps/yunreal_player/yunreal_player.exe",
+   "camera": "high_cam",
+   "steps": []
+  },
+  {
+   "name": "ocean_persist",
+   "scene": "docs/experiments/fft_ocean/ocean_after.yun.scene.json",
+   "exe": "build/windows-msvc-release/apps/yunreal_player/yunreal_player.exe",
+   "camera": "high_cam",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "add",
+        "path": "/entities/6/components/WaterSurface/foam_decay_s",
+        "value": 5.0
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "ocean_persist_wind",
+   "scene": "docs/experiments/fft_ocean/ocean_after.yun.scene.json",
+   "exe": "build/windows-msvc-release/apps/yunreal_player/yunreal_player.exe",
+   "camera": "high_cam",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "add",
+        "path": "/entities/6/components/WaterSurface/foam_decay_s",
+        "value": 5.0
+       },
+       {
+        "op": "add",
+        "path": "/entities/6/components/WaterSurface/whitecaps_from_wind",
+        "value": true
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

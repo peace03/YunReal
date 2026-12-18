@@ -301,6 +301,7 @@ struct EngineRuntime::Impl {
     void update_foliage_render();
     void update_grass_render();
     void update_wetness_render();
+    void update_waterfall_render();
     /// FoliageStats of the last completed GPU frame (valid = false without rendered foliage).
     [[nodiscard]] ai_bridge::FoliageFrameReport foliage_frame_report();
     [[nodiscard]] ai_bridge::GrassFrameReport grass_frame_report();

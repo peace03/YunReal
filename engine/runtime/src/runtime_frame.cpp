@@ -562,6 +562,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     update_grass_render();
     update_wetness_render();
     update_water_render();
+    update_waterfall_render();
     update_decal_render();
 #ifdef YR_RUNTIME_HAS_PHASE3
     // G06 water "rt" reflection traces the TLAS registered below (rt_accel_build runs first).

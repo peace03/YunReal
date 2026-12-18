@@ -398,7 +398,34 @@
             "shallow_depth_m": { "type": "number", "minimum": 0.0, "default": 0.0,
                                  "description": "Waves fade toward the shore over this water depth (m); 0 = off" },
             "ssr_max_distance_m": { "type": "number", "minimum": 0.0, "default": 0.0,
-                                    "description": "Reach (m) of the ssr reflection ray (far shores, mountains); 0 = a quarter of the camera far plane" }
+                                    "description": "Reach (m) of the ssr reflection ray (far shores, mountains); 0 = a quarter of the camera far plane" },
+            "foam_decay_s": { "type": "number", "minimum": 0.0, "default": 0.0,
+                              "description": "FFT crest foam persists and fades over this many seconds after the crest passed; 0 = off" },
+            "whitecaps_from_wind": { "type": "boolean", "default": false,
+                                     "description": "Whitecap coverage follows wind_speed_mps (Monahan W ~ U^3.41; crest_foam_threshold kept at 8 m/s)" }
+          }
+        },
+        "Waterfall": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Falling water sheet along path (entity-local, top first; local +X = across the sheet): two-phase flowmap streaks stretched by gravity, depth-fade foam at rocks / the pool, optional pool foam disc",
+          "properties": {
+            "path": { "type": "array", "minItems": 2, "maxItems": 16,
+                      "items": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+                      "default": [] },
+            "width_m": { "type": "number", "exclusiveMinimum": 0.0, "default": 3.0 },
+            "spread": { "type": "number", "exclusiveMinimum": 0.0, "default": 1.5, "description": "Width multiplier at the foot" },
+            "bulge_m": { "type": "number", "default": 0.15, "description": "Convex bow of the cross-section (m)" },
+            "lip_speed_mps": { "type": "number", "minimum": 0.0, "default": 1.5, "description": "Flow speed at the lip; gravity accelerates it below" },
+            "stretch": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 1.0, "description": "Gravity stretch of the streaks (1 = physical)" },
+            "streak_scale_m": { "type": "number", "exclusiveMinimum": 0.0, "default": 0.5 },
+            "flow_cycle_s": { "type": "number", "exclusiveMinimum": 0.0, "default": 1.0, "description": "Flowmap phase period (s)" },
+            "opacity": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.9 },
+            "foam": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.85 },
+            "foam_depth_m": { "type": "number", "minimum": 0.0, "default": 0.6, "description": "Depth-fade foam band where the sheet meets geometry / water" },
+            "water_color": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "default": [0.45, 0.56, 0.52] },
+            "pool_foam_radius_m": { "type": "number", "minimum": 0.0, "default": 0.0, "description": "Foam disc on the pool at the last point; 0 = none" },
+            "enabled": { "type": "boolean", "default": true }
           }
         },
         "SkyAtmosphere": {

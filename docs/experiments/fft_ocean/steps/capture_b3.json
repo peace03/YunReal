@@ -1,0 +1,187 @@
+[
+ {
+  "tool": "scene.load",
+  "args": {
+   "scene_path": "docs/experiments/fft_ocean/ocean_after.yun.scene.json"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "camera_entity": "high_cam",
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 64,
+   "output_dir": "docs/experiments/fft_ocean/out/b3/base_high"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "camera_entity": "beach_cam",
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 64,
+   "output_dir": "docs/experiments/fft_ocean/out/b3/base_beach"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "add",
+     "path": "/entities/6/components/WaterSurface/foam_decay_s",
+     "value": 5.0
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "camera_entity": "high_cam",
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 64,
+   "output_dir": "docs/experiments/fft_ocean/out/b3/persist_high"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "camera_entity": "beach_cam",
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 64,
+   "output_dir": "docs/experiments/fft_ocean/out/b3/persist_beach"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "add",
+     "path": "/entities/6/components/WaterSurface/foam_decay_s",
+     "value": 0.0
+    },
+    {
+     "op": "add",
+     "path": "/entities/6/components/WaterSurface/whitecaps_from_wind",
+     "value": true
+    },
+    {
+     "op": "add",
+     "path": "/entities/6/components/WaterSurface/wind_speed_mps",
+     "value": 8.0
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "camera_entity": "high_cam",
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 64,
+   "output_dir": "docs/experiments/fft_ocean/out/b3/wc8_high"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "add",
+     "path": "/entities/6/components/WaterSurface/wind_speed_mps",
+     "value": 5.0
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "camera_entity": "high_cam",
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 64,
+   "output_dir": "docs/experiments/fft_ocean/out/b3/wc5_high"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "add",
+     "path": "/entities/6/components/WaterSurface/wind_speed_mps",
+     "value": 13.0
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "camera_entity": "high_cam",
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 64,
+   "output_dir": "docs/experiments/fft_ocean/out/b3/wc13_high"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "add",
+     "path": "/entities/6/components/WaterSurface/wind_speed_mps",
+     "value": 13.0
+    },
+    {
+     "op": "add",
+     "path": "/entities/6/components/WaterSurface/foam_decay_s",
+     "value": 5.0
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "camera_entity": "high_cam",
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 64,
+   "output_dir": "docs/experiments/fft_ocean/out/b3/wc13_persist_high"
+  }
+ }
+]

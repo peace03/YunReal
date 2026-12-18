@@ -64,5 +64,6 @@
 | D8 | D7 + 하늘빛 안개(`fog_sky_ambient`, Sky-SH 주변광)·매끈한 froxel 복원(`fog_smooth_froxels`)·불투명 재질 반사 차폐(`ssr_sky_occlusion`)·수면 SSR 거리(`ssr_max_distance_m`), 산기슭 안개 가닥 볼륨. 실사도 13 → 14/14, 1080p p50 11.20 ms | 2단계(반사·간접광 + 안개 마감), [`LOG_D8.md`](LOG_D8.md), [`../perf_budget/REPORT.md`](../perf_budget/REPORT.md) 6절 |
 | D9 | D8 + GPU 베지어 풀 `GrassField`(컴퓨트 배치·컬링, 2단계 노이즈 Clumping, 지면 알베도·노멀 상속 + 뿌리 AO, 월드 바람 물결, 탑다운 인터랙션 RT), 바람 엔티티. 고사리 사이 맨땅을 가닥 약 9.5만 개로 덮음. 실사도 14/14 유지, 풀 3패스 +0.47~0.49 ms, 1080p p50 12.13 ms(바람의 식생 비용 +0.45 ms 포함) | 2.5단계 묶음1, [`LOG_D9.md`](LOG_D9.md), [`../perf_budget/REPORT.md`](../perf_budget/REPORT.md) 7절 |
 | D10 | D9 + 바위 6개 지형 Height-Lerp 혼합, 자갈길 POM+PDO(변위 맵), 전역 젖음 `SurfaceWetness`(다공성 암화, 높이 홈 웅덩이, 빗방울 파문; 장면은 비 0). 실사도 14/14 유지, 묶음 p50 +0.28~0.31 ms, 1080p p50 12.50 ms. 효과는 지면 진단 시점에서 뚜렷하고 출하 시점은 식생이 가려 작음 | 2.5단계 묶음2, [`LOG_D10.md`](LOG_D10.md), [`../perf_budget/REPORT.md`](../perf_budget/REPORT.md) 8절 |
+| D11 | D10 + 폭포 `Waterfall`(Valve식 2위상 Flowmap 교차 블렌딩, 중력 가속 스트레치, Depth Fade 접촉 포말, 낙하 지점 포말 원판), 호숫가 바위 노두 5개, 기존 2D 유체 플립북 물보라 `VfxEffect`. FFT 바다 포말 지속·바람 흰 물결·RT 반사 얕은 물 감쇠. 실사도 14/14 유지, 폭포 시점 묶음 +0.11 ms, 1080p p50 12.39 ms | 2.5단계 묶음3, [`LOG_D11.md`](LOG_D11.md), [`../perf_budget/REPORT.md`](../perf_budget/REPORT.md) 9절 |
 
 기준에 못 미친 경로는 [`IMPOSSIBLE.md`](IMPOSSIBLE.md)에 이유와 함께 기록한다.

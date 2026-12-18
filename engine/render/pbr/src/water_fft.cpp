@@ -227,7 +227,9 @@ Result<void> PbrPipeline::Impl::update_water_fft(rhi::IRhiDevice& device, rhi::I
         if (auto r = make(f.slope_div, rhi::Format::RGBA16_FLOAT, true, "pbr_water_fft_slope_div"); !r) return r;
         f.h0_key = 0;
     }
+    bool spectrum_rebuilt = false;
     if (const u64 key = spectrum_key(w); key != f.h0_key) {
+        spectrum_rebuilt = true;
         const std::vector<f32> h0 = water::build_fft_h0(w);
         const usize slice_floats = static_cast<usize>(n) * n * 4u;
         for (u32 c = 0; c < layers; ++c) {
@@ -238,9 +240,23 @@ Result<void> PbrPipeline::Impl::update_water_fft(rhi::IRhiDevice& device, rhi::I
         f.h0_key = key;
     }
     const auto lengths = water::fft_cascade_lengths(w);
+    const f32 now = pbr_detail::wrapped_water_time(w.time_seconds);
+    // 2.5-B3 foam persistence: keep factor exp(-dt / decay) of the per-cascade Jacobian minimum. A new
+    // spectrum, the first frame or a clock jump (> 0.25 s, or backwards past the loop) resets it.
+    f32 persist = -1.0f;
+    if (std::isfinite(w.foam_decay_s) && w.foam_decay_s > 0.0f) {
+        f32 dt = f.foam_time < 0.0f ? -1.0f : now - f.foam_time;
+        if (dt < 0.0f && f.foam_time >= 0.0f) dt += water::kRepeatSeconds; // wrapped loop
+        // dt == 0 (paused clock) keeps the foam as it is.
+        persist = (spectrum_rebuilt || dt < 0.0f || dt > 0.25f) ? 0.0f : std::exp(-dt / w.foam_decay_s);
+        f.foam_time = now;
+    } else {
+        f.foam_time = -1.0f;
+    }
     pbr_detail::WaterFftConstantsGpu c{
-        .lengths_time = {lengths[0], lengths[1], lengths[2], pbr_detail::wrapped_water_time(w.time_seconds)},
-        .params = {std::isfinite(w.wave_speed_scale) ? std::max(w.wave_speed_scale, 0.0f) : 1.0f, 0.0f, 0.0f, 0.0f},
+        .lengths_time = {lengths[0], lengths[1], lengths[2], now},
+        .params = {std::isfinite(w.wave_speed_scale) ? std::max(w.wave_speed_scale, 0.0f) : 1.0f, 0.0f,
+                   std::clamp(std::isfinite(w.choppiness) ? std::max(w.choppiness, 0.0f) : 0.0f, 0.0f, 2.0f), persist},
     };
     constexpr u32 all = std::numeric_limits<u32>::max();
     auto bind_cb = [&]() -> Result<void> {

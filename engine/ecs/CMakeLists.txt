@@ -16,3 +16,8 @@ target_link_libraries(yr_ecs
         glaze::glaze
         yr_compiler_options
 )
+
+if(MSVC)
+    # Glaze reflection of every scene component overflows the default COFF section count (Debug, C1128).
+    set_source_files_properties(src/scene_codec.cpp PROPERTIES COMPILE_OPTIONS "/bigobj")
+endif()

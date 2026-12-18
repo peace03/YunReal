@@ -1,0 +1,66 @@
+[
+ {
+  "tool": "render.compare_golden",
+  "args": {
+   "candidate_path": "docs/experiments/perf_budget/out/cap11/d10/review_cam/lit.png",
+   "golden_path": "docs/experiments/perf_budget/out/cap11/base_d10/review_cam/lit.png",
+   "flip_threshold": 0.05
+  }
+ },
+ {
+  "tool": "render.compare_golden",
+  "args": {
+   "candidate_path": "docs/experiments/perf_budget/out/cap11/d10/player/lit.png",
+   "golden_path": "docs/experiments/perf_budget/out/cap11/base_d10/player/lit.png",
+   "flip_threshold": 0.05
+  }
+ },
+ {
+  "tool": "render.compare_golden",
+  "args": {
+   "candidate_path": "docs/experiments/perf_budget/out/cap11/d10/lake/lit.png",
+   "golden_path": "docs/experiments/perf_budget/out/cap11/base_d10/lake/lit.png",
+   "flip_threshold": 0.05
+  }
+ },
+ {
+  "tool": "render.compare_golden",
+  "args": {
+   "candidate_path": "docs/experiments/perf_budget/out/cap11/d10/cabin/lit.png",
+   "golden_path": "docs/experiments/perf_budget/out/cap11/base_d10/cabin/lit.png",
+   "flip_threshold": 0.05
+  }
+ },
+ {
+  "tool": "render.compare_golden",
+  "args": {
+   "candidate_path": "docs/experiments/perf_budget/out/cap11/d11/review_cam/lit.png",
+   "golden_path": "docs/experiments/perf_budget/out/cap11/d10/review_cam/lit.png",
+   "flip_threshold": 0.05
+  }
+ },
+ {
+  "tool": "render.compare_golden",
+  "args": {
+   "candidate_path": "docs/experiments/perf_budget/out/cap11/d11/player/lit.png",
+   "golden_path": "docs/experiments/perf_budget/out/cap11/d10/player/lit.png",
+   "flip_threshold": 0.05
+  }
+ },
+ {
+  "tool": "render.compare_golden",
+  "args": {
+   "candidate_path": "docs/experiments/perf_budget/out/cap11/d11/lake/lit.png",
+   "golden_path": "docs/experiments/perf_budget/out/cap11/d10/lake/lit.png",
+   "flip_threshold": 0.05
+  }
+ },
+ {
+  "tool": "render.compare_golden",
+  "args": {
+   "candidate_path": "docs/experiments/perf_budget/out/cap11/d11/cabin/lit.png",
+   "golden_path": "docs/experiments/perf_budget/out/cap11/d10/cabin/lit.png",
+   "flip_threshold": 0.05
+  }
+ }
+]

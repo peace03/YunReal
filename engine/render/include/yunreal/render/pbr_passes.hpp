@@ -500,7 +500,58 @@ struct PbrWaterData {
     f32 shallow_depth_m = 0.0f;
     /// SSR reach (m) of the reflected ray; 0 = a quarter of the camera far plane (bit-identical).
     f32 ssr_max_distance_m = 0.0f;
+    /// 2.5-B3 FFT crest foam persistence: foam left by a breaking crest fades over this many seconds
+    /// (per-cascade Jacobian minimum relaxed toward 1, accumulated in the FFT tiles). 0 = off.
+    f32 foam_decay_s = 0.0f;
+    /// 2.5-B3 whitecap coverage follows wind_speed_mps (Monahan & O'Muircheartaigh 1980,
+    /// W ~ U^3.41, crest_foam_threshold kept at 8 m/s). false = threshold as given (bit-identical).
+    bool whitecaps_from_wind = false;
 };
+
+/// 2.5-B3 waterfall sheet (ecs::Waterfall in world space): a ribbon along `path` (top first) drawn
+/// after the water bodies, lit and alpha-blended over hdr_lit (no depth write). Its streak pattern
+/// flows with a two-phase flowmap (Vlachos 2010) in travel-time space, so the streaks stretch as
+/// gravity accelerates the water; foam grows with the drop and where the sheet meets the scene depth
+/// (rocks, the pool surface). An optional pool foam disc at the foot spreads with the same flowmap.
+struct PbrWaterfallData {
+    std::vector<std::array<f32, 3>> path;     ///< world-space centre line, top first (2-16 points)
+    std::array<f32, 3> side{1.0f, 0.0f, 0.0f}; ///< world across-sheet axis (made normal to the path)
+    f32 width_m = 3.0f;          ///< sheet width at the lip
+    f32 spread = 1.5f;           ///< width multiplier at the foot
+    f32 bulge_m = 0.15f;         ///< convex bow of the sheet's cross-section (toward its normal)
+    f32 lip_speed_mps = 1.5f;    ///< flow speed at the lip; v = sqrt(v0^2 + 2 g drop) below
+    f32 stretch = 1.0f;          ///< 0-1 gravity stretch of the streaks (1 = physical travel time)
+    f32 streak_scale_m = 0.5f;   ///< streak width at the lip
+    f32 flow_cycle_s = 1.0f;     ///< flowmap phase period (each phase resets once per cycle)
+    f32 opacity = 0.9f;          ///< 0-1 coverage of the aerated sheet
+    f32 foam = 0.85f;            ///< 0-1 white aeration once fallen ~2 m
+    f32 foam_depth_m = 0.6f;     ///< depth-fade foam band where the sheet meets geometry / water
+    std::array<f32, 3> water_color{0.45f, 0.56f, 0.52f}; ///< tint of thin, unaerated water
+    f32 pool_foam_radius_m = 0.0f; ///< foam disc radius on the pool at the foot (0 = none)
+    f32 time_seconds = 0.0f;
+};
+
+/// Most waterfalls set_waterfalls draws per frame (the rest are ignored).
+inline constexpr u32 kMaxWaterfalls = 8;
+
+namespace waterfall {
+/// One resampled cross-section of the sheet (equal arc-length steps along the Catmull-Rom path).
+struct Row {
+    Vec3 position{0.0f};
+    Vec3 tangent{0.0f, -1.0f, 0.0f}; ///< unit flow direction
+    Vec3 side{1.0f, 0.0f, 0.0f};     ///< unit across axis (normal to tangent)
+    Vec3 normal{0.0f, 0.0f, 1.0f};   ///< tangent x side: the bulge side
+    f32 arc_m = 0.0f;                ///< distance from the lip along the path
+    f32 drop_m = 0.0f;               ///< height below the lip (>= 0)
+    f32 speed_mps = 0.0f;            ///< effective flow speed: v0 (v / v0)^stretch, v = sqrt(v0^2 + 2 g drop)
+    f32 flow_y = 0.0f;               ///< pattern coordinate v0 * integral(ds / speed): v0 x travel time
+    f32 half_width_m = 0.0f;
+};
+inline constexpr u32 kRows = 48;
+/// `rows` (>= 2) cross-sections of `w`; empty when the path has fewer than 2 distinct points or is
+/// not finite.
+[[nodiscard]] std::vector<Row> build_rows(const PbrWaterfallData& w, u32 rows = kRows);
+} // namespace waterfall
 
 /// CPU mirror of shaders/common/water_common.slang (tests, gameplay buoyancy).
 namespace water {
@@ -551,6 +602,9 @@ struct SeaState {
 /// World XZ of the ocean clipmap's local (0, 0): snapped to the coarsest level's 2-cell grid and
 /// 128 coarse cells behind the camera, so every level snaps identically in world space.
 [[nodiscard]] Vec2 clipmap_frame_origin(Vec2 camera_xz, f32 base_cell, u32 levels) noexcept;
+/// 2.5-B3 crest threshold shift of whitecaps_from_wind: log2 of the Monahan whitecap coverage
+/// W(U) = 3.84e-6 U^3.41 relative to W(8 m/s), scaled and clamped (0 when the option is off).
+[[nodiscard]] f32 whitecap_threshold_shift(const PbrWaterData& w) noexcept;
 
 /// FFT backend (wave_mode = Fft): kFftCascades periodic 256^2 tiles of decreasing length.
 inline constexpr u32 kFftSize = 256;
@@ -790,6 +844,11 @@ public:
     [[nodiscard]] bool water_reflection_pipeline_ready(WaterReflectionMode mode) const noexcept;
     /// Test hook: the next Planar/Rt pipeline compile fails (the mode then renders as "ssr").
     void set_water_reflection_compile_failure_for_testing(bool fail) noexcept;
+    /// 2.5-B3 waterfalls drawn by render_transparent right after the water bodies (first
+    /// kMaxWaterfalls). Empty (default) = no pass and no pipeline (compiled on first use).
+    void set_waterfalls(std::vector<PbrWaterfallData> falls);
+    /// Waterfall sheets plus pool discs drawn by the last frame.
+    [[nodiscard]] u32 last_waterfall_draw_count() const noexcept;
     /// ECR-G07 dynamic sky / clouds (both opt-in). Creates the LUT, noise and shadow textures on
     /// first use; everything off releases nothing and records nothing.
     [[nodiscard]] Result<void> set_atmosphere(rhi::IRhiDevice& device, const AtmosphereSettings& settings);

@@ -165,3 +165,69 @@ TEST_CASE("Water rt reflection compile failure renders exactly like SSR", "[rt_g
     device.destroy_buffer(quad.vb);
     device.destroy_buffer(quad.ib);
 }
+
+TEST_CASE("Water rt reflection follows the shallow-water wave fade", "[rt_gi][water][rt][vulkan]") {
+    // 2.5-B3: the traced reflection uses the same calmed normals as the surface near the shore.
+    water_test::Rig rig;
+    if (!rig.init(true)) return;
+    auto& device = *rig.device;
+    if (!device.capabilities().ray_query_supported) {
+        SKIP("VK_KHR_ray_query unavailable");
+    }
+    rig.seabed(129, 0.5f, Vec3(-32.0f, -0.3f, -60.0f), [](f32, f32) { return 0.0f; }); // 0.3 m deep everywhere
+    render::RtGiPipeline rt;
+    REQUIRE(rt.initialize(device, {.enable_shadows = false,
+                                   .enable_reflections = false,
+                                   .enable_diffuse_gi = false,
+                                   .reversed_z = true})
+                .has_value());
+    const Quad quad = make_ceiling(device, 20.0f, -30.0f, -70.0f);
+    const std::vector<render::RtDrawItem> draws{{.vertex_buffer = quad.vb,
+                                                 .index_buffer = quad.ib,
+                                                 .vertex_count = 4,
+                                                 .vertex_stride_bytes = 12,
+                                                 .index_count = 6,
+                                                 .base_color = {0.0f, 0.0f, 0.0f, 1.0f},
+                                                 .emissive = {20.0f, 20.0f, 20.0f}}};
+    const auto build = [&](rhi::IRhiCommandList& cmd) {
+        REQUIRE(rt.build_acceleration_structures(device, cmd, draws).has_value());
+    };
+    rig.pbr.set_water_ray_scene([&rt] { return rt.ray_scene(); });
+    const auto cam = water_test::camera(Vec3(0.0f, 2.0f, 0.0f), Vec3(0.0f, 0.0f, -10.0f), rig.width, rig.height, true);
+    const auto frame = [&](f32 height, f32 shallow) {
+        render::PbrWaterData w = water(render::WaterReflectionMode::Rt);
+        w.time_seconds = 3.0f;
+        w.wave_height_m = height;
+        w.wave_length_m = 2.0f;
+        w.choppiness = 0.5f;
+        w.shallow_depth_m = shallow;
+        w.edge_fade_m = 0.0f;
+        rig.pbr.set_water(w);
+        return rig.render(cam, water_test::sun_light(), {}, build);
+    };
+    // 0.3 m of water under a 3 m shallow depth: waves x lerp(0.1, 1, smoothstep(0, 3, 0.3)) = 0.125.
+    const auto shallow = frame(0.3f, 3.0f);
+    const auto small = frame(0.3f * 0.125f, 0.0f);
+    const auto full = frame(0.3f, 0.0f);
+    f64 to_small = 0.0, to_full = 0.0;
+    u32 n = 0;
+    const u32 y0 = static_cast<u32>(project_row(cam, Vec3(0.0f, 0.0f, -5.5f)));
+    const u32 y1 = static_cast<u32>(project_row(cam, Vec3(0.0f, 0.0f, -3.5f)));
+    for (u32 y = y0; y <= y1; ++y) {
+        for (u32 x = 0; x < rig.width; ++x, ++n) {
+            const f32 s = pbr_test::luminance(shallow.at(x, y));
+            to_small += std::abs(s - pbr_test::luminance(small.at(x, y)));
+            to_full += std::abs(s - pbr_test::luminance(full.at(x, y)));
+        }
+    }
+    INFO("ceiling reflection rows " << y0 << "-" << y1 << " mean |shallow - small waves| " << to_small / n
+                                    << " |shallow - full waves| " << to_full / n);
+    REQUIRE(n > 0u);
+    CHECK(to_small * 3.0 < to_full);
+    CHECK(device.validation_error_count() == 0u);
+
+    device.wait_idle();
+    rt.destroy(device);
+    device.destroy_buffer(quad.vb);
+    device.destroy_buffer(quad.ib);
+}

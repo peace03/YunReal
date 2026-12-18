@@ -183,3 +183,40 @@ TEST_CASE("SurfaceWetness round-trips through the scene codec and the schema lis
     CHECK(yr::ecs::World::json_schema_for<yr::ecs::SurfaceWetness>().has_value());
     check_schema_lists_fields(yr::ecs::SurfaceWetness{}, "SurfaceWetness");
 }
+
+TEST_CASE("Waterfall round-trips through the scene codec and the schema lists its fields", "[ecs][scene][waterfall]") {
+    yr::ecs::World world;
+    const std::string json = R"({"version":"1.0","entities":[
+        {"id":"falls","components":{"Transform":{"position":[1.0,2.0,3.0]},
+            "Waterfall":{"path":[[0.0,6.0,0.0],[0.0,5.6,0.4],[0.0,0.0,1.2]],"width_m":2.5,"spread":1.8,
+                         "lip_speed_mps":2.0,"stretch":0.7,"water_color":[0.3,0.4,0.5],"pool_foam_radius_m":3.0,
+                         "enabled":false}}}]})";
+    REQUIRE(yr::ecs::load_scene_json(world, json).has_value());
+    const auto check = [](yr::ecs::World& w) {
+        auto falls = w.raw().lookup("falls");
+        REQUIRE(falls.has<yr::ecs::Waterfall>());
+        const yr::ecs::Waterfall& f = falls.get<yr::ecs::Waterfall>();
+        REQUIRE(f.path.size() == 3u);
+        CHECK(f.path[1][2] == 0.4f);
+        CHECK(f.width_m == 2.5f);
+        CHECK(f.spread == 1.8f);
+        CHECK(f.lip_speed_mps == 2.0f);
+        CHECK(f.stretch == 0.7f);
+        CHECK(f.water_color[2] == 0.5f);
+        CHECK(f.pool_foam_radius_m == 3.0f);
+        CHECK_FALSE(f.enabled);
+        CHECK(f.flow_cycle_s == yr::ecs::Waterfall{}.flow_cycle_s); // default kept
+    };
+    check(world);
+    auto saved = yr::ecs::save_scene_json(world, yr::ecs::SceneSettings{});
+    REQUIRE(saved.has_value());
+    yr::ecs::World world2;
+    REQUIRE(yr::ecs::load_scene_json(world2, *saved).has_value());
+    check(world2);
+    auto inspected = yr::ecs::inspect_world_json(world, "waterfall");
+    REQUIRE(inspected.has_value());
+    CHECK(inspected->find("\"falls\"") != std::string::npos);
+    CHECK(yr::ecs::World::json_schema_for<yr::ecs::Waterfall>().has_value());
+    check_schema_lists_fields(yr::ecs::Waterfall{}, "Waterfall");
+    check_schema_lists_fields(yr::ecs::WaterSurface{}, "WaterSurface");
+}

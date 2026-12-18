@@ -62,6 +62,8 @@ render::PbrWaterData water_render_data(const ecs::WaterSurface& s, f32 time_seco
         .detiling = s.detiling,
         .shallow_depth_m = s.shallow_depth_m,
         .ssr_max_distance_m = s.ssr_max_distance_m,
+        .foam_decay_s = s.foam_decay_s,
+        .whitecaps_from_wind = s.whitecaps_from_wind,
     };
 }
 
@@ -200,6 +202,35 @@ void EngineRuntime::Impl::update_water_render() {
         warned_water_extra_mask = true;
     }
     pbr_pipeline.set_waters(std::move(bodies));
+}
+
+// 2.5-B3: every enabled Waterfall with a usable path, resolved to world space (first
+// render::kMaxWaterfalls), on the same deterministic 60 Hz clock as the water.
+void EngineRuntime::Impl::update_waterfall_render() {
+    if (!pbr_initialized) return;
+    std::vector<render::PbrWaterfallData> falls;
+    const auto time = static_cast<f32>(
+        std::fmod(static_cast<f64>(frame_index) / 60.0, static_cast<f64>(render::water::kRepeatSeconds)));
+    world.raw().each([&](flecs::entity e, const ecs::Waterfall& w) {
+        if (!w.enabled || w.path.size() < 2u || falls.size() >= render::kMaxWaterfalls) return;
+        const Mat4 m = ecs::world_matrix(e);
+        render::PbrWaterfallData d{.width_m = w.width_m, .spread = w.spread, .bulge_m = w.bulge_m,
+                                   .lip_speed_mps = w.lip_speed_mps, .stretch = w.stretch,
+                                   .streak_scale_m = w.streak_scale_m, .flow_cycle_s = w.flow_cycle_s,
+                                   .opacity = w.opacity, .foam = w.foam, .foam_depth_m = w.foam_depth_m,
+                                   .water_color = w.water_color, .pool_foam_radius_m = w.pool_foam_radius_m,
+                                   .time_seconds = time};
+        const usize n = std::min<usize>(w.path.size(), 16u);
+        for (usize i = 0; i < n; ++i) {
+            const auto& p = w.path[i];
+            const Vec4 wp = m * Vec4(p[0], p[1], p[2], 1.0f);
+            d.path.push_back({wp.x, wp.y, wp.z});
+        }
+        const Vec3 side = Vec3(m * Vec4(1.0f, 0.0f, 0.0f, 0.0f));
+        d.side = {side.x, side.y, side.z};
+        falls.push_back(std::move(d));
+    });
+    pbr_pipeline.set_waterfalls(std::move(falls));
 }
 
 rhi::TextureHandle EngineRuntime::Impl::water_foam_mask_texture(const std::string& key) {

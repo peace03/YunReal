@@ -2,6 +2,7 @@
 
 #include "atmo_internal.hpp"
 #include "water_internal.hpp"
+#include "waterfall_internal.hpp"
 #include "yunreal/render/pbr_passes.hpp"
 
 #include <algorithm>
@@ -570,6 +571,16 @@ struct PbrPipeline::Impl {
     void destroy_decals(rhi::IRhiDevice& device);
 
     pbr_detail::WaterPassState water{};
+    pbr_detail::WaterfallPassState waterfall{};
+    /// Cascades of the last render_deferred_lighting (cascade_count 0 = no shadow map bound).
+    CsmCascadeData last_csm{.cascade_count = 0};
+    f32 last_csm_texel = 1.0f / 1024.0f;
+    void destroy_waterfalls(rhi::IRhiDevice& device);
+    /// 2.5-B3: every waterfall over hdr_lit (after the water bodies); compiles the PSO on first use.
+    [[nodiscard]] Result<void> render_waterfalls(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,
+                                                 const PbrCameraData& camera, const PbrLightData& lights,
+                                                 const IblResources& ibl, rhi::TextureHandle depth,
+                                                 rhi::TextureHandle hdr_lit, u32 width, u32 height);
     [[nodiscard]] Result<void> init_water(rhi::IRhiDevice& device, asset::IShaderCompiler& compiler,
                                           const std::filesystem::path& shader_dir);
     void destroy_water(rhi::IRhiDevice& device);

@@ -47,6 +47,7 @@ struct SceneComponents {
     std::optional<WindSettings> wind_settings;
     std::optional<SurfaceWetness> surface_wetness;
     std::optional<WaterSurface> water_surface;
+    std::optional<Waterfall> waterfall;
     std::optional<WorldPartition> world_partition;
     std::optional<Decal> decal;
     std::optional<LocalFogVolume> local_fog_volume;
@@ -136,6 +137,7 @@ struct glz::meta<yr::ecs::SceneComponents> {
         "WindSettings", &T::wind_settings,
         "SurfaceWetness", &T::surface_wetness,
         "WaterSurface", &T::water_surface,
+        "Waterfall", &T::waterfall,
         "WorldPartition", &T::world_partition,
         "Decal", &T::decal,
         "LocalFogVolume", &T::local_fog_volume,

@@ -1,0 +1,316 @@
+[
+ {
+  "tool": "scene.load",
+  "args": {
+   "scene_path": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d10.yun.scene.json"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "add",
+     "path": "/entities/-",
+     "value": {
+      "id": "falls_rock",
+      "name": "falls_rock",
+      "components": {
+       "Transform": {
+        "position": [
+         12,
+         0.9,
+         -23.5
+        ],
+        "rotation_euler_deg": [
+         0,
+         90,
+         0
+        ],
+        "scale": [
+         3.5,
+         5,
+         3.5
+        ]
+       },
+       "MeshRenderer": {
+        "mesh": "assets/rock5/rock5.processed.glb",
+        "material": "materials/rock_blend_d10.yun.mat.json",
+        "cast_shadows": true,
+        "visible": true,
+        "lod_enabled": true,
+        "lod1_distance": 0,
+        "lod2_distance": 0
+       }
+      }
+     }
+    },
+    {
+     "op": "add",
+     "path": "/entities/-",
+     "value": {
+      "id": "falls_rock_b",
+      "name": "falls_rock_b",
+      "components": {
+       "Transform": {
+        "position": [
+         8.2,
+         0.7,
+         -25.2
+        ],
+        "rotation_euler_deg": [
+         0,
+         30,
+         0
+        ],
+        "scale": [
+         2.2,
+         2.8,
+         2.2
+        ]
+       },
+       "MeshRenderer": {
+        "mesh": "assets/rock1/rock1.processed.glb",
+        "material": "materials/rock_blend_d10.yun.mat.json",
+        "cast_shadows": true,
+        "visible": true,
+        "lod_enabled": true,
+        "lod1_distance": 0,
+        "lod2_distance": 0
+       }
+      }
+     }
+    },
+    {
+     "op": "add",
+     "path": "/entities/-",
+     "value": {
+      "id": "falls_rock_c",
+      "name": "falls_rock_c",
+      "components": {
+       "Transform": {
+        "position": [
+         14.8,
+         -0.1,
+         -27.6
+        ],
+        "rotation_euler_deg": [
+         0,
+         15,
+         0
+        ],
+        "scale": [
+         1.1,
+         0.8,
+         1.1
+        ]
+       },
+       "MeshRenderer": {
+        "mesh": "assets/rock3/rock3.processed.glb",
+        "material": "materials/rock_blend_d10.yun.mat.json",
+        "cast_shadows": true,
+        "visible": true,
+        "lod_enabled": true,
+        "lod1_distance": 0,
+        "lod2_distance": 0
+       }
+      }
+     }
+    },
+    {
+     "op": "add",
+     "path": "/entities/-",
+     "value": {
+      "id": "falls_rock_d",
+      "name": "falls_rock_d",
+      "components": {
+       "Transform": {
+        "position": [
+         11.0,
+         0.6,
+         -24.6
+        ],
+        "rotation_euler_deg": [
+         0,
+         75,
+         0
+        ],
+        "scale": [
+         1.8,
+         2.4,
+         1.6
+        ]
+       },
+       "MeshRenderer": {
+        "mesh": "assets/rock1/rock1.processed.glb",
+        "material": "materials/rock_blend_d10.yun.mat.json",
+        "cast_shadows": true,
+        "visible": true,
+        "lod_enabled": true,
+        "lod1_distance": 0,
+        "lod2_distance": 0
+       }
+      }
+     }
+    },
+    {
+     "op": "add",
+     "path": "/entities/-",
+     "value": {
+      "id": "falls_rock_e",
+      "name": "falls_rock_e",
+      "components": {
+       "Transform": {
+        "position": [
+         8.0,
+         0.3,
+         -24.2
+        ],
+        "rotation_euler_deg": [
+         0,
+         200,
+         0
+        ],
+        "scale": [
+         2.4,
+         1.9,
+         2.4
+        ]
+       },
+       "MeshRenderer": {
+        "mesh": "assets/rock3/rock3.processed.glb",
+        "material": "materials/rock_blend_d10.yun.mat.json",
+        "cast_shadows": true,
+        "visible": true,
+        "lod_enabled": true,
+        "lod1_distance": 0,
+        "lod2_distance": 0
+       }
+      }
+     }
+    },
+    {
+     "op": "add",
+     "path": "/entities/-",
+     "value": {
+      "id": "falls",
+      "name": "falls",
+      "components": {
+       "Transform": {
+        "position": [
+         11.3,
+         3.6,
+         -25.8
+        ],
+        "rotation_euler_deg": [
+         0,
+         180,
+         0
+        ],
+        "scale": [
+         1,
+         1,
+         1
+        ]
+       },
+       "Waterfall": {
+        "path": [
+         [
+          0,
+          0.18,
+          -0.9
+         ],
+         [
+          0,
+          0.06,
+          -0.15
+         ],
+         [
+          0,
+          -0.149,
+          0.314
+         ],
+         [
+          0,
+          -0.595,
+          0.627
+         ],
+         [
+          0,
+          -1.339,
+          0.941
+         ],
+         [
+          0,
+          -2.381,
+          1.254
+         ],
+         [
+          0,
+          -3.72,
+          1.568
+         ]
+        ],
+        "width_m": 2.4,
+        "spread": 1.5,
+        "bulge_m": 0.15,
+        "lip_speed_mps": 1.8,
+        "stretch": 1.0,
+        "streak_scale_m": 0.3,
+        "flow_cycle_s": 1.2,
+        "opacity": 0.9,
+        "foam": 0.95,
+        "foam_depth_m": 0.5,
+        "water_color": [
+         0.42,
+         0.52,
+         0.48
+        ],
+        "pool_foam_radius_m": 2.8,
+        "enabled": true
+       }
+      }
+     }
+    },
+    {
+     "op": "add",
+     "path": "/entities/-",
+     "value": {
+      "id": "falls_mist",
+      "name": "falls_mist",
+      "components": {
+       "Transform": {
+        "position": [
+         11.3,
+         -0.09999999999999999,
+         -27.368000000000002
+        ],
+        "rotation_euler_deg": [
+         0,
+         0,
+         0
+        ],
+        "scale": [
+         1,
+         1,
+         1
+        ]
+       },
+       "VfxEffect": {
+        "recipe": "vfx/waterfall_mist.yun.vfx.json",
+        "tier": "high",
+        "enabled": true
+       }
+      }
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "scene.save",
+  "args": {
+   "scene_path": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d11.yun.scene.json"
+  }
+ }
+]

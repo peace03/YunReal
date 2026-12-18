@@ -31,7 +31,8 @@ cbuffer WaterConstants {
     float4 bounds;            // world XZ rect: min xy, max zw (unbounded unless max > min)
     float4 disc;              // xy: disc center XZ, z: radius (0 = none), w: edge softness (m)
     float4 sky_params;        // rgb: visible sky scale (environment reflections), w: IBL intensity (ambient)
-    float4 ocean_params;      // x: FFT detiling 0-1, y: shallow depth (m); 0 = off (unchanged output), z: SSR reach (m, 0 = far / 4)
+    float4 ocean_params;      // x: FFT detiling 0-1, y: shallow depth (m); 0 = off (unchanged output), z: SSR reach (m, 0 = far / 4),
+                              // w: whitecap threshold shift (whitecaps_from_wind; 0 = off)
 };
 
 struct WaterPatch {
@@ -60,6 +61,8 @@ cbuffer CloudShadowConstants {
 [[vk::binding(14, 0)]] Texture2D<float> g_cloud_shadow;
 // Shore foam mask (R) over the first Terrain's splat UV; bindings 16-19 belong to WATER_RT_TRACE.
 [[vk::binding(20, 0)]] Texture2D<float4> g_foam_mask;
+// 2.5-B3 persistent crest foam: y = per-cascade Jacobian minimum relaxed toward 1 (water_fft_resolve).
+[[vk::binding(21, 0)]] Texture2DArray<float4> g_fft_slope_div;
 #if defined(WATER_PLANAR)
 // G06 planar reflection: mirrored opaque radiance per screen pixel (water_planar.slang), a = 1 where
 // a mirrored pixel landed.
@@ -75,6 +78,7 @@ static const uint kFlagFoamTex = 2u;
 static const uint kFlagDetailNormal = 4u;
 static const uint kFlagFoamMask = 8u;
 static const uint kFlagBounded = 16u;
+static const uint kFlagFoamPersist = 32u;
 
 uint water_flags() { return asuint(screen.w); }
 
@@ -148,6 +152,34 @@ WaveSample fft_sample(float2 xz, float fade_cell) {
     ws.jacobian = jxx * jzz - jxz * jxz;
     ws.slope_div = 0.0f; // ponytail: no FFT Laplacian yet; add a channel if FFT caustics need it
     return ws;
+}
+
+// 2.5-B3 persistent Jacobian: the decayed Jacobian minimum of the two long cascades (the crests that
+// break; the shortest cascade's foam is gone within a frame or two anyway), combined like the waves
+// (same fades, same detiling blend; the determinant is rotation invariant, so no tensor rotation).
+// The detiling copy is only fetched where it is blended in.
+float fft_persistent_jacobian(float2 xz, float fade_cell) {
+    float j = 1.0f;
+    [unroll]
+    for (uint c = 0; c < 2; ++c) {
+        float tile = c == 0u ? fft.x : (c == 1u ? fft.y : fft.z);
+        float longest = c == 0u ? fft_params.y : (c == 1u ? fft_params.z : fft_params.w);
+        float fade = fade_cell > 0.0f ? saturate(longest / (4.0f * fade_cell) - 1.0f) : 1.0f;
+        float p0 = g_fft_slope_div.SampleLevel(g_linear_repeat, float3(xz / tile, float(c)), 0.0f).y;
+        float b = 0.0f;
+        if (ocean_params.x > 0.0f) {
+            float2 q = xz / (tile * 1.37f) + float2(11.3f, 7.1f) * float(c + 1u);
+            b = ocean_params.x * smoothstep(0.3f, 0.7f, detile_noise(q));
+        }
+        if (b > 0.0f) {
+            float2 r = kDetileRot[c];
+            float2 rxz = float2(r.x * xz.x - r.y * xz.y, r.y * xz.x + r.x * xz.y);
+            float p1 = g_fft_slope_div.SampleLevel(g_linear_repeat, float3(rxz / tile + float2(0.37f, 0.71f), float(c)), 0.0f).y;
+            p0 = lerp(p0, p1, b);
+        }
+        j += (p0 - 1.0f) * fade;
+    }
+    return j;
 }
 
 // The only wave entry point: Gerstner, or the FFT cascades when fft.w == 1 (same bindings/PSO).
@@ -512,12 +544,18 @@ float4 fs_main(WaterVertexOutput input) : SV_Target0 {
             foam *= g_foam_mask.SampleLevel(g_linear_clamp, (input.base_xz - foam_mask.xy) * foam_mask.zw, 0.0f).r;
         }
     }
-    float crest_threshold = foam_params.z;
+    float crest_threshold = foam_params.z + ocean_params.w;
     if (ocean_params.x > 0.0f) {
         // Whitecap coverage varies across the sea (gust patches) with the FFT detiling.
         crest_threshold += ocean_params.x * 0.35f * (2.0f * detile_noise(input.base_xz / (fft.x * 2.3f) + 31.7f) - 1.0f);
     }
     float crest_foam = (1.0f - smoothstep(crest_threshold, crest_threshold + 0.5f, ws.jacobian)) * foam_params.w;
+    if ((water_flags() & kFlagFoamPersist) != 0u && foam_params.w > 0.0f) {
+        // Foam left behind by crests that already broke: thins out (pattern erosion) as it decays.
+        float jp = 1.0f + shoal * (fft_persistent_jacobian(input.base_xz, footprint) - 1.0f);
+        float old_foam = 1.0f - smoothstep(crest_threshold, crest_threshold + 0.8f, jp);
+        crest_foam = max(crest_foam, old_foam * saturate(pattern * 1.8f - 0.45f + 0.6f * old_foam) * foam_params.w);
+    }
     if (ocean_params.y > 0.0f) {
         // Surf zone: the crests that would break (low Jacobian before the fade) foam mid-way to the
         // shore, where the shore foam takes over.
@@ -682,6 +720,12 @@ void cs_rt_trace(uint3 tid : SV_DispatchThreadID) {
         float4 pc = mul(view_proj, float4(P, 1.0f));
         float d_opaque = g_depth_snapshot.SampleLevel(g_point_clamp, suv, 0.0f);
         bool occluded = !is_far_depth(d_opaque) && depth_closer(d_opaque, pc.z / max(pc.w, 1e-6f));
+        if (ocean_params.y > 0.0f && !is_far_depth(d_opaque)) {
+            // 2.5-B3: the same shallow-water fade as the fragment shader, so the traced reflection
+            // follows the calmed surface near the shore instead of the open-sea normals.
+            float depth_v = max(P.y - uv_depth_to_world(suv, d_opaque).y, 0.0f);
+            attenuate_waves(ws, lerp(0.1f, 1.0f, smoothstep(0.0f, ocean_params.y, depth_v)));
+        }
         if (!occluded && pc.w > 0.0f) {
             float3 V = normalize(cam - P);
             float view_dist = length(cam - P);

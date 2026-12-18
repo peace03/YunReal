@@ -1,0 +1,152 @@
+{
+ "frames": 300,
+ "pass_samples": 9,
+ "width": 1920,
+ "height": 1080,
+ "variants": [
+  {
+   "name": "d11_falls",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d11.yun.scene.json",
+   "exe": "build/windows-msvc-release/apps/yunreal_player/yunreal_player.exe",
+   "camera": "review_cam",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "replace",
+        "path": "/entities/1/components/Transform",
+        "value": {
+         "position": [
+          7.5,
+          1.4,
+          -38
+         ],
+         "rotation_euler_deg": [
+          4,
+          -160,
+          0
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "d11_falls_nowaterfall",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d11.yun.scene.json",
+   "exe": "build/windows-msvc-release/apps/yunreal_player/yunreal_player.exe",
+   "camera": "review_cam",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "replace",
+        "path": "/entities/1/components/Transform",
+        "value": {
+         "position": [
+          7.5,
+          1.4,
+          -38
+         ],
+         "rotation_euler_deg": [
+          4,
+          -160,
+          0
+         ]
+        }
+       },
+       {
+        "op": "replace",
+        "path": "/entities/69/components/Waterfall/enabled",
+        "value": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "d11_falls_nomist",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d11.yun.scene.json",
+   "exe": "build/windows-msvc-release/apps/yunreal_player/yunreal_player.exe",
+   "camera": "review_cam",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "replace",
+        "path": "/entities/1/components/Transform",
+        "value": {
+         "position": [
+          7.5,
+          1.4,
+          -38
+         ],
+         "rotation_euler_deg": [
+          4,
+          -160,
+          0
+         ]
+        }
+       },
+       {
+        "op": "replace",
+        "path": "/entities/70/components/VfxEffect/enabled",
+        "value": false
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "d11_falls_neither",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d11.yun.scene.json",
+   "exe": "build/windows-msvc-release/apps/yunreal_player/yunreal_player.exe",
+   "camera": "review_cam",
+   "steps": [
+    {
+     "tool": "scene.patch",
+     "args": {
+      "patch": [
+       {
+        "op": "replace",
+        "path": "/entities/1/components/Transform",
+        "value": {
+         "position": [
+          7.5,
+          1.4,
+          -38
+         ],
+         "rotation_euler_deg": [
+          4,
+          -160,
+          0
+         ]
+        }
+       },
+       {
+        "op": "replace",
+        "path": "/entities/69/components/Waterfall/enabled",
+        "value": false
+       },
+       {
+        "op": "replace",
+        "path": "/entities/70/components/VfxEffect/enabled",
+        "value": false
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

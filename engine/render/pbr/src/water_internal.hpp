@@ -34,7 +34,7 @@ struct alignas(16) WaterConstantsGpu {
     std::array<f32, 4> bounds{};                                  // world XZ rect min xy, max zw (unbounded unless max > min)
     std::array<f32, 4> disc{};                                    // xy: center XZ, z: radius (0 = none), w: edge softness
     std::array<f32, 4> sky_params{1.0f, 1.0f, 1.0f, 1.0f};        // rgb: visible sky scale, w: IBL intensity
-    std::array<f32, 4> ocean{};                                   // x: FFT detiling 0-1, y: shallow depth (m), 0 = off, z: SSR reach (m, 0 = far / 4)
+    std::array<f32, 4> ocean{};                                   // x: FFT detiling 0-1, y: shallow depth (m), 0 = off, z: SSR reach (m, 0 = far / 4), w: whitecap threshold shift
 };
 static_assert(sizeof(WaterConstantsGpu) == 688);
 
@@ -91,11 +91,13 @@ inline constexpr u32 kWaterFlagFoamTex = 2u;
 inline constexpr u32 kWaterFlagDetailNormal = 4u;
 inline constexpr u32 kWaterFlagFoamMask = 8u;
 inline constexpr u32 kWaterFlagBounded = 16u;
+inline constexpr u32 kWaterFlagFoamPersist = 32u; ///< 2.5-B3: slope_div.y holds the persistent Jacobian
 
 /// cbuffer FftConstants (shaders/pbr/water_fft_*.slang).
 struct alignas(16) WaterFftConstantsGpu {
     std::array<f32, 4> lengths_time{}; // xyz: cascade lengths (m), w: wrapped wave clock (s)
-    std::array<f32, 4> params{};       // x: wave speed scale, y: FFT axis (0 rows, 1 columns)
+    std::array<f32, 4> params{};       // x: wave speed scale, y: FFT axis (0 rows, 1 columns), z: choppiness,
+                                       // w: foam persistence (-1 off, 0 reset, (0, 1] per-frame relax keep)
 };
 static_assert(sizeof(WaterFftConstantsGpu) == 32);
 
@@ -111,6 +113,7 @@ struct WaterFftState {
     rhi::TextureHandle slope_div{}; ///< per cascade: x = height Laplacian (deferred caustics)
     u64 h0_key = 0;             ///< spectrum parameter hash h0 was built from (0 = none yet)
     bool resolved = false;      ///< the resolve pass has been recorded at least once
+    f32 foam_time = -1.0f;      ///< 2.5-B3 wave clock of the last persistent-foam update (-1 = none yet)
 };
 
 /// Ocean pipeline, depth snapshot and the FFT backend textures.

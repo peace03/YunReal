@@ -1,6 +1,9 @@
 // ECR-G05 FFT waves, pass 3: undo the centered-k phase ((-1)^(x+y), k index n - N/2) and unpack the
 // real fields into the arrays water_surface.slang samples, plus the height Laplacian (caustic focus,
 // sampled by deferred_lighting.slang) from central differences of the periodic slope field.
+// 2.5-B3 foam persistence (params.w >= 0): y holds this cascade's Jacobian minimum, relaxed back toward
+// 1 by params.w per frame (exp(-dt / decay)), so foam stays where a crest broke and fades (tile space:
+// the waves move through the tile while the foam stays put, like real whitecap patches).
 
 [[vk::binding(0, 0)]]
 cbuffer FftConstants {
@@ -29,5 +32,15 @@ void cs_main(uint3 id : SV_DispatchThreadID) {
     uint3 zp = uint3(id.x, (id.y + 1u) & 255u, id.z);
     uint3 zm = uint3(id.x, (id.y + 255u) & 255u, id.z);
     float diff = g_spec1[xp].x - g_spec1[xm].x + g_spec1[zp].y - g_spec1[zm].y;
-    g_slope_div[id] = float4(-sign * diff * (256.0f / (2.0f * tile)), 0.0f, 0.0f, 0.0f);
+    float persist = 0.0f;
+    if (params.w >= 0.0f) {
+        float lambda = params.z;
+        float jxx = 1.0f + lambda * b.z;
+        float jzz = 1.0f + lambda * b.w;
+        float jxz = lambda * a.w;
+        float j = jxx * jzz - jxz * jxz;
+        // params.w == 0: reset (first frame, new spectrum, clock jump).
+        persist = params.w > 0.0f ? min(j, lerp(1.0f, g_slope_div[id].y, params.w)) : min(j, 1.0f);
+    }
+    g_slope_div[id] = float4(-sign * diff * (256.0f / (2.0f * tile)), persist, 0.0f, 0.0f);
 }

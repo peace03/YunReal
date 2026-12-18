@@ -160,6 +160,18 @@ f32 shore_wetness(const PbrWaterData& w, Vec2 xz, f32 y, f32 t) noexcept {
     return 1.0f - smoothstep(w.sea_level_y, top, y);
 }
 
+f32 whitecap_threshold_shift(const PbrWaterData& w) noexcept {
+    if (!w.whitecaps_from_wind) return 0.0f;
+    // Monahan & O'Muircheartaigh (1980): whitecap coverage W = 3.84e-6 U^3.41 (U at 10 m, m/s).
+    // Relative to W(8 m/s), each doubling of the coverage moves the Jacobian threshold 0.0625 up.
+    // Calibrated on the fft_ocean scene (JONSWAP, choppiness 0.8): there the crest foam grows about
+    // linearly once the threshold passes its onset, so +0.15 gives the ~5x coverage of 13 m/s. The
+    // clamp keeps storms from turning the whole sea milky (threshold +0.6 did).
+    const f32 u = std::isfinite(w.wind_speed_mps) ? std::clamp(w.wind_speed_mps, 0.5f, 40.0f) : 8.0f;
+    const f32 log2_ratio = 3.41f * std::log2(u / 8.0f);
+    return std::clamp(0.0625f * log2_ratio, -0.4f, 0.4f);
+}
+
 Vec2 clipmap_frame_origin(Vec2 camera_xz, f32 base_cell, u32 levels) noexcept {
     const f32 coarse = base_cell * static_cast<f32>(1u << (std::clamp(levels, 1u, 12u) - 1u));
     return glm::floor(camera_xz / (2.0f * coarse)) * (2.0f * coarse) - Vec2(128.0f * coarse);

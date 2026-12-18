@@ -506,6 +506,10 @@ Result<void> PbrPipeline::render_deferred_lighting(rhi::IRhiDevice& device,
     const u32 csm_res = has_csm ? device.texture_extent(csm.shadow_array_tex).x : 0u;
     const u32 shadow_res = csm_res != 0u ? csm_res : impl_->desc.shadow_map_resolution;
     def_const.shadow_texel_size = 1.0f / static_cast<f32>((std::max)(shadow_res, 64u));
+    // 2.5-B3 waterfalls (forward, later in this pass) sample the same cascades.
+    impl_->last_csm = csm;
+    if (!has_csm || !lights.sun.cast_shadows) impl_->last_csm.cascade_count = 0u;
+    impl_->last_csm_texel = def_const.shadow_texel_size;
     def_const.frame_index = camera.frame_index;
     def_const.contact_shadow_max_length =
         camera.contact_shadows_enabled && std::isfinite(camera.contact_shadow_max_length_m)

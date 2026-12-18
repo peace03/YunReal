@@ -188,6 +188,9 @@ void World::register_core_components() {
     world_.component<WaterSurface>("yr.WaterSurface")
         .add(flecs::OnInstantiate, flecs::Inherit);
 
+    world_.component<Waterfall>("yr.Waterfall")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+
     world_.component<CharacterController>("yr.CharacterController")
         .member<float>("radius")
         .member<float>("height")
@@ -281,6 +284,7 @@ template Result<std::string> World::json_schema_for<GrassField>();
 template Result<std::string> World::json_schema_for<WindSettings>();
 template Result<std::string> World::json_schema_for<SurfaceWetness>();
 template Result<std::string> World::json_schema_for<WaterSurface>();
+template Result<std::string> World::json_schema_for<Waterfall>();
 template Result<std::string> World::json_schema_for<WorldPartition>();
 template Result<std::string> World::json_schema_for<Decal>();
 template Result<std::string> World::json_schema_for<LocalFogVolume>();
