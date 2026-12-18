@@ -97,6 +97,13 @@ void register_look_tools(IMcpToolRegistry& registry,
                          ecs::World& world,
                          std::function<std::filesystem::path()> scene_dir);
 
+/// audio.list_procedural_presets / audio.add_procedural_sound / audio.configure_listener /
+/// audio.preview_procedural (mcp_audio_tools.cpp, item 175).
+void register_audio_tools(IMcpToolRegistry& registry,
+                          const McpEngineHooks& hooks,
+                          ecs::World& world,
+                          std::function<std::filesystem::path()> scene_dir);
+
 /// camera.frame_qa (mcp_frame_qa_tool.cpp).
 void register_frame_qa_tool(IMcpToolRegistry& registry, const McpEngineHooks& hooks, ecs::World& world);
 

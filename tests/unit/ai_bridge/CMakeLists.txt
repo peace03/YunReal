@@ -2,6 +2,7 @@ add_executable(yr_ai_bridge_tests
     test_ai_bridge.cpp
     test_anim_tools.cpp
     test_asset_tools.cpp
+    test_audio_tools.cpp
     test_generated_asset_tool.cpp
     test_look_qa_tools.cpp
     test_mesh_tools.cpp

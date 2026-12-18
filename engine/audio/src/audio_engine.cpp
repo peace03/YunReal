@@ -8,6 +8,7 @@
 #endif
 
 #include "audio_internal.hpp"
+#include "audio_nodes.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -21,7 +22,6 @@ namespace yr::audio {
 namespace {
 
 constexpr f32 kMaxToneSeconds = 300.0f; // 비루핑 톤 최대 길이
-constexpr u32 kMaxRenderSeconds = 60;   // render_pcm 최대 길이(초)
 
 bool valid_voice_desc(const VoiceDesc& d) {
     return finite_v(d.position) && std::isfinite(d.volume) && d.volume >= 0.0f && std::isfinite(d.pitch) &&
@@ -51,7 +51,15 @@ Attenuation parse_attenuation(std::string_view name) noexcept {
     return Attenuation::Inverse;
 }
 
+void HrtfDeleter::operator()(HrtfNode* n) const {
+    if (n != nullptr) {
+        hrtf_node_uninit(n);
+        delete n;
+    }
+}
+
 void AudioEngine::Impl::shutdown() {
+    stop_async(); // joins the audio thread before anything it touches goes away
     if (!initialized) {
         return;
     }
@@ -75,15 +83,27 @@ void AudioEngine::Impl::shutdown() {
     initialized = false;
     zone_mix_valid = false;
     listener_has_last = false;
+    source_configs.clear();
+    layer_configs.clear();
+    oneshot_configs.clear();
+    virtual_sources.clear();
+    virtual_since.clear();
+    lazy_map.clear();
+    geometry = AcousticGeometry{};
+    tracer.reset();
+    room_valid = false;
+    game = GameSide{};
 }
 
 void AudioEngine::Impl::release(Voice& v) {
     if (v.alive) {
-        ma_sound_uninit(&v.sound);
+        ma_sound_uninit(&v.sound); // sound first: it feeds the filter / HRTF nodes
         if (v.has_lpf) {
             ma_lpf_node_uninit(&v.lpf, nullptr);
             v.has_lpf = false;
         }
+        v.hrtf.reset();
+        v.proc.reset();
         v.alive = false;
     }
 }
@@ -134,6 +154,14 @@ void AudioEngine::Impl::configure(Voice& v, const VoiceDesc& d) {
     ma_sound_set_pitch(&v.sound, d.pitch);
     ma_sound_set_looping(&v.sound, d.looping ? MA_TRUE : MA_FALSE);
     ma_sound_set_position(&v.sound, d.position.x, d.position.y, d.position.z);
+    v.max_distance = d.max_distance;
+    v.acoustic_sampled = false;
+    v.acoustic_timer = 0.0f;
+    v.path_gain = v.path_gain_target = 1.0f;
+    v.path_log_hz = v.path_log_hz_target = 0.0f;
+    v.apparent = v.apparent_target = d.position;
+    v.path_occluded = v.path_diffracted = false;
+    v.steps_seen = 0;
     v.entity_id = 0;
     v.spatial = d.spatial;
     v.base_volume = d.volume;
@@ -151,9 +179,42 @@ void AudioEngine::Impl::configure(Voice& v, const VoiceDesc& d) {
 
 void AudioEngine::Impl::apply_engine_volume() {
     if (initialized) {
-        ma_engine_set_volume(&engine, master_volume * listener_volume);
+        ma_engine_set_volume(&engine, master_volume.load(std::memory_order_relaxed) * listener_volume);
     }
 }
+
+bool AudioEngine::Impl::use_binaural(const VoiceDesc& d) const {
+    return d.spatial && bus != nullptr && desc.channels == 2 && frame_options.binaural;
+}
+
+bool AudioEngine::Impl::acoustics_on() const {
+    return frame_options.acoustics;
+}
+
+namespace {
+
+/// ma_sound_init_ex wrapper: binaural voices keep a mono spatializer output (gain + doppler only)
+/// for the HRTF node; everything else uses the engine channel count.
+ma_result init_sound(ma_engine* engine, ma_sound* sound, ma_data_source* ds, const std::filesystem::path* path,
+                     ma_uint32 flags, bool mono_out) {
+    ma_sound_config cfg = ma_sound_config_init_2(engine);
+    cfg.pDataSource = ds;
+#ifdef _WIN32
+    cfg.pFilePathW = path != nullptr ? path->c_str() : nullptr;
+#else
+    cfg.pFilePath = path != nullptr ? path->c_str() : nullptr;
+#endif
+    // A mono output cannot attach to the stereo endpoint: route_voice() wires it to the HRTF node.
+    cfg.flags = flags | (mono_out ? static_cast<ma_uint32>(MA_SOUND_FLAG_NO_DEFAULT_ATTACHMENT) : 0u);
+    cfg.channelsOut = mono_out ? 1u : 0u;
+    const ma_result r = ma_sound_init_ex(engine, &cfg, sound);
+    // The mono spatializer still "pans" into its single channel (a side-dependent gain up to ~13 dB);
+    // direction belongs to the HRTF node, so keep only distance attenuation and doppler here.
+    if (r == MA_SUCCESS && mono_out) ma_sound_set_directional_attenuation_factor(sound, 0.0f);
+    return r;
+}
+
+} // namespace
 
 std::filesystem::path AudioEngine::Impl::resolve(std::string_view clip) const {
     std::filesystem::path path;
@@ -190,7 +251,7 @@ Result<VoiceHandle> AudioEngine::Impl::play_tone(f32 frequency_hz, f32 duration_
     const ma_waveform_config wcfg = ma_waveform_config_init(ma_format_f32, 1, desc.sample_rate,
                                                             ma_waveform_type_sine, 0.5, frequency_hz);
     if (ma_waveform_init(&wcfg, &v.wave) != MA_SUCCESS ||
-        ma_sound_init_from_data_source(&engine, &v.wave, 0, nullptr, &v.sound) != MA_SUCCESS) {
+        init_sound(&engine, &v.sound, &v.wave, nullptr, 0, use_binaural(d)) != MA_SUCCESS) {
         free_slots.push_back(*slot);
         return make_error(ErrorCode::Unknown, "Failed to create tone voice.");
     }
@@ -229,15 +290,13 @@ Result<VoiceHandle> AudioEngine::Impl::play_file(const std::filesystem::path& pa
     }
     Voice& v = *voices[*slot];
     ma_result r = MA_SUCCESS;
-    if (prototype != nullptr) {
+    if (prototype != nullptr && !use_binaural(d)) {
         r = ma_sound_init_copy(&engine, prototype, flags, nullptr, &v.sound);
     } else {
-        // No ASYNC flag: the voice is ready for the next render.
-#ifdef _WIN32
-        r = ma_sound_init_from_file_w(&engine, path.c_str(), flags, nullptr, nullptr, &v.sound);
-#else
-        r = ma_sound_init_from_file(&engine, path.c_str(), flags, nullptr, nullptr, &v.sound);
-#endif
+        // No ASYNC flag: the voice is ready for the next render. Binaural copies re-open the file
+        // (the resource manager shares the decoded buffer) to get a mono spatializer output.
+        r = init_sound(&engine, &v.sound, nullptr, &path, prototype != nullptr ? MA_SOUND_FLAG_DECODE : flags,
+                       use_binaural(d));
     }
     if (r != MA_SUCCESS) {
         free_slots.push_back(*slot);
@@ -251,6 +310,51 @@ Result<VoiceHandle> AudioEngine::Impl::play_file(const std::filesystem::path& pa
     return VoiceHandle{*slot, v.generation};
 }
 
+Result<VoiceHandle> AudioEngine::Impl::play_proc(std::string_view clip, const VoiceDesc& d) {
+    if (!initialized) {
+        return make_error(ErrorCode::InvalidArgument, "AudioEngine is not initialized.");
+    }
+    if (!valid_voice_desc(d)) {
+        return make_error(ErrorCode::InvalidArgument, "Invalid VoiceDesc (non-finite or out of range).");
+    }
+    // Format is decided here only: mono for spatial voices (panner / HRTF), the engine layout for beds.
+    auto src = make_proc_source(clip, desc.sample_rate, d.spatial ? 1u : desc.channels);
+    if (!src) {
+        return std::unexpected(src.error());
+    }
+    const auto slot = acquire_slot();
+    if (!slot) {
+        return make_error(ErrorCode::OutOfMemory, "max_voices reached.");
+    }
+    Voice& v = *voices[*slot];
+    v.proc.reset(src->release());
+    if (init_sound(&engine, &v.sound, &v.proc->base, nullptr, 0, use_binaural(d)) != MA_SUCCESS) {
+        v.proc.reset();
+        free_slots.push_back(*slot);
+        return make_error(ErrorCode::Unknown, "Failed to create procedural voice.");
+    }
+    v.alive = true;
+    v.is_tone = false;
+    v.end_frame = kNoEnd;
+    configure(v, d);
+    ma_sound_start(&v.sound);
+    return VoiceHandle{*slot, v.generation};
+}
+
+Result<VoiceHandle> AudioEngine::Impl::play_any(std::string_view clip,
+                                                const std::filesystem::path& path,
+                                                const VoiceDesc& d,
+                                                ma_uint32 flags) {
+    if (clip.starts_with("tone:")) {
+        const std::string hz(clip.substr(5));
+        return play_tone(std::strtof(hz.c_str(), nullptr), 1.0f, d);
+    }
+    if (clip.starts_with("proc:")) {
+        return play_proc(clip, d);
+    }
+    return play_file(path.empty() ? resolve(clip) : path, d, flags);
+}
+
 void AudioEngine::Impl::stop(VoiceHandle h) {
     Voice* v = find(h);
     if (v == nullptr) {
@@ -259,128 +363,6 @@ void AudioEngine::Impl::stop(VoiceHandle h) {
     release(*v);
     ++v->generation;
     free_slots.push_back(h.index);
-}
-
-AudioEngine::AudioEngine() : impl_(std::make_unique<Impl>()) {}
-AudioEngine::~AudioEngine() = default;
-AudioEngine::AudioEngine(AudioEngine&&) noexcept = default;
-AudioEngine& AudioEngine::operator=(AudioEngine&&) noexcept = default;
-
-Result<void> AudioEngine::initialize(const AudioEngineDesc& desc) {
-    if (desc.sample_rate == 0 || desc.channels == 0 || desc.max_voices == 0) {
-        return make_error(ErrorCode::InvalidArgument, "Invalid AudioEngineDesc.");
-    }
-    Impl& m = *impl_;
-    m.shutdown();
-    ma_engine_config cfg = ma_engine_config_init();
-    cfg.channels = desc.channels;
-    cfg.sampleRate = desc.sample_rate;
-    cfg.noDevice = desc.backend == AudioBackend::Null ? MA_TRUE : MA_FALSE;
-    const ma_result r = ma_engine_init(&cfg, &m.engine);
-    if (r != MA_SUCCESS) {
-        return make_error(desc.backend == AudioBackend::Null ? ErrorCode::Unknown
-                                                             : ErrorCode::UnsupportedFeature,
-                          "ma_engine_init failed.", ma_result_description(r));
-    }
-    m.desc = desc;
-    m.initialized = true;
-    m.stats = {};
-    m.apply_engine_volume();
-    m.init_env_bus(); // 실패 시 bus 없이 기존(endpoint 직결) 경로로 동작
-    return {};
-}
-
-void AudioEngine::set_master_volume(f32 volume) {
-    if (!std::isfinite(volume)) {
-        return;
-    }
-    Impl& m = *impl_;
-    m.master_volume = std::clamp(volume, 0.0f, 1.0f);
-    m.apply_engine_volume();
-}
-
-f32 AudioEngine::master_volume() const noexcept {
-    return impl_->master_volume;
-}
-
-void AudioEngine::shutdown() {
-    if (impl_) {
-        impl_->shutdown();
-    }
-}
-
-void AudioEngine::set_listener(const ListenerState& l) {
-    Impl& m = *impl_;
-    if (!m.initialized || !finite_v(l.position) || !finite_v(l.forward) || !finite_v(l.up) ||
-        !finite_v(l.velocity)) {
-        return; // 비유한 값은 무시
-    }
-    m.listener = l;
-    ma_engine_listener_set_position(&m.engine, 0, l.position.x, l.position.y, l.position.z);
-    ma_engine_listener_set_direction(&m.engine, 0, l.forward.x, l.forward.y, l.forward.z);
-    ma_engine_listener_set_world_up(&m.engine, 0, l.up.x, l.up.y, l.up.z);
-    ma_engine_listener_set_velocity(&m.engine, 0, l.velocity.x, l.velocity.y, l.velocity.z);
-}
-
-Result<VoiceHandle> AudioEngine::play_tone(f32 frequency_hz, f32 duration_sec, const VoiceDesc& desc) {
-    return impl_->play_tone(frequency_hz, duration_sec, desc);
-}
-
-Result<VoiceHandle> AudioEngine::play_wav(const std::filesystem::path& wav_path, const VoiceDesc& desc) {
-    return impl_->play_file(wav_path, desc, MA_SOUND_FLAG_DECODE);
-}
-
-Result<void> AudioEngine::set_voice_position(VoiceHandle voice, const Vec3& p) {
-    Voice* v = impl_->find(voice);
-    if (v == nullptr) {
-        return make_error(ErrorCode::NotFound, "Invalid voice handle.");
-    }
-    if (!finite_v(p)) {
-        return make_error(ErrorCode::InvalidArgument, "Voice position must be finite.");
-    }
-    ma_sound_set_position(&v->sound, p.x, p.y, p.z);
-    v->position = p;
-    return {};
-}
-
-void AudioEngine::stop(VoiceHandle voice) {
-    impl_->stop(voice);
-}
-
-Result<PcmSnapshot> AudioEngine::render_pcm(u32 frame_count) {
-    Impl& m = *impl_;
-    if (!m.initialized || m.desc.backend != AudioBackend::Null) {
-        return make_error(ErrorCode::UnsupportedFeature, "render_pcm requires an initialized Null backend.");
-    }
-    if (frame_count == 0 || frame_count > static_cast<u64>(m.desc.sample_rate) * kMaxRenderSeconds) {
-        return make_error(ErrorCode::InvalidArgument, "render_pcm frame_count must be in [1, sample_rate*60].");
-    }
-    PcmSnapshot out;
-    out.sample_rate = m.desc.sample_rate;
-    out.channels = m.desc.channels;
-    try {
-        out.samples.assign(static_cast<usize>(frame_count) * m.desc.channels, 0.0f);
-    } catch (const std::bad_alloc&) {
-        return make_error(ErrorCode::OutOfMemory, "render_pcm buffer allocation failed.");
-    }
-    ma_uint64 read = 0;
-    const ma_result r = ma_engine_read_pcm_frames(&m.engine, out.samples.data(), frame_count, &read);
-    if (r != MA_SUCCESS && r != MA_AT_END) {
-        return make_error(ErrorCode::Unknown, "ma_engine_read_pcm_frames failed.", ma_result_description(r));
-    }
-    return out;
-}
-
-void AudioEngine::set_clip_resolver(ClipResolver resolver) {
-    impl_->clip_resolver = std::move(resolver);
-}
-
-Result<VoiceHandle> AudioEngine::play_clip(std::string_view clip, const VoiceDesc& desc) {
-    if (clip.starts_with("tone:")) {
-        const std::string hz(clip.substr(5));
-        return impl_->play_tone(std::strtof(hz.c_str(), nullptr), 1.0f, desc);
-    }
-    return impl_->play_file(impl_->resolve(clip), desc, MA_SOUND_FLAG_DECODE);
 }
 
 } // namespace yr::audio

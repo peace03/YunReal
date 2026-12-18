@@ -1,9 +1,17 @@
 #pragma once
 
-// Shared AudioEngine::Impl for audio_engine.cpp / audio_graph.cpp / audio_ambience.cpp.
+// Shared AudioEngine::Impl for the audio_*.cpp files.
 // miniaudio.h is header-only here; MINIAUDIO_IMPLEMENTATION lives in audio_engine.cpp.
+//
+// Item 175 single pipeline: update() = gather (calling thread, ECS -> FrameInput, audio_gather.cpp)
+// + apply (FrameInput -> voices / nodes). Synchronous mode applies inline; the async pipeline
+// pushes the FrameInput through a lock-free ring to the audio thread (audio_async.cpp).
+// Ownership: GameSide + the pipeline's building frame belong to the calling thread, everything
+// else in Impl belongs to whichever thread applies (never both at once).
 
+#include "yunreal/audio/acoustics.hpp"
 #include "yunreal/audio/audio_engine.hpp"
+#include "yunreal/audio/procedural.hpp"
 #include "yunreal/core/rng.hpp"
 
 #ifdef _MSC_VER
@@ -14,6 +22,8 @@
 #pragma warning(pop)
 #endif
 
+#include <array>
+#include <atomic>
 #include <cmath>
 #include <limits>
 #include <memory>
@@ -26,15 +36,38 @@
 namespace yr::audio {
 
 inline constexpr u64 kNoEnd = (std::numeric_limits<u64>::max)();
+inline constexpr u32 kLazyBit = 0x80000000u; // VoiceHandle.index of an async (lazy) handle
 
 inline bool finite_v(const Vec3& v) {
     return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
 }
 
+struct HrtfNode;
+struct EarlyReflectionNode;
+
+/// ma_data_source over a ProceduralGraph (audio_proc_source.cpp).
+struct ProcSource {
+    ma_data_source_base base{};
+    std::unique_ptr<ProceduralGraph> graph;
+    u32 channels = 1;
+    u32 rate = 48000;
+};
+[[nodiscard]] Result<std::unique_ptr<ProcSource>> make_proc_source(std::string_view clip, u32 rate, u32 channels);
+void destroy_proc_source(ProcSource* src);
+
+struct HrtfDeleter {
+    void operator()(HrtfNode* n) const;
+};
+struct ProcDeleter {
+    void operator()(ProcSource* s) const { destroy_proc_source(s); }
+};
+
 struct Voice {
     ma_sound sound{};
     ma_waveform wave{};
-    ma_lpf_node lpf{}; // occlusion filter, only when has_lpf
+    ma_lpf_node lpf{}; // occlusion / acoustics filter, only when has_lpf
+    std::unique_ptr<ProcSource, ProcDeleter> proc;
+    std::unique_ptr<HrtfNode, HrtfDeleter> hrtf;
     bool has_lpf = false;
     bool is_tone = false;
     bool alive = false;
@@ -46,6 +79,7 @@ struct Voice {
     bool spatial = true;
     f32 base_volume = 1.0f;
     f32 doppler_factor = 0.0f;
+    f32 max_distance = 50.0f;
     Vec3 position{0.0f};
     Vec3 last_position{0.0f};
     bool has_last_position = false;
@@ -56,9 +90,19 @@ struct Voice {
     f32 occlusion_timer = 0.0f;
     bool occlusion_sampled = false;
     f32 lpf_cutoff = 0.0f;
+
+    // Acoustics (item 175).
+    f32 acoustic_timer = 0.0f;
+    bool acoustic_sampled = false;
+    f32 path_gain = 1.0f, path_gain_target = 1.0f;
+    f32 path_log_hz = 0.0f, path_log_hz_target = 0.0f;
+    Vec3 apparent{0.0f}, apparent_target{0.0f};
+    bool path_occluded = false, path_diffracted = false;
+    u32 steps_seen = 0;
 };
 
-/// world bus: spatial voices -> splitter -> {endpoint (dry), lpf -> reverb (tail), delay (early)}.
+/// world bus: spatial voices -> splitter -> {endpoint (dry), lpf -> reverb (tail), delay (early),
+/// early reflection taps (acoustics)}.
 struct EnvBus;
 void destroy_env_bus(EnvBus* bus);
 struct EnvBusDeleter {
@@ -83,11 +127,157 @@ struct OneShotState {
     f64 next_time = 0.0;
 };
 
+// ---- FrameInput (one snapshot per update) -----------------------------------------------------
+
+struct SourceConfig {
+    u64 entity = 0;
+    std::string clip;
+    std::filesystem::path path; // resolved on the calling thread (empty for tone:/proc:)
+    VoiceDesc desc;
+    bool play_on_start = true;
+};
+
+struct SourceInput {
+    u64 entity = 0;
+    Vec3 position{0.0f};
+    f32 occlusion = -1.0f; // calling-thread query sample (async), -1 = none this frame
+    std::array<f32, kProceduralSlots> drive{};
+    u32 drive_mask = 0; // bit s: drive[s] valid
+    u32 steps = 0;      // footstep counter
+};
+
+struct ZoneInput {
+    Vec3 center{0.0f};
+    bool sphere = false;
+    Vec3 half_extents{5.0f};
+    f32 radius = 5.0f, blend_distance_m = 2.0f;
+    i32 priority = 0;
+    f32 decay_time_s = 1.5f, early_delay_ms = 20.0f, early_gain = 0.3f, lowpass_hz = 8000.0f, wet = 0.35f;
+};
+
+struct LayerConfig {
+    u64 entity = 0;
+    std::string clip;
+    std::filesystem::path path;
+    std::string parameter;
+};
+
+struct LayerInput {
+    u64 entity = 0;
+    f32 volume = 1.0f, range_min = 0.0f, range_max = 1.0f, fade_width = 0.1f, fade_seconds = 1.0f;
+    std::array<f32, kProceduralSlots> drive{};
+    u32 drive_mask = 0;
+};
+
+struct OneShotConfig {
+    u64 entity = 0;
+    u64 seed_key = 0;
+    std::vector<std::string> clips;
+    std::vector<std::filesystem::path> paths;
+    std::string parameter;
+};
+
+struct OneShotInput {
+    u64 entity = 0;
+    f32 interval_min_s = 5.0f, interval_max_s = 15.0f, radius_min_m = 5.0f, radius_max_m = 20.0f;
+    f32 volume = 1.0f, pitch_jitter = 0.1f, range_min = 0.0f, range_max = 1.0f;
+};
+
+struct Command {
+    enum class Kind : u8 { PlayClip, PlayTone, PlayWav, Stop, SetPosition, SetEcsPlaying, SetParameter };
+    Kind kind = Kind::PlayClip;
+    u32 lazy = 0;
+    VoiceDesc desc;
+    std::string text;               // clip id / parameter name
+    std::filesystem::path path;     // resolved file
+    f32 a = 0.0f, b = 0.0f;
+    u64 entity = 0;
+    bool flag = false;
+    Vec3 position{0.0f};
+};
+
+struct FrameInput {
+    // Transient: rebuilt by every gather.
+    f32 dt = 0.0f;
+    bool full = false; // update() (environment + ambience) vs sync_from_ecs()
+    bool listener_found = false;
+    ListenerState listener;
+    f32 listener_volume = 1.0f;
+    AudioOptions options;
+    std::vector<SourceInput> sources;
+    std::vector<ZoneInput> zones;
+    std::vector<LayerInput> layers;
+    std::vector<OneShotInput> oneshots;
+    // Durable: kept until applied (a coalesced frame accumulates them).
+    std::vector<SourceConfig> source_configs;
+    std::vector<u64> removed_sources;
+    std::vector<LayerConfig> layer_configs;
+    std::vector<u64> removed_layers;
+    std::vector<OneShotConfig> oneshot_configs;
+    std::vector<u64> removed_oneshots;
+    std::vector<Command> commands;
+    std::vector<AcousticBox> geometry_boxes; // static box Colliders (when geometry_changed)
+    bool geometry_changed = false;
+
+    void clear_transient() {
+        dt = 0.0f;
+        full = false;
+        listener_found = false;
+        sources.clear();
+        zones.clear();
+        layers.clear();
+        oneshots.clear();
+    }
+    void clear_all() {
+        clear_transient();
+        source_configs.clear();
+        removed_sources.clear();
+        layer_configs.clear();
+        removed_layers.clear();
+        oneshot_configs.clear();
+        removed_oneshots.clear();
+        commands.clear();
+        geometry_boxes.clear();
+        geometry_changed = false;
+    }
+};
+
+/// Calling-thread mirror of what the apply side already knows (registration happens once).
+struct GameSide {
+    struct SourceMirror {
+        u64 frame = 0;
+        Vec3 last_position{0.0f};
+        bool has_last = false;
+        f32 stride_accum = 0.0f;
+        u32 steps = 0;
+        f32 occlusion_timer = 0.0f;
+        bool occlusion_enabled = false;
+        u8 proc_kind = 0; // 0 none, else 1 + preset index
+        f32 stride = 0.75f;
+    };
+    std::unordered_map<u64, SourceMirror> sources;
+    std::unordered_map<u64, u64> layers;   // entity -> frame seen
+    std::unordered_map<u64, u64> oneshots; // entity -> frame seen
+    std::unordered_map<u64, u8> layer_proc;
+    u64 frame = 0;
+    u32 occlusion_cursor = 0;
+    u64 geometry_hash = 0;
+    u32 geometry_check = 0;
+    u32 next_lazy = 1;
+    u64 submitted = 0, coalesced = 0;
+    f32 main_ms = 0.0f, main_ms_max = 0.0f;
+};
+
+struct AsyncPipeline; // audio_async.cpp
+struct AsyncPipelineDeleter {
+    void operator()(AsyncPipeline* p) const;
+};
+
 struct AudioEngine::Impl {
     AudioEngineDesc desc;
     ma_engine engine{};
     bool initialized = false;
-    f32 master_volume = 1.0f;
+    std::atomic<f32> master_volume{1.0f};
     f32 listener_volume = 1.0f; // AudioListener.master_volume (multiplied with master_volume)
     std::vector<std::unique_ptr<Voice>> voices; // stable addresses for ma_sound
     std::vector<u32> free_slots;
@@ -113,6 +303,27 @@ struct AudioEngine::Impl {
     f64 ambience_time = 0.0;
     AudioStats stats;
 
+    // Item 175: apply-side registries.
+    AudioOptions options;      // set_options() (OR-ed with the listener flags per frame)
+    AudioOptions frame_options; // effective options of the frame being applied
+    std::unordered_map<u64, SourceConfig> source_configs;
+    std::unordered_map<u64, LayerConfig> layer_configs;
+    std::unordered_map<u64, OneShotConfig> oneshot_configs;
+    std::unordered_set<u64> virtual_sources; // lazy: wants to play, no voice (out of range)
+    std::unordered_map<u64, u64> virtual_since; // looping virtual source -> engine frame it began
+    std::unordered_map<u32, VoiceHandle> lazy_map;
+    AcousticGeometry geometry;
+    AcousticTracer tracer;
+    u32 acoustic_cursor = 0;
+    f32 acoustic_trace_timer = 0.0f;
+    RoomEstimate room;
+    bool room_valid = false;
+
+    // Calling thread.
+    GameSide game;
+    std::unique_ptr<FrameInput> sync_frame; // reused by synchronous updates
+    std::unique_ptr<AsyncPipeline, AsyncPipelineDeleter> async;
+
     ~Impl() { shutdown(); }
 
     void shutdown();
@@ -130,20 +341,53 @@ struct AudioEngine::Impl {
                                                 const VoiceDesc& desc,
                                                 ma_uint32 flags,
                                                 const ma_sound* prototype = nullptr);
+    [[nodiscard]] Result<VoiceHandle> play_proc(std::string_view clip, const VoiceDesc& desc);
+    /// tone: / proc: / file (path already resolved when non-empty).
+    [[nodiscard]] Result<VoiceHandle> play_any(std::string_view clip,
+                                               const std::filesystem::path& path,
+                                               const VoiceDesc& desc,
+                                               ma_uint32 flags = MA_SOUND_FLAG_DECODE);
     void stop(VoiceHandle h);
+    [[nodiscard]] bool use_binaural(const VoiceDesc& d) const;
+    [[nodiscard]] bool acoustics_on() const;
+
+    // audio_gather.cpp (calling thread)
+    void gather(ecs::World& world, f32 dt, bool full, FrameInput& out);
+    [[nodiscard]] VoiceHandle new_lazy_handle();
+
+    // audio_ecs.cpp (applying thread)
+    [[nodiscard]] Result<void> apply(FrameInput& in);
+    [[nodiscard]] Result<void> apply_sources(const FrameInput& in);
+    void apply_commands(FrameInput& in);
+    [[nodiscard]] VoiceHandle resolve_handle(VoiceHandle h) const;
 
     // audio_graph.cpp
     void init_env_bus();
-    /// Attaches a fresh voice to the world bus (spatial) with an optional occlusion LPF.
+    /// Attaches a fresh voice to the world bus (spatial) with an optional occlusion LPF / HRTF.
     void route_voice(Voice& v, const VoiceDesc& d);
     void update_motion(f32 dt);
-    void update_occlusion(f32 dt);
-    void update_reverb(ecs::World& world, f32 dt);
+    void update_occlusion(f32 dt, bool use_query);
+    void update_reverb(const FrameInput& in, f32 dt);
+    void update_early_reflections();
+
+    // audio_acoustics.cpp
+    void update_acoustics(f32 dt);
+    void update_spatial_output();
 
     // audio_ambience.cpp
     [[nodiscard]] f32 parameter_value(const std::string& name) const;
-    [[nodiscard]] Result<void> update_ambience(ecs::World& world, f32 dt);
+    [[nodiscard]] Result<void> update_ambience(const FrameInput& in, f32 dt);
     void reset_ambience();
+
+    // audio_async.cpp
+    void start_async();
+    void stop_async();
+    [[nodiscard]] bool async_running() const;
+    /// Calling thread: frame to append commands to (async) or nullptr (sync: execute now).
+    [[nodiscard]] FrameInput* command_frame();
+    /// Async: hands the building frame to the audio thread (or coalesces when the ring is full).
+    void submit();
+    void flush();
 };
 
 /// Equal-power gain of a layer for parameter value `p` (edges are sin/cos ramps of `fade_width`

@@ -7,6 +7,7 @@ add_library(yr_ai_bridge STATIC
     src/mcp_asset_import.cpp
     src/mcp_asset_material.cpp
     src/mcp_asset_tools.cpp
+    src/mcp_audio_tools.cpp
     src/mcp_asset_validation.cpp
     src/mcp_frame_qa_tool.cpp
     src/mcp_look_tools.cpp
@@ -40,6 +41,7 @@ target_link_libraries(yr_ai_bridge
         yr_compiler_options
     PRIVATE
         yr::animation
+        yr::audio
 )
 
 if(YR_ENABLE_FLIP AND TARGET nvflip::flip)

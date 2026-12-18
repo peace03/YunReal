@@ -18,7 +18,7 @@ struct DomainInfo {
     std::string_view summary;
 };
 
-constexpr std::array<DomainInfo, 15> kDomains{{
+constexpr std::array<DomainInfo, 16> kDomains{{
     {"scene", "Live scene: load, save, patch, inspect, grounded placement, checkpoints, looks"},
     {"render", "Capture, profile and compare rendered frames"},
     {"mesh", "Generate, lint and shape-compare hard-surface meshes"},
@@ -29,6 +29,7 @@ constexpr std::array<DomainInfo, 15> kDomains{{
     {"material", "Write material files"},
     {"camera", "Render-free camera framing checks"},
     {"look", "Cinematic look presets"},
+    {"audio", "Procedural (WAV-free) sounds, listener acoustics / binaural options, offline previews"},
     {"sim", "Deterministic simulation and playtests"},
     {"shader", "Shader recompilation"},
     {"script", "Script hot reload"},

@@ -230,3 +230,10 @@ Every rendering milestone saves golden reference PNGs under `tests/visual_golden
 - `sample_motion()`(ozz 샘플링) → `analyze_motion()`(순수 함수). 검사: `popping`(로컬 회전의 각가속도 = 쿼터니언 로그 각속도의 차분, 접지 전환 ±`contact_guard_sec` 밖), `jerk`(관절 모델 위치의 3차 차분; 조상 관절의 팝핑으로 설명되는 구간은 생략), `foot_slide`(접지 중인 접촉점의 수평 속도·이동 거리), `com_drift`(뼈 길이 가중 질량 중심의 지면 투영이 접지 접촉점 사각형들의 볼록 껍질에서 `support_margin_m` 넘게 벗어난 구간). 접지는 접촉점별 최저 높이 + `contact_height_m`. `impacts`(의도된 타격) 창과 겹치는 구간은 면제(`exempt`).
 - `suggested_edits`는 9.2 연산입니다: 팝핑 → 해당 관절 `smooth`(초과 비율로 통과 수·여유 프레임 결정), 저크 → 전 관절 `smooth`, 미끄러짐 → 루트 `translate_delta`(`ramp_hold`, 미끄러진 거리 상쇄), 드리프트 → 상체 균형 관절 `rotate_delta`(지지 다각형 쪽으로 기울임, 각가속도 한도의 절반을 넘지 않는 블렌드).
 - `anim.qa`는 `edits`를 먼저 적용한 뒤 분석합니다. `output_mode:"gate"`의 `suggested_patches`는 `{"op":"add","path":"/edits/-","value":<편집 연산>}`이라 같은 요청에 적용해 재실행하면 재검사가 되고, 같은 값을 `anim.edit`의 `ops`로 쓰면 고친 클립이 저장됩니다. `batch.run`에서 `anim.import → anim.qa(gate) → anim.edit(only_if_pass)`로 묶을 수 있습니다.
+
+## 10. 사운드 도구 (`audio.*`, 항목 175)
+`engine/ai_bridge/src/mcp_audio_tools.cpp`, 도메인 `audio`(`tools.list_domains`). 장면 편집 도구는 `on_live_sync`로 실행 중인 에디터·플레이어에 바로 반영됩니다. 컴포넌트·클립 규약은 `03-ecs-and-scene-schema.md`의 "2026 사운드" 절.
+- `audio.list_procedural_presets`: WAV 없는 절차적 프리셋(`wind`, `leaves`, `waves`, `rain`, `waterfall`, `footsteps`)과 파라미터 기본값·범위·ECS 바인딩(`WindSettings.strength` 등).
+- `audio.add_procedural_sound`: `preset`, `params`(파라미터 이름 → 수), `name`(있으면 그 엔티티를 갱신), `position`, `bed`(true면 `AmbientLayer` 침대, 아니면 공간 루프 `AudioSource`), `volume`, `max_distance`, `gain`, `occlusion`. 응답의 `engine_driven`은 `params`에 적지 않아 장면 컴포넌트가 구동할 파라미터 목록입니다(적은 값은 클립에 고정).
+- `audio.configure_listener`: 첫 활성 `AudioListener`의 `async_pipeline`, `acoustics`, `binaural`, `acoustic_rays`(4~64로 자름)를 바꿉니다. 활성 청취자가 없으면 `NotFound`.
+- `audio.preview_procedural`: 장치 없이 `clip`을 `seconds`(≤ 30) 동안 렌더해 `rms`·`rms_dbfs`·`peak`·`spectral_centroid_hz`(와 저장했으면 `wav` 경로)를 돌려줍니다. `drive`(슬롯 값), `trigger_hz`(발소리 등), `output_path`(장면 폴더 안 `.wav`, 다른 파일 도구와 같은 경로 규칙)를 받습니다. 에이전트가 "더 거친 바람" 같은 요청을 수치로 확인하고 파라미터를 고르는 용도입니다.

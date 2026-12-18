@@ -25,6 +25,19 @@ enum class AudioBackend {
     Null, // headless: no device, mixing is driven manually via render_pcm()
 };
 
+/// 2026 pipeline options (item 175). All default off; AudioListener fields of the same name are
+/// OR-ed in every update(), so a scene can switch them on without re-initializing the engine.
+struct AudioOptions {
+    /// Game thread only gathers one snapshot per update() and hands it to a dedicated audio thread
+    /// through a lock-free ring; inaudible / not-playing sources get no voice (lazy handles).
+    bool async_pipeline = false;
+    /// Listener-centric ray-traced acoustics over static box Colliders: occlusion with edge
+    /// diffraction, early reflections and geometry-driven reverb.
+    bool acoustics = false;
+    /// HRTF binaural output (headphones) for spatial voices created while it is on; off = stereo pan.
+    bool binaural = false;
+    u32 acoustic_rays = 16; // listener rays per update, accumulated over time (4-64)
+};
 struct AudioEngineDesc {
     AudioBackend backend = AudioBackend::Default;
     u32 sample_rate = 48000;
@@ -32,10 +45,12 @@ struct AudioEngineDesc {
     u32 max_voices = 64;
     u32 max_ambient_oneshots = 8; // AmbientOneShot voices beyond this are silently skipped
     u64 seed = 1;                 // AmbientOneShot RNG seed (deterministic schedule)
+    AudioOptions options{};
 };
 
 /// Occlusion of the straight path listener -> source in [0, 1] (1 = fully blocked).
-/// Injected by the runtime (physics raycast) so yr_audio never links yr_physics.
+/// Injected by the runtime (physics raycast) so yr_audio never links yr_physics. Always called on the
+/// thread that calls update() (the game thread), also with the async pipeline (up to 8 queries per update).
 using OcclusionQuery = std::function<f32(const Vec3& listener, const Vec3& source, u64 source_entity)>;
 
 /// Counters for tests and diagnostics.
@@ -45,6 +60,29 @@ struct AudioStats {
     u64 oneshots_skipped = 0;
     f32 reverb_wet = 0.0f;     // smoothed reverb send currently applied
     f32 reverb_decay_s = 0.0f; // smoothed decay time currently applied
+    // Async pipeline / lazy handles (item 175).
+    bool async_active = false;
+    u32 virtual_sources = 0;      // ECS sources known but without a voice (inaudible / culled)
+    u64 lazy_registrations = 0;   // voices created on entering the audible range
+    u64 lazy_releases = 0;        // voices released on leaving it
+    u64 frames_submitted = 0;     // snapshots pushed by the game thread
+    u64 frames_applied = 0;       // snapshots applied (sync: inline, async: audio thread)
+    u64 frames_coalesced = 0;     // snapshots merged because the ring was full
+    u64 async_errors = 0;         // lazy-handle voices that failed to start on the audio thread
+    f32 main_thread_ms = 0.0f;    // last update() cost on the calling thread
+    f32 main_thread_ms_max = 0.0f;
+    f32 apply_ms = 0.0f;          // last snapshot apply cost (audio thread when async)
+    f32 apply_ms_max = 0.0f;
+    // Acoustics (item 175).
+    u32 acoustic_triangles = 0;
+    f32 acoustic_rt60_s = 0.0f;   // geometric (Eyring) estimate around the listener
+    f32 acoustic_enclosure = 0.0f; // fraction of listener rays that hit geometry
+    f32 acoustic_absorption = 0.0f;
+    u32 early_reflection_taps = 0;
+    u32 occluded_voices = 0;
+    u32 diffracted_voices = 0;
+    u32 procedural_voices = 0;
+    u32 binaural_voices = 0;
 };
 
 struct ListenerState {
@@ -117,8 +155,10 @@ public:
     /// Clip id -> path mapping used by play_clip (and ECS voices). Empty = use the id as a path.
     void set_clip_resolver(ClipResolver resolver);
 
-    /// One-shot playback by clip id: "tone:<hz>" plays a generated sine, anything else is
-    /// resolved through the clip resolver and played as a WAV.
+    /// One-shot playback by clip id: "tone:<hz>" plays a generated sine, "proc:<preset>[?k=v&..]"
+    /// a procedural DSP graph (procedural.hpp, no file), anything else is resolved through the
+    /// clip resolver and played as a WAV. With the async pipeline the handle is lazy: the voice is
+    /// created on the audio thread and load errors only show up in the log/stats.
     [[nodiscard]] Result<VoiceHandle> play_clip(std::string_view clip, const VoiceDesc& desc = {});
 
     /// Starts/stops the ECS-managed voice of an AudioSource entity.
@@ -139,10 +179,21 @@ public:
     [[nodiscard]] AudioStats stats() const;
 
     /// Mixes `frame_count` frames offline (null backend) and returns the interleaved PCM.
+    /// With the async pipeline it first waits for the audio thread (flush), so tests stay exact.
     [[nodiscard]] Result<PcmSnapshot> render_pcm(u32 frame_count);
+    /// Device-thread style mix into `out` (frame_count * channels floats) without waiting for the
+    /// audio thread: benchmarks pace this like a sound card to count deadline misses (xruns).
+    [[nodiscard]] Result<void> render_into(f32* out, u32 frame_count);
+
+    /// Options applied in addition to the AudioListener flags (see AudioOptions).
+    void set_options(const AudioOptions& options);
+    [[nodiscard]] AudioOptions options() const;
+    /// Blocks until the audio thread applied every submitted snapshot (no-op when synchronous).
+    void flush();
+
+    struct Impl; // opaque (audio_internal.hpp)
 
 private:
-    struct Impl;
     std::unique_ptr<Impl> impl_;
 };
 

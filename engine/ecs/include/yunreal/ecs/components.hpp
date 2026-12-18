@@ -685,6 +685,11 @@ struct AudioSource {
 struct AudioListener {
     bool active = true;
     f32 master_volume = 1.0f;
+    // 2026 audio (item 175), all off by default:
+    bool async_pipeline = false; // snapshot ring -> audio thread, lazy voices beyond max_distance
+    bool acoustics = false;      // ray-traced occlusion / edge diffraction / early reflections / reverb
+    bool binaural = false;       // HRTF headphone output for new spatial voices (off = stereo pan)
+    u32 acoustic_rays = 16;      // listener rays per update (4-64), accumulated over time
 };
 
 /// Listener-driven reverb volume (axis-aligned around the Transform position; rotation/scale
