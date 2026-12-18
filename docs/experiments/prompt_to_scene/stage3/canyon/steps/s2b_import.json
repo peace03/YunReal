@@ -1,0 +1,63 @@
+[
+ {
+  "tool": "asset.import",
+  "args": {
+   "source_path": "../_dl/namaqualand_boulder_02/namaqualand_boulder_02_2k.gltf",
+   "dest_dir": "assets/boulder02_lod1",
+   "generate_prefab": true,
+   "process": {
+    "simplify_ratio": 0.012
+   }
+  },
+  "stop_on_error": false
+ },
+ {
+  "tool": "asset.import",
+  "args": {
+   "source_path": "../_dl/namaqualand_boulder_03/namaqualand_boulder_03_2k.gltf",
+   "dest_dir": "assets/boulder03_lod1",
+   "generate_prefab": true,
+   "process": {
+    "simplify_ratio": 0.015
+   }
+  },
+  "stop_on_error": false
+ },
+ {
+  "tool": "asset.import",
+  "args": {
+   "source_path": "../_dl/namaqualand_boulder_04/namaqualand_boulder_04_2k.gltf",
+   "dest_dir": "assets/boulder04_lod1",
+   "generate_prefab": true,
+   "process": {
+    "simplify_ratio": 0.015
+   }
+  },
+  "stop_on_error": false
+ },
+ {
+  "tool": "asset.import",
+  "args": {
+   "source_path": "../_dl/namaqualand_boulders_01/namaqualand_boulders_01_2k.gltf",
+   "dest_dir": "assets/boulders01_lod1",
+   "generate_prefab": true,
+   "process": {
+    "simplify_ratio": 0.03
+   }
+  },
+  "stop_on_error": false
+ },
+ {
+  "tool": "asset.import",
+  "args": {
+   "source_path": "../_dl/quiver_tree_02/quiver_tree_02_2k.gltf",
+   "dest_dir": "assets/quiver02_lod1",
+   "generate_prefab": true,
+   "process": {
+    "simplify_ratio": 0.03,
+    "vertex_colors": "wind_tree"
+   }
+  },
+  "stop_on_error": false
+ }
+]

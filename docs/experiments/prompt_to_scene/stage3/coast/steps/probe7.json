@@ -1,0 +1,165 @@
+[
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/3/components/PostProcessVolume/volumetric_fog_enabled",
+     "value": false
+    },
+    {
+     "op": "replace",
+     "path": "/entities/3/components/SkyAtmosphere/cloud_enabled",
+     "value": false
+    },
+    {
+     "op": "replace",
+     "path": "/entities/5/components/WaterSurface/visible",
+     "value": false
+    },
+    {
+     "op": "replace",
+     "path": "/entities/3/components/PostProcessVolume/taa_enabled",
+     "value": false
+    }
+   ]
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/1/components/Transform",
+     "value": {
+      "position": [
+       -60,
+       25,
+       100
+      ],
+      "rotation_euler_deg": [
+       -12,
+       40,
+       0
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 960,
+   "height": 540,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/stage3/coast/out/w_base",
+   "frames": 8,
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/3/components/PostProcessVolume/ssr_sky_occlusion",
+     "value": 0
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 960,
+   "height": 540,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/stage3/coast/out/w_nossr",
+   "frames": 8,
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/3/components/PostProcessVolume/ssr_sky_occlusion",
+     "value": 1
+    },
+    {
+     "op": "replace",
+     "path": "/entities/3/components/PostProcessVolume/gtao_intensity",
+     "value": 0
+    },
+    {
+     "op": "replace",
+     "path": "/entities/3/components/PostProcessVolume/micro_shadow_intensity",
+     "value": 0
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 960,
+   "height": 540,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/stage3/coast/out/w_noao",
+   "frames": 8,
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/3/components/PostProcessVolume/gtao_intensity",
+     "value": 1
+    },
+    {
+     "op": "replace",
+     "path": "/entities/3/components/PostProcessVolume/micro_shadow_intensity",
+     "value": 0.6
+    },
+    {
+     "op": "replace",
+     "path": "/entities/3/components/SkyAtmosphere/ibl_intensity",
+     "value": 0
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 960,
+   "height": 540,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/stage3/coast/out/w_noibl",
+   "frames": 8,
+   "camera_entity": "review_cam"
+  }
+ }
+]

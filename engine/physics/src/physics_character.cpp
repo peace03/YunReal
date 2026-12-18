@@ -88,6 +88,28 @@ void PhysicsWorld::destroy_character(CharacterHandle handle) {
 void PhysicsWorld::Impl::update_character(CharSlot& slot, const Vec3& desired_velocity, f32 dt, f32 jump_speed) {
     JPH::CharacterVirtual& c = *slot.character;
     const JPH::Vec3 up = JPH::Vec3::sAxisY();
+
+    // Spawned or teleported with the feet below a walkable surface (e.g. a scene authored with a
+    // guessed height): CharacterVirtual only resolves shallow penetration, so a capsule buried
+    // deeper than its radius drops through terrain. Cast down from the top of the capsule and put
+    // the feet on the first upward-facing surface inside the capsule height, once.
+    if (!slot.spawn_resolved) {
+        slot.spawn_resolved = true;
+        const JPH::RVec3 feet = c.GetPosition();
+        const JPH::RRayCast ray(feet + up * slot.desc.height, -up * slot.desc.height);
+        JPH::RayCastResult hit;
+        if (system->GetNarrowPhaseQuery().CastRay(ray, hit, system->GetDefaultBroadPhaseLayerFilter(layers::kMoving),
+                                                  system->GetDefaultLayerFilter(layers::kMoving)) &&
+            hit.mFraction > 0.0f && hit.mFraction < 1.0f) {
+            const JPH::RVec3 point = ray.GetPointOnRay(hit.mFraction);
+            JPH::BodyLockRead lock(system->GetBodyLockInterface(), hit.mBodyID);
+            if (lock.Succeeded() &&
+                lock.GetBody().GetWorldSpaceSurfaceNormal(hit.mSubShapeID2, point).GetY() >= 0.5f) {
+                c.SetPosition(point);
+                c.SetLinearVelocity(JPH::Vec3::sZero());
+            }
+        }
+    }
     const JPH::Vec3 gravity = system->GetGravity() * slot.desc.gravity_factor;
 
     // Moving platforms: refresh the ground velocity from the (kinematic) body under the feet.
@@ -168,6 +190,7 @@ Result<void> PhysicsWorld::set_character_position(CharacterHandle handle, const 
     }
     slot->character->SetPosition(to_jph(feet));
     slot->character->SetLinearVelocity(JPH::Vec3::sZero());
+    slot->spawn_resolved = false;
     slot->air_time = kNeverGrounded;
     slot->jump_buffer_left = -1.0f;
     slot->jumped = false;

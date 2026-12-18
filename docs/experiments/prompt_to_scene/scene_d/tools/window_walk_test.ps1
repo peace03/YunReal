@@ -3,13 +3,14 @@
 # scripts/bg_input.ps1 (WM_APP key messages: the user's real keyboard/mouse/focus are not used),
 # grabs window captures with scripts/bg_external.ps1 win-capture, then closes the player with Esc.
 # The walker script logs "walk t=.. keys=.. pos=x,y,z" every 0.5 s while a key is held.
-#   powershell -ExecutionPolicy Bypass -File docs/experiments/prompt_to_scene/scene_d/tools/window_walk_test.ps1 [-Scene walktest_window_d2.yun.scene.json -OutName window_walk_d2] [-MinWaitSec 25]
-param([string]$Scene = "walktest_window.yun.scene.json", [string]$OutName = "window_walk", [int]$MinWaitSec = 12)
+#   powershell -ExecutionPolicy Bypass -File docs/experiments/prompt_to_scene/scene_d/tools/window_walk_test.ps1 [-Scene walktest_window_d2.yun.scene.json -OutName window_walk_d2] [-MinWaitSec 25] [-Dir <scene folder, repo-relative>]
+param([string]$Scene = "walktest_window.yun.scene.json", [string]$OutName = "window_walk", [int]$MinWaitSec = 12,
+      [string]$Dir = "docs/experiments/prompt_to_scene/scene_d")
 $ErrorActionPreference = "Stop"
 $repo = (Resolve-Path (Join-Path $PSScriptRoot "..\..\..\..\..")).Path
 . (Join-Path $repo "scripts\vulkan_env.ps1") | Out-Null
 Set-Location $repo
-$D = "docs/experiments/prompt_to_scene/scene_d"
+$D = $Dir
 $out = Join-Path $repo "$D/out/$OutName"
 New-Item -ItemType Directory -Force $out | Out-Null
 $exe = Join-Path $repo "build\windows-msvc-release\apps\yunreal_player\yunreal_player.exe"

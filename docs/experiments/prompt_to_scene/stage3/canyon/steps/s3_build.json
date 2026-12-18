@@ -1,0 +1,1423 @@
+[
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities",
+     "value": [
+      {
+       "id": "player",
+       "name": "player",
+       "components": {
+        "Transform": {
+         "position": [
+          -6,
+          1.95,
+          -320
+         ],
+         "rotation_euler_deg": [
+          2,
+          180,
+          0
+         ],
+         "scale": [
+          1,
+          1,
+          1
+         ]
+        },
+        "Camera": {
+         "fov_deg": 62,
+         "near_plane": 0.08,
+         "far_plane": 6000,
+         "primary": true
+        },
+        "ScriptComponent": {
+         "module_path": "../../scene_d/scripts/fp_walker.ts",
+         "props_json": "{}",
+         "enabled": true
+        },
+        "AudioListener": {
+         "active": true,
+         "master_volume": 1
+        },
+        "CharacterController": {
+         "radius": 0.3,
+         "height": 1.75,
+         "max_slope_deg": 40,
+         "step_height": 0.3,
+         "eye_height": 1.6,
+         "gravity_factor": 1,
+         "coyote_time": 0.1,
+         "jump_buffer": 0.1,
+         "enabled": true
+        }
+       }
+      },
+      {
+       "id": "review_cam",
+       "name": "review_cam",
+       "components": {
+        "Transform": {
+         "position": [
+          62,
+          42,
+          -330
+         ],
+         "rotation_euler_deg": [
+          -12,
+          165,
+          0
+         ],
+         "scale": [
+          1,
+          1,
+          1
+         ]
+        },
+        "Camera": {
+         "fov_deg": 62,
+         "near_plane": 0.1,
+         "far_plane": 6000,
+         "primary": false
+        }
+       }
+      },
+      {
+       "id": "sun",
+       "name": "sun",
+       "components": {
+        "Transform": {
+         "position": [
+          0,
+          0,
+          0
+         ],
+         "rotation_euler_deg": [
+          -25,
+          90,
+          0
+         ],
+         "scale": [
+          1,
+          1,
+          1
+         ]
+        },
+        "DirectionalLight": {
+         "color": [
+          1,
+          0.9,
+          0.78
+         ],
+         "intensity_lux": 100000,
+         "cast_shadows": true,
+         "shadow_max_distance": 160,
+         "shadow_resolution": 2048
+        }
+       }
+      },
+      {
+       "id": "sky",
+       "name": "sky",
+       "components": {
+        "SkyAtmosphere": {
+         "dynamic_sky": true,
+         "sun_intensity": 20,
+         "cloud_enabled": true,
+         "cloud_coverage": 0.15,
+         "cloud_type": 0.5,
+         "cloud_density": 0.6,
+         "cloud_base_m": 1800,
+         "cloud_thickness_m": 1200,
+         "cloud_wind": [
+          8,
+          2
+         ],
+         "cloud_shadow_strength": 0.4,
+         "sky_intensity": 1,
+         "ibl_intensity": 1,
+         "time_of_day_h": 18,
+         "latitude_deg": 30,
+         "day_of_year": 200,
+         "north_heading_deg": 0
+        },
+        "PostProcessVolume": {
+         "bloom_enabled": true,
+         "bloom_intensity": 0.06,
+         "bloom_threshold": 0.9,
+         "taa_enabled": true,
+         "exposure_ev": -0.2,
+         "volumetric_fog_enabled": true,
+         "fog_density": 0.0015,
+         "fog_anisotropy": 0.7,
+         "gtao_radius": 1.5,
+         "gtao_intensity": 1,
+         "fog_max_distance": 3000,
+         "fog_height_falloff": 0.08,
+         "fog_base_height": 0,
+         "aerial_perspective_strength": 1,
+         "tonemap_contrast": 1,
+         "tonemap_saturation": 1,
+         "tonemap_look": 0,
+         "auto_exposure_enabled": false,
+         "vignette_intensity": 0.12,
+         "white_balance": [
+          1,
+          1,
+          1
+         ],
+         "contact_shadows_enabled": true,
+         "contact_shadow_max_length_m": 0.5,
+         "micro_shadow_intensity": 0.6,
+         "ssr_sky_occlusion": 1,
+         "fog_sky_ambient": 1,
+         "fog_smooth_froxels": true,
+         "foliage_transmission": 0.4,
+         "gtao_min_radius_px": 3
+        }
+       }
+      },
+      {
+       "id": "terrain",
+       "name": "terrain",
+       "components": {
+        "Transform": {
+         "position": [
+          -1024,
+          0,
+          -1024
+         ],
+         "rotation_euler_deg": [
+          0,
+          0,
+          0
+         ],
+         "scale": [
+          1,
+          1,
+          1
+         ]
+        },
+        "Terrain": {
+         "heightmap": "terrain/canyon.r16",
+         "heightmap_width": 2049,
+         "heightmap_height": 2049,
+         "sample_spacing_m": 1,
+         "height_scale": 825.8382,
+         "height_offset": -332.26825,
+         "splatmaps": [
+          "terrain/canyon_splat.png"
+         ],
+         "layers": [
+          {
+           "albedo": "../_dl/dry_ground_rocks/dry_ground_rocks_diff_2k.jpg",
+           "normal": "../_dl/dry_ground_rocks/dry_ground_rocks_nor_gl_2k.jpg",
+           "orm": "../_dl/dry_ground_rocks/dry_ground_rocks_arm_2k.jpg",
+           "height": "../_dl/dry_ground_rocks/dry_ground_rocks_disp_2k.jpg",
+           "tiling_m": 4
+          },
+          {
+           "albedo": "../_dl/dry_ground_01/dry_ground_01_diff_2k.jpg",
+           "normal": "../_dl/dry_ground_01/dry_ground_01_nor_gl_2k.jpg",
+           "orm": "../_dl/dry_ground_01/dry_ground_01_arm_2k.jpg",
+           "height": "../_dl/dry_ground_01/dry_ground_01_disp_2k.jpg",
+           "tiling_m": 3
+          },
+          {
+           "albedo": "../_dl/rock_boulder_dry/rock_boulder_dry_diff_2k.jpg",
+           "normal": "../_dl/rock_boulder_dry/rock_boulder_dry_nor_gl_2k.jpg",
+           "orm": "../_dl/rock_boulder_dry/rock_boulder_dry_arm_2k.jpg",
+           "height": "../_dl/rock_boulder_dry/rock_boulder_dry_disp_2k.jpg",
+           "tiling_m": 10
+          },
+          {
+           "albedo": "../_dl/red_laterite_soil_stones/red_laterite_soil_stones_diff_2k.jpg",
+           "normal": "../_dl/red_laterite_soil_stones/red_laterite_soil_stones_nor_gl_2k.jpg",
+           "orm": "../_dl/red_laterite_soil_stones/red_laterite_soil_stones_arm_2k.jpg",
+           "height": "../_dl/red_laterite_soil_stones/red_laterite_soil_stones_disp_2k.jpg",
+           "tiling_m": 4
+          }
+         ],
+         "cliff_layer": 2,
+         "cliff_slope_threshold": 0.6,
+         "blend_depth": 0.2,
+         "macro_albedo": "terrain/canyon_macro.png",
+         "macro_normal": "terrain/canyon_normal.png",
+         "macro_normal_strength": 1,
+         "detail_fade_start_m": 60,
+         "detail_fade_end_m": 220,
+         "macro_tint_strength": 0.6,
+         "macro_tint_blur_m": 4,
+         "anti_tiling": true,
+         "compress_layers": true,
+         "clipmap_cell_m": 0.5,
+         "clipmap_levels": 9,
+         "visible": true,
+         "cast_shadows": true,
+         "generate_collider": true,
+         "friction": 0.6
+        },
+        "FoliageField": {
+         "seed": 7,
+         "max_instances": 400000,
+         "placement_masks": [],
+         "respect_holes": false,
+         "visible": true,
+         "shadow_mesh_cascades": 0,
+         "species": [
+          {
+           "mesh": "assets/quiver02/quiver_tree_02_2k.processed.glb",
+           "lod1_mesh": "assets/quiver02_lod1/quiver_tree_02_2k.processed.glb",
+           "material": "",
+           "part_materials": [],
+           "lod1_distance_m": 40,
+           "impostor_distance_m": 160,
+           "cull_distance_m": 1200,
+           "fade_width_m": 8,
+           "density_per_m2": 0.0008,
+           "min_scale": 2.5,
+           "max_scale": 4,
+           "min_height_m": -1000,
+           "max_height_m": 10000,
+           "min_normal_y": 0.7,
+           "splat_layer": 0,
+           "min_splat_weight": 0.3,
+           "cast_shadows": true,
+           "trunk_sway": 0.1,
+           "branch_flutter": 0.1,
+           "leaf_jitter": 0.1,
+           "pivot_wind": false,
+           "placements": [],
+           "placements_on_terrain": true,
+           "ground_radius_m": 0.3,
+           "sink_m": 0.02
+          },
+          {
+           "mesh": "assets/quiver02/quiver_tree_02_2k.processed.glb",
+           "lod1_mesh": "assets/quiver02_lod1/quiver_tree_02_2k.processed.glb",
+           "material": "",
+           "part_materials": [],
+           "lod1_distance_m": 40,
+           "impostor_distance_m": 160,
+           "cull_distance_m": 1200,
+           "fade_width_m": 8,
+           "density_per_m2": 0.0012,
+           "min_scale": 2.5,
+           "max_scale": 4,
+           "min_height_m": -1000,
+           "max_height_m": 10000,
+           "min_normal_y": 0.7,
+           "splat_layer": 3,
+           "min_splat_weight": 0.3,
+           "cast_shadows": true,
+           "trunk_sway": 0.1,
+           "branch_flutter": 0.1,
+           "leaf_jitter": 0.1,
+           "pivot_wind": false,
+           "placements": [],
+           "placements_on_terrain": true,
+           "ground_radius_m": 0.3,
+           "sink_m": 0.02
+          },
+          {
+           "mesh": "assets/deadquiver/dead_quiver_trunk_2k.processed.glb",
+           "lod1_mesh": "",
+           "material": "",
+           "part_materials": [],
+           "lod1_distance_m": 40,
+           "impostor_distance_m": 60,
+           "cull_distance_m": 300,
+           "fade_width_m": 8,
+           "density_per_m2": 0.0004,
+           "min_scale": 1.5,
+           "max_scale": 2.5,
+           "min_height_m": -1000,
+           "max_height_m": 10000,
+           "min_normal_y": 0.6,
+           "splat_layer": 0,
+           "min_splat_weight": 0.35,
+           "cast_shadows": true,
+           "trunk_sway": 0,
+           "branch_flutter": 0,
+           "leaf_jitter": 0,
+           "pivot_wind": false,
+           "placements": [],
+           "placements_on_terrain": true,
+           "ground_radius_m": 0.1,
+           "sink_m": 0.02
+          },
+          {
+           "mesh": "assets/rooibos_a/wild_rooibos_bush_2k.processed.glb",
+           "lod1_mesh": "",
+           "material": "",
+           "part_materials": [],
+           "lod1_distance_m": 40,
+           "impostor_distance_m": 0,
+           "cull_distance_m": 90,
+           "fade_width_m": 8,
+           "density_per_m2": 0.05,
+           "min_scale": 1.6,
+           "max_scale": 3,
+           "min_height_m": -1000,
+           "max_height_m": 10000,
+           "min_normal_y": 0.6,
+           "splat_layer": 0,
+           "min_splat_weight": 0.3,
+           "cast_shadows": true,
+           "trunk_sway": 0.3,
+           "branch_flutter": 0.5,
+           "leaf_jitter": 0.5,
+           "pivot_wind": false,
+           "placements": [],
+           "placements_on_terrain": true
+          },
+          {
+           "mesh": "assets/rooibos_c/wild_rooibos_bush_2k.processed.glb",
+           "lod1_mesh": "",
+           "material": "",
+           "part_materials": [],
+           "lod1_distance_m": 40,
+           "impostor_distance_m": 0,
+           "cull_distance_m": 90,
+           "fade_width_m": 8,
+           "density_per_m2": 0.06,
+           "min_scale": 1.6,
+           "max_scale": 3,
+           "min_height_m": -1000,
+           "max_height_m": 10000,
+           "min_normal_y": 0.6,
+           "splat_layer": 3,
+           "min_splat_weight": 0.3,
+           "cast_shadows": true,
+           "trunk_sway": 0.3,
+           "branch_flutter": 0.5,
+           "leaf_jitter": 0.5,
+           "pivot_wind": false,
+           "placements": [],
+           "placements_on_terrain": true
+          },
+          {
+           "mesh": "assets/searsia_a/searsia_lucida_2k.processed.glb",
+           "lod1_mesh": "",
+           "material": "",
+           "part_materials": [],
+           "lod1_distance_m": 40,
+           "impostor_distance_m": 60,
+           "cull_distance_m": 250,
+           "fade_width_m": 8,
+           "density_per_m2": 0.003,
+           "min_scale": 0.9,
+           "max_scale": 1.4,
+           "min_height_m": -1000,
+           "max_height_m": 10000,
+           "min_normal_y": 0.6,
+           "splat_layer": 0,
+           "min_splat_weight": 0.3,
+           "cast_shadows": true,
+           "trunk_sway": 0.3,
+           "branch_flutter": 0.5,
+           "leaf_jitter": 0.5,
+           "pivot_wind": false,
+           "placements": [],
+           "placements_on_terrain": true
+          },
+          {
+           "mesh": "assets/boulder03/namaqualand_boulder_03_2k.processed.glb",
+           "lod1_mesh": "assets/boulder03_lod1/namaqualand_boulder_03_2k.processed.glb",
+           "material": "",
+           "part_materials": [],
+           "lod1_distance_m": 40,
+           "impostor_distance_m": 160,
+           "cull_distance_m": 500,
+           "fade_width_m": 8,
+           "density_per_m2": 0.004,
+           "min_scale": 1.2,
+           "max_scale": 4,
+           "min_height_m": -1000,
+           "max_height_m": 10000,
+           "min_normal_y": 0.6,
+           "splat_layer": 3,
+           "min_splat_weight": 0.3,
+           "cast_shadows": true,
+           "trunk_sway": 0,
+           "branch_flutter": 0,
+           "leaf_jitter": 0,
+           "pivot_wind": false,
+           "placements": [],
+           "placements_on_terrain": true,
+           "ground_radius_m": 1.2,
+           "sink_m": 0.15
+          },
+          {
+           "mesh": "assets/boulder04/namaqualand_boulder_04_2k.processed.glb",
+           "lod1_mesh": "assets/boulder04_lod1/namaqualand_boulder_04_2k.processed.glb",
+           "material": "",
+           "part_materials": [],
+           "lod1_distance_m": 40,
+           "impostor_distance_m": 160,
+           "cull_distance_m": 500,
+           "fade_width_m": 8,
+           "density_per_m2": 0.003,
+           "min_scale": 1.2,
+           "max_scale": 4,
+           "min_height_m": -1000,
+           "max_height_m": 10000,
+           "min_normal_y": 0.6,
+           "splat_layer": 3,
+           "min_splat_weight": 0.3,
+           "cast_shadows": true,
+           "trunk_sway": 0,
+           "branch_flutter": 0,
+           "leaf_jitter": 0,
+           "pivot_wind": false,
+           "placements": [],
+           "placements_on_terrain": true,
+           "ground_radius_m": 1,
+           "sink_m": 0.15
+          },
+          {
+           "mesh": "assets/boulder02/namaqualand_boulder_02_2k.processed.glb",
+           "lod1_mesh": "assets/boulder02_lod1/namaqualand_boulder_02_2k.processed.glb",
+           "material": "",
+           "part_materials": [],
+           "lod1_distance_m": 40,
+           "impostor_distance_m": 160,
+           "cull_distance_m": 800,
+           "fade_width_m": 8,
+           "density_per_m2": 0.002,
+           "min_scale": 3,
+           "max_scale": 9,
+           "min_height_m": -1000,
+           "max_height_m": 10000,
+           "min_normal_y": 0.3,
+           "splat_layer": 2,
+           "min_splat_weight": 0.4,
+           "cast_shadows": true,
+           "trunk_sway": 0,
+           "branch_flutter": 0,
+           "leaf_jitter": 0,
+           "pivot_wind": false,
+           "placements": [],
+           "placements_on_terrain": true,
+           "ground_radius_m": 0.8,
+           "sink_m": 0.1
+          },
+          {
+           "mesh": "assets/boulder03/namaqualand_boulder_03_2k.processed.glb",
+           "lod1_mesh": "assets/boulder03_lod1/namaqualand_boulder_03_2k.processed.glb",
+           "material": "",
+           "part_materials": [],
+           "lod1_distance_m": 40,
+           "impostor_distance_m": 160,
+           "cull_distance_m": 700,
+           "fade_width_m": 8,
+           "density_per_m2": 0.003,
+           "min_scale": 3,
+           "max_scale": 8,
+           "min_height_m": -1000,
+           "max_height_m": 10000,
+           "min_normal_y": 0.3,
+           "splat_layer": 2,
+           "min_splat_weight": 0.4,
+           "cast_shadows": true,
+           "trunk_sway": 0,
+           "branch_flutter": 0,
+           "leaf_jitter": 0,
+           "pivot_wind": false,
+           "placements": [],
+           "placements_on_terrain": true,
+           "ground_radius_m": 1.2,
+           "sink_m": 0.15
+          },
+          {
+           "mesh": "assets/boulder04/namaqualand_boulder_04_2k.processed.glb",
+           "lod1_mesh": "assets/boulder04_lod1/namaqualand_boulder_04_2k.processed.glb",
+           "material": "",
+           "part_materials": [],
+           "lod1_distance_m": 40,
+           "impostor_distance_m": 160,
+           "cull_distance_m": 600,
+           "fade_width_m": 8,
+           "density_per_m2": 0.003,
+           "min_scale": 3,
+           "max_scale": 8,
+           "min_height_m": -1000,
+           "max_height_m": 10000,
+           "min_normal_y": 0.4,
+           "splat_layer": 2,
+           "min_splat_weight": 0.4,
+           "cast_shadows": true,
+           "trunk_sway": 0,
+           "branch_flutter": 0,
+           "leaf_jitter": 0,
+           "pivot_wind": false,
+           "placements": [],
+           "placements_on_terrain": true,
+           "ground_radius_m": 1,
+           "sink_m": 0.15
+          },
+          {
+           "mesh": "assets/stones01/namaqualand_stones_01_2k.processed.glb",
+           "lod1_mesh": "",
+           "material": "",
+           "part_materials": [],
+           "lod1_distance_m": 40,
+           "impostor_distance_m": 0,
+           "cull_distance_m": 40,
+           "fade_width_m": 8,
+           "density_per_m2": 0.06,
+           "min_scale": 1,
+           "max_scale": 3,
+           "min_height_m": -1000,
+           "max_height_m": 10000,
+           "min_normal_y": 0.6,
+           "splat_layer": 0,
+           "min_splat_weight": 0.3,
+           "cast_shadows": false,
+           "trunk_sway": 0,
+           "branch_flutter": 0,
+           "leaf_jitter": 0,
+           "pivot_wind": false,
+           "placements": [],
+           "placements_on_terrain": true,
+           "ground_radius_m": 0.08,
+           "sink_m": 0.02
+          },
+          {
+           "mesh": "assets/rocks01/namaqualand_rocks_01_2k.processed.glb",
+           "lod1_mesh": "",
+           "material": "",
+           "part_materials": [],
+           "lod1_distance_m": 40,
+           "impostor_distance_m": 0,
+           "cull_distance_m": 40,
+           "fade_width_m": 8,
+           "density_per_m2": 0.05,
+           "min_scale": 1.5,
+           "max_scale": 4,
+           "min_height_m": -1000,
+           "max_height_m": 10000,
+           "min_normal_y": 0.6,
+           "splat_layer": 3,
+           "min_splat_weight": 0.3,
+           "cast_shadows": false,
+           "trunk_sway": 0,
+           "branch_flutter": 0,
+           "leaf_jitter": 0,
+           "pivot_wind": false,
+           "placements": [],
+           "placements_on_terrain": true,
+           "ground_radius_m": 0.08,
+           "sink_m": 0.03
+          },
+          {
+           "mesh": "assets/boulders01/namaqualand_boulders_01_2k.processed.glb",
+           "lod1_mesh": "assets/boulders01_lod1/namaqualand_boulders_01_2k.processed.glb",
+           "material": "",
+           "part_materials": [],
+           "lod1_distance_m": 20,
+           "impostor_distance_m": 0,
+           "cull_distance_m": 60,
+           "fade_width_m": 8,
+           "density_per_m2": 0.02,
+           "min_scale": 2,
+           "max_scale": 5,
+           "min_height_m": -1000,
+           "max_height_m": 10000,
+           "min_normal_y": 0.6,
+           "splat_layer": 0,
+           "min_splat_weight": 0.3,
+           "cast_shadows": true,
+           "trunk_sway": 0,
+           "branch_flutter": 0,
+           "leaf_jitter": 0,
+           "pivot_wind": false,
+           "placements": [],
+           "placements_on_terrain": true,
+           "ground_radius_m": 0.2,
+           "sink_m": 0.03
+          }
+         ]
+        },
+        "GrassField": {
+         "visible": true,
+         "density_per_m2": 60,
+         "radius_m": 30,
+         "fade_m": 10,
+         "lod_distance_m": 10,
+         "far_keep": 0.3,
+         "min_height_m": 0.1,
+         "max_height_m": 0.35,
+         "width_m": 0.015,
+         "bend": 0.6,
+         "base_color": [
+          0.16,
+          0.13,
+          0.07
+         ],
+         "tip_color": [
+          0.55,
+          0.47,
+          0.3
+         ],
+         "color_variation": 0.45,
+         "ground_blend": 0.4,
+         "root_ao": 0.4,
+         "roughness": 0.75,
+         "translucency": 0.3,
+         "clump_size_m": 0.4,
+         "clump_strength": 0.8,
+         "patch_size_m": 6,
+         "patch_coverage": 0.35,
+         "layer_density": [
+          1,
+          0,
+          0,
+          0.6,
+          0,
+          0,
+          0,
+          0
+         ],
+         "min_normal_y": 0.85,
+         "min_altitude_m": -100,
+         "max_altitude_m": 10000,
+         "wind_response": 1,
+         "recover_time_s": 2,
+         "max_blades": 400000,
+         "seed": 3
+        }
+       }
+      },
+      {
+       "id": "wind",
+       "name": "wind",
+       "components": {
+        "WindSettings": {
+         "direction": [
+          0.3,
+          1
+         ],
+         "strength": 0.5,
+         "gust_strength": 0.6,
+         "turbulence_scale_m": 18,
+         "scroll_speed": 3,
+         "interaction_radius_m": 0.8,
+         "interaction_strength": 1,
+         "enabled": true
+        }
+       }
+      },
+      {
+       "id": "b1",
+       "name": "b1",
+       "components": {
+        "Transform": {
+         "position": [
+          -38,
+          -0.19,
+          -232
+         ],
+         "rotation_euler_deg": [
+          0,
+          20,
+          0
+         ],
+         "scale": [
+          5,
+          5,
+          5
+         ]
+        },
+        "MeshRenderer": {
+         "mesh": "assets/boulder04/namaqualand_boulder_04_2k.processed.glb",
+         "material": "",
+         "cast_shadows": true,
+         "visible": true,
+         "lod_enabled": true
+        },
+        "RigidBody": {
+         "motion_type": "static"
+        },
+        "Collider": {
+         "shape": "mesh",
+         "friction": 0.6
+        }
+       }
+      },
+      {
+       "id": "b2",
+       "name": "b2",
+       "components": {
+        "Transform": {
+         "position": [
+          34,
+          -0.41,
+          -180
+         ],
+         "rotation_euler_deg": [
+          0,
+          140,
+          0
+         ],
+         "scale": [
+          6,
+          6,
+          6
+         ]
+        },
+        "MeshRenderer": {
+         "mesh": "assets/boulder03/namaqualand_boulder_03_2k.processed.glb",
+         "material": "",
+         "cast_shadows": true,
+         "visible": true,
+         "lod_enabled": true
+        },
+        "RigidBody": {
+         "motion_type": "static"
+        },
+        "Collider": {
+         "shape": "mesh",
+         "friction": 0.6
+        }
+       }
+      },
+      {
+       "id": "b3",
+       "name": "b3",
+       "components": {
+        "Transform": {
+         "position": [
+          -32,
+          0.06,
+          -100
+         ],
+         "rotation_euler_deg": [
+          0,
+          75,
+          0
+         ],
+         "scale": [
+          7,
+          7,
+          7
+         ]
+        },
+        "MeshRenderer": {
+         "mesh": "assets/boulder02/namaqualand_boulder_02_2k.processed.glb",
+         "material": "",
+         "cast_shadows": true,
+         "visible": true,
+         "lod_enabled": true
+        },
+        "RigidBody": {
+         "motion_type": "static"
+        },
+        "Collider": {
+         "shape": "mesh",
+         "friction": 0.6
+        }
+       }
+      },
+      {
+       "id": "c1",
+       "name": "c1",
+       "components": {
+        "Transform": {
+         "position": [
+          58,
+          7.26,
+          -40
+         ],
+         "rotation_euler_deg": [
+          0,
+          250,
+          0
+         ],
+         "scale": [
+          2.5,
+          2.5,
+          2.5
+         ]
+        },
+        "MeshRenderer": {
+         "mesh": "assets/cliff02/namaqualand_cliff_02_2k.processed.glb",
+         "material": "",
+         "cast_shadows": true,
+         "visible": true,
+         "lod_enabled": true
+        },
+        "RigidBody": {
+         "motion_type": "static"
+        },
+        "Collider": {
+         "shape": "mesh",
+         "friction": 0.6
+        }
+       }
+      },
+      {
+       "id": "c2",
+       "name": "c2",
+       "components": {
+        "Transform": {
+         "position": [
+          -55,
+          -0.53,
+          40
+         ],
+         "rotation_euler_deg": [
+          0,
+          80,
+          0
+         ],
+         "scale": [
+          3,
+          3,
+          3
+         ]
+        },
+        "MeshRenderer": {
+         "mesh": "assets/cliff01/namaqualand_cliff_01_2k.processed.glb",
+         "material": "",
+         "cast_shadows": true,
+         "visible": true,
+         "lod_enabled": true
+        },
+        "RigidBody": {
+         "motion_type": "static"
+        },
+        "Collider": {
+         "shape": "mesh",
+         "friction": 0.6
+        }
+       }
+      },
+      {
+       "id": "b4",
+       "name": "b4",
+       "components": {
+        "Transform": {
+         "position": [
+          30,
+          -0.8,
+          120
+         ],
+         "rotation_euler_deg": [
+          0,
+          70,
+          0
+         ],
+         "scale": [
+          6,
+          6,
+          6
+         ]
+        },
+        "MeshRenderer": {
+         "mesh": "assets/boulder04/namaqualand_boulder_04_2k.processed.glb",
+         "material": "",
+         "cast_shadows": true,
+         "visible": true,
+         "lod_enabled": true
+        },
+        "RigidBody": {
+         "motion_type": "static"
+        },
+        "Collider": {
+         "shape": "mesh",
+         "friction": 0.6
+        }
+       }
+      },
+      {
+       "id": "b5",
+       "name": "b5",
+       "components": {
+        "Transform": {
+         "position": [
+          -26,
+          -0.44,
+          200
+         ],
+         "rotation_euler_deg": [
+          0,
+          200,
+          0
+         ],
+         "scale": [
+          4.5,
+          4.5,
+          4.5
+         ]
+        },
+        "MeshRenderer": {
+         "mesh": "assets/boulder03/namaqualand_boulder_03_2k.processed.glb",
+         "material": "",
+         "cast_shadows": true,
+         "visible": true,
+         "lod_enabled": true
+        },
+        "RigidBody": {
+         "motion_type": "static"
+        },
+        "Collider": {
+         "shape": "mesh",
+         "friction": 0.6
+        }
+       }
+      },
+      {
+       "id": "b6",
+       "name": "b6",
+       "components": {
+        "Transform": {
+         "position": [
+          42,
+          0.13,
+          262
+         ],
+         "rotation_euler_deg": [
+          0,
+          300,
+          0
+         ],
+         "scale": [
+          5,
+          5,
+          5
+         ]
+        },
+        "MeshRenderer": {
+         "mesh": "assets/boulder02/namaqualand_boulder_02_2k.processed.glb",
+         "material": "",
+         "cast_shadows": true,
+         "visible": true,
+         "lod_enabled": true
+        },
+        "RigidBody": {
+         "motion_type": "static"
+        },
+        "Collider": {
+         "shape": "mesh",
+         "friction": 0.6
+        }
+       }
+      },
+      {
+       "id": "c3",
+       "name": "c3",
+       "components": {
+        "Transform": {
+         "position": [
+          -58,
+          10.78,
+          330
+         ],
+         "rotation_euler_deg": [
+          0,
+          95,
+          0
+         ],
+         "scale": [
+          2.5,
+          2.5,
+          2.5
+         ]
+        },
+        "MeshRenderer": {
+         "mesh": "assets/cliff02/namaqualand_cliff_02_2k.processed.glb",
+         "material": "",
+         "cast_shadows": true,
+         "visible": true,
+         "lod_enabled": true
+        },
+        "RigidBody": {
+         "motion_type": "static"
+        },
+        "Collider": {
+         "shape": "mesh",
+         "friction": 0.6
+        }
+       }
+      },
+      {
+       "id": "q1",
+       "name": "q1",
+       "components": {
+        "Transform": {
+         "position": [
+          -20,
+          0.36,
+          -205
+         ],
+         "rotation_euler_deg": [
+          0,
+          0,
+          0
+         ],
+         "scale": [
+          3.4,
+          3.4,
+          3.4
+         ]
+        },
+        "MeshRenderer": {
+         "mesh": "assets/quiver02/quiver_tree_02_2k.processed.glb",
+         "material": "",
+         "cast_shadows": true,
+         "visible": true,
+         "lod_enabled": true
+        },
+        "RigidBody": {
+         "motion_type": "static"
+        },
+        "Collider": {
+         "shape": "mesh",
+         "friction": 0.6
+        }
+       }
+      },
+      {
+       "id": "q2",
+       "name": "q2",
+       "components": {
+        "Transform": {
+         "position": [
+          22,
+          0.5,
+          -62
+         ],
+         "rotation_euler_deg": [
+          0,
+          90,
+          0
+         ],
+         "scale": [
+          3,
+          3,
+          3
+         ]
+        },
+        "MeshRenderer": {
+         "mesh": "assets/quiver02/quiver_tree_02_2k.processed.glb",
+         "material": "",
+         "cast_shadows": true,
+         "visible": true,
+         "lod_enabled": true
+        },
+        "RigidBody": {
+         "motion_type": "static"
+        },
+        "Collider": {
+         "shape": "mesh",
+         "friction": 0.6
+        }
+       }
+      },
+      {
+       "id": "q3",
+       "name": "q3",
+       "components": {
+        "Transform": {
+         "position": [
+          16,
+          0.36,
+          36
+         ],
+         "rotation_euler_deg": [
+          0,
+          30,
+          0
+         ],
+         "scale": [
+          2.2,
+          2.2,
+          2.2
+         ]
+        },
+        "MeshRenderer": {
+         "mesh": "assets/deadquiver/dead_quiver_trunk_2k.processed.glb",
+         "material": "",
+         "cast_shadows": true,
+         "visible": true,
+         "lod_enabled": true
+        },
+        "RigidBody": {
+         "motion_type": "static"
+        },
+        "Collider": {
+         "shape": "mesh",
+         "friction": 0.6
+        }
+       }
+      },
+      {
+       "id": "q4",
+       "name": "q4",
+       "components": {
+        "Transform": {
+         "position": [
+          -14,
+          0,
+          150
+         ],
+         "rotation_euler_deg": [
+          0,
+          140,
+          0
+         ],
+         "scale": [
+          3.8,
+          3.8,
+          3.8
+         ]
+        },
+        "MeshRenderer": {
+         "mesh": "assets/quiver02/quiver_tree_02_2k.processed.glb",
+         "material": "",
+         "cast_shadows": true,
+         "visible": true,
+         "lod_enabled": true
+        },
+        "RigidBody": {
+         "motion_type": "static"
+        },
+        "Collider": {
+         "shape": "mesh",
+         "friction": 0.6
+        }
+       }
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/stage3/canyon/out/it_player",
+   "frames": 48
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/stage3/canyon/out/it_review",
+   "frames": 48,
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/1/components/Transform",
+     "value": {
+      "position": [
+       -5,
+       2.5,
+       -150
+      ],
+      "rotation_euler_deg": [
+       2,
+       170,
+       0
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/stage3/canyon/out/it_mid",
+   "frames": 48,
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/1/components/Transform",
+     "value": {
+      "position": [
+       10,
+       2.2,
+       60
+      ],
+      "rotation_euler_deg": [
+       4,
+       200,
+       0
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/stage3/canyon/out/it_north",
+   "frames": 48,
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/1/components/Transform",
+     "value": {
+      "position": [
+       -25,
+       2,
+       -215
+      ],
+      "rotation_euler_deg": [
+       0,
+       120,
+       0
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/stage3/canyon/out/it_quiver",
+   "frames": 48,
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/1/components/Transform",
+     "value": {
+      "position": [
+       0,
+       420,
+       0
+      ],
+      "rotation_euler_deg": [
+       -89.9,
+       0,
+       0
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1280,
+   "height": 1280,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/stage3/canyon/out/it_top",
+   "frames": 16,
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/1/components/Transform",
+     "value": {
+      "position": [
+       62,
+       42,
+       -330
+      ],
+      "rotation_euler_deg": [
+       -12,
+       165,
+       0
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "scene.save",
+  "args": {
+   "scene_path": "docs/experiments/prompt_to_scene/stage3/canyon/canyon.yun.scene.json"
+  }
+ }
+]

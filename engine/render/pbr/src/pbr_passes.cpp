@@ -401,6 +401,7 @@ Result<void> PbrPipeline::render_gtao(rhi::IRhiDevice& device,
         .radius = (std::max)(camera.gtao_radius, 0.05f),
         .intensity = impl_->desc.enable_gtao ? (std::max)(camera.gtao_intensity, 0.0f) : 0.0f,
         .frame_index = camera.frame_index,
+        .min_radius_px = std::isfinite(camera.gtao_min_radius_px) ? std::clamp(camera.gtao_min_radius_px, 0.0f, 64.0f) : 0.0f,
     };
 
     auto slice_res = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(gtao_const));

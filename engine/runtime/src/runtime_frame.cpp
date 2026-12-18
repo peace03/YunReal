@@ -334,6 +334,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         .micro_shadow_intensity = postfx_settings.volume.micro_shadow_intensity,
         .ssr_sky_occlusion = postfx_settings.volume.ssr_sky_occlusion,
         .foliage_transmission = postfx_settings.volume.foliage_transmission,
+        .gtao_min_radius_px = postfx_settings.volume.gtao_min_radius_px,
         .sky_radiance_scale = sky_light.sky_radiance_scale,
         .ibl_intensity = sky_light.ibl_intensity,
     };

@@ -1,0 +1,43 @@
+[
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/1/components/Transform",
+     "value": {
+      "position": [
+       4,
+       4.6,
+       -20
+      ],
+      "rotation_euler_deg": [
+       12,
+       180,
+       0
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1280,
+   "height": 720,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/stage3/meadow/out/p_flowers",
+   "frames": 32,
+   "camera_entity": "review_cam"
+  }
+ }
+]

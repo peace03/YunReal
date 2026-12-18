@@ -1,0 +1,120 @@
+[
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 960,
+   "height": 540,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/stage3/coast/out/x_base",
+   "frames": 32
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/5/components/WaterSurface/shore_foam_intensity",
+     "value": 0.6
+    },
+    {
+     "op": "replace",
+     "path": "/entities/5/components/WaterSurface/shore_foam_depth_m",
+     "value": 0.7
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 960,
+   "height": 540,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/stage3/coast/out/x_foam",
+   "frames": 32
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/5/components/WaterSurface/shore_foam_intensity",
+     "value": 0
+    },
+    {
+     "op": "replace",
+     "path": "/entities/5/components/WaterSurface/crest_foam_intensity",
+     "value": 0
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 960,
+   "height": 540,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/stage3/coast/out/x_nofoam",
+   "frames": 32
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/5/components/WaterSurface/shore_foam_intensity",
+     "value": 0.6
+    },
+    {
+     "op": "replace",
+     "path": "/entities/5/components/WaterSurface/crest_foam_intensity",
+     "value": 1
+    },
+    {
+     "op": "replace",
+     "path": "/entities/5/components/WaterSurface/shallow_depth_m",
+     "value": 0
+    },
+    {
+     "op": "replace",
+     "path": "/entities/5/components/WaterSurface/scatter_strength",
+     "value": 0.3
+    },
+    {
+     "op": "replace",
+     "path": "/entities/5/components/WaterSurface/absorption_rgb",
+     "value": [
+      0.45,
+      0.09,
+      0.05
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 960,
+   "height": 540,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/stage3/coast/out/x_noshallow",
+   "frames": 32
+  }
+ }
+]

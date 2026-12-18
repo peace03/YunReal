@@ -173,6 +173,11 @@ struct PostProcessVolume {
     /// luminance: same brightness, deeper yellow-green, as light crosses the pigment layer twice)
     /// and adds the sky light that reaches the back face (irradiance from -N). Between = blend.
     f32 foliage_transmission = 0.0f;
+    /// GTAO distance fade: where the world gtao_radius projects to fewer than this many pixels the
+    /// horizon search cannot resolve it (its samples land meters apart on far slopes and paint
+    /// column streaks), so the AO fades to none from this size down to a third of it. 0 (default)
+    /// keeps the previous image (the radius is clamped to 3 px and AO stays on at any distance).
+    f32 gtao_min_radius_px = 0.0f;
     /// Scene-relative 1024x32 PNG strip (32 slices of 32x32, slice = blue); empty = no LUT.
     /// Kept last: flecs reflection registers the members before it only.
     std::string lut_texture;
@@ -399,6 +404,17 @@ struct FoliageSpecies {
     /// around its attachment point after the pieces hanging from it, the trunk bends length-
     /// preserving. Pivots are baked from the mesh at load. false = the translation weights above.
     bool pivot_wind = false;
+    /// Slope grounding of scattered instances (rocks, stumps): the base goes to the lowest terrain
+    /// height under a footprint circle of this radius (mesh meters, times the instance scale), so
+    /// the downhill side does not float on slopes. 0 = the height at the pivot only.
+    f32 ground_radius_m = 0.0f;
+    /// Extra burying of scattered instances below that base (mesh meters, times the instance scale).
+    f32 sink_m = 0.0f;
+    /// Terrain-local XZ rectangle of this species' scatter, inside the field area (both zero = the
+    /// field area): small plants that are culled at tens of meters stay near the walkable part and do
+    /// not spend the shared max_instances budget over the whole terrain.
+    std::array<f32, 2> area_min{0.0f, 0.0f};
+    std::array<f32, 2> area_max{0.0f, 0.0f};
     /// Explicit instances, in addition to the density scatter (density_per_m2 = 0: placements only).
     /// They skip the height/slope/splat/hole/area rules and the max_instances thinning.
     std::vector<FoliagePlacement> placements;

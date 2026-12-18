@@ -1,0 +1,84 @@
+[
+ {
+  "tool": "asset.import",
+  "args": {
+   "source_path": "../_dl/pine_sapling_medium/pine_sapling_medium_2k.gltf",
+   "dest_dir": "assets/pinem_c_full",
+   "generate_prefab": true,
+   "process": {
+    "include_nodes": [
+     "pine_sapling_medium_c_LOD0"
+    ],
+    "exclude_materials": [
+     "pine_sapling_medium_dead_branches"
+    ],
+    "alpha_to_mask": true,
+    "auto_alpha_maps": true,
+    "alpha_cutoff": 0.45,
+    "vertex_colors": "wind_tree"
+   }
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/11/components/MeshRenderer/mesh",
+     "value": "assets/pinem_c_full/pine_sapling_medium_2k.processed.glb"
+    },
+    {
+     "op": "replace",
+     "path": "/entities/11/components/Transform/scale",
+     "value": [
+      0.8,
+      0.8,
+      0.8
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/1/components/Transform",
+     "value": {
+      "position": [
+       -38,
+       4.5,
+       38.5
+      ],
+      "rotation_euler_deg": [
+       5,
+       180,
+       0
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1280,
+   "height": 720,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/stage3/meadow/out/p_pine_full",
+   "frames": 32,
+   "camera_entity": "review_cam"
+  }
+ }
+]

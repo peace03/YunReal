@@ -1,0 +1,5 @@
+[
+ {"tool":"scene.load","args":{"scene_path":"docs/experiments/prompt_to_scene/stage3/meadow/meadow.yun.scene.json"}},
+ {"tool":"scene.patch","args":{"patch":[{"op":"replace","path":"/entities/0/components/ScriptComponent/props_json","value":"{\"noMouseLock\": true}"}]}},
+ {"tool":"scene.save","args":{"scene_path":"docs/experiments/prompt_to_scene/stage3/meadow/walktest_window.yun.scene.json"}}
+]

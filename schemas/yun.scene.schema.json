@@ -248,6 +248,10 @@
                   "branch_flutter": { "type": "number", "minimum": 0.0, "default": 1.0 },
                   "leaf_jitter": { "type": "number", "minimum": 0.0, "default": 1.0 },
                   "pivot_wind": { "type": "boolean", "default": false, "description": "Hierarchical wind: mesh pieces rotate around baked attachment pivots (branch -> twig), trunk bends length-preserving" },
+                  "ground_radius_m": { "type": "number", "minimum": 0.0, "default": 0.0, "description": "Scattered instances sit at the lowest terrain height under a footprint circle of this radius (mesh meters x instance scale): no floating downhill side on slopes" },
+                  "sink_m": { "type": "number", "default": 0.0, "description": "Extra burying of scattered instances below that base (mesh meters x instance scale)" },
+                  "area_min": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2, "description": "Terrain-local XZ rectangle of this species' scatter inside the field area (area_min == area_max = the field area)" },
+                  "area_max": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
                   "placements": {
                     "type": "array",
                     "maxItems": 65536,

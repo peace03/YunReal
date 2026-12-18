@@ -50,7 +50,8 @@ namespace {
         s += '#' + sp.mesh + ',' + sp.lod1_mesh + ',' + sp.material + ',' + std::to_string(sp.impostor_distance_m > 0.0f);
         for (const auto& o : sp.part_materials) s += ",pm:" + o.part + '=' + o.material;
         for (const f32 v : {sp.density_per_m2, sp.min_scale, sp.max_scale, sp.min_height_m, sp.max_height_m,
-                            sp.min_normal_y, sp.min_splat_weight}) {
+                            sp.min_normal_y, sp.min_splat_weight, sp.ground_radius_m, sp.sink_m, sp.area_min[0],
+                            sp.area_min[1], sp.area_max[0], sp.area_max[1]}) {
             s += ',' + std::to_string(v);
         }
         s += ',' + std::to_string(sp.splat_layer);

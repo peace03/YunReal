@@ -1,0 +1,490 @@
+[
+ {
+  "tool": "terrain.generate",
+  "args": {
+   "recipe": {
+    "width": 2049,
+    "height": 2049,
+    "sample_spacing_m": 1,
+    "origin": [
+     -1024,
+     -1024
+    ],
+    "seed": 57,
+    "base_height_m": 4,
+    "center": [
+     0,
+     0
+    ],
+    "map_size": 2048,
+    "ao_strength": 0.4,
+    "ao_radius_m": 40,
+    "ao_depth_m": 12,
+    "ops": [
+     {
+      "type": "noise",
+      "amplitude_m": 6,
+      "feature_size_m": 180,
+      "octaves": 5,
+      "bias": 0.2
+     },
+     {
+      "type": "mountain",
+      "points": [
+       [
+        -1100,
+        760
+       ],
+       [
+        -450,
+        640
+       ],
+       [
+        150,
+        700
+       ],
+       [
+        800,
+        620
+       ],
+       [
+        1100,
+        720
+       ]
+      ],
+      "radius_m": 420,
+      "height_m": 380,
+      "ridged": 0.3,
+      "feature_size_m": 260,
+      "octaves": 6,
+      "warp_m": 150,
+      "persistence": 0.5
+     },
+     {
+      "type": "mountain",
+      "center": [
+       120,
+       780
+      ],
+      "radius_m": 320,
+      "height_m": 260,
+      "ridged": 0.4,
+      "feature_size_m": 200,
+      "octaves": 6,
+      "warp_m": 100
+     },
+     {
+      "type": "mountain",
+      "points": [
+       [
+        -760,
+        -1100
+       ],
+       [
+        -560,
+        -200
+       ],
+       [
+        -620,
+        600
+       ]
+      ],
+      "radius_m": 320,
+      "height_m": 170,
+      "ridged": 0.4,
+      "feature_size_m": 180,
+      "octaves": 6,
+      "warp_m": 100
+     },
+     {
+      "type": "mountain",
+      "points": [
+       [
+        760,
+        -1100
+       ],
+       [
+        580,
+        -150
+       ],
+       [
+        680,
+        600
+       ]
+      ],
+      "radius_m": 320,
+      "height_m": 150,
+      "ridged": 0.4,
+      "feature_size_m": 180,
+      "octaves": 6,
+      "warp_m": 100
+     },
+     {
+      "type": "erode",
+      "droplets": 900000,
+      "erosion": 0.4,
+      "deposition": 0.3,
+      "capacity": 4,
+      "inertia": 0.06,
+      "max_steps": 80,
+      "radius_m": 2
+     },
+     {
+      "type": "thermal",
+      "iterations": 8,
+      "talus_deg": 40
+     },
+     {
+      "type": "smooth",
+      "iterations": 4
+     },
+     {
+      "type": "smooth",
+      "iterations": 10,
+      "center": [
+       0,
+       850
+      ],
+      "radius_m": 650,
+      "falloff_m": 250
+     },
+     {
+      "type": "flatten",
+      "points": [
+       [
+        141.1,
+        150
+       ],
+       [
+        135.6,
+        174.8
+       ],
+       [
+        118.3,
+        195.6
+       ],
+       [
+        98.3,
+        212.7
+       ],
+       [
+        77,
+        227.3
+       ],
+       [
+        52.3,
+        236.8
+       ],
+       [
+        25.4,
+        239.1
+       ],
+       [
+        0,
+        237.8
+       ],
+       [
+        -25.5,
+        239.4
+       ],
+       [
+        -56,
+        243.1
+       ],
+       [
+        -89.7,
+        240
+       ],
+       [
+        -114.7,
+        223.2
+       ],
+       [
+        -121.7,
+        196.9
+       ],
+       [
+        -115.4,
+        171.1
+       ],
+       [
+        -108.9,
+        150
+       ],
+       [
+        -108.1,
+        130.3
+       ],
+       [
+        -106.9,
+        108.8
+       ],
+       [
+        -97.2,
+        88
+       ],
+       [
+        -78.9,
+        70.9
+       ],
+       [
+        -56.2,
+        56.6
+       ],
+       [
+        -30.2,
+        44.1
+       ],
+       [
+        0,
+        37.8
+       ],
+       [
+        30.1,
+        44.4
+       ],
+       [
+        52.4,
+        62.9
+       ],
+       [
+        66.2,
+        83.6
+       ],
+       [
+        80.8,
+        98.5
+       ],
+       [
+        103.5,
+        110.1
+       ],
+       [
+        128.3,
+        126.6
+       ]
+      ],
+      "height_m": 1.2,
+      "falloff_m": 60,
+      "warp_m": 15,
+      "feature_size_m": 50
+     },
+     {
+      "type": "basin",
+      "points": [
+       [
+        107.3,
+        150
+       ],
+       [
+        103.1,
+        167.3
+       ],
+       [
+        89.9,
+        181.9
+       ],
+       [
+        74.7,
+        193.9
+       ],
+       [
+        58.5,
+        204.1
+       ],
+       [
+        39.7,
+        210.8
+       ],
+       [
+        19.3,
+        212.3
+       ],
+       [
+        0,
+        211.5
+       ],
+       [
+        -19.4,
+        212.6
+       ],
+       [
+        -42.6,
+        215.2
+       ],
+       [
+        -68.1,
+        213
+       ],
+       [
+        -87.2,
+        201.2
+       ],
+       [
+        -92.5,
+        182.8
+       ],
+       [
+        -87.7,
+        164.8
+       ],
+       [
+        -82.7,
+        150
+       ],
+       [
+        -82.2,
+        136.2
+       ],
+       [
+        -81.3,
+        121.2
+       ],
+       [
+        -73.9,
+        106.6
+       ],
+       [
+        -59.9,
+        94.6
+       ],
+       [
+        -42.7,
+        84.6
+       ],
+       [
+        -23,
+        75.9
+       ],
+       [
+        0,
+        71.5
+       ],
+       [
+        22.9,
+        76.1
+       ],
+       [
+        39.8,
+        89
+       ],
+       [
+        50.3,
+        103.5
+       ],
+       [
+        61.4,
+        113.9
+       ],
+       [
+        78.7,
+        122.1
+       ],
+       [
+        97.5,
+        133.6
+       ]
+      ],
+      "height_m": 0,
+      "depth_m": 7,
+      "falloff_m": 45,
+      "width_m": 3,
+      "warp_m": 8,
+      "feature_size_m": 40
+     },
+     {
+      "type": "noise",
+      "amplitude_m": 0.6,
+      "feature_size_m": 16,
+      "octaves": 3,
+      "bias": 0,
+      "center": [
+       0,
+       0
+      ],
+      "inner_m": 300,
+      "outer_m": 200
+     }
+    ],
+    "layers": [
+     {
+      "layer": 0,
+      "max_slope_deg": 30,
+      "slope_blend_deg": 6,
+      "noise": 0.3,
+      "noise_size_m": 14,
+      "color": [
+       0.3,
+       0.36,
+       0.16
+      ],
+      "color_noise": 0.25,
+      "color_noise_size_m": 40
+     },
+     {
+      "layer": 1,
+      "min_height_m": 28,
+      "height_blend_m": 10,
+      "max_slope_deg": 36,
+      "noise": 0.5,
+      "noise_size_m": 18,
+      "color": [
+       0.36,
+       0.37,
+       0.25
+      ],
+      "color_noise": 0.2
+     },
+     {
+      "layer": 1,
+      "max_height_m": 0.6,
+      "height_blend_m": 0.4,
+      "color": [
+       0.36,
+       0.33,
+       0.25
+      ]
+     },
+     {
+      "layer": 2,
+      "min_slope_deg": 34,
+      "slope_blend_deg": 8,
+      "noise": 0.3,
+      "noise_size_m": 20,
+      "color": [
+       0.42,
+       0.41,
+       0.4
+      ],
+      "color_noise": 0.2,
+      "color_noise_size_m": 30
+     },
+     {
+      "layer": 3,
+      "min_height_m": 135,
+      "height_blend_m": 45,
+      "max_slope_deg": 58,
+      "slope_blend_deg": 8,
+      "noise": 0.5,
+      "noise_size_m": 30,
+      "color": [
+       0.86,
+       0.88,
+       0.92
+      ],
+      "color_noise": 0.06
+     }
+    ]
+   },
+   "heightmap_path": "terrain/meadow.r16",
+   "splatmap_paths": [
+    "terrain/meadow_splat.png"
+   ],
+   "macro_albedo_path": "terrain/meadow_macro.png",
+   "macro_normal_path": "terrain/meadow_normal.png",
+   "preview_path": "terrain/meadow_preview.png",
+   "preview_size": 1024,
+   "overwrite": true
+  }
+ }
+]

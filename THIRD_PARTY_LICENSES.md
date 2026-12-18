@@ -1,6 +1,6 @@
 # 서드파티 라이선스 고지
 
-YunReal 엔진은 아래 서드파티 소스를 정적으로 링크해 배포합니다. 라이브러리 선정 근거와 전체 의존성 목록은 `docs/adr/0001-library-stack.md`, 고정 버전은 `cmake/Dependencies.cmake`에 있습니다. 이 문서는 바이너리와 함께 배포해야 하는 고지를 모읍니다. 실험 장면(`docs/experiments/prompt_to_scene/`)에서 쓰는 CC0 에셋(Poly Haven·ambientCG)은 엔진 바이너리에 포함되지 않으며, 출처와 라이선스는 [`docs/experiments/prompt_to_scene/scene_d/ASSETS.md`](docs/experiments/prompt_to_scene/scene_d/ASSETS.md)에 있습니다.
+YunReal 엔진은 아래 서드파티 소스를 정적으로 링크해 배포합니다. 라이브러리 선정 근거와 전체 의존성 목록은 `docs/adr/0001-library-stack.md`, 고정 버전은 `cmake/Dependencies.cmake`에 있습니다. 이 문서는 바이너리와 함께 배포해야 하는 고지를 모읍니다. 실험 장면(`docs/experiments/prompt_to_scene/`)에서 쓰는 CC0 에셋(Poly Haven·ambientCG)은 엔진 바이너리에 포함되지 않으며, 출처와 라이선스는 [`docs/experiments/prompt_to_scene/scene_d/ASSETS.md`](docs/experiments/prompt_to_scene/scene_d/ASSETS.md)와 [`docs/experiments/prompt_to_scene/stage3/ASSETS.md`](docs/experiments/prompt_to_scene/stage3/ASSETS.md)(3단계 장면)에 있습니다.
 
 ## elalish/manifold v3.5.5 — Apache License 2.0
 

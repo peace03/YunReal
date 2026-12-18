@@ -98,28 +98,41 @@ ScatterResult scatter_foliage(const ecs::FoliageField& field, const HeightfieldV
         if (!scatter_area || scatter_budget == 0u || !(sp.density_per_m2 > 0.0f) || !std::isfinite(sp.density_per_m2)) {
             continue;
         }
+        // Species rectangle, clamped into the field area (both zero = the field area).
+        f32 sx0 = x0, sz0 = z0, sx1 = x1, sz1 = z1;
+        if (sp.area_min != sp.area_max) {
+            sx0 = std::clamp(sp.area_min[0], x0, x1);
+            sz0 = std::clamp(sp.area_min[1], z0, z1);
+            sx1 = std::clamp(sp.area_max[0], sx0, x1);
+            sz1 = std::clamp(sp.area_max[1], sz0, z1);
+        }
+        const f32 sw = sx1 - sx0;
+        const f32 sd = sz1 - sz0;
+        if (!(sw > 0.0f) || !(sd > 0.0f)) {
+            continue;
+        }
         // Over-budget densities coarsen the grid to 4x max_instances cells (the final thinning caps
         // the count anyway); a 4 km^2 field at 100/m^2 would otherwise loop 400M times. Each coarse
         // candidate stands for `coarsen` requested ones in the budget report.
-        const f64 cells = static_cast<f64>(w) * d * sp.density_per_m2;
+        const f64 cells = static_cast<f64>(sw) * sd * sp.density_per_m2;
         const f64 budget = 4.0 * static_cast<f64>(field.max_instances);
         const f64 coarsen = cells > budget ? cells / budget : 1.0;
         const f32 cell = static_cast<f32>(std::sqrt(coarsen / sp.density_per_m2));
         const usize first_candidate = all.size();
-        const u32 nx = static_cast<u32>(std::ceil(w / cell));
-        const u32 nz = static_cast<u32>(std::ceil(d / cell));
+        const u32 nx = static_cast<u32>(std::ceil(sw / cell));
+        const u32 nz = static_cast<u32>(std::ceil(sd / cell));
         Rng rng(static_cast<u64>(field.seed) * 0x9E3779B97F4A7C15ull + si + 1u);
         const f32 lo = std::min(sp.min_scale, sp.max_scale);
         const f32 hi = std::max(sp.min_scale, sp.max_scale);
         for (u32 iz = 0; iz < nz; ++iz) {
             for (u32 ix = 0; ix < nx; ++ix) {
                 // Fixed draw count per cell: one rejected cell never shifts its neighbours.
-                const f32 x = x0 + (static_cast<f32>(ix) + rng.next_f32()) * cell;
-                const f32 z = z0 + (static_cast<f32>(iz) + rng.next_f32()) * cell;
+                const f32 x = sx0 + (static_cast<f32>(ix) + rng.next_f32()) * cell;
+                const f32 z = sz0 + (static_cast<f32>(iz) + rng.next_f32()) * cell;
                 const f32 yaw = rng.next_f32() * kTwoPi;
                 const f32 scale = rng.range_f32(lo, hi);
                 const auto bits = static_cast<u32>(rng.next_u64() >> 32u);
-                if (x >= x1 || z >= z1) continue;
+                if (x >= sx1 || z >= sz1) continue;
                 if (std::ranges::any_of(terrain.holes, [&](const std::array<f32, 4>& r) {
                         return x >= r[0] && z >= r[1] && x < r[2] && z < r[3];
                     })) {
@@ -136,9 +149,21 @@ ScatterResult scatter_foliage(const ecs::FoliageField& field, const HeightfieldV
                     splat_weight(splats, sp.splat_layer, x / extent_x, z / extent_z) < sp.min_splat_weight) {
                     continue;
                 }
+                f32 base_y = y;
+                if (sp.ground_radius_m > 0.0f || sp.sink_m != 0.0f) {
+                    // Lowest terrain under the footprint circle (8 taps), then the scaled burying.
+                    const f32 r = std::max(sp.ground_radius_m, 0.0f) * scale;
+                    f32 low = h;
+                    for (u32 k = 0; r > 0.0f && k < 8u; ++k) {
+                        const f32 a = static_cast<f32>(k) * (kTwoPi / 8.0f);
+                        low = std::min(low, height_at(std::clamp(x + r * std::cos(a), 0.0f, extent_x),
+                                                      std::clamp(z + r * std::sin(a), 0.0f, extent_z)));
+                    }
+                    base_y = terrain.origin[1] + low - sp.sink_m * scale;
+                }
                 const f32 wx = terrain.origin[0] + x;
                 const f32 wz = terrain.origin[2] + z;
-                all.push_back({.instance = {.position = {wx, y, wz}, .scale = scale, .yaw = yaw, .seed = bits,
+                all.push_back({.instance = {.position = {wx, base_y, wz}, .scale = scale, .yaw = yaw, .seed = bits,
                                             .species = static_cast<u32>(si)},
                                .order = (chunk_key(wx, wz) << 32u) | (all.size() & 0xFFFFFFFFull)});
             }

@@ -1,0 +1,76 @@
+[
+ {
+  "tool": "asset.import",
+  "args": {
+   "source_path": "../_dl/fir_sapling/fir_sapling_2k.gltf",
+   "dest_dir": "assets/fir_a",
+   "generate_prefab": true,
+   "process": {
+    "include_nodes": [
+     "fir_sapling_a"
+    ],
+    "card_keep_ratio": 0.6,
+    "alpha_to_mask": true,
+    "vertex_colors": "wind_tree",
+    "auto_alpha_maps": true
+   }
+  },
+  "stop_on_error": false
+ },
+ {
+  "tool": "asset.import",
+  "args": {
+   "source_path": "../_dl/fir_sapling/fir_sapling_2k.gltf",
+   "dest_dir": "assets/fir_a_lod1",
+   "generate_prefab": true,
+   "process": {
+    "include_nodes": [
+     "fir_sapling_a"
+    ],
+    "card_keep_ratio": 0.15,
+    "simplify_ratio": 0.3,
+    "alpha_to_mask": true,
+    "vertex_colors": "wind_tree",
+    "auto_alpha_maps": true
+   }
+  },
+  "stop_on_error": false
+ },
+ {
+  "tool": "asset.import",
+  "args": {
+   "source_path": "../_dl/fir_sapling/fir_sapling_2k.gltf",
+   "dest_dir": "assets/fir_b",
+   "generate_prefab": true,
+   "process": {
+    "include_nodes": [
+     "fir_sapling_b"
+    ],
+    "card_keep_ratio": 0.6,
+    "alpha_to_mask": true,
+    "vertex_colors": "wind_tree",
+    "auto_alpha_maps": true
+   }
+  },
+  "stop_on_error": false
+ },
+ {
+  "tool": "asset.import",
+  "args": {
+   "source_path": "../_dl/fir_sapling/fir_sapling_2k.gltf",
+   "dest_dir": "assets/fir_b_lod1",
+   "generate_prefab": true,
+   "process": {
+    "include_nodes": [
+     "fir_sapling_b"
+    ],
+    "card_keep_ratio": 0.15,
+    "simplify_ratio": 0.3,
+    "alpha_to_mask": true,
+    "vertex_colors": "wind_tree",
+    "auto_alpha_maps": true
+   }
+  },
+  "stop_on_error": false
+ }
+]

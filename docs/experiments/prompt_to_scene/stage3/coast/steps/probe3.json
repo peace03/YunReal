@@ -1,0 +1,195 @@
+[
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/3/components/PostProcessVolume/volumetric_fog_enabled",
+     "value": false
+    },
+    {
+     "op": "replace",
+     "path": "/entities/3/components/SkyAtmosphere/cloud_enabled",
+     "value": false
+    }
+   ]
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/1/components/Transform",
+     "value": {
+      "position": [
+       -60,
+       25,
+       100
+      ],
+      "rotation_euler_deg": [
+       -12,
+       40,
+       0
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 960,
+   "height": 540,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/stage3/coast/out/r_base",
+   "frames": 32,
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/4/components/FoliageField/visible",
+     "value": false
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/GrassField/visible",
+     "value": false
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 960,
+   "height": 540,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/stage3/coast/out/r_nofol",
+   "frames": 32,
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/4/components/Terrain/clipmap_levels",
+     "value": 8
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 960,
+   "height": 540,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/stage3/coast/out/r_clip8",
+   "frames": 32,
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/3/components/PostProcessVolume/aerial_perspective_strength",
+     "value": 0
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 960,
+   "height": 540,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/stage3/coast/out/r_noap",
+   "frames": 32,
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/3/components/PostProcessVolume/taa_enabled",
+     "value": false
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 960,
+   "height": 540,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/stage3/coast/out/r_notaa",
+   "frames": 32,
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/3/components/PostProcessVolume/ssr_sky_occlusion",
+     "value": 0
+    },
+    {
+     "op": "replace",
+     "path": "/entities/3/components/PostProcessVolume/bloom_enabled",
+     "value": false
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 960,
+   "height": 540,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/stage3/coast/out/r_nossrocc",
+   "frames": 32,
+   "camera_entity": "review_cam"
+  }
+ }
+]

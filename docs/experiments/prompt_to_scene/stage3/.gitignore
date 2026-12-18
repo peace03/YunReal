@@ -1,0 +1,7 @@
+# 받은 CC0 에셋(재생성: ../scene_d/tools/fetch_assets.ps1 -Dir <이 폴더>)과 엔진이 만든 생성물
+_dl/
+assets/
+terrain/
+materials/
+meshes/
+out/

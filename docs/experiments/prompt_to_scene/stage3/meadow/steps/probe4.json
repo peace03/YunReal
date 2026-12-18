@@ -1,0 +1,81 @@
+[
+ {
+  "tool": "asset.import",
+  "args": {
+   "source_path": "../_dl/fir_sapling/fir_sapling_2k.gltf",
+   "dest_dir": "assets/fir_a",
+   "generate_prefab": true,
+   "process": {
+    "include_nodes": [
+     "fir_sapling_a"
+    ],
+    "card_keep_ratio": 0.4,
+    "alpha_to_mask": true,
+    "auto_alpha_maps": true,
+    "vertex_colors": "wind_tree"
+   }
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/11/components/MeshRenderer/mesh",
+     "value": "assets/fir_a/fir_sapling_2k.processed.glb"
+    },
+    {
+     "op": "replace",
+     "path": "/entities/11/components/Transform/scale",
+     "value": [
+      3.5,
+      3.5,
+      3.5
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/1/components/Transform",
+     "value": {
+      "position": [
+       -38,
+       4.5,
+       38.5
+      ],
+      "rotation_euler_deg": [
+       5,
+       180,
+       0
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1280,
+   "height": 720,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/stage3/meadow/out/p_fir",
+   "frames": 32,
+   "camera_entity": "review_cam"
+  }
+ }
+]

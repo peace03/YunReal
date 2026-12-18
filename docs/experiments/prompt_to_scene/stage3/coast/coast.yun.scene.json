@@ -1,0 +1,1291 @@
+{
+   "$schema": "../../schemas/yun.scene.schema.json",
+   "version": "1.0",
+   "settings": {
+      "fixed_dt": 0.016666668,
+      "seed": 42,
+      "gravity": [
+         0,
+         -9.81,
+         0
+      ]
+   },
+   "entities": [
+      {
+         "id": "player",
+         "name": "player",
+         "components": {
+            "Transform": {
+               "position": [
+                  -95,
+                  2.8,
+                  50
+               ],
+               "rotation_euler_deg": [
+                  2,
+                  -104,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "Camera": {
+               "fov_deg": 62,
+               "near_plane": 0.08,
+               "far_plane": 6000,
+               "primary": true
+            },
+            "ScriptComponent": {
+               "module_path": "../../scene_d/scripts/fp_walker.ts",
+               "props_json": "{}",
+               "enabled": true
+            },
+            "AudioListener": {
+               "active": true,
+               "master_volume": 1
+            },
+            "CharacterController": {
+               "radius": 0.3,
+               "height": 1.75,
+               "max_slope_deg": 40,
+               "step_height": 0.3,
+               "eye_height": 1.6,
+               "gravity_factor": 1,
+               "coyote_time": 0.1,
+               "jump_buffer": 0.1,
+               "enabled": true
+            }
+         }
+      },
+      {
+         "id": "review_cam",
+         "name": "review_cam",
+         "components": {
+            "Transform": {
+               "position": [
+                  160,
+                  22,
+                  10
+               ],
+               "rotation_euler_deg": [
+                  -6,
+                  92,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "Camera": {
+               "fov_deg": 62,
+               "near_plane": 0.1,
+               "far_plane": 6000,
+               "primary": false
+            }
+         }
+      },
+      {
+         "id": "sun",
+         "name": "sun",
+         "components": {
+            "Transform": {
+               "position": [
+                  0,
+                  0,
+                  0
+               ],
+               "rotation_euler_deg": [
+                  -40,
+                  220,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "DirectionalLight": {
+               "color": [
+                  1,
+                  0.96,
+                  0.9
+               ],
+               "intensity_lux": 100000,
+               "cast_shadows": true,
+               "shadow_max_distance": 120,
+               "shadow_resolution": 2048
+            }
+         }
+      },
+      {
+         "id": "sky",
+         "name": "sky",
+         "components": {
+            "SkyAtmosphere": {
+               "sun_intensity": 20,
+               "rayleigh_scattering": [
+                  0.0000058,
+                  0.0000135,
+                  0.0000331
+               ],
+               "mie_scattering": 0.000003996,
+               "mie_anisotropy": 0.8,
+               "planet_radius_km": 6360,
+               "atmosphere_height_km": 60,
+               "ozone_density": 1,
+               "dynamic_sky": true,
+               "cloud_enabled": true,
+               "cloud_coverage": 0.28,
+               "cloud_type": 0.5,
+               "cloud_density": 0.6,
+               "cloud_base_m": 1800,
+               "cloud_thickness_m": 1200,
+               "cloud_wind": [
+                  8,
+                  2
+               ],
+               "cloud_shadow_strength": 0.5,
+               "moon_intensity": 0.02,
+               "sky_intensity": 1,
+               "sky_tint": [
+                  1,
+                  1,
+                  1
+               ],
+               "ibl_intensity": 1,
+               "time_of_day_h": 15.2,
+               "latitude_deg": 38,
+               "day_of_year": 200,
+               "north_heading_deg": 150
+            },
+            "PostProcessVolume": {
+               "bloom_enabled": true,
+               "bloom_intensity": 0.06,
+               "bloom_threshold": 0.9,
+               "taa_enabled": true,
+               "exposure_ev": -0.4,
+               "volumetric_fog_enabled": true,
+               "fog_density": 0.0009,
+               "fog_anisotropy": 0.6,
+               "gtao_radius": 1.5,
+               "gtao_intensity": 1,
+               "fog_max_distance": 3000,
+               "fog_height_falloff": 0.08,
+               "fog_base_height": 0,
+               "aerial_perspective_strength": 1,
+               "tonemap_contrast": 1,
+               "tonemap_saturation": 1,
+               "tonemap_look": 0,
+               "auto_exposure_enabled": false,
+               "min_ev": -4,
+               "max_ev": 8,
+               "adaptation_speed_up": 3,
+               "adaptation_speed_down": 1.5,
+               "histogram_low_percentile": 0.1,
+               "histogram_high_percentile": 0.9,
+               "dof_enabled": false,
+               "focus_distance_m": 10,
+               "aperture_f_stop": 2.8,
+               "sensor_height_mm": 24,
+               "motion_blur_enabled": false,
+               "shutter_angle_deg": 180,
+               "lens_flare_intensity": 0,
+               "vignette_intensity": 0.12,
+               "chromatic_aberration": 0,
+               "white_balance": [
+                  1,
+                  1,
+                  1
+               ],
+               "lut_intensity": 1,
+               "contact_shadows_enabled": true,
+               "contact_shadow_max_length_m": 0.5,
+               "micro_shadow_intensity": 0.6,
+               "ssr_sky_occlusion": 1,
+               "fog_sky_ambient": 1,
+               "fog_smooth_froxels": true,
+               "foliage_transmission": 0.4,
+               "gtao_min_radius_px": 3,
+               "lut_texture": ""
+            }
+         }
+      },
+      {
+         "id": "terrain",
+         "name": "terrain",
+         "components": {
+            "Transform": {
+               "position": [
+                  -1024,
+                  0,
+                  -1024
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "Terrain": {
+               "heightmap": "terrain/coast.r16",
+               "heightmap_width": 2049,
+               "heightmap_height": 2049,
+               "sample_spacing_m": 1,
+               "height_scale": 205.35173,
+               "height_offset": -28,
+               "splatmaps": [
+                  "terrain/coast_splat.png"
+               ],
+               "layers": [
+                  {
+                     "albedo": "../_dl/coast_sand_01/coast_sand_01_diff_2k.jpg",
+                     "normal": "../_dl/coast_sand_01/coast_sand_01_nor_gl_2k.jpg",
+                     "orm": "../_dl/coast_sand_01/coast_sand_01_arm_2k.jpg",
+                     "height": "../_dl/coast_sand_01/coast_sand_01_disp_2k.jpg",
+                     "tiling_m": 3
+                  },
+                  {
+                     "albedo": "../_dl/damp_beach_sand/damp_beach_sand_diff_2k.jpg",
+                     "normal": "../_dl/damp_beach_sand/damp_beach_sand_nor_gl_2k.jpg",
+                     "orm": "../_dl/damp_beach_sand/damp_beach_sand_arm_2k.jpg",
+                     "height": "../_dl/damp_beach_sand/damp_beach_sand_disp_2k.jpg",
+                     "tiling_m": 3
+                  },
+                  {
+                     "albedo": "../_dl/cliff_side/cliff_side_diff_2k.jpg",
+                     "normal": "../_dl/cliff_side/cliff_side_nor_gl_2k.jpg",
+                     "orm": "../_dl/cliff_side/cliff_side_arm_2k.jpg",
+                     "height": "../_dl/cliff_side/cliff_side_disp_2k.jpg",
+                     "tiling_m": 8
+                  },
+                  {
+                     "albedo": "../_dl/sparse_grass/sparse_grass_diff_2k.jpg",
+                     "normal": "../_dl/sparse_grass/sparse_grass_nor_gl_2k.jpg",
+                     "orm": "../_dl/sparse_grass/sparse_grass_arm_2k.jpg",
+                     "height": "../_dl/sparse_grass/sparse_grass_disp_2k.jpg",
+                     "tiling_m": 3
+                  }
+               ],
+               "cliff_layer": 2,
+               "cliff_slope_threshold": 0.6,
+               "blend_depth": 0.2,
+               "macro_albedo": "terrain/coast_macro.png",
+               "virtual_texture_pack": "",
+               "macro_normal": "terrain/coast_normal.png",
+               "macro_normal_strength": 1,
+               "steep_detail_tiling_m": 0,
+               "steep_detail_strength": 1,
+               "detail_fade_start_m": 60,
+               "detail_fade_end_m": 220,
+               "macro_tint_strength": 0.6,
+               "macro_tint_blur_m": 4,
+               "anti_tiling": true,
+               "compress_layers": true,
+               "holes": [],
+               "clipmap_cell_m": 0.5,
+               "clipmap_levels": 9,
+               "visible": true,
+               "cast_shadows": true,
+               "generate_collider": true,
+               "friction": 0.6,
+               "layer": 1
+            },
+            "FoliageField": {
+               "species": [
+                  {
+                     "mesh": "assets/tree02/island_tree_02_2k.processed.glb",
+                     "lod1_mesh": "assets/tree02_lod1/island_tree_02_2k.processed.glb",
+                     "material": "",
+                     "part_materials": [],
+                     "lod1_distance_m": 35,
+                     "impostor_distance_m": 140,
+                     "cull_distance_m": 1500,
+                     "fade_width_m": 8,
+                     "density_per_m2": 0.0012,
+                     "min_scale": 0.8,
+                     "max_scale": 1.3,
+                     "min_height_m": 8,
+                     "max_height_m": 10000,
+                     "min_normal_y": 0.85,
+                     "splat_layer": 3,
+                     "min_splat_weight": 0.35,
+                     "cast_shadows": true,
+                     "trunk_sway": 0.3,
+                     "branch_flutter": 0.5,
+                     "leaf_jitter": 0.6,
+                     "pivot_wind": true,
+                     "ground_radius_m": 0,
+                     "sink_m": 0,
+                     "area_min": [
+                        0,
+                        0
+                     ],
+                     "area_max": [
+                        0,
+                        0
+                     ],
+                     "placements": [],
+                     "placements_on_terrain": true
+                  },
+                  {
+                     "mesh": "assets/grass02a/grass_medium_02_2k.processed.glb",
+                     "lod1_mesh": "",
+                     "material": "",
+                     "part_materials": [],
+                     "lod1_distance_m": 40,
+                     "impostor_distance_m": 0,
+                     "cull_distance_m": 60,
+                     "fade_width_m": 8,
+                     "density_per_m2": 2.5,
+                     "min_scale": 1.2,
+                     "max_scale": 2.6,
+                     "min_height_m": -1000,
+                     "max_height_m": 10000,
+                     "min_normal_y": 0.6,
+                     "splat_layer": 3,
+                     "min_splat_weight": 0.35,
+                     "cast_shadows": false,
+                     "trunk_sway": 1,
+                     "branch_flutter": 1,
+                     "leaf_jitter": 1,
+                     "pivot_wind": false,
+                     "ground_radius_m": 0,
+                     "sink_m": 0,
+                     "area_min": [
+                        0,
+                        0
+                     ],
+                     "area_max": [
+                        0,
+                        0
+                     ],
+                     "placements": [],
+                     "placements_on_terrain": true
+                  },
+                  {
+                     "mesh": "assets/grass02c/grass_medium_02_2k.processed.glb",
+                     "lod1_mesh": "",
+                     "material": "",
+                     "part_materials": [],
+                     "lod1_distance_m": 40,
+                     "impostor_distance_m": 0,
+                     "cull_distance_m": 60,
+                     "fade_width_m": 8,
+                     "density_per_m2": 1.5,
+                     "min_scale": 1,
+                     "max_scale": 2.2,
+                     "min_height_m": -1000,
+                     "max_height_m": 10000,
+                     "min_normal_y": 0.6,
+                     "splat_layer": 3,
+                     "min_splat_weight": 0.35,
+                     "cast_shadows": false,
+                     "trunk_sway": 1,
+                     "branch_flutter": 1,
+                     "leaf_jitter": 1,
+                     "pivot_wind": false,
+                     "ground_radius_m": 0,
+                     "sink_m": 0,
+                     "area_min": [
+                        0,
+                        0
+                     ],
+                     "area_max": [
+                        0,
+                        0
+                     ],
+                     "placements": [],
+                     "placements_on_terrain": true
+                  },
+                  {
+                     "mesh": "assets/iceplant_a/crystalline_iceplant_2k.processed.glb",
+                     "lod1_mesh": "",
+                     "material": "",
+                     "part_materials": [],
+                     "lod1_distance_m": 40,
+                     "impostor_distance_m": 0,
+                     "cull_distance_m": 50,
+                     "fade_width_m": 8,
+                     "density_per_m2": 0.25,
+                     "min_scale": 2.5,
+                     "max_scale": 4.5,
+                     "min_height_m": 2,
+                     "max_height_m": 10000,
+                     "min_normal_y": 0.6,
+                     "splat_layer": 3,
+                     "min_splat_weight": 0.35,
+                     "cast_shadows": false,
+                     "trunk_sway": 0.2,
+                     "branch_flutter": 0.2,
+                     "leaf_jitter": 0.2,
+                     "pivot_wind": false,
+                     "ground_radius_m": 0,
+                     "sink_m": 0,
+                     "area_min": [
+                        0,
+                        0
+                     ],
+                     "area_max": [
+                        0,
+                        0
+                     ],
+                     "placements": [],
+                     "placements_on_terrain": true
+                  },
+                  {
+                     "mesh": "assets/iceplant_d/crystalline_iceplant_2k.processed.glb",
+                     "lod1_mesh": "",
+                     "material": "",
+                     "part_materials": [],
+                     "lod1_distance_m": 40,
+                     "impostor_distance_m": 0,
+                     "cull_distance_m": 50,
+                     "fade_width_m": 8,
+                     "density_per_m2": 0.25,
+                     "min_scale": 4,
+                     "max_scale": 7,
+                     "min_height_m": 2,
+                     "max_height_m": 10000,
+                     "min_normal_y": 0.6,
+                     "splat_layer": 3,
+                     "min_splat_weight": 0.35,
+                     "cast_shadows": false,
+                     "trunk_sway": 0.2,
+                     "branch_flutter": 0.2,
+                     "leaf_jitter": 0.2,
+                     "pivot_wind": false,
+                     "ground_radius_m": 0,
+                     "sink_m": 0,
+                     "area_min": [
+                        0,
+                        0
+                     ],
+                     "area_max": [
+                        0,
+                        0
+                     ],
+                     "placements": [],
+                     "placements_on_terrain": true
+                  },
+                  {
+                     "mesh": "assets/grass02a/grass_medium_02_2k.processed.glb",
+                     "lod1_mesh": "",
+                     "material": "",
+                     "part_materials": [],
+                     "lod1_distance_m": 40,
+                     "impostor_distance_m": 0,
+                     "cull_distance_m": 60,
+                     "fade_width_m": 8,
+                     "density_per_m2": 1.5,
+                     "min_scale": 1,
+                     "max_scale": 2.2,
+                     "min_height_m": 1.9,
+                     "max_height_m": 10000,
+                     "min_normal_y": 0.6,
+                     "splat_layer": 0,
+                     "min_splat_weight": 0.35,
+                     "cast_shadows": false,
+                     "trunk_sway": 1,
+                     "branch_flutter": 1,
+                     "leaf_jitter": 1,
+                     "pivot_wind": false,
+                     "ground_radius_m": 0,
+                     "sink_m": 0,
+                     "area_min": [
+                        0,
+                        0
+                     ],
+                     "area_max": [
+                        0,
+                        0
+                     ],
+                     "placements": [],
+                     "placements_on_terrain": true
+                  },
+                  {
+                     "mesh": "assets/iceplant_a/crystalline_iceplant_2k.processed.glb",
+                     "lod1_mesh": "",
+                     "material": "",
+                     "part_materials": [],
+                     "lod1_distance_m": 40,
+                     "impostor_distance_m": 0,
+                     "cull_distance_m": 50,
+                     "fade_width_m": 8,
+                     "density_per_m2": 0.4,
+                     "min_scale": 3,
+                     "max_scale": 5,
+                     "min_height_m": 1.7,
+                     "max_height_m": 10000,
+                     "min_normal_y": 0.6,
+                     "splat_layer": 0,
+                     "min_splat_weight": 0.35,
+                     "cast_shadows": false,
+                     "trunk_sway": 0.2,
+                     "branch_flutter": 0.2,
+                     "leaf_jitter": 0.2,
+                     "pivot_wind": false,
+                     "ground_radius_m": 0,
+                     "sink_m": 0,
+                     "area_min": [
+                        0,
+                        0
+                     ],
+                     "area_max": [
+                        0,
+                        0
+                     ],
+                     "placements": [],
+                     "placements_on_terrain": true
+                  },
+                  {
+                     "mesh": "assets/rock07/rock_07_2k.processed.glb",
+                     "lod1_mesh": "",
+                     "material": "",
+                     "part_materials": [],
+                     "lod1_distance_m": 40,
+                     "impostor_distance_m": 0,
+                     "cull_distance_m": 45,
+                     "fade_width_m": 8,
+                     "density_per_m2": 0.05,
+                     "min_scale": 1.5,
+                     "max_scale": 6,
+                     "min_height_m": -1000,
+                     "max_height_m": 10000,
+                     "min_normal_y": 0.6,
+                     "splat_layer": 0,
+                     "min_splat_weight": 0.3,
+                     "cast_shadows": true,
+                     "trunk_sway": 0,
+                     "branch_flutter": 0,
+                     "leaf_jitter": 0,
+                     "pivot_wind": false,
+                     "ground_radius_m": 0,
+                     "sink_m": 0,
+                     "area_min": [
+                        0,
+                        0
+                     ],
+                     "area_max": [
+                        0,
+                        0
+                     ],
+                     "placements": [],
+                     "placements_on_terrain": true
+                  },
+                  {
+                     "mesh": "assets/rock09/rock_09_2k.processed.glb",
+                     "lod1_mesh": "",
+                     "material": "",
+                     "part_materials": [],
+                     "lod1_distance_m": 40,
+                     "impostor_distance_m": 0,
+                     "cull_distance_m": 40,
+                     "fade_width_m": 8,
+                     "density_per_m2": 0.04,
+                     "min_scale": 1.5,
+                     "max_scale": 5,
+                     "min_height_m": -1000,
+                     "max_height_m": 10000,
+                     "min_normal_y": 0.6,
+                     "splat_layer": 1,
+                     "min_splat_weight": 0.3,
+                     "cast_shadows": true,
+                     "trunk_sway": 0,
+                     "branch_flutter": 0,
+                     "leaf_jitter": 0,
+                     "pivot_wind": false,
+                     "ground_radius_m": 0,
+                     "sink_m": 0,
+                     "area_min": [
+                        0,
+                        0
+                     ],
+                     "area_max": [
+                        0,
+                        0
+                     ],
+                     "placements": [],
+                     "placements_on_terrain": true
+                  },
+                  {
+                     "mesh": "assets/stone01/stone_01_2k.processed.glb",
+                     "lod1_mesh": "",
+                     "material": "",
+                     "part_materials": [],
+                     "lod1_distance_m": 40,
+                     "impostor_distance_m": 0,
+                     "cull_distance_m": 40,
+                     "fade_width_m": 8,
+                     "density_per_m2": 0.03,
+                     "min_scale": 2,
+                     "max_scale": 7,
+                     "min_height_m": -1000,
+                     "max_height_m": 10000,
+                     "min_normal_y": 0.6,
+                     "splat_layer": 1,
+                     "min_splat_weight": 0.3,
+                     "cast_shadows": true,
+                     "trunk_sway": 0,
+                     "branch_flutter": 0,
+                     "leaf_jitter": 0,
+                     "pivot_wind": false,
+                     "ground_radius_m": 0,
+                     "sink_m": 0,
+                     "area_min": [
+                        0,
+                        0
+                     ],
+                     "area_max": [
+                        0,
+                        0
+                     ],
+                     "placements": [],
+                     "placements_on_terrain": true
+                  },
+                  {
+                     "mesh": "assets/rock07/rock_07_2k.processed.glb",
+                     "lod1_mesh": "",
+                     "material": "",
+                     "part_materials": [],
+                     "lod1_distance_m": 40,
+                     "impostor_distance_m": 0,
+                     "cull_distance_m": 80,
+                     "fade_width_m": 8,
+                     "density_per_m2": 0.03,
+                     "min_scale": 6,
+                     "max_scale": 16,
+                     "min_height_m": -1000,
+                     "max_height_m": 10000,
+                     "min_normal_y": 0.6,
+                     "splat_layer": 3,
+                     "min_splat_weight": 0.35,
+                     "cast_shadows": true,
+                     "trunk_sway": 0,
+                     "branch_flutter": 0,
+                     "leaf_jitter": 0,
+                     "pivot_wind": false,
+                     "ground_radius_m": 0,
+                     "sink_m": 0,
+                     "area_min": [
+                        0,
+                        0
+                     ],
+                     "area_max": [
+                        0,
+                        0
+                     ],
+                     "placements": [],
+                     "placements_on_terrain": true
+                  }
+               ],
+               "seed": 5,
+               "max_instances": 400000,
+               "area_min": [
+                  0,
+                  0
+               ],
+               "area_max": [
+                  0,
+                  0
+               ],
+               "placement_masks": [],
+               "respect_holes": false,
+               "visible": true,
+               "shadow_mesh_cascades": 0
+            },
+            "GrassField": {
+               "visible": true,
+               "density_per_m2": 160,
+               "radius_m": 35,
+               "fade_m": 10,
+               "lod_distance_m": 10,
+               "far_keep": 0.3,
+               "min_height_m": 0.12,
+               "max_height_m": 0.4,
+               "width_m": 0.02,
+               "bend": 0.5,
+               "base_color": [
+                  0.06,
+                  0.08,
+                  0.03
+               ],
+               "tip_color": [
+                  0.26,
+                  0.27,
+                  0.12
+               ],
+               "color_variation": 0.45,
+               "ground_blend": 0.3,
+               "root_ao": 0.4,
+               "roughness": 0.6,
+               "translucency": 0.4,
+               "clump_size_m": 0.5,
+               "clump_strength": 0.6,
+               "patch_size_m": 8,
+               "patch_coverage": 0.75,
+               "layer_density": [
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  0
+               ],
+               "min_normal_y": 0.8,
+               "min_altitude_m": 3,
+               "max_altitude_m": 10000,
+               "wind_response": 1,
+               "recover_time_s": 2,
+               "max_blades": 600000,
+               "seed": 3
+            }
+         }
+      },
+      {
+         "id": "ocean",
+         "name": "ocean",
+         "components": {
+            "Transform": {
+               "position": [
+                  0,
+                  0,
+                  0
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "WaterSurface": {
+               "visible": true,
+               "sea_level_y": 0,
+               "wave_mode": "fft",
+               "wave_height_m": 1,
+               "wave_length_m": 45,
+               "wind_speed_mps": 9,
+               "wind_dir_deg": 180,
+               "wind_spread": 0.6,
+               "choppiness": 0.8,
+               "wave_speed_scale": 1,
+               "wave_seed": 1,
+               "absorption_rgb": [
+                  0.42,
+                  0.075,
+                  0.03
+               ],
+               "scatter_color": [
+                  0,
+                  0.18,
+                  0.22
+               ],
+               "scatter_strength": 0.6,
+               "max_depth_m": 60,
+               "edge_fade_m": 0.15,
+               "shore_foam_depth_m": 0.7,
+               "shore_foam_intensity": 0.6,
+               "crest_foam_threshold": 0.3,
+               "crest_foam_intensity": 0.8,
+               "foam_texture": "",
+               "shore_foam_mask": "",
+               "detail_normal_texture": "",
+               "clipmap_levels": 8,
+               "clipmap_cell_m": 0.4,
+               "reflection_mode": "ssr",
+               "reflection_strength": 1,
+               "caustics_intensity": 1,
+               "caustics_scale_m": 6,
+               "caustics_max_depth_m": 12,
+               "wet_band_m": 1.5,
+               "wet_runup_m": 2,
+               "wet_darken": 0.5,
+               "wet_roughness_drop": 0.7,
+               "bounds_xz": [
+                  0,
+                  0,
+                  0,
+                  0
+               ],
+               "radius_m": 0,
+               "edge_softness_m": 1,
+               "wave_spectrum": "jonswap",
+               "fetch_km": 300,
+               "detiling": 1,
+               "shallow_depth_m": 3,
+               "ssr_max_distance_m": 3000,
+               "foam_decay_s": 3,
+               "whitecaps_from_wind": true
+            }
+         }
+      },
+      {
+         "id": "wind",
+         "name": "wind",
+         "components": {
+            "WindSettings": {
+               "direction": [
+                  -1,
+                  0.2
+               ],
+               "strength": 0.7,
+               "gust_strength": 0.6,
+               "turbulence_scale_m": 18,
+               "scroll_speed": 3,
+               "interaction_radius_m": 0.8,
+               "interaction_strength": 1,
+               "enabled": true
+            }
+         }
+      },
+      {
+         "id": "cliff01",
+         "name": "cliff01",
+         "components": {
+            "Transform": {
+               "position": [
+                  86,
+                  -1.5,
+                  112
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  -39,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1.6,
+                  1
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "assets/cliff01/coastal_cliff_01_2k.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "mesh",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.5,
+               "height": 1,
+               "friction": 0.6,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "cliff02",
+         "name": "cliff02",
+         "components": {
+            "Transform": {
+               "position": [
+                  98,
+                  -1.5,
+                  -127
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  214,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1.6,
+                  1
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "assets/cliff02/coastal_cliff_02_2k.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "mesh",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.5,
+               "height": 1,
+               "friction": 0.6,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "rocks01",
+         "name": "rocks01",
+         "components": {
+            "Transform": {
+               "position": [
+                  130,
+                  -1,
+                  165
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  20,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "assets/rocks01/coast_rocks_01_2k.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "mesh",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.5,
+               "height": 1,
+               "friction": 0.6,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "line01",
+         "name": "line01",
+         "components": {
+            "Transform": {
+               "position": [
+                  100,
+                  -0.2,
+                  -190
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  60,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "assets/line01/coast_line_01_2k.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "mesh",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.5,
+               "height": 1,
+               "friction": 0.6,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "rocks03",
+         "name": "rocks03",
+         "components": {
+            "Transform": {
+               "position": [
+                  30,
+                  -2,
+                  -75
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "assets/rocks03/coast_rocks_03_2k.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "mesh",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.5,
+               "height": 1,
+               "friction": 0.6,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "rocks03b",
+         "name": "rocks03b",
+         "components": {
+            "Transform": {
+               "position": [
+                  25,
+                  -1.9,
+                  80
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  140,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "assets/rocks03/coast_rocks_03_2k.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "mesh",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.5,
+               "height": 1,
+               "friction": 0.6,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "landrocks03b",
+         "name": "landrocks03b",
+         "components": {
+            "Transform": {
+               "position": [
+                  -70,
+                  1.6,
+                  68
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  200,
+                  0
+               ],
+               "scale": [
+                  1.3,
+                  1.3,
+                  1.3
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "assets/landrocks03/coast_land_rocks_03_2k.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "mesh",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.5,
+               "height": 1,
+               "friction": 0.6,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      },
+      {
+         "id": "landrocks03",
+         "name": "landrocks03",
+         "components": {
+            "Transform": {
+               "position": [
+                  -100,
+                  1.6,
+                  -62
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  30,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "assets/landrocks03/coast_land_rocks_03_2k.processed.glb",
+               "material": "",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 1,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true
+            },
+            "Collider": {
+               "shape": "mesh",
+               "half_extents": [
+                  0.5,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.5,
+               "height": 1,
+               "friction": 0.6,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1
+            }
+         }
+      }
+   ]
+}

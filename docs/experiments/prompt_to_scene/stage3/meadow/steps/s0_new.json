@@ -1,0 +1,14 @@
+[
+ {
+  "tool": "scene.save",
+  "args": {
+   "scene_path": "docs/experiments/prompt_to_scene/stage3/meadow/meadow.yun.scene.json"
+  }
+ },
+ {
+  "tool": "scene.load",
+  "args": {
+   "scene_path": "docs/experiments/prompt_to_scene/stage3/meadow/meadow.yun.scene.json"
+  }
+ }
+]

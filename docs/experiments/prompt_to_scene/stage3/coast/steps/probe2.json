@@ -1,0 +1,230 @@
+[
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/3/components/PostProcessVolume/volumetric_fog_enabled",
+     "value": false
+    },
+    {
+     "op": "replace",
+     "path": "/entities/3/components/SkyAtmosphere/cloud_enabled",
+     "value": false
+    }
+   ]
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/1/components/Transform",
+     "value": {
+      "position": [
+       -60,
+       25,
+       100
+      ],
+      "rotation_euler_deg": [
+       -12,
+       40,
+       0
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 960,
+   "height": 540,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/stage3/coast/out/q_base",
+   "frames": 32,
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/4/components/Terrain/macro_normal",
+     "value": ""
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 960,
+   "height": 540,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/stage3/coast/out/q_nomacronormal",
+   "frames": 32,
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/4/components/Terrain/macro_normal",
+     "value": "terrain/coast_normal.png"
+    },
+    {
+     "op": "replace",
+     "path": "/entities/3/components/PostProcessVolume/gtao_intensity",
+     "value": 0
+    },
+    {
+     "op": "replace",
+     "path": "/entities/3/components/PostProcessVolume/contact_shadows_enabled",
+     "value": false
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 960,
+   "height": 540,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/stage3/coast/out/q_noao",
+   "frames": 32,
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/3/components/PostProcessVolume/gtao_intensity",
+     "value": 1
+    },
+    {
+     "op": "replace",
+     "path": "/entities/3/components/PostProcessVolume/contact_shadows_enabled",
+     "value": true
+    },
+    {
+     "op": "replace",
+     "path": "/entities/5/components/WaterSurface/visible",
+     "value": false
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 960,
+   "height": 540,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/stage3/coast/out/q_nowater",
+   "frames": 32,
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/5/components/WaterSurface/visible",
+     "value": true
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/Terrain/macro_albedo",
+     "value": ""
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/Terrain/macro_tint_strength",
+     "value": 0
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 960,
+   "height": 540,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/stage3/coast/out/q_nomacroalb",
+   "frames": 32,
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/4/components/Terrain/layers/0/height",
+     "value": ""
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/Terrain/layers/1/height",
+     "value": ""
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/Terrain/layers/2/height",
+     "value": ""
+    },
+    {
+     "op": "replace",
+     "path": "/entities/4/components/Terrain/layers/3/height",
+     "value": ""
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 960,
+   "height": 540,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/stage3/coast/out/q_noheight",
+   "frames": 32,
+   "camera_entity": "review_cam"
+  }
+ }
+]

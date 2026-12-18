@@ -1,0 +1,219 @@
+[
+ {
+  "tool": "asset.import",
+  "args": {
+   "source_path": "../_dl/namaqualand_boulder_02/namaqualand_boulder_02_2k.gltf",
+   "dest_dir": "assets/boulder02",
+   "generate_prefab": true,
+   "process": {
+    "simplify_ratio": 0.08
+   }
+  },
+  "stop_on_error": false
+ },
+ {
+  "tool": "asset.import",
+  "args": {
+   "source_path": "../_dl/namaqualand_boulder_03/namaqualand_boulder_03_2k.gltf",
+   "dest_dir": "assets/boulder03",
+   "generate_prefab": true,
+   "process": {
+    "simplify_ratio": 0.12
+   }
+  },
+  "stop_on_error": false
+ },
+ {
+  "tool": "asset.import",
+  "args": {
+   "source_path": "../_dl/namaqualand_boulder_04/namaqualand_boulder_04_2k.gltf",
+   "dest_dir": "assets/boulder04",
+   "generate_prefab": true,
+   "process": {
+    "simplify_ratio": 0.12
+   }
+  },
+  "stop_on_error": false
+ },
+ {
+  "tool": "asset.import",
+  "args": {
+   "source_path": "../_dl/namaqualand_boulder_05/namaqualand_boulder_05_2k.gltf",
+   "dest_dir": "assets/boulder05",
+   "generate_prefab": true,
+   "process": {
+    "simplify_ratio": 0.06
+   }
+  },
+  "stop_on_error": false
+ },
+ {
+  "tool": "asset.import",
+  "args": {
+   "source_path": "../_dl/namaqualand_boulder_06/namaqualand_boulder_06_2k.gltf",
+   "dest_dir": "assets/boulder06",
+   "generate_prefab": true,
+   "process": {
+    "simplify_ratio": 0.05
+   }
+  },
+  "stop_on_error": false
+ },
+ {
+  "tool": "asset.import",
+  "args": {
+   "source_path": "../_dl/namaqualand_cliff_01/namaqualand_cliff_01_2k.gltf",
+   "dest_dir": "assets/cliff01",
+   "generate_prefab": true,
+   "process": {
+    "simplify_ratio": 0.3
+   }
+  },
+  "stop_on_error": false
+ },
+ {
+  "tool": "asset.import",
+  "args": {
+   "source_path": "../_dl/namaqualand_cliff_02/namaqualand_cliff_02_2k.gltf",
+   "dest_dir": "assets/cliff02",
+   "generate_prefab": true,
+   "process": {
+    "simplify_ratio": 0.2
+   }
+  },
+  "stop_on_error": false
+ },
+ {
+  "tool": "asset.import",
+  "args": {
+   "source_path": "../_dl/namaqualand_rocks_01/namaqualand_rocks_01_2k.gltf",
+   "dest_dir": "assets/rocks01",
+   "generate_prefab": true,
+   "process": {
+    "simplify_ratio": 0.1
+   }
+  },
+  "stop_on_error": false
+ },
+ {
+  "tool": "asset.import",
+  "args": {
+   "source_path": "../_dl/namaqualand_stones_01/namaqualand_stones_01_2k.gltf",
+   "dest_dir": "assets/stones01",
+   "generate_prefab": true,
+   "process": {
+    "simplify_ratio": 0.1
+   }
+  },
+  "stop_on_error": false
+ },
+ {
+  "tool": "asset.import",
+  "args": {
+   "source_path": "../_dl/namaqualand_boulders_01/namaqualand_boulders_01_2k.gltf",
+   "dest_dir": "assets/boulders01",
+   "generate_prefab": true,
+   "process": {
+    "simplify_ratio": 0.15
+   }
+  },
+  "stop_on_error": false
+ },
+ {
+  "tool": "asset.import",
+  "args": {
+   "source_path": "../_dl/quiver_tree_02/quiver_tree_02_2k.gltf",
+   "dest_dir": "assets/quiver02",
+   "generate_prefab": true,
+   "process": {
+    "simplify_ratio": 0.15,
+    "vertex_colors": "wind_tree"
+   }
+  },
+  "stop_on_error": false
+ },
+ {
+  "tool": "asset.import",
+  "args": {
+   "source_path": "../_dl/dead_quiver_trunk/dead_quiver_trunk_2k.gltf",
+   "dest_dir": "assets/deadquiver",
+   "generate_prefab": true,
+   "process": {
+    "simplify_ratio": 0.4
+   }
+  },
+  "stop_on_error": false
+ },
+ {
+  "tool": "asset.import",
+  "args": {
+   "source_path": "../_dl/wild_rooibos_bush/wild_rooibos_bush_2k.gltf",
+   "dest_dir": "assets/rooibos_a",
+   "generate_prefab": true,
+   "process": {
+    "include_nodes": [
+     "wild_rooibos_bush_a"
+    ],
+    "alpha_to_mask": true,
+    "vertex_colors": "wind_plant",
+    "auto_alpha_maps": true
+   }
+  },
+  "stop_on_error": false
+ },
+ {
+  "tool": "asset.import",
+  "args": {
+   "source_path": "../_dl/wild_rooibos_bush/wild_rooibos_bush_2k.gltf",
+   "dest_dir": "assets/rooibos_c",
+   "generate_prefab": true,
+   "process": {
+    "include_nodes": [
+     "wild_rooibos_bush_c"
+    ],
+    "alpha_to_mask": true,
+    "vertex_colors": "wind_plant",
+    "auto_alpha_maps": true
+   }
+  },
+  "stop_on_error": false
+ },
+ {
+  "tool": "asset.import",
+  "args": {
+   "source_path": "../_dl/searsia_lucida/searsia_lucida_2k.gltf",
+   "dest_dir": "assets/searsia_a",
+   "generate_prefab": true,
+   "process": {
+    "include_nodes": [
+     "searsia_lucida_a_LOD0"
+    ],
+    "simplify_ratio": 0.1,
+    "card_keep_ratio": 0.5,
+    "alpha_to_mask": true,
+    "vertex_colors": "wind_plant",
+    "auto_alpha_maps": true
+   }
+  },
+  "stop_on_error": false
+ },
+ {
+  "tool": "asset.import",
+  "args": {
+   "source_path": "../_dl/searsia_lucida/searsia_lucida_2k.gltf",
+   "dest_dir": "assets/searsia_c",
+   "generate_prefab": true,
+   "process": {
+    "include_nodes": [
+     "searsia_lucida_c_LOD0"
+    ],
+    "simplify_ratio": 0.1,
+    "card_keep_ratio": 0.5,
+    "alpha_to_mask": true,
+    "vertex_colors": "wind_plant",
+    "auto_alpha_maps": true
+   }
+  },
+  "stop_on_error": false
+ }
+]

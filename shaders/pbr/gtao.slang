@@ -14,7 +14,7 @@ cbuffer GtaoConstants {
     float radius;
     float intensity;
     uint frame_index;
-    uint pad0;
+    float min_radius_px;
     uint pad1;
     uint pad2;
 };
@@ -76,7 +76,19 @@ void cs_main(uint3 tid : SV_DispatchThreadID) {
 
     float view_z = max(-P.z, 0.05f);
     float proj_scale = abs(proj[1][1]) * 0.5f * float(height);
-    float screen_radius_px = clamp((radius * proj_scale) / view_z, 3.0f, 48.0f);
+    float raw_radius_px = (radius * proj_scale) / view_z;
+    float screen_radius_px = clamp(raw_radius_px, 3.0f, 48.0f);
+    // Distance fade (min_radius_px > 0): below the resolvable size the clamped search spans far
+    // more than the world radius on distant slopes; fade to no AO from min_radius_px to a third.
+    float fade = 1.0f;
+    if (min_radius_px > 0.0f) {
+        float lo = min_radius_px / 3.0f;
+        fade = saturate((raw_radius_px - lo) / max(min_radius_px - lo, 1e-3f));
+        if (fade <= 0.0f) {
+            g_out_ao[tid.xy] = float4(1.0f, 1.0f, 1.0f, 1.0f);
+            return;
+        }
+    }
 
     // Temporal IGN (Jimenez 2014): shift the pattern each frame so TAA averages slice rotations.
     float2 noise_px = float2(tid.xy) + 5.588238f * float(frame_index & 63u);
@@ -153,5 +165,8 @@ void cs_main(uint3 tid : SV_DispatchThreadID) {
 
     float ao = clamp(visibility_sum / float(kSliceCount), 0.0f, 1.0f);
     ao = clamp(pow(ao, max(intensity, 0.01f)), 0.0f, 1.0f);
+    if (min_radius_px > 0.0f) {
+        ao = lerp(1.0f, ao, fade);
+    }
     g_out_ao[tid.xy] = float4(ao, ao, ao, 1.0f);
 }

@@ -148,6 +148,8 @@ export interface PostProcessVolume {
     fog_smooth_froxels?: boolean;
     /** Leaf transmission: pigment-tinted back light and sky light through the back face of translucent leaves (0 = previous term .. 1). Default 0. */
     foliage_transmission?: number;
+    /** GTAO distance fade: AO fades out where gtao_radius projects below this many pixels (0 = off). Default 0. */
+    gtao_min_radius_px?: number;
 }
 
 /** ECR-G09 World Partition: cells_dir/cell_<x>_<z>.yun.cell.json streamed around the camera. */

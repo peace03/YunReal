@@ -1,0 +1,10 @@
+{
+ "frames": 300,
+ "pass_samples": 7,
+ "width": 1920,
+ "height": 1080,
+ "variants": [
+  {"name": "canyon_player", "scene": "docs/experiments/prompt_to_scene/stage3/canyon/canyon.yun.scene.json"},
+  {"name": "canyon_review", "scene": "docs/experiments/prompt_to_scene/stage3/canyon/canyon.yun.scene.json", "camera": "review_cam"}
+ ]
+}

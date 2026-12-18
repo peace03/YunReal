@@ -350,3 +350,25 @@ TEST_CASE("Character simulation is deterministic and part of state_hash", "[phys
     CHECK(ha == hb);
     CHECK(ha != simulate(none, false));
 }
+
+TEST_CASE("Character spawned or teleported below the floor is lifted onto it", "[physics][character][spawn]") {
+    PhysicsWorld w;
+    REQUIRE(w.initialize().has_value());
+    add_floor(w, 2.0f);
+    CharacterDesc d;
+    // Feet buried 0.9 m (deeper than the capsule radius) below the floor top.
+    const CharacterHandle c = add_character(w, Vec3(0.0f, 2.0f - 0.9f, 0.0f), d);
+    run(w, c, Vec3(0.0f), 30);
+    CHECK(status(w, c).grounded);
+    CHECK(pos(w, c).y == Approx(2.0f).margin(0.05f));
+
+    REQUIRE(w.set_character_position(c, Vec3(3.0f, 2.0f - 1.2f, 0.0f)).has_value());
+    run(w, c, Vec3(0.0f), 30);
+    CHECK(status(w, c).grounded);
+    CHECK(pos(w, c).y == Approx(2.0f).margin(0.05f));
+
+    // Feet below the whole capsule height stay where they are (nothing inside the capsule).
+    REQUIRE(w.set_character_position(c, Vec3(6.0f, 2.0f - d.height - 0.5f, 0.0f)).has_value());
+    REQUIRE(w.move_character(c, Vec3(0.0f), kDt).has_value());
+    CHECK(pos(w, c).y < 2.0f - d.height);
+}

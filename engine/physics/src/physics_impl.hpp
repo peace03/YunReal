@@ -126,6 +126,9 @@ struct CharSlot {
     /// Remaining lifetime of a buffered jump request and its speed.
     f32 jump_buffer_left = -1.0f;
     f32 buffered_jump_speed = 0.0f;
+    /// False until the first update after spawn/teleport has lifted feet buried inside the
+    /// capsule height back onto the surface (a deeply buried capsule would otherwise fall through).
+    bool spawn_resolved = false;
     /// A jump happened since the last grounded update (no double jump).
     bool jumped = false;
 };

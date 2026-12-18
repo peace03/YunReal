@@ -248,3 +248,63 @@ TEST_CASE("Foliage scatter reports the density max_instances cut per species", "
     CHECK(placed.budget[1].kept + placed.budget[0].kept == 999u);
     CHECK(placed.ranges[1][1] == placed.budget[1].kept + 1u);
 }
+
+TEST_CASE("Foliage ground_radius_m sits slope instances on the lowest footprint height, sink_m buries them",
+          "[pbr][foliage][scatter][ground]") {
+    Fixture f;
+    const fo::ScatterResult plain = f.run();
+    f.field.species[1].ground_radius_m = 1.5f;
+    f.field.species[1].sink_m = 0.25f;
+    const fo::ScatterResult grounded = f.run();
+    // Same candidates (the rules do not depend on the grounding), only the rock heights change.
+    REQUIRE(grounded.instances.size() == plain.instances.size());
+    u32 lowered_on_slope = 0;
+    for (usize i = 0; i < plain.instances.size(); ++i) {
+        const render::FoliageInstance& a = plain.instances[i];
+        const render::FoliageInstance& b = grounded.instances[i];
+        REQUIRE(a.species == b.species);
+        CHECK(a.position[0] == b.position[0]);
+        CHECK(a.position[2] == b.position[2]);
+        if (a.species == 0u) {
+            CHECK(a.position[1] == b.position[1]); // grass keeps the pivot height
+            continue;
+        }
+        const f32 lx = b.position[0] - kOrigin[0];
+        const f32 lz = b.position[2] - kOrigin[2];
+        const f32 r = 1.5f * b.scale;
+        f32 low = height_at(f, lx, lz);
+        for (u32 k = 0; k < 8u; ++k) {
+            const f32 ang = static_cast<f32>(k) * 0.78539816f;
+            low = std::min(low, height_at(f, std::clamp(lx + r * std::cos(ang), 0.0f, kExtent),
+                                          std::clamp(lz + r * std::sin(ang), 0.0f, kExtent)));
+        }
+        CHECK(std::abs(b.position[1] - (kOrigin[1] + low - 0.25f * b.scale)) < 1e-4f);
+        CHECK(b.position[1] < a.position[1]); // never above the pivot height
+        lowered_on_slope += (a.position[1] - b.position[1] > 0.25f * b.scale + 0.5f) ? 1u : 0u;
+    }
+    CHECK(lowered_on_slope > 0u); // the steep half (2 m per m) drops rocks well below their pivot
+}
+
+TEST_CASE("Foliage species area_min/max limit only that species' scatter", "[pbr][foliage][scatter][area]") {
+    Fixture f;
+    const fo::ScatterResult plain = f.run();
+    f.field.species[1].area_min = {10.0f, 20.0f};
+    f.field.species[1].area_max = {60.0f, 90.0f};
+    const fo::ScatterResult limited = f.run();
+    REQUIRE(limited.ranges[0][1] == plain.ranges[0][1]); // the other species is untouched
+    for (u32 i = 0; i < plain.ranges[0][1]; ++i) {
+        CHECK(std::memcmp(&plain.instances[plain.ranges[0][0] + i], &limited.instances[limited.ranges[0][0] + i],
+                          sizeof(render::FoliageInstance)) == 0);
+    }
+    REQUIRE(limited.ranges[1][1] > 0u);
+    CHECK(limited.ranges[1][1] < plain.ranges[1][1]);
+    for (u32 i = 0; i < limited.ranges[1][1]; ++i) {
+        const render::FoliageInstance& in = limited.instances[limited.ranges[1][0] + i];
+        const f32 lx = in.position[0] - kOrigin[0];
+        const f32 lz = in.position[2] - kOrigin[2];
+        CHECK(lx >= 10.0f);
+        CHECK(lx < 60.0f);
+        CHECK(lz >= 20.0f);
+        CHECK(lz < 90.0f);
+    }
+}

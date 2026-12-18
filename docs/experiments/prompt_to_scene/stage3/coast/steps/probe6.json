@@ -1,0 +1,67 @@
+[
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/3/components/PostProcessVolume/volumetric_fog_enabled",
+     "value": false
+    },
+    {
+     "op": "replace",
+     "path": "/entities/3/components/SkyAtmosphere/cloud_enabled",
+     "value": false
+    },
+    {
+     "op": "replace",
+     "path": "/entities/5/components/WaterSurface/visible",
+     "value": false
+    }
+   ]
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/1/components/Transform",
+     "value": {
+      "position": [
+       -60,
+       25,
+       100
+      ],
+      "rotation_euler_deg": [
+       -12,
+       40,
+       0
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 960,
+   "height": 540,
+   "aovs": [
+    "lit",
+    "roughness_metallic",
+    "gi_irradiance"
+   ],
+   "output_dir": "docs/experiments/prompt_to_scene/stage3/coast/out/u_aov",
+   "frames": 32,
+   "camera_entity": "review_cam"
+  }
+ }
+]

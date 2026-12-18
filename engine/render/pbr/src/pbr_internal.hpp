@@ -182,7 +182,7 @@ struct alignas(16) GtaoConstantsGpu {
     f32 radius = 1.0f;
     f32 intensity = 1.0f;
     u32 frame_index = 0;
-    u32 pad0 = 0;
+    f32 min_radius_px = 0.0f; // distance fade: AO off below a third of this projected radius (0 = off)
     u32 pad1 = 0;
     u32 pad2 = 0;
 };
