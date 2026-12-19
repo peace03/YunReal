@@ -101,7 +101,7 @@ bool is_box_support(const ecs::SceneComponents& c) {
     // Volumes, effects and sound zones scale their Transform to their extent: not a body either.
     return !(c.camera || c.directional_light || c.point_light || c.sky_atmosphere ||
              c.post_process_volume || c.water_surface || c.wind_settings || c.world_partition ||
-             c.local_fog_volume || c.surface_wetness || c.waterfall || c.vfx_effect || c.decal ||
+             c.local_fog_volume || c.surface_wetness || c.waterfall || c.vfx_effect || c.decal || c.light_shaft ||
              c.reverb_zone || c.ambient_layer || c.audio_source || c.particle_emitter);
 }
 

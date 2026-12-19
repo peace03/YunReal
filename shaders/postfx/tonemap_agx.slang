@@ -19,6 +19,9 @@ cbuffer TonemapConstants {
     float2 sun_uv;
     float flare_intensity;
     uint flare_enabled;
+    float film_grain;  // item 176: 0 = off
+    uint grain_frame;
+    float2 grain_pad;
 };
 
 [[vk::binding(1, 0)]]
@@ -221,6 +224,29 @@ float3 lens_flare(float2 uv, float visibility) {
     return acc * visibility * max(flare_intensity, 0.0f);
 }
 
+// Item 176 film grain: per-frame white noise, slightly blurred by a 2-tap mix (silver grains are
+// larger than a pixel), strongest in the mid-tones like film (none in clipped black / white), in
+// display space so it stays subtle at every exposure. Luma grain plus a little chroma.
+float grain_noise(uint2 p, uint frame, uint salt) {
+    uint h = p.x * 1973u + p.y * 9277u + frame * 26699u + salt * 0x9e3779b9u;
+    h = (h ^ 61u) ^ (h >> 16u);
+    h *= 9u;
+    h ^= h >> 4u;
+    h *= 0x27d4eb2du;
+    h ^= h >> 15u;
+    return float(h) * (1.0f / 4294967296.0f) - 0.5f;
+}
+
+float3 apply_film_grain(float3 srgb, uint2 p) {
+    float g = grain_noise(p, grain_frame, 0u) * 0.7f + grain_noise(p >> 1u, grain_frame, 1u) * 0.3f;
+    float3 chroma = float3(grain_noise(p, grain_frame, 2u), grain_noise(p, grain_frame, 3u),
+                           grain_noise(p, grain_frame, 4u));
+    float luma = dot(srgb, float3(0.2126f, 0.7152f, 0.0722f));
+    float response = 4.0f * luma * (1.0f - luma) * 0.85f + 0.15f;
+    float amp = 0.09f * film_grain * response;
+    return srgb + amp * (g + 0.25f * chroma);
+}
+
 [shader("compute")]
 [numthreads(8, 8, 1)]
 void cs_tonemap_agx(uint3 gid : SV_DispatchThreadID) {
@@ -262,6 +288,10 @@ void cs_tonemap_agx(uint3 gid : SV_DispatchThreadID) {
     float3 srgb = linear_to_srgb(mapped_linear);
     if (lut_enabled != 0u) {
         srgb = lerp(srgb, apply_lut(srgb), saturate(lut_intensity));
+    }
+
+    if (film_grain > 0.0f) {
+        srgb = apply_film_grain(srgb, gid.xy);
     }
 
     out_ldr[gid.xy] = float4(saturate(srgb), 1.0f);

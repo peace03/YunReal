@@ -52,6 +52,7 @@ struct SceneComponents {
     std::optional<Decal> decal;
     std::optional<LocalFogVolume> local_fog_volume;
     std::optional<VfxEffect> vfx_effect;
+    std::optional<LightShaft> light_shaft;
 };
 
 struct SceneEntityDesc {
@@ -141,7 +142,8 @@ struct glz::meta<yr::ecs::SceneComponents> {
         "WorldPartition", &T::world_partition,
         "Decal", &T::decal,
         "LocalFogVolume", &T::local_fog_volume,
-        "VfxEffect", &T::vfx_effect);
+        "VfxEffect", &T::vfx_effect,
+        "LightShaft", &T::light_shaft);
 };
 
 template <>

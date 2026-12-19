@@ -15,7 +15,7 @@ namespace {
 
 constexpr u32 kVerts = terrain::kPatchVertsPerSide;
 // Must match cbuffer TerrainConstants in shaders/pbr/terrain_common.slang.
-static_assert(sizeof(pbr_detail::TerrainConstantsGpu) == 592);
+static_assert(sizeof(pbr_detail::TerrainConstantsGpu) == 608);
 static_assert(sizeof(pbr_detail::TerrainPatchGpu) == 32);
 
 [[nodiscard]] bool terrain_drawable(const std::optional<PbrTerrainData>& t) noexcept {
@@ -278,6 +278,10 @@ Result<void> PbrPipeline::Impl::render_terrain_gbuffer(rhi::IRhiDevice& device, 
     constants.wet1 = wet[1];
     constants.layering = pbr_detail::layering_constants(t.layering);
     constants.wet = pbr_detail::surface_wetness_constants(wetness);
+    if (surface_finish.rock_detail > 0.0f) {
+        constants.detail1 = {std::min(surface_finish.rock_detail, 1.0f),
+                             std::clamp(surface_finish.rock_detail_scale, 0.05f, 20.0f), 0.0f, 0.0f};
+    }
     auto cb = ubo_arena.upload(device, pbr_detail::as_bytes(constants));
     if (!cb) return std::unexpected(cb.error());
     auto inst = instance_arena.upload(device, std::span<const u8>(reinterpret_cast<const u8*>(patches.data()),
@@ -368,6 +372,10 @@ void PbrPipeline::set_terrain(std::optional<PbrTerrainData> terrain) {
 
 void PbrPipeline::set_surface_wetness(const PbrSurfaceWetness& wetness) noexcept {
     if (impl_) impl_->wetness = wetness;
+}
+
+void PbrPipeline::set_surface_finish(const PbrSurfaceFinish& finish) noexcept {
+    if (impl_) impl_->surface_finish = finish;
 }
 
 u32 PbrPipeline::last_terrain_patch_count() const noexcept {

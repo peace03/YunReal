@@ -1,0 +1,274 @@
+[
+ {
+  "tool": "scene.load",
+  "args": {
+   "scene_path": "$REPO/docs/experiments/prompt_to_scene/stage3/coast/coast.yun.scene.json"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 96,
+   "output_dir": "$REPO/docs/experiments/detail_tricks_2026/out/$WHO/coast_off_player"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 96,
+   "output_dir": "$REPO/docs/experiments/detail_tricks_2026/out/$WHO/coast_off_review_cam",
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "add",
+     "path": "/entities/3/components/PostProcessVolume/rock_detail",
+     "value": 1.0
+    },
+    {
+     "op": "add",
+     "path": "/entities/3/components/PostProcessVolume/surface_detail",
+     "value": 1.0
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 96,
+   "output_dir": "$REPO/docs/experiments/detail_tricks_2026/out/$WHO/coast_rock_player"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 96,
+   "output_dir": "$REPO/docs/experiments/detail_tricks_2026/out/$WHO/coast_rock_review_cam",
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.add_decals",
+  "args": {
+   "kind": "crack",
+   "center": [
+    -50,
+    0,
+    25
+   ],
+   "count": 60,
+   "radius_m": 120,
+   "size_m": 7,
+   "depth_m": 5,
+   "min_slope_deg": 38,
+   "pattern_scale_m": 3,
+   "id_prefix": "d176_rcrack",
+   "seed": 11
+  }
+ },
+ {
+  "tool": "scene.add_decals",
+  "args": {
+   "kind": "water_stain",
+   "center": [
+    -50,
+    0,
+    25
+   ],
+   "count": 40,
+   "radius_m": 120,
+   "size_m": 6,
+   "depth_m": 5,
+   "min_slope_deg": 45,
+   "pattern_scale_m": 2.5,
+   "id_prefix": "d176_rstain",
+   "seed": 12
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 96,
+   "output_dir": "$REPO/docs/experiments/detail_tricks_2026/out/$WHO/coast_decal_player"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 96,
+   "output_dir": "$REPO/docs/experiments/detail_tricks_2026/out/$WHO/coast_decal_review_cam",
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.load",
+  "args": {
+   "scene_path": "$REPO/docs/experiments/prompt_to_scene/stage3/canyon/canyon.yun.scene.json"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 96,
+   "output_dir": "$REPO/docs/experiments/detail_tricks_2026/out/$WHO/canyon_off_player"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 96,
+   "output_dir": "$REPO/docs/experiments/detail_tricks_2026/out/$WHO/canyon_off_review_cam",
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "add",
+     "path": "/entities/3/components/PostProcessVolume/rock_detail",
+     "value": 1.0
+    },
+    {
+     "op": "add",
+     "path": "/entities/3/components/PostProcessVolume/surface_detail",
+     "value": 1.0
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 96,
+   "output_dir": "$REPO/docs/experiments/detail_tricks_2026/out/$WHO/canyon_rock_player"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 96,
+   "output_dir": "$REPO/docs/experiments/detail_tricks_2026/out/$WHO/canyon_rock_review_cam",
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.add_decals",
+  "args": {
+   "kind": "crack",
+   "center": [
+    -6,
+    0,
+    -380
+   ],
+   "count": 60,
+   "radius_m": 120,
+   "size_m": 7,
+   "depth_m": 5,
+   "min_slope_deg": 38,
+   "pattern_scale_m": 3,
+   "id_prefix": "d176_rcrack",
+   "seed": 11
+  }
+ },
+ {
+  "tool": "scene.add_decals",
+  "args": {
+   "kind": "water_stain",
+   "center": [
+    -6,
+    0,
+    -380
+   ],
+   "count": 40,
+   "radius_m": 120,
+   "size_m": 6,
+   "depth_m": 5,
+   "min_slope_deg": 45,
+   "pattern_scale_m": 2.5,
+   "id_prefix": "d176_rstain",
+   "seed": 12
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 96,
+   "output_dir": "$REPO/docs/experiments/detail_tricks_2026/out/$WHO/canyon_decal_player"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 96,
+   "output_dir": "$REPO/docs/experiments/detail_tricks_2026/out/$WHO/canyon_decal_review_cam",
+   "camera_entity": "review_cam"
+  }
+ }
+]

@@ -126,6 +126,10 @@ void World::register_core_components() {
         .member<bool>("many_lights_enabled")
         .member<uint32_t>("many_lights_candidates")
         .member<bool>("many_lights_reuse")
+        .member<float>("surface_detail")
+        .member<float>("rock_detail")
+        .member<float>("rock_detail_scale")
+        .member<float>("film_grain")
         .add(flecs::OnInstantiate, flecs::Inherit);
 
     // ECR-G09: std::string 선두 멤버 -> 불투명(opaque) 등록. StreamedCell은 저장되지 않는 태그.
@@ -136,6 +140,8 @@ void World::register_core_components() {
     world_.component<LocalFogVolume>("yr.LocalFogVolume")
         .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<VfxEffect>("yr.VfxEffect")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<LightShaft>("yr.LightShaft")
         .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<StreamedCell>("yr.StreamedCell");
 
@@ -305,5 +311,6 @@ template Result<std::string> World::json_schema_for<WorldPartition>();
 template Result<std::string> World::json_schema_for<Decal>();
 template Result<std::string> World::json_schema_for<LocalFogVolume>();
 template Result<std::string> World::json_schema_for<VfxEffect>();
+template Result<std::string> World::json_schema_for<LightShaft>();
 
 } // namespace yr::ecs

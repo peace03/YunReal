@@ -274,6 +274,10 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     if (!motion_blur_allowed) {
         postfx_settings.volume.motion_blur_enabled = false; // accessibility.motion_blur
     }
+    // Item 176 procedural surface finish (meshes) and rock detail (terrain cliffs); 0 = off.
+    pbr_pipeline.set_surface_finish({.surface_detail = postfx_settings.volume.surface_detail,
+                                     .rock_detail = postfx_settings.volume.rock_detail,
+                                     .rock_detail_scale = postfx_settings.volume.rock_detail_scale});
     // Local fog volumes (the froxel inject pass keeps the nearest kMaxLocalFogVolumes).
     world.raw().each([&](flecs::entity e, const ecs::Transform& tr, const ecs::LocalFogVolume& fog) {
         if (fog.visible) {
@@ -577,6 +581,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     update_water_render();
     update_waterfall_render();
     update_decal_render();
+    update_light_shaft_render(lights);
 #ifdef YR_RUNTIME_HAS_PHASE3
     // G06 water "rt" reflection traces the TLAS registered below (rt_accel_build runs first).
     if (rt_gi_initialized && !rt_draws.empty()) {
@@ -632,6 +637,20 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
 #endif
     if (auto r = postfx_pipeline.register_with_rdg(render_graph, postfx_settings, camera, color_lut); !r) {
         return std::unexpected(r.error());
+    }
+    if (pbr_pipeline.has_light_shafts()) {
+        // Item 176 light shaft cards: additive on hdr_lit after fog, before TAA. None = no pass.
+        const render::RdgPassDesc pass{.name = "light_shafts", .type = render::RdgPassType::Graphics,
+                                       .reads = {"depth"}, .writes = {"hdr_lit"}};
+        auto cb = [this, cam = camera](rhi::IRhiCommandList& cmd, const render::RdgExecutionContext& ctx) -> Result<void> {
+            render::PbrCameraData c = cam;
+            c.width = ctx.width;
+            c.height = ctx.height;
+            return pbr_pipeline.render_light_shafts(*ctx.device, cmd, c, ctx.texture("depth"), ctx.texture("hdr_lit"));
+        };
+        auto added = render_graph.add_pass_before("taa", pass, cb);
+        if (!added && added.error().code == ErrorCode::NotFound) added = render_graph.add_pass(pass, cb);
+        if (!added) return std::unexpected(added.error());
     }
     u32 alive_particles = 0;
 #ifdef YR_RUNTIME_HAS_PHASE3

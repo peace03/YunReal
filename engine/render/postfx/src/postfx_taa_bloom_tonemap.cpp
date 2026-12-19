@@ -53,8 +53,11 @@ struct alignas(16) TonemapConstants {
     std::array<f32, 2> sun_uv{0.5f, 0.5f};
     f32 flare_intensity = 0.0f;
     u32 flare_enabled = 0;
+    f32 film_grain = 0.0f; ///< item 176: 0 = off
+    u32 grain_frame = 0;   ///< animates the grain
+    std::array<f32, 2> pad{};
 };
-static_assert(sizeof(TonemapConstants) == 80);
+static_assert(sizeof(TonemapConstants) == 96);
 
 constexpr u32 kLutWidth = 1024u;
 constexpr u32 kLutHeight = 32u;
@@ -288,6 +291,8 @@ Result<void> run_tonemap_agx_pass(rhi::IRhiDevice& device,
         .sun_uv = sun_uv.value_or(std::array<f32, 2>{0.5f, 0.5f}),
         .flare_intensity = flare,
         .flare_enabled = sun_uv.has_value() ? 1u : 0u,
+        .film_grain = clamp_finite(vol.film_grain, 0.0f, 1.0f, 0.0f),
+        .grain_frame = settings.frame_index,
     };
 
     auto ubo = upload_ubo_struct(device, impl, constants);

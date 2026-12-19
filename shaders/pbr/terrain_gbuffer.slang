@@ -3,6 +3,7 @@
 #include "../common/water_common.slang"
 #include "material_layering.slang"
 #include "surface_wetness.slang"
+#include "surface_detail.slang"
 
 struct TerrainVertexInput {
     float2 grid : TEXCOORD0; // patch vertex (i, j)
@@ -64,6 +65,12 @@ TerrainFragmentOutput shade_terrain(TerrainVertexOutput input) {
     float3 N = terrain_normal(input.local_xz);
     float layer_curvature = layering_curvature(N, input.world_pos);
     TerrainSurface s = terrain_surface(input.world_pos, input.local_xz, N);
+    if (detail1.x > 0.0f) {
+        // Item 176 rock detail on cliffs (steeper than the cliff layer threshold).
+        float footprint = max(length(ddx(input.world_pos)), length(ddy(input.world_pos)));
+        float steep = saturate((material0.z - N.y) * 6.0f);
+        apply_rock_detail(input.world_pos, N, footprint, detail1.x, detail1.y, steep, s.normal, s.albedo, s.roughness);
+    }
     // ECR-G09 moss / dust / wetness over the splatted layers (terrain AO is folded into albedo).
     apply_material_layering(layer0, layer1, layer2, layer3, s.normal, layer_curvature, 1.0f, s.albedo, s.roughness);
     apply_shore_wetness(input.world_pos, s.normal, s.albedo, s.roughness, wet0, wet1);

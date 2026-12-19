@@ -1,0 +1,349 @@
+[
+ {
+  "tool": "scene.load",
+  "args": {
+   "scene_path": "$REPO/docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 96,
+   "output_dir": "$REPO/docs/experiments/detail_tricks_2026/out/$WHO/off_player"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/1/components/Transform",
+     "value": {
+      "position": [
+       4.6,
+       1.95,
+       3.0
+      ],
+      "rotation_euler_deg": [
+       0,
+       -112,
+       0
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 96,
+   "output_dir": "$REPO/docs/experiments/detail_tricks_2026/out/$WHO/off_window",
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/1/components/Transform",
+     "value": {
+      "position": [
+       22.3,
+       1.5,
+       -4.6
+      ],
+      "rotation_euler_deg": [
+       -12,
+       -116,
+       0
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 96,
+   "output_dir": "$REPO/docs/experiments/detail_tricks_2026/out/$WHO/off_rock",
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/1/components/Transform",
+     "value": {
+      "position": [
+       9.0,
+       1.8,
+       -14.0
+      ],
+      "rotation_euler_deg": [
+       8,
+       160,
+       0
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 96,
+   "output_dir": "$REPO/docs/experiments/detail_tricks_2026/out/$WHO/off_falls",
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "add",
+     "path": "/entities/3/components/PostProcessVolume/surface_detail",
+     "value": 1.0
+    },
+    {
+     "op": "add",
+     "path": "/entities/3/components/PostProcessVolume/rock_detail",
+     "value": 1.0
+    },
+    {
+     "op": "add",
+     "path": "/entities/3/components/PostProcessVolume/film_grain",
+     "value": 0.3
+    }
+   ]
+  }
+ },
+ {
+  "tool": "material.write",
+  "args": {
+   "material_path": "materials/window_interior_d176.yun.mat.json",
+   "merge": false,
+   "base_color_factor": [
+    0.6,
+    0.6,
+    0.6,
+    1
+   ],
+   "metallic_factor": 0,
+   "roughness_factor": 0.05,
+   "scalars": {
+    "interior_depth": 3.0,
+    "interior_seed": 3,
+    "interior_light": 6.0,
+    "interior_curtains": 0.6,
+    "interior_brightness": 0.55
+   },
+   "vectors": {
+    "interior_room_size": [
+     3.0,
+     2.4
+    ],
+    "interior_room_offset": [
+     -1.5,
+     -2.65
+    ],
+    "interior_light_color": [
+     1.0,
+     0.7,
+     0.42
+    ]
+   }
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/51/components/MeshRenderer/material",
+     "value": "materials/window_interior_d176.yun.mat.json"
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 96,
+   "output_dir": "$REPO/docs/experiments/detail_tricks_2026/out/$WHO/on_player"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/1/components/Transform",
+     "value": {
+      "position": [
+       4.6,
+       1.95,
+       3.0
+      ],
+      "rotation_euler_deg": [
+       0,
+       -112,
+       0
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 96,
+   "output_dir": "$REPO/docs/experiments/detail_tricks_2026/out/$WHO/on_window",
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/1/components/Transform",
+     "value": {
+      "position": [
+       22.3,
+       1.5,
+       -4.6
+      ],
+      "rotation_euler_deg": [
+       -12,
+       -116,
+       0
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 96,
+   "output_dir": "$REPO/docs/experiments/detail_tricks_2026/out/$WHO/on_rock",
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/1/components/Transform",
+     "value": {
+      "position": [
+       9.0,
+       1.8,
+       -14.0
+      ],
+      "rotation_euler_deg": [
+       8,
+       160,
+       0
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 96,
+   "output_dir": "$REPO/docs/experiments/detail_tricks_2026/out/$WHO/on_falls",
+   "camera_entity": "review_cam"
+  }
+ }
+]

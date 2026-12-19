@@ -145,6 +145,20 @@ struct PbrSurfaceWetness {
     [[nodiscard]] bool operator==(const PbrSurfaceWetness&) const noexcept = default;
 };
 
+/// Item 176 procedural surface finish (shaders/pbr/surface_detail.slang). All zero = off: the
+/// G-Buffer shaders skip both layers and the image is unchanged.
+struct PbrSurfaceFinish {
+    /// Mesh finish strength 0-1: macro albedo / roughness variation, micro detail normal, smudges,
+    /// scratches and dust (scaled per material by PbrMaterialData::surface_detail).
+    f32 surface_detail = 0.0f;
+    /// Terrain cliff strength 0-1: world-aligned strata, fractures and weathering streaks.
+    f32 rock_detail = 0.0f;
+    /// Feature size multiplier of the rock detail (1 = ~1.5 m strata, ~2.5 m fracture cells).
+    f32 rock_detail_scale = 1.0f;
+
+    [[nodiscard]] bool operator==(const PbrSurfaceFinish&) const noexcept = default;
+};
+
 /// ECR-G09 deferred decal: a box (model maps the unit cube [-0.5, 0.5]^3 to world) projected
 /// along its local -Y onto the G-Buffer. Albedo/normal/roughness blend by color.a times the
 /// per-channel strengths; emissive, metallic and translucency stay untouched.
@@ -165,6 +179,31 @@ struct PbrDecalData {
     f32 angle_fade_deg = 70.0f;
     f32 fade_distance_m = 64.0f; ///< 0 = no distance fade
     i32 sort_order = 0;          ///< ascending draw order (higher on top)
+    /// Item 176 procedural pattern (no texture needed): 0 texture / flat colour, 1 crack,
+    /// 2 water stain, 3 moss, 4 grime. Textures, when given, multiply the pattern.
+    u32 kind = 0;
+    f32 pattern_scale_m = 1.0f; ///< pattern feature size on the decal plane (m)
+    u32 seed = 0;
+    /// Trim sheet: sub-rectangle (u0, v0, u1, v1) of the textures mapped onto the box.
+    std::array<f32, 4> uv_rect{0.0f, 0.0f, 1.0f, 1.0f};
+};
+
+/// Item 176 light shaft card: a unit box (model maps [-0.5, 0.5]^3 to world) holding a soft beam
+/// of light that travels along its local -Y; additive in-scattering into hdr_lit before TAA.
+struct PbrLightShaftData {
+    std::array<f32, 16> model{
+        1.0f, 0.0f, 0.0f, 0.0f,
+        0.0f, 1.0f, 0.0f, 0.0f,
+        0.0f, 0.0f, 1.0f, 0.0f,
+        0.0f, 0.0f, 0.0f, 1.0f,
+    };
+    /// In-scattered radiance per meter of beam (linear, already sun-scaled by the runtime).
+    std::array<f32, 3> radiance{0.0f, 0.0f, 0.0f};
+    f32 phase_g = 0.6f;     ///< Henyey-Greenstein forward scattering (brighter toward the light)
+    f32 softness = 0.5f;    ///< 0-1 share of the cross-section that fades to the edge
+    f32 noise = 0.5f;       ///< 0-1 dust streak modulation
+    f32 near_fade_m = 2.0f; ///< fades as the camera comes within this distance of the beam
+    u32 seed = 0;
 };
 
 struct PbrMaterialData {
@@ -247,6 +286,21 @@ struct PbrMaterialData {
     f32 terrain_blend_up_bias = 0.5f;
 
     /// Drawn with the extended G-Buffer shaders (terrain blend / parallax / height-map puddles).
+    /// Item 176: share of the scene's surface finish (PbrSurfaceFinish::surface_detail) this
+    /// material takes; 0 opts out (hero scans, decals baked into the texture).
+    f32 surface_detail = 1.0f;
+    /// Item 176 interior mapping (window glass): room depth in UV units (0 = off). Rooms tile the
+    /// UV grid (room_size, origin room_offset); the glass shows a furnished room as albedo plus a
+    /// lamp (interior_light radiance x interior_light_color) and curtains (0-1).
+    f32 interior_depth = 0.0f;
+    std::array<f32, 2> interior_room_size{1.0f, 1.0f};
+    std::array<f32, 2> interior_room_offset{0.0f, 0.0f};
+    f32 interior_seed = 0.0f;
+    f32 interior_light = 0.0f;
+    std::array<f32, 3> interior_light_color{1.0f, 0.72f, 0.45f};
+    f32 interior_curtains = 0.0f;
+    f32 interior_brightness = 0.6f;
+
     [[nodiscard]] bool needs_surface_ext() const noexcept {
         return terrain_blend_height_m > 0.0f ||
                (height_tex.is_valid() && (parallax_depth_m > 0.0f || height_puddles));
@@ -882,6 +936,8 @@ public:
     /// 2.5-B2 rain wetness of the terrain and opaque mesh G-Buffer passes until replaced
     /// (default: off). Puddles fill terrain hollows and material height maps (height_puddles).
     void set_surface_wetness(const PbrSurfaceWetness& wetness) noexcept;
+    /// Item 176 procedural surface finish of meshes and terrain cliffs (defaults = off).
+    void set_surface_finish(const PbrSurfaceFinish& finish) noexcept;
     /// ECR-G09 deferred decals drawn by render_decals (RDG pass "decals": after "gbuffer", before
     /// "gtao" / "deferred_lighting") until replaced; empty removes them. Textures stay owned by
     /// the caller. Draw order is sort_order ascending (stable).
@@ -893,6 +949,14 @@ public:
                                              const PbrCameraData& camera, const PbrGbufferTargets& targets);
     /// Decals drawn by the last render_decals.
     [[nodiscard]] u32 last_decal_count() const noexcept;
+    /// Item 176 light shaft cards for render_light_shafts (empty = no pass).
+    void set_light_shafts(std::vector<PbrLightShaftData> shafts, f32 time_seconds);
+    [[nodiscard]] bool has_light_shafts() const noexcept;
+    /// Adds the shafts to `hdr` (RGBA16F) clipped by `depth`; far faces only, so a camera inside a
+    /// box still sees its beam. Runs after deferred lighting and fog, before TAA.
+    [[nodiscard]] Result<void> render_light_shafts(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,
+                                                   const PbrCameraData& camera, rhi::TextureHandle depth,
+                                                   rhi::TextureHandle hdr);
     /// IBL deferred lighting uses: the dynamic Sky-SH/round-robin set while dynamic_sky is on,
     /// otherwise the last bake_ibl result.
     [[nodiscard]] IblResources current_ibl() const noexcept;

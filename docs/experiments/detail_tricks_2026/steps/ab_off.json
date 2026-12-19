@@ -1,0 +1,92 @@
+[
+ {
+  "tool": "scene.load",
+  "args": {
+   "scene_path": "$REPO/docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 64,
+   "output_dir": "$REPO/docs/experiments/detail_tricks_2026/out/$WHO/ab_player"
+  }
+ },
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "replace",
+     "path": "/entities/1/components/Transform",
+     "value": {
+      "position": [
+       4.6,
+       1.95,
+       3.0
+      ],
+      "rotation_euler_deg": [
+       0,
+       -112,
+       0
+      ],
+      "scale": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 64,
+   "output_dir": "$REPO/docs/experiments/detail_tricks_2026/out/$WHO/ab_window",
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "scene.load",
+  "args": {
+   "scene_path": "$REPO/docs/experiments/prompt_to_scene/stage3/canyon/canyon.yun.scene.json"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 64,
+   "output_dir": "$REPO/docs/experiments/detail_tricks_2026/out/$WHO/canyon_ab_player"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 64,
+   "output_dir": "$REPO/docs/experiments/detail_tricks_2026/out/$WHO/canyon_ab_review_cam",
+   "camera_entity": "review_cam"
+  }
+ }
+]

@@ -199,6 +199,17 @@ struct PostProcessVolume {
     bool many_lights_enabled = false;
     u32 many_lights_candidates = 8;
     bool many_lights_reuse = true; // spatiotemporal reservoir reuse (false = per-pixel RIS only)
+    /// Item 176 low-cost photoreal finish (all 0 by default = the previous image, bit for bit).
+    /// Procedural, texture-free surface finish of every mesh 0-1: macro albedo / roughness variation
+    /// against tiling repeats, a micro detail normal up close, and smudges / fine scratches / dust
+    /// that break "perfect CG" reflections. A material opts out with scalars.surface_detail 0.
+    f32 surface_detail = 0.0f;
+    /// Terrain cliffs (steeper than Terrain.cliff_slope_threshold) 0-1: world-aligned strata with
+    /// ledge creases, a fracture network and vertical weathering streaks.
+    f32 rock_detail = 0.0f;
+    f32 rock_detail_scale = 1.0f; ///< feature size multiplier (1 = ~1.5 m strata, ~2.5 m blocks)
+    /// Film grain 0-1 (luma-weighted, animated, after tone mapping; ~0.3 = subtle 35 mm stock).
+    f32 film_grain = 0.0f;
     /// Scene-relative 1024x32 PNG strip (32 slices of 32x32, slice = blue); empty = no LUT.
     /// Kept last: flecs reflection registers the members before it only.
     std::string lut_texture;
@@ -236,6 +247,30 @@ struct Decal {
     /// Camera distance (m) past which the decal fades out (0 = never).
     f32 fade_distance_m = 64.0f;
     i32 sort_order = 0; ///< higher draws later (on top)
+    bool visible = true;
+    /// Item 176 procedural kind, no texture needed: "" (texture / flat colour), "crack",
+    /// "water_stain", "moss", "grime". A texture, when set, multiplies the pattern.
+    std::string kind;
+    f32 pattern_scale_m = 1.0f; ///< pattern feature size on the decal plane (m)
+    u32 seed = 0;
+    /// Trim sheet: sub-rectangle (u0, v0, u1, v1) of albedo / normal mapped onto the box.
+    std::array<f32, 4> uv_rect{0.0f, 0.0f, 1.0f, 1.0f};
+};
+
+/// Item 176 light shaft card: a cheap art-directed beam of sunlight (window light, a gap in the
+/// forest canopy) inside the entity's unit box (Transform: local [-0.5, 0.5]^3), the light
+/// travelling along local -Y. Additive in-scattering clipped by the scene depth; brightness follows
+/// the sun (DirectionalLight colour x illuminance), so it fades at night. No volumetric fog needed.
+struct LightShaft {
+    std::array<f32, 3> color{1.0f, 0.92f, 0.8f}; ///< linear tint on top of the sun colour
+    f32 intensity = 1.0f;     ///< in-scattering scale (1 = light dusty air)
+    f32 phase_g = 0.6f;       ///< forward scattering 0-0.9: brighter looking toward the sun
+    f32 softness = 0.5f;      ///< 0-1 share of the cross-section fading to the edge
+    f32 noise_strength = 0.5f; ///< 0-1 dust streaks along the beam
+    f32 near_fade_m = 2.0f;   ///< dims as the camera nears / enters the beam
+    /// true: the box's local -Y turns to the sun direction every frame (position and scale kept).
+    bool align_to_sun = false;
+    u32 seed = 0;
     bool visible = true;
 };
 

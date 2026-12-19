@@ -52,7 +52,13 @@
         "terrain_blend_height_m": { "type": "number", "minimum": 0.0, "default": 0.0, "$comment": "2.5-B2: band (m above the terrain) where the terrain layers creep up the mesh; 0 = off" },
         "terrain_blend_depth": { "type": "number", "minimum": 0.001, "default": 0.15, "$comment": "height-lerp transition depth (smaller = sharper)" },
         "terrain_blend_normal": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.7, "$comment": "share of the terrain normal where the ground covers the mesh" },
-        "terrain_blend_up_bias": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.5, "$comment": "how much more the ground covers up-facing parts than overhangs" }
+        "terrain_blend_up_bias": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.5, "$comment": "how much more the ground covers up-facing parts than overhangs" },
+        "surface_detail": { "type": "number", "minimum": 0.0, "default": 1.0, "$comment": "item 176: share of PostProcessVolume.surface_detail (macro variation, micro normal, smudges/scratches/dust) this material takes; 0 opts out" },
+        "interior_depth": { "type": "number", "minimum": 0.0, "default": 0.0, "$comment": "item 176 interior mapping of window glass: room depth in UV units (box UVs of mesh.generate: meters); 0 = off. The surface becomes an opaque window showing a furnished room" },
+        "interior_seed": { "type": "number", "minimum": 0.0, "default": 0.0, "$comment": "room palette / furniture variation" },
+        "interior_light": { "type": "number", "minimum": 0.0, "default": 0.0, "$comment": "lamp radiance inside the room (emissive; dusk / night windows glow), 0 = unlit" },
+        "interior_curtains": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.0, "$comment": "curtain panels gathered at the window sides" },
+        "interior_brightness": { "type": "number", "minimum": 0.0, "default": 0.6, "$comment": "albedo scale of the room (lit by the scene like any surface)" }
       },
       "additionalProperties": { "type": "number" }
     },
@@ -61,7 +67,10 @@
       "properties": {
         "detail_tiling": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2, "default": [8.0, 8.0] },
         "moss_color": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "default": [0.16, 0.24, 0.07] },
-        "dust_color": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "default": [0.55, 0.5, 0.42] }
+        "dust_color": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "default": [0.55, 0.5, 0.42] },
+        "interior_room_size": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2, "default": [1.0, 1.0], "$comment": "item 176: window cell width / height in UV units (one cell = one window opening; the room behind it is 2.6x wider and taller)" },
+        "interior_room_offset": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2, "default": [0.0, 0.0], "$comment": "UV of a window cell corner (aligns the cell grid with the window openings)" },
+        "interior_light_color": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "default": [1.0, 0.72, 0.45], "$comment": "linear lamp colour" }
       },
       "additionalProperties": {
         "type": "array",

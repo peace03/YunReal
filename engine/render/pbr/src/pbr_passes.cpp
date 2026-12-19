@@ -214,6 +214,7 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
         frame_const.tb_misc = {t.anti_tiling ? 1.0f : 0.0f, std::clamp(t.macro_tint_strength, 0.0f, 1.0f), 0.0f, 0.0f};
     }
     frame_const.tb_misc[2] = impl_->desc.reversed_z ? 1.0f : 0.0f;
+    frame_const.tb_misc[3] = std::clamp(impl_->surface_finish.surface_detail, 0.0f, 1.0f);
     auto frame_slice = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(frame_const));
     if (!frame_slice) {
         return std::unexpected(frame_slice.error());
@@ -319,6 +320,8 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
             draw_const.surface0 = se[0];
             draw_const.surface1 = se[1];
         }
+        draw_const.surface1[3] = (std::max)(draw.material.surface_detail, 0.0f);
+        draw_const.interior = pbr_detail::interior_constants(draw.material);
         auto draw_slice = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(draw_const));
         if (!draw_slice) {
             cmd_list.end_render_pass();

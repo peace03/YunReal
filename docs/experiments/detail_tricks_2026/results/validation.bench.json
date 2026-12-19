@@ -1,0 +1,1402 @@
+{
+ "config": {
+  "frames": 60,
+  "pass_samples": 1,
+  "width": 1920,
+  "height": 1080,
+  "validation": true,
+  "variants": [
+   {
+    "name": "new_d12_all",
+    "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+    "steps": [
+     {
+      "tool": "scene.patch",
+      "args": {
+       "patch": [
+        {
+         "op": "add",
+         "path": "/entities/3/components/PostProcessVolume/surface_detail",
+         "value": 1.0
+        },
+        {
+         "op": "add",
+         "path": "/entities/3/components/PostProcessVolume/rock_detail",
+         "value": 1.0
+        },
+        {
+         "op": "add",
+         "path": "/entities/3/components/PostProcessVolume/film_grain",
+         "value": 0.2
+        },
+        {
+         "op": "add",
+         "path": "/entities/3/components/PostProcessVolume/chromatic_aberration",
+         "value": 0.002
+        }
+       ]
+      }
+     },
+     {
+      "tool": "material.write",
+      "args": {
+       "material_path": "materials/window_interior_d176.yun.mat.json",
+       "merge": false,
+       "base_color_factor": [
+        0.6,
+        0.6,
+        0.6,
+        1
+       ],
+       "metallic_factor": 0,
+       "roughness_factor": 0.05,
+       "scalars": {
+        "interior_depth": 3.0,
+        "interior_seed": 3,
+        "interior_light": 0.05,
+        "interior_curtains": 0.6,
+        "interior_brightness": 0.6
+       },
+       "vectors": {
+        "interior_room_size": [
+         1.1,
+         0.9
+        ],
+        "interior_room_offset": [
+         0.25,
+         -2.45
+        ],
+        "interior_light_color": [
+         1.0,
+         0.7,
+         0.42
+        ]
+       }
+      }
+     },
+     {
+      "tool": "scene.patch",
+      "args": {
+       "patch": [
+        {
+         "op": "replace",
+         "path": "/entities/51/components/MeshRenderer/material",
+         "value": "materials/window_interior_d176.yun.mat.json"
+        }
+       ]
+      }
+     },
+     {
+      "tool": "scene.add_decals",
+      "args": {
+       "kind": "water_stain",
+       "center": [
+        7.5,
+        1.35,
+        4.2
+       ],
+       "normal": [
+        -1,
+        0,
+        0
+       ],
+       "size_m": 1.1,
+       "depth_m": 0.6,
+       "id_prefix": "d176_stain",
+       "seed": 3
+      }
+     },
+     {
+      "tool": "scene.add_decals",
+      "args": {
+       "kind": "grime",
+       "center": [
+        7.5,
+        0.35,
+        2.6
+       ],
+       "normal": [
+        -1,
+        0,
+        0
+       ],
+       "size_m": 2.4,
+       "depth_m": 0.8,
+       "id_prefix": "d176_grime",
+       "seed": 4
+      }
+     },
+     {
+      "tool": "scene.add_decals",
+      "args": {
+       "kind": "grime",
+       "center": [
+        7.5,
+        0.35,
+        5.0
+       ],
+       "normal": [
+        -1,
+        0,
+        0
+       ],
+       "size_m": 2.4,
+       "depth_m": 0.8,
+       "id_prefix": "d176_grime",
+       "seed": 5
+      }
+     },
+     {
+      "tool": "scene.add_decals",
+      "args": {
+       "kind": "moss",
+       "center": [
+        26.5,
+        0.5,
+        -2.5
+       ],
+       "wrap_half_extents": [
+        1.3,
+        0.8,
+        1.3
+       ],
+       "size_m": 1.6,
+       "id_prefix": "d176_moss",
+       "seed": 6
+      }
+     },
+     {
+      "tool": "scene.add_decals",
+      "args": {
+       "kind": "crack",
+       "center": [
+        26.5,
+        0.5,
+        -2.5
+       ],
+       "wrap_half_extents": [
+        1.3,
+        0.8,
+        1.3
+       ],
+       "size_m": 1.2,
+       "id_prefix": "d176_crack",
+       "seed": 7,
+       "opacity": 0.8
+      }
+     },
+     {
+      "tool": "scene.add_decals",
+      "args": {
+       "kind": "moss",
+       "center": [
+        12.0,
+        1.5,
+        -23.5
+       ],
+       "wrap_half_extents": [
+        3.0,
+        2.5,
+        3.0
+       ],
+       "size_m": 2.5,
+       "id_prefix": "d176_fmoss",
+       "seed": 8
+      }
+     },
+     {
+      "tool": "scene.patch",
+      "args": {
+       "patch": [
+        {
+         "op": "add",
+         "path": "/entities/-",
+         "value": {
+          "id": "d176_shaft_a",
+          "components": {
+           "Transform": {
+            "position": [
+             4.0,
+             3.2,
+             0.2
+            ],
+            "rotation_euler_deg": [
+             0,
+             0,
+             0
+            ],
+            "scale": [
+             0.45,
+             14,
+             0.6
+            ]
+           },
+           "LightShaft": {
+            "intensity": 0.7,
+            "align_to_sun": true,
+            "seed": 1
+           }
+          }
+         }
+        }
+       ]
+      }
+     },
+     {
+      "tool": "scene.patch",
+      "args": {
+       "patch": [
+        {
+         "op": "add",
+         "path": "/entities/-",
+         "value": {
+          "id": "d176_shaft_b",
+          "components": {
+           "Transform": {
+            "position": [
+             5.2,
+             3.6,
+             -1.4
+            ],
+            "rotation_euler_deg": [
+             0,
+             0,
+             0
+            ],
+            "scale": [
+             0.3,
+             14,
+             0.45
+            ]
+           },
+           "LightShaft": {
+            "intensity": 0.6,
+            "align_to_sun": true,
+            "seed": 2
+           }
+          }
+         }
+        }
+       ]
+      }
+     },
+     {
+      "tool": "scene.patch",
+      "args": {
+       "patch": [
+        {
+         "op": "add",
+         "path": "/entities/-",
+         "value": {
+          "id": "d176_shaft_c",
+          "components": {
+           "Transform": {
+            "position": [
+             6.5,
+             3.0,
+             -2.6
+            ],
+            "rotation_euler_deg": [
+             0,
+             0,
+             0
+            ],
+            "scale": [
+             0.55,
+             14,
+             0.7
+            ]
+           },
+           "LightShaft": {
+            "intensity": 0.5,
+            "align_to_sun": true,
+            "seed": 3
+           }
+          }
+         }
+        }
+       ]
+      }
+     },
+     {
+      "tool": "scene.patch",
+      "args": {
+       "patch": [
+        {
+         "op": "add",
+         "path": "/entities/-",
+         "value": {
+          "id": "d176_shaft_d",
+          "components": {
+           "Transform": {
+            "position": [
+             3.2,
+             2.6,
+             1.6
+            ],
+            "rotation_euler_deg": [
+             0,
+             0,
+             0
+            ],
+            "scale": [
+             0.25,
+             14,
+             0.4
+            ]
+           },
+           "LightShaft": {
+            "intensity": 0.6,
+            "align_to_sun": true,
+            "seed": 4
+           }
+          }
+         }
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "name": "new_canyon_finish",
+    "scene": "docs/experiments/prompt_to_scene/stage3/canyon/canyon.yun.scene.json",
+    "steps": [
+     {
+      "tool": "scene.patch",
+      "args": {
+       "patch": [
+        {
+         "op": "add",
+         "path": "/entities/3/components/PostProcessVolume/surface_detail",
+         "value": 1.0
+        },
+        {
+         "op": "add",
+         "path": "/entities/3/components/PostProcessVolume/rock_detail",
+         "value": 1.0
+        },
+        {
+         "op": "add",
+         "path": "/entities/3/components/PostProcessVolume/film_grain",
+         "value": 0.2
+        },
+        {
+         "op": "add",
+         "path": "/entities/3/components/PostProcessVolume/chromatic_aberration",
+         "value": 0.002
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "name": "new_coast_finish",
+    "scene": "docs/experiments/prompt_to_scene/stage3/coast/coast.yun.scene.json",
+    "steps": [
+     {
+      "tool": "scene.patch",
+      "args": {
+       "patch": [
+        {
+         "op": "add",
+         "path": "/entities/3/components/PostProcessVolume/surface_detail",
+         "value": 1.0
+        },
+        {
+         "op": "add",
+         "path": "/entities/3/components/PostProcessVolume/rock_detail",
+         "value": 1.0
+        },
+        {
+         "op": "add",
+         "path": "/entities/3/components/PostProcessVolume/film_grain",
+         "value": 0.2
+        },
+        {
+         "op": "add",
+         "path": "/entities/3/components/PostProcessVolume/chromatic_aberration",
+         "value": 0.002
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "runs": [
+  {
+   "p50_ms": 21.4112,
+   "p95_ms": 24.4019,
+   "gpu_ms": 22.071519476412504,
+   "passes": {
+    "foliage_cull_shadow": 0.03529599780449644,
+    "csm_cascade_0": 0.14617599663324654,
+    "terrain_shadow_0": 0.018975999410031363,
+    "foliage_shadow_0": 0.17660799494478852,
+    "csm_cascade_1": 0.20355200103949755,
+    "terrain_shadow_1": 0.026015999537776224,
+    "foliage_shadow_1": 0.35494400071911514,
+    "csm_cascade_2": 0.23468799190595746,
+    "terrain_shadow_2": 0.03987200034316629,
+    "foliage_shadow_2": 0.5118399858474731,
+    "csm_cascade_3": 0.23878399224486202,
+    "terrain_shadow_3": 0.060927999584237114,
+    "foliage_shadow_3": 0.3424320020712912,
+    "pbr_gbuffer": 1.317343907430768,
+    "terrain_gbuffer": 1.2768639717251062,
+    "foliage_cull": 0.039455997466575354,
+    "foliage_gbuffer": 9.889855980873108,
+    "foliage_hiz_build": 0.06956799916224554,
+    "foliage_cull_late": 0.01264000002265675,
+    "foliage_gbuffer_late": 0.02220799979113508,
+    "grass_interaction": 0.009951999345503282,
+    "grass_generate": 0.2866879804059863,
+    "grass_gbuffer": 0.6217279587872326,
+    "pbr_decals": 0.07219200051622465,
+    "pbr_gtao": 0.7453759899362922,
+    "atmo_sky_view_lut": 0.04579199958243407,
+    "atmo_aerial_perspective": 0.0573759971302934,
+    "cloud_shadow_map": 0.14799999189563096,
+    "sky_sh_project": 0.016031999621191062,
+    "sky_sh_irradiance_face": 0.04521599885265459,
+    "sky_ibl_prefilter_face": 0.02265599960082909,
+    "pbr_deferred_lighting": 2.0350718405097723,
+    "pbr_water": 0.0659200013615191,
+    "pbr_waterfall": 0.009407999641553033,
+    "PostFx_CloudTrace": 0.28153599123470485,
+    "PostFx_CloudResolve": 0.0945919964578934,
+    "PostFx_Sky": 0.14316799934022129,
+    "PostFx_VolumetricFogInject": 0.26447998243384063,
+    "PostFx_VolumetricFogIntegrate": 0.051679999160114676,
+    "PostFx_VolumetricFogApply": 0.25193599867634475,
+    "light_shafts": 0.5959679838269949,
+    "vfx_effects_simulate": 0.009888000022328924,
+    "vfx_effects_draw": 0.021439998818095773,
+    "PostFx_TAA": 0.540895969606936,
+    "PostFx_BloomPrefilter": 0.06006399780744687,
+    "PostFx_BloomDown": 0.05030399870520341,
+    "PostFx_BloomUp": 0.08371199874090962,
+    "PostFx_TonemapAgX": 0.4223999858368188
+   },
+   "draw_calls": {
+    "foliage_cull_shadow": 1,
+    "csm_cascade_0": 52,
+    "terrain_shadow_0": 1,
+    "foliage_shadow_0": 5,
+    "csm_cascade_1": 52,
+    "terrain_shadow_1": 1,
+    "foliage_shadow_1": 5,
+    "csm_cascade_2": 52,
+    "terrain_shadow_2": 1,
+    "foliage_shadow_2": 5,
+    "csm_cascade_3": 52,
+    "terrain_shadow_3": 1,
+    "foliage_shadow_3": 5,
+    "pbr_gbuffer": 52,
+    "terrain_gbuffer": 1,
+    "foliage_cull": 1,
+    "foliage_gbuffer": 80,
+    "foliage_hiz_build": 1,
+    "foliage_cull_late": 1,
+    "foliage_gbuffer_late": 80,
+    "grass_interaction": 1,
+    "grass_generate": 1,
+    "grass_gbuffer": 2,
+    "pbr_decals": 18,
+    "pbr_gtao": 1,
+    "atmo_sky_view_lut": 1,
+    "atmo_aerial_perspective": 1,
+    "cloud_shadow_map": 1,
+    "sky_sh_project": 1,
+    "sky_sh_irradiance_face": 6,
+    "sky_ibl_prefilter_face": 2,
+    "pbr_deferred_lighting": 1,
+    "pbr_water": 1,
+    "pbr_waterfall": 2,
+    "PostFx_CloudTrace": 1,
+    "PostFx_CloudResolve": 1,
+    "PostFx_Sky": 1,
+    "PostFx_VolumetricFogInject": 1,
+    "PostFx_VolumetricFogIntegrate": 1,
+    "PostFx_VolumetricFogApply": 1,
+    "light_shafts": 4,
+    "vfx_effects_simulate": 1,
+    "vfx_effects_draw": 1,
+    "PostFx_TAA": 1,
+    "PostFx_BloomPrefilter": 1,
+    "PostFx_BloomDown": 5,
+    "PostFx_BloomUp": 5,
+    "PostFx_TonemapAgX": 1
+   },
+   "triangles": {
+    "foliage_cull_shadow": 0,
+    "csm_cascade_0": 453835,
+    "terrain_shadow_0": 52272,
+    "foliage_shadow_0": 0,
+    "csm_cascade_1": 453835,
+    "terrain_shadow_1": 60984,
+    "foliage_shadow_1": 0,
+    "csm_cascade_2": 453835,
+    "terrain_shadow_2": 87120,
+    "foliage_shadow_2": 0,
+    "csm_cascade_3": 453835,
+    "terrain_shadow_3": 121968,
+    "foliage_shadow_3": 0,
+    "pbr_gbuffer": 453835,
+    "terrain_gbuffer": 113256,
+    "foliage_cull": 0,
+    "foliage_gbuffer": 0,
+    "foliage_hiz_build": 0,
+    "foliage_cull_late": 0,
+    "foliage_gbuffer_late": 0,
+    "grass_interaction": 0,
+    "grass_generate": 0,
+    "grass_gbuffer": 0,
+    "pbr_decals": 216,
+    "pbr_gtao": 0,
+    "atmo_sky_view_lut": 0,
+    "atmo_aerial_perspective": 0,
+    "cloud_shadow_map": 0,
+    "sky_sh_project": 0,
+    "sky_sh_irradiance_face": 6,
+    "sky_ibl_prefilter_face": 2,
+    "pbr_deferred_lighting": 1,
+    "pbr_water": 78408,
+    "pbr_waterfall": 754,
+    "PostFx_CloudTrace": 0,
+    "PostFx_CloudResolve": 0,
+    "PostFx_Sky": 0,
+    "PostFx_VolumetricFogInject": 0,
+    "PostFx_VolumetricFogIntegrate": 0,
+    "PostFx_VolumetricFogApply": 0,
+    "light_shafts": 48,
+    "vfx_effects_simulate": 0,
+    "vfx_effects_draw": 364,
+    "PostFx_TAA": 0,
+    "PostFx_BloomPrefilter": 0,
+    "PostFx_BloomDown": 0,
+    "PostFx_BloomUp": 0,
+    "PostFx_TonemapAgX": 0
+   },
+   "validation_errors": 0,
+   "foliage": {
+    "valid": true,
+    "total_instances": 285685,
+    "visible_instances": 47314,
+    "culled_instances": 238371,
+    "lod0_instances": 752,
+    "lod1_instances": 689,
+    "impostor_instances": 46291,
+    "phase1_rejected": 3268,
+    "phase2_recovered": 20,
+    "shadow_casters": 1253,
+    "draw_calls": 160,
+    "shadow_draw_calls": 20,
+    "density_cut_species": 0,
+    "min_density_kept": 1
+   },
+   "variant": "new_d12_all",
+   "run": 1,
+   "background_gpu": {
+    "util_mem": "19, 499",
+    "apps": [
+     "explorer.exe",
+     "Unity Hub.exe"
+    ]
+   },
+   "seconds": 63.9
+  },
+  {
+   "p50_ms": 20.5856,
+   "p95_ms": 22.8817,
+   "gpu_ms": 15.278495573056716,
+   "passes": {
+    "foliage_cull_shadow": 0.03359999755048193,
+    "csm_cascade_0": 0.027327998395776376,
+    "terrain_shadow_0": 0.03865599865093827,
+    "foliage_shadow_0": 0.5957440007477999,
+    "csm_cascade_1": 0.03228800051147118,
+    "terrain_shadow_1": 0.07446399831678718,
+    "foliage_shadow_1": 1.3077439507469535,
+    "csm_cascade_2": 0.027520000003278255,
+    "terrain_shadow_2": 0.09078400034923106,
+    "foliage_shadow_2": 2.0919039379805326,
+    "csm_cascade_3": 0.02972799848066643,
+    "terrain_shadow_3": 0.11945599544560537,
+    "foliage_shadow_3": 2.4446079041808844,
+    "pbr_gbuffer": 0.1301119918935001,
+    "terrain_gbuffer": 2.233311999589205,
+    "foliage_cull": 0.0333440002577845,
+    "foliage_gbuffer": 2.1458559203892946,
+    "foliage_hiz_build": 0.054975997045403346,
+    "foliage_cull_late": 0.009983999916585162,
+    "foliage_gbuffer_late": 0.010431999726279173,
+    "grass_interaction": 0.008447999789495952,
+    "grass_generate": 0.05244799831416458,
+    "grass_gbuffer": 0.06060799933038652,
+    "pbr_gtao": 0.39411199395544827,
+    "atmo_sky_view_lut": 0.036351997550809756,
+    "atmo_aerial_perspective": 0.04281599831301719,
+    "cloud_shadow_map": 0.05798399797640741,
+    "sky_sh_project": 0.013215999388194177,
+    "sky_sh_irradiance_face": 0.04028799912703107,
+    "sky_ibl_prefilter_face": 0.019423999219725374,
+    "pbr_deferred_lighting": 1.4691839460283518,
+    "PostFx_CloudTrace": 0.09151999984169379,
+    "PostFx_CloudResolve": 0.08895999781088904,
+    "PostFx_Sky": 0.10937600018223748,
+    "PostFx_VolumetricFogInject": 0.134271991555579,
+    "PostFx_VolumetricFogIntegrate": 0.043135998566867784,
+    "PostFx_VolumetricFogApply": 0.1774080010363832,
+    "PostFx_TAA": 0.4267199838068336,
+    "PostFx_BloomPrefilter": 0.04627199814422056,
+    "PostFx_BloomDown": 0.04230399918014882,
+    "PostFx_BloomUp": 0.06854399725853,
+    "PostFx_TonemapAgX": 0.32326398650184274
+   },
+   "draw_calls": {
+    "foliage_cull_shadow": 1,
+    "csm_cascade_0": 10,
+    "terrain_shadow_0": 1,
+    "foliage_shadow_0": 17,
+    "csm_cascade_1": 10,
+    "terrain_shadow_1": 1,
+    "foliage_shadow_1": 17,
+    "csm_cascade_2": 10,
+    "terrain_shadow_2": 1,
+    "foliage_shadow_2": 17,
+    "csm_cascade_3": 10,
+    "terrain_shadow_3": 1,
+    "foliage_shadow_3": 17,
+    "pbr_gbuffer": 10,
+    "terrain_gbuffer": 1,
+    "foliage_cull": 1,
+    "foliage_gbuffer": 65,
+    "foliage_hiz_build": 1,
+    "foliage_cull_late": 1,
+    "foliage_gbuffer_late": 65,
+    "grass_interaction": 1,
+    "grass_generate": 1,
+    "grass_gbuffer": 2,
+    "pbr_gtao": 1,
+    "atmo_sky_view_lut": 1,
+    "atmo_aerial_perspective": 1,
+    "cloud_shadow_map": 1,
+    "sky_sh_project": 1,
+    "sky_sh_irradiance_face": 6,
+    "sky_ibl_prefilter_face": 2,
+    "pbr_deferred_lighting": 1,
+    "PostFx_CloudTrace": 1,
+    "PostFx_CloudResolve": 1,
+    "PostFx_Sky": 1,
+    "PostFx_VolumetricFogInject": 1,
+    "PostFx_VolumetricFogIntegrate": 1,
+    "PostFx_VolumetricFogApply": 1,
+    "PostFx_TAA": 1,
+    "PostFx_BloomPrefilter": 1,
+    "PostFx_BloomDown": 5,
+    "PostFx_BloomUp": 5,
+    "PostFx_TonemapAgX": 1
+   },
+   "triangles": {
+    "foliage_cull_shadow": 0,
+    "csm_cascade_0": 81200,
+    "terrain_shadow_0": 47916,
+    "foliage_shadow_0": 0,
+    "csm_cascade_1": 81200,
+    "terrain_shadow_1": 71874,
+    "foliage_shadow_1": 0,
+    "csm_cascade_2": 81200,
+    "terrain_shadow_2": 106722,
+    "foliage_shadow_2": 0,
+    "csm_cascade_3": 81200,
+    "terrain_shadow_3": 137214,
+    "foliage_shadow_3": 0,
+    "pbr_gbuffer": 81200,
+    "terrain_gbuffer": 104544,
+    "foliage_cull": 0,
+    "foliage_gbuffer": 0,
+    "foliage_hiz_build": 0,
+    "foliage_cull_late": 0,
+    "foliage_gbuffer_late": 0,
+    "grass_interaction": 0,
+    "grass_generate": 0,
+    "grass_gbuffer": 0,
+    "pbr_gtao": 0,
+    "atmo_sky_view_lut": 0,
+    "atmo_aerial_perspective": 0,
+    "cloud_shadow_map": 0,
+    "sky_sh_project": 0,
+    "sky_sh_irradiance_face": 6,
+    "sky_ibl_prefilter_face": 2,
+    "pbr_deferred_lighting": 1,
+    "PostFx_CloudTrace": 0,
+    "PostFx_CloudResolve": 0,
+    "PostFx_Sky": 0,
+    "PostFx_VolumetricFogInject": 0,
+    "PostFx_VolumetricFogIntegrate": 0,
+    "PostFx_VolumetricFogApply": 0,
+    "PostFx_TAA": 0,
+    "PostFx_BloomPrefilter": 0,
+    "PostFx_BloomDown": 0,
+    "PostFx_BloomUp": 0,
+    "PostFx_TonemapAgX": 0
+   },
+   "validation_errors": 0,
+   "foliage": {
+    "valid": true,
+    "total_instances": 284016,
+    "visible_instances": 629,
+    "culled_instances": 283387,
+    "lod0_instances": 150,
+    "lod1_instances": 198,
+    "impostor_instances": 344,
+    "phase1_rejected": 355,
+    "phase2_recovered": 2,
+    "shadow_casters": 3693,
+    "draw_calls": 130,
+    "shadow_draw_calls": 68,
+    "density_cut_species": 0,
+    "min_density_kept": 1
+   },
+   "variant": "new_canyon_finish",
+   "run": 1,
+   "background_gpu": {
+    "util_mem": "0, 499",
+    "apps": [
+     "explorer.exe",
+     "Unity Hub.exe"
+    ]
+   },
+   "seconds": 14.8
+  },
+  {
+   "p50_ms": 11.9074,
+   "p95_ms": 12.3508,
+   "gpu_ms": 10.598495801787067,
+   "passes": {
+    "foliage_cull_shadow": 0.04975999763701111,
+    "csm_cascade_0": 0.15536000137217343,
+    "terrain_shadow_0": 0.03583999932743609,
+    "foliage_shadow_0": 0.024511999072274193,
+    "csm_cascade_1": 0.16496000171173364,
+    "terrain_shadow_1": 0.08182400051737204,
+    "foliage_shadow_1": 0.021503999960259534,
+    "csm_cascade_2": 0.21190400002524257,
+    "terrain_shadow_2": 0.12998399324715137,
+    "foliage_shadow_2": 0.031648000003769994,
+    "csm_cascade_3": 0.48281598719768226,
+    "terrain_shadow_3": 0.13935999595560133,
+    "foliage_shadow_3": 0.054591997468378395,
+    "pbr_gbuffer": 0.7050560088828206,
+    "terrain_gbuffer": 1.8186239758506417,
+    "foliage_cull": 0.05033599882153794,
+    "foliage_gbuffer": 0.7579519879072905,
+    "foliage_hiz_build": 0.06579199543921277,
+    "foliage_cull_late": 0.014335999367176555,
+    "foliage_gbuffer_late": 0.010431999726279173,
+    "grass_interaction": 0.009343999408883974,
+    "grass_generate": 0.1684159942669794,
+    "grass_gbuffer": 0.09964799392037094,
+    "pbr_gtao": 0.4429119871929288,
+    "atmo_sky_view_lut": 0.04633599746739492,
+    "atmo_aerial_perspective": 0.05196799975237809,
+    "cloud_shadow_map": 0.1350719976471737,
+    "sky_sh_project": 0.015743999028927647,
+    "sky_sh_irradiance_face": 0.04719999833469046,
+    "sky_ibl_prefilter_face": 0.02169599883927731,
+    "pbr_deferred_lighting": 1.594303990714252,
+    "pbr_water_fft_spectrum": 0.026463998437975533,
+    "pbr_water_fft_rows": 0.07091199950082228,
+    "pbr_water_fft_columns": 0.06367999594658613,
+    "pbr_water_fft_resolve": 0.03788799949688837,
+    "pbr_water": 0.4794879932887852,
+    "PostFx_CloudTrace": 0.45039999531582,
+    "PostFx_CloudResolve": 0.14937599189579487,
+    "PostFx_Sky": 0.14502399426419288,
+    "PostFx_VolumetricFogInject": 0.13564799155574292,
+    "PostFx_VolumetricFogIntegrate": 0.04979199729859829,
+    "PostFx_VolumetricFogApply": 0.2143039891961962,
+    "PostFx_TAA": 0.531327968928963,
+    "PostFx_BloomPrefilter": 0.058047997299581766,
+    "PostFx_BloomDown": 0.048159999096242245,
+    "PostFx_BloomUp": 0.08438399618171388,
+    "PostFx_TonemapAgX": 0.4143679980188608
+   },
+   "draw_calls": {
+    "foliage_cull_shadow": 1,
+    "csm_cascade_0": 7,
+    "terrain_shadow_0": 1,
+    "foliage_shadow_0": 5,
+    "csm_cascade_1": 7,
+    "terrain_shadow_1": 1,
+    "foliage_shadow_1": 5,
+    "csm_cascade_2": 7,
+    "terrain_shadow_2": 1,
+    "foliage_shadow_2": 5,
+    "csm_cascade_3": 7,
+    "terrain_shadow_3": 1,
+    "foliage_shadow_3": 5,
+    "pbr_gbuffer": 7,
+    "terrain_gbuffer": 1,
+    "foliage_cull": 1,
+    "foliage_gbuffer": 27,
+    "foliage_hiz_build": 1,
+    "foliage_cull_late": 1,
+    "foliage_gbuffer_late": 27,
+    "grass_interaction": 1,
+    "grass_generate": 1,
+    "grass_gbuffer": 2,
+    "pbr_gtao": 1,
+    "atmo_sky_view_lut": 1,
+    "atmo_aerial_perspective": 1,
+    "cloud_shadow_map": 1,
+    "sky_sh_project": 1,
+    "sky_sh_irradiance_face": 6,
+    "sky_ibl_prefilter_face": 2,
+    "pbr_deferred_lighting": 1,
+    "pbr_water_fft_spectrum": 1,
+    "pbr_water_fft_rows": 1,
+    "pbr_water_fft_columns": 1,
+    "pbr_water_fft_resolve": 1,
+    "pbr_water": 1,
+    "PostFx_CloudTrace": 1,
+    "PostFx_CloudResolve": 1,
+    "PostFx_Sky": 1,
+    "PostFx_VolumetricFogInject": 1,
+    "PostFx_VolumetricFogIntegrate": 1,
+    "PostFx_VolumetricFogApply": 1,
+    "PostFx_TAA": 1,
+    "PostFx_BloomPrefilter": 1,
+    "PostFx_BloomDown": 5,
+    "PostFx_BloomUp": 5,
+    "PostFx_TonemapAgX": 1
+   },
+   "triangles": {
+    "foliage_cull_shadow": 0,
+    "csm_cascade_0": 1293576,
+    "terrain_shadow_0": 54450,
+    "foliage_shadow_0": 0,
+    "csm_cascade_1": 1293576,
+    "terrain_shadow_1": 74052,
+    "foliage_shadow_1": 0,
+    "csm_cascade_2": 1293576,
+    "terrain_shadow_2": 106722,
+    "foliage_shadow_2": 0,
+    "csm_cascade_3": 1293576,
+    "terrain_shadow_3": 132858,
+    "foliage_shadow_3": 0,
+    "pbr_gbuffer": 1293576,
+    "terrain_gbuffer": 100188,
+    "foliage_cull": 0,
+    "foliage_gbuffer": 0,
+    "foliage_hiz_build": 0,
+    "foliage_cull_late": 0,
+    "foliage_gbuffer_late": 0,
+    "grass_interaction": 0,
+    "grass_generate": 0,
+    "grass_gbuffer": 0,
+    "pbr_gtao": 0,
+    "atmo_sky_view_lut": 0,
+    "atmo_aerial_perspective": 0,
+    "cloud_shadow_map": 0,
+    "sky_sh_project": 0,
+    "sky_sh_irradiance_face": 6,
+    "sky_ibl_prefilter_face": 2,
+    "pbr_deferred_lighting": 1,
+    "pbr_water_fft_spectrum": 0,
+    "pbr_water_fft_rows": 0,
+    "pbr_water_fft_columns": 0,
+    "pbr_water_fft_resolve": 0,
+    "pbr_water": 93654,
+    "PostFx_CloudTrace": 0,
+    "PostFx_CloudResolve": 0,
+    "PostFx_Sky": 0,
+    "PostFx_VolumetricFogInject": 0,
+    "PostFx_VolumetricFogIntegrate": 0,
+    "PostFx_VolumetricFogApply": 0,
+    "PostFx_TAA": 0,
+    "PostFx_BloomPrefilter": 0,
+    "PostFx_BloomDown": 0,
+    "PostFx_BloomUp": 0,
+    "PostFx_TonemapAgX": 0
+   },
+   "validation_errors": 0,
+   "foliage": {
+    "valid": true,
+    "total_instances": 400000,
+    "visible_instances": 710,
+    "culled_instances": 399290,
+    "lod0_instances": 538,
+    "lod1_instances": 249,
+    "impostor_instances": 11,
+    "phase1_rejected": 1,
+    "phase2_recovered": 0,
+    "shadow_casters": 139,
+    "draw_calls": 54,
+    "shadow_draw_calls": 20,
+    "density_cut_species": 11,
+    "min_density_kept": 0.19591837
+   },
+   "variant": "new_coast_finish",
+   "run": 1,
+   "background_gpu": {
+    "util_mem": "0, 499",
+    "apps": [
+     "explorer.exe",
+     "Unity Hub.exe"
+    ]
+   },
+   "seconds": 15.5
+  }
+ ],
+ "summary": {
+  "new_d12_all": {
+   "p50_ms": 21.4112,
+   "p95_ms": 24.4019,
+   "gpu_ms": 22.071519476412504,
+   "passes": {
+    "PostFx_BloomDown": 0.05030399870520341,
+    "PostFx_BloomPrefilter": 0.06006399780744687,
+    "PostFx_BloomUp": 0.08371199874090962,
+    "PostFx_CloudResolve": 0.0945919964578934,
+    "PostFx_CloudTrace": 0.28153599123470485,
+    "PostFx_Sky": 0.14316799934022129,
+    "PostFx_TAA": 0.540895969606936,
+    "PostFx_TonemapAgX": 0.4223999858368188,
+    "PostFx_VolumetricFogApply": 0.25193599867634475,
+    "PostFx_VolumetricFogInject": 0.26447998243384063,
+    "PostFx_VolumetricFogIntegrate": 0.051679999160114676,
+    "atmo_aerial_perspective": 0.0573759971302934,
+    "atmo_sky_view_lut": 0.04579199958243407,
+    "cloud_shadow_map": 0.14799999189563096,
+    "csm_cascade_0": 0.14617599663324654,
+    "csm_cascade_1": 0.20355200103949755,
+    "csm_cascade_2": 0.23468799190595746,
+    "csm_cascade_3": 0.23878399224486202,
+    "foliage_cull": 0.039455997466575354,
+    "foliage_cull_late": 0.01264000002265675,
+    "foliage_cull_shadow": 0.03529599780449644,
+    "foliage_gbuffer": 9.889855980873108,
+    "foliage_gbuffer_late": 0.02220799979113508,
+    "foliage_hiz_build": 0.06956799916224554,
+    "foliage_shadow_0": 0.17660799494478852,
+    "foliage_shadow_1": 0.35494400071911514,
+    "foliage_shadow_2": 0.5118399858474731,
+    "foliage_shadow_3": 0.3424320020712912,
+    "grass_gbuffer": 0.6217279587872326,
+    "grass_generate": 0.2866879804059863,
+    "grass_interaction": 0.009951999345503282,
+    "light_shafts": 0.5959679838269949,
+    "pbr_decals": 0.07219200051622465,
+    "pbr_deferred_lighting": 2.0350718405097723,
+    "pbr_gbuffer": 1.317343907430768,
+    "pbr_gtao": 0.7453759899362922,
+    "pbr_water": 0.0659200013615191,
+    "pbr_waterfall": 0.009407999641553033,
+    "sky_ibl_prefilter_face": 0.02265599960082909,
+    "sky_sh_irradiance_face": 0.04521599885265459,
+    "sky_sh_project": 0.016031999621191062,
+    "terrain_gbuffer": 1.2768639717251062,
+    "terrain_shadow_0": 0.018975999410031363,
+    "terrain_shadow_1": 0.026015999537776224,
+    "terrain_shadow_2": 0.03987200034316629,
+    "terrain_shadow_3": 0.060927999584237114,
+    "vfx_effects_draw": 0.021439998818095773,
+    "vfx_effects_simulate": 0.009888000022328924
+   },
+   "draw_calls": {
+    "PostFx_BloomDown": 5,
+    "PostFx_BloomPrefilter": 1,
+    "PostFx_BloomUp": 5,
+    "PostFx_CloudResolve": 1,
+    "PostFx_CloudTrace": 1,
+    "PostFx_Sky": 1,
+    "PostFx_TAA": 1,
+    "PostFx_TonemapAgX": 1,
+    "PostFx_VolumetricFogApply": 1,
+    "PostFx_VolumetricFogInject": 1,
+    "PostFx_VolumetricFogIntegrate": 1,
+    "atmo_aerial_perspective": 1,
+    "atmo_sky_view_lut": 1,
+    "cloud_shadow_map": 1,
+    "csm_cascade_0": 52,
+    "csm_cascade_1": 52,
+    "csm_cascade_2": 52,
+    "csm_cascade_3": 52,
+    "foliage_cull": 1,
+    "foliage_cull_late": 1,
+    "foliage_cull_shadow": 1,
+    "foliage_gbuffer": 80,
+    "foliage_gbuffer_late": 80,
+    "foliage_hiz_build": 1,
+    "foliage_shadow_0": 5,
+    "foliage_shadow_1": 5,
+    "foliage_shadow_2": 5,
+    "foliage_shadow_3": 5,
+    "grass_gbuffer": 2,
+    "grass_generate": 1,
+    "grass_interaction": 1,
+    "light_shafts": 4,
+    "pbr_decals": 18,
+    "pbr_deferred_lighting": 1,
+    "pbr_gbuffer": 52,
+    "pbr_gtao": 1,
+    "pbr_water": 1,
+    "pbr_waterfall": 2,
+    "sky_ibl_prefilter_face": 2,
+    "sky_sh_irradiance_face": 6,
+    "sky_sh_project": 1,
+    "terrain_gbuffer": 1,
+    "terrain_shadow_0": 1,
+    "terrain_shadow_1": 1,
+    "terrain_shadow_2": 1,
+    "terrain_shadow_3": 1,
+    "vfx_effects_draw": 1,
+    "vfx_effects_simulate": 1
+   },
+   "triangles": {
+    "PostFx_BloomDown": 0,
+    "PostFx_BloomPrefilter": 0,
+    "PostFx_BloomUp": 0,
+    "PostFx_CloudResolve": 0,
+    "PostFx_CloudTrace": 0,
+    "PostFx_Sky": 0,
+    "PostFx_TAA": 0,
+    "PostFx_TonemapAgX": 0,
+    "PostFx_VolumetricFogApply": 0,
+    "PostFx_VolumetricFogInject": 0,
+    "PostFx_VolumetricFogIntegrate": 0,
+    "atmo_aerial_perspective": 0,
+    "atmo_sky_view_lut": 0,
+    "cloud_shadow_map": 0,
+    "csm_cascade_0": 453835,
+    "csm_cascade_1": 453835,
+    "csm_cascade_2": 453835,
+    "csm_cascade_3": 453835,
+    "foliage_cull": 0,
+    "foliage_cull_late": 0,
+    "foliage_cull_shadow": 0,
+    "foliage_gbuffer": 0,
+    "foliage_gbuffer_late": 0,
+    "foliage_hiz_build": 0,
+    "foliage_shadow_0": 0,
+    "foliage_shadow_1": 0,
+    "foliage_shadow_2": 0,
+    "foliage_shadow_3": 0,
+    "grass_gbuffer": 0,
+    "grass_generate": 0,
+    "grass_interaction": 0,
+    "light_shafts": 48,
+    "pbr_decals": 216,
+    "pbr_deferred_lighting": 1,
+    "pbr_gbuffer": 453835,
+    "pbr_gtao": 0,
+    "pbr_water": 78408,
+    "pbr_waterfall": 754,
+    "sky_ibl_prefilter_face": 2,
+    "sky_sh_irradiance_face": 6,
+    "sky_sh_project": 0,
+    "terrain_gbuffer": 113256,
+    "terrain_shadow_0": 52272,
+    "terrain_shadow_1": 60984,
+    "terrain_shadow_2": 87120,
+    "terrain_shadow_3": 121968,
+    "vfx_effects_draw": 364,
+    "vfx_effects_simulate": 0
+   }
+  },
+  "new_canyon_finish": {
+   "p50_ms": 20.5856,
+   "p95_ms": 22.8817,
+   "gpu_ms": 15.278495573056716,
+   "passes": {
+    "PostFx_BloomDown": 0.04230399918014882,
+    "PostFx_BloomPrefilter": 0.04627199814422056,
+    "PostFx_BloomUp": 0.06854399725853,
+    "PostFx_CloudResolve": 0.08895999781088904,
+    "PostFx_CloudTrace": 0.09151999984169379,
+    "PostFx_Sky": 0.10937600018223748,
+    "PostFx_TAA": 0.4267199838068336,
+    "PostFx_TonemapAgX": 0.32326398650184274,
+    "PostFx_VolumetricFogApply": 0.1774080010363832,
+    "PostFx_VolumetricFogInject": 0.134271991555579,
+    "PostFx_VolumetricFogIntegrate": 0.043135998566867784,
+    "atmo_aerial_perspective": 0.04281599831301719,
+    "atmo_sky_view_lut": 0.036351997550809756,
+    "cloud_shadow_map": 0.05798399797640741,
+    "csm_cascade_0": 0.027327998395776376,
+    "csm_cascade_1": 0.03228800051147118,
+    "csm_cascade_2": 0.027520000003278255,
+    "csm_cascade_3": 0.02972799848066643,
+    "foliage_cull": 0.0333440002577845,
+    "foliage_cull_late": 0.009983999916585162,
+    "foliage_cull_shadow": 0.03359999755048193,
+    "foliage_gbuffer": 2.1458559203892946,
+    "foliage_gbuffer_late": 0.010431999726279173,
+    "foliage_hiz_build": 0.054975997045403346,
+    "foliage_shadow_0": 0.5957440007477999,
+    "foliage_shadow_1": 1.3077439507469535,
+    "foliage_shadow_2": 2.0919039379805326,
+    "foliage_shadow_3": 2.4446079041808844,
+    "grass_gbuffer": 0.06060799933038652,
+    "grass_generate": 0.05244799831416458,
+    "grass_interaction": 0.008447999789495952,
+    "pbr_deferred_lighting": 1.4691839460283518,
+    "pbr_gbuffer": 0.1301119918935001,
+    "pbr_gtao": 0.39411199395544827,
+    "sky_ibl_prefilter_face": 0.019423999219725374,
+    "sky_sh_irradiance_face": 0.04028799912703107,
+    "sky_sh_project": 0.013215999388194177,
+    "terrain_gbuffer": 2.233311999589205,
+    "terrain_shadow_0": 0.03865599865093827,
+    "terrain_shadow_1": 0.07446399831678718,
+    "terrain_shadow_2": 0.09078400034923106,
+    "terrain_shadow_3": 0.11945599544560537
+   },
+   "draw_calls": {
+    "PostFx_BloomDown": 5,
+    "PostFx_BloomPrefilter": 1,
+    "PostFx_BloomUp": 5,
+    "PostFx_CloudResolve": 1,
+    "PostFx_CloudTrace": 1,
+    "PostFx_Sky": 1,
+    "PostFx_TAA": 1,
+    "PostFx_TonemapAgX": 1,
+    "PostFx_VolumetricFogApply": 1,
+    "PostFx_VolumetricFogInject": 1,
+    "PostFx_VolumetricFogIntegrate": 1,
+    "atmo_aerial_perspective": 1,
+    "atmo_sky_view_lut": 1,
+    "cloud_shadow_map": 1,
+    "csm_cascade_0": 10,
+    "csm_cascade_1": 10,
+    "csm_cascade_2": 10,
+    "csm_cascade_3": 10,
+    "foliage_cull": 1,
+    "foliage_cull_late": 1,
+    "foliage_cull_shadow": 1,
+    "foliage_gbuffer": 65,
+    "foliage_gbuffer_late": 65,
+    "foliage_hiz_build": 1,
+    "foliage_shadow_0": 17,
+    "foliage_shadow_1": 17,
+    "foliage_shadow_2": 17,
+    "foliage_shadow_3": 17,
+    "grass_gbuffer": 2,
+    "grass_generate": 1,
+    "grass_interaction": 1,
+    "pbr_deferred_lighting": 1,
+    "pbr_gbuffer": 10,
+    "pbr_gtao": 1,
+    "sky_ibl_prefilter_face": 2,
+    "sky_sh_irradiance_face": 6,
+    "sky_sh_project": 1,
+    "terrain_gbuffer": 1,
+    "terrain_shadow_0": 1,
+    "terrain_shadow_1": 1,
+    "terrain_shadow_2": 1,
+    "terrain_shadow_3": 1
+   },
+   "triangles": {
+    "PostFx_BloomDown": 0,
+    "PostFx_BloomPrefilter": 0,
+    "PostFx_BloomUp": 0,
+    "PostFx_CloudResolve": 0,
+    "PostFx_CloudTrace": 0,
+    "PostFx_Sky": 0,
+    "PostFx_TAA": 0,
+    "PostFx_TonemapAgX": 0,
+    "PostFx_VolumetricFogApply": 0,
+    "PostFx_VolumetricFogInject": 0,
+    "PostFx_VolumetricFogIntegrate": 0,
+    "atmo_aerial_perspective": 0,
+    "atmo_sky_view_lut": 0,
+    "cloud_shadow_map": 0,
+    "csm_cascade_0": 81200,
+    "csm_cascade_1": 81200,
+    "csm_cascade_2": 81200,
+    "csm_cascade_3": 81200,
+    "foliage_cull": 0,
+    "foliage_cull_late": 0,
+    "foliage_cull_shadow": 0,
+    "foliage_gbuffer": 0,
+    "foliage_gbuffer_late": 0,
+    "foliage_hiz_build": 0,
+    "foliage_shadow_0": 0,
+    "foliage_shadow_1": 0,
+    "foliage_shadow_2": 0,
+    "foliage_shadow_3": 0,
+    "grass_gbuffer": 0,
+    "grass_generate": 0,
+    "grass_interaction": 0,
+    "pbr_deferred_lighting": 1,
+    "pbr_gbuffer": 81200,
+    "pbr_gtao": 0,
+    "sky_ibl_prefilter_face": 2,
+    "sky_sh_irradiance_face": 6,
+    "sky_sh_project": 0,
+    "terrain_gbuffer": 104544,
+    "terrain_shadow_0": 47916,
+    "terrain_shadow_1": 71874,
+    "terrain_shadow_2": 106722,
+    "terrain_shadow_3": 137214
+   }
+  },
+  "new_coast_finish": {
+   "p50_ms": 11.9074,
+   "p95_ms": 12.3508,
+   "gpu_ms": 10.598495801787067,
+   "passes": {
+    "PostFx_BloomDown": 0.048159999096242245,
+    "PostFx_BloomPrefilter": 0.058047997299581766,
+    "PostFx_BloomUp": 0.08438399618171388,
+    "PostFx_CloudResolve": 0.14937599189579487,
+    "PostFx_CloudTrace": 0.45039999531582,
+    "PostFx_Sky": 0.14502399426419288,
+    "PostFx_TAA": 0.531327968928963,
+    "PostFx_TonemapAgX": 0.4143679980188608,
+    "PostFx_VolumetricFogApply": 0.2143039891961962,
+    "PostFx_VolumetricFogInject": 0.13564799155574292,
+    "PostFx_VolumetricFogIntegrate": 0.04979199729859829,
+    "atmo_aerial_perspective": 0.05196799975237809,
+    "atmo_sky_view_lut": 0.04633599746739492,
+    "cloud_shadow_map": 0.1350719976471737,
+    "csm_cascade_0": 0.15536000137217343,
+    "csm_cascade_1": 0.16496000171173364,
+    "csm_cascade_2": 0.21190400002524257,
+    "csm_cascade_3": 0.48281598719768226,
+    "foliage_cull": 0.05033599882153794,
+    "foliage_cull_late": 0.014335999367176555,
+    "foliage_cull_shadow": 0.04975999763701111,
+    "foliage_gbuffer": 0.7579519879072905,
+    "foliage_gbuffer_late": 0.010431999726279173,
+    "foliage_hiz_build": 0.06579199543921277,
+    "foliage_shadow_0": 0.024511999072274193,
+    "foliage_shadow_1": 0.021503999960259534,
+    "foliage_shadow_2": 0.031648000003769994,
+    "foliage_shadow_3": 0.054591997468378395,
+    "grass_gbuffer": 0.09964799392037094,
+    "grass_generate": 0.1684159942669794,
+    "grass_interaction": 0.009343999408883974,
+    "pbr_deferred_lighting": 1.594303990714252,
+    "pbr_gbuffer": 0.7050560088828206,
+    "pbr_gtao": 0.4429119871929288,
+    "pbr_water": 0.4794879932887852,
+    "pbr_water_fft_columns": 0.06367999594658613,
+    "pbr_water_fft_resolve": 0.03788799949688837,
+    "pbr_water_fft_rows": 0.07091199950082228,
+    "pbr_water_fft_spectrum": 0.026463998437975533,
+    "sky_ibl_prefilter_face": 0.02169599883927731,
+    "sky_sh_irradiance_face": 0.04719999833469046,
+    "sky_sh_project": 0.015743999028927647,
+    "terrain_gbuffer": 1.8186239758506417,
+    "terrain_shadow_0": 0.03583999932743609,
+    "terrain_shadow_1": 0.08182400051737204,
+    "terrain_shadow_2": 0.12998399324715137,
+    "terrain_shadow_3": 0.13935999595560133
+   },
+   "draw_calls": {
+    "PostFx_BloomDown": 5,
+    "PostFx_BloomPrefilter": 1,
+    "PostFx_BloomUp": 5,
+    "PostFx_CloudResolve": 1,
+    "PostFx_CloudTrace": 1,
+    "PostFx_Sky": 1,
+    "PostFx_TAA": 1,
+    "PostFx_TonemapAgX": 1,
+    "PostFx_VolumetricFogApply": 1,
+    "PostFx_VolumetricFogInject": 1,
+    "PostFx_VolumetricFogIntegrate": 1,
+    "atmo_aerial_perspective": 1,
+    "atmo_sky_view_lut": 1,
+    "cloud_shadow_map": 1,
+    "csm_cascade_0": 7,
+    "csm_cascade_1": 7,
+    "csm_cascade_2": 7,
+    "csm_cascade_3": 7,
+    "foliage_cull": 1,
+    "foliage_cull_late": 1,
+    "foliage_cull_shadow": 1,
+    "foliage_gbuffer": 27,
+    "foliage_gbuffer_late": 27,
+    "foliage_hiz_build": 1,
+    "foliage_shadow_0": 5,
+    "foliage_shadow_1": 5,
+    "foliage_shadow_2": 5,
+    "foliage_shadow_3": 5,
+    "grass_gbuffer": 2,
+    "grass_generate": 1,
+    "grass_interaction": 1,
+    "pbr_deferred_lighting": 1,
+    "pbr_gbuffer": 7,
+    "pbr_gtao": 1,
+    "pbr_water": 1,
+    "pbr_water_fft_columns": 1,
+    "pbr_water_fft_resolve": 1,
+    "pbr_water_fft_rows": 1,
+    "pbr_water_fft_spectrum": 1,
+    "sky_ibl_prefilter_face": 2,
+    "sky_sh_irradiance_face": 6,
+    "sky_sh_project": 1,
+    "terrain_gbuffer": 1,
+    "terrain_shadow_0": 1,
+    "terrain_shadow_1": 1,
+    "terrain_shadow_2": 1,
+    "terrain_shadow_3": 1
+   },
+   "triangles": {
+    "PostFx_BloomDown": 0,
+    "PostFx_BloomPrefilter": 0,
+    "PostFx_BloomUp": 0,
+    "PostFx_CloudResolve": 0,
+    "PostFx_CloudTrace": 0,
+    "PostFx_Sky": 0,
+    "PostFx_TAA": 0,
+    "PostFx_TonemapAgX": 0,
+    "PostFx_VolumetricFogApply": 0,
+    "PostFx_VolumetricFogInject": 0,
+    "PostFx_VolumetricFogIntegrate": 0,
+    "atmo_aerial_perspective": 0,
+    "atmo_sky_view_lut": 0,
+    "cloud_shadow_map": 0,
+    "csm_cascade_0": 1293576,
+    "csm_cascade_1": 1293576,
+    "csm_cascade_2": 1293576,
+    "csm_cascade_3": 1293576,
+    "foliage_cull": 0,
+    "foliage_cull_late": 0,
+    "foliage_cull_shadow": 0,
+    "foliage_gbuffer": 0,
+    "foliage_gbuffer_late": 0,
+    "foliage_hiz_build": 0,
+    "foliage_shadow_0": 0,
+    "foliage_shadow_1": 0,
+    "foliage_shadow_2": 0,
+    "foliage_shadow_3": 0,
+    "grass_gbuffer": 0,
+    "grass_generate": 0,
+    "grass_interaction": 0,
+    "pbr_deferred_lighting": 1,
+    "pbr_gbuffer": 1293576,
+    "pbr_gtao": 0,
+    "pbr_water": 93654,
+    "pbr_water_fft_columns": 0,
+    "pbr_water_fft_resolve": 0,
+    "pbr_water_fft_rows": 0,
+    "pbr_water_fft_spectrum": 0,
+    "sky_ibl_prefilter_face": 2,
+    "sky_sh_irradiance_face": 6,
+    "sky_sh_project": 0,
+    "terrain_gbuffer": 100188,
+    "terrain_shadow_0": 54450,
+    "terrain_shadow_1": 74052,
+    "terrain_shadow_2": 106722,
+    "terrain_shadow_3": 132858
+   }
+  }
+ }
+}

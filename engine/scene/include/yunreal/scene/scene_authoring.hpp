@@ -104,4 +104,36 @@ struct ScatterRequest {
 [[nodiscard]] Result<std::vector<std::string>> scatter_grounded(
     ecs::SceneDocument& doc, const ScatterRequest& req, const TerrainHeightFn& terrain_height = {});
 
+/// Item 176 procedural decals for AI scenes (scene.add_decals): cracks, water stains, moss and
+/// grime on rock, walls and paths without new geometry or textures.
+struct DecalPlaceRequest {
+    std::string kind;              ///< "crack" | "water_stain" | "moss" | "grime"
+    std::string id_prefix;         ///< default "decal_<kind>"; ids get "_<i>"
+    std::array<f32, 3> center{0.0f, 0.0f, 0.0f};
+    /// Surface normal the decals face (projection along -normal). Absent: the terrain normal under
+    /// each decal (terrain scatter), else straight up.
+    std::optional<std::array<f32, 3>> normal;
+    /// Wrap a mesh (rock, wall block) of these half extents around `center`: one decal per side
+    /// (+X, -X, +Z, -Z) plus the top, each covering that face. Overrides count / radius.
+    std::optional<std::array<f32, 3>> wrap_half_extents;
+    u32 count = 1;                 ///< > 1: scatter on the terrain within radius_m of center
+    f32 radius_m = 0.0f;
+    f32 size_m = 1.5f;             ///< decal plane size
+    f32 depth_m = 1.0f;            ///< projection depth (covers the surface relief)
+    f32 size_jitter = 0.3f;        ///< +- share of size_m per decal
+    /// Terrain scatter keeps points whose slope (deg from horizontal) is inside [min, max].
+    f32 min_slope_deg = 0.0f;
+    f32 max_slope_deg = 90.0f;
+    f32 opacity = 1.0f;
+    std::array<f32, 3> color{1.0f, 1.0f, 1.0f};
+    f32 pattern_scale_m = 0.0f;    ///< 0 = per-kind default
+    f32 fade_distance_m = 80.0f;
+    u64 seed = 1;
+};
+
+/// Adds Decal entities (Transform + Decal) for `req`; the document is untouched on failure.
+/// Returns the created ids (terrain scatter may create fewer than `count` on a slope filter).
+[[nodiscard]] Result<std::vector<std::string>> add_decals(ecs::SceneDocument& doc, const DecalPlaceRequest& req,
+                                                          const TerrainHeightFn& terrain_height = {});
+
 } // namespace yr::scene

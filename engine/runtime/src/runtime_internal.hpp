@@ -329,6 +329,8 @@ struct EngineRuntime::Impl {
     void update_water_rt_scene();
     /// ECR-G09: passes every visible Decal to the PBR "decals" pass (runtime_decal.cpp); per frame.
     void update_decal_render();
+    /// Item 176 light shaft cards (runtime_decal.cpp): sun-scaled beams for the "light_shafts" pass.
+    void update_light_shaft_render(const render::PbrLightData& lights);
     /// Decal texture path -> resolved file (empty = missing); cleared with the scene.
     std::unordered_map<std::string, std::filesystem::path> decal_texture_paths;
     bool warned_water_mode = false;

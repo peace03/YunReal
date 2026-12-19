@@ -148,6 +148,10 @@ export interface PostProcessVolume {
     many_lights_enabled?: boolean;
     many_lights_candidates?: number;
     many_lights_reuse?: boolean;
+    surface_detail?: number;
+    rock_detail?: number;
+    rock_detail_scale?: number;
+    film_grain?: number;
 }
 
 /** ECR-G09 World Partition: cells_dir/cell_<x>_<z>.yun.cell.json streamed around the camera. */
@@ -175,6 +179,12 @@ export interface Decal {
     fade_distance_m?: number;
     sort_order?: number;
     visible?: boolean;
+    /** Item 176 procedural pattern: "" | "texture" | "crack" | "water_stain" | "moss" | "grime". */
+    kind?: string;
+    pattern_scale_m?: number;
+    seed?: number;
+    /** Trim sheet sub-rectangle (u0, v0, u1, v1). */
+    uv_rect?: [number, number, number, number];
 }
 /** Local volumetric fog (valley fog, lake mist, smoke): the entity's unit box adds froxel fog density. */
 export interface LocalFogVolume {
@@ -189,6 +199,19 @@ export interface LocalFogVolume {
     noise_strength?: number;
     noise_scale_m?: number;
     wind_mps?: [number, number, number];
+    visible?: boolean;
+}
+/** Item 176 light shaft card: sun beam inside the entity's unit box, light along local -Y. */
+export interface LightShaft {
+    color?: [number, number, number];
+    intensity?: number;
+    phase_g?: number;
+    softness?: number;
+    noise_strength?: number;
+    near_fade_m?: number;
+    /** Turn the box's local -Y to the sun every frame. */
+    align_to_sun?: boolean;
+    seed?: number;
     visible?: boolean;
 }
 

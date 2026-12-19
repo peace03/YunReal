@@ -28,6 +28,7 @@ cbuffer TerrainConstants {
     float4 wet_a;             // 2.5-B2 rain wetness (surface_wetness.slang); wet_c.z = 0: off
     float4 wet_b;
     float4 wet_c;
+    float4 detail1;           // item 176 rock detail (surface_detail.slang): x strength (0 = off), y feature scale
 };
 
 // Heights in meters (R32_FLOAT); read with Load() only (R32F linear filtering is optional).

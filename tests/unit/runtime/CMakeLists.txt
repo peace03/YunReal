@@ -28,6 +28,7 @@ add_executable(yr_runtime_tests
     test_runtime_terrain_grounding.cpp
     test_runtime_capture_save.cpp
     test_runtime_look_preset.cpp
+    test_runtime_detail_tricks.cpp
     test_runtime_material_textures.cpp
     test_runtime_material_alpha_uv.cpp
     test_runtime_sky_ibl_intensity.cpp

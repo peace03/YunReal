@@ -109,6 +109,9 @@ void apply_components(flecs::entity e, const SceneComponents& sc) {
     if (sc.vfx_effect.has_value()) {
         e.set<VfxEffect>(*sc.vfx_effect);
     }
+    if (sc.light_shaft.has_value()) {
+        e.set<LightShaft>(*sc.light_shaft);
+    }
 }
 
 SceneComponents extract_entity_components(flecs::entity e,
@@ -229,6 +232,10 @@ SceneComponents extract_entity_components(flecs::entity e,
     }
     if (has_comp.template operator()<LocalFogVolume>()) {
         sc.local_fog_volume = e.get<LocalFogVolume>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<LightShaft>()) {
+        sc.light_shaft = e.get<LightShaft>();
         out_has_comps = true;
     }
     if (has_comp.template operator()<VfxEffect>()) {
@@ -885,6 +892,7 @@ Result<std::string> inspect_world_json(const World& world, std::string_view quer
         bool has_decal = e.has<Decal>();
         bool has_local_fog = e.has<LocalFogVolume>();
         bool has_vfx_effect = e.has<VfxEffect>();
+        bool has_light_shaft = e.has<LightShaft>();
         bool has_name = e.has<Name>();
 
         if (!lower_filter.empty()) {
@@ -987,6 +995,10 @@ Result<std::string> inspect_world_json(const World& world, std::string_view quer
                 matches = true;
             }
             if (!matches && has_vfx_effect && std::string_view("vfxeffect").find(lower_filter) != std::string_view::npos) {
+                matches = true;
+            }
+            if (!matches && has_light_shaft &&
+                std::string_view("lightshaft").find(lower_filter) != std::string_view::npos) {
                 matches = true;
             }
 

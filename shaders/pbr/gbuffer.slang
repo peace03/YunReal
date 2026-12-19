@@ -3,6 +3,8 @@
 #include "../common/water_common.slang"
 #include "material_layering.slang"
 #include "surface_wetness.slang"
+#include "surface_detail.slang"
+#include "interior_mapping.slang"
 
 struct GbufferVertexInput {
     float3 position : POSITION;
@@ -54,7 +56,8 @@ cbuffer GbufferFrameConstants {
     float4 tb_extent;         // xy: local extent (m), zw: sample count
     float4 tb_material;       // x: layer count, y: blend depth, z: has macro, w: splat map count
     float4 tb_tiling_m[2];    // layer tiling (m) of layers 0-7
-    float4 tb_misc;           // x: anti-tiling, y: macro tint strength, z: reversed-Z, w: unused
+    float4 tb_misc;           // x: anti-tiling, y: macro tint strength, z: reversed-Z,
+                              // w: item 176 surface finish strength (surface_detail.slang, 0 = off)
 };
 
 [[vk::binding(1, 0)]]
@@ -73,7 +76,11 @@ cbuffer GbufferDrawConstants {
     float4 uv_matrix;        // runtime material UV transform (uv_transform.slang); identity (1, 0, 0, 1)
     float4 uv_offset;        // xy: UV offset
     float4 surface0;         // gbuffer_surface.slang: x terrain blend band (m, 0 = off), y blend depth, z normal share, w up bias
-    float4 surface1;         // x parallax depth (m, 0 = off), y max steps, z puddles on the height map (0 / 1), w unused
+    float4 surface1;         // x parallax depth (m, 0 = off), y max steps, z puddles on the height map (0 / 1),
+                             // w surface finish share of this material (x tb_misc.w)
+    float4 interior0;        // item 176 interior mapping (interior_mapping.slang); x room depth (0 = off)
+    float4 interior1;
+    float4 interior2;
 };
 
 struct InstanceData {
@@ -179,6 +186,7 @@ GbufferFragmentOutput shade_gbuffer<let EXT : int>(GbufferVertexOutput input, bo
     bool front = triplanar_params.w > 0.5f || (input.winding_sign < 0.0f) == is_front;
     // Layering curvature from the geometric normal; derivatives are taken before any discard.
     float layer_curvature = layering_curvature(normalize(input.world_normal), input.world_pos);
+    float surface_footprint = max(length(ddx(input.world_pos)), length(ddy(input.world_pos)));
     if (!front && triplanar_params.z < 0.5f) {
         discard; // single-sided material (glTF doubleSided = false): back faces are culled
     }
@@ -259,7 +267,24 @@ GbufferFragmentOutput shade_gbuffer<let EXT : int>(GbufferVertexOutput input, bo
         N = -N;
     }
 
+    // Item 176 surface finish: macro variation, micro normal, smudges / scratches / dust.
+    float finish = tb_misc.w * surface1.w;
+    if (finish > 0.0f) {
+        apply_surface_detail(input.world_pos, geo_N * (front ? 1.0f : -1.0f), surface_footprint, finish, N,
+                             base_color, roughness, metallic);
+    }
+
     float3 emissive = emissive_factor.rgb;
+    if (interior0.x > 0.0f) {
+        // Item 176 interior mapping: a furnished room behind the glass (albedo + lamp emissive).
+        float3 V = normalize(camera_pos.xyz - input.world_pos);
+        // Geometric normal: the room must not wobble with the normal map / surface finish micro normal.
+        InteriorSample room = sample_interior(input.uv0, input.world_pos, V, geo_N * (front ? 1.0f : -1.0f),
+                                              input.world_tangent, interior0, interior1, interior2);
+        base_color = room.albedo;
+        emissive += room.emissive;
+        roughness = max(roughness, room.roughness);
+    }
     if (pbr_factors.w > 0.5f) {
         emissive *= sample_material<EXT>(g_emissive_tex, uv, duv_dx, duv_dy).rgb;
     }

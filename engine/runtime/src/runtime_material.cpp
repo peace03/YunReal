@@ -338,6 +338,13 @@ void apply_doc(const CacheEntry& entry, render::PbrMaterialData& out_mat) {
         {"terrain_blend_depth", &out_mat.terrain_blend_depth},
         {"terrain_blend_normal", &out_mat.terrain_blend_normal},
         {"terrain_blend_up_bias", &out_mat.terrain_blend_up_bias},
+        // Item 176: share of the scene surface finish; interior mapping of window glass.
+        {"surface_detail", &out_mat.surface_detail},
+        {"interior_depth", &out_mat.interior_depth},
+        {"interior_seed", &out_mat.interior_seed},
+        {"interior_light", &out_mat.interior_light},
+        {"interior_curtains", &out_mat.interior_curtains},
+        {"interior_brightness", &out_mat.interior_brightness},
     };
     for (const auto& [name, dst] : extra_scalars) {
         if (auto it = doc.scalars.find(name); it != doc.scalars.end()) {
@@ -350,9 +357,19 @@ void apply_doc(const CacheEntry& entry, render::PbrMaterialData& out_mat) {
     if (auto it = doc.vectors.find("detail_tiling"); it != doc.vectors.end() && it->second.size() >= 2) {
         out_mat.detail_tiling = {it->second[0], it->second[1]};
     }
+    const std::pair<const char*, std::array<f32, 2>*> pairs[] = {
+        {"interior_room_size", &out_mat.interior_room_size},
+        {"interior_room_offset", &out_mat.interior_room_offset},
+    };
+    for (const auto& [name, dst] : pairs) {
+        if (auto it = doc.vectors.find(name); it != doc.vectors.end() && it->second.size() >= 2) {
+            *dst = {it->second[0], it->second[1]};
+        }
+    }
     const std::pair<const char*, std::array<f32, 3>*> colors[] = {
         {"moss_color", &layer.moss_color},
         {"dust_color", &layer.dust_color},
+        {"interior_light_color", &out_mat.interior_light_color},
     };
     for (const auto& [name, dst] : colors) {
         if (auto it = doc.vectors.find(name); it != doc.vectors.end() && it->second.size() >= 3) {

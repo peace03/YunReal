@@ -565,7 +565,11 @@
             "angle_fade_deg": { "type": "number", "minimum": 0.0, "maximum": 90.0, "default": 70.0 },
             "fade_distance_m": { "type": "number", "minimum": 0.0, "default": 64.0 },
             "sort_order": { "type": "integer", "default": 0 },
-            "visible": { "type": "boolean", "default": true }
+            "visible": { "type": "boolean", "default": true },
+            "kind": { "type": "string", "enum": ["", "texture", "crack", "water_stain", "moss", "grime"], "default": "", "description": "Item 176 procedural pattern, no texture needed (a texture, when set, multiplies it). scene.add_decals places them on rock, walls and paths." },
+            "pattern_scale_m": { "type": "number", "exclusiveMinimum": 0.0, "default": 1.0, "description": "Pattern feature size on the decal plane (m)" },
+            "seed": { "type": "integer", "minimum": 0, "default": 0 },
+            "uv_rect": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4, "default": [0.0, 0.0, 1.0, 1.0], "description": "Trim sheet: texture sub-rectangle (u0, v0, u1, v1) mapped onto the box" }
           }
         },
         "LocalFogVolume": {
@@ -581,6 +585,22 @@
             "noise_strength": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.5 },
             "noise_scale_m": { "type": "number", "exclusiveMinimum": 0.0, "default": 6.0 },
             "wind_mps": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "default": [0.3, 0.0, 0.1] },
+            "visible": { "type": "boolean", "default": true }
+          }
+        },
+        "LightShaft": {
+          "type": "object",
+          "additionalProperties": false,
+          "$comment": "Item 176 light shaft card: a sun beam (window light, canopy gap) inside the entity's unit box (Transform local [-0.5, 0.5]^3), light travelling along local -Y. Additive, clipped by the scene depth, brightness follows the sun. No volumetric fog needed.",
+          "properties": {
+            "color": { "type": "array", "items": { "type": "number", "minimum": 0.0 }, "minItems": 3, "maxItems": 3, "default": [1.0, 0.92, 0.8] },
+            "intensity": { "type": "number", "minimum": 0.0, "default": 1.0 },
+            "phase_g": { "type": "number", "minimum": 0.0, "maximum": 0.9, "default": 0.6 },
+            "softness": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.5 },
+            "noise_strength": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.5 },
+            "near_fade_m": { "type": "number", "minimum": 0.0, "default": 2.0 },
+            "align_to_sun": { "type": "boolean", "default": false },
+            "seed": { "type": "integer", "minimum": 0, "default": 0 },
             "visible": { "type": "boolean", "default": true }
           }
         },

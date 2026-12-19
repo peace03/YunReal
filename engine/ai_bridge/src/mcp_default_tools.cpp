@@ -746,6 +746,14 @@ void register_default_tools(IMcpToolRegistry& registry,
         R"({"type":"object","properties":{"id_prefix":{"type":"string","default":"scatter"},"count":{"type":"integer"},"min_x":{"type":"number"},"max_x":{"type":"number"},"min_z":{"type":"number"},"max_z":{"type":"number"},"min_spacing":{"type":"number"},"seed":{"type":"integer","default":42},"scale":{"type":"array","items":{"type":"number"}},"prefab":{"type":"string"},"default_ground_y":{"type":"number"},"max_attempts_per_entity":{"type":"integer","default":64}},"required":["count","min_x","max_x","min_z","max_z"]})",
         hooks.scatter_grounded, true, false);
     register_hook_tool(
+        "scene.add_decals",
+        "Adds procedural decals (no texture): crack, water_stain, moss or grime. Scatter on the terrain "
+        "(count, radius_m, slope filter: cracks / stains on cliffs min_slope_deg 40, moss on gentle ground), "
+        "one decal at center with a surface normal (walls), or wrap_half_extents around a rock / wall block "
+        "(4 sides + top). Breaks the clean CG look of rock faces, walls and paths.",
+        R"({"type":"object","properties":{"kind":{"type":"string","enum":["crack","water_stain","moss","grime"]},"id_prefix":{"type":"string"},"center":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"normal":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3,"description":"surface normal; default terrain normal (scatter) or up"},"wrap_half_extents":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3,"description":"wrap a mesh of these half extents around center: 4 sides + top"},"count":{"type":"integer","default":1,"maximum":512},"radius_m":{"type":"number","default":0},"size_m":{"type":"number","default":1.5},"depth_m":{"type":"number","default":1.0},"size_jitter":{"type":"number","default":0.3},"min_slope_deg":{"type":"number","default":0},"max_slope_deg":{"type":"number","default":90},"opacity":{"type":"number","default":1},"color":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3,"description":"linear tint of the pattern"},"pattern_scale_m":{"type":"number","default":0,"description":"0 = per-kind default"},"fade_distance_m":{"type":"number","default":80},"seed":{"type":"integer","default":1}},"required":["kind","center"]})",
+        hooks.add_decals, true, false);
+    register_hook_tool(
         "scene.checkpoint",
         "Saves a labeled snapshot of the live scene onto the bounded checkpoint stack.",
         R"({"type":"object","properties":{"label":{"type":"string"}}})",

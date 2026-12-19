@@ -117,7 +117,7 @@ struct alignas(16) GbufferFrameConstantsGpu {
     std::array<f32, 4> tb_extent{};
     std::array<f32, 4> tb_material{}; // x: layers, y: blend depth, z: has macro, w: splat maps
     std::array<f32, 8> tb_tiling_m{};
-    std::array<f32, 4> tb_misc{};     // x: anti-tiling, y: macro tint, z: reversed-Z
+    std::array<f32, 4> tb_misc{};     // x: anti-tiling, y: macro tint, z: reversed-Z, w: surface finish
 };
 static_assert(sizeof(GbufferFrameConstantsGpu) == 336);
 
@@ -133,9 +133,22 @@ struct alignas(16) GbufferDrawConstantsGpu {
     std::array<f32, 4> uv_matrix{1.0f, 0.0f, 0.0f, 1.0f};  // material UV transform (uv_matrix_of)
     std::array<f32, 4> uv_offset{0.0f, 0.0f, 0.0f, 0.0f};  // xy: UV offset (uv_offset_of)
     std::array<f32, 4> surface0{}; // terrain blend: band (m), depth, normal share, up bias
-    std::array<f32, 4> surface1{}; // parallax depth (m), steps, height-map puddles
+    std::array<f32, 4> surface1{}; // parallax depth (m), steps, height-map puddles, w: surface finish share
+    std::array<std::array<f32, 4>, 3> interior{}; // item 176 interior mapping (interior_constants); x = 0: off
 };
-static_assert(sizeof(GbufferDrawConstantsGpu) == 240);
+static_assert(sizeof(GbufferDrawConstantsGpu) == 288);
+
+/// interior0..2 of shaders/pbr/interior_mapping.slang (all zero = off).
+[[nodiscard]] inline std::array<std::array<f32, 4>, 3> interior_constants(const PbrMaterialData& m) noexcept {
+    if (!(m.interior_depth > 0.0f)) return {};
+    const auto pos = [](f32 v, f32 fallback) { return v > 1e-3f ? v : fallback; };
+    return {{{m.interior_depth, pos(m.interior_room_size[0], 1.0f), pos(m.interior_room_size[1], 1.0f),
+              m.interior_seed > 0.0f ? m.interior_seed : 0.0f},
+             {m.interior_room_offset[0], m.interior_room_offset[1], m.interior_light > 0.0f ? m.interior_light : 0.0f,
+              m.interior_curtains > 0.0f ? (m.interior_curtains < 1.0f ? m.interior_curtains : 1.0f) : 0.0f},
+             {m.interior_light_color[0], m.interior_light_color[1], m.interior_light_color[2],
+              m.interior_brightness > 0.0f ? m.interior_brightness : 0.0f}}};
+}
 
 /// wet_a / wet_b / wet_c of shaders/pbr/surface_wetness.slang (all zero = off).
 [[nodiscard]] inline std::array<std::array<f32, 4>, 3> surface_wetness_constants(const PbrSurfaceWetness& w) noexcept {
@@ -262,8 +275,9 @@ struct alignas(16) TerrainConstantsGpu {
     std::array<std::array<f32, 4>, PbrTerrainData::kMaxHoles> holes{}; // local XZ min / max
     std::array<f32, 4> detail0{}; // x: anti-tiling, y: macro normal strength, z: steep tiling (m), w: steep strength
     std::array<std::array<f32, 4>, 3> wet{}; // 2.5-B2 rain wetness (surface_wetness_constants; G-Buffer only)
+    std::array<f32, 4> detail1{}; // item 176 rock detail: x strength (0 = off), y feature scale (G-Buffer only)
 };
-static_assert(sizeof(TerrainConstantsGpu) == 592);
+static_assert(sizeof(TerrainConstantsGpu) == 608);
 
 /// cbuffer VtFeedbackConstants (shaders/pbr/terrain_vt_feedback.slang).
 struct alignas(16) VtFeedbackConstantsGpu {
@@ -355,6 +369,15 @@ struct DecalPassState {
     std::vector<PbrDecalData> list; ///< sorted by sort_order (stable)
     u32 last_count = 0;
     bool warned_missing_pass = false;
+};
+
+/// Item 176 light shaft cards (light_shaft_pass.cpp).
+struct LightShaftPassState {
+    rhi::ShaderHandle vs{};
+    rhi::ShaderHandle fs{};
+    rhi::PipelineHandle pso{};
+    std::vector<PbrLightShaftData> list;
+    f32 time_seconds = 0.0f;
 };
 
 struct BufferSlice {
@@ -473,6 +496,8 @@ struct PbrPipeline::Impl {
     rhi::PipelineHandle gbuffer_pdo_legacy_pso{};
     /// 2.5-B2 rain wetness (set_surface_wetness).
     PbrSurfaceWetness wetness{};
+    /// Item 176 procedural surface finish / terrain rock detail (set_surface_finish).
+    PbrSurfaceFinish surface_finish{};
     rhi::PipelineHandle transparent_pso{};
     rhi::ComputePipelineHandle gtao_pso{};
     rhi::PipelineHandle deferred_pso{};
@@ -570,6 +595,10 @@ struct PbrPipeline::Impl {
     [[nodiscard]] Result<void> init_decals(rhi::IRhiDevice& device, asset::IShaderCompiler& compiler,
                                            const std::filesystem::path& shader_dir);
     void destroy_decals(rhi::IRhiDevice& device);
+    pbr_detail::LightShaftPassState shafts{};
+    [[nodiscard]] Result<void> init_light_shafts(rhi::IRhiDevice& device, asset::IShaderCompiler& compiler,
+                                                 const std::filesystem::path& shader_dir);
+    void destroy_light_shafts(rhi::IRhiDevice& device);
 
     pbr_detail::WaterPassState water{};
     pbr_detail::WaterfallPassState waterfall{};

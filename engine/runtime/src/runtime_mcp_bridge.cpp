@@ -415,6 +415,26 @@ void EngineRuntime::Impl::bind_mcp_tools(EngineRuntime& runtime) {
         });
     };
 
+    // 11b. scene.add_decals (item 176 procedural decals)
+    hooks.add_decals = [this, edit_scene](std::string_view params) -> Result<std::string> {
+        auto req = mcp_bridge_detail::parse_params<scene::DecalPlaceRequest>(params, "scene.add_decals");
+        if (!req) {
+            return std::unexpected(req.error());
+        }
+        auto terrain = detail::make_terrain_height_fn(world, active_scene_dir);
+        if (!terrain) {
+            return std::unexpected(terrain.error());
+        }
+        return edit_scene([&](ecs::SceneDocument& doc) -> Result<std::string> {
+            auto ids = scene::add_decals(doc, *req, *terrain);
+            if (!ids) {
+                return std::unexpected(ids.error());
+            }
+            return mcp_bridge_detail::to_json(
+                mcp_bridge_detail::ScatterResponse{.ok = true, .ids = std::move(*ids)}, "scene.add_decals");
+        });
+    };
+
     // 12. scene.checkpoint
     hooks.checkpoint_scene = [this, snapshot_scene](std::string_view params) -> Result<std::string> {
         auto p = mcp_bridge_detail::parse_params<mcp_bridge_detail::LabelParams>(
