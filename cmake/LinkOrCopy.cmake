@@ -1,7 +1,8 @@
-# cmake -DDEST=<dir> "-DFILES=<file;...>" -P LinkOrCopy.cmake
+# cmake -DDEST=<dir> "-DFILES=<file|file|...>" -P LinkOrCopy.cmake
 # Puts each file in DEST as a hard link (no extra disk), or a copy when linking fails (another
 # volume). Skips files already there with the same size and time stamp.
 file(MAKE_DIRECTORY "${DEST}")
+string(REPLACE "|" ";" FILES "${FILES}")
 foreach(src IN LISTS FILES)
     get_filename_component(name "${src}" NAME)
     set(dst "${DEST}/${name}")
@@ -18,5 +19,8 @@ foreach(src IN LISTS FILES)
     file(CREATE_LINK "${src}" "${dst}" RESULT linked)
     if(NOT linked EQUAL 0)
         file(COPY "${src}" DESTINATION "${DEST}")
+    endif()
+    if(NOT EXISTS "${dst}")
+        message(FATAL_ERROR "LinkOrCopy: ${name} did not reach ${DEST}")
     endif()
 endforeach()

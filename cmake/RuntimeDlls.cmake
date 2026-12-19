@@ -54,10 +54,13 @@ function(yr_deploy_slang_runtime)
         return()
     endif()
     # Hard links (no extra disk; ~32 MB per folder otherwise), a copy when the SDK is on another volume.
+    # The file list is joined with "|": an unescaped ";" list would be split into separate command
+    # arguments and only the first DLL (slang.dll) would ever reach -DFILES.
+    list(JOIN YR_SLANG_RUNTIME_DLLS "|" slang_dll_arg)
     set(commands "")
     foreach(exe IN LISTS executables)
         list(APPEND commands
-            COMMAND "${CMAKE_COMMAND}" "-DDEST=$<TARGET_FILE_DIR:${exe}>" "-DFILES=${YR_SLANG_RUNTIME_DLLS}"
+            COMMAND "${CMAKE_COMMAND}" "-DDEST=$<TARGET_FILE_DIR:${exe}>" "-DFILES=${slang_dll_arg}"
                     -P "${PROJECT_SOURCE_DIR}/cmake/LinkOrCopy.cmake")
     endforeach()
     add_custom_target(yr_slang_runtime ${commands} COMMENT "Linking Slang runtime DLLs next to executables" VERBATIM)
