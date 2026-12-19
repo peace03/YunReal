@@ -47,6 +47,10 @@
 namespace yr::runtime {
 
 struct PreparedModel; // runtime_renderer.cpp
+namespace detail {
+struct FoliageMeshCpu; // runtime_foliage.cpp (Phase B2 parallel foliage mesh preparation)
+} // namespace detail
+
 namespace streaming {
 struct StreamingState; // runtime_streaming.hpp
 struct Cell;
@@ -283,7 +287,7 @@ struct EngineRuntime::Impl {
     CameraView last_camera_view{};
     /// AovCaptureRequest::camera_entity while a capture runs (0 = the primary camera).
     u64 capture_camera = 0;
-    struct CaptureViewScope; // runtime_renderer.cpp
+    struct CaptureViewScope; // below
 
     u64 frame_index = 0;
     /// "dynamic_sky overrides environment_hdri" was logged for the current scene (once per load).
@@ -335,7 +339,8 @@ struct EngineRuntime::Impl {
     [[nodiscard]] Result<void> build_foliage(const ecs::Transform& tr, const ecs::Terrain& terrain,
                                              const ecs::FoliageField& field);
     [[nodiscard]] Result<render::PbrFoliageMesh> upload_foliage_mesh(const std::string& key,
-                                                                    const ecs::FoliageSpecies& species);
+                                                                    const ecs::FoliageSpecies& species,
+                                                                    const detail::FoliageMeshCpu& cpu);
     /// Passes every visible WaterSurface (oceans first, at most render::kMaxWaterBodies) to the PBR
     /// pipeline (none without one); call per frame.
     void update_water_render();
@@ -422,8 +427,8 @@ struct EngineRuntime::Impl {
     u64 prev_frame_last_submission = 0;
     [[nodiscard]] Result<std::vector<std::string>> capture_aov_internal(
         const ai_bridge::AovCaptureRequest& request);
-    [[nodiscard]] Result<ai_bridge::FrameReport> profile_frame_internal(u32 frames,
-                                                                       std::string_view camera_entity);
+    /// render.profile_frame (runtime_profile.cpp).
+    [[nodiscard]] Result<ai_bridge::FrameReport> profile_frame_internal(const ai_bridge::ProfileFrameRequest& request);
     /// MCP "warnings": of one entity, one material file, or (both empty) the scene
     /// (runtime_warnings.cpp).
     [[nodiscard]] std::vector<ai_bridge::AssetWarning> collect_asset_warnings(
@@ -532,6 +537,14 @@ struct FoliageMergedMesh {
     std::vector<FoliagePartNames> names; ///< parallel to parts
 };
 [[nodiscard]] FoliageMergedMesh merge_foliage_model(const CachedGpuModel& model);
+/// Phase B2: CPU half of upload_foliage_mesh (merge, vertex conversion, pivot bake). Pure, so
+/// build_foliage runs one per mesh key on worker threads instead of serially on the frame thread.
+struct FoliageMeshCpu {
+    FoliageMergedMesh merged;
+    std::vector<render::FoliageVertex> verts;
+    render::FoliagePivots pivots;
+};
+[[nodiscard]] FoliageMeshCpu prepare_foliage_mesh_cpu(const CachedGpuModel& model);
 
 [[nodiscard]] FoliagePartAssignment assign_foliage_part_materials(std::span<const FoliagePartNames> parts,
                                                                   std::span<const ecs::FoliagePartMaterial> overrides);
@@ -608,6 +621,45 @@ template <class T>
     return by_scene_id != 0 ? by_scene_id : by_name;
 }
 
+/// RuntimeConfig::pipeline_cache_dir, else YR_PIPELINE_CACHE_DIR ("off"/"0" = none), else
+/// %LOCALAPPDATA%/YunReal/pipeline-cache (runtime_renderer.cpp).
+[[nodiscard]] std::filesystem::path resolve_pipeline_cache_dir(const std::filesystem::path& configured);
+
+/// A camera with a Transform, by scene id or name (see find_scene_entity); 0 if none.
+[[nodiscard]] inline u64 find_camera_entity(ecs::World& world, std::string_view id) {
+    const u64 found = find_scene_entity<ecs::Camera>(world, id);
+    return found != 0 && flecs::entity(world.raw(), found).has<ecs::Transform>() ? found : 0;
+}
+
 } // namespace detail
+
+/// Renders from `camera` (0 = live) for the guard's lifetime. A warm-up or another viewpoint must
+/// not blend history from the live view, nor leave its own, nor become the reported camera_view.
+struct EngineRuntime::Impl::CaptureViewScope {
+    Impl& self;
+    f32 adapt_time;
+    CameraView view;
+    bool fresh;
+
+    CaptureViewScope(Impl& impl, u64 camera, bool reset)
+        : self(impl), adapt_time(impl.adapt_time_seconds), view(impl.last_camera_view), fresh(reset) {
+        self.capture_camera = camera;
+        reset_history();
+    }
+    CaptureViewScope(const CaptureViewScope&) = delete;
+    CaptureViewScope& operator=(const CaptureViewScope&) = delete;
+    ~CaptureViewScope() {
+        self.capture_camera = 0;
+        self.adapt_time_seconds = adapt_time;
+        self.last_camera_view = view;
+        reset_history();
+    }
+    void reset_history() {
+        if (fresh) {
+            self.postfx_pipeline.reset_history();
+            self.has_prev_view_proj = false;
+        }
+    }
+};
 
 } // namespace yr::runtime

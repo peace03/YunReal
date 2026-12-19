@@ -4,6 +4,7 @@ add_executable(yunreal_player
     src/player_app.cpp
     src/player_aov_extras.cpp
     src/player_depth_aov.cpp
+    src/player_frame_log.cpp
     src/player_hud.cpp
     src/player_input.cpp
     src/player_loading.cpp
@@ -20,5 +21,6 @@ target_link_libraries(yunreal_player
     PRIVATE
         yr::runtime
         yr::imgui_rhi
+        yr::heap_tracking
         yr_compiler_options
 )

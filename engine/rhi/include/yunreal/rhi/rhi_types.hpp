@@ -175,6 +175,20 @@ struct RhiResourceStats {
     u32 cached_binding_sets = 0;
     u64 vram_usage_bytes = 0;  ///< this process, device-local heaps
     u64 vram_budget_bytes = 0; ///< what the OS lets this process use, device-local heaps
+    /// Phase B2 stutter QA: cumulative pipeline creations (graphics + compute + meshlet) and the
+    /// wall time spent inside them (driver compile, or a pipeline-cache hit when warm).
+    u64 pipelines_created = 0;
+    f64 pipeline_create_ms = 0.0;
+    f64 pipeline_create_max_ms = 0.0;
+    bool pipeline_cache_enabled = false; ///< RhiDeviceDesc::pipeline_cache_dir set and the cache hooked
+    u64 pipeline_cache_loaded_bytes = 0; ///< Vulkan blob fed at device creation (0 = cold start)
+    u64 pipeline_cache_saved_bytes = 0;  ///< last save_pipeline_cache() size
+};
+
+/// Phase B2: cheap per-frame view of the pipeline-creation counters in RhiResourceStats.
+struct PipelineCreateCounters {
+    u64 created = 0;
+    f64 total_ms = 0.0;
 };
 
 struct DeviceCapabilities {

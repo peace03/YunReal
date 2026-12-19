@@ -74,6 +74,9 @@ struct RuntimeConfig {
     bool cull_streamed_draws = true;
     /// Millisecond clock for the streaming commit budget; empty = steady_clock (tests inject one).
     std::function<f64()> streaming_clock{};
+    /// Phase B2 persistent Vulkan pipeline cache folder. Empty = `YR_PIPELINE_CACHE_DIR` when set
+    /// ("off" or "0" disables it), else %LOCALAPPDATA%/YunReal/pipeline-cache. Never changes pixels.
+    std::filesystem::path pipeline_cache_dir{};
     /// Jolt body capacity (streamed worlds hold many static colliders).
     u32 physics_max_bodies = 8192;
 };
@@ -149,9 +152,15 @@ struct RuntimeFrameStats {
     ai_bridge::GrassFrameReport grass{};     ///< stage 2.5 grass counters of the last completed GPU frame
     std::array<u32, 3> mesh_lod_instances{}; ///< MeshRenderer node instances drawn at LOD0 / 1 / 2
     u64 material_texture_bytes = 0; ///< GPU bytes of the cached material textures (all mips)
+    /// Phase B2 frame-pacing QA. Heap counts need the counting allocator (yr::heap_tracking) and
+    /// core::set_heap_tracking_enabled(true); otherwise 0.
+    u64 heap_allocations = 0;     ///< operator new calls (all threads) during this frame's CPU work
+    u64 heap_bytes = 0;
+    u32 pipelines_created = 0;    ///< pipelines created during this frame (first-use stutter)
+    f64 pipeline_create_ms = 0.0; ///< wall time inside those creations
 };
 
-/// begin_preload / poll_preload progress (models of the active scene).
+/// begin_preload / poll_preload progress (models of the active scene, FoliageField species meshes).
 struct PreloadProgress {
     u32 done = 0;
     u32 total = 0;
@@ -241,6 +250,12 @@ public:
     /// Uploads at most one prepared model per call (render thread) and reports progress. A model
     /// that fails to load still counts (it renders as the UV sphere fallback).
     [[nodiscard]] PreloadProgress poll_preload();
+    /// Phase B2 stutter fix: finishes the model preload (begin_preload / poll_preload, blocking),
+    /// then renders `frames` off-screen frames (history reset afterwards) so the scene's lazy GPU
+    /// builds (terrain, foliage scatter, impostors) and every pipeline it uses are created now,
+    /// behind a loading screen, instead of in the first visible frame. Saves the pipeline cache.
+    /// Returns the pipelines created. Never changes what later frames show.
+    [[nodiscard]] Result<u32> prewarm_frames(u32 frames = 2);
 
     /// ECR-G09 World Partition streaming state (zeroed without a WorldPartition entity).
     [[nodiscard]] StreamingStats streaming_stats() const;
@@ -273,6 +288,9 @@ public:
     /// camera_entity (scene id or name) measures from that camera without touching the live view.
     [[nodiscard]] Result<ai_bridge::FrameReport> profile_frame(u32 frames = 1,
                                                                std::string_view camera_entity = {});
+    /// Phase B2: warmup_frames, per-frame samples (heap allocations, pipeline creations) and a
+    /// Chrome trace of the sampled frames (see ai_bridge::ProfileFrameRequest).
+    [[nodiscard]] Result<ai_bridge::FrameReport> profile_frame(const ai_bridge::ProfileFrameRequest& request);
 
     [[nodiscard]] const RuntimeFrameStats& last_frame_stats() const noexcept;
     /// Per-pass GPU timings of the frame reported by the last render_frame() (all of its graphs:

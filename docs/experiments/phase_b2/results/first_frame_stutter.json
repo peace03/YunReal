@@ -1,0 +1,109 @@
+{
+ "scene": "path D forest_cabin_d12, 1920x1080, release",
+ "windowed_player_frame_log": {
+  "before_hot_reload_throttle_prewarm": {
+   "frames": 600,
+   "first_frames_ms": [
+    22.5,
+    20.4,
+    20.7,
+    20.1,
+    20.5
+   ],
+   "first_frame_pipelines": 0,
+   "frames_400plus_p50_ms": 17.787,
+   "frames_400plus_p99_ms": 21.236,
+   "max_ms_all": 32.988,
+   "hot_reload_ms_mean": 0.55,
+   "heap_allocs_p50": 6247
+  },
+  "final_prewarm": {
+   "frames": 900,
+   "first_frames_ms": [
+    24.7,
+    20.6,
+    21.4,
+    21.1,
+    20.6
+   ],
+   "first_frame_pipelines": 0,
+   "frames_400plus_p50_ms": 17.248,
+   "frames_400plus_p99_ms": 20.184,
+   "max_ms_all": 24.664,
+   "hot_reload_ms_mean": 0.037,
+   "heap_allocs_p50": 6244
+  },
+  "before_hot_reload_throttle_noprewarm": {
+   "frames": 600,
+   "first_frames_ms": [
+    14267.7,
+    30.2,
+    20.7,
+    20.6,
+    21.2
+   ],
+   "first_frame_pipelines": 36,
+   "frames_400plus_p50_ms": 17.873,
+   "frames_400plus_p99_ms": 21.221,
+   "max_ms_all": 14267.696,
+   "hot_reload_ms_mean": 0.533,
+   "heap_allocs_p50": 6247
+  },
+  "final_noprewarm": {
+   "frames": 900,
+   "first_frames_ms": [
+    11713.9,
+    24.9,
+    23.0,
+    22.8,
+    22.3
+   ],
+   "first_frame_pipelines": 36,
+   "frames_400plus_p50_ms": 17.771,
+   "frames_400plus_p99_ms": 21.619,
+   "max_ms_all": 11713.859,
+   "hot_reload_ms_mean": 0.038,
+   "heap_allocs_p50": 6244
+  }
+ },
+ "windowed_note": "windowed frames are vsync paced (~60 Hz); first_frames_ms[0] is the first gameplay frame",
+ "mcp_first_frame_after_preload_only_ms": {
+  "residual_d12": {
+   "render_frame": 16302.3,
+   "register_passes": 14409.2,
+   "update_foliage_render": 8496.4,
+   "foliage_species_meshes": 5267.5,
+   "update_terrain_render": 5200.5,
+   "terrain_maps": 2723.6,
+   "foliage_scatter": 2157.1,
+   "collect_draws": 1775.6,
+   "terrain_layer_upload": 1430.4,
+   "terrain_layer_decode": 890.6,
+   "foliage_impostor_bake": 600.3,
+   "foliage_load_inputs": 463.0,
+   "terrain_heights": 148.2,
+   "record_submit_graph": 81.2,
+   "gbuffer": 36.4,
+   "collect_view_lights": 32.0
+  },
+  "residual2_d12": {
+   "render_frame": 13566.6,
+   "register_passes": 11637.8,
+   "update_foliage_render": 5593.6,
+   "update_terrain_render": 5374.4,
+   "terrain_maps": 2895.0,
+   "foliage_mesh_prep": 2607.6,
+   "foliage_scatter": 2001.9,
+   "collect_draws": 1841.8,
+   "terrain_layer_upload": 1456.6,
+   "terrain_layer_decode": 849.0,
+   "foliage_load_inputs": 460.9,
+   "foliage_impostor_bake": 450.9,
+   "terrain_heights": 166.1,
+   "record_submit_graph": 55.2,
+   "foliage_species_meshes": 52.6,
+   "collect_view_lights": 27.3
+  }
+ },
+ "residual_note": "scene.prewarm frames 0 (models preloaded), then the first rendered frame traced: what the loading screen prewarm hides. residual2 = after the parallel foliage mesh preparation"
+}

@@ -3,6 +3,7 @@
 #include "player_app.hpp"
 
 #include "frame_pacer.hpp"
+#include "player_frame_log.hpp"
 #include "player_hud.hpp"
 #include "player_input.hpp"
 #include "player_loading.hpp"
@@ -10,6 +11,7 @@
 #include "swapchain_blit.hpp"
 
 #include "yunreal/core/log.hpp"
+#include "yunreal/core/profile.hpp"
 #include "yunreal/platform/window.hpp"
 #include "yunreal/runtime/engine_runtime.hpp"
 #include "yunreal/script/script_engine.hpp"
@@ -260,19 +262,26 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
         } else {
             platform::precise_sleep(16'000'000); // minimized: no vsync pacing, don't spin
         }
-    });
+    }, opts.prewarm);
 
     InputPump input;
     bool quit_requested = !loaded;
     f32 accumulator = 0.0f;
     i64 frame_deadline = 0;
     auto prev_time = std::chrono::steady_clock::now();
+    FrameLog frame_log; // Phase B2: YR_FRAME_LOG=<csv>
+    // Phase B2: a hot-reload poll stats every watched file on this thread (~0.5 ms on path D);
+    // four polls a second still pick up an edit at once.
+    constexpr auto kHotReloadPollInterval = std::chrono::milliseconds(250);
+    auto next_hot_reload_poll = prev_time;
 
-    while (!window->should_close() && !quit_requested) {
+    while (!window->should_close() && !quit_requested && !frame_log.done()) {
         // FPS cap: wait before polling input, so the frame starts with the freshest input.
         const FramePace pace = pace_frame(host.settings.max_fps, steady_now_ns(), frame_deadline);
         frame_deadline = pace.next_deadline_ns;
         platform::precise_sleep(static_cast<u64>(pace.sleep_ns));
+        frame_log.begin_frame();
+        const u64 pso_before = device->pipeline_create_counters().created;
 
         if (input.pump(*window, runtime, host)) {
             window->set_relative_mouse_mode(false); // ESC/quit must never leave the cursor locked
@@ -296,6 +305,7 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
             }
         }
 
+        frame_log.mark(FrameLog::Input);
         const auto now = std::chrono::steady_clock::now();
         const f32 frame_dt = std::clamp(std::chrono::duration<f32>(now - prev_time).count(), 0.0f, 0.1f);
         prev_time = now;
@@ -313,6 +323,7 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
         }
 
         u32 substeps = 0;
+        YR_PROFILE_ZONE(zone_sim, "simulation");
         while (accumulator >= opts.fixed_dt && substeps < 8u) {
             if (auto r = runtime.step_simulation(1u, opts.fixed_dt, opts.seed); !r) {
                 yr::log_error("Simulation step failed: " + r.error().message);
@@ -349,13 +360,20 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
         std::error_code scene_ec;
         hud.update({.dt = frame_dt,
                     .scene_dir = std::filesystem::absolute(runtime.active_scene_path(), scene_ec).parent_path()});
+        zone_sim.end();
+        frame_log.mark(FrameLog::Simulation);
         if (quit_requested) {
             break;
         }
 
-        if (auto r = runtime.poll_hot_reload(); !r) {
-            yr::log_warn("Hot reload poll warning: " + r.error().message);
+        if (const auto poll_now = std::chrono::steady_clock::now(); poll_now >= next_hot_reload_poll) {
+            YR_PROFILE_SCOPE("poll_hot_reload");
+            next_hot_reload_poll = poll_now + kHotReloadPollInterval;
+            if (auto r = runtime.poll_hot_reload(); !r) {
+                yr::log_warn("Hot reload poll warning: " + r.error().message);
+            }
         }
+        frame_log.mark(FrameLog::HotReload);
 
         if (auto shot = process_screenshot_request(runtime, opts.project_name, &hud, fb_h); shot) {
             if (*shot) {
@@ -368,7 +386,13 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
             yr::log_error("Render frame failed: " + r.error().message);
             break;
         }
-        present_frame(*device, runtime, blitter, hud, fb_w, fb_h);
+        frame_log.mark(FrameLog::Render);
+        {
+            YR_PROFILE_SCOPE("present_frame");
+            present_frame(*device, runtime, blitter, hud, fb_w, fb_h);
+        }
+        frame_log.mark(FrameLog::Present);
+        frame_log.end_frame(static_cast<u32>(device->pipeline_create_counters().created - pso_before));
     }
 
     window->set_relative_mouse_mode(false);

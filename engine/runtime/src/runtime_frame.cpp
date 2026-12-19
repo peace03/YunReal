@@ -1,7 +1,9 @@
 #include "runtime_internal.hpp"
 #include "runtime_lod.hpp"
 
+#include "yunreal/core/heap_stats.hpp"
 #include "yunreal/core/log.hpp"
+#include "yunreal/core/profile.hpp"
 #include "yunreal/ecs/components.hpp"
 #include "yunreal/ecs/transform_math.hpp"
 
@@ -94,6 +96,7 @@ private:
 
 /// Records and submits one graph without waiting: the GPU runs it while the CPU moves on.
 [[nodiscard]] Result<void> execute_graph_once(rhi::IRhiDevice& device, render::RenderGraph& graph) {
+    YR_PROFILE_SCOPE("record_submit_graph");
     auto cmd_res = device.create_command_list();
     if (!cmd_res) {
         return std::unexpected(cmd_res.error());
@@ -175,8 +178,15 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         return make_error(ErrorCode::RhiError, "GPU rendering pipelines are not initialized.");
     }
 
+    YR_PROFILE_SCOPE("render_frame");
     const auto cpu_start = std::chrono::steady_clock::now();
-    update_streaming(true); // ECR-G09: cells committed now are drawn this frame
+    // Phase B2 frame-pacing QA: heap allocations and pipeline creations of this frame.
+    const core::HeapCounters heap_before = core::heap_counters();
+    const rhi::PipelineCreateCounters pso_before = device->pipeline_create_counters();
+    {
+        YR_PROFILE_SCOPE("update_streaming");
+        update_streaming(true); // ECR-G09: cells committed now are drawn this frame
+    }
     const u64 uploads_before = model_upload_count;
     const u64 terrain_builds_before = terrain_build_count;
     const u64 foliage_builds_before = foliage_build_count;
@@ -184,6 +194,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     const u32 height = config.height;
 
     // 1. Collect camera, lights, atmosphere, and post-process volume from ECS.
+    YR_PROFILE_ZONE(zone_collect_view, "collect_view_lights");
     ecs::Transform cam_tr{.position = {0.0f, 1.5f, 5.0f}};
     ecs::Camera cam_cfg{};
     ecs::CameraOffset cam_offset{};
@@ -395,7 +406,9 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
                                                  postfx_settings.volume.many_lights_enabled);
     update_water_rt_scene();
 #endif
+    zone_collect_view.end();
     // 2. Collect draw items (PBR + optional RT-GI / Meshlets).
+    YR_PROFILE_ZONE(zone_collect_draws, "collect_draws");
     std::vector<render::PbrDrawItem> draws;
     DrawBatcher batcher(draws);
 #ifdef YR_RUNTIME_HAS_PHASE3
@@ -561,7 +574,9 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         return std::unexpected(*mesh_err);
     }
 
+    zone_collect_draws.end();
     // 3. Build, compile, and execute the primary PBR + PostFX (+ optional RT-GI) RenderGraph.
+    YR_PROFILE_ZONE(zone_register, "register_passes");
     render_graph.clear();
     // A scene's settings.render_graph overrides the engine default graph and must resolve.
     std::filesystem::path graph_path = rdg_json_path;
@@ -599,14 +614,38 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
             }
         }
     }
-    update_terrain_render();
-    update_wind_frame();
-    update_foliage_render();
-    update_grass_render();
-    update_wetness_render();
-    update_water_render();
-    update_waterfall_render();
-    update_decal_render();
+    {
+        YR_PROFILE_SCOPE("update_terrain_render");
+        update_terrain_render();
+    }
+    {
+        YR_PROFILE_SCOPE("update_wind_frame");
+        update_wind_frame();
+    }
+    {
+        YR_PROFILE_SCOPE("update_foliage_render");
+        update_foliage_render();
+    }
+    {
+        YR_PROFILE_SCOPE("update_grass_render");
+        update_grass_render();
+    }
+    {
+        YR_PROFILE_SCOPE("update_wetness_render");
+        update_wetness_render();
+    }
+    {
+        YR_PROFILE_SCOPE("update_water_render");
+        update_water_render();
+    }
+    {
+        YR_PROFILE_SCOPE("update_waterfall_render");
+        update_waterfall_render();
+    }
+    {
+        YR_PROFILE_SCOPE("update_decal_render");
+        update_decal_render();
+    }
     update_light_shaft_render(lights);
 #ifdef YR_RUNTIME_HAS_PHASE3
     // G06 water "rt" reflection traces the TLAS registered below (rt_accel_build runs first).
@@ -643,6 +682,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         postfx_settings.volume, dynamic_sky ? pbr_pipeline.current_ibl() : ibl, rt_gi_initialized && !rt_draws.empty());
     pbr_pipeline.set_external_lighting(rt_light_inputs);
 #endif
+    YR_PROFILE_ZONE(zone_pbr_register, "pbr_register_with_rdg");
     if (auto r = pbr_pipeline.register_with_rdg(render_graph, camera, lights, draws); !r) {
         return std::unexpected(r.error());
     }
@@ -661,9 +701,12 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         }
     }
 #endif
+    zone_pbr_register.end();
+    YR_PROFILE_ZONE(zone_postfx_register, "postfx_register_with_rdg");
     if (auto r = postfx_pipeline.register_with_rdg(render_graph, postfx_settings, camera, color_lut); !r) {
         return std::unexpected(r.error());
     }
+    zone_postfx_register.end();
     if (pbr_pipeline.has_light_shafts()) {
         // Item 176 light shaft cards: additive on hdr_lit after fog, before TAA. None = no pass.
         const render::RdgPassDesc pass{.name = "light_shafts", .type = render::RdgPassType::Graphics,
@@ -771,7 +814,12 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
             (void)render_graph.mark_output(res_name);
         }
     }
-    if (auto r = render_graph.compile(*device, width, height); !r) {
+    zone_register.end();
+    if (auto r = [&] {
+            YR_PROFILE_SCOPE("compile_graph");
+            return render_graph.compile(*device, width, height);
+        }();
+        !r) {
         return std::unexpected(r.error());
     }
     if (exact_timings) {
@@ -816,9 +864,13 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     // Pace to at most two frames: wait for the previous frame here and report its timings
     // (one frame of latency). Profiling/capture ask for the exact current frame instead.
     const u64 this_frame_last = device->last_submission_id();
-    std::vector<rhi::GpuPassTiming> frame_timings = device->take_pass_timings(prev_frame_last_submission);
-    if (exact_timings) {
-        frame_timings = device->take_pass_timings(this_frame_last);
+    std::vector<rhi::GpuPassTiming> frame_timings;
+    {
+        YR_PROFILE_SCOPE("wait_previous_frame");
+        frame_timings = device->take_pass_timings(prev_frame_last_submission);
+        if (exact_timings) {
+            frame_timings = device->take_pass_timings(this_frame_last);
+        }
     }
     prev_frame_last_submission = this_frame_last;
 
@@ -860,6 +912,15 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         .mesh_lod_instances = mesh_lod_instances,
         .material_texture_bytes = material_texture_bytes(),
     };
+    {
+        const core::HeapCounters heap_after = core::heap_counters();
+        const rhi::PipelineCreateCounters pso_after = device->pipeline_create_counters();
+        last_stats.heap_allocations = heap_after.allocations - heap_before.allocations;
+        last_stats.heap_bytes = heap_after.bytes - heap_before.bytes;
+        last_stats.pipelines_created = static_cast<u32>(pso_after.created - pso_before.created);
+        last_stats.pipeline_create_ms = pso_after.total_ms - pso_before.total_ms;
+    }
+    profile::frame_mark();
     log_resource_stats_if_due();
 #ifdef YR_RUNTIME_HAS_SCRIPT
     if (script_engine) {

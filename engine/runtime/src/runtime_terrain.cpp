@@ -1,6 +1,7 @@
 // ECR-G01/G02 runtime terrain: loads the Terrain heightmap (shared by the renderer and the physics
 // heightfield provider), builds the layer Texture2DArrays and hands PbrTerrainData to the pipeline.
 #include "runtime_internal.hpp"
+#include "yunreal/core/profile.hpp"
 
 #include "yunreal/asset/heightmap.hpp"
 #include "yunreal/core/log.hpp"
@@ -234,6 +235,7 @@ Result<render::PbrTerrainData> build_terrain(TerrainBuilder& b, const std::files
     if (t.layers.empty() || t.layers.size() > render::PbrTerrainData::kMaxLayers || t.splatmaps.size() > 2u) {
         return make_error(ErrorCode::InvalidArgument, "Terrain needs 1-8 layers and at most 2 splat maps.");
     }
+    YR_PROFILE_ZONE(zone_heights, "terrain_heights");
     auto values = detail::load_terrain_heights(scene_dir, t);
     if (!values) return std::unexpected(values.error());
     render::PbrTerrainData d{.width = t.heightmap_width, .depth = t.heightmap_height};
@@ -243,9 +245,11 @@ Result<render::PbrTerrainData> build_terrain(TerrainBuilder& b, const std::files
     auto heights = b.heights(*values, d.width, d.depth);
     if (!heights) return std::unexpected(heights.error());
     d.heights = *heights;
+    zone_heights.end();
 
     // Layer textures may differ in size: every slice of the three Texture2DArrays is resampled to the
     // largest side among them (4 px when all are defaults); same-size square textures upload unchanged.
+    YR_PROFILE_ZONE(zone_layers, "terrain_layer_decode");
     std::vector<std::array<asset::ImageRgba8, 4>> src(t.layers.size()); // albedo, normal, orm, height
     u32 res = 0;
     for (usize i = 0; i < t.layers.size(); ++i) {
@@ -271,6 +275,8 @@ Result<render::PbrTerrainData> build_terrain(TerrainBuilder& b, const std::files
         normal.push_back(fit_layer(s[1], res, kDefaultNormal));
         orm.push_back(fit_layer(s[2], res, kDefaultOrm));
     }
+    zone_layers.end();
+    YR_PROFILE_ZONE(zone_arrays, "terrain_layer_upload");
     auto ah = b.layer_array(std::move(albedo), true, "terrain_layer_albedo_height");
     auto nm = b.layer_array(std::move(normal), false, "terrain_layer_normal");
     auto om = b.layer_array(std::move(orm), false, "terrain_layer_orm");
@@ -280,6 +286,8 @@ Result<render::PbrTerrainData> build_terrain(TerrainBuilder& b, const std::files
     d.layer_albedo_height = *ah;
     d.layer_normal = *nm;
     d.layer_orm = *om;
+    zone_arrays.end();
+    YR_PROFILE_ZONE(zone_maps, "terrain_maps");
     for (usize i = 0; i < t.splatmaps.size(); ++i) {
         auto s = b.texture(t.splatmaps[i], false);
         if (!s) return std::unexpected(s.error());

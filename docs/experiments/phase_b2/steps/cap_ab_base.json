@@ -1,0 +1,53 @@
+[
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "add",
+     "path": "/entities/-",
+     "value": {
+      "id": "flip_no_wind",
+      "components": {
+       "WindSettings": {
+        "enabled": false
+       }
+      }
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/phase_b2/out/cap/base_d12/player",
+   "frames": 48,
+   "camera_entity": "player"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "output_dir": "docs/experiments/phase_b2/out/cap/base_d12/review_cam",
+   "frames": 48,
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "render.profile_frame",
+  "args": {
+   "frames": 30
+  }
+ }
+]

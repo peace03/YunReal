@@ -1,0 +1,150 @@
+{
+ "scene": "path D forest_cabin_d12, 1920x1080, release, validation off",
+ "conditions": {
+  "cold_off": "app pipeline cache off, exe copied to a new folder",
+  "drv_off": "app pipeline cache off, normal exe path",
+  "cold_app": "app pipeline cache on (seeded), exe copied to a new folder",
+  "warm": "app pipeline cache on (seeded), normal exe path"
+ },
+ "first_ever_cold_run_note": "first run on this machine (driver shader cache empty too): 86 pipelines 2030 ms total, 36 in the first frame 1774.7 ms (probe1, before these rounds)",
+ "median_of_3": {
+  "cold_app": {
+   "pipelines_first_frame": 36,
+   "pipeline_ms_first_frame": 12.98,
+   "pipelines_total": 86,
+   "pipeline_ms_total": 37.61,
+   "pipeline_max_single_ms": 2.05,
+   "cache_loaded_bytes": 3240082
+  },
+  "cold_off": {
+   "pipelines_first_frame": 36,
+   "pipeline_ms_first_frame": 78.09,
+   "pipelines_total": 86,
+   "pipeline_ms_total": 275.41,
+   "pipeline_max_single_ms": 13.42,
+   "cache_loaded_bytes": 0
+  },
+  "drv_off": {
+   "pipelines_first_frame": 36,
+   "pipeline_ms_first_frame": 78.52,
+   "pipelines_total": 86,
+   "pipeline_ms_total": 242.84,
+   "pipeline_max_single_ms": 12.4,
+   "cache_loaded_bytes": 0
+  },
+  "warm": {
+   "pipelines_first_frame": 36,
+   "pipeline_ms_first_frame": 12.41,
+   "pipelines_total": 86,
+   "pipeline_ms_total": 38.93,
+   "pipeline_max_single_ms": 1.63,
+   "cache_loaded_bytes": 3240082
+  }
+ },
+ "runs": {
+  "cold_app": [
+   {
+    "pipelines_first_frame": 36,
+    "pipeline_ms_first_frame": 13.13,
+    "pipelines_total": 86,
+    "pipeline_ms_total": 38.56,
+    "pipeline_max_single_ms": 2.05,
+    "cache_loaded_bytes": 3240082
+   },
+   {
+    "pipelines_first_frame": 36,
+    "pipeline_ms_first_frame": 11.85,
+    "pipelines_total": 86,
+    "pipeline_ms_total": 35.84,
+    "pipeline_max_single_ms": 1.92,
+    "cache_loaded_bytes": 3240082
+   },
+   {
+    "pipelines_first_frame": 36,
+    "pipeline_ms_first_frame": 12.98,
+    "pipelines_total": 86,
+    "pipeline_ms_total": 37.61,
+    "pipeline_max_single_ms": 2.11,
+    "cache_loaded_bytes": 3240082
+   }
+  ],
+  "cold_off": [
+   {
+    "pipelines_first_frame": 36,
+    "pipeline_ms_first_frame": 81.63,
+    "pipelines_total": 86,
+    "pipeline_ms_total": 281.35,
+    "pipeline_max_single_ms": 15.3,
+    "cache_loaded_bytes": 0
+   },
+   {
+    "pipelines_first_frame": 36,
+    "pipeline_ms_first_frame": 77.17,
+    "pipelines_total": 86,
+    "pipeline_ms_total": 249.84,
+    "pipeline_max_single_ms": 13.35,
+    "cache_loaded_bytes": 0
+   },
+   {
+    "pipelines_first_frame": 36,
+    "pipeline_ms_first_frame": 78.09,
+    "pipelines_total": 86,
+    "pipeline_ms_total": 275.41,
+    "pipeline_max_single_ms": 13.42,
+    "cache_loaded_bytes": 0
+   }
+  ],
+  "drv_off": [
+   {
+    "pipelines_first_frame": 36,
+    "pipeline_ms_first_frame": 74.48,
+    "pipelines_total": 86,
+    "pipeline_ms_total": 238.36,
+    "pipeline_max_single_ms": 13.56,
+    "cache_loaded_bytes": 0
+   },
+   {
+    "pipelines_first_frame": 36,
+    "pipeline_ms_first_frame": 91.76,
+    "pipelines_total": 86,
+    "pipeline_ms_total": 250.61,
+    "pipeline_max_single_ms": 11.22,
+    "cache_loaded_bytes": 0
+   },
+   {
+    "pipelines_first_frame": 36,
+    "pipeline_ms_first_frame": 78.52,
+    "pipelines_total": 86,
+    "pipeline_ms_total": 242.84,
+    "pipeline_max_single_ms": 12.4,
+    "cache_loaded_bytes": 0
+   }
+  ],
+  "warm": [
+   {
+    "pipelines_first_frame": 36,
+    "pipeline_ms_first_frame": 11.94,
+    "pipelines_total": 86,
+    "pipeline_ms_total": 36.25,
+    "pipeline_max_single_ms": 1.63,
+    "cache_loaded_bytes": 3240082
+   },
+   {
+    "pipelines_first_frame": 36,
+    "pipeline_ms_first_frame": 14.15,
+    "pipelines_total": 86,
+    "pipeline_ms_total": 38.93,
+    "pipeline_max_single_ms": 1.61,
+    "cache_loaded_bytes": 3240082
+   },
+   {
+    "pipelines_first_frame": 36,
+    "pipeline_ms_first_frame": 12.41,
+    "pipelines_total": 86,
+    "pipeline_ms_total": 39.13,
+    "pipeline_max_single_ms": 2.05,
+    "cache_loaded_bytes": 3240082
+   }
+  ]
+ }
+}

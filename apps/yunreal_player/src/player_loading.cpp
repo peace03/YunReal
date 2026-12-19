@@ -3,7 +3,10 @@
 #include "player_hud.hpp"
 #include "player_input.hpp"
 
+#include "yunreal/core/log.hpp"
+
 #include <algorithm>
+#include <chrono>
 #include <format>
 #include <vector>
 
@@ -39,7 +42,9 @@ bool run_loading_screen(platform::IWindow& window,
                         runtime::EngineRuntime& runtime,
                         PlayerHostServices& host,
                         PlayerHudOverlay& hud,
-                        const std::function<void()>& present) {
+                        const std::function<void()>& present,
+                        bool prewarm) {
+    const auto preload_start = std::chrono::steady_clock::now();
     runtime.begin_preload();
     std::vector<platform::Event> events;
     bool open = true;
@@ -55,6 +60,19 @@ bool run_loading_screen(platform::IWindow& window,
         }
         const runtime::PreloadProgress progress = runtime.poll_preload();
         if (progress.finished) {
+            const std::chrono::duration<double> preload_s = std::chrono::steady_clock::now() - preload_start;
+            yr::log_info(std::format("Scene preload: {:.2f} s, {} assets", preload_s.count(), progress.total));
+            if (prewarm) {
+                // Phase B2: lazy builds and pipeline creation behind the loading overlay (already
+                // presented at 100 %), not in the first gameplay frame.
+                const auto t0 = std::chrono::steady_clock::now();
+                if (auto r = runtime.prewarm_frames(2); !r) {
+                    yr::log_warn("Scene prewarm failed: " + describe(r.error()));
+                } else {
+                    const std::chrono::duration<double> dt = std::chrono::steady_clock::now() - t0;
+                    yr::log_info(std::format("Scene prewarm: {:.2f} s, {} pipelines created", dt.count(), *r));
+                }
+            }
             break;
         }
         const script::ScriptUiCommand draw{.kind = script::ScriptUiCommand::Kind::Draw,

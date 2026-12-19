@@ -25,11 +25,13 @@ inline constexpr const char* kLoadingUiId = "__yr_loading";
 /// Preloads the active scene's models (EngineRuntime::begin_preload / poll_preload) while
 /// presenting the loading overlay every frame, so the window stays responsive. Input events are
 /// still fed to the action system. `present` draws one frame (blit + HUD). Returns false when
-/// the window was closed meanwhile.
+/// the window was closed meanwhile. `prewarm` then renders the scene off-screen once
+/// (EngineRuntime::prewarm_frames) so the first gameplay frame does no lazy builds.
 [[nodiscard]] bool run_loading_screen(platform::IWindow& window,
                                       runtime::EngineRuntime& runtime,
                                       PlayerHostServices& host,
                                       PlayerHudOverlay& hud,
-                                      const std::function<void()>& present);
+                                      const std::function<void()>& present,
+                                      bool prewarm = true);
 
 } // namespace yr::player

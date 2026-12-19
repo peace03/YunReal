@@ -1,0 +1,4 @@
+run 1 pathd_d12_player: p50 13.21 p99 14.10 max 14.83 ms, heap p99 6632 allocs, bg 0%
+FAIL pathd_d12_player: p50_ms 13.21, p95_ms 13.73, p99_ms 14.10, max_ms 14.83, p99_over_p50 1.07, hitch_pct 0.00, heap_allocs_p50 6346.00, heap_allocs_p99 6632.00, heap_allocs_max 6632.00, heap_bytes_p99 3583487.00, pipelines_steady 0.00, validation_errors 0.00
+    over budget: p50_ms 13.212 > 12
+    over budget: heap_allocs_p99 6632.000 > 5000

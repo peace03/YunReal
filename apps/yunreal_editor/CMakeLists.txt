@@ -49,5 +49,6 @@ add_executable(yunreal_editor
 target_link_libraries(yunreal_editor
     PRIVATE
         yr::editor_core
+        yr::heap_tracking
         yr_compiler_options
 )

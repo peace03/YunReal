@@ -58,6 +58,9 @@
 - **RDG 텍스처 풀**: `compile()`은 이전 컴파일의 물리 텍스처를 파괴하지 않고 키(형식·크기·용도)별 풀로 돌려보내 재사용합니다. 3회 컴파일 동안 안 쓰인 항목은 해제하고, 기준 해상도가 바뀌면 풀을 비웁니다(`RdgCompiledStats::pooled_reuses`).
 - **GTAO**: `gtao` 텍스처는 절반 해상도이며 디퍼드 라이팅이 깊이 인지 업샘플로 합성합니다.
 - **GPU 타이밍 측정 주의**: GPU는 유휴 시 클럭이 내려가 쉬던 상태의 첫 프레임이 2~3배 느리게 나옵니다(4K Sponza 18~21ms vs 정상 7.3ms). `profile_frame`은 측정 전에 파이프라인 프레임으로 GPU를 데웁니다.
+- **노트북 GPU 클럭 상승(항목 180)**: CPU만 쓰는 씬 로드 뒤 RTX 3070 Laptop은 그래픽 클럭이 780 → 1305 MHz로 약 4초에 걸쳐 오르고, 경로 D 프레임 시간은 약 330프레임 동안 24 → 14 ms로 내려갑니다. 절대 p50을 잴 때는 `warmup_frames`를 600으로 두십시오(`scripts/perf_budgets/*.json`).
+- **영속 파이프라인 캐시(항목 180)**: `RhiDeviceDesc::pipeline_cache_dir`가 있으면 장치 생성 때 `vk_<vendor>_<device>.yrpc`를 읽어 NVRHI의 `VkPipelineCache` 생성에 넣고(`vkCreatePipelineCache`를 동적 디스패처에서 잠시 가로챔), 장치 소멸·`save_pipeline_cache()` 때 `vkGetPipelineCacheData`로 다시 씁니다(임시 파일 + 이름 바꾸기). 파일은 자체 머리말(매직 `YRPSOC01`, 크기, FNV-1a 64)과 Vulkan 헤더(벤더·장치·`pipelineCacheUUID`)를 모두 맞춰야 쓰고, 아니면 빈 캐시로 시작합니다(드라이버 갱신 = 자동 무효화). 런타임 기본 경로는 `RuntimeConfig::pipeline_cache_dir` → `YR_PIPELINE_CACHE_DIR`(`off`/`0`은 끔) → `%LOCALAPPDATA%\YunReal\pipeline-cache`이고, 시험은 `tests/support/no_user_shader_cache.cpp`가 끕니다. 픽셀은 바뀌지 않습니다. 파이프라인 생성 시간·개수는 `RhiResourceStats`·`IRhiDevice::pipeline_create_counters()`로 셉니다.
+- **기록 경로 힙 할당(항목 180)**: 드로·디스패치를 기록할 때 큰 상태(`GraphicsState`·`ComputeState`)는 리스트별 배열에 두고 `std::function`은 그 색인만 잡아 작은 버퍼에 들어갑니다. 휘발성 상수 버퍼 쓰기·재요구 목록은 리스트별 평면 배열의 범위이고, `build_binding_sets`의 바인딩 세트 설명·이전 세트 목록은 호출 사이에 재사용합니다. 경로 D D12의 프레임당 힙 할당이 약 11.5k → 6.3k가 됐습니다.
 
 ## 6. glTF 임포트
 - 프리미티브마다 인덱스 범위·재질을 보관(`MeshAsset::submeshes`)하고 런타임은 프리미티브별로 드로우합니다. 텍스처(albedo/emissive sRGB, normal/MR 선형)는 전체 밉 체인으로 올리며, 디코딩은 워커 스레드에서 병렬로 합니다.

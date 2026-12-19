@@ -3,6 +3,7 @@
 // created (live and recently destroyed), the resource class whose lifetime is hardest to see
 // from the CPU (a TLAS keeps raw BLAS addresses until it is rebuilt).
 #include "rhi_device_vk.hpp"
+#include "rhi_pipeline_cache_vk.hpp"
 
 #include "yunreal/core/log.hpp"
 
@@ -143,6 +144,12 @@ RhiResourceStats RhiDeviceVk::resource_stats() const {
     s.pipelines = pipelines_.live_count() + compute_pipelines_.live_count() + meshlet_pipelines_.live_count();
     s.accel_structs = accel_structs_.live_count();
     s.cached_binding_sets = static_cast<u32>(binding_set_cache_.size());
+    s.pipelines_created = pipelines_created_.load(std::memory_order_relaxed);
+    s.pipeline_create_ms = static_cast<f64>(pipeline_create_ns_.load(std::memory_order_relaxed)) * 1e-6;
+    s.pipeline_create_max_ms = static_cast<f64>(pipeline_create_max_ns_.load(std::memory_order_relaxed)) * 1e-6;
+    s.pipeline_cache_enabled = vk_pipeline_cache_ != VK_NULL_HANDLE && !pipeline_cache_file_.empty();
+    s.pipeline_cache_loaded_bytes = pipeline_cache_initial_bytes_;
+    s.pipeline_cache_saved_bytes = pipeline_cache_saved_bytes_;
     if (memory_budget_supported_ && vk_physical_device_ != VK_NULL_HANDLE) {
         VkPhysicalDeviceMemoryBudgetPropertiesEXT budget{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT};
         VkPhysicalDeviceMemoryProperties2 props{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2};
@@ -156,6 +163,21 @@ RhiResourceStats RhiDeviceVk::resource_stats() const {
         }
     }
     return s;
+}
+
+Result<u64> RhiDeviceVk::save_pipeline_cache() {
+    if (vk_pipeline_cache_ == VK_NULL_HANDLE || pipeline_cache_file_.empty()) {
+        return u64{0};
+    }
+    const u64 created = pipelines_created_.load(std::memory_order_relaxed);
+    auto saved = detail::save_pipeline_cache_file(pipeline_cache_file_, vkb_device_.device, vk_pipeline_cache_);
+    if (!saved) {
+        log_warn("Pipeline cache not saved: " + describe(saved.error()));
+        return std::unexpected(saved.error());
+    }
+    pipeline_cache_saved_bytes_ = *saved;
+    pipelines_at_last_save_ = created;
+    return *saved;
 }
 
 } // namespace yr::rhi

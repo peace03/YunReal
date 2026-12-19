@@ -3,10 +3,12 @@
 #include "yunreal/asset/dds.hpp"
 #include "yunreal/asset/image_io.hpp"
 #include "yunreal/core/log.hpp"
+#include "yunreal/core/profile.hpp"
 
 #include <chrono>
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <memory>
@@ -26,6 +28,7 @@ namespace {
 
 /// Capture/profile requests render synchronously on the caller thread; bound the work.
 constexpr u32 kMaxFramesPerCall = 600u;
+
 
 [[nodiscard]] f32 half_to_float(u16 h) noexcept {
     const u32 sign = (static_cast<u32>(h) & 0x8000u) << 16u;
@@ -342,6 +345,7 @@ Result<CachedGpuModel*> EngineRuntime::Impl::get_or_upload_model(const std::stri
     if (auto it = mesh_cache.find(key); it != mesh_cache.end()) {
         return &it->second;
     }
+    YR_PROFILE_SCOPE("upload_model_sync");
     std::unordered_set<std::string> cached;
     for (const auto& [tex_key, handle] : texture_cache) {
         cached.insert(tex_key);
@@ -556,6 +560,31 @@ std::optional<std::string> EngineRuntime::Impl::upload_next_texture(PreparedMode
     return key;
 }
 
+std::filesystem::path detail::resolve_pipeline_cache_dir(const std::filesystem::path& configured) {
+    if (!configured.empty()) {
+        return configured;
+    }
+#ifdef _WIN32
+    const auto env = [](const wchar_t* name) {
+        wchar_t* value = nullptr;
+        usize len = 0;
+        std::wstring out;
+        if (_wdupenv_s(&value, &len, name) == 0 && value != nullptr) {
+            out = value;
+        }
+        std::free(value);
+        return out;
+    };
+    if (const std::wstring v = env(L"YR_PIPELINE_CACHE_DIR"); !v.empty()) {
+        return v == L"off" || v == L"0" ? std::filesystem::path{} : std::filesystem::path(v);
+    }
+    if (const std::wstring local = env(L"LOCALAPPDATA"); !local.empty()) {
+        return std::filesystem::path(local) / "YunReal" / "pipeline-cache";
+    }
+#endif
+    return {};
+}
+
 Result<void> EngineRuntime::Impl::initialize_gpu() {
     auto dev_res = rhi::create_rhi_device({
         .backend = rhi::BackendKind::Vulkan,
@@ -565,6 +594,7 @@ Result<void> EngineRuntime::Impl::initialize_gpu() {
         .prefer_mesh_shaders = true,
         .prefer_ray_query = true,
         .window = config.window,
+        .pipeline_cache_dir = detail::resolve_pipeline_cache_dir(config.pipeline_cache_dir),
     });
     if (!dev_res) {
         return std::unexpected(dev_res.error());
@@ -750,45 +780,6 @@ rhi::TextureHandle EngineRuntime::Impl::resolve_aov_texture(
     return render_graph.get_texture(res_name);
 }
 
-/// Renders from `camera` (0 = live) for the guard's lifetime. A warm-up or another viewpoint must
-/// not blend history from the live view, nor leave its own, nor become the reported camera_view.
-struct EngineRuntime::Impl::CaptureViewScope {
-    Impl& self;
-    f32 adapt_time;
-    CameraView view;
-    bool fresh;
-
-    CaptureViewScope(Impl& impl, u64 camera, bool reset)
-        : self(impl), adapt_time(impl.adapt_time_seconds), view(impl.last_camera_view), fresh(reset) {
-        self.capture_camera = camera;
-        reset_history();
-    }
-    CaptureViewScope(const CaptureViewScope&) = delete;
-    CaptureViewScope& operator=(const CaptureViewScope&) = delete;
-    ~CaptureViewScope() {
-        self.capture_camera = 0;
-        self.adapt_time_seconds = adapt_time;
-        self.last_camera_view = view;
-        reset_history();
-    }
-    void reset_history() {
-        if (fresh) {
-            self.postfx_pipeline.reset_history();
-            self.has_prev_view_proj = false;
-        }
-    }
-};
-
-namespace {
-
-/// A camera with a Transform, by scene id or name (see detail::find_scene_entity); 0 if none.
-[[nodiscard]] u64 find_camera_entity(ecs::World& world, std::string_view id) {
-    const u64 found = detail::find_scene_entity<ecs::Camera>(world, id);
-    return found != 0 && flecs::entity(world.raw(), found).has<ecs::Transform>() ? found : 0;
-}
-
-} // namespace
-
 Result<std::vector<std::string>> EngineRuntime::Impl::capture_aov_internal(
     const ai_bridge::AovCaptureRequest& request) {
     if (request.output_dir.empty()) {
@@ -808,7 +799,7 @@ Result<std::vector<std::string>> EngineRuntime::Impl::capture_aov_internal(
     const u32 frames_to_render = (std::max)(1u, request.frames);
     u64 camera = 0;
     if (!request.camera_entity.empty()) {
-        camera = find_camera_entity(world, request.camera_entity);
+        camera = detail::find_camera_entity(world, request.camera_entity);
         if (camera == 0) {
             return make_error(ErrorCode::NotFound,
                               "camera_entity has no Transform + Camera: " + request.camera_entity);
@@ -888,92 +879,6 @@ Result<std::vector<std::string>> EngineRuntime::Impl::capture_aov_internal(
     }
 
     return written_files;
-}
-
-Result<ai_bridge::FrameReport> EngineRuntime::Impl::profile_frame_internal(
-    u32 frames, std::string_view camera_entity) {
-    if (frames > kMaxFramesPerCall) {
-        return make_error(ErrorCode::InvalidArgument, "frames must be <= 600 per call.");
-    }
-    const u32 count = (std::max)(1u, frames);
-    u64 camera = 0;
-    if (!camera_entity.empty()) {
-        camera = find_camera_entity(world, camera_entity);
-        if (camera == 0) {
-            return make_error(ErrorCode::NotFound,
-                              "camera_entity has no Transform + Camera: " + std::string(camera_entity));
-        }
-    }
-    const CaptureViewScope view_scope(*this, camera, camera != 0);
-
-    RuntimeFrameStats latest{};
-    // GPUs downclock when idle and ramp up over ~100 ms of sustained load, which inflated the
-    // first profiled frames 2-3x at 4K. Saturate the GPU with pipelined frames first so the
-    // measured frame runs at steady-state clocks.
-    constexpr u32 kWarmupFrames = 24;
-    for (u32 i = 0; i < kWarmupFrames; ++i) {
-        if (auto r = render_frame_internal({}, false); !r) {
-            return std::unexpected(r.error());
-        }
-    }
-    // Several frames: wall time of each pipelined frame, as the running game paces them.
-    std::vector<f64> samples;
-    if (count > 1) {
-        samples.reserve(count);
-        for (u32 i = 0; i < count; ++i) {
-            const auto begin = std::chrono::steady_clock::now();
-            if (auto r = render_frame_internal({}, false); !r) {
-                return std::unexpected(r.error());
-            }
-            samples.push_back(
-                std::chrono::duration<f64, std::milli>(std::chrono::steady_clock::now() - begin)
-                    .count());
-        }
-    }
-    // One more frame on an idle queue for exact per-pass timings (not part of the samples).
-    auto exact = render_frame_internal({}, true);
-    if (!exact) {
-        return std::unexpected(exact.error());
-    }
-    latest = *exact;
-    if (samples.empty()) {
-        samples.push_back((std::max)(latest.cpu_ms, latest.gpu_ms));
-    }
-    const ai_bridge::FrameTimeStats stats = ai_bridge::compute_frame_time_stats(samples);
-
-    ai_bridge::FrameReport report{};
-    report.frame_index = latest.frame_index;
-    report.width = latest.width;
-    report.height = latest.height;
-    report.total_cpu_ms = latest.cpu_ms;
-    report.total_gpu_ms = latest.gpu_ms;
-    report.vram_used_mb =
-        device ? static_cast<f64>(device->capabilities().dedicated_vram_bytes) / (1024.0 * 1024.0)
-               : 0.0;
-    report.validation_errors = latest.validation_errors;
-    report.validation_layer_active = device && device->validation_layer_active();
-    report.passes = last_pass_reports;
-    report.foliage = latest.foliage;
-    report.grass = latest.grass;
-    report.frames_sampled = stats.frames_sampled;
-    report.p50_ms = stats.p50_ms;
-    report.p95_ms = stats.p95_ms;
-    report.max_ms = stats.max_ms;
-    report.hitch_count = stats.hitch_count;
-    report.mesh_lod_instances.assign(latest.mesh_lod_instances.begin(), latest.mesh_lod_instances.end());
-    report.material_texture_bytes = latest.material_texture_bytes;
-    if (device) {
-        const rhi::RhiResourceStats rs = device->resource_stats();
-        constexpr f64 kMiB = 1024.0 * 1024.0;
-        report.vram_usage_mb = static_cast<f64>(rs.vram_usage_bytes) / kMiB;
-        report.vram_budget_mb = static_cast<f64>(rs.vram_budget_bytes) / kMiB;
-        report.rhi_live_textures = rs.textures;
-        report.rhi_live_buffers = rs.buffers;
-        report.rhi_live_pipelines = rs.pipelines;
-        report.rhi_live_accel_structs = rs.accel_structs;
-        report.rhi_cached_binding_sets = rs.cached_binding_sets;
-    }
-    return report;
 }
 
 } // namespace yr::runtime

@@ -18,6 +18,9 @@ struct PlayerOptions {
     bool enable_rt_gi = false; ///< hardware RT shadows/reflections/GI composited into the frame
     bool rt_gi_half_res = false; ///< trace RT-GI at half resolution (implies enable_rt_gi)
     bool bg_input = false; ///< accept PostMessage-injected input (scripts/bg_input.ps1)
+    /// Phase B2: render the scene off-screen at the end of the loading screen (lazy builds and
+    /// pipelines before the first gameplay frame). --no-prewarm restores the old first frame.
+    bool prewarm = true;
     std::string scene_path = "samples/03_vertical_slice/scenes/arena.yun.scene.json";
     std::string out_dir;
     std::string project_dir;  ///< --project / auto-detected yunreal.project.json folder (UTF-8)

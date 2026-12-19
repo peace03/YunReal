@@ -2,13 +2,17 @@
 // species meshes (with COLOR_0 wind weights) and baked impostors, and feeds the PBR pipeline the
 // per-frame wind (first WindSettings) and interactors (CharacterController feet).
 #include "runtime_internal.hpp"
+#include "yunreal/core/profile.hpp"
 
 #include "yunreal/core/log.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <exception>
 #include <format>
+#include <functional>
+#include <future>
 #include <limits>
 
 namespace yr::runtime {
@@ -177,21 +181,36 @@ void EngineRuntime::Impl::destroy_foliage_gpu() {
     foliage_gpu = {};
 }
 
+namespace detail {
+
+FoliageMeshCpu prepare_foliage_mesh_cpu(const CachedGpuModel& model) {
+    FoliageMeshCpu out{.merged = merge_foliage_model(model), .verts = {}, .pivots = {}};
+    const asset::MeshAsset& m = out.merged.mesh;
+    out.verts.resize(m.vertices.size());
+    std::vector<Vec3> positions(m.vertices.size());
+    for (usize i = 0; i < m.vertices.size(); ++i) {
+        const auto& v = m.vertices[i];
+        out.verts[i] = {.position = v.position, .normal = v.normal, .tangent = v.tangent, .uv0 = v.uv0,
+                        .color = i < m.colors.size() ? m.colors[i] : 0xFFFFFFFFu};
+        positions[i] = Vec3(v.position[0], v.position[1], v.position[2]);
+    }
+    if (!m.vertices.empty() && !m.indices.empty()) {
+        out.pivots = render::foliage::bake_pivots(positions, m.indices);
+    }
+    return out;
+}
+
+} // namespace detail
+
 Result<render::PbrFoliageMesh> EngineRuntime::Impl::upload_foliage_mesh(const std::string& key,
-                                                                        const ecs::FoliageSpecies& species) {
-    auto model = get_or_upload_model(key);
-    if (!model) return std::unexpected(model.error());
-    detail::FoliageMergedMesh merged = detail::merge_foliage_model(**model);
+                                                                        const ecs::FoliageSpecies& species,
+                                                                        const detail::FoliageMeshCpu& cpu) {
+    const detail::FoliageMergedMesh& merged = cpu.merged;
     const asset::MeshAsset& m = merged.mesh;
     if (m.vertices.empty() || m.indices.empty()) {
         return make_error(ErrorCode::InvalidArgument, "Foliage mesh has no geometry.", key);
     }
-    std::vector<render::FoliageVertex> verts(m.vertices.size());
-    for (usize i = 0; i < verts.size(); ++i) {
-        const auto& v = m.vertices[i];
-        verts[i] = {.position = v.position, .normal = v.normal, .tangent = v.tangent, .uv0 = v.uv0,
-                    .color = i < m.colors.size() ? m.colors[i] : 0xFFFFFFFFu};
-    }
+    const std::vector<render::FoliageVertex>& verts = cpu.verts;
     const auto upload = [&](std::span<const u8> bytes, bool vertex) -> Result<rhi::BufferHandle> {
         auto b = device->create_buffer({.size_bytes = bytes.size(), .vertex_buffer = vertex, .index_buffer = !vertex,
                                         .debug_name = "foliage_mesh"});
@@ -207,11 +226,7 @@ Result<render::PbrFoliageMesh> EngineRuntime::Impl::upload_foliage_mesh(const st
     if (!ib) return std::unexpected(ib.error());
     render::PbrFoliageMesh out{.vertex_buffer = *vb, .index_buffer = *ib, .has_colors = !m.colors.empty()};
     // Pivot Painter elements (used when the species turns pivot_wind on): ids, then elements.
-    std::vector<Vec3> positions(m.vertices.size());
-    for (usize i = 0; i < positions.size(); ++i) {
-        positions[i] = Vec3(m.vertices[i].position[0], m.vertices[i].position[1], m.vertices[i].position[2]);
-    }
-    const render::FoliagePivots pivots = render::foliage::bake_pivots(positions, m.indices);
+    const render::FoliagePivots& pivots = cpu.pivots;
     if (!pivots.elements.empty()) {
         // The shaders read uint4 entries: elements start on a 16-byte boundary.
         std::vector<u32> words(pivots.vertex_element);
@@ -237,7 +252,7 @@ Result<render::PbrFoliageMesh> EngineRuntime::Impl::upload_foliage_mesh(const st
             leaves += render::foliage_pivot_leaf(e.parent_flags) ? 1u : 0u;
         }
         log_info(std::format("Foliage pivots {}: {} elements ({} leaves, max depth {}), {} of {} vertices on the trunk",
-                             key, pivots.elements.size(), leaves, depth, pivots.trunk_vertices, positions.size()));
+                             key, pivots.elements.size(), leaves, depth, pivots.trunk_vertices, m.vertices.size()));
     }
     for (const auto& p : merged.parts) out.parts.push_back({p.first_index, p.index_count, p.material});
     const detail::MaterialTextureLoaderScope material_textures(
@@ -264,6 +279,7 @@ Result<void> EngineRuntime::Impl::build_foliage(const ecs::Transform& tr, const 
     if (f.species.empty() || f.species.size() > render::kMaxFoliageSpecies || f.placement_masks.size() > 2u) {
         return make_error(ErrorCode::InvalidArgument, "FoliageField needs 1-16 species and at most 2 placement masks.");
     }
+    YR_PROFILE_ZONE(zone_inputs, "foliage_load_inputs");
     auto heights = detail::load_terrain_heights(active_scene_dir, t);
     if (!heights) return std::unexpected(heights.error());
     std::vector<asset::ImageRgba8> splat_images;
@@ -299,6 +315,8 @@ Result<void> EngineRuntime::Impl::build_foliage(const ecs::Transform& tr, const 
             }
         }
     }
+    zone_inputs.end();
+    YR_PROFILE_ZONE(zone_scatter, "foliage_scatter");
     const auto scattered = render::foliage::scatter_foliage(
         scatter_field, {.heights = *heights, .width = t.heightmap_width, .depth = t.heightmap_height,
             .spacing_m = t.sample_spacing_m, .origin = tr.position, .holes = holes},
@@ -317,6 +335,7 @@ Result<void> EngineRuntime::Impl::build_foliage(const ecs::Transform& tr, const 
                              i, f.species[i].mesh, f.species[i].density_per_m2, std::lround(kept * 100.0),
                              f.max_instances, b.kept, b.requested));
     }
+    zone_scatter.end();
     render::PbrFoliageData& d = foliage_gpu.data;
     d.instance_count = static_cast<u32>(scattered.instances.size());
     if (d.instance_count > 0u) {
@@ -331,20 +350,47 @@ Result<void> EngineRuntime::Impl::build_foliage(const ecs::Transform& tr, const 
     }
     const detail::MaterialTextureLoaderScope material_textures(
         [this](const std::filesystem::path& path, bool srgb) { return get_or_upload_texture(path, srgb); });
+    // Phase B2: models resident first (preloaded, else loaded here), then the CPU half of every
+    // distinct mesh on worker threads; uploads stay in species order on this thread.
+    YR_PROFILE_ZONE(zone_prep, "foliage_mesh_prep");
+    std::vector<std::string> mesh_keys;
+    for (const ecs::FoliageSpecies& src : f.species) {
+        for (const std::string* k : {&src.mesh, &src.lod1_mesh}) {
+            if (!k->empty() && std::ranges::find(mesh_keys, *k) == mesh_keys.end()) mesh_keys.push_back(*k);
+        }
+    }
+    std::vector<std::future<detail::FoliageMeshCpu>> jobs;
+    for (const std::string& k : mesh_keys) {
+        auto model = get_or_upload_model(k);
+        if (!model) return std::unexpected(model.error());
+        jobs.push_back(std::async(std::launch::async, detail::prepare_foliage_mesh_cpu, std::cref(**model)));
+    }
+    std::vector<detail::FoliageMeshCpu> mesh_cpu;
+    mesh_cpu.reserve(jobs.size());
+    try {
+        for (auto& j : jobs) mesh_cpu.push_back(j.get());
+    } catch (const std::exception& e) {
+        return make_error(ErrorCode::OutOfMemory, std::string("Foliage mesh preparation failed: ") + e.what());
+    }
+    const auto cpu_of = [&](const std::string& k) -> const detail::FoliageMeshCpu& {
+        return mesh_cpu[static_cast<usize>(std::ranges::find(mesh_keys, k) - mesh_keys.begin())];
+    };
+    zone_prep.end();
     for (usize i = 0; i < f.species.size(); ++i) {
         const ecs::FoliageSpecies& src = f.species[i];
         render::PbrFoliageSpecies sp{.first_instance = scattered.ranges[i][0], .instance_count = scattered.ranges[i][1]};
-        auto lod0 = upload_foliage_mesh(src.mesh, src);
+        YR_PROFILE_ZONE(zone_meshes, "foliage_species_meshes");
+        auto lod0 = upload_foliage_mesh(src.mesh, src, cpu_of(src.mesh));
         if (!lod0) return std::unexpected(lod0.error());
         sp.lod0 = std::move(*lod0);
         if (!src.lod1_mesh.empty()) {
-            auto lod1 = upload_foliage_mesh(src.lod1_mesh, src);
+            auto lod1 = upload_foliage_mesh(src.lod1_mesh, src, cpu_of(src.lod1_mesh));
             if (!lod1) return std::unexpected(lod1.error());
             sp.lod1 = std::move(*lod1);
         }
-        auto model = get_or_upload_model(src.mesh);
-        if (!model) return std::unexpected(model.error());
-        sp.bounds = mesh_bounds(detail::merge_foliage_model(**model).mesh);
+        sp.bounds = mesh_bounds(cpu_of(src.mesh).merged.mesh);
+        zone_meshes.end();
+        YR_PROFILE_SCOPE("foliage_impostor_bake");
         if (src.impostor_distance_m > 0.0f) {
             auto imp = pbr_pipeline.bake_foliage_impostor(*device, sp.lod0, sp.bounds);
             if (!imp) return std::unexpected(imp.error());

@@ -62,7 +62,7 @@ void RhiCommandListVk::dispatch_indirect(BufferHandle indirect_buffer, u64 offse
         return;
     }
     const auto offset = static_cast<uint32_t>(offset_bytes);
-    recorded_ops_.push_back([this, vol = std::move(volatile_ops_), state, offset](nvrhi::ICommandList& cmd) {
+    recorded_ops_.push_back([this, vol = volatile_ops_, state, offset](nvrhi::ICommandList& cmd) {
         apply_volatile_ops(cmd, vol);
         cmd.setComputeState(state);
         cmd.dispatchIndirect(offset);
@@ -117,13 +117,13 @@ void RhiCommandListVk::draw_indexed_indirect(BufferHandle indirect_buffer, u64 o
         return;
     }
 
-    nvrhi::GraphicsState state = current_graphics_state_;
+    const u32 state_index = stash_graphics_state(current_graphics_state_);
     current_graphics_state_.setIndirectParams(nullptr);
     const auto offset = static_cast<uint32_t>(offset_bytes);
-    recorded_ops_.push_back([this, vol = std::move(volatile_ops_), state, offset,
+    recorded_ops_.push_back([this, vol = volatile_ops_, state_index, offset,
                              draw_count](nvrhi::ICommandList& cmd) {
         apply_volatile_ops(cmd, vol);
-        cmd.setGraphicsState(state);
+        cmd.setGraphicsState(recorded_graphics_states_[state_index]);
         cmd.drawIndexedIndirect(offset, draw_count);
     });
     current_pass_draw_calls_ += draw_count;
@@ -173,7 +173,7 @@ void RhiCommandListVk::dispatch_mesh(u32 groups_x, u32 groups_y, u32 groups_z) {
     if (!build_binding_sets(p->binding_layouts, state.bindings, "dispatch_mesh", BindPoint::Meshlet)) {
         return;
     }
-    recorded_ops_.push_back([this, vol = std::move(volatile_ops_), state, groups_x, groups_y,
+    recorded_ops_.push_back([this, vol = volatile_ops_, state, groups_x, groups_y,
                              groups_z](nvrhi::ICommandList& cmd) {
         apply_volatile_ops(cmd, vol);
         cmd.setMeshletState(state);
@@ -223,7 +223,7 @@ void RhiCommandListVk::dispatch_mesh_indirect(BufferHandle indirect_buffer, u64 
         return;
     }
     const auto offset = static_cast<uint32_t>(offset_bytes);
-    recorded_ops_.push_back([this, vol = std::move(volatile_ops_), state, offset,
+    recorded_ops_.push_back([this, vol = volatile_ops_, state, offset,
                              max_draw_count](nvrhi::ICommandList& cmd) {
         apply_volatile_ops(cmd, vol);
         cmd.setMeshletState(state);

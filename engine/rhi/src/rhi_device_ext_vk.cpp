@@ -89,6 +89,7 @@ Result<MeshletPipelineHandle> RhiDeviceVk::create_meshlet_pipeline(
         nvrhi_desc.addBindingLayout(info.layout);
     }
 
+    const PipelineCreateTimer timer(*this);
     nvrhi::MeshletPipelineHandle pipeline = nvrhi_device_->createMeshletPipeline(nvrhi_desc, fb_info);
     if (!pipeline) {
         return make_error(ErrorCode::RhiError, "Failed to create NVRHI meshlet pipeline.");

@@ -1,5 +1,7 @@
 add_library(yr_core STATIC
+    src/heap_stats.cpp
     src/logging.cpp
+    src/profile.cpp
     src/jobs.cpp
     src/rng.cpp
     src/source_path.cpp
@@ -23,3 +25,14 @@ target_link_libraries(yr_core
         spdlog::spdlog
         Taskflow
 )
+
+# Phase B2: optional Tracy backend for YR_PROFILE_SCOPE (only profile.cpp sees Tracy).
+if(YR_ENABLE_TRACY)
+    target_link_libraries(yr_core PRIVATE Tracy::TracyClient)
+    set_property(SOURCE src/profile.cpp APPEND PROPERTY COMPILE_DEFINITIONS YR_ENABLE_TRACY=1)
+endif()
+
+# Counting global operator new/delete (heap_stats.hpp). Link into executables only.
+add_library(yr_heap_tracking OBJECT src/heap_tracking_new.cpp)
+add_library(yr::heap_tracking ALIAS yr_heap_tracking)
+target_link_libraries(yr_heap_tracking PRIVATE yr_core)

@@ -1,4 +1,5 @@
 #include "rdg_internal.hpp"
+#include "yunreal/core/profile.hpp"
 
 #include <algorithm>
 
@@ -225,6 +226,7 @@ Result<void> RenderGraph::execute(rhi::IRhiDevice& device,
         if (!entry.callback) {
             continue;
         }
+        const profile::ScopedZone zone(profile::zones_wanted() ? profile::intern_site(entry.desc.name) : nullptr);
         if (auto res = entry.callback(cmd_list, ctx); !res) {
             return res;
         }

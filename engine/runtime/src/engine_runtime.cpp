@@ -312,7 +312,16 @@ Result<ai_bridge::FrameReport> EngineRuntime::profile_frame(u32 frames,
         return make_error(ErrorCode::InvalidArgument,
                           "EngineRuntime must be initialized before profile_frame().");
     }
-    return impl_->profile_frame_internal(frames, camera_entity);
+    return impl_->profile_frame_internal(
+        ai_bridge::ProfileFrameRequest{.frames = frames, .camera_entity = std::string(camera_entity)});
+}
+
+Result<ai_bridge::FrameReport> EngineRuntime::profile_frame(const ai_bridge::ProfileFrameRequest& request) {
+    if (!impl_ || !impl_->initialized) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "EngineRuntime must be initialized before profile_frame().");
+    }
+    return impl_->profile_frame_internal(request);
 }
 
 const std::vector<ai_bridge::PassTimingReport>& EngineRuntime::last_pass_reports() const noexcept {

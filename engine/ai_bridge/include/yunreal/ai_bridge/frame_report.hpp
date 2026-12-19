@@ -56,6 +56,7 @@ struct FrameTimeStats {
     u32 frames_sampled = 0;
     f64 p50_ms = 0.0;
     f64 p95_ms = 0.0;
+    f64 p99_ms = 0.0;
     f64 max_ms = 0.0;
     u32 hitch_count = 0; ///< samples above kHitchThresholdMs
 };
@@ -75,6 +76,7 @@ struct FrameTimeStats {
     stats.frames_sampled = static_cast<u32>(sorted.size());
     stats.p50_ms = rank(0.50);
     stats.p95_ms = rank(0.95);
+    stats.p99_ms = rank(0.99);
     stats.max_ms = sorted.back();
     stats.hitch_count = static_cast<u32>(
         std::ranges::count_if(sorted, [](f64 ms) { return ms > kHitchThresholdMs; }));
@@ -111,6 +113,44 @@ struct FrameReport {
     u32 rhi_live_pipelines = 0;
     u32 rhi_live_accel_structs = 0;
     u32 rhi_cached_binding_sets = 0;
+    /// Phase B2 stutter / frame-pacing QA (render.profile_frame). Percentiles are nearest-rank over
+    /// the sampled frames (warmup excluded).
+    f64 p99_ms = 0.0;
+    u32 warmup_frames = 0;
+    /// Heap counts need an executable linked with yr::heap_tracking (player, editor, runtime tests).
+    bool heap_tracking_active = false;
+    u64 heap_allocs_p50 = 0; ///< operator new calls per sampled frame
+    u64 heap_allocs_p99 = 0;
+    u64 heap_allocs_max = 0;
+    u64 heap_bytes_p99 = 0;  ///< bytes requested per sampled frame
+    u64 heap_bytes_max = 0;
+    u32 pipelines_created = 0;     ///< pipelines created during the sampled frames (first-use stutter)
+    f64 pipeline_create_ms = 0.0;  ///< wall time inside those creations
+    u64 pipelines_created_total = 0;      ///< since device creation (startup + scene loads)
+    f64 pipeline_create_total_ms = 0.0;
+    f64 pipeline_create_max_ms = 0.0;     ///< slowest single creation since device creation
+    bool pipeline_cache_enabled = false;  ///< persistent Vulkan pipeline cache on (RhiDeviceDesc)
+    u64 pipeline_cache_loaded_bytes = 0;  ///< pipeline cache fed at device creation (0 = cold)
+    /// include_samples: one entry per sampled frame.
+    std::vector<f64> frame_ms;
+    std::vector<f64> frame_cpu_ms;
+    std::vector<u64> frame_heap_allocs;
+    std::vector<u32> frame_pipelines;
+    std::vector<u32> frame_model_uploads;
+    /// trace_path: Chrome trace written for the sampled frames (YR_PROFILE_SCOPE zones).
+    std::string trace_path;
+    u32 trace_zones = 0;
+};
+
+/// render.profile_frame options beyond frames / camera_entity (Phase B2).
+struct ProfileFrameRequest {
+    u32 frames = 1;
+    std::string camera_entity;
+    /// Frames rendered (not sampled) first to reach steady GPU clocks. 0 measures the very next
+    /// frames, e.g. first-use stutter right after scene.load.
+    u32 warmup_frames = 24;
+    bool include_samples = false; ///< per-frame arrays in the report
+    std::string trace_path;       ///< non-empty: write a Chrome trace of the sampled frames there
 };
 
 struct AovCaptureRequest {

@@ -14,6 +14,8 @@
 #include <glaze/json/schema.hpp>
 #include <memory>
 #include <optional>
+#include <format>
+#include <chrono>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -87,6 +89,13 @@ struct ScenePatchParams {
 struct ProfileFrameParams {
     u32 frames = 1;
     std::string camera_entity;
+    std::optional<u32> warmup_frames;
+    bool include_samples = false;
+    std::string trace_path;
+};
+
+struct PrewarmParams {
+    u32 frames = 2;
 };
 
 struct CompareGoldenParams {
@@ -479,8 +488,11 @@ void register_default_tools(IMcpToolRegistry& registry,
         McpToolInfo{
             .name = "render.profile_frame",
             .description = "Profiles GPU and CPU frame metrics. frames > 1 samples that many consecutive frames "
-                           "(p50/p95/max/hitch_count); camera_entity measures from that camera.",
-            .input_schema_json = R"({"type":"object","properties":{"frames":{"type":"integer","default":1,"minimum":0,"maximum":600},"camera_entity":{"type":"string"}}})",
+                           "(p50/p95/p99/max/hitch_count, heap allocations and pipeline creations per frame); "
+                           "camera_entity measures from that camera. warmup_frames (default 24, 0 = measure the "
+                           "very next frames, e.g. first-use stutter after scene.load), include_samples returns "
+                           "per-frame arrays, trace_path writes a Chrome trace of the sampled frames.",
+            .input_schema_json = R"({"type":"object","properties":{"frames":{"type":"integer","default":1,"minimum":0,"maximum":600},"camera_entity":{"type":"string"},"warmup_frames":{"type":"integer","default":24,"minimum":0,"maximum":600},"include_samples":{"type":"boolean","default":false},"trace_path":{"type":"string"}}})",
         },
         [hooks](std::string_view params_json) -> Result<std::string> {
             ProfileFrameParams p{};
@@ -489,6 +501,28 @@ void register_default_tools(IMcpToolRegistry& registry,
                     return make_error(ErrorCode::ParseError,
                                       "Failed to parse render.profile_frame parameters.");
                 }
+            }
+            if (p.warmup_frames && *p.warmup_frames > 600) {
+                return make_error(ErrorCode::InvalidArgument, "warmup_frames must be <= 600.");
+            }
+            if (!p.trace_path.empty()) {
+                if (auto ok = guard_path(hooks, p.trace_path); !ok) {
+                    return std::unexpected(ok.error());
+                }
+            }
+            if (hooks.profile_frame_ex) {
+                ProfileFrameRequest req{.frames = p.frames,
+                                        .camera_entity = p.camera_entity,
+                                        .include_samples = p.include_samples,
+                                        .trace_path = p.trace_path};
+                if (p.warmup_frames) {
+                    req.warmup_frames = *p.warmup_frames;
+                }
+                auto rep_res = hooks.profile_frame_ex(req);
+                if (!rep_res) {
+                    return std::unexpected(rep_res.error());
+                }
+                return frame_report_to_json(*rep_res);
             }
             if (hooks.profile_frame) {
                 auto rep_res = hooks.profile_frame(p.frames, p.camera_entity);
@@ -509,6 +543,39 @@ void register_default_tools(IMcpToolRegistry& registry,
                 .passes = {},
             };
             return frame_report_to_json(baseline);
+        });
+
+    // Phase B2: scene.prewarm (lazy builds + pipelines before the first measured / visible frame).
+    registry.register_tool(
+        McpToolInfo{
+            .name = "scene.prewarm",
+            .description = "Preloads the scene's models (as the player's loading screen does), then renders "
+                           "off-screen frames (history reset afterwards) so the lazy GPU builds (terrain, foliage "
+                           "scatter, impostors) and pipelines are created now instead of stalling the first visible "
+                           "frame. frames 0 = preload only. Saves the pipeline cache. Returns pipelines_created.",
+            .input_schema_json = R"({"type":"object","properties":{"frames":{"type":"integer","default":2,"minimum":0,"maximum":16}}})",
+        },
+        [hooks](std::string_view params_json) -> Result<std::string> {
+            PrewarmParams p{};
+            if (!params_json.empty()) {
+                if (auto ec = glz::read_json(p, params_json); ec) {
+                    return make_error(ErrorCode::ParseError, "Failed to parse scene.prewarm parameters.");
+                }
+            }
+            if (p.frames > 16) {
+                return make_error(ErrorCode::InvalidArgument, "frames must be in [0, 16].");
+            }
+            if (!hooks.prewarm_scene) {
+                return make_error(ErrorCode::NotImplemented, "scene.prewarm needs a live runtime.");
+            }
+            const auto t0 = std::chrono::steady_clock::now();
+            auto created = hooks.prewarm_scene(p.frames);
+            if (!created) {
+                return std::unexpected(created.error());
+            }
+            const f64 ms = std::chrono::duration<f64, std::milli>(std::chrono::steady_clock::now() - t0).count();
+            return std::format(R"({{"ok":true,"frames":{},"pipelines_created":{},"elapsed_ms":{:.1f}}})", p.frames,
+                               *created, ms);
         });
 
     // 6. render.compare_golden

@@ -148,9 +148,13 @@ private:
     /// for sets whose handle changed since the previous state; with the ring offset out of the
     /// key, a set can stay the same where the (buffer, offset) set used to change, so those
     /// sets are re-required explicitly, keeping the barriers the old keys produced.
+    /// Ranges into volatile_writes_ / volatile_restates_ (flat per command list, so recording an
+    /// op allocates nothing per draw; item 180).
     struct VolatileOps {
-        std::vector<VolatileWrite> writes;
-        std::vector<nvrhi::IBindingSet*> restates;
+        u32 write_begin = 0;
+        u32 write_count = 0;
+        u32 restate_begin = 0;
+        u32 restate_count = 0;
     };
     void apply_volatile_ops(nvrhi::ICommandList& cmd, const VolatileOps& ops);
     /// Per binding set of the previous op on the current bind point: its handle and the
@@ -216,7 +220,22 @@ private:
     std::vector<std::function<void(nvrhi::ICommandList&)>> recorded_ops_;
     /// Filled by build_binding_sets; the recorded op that follows takes it.
     VolatileOps volatile_ops_;
+    std::vector<VolatileWrite> volatile_writes_;
+    std::vector<nvrhi::IBindingSet*> volatile_restates_;
     std::vector<VolatilePrevSet> volatile_prev_sets_;
+    /// build_binding_sets scratch, swapped with volatile_prev_sets_ (capacity kept across calls).
+    std::vector<VolatilePrevSet> scratch_sets_;
+    std::vector<u8> scratch_set_flags_;
+    std::vector<nvrhi::BindingSetDesc> scratch_set_descs_;
+    /// Graphics states of recorded draws: a draw op captures its index, which keeps the
+    /// std::function in its small buffer (a captured GraphicsState is a heap block per draw).
+    std::vector<nvrhi::GraphicsState> recorded_graphics_states_;
+    [[nodiscard]] u32 stash_graphics_state(const nvrhi::GraphicsState& state);
+    struct RecordedDispatch {
+        nvrhi::ComputeState state;
+        nvrhi::TimerQueryHandle timer;
+    };
+    std::vector<RecordedDispatch> recorded_dispatches_;
     /// Record-time mirror of what encoding will do (ops encode in record order): the source of
     /// each volatile buffer's latest version, and the bind point of the last op. A write is
     /// skipped only when the latest version already holds the same source and the op uses the

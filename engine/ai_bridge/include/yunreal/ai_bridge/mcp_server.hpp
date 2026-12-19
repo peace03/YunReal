@@ -40,6 +40,12 @@ struct McpEngineHooks {
     std::function<Result<std::vector<std::string>>(const AovCaptureRequest&)> capture_aov;
     /// camera_entity empty = the live primary camera.
     std::function<Result<FrameReport>(u32 frames, std::string_view camera_entity)> profile_frame;
+    /// Phase B2: full render.profile_frame request (warmup, samples, trace). Preferred over
+    /// profile_frame when set.
+    std::function<Result<FrameReport>(const ProfileFrameRequest& request)> profile_frame_ex;
+    /// Phase B2 scene.prewarm: off-screen frames that run the scene's lazy builds and pipeline
+    /// creation now; returns the pipelines created.
+    std::function<Result<u32>(u32 frames)> prewarm_scene;
     std::function<Result<std::string>(std::string_view shader_path)> recompile_shader;
 
     // Phase 4 runtime & live-editor synchronization hooks.

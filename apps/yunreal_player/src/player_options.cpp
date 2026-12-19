@@ -211,6 +211,7 @@ void print_player_usage() {
         << "                       (needs VK_KHR_ray_query; also enabled by --aov gi_irradiance)\n"
         << "  --rt-gi-half-res     --rt-gi traced at half resolution, bilaterally upsampled\n"
         << "  --bg-input           Accept input posted by scripts/bg_input.ps1 (no real mouse/keyboard)\n"
+        << "  --no-prewarm         Skip the off-screen warm-up frame at the end of the loading screen\n"
         << "  --help, -h           Show this help message\n";
 }
 
@@ -259,6 +260,10 @@ Result<PlayerOptions> parse_player_options(int argc, char** argv) {
         }
         if (arg == "--bg-input") {
             opts.bg_input = true;
+            continue;
+        }
+        if (arg == "--no-prewarm") {
+            opts.prewarm = false;
             continue;
         }
         if (arg == "--scene") {

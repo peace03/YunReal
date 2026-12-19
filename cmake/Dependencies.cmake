@@ -89,6 +89,20 @@ if(YR_ENABLE_RHI OR YR_ENABLE_ASSETS)
     endif()
 endif()
 
+if(YR_ENABLE_TRACY)
+    # Phase B2 profiler client (BSD-3-Clause, THIRD_PARTY_LICENSES.md). Zones are sent only while a
+    # Tracy viewer is connected (TRACY_ON_DEMAND).
+    CPMAddPackage(
+        NAME tracy
+        GITHUB_REPOSITORY wolfpld/tracy
+        GIT_TAG v0.12.2
+        OPTIONS
+            "TRACY_ENABLE ON"
+            "TRACY_ON_DEMAND ON"
+            "TRACY_STATIC ON"
+    )
+endif()
+
 if(YR_ENABLE_RHI)
     CPMAddPackage(
         NAME vk-bootstrap

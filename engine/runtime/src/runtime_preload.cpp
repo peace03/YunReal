@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <chrono>
 #include <exception>
+#include <thread>
 
 namespace yr::runtime {
 
@@ -25,12 +26,71 @@ void EngineRuntime::begin_preload() {
     }
     Impl& im = *impl_;
     im.preload = {}; // joins whatever an earlier preload left in flight
-    im.world.raw().each([&](flecs::entity, const ecs::MeshRenderer& mr) {
-        const std::string key = mr.mesh.empty() ? "procedural://uv_sphere" : mr.mesh;
-        if (mr.visible && !im.mesh_cache.contains(key) && std::ranges::find(im.preload.keys, key) == im.preload.keys.end()) {
+    const auto add = [&](const std::string& key) {
+        if (!key.empty() && !im.mesh_cache.contains(key) &&
+            std::ranges::find(im.preload.keys, key) == im.preload.keys.end()) {
             im.preload.keys.push_back(key);
         }
+    };
+    im.world.raw().each([&](flecs::entity, const ecs::MeshRenderer& mr) {
+        if (mr.visible) {
+            add(mr.mesh.empty() ? "procedural://uv_sphere" : mr.mesh);
+        }
     });
+    // Phase B2: FoliageField species meshes go through the same model cache (build_foliage ->
+    // get_or_upload_model); parsed on the workers here, they no longer stall the first frame.
+    im.world.raw().each([&](flecs::entity, const ecs::FoliageField& field) {
+        if (!field.visible) {
+            return;
+        }
+        for (const ecs::FoliageSpecies& sp : field.species) {
+            add(sp.mesh);
+            add(sp.lod1_mesh);
+        }
+    });
+}
+
+Result<u32> EngineRuntime::prewarm_frames(u32 frames) {
+    if (!impl_ || !impl_->initialized) {
+        return make_error(ErrorCode::InvalidArgument, "EngineRuntime must be initialized before prewarm_frames().");
+    }
+    Impl& im = *impl_;
+    // Models first, on the preload threads (a no-op after a finished loading screen preload).
+    begin_preload();
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::minutes(10);
+    while (!poll_preload().finished && std::chrono::steady_clock::now() < deadline) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    if (!im.device || !im.pbr_initialized) {
+        return u32{0};
+    }
+    const u64 pso_before = im.device->pipeline_create_counters().created;
+    {
+        // Rendered like a capture: TAA / exposure history is reset afterwards, so the first visible
+        // frame matches a cold start except that every lazy build and pipeline already exists.
+        // Effects do not advance and the frame counter (TAA jitter / noise phase) is restored.
+        const Impl::CaptureViewScope scope(im, 0, true);
+        const u64 frame_index = im.frame_index;
+        const bool capturing = im.capture_in_progress;
+        im.capture_in_progress = true; // particles_frozen(): VFX / particles keep their state
+        Result<void> rendered{};
+        for (u32 i = 0; i < frames && rendered; ++i) {
+            if (auto r = im.render_frame_internal({}, false); !r) {
+                rendered = std::unexpected(r.error());
+            }
+        }
+        im.device->wait_for_submission(im.device->last_submission_id());
+        im.capture_in_progress = capturing;
+        im.frame_index = frame_index;
+        if (!rendered) {
+            return std::unexpected(rendered.error());
+        }
+    }
+    const u32 created = static_cast<u32>(im.device->pipeline_create_counters().created - pso_before);
+    if (auto saved = im.device->save_pipeline_cache(); !saved) {
+        log_warn("Pipeline cache not saved after prewarm: " + describe(saved.error()));
+    }
+    return created;
 }
 
 PreloadProgress EngineRuntime::poll_preload() {

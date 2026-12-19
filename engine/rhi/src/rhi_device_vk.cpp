@@ -25,12 +25,14 @@ VULKAN_HPP_DEFAULT_DISPATCH_LOADER_DYNAMIC_STORAGE
 #include "rhi_device_vk.hpp"
 #include "rhi_command_list_vk.hpp"
 #include "rhi_format_utils.hpp"
+#include "rhi_pipeline_cache_vk.hpp"
 #include "yunreal/core/log.hpp"
 
 #include <nvrhi/vulkan.h>
 #include <nvrhi/validation.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstring>
 #include <limits>
 #include <map>
@@ -154,6 +156,9 @@ RhiDeviceVk::RhiDeviceVk(RhiDeviceDesc desc)
 RhiDeviceVk::~RhiDeviceVk() {
     pending_uploads_.reset(); // never submitted: nothing to wait for
     (void)wait_idle_checked();
+    if (pipeline_cache_dirty()) {
+        (void)save_pipeline_cache(); // before NVRHI destroys its VkPipelineCache
+    }
     free_command_lists_.clear();
     // Release every NVRHI object this class still owns while the NVRHI device is alive: they
     // would otherwise be destroyed as members *after* nvrhi_device_ is reset below (timer
@@ -426,7 +431,23 @@ Result<void> RhiDeviceVk::initialize() {
     nvrhi_desc.deviceExtensions = dev_ext_ptrs.data();
     nvrhi_desc.numDeviceExtensions = dev_ext_ptrs.size();
 
-    nvrhi::vulkan::DeviceHandle raw_device = nvrhi::vulkan::createDevice(nvrhi_desc);
+    // Phase B2: feed the pipeline cache saved by the previous run (see rhi_pipeline_cache_vk.hpp).
+    std::vector<u8> pipeline_cache_initial;
+    if (!desc_.pipeline_cache_dir.empty()) {
+        pipeline_cache_file_ = detail::pipeline_cache_file(desc_.pipeline_cache_dir, phys_device.properties);
+        std::string note;
+        pipeline_cache_initial = detail::load_pipeline_cache_file(pipeline_cache_file_, phys_device.properties, note);
+        if (pipeline_cache_initial.empty() && !note.empty()) {
+            log_info("Pipeline cache: " + note + " (" + pipeline_cache_file_.string() + ")");
+        }
+    }
+    nvrhi::vulkan::DeviceHandle raw_device;
+    {
+        const detail::PipelineCacheCreateHook hook(pipeline_cache_initial);
+        raw_device = nvrhi::vulkan::createDevice(nvrhi_desc);
+        vk_pipeline_cache_ = hook.created();
+        pipeline_cache_initial_bytes_ = hook.initial_data_accepted() ? pipeline_cache_initial.size() : 0;
+    }
     if (!raw_device) {
         return make_error(ErrorCode::RhiError, "Failed to create NVRHI Vulkan device.");
     }
@@ -706,6 +727,7 @@ Result<PipelineHandle> RhiDeviceVk::create_graphics_pipeline(const GraphicsPipel
         nvrhi_desc.addBindingLayout(info.layout);
     }
 
+    const PipelineCreateTimer timer(*this);
     nvrhi::GraphicsPipelineHandle pipeline =
         nvrhi_device_->createGraphicsPipeline(nvrhi_desc, fb_info);
     if (!pipeline) {
@@ -760,6 +782,7 @@ Result<ComputePipelineHandle> RhiDeviceVk::create_compute_pipeline(
         nvrhi_desc.addBindingLayout(info.layout);
     }
 
+    const PipelineCreateTimer timer(*this);
     nvrhi::ComputePipelineHandle pipeline = nvrhi_device_->createComputePipeline(nvrhi_desc);
     if (!pipeline) {
         return make_error(ErrorCode::RhiError, "Failed to create NVRHI compute pipeline.");

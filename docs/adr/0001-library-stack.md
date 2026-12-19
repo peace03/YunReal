@@ -21,6 +21,7 @@
 | **10. Skeletal Animation** | **ozz-animation** | MIT | Assimp skinning, custom | Renderer-agnostic SIMD job-based skeleton sampling/blending (`SamplingJob`, `BlendingJob`, `LocalToModelJob`) with offline `gltf2ozz` pipeline. |
 | **11. Audio** | **miniaudio** | MIT-0 / Unlicense | FMOD, Wwise, SoLoud | Single-header/pure-C, zero external SDK licensing restrictions, built-in 3D spatialization and node-based DSP graph. |
 | **12. Telemetry / Testing / Visual Diff** | **spdlog** + **Catch2 v3** + **NVIDIA FLIP** + **Dear ImGui / ImGuizmo** (+ optional **Tracy**) | MIT / BSL-1.0 / BSD-3 | fmtlog, doctest, SSIM-only, raw Win32 | `Catch2` gives fast CTest integration; `NVIDIA FLIP` measures human-perceived rendering regression differences (far superior to raw PSNR/MSE for TAA/RT/lighting); `Dear ImGui` (docking, FreeType 2.13.3 정적 링크 — FTL 라이선스 선택, 컬러 이모지 렌더링용) + `ImGuizmo` enable rapid live viewport tooling. |
+| **12a. Profiler (선택)** | **wolfpld/tracy** v0.12.2 (`-DYR_ENABLE_TRACY=ON`일 때만, TRACY_ON_DEMAND) | BSD-3-Clause | Optick, Superluminal(상용), 자체 Chrome trace만 | 항목 180. 기본 계측은 자체 경량 구역(`yunreal/core/profile.hpp`, Chrome trace + 구역별 힙 수)이고, 같은 구역 정보를 실시간 뷰어로 보고 싶을 때만 Tracy 백엔드를 켠다. 기본 빌드에는 들어가지 않는다. |
 | **13. Dependency Manager** | **CPM.cmake** + shared `CPM_SOURCE_CACHE` | MIT | `vcpkg`, Git submodules | Zero global machine lock-in; pinning exact Git tags + local cache (`%LOCALAPPDATA%/YunReal/cpm-cache`) lets multiple Orca Git worktrees configure in seconds offline/cached. |
 
 ## Consequences

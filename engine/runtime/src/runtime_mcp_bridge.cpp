@@ -165,6 +165,11 @@ void EngineRuntime::Impl::bind_mcp_tools(EngineRuntime& runtime) {
         -> Result<ai_bridge::FrameReport> {
         return runtime.profile_frame(frames, camera_entity);
     };
+    hooks.prewarm_scene = [&runtime](u32 frames) -> Result<u32> { return runtime.prewarm_frames(frames); };
+    hooks.profile_frame_ex = [&runtime](const ai_bridge::ProfileFrameRequest& request)
+        -> Result<ai_bridge::FrameReport> {
+        return runtime.profile_frame(request);
+    };
 
     // asset.apply: component edit only, so scripts and physics keep their state.
     hooks.apply_asset = [this](std::string_view entity_id,

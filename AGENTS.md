@@ -31,6 +31,21 @@ powershell -ExecutionPolicy Bypass -File scripts/build.ps1 -Preset windows-msvc-
 - **빌드 캐시(새 작업 공간도 처음부터 다시 컴파일하지 않음)**: `cmake/BuildCache.cmake`가 ccache를 찾으면 컴파일러 런처로 자동 사용합니다. 모든 작업 공간과 동시 빌드가 오브젝트 캐시 하나(`%LOCALAPPDATA%\YunReal\ccache`, 최대 20 GB)를 함께 씁니다. 캐시 키는 작업 공간 경로와 무관하므로, 다른 작업 공간이 이미 컴파일한 오브젝트를 그대로 가져옵니다. 처음 한 번만 관리자 권한 없이 ccache를 설치합니다: `gh release download v4.14.3 --repo ccache/ccache --pattern "ccache-4.14.3-windows-x86_64.zip"`로 받은 zip을 `%LOCALAPPDATA%\YunReal\tools\`에 풉니다(PATH에 있는 ccache도 찾습니다). 설정 출력에 `Build cache: ...ccache.exe`가 보이면 켜진 것입니다. 적중률은 `ccache -s`(환경 변수 `CCACHE_DIR=%LOCALAPPDATA%\YunReal\ccache`)로 확인하고, 끄려면 `-DYR_BUILD_CACHE=OFF`로 설정합니다. 캐시를 쓰는 동안 MSVC 디버그 정보는 `/Z7`(오브젝트에 내장)로 바뀝니다. 그래서 캐시에서 가져온 오브젝트의 디버거 소스 경로는 처음 컴파일한 작업 공간을 가리킬 수 있습니다. 캐시 적중 때 ccache는 처음 컴파일한 작업 공간의 `/showIncludes` 출력(절대 경로)을 그대로 재생하므로, Windows + Ninja에서는 설정 때 만드는 작은 런처(`cmake/tools/yr_ccache_launcher.cpp` → 빌드 폴더 `yr_ccache_launcher.exe`)가 ccache를 감싸 그 출력에서 다른 작업 공간 경로를 이 작업 공간 경로로 바꿉니다. 그래서 ninja 헤더 의존성이 이 작업 공간 헤더를 가리키고, 헤더를 고치면 증분 빌드가 제대로 다시 컴파일합니다(설정 출력 `Build cache: ... (launcher: ...yr_ccache_launcher.exe)`). 런처를 만들지 못하면 경고가 나오며, 그때는 헤더 구조체를 바꾼 뒤 `build.ps1 -Clean`으로 빌드하십시오. 확인: `ninja -C build/<preset> -t deps | findstr /i "<다른 작업 공간 이름>"`이 비어 있어야 합니다. 증분 링크(`.ilk`)와 C++ 모듈 스캔은 꺼져 있고, Slang DLL은 실행 파일 옆에 하드 링크로 놓입니다. 일이 끝난 작업 공간의 `build` 폴더는 지워도 됩니다. 다음 빌드가 캐시에서 빠르게 다시 만듭니다.
 - HKLM Windows 레지스트리 키는 수정하지 마십시오. Vulkan Loader 레지스트리 조회가 필요할 경우 `scripts/build.ps1`이 프로세스 범위의 `VK_ICD_FILENAMES` 대체 경로를 제공합니다.
 
+### 성능 회귀 QA: P99 프레임 시간·프레임당 힙 할당 (항목 180)
+
+```powershell
+. .\scripts\vulkan_env.ps1
+python -P scripts/perf_gate.py scripts/perf_budgets/pathd_ms1.json --runs 3   # 릴리스 빌드 필요
+python -P scripts/perf_gate.py --self-test                                    # 판정 로직만, GPU 없이
+```
+
+- `scripts/perf_gate.py`는 예산 JSON의 장면마다 `yunreal_player --mcp`를 새로 띄워 고정 카메라로 `render.profile_frame`을 재고, `--runs`회 중앙값을 예산과 비교합니다. 종료 코드 0 = 통과, 1 = 예산 초과(초과 항목을 출력), 2 = 실행 불가(장면 없음·플레이어 비정상 종료). 요약은 `build/perf_gate/perf_gate_summary.json`에 남고, `--trace`면 회차마다 Chrome trace를 씁니다.
+- 예산 키: `p50_ms`·`p95_ms`·`p99_ms`·`max_ms`·`p99_over_p50`·`hitch_pct`·`heap_allocs_p50/p99/max`·`heap_bytes_p99`·`pipelines_steady`·`validation_errors`, 그리고 로드 직후 첫 사용 프레임(`first_use`: `max_ms`·`p99_ms`·`pipelines`·`pipeline_create_ms`). 시간은 기기 등급별로 두고(현재 값은 RTX 3070 Laptop), 힙·파이프라인 개수는 기기와 무관합니다. 노트북 GPU 클럭 상승 때문에 `warmup_frames`는 600을 씁니다.
+- `scripts/perf_budgets/pathd_ms1.json`은 생성 에셋(경로 D·MS1 장면)이 있어야 돕니다. 에셋 없이 도는 회귀는 `yr_runtime_tests "[phase-b2]"`(파이프라인 캐시 왕복, prewarm 뒤 첫 프레임 파이프라인 0, 프레임당 힙 할당 상한, P99·trace)입니다.
+- 계측 훅: `YR_PROFILE_SCOPE("name")`(`yunreal/core/profile.hpp`)는 캡처 중에만 구역을 기록합니다(스레드별 고정 버퍼, 구역별 힙 할당 수). 힙 수는 `yr::heap_tracking` 오브젝트 라이브러리를 링크한 실행 파일(플레이어·에디터·런타임 시험)에서만 셉니다. `-DYR_ENABLE_TRACY=ON`이면 같은 구역이 Tracy(BSD-3, `THIRD_PARTY_LICENSES.md`)로도 갑니다.
+- 창 모드 프레임 로그: `YR_FRAME_LOG=<csv>`(선택 `YR_FRAME_LOG_FRAMES=<n>`이면 n프레임 뒤 종료)로 플레이어를 띄우면 프레임별 입력·시뮬·핫 리로드·렌더·표시 시간과 힙 할당·파이프라인 생성을 CSV로 남깁니다.
+- 스터터 대책: 플레이어 로딩 화면은 프리로드(식생 종 메시 포함) 뒤 `EngineRuntime::prewarm_frames(2)`로 지연 빌드와 파이프라인을 미리 만듭니다(`--no-prewarm`으로 끔, MCP는 `scene.prewarm`). 파이프라인은 디스크 캐시(`YR_PIPELINE_CACHE_DIR`, 문서 02 5절)에 남습니다.
+
 ## 3. 핵심 엔지니어링 제약 사항
 
 - **단방향 의존성 규칙 (Layer 4 -> Layer 0)**: 하위 레이어는 상위 레이어의 헤더를 포함하거나 링크 타깃으로 참조해서는 안 됩니다 (`yr_core`: Layer 0; `yr_platform`, `yr_rhi`, `yr_ecs`: Layer 1; `yr_asset`, `yr_render`, `yr_physics`, `yr_animation`, `yr_audio`: Layer 2; `yr_scene`, `yr_script`: Layer 3; `yr_ai_bridge`, `yr_runtime`, `apps/*`: Layer 4).

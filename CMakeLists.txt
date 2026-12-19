@@ -24,6 +24,7 @@ option(YR_ENABLE_SCRIPT "Enable QuickJS-NG TypeScript runtime (Phase 2)" ON)
 option(YR_ENABLE_FLIP "Enable NVIDIA FLIP visual diff evaluator (Phase 2)" ON)
 option(YR_ENABLE_PHASE3_SUBSYSTEMS "Enable Phase 3 Physics/Animation/Audio/Meshlet/RT/VFX subsystems" ON)
 option(YR_ENABLE_EDITOR "Enable Dear ImGui + ImGuizmo Editor and Player apps (Phase 4)" ON)
+option(YR_ENABLE_TRACY "Send YR_PROFILE_SCOPE zones to the Tracy profiler (Phase B2, BSD-3)" OFF)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 

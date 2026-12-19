@@ -8,6 +8,10 @@
 #include <nvrhi/vulkan.h>
 #include <VkBootstrap.h>
 
+#include <atomic>
+#include <chrono>
+#include <filesystem>
+
 // Vulkan Win32 headers pull in Windows GDI macros (e.g., DeviceCapabilities -> DeviceCapabilitiesA).
 #ifdef DeviceCapabilities
 #undef DeviceCapabilities
@@ -457,8 +461,49 @@ public:
     }
     [[nodiscard]] u64 deferred_epoch_samples() const noexcept { return deferred_epoch_samples_; }
     [[nodiscard]] RhiResourceStats resource_stats() const override;
+    [[nodiscard]] Result<u64> save_pipeline_cache() override;
+    [[nodiscard]] PipelineCreateCounters pipeline_create_counters() const noexcept override {
+        return {.created = pipelines_created_.load(std::memory_order_relaxed),
+                .total_ms = static_cast<f64>(pipeline_create_ns_.load(std::memory_order_relaxed)) * 1e-6};
+    }
+
+    /// Phase B2: wall time of one pipeline creation (driver compile or pipeline cache hit).
+    class PipelineCreateTimer {
+    public:
+        explicit PipelineCreateTimer(RhiDeviceVk& device) noexcept
+            : device_(device), begin_(std::chrono::steady_clock::now()) {}
+        ~PipelineCreateTimer() {
+            const auto ns = static_cast<u64>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                                 std::chrono::steady_clock::now() - begin_)
+                                                 .count());
+            device_.pipelines_created_.fetch_add(1, std::memory_order_relaxed);
+            device_.pipeline_create_ns_.fetch_add(ns, std::memory_order_relaxed);
+            u64 prev = device_.pipeline_create_max_ns_.load(std::memory_order_relaxed);
+            while (ns > prev && !device_.pipeline_create_max_ns_.compare_exchange_weak(prev, ns)) {
+            }
+        }
+        PipelineCreateTimer(const PipelineCreateTimer&) = delete;
+        PipelineCreateTimer& operator=(const PipelineCreateTimer&) = delete;
+
+    private:
+        RhiDeviceVk& device_;
+        std::chrono::steady_clock::time_point begin_;
+    };
 
 private:
+    [[nodiscard]] bool pipeline_cache_dirty() const noexcept {
+        return vk_pipeline_cache_ != VK_NULL_HANDLE && !pipeline_cache_file_.empty() &&
+               pipelines_created_.load(std::memory_order_relaxed) != pipelines_at_last_save_;
+    }
+    std::atomic<u64> pipelines_created_{0};
+    std::atomic<u64> pipeline_create_ns_{0};
+    std::atomic<u64> pipeline_create_max_ns_{0};
+    VkPipelineCache vk_pipeline_cache_ = VK_NULL_HANDLE; ///< NVRHI's cache (owned by NVRHI)
+    std::filesystem::path pipeline_cache_file_;
+    u64 pipeline_cache_initial_bytes_ = 0;
+    u64 pipeline_cache_saved_bytes_ = 0;
+    u64 pipelines_at_last_save_ = 0;
+
     void sample_completed_epoch();
     u32 recording_user_lists_ = 0;
     u64 deferred_epoch_samples_ = 0;

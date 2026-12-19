@@ -1,0 +1,35 @@
+{
+    "_comment":  "Phase B2 (item 180) fixed-camera gate: path D D12 and the three MS1 scenes at 1080p. Needs the generated scene assets (prepare_path_d.ps1, stage3 steps). Times are for an RTX 3070 Laptop class GPU; heap / pipeline counts are machine independent. 600 warmup frames cover the laptop GPU clock ramp after a CPU-bound scene load.",
+    "width":  1920,
+    "height":  1080,
+    "frames":  300,
+    "warmup_frames":  600,
+    "cases":  [
+                  {
+                      "name":  "pathd_d12_player",
+                      "scene":  "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+                      "steps":  [
+                                    {
+                                        "tool":  "scene.prewarm",
+                                        "args":  {
+                                                     "frames":  2
+                                                 }
+                                    }
+                                ],
+                      "budget":  {
+                                     "p50_ms":  12,
+                                     "p99_ms":  25.0,
+                                     "p99_over_p50":  1.8,
+                                     "heap_allocs_p99":  5000,
+                                     "pipelines_steady":  0
+                                 },
+                      "first_use":  {
+                                        "frames":  30,
+                                        "budget":  {
+                                                       "pipelines":  0,
+                                                       "max_ms":  100.0
+                                                   }
+                                    }
+                  }
+              ]
+}

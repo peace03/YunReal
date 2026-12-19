@@ -1,0 +1,44 @@
+{
+ "scene": "path D forest_cabin_d12, steady frames, allocations per frame by profile zone (inclusive)",
+ "probe3_d12": "before (origin/main record path)",
+ "heap_after_d12": "build_binding_sets scratch + flat volatile ops + graphics states by index",
+ "heap_after2_d12": "+ reused nvrhi::BindingSetDesc per set index, dispatch / indirect states by index",
+ "zones": {
+  "probe3_d12": {
+   "render_frame": 11655,
+   "postfx_register_with_rdg": 8784,
+   "record_submit_graph": 8325,
+   "gbuffer": 3578,
+   "shadow_cascades": 2700,
+   "collect_draws": 2320,
+   "register_passes": 714,
+   "deferred_lighting": 415,
+   "compile_graph": 206,
+   "bloom": 145
+  },
+  "heap_after_d12": {
+   "render_frame": 9040,
+   "postfx_register_with_rdg": 6169,
+   "record_submit_graph": 5710,
+   "gbuffer": 2385,
+   "collect_draws": 2320,
+   "shadow_cascades": 1410,
+   "register_passes": 714,
+   "deferred_lighting": 337,
+   "compile_graph": 206,
+   "bloom": 120
+  },
+  "heap_after2_d12": {
+   "render_frame": 6514,
+   "record_submit_graph": 3183,
+   "collect_draws": 2320,
+   "shadow_cascades": 770,
+   "register_passes": 714,
+   "gbuffer": 711,
+   "deferred_lighting": 265,
+   "compile_graph": 206,
+   "update_foliage_render": 119,
+   "pbr_register_with_rdg": 91
+  }
+ }
+}

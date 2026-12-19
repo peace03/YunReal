@@ -40,6 +40,7 @@ add_executable(yr_runtime_tests
     test_runtime_scene_path.cpp
     test_runtime_mesh_recipe.cpp
     test_runtime_generated_asset.cpp
+    test_runtime_frame_pacing.cpp
     # ECR-G09 offline HLOD baker lives in yunreal_cli; compiled in to test bake -> runtime load.
     ${CMAKE_CURRENT_SOURCE_DIR}/../../../apps/yunreal_cli/src/hlod_write.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../../apps/yunreal_cli/src/hlod_baker.cpp
@@ -55,6 +56,7 @@ target_include_directories(yr_runtime_tests PRIVATE
 target_link_libraries(yr_runtime_tests
     PRIVATE
         yr::runtime
+        yr::heap_tracking
         yr::asset
         yr::ecs
         glaze::glaze

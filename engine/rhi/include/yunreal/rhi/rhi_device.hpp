@@ -5,6 +5,7 @@
 #include "yunreal/rhi/rhi_command_list.hpp"
 #include "yunreal/rhi/rhi_types.hpp"
 
+#include <filesystem>
 #include <memory>
 #include <span>
 #include <vector>
@@ -34,6 +35,9 @@ struct RhiDeviceDesc {
     bool prefer_ray_query = true;
     bool prefer_bc_compression = true; ///< false leaves textureCompressionBC off (tests the fallback)
     platform::IWindow* window = nullptr;
+    /// Phase B2: folder of the persistent Vulkan pipeline cache (one file per adapter). Empty =
+    /// no disk cache (the driver's own shader cache still applies).
+    std::filesystem::path pipeline_cache_dir;
 };
 
 /// Thin RHI device interface (implemented over NVIDIA NVRHI + vk-bootstrap in Phase 1).
@@ -152,6 +156,15 @@ public:
     /// Live RHI objects + device-local VRAM usage/budget (see RhiResourceStats).
     [[nodiscard]] virtual RhiResourceStats resource_stats() const {
         return {};
+    }
+    /// Phase B2: cumulative pipeline creations (atomic reads, cheap enough for every frame).
+    [[nodiscard]] virtual PipelineCreateCounters pipeline_create_counters() const noexcept {
+        return {};
+    }
+    /// Phase B2: writes the pipeline cache to RhiDeviceDesc::pipeline_cache_dir (atomic replace).
+    /// Returns the bytes written, 0 when the disk cache is off. Also done at device destruction.
+    [[nodiscard]] virtual Result<u64> save_pipeline_cache() {
+        return u64{0};
     }
     /// Monotonic count of GPU-completed submissions (lags submit() while work is in flight).
     [[nodiscard]] virtual u64 completed_submission_count() const noexcept {
