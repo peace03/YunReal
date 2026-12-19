@@ -38,6 +38,14 @@ const std::vector<ProceduralPresetInfo>& procedural_presets() {
           {"wetness", 0.0f, 0.0f, 1.0f, "SurfaceWetness.wetness"},
           {"speed", 1.4f, 0.0f, 10.0f, "CharacterState.velocity / Transform motion"},
           {"stride", 0.75f, 0.3f, 2.0f, ""}}},
+        {"impact", "Item 194 collision one-shot: noise click, struck resonant modes and a body thud; strength "
+                   "(impulse) sets level and brightness, size (mass) lowers the modes, hardness (metal 1, wood 0.5) "
+                   "the ring. Fires once and ends after len (0.9 s).",
+         false,
+         {{"strength", 0.5f, 0.0f, 1.0f, "contact impulse"},
+          {"size", 0.5f, 0.0f, 1.0f, "effective mass"},
+          {"hardness", 0.8f, 0.0f, 1.0f, ""}},
+         0.9f},
     };
     return presets;
 }
@@ -128,6 +136,21 @@ i16 waterfall_chain(Builder& b, i16 lip, i16 drop, i16 width) {
     return b.mul(b.sum(roar, spray, rumble), loud);
 }
 
+i16 impact_chain(Builder& b, i16 strength, i16 size, i16 hard) {
+    const i16 trig = b.add(Op::Trig);
+    const i16 level = b.map(b.pow(strength, 0.7f), 0.85f, 0.15f);
+    const i16 click = b.mul(b.filter(Op::Bp, b.add(Op::White), b.map(b.mul(hard, strength), 5000.0f, 900.0f), 0.9f),
+                            b.add(Op::Env, {trig, -1, -1}, {0.0004f, 0.035f, 0.1f}));
+    const i16 ring_hi = b.mul(b.add(Op::Ping, {trig, -1, -1}, {1400.0f, 2900.0f, 0.35f}), b.mul(hard, b.map(size, -0.8f, 1.0f)));
+    const i16 ring_mid = b.mul(b.add(Op::Ping, {trig, -1, -1}, {380.0f, 720.0f, 0.45f}), b.map(hard, 0.8f, 0.4f));
+    const i16 ring_lo = b.mul(b.add(Op::Ping, {trig, -1, -1}, {95.0f, 170.0f, 0.5f}), size);
+    const i16 thud = b.mul(b.mul(b.add(Op::Sine, {b.map(size, -30.0f, 85.0f), -1, -1}),
+                                 b.add(Op::Env, {trig, -1, -1}, {0.002f, 0.14f, 0.15f})),
+                           b.map(size, 0.6f, 0.15f));
+    // Each struck mode peaks near 1: keep the sum under full scale at strength 1.
+    return b.mul(b.sum(b.mulk(click, 0.5f), b.mulk(b.sum(ring_hi, ring_mid, ring_lo), 0.22f), b.mulk(thud, 0.5f)), level);
+}
+
 i16 footsteps_chain(Builder& b, i16 hard, i16 wet, i16 speed) {
     const i16 trig = b.add(Op::Trig);
     const i16 level = b.add(Op::Tanh, {b.map(speed, 0.6f, 0.1f)}, {1.0f});
@@ -154,11 +177,12 @@ GraphDesc build_preset(const ProceduralSpec& spec, bool stereo) {
         if (n == "waves") return waves_chain(b, p0, p1, p2, p3);
         if (n == "rain") return rain_chain(b, p0, p1, p2);
         if (n == "waterfall") return waterfall_chain(b, p0, p1, p2);
+        if (n == "impact") return impact_chain(b, p0, p1, p2);
         return footsteps_chain(b, p0, p1, p2);
     };
     b.g.out_l = chain();
     // Stereo: a second chain with its own noise states (decorrelated); shared parameters/trigger.
-    if (stereo && spec.preset != "footsteps") b.g.out_r = chain();
+    if (stereo && spec.preset != "footsteps" && spec.preset != "impact") b.g.out_r = chain();
     return std::move(b.g);
 }
 

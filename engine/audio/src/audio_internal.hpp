@@ -51,6 +51,8 @@ struct ProcSource {
     std::unique_ptr<ProceduralGraph> graph;
     u32 channels = 1;
     u32 rate = 48000;
+    u64 total_frames = 0; ///< item 194 one-shot length (0 = endless)
+    u64 cursor = 0;
 };
 [[nodiscard]] Result<std::unique_ptr<ProcSource>> make_proc_source(std::string_view clip, u32 rate, u32 channels);
 void destroy_proc_source(ProcSource* src);

@@ -3,7 +3,9 @@
 // Format-agnostic procedural DSP graphs (item 175): wind, leaves, waves, rain, waterfall and
 // footsteps synthesized without any WAV. A graph renders abstract mono signals; only the output
 // stage picks the channel layout (mono for spatial/HRTF voices, decorrelated stereo for beds).
-// Clip id grammar: "proc:<preset>[?<param>=<value>&...]" (also "gain" and "seed").
+// Clip id grammar: "proc:<preset>[?<param>=<value>&...]" (also "gain", "seed" and "len").
+// One-shot presets (impact, item 194) fire once at creation and end after "len" seconds (default
+// ProceduralPresetInfo::one_shot_seconds), so their voices are reclaimed like a finished WAV.
 // Parameters left out of the clip id are driven every update from the engine (see
 // ProceduralParamInfo::binding): WindSettings, WaterSurface, SurfaceWetness, Waterfall and
 // character movement.
@@ -36,6 +38,7 @@ struct ProceduralPresetInfo {
     std::string description;
     bool stereo_bed = false; // true: meant as a non-spatial AmbientLayer bed
     std::vector<ProceduralParamInfo> params; // slot order (<= kProceduralSlots)
+    f32 one_shot_seconds = 0.0f; // > 0: triggered once at creation, ends after this many seconds
 };
 
 [[nodiscard]] const std::vector<ProceduralPresetInfo>& procedural_presets();
@@ -47,6 +50,7 @@ struct ProceduralSpec {
     std::array<bool, kProceduralSlots> fixed{}; // set by the clip id: engine drive ignored
     f32 gain = 1.0f;
     u64 seed = 1;
+    f32 length_s = 0.0f; ///< > 0: the voice ends after this many seconds (one-shot presets)
 };
 
 /// Parses "proc:<preset>?k=v&..." (the "proc:" prefix is optional). Unknown preset / parameter or

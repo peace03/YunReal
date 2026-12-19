@@ -49,6 +49,7 @@ Result<ProceduralSpec> parse_procedural_clip(std::string_view clip) {
         return make_error(ErrorCode::InvalidArgument, "Unknown procedural preset.", spec.preset);
     }
     for (usize s = 0; s < info->params.size(); ++s) spec.values[s] = info->params[s].default_value;
+    spec.length_s = info->one_shot_seconds;
     std::string_view rest = q == std::string_view::npos ? std::string_view{} : clip.substr(q + 1);
     while (!rest.empty()) {
         const usize amp = rest.find('&');
@@ -71,6 +72,10 @@ Result<ProceduralSpec> parse_procedural_clip(std::string_view clip) {
         }
         if (key == "seed") {
             spec.seed = static_cast<u64>((std::max)(v, 0.0));
+            continue;
+        }
+        if (key == "len") {
+            spec.length_s = std::clamp(static_cast<f32>(v), 0.0f, 30.0f);
             continue;
         }
         bool found = false;
@@ -99,6 +104,7 @@ Result<PcmSnapshot> render_procedural(std::string_view clip, f32 seconds, u32 sa
     auto g = ProceduralGraph::create(*spec, sample_rate, channels);
     if (!g) return std::unexpected(g.error());
     for (u32 s = 0; s < drive.size() && s < kProceduralSlots; ++s) (*g)->set_drive(s, drive[s]);
+    if (spec->length_s > 0.0f && !(trigger_hz > 0.0f)) (*g)->trigger(); // item 194 one-shot
     PcmSnapshot out;
     out.sample_rate = sample_rate;
     out.channels = channels;

@@ -20,6 +20,7 @@ namespace {
 constexpr u32 kOcclusionRaysPerFrame = 8; // async: physics query budget on the calling thread
 constexpr f32 kOcclusionPeriod = 0.1f;
 constexpr u32 kGeometryCheckFrames = 30;
+constexpr f32 kDoorClosedRad = 0.05f;
 
 /// Engine parameters every procedural preset may read (first component of each kind).
 struct EnvDrive {
@@ -426,13 +427,24 @@ void AudioEngine::Impl::gather(ecs::World& world, f32 dt, bool full, FrameInput&
         w.each<ecs::Collider>([&](flecs::entity e, const ecs::Collider& c) {
             const ecs::Transform* t = e.try_get<ecs::Transform>();
             if (t == nullptr || c.shape != "box" || c.is_trigger) return;
-            if (const auto* rb = e.try_get<ecs::RigidBody>(); rb != nullptr && rb->motion_type == "dynamic") return;
+            // Item 194: a dynamic hinge door counts as a wall only while closed (|angle| < ~3 deg); open
+            // doors drop out so the opening is clear. Closed doors sleep, so the hash stays stable.
+            const ecs::Interactable* door = e.try_get<ecs::Interactable>();
+            if (door != nullptr && (!door->enabled || door->kind != "door")) door = nullptr;
+            if (door != nullptr && !(std::abs(door->value) < kDoorClosedRad)) return;
+            if (const auto* rb = e.try_get<ecs::RigidBody>();
+                door == nullptr && rb != nullptr && rb->motion_type == "dynamic") {
+                return;
+            }
             const Mat4 m = ecs::world_matrix(e, *t);
             Vec3 axes[3] = {Vec3(m[0]), Vec3(m[1]), Vec3(m[2])};
             AcousticBox b;
             b.center = Vec3(m[3]);
             b.absorption = std::isfinite(c.acoustic_absorption) ? std::clamp(c.acoustic_absorption, 0.0f, 1.0f) : 0.1f;
             b.transmission_db = std::isfinite(c.acoustic_transmission_db) ? (std::min)(c.acoustic_transmission_db, 0.0f) : -30.0f;
+            if (door != nullptr && std::isfinite(door->closed_transmission_db)) {
+                b.transmission_db = (std::min)(door->closed_transmission_db, 0.0f);
+            }
             Vec3 scale(glm::length(axes[0]), glm::length(axes[1]), glm::length(axes[2]));
             if (!(scale.x > 1e-6f && scale.y > 1e-6f && scale.z > 1e-6f) || !finite_v(b.center)) return;
             b.rotation = glm::quat_cast(Mat3(axes[0] / scale.x, axes[1] / scale.y, axes[2] / scale.z));

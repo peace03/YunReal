@@ -38,14 +38,39 @@ TEST_CASE("175 procedural clip ids parse presets, fixed parameters and reject ju
     CHECK_FALSE(parse_procedural_clip("proc:wind?bogus=1").has_value());
     CHECK_FALSE(parse_procedural_clip("proc:wind?strength=nan").has_value());
     CHECK_FALSE(parse_procedural_clip("proc:wind?strength").has_value());
-    REQUIRE(procedural_presets().size() == 6);
+    REQUIRE(procedural_presets().size() == 7);
     // Engine drive binding (audio_gather.cpp) relies on this order.
-    const char* order[] = {"wind", "leaves", "waves", "rain", "waterfall", "footsteps"};
-    for (usize i = 0; i < 6; ++i) CHECK(procedural_presets()[i].name == order[i]);
+    const char* order[] = {"wind", "leaves", "waves", "rain", "waterfall", "footsteps", "impact"};
+    for (usize i = 0; i < 7; ++i) CHECK(procedural_presets()[i].name == order[i]);
     for (const auto& p : procedural_presets()) {
         CHECK(p.params.size() <= kProceduralSlots);
         CHECK(analyze("proc:" + p.name, {}, p.name == "footsteps" ? 2.0f : 0.0f).rms > 1e-3f);
     }
+}
+
+TEST_CASE("194 impact one-shot fires once, ends after len and follows strength", "[audio][194][procedural]") {
+    const auto spec = parse_procedural_clip("proc:impact?strength=0.8&len=0.5");
+    REQUIRE(spec.has_value());
+    CHECK(spec->length_s == 0.5f);
+    CHECK(parse_procedural_clip("proc:impact")->length_s == 0.9f); // preset default
+    CHECK(parse_procedural_clip("proc:wind")->length_s == 0.0f);   // beds stay endless
+    const auto level = [](const char* clip) {
+        auto pcm = render_procedural(clip, 1.5f, 48000, 1);
+        REQUIRE(pcm.has_value());
+        f32 head = 0.0f, tail = 0.0f;
+        const usize n = pcm->samples.size();
+        for (usize i = 0; i < n; ++i) {
+            REQUIRE(std::isfinite(pcm->samples[i]));
+            (i < n / 6 ? head : tail) = (std::max)(i < n / 6 ? head : tail, std::abs(pcm->samples[i]));
+        }
+        return std::pair{head, tail};
+    };
+    const auto [soft_head, soft_tail] = level("proc:impact?strength=0.1&size=0.5");
+    const auto [hard_head, hard_tail] = level("proc:impact?strength=1&size=0.5");
+    INFO("soft " << soft_head << " / " << soft_tail << ", hard " << hard_head << " / " << hard_tail);
+    CHECK(hard_head > 1e-3f);
+    CHECK(hard_head > 2.0f * soft_head);   // louder with the impulse
+    CHECK(hard_tail < 0.1f * hard_head);   // a transient that decays, not a bed
 }
 
 TEST_CASE("175 procedural presets follow their physical drive parameters", "[audio][175][procedural]") {

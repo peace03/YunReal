@@ -268,3 +268,37 @@ TEST_CASE("175 binaural: a source on the right leads and dominates the right ear
     // Stereo panning has no interaural delay.
     CHECK(std::abs(lr_lag(render(false, Vec3(3, 0, 0)), 40)) <= 1);
 }
+
+TEST_CASE("194 acoustics: a closed dynamic door blocks like a wall at its closed_transmission_db, an open one drops out",
+          "[audio][194][acoustics]") {
+    // door_angle < 0: no door at all.
+    const auto run = [](f32 door_angle, f32 transmission_db) {
+        AudioEngine e = make_engine();
+        ecs::World w;
+        add_listener(w, {.acoustics = true});
+        add_source(w, "src", Vec3(0, 0, -8), "tone:4000");
+        if (door_angle >= 0.0f) {
+            auto d = w.create_entity("door");
+            d.set<ecs::Transform>({.position = {0.0f, 0.0f, -4.0f}});
+            d.set<ecs::Collider>({.shape = "box", .half_extents = {3.0f, 2.0f, 0.2f}});
+            d.set<ecs::RigidBody>({.motion_type = "dynamic"});
+            d.set<ecs::Interactable>(
+                {.kind = "door", .closed_transmission_db = transmission_db, .value = door_angle});
+        }
+        for (int i = 0; i < 10; ++i) REQUIRE(e.update(w, 1.0f / 60.0f).has_value());
+        (void)e.render_pcm(4800);
+        auto pcm = e.render_pcm(9600);
+        REQUIRE(pcm.has_value());
+        return std::pair{rms(*pcm), e.stats()};
+    };
+    const auto [none, s0] = run(-1.0f, -35.0f);
+    const auto [open, s1] = run(1.2f, -35.0f);
+    const auto [closed, s2] = run(0.0f, -35.0f);
+    const auto [thin, s3] = run(0.0f, -6.0f);
+    INFO("none " << none << " open " << open << " closed -35 " << closed << " closed -6 " << thin);
+    CHECK(s1.acoustic_triangles == 0); // open door: not part of the acoustic geometry
+    CHECK(s2.acoustic_triangles == 12);
+    CHECK(std::abs(open / none - 1.0) < 0.05);
+    CHECK(closed < 0.3 * open);
+    CHECK(thin > 1.5 * closed); // the door's own transmission is used, not the -30 dB default
+}
