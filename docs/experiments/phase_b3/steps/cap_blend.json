@@ -1,0 +1,68 @@
+[
+ {
+  "tool": "weather.set",
+  "args": {
+   "state": "rain",
+   "intensity": 0.25,
+   "transition_s": 0,
+   "particle_density": 1.0
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 48,
+   "output_dir": "docs/experiments/phase_b3/out/cap/rain_25/player",
+   "camera_entity": "player"
+  }
+ },
+ {
+  "tool": "weather.set",
+  "args": {
+   "state": "rain",
+   "intensity": 0.5,
+   "transition_s": 0,
+   "particle_density": 1.0
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 48,
+   "output_dir": "docs/experiments/phase_b3/out/cap/rain_50/player",
+   "camera_entity": "player"
+  }
+ },
+ {
+  "tool": "weather.set",
+  "args": {
+   "state": "rain",
+   "intensity": 0.75,
+   "transition_s": 0,
+   "particle_density": 1.0
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 48,
+   "output_dir": "docs/experiments/phase_b3/out/cap/rain_75/player",
+   "camera_entity": "player"
+  }
+ }
+]

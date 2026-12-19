@@ -45,6 +45,9 @@ struct PostFxSettings {
     AtmosphereFrame atmosphere;
     /// Test reference: trace clouds at full resolution every frame (no temporal reprojection).
     bool cloud_full_res_reference = false;
+    /// Item 181 weather: 0..1 how closed the cloud deck is. Above 0 the cloud ambient turns from the
+    /// zenith sky colour toward grey multiply-scattered light; 0 keeps the authored clouds bit for bit.
+    f32 cloud_overcast = 0.0f;
 
     /// Distance multiplier for aerial perspective on geometry (0 disables).
     f32 aerial_perspective_strength = 1.0f;

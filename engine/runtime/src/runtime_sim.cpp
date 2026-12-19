@@ -420,6 +420,7 @@ Result<ecs::SceneDocument> EngineRuntime::Impl::activate_scene(
     warned_part_materials.clear();
     total_sim_steps = 0;
     sim_time_seconds = 0.0f;
+    weather_audio_params = {-1.0f, -1.0f, -1.0f, -1.0f}; // a new scene resends the weather ambience
     adapt_time_seconds = 0.0f;
     if (load_res->settings) {
         active_settings = *load_res->settings;
@@ -447,6 +448,11 @@ Result<ecs::SceneDocument> EngineRuntime::Impl::activate_scene(
             std::string key;
             (void)vfx_recipe_for(fx, key);
         });
+    }
+    // Item 181: a scene with a Weather gets its particle pipelines now (no compile when it rains).
+    weather_particles.reset();
+    if (world.raw().count<ecs::Weather>() > 0) {
+        (void)ensure_weather_particles();
     }
 #endif
 
@@ -742,6 +748,7 @@ Result<SimStepResult> EngineRuntime::step_simulation(u32 steps, f32 fixed_dt, u6
         }
 #endif
 
+        impl_->advance_weather(fixed_dt);
         impl_->world.step(fixed_dt);
         impl_->total_sim_steps += 1;
         impl_->sim_time_seconds += fixed_dt;

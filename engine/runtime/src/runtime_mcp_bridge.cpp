@@ -440,6 +440,10 @@ void EngineRuntime::Impl::bind_mcp_tools(EngineRuntime& runtime) {
         });
     };
 
+    // 11c. weather.set / weather.get (item 181 dynamic weather, live world only)
+    hooks.weather_set = [this](std::string_view params) -> Result<std::string> { return weather_set_json(params); };
+    hooks.weather_get = [this](std::string_view) -> Result<std::string> { return weather_get_json(); };
+
     // 12. scene.checkpoint
     hooks.checkpoint_scene = [this, snapshot_scene](std::string_view params) -> Result<std::string> {
         auto p = mcp_bridge_detail::parse_params<mcp_bridge_detail::LabelParams>(

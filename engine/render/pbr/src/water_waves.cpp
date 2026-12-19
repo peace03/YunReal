@@ -89,7 +89,10 @@ std::array<GerstnerWave, kMaxWaves> build_gerstner_waves(const PbrWaterData& w) 
         sum_sq += lambda * lambda;
     }
     // Hs = 4 * RMS height; a sum of sines has variance sum(A^2) / 2.
-    const f32 scale = hs > 0.0f ? (0.25f * hs) / std::sqrt(0.5f * sum_sq) : 0.0f;
+    f32 scale = hs > 0.0f ? (0.25f * hs) / std::sqrt(0.5f * sum_sq) : 0.0f;
+    if (w.amplitude_scale != 1.0f && std::isfinite(w.amplitude_scale)) {
+        scale *= std::clamp(w.amplitude_scale, 0.0f, 4.0f); // item 181 weather
+    }
     // sum(Q k A) = choppiness <= 1 (no loops), shared in proportion to wavelength: the long waves,
     // which never fade with distance, carry most of the horizontal sharpening.
     const f32 chop = std::clamp(finite_or(w.choppiness, 0.0f), 0.0f, 1.0f);
@@ -161,6 +164,14 @@ f32 shore_wetness(const PbrWaterData& w, Vec2 xz, f32 y, f32 t) noexcept {
 }
 
 f32 whitecap_threshold_shift(const PbrWaterData& w) noexcept {
+    if (w.weather_wind_mps > 0.0f && std::isfinite(w.weather_wind_mps)) {
+        // Item 181 weather: coverage grows from the authored sea state by the same law, also where
+        // whitecaps_from_wind is off (then relative to the authored threshold).
+        const f32 base = std::isfinite(w.wind_speed_mps) ? std::clamp(w.wind_speed_mps, 0.5f, 40.0f) : 8.0f;
+        const f32 u = std::clamp(w.weather_wind_mps, 0.5f, 40.0f);
+        const f32 ref = w.whitecaps_from_wind ? 8.0f : base;
+        return std::clamp(0.0625f * 3.41f * std::log2(u / ref), -0.4f, 0.4f);
+    }
     if (!w.whitecaps_from_wind) return 0.0f;
     // Monahan & O'Muircheartaigh (1980): whitecap coverage W = 3.84e-6 U^3.41 (U at 10 m, m/s).
     // Relative to W(8 m/s), each doubling of the coverage moves the Jacobian threshold 0.0625 up.
@@ -170,6 +181,22 @@ f32 whitecap_threshold_shift(const PbrWaterData& w) noexcept {
     const f32 u = std::isfinite(w.wind_speed_mps) ? std::clamp(w.wind_speed_mps, 0.5f, 40.0f) : 8.0f;
     const f32 log2_ratio = 3.41f * std::log2(u / 8.0f);
     return std::clamp(0.0625f * log2_ratio, -0.4f, 0.4f);
+}
+
+f32 weather_amplitude_scale(const PbrWaterData& w, f32 wind_mps) noexcept {
+    const f32 base_u = std::isfinite(w.wind_speed_mps) ? (std::max)(w.wind_speed_mps, 0.0f) : 0.0f;
+    if (!std::isfinite(wind_mps) || !(wind_mps > base_u)) return 1.0f;
+    f32 ratio = 1.0f;
+    if (w.wave_spectrum == WaterSpectrum::Manual) {
+        ratio = wind_mps / (std::max)(base_u, 1.0f);
+    } else {
+        PbrWaterData stormy = w;
+        stormy.wind_speed_mps = wind_mps;
+        const f32 hs0 = sea_state(w).hs_m;
+        const f32 hs1 = sea_state(stormy).hs_m;
+        ratio = hs0 > 1e-4f && std::isfinite(hs1) ? hs1 / hs0 : 3.0f;
+    }
+    return std::clamp(ratio, 1.0f, 3.0f);
 }
 
 Vec2 clipmap_frame_origin(Vec2 camera_xz, f32 base_cell, u32 levels) noexcept {

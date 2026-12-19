@@ -7,6 +7,7 @@
 cbuffer FftConstants {
     float4 lengths_time; // xyz: cascade lengths (m), w: wrapped wave clock (s)
     float4 params;       // x: wave speed scale, y: FFT axis
+    float4 weather;      // x: item 181 amplitude scale of h(k, t)
 };
 
 [[vk::binding(1, 0)]] Texture2DArray<float4> g_h0; // xy: h0(k), zw: conj(h0(-k))
@@ -38,7 +39,7 @@ void cs_main(uint3 id : SV_DispatchThreadID) {
     float q = (kl > 0.0f && params.x > 0.0f) ? max(round(sqrt(9.81f * kl) * params.x / step), 1.0f) : 0.0f;
     float phase = kTwoPi * frac(q * lengths_time.w / kRepeatSeconds);
     float2 e = float2(cos(phase), sin(phase));
-    float2 h = cmul(h0.xy, e) + cmul(h0.zw, float2(e.x, -e.y));
+    float2 h = (cmul(h0.xy, e) + cmul(h0.zw, float2(e.x, -e.y))) * weather.x;
     float inv_k = kl > 1e-6f ? 1.0f / kl : 0.0f;
     float2 ih = times_i(h);
     float2 dx = ih * (k.x * inv_k);

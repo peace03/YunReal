@@ -1,0 +1,191 @@
+{
+ "authored#0": {
+  "wind": {
+   "strength": 0.6,
+   "gust_strength": 0.6,
+   "scroll_speed": 3.0
+  },
+  "p50_ms": 14.5038,
+  "total_gpu_ms": 11.861,
+  "foliage": {
+   "foliage_cull_shadow": 0.028,
+   "foliage_shadow_0": 0.111,
+   "foliage_shadow_1": 0.205,
+   "foliage_shadow_2": 0.284,
+   "foliage_shadow_3": 0.18,
+   "foliage_cull": 0.031,
+   "foliage_gbuffer": 5.426,
+   "foliage_hiz_build": 0.045,
+   "foliage_cull_late": 0.007,
+   "foliage_gbuffer_late": 0.017
+  }
+ },
+ "storm_4x#1": {
+  "wind": {
+   "strength": 2.64,
+   "gust_strength": 0.86,
+   "scroll_speed": 6.8
+  },
+  "p50_ms": 15.1789,
+  "total_gpu_ms": 15.943,
+  "foliage": {
+   "foliage_cull_shadow": 0.029,
+   "foliage_shadow_0": 0.107,
+   "foliage_shadow_1": 0.199,
+   "foliage_shadow_2": 0.272,
+   "foliage_shadow_3": 0.183,
+   "foliage_cull": 0.031,
+   "foliage_gbuffer": 6.237,
+   "foliage_hiz_build": 0.046,
+   "foliage_cull_late": 0.008,
+   "foliage_gbuffer_late": 0.01
+  }
+ },
+ "storm_2_5x#2": {
+  "wind": {
+   "strength": 1.52,
+   "gust_strength": 0.73,
+   "scroll_speed": 6.8
+  },
+  "p50_ms": 14.9329,
+  "total_gpu_ms": 12.117,
+  "foliage": {
+   "foliage_cull_shadow": 0.029,
+   "foliage_shadow_0": 0.107,
+   "foliage_shadow_1": 0.202,
+   "foliage_shadow_2": 0.279,
+   "foliage_shadow_3": 0.18,
+   "foliage_cull": 0.031,
+   "foliage_gbuffer": 5.878,
+   "foliage_hiz_build": 0.045,
+   "foliage_cull_late": 0.008,
+   "foliage_gbuffer_late": 0.017
+  }
+ },
+ "authored#3": {
+  "wind": {
+   "strength": 0.6,
+   "gust_strength": 0.6,
+   "scroll_speed": 3.0
+  },
+  "p50_ms": 14.4275,
+  "total_gpu_ms": 11.277,
+  "foliage": {
+   "foliage_cull_shadow": 0.029,
+   "foliage_shadow_0": 0.101,
+   "foliage_shadow_1": 0.195,
+   "foliage_shadow_2": 0.259,
+   "foliage_shadow_3": 0.176,
+   "foliage_cull": 0.031,
+   "foliage_gbuffer": 5.233,
+   "foliage_hiz_build": 0.044,
+   "foliage_cull_late": 0.006,
+   "foliage_gbuffer_late": 0.014
+  }
+ },
+ "storm_4x#4": {
+  "wind": {
+   "strength": 2.64,
+   "gust_strength": 0.86,
+   "scroll_speed": 6.8
+  },
+  "p50_ms": 15.2966,
+  "total_gpu_ms": 13.904,
+  "foliage": {
+   "foliage_cull_shadow": 0.029,
+   "foliage_shadow_0": 0.106,
+   "foliage_shadow_1": 0.198,
+   "foliage_shadow_2": 0.263,
+   "foliage_shadow_3": 0.181,
+   "foliage_cull": 0.03,
+   "foliage_gbuffer": 6.128,
+   "foliage_hiz_build": 0.045,
+   "foliage_cull_late": 0.007,
+   "foliage_gbuffer_late": 0.016
+  }
+ },
+ "storm_2_5x#5": {
+  "wind": {
+   "strength": 1.52,
+   "gust_strength": 0.73,
+   "scroll_speed": 6.8
+  },
+  "p50_ms": 14.9518,
+  "total_gpu_ms": 14.204,
+  "foliage": {
+   "foliage_cull_shadow": 0.028,
+   "foliage_shadow_0": 0.108,
+   "foliage_shadow_1": 0.205,
+   "foliage_shadow_2": 0.271,
+   "foliage_shadow_3": 0.18,
+   "foliage_cull": 0.031,
+   "foliage_gbuffer": 6.057,
+   "foliage_hiz_build": 0.047,
+   "foliage_cull_late": 0.007,
+   "foliage_gbuffer_late": 0.016
+  }
+ },
+ "authored#6": {
+  "wind": {
+   "strength": 0.6,
+   "gust_strength": 0.6,
+   "scroll_speed": 3.0
+  },
+  "p50_ms": 14.4873,
+  "total_gpu_ms": 11.669,
+  "foliage": {
+   "foliage_cull_shadow": 0.029,
+   "foliage_shadow_0": 0.107,
+   "foliage_shadow_1": 0.199,
+   "foliage_shadow_2": 0.264,
+   "foliage_shadow_3": 0.176,
+   "foliage_cull": 0.03,
+   "foliage_gbuffer": 5.37,
+   "foliage_hiz_build": 0.045,
+   "foliage_cull_late": 0.007,
+   "foliage_gbuffer_late": 0.016
+  }
+ },
+ "storm_4x#7": {
+  "wind": {
+   "strength": 2.64,
+   "gust_strength": 0.86,
+   "scroll_speed": 6.8
+  },
+  "p50_ms": 15.2999,
+  "total_gpu_ms": 12.209,
+  "foliage": {
+   "foliage_cull_shadow": 0.029,
+   "foliage_shadow_0": 0.12,
+   "foliage_shadow_1": 0.197,
+   "foliage_shadow_2": 0.264,
+   "foliage_shadow_3": 0.181,
+   "foliage_cull": 0.03,
+   "foliage_gbuffer": 6.172,
+   "foliage_hiz_build": 0.044,
+   "foliage_cull_late": 0.006,
+   "foliage_gbuffer_late": 0.02
+  }
+ },
+ "storm_2_5x#8": {
+  "wind": {
+   "strength": 1.52,
+   "gust_strength": 0.73,
+   "scroll_speed": 6.8
+  },
+  "p50_ms": 15.0157,
+  "total_gpu_ms": 12.089,
+  "foliage": {
+   "foliage_cull_shadow": 0.029,
+   "foliage_shadow_0": 0.103,
+   "foliage_shadow_1": 0.204,
+   "foliage_shadow_2": 0.278,
+   "foliage_shadow_3": 0.188,
+   "foliage_cull": 0.03,
+   "foliage_gbuffer": 5.91,
+   "foliage_hiz_build": 0.045,
+   "foliage_cull_late": 0.007,
+   "foliage_gbuffer_late": 0.013
+  }
+ }
+}

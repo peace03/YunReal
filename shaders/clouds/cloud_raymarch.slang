@@ -21,7 +21,7 @@ cbuffer CloudTraceConstants {
     float4 camera_pos;  // xyz: camera (m)
     uint4 dims;         // xy: trace size, zw: full size
     uint4 frame;        // x, y: Bayer pixel of this frame, z: trace divisor (4 or 1), w: history valid
-    float4 motion;      // xy: cloud drift since the previous frame (m), z: max march distance (m)
+    float4 motion;      // xy: cloud drift since the previous frame (m), z: max march distance (m), w: weather overcast 0-1
 };
 
 [[vk::binding(1, 0)]] Texture2D<float> g_depth;
@@ -75,6 +75,13 @@ float4 trace_clouds(float3 d, float jitter, out float rep_dist) {
                                                float3(0.0f, atmo.radii.x + mid_alt_km, 0.0f), L) * atmo.sun.w;
     float3 sky_up = atmo_sky_view_radiance(g_sky_view, g_linear_clamp, atmo, float3(0.0f, 1.0f, 0.0f));
     float3 ambient = sky_up; // isotropic in-scatter of a (roughly) uniform sky
+    if (motion.w > 0.0f) {
+        // Item 181 weather overcast: inside a closed deck the in-scatter is sun and sky light scattered
+        // many times (grey, sun-tinted), not the blue zenith the deck itself hides.
+        float lum = dot(sky_up, float3(0.2126f, 0.7152f, 0.0722f));
+        float3 deck = lum.xxx + 0.05f * sun_rad * saturate(L.y);
+        ambient = lerp(sky_up, deck, motion.w);
+    }
     float3 scatter = float3(0.0f, 0.0f, 0.0f);
     float trans = 1.0f;
     float dist_acc = 0.0f;

@@ -1,0 +1,168 @@
+{
+ "_comment": "Item 181 weather gate: path D D12 at 1080p, clear vs rain / fog / storm set right before the measured frames (weather.set builds the particle pipelines at the call, so the first weather frames create none). Times are for an RTX 3070 Laptop class GPU; MS1 scenes are covered by pathd_ms1.json (weather off = bit identical).",
+ "width": 1920,
+ "height": 1080,
+ "frames": 300,
+ "warmup_frames": 600,
+ "cases": [
+  {
+   "name": "pathd_d12_clear",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "steps": [
+    {
+     "tool": "scene.prewarm",
+     "args": {
+      "frames": 2
+     }
+    }
+   ],
+   "budget": {
+    "p50_ms": 15.0,
+    "p99_ms": 25.0,
+    "p99_over_p50": 1.8,
+    "heap_allocs_p99": 9000,
+    "pipelines_steady": 0
+   },
+   "first_use": {
+    "frames": 30,
+    "budget": {
+     "pipelines": 0,
+     "max_ms": 100.0
+    }
+   }
+  },
+  {
+   "name": "pathd_d12_rain",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "steps": [
+    {
+     "tool": "scene.prewarm",
+     "args": {
+      "frames": 2
+     }
+    },
+    {
+     "tool": "weather.set",
+     "args": {
+      "state": "rain",
+      "transition_s": 0
+     }
+    }
+   ],
+   "budget": {
+    "p50_ms": 15.0,
+    "p99_ms": 25.0,
+    "p99_over_p50": 1.8,
+    "heap_allocs_p99": 9000,
+    "pipelines_steady": 0
+   },
+   "first_use": {
+    "frames": 30,
+    "budget": {
+     "pipelines": 0,
+     "max_ms": 100.0
+    }
+   }
+  },
+  {
+   "name": "pathd_d12_fog",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "steps": [
+    {
+     "tool": "scene.prewarm",
+     "args": {
+      "frames": 2
+     }
+    },
+    {
+     "tool": "weather.set",
+     "args": {
+      "state": "fog",
+      "transition_s": 0
+     }
+    }
+   ],
+   "budget": {
+    "p50_ms": 15.0,
+    "p99_ms": 25.0,
+    "p99_over_p50": 1.8,
+    "heap_allocs_p99": 9000,
+    "pipelines_steady": 0
+   },
+   "first_use": {
+    "frames": 30,
+    "budget": {
+     "pipelines": 0,
+     "max_ms": 100.0
+    }
+   }
+  },
+  {
+   "name": "pathd_d12_storm",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "steps": [
+    {
+     "tool": "scene.prewarm",
+     "args": {
+      "frames": 2
+     }
+    },
+    {
+     "tool": "weather.set",
+     "args": {
+      "state": "storm",
+      "transition_s": 0
+     }
+    }
+   ],
+   "budget": {
+    "p50_ms": 15.0,
+    "p99_ms": 25.0,
+    "p99_over_p50": 1.8,
+    "heap_allocs_p99": 9000,
+    "pipelines_steady": 0
+   },
+   "first_use": {
+    "frames": 30,
+    "budget": {
+     "pipelines": 0,
+     "max_ms": 100.0
+    }
+   }
+  },
+  {
+   "name": "pathd_d12_storm_review_cam",
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "steps": [
+    {
+     "tool": "scene.prewarm",
+     "args": {
+      "frames": 2
+     }
+    },
+    {
+     "tool": "weather.set",
+     "args": {
+      "state": "storm",
+      "transition_s": 0
+     }
+    }
+   ],
+   "budget": {
+    "p50_ms": 15.0,
+    "p99_ms": 25.0,
+    "p99_over_p50": 1.8,
+    "heap_allocs_p99": 9000,
+    "pipelines_steady": 0
+   },
+   "first_use": {
+    "frames": 30,
+    "budget": {
+     "pipelines": 0,
+     "max_ms": 100.0
+    }
+   },
+   "camera": "review_cam"
+  }
+ ]
+}

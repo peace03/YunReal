@@ -142,6 +142,8 @@ void World::register_core_components() {
         .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<Decal>("yr.Decal")
         .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<Weather>("yr.Weather")
+        .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<LocalFogVolume>("yr.LocalFogVolume")
         .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<VfxEffect>("yr.VfxEffect")
@@ -317,5 +319,6 @@ template Result<std::string> World::json_schema_for<Decal>();
 template Result<std::string> World::json_schema_for<LocalFogVolume>();
 template Result<std::string> World::json_schema_for<VfxEffect>();
 template Result<std::string> World::json_schema_for<LightShaft>();
+template Result<std::string> World::json_schema_for<Weather>();
 
 } // namespace yr::ecs

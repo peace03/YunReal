@@ -1,0 +1,170 @@
+{
+ "authored#0": {
+  "wind": {
+   "strength": 0.6,
+   "gust_strength": 0.6,
+   "scroll_speed": 3.0
+  },
+  "p50_ms": 14.5053,
+  "total_gpu_ms": 12.697,
+  "foliage": {
+   "foliage_cull_shadow": 0.029,
+   "foliage_shadow_0": 0.119,
+   "foliage_shadow_1": 0.195,
+   "foliage_shadow_2": 0.27,
+   "foliage_shadow_3": 0.172,
+   "foliage_cull": 0.031,
+   "foliage_gbuffer": 5.251,
+   "foliage_hiz_build": 0.045,
+   "foliage_cull_late": 0.007,
+   "foliage_gbuffer_late": 0.015
+  }
+ },
+ "s1.52_only#1": {
+  "wind": {
+   "strength": 1.52,
+   "gust_strength": 0.6,
+   "scroll_speed": 3.0
+  },
+  "p50_ms": 14.9508,
+  "total_gpu_ms": 12.604,
+  "foliage": {
+   "foliage_cull_shadow": 0.029,
+   "foliage_shadow_0": 0.106,
+   "foliage_shadow_1": 0.205,
+   "foliage_shadow_2": 0.273,
+   "foliage_shadow_3": 0.194,
+   "foliage_cull": 0.031,
+   "foliage_gbuffer": 6.025,
+   "foliage_hiz_build": 0.046,
+   "foliage_cull_late": 0.008,
+   "foliage_gbuffer_late": 0.015
+  }
+ },
+ "s1.52_scroll6.8#2": {
+  "wind": {
+   "strength": 1.52,
+   "gust_strength": 0.6,
+   "scroll_speed": 6.8
+  },
+  "p50_ms": 14.9527,
+  "total_gpu_ms": 12.201,
+  "foliage": {
+   "foliage_cull_shadow": 0.029,
+   "foliage_shadow_0": 0.106,
+   "foliage_shadow_1": 0.199,
+   "foliage_shadow_2": 0.277,
+   "foliage_shadow_3": 0.186,
+   "foliage_cull": 0.031,
+   "foliage_gbuffer": 5.877,
+   "foliage_hiz_build": 0.047,
+   "foliage_cull_late": 0.007,
+   "foliage_gbuffer_late": 0.015
+  }
+ },
+ "s1.1_g0.7_scroll6.8#3": {
+  "wind": {
+   "strength": 1.1,
+   "gust_strength": 0.7,
+   "scroll_speed": 6.8
+  },
+  "p50_ms": 14.7482,
+  "total_gpu_ms": 11.884,
+  "foliage": {
+   "foliage_cull_shadow": 0.028,
+   "foliage_shadow_0": 0.1,
+   "foliage_shadow_1": 0.2,
+   "foliage_shadow_2": 0.267,
+   "foliage_shadow_3": 0.187,
+   "foliage_cull": 0.031,
+   "foliage_gbuffer": 5.658,
+   "foliage_hiz_build": 0.045,
+   "foliage_cull_late": 0.007,
+   "foliage_gbuffer_late": 0.013
+  }
+ },
+ "authored#4": {
+  "wind": {
+   "strength": 0.6,
+   "gust_strength": 0.6,
+   "scroll_speed": 3.0
+  },
+  "p50_ms": 14.4821,
+  "total_gpu_ms": 11.577,
+  "foliage": {
+   "foliage_cull_shadow": 0.029,
+   "foliage_shadow_0": 0.106,
+   "foliage_shadow_1": 0.2,
+   "foliage_shadow_2": 0.265,
+   "foliage_shadow_3": 0.184,
+   "foliage_cull": 0.031,
+   "foliage_gbuffer": 5.335,
+   "foliage_hiz_build": 0.046,
+   "foliage_cull_late": 0.007,
+   "foliage_gbuffer_late": 0.016
+  }
+ },
+ "s1.52_only#5": {
+  "wind": {
+   "strength": 1.52,
+   "gust_strength": 0.6,
+   "scroll_speed": 3.0
+  },
+  "p50_ms": 14.9882,
+  "total_gpu_ms": 12.319,
+  "foliage": {
+   "foliage_cull_shadow": 0.029,
+   "foliage_shadow_0": 0.121,
+   "foliage_shadow_1": 0.203,
+   "foliage_shadow_2": 0.263,
+   "foliage_shadow_3": 0.19,
+   "foliage_cull": 0.031,
+   "foliage_gbuffer": 5.921,
+   "foliage_hiz_build": 0.046,
+   "foliage_cull_late": 0.007,
+   "foliage_gbuffer_late": 0.013
+  }
+ },
+ "s1.52_scroll6.8#6": {
+  "wind": {
+   "strength": 1.52,
+   "gust_strength": 0.6,
+   "scroll_speed": 6.8
+  },
+  "p50_ms": 14.9398,
+  "total_gpu_ms": 12.22,
+  "foliage": {
+   "foliage_cull_shadow": 0.029,
+   "foliage_shadow_0": 0.108,
+   "foliage_shadow_1": 0.195,
+   "foliage_shadow_2": 0.279,
+   "foliage_shadow_3": 0.188,
+   "foliage_cull": 0.03,
+   "foliage_gbuffer": 5.901,
+   "foliage_hiz_build": 0.046,
+   "foliage_cull_late": 0.008,
+   "foliage_gbuffer_late": 0.016
+  }
+ },
+ "s1.1_g0.7_scroll6.8#7": {
+  "wind": {
+   "strength": 1.1,
+   "gust_strength": 0.7,
+   "scroll_speed": 6.8
+  },
+  "p50_ms": 14.7982,
+  "total_gpu_ms": 12.05,
+  "foliage": {
+   "foliage_cull_shadow": 0.028,
+   "foliage_shadow_0": 0.11,
+   "foliage_shadow_1": 0.202,
+   "foliage_shadow_2": 0.281,
+   "foliage_shadow_3": 0.187,
+   "foliage_cull": 0.03,
+   "foliage_gbuffer": 5.735,
+   "foliage_hiz_build": 0.046,
+   "foliage_cull_late": 0.007,
+   "foliage_gbuffer_late": 0.013
+  }
+ }
+}

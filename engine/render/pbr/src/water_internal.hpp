@@ -98,8 +98,9 @@ struct alignas(16) WaterFftConstantsGpu {
     std::array<f32, 4> lengths_time{}; // xyz: cascade lengths (m), w: wrapped wave clock (s)
     std::array<f32, 4> params{};       // x: wave speed scale, y: FFT axis (0 rows, 1 columns), z: choppiness,
                                        // w: foam persistence (-1 off, 0 reset, (0, 1] per-frame relax keep)
+    std::array<f32, 4> weather{1.0f, 0.0f, 0.0f, 0.0f}; // x: item 181 amplitude scale of h(k, t)
 };
-static_assert(sizeof(WaterFftConstantsGpu) == 32);
+static_assert(sizeof(WaterFftConstantsGpu) == 48);
 
 /// FFT backend: h0 (uploaded), two in-place spectrum arrays and the resolved displacement/slope.
 struct WaterFftState {

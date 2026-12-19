@@ -1,0 +1,43 @@
+[
+ {
+  "tool": "scene.patch",
+  "args": {
+   "patch": [
+    {
+     "op": "add",
+     "path": "/entities/-",
+     "value": {
+      "id": "Weather",
+      "components": {}
+     }
+    }
+   ]
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 48,
+   "output_dir": "docs/experiments/phase_b3/out/cap/base_patch_empty/player",
+   "camera_entity": "player"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 48,
+   "output_dir": "docs/experiments/phase_b3/out/cap/base_patch_empty/review_cam",
+   "camera_entity": "review_cam"
+  }
+ }
+]

@@ -5,11 +5,13 @@
 #include "audio_internal.hpp"
 
 #include "yunreal/ecs/transform_math.hpp"
+#include "yunreal/ecs/weather.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <functional>
+#include <optional>
 
 namespace yr::audio {
 
@@ -39,12 +41,23 @@ struct EnvDrive {
 
 EnvDrive read_env(flecs::world& w) {
     EnvDrive d;
+    // Item 181: the weather drives the procedural rain / wind / waves on copies of the components,
+    // exactly as the renderer sees them (no Weather or a settled clear sky = the authored values).
+    const std::optional<ecs::WeatherMix> weather = ecs::active_weather(w);
+    std::optional<ecs::WindSettings> wind;
     w.each<ecs::WindSettings>([&](flecs::entity, const ecs::WindSettings& ws) {
-        if (d.wind) return;
-        d.wind = true;
-        d.wind_strength = ws.enabled ? ws.strength : 0.0f;
-        d.gust = ws.gust_strength;
+        if (!wind) wind = ws;
     });
+    if (weather && (weather->wind > 0.0f || weather->rain > 0.0f)) {
+        ecs::WindSettings ws = wind.value_or(ecs::WindSettings{.enabled = false});
+        ecs::apply_weather(ws, *weather);
+        wind = ws;
+    }
+    if (wind) {
+        d.wind = true;
+        d.wind_strength = wind->enabled ? wind->strength : 0.0f;
+        d.gust = wind->gust_strength;
+    }
     w.each<ecs::WaterSurface>([&](flecs::entity e, const ecs::WaterSurface& s) {
         if (!s.visible) return;
         EnvDrive::Water wd;
@@ -55,19 +68,27 @@ EnvDrive read_env(flecs::world& w) {
         wd.radius = s.radius_m;
         wd.bounds = s.bounds_xz;
         wd.bounded = s.radius_m > 0.0f || (s.bounds_xz[2] > s.bounds_xz[0] && s.bounds_xz[3] > s.bounds_xz[1]);
-        wd.wind = s.wind_speed_mps;
+        wd.wind = weather ? ecs::weather_water(s, *weather).wind_speed_mps : s.wind_speed_mps;
         wd.height = s.wave_height_m;
         wd.length = s.wave_length_m;
         wd.caps = s.whitecaps_from_wind ? 1.0f : 0.0f;
         d.waters.push_back(wd);
     });
+    std::optional<ecs::SurfaceWetness> wet;
     w.each<ecs::SurfaceWetness>([&](flecs::entity, const ecs::SurfaceWetness& s) {
-        if (d.wet || !s.enabled) return;
-        d.wet = true;
-        d.rain = s.rain_intensity;
-        d.wetness = s.wetness;
-        d.puddles = s.puddle_coverage;
+        if (!wet && s.enabled) wet = s;
     });
+    if (weather && (weather->wetness > 0.0f || weather->rain > 0.0f)) {
+        ecs::SurfaceWetness s = wet.value_or(ecs::SurfaceWetness{.wetness = 0.0f, .puddle_coverage = 0.0f});
+        ecs::apply_weather(s, *weather);
+        wet = s;
+    }
+    if (wet) {
+        d.wet = true;
+        d.rain = wet->rain_intensity;
+        d.wetness = wet->wetness;
+        d.puddles = wet->puddle_coverage;
+    }
     return d;
 }
 

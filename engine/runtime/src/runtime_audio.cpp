@@ -252,6 +252,7 @@ Result<void> EngineRuntime::Impl::update_audio(f32 dt) {
             audio_listener_entity = e.id();
         }
     });
+    update_weather_audio(); // item 181: weather.rain / .wind / .fog / .wetness ambience parameters
     // Audio never stops the simulation/player: bad clips, decode failures and voice limits only
     // warn (failed voices are parked by the engine, so each warns once).
     // max_voices (OutOfMemory) retries every step, so it stays silent instead of spamming.

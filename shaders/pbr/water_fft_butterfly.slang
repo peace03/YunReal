@@ -6,6 +6,7 @@
 cbuffer FftConstants {
     float4 lengths_time;
     float4 params; // y: 0 = rows, 1 = columns
+    float4 weather;      // x: item 181 amplitude scale of h(k, t)
 };
 
 [[vk::image_format("rgba32f")]] [[vk::binding(1, 0)]] RWTexture2DArray<float4> g_spec0;

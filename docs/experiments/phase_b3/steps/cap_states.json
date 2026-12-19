@@ -1,0 +1,142 @@
+[
+ {
+  "tool": "weather.set",
+  "args": {
+   "state": "rain",
+   "intensity": 1.0,
+   "transition_s": 0,
+   "particle_density": 1.0
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 48,
+   "output_dir": "docs/experiments/phase_b3/out/cap/rain/player",
+   "camera_entity": "player"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 48,
+   "output_dir": "docs/experiments/phase_b3/out/cap/rain/review_cam",
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "weather.set",
+  "args": {
+   "state": "fog",
+   "intensity": 1.0,
+   "transition_s": 0,
+   "particle_density": 1.0
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 48,
+   "output_dir": "docs/experiments/phase_b3/out/cap/fog/player",
+   "camera_entity": "player"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 48,
+   "output_dir": "docs/experiments/phase_b3/out/cap/fog/review_cam",
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "weather.set",
+  "args": {
+   "state": "wind",
+   "intensity": 1.0,
+   "transition_s": 0,
+   "particle_density": 1.0
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 48,
+   "output_dir": "docs/experiments/phase_b3/out/cap/wind/player",
+   "camera_entity": "player"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 48,
+   "output_dir": "docs/experiments/phase_b3/out/cap/wind/review_cam",
+   "camera_entity": "review_cam"
+  }
+ },
+ {
+  "tool": "weather.set",
+  "args": {
+   "state": "storm",
+   "intensity": 1.0,
+   "transition_s": 0,
+   "particle_density": 1.0
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 48,
+   "output_dir": "docs/experiments/phase_b3/out/cap/storm/player",
+   "camera_entity": "player"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 48,
+   "output_dir": "docs/experiments/phase_b3/out/cap/storm/review_cam",
+   "camera_entity": "review_cam"
+  }
+ }
+]

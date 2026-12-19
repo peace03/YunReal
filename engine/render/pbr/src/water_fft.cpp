@@ -257,6 +257,7 @@ Result<void> PbrPipeline::Impl::update_water_fft(rhi::IRhiDevice& device, rhi::I
         .lengths_time = {lengths[0], lengths[1], lengths[2], now},
         .params = {std::isfinite(w.wave_speed_scale) ? std::max(w.wave_speed_scale, 0.0f) : 1.0f, 0.0f,
                    std::clamp(std::isfinite(w.choppiness) ? std::max(w.choppiness, 0.0f) : 0.0f, 0.0f, 2.0f), persist},
+        .weather = {std::isfinite(w.amplitude_scale) ? std::clamp(w.amplitude_scale, 0.0f, 4.0f) : 1.0f, 0.0f, 0.0f, 0.0f},
     };
     constexpr u32 all = std::numeric_limits<u32>::max();
     auto bind_cb = [&]() -> Result<void> {

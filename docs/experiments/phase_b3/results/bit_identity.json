@@ -1,0 +1,47 @@
+{
+ "scene": "forest_cabin_d12, 1920x1080, render.capture_aov lit, 48 frames",
+ "results": [
+  {
+   "pair": "base vs new, no Weather",
+   "camera": "player",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "pair": "base vs new, no Weather",
+   "camera": "review_cam",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "pair": "base + empty entity patch vs new + empty entity patch",
+   "camera": "player",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "pair": "base + empty entity patch vs new + empty entity patch",
+   "camera": "review_cam",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "pair": "base + empty entity patch vs new + clear Weather patch",
+   "camera": "player",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "pair": "base + empty entity patch vs new + clear Weather patch",
+   "camera": "review_cam",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  }
+ ]
+}

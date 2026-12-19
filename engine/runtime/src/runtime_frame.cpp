@@ -195,6 +195,11 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
 
     // 1. Collect camera, lights, atmosphere, and post-process volume from ECS.
     YR_PROFILE_ZONE(zone_collect_view, "collect_view_lights");
+    // Item 181: this frame's weather (first enabled Weather; nullopt = none or settled clear, so every
+    // consumer below keeps the authored values bit for bit).
+    frame_weather = ecs::active_weather(world.raw());
+    weather_frame_info = {};
+    weather_frame_pending = false;
     ecs::Transform cam_tr{.position = {0.0f, 1.5f, 5.0f}};
     ecs::Camera cam_cfg{};
     ecs::CameraOffset cam_offset{};
@@ -218,6 +223,10 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         lights.sun_direction = {fwd.x, fwd.y, fwd.z};
         sun_to_sky = -fwd;
     });
+    if (frame_weather) {
+        weather_frame_info.sun_scale = ecs::weather_sun_scale(*frame_weather);
+        lights.sun.intensity_lux *= weather_frame_info.sun_scale; // overcast / fog
+    }
     world.raw().each([&](flecs::entity e, const ecs::Transform& tr, const ecs::PointLight& pl) {
         ecs::PointLight lit = pl;
         if (pl.flicker > 0.0f && std::isfinite(pl.flicker)) {
@@ -239,6 +248,8 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     postfx_settings.frame_index = static_cast<u32>(frame_index);
     postfx_settings.use_hdri_skybox = ibl.is_custom_hdri;
     world.raw().each([&](flecs::entity, const ecs::SkyAtmosphere& sky) { postfx_settings.sky = sky; });
+    if (frame_weather) ecs::apply_weather(postfx_settings.sky, *frame_weather);
+    postfx_settings.cloud_overcast = frame_weather ? ecs::weather_cloud_overcast(*frame_weather) : 0.0f;
     // Time of day: the sun position replaces the DirectionalLight rotation for every consumer.
     if (const auto to_sun = render::atmosphere::solar_direction(postfx_settings.sky)) {
         lights.sun_direction = {-(*to_sun)[0], -(*to_sun)[1], -(*to_sun)[2]};
@@ -284,6 +295,8 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         postfx_settings.vignette_intensity = vol.vignette_intensity;
         postfx_settings.chromatic_aberration = vol.chromatic_aberration;
     });
+    if (frame_weather) ecs::apply_weather(postfx_settings.volume, *frame_weather);
+    weather_frame_info.fog_density = postfx_settings.volume.fog_density;
     if (!motion_blur_allowed) {
         postfx_settings.volume.motion_blur_enabled = false; // accessibility.motion_blur
     }
@@ -754,6 +767,33 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
             return std::unexpected(r.error());
         }
         alive_particles = gpu_particles.stats().alive_estimate;
+    }
+    // Item 181 weather particles (rain / fog motes / leaves around the camera), same composite point
+    // as the particles. No active weather = no pass or resource (the frame renders as without).
+    if (frame_weather && frame_weather->particles && config.enable_particles) {
+        const ecs::WeatherMix& wm = *frame_weather;
+        render::WeatherParticleFrame wf{.rain = wm.rain, .fog = wm.fog, .wind = wm.wind,
+                                        .density = wm.particle_density};
+        if (render::weather_particles_wanted(wf) && ensure_weather_particles()) {
+            const auto& d = lights.sun_direction; // travel direction; the shader wants toward the sun
+            const f32 len = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+            const f32 inv = len > 0.0f ? -1.0f / len : 0.0f;
+            const f32 sun_scale = (std::max)(0.0f, lights.sun.intensity_lux) / 30000.0f; // as the VFX
+            // WindSettings strength 1 ~ a 3 m/s breeze along its XZ direction.
+            const f32 wind_mps = 3.0f * foliage_wind.wind.strength;
+            wf.wind_velocity_mps = {foliage_wind.wind.direction[0] * wind_mps, 0.0f,
+                                    foliage_wind.wind.direction[1] * wind_mps};
+            wf.dt = particles_frozen() ? 0.0f : config.fixed_dt;
+            wf.time_seconds = sim_time_seconds;
+            wf.fog_density = postfx_settings.volume.volumetric_fog_enabled ? postfx_settings.volume.fog_density : 0.0f;
+            wf.to_sun = {d[0] * inv, d[1] * inv, d[2] * inv};
+            wf.sun_radiance = {lights.sun.color[0] * sun_scale, lights.sun.color[1] * sun_scale,
+                               lights.sun.color[2] * sun_scale};
+            wf.irradiance_cubemap = (dynamic_sky ? pbr_pipeline.current_ibl() : ibl).irradiance_cubemap;
+            if (auto r = weather_particles.register_with_rdg(render_graph, camera, wf); !r) {
+                return std::unexpected(r.error());
+            }
+        }
     }
     // AI VFX P2: enabled VfxEffects (gathered above), same composite point as the particles. None =
     // no pass. The transparent meshes left out of deferred_lighting composite here, interleaved with

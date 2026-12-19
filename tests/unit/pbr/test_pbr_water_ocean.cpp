@@ -5,6 +5,7 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <limits>
 #include <numbers>
@@ -264,4 +265,40 @@ TEST_CASE("Shallow water fades the waves toward the shore and leaves deep water 
     CHECK(shallow_on < 0.5 * shallow_off);
     CHECK(std::abs(deep_on - deep_off) < 0.02 * deep_off + 1e-4);
     REQUIRE(rig.device->validation_error_count() == 0u);
+}
+
+TEST_CASE("Weather wind scales the sea state without rebuilding h0 (item 181)", "[pbr][water][ocean][weather][cpu]") {
+    render::PbrWaterData w{.wave_height_m = 0.6f, .wave_length_m = 40.0f, .wind_speed_mps = 6.0f};
+    // No weather wind, or a calmer one: the authored sea exactly.
+    CHECK(render::water::weather_amplitude_scale(w, 0.0f) == 1.0f);
+    CHECK(render::water::weather_amplitude_scale(w, 4.0f) == 1.0f);
+    CHECK(render::water::weather_amplitude_scale(w, std::numeric_limits<float>::quiet_NaN()) == 1.0f);
+    // Manual sea: wind ratio, clamped to 3x.
+    CHECK(render::water::weather_amplitude_scale(w, 9.0f) == 1.5f);
+    CHECK(render::water::weather_amplitude_scale(w, 60.0f) == 3.0f);
+    // JONSWAP: the Hs ratio of the fetch-limited growth law.
+    w.wave_spectrum = render::WaterSpectrum::Jonswap;
+    w.wind_speed_mps = 8.0f;
+    auto storm = w;
+    storm.wind_speed_mps = 12.0f;
+    const float expect = render::water::sea_state(storm).hs_m / render::water::sea_state(w).hs_m;
+    CHECK(std::abs(render::water::weather_amplitude_scale(w, 12.0f) - std::clamp(expect, 1.0f, 3.0f)) < 1e-6f);
+}
+
+// Evidence for docs/experiments/phase_b3/IMPOSSIBLE.md: what a per-step h0 rebuild (weather wind
+// driving wind_speed_mps directly) would cost on the CPU, before its 3 MB upload. Run explicitly:
+//   yr_test_pbr "[.weather_h0_bench]"
+TEST_CASE("Weather h0 rebuild cost (benchmark)", "[.weather_h0_bench]") {
+    render::PbrWaterData w{.wind_speed_mps = 8.0f};
+    w.wave_spectrum = render::WaterSpectrum::Jonswap;
+    std::vector<double> ms;
+    for (int i = 0; i < 12; ++i) {
+        w.wind_speed_mps = 8.0f + 0.5f * static_cast<float>(i);
+        const auto t0 = std::chrono::steady_clock::now();
+        const auto h0 = render::water::build_fft_h0(w);
+        ms.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+        REQUIRE_FALSE(h0.empty());
+    }
+    std::sort(ms.begin(), ms.end());
+    WARN("build_fft_h0 ms: min " << ms.front() << " median " << ms[ms.size() / 2] << " max " << ms.back());
 }

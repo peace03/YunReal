@@ -821,6 +821,25 @@ void register_default_tools(IMcpToolRegistry& registry,
         R"({"type":"object","properties":{"kind":{"type":"string","enum":["crack","water_stain","moss","grime"]},"id_prefix":{"type":"string"},"center":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"normal":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3,"description":"surface normal; default terrain normal (scatter) or up"},"wrap_half_extents":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3,"description":"wrap a mesh of these half extents around center: 4 sides + top"},"count":{"type":"integer","default":1,"maximum":512},"radius_m":{"type":"number","default":0},"size_m":{"type":"number","default":1.5},"depth_m":{"type":"number","default":1.0},"size_jitter":{"type":"number","default":0.3},"min_slope_deg":{"type":"number","default":0},"max_slope_deg":{"type":"number","default":90},"opacity":{"type":"number","default":1},"color":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3,"description":"linear tint of the pattern"},"pattern_scale_m":{"type":"number","default":0,"description":"0 = per-kind default"},"fade_distance_m":{"type":"number","default":80},"seed":{"type":"integer","default":1}},"required":["kind","center"]})",
         hooks.add_decals, true, false);
     register_hook_tool(
+        "weather.set",
+        "Item 181 dynamic weather: sets the scene Weather (adds one on a 'Weather' entity when the scene has "
+        "none) to state clear | fog | rain | wind | storm at intensity 0-1, blended over transition_s seconds "
+        "of simulation (0 = now). Drives sky / sun, froxel fog, foliage wind, water waves, ground wetness, "
+        "GPU rain / fog / leaf particles and the procedural rain / wind audio together; clear renders the "
+        "scene as authored. audio_beds adds proc:rain / proc:wind AmbientLayer beds (parameters weather.rain "
+        "/ weather.wind) when the scene has none. Returns weather.get; its derived values describe the last "
+        "rendered frame (frame_pending = true until the next frame applies the new weather).",
+        R"json({"type":"object","properties":{"state":{"type":"string","enum":["clear","fog","rain","wind","storm"]},"intensity":{"type":"number","minimum":0,"maximum":1,"default":1},"transition_s":{"type":"number","minimum":0,"description":"seconds of simulation for a full blend; 0 = jump now; default keeps the Weather's value (20)"},"particles":{"type":"boolean"},"particle_density":{"type":"number","minimum":0,"maximum":1},"audio_beds":{"type":"boolean","default":false},"enabled":{"type":"boolean"}},"required":["state"]})json",
+        hooks.weather_set, true, false);
+    register_hook_tool(
+        "weather.get",
+        "Item 181: the scene Weather (target state, intensity, transition) and its live blend weights (fog, "
+        "rain, wind, ground wetness), the derived values of the last rendered frame (fog density, wind "
+        "strength, sun scale, water wind), the weather particles drawn in it, and frame_pending = true when "
+        "weather.set ran after that frame. exists = false without a Weather.",
+        R"({"type":"object","properties":{}})",
+        hooks.weather_get, false, false);
+    register_hook_tool(
         "scene.checkpoint",
         "Saves a labeled snapshot of the live scene onto the bounded checkpoint stack.",
         R"({"type":"object","properties":{"label":{"type":"string"}}})",

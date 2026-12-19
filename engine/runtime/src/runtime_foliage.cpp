@@ -410,10 +410,21 @@ void EngineRuntime::Impl::update_wind_frame() {
     foliage_wind.dt = dt;
     render::FoliageWindState wind{.time_s = sim_time_seconds};
     f32 radius = 0.0f;
-    bool found = false;
+    // Item 181: the weather scales the first enabled WindSettings (else the first one, else a default)
+    // on a copy; an inactive weather leaves the authored wind untouched.
+    std::optional<ecs::WindSettings> settings;
+    std::optional<ecs::WindSettings> first_any;
     world.raw().each([&](const ecs::WindSettings& w) {
-        if (found || !w.enabled) return;
-        found = true;
+        if (!first_any) first_any = w;
+        if (!settings && w.enabled) settings = w;
+    });
+    if (frame_weather) {
+        ecs::WindSettings base = settings.value_or(first_any.value_or(ecs::WindSettings{.enabled = false}));
+        ecs::apply_weather(base, *frame_weather);
+        settings = base;
+    }
+    if (settings && settings->enabled) {
+        const ecs::WindSettings& w = *settings;
         const f32 len = std::hypot(w.direction[0], w.direction[1]);
         const std::array<f32, 2> dir = len > 1e-4f ? std::array{w.direction[0] / len, w.direction[1] / len}
                                                    : std::array{1.0f, 0.0f};
@@ -425,7 +436,8 @@ void EngineRuntime::Impl::update_wind_frame() {
                 .scroll_offset = {static_cast<f32>(off[0]), static_cast<f32>(off[1])},
                 .time_s = sim_time_seconds, .interaction_strength = w.interaction_strength};
         radius = w.interaction_radius_m;
-    });
+        weather_frame_info.wind_strength = w.strength;
+    }
     foliage_wind.interactors.clear();
     if (radius > 0.0f) {
         world.raw().each([&](const ecs::Transform& t, const ecs::CharacterController&) {

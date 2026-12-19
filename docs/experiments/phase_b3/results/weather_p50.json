@@ -1,0 +1,821 @@
+{
+ "started": "2026-12-20 00:05:29",
+ "scene": "C:\\Users\\yph20\\orca\\workspaces\\YunReal\\mojarra\\docs\\experiments\\prompt_to_scene\\scene_d\\forest_cabin_d12.yun.scene.json",
+ "camera": "player",
+ "runs": 3,
+ "variants": {
+  "base_clear": [
+   {
+    "p50_ms": 14.4398,
+    "p95_ms": 16.8354,
+    "p99_ms": 18.6874,
+    "max_ms": 21.7392,
+    "hitch_count": 27,
+    "total_gpu_ms": 14.098143410137709,
+    "heap_allocs_p50": 6351,
+    "pipelines_created": 0,
+    "passes_ms": {
+     "foliage_cull_shadow": 0.0287,
+     "foliage_shadow_0": 0.1095,
+     "foliage_shadow_1": 0.1894,
+     "foliage_shadow_2": 0.266,
+     "foliage_shadow_3": 0.1771,
+     "foliage_cull": 0.0314,
+     "foliage_gbuffer": 7.1487,
+     "foliage_hiz_build": 0.0453,
+     "foliage_cull_late": 0.0074,
+     "foliage_gbuffer_late": 0.0186,
+     "cloud_shadow_map": 0.0826,
+     "pbr_water": 0.041,
+     "pbr_waterfall": 0.0059
+    },
+    "machine": {
+     "gpu_util_pct": 16,
+     "gpu_clock_mhz": 435,
+     "gpu_temp_c": 46.84,
+     "gpu_power_w": "15.70",
+     "top_cpu_pct": [
+      "chrome=129",
+      "crossdeviceservice=69",
+      "dwm=23",
+      "system=12",
+      "wmiprvse=12"
+     ]
+    }
+   },
+   {
+    "p50_ms": 14.4375,
+    "p95_ms": 16.1597,
+    "p99_ms": 16.6417,
+    "max_ms": 16.8222,
+    "hitch_count": 4,
+    "total_gpu_ms": 13.371167814966611,
+    "heap_allocs_p50": 6351,
+    "pipelines_created": 0,
+    "passes_ms": {
+     "foliage_cull_shadow": 0.0285,
+     "foliage_shadow_0": 0.1203,
+     "foliage_shadow_1": 0.1979,
+     "foliage_shadow_2": 0.2643,
+     "foliage_shadow_3": 0.1768,
+     "foliage_cull": 0.0304,
+     "foliage_gbuffer": 7.232,
+     "foliage_hiz_build": 0.0438,
+     "foliage_cull_late": 0.0073,
+     "foliage_gbuffer_late": 0.0184,
+     "cloud_shadow_map": 0.0829,
+     "pbr_water": 0.0439,
+     "pbr_waterfall": 0.0053
+    },
+    "machine": {
+     "gpu_util_pct": 20,
+     "gpu_clock_mhz": 210,
+     "gpu_temp_c": 55.72,
+     "gpu_power_w": "23.84",
+     "top_cpu_pct": [
+      "chrome=78",
+      "dwm=32",
+      "ego=26",
+      "chrome=18",
+      "crossdeviceservice=9"
+     ]
+    }
+   },
+   {
+    "p50_ms": 14.4103,
+    "p95_ms": 16.78,
+    "p99_ms": 17.8494,
+    "max_ms": 17.9775,
+    "hitch_count": 25,
+    "total_gpu_ms": 13.102303798859793,
+    "heap_allocs_p50": 6351,
+    "pipelines_created": 0,
+    "passes_ms": {
+     "foliage_cull_shadow": 0.0291,
+     "foliage_shadow_0": 0.1121,
+     "foliage_shadow_1": 0.1993,
+     "foliage_shadow_2": 0.27,
+     "foliage_shadow_3": 0.1841,
+     "foliage_cull": 0.0307,
+     "foliage_gbuffer": 6.8458,
+     "foliage_hiz_build": 0.0455,
+     "foliage_cull_late": 0.0077,
+     "foliage_gbuffer_late": 0.0193,
+     "cloud_shadow_map": 0.0839,
+     "pbr_water": 0.0416,
+     "pbr_waterfall": 0.0067
+    },
+    "machine": {
+     "gpu_util_pct": 10,
+     "gpu_clock_mhz": 225,
+     "gpu_temp_c": 56.25,
+     "gpu_power_w": "23.81",
+     "top_cpu_pct": [
+      "crossdeviceservice=183",
+      "chrome=74",
+      "dwm=32",
+      "chrome=17",
+      "asdsvc=9"
+     ]
+    }
+   }
+  ],
+  "new_clear": [
+   {
+    "p50_ms": 14.5252,
+    "p95_ms": 17.3656,
+    "p99_ms": 19.1004,
+    "max_ms": 21.8328,
+    "hitch_count": 26,
+    "total_gpu_ms": 13.30963170562427,
+    "heap_allocs_p50": 6351,
+    "pipelines_created": 0,
+    "passes_ms": {
+     "foliage_cull_shadow": 0.029,
+     "foliage_shadow_0": 0.1085,
+     "foliage_shadow_1": 0.1921,
+     "foliage_shadow_2": 0.2678,
+     "foliage_shadow_3": 0.1774,
+     "foliage_cull": 0.031,
+     "foliage_gbuffer": 7.0432,
+     "foliage_hiz_build": 0.0454,
+     "foliage_cull_late": 0.0077,
+     "foliage_gbuffer_late": 0.0186,
+     "cloud_shadow_map": 0.0867,
+     "pbr_water": 0.0467,
+     "pbr_waterfall": 0.0068
+    },
+    "machine": {
+     "gpu_util_pct": 12,
+     "gpu_clock_mhz": 225,
+     "gpu_temp_c": 52.62,
+     "gpu_power_w": "23.53",
+     "top_cpu_pct": [
+      "chrome=60",
+      "dwm=28",
+      "crossdeviceservice=28",
+      "chrome=14",
+      "system=12"
+     ]
+    }
+   },
+   {
+    "p50_ms": 14.6008,
+    "p95_ms": 17.9791,
+    "p99_ms": 19.0354,
+    "max_ms": 19.8879,
+    "hitch_count": 54,
+    "total_gpu_ms": 11.808159623569736,
+    "heap_allocs_p50": 6351,
+    "pipelines_created": 0,
+    "passes_ms": {
+     "foliage_cull_shadow": 0.0286,
+     "foliage_shadow_0": 0.1115,
+     "foliage_shadow_1": 0.2109,
+     "foliage_shadow_2": 0.2837,
+     "foliage_shadow_3": 0.1886,
+     "foliage_cull": 0.0348,
+     "foliage_gbuffer": 5.4357,
+     "foliage_hiz_build": 0.0461,
+     "foliage_cull_late": 0.0076,
+     "foliage_gbuffer_late": 0.0182,
+     "cloud_shadow_map": 0.0867,
+     "pbr_water": 0.0478,
+     "pbr_waterfall": 0.0068
+    },
+    "machine": {
+     "gpu_util_pct": 18,
+     "gpu_clock_mhz": 285,
+     "gpu_temp_c": 55.88,
+     "gpu_power_w": "24.16",
+     "top_cpu_pct": [
+      "chrome=70",
+      "dwm=28",
+      "crossdeviceservice=15",
+      "chrome=15",
+      "ego=8"
+     ]
+    }
+   },
+   {
+    "p50_ms": 14.5138,
+    "p95_ms": 16.8528,
+    "p99_ms": 17.911,
+    "max_ms": 18.489,
+    "hitch_count": 17,
+    "total_gpu_ms": 11.814559813956294,
+    "heap_allocs_p50": 6351,
+    "pipelines_created": 0,
+    "passes_ms": {
+     "foliage_cull_shadow": 0.029,
+     "foliage_shadow_0": 0.1215,
+     "foliage_shadow_1": 0.2002,
+     "foliage_shadow_2": 0.2756,
+     "foliage_shadow_3": 0.1829,
+     "foliage_cull": 0.0311,
+     "foliage_gbuffer": 5.4636,
+     "foliage_hiz_build": 0.0462,
+     "foliage_cull_late": 0.007,
+     "foliage_gbuffer_late": 0.0194,
+     "cloud_shadow_map": 0.0868,
+     "pbr_water": 0.0397,
+     "pbr_waterfall": 0.0057
+    },
+    "machine": {
+     "gpu_util_pct": 10,
+     "gpu_clock_mhz": 225,
+     "gpu_temp_c": 56.31,
+     "gpu_power_w": "23.84",
+     "top_cpu_pct": [
+      "ego=41",
+      "dwm=35",
+      "chrome=35",
+      "system=18",
+      "crossdeviceservice=14"
+     ]
+    }
+   }
+  ],
+  "new_rain": [
+   {
+    "p50_ms": 14.6273,
+    "p95_ms": 15.9748,
+    "p99_ms": 16.4911,
+    "max_ms": 18.5014,
+    "hitch_count": 1,
+    "total_gpu_ms": 13.1346554535412,
+    "heap_allocs_p50": 6448,
+    "pipelines_created": 0,
+    "passes_ms": {
+     "foliage_cull_shadow": 0.0284,
+     "foliage_shadow_0": 0.0974,
+     "foliage_shadow_1": 0.1996,
+     "foliage_shadow_2": 0.2675,
+     "foliage_shadow_3": 0.1804,
+     "foliage_cull": 0.0312,
+     "foliage_gbuffer": 7.0121,
+     "foliage_hiz_build": 0.0449,
+     "foliage_cull_late": 0.0067,
+     "foliage_gbuffer_late": 0.017,
+     "cloud_shadow_map": 0.0835,
+     "pbr_water": 0.0468,
+     "pbr_waterfall": 0.0066,
+     "weather_particles_simulate": 0.0089,
+     "weather_particles_draw": 0.0271
+    },
+    "particles": {
+     "rain_particles": 32768,
+     "mote_particles": 0,
+     "leaf_particles": 307
+    },
+    "machine": {
+     "gpu_util_pct": 14,
+     "gpu_clock_mhz": 225,
+     "gpu_temp_c": 54.12,
+     "gpu_power_w": "23.65",
+     "top_cpu_pct": [
+      "chrome=100",
+      "ego=49",
+      "dwm=40",
+      "msmpeng=32",
+      "chrome=14"
+     ]
+    }
+   },
+   {
+    "p50_ms": 14.5905,
+    "p95_ms": 18.5802,
+    "p99_ms": 21.434,
+    "max_ms": 23.9995,
+    "hitch_count": 65,
+    "total_gpu_ms": 13.116447701804645,
+    "heap_allocs_p50": 6448,
+    "pipelines_created": 0,
+    "passes_ms": {
+     "foliage_cull_shadow": 0.028,
+     "foliage_shadow_0": 0.1045,
+     "foliage_shadow_1": 0.1951,
+     "foliage_shadow_2": 0.2696,
+     "foliage_shadow_3": 0.1763,
+     "foliage_cull": 0.0307,
+     "foliage_gbuffer": 5.364,
+     "foliage_hiz_build": 0.0445,
+     "foliage_cull_late": 0.0076,
+     "foliage_gbuffer_late": 0.0174,
+     "cloud_shadow_map": 0.0844,
+     "pbr_water": 0.0396,
+     "pbr_waterfall": 0.0062,
+     "weather_particles_simulate": 0.0133,
+     "weather_particles_draw": 0.0277
+    },
+    "particles": {
+     "rain_particles": 32768,
+     "mote_particles": 0,
+     "leaf_particles": 307
+    },
+    "machine": {
+     "gpu_util_pct": 10,
+     "gpu_clock_mhz": 240,
+     "gpu_temp_c": 55.94,
+     "gpu_power_w": "23.85",
+     "top_cpu_pct": [
+      "chrome=81",
+      "dwm=35",
+      "chrome=20",
+      "crossdeviceservice=14",
+      "system=6"
+     ]
+    }
+   },
+   {
+    "p50_ms": 14.6262,
+    "p95_ms": 16.4597,
+    "p99_ms": 18.0349,
+    "max_ms": 19.3166,
+    "hitch_count": 12,
+    "total_gpu_ms": 11.384479793377977,
+    "heap_allocs_p50": 6448,
+    "pipelines_created": 0,
+    "passes_ms": {
+     "foliage_cull_shadow": 0.0287,
+     "foliage_shadow_0": 0.1174,
+     "foliage_shadow_1": 0.1933,
+     "foliage_shadow_2": 0.2564,
+     "foliage_shadow_3": 0.1706,
+     "foliage_cull": 0.0314,
+     "foliage_gbuffer": 5.3931,
+     "foliage_hiz_build": 0.0443,
+     "foliage_cull_late": 0.0073,
+     "foliage_gbuffer_late": 0.0156,
+     "cloud_shadow_map": 0.0828,
+     "pbr_water": 0.0461,
+     "pbr_waterfall": 0.006,
+     "weather_particles_simulate": 0.0085,
+     "weather_particles_draw": 0.0264
+    },
+    "particles": {
+     "rain_particles": 32768,
+     "mote_particles": 0,
+     "leaf_particles": 307
+    },
+    "machine": {
+     "gpu_util_pct": 19,
+     "gpu_clock_mhz": 210,
+     "gpu_temp_c": 56.22,
+     "gpu_power_w": "23.86",
+     "top_cpu_pct": [
+      "crossdeviceservice=91",
+      "chrome=51",
+      "orca=35",
+      "dwm=20",
+      "asdsvc=14"
+     ]
+    }
+   }
+  ],
+  "new_fog": [
+   {
+    "p50_ms": 14.6001,
+    "p95_ms": 17.8921,
+    "p99_ms": 19.8338,
+    "max_ms": 19.9669,
+    "hitch_count": 42,
+    "total_gpu_ms": 13.333759513670884,
+    "heap_allocs_p50": 6448,
+    "pipelines_created": 0,
+    "passes_ms": {
+     "foliage_cull_shadow": 0.0289,
+     "foliage_shadow_0": 0.1196,
+     "foliage_shadow_1": 0.1992,
+     "foliage_shadow_2": 0.2602,
+     "foliage_shadow_3": 0.1803,
+     "foliage_cull": 0.0302,
+     "foliage_gbuffer": 7.1164,
+     "foliage_hiz_build": 0.045,
+     "foliage_cull_late": 0.0069,
+     "foliage_gbuffer_late": 0.0186,
+     "cloud_shadow_map": 0.0856,
+     "pbr_water": 0.0443,
+     "pbr_waterfall": 0.006,
+     "weather_particles_simulate": 0.0087,
+     "weather_particles_draw": 0.0166
+    },
+    "particles": {
+     "rain_particles": 0,
+     "mote_particles": 8192,
+     "leaf_particles": 0
+    },
+    "machine": {
+     "gpu_util_pct": 19,
+     "gpu_clock_mhz": 255,
+     "gpu_temp_c": 54.78,
+     "gpu_power_w": "23.94",
+     "top_cpu_pct": [
+      "chrome=43",
+      "crossdeviceservice=32",
+      "dwm=31",
+      "chrome=23",
+      "orca=9"
+     ]
+    }
+   },
+   {
+    "p50_ms": 14.0811,
+    "p95_ms": 16.9203,
+    "p99_ms": 18.162,
+    "max_ms": 18.2737,
+    "hitch_count": 31,
+    "total_gpu_ms": 11.63110385687105,
+    "heap_allocs_p50": 6448,
+    "pipelines_created": 0,
+    "passes_ms": {
+     "foliage_cull_shadow": 0.0286,
+     "foliage_shadow_0": 0.1111,
+     "foliage_shadow_1": 0.204,
+     "foliage_shadow_2": 0.2828,
+     "foliage_shadow_3": 0.1825,
+     "foliage_cull": 0.0312,
+     "foliage_gbuffer": 5.5032,
+     "foliage_hiz_build": 0.0452,
+     "foliage_cull_late": 0.0072,
+     "foliage_gbuffer_late": 0.018,
+     "cloud_shadow_map": 0.0848,
+     "pbr_water": 0.0358,
+     "pbr_waterfall": 0.0059,
+     "weather_particles_simulate": 0.0103,
+     "weather_particles_draw": 0.0153
+    },
+    "particles": {
+     "rain_particles": 0,
+     "mote_particles": 8192,
+     "leaf_particles": 0
+    },
+    "machine": {
+     "gpu_util_pct": 11,
+     "gpu_clock_mhz": 210,
+     "gpu_temp_c": 56.31,
+     "gpu_power_w": "23.82",
+     "top_cpu_pct": [
+      "node=118",
+      "chrome=103",
+      "dwm=41",
+      "chrome=21",
+      "unity hub=15"
+     ]
+    }
+   },
+   {
+    "p50_ms": 14.563,
+    "p95_ms": 16.9832,
+    "p99_ms": 18.4876,
+    "max_ms": 21.4143,
+    "hitch_count": 24,
+    "total_gpu_ms": 15.37036711511064,
+    "heap_allocs_p50": 6448,
+    "pipelines_created": 0,
+    "passes_ms": {
+     "foliage_cull_shadow": 0.0285,
+     "foliage_shadow_0": 0.1053,
+     "foliage_shadow_1": 0.1935,
+     "foliage_shadow_2": 0.2701,
+     "foliage_shadow_3": 0.1899,
+     "foliage_cull": 0.0313,
+     "foliage_gbuffer": 9.057,
+     "foliage_hiz_build": 0.0463,
+     "foliage_cull_late": 0.007,
+     "foliage_gbuffer_late": 0.0187,
+     "cloud_shadow_map": 0.0867,
+     "pbr_water": 0.0437,
+     "pbr_waterfall": 0.007,
+     "weather_particles_simulate": 0.0102,
+     "weather_particles_draw": 0.0155
+    },
+    "particles": {
+     "rain_particles": 0,
+     "mote_particles": 8192,
+     "leaf_particles": 0
+    },
+    "machine": {
+     "gpu_util_pct": 18,
+     "gpu_clock_mhz": 315,
+     "gpu_temp_c": 56.47,
+     "gpu_power_w": "24.28",
+     "top_cpu_pct": [
+      "chrome=44",
+      "dwm=34",
+      "chrome=18",
+      "crossdeviceservice=17",
+      "system=15"
+     ]
+    }
+   }
+  ],
+  "new_wind": [
+   {
+    "p50_ms": 14.8803,
+    "p95_ms": 17.4423,
+    "p99_ms": 19.8418,
+    "max_ms": 20.9249,
+    "hitch_count": 61,
+    "total_gpu_ms": 15.090207386492693,
+    "heap_allocs_p50": 6448,
+    "pipelines_created": 0,
+    "passes_ms": {
+     "foliage_cull_shadow": 0.0291,
+     "foliage_shadow_0": 0.1079,
+     "foliage_shadow_1": 0.1996,
+     "foliage_shadow_2": 0.2762,
+     "foliage_shadow_3": 0.1792,
+     "foliage_cull": 0.0312,
+     "foliage_gbuffer": 7.1861,
+     "foliage_hiz_build": 0.0456,
+     "foliage_cull_late": 0.0065,
+     "foliage_gbuffer_late": 0.0154,
+     "cloud_shadow_map": 0.0839,
+     "pbr_water": 0.0428,
+     "pbr_waterfall": 0.006,
+     "weather_particles_simulate": 0.008,
+     "weather_particles_draw": 0.0103
+    },
+    "particles": {
+     "rain_particles": 0,
+     "mote_particles": 0,
+     "leaf_particles": 1536
+    },
+    "machine": {
+     "gpu_util_pct": 10,
+     "gpu_clock_mhz": 270,
+     "gpu_temp_c": 55.19,
+     "gpu_power_w": "23.78",
+     "top_cpu_pct": [
+      "chrome=54",
+      "dwm=32",
+      "crossdeviceservice=31",
+      "chrome=11",
+      "system=9"
+     ]
+    }
+   },
+   {
+    "p50_ms": 14.8186,
+    "p95_ms": 17.2044,
+    "p99_ms": 18.2719,
+    "max_ms": 19.2056,
+    "hitch_count": 53,
+    "total_gpu_ms": 15.879807063356566,
+    "heap_allocs_p50": 6448,
+    "pipelines_created": 0,
+    "passes_ms": {
+     "foliage_cull_shadow": 0.0287,
+     "foliage_shadow_0": 0.1053,
+     "foliage_shadow_1": 0.1929,
+     "foliage_shadow_2": 0.2592,
+     "foliage_shadow_3": 0.1764,
+     "foliage_cull": 0.0308,
+     "foliage_gbuffer": 9.0739,
+     "foliage_hiz_build": 0.0451,
+     "foliage_cull_late": 0.0071,
+     "foliage_gbuffer_late": 0.0158,
+     "cloud_shadow_map": 0.0835,
+     "pbr_water": 0.0414,
+     "pbr_waterfall": 0.0064,
+     "weather_particles_simulate": 0.0114,
+     "weather_particles_draw": 0.0109
+    },
+    "particles": {
+     "rain_particles": 0,
+     "mote_particles": 0,
+     "leaf_particles": 1536
+    },
+    "machine": {
+     "gpu_util_pct": 11,
+     "gpu_clock_mhz": 210,
+     "gpu_temp_c": 56.16,
+     "gpu_power_w": "23.81",
+     "top_cpu_pct": [
+      "chrome=47",
+      "dwm=40",
+      "ego=40",
+      "chrome=31",
+      "system=18"
+     ]
+    }
+   },
+   {
+    "p50_ms": 14.8468,
+    "p95_ms": 16.3464,
+    "p99_ms": 17.1197,
+    "max_ms": 18.5222,
+    "hitch_count": 10,
+    "total_gpu_ms": 11.687391773648415,
+    "heap_allocs_p50": 6448,
+    "pipelines_created": 0,
+    "passes_ms": {
+     "foliage_cull_shadow": 0.0297,
+     "foliage_shadow_0": 0.099,
+     "foliage_shadow_1": 0.1955,
+     "foliage_shadow_2": 0.2607,
+     "foliage_shadow_3": 0.1737,
+     "foliage_cull": 0.0309,
+     "foliage_gbuffer": 5.6061,
+     "foliage_hiz_build": 0.0445,
+     "foliage_cull_late": 0.0064,
+     "foliage_gbuffer_late": 0.0156,
+     "cloud_shadow_map": 0.0833,
+     "pbr_water": 0.0414,
+     "pbr_waterfall": 0.0064,
+     "weather_particles_simulate": 0.0083,
+     "weather_particles_draw": 0.0105
+    },
+    "particles": {
+     "rain_particles": 0,
+     "mote_particles": 0,
+     "leaf_particles": 1536
+    },
+    "machine": {
+     "gpu_util_pct": 15,
+     "gpu_clock_mhz": 210,
+     "gpu_temp_c": 56.28,
+     "gpu_power_w": "23.81",
+     "top_cpu_pct": [
+      "crossdeviceservice=86",
+      "chrome=44",
+      "dwm=29",
+      "chrome=12",
+      "svchost=9"
+     ]
+    }
+   }
+  ],
+  "new_storm": [
+   {
+    "p50_ms": 14.7694,
+    "p95_ms": 15.7906,
+    "p99_ms": 16.8562,
+    "max_ms": 19.2046,
+    "hitch_count": 6,
+    "total_gpu_ms": 12.165983807108205,
+    "heap_allocs_p50": 6448,
+    "pipelines_created": 0,
+    "passes_ms": {
+     "foliage_cull_shadow": 0.0285,
+     "foliage_shadow_0": 0.1074,
+     "foliage_shadow_1": 0.1894,
+     "foliage_shadow_2": 0.2736,
+     "foliage_shadow_3": 0.178,
+     "foliage_cull": 0.0307,
+     "foliage_gbuffer": 5.5868,
+     "foliage_hiz_build": 0.0452,
+     "foliage_cull_late": 0.0067,
+     "foliage_gbuffer_late": 0.0149,
+     "cloud_shadow_map": 0.2597,
+     "pbr_water": 0.0451,
+     "pbr_waterfall": 0.0068,
+     "weather_particles_simulate": 0.0093,
+     "weather_particles_draw": 0.0265
+    },
+    "particles": {
+     "rain_particles": 32768,
+     "mote_particles": 0,
+     "leaf_particles": 1305
+    },
+    "machine": {
+     "gpu_util_pct": 11,
+     "gpu_clock_mhz": 210,
+     "gpu_temp_c": 55.62,
+     "gpu_power_w": "23.72",
+     "top_cpu_pct": [
+      "crossdeviceservice=49",
+      "chrome=49",
+      "dwm=34",
+      "chrome=22",
+      "system=18"
+     ]
+    }
+   },
+   {
+    "p50_ms": 14.9013,
+    "p95_ms": 18.6587,
+    "p99_ms": 20.4631,
+    "max_ms": 21.5052,
+    "hitch_count": 76,
+    "total_gpu_ms": 12.276447613658092,
+    "heap_allocs_p50": 6448,
+    "pipelines_created": 0,
+    "passes_ms": {
+     "foliage_cull_shadow": 0.0293,
+     "foliage_shadow_0": 0.1094,
+     "foliage_shadow_1": 0.1938,
+     "foliage_shadow_2": 0.2707,
+     "foliage_shadow_3": 0.18,
+     "foliage_cull": 0.0314,
+     "foliage_gbuffer": 5.9541,
+     "foliage_hiz_build": 0.0457,
+     "foliage_cull_late": 0.0072,
+     "foliage_gbuffer_late": 0.0154,
+     "cloud_shadow_map": 0.0873,
+     "pbr_water": 0.0391,
+     "pbr_waterfall": 0.0069,
+     "weather_particles_simulate": 0.0163,
+     "weather_particles_draw": 0.0286
+    },
+    "particles": {
+     "rain_particles": 32768,
+     "mote_particles": 0,
+     "leaf_particles": 1305
+    },
+    "machine": {
+     "gpu_util_pct": 14,
+     "gpu_clock_mhz": 285,
+     "gpu_temp_c": 56.38,
+     "gpu_power_w": "24.06",
+     "top_cpu_pct": [
+      "crossdeviceservice=135",
+      "chrome=72",
+      "dwm=31",
+      "chrome=20",
+      "system=11"
+     ]
+    }
+   },
+   {
+    "p50_ms": 14.885,
+    "p95_ms": 15.4938,
+    "p99_ms": 15.7411,
+    "max_ms": 16.5865,
+    "hitch_count": 0,
+    "total_gpu_ms": 13.646591632095806,
+    "heap_allocs_p50": 6448,
+    "pipelines_created": 0,
+    "passes_ms": {
+     "foliage_cull_shadow": 0.0289,
+     "foliage_shadow_0": 0.1112,
+     "foliage_shadow_1": 0.189,
+     "foliage_shadow_2": 0.2639,
+     "foliage_shadow_3": 0.1766,
+     "foliage_cull": 0.0307,
+     "foliage_gbuffer": 5.6866,
+     "foliage_hiz_build": 0.046,
+     "foliage_cull_late": 0.007,
+     "foliage_gbuffer_late": 0.0171,
+     "cloud_shadow_map": 0.085,
+     "pbr_water": 0.0472,
+     "pbr_waterfall": 0.0061,
+     "weather_particles_simulate": 0.0145,
+     "weather_particles_draw": 0.0273
+    },
+    "particles": {
+     "rain_particles": 32768,
+     "mote_particles": 0,
+     "leaf_particles": 1305
+    },
+    "machine": {
+     "gpu_util_pct": 12,
+     "gpu_clock_mhz": 270,
+     "gpu_temp_c": 56.38,
+     "gpu_power_w": "24.00",
+     "top_cpu_pct": [
+      "crossdeviceservice=93",
+      "ego=40",
+      "dwm=37",
+      "chrome=34",
+      "ego=26"
+     ]
+    }
+   }
+  ]
+ },
+ "median": {
+  "base_clear": {
+   "p50_ms": 14.4375,
+   "p99_ms": 17.8494,
+   "max_ms": 17.9775
+  },
+  "new_clear": {
+   "p50_ms": 14.5252,
+   "p99_ms": 19.0354,
+   "max_ms": 19.8879
+  },
+  "new_rain": {
+   "p50_ms": 14.6262,
+   "p99_ms": 18.0349,
+   "max_ms": 19.3166
+  },
+  "new_fog": {
+   "p50_ms": 14.563,
+   "p99_ms": 18.4876,
+   "max_ms": 19.9669
+  },
+  "new_wind": {
+   "p50_ms": 14.8468,
+   "p99_ms": 18.2719,
+   "max_ms": 19.2056
+  },
+  "new_storm": {
+   "p50_ms": 14.885,
+   "p99_ms": 16.8562,
+   "max_ms": 19.2046
+  }
+ },
+ "finished": "2026-12-20 00:20:45"
+}

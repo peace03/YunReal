@@ -7,6 +7,7 @@
 #include "yunreal/asset/image_io.hpp"
 #include "yunreal/asset/mesh_loader.hpp"
 #include "yunreal/asset/mesh_lod.hpp"
+#include "yunreal/ecs/weather.hpp"
 #include "yunreal/render/foliage.hpp"
 #include "yunreal/render/pbr_passes.hpp"
 #include "yunreal/render/postfx_passes.hpp"
@@ -24,6 +25,7 @@
 #include "yunreal/render/rt_gi_pipeline.hpp"
 #include "yunreal/render/rt_lighting.hpp"
 #include "yunreal/render/vfx_effects.hpp"
+#include "yunreal/render/weather_particles.hpp"
 #endif
 
 #ifdef YR_RUNTIME_HAS_SCRIPT
@@ -257,6 +259,11 @@ struct EngineRuntime::Impl {
     /// Tiered recipes by "<resolved path>|<tier>"; nullopt = failed to load (warned once).
     std::unordered_map<std::string, std::optional<render::VfxRecipe>> vfx_recipes;
     [[nodiscard]] bool ensure_vfx_effects();
+    /// Item 181 weather particles: pipelines built at scene activation when the scene has a Weather
+    /// (no shader compile on a frame), else on the first frame that wants particles.
+    render::WeatherParticles weather_particles;
+    bool weather_particles_failed = false; ///< init failed (warned once): weather particles stay off
+    [[nodiscard]] bool ensure_weather_particles();
     /// Loads (once) the recipe of `fx` for the active scene; nullptr when it cannot be used.
     [[nodiscard]] const render::VfxRecipe* vfx_recipe_for(const ecs::VfxEffect& fx, std::string& key);
 #endif
@@ -328,6 +335,26 @@ struct EngineRuntime::Impl {
     void destroy_terrain_gpu();
     /// Passes the FoliageField of the rendered Terrain entity (after update_terrain_render).
     void update_wind_frame();
+    /// Item 181: moves every Weather's live weights by the simulation step (runtime_weather.cpp).
+    void advance_weather(f32 dt);
+    /// Item 181: this frame's weather mix (first enabled Weather, nullopt = none or settled clear),
+    /// read once at the start of render_frame_internal and applied by every consumer.
+    std::optional<ecs::WeatherMix> frame_weather;
+    /// What the consumers received in the last rendered frame (weather.get).
+    struct WeatherFrameInfo {
+        f32 fog_density = 0.0f;
+        f32 wind_strength = 0.0f;
+        f32 sun_scale = 1.0f;
+        f32 water_wind_mps = 0.0f;
+    } weather_frame_info;
+    /// weather.set changed the Weather after the last rendered frame: weather_frame_info and the
+    /// particle counts still describe the previous weather until the next frame.
+    bool weather_frame_pending = false;
+    /// Last ambience parameters sent (weather.rain / .wind / .fog / .wetness); -1 = never sent.
+    std::array<f32, 4> weather_audio_params{-1.0f, -1.0f, -1.0f, -1.0f};
+    void update_weather_audio();
+    [[nodiscard]] Result<std::string> weather_set_json(std::string_view params);
+    [[nodiscard]] Result<std::string> weather_get_json();
     void update_foliage_render();
     void update_grass_render();
     void update_wetness_render();

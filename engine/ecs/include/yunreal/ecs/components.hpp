@@ -601,6 +601,28 @@ struct SurfaceWetness {
     bool enabled = true;
 };
 
+/// Item 181 dynamic weather (first enabled one in the world): one state + intensity drives the sky
+/// (cloud cover, haze, sky brightness) and sun, the froxel fog density, the WindSettings (foliage
+/// Pivot wind), the water (wave amplitude, chop, whitecaps), the SurfaceWetness (ground darkening,
+/// puddles, ripples), camera-centred GPU weather particles (rain streaks, fog motes, wind-blown
+/// leaves) and the procedural rain / wind audio, blended over transition_s. Applied on top of the
+/// authored components every frame (they are never rewritten), so "clear" with settled weights
+/// renders exactly as the scene without a Weather. MCP: weather.set / weather.get.
+struct Weather {
+    std::string state = "clear"; ///< target: "clear" | "fog" | "rain" | "wind" | "storm" (rain + wind)
+    f32 intensity = 1.0f;        ///< 0-1 strength of the target state
+    f32 transition_s = 20.0f;    ///< seconds a full 0 -> 1 blend takes (0 = jump)
+    bool particles = true;       ///< GPU rain / fog mote / leaf particles around the camera
+    f32 particle_density = 1.0f; ///< 0-1 share of the fixed particle budget that is drawn
+    bool enabled = true;
+    // Live blend weights (0-1), advanced toward the target by the simulation step. Saved, so a scene
+    // reloads mid-weather; author them equal to the target for weather that is already settled.
+    f32 fog = 0.0f;
+    f32 rain = 0.0f;
+    f32 wind = 0.0f;
+    f32 wetness = 0.0f; ///< ground wetness: follows the rain, dries slower than it stops
+};
+
 /// Water surface (ECR-G05/G06): a camera-centered clipmap at `sea_level_y`, infinite (ocean) or
 /// clamped to a disc of `radius_m` around the entity's world XZ position and/or the world rectangle
 /// `bounds_xz` (lake, pool; the rim fades over `edge_softness_m`). Transform is otherwise ignored. Every visible WaterSurface is rendered with its own parameters (up to 8; unbounded

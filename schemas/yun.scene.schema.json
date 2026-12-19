@@ -623,6 +623,23 @@
             "visible": { "type": "boolean", "default": true }
           }
         },
+        "Weather": {
+          "type": "object",
+          "additionalProperties": false,
+          "$comment": "Item 181 dynamic weather (first enabled one): state + intensity drive the sky and sun, froxel fog, WindSettings, water waves, SurfaceWetness, GPU rain / fog mote / leaf particles and the procedural rain / wind audio, blended over transition_s. Applied on copies every frame; clear with settled weights renders as authored. MCP weather.set / weather.get.",
+          "properties": {
+            "state": { "type": "string", "enum": ["clear", "fog", "rain", "wind", "storm"], "default": "clear" },
+            "intensity": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 1.0 },
+            "transition_s": { "type": "number", "minimum": 0.0, "default": 20.0, "description": "seconds of simulation a full 0 -> 1 blend takes (0 = jump)" },
+            "particles": { "type": "boolean", "default": true },
+            "particle_density": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 1.0 },
+            "enabled": { "type": "boolean", "default": true },
+            "fog": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.0, "description": "live blend weight (advanced by the simulation)" },
+            "rain": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.0 },
+            "wind": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.0 },
+            "wetness": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.0, "description": "ground wetness: follows the rain (~30 s), dries slower (~2 min)" }
+          }
+        },
         "VfxEffect": {
           "type": "object",
           "required": ["recipe"],

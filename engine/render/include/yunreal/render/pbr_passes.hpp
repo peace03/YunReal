@@ -573,6 +573,12 @@ struct PbrWaterData {
     /// 2.5-B3 whitecap coverage follows wind_speed_mps (Monahan & O'Muircheartaigh 1980,
     /// W ~ U^3.41, crest_foam_threshold kept at 8 m/s). false = threshold as given (bit-identical).
     bool whitecaps_from_wind = false;
+    /// Item 181 weather: wave amplitude multiplier on top of the spectrum (FFT: scales h(k, t) on
+    /// the GPU, no h0 rebuild; Gerstner: scales Hs). 1 = off (bit-identical).
+    f32 amplitude_scale = 1.0f;
+    /// Item 181 weather: effective wind (m/s) the whitecap coverage follows (Monahan, relative to
+    /// wind_speed_mps); 0 = off (bit-identical).
+    f32 weather_wind_mps = 0.0f;
 };
 
 /// 2.5-B3 waterfall sheet (ecs::Waterfall in world space): a ribbon along `path` (top first) drawn
@@ -672,6 +678,9 @@ struct SeaState {
 /// 2.5-B3 crest threshold shift of whitecaps_from_wind: log2 of the Monahan whitecap coverage
 /// W(U) = 3.84e-6 U^3.41 relative to W(8 m/s), scaled and clamped (0 when the option is off).
 [[nodiscard]] f32 whitecap_threshold_shift(const PbrWaterData& w) noexcept;
+/// Item 181: wave amplitude scale of a weather wind `wind_mps` over the authored wind: the ratio of the
+/// spectrum's Hs at the two winds (JONSWAP / Phillips), U ratio for "manual"; clamped to [1, 3].
+[[nodiscard]] f32 weather_amplitude_scale(const PbrWaterData& w, f32 wind_mps) noexcept;
 
 /// FFT backend (wave_mode = Fft): kFftCascades periodic 256^2 tiles of decreasing length.
 inline constexpr u32 kFftSize = 256;

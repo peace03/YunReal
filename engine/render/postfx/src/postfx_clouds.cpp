@@ -4,6 +4,7 @@
 // reference-mode switch drop the history.
 #include "postfx_internal.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 
@@ -150,7 +151,8 @@ Result<rhi::TextureHandle> run_cloud_pass(rhi::IRhiDevice& device, rhi::IRhiComm
         .camera_pos = {inputs.camera.position[0], inputs.camera.position[1], inputs.camera.position[2], 0.0f},
         .dims = {t.trace_w, t.trace_h, t.full_w, t.full_h},
         .frame = {full ? 0u : bayer_index % 4u, full ? 0u : bayer_index / 4u, divisor, t.has_history ? 1u : 0u},
-        .motion = {std::isfinite(dx) ? dx : 0.0f, std::isfinite(dz) ? dz : 0.0f, kMaxMarchM, 0.0f},
+        .motion = {std::isfinite(dx) ? dx : 0.0f, std::isfinite(dz) ? dz : 0.0f, kMaxMarchM,
+                   std::isfinite(settings.cloud_overcast) ? std::clamp(settings.cloud_overcast, 0.0f, 1.0f) : 0.0f},
     };
     auto ubo = upload_ubo_struct(device, s, c);
     if (!ubo) return std::unexpected(ubo.error());

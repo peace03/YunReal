@@ -22,6 +22,7 @@ add_library(yr_runtime STATIC
     src/runtime_terrain_vt.cpp
     src/runtime_warnings.cpp
     src/runtime_water.cpp
+    src/runtime_weather.cpp
 )
 add_library(yr::runtime ALIAS yr_runtime)
 

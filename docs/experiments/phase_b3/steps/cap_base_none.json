@@ -1,0 +1,28 @@
+[
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 48,
+   "output_dir": "docs/experiments/phase_b3/out/cap/base_none/player",
+   "camera_entity": "player"
+  }
+ },
+ {
+  "tool": "render.capture_aov",
+  "args": {
+   "width": 1920,
+   "height": 1080,
+   "aovs": [
+    "lit"
+   ],
+   "frames": 48,
+   "output_dir": "docs/experiments/phase_b3/out/cap/base_none/review_cam",
+   "camera_entity": "review_cam"
+  }
+ }
+]

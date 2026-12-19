@@ -236,6 +236,21 @@ export interface LightShaft {
     seed?: number;
     visible?: boolean;
 }
+/** Item 181 dynamic weather: state + intensity drive sky, fog, wind, water, wetness, particles and audio. */
+export interface Weather {
+    /** "clear" | "fog" | "rain" | "wind" | "storm" */
+    state?: string;
+    intensity?: number;
+    transition_s?: number;
+    particles?: boolean;
+    particle_density?: number;
+    enabled?: boolean;
+    /** Live blend weights (advanced by the simulation). */
+    fog?: number;
+    rain?: number;
+    wind?: number;
+    wetness?: number;
+}
 )dts"
 R"dts(
 /** ECR-G01 terrain material layer: textures tile in world XZ every tiling_m meters. */

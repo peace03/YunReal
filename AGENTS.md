@@ -36,12 +36,14 @@ powershell -ExecutionPolicy Bypass -File scripts/build.ps1 -Preset windows-msvc-
 ```powershell
 . .\scripts\vulkan_env.ps1
 python -P scripts/perf_gate.py scripts/perf_budgets/pathd_ms1.json --runs 3   # 릴리스 빌드 필요
+python -P scripts/perf_gate.py scripts/perf_budgets/pathd_weather.json --runs 3  # 항목 181 날씨(맑음·비·안개·폭풍)
 python -P scripts/perf_gate.py --self-test                                    # 판정 로직만, GPU 없이
 ```
 
 - `scripts/perf_gate.py`는 예산 JSON의 장면마다 `yunreal_player --mcp`를 새로 띄워 고정 카메라로 `render.profile_frame`을 재고, `--runs`회 중앙값을 예산과 비교합니다. 종료 코드 0 = 통과, 1 = 예산 초과(초과 항목을 출력), 2 = 실행 불가(장면 없음·플레이어 비정상 종료). 요약은 `build/perf_gate/perf_gate_summary.json`에 남고, `--trace`면 회차마다 Chrome trace를 씁니다.
 - 예산 키: `p50_ms`·`p95_ms`·`p99_ms`·`max_ms`·`p99_over_p50`·`hitch_pct`·`heap_allocs_p50/p99/max`·`heap_bytes_p99`·`pipelines_steady`·`validation_errors`, 그리고 로드 직후 첫 사용 프레임(`first_use`: `max_ms`·`p99_ms`·`pipelines`·`pipeline_create_ms`). 시간은 기기 등급별로 두고(현재 값은 RTX 3070 Laptop), 힙·파이프라인 개수는 기기와 무관합니다. 노트북 GPU 클럭 상승 때문에 `warmup_frames`는 600을 씁니다.
 - `scripts/perf_budgets/pathd_ms1.json`은 생성 에셋(경로 D·MS1 장면)이 있어야 돕니다. 에셋 없이 도는 회귀는 `yr_runtime_tests "[phase-b2]"`(파이프라인 캐시 왕복, prewarm 뒤 첫 프레임 파이프라인 0, 프레임당 힙 할당 상한, P99·trace)입니다.
+- `scripts/perf_budgets/pathd_weather.json`(항목 181)은 경로 D D12에 `weather.set`(전환 0 s)을 건 뒤 같은 예산을 잽니다. 첫 사용 검사 `pipelines: 0`은 날씨 입자 파이프라인을 `weather.set` 호출 때 미리 만드는지 확인합니다. 에셋 없이 도는 날씨 회귀는 `yr_core_ecs_tests "[weather]"`·`yr_runtime_tests "[phase-b3]"`입니다.
 - 계측 훅: `YR_PROFILE_SCOPE("name")`(`yunreal/core/profile.hpp`)는 캡처 중에만 구역을 기록합니다(스레드별 고정 버퍼, 구역별 힙 할당 수). 힙 수는 `yr::heap_tracking` 오브젝트 라이브러리를 링크한 실행 파일(플레이어·에디터·런타임 시험)에서만 셉니다. `-DYR_ENABLE_TRACY=ON`이면 같은 구역이 Tracy(BSD-3, `THIRD_PARTY_LICENSES.md`)로도 갑니다.
 - 창 모드 프레임 로그: `YR_FRAME_LOG=<csv>`(선택 `YR_FRAME_LOG_FRAMES=<n>`이면 n프레임 뒤 종료)로 플레이어를 띄우면 프레임별 입력·시뮬·핫 리로드·렌더·표시 시간과 힙 할당·파이프라인 생성을 CSV로 남깁니다.
 - 스터터 대책: 플레이어 로딩 화면은 프리로드(식생 종 메시 포함) 뒤 `EngineRuntime::prewarm_frames(2)`로 지연 빌드와 파이프라인을 미리 만듭니다(`--no-prewarm`으로 끔, MCP는 `scene.prewarm`). 파이프라인은 디스크 캐시(`YR_PIPELINE_CACHE_DIR`, 문서 02 5절)에 남습니다.

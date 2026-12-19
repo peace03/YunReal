@@ -76,7 +76,11 @@ struct FftGpu {
         return *t;
     }
 
-    rhi::BufferHandle constants(std::array<f32, 8> c) {
+    /// WaterFftConstantsGpu (48 B): the 8 test floats, then `weather` = (1, 0, 0, 0) (no weather).
+    rhi::BufferHandle constants(std::array<f32, 8> head) {
+        std::array<f32, 12> c{};
+        std::copy(head.begin(), head.end(), c.begin());
+        c[8] = 1.0f;
         auto b = dev.create_buffer({.size_bytes = sizeof(c), .uniform_buffer = true, .debug_name = "test_water_fft_cb"});
         REQUIRE(b.has_value());
         REQUIRE(dev.upload_buffer(*b, std::span(reinterpret_cast<const u8*>(c.data()), sizeof(c))).has_value());
@@ -101,7 +105,7 @@ void record_fft(FftGpu& g, rhi::IRhiCommandList& cmd, rhi::ComputePipelineHandle
     for (u32 axis = 0; axis < 2u; ++axis) {
         const auto cb = g.constants({0, 0, 0, 0, 0, static_cast<f32>(axis), 0, 0});
         cmd.set_compute_pipeline(pso);
-        cmd.set_uniform_buffer(0, 0, cb, 0, 32);
+        cmd.set_uniform_buffer(0, 0, cb, 0, 48);
         cmd.set_storage_texture(0, 1, s0, 0, all);
         cmd.set_storage_texture(0, 2, s1, 0, all);
         cmd.dispatch(kN, 1u, kLayers, axis == 0u ? "test_fft_rows" : "test_fft_columns");
@@ -230,14 +234,14 @@ TEST_CASE("FFT spectrum -> FFT -> resolve chain matches the directly summed wave
         c.begin();
         const auto cb = g.constants({lengths[0], lengths[1], lengths[2], t, 1.0f, 0.0f, 0.0f, 0.0f});
         c.set_compute_pipeline(spectrum);
-        c.set_uniform_buffer(0, 0, cb, 0, 32);
+        c.set_uniform_buffer(0, 0, cb, 0, 48);
         c.set_texture(0, 1, h0_tex);
         c.set_storage_texture(0, 2, s0, 0, all);
         c.set_storage_texture(0, 3, s1, 0, all);
         c.dispatch(kN / 16u, kN / 16u, kLayers, "test_fft_spectrum");
         record_fft(g, c, butterfly, s0, s1);
         c.set_compute_pipeline(resolve);
-        c.set_uniform_buffer(0, 0, cb, 0, 32);
+        c.set_uniform_buffer(0, 0, cb, 0, 48);
         c.set_storage_texture(0, 1, s0, 0, all);
         c.set_storage_texture(0, 2, s1, 0, all);
         c.set_storage_texture(0, 3, disp, 0, all);

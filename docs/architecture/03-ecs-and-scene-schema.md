@@ -130,6 +130,21 @@ Validated against `schemas/yun.mat.schema.json`.
 - **빗방울 파문** (`rain_intensity` 0~1, `ripple_size_m` 기본 0.35, `ripple_strength` 기본 0.25): 웅덩이 위에 어긋난 칸 격자 3겹, 칸마다 무작위 중심·위상으로 퍼지는 고리(한 파장 묶음)의 해석적 노멀 기울기를 더합니다. 시간은 시뮬레이션 시각입니다. 고리 띠가 2픽셀 가까이 작아지는 거리에서 사라집니다(먼 웅덩이 반짝임 방지).
 - 런타임 `update_wetness_render()`가 매 프레임 `PbrPipeline::set_surface_wetness`로 넘깁니다. 비용(경로 D10, 1080p): 지형 G-Buffer +0.09~0.12 ms.
 
+### 동적 날씨 (`Weather`, 항목 181)
+장면에 하나 두는 전역 컴포넌트입니다(첫 `enabled` 엔티티만 씀). 목표 `state`(`clear`/`fog`/`rain`/`wind`/`storm`) × `intensity`(0~1) 한 값으로 기존 자산을 함께 움직입니다. 컴포넌트가 없거나, 맑음으로 가라앉았거나(가중치가 모두 0), `enabled: false`면 모든 소비자가 저작 값을 그대로 써서 이전과 비트 동일합니다.
+- **필드**: `state`(기본 `"clear"`), `intensity`(1), `transition_s`(20, 시뮬레이션 초, 0 = 즉시), `particles`(true), `particle_density`(1), `enabled`(true), 그리고 실시간 가중치 `fog`·`rain`·`wind`·`wetness`(0~1). 가중치는 장면 파일에 같이 저장되므로 비 오는 중에 저장한 장면은 비 오는 상태로 열립니다.
+- **전환**: 매 시뮬레이션 스텝(`advance_weather`, `fixed_dt`)마다 `fog`·`rain`·`wind`가 목표로 `dt / transition_s`씩 선형으로 다가갑니다. 목표: `fog` = (k, 0, 0), `rain` = (0, k, 0.2k), `wind` = (0, 0, k), `storm` = (0, k, 0.85k), `clear` = 0(k = `intensity`). 땅 젖음 `wetness`는 늦게 따라갑니다. 비가 오면 30 s, 그치면 120 s 비율로 `rain`을 쫓으므로 비가 그쳐도 한동안 젖어 있습니다.
+- **소비자(프레임마다 복사본에 적용, 저작 컴포넌트는 바꾸지 않음)**:
+  - 하늘·해(`SkyAtmosphere`): 구름 덮임(o = max(rain, 0.8·fog) + 0.3·wind·(1−rain))으로 `cloud_coverage` → 0.97, 비·안개로 `cloud_type` → 층운 0.08, `cloud_density` ×(1 + 1.5·rain + 0.5·fog), 구름 바람 ×(1 + 2·wind), `mie_scattering` ×(1 + 8·fog + rain), `sky_intensity` ×(1 − 0.35·rain)(1 − 0.15·fog), 하늘 `sun_intensity` ×(1 − 0.6·rain)(1 − 0.35·fog)(구름이 대기의 해도 가림: 비 오는 노을이 금빛이 되지 않음). 구름 주변광은 max(rain, fog)만큼 천정의 파란색에서 회색 다중 산란광(하늘 휘도 + 0.05 × 해 복사 × sin 고도)으로 바뀝니다(`PostFxSettings::cloud_overcast`, 0이면 셰이더 분기 없음).
+  - `DirectionalLight`: 조도 ×(1 − 0.85·rain)(1 − 0.6·fog)(1 − 0.1·wind).
+  - 볼류메트릭 안개(`PostProcessVolume`): `fog_density` += 0.02·fog + 0.003·rain, `fog_height_falloff` → min(저작 값, 0.02)(안개가 높이 퍼짐).
+  - 식생 바람(`WindSettings`, 없으면 꺼진 기본값에서 시작): wind 또는 rain이 0보다 크면 켜고 `strength` = s(1 + 0.5·w) + 0.25·w + 0.05·r, 돌풍 → max(g, 0.75)(식생 G-Buffer 비용이 흔들림 세기에 비례해 늘어남: 경로 D에서 0.6 → 1.1이면 +0.28 ms, 2.6이면 +0.8 ms. 그래서 강풍도 세기는 약 1.9배까지만 올리고 돌풍·스크롤로 보탬), `scroll_speed` ×(1 + 1.5·w).
+  - 젖음(`SurfaceWetness`, 없으면 0에서 시작): `wetness` = max(저작 값, 0.85·젖음), `puddle_coverage` = max(저작 값, 0.45·젖음), `rain_intensity` = max(저작 값, rain).
+  - 바다(`WaterSurface`): 바람 U' = lerp(U, max(U, 20), wind) + 3·rain, `choppiness` = min(c + 0.6·w + 0.15·r, max(c, 1.5)). FFT h0는 다시 만들지 않습니다(이유: `docs/experiments/phase_b3/IMPOSSIBLE.md`). 대신 해상 상태 Hs 비(U'/U, 1~3으로 자름)를 GPU 스펙트럼 진폭(`WaterFftConstantsGpu.weather.x`)과 Gerstner 파고에 곱하고, 흰 물결 문턱은 U'로 옮깁니다.
+  - 소리: 앰비언스 파라미터 `weather.rain`·`weather.wind`·`weather.fog`·`weather.wetness`를 값이 바뀔 때만 오디오 스레드로 보냅니다. 오디오 수집(`audio_gather`)은 같은 함수로 바람·젖음·바다 바람을 적용해 `proc:wind`·`proc:rain`·`proc:waves` 구동값이 날씨를 따릅니다.
+  - GPU 입자: 아래 렌더 문서 02 §9.
+- MCP: `weather.set`/`weather.get`(문서 05). 예: `"Weather": { "state": "rain", "intensity": 0.7, "transition_s": 30 }`.
+
 ### DirectionalLight 그림자 거리
 - `shadow_max_distance`(미터, 기본 120): CSM 4단을 `min(camera.far_plane, shadow_max_distance)`까지 4%·12%·36%·100% 위치에서 나눕니다. 0 이하이면 이전 분할(카메라 far가 250m 이상이면 10/30/90/250m)을 씁니다. 상한 너머에는 방향광 그림자가 없습니다.
 - `shadow_resolution`(캐스케이드 한 장의 한 변 텍셀 수, 기본 0): 0이면 렌더러 기본값(런타임 2048, 그래프 JSON `shadow_cascades`의 `fixed_width`)을 씁니다. 0이 아니면 256~4096으로 자른 값이 그래프 JSON 크기보다 우선합니다(`RenderGraph::set_resource_extent`). 볼류메트릭 안개의 CSM 텍셀 스냅도 같은 값을 씁니다. 그림자 패스 비용은 텍셀 수에 비례하므로, 노을처럼 직사광 그림자 경계가 화면에서 작은 장면은 1024로 낮춰 그림자 비용을 크게 줄일 수 있습니다(경로 D7: 식생 그림자 4패스 3.2 → 0.94 ms, FLIP 0.001 미만 증가). 낮 장면·근접 그림자가 중요한 장면은 경계가 부드러워집니다.

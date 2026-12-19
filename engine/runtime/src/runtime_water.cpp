@@ -164,6 +164,15 @@ void EngineRuntime::Impl::update_water_render() {
             warned_water_spectrum = true;
         }
         render::PbrWaterData data = detail::water_render_data(*surface, time);
+        if (frame_weather) {
+            // Item 181: rougher water under wind / rain without rebuilding the spectrum (the h0 rebuild
+            // costs a CPU spike and re-tiles the pattern): amplitude, chop and whitecaps follow.
+            const ecs::WaterWeather ww = ecs::weather_water(*surface, *frame_weather);
+            data.choppiness = ww.choppiness;
+            data.weather_wind_mps = ww.wind_speed_mps;
+            data.amplitude_scale = render::water::weather_amplitude_scale(data, ww.wind_speed_mps);
+            if (bi == 0) weather_frame_info.water_wind_mps = ww.wind_speed_mps;
+        }
         data.foam_tex = texture(surface->foam_texture);
         data.detail_normal_tex = texture(surface->detail_normal_texture);
         if (surface->radius_m > 0.0f) data.disc_xz_radius = {centers[bi][0], centers[bi][1], surface->radius_m};
