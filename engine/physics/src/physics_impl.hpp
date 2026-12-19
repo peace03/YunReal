@@ -14,6 +14,8 @@
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Character/CharacterVirtual.h>
 #include <Jolt/Physics/Collision/BroadPhase/BroadPhaseLayer.h>
+#include <Jolt/Physics/Collision/ContactListener.h>
+#include <Jolt/Physics/Constraints/TwoBodyConstraint.h>
 #include <Jolt/Physics/Collision/CastResult.h>
 #include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
@@ -40,14 +42,16 @@ namespace yr::physics {
 namespace layers {
 inline constexpr JPH::ObjectLayer kNonMoving = 0;
 inline constexpr JPH::ObjectLayer kMoving = 1;
-inline constexpr u32 kNumLayers = 2;
+/// Item 194: collides with nothing (grab hand anchors); lives in the moving broad phase tree.
+inline constexpr JPH::ObjectLayer kNoCollide = 2;
+inline constexpr u32 kNumLayers = 2; // broad phase layers
 } // namespace layers
 
 class BpLayerInterface final : public JPH::BroadPhaseLayerInterface {
 public:
     JPH::uint GetNumBroadPhaseLayers() const override { return layers::kNumLayers; }
     JPH::BroadPhaseLayer GetBroadPhaseLayer(JPH::ObjectLayer layer) const override {
-        return JPH::BroadPhaseLayer(static_cast<JPH::uint8>(layer));
+        return JPH::BroadPhaseLayer(static_cast<JPH::uint8>(layer == layers::kNoCollide ? layers::kMoving : layer));
     }
 #if defined(JPH_EXTERNAL_PROFILE) || defined(JPH_PROFILE_ENABLED)
     const char* GetBroadPhaseLayerName(JPH::BroadPhaseLayer layer) const override {
@@ -59,6 +63,7 @@ public:
 class ObjectVsBpFilter final : public JPH::ObjectVsBroadPhaseLayerFilter {
 public:
     bool ShouldCollide(JPH::ObjectLayer layer, JPH::BroadPhaseLayer bp) const override {
+        if (layer == layers::kNoCollide) return false;
         return layer == layers::kMoving || static_cast<JPH::BroadPhaseLayer::Type>(bp) == layers::kMoving;
     }
 };
@@ -66,6 +71,7 @@ public:
 class ObjectPairFilter final : public JPH::ObjectLayerPairFilter {
 public:
     bool ShouldCollide(JPH::ObjectLayer a, JPH::ObjectLayer b) const override {
+        if (a == layers::kNoCollide || b == layers::kNoCollide) return false;
         return a == layers::kMoving || b == layers::kMoving;
     }
 };
@@ -145,6 +151,40 @@ inline bool valid_quat(const Quat& q) {
     return std::isfinite(l2) && l2 > 1e-12f;
 }
 
+/// Item 194: one joint (physics_constraints.cpp). Anchors are kept body-local to measure Distance.
+struct ConstraintSlot {
+    JPH::Ref<JPH::TwoBodyConstraint> constraint;
+    u32 generation = 1;
+    bool alive = false;
+    ConstraintKind kind = ConstraintKind::Fixed;
+    BodyHandle body_a{};
+    BodyHandle body_b{};
+    Vec3 local_a{0.0f}; // relative to body_a's world transform (world space when body_a is invalid)
+    Vec3 local_b{0.0f};
+    Vec3 axis_a{0.0f, 1.0f, 0.0f}; // Hinge / Slider axis in body_a space (world space without body_a)
+};
+
+/// Raw impact recorded inside the Jolt step (body ids resolved to handles afterwards).
+struct RawImpact {
+    JPH::BodyID a;
+    JPH::BodyID b;
+    Vec3 point{0.0f};
+    Vec3 normal{0.0f};
+    f32 impulse = 0.0f;
+    f32 normal_speed = 0.0f;
+};
+
+/// Records new contacts with an estimated normal impulse (OnContactAdded may run on job threads).
+class ImpactListener final : public JPH::ContactListener {
+public:
+    void OnContactAdded(const JPH::Body& b1, const JPH::Body& b2, const JPH::ContactManifold& manifold,
+                        JPH::ContactSettings& settings) override;
+    ImpactEventSettings settings{};
+    std::mutex mutex;
+    std::vector<RawImpact> raw; // capacity max_per_step, reused
+    u64 dropped = 0;
+};
+
 /// Acquires/releases the process-wide Jolt registration (ref-counted, mutex protected).
 void acquire_jolt_global();
 void release_jolt_global();
@@ -181,6 +221,11 @@ struct PhysicsWorld::Impl {
     /// retry, no repeated asset I/O, no repeated error) until those inputs change.
     std::unordered_map<u64, std::string> failed_bodies;
     std::unordered_set<u64> failed_characters; // invalid CharacterController: reported once
+    // Item 194: joints and impact events (physics_constraints.cpp)
+    std::vector<ConstraintSlot> constraints;
+    std::vector<u32> free_constraints;
+    ImpactListener impact_listener;
+    std::vector<ContactImpact> impacts; // last step, resolved and sorted
 
     ~Impl() { shutdown(); }
     void shutdown();
@@ -188,6 +233,15 @@ struct PhysicsWorld::Impl {
     [[nodiscard]] const BodySlot* find(BodyHandle h) const;
     [[nodiscard]] CharSlot* find(CharacterHandle h);
     [[nodiscard]] const CharSlot* find(CharacterHandle h) const;
+    [[nodiscard]] ConstraintSlot* find(ConstraintHandle h);
+    [[nodiscard]] const ConstraintSlot* find(ConstraintHandle h) const;
+    /// Removes and frees every joint attached to `body` (before the body itself goes away).
+    void remove_constraints_of(BodyHandle body);
+    void remove_constraint(ConstraintHandle handle);
+    /// Live dynamic body or an error (add_force / add_impulse / set_body_motion).
+    [[nodiscard]] Result<const BodySlot*> dynamic_slot(BodyHandle handle) const;
+    /// Converts the listener's raw impacts of the last step into `impacts` (sorted, deterministic).
+    void resolve_impacts();
     /// One character movement update: ground velocity, slopes, coyote time, jump buffer.
     void update_character(CharSlot& slot, const Vec3& desired_velocity, f32 dt, f32 jump_speed);
     /// MoveKinematic for targeted bodies; stops kinematic bodies that got no new target.

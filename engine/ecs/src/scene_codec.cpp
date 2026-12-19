@@ -115,6 +115,15 @@ void apply_components(flecs::entity e, const SceneComponents& sc) {
     if (sc.weather.has_value()) {
         e.set<Weather>(*sc.weather);
     }
+    if (sc.interactable.has_value()) {
+        e.set<Interactable>(*sc.interactable);
+    }
+    if (sc.interactor.has_value()) {
+        e.set<Interactor>(*sc.interactor);
+    }
+    if (sc.impact_audio.has_value()) {
+        e.set<ImpactAudio>(*sc.impact_audio);
+    }
 }
 
 SceneComponents extract_entity_components(flecs::entity e,
@@ -243,6 +252,18 @@ SceneComponents extract_entity_components(flecs::entity e,
     }
     if (has_comp.template operator()<Weather>()) {
         sc.weather = e.get<Weather>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<Interactable>()) {
+        sc.interactable = e.get<Interactable>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<Interactor>()) {
+        sc.interactor = e.get<Interactor>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<ImpactAudio>()) {
+        sc.impact_audio = e.get<ImpactAudio>();
         out_has_comps = true;
     }
     if (has_comp.template operator()<VfxEffect>()) {
@@ -901,6 +922,8 @@ Result<std::string> inspect_world_json(const World& world, std::string_view quer
         bool has_vfx_effect = e.has<VfxEffect>();
         bool has_light_shaft = e.has<LightShaft>();
         bool has_weather = e.has<Weather>();
+        bool has_interactable = e.has<Interactable>();
+        bool has_interactor = e.has<Interactor>();
         bool has_name = e.has<Name>();
 
         if (!lower_filter.empty()) {
@@ -1010,6 +1033,13 @@ Result<std::string> inspect_world_json(const World& world, std::string_view quer
                 matches = true;
             }
             if (!matches && has_weather && std::string_view("weather").find(lower_filter) != std::string_view::npos) {
+                matches = true;
+            }
+            if (!matches && has_interactable &&
+                std::string_view("interactable").find(lower_filter) != std::string_view::npos) {
+                matches = true;
+            }
+            if (!matches && has_interactor && std::string_view("interactor").find(lower_filter) != std::string_view::npos) {
                 matches = true;
             }
 

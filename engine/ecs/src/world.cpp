@@ -144,6 +144,12 @@ void World::register_core_components() {
         .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<Weather>("yr.Weather")
         .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<Interactable>("yr.Interactable")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<Interactor>("yr.Interactor")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<ImpactAudio>("yr.ImpactAudio")
+        .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<LocalFogVolume>("yr.LocalFogVolume")
         .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<VfxEffect>("yr.VfxEffect")
@@ -323,5 +329,8 @@ template Result<std::string> World::json_schema_for<LocalFogVolume>();
 template Result<std::string> World::json_schema_for<VfxEffect>();
 template Result<std::string> World::json_schema_for<LightShaft>();
 template Result<std::string> World::json_schema_for<Weather>();
+template Result<std::string> World::json_schema_for<Interactable>();
+template Result<std::string> World::json_schema_for<Interactor>();
+template Result<std::string> World::json_schema_for<ImpactAudio>();
 
 } // namespace yr::ecs

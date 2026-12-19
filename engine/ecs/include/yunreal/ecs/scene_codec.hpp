@@ -54,6 +54,9 @@ struct SceneComponents {
     std::optional<VfxEffect> vfx_effect;
     std::optional<LightShaft> light_shaft;
     std::optional<Weather> weather;
+    std::optional<Interactable> interactable;
+    std::optional<Interactor> interactor;
+    std::optional<ImpactAudio> impact_audio;
 };
 
 struct SceneEntityDesc {
@@ -145,7 +148,10 @@ struct glz::meta<yr::ecs::SceneComponents> {
         "LocalFogVolume", &T::local_fog_volume,
         "VfxEffect", &T::vfx_effect,
         "LightShaft", &T::light_shaft,
-        "Weather", &T::weather);
+        "Weather", &T::weather,
+        "Interactable", &T::interactable,
+        "Interactor", &T::interactor,
+        "ImpactAudio", &T::impact_audio);
 };
 
 template <>

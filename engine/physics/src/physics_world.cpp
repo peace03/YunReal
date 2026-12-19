@@ -32,6 +32,7 @@ Result<void> PhysicsWorld::initialize(const PhysicsWorldDesc& desc) {
     m.system->Init(desc.max_bodies, 0, desc.max_body_pairs, desc.max_contact_constraints,
                    m.bp_interface, m.object_vs_bp, m.object_pair);
     m.system->SetGravity(to_jph(desc.gravity));
+    m.system->SetContactListener(&m.impact_listener);
     return {};
 }
 
@@ -128,9 +129,13 @@ Result<BodyHandle> PhysicsWorld::create_body(const BodyDesc& desc) {
         return make_error(ErrorCode::InvalidArgument, "Unknown collider shape.", c.shape);
     }
 
-    JPH::BodyCreationSettings settings(shape, to_jph(desc.position), to_jph(desc.rotation), motion,
-                                       motion == JPH::EMotionType::Static ? layers::kNonMoving
-                                                                          : layers::kMoving);
+    if (!desc.collides && motion == JPH::EMotionType::Static) {
+        return make_error(ErrorCode::InvalidArgument, "Non-colliding bodies must be kinematic or dynamic.");
+    }
+    const JPH::ObjectLayer object_layer = !desc.collides                         ? layers::kNoCollide
+                                          : motion == JPH::EMotionType::Static ? layers::kNonMoving
+                                                                               : layers::kMoving;
+    JPH::BodyCreationSettings settings(shape, to_jph(desc.position), to_jph(desc.rotation), motion, object_layer);
     settings.mFriction = c.friction;
     settings.mRestitution = c.restitution;
     settings.mLinearDamping = desc.body.linear_damping;
@@ -139,6 +144,15 @@ Result<BodyHandle> PhysicsWorld::create_body(const BodyDesc& desc) {
     settings.mAllowSleeping = desc.body.allow_sleeping;
     settings.mIsSensor = c.is_trigger;
     settings.mUserData = desc.user_data;
+    if (desc.motion.ccd) {
+        settings.mMotionQuality = JPH::EMotionQuality::LinearCast;
+    }
+    if (std::isfinite(desc.motion.max_linear_velocity) && desc.motion.max_linear_velocity > 0.0f) {
+        settings.mMaxLinearVelocity = desc.motion.max_linear_velocity;
+    }
+    if (std::isfinite(desc.motion.max_angular_velocity) && desc.motion.max_angular_velocity > 0.0f) {
+        settings.mMaxAngularVelocity = desc.motion.max_angular_velocity;
+    }
     if (motion == JPH::EMotionType::Dynamic) {
         settings.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
         settings.mMassPropertiesOverride.mMass = desc.body.mass;
@@ -156,7 +170,7 @@ Result<BodyHandle> PhysicsWorld::create_body(const BodyDesc& desc) {
         return make_error(ErrorCode::OutOfMemory, "Jolt body limit reached.");
     }
 
-    return m.add_body_slot(id, desc.user_data, info, desc.collider.layer);
+    return m.add_body_slot(id, desc.user_data, info, desc.collides ? desc.collider.layer : 0u);
 }
 
 BodyHandle PhysicsWorld::Impl::add_body_slot(JPH::BodyID id, u64 user_data, const ShapeInfo& info, u32 layer) {
@@ -180,6 +194,7 @@ void PhysicsWorld::Impl::remove_body(BodyHandle handle) {
     if (slot == nullptr) {
         return;
     }
+    remove_constraints_of(handle); // joints hold raw Body pointers: they go first
     JPH::BodyInterface& bi = system->GetBodyInterface();
     bi.RemoveBody(slot->id);
     bi.DestroyBody(slot->id);
@@ -297,7 +312,9 @@ Result<void> PhysicsWorld::step(f32 dt) {
         c.pending_velocity = Vec3(0.0f);
         c.pending_jump = 0.0f;
     }
+    m.impact_listener.raw.clear();
     const JPH::EPhysicsUpdateError err = m.system->Update(dt, steps, m.temp.get(), m.jobs.get());
+    m.resolve_impacts();
     if (err != JPH::EPhysicsUpdateError::None) {
         return make_error(ErrorCode::Unknown, "Jolt update reported an error.",
                           std::to_string(static_cast<u32>(err)));

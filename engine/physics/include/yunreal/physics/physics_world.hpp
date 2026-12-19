@@ -5,10 +5,12 @@
 #include "yunreal/core/types.hpp"
 #include "yunreal/ecs/components.hpp"
 #include "yunreal/ecs/world.hpp"
+#include "yunreal/physics/constraints.hpp"
 
 #include <functional>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -39,6 +41,9 @@ struct BodyDesc {
     /// (primitive shapes ignore it, like the ECS Transform.scale).
     std::string mesh_key;
     Vec3 scale{1.0f};
+    /// Item 194: false = collides with nothing and is invisible to queries (grab hand anchors).
+    bool collides = true;
+    BodyMotionSettings motion{};
 };
 
 /// Triangle geometry of one mesh of a collision model (positions in mesh space).
@@ -209,6 +214,27 @@ public:
     [[nodiscard]] Result<void> set_character_position(CharacterHandle handle, const Vec3& feet);
     [[nodiscard]] Result<Vec3> character_position(CharacterHandle handle) const;
     [[nodiscard]] Result<CharacterStatus> character_status(CharacterHandle handle) const;
+
+    // --- Item 194 (Phase C1): joints, body control, impact events, statistics (physics_constraints.cpp)
+    [[nodiscard]] Result<ConstraintHandle> create_constraint(const ConstraintDesc& desc);
+    /// Also done automatically for every constraint of a destroyed body.
+    void destroy_constraint(ConstraintHandle handle);
+    [[nodiscard]] Result<ConstraintState> constraint_state(ConstraintHandle handle) const;
+    /// Disabled constraints are skipped by the solver (kept for a later re-enable).
+    [[nodiscard]] Result<void> set_constraint_enabled(ConstraintHandle handle, bool enabled);
+    /// Body created for an ECS entity by sync_from_ecs (nullopt = none).
+    [[nodiscard]] std::optional<BodyHandle> body_of_entity(u64 entity) const;
+    [[nodiscard]] Result<BodyMassInfo> body_mass(BodyHandle handle) const;
+    [[nodiscard]] Result<void> set_body_velocity(BodyHandle handle, const Vec3& linear, const Vec3& angular);
+    /// Dynamic bodies: impulse (N*s) at a world point, wakes the body.
+    [[nodiscard]] Result<void> add_impulse(BodyHandle handle, const Vec3& impulse, const Vec3& point);
+    /// Dynamic bodies: force (N) at a world point applied during the next step only.
+    [[nodiscard]] Result<void> add_force(BodyHandle handle, const Vec3& force, const Vec3& point);
+    [[nodiscard]] Result<void> set_body_motion(BodyHandle handle, const BodyMotionSettings& motion);
+    void set_impact_events(const ImpactEventSettings& settings);
+    /// Impacts detected by the last step() (cleared at the start of each step).
+    [[nodiscard]] std::span<const ContactImpact> impacts() const;
+    [[nodiscard]] PhysicsStats stats() const;
 
     /// Wireframe collider lines for the PhysicsColliders AOV.
     [[nodiscard]] std::vector<DebugLine> collect_debug_lines() const;

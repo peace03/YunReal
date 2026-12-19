@@ -31,6 +31,16 @@ void PhysicsWorld::Impl::shutdown() {
     if (!initialized) {
         return;
     }
+    for (ConstraintSlot& c : constraints) {
+        if (c.alive && system) {
+            system->RemoveConstraint(c.constraint);
+        }
+    }
+    constraints.clear();
+    free_constraints.clear();
+    impacts.clear();
+    impact_listener.raw.clear();
+    impact_listener.dropped = 0;
     characters.clear();
     free_characters.clear();
     ecs_characters.clear();

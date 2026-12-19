@@ -1,4 +1,5 @@
 add_library(yr_core STATIC
+    src/fixed_step.cpp
     src/heap_stats.cpp
     src/logging.cpp
     src/profile.cpp

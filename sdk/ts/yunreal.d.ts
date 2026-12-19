@@ -224,6 +224,49 @@ export interface LightShaft {
     seed?: number;
     visible?: boolean;
 }
+/** Item 194 tactile mechanism (dynamic RigidBody + Collider): door / drawer / valve / cable_plug / prop. */
+export interface Interactable {
+    /** "prop" | "door" | "drawer" | "valve" | "cable_plug" */
+    kind?: string;
+    pivot?: Vec3;
+    axis?: Vec3;
+    limit_min?: number;
+    limit_max?: number;
+    friction?: number;
+    target_turns?: number;
+    socket?: string;
+    snap_radius_m?: number;
+    cable_length_m?: number;
+    cable_anchor?: Vec3;
+    max_grab_force_n?: number;
+    closed_transmission_db?: number;
+    enabled?: boolean;
+    /** Live: door angle rad / drawer m / valve turns / plug distance m. */
+    value?: number;
+    /** Live: open / at target turns / connected. */
+    done?: boolean;
+}
+/** Item 194 first-person grabber on the camera / character entity. */
+export interface Interactor {
+    enabled?: boolean;
+    reach_m?: number;
+    drag_m_per_px?: number;
+    /** "spring" | "pd" */
+    grab_mode?: string;
+    spring_hz?: number;
+    max_force_n?: number;
+    break_distance_m?: number;
+    throw_speed_mps?: number;
+}
+/** Item 194 collision sounds: impulse-scaled one-shots at contacts. */
+export interface ImpactAudio {
+    enabled?: boolean;
+    clip?: string;
+    min_impulse?: number;
+    full_impulse?: number;
+    volume?: number;
+    max_per_second?: number;
+}
 /** Item 181 dynamic weather: state + intensity drive sky, fog, wind, water, wetness, particles and audio. */
 export interface Weather {
     /** "clear" | "fog" | "rain" | "wind" | "storm" */

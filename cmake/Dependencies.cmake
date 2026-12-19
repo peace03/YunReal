@@ -255,7 +255,7 @@ if(YR_ENABLE_PHASE3_SUBSYSTEMS)
     CPMAddPackage(
         NAME JoltPhysics
         GITHUB_REPOSITORY jrouwe/JoltPhysics
-        GIT_TAG v5.5.0
+        GIT_TAG v5.6.0
         SOURCE_SUBDIR Build
         OPTIONS
             "USE_STATIC_MSVC_RUNTIME_LIBRARY OFF"

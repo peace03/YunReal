@@ -626,6 +626,57 @@
             "visible": { "type": "boolean", "default": true }
           }
         },
+        "Interactable": {
+          "type": "object",
+          "additionalProperties": false,
+          "$comment": "Item 194 tactile mechanism on a dynamic RigidBody + box/convex Collider root entity: door (hinge), drawer (slider), valve (counted turns), cable_plug (rope + socket snap), prop (throwable, CCD). pivot / axis are entity-local; value / done are written back every step.",
+          "properties": {
+            "kind": { "type": "string", "enum": ["prop", "door", "drawer", "valve", "cable_plug"], "default": "prop" },
+            "pivot": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "default": [0, 0, 0] },
+            "axis": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "default": [0, 1, 0] },
+            "limit_min": { "type": "number", "default": 0.0, "description": "door rad (>= -pi) / drawer m" },
+            "limit_max": { "type": "number", "default": 1.75, "description": "door rad (<= pi) / drawer m" },
+            "friction": { "type": "number", "minimum": 0.0, "default": 2.0, "description": "N*m (door, valve) or N (drawer)" },
+            "target_turns": { "type": "number", "minimum": 0.0, "default": 2.0 },
+            "socket": { "type": "string", "default": "", "description": "cable_plug: socket entity id" },
+            "snap_radius_m": { "type": "number", "minimum": 0.0, "default": 0.08 },
+            "cable_length_m": { "type": "number", "minimum": 0.0, "default": 1.6 },
+            "cable_anchor": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "default": [0, 0, 0] },
+            "max_grab_force_n": { "type": "number", "minimum": 0.0, "default": 0.0 },
+            "closed_transmission_db": { "type": "number", "maximum": 0.0, "default": -35.0 },
+            "enabled": { "type": "boolean", "default": true },
+            "value": { "type": "number", "default": 0.0, "description": "live: door angle rad / drawer m / valve turns / plug distance m" },
+            "done": { "type": "boolean", "default": false, "description": "live: open / at target turns / connected" }
+          }
+        },
+        "Interactor": {
+          "type": "object",
+          "additionalProperties": false,
+          "$comment": "Item 194 first-person grabber on the camera / character entity (grab input from the player or MCP interact.input).",
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "reach_m": { "type": "number", "minimum": 0.0, "default": 2.5 },
+            "drag_m_per_px": { "type": "number", "minimum": 0.0, "default": 0.0025 },
+            "grab_mode": { "type": "string", "enum": ["spring", "pd"], "default": "spring" },
+            "spring_hz": { "type": "number", "minimum": 0.0, "default": 6.0 },
+            "max_force_n": { "type": "number", "minimum": 0.0, "default": 500.0 },
+            "break_distance_m": { "type": "number", "minimum": 0.0, "default": 0.9 },
+            "throw_speed_mps": { "type": "number", "minimum": 0.0, "default": 8.0 }
+          }
+        },
+        "ImpactAudio": {
+          "type": "object",
+          "additionalProperties": false,
+          "$comment": "Item 194 collision sounds (first enabled one): contacts with an estimated impulse >= min_impulse play clip at the contact, louder and brighter with the impulse.",
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "clip": { "type": "string", "default": "proc:impact" },
+            "min_impulse": { "type": "number", "minimum": 0.0, "default": 0.6 },
+            "full_impulse": { "type": "number", "minimum": 0.0, "default": 30.0 },
+            "volume": { "type": "number", "minimum": 0.0, "default": 1.0 },
+            "max_per_second": { "type": "integer", "minimum": 0, "default": 24 }
+          }
+        },
         "Weather": {
           "type": "object",
           "additionalProperties": false,

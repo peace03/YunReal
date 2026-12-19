@@ -52,6 +52,10 @@ Result<CharacterHandle> PhysicsWorld::create_character(const CharacterDesc& desc
     settings.mSupportingVolume = JPH::Plane(JPH::Vec3::sAxisY(), -desc.radius);
     // Triangle meshes (terrain, walls): ignore internal edges between adjacent triangles.
     settings.mEnhancedInternalEdgeRemoval = true;
+    // Item 194 (Jolt 5.6): 5.6 applies the character padding fully on every sweep. With the 0.02 m
+    // default the WalkStairs slide rides the round capsule bottom onto ledges taller than
+    // step_height (a 0.3 m ledge with step_height 0.2 m was climbed). 5 mm keeps 5.5's step limit.
+    settings.mCharacterPadding = 0.005f;
 
     u32 index;
     if (!m.free_characters.empty()) {

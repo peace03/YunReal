@@ -7,6 +7,7 @@ target_link_libraries(yr_physics_audio_tests
         yr::core
         yr::ecs
         yr::physics
+        yr::physics_interact
         yr::audio
         Catch2::Catch2WithMain
         yr_compiler_options

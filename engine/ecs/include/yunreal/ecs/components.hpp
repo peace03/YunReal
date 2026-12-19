@@ -736,6 +736,59 @@ struct Waterfall {
     bool enabled = true;
 };
 
+/// Item 194 (Phase C1) tactile mechanism on a dynamic RigidBody + box/convex Collider entity (root
+/// entity). The runtime joins it to the world with a Jolt joint built from the spawn pose:
+/// "door" hinge about `axis` through `pivot` (limits in rad), "drawer" slider along `axis` (limits in
+/// m), "valve" free hinge whose turns are counted, "cable_plug" rope of cable_length_m to
+/// `cable_anchor` that snaps into the `socket` entity within snap_radius_m, "prop" a loose throwable
+/// body (CCD). pivot / axis are entity-local; value / done are written back every step.
+struct Interactable {
+    std::string kind = "prop"; // prop | door | drawer | valve | cable_plug
+    std::array<f32, 3> pivot{0.0f, 0.0f, 0.0f};
+    std::array<f32, 3> axis{0.0f, 1.0f, 0.0f};
+    f32 limit_min = 0.0f;
+    f32 limit_max = 1.75f;
+    f32 friction = 2.0f;        ///< joint friction: N*m (door, valve) or N (drawer)
+    f32 target_turns = 2.0f;    ///< valve: turns (either direction) that count as done
+    std::string socket;         ///< cable_plug: socket entity id
+    f32 snap_radius_m = 0.08f;  ///< cable_plug
+    f32 cable_length_m = 1.6f;  ///< cable_plug
+    std::array<f32, 3> cable_anchor{0.0f, 0.0f, 0.0f}; ///< cable_plug: world cable root
+    f32 max_grab_force_n = 0.0f; ///< 0 = Interactor default
+    /// door: acoustic transmission (dB) of the closed door; open doors stop blocking sound.
+    f32 closed_transmission_db = -35.0f;
+    bool enabled = true;
+    // Live state (written by the runtime every step).
+    f32 value = 0.0f;  ///< door angle rad / drawer offset m / valve turns / plug distance to socket m
+    bool done = false; ///< door open (> half), drawer open (> half), valve at target_turns, plug connected
+};
+
+/// Item 194: first-person grabber on the camera / character entity. While its grab input is held
+/// the entity under the screen center (within reach_m) is pulled by a soft spring toward a hand
+/// anchor; mouse motion drags the anchor (doors, drawers, valves) or the camera carries it (props).
+struct Interactor {
+    bool enabled = true;
+    f32 reach_m = 2.5f;
+    f32 drag_m_per_px = 0.0025f;  ///< hand anchor travel per mouse pixel while dragging a mechanism
+    std::string grab_mode = "spring"; ///< spring (Jolt 6DOF motors) | pd (direct PD force)
+    f32 spring_hz = 6.0f;
+    f32 max_force_n = 500.0f;
+    f32 break_distance_m = 0.9f;  ///< hand-object separation that releases the grab
+    f32 throw_speed_mps = 8.0f;   ///< release speed of a thrown prop along the view
+};
+
+/// Item 194: collision sounds for the scene (first enabled one). Contacts whose estimated impulse
+/// reaches min_impulse play `clip` (default the procedural "proc:impact") at the contact, louder and
+/// brighter with the impulse; at most max_per_second.
+struct ImpactAudio {
+    bool enabled = true;
+    std::string clip = "proc:impact";
+    f32 min_impulse = 0.6f;   ///< N*s
+    f32 full_impulse = 30.0f; ///< N*s that plays at full volume
+    f32 volume = 1.0f;
+    u32 max_per_second = 24;
+};
+
 // ---- Transient runtime components (never serialized into scenes) ----------------------
 
 /// Movement request for the next physics step; consumed (removed) by physics sync_to_ecs.
