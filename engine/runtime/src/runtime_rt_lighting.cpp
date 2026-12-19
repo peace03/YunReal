@@ -48,6 +48,9 @@ render::PbrExternalLighting EngineRuntime::Impl::prepare_rt_lighting(const ecs::
         .spacing_m = std::isfinite(vol.probe_gi_spacing_m) ? std::clamp(vol.probe_gi_spacing_m, 0.25f, 64.0f) : 2.0f,
         .rays_per_probe = std::clamp(vol.probe_gi_rays, 32u, 128u),
         .intensity = std::isfinite(vol.probe_gi_intensity) ? (std::max)(vol.probe_gi_intensity, 0.0f) : 1.0f,
+        .ground_bounce = vol.probe_gi_ground_bounce,
+        .tint = vol.probe_gi_tint,
+        .ibl_mix = vol.probe_gi_ibl_mix,
     };
     const render::ManyLightsSettings lights{
         .enabled = vol.many_lights_enabled,

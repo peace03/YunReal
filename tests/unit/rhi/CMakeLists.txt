@@ -1,5 +1,6 @@
 add_executable(yr_rhi_tests
     test_rhi.cpp
+    test_rhi_epoch.cpp
 )
 
 target_link_libraries(yr_rhi_tests

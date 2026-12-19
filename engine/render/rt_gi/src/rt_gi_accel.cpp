@@ -42,6 +42,7 @@ Result<void> RtGiPipeline::build_acceleration_structures(rhi::IRhiDevice& device
     gpu_instances.reserve(draws.size());
 
     constexpr u64 kBlasEvictAfterTicks = 600;
+    s.release_retired_accels(device, false);
     const u64 tick = ++s.blas_tick;
     std::set<RtBlasKey> recorded_this_call;
 
@@ -93,15 +94,13 @@ Result<void> RtGiPipeline::build_acceleration_structures(rhi::IRhiDevice& device
     }
 
     // Evict BLAS unused for a long time (stale meshes would otherwise leak VRAM forever).
-    // wait_idle first: an already-built TLAS may still reference them.
-    bool idled = false;
+    // ECR-R01: this runs inside the frame's recording, where a wait_idle used to advance the
+    // completed epoch and let the upload arenas recycle this frame's constants (device lost
+    // ~600 frames after a scene dropped a mesh). Retire instead: TLAS of frames in flight may
+    // still reference the BLAS, so it is destroyed once those frames completed.
     for (auto e = s.blas_cache.begin(); e != s.blas_cache.end();) {
         if (tick - e->second.last_used_tick > kBlasEvictAfterTicks) {
-            if (!idled) {
-                device.wait_idle();
-                idled = true;
-            }
-            device.destroy_accel_struct(e->second.blas);
+            s.retire_accel(device, e->second.blas);
             e = s.blas_cache.erase(e);
         } else {
             ++e;
@@ -110,9 +109,8 @@ Result<void> RtGiPipeline::build_acceleration_structures(rhi::IRhiDevice& device
 
     const u32 count = static_cast<u32>(instances.size());
     if (!s.tlas.is_valid() || count > s.tlas_capacity) {
-        device.wait_idle();
         if (s.tlas.is_valid()) {
-            device.destroy_accel_struct(s.tlas);
+            s.retire_accel(device, s.tlas); // bound by frames in flight
         }
         s.tlas = {};
         const u32 cap = (std::max)(count, s.tlas_capacity * 2u);
@@ -135,6 +133,23 @@ Result<void> RtGiPipeline::build_acceleration_structures(rhi::IRhiDevice& device
     s.stats.blas_count = static_cast<u32>(s.blas_cache.size());
     s.stats.tlas_instance_count = count;
     return {};
+}
+
+void RtGiPipeline::Impl::retire_accel(rhi::IRhiDevice& device, rhi::AccelStructHandle as) {
+    if (!as.is_valid()) return;
+    // The completed epoch advances once per completed user submission; at most
+    // kMaxFramesInFlight earlier lists can still be running when this one records.
+    constexpr u64 kMaxFramesInFlight = 8;
+    retired_accels.push_back({.as = as, .ready_epoch = device.completed_submission_count() + kMaxFramesInFlight + 1});
+}
+
+void RtGiPipeline::Impl::release_retired_accels(rhi::IRhiDevice& device, bool all) {
+    const u64 epoch = device.completed_submission_count();
+    std::erase_if(retired_accels, [&](const RetiredAccel& r) {
+        if (!all && epoch < r.ready_epoch) return false;
+        device.destroy_accel_struct(r.as);
+        return true;
+    });
 }
 
 } // namespace yr::render

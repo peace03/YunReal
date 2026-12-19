@@ -28,6 +28,8 @@ export interface MeshRenderer {
     lod_enabled?: boolean;
     lod1_distance?: number;
     lod2_distance?: number;
+    /** Per glTF part .yun.mat.json overrides (part = glTF material / mesh name or "#<n>"), after material. */
+    part_materials?: { part: string; material: string }[];
 }
 
 export interface DirectionalLight {
@@ -145,12 +147,17 @@ export interface PostProcessVolume {
     probe_gi_intensity?: number;
     probe_gi_rays?: number;
     probe_gi_method?: number;
+    probe_gi_ground_bounce?: number;
+    probe_gi_tint?: Vec3;
+    probe_gi_ibl_mix?: number;
     many_lights_enabled?: boolean;
     many_lights_candidates?: number;
     many_lights_reuse?: boolean;
     surface_detail?: number;
     rock_detail?: number;
     rock_detail_scale?: number;
+    rock_detail_fade_distance_m?: number;
+    rock_detail_patchiness?: number;
     film_grain?: number;
 }
 
@@ -185,6 +192,9 @@ export interface Decal {
     seed?: number;
     /** Trim sheet sub-rectangle (u0, v0, u1, v1). */
     uv_rect?: [number, number, number, number];
+    /** ECR-G18: procedural pattern albedo moves toward stain_color (linear) by stain_mix 0-1 (0 = off). */
+    stain_color?: Vec3;
+    stain_mix?: number;
 }
 /** Local volumetric fog (valley fog, lake mist, smoke): the entity's unit box adds froxel fog density. */
 export interface LocalFogVolume {
@@ -222,6 +232,8 @@ export interface TerrainLayer {
     orm?: string;
     height?: string;
     tiling_m?: number;
+    /** ECR-A02: proc:footsteps hardness 0-1 on this layer (splat-weighted; < 0 = not set). */
+    footstep_hardness?: number;
 }
 
 /** Terrain-local XZ rectangle the terrain does not render (G-Buffer, shadows, SVT feedback).

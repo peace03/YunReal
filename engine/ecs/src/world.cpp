@@ -123,12 +123,17 @@ void World::register_core_components() {
         .member<float>("probe_gi_intensity")
         .member<uint32_t>("probe_gi_rays")
         .member<uint32_t>("probe_gi_method")
+        .member<float>("probe_gi_ground_bounce")
+        .member<float>("probe_gi_tint", 3)
+        .member<float>("probe_gi_ibl_mix")
         .member<bool>("many_lights_enabled")
         .member<uint32_t>("many_lights_candidates")
         .member<bool>("many_lights_reuse")
         .member<float>("surface_detail")
         .member<float>("rock_detail")
         .member<float>("rock_detail_scale")
+        .member<float>("rock_detail_fade_distance_m")
+        .member<float>("rock_detail_patchiness")
         .member<float>("film_grain")
         .add(flecs::OnInstantiate, flecs::Inherit);
 

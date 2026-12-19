@@ -13,7 +13,8 @@ const std::vector<ProceduralPresetInfo>& procedural_presets() {
          true,
          {{"strength", 1.0f, 0.0f, 3.0f, "WindSettings.strength"},
           {"gust", 0.5f, 0.0f, 1.0f, "WindSettings.gust_strength"}}},
-        {"leaves", "Leaf rustle of a tree or bush: high band noise in flutters plus crackles, scaled by wind.", false,
+        {"leaves", "Leaf rustle of a tree or bush: gust-paced broadband leaf-contact grains over a faint airy bed, "
+                   "scaled by wind.", false,
          {{"strength", 1.0f, 0.0f, 3.0f, "WindSettings.strength"}, {"density", 0.6f, 0.0f, 1.0f, ""}}},
         {"waves", "Sea surf: swell-period wash (deep water T = sqrt(2 pi L / g)), low rumble and whitecap hiss "
                   "growing as U^3.41 (Monahan).",
@@ -66,13 +67,29 @@ i16 wind_chain(Builder& b, i16 strength, i16 gust) {
 }
 
 i16 leaves_chain(Builder& b, i16 strength, i16 density) {
-    const i16 rate = b.map(strength, 2.0f, 1.0f);
-    const i16 flutter = b.pow(b.map(b.add(Op::SmoothNoise, {rate, -1, -1}), 0.5f, 0.5f), 3.0f);
-    const i16 rustle = b.filterk(Op::Hp, b.filterk(Op::Bp, b.add(Op::White), 4500.0f, 0.6f), 1800.0f, 0.7f);
-    const i16 dust = b.add(Op::Dust, {b.map(b.mul(strength, density), 120.0f, 0.0f), -1, -1});
-    const i16 crackle = b.add(Op::Ping, {dust, -1, -1}, {2500.0f, 7000.0f, 0.004f});
-    const i16 level = b.add(Op::Tanh, {strength, -1, -1}, {0.8f});
-    return b.mul(b.sum(b.mulk(b.mul(rustle, flutter), 0.5f), b.mulk(crackle, 0.4f)), level);
+    // Phase B1 owner feedback ("bubbling, like a broom"): the old chain was a steady 4.5 kHz band
+    // of white noise under a pow3 flutter (a broom swish, centroid ~8 kHz) plus resonant pings
+    // (water drops). A rustle is many short broadband leaf-on-leaf contacts whose density follows
+    // the gusts: two grain layers (soft 1.5/22 ms and crisp 0.5/7 ms noise bursts, random level,
+    // Poisson-timed, no resonance) over a faint airy bed, all band-limited to 0.6-6 kHz.
+    const i16 g_slow = b.add(Op::SmoothNoise, {}, {0.22f});
+    const i16 g_fast = b.add(Op::SmoothNoise, {}, {0.75f});
+    const i16 gust = b.add(Op::Clamp, {b.map(b.sum(g_slow, b.mulk(g_fast, 0.45f)), 0.42f, 0.55f)}, {0.08f, 1.0f});
+    const i16 drive = b.add(Op::Tanh, {strength, -1, -1}, {0.75f});
+    const i16 act = b.mul(drive, gust);
+    const i16 dens = b.map(density, 0.8f, 0.4f);
+    const i16 rate_soft = b.map(b.mul(act, dens), 360.0f, 6.0f);
+    const i16 rate_fine = b.map(b.mul(act, dens), 220.0f, 2.0f);
+    const i16 env_soft = b.add(Op::Env, {b.add(Op::Dust, {rate_soft, -1, -1}), -1, -1}, {0.0015f, 0.022f, 0.75f});
+    const i16 env_fine = b.add(Op::Env, {b.add(Op::Dust, {rate_fine, -1, -1}), -1, -1}, {0.0005f, 0.007f, 0.85f});
+    const i16 body = b.filterk(Op::Lp, b.filterk(Op::Hp, b.add(Op::Pink), 650.0f, 0.6f), 4800.0f, 0.6f);
+    const i16 tick = b.filterk(Op::Lp, b.filterk(Op::Hp, b.add(Op::White), 1900.0f, 0.6f), 6500.0f, 0.6f);
+    const i16 bed = b.mul(b.filterk(Op::Lp, b.filterk(Op::Hp, b.add(Op::Pink), 450.0f, 0.6f), 3200.0f, 0.6f),
+                          b.mulk(b.pow(act, 1.5f), 0.22f));
+    const i16 grains = b.sum(b.mulk(b.mul(body, env_soft), 1.1f), b.mulk(b.mul(tick, env_fine), 0.32f), bed);
+    // Level follows the wind like the old chain (tanh drive): calm air barely whispers; gusts swell
+    // the whole canopy (grain density alone averages out into a steady hiss).
+    return b.mul(grains, b.mul(b.map(drive, 0.95f, 0.08f), b.map(gust, 0.8f, 0.2f)));
 }
 
 i16 waves_chain(Builder& b, i16 wind, i16 hs, i16 length, i16 caps) {

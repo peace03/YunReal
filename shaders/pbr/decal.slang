@@ -25,6 +25,7 @@ cbuffer DecalConstants {
     float4 flags;           // x has albedo texture, y has normal texture, z normal texture is BC5
     float4 proc;            // item 176: x procedural kind (0 = texture / flat), y pattern scale (m), z seed
     float4 uv_rect;         // item 176 trim sheet: texture sub-rectangle (u0, v0, u1, v1)
+    float4 stain;           // ECR-G18: rgb stain albedo, a mix toward it for procedural kinds (0 = off)
 };
 
 [[vk::binding(2, 0)]]
@@ -150,6 +151,9 @@ DecalFragmentOutput fs_main(DecalVertexOutput input) {
         float2 box_m = float2(length(mul((float3x3)model, float3(1.0f, 0.0f, 0.0f))),
                               length(mul((float3x3)model, float3(0.0f, 0.0f, 1.0f))));
         pd = proc_decal(kind, local, local.xz * box_m, world, max(proc.y, 1e-3f), uint(proc.z));
+        if (stain.a > 0.0f) {
+            pd.albedo = lerp(pd.albedo, stain.rgb, stain.a); // ECR-G18: visible on dark stone
+        }
     }
     float h_dx = ddx(pd.height);
     float h_dy = ddy(pd.height);

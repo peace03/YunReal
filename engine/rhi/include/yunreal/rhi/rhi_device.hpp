@@ -149,6 +149,10 @@ public:
     [[nodiscard]] virtual bool validation_layer_active() const noexcept {
         return false;
     }
+    /// Live RHI objects + device-local VRAM usage/budget (see RhiResourceStats).
+    [[nodiscard]] virtual RhiResourceStats resource_stats() const {
+        return {};
+    }
     /// Monotonic count of GPU-completed submissions (lags submit() while work is in flight).
     [[nodiscard]] virtual u64 completed_submission_count() const noexcept {
         return 0;

@@ -66,8 +66,9 @@ struct alignas(16) ConstantsGpu {
     std::array<u32, 4> tiles{};
     std::array<f32, 4> misc{};
     std::array<u32, 4> lowres{};
+    std::array<f32, 4> probe_tint{1.0f, 1.0f, 1.0f, 0.0f}; ///< ECR-G14 rgb: probe irradiance tint
 };
-static_assert(sizeof(ConstantsGpu) == 544);
+static_assert(sizeof(ConstantsGpu) == 560);
 
 struct LightGpu {
     std::array<f32, 4> position_range{};

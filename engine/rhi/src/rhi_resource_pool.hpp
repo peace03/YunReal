@@ -66,6 +66,10 @@ public:
         }
     }
 
+    [[nodiscard]] u32 live_count() const noexcept {
+        return static_cast<u32>(slots_.size() - free_indices_.size());
+    }
+
     void clear() noexcept {
         slots_.clear();
         free_indices_.clear();

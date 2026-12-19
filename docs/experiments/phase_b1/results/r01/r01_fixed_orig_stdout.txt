@@ -1,0 +1,60 @@
+[capture] spawn
+[capture] choga
+[capture] orchard
+[capture] hut_front
+[capture] hut_wall_close
+[perf] round 1 scene
+[perf] round 1 off_interior
+[perf] round 2 scene
+[perf] round 2 off_interior
+[perf] round 3 scene
+[perf] round 3 off_interior
+{
+  "out": "<JEJU_ROOT>\\out\\r01_fixed_orig",
+  "validation_layer_loaded": true,
+  "material_warnings": 0,
+  "vulkan_errors": 0,
+  "foliage": {
+    "valid": true,
+    "total_instances": 228348,
+    "visible_instances": 3191,
+    "culled_instances": 225157,
+    "lod0_instances": 8,
+    "lod1_instances": 18,
+    "impostor_instances": 3170,
+    "phase1_rejected": 74,
+    "phase2_recovered": 1,
+    "shadow_casters": 276,
+    "draw_calls": 106,
+    "shadow_draw_calls": 108,
+    "density_cut_species": 0,
+    "min_density_kept": 1
+  },
+  "perf": {
+    "scene": {
+      "pass": true,
+      "n": 3000,
+      "over": 47,
+      "p50": 9.2628,
+      "p50_min": 7.9768,
+      "p50_max": 10.151,
+      "p95_median": 15.3787,
+      "p95_min": 14.5626,
+      "p95_max": 16.9552,
+      "max": 53.612
+    },
+    "off_interior": {
+      "pass": true,
+      "n": 3000,
+      "over": 43,
+      "p50": 8.6451,
+      "p50_min": 7.8374,
+      "p50_max": 9.7617,
+      "p95_median": 15.3338,
+      "p95_min": 14.8735,
+      "p95_max": 16.7663,
+      "max": 17.6294
+    }
+  }
+}
+EXIT 0

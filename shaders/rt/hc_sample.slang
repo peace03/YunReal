@@ -27,5 +27,5 @@ void cs_main(uint3 id : SV_DispatchThreadID) {
     float3 Pj = P + (t * (rand01(seed) - 0.5f) + b * (rand01(seed) - 0.5f)) * cs;
     float4 c = hc_lookup(Pj, N);
     if (c.a <= 0.0f) c = hc_lookup(P, N);
-    g_out[int2(id.xy)] = float4(c.rgb * probe_params.w, saturate(c.a / 4.0f));
+    g_out[int2(id.xy)] = float4(c.rgb * probe_params.w * probe_tint.rgb, saturate(c.a / 4.0f) * (1.0f - misc.y));
 }

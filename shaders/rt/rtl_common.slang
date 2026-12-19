@@ -39,8 +39,9 @@ cbuffer RtLightingConstants {
     float4 terrain_albedo;    // rgb: fallback albedo
     uint4 light_params;       // x: lights, y: RIS candidates, z: spatial samples, w: flags (bit0 temporal, bit1 shadows, bit2 history valid)
     uint4 tiles;              // x, y: light tiles, z: max lights per tile, w: a-trous step
-    float4 misc;              // x: frame random rotation, z: upsample outputs (bit0 probe GI, bit1 many lights)
+    float4 misc;              // x: frame random rotation, y: probe GI IBL mix, z: upsample outputs (bit0 probe GI, bit1 many lights), w: terrain bounce scale
     uint4 lowres;             // xy: size of the low-res lighting buffers, z: scale (full px = low px * z)
+    float4 probe_tint;        // rgb: probe irradiance tint (ECR-G14)
 };
 
 [[vk::binding(1, 0)]] Texture2D<float> g_depth;

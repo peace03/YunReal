@@ -165,6 +165,18 @@ struct GpuPassTiming {
     u64 triangles = 0;
 };
 
+/// Live-object and memory snapshot for leak hunting (Phase B1 soak). Counts are RHI handles still
+/// alive; VRAM numbers come from VK_EXT_memory_budget (0 when unsupported).
+struct RhiResourceStats {
+    u32 textures = 0;
+    u32 buffers = 0;
+    u32 pipelines = 0; ///< graphics + compute + meshlet
+    u32 accel_structs = 0;
+    u32 cached_binding_sets = 0;
+    u64 vram_usage_bytes = 0;  ///< this process, device-local heaps
+    u64 vram_budget_bytes = 0; ///< what the OS lets this process use, device-local heaps
+};
+
 struct DeviceCapabilities {
     std::string adapter_name;
     BackendKind backend = BackendKind::Vulkan;

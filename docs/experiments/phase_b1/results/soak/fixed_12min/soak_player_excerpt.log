@@ -1,0 +1,113 @@
+[2026-12-19 12:57:15.394] [yunreal_player] [info] [yr_script] [시간대] 상쾌한 아침 08:30
+[2026-12-19 12:57:15.712] [yunreal_player] [info] [yr_script] [빠른 이동] 1. 협재 에메랄드 해변 & 돌담 포구 (으)로 이동합니다
+[2026-12-19 12:57:27.611] [yunreal_player] [info] [yr_script] [빠른 이동] 2. 서귀포 감귤 과수원 마을 (으)로 이동합니다
+[2026-12-19 12:57:27.859] [yunreal_player] [info] [soak] frame=600 vram_mb=1648.1 budget_mb=7250.0 textures=193 buffers=229 pipelines=97 accel=34 binding_sets=248 cpu_ms=6.22 gpu_ms=6.91
+[2026-12-19 12:57:39.502] [yunreal_player] [info] [yr_script] [빠른 이동] 3. 섭지코지 등대 & 주상절리 절벽 (으)로 이동합니다
+[2026-12-19 12:57:40.524] [yunreal_player] [info] [soak] frame=1200 vram_mb=1648.1 budget_mb=7250.0 textures=193 buffers=229 pipelines=97 accel=34 binding_sets=233 cpu_ms=6.04 gpu_ms=4.90
+[2026-12-19 12:57:51.363] [yunreal_player] [info] [yr_script] [빠른 이동] 4. 성산일출봉 분화구 전망대 (으)로 이동합니다
+[2026-12-19 12:57:52.473] [yunreal_player] [info] [soak] frame=1800 vram_mb=1648.1 budget_mb=7250.0 textures=193 buffers=229 pipelines=97 accel=34 binding_sets=223 cpu_ms=5.32 gpu_ms=5.53
+[2026-12-19 12:58:03.228] [yunreal_player] [info] [yr_script] [빠른 이동] 5. 새별오름 억새 언덕 & 소원 돌탑 (으)로 이동합니다
+[2026-12-19 12:58:05.168] [yunreal_player] [info] [soak] frame=2400 vram_mb=1666.8 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=239 cpu_ms=6.34 gpu_ms=4.62
+[2026-12-19 12:58:15.111] [yunreal_player] [info] [yr_script] [빠른 이동] 6. 한라산 백록담 & 곶자왈 숲길 (으)로 이동합니다
+[2026-12-19 12:58:17.107] [yunreal_player] [info] [soak] frame=3000 vram_mb=1666.8 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=219 cpu_ms=5.81 gpu_ms=6.36
+[2026-12-19 12:58:29.995] [yunreal_player] [info] [soak] frame=3600 vram_mb=1666.8 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=238 cpu_ms=7.13 gpu_ms=4.74
+[2026-12-19 12:58:41.908] [yunreal_player] [info] [soak] frame=4200 vram_mb=1667.8 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=216 cpu_ms=6.08 gpu_ms=5.70
+[2026-12-19 12:58:48.236] [yunreal_player] [info] [yr_script] [빠른 이동] 1. 협재 에메랄드 해변 & 돌담 포구 (으)로 이동합니다
+[2026-12-19 12:58:54.495] [yunreal_player] [info] [soak] frame=4800 vram_mb=1666.8 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=212 cpu_ms=6.59 gpu_ms=4.89
+[2026-12-19 12:59:00.112] [yunreal_player] [info] [yr_script] [빠른 이동] 2. 서귀포 감귤 과수원 마을 (으)로 이동합니다
+[2026-12-19 12:59:06.868] [yunreal_player] [info] [soak] frame=5400 vram_mb=1666.8 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=237 cpu_ms=5.96 gpu_ms=5.79
+[2026-12-19 12:59:11.993] [yunreal_player] [info] [yr_script] [빠른 이동] 3. 섭지코지 등대 & 주상절리 절벽 (으)로 이동합니다
+[2026-12-19 12:59:19.214] [yunreal_player] [info] [soak] frame=6000 vram_mb=1666.8 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=216 cpu_ms=6.36 gpu_ms=4.73
+[2026-12-19 12:59:23.870] [yunreal_player] [info] [yr_script] [빠른 이동] 4. 성산일출봉 분화구 전망대 (으)로 이동합니다
+[2026-12-19 12:59:31.787] [yunreal_player] [info] [soak] frame=6600 vram_mb=1659.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=246 cpu_ms=7.58 gpu_ms=5.52
+[2026-12-19 12:59:35.730] [yunreal_player] [info] [yr_script] [빠른 이동] 5. 새별오름 억새 언덕 & 소원 돌탑 (으)로 이동합니다
+[2026-12-19 12:59:43.884] [yunreal_player] [info] [soak] frame=7200 vram_mb=1659.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=215 cpu_ms=6.14 gpu_ms=4.57
+[2026-12-19 12:59:47.612] [yunreal_player] [info] [yr_script] [빠른 이동] 6. 한라산 백록담 & 곶자왈 숲길 (으)로 이동합니다
+[2026-12-19 12:59:56.552] [yunreal_player] [info] [soak] frame=7800 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=243 cpu_ms=6.94 gpu_ms=5.31
+[2026-12-19 13:00:08.868] [yunreal_player] [info] [soak] frame=8400 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=212 cpu_ms=6.94 gpu_ms=4.89
+[2026-12-19 13:00:20.757] [yunreal_player] [info] [yr_script] [빠른 이동] 1. 협재 에메랄드 해변 & 돌담 포구 (으)로 이동합니다
+[2026-12-19 13:00:21.453] [yunreal_player] [info] [soak] frame=9000 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=248 cpu_ms=6.45 gpu_ms=4.88
+[2026-12-19 13:00:32.600] [yunreal_player] [info] [yr_script] [빠른 이동] 2. 서귀포 감귤 과수원 마을 (으)로 이동합니다
+[2026-12-19 13:00:33.556] [yunreal_player] [info] [soak] frame=9600 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=232 cpu_ms=10.07 gpu_ms=4.90
+[2026-12-19 13:00:44.491] [yunreal_player] [info] [yr_script] [빠른 이동] 3. 섭지코지 등대 & 주상절리 절벽 (으)로 이동합니다
+[2026-12-19 13:00:46.048] [yunreal_player] [info] [soak] frame=10200 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=217 cpu_ms=6.00 gpu_ms=5.02
+[2026-12-19 13:00:56.328] [yunreal_player] [info] [yr_script] [빠른 이동] 4. 성산일출봉 분화구 전망대 (으)로 이동합니다
+[2026-12-19 13:00:57.786] [yunreal_player] [info] [soak] frame=10800 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=233 cpu_ms=8.13 gpu_ms=5.55
+[2026-12-19 13:01:08.205] [yunreal_player] [info] [yr_script] [빠른 이동] 5. 새별오름 억새 언덕 & 소원 돌탑 (으)로 이동합니다
+[2026-12-19 13:01:10.498] [yunreal_player] [info] [soak] frame=11400 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=240 cpu_ms=5.77 gpu_ms=4.64
+[2026-12-19 13:01:20.071] [yunreal_player] [info] [yr_script] [빠른 이동] 6. 한라산 백록담 & 곶자왈 숲길 (으)로 이동합니다
+[2026-12-19 13:01:22.400] [yunreal_player] [info] [soak] frame=12000 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=238 cpu_ms=6.98 gpu_ms=6.45
+[2026-12-19 13:01:35.285] [yunreal_player] [info] [soak] frame=12600 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=227 cpu_ms=5.74 gpu_ms=4.68
+[2026-12-19 13:01:40.019] [yunreal_player] [info] [yr_script] [시간대] 한낮 12:30
+[2026-12-19 13:01:47.515] [yunreal_player] [info] [soak] frame=13200 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=211 cpu_ms=5.66 gpu_ms=5.33
+[2026-12-19 13:01:53.196] [yunreal_player] [info] [yr_script] [빠른 이동] 1. 협재 에메랄드 해변 & 돌담 포구 (으)로 이동합니다
+[2026-12-19 13:02:00.090] [yunreal_player] [info] [soak] frame=13800 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=240 cpu_ms=6.34 gpu_ms=4.84
+[2026-12-19 13:02:05.056] [yunreal_player] [info] [yr_script] [빠른 이동] 2. 서귀포 감귤 과수원 마을 (으)로 이동합니다
+[2026-12-19 13:02:12.509] [yunreal_player] [info] [soak] frame=14400 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=210 cpu_ms=6.12 gpu_ms=5.43
+[2026-12-19 13:02:16.925] [yunreal_player] [info] [yr_script] [빠른 이동] 3. 섭지코지 등대 & 주상절리 절벽 (으)로 이동합니다
+[2026-12-19 13:02:24.014] [yunreal_player] [info] [soak] frame=15000 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=245 cpu_ms=6.06 gpu_ms=4.58
+[2026-12-19 13:02:28.784] [yunreal_player] [info] [yr_script] [빠른 이동] 4. 성산일출봉 분화구 전망대 (으)로 이동합니다
+[2026-12-19 13:02:35.285] [yunreal_player] [info] [soak] frame=15600 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=210 cpu_ms=7.29 gpu_ms=5.15
+[2026-12-19 13:02:40.676] [yunreal_player] [info] [yr_script] [빠른 이동] 5. 새별오름 억새 언덕 & 소원 돌탑 (으)로 이동합니다
+[2026-12-19 13:02:46.579] [yunreal_player] [info] [soak] frame=16200 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=240 cpu_ms=5.82 gpu_ms=4.40
+[2026-12-19 13:02:52.542] [yunreal_player] [info] [yr_script] [빠른 이동] 6. 한라산 백록담 & 곶자왈 숲길 (으)로 이동합니다
+[2026-12-19 13:02:57.816] [yunreal_player] [info] [soak] frame=16800 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=214 cpu_ms=6.47 gpu_ms=5.57
+[2026-12-19 13:03:09.023] [yunreal_player] [info] [soak] frame=17400 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=245 cpu_ms=5.86 gpu_ms=4.50
+[2026-12-19 13:03:20.068] [yunreal_player] [info] [soak] frame=18000 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=232 cpu_ms=5.76 gpu_ms=4.74
+[2026-12-19 13:03:25.659] [yunreal_player] [info] [yr_script] [빠른 이동] 1. 협재 에메랄드 해변 & 돌담 포구 (으)로 이동합니다
+[2026-12-19 13:03:31.308] [yunreal_player] [info] [soak] frame=18600 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=219 cpu_ms=6.15 gpu_ms=4.66
+[2026-12-19 13:03:37.530] [yunreal_player] [info] [yr_script] [빠른 이동] 2. 서귀포 감귤 과수원 마을 (으)로 이동합니다
+[2026-12-19 13:03:42.152] [yunreal_player] [info] [soak] frame=19200 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=233 cpu_ms=6.30 gpu_ms=4.76
+[2026-12-19 13:03:49.406] [yunreal_player] [info] [yr_script] [빠른 이동] 3. 섭지코지 등대 & 주상절리 절벽 (으)로 이동합니다
+[2026-12-19 13:03:53.094] [yunreal_player] [info] [soak] frame=19800 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=215 cpu_ms=6.25 gpu_ms=4.56
+[2026-12-19 13:04:01.280] [yunreal_player] [info] [yr_script] [빠른 이동] 4. 성산일출봉 분화구 전망대 (으)로 이동합니다
+[2026-12-19 13:04:03.865] [yunreal_player] [info] [soak] frame=20400 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=233 cpu_ms=6.09 gpu_ms=5.03
+[2026-12-19 13:04:13.155] [yunreal_player] [info] [yr_script] [빠른 이동] 5. 새별오름 억새 언덕 & 소원 돌탑 (으)로 이동합니다
+[2026-12-19 13:04:14.784] [yunreal_player] [info] [soak] frame=21000 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=218 cpu_ms=6.05 gpu_ms=4.11
+[2026-12-19 13:04:25.015] [yunreal_player] [info] [yr_script] [빠른 이동] 6. 한라산 백록담 & 곶자왈 숲길 (으)로 이동합니다
+[2026-12-19 13:04:25.475] [yunreal_player] [info] [soak] frame=21600 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=233 cpu_ms=5.87 gpu_ms=5.08
+[2026-12-19 13:04:36.803] [yunreal_player] [info] [soak] frame=22200 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=244 cpu_ms=5.80 gpu_ms=4.86
+[2026-12-19 13:04:47.964] [yunreal_player] [info] [soak] frame=22800 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=210 cpu_ms=6.65 gpu_ms=4.82
+[2026-12-19 13:04:58.142] [yunreal_player] [info] [yr_script] [빠른 이동] 1. 협재 에메랄드 해변 & 돌담 포구 (으)로 이동합니다
+[2026-12-19 13:04:59.067] [yunreal_player] [info] [soak] frame=23400 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=258 cpu_ms=6.54 gpu_ms=4.79
+[2026-12-19 13:05:09.991] [yunreal_player] [info] [yr_script] [빠른 이동] 2. 서귀포 감귤 과수원 마을 (으)로 이동합니다
+[2026-12-19 13:05:10.082] [yunreal_player] [info] [soak] frame=24000 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=217 cpu_ms=6.07 gpu_ms=4.49
+[2026-12-19 13:05:21.146] [yunreal_player] [info] [soak] frame=24600 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=247 cpu_ms=5.98 gpu_ms=4.81
+[2026-12-19 13:05:21.855] [yunreal_player] [info] [yr_script] [빠른 이동] 3. 섭지코지 등대 & 주상절리 절벽 (으)로 이동합니다
+[2026-12-19 13:05:31.843] [yunreal_player] [info] [soak] frame=25200 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=216 cpu_ms=5.52 gpu_ms=4.56
+[2026-12-19 13:05:33.731] [yunreal_player] [info] [yr_script] [빠른 이동] 4. 성산일출봉 분화구 전망대 (으)로 이동합니다
+[2026-12-19 13:05:42.777] [yunreal_player] [info] [soak] frame=25800 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=239 cpu_ms=6.31 gpu_ms=4.75
+[2026-12-19 13:05:45.609] [yunreal_player] [info] [yr_script] [빠른 이동] 5. 새별오름 억새 언덕 & 소원 돌탑 (으)로 이동합니다
+[2026-12-19 13:05:53.719] [yunreal_player] [info] [soak] frame=26400 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=232 cpu_ms=6.11 gpu_ms=4.29
+[2026-12-19 13:05:57.491] [yunreal_player] [info] [yr_script] [빠른 이동] 6. 한라산 백록담 & 곶자왈 숲길 (으)로 이동합니다
+[2026-12-19 13:06:04.714] [yunreal_player] [info] [yr_script] [시간대] 황금빛 오후 15:30
+[2026-12-19 13:06:04.896] [yunreal_player] [info] [soak] frame=27000 vram_mb=1662.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=223 cpu_ms=5.40 gpu_ms=5.03
+[2026-12-19 13:06:15.899] [yunreal_player] [info] [soak] frame=27600 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=233 cpu_ms=6.36 gpu_ms=4.50
+[2026-12-19 13:06:26.886] [yunreal_player] [info] [soak] frame=28200 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=216 cpu_ms=5.83 gpu_ms=5.05
+[2026-12-19 13:06:30.609] [yunreal_player] [info] [yr_script] [빠른 이동] 1. 협재 에메랄드 해변 & 돌담 포구 (으)로 이동합니다
+[2026-12-19 13:06:37.860] [yunreal_player] [info] [soak] frame=28800 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=235 cpu_ms=6.43 gpu_ms=4.61
+[2026-12-19 13:06:42.484] [yunreal_player] [info] [yr_script] [빠른 이동] 2. 서귀포 감귤 과수원 마을 (으)로 이동합니다
+[2026-12-19 13:06:48.775] [yunreal_player] [info] [soak] frame=29400 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=215 cpu_ms=6.09 gpu_ms=6.91
+[2026-12-19 13:06:54.342] [yunreal_player] [info] [yr_script] [빠른 이동] 3. 섭지코지 등대 & 주상절리 절벽 (으)로 이동합니다
+[2026-12-19 13:06:59.707] [yunreal_player] [info] [soak] frame=30000 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=218 cpu_ms=8.73 gpu_ms=4.63
+[2026-12-19 13:07:06.218] [yunreal_player] [info] [yr_script] [빠른 이동] 4. 성산일출봉 분화구 전망대 (으)로 이동합니다
+[2026-12-19 13:07:11.842] [yunreal_player] [info] [soak] frame=30600 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=237 cpu_ms=5.90 gpu_ms=4.81
+[2026-12-19 13:07:18.102] [yunreal_player] [info] [yr_script] [빠른 이동] 5. 새별오름 억새 언덕 & 소원 돌탑 (으)로 이동합니다
+[2026-12-19 13:07:25.017] [yunreal_player] [info] [soak] frame=31200 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=211 cpu_ms=6.29 gpu_ms=5.72
+[2026-12-19 13:07:29.982] [yunreal_player] [info] [yr_script] [빠른 이동] 6. 한라산 백록담 & 곶자왈 숲길 (으)로 이동합니다
+[2026-12-19 13:07:38.798] [yunreal_player] [info] [soak] frame=31800 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=245 cpu_ms=8.14 gpu_ms=5.06
+[2026-12-19 13:07:52.569] [yunreal_player] [info] [soak] frame=32400 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=210 cpu_ms=6.51 gpu_ms=4.96
+[2026-12-19 13:08:03.119] [yunreal_player] [info] [yr_script] [빠른 이동] 1. 협재 에메랄드 해변 & 돌담 포구 (으)로 이동합니다
+[2026-12-19 13:08:05.687] [yunreal_player] [info] [soak] frame=33000 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=240 cpu_ms=6.32 gpu_ms=4.65
+[2026-12-19 13:08:14.980] [yunreal_player] [info] [yr_script] [빠른 이동] 2. 서귀포 감귤 과수원 마을 (으)로 이동합니다
+[2026-12-19 13:08:18.499] [yunreal_player] [info] [soak] frame=33600 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=210 cpu_ms=6.96 gpu_ms=6.17
+[2026-12-19 13:08:26.851] [yunreal_player] [info] [yr_script] [빠른 이동] 3. 섭지코지 등대 & 주상절리 절벽 (으)로 이동합니다
+[2026-12-19 13:08:30.944] [yunreal_player] [info] [soak] frame=34200 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=238 cpu_ms=5.81 gpu_ms=4.97
+[2026-12-19 13:08:38.755] [yunreal_player] [info] [yr_script] [빠른 이동] 4. 성산일출봉 분화구 전망대 (으)로 이동합니다
+[2026-12-19 13:08:43.623] [yunreal_player] [info] [soak] frame=34800 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=232 cpu_ms=6.16 gpu_ms=7.02
+[2026-12-19 13:08:50.608] [yunreal_player] [info] [yr_script] [빠른 이동] 5. 새별오름 억새 언덕 & 소원 돌탑 (으)로 이동합니다
+[2026-12-19 13:08:56.726] [yunreal_player] [info] [soak] frame=35400 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=219 cpu_ms=7.02 gpu_ms=4.44
+[2026-12-19 13:09:02.476] [yunreal_player] [info] [yr_script] [빠른 이동] 6. 한라산 백록담 & 곶자왈 숲길 (으)로 이동합니다
+[2026-12-19 13:09:09.994] [yunreal_player] [info] [soak] frame=36000 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=244 cpu_ms=6.50 gpu_ms=5.01
+[2026-12-19 13:09:22.800] [yunreal_player] [info] [soak] frame=36600 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=215 cpu_ms=6.91 gpu_ms=6.67
+[2026-12-19 13:09:34.647] [yunreal_player] [info] [soak] frame=37200 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=233 cpu_ms=8.27 gpu_ms=7.27

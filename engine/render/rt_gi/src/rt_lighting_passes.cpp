@@ -203,7 +203,11 @@ Result<void> rtl_record(RtLightingPipeline::Impl& s, rhi::IRhiDevice& device, rh
     const bool hash_on = pg.enabled && pg.method == ProbeGiMethod::HashCache && s.hc_keys.is_valid();
     const bool probe_on = hash_on || (pg.enabled && s.irr_atlas.is_valid());
     const bool lights_on = ml.enabled && s.res_init.is_valid();
-    c.misc = {0.0f, 0.0f, static_cast<f32>((probe_on ? 1u : 0u) | (lights_on ? 2u : 0u)), 0.0f};
+    const auto finite_or = [](f32 v, f32 lo, f32 hi, f32 fallback) { return std::isfinite(v) ? std::clamp(v, lo, hi) : fallback; };
+    c.misc = {0.0f, finite_or(pg.ibl_mix, 0.0f, 1.0f, 0.0f), static_cast<f32>((probe_on ? 1u : 0u) | (lights_on ? 2u : 0u)),
+              finite_or(pg.ground_bounce, 0.0f, 4.0f, 1.0f)};
+    c.probe_tint = {finite_or(pg.tint[0], 0.0f, 4.0f, 1.0f), finite_or(pg.tint[1], 0.0f, 4.0f, 1.0f),
+                    finite_or(pg.tint[2], 0.0f, 4.0f, 1.0f), 0.0f};
 
     auto ubo = upload_constants(s, device, c);
     if (!ubo) return std::unexpected(ubo.error());

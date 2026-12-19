@@ -141,6 +141,10 @@ FoliageMergedMesh merge_foliage_model(const CachedGpuModel& model) {
     return out;
 }
 
+bool part_material_matches(const ecs::FoliagePartMaterial& o, const FoliagePartNames& part, usize part_index) {
+    return o.part == part.material || o.part == part.mesh || o.part == "#" + std::to_string(part_index);
+}
+
 FoliagePartAssignment assign_foliage_part_materials(std::span<const FoliagePartNames> parts,
                                                     std::span<const ecs::FoliagePartMaterial> overrides) {
     FoliagePartAssignment out;
@@ -151,7 +155,7 @@ FoliagePartAssignment assign_foliage_part_materials(std::span<const FoliagePartN
         if (o.part.empty() || o.material.empty()) continue;
         bool matched = false;
         for (usize pi = 0; pi < parts.size(); ++pi) {
-            if (o.part == parts[pi].material || o.part == parts[pi].mesh || o.part == "#" + std::to_string(pi)) {
+            if (part_material_matches(o, parts[pi], pi)) {
                 out.per_part[pi].push_back(oi);
                 matched = true;
             }

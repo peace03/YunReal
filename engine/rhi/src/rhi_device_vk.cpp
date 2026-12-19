@@ -299,6 +299,16 @@ Result<void> RhiDeviceVk::initialize() {
         }
     }
 
+    // Phase B1 soak: per-process VRAM usage/budget for resource_stats() (query only).
+    memory_budget_supported_ = phys_device.enable_extension_if_present(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
+
+    // ECR-R01: lets a device loss report the faulting GPU addresses (no rendering effect).
+    if (phys_device.enable_extension_if_present(VK_EXT_DEVICE_FAULT_EXTENSION_NAME)) {
+        VkPhysicalDeviceFaultFeaturesEXT fault_feat{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FAULT_FEATURES_EXT};
+        fault_feat.deviceFault = VK_TRUE;
+        device_fault_supported_ = phys_device.enable_extension_features_if_present(fault_feat);
+    }
+
     if (desc_.prefer_mesh_shaders) {
         if (phys_device.enable_extension_if_present(VK_EXT_MESH_SHADER_EXTENSION_NAME)) {
             VkPhysicalDeviceMeshShaderFeaturesEXT mesh_feat{
@@ -916,7 +926,15 @@ Result<std::unique_ptr<IRhiCommandList>> RhiDeviceVk::create_command_list() {
 }
 
 Result<void> RhiDeviceVk::submit(IRhiCommandList& cmd_list) {
-    auto& vk_cmd = static_cast<RhiCommandListVk&>(cmd_list);
+    try {
+        return submit_impl(static_cast<RhiCommandListVk&>(cmd_list));
+    } catch (const vk::DeviceLostError&) {
+        report_device_lost("submit");
+        throw;
+    }
+}
+
+Result<void> RhiDeviceVk::submit_impl(RhiCommandListVk& vk_cmd) {
     if (auto r = flush_uploads(); !r) {
         return r;
     }
@@ -932,10 +950,15 @@ Result<void> RhiDeviceVk::submit(IRhiCommandList& cmd_list) {
 }
 
 Result<void> RhiDeviceVk::submit_async(IRhiCommandList& cmd_list) {
-    if (auto r = flush_uploads(); !r) {
-        return r;
+    try {
+        if (auto r = flush_uploads(); !r) {
+            return r;
+        }
+        return submit_command_list(static_cast<RhiCommandListVk&>(cmd_list), false);
+    } catch (const vk::DeviceLostError&) {
+        report_device_lost("submit_async");
+        throw;
     }
-    return submit_command_list(static_cast<RhiCommandListVk&>(cmd_list), false);
 }
 
 Result<RhiCommandListVk*> RhiDeviceVk::pending_upload_list() {
@@ -945,6 +968,7 @@ Result<RhiCommandListVk*> RhiDeviceVk::pending_upload_list() {
             return std::unexpected(cmd.error());
         }
         pending_uploads_ = std::move(*cmd);
+        static_cast<RhiCommandListVk*>(pending_uploads_.get())->mark_internal();
         pending_uploads_->begin();
     }
     return static_cast<RhiCommandListVk*>(pending_uploads_.get());
@@ -1102,13 +1126,27 @@ bool RhiDeviceVk::wait_idle_checked() {
 }
 
 void RhiDeviceVk::wait_idle() {
-    (void)flush_uploads();
-    (void)wait_idle_checked();
-    sample_completed_epoch();
+    try {
+        (void)flush_uploads();
+        if (!wait_idle_checked() && nvrhi_device_) report_device_lost("wait_idle");
+        sample_completed_epoch();
+    } catch (const vk::DeviceLostError&) {
+        report_device_lost("wait_idle");
+        throw;
+    }
 }
 
 void RhiDeviceVk::sample_completed_epoch() {
     if (!vk_nvrhi_device_) {
+        return;
+    }
+    if (recording_user_lists_ > 0) {
+        // ECR-R01: a wait_idle (BLAS eviction, resource rebuild) or nested submit inside a
+        // recording. Advancing now would let the per-epoch upload arenas recycle pages this
+        // unsubmitted list already reads (corrupt constants -> GPU hang -> device lost).
+        if (deferred_epoch_samples_++ == 0) {
+            log_info("RHI: completed-epoch sample deferred while a command list is recording (ECR-R01)");
+        }
         return;
     }
     const u64 done = vk_nvrhi_device_->queueGetCompletedInstance(nvrhi::CommandQueue::Graphics);
@@ -1131,7 +1169,9 @@ void RhiDeviceVk::wait_for_submission(u64 submission_id) {
     wait_info.semaphoreCount = 1;
     wait_info.pSemaphores = &timeline;
     wait_info.pValues = &submission_id;
-    (void)vkWaitSemaphores(vkb_device_.device, &wait_info, UINT64_MAX);
+    if (vkWaitSemaphores(vkb_device_.device, &wait_info, UINT64_MAX) == VK_ERROR_DEVICE_LOST) {
+        report_device_lost("wait_for_submission");
+    }
 }
 
 void RhiDeviceVk::resolve_timers_up_to(u64 submission_id) const {

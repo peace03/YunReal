@@ -1,5 +1,6 @@
 #pragma once
 
+#include "yunreal/audio/acoustics.hpp"
 #include "yunreal/core/handle.hpp"
 #include "yunreal/core/result.hpp"
 #include "yunreal/core/types.hpp"
@@ -52,6 +53,11 @@ struct AudioEngineDesc {
 /// Injected by the runtime (physics raycast) so yr_audio never links yr_physics. Always called on the
 /// thread that calls update() (the game thread), also with the async pipeline (up to 8 queries per update).
 using OcclusionQuery = std::function<f32(const Vec3& listener, const Vec3& source, u64 source_entity)>;
+
+/// ECR-A02: footstep surface hardness (0-1) under a world position, < 0 when unknown (the
+/// proc:footsteps clip keeps its own `hardness`). Injected by the runtime (terrain layers); called on
+/// the update() thread for each proc:footsteps source.
+using SurfaceHardnessQuery = std::function<f32(const Vec3& position)>;
 
 /// Counters for tests and diagnostics.
 struct AudioStats {
@@ -174,6 +180,10 @@ public:
     [[nodiscard]] Result<void> update(ecs::World& world, f32 dt);
 
     void set_occlusion_query(OcclusionQuery query);
+    void set_surface_hardness_query(SurfaceHardnessQuery query);
+    /// ECR-A01: static triangle geometry (mesh colliders, terrain) the acoustics add to the box
+    /// Colliders, world space. Replaces the previous set; empty clears it. Game thread.
+    void set_static_acoustic_meshes(std::vector<AcousticMesh> meshes);
     /// Mixer parameter read by AmbientLayer / AmbientOneShot ("altitude" is built in).
     void set_ambience_parameter(std::string_view name, f32 value);
     [[nodiscard]] AudioStats stats() const;

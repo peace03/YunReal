@@ -87,7 +87,21 @@
             "visible": { "type": "boolean" },
             "lod_enabled": { "type": "boolean", "default": true },
             "lod1_distance": { "type": "number", "default": 0.0, "$comment": "m; <= 0 = automatic" },
-            "lod2_distance": { "type": "number", "default": 0.0, "$comment": "m; <= 0 = automatic" }
+            "lod2_distance": { "type": "number", "default": 0.0, "$comment": "m; <= 0 = automatic" },
+            "part_materials": {
+              "type": "array",
+              "maxItems": 16,
+              "description": "ECR-G15 per-part .yun.mat.json overrides applied after material: part = glTF material name, glTF mesh name or #<index>",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "part": { "type": "string", "minLength": 1 },
+                  "material": { "type": "string", "minLength": 1 }
+                },
+                "required": ["part", "material"]
+              }
+            }
           }
         },
         "DirectionalLight": {
@@ -125,7 +139,9 @@
             "friction": { "type": "number", "minimum": 0.0 },
             "restitution": { "type": "number", "minimum": 0.0 },
             "is_trigger": { "type": "boolean" },
-            "layer": { "type": "integer", "minimum": 0, "maximum": 4294967295, "default": 1 }
+            "layer": { "type": "integer", "minimum": 0, "maximum": 4294967295, "default": 1 },
+            "acoustic_absorption": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.1, "description": "ECR-A01: energy absorbed per bounce (AudioListener.acoustics)" },
+            "acoustic_transmission_db": { "type": "number", "maximum": 0.0, "default": -30.0, "description": "ECR-A01: gain of sound passing through the collider" }
           }
         },
         "CharacterController": {
@@ -165,7 +181,8 @@
                   "normal": { "type": "string" },
                   "orm": { "type": "string" },
                   "height": { "type": "string" },
-                  "tiling_m": { "type": "number", "exclusiveMinimum": 0.0, "default": 2.0 }
+                  "tiling_m": { "type": "number", "exclusiveMinimum": 0.0, "default": 2.0 },
+                  "footstep_hardness": { "type": "number", "maximum": 1.0, "default": -1.0 }
                 }
               }
             },
@@ -569,7 +586,9 @@
             "kind": { "type": "string", "enum": ["", "texture", "crack", "water_stain", "moss", "grime"], "default": "", "description": "Item 176 procedural pattern, no texture needed (a texture, when set, multiplies it). scene.add_decals places them on rock, walls and paths." },
             "pattern_scale_m": { "type": "number", "exclusiveMinimum": 0.0, "default": 1.0, "description": "Pattern feature size on the decal plane (m)" },
             "seed": { "type": "integer", "minimum": 0, "default": 0 },
-            "uv_rect": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4, "default": [0.0, 0.0, 1.0, 1.0], "description": "Trim sheet: texture sub-rectangle (u0, v0, u1, v1) mapped onto the box" }
+            "uv_rect": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4, "default": [0.0, 0.0, 1.0, 1.0], "description": "Trim sheet: texture sub-rectangle (u0, v0, u1, v1) mapped onto the box" },
+            "stain_color": { "type": "array", "items": { "type": "number", "minimum": 0.0, "maximum": 1.0 }, "minItems": 3, "maxItems": 3, "default": [0.6, 0.58, 0.52], "description": "ECR-G18: linear albedo the procedural pattern moves toward by stain_mix" },
+            "stain_mix": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.0, "description": "ECR-G18: 0 = pattern albedo unchanged" }
           }
         },
         "LocalFogVolume": {

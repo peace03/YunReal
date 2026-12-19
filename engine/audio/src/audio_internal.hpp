@@ -217,6 +217,7 @@ struct FrameInput {
     std::vector<u64> removed_oneshots;
     std::vector<Command> commands;
     std::vector<AcousticBox> geometry_boxes; // static box Colliders (when geometry_changed)
+    std::shared_ptr<const std::vector<AcousticMesh>> geometry_meshes; // ECR-A01 (when geometry_changed)
     bool geometry_changed = false;
 
     void clear_transient() {
@@ -238,6 +239,7 @@ struct FrameInput {
         removed_oneshots.clear();
         commands.clear();
         geometry_boxes.clear();
+        geometry_meshes.reset();
         geometry_changed = false;
     }
 };
@@ -263,6 +265,8 @@ struct GameSide {
     u32 occlusion_cursor = 0;
     u64 geometry_hash = 0;
     u32 geometry_check = 0;
+    std::shared_ptr<const std::vector<AcousticMesh>> static_meshes; // ECR-A01, set_static_acoustic_meshes
+    u64 static_meshes_version = 0;
     u32 next_lazy = 1;
     u64 submitted = 0, coalesced = 0;
     f32 main_ms = 0.0f, main_ms_max = 0.0f;
@@ -290,6 +294,7 @@ struct AudioEngine::Impl {
     Vec3 listener_last_position{0.0f};
     bool listener_has_last = false;
     OcclusionQuery occlusion_query;
+    SurfaceHardnessQuery surface_hardness_query;
     std::unique_ptr<EnvBus, EnvBusDeleter> bus;
     ZoneMix zone_mix;
     bool zone_mix_valid = false;

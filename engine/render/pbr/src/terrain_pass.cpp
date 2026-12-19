@@ -280,7 +280,13 @@ Result<void> PbrPipeline::Impl::render_terrain_gbuffer(rhi::IRhiDevice& device, 
     constants.wet = pbr_detail::surface_wetness_constants(wetness);
     if (surface_finish.rock_detail > 0.0f) {
         constants.detail1 = {std::min(surface_finish.rock_detail, 1.0f),
-                             std::clamp(surface_finish.rock_detail_scale, 0.05f, 20.0f), 0.0f, 0.0f};
+                             std::clamp(surface_finish.rock_detail_scale, 0.05f, 20.0f),
+                             std::isfinite(surface_finish.rock_detail_fade_distance_m)
+                                 ? std::clamp(surface_finish.rock_detail_fade_distance_m, 0.0f, 1.0e5f)
+                                 : 0.0f,
+                             std::isfinite(surface_finish.rock_detail_patchiness)
+                                 ? std::clamp(surface_finish.rock_detail_patchiness, 0.0f, 1.0f)
+                                 : 0.0f};
     }
     auto cb = ubo_arena.upload(device, pbr_detail::as_bytes(constants));
     if (!cb) return std::unexpected(cb.error());

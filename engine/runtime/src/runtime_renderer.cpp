@@ -962,6 +962,17 @@ Result<ai_bridge::FrameReport> EngineRuntime::Impl::profile_frame_internal(
     report.hitch_count = stats.hitch_count;
     report.mesh_lod_instances.assign(latest.mesh_lod_instances.begin(), latest.mesh_lod_instances.end());
     report.material_texture_bytes = latest.material_texture_bytes;
+    if (device) {
+        const rhi::RhiResourceStats rs = device->resource_stats();
+        constexpr f64 kMiB = 1024.0 * 1024.0;
+        report.vram_usage_mb = static_cast<f64>(rs.vram_usage_bytes) / kMiB;
+        report.vram_budget_mb = static_cast<f64>(rs.vram_budget_bytes) / kMiB;
+        report.rhi_live_textures = rs.textures;
+        report.rhi_live_buffers = rs.buffers;
+        report.rhi_live_pipelines = rs.pipelines;
+        report.rhi_live_accel_structs = rs.accel_structs;
+        report.rhi_cached_binding_sets = rs.cached_binding_sets;
+    }
     return report;
 }
 

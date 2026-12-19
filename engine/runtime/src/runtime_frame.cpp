@@ -9,7 +9,9 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <cstdlib>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <iterator>
 #include <glm/gtc/matrix_transform.hpp>
@@ -277,7 +279,9 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     // Item 176 procedural surface finish (meshes) and rock detail (terrain cliffs); 0 = off.
     pbr_pipeline.set_surface_finish({.surface_detail = postfx_settings.volume.surface_detail,
                                      .rock_detail = postfx_settings.volume.rock_detail,
-                                     .rock_detail_scale = postfx_settings.volume.rock_detail_scale});
+                                     .rock_detail_scale = postfx_settings.volume.rock_detail_scale,
+                                     .rock_detail_fade_distance_m = postfx_settings.volume.rock_detail_fade_distance_m,
+                                     .rock_detail_patchiness = postfx_settings.volume.rock_detail_patchiness});
     // Local fog volumes (the froxel inject pass keeps the nearest kMaxLocalFogVolumes).
     world.raw().each([&](flecs::entity e, const ecs::Transform& tr, const ecs::LocalFogVolume& fog) {
         if (fog.visible) {
@@ -436,6 +440,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         // scenes without streaming record exactly the draws they did before.
         const bool streamed = config.cull_streamed_draws && e.has<ecs::StreamedCell>();
 
+        u32 part_keys_matched = 0; // ECR-G15: bit per part_materials entry that named a part
         for (usize inst_i = 0; inst_i < model->instances.size(); ++inst_i) {
             const CachedModelInstance& inst = model->instances[inst_i];
             const CachedGpuMesh* cached = &model->meshes[inst.mesh_index];
@@ -501,6 +506,17 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
                 if (!mr.material.empty()) {
                     detail::apply_material_file(active_scene_dir, mr.material, part_mat);
                 }
+                // ECR-G15: per-part .yun.mat.json after the whole-mesh one (none = unchanged).
+                const usize n_overrides = (std::min)(mr.part_materials.size(), usize{16});
+                for (usize oi = 0; oi < n_overrides; ++oi) {
+                    const ecs::FoliagePartMaterial& o = mr.part_materials[oi];
+                    if (!o.material.empty() &&
+                        detail::part_material_matches(o, {.material = part.material_name, .mesh = cached->cpu_mesh.name},
+                                                      part_i)) {
+                        detail::apply_material_file(active_scene_dir, o.material, part_mat);
+                        part_keys_matched |= 1u << oi;
+                    }
+                }
                 part_mat.highlight = highlight;
                 batcher.add(cached->vb, cached->ib, range.first_index, range.index_count, part_mat,
                             model_arr, prev_arr, bounds);
@@ -529,6 +545,16 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
                 });
             }
 #endif
+        }
+        if (!mr.part_materials.empty() && !model->fallback) {
+            const usize n = (std::min)(mr.part_materials.size(), usize{16});
+            for (usize oi = 0; oi < n; ++oi) {
+                if ((part_keys_matched & (1u << oi)) == 0u &&
+                    warned_part_materials.insert(mr.mesh + '\n' + mr.part_materials[oi].part).second) {
+                    log_warn("MeshRenderer " + mr.mesh + ": part_materials part '" + mr.part_materials[oi].part +
+                             "' matches no glTF material, mesh or #index; ignored");
+                }
+            }
         }
     });
     if (mesh_err.has_value()) {
@@ -834,6 +860,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         .mesh_lod_instances = mesh_lod_instances,
         .material_texture_bytes = material_texture_bytes(),
     };
+    log_resource_stats_if_due();
 #ifdef YR_RUNTIME_HAS_SCRIPT
     if (script_engine) {
         const auto& f = last_stats.foliage;
@@ -854,6 +881,38 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
 
 CameraView EngineRuntime::camera_view() const noexcept {
     return impl_ ? impl_->last_camera_view : CameraView{};
+}
+
+// Phase B1 soak (owner: "the game shuts down after a while"): YR_RESOURCE_LOG_FRAMES=N logs the
+// live RHI objects, cached binding sets and process VRAM every N frames, so a long run shows which
+// count grows. Off (0) by default; reading the stats has no rendering effect.
+void EngineRuntime::Impl::log_resource_stats_if_due() {
+    static const u64 every = [] {
+        u64 n = 0;
+#ifdef _MSC_VER
+        char* value = nullptr;
+        usize len = 0;
+        if (_dupenv_s(&value, &len, "YR_RESOURCE_LOG_FRAMES") == 0 && value != nullptr) {
+            n = std::strtoull(value, nullptr, 10);
+        }
+        std::free(value);
+#else
+        if (const char* value = std::getenv("YR_RESOURCE_LOG_FRAMES")) {
+            n = std::strtoull(value, nullptr, 10);
+        }
+#endif
+        return n;
+    }();
+    if (every == 0 || device == nullptr || frame_index % every != 0) {
+        return;
+    }
+    const rhi::RhiResourceStats rs = device->resource_stats();
+    constexpr f64 kMiB = 1024.0 * 1024.0;
+    log_info(std::format("[soak] frame={} vram_mb={:.1f} budget_mb={:.1f} textures={} buffers={} pipelines={} "
+                         "accel={} binding_sets={} cpu_ms={:.2f} gpu_ms={:.2f}",
+                         frame_index, static_cast<f64>(rs.vram_usage_bytes) / kMiB,
+                         static_cast<f64>(rs.vram_budget_bytes) / kMiB, rs.textures, rs.buffers, rs.pipelines,
+                         rs.accel_structs, rs.cached_binding_sets, last_stats.cpu_ms, last_stats.gpu_ms));
 }
 
 } // namespace yr::runtime

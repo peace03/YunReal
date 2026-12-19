@@ -31,6 +31,11 @@ struct ProbeGiSettings {
     f32 hysteresis = 0.95f;      ///< history weight of the probe blend
     f32 intensity = 1.0f;        ///< scale of the probe irradiance
     f32 max_ray_distance_m = 120.0f;
+    /// ECR-G14 look controls (defaults = unchanged): albedo scale of terrain ray hits, irradiance
+    /// tint, and the 0-1 blend back toward the IBL irradiance in deferred lighting.
+    f32 ground_bounce = 1.0f;
+    std::array<f32, 3> tint{1.0f, 1.0f, 1.0f};
+    f32 ibl_mix = 0.0f;
     [[nodiscard]] bool operator==(const ProbeGiSettings&) const noexcept = default;
 };
 

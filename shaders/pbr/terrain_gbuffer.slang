@@ -69,6 +69,8 @@ TerrainFragmentOutput shade_terrain(TerrainVertexOutput input) {
         // Item 176 rock detail on cliffs (steeper than the cliff layer threshold).
         float footprint = max(length(ddx(input.world_pos)), length(ddy(input.world_pos)));
         float steep = saturate((material0.z - N.y) * 6.0f);
+        // ECR-G16: distance / patch fade (both 0 by default: weight 1, the previous image).
+        steep *= rock_detail_fade(input.world_pos, camera_pos.xyz, detail1.z, detail1.w);
         apply_rock_detail(input.world_pos, N, footprint, detail1.x, detail1.y, steep, s.normal, s.albedo, s.roughness);
     }
     // ECR-G09 moss / dust / wetness over the splatted layers (terrain AO is folded into albedo).

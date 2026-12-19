@@ -206,7 +206,8 @@ Result<void> AudioEngine::Impl::apply(FrameInput& in) {
     listener_volume = in.listener_volume;
     apply_engine_volume();
     if (in.geometry_changed) {
-        geometry.build(in.geometry_boxes);
+        geometry.build(in.geometry_boxes,
+                       in.geometry_meshes ? *in.geometry_meshes : std::vector<AcousticMesh>{});
         tracer.reset();
         room_valid = false;
         stats.acoustic_triangles = geometry.triangle_count();
@@ -279,6 +280,16 @@ void AudioEngine::set_ecs_voice_playing(u64 entity_id, bool playing) {
     FrameInput tmp;
     tmp.commands.push_back(std::move(c));
     m.apply_commands(tmp);
+}
+
+void AudioEngine::set_static_acoustic_meshes(std::vector<AcousticMesh> meshes) {
+    impl_->game.static_meshes =
+        meshes.empty() ? nullptr : std::make_shared<const std::vector<AcousticMesh>>(std::move(meshes));
+    ++impl_->game.static_meshes_version;
+}
+
+void AudioEngine::set_surface_hardness_query(SurfaceHardnessQuery query) {
+    impl_->surface_hardness_query = std::move(query);
 }
 
 void AudioEngine::set_occlusion_query(OcclusionQuery query) {

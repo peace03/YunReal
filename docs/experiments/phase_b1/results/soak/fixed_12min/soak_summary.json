@@ -1,0 +1,64 @@
+{
+  "started": true,
+  "crashed_or_exited_early": false,
+  "exit": {
+    "code": null,
+    "sig": "SIGTERM",
+    "at_s": 752.087
+  },
+  "minutes_requested": 12,
+  "driven_s": 740.3,
+  "actions": 256,
+  "os_samples": 68,
+  "engine_samples": 62,
+  "error_lines": 0,
+  "error_sample": [],
+  "os_first_after_60s": {
+    "t": 1797652704906,
+    "ws_mb": 818.2,
+    "private_mb": 2346.7,
+    "handles": 1102,
+    "threads": 50,
+    "gpu_dedicated_mb": 1664.5,
+    "t_s": 81
+  },
+  "os_last": {
+    "t": 1797653366668,
+    "ws_mb": 664.9,
+    "private_mb": 2340.2,
+    "handles": 1082,
+    "threads": 39,
+    "gpu_dedicated_mb": 1658.9,
+    "t_s": 742.762
+  },
+  "engine_first": {
+    "frame": 1200,
+    "vram_mb": 1648.1,
+    "budget_mb": 7250,
+    "textures": 193,
+    "buffers": 229,
+    "pipelines": 97,
+    "accel": 34,
+    "binding_sets": 233,
+    "cpu_ms": 6.04,
+    "gpu_ms": 4.9
+  },
+  "engine_last": {
+    "frame": 37200,
+    "vram_mb": 1661.2,
+    "budget_mb": 7250,
+    "textures": 195,
+    "buffers": 229,
+    "pipelines": 101,
+    "accel": 34,
+    "binding_sets": 233,
+    "cpu_ms": 8.27,
+    "gpu_ms": 7.27
+  },
+  "slope_per_min_second_half": {
+    "ws_mb": -0.008,
+    "private_mb": -0.05,
+    "handles": -2.039,
+    "gpu_dedicated_mb": 0
+  }
+}

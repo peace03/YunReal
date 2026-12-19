@@ -5,7 +5,11 @@
 #include "audio_internal.hpp"
 #include "audio_nodes.hpp"
 
+#include "yunreal/core/log.hpp"
+
 #include <array>
+#include <exception>
+#include <string>
 #include <mutex>
 #include <thread>
 
@@ -47,6 +51,7 @@ struct AsyncPipeline {
     SpscRing<FrameInput*, 8> to_game;  // audio -> game (free frames)
     FrameInput* building = nullptr;
     std::thread thread;
+    u32 thread_exceptions = 0; ///< audio thread only
     std::atomic<bool> quit{false};
     std::atomic<u32> wake{0};
     std::atomic<u64> submitted{0};
@@ -85,7 +90,18 @@ void audio_thread(AudioEngine::Impl* m, AsyncPipeline* p) {
         bool did = false;
         FrameInput* f = nullptr;
         while (p->to_audio.pop(f)) {
-            (void)m->apply(*f); // load errors of lazy voices are counted in stats.async_errors
+            // Phase B1 soak: an exception escaping this thread calls std::terminate and the game
+            // vanishes without a log line ("shuts down after a while"). Contain it per frame,
+            // count it with the load errors and log the first few so the cause is visible.
+            try {
+                (void)m->apply(*f); // load errors of lazy voices are counted in stats.async_errors
+            } catch (const std::exception& e) {
+                ++m->stats.async_errors;
+                if (p->thread_exceptions++ < 8) log_error(std::string("audio thread: frame apply threw: ") + e.what());
+            } catch (...) {
+                ++m->stats.async_errors;
+                if (p->thread_exceptions++ < 8) log_error("audio thread: frame apply threw a non-std exception");
+            }
             f->clear_all();
             (void)p->to_game.push(f);
             p->applied.fetch_add(1, std::memory_order_release);

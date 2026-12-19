@@ -29,6 +29,15 @@ struct Camera {
     bool primary = false;
 };
 
+/// Material override of some parts of a glTF mesh (FoliageSpecies trunk / leaves, MeshRenderer
+/// rock or window parts). `part` names the glTF material or glTF mesh of the parts, or "#<n>" for
+/// the n-th part (0-based, file order).
+struct FoliagePartMaterial {
+    std::string part;
+    std::string material; // .yun.mat.json, applied after FoliageSpecies.material / MeshRenderer.material
+};
+using PartMaterial = FoliagePartMaterial;
+
 struct MeshRenderer {
     std::string mesh;
     std::string material;
@@ -39,6 +48,10 @@ struct MeshRenderer {
     /// Camera distance (m) where LOD1 / LOD2 start; <= 0 = automatic from the mesh size and FOV.
     f32 lod1_distance = 0.0f;
     f32 lod2_distance = 0.0f;
+    /// ECR-G15: .yun.mat.json per glTF part, applied after `material` (list order; first 16 count).
+    /// Lets materials baked into a glTF use the .yun.mat-only keys (terrain_blend_*, parallax_*
+    /// with a height texture, interior_*) on just the parts that need them. Empty = unchanged.
+    std::vector<PartMaterial> part_materials;
 };
 
 struct DirectionalLight {
@@ -193,6 +206,12 @@ struct PostProcessVolume {
     f32 probe_gi_intensity = 1.0f;
     u32 probe_gi_rays = 64;
     u32 probe_gi_method = 0; // 0 = DDGI probe cascades, 1 = surface hash cache (comparison path)
+    /// ECR-G14 probe GI look (defaults = the previous image, bit for bit). ground_bounce scales the
+    /// albedo of terrain ray hits (the warm bounce of sunlit sand / grass, 0-4); tint multiplies the
+    /// probe irradiance; ibl_mix 0-1 blends it back toward the IBL irradiance (1 = IBL only).
+    f32 probe_gi_ground_bounce = 1.0f;
+    std::array<f32, 3> probe_gi_tint{1.0f, 1.0f, 1.0f};
+    f32 probe_gi_ibl_mix = 0.0f;
     /// 2026 lighting B (needs ray query): ReSTIR DI over every PointLight, with ray-traced shadows
     /// and a spatio-temporal denoiser, at a fixed cost per pixel. Replaces the unshadowed point-light
     /// loop. false (default) = the previous image.
@@ -208,6 +227,12 @@ struct PostProcessVolume {
     /// ledge creases, a fracture network and vertical weathering streaks.
     f32 rock_detail = 0.0f;
     f32 rock_detail_scale = 1.0f; ///< feature size multiplier (1 = ~1.5 m strata, ~2.5 m blocks)
+    /// ECR-G16: camera distance (m) where rock detail starts fading out, gone at twice it; on huge
+    /// walls the strata read as contour lines from afar. 0 (default) = no distance fade.
+    f32 rock_detail_fade_distance_m = 0.0f;
+    /// ECR-G16 0-1: low-frequency (~40 m) patches where the detail fades out, so a large face is
+    /// not banded edge to edge. 0 (default) = uniform.
+    f32 rock_detail_patchiness = 0.0f;
     /// Film grain 0-1 (luma-weighted, animated, after tone mapping; ~0.3 = subtle 35 mm stock).
     f32 film_grain = 0.0f;
     /// Scene-relative 1024x32 PNG strip (32 slices of 32x32, slice = blue); empty = no LUT.
@@ -255,6 +280,11 @@ struct Decal {
     u32 seed = 0;
     /// Trim sheet: sub-rectangle (u0, v0, u1, v1) of albedo / normal mapped onto the box.
     std::array<f32, 4> uv_rect{0.0f, 0.0f, 1.0f, 1.0f};
+    /// ECR-G18: procedural kinds only. The pattern's own albedo (near-black for crack / stain /
+    /// grime: a darkening that vanishes on dark basalt) moves toward this linear albedo by
+    /// stain_mix 0-1 (e.g. pale salt / lime efflorescence, rust-orange runs). 0 = unchanged.
+    std::array<f32, 3> stain_color{0.6f, 0.58f, 0.52f};
+    f32 stain_mix = 0.0f;
 };
 
 /// Item 176 light shaft card: a cheap art-directed beam of sunlight (window light, a gap in the
@@ -318,6 +348,10 @@ struct Collider {
     bool is_trigger = false;
     /// Query layer bit mask matched by ctx.raycast / ctx.overlapSphere layerMask.
     u32 layer = 1u;
+    /// ECR-A01 acoustic material (AudioListener.acoustics): energy absorbed per bounce 0-1 and the
+    /// gain (dB, <= 0) of sound passing through. Static box and mesh colliders take part.
+    f32 acoustic_absorption = 0.1f;
+    f32 acoustic_transmission_db = -30.0f;
 };
 
 /// Jolt CharacterVirtual capsule driven by ctx.moveCharacter (ECR-U04). The entity's Transform
@@ -343,6 +377,10 @@ struct TerrainLayer {
     std::string orm; // R occlusion, G roughness, B metallic
     std::string height;
     f32 tiling_m = 2.0f;
+    /// ECR-A02: proc:footsteps `hardness` (0-1: grass 0.2, sand/dirt 0.45, gravel 0.6, stone 0.9) of
+    /// this layer; footsteps on the terrain take the splat-weighted mix (the cliff layer on slopes).
+    /// < 0 = not set: a terrain with no layer set leaves the clip's hardness unchanged.
+    f32 footstep_hardness = -1.0f;
 };
 
 /// Terrain-local XZ rectangle (meters from Transform.position) cut out of the rendered terrain:
@@ -428,12 +466,6 @@ struct FoliagePlacement {
     f32 scale = 1.0f;
 };
 
-/// Material override of some parts of a species mesh (trunk, leaves). `part` names the glTF
-/// material or glTF mesh of the parts, or "#<n>" for the n-th part (0-based, file order).
-struct FoliagePartMaterial {
-    std::string part;
-    std::string material; // .yun.mat.json, applied after FoliageSpecies.material
-};
 
 struct FoliageSpecies {
     std::string mesh;

@@ -21,5 +21,6 @@ void cs_main(uint3 id : SV_DispatchThreadID) {
     float3 P = world_from_depth(pixel_uv(px), depth);
     float3 V = safe_normalize(camera_pos.xyz - P);
     float4 irr = ddgi_irradiance(P, N, V);
-    g_out[int2(id.xy)] = float4(irr.rgb * probe_params.w, irr.a);
+    // ECR-G14: tint and IBL mix (coverage is the deferred blend weight); 1 / 0 = as is.
+    g_out[int2(id.xy)] = float4(irr.rgb * probe_params.w * probe_tint.rgb, irr.a * (1.0f - misc.y));
 }

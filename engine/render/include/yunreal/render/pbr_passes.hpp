@@ -155,6 +155,10 @@ struct PbrSurfaceFinish {
     f32 rock_detail = 0.0f;
     /// Feature size multiplier of the rock detail (1 = ~1.5 m strata, ~2.5 m fracture cells).
     f32 rock_detail_scale = 1.0f;
+    /// ECR-G16: camera distance (m) where the rock detail starts fading (gone at 2x); 0 = never.
+    f32 rock_detail_fade_distance_m = 0.0f;
+    /// ECR-G16 0-1: ~40 m patches where the rock detail fades out (breaks wall-wide banding).
+    f32 rock_detail_patchiness = 0.0f;
 
     [[nodiscard]] bool operator==(const PbrSurfaceFinish&) const noexcept = default;
 };
@@ -186,6 +190,9 @@ struct PbrDecalData {
     u32 seed = 0;
     /// Trim sheet: sub-rectangle (u0, v0, u1, v1) of the textures mapped onto the box.
     std::array<f32, 4> uv_rect{0.0f, 0.0f, 1.0f, 1.0f};
+    /// ECR-G18: procedural pattern albedo lerped toward stain_color by stain_mix (0 = unchanged).
+    std::array<f32, 3> stain_color{0.6f, 0.58f, 0.52f};
+    f32 stain_mix = 0.0f;
 };
 
 /// Item 176 light shaft card: a unit box (model maps [-0.5, 0.5]^3 to world) holding a soft beam

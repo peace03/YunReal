@@ -1,0 +1,9 @@
+step 0 scene spawn p50=9.95 gpu=6.74
+step 0 scene choga p50=10.25 gpu=5.70
+step 0 scene orchard p50=10.31 gpu=14.14
+step 0 scene hut_front p50=8.27 gpu=12.73
+step 0 scene hut_wall_close p50=8.43 gpu=6.15
+step 1 off_interior spawn p50=9.22 gpu=7.23
+step 1 off_interior choga p50=9.11 gpu=8.67
+FAIL render.profile_frame: Tool handler threw exception: render.profile_frame: vk::Device::getSemaphoreCounterValue: ErrorDeviceLost
+RESULT FAIL

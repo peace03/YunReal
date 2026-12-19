@@ -286,10 +286,11 @@ bool rt_bind_environment(const RtGiPipeline::Impl& s, rhi::IRhiCommandList& cmd)
 void RtGiPipeline::destroy(rhi::IRhiDevice& device) {
     auto& s = *impl_;
     const bool has_gpu = s.initialized || s.tlas.is_valid() || !s.blas_cache.empty() ||
-                         s.sampler.is_valid();
+                         !s.retired_accels.empty() || s.sampler.is_valid();
     if (has_gpu) {
         device.wait_idle();
     }
+    s.release_retired_accels(device, true);
     if (s.tlas.is_valid()) {
         device.destroy_accel_struct(s.tlas);
     }

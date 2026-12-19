@@ -49,6 +49,8 @@ void EngineRuntime::Impl::update_decal_render() {
             .pattern_scale_m = decal.pattern_scale_m,
             .seed = decal.seed,
             .uv_rect = decal.uv_rect,
+            .stain_color = decal.stain_color,
+            .stain_mix = decal.stain_mix,
         };
         const Mat4 m = ecs::world_matrix(e, tr);
         std::memcpy(d.model.data(), glm::value_ptr(m), sizeof(d.model));

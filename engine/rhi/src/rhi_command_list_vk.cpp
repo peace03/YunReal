@@ -20,6 +20,7 @@ void RhiCommandListVk::set_error(ErrorCode code, std::string message) {
 }
 
 RhiCommandListVk::~RhiCommandListVk() {
+    set_recording(false);
     if (recycle_) {
         device_.recycle_command_list(std::move(nvrhi_cmd_));
     }
@@ -61,6 +62,15 @@ void RhiCommandListVk::begin() {
     }
 
     is_open_ = true;
+    set_recording(true);
+}
+
+void RhiCommandListVk::set_recording(bool recording) noexcept {
+    // ECR-R01: user lists between begin() and end() hold upload-arena slices of the current
+    // completed epoch; the device must not advance that epoch until they are closed.
+    if (internal_ || recording == counted_recording_) return;
+    counted_recording_ = recording;
+    device_.note_user_list_recording(recording);
 }
 
 void RhiCommandListVk::begin_render_pass(const RenderPassDesc& desc) {
@@ -930,6 +940,7 @@ void RhiCommandListVk::end() {
     }
     is_open_ = false;
     is_closed_ = true;
+    set_recording(false);
 }
 
 void RhiCommandListVk::record_write_buffer(nvrhi::IBuffer* buffer,

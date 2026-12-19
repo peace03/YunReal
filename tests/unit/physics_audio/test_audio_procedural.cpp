@@ -187,3 +187,63 @@ TEST_CASE("175 acoustic geometry: BVH hits, Eyring room estimate and edge diffra
     CHECK(open.room().enclosure == 0.0f);
     CHECK(open.room().rt60_s == 0.0f);
 }
+
+TEST_CASE("B1 leaves: a soft rustle that swells with the wind, no broom-band brightness", "[audio][b1][procedural]") {
+    // Owner feedback ("bubbling, like a broom"): the old chain sat on a 4.5 kHz white band with a
+    // ~8 kHz centroid plus resonant pings. The rustle stays below ~5 kHz and grows with strength.
+    const PcmAnalysis calm = analyze("proc:leaves?strength=0.4&density=0.6");
+    const PcmAnalysis windy = analyze("proc:leaves?strength=2.0&density=0.6");
+    INFO("calm rms " << calm.rms << " centroid " << calm.spectral_centroid_hz << " / windy rms " << windy.rms
+                     << " centroid " << windy.spectral_centroid_hz);
+    CHECK(windy.rms > 2.5f * calm.rms);
+    CHECK(windy.spectral_centroid_hz < 5500.0f);
+    CHECK(calm.spectral_centroid_hz < 5500.0f);
+    CHECK(windy.spectral_centroid_hz > 1500.0f); // still leaves, not a rumble
+}
+
+TEST_CASE("ECR-A01 acoustic meshes: ground does not enclose, ridges diffract, walls transmit", "[audio][a01][acoustics]") {
+    // 40 x 40 m ground grid (mesh) with a 6 m high, 1 m thick earth ridge across x at z = -10.
+    AcousticMesh ground{.absorption = 0.3f, .transmission_db = -60.0f};
+    constexpr int kN = 40;
+    for (int z = 0; z <= kN; ++z) {
+        for (int x = 0; x <= kN; ++x) {
+            const f32 wz = static_cast<f32>(z) - 20.0f;
+            const f32 h = std::abs(wz + 10.0f) <= 0.5f ? 6.0f : 0.0f;
+            ground.positions.emplace_back(static_cast<f32>(x) - 20.0f, h, wz);
+        }
+    }
+    for (u32 z = 0; z < kN; ++z) {
+        for (u32 x = 0; x < kN; ++x) {
+            const u32 a = z * (kN + 1) + x, b = a + 1, c = a + kN + 1, d = c + 1;
+            ground.indices.insert(ground.indices.end(), {a, c, b, b, c, d});
+        }
+    }
+    AcousticGeometry geo;
+    geo.build({}, {ground});
+    REQUIRE(geo.triangle_count() == 2u * kN * kN);
+    CHECK(geo.surface_absorption(0) == 0.3f);
+    CHECK(geo.surface_transmission_db(0) == -60.0f);
+    REQUIRE(geo.top_height(0.0f, -10.0f).has_value());
+    CHECK(*geo.top_height(0.0f, -10.0f) > 5.9f);
+
+    // Open field (listener 1.7 m over flat ground, far from the ridge): no enclosure / reverb.
+    AcousticTracer field;
+    for (int i = 0; i < 16; ++i) field.trace(geo, Vec3(0.0f, 1.7f, 12.0f), 16);
+    CHECK(field.room().enclosure < 0.15f);
+
+    // Ridge between listener and source: heard over its top, far louder than through earth.
+    const SoundPath p = find_sound_path(geo, Vec3(0.0f, 1.7f, -4.0f), Vec3(0.0f, 1.7f, -16.0f));
+    CHECK(p.occluded);
+    CHECK(p.diffracted);
+    CHECK(p.apparent_position.y > 3.0f);
+    CHECK(p.gain > std::pow(10.0f, -60.0f / 20.0f) * 10.0f);
+    CHECK(p.gain < 0.5f);
+
+    // Box Colliders keep working next to meshes (surface ids: boxes first).
+    AcousticGeometry mixed;
+    mixed.build({{.center = Vec3(0, 1, 30), .half_extents = Vec3(1.0f), .absorption = 0.7f}}, {ground});
+    CHECK(mixed.is_box(0));
+    CHECK_FALSE(mixed.is_box(1));
+    CHECK(mixed.surface_absorption(0) == 0.7f);
+    CHECK(mixed.surface_absorption(1) == 0.3f);
+}

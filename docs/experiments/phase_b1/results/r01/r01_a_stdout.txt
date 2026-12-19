@@ -1,0 +1,20 @@
+[capture] spawn
+[capture] choga
+[capture] orchard
+[capture] hut_front
+[capture] hut_wall_close
+[perf] round 1 scene
+file:///<JEJU_ROOT>/tools/vlm_director/mcp_client.mjs:71
+        if (result?.isError) throw new Error(`${name}: ${text}`);
+                                   ^
+
+Error: render.profile_frame: Tool handler threw exception: render.profile_frame: vk::Device::getSemaphoreCounterValue: ErrorDeviceLost
+    at McpClient.call (file:///<JEJU_ROOT>/tools/vlm_director/mcp_client.mjs:71:36)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async profile (file:///<JEJU_ROOT>/tools/capture_views.mjs:135:19)
+    at async measure (file:///<JEJU_ROOT>/tools/capture_views.mjs:159:39)
+    at async main (file:///<JEJU_ROOT>/tools/capture_views.mjs:274:24)
+    at async file:///<JEJU_ROOT>/tools/capture_views.mjs:285:90
+
+Node.js v26.13.0
+EXIT 1

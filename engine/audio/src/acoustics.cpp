@@ -51,8 +51,9 @@ Vec3 closest_detour(const Vec3& a, const Vec3& b, const Vec3& e0, const Vec3& e1
 
 } // namespace
 
-void AcousticGeometry::build(const std::vector<AcousticBox>& boxes) {
+void AcousticGeometry::build(const std::vector<AcousticBox>& boxes, const std::vector<AcousticMesh>& meshes) {
     boxes_ = boxes;
+    mesh_materials_.clear();
     tris_.clear();
     nodes_.clear();
     for (u32 b = 0; b < boxes_.size(); ++b) {
@@ -70,6 +71,21 @@ void AcousticGeometry::build(const std::vector<AcousticBox>& boxes) {
             const Vec3 n = glm::normalize(glm::cross(p1 - p0, p2 - p0));
             tris_.push_back({p0, p1 - p0, p2 - p0, n, b});
             tris_.push_back({p0, p2 - p0, p3 - p0, n, b});
+        }
+    }
+    for (const AcousticMesh& mesh : meshes) {
+        const u32 surface = static_cast<u32>(boxes_.size() + mesh_materials_.size());
+        mesh_materials_.push_back({mesh.absorption, mesh.transmission_db});
+        const usize np = mesh.positions.size();
+        for (usize i = 0; i + 2 < mesh.indices.size(); i += 3) {
+            const u32 i0 = mesh.indices[i], i1 = mesh.indices[i + 1], i2 = mesh.indices[i + 2];
+            if (i0 >= np || i1 >= np || i2 >= np) continue;
+            const Vec3 p0 = mesh.positions[i0], e1 = mesh.positions[i1] - p0, e2 = mesh.positions[i2] - p0;
+            const Vec3 c = glm::cross(e1, e2);
+            const f32 len = glm::length(c);
+            if (!(len > 1e-8f) || !std::isfinite(len)) continue; // degenerate / non-finite
+            const Vec3 n = c / len;
+            tris_.push_back({p0, e1, e2, n, surface, std::abs(n.y) > 0.7f});
         }
     }
     if (tris_.empty()) return;
@@ -151,7 +167,28 @@ std::optional<AcousticHit> AcousticGeometry::raycast(const Vec3& o, const Vec3& 
     }
     if (hit == nullptr) return std::nullopt;
     const Vec3 n = glm::dot(hit->n, d) > 0.0f ? -hit->n : hit->n;
-    return AcousticHit{best, n, hit->box};
+    return AcousticHit{best, n, hit->box, hit->floor && n.y > 0.0f};
+}
+
+f32 AcousticGeometry::surface_absorption(u32 surface) const noexcept {
+    if (surface < boxes_.size()) return boxes_[surface].absorption;
+    const usize m = surface - boxes_.size();
+    return m < mesh_materials_.size() ? mesh_materials_[m].absorption : 1.0f;
+}
+
+f32 AcousticGeometry::surface_transmission_db(u32 surface) const noexcept {
+    if (surface < boxes_.size()) return boxes_[surface].transmission_db;
+    const usize m = surface - boxes_.size();
+    return m < mesh_materials_.size() ? mesh_materials_[m].transmission_db : 0.0f;
+}
+
+std::optional<f32> AcousticGeometry::top_height(f32 x, f32 z) const {
+    if (nodes_.empty()) return std::nullopt;
+    const f32 top = nodes_[0].hi.y + 1.0f;
+    const f32 span = top - nodes_[0].lo.y + 1.0f;
+    const auto hit = raycast(Vec3(x, top, z), Vec3(0.0f, -1.0f, 0.0f), span);
+    if (!hit) return std::nullopt;
+    return top - hit->distance;
 }
 
 bool AcousticGeometry::occluded(const Vec3& a, const Vec3& b) const {
@@ -225,7 +262,8 @@ void AcousticTracer::trace(const AcousticGeometry& geo, const Vec3& listener, u3
             s.distance = hit->distance;
             s.normal = hit->normal;
             s.cos_incidence = std::abs(glm::dot(hit->normal, dir));
-            s.absorption = std::clamp(geo.boxes()[hit->box].absorption, 0.0f, 1.0f);
+            s.absorption = std::clamp(geo.surface_absorption(hit->box), 0.0f, 1.0f);
+            s.ground = hit->ground;
         } else {
             s.distance = kMaxRange;
         }
@@ -240,11 +278,16 @@ RoomEstimate AcousticTracer::room() const {
     if (count_ == 0) return out;
     std::vector<f32> hits;
     hits.reserve(count_);
+    u32 ground = 0, enclosing = 0;
     for (u32 i = 0; i < count_; ++i) {
-        if (ring_[i].hit) hits.push_back(ring_[i].distance);
+        if (!ring_[i].hit) continue;
+        hits.push_back(ring_[i].distance);
+        ++(ring_[i].ground ? ground : enclosing);
     }
-    out.enclosure = static_cast<f32>(hits.size()) / static_cast<f32>(count_);
-    if (hits.empty()) return out; // free field: no reverb
+    // ECR-A01: ground (mesh floors hit from above) reflects but does not enclose: open terrain
+    // stays a free field (box-only geometry has no ground, so this equals hits / rays there).
+    out.enclosure = ground < count_ ? static_cast<f32>(enclosing) / static_cast<f32>(count_ - ground) : 0.0f;
+    if (enclosing == 0) return out; // free field: no reverb
     std::nth_element(hits.begin(), hits.begin() + static_cast<std::ptrdiff_t>(hits.size() / 2), hits.end());
     const f32 open_d = hits[hits.size() / 2]; // an opening sits about as far as the walls
     f64 vol = 0.0, area = 0.0, absorbed = 0.0;
@@ -276,7 +319,7 @@ std::vector<EarlyTap> AcousticTracer::early_taps() const {
     std::array<Bin, 6> bins{};
     for (u32 i = 0; i < count_; ++i) {
         const Sample& s = ring_[i];
-        if (!s.hit || s.cos_incidence < 0.7f) continue; // near-specular rays only
+        if (!s.hit || s.ground || s.cos_incidence < 0.7f) continue; // near-specular walls / ceilings only
         const Vec3 n = s.normal;
         const Vec3 an = glm::abs(n);
         const int axis = an.x > an.y ? (an.x > an.z ? 0 : 2) : (an.y > an.z ? 1 : 2);
@@ -322,7 +365,7 @@ SoundPath find_sound_path(const AcousticGeometry& geo, const Vec3& listener, con
 
     // Transmission through every blocker: walls pass the lows.
     f32 trans_db = 0.0f;
-    for (u32 i = 0; i < n; ++i) trans_db += (std::min)(geo.boxes()[boxes[i]].transmission_db, 0.0f);
+    for (u32 i = 0; i < n; ++i) trans_db += (std::min)(geo.surface_transmission_db(boxes[i]), 0.0f);
     out.gain = std::pow(10.0f, trans_db / 20.0f);
     out.lowpass_hz = 1200.0f / static_cast<f32>(n);
 
@@ -333,7 +376,12 @@ SoundPath find_sound_path(const AcousticGeometry& geo, const Vec3& listener, con
         bool two;
     };
     std::vector<Cand> cands;
+    bool mesh_blocker = false;
     for (u32 bi = 0; bi < (std::min)(n, 2u); ++bi) {
+        if (!geo.is_box(boxes[bi])) {
+            mesh_blocker = true;
+            continue;
+        }
         const Vec3 c = geo.boxes()[boxes[bi]].center;
         auto edges = geo.box_edges(boxes[bi]);
         for (auto& e : edges) { // lift edges 3 cm off the box so the path clears its faces
@@ -358,6 +406,66 @@ SoundPath find_sound_path(const AcousticGeometry& geo, const Vec3& listener, con
                 for (int it = 0; it < 4; ++it) {
                     p1 = closest_detour(listener, p2, e[0], e[1]);
                     p2 = closest_detour(p1, source, e2[0], e2[1]);
+                }
+                cands.push_back({glm::length(p1 - listener) + glm::length(p2 - p1) + glm::length(source - p2), p1, p2,
+                                 true});
+            }
+        }
+    }
+    if (mesh_blocker) {
+        // ECR-A01: meshes / terrain have no box edges: diffract over the ridge. The top surface is
+        // sampled along the path; the highest one (and the highest well apart from it) becomes a
+        // horizontal edge across the path 0.3 m above the surface (1- and 2-edge candidates).
+        constexpr int kSamples = 24;
+        const Vec3 along = source - listener;
+        Vec3 side(-along.z, 0.0f, along.x);
+        const f32 side_len = glm::length(side);
+        side = side_len > 1e-4f ? side / side_len : Vec3(1.0f, 0.0f, 0.0f);
+        std::array<f32, kSamples> excess{};
+        std::array<Vec3, kSamples> ridge{};
+        int top = -1;
+        for (int i = 0; i < kSamples; ++i) {
+            const f32 t = (static_cast<f32>(i) + 0.5f) / static_cast<f32>(kSamples);
+            const Vec3 p = listener + along * t;
+            excess[static_cast<usize>(i)] = -1e30f;
+            if (const auto h = geo.top_height(p.x, p.z); h && *h > p.y) {
+                excess[static_cast<usize>(i)] = *h - p.y;
+                ridge[static_cast<usize>(i)] = Vec3(p.x, *h + 0.3f, p.z);
+                if (top < 0 || excess[static_cast<usize>(i)] > excess[static_cast<usize>(top)]) top = i;
+            }
+        }
+        if (top >= 0) {
+            // Refine a coarse sample to the crest between its neighbours (thin ridges fall between samples).
+            const auto refine = [&](int i) {
+                Vec3 best = ridge[static_cast<usize>(i)];
+                for (int k = 0; k <= 16; ++k) {
+                    const f32 t = (static_cast<f32>(i) + static_cast<f32>(k) / 8.0f - 0.5f) / static_cast<f32>(kSamples);
+                    if (t <= 0.0f || t >= 1.0f) continue;
+                    const Vec3 q = listener + along * t;
+                    if (const auto h = geo.top_height(q.x, q.z); h && *h + 0.3f > best.y) best = Vec3(q.x, *h + 0.3f, q.z);
+                }
+                return best;
+            };
+            ridge[static_cast<usize>(top)] = refine(top);
+            constexpr f32 kHalfEdge = 8.0f;
+            const auto edge_point = [&](const Vec3& from, const Vec3& to, const Vec3& r) {
+                return closest_detour(from, to, r - side * kHalfEdge, r + side * kHalfEdge);
+            };
+            const Vec3 p = edge_point(listener, source, ridge[static_cast<usize>(top)]);
+            cands.push_back({glm::length(p - listener) + glm::length(source - p), p, p, false});
+            int second = -1;
+            for (int i = 0; i < kSamples; ++i) {
+                if (std::abs(i - top) < 3 || excess[static_cast<usize>(i)] <= 0.0f) continue;
+                if (second < 0 || excess[static_cast<usize>(i)] > excess[static_cast<usize>(second)]) second = i;
+            }
+            if (second >= 0) {
+                ridge[static_cast<usize>(second)] = refine(second);
+                const Vec3 ra = ridge[static_cast<usize>((std::min)(top, second))];
+                const Vec3 rb = ridge[static_cast<usize>((std::max)(top, second))];
+                Vec3 p1 = ra, p2 = rb;
+                for (int it = 0; it < 4; ++it) {
+                    p1 = edge_point(listener, p2, ra);
+                    p2 = edge_point(p1, source, rb);
                 }
                 cands.push_back({glm::length(p1 - listener) + glm::length(p2 - p1) + glm::length(source - p2), p1, p2,
                                  true});

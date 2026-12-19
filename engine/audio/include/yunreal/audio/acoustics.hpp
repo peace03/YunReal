@@ -26,18 +26,34 @@ struct AcousticBox {
     f32 transmission_db = -30.0f;
 };
 
+/// ECR-A01: static triangle geometry in world space (a mesh collider, a terrain heightfield).
+/// Its upward-facing triangles hit from above count as ground: they reflect (early taps, volume)
+/// but do not enclose the listener, so open terrain does not turn into a small room.
+struct AcousticMesh {
+    std::vector<Vec3> positions;
+    std::vector<u32> indices; // triangle list
+    f32 absorption = 0.1f;
+    f32 transmission_db = -30.0f;
+};
+
 struct AcousticHit {
     f32 distance = 0.0f;
     Vec3 normal{0.0f, 1.0f, 0.0f}; // facing the ray origin
-    u32 box = 0;
+    u32 box = 0;                   // surface: boxes first, then meshes (index boxes().size() + mesh)
+    bool ground = false;           // a mesh floor hit from above
 };
 
 class AcousticGeometry {
 public:
-    void build(const std::vector<AcousticBox>& boxes);
+    void build(const std::vector<AcousticBox>& boxes, const std::vector<AcousticMesh>& meshes = {});
     [[nodiscard]] bool empty() const noexcept { return tris_.empty(); }
     [[nodiscard]] u32 triangle_count() const noexcept { return static_cast<u32>(tris_.size()); }
     [[nodiscard]] const std::vector<AcousticBox>& boxes() const noexcept { return boxes_; }
+    [[nodiscard]] bool is_box(u32 surface) const noexcept { return surface < boxes_.size(); }
+    [[nodiscard]] f32 surface_absorption(u32 surface) const noexcept;
+    [[nodiscard]] f32 surface_transmission_db(u32 surface) const noexcept;
+    /// Highest surface under (x, z) (a ray cast down from above the geometry), nullopt when none.
+    [[nodiscard]] std::optional<f32> top_height(f32 x, f32 z) const;
 
     /// Closest hit along origin + dir * t, 0 < t < max_distance (dir normalized).
     [[nodiscard]] std::optional<AcousticHit> raycast(const Vec3& origin, const Vec3& dir, f32 max_distance) const;
@@ -52,6 +68,11 @@ private:
     struct Tri {
         Vec3 a, e1, e2, n;
         u32 box;
+        bool floor = false; // mesh triangle within ~45 deg of horizontal
+    };
+    struct SurfaceMaterial {
+        f32 absorption = 0.1f;
+        f32 transmission_db = -30.0f;
     };
     struct Node {
         Vec3 lo, hi;
@@ -59,6 +80,7 @@ private:
     };
     void split(u32 node, u32 depth);
     std::vector<AcousticBox> boxes_;
+    std::vector<SurfaceMaterial> mesh_materials_;
     std::vector<Tri> tris_;
     std::vector<Node> nodes_;
 };
@@ -101,6 +123,7 @@ private:
         f32 absorption = 1.0f;
         Vec3 normal{0.0f};
         bool hit = false;
+        bool ground = false;
     };
     std::array<Sample, kHistory> ring_{};
     u32 count_ = 0;
@@ -109,7 +132,7 @@ private:
     Vec3 origin_{0.0f};
 };
 
-/// Listener -> source propagation through the box geometry.
+/// Listener -> source propagation through the geometry (box edges; ridges over mesh / terrain).
 struct SoundPath {
     bool occluded = false;      // direct line blocked
     bool diffracted = false;    // a 1- or 2-edge path around the blocker was used

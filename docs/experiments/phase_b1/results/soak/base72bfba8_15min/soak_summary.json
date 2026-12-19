@@ -1,0 +1,40 @@
+{
+  "started": true,
+  "crashed_or_exited_early": false,
+  "exit": {
+    "code": null,
+    "sig": "SIGTERM",
+    "at_s": 956.888
+  },
+  "minutes_requested": 15,
+  "driven_s": 913.5,
+  "actions": 378,
+  "os_samples": 87,
+  "engine_samples": 0,
+  "error_lines": 0,
+  "error_sample": [],
+  "os_first_after_60s": {
+    "t": 1797655088221,
+    "ws_mb": 771,
+    "private_mb": 2314.9,
+    "handles": 1021,
+    "threads": 48,
+    "gpu_dedicated_mb": 1663.6,
+    "t_s": 114.286
+  },
+  "os_last": {
+    "t": 1797655926615,
+    "ws_mb": 648.8,
+    "private_mb": 2275.8,
+    "handles": 1005,
+    "threads": 38,
+    "gpu_dedicated_mb": 1660.9,
+    "t_s": 952.68
+  },
+  "slope_per_min_second_half": {
+    "ws_mb": -6.92,
+    "private_mb": -0.394,
+    "handles": -0.064,
+    "gpu_dedicated_mb": 0.064
+  }
+}

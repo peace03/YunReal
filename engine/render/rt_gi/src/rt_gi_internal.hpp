@@ -72,6 +72,16 @@ struct RtGiPipeline::Impl {
     };
     std::map<RtBlasKey, BlasEntry> blas_cache;
     u64 blas_tick = 0;
+    /// ECR-R01: acceleration structures dropped while recording (evicted BLAS, outgrown TLAS).
+    /// Frames still in flight may trace them (a TLAS holds raw BLAS addresses), so they are
+    /// destroyed once the completed epoch reaches ready_epoch, never with a wait_idle mid-frame.
+    struct RetiredAccel {
+        rhi::AccelStructHandle as{};
+        u64 ready_epoch = 0;
+    };
+    std::vector<RetiredAccel> retired_accels;
+    void retire_accel(rhi::IRhiDevice& device, rhi::AccelStructHandle as);
+    void release_retired_accels(rhi::IRhiDevice& device, bool all);
     rhi::AccelStructHandle tlas{};
     u32 tlas_capacity = 0;
     RtBufferSlice instance_slice{};

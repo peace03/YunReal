@@ -1,0 +1,543 @@
+{
+  "player": "<ENGINE_ROOT>\\build\\windows-msvc-release\\apps\\yunreal_player\\yunreal_player.exe",
+  "engine_root": "<ENGINE_ROOT>",
+  "scene": "<JEJU_ROOT>\\scenes\\main.yun.scene.json",
+  "views": [
+    {
+      "name": "spawn",
+      "pose": {
+        "position": [
+          -478,
+          3.8217,
+          178
+        ],
+        "rotation_euler_deg": [
+          -1.5,
+          -50,
+          0
+        ]
+      }
+    },
+    {
+      "name": "choga",
+      "pose": {
+        "position": [
+          -443.00569483827866,
+          3.9463599411010737,
+          191.71165033551367
+        ],
+        "rotation_euler_deg": [
+          -2.9344967154793467,
+          19.98310652189998,
+          0
+        ]
+      }
+    },
+    {
+      "name": "orchard",
+      "pose": {
+        "position": [
+          -166.4,
+          21.3,
+          243.8
+        ],
+        "rotation_euler_deg": [
+          -7.253560723066121,
+          45,
+          0
+        ]
+      }
+    },
+    {
+      "name": "hut_front",
+      "pose": {
+        "position": [
+          -451.92207468560963,
+          3.4463599411010737,
+          174.85253698989916
+        ],
+        "rotation_euler_deg": [
+          -5.023121851539798,
+          -141.18526081862257,
+          0
+        ]
+      }
+    }
+  ],
+  "validation_layer_loaded": true,
+  "material_warnings": 0,
+  "vulkan_errors": 0,
+  "material_warning_lines": [],
+  "error_lines": [],
+  "shots": {
+    "spawn": "<JEJU_ROOT>\\out\\perf_fixed\\spawn\\lit.png",
+    "choga": "<JEJU_ROOT>\\out\\perf_fixed\\choga\\lit.png",
+    "orchard": "<JEJU_ROOT>\\out\\perf_fixed\\orchard\\lit.png",
+    "hut_front": "<JEJU_ROOT>\\out\\perf_fixed\\hut_front\\lit.png"
+  },
+  "foliage": {
+    "valid": true,
+    "total_instances": 228348,
+    "visible_instances": 3196,
+    "culled_instances": 225152,
+    "lod0_instances": 8,
+    "lod1_instances": 18,
+    "impostor_instances": 3175,
+    "phase1_rejected": 72,
+    "phase2_recovered": 1,
+    "shadow_casters": 276,
+    "draw_calls": 106,
+    "shadow_draw_calls": 108,
+    "density_cut_species": 0,
+    "min_density_kept": 1
+  },
+  "perf": {
+    "scene": {
+      "n": 2400,
+      "frame_ms": {
+        "p50": 12.2132,
+        "p50_min": 12.0886,
+        "p50_max": 12.7555,
+        "p95_median": 13.2374,
+        "p95_min": 12.544,
+        "p95_max": 15.133,
+        "max": 29.7345
+      },
+      "over_budget": 4,
+      "pass": true,
+      "worst_view_p95": 15.133,
+      "gpu_ms": {
+        "p50": 10.342879690142581,
+        "p95": 10.49132772845951,
+        "max": 10.49132772845951
+      },
+      "modes": [
+        "multi"
+      ],
+      "views": [
+        {
+          "view": "spawn",
+          "p50": 12.212,
+          "p95": 13.5756,
+          "max": 15.0886,
+          "over": 0,
+          "gpu": 10.40540779422372
+        },
+        {
+          "view": "choga",
+          "p50": 12.1449,
+          "p95": 14.9438,
+          "max": 29.7345,
+          "over": 2,
+          "gpu": 9.610687785880145
+        },
+        {
+          "view": "orchard",
+          "p50": 12.0886,
+          "p95": 15.133,
+          "max": 21.0804,
+          "over": 2,
+          "gpu": 10.320671753333954
+        },
+        {
+          "view": "hut_front",
+          "p50": 12.3542,
+          "p95": 14.5342,
+          "max": 15.3127,
+          "over": 0,
+          "gpu": 10.200095668551512
+        }
+      ],
+      "passes": {
+        "foliage_cull_shadow": 0.03459199797362089,
+        "csm_cascade_0": 0.11891199392266572,
+        "terrain_shadow_0": 0.07756799459457397,
+        "foliage_shadow_0": 0.07599999662488699,
+        "csm_cascade_1": 0.15932798851281404,
+        "terrain_shadow_1": 0.1031360006891191,
+        "foliage_shadow_1": 0.07123199611669406,
+        "csm_cascade_2": 0.1924159878399223,
+        "terrain_shadow_2": 0.1254719973076135,
+        "foliage_shadow_2": 0.03910399755113758,
+        "csm_cascade_3": 0.15379198885057122,
+        "terrain_shadow_3": 0.13667199527844787,
+        "foliage_shadow_3": 0.042687999666668475,
+        "pbr_gbuffer": 0.7075199973769486,
+        "terrain_gbuffer": 0.6863359594717622,
+        "foliage_cull": 0.03462399763520807,
+        "foliage_gbuffer": 0.2037759986706078,
+        "foliage_hiz_build": 0.061888000345788896,
+        "foliage_cull_late": 0.009823999789659865,
+        "foliage_gbuffer_late": 0.010400000064691994,
+        "grass_interaction": 0.009375999979965854,
+        "grass_generate": 0.027423999199527316,
+        "grass_gbuffer": 0.01977600004465785,
+        "pbr_decals": 0.06825599848525599,
+        "pbr_gtao": 0.42492797365412116,
+        "rtl_ddgi_trace": 0.581856002099812,
+        "rtl_ddgi_update_dist": 0.34697598312050104,
+        "rtl_ddgi_update_irr": 0.2627199864946306,
+        "rtl_ddgi_sample": 0.16096000035759062,
+        "rtl_restir_cull": 0.1300799922319129,
+        "rtl_restir_initial": 0.08384000102523714,
+        "rtl_restir_spatial": 0.13094399764668196,
+        "rtl_restir_shade": 0.06380799459293485,
+        "rtl_restir_temporal": 0.056223998399218544,
+        "rtl_restir_atrous": 0.1873279979918152,
+        "rtl_upsample": 0.21263999224174768,
+        "atmo_sky_view_lut": 0.042272000428056344,
+        "atmo_aerial_perspective": 0.04668799738283269,
+        "cloud_shadow_map": 0.1254399976460263,
+        "sky_sh_project": 0.01567999970575329,
+        "sky_sh_irradiance_face": 0.00755199971536058,
+        "sky_ibl_prefilter_face": 0.06371199560817331,
+        "pbr_deferred_lighting": 1.0890240082517266,
+        "pbr_water_fft_spectrum": 0.022528000044985674,
+        "pbr_water_fft_rows": 0.064512001699768,
+        "pbr_water_fft_columns": 0.05750399941462092,
+        "pbr_water_fft_resolve": 0.036959998396923766,
+        "pbr_water": 0.05606400009128265,
+        "pbr_transparent_forward": 0.009471999874222092,
+        "PostFx_CloudTrace": 0.35721599124372005,
+        "PostFx_CloudResolve": 0.12665599933825433,
+        "PostFx_Sky": 0.1311999949393794,
+        "PostFx_VolumetricFogInject": 0.0851199947646819,
+        "PostFx_VolumetricFogIntegrate": 0.04848000025958754,
+        "PostFx_VolumetricFogApply": 0.12611199053935707,
+        "particle_emit": 0.008575999345339369,
+        "particle_reset": 0.003519999836498755,
+        "particle_simulate": 0.007999999979801942,
+        "particle_render": 0.012703999345831107,
+        "PostFx_TAA": 0.4799359885510057,
+        "PostFx_BloomPrefilter": 0.05411199890659191,
+        "PostFx_BloomDown": 0.006271999609452905,
+        "PostFx_BloomUp": 0.008639999578008428,
+        "PostFx_AeHistogram": 0.0655999974696897,
+        "PostFx_AeAdapt": 0.006463999852712732,
+        "PostFx_TonemapAgX": 0.380191981093958
+      },
+      "round_p50": {
+        "0": 12.378,
+        "1": 12.354
+      },
+      "shadow_gpu_ms": {
+        "spawn": 1.4932479352864902,
+        "choga": 1.539391934784362,
+        "orchard": 1.558655952976551,
+        "hut_front": 1.5995199537428562
+      },
+      "foliage": {
+        "spawn": {
+          "valid": true,
+          "total_instances": 228348,
+          "visible_instances": 3197,
+          "culled_instances": 225151,
+          "lod0_instances": 8,
+          "lod1_instances": 18,
+          "impostor_instances": 3176,
+          "phase1_rejected": 70,
+          "phase2_recovered": 0,
+          "shadow_casters": 276,
+          "draw_calls": 106,
+          "shadow_draw_calls": 108,
+          "density_cut_species": 0,
+          "min_density_kept": 1
+        },
+        "choga": {
+          "valid": true,
+          "total_instances": 228348,
+          "visible_instances": 126,
+          "culled_instances": 228222,
+          "lod0_instances": 7,
+          "lod1_instances": 16,
+          "impostor_instances": 108,
+          "phase1_rejected": 1,
+          "phase2_recovered": 0,
+          "shadow_casters": 186,
+          "draw_calls": 106,
+          "shadow_draw_calls": 108,
+          "density_cut_species": 0,
+          "min_density_kept": 1
+        },
+        "orchard": {
+          "valid": true,
+          "total_instances": 228348,
+          "visible_instances": 3956,
+          "culled_instances": 224392,
+          "lod0_instances": 53,
+          "lod1_instances": 1453,
+          "impostor_instances": 2478,
+          "phase1_rejected": 1389,
+          "phase2_recovered": 112,
+          "shadow_casters": 603,
+          "draw_calls": 106,
+          "shadow_draw_calls": 108,
+          "density_cut_species": 0,
+          "min_density_kept": 1
+        },
+        "hut_front": {
+          "valid": true,
+          "total_instances": 228348,
+          "visible_instances": 372,
+          "culled_instances": 227976,
+          "lod0_instances": 9,
+          "lod1_instances": 71,
+          "impostor_instances": 295,
+          "phase1_rejected": 430,
+          "phase2_recovered": 0,
+          "shadow_casters": 310,
+          "draw_calls": 106,
+          "shadow_draw_calls": 108,
+          "density_cut_species": 0,
+          "min_density_kept": 1
+        }
+      },
+      "mesh_lod_instances": {
+        "spawn": [
+          652,
+          0,
+          4
+        ],
+        "choga": [
+          652,
+          0,
+          4
+        ],
+        "orchard": [
+          652,
+          0,
+          4
+        ],
+        "hut_front": [
+          652,
+          0,
+          4
+        ]
+      }
+    },
+    "b1_g15_all": {
+      "n": 2400,
+      "frame_ms": {
+        "p50": 12.5589,
+        "p50_min": 12.2763,
+        "p50_max": 14.0656,
+        "p95_median": 14.0184,
+        "p95_min": 12.9332,
+        "p95_max": 16.1132,
+        "max": 31.1294
+      },
+      "over_budget": 12,
+      "pass": true,
+      "worst_view_p95": 16.1132,
+      "gpu_ms": {
+        "p50": 10.698911673671319,
+        "p95": 12.90895965917116,
+        "max": 12.90895965917116
+      },
+      "modes": [
+        "multi"
+      ],
+      "views": [
+        {
+          "view": "spawn",
+          "p50": 12.6467,
+          "p95": 16.1061,
+          "max": 30.601,
+          "over": 8,
+          "gpu": 9.625119845622976
+        },
+        {
+          "view": "choga",
+          "p50": 12.5221,
+          "p95": 14.0184,
+          "max": 15.6094,
+          "over": 0,
+          "gpu": 10.750431711585406
+        },
+        {
+          "view": "orchard",
+          "p50": 12.5589,
+          "p95": 16.1132,
+          "max": 31.1294,
+          "over": 4,
+          "gpu": 10.018783676514431
+        },
+        {
+          "view": "hut_front",
+          "p50": 12.2763,
+          "p95": 15.1488,
+          "max": 15.8221,
+          "over": 0,
+          "gpu": 10.4893437373903
+        }
+      ],
+      "passes": {
+        "foliage_cull_shadow": 0.03135999941150658,
+        "csm_cascade_0": 0.12255999899934977,
+        "terrain_shadow_0": 0.07014400034677237,
+        "foliage_shadow_0": 0.06678399950033054,
+        "csm_cascade_1": 0.1586239959578961,
+        "terrain_shadow_1": 0.09599999611964449,
+        "foliage_shadow_1": 0.06847999611636624,
+        "csm_cascade_2": 0.1854719885159284,
+        "terrain_shadow_2": 0.11929599713766947,
+        "foliage_shadow_2": 0.0364480001735501,
+        "csm_cascade_3": 0.15395200171042234,
+        "terrain_shadow_3": 0.12726399290841073,
+        "foliage_shadow_3": 0.04035199890495278,
+        "pbr_gbuffer": 1.082847942598164,
+        "terrain_gbuffer": 0.6517120054922998,
+        "foliage_cull": 0.03071999890380539,
+        "foliage_gbuffer": 0.17839999054558575,
+        "foliage_hiz_build": 0.058111996622756124,
+        "foliage_cull_late": 0.009375999979965854,
+        "foliage_gbuffer_late": 0.009951999345503282,
+        "grass_interaction": 0.008928000170271844,
+        "grass_generate": 0.025855999410850927,
+        "grass_gbuffer": 0.01862399949459359,
+        "pbr_decals": 0.0671359957777895,
+        "pbr_gtao": 0.3884799953084439,
+        "rtl_ddgi_trace": 0.5492799682542682,
+        "rtl_ddgi_update_dist": 0.3244479885324836,
+        "rtl_ddgi_update_irr": 0.22723199799656868,
+        "rtl_ddgi_sample": 0.15404800069518387,
+        "rtl_restir_cull": 0.11974399967584759,
+        "rtl_restir_initial": 0.07503999950131401,
+        "rtl_restir_spatial": 0.1228159962920472,
+        "rtl_restir_shade": 0.05638399670715444,
+        "rtl_restir_temporal": 0.05075199806015007,
+        "rtl_restir_atrous": 0.16998399223666638,
+        "rtl_upsample": 0.195999993593432,
+        "atmo_sky_view_lut": 0.039168000512290746,
+        "atmo_aerial_perspective": 0.04348799848230556,
+        "cloud_shadow_map": 0.11699199967551976,
+        "sky_sh_project": 0.015231999896059278,
+        "sky_sh_irradiance_face": 0.007391999588435283,
+        "sky_ibl_env_face": 0.007839999852876645,
+        "pbr_deferred_lighting": 0.975455972366035,
+        "pbr_water_fft_spectrum": 0.02111999856424518,
+        "pbr_water_fft_rows": 0.06166399543872103,
+        "pbr_water_fft_columns": 0.054336000175680965,
+        "pbr_water_fft_resolve": 0.03215999822714366,
+        "pbr_water": 0.05420799789135344,
+        "pbr_transparent_forward": 0.009695999324321747,
+        "PostFx_CloudTrace": 0.3280959790572524,
+        "PostFx_CloudResolve": 0.12268799764569849,
+        "PostFx_Sky": 0.12393599899951369,
+        "PostFx_VolumetricFogInject": 0.07951999577926472,
+        "PostFx_VolumetricFogIntegrate": 0.04444799924385734,
+        "PostFx_VolumetricFogApply": 0.11519999679876491,
+        "particle_emit": 0.008479999451083131,
+        "particle_reset": 0.003423999942242517,
+        "particle_simulate": 0.007904000085545704,
+        "particle_render": 0.011935999282286502,
+        "PostFx_TAA": 0.4496959736570716,
+        "PostFx_BloomPrefilter": 0.050495997129473835,
+        "PostFx_BloomDown": 0.006079999820940429,
+        "PostFx_BloomUp": 0.008064000212471,
+        "PostFx_AeHistogram": 0.06150399713078514,
+        "PostFx_AeAdapt": 0.006431999736378202,
+        "PostFx_TonemapAgX": 0.3565119986888021,
+        "sky_ibl_prefilter_face": 0.05196799975237809
+      },
+      "round_p50": {
+        "0": 12.559,
+        "1": 12.735
+      },
+      "shadow_gpu_ms": {
+        "spawn": 1.4884799638821278,
+        "choga": 1.4059519598959014,
+        "orchard": 1.5320639649871737,
+        "hut_front": 1.5248319650709163
+      },
+      "foliage": {
+        "spawn": {
+          "valid": true,
+          "total_instances": 228348,
+          "visible_instances": 3194,
+          "culled_instances": 225154,
+          "lod0_instances": 8,
+          "lod1_instances": 18,
+          "impostor_instances": 3173,
+          "phase1_rejected": 70,
+          "phase2_recovered": 0,
+          "shadow_casters": 276,
+          "draw_calls": 106,
+          "shadow_draw_calls": 108,
+          "density_cut_species": 0,
+          "min_density_kept": 1
+        },
+        "choga": {
+          "valid": true,
+          "total_instances": 228348,
+          "visible_instances": 127,
+          "culled_instances": 228221,
+          "lod0_instances": 7,
+          "lod1_instances": 16,
+          "impostor_instances": 109,
+          "phase1_rejected": 1,
+          "phase2_recovered": 0,
+          "shadow_casters": 186,
+          "draw_calls": 106,
+          "shadow_draw_calls": 108,
+          "density_cut_species": 0,
+          "min_density_kept": 1
+        },
+        "orchard": {
+          "valid": true,
+          "total_instances": 228348,
+          "visible_instances": 3955,
+          "culled_instances": 224393,
+          "lod0_instances": 53,
+          "lod1_instances": 1453,
+          "impostor_instances": 2477,
+          "phase1_rejected": 1278,
+          "phase2_recovered": 0,
+          "shadow_casters": 602,
+          "draw_calls": 106,
+          "shadow_draw_calls": 108,
+          "density_cut_species": 0,
+          "min_density_kept": 1
+        },
+        "hut_front": {
+          "valid": true,
+          "total_instances": 228348,
+          "visible_instances": 372,
+          "culled_instances": 227976,
+          "lod0_instances": 9,
+          "lod1_instances": 71,
+          "impostor_instances": 295,
+          "phase1_rejected": 430,
+          "phase2_recovered": 0,
+          "shadow_casters": 310,
+          "draw_calls": 106,
+          "shadow_draw_calls": 108,
+          "density_cut_species": 0,
+          "min_density_kept": 1
+        }
+      },
+      "mesh_lod_instances": {
+        "spawn": [
+          634,
+          0,
+          4
+        ],
+        "choga": [
+          634,
+          0,
+          4
+        ],
+        "orchard": [
+          634,
+          0,
+          4
+        ],
+        "hut_front": [
+          634,
+          0,
+          4
+        ]
+      }
+    }
+  }
+}

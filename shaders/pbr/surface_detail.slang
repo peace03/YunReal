@@ -64,6 +64,21 @@ void apply_surface_detail(float3 world_pos, float3 geo_n, float footprint_m, flo
     albedo = saturate(albedo);
 }
 
+// ECR-G16: weight of the rock detail at `world_pos`. On a large crater wall the world-horizontal
+// strata line up into contour bands seen from afar and the joints into a tile grid: fade them with
+// camera distance (from fade_m to 2 fade_m) and in ~40 m low-frequency patches. 0 / 0 = 1.
+float rock_detail_fade(float3 world_pos, float3 camera_pos, float fade_m, float patchiness) {
+    float w = 1.0f;
+    if (fade_m > 0.0f) {
+        w *= saturate(2.0f - length(world_pos - camera_pos) / fade_m);
+    }
+    if (patchiness > 0.0f) {
+        float patch = pn_value3(world_pos * 0.025f + 17.3f, 28u) * 0.7f + pn_value3(world_pos * 0.07f, 29u) * 0.3f;
+        w *= lerp(1.0f, smoothstep(0.35f, 0.65f, patch), saturate(patchiness));
+    }
+    return w;
+}
+
 // Rock detail of steep terrain (strength * steep weight `w`): strata, fracture network, streaks.
 // `scale` multiplies every feature size (1 = ~1.5 m strata, ~2.5 m fracture cells).
 void apply_rock_detail(float3 world_pos, float3 geo_n, float footprint_m, float strength, float scale, float w,
@@ -85,7 +100,11 @@ void apply_rock_detail(float3 world_pos, float3 geo_n, float footprint_m, float 
     float t = y - band;
     float tone = pn_hash01(int3(int(band), 0, 0), 23u);
     float tone2 = pn_hash01(int3(int(band), 1, 0), 23u);
-    albedo *= lerp(0.82f, 1.12f, tone) * (1.0f + 0.06f * (tone2 * 2.0f - 1.0f) * float3(1.0f, 0.2f, -0.8f));
+    // ECR-G16: the band tone follows strength * weight like every other term (it was applied at
+    // full contrast, so rock_detail 0.4 and 1.0 showed the same contour-like rings and the steep /
+    // fade weight could not remove them).
+    float3 band_tone = lerp(0.82f, 1.12f, tone) * (1.0f + 0.06f * (tone2 * 2.0f - 1.0f) * float3(1.0f, 0.2f, -0.8f));
+    albedo *= lerp(float3(1.0f, 1.0f, 1.0f), band_tone, s);
     // Ledge crease at the band bottom: dark seam plus a normal kink (overhang shading).
     float seam_w = max(0.06f, footprint_m * inv / 1.5f * 1.5f);
     float seam = 1.0f - saturate(t / seam_w);

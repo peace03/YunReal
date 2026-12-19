@@ -41,7 +41,7 @@ void cs_main(uint3 id : SV_DispatchThreadID) {
         float3 irr = hit_direct_irradiance(pos, n, seed);
         float4 c = hc_lookup(pos, n);
         irr += c.a > 0.0f ? c.rgb : float3(0.0f, 0.0f, 0.0f);
-        L = terrain_albedo_at(pos.xz) * irr;
+        L = terrain_albedo_at(pos.xz) * misc.w * irr; // ECR-G14 ground bounce (1 = as is)
     } else if (hit_mesh) {
         if (!front) {
             L = float3(0.0f, 0.0f, 0.0f);

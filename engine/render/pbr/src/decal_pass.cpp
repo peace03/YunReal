@@ -33,8 +33,9 @@ struct alignas(16) DecalConstantsGpu {
     std::array<f32, 4> flags{};
     std::array<f32, 4> proc{};    // item 176: x procedural kind, y pattern scale (m), z seed
     std::array<f32, 4> uv_rect{}; // item 176 trim sheet sub-rectangle
+    std::array<f32, 4> stain{};   // ECR-G18: rgb stain albedo, a mix (0 = off)
 };
-static_assert(sizeof(DecalConstantsGpu) == 224);
+static_assert(sizeof(DecalConstantsGpu) == 240);
 
 /// Unit cube, outward faces wound clockwise: the RHI's front faces (rasterizer default), so
 /// cull_front removes the faces toward the camera and keeps the far ones.
@@ -215,6 +216,9 @@ Result<void> PbrPipeline::render_decals(rhi::IRhiDevice& device, rhi::IRhiComman
             .proc = {static_cast<f32>(decal.kind), (std::max)(decal.pattern_scale_m, 0.01f),
                      static_cast<f32>(decal.seed % 65536u), 0.0f},
             .uv_rect = decal.uv_rect,
+            .stain = {std::clamp(decal.stain_color[0], 0.0f, 1.0f), std::clamp(decal.stain_color[1], 0.0f, 1.0f),
+                      std::clamp(decal.stain_color[2], 0.0f, 1.0f),
+                      std::isfinite(decal.stain_mix) ? std::clamp(decal.stain_mix, 0.0f, 1.0f) : 0.0f},
         };
         auto slice = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(dc));
         if (!slice) {

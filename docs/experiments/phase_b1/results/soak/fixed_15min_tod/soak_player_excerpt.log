@@ -1,0 +1,203 @@
+[2026-12-19 13:20:22.639] [yunreal_player] [info] [yr_script] [시간대] 상쾌한 아침 08:30
+[2026-12-19 13:20:22.999] [yunreal_player] [info] [yr_script] [빠른 이동] 1. 협재 에메랄드 해변 & 돌담 포구 (으)로 이동합니다
+[2026-12-19 13:20:34.852] [yunreal_player] [info] [yr_script] [시간대] 한낮 12:30 (태양 방위 175°, 고도 48°)
+[2026-12-19 13:20:34.985] [yunreal_player] [info] [yr_script] [빠른 이동] 2. 서귀포 감귤 과수원 마을 (으)로 이동합니다
+[2026-12-19 13:20:35.330] [yunreal_player] [info] [soak] frame=600 vram_mb=1648.1 budget_mb=7250.0 textures=193 buffers=229 pipelines=97 accel=34 binding_sets=229 cpu_ms=6.48 gpu_ms=4.70
+[2026-12-19 13:20:46.866] [yunreal_player] [info] [yr_script] [시간대] 황금빛 오후 15:30 (태양 방위 205°, 고도 24°)
+[2026-12-19 13:20:46.980] [yunreal_player] [info] [yr_script] [빠른 이동] 3. 섭지코지 등대 & 주상절리 절벽 (으)로 이동합니다
+[2026-12-19 13:20:47.672] [yunreal_player] [info] [soak] frame=1200 vram_mb=1648.1 budget_mb=7250.0 textures=193 buffers=229 pipelines=97 accel=34 binding_sets=238 cpu_ms=8.80 gpu_ms=4.54
+[2026-12-19 13:20:58.845] [yunreal_player] [info] [yr_script] [시간대] 제주 노을 18:00 (태양 방위 252°, 고도 5.5°)
+[2026-12-19 13:20:58.962] [yunreal_player] [info] [yr_script] [빠른 이동] 4. 성산일출봉 분화구 전망대 (으)로 이동합니다
+[2026-12-19 13:21:00.527] [yunreal_player] [info] [soak] frame=1800 vram_mb=1648.1 budget_mb=7250.0 textures=193 buffers=229 pipelines=97 accel=34 binding_sets=213 cpu_ms=5.66 gpu_ms=5.27
+[2026-12-19 13:21:10.829] [yunreal_player] [info] [yr_script] [시간대] 해질녘 블루아워 18:30 (태양 방위 280°, 고도 3.5°)
+[2026-12-19 13:21:10.962] [yunreal_player] [info] [yr_script] [빠른 이동] 5. 새별오름 억새 언덕 & 소원 돌탑 (으)로 이동합니다
+[2026-12-19 13:21:13.683] [yunreal_player] [info] [soak] frame=2400 vram_mb=1666.9 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=262 cpu_ms=7.90 gpu_ms=4.65
+[2026-12-19 13:21:22.802] [yunreal_player] [info] [yr_script] [시간대] 황혼 19:00 (태양 방위 295°, 고도 -1.5°)
+[2026-12-19 13:21:22.936] [yunreal_player] [info] [yr_script] [빠른 이동] 6. 한라산 백록담 & 곶자왈 숲길 (으)로 이동합니다
+[2026-12-19 13:21:26.559] [yunreal_player] [info] [soak] frame=3000 vram_mb=1666.9 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=226 cpu_ms=7.75 gpu_ms=8.71
+[2026-12-19 13:21:32.729] [yunreal_player] [info] [yr_script] [시간대] 달밤 19:30
+[2026-12-19 13:21:34.785] [yunreal_player] [info] [yr_script] [시간대] 새벽 04:47 (태양 방위 45°, 고도 -12°)
+[2026-12-19 13:21:39.382] [yunreal_player] [info] [soak] frame=3600 vram_mb=1666.9 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=244 cpu_ms=6.39 gpu_ms=4.66
+[2026-12-19 13:21:44.710] [yunreal_player] [info] [yr_script] [시간대] 여명 05:17
+[2026-12-19 13:21:52.392] [yunreal_player] [info] [soak] frame=4200 vram_mb=1666.9 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=212 cpu_ms=9.13 gpu_ms=6.41
+[2026-12-19 13:21:56.167] [yunreal_player] [info] [yr_script] [빠른 이동] 1. 협재 에메랄드 해변 & 돌담 포구 (으)로 이동합니다
+[2026-12-19 13:22:05.076] [yunreal_player] [info] [soak] frame=4800 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=240 cpu_ms=6.32 gpu_ms=4.45
+[2026-12-19 13:22:08.041] [yunreal_player] [info] [yr_script] [시간대] 일출 06:00 (태양 방위 72°, 고도 3.5°)
+[2026-12-19 13:22:08.167] [yunreal_player] [info] [yr_script] [빠른 이동] 2. 서귀포 감귤 과수원 마을 (으)로 이동합니다
+[2026-12-19 13:22:18.401] [yunreal_player] [info] [soak] frame=5400 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=212 cpu_ms=7.08 gpu_ms=5.02
+[2026-12-19 13:22:20.051] [yunreal_player] [info] [yr_script] [시간대] 상쾌한 아침 08:30 (태양 방위 105°, 고도 30°)
+[2026-12-19 13:22:20.165] [yunreal_player] [info] [yr_script] [빠른 이동] 3. 섭지코지 등대 & 주상절리 절벽 (으)로 이동합니다
+[2026-12-19 13:22:31.157] [yunreal_player] [info] [soak] frame=6000 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=243 cpu_ms=6.84 gpu_ms=4.88
+[2026-12-19 13:22:32.054] [yunreal_player] [info] [yr_script] [시간대] 한낮 12:30 (태양 방위 175°, 고도 48°)
+[2026-12-19 13:22:32.162] [yunreal_player] [info] [yr_script] [빠른 이동] 4. 성산일출봉 분화구 전망대 (으)로 이동합니다
+[2026-12-19 13:22:44.051] [yunreal_player] [info] [yr_script] [시간대] 황금빛 오후 15:30 (태양 방위 205°, 고도 24°)
+[2026-12-19 13:22:44.186] [yunreal_player] [info] [yr_script] [빠른 이동] 5. 새별오름 억새 언덕 & 소원 돌탑 (으)로 이동합니다
+[2026-12-19 13:22:44.369] [yunreal_player] [info] [soak] frame=6600 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=214 cpu_ms=6.34 gpu_ms=5.17
+[2026-12-19 13:22:56.039] [yunreal_player] [info] [yr_script] [시간대] 제주 노을 18:00 (태양 방위 252°, 고도 5.5°)
+[2026-12-19 13:22:56.157] [yunreal_player] [info] [yr_script] [빠른 이동] 6. 한라산 백록담 & 곶자왈 숲길 (으)로 이동합니다
+[2026-12-19 13:22:57.148] [yunreal_player] [info] [soak] frame=7200 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=253 cpu_ms=8.71 gpu_ms=5.16
+[2026-12-19 13:23:08.051] [yunreal_player] [info] [yr_script] [시간대] 해질녘 블루아워 18:30 (태양 방위 280°, 고도 3.5°)
+[2026-12-19 13:23:10.764] [yunreal_player] [info] [soak] frame=7800 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=232 cpu_ms=8.02 gpu_ms=4.55
+[2026-12-19 13:23:23.523] [yunreal_player] [info] [soak] frame=8400 vram_mb=1661.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=238 cpu_ms=6.55 gpu_ms=5.28
+[2026-12-19 13:23:29.432] [yunreal_player] [info] [yr_script] [빠른 이동] 1. 협재 에메랄드 해변 & 돌담 포구 (으)로 이동합니다
+[2026-12-19 13:23:41.316] [yunreal_player] [info] [yr_script] [시간대] 황혼 19:00 (태양 방위 295°, 고도 -1.5°)
+[2026-12-19 13:23:41.448] [yunreal_player] [info] [yr_script] [빠른 이동] 2. 서귀포 감귤 과수원 마을 (으)로 이동합니다
+[2026-12-19 13:23:51.435] [yunreal_player] [info] [yr_script] [시간대] 달밤 19:30
+[2026-12-19 13:23:53.308] [yunreal_player] [info] [yr_script] [시간대] 새벽 04:47 (태양 방위 45°, 고도 -12°)
+[2026-12-19 13:23:53.483] [yunreal_player] [info] [yr_script] [빠른 이동] 3. 섭지코지 등대 & 주상절리 절벽 (으)로 이동합니다
+[2026-12-19 13:23:55.230] [yunreal_player] [info] [soak] frame=9000 vram_mb=1659.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=255 cpu_ms=11.87 gpu_ms=9.40
+[2026-12-19 13:24:03.550] [yunreal_player] [info] [yr_script] [시간대] 여명 05:17
+[2026-12-19 13:24:05.308] [yunreal_player] [info] [yr_script] [시간대] 일출 06:00 (태양 방위 72°, 고도 3.5°)
+[2026-12-19 13:24:05.436] [yunreal_player] [info] [yr_script] [빠른 이동] 4. 성산일출봉 분화구 전망대 (으)로 이동합니다
+[2026-12-19 13:24:17.328] [yunreal_player] [info] [yr_script] [시간대] 상쾌한 아침 08:30 (태양 방위 105°, 고도 30°)
+[2026-12-19 13:24:17.461] [yunreal_player] [info] [yr_script] [빠른 이동] 5. 새별오름 억새 언덕 & 소원 돌탑 (으)로 이동합니다
+[2026-12-19 13:24:29.298] [yunreal_player] [info] [yr_script] [시간대] 한낮 12:30 (태양 방위 175°, 고도 48°)
+[2026-12-19 13:24:29.480] [yunreal_player] [info] [yr_script] [빠른 이동] 6. 한라산 백록담 & 곶자왈 숲길 (으)로 이동합니다
+[2026-12-19 13:24:32.306] [yunreal_player] [info] [soak] frame=9600 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=261 cpu_ms=14.94 gpu_ms=16.13
+[2026-12-19 13:24:41.334] [yunreal_player] [info] [yr_script] [시간대] 황금빛 오후 15:30 (태양 방위 205°, 고도 24°)
+[2026-12-19 13:25:02.721] [yunreal_player] [info] [yr_script] [빠른 이동] 1. 협재 에메랄드 해변 & 돌담 포구 (으)로 이동합니다
+[2026-12-19 13:25:11.489] [yunreal_player] [info] [soak] frame=10200 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=236 cpu_ms=7.72 gpu_ms=5.37
+[2026-12-19 13:25:14.579] [yunreal_player] [info] [yr_script] [시간대] 제주 노을 18:00 (태양 방위 252°, 고도 5.5°)
+[2026-12-19 13:25:14.696] [yunreal_player] [info] [yr_script] [빠른 이동] 2. 서귀포 감귤 과수원 마을 (으)로 이동합니다
+[2026-12-19 13:25:23.974] [yunreal_player] [info] [soak] frame=10800 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=218 cpu_ms=6.51 gpu_ms=4.87
+[2026-12-19 13:25:26.563] [yunreal_player] [info] [yr_script] [시간대] 해질녘 블루아워 18:30 (태양 방위 280°, 고도 3.5°)
+[2026-12-19 13:25:26.690] [yunreal_player] [info] [yr_script] [빠른 이동] 3. 섭지코지 등대 & 주상절리 절벽 (으)로 이동합니다
+[2026-12-19 13:25:37.315] [yunreal_player] [info] [soak] frame=11400 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=221 cpu_ms=7.20 gpu_ms=8.17
+[2026-12-19 13:25:38.583] [yunreal_player] [info] [yr_script] [시간대] 황혼 19:00 (태양 방위 295°, 고도 -1.5°)
+[2026-12-19 13:25:38.700] [yunreal_player] [info] [yr_script] [빠른 이동] 4. 성산일출봉 분화구 전망대 (으)로 이동합니다
+[2026-12-19 13:25:48.522] [yunreal_player] [info] [yr_script] [시간대] 달밤 19:30
+[2026-12-19 13:25:49.986] [yunreal_player] [info] [soak] frame=12000 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=238 cpu_ms=5.75 gpu_ms=5.00
+[2026-12-19 13:25:50.558] [yunreal_player] [info] [yr_script] [시간대] 새벽 04:47 (태양 방위 45°, 고도 -12°)
+[2026-12-19 13:25:50.687] [yunreal_player] [info] [yr_script] [빠른 이동] 5. 새별오름 억새 언덕 & 소원 돌탑 (으)로 이동합니다
+[2026-12-19 13:26:00.483] [yunreal_player] [info] [yr_script] [시간대] 여명 05:17
+[2026-12-19 13:26:01.446] [yunreal_player] [info] [soak] frame=12600 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=231 cpu_ms=6.09 gpu_ms=4.09
+[2026-12-19 13:26:02.575] [yunreal_player] [info] [yr_script] [시간대] 일출 06:00 (태양 방위 72°, 고도 3.5°)
+[2026-12-19 13:26:02.696] [yunreal_player] [info] [yr_script] [빠른 이동] 6. 한라산 백록담 & 곶자왈 숲길 (으)로 이동합니다
+[2026-12-19 13:26:14.127] [yunreal_player] [info] [soak] frame=13200 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=242 cpu_ms=7.69 gpu_ms=5.28
+[2026-12-19 13:26:14.555] [yunreal_player] [info] [yr_script] [시간대] 상쾌한 아침 08:30 (태양 방위 105°, 고도 30°)
+[2026-12-19 13:26:27.880] [yunreal_player] [info] [soak] frame=13800 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=214 cpu_ms=8.04 gpu_ms=6.03
+[2026-12-19 13:26:35.940] [yunreal_player] [info] [yr_script] [빠른 이동] 1. 협재 에메랄드 해변 & 돌담 포구 (으)로 이동합니다
+[2026-12-19 13:26:41.596] [yunreal_player] [info] [soak] frame=14400 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=240 cpu_ms=6.75 gpu_ms=5.65
+[2026-12-19 13:26:47.802] [yunreal_player] [info] [yr_script] [시간대] 한낮 12:30 (태양 방위 175°, 고도 48°)
+[2026-12-19 13:26:47.935] [yunreal_player] [info] [yr_script] [빠른 이동] 2. 서귀포 감귤 과수원 마을 (으)로 이동합니다
+[2026-12-19 13:26:53.437] [yunreal_player] [info] [soak] frame=15000 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=211 cpu_ms=6.28 gpu_ms=4.76
+[2026-12-19 13:26:59.783] [yunreal_player] [info] [yr_script] [시간대] 황금빛 오후 15:30 (태양 방위 205°, 고도 24°)
+[2026-12-19 13:26:59.916] [yunreal_player] [info] [yr_script] [빠른 이동] 3. 섭지코지 등대 & 주상절리 절벽 (으)로 이동합니다
+[2026-12-19 13:27:05.780] [yunreal_player] [info] [soak] frame=15600 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=247 cpu_ms=6.68 gpu_ms=4.55
+[2026-12-19 13:27:11.788] [yunreal_player] [info] [yr_script] [시간대] 제주 노을 18:00 (태양 방위 252°, 고도 5.5°)
+[2026-12-19 13:27:11.922] [yunreal_player] [info] [yr_script] [빠른 이동] 4. 성산일출봉 분화구 전망대 (으)로 이동합니다
+[2026-12-19 13:27:19.027] [yunreal_player] [info] [soak] frame=16200 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=212 cpu_ms=6.15 gpu_ms=6.69
+[2026-12-19 13:27:23.789] [yunreal_player] [info] [yr_script] [시간대] 해질녘 블루아워 18:30 (태양 방위 280°, 고도 3.5°)
+[2026-12-19 13:27:23.932] [yunreal_player] [info] [yr_script] [빠른 이동] 5. 새별오름 억새 언덕 & 소원 돌탑 (으)로 이동합니다
+[2026-12-19 13:27:32.040] [yunreal_player] [info] [soak] frame=16800 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=245 cpu_ms=7.25 gpu_ms=4.63
+[2026-12-19 13:27:35.806] [yunreal_player] [info] [yr_script] [시간대] 황혼 19:00 (태양 방위 295°, 고도 -1.5°)
+[2026-12-19 13:27:35.928] [yunreal_player] [info] [yr_script] [빠른 이동] 6. 한라산 백록담 & 곶자왈 숲길 (으)로 이동합니다
+[2026-12-19 13:27:45.415] [yunreal_player] [info] [soak] frame=17400 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=238 cpu_ms=6.38 gpu_ms=4.84
+[2026-12-19 13:27:45.735] [yunreal_player] [info] [yr_script] [시간대] 달밤 19:30
+[2026-12-19 13:27:47.784] [yunreal_player] [info] [yr_script] [시간대] 새벽 04:47 (태양 방위 45°, 고도 -12°)
+[2026-12-19 13:27:57.726] [yunreal_player] [info] [yr_script] [시간대] 여명 05:17
+[2026-12-19 13:27:57.970] [yunreal_player] [info] [soak] frame=18000 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=240 cpu_ms=6.24 gpu_ms=6.32
+[2026-12-19 13:28:09.180] [yunreal_player] [info] [yr_script] [빠른 이동] 1. 협재 에메랄드 해변 & 돌담 포구 (으)로 이동합니다
+[2026-12-19 13:28:10.938] [yunreal_player] [info] [soak] frame=18600 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=212 cpu_ms=6.17 gpu_ms=4.24
+[2026-12-19 13:28:21.060] [yunreal_player] [info] [yr_script] [시간대] 일출 06:00 (태양 방위 72°, 고도 3.5°)
+[2026-12-19 13:28:21.185] [yunreal_player] [info] [yr_script] [빠른 이동] 2. 서귀포 감귤 과수원 마을 (으)로 이동합니다
+[2026-12-19 13:28:23.704] [yunreal_player] [info] [soak] frame=19200 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=238 cpu_ms=5.96 gpu_ms=4.61
+[2026-12-19 13:28:33.057] [yunreal_player] [info] [yr_script] [시간대] 상쾌한 아침 08:30 (태양 방위 105°, 고도 30°)
+[2026-12-19 13:28:33.165] [yunreal_player] [info] [yr_script] [빠른 이동] 3. 섭지코지 등대 & 주상절리 절벽 (으)로 이동합니다
+[2026-12-19 13:28:36.876] [yunreal_player] [info] [soak] frame=19800 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=211 cpu_ms=5.99 gpu_ms=4.83
+[2026-12-19 13:28:45.018] [yunreal_player] [info] [yr_script] [시간대] 한낮 12:30 (태양 방위 175°, 고도 48°)
+[2026-12-19 13:28:45.157] [yunreal_player] [info] [yr_script] [빠른 이동] 4. 성산일출봉 분화구 전망대 (으)로 이동합니다
+[2026-12-19 13:28:49.998] [yunreal_player] [info] [soak] frame=20400 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=238 cpu_ms=5.45 gpu_ms=5.12
+[2026-12-19 13:28:57.019] [yunreal_player] [info] [yr_script] [시간대] 황금빛 오후 15:30 (태양 방위 205°, 고도 24°)
+[2026-12-19 13:28:57.155] [yunreal_player] [info] [yr_script] [빠른 이동] 5. 새별오름 억새 언덕 & 소원 돌탑 (으)로 이동합니다
+[2026-12-19 13:29:03.028] [yunreal_player] [info] [soak] frame=21000 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=230 cpu_ms=6.91 gpu_ms=4.45
+[2026-12-19 13:29:09.035] [yunreal_player] [info] [yr_script] [시간대] 제주 노을 18:00 (태양 방위 252°, 고도 5.5°)
+[2026-12-19 13:29:09.143] [yunreal_player] [info] [yr_script] [빠른 이동] 6. 한라산 백록담 & 곶자왈 숲길 (으)로 이동합니다
+[2026-12-19 13:29:15.775] [yunreal_player] [info] [soak] frame=21600 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=233 cpu_ms=6.41 gpu_ms=5.09
+[2026-12-19 13:29:21.023] [yunreal_player] [info] [yr_script] [시간대] 해질녘 블루아워 18:30 (태양 방위 280°, 고도 3.5°)
+[2026-12-19 13:29:27.194] [yunreal_player] [info] [soak] frame=22200 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=234 cpu_ms=5.21 gpu_ms=4.43
+[2026-12-19 13:29:39.295] [yunreal_player] [info] [soak] frame=22800 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=216 cpu_ms=6.44 gpu_ms=5.42
+[2026-12-19 13:29:42.418] [yunreal_player] [info] [yr_script] [빠른 이동] 1. 협재 에메랄드 해변 & 돌담 포구 (으)로 이동합니다
+[2026-12-19 13:29:51.908] [yunreal_player] [info] [soak] frame=23400 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=236 cpu_ms=7.50 gpu_ms=5.80
+[2026-12-19 13:29:54.286] [yunreal_player] [info] [yr_script] [시간대] 황혼 19:00 (태양 방위 295°, 고도 -1.5°)
+[2026-12-19 13:29:54.410] [yunreal_player] [info] [yr_script] [빠른 이동] 2. 서귀포 감귤 과수원 마을 (으)로 이동합니다
+[2026-12-19 13:30:04.215] [yunreal_player] [info] [yr_script] [시간대] 달밤 19:30
+[2026-12-19 13:30:04.710] [yunreal_player] [info] [soak] frame=24000 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=221 cpu_ms=7.43 gpu_ms=4.77
+[2026-12-19 13:30:06.297] [yunreal_player] [info] [yr_script] [시간대] 새벽 04:47 (태양 방위 45°, 고도 -12°)
+[2026-12-19 13:30:06.422] [yunreal_player] [info] [yr_script] [빠른 이동] 3. 섭지코지 등대 & 주상절리 절벽 (으)로 이동합니다
+[2026-12-19 13:30:16.222] [yunreal_player] [info] [yr_script] [시간대] 여명 05:17
+[2026-12-19 13:30:16.300] [yunreal_player] [info] [soak] frame=24600 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=217 cpu_ms=6.81 gpu_ms=4.71
+[2026-12-19 13:30:18.283] [yunreal_player] [info] [yr_script] [시간대] 일출 06:00 (태양 방위 72°, 고도 3.5°)
+[2026-12-19 13:30:18.401] [yunreal_player] [info] [yr_script] [빠른 이동] 4. 성산일출봉 분화구 전망대 (으)로 이동합니다
+[2026-12-19 13:30:28.724] [yunreal_player] [info] [soak] frame=25200 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=246 cpu_ms=6.50 gpu_ms=4.84
+[2026-12-19 13:30:30.275] [yunreal_player] [info] [yr_script] [시간대] 상쾌한 아침 08:30 (태양 방위 105°, 고도 30°)
+[2026-12-19 13:30:30.388] [yunreal_player] [info] [yr_script] [빠른 이동] 5. 새별오름 억새 언덕 & 소원 돌탑 (으)로 이동합니다
+[2026-12-19 13:30:40.896] [yunreal_player] [info] [soak] frame=25800 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=234 cpu_ms=8.61 gpu_ms=4.32
+[2026-12-19 13:30:42.266] [yunreal_player] [info] [yr_script] [시간대] 한낮 12:30 (태양 방위 175°, 고도 48°)
+[2026-12-19 13:30:42.402] [yunreal_player] [info] [yr_script] [빠른 이동] 6. 한라산 백록담 & 곶자왈 숲길 (으)로 이동합니다
+[2026-12-19 13:30:53.261] [yunreal_player] [info] [soak] frame=26400 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=243 cpu_ms=6.67 gpu_ms=5.14
+[2026-12-19 13:30:54.249] [yunreal_player] [info] [yr_script] [시간대] 황금빛 오후 15:30 (태양 방위 205°, 고도 24°)
+[2026-12-19 13:31:06.109] [yunreal_player] [info] [soak] frame=27000 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=227 cpu_ms=7.63 gpu_ms=4.98
+[2026-12-19 13:31:15.661] [yunreal_player] [info] [yr_script] [빠른 이동] 1. 협재 에메랄드 해변 & 돌담 포구 (으)로 이동합니다
+[2026-12-19 13:31:18.896] [yunreal_player] [info] [soak] frame=27600 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=230 cpu_ms=7.35 gpu_ms=5.47
+[2026-12-19 13:31:27.501] [yunreal_player] [info] [yr_script] [시간대] 제주 노을 18:00 (태양 방위 252°, 고도 5.5°)
+[2026-12-19 13:31:27.630] [yunreal_player] [info] [yr_script] [빠른 이동] 2. 서귀포 감귤 과수원 마을 (으)로 이동합니다
+[2026-12-19 13:31:31.578] [yunreal_player] [info] [soak] frame=28200 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=234 cpu_ms=6.41 gpu_ms=4.92
+[2026-12-19 13:31:39.506] [yunreal_player] [info] [yr_script] [시간대] 해질녘 블루아워 18:30 (태양 방위 280°, 고도 3.5°)
+[2026-12-19 13:31:39.624] [yunreal_player] [info] [yr_script] [빠른 이동] 3. 섭지코지 등대 & 주상절리 절벽 (으)로 이동합니다
+[2026-12-19 13:31:44.440] [yunreal_player] [info] [soak] frame=28800 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=216 cpu_ms=5.35 gpu_ms=4.72
+[2026-12-19 13:31:51.492] [yunreal_player] [info] [yr_script] [시간대] 황혼 19:00 (태양 방위 295°, 고도 -1.5°)
+[2026-12-19 13:31:51.614] [yunreal_player] [info] [yr_script] [빠른 이동] 4. 성산일출봉 분화구 전망대 (으)로 이동합니다
+[2026-12-19 13:31:57.372] [yunreal_player] [info] [soak] frame=29400 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=244 cpu_ms=6.28 gpu_ms=5.43
+[2026-12-19 13:32:01.416] [yunreal_player] [info] [yr_script] [시간대] 달밤 19:30
+[2026-12-19 13:32:03.498] [yunreal_player] [info] [yr_script] [시간대] 새벽 04:47 (태양 방위 45°, 고도 -12°)
+[2026-12-19 13:32:03.622] [yunreal_player] [info] [yr_script] [빠른 이동] 5. 새별오름 억새 언덕 & 소원 돌탑 (으)로 이동합니다
+[2026-12-19 13:32:10.135] [yunreal_player] [info] [soak] frame=30000 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=269 cpu_ms=7.17 gpu_ms=4.25
+[2026-12-19 13:32:13.432] [yunreal_player] [info] [yr_script] [시간대] 여명 05:17
+[2026-12-19 13:32:15.485] [yunreal_player] [info] [yr_script] [시간대] 일출 06:00 (태양 방위 72°, 고도 3.5°)
+[2026-12-19 13:32:15.610] [yunreal_player] [info] [yr_script] [빠른 이동] 6. 한라산 백록담 & 곶자왈 숲길 (으)로 이동합니다
+[2026-12-19 13:32:21.343] [yunreal_player] [info] [soak] frame=30600 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=236 cpu_ms=5.97 gpu_ms=5.21
+[2026-12-19 13:32:27.474] [yunreal_player] [info] [yr_script] [시간대] 상쾌한 아침 08:30 (태양 방위 105°, 고도 30°)
+[2026-12-19 13:32:32.430] [yunreal_player] [info] [soak] frame=31200 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=241 cpu_ms=5.61 gpu_ms=4.64
+[2026-12-19 13:32:43.349] [yunreal_player] [info] [soak] frame=31800 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=234 cpu_ms=7.58 gpu_ms=4.76
+[2026-12-19 13:32:48.859] [yunreal_player] [info] [yr_script] [빠른 이동] 1. 협재 에메랄드 해변 & 돌담 포구 (으)로 이동합니다
+[2026-12-19 13:32:54.521] [yunreal_player] [info] [soak] frame=32400 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=217 cpu_ms=5.57 gpu_ms=4.65
+[2026-12-19 13:33:00.726] [yunreal_player] [info] [yr_script] [시간대] 한낮 12:30 (태양 방위 175°, 고도 48°)
+[2026-12-19 13:33:00.864] [yunreal_player] [info] [yr_script] [빠른 이동] 2. 서귀포 감귤 과수원 마을 (으)로 이동합니다
+[2026-12-19 13:33:05.498] [yunreal_player] [info] [soak] frame=33000 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=234 cpu_ms=6.55 gpu_ms=4.78
+[2026-12-19 13:33:12.717] [yunreal_player] [info] [yr_script] [시간대] 황금빛 오후 15:30 (태양 방위 205°, 고도 24°)
+[2026-12-19 13:33:12.842] [yunreal_player] [info] [yr_script] [빠른 이동] 3. 섭지코지 등대 & 주상절리 절벽 (으)로 이동합니다
+[2026-12-19 13:33:16.887] [yunreal_player] [info] [soak] frame=33600 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=215 cpu_ms=6.94 gpu_ms=4.38
+[2026-12-19 13:33:24.712] [yunreal_player] [info] [yr_script] [시간대] 제주 노을 18:00 (태양 방위 252°, 고도 5.5°)
+[2026-12-19 13:33:24.849] [yunreal_player] [info] [yr_script] [빠른 이동] 4. 성산일출봉 분화구 전망대 (으)로 이동합니다
+[2026-12-19 13:33:28.244] [yunreal_player] [info] [soak] frame=34200 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=234 cpu_ms=5.76 gpu_ms=4.83
+[2026-12-19 13:33:36.716] [yunreal_player] [info] [yr_script] [시간대] 해질녘 블루아워 18:30 (태양 방위 280°, 고도 3.5°)
+[2026-12-19 13:33:36.859] [yunreal_player] [info] [yr_script] [빠른 이동] 5. 새별오름 억새 언덕 & 소원 돌탑 (으)로 이동합니다
+[2026-12-19 13:33:39.613] [yunreal_player] [info] [soak] frame=34800 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=247 cpu_ms=5.74 gpu_ms=4.67
+[2026-12-19 13:33:48.719] [yunreal_player] [info] [yr_script] [시간대] 황혼 19:00 (태양 방위 295°, 고도 -1.5°)
+[2026-12-19 13:33:48.841] [yunreal_player] [info] [yr_script] [빠른 이동] 6. 한라산 백록담 & 곶자왈 숲길 (으)로 이동합니다
+[2026-12-19 13:33:50.743] [yunreal_player] [info] [soak] frame=35400 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=216 cpu_ms=8.96 gpu_ms=5.51
+[2026-12-19 13:33:58.645] [yunreal_player] [info] [yr_script] [시간대] 달밤 19:30
+[2026-12-19 13:34:00.701] [yunreal_player] [info] [yr_script] [시간대] 새벽 04:47 (태양 방위 45°, 고도 -12°)
+[2026-12-19 13:34:02.367] [yunreal_player] [info] [soak] frame=36000 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=246 cpu_ms=5.63 gpu_ms=4.43
+[2026-12-19 13:34:10.631] [yunreal_player] [info] [yr_script] [시간대] 여명 05:17
+[2026-12-19 13:34:13.793] [yunreal_player] [info] [soak] frame=36600 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=212 cpu_ms=6.56 gpu_ms=4.44
+[2026-12-19 13:34:22.097] [yunreal_player] [info] [yr_script] [빠른 이동] 1. 협재 에메랄드 해변 & 돌담 포구 (으)로 이동합니다
+[2026-12-19 13:34:25.472] [yunreal_player] [info] [soak] frame=37200 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=240 cpu_ms=5.88 gpu_ms=4.28
+[2026-12-19 13:34:33.970] [yunreal_player] [info] [yr_script] [시간대] 일출 06:00 (태양 방위 72°, 고도 3.5°)
+[2026-12-19 13:34:34.086] [yunreal_player] [info] [yr_script] [빠른 이동] 2. 서귀포 감귤 과수원 마을 (으)로 이동합니다
+[2026-12-19 13:34:36.464] [yunreal_player] [info] [soak] frame=37800 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=211 cpu_ms=6.74 gpu_ms=4.77
+[2026-12-19 13:34:45.981] [yunreal_player] [info] [yr_script] [시간대] 상쾌한 아침 08:30 (태양 방위 105°, 고도 30°)
+[2026-12-19 13:34:46.096] [yunreal_player] [info] [yr_script] [빠른 이동] 3. 섭지코지 등대 & 주상절리 절벽 (으)로 이동합니다
+[2026-12-19 13:34:47.545] [yunreal_player] [info] [soak] frame=38400 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=241 cpu_ms=9.01 gpu_ms=4.91
+[2026-12-19 13:34:57.965] [yunreal_player] [info] [yr_script] [시간대] 한낮 12:30 (태양 방위 175°, 고도 48°)
+[2026-12-19 13:34:58.077] [yunreal_player] [info] [yr_script] [빠른 이동] 4. 성산일출봉 분화구 전망대 (으)로 이동합니다
+[2026-12-19 13:34:58.544] [yunreal_player] [info] [soak] frame=39000 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=228 cpu_ms=6.10 gpu_ms=4.97
+[2026-12-19 13:35:09.674] [yunreal_player] [info] [soak] frame=39600 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=240 cpu_ms=7.14 gpu_ms=5.39
+[2026-12-19 13:35:09.967] [yunreal_player] [info] [yr_script] [시간대] 황금빛 오후 15:30 (태양 방위 205°, 고도 24°)
+[2026-12-19 13:35:10.086] [yunreal_player] [info] [yr_script] [빠른 이동] 5. 새별오름 억새 언덕 & 소원 돌탑 (으)로 이동합니다
+[2026-12-19 13:35:20.710] [yunreal_player] [info] [soak] frame=40200 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=234 cpu_ms=6.38 gpu_ms=4.80
+[2026-12-19 13:35:21.962] [yunreal_player] [info] [yr_script] [시간대] 제주 노을 18:00 (태양 방위 252°, 고도 5.5°)
+[2026-12-19 13:35:22.084] [yunreal_player] [info] [yr_script] [빠른 이동] 6. 한라산 백록담 & 곶자왈 숲길 (으)로 이동합니다
+[2026-12-19 13:35:32.099] [yunreal_player] [info] [soak] frame=40800 vram_mb=1663.2 budget_mb=7250.0 textures=195 buffers=229 pipelines=101 accel=34 binding_sets=221 cpu_ms=6.09 gpu_ms=4.64
+[2026-12-19 13:35:33.972] [yunreal_player] [info] [yr_script] [시간대] 해질녘 블루아워 18:30 (태양 방위 280°, 고도 3.5°)

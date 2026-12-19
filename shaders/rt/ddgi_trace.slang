@@ -46,7 +46,7 @@ void cs_main(uint3 gid : SV_GroupID, uint3 tid : SV_GroupThreadID) {
     if (t_terrain >= 0.0f) {
         float3 pos = o + d * t_terrain;
         float3 n = terrain_normal(pos.xz);
-        float3 albedo = terrain_albedo_at(pos.xz);
+        float3 albedo = terrain_albedo_at(pos.xz) * misc.w; // ECR-G14 ground bounce (1 = as is)
         result = float4(clamp_radiance(shade_diffuse_hit(pos, n, d, albedo, seed)), t_terrain);
     } else if (hit_mesh) {
         if (!front) {

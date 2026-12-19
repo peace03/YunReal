@@ -194,6 +194,21 @@ struct EngineRuntime::Impl {
     audio::AudioEngine audio_engine;
     bool audio_initialized = false;
     bool audio_occlusion_installed = false;
+    /// ECR-A02: CPU copy of the first Terrain's splat maps + heights for footstep hardness (loaded
+    /// only when a layer sets footstep_hardness; key = its asset identity).
+    struct FootstepSurface {
+        std::string key;
+        bool valid = false;
+        std::vector<asset::ImageRgba8> splats;
+        std::vector<f32> heights;
+    };
+    FootstepSurface footstep_surface;
+    [[nodiscard]] f32 footstep_hardness_at(const Vec3& position);
+    /// ECR-A01: static mesh colliders + terrain heightfields handed to the acoustics (only while an
+    /// AudioListener has acoustics on); rebuilt when their signature changes.
+    u64 acoustic_mesh_signature = 0;
+    u32 acoustic_mesh_check = 0;
+    void update_acoustic_meshes();
     u64 audio_listener_entity = 0; // active AudioListener, skipped by the occlusion ray
     /// AudioEngine::update + physics-raycast occlusion query (runtime_audio.cpp).
     [[nodiscard]] Result<void> update_audio(f32 dt);
@@ -250,6 +265,7 @@ struct EngineRuntime::Impl {
     FileStampCache terrain_files; ///< outside terrain_gpu: a rebuild keeps the throttle
     bool warned_terrain_bc = false; ///< compress_layers on a device without BC (warned once)
     std::vector<u64> warned_extra_terrains; ///< ignored Terrain entities already warned about
+    std::unordered_set<std::string> warned_part_materials; ///< ECR-G15 "mesh\npart" keys matching nothing
     FoliageGpuState foliage_gpu;
     FileStampCache foliage_files;
     FoliageWindClock foliage_wind;
@@ -416,6 +432,7 @@ struct EngineRuntime::Impl {
     void retry_failed_textures() {
         std::erase_if(texture_cache, [](const auto& entry) { return !entry.second.is_valid(); });
     }
+    void log_resource_stats_if_due();
     [[nodiscard]] u64 material_texture_bytes() const noexcept {
         u64 total = 0;
         for (const auto& [key, tex] : texture_cache) total += device->texture_memory_bytes(tex);
@@ -518,6 +535,9 @@ struct FoliageMergedMesh {
 
 [[nodiscard]] FoliagePartAssignment assign_foliage_part_materials(std::span<const FoliagePartNames> parts,
                                                                   std::span<const ecs::FoliagePartMaterial> overrides);
+/// ECR-G15: whether a part_materials key names this part (glTF material, glTF mesh or "#<index>").
+[[nodiscard]] bool part_material_matches(const ecs::FoliagePartMaterial& o, const FoliagePartNames& part,
+                                         usize part_index);
 
 /// Uploads a `.yun.mat` texture (path, srgb) through a runtime's texture cache.
 using MaterialTextureLoader =

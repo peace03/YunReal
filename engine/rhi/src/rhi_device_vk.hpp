@@ -34,6 +34,8 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <string>
+#include <string_view>
 #include <tuple>
 #include <vector>
 
@@ -310,6 +312,28 @@ private:
 
     [[nodiscard]] Result<void> submit_command_list(RhiCommandListVk& cmd_list,
                                                      bool internal_upload);
+    [[nodiscard]] Result<void> submit_impl(RhiCommandListVk& cmd_list);
+
+public:
+    /// ECR-R01 (rhi_device_fault_vk.cpp): acceleration structure address book for fault reports.
+    void note_accel_struct(const nvrhi::rt::IAccelStruct& as, bool top_level, std::string_view name);
+    void note_accel_struct_destroyed(u64 address);
+    /// Logs (once) that the device was lost at `where`, with the VK_EXT_device_fault report.
+    void report_device_lost(std::string_view where) noexcept;
+
+private:
+    [[nodiscard]] std::string describe_device_fault();
+    struct AccelRange {
+        u64 address = 0;
+        std::string name;
+        bool top_level = false;
+        u64 destroyed_after_submission = 0; ///< 0 = live
+    };
+    std::mutex accel_range_mutex_;
+    std::vector<AccelRange> accel_ranges_;
+    usize destroyed_accel_ranges_ = 0;
+    bool device_fault_supported_ = false;
+    bool device_lost_reported_ = false;
     [[nodiscard]] bool wait_idle_checked();
     [[nodiscard]] Result<void> create_swapchain_resources();
     void destroy_swapchain_resources();
@@ -421,8 +445,24 @@ public:
         return static_cast<u32>(std::clamp<u64>((256ull * 1024ull) / size_class, 8ull, 1024ull));
     }
 
+    /// ECR-R01: user command lists open between begin() and end(). While any records, the
+    /// completed epoch stays put (wait_idle or a nested submit only defer the sample), so arena
+    /// pages handed out earlier in that recording are never recycled under it.
+    void note_user_list_recording(bool recording) noexcept {
+        if (recording) {
+            ++recording_user_lists_;
+        } else if (recording_user_lists_ > 0) {
+            --recording_user_lists_;
+        }
+    }
+    [[nodiscard]] u64 deferred_epoch_samples() const noexcept { return deferred_epoch_samples_; }
+    [[nodiscard]] RhiResourceStats resource_stats() const override;
+
 private:
     void sample_completed_epoch();
+    u32 recording_user_lists_ = 0;
+    u64 deferred_epoch_samples_ = 0;
+    bool memory_budget_supported_ = false;
 
     std::vector<u64> user_submission_ids_; // submitted user work not yet seen completed
     u64 completed_epoch_ = 0;

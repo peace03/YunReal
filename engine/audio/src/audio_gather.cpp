@@ -23,8 +23,16 @@ constexpr u32 kGeometryCheckFrames = 30;
 struct EnvDrive {
     bool wind = false;
     f32 wind_strength = 1.0f, gust = 0.5f;
-    bool water = false;
-    f32 sea_wind = 8.0f, wave_height = 0.6f, wave_length = 40.0f, whitecaps = 0.0f;
+    /// ECR-A03: every visible WaterSurface; proc:waves picks the one at / nearest to its source.
+    struct Water {
+        u64 entity = 0;
+        f32 x = 0.0f, z = 0.0f; // entity world XZ (disc center)
+        f32 radius = 0.0f;
+        std::array<f32, 4> bounds{};
+        bool bounded = false;
+        f32 wind = 0.0f, height = 0.0f, length = 0.0f, caps = 0.0f;
+    };
+    std::vector<Water> waters;
     bool wet = false;
     f32 rain = 0.0f, wetness = 0.0f, puddles = 0.0f;
 };
@@ -37,13 +45,21 @@ EnvDrive read_env(flecs::world& w) {
         d.wind_strength = ws.enabled ? ws.strength : 0.0f;
         d.gust = ws.gust_strength;
     });
-    w.each<ecs::WaterSurface>([&](flecs::entity, const ecs::WaterSurface& s) {
-        if (d.water || !s.visible) return;
-        d.water = true;
-        d.sea_wind = s.wind_speed_mps;
-        d.wave_height = s.wave_height_m;
-        d.wave_length = s.wave_length_m;
-        d.whitecaps = s.whitecaps_from_wind ? 1.0f : 0.0f;
+    w.each<ecs::WaterSurface>([&](flecs::entity e, const ecs::WaterSurface& s) {
+        if (!s.visible) return;
+        EnvDrive::Water wd;
+        wd.entity = e.id();
+        const Mat4 m = ecs::world_matrix(e);
+        wd.x = m[3][0];
+        wd.z = m[3][2];
+        wd.radius = s.radius_m;
+        wd.bounds = s.bounds_xz;
+        wd.bounded = s.radius_m > 0.0f || (s.bounds_xz[2] > s.bounds_xz[0] && s.bounds_xz[3] > s.bounds_xz[1]);
+        wd.wind = s.wind_speed_mps;
+        wd.height = s.wave_height_m;
+        wd.length = s.wave_length_m;
+        wd.caps = s.whitecaps_from_wind ? 1.0f : 0.0f;
+        d.waters.push_back(wd);
     });
     w.each<ecs::SurfaceWetness>([&](flecs::entity, const ecs::SurfaceWetness& s) {
         if (d.wet || !s.enabled) return;
@@ -77,6 +93,47 @@ void set_slot(std::array<f32, kProceduralSlots>& drive, u32& mask, u32 slot, f32
     }
 }
 
+/// ECR-A03: the water body a proc:waves source at `e` hears: its own WaterSurface, else the nearest
+/// bounded body (lake / pool) whose edge is within kLakeReachM, else the first unbounded one (ocean),
+/// else the nearest bounded body. Before this every source took the first visible body in entity
+/// order (a crater lake could drive the sea shore).
+const EnvDrive::Water* water_for(const EnvDrive& env, flecs::entity e) {
+    constexpr f32 kLakeReachM = 30.0f;
+    if (env.waters.empty()) return nullptr;
+    const u64 id = e.is_valid() ? e.id() : 0u;
+    for (const auto& wd : env.waters) {
+        if (wd.entity == id) return &wd;
+    }
+    const ecs::Transform* tp = e.is_valid() ? e.try_get<ecs::Transform>() : nullptr;
+    if (tp == nullptr) return &env.waters.front();
+    const f32 px = tp->position[0], pz = tp->position[2];
+    const auto edge_distance = [&](const EnvDrive::Water& wd) {
+        f32 dist = 0.0f;
+        if (wd.radius > 0.0f) dist = (std::max)(dist, std::hypot(px - wd.x, pz - wd.z) - wd.radius);
+        if (wd.bounds[2] > wd.bounds[0] && wd.bounds[3] > wd.bounds[1]) {
+            const f32 dx = (std::max)({wd.bounds[0] - px, 0.0f, px - wd.bounds[2]});
+            const f32 dz = (std::max)({wd.bounds[1] - pz, 0.0f, pz - wd.bounds[3]});
+            dist = (std::max)(dist, std::hypot(dx, dz));
+        }
+        return dist;
+    };
+    const EnvDrive::Water* lake = nullptr;
+    f32 best = 0.0f;
+    for (const auto& wd : env.waters) {
+        if (!wd.bounded) continue;
+        const f32 dist = edge_distance(wd);
+        if (lake == nullptr || dist < best) {
+            lake = &wd;
+            best = dist;
+        }
+    }
+    if (lake != nullptr && best <= kLakeReachM) return lake;
+    for (const auto& wd : env.waters) {
+        if (!wd.bounded) return &wd;
+    }
+    return lake;
+}
+
 /// Fills the drive slots of a procedural clip from the engine state (see procedural_presets.cpp).
 void fill_drive(u8 kind, const EnvDrive& env, flecs::entity e, std::array<f32, kProceduralSlots>& drive, u32& mask) {
     switch (kind) {
@@ -88,11 +145,11 @@ void fill_drive(u8 kind, const EnvDrive& env, flecs::entity e, std::array<f32, k
         }
         break;
     case kWaves:
-        if (env.water) {
-            set_slot(drive, mask, 0, env.sea_wind);
-            set_slot(drive, mask, 1, env.wave_height);
-            set_slot(drive, mask, 2, env.wave_length);
-            set_slot(drive, mask, 3, env.whitecaps);
+        if (const EnvDrive::Water* wd = water_for(env, e)) {
+            set_slot(drive, mask, 0, wd->wind);
+            set_slot(drive, mask, 1, wd->height);
+            set_slot(drive, mask, 2, wd->length);
+            set_slot(drive, mask, 3, wd->caps);
         }
         break;
     case kRain:
@@ -235,6 +292,10 @@ void AudioEngine::Impl::gather(ecs::World& world, f32 dt, bool full, FrameInput&
                 }
                 speed = std::isfinite(speed) && speed < 50.0f ? speed : 0.0f; // teleports never step
                 set_slot(s.drive, s.drive_mask, 2, speed);
+                if (surface_hardness_query) { // ECR-A02: terrain layer under the walker
+                    const f32 h = surface_hardness_query(pos);
+                    if (h >= 0.0f) set_slot(s.drive, s.drive_mask, 0, (std::min)(h, 1.0f));
+                }
                 if (grounded && speed > 0.2f) {
                     mir.stride_accum += speed * dt;
                     while (mir.stride_accum >= mir.stride) {
@@ -349,19 +410,24 @@ void AudioEngine::Impl::gather(ecs::World& world, f32 dt, bool full, FrameInput&
             Vec3 axes[3] = {Vec3(m[0]), Vec3(m[1]), Vec3(m[2])};
             AcousticBox b;
             b.center = Vec3(m[3]);
+            b.absorption = std::isfinite(c.acoustic_absorption) ? std::clamp(c.acoustic_absorption, 0.0f, 1.0f) : 0.1f;
+            b.transmission_db = std::isfinite(c.acoustic_transmission_db) ? (std::min)(c.acoustic_transmission_db, 0.0f) : -30.0f;
             Vec3 scale(glm::length(axes[0]), glm::length(axes[1]), glm::length(axes[2]));
             if (!(scale.x > 1e-6f && scale.y > 1e-6f && scale.z > 1e-6f) || !finite_v(b.center)) return;
             b.rotation = glm::quat_cast(Mat3(axes[0] / scale.x, axes[1] / scale.y, axes[2] / scale.z));
             b.half_extents = Vec3(c.half_extents[0], c.half_extents[1], c.half_extents[2]) * scale;
             for (const f32 v : {b.center.x, b.center.y, b.center.z, b.half_extents.x, b.half_extents.y,
-                                b.half_extents.z, b.rotation.x, b.rotation.y, b.rotation.z, b.rotation.w}) {
+                                b.half_extents.z, b.rotation.x, b.rotation.y, b.rotation.z, b.rotation.w,
+                                b.absorption, b.transmission_db}) {
                 h = hash_mix(h, v);
             }
             boxes.push_back(b);
         });
+        h = hash_mix(h, static_cast<f32>(game.static_meshes_version)); // ECR-A01 meshes / terrain
         if (h != game.geometry_hash) {
             game.geometry_hash = h;
             out.geometry_boxes = std::move(boxes);
+            out.geometry_meshes = game.static_meshes;
             out.geometry_changed = true;
         }
     }

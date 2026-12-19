@@ -181,6 +181,7 @@ Result<AccelStructHandle> RhiDeviceVk::create_bottom_level_as(const BlasDesc& de
     if (!as) {
         return make_error(ErrorCode::RhiError, "Failed to create NVRHI bottom-level AS.");
     }
+    note_accel_struct(*as, false, desc.debug_name);
     return accel_structs_.allocate(InternalAccelStruct{
         .as = std::move(as), .is_top_level = false, .blas_desc = desc, .tlas_desc = {}});
 }
@@ -203,6 +204,7 @@ Result<AccelStructHandle> RhiDeviceVk::create_top_level_as(const TlasDesc& desc)
     if (!as) {
         return make_error(ErrorCode::RhiError, "Failed to create NVRHI top-level AS.");
     }
+    note_accel_struct(*as, true, desc.debug_name);
     return accel_structs_.allocate(InternalAccelStruct{
         .as = std::move(as), .is_top_level = true, .blas_desc = {}, .tlas_desc = desc});
 }
@@ -212,6 +214,9 @@ void RhiDeviceVk::destroy_meshlet_pipeline(MeshletPipelineHandle handle) {
 }
 
 void RhiDeviceVk::destroy_accel_struct(AccelStructHandle handle) {
+    if (const auto* as = accel_structs_.get(handle); as && as->as) {
+        note_accel_struct_destroyed(as->as->getDeviceAddress());
+    }
     accel_structs_.free(handle);
 }
 

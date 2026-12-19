@@ -1,0 +1,1042 @@
+{
+ "probe_gi": {
+  "sky_env": {
+   "PostProcessVolume": {
+    "probe_gi_enabled": true
+   }
+  }
+ },
+ "many_lights": {
+  "sky_env": {
+   "PostProcessVolume": {
+    "many_lights_enabled": true
+   }
+  }
+ },
+ "finish": {
+  "sky_env": {
+   "PostProcessVolume": {
+    "film_grain": 0.2,
+    "chromatic_aberration": 0.002
+   }
+  }
+ },
+ "foliage_sss": {
+  "sky_env": {
+   "PostProcessVolume": {
+    "foliage_transmission": 0.4
+   }
+  }
+ },
+ "surface_detail": {
+  "sky_env": {
+   "PostProcessVolume": {
+    "surface_detail": 1.0
+   }
+  }
+ },
+ "off_probe_gi": {
+  "sky_env": {
+   "PostProcessVolume": {
+    "probe_gi_enabled": false
+   }
+  }
+ },
+ "off_many_lights": {
+  "sky_env": {
+   "PostProcessVolume": {
+    "many_lights_enabled": false
+   }
+  }
+ },
+ "off_finish": {
+  "sky_env": {
+   "PostProcessVolume": {
+    "film_grain": 0.0,
+    "chromatic_aberration": 0.0
+   }
+  }
+ },
+ "off_foliage_sss": {
+  "sky_env": {
+   "PostProcessVolume": {
+    "foliage_transmission": 0.0
+   }
+  }
+ },
+ "off_grass_field": {
+  "jeju_land": {
+   "GrassField": null
+  }
+ },
+ "off_decals": {
+  "__remove_tag:decal": {}
+ },
+ "off_interior": {
+  "__remove_tag:interior": {}
+ },
+ "off_waterfall": {
+  "__remove_tag:waterfall": {}
+ },
+ "off_pivot_wind": {
+  "jeju_land": {
+   "__foliage_species": {
+    "pivot_wind": false
+   }
+  }
+ },
+ "old_scene": {
+  "sky_env": {
+   "PostProcessVolume": {
+    "probe_gi_enabled": false,
+    "many_lights_enabled": false,
+    "foliage_transmission": 0.0,
+    "film_grain": 0.0,
+    "chromatic_aberration": 0.0
+   }
+  },
+  "jeju_land": {
+   "GrassField": null,
+   "__foliage_species": {
+    "pivot_wind": false
+   }
+  },
+  "__remove_tag:decal": {},
+  "__remove_tag:interior": {},
+  "__remove_tag:waterfall": {}
+ },
+ "gi2.0": {
+  "sky_env": {
+   "PostProcessVolume": {
+    "probe_gi_intensity": 2.0
+   }
+  }
+ },
+ "gi3.5": {
+  "sky_env": {
+   "PostProcessVolume": {
+    "probe_gi_intensity": 3.5
+   }
+  }
+ },
+ "rock_detail": {
+  "sky_env": {
+   "PostProcessVolume": {
+    "rock_detail": 0.4,
+    "rock_detail_scale": 2.0
+   }
+  }
+ },
+ "gi1.0": {
+  "sky_env": {
+   "PostProcessVolume": {
+    "probe_gi_intensity": 1.0
+   }
+  }
+ },
+ "b1_g15_rock": {
+  "jeju_environment": {
+   "MeshRenderer": {
+    "part_materials": [
+     {
+      "part": "basalt",
+      "material": "../materials/b1_basalt_blend.yun.mat.json"
+     }
+    ]
+   }
+  }
+ },
+ "b1_g15_all": {
+  "jeju_environment": {
+   "MeshRenderer": {
+    "part_materials": [
+     {
+      "part": "basalt",
+      "material": "../materials/b1_basalt_blend.yun.mat.json"
+     },
+     {
+      "part": "window_glow",
+      "material": "../materials/b1_window_interior_part.yun.mat.json"
+     }
+    ]
+   }
+  },
+  "__remove_tag:interior": {}
+ },
+ "b1_g14": {
+  "sky_env": {
+   "PostProcessVolume": {
+    "probe_gi_intensity": 1.0,
+    "probe_gi_ground_bounce": 2.0,
+    "probe_gi_tint": [
+     1.08,
+     1.0,
+     0.9
+    ],
+    "probe_gi_ibl_mix": 0.35
+   }
+  }
+ },
+ "b1_g16": {
+  "sky_env": {
+   "PostProcessVolume": {
+    "rock_detail": 0.4,
+    "rock_detail_scale": 2.0,
+    "rock_detail_fade_distance_m": 60.0,
+    "rock_detail_patchiness": 0.7
+   }
+  }
+ },
+ "b1_g18": {
+  "decal_wall_0": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_wall_8": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_wall_12": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_wall_20": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_wall_24": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_wall_32": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_wall_36": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_wall_44": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_wall_48": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_wall_56": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_wall_60": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_wall_68": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_wall_72": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_wall_80": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_wall_84": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_wall_92": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_wall_96": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_wall_104": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_wall_108": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_wall_116": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_wall_120": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_wall_128": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_wall_132": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_wall_140": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_wall_144": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_wall_152": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_wall_156": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_wall_164": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_wall_168": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_wall_176": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_wall_180": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_wall_188": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_wall_192": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_wall_200": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_wall_204": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_wall_212": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_wall_216": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_wall_224": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_wall_228": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_wall_236": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_wall_240": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_wall_248": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_wall_252": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_wall_260": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_wall_264": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_wall_272": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_wall_276": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_wall_284": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_wall_288": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_house0_f": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_house0_l_base": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_house0_r": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_house0_r_base": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_house1_f": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_house1_l_base": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_house1_r": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_house1_r_base": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_house2_f": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_house2_l_base": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_house2_r": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_house2_r_base": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_house3_f": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_house3_l_base": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_house3_r": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_house3_r_base": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_house4_f": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_house4_l_base": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_house4_r": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_house4_r_base": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_house5_f": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_house5_l_base": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_house5_r": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_house5_r_base": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_house6_f": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_house6_l_base": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_house6_r": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_house6_r_base": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_house7_f": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_house7_l_base": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_house7_r": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_house7_r_base": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_house8_f": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_house8_l_base": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  },
+  "decal_house8_r": {
+   "Decal": {
+    "stain_color": [
+     0.62,
+     0.6,
+     0.54
+    ],
+    "stain_mix": 0.65
+   }
+  },
+  "decal_house8_r_base": {
+   "Decal": {
+    "stain_color": [
+     0.45,
+     0.32,
+     0.2
+    ],
+    "stain_mix": 0.45
+   }
+  }
+ }
+}

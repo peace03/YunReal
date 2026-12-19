@@ -27,6 +27,8 @@ public:
     ~RhiCommandListVk() override; ///< hands the NVRHI list back to the device for reuse
     /// Drops the NVRHI list (and its upload chunks) instead of recycling it.
     void discard_on_destroy() noexcept { recycle_ = false; }
+    /// Device-internal list (batched uploads): not counted as user recording (ECR-R01).
+    void mark_internal() noexcept { internal_ = true; }
 
     RhiCommandListVk(const RhiCommandListVk&) = delete;
     RhiCommandListVk& operator=(const RhiCommandListVk&) = delete;
@@ -195,8 +197,12 @@ private:
     std::array<bool, 16> vertex_buffer_active_{};
     nvrhi::IndexBufferBinding index_buffer_{};
 
+    void set_recording(bool recording) noexcept;
+
     bool is_open_ = false;
     bool is_closed_ = false;
+    bool internal_ = false;
+    bool counted_recording_ = false;
     bool in_render_pass_ = false;
     std::optional<Error> recorded_error_;
     std::string current_pass_name_;
