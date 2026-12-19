@@ -24,6 +24,8 @@ struct FoliageVertexOutput {
     nointerpolation float2 fades : TEXCOORD3;
     float thickness : TEXCOORD4;
     float3 world_pos : TEXCOORD5;
+    nointerpolation float debug_on : TEXCOORD6;
+    float3 debug_color : TEXCOORD7; // item 191 wind debug view (FoliageWind.params.w != 0)
 };
 
 struct FoliageFragmentOutput {
@@ -63,7 +65,8 @@ FoliageVertexOutput vs_main(FoliageVertexInput input, uint instance_id : SV_Inst
     float wind_fade = foliage_wind_lod_fade(inst_distance);
     float3 wind_now;
     float3 wind_prev;
-    foliage_wind_displacement_pair(wv, wind_fade, wind_now, wind_prev);
+    float3 shading_normal = wv.normal;
+    foliage_wind_displacement_pair(wv, wind_fade, wind_now, wind_prev, shading_normal);
     float3 world_pos = wv.base + wv.rel + wind_now;
     float3 prev_world_pos = wv.base + wv.rel + wind_prev;
 
@@ -71,7 +74,10 @@ FoliageVertexOutput vs_main(FoliageVertexInput input, uint instance_id : SV_Inst
     output.cur_clip = mul(view_proj, float4(world_pos, 1.0f));
     output.prev_clip = mul(prev_view_proj, float4(prev_world_pos, 1.0f));
     output.position = output.cur_clip;
-    output.world_normal = wv.normal;
+    output.world_normal = shading_normal;
+    uint debug_view = uint(wind.params.w);
+    output.debug_on = debug_view != 0u ? 1.0f : 0.0f;
+    output.debug_color = debug_view != 0u ? foliage_wind_debug_color(wv, debug_view) : float3(0.0f, 0.0f, 0.0f);
     output.world_tangent = float4(normalize(foliage_rotate_yaw(input.tangent.xyz, inst.yaw)),
                                   input.tangent.w >= 0.0f ? 1.0f : -1.0f);
     output.uv0 = input.uv0;
@@ -124,6 +130,15 @@ FoliageFragmentOutput shade_foliage(FoliageVertexOutput input, bool is_front) {
     }
     FoliageFragmentOutput output;
     output.albedo = float4(saturate(base_color.rgb * albedo_sample.rgb), 1.0f);
+    if (input.debug_on != 0.0f) {
+        // Wind debug view: flat colour (albedo AOV), lit as an emitter facing the camera.
+        output.albedo = float4(input.debug_color, 1.0f);
+        output.normal = float4(normalize(camera_pos.xyz - input.world_pos), 1.0f);
+        output.roughness_metallic = float4(0.0f, 1.0f, 0.0f, 1.0f);
+        output.velocity = foliage_velocity(input.cur_clip, input.prev_clip);
+        output.emissive = float4(input.debug_color * 0.25f, 1.0f);
+        return output;
+    }
     output.normal = float4(N, 1.0f);
     output.roughness_metallic = float4(0.0f, clamp(pbr_params.y * mr.g, 0.04f, 1.0f), saturate(pbr_params.x * mr.b),
                                        foliage_translucency_alpha(lod_params.w, input.thickness));

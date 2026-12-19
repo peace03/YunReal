@@ -1,4 +1,8 @@
 #include "yunreal/asset/image_io.hpp"
+
+#include "image_cutout_internal.hpp"
+
+#include <atomic>
 #include <cmath>
 #include <array>
 #include <charconv>
@@ -280,66 +284,26 @@ Result<void> write_hdr_rgba32f(const std::string& path,
 
 namespace {
 
-/// Castano 2010 coverage-preserving alpha: for cutout masks (foliage, fences) a plain box filter
-/// drags alpha toward the 0.5 cutoff and distant leaves thin out. Each level's alpha is rescaled so
-/// the share of texels passing the cutoff matches level 0, scaling up only. Gradient (blend) alpha
-/// is untouched, and so are levels no rescale can bring near the base coverage and levels that pass
-/// too much (their box alpha stays the covered share the foliage TAA test reads past mip 0).
-void preserve_alpha_coverage(std::vector<ImageRgba8>& chain) {
-    // ponytail: fixed 0.5 cutoff (glTF default); the real material cutoff is unknown at decode time.
-    constexpr f32 kCutoff = 127.5f;
-    const ImageRgba8& base = chain.front();
-    const std::size_t base_count = base.pixels.size() / 4u;
-    std::size_t binary = 0;
-    std::size_t passing = 0;
-    for (std::size_t i = 0; i < base_count; ++i) {
-        const u8 a = base.pixels[i * 4u + 3u];
-        binary += (a <= 16u || a >= 239u) ? 1u : 0u;
-        passing += (static_cast<f32>(a) >= kCutoff) ? 1u : 0u;
-    }
-    if (passing == 0 || passing == base_count || binary * 10u < base_count * 9u) {
-        return; // opaque, fully cut, or a soft gradient: nothing to preserve
-    }
-    const f32 target = static_cast<f32>(passing) / static_cast<f32>(base_count);
-    auto coverage = [](const ImageRgba8& img, f32 scale) {
-        const std::size_t count = img.pixels.size() / 4u;
-        std::size_t n = 0;
-        for (std::size_t i = 0; i < count; ++i) {
-            n += (static_cast<f32>(img.pixels[i * 4u + 3u]) * scale >= kCutoff) ? 1u : 0u;
-        }
-        return static_cast<f32>(n) / static_cast<f32>(count);
-    };
-    for (std::size_t level = 1; level < chain.size(); ++level) {
-        ImageRgba8& img = chain[level];
-        f32 lo = 0.0f;
-        f32 hi = 256.0f; // any non-zero alpha passes at this scale
-        for (int iter = 0; iter < 20; ++iter) {
-            const f32 mid = 0.5f * (lo + hi);
-            (coverage(img, mid) < target ? lo : hi) = mid;
-        }
-        // Pick whichever bracket lands closer to the base coverage.
-        const f32 err_lo = std::abs(coverage(img, lo) - target);
-        const f32 err_hi = std::abs(coverage(img, hi) - target);
-        const f32 scale = err_lo < err_hi ? lo : hi;
-        // Nearly uniform level (far mip of thin foliage: every texel ~ the covered share): any
-        // threshold passes none or all of it. Keep the box-filtered alpha, which is that share
-        // (foliage tests it against a noise past mip 0, see foliage_coverage_value).
-        if (std::min(err_lo, err_hi) > 0.5f * target) continue;
-        // Never scale down (ECR-G13): a level passes too much only when box filtering closed gaps
-        // inside dense cutouts (palm leaflets, 80 % opaque -> ~0.8 everywhere in the frond). A
-        // fixed cutoff then shows the frond solid, which is fine; scaling it to ~0.5 instead made
-        // the foliage noise test past mip 0 drop half the leaf (stippled glass).
-        if (scale < 1.0f) continue;
-        for (std::size_t i = 3; i < img.pixels.size(); i += 4u) {
-            img.pixels[i] = static_cast<u8>(
-                std::min(255.0f, std::round(static_cast<f32>(img.pixels[i]) * scale)));
-        }
-    }
-}
+std::atomic<bool> g_dilate_cutout_rgb{true};
+std::atomic<u32> g_thin_coverage_levels{3u};
 
 } // namespace
 
+void set_mip_chain_defaults(const MipChainOptions& options) noexcept {
+    g_dilate_cutout_rgb.store(options.dilate_cutout_rgb, std::memory_order_relaxed);
+    g_thin_coverage_levels.store(options.thin_coverage_levels, std::memory_order_relaxed);
+}
+
+MipChainOptions mip_chain_defaults() noexcept {
+    return {.dilate_cutout_rgb = g_dilate_cutout_rgb.load(std::memory_order_relaxed),
+            .thin_coverage_levels = g_thin_coverage_levels.load(std::memory_order_relaxed)};
+}
+
 std::vector<ImageRgba8> generate_mip_chain(const ImageRgba8& base, bool srgb) {
+    return generate_mip_chain(base, srgb, kPlainMipChain);
+}
+
+std::vector<ImageRgba8> generate_mip_chain(const ImageRgba8& base, bool srgb, const MipChainOptions& options) {
     std::vector<ImageRgba8> chain;
     if (base.width == 0 || base.height == 0 ||
         base.pixels.size() < static_cast<std::size_t>(base.width) * base.height * 4u) {
@@ -360,6 +324,12 @@ std::vector<ImageRgba8> generate_mip_chain(const ImageRgba8& base, bool srgb) {
     };
 
     chain.push_back(base);
+    // Colour (sRGB) textures only: the alpha of a linear map (normal, ORM, height) need not be the
+    // cutout, and its RGB is data that must not be overwritten.
+    const bool cutout = srgb && image_detail::is_cutout_alpha(base);
+    if (options.dilate_cutout_rgb && cutout) {
+        image_detail::dilate_cutout_rgb(chain.front(), to_linear, srgb); // item 191: no dark halo
+    }
     while (chain.back().width > 1 || chain.back().height > 1) {
         const ImageRgba8& src = chain.back();
         ImageRgba8 dst;
@@ -391,7 +361,10 @@ std::vector<ImageRgba8> generate_mip_chain(const ImageRgba8& base, bool srgb) {
         }
         chain.push_back(std::move(dst));
     }
-    preserve_alpha_coverage(chain);
+    image_detail::preserve_alpha_coverage(chain);
+    if (options.thin_coverage_levels > 0u && cutout) {
+        image_detail::preserve_thin_coverage(chain, options.thin_coverage_levels); // item 191: twigs
+    }
     return chain;
 }
 

@@ -1,0 +1,12 @@
+﻿{"view": "alder_leaves", "aov": "lit", "changed_px": 398698, "brighter_px": 188189, "darker_px": 210509, "mean_dL_changed": -0.0025, "crop": [1170, 885, 320, 180]}
+{"view": "alder_leaves", "aov": "albedo", "changed_px": 102481, "brighter_px": 56659, "darker_px": 45822, "mean_dL_changed": 0.006, "crop": [1125, 885, 320, 180]}
+{"view": "canopy_up", "aov": "lit", "changed_px": 306591, "brighter_px": 145651, "darker_px": 160940, "mean_dL_changed": -0.0026, "crop": [1005, 585, 320, 180]}
+{"view": "canopy_up", "aov": "albedo", "changed_px": 92642, "brighter_px": 45917, "darker_px": 46725, "mean_dL_changed": 0.0019, "crop": [510, 825, 320, 180]}
+{"view": "nettle", "aov": "lit", "changed_px": 226456, "brighter_px": 173193, "darker_px": 53263, "mean_dL_changed": 0.0151, "crop": [1155, 15, 320, 180]}
+{"view": "nettle", "aov": "albedo", "changed_px": 112731, "brighter_px": 98263, "darker_px": 14468, "mean_dL_changed": 0.0292, "crop": [1170, 15, 320, 180]}
+{"view": "nettle_close", "aov": "lit", "changed_px": 222042, "brighter_px": 168267, "darker_px": 53775, "mean_dL_changed": 0.0147, "crop": [1185, 0, 320, 180]}
+{"view": "nettle_close", "aov": "albedo", "changed_px": 108184, "brighter_px": 93274, "darker_px": 14910, "mean_dL_changed": 0.0295, "crop": [1200, 0, 320, 180]}
+{"view": "pine", "aov": "lit", "changed_px": 186025, "brighter_px": 101814, "darker_px": 84211, "mean_dL_changed": 0.0014, "crop": [1125, 780, 320, 180]}
+{"view": "pine", "aov": "albedo", "changed_px": 81362, "brighter_px": 45557, "darker_px": 35805, "mean_dL_changed": 0.0087, "crop": [1110, 795, 320, 180]}
+{"view": "pine_close", "aov": "lit", "changed_px": 560763, "brighter_px": 330188, "darker_px": 230575, "mean_dL_changed": 0.003, "crop": [15, 90, 320, 180]}
+{"view": "pine_close", "aov": "albedo", "changed_px": 203461, "brighter_px": 142960, "darker_px": 60501, "mean_dL_changed": 0.0158, "crop": [15, 90, 320, 180]}

@@ -349,7 +349,10 @@
             "scroll_speed": { "type": "number", "default": 4.0 },
             "interaction_radius_m": { "type": "number", "minimum": 0.0, "default": 0.8 },
             "interaction_strength": { "type": "number", "minimum": 0.0, "default": 1.0 },
-            "enabled": { "type": "boolean", "default": true }
+            "enabled": { "type": "boolean", "default": true },
+            "hierarchy_motion": { "type": "boolean", "default": true, "description": "Item 191 hierarchical pivot-wind motion (trunk 1-3 deg, branches 5-10 deg 1-2 Hz, leaves 15-30 deg 4-8 Hz, per-instance rate, travelling gust front); false = the earlier sways" },
+            "animated_normals": { "type": "boolean", "default": true, "description": "Foliage shading normals rotate with the swaying pivot elements" },
+            "debug_view": { "type": "integer", "minimum": 0, "maximum": 2, "default": 0, "description": "Foliage wind debug view: 0 off, 1 hierarchy (pivot depth, leaf attachment weight), 2 motion weight" }
           }
         },
         "SurfaceWetness": {

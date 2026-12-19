@@ -198,6 +198,9 @@ void World::register_core_components() {
         .member<float>("interaction_radius_m")
         .member<float>("interaction_strength")
         .member<bool>("enabled")
+        .member<bool>("hierarchy_motion")
+        .member<bool>("animated_normals")
+        .member<uint32_t>("debug_view")
         .add(flecs::OnInstantiate, flecs::Inherit);
 
     world_.component<SurfaceWetness>("yr.SurfaceWetness")

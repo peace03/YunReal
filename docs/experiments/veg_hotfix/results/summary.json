@@ -1,0 +1,48 @@
+{
+  "item": 191,
+  "machine": "RTX 3070 Laptop, 1920x1080, path D forest_cabin_d12, release",
+  "perf_gate_quiet_pairs": {
+    "_note": "base (origin/main 59696a7) and new alternated back to back, GPU background 0% for every run (results/perf_quiet_pairs.json)",
+    "clear_p50_ms": {"base_median": 13.32, "new_median": 13.66, "delta": 0.34, "base_runs": [13.32, 13.43, 13.4, 13.3, 13.21], "new_runs": [13.52, 13.68, 13.67, 13.49, 13.66]},
+    "storm_p50_ms": {"base_median": 13.66, "new_median": 13.74, "delta": 0.08, "base_runs": [13.53, 13.71, 13.59, 13.67, 13.66], "new_runs": [13.74, 13.83, 13.87, 13.6, 13.66]},
+    "budget": {"p50_ms": 15.0, "delta_target_ms": 0.5},
+    "validation_errors": 0,
+    "pipelines_steady": 0
+  },
+  "first_version_loose_cull_bound": {
+    "_note": "before the baked reach bound: hierarchy angles x bounds diameter as the cull margin (perf_gate --runs 3, bg 0-4%)",
+    "clear_p50_ms": {"base": 13.34, "new": 14.16, "delta": 0.82},
+    "storm_p50_ms": {"base": 13.66, "new": 14.65, "delta": 0.99},
+    "foliage_counters_clear": {
+      "base": {"visible": 46932, "lod0": 752, "lod1": 689, "hiz_rejected": 3647, "shadow_casters": 1254},
+      "loose": {"visible": 50868, "lod0": 780, "lod1": 770, "hiz_rejected": 1054, "shadow_casters": 1566},
+      "reach_bound": {"visible": 45836, "lod0": 732, "lod1": 659, "hiz_rejected": 4314, "shadow_casters": 1136}
+    }
+  },
+  "gpu_pass_median_of_8_frames_ms": {
+    "_note": "results/pass_profile_median8.txt",
+    "total_clear": {"base": 12.223, "new": 12.188},
+    "total_storm": {"base": 11.933, "new": 11.973},
+    "foliage_gbuffer_clear": {"base": 5.365, "new": 5.670}
+  },
+  "validation_layer_run": {"states": ["clear", "storm", "debug_view 1", "debug_view 2", "hierarchy_motion+animated_normals off"], "validation_errors": 0},
+  "load": {
+    "process_wall_s_load_plus_5_frames": {"base": [24.94, 24.70], "new": [25.20, 24.97]},
+    "pivot_bake_ms_largest": {"fir_b_332k_vertices": 1441, "fir_c_308k": 1344, "pine_b_390k": 688, "sapling_b_177k": 421},
+    "pivot_bake_history_fir_b_ms": {"per_vertex_query": 10200, "size_class_grids": 4470, "per_island_gather_reach_half_size": 1441}
+  },
+  "contact_pivots": {
+    "_note": "elements whose pivot moved > 1/4 of their size off the old trunk-axis vertex (results/pivot_bake_log.txt)",
+    "fir_b": {"elements": 42357, "contact": 42268, "moved": 10595},
+    "pine_b": {"elements": 20250, "contact": 19877, "moved": 11949},
+    "sapling_b": {"elements": 16062, "contact": 15497, "moved": 4792},
+    "alder": {"elements": 381, "contact": 228, "moved": 169},
+    "shrub04": {"elements": 527, "contact": 436, "moved": 287}
+  },
+  "thin_coverage": {
+    "_note": "expected kept coverage of stems (<= 4 texels wide), Castano only vs + floor 0.5 (results/thin_coverage_analysis.txt)",
+    "mip3_stems_castano": [0.31, 0.45],
+    "mip3_stems_floor": [0.53, 0.55],
+    "coverage_growth_up_to_mip3": [1.01, 1.09]
+  }
+}

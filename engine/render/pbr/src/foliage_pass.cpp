@@ -27,7 +27,9 @@ using BK = rhi::BindingKind;
                          std::max(w.gust_strength, 0.0f)},
         .offset_time = {w.scroll_offset[0], w.scroll_offset[1], w.time_s, std::max(w.turbulence_scale_m, 0.01f)},
         .params = {std::max(w.interaction_strength, 0.0f),
-                   static_cast<f32>(std::min<usize>(interactor_count, kMaxFoliageInteractors)), 0.0f, 0.0f},
+                   static_cast<f32>(std::min<usize>(interactor_count, kMaxFoliageInteractors)),
+                   static_cast<f32>((w.hierarchy_motion ? 1u : 0u) | (w.animated_normals ? 2u : 0u)),
+                   static_cast<f32>(std::min(w.debug_view, 2u))},
     };
 }
 

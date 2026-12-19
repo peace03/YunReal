@@ -3,6 +3,7 @@ add_executable(yr_asset_tests
     test_asset_importer.cpp
     test_asset_import_process.cpp
     test_asset_lod_dds.cpp
+    test_asset_cutout_mips.cpp
     test_asset_hdr.cpp
     test_asset_heightmap.cpp
     test_generated_asset.cpp

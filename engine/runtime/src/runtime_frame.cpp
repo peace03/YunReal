@@ -436,8 +436,8 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
                               std::tan(glm::radians(std::clamp(cam_cfg.fov_deg, 1.0f, 170.0f)) * 0.5f);
     detail::advance_material_cache_frame();
     const detail::MaterialTextureLoaderScope material_textures(
-        [this](const std::filesystem::path& path, bool srgb) {
-            return get_or_upload_texture(path, srgb);
+        [this](const std::filesystem::path& path, bool srgb, bool cutout) {
+            return get_or_upload_texture(path, srgb, nullptr, 0, cutout);
         });
     world.raw().each([&](flecs::entity e, const ecs::Transform& tr, const ecs::MeshRenderer& mr) {
         if (mesh_err.has_value() || !mr.visible) {

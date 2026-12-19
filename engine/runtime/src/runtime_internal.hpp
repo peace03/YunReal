@@ -432,7 +432,8 @@ struct EngineRuntime::Impl {
         const std::filesystem::path& path,
         bool srgb,
         TextureData* predecoded = nullptr,
-        u32 mip_strip_levels = 0); ///< > 0: HLOD atlas with a baked mip strip (runtime_renderer.cpp)
+        u32 mip_strip_levels = 0, ///< > 0: HLOD atlas with a baked mip strip (runtime_renderer.cpp)
+        bool cutout = false);     ///< base colour of a MASK / BLEND material (item 191 cutout mips)
     /// Creates and uploads one texture from its decoded mips and caches it under `key` (an
     /// invalid handle is cached too when creation or upload fails).
     rhi::TextureHandle upload_texture_mips(const std::string& key,
@@ -522,8 +523,12 @@ namespace detail {
     const std::filesystem::path& active_scene_dir,
     std::string_view asset_path_utf8);
 [[nodiscard]] std::string aov_to_rdg_resource(std::string_view aov_name);
-/// texture_cache key of a material texture.
-[[nodiscard]] std::string texture_cache_key(const std::filesystem::path& path, bool srgb);
+/// texture_cache key of a material texture (`cutout`: the sRGB base colour of an alpha-tested
+/// material, decoded with the item 191 cutout mips; a separate entry from the plain one).
+[[nodiscard]] std::string texture_cache_key(const std::filesystem::path& path, bool srgb, bool cutout = false);
+/// Whether a material alpha-tests (MASK: cutoff > 0) or blends its base colour alpha. Only those
+/// get the cutout mips: an OPAQUE material shows the RGB under alpha 0 as authored.
+[[nodiscard]] bool is_cutout_material(f32 alpha_cutoff, bool transparent) noexcept;
 /// Identity of the file a MeshRenderer key loads from `scene_dir`: normalized resolved path plus
 /// mtime and size ("-" when missing). Procedural keys stamp as themselves.
 [[nodiscard]] std::string model_source_stamp(const std::filesystem::path& scene_dir, const std::string& key);
@@ -579,9 +584,9 @@ struct FoliageMeshCpu {
 [[nodiscard]] bool part_material_matches(const ecs::FoliagePartMaterial& o, const FoliagePartNames& part,
                                          usize part_index);
 
-/// Uploads a `.yun.mat` texture (path, srgb) through a runtime's texture cache.
+/// Uploads a `.yun.mat` texture (path, srgb, cutout) through a runtime's texture cache.
 using MaterialTextureLoader =
-    std::function<rhi::TextureHandle(const std::filesystem::path&, bool)>;
+    std::function<rhi::TextureHandle(const std::filesystem::path&, bool, bool)>;
 
 /// Binds the loader `apply_material_file` uses on this thread for the guard's lifetime and
 /// restores the previous binding on scope exit (early return or exception included).

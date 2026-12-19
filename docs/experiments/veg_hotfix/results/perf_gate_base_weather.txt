@@ -1,0 +1,20 @@
+﻿run 1 pathd_d12_clear: p50 13.23 p99 15.73 max 25.66 ms, heap p99 6642 allocs, bg 4%
+run 1 pathd_d12_rain: p50 13.43 p99 15.88 max 16.83 ms, heap p99 6736 allocs, bg 3%
+run 1 pathd_d12_fog: p50 13.34 p99 17.82 max 21.90 ms, heap p99 6739 allocs, bg 3%
+run 1 pathd_d12_storm: p50 13.57 p99 15.82 max 15.92 ms, heap p99 6739 allocs, bg 3%
+run 1 pathd_d12_storm_review_cam: p50 13.62 p99 16.11 max 16.46 ms, heap p99 6736 allocs, bg 0%
+run 2 pathd_d12_clear: p50 13.45 p99 17.23 max 18.70 ms, heap p99 6642 allocs, bg 0%
+run 2 pathd_d12_rain: p50 13.51 p99 15.87 max 24.50 ms, heap p99 6739 allocs, bg 3%
+run 2 pathd_d12_fog: p50 13.36 p99 16.98 max 18.70 ms, heap p99 6736 allocs, bg 3%
+run 2 pathd_d12_storm: p50 13.72 p99 16.43 max 18.08 ms, heap p99 6739 allocs, bg 3%
+run 2 pathd_d12_storm_review_cam: p50 13.66 p99 16.02 max 16.19 ms, heap p99 6739 allocs, bg 0%
+run 3 pathd_d12_clear: p50 13.34 p99 15.82 max 17.56 ms, heap p99 6642 allocs, bg 0%
+run 3 pathd_d12_rain: p50 13.57 p99 17.75 max 19.17 ms, heap p99 6739 allocs, bg 3%
+run 3 pathd_d12_fog: p50 13.34 p99 17.98 max 21.42 ms, heap p99 6739 allocs, bg 0%
+run 3 pathd_d12_storm: p50 13.66 p99 16.08 max 17.47 ms, heap p99 6739 allocs, bg 3%
+run 3 pathd_d12_storm_review_cam: p50 13.65 p99 15.97 max 18.16 ms, heap p99 6736 allocs, bg 0%
+PASS pathd_d12_clear: p50_ms 13.34, p95_ms 15.51, p99_ms 15.82, max_ms 18.70, p99_over_p50 1.19, hitch_pct 0.33, heap_allocs_p50 6352.00, heap_allocs_p99 6642.00, heap_allocs_max 6642.00, heap_bytes_p99 3589957.00, pipelines_steady 0.00, validation_errors 0.00
+PASS pathd_d12_rain: p50_ms 13.51, p95_ms 15.64, p99_ms 15.88, max_ms 19.17, p99_over_p50 1.18, hitch_pct 0.67, heap_allocs_p50 6449.00, heap_allocs_p99 6739.00, heap_allocs_max 7327.00, heap_bytes_p99 3607353.00, pipelines_steady 0.00, validation_errors 0.00
+PASS pathd_d12_fog: p50_ms 13.34, p95_ms 16.46, p99_ms 17.82, max_ms 21.42, p99_over_p50 1.34, hitch_pct 4.00, heap_allocs_p50 6449.00, heap_allocs_p99 6739.00, heap_allocs_max 7330.00, heap_bytes_p99 3607353.00, pipelines_steady 0.00, validation_errors 0.00
+PASS pathd_d12_storm: p50_ms 13.66, p95_ms 15.87, p99_ms 16.08, max_ms 17.47, p99_over_p50 1.18, hitch_pct 0.67, heap_allocs_p50 6449.00, heap_allocs_p99 6739.00, heap_allocs_max 6739.00, heap_bytes_p99 3607353.00, pipelines_steady 0.00, validation_errors 0.00
+PASS pathd_d12_storm_review_cam: p50_ms 13.65, p95_ms 15.72, p99_ms 16.02, max_ms 16.46, p99_over_p50 1.17, hitch_pct 0.00, heap_allocs_p50 6449.00, heap_allocs_p99 6736.00, heap_allocs_max 6739.00, heap_bytes_p99 3607809.00, pipelines_steady 0.00, validation_errors 0.00

@@ -27,7 +27,9 @@ namespace {
     const foliage::WindSpecies ws{.height = std::max(s.bounds.height, 1e-3f), .trunk_sway = s.trunk_sway,
                                   .branch_flutter = s.branch_flutter, .leaf_jitter = s.leaf_jitter,
                                   .pivots = pivots ? std::span<const FoliagePivotElement>(kAnyPivot) : std::span<const FoliagePivotElement>{},
-                                  .radius = std::max(s.bounds.radius, 0.0f)};
+                                  .radius = std::max(s.bounds.radius, 0.0f),
+                                  .branch_reach = std::max(s.lod0.pivot_branch_reach, s.lod1.pivot_branch_reach),
+                                  .leaf_reach = std::max(s.lod0.pivot_leaf_reach, s.lod1.pivot_leaf_reach)};
     // Sway grows with the instance scale; the interactor push radius does not.
     const f32 per_scale = std::max(foliage::wind_max_displacement(data.wind, {}, ws, 1.0f),
                                    foliage::wind_max_displacement(data.prev_wind, {}, ws, 1.0f));

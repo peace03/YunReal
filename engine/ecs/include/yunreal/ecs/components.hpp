@@ -581,6 +581,17 @@ struct WindSettings {
     f32 interaction_radius_m = 0.8f;
     f32 interaction_strength = 1.0f;
     bool enabled = true;
+    /// Item 191 hierarchical motion of pivot-wind foliage: trunk 1-3 deg, branches 5-10 deg at
+    /// 1-2 Hz, leaves 15-30 deg at 4-8 Hz, each child riding its parent's motion from its
+    /// attachment point, per-instance rate and phase, a gust front travelling downwind through the
+    /// crown. false = the earlier slow sways (item 181 and before).
+    bool hierarchy_motion = true;
+    /// Foliage shading normals rotate with the swaying elements (lighting follows the motion).
+    bool animated_normals = true;
+    /// Foliage wind debug view (flat colours in the G-Buffer albedo, emissive in the lit image):
+    /// 0 off, 1 hierarchy (trunk grey, branches red/orange/yellow/violet by pivot depth, leaves
+    /// black at the attachment point to green at the tip), 2 motion weight (blue 0 -> red 1).
+    u32 debug_view = 0;
 };
 
 /// Rain wetness (2.5-B2, first enabled one in the world) over the terrain and the opaque meshes:

@@ -1,0 +1,17 @@
+﻿run 1 d12_clear_on: p50 14.74 p99 18.80 max 19.76 ms, heap p99 6638 allocs, bg 16%
+run 1 d12_clear_hier_off: p50 14.91 p99 20.64 max 21.68 ms, heap p99 6638 allocs, bg 9%
+run 1 d12_clear_normals_off: p50 15.13 p99 20.01 max 23.24 ms, heap p99 6638 allocs, bg 11%
+run 1 d12_calm_on: p50 14.00 p99 17.74 max 19.20 ms, heap p99 6638 allocs, bg 11%
+run 2 d12_clear_on: p50 14.70 p99 18.79 max 32.96 ms, heap p99 6638 allocs, bg 11%
+run 2 d12_clear_hier_off: p50 14.77 p99 20.81 max 22.36 ms, heap p99 6635 allocs, bg 13%
+run 2 d12_clear_normals_off: p50 14.73 p99 18.24 max 18.75 ms, heap p99 6635 allocs, bg 15%
+run 2 d12_calm_on: p50 14.08 p99 16.95 max 18.38 ms, heap p99 6638 allocs, bg 12%
+run 3 d12_clear_on: p50 14.77 p99 17.76 max 18.08 ms, heap p99 6638 allocs, bg 14%
+run 3 d12_clear_hier_off: p50 14.89 p99 19.20 max 20.23 ms, heap p99 6638 allocs, bg 11%
+run 3 d12_clear_normals_off: p50 15.27 p99 19.11 max 34.19 ms, heap p99 6638 allocs, bg 10%
+run 3 d12_calm_on: p50 12.95 p99 17.24 max 19.08 ms, heap p99 6638 allocs, bg 13%
+PASS d12_clear_on: p50_ms 14.74, p95_ms 17.09, p99_ms 18.79, max_ms 19.76, p99_over_p50 1.28, hitch_pct 16.00, heap_allocs_p50 6351.00, heap_allocs_p99 6638.00, heap_allocs_max 6638.00, heap_bytes_p99 3584067.00, pipelines_steady 0.00, validation_errors 0.00
+PASS d12_clear_hier_off: p50_ms 14.89, p95_ms 18.22, p99_ms 20.64, max_ms 21.68, p99_over_p50 1.38, hitch_pct 21.33, heap_allocs_p50 6351.00, heap_allocs_p99 6638.00, heap_allocs_max 6638.00, heap_bytes_p99 3584067.00, pipelines_steady 0.00, validation_errors 0.00
+FAIL d12_clear_normals_off: p50_ms 15.13, p95_ms 18.26, p99_ms 19.11, max_ms 23.24, p99_over_p50 1.25, hitch_pct 14.33, heap_allocs_p50 6351.00, heap_allocs_p99 6638.00, heap_allocs_max 7232.00, heap_bytes_p99 3584067.00, pipelines_steady 0.00, validation_errors 0.00
+    over budget: p50_ms 15.129 > 15.0
+PASS d12_calm_on: p50_ms 14.00, p95_ms 16.39, p99_ms 17.24, max_ms 19.08, p99_over_p50 1.27, hitch_pct 2.67, heap_allocs_p50 6351.00, heap_allocs_p99 6638.00, heap_allocs_max 6638.00, heap_bytes_p99 3584067.00, pipelines_steady 0.00, validation_errors 0.00

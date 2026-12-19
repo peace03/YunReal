@@ -1,0 +1,13 @@
+﻿# scripts/build.ps1 -Preset windows-msvc-debug -Test (item 191, after the cutout-material scope fix)
+
+99% tests passed, 1 tests failed out of 828
+Total Test time (real) = 5085.76 sec
+	697 - Runtime: Terrain G-Buffer pass fits the 1080p budget on a discrete GPU (Failed)
+
+# terrain test detail (pre-existing failure, budget 2.0 ms)
+horizon: terrain_gbuffer 3.23142 ms, terrain shadows 0.297568 ms
+
+# first run (before the scope fix): 3 failed out of 827
+706 - Foliage part materials honor alpha_mode and uv_transform (OPAQUE base colour dilated)
+770 - Runtime: Terrain G-Buffer pass fits the 1080p budget on a discrete GPU (pre-existing)
+772 - Material alpha_mode and uv_transform reach the mesh G-Buffer (OPAQUE base colour dilated)

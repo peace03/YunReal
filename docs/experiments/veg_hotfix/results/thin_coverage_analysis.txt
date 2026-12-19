@@ -1,0 +1,43 @@
+﻿/assets/fir_b/fir_b_fir_tree_01_twig_basecolor.png cov 0.238 stems 0.0170 of texels
+  mip1 expected kept: core 1.00  stems 0.78   | floor0.5 stems 0.81
+  mip2 expected kept: core 0.99  stems 0.60   | floor0.5 stems 0.66
+  mip3 expected kept: core 0.98  stems 0.44   | floor0.5 stems 0.55
+  mip4 expected kept: core 0.96  stems 0.39   | floor0.5 stems 0.54
+sets/pine_b/pine_b_pine_tree_01_twig_basecolor.png cov 0.682 stems 0.0026 of texels
+  mip1 expected kept: core 0.99  stems 0.72   | floor0.5 stems 0.74
+  mip2 expected kept: core 0.99  stems 0.60   | floor0.5 stems 0.65
+  mip3 expected kept: core 0.99  stems 0.45   | floor0.5 stems 0.54
+  mip4 expected kept: core 0.98  stems 0.35   | floor0.5 stems 0.52
+b/sapling_b_fir_sapling_medium_twigs_basecolor.png cov 0.238 stems 0.0170 of texels
+  mip1 expected kept: core 1.00  stems 0.78   | floor0.5 stems 0.81
+  mip2 expected kept: core 0.99  stems 0.60   | floor0.5 stems 0.66
+  mip3 expected kept: core 0.98  stems 0.44   | floor0.5 stems 0.55
+  mip4 expected kept: core 0.96  stems 0.39   | floor0.5 stems 0.54
+nettle_tall/nettle_tall_nettle_plant_basecolor.png cov 0.381 stems 0.0017 of texels
+  mip1 expected kept: core 1.00  stems 0.74   | floor0.5 stems 0.77
+  mip2 expected kept: core 1.00  stems 0.56   | floor0.5 stems 0.64
+  mip3 expected kept: core 0.99  stems 0.38   | floor0.5 stems 0.53
+  mip4 expected kept: core 0.96  stems 0.25   | floor0.5 stems 0.51
+ne_d/assets/shrub04/shrub04_shrub_04_basecolor.png cov 0.376 stems 0.0000 of texels
+  mip1 expected kept: core 1.00  stems 0.80   | floor0.5 stems 0.86
+  mip2 expected kept: core 1.00  stems 0.62   | floor0.5 stems 0.73
+  mip3 expected kept: core 1.00  stems 0.31   | floor0.5 stems 0.54
+  mip4 expected kept: core 0.99  stems 0.18   | floor0.5 stems 0.50
+scene_d/assets/fern_a/fern_a_fern_02_basecolor.png cov 0.155 stems 0.0005 of texels
+  mip1 expected kept: core 1.00  stems 0.79   | floor0.5 stems 0.82
+  mip2 expected kept: core 1.00  stems 0.61   | floor0.5 stems 0.67
+  mip3 expected kept: core 0.96  stems 0.38   | floor0.5 stems 0.53
+  mip4 expected kept: core 0.87  stems 0.25   | floor0.5 stems 0.51
+--- coverage growth (mean alpha / base coverage), A = Castano, B = A + floor k*max
+r_b/fir_b_fir_tree_01_twig_basecolor.png k 0.35 L1 A 1.00 B 1.00 L2 A 1.00 B 1.02 L3 A 1.00 B 1.04 L4 A 1.02 B 1.08 L5 A 1.01 B 1.13
+r_b/fir_b_fir_tree_01_twig_basecolor.png k 0.5 L1 A 1.00 B 1.01 L2 A 1.00 B 1.04 L3 A 1.00 B 1.08 L4 A 1.02 B 1.14 L5 A 1.01 B 1.23
+b/pine_b_pine_tree_01_twig_basecolor.png k 0.35 L1 A 1.01 B 1.01 L2 A 1.01 B 1.01 L3 A 1.01 B 1.01 L4 A 1.01 B 1.02 L5 A 1.02 B 1.05
+b/pine_b_pine_tree_01_twig_basecolor.png k 0.5 L1 A 1.01 B 1.01 L2 A 1.01 B 1.01 L3 A 1.01 B 1.02 L4 A 1.01 B 1.04 L5 A 1.02 B 1.08
+b_fir_sapling_medium_twigs_basecolor.png k 0.35 L1 A 1.00 B 1.00 L2 A 1.00 B 1.02 L3 A 1.00 B 1.04 L4 A 1.02 B 1.08 L5 A 1.01 B 1.13
+b_fir_sapling_medium_twigs_basecolor.png k 0.5 L1 A 1.00 B 1.01 L2 A 1.00 B 1.04 L3 A 1.00 B 1.08 L4 A 1.02 B 1.14 L5 A 1.01 B 1.23
+l/nettle_tall_nettle_plant_basecolor.png k 0.35 L1 A 1.01 B 1.01 L2 A 1.01 B 1.02 L3 A 1.01 B 1.03 L4 A 1.02 B 1.06 L5 A 1.03 B 1.12
+l/nettle_tall_nettle_plant_basecolor.png k 0.5 L1 A 1.01 B 1.01 L2 A 1.01 B 1.03 L3 A 1.01 B 1.05 L4 A 1.02 B 1.10 L5 A 1.03 B 1.19
+s/shrub04/shrub04_shrub_04_basecolor.png k 0.35 L1 A 1.00 B 1.00 L2 A 1.00 B 1.00 L3 A 1.00 B 1.01 L4 A 1.00 B 1.01 L5 A 1.00 B 1.03
+s/shrub04/shrub04_shrub_04_basecolor.png k 0.5 L1 A 1.00 B 1.00 L2 A 1.00 B 1.00 L3 A 1.00 B 1.01 L4 A 1.00 B 1.02 L5 A 1.00 B 1.05
+sets/fern_a/fern_a_fern_02_basecolor.png k 0.35 L1 A 1.01 B 1.01 L2 A 1.00 B 1.02 L3 A 1.00 B 1.04 L4 A 1.00 B 1.08 L5 A 1.00 B 1.14
+sets/fern_a/fern_a_fern_02_basecolor.png k 0.5 L1 A 1.01 B 1.01 L2 A 1.00 B 1.04 L3 A 1.00 B 1.09 L4 A 1.00 B 1.16 L5 A 1.00 B 1.26

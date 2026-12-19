@@ -75,6 +75,15 @@ struct FoliagePivots {
     std::vector<u32> vertex_element; ///< one per vertex, kNoFoliagePivot = trunk
     std::vector<FoliagePivotElement> elements;
     u32 trunk_vertices = 0;
+    u32 contact_pivots = 0; ///< elements pivoting at their contact with a larger piece
+    /// ... of which the pivot lies > 1/4 of the piece size from the vertex nearest the trunk axis
+    /// (the pre-item-191 pivot): pieces that used to swing around the wrong end.
+    u32 moved_pivots = 0;
+    /// Wind bound inputs (mesh-local, scale 1), over the elements the shaders follow per vertex
+    /// (kMaxFoliagePivotDepth): the largest sum of a vertex's distances to its branch pivots, and the
+    /// largest distance of a leaf vertex to its own pivot (wind_max_displacement, hierarchy motion).
+    f32 branch_reach = 0.0f;
+    f32 leaf_reach = 0.0f;
 };
 
 /// One material range of a foliage mesh (one indirect draw per LOD and phase).
@@ -94,6 +103,8 @@ struct PbrFoliageMesh {
     /// read uint4 entries). Invalid = no elements (legacy wind).
     rhi::BufferHandle pivots{};
     u32 pivot_base = 0;
+    f32 pivot_branch_reach = 0.0f; ///< FoliagePivots::branch_reach
+    f32 pivot_leaf_reach = 0.0f;   ///< FoliagePivots::leaf_reach
 };
 
 /// Local-space bounds of a species at scale 1 (sphere around `center`, plant height for sway).
@@ -140,6 +151,15 @@ struct FoliageWindState {
     std::array<f32, 2> scroll_offset{0.0f, 0.0f};
     f32 time_s = 0.0f;
     f32 interaction_strength = 1.0f;
+    /// Item 191 hierarchical motion of pivot-wind species: branches 5-10 deg at 1-2 Hz, leaves
+    /// 15-30 deg at 4-8 Hz (per element), trunk 1-3 deg (per instance), each instance at its own
+    /// rate, plus a gust front travelling downwind through the crown. false = the earlier sways.
+    bool hierarchy_motion = false;
+    /// Shading normals rotate with the pivot elements (G-Buffer only).
+    bool animated_normals = false;
+    /// Wind debug view of the foliage G-Buffer: 0 off, 1 hierarchy (pivot depth, leaf weight),
+    /// 2 motion weight (foliage_wind.slang foliage_wind_debug_color).
+    u32 debug_view = 0;
 };
 
 /// Pushes foliage away horizontally (and slightly down) within `radius` meters.
@@ -243,6 +263,10 @@ struct WindSpecies {
     /// bounds every vertex's distance to a pivot (wind_max_displacement).
     std::span<const FoliagePivotElement> pivots{};
     f32 radius = 0.0f;
+    /// Hierarchy-motion bound (FoliagePivots::branch_reach / leaf_reach, scale 1); both 0 = use the
+    /// bounds diameter (the loose bound).
+    f32 branch_reach = 0.0f;
+    f32 leaf_reach = 0.0f;
 };
 
 /// World-space displacement of a vertex by wind and interactors. `vertex_element` is the vertex's

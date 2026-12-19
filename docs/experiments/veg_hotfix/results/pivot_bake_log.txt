@@ -1,0 +1,43 @@
+﻿Foliage pivot bake: 1145 vertices, 152 elements in 39.2 ms
+Foliage pivot bake: 1594 vertices, 1 elements in 33.5 ms
+Foliage pivot bake: 1688 vertices, 12 elements in 86.1 ms
+Foliage pivot bake: 177003 vertices, 16062 elements in 480.2 ms
+Foliage pivot bake: 20973 vertices, 416 elements in 92.7 ms
+Foliage pivot bake: 21025 vertices, 527 elements in 100.9 ms
+Foliage pivot bake: 308460 vertices, 42340 elements in 1635.3 ms
+Foliage pivot bake: 32384 vertices, 2463 elements in 170.3 ms
+Foliage pivot bake: 332089 vertices, 42357 elements in 1670.3 ms
+Foliage pivot bake: 35888 vertices, 2760 elements in 272.6 ms
+Foliage pivot bake: 37771 vertices, 3548 elements in 120.3 ms
+Foliage pivot bake: 3805 vertices, 381 elements in 106.6 ms
+Foliage pivot bake: 390136 vertices, 20250 elements in 801.2 ms
+Foliage pivot bake: 4752 vertices, 17 elements in 39.5 ms
+Foliage pivot bake: 52256 vertices, 7592 elements in 187.4 ms
+Foliage pivot bake: 548 vertices, 0 elements in 0.1 ms
+Foliage pivot bake: 55286 vertices, 7583 elements in 188.1 ms
+Foliage pivot bake: 5744 vertices, 20 elements in 33.9 ms
+Foliage pivot bake: 6074 vertices, 163 elements in 23.0 ms
+Foliage pivot bake: 7033 vertices, 1163 elements in 69.4 ms
+Foliage pivot bake: 75268 vertices, 4250 elements in 158.8 ms
+Foliage pivot bake: 7753 vertices, 1283 elements in 130.6 ms
+Foliage pivots ../scene_b/meshes/alder.glb: 381 elements (333 leaves, max depth 1), 298 of 3805 vertices on the trunk; 228 pivot at their contact, 169 moved > 1/4 size off the trunk-axis vertex; wind reach branch 6.66 m, leaf 4.27 m
+Foliage pivots ../scene_b/meshes/alder_lod1.glb: 152 elements (131 leaves, max depth 1), 81 of 1145 vertices on the trunk; 46 pivot at their contact, 31 moved > 1/4 size off the trunk-axis vertex; wind reach branch 7.95 m, leaf 6.26 m
+Foliage pivots ../scene_b/meshes/hemlock.glb: 2760 elements (2543 leaves, max depth 2), 242 of 35888 vertices on the trunk; 2628 pivot at their contact, 301 moved > 1/4 size off the trunk-axis vertex; wind reach branch 10.92 m, leaf 2.87 m
+Foliage pivots ../scene_b/meshes/hemlock_lod1.glb: 1283 elements (1146 leaves, max depth 2), 49 of 7753 vertices on the trunk; 652 pivot at their contact, 128 moved > 1/4 size off the trunk-axis vertex; wind reach branch 8.58 m, leaf 4.53 m
+Foliage pivots ../scene_b/meshes/spruce.glb: 2463 elements (2262 leaves, max depth 2), 404 of 32384 vertices on the trunk; 2326 pivot at their contact, 498 moved > 1/4 size off the trunk-axis vertex; wind reach branch 7.71 m, leaf 2.10 m
+Foliage pivots ../scene_b/meshes/spruce_lod1.glb: 1163 elements (1029 leaves, max depth 1), 49 of 7033 vertices on the trunk; 612 pivot at their contact, 129 moved > 1/4 size off the trunk-axis vertex; wind reach branch 5.84 m, leaf 3.80 m
+Foliage pivots assets/fern_b/fern_b.processed.glb: 12 elements (10 leaves, max depth 1), 738 of 1688 vertices on the trunk; 12 pivot at their contact, 2 moved > 1/4 size off the trunk-axis vertex; wind reach branch 0.60 m, leaf 0.40 m
+Foliage pivots assets/fern_c/fern_c.processed.glb: 1 elements (1 leaves, max depth 0), 1509 of 1594 vertices on the trunk; 1 pivot at their contact, 0 moved > 1/4 size off the trunk-axis vertex; wind reach branch 0.00 m, leaf 0.30 m
+Foliage pivots assets/fir_b/fir_b.processed.glb: 42357 elements (35961 leaves, max depth 3), 41155 of 332089 vertices on the trunk; 42268 pivot at their contact, 10595 moved > 1/4 size off the trunk-axis vertex; wind reach branch 5.50 m, leaf 1.16 m
+Foliage pivots assets/fir_b_lod1/fir_b_lod1.processed.glb: 7583 elements (6441 leaves, max depth 3), 4555 of 55286 vertices on the trunk; 6612 pivot at their contact, 936 moved > 1/4 size off the trunk-axis vertex; wind reach branch 5.14 m, leaf 0.58 m
+Foliage pivots assets/fir_c/fir_c.processed.glb: 42340 elements (36890 leaves, max depth 3), 23290 of 308460 vertices on the trunk; 42299 pivot at their contact, 7627 moved > 1/4 size off the trunk-axis vertex; wind reach branch 5.56 m, leaf 0.90 m
+Foliage pivots assets/fir_c_lod1/fir_c_lod1.processed.glb: 7592 elements (6512 leaves, max depth 3), 2357 of 52256 vertices on the trunk; 6888 pivot at their contact, 1218 moved > 1/4 size off the trunk-axis vertex; wind reach branch 4.84 m, leaf 2.84 m
+Foliage pivots assets/nettle_med/nettle_med.processed.glb: 17 elements (17 leaves, max depth 0), 855 of 4752 vertices on the trunk; 17 pivot at their contact, 5 moved > 1/4 size off the trunk-axis vertex; wind reach branch 0.00 m, leaf 0.04 m
+Foliage pivots assets/nettle_tall/nettle_tall.processed.glb: 20 elements (20 leaves, max depth 0), 1160 of 5744 vertices on the trunk; 20 pivot at their contact, 0 moved > 1/4 size off the trunk-axis vertex; wind reach branch 0.00 m, leaf 0.06 m
+Foliage pivots assets/pine_b/pine_b.processed.glb: 20250 elements (14294 leaves, max depth 3), 41155 of 390136 vertices on the trunk; 19877 pivot at their contact, 11949 moved > 1/4 size off the trunk-axis vertex; wind reach branch 6.72 m, leaf 1.43 m
+Foliage pivots assets/pine_b_lod1/pine_b_lod1.processed.glb: 4250 elements (3038 leaves, max depth 3), 4560 of 75268 vertices on the trunk; 4123 pivot at their contact, 1878 moved > 1/4 size off the trunk-axis vertex; wind reach branch 6.20 m, leaf 1.44 m
+Foliage pivots assets/sapling_b/sapling_b.processed.glb: 16062 elements (14616 leaves, max depth 3), 1033 of 177003 vertices on the trunk; 15497 pivot at their contact, 4792 moved > 1/4 size off the trunk-axis vertex; wind reach branch 3.56 m, leaf 0.81 m
+Foliage pivots assets/sapling_b_lod1/sapling_b_lod1.processed.glb: 3548 elements (3077 leaves, max depth 3), 32 of 37771 vertices on the trunk; 2886 pivot at their contact, 1039 moved > 1/4 size off the trunk-axis vertex; wind reach branch 3.18 m, leaf 0.38 m
+Foliage pivots assets/shrub02/shrub02.processed.glb: 416 elements (397 leaves, max depth 2), 0 of 20973 vertices on the trunk; 405 pivot at their contact, 222 moved > 1/4 size off the trunk-axis vertex; wind reach branch 2.39 m, leaf 0.28 m
+Foliage pivots assets/shrub03/shrub03.processed.glb: 163 elements (113 leaves, max depth 3), 194 of 6074 vertices on the trunk; 146 pivot at their contact, 103 moved > 1/4 size off the trunk-axis vertex; wind reach branch 0.36 m, leaf 0.12 m
+Foliage pivots assets/shrub04/shrub04.processed.glb: 527 elements (488 leaves, max depth 3), 296 of 21025 vertices on the trunk; 436 pivot at their contact, 287 moved > 1/4 size off the trunk-axis vertex; wind reach branch 0.33 m, leaf 0.04 m

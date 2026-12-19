@@ -377,8 +377,12 @@ void apply_doc(const CacheEntry& entry, render::PbrMaterialData& out_mat) {
         }
     }
     if (t_texture_loader) {
+        // Item 191: the base colour of an alpha-tested material (as resolved below) gets cutout mips.
+        const bool cutout = entry.alpha_mode ? *entry.alpha_mode != AlphaMode::Opaque
+                                             : detail::is_cutout_material(out_mat.alpha_cutoff, out_mat.transparent);
         for (const ResolvedTexture& tex : entry.textures) {
-            const rhi::TextureHandle handle = t_texture_loader(tex.path, tex.srgb);
+            const bool albedo = tex.slot->target == &render::PbrMaterialData::albedo_tex;
+            const rhi::TextureHandle handle = t_texture_loader(tex.path, tex.srgb, cutout && albedo);
             if (!handle.is_valid()) { // keep the mesh's own texture
                 if (!tex.failure_reported) {
                     tex.failure_reported = true;

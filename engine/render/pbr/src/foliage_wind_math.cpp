@@ -74,27 +74,63 @@ constexpr f32 kBranchBend = 0.08f;
 constexpr f32 kLeafBend = 0.2f;
 constexpr f32 kLeafTwist = 0.3f;
 
-/// Rest-relative position after the element chain of `element` (child first) at strength s.
-[[nodiscard]] Vec3 pivot_motion(Vec3 p, Vec3 dir, f32 s, f32 t, const FoliageInstance& inst, const WindSpecies& sp,
-                                u32 element) noexcept {
+constexpr f32 kDeg = 0.0174532925f;
+
+/// One wind state at an instance (foliage_wind_state): strength, clock, direction, phase, gust front.
+struct StateCtx {
+    f32 s = 0.0f;
+    f32 t = 0.0f;
+    Vec3 dir{1.0f, 0.0f, 0.0f};
+    Vec2 off{0.0f};
+    f32 gust = 0.0f;
+    f32 lambda = 1.0f;
+    f32 rate = 1.0f;
+    bool hierarchy = false;
+};
+
+/// foliage_wind_response: linear up to 1, then compressed.
+[[nodiscard]] f32 response(f32 s) noexcept {
+    return s / (1.0f + 0.3f * std::max(s - 1.0f, 0.0f));
+}
+
+/// Bend (x) and twist (y) angles of one element (foliage_element_angles).
+[[nodiscard]] Vec2 element_angles(const StateCtx& st, const WindSpecies& sp, bool leaf, u32 hsh, f32 ext,
+                                  Vec3 pivot_world) noexcept {
+    const f32 ph = static_cast<f32>(hsh & 0xFFFFu) * (kTwoPi / 65536.0f);
+    const f32 jit = static_cast<f32>((hsh >> 16u) & 0xFFu) / 255.0f;
+    if (!st.hierarchy) {
+        const f32 amp = leaf ? sp.leaf_jitter * kLeafBend : sp.branch_flutter * kBranchBend;
+        const f32 freq = (leaf ? 3.2f : 1.4f) * (0.8f + 0.4f * jit) * std::clamp(std::sqrt(2.0f / ext), 0.6f, 1.6f);
+        const f32 twist = leaf ? st.s * sp.leaf_jitter * kLeafTwist * std::sin(1.7f * freq * st.t + 2.0f * ph) : 0.0f;
+        return {st.s * amp * (0.3f + 0.7f * std::sin(freq * st.t + ph)), twist};
+    }
+    const f32 jit2 = static_cast<f32>(hsh >> 24u) / 255.0f;
+    const f32 front = glm::dot(Vec2(pivot_world.x, pivot_world.z) - st.off, Vec2(st.dir.x, st.dir.z)) / st.lambda;
+    const f32 sc = response(st.s * (1.0f + 0.5f * st.gust * std::sin(kTwoPi * front)));
+    const f32 amp = leaf ? sp.leaf_jitter * glm::mix(15.0f, 30.0f, jit) * kDeg : sp.branch_flutter * glm::mix(5.0f, 10.0f, jit) * kDeg;
+    const f32 w = kTwoPi * (leaf ? glm::mix(4.0f, 8.0f, jit2) : glm::mix(1.0f, 2.0f, jit2)) * st.rate;
+    const f32 bias = leaf ? 0.15f : 0.35f;
+    const f32 bend = sc * amp * (bias + (1.0f - bias) * std::sin(w * st.t + ph));
+    return {bend, leaf ? sc * amp * 0.5f * std::sin(1.3f * w * st.t + 2.0f * ph) : 0.0f};
+}
+
+/// Rest-relative position after the element chain of `element` (child first).
+[[nodiscard]] Vec3 pivot_motion(Vec3 p, const StateCtx& st, Vec3 base, const FoliageInstance& inst,
+                                const WindSpecies& sp, u32 element) noexcept {
     for (u32 i = 0; i < kMaxFoliagePivotDepth && element != kNoFoliagePivot && element < sp.pivots.size(); ++i) {
         const FoliagePivotElement& el = sp.pivots[element];
         const Vec3 pv = yaw_rotate(Vec3(el.pivot[0], el.pivot[1], el.pivot[2]) * inst.scale, inst.yaw);
         const Vec3 ax = yaw_rotate(Vec3(el.axis[0], el.axis[1], el.axis[2]), inst.yaw);
         const u32 hsh = pcg((element * 2654435769u) ^ inst.seed);
-        const f32 ph = static_cast<f32>(hsh & 0xFFFFu) * (kTwoPi / 65536.0f);
-        const f32 jit = static_cast<f32>((hsh >> 16u) & 0xFFu) / 255.0f;
         const bool leaf = foliage_pivot_leaf(el.parent_flags);
-        const f32 amp = leaf ? sp.leaf_jitter * kLeafBend : sp.branch_flutter * kBranchBend;
         const f32 ext = std::max(el.extent * inst.scale, 0.05f);
-        const f32 freq = (leaf ? 3.2f : 1.4f) * (0.8f + 0.4f * jit) * std::clamp(std::sqrt(2.0f / ext), 0.6f, 1.6f);
-        const f32 bend = s * amp * (0.3f + 0.7f * std::sin(freq * t + ph));
-        Vec3 k = glm::cross(ax, dir);
-        if (glm::dot(k, k) < 0.04f) k = glm::cross(Vec3(0.0f, 1.0f, 0.0f), dir);
+        const Vec2 g = element_angles(st, sp, leaf, hsh, ext, base + pv);
+        Vec3 k = glm::cross(ax, st.dir);
+        if (glm::dot(k, k) < 0.04f) k = glm::cross(Vec3(0.0f, 1.0f, 0.0f), st.dir);
         k = glm::normalize(k);
         Vec3 q = p - pv;
-        if (leaf) q = rotate_axis(q, ax, s * sp.leaf_jitter * kLeafTwist * std::sin(1.7f * freq * t + 2.0f * ph));
-        p = pv + rotate_axis(q, k, bend);
+        if (leaf) q = rotate_axis(q, ax, g.y);
+        p = pv + rotate_axis(q, k, g.x);
         element = foliage_pivot_parent(el.parent_flags);
     }
     return p;
@@ -149,10 +185,22 @@ Vec3 wind_displacement(const FoliageWindState& wind, std::span<const FoliageInte
         const f32 wl = vertex.has_color ? unorm8(vertex.color, 8u) : h;
         if (!species.pivots.empty()) {
             // Pivot Painter: element chain, then the length-preserving trunk bend.
-            Vec3 p = pivot_motion(rel, dir, s, t, instance, species, vertex_element);
+            const StateCtx st{.s = s, .t = t, .dir = dir, .off = Vec2(wind.scroll_offset[0], wind.scroll_offset[1]),
+                              .gust = w.gust, .lambda = std::max(0.5f * w.turbulence, 1.0f),
+                              .rate = 0.85f + 0.3f * static_cast<f32>((instance.seed >> 16u) & 0xFFu) / 255.0f,
+                              .hierarchy = wind.hierarchy_motion};
+            Vec3 p = pivot_motion(rel, st, base, instance, species, vertex_element);
             const f32 hp = std::clamp(p.y / H, 0.0f, 1.0f);
+            f32 k = 0.04f;
+            f32 ts = s;
+            f32 tt = t;
+            if (st.hierarchy) {
+                k = 0.5f * glm::mix(1.0f, 3.0f, static_cast<f32>(instance.seed >> 24u) / 255.0f) * kDeg;
+                ts = response(s);
+                tt *= st.rate;
+            }
             const Vec3 bent =
-                p + dir * (s * species.trunk_sway * 0.04f * H * hp * hp * (0.75f + 0.25f * std::sin(1.7f * t + phase)));
+                p + dir * (ts * species.trunk_sway * k * H * hp * hp * (0.75f + 0.25f * std::sin(1.7f * tt + phase)));
             const f32 bl = glm::length(bent);
             p = bl > 1e-5f ? bent * (glm::length(p) / bl) : bent;
             disp += p - rel; // rigid pieces: no per-vertex jitter (leaves flutter by their twist)
@@ -186,9 +234,24 @@ f32 wind_max_displacement(const FoliageWindState& wind, std::span<const FoliageI
         // Rotations move a point by at most angle x its pivot distance (<= the bounds diameter): one
         // leaf element and up to three branch elements per chain; the renormalized trunk bend moves
         // a point by at most twice its offset.
-        const f32 angle = std::abs(species.branch_flutter) * kBranchBend * 3.0f +
-                          std::abs(species.leaf_jitter) * (kLeafBend + kLeafTwist);
-        m = s * (angle * 2.0f * std::max(species.radius, 0.0f) * scale + H * 0.08f * std::abs(species.trunk_sway));
+        // Item 191 hierarchy: branches <= 10 deg, leaves <= 30 deg bend + 15 deg twist, at most
+        // 1.5x the strength through the gust front (the response only compresses).
+        const f32 trunk = H * 0.08f * std::abs(species.trunk_sway);
+        if (wind.hierarchy_motion && (species.branch_reach > 0.0f || species.leaf_reach > 0.0f)) {
+            // Baked reaches: each branch element of a vertex's chain moves it by <= 10 deg x its
+            // distance to that pivot, its leaf element by <= 45 deg x its distance to the leaf pivot.
+            // 1.25 covers the parents seeing the point already moved by the child rotations.
+            const f32 reach = std::abs(species.branch_flutter) * 10.0f * kDeg * species.branch_reach +
+                              std::abs(species.leaf_jitter) * 45.0f * kDeg * species.leaf_reach;
+            m = s * (1.5f * 1.25f * reach * scale + trunk);
+        } else {
+            const f32 angle = wind.hierarchy_motion
+                                  ? 1.5f * (std::abs(species.branch_flutter) * 10.0f * kDeg * 3.0f +
+                                            std::abs(species.leaf_jitter) * 45.0f * kDeg)
+                                  : std::abs(species.branch_flutter) * kBranchBend * 3.0f +
+                                        std::abs(species.leaf_jitter) * (kLeafBend + kLeafTwist);
+            m = s * (angle * 2.0f * std::max(species.radius, 0.0f) * scale + trunk);
+        }
     }
     f32 push = 0.0f;
     for (const FoliageInteractor& it : interactors) push = std::max(push, it.radius);

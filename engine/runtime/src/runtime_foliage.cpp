@@ -7,7 +7,9 @@
 #include "yunreal/core/log.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <exception>
 #include <format>
@@ -195,7 +197,31 @@ FoliageMeshCpu prepare_foliage_mesh_cpu(const CachedGpuModel& model) {
         positions[i] = Vec3(v.position[0], v.position[1], v.position[2]);
     }
     if (!m.vertices.empty() && !m.indices.empty()) {
+        const auto t0 = std::chrono::steady_clock::now();
         out.pivots = render::foliage::bake_pivots(positions, m.indices);
+        log_info(std::format("Foliage pivot bake: {} vertices, {} elements in {:.1f} ms", positions.size(),
+                             out.pivots.elements.size(),
+                             std::chrono::duration<f64, std::milli>(std::chrono::steady_clock::now() - t0).count()));
+    }
+    // Item 191: the translation-weight wind jitters COLOR_0.g along the normal, which the importer
+    // writes uniformly over each card, so a leaf's petiole end slid off its stem. Scale it by the
+    // distance from the piece's attachment point (0 at the root, 1 at the farthest point).
+    // YR_LEAF_ROOT_WEIGHT=0 keeps the imported weights (A/B).
+    static const bool root_weight = [] {
+        const char* v = std::getenv("YR_LEAF_ROOT_WEIGHT");
+        return v == nullptr || v[0] != '0';
+    }();
+    if (root_weight && !m.colors.empty()) {
+        for (usize i = 0; i < out.verts.size(); ++i) {
+            const u32 e = i < out.pivots.vertex_element.size() ? out.pivots.vertex_element[i] : render::kNoFoliagePivot;
+            if (e == render::kNoFoliagePivot || e >= out.pivots.elements.size()) continue;
+            const render::FoliagePivotElement& el = out.pivots.elements[e];
+            const f32 d = glm::length(positions[i] - Vec3(el.pivot[0], el.pivot[1], el.pivot[2]));
+            const f32 w = std::clamp(d / std::max(el.extent, 1e-4f), 0.0f, 1.0f);
+            u32& c = out.verts[i].color;
+            const u32 g = static_cast<u32>(std::lround(static_cast<f32>((c >> 8u) & 0xFFu) * w));
+            c = (c & ~0xFF00u) | (g << 8u);
+        }
     }
     return out;
 }
@@ -244,6 +270,8 @@ Result<render::PbrFoliageMesh> EngineRuntime::Impl::upload_foliage_mesh(const st
         }
         out.pivots = *pb;
         out.pivot_base = static_cast<u32>(first);
+        out.pivot_branch_reach = pivots.branch_reach;
+        out.pivot_leaf_reach = pivots.leaf_reach;
         u32 depth = 0;
         usize leaves = 0;
         for (const auto& e : pivots.elements) {
@@ -251,12 +279,17 @@ Result<render::PbrFoliageMesh> EngineRuntime::Impl::upload_foliage_mesh(const st
             depth = std::max(depth, render::foliage_pivot_depth(e.parent_flags));
             leaves += render::foliage_pivot_leaf(e.parent_flags) ? 1u : 0u;
         }
-        log_info(std::format("Foliage pivots {}: {} elements ({} leaves, max depth {}), {} of {} vertices on the trunk",
-                             key, pivots.elements.size(), leaves, depth, pivots.trunk_vertices, m.vertices.size()));
+        log_info(std::format("Foliage pivots {}: {} elements ({} leaves, max depth {}), {} of {} vertices on the trunk; "
+                             "{} pivot at their contact, {} moved > 1/4 size off the trunk-axis vertex; "
+                             "wind reach branch {:.2f} m, leaf {:.2f} m",
+                             key, pivots.elements.size(), leaves, depth, pivots.trunk_vertices, m.vertices.size(),
+                             pivots.contact_pivots, pivots.moved_pivots, pivots.branch_reach, pivots.leaf_reach));
     }
     for (const auto& p : merged.parts) out.parts.push_back({p.first_index, p.index_count, p.material});
     const detail::MaterialTextureLoaderScope material_textures(
-        [this](const std::filesystem::path& path, bool srgb) { return get_or_upload_texture(path, srgb); });
+        [this](const std::filesystem::path& path, bool srgb, bool cutout) {
+            return get_or_upload_texture(path, srgb, nullptr, 0, cutout);
+        });
     for (auto& p : out.parts) {
         if (!species.material.empty()) detail::apply_material_file(active_scene_dir, species.material, p.material);
     }
@@ -349,7 +382,9 @@ Result<void> EngineRuntime::Impl::build_foliage(const ecs::Transform& tr, const 
         d.instances = *b;
     }
     const detail::MaterialTextureLoaderScope material_textures(
-        [this](const std::filesystem::path& path, bool srgb) { return get_or_upload_texture(path, srgb); });
+        [this](const std::filesystem::path& path, bool srgb, bool cutout) {
+            return get_or_upload_texture(path, srgb, nullptr, 0, cutout);
+        });
     // Phase B2: models resident first (preloaded, else loaded here), then the CPU half of every
     // distinct mesh on worker threads; uploads stay in species order on this thread.
     YR_PROFILE_ZONE(zone_prep, "foliage_mesh_prep");
@@ -434,7 +469,9 @@ void EngineRuntime::Impl::update_wind_frame() {
         wind = {.direction = dir, .strength = w.strength, .gust_strength = w.gust_strength,
                 .turbulence_scale_m = w.turbulence_scale_m,
                 .scroll_offset = {static_cast<f32>(off[0]), static_cast<f32>(off[1])},
-                .time_s = sim_time_seconds, .interaction_strength = w.interaction_strength};
+                .time_s = sim_time_seconds, .interaction_strength = w.interaction_strength,
+                .hierarchy_motion = w.hierarchy_motion, .animated_normals = w.animated_normals,
+                .debug_view = w.debug_view};
         radius = w.interaction_radius_m;
         weather_frame_info.wind_strength = w.strength;
     }

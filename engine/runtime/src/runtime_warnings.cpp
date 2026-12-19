@@ -4,6 +4,7 @@
 #include "yunreal/ecs/components.hpp"
 
 #include <algorithm>
+#include <array>
 #include <map>
 #include <system_error>
 
@@ -54,8 +55,10 @@ std::vector<ai_bridge::AssetWarning> EngineRuntime::Impl::collect_asset_warnings
     }
 
     const auto load_failed = [this](const std::filesystem::path& path, bool srgb) {
-        const auto it = texture_cache.find(detail::texture_cache_key(path, srgb));
-        return it != texture_cache.end() && !it->second.is_valid();
+        return std::ranges::any_of(std::array{false, true}, [&](bool cutout) {
+            const auto it = texture_cache.find(detail::texture_cache_key(path, srgb, cutout));
+            return it != texture_cache.end() && !it->second.is_valid();
+        });
     };
 
     std::vector<ai_bridge::AssetWarning> out;

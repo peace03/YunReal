@@ -190,8 +190,14 @@ namespace {
 /// are prepared on worker threads while GPU uploads stay on the render thread.
 /// `mip_strip_levels` > 0 (HLOD proxy atlases only, see LoadedModel::hlod_proxy): the image holds
 /// its own tile-aware chain, cut where a tile is one texel (max LOD).
+/// `cutout`: base colour of an alpha-tested (MASK / BLEND) material, which gets the item 191 cutout
+/// steps (RGB edge dilation, thin-feature alpha floor: asset::mip_chain_defaults()).
+[[nodiscard]] asset::MipChainOptions mip_options(bool cutout) noexcept {
+    return cutout ? asset::mip_chain_defaults() : asset::kPlainMipChain;
+}
+
 [[nodiscard]] TextureData decode_texture_mips(const std::filesystem::path& path,
-                                              bool srgb, u32 mip_strip_levels = 0) {
+                                              bool srgb, u32 mip_strip_levels = 0, bool cutout = false) {
     std::string extension = detail::path_to_utf8(path.extension());
     std::ranges::transform(extension, extension.begin(), [](char c) {
         return static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
@@ -210,7 +216,7 @@ namespace {
         }
         log_warn("Malformed HLOD mip strip, uploaded as a plain texture: " + detail::path_to_utf8(path));
     }
-    return rgba8_texture(asset::generate_mip_chain(*image, srgb), srgb);
+    return rgba8_texture(asset::generate_mip_chain(*image, srgb, mip_options(cutout)), srgb);
 }
 
 /// Baked mip strip levels of `uri` in `model` (0 = generate mips as usual).
@@ -219,13 +225,13 @@ namespace {
     return asset::mip_strip_levels(uri);
 }
 
-[[nodiscard]] TextureData decode_embedded_mips(std::span<const u8> bytes, bool srgb) {
+[[nodiscard]] TextureData decode_embedded_mips(std::span<const u8> bytes, bool srgb, bool cutout) {
     auto image = asset::load_image_rgba8_from_memory(bytes);
     if (!image) {
         log_warn("Embedded material texture skipped (" + describe(image.error()) + ")");
         return {};
     }
-    return rgba8_texture(asset::generate_mip_chain(*image, srgb), srgb);
+    return rgba8_texture(asset::generate_mip_chain(*image, srgb, mip_options(cutout)), srgb);
 }
 
 constexpr std::string_view kEmbeddedImagePrefix = "glb://";
@@ -258,10 +264,14 @@ std::string detail::model_source_stamp(const std::filesystem::path& scene_dir, c
                         : '|' + std::to_string(mtime.time_since_epoch().count()) + ':' + std::to_string(size));
 }
 
-std::string detail::texture_cache_key(const std::filesystem::path& path, bool srgb) {
+std::string detail::texture_cache_key(const std::filesystem::path& path, bool srgb, bool cutout) {
     const std::string utf8 = detail::path_to_utf8(path);
     return (is_embedded_uri(utf8) ? utf8 : detail::path_to_utf8(path.lexically_normal())) +
-           (srgb ? "|srgb" : "|linear");
+           (srgb ? (cutout ? "|srgb-cutout" : "|srgb") : "|linear");
+}
+
+bool detail::is_cutout_material(f32 alpha_cutoff, bool transparent) noexcept {
+    return alpha_cutoff > 0.0f || transparent;
 }
 
 std::shared_ptr<PreparedModel> prepare_model(std::filesystem::path scene_dir,
@@ -286,12 +296,13 @@ std::shared_ptr<PreparedModel> prepare_model(std::filesystem::path scene_dir,
             bool srgb = false;
             const asset::EmbeddedImage* embedded = nullptr;
             u32 strip_levels = 0;
+            bool cutout = false;
         };
         std::vector<Request> requests;
-        auto want = [&](const std::string& uri, bool srgb) {
+        auto want = [&](const std::string& uri, bool srgb, bool cutout = false) {
             if (uri.empty()) return;
             const auto path = texture_path(loaded.asset_dir, uri);
-            std::string tex_key = detail::texture_cache_key(path, srgb);
+            std::string tex_key = detail::texture_cache_key(path, srgb, cutout);
             if (cached_textures.contains(tex_key) ||
                 std::ranges::any_of(requests, [&](const Request& r) { return r.key == tex_key; })) {
                 return;
@@ -303,7 +314,7 @@ std::shared_ptr<PreparedModel> prepare_model(std::filesystem::path scene_dir,
                 if (it == loaded.embedded_images.end()) return;
                 embedded = &*it;
             }
-            requests.push_back({std::move(tex_key), path, srgb, embedded, baked_mip_levels(loaded, uri)});
+            requests.push_back({std::move(tex_key), path, srgb, embedded, baked_mip_levels(loaded, uri), cutout});
         };
         for (const auto& mesh : loaded.meshes) {
             for (const auto& sub : mesh.submeshes) {
@@ -312,7 +323,7 @@ std::shared_ptr<PreparedModel> prepare_model(std::filesystem::path scene_dir,
                     continue;
                 }
                 const auto& m = loaded.materials[static_cast<usize>(sub.material_index)];
-                want(m.base_color_texture, true);
+                want(m.base_color_texture, true, detail::is_cutout_material(m.alpha_cutoff, m.transparent));
                 want(m.normal_texture, false);
                 want(m.metallic_roughness_texture, false);
                 want(m.emissive_texture, true);
@@ -327,8 +338,9 @@ std::shared_ptr<PreparedModel> prepare_model(std::filesystem::path scene_dir,
             for (usize i = first; i < last; ++i) {
                 const Request& req = requests[i];
                 jobs.push_back(std::async(std::launch::async, [&req] {
-                    return req.embedded != nullptr ? decode_embedded_mips(req.embedded->bytes, req.srgb)
-                                                   : decode_texture_mips(req.path, req.srgb, req.strip_levels);
+                    return req.embedded != nullptr
+                               ? decode_embedded_mips(req.embedded->bytes, req.srgb, req.cutout)
+                               : decode_texture_mips(req.path, req.srgb, req.strip_levels, req.cutout);
                 }));
             }
             for (usize i = first; i < last; ++i) {
@@ -386,12 +398,13 @@ Result<CachedGpuModel*> EngineRuntime::Impl::upload_prepared_model(PreparedModel
                 static_cast<usize>(sub.material_index) < loaded.materials.size()) {
                 const auto& m = loaded.materials[static_cast<usize>(sub.material_index)];
                 part.material_name = m.name;
-                auto tex = [&](const std::string& uri, bool srgb) {
+                auto tex = [&](const std::string& uri, bool srgb, bool cutout = false) {
                     if (uri.empty()) return rhi::TextureHandle{};
                     const auto path = texture_path(loaded.asset_dir, uri);
-                    const auto it = predecoded.find(detail::texture_cache_key(path, srgb));
-                    rhi::TextureHandle handle = get_or_upload_texture(
-                        path, srgb, it != predecoded.end() ? &it->second : nullptr, baked_mip_levels(loaded, uri));
+                    const auto it = predecoded.find(detail::texture_cache_key(path, srgb, cutout));
+                    rhi::TextureHandle handle =
+                        get_or_upload_texture(path, srgb, it != predecoded.end() ? &it->second : nullptr,
+                                              baked_mip_levels(loaded, uri), cutout);
                     if (it != predecoded.end()) {
                         it->second = {}; // free the CPU copy as soon as it is on the GPU
                     }
@@ -407,7 +420,8 @@ Result<CachedGpuModel*> EngineRuntime::Impl::upload_prepared_model(PreparedModel
                 part.material.ior = m.ior;
                 part.material.absorption_distance = m.absorption_distance;
                 part.material.double_sided = m.double_sided;
-                part.material.albedo_tex = tex(m.base_color_texture, true);
+                part.material.albedo_tex =
+                    tex(m.base_color_texture, true, detail::is_cutout_material(m.alpha_cutoff, m.transparent));
                 part.material.normal_tex = tex(m.normal_texture, false);
                 part.material.metallic_roughness_tex = tex(m.metallic_roughness_texture, false);
                 part.material.emissive_tex = tex(m.emissive_texture, true);
@@ -490,14 +504,15 @@ rhi::TextureHandle EngineRuntime::Impl::get_or_upload_texture(
     const std::filesystem::path& path,
     bool srgb,
     TextureData* predecoded,
-    u32 mip_strip_levels) {
-    const std::string key = detail::texture_cache_key(path, srgb);
+    u32 mip_strip_levels,
+    bool cutout) {
+    const std::string key = detail::texture_cache_key(path, srgb, cutout);
     if (const auto it = texture_cache.find(key); it != texture_cache.end()) {
         return it->second;
     }
     TextureData decoded;
     if (predecoded == nullptr) {
-        decoded = decode_texture_mips(path, srgb, mip_strip_levels);
+        decoded = decode_texture_mips(path, srgb, mip_strip_levels, cutout);
         predecoded = &decoded;
     }
     return upload_texture_mips(key, detail::path_to_utf8(path.filename()), *predecoded);
@@ -586,6 +601,16 @@ std::filesystem::path detail::resolve_pipeline_cache_dir(const std::filesystem::
 }
 
 Result<void> EngineRuntime::Impl::initialize_gpu() {
+    // Item 191 cutout mips of loaded textures (A/B): YR_CUTOUT_DILATE=0 turns the RGB edge dilation
+    // off, YR_THIN_COVERAGE=<levels> sets the thin-feature alpha floor levels (0 = off).
+    {
+        asset::MipChainOptions mips = asset::mip_chain_defaults();
+        if (const char* v = std::getenv("YR_CUTOUT_DILATE"); v != nullptr && v[0] == '0') mips.dilate_cutout_rgb = false;
+        if (const char* v = std::getenv("YR_THIN_COVERAGE"); v != nullptr && v[0] >= '0' && v[0] <= '9') {
+            mips.thin_coverage_levels = static_cast<u32>(v[0] - '0');
+        }
+        asset::set_mip_chain_defaults(mips);
+    }
     auto dev_res = rhi::create_rhi_device({
         .backend = rhi::BackendKind::Vulkan,
         .headless = config.headless,

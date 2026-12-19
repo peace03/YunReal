@@ -68,7 +68,7 @@ TEST_CASE("Material PBR slots load with their colour space, fall back and report
                  slot("occlusion", "o.png"));
 
     std::vector<std::pair<std::string, bool>> loads;
-    const MaterialTextureLoaderScope scope([&](const fs::path& p, bool srgb) {
+    const MaterialTextureLoaderScope scope([&](const fs::path& p, bool srgb, bool /*cutout*/) {
         loads.emplace_back(p.filename().string(), srgb);
         return p.filename() == "bad.png" ? TextureHandle{}
                                          : TextureHandle{static_cast<yr::u32>(loads.size()), 1u};
@@ -209,4 +209,32 @@ TEST_CASE("Material PBR textures reach the G-buffer, occlude and hot swap", "[ru
     CHECK(green[0] < 30);
     CHECK(rt.rhi_device()->validation_error_count() == 0u);
     rt.shutdown();
+}
+
+TEST_CASE("Item 191: only the base colour of an alpha-tested material asks for cutout mips",
+          "[runtime][material][pbr_textures][hotfix191]") {
+    using namespace yr::runtime::detail;
+    TempDir tmp;
+    for (const char* f : {"a.png", "n.png"}) tmp.png(f, {1, 2, 3, 255});
+    tmp.material(slot("albedo", "a.png") + "," + slot("normal", "n.png"));
+    std::vector<std::pair<std::string, bool>> loads; // file, cutout
+    const MaterialTextureLoaderScope scope([&](const fs::path& p, bool, bool cutout) {
+        loads.emplace_back(p.filename().string(), cutout);
+        return TextureHandle{static_cast<yr::u32>(loads.size()), 1u};
+    });
+    advance_material_cache_frame();
+    yr::render::PbrMaterialData opaque{};
+    apply_material_file(tmp.dir, "m.yun.mat.json", opaque);
+    CHECK(loads == std::vector<std::pair<std::string, bool>>{{"a.png", false}, {"n.png", false}});
+    loads.clear();
+    yr::render::PbrMaterialData masked{};
+    masked.alpha_cutoff = 0.5f; // the mesh's own MASK
+    apply_material_file(tmp.dir, "m.yun.mat.json", masked);
+    CHECK(loads == std::vector<std::pair<std::string, bool>>{{"a.png", true}, {"n.png", false}});
+    // Plain and cutout decodes of one image are separate cache entries.
+    CHECK(texture_cache_key(tmp.dir / "a.png", true) != texture_cache_key(tmp.dir / "a.png", true, true));
+    CHECK(texture_cache_key(tmp.dir / "n.png", false) == texture_cache_key(tmp.dir / "n.png", false, true));
+    CHECK(is_cutout_material(0.5f, false));
+    CHECK(is_cutout_material(0.0f, true));
+    CHECK_FALSE(is_cutout_material(0.0f, false));
 }

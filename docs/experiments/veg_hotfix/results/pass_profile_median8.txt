@@ -1,0 +1,21 @@
+﻿pass                       base_clear    new_clear  thin0_clear    new_storm   base_storm
+TOTAL med                      12.223       12.188       12.493       11.973       11.933
+visible_instances               47463        45344        45344        46753        49872
+lod0_instances                    752          732          732          750          781
+lod1_instances                    689          659          659          683          751
+phase1_rejected                  3635         5307         5307         3754         1621
+shadow_casters                   1254         1136         1136         1258         1471
+foliage_shadow_1                0.197        0.202        0.201        0.194        0.189
+foliage_shadow_2                0.269        0.270        0.269        0.263        0.255
+foliage_shadow_3                0.177        0.181        0.182        0.171        0.178
+pbr_gbuffer                     0.567        0.566        0.575        0.558        0.555
+terrain_gbuffer                 0.714        0.692        0.693        0.666        0.671
+foliage_gbuffer                 5.365        5.670        5.845        5.574        5.594
+grass_generate                  0.147        0.151        0.151        0.144        0.144
+grass_gbuffer                   0.338        0.324        0.349        0.311        0.330
+pbr_gtao                        0.384        0.360        0.389        0.373        0.372
+pbr_deferred_lighting           1.106        1.082        1.094        1.056        1.050
+PostFx_CloudTrace               0.150        0.152        0.153        0.064        0.063
+pbr_transparent_forward         0.201        0.201        0.203        0.195        0.193
+PostFx_TAA                      0.280        0.284        0.282        0.274        0.272
+PostFx_TonemapAgX               0.186        0.187        0.186        0.178        0.179

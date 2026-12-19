@@ -14,7 +14,8 @@ struct FoliageInstance {
 struct FoliageWind {
     float4 dir_strength; // xy: normalized XZ direction, z: strength, w: gust strength
     float4 offset_time;  // xy: CPU-integrated gust scroll offset (m), z: time (s), w: turbulence scale (m)
-    float4 params;       // x: interaction strength, y: interactor count
+    float4 params;       // x: interaction strength, y: interactor count, z: flags (1 item-191 hierarchy motion,
+                         // 2 animated normals), w: debug view (0 off, 1 hierarchy, 2 motion weight)
 };
 
 // Rotation around +Y (mirror: foliage::instance_local_to_world).
