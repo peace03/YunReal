@@ -92,7 +92,7 @@
 
 - 게이트 시점 기기 상태가 2절보다 조용해 절대값이 약 1 ms 낮다(맑음 13.33 ms, 묶음 2의 13.21 ms와 같은 수준). 날씨 케이스의 P99는 맑음 이하다. 회차별 최대값에 44~49 ms 한 번씩(맑음 r1, 폭풍 review_cam r2)이 있었지만 중앙값 max는 예산 안이다. 맑음에서도 나왔으므로 날씨와 무관한 기기 잡음으로 본다.
 - 첫 사용: `weather.set` 직후 30프레임에 새 파이프라인 0(입자 PSO를 호출 시점에 만듦), 최대 프레임은 맑음과 같은 31 ms 안팎.
-- 처음 바람 식(폭풍 세기 2.64)으로 돌린 중단본에서는 폭풍 p99 30.13 ms(r2)가 나왔다([`results/perf_gate_before_wind_cap.log`](results/perf_gate_before_wind_cap.log)). 바람 세기를 제한한 뒤에는 폭풍 p99가 14.47 ms다.
+- 처음 바람 식(폭풍 세기 2.64)으로 돌린 중단본에서는 폭풍 p99 30.13 ms(r2)가 나왔다([`results/perf_gate_before_wind_cap.txt`](results/perf_gate_before_wind_cap.txt)). 바람 세기를 제한한 뒤에는 폭풍 p99가 14.47 ms다.
 
 ## 4. 테스트
 - `scripts/build.ps1 -Preset windows-msvc-debug -Test`: 821건 중 실패 33건이었다.
