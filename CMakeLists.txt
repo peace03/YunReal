@@ -45,6 +45,7 @@ add_subdirectory(engine/ecs)
 # Layer 2: AAA Subsystems
 add_subdirectory(engine/asset)
 add_subdirectory(engine/render)
+add_subdirectory(engine/forensics) # item 205
 if(YR_ENABLE_PHASE3_SUBSYSTEMS)
     add_subdirectory(engine/physics)
     add_subdirectory(engine/physics_interact)

@@ -502,6 +502,78 @@ export interface VatCrowd {
     metallic?: number;
 }
 )dts"
+R"dts(/** Item 205 forensic scan mode: outlines ForensicScannable objects and sweeps a scan wave. */
+export interface ForensicScan {
+    active?: boolean;
+    origin_camera?: boolean;
+    origin?: Vec3;
+    wave_speed_mps?: number;
+    range_m?: number;
+    outline_px?: number;
+    xray?: boolean;
+    /** id | jittered */
+    mask?: string;
+    wave_time_s?: number;
+}
+/** Item 205 object outlined by the forensic scan. */
+export interface ForensicScannable {
+    enabled?: boolean;
+    label?: string;
+    /** clue | evidence | hazard | person */
+    category?: string;
+    color?: Vec3;
+    revealed?: boolean;
+}
+/** Item 205 3D analysis overlay: MSDF label and trajectory polyline. */
+export interface ForensicOverlay {
+    enabled?: boolean;
+    text?: string;
+    detail?: string;
+    anchor_offset?: Vec3;
+    color?: [number, number, number, number];
+    trajectory?: Vec3[];
+    line_width_px?: number;
+}
+/** Item 205 depth pre-pass Fresnel hologram of a mesh. */
+export interface ForensicHologram {
+    enabled?: boolean;
+    mesh?: string;
+    color?: Vec3;
+    intensity?: number;
+    fresnel_power?: number;
+    scanline_density?: number;
+    flicker?: number;
+    prepass?: boolean;
+}
+/** Item 205 keyframe pose cache timeline (record | scrub). */
+export interface ForensicTimeline {
+    enabled?: boolean;
+    record_hz?: number;
+    duration_s?: number;
+    /** record | scrub */
+    mode?: string;
+    time_s?: number;
+}
+/** Item 205 Voronoi pre-fractured glass pane / prop. */
+export interface Destructible {
+    enabled?: boolean;
+    /** glass | prop */
+    kind?: string;
+    /** box | mesh */
+    source?: string;
+    /** prefracture | runtime */
+    fracture?: string;
+    half_extents?: Vec3;
+    pieces?: number;
+    seed?: number;
+    impact_point?: Vec3;
+    impact_bias?: number;
+    impulse?: number;
+    density_kg_m3?: number;
+    material?: string;
+    broken?: boolean;
+}
+)dts"
 R"dts(
 /** ECR-G01 terrain material layer: textures tile in world XZ every tiling_m meters. */
 export interface TerrainLayer {

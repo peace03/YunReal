@@ -1048,6 +1048,90 @@ struct VatCrowd {
     f32 metallic = 0.55f;
 };
 
+/// Item 205 (Phase D1-c) forensic scan mode (first enabled one of the scene). While `active`, every
+/// enabled ForensicScannable is outlined after tone mapping (object-ID mask + edge, dashed X-ray
+/// where geometry hides it) and a scan wave expands from the camera (or `origin`) at wave_speed_mps,
+/// revealing the targets it passes. Scenes without it register no forensic pass.
+struct ForensicScan {
+    bool active = false;
+    bool origin_camera = true;               ///< wave starts at the camera when the scan starts
+    std::array<f32, 3> origin{0.0f, 0.0f, 0.0f};
+    f32 wave_speed_mps = 9.0f;
+    f32 range_m = 30.0f;
+    f32 outline_px = 2.0f;
+    bool xray = true;
+    std::string mask = "id";                 ///< id | jittered (stencil-like comparison mode)
+    // Live state (saved)
+    f32 wave_time_s = 0.0f;
+};
+
+/// Item 205: object the forensic scan outlines (needs a MeshRenderer on the same entity).
+struct ForensicScannable {
+    bool enabled = true;
+    std::string label;
+    std::string category = "clue";           ///< clue | evidence | hazard | person (default colours)
+    std::array<f32, 3> color{0.0f, 0.0f, 0.0f}; ///< zero = category colour
+    bool revealed = false;                   ///< live: the scan wave reached it (saved)
+};
+
+/// Item 205: 3D analysis overlay anchored at the entity: an MSDF label (text + detail line) with a
+/// leader line, and an optional trajectory polyline drawn in screen space (dashed behind geometry).
+struct ForensicOverlay {
+    bool enabled = true;
+    std::string text;
+    std::string detail;
+    std::array<f32, 3> anchor_offset{0.0f, 0.0f, 0.0f};
+    std::array<f32, 4> color{0.35f, 0.9f, 1.0f, 1.0f};
+    std::vector<std::array<f32, 3>> trajectory; ///< world points
+    f32 line_width_px = 2.5f;
+};
+
+/// Item 205: hologram of `mesh` at the entity, composited after tone mapping (depth pre-pass +
+/// additive Fresnel, scanlines, flicker; the scene hides it). `prepass` false = comparison mode.
+struct ForensicHologram {
+    bool enabled = true;
+    std::string mesh;                        ///< glTF / procedural:// key like MeshRenderer.mesh
+    std::array<f32, 3> color{0.3f, 0.85f, 1.0f};
+    f32 intensity = 1.0f;
+    f32 fresnel_power = 2.5f;
+    f32 scanline_density = 140.0f;
+    f32 flicker = 0.1f;
+    bool prepass = true;
+};
+
+/// Item 205: forensic timeline. "record" keeps the last duration_s of character palettes, dynamic
+/// bodies and debris at record_hz (keyframe pose cache); "scrub" freezes physics, AI and characters
+/// and renders the recorded pose at time_s (seconds since the oldest kept keyframe). Never saved as
+/// scrubbing: a loaded scene starts recording.
+struct ForensicTimeline {
+    bool enabled = true;
+    f32 record_hz = 30.0f;
+    f32 duration_s = 20.0f;
+    std::string mode = "record";             ///< record | scrub
+    f32 time_s = 0.0f;
+};
+
+/// Item 205: breakable glass pane / prop. Voronoi pre-fracture (manifold) of a box of half_extents
+/// (or the entity's MeshRenderer mesh when `source` = "mesh") into `pieces` shards, at scene load
+/// ("prefracture") or at the break ("runtime", comparison). Breaking (MCP forensics.break or
+/// `broken` = true) hides the MeshRenderer and spawns the shards as dynamic "debris" bodies with a
+/// radial impulse from impact_point (entity-local).
+struct Destructible {
+    bool enabled = true;
+    std::string kind = "glass";              ///< glass | prop
+    std::string source = "box";              ///< box | mesh
+    std::string fracture = "prefracture";    ///< prefracture | runtime
+    std::array<f32, 3> half_extents{0.6f, 0.9f, 0.006f};
+    u32 pieces = 64;
+    u32 seed = 1;
+    std::array<f32, 3> impact_point{0.0f, 0.0f, 0.0f};
+    f32 impact_bias = 0.6f;
+    f32 impulse = 0.6f;                      ///< N*s per kg of shard mass, radial from the impact
+    f32 density_kg_m3 = 2500.0f;
+    std::string material;                    ///< .yun.mat.json of the shards (empty = MeshRenderer's)
+    bool broken = false;                     ///< live (saved)
+};
+
 // ---- Transient runtime components (never serialized into scenes) ----------------------
 
 /// Movement request for the next physics step; consumed (removed) by physics sync_to_ecs.

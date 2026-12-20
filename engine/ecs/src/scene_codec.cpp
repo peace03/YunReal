@@ -151,6 +151,24 @@ void apply_components(flecs::entity e, const SceneComponents& sc) {
     if (sc.vat_crowd.has_value()) {
         e.set<VatCrowd>(*sc.vat_crowd);
     }
+    if (sc.forensic_scan.has_value()) {
+        e.set<ForensicScan>(*sc.forensic_scan);
+    }
+    if (sc.forensic_scannable.has_value()) {
+        e.set<ForensicScannable>(*sc.forensic_scannable);
+    }
+    if (sc.forensic_overlay.has_value()) {
+        e.set<ForensicOverlay>(*sc.forensic_overlay);
+    }
+    if (sc.forensic_hologram.has_value()) {
+        e.set<ForensicHologram>(*sc.forensic_hologram);
+    }
+    if (sc.forensic_timeline.has_value()) {
+        e.set<ForensicTimeline>(*sc.forensic_timeline);
+    }
+    if (sc.destructible.has_value()) {
+        e.set<Destructible>(*sc.destructible);
+    }
 }
 
 SceneComponents extract_entity_components(flecs::entity e,
@@ -327,6 +345,30 @@ SceneComponents extract_entity_components(flecs::entity e,
     }
     if (has_comp.template operator()<VatCrowd>()) {
         sc.vat_crowd = e.get<VatCrowd>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<ForensicScan>()) {
+        sc.forensic_scan = e.get<ForensicScan>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<ForensicScannable>()) {
+        sc.forensic_scannable = e.get<ForensicScannable>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<ForensicOverlay>()) {
+        sc.forensic_overlay = e.get<ForensicOverlay>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<ForensicHologram>()) {
+        sc.forensic_hologram = e.get<ForensicHologram>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<ForensicTimeline>()) {
+        sc.forensic_timeline = e.get<ForensicTimeline>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<Destructible>()) {
+        sc.destructible = e.get<Destructible>();
         out_has_comps = true;
     }
     if (has_comp.template operator()<VfxEffect>()) {

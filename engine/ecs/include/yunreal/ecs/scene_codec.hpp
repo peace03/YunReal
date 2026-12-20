@@ -66,6 +66,12 @@ struct SceneComponents {
     std::optional<AiStalker> ai_stalker;
     std::optional<SkinnedCharacter> skinned_character;
     std::optional<VatCrowd> vat_crowd;
+    std::optional<ForensicScan> forensic_scan;
+    std::optional<ForensicScannable> forensic_scannable;
+    std::optional<ForensicOverlay> forensic_overlay;
+    std::optional<ForensicHologram> forensic_hologram;
+    std::optional<ForensicTimeline> forensic_timeline;
+    std::optional<Destructible> destructible;
 };
 
 struct SceneEntityDesc {
@@ -169,7 +175,13 @@ struct glz::meta<yr::ecs::SceneComponents> {
         "AiDirector", &T::ai_director,
         "AiStalker", &T::ai_stalker,
         "SkinnedCharacter", &T::skinned_character,
-        "VatCrowd", &T::vat_crowd);
+        "VatCrowd", &T::vat_crowd,
+        "ForensicScan", &T::forensic_scan,
+        "ForensicScannable", &T::forensic_scannable,
+        "ForensicOverlay", &T::forensic_overlay,
+        "ForensicHologram", &T::forensic_hologram,
+        "ForensicTimeline", &T::forensic_timeline,
+        "Destructible", &T::destructible);
 };
 
 template <>

@@ -42,6 +42,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <deque>
@@ -478,6 +479,40 @@ struct EngineRuntime::Impl {
     [[nodiscard]] Result<std::string> character_status_json(std::string_view params);
     [[nodiscard]] Result<std::string> character_drive_json(std::string_view params);
     void bind_character_hooks(ai_bridge::McpEngineHooks& hooks);
+    // Item 205 (Phase D1-c): forensics (runtime_forensics*.cpp). The state object exists only while
+    // the scene has a ForensicScan / ForensicScannable / ForensicOverlay / ForensicHologram /
+    // ForensicTimeline / Destructible component.
+    struct ForensicsRuntime;
+    struct ForensicsRuntimeDeleter {
+        void operator()(ForensicsRuntime* p) const noexcept;
+    };
+    std::unique_ptr<ForensicsRuntime, ForensicsRuntimeDeleter> forensics;
+    /// Per rendered frame before the scene draws are collected: timeline key / scrub (rigid tracks
+    /// are posed for this render only and restored by end_forensics_frame).
+    void begin_forensics_frame();
+    void end_forensics_frame();
+    /// After the characters: destructibles (pre-fracture, break, shard draws).
+    [[nodiscard]] Result<void> update_forensic_debris(std::vector<render::PbrDrawItem>& draws);
+    /// After the PostFX registration: scan / hologram / overlay passes (none without them).
+    [[nodiscard]] Result<void> register_forensic_passes(render::RenderGraph& graph, const render::PbrCameraData& camera);
+    /// True while a ForensicTimeline scrubs: simulation steps run as paused steps.
+    [[nodiscard]] bool forensic_scrubbing() const noexcept;
+    /// update_characters hooks: the recorded pose while scrubbing (true = use model / palette), and
+    /// recording of the live pose on keyframes.
+    [[nodiscard]] bool forensic_character_pose(u64 entity, u32 joints, Mat4& model, std::vector<Mat4>& palette);
+    void forensic_record_character(u64 entity, const Mat4& model, std::span<const Mat4> palette);
+    void release_forensics();
+    [[nodiscard]] Result<std::string> forensics_status_json(std::string_view params);
+    [[nodiscard]] Result<std::string> forensics_scan_json(std::string_view params);
+    [[nodiscard]] Result<std::string> forensics_timeline_json(std::string_view params);
+    [[nodiscard]] Result<std::string> forensics_break_json(std::string_view params);
+    void bind_forensics_hooks(ai_bridge::McpEngineHooks& hooks);
+    [[nodiscard]] Result<std::string> forensics_status_with(const std::vector<f32>& hash_times, f64 last_break_ms);
+    /// Destructible of `e` (its forensics->destructs entry): fracture + upload + shard shapes.
+    [[nodiscard]] Result<void> forensic_fracture(flecs::entity e, const ecs::Destructible& dc, const ecs::Transform& tr);
+    /// Spawns the shard bodies (fracturing first in "runtime" mode); returns the break CPU ms.
+    [[nodiscard]] Result<f64> forensic_shatter(flecs::entity e, ecs::Destructible& dc, const ecs::Transform& tr,
+                                               std::optional<Vec3> impact_world, std::optional<Vec3> direction);
     void update_foliage_render();
     void update_grass_render();
     void update_wetness_render();

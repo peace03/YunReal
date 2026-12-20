@@ -111,6 +111,7 @@ struct EngineRuntime::Impl::CharacterRuntime {
     f64 vat_bake_ms = 0.0;
     f64 load_ms = 0.0; ///< one-time asset loads + bakes, excluded from animate_ms
     std::string rt_mode = "refit";
+    std::vector<Mat4> scrub_palette; ///< item 205: forensic timeline pose of the character being drawn
 
     void retire_crowd(Crowd& c) {
         for (auto* b : {&c.frames, &c.vb, &c.ib}) {

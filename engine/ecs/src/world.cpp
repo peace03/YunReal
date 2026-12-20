@@ -169,6 +169,18 @@ void World::register_core_components() {
         .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<VatCrowd>("yr.VatCrowd")
         .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<ForensicScan>("yr.ForensicScan")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<ForensicScannable>("yr.ForensicScannable")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<ForensicOverlay>("yr.ForensicOverlay")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<ForensicHologram>("yr.ForensicHologram")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<ForensicTimeline>("yr.ForensicTimeline")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<Destructible>("yr.Destructible")
+        .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<LocalFogVolume>("yr.LocalFogVolume")
         .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<VfxEffect>("yr.VfxEffect")
@@ -360,5 +372,11 @@ template Result<std::string> World::json_schema_for<AiDirector>();
 template Result<std::string> World::json_schema_for<AiStalker>();
 template Result<std::string> World::json_schema_for<SkinnedCharacter>();
 template Result<std::string> World::json_schema_for<VatCrowd>();
+template Result<std::string> World::json_schema_for<ForensicScan>();
+template Result<std::string> World::json_schema_for<ForensicScannable>();
+template Result<std::string> World::json_schema_for<ForensicOverlay>();
+template Result<std::string> World::json_schema_for<ForensicHologram>();
+template Result<std::string> World::json_schema_for<ForensicTimeline>();
+template Result<std::string> World::json_schema_for<Destructible>();
 
 } // namespace yr::ecs

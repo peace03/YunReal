@@ -945,6 +945,35 @@ void register_default_tools(IMcpToolRegistry& registry,
         R"({"type":"object","properties":{"entity":{"type":"string"},"enabled":{"type":"boolean"},"speed_mps":{"type":"number","minimum":0,"maximum":3},"path":{"type":"array","items":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3}},"loop":{"type":"boolean"},"lod":{"type":"string","enum":["auto","full","half","quarter"]},"ik_solver":{"type":"string","enum":["two_bone","fabrik"]},"twist":{"type":"string","enum":["deform","rigid"]},"foot_ik":{"type":"boolean"},"rt_mode":{"type":"string","enum":["refit","rebuild","off"]}}})",
         hooks.character_drive, true, false);
     register_hook_tool(
+        "forensics.status",
+        "Item 205 forensics after the last frame: scan (targets, revealed scannables), holograms, overlay "
+        "segments / glyphs, ForensicTimeline pose cache (keyframes, tracks, bytes, scrub / record CPU us, "
+        "pose state hash), Destructibles (pieces, prefractured, broken, fracture / break CPU ms, volumes) and "
+        "debris CPU ms. active = false for scenes without forensic components.",
+        R"({"type":"object","properties":{}})",
+        hooks.forensics_status, false, false);
+    register_hook_tool(
+        "forensics.scan",
+        "Item 205: changes every ForensicScan: active (starting resets the wave), restart (wave from zero, "
+        "scannables hidden again), origin_camera, origin, wave_speed_mps, range_m, outline_px, xray, mask "
+        "(id | jittered comparison). Returns forensics.status.",
+        R"({"type":"object","properties":{"active":{"type":"boolean"},"restart":{"type":"boolean"},"origin_camera":{"type":"boolean"},"origin":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"wave_speed_mps":{"type":"number","minimum":0},"range_m":{"type":"number","minimum":0},"outline_px":{"type":"number","minimum":1,"maximum":8},"xray":{"type":"boolean"},"mask":{"type":"string","enum":["id","jittered"]}}})",
+        hooks.forensics_scan, true, false);
+    register_hook_tool(
+        "forensics.timeline",
+        "Item 205: changes the ForensicTimeline: enabled, mode (record | scrub: the simulation holds and the "
+        "scene is posed from the keyframe cache at time_s after the first keyframe), time_s, record_hz, "
+        "duration_s; hash_times returns the pose state hash at those times. Returns forensics.status.",
+        R"({"type":"object","properties":{"enabled":{"type":"boolean"},"mode":{"type":"string","enum":["record","scrub"]},"time_s":{"type":"number","minimum":0},"record_hz":{"type":"number","minimum":1,"maximum":240},"duration_s":{"type":"number","minimum":0.5,"maximum":600},"hash_times":{"type":"array","items":{"type":"number"}}}})",
+        hooks.forensics_timeline, true, false);
+    register_hook_tool(
+        "forensics.break",
+        "Item 205: breaks a Destructible (`entity`, or the first): impact (world point), direction (push), "
+        "fracture (prefracture | runtime); reset = true makes it whole again. Returns forensics.status with "
+        "last_break_ms (CPU of the break: runtime fracture + uploads + shard bodies).",
+        R"({"type":"object","properties":{"entity":{"type":"string"},"impact":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"direction":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"fracture":{"type":"string","enum":["prefracture","runtime"]},"reset":{"type":"boolean"}}})",
+        hooks.forensics_break, true, false);
+    register_hook_tool(
         "sim.playtest",
         "Runs a headless replay playtest on the live scene and returns a PlaytestReport.",
         R"({"type":"object","properties":{"max_steps":{"type":"integer","default":600},"fixed_dt":{"type":"number"},"seed":{"type":"integer","default":42},"tracked_entity_id":{"type":"string"},"stuck_window_steps":{"type":"integer"},"stuck_min_distance":{"type":"number"},"goal_log_substring":{"type":"string"},"replay":{"type":"object"},"replay_path":{"type":"string"}}})",

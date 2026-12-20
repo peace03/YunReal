@@ -459,6 +459,13 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
             memo.emplace(path.native(), handle);
             return handle;
         });
+    // Item 205: forensic timeline keyframe / scrub pose for this render (no-op without forensic
+    // components); scrub overrides are restored when the frame leaves this function.
+    begin_forensics_frame();
+    struct ForensicsFrameEnd {
+        EngineRuntime::Impl* self;
+        ~ForensicsFrameEnd() { self->end_forensics_frame(); }
+    } forensics_frame_end{this};
     world.raw().each([&](flecs::entity e, const ecs::Transform& tr, const ecs::MeshRenderer& mr) {
         if (mesh_err.has_value() || !mr.visible) {
             return;
@@ -641,6 +648,11 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         std::vector<render::RtDrawItem>* rt_out = nullptr;
 #endif
         if (auto r = update_characters(cview, draws, rt_out); !r) return std::unexpected(r.error());
+    }
+    if (forensics) {
+        // Item 205 debris shards (raster only, no RT instances): appended after the characters.
+        YR_PROFILE_SCOPE("update_forensic_debris");
+        if (auto r = update_forensic_debris(draws); !r) return std::unexpected(r.error());
     }
 
     zone_collect_draws.end();
@@ -909,6 +921,10 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         }
     }
 #endif
+    if (forensics) {
+        // Item 205 scan / hologram / overlay passes on final_ldr after tone mapping (none = no pass).
+        if (auto r = register_forensic_passes(render_graph, camera); !r) return std::unexpected(r.error());
+    }
     if (auto r = render_graph.mark_output("final_ldr"); !r) {
         return std::unexpected(r.error());
     }

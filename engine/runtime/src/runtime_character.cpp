@@ -130,6 +130,60 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
         }
         inst.seen = cr.frame;
         const animation::CharacterAsset& asset = *(*a)->asset;
+        // Draws: this instance's skinned vertex buffer (G-Buffer, CSM) and its BLAS (refit).
+        const auto emit = [&](const Mat4& m, u32 interval) {
+            const render::CharacterSkinView v = cr.skinning.view(inst.skin);
+            render::PbrMaterialData mat{};
+            mat.base_color_factor = c.base_color;
+            mat.roughness_factor = c.roughness;
+            mat.metallic_factor = c.metallic;
+            mat.emissive_factor = c.emissive;
+            if (!c.material.empty()) detail::apply_material_file(active_scene_dir, c.material, mat);
+            const auto model_arr = to_arr(m);
+            const auto& lod = (*a)->lod[CharacterRuntime::lod_level(interval)];
+            render::PbrDrawItem d{.model_matrix = model_arr,
+                                  .prev_model_matrix = inst.has_prev ? inst.prev_model : model_arr,
+                                  .vertex_buffer = v.vertex_buffer,
+                                  .index_buffer = v.index_buffer,
+                                  .index_count = lod[1],
+                                  .first_index = lod[0],
+                                  .material = mat};
+            d.deform.prev_positions = v.prev_positions;
+            d.deform.shadow_range = (*a)->lod[(std::min)(CharacterRuntime::lod_level(interval) + 1u, 2u)];
+            draws.push_back(std::move(d));
+            inst.prev_model = model_arr;
+            inst.has_prev = true;
+            if (rt && c.ray_traced && cr.rt_mode != "off") {
+                rt->push_back(render::RtDrawItem{
+                    .vertex_buffer = v.vertex_buffer,
+                    .index_buffer = v.index_buffer,
+                    .vertex_count = v.vertex_count,
+                    .vertex_stride_bytes = sizeof(asset::Vertex),
+                    .index_count = (*a)->lod[0][1], // LOD0 for rays (the BLAS topology never changes)
+                    .model_matrix = model_arr,
+                    .base_color = mat.base_color_factor,
+                    .emissive = mat.emissive_factor,
+                    .roughness = mat.roughness_factor,
+                    .metallic = mat.metallic_factor,
+                    .update = !inst.skinned ? render::RtGeometryUpdate::Static
+                              : cr.rt_mode == "rebuild" ? render::RtGeometryUpdate::Rebuild
+                                                        : render::RtGeometryUpdate::Refit,
+                });
+            }
+            cr.pass_needed = true;
+        };
+        // Item 205: a scrubbing forensic timeline poses the character from its keyframe cache;
+        // nothing advances (path, animator and URO keep their live state for the resume).
+        Mat4 scrub_model(1.0f);
+        if (forensic_character_pose(e.id(), static_cast<u32>(inst.anim->palette().size()), scrub_model, cr.scrub_palette)) {
+            if (auto r = cr.skinning.set_palette(inst.skin, cr.scrub_palette); !r) {
+                err = r.error();
+                return;
+            }
+            inst.skinned = true;
+            emit(scrub_model, 1u);
+            return;
+        }
 
         // Path following (gameplay): feet position, facing, speed, stop distance.
         Vec3 p(tr.position[0], tr.position[1], tr.position[2]);
@@ -217,6 +271,7 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
                 err = r.error();
                 return;
             }
+            forensic_record_character(e.id(), model, inst.anim->palette()); // item 205 (keyframes only)
             if (inst.anim->stats().state == animation::LocoState::Reach &&
                 inst.anim->stats().clip_time >= asset.rig.clips[static_cast<usize>(asset.clip_reach)].duration_sec) {
                 inst.reached = true;
@@ -230,46 +285,7 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
         }
         c.state_time_s += dt;
 
-        // Draws: this instance's skinned vertex buffer (G-Buffer, CSM) and its BLAS (refit).
-        const render::CharacterSkinView v = cr.skinning.view(inst.skin);
-        render::PbrMaterialData mat{};
-        mat.base_color_factor = c.base_color;
-        mat.roughness_factor = c.roughness;
-        mat.metallic_factor = c.metallic;
-        mat.emissive_factor = c.emissive;
-        if (!c.material.empty()) detail::apply_material_file(active_scene_dir, c.material, mat);
-        const auto model_arr = to_arr(model);
-        const auto& lod = (*a)->lod[CharacterRuntime::lod_level(in.lod.interval)];
-        render::PbrDrawItem d{.model_matrix = model_arr,
-                              .prev_model_matrix = inst.has_prev ? inst.prev_model : model_arr,
-                              .vertex_buffer = v.vertex_buffer,
-                              .index_buffer = v.index_buffer,
-                              .index_count = lod[1],
-                              .first_index = lod[0],
-                              .material = mat};
-        d.deform.prev_positions = v.prev_positions;
-        d.deform.shadow_range = (*a)->lod[(std::min)(CharacterRuntime::lod_level(in.lod.interval) + 1u, 2u)];
-        draws.push_back(std::move(d));
-        inst.prev_model = model_arr;
-        inst.has_prev = true;
-        if (rt && c.ray_traced && cr.rt_mode != "off") {
-            rt->push_back(render::RtDrawItem{
-                .vertex_buffer = v.vertex_buffer,
-                .index_buffer = v.index_buffer,
-                .vertex_count = v.vertex_count,
-                .vertex_stride_bytes = sizeof(asset::Vertex),
-                .index_count = (*a)->lod[0][1], // LOD0 for rays (the BLAS topology never changes)
-                .model_matrix = model_arr,
-                .base_color = mat.base_color_factor,
-                .emissive = mat.emissive_factor,
-                .roughness = mat.roughness_factor,
-                .metallic = mat.metallic_factor,
-                .update = !inst.skinned ? render::RtGeometryUpdate::Static
-                          : cr.rt_mode == "rebuild" ? render::RtGeometryUpdate::Rebuild
-                                                    : render::RtGeometryUpdate::Refit,
-            });
-        }
-        cr.pass_needed = true;
+        emit(model, in.lod.interval);
     });
     if (err) return std::unexpected(*err);
     for (auto it = cr.instances.begin(); it != cr.instances.end();) {

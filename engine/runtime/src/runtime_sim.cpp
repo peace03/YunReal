@@ -225,6 +225,7 @@ Result<void> EngineRuntime::Impl::reinit_physics_for_scene(const std::array<f32,
     if (!config.enable_physics) {
         return {};
     }
+    release_forensics(); // item 205: shard bodies live in the old physics world
     if (physics_initialized) {
         physics_world.shutdown();
         physics_initialized = false;
@@ -701,7 +702,8 @@ Result<SimStepResult> EngineRuntime::step_simulation(u32 steps, f32 fixed_dt, u6
     for (u32 s = 0; s < steps; ++s) {
         // A script may pause mid-call: the remaining steps only tick scripts with real dt.
         const f32 scale = time_scale();
-        if (scale <= 0.0f) {
+        // Item 205: a scrubbing forensic timeline replays recorded poses; the simulation holds.
+        if (scale <= 0.0f || impl_->forensic_scrubbing()) {
             if (auto r = impl_->run_paused_step(fixed_dt); !r) {
                 return std::unexpected(r.error());
             }

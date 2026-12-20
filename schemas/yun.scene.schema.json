@@ -937,6 +937,95 @@
             "metallic": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.55 }
           }
         },
+        "ForensicScan": {
+          "type": "object",
+          "additionalProperties": false,
+          "$comment": "Item 205: forensic scan mode (outlines of ForensicScannable + expanding scan wave, after tone mapping).",
+          "properties": {
+            "active": { "type": "boolean", "default": false },
+            "origin_camera": { "type": "boolean", "default": true },
+            "origin": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+            "wave_speed_mps": { "type": "number", "minimum": 0.0, "default": 9.0 },
+            "range_m": { "type": "number", "minimum": 0.0, "default": 30.0 },
+            "outline_px": { "type": "number", "minimum": 1.0, "maximum": 8.0, "default": 2.0 },
+            "xray": { "type": "boolean", "default": true },
+            "mask": { "type": "string", "enum": ["id", "jittered"], "default": "id" },
+            "wave_time_s": { "type": "number", "default": 0.0 }
+          }
+        },
+        "ForensicScannable": {
+          "type": "object",
+          "additionalProperties": false,
+          "$comment": "Item 205: object outlined by the forensic scan (MeshRenderer on the same entity).",
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "label": { "type": "string" },
+            "category": { "type": "string", "enum": ["clue", "evidence", "hazard", "person"], "default": "clue" },
+            "color": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+            "revealed": { "type": "boolean", "default": false }
+          }
+        },
+        "ForensicOverlay": {
+          "type": "object",
+          "additionalProperties": false,
+          "$comment": "Item 205: 3D analysis overlay (MSDF label with leader line, trajectory polyline).",
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "text": { "type": "string" },
+            "detail": { "type": "string" },
+            "anchor_offset": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+            "color": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4 },
+            "trajectory": { "type": "array", "items": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 } },
+            "line_width_px": { "type": "number", "minimum": 0.5, "maximum": 16.0, "default": 2.5 }
+          }
+        },
+        "ForensicHologram": {
+          "type": "object",
+          "additionalProperties": false,
+          "$comment": "Item 205: depth pre-pass Fresnel hologram of a mesh, after TAA / tone mapping.",
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "mesh": { "type": "string" },
+            "color": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+            "intensity": { "type": "number", "minimum": 0.0, "default": 1.0 },
+            "fresnel_power": { "type": "number", "minimum": 0.1, "default": 2.5 },
+            "scanline_density": { "type": "number", "minimum": 0.0, "default": 140.0 },
+            "flicker": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.1 },
+            "prepass": { "type": "boolean", "default": true }
+          }
+        },
+        "ForensicTimeline": {
+          "type": "object",
+          "additionalProperties": false,
+          "$comment": "Item 205: keyframe pose cache timeline (record | scrub; scrubbing freezes physics / AI / characters).",
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "record_hz": { "type": "number", "minimum": 1.0, "maximum": 240.0, "default": 30.0 },
+            "duration_s": { "type": "number", "minimum": 0.1, "maximum": 600.0, "default": 20.0 },
+            "mode": { "type": "string", "enum": ["record", "scrub"], "default": "record" },
+            "time_s": { "type": "number", "minimum": 0.0, "default": 0.0 }
+          }
+        },
+        "Destructible": {
+          "type": "object",
+          "additionalProperties": false,
+          "$comment": "Item 205: Voronoi pre-fractured (manifold) glass pane / prop; shards become debris bodies when broken.",
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "kind": { "type": "string", "enum": ["glass", "prop"], "default": "glass" },
+            "source": { "type": "string", "enum": ["box", "mesh"], "default": "box" },
+            "fracture": { "type": "string", "enum": ["prefracture", "runtime"], "default": "prefracture" },
+            "half_extents": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+            "pieces": { "type": "integer", "minimum": 1, "maximum": 1024, "default": 64 },
+            "seed": { "type": "integer", "minimum": 0, "default": 1 },
+            "impact_point": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+            "impact_bias": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.6 },
+            "impulse": { "type": "number", "minimum": 0.0, "default": 0.6 },
+            "density_kg_m3": { "type": "number", "minimum": 1.0, "default": 2500.0 },
+            "material": { "type": "string" },
+            "broken": { "type": "boolean", "default": false }
+          }
+        },
         "Script": {
           "type": "object",
           "required": ["module"],

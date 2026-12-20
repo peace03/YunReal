@@ -5,6 +5,9 @@ add_library(yr_runtime STATIC
     src/runtime_character.cpp
     src/runtime_character_crowd.cpp
     src/runtime_character_mcp.cpp
+    src/runtime_forensics.cpp
+    src/runtime_forensics_debris.cpp
+    src/runtime_forensics_mcp.cpp
     src/playtest_runner.cpp
     src/runtime_foliage.cpp
     src/runtime_grass.cpp
@@ -48,6 +51,7 @@ target_link_libraries(yr_runtime
         yr::ecs
         yr::asset
         yr::render
+        yr::forensics
         yr::scene
         yr::ai_bridge
         glaze::glaze
