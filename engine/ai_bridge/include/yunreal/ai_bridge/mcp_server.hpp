@@ -76,6 +76,11 @@ struct McpEngineHooks {
     /// Item 195 ECS delta saves ({"path"}).
     std::function<Result<std::string>(std::string_view params_json)> scene_save_delta;
     std::function<Result<std::string>(std::string_view params_json)> scene_load_delta;
+    /// Item 196 AI layer: ai.status (director / stalkers / NavMesh / CPU cost), ai.noise (inject a
+    /// gameplay noise, optionally step), nav.path (path query on the live NavMesh).
+    std::function<Result<std::string>(std::string_view params_json)> ai_status;
+    std::function<Result<std::string>(std::string_view params_json)> ai_noise;
+    std::function<Result<std::string>(std::string_view params_json)> nav_path;
     std::function<Result<std::string>(std::string_view params_json)> run_playtest;
     std::function<void(std::string_view event_name, std::string_view payload_json)> on_live_sync;
     /// scene.save writer (falls back to ecs::save_scene_file of the registry's world).

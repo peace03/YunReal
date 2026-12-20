@@ -115,6 +115,9 @@ void EngineRuntime::Impl::reset_interaction() {
     interaction.reset();
     machines.reset();
     machines_in_scene = false;
+    ai.reset(); // item 196
+    ai_in_scene = false;
+    ai_failed = false;
     impact_events_on = false;
     impact_cfg.reset();
     impact_tokens = -1.0f;
@@ -127,10 +130,12 @@ void EngineRuntime::Impl::interaction_begin_call() {
     if (!physics_initialized) {
         interaction_in_scene = false;
         machines_in_scene = false;
+        ai_in_scene = false;
         impact_cfg.reset();
         return;
     }
     machines_begin_call(); // item 195
+    ai_begin_call();       // item 196
     const flecs::world& w = world.raw();
     const bool had = interaction_in_scene;
     interaction_in_scene = w.count<ecs::Interactable>() > 0 || w.count<ecs::Interactor>() > 0;
@@ -209,6 +214,7 @@ void EngineRuntime::Impl::interaction_post_physics(f32 dt) {
         interact_ms += ms_since(t0);
     }
     machines_post_physics(dt); // item 195: no-op without machines
+    ai_post_physics(dt);       // item 196: no-op without AI components
     if (!impact_cfg || !audio_initialized) return;
 
     const auto t0 = std::chrono::steady_clock::now();

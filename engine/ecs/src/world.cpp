@@ -159,6 +159,12 @@ void World::register_core_components() {
         .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<DiegeticScreen>("yr.DiegeticScreen")
         .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<AiNavigation>("yr.AiNavigation")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<AiDirector>("yr.AiDirector")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<AiStalker>("yr.AiStalker")
+        .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<LocalFogVolume>("yr.LocalFogVolume")
         .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<VfxEffect>("yr.VfxEffect")
@@ -345,5 +351,8 @@ template Result<std::string> World::json_schema_for<HydraulicPiston>();
 template Result<std::string> World::json_schema_for<PressureDoor>();
 template Result<std::string> World::json_schema_for<Cable>();
 template Result<std::string> World::json_schema_for<DiegeticScreen>();
+template Result<std::string> World::json_schema_for<AiNavigation>();
+template Result<std::string> World::json_schema_for<AiDirector>();
+template Result<std::string> World::json_schema_for<AiStalker>();
 
 } // namespace yr::ecs

@@ -360,6 +360,87 @@ export interface Weather {
     wind?: number;
     wetness?: number;
 }
+/** Item 196 navigation mesh + crowd: tiled Recast mesh over static box colliders, door leaves rebuild the tiles they touch. */
+export interface AiNavigation {
+    enabled?: boolean;
+    cell_size_m?: number;
+    cell_height_m?: number;
+    agent_radius_m?: number;
+    agent_height_m?: number;
+    agent_climb_m?: number;
+    tile_size_m?: number;
+    /** "tiles" | "full" | "flags" */
+    rebuild?: string;
+    /** "rvo2" | "detour_crowd" | "none" */
+    avoidance?: string;
+    max_tiles_per_step?: number;
+    dynamic_obstacles?: boolean;
+    debug_draw?: boolean;
+    debug_material?: string;
+}
+/** Item 196 AI director: tension pacing and approach permission of the stalkers. */
+export interface AiDirector {
+    enabled?: boolean;
+    seed?: number;
+    player?: string;
+    wake_door?: string;
+    tension_rise_per_s?: number;
+    tension_decay_per_s?: number;
+    proximity_radius_m?: number;
+    peak_threshold?: number;
+    peak_hold_s?: number;
+    relax_s?: number;
+    relax_distance_m?: number;
+    hint_interval_s?: number;
+    hint_radius_m?: number;
+    footstep_sneak_db?: number;
+    footstep_walk_db?: number;
+    footstep_run_db?: number;
+    sneak_speed_mps?: number;
+    run_speed_mps?: number;
+    door_db?: number;
+    impact_db_min?: number;
+    impact_db_max?: number;
+    /** Live: dormant | build_up | peak | relax */
+    phase?: string;
+    tension?: number;
+    phase_time_s?: number;
+    hint_timer_s?: number;
+    hints?: number;
+    rng?: number;
+}
+/** Item 196 stalker: hears noises through the acoustic BVH, sees in a cone, walks the NavMesh. */
+export interface AiStalker {
+    enabled?: boolean;
+    seed?: number;
+    patrol?: string[];
+    walk_speed_mps?: number;
+    run_speed_mps?: number;
+    radius_m?: number;
+    hearing_threshold_db?: number;
+    sight_range_m?: number;
+    sight_fov_deg?: number;
+    eye_height_m?: number;
+    search_radius_m?: number;
+    search_s?: number;
+    lose_s?: number;
+    catch_radius_m?: number;
+    position_error_m?: number;
+    patrol_pause_s?: number;
+    body?: string;
+    /** Live: dormant | patrol | investigate | search | chase | recover | return | retreat */
+    state?: string;
+    state_time_s?: number;
+    target?: Vec3;
+    last_known?: Vec3;
+    last_heard_db?: number;
+    awareness?: number;
+    patrol_index?: number;
+    heard?: number;
+    catches?: number;
+    gait_phase?: number;
+    rng?: number;
+}
 
 /** ECR-G01 terrain material layer: textures tile in world XZ every tiling_m meters. */
 export interface TerrainLayer {

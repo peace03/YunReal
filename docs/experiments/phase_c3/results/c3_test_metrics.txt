@@ -1,0 +1,16 @@
+# yr_ai_nav_tests (windows-msvc-release), 2026-12-20
+C3METRIC crowd mode=rvo2 agents=48 overlap_pair_steps=0 min_sep=0.591 arrival_s=21.68 arrived=48 step_ms_mean=0.0246 step_ms_max=0.3543
+C3METRIC crowd mode=detour_crowd agents=48 overlap_pair_steps=7784 min_sep=0.000 arrival_s=26.60 arrived=48 step_ms_mean=0.1660 step_ms_max=0.9940
+C3METRIC crowd mode=none agents=48 overlap_pair_steps=67443 min_sep=0.000 arrival_s=11.47 arrived=48 step_ms_mean=0.0051 step_ms_max=0.1983
+C3METRIC hearing_false_positive sources=81 heard_bvh=0 heard_direct=81 query_us=57.77
+C3METRIC navmesh_tile_size tile_m=2 tiles=5x10 build_ms=13.910 door_update_tiles=6 door_update_ms_mean=2.056 max=2.372 max_tile_ms=0.522
+C3METRIC navmesh_tile_size tile_m=4 tiles=3x5 build_ms=9.113 door_update_tiles=2 door_update_ms_mean=1.393 max=1.496 max_tile_ms=0.898
+C3METRIC navmesh_tile_size tile_m=8 tiles=2x3 build_ms=8.048 door_update_tiles=1 door_update_ms_mean=2.301 max=2.579 max_tile_ms=2.756
+C3METRIC hearing free=41.8 closed=7.9(obs 35.0) open=42.9 side_open=30.0(diff=1) side_closed=21.9
+C3METRIC ai_world seed=7 hash=b1cc761eb23cf9bf heard=25 rebuilt_tiles=2 step_p50=0.0200 p99=0.0425 max=1.6190 nav_update_max=1.5783 nav_build_ms=16.584 relax_min_dist=2.78
+C3METRIC ai_world seed=7 hash=b1cc761eb23cf9bf heard=25 rebuilt_tiles=2 step_p50=0.0201 p99=0.0361 max=1.5695 nav_update_max=1.5317 nav_build_ms=16.563 relax_min_dist=2.78
+C3METRIC ai_world seed=8 hash=5e81710ec487fd3e heard=25 rebuilt_tiles=2 step_p50=0.0200 p99=0.0487 max=1.5778 nav_update_max=1.5400 nav_build_ms=16.983 relax_min_dist=2.96
+C3METRIC navmesh_door mode=full tiles=3x5 polys=18 build_ms=9.539 open_update_ms=8.370 close_update_ms=9.127 rebuilt=15 max_tile_ms=1.123 open_len=10.000 ref_len=10.000 disabled=0
+C3METRIC navmesh_door mode=tiles tiles=3x5 polys=18 build_ms=8.449 open_update_ms=1.993 close_update_ms=1.486 rebuilt=2 max_tile_ms=1.334 open_len=10.000 ref_len=10.000 disabled=0
+C3METRIC navmesh_door mode=flags tiles=3x5 polys=24 build_ms=8.755 open_update_ms=0.002 close_update_ms=0.002 rebuilt=0 max_tile_ms=0.797 open_len=10.000 ref_len=10.000 disabled=2
+All tests passed (12800 assertions in 9 test cases)

@@ -458,6 +458,8 @@ void EngineRuntime::Impl::bind_mcp_tools(EngineRuntime& runtime) {
     hooks.scene_save_delta = [this](std::string_view params) { return scene_delta_json(params, true); };
     hooks.scene_load_delta = [this](std::string_view params) { return scene_delta_json(params, false); };
 
+    bind_ai_hooks(hooks, runtime); // item 196 (runtime_ai.cpp; keeps this object file under the section limit)
+
     // 12. scene.checkpoint
     hooks.checkpoint_scene = [this, snapshot_scene](std::string_view params) -> Result<std::string> {
         auto p = mcp_bridge_detail::parse_params<mcp_bridge_detail::LabelParams>(

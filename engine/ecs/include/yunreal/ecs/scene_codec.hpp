@@ -61,6 +61,9 @@ struct SceneComponents {
     std::optional<PressureDoor> pressure_door;
     std::optional<Cable> cable;
     std::optional<DiegeticScreen> diegetic_screen;
+    std::optional<AiNavigation> ai_navigation;
+    std::optional<AiDirector> ai_director;
+    std::optional<AiStalker> ai_stalker;
 };
 
 struct SceneEntityDesc {
@@ -159,7 +162,10 @@ struct glz::meta<yr::ecs::SceneComponents> {
         "HydraulicPiston", &T::hydraulic_piston,
         "PressureDoor", &T::pressure_door,
         "Cable", &T::cable,
-        "DiegeticScreen", &T::diegetic_screen);
+        "DiegeticScreen", &T::diegetic_screen,
+        "AiNavigation", &T::ai_navigation,
+        "AiDirector", &T::ai_director,
+        "AiStalker", &T::ai_stalker);
 };
 
 template <>

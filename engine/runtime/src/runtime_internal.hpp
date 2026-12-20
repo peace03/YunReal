@@ -23,6 +23,7 @@
 #include "yunreal/physics/physics_world.hpp"
 #include "yunreal/physics_interact/interaction_world.hpp"
 #include "yunreal/physics_interact/machine_world.hpp"
+#include "yunreal/ai/ai_world.hpp"
 #include "yunreal/render/gpu_particles.hpp"
 #include "yunreal/render/meshlet_pipeline.hpp"
 #include "yunreal/render/rt_gi_pipeline.hpp"
@@ -255,6 +256,13 @@ struct EngineRuntime::Impl {
     void machines_begin_call();
     [[nodiscard]] Result<void> machines_pre_physics();
     void machines_post_physics(f32 dt);
+    // Item 196 (Phase C3): AI director / stalkers / NavMesh (runtime_ai.cpp). Nothing runs for
+    // scenes without AiNavigation / AiDirector / AiStalker.
+    ai::AiWorld ai;
+    bool ai_in_scene = false;
+    bool ai_failed = false;
+    void ai_begin_call();
+    void ai_post_physics(f32 dt);
 #endif
     /// Item 195 render-only draws (cable segments, first-person arm), collected per frame.
     struct ExtraDraw {
@@ -439,6 +447,11 @@ struct EngineRuntime::Impl {
     [[nodiscard]] Result<std::string> sightline_json(std::string_view params);
     /// Item 195 (runtime_scene_delta.cpp): scene.save_delta (save = true) / scene.load_delta.
     [[nodiscard]] Result<std::string> scene_delta_json(std::string_view params, bool save);
+    /// Item 196 (runtime_ai.cpp): ai.status / ai.noise / nav.path.
+    [[nodiscard]] Result<std::string> ai_status_json(std::string_view params);
+    [[nodiscard]] Result<std::string> ai_noise_json(EngineRuntime& runtime, std::string_view params);
+    [[nodiscard]] Result<std::string> nav_path_json(std::string_view params);
+    void bind_ai_hooks(ai_bridge::McpEngineHooks& hooks, EngineRuntime& runtime);
     void update_foliage_render();
     void update_grass_render();
     void update_wetness_render();

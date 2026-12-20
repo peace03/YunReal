@@ -904,6 +904,30 @@ void register_default_tools(IMcpToolRegistry& registry,
         R"({"type":"object","properties":{"path":{"type":"string"}},"required":["path"]})",
         hooks.scene_load_delta, true, true);
     register_hook_tool(
+        "ai.status",
+        "Item 196 AI layer after the last step: director (phase, tension, hints), every stalker (state, "
+        "position, target, last heard dB, awareness, heard / catches), NavMesh (tiles, polygons, obstacles, "
+        "build ms, tiles rebuilt), acoustic BVH boxes, main-thread cost of the last step split into scene / "
+        "nav update / director / brains (hearing, sight) / crowd, step-cost p50 / p95 / p99 / max over the "
+        "recent history, and the AI events (phase, state, heard, seen, caught, hint, suppressed) since the "
+        "last take. active = false for scenes without AI components.",
+        R"({"type":"object","properties":{"take_events":{"type":"boolean","default":true}}})",
+        hooks.ai_status, false, false);
+    register_hook_tool(
+        "ai.noise",
+        "Item 196: injects a gameplay noise for the AI (position, level_db at 1 m, kind) heard on the next "
+        "fixed step through walls / doors / edges (acoustic BVH). steps > 0 runs that many steps now. "
+        "direct_only switches hearing to distance only (comparison). Returns ai.status.",
+        R"({"type":"object","properties":{"position":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"level_db":{"type":"number","default":70},"kind":{"type":"string","default":"inject"},"steps":{"type":"integer","minimum":0,"maximum":10000,"default":0},"fixed_dt":{"type":"number","default":0.016666668},"direct_only":{"type":"boolean"}}})",
+        hooks.ai_noise, true, false);
+    register_hook_tool(
+        "nav.path",
+        "Item 196: path query on the live NavMesh between two points (feet positions): found, complete "
+        "(false = blocked, e.g. by a closed door; the path ends at the closest reachable point), straight-path "
+        "corners and length.",
+        R"({"type":"object","properties":{"from":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"to":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3}},"required":["from","to"]})",
+        hooks.nav_path, false, false);
+    register_hook_tool(
         "sim.playtest",
         "Runs a headless replay playtest on the live scene and returns a PlaytestReport.",
         R"({"type":"object","properties":{"max_steps":{"type":"integer","default":600},"fixed_dt":{"type":"number"},"seed":{"type":"integer","default":42},"tracked_entity_id":{"type":"string"},"stuck_window_steps":{"type":"integer"},"stuck_min_distance":{"type":"number"},"goal_log_substring":{"type":"string"},"replay":{"type":"object"},"replay_path":{"type":"string"}}})",

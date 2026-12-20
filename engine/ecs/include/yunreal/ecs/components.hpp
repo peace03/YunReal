@@ -880,7 +880,8 @@ struct Cable {
 /// columns x rows cells, MSDF glyphs) into a width x height texture that materials sample through
 /// the texture path "rtt://<name>" (name = `name`, or the entity id). `{Entity.value}` /
 /// `{Entity.done}` / `{Entity.state}` / `{Entity.open}` in a line show live Interactable /
-/// PressureDoor state; a line starting with '!' uses `alert_color`, '#' `accent_color`.
+/// PressureDoor state (item 196: `{Stalker.state}` / `{Director.state}` and `open` / `bar` = stalker
+/// awareness / director tension); a line starting with '!' uses `alert_color`, '#' `accent_color`.
 struct DiegeticScreen {
     std::string name;
     u32 width = 512;
@@ -899,6 +900,100 @@ struct DiegeticScreen {
     f32 refresh_hz = 10.0f; ///< live-value redraw rate (text changes redraw at once)
     std::string font;       ///< TrueType file; empty = system monospace (Consolas), read at runtime
     bool enabled = true;
+};
+
+/// Item 196: navigation mesh + crowd settings of the scene (first enabled one; scenes without it,
+/// AiDirector or AiStalker never touch the AI layer). Tiled Recast mesh over the static, non-trigger
+/// box Colliders; PressureDoor leaves and door Interactables (plus every other moving box when
+/// `dynamic_obstacles`) are obstacles: when one moves, the tiles it touched are rebuilt.
+struct AiNavigation {
+    bool enabled = true;
+    f32 cell_size_m = 0.1f;
+    f32 cell_height_m = 0.05f;
+    f32 agent_radius_m = 0.35f;
+    f32 agent_height_m = 1.8f;
+    f32 agent_climb_m = 0.35f;
+    f32 tile_size_m = 4.0f;
+    std::string rebuild = "tiles";   ///< tiles | full | flags
+    std::string avoidance = "rvo2";  ///< rvo2 | detour_crowd | none
+    u32 max_tiles_per_step = 1;      ///< tile rebuild budget (~1 ms per 4 m tile)
+    bool dynamic_obstacles = false;  ///< also crates and other dynamic boxes
+    bool debug_draw = false;         ///< marker at each stalker's target (render-only debug)
+    std::string debug_material;
+};
+
+/// Item 196: AI director (pacing) of the scene's stalkers, separate from their senses. Tension
+/// (0-1) rises with stalker proximity / pursuit and decays otherwise. Phases: dormant (until
+/// `wake_door` starts opening) -> build_up (hints: every hint_interval_s an idle stalker is sent to
+/// a point near the player) -> peak (tension >= peak_threshold, free hunt for peak_hold_s) ->
+/// relax (stalkers withdraw and may not come within relax_distance_m of the player for relax_s).
+/// Player noise: footsteps (walk / run by speed), PressureDoor sequences, physics impacts.
+struct AiDirector {
+    bool enabled = true;
+    u32 seed = 196;
+    std::string player;     ///< entity id; empty = first Interactor / CharacterController
+    std::string wake_door;  ///< PressureDoor entity id; empty = awake from the start
+    f32 tension_rise_per_s = 0.2f;
+    f32 tension_decay_per_s = 0.04f;
+    f32 proximity_radius_m = 10.0f;
+    f32 peak_threshold = 0.75f;
+    f32 peak_hold_s = 8.0f;
+    f32 relax_s = 18.0f;
+    f32 relax_distance_m = 12.0f;
+    f32 hint_interval_s = 25.0f;
+    f32 hint_radius_m = 5.0f;
+    f32 footstep_sneak_db = 38.0f;   ///< at 1 m, below sneak_speed_mps
+    f32 footstep_walk_db = 52.0f;
+    f32 footstep_run_db = 70.0f;     ///< at or above run_speed_mps
+    f32 sneak_speed_mps = 1.0f;
+    f32 run_speed_mps = 2.6f;
+    f32 door_db = 88.0f;             ///< PressureDoor equalizing / opening / closing
+    f32 impact_db_min = 45.0f;       ///< physics impacts: min .. max by strength
+    f32 impact_db_max = 80.0f;
+    // Live state (saved)
+    std::string phase = "dormant";   ///< dormant | build_up | peak | relax
+    f32 tension = 0.0f;
+    f32 phase_time_s = 0.0f;
+    f32 hint_timer_s = 0.0f;
+    u32 hints = 0;
+    u64 rng = 0;                     ///< generator state (0 = derive from seed)
+};
+
+/// Item 196: hearing / sight-driven stalker (one NavMesh agent). The entity's Transform is the feet
+/// position, yawed to its motion. States: dormant | patrol | investigate | search | chase | recover
+/// (backs off for 6 s after a catch) | return | retreat. Noises are heard through walls and around door edges (query_sound_attenuation over the
+/// acoustic BVH); loud ones are investigated at run speed. Sight: range, field of view and a clear
+/// line in the same BVH. `body` (a child entity) bobs with the gait (render-only rigid hierarchy).
+struct AiStalker {
+    bool enabled = true;
+    u32 seed = 1;
+    std::vector<std::string> patrol; ///< waypoint entity ids (looped)
+    f32 walk_speed_mps = 1.1f;
+    f32 run_speed_mps = 3.0f;
+    f32 radius_m = 0.35f;
+    f32 hearing_threshold_db = 20.0f;
+    f32 sight_range_m = 9.0f;
+    f32 sight_fov_deg = 110.0f;
+    f32 eye_height_m = 1.7f;
+    f32 search_radius_m = 3.0f;
+    f32 search_s = 8.0f;
+    f32 lose_s = 4.0f;
+    f32 catch_radius_m = 0.9f;
+    f32 position_error_m = 1.5f;     ///< noise position error at the threshold (shrinks when loud)
+    f32 patrol_pause_s = 1.5f;
+    std::string body;                ///< child entity bobbed by the gait (optional)
+    // Live state (saved)
+    std::string state = "patrol";
+    f32 state_time_s = 0.0f;
+    std::array<f32, 3> target{0.0f, 0.0f, 0.0f};
+    std::array<f32, 3> last_known{0.0f, 0.0f, 0.0f};
+    f32 last_heard_db = -200.0f;
+    f32 awareness = 0.0f;            ///< 0-1, sight exposure
+    u32 patrol_index = 0;
+    u32 heard = 0;                   ///< noises that crossed the threshold
+    u32 catches = 0;
+    f32 gait_phase = 0.0f;
+    u64 rng = 0;
 };
 
 // ---- Transient runtime components (never serialized into scenes) ----------------------

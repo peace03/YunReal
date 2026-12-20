@@ -1,0 +1,308 @@
+{
+ "sightline": {
+  "width": 1920,
+  "height": 1080,
+  "passed": 5,
+  "failed": 0,
+  "all_pass": true,
+  "results": [
+   {
+    "label": "entry -> door B-2",
+    "from": "ViewEntry",
+    "target": "DoorB2",
+    "ok": true,
+    "error": "",
+    "distance_m": 12.314626,
+    "rays": 64,
+    "rays_visible": 16,
+    "visible_fraction": 0.25,
+    "first_blocker": "LeafB",
+    "in_frustum": true,
+    "screen_occupancy": 0.0050308844,
+    "center_screen": [
+     0.5,
+     0.5348329
+    ],
+    "center_offset": 0.06966575,
+    "thirds_distance": 0.21250394,
+    "framing": "centered",
+    "screen_rect": [
+     0.4785558,
+     0.47653967,
+     0.5214442,
+     0.5938413
+    ],
+    "pass": true
+   },
+   {
+    "label": "door approach -> valve",
+    "from": "ViewDoorApproach",
+    "target": "ValveWheel",
+    "ok": true,
+    "error": "",
+    "distance_m": 2.8831236,
+    "rays": 64,
+    "rays_visible": 49,
+    "visible_fraction": 0.765625,
+    "first_blocker": "CorridorWallL",
+    "in_frustum": true,
+    "screen_occupancy": 0.07930494,
+    "center_screen": [
+     0.3177052,
+     0.6098575
+    ],
+    "center_offset": 0.3645896,
+    "thirds_distance": 0.058919623,
+    "framing": "thirds",
+    "screen_rect": [
+     0.1786668,
+     0.46599647,
+     0.4118925,
+     0.80603164
+    ],
+    "pass": true
+   },
+   {
+    "label": "terminal room -> terminal",
+    "from": "ViewTerminalRoom",
+    "target": "TerminalScreen",
+    "ok": true,
+    "error": "",
+    "distance_m": 4.36165,
+    "rays": 64,
+    "rays_visible": 64,
+    "visible_fraction": 1,
+    "first_blocker": "",
+    "in_frustum": true,
+    "screen_occupancy": 0.007684386,
+    "center_screen": [
+     0.5,
+     0.41960788
+    ],
+    "center_offset": 0.16078426,
+    "thirds_distance": 0.18767278,
+    "framing": "free",
+    "screen_rect": [
+     0.4580602,
+     0.3739555,
+     0.5419398,
+     0.4655676
+    ],
+    "pass": true
+   },
+   {
+    "label": "airlock view -> airlock A-1",
+    "from": "ViewAirlock",
+    "target": "DoorA1",
+    "ok": true,
+    "error": "",
+    "distance_m": 2.9614186,
+    "rays": 64,
+    "rays_visible": 16,
+    "visible_fraction": 0.25,
+    "first_blocker": "AirlockLeafB",
+    "in_frustum": true,
+    "screen_occupancy": 0.09569012,
+    "center_screen": [
+     0.50000006,
+     0.59641165
+    ],
+    "center_offset": 0.19282332,
+    "thirds_distance": 0.18086883,
+    "framing": "free",
+    "screen_rect": [
+     0.4047259,
+     0.345581,
+     0.59527415,
+     0.84776413
+    ],
+    "pass": true
+   },
+   {
+    "label": "airlock view -> airlock lamp",
+    "from": "ViewAirlock",
+    "target": "AirlockLampLocked",
+    "ok": true,
+    "error": "",
+    "distance_m": 2.8146758,
+    "rays": 64,
+    "rays_visible": 64,
+    "visible_fraction": 1,
+    "first_blocker": "",
+    "in_frustum": true,
+    "screen_occupancy": 0.0013976773,
+    "center_screen": [
+     0.4600832,
+     0.22571322
+    ],
+    "center_offset": 0.54857355,
+    "thirds_distance": 0.16627571,
+    "framing": "free",
+    "screen_rect": [
+     0.44694543,
+     0.19746423,
+     0.47244087,
+     0.25228488
+    ],
+    "pass": true
+   }
+  ]
+ },
+ "gaze": {
+  "entry -> door B-2": {
+   "rect_px": [
+    918,
+    514,
+    1001,
+    641
+   ],
+   "Y_target": 0.14064508354459923,
+   "Y_surround": 0.02856665389910918,
+   "weber": 3.923400690935843,
+   "Lstar_target": 41.18300520140947,
+   "Lstar_surround": 14.505151159962466,
+   "dLstar": 26.677854041447006,
+   "sat_target": 0.20054809887622047,
+   "sat_surround": 0.35729523978730765,
+   "sat_pop_percentile": 0.9994410686728395,
+   "frame_mean_Lstar": 6.691213235832619,
+   "dLstar_vs_frame": 34.49179196557685,
+   "lum_percentile": 0.9948664158950618,
+   "frame_sat_mean_lit": 0.46355703391368364,
+   "frame_zones_0_20_40_60_80": [
+    0.96,
+    0.0343,
+    0.0046,
+    0.001,
+    0.0001
+   ],
+   "visible_fraction": 0.25,
+   "occupancy": 0.0050308844,
+   "framing": "centered"
+  },
+  "door approach -> valve": {
+   "rect_px": [
+    343,
+    503,
+    790,
+    870
+   ],
+   "Y_target": 0.018216075334501276,
+   "Y_surround": 0.08044083959092024,
+   "weber": -0.7735469268205225,
+   "Lstar_target": 11.775944213119956,
+   "Lstar_surround": 25.331889818924,
+   "dLstar": -13.555945605804045,
+   "sat_target": 0.2439723830956382,
+   "sat_surround": 0.21754880882806682,
+   "sat_pop_percentile": 0.9702936921296297,
+   "frame_mean_Lstar": 22.29306768248897,
+   "dLstar_vs_frame": -10.517123469369015,
+   "lum_percentile": 0.427298900462963,
+   "frame_sat_mean_lit": 0.22574625419823485,
+   "frame_zones_0_20_40_60_80": [
+    0.5503,
+    0.2393,
+    0.1614,
+    0.0477,
+    0.0013
+   ],
+   "visible_fraction": 0.765625,
+   "occupancy": 0.07930494,
+   "framing": "thirds"
+  },
+  "terminal room -> terminal": {
+   "rect_px": [
+    879,
+    403,
+    1040,
+    502
+   ],
+   "Y_target": 0.15355137259597282,
+   "Y_surround": 0.011118214516615313,
+   "weber": 12.81079420319712,
+   "Lstar_target": 41.362683465413696,
+   "Lstar_surround": 7.975817389712774,
+   "dLstar": 33.38686607570092,
+   "sat_target": 0.3611667889348476,
+   "sat_surround": 0.5975422598728545,
+   "sat_pop_percentile": 0.9976813271604938,
+   "frame_mean_Lstar": 4.7778156995282,
+   "dLstar_vs_frame": 36.5848677658855,
+   "lum_percentile": 0.9955439814814815,
+   "frame_sat_mean_lit": 0.6152622121039331,
+   "frame_zones_0_20_40_60_80": [
+    0.9869,
+    0.0084,
+    0.0016,
+    0.0031,
+    0.0001
+   ],
+   "visible_fraction": 1,
+   "occupancy": 0.007684386,
+   "framing": "free"
+  },
+  "airlock view -> airlock A-1": {
+   "rect_px": [
+    777,
+    373,
+    1142,
+    915
+   ],
+   "Y_target": 0.0592343689822861,
+   "Y_surround": 0.01184122691404163,
+   "weber": 4.002384416098341,
+   "Lstar_target": 27.366935886412218,
+   "Lstar_surround": 7.7014954925233665,
+   "dLstar": 19.66544039388885,
+   "sat_target": 0.20163911522790842,
+   "sat_surround": 0.42672422996077974,
+   "sat_pop_percentile": 0.9138319830246914,
+   "frame_mean_Lstar": 9.323434563127384,
+   "dLstar_vs_frame": 18.043501323284836,
+   "lum_percentile": 0.929049961419753,
+   "frame_sat_mean_lit": 0.42891643980324223,
+   "frame_zones_0_20_40_60_80": [
+    0.8569,
+    0.133,
+    0.0087,
+    0.0014,
+    0.0
+   ],
+   "visible_fraction": 0.25,
+   "occupancy": 0.09569012,
+   "framing": "free"
+  },
+  "airlock view -> airlock lamp": {
+   "rect_px": [
+    858,
+    213,
+    907,
+    272
+   ],
+   "Y_target": 0.20549198608631875,
+   "Y_surround": 0.045215166477238895,
+   "weber": 3.5447579229806103,
+   "Lstar_target": 47.28757384460167,
+   "Lstar_surround": 19.416772454263857,
+   "dLstar": 27.87080139033781,
+   "sat_target": 0.4422679593351696,
+   "sat_surround": 0.252289126631868,
+   "sat_pop_percentile": 0.9999151234567901,
+   "frame_mean_Lstar": 9.323434563127384,
+   "dLstar_vs_frame": 37.96413928147428,
+   "lum_percentile": 0.9976866319444444,
+   "frame_sat_mean_lit": 0.42891643980324223,
+   "frame_zones_0_20_40_60_80": [
+    0.8569,
+    0.133,
+    0.0087,
+    0.0014,
+    0.0
+   ],
+   "visible_fraction": 1,
+   "occupancy": 0.0013976773,
+   "framing": "free"
+  }
+ }
+}

@@ -1,0 +1,15 @@
+{
+ "_comment": "Item 196: Upsilon v3 (samples/upsilon/upsilon_v3.yun.scene.json) at 1080p. upsilon_v3_player: Player camera in the quiet state (AI dormant until door B-2 cycles). upsilon_v3_active: door B-2 commanded open first, 600 warm-up frames later the stalker is investigating / searching (NavMesh tile rebuilds, hearing, sight, RVO2 every step). Same frame counts as upsilon_v2_budget.json. heap_allocs_p99 10000 (v2: 9000): the first run measured 9,465 and the same scene with the three AI components stripped measured the same 9,465 (AI allocates nothing per frame); the +1,400 over v2 is the per-part draw cost of the 52 added entities (stalker 13-part body, airlock kit).",
+ "width": 1920,
+ "height": 1080,
+ "frames": 300,
+ "warmup_frames": 600,
+ "validation": true,
+ "cases": [
+  {"name": "upsilon_v3_player", "scene": "samples/upsilon/upsilon_v3.yun.scene.json",
+   "budget": {"p50_ms": 15.0, "p99_ms": 25.0, "p99_over_p50": 1.8, "heap_allocs_p99": 10000, "pipelines_steady": 0, "validation_errors": 0}},
+  {"name": "upsilon_v3_active", "scene": "samples/upsilon/upsilon_v3.yun.scene.json", "camera": "ViewDoorApproach",
+   "steps": [{"tool": "scene.patch", "args": {"patch": [{"op": "add", "path": "/entities/95/components/PressureDoor/command", "value": "open"}]}}],
+   "budget": {"p50_ms": 15.0, "p99_ms": 25.0, "p99_over_p50": 1.8, "heap_allocs_p99": 10000, "pipelines_steady": 0, "validation_errors": 0}}
+ ]
+}

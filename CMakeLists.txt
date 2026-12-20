@@ -50,6 +50,8 @@ if(YR_ENABLE_PHASE3_SUBSYSTEMS)
     add_subdirectory(engine/physics_interact)
     add_subdirectory(engine/audio)
     add_subdirectory(engine/animation)
+    add_subdirectory(engine/navigation) # item 196
+    add_subdirectory(engine/ai)         # item 196
 endif()
 
 # Layer 3: World & Gameplay

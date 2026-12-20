@@ -1,0 +1,10608 @@
+{
+ "valve_turn_steps": 112,
+ "sneak_side": -1.0,
+ "interact_after_plug": {
+  "active": true,
+  "interactor": "Player",
+  "hovered": "",
+  "hovered_kind": "",
+  "grabbed": "",
+  "captures_mouse": false,
+  "mechanisms": 6,
+  "hand": [
+   -1.1959279,
+   1.2788557,
+   -8.624916
+  ],
+  "grab_separation_m": 0.0009357792,
+  "grab_force_n": 60.548077,
+  "impacts_played": 12,
+  "impacts_limited": 0,
+  "interact_ms": 0.202,
+  "impact_audio_ms": 0.0010000000000000002,
+  "impact_audio_ms_max": 0.07690000000000002,
+  "render_interpolation": false,
+  "render_alpha": 1,
+  "events": [
+   {
+    "kind": "door_unlocking",
+    "entity": "DoorB2",
+    "value": 0
+   },
+   {
+    "kind": "door_opening",
+    "entity": "DoorB2",
+    "value": 0
+   },
+   {
+    "kind": "door_open",
+    "entity": "DoorB2",
+    "value": 0
+   },
+   {
+    "kind": "plugged",
+    "entity": "CablePlug",
+    "value": 0
+   },
+   {
+    "kind": "door_equalizing",
+    "entity": "DoorA1",
+    "value": 0
+   }
+  ],
+  "interactables": [
+   {
+    "entity": "ValveWheel",
+    "kind": "valve",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "CabinetDrawer",
+    "kind": "drawer",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "Crate",
+    "kind": "prop",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "CrateB",
+    "kind": "prop",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "Canister",
+    "kind": "prop",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "CablePlug",
+    "kind": "cable_plug",
+    "value": 0.014810562,
+    "done": true
+   }
+  ],
+  "machines": {
+   "doors": 2,
+   "pistons": 2,
+   "cables": 4,
+   "cable_particles": 86,
+   "cable_contacts": 30,
+   "cable_max_stretch": 0.013303518,
+   "cable_non_finite": false,
+   "cables_sleeping": 0,
+   "cable_candidates": 3,
+   "cable_rms_speed": 0.16832763,
+   "machines_ms": 0.0138,
+   "cables_ms": 0.0913,
+   "pressure_doors": [
+    {
+     "entity": "DoorB2",
+     "state": "open",
+     "open_fraction": 1.7029899e-07
+    },
+    {
+     "entity": "DoorA1",
+     "state": "equalizing",
+     "open_fraction": 0
+    }
+   ]
+  }
+ },
+ "ai_before_reload": {
+  "active": true,
+  "failed": false,
+  "director_phase": "relax",
+  "tension": 1,
+  "player": [
+   0.75380534,
+   0.049999997,
+   -11.050545
+  ],
+  "hints": 0,
+  "stalkers": [
+   {
+    "entity": "Stalker",
+    "state": "retreat",
+    "position": [
+     -1.8849714,
+     0.049999997,
+     -13.196159
+    ],
+    "target": [
+     -2.1,
+     0.049999997,
+     -16.9
+    ],
+    "last_heard_db": 31.925266,
+    "awareness": 0,
+    "heard": 37,
+    "catches": 2
+   }
+  ],
+  "nav_tiles": 16,
+  "nav_polys": 75,
+  "nav_disabled_polys": 0,
+  "obstacles": 4,
+  "nav_build_ms": 13.4247,
+  "nav_rebuilt_tiles": 9,
+  "acoustic_boxes": 38,
+  "acoustic_rebuilds": 63,
+  "noises_last_step": 0,
+  "hearing_queries_last_step": 0,
+  "heard_total": 37,
+  "suppressed_total": 5,
+  "step_ms": 0.0485,
+  "scene_ms": 0.0313,
+  "nav_update_ms": 0.0002,
+  "director_ms": 0.0006,
+  "brain_ms": 0.0011,
+  "hearing_ms": 0,
+  "sight_ms": 0.0001,
+  "crowd_ms": 0.0017,
+  "cost_samples": 4096,
+  "cost_p50_ms": 0.04839999973773956,
+  "cost_p95_ms": 0.08349999785423279,
+  "cost_p99_ms": 0.21699999272823334,
+  "cost_max_ms": 1.0867999792099,
+  "nav_update_max_ms": 1.0069999694824219,
+  "events": []
+ },
+ "delta_roundtrip": {
+  "save": {
+   "ok": true,
+   "path": "C:\\Users\\yph20\\AppData\\Local\\YunReal\\phase_c3_shots\\raw\\slice_escape.delta.json",
+   "changed": 28,
+   "added": 0,
+   "removed": 0,
+   "settings_changed": false,
+   "delta_bytes": 3508,
+   "full_bytes": 261388,
+   "baseline_bytes": 260737,
+   "ms": 23.5163
+  },
+  "load": {
+   "ok": true,
+   "path": "C:\\Users\\yph20\\AppData\\Local\\YunReal\\phase_c3_shots\\raw\\slice_escape.delta.json",
+   "changed": 28,
+   "added": 0,
+   "removed": 0,
+   "settings_changed": false,
+   "delta_bytes": 3508,
+   "full_bytes": 102292,
+   "baseline_bytes": 260737,
+   "ms": 42.1124
+  },
+  "stalker_before": {
+   "entity": "Stalker",
+   "state": "retreat",
+   "position": [
+    -1.8849714,
+    0.049999997,
+    -13.196159
+   ],
+   "target": [
+    -2.1,
+    0.049999997,
+    -16.9
+   ],
+   "last_heard_db": 31.925266,
+   "awareness": 0,
+   "heard": 37,
+   "catches": 2
+  },
+  "stalker_after_load": {
+   "entity": "Stalker",
+   "state": "retreat",
+   "position": [
+    -1.8849714,
+    0.049999997,
+    -13.196159
+   ],
+   "target": [
+    -2.1,
+    0.049999997,
+    -16.9
+   ],
+   "last_heard_db": 31.925266,
+   "awareness": 0,
+   "heard": 37,
+   "catches": 2
+  }
+ },
+ "ai_end": {
+  "active": true,
+  "failed": false,
+  "director_phase": "relax",
+  "tension": 0.6303566,
+  "player": [
+   5.7354127e-06,
+   0.049999997,
+   6.101064
+  ],
+  "hints": 0,
+  "stalkers": [
+   {
+    "entity": "Stalker",
+    "state": "retreat",
+    "position": [
+     -2.0766246,
+     0.049999997,
+     -16.497345
+    ],
+    "target": [
+     -2.1,
+     0.049999997,
+     -16.9
+    ],
+    "last_heard_db": 38.051888,
+    "awareness": 0,
+    "heard": 49,
+    "catches": 2
+   }
+  ],
+  "nav_tiles": 16,
+  "nav_polys": 81,
+  "nav_disabled_polys": 0,
+  "obstacles": 4,
+  "nav_build_ms": 13.2885,
+  "nav_rebuilt_tiles": 5,
+  "acoustic_boxes": 38,
+  "acoustic_rebuilds": 2,
+  "noises_last_step": 0,
+  "hearing_queries_last_step": 0,
+  "heard_total": 12,
+  "suppressed_total": 2,
+  "step_ms": 0.0513,
+  "scene_ms": 0.0334,
+  "nav_update_ms": 0.0002,
+  "director_ms": 0.0008,
+  "brain_ms": 0.0011,
+  "hearing_ms": 0,
+  "sight_ms": 0.0001,
+  "crowd_ms": 0.0008,
+  "cost_samples": 660,
+  "cost_p50_ms": 0.04960000142455101,
+  "cost_p95_ms": 0.09700000286102295,
+  "cost_p99_ms": 0.39250001311302185,
+  "cost_max_ms": 13.645400047302246,
+  "nav_update_max_ms": 0.9671000242233276,
+  "events": []
+ },
+ "physics_end": {
+  "initialized": true,
+  "bodies": 44,
+  "dynamic_bodies": 10,
+  "active_bodies": 4,
+  "constraints": 8,
+  "max_linear_speed": 9.313226e-10,
+  "max_angular_speed": 0,
+  "non_finite": 0,
+  "impacts_dropped": 0,
+  "impacts_last_step": 0,
+  "step_ms": 0.3027,
+  "steps": 10,
+  "interact_ms": 0.19979999999999998,
+  "impact_audio_ms": 0.001
+ },
+ "interact_end": {
+  "active": true,
+  "interactor": "Player",
+  "hovered": "",
+  "hovered_kind": "",
+  "grabbed": "",
+  "captures_mouse": false,
+  "mechanisms": 6,
+  "hand": [
+   0,
+   0,
+   0
+  ],
+  "grab_separation_m": 0,
+  "grab_force_n": 0,
+  "impacts_played": 25,
+  "impacts_limited": 0,
+  "interact_ms": 0.19979999999999998,
+  "impact_audio_ms": 0.001,
+  "impact_audio_ms_max": 0.10730000000000002,
+  "render_interpolation": false,
+  "render_alpha": 1,
+  "events": [
+   {
+    "kind": "plugged",
+    "entity": "CablePlug",
+    "value": 0
+   },
+   {
+    "kind": "door_unlocking",
+    "entity": "DoorA1",
+    "value": 0
+   },
+   {
+    "kind": "door_opening",
+    "entity": "DoorA1",
+    "value": 0
+   },
+   {
+    "kind": "door_open",
+    "entity": "DoorA1",
+    "value": 0
+   },
+   {
+    "kind": "plugged",
+    "entity": "CablePlug",
+    "value": 0
+   }
+  ],
+  "interactables": [
+   {
+    "entity": "ValveWheel",
+    "kind": "valve",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "CabinetDrawer",
+    "kind": "drawer",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "Crate",
+    "kind": "prop",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "CrateB",
+    "kind": "prop",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "Canister",
+    "kind": "prop",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "CablePlug",
+    "kind": "cable_plug",
+    "value": 0.0148124695,
+    "done": true
+   }
+  ],
+  "machines": {
+   "doors": 2,
+   "pistons": 2,
+   "cables": 4,
+   "cable_particles": 86,
+   "cable_contacts": 0,
+   "cable_max_stretch": 0.013546348,
+   "cable_non_finite": false,
+   "cables_sleeping": 4,
+   "cable_candidates": 0,
+   "cable_rms_speed": 0,
+   "machines_ms": 0.0164,
+   "cables_ms": 0.0064,
+   "pressure_doors": [
+    {
+     "entity": "DoorB2",
+     "state": "open",
+     "open_fraction": 1.7029899e-07
+    },
+    {
+     "entity": "DoorA1",
+     "state": "open",
+     "open_fraction": 0.21071468
+    }
+   ]
+  }
+ },
+ "beats": [
+  {
+   "beat": "1 intro",
+   "step": 60,
+   "director": "dormant",
+   "tension": 0,
+   "stalker_state": "dormant",
+   "stalker_pos": [
+    -1.2,
+    0.049999997,
+    -15.2
+   ],
+   "last_heard_db": -200,
+   "heard": 0,
+   "catches": 0,
+   "captures": [
+    "s1_intro"
+   ]
+  },
+  {
+   "beat": "2 at valve",
+   "step": 960,
+   "director": "dormant",
+   "tension": 0,
+   "stalker_state": "dormant",
+   "stalker_pos": [
+    -1.2,
+    0.049999997,
+    -15.2
+   ],
+   "last_heard_db": -200,
+   "heard": 0,
+   "catches": 0,
+   "captures": [
+    "s2_valve"
+   ]
+  },
+  {
+   "beat": "2 door cycling",
+   "step": 1134,
+   "director": "build_up",
+   "tension": 0.02260249,
+   "stalker_state": "investigate",
+   "stalker_pos": [
+    -1.1203189,
+    0.049999997,
+    -13.978223
+   ],
+   "last_heard_db": 25.794388,
+   "heard": 3,
+   "catches": 0,
+   "captures": [
+    "s2_door_cycle"
+   ]
+  },
+  {
+   "beat": "3 stalker at door",
+   "step": 1414,
+   "director": "build_up",
+   "tension": 0,
+   "stalker_state": "investigate",
+   "stalker_pos": [
+    -0.025675986,
+    0.049999997,
+    -10.157657
+   ],
+   "last_heard_db": 26.498676,
+   "heard": 10,
+   "catches": 0,
+   "captures": []
+  },
+  {
+   "beat": "3 stalker investigates",
+   "step": 1504,
+   "director": "build_up",
+   "tension": 0,
+   "stalker_state": "investigate",
+   "stalker_pos": [
+    0.17470898,
+    0.049999997,
+    -8.671069
+   ],
+   "last_heard_db": 26.498676,
+   "heard": 10,
+   "catches": 0,
+   "captures": [
+    "s3_stalker_door",
+    "s3_stalker_far"
+   ]
+  },
+  {
+   "beat": "3 window",
+   "step": 2524,
+   "director": "relax",
+   "tension": 0.9625724,
+   "stalker_state": "retreat",
+   "stalker_pos": [
+    0.15153205,
+    0.049999997,
+    -6.9029284
+   ],
+   "last_heard_db": 26.498676,
+   "heard": 10,
+   "catches": 1,
+   "captures": []
+  },
+  {
+   "beat": "4 stalker in machine room",
+   "step": 3664,
+   "director": "build_up",
+   "tension": 0.39191902,
+   "stalker_state": "patrol",
+   "stalker_pos": [
+    1.5206388,
+    0.049999997,
+    -16.688469
+   ],
+   "last_heard_db": 22.340569,
+   "heard": 14,
+   "catches": 1,
+   "captures": [
+    "s4_machine_room"
+   ]
+  },
+  {
+   "beat": "4 at terminal",
+   "step": 4264,
+   "director": "peak",
+   "tension": 0.947213,
+   "stalker_state": "patrol",
+   "stalker_pos": [
+    -1.8147149,
+    0.049999997,
+    -11.985974
+   ],
+   "last_heard_db": 20.376503,
+   "heard": 21,
+   "catches": 2,
+   "captures": []
+  },
+  {
+   "beat": "4 cable plugged",
+   "step": 4354,
+   "director": "relax",
+   "tension": 0.887212,
+   "stalker_state": "retreat",
+   "stalker_pos": [
+    -1.8147149,
+    0.049999997,
+    -11.985974
+   ],
+   "last_heard_db": 53.59078,
+   "heard": 22,
+   "catches": 2,
+   "captures": [
+    "s4_terminal"
+   ]
+  },
+  {
+   "beat": "5 window",
+   "step": 4364,
+   "director": "relax",
+   "tension": 0.8805452,
+   "stalker_state": "retreat",
+   "stalker_pos": [
+    -1.8147149,
+    0.049999997,
+    -11.985974
+   ],
+   "last_heard_db": 53.59078,
+   "heard": 22,
+   "catches": 2,
+   "captures": []
+  },
+  {
+   "beat": "5 escape run",
+   "step": 4604,
+   "director": "relax",
+   "tension": 1,
+   "stalker_state": "retreat",
+   "stalker_pos": [
+    -1.8849714,
+    0.049999997,
+    -13.196159
+   ],
+   "last_heard_db": 31.925266,
+   "heard": 37,
+   "catches": 2,
+   "captures": []
+  },
+  {
+   "beat": "5 corridor",
+   "step": 4854,
+   "director": "relax",
+   "tension": 0.90369457,
+   "stalker_state": "retreat",
+   "stalker_pos": [
+    -2.0766246,
+    0.049999997,
+    -16.497345
+   ],
+   "last_heard_db": 38.762196,
+   "heard": 48,
+   "catches": 2,
+   "captures": [
+    "s5_escape_back",
+    "s5_airlock_open"
+   ]
+  },
+  {
+   "beat": "6 airlock",
+   "step": 4964,
+   "director": "relax",
+   "tension": 0.83036,
+   "stalker_state": "retreat",
+   "stalker_pos": [
+    -2.0766246,
+    0.049999997,
+    -16.497345
+   ],
+   "last_heard_db": 38.051888,
+   "heard": 49,
+   "catches": 2,
+   "captures": []
+  },
+  {
+   "beat": "6 end",
+   "step": 5264,
+   "director": "relax",
+   "tension": 0.6303566,
+   "stalker_state": "retreat",
+   "stalker_pos": [
+    -2.0766246,
+    0.049999997,
+    -16.497345
+   ],
+   "last_heard_db": 38.051888,
+   "heard": 49,
+   "catches": 2,
+   "captures": [
+    "s6_airlock_lookback"
+   ]
+  }
+ ],
+ "timeline": [
+  {
+   "step": 10,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    2.8
+   ],
+   "events": [
+    "state:dormant"
+   ]
+  },
+  {
+   "step": 20,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    2.8
+   ],
+   "events": []
+  },
+  {
+   "step": 30,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    2.8
+   ],
+   "events": []
+  },
+  {
+   "step": 40,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    2.8
+   ],
+   "events": []
+  },
+  {
+   "step": 50,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    2.8
+   ],
+   "events": []
+  },
+  {
+   "step": 60,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    2.8
+   ],
+   "events": []
+  },
+  {
+   "step": 70,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    2.57
+   ],
+   "events": []
+  },
+  {
+   "step": 80,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    2.33
+   ],
+   "events": []
+  },
+  {
+   "step": 90,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    2.1
+   ],
+   "events": []
+  },
+  {
+   "step": 100,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    1.87
+   ],
+   "events": []
+  },
+  {
+   "step": 110,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    1.63
+   ],
+   "events": []
+  },
+  {
+   "step": 120,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    1.4
+   ],
+   "events": []
+  },
+  {
+   "step": 130,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    1.17
+   ],
+   "events": []
+  },
+  {
+   "step": 140,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    0.93
+   ],
+   "events": []
+  },
+  {
+   "step": 150,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    0.7
+   ],
+   "events": []
+  },
+  {
+   "step": 160,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    0.47
+   ],
+   "events": []
+  },
+  {
+   "step": 170,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    0.23
+   ],
+   "events": []
+  },
+  {
+   "step": 180,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    0.0
+   ],
+   "events": []
+  },
+  {
+   "step": 190,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    -0.23
+   ],
+   "events": []
+  },
+  {
+   "step": 200,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    -0.47
+   ],
+   "events": []
+  },
+  {
+   "step": 210,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    -0.7
+   ],
+   "events": []
+  },
+  {
+   "step": 220,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    -0.93
+   ],
+   "events": []
+  },
+  {
+   "step": 230,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    -1.17
+   ],
+   "events": []
+  },
+  {
+   "step": 240,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    -1.4
+   ],
+   "events": []
+  },
+  {
+   "step": 250,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    -1.63
+   ],
+   "events": []
+  },
+  {
+   "step": 260,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    -1.87
+   ],
+   "events": []
+  },
+  {
+   "step": 270,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    -2.1
+   ],
+   "events": []
+  },
+  {
+   "step": 280,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    -2.33
+   ],
+   "events": []
+  },
+  {
+   "step": 290,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    -2.57
+   ],
+   "events": []
+  },
+  {
+   "step": 300,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    -2.8
+   ],
+   "events": []
+  },
+  {
+   "step": 310,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    -3.03
+   ],
+   "events": []
+  },
+  {
+   "step": 320,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    -3.27
+   ],
+   "events": []
+  },
+  {
+   "step": 330,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    -3.5
+   ],
+   "events": []
+  },
+  {
+   "step": 340,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    -3.73
+   ],
+   "events": []
+  },
+  {
+   "step": 350,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    -3.97
+   ],
+   "events": []
+  },
+  {
+   "step": 360,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    -4.2
+   ],
+   "events": []
+  },
+  {
+   "step": 370,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    -4.43
+   ],
+   "events": []
+  },
+  {
+   "step": 380,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    -4.67
+   ],
+   "events": []
+  },
+  {
+   "step": 390,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    -4.9
+   ],
+   "events": []
+  },
+  {
+   "step": 400,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    -5.13
+   ],
+   "events": []
+  },
+  {
+   "step": 410,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    -5.37
+   ],
+   "events": []
+  },
+  {
+   "step": 420,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    -5.6
+   ],
+   "events": []
+  },
+  {
+   "step": 430,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    -5.83
+   ],
+   "events": []
+  },
+  {
+   "step": 440,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    -6.07
+   ],
+   "events": []
+  },
+  {
+   "step": 450,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    0,
+    0.05,
+    -6.3
+   ],
+   "events": []
+  },
+  {
+   "step": 460,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.02,
+    0.05,
+    -6.49
+   ],
+   "events": []
+  },
+  {
+   "step": 470,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.06,
+    0.05,
+    -6.65
+   ],
+   "events": []
+  },
+  {
+   "step": 480,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.1,
+    0.05,
+    -6.81
+   ],
+   "events": []
+  },
+  {
+   "step": 490,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.14,
+    0.05,
+    -6.98
+   ],
+   "events": []
+  },
+  {
+   "step": 500,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.18,
+    0.05,
+    -7.14
+   ],
+   "events": []
+  },
+  {
+   "step": 510,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.22,
+    0.05,
+    -7.3
+   ],
+   "events": []
+  },
+  {
+   "step": 520,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.26,
+    0.05,
+    -7.46
+   ],
+   "events": []
+  },
+  {
+   "step": 530,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.3,
+    0.05,
+    -7.62
+   ],
+   "events": []
+  },
+  {
+   "step": 540,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.34,
+    0.05,
+    -7.79
+   ],
+   "events": []
+  },
+  {
+   "step": 550,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.38,
+    0.05,
+    -7.95
+   ],
+   "events": []
+  },
+  {
+   "step": 560,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.11
+   ],
+   "events": []
+  },
+  {
+   "step": 570,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 580,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 590,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 600,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 610,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 620,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 630,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 640,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 650,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 660,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 670,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 680,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 690,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 700,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 710,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 720,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 730,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 740,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 750,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 760,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 770,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 780,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 790,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 800,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 810,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 820,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 830,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 840,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 850,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 860,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 870,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 880,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 890,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 900,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 910,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 920,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 930,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 940,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 950,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 960,
+   "phase": "dormant",
+   "tension": 0,
+   "state": "dormant",
+   "pos": [
+    -1.2,
+    0.05,
+    -15.2
+   ],
+   "heard_db": -200,
+   "awareness": 0,
+   "player": [
+    -0.42,
+    0.05,
+    -8.14
+   ],
+   "events": []
+  },
+  {
+   "step": 1084,
+   "phase": "build_up",
+   "tension": 0.005,
+   "state": "investigate",
+   "pos": [
+    -1.19,
+    0.05,
+    -15.03
+   ],
+   "heard_db": 55.4,
+   "awareness": 0,
+   "player": [
+    -0.36,
+    0.05,
+    -7.83
+   ],
+   "events": [
+    "phase:build_up",
+    "state:patrol",
+    "heard:door",
+    "state:investigate"
+   ]
+  },
+  {
+   "step": 1094,
+   "phase": "build_up",
+   "tension": 0.009,
+   "state": "investigate",
+   "pos": [
+    -1.17,
+    0.05,
+    -14.68
+   ],
+   "heard_db": 26.8,
+   "awareness": 0,
+   "player": [
+    -0.3,
+    0.05,
+    -7.52
+   ],
+   "events": [
+    "heard:footstep"
+   ]
+  },
+  {
+   "step": 1104,
+   "phase": "build_up",
+   "tension": 0.013,
+   "state": "investigate",
+   "pos": [
+    -1.15,
+    0.05,
+    -14.48
+   ],
+   "heard_db": 26.8,
+   "awareness": 0,
+   "player": [
+    -0.24,
+    0.05,
+    -7.21
+   ],
+   "events": []
+  },
+  {
+   "step": 1114,
+   "phase": "build_up",
+   "tension": 0.017,
+   "state": "investigate",
+   "pos": [
+    -1.14,
+    0.05,
+    -14.31
+   ],
+   "heard_db": 26.8,
+   "awareness": 0,
+   "player": [
+    -0.18,
+    0.05,
+    -6.9
+   ],
+   "events": []
+  },
+  {
+   "step": 1124,
+   "phase": "build_up",
+   "tension": 0.02,
+   "state": "investigate",
+   "pos": [
+    -1.13,
+    0.05,
+    -14.14
+   ],
+   "heard_db": 25.8,
+   "awareness": 0,
+   "player": [
+    -0.11,
+    0.05,
+    -6.59
+   ],
+   "events": [
+    "heard:footstep"
+   ]
+  },
+  {
+   "step": 1134,
+   "phase": "build_up",
+   "tension": 0.023,
+   "state": "investigate",
+   "pos": [
+    -1.12,
+    0.05,
+    -13.98
+   ],
+   "heard_db": 25.8,
+   "awareness": 0,
+   "player": [
+    -0.05,
+    0.05,
+    -6.28
+   ],
+   "events": []
+  },
+  {
+   "step": 1144,
+   "phase": "build_up",
+   "tension": 0.024,
+   "state": "investigate",
+   "pos": [
+    -1.11,
+    0.05,
+    -13.81
+   ],
+   "heard_db": 24.8,
+   "awareness": 0,
+   "player": [
+    0.01,
+    0.05,
+    -5.97
+   ],
+   "events": [
+    "heard:footstep"
+   ]
+  },
+  {
+   "step": 1154,
+   "phase": "build_up",
+   "tension": 0.026,
+   "state": "investigate",
+   "pos": [
+    -1.1,
+    0.05,
+    -13.65
+   ],
+   "heard_db": 24.8,
+   "awareness": 0,
+   "player": [
+    0.07,
+    0.05,
+    -5.66
+   ],
+   "events": []
+  },
+  {
+   "step": 1164,
+   "phase": "build_up",
+   "tension": 0.026,
+   "state": "investigate",
+   "pos": [
+    -1.09,
+    0.05,
+    -13.48
+   ],
+   "heard_db": 23.8,
+   "awareness": 0,
+   "player": [
+    0.13,
+    0.05,
+    -5.35
+   ],
+   "events": [
+    "heard:footstep"
+   ]
+  },
+  {
+   "step": 1174,
+   "phase": "build_up",
+   "tension": 0.026,
+   "state": "investigate",
+   "pos": [
+    -1.08,
+    0.05,
+    -13.31
+   ],
+   "heard_db": 23.8,
+   "awareness": 0,
+   "player": [
+    0.19,
+    0.05,
+    -5.04
+   ],
+   "events": []
+  },
+  {
+   "step": 1184,
+   "phase": "build_up",
+   "tension": 0.026,
+   "state": "investigate",
+   "pos": [
+    -1.07,
+    0.05,
+    -13.15
+   ],
+   "heard_db": 23.8,
+   "awareness": 0,
+   "player": [
+    0.26,
+    0.05,
+    -4.73
+   ],
+   "events": []
+  },
+  {
+   "step": 1194,
+   "phase": "build_up",
+   "tension": 0.025,
+   "state": "investigate",
+   "pos": [
+    -1.05,
+    0.05,
+    -12.98
+   ],
+   "heard_db": 22.9,
+   "awareness": 0,
+   "player": [
+    0.32,
+    0.05,
+    -4.42
+   ],
+   "events": [
+    "heard:footstep"
+   ]
+  },
+  {
+   "step": 1204,
+   "phase": "build_up",
+   "tension": 0.023,
+   "state": "investigate",
+   "pos": [
+    -1.03,
+    0.05,
+    -12.83
+   ],
+   "heard_db": 22.9,
+   "awareness": 0,
+   "player": [
+    0.38,
+    0.05,
+    -4.11
+   ],
+   "events": []
+  },
+  {
+   "step": 1214,
+   "phase": "build_up",
+   "tension": 0.02,
+   "state": "investigate",
+   "pos": [
+    -0.97,
+    0.05,
+    -12.67
+   ],
+   "heard_db": 21.9,
+   "awareness": 0,
+   "player": [
+    0.44,
+    0.05,
+    -3.79
+   ],
+   "events": [
+    "heard:footstep"
+   ]
+  },
+  {
+   "step": 1224,
+   "phase": "build_up",
+   "tension": 0.017,
+   "state": "investigate",
+   "pos": [
+    -0.91,
+    0.05,
+    -12.52
+   ],
+   "heard_db": 21.9,
+   "awareness": 0,
+   "player": [
+    0.5,
+    0.05,
+    -3.48
+   ],
+   "events": []
+  },
+  {
+   "step": 1234,
+   "phase": "build_up",
+   "tension": 0.014,
+   "state": "investigate",
+   "pos": [
+    -0.85,
+    0.05,
+    -12.36
+   ],
+   "heard_db": 21.9,
+   "awareness": 0,
+   "player": [
+    0.57,
+    0.05,
+    -3.17
+   ],
+   "events": []
+  },
+  {
+   "step": 1244,
+   "phase": "build_up",
+   "tension": 0.01,
+   "state": "investigate",
+   "pos": [
+    -0.79,
+    0.05,
+    -12.2
+   ],
+   "heard_db": 20.9,
+   "awareness": 0,
+   "player": [
+    0.63,
+    0.05,
+    -2.86
+   ],
+   "events": [
+    "heard:footstep"
+   ]
+  },
+  {
+   "step": 1254,
+   "phase": "build_up",
+   "tension": 0.005,
+   "state": "investigate",
+   "pos": [
+    -0.73,
+    0.05,
+    -12.05
+   ],
+   "heard_db": 20.9,
+   "awareness": 0,
+   "player": [
+    0.69,
+    0.05,
+    -2.55
+   ],
+   "events": []
+  },
+  {
+   "step": 1264,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    -0.67,
+    0.05,
+    -11.89
+   ],
+   "heard_db": 20.9,
+   "awareness": 0,
+   "player": [
+    0.75,
+    0.05,
+    -2.24
+   ],
+   "events": []
+  },
+  {
+   "step": 1274,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    -0.61,
+    0.05,
+    -11.73
+   ],
+   "heard_db": 59.7,
+   "awareness": 0,
+   "player": [
+    0.81,
+    0.05,
+    -1.93
+   ],
+   "events": [
+    "heard:door"
+   ]
+  },
+  {
+   "step": 1284,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    -0.49,
+    0.05,
+    -11.43
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.88,
+    0.05,
+    -1.62
+   ],
+   "events": [
+    "heard:footstep"
+   ]
+  },
+  {
+   "step": 1294,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    -0.41,
+    0.05,
+    -11.22
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.88,
+    0.05,
+    -1.45
+   ],
+   "events": []
+  },
+  {
+   "step": 1304,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    -0.35,
+    0.05,
+    -11.06
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.88,
+    0.05,
+    -1.3
+   ],
+   "events": []
+  },
+  {
+   "step": 1314,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    -0.29,
+    0.05,
+    -10.91
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.88,
+    0.05,
+    -1.15
+   ],
+   "events": []
+  },
+  {
+   "step": 1324,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    -0.24,
+    0.05,
+    -10.75
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.88,
+    0.05,
+    -1.0
+   ],
+   "events": []
+  },
+  {
+   "step": 1334,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    -0.18,
+    0.05,
+    -10.59
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.88,
+    0.05,
+    -0.85
+   ],
+   "events": []
+  },
+  {
+   "step": 1344,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    -0.12,
+    0.05,
+    -10.44
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.89,
+    0.05,
+    -0.7
+   ],
+   "events": []
+  },
+  {
+   "step": 1354,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    -0.07,
+    0.05,
+    -10.31
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.89,
+    0.05,
+    -0.55
+   ],
+   "events": []
+  },
+  {
+   "step": 1364,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    -0.04,
+    0.05,
+    -10.22
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.89,
+    0.05,
+    -0.4
+   ],
+   "events": []
+  },
+  {
+   "step": 1374,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    -0.03,
+    0.05,
+    -10.22
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.89,
+    0.05,
+    -0.25
+   ],
+   "events": []
+  },
+  {
+   "step": 1384,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    -0.03,
+    0.05,
+    -10.22
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.89,
+    0.05,
+    -0.1
+   ],
+   "events": []
+  },
+  {
+   "step": 1394,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    -0.03,
+    0.05,
+    -10.22
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.89,
+    0.05,
+    0.05
+   ],
+   "events": []
+  },
+  {
+   "step": 1404,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    -0.03,
+    0.05,
+    -10.22
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.89,
+    0.05,
+    0.2
+   ],
+   "events": []
+  },
+  {
+   "step": 1414,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    -0.03,
+    0.05,
+    -10.16
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.89,
+    0.05,
+    0.35
+   ],
+   "events": []
+  },
+  {
+   "step": 1424,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    -0.0,
+    0.05,
+    -9.99
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.89,
+    0.05,
+    0.5
+   ],
+   "events": []
+  },
+  {
+   "step": 1434,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    0.02,
+    0.05,
+    -9.83
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.89,
+    0.05,
+    0.65
+   ],
+   "events": []
+  },
+  {
+   "step": 1444,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    0.04,
+    0.05,
+    -9.66
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.89,
+    0.05,
+    0.8
+   ],
+   "events": []
+  },
+  {
+   "step": 1454,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    0.06,
+    0.05,
+    -9.5
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.89,
+    0.05,
+    0.95
+   ],
+   "events": []
+  },
+  {
+   "step": 1464,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    0.09,
+    0.05,
+    -9.33
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.89,
+    0.05,
+    1.1
+   ],
+   "events": []
+  },
+  {
+   "step": 1474,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    0.11,
+    0.05,
+    -9.17
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.89,
+    0.05,
+    1.25
+   ],
+   "events": []
+  },
+  {
+   "step": 1484,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    0.13,
+    0.05,
+    -9.0
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.89,
+    0.05,
+    1.4
+   ],
+   "events": []
+  },
+  {
+   "step": 1494,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    0.15,
+    0.05,
+    -8.84
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.89,
+    0.05,
+    1.55
+   ],
+   "events": []
+  },
+  {
+   "step": 1504,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    0.17,
+    0.05,
+    -8.67
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.89,
+    0.05,
+    1.7
+   ],
+   "events": []
+  },
+  {
+   "step": 1514,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    0.2,
+    0.05,
+    -8.51
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.89,
+    0.05,
+    1.85
+   ],
+   "events": []
+  },
+  {
+   "step": 1524,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    0.22,
+    0.05,
+    -8.34
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    2.0
+   ],
+   "events": []
+  },
+  {
+   "step": 1534,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    0.24,
+    0.05,
+    -8.18
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    2.15
+   ],
+   "events": []
+  },
+  {
+   "step": 1544,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    0.26,
+    0.05,
+    -8.01
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    2.3
+   ],
+   "events": []
+  },
+  {
+   "step": 1554,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    0.29,
+    0.05,
+    -7.85
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    2.45
+   ],
+   "events": []
+  },
+  {
+   "step": 1564,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    0.31,
+    0.05,
+    -7.68
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    2.6
+   ],
+   "events": []
+  },
+  {
+   "step": 1574,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    0.33,
+    0.05,
+    -7.51
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    2.75
+   ],
+   "events": []
+  },
+  {
+   "step": 1584,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    0.35,
+    0.05,
+    -7.35
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    2.9
+   ],
+   "events": []
+  },
+  {
+   "step": 1594,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    0.38,
+    0.05,
+    -7.18
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.05
+   ],
+   "events": []
+  },
+  {
+   "step": 1604,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    0.4,
+    0.05,
+    -7.02
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1614,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    0.42,
+    0.05,
+    -6.85
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1624,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    0.44,
+    0.05,
+    -6.69
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1634,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    0.46,
+    0.05,
+    -6.52
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1644,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    0.49,
+    0.05,
+    -6.36
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1654,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    0.51,
+    0.05,
+    -6.19
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1664,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    0.53,
+    0.05,
+    -6.03
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1674,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    0.55,
+    0.05,
+    -5.86
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1684,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    0.58,
+    0.05,
+    -5.7
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1694,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    0.6,
+    0.05,
+    -5.53
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1704,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    0.62,
+    0.05,
+    -5.37
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1714,
+   "phase": "build_up",
+   "tension": 0,
+   "state": "investigate",
+   "pos": [
+    0.64,
+    0.05,
+    -5.2
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1724,
+   "phase": "build_up",
+   "tension": 0.0,
+   "state": "investigate",
+   "pos": [
+    0.66,
+    0.05,
+    -5.04
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1734,
+   "phase": "build_up",
+   "tension": 0.001,
+   "state": "investigate",
+   "pos": [
+    0.69,
+    0.05,
+    -4.87
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1744,
+   "phase": "build_up",
+   "tension": 0.002,
+   "state": "investigate",
+   "pos": [
+    0.71,
+    0.05,
+    -4.71
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1754,
+   "phase": "build_up",
+   "tension": 0.004,
+   "state": "investigate",
+   "pos": [
+    0.73,
+    0.05,
+    -4.54
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1764,
+   "phase": "build_up",
+   "tension": 0.007,
+   "state": "investigate",
+   "pos": [
+    0.75,
+    0.05,
+    -4.38
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1774,
+   "phase": "build_up",
+   "tension": 0.011,
+   "state": "investigate",
+   "pos": [
+    0.78,
+    0.05,
+    -4.21
+   ],
+   "heard_db": 26.5,
+   "awareness": 0.06,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1784,
+   "phase": "build_up",
+   "tension": 0.015,
+   "state": "investigate",
+   "pos": [
+    0.8,
+    0.05,
+    -4.05
+   ],
+   "heard_db": 26.5,
+   "awareness": 0.17,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1794,
+   "phase": "build_up",
+   "tension": 0.019,
+   "state": "investigate",
+   "pos": [
+    0.82,
+    0.05,
+    -3.88
+   ],
+   "heard_db": 26.5,
+   "awareness": 0.29,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1804,
+   "phase": "build_up",
+   "tension": 0.025,
+   "state": "investigate",
+   "pos": [
+    0.84,
+    0.05,
+    -3.72
+   ],
+   "heard_db": 26.5,
+   "awareness": 0.42,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1814,
+   "phase": "build_up",
+   "tension": 0.039,
+   "state": "chase",
+   "pos": [
+    0.86,
+    0.05,
+    -3.53
+   ],
+   "heard_db": 26.5,
+   "awareness": 0.55,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": [
+    "seen:",
+    "state:chase"
+   ]
+  },
+  {
+   "step": 1824,
+   "phase": "build_up",
+   "tension": 0.072,
+   "state": "chase",
+   "pos": [
+    0.87,
+    0.05,
+    -3.15
+   ],
+   "heard_db": 26.5,
+   "awareness": 0.7,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1834,
+   "phase": "build_up",
+   "tension": 0.106,
+   "state": "chase",
+   "pos": [
+    0.87,
+    0.05,
+    -2.67
+   ],
+   "heard_db": 26.5,
+   "awareness": 0.88,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1844,
+   "phase": "build_up",
+   "tension": 0.139,
+   "state": "chase",
+   "pos": [
+    0.88,
+    0.05,
+    -2.19
+   ],
+   "heard_db": 26.5,
+   "awareness": 1,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1854,
+   "phase": "build_up",
+   "tension": 0.172,
+   "state": "chase",
+   "pos": [
+    0.88,
+    0.05,
+    -1.7
+   ],
+   "heard_db": 26.5,
+   "awareness": 1,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1864,
+   "phase": "build_up",
+   "tension": 0.206,
+   "state": "chase",
+   "pos": [
+    0.88,
+    0.05,
+    -1.22
+   ],
+   "heard_db": 26.5,
+   "awareness": 1,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1874,
+   "phase": "build_up",
+   "tension": 0.239,
+   "state": "chase",
+   "pos": [
+    0.88,
+    0.05,
+    -0.74
+   ],
+   "heard_db": 26.5,
+   "awareness": 1,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1884,
+   "phase": "build_up",
+   "tension": 0.272,
+   "state": "chase",
+   "pos": [
+    0.88,
+    0.05,
+    -0.25
+   ],
+   "heard_db": 26.5,
+   "awareness": 1,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1894,
+   "phase": "build_up",
+   "tension": 0.306,
+   "state": "chase",
+   "pos": [
+    0.89,
+    0.05,
+    0.23
+   ],
+   "heard_db": 26.5,
+   "awareness": 1,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1904,
+   "phase": "build_up",
+   "tension": 0.339,
+   "state": "chase",
+   "pos": [
+    0.89,
+    0.05,
+    0.71
+   ],
+   "heard_db": 26.5,
+   "awareness": 1,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1914,
+   "phase": "build_up",
+   "tension": 0.372,
+   "state": "chase",
+   "pos": [
+    0.89,
+    0.05,
+    1.2
+   ],
+   "heard_db": 26.5,
+   "awareness": 1,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1924,
+   "phase": "build_up",
+   "tension": 0.406,
+   "state": "chase",
+   "pos": [
+    0.89,
+    0.05,
+    1.68
+   ],
+   "heard_db": 26.5,
+   "awareness": 1,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1934,
+   "phase": "build_up",
+   "tension": 0.439,
+   "state": "chase",
+   "pos": [
+    0.9,
+    0.05,
+    2.11
+   ],
+   "heard_db": 26.5,
+   "awareness": 1,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1944,
+   "phase": "build_up",
+   "tension": 0.471,
+   "state": "recover",
+   "pos": [
+    0.9,
+    0.05,
+    2.41
+   ],
+   "heard_db": 26.5,
+   "awareness": 1,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": [
+    "caught:",
+    "state:recover"
+   ]
+  },
+  {
+   "step": 1954,
+   "phase": "build_up",
+   "tension": 0.502,
+   "state": "recover",
+   "pos": [
+    0.89,
+    0.05,
+    2.51
+   ],
+   "heard_db": 26.5,
+   "awareness": 1,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1964,
+   "phase": "build_up",
+   "tension": 0.532,
+   "state": "recover",
+   "pos": [
+    0.88,
+    0.05,
+    2.4
+   ],
+   "heard_db": 26.5,
+   "awareness": 1,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1974,
+   "phase": "build_up",
+   "tension": 0.562,
+   "state": "recover",
+   "pos": [
+    0.87,
+    0.05,
+    2.24
+   ],
+   "heard_db": 26.5,
+   "awareness": 1,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1984,
+   "phase": "build_up",
+   "tension": 0.591,
+   "state": "recover",
+   "pos": [
+    0.85,
+    0.05,
+    2.07
+   ],
+   "heard_db": 26.5,
+   "awareness": 1,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 1994,
+   "phase": "build_up",
+   "tension": 0.62,
+   "state": "recover",
+   "pos": [
+    0.84,
+    0.05,
+    1.9
+   ],
+   "heard_db": 26.5,
+   "awareness": 1,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2004,
+   "phase": "build_up",
+   "tension": 0.648,
+   "state": "recover",
+   "pos": [
+    0.83,
+    0.05,
+    1.74
+   ],
+   "heard_db": 26.5,
+   "awareness": 1,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2014,
+   "phase": "build_up",
+   "tension": 0.675,
+   "state": "recover",
+   "pos": [
+    0.81,
+    0.05,
+    1.57
+   ],
+   "heard_db": 26.5,
+   "awareness": 0.99,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2024,
+   "phase": "build_up",
+   "tension": 0.702,
+   "state": "recover",
+   "pos": [
+    0.8,
+    0.05,
+    1.41
+   ],
+   "heard_db": 26.5,
+   "awareness": 0.93,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2034,
+   "phase": "build_up",
+   "tension": 0.728,
+   "state": "recover",
+   "pos": [
+    0.79,
+    0.05,
+    1.24
+   ],
+   "heard_db": 26.5,
+   "awareness": 0.86,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2044,
+   "phase": "peak",
+   "tension": 0.753,
+   "state": "recover",
+   "pos": [
+    0.78,
+    0.05,
+    1.07
+   ],
+   "heard_db": 26.5,
+   "awareness": 0.79,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": [
+    "phase:peak"
+   ]
+  },
+  {
+   "step": 2054,
+   "phase": "peak",
+   "tension": 0.778,
+   "state": "recover",
+   "pos": [
+    0.76,
+    0.05,
+    0.91
+   ],
+   "heard_db": 26.5,
+   "awareness": 0.73,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2064,
+   "phase": "peak",
+   "tension": 0.801,
+   "state": "recover",
+   "pos": [
+    0.75,
+    0.05,
+    0.74
+   ],
+   "heard_db": 26.5,
+   "awareness": 0.66,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2074,
+   "phase": "peak",
+   "tension": 0.825,
+   "state": "recover",
+   "pos": [
+    0.74,
+    0.05,
+    0.57
+   ],
+   "heard_db": 26.5,
+   "awareness": 0.59,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2084,
+   "phase": "peak",
+   "tension": 0.847,
+   "state": "recover",
+   "pos": [
+    0.72,
+    0.05,
+    0.41
+   ],
+   "heard_db": 26.5,
+   "awareness": 0.53,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2094,
+   "phase": "peak",
+   "tension": 0.869,
+   "state": "recover",
+   "pos": [
+    0.71,
+    0.05,
+    0.24
+   ],
+   "heard_db": 26.5,
+   "awareness": 0.46,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2104,
+   "phase": "peak",
+   "tension": 0.89,
+   "state": "recover",
+   "pos": [
+    0.7,
+    0.05,
+    0.08
+   ],
+   "heard_db": 26.5,
+   "awareness": 0.39,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2114,
+   "phase": "peak",
+   "tension": 0.911,
+   "state": "recover",
+   "pos": [
+    0.68,
+    0.05,
+    -0.09
+   ],
+   "heard_db": 26.5,
+   "awareness": 0.33,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2124,
+   "phase": "peak",
+   "tension": 0.931,
+   "state": "recover",
+   "pos": [
+    0.67,
+    0.05,
+    -0.26
+   ],
+   "heard_db": 26.5,
+   "awareness": 0.26,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2134,
+   "phase": "peak",
+   "tension": 0.95,
+   "state": "recover",
+   "pos": [
+    0.66,
+    0.05,
+    -0.42
+   ],
+   "heard_db": 26.5,
+   "awareness": 0.19,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2144,
+   "phase": "peak",
+   "tension": 0.969,
+   "state": "recover",
+   "pos": [
+    0.65,
+    0.05,
+    -0.59
+   ],
+   "heard_db": 26.5,
+   "awareness": 0.13,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2154,
+   "phase": "peak",
+   "tension": 0.987,
+   "state": "recover",
+   "pos": [
+    0.63,
+    0.05,
+    -0.76
+   ],
+   "heard_db": 26.5,
+   "awareness": 0.06,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2164,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    0.62,
+    0.05,
+    -0.92
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2174,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    0.61,
+    0.05,
+    -1.09
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2184,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    0.59,
+    0.05,
+    -1.25
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2194,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    0.58,
+    0.05,
+    -1.42
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2204,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    0.57,
+    0.05,
+    -1.59
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2214,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    0.55,
+    0.05,
+    -1.75
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2224,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    0.54,
+    0.05,
+    -1.92
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2234,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    0.53,
+    0.05,
+    -2.08
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2244,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    0.52,
+    0.05,
+    -2.25
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2254,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    0.5,
+    0.05,
+    -2.42
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2264,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    0.49,
+    0.05,
+    -2.58
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2274,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    0.48,
+    0.05,
+    -2.75
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2284,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    0.46,
+    0.05,
+    -2.92
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2294,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    0.45,
+    0.05,
+    -3.08
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2304,
+   "phase": "peak",
+   "tension": 1,
+   "state": "return",
+   "pos": [
+    0.44,
+    0.05,
+    -3.25
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": [
+    "state:return"
+   ]
+  },
+  {
+   "step": 2314,
+   "phase": "peak",
+   "tension": 1,
+   "state": "return",
+   "pos": [
+    0.42,
+    0.05,
+    -3.41
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2324,
+   "phase": "peak",
+   "tension": 1,
+   "state": "return",
+   "pos": [
+    0.41,
+    0.05,
+    -3.58
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2334,
+   "phase": "peak",
+   "tension": 1,
+   "state": "return",
+   "pos": [
+    0.4,
+    0.05,
+    -3.75
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2344,
+   "phase": "peak",
+   "tension": 1,
+   "state": "return",
+   "pos": [
+    0.39,
+    0.05,
+    -3.91
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2354,
+   "phase": "peak",
+   "tension": 1,
+   "state": "return",
+   "pos": [
+    0.37,
+    0.05,
+    -4.08
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2364,
+   "phase": "peak",
+   "tension": 1,
+   "state": "return",
+   "pos": [
+    0.36,
+    0.05,
+    -4.24
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2374,
+   "phase": "peak",
+   "tension": 1,
+   "state": "return",
+   "pos": [
+    0.35,
+    0.05,
+    -4.41
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2384,
+   "phase": "peak",
+   "tension": 1,
+   "state": "return",
+   "pos": [
+    0.33,
+    0.05,
+    -4.58
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2394,
+   "phase": "peak",
+   "tension": 1,
+   "state": "return",
+   "pos": [
+    0.32,
+    0.05,
+    -4.74
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2404,
+   "phase": "peak",
+   "tension": 1,
+   "state": "return",
+   "pos": [
+    0.31,
+    0.05,
+    -4.91
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2414,
+   "phase": "peak",
+   "tension": 1,
+   "state": "return",
+   "pos": [
+    0.29,
+    0.05,
+    -5.08
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2424,
+   "phase": "peak",
+   "tension": 1.0,
+   "state": "return",
+   "pos": [
+    0.28,
+    0.05,
+    -5.24
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2434,
+   "phase": "peak",
+   "tension": 0.999,
+   "state": "return",
+   "pos": [
+    0.27,
+    0.05,
+    -5.41
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2444,
+   "phase": "peak",
+   "tension": 0.998,
+   "state": "return",
+   "pos": [
+    0.26,
+    0.05,
+    -5.57
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2454,
+   "phase": "peak",
+   "tension": 0.996,
+   "state": "return",
+   "pos": [
+    0.24,
+    0.05,
+    -5.74
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2464,
+   "phase": "peak",
+   "tension": 0.993,
+   "state": "return",
+   "pos": [
+    0.23,
+    0.05,
+    -5.91
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2474,
+   "phase": "peak",
+   "tension": 0.989,
+   "state": "return",
+   "pos": [
+    0.22,
+    0.05,
+    -6.07
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2484,
+   "phase": "peak",
+   "tension": 0.985,
+   "state": "return",
+   "pos": [
+    0.2,
+    0.05,
+    -6.24
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2494,
+   "phase": "peak",
+   "tension": 0.981,
+   "state": "return",
+   "pos": [
+    0.19,
+    0.05,
+    -6.4
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2504,
+   "phase": "peak",
+   "tension": 0.975,
+   "state": "return",
+   "pos": [
+    0.18,
+    0.05,
+    -6.57
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2514,
+   "phase": "peak",
+   "tension": 0.969,
+   "state": "return",
+   "pos": [
+    0.16,
+    0.05,
+    -6.74
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2524,
+   "phase": "relax",
+   "tension": 0.963,
+   "state": "retreat",
+   "pos": [
+    0.15,
+    0.05,
+    -6.9
+   ],
+   "heard_db": 26.5,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.18
+   ],
+   "events": [
+    "phase:relax",
+    "state:retreat"
+   ]
+  },
+  {
+   "step": 2534,
+   "phase": "relax",
+   "tension": 0.956,
+   "state": "investigate",
+   "pos": [
+    0.17,
+    0.05,
+    -7.11
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    3.03
+   ],
+   "events": [
+    "heard:impact",
+    "state:investigate"
+   ]
+  },
+  {
+   "step": 2544,
+   "phase": "relax",
+   "tension": 0.949,
+   "state": "retreat",
+   "pos": [
+    0.21,
+    0.05,
+    -7.35
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    2.88
+   ],
+   "events": [
+    "state:retreat"
+   ]
+  },
+  {
+   "step": 2554,
+   "phase": "relax",
+   "tension": 0.943,
+   "state": "retreat",
+   "pos": [
+    0.18,
+    0.05,
+    -7.51
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    2.73
+   ],
+   "events": []
+  },
+  {
+   "step": 2564,
+   "phase": "relax",
+   "tension": 0.936,
+   "state": "retreat",
+   "pos": [
+    0.15,
+    0.05,
+    -7.68
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    2.58
+   ],
+   "events": []
+  },
+  {
+   "step": 2574,
+   "phase": "relax",
+   "tension": 0.929,
+   "state": "retreat",
+   "pos": [
+    0.12,
+    0.05,
+    -7.84
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    2.43
+   ],
+   "events": []
+  },
+  {
+   "step": 2584,
+   "phase": "relax",
+   "tension": 0.923,
+   "state": "retreat",
+   "pos": [
+    0.09,
+    0.05,
+    -8.01
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    2.28
+   ],
+   "events": []
+  },
+  {
+   "step": 2594,
+   "phase": "relax",
+   "tension": 0.916,
+   "state": "retreat",
+   "pos": [
+    0.06,
+    0.05,
+    -8.17
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    2.13
+   ],
+   "events": []
+  },
+  {
+   "step": 2604,
+   "phase": "relax",
+   "tension": 0.909,
+   "state": "retreat",
+   "pos": [
+    0.04,
+    0.05,
+    -8.33
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    1.98
+   ],
+   "events": []
+  },
+  {
+   "step": 2614,
+   "phase": "relax",
+   "tension": 0.903,
+   "state": "retreat",
+   "pos": [
+    0.01,
+    0.05,
+    -8.5
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    1.83
+   ],
+   "events": []
+  },
+  {
+   "step": 2624,
+   "phase": "relax",
+   "tension": 0.896,
+   "state": "retreat",
+   "pos": [
+    -0.01,
+    0.05,
+    -8.66
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    1.68
+   ],
+   "events": []
+  },
+  {
+   "step": 2634,
+   "phase": "relax",
+   "tension": 0.889,
+   "state": "retreat",
+   "pos": [
+    -0.04,
+    0.05,
+    -8.83
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    1.53
+   ],
+   "events": []
+  },
+  {
+   "step": 2644,
+   "phase": "relax",
+   "tension": 0.883,
+   "state": "retreat",
+   "pos": [
+    -0.06,
+    0.05,
+    -8.99
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    1.38
+   ],
+   "events": []
+  },
+  {
+   "step": 2654,
+   "phase": "relax",
+   "tension": 0.876,
+   "state": "retreat",
+   "pos": [
+    -0.08,
+    0.05,
+    -9.16
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    1.23
+   ],
+   "events": []
+  },
+  {
+   "step": 2664,
+   "phase": "relax",
+   "tension": 0.869,
+   "state": "retreat",
+   "pos": [
+    -0.11,
+    0.05,
+    -9.32
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    1.08
+   ],
+   "events": []
+  },
+  {
+   "step": 2674,
+   "phase": "relax",
+   "tension": 0.863,
+   "state": "retreat",
+   "pos": [
+    -0.13,
+    0.05,
+    -9.49
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    0.93
+   ],
+   "events": []
+  },
+  {
+   "step": 2684,
+   "phase": "relax",
+   "tension": 0.856,
+   "state": "retreat",
+   "pos": [
+    -0.16,
+    0.05,
+    -9.65
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    0.78
+   ],
+   "events": []
+  },
+  {
+   "step": 2694,
+   "phase": "relax",
+   "tension": 0.849,
+   "state": "retreat",
+   "pos": [
+    -0.18,
+    0.05,
+    -9.82
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    0.63
+   ],
+   "events": []
+  },
+  {
+   "step": 2704,
+   "phase": "relax",
+   "tension": 0.843,
+   "state": "retreat",
+   "pos": [
+    -0.2,
+    0.05,
+    -9.98
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    0.48
+   ],
+   "events": []
+  },
+  {
+   "step": 2714,
+   "phase": "relax",
+   "tension": 0.836,
+   "state": "retreat",
+   "pos": [
+    -0.23,
+    0.05,
+    -10.15
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    0.33
+   ],
+   "events": []
+  },
+  {
+   "step": 2724,
+   "phase": "relax",
+   "tension": 0.829,
+   "state": "retreat",
+   "pos": [
+    -0.25,
+    0.05,
+    -10.31
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    0.18
+   ],
+   "events": []
+  },
+  {
+   "step": 2734,
+   "phase": "relax",
+   "tension": 0.823,
+   "state": "retreat",
+   "pos": [
+    -0.3,
+    0.05,
+    -10.47
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    0.03
+   ],
+   "events": []
+  },
+  {
+   "step": 2744,
+   "phase": "relax",
+   "tension": 0.816,
+   "state": "retreat",
+   "pos": [
+    -0.35,
+    0.05,
+    -10.63
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -0.12
+   ],
+   "events": []
+  },
+  {
+   "step": 2754,
+   "phase": "relax",
+   "tension": 0.809,
+   "state": "retreat",
+   "pos": [
+    -0.4,
+    0.05,
+    -10.78
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -0.27
+   ],
+   "events": []
+  },
+  {
+   "step": 2764,
+   "phase": "relax",
+   "tension": 0.803,
+   "state": "retreat",
+   "pos": [
+    -0.45,
+    0.05,
+    -10.94
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -0.42
+   ],
+   "events": []
+  },
+  {
+   "step": 2774,
+   "phase": "relax",
+   "tension": 0.796,
+   "state": "retreat",
+   "pos": [
+    -0.5,
+    0.05,
+    -11.1
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -0.57
+   ],
+   "events": []
+  },
+  {
+   "step": 2784,
+   "phase": "relax",
+   "tension": 0.789,
+   "state": "retreat",
+   "pos": [
+    -0.54,
+    0.05,
+    -11.26
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -0.72
+   ],
+   "events": []
+  },
+  {
+   "step": 2794,
+   "phase": "relax",
+   "tension": 0.783,
+   "state": "retreat",
+   "pos": [
+    -0.59,
+    0.05,
+    -11.42
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -0.87
+   ],
+   "events": []
+  },
+  {
+   "step": 2804,
+   "phase": "relax",
+   "tension": 0.776,
+   "state": "retreat",
+   "pos": [
+    -0.64,
+    0.05,
+    -11.58
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -1.02
+   ],
+   "events": []
+  },
+  {
+   "step": 2814,
+   "phase": "relax",
+   "tension": 0.769,
+   "state": "retreat",
+   "pos": [
+    -0.69,
+    0.05,
+    -11.74
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -1.17
+   ],
+   "events": []
+  },
+  {
+   "step": 2824,
+   "phase": "relax",
+   "tension": 0.763,
+   "state": "retreat",
+   "pos": [
+    -0.74,
+    0.05,
+    -11.9
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -1.32
+   ],
+   "events": []
+  },
+  {
+   "step": 2834,
+   "phase": "relax",
+   "tension": 0.756,
+   "state": "retreat",
+   "pos": [
+    -0.79,
+    0.05,
+    -12.06
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -1.47
+   ],
+   "events": []
+  },
+  {
+   "step": 2844,
+   "phase": "relax",
+   "tension": 0.749,
+   "state": "retreat",
+   "pos": [
+    -0.84,
+    0.05,
+    -12.22
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -1.62
+   ],
+   "events": []
+  },
+  {
+   "step": 2854,
+   "phase": "relax",
+   "tension": 0.743,
+   "state": "retreat",
+   "pos": [
+    -0.89,
+    0.05,
+    -12.38
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -1.77
+   ],
+   "events": []
+  },
+  {
+   "step": 2864,
+   "phase": "relax",
+   "tension": 0.736,
+   "state": "retreat",
+   "pos": [
+    -0.94,
+    0.05,
+    -12.54
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -1.92
+   ],
+   "events": []
+  },
+  {
+   "step": 2874,
+   "phase": "relax",
+   "tension": 0.729,
+   "state": "retreat",
+   "pos": [
+    -0.99,
+    0.05,
+    -12.7
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -2.07
+   ],
+   "events": []
+  },
+  {
+   "step": 2884,
+   "phase": "relax",
+   "tension": 0.723,
+   "state": "retreat",
+   "pos": [
+    -1.03,
+    0.05,
+    -12.86
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -2.22
+   ],
+   "events": []
+  },
+  {
+   "step": 2894,
+   "phase": "relax",
+   "tension": 0.716,
+   "state": "retreat",
+   "pos": [
+    -1.08,
+    0.05,
+    -13.02
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -2.37
+   ],
+   "events": []
+  },
+  {
+   "step": 2904,
+   "phase": "relax",
+   "tension": 0.709,
+   "state": "retreat",
+   "pos": [
+    -1.13,
+    0.05,
+    -13.18
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -2.52
+   ],
+   "events": []
+  },
+  {
+   "step": 2914,
+   "phase": "relax",
+   "tension": 0.703,
+   "state": "retreat",
+   "pos": [
+    -1.17,
+    0.05,
+    -13.34
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -2.67
+   ],
+   "events": []
+  },
+  {
+   "step": 2924,
+   "phase": "relax",
+   "tension": 0.696,
+   "state": "retreat",
+   "pos": [
+    -1.21,
+    0.05,
+    -13.5
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -2.82
+   ],
+   "events": []
+  },
+  {
+   "step": 2934,
+   "phase": "relax",
+   "tension": 0.689,
+   "state": "retreat",
+   "pos": [
+    -1.25,
+    0.05,
+    -13.66
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -2.97
+   ],
+   "events": []
+  },
+  {
+   "step": 2944,
+   "phase": "relax",
+   "tension": 0.683,
+   "state": "retreat",
+   "pos": [
+    -1.29,
+    0.05,
+    -13.82
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -3.12
+   ],
+   "events": []
+  },
+  {
+   "step": 2954,
+   "phase": "relax",
+   "tension": 0.676,
+   "state": "retreat",
+   "pos": [
+    -1.34,
+    0.05,
+    -13.98
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -3.27
+   ],
+   "events": []
+  },
+  {
+   "step": 2964,
+   "phase": "relax",
+   "tension": 0.669,
+   "state": "retreat",
+   "pos": [
+    -1.38,
+    0.05,
+    -14.15
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -3.42
+   ],
+   "events": []
+  },
+  {
+   "step": 2974,
+   "phase": "relax",
+   "tension": 0.663,
+   "state": "retreat",
+   "pos": [
+    -1.42,
+    0.05,
+    -14.31
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -3.57
+   ],
+   "events": []
+  },
+  {
+   "step": 2984,
+   "phase": "relax",
+   "tension": 0.656,
+   "state": "retreat",
+   "pos": [
+    -1.46,
+    0.05,
+    -14.47
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -3.72
+   ],
+   "events": []
+  },
+  {
+   "step": 2994,
+   "phase": "relax",
+   "tension": 0.649,
+   "state": "retreat",
+   "pos": [
+    -1.51,
+    0.05,
+    -14.63
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -3.87
+   ],
+   "events": []
+  },
+  {
+   "step": 3004,
+   "phase": "relax",
+   "tension": 0.643,
+   "state": "retreat",
+   "pos": [
+    -1.55,
+    0.05,
+    -14.79
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -4.02
+   ],
+   "events": []
+  },
+  {
+   "step": 3014,
+   "phase": "relax",
+   "tension": 0.636,
+   "state": "retreat",
+   "pos": [
+    -1.59,
+    0.05,
+    -14.95
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -4.17
+   ],
+   "events": []
+  },
+  {
+   "step": 3024,
+   "phase": "relax",
+   "tension": 0.629,
+   "state": "retreat",
+   "pos": [
+    -1.63,
+    0.05,
+    -15.11
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -4.32
+   ],
+   "events": []
+  },
+  {
+   "step": 3034,
+   "phase": "relax",
+   "tension": 0.623,
+   "state": "retreat",
+   "pos": [
+    -1.67,
+    0.05,
+    -15.27
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -4.47
+   ],
+   "events": []
+  },
+  {
+   "step": 3044,
+   "phase": "relax",
+   "tension": 0.616,
+   "state": "retreat",
+   "pos": [
+    -1.72,
+    0.05,
+    -15.44
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -4.62
+   ],
+   "events": []
+  },
+  {
+   "step": 3054,
+   "phase": "relax",
+   "tension": 0.609,
+   "state": "retreat",
+   "pos": [
+    -1.76,
+    0.05,
+    -15.6
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -4.77
+   ],
+   "events": []
+  },
+  {
+   "step": 3064,
+   "phase": "relax",
+   "tension": 0.603,
+   "state": "retreat",
+   "pos": [
+    -1.8,
+    0.05,
+    -15.76
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -4.92
+   ],
+   "events": []
+  },
+  {
+   "step": 3074,
+   "phase": "relax",
+   "tension": 0.596,
+   "state": "retreat",
+   "pos": [
+    -1.84,
+    0.05,
+    -15.92
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -5.07
+   ],
+   "events": []
+  },
+  {
+   "step": 3084,
+   "phase": "relax",
+   "tension": 0.589,
+   "state": "retreat",
+   "pos": [
+    -1.89,
+    0.05,
+    -16.08
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -5.22
+   ],
+   "events": []
+  },
+  {
+   "step": 3094,
+   "phase": "relax",
+   "tension": 0.583,
+   "state": "retreat",
+   "pos": [
+    -1.93,
+    0.05,
+    -16.24
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -5.37
+   ],
+   "events": []
+  },
+  {
+   "step": 3104,
+   "phase": "relax",
+   "tension": 0.576,
+   "state": "retreat",
+   "pos": [
+    -1.97,
+    0.05,
+    -16.4
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -5.52
+   ],
+   "events": []
+  },
+  {
+   "step": 3114,
+   "phase": "relax",
+   "tension": 0.569,
+   "state": "retreat",
+   "pos": [
+    -2.0,
+    0.05,
+    -16.51
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -5.67
+   ],
+   "events": []
+  },
+  {
+   "step": 3124,
+   "phase": "relax",
+   "tension": 0.563,
+   "state": "retreat",
+   "pos": [
+    -2.0,
+    0.05,
+    -16.51
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.9,
+    0.05,
+    -5.82
+   ],
+   "events": []
+  },
+  {
+   "step": 3134,
+   "phase": "relax",
+   "tension": 0.556,
+   "state": "retreat",
+   "pos": [
+    -2.0,
+    0.05,
+    -16.51
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.88,
+    0.05,
+    -5.97
+   ],
+   "events": []
+  },
+  {
+   "step": 3144,
+   "phase": "relax",
+   "tension": 0.549,
+   "state": "retreat",
+   "pos": [
+    -2.0,
+    0.05,
+    -16.51
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.84,
+    0.05,
+    -6.11
+   ],
+   "events": []
+  },
+  {
+   "step": 3154,
+   "phase": "relax",
+   "tension": 0.543,
+   "state": "retreat",
+   "pos": [
+    -2.0,
+    0.05,
+    -16.51
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.8,
+    0.05,
+    -6.26
+   ],
+   "events": []
+  },
+  {
+   "step": 3164,
+   "phase": "relax",
+   "tension": 0.536,
+   "state": "retreat",
+   "pos": [
+    -2.0,
+    0.05,
+    -16.51
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.75,
+    0.05,
+    -6.4
+   ],
+   "events": []
+  },
+  {
+   "step": 3174,
+   "phase": "relax",
+   "tension": 0.529,
+   "state": "retreat",
+   "pos": [
+    -2.0,
+    0.05,
+    -16.51
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.71,
+    0.05,
+    -6.54
+   ],
+   "events": []
+  },
+  {
+   "step": 3184,
+   "phase": "relax",
+   "tension": 0.523,
+   "state": "retreat",
+   "pos": [
+    -2.0,
+    0.05,
+    -16.51
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.67,
+    0.05,
+    -6.69
+   ],
+   "events": []
+  },
+  {
+   "step": 3194,
+   "phase": "relax",
+   "tension": 0.516,
+   "state": "retreat",
+   "pos": [
+    -2.0,
+    0.05,
+    -16.51
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.63,
+    0.05,
+    -6.83
+   ],
+   "events": []
+  },
+  {
+   "step": 3204,
+   "phase": "relax",
+   "tension": 0.509,
+   "state": "retreat",
+   "pos": [
+    -2.0,
+    0.05,
+    -16.51
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.59,
+    0.05,
+    -6.98
+   ],
+   "events": []
+  },
+  {
+   "step": 3214,
+   "phase": "relax",
+   "tension": 0.504,
+   "state": "retreat",
+   "pos": [
+    -2.0,
+    0.05,
+    -16.51
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.55,
+    0.05,
+    -7.12
+   ],
+   "events": []
+  },
+  {
+   "step": 3224,
+   "phase": "relax",
+   "tension": 0.498,
+   "state": "retreat",
+   "pos": [
+    -2.0,
+    0.05,
+    -16.51
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.5,
+    0.05,
+    -7.26
+   ],
+   "events": []
+  },
+  {
+   "step": 3234,
+   "phase": "relax",
+   "tension": 0.494,
+   "state": "retreat",
+   "pos": [
+    -2.0,
+    0.05,
+    -16.51
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.46,
+    0.05,
+    -7.41
+   ],
+   "events": []
+  },
+  {
+   "step": 3244,
+   "phase": "relax",
+   "tension": 0.49,
+   "state": "retreat",
+   "pos": [
+    -2.0,
+    0.05,
+    -16.51
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.42,
+    0.05,
+    -7.55
+   ],
+   "events": []
+  },
+  {
+   "step": 3254,
+   "phase": "relax",
+   "tension": 0.486,
+   "state": "retreat",
+   "pos": [
+    -2.0,
+    0.05,
+    -16.51
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.38,
+    0.05,
+    -7.7
+   ],
+   "events": []
+  },
+  {
+   "step": 3264,
+   "phase": "relax",
+   "tension": 0.483,
+   "state": "retreat",
+   "pos": [
+    -2.0,
+    0.05,
+    -16.51
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.34,
+    0.05,
+    -7.84
+   ],
+   "events": []
+  },
+  {
+   "step": 3274,
+   "phase": "relax",
+   "tension": 0.481,
+   "state": "retreat",
+   "pos": [
+    -2.0,
+    0.05,
+    -16.51
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.29,
+    0.05,
+    -7.98
+   ],
+   "events": []
+  },
+  {
+   "step": 3284,
+   "phase": "relax",
+   "tension": 0.479,
+   "state": "retreat",
+   "pos": [
+    -2.0,
+    0.05,
+    -16.51
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.25,
+    0.05,
+    -8.13
+   ],
+   "events": []
+  },
+  {
+   "step": 3294,
+   "phase": "relax",
+   "tension": 0.478,
+   "state": "retreat",
+   "pos": [
+    -2.0,
+    0.05,
+    -16.51
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.21,
+    0.05,
+    -8.27
+   ],
+   "events": []
+  },
+  {
+   "step": 3304,
+   "phase": "relax",
+   "tension": 0.478,
+   "state": "retreat",
+   "pos": [
+    -2.0,
+    0.05,
+    -16.51
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.17,
+    0.05,
+    -8.42
+   ],
+   "events": []
+  },
+  {
+   "step": 3314,
+   "phase": "relax",
+   "tension": 0.478,
+   "state": "retreat",
+   "pos": [
+    -2.0,
+    0.05,
+    -16.51
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.13,
+    0.05,
+    -8.56
+   ],
+   "events": []
+  },
+  {
+   "step": 3324,
+   "phase": "relax",
+   "tension": 0.479,
+   "state": "retreat",
+   "pos": [
+    -2.0,
+    0.05,
+    -16.51
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.09,
+    0.05,
+    -8.7
+   ],
+   "events": []
+  },
+  {
+   "step": 3334,
+   "phase": "relax",
+   "tension": 0.48,
+   "state": "retreat",
+   "pos": [
+    -2.0,
+    0.05,
+    -16.51
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    0.04,
+    0.05,
+    -8.85
+   ],
+   "events": []
+  },
+  {
+   "step": 3344,
+   "phase": "relax",
+   "tension": 0.482,
+   "state": "retreat",
+   "pos": [
+    -2.0,
+    0.05,
+    -16.51
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    -0.01,
+    0.05,
+    -8.99
+   ],
+   "events": []
+  },
+  {
+   "step": 3354,
+   "phase": "relax",
+   "tension": 0.485,
+   "state": "retreat",
+   "pos": [
+    -2.0,
+    0.05,
+    -16.51
+   ],
+   "heard_db": 70.6,
+   "awareness": 0,
+   "player": [
+    -0.07,
+    0.05,
+    -9.13
+   ],
+   "events": []
+  },
+  {
+   "step": 3364,
+   "phase": "relax",
+   "tension": 0.488,
+   "state": "retreat",
+   "pos": [
+    -2.0,
+    0.05,
+    -16.51
+   ],
+   "heard_db": 20.3,
+   "awareness": 0,
+   "player": [
+    -0.12,
+    0.05,
+    -9.27
+   ],
+   "events": [
+    "heard:footstep"
+   ]
+  },
+  {
+   "step": 3374,
+   "phase": "relax",
+   "tension": 0.492,
+   "state": "retreat",
+   "pos": [
+    -2.0,
+    0.05,
+    -16.51
+   ],
+   "heard_db": 20.3,
+   "awareness": 0,
+   "player": [
+    -0.18,
+    0.05,
+    -9.4
+   ],
+   "events": []
+  },
+  {
+   "step": 3384,
+   "phase": "relax",
+   "tension": 0.496,
+   "state": "retreat",
+   "pos": [
+    -2.0,
+    0.05,
+    -16.51
+   ],
+   "heard_db": 20.3,
+   "awareness": 0,
+   "player": [
+    -0.24,
+    0.05,
+    -9.54
+   ],
+   "events": []
+  },
+  {
+   "step": 3394,
+   "phase": "relax",
+   "tension": 0.501,
+   "state": "retreat",
+   "pos": [
+    -1.98,
+    0.05,
+    -16.51
+   ],
+   "heard_db": 20.3,
+   "awareness": 0,
+   "player": [
+    -0.29,
+    0.05,
+    -9.68
+   ],
+   "events": []
+  },
+  {
+   "step": 3404,
+   "phase": "relax",
+   "tension": 0.506,
+   "state": "retreat",
+   "pos": [
+    -1.84,
+    0.05,
+    -16.49
+   ],
+   "heard_db": 20.3,
+   "awareness": 0,
+   "player": [
+    -0.3,
+    0.05,
+    -9.82
+   ],
+   "events": []
+  },
+  {
+   "step": 3414,
+   "phase": "relax",
+   "tension": 0.513,
+   "state": "retreat",
+   "pos": [
+    -1.67,
+    0.05,
+    -16.46
+   ],
+   "heard_db": 20.3,
+   "awareness": 0,
+   "player": [
+    -0.29,
+    0.05,
+    -9.95
+   ],
+   "events": []
+  },
+  {
+   "step": 3424,
+   "phase": "relax",
+   "tension": 0.52,
+   "state": "retreat",
+   "pos": [
+    -1.51,
+    0.05,
+    -16.44
+   ],
+   "heard_db": 21.3,
+   "awareness": 0,
+   "player": [
+    -0.27,
+    0.05,
+    -10.08
+   ],
+   "events": [
+    "heard:footstep"
+   ]
+  },
+  {
+   "step": 3434,
+   "phase": "relax",
+   "tension": 0.528,
+   "state": "retreat",
+   "pos": [
+    -1.46,
+    0.05,
+    -16.46
+   ],
+   "heard_db": 21.3,
+   "awareness": 0,
+   "player": [
+    -0.26,
+    0.05,
+    -10.22
+   ],
+   "events": []
+  },
+  {
+   "step": 3444,
+   "phase": "relax",
+   "tension": 0.536,
+   "state": "retreat",
+   "pos": [
+    -1.43,
+    0.05,
+    -16.48
+   ],
+   "heard_db": 21.3,
+   "awareness": 0,
+   "player": [
+    -0.37,
+    0.05,
+    -10.42
+   ],
+   "events": []
+  },
+  {
+   "step": 3454,
+   "phase": "relax",
+   "tension": 0.545,
+   "state": "retreat",
+   "pos": [
+    -1.26,
+    0.05,
+    -16.45
+   ],
+   "heard_db": 21.3,
+   "awareness": 0,
+   "player": [
+    -0.47,
+    0.05,
+    -10.52
+   ],
+   "events": []
+  },
+  {
+   "step": 3464,
+   "phase": "relax",
+   "tension": 0.555,
+   "state": "retreat",
+   "pos": [
+    -1.1,
+    0.05,
+    -16.42
+   ],
+   "heard_db": 22.3,
+   "awareness": 0,
+   "player": [
+    -0.57,
+    0.05,
+    -10.63
+   ],
+   "events": [
+    "heard:footstep"
+   ]
+  },
+  {
+   "step": 3474,
+   "phase": "relax",
+   "tension": 0.565,
+   "state": "retreat",
+   "pos": [
+    -0.94,
+    0.05,
+    -16.39
+   ],
+   "heard_db": 22.3,
+   "awareness": 0,
+   "player": [
+    -0.64,
+    0.05,
+    -10.77
+   ],
+   "events": []
+  },
+  {
+   "step": 3484,
+   "phase": "relax",
+   "tension": 0.576,
+   "state": "retreat",
+   "pos": [
+    -0.77,
+    0.05,
+    -16.36
+   ],
+   "heard_db": 22.3,
+   "awareness": 0,
+   "player": [
+    -0.7,
+    0.05,
+    -10.9
+   ],
+   "events": []
+  },
+  {
+   "step": 3494,
+   "phase": "relax",
+   "tension": 0.588,
+   "state": "retreat",
+   "pos": [
+    -0.61,
+    0.05,
+    -16.33
+   ],
+   "heard_db": 22.3,
+   "awareness": 0,
+   "player": [
+    -0.77,
+    0.05,
+    -11.03
+   ],
+   "events": []
+  },
+  {
+   "step": 3504,
+   "phase": "relax",
+   "tension": 0.601,
+   "state": "retreat",
+   "pos": [
+    -0.45,
+    0.05,
+    -16.3
+   ],
+   "heard_db": 22.3,
+   "awareness": 0,
+   "player": [
+    -0.84,
+    0.05,
+    -11.17
+   ],
+   "events": []
+  },
+  {
+   "step": 3514,
+   "phase": "relax",
+   "tension": 0.614,
+   "state": "retreat",
+   "pos": [
+    -0.28,
+    0.05,
+    -16.26
+   ],
+   "heard_db": 22.3,
+   "awareness": 0,
+   "player": [
+    -0.9,
+    0.05,
+    -11.3
+   ],
+   "events": []
+  },
+  {
+   "step": 3524,
+   "phase": "relax",
+   "tension": 0.627,
+   "state": "retreat",
+   "pos": [
+    -0.12,
+    0.05,
+    -16.23
+   ],
+   "heard_db": 22.3,
+   "awareness": 0,
+   "player": [
+    -0.97,
+    0.05,
+    -11.44
+   ],
+   "events": []
+  },
+  {
+   "step": 3534,
+   "phase": "relax",
+   "tension": 0.642,
+   "state": "retreat",
+   "pos": [
+    0.04,
+    0.05,
+    -16.25
+   ],
+   "heard_db": 22.3,
+   "awareness": 0,
+   "player": [
+    -1.04,
+    0.05,
+    -11.57
+   ],
+   "events": []
+  },
+  {
+   "step": 3544,
+   "phase": "relax",
+   "tension": 0.656,
+   "state": "retreat",
+   "pos": [
+    0.2,
+    0.05,
+    -16.3
+   ],
+   "heard_db": 22.3,
+   "awareness": 0,
+   "player": [
+    -1.1,
+    0.05,
+    -11.71
+   ],
+   "events": []
+  },
+  {
+   "step": 3554,
+   "phase": "relax",
+   "tension": 0.67,
+   "state": "retreat",
+   "pos": [
+    0.36,
+    0.05,
+    -16.35
+   ],
+   "heard_db": 22.3,
+   "awareness": 0,
+   "player": [
+    -1.17,
+    0.05,
+    -11.84
+   ],
+   "events": []
+  },
+  {
+   "step": 3564,
+   "phase": "relax",
+   "tension": 0.684,
+   "state": "retreat",
+   "pos": [
+    0.52,
+    0.05,
+    -16.39
+   ],
+   "heard_db": 22.3,
+   "awareness": 0,
+   "player": [
+    -1.2,
+    0.05,
+    -11.98
+   ],
+   "events": []
+  },
+  {
+   "step": 3574,
+   "phase": "relax",
+   "tension": 0.699,
+   "state": "retreat",
+   "pos": [
+    0.68,
+    0.05,
+    -16.44
+   ],
+   "heard_db": 22.3,
+   "awareness": 0,
+   "player": [
+    -1.2,
+    0.05,
+    -12.13
+   ],
+   "events": []
+  },
+  {
+   "step": 3584,
+   "phase": "relax",
+   "tension": 0.714,
+   "state": "retreat",
+   "pos": [
+    0.84,
+    0.05,
+    -16.49
+   ],
+   "heard_db": 22.3,
+   "awareness": 0,
+   "player": [
+    -1.2,
+    0.05,
+    -12.28
+   ],
+   "events": []
+  },
+  {
+   "step": 3594,
+   "phase": "relax",
+   "tension": 0.728,
+   "state": "retreat",
+   "pos": [
+    1.0,
+    0.05,
+    -16.54
+   ],
+   "heard_db": 22.3,
+   "awareness": 0,
+   "player": [
+    -1.2,
+    0.05,
+    -12.43
+   ],
+   "events": []
+  },
+  {
+   "step": 3604,
+   "phase": "build_up",
+   "tension": 0.3,
+   "state": "return",
+   "pos": [
+    1.16,
+    0.05,
+    -16.58
+   ],
+   "heard_db": 22.3,
+   "awareness": 0,
+   "player": [
+    -1.21,
+    0.05,
+    -12.58
+   ],
+   "events": [
+    "phase:build_up",
+    "state:return"
+   ]
+  },
+  {
+   "step": 3614,
+   "phase": "build_up",
+   "tension": 0.315,
+   "state": "return",
+   "pos": [
+    1.32,
+    0.05,
+    -16.63
+   ],
+   "heard_db": 22.3,
+   "awareness": 0,
+   "player": [
+    -1.21,
+    0.05,
+    -12.73
+   ],
+   "events": []
+  },
+  {
+   "step": 3624,
+   "phase": "build_up",
+   "tension": 0.33,
+   "state": "return",
+   "pos": [
+    1.48,
+    0.05,
+    -16.68
+   ],
+   "heard_db": 22.3,
+   "awareness": 0,
+   "player": [
+    -1.21,
+    0.05,
+    -12.88
+   ],
+   "events": []
+  },
+  {
+   "step": 3634,
+   "phase": "build_up",
+   "tension": 0.345,
+   "state": "patrol",
+   "pos": [
+    1.52,
+    0.05,
+    -16.69
+   ],
+   "heard_db": 22.3,
+   "awareness": 0,
+   "player": [
+    -1.21,
+    0.05,
+    -13.03
+   ],
+   "events": [
+    "state:patrol"
+   ]
+  },
+  {
+   "step": 3644,
+   "phase": "build_up",
+   "tension": 0.36,
+   "state": "patrol",
+   "pos": [
+    1.52,
+    0.05,
+    -16.69
+   ],
+   "heard_db": 22.3,
+   "awareness": 0,
+   "player": [
+    -1.21,
+    0.05,
+    -13.18
+   ],
+   "events": []
+  },
+  {
+   "step": 3654,
+   "phase": "build_up",
+   "tension": 0.376,
+   "state": "patrol",
+   "pos": [
+    1.52,
+    0.05,
+    -16.69
+   ],
+   "heard_db": 22.3,
+   "awareness": 0,
+   "player": [
+    -1.22,
+    0.05,
+    -13.33
+   ],
+   "events": []
+  },
+  {
+   "step": 3664,
+   "phase": "build_up",
+   "tension": 0.392,
+   "state": "patrol",
+   "pos": [
+    1.52,
+    0.05,
+    -16.69
+   ],
+   "heard_db": 22.3,
+   "awareness": 0,
+   "player": [
+    -1.22,
+    0.05,
+    -13.48
+   ],
+   "events": []
+  },
+  {
+   "step": 3674,
+   "phase": "build_up",
+   "tension": 0.409,
+   "state": "patrol",
+   "pos": [
+    1.52,
+    0.05,
+    -16.69
+   ],
+   "heard_db": 22.3,
+   "awareness": 0,
+   "player": [
+    -1.22,
+    0.05,
+    -13.63
+   ],
+   "events": []
+  },
+  {
+   "step": 3684,
+   "phase": "build_up",
+   "tension": 0.426,
+   "state": "patrol",
+   "pos": [
+    1.52,
+    0.05,
+    -16.69
+   ],
+   "heard_db": 22.3,
+   "awareness": 0,
+   "player": [
+    -1.22,
+    0.05,
+    -13.78
+   ],
+   "events": []
+  },
+  {
+   "step": 3694,
+   "phase": "build_up",
+   "tension": 0.443,
+   "state": "patrol",
+   "pos": [
+    1.52,
+    0.05,
+    -16.69
+   ],
+   "heard_db": 22.3,
+   "awareness": 0,
+   "player": [
+    -1.22,
+    0.05,
+    -13.93
+   ],
+   "events": []
+  },
+  {
+   "step": 3704,
+   "phase": "build_up",
+   "tension": 0.461,
+   "state": "patrol",
+   "pos": [
+    1.52,
+    0.05,
+    -16.69
+   ],
+   "heard_db": 22.3,
+   "awareness": 0,
+   "player": [
+    -1.23,
+    0.05,
+    -14.08
+   ],
+   "events": []
+  },
+  {
+   "step": 3714,
+   "phase": "build_up",
+   "tension": 0.48,
+   "state": "patrol",
+   "pos": [
+    1.52,
+    0.05,
+    -16.69
+   ],
+   "heard_db": 22.3,
+   "awareness": 0,
+   "player": [
+    -1.23,
+    0.05,
+    -14.23
+   ],
+   "events": []
+  },
+  {
+   "step": 3724,
+   "phase": "build_up",
+   "tension": 0.499,
+   "state": "patrol",
+   "pos": [
+    1.53,
+    0.05,
+    -16.61
+   ],
+   "heard_db": 22.3,
+   "awareness": 0,
+   "player": [
+    -1.23,
+    0.05,
+    -14.38
+   ],
+   "events": []
+  },
+  {
+   "step": 3734,
+   "phase": "build_up",
+   "tension": 0.518,
+   "state": "patrol",
+   "pos": [
+    1.54,
+    0.05,
+    -16.44
+   ],
+   "heard_db": 22.3,
+   "awareness": 0,
+   "player": [
+    -1.23,
+    0.05,
+    -14.53
+   ],
+   "events": []
+  },
+  {
+   "step": 3744,
+   "phase": "build_up",
+   "tension": 0.538,
+   "state": "patrol",
+   "pos": [
+    1.56,
+    0.05,
+    -16.28
+   ],
+   "heard_db": 22.3,
+   "awareness": 0,
+   "player": [
+    -1.23,
+    0.05,
+    -14.68
+   ],
+   "events": []
+  },
+  {
+   "step": 3754,
+   "phase": "build_up",
+   "tension": 0.559,
+   "state": "patrol",
+   "pos": [
+    1.58,
+    0.05,
+    -16.11
+   ],
+   "heard_db": 22.3,
+   "awareness": 0,
+   "player": [
+    -1.23,
+    0.05,
+    -14.83
+   ],
+   "events": []
+  },
+  {
+   "step": 3764,
+   "phase": "build_up",
+   "tension": 0.58,
+   "state": "patrol",
+   "pos": [
+    1.59,
+    0.05,
+    -15.95
+   ],
+   "heard_db": 22.3,
+   "awareness": 0,
+   "player": [
+    -1.24,
+    0.05,
+    -14.98
+   ],
+   "events": []
+  },
+  {
+   "step": 3774,
+   "phase": "build_up",
+   "tension": 0.602,
+   "state": "investigate",
+   "pos": [
+    1.57,
+    0.05,
+    -15.81
+   ],
+   "heard_db": 22.4,
+   "awareness": 0,
+   "player": [
+    -1.24,
+    0.05,
+    -15.13
+   ],
+   "events": [
+    "heard:footstep",
+    "state:investigate"
+   ]
+  },
+  {
+   "step": 3784,
+   "phase": "build_up",
+   "tension": 0.624,
+   "state": "investigate",
+   "pos": [
+    1.42,
+    0.05,
+    -15.79
+   ],
+   "heard_db": 22.4,
+   "awareness": 0.32,
+   "player": [
+    -1.24,
+    0.05,
+    -15.28
+   ],
+   "events": []
+  },
+  {
+   "step": 3794,
+   "phase": "build_up",
+   "tension": 0.651,
+   "state": "chase",
+   "pos": [
+    1.22,
+    0.05,
+    -15.78
+   ],
+   "heard_db": 22.4,
+   "awareness": 0.68,
+   "player": [
+    -1.24,
+    0.05,
+    -15.43
+   ],
+   "events": [
+    "seen:",
+    "state:chase"
+   ]
+  },
+  {
+   "step": 3804,
+   "phase": "build_up",
+   "tension": 0.684,
+   "state": "chase",
+   "pos": [
+    0.82,
+    0.05,
+    -15.76
+   ],
+   "heard_db": 22.4,
+   "awareness": 1,
+   "player": [
+    -1.24,
+    0.05,
+    -15.58
+   ],
+   "events": []
+  },
+  {
+   "step": 3814,
+   "phase": "build_up",
+   "tension": 0.718,
+   "state": "chase",
+   "pos": [
+    0.34,
+    0.05,
+    -15.75
+   ],
+   "heard_db": 22.4,
+   "awareness": 1,
+   "player": [
+    -1.25,
+    0.05,
+    -15.73
+   ],
+   "events": []
+  },
+  {
+   "step": 3824,
+   "phase": "peak",
+   "tension": 0.751,
+   "state": "chase",
+   "pos": [
+    -0.14,
+    0.05,
+    -15.73
+   ],
+   "heard_db": 31.4,
+   "awareness": 1,
+   "player": [
+    -1.25,
+    0.05,
+    -15.88
+   ],
+   "events": [
+    "heard:footstep",
+    "phase:peak"
+   ]
+  },
+  {
+   "step": 3834,
+   "phase": "peak",
+   "tension": 0.783,
+   "state": "recover",
+   "pos": [
+    -0.6,
+    0.05,
+    -15.71
+   ],
+   "heard_db": 31.4,
+   "awareness": 1,
+   "player": [
+    -1.18,
+    0.05,
+    -16.02
+   ],
+   "events": [
+    "caught:",
+    "state:recover"
+   ]
+  },
+  {
+   "step": 3844,
+   "phase": "peak",
+   "tension": 0.814,
+   "state": "recover",
+   "pos": [
+    -0.89,
+    0.05,
+    -15.68
+   ],
+   "heard_db": 31.4,
+   "awareness": 1,
+   "player": [
+    -1.11,
+    0.05,
+    -16.15
+   ],
+   "events": []
+  },
+  {
+   "step": 3854,
+   "phase": "peak",
+   "tension": 0.845,
+   "state": "recover",
+   "pos": [
+    -0.99,
+    0.05,
+    -15.55
+   ],
+   "heard_db": 31.4,
+   "awareness": 1,
+   "player": [
+    -1.03,
+    0.05,
+    -16.28
+   ],
+   "events": []
+  },
+  {
+   "step": 3864,
+   "phase": "peak",
+   "tension": 0.875,
+   "state": "recover",
+   "pos": [
+    -1.05,
+    0.05,
+    -15.4
+   ],
+   "heard_db": 31.4,
+   "awareness": 1,
+   "player": [
+    -0.96,
+    0.05,
+    -16.41
+   ],
+   "events": []
+  },
+  {
+   "step": 3874,
+   "phase": "peak",
+   "tension": 0.903,
+   "state": "recover",
+   "pos": [
+    -1.09,
+    0.05,
+    -15.25
+   ],
+   "heard_db": 31.9,
+   "awareness": 1,
+   "player": [
+    -0.89,
+    0.05,
+    -16.54
+   ],
+   "events": [
+    "heard:footstep"
+   ]
+  },
+  {
+   "step": 3884,
+   "phase": "peak",
+   "tension": 0.931,
+   "state": "recover",
+   "pos": [
+    -1.13,
+    0.05,
+    -15.09
+   ],
+   "heard_db": 31.9,
+   "awareness": 0.99,
+   "player": [
+    -0.82,
+    0.05,
+    -16.68
+   ],
+   "events": []
+  },
+  {
+   "step": 3894,
+   "phase": "peak",
+   "tension": 0.957,
+   "state": "recover",
+   "pos": [
+    -1.17,
+    0.05,
+    -14.92
+   ],
+   "heard_db": 31.9,
+   "awareness": 0.93,
+   "player": [
+    -0.75,
+    0.05,
+    -16.81
+   ],
+   "events": []
+  },
+  {
+   "step": 3904,
+   "phase": "peak",
+   "tension": 0.982,
+   "state": "recover",
+   "pos": [
+    -1.2,
+    0.05,
+    -14.76
+   ],
+   "heard_db": 31.9,
+   "awareness": 0.86,
+   "player": [
+    -0.68,
+    0.05,
+    -16.94
+   ],
+   "events": []
+  },
+  {
+   "step": 3914,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    -1.24,
+    0.05,
+    -14.6
+   ],
+   "heard_db": 31.9,
+   "awareness": 0.79,
+   "player": [
+    -0.61,
+    0.05,
+    -17.07
+   ],
+   "events": []
+  },
+  {
+   "step": 3924,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    -1.27,
+    0.05,
+    -14.43
+   ],
+   "heard_db": 27.9,
+   "awareness": 0.73,
+   "player": [
+    -0.54,
+    0.05,
+    -17.2
+   ],
+   "events": [
+    "heard:footstep"
+   ]
+  },
+  {
+   "step": 3934,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    -1.31,
+    0.05,
+    -14.27
+   ],
+   "heard_db": 27.9,
+   "awareness": 0.66,
+   "player": [
+    -0.47,
+    0.05,
+    -17.34
+   ],
+   "events": []
+  },
+  {
+   "step": 3944,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    -1.35,
+    0.05,
+    -14.11
+   ],
+   "heard_db": 27.9,
+   "awareness": 0.59,
+   "player": [
+    -0.39,
+    0.05,
+    -17.47
+   ],
+   "events": []
+  },
+  {
+   "step": 3954,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    -1.38,
+    0.05,
+    -13.95
+   ],
+   "heard_db": 27.9,
+   "awareness": 0.53,
+   "player": [
+    -0.32,
+    0.05,
+    -17.6
+   ],
+   "events": []
+  },
+  {
+   "step": 3964,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    -1.42,
+    0.05,
+    -13.78
+   ],
+   "heard_db": 27.9,
+   "awareness": 0.46,
+   "player": [
+    -0.25,
+    0.05,
+    -17.73
+   ],
+   "events": []
+  },
+  {
+   "step": 3974,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    -1.45,
+    0.05,
+    -13.62
+   ],
+   "heard_db": 24.8,
+   "awareness": 0.39,
+   "player": [
+    -0.18,
+    0.05,
+    -17.86
+   ],
+   "events": [
+    "heard:footstep"
+   ]
+  },
+  {
+   "step": 3984,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    -1.49,
+    0.05,
+    -13.46
+   ],
+   "heard_db": 24.8,
+   "awareness": 0.33,
+   "player": [
+    -0.11,
+    0.05,
+    -18.0
+   ],
+   "events": []
+  },
+  {
+   "step": 3994,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    -1.53,
+    0.05,
+    -13.3
+   ],
+   "heard_db": 24.8,
+   "awareness": 0.26,
+   "player": [
+    -0.05,
+    0.05,
+    -18.13
+   ],
+   "events": []
+  },
+  {
+   "step": 4004,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    -1.56,
+    0.05,
+    -13.13
+   ],
+   "heard_db": 24.8,
+   "awareness": 0.19,
+   "player": [
+    -0.06,
+    0.05,
+    -18.28
+   ],
+   "events": []
+  },
+  {
+   "step": 4014,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    -1.6,
+    0.05,
+    -12.97
+   ],
+   "heard_db": 24.8,
+   "awareness": 0.13,
+   "player": [
+    -0.06,
+    0.05,
+    -18.43
+   ],
+   "events": []
+  },
+  {
+   "step": 4024,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    -1.63,
+    0.05,
+    -12.81
+   ],
+   "heard_db": 22.3,
+   "awareness": 0.06,
+   "player": [
+    -0.07,
+    0.05,
+    -18.58
+   ],
+   "events": [
+    "heard:footstep"
+   ]
+  },
+  {
+   "step": 4034,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    -1.67,
+    0.05,
+    -12.64
+   ],
+   "heard_db": 22.3,
+   "awareness": 0,
+   "player": [
+    -0.07,
+    0.05,
+    -18.73
+   ],
+   "events": []
+  },
+  {
+   "step": 4044,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    -1.71,
+    0.05,
+    -12.48
+   ],
+   "heard_db": 22.3,
+   "awareness": 0,
+   "player": [
+    -0.08,
+    0.05,
+    -18.88
+   ],
+   "events": []
+  },
+  {
+   "step": 4054,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    -1.74,
+    0.05,
+    -12.32
+   ],
+   "heard_db": 22.3,
+   "awareness": 0,
+   "player": [
+    -0.08,
+    0.05,
+    -19.03
+   ],
+   "events": []
+  },
+  {
+   "step": 4064,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    -1.78,
+    0.05,
+    -12.16
+   ],
+   "heard_db": 22.3,
+   "awareness": 0,
+   "player": [
+    -0.09,
+    0.05,
+    -19.18
+   ],
+   "events": []
+  },
+  {
+   "step": 4074,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    -1.81,
+    0.05,
+    -12.01
+   ],
+   "heard_db": 20.4,
+   "awareness": 0,
+   "player": [
+    -0.09,
+    0.05,
+    -19.33
+   ],
+   "events": [
+    "heard:footstep"
+   ]
+  },
+  {
+   "step": 4084,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 20.4,
+   "awareness": 0,
+   "player": [
+    -0.1,
+    0.05,
+    -19.48
+   ],
+   "events": []
+  },
+  {
+   "step": 4094,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 20.4,
+   "awareness": 0,
+   "player": [
+    -0.11,
+    0.05,
+    -19.63
+   ],
+   "events": []
+  },
+  {
+   "step": 4104,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 20.4,
+   "awareness": 0,
+   "player": [
+    -0.11,
+    0.05,
+    -19.78
+   ],
+   "events": []
+  },
+  {
+   "step": 4114,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 20.4,
+   "awareness": 0,
+   "player": [
+    -0.12,
+    0.05,
+    -19.93
+   ],
+   "events": []
+  },
+  {
+   "step": 4124,
+   "phase": "peak",
+   "tension": 1,
+   "state": "recover",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 20.4,
+   "awareness": 0,
+   "player": [
+    -0.12,
+    0.05,
+    -20.08
+   ],
+   "events": []
+  },
+  {
+   "step": 4134,
+   "phase": "peak",
+   "tension": 1.0,
+   "state": "recover",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 20.4,
+   "awareness": 0,
+   "player": [
+    -0.13,
+    0.05,
+    -20.23
+   ],
+   "events": []
+  },
+  {
+   "step": 4144,
+   "phase": "peak",
+   "tension": 0.999,
+   "state": "recover",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 20.4,
+   "awareness": 0,
+   "player": [
+    -0.13,
+    0.05,
+    -20.38
+   ],
+   "events": []
+  },
+  {
+   "step": 4154,
+   "phase": "peak",
+   "tension": 0.998,
+   "state": "recover",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 20.4,
+   "awareness": 0,
+   "player": [
+    -0.14,
+    0.05,
+    -20.53
+   ],
+   "events": []
+  },
+  {
+   "step": 4164,
+   "phase": "peak",
+   "tension": 0.996,
+   "state": "recover",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 20.4,
+   "awareness": 0,
+   "player": [
+    -0.14,
+    0.05,
+    -20.68
+   ],
+   "events": []
+  },
+  {
+   "step": 4174,
+   "phase": "peak",
+   "tension": 0.994,
+   "state": "recover",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 20.4,
+   "awareness": 0,
+   "player": [
+    -0.15,
+    0.05,
+    -20.83
+   ],
+   "events": []
+  },
+  {
+   "step": 4184,
+   "phase": "peak",
+   "tension": 0.991,
+   "state": "recover",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 20.4,
+   "awareness": 0,
+   "player": [
+    -0.15,
+    0.05,
+    -20.98
+   ],
+   "events": []
+  },
+  {
+   "step": 4194,
+   "phase": "peak",
+   "tension": 0.987,
+   "state": "patrol",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 20.4,
+   "awareness": 0,
+   "player": [
+    -0.16,
+    0.05,
+    -21.13
+   ],
+   "events": [
+    "state:return",
+    "state:patrol"
+   ]
+  },
+  {
+   "step": 4204,
+   "phase": "peak",
+   "tension": 0.983,
+   "state": "patrol",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 20.4,
+   "awareness": 0,
+   "player": [
+    -0.16,
+    0.05,
+    -21.28
+   ],
+   "events": []
+  },
+  {
+   "step": 4214,
+   "phase": "peak",
+   "tension": 0.978,
+   "state": "patrol",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 20.4,
+   "awareness": 0,
+   "player": [
+    -0.17,
+    0.05,
+    -21.43
+   ],
+   "events": []
+  },
+  {
+   "step": 4224,
+   "phase": "peak",
+   "tension": 0.973,
+   "state": "patrol",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 20.4,
+   "awareness": 0,
+   "player": [
+    -0.17,
+    0.05,
+    -21.58
+   ],
+   "events": []
+  },
+  {
+   "step": 4234,
+   "phase": "peak",
+   "tension": 0.967,
+   "state": "patrol",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 20.4,
+   "awareness": 0,
+   "player": [
+    -0.18,
+    0.05,
+    -21.73
+   ],
+   "events": []
+  },
+  {
+   "step": 4244,
+   "phase": "peak",
+   "tension": 0.961,
+   "state": "patrol",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 20.4,
+   "awareness": 0,
+   "player": [
+    -0.18,
+    0.05,
+    -21.88
+   ],
+   "events": []
+  },
+  {
+   "step": 4254,
+   "phase": "peak",
+   "tension": 0.954,
+   "state": "patrol",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 20.4,
+   "awareness": 0,
+   "player": [
+    -0.19,
+    0.05,
+    -22.03
+   ],
+   "events": []
+  },
+  {
+   "step": 4264,
+   "phase": "peak",
+   "tension": 0.947,
+   "state": "patrol",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 20.4,
+   "awareness": 0,
+   "player": [
+    -0.19,
+    0.05,
+    -22.18
+   ],
+   "events": []
+  },
+  {
+   "step": 4274,
+   "phase": "peak",
+   "tension": 0.941,
+   "state": "investigate",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 53.6,
+   "awareness": 0,
+   "player": [
+    -0.2,
+    0.05,
+    -22.28
+   ],
+   "events": [
+    "heard:door",
+    "state:investigate"
+   ]
+  },
+  {
+   "step": 4284,
+   "phase": "peak",
+   "tension": 0.934,
+   "state": "investigate",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 53.6,
+   "awareness": 0,
+   "player": [
+    -0.2,
+    0.05,
+    -22.28
+   ],
+   "events": []
+  },
+  {
+   "step": 4294,
+   "phase": "peak",
+   "tension": 0.927,
+   "state": "investigate",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 53.6,
+   "awareness": 0,
+   "player": [
+    -0.2,
+    0.05,
+    -22.28
+   ],
+   "events": []
+  },
+  {
+   "step": 4304,
+   "phase": "relax",
+   "tension": 0.921,
+   "state": "search",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 53.6,
+   "awareness": 0,
+   "player": [
+    -0.2,
+    0.05,
+    -22.28
+   ],
+   "events": [
+    "state:search",
+    "phase:relax"
+   ]
+  },
+  {
+   "step": 4314,
+   "phase": "relax",
+   "tension": 0.914,
+   "state": "retreat",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 53.6,
+   "awareness": 0,
+   "player": [
+    -0.2,
+    0.05,
+    -22.28
+   ],
+   "events": [
+    "state:retreat"
+   ]
+  },
+  {
+   "step": 4324,
+   "phase": "relax",
+   "tension": 0.907,
+   "state": "retreat",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 53.6,
+   "awareness": 0,
+   "player": [
+    -0.2,
+    0.05,
+    -22.28
+   ],
+   "events": []
+  },
+  {
+   "step": 4334,
+   "phase": "relax",
+   "tension": 0.901,
+   "state": "retreat",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 53.6,
+   "awareness": 0,
+   "player": [
+    -0.2,
+    0.05,
+    -22.28
+   ],
+   "events": []
+  },
+  {
+   "step": 4344,
+   "phase": "relax",
+   "tension": 0.894,
+   "state": "retreat",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 53.6,
+   "awareness": 0,
+   "player": [
+    -0.2,
+    0.05,
+    -22.28
+   ],
+   "events": []
+  },
+  {
+   "step": 4354,
+   "phase": "relax",
+   "tension": 0.887,
+   "state": "retreat",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 53.6,
+   "awareness": 0,
+   "player": [
+    -0.2,
+    0.05,
+    -22.28
+   ],
+   "events": []
+  },
+  {
+   "step": 4364,
+   "phase": "relax",
+   "tension": 0.881,
+   "state": "retreat",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 53.6,
+   "awareness": 0,
+   "player": [
+    -0.2,
+    0.05,
+    -22.28
+   ],
+   "events": []
+  },
+  {
+   "step": 4374,
+   "phase": "relax",
+   "tension": 0.874,
+   "state": "retreat",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 53.6,
+   "awareness": 0,
+   "player": [
+    -0.17,
+    0.05,
+    -21.79
+   ],
+   "events": []
+  },
+  {
+   "step": 4384,
+   "phase": "relax",
+   "tension": 0.869,
+   "state": "retreat",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 53.6,
+   "awareness": 0,
+   "player": [
+    -0.15,
+    0.05,
+    -21.29
+   ],
+   "events": []
+  },
+  {
+   "step": 4394,
+   "phase": "relax",
+   "tension": 0.865,
+   "state": "retreat",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 50.5,
+   "awareness": 0,
+   "player": [
+    -0.12,
+    0.05,
+    -20.79
+   ],
+   "events": [
+    "heard:footstep",
+    "suppressed:footstep"
+   ]
+  },
+  {
+   "step": 4404,
+   "phase": "relax",
+   "tension": 0.864,
+   "state": "retreat",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 50.5,
+   "awareness": 0,
+   "player": [
+    -0.1,
+    0.05,
+    -20.29
+   ],
+   "events": []
+  },
+  {
+   "step": 4414,
+   "phase": "relax",
+   "tension": 0.864,
+   "state": "retreat",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 51.6,
+   "awareness": 0,
+   "player": [
+    -0.08,
+    0.05,
+    -19.79
+   ],
+   "events": [
+    "heard:footstep",
+    "suppressed:footstep"
+   ]
+  },
+  {
+   "step": 4424,
+   "phase": "relax",
+   "tension": 0.867,
+   "state": "investigate",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 53.6,
+   "awareness": 0,
+   "player": [
+    -0.05,
+    0.05,
+    -19.29
+   ],
+   "events": [
+    "heard:door",
+    "state:investigate"
+   ]
+  },
+  {
+   "step": 4434,
+   "phase": "relax",
+   "tension": 0.871,
+   "state": "investigate",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 52.8,
+   "awareness": 0,
+   "player": [
+    -0.03,
+    0.05,
+    -18.79
+   ],
+   "events": [
+    "heard:footstep",
+    "suppressed:footstep"
+   ]
+  },
+  {
+   "step": 4444,
+   "phase": "relax",
+   "tension": 0.877,
+   "state": "investigate",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 52.8,
+   "awareness": 0,
+   "player": [
+    -0.0,
+    0.05,
+    -18.29
+   ],
+   "events": []
+  },
+  {
+   "step": 4454,
+   "phase": "relax",
+   "tension": 0.885,
+   "state": "retreat",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 52.8,
+   "awareness": 0,
+   "player": [
+    0.24,
+    0.05,
+    -17.85
+   ],
+   "events": [
+    "state:search",
+    "state:retreat"
+   ]
+  },
+  {
+   "step": 4464,
+   "phase": "relax",
+   "tension": 0.894,
+   "state": "retreat",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 53.9,
+   "awareness": 0,
+   "player": [
+    0.48,
+    0.05,
+    -17.41
+   ],
+   "events": [
+    "heard:footstep",
+    "suppressed:footstep"
+   ]
+  },
+  {
+   "step": 4474,
+   "phase": "relax",
+   "tension": 0.905,
+   "state": "retreat",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 53.9,
+   "awareness": 0,
+   "player": [
+    0.72,
+    0.05,
+    -16.97
+   ],
+   "events": []
+  },
+  {
+   "step": 4484,
+   "phase": "relax",
+   "tension": 0.916,
+   "state": "retreat",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 46.5,
+   "awareness": 0,
+   "player": [
+    0.96,
+    0.05,
+    -16.54
+   ],
+   "events": [
+    "heard:footstep"
+   ]
+  },
+  {
+   "step": 4494,
+   "phase": "relax",
+   "tension": 0.929,
+   "state": "retreat",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 46.5,
+   "awareness": 0,
+   "player": [
+    1.2,
+    0.05,
+    -16.1
+   ],
+   "events": []
+  },
+  {
+   "step": 4504,
+   "phase": "relax",
+   "tension": 0.943,
+   "state": "retreat",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 42.3,
+   "awareness": 0,
+   "player": [
+    1.2,
+    0.05,
+    -15.6
+   ],
+   "events": [
+    "heard:footstep"
+   ]
+  },
+  {
+   "step": 4514,
+   "phase": "relax",
+   "tension": 0.958,
+   "state": "retreat",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 42.3,
+   "awareness": 0,
+   "player": [
+    1.21,
+    0.05,
+    -15.1
+   ],
+   "events": []
+  },
+  {
+   "step": 4524,
+   "phase": "relax",
+   "tension": 0.975,
+   "state": "retreat",
+   "pos": [
+    -1.81,
+    0.05,
+    -11.99
+   ],
+   "heard_db": 46.3,
+   "awareness": 0,
+   "player": [
+    1.22,
+    0.05,
+    -14.6
+   ],
+   "events": [
+    "heard:footstep"
+   ]
+  },
+  {
+   "step": 4534,
+   "phase": "relax",
+   "tension": 0.993,
+   "state": "retreat",
+   "pos": [
+    -1.82,
+    0.05,
+    -12.03
+   ],
+   "heard_db": 46.3,
+   "awareness": 0,
+   "player": [
+    1.22,
+    0.05,
+    -14.1
+   ],
+   "events": []
+  },
+  {
+   "step": 4544,
+   "phase": "relax",
+   "tension": 1,
+   "state": "retreat",
+   "pos": [
+    -1.83,
+    0.05,
+    -12.2
+   ],
+   "heard_db": 46.3,
+   "awareness": 0,
+   "player": [
+    1.23,
+    0.05,
+    -13.6
+   ],
+   "events": []
+  },
+  {
+   "step": 4554,
+   "phase": "relax",
+   "tension": 1,
+   "state": "retreat",
+   "pos": [
+    -1.84,
+    0.05,
+    -12.36
+   ],
+   "heard_db": 53.1,
+   "awareness": 0,
+   "player": [
+    1.24,
+    0.05,
+    -13.1
+   ],
+   "events": [
+    "heard:footstep",
+    "suppressed:footstep"
+   ]
+  },
+  {
+   "step": 4564,
+   "phase": "relax",
+   "tension": 1,
+   "state": "retreat",
+   "pos": [
+    -1.85,
+    0.05,
+    -12.53
+   ],
+   "heard_db": 53.1,
+   "awareness": 0,
+   "player": [
+    1.24,
+    0.05,
+    -12.6
+   ],
+   "events": []
+  },
+  {
+   "step": 4574,
+   "phase": "relax",
+   "tension": 1,
+   "state": "retreat",
+   "pos": [
+    -1.86,
+    0.05,
+    -12.7
+   ],
+   "heard_db": 41.1,
+   "awareness": 0,
+   "player": [
+    1.24,
+    0.05,
+    -12.38
+   ],
+   "events": [
+    "heard:footstep"
+   ]
+  },
+  {
+   "step": 4584,
+   "phase": "relax",
+   "tension": 1,
+   "state": "retreat",
+   "pos": [
+    -1.87,
+    0.05,
+    -12.86
+   ],
+   "heard_db": 41.1,
+   "awareness": 0,
+   "player": [
+    1.12,
+    0.05,
+    -11.95
+   ],
+   "events": []
+  },
+  {
+   "step": 4594,
+   "phase": "relax",
+   "tension": 1,
+   "state": "retreat",
+   "pos": [
+    -1.88,
+    0.05,
+    -13.03
+   ],
+   "heard_db": 35.6,
+   "awareness": 0,
+   "player": [
+    0.93,
+    0.05,
+    -11.52
+   ],
+   "events": [
+    "heard:impact",
+    "heard:footstep",
+    "heard:impact"
+   ]
+  },
+  {
+   "step": 4604,
+   "phase": "relax",
+   "tension": 1,
+   "state": "retreat",
+   "pos": [
+    -1.88,
+    0.05,
+    -13.2
+   ],
+   "heard_db": 31.9,
+   "awareness": 0,
+   "player": [
+    0.75,
+    0.05,
+    -11.05
+   ],
+   "events": [
+    "heard:impact",
+    "heard:impact"
+   ]
+  },
+  {
+   "step": 4614,
+   "phase": "relax",
+   "tension": 1,
+   "state": "retreat",
+   "pos": [
+    -1.89,
+    0.05,
+    -13.31
+   ],
+   "heard_db": 48.0,
+   "awareness": 0,
+   "player": [
+    0.58,
+    0.05,
+    -10.6
+   ],
+   "events": [
+    "heard:impact"
+   ]
+  },
+  {
+   "step": 4624,
+   "phase": "relax",
+   "tension": 1,
+   "state": "retreat",
+   "pos": [
+    -1.9,
+    0.05,
+    -13.47
+   ],
+   "heard_db": 48.0,
+   "awareness": 0,
+   "player": [
+    0.15,
+    0.05,
+    -10.2
+   ],
+   "events": []
+  },
+  {
+   "step": 4634,
+   "phase": "relax",
+   "tension": 1,
+   "state": "retreat",
+   "pos": [
+    -1.91,
+    0.05,
+    -13.64
+   ],
+   "heard_db": 56.6,
+   "awareness": 0,
+   "player": [
+    0.17,
+    0.05,
+    -9.68
+   ],
+   "events": [
+    "heard:footstep",
+    "suppressed:footstep"
+   ]
+  },
+  {
+   "step": 4644,
+   "phase": "relax",
+   "tension": 1,
+   "state": "retreat",
+   "pos": [
+    -1.92,
+    0.05,
+    -13.81
+   ],
+   "heard_db": 56.6,
+   "awareness": 0,
+   "player": [
+    0.07,
+    0.05,
+    -9.24
+   ],
+   "events": []
+  },
+  {
+   "step": 4654,
+   "phase": "relax",
+   "tension": 1,
+   "state": "retreat",
+   "pos": [
+    -1.93,
+    0.05,
+    -13.97
+   ],
+   "heard_db": 56.6,
+   "awareness": 0,
+   "player": [
+    0.03,
+    0.05,
+    -8.75
+   ],
+   "events": []
+  },
+  {
+   "step": 4664,
+   "phase": "relax",
+   "tension": 1,
+   "state": "retreat",
+   "pos": [
+    -1.94,
+    0.05,
+    -14.14
+   ],
+   "heard_db": 54.6,
+   "awareness": 0,
+   "player": [
+    0.03,
+    0.05,
+    -8.25
+   ],
+   "events": [
+    "heard:footstep",
+    "suppressed:footstep"
+   ]
+  },
+  {
+   "step": 4674,
+   "phase": "relax",
+   "tension": 1,
+   "state": "retreat",
+   "pos": [
+    -1.95,
+    0.05,
+    -14.31
+   ],
+   "heard_db": 54.6,
+   "awareness": 0,
+   "player": [
+    0.02,
+    0.05,
+    -7.75
+   ],
+   "events": []
+  },
+  {
+   "step": 4684,
+   "phase": "relax",
+   "tension": 1,
+   "state": "retreat",
+   "pos": [
+    -1.96,
+    0.05,
+    -14.47
+   ],
+   "heard_db": 47.9,
+   "awareness": 0,
+   "player": [
+    0.02,
+    0.05,
+    -7.25
+   ],
+   "events": [
+    "heard:footstep"
+   ]
+  },
+  {
+   "step": 4694,
+   "phase": "relax",
+   "tension": 1,
+   "state": "retreat",
+   "pos": [
+    -1.97,
+    0.05,
+    -14.64
+   ],
+   "heard_db": 47.9,
+   "awareness": 0,
+   "player": [
+    0.02,
+    0.05,
+    -6.75
+   ],
+   "events": []
+  },
+  {
+   "step": 4704,
+   "phase": "relax",
+   "tension": 0.999,
+   "state": "retreat",
+   "pos": [
+    -1.98,
+    0.05,
+    -14.81
+   ],
+   "heard_db": 45.9,
+   "awareness": 0,
+   "player": [
+    0.02,
+    0.05,
+    -6.25
+   ],
+   "events": [
+    "heard:footstep"
+   ]
+  },
+  {
+   "step": 4714,
+   "phase": "relax",
+   "tension": 0.996,
+   "state": "retreat",
+   "pos": [
+    -1.99,
+    0.05,
+    -14.97
+   ],
+   "heard_db": 45.9,
+   "awareness": 0,
+   "player": [
+    0.02,
+    0.05,
+    -5.75
+   ],
+   "events": []
+  },
+  {
+   "step": 4724,
+   "phase": "relax",
+   "tension": 0.99,
+   "state": "retreat",
+   "pos": [
+    -2.0,
+    0.05,
+    -15.14
+   ],
+   "heard_db": 44.2,
+   "awareness": 0,
+   "player": [
+    0.02,
+    0.05,
+    -5.25
+   ],
+   "events": [
+    "heard:footstep"
+   ]
+  },
+  {
+   "step": 4734,
+   "phase": "relax",
+   "tension": 0.984,
+   "state": "retreat",
+   "pos": [
+    -2.01,
+    0.05,
+    -15.3
+   ],
+   "heard_db": 44.2,
+   "awareness": 0,
+   "player": [
+    0.02,
+    0.05,
+    -4.75
+   ],
+   "events": []
+  },
+  {
+   "step": 4744,
+   "phase": "relax",
+   "tension": 0.977,
+   "state": "retreat",
+   "pos": [
+    -2.02,
+    0.05,
+    -15.47
+   ],
+   "heard_db": 44.2,
+   "awareness": 0,
+   "player": [
+    0.02,
+    0.05,
+    -4.25
+   ],
+   "events": []
+  },
+  {
+   "step": 4754,
+   "phase": "relax",
+   "tension": 0.97,
+   "state": "retreat",
+   "pos": [
+    -2.03,
+    0.05,
+    -15.64
+   ],
+   "heard_db": 42.7,
+   "awareness": 0,
+   "player": [
+    0.01,
+    0.05,
+    -3.75
+   ],
+   "events": [
+    "heard:footstep"
+   ]
+  },
+  {
+   "step": 4764,
+   "phase": "relax",
+   "tension": 0.964,
+   "state": "retreat",
+   "pos": [
+    -2.04,
+    0.05,
+    -15.8
+   ],
+   "heard_db": 42.7,
+   "awareness": 0,
+   "player": [
+    0.01,
+    0.05,
+    -3.25
+   ],
+   "events": []
+  },
+  {
+   "step": 4774,
+   "phase": "relax",
+   "tension": 0.957,
+   "state": "retreat",
+   "pos": [
+    -2.05,
+    0.05,
+    -15.97
+   ],
+   "heard_db": 41.5,
+   "awareness": 0,
+   "player": [
+    0.01,
+    0.05,
+    -2.75
+   ],
+   "events": [
+    "heard:footstep"
+   ]
+  },
+  {
+   "step": 4784,
+   "phase": "relax",
+   "tension": 0.95,
+   "state": "retreat",
+   "pos": [
+    -2.06,
+    0.05,
+    -16.14
+   ],
+   "heard_db": 41.5,
+   "awareness": 0,
+   "player": [
+    0.01,
+    0.05,
+    -2.25
+   ],
+   "events": []
+  },
+  {
+   "step": 4794,
+   "phase": "relax",
+   "tension": 0.944,
+   "state": "retreat",
+   "pos": [
+    -2.07,
+    0.05,
+    -16.3
+   ],
+   "heard_db": 40.4,
+   "awareness": 0,
+   "player": [
+    0.01,
+    0.05,
+    -1.75
+   ],
+   "events": [
+    "heard:footstep"
+   ]
+  },
+  {
+   "step": 4804,
+   "phase": "relax",
+   "tension": 0.937,
+   "state": "retreat",
+   "pos": [
+    -2.07,
+    0.05,
+    -16.46
+   ],
+   "heard_db": 40.4,
+   "awareness": 0,
+   "player": [
+    0.01,
+    0.05,
+    -1.25
+   ],
+   "events": []
+  },
+  {
+   "step": 4814,
+   "phase": "relax",
+   "tension": 0.93,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 39.5,
+   "awareness": 0,
+   "player": [
+    0.01,
+    0.05,
+    -0.75
+   ],
+   "events": [
+    "heard:footstep"
+   ]
+  },
+  {
+   "step": 4824,
+   "phase": "relax",
+   "tension": 0.924,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 39.5,
+   "awareness": 0,
+   "player": [
+    0.01,
+    0.05,
+    -0.25
+   ],
+   "events": []
+  },
+  {
+   "step": 4834,
+   "phase": "relax",
+   "tension": 0.917,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.8,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    0.25
+   ],
+   "events": [
+    "heard:footstep"
+   ]
+  },
+  {
+   "step": 4844,
+   "phase": "relax",
+   "tension": 0.91,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.8,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    0.75
+   ],
+   "events": []
+  },
+  {
+   "step": 4854,
+   "phase": "relax",
+   "tension": 0.904,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.8,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    1.25
+   ],
+   "events": []
+  },
+  {
+   "step": 4864,
+   "phase": "relax",
+   "tension": 0.897,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    1.75
+   ],
+   "events": [
+    "heard:footstep"
+   ]
+  },
+  {
+   "step": 4874,
+   "phase": "relax",
+   "tension": 0.89,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    2.14
+   ],
+   "events": []
+  },
+  {
+   "step": 4884,
+   "phase": "relax",
+   "tension": 0.884,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    2.47
+   ],
+   "events": []
+  },
+  {
+   "step": 4894,
+   "phase": "relax",
+   "tension": 0.877,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    2.8
+   ],
+   "events": []
+  },
+  {
+   "step": 4904,
+   "phase": "relax",
+   "tension": 0.87,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    3.14
+   ],
+   "events": []
+  },
+  {
+   "step": 4914,
+   "phase": "relax",
+   "tension": 0.864,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    3.47
+   ],
+   "events": []
+  },
+  {
+   "step": 4924,
+   "phase": "relax",
+   "tension": 0.857,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    3.8
+   ],
+   "events": []
+  },
+  {
+   "step": 4934,
+   "phase": "relax",
+   "tension": 0.85,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    4.13
+   ],
+   "events": []
+  },
+  {
+   "step": 4944,
+   "phase": "relax",
+   "tension": 0.844,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    4.47
+   ],
+   "events": []
+  },
+  {
+   "step": 4954,
+   "phase": "relax",
+   "tension": 0.837,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    4.8
+   ],
+   "events": []
+  },
+  {
+   "step": 4964,
+   "phase": "relax",
+   "tension": 0.83,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    5.13
+   ],
+   "events": []
+  },
+  {
+   "step": 4974,
+   "phase": "relax",
+   "tension": 0.824,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    5.47
+   ],
+   "events": []
+  },
+  {
+   "step": 4984,
+   "phase": "relax",
+   "tension": 0.817,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    5.8
+   ],
+   "events": []
+  },
+  {
+   "step": 4994,
+   "phase": "relax",
+   "tension": 0.81,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    6.1
+   ],
+   "events": []
+  },
+  {
+   "step": 5004,
+   "phase": "relax",
+   "tension": 0.804,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    6.1
+   ],
+   "events": []
+  },
+  {
+   "step": 5014,
+   "phase": "relax",
+   "tension": 0.797,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    6.1
+   ],
+   "events": []
+  },
+  {
+   "step": 5024,
+   "phase": "relax",
+   "tension": 0.79,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    6.1
+   ],
+   "events": []
+  },
+  {
+   "step": 5034,
+   "phase": "relax",
+   "tension": 0.784,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    6.1
+   ],
+   "events": []
+  },
+  {
+   "step": 5044,
+   "phase": "relax",
+   "tension": 0.777,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    6.1
+   ],
+   "events": []
+  },
+  {
+   "step": 5054,
+   "phase": "relax",
+   "tension": 0.77,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    6.1
+   ],
+   "events": []
+  },
+  {
+   "step": 5064,
+   "phase": "relax",
+   "tension": 0.764,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    6.1
+   ],
+   "events": []
+  },
+  {
+   "step": 5074,
+   "phase": "relax",
+   "tension": 0.757,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    6.1
+   ],
+   "events": []
+  },
+  {
+   "step": 5084,
+   "phase": "relax",
+   "tension": 0.75,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    6.1
+   ],
+   "events": []
+  },
+  {
+   "step": 5094,
+   "phase": "relax",
+   "tension": 0.744,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    6.1
+   ],
+   "events": []
+  },
+  {
+   "step": 5104,
+   "phase": "relax",
+   "tension": 0.737,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    6.1
+   ],
+   "events": []
+  },
+  {
+   "step": 5114,
+   "phase": "relax",
+   "tension": 0.73,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    6.1
+   ],
+   "events": []
+  },
+  {
+   "step": 5124,
+   "phase": "relax",
+   "tension": 0.724,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    6.1
+   ],
+   "events": []
+  },
+  {
+   "step": 5134,
+   "phase": "relax",
+   "tension": 0.717,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    6.1
+   ],
+   "events": []
+  },
+  {
+   "step": 5144,
+   "phase": "relax",
+   "tension": 0.71,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    6.1
+   ],
+   "events": []
+  },
+  {
+   "step": 5154,
+   "phase": "relax",
+   "tension": 0.704,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    6.1
+   ],
+   "events": []
+  },
+  {
+   "step": 5164,
+   "phase": "relax",
+   "tension": 0.697,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    6.1
+   ],
+   "events": []
+  },
+  {
+   "step": 5174,
+   "phase": "relax",
+   "tension": 0.69,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    6.1
+   ],
+   "events": []
+  },
+  {
+   "step": 5184,
+   "phase": "relax",
+   "tension": 0.684,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    6.1
+   ],
+   "events": []
+  },
+  {
+   "step": 5194,
+   "phase": "relax",
+   "tension": 0.677,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    6.1
+   ],
+   "events": []
+  },
+  {
+   "step": 5204,
+   "phase": "relax",
+   "tension": 0.67,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    6.1
+   ],
+   "events": []
+  },
+  {
+   "step": 5214,
+   "phase": "relax",
+   "tension": 0.664,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    6.1
+   ],
+   "events": []
+  },
+  {
+   "step": 5224,
+   "phase": "relax",
+   "tension": 0.657,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    6.1
+   ],
+   "events": []
+  },
+  {
+   "step": 5234,
+   "phase": "relax",
+   "tension": 0.65,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    6.1
+   ],
+   "events": []
+  },
+  {
+   "step": 5244,
+   "phase": "relax",
+   "tension": 0.644,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    6.1
+   ],
+   "events": []
+  },
+  {
+   "step": 5254,
+   "phase": "relax",
+   "tension": 0.637,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    6.1
+   ],
+   "events": []
+  },
+  {
+   "step": 5264,
+   "phase": "relax",
+   "tension": 0.63,
+   "state": "retreat",
+   "pos": [
+    -2.08,
+    0.05,
+    -16.5
+   ],
+   "heard_db": 38.1,
+   "awareness": 0,
+   "player": [
+    0.0,
+    0.05,
+    6.1
+   ],
+   "events": []
+  }
+ ]
+}

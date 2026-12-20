@@ -318,6 +318,45 @@ if(YR_ENABLE_PHASE3_SUBSYSTEMS)
         add_library(miniaudio::miniaudio ALIAS miniaudio_headers)
         target_include_directories(miniaudio_headers SYSTEM INTERFACE "${miniaudio_SOURCE_DIR}")
     endif()
+
+    # Item 196 (Phase C3): navigation. recastnavigation v1.6.0 (zlib) - Recast (voxel navmesh build),
+    # Detour (queries), DetourCrowd (avoidance comparison); RVO2 v2.0.2 (Apache-2.0) ORCA avoidance.
+    # Sources are compiled into our own static targets (no demo / tests / install rules).
+    CPMAddPackage(
+        NAME recastnavigation
+        GITHUB_REPOSITORY recastnavigation/recastnavigation
+        GIT_TAG v1.6.0
+        DOWNLOAD_ONLY YES
+    )
+    if(recastnavigation_ADDED AND NOT TARGET yr_recast)
+        file(GLOB _yr_recast_sources
+            "${recastnavigation_SOURCE_DIR}/Recast/Source/*.cpp"
+            "${recastnavigation_SOURCE_DIR}/Detour/Source/*.cpp"
+            "${recastnavigation_SOURCE_DIR}/DetourCrowd/Source/*.cpp")
+        add_library(yr_recast STATIC ${_yr_recast_sources})
+        target_include_directories(yr_recast SYSTEM PUBLIC
+            "${recastnavigation_SOURCE_DIR}/Recast/Include"
+            "${recastnavigation_SOURCE_DIR}/Detour/Include"
+            "${recastnavigation_SOURCE_DIR}/DetourCrowd/Include")
+        if(MSVC)
+            target_compile_options(yr_recast PRIVATE /W0)
+        endif()
+    endif()
+
+    CPMAddPackage(
+        NAME rvo2
+        GITHUB_REPOSITORY snape/RVO2
+        GIT_TAG v2.0.2
+        DOWNLOAD_ONLY YES
+    )
+    if(rvo2_ADDED AND NOT TARGET yr_rvo2)
+        file(GLOB _yr_rvo2_sources "${rvo2_SOURCE_DIR}/src/*.cpp")
+        add_library(yr_rvo2 STATIC ${_yr_rvo2_sources})
+        target_include_directories(yr_rvo2 SYSTEM PUBLIC "${rvo2_SOURCE_DIR}/src")
+        if(MSVC)
+            target_compile_options(yr_rvo2 PRIVATE /W0)
+        endif()
+    endif()
 endif()
 
 # ---------------------------------------------------------------------------

@@ -64,6 +64,11 @@ if(YR_ENABLE_PHASE3_SUBSYSTEMS)
             )
         endif()
 
+        if(MSVC)
+            # Glaze scene reflection (item 196: three more components) overflows the COFF section count in Debug (C1128).
+            set_source_files_properties(test_phase4_e2e.cpp PROPERTIES COMPILE_OPTIONS "/bigobj")
+        endif()
+
         catch_discover_tests(yr_phase4_e2e_tests)
     endif()
 

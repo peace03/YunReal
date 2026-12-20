@@ -136,6 +136,15 @@ void apply_components(flecs::entity e, const SceneComponents& sc) {
     if (sc.diegetic_screen.has_value()) {
         e.set<DiegeticScreen>(*sc.diegetic_screen);
     }
+    if (sc.ai_navigation.has_value()) {
+        e.set<AiNavigation>(*sc.ai_navigation);
+    }
+    if (sc.ai_director.has_value()) {
+        e.set<AiDirector>(*sc.ai_director);
+    }
+    if (sc.ai_stalker.has_value()) {
+        e.set<AiStalker>(*sc.ai_stalker);
+    }
 }
 
 SceneComponents extract_entity_components(flecs::entity e,
@@ -292,6 +301,18 @@ SceneComponents extract_entity_components(flecs::entity e,
     }
     if (has_comp.template operator()<DiegeticScreen>()) {
         sc.diegetic_screen = e.get<DiegeticScreen>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<AiNavigation>()) {
+        sc.ai_navigation = e.get<AiNavigation>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<AiDirector>()) {
+        sc.ai_director = e.get<AiDirector>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<AiStalker>()) {
+        sc.ai_stalker = e.get<AiStalker>();
         out_has_comps = true;
     }
     if (has_comp.template operator()<VfxEffect>()) {

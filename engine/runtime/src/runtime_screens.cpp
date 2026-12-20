@@ -62,6 +62,15 @@ namespace {
         if (field == "state") return upper(pd->state);
         fraction = pd->open_fraction;
     }
+    // Item 196: stalker state / awareness and director phase / tension on in-world screens.
+    if (const auto* sk = e.try_get<ecs::AiStalker>()) {
+        if (field == "state") return upper(sk->state);
+        fraction = sk->awareness;
+    }
+    if (const auto* dir = e.try_get<ecs::AiDirector>()) {
+        if (field == "state") return upper(dir->phase);
+        fraction = dir->tension;
+    }
     fraction = std::clamp(std::abs(fraction), 0.0f, 1.0f);
     if (field == "open") return std::format("{:3d}%", static_cast<int>(std::lround(fraction * 100.0f)));
     if (field == "bar") {
