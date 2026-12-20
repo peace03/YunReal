@@ -28,6 +28,7 @@ No lower layer may ever include headers or link libraries from a higher layer.
   - `yr_animation` (`ozz-animation` SIMD skeletal sampling & blending; 항목 202: Character Conditioner(A-포즈·4본·트위스트 디폼 본·극단 포즈 검수), 디폼 레이어 `CharacterRig`, 이동 보정(보폭·오리엔테이션 워핑, 거리 매칭, 타임 워핑, 2본/FABRIK 발 IK), URO `AnimLod`, VAT 굽기, `CharacterAnimator`)
   - `yr_audio` (`miniaudio` 3D spatial audio); 항목 196: `query_sound_attenuation` 청각 브리지 — 음향 BVH 차폐·회절로 AI가 듣는 크기)
   - `yr_navigation` (항목 196: Recast/Detour 타일 NavMesh — 장애물·문이 바뀐 타일만 재빌드, 경로·표면 이동 질의, RVO2 ORCA 군중 회피(DetourCrowd·없음 비교 모드); `yr_core`만 참조, 서드파티는 PRIVATE)
+  - `yr_forensics` (항목 205: 포렌식 — `final_ldr`(톤매핑·TAA 뒤) 스캔 외곽선(지터 없는 객체 ID 마스크 + 컴퓨트 에지·X-레이·파동), MSDF 분석 오버레이(궤적·라벨), 깊이 사전 패스 프레넬 홀로그램, 키프레임 포즈 캐시 `PoseCache`, manifold 보로노이 사전 분할 `fracture_voronoi`; `yr_core`·`yr_rhi`·`yr_asset`·`yr_ecs`·`yr_render` 헤더·`yr_rdg`만 참조, manifold PRIVATE. ECS·물리 연결은 `yr_runtime`)
   - `yr_ai` (항목 196: AI 디렉터(긴장도·단계·접근 거부·힌트)와 청각·시각 추적자 상태 기계, ECS 연결 `AiWorld`; `yr_core`·`yr_ecs`·`yr_audio`·`yr_navigation`만 참조, 시드 결정론)
 - **Layer 3 — World & Gameplay**:
   - `yr_scene` (Prefab `IsA` resolution, RFC 6902 JSON Patch engine, live hot-watch)

@@ -98,6 +98,7 @@ struct BreakParams {
     std::optional<std::array<f32, 3>> direction; ///< push direction (default: -Z of the entity)
     std::optional<std::string> fracture;         ///< prefracture | runtime
     std::optional<bool> reset;                   ///< true: whole again (shards removed)
+    std::optional<bool> defer;                   ///< true: break inside the next frame (hitch measurement)
 };
 
 [[nodiscard]] std::string label(const flecs::world& w, u64 id) {
@@ -282,6 +283,10 @@ Result<std::string> EngineRuntime::Impl::forensics_break_json(std::string_view p
         }
     }
     if (d.broken) return make_error(ErrorCode::InvalidArgument, "Destructible already broken (reset first).", p.entity);
+    if (p.defer && *p.defer) {
+        dc.broken = true; // update_forensic_debris breaks it in the next rendered frame
+        return forensics_status_with({}, 0.0);
+    }
     const auto to_v = [](const std::optional<std::array<f32, 3>>& a) -> std::optional<Vec3> {
         return a ? std::optional<Vec3>(Vec3((*a)[0], (*a)[1], (*a)[2])) : std::nullopt;
     };

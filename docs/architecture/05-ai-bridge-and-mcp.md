@@ -35,6 +35,10 @@ Both `yunreal_cli --mcp` (stdio JSON-RPC 2.0) and a running `yunreal_editor` / `
 | `ai.noise` | `position`, `level_db`(70), `kind`, `steps`(0~10000), `fixed_dt`, optional `direct_only` | 항목 196. 소음 하나를 다음 AI 스텝에 넣고 `steps`만큼 시뮬을 돌린 뒤 `ai.status`를 돌려줍니다. `direct_only`는 청각을 거리 감쇠만으로 바꾸는 비교 스위치 |
 | `character.status` | 없음 | 항목 202. 캐릭터 상태 활성·실패, 캐릭터·VAT 군중·인스턴스 수, 이번 프레임 스키닝 디스패치·정점 수, CPU `animate_ms`(경로·애니메이터·팔레트, 로드·VAT 굽기 제외)·최대, `load_ms`, `vat_bake_ms`, 메시 LOD 삼각형 수, `rt_mode`, 캐릭터별 `state`·`position`·URO `lod_interval`·`clip_time`·`rate`·`stride_scale`·`lean_deg`·`pelvis_drop_m`·`ik_error_m` |
 | `character.drive` | optional `entity`(없으면 전부), `enabled`, `speed_mps`, `path`, `loop`, `lod`, `ik_solver`, `twist`, `foot_ik`, `rt_mode`(`refit`·`rebuild`·`off`) | 항목 202. `SkinnedCharacter` 필드를 바꾸는 비교 스위치. 상태를 돌려줍니다 |
+| `forensics.status` | 없음 | 항목 205. 포렌식 상태 활성·렌더러 준비·실패, MSDF 아틀라스·초기화 ms, 이번 프레임 스캔 대상·드러난 대상·홀로그램·선분·글리프·사각형 수, 타임라인(키프레임·용량·트랙·관절·바이트·처음/끝 시각·스크럽/녹화 CPU µs·포즈 해시), Destructible별 조각 수·사전 분할 여부·깨짐·살아 있는 조각·분할/파괴 ms·부피, 파편 CPU ms |
+| `forensics.scan` | optional `active`, `restart`, `origin_camera`, `origin`, `wave_speed_mps`, `range_m`, `outline_px`, `xray`, `mask`(`id`·`jittered`) | 항목 205. 모든 `ForensicScan` 변경(시작·`restart`는 파동을 0부터, 대상 다시 숨김). 상태를 돌려줍니다 |
+| `forensics.timeline` | optional `enabled`, `mode`(`record`·`scrub`), `time_s`, `record_hz`, `duration_s`, `hash_times` | 항목 205. 타임라인 녹화·스크럽. `hash_times`(첫 키프레임 기준 초)마다 포즈 상태 해시를 돌려줍니다(앞뒤 반복 결정론 확인) |
+| `forensics.break` | optional `entity`, `impact`, `direction`, `fracture`(`prefracture`·`runtime`), `reset`, `defer` | 항목 205. Destructible 파괴(즉시, `defer`면 다음 렌더 프레임 안에서)·복구. `last_break_ms`(분할 + 업로드 + 바디 CPU)를 돌려줍니다 |
 | `nav.path` | `from`, `to` | 항목 196. 현재 NavMesh(장애물 반영)에서 경로: `found`·`complete`(목표 폴리곤까지 닿는지)·`length_m`·`corners` |
 | `scene.scatter_grounded` | `id_prefix`, `count`, `min/max_x/z`, `min_spacing`, `seed` | 결정론적 시드 기반 다중 엔티티 바닥 접지 산포 배치 |
 | `scene.checkpoint` | `label` | 현재 씬 JSON 스냅샷 저장(최대 32 FIFO) 및 체크포인트 목록 반환 |

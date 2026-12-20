@@ -8,7 +8,8 @@
 //                            (dashed X-ray behind geometry), expanding scan wave ring and the fill
 //                            tint of targets the wave has passed
 //   forensic_holo_depth      hologram meshes depth only (fragments behind the scene discarded)
-//   forensic_holo            same meshes, depth EQUAL, additive Fresnel + scanlines + flicker:
+//   forensic_holo            same meshes, depth GreaterOrEqual against the pre-pass (reversed Z:
+//                            = the nearest surface), additive Fresnel + scanlines + flicker:
 //                            only the nearest hologram surface adds (no stacked over-brightening)
 //   forensic_overlay         screen-space quads: trajectory segments (dashed when occluded),
 //                            label panels, leader lines and MSDF glyphs (asset::MsdfAtlas)

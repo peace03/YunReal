@@ -49,7 +49,7 @@ using Clock = std::chrono::steady_clock;
 }
 
 [[nodiscard]] std::string signature_of(const ecs::Destructible& d, const ecs::Transform& tr, const std::string& mesh) {
-    return std::format("{}|{}|{},{},{}|{}|{}|{},{},{}|{}|{},{},{}|{}", d.source, d.kind, d.half_extents[0], d.half_extents[1],
+    return std::format("{}|{}|{}|{},{},{}|{}|{}|{},{},{}|{}|{},{},{}|{}", d.source, d.kind, d.fracture, d.half_extents[0], d.half_extents[1],
                        d.half_extents[2], d.pieces, d.seed, d.impact_point[0], d.impact_point[1], d.impact_point[2],
                        d.impact_bias, tr.scale[0], tr.scale[1], tr.scale[2], d.source == "mesh" ? mesh : std::string());
 }

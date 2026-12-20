@@ -1,0 +1,227 @@
+{
+ "frame": [
+  {
+   "p50_ms": 3.4014,
+   "p99_ms": 10.8005,
+   "max_ms": 19.1351,
+   "gpu_ms": 1.9287039604023448,
+   "validation_errors": 0,
+   "forensic_gpu_ms": {},
+   "forensic_total_gpu_ms": 0,
+   "scene": "base",
+   "forensics_active": false,
+   "scan_targets": 0,
+   "glyphs": 0,
+   "atlas_ms": 0,
+   "init_ms": 0
+  },
+  {
+   "p50_ms": 2.7611,
+   "p99_ms": 4.1466,
+   "max_ms": 4.4693,
+   "gpu_ms": 2.2071359351230058,
+   "validation_errors": 0,
+   "forensic_gpu_ms": {},
+   "forensic_total_gpu_ms": 0,
+   "scene": "off",
+   "forensics_active": true,
+   "scan_targets": 0,
+   "glyphs": 0,
+   "atlas_ms": 0,
+   "init_ms": 0
+  },
+  {
+   "p50_ms": 2.9634,
+   "p99_ms": 4.0474,
+   "max_ms": 4.7662,
+   "gpu_ms": 2.3672319325669378,
+   "validation_errors": 0,
+   "forensic_gpu_ms": {
+    "forensic_scan_mask": 0.0447,
+    "forensic_scan_composite": 0.1033,
+    "forensic_holo_depth": 0.0144,
+    "forensic_holo": 0.0123,
+    "forensic_overlay": 0.0074
+   },
+   "forensic_total_gpu_ms": 0.1821,
+   "scene": "show",
+   "forensics_active": true,
+   "scan_targets": 5,
+   "glyphs": 77,
+   "atlas_ms": 1834.1441,
+   "init_ms": 1872.1155
+  }
+ ],
+ "scan": [
+  {
+   "mode": "off",
+   "scan_gpu_ms": 0,
+   "p50_ms": 2.8113,
+   "validation_errors": 0,
+   "changed_px_per_frame": [
+    11534,
+    670,
+    6,
+    5
+   ],
+   "changed_px_mean": 3053.75,
+   "last_png": "docs/experiments/phase_d1c/out/cap/scan_off_f4/lit.png"
+  },
+  {
+   "mode": "id",
+   "scan_gpu_ms": 0.1301,
+   "p50_ms": 2.9591,
+   "validation_errors": 0,
+   "changed_px_per_frame": [
+    10026,
+    104,
+    160,
+    8
+   ],
+   "changed_px_mean": 2574.5,
+   "last_png": "docs/experiments/phase_d1c/out/cap/scan_id_f4/lit.png"
+  },
+  {
+   "mode": "jittered",
+   "scan_gpu_ms": 0.1294,
+   "p50_ms": 2.9298,
+   "validation_errors": 0,
+   "changed_px_per_frame": [
+    11358,
+    1369,
+    1900,
+    1275
+   ],
+   "changed_px_mean": 3975.5,
+   "last_png": "docs/experiments/phase_d1c/out/cap/scan_jittered_f4/lit.png"
+  }
+ ],
+ "holo": [
+  {
+   "mode": "prepass",
+   "holo_gpu_ms": 0.0307,
+   "p50_ms": 2.7825,
+   "validation_errors": 0,
+   "png": "docs/experiments/phase_d1c/out/cap/holo_prepass/lit.png"
+  },
+  {
+   "mode": "additive",
+   "holo_gpu_ms": 0.0159,
+   "p50_ms": 2.7527,
+   "validation_errors": 0,
+   "png": "docs/experiments/phase_d1c/out/cap/holo_additive/lit.png"
+  },
+  {
+   "mode": "none",
+   "holo_gpu_ms": 0,
+   "p50_ms": 2.7568,
+   "validation_errors": 0,
+   "png": "docs/experiments/phase_d1c/out/cap/holo_none/lit.png"
+  },
+  {
+   "overbright_px_additive_vs_prepass": 116212,
+   "overbright_max": 139.27959999999996,
+   "holo_px_prepass": 131766
+  }
+ ],
+ "timeline": [
+  {
+   "keyframes": 121,
+   "tracks": 66,
+   "joints": 59,
+   "cache_bytes": 2406404,
+   "cache_capacity": 601,
+   "record_us_mean": 0.265,
+   "record_us_max": 0.9,
+   "scrub_us": 21,
+   "scrub_us_max": 765.1999999999999,
+   "scrub_us_sweeps": [
+    23.700000000000006,
+    21.7,
+    24.600000000000012,
+    21.700000000000006
+   ],
+   "scrub_frames": 271,
+   "hash_times": [
+    0.5,
+    3.0,
+    1.2,
+    0.5,
+    3.0,
+    2.2,
+    0.5
+   ],
+   "hashes": [
+    "4fe9ffc3c12f3d9b",
+    "829aa62cab5b34fc",
+    "365175b1d8774536",
+    "4fe9ffc3c12f3d9b",
+    "829aa62cab5b34fc",
+    "829aa62cab5b34fc",
+    "4fe9ffc3c12f3d9b"
+   ],
+   "hash_back_and_forth_identical": true,
+   "scrub_p50_ms": 3.0014,
+   "validation_errors": 0,
+   "android_skinned_vertices": 13380,
+   "shards": 64,
+   "shard_vertices": 3564,
+   "vat_bytes_full_cache": 162933504,
+   "pose_cache_bytes_full_cache": 2406404
+  }
+ ],
+ "break": [
+  {
+   "mode": "prefracture",
+   "how": "mcp",
+   "load_fracture_ms": 87.4958,
+   "prefractured_at_load": true,
+   "break_ms": 0.1703,
+   "physics_step_ms_no_break": 0.0047,
+   "physics_step_ms_after_break": 0.1519,
+   "physics_step_ms_after_break_p99": 0.3323,
+   "debris_ms_mean": 0.0369,
+   "debris_ms_max": 0.075,
+   "destruction_avg_ms": 0.1841,
+   "bodies_awake_after_2s": 0
+  },
+  {
+   "mode": "prefracture",
+   "how": "frame",
+   "load_fracture_ms": 91.8199,
+   "prefractured_at_load": true,
+   "frame_p50_ms": 2.873,
+   "frame_p99_ms": 4.41,
+   "frame_max_ms": 4.41,
+   "first_frame_ms": 4.0576,
+   "break_ms": 0.1541,
+   "validation_errors": 0
+  },
+  {
+   "mode": "runtime",
+   "how": "mcp",
+   "load_fracture_ms": 0,
+   "prefractured_at_load": false,
+   "break_ms": 128.3549,
+   "physics_step_ms_no_break": 0.0053,
+   "physics_step_ms_after_break": 0.1566,
+   "physics_step_ms_after_break_p99": 0.3468,
+   "debris_ms_mean": 0.0428,
+   "debris_ms_max": 0.1136,
+   "destruction_avg_ms": 0.1941,
+   "bodies_awake_after_2s": 0
+  },
+  {
+   "mode": "runtime",
+   "how": "frame",
+   "load_fracture_ms": 0,
+   "prefractured_at_load": false,
+   "frame_p50_ms": 3.9857,
+   "frame_p99_ms": 113.3165,
+   "frame_max_ms": 113.3165,
+   "first_frame_ms": 113.3165,
+   "break_ms": 108.46,
+   "validation_errors": 0
+  }
+ ]
+}

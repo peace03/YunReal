@@ -6,7 +6,7 @@ YunReal 엔진은 아래 서드파티 소스를 정적으로 링크해 배포합
 
 - 저장소: https://github.com/elalish/manifold (태그 `v3.5.5`)
 - 저작권: Copyright 2021 The Manifold Authors (Emmett Lalish, Chun Kit LAM, Geoff deRosenroll, Google LLC 외 기여자)
-- 사용 범위: `yr_asset`(L2)의 절차적 메시 레시피 평가(`engine/asset/src/mesh_recipe*.cpp`)와 기계 Lint(`engine/asset/src/mesh_lint*.cpp`). 직렬 백엔드(TBB 없음), Clipper2·C/Python/JS 바인딩·테스트 제외, 소스 수정 없음.
+- 사용 범위: `yr_asset`(L2)의 절차적 메시 레시피 평가(`engine/asset/src/mesh_recipe*.cpp`)와 기계 Lint(`engine/asset/src/mesh_lint*.cpp`), 항목 205 `yr_forensics`(L2)의 보로노이 사전 분할(`engine/forensics/src/fracture.cpp`, PRIVATE 링크). 직렬 백엔드(TBB 없음), Clipper2·C/Python/JS 바인딩·테스트 제외, 소스 수정 없음.
 - 업스트림에 NOTICE 파일은 없습니다.
 - 레시피 형식은 YunReal이 독자적으로 정의한 JSON 연산 트리입니다. GPL 계열 도구(예: sculta, GPL-3.0)의 코드나 DSL 문법을 가져오지 않았습니다.
 

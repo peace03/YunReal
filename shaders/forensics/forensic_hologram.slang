@@ -1,6 +1,6 @@
 // Item 205 (Phase D1-c) forensic hologram, after tone mapping on final_ldr. fs_depth is the depth
 // pre-pass (own Reversed-Z depth, fragments behind the scene depth discarded): only the nearest
-// hologram surface per pixel survives. fs_color runs with depth EQUAL and adds a Fresnel rim,
+// hologram surface per pixel survives. fs_color runs with depth GreaterOrEqual against it (= EQUAL here) and adds a Fresnel rim,
 // world-space scanlines and a slow flicker, so overlapping hologram layers never stack. Both passes
 // share vs_main (identical depth). The comparison mode without pre-pass runs fs_color with the same
 // scene-depth discard and no own depth (every surface adds).

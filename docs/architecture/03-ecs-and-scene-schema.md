@@ -191,6 +191,16 @@ Validated against `schemas/yun.mat.schema.json`.
 - **`VatCrowd`**: 엔티티 원점 둘레 `extent` 사각형에 `count`명을 시드 리젝션 샘플링(`min_spacing_m`)으로 놓고, `clip`을 `fps`로 한 번 구워(VAT, 정점·프레임당 16 B) 인스턴스마다 위상을 달리해 재생합니다(`playback`). 메시 LOD별 인스턴스 드로 최대 3개, 그림자는 가장 낮은 LOD, RT 제외.
 - MCP: `character.status`, `character.drive`(5절).
 
+### 포렌식 (`ForensicScan`, `ForensicScannable`, `ForensicOverlay`, `ForensicHologram`, `ForensicTimeline`, `Destructible`, 항목 205, Phase D1-c)
+모두 선택 컴포넌트이며 기본 꺼짐(`ForensicScan.active = false`)입니다. 하나도 없으면 포렌식 상태·패스·GPU 리소스를 만들지 않고, 모두 꺼져 있으면 패스를 등록하지 않아 기존 장면과 비트 동일합니다.
+- **`ForensicScan`**: `active`면 `origin_camera`(또는 `origin`)에서 `wave_speed_mps`로 퍼지는 파동이 `range_m` 안의 `ForensicScannable`을 지나며 드러냅니다(`revealed` 저장). `outline_px`, `xray`(가려진 외곽선 점선), `mask`(`id` | `jittered` 비교). `wave_time_s`는 실시간 시계(일시정지·스크럽 중에도 진행).
+- **`ForensicScannable`**: `category`(`evidence` 주황 · `hazard` 빨강 · `person` 초록 · `clue` 청록) 또는 `color`. 같은 엔티티의 `MeshRenderer` 메시, 없으면 `SkinnedCharacter`의 스키닝된 정점을 그립니다.
+- **`ForensicOverlay`**: `text`·`detail` 라벨(앵커 = 엔티티 위치 + `anchor_offset`), `trajectory` 월드 폴리라인(`line_width_px`).
+- **`ForensicHologram`**: `mesh`를 프레넬 홀로그램으로 그립니다(`color`, `intensity`, `fresnel_power`, `scanline_density`, `flicker`, `prepass`).
+- **`ForensicTimeline`**: 렌더 프레임마다 `record_hz` 주기 키프레임을 `duration_s` 링 버퍼에 남깁니다(캐릭터 팔레트, 루트 동적 강체, 파편). `mode: "scrub"`이면 시뮬 스텝이 일시정지 스텝으로 바뀌고(물리를 거꾸로 돌리지 않음) 렌더만 첫 키프레임 기준 `time_s`의 캐시 포즈를 씁니다. 스크럽 포즈는 저장하지 않습니다.
+- **`Destructible`**: `source`(`box` = `half_extents` | `mesh` = `MeshRenderer`)를 `pieces`개 보로노이 조각으로 나눕니다(`seed`, `impact_point` 쪽으로 `impact_bias`만큼 모음). `fracture: "prefracture"`는 장면 로드 때, `runtime`은 깨지는 순간 나눕니다(비교). `broken`(MCP `forensics.break`)이면 `MeshRenderer`를 숨기고 조각을 `debris` 그룹 동적 바디(정적 지오메트리와만 충돌, 부피 × `density_kg_m3` 질량)로 만들어 `impulse` 방사 임펄스를 줍니다. 조각은 래스터 전용(RT 제외), 재질은 `material` 또는 `MeshRenderer` 재질.
+- MCP: `forensics.status`, `forensics.scan`, `forensics.timeline`, `forensics.break`(5절).
+
 ### DirectionalLight 그림자 거리
 - `shadow_max_distance`(미터, 기본 120): CSM 4단을 `min(camera.far_plane, shadow_max_distance)`까지 4%·12%·36%·100% 위치에서 나눕니다. 0 이하이면 이전 분할(카메라 far가 250m 이상이면 10/30/90/250m)을 씁니다. 상한 너머에는 방향광 그림자가 없습니다.
 - `shadow_resolution`(캐스케이드 한 장의 한 변 텍셀 수, 기본 0): 0이면 렌더러 기본값(런타임 2048, 그래프 JSON `shadow_cascades`의 `fixed_width`)을 씁니다. 0이 아니면 256~4096으로 자른 값이 그래프 JSON 크기보다 우선합니다(`RenderGraph::set_resource_extent`). 볼류메트릭 안개의 CSM 텍셀 스냅도 같은 값을 씁니다. 그림자 패스 비용은 텍셀 수에 비례하므로, 노을처럼 직사광 그림자 경계가 화면에서 작은 장면은 1024로 낮춰 그림자 비용을 크게 줄일 수 있습니다(경로 D7: 식생 그림자 4패스 3.2 → 0.94 ms, FLIP 0.001 미만 증가). 낮 장면·근접 그림자가 중요한 장면은 경계가 부드러워집니다.

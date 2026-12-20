@@ -125,3 +125,11 @@
 - VAT: `PbrDeformData::vat_frames`가 있으면 G-버퍼·CSM이 `vs_vat`(바인딩 20 프레임, 21 인스턴스별 시각)로 그립니다. 두 프레임 보간, 법선 oct 디코드(`vat_common.slang`). PSO는 처음 쓸 때 만듭니다.
 - 메시 LOD: `asset::generate_mesh_lods`(meshoptimizer)로 같은 정점의 인덱스 범위 3개(26.7k/8.0k/2.7k 삼각형). URO 간격 1/2/4가 LOD 0/1/2이고, `PbrDeformData::shadow_range`로 CSM은 한 단계(군중은 가장) 낮은 LOD를 그립니다. RT는 LOD0.
 - RT: `BlasDesc::allow_update` + `ICommandList::update_bottom_level_as`(Vulkan `PerformUpdate`). `RtDrawItem::update`가 `Refit`이면 처음만 빌드하고 이후 refit, `Rebuild`는 매번 빌드(비교용), 스키닝을 건너뛴 URO 프레임은 `Static`. `RtGiStats::blas_builds`·`blas_refits`.
+
+## 12. 포렌식 패스 (항목 205, `yr_forensics`)
+
+- 합성 지점: PostFX 등록 뒤(`tonemap_agx` 다음) `final_ldr`(RGBA8)에 씁니다. `taa_output`은 TAA 히스토리 텍스처 자체라 거기에 합성하면 다음 프레임 히스토리가 오염되므로 톤매핑 뒤에 둡니다. 모든 포렌식 패스는 `ForensicRenderer::unjittered_view_proj`(TAA 지터를 뺀 투영)를 씁니다.
+- `forensic_scan_mask`(그래픽): 스캔 대상 메시를 R16_FLOAT 객체 ID 마스크(+ID 보임, −ID 장면 깊이 뒤)와 자체 D32 깊이(역 Z, GreaterOrEqual)에 그립니다. `forensic_scan_composite`(컴퓨트 8×8): `outline_px` 반경 8방향 + 1픽셀 4방향(12탭) 이웃의 ID가 다르면 외곽선, 가려진 부분은 화면 공간 점선(X-레이), 원점에서 퍼지는 파동 링(장면 깊이 역투영 거리), 파동이 지난 대상의 채움 틴트를 `final_ldr`에 직접 씁니다. 비교 모드 `mask: "jittered"`는 지터 투영으로 마스크를 그립니다(스텐실식).
+- `forensic_holo_depth` → `forensic_holo`: 깊이만 쓰는 사전 패스가 홀로그램 메시의 가장 가까운 면만 자체 D32에 남기고(장면 깊이 뒤 조각은 버림), 색 패스는 그 깊이에 GreaterOrEqual·쓰기 없음으로 프레넬 `pow(1−N·V, p)`·월드 Y 스캔라인·깜박임을 가산합니다. 같은 화소에 겹친 뒷면이 다시 더해지지 않습니다(비교 모드 `prepass: false`는 사전 패스 없는 단순 가산).
+- `forensic_overlay`: CPU가 궤적 선분(근평면 클리핑, 화면 픽셀 두께, 끝점 1/z)·라벨 패널·지시선·MSDF 글리프를 64 B 사각형(최대 8,192개)으로 만들어 스토리지 버퍼 하나로 올립니다. VS는 정점 없이 사각형을 펼치고, 선분은 장면 깊이 뒤에서 점선이 됩니다. 글꼴은 시스템 고정폭 글꼴(`consola.ttf` 등)을 실행 때만 읽어 `asset::build_msdf_atlas`로 굽습니다(재배포 없음).
+- 그릴 것이 없으면(대상 0·홀로그램 0·오버레이 0) 패스·리소스·PSO를 만들지 않습니다. 상수는 256 B 슬롯 링(프레임 4개).

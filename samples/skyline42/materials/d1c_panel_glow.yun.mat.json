@@ -1,0 +1,24 @@
+{
+  "$schema": "../../../schemas/yun.mat.schema.json",
+  "version": "1.0",
+  "shader": "pbr_forward",
+  "alpha_mode": "opaque",
+  "double_sided": false,
+  "scalars": {
+    "metallic": 0.0,
+    "roughness": 0.6
+  },
+  "vectors": {
+    "base_color": [
+      0.9,
+      0.9,
+      0.85,
+      1.0
+    ],
+    "emissive": [
+      5.0,
+      4.6,
+      4.0
+    ]
+  }
+}

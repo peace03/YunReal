@@ -969,9 +969,10 @@ void register_default_tools(IMcpToolRegistry& registry,
     register_hook_tool(
         "forensics.break",
         "Item 205: breaks a Destructible (`entity`, or the first): impact (world point), direction (push), "
-        "fracture (prefracture | runtime); reset = true makes it whole again. Returns forensics.status with "
+        "fracture (prefracture | runtime); reset = true makes it whole again; defer = true breaks it inside the "
+        "next rendered frame (frame hitch measurement). Returns forensics.status with "
         "last_break_ms (CPU of the break: runtime fracture + uploads + shard bodies).",
-        R"({"type":"object","properties":{"entity":{"type":"string"},"impact":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"direction":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"fracture":{"type":"string","enum":["prefracture","runtime"]},"reset":{"type":"boolean"}}})",
+        R"({"type":"object","properties":{"entity":{"type":"string"},"impact":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"direction":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"fracture":{"type":"string","enum":["prefracture","runtime"]},"reset":{"type":"boolean"},"defer":{"type":"boolean"}}})",
         hooks.forensics_break, true, false);
     register_hook_tool(
         "sim.playtest",
