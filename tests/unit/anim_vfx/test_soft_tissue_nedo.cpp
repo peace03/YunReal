@@ -22,6 +22,16 @@
 
 using namespace soft_test;
 
+namespace nedo_test { // named: glaze reflection needs external linkage
+struct TorchCheck { // aggregate: glaze reflects the field names (tools/nedo_torch_check.py keys)
+    u32 n = 0;
+    std::vector<std::array<u32, 2>> edges;
+    std::vector<int> pinned;
+    std::vector<f32> gradient, last_gradient, last_update, log_scale, expect_update, expect_log_scale;
+    std::string torch;
+};
+} // namespace nedo_test
+
 namespace {
 
 std::optional<std::string> nedo_dir() {
@@ -39,13 +49,6 @@ std::vector<f32> load_weights(const std::string& dir) {
     return w;
 }
 
-struct TorchCheck {
-    u32 n = 0;
-    std::vector<std::array<u32, 2>> edges;
-    std::vector<int> pinned;
-    std::vector<f32> gradient, last_gradient, last_update, log_scale, expect_update, expect_log_scale;
-    std::string torch;
-};
 
 // Same material for every region: soft tissue E = 6 kPa, nu = 0.45, stable Neo-Hookean Lame shift.
 render::NedoParams nedo_params(u32 iterations) {
@@ -147,15 +150,6 @@ void print_side(const char* name, u32 param, const SideStats& s, const char* ext
 
 } // namespace
 
-template <>
-struct glz::meta<TorchCheck> {
-    using T = TorchCheck;
-    static constexpr auto value = glz::object("n", &T::n, "edges", &T::edges, "pinned", &T::pinned, "gradient", &T::gradient,
-                                              "last_gradient", &T::last_gradient, "last_update", &T::last_update, "log_scale",
-                                              &T::log_scale, "expect_update", &T::expect_update, "expect_log_scale",
-                                              &T::expect_log_scale, "torch", &T::torch);
-};
-
 TEST_CASE("NeDO: CPU reference network matches upstream torch on a random graph", "[soft][204][d1b-nedo]") {
     const auto dir = nedo_dir();
     if (!dir) {
@@ -168,7 +162,7 @@ TEST_CASE("NeDO: CPU reference network matches upstream torch on a random graph"
         return;
     }
     const std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
-    TorchCheck tc;
+    nedo_test::TorchCheck tc;
     REQUIRE_FALSE(glz::read_json(tc, text));
     const std::vector<f32> w = load_weights(*dir);
     const nedo_ref::Net net{.w = w};
