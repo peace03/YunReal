@@ -153,6 +153,31 @@ Validated against `schemas/yun.mat.schema.json`.
 - **렌더 보간**(`EngineRuntime::set_render_interpolation`, 기본 꺼짐; 플레이어 `--interpolate`): 동적 강체는 직전·최신 스텝 사이를 위치 선형·회전 slerp, 캐릭터는 위치만 `render_alpha`(`FixedStepClock::alpha`)로 섞어 그리고 프레임 뒤 원래 값으로 비트 그대로 되돌립니다(시뮬레이션 해시 불변).
 - MCP: `interact.input`·`interact.status`·`physics.stats`·`level.sightline`(문서 05). 예제: `samples/upsilon/upsilon_core.yun.scene.json`.
 
+### 기계·케이블·다이제틱 단말기·물리 레이어 (항목 195, Phase C2)
+모두 선택 컴포넌트·필드이며 기본값이면 기존 경로와 비트 동일합니다.
+- **`HydraulicPiston`**: 엔티티(실린더)가 자기 원점을 축으로 매 스텝 로컬 +Y를 `target` 엔티티 월드 위치로 돌리고, 자식 `rod`를 +Y로 `거리 − rod_offset_m`만큼 밀어 로드 끝을 대상에 붙입니다(스키닝 없는 강체 계층). `extension`(m)을 되씁니다.
+- **`PressureDoor`**: `locked → equalizing → unlocking → opening → open` 연출 상태 기계. `trigger`(Interactable, 예: 밸브)가 `done`이 되거나 `command`가 `"open"`이면 시작합니다. equalizing(`equalize_s`): `steam` ParticleEmitter 켬, `status_lights` 호박색 깜빡임. unlocking(`unlock_s`): `bolts`를 로컬 +X로 `bolt_travel_m` 이동. opening: Jolt 슬라이더 모터(`motor_force_n`, `motor_hz`, 목표 `open_speed_mps` 경사)가 `leaf_a`는 +`axis`, `leaf_b`는 −`axis`로 `travel_m`만큼 엽니다. 동적 바디이므로 장애물이 있으면 모터 힘에서 멈춥니다. `status_lamps` [locked, busy, open] 중 현재 하나만 보입니다. 상태·`state_time_s`·`open_fraction`은 저장됩니다.
+- **`Cable`**: XPBD 입자 사슬(렌더 전용, 다른 물체는 케이블과 충돌하지 않음). 양 끝 입자는 `start`/`end` 엔티티(+로컬 오프셋, 동적 강체 포함)의 물리 스텝 뒤 월드 위치에 고정(클램핑)하고, 서브스텝 동안 직전 위치에서 선형으로 옮깁니다. 두 앵커 바디는 케이블 충돌에서 뺍니다. `length_m`, `segments`, `radius_m`, `stretch_compliance`(0 = 늘어나지 않음), `bend_compliance`, `damping`, `substeps`(기본 6), `collide`(입자당 광선; 스텝마다 케이블 AABB 브로드페이즈 1회로 후보 바디를 모은 뒤 서브스텝은 후보만 광선 검사), `friction`. 앵커가 멈추고 최대 입자 속도가 0.02 m/s 미만으로 30스텝 이어지면 잠들어 비용이 0이 됩니다. 초기 배치는 호 길이 등간격 포물선을 충돌 표면 위로 드레이프합니다. 서로 반지름만큼 겹치는 세그먼트 원기둥 드로로 그립니다.
+- **`DiegeticScreen`**: 이름 `name`(없으면 엔티티 id)의 렌더 투 텍스처. 컴퓨트 패스가 `columns`×`rows` 고정폭 격자에 MSDF 글리프로 `lines`를 그리고, 재질은 텍스처 경로 `rtt://<name>`으로 샘플합니다. 줄 안의 `{Entity.value}`/`{Entity.done}`/`{Entity.state}`/`{Entity.open}`은 실시간 Interactable·PressureDoor 값으로 바뀝니다. `!`로 시작하는 줄은 `alert_color`, `#`은 `accent_color`. `scanlines`, `vignette`, `cursor`, `refresh_hz`(실시간 값 재그림 빈도), `font`(TTF, 비우면 시스템 고정폭).
+- **`RigidBody.ccd`**(기본 false): Jolt `LinearCast` 연속 충돌 검출. 기본은 이산 + Speculative 접점이며 빠른 투척체·격벽 문 리프만 켭니다.
+- **`Collider.group`**: 오브젝트 레이어 `""`(자동: 정적 → static, `Interactable` 있음 → interactable, 그 외 → prop) | `static` | `prop` | `interactable` | `player` | `ai_sensor` | `debris`. 정적 바디는 `ai_sensor`가 아니면 항상 STATIC, `collides: false`는 비충돌 레이어. 알 수 없는 값은 바디 생성 오류입니다. 브로드페이즈 레이어는 정적/움직임 2개를 유지합니다. 충돌 매트릭스(1 = 충돌):
+
+| | STATIC | PROP | INTERACTABLE | PLAYER | AI_SENSOR | DEBRIS |
+|---|---|---|---|---|---|---|
+| STATIC | 0 | 1 | 1 | 1 | 0 | 1 |
+| PROP | 1 | 1 | 1 | 1 | 1 | 0 |
+| INTERACTABLE | 1 | 1 | 1 | 1 | 1 | 0 |
+| PLAYER | 1 | 1 | 1 | 1 | 1 | 0 |
+| AI_SENSOR | 0 | 1 | 1 | 1 | 0 | 0 |
+| DEBRIS | 1 | 0 | 0 | 0 | 0 | 0 |
+
+  잔해는 정적 지형과만 부딪혀 플레이어·소품을 밀지 않고, AI 센서는 움직이는 것만 감지합니다. 캐릭터 쿼리는 PLAYER 레이어 필터를 씁니다.
+- **`Collider.enhanced_edges`**(기본 false): Jolt Enhanced Internal Edge Removal. 두 바디 중 하나만 켜도 적용되므로 정적 바닥·벽 메시에 켭니다(타일 바닥 이음매 걸림 제거, 측정은 `docs/experiments/phase_c2/LOG.md`).
+- **`Collider.center`**: 엔티티 로컬 도형 오프셋(Asset Conditioner 프록시가 피벗과 다를 때). **`Collider.mesh`**: `mesh`/`convex` 충돌 모델을 `MeshRenderer.mesh` 대신 이 파일로(예: 조건화된 `*.collision.glb` hull 컴파운드).
+- **`PostProcessVolume.debug_view`**(0 끔): 톤맵 끝의 시선 설계 디버그 뷰. 1 = Value Check(L* 흑백), 2 = 채도 히트맵(HSV 채도, 0 검정 → 파랑 → 초록 → 노랑 → 1 빨강), 3 = L* 5단 존.
+- **`Interactor.show_hand`/`hand_material`**: 잡는 동안 어깨에서 손 앵커까지 두 뼈 IK 1인칭 팔(렌더 전용). 플레이어 HUD는 화면 중앙에 상태 레티클(점 / 펼친 손 = 잡을 수 있음 / 주먹 = 잡는 중)을 그립니다.
+- **델타 세이브**(`yr::make_scene_delta`/`apply_scene_delta`, `scene_delta.hpp`): 기준 장면 문서 대비 엔티티 id별 JSON merge patch(삭제 null, 추가 엔티티 배열, settings 패치)만 담은 `yun.scene.delta` 1.0 문서. 적용 결과는 장면 파서로 다시 검증합니다. MCP `scene.save_delta`/`scene.load_delta`(문서 05). 예제: `samples/upsilon/upsilon_v2.yun.scene.json`.
+
 ### DirectionalLight 그림자 거리
 - `shadow_max_distance`(미터, 기본 120): CSM 4단을 `min(camera.far_plane, shadow_max_distance)`까지 4%·12%·36%·100% 위치에서 나눕니다. 0 이하이면 이전 분할(카메라 far가 250m 이상이면 10/30/90/250m)을 씁니다. 상한 너머에는 방향광 그림자가 없습니다.
 - `shadow_resolution`(캐스케이드 한 장의 한 변 텍셀 수, 기본 0): 0이면 렌더러 기본값(런타임 2048, 그래프 JSON `shadow_cascades`의 `fixed_width`)을 씁니다. 0이 아니면 256~4096으로 자른 값이 그래프 JSON 크기보다 우선합니다(`RenderGraph::set_resource_extent`). 볼류메트릭 안개의 CSM 텍셀 스냅도 같은 값을 씁니다. 그림자 패스 비용은 텍셀 수에 비례하므로, 노을처럼 직사광 그림자 경계가 화면에서 작은 장면은 1024로 낮춰 그림자 비용을 크게 줄일 수 있습니다(경로 D7: 식생 그림자 4패스 3.2 → 0.94 ms, FLIP 0.001 미만 증가). 낮 장면·근접 그림자가 중요한 장면은 경계가 부드러워집니다.

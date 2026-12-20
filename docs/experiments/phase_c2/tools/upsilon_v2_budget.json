@@ -1,0 +1,11 @@
+{
+ "_comment": "Item 195: Upsilon v2 (samples/upsilon/upsilon_v2.yun.scene.json) at 1080p from the Player camera: physics, interaction, machines (pressure door, pistons, 4 XPBD cables), diegetic screen, impact audio on. Same frame counts as pathd_ms1.json.",
+ "width": 1920,
+ "height": 1080,
+ "frames": 300,
+ "warmup_frames": 600,
+ "cases": [
+  {"name": "upsilon_v2_player", "scene": "samples/upsilon/upsilon_v2.yun.scene.json",
+   "budget": {"p50_ms": 15.0, "p99_ms": 25.0, "p99_over_p50": 1.8, "heap_allocs_p99": 9000, "pipelines_steady": 0}}
+ ]
+}

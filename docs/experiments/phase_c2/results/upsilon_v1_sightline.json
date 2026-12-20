@@ -1,0 +1,93 @@
+{
+ "width": 1920,
+ "height": 1080,
+ "passed": 3,
+ "failed": 0,
+ "all_pass": true,
+ "results": [
+  {
+   "label": "entry -> door",
+   "from": "ViewEntry",
+   "target": "BulkheadDoor",
+   "ok": true,
+   "error": "",
+   "distance_m": 12.811386,
+   "rays": 64,
+   "rays_visible": 64,
+   "visible_fraction": 1,
+   "first_blocker": "",
+   "in_frustum": true,
+   "screen_occupancy": 0.004257061,
+   "center_screen": [
+    0.5,
+    0.530125
+   ],
+   "center_offset": 0.06025005,
+   "thirds_distance": 0.21545626,
+   "framing": "centered",
+   "screen_rect": [
+    0.4817281,
+    0.47199714,
+    0.5182719,
+    0.5884892
+   ],
+   "pass": true
+  },
+  {
+   "label": "door approach -> door",
+   "from": "ViewDoorApproach",
+   "target": "BulkheadDoor",
+   "ok": true,
+   "error": "",
+   "distance_m": 1.6886686,
+   "rays": 64,
+   "rays_visible": 64,
+   "visible_fraction": 1,
+   "first_blocker": "",
+   "in_frustum": true,
+   "screen_occupancy": 0.21954356,
+   "center_screen": [
+    0.5,
+    0.7410002
+   ],
+   "center_offset": 0.4820003,
+   "thirds_distance": 0.18249176,
+   "framing": "free",
+   "screen_rect": [
+    0.34969896,
+    0.26965386,
+    0.65030104,
+    1
+   ],
+   "pass": true
+  },
+  {
+   "label": "terminal room -> terminal",
+   "from": "ViewTerminalRoom",
+   "target": "TerminalScreen",
+   "ok": true,
+   "error": "",
+   "distance_m": 4.722384,
+   "rays": 64,
+   "rays_visible": 64,
+   "visible_fraction": 1,
+   "first_blocker": "",
+   "in_frustum": true,
+   "screen_occupancy": 0.007859967,
+   "center_screen": [
+    0.5,
+    0.42268184
+   ],
+   "center_offset": 0.15463631,
+   "thirds_distance": 0.1891056,
+   "framing": "free",
+   "screen_rect": [
+    0.45670325,
+    0.3774591,
+    0.54329675,
+    0.46822768
+   ],
+   "pass": true
+  }
+ ]
+}

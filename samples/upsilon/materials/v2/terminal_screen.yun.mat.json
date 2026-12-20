@@ -1,0 +1,42 @@
+{
+  "$schema": "../../../../schemas/yun.mat.schema.json",
+  "version": "1.0",
+  "shader": "pbr_forward",
+  "alpha_mode": "opaque",
+  "double_sided": false,
+  "scalars": {
+    "metallic": 0.0,
+    "roughness": 0.45,
+    "emissive_strength": 4.0
+  },
+  "vectors": {
+    "base_color": [
+      0.01,
+      0.012,
+      0.012,
+      1.0
+    ],
+    "emissive": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "textures": {
+    "emissive": {
+      "path": "rtt://Terminal",
+      "color_space": "linear"
+    }
+  },
+  "uv_transform": {
+    "offset": [
+      0.0,
+      1.0
+    ],
+    "scale": [
+      1.0,
+      -1.0
+    ]
+  }
+}

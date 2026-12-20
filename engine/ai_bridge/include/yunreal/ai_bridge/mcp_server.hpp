@@ -73,6 +73,9 @@ struct McpEngineHooks {
     std::function<Result<std::string>(std::string_view params_json)> level_sightline;
     std::function<Result<std::string>(std::string_view params_json)> checkpoint_scene;
     std::function<Result<std::string>(std::string_view params_json)> rollback_scene;
+    /// Item 195 ECS delta saves ({"path"}).
+    std::function<Result<std::string>(std::string_view params_json)> scene_save_delta;
+    std::function<Result<std::string>(std::string_view params_json)> scene_load_delta;
     std::function<Result<std::string>(std::string_view params_json)> run_playtest;
     std::function<void(std::string_view event_name, std::string_view payload_json)> on_live_sync;
     /// scene.save writer (falls back to ecs::save_scene_file of the registry's world).

@@ -1,0 +1,40 @@
+{
+ "segments": 16,
+ "materials": {
+  "chrome": {
+   "base_color": [
+    0.75,
+    0.76,
+    0.78,
+    1
+   ],
+   "metallic": 1.0,
+   "roughness": 0.12
+  }
+ },
+ "lint": {
+  "require_ground": false
+ },
+ "parts": [
+  {
+   "name": "bolt",
+   "material": "chrome",
+   "shape": {
+    "op": "rotate",
+    "degrees": [
+     0,
+     0,
+     90
+    ],
+    "children": [
+     {
+      "op": "cylinder",
+      "radius": 0.035,
+      "height": 0.22,
+      "segments": 16
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,65 @@
+{
+   "source_path": "assets/meshes/terminal_console.glb",
+   "unit": "meters",
+   "scale": 1,
+   "pivot_offset": [
+      0,
+      0,
+      -0.058517322
+   ],
+   "size_m": [
+      1.2,
+      1.8306681,
+      0.6170347
+   ],
+   "triangles": 124,
+   "lods": [
+      {
+         "triangles": 124,
+         "target_error": 0
+      },
+      {
+         "triangles": 124,
+         "target_error": 0.01
+      },
+      {
+         "triangles": 124,
+         "target_error": 0.05
+      }
+   ],
+   "collider_shape": "mesh",
+   "collider_center": [
+      0,
+      0,
+      0
+   ],
+   "collider_half_extents": [
+      0,
+      0,
+      0
+   ],
+   "collider_radius": 0,
+   "collider_height": 0,
+   "hull_count": 0,
+   "hull_volume_m3": 0.97664285,
+   "mesh_volume_m3": 0.56046396,
+   "proxy_volume_m3": 0.56046396,
+   "fit_ratio": 1,
+   "mass_kg": 0,
+   "decompose_ms": 507.1575,
+   "material_fixes": [
+      {
+         "material": "steel",
+         "field": "metallic",
+         "before": 0.85,
+         "after": 1
+      }
+   ],
+   "entity_path": "assets/conditioned/terminal_console.entity.json",
+   "collision_path": "",
+   "provenance_path": "assets/conditioned/terminal_console.provenance.json",
+   "warnings": [
+      "material 'dark': metallic between 0.2 and 0.8 (mixed texel?)",
+      "material 'hazard': metallic between 0.2 and 0.8 (mixed texel?)"
+   ]
+}

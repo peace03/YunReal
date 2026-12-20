@@ -1,0 +1,16 @@
+{
+ "initialized": true,
+ "bodies": 31,
+ "dynamic_bodies": 8,
+ "active_bodies": 2,
+ "constraints": 5,
+ "max_linear_speed": 1.8464135e-06,
+ "max_angular_speed": 0,
+ "non_finite": 0,
+ "impacts_dropped": 0,
+ "impacts_last_step": 0,
+ "step_ms": 3.1041000000000007,
+ "steps": 150,
+ "interact_ms": 2.646399999999997,
+ "impact_audio_ms": 0.014299999999999974
+}

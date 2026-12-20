@@ -235,6 +235,10 @@ struct PostProcessVolume {
     f32 rock_detail_patchiness = 0.0f;
     /// Film grain 0-1 (luma-weighted, animated, after tone mapping; ~0.3 = subtle 35 mm stock).
     f32 film_grain = 0.0f;
+    /// Item 195 gaze-design debug views at the end of tone mapping (0 = off, the normal image):
+    /// 1 value check (perceptual lightness L* as grey), 2 saturation heat map (sRGB HSV saturation,
+    /// black 0 -> blue -> green -> yellow -> red 1), 3 value zones (L* posterized into 5 bands).
+    u32 debug_view = 0;
     /// Scene-relative 1024x32 PNG strip (32 slices of 32x32, slice = blue); empty = no LUT.
     /// Kept last: flecs reflection registers the members before it only.
     std::string lut_texture;
@@ -334,6 +338,8 @@ struct RigidBody {
     f32 angular_damping = 0.05f;
     f32 gravity_factor = 1.0f;
     bool allow_sleeping = true;
+    /// Item 195: Jolt LinearCast CCD (fast doors / projectiles); default discrete + speculative contacts.
+    bool ccd = false;
 };
 
 /// "mesh" / "convex" build the shape from this entity's MeshRenderer.mesh (world matrix incl.
@@ -352,6 +358,16 @@ struct Collider {
     /// gain (dB, <= 0) of sound passing through. Static box and mesh colliders take part.
     f32 acoustic_absorption = 0.1f;
     f32 acoustic_transmission_db = -30.0f;
+    /// Item 195 object layer: "" (auto: static / interactable / prop) | static | prop | interactable |
+    /// player | ai_sensor | debris. Static bodies always use STATIC unless "ai_sensor".
+    std::string group;
+    /// Item 195: Jolt enhanced internal edge removal (static floor / wall meshes: no seam snagging).
+    bool enhanced_edges = false;
+    /// Item 195: entity-local offset of the shape (Asset Conditioner proxies off the pivot).
+    std::array<f32, 3> center{0.0f, 0.0f, 0.0f};
+    /// Item 195: "mesh" / "convex" collision model override (e.g. a conditioned *.collision.glb of
+    /// convex hulls); empty = MeshRenderer.mesh.
+    std::string mesh;
 };
 
 /// Jolt CharacterVirtual capsule driven by ctx.moveCharacter (ECR-U04). The entity's Transform
@@ -775,6 +791,10 @@ struct Interactor {
     f32 max_force_n = 500.0f;
     f32 break_distance_m = 0.9f;  ///< hand-object separation that releases the grab
     f32 throw_speed_mps = 8.0f;   ///< release speed of a thrown prop along the view
+    /// Item 195: render-only first-person arm (two-bone IK from the shoulder to the hand anchor)
+    /// while grabbing, in `hand_material` (.yun.mat.json, scene-relative). false = no arm.
+    bool show_hand = false;
+    std::string hand_material;
 };
 
 /// Item 194: collision sounds for the scene (first enabled one). Contacts whose estimated impulse
@@ -787,6 +807,98 @@ struct ImpactAudio {
     f32 full_impulse = 30.0f; ///< N*s that plays at full volume
     f32 volume = 1.0f;
     u32 max_per_second = 24;
+};
+
+/// Item 195: hydraulic piston of a rigid machine hierarchy (no skinning). The entity is the
+/// cylinder, pivoting about its own origin: every step its local +Y is turned toward the world
+/// position of `target` (an attachment entity, e.g. on a moving door leaf) and the `rod` entity
+/// (its child) slides along that +Y so the rod end stays on the target:
+/// rod local y = distance - rod_offset_m.
+struct HydraulicPiston {
+    std::string target; ///< entity id of the rod-end attachment point
+    std::string rod;    ///< child entity id of the rod
+    f32 rod_offset_m = 0.0f;
+    bool enabled = true;
+    f32 extension = 0.0f; ///< live: base -> target distance (m)
+};
+
+/// Item 195: motorized pressure door with a scripted sequence. Locked until `trigger` (an entity
+/// with an Interactable, e.g. a valve) is done or `command` is "open": then equalizing (the
+/// `steam` ParticleEmitters run, the `status_lights` blink amber) for equalize_s, unlocking (the
+/// `bolts` slide along their local +X by bolt_travel_m) for unlock_s, then opening: Jolt slider
+/// motors drive `leaf_a` along +axis and `leaf_b` along -axis by travel_m (dynamic bodies, so an
+/// obstacle stalls them at motor_force_n). Status lights: red locked, amber blinking busy, green
+/// open (PointLight colour); `status_lamps` = up to 3 mesh entities [locked, busy, open] of which
+/// only the current one is visible (busy blinks). Live state is saved.
+struct PressureDoor {
+    std::string leaf_a;
+    std::string leaf_b; ///< optional second leaf (opposite direction)
+    std::array<f32, 3> axis{1.0f, 0.0f, 0.0f}; ///< world slide direction of leaf_a
+    f32 travel_m = 0.7f;
+    f32 open_speed_mps = 0.35f;  ///< motor target ramp
+    f32 motor_force_n = 6000.0f;
+    f32 motor_hz = 4.0f;
+    std::string trigger;         ///< entity id with an Interactable; empty = command only
+    std::string command;         ///< "" | "open" | "close": set by scripts / MCP
+    f32 equalize_s = 2.5f;
+    f32 unlock_s = 0.8f;
+    std::vector<std::string> bolts;
+    f32 bolt_travel_m = 0.08f;
+    std::vector<std::string> steam;          ///< ParticleEmitter entities (enabled while equalizing)
+    std::vector<std::string> status_lights;  ///< PointLight entities
+    std::vector<std::string> status_lamps;   ///< mesh entities [locked, busy, open]
+    bool enabled = true;
+    // Live state
+    std::string state = "locked"; ///< locked | equalizing | unlocking | opening | open
+    f32 state_time_s = 0.0f;
+    f32 open_fraction = 0.0f;
+};
+
+/// Item 195: hanging cable / hose (XPBD particle chain, render-only: nothing else collides with it).
+/// Ends follow the world positions of `start` / `end` (+ their entity-local offsets); empty `start`
+/// = this entity. Drawn as overlapping cylinder segments in `material`.
+struct Cable {
+    std::string start;
+    std::string end;
+    std::array<f32, 3> start_offset{0.0f, 0.0f, 0.0f};
+    std::array<f32, 3> end_offset{0.0f, 0.0f, 0.0f};
+    f32 length_m = 2.0f;
+    u32 segments = 20;
+    f32 radius_m = 0.012f;
+    std::string material;
+    f32 stretch_compliance = 0.0f; ///< m/N (0 = inextensible)
+    f32 bend_compliance = 0.5f;    ///< softness of the i..i+2 bending links
+    f32 damping = 0.4f;            ///< 1/s velocity damping
+    u32 substeps = 6;
+    bool collide = true;           ///< particles collide with the physics world (ray per particle)
+    f32 friction = 0.5f;
+    bool cast_shadows = true;
+    bool visible = true;
+};
+
+/// Item 195: diegetic render-to-texture screen. A compute pass draws `lines` (monospace grid of
+/// columns x rows cells, MSDF glyphs) into a width x height texture that materials sample through
+/// the texture path "rtt://<name>" (name = `name`, or the entity id). `{Entity.value}` /
+/// `{Entity.done}` / `{Entity.state}` / `{Entity.open}` in a line show live Interactable /
+/// PressureDoor state; a line starting with '!' uses `alert_color`, '#' `accent_color`.
+struct DiegeticScreen {
+    std::string name;
+    u32 width = 512;
+    u32 height = 320;
+    u32 columns = 40;
+    u32 rows = 14;
+    std::vector<std::string> lines;
+    std::array<f32, 3> text_color{0.45f, 1.0f, 0.85f};
+    std::array<f32, 3> accent_color{1.0f, 0.75f, 0.25f};
+    std::array<f32, 3> alert_color{1.0f, 0.25f, 0.18f};
+    std::array<f32, 3> background{0.01f, 0.03f, 0.035f};
+    f32 brightness = 1.0f;
+    f32 scanlines = 0.25f;  ///< 0-1 CRT line darkening
+    f32 vignette = 0.3f;
+    bool cursor = true;     ///< blinking block after the last line
+    f32 refresh_hz = 10.0f; ///< live-value redraw rate (text changes redraw at once)
+    std::string font;       ///< TrueType file; empty = system monospace (Consolas), read at runtime
+    bool enabled = true;
 };
 
 // ---- Transient runtime components (never serialized into scenes) ----------------------

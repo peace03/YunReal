@@ -1,0 +1,233 @@
+{
+ "width": 1920,
+ "height": 1080,
+ "passed": 7,
+ "failed": 1,
+ "all_pass": false,
+ "results": [
+  {
+   "label": "entry -> door",
+   "from": "ViewEntry",
+   "target": "DoorB2",
+   "ok": true,
+   "error": "",
+   "distance_m": 12.314626,
+   "rays": 64,
+   "rays_visible": 16,
+   "visible_fraction": 0.25,
+   "first_blocker": "LeafB",
+   "in_frustum": true,
+   "screen_occupancy": 0.0050308844,
+   "center_screen": [
+    0.5,
+    0.5348329
+   ],
+   "center_offset": 0.06966575,
+   "thirds_distance": 0.21250394,
+   "framing": "centered",
+   "screen_rect": [
+    0.4785558,
+    0.47653967,
+    0.5214442,
+    0.5938413
+   ],
+   "pass": true
+  },
+  {
+   "label": "entry -> status lamp",
+   "from": "ViewEntry",
+   "target": "LampLocked",
+   "ok": true,
+   "error": "",
+   "distance_m": 12.11059,
+   "rays": 64,
+   "rays_visible": 64,
+   "visible_fraction": 1,
+   "first_blocker": "",
+   "in_frustum": true,
+   "screen_occupancy": 4.8246126e-05,
+   "center_screen": [
+    0.49135485,
+    0.45152807
+   ],
+   "center_offset": 0.09694384,
+   "thirds_distance": 0.19733422,
+   "framing": "centered",
+   "screen_rect": [
+    0.48879147,
+    0.44676414,
+    0.4938866,
+    0.45623323
+   ],
+   "pass": true
+  },
+  {
+   "label": "door approach -> door",
+   "from": "ViewDoorApproach",
+   "target": "DoorB2",
+   "ok": true,
+   "error": "",
+   "distance_m": 3.5510561,
+   "rays": 64,
+   "rays_visible": 16,
+   "visible_fraction": 0.25,
+   "first_blocker": "LeafB",
+   "in_frustum": true,
+   "screen_occupancy": 0.065468855,
+   "center_screen": [
+    0.5,
+    0.6224127
+   ],
+   "center_offset": 0.24482536,
+   "thirds_distance": 0.17244186,
+   "framing": "free",
+   "screen_rect": [
+    0.422642,
+    0.415369,
+    0.577358,
+    0.838524
+   ],
+   "pass": true
+  },
+  {
+   "label": "door approach -> valve",
+   "from": "ViewDoorApproach",
+   "target": "ValveWheel",
+   "ok": true,
+   "error": "",
+   "distance_m": 2.8831236,
+   "rays": 64,
+   "rays_visible": 49,
+   "visible_fraction": 0.765625,
+   "first_blocker": "CorridorWallL",
+   "in_frustum": true,
+   "screen_occupancy": 0.07930494,
+   "center_screen": [
+    0.3177052,
+    0.6098575
+   ],
+   "center_offset": 0.3645896,
+   "thirds_distance": 0.058919623,
+   "framing": "thirds",
+   "screen_rect": [
+    0.1786668,
+    0.46599647,
+    0.4118925,
+    0.80603164
+   ],
+   "pass": true
+  },
+  {
+   "label": "valve view -> valve",
+   "from": "ViewValve",
+   "target": "ValveWheel",
+   "ok": true,
+   "error": "",
+   "distance_m": 1.6200001,
+   "rays": 64,
+   "rays_visible": 50,
+   "visible_fraction": 0.78125,
+   "first_blocker": "CorridorWallL",
+   "in_frustum": true,
+   "screen_occupancy": 0.27210486,
+   "center_screen": [
+    0.5402787,
+    0.52952975
+   ],
+   "center_offset": 0.0805574,
+   "thirds_distance": 0.18649523,
+   "framing": "centered",
+   "screen_rect": [
+    0.3492243,
+    0.25892705,
+    0.7219772,
+    0.98891425
+   ],
+   "pass": true
+  },
+  {
+   "label": "terminal room -> terminal",
+   "from": "ViewTerminalRoom",
+   "target": "TerminalScreen",
+   "ok": true,
+   "error": "",
+   "distance_m": 4.36165,
+   "rays": 64,
+   "rays_visible": 64,
+   "visible_fraction": 1,
+   "first_blocker": "",
+   "in_frustum": true,
+   "screen_occupancy": 0.007684386,
+   "center_screen": [
+    0.5,
+    0.41960788
+   ],
+   "center_offset": 0.16078426,
+   "thirds_distance": 0.18767278,
+   "framing": "free",
+   "screen_rect": [
+    0.4580602,
+    0.3739555,
+    0.5419398,
+    0.4655676
+   ],
+   "pass": true
+  },
+  {
+   "label": "entry -> leaf (visibility)",
+   "from": "ViewEntry",
+   "target": "LeafA",
+   "ok": true,
+   "error": "",
+   "distance_m": 12.317757,
+   "rays": 64,
+   "rays_visible": 64,
+   "visible_fraction": 1,
+   "first_blocker": "",
+   "in_frustum": true,
+   "screen_occupancy": 0.0025231168,
+   "center_screen": [
+    0.5109397,
+    0.53309125
+   ],
+   "center_offset": 0.066182464,
+   "thirds_distance": 0.20516649,
+   "framing": "centered",
+   "screen_rect": [
+    0.5001626,
+    0.47493455,
+    0.52180475,
+    0.59151804
+   ],
+   "pass": true
+  },
+  {
+   "label": "door approach -> terminal (route)",
+   "from": "ViewDoorApproach",
+   "target": "TerminalScreen",
+   "ok": true,
+   "error": "",
+   "distance_m": 17.56041,
+   "rays": 64,
+   "rays_visible": 0,
+   "visible_fraction": 0,
+   "first_blocker": "LeafB",
+   "in_frustum": true,
+   "screen_occupancy": 0.00046257596,
+   "center_screen": [
+    0.5,
+    0.5048798
+   ],
+   "center_offset": 0.009759548,
+   "thirds_distance": 0.23227738,
+   "framing": "centered",
+   "screen_rect": [
+    0.4896696,
+    0.49371925,
+    0.5103304,
+    0.5161083
+   ],
+   "pass": false
+  }
+ ]
+}

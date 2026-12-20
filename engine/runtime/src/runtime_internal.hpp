@@ -8,6 +8,7 @@
 #include "yunreal/asset/mesh_loader.hpp"
 #include "yunreal/asset/mesh_lod.hpp"
 #include "yunreal/ecs/weather.hpp"
+#include "yunreal/render/diegetic_screen.hpp"
 #include "yunreal/render/foliage.hpp"
 #include "yunreal/render/pbr_passes.hpp"
 #include "yunreal/render/postfx_passes.hpp"
@@ -21,6 +22,7 @@
 #include "yunreal/audio/audio_engine.hpp"
 #include "yunreal/physics/physics_world.hpp"
 #include "yunreal/physics_interact/interaction_world.hpp"
+#include "yunreal/physics_interact/machine_world.hpp"
 #include "yunreal/render/gpu_particles.hpp"
 #include "yunreal/render/meshlet_pipeline.hpp"
 #include "yunreal/render/rt_gi_pipeline.hpp"
@@ -247,7 +249,36 @@ struct EngineRuntime::Impl {
     void interaction_post_physics(f32 dt);
     /// Physics world re-created / shut down: forget joints and bodies without touching them.
     void reset_interaction();
+    // Item 195 (Phase C2): pressure doors, pistons, XPBD cables (runtime_machines.cpp).
+    physics_interact::MachineWorld machines;
+    bool machines_in_scene = false;
+    void machines_begin_call();
+    [[nodiscard]] Result<void> machines_pre_physics();
+    void machines_post_physics(f32 dt);
 #endif
+    /// Item 195 render-only draws (cable segments, first-person arm), collected per frame.
+    struct ExtraDraw {
+        const char* mesh = "procedural://cylinder";
+        std::string material;
+        std::array<f32, 16> model{};
+        u64 motion_key = 0;
+        std::array<f32, 4> tint{0.0f, 0.0f, 0.0f, 0.0f}; ///< rgb base colour override when w > 0
+    };
+    void collect_extra_draws(std::vector<ExtraDraw>& out);
+    /// Item 195 diegetic screens (runtime_screens.cpp): texture per DiegeticScreen, redrawn when its
+    /// text changes. Nothing is created for scenes without one.
+    render::DiegeticScreens screens;
+    bool screens_failed = false;
+    struct ScreenState {
+        u64 hash = 0;
+        f32 last_eval = -1e9f;
+        std::vector<u32> cells;
+        i32 cursor_cell = -1;
+    };
+    std::unordered_map<std::string, ScreenState> screen_states;
+    std::vector<render::DiegeticScreenFrame> screen_frames; ///< dirty screens of this frame
+    void update_diegetic_screens();
+    [[nodiscard]] rhi::TextureHandle rtt_texture(std::string_view name) const;
     InteractionInput interaction_input{};
     u32 interaction_input_steps = 0;
     bool interaction_input_pending = false;
@@ -406,6 +437,8 @@ struct EngineRuntime::Impl {
     [[nodiscard]] Result<std::string> interact_status_json(EngineRuntime& runtime, std::string_view params);
     [[nodiscard]] Result<std::string> physics_stats_json();
     [[nodiscard]] Result<std::string> sightline_json(std::string_view params);
+    /// Item 195 (runtime_scene_delta.cpp): scene.save_delta (save = true) / scene.load_delta.
+    [[nodiscard]] Result<std::string> scene_delta_json(std::string_view params, bool save);
     void update_foliage_render();
     void update_grass_render();
     void update_wetness_render();

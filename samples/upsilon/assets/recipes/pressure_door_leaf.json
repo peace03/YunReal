@@ -1,0 +1,249 @@
+{
+ "segments": 24,
+ "hard_angle_deg": 30,
+ "uv_scale": 1.0,
+ "materials": {
+  "steel": {
+   "base_color": [
+    0.3,
+    0.33,
+    0.35,
+    1
+   ],
+   "metallic": 0.85,
+   "roughness": 0.42
+  },
+  "hazard": {
+   "base_color": [
+    0.78,
+    0.55,
+    0.06,
+    1
+   ],
+   "metallic": 0.2,
+   "roughness": 0.55
+  },
+  "dark": {
+   "base_color": [
+    0.08,
+    0.085,
+    0.09,
+    1
+   ],
+   "metallic": 0.7,
+   "roughness": 0.5
+  },
+  "paint": {
+   "base_color": [
+    0.52,
+    0.52,
+    0.48,
+    1
+   ],
+   "metallic": 0.0,
+   "roughness": 0.5
+  }
+ },
+ "lint": {
+  "require_ground": false,
+  "allowed_overlaps": [
+   [
+    "leaf",
+    "stripe_0"
+   ],
+   [
+    "leaf",
+    "stripe_1"
+   ],
+   [
+    "leaf",
+    "stripe_2"
+   ]
+  ]
+ },
+ "parts": [
+  {
+   "name": "leaf",
+   "material": "paint",
+   "shape": {
+    "op": "difference",
+    "children": [
+     {
+      "op": "box",
+      "size": [
+       0.66,
+       2.0,
+       0.1
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       0,
+       0.15,
+       0.05
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.46,
+         1.2,
+         0.04
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "seal_edge",
+   "material": "dark",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0.345,
+     0,
+     0
+    ],
+    "children": [
+     {
+      "op": "box",
+      "size": [
+       0.03,
+       2.0,
+       0.11
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "stripe_0",
+   "material": "hazard",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0,
+     -0.85,
+     0.052
+    ],
+    "children": [
+     {
+      "op": "rotate",
+      "degrees": [
+       0,
+       0,
+       35
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.62,
+         0.05,
+         0.01
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "stripe_1",
+   "material": "hazard",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0,
+     -0.71,
+     0.052
+    ],
+    "children": [
+     {
+      "op": "rotate",
+      "degrees": [
+       0,
+       0,
+       35
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.62,
+         0.05,
+         0.01
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "stripe_2",
+   "material": "hazard",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0,
+     -0.57,
+     0.052
+    ],
+    "children": [
+     {
+      "op": "rotate",
+      "degrees": [
+       0,
+       0,
+       35
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.62,
+         0.05,
+         0.01
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "window",
+   "material": "dark",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0,
+     0.62,
+     0.036
+    ],
+    "children": [
+     {
+      "op": "rotate",
+      "degrees": [
+       90,
+       0,
+       0
+      ],
+      "children": [
+       {
+        "op": "cylinder",
+        "radius": 0.11,
+        "height": 0.012,
+        "segments": 24
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

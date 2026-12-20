@@ -1,0 +1,333 @@
+{
+ "segments": 48,
+ "hard_angle_deg": 30,
+ "uv_scale": 1.0,
+ "materials": {
+  "steel": {
+   "base_color": [
+    0.3,
+    0.33,
+    0.35,
+    1
+   ],
+   "metallic": 0.85,
+   "roughness": 0.42
+  },
+  "dark": {
+   "base_color": [
+    0.08,
+    0.085,
+    0.09,
+    1
+   ],
+   "metallic": 0.7,
+   "roughness": 0.5
+  },
+  "hazard": {
+   "base_color": [
+    0.78,
+    0.55,
+    0.06,
+    1
+   ],
+   "metallic": 0.2,
+   "roughness": 0.55
+  }
+ },
+ "lint": {
+  "require_ground": false,
+  "allowed_overlaps": [
+   [
+    "frame_plate",
+    "hinge_blocks_0"
+   ],
+   [
+    "frame_plate",
+    "hinge_blocks_1"
+   ],
+   [
+    "frame_plate",
+    "hinge_blocks_2"
+   ],
+   [
+    "frame_plate",
+    "hinge_blocks_3"
+   ],
+   [
+    "frame_plate",
+    "landmark_ring"
+   ],
+   [
+    "frame_plate",
+    "threshold"
+   ],
+   [
+    "hinge_blocks_0",
+    "landmark_ring"
+   ],
+   [
+    "hinge_blocks_1",
+    "landmark_ring"
+   ],
+   [
+    "hinge_blocks_2",
+    "landmark_ring"
+   ],
+   [
+    "hinge_blocks_3",
+    "landmark_ring"
+   ],
+   [
+    "landmark_ring",
+    "lintel_light_bracket"
+   ],
+   [
+    "landmark_ring",
+    "threshold"
+   ]
+  ]
+ },
+ "parts": [
+  {
+   "name": "frame_plate",
+   "material": "dark",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0,
+     1.0,
+     0
+    ],
+    "children": [
+     {
+      "op": "difference",
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         3.4,
+         3.2,
+         0.24
+        ]
+       },
+       {
+        "op": "translate",
+        "offset": [
+         0,
+         0,
+         0
+        ],
+        "children": [
+         {
+          "op": "box",
+          "size": [
+           1.3,
+           2.0,
+           0.6
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "landmark_ring",
+   "material": "steel",
+   "shape": {
+    "op": "intersection",
+    "children": [
+     {
+      "op": "translate",
+      "offset": [
+       0,
+       1.05,
+       0.05
+      ],
+      "children": [
+       {
+        "op": "rotate",
+        "degrees": [
+         90,
+         0,
+         0
+        ],
+        "children": [
+         {
+          "op": "difference",
+          "children": [
+           {
+            "op": "cylinder",
+            "radius": 1.55,
+            "height": 0.36,
+            "segments": 48
+           },
+           {
+            "op": "cylinder",
+            "radius": 1.18,
+            "height": 0.5,
+            "segments": 48
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       0,
+       1.4,
+       0
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         4,
+         2.8,
+         2
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "threshold",
+   "material": "hazard",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0,
+     0.025,
+     0.16
+    ],
+    "children": [
+     {
+      "op": "box",
+      "size": [
+       1.5,
+       0.05,
+       0.12
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "hinge_blocks_0",
+   "material": "steel",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     -1.05,
+     0.5,
+     0.2
+    ],
+    "children": [
+     {
+      "op": "box",
+      "size": [
+       0.22,
+       0.3,
+       0.18
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "hinge_blocks_1",
+   "material": "steel",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     -1.05,
+     1.6,
+     0.2
+    ],
+    "children": [
+     {
+      "op": "box",
+      "size": [
+       0.22,
+       0.3,
+       0.18
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "hinge_blocks_2",
+   "material": "steel",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     1.05,
+     0.5,
+     0.2
+    ],
+    "children": [
+     {
+      "op": "box",
+      "size": [
+       0.22,
+       0.3,
+       0.18
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "hinge_blocks_3",
+   "material": "steel",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     1.05,
+     1.6,
+     0.2
+    ],
+    "children": [
+     {
+      "op": "box",
+      "size": [
+       0.22,
+       0.3,
+       0.18
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "lintel_light_bracket",
+   "material": "dark",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0,
+     2.45,
+     0.22
+    ],
+    "children": [
+     {
+      "op": "box",
+      "size": [
+       0.9,
+       0.12,
+       0.2
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

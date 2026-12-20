@@ -129,12 +129,23 @@ Result<BodyHandle> PhysicsWorld::create_body(const BodyDesc& desc) {
         return make_error(ErrorCode::InvalidArgument, "Unknown collider shape.", c.shape);
     }
 
-    if (!desc.collides && motion == JPH::EMotionType::Static) {
+    if (const Vec3 center(c.center[0], c.center[1], c.center[2]); center != Vec3(0.0f)) {
+        // Item 195: shape offset from the entity origin (mesh shapes already bake their nodes).
+        if (!finite_v(center)) return make_error(ErrorCode::InvalidArgument, "Collider.center must be finite.");
+        auto offset = JPH::RotatedTranslatedShapeSettings(to_jph(center), JPH::Quat::sIdentity(), shape).Create();
+        if (offset.HasError()) return make_error(ErrorCode::InvalidArgument, "Collider.center offset failed.", offset.GetError().c_str());
+        shape = offset.Get();
+    }
+        if (!desc.collides && motion == JPH::EMotionType::Static) {
         return make_error(ErrorCode::InvalidArgument, "Non-colliding bodies must be kinematic or dynamic.");
     }
-    const JPH::ObjectLayer object_layer = !desc.collides                         ? layers::kNoCollide
-                                          : motion == JPH::EMotionType::Static ? layers::kNonMoving
-                                                                               : layers::kMoving;
+    const auto group = layers::from_group(c.group);
+    if (!c.group.empty() && !group) {
+        return make_error(ErrorCode::InvalidArgument, "Unknown Collider.group.", c.group);
+    }
+    JPH::ObjectLayer object_layer = motion == JPH::EMotionType::Static ? layers::kNonMoving : layers::kMoving;
+    if (group && (motion != JPH::EMotionType::Static || *group == layers::kAiSensor)) object_layer = *group;
+    if (!desc.collides) object_layer = layers::kNoCollide;
     JPH::BodyCreationSettings settings(shape, to_jph(desc.position), to_jph(desc.rotation), motion, object_layer);
     settings.mFriction = c.friction;
     settings.mRestitution = c.restitution;
@@ -143,6 +154,7 @@ Result<BodyHandle> PhysicsWorld::create_body(const BodyDesc& desc) {
     settings.mGravityFactor = desc.body.gravity_factor;
     settings.mAllowSleeping = desc.body.allow_sleeping;
     settings.mIsSensor = c.is_trigger;
+    settings.mEnhancedInternalEdgeRemoval = c.enhanced_edges;
     settings.mUserData = desc.user_data;
     if (desc.motion.ccd) {
         settings.mMotionQuality = JPH::EMotionQuality::LinearCast;

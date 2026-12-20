@@ -1,0 +1,8 @@
+{
+  "id": "pressure_door_frame",
+  "components": {
+    "Transform": { "position": [0, 0.6, -0.095], "scale": [1, 1, 1] },
+    "MeshRenderer": { "mesh": "assets/meshes/pressure_door_frame.glb" },
+    "Collider": { "shape": "mesh", "enhanced_edges": true }
+  }
+}

@@ -87,6 +87,11 @@ public:
     /// Camera the world-space widgets (worldPrompt, compass, minimap, viewfinder) project with;
     /// set it after the frame it belongs to was rendered.
     void set_camera(const runtime::CameraView& camera) { camera_ = camera; }
+    /// Item 195 interaction reticle at the screen centre: none (no Interactor in the scene),
+    /// dot (aim), open hand (something grabbable under the reticle), closed hand (grabbing).
+    enum class HandIcon { None, Dot, Open, Grab };
+    void set_hand_icon(HandIcon icon) noexcept { hand_icon_ = icon; }
+    [[nodiscard]] HandIcon hand_icon() const noexcept { return hand_icon_; }
 
     /// Draws everything over `target` (existing contents preserved). No-op when there is nothing
     /// to draw or the overlay is not initialized. `scale` maps hudText framebuffer pixels to the
@@ -110,7 +115,7 @@ public:
 
 private:
     [[nodiscard]] bool has_content() const noexcept {
-        return !items_.empty() || !trees_.empty() || !toasts_.empty();
+        return !items_.empty() || !trees_.empty() || !toasts_.empty() || hand_icon_ != HandIcon::None;
     }
     void request_glyphs(u32 width, u32 height, f32 scale);
 
@@ -118,6 +123,7 @@ private:
     editor::ImGuiRhiRenderer renderer_;
     UiFontCache fonts_;
     HudOptions options_;
+    HandIcon hand_icon_ = HandIcon::None;
     HudFrameContext frame_;
     runtime::CameraView camera_;
     UiImageCache images_;

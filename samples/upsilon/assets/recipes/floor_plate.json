@@ -1,0 +1,41 @@
+{
+ "segments": 8,
+ "hard_angle_deg": 30,
+ "uv_scale": 1.0,
+ "materials": {
+  "grate": {
+   "base_color": [
+    0.1,
+    0.1,
+    0.11,
+    1
+   ],
+   "metallic": 0.7,
+   "roughness": 0.6
+  }
+ },
+ "parts": [
+  {
+   "name": "plate",
+   "material": "grate",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0,
+     -0.02,
+     0
+    ],
+    "children": [
+     {
+      "op": "box",
+      "size": [
+       3.0,
+       0.04,
+       2.0
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

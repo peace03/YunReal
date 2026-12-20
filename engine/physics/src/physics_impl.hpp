@@ -33,6 +33,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -40,18 +41,55 @@
 namespace yr::physics {
 
 namespace layers {
-inline constexpr JPH::ObjectLayer kNonMoving = 0;
-inline constexpr JPH::ObjectLayer kMoving = 1;
+// Item 195 (Phase C2): object layers. kNonMoving / kMoving keep their historical ids (scenes that
+// use no Collider.group map onto them only, so the old collision pairs are unchanged).
+inline constexpr JPH::ObjectLayer kNonMoving = 0;   // STATIC
+inline constexpr JPH::ObjectLayer kMoving = 1;      // DYNAMIC_PROP
 /// Item 194: collides with nothing (grab hand anchors); lives in the moving broad phase tree.
 inline constexpr JPH::ObjectLayer kNoCollide = 2;
-inline constexpr u32 kNumLayers = 2; // broad phase layers
+inline constexpr JPH::ObjectLayer kInteractable = 3;
+inline constexpr JPH::ObjectLayer kPlayer = 4;
+inline constexpr JPH::ObjectLayer kAiSensor = 5;
+inline constexpr JPH::ObjectLayer kDebris = 6;
+inline constexpr u32 kNumObjectLayers = 7;
+inline constexpr u32 kNumLayers = 2; // broad phase layers: NON_MOVING, MOVING
+
+// Collision matrix (docs/architecture/05-physics: S P N I L A D).
+inline constexpr bool kCollides[kNumObjectLayers][kNumObjectLayers] = {
+    //  STATIC PROP  NOCOL  INTER  PLAYER SENSOR DEBRIS
+    {false, true,  false, true,  true,  false, true },  // STATIC
+    {true,  true,  false, true,  true,  true,  false},  // DYNAMIC_PROP
+    {false, false, false, false, false, false, false},  // NO_COLLIDE
+    {true,  true,  false, true,  true,  true,  false},  // INTERACTABLE
+    {true,  true,  false, true,  true,  true,  false},  // PLAYER
+    {false, true,  false, true,  true,  false, false},  // AI_SENSOR
+    {true,  false, false, false, false, false, false},  // DEBRIS
+};
+
+[[nodiscard]] constexpr bool collides(JPH::ObjectLayer a, JPH::ObjectLayer b) {
+    return a < kNumObjectLayers && b < kNumObjectLayers && kCollides[a][b];
+}
+[[nodiscard]] constexpr JPH::uint8 broad_phase_of(JPH::ObjectLayer layer) {
+    return layer == kNonMoving ? JPH::uint8{0} : JPH::uint8{1};
+}
+
+/// Collider.group -> object layer ("" = automatic: static / interactable / prop).
+[[nodiscard]] inline std::optional<JPH::ObjectLayer> from_group(std::string_view group) {
+    if (group == "static") return kNonMoving;
+    if (group == "prop" || group == "dynamic_prop") return kMoving;
+    if (group == "interactable") return kInteractable;
+    if (group == "player") return kPlayer;
+    if (group == "ai_sensor") return kAiSensor;
+    if (group == "debris") return kDebris;
+    return std::nullopt;
+}
 } // namespace layers
 
 class BpLayerInterface final : public JPH::BroadPhaseLayerInterface {
 public:
     JPH::uint GetNumBroadPhaseLayers() const override { return layers::kNumLayers; }
     JPH::BroadPhaseLayer GetBroadPhaseLayer(JPH::ObjectLayer layer) const override {
-        return JPH::BroadPhaseLayer(static_cast<JPH::uint8>(layer == layers::kNoCollide ? layers::kMoving : layer));
+        return JPH::BroadPhaseLayer(layers::broad_phase_of(layer));
     }
 #if defined(JPH_EXTERNAL_PROFILE) || defined(JPH_PROFILE_ENABLED)
     const char* GetBroadPhaseLayerName(JPH::BroadPhaseLayer layer) const override {
@@ -63,17 +101,17 @@ public:
 class ObjectVsBpFilter final : public JPH::ObjectVsBroadPhaseLayerFilter {
 public:
     bool ShouldCollide(JPH::ObjectLayer layer, JPH::BroadPhaseLayer bp) const override {
-        if (layer == layers::kNoCollide) return false;
-        return layer == layers::kMoving || static_cast<JPH::BroadPhaseLayer::Type>(bp) == layers::kMoving;
+        const auto tree = static_cast<JPH::BroadPhaseLayer::Type>(bp);
+        for (JPH::ObjectLayer other = 0; other < layers::kNumObjectLayers; ++other) {
+            if (layers::broad_phase_of(other) == tree && layers::collides(layer, other)) return true;
+        }
+        return false;
     }
 };
 
 class ObjectPairFilter final : public JPH::ObjectLayerPairFilter {
 public:
-    bool ShouldCollide(JPH::ObjectLayer a, JPH::ObjectLayer b) const override {
-        if (a == layers::kNoCollide || b == layers::kNoCollide) return false;
-        return a == layers::kMoving || b == layers::kMoving;
-    }
+    bool ShouldCollide(JPH::ObjectLayer a, JPH::ObjectLayer b) const override { return layers::collides(a, b); }
 };
 
 struct ShapeInfo {
@@ -162,6 +200,7 @@ struct ConstraintSlot {
     Vec3 local_a{0.0f}; // relative to body_a's world transform (world space when body_a is invalid)
     Vec3 local_b{0.0f};
     Vec3 axis_a{0.0f, 1.0f, 0.0f}; // Hinge / Slider axis in body_a space (world space without body_a)
+    bool motor = false;            // item 195: Hinge / Slider created with a position motor
 };
 
 /// Raw impact recorded inside the Jolt step (body ids resolved to handles afterwards).

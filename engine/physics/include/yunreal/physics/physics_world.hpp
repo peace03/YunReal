@@ -197,6 +197,17 @@ public:
                                                 const Vec3& direction,
                                                 f32 max_distance,
                                                 const QueryFilter& filter = {}) const;
+    /// Item 195: broad phase only - bodies whose bounds touch the box (filtered like raycast),
+    /// sorted by body index. Pair with raycast_bodies to reuse one broad phase over substeps.
+    [[nodiscard]] std::vector<BodyHandle> bodies_in_aabb(const Vec3& min, const Vec3& max,
+                                                         const QueryFilter& filter = {}) const;
+    /// user_data of a live body (0 = stale handle).
+    [[nodiscard]] u64 body_user_data(BodyHandle body) const;
+    /// Item 195: narrow phase only - closest hit among `bodies` (stale handles are skipped).
+    [[nodiscard]] std::optional<RayHit> raycast_bodies(std::span<const BodyHandle> bodies,
+                                                       const Vec3& origin,
+                                                       const Vec3& direction,
+                                                       f32 max_distance) const;
     /// Bodies overlapping the sphere, one entry per body, sorted by (user_data, body index).
     [[nodiscard]] std::vector<OverlapHit> overlap_sphere(const Vec3& center,
                                                          f32 radius,
@@ -222,6 +233,9 @@ public:
     [[nodiscard]] Result<ConstraintState> constraint_state(ConstraintHandle handle) const;
     /// Disabled constraints are skipped by the solver (kept for a later re-enable).
     [[nodiscard]] Result<void> set_constraint_enabled(ConstraintHandle handle, bool enabled);
+    /// Item 195: drives a motorized Hinge (rad) / Slider (m) toward `target` (clamped to its limits)
+    /// and wakes its bodies. Error for constraints created without motor_frequency_hz.
+    [[nodiscard]] Result<void> set_constraint_motor_target(ConstraintHandle handle, f32 target);
     /// Body created for an ECS entity by sync_from_ecs (nullopt = none).
     [[nodiscard]] std::optional<BodyHandle> body_of_entity(u64 entity) const;
     [[nodiscard]] Result<BodyMassInfo> body_mass(BodyHandle handle) const;

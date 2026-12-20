@@ -1,0 +1,53 @@
+{
+ "segments": 20,
+ "materials": {
+  "chrome": {
+   "base_color": [
+    0.75,
+    0.76,
+    0.78,
+    1
+   ],
+   "metallic": 1.0,
+   "roughness": 0.12
+  }
+ },
+ "lint": {
+  "require_ground": false
+ },
+ "parts": [
+  {
+   "name": "rod",
+   "material": "chrome",
+   "shape": {
+    "op": "union",
+    "children": [
+     {
+      "op": "cylinder",
+      "radius": 0.03,
+      "height": 0.6,
+      "segments": 20,
+      "center": false
+     },
+     {
+      "op": "translate",
+      "offset": [
+       0,
+       0.6,
+       0
+      ],
+      "children": [
+       {
+        "op": "cylinder",
+        "radius": 0.05,
+        "height": 0.05,
+        "segments": 20,
+        "center": false
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

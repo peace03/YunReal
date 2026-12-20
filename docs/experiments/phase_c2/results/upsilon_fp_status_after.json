@@ -1,0 +1,89 @@
+{
+ "active": true,
+ "interactor": "Player",
+ "hovered": "ValveWheel",
+ "hovered_kind": "valve",
+ "grabbed": "",
+ "captures_mouse": false,
+ "mechanisms": 6,
+ "hand": [
+  -1.135786,
+  1.1829731,
+  -8.65988
+ ],
+ "grab_separation_m": 0.005362944,
+ "grab_force_n": 114.79256,
+ "impacts_played": 4,
+ "impacts_limited": 0,
+ "interact_ms": 2.6392000000000007,
+ "impact_audio_ms": 0.011199999999999996,
+ "impact_audio_ms_max": 0.08000000000000003,
+ "render_interpolation": false,
+ "render_alpha": 1,
+ "events": [
+  {
+   "kind": "door_opening",
+   "entity": "DoorB2",
+   "value": 0
+  }
+ ],
+ "interactables": [
+  {
+   "entity": "ValveWheel",
+   "kind": "valve",
+   "value": -4.5228314,
+   "done": true
+  },
+  {
+   "entity": "CabinetDrawer",
+   "kind": "drawer",
+   "value": 0,
+   "done": false
+  },
+  {
+   "entity": "Crate",
+   "kind": "prop",
+   "value": 0,
+   "done": false
+  },
+  {
+   "entity": "CrateB",
+   "kind": "prop",
+   "value": 0,
+   "done": false
+  },
+  {
+   "entity": "Canister",
+   "kind": "prop",
+   "value": 0,
+   "done": false
+  },
+  {
+   "entity": "CablePlug",
+   "kind": "cable_plug",
+   "value": 2.8976076,
+   "done": false
+  }
+ ],
+ "machines": {
+  "doors": 1,
+  "pistons": 2,
+  "cables": 4,
+  "cable_particles": 86,
+  "cable_contacts": 108,
+  "cable_max_stretch": 0.037367582,
+  "cable_non_finite": false,
+  "cables_sleeping": 0,
+  "cable_candidates": 3,
+  "cable_rms_speed": 0.03831602,
+  "machines_ms": 0.011,
+  "cables_ms": 0.0915,
+  "pressure_doors": [
+   {
+    "entity": "DoorB2",
+    "state": "opening",
+    "open_fraction": 0.91571194
+   }
+  ]
+ }
+}

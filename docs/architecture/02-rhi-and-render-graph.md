@@ -111,3 +111,9 @@
 - **상수**: UBO 링 64 × 256 B(`WeatherConstantsGpu`), 시뮬레이션 패스 콜백 안에서 올립니다. 바람 속도는 식생 바람 방향 × 3 × 세기(m/s), 시간 정지(`particles_frozen`) 중에는 dt = 0입니다.
 - **FFT 바다 상수**: `WaterFftConstantsGpu`가 48 B로 늘었습니다(`float4 weather`, x = 날씨 진폭 배율, 날씨가 없으면 1.0이라 스펙트럼 출력이 비트 동일).
 - 비용·전후 캡처: `docs/experiments/phase_b3/LOG.md`.
+
+## 10. 다이제틱 단말기·케이블 그리기·시선 디버그 뷰 (항목 195)
+- **다이제틱 화면 패스**(`render/diegetic_screen.hpp`): 장면에 활성 `DiegeticScreen`이 있을 때만 `diegetic_screens` Compute 패스 하나를 그림자·G-Buffer 앞에 등록합니다. 화면마다 RGBA8 텍스처(외부 import라 RDG 컬링 대상이 아님)에 `columns`×`rows` 셀을 MSDF 글리프(`asset::MsdfAtlas`, 3채널 중앙값 거리)로 그리고 스캔라인·비네트·커서를 더합니다. 내용(셀 코드·색)이 바뀐 화면만 다시 그립니다. 재질은 `rtt://<name>` 텍스처 경로로 이 텍스처를 발광 맵 등으로 샘플합니다. 화면이 없으면 패스·리소스가 없습니다(비트 동일).
+- **MSDF 글꼴**(`asset/msdf_font.hpp`): TTF 윤곽을 stb_truetype로 읽어 글리프마다 가장자리 색칠 후 3채널 부호 거리를 계산합니다. 같은 셀 크기에서 SDF보다 모서리 오차가 작습니다(측정: `docs/experiments/phase_c2/LOG.md`).
+- **케이블·추가 드로**: `Cable`은 런타임 `collect_extra_draws`가 세그먼트마다 반지름만큼 겹치는 원기둥(`procedural://cylinder`) 드로를 만들어(꺾임에 틈 없음) 일반 메시와 같은 배처에 넣습니다(새 패스 없음, 직전 행렬로 모션 벡터 유지). 1인칭 팔(`Interactor.show_hand`)도 같은 경로입니다.
+- **시선 디버그 뷰**: `PostProcessVolume.debug_view`가 0이 아니면 AgX 톤맵 끝(`gaze_debug_view`, `TonemapConstants.debug_view`)에서 표시 색을 L* 흑백(1)·채도 히트맵(2)·L* 5단 존(3)으로 바꿉니다. 0이면 분기만 지나므로 출력이 비트 동일합니다.

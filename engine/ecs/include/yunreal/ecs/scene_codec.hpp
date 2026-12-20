@@ -57,6 +57,10 @@ struct SceneComponents {
     std::optional<Interactable> interactable;
     std::optional<Interactor> interactor;
     std::optional<ImpactAudio> impact_audio;
+    std::optional<HydraulicPiston> hydraulic_piston;
+    std::optional<PressureDoor> pressure_door;
+    std::optional<Cable> cable;
+    std::optional<DiegeticScreen> diegetic_screen;
 };
 
 struct SceneEntityDesc {
@@ -151,7 +155,11 @@ struct glz::meta<yr::ecs::SceneComponents> {
         "Weather", &T::weather,
         "Interactable", &T::interactable,
         "Interactor", &T::interactor,
-        "ImpactAudio", &T::impact_audio);
+        "ImpactAudio", &T::impact_audio,
+        "HydraulicPiston", &T::hydraulic_piston,
+        "PressureDoor", &T::pressure_door,
+        "Cable", &T::cable,
+        "DiegeticScreen", &T::diegetic_screen);
 };
 
 template <>

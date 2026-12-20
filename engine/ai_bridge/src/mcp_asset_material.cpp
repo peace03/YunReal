@@ -267,7 +267,8 @@ constexpr std::array<std::string_view, 8> kTextureSlots = {
         path = stored_form(path, *resolved, scene_dir);
         return {};
     };
-    if (p.mesh && *p.mesh != "procedural://cube" && *p.mesh != "procedural://uv_sphere") {
+    if (p.mesh && *p.mesh != "procedural://cube" && *p.mesh != "procedural://uv_sphere" &&
+        *p.mesh != "procedural://cylinder") {
         if (auto r = check(*p.mesh, {".gltf", ".glb"}, "mesh"); !r) {
             return std::unexpected(r.error());
         }

@@ -7,6 +7,7 @@
 #include "yunreal/ecs/components.hpp"
 #include "yunreal/ecs/transform_math.hpp"
 
+#include <array>
 #include <limits>
 #include <chrono>
 #include <cmath>
@@ -420,6 +421,8 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     update_water_rt_scene();
 #endif
     zone_collect_view.end();
+    // Item 195: diegetic screen textures exist before materials resolve "rtt://" paths.
+    update_diegetic_screens();
     // 2. Collect draw items (PBR + optional RT-GI / Meshlets).
     YR_PROFILE_ZONE(zone_collect_draws, "collect_draws");
     std::vector<render::PbrDrawItem> draws;
@@ -435,9 +438,26 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     const f32 lod_fov_scale = std::tan(glm::radians(30.0f)) /
                               std::tan(glm::radians(std::clamp(cam_cfg.fov_deg, 1.0f, 170.0f)) * 0.5f);
     detail::advance_material_cache_frame();
+    // Every texture slot of every drawn part asks for its handle; the cache key below allocates, so
+    // repeats within this frame are answered from the native path (no copy on a hit).
+    std::array<std::unordered_map<std::filesystem::path::string_type, rhi::TextureHandle>, 4> frame_textures;
     const detail::MaterialTextureLoaderScope material_textures(
-        [this](const std::filesystem::path& path, bool srgb, bool cutout) {
-            return get_or_upload_texture(path, srgb, nullptr, 0, cutout);
+        [this, &frame_textures](const std::filesystem::path& path, bool srgb, bool cutout) {
+            auto& memo = frame_textures[(srgb ? 2u : 0u) + (cutout ? 1u : 0u)];
+            if (const auto it = memo.find(path.native()); it != memo.end()) {
+                return it->second;
+            }
+            // Item 195 diegetic screen: test the native string in place (this runs for every texture
+            // slot of every draw, so no per-call UTF-8 copy).
+            using Ch = std::filesystem::path::value_type;
+            static constexpr Ch kRtt[] = {'r', 't', 't', ':', '/', '/'};
+            if (std::basic_string_view<Ch>(path.native()).starts_with(std::basic_string_view<Ch>(kRtt, 6))) {
+                const std::string p = detail::path_to_utf8(path);
+                return rtt_texture(std::string_view(p).substr(6));
+            }
+            const rhi::TextureHandle handle = get_or_upload_texture(path, srgb, nullptr, 0, cutout);
+            memo.emplace(path.native(), handle);
+            return handle;
         });
     world.raw().each([&](flecs::entity e, const ecs::Transform& tr, const ecs::MeshRenderer& mr) {
         if (mesh_err.has_value() || !mr.visible) {
@@ -586,6 +606,29 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     if (mesh_err.has_value()) {
         return std::unexpected(*mesh_err);
     }
+    {
+        // Item 195 render-only draws (XPBD cable segments, first-person arm): none without them.
+        std::vector<ExtraDraw> extra;
+        collect_extra_draws(extra);
+        for (const ExtraDraw& x : extra) {
+            auto model_res = get_or_upload_model(x.mesh);
+            if (!model_res || (*model_res)->meshes.empty()) continue;
+            const CachedGpuMesh& cached = (*model_res)->meshes.front();
+            if (!cached.vb.is_valid() || !cached.ib.is_valid()) continue;
+            render::PbrMaterialData mat{};
+            detail::apply_material_file(active_scene_dir, x.material, mat);
+            if (x.tint[3] > 0.0f && x.material.empty()) {
+                mat.base_color_factor = {x.tint[0], x.tint[1], x.tint[2], 1.0f};
+                mat.roughness_factor = 0.7f;
+                mat.metallic_factor = 0.0f;
+            }
+            const auto prev_it = prev_model_matrices.find(x.motion_key);
+            const auto prev_arr = prev_it != prev_model_matrices.end() ? prev_it->second : x.model;
+            prev_model_matrices[x.motion_key] = x.model;
+            batcher.add(cached.vb, cached.ib, 0, static_cast<u32>(cached.cpu_mesh.indices.size()), mat, x.model,
+                        prev_arr, std::nullopt);
+        }
+    }
 
     zone_collect_draws.end();
     // 3. Build, compile, and execute the primary PBR + PostFX (+ optional RT-GI) RenderGraph.
@@ -715,6 +758,11 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     }
 #endif
     zone_pbr_register.end();
+    if (!screen_frames.empty()) { // item 195: only screens whose text changed
+        if (auto r = screens.register_with_rdg(render_graph, screen_frames); !r) {
+            return std::unexpected(r.error());
+        }
+    }
     YR_PROFILE_ZONE(zone_postfx_register, "postfx_register_with_rdg");
     if (auto r = postfx_pipeline.register_with_rdg(render_graph, postfx_settings, camera, color_lut); !r) {
         return std::unexpected(r.error());

@@ -124,6 +124,18 @@ void apply_components(flecs::entity e, const SceneComponents& sc) {
     if (sc.impact_audio.has_value()) {
         e.set<ImpactAudio>(*sc.impact_audio);
     }
+    if (sc.hydraulic_piston.has_value()) {
+        e.set<HydraulicPiston>(*sc.hydraulic_piston);
+    }
+    if (sc.pressure_door.has_value()) {
+        e.set<PressureDoor>(*sc.pressure_door);
+    }
+    if (sc.cable.has_value()) {
+        e.set<Cable>(*sc.cable);
+    }
+    if (sc.diegetic_screen.has_value()) {
+        e.set<DiegeticScreen>(*sc.diegetic_screen);
+    }
 }
 
 SceneComponents extract_entity_components(flecs::entity e,
@@ -264,6 +276,22 @@ SceneComponents extract_entity_components(flecs::entity e,
     }
     if (has_comp.template operator()<ImpactAudio>()) {
         sc.impact_audio = e.get<ImpactAudio>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<HydraulicPiston>()) {
+        sc.hydraulic_piston = e.get<HydraulicPiston>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<PressureDoor>()) {
+        sc.pressure_door = e.get<PressureDoor>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<Cable>()) {
+        sc.cable = e.get<Cable>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<DiegeticScreen>()) {
+        sc.diegetic_screen = e.get<DiegeticScreen>();
         out_has_comps = true;
     }
     if (has_comp.template operator()<VfxEffect>()) {

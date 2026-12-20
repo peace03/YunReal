@@ -1,0 +1,37 @@
+{
+ "width": 1920,
+ "height": 1080,
+ "passed": 1,
+ "failed": 0,
+ "all_pass": true,
+ "results": [
+  {
+   "label": "door approach -> terminal (route)",
+   "from": "ViewDoorApproach",
+   "target": "TerminalScreen",
+   "ok": true,
+   "error": "",
+   "distance_m": 17.56041,
+   "rays": 64,
+   "rays_visible": 64,
+   "visible_fraction": 1,
+   "first_blocker": "",
+   "in_frustum": true,
+   "screen_occupancy": 0.00046257596,
+   "center_screen": [
+    0.5,
+    0.5048798
+   ],
+   "center_offset": 0.009759548,
+   "thirds_distance": 0.23227738,
+   "framing": "centered",
+   "screen_rect": [
+    0.4896696,
+    0.49371925,
+    0.5103304,
+    0.5161083
+   ],
+   "pass": true
+  }
+ ]
+}

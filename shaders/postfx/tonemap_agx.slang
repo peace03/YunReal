@@ -21,7 +21,8 @@ cbuffer TonemapConstants {
     uint flare_enabled;
     float film_grain;  // item 176: 0 = off
     uint grain_frame;
-    float2 grain_pad;
+    uint debug_view;   // item 195: 0 off, 1 value check (L*), 2 saturation heat map, 3 value zones
+    float grain_pad;
 };
 
 [[vk::binding(1, 0)]]
@@ -237,6 +238,52 @@ float grain_noise(uint2 p, uint frame, uint salt) {
     return float(h) * (1.0f / 4294967296.0f) - 0.5f;
 }
 
+// Item 195 gaze-design debug views of the final (display-referred) image.
+// Perceptual lightness L* (CIE 1976) of an sRGB colour, 0..1.
+float srgb_channel_to_linear(float c) {
+    return c <= 0.04045f ? c / 12.92f : pow((c + 0.055f) / 1.055f, 2.4f);
+}
+
+float lightness_lstar(float3 srgb) {
+    float3 lin = float3(srgb_channel_to_linear(srgb.r), srgb_channel_to_linear(srgb.g), srgb_channel_to_linear(srgb.b));
+    float y = dot(lin, float3(0.2126f, 0.7152f, 0.0722f));
+    float f = y > 0.008856f ? pow(y, 1.0f / 3.0f) : (7.787f * y + 16.0f / 116.0f);
+    return saturate((116.0f * f - 16.0f) / 100.0f);
+}
+
+float3 heat_ramp(float t) {
+    // black -> blue -> green -> yellow -> red
+    t = saturate(t);
+    float3 c0 = float3(0.0f, 0.0f, 0.0f);
+    float3 c1 = float3(0.05f, 0.15f, 0.9f);
+    float3 c2 = float3(0.1f, 0.85f, 0.2f);
+    float3 c3 = float3(1.0f, 0.9f, 0.1f);
+    float3 c4 = float3(1.0f, 0.1f, 0.05f);
+    float s = t * 4.0f;
+    if (s < 1.0f) return lerp(c0, c1, s);
+    if (s < 2.0f) return lerp(c1, c2, s - 1.0f);
+    if (s < 3.0f) return lerp(c2, c3, s - 2.0f);
+    return lerp(c3, c4, s - 3.0f);
+}
+
+float3 gaze_debug_view(float3 srgb, uint mode) {
+    float l = lightness_lstar(srgb);
+    if (mode == 1u) {
+        return float3(l, l, l);
+    }
+    if (mode == 2u) {
+        float mx = max(srgb.r, max(srgb.g, srgb.b));
+        float mn = min(srgb.r, min(srgb.g, srgb.b));
+        float sat = mx > 1e-4f ? (mx - mn) / mx : 0.0f;
+        // Unlit (near-black) pixels carry no visible colour: weight by brightness so noise in the
+        // shadows does not read as saturated.
+        return heat_ramp(sat * smoothstep(0.02f, 0.12f, mx));
+    }
+    // 5 value zones (notan-like grouping): 0-20-40-60-80-100 L*.
+    float zone = floor(min(l, 0.9999f) * 5.0f) / 4.0f;
+    return float3(zone, zone, zone);
+}
+
 float3 apply_film_grain(float3 srgb, uint2 p) {
     float g = grain_noise(p, grain_frame, 0u) * 0.7f + grain_noise(p >> 1u, grain_frame, 1u) * 0.3f;
     float3 chroma = float3(grain_noise(p, grain_frame, 2u), grain_noise(p, grain_frame, 3u),
@@ -292,6 +339,10 @@ void cs_tonemap_agx(uint3 gid : SV_DispatchThreadID) {
 
     if (film_grain > 0.0f) {
         srgb = apply_film_grain(srgb, gid.xy);
+    }
+
+    if (debug_view != 0u) {
+        srgb = gaze_debug_view(saturate(srgb), debug_view);
     }
 
     out_ldr[gid.xy] = float4(saturate(srgb), 1.0f);

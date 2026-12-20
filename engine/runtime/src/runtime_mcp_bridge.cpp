@@ -454,6 +454,10 @@ void EngineRuntime::Impl::bind_mcp_tools(EngineRuntime& runtime) {
     hooks.physics_stats = [this](std::string_view) -> Result<std::string> { return physics_stats_json(); };
     hooks.level_sightline = [this](std::string_view params) -> Result<std::string> { return sightline_json(params); };
 
+    // Item 195: ECS delta saves.
+    hooks.scene_save_delta = [this](std::string_view params) { return scene_delta_json(params, true); };
+    hooks.scene_load_delta = [this](std::string_view params) { return scene_delta_json(params, false); };
+
     // 12. scene.checkpoint
     hooks.checkpoint_scene = [this, snapshot_scene](std::string_view params) -> Result<std::string> {
         auto p = mcp_bridge_detail::parse_params<mcp_bridge_detail::LabelParams>(

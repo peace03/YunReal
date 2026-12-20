@@ -189,6 +189,15 @@ void present_frame(rhi::IRhiDevice& device,
         yr::log_error("Swapchain blit failed: " + r.error().message);
     }
     hud.set_camera(runtime.camera_view());
+    {
+        // Item 195: reticle from the interaction layer (hover / grab of the last sim step).
+        const runtime::InteractionInfo info = runtime.interaction_info(false);
+        using Icon = PlayerHudOverlay::HandIcon;
+        hud.set_hand_icon(info.interactor.empty() ? Icon::None
+                          : !info.grabbed.empty()  ? Icon::Grab
+                          : !info.hovered.empty()  ? Icon::Open
+                                                   : Icon::Dot);
+    }
     if (auto r = hud.render(device, *target, blitter.target_format(), fb_w, fb_h); !r) {
         yr::log_warn("HUD render failed: " + r.error().message);
     }

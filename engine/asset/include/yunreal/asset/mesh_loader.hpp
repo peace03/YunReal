@@ -118,6 +118,10 @@ struct SceneAsset {
                                                     u32 rings = 24,
                                                     u32 sectors = 32);
 
+/// Item 195: capped cylinder along +Y (radius, y in [-height/2, height/2]) with smooth sides,
+/// flat caps, normals, tangents and UVs ("procedural://cylinder": radius 0.5, height 1).
+[[nodiscard]] MeshAsset create_procedural_cylinder(f32 radius = 0.5f, f32 height = 1.0f, u32 sectors = 16);
+
 /// Per-vertex glTF-convention tangents from TEXCOORD_0 (meshoptimizer, MikkTSpace-like per-corner
 /// tangents): B = cross(N, T) * w points up the image (normal-map green +Y). Vertices whose corners
 /// disagree (mirrored UV seams) are split; `colors` stay parallel. `submeshes` lists the ranges

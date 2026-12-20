@@ -1,0 +1,115 @@
+{
+ "segments": 16,
+ "materials": {
+  "dark": {
+   "base_color": [
+    0.08,
+    0.085,
+    0.09,
+    1
+   ],
+   "metallic": 0.7,
+   "roughness": 0.5
+  }
+ },
+ "lint": {
+  "require_ground": false
+ },
+ "parts": [
+  {
+   "name": "housing",
+   "material": "dark",
+   "shape": {
+    "op": "difference",
+    "children": [
+     {
+      "op": "box",
+      "size": [
+       0.42,
+       0.14,
+       0.08
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       -0.13,
+       0,
+       0.04
+      ],
+      "children": [
+       {
+        "op": "rotate",
+        "degrees": [
+         90,
+         0,
+         0
+        ],
+        "children": [
+         {
+          "op": "cylinder",
+          "radius": 0.04,
+          "height": 0.06,
+          "segments": 16
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       0,
+       0,
+       0.04
+      ],
+      "children": [
+       {
+        "op": "rotate",
+        "degrees": [
+         90,
+         0,
+         0
+        ],
+        "children": [
+         {
+          "op": "cylinder",
+          "radius": 0.04,
+          "height": 0.06,
+          "segments": 16
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       0.13,
+       0,
+       0.04
+      ],
+      "children": [
+       {
+        "op": "rotate",
+        "degrees": [
+         90,
+         0,
+         0
+        ],
+        "children": [
+         {
+          "op": "cylinder",
+          "radius": 0.04,
+          "height": 0.06,
+          "segments": 16
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

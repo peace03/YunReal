@@ -1,0 +1,58 @@
+{
+   "source_path": "assets/meshes/valve_wheel.glb",
+   "unit": "meters",
+   "scale": 1,
+   "pivot_offset": [
+      0,
+      0.3,
+      0
+   ],
+   "size_m": [
+      0.09,
+      0.6,
+      0.6
+   ],
+   "triangles": 376,
+   "lods": [
+      {
+         "triangles": 376,
+         "target_error": 0
+      },
+      {
+         "triangles": 272,
+         "target_error": 0.01
+      },
+      {
+         "triangles": 150,
+         "target_error": 0.05
+      }
+   ],
+   "collider_shape": "convex",
+   "collider_center": [
+      0,
+      0,
+      0
+   ],
+   "collider_half_extents": [
+      0,
+      0,
+      0
+   ],
+   "collider_radius": 0,
+   "collider_height": 0,
+   "hull_count": 8,
+   "hull_volume_m3": 0.017163834,
+   "mesh_volume_m3": 0.006700203,
+   "proxy_volume_m3": 0.010484864,
+   "fit_ratio": 1.5648577,
+   "mass_kg": 4.1939454,
+   "decompose_ms": 1021.9489,
+   "material_fixes": [],
+   "entity_path": "assets/conditioned/valve_wheel.entity.json",
+   "collision_path": "assets/conditioned/valve_wheel.collision.glb",
+   "provenance_path": "assets/conditioned/valve_wheel.provenance.json",
+   "warnings": [
+      "material 'red': metallic between 0.2 and 0.8 (mixed texel?)",
+      "material 'steel': metallic between 0.2 and 0.8 (mixed texel?)"
+   ]
+}

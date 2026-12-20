@@ -1,0 +1,15 @@
+{
+  "format": "yun.provenance",
+  "version": "1.0",
+  "asset": "terminal_console",
+  "source": "assets/meshes/terminal_console.glb",
+  "license": "self-generated",
+  "author": "YunReal item 195",
+  "source_url": "",
+  "title": "Upsilon kit: terminal_console (manifold CSG recipe assets/recipes/terminal_console.json)",
+  "tool": "yr::asset::condition_asset 1.0 (V-HACD 4.1 BSD-3-Clause for hulls)",
+  "unit": "meters",
+  "scale": 1,
+  "collider": "mesh",
+  "hulls": 0
+}

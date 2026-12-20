@@ -229,6 +229,11 @@ void reload_entry(CacheEntry& entry, const std::filesystem::path& scene_dir) {
             issue("invalid_texture_ref", slot.name, {}, std::string("texture '") + slot.name + "' has no usable path");
             continue;
         }
+        if (ref->path.starts_with("rtt://")) { // item 195: diegetic screen texture, resolved per frame
+            entry.textures.push_back({.slot = &slot, .path = detail::path_from_utf8(ref->path), .srgb = false,
+                                      .authored = ref->path});
+            continue;
+        }
         std::filesystem::path tex_path = detail::resolve_scene_asset_path(scene_dir, ref->path);
         if (tex_path.empty()) {
             // Self-contained asset folders (the generated-asset bridge) name files next to the material.
@@ -257,10 +262,19 @@ void reload_entry(CacheEntry& entry, const std::filesystem::path& scene_dir) {
 /// The cache entry of `mat_rel_path`, validated against the file once per frame.
 const CacheEntry& lookup(const std::filesystem::path& scene_dir, const std::string& mat_rel_path) {
     const u64 frame = g_frame.load(std::memory_order_relaxed);
-    std::string key = detail::path_to_utf8(scene_dir);
-    key.push_back('\n');
-    key += mat_rel_path;
-    CacheEntry& entry = g_cache[key];
+    // Called for every drawn part every frame (g_cache_mutex held): the key is rebuilt in a reused
+    // buffer and the scene directory converted to UTF-8 only when it changes, so a hit allocates nothing.
+    thread_local std::filesystem::path::string_type t_dir_native;
+    thread_local std::string t_dir_utf8;
+    thread_local std::string t_key;
+    if (scene_dir.native() != t_dir_native) {
+        t_dir_native = scene_dir.native();
+        t_dir_utf8 = detail::path_to_utf8(scene_dir);
+    }
+    t_key.assign(t_dir_utf8);
+    t_key.push_back('\n');
+    t_key += mat_rel_path;
+    CacheEntry& entry = g_cache[t_key];
     if (entry.checked_frame != frame) {
         entry.checked_frame = frame;
         if (entry.resolved.empty()) {

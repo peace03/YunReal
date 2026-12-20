@@ -776,16 +776,23 @@ void register_default_tools(IMcpToolRegistry& registry,
                                           "Failed to parse " + name + " parameters.");
                     }
                     auto& obj = doc.get_object();
-                    if (auto it = obj.find("replay_path"); it != obj.end()) {
+                    bool rewritten = false;
+                    // Item 195: scene.save_delta / scene.load_delta guard "path" the same way.
+                    for (const char* key : {"replay_path", "path"}) {
+                        auto it = obj.find(key);
+                        if (it == obj.end()) continue;
                         if (!it->second.is_string()) {
                             return make_error(ErrorCode::InvalidArgument,
-                                              "replay_path must be a string.");
+                                              std::string(key) + " must be a string.");
                         }
                         std::string path = it->second.get_string();
                         if (auto ok = guard_path(hooks, path); !ok) {
                             return std::unexpected(ok.error());
                         }
                         it->second = path;
+                        rewritten = true;
+                    }
+                    if (rewritten) {
                         params.clear();
                         if (glz::write_json(doc, params)) {
                             return make_error(ErrorCode::ParseError,
@@ -882,6 +889,20 @@ void register_default_tools(IMcpToolRegistry& registry,
         "Restores the live scene from a checkpoint id (latest when omitted), dropping newer ones.",
         R"({"type":"object","properties":{"id":{"type":"string"}}})",
         hooks.rollback_scene, true, false);
+    register_hook_tool(
+        "scene.save_delta",
+        "Item 195 ECS delta save: diffs the live world against the active scene file (re-loaded and "
+        "normalised as the baseline) and writes only changed entities (RFC 7386 merge patch per entity "
+        "id), added / removed entities and a settings patch to `path` (yun.scene.delta). Returns bytes "
+        "(delta vs full save), counts and ms.",
+        R"({"type":"object","properties":{"path":{"type":"string"}},"required":["path"]})",
+        hooks.scene_save_delta, false, true);
+    register_hook_tool(
+        "scene.load_delta",
+        "Item 195: re-activates the active scene file with a yun.scene.delta from `path` applied on top "
+        "(baseline + delta). Restores the previous live scene if the merged document fails to load.",
+        R"({"type":"object","properties":{"path":{"type":"string"}},"required":["path"]})",
+        hooks.scene_load_delta, true, true);
     register_hook_tool(
         "sim.playtest",
         "Runs a headless replay playtest on the live scene and returns a PlaytestReport.",

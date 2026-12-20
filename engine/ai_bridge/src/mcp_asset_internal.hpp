@@ -197,6 +197,9 @@ template <class T>
 [[nodiscard]] Result<std::string> import_asset(const McpEngineHooks& hooks,
                                                const fs::path& scene_dir,
                                                const ImportParams& p);
+/// Item 195 (mcp_asset_condition.cpp).
+[[nodiscard]] Result<std::string> condition_asset_tool(const McpEngineHooks& hooks, const fs::path& scene_dir,
+                                                       std::string_view params_json);
 [[nodiscard]] Result<std::string> convert_generated(const McpEngineHooks& hooks,
                                                     const fs::path& scene_dir,
                                                     const ConvertParams& p);

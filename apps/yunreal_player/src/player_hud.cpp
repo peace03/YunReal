@@ -277,6 +277,32 @@ Result<void> PlayerHudOverlay::render(rhi::IRhiDevice& device,
         }
     }
 
+    // Item 195 interaction reticle (screen centre).
+    if (hand_icon_ != HandIcon::None) {
+        const ImVec2 c(0.5f * static_cast<f32>(width), 0.5f * static_cast<f32>(height));
+        const ImU32 white = ui_color({1.0f, 1.0f, 1.0f, 0.85f});
+        const ImU32 shade = ui_color({0.0f, 0.0f, 0.0f, 0.45f});
+        if (hand_icon_ == HandIcon::Dot) {
+            list->AddCircleFilled(c, 3.5f * ui, shade);
+            list->AddCircleFilled(c, 2.2f * ui, white);
+        } else {
+            // Palm + four fingers (open) or a fist (grab).
+            const bool open = hand_icon_ == HandIcon::Open;
+            const f32 r = 7.0f * ui;
+            list->AddCircleFilled(ImVec2(c.x, c.y + 3.0f * ui), r + 1.5f * ui, shade);
+            list->AddCircleFilled(ImVec2(c.x, c.y + 3.0f * ui), r, white);
+            for (int i = 0; i < 4; ++i) {
+                const f32 x = c.x + (static_cast<f32>(i) - 1.5f) * 3.6f * ui;
+                const f32 top = c.y - (open ? (i == 1 || i == 2 ? 11.0f : 9.0f) : 2.5f) * ui;
+                list->AddLine(ImVec2(x, c.y), ImVec2(x, top), shade, 3.6f * ui);
+                list->AddLine(ImVec2(x, c.y), ImVec2(x, top), white, 2.2f * ui);
+            }
+            if (open) {
+                list->AddLine(ImVec2(c.x - 6.5f * ui, c.y + 4.0f * ui), ImVec2(c.x - 11.0f * ui, c.y - 1.0f * ui), white, 2.2f * ui);
+            }
+        }
+    }
+
     // Toasts: newest at the bottom of a stack hugging the top-right corner.
     f32 y = 24.0f * ui;
     for (const Toast& t : toasts_) {

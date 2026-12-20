@@ -46,6 +46,11 @@ const std::vector<ProceduralPresetInfo>& procedural_presets() {
           {"size", 0.5f, 0.0f, 1.0f, "effective mass"},
           {"hardness", 0.8f, 0.0f, 1.0f, ""}},
          0.9f},
+        {"steam", "Item 195 pressure release one-shot: a sharp valve crack, then a high-passed hiss with a low "
+                  "rush that bleeds off over len (2.5 s); pressure sets level and brightness.",
+         false,
+         {{"pressure", 0.7f, 0.0f, 1.0f, "PressureDoor equalizing"}},
+         2.5f},
     };
     return presets;
 }
@@ -151,6 +156,17 @@ i16 impact_chain(Builder& b, i16 strength, i16 size, i16 hard) {
     return b.mul(b.sum(b.mulk(click, 0.5f), b.mulk(b.sum(ring_hi, ring_mid, ring_lo), 0.22f), b.mulk(thud, 0.5f)), level);
 }
 
+i16 steam_chain(Builder& b, i16 pressure) {
+    const i16 trig = b.add(Op::Trig);
+    const i16 level = b.map(b.pow(pressure, 0.8f), 0.8f, 0.2f);
+    const i16 crack = b.mul(b.filterk(Op::Bp, b.add(Op::White), 2600.0f, 1.2f), b.add(Op::Env, {trig, -1, -1}, {0.001f, 0.05f, 0.0f}));
+    const i16 bleed = b.add(Op::Env, {trig, -1, -1}, {0.04f, 1.6f, 0.0f});
+    const i16 flutter = b.map(b.add(Op::SmoothNoise, {}, {9.0f}), 0.15f, 0.85f);
+    const i16 hiss = b.mul(b.filter(Op::Hp, b.add(Op::White), b.map(pressure, 2500.0f, 2000.0f), 0.7f), b.mul(bleed, flutter));
+    const i16 rush = b.mul(b.filterk(Op::Lp, b.add(Op::Pink), 450.0f, 0.7f), bleed);
+    return b.mul(b.sum(b.mulk(crack, 0.6f), b.mulk(hiss, 0.45f), b.mulk(rush, 0.35f)), level);
+}
+
 i16 footsteps_chain(Builder& b, i16 hard, i16 wet, i16 speed) {
     const i16 trig = b.add(Op::Trig);
     const i16 level = b.add(Op::Tanh, {b.map(speed, 0.6f, 0.1f)}, {1.0f});
@@ -178,11 +194,13 @@ GraphDesc build_preset(const ProceduralSpec& spec, bool stereo) {
         if (n == "rain") return rain_chain(b, p0, p1, p2);
         if (n == "waterfall") return waterfall_chain(b, p0, p1, p2);
         if (n == "impact") return impact_chain(b, p0, p1, p2);
+        if (n == "steam") return steam_chain(b, p0);
         return footsteps_chain(b, p0, p1, p2);
     };
     b.g.out_l = chain();
     // Stereo: a second chain with its own noise states (decorrelated); shared parameters/trigger.
-    if (stereo && spec.preset != "footsteps" && spec.preset != "impact") b.g.out_r = chain();
+    if (stereo && spec.preset != "footsteps" && spec.preset != "impact" &&
+        spec.preset != "steam") b.g.out_r = chain();
     return std::move(b.g);
 }
 

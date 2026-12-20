@@ -38,6 +38,12 @@ struct ConstraintDesc {
     f32 spring_frequency_hz = 0.0f; ///< Distance: soft limits (0 = rigid); Spring: drive frequency (> 0)
     f32 spring_damping = 1.0f;
     f32 max_force = 0.0f;           ///< Spring: per-axis motor force limit in N (0 = unlimited)
+    /// Item 195 Hinge / Slider position motor (machines: pressure doors, pistons). 0 = no motor
+    /// (the joint stays passive); > 0 = spring frequency of the drive toward the target set with
+    /// PhysicsWorld::set_constraint_motor_target (initially the creation pose).
+    f32 motor_frequency_hz = 0.0f;
+    f32 motor_damping = 1.0f;
+    f32 motor_max_force = 0.0f;     ///< Slider N / Hinge N*m drive limit (0 = unlimited)
 };
 
 struct ConstraintState {

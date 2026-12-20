@@ -38,7 +38,7 @@ TEST_CASE("175 procedural clip ids parse presets, fixed parameters and reject ju
     CHECK_FALSE(parse_procedural_clip("proc:wind?bogus=1").has_value());
     CHECK_FALSE(parse_procedural_clip("proc:wind?strength=nan").has_value());
     CHECK_FALSE(parse_procedural_clip("proc:wind?strength").has_value());
-    REQUIRE(procedural_presets().size() == 7);
+    REQUIRE(procedural_presets().size() == 8);
     // Engine drive binding (audio_gather.cpp) relies on this order.
     const char* order[] = {"wind", "leaves", "waves", "rain", "waterfall", "footsteps", "impact"};
     for (usize i = 0; i < 7; ++i) CHECK(procedural_presets()[i].name == order[i]);

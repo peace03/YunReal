@@ -86,6 +86,9 @@ struct SightlineResult {
     f32 center_offset = 0.0f;             ///< |ndc| of the centre (0 = middle, 1 = edge)
     f32 thirds_distance = 0.0f;           ///< to the nearest rule-of-thirds point (screen units)
     std::string framing;                  ///< centered | thirds | free | edge | off_screen
+    /// Item 195: projected bounds rectangle (x0, y0, x1, y1), 0..1 (x right, y down), for image
+    /// analysis of captures (gaze contrast of the target against its surround).
+    std::array<f32, 4> screen_rect{};
     bool pass = false;
 };
 
@@ -216,6 +219,7 @@ struct Bounds {
         const f32 ax0 = std::clamp(x0, -1.0f, 1.0f), ax1 = std::clamp(x1, -1.0f, 1.0f);
         const f32 ay0 = std::clamp(y0, -1.0f, 1.0f), ay1 = std::clamp(y1, -1.0f, 1.0f);
         r.screen_occupancy = (std::max)(0.0f, ax1 - ax0) * (std::max)(0.0f, ay1 - ay0) / 4.0f;
+        r.screen_rect = {ax0 * 0.5f + 0.5f, 0.5f - ay1 * 0.5f, ax1 * 0.5f + 0.5f, 0.5f - ay0 * 0.5f};
         r.in_frustum = r.screen_occupancy > 0.0f && r.center_offset <= 1.0f;
     }
     if (!r.in_frustum) {

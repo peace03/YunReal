@@ -1,0 +1,172 @@
+{
+ "segments": 20,
+ "materials": {
+  "dark": {
+   "base_color": [
+    0.08,
+    0.085,
+    0.09,
+    1
+   ],
+   "metallic": 0.7,
+   "roughness": 0.5
+  },
+  "bulb": {
+   "base_color": [
+    0.9,
+    0.85,
+    0.7,
+    1
+   ],
+   "metallic": 0,
+   "roughness": 0.3,
+   "emissive": [
+    6.0,
+    5.2,
+    4.0
+   ]
+  }
+ },
+ "lint": {
+  "require_ground": false,
+  "allowed_overlaps": [
+   [
+    "base",
+    "bulb"
+   ],
+   [
+    "base",
+    "cage"
+   ],
+   [
+    "bulb",
+    "cage"
+   ]
+  ]
+ },
+ "parts": [
+  {
+   "name": "base",
+   "material": "dark",
+   "shape": {
+    "op": "cylinder",
+    "radius": 0.14,
+    "height": 0.05,
+    "segments": 20
+   }
+  },
+  {
+   "name": "bulb",
+   "material": "bulb",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0,
+     -0.09,
+     0
+    ],
+    "children": [
+     {
+      "op": "cylinder",
+      "radius": 0.06,
+      "height": 0.14,
+      "segments": 16
+     }
+    ]
+   }
+  },
+  {
+   "name": "cage",
+   "material": "dark",
+   "shape": {
+    "op": "union",
+    "children": [
+     {
+      "op": "translate",
+      "offset": [
+       0,
+       -0.09,
+       0
+      ],
+      "children": [
+       {
+        "op": "rotate",
+        "degrees": [
+         0,
+         0,
+         0
+        ],
+        "children": [
+         {
+          "op": "box",
+          "size": [
+           0.2,
+           0.16,
+           0.012
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       0,
+       -0.09,
+       0
+      ],
+      "children": [
+       {
+        "op": "rotate",
+        "degrees": [
+         0,
+         60,
+         0
+        ],
+        "children": [
+         {
+          "op": "box",
+          "size": [
+           0.2,
+           0.16,
+           0.012
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       0,
+       -0.09,
+       0
+      ],
+      "children": [
+       {
+        "op": "rotate",
+        "degrees": [
+         0,
+         120,
+         0
+        ],
+        "children": [
+         {
+          "op": "box",
+          "size": [
+           0.2,
+           0.16,
+           0.012
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

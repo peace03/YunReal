@@ -1,0 +1,772 @@
+{
+ "summary": {
+  "budget_file": "docs\\experiments\\phase_c1\\tools\\upsilon_budget.json",
+  "runs": 3,
+  "cases": {
+   "upsilon_core_player": {
+    "steady": {
+     "p50_ms": 3.7272,
+     "p95_ms": 4.2734,
+     "p99_ms": 5.1958,
+     "max_ms": 6.4411,
+     "p99_over_p50": 1.3940223223867785,
+     "hitch_pct": 0.0,
+     "heap_allocs_p50": 2166.0,
+     "heap_allocs_p99": 2166.0,
+     "heap_allocs_max": 2182.0,
+     "heap_bytes_p99": 500213.0,
+     "pipelines_steady": 0.0,
+     "validation_errors": 0.0
+    },
+    "steady_failures": [],
+    "gpu_background_pct": [
+     0,
+     0,
+     20
+    ]
+   }
+  }
+ },
+ "raw": {
+  "upsilon_core_player": [
+   {
+    "gpu_background_pct": 0,
+    "steady": {
+     "frame_index": 901,
+     "width": 1920,
+     "height": 1080,
+     "total_cpu_ms": 5.2783,
+     "total_gpu_ms": 4.751807946377085,
+     "vram_used_mb": 8018,
+     "validation_errors": 0,
+     "validation_layer_active": false,
+     "passes": [
+      {
+       "pass_name": "csm_cascade_0",
+       "gpu_time_ms": 0.03433600068092346,
+       "draw_calls": 8,
+       "triangles": 480,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "csm_cascade_1",
+       "gpu_time_ms": 0.041471997974440455,
+       "draw_calls": 8,
+       "triangles": 480,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "csm_cascade_2",
+       "gpu_time_ms": 0.023392000002786517,
+       "draw_calls": 8,
+       "triangles": 480,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "csm_cascade_3",
+       "gpu_time_ms": 0.021023999579483643,
+       "draw_calls": 8,
+       "triangles": 480,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "pbr_gbuffer",
+       "gpu_time_ms": 0.2882879925891757,
+       "draw_calls": 8,
+       "triangles": 480,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "pbr_gtao",
+       "gpu_time_ms": 0.9275199845433235,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "pbr_deferred_lighting",
+       "gpu_time_ms": 0.8406720007769763,
+       "draw_calls": 1,
+       "triangles": 1,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_Sky",
+       "gpu_time_ms": 0.24774399935267866,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_VolumetricFogInject",
+       "gpu_time_ms": 0.18156800069846213,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_VolumetricFogIntegrate",
+       "gpu_time_ms": 0.040607999835629016,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_VolumetricFogApply",
+       "gpu_time_ms": 0.34198397770524025,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_TAA",
+       "gpu_time_ms": 0.907231995370239,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_BloomPrefilter",
+       "gpu_time_ms": 0.044991997128818184,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_BloomDown",
+       "gpu_time_ms": 0.016255999071290717,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_BloomDown",
+       "gpu_time_ms": 0.007711999387538526,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_BloomDown",
+       "gpu_time_ms": 0.005407999651652062,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_BloomDown",
+       "gpu_time_ms": 0.005087999852548819,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_BloomDown",
+       "gpu_time_ms": 0.004831999831367284,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_BloomUp",
+       "gpu_time_ms": 0.006463999852712732,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_BloomUp",
+       "gpu_time_ms": 0.0054719998843211215,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_BloomUp",
+       "gpu_time_ms": 0.009247999514627736,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_BloomUp",
+       "gpu_time_ms": 0.01875199995993171,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_BloomUp",
+       "gpu_time_ms": 0.06614399899262935,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_TonemapAgX",
+       "gpu_time_ms": 0.6656000041402876,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      }
+     ],
+     "foliage": {
+      "valid": false,
+      "total_instances": 0,
+      "visible_instances": 0,
+      "culled_instances": 0,
+      "lod0_instances": 0,
+      "lod1_instances": 0,
+      "impostor_instances": 0,
+      "phase1_rejected": 0,
+      "phase2_recovered": 0,
+      "shadow_casters": 0,
+      "draw_calls": 0,
+      "shadow_draw_calls": 0,
+      "density_cut_species": 0,
+      "min_density_kept": 1
+     },
+     "grass": {
+      "valid": false,
+      "near_blades": 0,
+      "far_blades": 0,
+      "dropped": 0,
+      "grid_cells": 0
+     },
+     "frames_sampled": 300,
+     "p50_ms": 3.7666,
+     "p95_ms": 5.9492,
+     "max_ms": 7.4923,
+     "hitch_count": 0,
+     "mesh_lod_instances": [
+      40,
+      0,
+      0
+     ],
+     "material_texture_bytes": 0,
+     "vram_usage_mb": 414.140625,
+     "vram_budget_mb": 7250,
+     "rhi_live_textures": 56,
+     "rhi_live_buffers": 12,
+     "rhi_live_pipelines": 40,
+     "rhi_live_accel_structs": 0,
+     "rhi_cached_binding_sets": 24,
+     "p99_ms": 6.2716,
+     "warmup_frames": 600,
+     "heap_tracking_active": true,
+     "heap_allocs_p50": 2166,
+     "heap_allocs_p99": 2166,
+     "heap_allocs_max": 2182,
+     "heap_bytes_p99": 500213,
+     "heap_bytes_max": 502005,
+     "pipelines_created": 0,
+     "pipeline_create_ms": 0,
+     "pipelines_created_total": 40,
+     "pipeline_create_total_ms": 21.6288,
+     "pipeline_create_max_ms": 1.8593,
+     "pipeline_cache_enabled": true,
+     "pipeline_cache_loaded_bytes": 24960611,
+     "frame_ms": [],
+     "frame_cpu_ms": [],
+     "frame_heap_allocs": [],
+     "frame_pipelines": [],
+     "frame_model_uploads": [],
+     "trace_path": "",
+     "trace_zones": 0
+    }
+   },
+   {
+    "gpu_background_pct": 0,
+    "steady": {
+     "frame_index": 901,
+     "width": 1920,
+     "height": 1080,
+     "total_cpu_ms": 4.6201,
+     "total_gpu_ms": 3.2815998779369693,
+     "vram_used_mb": 8018,
+     "validation_errors": 0,
+     "validation_layer_active": false,
+     "passes": [
+      {
+       "pass_name": "csm_cascade_0",
+       "gpu_time_ms": 0.03852800000458956,
+       "draw_calls": 8,
+       "triangles": 480,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "csm_cascade_1",
+       "gpu_time_ms": 0.03625599856604822,
+       "draw_calls": 8,
+       "triangles": 480,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "csm_cascade_2",
+       "gpu_time_ms": 0.020927998775732704,
+       "draw_calls": 8,
+       "triangles": 480,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "csm_cascade_3",
+       "gpu_time_ms": 0.016735999452066608,
+       "draw_calls": 8,
+       "triangles": 480,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "pbr_gbuffer",
+       "gpu_time_ms": 0.29177599935792387,
+       "draw_calls": 8,
+       "triangles": 480,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "pbr_gtao",
+       "gpu_time_ms": 0.6120639736764133,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "pbr_deferred_lighting",
+       "gpu_time_ms": 0.8403199608437717,
+       "draw_calls": 1,
+       "triangles": 1,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_Sky",
+       "gpu_time_ms": 0.13142399257048965,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_VolumetricFogInject",
+       "gpu_time_ms": 0.09647999831940979,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_VolumetricFogIntegrate",
+       "gpu_time_ms": 0.04083199746673927,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_VolumetricFogApply",
+       "gpu_time_ms": 0.18297600036021322,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_TAA",
+       "gpu_time_ms": 0.46905598719604313,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_BloomPrefilter",
+       "gpu_time_ms": 0.04489599814405665,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_BloomDown",
+       "gpu_time_ms": 0.015839999832678586,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_BloomDown",
+       "gpu_time_ms": 0.007648000064364169,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_BloomDown",
+       "gpu_time_ms": 0.005504000000655651,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_BloomDown",
+       "gpu_time_ms": 0.0052159998631395865,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_BloomDown",
+       "gpu_time_ms": 0.004640000042854808,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_BloomUp",
+       "gpu_time_ms": 0.005919999694015132,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_BloomUp",
+       "gpu_time_ms": 0.0049599998419580515,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_BloomUp",
+       "gpu_time_ms": 0.0074239997047698125,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_BloomUp",
+       "gpu_time_ms": 0.013471999409375712,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_BloomUp",
+       "gpu_time_ms": 0.03977599772042595,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_TonemapAgX",
+       "gpu_time_ms": 0.34892797702923417,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      }
+     ],
+     "foliage": {
+      "valid": false,
+      "total_instances": 0,
+      "visible_instances": 0,
+      "culled_instances": 0,
+      "lod0_instances": 0,
+      "lod1_instances": 0,
+      "impostor_instances": 0,
+      "phase1_rejected": 0,
+      "phase2_recovered": 0,
+      "shadow_casters": 0,
+      "draw_calls": 0,
+      "shadow_draw_calls": 0,
+      "density_cut_species": 0,
+      "min_density_kept": 1
+     },
+     "grass": {
+      "valid": false,
+      "near_blades": 0,
+      "far_blades": 0,
+      "dropped": 0,
+      "grid_cells": 0
+     },
+     "frames_sampled": 300,
+     "p50_ms": 3.6763,
+     "p95_ms": 3.9228,
+     "max_ms": 4.5229,
+     "hitch_count": 0,
+     "mesh_lod_instances": [
+      40,
+      0,
+      0
+     ],
+     "material_texture_bytes": 0,
+     "vram_usage_mb": 414.140625,
+     "vram_budget_mb": 7250,
+     "rhi_live_textures": 56,
+     "rhi_live_buffers": 12,
+     "rhi_live_pipelines": 40,
+     "rhi_live_accel_structs": 0,
+     "rhi_cached_binding_sets": 24,
+     "p99_ms": 4.3869,
+     "warmup_frames": 600,
+     "heap_tracking_active": true,
+     "heap_allocs_p50": 2166,
+     "heap_allocs_p99": 2166,
+     "heap_allocs_max": 2182,
+     "heap_bytes_p99": 500213,
+     "heap_bytes_max": 502005,
+     "pipelines_created": 0,
+     "pipeline_create_ms": 0,
+     "pipelines_created_total": 40,
+     "pipeline_create_total_ms": 21.4631,
+     "pipeline_create_max_ms": 1.7753999999999999,
+     "pipeline_cache_enabled": true,
+     "pipeline_cache_loaded_bytes": 24960611,
+     "frame_ms": [],
+     "frame_cpu_ms": [],
+     "frame_heap_allocs": [],
+     "frame_pipelines": [],
+     "frame_model_uploads": [],
+     "trace_path": "",
+     "trace_zones": 0
+    }
+   },
+   {
+    "gpu_background_pct": 20,
+    "steady": {
+     "frame_index": 901,
+     "width": 1920,
+     "height": 1080,
+     "total_cpu_ms": 4.6056,
+     "total_gpu_ms": 3.299903897641343,
+     "vram_used_mb": 8018,
+     "validation_errors": 0,
+     "validation_layer_active": false,
+     "passes": [
+      {
+       "pass_name": "csm_cascade_0",
+       "gpu_time_ms": 0.03804799780482426,
+       "draw_calls": 8,
+       "triangles": 480,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "csm_cascade_1",
+       "gpu_time_ms": 0.04195200017420575,
+       "draw_calls": 8,
+       "triangles": 480,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "csm_cascade_2",
+       "gpu_time_ms": 0.02918399877671618,
+       "draw_calls": 8,
+       "triangles": 480,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "csm_cascade_3",
+       "gpu_time_ms": 0.02582399974926375,
+       "draw_calls": 8,
+       "triangles": 480,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "pbr_gbuffer",
+       "gpu_time_ms": 0.29967998852953315,
+       "draw_calls": 8,
+       "triangles": 480,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "pbr_gtao",
+       "gpu_time_ms": 0.6306559662334621,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "pbr_deferred_lighting",
+       "gpu_time_ms": 0.8572799852117896,
+       "draw_calls": 1,
+       "triangles": 1,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_Sky",
+       "gpu_time_ms": 0.13468800170812756,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_VolumetricFogInject",
+       "gpu_time_ms": 0.09900800068862736,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_VolumetricFogIntegrate",
+       "gpu_time_ms": 0.04099199941265397,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_VolumetricFogApply",
+       "gpu_time_ms": 0.18681598885450512,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_TAA",
+       "gpu_time_ms": 0.4823999770451337,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_BloomPrefilter",
+       "gpu_time_ms": 0.046623998059658334,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_BloomDown",
+       "gpu_time_ms": 0.016128000424942,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_BloomDown",
+       "gpu_time_ms": 0.008256000000983477,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_BloomDown",
+       "gpu_time_ms": 0.005375999990064884,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_BloomDown",
+       "gpu_time_ms": 0.005504000000655651,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_BloomDown",
+       "gpu_time_ms": 0.0054719998843211215,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_BloomUp",
+       "gpu_time_ms": 0.006687999757559737,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_BloomUp",
+       "gpu_time_ms": 0.0057279999055026565,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_BloomUp",
+       "gpu_time_ms": 0.007808000191289466,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_BloomUp",
+       "gpu_time_ms": 0.013375999515119474,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_BloomUp",
+       "gpu_time_ms": 0.041087998397415504,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      },
+      {
+       "pass_name": "PostFx_TonemapAgX",
+       "gpu_time_ms": 0.27132799732498825,
+       "draw_calls": 1,
+       "triangles": 0,
+       "meshlets": 0
+      }
+     ],
+     "foliage": {
+      "valid": false,
+      "total_instances": 0,
+      "visible_instances": 0,
+      "culled_instances": 0,
+      "lod0_instances": 0,
+      "lod1_instances": 0,
+      "impostor_instances": 0,
+      "phase1_rejected": 0,
+      "phase2_recovered": 0,
+      "shadow_casters": 0,
+      "draw_calls": 0,
+      "shadow_draw_calls": 0,
+      "density_cut_species": 0,
+      "min_density_kept": 1
+     },
+     "grass": {
+      "valid": false,
+      "near_blades": 0,
+      "far_blades": 0,
+      "dropped": 0,
+      "grid_cells": 0
+     },
+     "frames_sampled": 300,
+     "p50_ms": 3.7272,
+     "p95_ms": 4.2734,
+     "max_ms": 6.4411,
+     "hitch_count": 0,
+     "mesh_lod_instances": [
+      40,
+      0,
+      0
+     ],
+     "material_texture_bytes": 0,
+     "vram_usage_mb": 414.140625,
+     "vram_budget_mb": 7250,
+     "rhi_live_textures": 56,
+     "rhi_live_buffers": 12,
+     "rhi_live_pipelines": 40,
+     "rhi_live_accel_structs": 0,
+     "rhi_cached_binding_sets": 43,
+     "p99_ms": 5.1958,
+     "warmup_frames": 600,
+     "heap_tracking_active": true,
+     "heap_allocs_p50": 2166,
+     "heap_allocs_p99": 2182,
+     "heap_allocs_max": 2493,
+     "heap_bytes_p99": 502005,
+     "heap_bytes_max": 535007,
+     "pipelines_created": 0,
+     "pipeline_create_ms": 0,
+     "pipelines_created_total": 40,
+     "pipeline_create_total_ms": 23.045099999999998,
+     "pipeline_create_max_ms": 1.7216,
+     "pipeline_cache_enabled": true,
+     "pipeline_cache_loaded_bytes": 24960611,
+     "frame_ms": [],
+     "frame_cpu_ms": [],
+     "frame_heap_allocs": [],
+     "frame_pipelines": [],
+     "frame_model_uploads": [],
+     "trace_path": "",
+     "trace_zones": 0
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,5566 @@
+{
+ "$schema": "../../schemas/yun.scene.schema.json",
+ "version": "1.0",
+ "settings": {
+  "fixed_dt": 0.016666668,
+  "seed": 195,
+  "gravity": [
+   0.0,
+   -9.81,
+   0.0
+  ]
+ },
+ "entities": [
+  {
+   "id": "Systems",
+   "components": {
+    "PostProcessVolume": {
+     "bloom_enabled": true,
+     "bloom_intensity": 0.22,
+     "taa_enabled": true,
+     "exposure_ev": 0.6,
+     "volumetric_fog_enabled": true,
+     "fog_density": 0.035,
+     "gtao_radius": 0.8,
+     "gtao_intensity": 1.2,
+     "surface_detail": 1.0,
+     "film_grain": 0.08
+    },
+    "SkyAtmosphere": {
+     "ibl_intensity": 0.1,
+     "sky_intensity": 0.0
+    },
+    "ImpactAudio": {
+     "enabled": true,
+     "clip": "proc:impact",
+     "min_impulse": 0.6,
+     "full_impulse": 30.0,
+     "volume": 0.9,
+     "max_per_second": 24
+    }
+   }
+  },
+  {
+   "id": "CorridorFloor",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      -0.1,
+      -2.8
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      1.5,
+      0.1,
+      6.8
+     ],
+     "friction": 0.8,
+     "acoustic_absorption": 0.05,
+     "acoustic_transmission_db": -40.0,
+     "enhanced_edges": true
+    }
+   },
+   "tags": [
+    "static"
+   ]
+  },
+  {
+   "id": "CorridorCeiling",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      3.1,
+      -2.8
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      1.5,
+      0.1,
+      6.8
+     ],
+     "friction": 0.8,
+     "acoustic_absorption": 0.08,
+     "acoustic_transmission_db": -40.0
+    }
+   },
+   "tags": [
+    "static"
+   ]
+  },
+  {
+   "id": "CorridorCeilingMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      3.0,
+      0.2,
+      13.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/base_dark.yun.mat.json"
+    }
+   },
+   "parent": "CorridorCeiling"
+  },
+  {
+   "id": "CorridorWallL",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.6,
+      1.5,
+      -2.8
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.1,
+      1.5,
+      6.8
+     ],
+     "friction": 0.8,
+     "acoustic_absorption": 0.08,
+     "acoustic_transmission_db": -40.0
+    }
+   },
+   "tags": [
+    "static"
+   ]
+  },
+  {
+   "id": "CorridorWallLMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.2,
+      3.0,
+      13.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/base_dark.yun.mat.json"
+    }
+   },
+   "parent": "CorridorWallL"
+  },
+  {
+   "id": "CorridorWallR",
+   "components": {
+    "Transform": {
+     "position": [
+      1.6,
+      1.5,
+      -2.8
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.1,
+      1.5,
+      6.8
+     ],
+     "friction": 0.8,
+     "acoustic_absorption": 0.08,
+     "acoustic_transmission_db": -40.0
+    }
+   },
+   "tags": [
+    "static"
+   ]
+  },
+  {
+   "id": "CorridorWallRMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.2,
+      3.0,
+      13.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/base_dark.yun.mat.json"
+    }
+   },
+   "parent": "CorridorWallR"
+  },
+  {
+   "id": "CorridorPlate0_0",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      0.0,
+      3.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1.0,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/floor_plate.glb",
+     "cast_shadows": false,
+     "visible": true,
+     "material": "materials/v2/floor_grate.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CorridorPlate0_1",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1.0,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/floor_plate.glb",
+     "cast_shadows": false,
+     "visible": true,
+     "material": "materials/v2/floor_grate.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CorridorPlate0_2",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      0.0,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1.0,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/floor_plate.glb",
+     "cast_shadows": false,
+     "visible": true,
+     "material": "materials/v2/floor_grate.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CorridorPlate0_3",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      0.0,
+      -3.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1.0,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/floor_plate.glb",
+     "cast_shadows": false,
+     "visible": true,
+     "material": "materials/v2/floor_grate.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CorridorPlate0_4",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      0.0,
+      -5.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1.0,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/floor_plate.glb",
+     "cast_shadows": false,
+     "visible": true,
+     "material": "materials/v2/floor_grate.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CorridorPlate0_5",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      0.0,
+      -7.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1.0,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/floor_plate.glb",
+     "cast_shadows": false,
+     "visible": true,
+     "material": "materials/v2/floor_grate.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CorridorPlate0_6",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      0.0,
+      -9.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1.0,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/floor_plate.glb",
+     "cast_shadows": false,
+     "visible": true,
+     "material": "materials/v2/floor_grate.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CorridorPanelL0",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.5,
+      0.0,
+      3.4
+     ],
+     "rotation_euler_deg": [
+      0,
+      90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CorridorPanelL1",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.5,
+      0.0,
+      2.2
+     ],
+     "rotation_euler_deg": [
+      0,
+      90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CorridorPanelL2",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.5,
+      0.0,
+      1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CorridorPanelL3",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.5,
+      0.0,
+      -0.19999999999999973
+     ],
+     "rotation_euler_deg": [
+      0,
+      90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CorridorPanelL4",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.5,
+      0.0,
+      -1.4
+     ],
+     "rotation_euler_deg": [
+      0,
+      90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CorridorPanelL5",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.5,
+      0.0,
+      -2.6
+     ],
+     "rotation_euler_deg": [
+      0,
+      90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CorridorPanelL6",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.5,
+      0.0,
+      -3.7999999999999994
+     ],
+     "rotation_euler_deg": [
+      0,
+      90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CorridorPanelL7",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.5,
+      0.0,
+      -5.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CorridorPanelL8",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.5,
+      0.0,
+      -6.199999999999999
+     ],
+     "rotation_euler_deg": [
+      0,
+      90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CorridorPanelL9",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.5,
+      0.0,
+      -7.399999999999999
+     ],
+     "rotation_euler_deg": [
+      0,
+      90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CorridorPanelL10",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.5,
+      0.0,
+      -8.6
+     ],
+     "rotation_euler_deg": [
+      0,
+      90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CorridorPanelR0",
+   "components": {
+    "Transform": {
+     "position": [
+      1.5,
+      0.0,
+      3.4
+     ],
+     "rotation_euler_deg": [
+      0,
+      -90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CorridorPanelR1",
+   "components": {
+    "Transform": {
+     "position": [
+      1.5,
+      0.0,
+      2.2
+     ],
+     "rotation_euler_deg": [
+      0,
+      -90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CorridorPanelR2",
+   "components": {
+    "Transform": {
+     "position": [
+      1.5,
+      0.0,
+      1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      -90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CorridorPanelR3",
+   "components": {
+    "Transform": {
+     "position": [
+      1.5,
+      0.0,
+      -0.19999999999999973
+     ],
+     "rotation_euler_deg": [
+      0,
+      -90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CorridorPanelR4",
+   "components": {
+    "Transform": {
+     "position": [
+      1.5,
+      0.0,
+      -1.4
+     ],
+     "rotation_euler_deg": [
+      0,
+      -90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CorridorPanelR5",
+   "components": {
+    "Transform": {
+     "position": [
+      1.5,
+      0.0,
+      -2.6
+     ],
+     "rotation_euler_deg": [
+      0,
+      -90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CorridorPanelR6",
+   "components": {
+    "Transform": {
+     "position": [
+      1.5,
+      0.0,
+      -3.7999999999999994
+     ],
+     "rotation_euler_deg": [
+      0,
+      -90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CorridorPanelR7",
+   "components": {
+    "Transform": {
+     "position": [
+      1.5,
+      0.0,
+      -5.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      -90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CorridorPanelR8",
+   "components": {
+    "Transform": {
+     "position": [
+      1.5,
+      0.0,
+      -6.199999999999999
+     ],
+     "rotation_euler_deg": [
+      0,
+      -90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CorridorPanelR9",
+   "components": {
+    "Transform": {
+     "position": [
+      1.5,
+      0.0,
+      -7.399999999999999
+     ],
+     "rotation_euler_deg": [
+      0,
+      -90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CorridorPanelR10",
+   "components": {
+    "Transform": {
+     "position": [
+      1.5,
+      0.0,
+      -8.6
+     ],
+     "rotation_euler_deg": [
+      0,
+      -90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CorridorEnd",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      1.5,
+      4.1
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      1.5,
+      1.5,
+      0.1
+     ],
+     "friction": 0.8,
+     "acoustic_absorption": 0.08,
+     "acoustic_transmission_db": -40.0
+    }
+   },
+   "tags": [
+    "static"
+   ]
+  },
+  {
+   "id": "CorridorEndMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      3.0,
+      3.0,
+      0.2
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/base_dark.yun.mat.json"
+    }
+   },
+   "parent": "CorridorEnd"
+  },
+  {
+   "id": "PipeHigh",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.3,
+      2.45,
+      -2.7
+     ],
+     "rotation_euler_deg": [
+      90,
+      0,
+      0
+     ],
+     "scale": [
+      0.14,
+      13.200000000000001,
+      0.14
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cylinder",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/pipe_steel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "PipeLow",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.32,
+      0.35,
+      -2.7
+     ],
+     "rotation_euler_deg": [
+      90,
+      0,
+      0
+     ],
+     "scale": [
+      0.18,
+      13.200000000000001,
+      0.18
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cylinder",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/pipe_steel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "PipeClamp0",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.38,
+      2.45,
+      3.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.16,
+      0.2,
+      0.06
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/base_dark.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "PipeClamp1",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.38,
+      2.45,
+      -0.5
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.16,
+      0.2,
+      0.06
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/base_dark.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "PipeClamp2",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.38,
+      2.45,
+      -4.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.16,
+      0.2,
+      0.06
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/base_dark.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "PipeClamp3",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.38,
+      2.45,
+      -7.5
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.16,
+      0.2,
+      0.06
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/base_dark.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CableTray0",
+   "components": {
+    "Transform": {
+     "position": [
+      0.85,
+      2.86,
+      3.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/cable_tray.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/base_dark.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CableTray1",
+   "components": {
+    "Transform": {
+     "position": [
+      0.85,
+      2.86,
+      1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/cable_tray.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/base_dark.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CableTray2",
+   "components": {
+    "Transform": {
+     "position": [
+      0.85,
+      2.86,
+      -1.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/cable_tray.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/base_dark.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CableTray3",
+   "components": {
+    "Transform": {
+     "position": [
+      0.85,
+      2.86,
+      -3.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/cable_tray.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/base_dark.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CableTray4",
+   "components": {
+    "Transform": {
+     "position": [
+      0.85,
+      2.86,
+      -5.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/cable_tray.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/base_dark.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CableTray5",
+   "components": {
+    "Transform": {
+     "position": [
+      0.85,
+      2.86,
+      -7.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/cable_tray.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/base_dark.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "CableTray6",
+   "components": {
+    "Transform": {
+     "position": [
+      0.85,
+      2.86,
+      -9.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/cable_tray.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/base_dark.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "TrayHook0A",
+   "components": {
+    "Transform": {
+     "position": [
+      0.85,
+      2.8,
+      3.8
+     ]
+    }
+   }
+  },
+  {
+   "id": "TrayHook0B",
+   "components": {
+    "Transform": {
+     "position": [
+      0.85,
+      2.8,
+      0.3999999999999999
+     ]
+    }
+   }
+  },
+  {
+   "id": "CeilingCable0",
+   "components": {
+    "Transform": {
+     "position": [
+      0.85,
+      2.8,
+      2.0
+     ]
+    },
+    "Cable": {
+     "start": "TrayHook0A",
+     "end": "TrayHook0B",
+     "length_m": 3.75,
+     "segments": 18,
+     "radius_m": 0.018,
+     "material": "materials/v2/cable_rubber.yun.mat.json",
+     "collide": false,
+     "substeps": 4
+    }
+   }
+  },
+  {
+   "id": "TrayHook1A",
+   "components": {
+    "Transform": {
+     "position": [
+      0.85,
+      2.8,
+      -0.19999999999999996
+     ]
+    }
+   }
+  },
+  {
+   "id": "TrayHook1B",
+   "components": {
+    "Transform": {
+     "position": [
+      0.85,
+      2.8,
+      -3.6
+     ]
+    }
+   }
+  },
+  {
+   "id": "CeilingCable1",
+   "components": {
+    "Transform": {
+     "position": [
+      0.85,
+      2.8,
+      -2.0
+     ]
+    },
+    "Cable": {
+     "start": "TrayHook1A",
+     "end": "TrayHook1B",
+     "length_m": 3.75,
+     "segments": 18,
+     "radius_m": 0.018,
+     "material": "materials/v2/cable_rubber.yun.mat.json",
+     "collide": false,
+     "substeps": 4
+    }
+   }
+  },
+  {
+   "id": "TrayHook2A",
+   "components": {
+    "Transform": {
+     "position": [
+      0.85,
+      2.8,
+      -4.2
+     ]
+    }
+   }
+  },
+  {
+   "id": "TrayHook2B",
+   "components": {
+    "Transform": {
+     "position": [
+      0.85,
+      2.8,
+      -7.6
+     ]
+    }
+   }
+  },
+  {
+   "id": "CeilingCable2",
+   "components": {
+    "Transform": {
+     "position": [
+      0.85,
+      2.8,
+      -6.0
+     ]
+    },
+    "Cable": {
+     "start": "TrayHook2A",
+     "end": "TrayHook2B",
+     "length_m": 3.75,
+     "segments": 18,
+     "radius_m": 0.018,
+     "material": "materials/v2/cable_rubber.yun.mat.json",
+     "collide": false,
+     "substeps": 4
+    }
+   }
+  },
+  {
+   "id": "CorridorLamp0",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      2.95,
+      1.6
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/lamp_cage.glb",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "LightCorridor0",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      2.7,
+      1.6
+     ]
+    },
+    "PointLight": {
+     "color": [
+      0.8,
+      0.88,
+      1.0
+     ],
+     "intensity_lumens": 420.0,
+     "radius": 5.0
+    }
+   }
+  },
+  {
+   "id": "CorridorLamp1",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      2.95,
+      -3.2
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/lamp_cage.glb",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "LightCorridor1",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      2.7,
+      -3.2
+     ]
+    },
+    "PointLight": {
+     "color": [
+      0.8,
+      0.88,
+      1.0
+     ],
+     "intensity_lumens": 420.0,
+     "radius": 5.0
+    }
+   }
+  },
+  {
+   "id": "BulkheadL",
+   "components": {
+    "Transform": {
+     "position": [
+      -2.3,
+      1.5,
+      -10.0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      1.65,
+      1.5,
+      0.15
+     ],
+     "friction": 0.8,
+     "acoustic_absorption": 0.08,
+     "acoustic_transmission_db": -40.0
+    }
+   },
+   "tags": [
+    "static"
+   ]
+  },
+  {
+   "id": "BulkheadLMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      3.3,
+      3.0,
+      0.3
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/base_dark.yun.mat.json"
+    }
+   },
+   "parent": "BulkheadL"
+  },
+  {
+   "id": "BulkheadR",
+   "components": {
+    "Transform": {
+     "position": [
+      2.3,
+      1.5,
+      -10.0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      1.65,
+      1.5,
+      0.15
+     ],
+     "friction": 0.8,
+     "acoustic_absorption": 0.08,
+     "acoustic_transmission_db": -40.0
+    }
+   },
+   "tags": [
+    "static"
+   ]
+  },
+  {
+   "id": "BulkheadRMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      3.3,
+      3.0,
+      0.3
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/base_dark.yun.mat.json"
+    }
+   },
+   "parent": "BulkheadR"
+  },
+  {
+   "id": "BulkheadTop",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      2.5,
+      -10.0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.65,
+      0.5,
+      0.15
+     ],
+     "friction": 0.8,
+     "acoustic_absorption": 0.08,
+     "acoustic_transmission_db": -40.0
+    }
+   },
+   "tags": [
+    "static"
+   ]
+  },
+  {
+   "id": "BulkheadTopMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1.3,
+      1.0,
+      0.3
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/base_dark.yun.mat.json"
+    }
+   },
+   "parent": "BulkheadTop"
+  },
+  {
+   "id": "DoorFrame",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      0.0,
+      -9.8
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/pressure_door_frame.glb",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "LeafA",
+   "components": {
+    "Transform": {
+     "position": [
+      0.335,
+      1.03,
+      -9.5
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "dynamic",
+     "mass": 140.0,
+     "linear_damping": 0.4,
+     "angular_damping": 0.4,
+     "ccd": true
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.33,
+      1.0,
+      0.05
+     ],
+     "friction": 0.15,
+     "acoustic_transmission_db": -45.0
+    }
+   },
+   "tags": [
+    "door"
+   ]
+  },
+  {
+   "id": "LeafAMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/pressure_door_leaf.glb",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "LeafA"
+  },
+  {
+   "id": "LeafAPin",
+   "components": {
+    "Transform": {
+     "position": [
+      0.22,
+      0.78,
+      0.12
+     ]
+    }
+   },
+   "parent": "LeafA"
+  },
+  {
+   "id": "PistonA",
+   "components": {
+    "Transform": {
+     "position": [
+      1.95,
+      1.81,
+      -9.38
+     ]
+    },
+    "HydraulicPiston": {
+     "target": "LeafAPin",
+     "rod": "PistonARod",
+     "rod_offset_m": 0.65
+    }
+   }
+  },
+  {
+   "id": "PistonABody",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      2.2,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/piston_cylinder.glb",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "PistonA"
+  },
+  {
+   "id": "PistonARod",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/piston_rod.glb",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "PistonA"
+  },
+  {
+   "id": "PistonAMount",
+   "components": {
+    "Transform": {
+     "position": [
+      1.95,
+      1.81,
+      -9.75
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.2,
+      0.2,
+      0.5
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/base_dark.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "LeafB",
+   "components": {
+    "Transform": {
+     "position": [
+      -0.335,
+      1.03,
+      -9.5
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "dynamic",
+     "mass": 140.0,
+     "linear_damping": 0.4,
+     "angular_damping": 0.4,
+     "ccd": true
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.33,
+      1.0,
+      0.05
+     ],
+     "friction": 0.15,
+     "acoustic_transmission_db": -45.0
+    }
+   },
+   "tags": [
+    "door"
+   ]
+  },
+  {
+   "id": "LeafBMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/pressure_door_leaf.glb",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "LeafB"
+  },
+  {
+   "id": "LeafBPin",
+   "components": {
+    "Transform": {
+     "position": [
+      -0.22,
+      0.78,
+      0.12
+     ]
+    }
+   },
+   "parent": "LeafB"
+  },
+  {
+   "id": "PistonB",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.95,
+      1.81,
+      -9.38
+     ]
+    },
+    "HydraulicPiston": {
+     "target": "LeafBPin",
+     "rod": "PistonBRod",
+     "rod_offset_m": 0.65
+    }
+   }
+  },
+  {
+   "id": "PistonBBody",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      2.2,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/piston_cylinder.glb",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "PistonB"
+  },
+  {
+   "id": "PistonBRod",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/piston_rod.glb",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "PistonB"
+  },
+  {
+   "id": "PistonBMount",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.95,
+      1.81,
+      -9.75
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.2,
+      0.2,
+      0.5
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/base_dark.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "Bolt0",
+   "components": {
+    "Transform": {
+     "position": [
+      -0.36,
+      -0.68,
+      0.07
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/door_bolt.glb",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "LeafA"
+  },
+  {
+   "id": "Bolt1",
+   "components": {
+    "Transform": {
+     "position": [
+      -0.36,
+      0.6699999999999999,
+      0.07
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/door_bolt.glb",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "LeafA"
+  },
+  {
+   "id": "StatusHousing",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      2.42,
+      -9.36
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      2,
+      2,
+      2
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/status_housing.glb",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "LampLocked",
+   "components": {
+    "Transform": {
+     "position": [
+      -0.26,
+      2.42,
+      -9.28
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.15,
+      0.15,
+      0.15
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://uv_sphere",
+     "cast_shadows": false,
+     "visible": true,
+     "material": "materials/v2/lamp_red.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "LampBusy",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      2.42,
+      -9.28
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.15,
+      0.15,
+      0.15
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://uv_sphere",
+     "cast_shadows": false,
+     "visible": true,
+     "material": "materials/v2/lamp_amber.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "LampOpen",
+   "components": {
+    "Transform": {
+     "position": [
+      0.26,
+      2.42,
+      -9.28
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.15,
+      0.15,
+      0.15
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://uv_sphere",
+     "cast_shadows": false,
+     "visible": true,
+     "material": "materials/v2/lamp_green.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "DoorStatusLight",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      2.35,
+      -9.2
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.1,
+      0.05
+     ],
+     "intensity_lumens": 420.0,
+     "radius": 3.5
+    }
+   }
+  },
+  {
+   "id": "LightDoorPool",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      2.55,
+      -9.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.76,
+      0.48
+     ],
+     "intensity_lumens": 2400.0,
+     "radius": 3.6
+    }
+   }
+  },
+  {
+   "id": "ValveAccent",
+   "components": {
+    "Transform": {
+     "position": [
+      -0.75,
+      1.65,
+      -8.3
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.82,
+      0.6
+     ],
+     "intensity_lumens": 140.0,
+     "radius": 1.1
+    }
+   }
+  },
+  {
+   "id": "SteamL",
+   "components": {
+    "Transform": {
+     "position": [
+      -0.78,
+      2.05,
+      -9.42
+     ]
+    },
+    "ParticleEmitter": {
+     "rate_per_sec": 180.0,
+     "lifetime_sec": 1.3,
+     "start_speed": 1.1,
+     "start_size": 0.14,
+     "start_color": [
+      0.78,
+      0.84,
+      0.9,
+      0.3
+     ],
+     "gravity": [
+      0.0,
+      0.5,
+      0.0
+     ],
+     "max_particles": 512,
+     "enabled": false
+    }
+   }
+  },
+  {
+   "id": "SteamR",
+   "components": {
+    "Transform": {
+     "position": [
+      0.78,
+      2.05,
+      -9.42
+     ]
+    },
+    "ParticleEmitter": {
+     "rate_per_sec": 180.0,
+     "lifetime_sec": 1.3,
+     "start_speed": 1.1,
+     "start_size": 0.14,
+     "start_color": [
+      0.78,
+      0.84,
+      0.9,
+      0.3
+     ],
+     "gravity": [
+      0.0,
+      0.5,
+      0.0
+     ],
+     "max_particles": 512,
+     "enabled": false
+    }
+   }
+  },
+  {
+   "id": "DoorB2",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      1.0,
+      -9.5
+     ],
+     "scale": [
+      1.3,
+      2.0,
+      0.25
+     ]
+    },
+    "PressureDoor": {
+     "leaf_a": "LeafA",
+     "leaf_b": "LeafB",
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "travel_m": 0.7,
+     "open_speed_mps": 0.32,
+     "motor_force_n": 9000.0,
+     "motor_hz": 4.0,
+     "trigger": "ValveWheel",
+     "equalize_s": 2.5,
+     "unlock_s": 0.8,
+     "bolts": [
+      "Bolt0",
+      "Bolt1"
+     ],
+     "bolt_travel_m": 0.09,
+     "steam": [
+      "SteamL",
+      "SteamR"
+     ],
+     "status_lights": [
+      "DoorStatusLight"
+     ],
+     "status_lamps": [
+      "LampLocked",
+      "LampBusy",
+      "LampOpen"
+     ]
+    }
+   }
+  },
+  {
+   "id": "ValveFeed",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.35,
+      1.2,
+      -8.6
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      90
+     ],
+     "scale": [
+      0.1,
+      0.26,
+      0.1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cylinder",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/pipe_steel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "ValveWheel",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.18,
+      1.2,
+      -8.6
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "dynamic",
+     "mass": 8.0,
+     "linear_damping": 0.1,
+     "angular_damping": 0.2
+    },
+    "Collider": {
+     "shape": "convex",
+     "mesh": "assets/conditioned/valve_wheel.collision.glb",
+     "friction": 0.6
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/valve_wheel.glb",
+     "cast_shadows": true,
+     "visible": true
+    },
+    "Interactable": {
+     "kind": "valve",
+     "pivot": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "axis": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "friction": 4.0,
+     "target_turns": 1.25
+    }
+   },
+   "tags": [
+    "interactive"
+   ]
+  },
+  {
+   "id": "MachineRoomFloor",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      -0.1,
+      -14.075
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      3.0,
+      0.1,
+      3.925
+     ],
+     "friction": 0.8,
+     "acoustic_absorption": 0.05,
+     "acoustic_transmission_db": -40.0,
+     "enhanced_edges": true
+    }
+   },
+   "tags": [
+    "static"
+   ]
+  },
+  {
+   "id": "MachineRoomCeiling",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      3.1,
+      -14.075
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      3.0,
+      0.1,
+      3.925
+     ],
+     "friction": 0.8,
+     "acoustic_absorption": 0.08,
+     "acoustic_transmission_db": -40.0
+    }
+   },
+   "tags": [
+    "static"
+   ]
+  },
+  {
+   "id": "MachineRoomCeilingMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      6.0,
+      0.2,
+      7.85
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/base_dark.yun.mat.json"
+    }
+   },
+   "parent": "MachineRoomCeiling"
+  },
+  {
+   "id": "MachineRoomWallL",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.1,
+      1.5,
+      -14.075
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.1,
+      1.5,
+      3.925
+     ],
+     "friction": 0.8,
+     "acoustic_absorption": 0.08,
+     "acoustic_transmission_db": -40.0
+    }
+   },
+   "tags": [
+    "static"
+   ]
+  },
+  {
+   "id": "MachineRoomWallLMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.2,
+      3.0,
+      7.85
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/base_dark.yun.mat.json"
+    }
+   },
+   "parent": "MachineRoomWallL"
+  },
+  {
+   "id": "MachineRoomWallR",
+   "components": {
+    "Transform": {
+     "position": [
+      3.1,
+      1.5,
+      -14.075
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.1,
+      1.5,
+      3.925
+     ],
+     "friction": 0.8,
+     "acoustic_absorption": 0.08,
+     "acoustic_transmission_db": -40.0
+    }
+   },
+   "tags": [
+    "static"
+   ]
+  },
+  {
+   "id": "MachineRoomWallRMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.2,
+      3.0,
+      7.85
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/base_dark.yun.mat.json"
+    }
+   },
+   "parent": "MachineRoomWallR"
+  },
+  {
+   "id": "MachineRoomPlate0_0",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.5,
+      0.0,
+      -11.15
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1.0,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/floor_plate.glb",
+     "cast_shadows": false,
+     "visible": true,
+     "material": "materials/v2/floor_grate.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "MachineRoomPlate0_1",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.5,
+      0.0,
+      -13.15
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1.0,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/floor_plate.glb",
+     "cast_shadows": false,
+     "visible": true,
+     "material": "materials/v2/floor_grate.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "MachineRoomPlate0_2",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.5,
+      0.0,
+      -15.15
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1.0,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/floor_plate.glb",
+     "cast_shadows": false,
+     "visible": true,
+     "material": "materials/v2/floor_grate.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "MachineRoomPlate0_3",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.5,
+      0.0,
+      -17.15
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1.0,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/floor_plate.glb",
+     "cast_shadows": false,
+     "visible": true,
+     "material": "materials/v2/floor_grate.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "MachineRoomPlate1_0",
+   "components": {
+    "Transform": {
+     "position": [
+      1.5,
+      0.0,
+      -11.15
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1.0,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/floor_plate.glb",
+     "cast_shadows": false,
+     "visible": true,
+     "material": "materials/v2/floor_grate.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "MachineRoomPlate1_1",
+   "components": {
+    "Transform": {
+     "position": [
+      1.5,
+      0.0,
+      -13.15
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1.0,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/floor_plate.glb",
+     "cast_shadows": false,
+     "visible": true,
+     "material": "materials/v2/floor_grate.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "MachineRoomPlate1_2",
+   "components": {
+    "Transform": {
+     "position": [
+      1.5,
+      0.0,
+      -15.15
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1.0,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/floor_plate.glb",
+     "cast_shadows": false,
+     "visible": true,
+     "material": "materials/v2/floor_grate.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "MachineRoomPlate1_3",
+   "components": {
+    "Transform": {
+     "position": [
+      1.5,
+      0.0,
+      -17.15
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1.0,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/floor_plate.glb",
+     "cast_shadows": false,
+     "visible": true,
+     "material": "materials/v2/floor_grate.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "MachineRoomPanelL0",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.0,
+      0.0,
+      -10.75
+     ],
+     "rotation_euler_deg": [
+      0,
+      90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "MachineRoomPanelL1",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.0,
+      0.0,
+      -11.95
+     ],
+     "rotation_euler_deg": [
+      0,
+      90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "MachineRoomPanelL2",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.0,
+      0.0,
+      -13.15
+     ],
+     "rotation_euler_deg": [
+      0,
+      90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "MachineRoomPanelL3",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.0,
+      0.0,
+      -14.35
+     ],
+     "rotation_euler_deg": [
+      0,
+      90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "MachineRoomPanelL4",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.0,
+      0.0,
+      -15.55
+     ],
+     "rotation_euler_deg": [
+      0,
+      90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "MachineRoomPanelL5",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.0,
+      0.0,
+      -16.75
+     ],
+     "rotation_euler_deg": [
+      0,
+      90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "MachineRoomPanelR0",
+   "components": {
+    "Transform": {
+     "position": [
+      3.0,
+      0.0,
+      -10.75
+     ],
+     "rotation_euler_deg": [
+      0,
+      -90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "MachineRoomPanelR1",
+   "components": {
+    "Transform": {
+     "position": [
+      3.0,
+      0.0,
+      -11.95
+     ],
+     "rotation_euler_deg": [
+      0,
+      -90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "MachineRoomPanelR2",
+   "components": {
+    "Transform": {
+     "position": [
+      3.0,
+      0.0,
+      -13.15
+     ],
+     "rotation_euler_deg": [
+      0,
+      -90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "MachineRoomPanelR3",
+   "components": {
+    "Transform": {
+     "position": [
+      3.0,
+      0.0,
+      -14.35
+     ],
+     "rotation_euler_deg": [
+      0,
+      -90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "MachineRoomPanelR4",
+   "components": {
+    "Transform": {
+     "position": [
+      3.0,
+      0.0,
+      -15.55
+     ],
+     "rotation_euler_deg": [
+      0,
+      -90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "MachineRoomPanelR5",
+   "components": {
+    "Transform": {
+     "position": [
+      3.0,
+      0.0,
+      -16.75
+     ],
+     "rotation_euler_deg": [
+      0,
+      -90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "MachinePipeA",
+   "components": {
+    "Transform": {
+     "position": [
+      -2.8,
+      2.5,
+      -14.05
+     ],
+     "rotation_euler_deg": [
+      90,
+      0,
+      0
+     ],
+     "scale": [
+      0.24,
+      7.5,
+      0.24
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cylinder",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/pipe_steel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "MachinePipeB",
+   "components": {
+    "Transform": {
+     "position": [
+      2.75,
+      0.4,
+      -14.05
+     ],
+     "rotation_euler_deg": [
+      90,
+      0,
+      0
+     ],
+     "scale": [
+      0.3,
+      7.5,
+      0.3
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cylinder",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/pipe_rust.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "Cabinet",
+   "components": {
+    "Transform": {
+     "position": [
+      2.55,
+      0.5,
+      -15.0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.3,
+      0.5,
+      0.5
+     ],
+     "friction": 0.8,
+     "acoustic_absorption": 0.08,
+     "acoustic_transmission_db": -40.0
+    }
+   },
+   "tags": [
+    "static"
+   ]
+  },
+  {
+   "id": "CabinetMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.6,
+      1.0,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/base_dark.yun.mat.json"
+    }
+   },
+   "parent": "Cabinet"
+  },
+  {
+   "id": "CabinetDrawer",
+   "components": {
+    "Transform": {
+     "position": [
+      2.04,
+      0.7,
+      -15.0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "dynamic",
+     "mass": 5.0,
+     "linear_damping": 0.1,
+     "angular_damping": 0.2
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.2,
+      0.14,
+      0.42
+     ],
+     "friction": 0.6
+    },
+    "Interactable": {
+     "kind": "drawer",
+     "axis": [
+      -1.0,
+      0.0,
+      0.0
+     ],
+     "limit_min": 0.0,
+     "limit_max": 0.38,
+     "friction": 3.0
+    }
+   },
+   "tags": [
+    "interactive"
+   ]
+  },
+  {
+   "id": "CabinetDrawerMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.4,
+      0.28,
+      0.84
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_plain.yun.mat.json"
+    }
+   },
+   "parent": "CabinetDrawer"
+  },
+  {
+   "id": "Crate",
+   "components": {
+    "Transform": {
+     "position": [
+      1.6,
+      0.25,
+      -12.0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "dynamic",
+     "mass": 6.0,
+     "linear_damping": 0.1,
+     "angular_damping": 0.2
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.25,
+      0.25,
+      0.25
+     ],
+     "friction": 0.6,
+     "restitution": 0.1
+    },
+    "Interactable": {
+     "kind": "prop"
+    }
+   },
+   "tags": [
+    "interactive"
+   ]
+  },
+  {
+   "id": "CrateMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.5,
+      0.5,
+      0.5
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/crate.yun.mat.json"
+    }
+   },
+   "parent": "Crate"
+  },
+  {
+   "id": "CrateB",
+   "components": {
+    "Transform": {
+     "position": [
+      1.9,
+      0.25,
+      -12.7
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "dynamic",
+     "mass": 6.0,
+     "linear_damping": 0.1,
+     "angular_damping": 0.2
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.25,
+      0.25,
+      0.25
+     ],
+     "friction": 0.6,
+     "restitution": 0.1
+    },
+    "Interactable": {
+     "kind": "prop"
+    }
+   },
+   "tags": [
+    "interactive"
+   ]
+  },
+  {
+   "id": "CrateBMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.5,
+      0.5,
+      0.5
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/crate.yun.mat.json"
+    }
+   },
+   "parent": "CrateB"
+  },
+  {
+   "id": "Canister",
+   "components": {
+    "Transform": {
+     "position": [
+      1.2,
+      0.15,
+      -11.4
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "dynamic",
+     "mass": 1.5,
+     "linear_damping": 0.1,
+     "angular_damping": 0.2
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.1,
+      0.15,
+      0.1
+     ],
+     "friction": 0.6,
+     "restitution": 0.1
+    },
+    "Interactable": {
+     "kind": "prop"
+    }
+   },
+   "tags": [
+    "interactive"
+   ]
+  },
+  {
+   "id": "CanisterMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.2,
+      0.3,
+      0.2
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/valve_red.yun.mat.json"
+    }
+   },
+   "parent": "Canister"
+  },
+  {
+   "id": "LightMachine",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      2.7,
+      -14.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.7,
+      0.42
+     ],
+     "intensity_lumens": 900.0,
+     "radius": 7.0
+    }
+   }
+  },
+  {
+   "id": "MachineLamp",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      2.95,
+      -14.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/lamp_cage.glb",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "TerminalWallL",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.9,
+      1.5,
+      -18.0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      1.1,
+      1.5,
+      0.15
+     ],
+     "friction": 0.8,
+     "acoustic_absorption": 0.08,
+     "acoustic_transmission_db": -40.0
+    }
+   },
+   "tags": [
+    "static"
+   ]
+  },
+  {
+   "id": "TerminalWallLMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      2.2,
+      3.0,
+      0.3
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/base_dark.yun.mat.json"
+    }
+   },
+   "parent": "TerminalWallL"
+  },
+  {
+   "id": "TerminalWallR",
+   "components": {
+    "Transform": {
+     "position": [
+      1.9,
+      1.5,
+      -18.0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      1.1,
+      1.5,
+      0.15
+     ],
+     "friction": 0.8,
+     "acoustic_absorption": 0.08,
+     "acoustic_transmission_db": -40.0
+    }
+   },
+   "tags": [
+    "static"
+   ]
+  },
+  {
+   "id": "TerminalWallRMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      2.2,
+      3.0,
+      0.3
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/base_dark.yun.mat.json"
+    }
+   },
+   "parent": "TerminalWallR"
+  },
+  {
+   "id": "TerminalWallTop",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      2.6,
+      -18.0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.8,
+      0.3999999999999999,
+      0.15
+     ],
+     "friction": 0.8,
+     "acoustic_absorption": 0.08,
+     "acoustic_transmission_db": -40.0
+    }
+   },
+   "tags": [
+    "static"
+   ]
+  },
+  {
+   "id": "TerminalWallTopMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1.6,
+      0.7999999999999998,
+      0.3
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/base_dark.yun.mat.json"
+    }
+   },
+   "parent": "TerminalWallTop"
+  },
+  {
+   "id": "TerminalRoomFloor",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      -0.1,
+      -21.075
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      2.5,
+      0.1,
+      2.9250000000000007
+     ],
+     "friction": 0.8,
+     "acoustic_absorption": 0.05,
+     "acoustic_transmission_db": -40.0,
+     "enhanced_edges": true
+    }
+   },
+   "tags": [
+    "static"
+   ]
+  },
+  {
+   "id": "TerminalRoomCeiling",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      3.1,
+      -21.075
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      2.5,
+      0.1,
+      2.9250000000000007
+     ],
+     "friction": 0.8,
+     "acoustic_absorption": 0.08,
+     "acoustic_transmission_db": -40.0
+    }
+   },
+   "tags": [
+    "static"
+   ]
+  },
+  {
+   "id": "TerminalRoomCeilingMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      5.0,
+      0.2,
+      5.850000000000001
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/base_dark.yun.mat.json"
+    }
+   },
+   "parent": "TerminalRoomCeiling"
+  },
+  {
+   "id": "TerminalRoomWallL",
+   "components": {
+    "Transform": {
+     "position": [
+      -2.6,
+      1.5,
+      -21.075
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.1,
+      1.5,
+      2.9250000000000007
+     ],
+     "friction": 0.8,
+     "acoustic_absorption": 0.08,
+     "acoustic_transmission_db": -40.0
+    }
+   },
+   "tags": [
+    "static"
+   ]
+  },
+  {
+   "id": "TerminalRoomWallLMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.2,
+      3.0,
+      5.850000000000001
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/base_dark.yun.mat.json"
+    }
+   },
+   "parent": "TerminalRoomWallL"
+  },
+  {
+   "id": "TerminalRoomWallR",
+   "components": {
+    "Transform": {
+     "position": [
+      2.6,
+      1.5,
+      -21.075
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.1,
+      1.5,
+      2.9250000000000007
+     ],
+     "friction": 0.8,
+     "acoustic_absorption": 0.08,
+     "acoustic_transmission_db": -40.0
+    }
+   },
+   "tags": [
+    "static"
+   ]
+  },
+  {
+   "id": "TerminalRoomWallRMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.2,
+      3.0,
+      5.850000000000001
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/base_dark.yun.mat.json"
+    }
+   },
+   "parent": "TerminalRoomWallR"
+  },
+  {
+   "id": "TerminalRoomPlate0_0",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.25,
+      0.0,
+      -19.15
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.8333333333333334,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/floor_plate.glb",
+     "cast_shadows": false,
+     "visible": true,
+     "material": "materials/v2/floor_grate.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "TerminalRoomPlate0_1",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.25,
+      0.0,
+      -21.15
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.8333333333333334,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/floor_plate.glb",
+     "cast_shadows": false,
+     "visible": true,
+     "material": "materials/v2/floor_grate.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "TerminalRoomPlate0_2",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.25,
+      0.0,
+      -23.15
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.8333333333333334,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/floor_plate.glb",
+     "cast_shadows": false,
+     "visible": true,
+     "material": "materials/v2/floor_grate.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "TerminalRoomPlate1_0",
+   "components": {
+    "Transform": {
+     "position": [
+      1.25,
+      0.0,
+      -19.15
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.8333333333333334,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/floor_plate.glb",
+     "cast_shadows": false,
+     "visible": true,
+     "material": "materials/v2/floor_grate.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "TerminalRoomPlate1_1",
+   "components": {
+    "Transform": {
+     "position": [
+      1.25,
+      0.0,
+      -21.15
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.8333333333333334,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/floor_plate.glb",
+     "cast_shadows": false,
+     "visible": true,
+     "material": "materials/v2/floor_grate.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "TerminalRoomPlate1_2",
+   "components": {
+    "Transform": {
+     "position": [
+      1.25,
+      0.0,
+      -23.15
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.8333333333333334,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/floor_plate.glb",
+     "cast_shadows": false,
+     "visible": true,
+     "material": "materials/v2/floor_grate.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "TerminalRoomPanelL0",
+   "components": {
+    "Transform": {
+     "position": [
+      -2.5,
+      0.0,
+      -18.75
+     ],
+     "rotation_euler_deg": [
+      0,
+      90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "TerminalRoomPanelL1",
+   "components": {
+    "Transform": {
+     "position": [
+      -2.5,
+      0.0,
+      -19.95
+     ],
+     "rotation_euler_deg": [
+      0,
+      90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "TerminalRoomPanelL2",
+   "components": {
+    "Transform": {
+     "position": [
+      -2.5,
+      0.0,
+      -21.15
+     ],
+     "rotation_euler_deg": [
+      0,
+      90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "TerminalRoomPanelL3",
+   "components": {
+    "Transform": {
+     "position": [
+      -2.5,
+      0.0,
+      -22.35
+     ],
+     "rotation_euler_deg": [
+      0,
+      90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "TerminalRoomPanelR0",
+   "components": {
+    "Transform": {
+     "position": [
+      2.5,
+      0.0,
+      -18.75
+     ],
+     "rotation_euler_deg": [
+      0,
+      -90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "TerminalRoomPanelR1",
+   "components": {
+    "Transform": {
+     "position": [
+      2.5,
+      0.0,
+      -19.95
+     ],
+     "rotation_euler_deg": [
+      0,
+      -90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "TerminalRoomPanelR2",
+   "components": {
+    "Transform": {
+     "position": [
+      2.5,
+      0.0,
+      -21.15
+     ],
+     "rotation_euler_deg": [
+      0,
+      -90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "TerminalRoomPanelR3",
+   "components": {
+    "Transform": {
+     "position": [
+      2.5,
+      0.0,
+      -22.35
+     ],
+     "rotation_euler_deg": [
+      0,
+      -90,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/rib_panel.glb",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/hull_panel.yun.mat.json"
+    }
+   }
+  },
+  {
+   "id": "TerminalBack",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      1.5,
+      -24.1
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      2.5,
+      1.5,
+      0.1
+     ],
+     "friction": 0.8,
+     "acoustic_absorption": 0.08,
+     "acoustic_transmission_db": -40.0
+    }
+   },
+   "tags": [
+    "static"
+   ]
+  },
+  {
+   "id": "TerminalBackMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      5.0,
+      3.0,
+      0.2
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/base_dark.yun.mat.json"
+    }
+   },
+   "parent": "TerminalBack"
+  },
+  {
+   "id": "Terminal",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      0.6,
+      -23.5
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.6,
+      0.6,
+      0.3
+     ],
+     "friction": 0.8,
+     "acoustic_absorption": 0.08,
+     "acoustic_transmission_db": -40.0
+    }
+   },
+   "tags": [
+    "static"
+   ]
+  },
+  {
+   "id": "TerminalConsole",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      0.0,
+      -23.45
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/terminal_console.glb",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "TerminalScreen",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      1.48,
+      -23.56
+     ],
+     "rotation_euler_deg": [
+      -12.0,
+      0.0,
+      0.0
+     ],
+     "scale": [
+      0.9,
+      0.56,
+      0.01
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/v2/terminal_screen.yun.mat.json",
+     "visible": true,
+     "cast_shadows": false
+    },
+    "DiegeticScreen": {
+     "name": "Terminal",
+     "width": 512,
+     "height": 320,
+     "columns": 40,
+     "rows": 13,
+     "lines": [
+      "#UPSILON  PRESSURE CONTROL  B-2",
+      "=  STATUS                                ",
+      "DOOR B-2      {DoorB2.state}",
+      "LEAVES        {DoorB2.open}  {DoorB2.bar:14}",
+      "VALVE V-7     {ValveWheel.done}  {ValveWheel.value} turns",
+      "CABLE LINK    {CablePlug.done}",
+      "",
+      "!HULL STRESS  SECTOR 4  127%",
+      "!PUMP P-3     OFFLINE",
+      "",
+      "> equalize -> unlock -> open"
+     ],
+     "refresh_hz": 8.0,
+     "brightness": 1.2
+    }
+   }
+  },
+  {
+   "id": "LightTerminal",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      2.6,
+      -21.5
+     ]
+    },
+    "PointLight": {
+     "color": [
+      0.5,
+      0.75,
+      1.0
+     ],
+     "intensity_lumens": 700.0,
+     "radius": 6.0
+    }
+   }
+  },
+  {
+   "id": "ScreenSpill",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      1.5,
+      -23.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      0.35,
+      0.9,
+      0.8
+     ],
+     "intensity_lumens": 160.0,
+     "radius": 2.2
+    }
+   }
+  },
+  {
+   "id": "TerminalSocket",
+   "components": {
+    "Transform": {
+     "position": [
+      0.42,
+      0.95,
+      -23.16
+     ]
+    }
+   }
+  },
+  {
+   "id": "TerminalSocketRing",
+   "components": {
+    "Transform": {
+     "position": [
+      0.42,
+      0.95,
+      -23.19
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "assets/meshes/cable_socket.glb",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "Shelf",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.5,
+      0.35,
+      -21.0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.3,
+      0.35,
+      0.3
+     ],
+     "friction": 0.8,
+     "acoustic_absorption": 0.08,
+     "acoustic_transmission_db": -40.0
+    }
+   },
+   "tags": [
+    "static"
+   ]
+  },
+  {
+   "id": "ShelfMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.6,
+      0.7,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/base_dark.yun.mat.json"
+    }
+   },
+   "parent": "Shelf"
+  },
+  {
+   "id": "CablePlug",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.5,
+      0.75,
+      -21.0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "dynamic",
+     "mass": 0.4,
+     "linear_damping": 0.1,
+     "angular_damping": 0.2
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.04,
+      0.04,
+      0.08
+     ],
+     "friction": 0.6
+    },
+    "Interactable": {
+     "kind": "cable_plug",
+     "socket": "TerminalSocket",
+     "snap_radius_m": 0.1,
+     "cable_length_m": 3.2,
+     "cable_anchor": [
+      -2.4,
+      0.2,
+      -22.5
+     ]
+    }
+   },
+   "tags": [
+    "interactive"
+   ]
+  },
+  {
+   "id": "CablePlugMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.08,
+      0.08,
+      0.16
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "cast_shadows": true,
+     "visible": true,
+     "material": "materials/v2/lamp_amber.yun.mat.json"
+    }
+   },
+   "parent": "CablePlug"
+  },
+  {
+   "id": "CableAnchor",
+   "components": {
+    "Transform": {
+     "position": [
+      -2.4,
+      0.2,
+      -22.5
+     ]
+    }
+   }
+  },
+  {
+   "id": "PlugCable",
+   "components": {
+    "Transform": {
+     "position": [
+      -2.4,
+      0.2,
+      -22.5
+     ]
+    },
+    "Cable": {
+     "start": "CableAnchor",
+     "end": "CablePlug",
+     "end_offset": [
+      0.0,
+      0.0,
+      0.07
+     ],
+     "length_m": 3.2,
+     "segments": 28,
+     "radius_m": 0.016,
+     "material": "materials/v2/cable_rubber.yun.mat.json",
+     "substeps": 6
+    }
+   }
+  },
+  {
+   "id": "WetStreakL0",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.45,
+      1.6,
+      2.5
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      -90
+     ],
+     "scale": [
+      1.4,
+      0.2,
+      1.0
+     ]
+    },
+    "Decal": {
+     "kind": "water_stain",
+     "color": [
+      1.0,
+      1.0,
+      1.0,
+      0.85
+     ],
+     "seed": 11,
+     "roughness": 0.12,
+     "roughness_strength": 0.85,
+     "stain_color": [
+      0.06,
+      0.07,
+      0.07
+     ],
+     "stain_mix": 0.3
+    }
+   }
+  },
+  {
+   "id": "WetStreakL1",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.45,
+      1.6,
+      -1.5
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      -90
+     ],
+     "scale": [
+      1.4,
+      0.2,
+      1.0
+     ]
+    },
+    "Decal": {
+     "kind": "water_stain",
+     "color": [
+      1.0,
+      1.0,
+      1.0,
+      0.85
+     ],
+     "seed": 11,
+     "roughness": 0.12,
+     "roughness_strength": 0.85,
+     "stain_color": [
+      0.06,
+      0.07,
+      0.07
+     ],
+     "stain_mix": 0.3
+    }
+   }
+  },
+  {
+   "id": "WetStreakL2",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.45,
+      1.6,
+      -5.5
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      -90
+     ],
+     "scale": [
+      1.4,
+      0.2,
+      1.0
+     ]
+    },
+    "Decal": {
+     "kind": "water_stain",
+     "color": [
+      1.0,
+      1.0,
+      1.0,
+      0.85
+     ],
+     "seed": 11,
+     "roughness": 0.12,
+     "roughness_strength": 0.85,
+     "stain_color": [
+      0.06,
+      0.07,
+      0.07
+     ],
+     "stain_mix": 0.3
+    }
+   }
+  },
+  {
+   "id": "RustRunB0",
+   "components": {
+    "Transform": {
+     "position": [
+      2.95,
+      1.0,
+      -11.5
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      90
+     ],
+     "scale": [
+      1.6,
+      0.2,
+      1.4
+     ]
+    },
+    "Decal": {
+     "kind": "water_stain",
+     "color": [
+      1.0,
+      1.0,
+      1.0,
+      0.85
+     ],
+     "seed": 9,
+     "stain_color": [
+      0.22,
+      0.09,
+      0.035
+     ],
+     "stain_mix": 0.85,
+     "pattern_scale_m": 0.6
+    }
+   }
+  },
+  {
+   "id": "RustRunB1",
+   "components": {
+    "Transform": {
+     "position": [
+      2.95,
+      1.0,
+      -15.5
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      90
+     ],
+     "scale": [
+      1.6,
+      0.2,
+      1.4
+     ]
+    },
+    "Decal": {
+     "kind": "water_stain",
+     "color": [
+      1.0,
+      1.0,
+      1.0,
+      0.85
+     ],
+     "seed": 9,
+     "stain_color": [
+      0.22,
+      0.09,
+      0.035
+     ],
+     "stain_mix": 0.85,
+     "pattern_scale_m": 0.6
+    }
+   }
+  },
+  {
+   "id": "FloorGrime0",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.0,
+      0.02,
+      -9.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1.6,
+      0.2,
+      1.6
+     ]
+    },
+    "Decal": {
+     "kind": "grime",
+     "color": [
+      1.0,
+      1.0,
+      1.0,
+      0.85
+     ],
+     "seed": 11,
+     "stain_color": [
+      0.12,
+      0.08,
+      0.05
+     ],
+     "stain_mix": 0.4
+    }
+   }
+  },
+  {
+   "id": "FloorGrime1",
+   "components": {
+    "Transform": {
+     "position": [
+      1.1,
+      0.02,
+      -8.8
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1.6,
+      0.2,
+      1.6
+     ]
+    },
+    "Decal": {
+     "kind": "grime",
+     "color": [
+      1.0,
+      1.0,
+      1.0,
+      0.85
+     ],
+     "seed": 11,
+     "stain_color": [
+      0.12,
+      0.08,
+      0.05
+     ],
+     "stain_mix": 0.4
+    }
+   }
+  },
+  {
+   "id": "FloorGrime2",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      0.02,
+      -16.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1.6,
+      0.2,
+      1.6
+     ]
+    },
+    "Decal": {
+     "kind": "grime",
+     "color": [
+      1.0,
+      1.0,
+      1.0,
+      0.85
+     ],
+     "seed": 11,
+     "stain_color": [
+      0.12,
+      0.08,
+      0.05
+     ],
+     "stain_mix": 0.4
+    }
+   }
+  },
+  {
+   "id": "FloorGrime3",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.8,
+      0.02,
+      -22.8
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1.6,
+      0.2,
+      1.6
+     ]
+    },
+    "Decal": {
+     "kind": "grime",
+     "color": [
+      1.0,
+      1.0,
+      1.0,
+      0.85
+     ],
+     "seed": 11,
+     "stain_color": [
+      0.12,
+      0.08,
+      0.05
+     ],
+     "stain_mix": 0.4
+    }
+   }
+  },
+  {
+   "id": "Player",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      1.6,
+      2.8
+     ]
+    },
+    "Camera": {
+     "fov_deg": 70.0,
+     "near_plane": 0.05,
+     "far_plane": 200.0,
+     "primary": true
+    },
+    "CharacterController": {
+     "radius": 0.3,
+     "height": 1.75,
+     "max_slope_deg": 40.0,
+     "step_height": 0.3,
+     "eye_height": 1.6
+    },
+    "Interactor": {
+     "enabled": true,
+     "reach_m": 2.5,
+     "grab_mode": "spring",
+     "show_hand": true,
+     "hand_material": "materials/v2/glove.yun.mat.json"
+    },
+    "AudioListener": {
+     "active": true,
+     "acoustics": true
+    },
+    "ScriptComponent": {
+     "module_path": "scripts/fp_interact.ts",
+     "props_json": "{}",
+     "enabled": true
+    }
+   }
+  },
+  {
+   "id": "ViewEntry",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      1.6,
+      2.8
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "Camera": {
+     "fov_deg": 70.0,
+     "primary": false
+    }
+   }
+  },
+  {
+   "id": "ViewDoorApproach",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      1.6,
+      -6.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "Camera": {
+     "fov_deg": 70.0,
+     "primary": false
+    }
+   }
+  },
+  {
+   "id": "ViewValve",
+   "components": {
+    "Transform": {
+     "position": [
+      -0.3,
+      1.6,
+      -7.3
+     ],
+     "rotation_euler_deg": [
+      -12.0,
+      40.0,
+      0
+     ]
+    },
+    "Camera": {
+     "fov_deg": 70.0,
+     "primary": false
+    }
+   }
+  },
+  {
+   "id": "ViewMachineRoom",
+   "components": {
+    "Transform": {
+     "position": [
+      0.6,
+      1.6,
+      -10.8
+     ],
+     "rotation_euler_deg": [
+      -6.0,
+      20.0,
+      0
+     ]
+    },
+    "Camera": {
+     "fov_deg": 70.0,
+     "primary": false
+    }
+   }
+  },
+  {
+   "id": "ViewTerminalRoom",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      1.6,
+      -19.2
+     ],
+     "rotation_euler_deg": [
+      -8.0,
+      0.0,
+      0
+     ]
+    },
+    "Camera": {
+     "fov_deg": 70.0,
+     "primary": false
+    }
+   }
+  }
+ ]
+}

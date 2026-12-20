@@ -1,0 +1,8 @@
+{
+  "id": "lamp_cage",
+  "components": {
+    "Transform": { "position": [0, 0.17, 0], "scale": [1, 1, 1] },
+    "MeshRenderer": { "mesh": "assets/meshes/lamp_cage.glb" },
+    "Collider": { "shape": "mesh", "enhanced_edges": true }
+  }
+}

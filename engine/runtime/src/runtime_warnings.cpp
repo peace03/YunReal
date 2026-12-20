@@ -16,7 +16,8 @@ constexpr usize kMaxWarnings = 64;
 constexpr usize kMaxEntitiesPerWarning = 16;
 
 [[nodiscard]] bool is_procedural(const std::string& mesh) {
-    return mesh.empty() || mesh == "procedural://cube" || mesh == "procedural://uv_sphere";
+    return mesh.empty() || mesh == "procedural://cube" || mesh == "procedural://uv_sphere" ||
+           mesh == "procedural://cylinder";
 }
 
 } // namespace

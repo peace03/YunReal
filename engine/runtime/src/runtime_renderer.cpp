@@ -123,6 +123,9 @@ namespace {
     if (key == "procedural://cube") {
         return single_mesh_model(asset::create_procedural_cube(1.0f));
     }
+    if (key == "procedural://cylinder") {
+        return single_mesh_model(asset::create_procedural_cylinder(0.5f, 1.0f, 16u));
+    }
     const std::filesystem::path mp = model_file_path(scene_dir, key);
     auto gltf = asset::load_gltf_scene(detail::path_to_utf8(mp));
     if (gltf && !gltf->meshes.empty() && !gltf->instances.empty()) {
@@ -746,6 +749,9 @@ void EngineRuntime::Impl::shutdown_gpu() {
 
     render_graph.release_gpu_resources(*device);
     render_graph.clear();
+    screens.destroy(*device); // item 195
+    screens_failed = false;
+    screen_states.clear();
 
 #ifdef YR_RUNTIME_HAS_PHASE3
     if (particles_initialized) {

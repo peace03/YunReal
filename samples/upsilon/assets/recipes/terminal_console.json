@@ -1,0 +1,365 @@
+{
+ "segments": 16,
+ "hard_angle_deg": 30,
+ "materials": {
+  "dark": {
+   "base_color": [
+    0.08,
+    0.085,
+    0.09,
+    1
+   ],
+   "metallic": 0.7,
+   "roughness": 0.5
+  },
+  "steel": {
+   "base_color": [
+    0.3,
+    0.33,
+    0.35,
+    1
+   ],
+   "metallic": 0.85,
+   "roughness": 0.42
+  },
+  "hazard": {
+   "base_color": [
+    0.78,
+    0.55,
+    0.06,
+    1
+   ],
+   "metallic": 0.2,
+   "roughness": 0.55
+  }
+ },
+ "parts": [
+  {
+   "name": "pedestal",
+   "material": "dark",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0,
+     0.45,
+     0
+    ],
+    "children": [
+     {
+      "op": "box",
+      "size": [
+       1.1,
+       0.9,
+       0.5
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "desk",
+   "material": "steel",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0,
+     0.95,
+     0.12
+    ],
+    "children": [
+     {
+      "op": "rotate",
+      "degrees": [
+       -18,
+       0,
+       0
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         1.2,
+         0.06,
+         0.5
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "bezel",
+   "material": "dark",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0,
+     1.48,
+     -0.12
+    ],
+    "children": [
+     {
+      "op": "rotate",
+      "degrees": [
+       -12,
+       0,
+       0
+      ],
+      "children": [
+       {
+        "op": "difference",
+        "children": [
+         {
+          "op": "box",
+          "size": [
+           1.04,
+           0.7,
+           0.08
+          ]
+         },
+         {
+          "op": "translate",
+          "offset": [
+           0,
+           0,
+           0.03
+          ],
+          "children": [
+           {
+            "op": "box",
+            "size": [
+             0.92,
+             0.58,
+             0.1
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "keys_0",
+   "material": "hazard",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     -0.4,
+     1.0,
+     0.25
+    ],
+    "children": [
+     {
+      "op": "rotate",
+      "degrees": [
+       -18,
+       0,
+       0
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.12,
+         0.03,
+         0.08
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "keys_1",
+   "material": "hazard",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     -0.2,
+     1.0,
+     0.25
+    ],
+    "children": [
+     {
+      "op": "rotate",
+      "degrees": [
+       -18,
+       0,
+       0
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.12,
+         0.03,
+         0.08
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "keys_2",
+   "material": "hazard",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0.0,
+     1.0,
+     0.25
+    ],
+    "children": [
+     {
+      "op": "rotate",
+      "degrees": [
+       -18,
+       0,
+       0
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.12,
+         0.03,
+         0.08
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "keys_3",
+   "material": "hazard",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0.20000000000000007,
+     1.0,
+     0.25
+    ],
+    "children": [
+     {
+      "op": "rotate",
+      "degrees": [
+       -18,
+       0,
+       0
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.12,
+         0.03,
+         0.08
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "keys_4",
+   "material": "hazard",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0.4,
+     1.0,
+     0.25
+    ],
+    "children": [
+     {
+      "op": "rotate",
+      "degrees": [
+       -18,
+       0,
+       0
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.12,
+         0.03,
+         0.08
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "bezel_stand",
+   "material": "steel",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0,
+     1.05,
+     -0.06
+    ],
+    "children": [
+     {
+      "op": "box",
+      "size": [
+       0.12,
+       0.25,
+       0.06
+      ]
+     }
+    ]
+   }
+  }
+ ],
+ "lint": {
+  "allowed_overlaps": [
+   [
+    "bezel",
+    "bezel_stand"
+   ],
+   [
+    "bezel_stand",
+    "desk"
+   ],
+   [
+    "desk",
+    "keys_0"
+   ],
+   [
+    "desk",
+    "keys_1"
+   ],
+   [
+    "desk",
+    "keys_2"
+   ],
+   [
+    "desk",
+    "keys_3"
+   ],
+   [
+    "desk",
+    "keys_4"
+   ],
+   [
+    "desk",
+    "pedestal"
+   ]
+  ]
+ }
+}

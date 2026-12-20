@@ -1,0 +1,92 @@
+#pragma once
+
+// Item 195 (Phase C2) Asset Conditioner: normalises an imported glTF/GLB for the engine and records
+// where it came from. Steps: license gate (allow list) -> unit heuristic / target height -> pivot ->
+// LOD chain (meshoptimizer, error per level) -> collision proxy (primitive fit, or V-HACD convex
+// hull compound for dynamic bodies; triangle meshes only for static bodies) -> PBR range checks.
+// Writes `<name>.entity.json` (scene entity snippet), `<name>.collision.glb` (hull compound, when
+// used), `<name>.provenance.json` and `<name>.condition_report.json` into output_dir.
+
+#include "yunreal/core/result.hpp"
+#include "yunreal/core/types.hpp"
+
+#include <array>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace yr::asset {
+
+struct ConditionLicense {
+    std::string spdx;       ///< CC0-1.0 | CC-BY-4.0 | MIT | Apache-2.0 | BSD-3-Clause | OFL-1.1 | self-generated
+    std::string author;     ///< required for attribution licenses (CC-BY-4.0)
+    std::string source_url;
+    std::string title;
+};
+
+/// License ids the conditioner accepts (permissive / attribution only; no NC / ND / SA).
+[[nodiscard]] bool license_allowed(std::string_view spdx) noexcept;
+
+struct AssetConditionOptions {
+    std::string source_path;
+    std::string output_dir;
+    std::string name;            ///< output base name; empty = source stem
+    std::string reference_dir;   ///< paths in the entity snippet are relative to this (scene folder); empty = output_dir
+    f32 target_height_m = 0.0f;  ///< > 0 overrides the unit heuristic
+    std::string pivot = "bottom";    ///< bottom | center | origin
+    std::string motion = "static";   ///< static | kinematic | dynamic
+    std::string collider = "auto";   ///< auto | box | sphere | capsule | convex | decompose | mesh | none
+    f32 max_primitive_ratio = 1.6f;  ///< auto: primitive volume / hull volume accepted up to this
+    u32 max_hulls = 8;
+    u32 max_hull_vertices = 32;
+    u32 vhacd_resolution = 40000;
+    f32 density_kg_m3 = 400.0f;      ///< dynamic mass = density * proxy volume (when mass_kg = 0)
+    f32 mass_kg = 0.0f;
+    bool lods = true;
+    ConditionLicense license;
+};
+
+struct ConditionLod {
+    u64 triangles = 0;
+    f32 target_error = 0.0f;
+};
+
+struct MaterialFix {
+    std::string material;
+    std::string field;
+    f32 before = 0.0f;
+    f32 after = 0.0f;
+};
+
+struct AssetConditionReport {
+    std::string source_path;
+    std::string unit;                 ///< meters | centimeters | millimeters | target
+    f32 scale = 1.0f;
+    std::array<f32, 3> pivot_offset{0.0f, 0.0f, 0.0f};
+    std::array<f32, 3> size_m{0.0f, 0.0f, 0.0f};
+    u64 triangles = 0;
+    std::vector<ConditionLod> lods;   ///< LOD0 (source), LOD1, LOD2 triangle totals
+    std::string collider_shape;       ///< box | sphere | capsule | convex | mesh | none
+    std::array<f32, 3> collider_center{0.0f, 0.0f, 0.0f};
+    std::array<f32, 3> collider_half_extents{0.0f, 0.0f, 0.0f};
+    f32 collider_radius = 0.0f;
+    f32 collider_height = 0.0f;
+    u32 hull_count = 0;
+    f32 hull_volume_m3 = 0.0f;        ///< single convex hull of the model (reference volume)
+    f32 mesh_volume_m3 = 0.0f;        ///< enclosed volume (closed meshes; reference when plausible)
+    f32 proxy_volume_m3 = 0.0f;
+    f32 fit_ratio = 0.0f;             ///< proxy / reference volume (mesh volume if closed, else hull)
+    f32 mass_kg = 0.0f;
+    f64 decompose_ms = 0.0;
+    std::vector<MaterialFix> material_fixes;
+    std::string entity_path;
+    std::string collision_path;
+    std::string provenance_path;
+    std::vector<std::string> warnings;
+};
+
+[[nodiscard]] Result<AssetConditionReport> condition_asset(const AssetConditionOptions& opts);
+
+[[nodiscard]] std::string to_json(const AssetConditionReport& report);
+
+} // namespace yr::asset

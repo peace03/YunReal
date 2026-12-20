@@ -1,0 +1,15 @@
+{
+  "format": "yun.provenance",
+  "version": "1.0",
+  "asset": "pressure_door_frame",
+  "source": "assets/meshes/pressure_door_frame.glb",
+  "license": "self-generated",
+  "author": "YunReal item 195",
+  "source_url": "",
+  "title": "Upsilon kit: pressure_door_frame (manifold CSG recipe assets/recipes/pressure_door_frame.json)",
+  "tool": "yr::asset::condition_asset 1.0 (V-HACD 4.1 BSD-3-Clause for hulls)",
+  "unit": "meters",
+  "scale": 1,
+  "collider": "mesh",
+  "hulls": 0
+}

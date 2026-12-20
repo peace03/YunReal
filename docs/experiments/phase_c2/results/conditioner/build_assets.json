@@ -1,0 +1,420 @@
+{
+ "meshes": {
+  "cable_socket": {
+   "triangle_count": 204,
+   "vertex_count": 232,
+   "bytes": 15840,
+   "build_ms": 2.3343,
+   "lint_ok": true,
+   "defects": []
+  },
+  "cable_tray": {
+   "triangle_count": 28,
+   "vertex_count": 48,
+   "bytes": 3860,
+   "build_ms": 0.4146,
+   "lint_ok": true,
+   "defects": []
+  },
+  "door_bolt": {
+   "triangle_count": 60,
+   "vertex_count": 72,
+   "bytes": 5408,
+   "build_ms": 0.1849,
+   "lint_ok": true,
+   "defects": []
+  },
+  "floor_plate": {
+   "triangle_count": 12,
+   "vertex_count": 24,
+   "bytes": 2508,
+   "build_ms": 0.0777,
+   "lint_ok": true,
+   "defects": []
+  },
+  "lamp_cage": {
+   "triangle_count": 220,
+   "vertex_count": 276,
+   "bytes": 19004,
+   "build_ms": 1.4108,
+   "lint_ok": true,
+   "defects": []
+  },
+  "piston_cylinder": {
+   "triangle_count": 280,
+   "vertex_count": 312,
+   "bytes": 20596,
+   "build_ms": 1.5365,
+   "lint_ok": true,
+   "defects": []
+  },
+  "piston_rod": {
+   "triangle_count": 156,
+   "vertex_count": 176,
+   "bytes": 11552,
+   "build_ms": 1.0617,
+   "lint_ok": true,
+   "defects": []
+  },
+  "pressure_door_frame": {
+   "triangle_count": 420,
+   "vertex_count": 532,
+   "bytes": 38256,
+   "build_ms": 4.5444,
+   "lint_ok": true,
+   "defects": []
+  },
+  "pressure_door_leaf": {
+   "triangle_count": 168,
+   "vertex_count": 248,
+   "bytes": 20004,
+   "build_ms": 0.6009,
+   "lint_ok": true,
+   "defects": []
+  },
+  "rib_panel": {
+   "triangle_count": 64,
+   "vertex_count": 120,
+   "bytes": 10432,
+   "build_ms": 0.4772,
+   "lint_ok": true,
+   "defects": []
+  },
+  "status_housing": {
+   "triangle_count": 204,
+   "vertex_count": 240,
+   "bytes": 15212,
+   "build_ms": 1.289,
+   "lint_ok": true,
+   "defects": []
+  },
+  "terminal_console": {
+   "triangle_count": 124,
+   "vertex_count": 240,
+   "bytes": 21560,
+   "build_ms": 0.4674,
+   "lint_ok": true,
+   "defects": []
+  },
+  "valve_wheel": {
+   "triangle_count": 376,
+   "vertex_count": 432,
+   "bytes": 28360,
+   "build_ms": 3.5826,
+   "lint_ok": true,
+   "defects": []
+  }
+ },
+ "conditioned": {
+  "valve_wheel": {
+   "source_path": "assets/meshes/valve_wheel.glb",
+   "unit": "meters",
+   "scale": 1,
+   "pivot_offset": [
+    0,
+    0.3,
+    0
+   ],
+   "size_m": [
+    0.09,
+    0.6,
+    0.6
+   ],
+   "triangles": 376,
+   "lods": [
+    {
+     "triangles": 376,
+     "target_error": 0
+    },
+    {
+     "triangles": 272,
+     "target_error": 0.01
+    },
+    {
+     "triangles": 150,
+     "target_error": 0.05
+    }
+   ],
+   "collider_shape": "convex",
+   "collider_center": [
+    0,
+    0,
+    0
+   ],
+   "collider_half_extents": [
+    0,
+    0,
+    0
+   ],
+   "collider_radius": 0,
+   "collider_height": 0,
+   "hull_count": 8,
+   "hull_volume_m3": 0.017163834,
+   "mesh_volume_m3": 0.006700203,
+   "proxy_volume_m3": 0.010484864,
+   "fit_ratio": 1.5648577,
+   "mass_kg": 4.1939454,
+   "decompose_ms": 1021.9489,
+   "material_fixes": [],
+   "entity_path": "assets/conditioned/valve_wheel.entity.json",
+   "collision_path": "assets/conditioned/valve_wheel.collision.glb",
+   "provenance_path": "assets/conditioned/valve_wheel.provenance.json",
+   "warnings": [
+    "material 'red': metallic between 0.2 and 0.8 (mixed texel?)",
+    "material 'steel': metallic between 0.2 and 0.8 (mixed texel?)"
+   ]
+  },
+  "pressure_door_leaf": {
+   "source_path": "assets/meshes/pressure_door_leaf.glb",
+   "unit": "meters",
+   "scale": 1,
+   "pivot_offset": [
+    -0.015000001,
+    1.0482875,
+    -0.0010000002
+   ],
+   "size_m": [
+    0.69000006,
+    2.0482874,
+    0.112
+   ],
+   "triangles": 168,
+   "lods": [
+    {
+     "triangles": 168,
+     "target_error": 0
+    },
+    {
+     "triangles": 168,
+     "target_error": 0.01
+    },
+    {
+     "triangles": 104,
+     "target_error": 0.05
+    }
+   ],
+   "collider_shape": "box",
+   "collider_center": [
+    0.015000001,
+    -0.024143755,
+    0.0010000002
+   ],
+   "collider_half_extents": [
+    0.34500003,
+    1.0241437,
+    0.056
+   ],
+   "collider_radius": 0,
+   "collider_height": 0,
+   "hull_count": 0,
+   "hull_volume_m3": 0.14904034,
+   "mesh_volume_m3": 0.12894097,
+   "proxy_volume_m3": 0.15829167,
+   "fit_ratio": 1.227629,
+   "mass_kg": 63.316666,
+   "decompose_ms": 174.8597,
+   "material_fixes": [
+    {
+     "material": "steel",
+     "field": "metallic",
+     "before": 0.85,
+     "after": 1
+    }
+   ],
+   "entity_path": "assets/conditioned/pressure_door_leaf.entity.json",
+   "collision_path": "",
+   "provenance_path": "assets/conditioned/pressure_door_leaf.provenance.json",
+   "warnings": [
+    "material 'hazard': metallic between 0.2 and 0.8 (mixed texel?)",
+    "material 'dark': metallic between 0.2 and 0.8 (mixed texel?)"
+   ]
+  },
+  "pressure_door_frame": {
+   "source_path": "assets/meshes/pressure_door_frame.glb",
+   "unit": "meters",
+   "scale": 1,
+   "pivot_offset": [
+    0,
+    0.6,
+    -0.095
+   ],
+   "size_m": [
+    3.4,
+    3.1999998,
+    0.45
+   ],
+   "triangles": 420,
+   "lods": [
+    {
+     "triangles": 420,
+     "target_error": 0
+    },
+    {
+     "triangles": 262,
+     "target_error": 0.01
+    },
+    {
+     "triangles": 174,
+     "target_error": 0.05
+    }
+   ],
+   "collider_shape": "mesh",
+   "collider_center": [
+    0,
+    0,
+    0
+   ],
+   "collider_half_extents": [
+    0,
+    0,
+    0
+   ],
+   "collider_radius": 0,
+   "collider_height": 0,
+   "hull_count": 0,
+   "hull_volume_m3": 4.016338,
+   "mesh_volume_m3": 2.955875,
+   "proxy_volume_m3": 2.955875,
+   "fit_ratio": 1,
+   "mass_kg": 0,
+   "decompose_ms": 769.6182,
+   "material_fixes": [
+    {
+     "material": "steel",
+     "field": "metallic",
+     "before": 0.85,
+     "after": 1
+    }
+   ],
+   "entity_path": "assets/conditioned/pressure_door_frame.entity.json",
+   "collision_path": "",
+   "provenance_path": "assets/conditioned/pressure_door_frame.provenance.json",
+   "warnings": [
+    "material 'dark': metallic between 0.2 and 0.8 (mixed texel?)",
+    "material 'hazard': metallic between 0.2 and 0.8 (mixed texel?)"
+   ]
+  },
+  "terminal_console": {
+   "source_path": "assets/meshes/terminal_console.glb",
+   "unit": "meters",
+   "scale": 1,
+   "pivot_offset": [
+    0,
+    0,
+    -0.058517322
+   ],
+   "size_m": [
+    1.2,
+    1.8306681,
+    0.6170347
+   ],
+   "triangles": 124,
+   "lods": [
+    {
+     "triangles": 124,
+     "target_error": 0
+    },
+    {
+     "triangles": 124,
+     "target_error": 0.01
+    },
+    {
+     "triangles": 124,
+     "target_error": 0.05
+    }
+   ],
+   "collider_shape": "mesh",
+   "collider_center": [
+    0,
+    0,
+    0
+   ],
+   "collider_half_extents": [
+    0,
+    0,
+    0
+   ],
+   "collider_radius": 0,
+   "collider_height": 0,
+   "hull_count": 0,
+   "hull_volume_m3": 0.97664285,
+   "mesh_volume_m3": 0.56046396,
+   "proxy_volume_m3": 0.56046396,
+   "fit_ratio": 1,
+   "mass_kg": 0,
+   "decompose_ms": 507.1575,
+   "material_fixes": [
+    {
+     "material": "steel",
+     "field": "metallic",
+     "before": 0.85,
+     "after": 1
+    }
+   ],
+   "entity_path": "assets/conditioned/terminal_console.entity.json",
+   "collision_path": "",
+   "provenance_path": "assets/conditioned/terminal_console.provenance.json",
+   "warnings": [
+    "material 'dark': metallic between 0.2 and 0.8 (mixed texel?)",
+    "material 'hazard': metallic between 0.2 and 0.8 (mixed texel?)"
+   ]
+  },
+  "lamp_cage": {
+   "source_path": "assets/meshes/lamp_cage.glb",
+   "unit": "meters",
+   "scale": 1,
+   "pivot_offset": [
+    0,
+    0.17,
+    0
+   ],
+   "size_m": [
+    0.28,
+    0.19500001,
+    0.28
+   ],
+   "triangles": 220,
+   "lods": [
+    {
+     "triangles": 220,
+     "target_error": 0
+    },
+    {
+     "triangles": 204,
+     "target_error": 0.01
+    },
+    {
+     "triangles": 128,
+     "target_error": 0.05
+    }
+   ],
+   "collider_shape": "mesh",
+   "collider_center": [
+    0,
+    0,
+    0
+   ],
+   "collider_half_extents": [
+    0,
+    0,
+    0
+   ],
+   "collider_radius": 0,
+   "collider_height": 0,
+   "hull_count": 0,
+   "hull_volume_m3": 0.008769933,
+   "mesh_volume_m3": 0.005663486,
+   "proxy_volume_m3": 0.005663486,
+   "fit_ratio": 1,
+   "mass_kg": 0,
+   "decompose_ms": 2366.052,
+   "material_fixes": [],
+   "entity_path": "assets/conditioned/lamp_cage.entity.json",
+   "collision_path": "",
+   "provenance_path": "assets/conditioned/lamp_cage.provenance.json",
+   "warnings": [
+    "material 'dark': metallic between 0.2 and 0.8 (mixed texel?)"
+   ]
+  }
+ }
+}

@@ -7,6 +7,7 @@ add_executable(yr_core_ecs_tests
     test_postprocess_g08.cpp
     test_weather.cpp
     test_fixed_step.cpp
+    test_scene_delta.cpp
 )
 
 target_link_libraries(yr_core_ecs_tests

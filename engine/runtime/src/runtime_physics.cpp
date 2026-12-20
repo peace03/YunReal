@@ -67,6 +67,9 @@ std::shared_ptr<const physics::MeshColliderSource> load_collision_model(
     if (key == "procedural://cube") {
         return single_mesh(asset::create_procedural_cube(1.0f));
     }
+    if (key == "procedural://cylinder") {
+        return single_mesh(asset::create_procedural_cylinder(0.5f, 1.0f, 16u));
+    }
     std::filesystem::path path = detail::resolve_scene_asset_path(scene_dir, key);
     if (path.empty()) {
         path = detail::path_from_utf8(key);

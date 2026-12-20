@@ -102,8 +102,8 @@ void PhysicsWorld::Impl::update_character(CharSlot& slot, const Vec3& desired_ve
         const JPH::RVec3 feet = c.GetPosition();
         const JPH::RRayCast ray(feet + up * slot.desc.height, -up * slot.desc.height);
         JPH::RayCastResult hit;
-        if (system->GetNarrowPhaseQuery().CastRay(ray, hit, system->GetDefaultBroadPhaseLayerFilter(layers::kMoving),
-                                                  system->GetDefaultLayerFilter(layers::kMoving)) &&
+        if (system->GetNarrowPhaseQuery().CastRay(ray, hit, system->GetDefaultBroadPhaseLayerFilter(layers::kPlayer),
+                                                  system->GetDefaultLayerFilter(layers::kPlayer)) &&
             hit.mFraction > 0.0f && hit.mFraction < 1.0f) {
             const JPH::RVec3 point = ray.GetPointOnRay(hit.mFraction);
             JPH::BodyLockRead lock(system->GetBodyLockInterface(), hit.mBodyID);
@@ -154,8 +154,8 @@ void PhysicsWorld::Impl::update_character(CharSlot& slot, const Vec3& desired_ve
     JPH::CharacterVirtual::ExtendedUpdateSettings update;
     update.mStickToFloorStepDown = JPH::Vec3(0, -slot.desc.step_height, 0);
     update.mWalkStairsStepUp = JPH::Vec3(0, slot.desc.step_height, 0);
-    c.ExtendedUpdate(dt, gravity, update, system->GetDefaultBroadPhaseLayerFilter(layers::kMoving),
-                     system->GetDefaultLayerFilter(layers::kMoving), JPH::BodyFilter{}, JPH::ShapeFilter{},
+    c.ExtendedUpdate(dt, gravity, update, system->GetDefaultBroadPhaseLayerFilter(layers::kPlayer),
+                     system->GetDefaultLayerFilter(layers::kPlayer), JPH::BodyFilter{}, JPH::ShapeFilter{},
                      *temp);
 
     if (!grounded) {

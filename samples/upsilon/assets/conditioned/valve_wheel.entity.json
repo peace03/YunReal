@@ -1,0 +1,9 @@
+{
+  "id": "valve_wheel",
+  "components": {
+    "Transform": { "position": [0, 0.3, 0], "scale": [1, 1, 1] },
+    "MeshRenderer": { "mesh": "assets/meshes/valve_wheel.glb" },
+    "RigidBody": { "motion_type": "dynamic", "mass": 4.1939454 },
+    "Collider": { "shape": "convex", "mesh": "assets/conditioned/valve_wheel.collision.glb" }
+  }
+}

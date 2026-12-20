@@ -1,0 +1,65 @@
+{
+   "source_path": "assets/meshes/pressure_door_frame.glb",
+   "unit": "meters",
+   "scale": 1,
+   "pivot_offset": [
+      0,
+      0.6,
+      -0.095
+   ],
+   "size_m": [
+      3.4,
+      3.1999998,
+      0.45
+   ],
+   "triangles": 420,
+   "lods": [
+      {
+         "triangles": 420,
+         "target_error": 0
+      },
+      {
+         "triangles": 262,
+         "target_error": 0.01
+      },
+      {
+         "triangles": 174,
+         "target_error": 0.05
+      }
+   ],
+   "collider_shape": "mesh",
+   "collider_center": [
+      0,
+      0,
+      0
+   ],
+   "collider_half_extents": [
+      0,
+      0,
+      0
+   ],
+   "collider_radius": 0,
+   "collider_height": 0,
+   "hull_count": 0,
+   "hull_volume_m3": 4.016338,
+   "mesh_volume_m3": 2.955875,
+   "proxy_volume_m3": 2.955875,
+   "fit_ratio": 1,
+   "mass_kg": 0,
+   "decompose_ms": 769.6182,
+   "material_fixes": [
+      {
+         "material": "steel",
+         "field": "metallic",
+         "before": 0.85,
+         "after": 1
+      }
+   ],
+   "entity_path": "assets/conditioned/pressure_door_frame.entity.json",
+   "collision_path": "",
+   "provenance_path": "assets/conditioned/pressure_door_frame.provenance.json",
+   "warnings": [
+      "material 'dark': metallic between 0.2 and 0.8 (mixed texel?)",
+      "material 'hazard': metallic between 0.2 and 0.8 (mixed texel?)"
+   ]
+}

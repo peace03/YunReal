@@ -53,7 +53,7 @@ TEST_CASE("175 audio MCP tools add WAV-free procedural sounds and listener optio
     const auto list = rig.call("audio.list_procedural_presets");
     REQUIRE(list.has_value());
     const auto presets = parse(*list)["presets"].get_array();
-    CHECK(presets.size() == 7); // + impact (item 194)
+    CHECK(presets.size() == 8); // + impact (item 194), steam (item 195)
 
     const auto fall = rig.call("audio.add_procedural_sound",
                                R"({"preset":"waterfall","name":"Falls","position":[4,2,-10],"params":{"drop":25}})");

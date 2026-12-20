@@ -452,6 +452,56 @@ MeshAsset create_procedural_uv_sphere(f32 radius, u32 rings, u32 sectors) {
     return mesh;
 }
 
+MeshAsset create_procedural_cylinder(f32 radius, f32 height, u32 sectors) {
+    MeshAsset mesh;
+    mesh.name = "procedural_cylinder";
+    sectors = (std::max)(sectors, 3u);
+    const f32 pi = std::numbers::pi_v<f32>;
+    const f32 hy = height * 0.5f;
+    // Side: two rings of sectors + 1 vertices (seam duplicated for the UV wrap).
+    for (u32 ring = 0; ring < 2; ++ring) {
+        const f32 y = ring == 0 ? -hy : hy;
+        for (u32 s = 0; s <= sectors; ++s) {
+            const f32 u = static_cast<f32>(s) / static_cast<f32>(sectors);
+            const f32 th = u * 2.0f * pi;
+            const f32 cx = std::cos(th), sz = std::sin(th);
+            mesh.vertices.push_back(Vertex{.position = {radius * cx, y, radius * sz},
+                                           .normal = {cx, 0.0f, sz},
+                                           .tangent = {-sz, 0.0f, cx, 1.0f},
+                                           .uv0 = {u, ring == 0 ? 1.0f : 0.0f}});
+        }
+    }
+    const u32 row = sectors + 1;
+    for (u32 s = 0; s < sectors; ++s) {
+        const u32 a = s, b = s + 1, c = row + s, d = row + s + 1;
+        // Counter-clockwise seen from outside.
+        mesh.indices.insert(mesh.indices.end(), {a, c, b, b, c, d});
+    }
+    for (u32 cap = 0; cap < 2; ++cap) {
+        const f32 ny = cap == 0 ? -1.0f : 1.0f;
+        const u32 center = static_cast<u32>(mesh.vertices.size());
+        mesh.vertices.push_back(Vertex{.position = {0.0f, ny * hy, 0.0f}, .normal = {0.0f, ny, 0.0f},
+                                       .tangent = {1.0f, 0.0f, 0.0f, 1.0f}, .uv0 = {0.5f, 0.5f}});
+        for (u32 s = 0; s <= sectors; ++s) {
+            const f32 th = static_cast<f32>(s) / static_cast<f32>(sectors) * 2.0f * pi;
+            const f32 cx = std::cos(th), sz = std::sin(th);
+            mesh.vertices.push_back(Vertex{.position = {radius * cx, ny * hy, radius * sz}, .normal = {0.0f, ny, 0.0f},
+                                           .tangent = {1.0f, 0.0f, 0.0f, 1.0f},
+                                           .uv0 = {0.5f + 0.5f * cx, 0.5f + 0.5f * sz}});
+        }
+        for (u32 s = 0; s < sectors; ++s) {
+            const u32 p0 = center + 1 + s, p1 = center + 2 + s;
+            if (cap == 0) {
+                mesh.indices.insert(mesh.indices.end(), {center, p0, p1});
+            } else {
+                mesh.indices.insert(mesh.indices.end(), {center, p1, p0});
+            }
+        }
+    }
+    (void)optimize_and_build_meshlets(mesh);
+    return mesh;
+}
+
 Result<SceneAsset> load_gltf_scene(const std::string& path) {
     const std::filesystem::path fs_path = path_from_utf8(path);
     std::error_code fs_ec;

@@ -1,0 +1,57 @@
+{
+   "source_path": "assets/meshes/lamp_cage.glb",
+   "unit": "meters",
+   "scale": 1,
+   "pivot_offset": [
+      0,
+      0.17,
+      0
+   ],
+   "size_m": [
+      0.28,
+      0.19500001,
+      0.28
+   ],
+   "triangles": 220,
+   "lods": [
+      {
+         "triangles": 220,
+         "target_error": 0
+      },
+      {
+         "triangles": 204,
+         "target_error": 0.01
+      },
+      {
+         "triangles": 128,
+         "target_error": 0.05
+      }
+   ],
+   "collider_shape": "mesh",
+   "collider_center": [
+      0,
+      0,
+      0
+   ],
+   "collider_half_extents": [
+      0,
+      0,
+      0
+   ],
+   "collider_radius": 0,
+   "collider_height": 0,
+   "hull_count": 0,
+   "hull_volume_m3": 0.008769933,
+   "mesh_volume_m3": 0.005663486,
+   "proxy_volume_m3": 0.005663486,
+   "fit_ratio": 1,
+   "mass_kg": 0,
+   "decompose_ms": 2366.052,
+   "material_fixes": [],
+   "entity_path": "assets/conditioned/lamp_cage.entity.json",
+   "collision_path": "",
+   "provenance_path": "assets/conditioned/lamp_cage.provenance.json",
+   "warnings": [
+      "material 'dark': metallic between 0.2 and 0.8 (mixed texel?)"
+   ]
+}

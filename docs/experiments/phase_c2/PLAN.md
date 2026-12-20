@@ -21,6 +21,18 @@
 
 시선 설계 5원칙 적용(우프실론 v2): ① 어두운 복도에 목표만 밝힌 빛 웅덩이(휘도 대비) ② 천장 케이블 트레이·파이프가 문으로 수렴, 압력 문 프레임이 단말기를 액자처럼(유도선·프레이밍) ③ 저채도 강철 위 고채도 상태등(빨강 잠김 → 초록 열림, 주황 경고) ④ 원형 압력 문·밸브 휠의 랜드마크 실루엣 ⑤ 경고등 깜빡임·증기·BVH 음향 단서(쉭 소리·모터음).
 
+## 1b. 물리 보강 기준(오너 추가, 2026-12-20)
+
+| 기준 | 구현 | 시험·지표 |
+|---|---|---|
+| ① 콜라이더 게이트 | Asset Conditioner가 동적 바디에 삼각형 메시를 거부하고 기본 도형(박스/구/캡슐 적합) 또는 볼록 껍질 컴파운드를 자동 생성. V-HACD(BSD-3)는 라이선스 확인 후 허용 시에만 쓰고 NOTICE 갱신 | 적합 오차(부피 비), 생성 시간 |
+| ② 내부 모서리 제거 | `Collider.enhanced_edges`(정적 바닥·벽 메시, Jolt Enhanced Internal Edge Removal) | 이음매 위 미끄럼 시험: 수직 튐·속도 손실 전/후 |
+| ③ CCD 2계층·레이어 | 기본 Discrete + Speculative contacts, 투척체·빠른 격벽 문만 LinearCast(`RigidBody.ccd`). ObjectLayer 6종 STATIC/DYNAMIC_PROP/INTERACTABLE/PLAYER/AI_SENSOR/DEBRIS(`Collider.group`, 기본 자동 = 기존과 같은 행렬), 충돌 매트릭스 문서화, Island Sleep 유지 | 얇은 벽 터널링 횟수(Discrete vs LinearCast), 잠든 바디 수 |
+| ③' 서브스텝 broad phase 재사용 | 케이블 서브스텝: 스텝당 broad phase 1회(AABB 후보 캐시) + 서브스텝마다 후보만 좁은 단계 레이캐스트. Jolt 강체 충돌 스텝 재사용은 API 가능 여부를 시험 | 스텝 시간 전/후, 접촉 결과 동일성 |
+| ④ 케이블 미세 진동 | 서브스텝 + 앵커를 Jolt 바디 자세에 클램핑(서브스텝 보간) + 정지 판정 잠재우기. Jolt SoftBody 로프와 비교 후 채택 | 정지 상태 입자 속도 RMS, 늘어남, 스텝 시간 |
+
+각 항목의 진동·끼임·터널링 수치와 p50 영향(≤ 15.0 ms)은 LOG.md에 남긴다.
+
 ## 2. 대안 비교(LOG.md에 수치, 미달은 IMPOSSIBLE.md)
 
 1. 케이블 렌더: 세그먼트 인스턴싱(채택 후보) vs 매 프레임 튜브 메시 업로드. 지표: CPU·GPU 시간, 굽힘 품질.

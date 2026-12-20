@@ -9,6 +9,7 @@ target_link_libraries(yr_physics_audio_tests
         yr::physics
         yr::physics_interact
         yr::audio
+        Jolt # Item 195: SoftBody rope comparison (test_phase_c2_softbody.cpp)
         Catch2::Catch2WithMain
         yr_compiler_options
 )

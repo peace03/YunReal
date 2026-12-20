@@ -28,7 +28,9 @@ Both `yunreal_cli --mcp` (stdio JSON-RPC 2.0) and a running `yunreal_editor` / `
 | `interact.input` | `grab_held`, `grab_pressed`, `throw_pressed`, `drag_dx`, `drag_dy`(px), `steps`(0~10000), `fixed_dt` | 항목 194. 장면 `Interactor`의 한 프레임 마우스 입력. `steps > 0`이면 그만큼 고정 스텝을 바로 돌립니다. 응답은 `interact.status`(지난 호출 이후 이벤트 포함) |
 | `interact.status` | optional `take_events`(기본 true) | `interactor`·`hovered`(+`hovered_kind`)·`grabbed`·`captures_mouse`·`mechanisms`·`hand`·잡기 분리/힘·충돌음 재생/제한 수·상호작용과 충돌음 CPU ms·렌더 보간 상태·`events`(`grab_begin`/`grab_end`/`thrown`/`grab_broke`/`opened`/`closed`/`valve_done`/`plugged`/`unplugged`) |
 | `physics.stats` | 없음 | 강체(동적/깨어 있음)·관절 수, 최대 선/각속도, 비유한 수, 마지막 스텝 충돌 수·버린 수, 마지막 sim 호출의 `PhysicsWorld::step` CPU ms |
-| `level.sightline` | `from`+`target` 또는 `pairs[]`(`label`, `from`, `target`, `look_at`, `min_visible` 0.5, `min_occupancy` 0.002), `width`/`height`(1920×1080), `fov_deg`(0 = 시점 `Camera`), `lattice`(2~8, 기본 4) | 항목 194 헤드리스 레벨 검증. 시점 엔티티의 눈·시선(또는 `look_at`)에서 대상 콜라이더 경계 안 격자점으로 물리 광선을 쏴 `visible_fraction`·`first_blocker`, 투영 경계 사각형의 `screen_occupancy`, 중심 위치·`center_offset`·삼등분점 거리·`framing`(`centered`/`thirds`/`free`/`edge`/`off_screen`)과 `pass`를 JSON으로 돌려줍니다. 가림은 콜라이더만 봅니다(메시만 있는 물체는 가리지 않음). 동적 문은 현재 물리 자세로 판정합니다 |
+| `level.sightline` | `from`+`target` 또는 `pairs[]`(`label`, `from`, `target`, `look_at`, `min_visible` 0.5, `min_occupancy` 0.002), `width`/`height`(1920×1080), `fov_deg`(0 = 시점 `Camera`), `lattice`(2~8, 기본 4) | 항목 194 헤드리스 레벨 검증. 시점 엔티티의 눈·시선(또는 `look_at`)에서 대상 콜라이더 경계 안 격자점으로 물리 광선을 쏴 `visible_fraction`·`first_blocker`, 투영 경계 사각형의 `screen_occupancy`, 중심 위치·`center_offset`·삼등분점 거리·`framing`(`centered`/`thirds`/`free`/`edge`/`off_screen`)과 `pass`를 JSON으로 돌려줍니다. 가림은 콜라이더만 봅니다(메시만 있는 물체는 가리지 않음). 동적 문은 현재 물리 자세로 판정합니다. 항목 195: 각 쌍에 투영 경계의 `screen_rect`(x0, y0, x1, y1; 0~1, y 아래 방향)를 더해 캡처 화면의 대상 영역 대비·채도를 잴 수 있습니다 |
+| `scene.save_delta` | `path`(`.json`, 활성 장면 폴더 기준) | 항목 195 ECS 델타 세이브. 활성 장면 파일을 다시 읽은 기준 문서와 라이브 월드를 비교해 엔티티별 merge patch만 담은 `yun.scene.delta` 1.0 파일을 씁니다. `changed`·`added`·`removed`·`settings_changed`·`delta_bytes`·`full_bytes`·`baseline_bytes`·`ms` 반환 |
+| `scene.load_delta` | `path` | 기준 장면에 델타를 적용해 장면 파서로 검증한 뒤 활성화합니다. 실패하면 이전 상태를 유지합니다(없는 엔티티 패치·중복 추가·잘못된 format은 오류) |
 | `scene.scatter_grounded` | `id_prefix`, `count`, `min/max_x/z`, `min_spacing`, `seed` | 결정론적 시드 기반 다중 엔티티 바닥 접지 산포 배치 |
 | `scene.checkpoint` | `label` | 현재 씬 JSON 스냅샷 저장(최대 32 FIFO) 및 체크포인트 목록 반환 |
 | `scene.rollback` | optional `id` (생략 시 최신) | 지정/최신 체크포인트로 원자적 롤백(적용 실패 시 스택 보존) |
@@ -77,6 +79,13 @@ Both `yunreal_cli --mcp` (stdio JSON-RPC 2.0) and a running `yunreal_editor` / `
 - **기본 공차**: `contact_tolerance` 0.2 mm, `max_penetration` 1 mm, `min_thickness` 4 mm. `allowed_overlaps`로 의도한 끼움(장부 등) 쌍을 허용하고, `single_assembly: true`면 지면에 따로 선 섬도 `disconnected`입니다.
 - **DoS 상한**: 요청 1 MiB + 64 KiB, JSON 중첩 깊이(파싱 전 검사), 노드 4,096개, 노드 깊이 32, 원 세그먼트 3~128, 부품 128개, 불리언 입력 프리미티브 삼각형 합계 1,000,000개, 출력 128 MiB, `glb_path` 입력 64 MiB.
 - **경로**: 2.2와 같은 규칙(씬 폴더 기준, 링크 해석 후 가둠, 해석 전후 확장자 `.glb`/`.json` 검사, 임시 파일 + 이름 변경). `mesh.generate`는 기존 파일을 `overwrite: true`일 때만 바꿉니다.
+
+### 2.3.1 에셋 조건화 (`asset.condition`, 항목 195)
+- **인자**: `source_path`(`.glb`), `dest_dir`, `name`, `target_height_m`(0 = 단위 추정: 최대 변 > 300이면 mm, > 30이면 cm), `pivot` `bottom`|`center`|`origin`, `motion` `static`|`dynamic`, `collider` `auto`|`box`|`sphere`|`capsule`|`convex`|`decompose`|`mesh`, `max_hulls` 8, `max_hull_vertices` 32, `mass_kg`(0 = 밀도 400 kg/m³ × 프록시 부피), `license{spdx, author, source_url, title}`.
+- **라이선스 게이트**: SPDX가 CC0-1.0, CC-BY-4.0(`author` 필수), MIT, Apache-2.0, BSD-3-Clause, BSD-2-Clause, OFL-1.1, `self-generated`가 아니면 아무것도 쓰지 않고 오류입니다.
+- **콜라이더 게이트**: 동적 바디에 삼각형 `mesh`를 요청하면 오류입니다. `auto`는 기준 부피(닫힌 메시면 부호 있는 사면체 부피, 아니면 V-HACD 단일 hull)에 대해 box/capsule/sphere 중 부피비 1.6 이하인 가장 작은 기본 도형을 고르고, 없으면 동적은 V-HACD hull 컴파운드(`decompose`), 정적은 삼각형 메시(`enhanced_edges` 켬)를 씁니다.
+- **출력**(`dest_dir`): 원본 `.glb`는 다시 쓰지 않습니다. 단위·피벗은 `<name>.entity.json`(Transform 위치·배율 + 원본을 가리키는 MeshRenderer·Collider·RigidBody 조각)에 담기고, LOD 3단은 meshoptimizer로 계산해 삼각형 수·오차만 보고합니다(런타임 LOD가 같은 방식으로 만듦). 그 밖에 `<name>.collision.glb`(hull일 때만, hull마다 `UCX_` 파트, `Collider.mesh`로 참조), `<name>.provenance.json`, `<name>.condition_report.json`(경로는 `reference_dir` 기준 상대). PBR 범위(알베도 0.02~0.9, 금속 0/1, 러프니스 ≥ 0.045, 발광 ≤ 16)를 검사해 `material_fixes`·경고로 보고하고, 텍스처 없는 단일 재질 메시면 보정한 값으로 `<name>.yun.mat.json`을 씁니다. 응답은 보고서 JSON(`collider_shape`, `hull_count`, `fit_ratio`, `mesh_volume_m3`, `lods[]`, `decompose_ms` 등)입니다.
+- **경로**: 2.2와 같은 가둠 규칙(장면 폴더 기준).
 
 ### 2.4 지형 생성 도구 (`terrain.generate`)
 - **목적**: 프롬프트 수준에서 지형을 만든다. 숲 바닥의 완만한 굴곡, 호수 분지와 기슭 경사, 침식된 산 능선, 지평선을 닫는 원경 산맥까지 한 레시피로 만들어 HDRI 사진 한 장에 원경을 맡기지 않게 한다. 출력은 기존 `Terrain` 컴포넌트가 그대로 읽는 파일이라 렌더러·콜라이더·식생 산란·접지 도구가 바뀌지 않는다.

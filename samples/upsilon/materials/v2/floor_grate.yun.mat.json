@@ -1,0 +1,33 @@
+{
+  "$schema": "../../../../schemas/yun.mat.schema.json",
+  "version": "1.0",
+  "shader": "pbr_forward",
+  "alpha_mode": "opaque",
+  "double_sided": false,
+  "scalars": {
+    "metallic": 1.0,
+    "roughness": 1.0
+  },
+  "vectors": {
+    "base_color": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "textures": {
+    "albedo": {
+      "path": "textures/floor_grate_albedo.png",
+      "color_space": "srgb"
+    },
+    "normal": {
+      "path": "textures/floor_grate_normal.png",
+      "color_space": "linear"
+    },
+    "metallic_roughness": {
+      "path": "textures/floor_grate_mr.png",
+      "color_space": "linear"
+    }
+  }
+}

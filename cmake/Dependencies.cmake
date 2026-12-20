@@ -214,6 +214,20 @@ if(YR_ENABLE_ASSETS)
     if(MSVC AND TARGET manifold)
         target_compile_options(manifold PRIVATE /W0)
     endif()
+
+    # kmammou/v-hacd v4.1 (BSD-3-Clause, header only): Item 195 Asset Conditioner convex
+    # decomposition for dynamic-body collision proxies (yr_asset asset_conditioner.cpp only).
+    CPMAddPackage(
+        NAME vhacd
+        GITHUB_REPOSITORY kmammou/v-hacd
+        GIT_TAG v4.1.0
+        DOWNLOAD_ONLY YES
+    )
+    if(vhacd_ADDED AND NOT TARGET vhacd::vhacd)
+        add_library(vhacd_headers INTERFACE)
+        add_library(vhacd::vhacd ALIAS vhacd_headers)
+        target_include_directories(vhacd_headers SYSTEM INTERFACE "${vhacd_SOURCE_DIR}/include")
+    endif()
 endif()
 
 # ---------------------------------------------------------------------------

@@ -52,6 +52,22 @@ void register_asset_tools(IMcpToolRegistry& registry,
 
     registry.register_tool(
         McpToolInfo{
+            .name = "asset.condition",
+            .description =
+                "Item 195 Asset Conditioner for a .gltf/.glb: license gate (CC0-1.0, CC-BY-4.0 + author, MIT, Apache-2.0, "
+                "BSD-2/3-Clause, OFL-1.1, self-generated), unit heuristic (m / cm / mm) or target_height_m, pivot "
+                "(bottom|center|origin), LOD chain triangle counts, collision proxy (auto: tightest box / capsule / "
+                "sphere within 1.6x the solid volume, else V-HACD convex hull compound for dynamic bodies or a static "
+                "triangle mesh; dynamic triangle meshes are refused) and PBR range fixes. Writes <name>.entity.json, "
+                "<name>.collision.glb, <name>.provenance.json and <name>.condition_report.json into dest_dir.",
+            .input_schema_json = R"({"type":"object","properties":{"source_path":{"type":"string"},"dest_dir":{"type":"string"},"name":{"type":"string"},"target_height_m":{"type":"number","default":0},"pivot":{"type":"string","enum":["bottom","center","origin"],"default":"bottom"},"motion":{"type":"string","enum":["static","kinematic","dynamic"],"default":"static"},"collider":{"type":"string","enum":["auto","box","sphere","capsule","convex","decompose","mesh","none"],"default":"auto"},"max_hulls":{"type":"integer","minimum":1,"maximum":64,"default":8},"max_hull_vertices":{"type":"integer","minimum":8,"maximum":256,"default":32},"mass_kg":{"type":"number","minimum":0,"default":0},"license":{"type":"object","properties":{"spdx":{"type":"string"},"author":{"type":"string"},"source_url":{"type":"string"},"title":{"type":"string"}},"required":["spdx"]}},"required":["source_path","dest_dir","license"]})",
+        },
+        [hooks, scene_dir](std::string_view params_json) -> Result<std::string> {
+            return condition_asset_tool(hooks, scene_dir(), params_json);
+        });
+
+    registry.register_tool(
+        McpToolInfo{
             .name = "asset.convert_generated",
             .description =
                 "Offline conversion of a generated (e.g. TRELLIS.2) PBR .glb: decimates to max_triangles, "

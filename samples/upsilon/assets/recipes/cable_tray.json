@@ -1,0 +1,55 @@
+{
+ "segments": 8,
+ "materials": {
+  "dark": {
+   "base_color": [
+    0.08,
+    0.085,
+    0.09,
+    1
+   ],
+   "metallic": 0.7,
+   "roughness": 0.5
+  }
+ },
+ "lint": {
+  "require_ground": false
+ },
+ "parts": [
+  {
+   "name": "tray",
+   "material": "dark",
+   "shape": {
+    "op": "difference",
+    "children": [
+     {
+      "op": "box",
+      "size": [
+       0.42,
+       0.12,
+       2.0
+      ]
+     },
+     {
+      "op": "translate",
+      "offset": [
+       0,
+       0.03,
+       0
+      ],
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         0.38,
+         0.12,
+         2.2
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -72,6 +72,18 @@ InteractionInfo EngineRuntime::interaction_info(bool take_events) {
     m.world.raw().each([&](flecs::entity e, const ecs::Interactable& it) {
         info.interactables.push_back({.entity = label_of(w, e.id()), .kind = it.kind, .value = it.value, .done = it.done});
     });
+    if (m.machines_in_scene) {
+        const auto& ms = m.machines.stats();
+        info.machines = {.doors = ms.doors, .pistons = ms.pistons, .cables = ms.cables,
+                         .cable_particles = ms.cable_particles, .cable_contacts = ms.cable_contacts,
+                         .cable_max_stretch = ms.cable_max_stretch, .cable_non_finite = ms.cable_non_finite,
+                         .cables_sleeping = ms.cables_sleeping, .cable_candidates = ms.cable_candidates,
+                         .cable_rms_speed = ms.cable_rms_speed, .machines_ms = ms.machines_ms, .cables_ms = ms.cables_ms};
+        m.world.raw().each([&](flecs::entity e, const ecs::PressureDoor& pd) {
+            info.machines.pressure_doors.push_back(
+                {.entity = label_of(w, e.id()), .state = pd.state, .open_fraction = pd.open_fraction});
+        });
+    }
 #endif
     return info;
 }
@@ -101,6 +113,8 @@ void EngineRuntime::set_render_alpha(f32 alpha) noexcept {
 
 void EngineRuntime::Impl::reset_interaction() {
     interaction.reset();
+    machines.reset();
+    machines_in_scene = false;
     impact_events_on = false;
     impact_cfg.reset();
     impact_tokens = -1.0f;
@@ -112,9 +126,11 @@ void EngineRuntime::Impl::interaction_begin_call() {
     impact_audio_ms = 0.0;
     if (!physics_initialized) {
         interaction_in_scene = false;
+        machines_in_scene = false;
         impact_cfg.reset();
         return;
     }
+    machines_begin_call(); // item 195
     const flecs::world& w = world.raw();
     const bool had = interaction_in_scene;
     interaction_in_scene = w.count<ecs::Interactable>() > 0 || w.count<ecs::Interactor>() > 0;
@@ -160,6 +176,7 @@ Result<void> EngineRuntime::Impl::interaction_pre_physics(f32 dt) {
             interp_samples.push_back({.entity = e.id(), .rotation = false, .prev = t, .cur = t});
         });
     }
+    if (auto r = machines_pre_physics(); !r) return r; // item 195: no-op without machines
     if (!interaction_in_scene) return {};
     const auto t0 = std::chrono::steady_clock::now();
     if (auto r = interaction.sync_from_ecs(world, physics_world); !r) return std::unexpected(r.error());
@@ -191,6 +208,7 @@ void EngineRuntime::Impl::interaction_post_physics(f32 dt) {
         interaction.clear_events();
         interact_ms += ms_since(t0);
     }
+    machines_post_physics(dt); // item 195: no-op without machines
     if (!impact_cfg || !audio_initialized) return;
 
     const auto t0 = std::chrono::steady_clock::now();

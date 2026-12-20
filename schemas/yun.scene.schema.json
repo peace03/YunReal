@@ -141,7 +141,11 @@
             "is_trigger": { "type": "boolean" },
             "layer": { "type": "integer", "minimum": 0, "maximum": 4294967295, "default": 1 },
             "acoustic_absorption": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.1, "description": "ECR-A01: energy absorbed per bounce (AudioListener.acoustics)" },
-            "acoustic_transmission_db": { "type": "number", "maximum": 0.0, "default": -30.0, "description": "ECR-A01: gain of sound passing through the collider" }
+            "acoustic_transmission_db": { "type": "number", "maximum": 0.0, "default": -30.0, "description": "ECR-A01: gain of sound passing through the collider" },
+            "group": { "type": "string", "enum": ["", "static", "prop", "dynamic_prop", "interactable", "player", "ai_sensor", "debris"], "default": "", "description": "Item 195 object layer ('' = auto: static / interactable / prop). Static bodies stay STATIC unless ai_sensor." },
+            "enhanced_edges": { "type": "boolean", "default": false, "description": "Item 195: Jolt enhanced internal edge removal (static floor / wall meshes)" },
+            "center": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "description": "Item 195: shape offset in entity local space" },
+            "mesh": { "type": "string", "description": "Item 195: collision mesh path overriding MeshRenderer.mesh (e.g. conditioned *.collision.glb)" }
           }
         },
         "CharacterController": {
@@ -661,7 +665,9 @@
             "spring_hz": { "type": "number", "minimum": 0.0, "default": 6.0 },
             "max_force_n": { "type": "number", "minimum": 0.0, "default": 500.0 },
             "break_distance_m": { "type": "number", "minimum": 0.0, "default": 0.9 },
-            "throw_speed_mps": { "type": "number", "minimum": 0.0, "default": 8.0 }
+            "throw_speed_mps": { "type": "number", "minimum": 0.0, "default": 8.0 },
+            "show_hand": { "type": "boolean", "default": false, "description": "Item 195: draw a two-bone IK arm reaching the grab point while grabbing" },
+            "hand_material": { "type": "string", "default": "" }
           }
         },
         "ImpactAudio": {
@@ -702,6 +708,92 @@
           "properties": {
             "recipe": { "type": "string", "minLength": 1, "$comment": ".yun.vfx.json path relative to the scene file" },
             "tier": { "type": "string", "enum": ["low", "medium", "high"], "default": "high" },
+            "enabled": { "type": "boolean", "default": true }
+          }
+        },
+        "HydraulicPiston": {
+          "type": "object",
+          "additionalProperties": false,
+          "$comment": "Item 195: the entity (cylinder) aims its +Y at `target`; child `rod` slides along +Y so it reaches the target.",
+          "properties": {
+            "target": { "type": "string" },
+            "rod": { "type": "string" },
+            "rod_offset_m": { "type": "number", "default": 0.0 },
+            "enabled": { "type": "boolean", "default": true },
+            "extension": { "type": "number", "description": "live" }
+          }
+        },
+        "PressureDoor": {
+          "type": "object",
+          "additionalProperties": false,
+          "$comment": "Item 195: motorized pressure door (Jolt slider motors). locked -> equalizing (steam, amber blink) -> unlocking (bolts) -> opening -> open -> closing -> locked.",
+          "properties": {
+            "leaf_a": { "type": "string" },
+            "leaf_b": { "type": "string" },
+            "axis": { "$ref": "#/$defs/Vec3" },
+            "travel_m": { "type": "number", "minimum": 0.0, "default": 0.7 },
+            "open_speed_mps": { "type": "number", "minimum": 0.0, "default": 0.35 },
+            "motor_force_n": { "type": "number", "minimum": 0.0, "default": 6000.0 },
+            "motor_hz": { "type": "number", "minimum": 0.0, "default": 4.0 },
+            "trigger": { "type": "string" },
+            "command": { "type": "string", "enum": ["", "open", "close"], "default": "" },
+            "equalize_s": { "type": "number", "minimum": 0.0, "default": 2.5 },
+            "unlock_s": { "type": "number", "minimum": 0.0, "default": 0.8 },
+            "bolts": { "type": "array", "items": { "type": "string" } },
+            "bolt_travel_m": { "type": "number", "default": 0.08 },
+            "steam": { "type": "array", "items": { "type": "string" } },
+            "status_lights": { "type": "array", "items": { "type": "string" } },
+            "status_lamps": { "type": "array", "items": { "type": "string" } },
+            "enabled": { "type": "boolean", "default": true },
+            "state": { "type": "string", "enum": ["locked", "equalizing", "unlocking", "opening", "open", "closing"], "default": "locked" },
+            "state_time_s": { "type": "number" },
+            "open_fraction": { "type": "number" }
+          }
+        },
+        "Cable": {
+          "type": "object",
+          "additionalProperties": false,
+          "$comment": "Item 195: XPBD cable / hose between two entities (render-only, collides with the physics world).",
+          "properties": {
+            "start": { "type": "string" },
+            "end": { "type": "string" },
+            "start_offset": { "$ref": "#/$defs/Vec3" },
+            "end_offset": { "$ref": "#/$defs/Vec3" },
+            "length_m": { "type": "number", "minimum": 0.01, "default": 2.0 },
+            "segments": { "type": "integer", "minimum": 1, "maximum": 128, "default": 20 },
+            "radius_m": { "type": "number", "minimum": 0.0, "default": 0.012 },
+            "material": { "type": "string" },
+            "stretch_compliance": { "type": "number", "minimum": 0.0, "default": 0.0 },
+            "bend_compliance": { "type": "number", "default": 0.5 },
+            "damping": { "type": "number", "minimum": 0.0, "default": 0.4 },
+            "substeps": { "type": "integer", "minimum": 1, "maximum": 32, "default": 6 },
+            "collide": { "type": "boolean", "default": true },
+            "friction": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.5 },
+            "cast_shadows": { "type": "boolean", "default": true },
+            "visible": { "type": "boolean", "default": true }
+          }
+        },
+        "DiegeticScreen": {
+          "type": "object",
+          "additionalProperties": false,
+          "$comment": "Item 195: in-world RTT terminal (MSDF text grid drawn by compute); materials sample rtt://<name>. Lines: '#' accent, '!' alert, '=' inverse bar; {Entity.value|done|state|open|bar:N} live fields.",
+          "properties": {
+            "name": { "type": "string" },
+            "width": { "type": "integer", "minimum": 16, "maximum": 2048, "default": 512 },
+            "height": { "type": "integer", "minimum": 16, "maximum": 2048, "default": 320 },
+            "columns": { "type": "integer", "minimum": 1, "maximum": 160, "default": 40 },
+            "rows": { "type": "integer", "minimum": 1, "maximum": 80, "default": 14 },
+            "lines": { "type": "array", "items": { "type": "string" } },
+            "text_color": { "$ref": "#/$defs/Vec3" },
+            "accent_color": { "$ref": "#/$defs/Vec3" },
+            "alert_color": { "$ref": "#/$defs/Vec3" },
+            "background": { "$ref": "#/$defs/Vec3" },
+            "brightness": { "type": "number", "minimum": 0.0, "default": 1.0 },
+            "scanlines": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.25 },
+            "vignette": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.3 },
+            "cursor": { "type": "boolean", "default": true },
+            "refresh_hz": { "type": "number", "minimum": 0.0, "default": 10.0 },
+            "font": { "type": "string" },
             "enabled": { "type": "boolean", "default": true }
           }
         },

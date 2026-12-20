@@ -12,6 +12,10 @@ add_library(yr_asset STATIC
     src/image_cutout.cpp
     src/image_io.cpp
     src/mesh_loader.cpp
+    src/msdf_font.cpp
+    src/asset_conditioner.cpp
+    src/asset_conditioner_geometry.cpp
+    src/vhacd_impl.cpp
     src/mesh_glb_writer.cpp
     src/mesh_lint.cpp
     src/mesh_lint_geometry.cpp
@@ -49,4 +53,5 @@ target_link_libraries(yr_asset
         glaze::glaze
         meshoptimizer
         stb::stb
+        vhacd::vhacd
 )

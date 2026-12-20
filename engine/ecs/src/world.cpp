@@ -135,6 +135,7 @@ void World::register_core_components() {
         .member<float>("rock_detail_fade_distance_m")
         .member<float>("rock_detail_patchiness")
         .member<float>("film_grain")
+        .member<uint32_t>("debug_view")
         .add(flecs::OnInstantiate, flecs::Inherit);
 
     // ECR-G09: std::string 선두 멤버 -> 불투명(opaque) 등록. StreamedCell은 저장되지 않는 태그.
@@ -149,6 +150,14 @@ void World::register_core_components() {
     world_.component<Interactor>("yr.Interactor")
         .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<ImpactAudio>("yr.ImpactAudio")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<HydraulicPiston>("yr.HydraulicPiston")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<PressureDoor>("yr.PressureDoor")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<Cable>("yr.Cable")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<DiegeticScreen>("yr.DiegeticScreen")
         .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<LocalFogVolume>("yr.LocalFogVolume")
         .add(flecs::OnInstantiate, flecs::Inherit);
@@ -332,5 +341,9 @@ template Result<std::string> World::json_schema_for<Weather>();
 template Result<std::string> World::json_schema_for<Interactable>();
 template Result<std::string> World::json_schema_for<Interactor>();
 template Result<std::string> World::json_schema_for<ImpactAudio>();
+template Result<std::string> World::json_schema_for<HydraulicPiston>();
+template Result<std::string> World::json_schema_for<PressureDoor>();
+template Result<std::string> World::json_schema_for<Cable>();
+template Result<std::string> World::json_schema_for<DiegeticScreen>();
 
 } // namespace yr::ecs

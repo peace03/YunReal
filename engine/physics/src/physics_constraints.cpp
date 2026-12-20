@@ -162,7 +162,8 @@ Result<ConstraintHandle> PhysicsWorld::create_constraint(const ConstraintDesc& d
     const bool needs_axis = d.kind == ConstraintKind::Hinge || d.kind == ConstraintKind::Slider;
     if (!finite_v(d.point_a) || !finite_v(d.point_b) || (needs_axis && (!valid_axis(d.axis) || !finite_v(d.normal))) ||
         !std::isfinite(d.limit_min) || !std::isfinite(d.limit_max) || !(d.max_friction >= 0.0f) ||
-        !(d.spring_frequency_hz >= 0.0f) || !(d.spring_damping >= 0.0f) || !(d.max_force >= 0.0f)) {
+        !(d.spring_frequency_hz >= 0.0f) || !(d.spring_damping >= 0.0f) || !(d.max_force >= 0.0f) ||
+        !(d.motor_frequency_hz >= 0.0f) || !(d.motor_damping >= 0.0f) || !(d.motor_max_force >= 0.0f)) {
         return make_error(ErrorCode::InvalidArgument, "Constraint values must be finite (friction, spring, force >= 0).");
     }
     if (d.limits && d.limit_min > d.limit_max) {
@@ -200,6 +201,11 @@ Result<ConstraintHandle> PhysicsWorld::create_constraint(const ConstraintDesc& d
             s->mLimitsMax = d.limit_max;
         }
         s->mMaxFrictionTorque = d.max_friction;
+        if (d.motor_frequency_hz > 0.0f) {
+            s->mMotorSettings.mSpringSettings = JPH::SpringSettings(JPH::ESpringMode::FrequencyAndDamping,
+                                                                    d.motor_frequency_hz, d.motor_damping);
+            if (d.motor_max_force > 0.0f) s->mMotorSettings.SetTorqueLimit(d.motor_max_force);
+        }
         settings = s;
         break;
     }
@@ -217,6 +223,11 @@ Result<ConstraintHandle> PhysicsWorld::create_constraint(const ConstraintDesc& d
             s->mLimitsMax = d.limit_max;
         }
         s->mMaxFrictionForce = d.max_friction;
+        if (d.motor_frequency_hz > 0.0f) {
+            s->mMotorSettings.mSpringSettings = JPH::SpringSettings(JPH::ESpringMode::FrequencyAndDamping,
+                                                                    d.motor_frequency_hz, d.motor_damping);
+            if (d.motor_max_force > 0.0f) s->mMotorSettings.SetForceLimit(d.motor_max_force);
+        }
         settings = s;
         break;
     }
@@ -267,6 +278,16 @@ Result<ConstraintHandle> PhysicsWorld::create_constraint(const ConstraintDesc& d
         }
         six->SetTargetPositionCS(JPH::Vec3::sZero());
     }
+    const bool motor = d.motor_frequency_hz > 0.0f && (d.kind == ConstraintKind::Hinge || d.kind == ConstraintKind::Slider);
+    if (motor && d.kind == ConstraintKind::Hinge) {
+        auto* h = static_cast<JPH::HingeConstraint*>(c);
+        h->SetMotorState(JPH::EMotorState::Position);
+        h->SetTargetAngle(0.0f);
+    } else if (motor) {
+        auto* sl = static_cast<JPH::SliderConstraint*>(c);
+        sl->SetMotorState(JPH::EMotorState::Position);
+        sl->SetTargetPosition(0.0f);
+    }
     m.system->AddConstraint(c);
     bi.ActivateConstraint(c);
 
@@ -286,7 +307,8 @@ Result<ConstraintHandle> PhysicsWorld::create_constraint(const ConstraintDesc& d
                           .body_a = a != nullptr ? d.body_a : BodyHandle{}, .body_b = b != nullptr ? d.body_b : BodyHandle{},
                           .local_a = glm::inverse(ta.q) * (d.point_a - ta.p),
                           .local_b = glm::inverse(tb.q) * (d.point_b - tb.p),
-                          .axis_a = glm::inverse(ta.q) * axis};
+                          .axis_a = glm::inverse(ta.q) * axis,
+                          .motor = motor};
     return ConstraintHandle{index, generation};
 }
 
@@ -357,6 +379,24 @@ Result<void> PhysicsWorld::set_constraint_enabled(ConstraintHandle handle, bool 
         return make_error(ErrorCode::NotFound, "Invalid constraint handle.");
     }
     slot->constraint->SetEnabled(enabled);
+    m.system->GetBodyInterface().ActivateConstraint(slot->constraint.GetPtr());
+    return {};
+}
+
+Result<void> PhysicsWorld::set_constraint_motor_target(ConstraintHandle handle, f32 target) {
+    Impl& m = *impl_;
+    ConstraintSlot* slot = m.find(handle);
+    if (slot == nullptr) {
+        return make_error(ErrorCode::NotFound, "Invalid constraint handle.");
+    }
+    if (!slot->motor || !std::isfinite(target)) {
+        return make_error(ErrorCode::InvalidArgument, "Constraint has no motor or the target is not finite.");
+    }
+    if (slot->kind == ConstraintKind::Hinge) {
+        static_cast<JPH::HingeConstraint*>(slot->constraint.GetPtr())->SetTargetAngle(target); // clamped by Jolt
+    } else {
+        static_cast<JPH::SliderConstraint*>(slot->constraint.GetPtr())->SetTargetPosition(target);
+    }
     m.system->GetBodyInterface().ActivateConstraint(slot->constraint.GetPtr());
     return {};
 }

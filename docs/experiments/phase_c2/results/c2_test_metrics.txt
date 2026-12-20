@@ -1,0 +1,19 @@
+C2METRIC cable sleep_steps=0 worst_stretch=0.05957 rest_rms_mps=0.007056 sleeping=0
+C2METRIC cable sleep_steps=30 worst_stretch=0.05957 rest_rms_mps=0.000000 sleeping=1
+C2METRIC cable_bp_once=0 cables_ms_avg=0.0516 candidates=0 contacts=42 stretch=0.0070 lowest_on_block=1.6077
+C2METRIC cable_bp_once=1 cables_ms_avg=0.0453 candidates=1 contacts=42 stretch=0.0070 lowest_on_block=1.6077
+C2METRIC cable_floor lowest=0.0114 rms_after_10s=0.00629 slept_at_step=763 stretch=0.0056
+C2METRIC tiles box enhanced_edges=0 max_up_mps=2.1498 max_ang_rps=6.5697 speed_kept=0.4559 step_ms=0.0250
+C2METRIC tiles box enhanced_edges=1 max_up_mps=0.0164 max_ang_rps=0.0000 speed_kept=0.9999 step_ms=0.0330
+C2METRIC tiles sphere enhanced_edges=0 max_up_mps=1.4678 max_ang_rps=0.0753 speed_kept=0.5292 step_ms=0.0216
+C2METRIC tiles sphere enhanced_edges=1 max_up_mps=0.0012 max_ang_rps=0.0028 speed_kept=1.0000 step_ms=0.0360
+C2METRIC ccd=0 tunneled=17/20 (20-134 m/s, r 3 cm, 4 cm plate)
+C2METRIC ccd=1 tunneled=0/20 (20-134 m/s, r 3 cm, 4 cm plate)
+C2METRIC rope jolt_softbody_ms=0.0040 (update 0.0050 - empty 0.0011) stretch=0.01231 rest_rms=0.090585
+C2METRIC rope xpbd_ms=0.0058 stretch=0.01260 rest_rms=0.006206 (no collision, no sleep)
+All tests passed (6758 assertions in 9 test cases)
+C2METRIC conditioner ring hulls=8 fit=1.148 mesh_v=0.00607 hull_v=0.01634 decompose_ms=558.4 lods=256/150/66
+C2METRIC msdf_vs_sdf cell=24px mag~10.7x mismatch_msdf=0.00133 mismatch_sdf=0.00860 corrected=0 build_ms=8.24
+All tests passed (41 assertions in 4 test cases)
+C2METRIC delta entities=201 full_bytes=361380 delta_bytes=617 make_ms=5.442 apply_ms=6.613
+All tests passed (20 assertions in 1 test case)

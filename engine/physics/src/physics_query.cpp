@@ -5,6 +5,7 @@
 #ifdef _MSC_VER
 #pragma warning(push, 0)
 #endif
+#include <Jolt/Physics/Collision/BroadPhase/BroadPhaseQuery.h>
 #include <Jolt/Physics/Collision/CollideShape.h>
 #include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 #ifdef _MSC_VER
@@ -73,6 +74,59 @@ std::optional<RayHit> PhysicsWorld::raycast(const Vec3& origin, const Vec3& dire
         out.normal = to_glm(lock.GetBody().GetWorldSpaceSurfaceNormal(hit.mSubShapeID2, point));
     }
     return out;
+}
+
+std::vector<BodyHandle> PhysicsWorld::bodies_in_aabb(const Vec3& min, const Vec3& max,
+                                                     const QueryFilter& filter) const {
+    const Impl& m = *impl_;
+    std::vector<BodyHandle> out;
+    if (!m.initialized || !finite_v(min) || !finite_v(max)) return out;
+    JPH::AllHitCollisionCollector<JPH::CollideShapeBodyCollector> collector;
+    m.system->GetBroadPhaseQuery().CollideAABox(JPH::AABox(to_jph(min), to_jph(max)), collector);
+    const QueryBodyFilter body_filter(m.id_to_slot, m.bodies, filter);
+    for (const JPH::BodyID& id : collector.mHits) {
+        const JPH::BodyLockRead lock(m.system->GetBodyLockInterface(), id);
+        if (!lock.Succeeded() || !body_filter.ShouldCollideLocked(lock.GetBody())) continue;
+        const auto it = m.id_to_slot.find(id.GetIndexAndSequenceNumber());
+        if (it != m.id_to_slot.end()) out.push_back(BodyHandle{it->second, m.bodies[it->second].generation});
+    }
+    std::ranges::sort(out, [](const BodyHandle& a, const BodyHandle& b) { return a.index < b.index; });
+    return out;
+}
+
+u64 PhysicsWorld::body_user_data(BodyHandle body) const {
+    const BodySlot* slot = impl_->find(body);
+    return slot != nullptr ? slot->user_data : 0u;
+}
+
+std::optional<RayHit> PhysicsWorld::raycast_bodies(std::span<const BodyHandle> bodies, const Vec3& origin,
+                                                   const Vec3& direction, f32 max_distance) const {
+    const Impl& m = *impl_;
+    const f32 len = glm::length(direction);
+    if (!m.initialized || bodies.empty() || !std::isfinite(max_distance) || !(max_distance > 0.0f) ||
+        !finite_v(origin) || !std::isfinite(len) || !(len > 0.0f)) {
+        return std::nullopt;
+    }
+    const Vec3 dir = direction / len;
+    const JPH::RRayCast ray(to_jph(origin), to_jph(dir * max_distance));
+    std::optional<RayHit> best;
+    f32 best_fraction = 2.0f;
+    for (const BodyHandle h : bodies) {
+        const BodySlot* slot = m.find(h);
+        if (slot == nullptr) continue;
+        const JPH::BodyLockRead lock(m.system->GetBodyLockInterface(), slot->id);
+        if (!lock.Succeeded()) continue;
+        const JPH::Body& body = lock.GetBody();
+        JPH::RayCastResult hit;
+        hit.mFraction = best_fraction;
+        if (!body.GetTransformedShape().CastRay(ray, hit) || hit.mFraction >= best_fraction) continue;
+        best_fraction = hit.mFraction;
+        const JPH::RVec3 point = ray.GetPointOnRay(hit.mFraction);
+        best = RayHit{.body = h, .user_data = slot->user_data, .point = to_glm(point),
+                      .normal = to_glm(body.GetWorldSpaceSurfaceNormal(hit.mSubShapeID2, point)),
+                      .distance = hit.mFraction * max_distance};
+    }
+    return best;
 }
 
 std::vector<OverlapHit> PhysicsWorld::overlap_sphere(const Vec3& center, f32 radius,

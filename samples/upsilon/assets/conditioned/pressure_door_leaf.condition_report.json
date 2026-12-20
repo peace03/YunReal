@@ -1,0 +1,65 @@
+{
+   "source_path": "assets/meshes/pressure_door_leaf.glb",
+   "unit": "meters",
+   "scale": 1,
+   "pivot_offset": [
+      -0.015000001,
+      1.0482875,
+      -0.0010000002
+   ],
+   "size_m": [
+      0.69000006,
+      2.0482874,
+      0.112
+   ],
+   "triangles": 168,
+   "lods": [
+      {
+         "triangles": 168,
+         "target_error": 0
+      },
+      {
+         "triangles": 168,
+         "target_error": 0.01
+      },
+      {
+         "triangles": 104,
+         "target_error": 0.05
+      }
+   ],
+   "collider_shape": "box",
+   "collider_center": [
+      0.015000001,
+      -0.024143755,
+      0.0010000002
+   ],
+   "collider_half_extents": [
+      0.34500003,
+      1.0241437,
+      0.056
+   ],
+   "collider_radius": 0,
+   "collider_height": 0,
+   "hull_count": 0,
+   "hull_volume_m3": 0.14904034,
+   "mesh_volume_m3": 0.12894097,
+   "proxy_volume_m3": 0.15829167,
+   "fit_ratio": 1.227629,
+   "mass_kg": 63.316666,
+   "decompose_ms": 174.8597,
+   "material_fixes": [
+      {
+         "material": "steel",
+         "field": "metallic",
+         "before": 0.85,
+         "after": 1
+      }
+   ],
+   "entity_path": "assets/conditioned/pressure_door_leaf.entity.json",
+   "collision_path": "",
+   "provenance_path": "assets/conditioned/pressure_door_leaf.provenance.json",
+   "warnings": [
+      "material 'hazard': metallic between 0.2 and 0.8 (mixed texel?)",
+      "material 'dark': metallic between 0.2 and 0.8 (mixed texel?)"
+   ]
+}

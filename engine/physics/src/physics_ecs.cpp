@@ -40,10 +40,11 @@ struct EntityPose {
 
 /// Inputs that decide whether create_body succeeds, as raw bytes (NaN compares equal to itself).
 [[nodiscard]] std::string body_signature(const BodyDesc& d) {
-    std::string sig = d.collider.shape + '\n' + d.mesh_key + '\n' + d.body.motion_type + '\n';
+    std::string sig = d.collider.shape + '\n' + d.mesh_key + '\n' + d.body.motion_type + '\n' + d.collider.group + '\n';
     const auto put = [&sig](f32 v) { sig.append(reinterpret_cast<const char*>(&v), sizeof v); };
     for (f32 v : {d.collider.half_extents[0], d.collider.half_extents[1], d.collider.half_extents[2],
-                  d.collider.radius, d.collider.height, d.body.mass, d.scale.x, d.scale.y, d.scale.z}) {
+                  d.collider.radius, d.collider.height, d.body.mass, d.scale.x, d.scale.y, d.scale.z,
+                  d.collider.center[0], d.collider.center[1], d.collider.center[2]}) {
         put(v);
     }
     return sig;
@@ -138,8 +139,14 @@ Result<u32> PhysicsWorld::sync_from_ecs(ecs::World& world) {
         BodyDesc desc;
         desc.body = has_body ? e.get<ecs::RigidBody>() : ecs::RigidBody{.motion_type = "static"};
         desc.collider = collider;
+        if (desc.collider.group.empty() && desc.body.motion_type != "static" && e.has<ecs::Interactable>()) {
+            desc.collider.group = "interactable";
+        }
+        desc.motion.ccd = desc.body.ccd;
         desc.scale = pose.scale;
-        if (is_mesh_collider(collider) && e.has<ecs::MeshRenderer>()) {
+        if (is_mesh_collider(collider) && !collider.mesh.empty()) {
+            desc.mesh_key = collider.mesh; // Item 195: conditioned collision model
+        } else if (is_mesh_collider(collider) && e.has<ecs::MeshRenderer>()) {
             desc.mesh_key = e.get<ecs::MeshRenderer>().mesh; // empty -> rejected, never a sphere
         }
         desc.position = position;

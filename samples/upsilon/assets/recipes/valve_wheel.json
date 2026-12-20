@@ -1,0 +1,116 @@
+{
+ "segments": 32,
+ "materials": {
+  "red": {
+   "base_color": [
+    0.62,
+    0.07,
+    0.05,
+    1
+   ],
+   "metallic": 0.4,
+   "roughness": 0.45
+  },
+  "steel": {
+   "base_color": [
+    0.08,
+    0.085,
+    0.09,
+    1
+   ],
+   "metallic": 0.7,
+   "roughness": 0.5
+  }
+ },
+ "lint": {
+  "require_ground": false,
+  "allowed_overlaps": [
+   [
+    "hub",
+    "spokes"
+   ],
+   [
+    "rim",
+    "spokes"
+   ]
+  ]
+ },
+ "parts": [
+  {
+   "name": "rim",
+   "material": "red",
+   "shape": {
+    "op": "rotate",
+    "degrees": [
+     0,
+     0,
+     90
+    ],
+    "children": [
+     {
+      "op": "difference",
+      "children": [
+       {
+        "op": "cylinder",
+        "radius": 0.3,
+        "height": 0.05,
+        "segments": 32
+       },
+       {
+        "op": "cylinder",
+        "radius": 0.25,
+        "height": 0.08,
+        "segments": 32
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "spokes",
+   "material": "red",
+   "shape": {
+    "op": "union",
+    "children": [
+     {
+      "op": "box",
+      "size": [
+       0.04,
+       0.52,
+       0.035
+      ]
+     },
+     {
+      "op": "box",
+      "size": [
+       0.04,
+       0.035,
+       0.52
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "hub",
+   "material": "steel",
+   "shape": {
+    "op": "rotate",
+    "degrees": [
+     0,
+     0,
+     90
+    ],
+    "children": [
+     {
+      "op": "cylinder",
+      "radius": 0.06,
+      "height": 0.09,
+      "segments": 20
+     }
+    ]
+   }
+  }
+ ]
+}

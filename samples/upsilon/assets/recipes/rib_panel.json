@@ -1,0 +1,163 @@
+{
+ "segments": 16,
+ "hard_angle_deg": 30,
+ "materials": {
+  "steel": {
+   "base_color": [
+    0.3,
+    0.33,
+    0.35,
+    1
+   ],
+   "metallic": 0.85,
+   "roughness": 0.42
+  },
+  "dark": {
+   "base_color": [
+    0.08,
+    0.085,
+    0.09,
+    1
+   ],
+   "metallic": 0.7,
+   "roughness": 0.5
+  }
+ },
+ "parts": [
+  {
+   "name": "panel",
+   "material": "steel",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0,
+     1.5,
+     0
+    ],
+    "children": [
+     {
+      "op": "difference",
+      "children": [
+       {
+        "op": "box",
+        "size": [
+         1.2,
+         3.0,
+         0.06
+        ]
+       },
+       {
+        "op": "translate",
+        "offset": [
+         0,
+         0.2,
+         0.03
+        ],
+        "children": [
+         {
+          "op": "box",
+          "size": [
+           0.9,
+           1.6,
+           0.03
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "ribs_0",
+   "material": "dark",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     -0.56,
+     1.5,
+     0.06
+    ],
+    "children": [
+     {
+      "op": "box",
+      "size": [
+       0.08,
+       3.0,
+       0.12
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "ribs_1",
+   "material": "dark",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0.56,
+     1.5,
+     0.06
+    ],
+    "children": [
+     {
+      "op": "box",
+      "size": [
+       0.08,
+       3.0,
+       0.12
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "duct",
+   "material": "dark",
+   "shape": {
+    "op": "translate",
+    "offset": [
+     0,
+     2.72,
+     0.08
+    ],
+    "children": [
+     {
+      "op": "box",
+      "size": [
+       1.2,
+       0.18,
+       0.16
+      ]
+     }
+    ]
+   }
+  }
+ ],
+ "lint": {
+  "allowed_overlaps": [
+   [
+    "duct",
+    "panel"
+   ],
+   [
+    "duct",
+    "ribs_0"
+   ],
+   [
+    "duct",
+    "ribs_1"
+   ],
+   [
+    "panel",
+    "ribs_0"
+   ],
+   [
+    "panel",
+    "ribs_1"
+   ]
+  ]
+ }
+}

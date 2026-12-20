@@ -205,6 +205,30 @@ struct InteractableInfo {
     bool done = false;
 };
 
+/// Item 195: live state of one ecs::PressureDoor.
+struct PressureDoorInfo {
+    std::string entity;
+    std::string state;
+    f32 open_fraction = 0.0f;
+};
+
+/// Item 195: machines (pressure doors, pistons) and XPBD cables of the last step.
+struct MachineInfo {
+    u32 doors = 0;
+    u32 pistons = 0;
+    u32 cables = 0;
+    u32 cable_particles = 0;
+    u32 cable_contacts = 0;
+    f32 cable_max_stretch = 0.0f;
+    bool cable_non_finite = false;
+    u32 cables_sleeping = 0;
+    u32 cable_candidates = 0;
+    f32 cable_rms_speed = 0.0f;
+    f64 machines_ms = 0.0;  ///< doors + pistons CPU of the last step
+    f64 cables_ms = 0.0;    ///< XPBD CPU of the last step
+    std::vector<PressureDoorInfo> pressure_doors;
+};
+
 /// State of the interaction layer after the last step_simulation call (Glaze aggregate).
 struct InteractionInfo {
     bool active = false; ///< the scene has an Interactable or Interactor
@@ -226,6 +250,7 @@ struct InteractionInfo {
     f32 render_alpha = 1.0f;
     std::vector<InteractionEventInfo> events; ///< since the last take (newest last, <= 64)
     std::vector<InteractableInfo> interactables;
+    MachineInfo machines; ///< item 195
 };
 
 using LiveSyncCallback =

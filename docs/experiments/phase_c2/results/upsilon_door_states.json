@@ -1,0 +1,62 @@
+[
+ {
+  "tag": "t0_equalizing",
+  "doors": [
+   {
+    "entity": "DoorB2",
+    "state": "equalizing",
+    "open_fraction": 0
+   }
+  ],
+  "machines_ms": 0.0123,
+  "cables_ms": 0.082
+ },
+ {
+  "tag": "t1_steam",
+  "doors": [
+   {
+    "entity": "DoorB2",
+    "state": "equalizing",
+    "open_fraction": 0
+   }
+  ],
+  "machines_ms": 0.0113,
+  "cables_ms": 0.0933
+ },
+ {
+  "tag": "t2_unlocking",
+  "doors": [
+   {
+    "entity": "DoorB2",
+    "state": "unlocking",
+    "open_fraction": 0
+   }
+  ],
+  "machines_ms": 0.0111,
+  "cables_ms": 0.0909
+ },
+ {
+  "tag": "t3_opening",
+  "doors": [
+   {
+    "entity": "DoorB2",
+    "state": "opening",
+    "open_fraction": 0.21476384
+   }
+  ],
+  "machines_ms": 0.0112,
+  "cables_ms": 0.0896
+ },
+ {
+  "tag": "t4_open",
+  "doors": [
+   {
+    "entity": "DoorB2",
+    "state": "open",
+    "open_fraction": 0.99999976
+   }
+  ],
+  "machines_ms": 0.0358,
+  "cables_ms": 0.1642
+ }
+]

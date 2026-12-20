@@ -171,6 +171,8 @@ export interface PostProcessVolume {
     rock_detail_fade_distance_m?: number;
     rock_detail_patchiness?: number;
     film_grain?: number;
+    /** Item 195 gaze debug view: 0 off, 1 L* value check, 2 saturation heat map, 3 five value zones. */
+    debug_view?: number;
 }
 
 /** ECR-G09 World Partition: cells_dir/cell_<x>_<z>.yun.cell.json streamed around the camera. */
@@ -269,6 +271,82 @@ export interface Interactor {
     max_force_n?: number;
     break_distance_m?: number;
     throw_speed_mps?: number;
+    /** Item 195: draw a two-bone IK arm while grabbing. */
+    show_hand?: boolean;
+    hand_material?: string;
+}
+/** Item 195 hydraulic piston: the cylinder aims +Y at target, child rod slides to reach it. */
+export interface HydraulicPiston {
+    target?: string;
+    rod?: string;
+    rod_offset_m?: number;
+    enabled?: boolean;
+    /** Live: base -> target distance (m). */
+    extension?: number;
+}
+/** Item 195 motorized pressure door (Jolt slider motors, equalize / unlock / open sequence). */
+export interface PressureDoor {
+    leaf_a?: string;
+    leaf_b?: string;
+    axis?: Vec3;
+    travel_m?: number;
+    open_speed_mps?: number;
+    motor_force_n?: number;
+    motor_hz?: number;
+    trigger?: string;
+    /** "" | "open" | "close" */
+    command?: string;
+    equalize_s?: number;
+    unlock_s?: number;
+    bolts?: string[];
+    bolt_travel_m?: number;
+    steam?: string[];
+    status_lights?: string[];
+    status_lamps?: string[];
+    enabled?: boolean;
+    /** Live: locked | equalizing | unlocking | opening | open | closing */
+    state?: string;
+    state_time_s?: number;
+    open_fraction?: number;
+}
+/** Item 195 XPBD cable / hose between two entities (render-only). */
+export interface Cable {
+    start?: string;
+    end?: string;
+    start_offset?: Vec3;
+    end_offset?: Vec3;
+    length_m?: number;
+    segments?: number;
+    radius_m?: number;
+    material?: string;
+    stretch_compliance?: number;
+    bend_compliance?: number;
+    damping?: number;
+    substeps?: number;
+    collide?: boolean;
+    friction?: number;
+    cast_shadows?: boolean;
+    visible?: boolean;
+}
+/** Item 195 diegetic RTT terminal: MSDF text grid sampled by materials as rtt://<name>. */
+export interface DiegeticScreen {
+    name?: string;
+    width?: number;
+    height?: number;
+    columns?: number;
+    rows?: number;
+    lines?: string[];
+    text_color?: Vec3;
+    accent_color?: Vec3;
+    alert_color?: Vec3;
+    background?: Vec3;
+    brightness?: number;
+    scanlines?: number;
+    vignette?: number;
+    cursor?: boolean;
+    refresh_hz?: number;
+    font?: string;
+    enabled?: boolean;
 }
 /** Item 194 collision sounds: impulse-scaled one-shots at contacts. */
 export interface ImpactAudio {

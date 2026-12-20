@@ -1,0 +1,9 @@
+{
+  "id": "pressure_door_leaf",
+  "components": {
+    "Transform": { "position": [-0.015000001, 1.0482875, -0.0010000002], "scale": [1, 1, 1] },
+    "MeshRenderer": { "mesh": "assets/meshes/pressure_door_leaf.glb" },
+    "RigidBody": { "motion_type": "dynamic", "mass": 63.316666 },
+    "Collider": { "shape": "box", "half_extents": [0.34500003, 1.0241437, 0.056], "center": [0.015000001, -0.024143755, 0.0010000002] }
+  }
+}

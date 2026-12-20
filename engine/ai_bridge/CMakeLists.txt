@@ -3,6 +3,7 @@ add_library(yr_ai_bridge STATIC
     src/mcp_anim_io.cpp
     src/mcp_anim_tools.cpp
     src/mcp_batch_tool.cpp
+    src/mcp_asset_condition.cpp
     src/mcp_asset_generated.cpp
     src/mcp_asset_import.cpp
     src/mcp_asset_material.cpp
