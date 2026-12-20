@@ -5,6 +5,7 @@
 
 #ifdef YR_RUNTIME_HAS_PHASE3
 #include "yunreal/animation/character_animator.hpp"
+#include "yunreal/animation/character_limits.hpp"
 #include "yunreal/animation/vat_bake.hpp"
 #include "yunreal/render/character_skinning.hpp"
 
@@ -13,6 +14,7 @@
 #include <filesystem>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace yr::runtime {
 
@@ -98,6 +100,7 @@ struct EngineRuntime::Impl::CharacterRuntime {
         f32 prev_frame_time = 0.0f;
         std::array<f32, 6> bounds{};
         u64 seen = 0;
+        bool failed = false; ///< bake / upload failed: skipped (no retry) until the entity goes away
     };
     std::unordered_map<u64, Crowd> crowds;
     rhi::IRhiDevice* device = nullptr;
@@ -112,6 +115,13 @@ struct EngineRuntime::Impl::CharacterRuntime {
     f64 load_ms = 0.0; ///< one-time asset loads + bakes, excluded from animate_ms
     std::string rt_mode = "refit";
     std::vector<Mat4> scrub_palette; ///< item 205: forensic timeline pose of the character being drawn
+    /// Item 207: a character / crowd with invalid input or a failed load is skipped (the frame and the
+    /// other characters go on); warned once per entity, counted per frame for character.status.
+    u32 skipped = 0;
+    std::string skip_error;
+    std::unordered_set<u64> warned;
+    std::unordered_map<std::string, Error> failed_assets; ///< load failures, not retried every frame
+    void skip(u64 entity, const Error& e);
 
     void retire_crowd(Crowd& c) {
         for (auto* b : {&c.frames, &c.vb, &c.ib}) {
@@ -126,6 +136,7 @@ struct EngineRuntime::Impl::CharacterRuntime {
         skinning.destroy();
     }
 
+    /// Cached; a failed load is remembered (failed_assets) and returned again without reloading.
     Result<Asset*> asset(const std::filesystem::path& scene_dir, const std::string& rel);
     /// VatCrowd entities: bake on first sight, one instanced draw per mesh LOD, retire removed crowds.
     Result<void> update_crowds(flecs::world& w, const std::filesystem::path& scene_dir,

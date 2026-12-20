@@ -160,3 +160,39 @@ TEST_CASE("RtGi runs through RenderGraph without validation errors", "[rt_gi][rt
     device.wait_idle();
     CHECK(device.validation_error_count() == 0);
 }
+
+TEST_CASE("RtGi deforming BLAS refits while earlier frames are still in flight (item 207)",
+          "[rt_gi][rt][vulkan][207]") {
+    auto dev = make_device();
+    auto& device = *dev;
+    render::RtGiPipeline rt;
+    REQUIRE(rt.initialize(device, {.gi_rays_per_pixel = 1}).has_value());
+    if (!device.capabilities().ray_query_supported) return;
+    Scene scene;
+    build_scene(device, scene);
+    std::vector<render::RtDrawItem> draws{scene.rt[1]};
+    draws[0].update = render::RtGeometryUpdate::Refit;
+    // submit_async never waits: frame 2.. record while frame 1 (holding the first build) may still
+    // run. Queue order makes the refit safe, so only the first frame builds. Frame 2 is a URO-skipped
+    // frame (Static: nothing recorded for the known-built deforming BLAS).
+    std::vector<std::unique_ptr<rhi::IRhiCommandList>> lists;
+    for (u32 f = 0; f < 6; ++f) {
+        draws[0].update = f == 1 ? render::RtGeometryUpdate::Static : render::RtGeometryUpdate::Refit;
+        auto cmd = device.create_command_list();
+        REQUIRE(cmd.has_value());
+        (*cmd)->begin();
+        REQUIRE(rt.build_acceleration_structures(device, **cmd, draws).has_value());
+        (*cmd)->end();
+        REQUIRE(device.submit_async(**cmd).has_value());
+        lists.push_back(std::move(*cmd));
+    }
+    device.wait_idle();
+    CHECK(rt.stats().blas_builds == 1);
+    CHECK(rt.stats().blas_refits == 4);
+    CHECK(rt.stats().tlas_instance_count == 1);
+    CHECK(device.validation_error_count() == 0);
+    rt.destroy(device);
+    device.destroy_buffer(scene.cube.vb);
+    device.destroy_buffer(scene.cube.ib);
+    device.wait_idle();
+}

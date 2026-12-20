@@ -62,6 +62,10 @@ template <class T>
 
 /// Frame-epoch upload ring (same rule as pbr_detail::RingBufferArena): a page is rewritten only
 /// after the device completed a submission since its last use.
+/// Item 207: reuse is safe with >= 2 frames in flight. upload_buffer records a GPU copy, submitted
+/// on the same queue after every older frame; each frame list ends with NVRHI's barrier back to the
+/// initial state (keepInitialState: Common = TOP_OF_PIPE, i.e. ALL_COMMANDS as a second scope), so
+/// the copy waits for the older reads. Uniform pages are read through their CPU shadow (volatile CB).
 class EpochRing {
 public:
     struct Slice {
@@ -253,10 +257,17 @@ Result<u32> CharacterSkinning::add_mesh(const CharacterSkinMesh& mesh, u32 joint
         return std::unexpected(ib.error());
     }
     m.indices = *ib;
+    // Item 207: an upload failure releases both buffers (a recorded copy holds its own NVRHI reference).
+    const auto release = [&] {
+        s.device->destroy_buffer(m.rest);
+        s.device->destroy_buffer(m.indices);
+    };
     if (auto r = s.device->upload_buffer(m.rest, bytes_of(std::span<const RestVertexGpu>(rest))); !r) {
+        release();
         return std::unexpected(r.error());
     }
     if (auto r = s.device->upload_buffer(m.indices, bytes_of(std::span<const u32>(mesh.indices))); !r) {
+        release();
         return std::unexpected(r.error());
     }
     s.meshes.push_back(std::move(m));
@@ -282,6 +293,8 @@ Result<u32> CharacterSkinning::add_instance(u32 mesh_id) {
     }
     inst.prev = *pb;
     if (auto r = s.device->upload_buffer(inst.vertices, bytes_of(std::span<const asset::Vertex>(m.initial))); !r) {
+        s.device->destroy_buffer(inst.vertices); // Item 207: no leak on a failed upload
+        s.device->destroy_buffer(inst.prev);
         return std::unexpected(r.error());
     }
     ++m.users;

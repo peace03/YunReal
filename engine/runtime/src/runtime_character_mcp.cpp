@@ -2,9 +2,14 @@
 
 #include "runtime_character_state.hpp"
 
+#ifdef YR_RUNTIME_HAS_PHASE3
+#include "yunreal/animation/character_limits.hpp"
+#endif
+
 #include <glaze/glaze.hpp>
 
 #include <algorithm>
+#include <cmath>
 
 namespace yr::runtime {
 
@@ -31,6 +36,8 @@ struct Status {
     bool failed = false;
     std::string error;
     u32 characters = 0;
+    u32 skipped = 0;          ///< characters / crowds skipped last frame (invalid input or load failure)
+    std::string skip_error;   ///< reason of the most recent skip
     u32 skinned_this_frame = 0;
     u64 vertices_this_frame = 0;
     u32 vat_crowds = 0;
@@ -79,6 +86,8 @@ Result<std::string> EngineRuntime::Impl::character_status_json(std::string_view)
         st.animate_ms_max = cr.animate_ms_max;
         st.vat_bake_ms = cr.vat_bake_ms;
         st.load_ms = cr.load_ms;
+        st.skipped = cr.skipped;
+        st.skip_error = cr.skip_error;
         if (!cr.assets.empty()) {
             const auto& l = cr.assets.begin()->second.lod;
             st.lod_triangles = {l[0][1] / 3u, l[1][1] / 3u, l[2][1] / 3u};
@@ -120,6 +129,15 @@ Result<std::string> EngineRuntime::Impl::character_drive_json(std::string_view p
     if (params.empty() || glz::read<character_json::kLenient>(p, params)) {
         return make_error(ErrorCode::ParseError, "Failed to parse character.drive parameters.");
     }
+    // Item 207: reject before touching any entity (a failed request changes nothing).
+    if (p.speed_mps && !std::isfinite(*p.speed_mps)) {
+        return make_error(ErrorCode::InvalidArgument, "speed_mps must be finite.");
+    }
+#ifdef YR_RUNTIME_HAS_PHASE3
+    if (p.path) {
+        if (auto r = animation::validate_character_path(*p.path); !r) return std::unexpected(r.error());
+    }
+#endif
     if (p.rt_mode) {
         if (*p.rt_mode != "refit" && *p.rt_mode != "rebuild" && *p.rt_mode != "off") {
             return make_error(ErrorCode::InvalidArgument, "rt_mode must be refit | rebuild | off.");

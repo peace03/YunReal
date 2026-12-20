@@ -31,6 +31,7 @@ Result<EngineRuntime::Impl::CharacterRuntime::Asset*> EngineRuntime::Impl::Chara
 const std::filesystem::path& scene_dir, const std::string& rel) {
     const std::string key = key_of(scene_dir / from_utf8(rel));
     if (auto it = assets.find(key); it != assets.end()) return &it->second;
+    if (auto it = failed_assets.find(key); it != failed_assets.end()) return std::unexpected(it->second);
     const auto l0 = std::chrono::steady_clock::now();
     // One-time cost (GLB parse, mesh LODs, GPU upload): counted in load_ms, not in animate_ms.
     struct Timer {
@@ -39,7 +40,7 @@ const std::filesystem::path& scene_dir, const std::string& rel) {
         ~Timer() { acc += std::chrono::duration<f64, std::milli>(std::chrono::steady_clock::now() - t0).count(); }
     } timer{load_ms, l0};
     auto a = animation::load_character_asset(from_utf8(key));
-    if (!a) return std::unexpected(a.error());
+    if (!a) return std::unexpected(failed_assets.emplace(key, a.error()).first->second);
     const animation::SkinnedMeshData& m = (*a)->rig.meshes.front();
     Asset out{.asset = *a};
     {
@@ -60,9 +61,15 @@ const std::filesystem::path& scene_dir, const std::string& rel) {
     auto mesh = skinning.add_mesh({.positions = m.positions, .normals = m.normals, .joints = m.joints,
                                    .weights = m.weights, .indices = out.indices},
                                   (*a)->crig.joint_count());
-    if (!mesh) return std::unexpected(mesh.error());
+    if (!mesh) return std::unexpected(failed_assets.emplace(key, mesh.error()).first->second);
     out.mesh_id = *mesh;
     return &assets.emplace(key, std::move(out)).first->second;
+}
+
+void EngineRuntime::Impl::CharacterRuntime::skip(u64 entity, const Error& e) {
+    ++skipped;
+    skip_error = describe(e);
+    if (warned.insert(entity).second) spdlog::warn("Character entity #{} skipped: {}", entity, skip_error);
 }
 
 void EngineRuntime::Impl::CharacterRuntimeDeleter::operator()(CharacterRuntime* p) const noexcept { delete p; }
@@ -98,6 +105,7 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
     const f32 dt = cr.last_sim_time < 0.0f ? 0.0f : std::clamp(sim_time_seconds - cr.last_sim_time, 0.0f, 10.0f);
     cr.last_sim_time = sim_time_seconds;
     ++cr.frame;
+    cr.skipped = 0;
 
     // Ground under a point: physics ray down (static level geometry), else the given fallback height.
     const auto ground = [&](const Vec3& from, f32 max_dist) -> std::optional<animation::GroundHit> {
@@ -107,12 +115,17 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
         return animation::GroundHit{.point = hit->point, .normal = hit->normal};
     };
 
-    std::optional<Error> err;
+    // Item 207: a character with invalid input (scene file or live edit) or a failed load / upload is
+    // skipped with one warning; the frame and the other characters are unaffected.
     w.each([&](flecs::entity e, ecs::SkinnedCharacter& c, ecs::Transform& tr) {
-        if (err || !c.enabled || c.character.empty()) return;
+        if (!c.enabled || c.character.empty()) return;
+        if (auto r = animation::validate_skinned_character(c); !r) {
+            cr.skip(e.id(), r.error());
+            return;
+        }
         auto a = cr.asset(active_scene_dir, c.character);
         if (!a) {
-            err = a.error();
+            cr.skip(e.id(), a.error());
             return;
         }
         auto& inst = cr.instances[e.id()];
@@ -120,7 +133,8 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
             if (inst.anim) cr.skinning.remove_instance(inst.skin);
             auto s = cr.skinning.add_instance((*a)->mesh_id);
             if (!s) {
-                err = s.error();
+                cr.instances.erase(e.id()); // its old skin (if any) is already removed
+                cr.skip(e.id(), s.error());
                 return;
             }
             inst = {};
@@ -177,7 +191,7 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
         Mat4 scrub_model(1.0f);
         if (forensic_character_pose(e.id(), static_cast<u32>(inst.anim->palette().size()), scrub_model, cr.scrub_palette)) {
             if (auto r = cr.skinning.set_palette(inst.skin, cr.scrub_palette); !r) {
-                err = r.error();
+                cr.skip(e.id(), r.error()); // item 207: this character only
                 return;
             }
             inst.skinned = true;
@@ -268,7 +282,7 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
             inst.anim->update(inst.pending_dt, in, model, ground);
             inst.pending_dt = 0.0f;
             if (auto r = cr.skinning.set_palette(inst.skin, inst.anim->palette()); !r) {
-                err = r.error();
+                cr.skip(e.id(), r.error()); // instance kept (seen), not drawn this frame
                 return;
             }
             forensic_record_character(e.id(), model, inst.anim->palette()); // item 205 (keyframes only)
@@ -287,7 +301,6 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
 
         emit(model, in.lod.interval);
     });
-    if (err) return std::unexpected(*err);
     for (auto it = cr.instances.begin(); it != cr.instances.end();) {
         if (it->second.seen != cr.frame) {
             cr.skinning.remove_instance(it->second.skin);

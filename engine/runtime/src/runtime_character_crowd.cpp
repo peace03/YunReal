@@ -1,5 +1,6 @@
 // Item 202 (Phase D1-a): VatCrowd runtime. A crowd bakes its clip once (VAT, 16 B per vertex and
-// frame), scatters `count` instances by seeded rejection sampling on the physics ground and draws them
+// frame), scatters `count` (<= 4096) instances by seeded rejection sampling (animation::scatter_crowd)
+// on the physics ground and draws them
 // as up to three instanced VAT draws, one per mesh LOD (picked per instance from the projected height;
 // shadows use the coarsest LOD). Crowds are raster only (no BLAS).
 
@@ -20,29 +21,44 @@ Result<void> EngineRuntime::Impl::CharacterRuntime::update_crowds(flecs::world& 
                                                                   const CharacterFrameView& view, f32 dt,
                                                                   const animation::GroundProbe& ground,
                                                                   std::vector<render::PbrDrawItem>& draws) {
-    std::optional<Error> err;
+    // Item 207: invalid input or a failed load / bake / upload skips this crowd only (one warning); a
+    // failed crowd keeps its entry (no re-bake every frame) and holds no GPU buffer.
     w.each([&](flecs::entity e, const ecs::VatCrowd& vc, const ecs::Transform& tr) {
-        if (err || !vc.enabled || vc.character.empty() || vc.count == 0) return;
+        if (!vc.enabled || vc.character.empty() || vc.count == 0) return;
+        if (auto r = animation::validate_vat_crowd(vc); !r) {
+            skip(e.id(), r.error());
+            return;
+        }
         auto a = asset(scene_dir, vc.character);
         if (!a) {
-            err = a.error();
+            skip(e.id(), a.error());
             return;
         }
         const animation::CharacterAsset& asset = *(*a)->asset;
         auto& crowd = crowds[e.id()];
         crowd.seen = frame;
+        if (crowd.failed) {
+            ++skipped;
+            return;
+        }
         const Mat4 base = ecs::world_matrix(e, tr);
+        std::optional<Error> err;
+        const auto fail = [&](const Error& er) {
+            retire_crowd(crowd); // a pending upload copy holds its own NVRHI reference
+            crowd.failed = true;
+            skip(e.id(), er);
+        };
         if (!crowd.frames.is_valid()) {
             const auto b0 = std::chrono::steady_clock::now();
             const auto clip_it = std::ranges::find_if(asset.rig.clips, [&](const auto& cl) { return cl.name == vc.clip; });
             if (clip_it == asset.rig.clips.end()) {
-                err = make_error(ErrorCode::NotFound, "VatCrowd clip not found.", vc.clip).error();
+                fail(make_error(ErrorCode::NotFound, "VatCrowd clip not found.", vc.clip).error());
                 return;
             }
             const animation::SkinnedMeshData& m = asset.rig.meshes.front();
             auto baked = animation::bake_vat(asset.crig, m, *clip_it, {.fps = vc.fps});
             if (!baked) {
-                err = baked.error();
+                fail(baked.error());
                 return;
             }
             crowd.clip = std::move(*baked);
@@ -71,24 +87,18 @@ Result<void> EngineRuntime::Impl::CharacterRuntime::update_crowds(flecs::world& 
                       {reinterpret_cast<const u8*>(verts.data()), verts.size() * sizeof(asset::Vertex)}) ||
                 !make(crowd.ib, {.size_bytes = (*a)->indices.size() * 4u, .index_buffer = true, .debug_name = "vat_indices"},
                       {reinterpret_cast<const u8*>((*a)->indices.data()), (*a)->indices.size() * 4u})) {
+                fail(*err);
                 return;
             }
             crowd.index_count = static_cast<u32>(m.indices.size());
             // Scatter: seeded rejection sampling with a minimum spacing, ground from the physics ray.
-            u64 rng = mix(vc.seed + 0x9E3779B97F4A7C15ull);
-            const auto rnd = [&rng] { rng = mix(rng + 0x9E3779B97F4A7C15ull); return static_cast<f32>(rng >> 40u) / 16777216.0f; };
-            std::vector<Vec2> pts;
-            for (u32 tries = 0; pts.size() < vc.count && tries < vc.count * 40u; ++tries) {
-                const Vec2 q((rnd() * 2.0f - 1.0f) * vc.extent[0], (rnd() * 2.0f - 1.0f) * vc.extent[1]);
-                if (std::ranges::any_of(pts, [&](const Vec2& o) { return glm::length(o - q) < vc.min_spacing_m; })) continue;
-                pts.push_back(q);
-            }
-            for (const Vec2& q : pts) {
-                Vec3 lp(q.x, 0.0f, q.y);
+            const animation::CrowdScatter sc = animation::scatter_crowd(vc.count, vc.extent, vc.min_spacing_m, vc.seed);
+            for (usize i = 0; i < sc.points.size(); ++i) {
+                Vec3 lp(sc.points[i][0], 0.0f, sc.points[i][1]);
                 const Vec3 wp = Vec3(base * Vec4(lp, 1.0f));
                 if (auto g = ground(wp + Vec3(0.0f, 1.0f, 0.0f), 3.0f)) lp.y = g->point.y - base[3][1];
-                crowd.local.push_back(glm::rotate(glm::translate(Mat4(1.0f), lp), rnd() * 6.2831853f, Vec3(0, 1, 0)));
-                crowd.phase.push_back(rnd() * static_cast<f32>(crowd.clip.frame_count));
+                crowd.local.push_back(glm::rotate(glm::translate(Mat4(1.0f), lp), sc.draws[i][0] * 6.2831853f, Vec3(0, 1, 0)));
+                crowd.phase.push_back(sc.draws[i][1] * static_cast<f32>(crowd.clip.frame_count));
             }
             const f32 r = (std::max)(vc.extent[0], vc.extent[1]) + 1.0f;
             crowd.bounds = {base[3][0] - r, base[3][1] - 1.0f, base[3][2] - r, base[3][0] + r, base[3][1] + 3.0f, base[3][2] + r};
@@ -125,7 +135,6 @@ Result<void> EngineRuntime::Impl::CharacterRuntime::update_crowds(flecs::world& 
             if (!d.instances.empty()) draws.push_back(std::move(d));
         }
     });
-    if (err) return std::unexpected(*err);
     for (auto it = crowds.begin(); it != crowds.end();) {
         if (it->second.seen != frame) {
             device->wait_idle(); // rare (crowd removed); its buffers may be in flight

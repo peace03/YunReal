@@ -44,6 +44,9 @@ struct CharacterSourceLicense {
     std::string author;
     std::string source_url;
     std::string title;
+    /// Item 207: required (with author) for "self-generated" — how the asset was made without any
+    /// third-party input (tool / procedure), so the claim is auditable instead of a free pass.
+    std::string basis;
 };
 
 /// `<name>.source.json` (tools/character_conditioner/mpfb_extract.py).
@@ -75,6 +78,7 @@ struct CharacterConditionOptions {
     bool clips = true;
     bool qa = true;
     std::array<f32, 4> base_color{0.82f, 0.84f, 0.86f, 1.0f};
+    /// "self-generated" needs license.author and license.basis (item 207).
     std::string spdx_allow_list = "CC0-1.0,CC-BY-4.0,MIT,Apache-2.0,OFL-1.1,self-generated";
 };
 
@@ -128,6 +132,10 @@ struct ConditionedCharacter {
 };
 
 [[nodiscard]] Result<CharacterSource> parse_character_source(const std::string& json);
+
+/// License gate, sizes and finite / range checks of a source (also run by condition_character_source).
+[[nodiscard]] Result<void> validate_character_source(const CharacterSource& source,
+                                                     const CharacterConditionOptions& options);
 
 /// In-memory conditioning (no files): steps 1-6 above.
 [[nodiscard]] Result<ConditionedCharacter> condition_character_source(const CharacterSource& source,

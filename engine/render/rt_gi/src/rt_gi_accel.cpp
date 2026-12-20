@@ -71,19 +71,30 @@ Result<void> RtGiPipeline::build_acceleration_structures(rhi::IRhiDevice& device
                 return std::unexpected(blas.error());
             }
             it = s.blas_cache
-                     .emplace(key, Impl::BlasEntry{.blas = *blas, .allow_update = d.update == RtGeometryUpdate::Refit})
+                     .emplace(key, Impl::BlasEntry{.blas = *blas,
+                                                   .allow_update = d.update == RtGeometryUpdate::Refit,
+                                                   .deform = deforming})
                      .first;
         }
         auto& entry = it->second;
         entry.last_used_tick = tick;
-        // Not yet known-complete: (re)record the build. If this list is discarded the epoch
+        // Not yet known-built: (re)record the build. If this list is discarded the epoch
         // never advances, so the next call records it again instead of trusting an unbuilt BLAS.
-        if (device.completed_submission_count() < entry.built_epoch || entry.built_epoch == 0) {
+        // Item 207: a deforming BLAS (also on its URO-skipped, Static frames) is known-built once a
+        // submission followed the list that recorded its build (queue order runs that build before
+        // any later refit); waiting for GPU completion instead rebuilt it in full on every frame
+        // that saw no newly completed submission.
+        const u64 done = device.completed_submission_count();
+        const bool known_built =
+            entry.built_epoch != 0 &&
+            (done >= entry.built_epoch || (entry.deform && device.last_submission_id() > entry.build_recorded_before));
+        if (!known_built) {
             if (recorded_this_call.insert(key).second) {
                 cmd_list.build_bottom_level_as(entry.blas);
                 ++s.stats.blas_builds;
             }
-            entry.built_epoch = device.completed_submission_count() + 1;
+            entry.built_epoch = done + 1;
+            entry.build_recorded_before = device.last_submission_id();
         } else if (deforming && recorded_this_call.insert(key).second) {
             // Known-built: refit in place (or rebuild for the comparison mode).
             if (d.update == RtGeometryUpdate::Refit && entry.allow_update) {

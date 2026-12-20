@@ -1,0 +1,37 @@
+{
+ "capture": "1920x1080, render.capture_aov lit, 48 frames",
+ "results": [
+  {
+   "scene": "samples/skyline42/skyline42_d1a.yun.scene.json",
+   "pair": "base vs new",
+   "camera": "Camera",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "samples/skyline42/skyline42_d1a.yun.scene.json",
+   "pair": "base vs new",
+   "camera": "ViewCrowd",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "samples/skyline42/skyline42_d1a.yun.scene.json",
+   "pair": "new vs new (rerun)",
+   "camera": "Camera",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "samples/skyline42/skyline42_d1a.yun.scene.json",
+   "pair": "new vs new (rerun)",
+   "camera": "ViewCrowd",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  }
+ ]
+}

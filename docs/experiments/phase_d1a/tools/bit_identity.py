@@ -23,6 +23,8 @@ SCENES = {
     "upsilon_core": ("samples/upsilon/upsilon_core.yun.scene.json", ("ViewEntry", "ViewDoorApproach")),
     "upsilon_v2": ("samples/upsilon/upsilon_v2.yun.scene.json", ("ViewDoorApproach", "ViewMachineRoom")),
     "upsilon_v3": ("samples/upsilon/upsilon_v3.yun.scene.json", ("ViewValve", "ViewAirlock")),
+    # Item 207: a scene WITH characters (crowd scatter refactor, skip-on-error path, RT refit rule).
+    "skyline42": ("samples/skyline42/skyline42_d1a.yun.scene.json", ("Camera", "ViewCrowd")),
 }
 
 
@@ -52,6 +54,7 @@ def main():
     ap.add_argument("--base", required=True)
     ap.add_argument("--new", default=NEW)
     ap.add_argument("--only", default="")
+    ap.add_argument("--out", default="bit_identity.json", help="file name under results/")
     a = ap.parse_args()
     out = []
     for key, (scene, cams) in SCENES.items():
@@ -66,7 +69,7 @@ def main():
                          os.path.join(REPO, OUT_REL, key, y, cam, "lit.png"))
                 out.append({"scene": scene, "pair": label, "camera": cam, **r})
                 print(key, label, cam, r)
-    with open(os.path.join(C3, "results", "bit_identity.json"), "w", encoding="utf-8") as f:
+    with open(os.path.join(C3, "results", a.out), "w", encoding="utf-8") as f:
         json.dump({"capture": "1920x1080, render.capture_aov lit, 48 frames", "results": out}, f, indent=1)
 
 

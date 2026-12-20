@@ -4,6 +4,7 @@
 // conditioner also runs on that source (MPFB2 base) and writes the character there.
 
 #include "yunreal/animation/character_conditioner.hpp"
+#include "yunreal/animation/character_limits.hpp"
 #include "yunreal/animation/character_rig.hpp"
 #include "yunreal/animation/locomotion.hpp"
 #include "yunreal/animation/motion_qa.hpp"
@@ -20,6 +21,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <limits>
 #include <string>
 
 using namespace yr;
@@ -31,7 +33,9 @@ constexpr f32 kPi = 3.14159265358979f;
 
 /// Synthetic humanoid in a T-pose: 25 joints with the MPFB game_engine names, a tube per bone.
 CharacterSource synthetic_tpose() {
-    CharacterSource s{.name = "synthetic", .license = {.spdx = "self-generated", .author = "YunReal item 202"}};
+    CharacterSource s{.name = "synthetic",
+                      .license = {.spdx = "self-generated", .author = "YunReal item 202",
+                                  .basis = "procedural tubes per bone in this test (no third-party input)"}};
     const auto add = [&](const char* name, i32 parent, Vec3 head, Vec3 tail) {
         s.joints.push_back({.name = name, .parent = parent, .head = {head.x, head.y, head.z}, .tail = {tail.x, tail.y, tail.z}});
         return static_cast<i32>(s.joints.size() - 1);
@@ -141,6 +145,66 @@ TEST_CASE("Character conditioner: license gate rejects non-allowed sources", "[c
     CHECK_FALSE(condition_character_source(src, {}));
 }
 
+TEST_CASE("Character conditioner: malicious sources are rejected without UB (item 207)", "[character][207]") {
+    const f32 nan = std::numeric_limits<f32>::quiet_NaN();
+    const f32 inf = std::numeric_limits<f32>::infinity();
+    const auto rejects = [](const CharacterSource& s, const CharacterConditionOptions& o = {}) {
+        return !condition_character_source(s, o).has_value();
+    };
+    { // self-generated needs a basis (and an author)
+        CharacterSource s = synthetic_tpose();
+        s.license.basis.clear();
+        CHECK(rejects(s));
+        s = synthetic_tpose();
+        s.license.author.clear();
+        CHECK(rejects(s));
+    }
+    for (const f32 scale : {nan, inf, 0.0f, -1.0f}) {
+        CharacterSource s = synthetic_tpose();
+        s.unit_scale = scale;
+        CHECK(rejects(s));
+    }
+    { // non-finite / huge positions, joint heads and tails
+        CharacterSource s = synthetic_tpose();
+        s.positions[3][1] = nan;
+        CHECK(rejects(s));
+        s = synthetic_tpose();
+        s.positions[0][0] = 3.0e38f;
+        CHECK(rejects(s));
+        s = synthetic_tpose();
+        s.joints[4].head[2] = inf;
+        CHECK(rejects(s));
+        s = synthetic_tpose();
+        s.joints[5].tail[0] = nan;
+        CHECK(rejects(s));
+    }
+    { // parent < -1
+        CharacterSource s = synthetic_tpose();
+        s.joints[3].parent = -2;
+        CHECK(rejects(s));
+    }
+    { // influence joint index NaN / inf / huge / negative: dropped before any cast; none left = error
+        CharacterSource s = synthetic_tpose();
+        s.influences[0] = {{nan, 1.0f}, {inf, 1.0f}, {1.0e30f, 1.0f}, {-1.0f, 1.0f}, {4294967296.0f, 1.0f}};
+        CHECK(rejects(s));
+        s.influences[0].push_back({1.0f, 1.0f});
+        CHECK(condition_character_source(s, {}).has_value());
+    }
+    { // weight sum overflowing to inf
+        CharacterSource s = synthetic_tpose();
+        s.influences[0] = {{1.0f, 3.0e38f}, {2.0f, 3.0e38f}};
+        CHECK(rejects(s));
+    }
+    { // non-finite options
+        CharacterConditionOptions o;
+        o.arm_angle_deg = nan;
+        CHECK(rejects(synthetic_tpose(), o));
+        o = {};
+        o.min_weight = inf;
+        CHECK(rejects(synthetic_tpose(), o));
+    }
+}
+
 TEST_CASE("Character rig: walk clip keeps planted feet still (motion_qa) and twist follows the driver", "[character][202]") {
     auto cc = condition_character_source(synthetic_tpose(), {});
     REQUIRE(cc);
@@ -233,6 +297,26 @@ TEST_CASE("VAT: octahedral normals round trip and a baked walk loops", "[charact
     CHECK(vat->frame_count == static_cast<u32>(std::lround(clip_named(gr, "walk")->duration_sec * 30.0f)));
     CHECK(vat->frames.size() == static_cast<usize>(vat->frame_count) * vat->vertex_count);
     CHECK(vat->bounds[4] > 1.5f);
+}
+
+TEST_CASE("VAT: giant / malformed clips are rejected before allocating (item 207)", "[character][207]") {
+    auto cc = condition_character_source(synthetic_tpose(), {});
+    REQUIRE(cc);
+    const GltfRig gr = as_rig(*cc);
+    auto rig = CharacterRig::create(gr, cc->desc);
+    REQUIRE(rig);
+    ClipDesc clip = *clip_named(gr, "walk");
+    const usize nv = gr.meshes[0].positions.size();
+    clip.duration_sec = 60.0f; // 7200 frames at 120 fps x nv vertices > 4M vertex-frames
+    REQUIRE(nv * 7200u > kMaxVatVertexFrames);
+    CHECK_FALSE(bake_vat(*rig, gr.meshes[0], clip, {.fps = 120.0f}));
+    for (const f32 d : {1.0e9f, std::numeric_limits<f32>::infinity(), std::numeric_limits<f32>::quiet_NaN(), 0.0f}) {
+        clip.duration_sec = d;
+        CHECK_FALSE(bake_vat(*rig, gr.meshes[0], clip));
+    }
+    clip.duration_sec = 1.0f;
+    CHECK_FALSE(bake_vat(*rig, gr.meshes[0], clip, {.fps = std::numeric_limits<f32>::quiet_NaN()}));
+    CHECK(bake_vat(*rig, gr.meshes[0], clip, {.fps = 30.0f}));
 }
 
 TEST_CASE("Character conditioner: MPFB2 source (YR_D1A_SOURCE) -> character files", "[character][202][d1a-source]") {

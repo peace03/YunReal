@@ -11,7 +11,6 @@
 #include <filesystem>
 #include <fstream>
 #include <limits>
-#include <sstream>
 
 namespace yr::animation {
 
@@ -28,14 +27,6 @@ using Sparse = std::vector<std::pair<u32, f32>>;
 [[nodiscard]] f32 smooth(f32 x) noexcept {
     x = std::clamp(x, 0.0f, 1.0f);
     return x * x * (3.0f - 2.0f * x);
-}
-
-[[nodiscard]] bool spdx_allowed(const std::string& list, const std::string& spdx) {
-    std::stringstream ss(list);
-    for (std::string item; std::getline(ss, item, ',');) {
-        if (!item.empty() && item == spdx) return true;
-    }
-    return false;
 }
 
 /// Angle (deg) of the upper arm below the horizontal plane.
@@ -100,6 +91,7 @@ struct CharacterProvenance {
     std::string author;
     std::string source_url;
     std::string title;
+    std::string basis; ///< self-generated: how it was made (item 207)
     std::string tool = "yr::animation::condition_character 1.0 (item 202)";
     std::string unit = "meters";
     f32 scale = 1.0f;
@@ -120,25 +112,7 @@ Result<CharacterSource> parse_character_source(const std::string& json) {
 Result<ConditionedCharacter> condition_character_source(const CharacterSource& src, const CharacterConditionOptions& o) {
     const usize nv = src.positions.size();
     const usize nj = src.joints.size();
-    if (nv == 0 || nv > (1u << 20) || src.triangles.empty() || nj == 0 || nj > 512 || src.influences.size() != nv) {
-        return make_error(ErrorCode::InvalidArgument, "Character source needs vertices (<= 1M), triangles, joints (<= 512) "
-                                                      "and one influence list per vertex.");
-    }
-    if (!spdx_allowed(o.spdx_allow_list, src.license.spdx)) {
-        return make_error(ErrorCode::InvalidArgument, "Character source license is not in the allow list.", src.license.spdx);
-    }
-    if (src.license.spdx == "CC-BY-4.0" && src.license.author.empty()) {
-        return make_error(ErrorCode::InvalidArgument, "CC-BY-4.0 sources need license.author.");
-    }
-    if (o.max_influences == 0 || o.max_influences > 4) return make_error(ErrorCode::InvalidArgument, "max_influences must be 1..4.");
-    for (usize j = 0; j < nj; ++j) {
-        if (src.joints[j].parent >= static_cast<i32>(j)) {
-            return make_error(ErrorCode::InvalidArgument, "Character source joints: parents must precede children.");
-        }
-    }
-    for (const auto& t : src.triangles) {
-        if (t[0] >= nv || t[1] >= nv || t[2] >= nv) return make_error(ErrorCode::InvalidArgument, "Triangle index out of range.");
-    }
+    if (auto r = validate_character_source(src, o); !r) return std::unexpected(r.error());
     ConditionedCharacter out;
     CharacterConditionReport& rep = out.report;
     rep.name = o.name.empty() ? src.name : o.name;
@@ -150,13 +124,24 @@ Result<ConditionedCharacter> condition_character_source(const CharacterSource& s
         if (src.up == "z") p = Vec3(p.x, p.z, -p.y);
         return p;
     };
+    // Within 10 km after scaling: finite heights, extents and bone lengths downstream.
+    const auto sane = [](const Vec3& p) {
+        return std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z) && std::abs(p.x) <= 1.0e4f &&
+               std::abs(p.y) <= 1.0e4f && std::abs(p.z) <= 1.0e4f;
+    };
     std::vector<Vec3> pos(nv);
-    for (usize i = 0; i < nv; ++i) pos[i] = to_engine(src.positions[i]);
+    for (usize i = 0; i < nv; ++i) {
+        pos[i] = to_engine(src.positions[i]);
+        if (!sane(pos[i])) return make_error(ErrorCode::InvalidArgument, "Character vertex not finite / within 1e4 m: " + std::to_string(i));
+    }
     std::vector<CharacterSourceJoint> joints = src.joints;
     std::vector<Vec3> head(nj), tail(nj);
     for (usize j = 0; j < nj; ++j) {
         head[j] = to_engine(joints[j].head);
         tail[j] = to_engine(joints[j].tail);
+        if (!sane(head[j]) || !sane(tail[j])) {
+            return make_error(ErrorCode::InvalidArgument, "Character joint head / tail not finite / within 1e4 m.", joints[j].name);
+        }
     }
     std::vector<JointDesc> probe(nj);
     for (usize j = 0; j < nj; ++j) probe[j] = {.name = joints[j].name, .parent = joints[j].parent};
@@ -183,12 +168,18 @@ Result<ConditionedCharacter> condition_character_source(const CharacterSource& s
     // Sparse source weights (all influences) + histogram.
     std::vector<Sparse> w(nv);
     for (usize i = 0; i < nv; ++i) {
+        f32 sum = 0.0f;
         for (const auto& jw : src.influences[i]) {
             const f32 jf = jw[0];
-            if (!(jf >= 0.0f) || static_cast<usize>(jf) >= nj || !(jw[1] > 0.0f) || !std::isfinite(jw[1])) continue;
+            // Range-checked as a float before the cast (NaN / inf / >= nj never reach static_cast).
+            if (!(jf >= 0.0f && jf < static_cast<f32>(nj)) || !(jw[1] > 0.0f) || !std::isfinite(jw[1])) continue;
             w[i].push_back({static_cast<u32>(jf), jw[1]});
+            sum += jw[1];
         }
         if (w[i].empty()) return make_error(ErrorCode::InvalidArgument, "Character vertex without weights: " + std::to_string(i));
+        if (!std::isfinite(sum)) {
+            return make_error(ErrorCode::InvalidArgument, "Character vertex weight sum is not finite: " + std::to_string(i));
+        }
         ++rep.influence_histogram[(std::min)(w[i].size(), usize{7})];
     }
 
@@ -409,6 +400,7 @@ Result<CharacterConditionReport> condition_character(const CharacterConditionOpt
     if (auto r = write_text(char_path, *cj); !r) return std::unexpected(r.error());
     character_detail::CharacterProvenance prov{.asset = rep.name, .source = src_path.filename().string(), .license = src->license.spdx,
            .author = src->license.author, .source_url = src->license.source_url, .title = src->license.title,
+           .basis = src->license.basis,
            .scale = rep.scale, .files = src->files,
            .modifications = "body group only, triangulated, A-pose arms, 4 weights per vertex, twist joints, procedural clips"};
     std::string pj;

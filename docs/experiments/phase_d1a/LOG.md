@@ -25,6 +25,8 @@
 - **물리 폭발 0**: 쇼케이스 30 s `non_finite 0`(6절).
 - **기존 테스트**: 전체 디버그 881건 중 880건 통과, 실패 1건은 제외 대상 지형 G-Buffer 2.0 ms(7절).
 
+항목 207(교차검토 수정 7건, 11절): 입력 상한·캐릭터별 건너뛰기·O(n) 군중 산포·VAT 64 MiB 상한·RT 변형 BLAS refit 규칙·컨디셔너 검증·`self-generated` 근거 필수. 경로 D 새 13.22~13.70 ms(기준 13.33~13.65 ms), 비트 동일 20쌍 0픽셀, 디버그 889건 통과.
+
 ## 1. Character Conditioner (`yr_animation` `character_conditioner.hpp`)
 
 - 입력: `tools/character_conditioner/mpfb_extract.py`가 MPFB2 `base.obj`(몸통 그룹)·`rig.game_engine.json`·`weights.game_engine.json`을 중간 JSON으로 바꾼다. 원본은 작업 트리 밖(`%LOCALAPPDATA%\YunReal\phase_d1a_src`), 라이선스 게이트가 CC0·CC-BY·MIT 등 허용 목록 밖이면 거부한다(시험 "license gate").
@@ -153,4 +155,48 @@ python -P docs/experiments/phase_d1a/tools/char_bench.py [--lod full] [--rt --rt
 python -P docs/experiments/phase_d1a/tools/summarize_bench.py
 python -P docs/experiments/phase_d1a/tools/capture_shots.py
 python -P docs/experiments/phase_d1a/tools/bit_identity.py --base <cb91241 yunreal_player.exe>
+```
+
+## 11. 항목 207: D1-a 교차검토 수정
+
+읽기 전용 교차검토(Sonnet)가 지적한 7건을 고쳤다. 필수(Medium) 1·2와 권장(Low) 3~7이며, 수정마다 악성 입력 단위 시험을 붙였다(`[207]`).
+
+| # | 지적 | 수정 | 시험 |
+| :-: | :--- | :--- | :--- |
+| 1 | `character.drive`가 path·speed의 유한성과 path 크기를 검사하지 않음. `set_palette` 실패가 `render_frame` 전체를 중단함 | `animation::validate_character_path`(웨이포인트 ≤ 1024개, 좌표 유한·\|x\| ≤ 1e5 m)를 새로 두고, drive는 엔티티를 건드리기 전에 요청 전체를 거부한다(비유한 `speed_mps` 포함). 씬 로드·라이브 편집 경로는 `validate_skinned_character`(경로 + 속도 [0, 50]·회전율·정지·접촉 시각·포즈 시각 유한·범위)로 같은 상한을 쓴다. `update_characters`는 검증 실패·로드 실패·`add_instance` 실패·`set_palette` 실패 시 **그 캐릭터만 건너뛰고** 엔티티별로 한 번만 경고한다. 로드 실패는 기억해 매 프레임 다시 읽지 않는다. `character.status`에 `skipped`·`skip_error`를 추가했다 | `[207]` 경로 NaN·inf·2e5·1025개, 필드 5종 NaN·inf·1e30. 런타임 MCP 시험: 1e39 속도·1e30 좌표·1025점 거부, 거부된 요청은 아무것도 바꾸지 않음 |
+| 2 | `VatCrowd.count` 무제한 → O(count²) `any_of`, `count * 40u` u32 오버플로. `bake_vat` 상한 64M 정점-프레임(1 GiB) | `validate_vat_crowd`: count ≤ 4096, extent·간격 유한 [0, 1e4], fps [1, 120], \|playback\| ≤ 100. 산포는 순수 함수 `animation::scatter_crowd`로 옮겼다(격자 해시 3×3 이웃, 시도 횟수 u64, count 4096으로 클램프). 결과는 이전 O(n²) 산포와 **같은 점·같은 난수 열**이다. `bake_vat` 상한을 `kMaxVatVertexFrames` = 4M 정점-프레임(64 MiB)으로 낮추고 u64로 먼저 검사한다(현재 최대 사용: 13,380 정점 × 약 120프레임 ≈ 1.6M). 실패한 군중은 부분 버퍼를 해제하고 다시 굽지 않는다 | count = 1e6 거부·클램프(4096점, 2 s 미만), 조밀 영역 1e6 시도 상한, 격자 = O(n²) 기준 7가지(샘플 장면 2종 포함) 일치, 60 s × 120 fps 클립·1e9 s·inf·NaN 길이·NaN fps 거부 |
+| 3 | `EpochRing`이 frames in flight ≥ 2에서 같은 페이지를 재사용 | **안전 확인, 근거를 주석으로 남김**(아래) | GPU 스키닝 시험 `[gpu]` 통과(기존) |
+| 4 | RT 변형 BLAS: `built_epoch`가 비행 중이면 매 프레임 전체 재빌드 | 아래 "RT refit" 참조 | `[rt_gi][207]` `submit_async` 6프레임(그중 1프레임은 URO `Static`) → 빌드 1·refit 4, 검증 오류 0 |
+| 5 | 컨디셔너 입력 검증: influence 인덱스 float→usize UB, 위치·`unit_scale`·head·tail 유한성, parent < −1, 가중치 합 ≤ 0 나눗셈 | 인덱스는 캐스트 전에 float로 `0 ≤ j < nj`를 검사한다(NaN·inf·1e30 탈락). `unit_scale` 유한 > 0, 변환 뒤 위치·head·tail 유한·\|x\| ≤ 1e4 m, parent ≥ −1, 정점 가중치 합 유한(각 가중치 > 0이므로 합 > 0), 옵션 6종 유한. 검증은 `validate_character_source`(`character_source_check.cpp`)로 분리했다 | NaN·inf·0·−1 `unit_scale`, NaN·3e38 위치, inf head·NaN tail, parent −2, 인덱스 NaN·inf·1e30·−1·2³², 합 inf(3e38 × 2), NaN·inf 옵션 |
+| 6 | `add_mesh`·`add_instance` 업로드 실패 시 GPU 버퍼 누수 | 실패 경로에서 만든 버퍼를 모두 해제(기록된 복사는 NVRHI가 자체 참조를 쥔다) | 코드 검토(업로드 실패를 주입할 RHI 훅이 없다) |
+| 7 | spdx 허용 목록의 `self-generated`가 무조건 통과 | `CharacterSourceLicense.basis`(제작 방법) 필드를 추가하고, `self-generated`는 `author`와 `basis`가 모두 있어야 통과한다. `basis`는 출처 사이드카(`*.provenance.json`)에 그대로 남는다. 항목 195의 `asset_conditioner`는 범위 밖이라 그대로 둔다 | `basis` 없음·`author` 없음 거부 |
+
+**EpochRing 안전 근거(3).** `upload_buffer`는 CPU에서 GPU 메모리에 직접 쓰지 않는다. 장치의 대기 업로드 목록에 GPU 복사(`vkCmdUpdateBuffer`·NVRHI `writeBuffer`)를 기록하고, 이 목록은 다음 `submit`/`submit_async` 직전에 같은 큐로 제출된다. 그래서 복사는 이전 프레임들보다 제출 순서상 뒤다. 버퍼는 `keepInitialState = true`(storage 페이지의 초기 상태는 `Common`)이므로 프레임 명령 목록은 끝에서 NVRHI 배리어로 초기 상태로 돌아간다. `Common`은 `TOP_OF_PIPE`이고, sync2에서 두 번째 범위의 `TOP_OF_PIPE`는 `ALL_COMMANDS`와 같다. 따라서 이후의 모든 명령, 즉 다음 프레임의 복사는 이전 프레임 셰이더 읽기가 끝난 뒤 실행된다(WAR는 실행 의존성만으로 충분하다). uniform 페이지는 CPU 섀도를 volatile 상수 버퍼로 읽으므로 이것도 제출 순서를 따른다. epoch 규칙은 한 프레임의 슬라이스를 한 페이지에 모으는 역할일 뿐, 재사용을 안전하게 만드는 장치가 아니다. 결론은 수정 불필요이며, 근거를 `character_skinning.cpp`에 주석으로 남겼다.
+
+**RT refit(4).** 이전 규칙에서는 변형 BLAS의 빌드가 GPU에서 끝났다고 알려질 때까지(`completed_submission_count() >= built_epoch`) 호출마다 전체 빌드를 다시 기록하고 `built_epoch`를 앞으로 옮겼다. 완료 epoch는 제출 시점에만 표본을 뜨므로, 직전 기록 뒤로 완료된 제출이 하나도 없는 프레임(시작 직후, 비행 중 프레임이 많을 때, 완료가 몰려 들어올 때)은 refit 대신 전체 재빌드가 되었고 `blas_builds`가 그만큼 늘었다. 정상 상태에서 매 프레임 재빌드가 되는 것은 아니었다. D1-a 벤치(`char_bench.py`)는 MCP 프로파일 프레임이 직전 제출을 기다린 뒤 기록하므로(`exact_timings`) 매 프레임 완료가 하나씩 늘어 refit 경로였다. 따라서 5절 수치는 그대로 유효하다. 새 규칙: 변형 BLAS(항목을 만들 때 Refit·Rebuild였던 것, URO가 건너뛴 `Static` 프레임 포함)는 빌드를 기록한 목록 뒤에 제출이 하나라도 있으면(`last_submission_id() > build_recorded_before`) 빌드된 것으로 본다. 같은 큐의 제출 순서상 그 빌드가 이후 refit보다 먼저 실행되기 때문이다. 정적 BLAS는 기존 규칙(GPU 완료) 그대로라 정적 장면의 동작은 바뀌지 않는다. `blas_builds`·`blas_refits`는 실제 기록한 명령만 센다. 남은 위험은 이전과 같은 종류다. 빌드를 기록한 목록이 제출되지 않고 버려졌는데 그 사이 다른 제출이 있었다면 빌드 없이 refit할 수 있다. 렌더 그래프 오류로 프레임을 버리는 경우뿐이다.
+
+가드레일(항목 207):
+- **경로 D p50 ≤ 15.0 ms·perf_gate**(조용한 GPU, 6절과 같은 명령): 새·기준(`9da5166` 릴리스, `git archive` 사본을 작업 트리 밖에서 빌드)을 번갈아 두 번씩 **8건 모두 통과**, `validation_errors 0`, 정상 상태 새 파이프라인 0.
+
+  | 실행 | player p50 / p99 | review_cam p50 / p99 |
+  | :--- | ---: | ---: |
+  | 새 1 | **13.57 / 17.38 ms** | **13.22 / 14.30 ms** |
+  | 기준 1 | 13.65 / 16.81 ms | 13.33 / 15.14 ms |
+  | 새 2 | **13.70 / 16.76 ms** | **13.53 / 18.47 ms** |
+  | 기준 2 | 13.45 / 17.54 ms | 13.47 / 19.06 ms |
+
+  새 13.22~13.70 ms, 기준 13.33~13.65 ms로 회귀가 없다(D1-a 13.14~13.48 ms와 같은 범위). 첫 측정은 다른 작업 공간의 플레이어·시험이 GPU를 97%까지 써서 기준 1회차 p50이 31 ms로 무의미했고, 버리고 다시 쟀다. [`results/perf_gate_207_{new,base}_r{1,2}.json`](results/)
+- **비트 동일**(`tools/bit_identity.py --out bit_identity_207.json`, 1080p lit 48프레임, 기준 `9da5166`): 경로 D D12 2시점, 우프실론 3장면 6시점, **캐릭터가 있는** Skyline 42 2시점(`Camera`·`ViewCrowd`, 이번에 도구에 추가) 모두 **기준 대 새 0픽셀, 새 재실행끼리 0픽셀**(20쌍). 군중 산포를 함수로 옮기고 RT refit 규칙을 바꾼 뒤에도 캐릭터 장면이 그대로라는 뜻이다. RT 항목에 `deform` 플래그(URO가 건너뛴 Static 프레임에도 새 규칙 적용)를 더한 뒤 Skyline 42를 다시 재서 0픽셀이다. 나머지 장면에는 변형 BLAS가 없어 그 변경을 타지 않는다. [`results/bit_identity_207.json`](results/bit_identity_207.json), [`bit_identity_207_skyline42.json`](results/bit_identity_207_skyline42.json)
+- **검증 오류 0**: perf_gate 8건, RT 비동기 시험, GPU 스키닝 시험 모두 0.
+- **기존 시험**: 전체 디버그(`ctest --preset windows-msvc-debug`, `sdk/ts`는 `npm ci` 뒤) **889건 모두 통과**. 1~300, 301~600, 601~889의 세 구간으로 나눠 돌렸다(실행당 2시간 제한). 앞 두 구간은 RT `deform` 플래그를 더하기 전 빌드로 돌았기 때문에, 디버그를 다시 빌드하고 RtGi·캐릭터 시험 44건을 다시 돌려 모두 통과했다. 릴리스 `[202]` 1,692단언·`[207]` 94단언·`[rt_gi]` 17건·런타임 `[207]` 통과. 경고 없는 빌드(`/W4 /WX`): 릴리스·디버그 전체.
+
+남은 것: `add_mesh`·`add_instance`의 업로드 실패 경로는 RHI에 실패 주입 훅이 없어 시험하지 못하고 코드 검토로만 확인했다. 런타임 MCP 시험은 RHI 없이 돌기 때문에 drive 거부만 확인한다. 장치가 있는 장면에서 캐릭터를 건너뛰는 경로(`skipped`)는 순수 함수 시험(검증)과 장면 수치 범위 점검(모든 샘플 장면이 새 상한 안)으로 대신했다.
+
+재현:
+
+```bash
+build/windows-msvc-release/tests/unit/anim_vfx/yr_anim_vfx_tests.exe "[207]"
+build/windows-msvc-release/tests/unit/rt_gi/yr_rt_gi_tests.exe "[207]"          # scripts/vulkan_env.ps1 뒤
+build/windows-msvc-release/tests/unit/runtime/yr_runtime_tests.exe "[207]"
+python -P docs/experiments/phase_d1a/tools/bit_identity.py --base <9da5166 yunreal_player.exe> --out bit_identity_207.json
 ```

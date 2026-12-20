@@ -70,6 +70,8 @@ struct RtGiPipeline::Impl {
         u64 built_epoch = 0;   // build is complete once device.completed_submission_count() >= this
         u64 last_used_tick = 0;
         bool allow_update = false; // item 202: created for RtGeometryUpdate::Refit
+        bool deform = false;           // item 207: created for deforming geometry (Refit / Rebuild)
+        u64 build_recorded_before = 0; // item 207: device.last_submission_id() when the build was recorded
     };
     std::map<RtBlasKey, BlasEntry> blas_cache;
     u64 blas_tick = 0;

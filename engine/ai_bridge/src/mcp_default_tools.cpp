@@ -932,7 +932,8 @@ void register_default_tools(IMcpToolRegistry& registry,
         "Item 202 characters after the last frame: every SkinnedCharacter (state idle / walk / stop / reach, "
         "position, URO interval, skinned this frame, clip time, playback rate, stride scale, orientation lean, "
         "pelvis drop, foot IK error), GPU skinning dispatches / vertices of the frame, VAT crowds / instances, "
-        "CPU ms of path + animation + palettes (last / max), VAT bake ms, RT mode. active = false for scenes "
+        "CPU ms of path + animation + palettes (last / max), VAT bake ms, RT mode, skipped (characters / crowds "
+        "skipped last frame for invalid input or a failed load) + skip_error. active = false for scenes "
         "without SkinnedCharacter / VatCrowd.",
         R"({"type":"object","properties":{}})",
         hooks.character_status, false, false);
@@ -941,8 +942,9 @@ void register_default_tools(IMcpToolRegistry& registry,
         "Item 202: changes SkinnedCharacter components (one `entity`, or all when omitted): enabled, "
         "speed_mps, path (waypoints), loop, lod (auto | full | half | quarter), ik_solver (two_bone | fabrik), "
         "twist (deform | rigid), foot_ik; rt_mode (refit | rebuild | off) switches how the character BLAS "
-        "follow the skinned vertices. Returns character.status.",
-        R"({"type":"object","properties":{"entity":{"type":"string"},"enabled":{"type":"boolean"},"speed_mps":{"type":"number","minimum":0,"maximum":3},"path":{"type":"array","items":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3}},"loop":{"type":"boolean"},"lod":{"type":"string","enum":["auto","full","half","quarter"]},"ik_solver":{"type":"string","enum":["two_bone","fabrik"]},"twist":{"type":"string","enum":["deform","rigid"]},"foot_ik":{"type":"boolean"},"rt_mode":{"type":"string","enum":["refit","rebuild","off"]}}})",
+        "follow the skinned vertices. Non-finite speed, > 1024 waypoints or a coordinate beyond 1e5 m reject "
+        "the whole request (item 207). Returns character.status.",
+        R"({"type":"object","properties":{"entity":{"type":"string"},"enabled":{"type":"boolean"},"speed_mps":{"type":"number","minimum":0,"maximum":3},"path":{"type":"array","maxItems":1024,"items":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3}},"loop":{"type":"boolean"},"lod":{"type":"string","enum":["auto","full","half","quarter"]},"ik_solver":{"type":"string","enum":["two_bone","fabrik"]},"twist":{"type":"string","enum":["deform","rigid"]},"foot_ik":{"type":"boolean"},"rt_mode":{"type":"string","enum":["refit","rebuild","off"]}}})",
         hooks.character_drive, true, false);
     register_hook_tool(
         "forensics.status",

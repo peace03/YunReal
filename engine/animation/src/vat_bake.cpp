@@ -1,5 +1,7 @@
 #include "yunreal/animation/vat_bake.hpp"
 
+#include "yunreal/animation/character_limits.hpp"
+
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -36,12 +38,15 @@ Result<VatClip> bake_vat(const CharacterRig& rig, const SkinnedMeshData& mesh, c
     if (!(options.fps >= 1.0f && options.fps <= 120.0f) || !(clip.duration_sec > 0.0f) || clip.duration_sec > 60.0f) {
         return make_error(ErrorCode::InvalidArgument, "VAT bake needs fps in [1, 120] and a clip of (0, 60] s.");
     }
-    const u32 nv = static_cast<u32>(mesh.positions.size());
     // Looping bake: frames cover [0, duration) so frame_count wraps back to frame 0 seamlessly.
-    const u32 frames = (std::max)(1u, static_cast<u32>(std::lround(clip.duration_sec * options.fps)));
-    if (nv == 0 || static_cast<u64>(nv) * frames > (u64{1} << 26)) {
-        return make_error(ErrorCode::InvalidArgument, "VAT bake exceeds 64M vertex-frames.");
+    // Item 207: at most kMaxVatVertexFrames (4M vertex-frames x 16 B = 64 MiB CPU + GPU), checked in
+    // u64 before any narrowing (fps <= 120 and duration <= 60 s keep frames <= 7200).
+    const u64 frames64 = (std::max)(u64{1}, static_cast<u64>(std::llround(clip.duration_sec * options.fps)));
+    if (mesh.positions.empty() || static_cast<u64>(mesh.positions.size()) * frames64 > kMaxVatVertexFrames) {
+        return make_error(ErrorCode::InvalidArgument, "VAT bake exceeds 4M vertex-frames (64 MiB).");
     }
+    const u32 nv = static_cast<u32>(mesh.positions.size());
+    const u32 frames = static_cast<u32>(frames64);
     VatClip out{.vertex_count = nv, .frame_count = frames, .fps = options.fps, .duration_sec = clip.duration_sec};
     out.frames.resize(static_cast<usize>(nv) * frames);
     const u32 nj = rig.joint_count();
