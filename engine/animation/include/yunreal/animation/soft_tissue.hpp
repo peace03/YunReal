@@ -97,6 +97,10 @@ struct SoftTissueMesh {
 [[nodiscard]] Result<SoftTissueMesh> build_soft_tissue(const CharacterRig& rig, const SkinnedMeshData& mesh,
                                                        const SoftTissueRegionDesc& desc);
 
+/// Same for several regions, voxelizing the body once.
+[[nodiscard]] Result<std::vector<SoftTissueMesh>> build_soft_tissue_regions(const CharacterRig& rig, const SkinnedMeshData& mesh,
+                                                                            std::span<const SoftTissueRegionDesc> descs);
+
 /// Activation 0..1 from the region's flex joints (0 when manual).
 [[nodiscard]] f32 soft_tissue_auto_activation(const SoftTissueMesh& mesh, std::span<const Mat4> palette) noexcept;
 

@@ -17,6 +17,24 @@ namespace character_json {
 
 constexpr glz::opts kLenient{.error_on_unknown_keys = false};
 
+struct SoftRegion {
+    std::string name;
+    u32 tets = 0;
+    u32 nodes = 0;
+    u32 free_nodes = 0;
+    u32 embedded = 0;
+    f64 step_ms = 0.0;
+    f32 max_offset_m = 0.0f;
+    f32 rms_rel_speed = 0.0f;
+    f32 volume_ratio = 1.0f;
+    f32 lbs_volume_ratio = 1.0f;
+    f32 activation = 0.0f;
+    u32 core_contacts = 0;
+    u32 inverted_tets = 0;
+    bool sleeping = false;
+    u32 explosions = 0;
+};
+
 struct Character {
     std::string entity;
     std::string state;
@@ -29,6 +47,8 @@ struct Character {
     f32 lean_deg = 0.0f;
     f32 pelvis_drop_m = 0.0f;
     f32 ik_error_m = 0.0f;
+    bool soft_active = false;
+    std::vector<SoftRegion> soft;
 };
 
 struct Status {
@@ -48,6 +68,10 @@ struct Status {
     f64 load_ms = 0.0;        ///< CPU: character GLB loads so far (not in animate_ms)
     std::array<u32, 3> lod_triangles{}; ///< mesh LOD0..2 of the first loaded character
     std::string rt_mode = "refit";
+    f64 soft_ms = 0.0;        ///< Item 204: CPU ms of every soft tissue solver step, last frame
+    u32 soft_dispatches = 0;  ///< GPU embedding dispatches of the last record
+    u64 soft_vertices = 0;
+    bool soft_bench = false;
     std::vector<Character> list;
 };
 
@@ -62,6 +86,10 @@ struct DriveParams {
     std::optional<std::string> twist;
     std::optional<bool> foot_ik;
     std::optional<std::string> rt_mode; ///< refit | rebuild | off (all characters)
+    std::optional<std::string> soft_tissue;
+    std::optional<f32> soft_activation;
+    std::optional<u32> soft_substeps;
+    std::optional<bool> soft_bench;     ///< all characters
 };
 
 [[nodiscard]] std::string label(const flecs::world& w, u64 id) {
@@ -96,6 +124,10 @@ Result<std::string> EngineRuntime::Impl::character_status_json(std::string_view)
         const render::CharacterSkinStats ss = cr.skinning.stats();
         st.skinned_this_frame = ss.dispatches_last_record;
         st.vertices_this_frame = ss.vertices_last_record;
+        st.soft_ms = cr.soft_ms;
+        st.soft_dispatches = ss.soft_dispatches_last_record;
+        st.soft_vertices = ss.soft_vertices_last_record;
+        st.soft_bench = cr.soft_bench;
         for (const auto& [id, inst] : cr.instances) {
             const animation::AnimatorStats& s = inst.anim->stats();
             const flecs::entity e(w, id);
@@ -111,7 +143,28 @@ Result<std::string> EngineRuntime::Impl::character_status_json(std::string_view)
                                .stride_scale = s.stride_scale,
                                .lean_deg = glm::degrees(s.lean_yaw),
                                .pelvis_drop_m = s.pelvis_drop_m,
-                               .ik_error_m = s.ik_error_m});
+                               .ik_error_m = s.ik_error_m,
+                               .soft_active = inst.soft_active});
+            const auto asset_it = std::ranges::find_if(cr.assets, [&](const auto& kv) { return kv.second.asset->path == inst.key; });
+            for (usize r = 0; r < inst.soft_regions.size() && asset_it != cr.assets.end(); ++r) {
+                const animation::SoftTissueMesh& m = asset_it->second.soft[inst.soft_regions[r]];
+                const animation::SoftTissueStepStats& q = inst.soft_stats[r];
+                st.list.back().soft.push_back({.name = m.name,
+                                               .tets = static_cast<u32>(m.tets.size()),
+                                               .nodes = static_cast<u32>(m.rest.size()),
+                                               .free_nodes = m.free_nodes,
+                                               .embedded = static_cast<u32>(m.embed_vertex.size()),
+                                               .step_ms = inst.soft_step_ms[r],
+                                               .max_offset_m = q.max_offset_m,
+                                               .rms_rel_speed = q.rms_rel_speed,
+                                               .volume_ratio = q.volume_ratio,
+                                               .lbs_volume_ratio = q.skinned_volume_ratio,
+                                               .activation = q.activation,
+                                               .core_contacts = q.core_contacts,
+                                               .inverted_tets = q.inverted_tets,
+                                               .sleeping = q.sleeping,
+                                               .explosions = inst.soft_explosions[r]});
+            }
         }
         std::ranges::sort(st.list, {}, &character_json::Character::entity);
         st.characters = static_cast<u32>(cr.instances.size());
@@ -146,6 +199,11 @@ Result<std::string> EngineRuntime::Impl::character_drive_json(std::string_view p
         if (characters) characters->rt_mode = *p.rt_mode;
 #endif
     }
+    if (p.soft_bench) {
+#ifdef YR_RUNTIME_HAS_PHASE3
+        if (characters) characters->soft_bench = *p.soft_bench;
+#endif
+    }
     u32 changed = 0;
     world.raw().each([&](flecs::entity e, ecs::SkinnedCharacter& c) {
         if (!p.entity.empty() && character_json::label(world.raw(), e.id()) != p.entity) return;
@@ -160,6 +218,9 @@ Result<std::string> EngineRuntime::Impl::character_drive_json(std::string_view p
         if (p.ik_solver) c.ik_solver = *p.ik_solver;
         if (p.twist) c.twist = *p.twist;
         if (p.foot_ik) c.foot_ik = *p.foot_ik;
+        if (p.soft_tissue) c.soft_tissue = *p.soft_tissue;
+        if (p.soft_activation) c.soft_activation = std::clamp(*p.soft_activation, 0.0f, 1.0f);
+        if (p.soft_substeps) c.soft_substeps = std::clamp(*p.soft_substeps, 1u, 16u);
         ++changed;
     });
     if (!p.entity.empty() && changed == 0) return make_error(ErrorCode::NotFound, "No SkinnedCharacter entity.", p.entity);

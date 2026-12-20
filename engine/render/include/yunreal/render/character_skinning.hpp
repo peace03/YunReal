@@ -34,11 +34,20 @@ struct CharacterSkinView {
     u32 index_count = 0;
 };
 
+/// Item 204: one soft tissue embedded vertex: vertex += sum weights[k] * node_offsets[nodes[k]].
+struct CharacterSoftEmbed {
+    u32 vertex = 0;
+    std::array<u32, 4> nodes{};
+    Vec4 weights{0.0f};
+};
+
 struct CharacterSkinStats {
     u32 meshes = 0;
     u32 instances = 0;
     u32 dispatches_last_record = 0;
     u64 vertices_last_record = 0;
+    u32 soft_dispatches_last_record = 0; ///< Item 204 embedding dispatches
+    u64 soft_vertices_last_record = 0;
 };
 
 /// Item 202 GPU linear blend skinning in the main frame (vs SkinnedMeshRenderer, which renders
@@ -74,6 +83,13 @@ public:
     /// and the instance was also skinned in the previous frame.
     [[nodiscard]] CharacterSkinView view(u32 instance_id) const noexcept;
     [[nodiscard]] CharacterSkinStats stats() const noexcept;
+    /// Item 204 soft tissue: per-instance embedding (each vertex at most once; node indices into the
+    /// offsets passed to set_soft_offsets). Empty clears it. The embedding pipeline is created on
+    /// the first call, so instances without soft tissue never create it.
+    [[nodiscard]] Result<void> set_soft_embedding(u32 instance_id, std::span<const CharacterSoftEmbed> entries, u32 node_count);
+    /// Queues model-space node offsets (w unused) for the next record(). Applied by a second dispatch
+    /// right after this frame's skinning of the instance; requires a palette queued this frame.
+    [[nodiscard]] Result<void> set_soft_offsets(u32 instance_id, std::span<const Vec4> offsets);
     /// Test helper: submits a copy and reads the instance's skinned positions back.
     [[nodiscard]] Result<std::vector<Vec3>> read_positions(u32 instance_id);
     void destroy();

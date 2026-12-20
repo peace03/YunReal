@@ -1023,6 +1023,11 @@ struct SkinnedCharacter {
     bool ray_traced = true;                  ///< in the RT scene (BLAS refit each skinned frame)
     std::string pose_clip;                   ///< QA: hold this clip at pose_time_s (empty = state machine)
     f32 pose_time_s = 0.0f;
+    /// Item 204 soft tissue (XPBD tetrahedral regions on top of the skin): "" = off (default),
+    /// "all" or a comma list of face, biceps_l, biceps_r, belly.
+    std::string soft_tissue;
+    f32 soft_activation = 0.0f;              ///< manual muscle activation of face / belly (biceps follow the elbow)
+    u32 soft_substeps = 4;
     // Live state (saved)
     std::string state = "idle";
     u32 waypoint = 0;

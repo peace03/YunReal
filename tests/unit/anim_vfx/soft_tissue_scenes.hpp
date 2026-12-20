@@ -80,4 +80,36 @@ inline void flexed_palette(const CharacterAsset& a, f32 time, f32 deg, std::vect
     r.palette(model, palette);
 }
 
+/// Walk 4 s (turning), shake the root at 3 Hz for 2 s, flex the elbows for 2 s, stand still 3 s
+/// (660 frames at 60 Hz). Shared by the XPBD and NeDO scenario runs.
+struct Scenario {
+    static constexpr u32 kFrames = 660;
+    static constexpr f32 kDt = 1.0f / 60.0f;
+    std::shared_ptr<const CharacterAsset> asset = android();
+    CharacterAnimator anim{asset};
+    GroundProbe probe = flat_probe();
+    Vec3 pos{0.0f};
+    f32 yaw = 0.0f;
+
+    void frame(u32 f, std::vector<Mat4>& palette, Mat4& root) {
+        const f32 t = static_cast<f32>(f) * kDt;
+        if (f < 240) { // walk with a 60 deg/s turn after 2 s
+            if (f >= 120) yaw += glm::radians(60.0f) * kDt;
+            pos += Vec3(std::sin(yaw), 0.0f, std::cos(yaw)) * 1.2f * kDt;
+            root = root_matrix(pos, yaw);
+            anim.update(kDt, {.speed_mps = 1.2f, .travel_yaw = yaw, .facing_yaw = yaw}, root, probe);
+            palette.assign(anim.palette().begin(), anim.palette().end());
+        } else if (f < 360) { // stress: 3 Hz, 8 cm lateral shake + 3 cm bounce
+            root = root_matrix(pos + Vec3(0.08f * std::sin(6.2832f * 3.0f * t), 0.03f * std::sin(6.2832f * 6.0f * t), 0.0f), yaw);
+            flexed_palette(*asset, t, 0.0f, palette);
+        } else if (f < 480) { // elbow flex 0 -> 110 deg -> 0 (1 Hz)
+            root = root_matrix(pos, yaw);
+            flexed_palette(*asset, 0.0f, 55.0f * (1.0f - std::cos(6.2832f * (t - 6.0f))), palette);
+        } else { // stand still (rest RMS over the last second)
+            root = root_matrix(pos, yaw);
+            flexed_palette(*asset, 0.0f, 0.0f, palette);
+        }
+    }
+};
+
 } // namespace soft_test

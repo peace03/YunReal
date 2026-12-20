@@ -6,6 +6,7 @@
 #ifdef YR_RUNTIME_HAS_PHASE3
 #include "yunreal/animation/character_animator.hpp"
 #include "yunreal/animation/character_limits.hpp"
+#include "yunreal/animation/soft_tissue.hpp"
 #include "yunreal/animation/vat_bake.hpp"
 #include "yunreal/render/character_skinning.hpp"
 
@@ -68,6 +69,10 @@ struct EngineRuntime::Impl::CharacterRuntime {
         u32 mesh_id = 0;
         LodTable lod{};
         std::vector<u32> indices;
+        // Item 204: soft tissue preset regions, built on the first request (load_ms).
+        std::vector<animation::SoftTissueMesh> soft;
+        bool soft_built = false;
+        std::string soft_error;
     };
     static u32 lod_level(u32 interval) { return interval >= 4u ? 2u : interval >= 2u ? 1u : 0u; }
     std::unordered_map<std::string, Asset> assets;
@@ -87,8 +92,19 @@ struct EngineRuntime::Impl::CharacterRuntime {
         u32 lod_interval = 1;
         bool skinned = false;
         u64 seen = 0;
+        // Item 204 soft tissue (runtime_character_soft.cpp)
+        std::string soft_key;                          ///< region list the embedding was built for
+        std::vector<u32> soft_regions;                 ///< indices into Asset::soft
+        std::vector<animation::SoftTissueSolver> soft;
+        std::vector<animation::SoftTissueStepStats> soft_stats;
+        std::vector<f64> soft_step_ms;
+        std::vector<u32> soft_explosions;
+        std::vector<Vec4> soft_offsets;
+        bool soft_active = false;                      ///< solvers reset and stepping (near: URO interval 1)
     };
     std::unordered_map<u64, Instance> instances;
+    f64 soft_ms = 0.0;      ///< Item 204: CPU ms of every soft tissue step, last frame
+    bool soft_bench = false; ///< fixed 1/60 s steps, no sleeping (MCP cost bench)
     struct Crowd {
         std::string key;
         rhi::BufferHandle frames, vb, ib;
@@ -138,6 +154,9 @@ struct EngineRuntime::Impl::CharacterRuntime {
 
     /// Cached; a failed load is remembered (failed_assets) and returned again without reloading.
     Result<Asset*> asset(const std::filesystem::path& scene_dir, const std::string& rel);
+    /// Item 204: soft tissue of one skinned instance this frame (embedding, solver steps, offsets).
+    Result<void> update_soft(Instance& inst, const ecs::SkinnedCharacter& c, Asset& a, f32 dt, const Mat4& model,
+                             u32 lod_interval);
     /// VatCrowd entities: bake on first sight, one instanced draw per mesh LOD, retire removed crowds.
     Result<void> update_crowds(flecs::world& w, const std::filesystem::path& scene_dir,
                                const EngineRuntime::Impl::CharacterFrameView& view, f32 dt,

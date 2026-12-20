@@ -23,38 +23,19 @@ struct RunStats {
     u32 explosions = 0, inverted = 0, core_contacts = 0, penetrating_vertices = 0, frames = 0, sleeping_frames = 0;
 };
 
-/// Walk 4 s (turning), shake the root at 3 Hz for 2 s, flex the elbows for 2 s, stand still 3 s.
+/// Scenario (walk / shake / flex / rest) on one region with the XPBD solver.
 RunStats run_scenario(const SoftTissueMesh& m, const SoftTissueParams& params) {
-    auto asset = android();
-    CharacterAnimator anim(asset);
-    const GroundProbe probe = flat_probe();
-    constexpr f32 dt = 1.0f / 60.0f;
+    Scenario sc;
+    auto asset = sc.asset;
     SoftTissueSolver s;
     RunStats out;
     std::vector<Mat4> palette;
     std::vector<Vec3> skinned;
-    Vec3 pos(0.0f);
-    f32 yaw = 0.0f;
+    Mat4 root(1.0f);
     f64 total = 0.0;
-    for (u32 f = 0; f < 660; ++f) {
-        const f32 t = static_cast<f32>(f) * dt;
-        Mat4 root;
-        if (f < 240) { // walk with a 60 deg/s turn after 2 s
-            if (f >= 120) yaw += glm::radians(60.0f) * dt;
-            pos += Vec3(std::sin(yaw), 0.0f, std::cos(yaw)) * 1.2f * dt;
-            root = root_matrix(pos, yaw);
-            anim.update(dt, {.speed_mps = 1.2f, .travel_yaw = yaw, .facing_yaw = yaw}, root, probe);
-            palette.assign(anim.palette().begin(), anim.palette().end());
-        } else if (f < 360) { // stress: 3 Hz, 8 cm lateral shake + 3 cm bounce
-            root = root_matrix(pos + Vec3(0.08f * std::sin(6.2832f * 3.0f * t), 0.03f * std::sin(6.2832f * 6.0f * t), 0.0f), yaw);
-            flexed_palette(*asset, t, 0.0f, palette);
-        } else if (f < 480) { // elbow flex 0 -> 110 deg -> 0 (1 Hz)
-            root = root_matrix(pos, yaw);
-            flexed_palette(*asset, 0.0f, 55.0f * (1.0f - std::cos(6.2832f * (t - 6.0f))), palette);
-        } else { // stand still (rest RMS over the last second)
-            root = root_matrix(pos, yaw);
-            flexed_palette(*asset, 0.0f, 0.0f, palette);
-        }
+    for (u32 f = 0; f < Scenario::kFrames; ++f) {
+        sc.frame(f, palette, root);
+        constexpr f32 dt = Scenario::kDt;
         if (f == 0) s.reset(m, params, palette, root);
         const auto t0 = std::chrono::steady_clock::now();
         const SoftTissueStepStats st = s.step(dt, palette, root);
@@ -212,3 +193,90 @@ TEST_CASE("Soft tissue: muscle activation keeps the bind volume while the fibre 
     }
 }
 
+
+TEST_CASE("Soft tissue: GPU embedding after skinning matches the CPU reference", "[soft][204][gpu]") {
+    auto dev = rhi::create_rhi_device({.headless = true, .enable_validation = true});
+    if (!dev) SKIP("Headless Vulkan unavailable: " << dev.error().message);
+    auto& device = **dev;
+    auto asset = android();
+    const SkinnedMeshData& mesh = asset->rig.meshes[0];
+    const auto& regions = android_regions();
+    render::CharacterSkinning skin;
+    REQUIRE(skin.initialize(device).has_value());
+    auto mesh_id = skin.add_mesh({.positions = mesh.positions, .normals = mesh.normals, .joints = mesh.joints,
+                                  .weights = mesh.weights, .indices = mesh.indices},
+                                 asset->crig.joint_count());
+    REQUIRE(mesh_id.has_value());
+    auto soft = skin.add_instance(*mesh_id);
+    auto plain = skin.add_instance(*mesh_id);
+    REQUIRE((soft.has_value() && plain.has_value()));
+    // Concatenated embedding of the four regions (node offsets back to back).
+    std::vector<render::CharacterSoftEmbed> embed;
+    u32 base = 0;
+    for (const SoftTissueMesh& m : regions) {
+        for (usize k = 0; k < m.embed_vertex.size(); ++k) {
+            const auto& n = m.embed_nodes[k];
+            embed.push_back({.vertex = m.embed_vertex[k], .nodes = {n[0] + base, n[1] + base, n[2] + base, n[3] + base},
+                             .weights = m.embed_weights[k]});
+        }
+        base += static_cast<u32>(m.rest.size());
+    }
+    REQUIRE(skin.set_soft_embedding(*soft, embed, base).has_value());
+    CharacterAnimator anim(asset);
+    std::vector<SoftTissueSolver> solvers(regions.size());
+    const GroundProbe probe = flat_probe();
+    f32 worst = 0.0f, worst_plain = 0.0f, max_off = 0.0f;
+    for (u32 f = 0; f < 20; ++f) {
+        const Mat4 root = root_matrix({0.0f, 0.0f, 0.02f * static_cast<f32>(f)}, 0.0f);
+        anim.update(1.0f / 60.0f, {.speed_mps = 1.2f}, root, probe);
+        std::vector<Vec4> offsets;
+        for (usize r = 0; r < regions.size(); ++r) {
+            if (f == 0) solvers[r].reset(regions[r], {}, anim.palette(), root);
+            (void)solvers[r].step(1.0f / 60.0f, anim.palette(), root);
+            offsets.insert(offsets.end(), solvers[r].node_offsets().begin(), solvers[r].node_offsets().end());
+        }
+        REQUIRE(skin.set_palette(*soft, anim.palette()).has_value());
+        REQUIRE(skin.set_palette(*plain, anim.palette()).has_value());
+        REQUIRE(skin.set_soft_offsets(*soft, offsets).has_value());
+        auto cmd = device.create_command_list();
+        REQUIRE(cmd.has_value());
+        (*cmd)->begin();
+        REQUIRE(skin.record(**cmd).has_value());
+        (*cmd)->end();
+        REQUIRE(device.submit(**cmd).has_value());
+        CHECK(skin.stats().soft_dispatches_last_record == 1u);
+        auto gpu = skin.read_positions(*soft);
+        auto gpu_plain = skin.read_positions(*plain);
+        REQUIRE((gpu.has_value() && gpu_plain.has_value()));
+        std::vector<Vec3> cpu;
+        REQUIRE(skin_vertices_lbs(anim.palette(), mesh, cpu).has_value());
+        for (usize i = 0; i < cpu.size(); ++i) worst_plain = (std::max)(worst_plain, glm::length((*gpu_plain)[i] - cpu[i]));
+        const std::vector<Vec3> lbs = cpu;
+        usize off_base = 0;
+        for (usize r = 0; r < regions.size(); ++r) {
+            apply_soft_offsets(regions[r], std::span<const Vec4>(offsets).subspan(off_base, regions[r].rest.size()), cpu);
+            off_base += regions[r].rest.size();
+        }
+        for (usize i = 0; i < cpu.size(); ++i) {
+            worst = (std::max)(worst, glm::length((*gpu)[i] - cpu[i]));
+            max_off = (std::max)(max_off, glm::length(cpu[i] - lbs[i]));
+        }
+    }
+    std::printf("D1BMETRIC gpu_embed entries=%zu nodes=%u max_err_m=%.2e plain_err_m=%.2e max_vertex_offset_m=%.4f\n",
+                embed.size(), base, worst, worst_plain, max_off);
+    CHECK(worst < 1e-4f);
+    CHECK(worst_plain < 1e-4f);
+    CHECK(max_off > 1e-4f);
+    // Offsets without this frame's skinning are dropped (never accumulate on last frame's vertices).
+    std::vector<Vec4> zeros(base, Vec4(0.0f));
+    REQUIRE(skin.set_soft_offsets(*soft, zeros).has_value());
+    auto cmd = device.create_command_list();
+    REQUIRE(cmd.has_value());
+    (*cmd)->begin();
+    REQUIRE(skin.record(**cmd).has_value());
+    (*cmd)->end();
+    REQUIRE(device.submit(**cmd).has_value());
+    CHECK(skin.stats().soft_dispatches_last_record == 0u);
+    CHECK(device.validation_error_count() == 0u);
+    skin.destroy();
+}

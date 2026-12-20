@@ -148,7 +148,11 @@ std::vector<std::string> parse_soft_tissue_list(std::string_view list) {
     return out;
 }
 
-Result<SoftTissueMesh> build_soft_tissue(const CharacterRig& rig, const SkinnedMeshData& mesh, const SoftTissueRegionDesc& d) {
+namespace {
+
+Result<SoftTissueMesh> build_region(const CharacterRig& rig, const SkinnedMeshData& mesh, const SoftTissueRegionDesc& d,
+                                    const rig_detail::VoxelGrid& voxels) {
+    const rig_detail::VoxelGrid* body = &voxels;
     if (!(d.radius_axis > 0.0f) || !(d.radius_perp > 0.0f) || d.min_tets < 6 || d.max_tets < d.min_tets) {
         return make_error(ErrorCode::InvalidArgument, "Soft tissue region needs positive radii and a tet range.", d.name);
     }
@@ -159,8 +163,6 @@ Result<SoftTissueMesh> build_soft_tissue(const CharacterRig& rig, const SkinnedM
     SoftTissueRegionDesc desc = d;
     desc.axis = glm::length(d.axis) > 0.0f ? glm::normalize(d.axis) : Vec3(0.0f, 1.0f, 0.0f);
 
-    auto body = rig_detail::voxelize(mesh.positions, mesh.indices, kFineResolution);
-    if (!body) return std::unexpected(body.error());
     std::vector<u32> region;
     std::vector<Vec3> region_pos;
     for (u32 i = 0; i < mesh.positions.size(); ++i) {
@@ -325,6 +327,27 @@ Result<SoftTissueMesh> build_soft_tissue(const CharacterRig& rig, const SkinnedM
     }
     out.fibre = desc.axis;
     out.contraction = std::clamp(d.contraction, 0.0f, 0.5f);
+    return out;
+}
+
+} // namespace
+
+Result<SoftTissueMesh> build_soft_tissue(const CharacterRig& rig, const SkinnedMeshData& mesh, const SoftTissueRegionDesc& d) {
+    auto body = rig_detail::voxelize(mesh.positions, mesh.indices, kFineResolution);
+    if (!body) return std::unexpected(body.error());
+    return build_region(rig, mesh, d, *body);
+}
+
+Result<std::vector<SoftTissueMesh>> build_soft_tissue_regions(const CharacterRig& rig, const SkinnedMeshData& mesh,
+                                                              std::span<const SoftTissueRegionDesc> descs) {
+    auto body = rig_detail::voxelize(mesh.positions, mesh.indices, kFineResolution);
+    if (!body) return std::unexpected(body.error());
+    std::vector<SoftTissueMesh> out;
+    for (const auto& d : descs) {
+        auto m = build_region(rig, mesh, d, *body);
+        if (!m) return std::unexpected(m.error());
+        out.push_back(std::move(*m));
+    }
     return out;
 }
 

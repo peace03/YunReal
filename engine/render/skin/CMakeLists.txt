@@ -1,6 +1,8 @@
 add_library(yr_render_skin STATIC
     src/skinned_mesh_renderer.cpp
     src/character_skinning.cpp
+    src/character_skinning_soft.cpp
+    src/nedo_solver.cpp
 )
 add_library(yr::render_skin ALIAS yr_render_skin)
 

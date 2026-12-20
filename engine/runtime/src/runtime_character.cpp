@@ -103,6 +103,7 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
     const auto t0 = std::chrono::steady_clock::now();
     const f64 load0 = cr.load_ms + cr.vat_bake_ms;
     const f32 dt = cr.last_sim_time < 0.0f ? 0.0f : std::clamp(sim_time_seconds - cr.last_sim_time, 0.0f, 10.0f);
+    cr.soft_ms = 0.0;
     cr.last_sim_time = sim_time_seconds;
     ++cr.frame;
     cr.skipped = 0;
@@ -279,6 +280,7 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
         inst.pending_dt += dt;
         inst.skinned = !inst.has_prev || ((cr.frame + mix(e.id())) % in.lod.interval) == 0u;
         if (inst.skinned) {
+            const f32 step_dt = inst.pending_dt;
             inst.anim->update(inst.pending_dt, in, model, ground);
             inst.pending_dt = 0.0f;
             if (auto r = cr.skinning.set_palette(inst.skin, inst.anim->palette()); !r) {
@@ -286,6 +288,12 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
                 return;
             }
             forensic_record_character(e.id(), model, inst.anim->palette()); // item 205 (keyframes only)
+            if (!c.soft_tissue.empty() || !inst.soft_key.empty()) { // Item 204, off by default
+                if (auto r = cr.update_soft(inst, c, **a, step_dt, model, in.lod.interval); !r) {
+                    err = r.error();
+                    return;
+                }
+            }
             if (inst.anim->stats().state == animation::LocoState::Reach &&
                 inst.anim->stats().clip_time >= asset.rig.clips[static_cast<usize>(asset.clip_reach)].duration_sec) {
                 inst.reached = true;

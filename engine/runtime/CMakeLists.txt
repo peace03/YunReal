@@ -8,6 +8,7 @@ add_library(yr_runtime STATIC
     src/runtime_forensics.cpp
     src/runtime_forensics_debris.cpp
     src/runtime_forensics_mcp.cpp
+    src/runtime_character_soft.cpp
     src/playtest_runner.cpp
     src/runtime_foliage.cpp
     src/runtime_grass.cpp

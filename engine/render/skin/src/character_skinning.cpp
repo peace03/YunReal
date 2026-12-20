@@ -1,4 +1,4 @@
-#include "yunreal/render/character_skinning.hpp"
+#include "character_skinning_internal.hpp"
 
 #include "yunreal/asset/mesh_loader.hpp"
 #include "yunreal/asset/shader_compiler.hpp"
@@ -14,162 +14,6 @@
 
 namespace yr::render {
 
-namespace {
-
-constexpr u64 kAlign = 256;              // CBV size / storage offset alignment
-constexpr u64 kPageBytes = 512ull * 1024ull;
-constexpr u32 kMaxJoints = 1024;
-constexpr u64 kRetireFrames = 9;         // frames in flight bound (rt_gi_accel's kMaxFramesInFlight + 1)
-
-struct RestVertexGpu {
-    std::array<f32, 4> position, normal, tangent;
-    std::array<u32, 4> joints;
-    std::array<f32, 4> weights;
-};
-static_assert(sizeof(RestVertexGpu) == 80);
-static_assert(sizeof(asset::Vertex) == 48);
-
-[[nodiscard]] u64 align_up(u64 v, u64 a) { return (v + a - 1u) / a * a; }
-
-template <class T>
-[[nodiscard]] std::span<const u8> bytes_of(std::span<const T> v) {
-    return {reinterpret_cast<const u8*>(v.data()), v.size_bytes()};
-}
-
-[[nodiscard]] std::string utf8(const std::filesystem::path& p) {
-    const auto u = p.u8string();
-    return {reinterpret_cast<const char*>(u.data()), u.size()};
-}
-
-[[nodiscard]] Result<std::filesystem::path> locate_shader(const std::string& override_dir) {
-    std::error_code ec;
-    if (!override_dir.empty()) {
-        const auto p = std::filesystem::path(std::u8string_view(reinterpret_cast<const char8_t*>(override_dir.data()),
-                                                                override_dir.size())) / "character_skin.slang";
-        if (std::filesystem::is_regular_file(p, ec)) return p;
-        return make_error(ErrorCode::NotFound, "character_skin.slang not found in shader_dir.", override_dir);
-    }
-    for (auto base : {std::filesystem::current_path(ec), yr::source_path(__FILE__).parent_path()}) {
-        for (int i = 0; i < 8 && !base.empty(); ++i) {
-            const auto c = base / "shaders" / "skin" / "character_skin.slang";
-            if (std::filesystem::is_regular_file(c, ec)) return c.lexically_normal();
-            if (!base.has_parent_path() || base.parent_path() == base) break;
-            base = base.parent_path();
-        }
-    }
-    return make_error(ErrorCode::NotFound, "Unable to locate shaders/skin/character_skin.slang.");
-}
-
-/// Frame-epoch upload ring (same rule as pbr_detail::RingBufferArena): a page is rewritten only
-/// after the device completed a submission since its last use.
-/// Item 207: reuse is safe with >= 2 frames in flight. upload_buffer records a GPU copy, submitted
-/// on the same queue after every older frame; each frame list ends with NVRHI's barrier back to the
-/// initial state (keepInitialState: Common = TOP_OF_PIPE, i.e. ALL_COMMANDS as a second scope), so
-/// the copy waits for the older reads. Uniform pages are read through their CPU shadow (volatile CB).
-class EpochRing {
-public:
-    struct Slice {
-        rhi::BufferHandle buffer{};
-        u64 offset = 0;
-        u64 size = 0;
-    };
-    EpochRing(bool uniform_buffer, std::string debug_name) : uniform(uniform_buffer), name(std::move(debug_name)) {}
-    bool uniform = false;
-    std::string name;
-
-    Result<Slice> upload(rhi::IRhiDevice& device, std::span<const u8> data) {
-        const u64 size = align_up((std::max)(static_cast<u64>(data.size()), u64{16}), kAlign);
-        const u64 epoch = device.completed_submission_count();
-        Page* page = nullptr;
-        for (auto& p : pages_) {
-            if (p.epoch == epoch && p.cursor + size <= p.capacity) { page = &p; break; }
-        }
-        if (!page) {
-            for (auto& p : pages_) {
-                if (p.epoch < epoch && size <= p.capacity) { p.cursor = 0; p.epoch = epoch; page = &p; break; }
-            }
-        }
-        if (!page) {
-            const u64 cap = (std::max)(kPageBytes, size);
-            auto b = device.create_buffer({.size_bytes = cap, .uniform_buffer = uniform, .storage_buffer = !uniform,
-                                           .debug_name = name + std::to_string(pages_.size())});
-            if (!b) return std::unexpected(b.error());
-            pages_.push_back({*b, cap, 0, epoch});
-            page = &pages_.back();
-        }
-        const u64 offset = page->cursor;
-        if (!data.empty()) {
-            if (auto r = device.upload_buffer(page->buffer, data, offset); !r) return std::unexpected(r.error());
-        }
-        page->cursor = offset + size;
-        return Slice{page->buffer, offset, size};
-    }
-    void destroy(rhi::IRhiDevice& device) {
-        for (auto& p : pages_) device.destroy_buffer(p.buffer);
-        pages_.clear();
-    }
-
-private:
-    struct Page {
-        rhi::BufferHandle buffer;
-        u64 capacity = 0;
-        u64 cursor = 0;
-        u64 epoch = 0;
-    };
-    std::vector<Page> pages_;
-};
-
-struct Mesh {
-    rhi::BufferHandle rest, indices;
-    std::vector<asset::Vertex> initial; // rest pose in vertex-buffer layout (instance init)
-    u32 vertex_count = 0;
-    u32 index_count = 0;
-    u32 joint_count = 0;
-    u32 users = 0;
-};
-
-struct Instance {
-    bool alive = false;
-    u32 mesh = 0;
-    rhi::BufferHandle vertices, prev;
-    std::vector<Mat4> pending;
-    bool queued = false;
-    u64 last_skinned_frame = ~0ull;
-};
-
-} // namespace
-
-struct CharacterSkinning::Impl {
-    rhi::IRhiDevice* device = nullptr;
-    rhi::ShaderHandle shader;
-    rhi::ComputePipelineHandle pso;
-    std::vector<Mesh> meshes;
-    std::vector<Instance> instances;
-    EpochRing ubo{true, "char_skin_ubo_"};
-    EpochRing palettes{false, "char_skin_palette_"};
-    struct Retired {
-        rhi::BufferHandle buffer;
-        u64 ready_epoch = 0;
-    };
-    std::vector<Retired> retired;
-    u64 frame = 0;
-    CharacterSkinStats stats;
-
-    [[nodiscard]] bool history(const Instance& inst) const noexcept {
-        return inst.last_skinned_frame != ~0ull && inst.last_skinned_frame + 1u == frame;
-    }
-    void retire(rhi::BufferHandle b) {
-        if (b.is_valid()) retired.push_back({b, device->completed_submission_count() + kRetireFrames});
-    }
-    void collect(bool all) {
-        const u64 epoch = device->completed_submission_count();
-        std::erase_if(retired, [&](const Retired& r) {
-            if (!all && epoch < r.ready_epoch) return false;
-            device->destroy_buffer(r.buffer);
-            return true;
-        });
-    }
-};
 
 CharacterSkinning::CharacterSkinning() : impl_(std::make_unique<Impl>()) {}
 CharacterSkinning::~CharacterSkinning() { destroy(); }
@@ -201,6 +45,7 @@ Result<void> CharacterSkinning::initialize(rhi::IRhiDevice& device, const std::s
         return std::unexpected(p.error());
     }
     impl_->device = &device;
+    impl_->shader_dir = shader_dir;
     impl_->shader = *s;
     impl_->pso = *p;
     return {};
@@ -316,6 +161,7 @@ void CharacterSkinning::remove_instance(u32 instance_id) {
     Instance& inst = s.instances[instance_id];
     s.retire(inst.vertices);
     s.retire(inst.prev);
+    s.retire(inst.soft_embed);
     --s.meshes[inst.mesh].users;
     inst = Instance{};
     --s.stats.instances;
@@ -372,6 +218,7 @@ Result<void> CharacterSkinning::record(rhi::IRhiCommandList& cmd) {
         ++s.stats.dispatches_last_record;
         s.stats.vertices_last_record += m.vertex_count;
     }
+    if (auto r = s.record_soft(cmd); !r) return r;
     ++s.frame;
     return {};
 }
@@ -424,7 +271,9 @@ void CharacterSkinning::destroy() {
         if (!inst.alive) continue;
         s.device->destroy_buffer(inst.vertices);
         s.device->destroy_buffer(inst.prev);
+        if (inst.soft_embed.is_valid()) s.device->destroy_buffer(inst.soft_embed);
     }
+    s.destroy_soft();
     for (Mesh& m : s.meshes) {
         s.device->destroy_buffer(m.rest);
         s.device->destroy_buffer(m.indices);

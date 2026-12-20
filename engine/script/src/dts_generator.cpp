@@ -480,6 +480,10 @@ export interface SkinnedCharacter {
     /** QA: hold this clip (e.g. qa_overhead_twist) at pose_time_s; empty = state machine */
     pose_clip?: string;
     pose_time_s?: number;
+    /** Item 204 soft tissue: "" (off) | all | comma list of face, biceps_l, biceps_r, belly */
+    soft_tissue?: string;
+    soft_activation?: number;
+    soft_substeps?: number;
     /** Live: idle | walk | stop | reach */
     state?: string;
     waypoint?: number;

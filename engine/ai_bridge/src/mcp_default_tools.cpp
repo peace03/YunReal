@@ -933,7 +933,9 @@ void register_default_tools(IMcpToolRegistry& registry,
         "position, URO interval, skinned this frame, clip time, playback rate, stride scale, orientation lean, "
         "pelvis drop, foot IK error), GPU skinning dispatches / vertices of the frame, VAT crowds / instances, "
         "CPU ms of path + animation + palettes (last / max), VAT bake ms, RT mode, skipped (characters / crowds "
-        "skipped last frame for invalid input or a failed load) + skip_error. active = false for scenes "
+        "skipped last frame for invalid input or a failed load) + skip_error; Item 204 soft tissue per "
+        "character (regions: tets, free nodes, embedded vertices, step ms, max offset, relative RMS speed, "
+        "volume ratio, activation, sleeping, explosions) and soft_ms. active = false for scenes "
         "without SkinnedCharacter / VatCrowd.",
         R"({"type":"object","properties":{}})",
         hooks.character_status, false, false);
@@ -943,8 +945,10 @@ void register_default_tools(IMcpToolRegistry& registry,
         "speed_mps, path (waypoints), loop, lod (auto | full | half | quarter), ik_solver (two_bone | fabrik), "
         "twist (deform | rigid), foot_ik; rt_mode (refit | rebuild | off) switches how the character BLAS "
         "follow the skinned vertices. Non-finite speed, > 1024 waypoints or a coordinate beyond 1e5 m reject "
-        "the whole request (item 207). Returns character.status.",
-        R"({"type":"object","properties":{"entity":{"type":"string"},"enabled":{"type":"boolean"},"speed_mps":{"type":"number","minimum":0,"maximum":3},"path":{"type":"array","maxItems":1024,"items":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3}},"loop":{"type":"boolean"},"lod":{"type":"string","enum":["auto","full","half","quarter"]},"ik_solver":{"type":"string","enum":["two_bone","fabrik"]},"twist":{"type":"string","enum":["deform","rigid"]},"foot_ik":{"type":"boolean"},"rt_mode":{"type":"string","enum":["refit","rebuild","off"]}}})",
+        "the whole request (item 207). Item 204: soft_tissue (\"\" | all | face,biceps_l,biceps_r,belly), "
+        "soft_activation (0..1, face / belly), soft_substeps, soft_bench (fixed 1/60 s soft step, no sleeping: "
+        "cost bench while MCP holds the simulation). Returns character.status.",
+        R"({"type":"object","properties":{"entity":{"type":"string"},"enabled":{"type":"boolean"},"speed_mps":{"type":"number","minimum":0,"maximum":3},"path":{"type":"array","maxItems":1024,"items":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3}},"loop":{"type":"boolean"},"lod":{"type":"string","enum":["auto","full","half","quarter"]},"ik_solver":{"type":"string","enum":["two_bone","fabrik"]},"twist":{"type":"string","enum":["deform","rigid"]},"foot_ik":{"type":"boolean"},"rt_mode":{"type":"string","enum":["refit","rebuild","off"]},"soft_tissue":{"type":"string"},"soft_activation":{"type":"number","minimum":0,"maximum":1},"soft_substeps":{"type":"integer","minimum":1,"maximum":16},"soft_bench":{"type":"boolean"}}})",
         hooks.character_drive, true, false);
     register_hook_tool(
         "forensics.status",
