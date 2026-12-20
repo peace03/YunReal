@@ -290,7 +290,7 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
             forensic_record_character(e.id(), model, inst.anim->palette()); // item 205 (keyframes only)
             if (!c.soft_tissue.empty() || !inst.soft_key.empty()) { // Item 204, off by default
                 if (auto r = cr.update_soft(inst, c, **a, step_dt, model, in.lod.interval); !r) {
-                    err = r.error();
+                    cr.skip(e.id(), r.error()); // item 207 rule: a soft upload failure skips this character only
                     return;
                 }
             }

@@ -138,3 +138,9 @@
 - 비용: 이번 안드로이드는 MPFB2 몸 메시에 얼굴 블렌드셰이프·표정 관절이 없다. 리그 로직을 붙이려면 먼저 표정 셰이프 세트(조형 데이터)가 있어야 하고, 이는 D1-a에서도 막혔던 조형 데이터 문제와 같다.
 - 역할 분담: 조음·표정(의도한 변형) = 리그 로직, 2차 운동·부피 보존(물리) = 이번 XPBD. 둘은 겹치지 않는다. 얼굴 XPBD 부위는 리그 로직 출력(스키닝 + 셰이프) 위에 그대로 얹을 수 있다(휴지 모양 = 이번 프레임 변형 모양이라).
 - 결론: 표정 데이터가 생기기 전에는 도입 이득이 없다. 데이터가 생기면 런타임 평가기만 MIT 코드로 쓰는 방향을 다시 본다.
+
+## 10. main rebase(항목 207 반영)
+
+- 병합 직전 main에 항목 207(D1-a 교차검토: 캐릭터 입력 상한, 캐릭터별 건너뛰기)이 들어와 다시 rebase했다. 충돌은 MCP `character.status`·`character.drive` 설명과 스키마(207의 `maxItems` 1024 상한과 204의 `soft_*` 속성을 함께 둠), `runtime_character_state.hpp` include, 그리고 `character_skinning.cpp`였다. 마지막 것은 이번 작업에서 `character_skinning_internal.hpp`로 옮긴 `EpochRing` 주석에 207 설명을 옮겨 해결했다.
+- 207 규칙에 맞춰 소프트 조직 GPU 업로드가 실패하면 프레임 전체가 아니라 그 캐릭터만 건너뛴다(`cr.skip`, `character.status` `skipped`).
+- 재검증: 릴리스 전체 빌드 경고 0, 관련 시험 102/102 통과(207의 `character.drive` 상한 시험 포함), 스모크(Skyline 포즈 6체, 소프트 `all`): `soft_ms` 0.056, `skipped` 0, 검증 오류 0.
