@@ -124,6 +124,7 @@
 - RDG 패스 `character_skinning`은 `shadow_cascades` 앞(없으면 G-버퍼 앞)에 들어가고 토큰 리소스를 출력으로 표시합니다. 캐릭터가 없으면 등록하지 않습니다.
 - VAT: `PbrDeformData::vat_frames`가 있으면 G-버퍼·CSM이 `vs_vat`(바인딩 20 프레임, 21 인스턴스별 시각)로 그립니다. 두 프레임 보간, 법선 oct 디코드(`vat_common.slang`). PSO는 처음 쓸 때 만듭니다.
 - 메시 LOD: `asset::generate_mesh_lods`(meshoptimizer)로 같은 정점의 인덱스 범위 3개(26.7k/8.0k/2.7k 삼각형). URO 간격 1/2/4가 LOD 0/1/2이고, `PbrDeformData::shadow_range`로 CSM은 한 단계(군중은 가장) 낮은 LOD를 그립니다. RT는 LOD0.
+- 소프트 조직(항목 204): 임베딩이 있는 인스턴스만 같은 `character_skinning` 패스 안에서 `cs_skin` 뒤에 `cs_soft_embed`(`shaders/skin/soft_embed.slang`) 1디스패치가 CPU XPBD 노드 오프셋(모델 공간)을 Wendland C2 Shepard 16노드 가중치로 임베드 정점 위치에 더합니다(`CharacterSkinning::set_soft_embedding`·`set_soft_offsets`). 노멀은 LBS 그대로. 임베딩이 없으면 디스패치·리소스가 없습니다. `NedoSolver`(`nedo_solver.slang`)는 킬된 비교 실험으로 벤치 시험 전용입니다.
 - RT: `BlasDesc::allow_update` + `ICommandList::update_bottom_level_as`(Vulkan `PerformUpdate`). `RtDrawItem::update`가 `Refit`이면 처음만 빌드하고 이후 refit, `Rebuild`는 매번 빌드(비교용), 스키닝을 건너뛴 URO 프레임은 `Static`. `RtGiStats::blas_builds`·`blas_refits`.
 
 ## 12. 포렌식 패스 (항목 205, `yr_forensics`)
