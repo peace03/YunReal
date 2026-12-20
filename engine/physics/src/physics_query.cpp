@@ -6,7 +6,9 @@
 #pragma warning(push, 0)
 #endif
 #include <Jolt/Physics/Collision/BroadPhase/BroadPhaseQuery.h>
+#include <Jolt/Physics/Collision/CastResult.h>
 #include <Jolt/Physics/Collision/CollideShape.h>
+#include <Jolt/Physics/Collision/ShapeCast.h>
 #include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
 #ifdef _MSC_VER
 #pragma warning(pop)
@@ -127,6 +129,39 @@ std::optional<RayHit> PhysicsWorld::raycast_bodies(std::span<const BodyHandle> b
                       .distance = hit.mFraction * max_distance};
     }
     return best;
+}
+
+std::optional<RayHit> PhysicsWorld::cast_sphere(const Vec3& origin, f32 radius, const Vec3& direction,
+                                                f32 max_distance, const QueryFilter& filter) const {
+    const Impl& m = *impl_;
+    const f32 len = glm::length(direction);
+    if (!m.initialized || !std::isfinite(max_distance) || !(max_distance > 0.0f) || !finite_v(origin) ||
+        !std::isfinite(radius) || !(radius > 0.0f) || !std::isfinite(len) || !(len > 0.0f)) {
+        return std::nullopt;
+    }
+    const Vec3 dir = direction / len;
+    JPH::SphereShape sphere(radius);
+    sphere.SetEmbedded();
+    const JPH::RShapeCast cast(&sphere, JPH::Vec3::sReplicate(1.0f), JPH::RMat44::sTranslation(to_jph(origin)),
+                               to_jph(dir * max_distance));
+    JPH::ShapeCastSettings settings;
+    settings.mReturnDeepestPoint = false;
+    JPH::ClosestHitCollisionCollector<JPH::CastShapeCollector> collector;
+    const QueryBodyFilter body_filter(m.id_to_slot, m.bodies, filter);
+    m.system->GetNarrowPhaseQuery().CastShape(cast, settings, JPH::RVec3::sZero(), collector, {}, {}, body_filter);
+    if (!collector.HadHit()) return std::nullopt;
+    const JPH::ShapeCastResult& hit = collector.mHit;
+    const auto it = m.id_to_slot.find(hit.mBodyID2.GetIndexAndSequenceNumber());
+    if (it == m.id_to_slot.end()) return std::nullopt;
+    const BodySlot& slot = m.bodies[it->second];
+    RayHit out;
+    out.body = BodyHandle{it->second, slot.generation};
+    out.user_data = slot.user_data;
+    out.point = to_glm(JPH::Vec3(hit.mContactPointOn2));
+    const JPH::Vec3 n = -hit.mPenetrationAxis;
+    out.normal = n.LengthSq() > 1e-12f ? to_glm(n.Normalized()) : -dir;
+    out.distance = std::max(0.0f, hit.mFraction) * max_distance;
+    return out;
 }
 
 std::vector<OverlapHit> PhysicsWorld::overlap_sphere(const Vec3& center, f32 radius,

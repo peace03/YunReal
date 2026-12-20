@@ -181,6 +181,16 @@ void World::register_core_components() {
         .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<Destructible>("yr.Destructible")
         .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<NarrativeDirector>("yr.NarrativeDirector")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<NarrativeClue>("yr.NarrativeClue")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<CameraDirector>("yr.CameraDirector")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<CameraShot>("yr.CameraShot")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<GreyboxTelemetry>("yr.GreyboxTelemetry")
+        .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<LocalFogVolume>("yr.LocalFogVolume")
         .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<VfxEffect>("yr.VfxEffect")
@@ -378,5 +388,10 @@ template Result<std::string> World::json_schema_for<ForensicOverlay>();
 template Result<std::string> World::json_schema_for<ForensicHologram>();
 template Result<std::string> World::json_schema_for<ForensicTimeline>();
 template Result<std::string> World::json_schema_for<Destructible>();
+template Result<std::string> World::json_schema_for<NarrativeDirector>();
+template Result<std::string> World::json_schema_for<NarrativeClue>();
+template Result<std::string> World::json_schema_for<CameraDirector>();
+template Result<std::string> World::json_schema_for<CameraShot>();
+template Result<std::string> World::json_schema_for<GreyboxTelemetry>();
 
 } // namespace yr::ecs

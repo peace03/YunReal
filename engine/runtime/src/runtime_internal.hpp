@@ -513,6 +513,33 @@ struct EngineRuntime::Impl {
     /// Spawns the shard bodies (fracturing first in "runtime" mode); returns the break CPU ms.
     [[nodiscard]] Result<f64> forensic_shatter(flecs::entity e, ecs::Destructible& dc, const ecs::Transform& tr,
                                                std::optional<Vec3> impact_world, std::optional<Vec3> direction);
+    // Item 208 (Phase D1-d): narrative graph, hints, camera director, greybox telemetry
+    // (runtime_narrative*.cpp). The state object exists only while the scene has a NarrativeDirector /
+    // NarrativeClue / CameraDirector / CameraShot / GreyboxTelemetry component.
+    struct NarrativeRuntime;
+    struct NarrativeRuntimeDeleter {
+        void operator()(NarrativeRuntime* p) const noexcept;
+    };
+    std::unique_ptr<NarrativeRuntime, NarrativeRuntimeDeleter> narrative;
+    /// Per rendered frame before the camera is collected: scan-revealed clues, hints, camera
+    /// director (writes the camera Transform / fov), telemetry samples. No-op without components.
+    void update_narrative();
+    void release_narrative();
+    void update_camera_directors(f32 dt);
+    /// Fires `node` on the live graph (recorded on NarrativeDirector.fired, hints reset); false when
+    /// there is no graph or the node is not enabled.
+    bool narrative_fire_node(u32 node);
+    void narrative_load_graph(const ecs::NarrativeDirector& nd);
+    void narrative_update_highlight(bool enabled);
+    void sample_telemetry(f32 dt);
+    [[nodiscard]] Result<std::string> narrative_status_json(std::string_view params);
+    [[nodiscard]] Result<std::string> narrative_act_json(std::string_view params);
+    [[nodiscard]] Result<std::string> narrative_hint_json(std::string_view params);
+    [[nodiscard]] Result<std::string> narrative_export_ink_json(std::string_view params);
+    [[nodiscard]] Result<std::string> camera_status_json(std::string_view params);
+    [[nodiscard]] Result<std::string> camera_director_json(std::string_view params);
+    [[nodiscard]] Result<std::string> camera_telemetry_json(std::string_view params);
+    void bind_narrative_hooks(ai_bridge::McpEngineHooks& hooks);
     void update_foliage_render();
     void update_grass_render();
     void update_wetness_render();

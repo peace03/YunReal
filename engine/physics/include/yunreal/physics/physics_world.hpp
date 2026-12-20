@@ -208,6 +208,14 @@ public:
                                                        const Vec3& origin,
                                                        const Vec3& direction,
                                                        f32 max_distance) const;
+    /// Item 208: sweeps a sphere of `radius` from `origin` along `direction` (normalized here) up to
+    /// max_distance; closest hit (distance = sphere centre travel at first contact, 0 when it starts
+    /// overlapping). Filtered like raycast.
+    [[nodiscard]] std::optional<RayHit> cast_sphere(const Vec3& origin,
+                                                    f32 radius,
+                                                    const Vec3& direction,
+                                                    f32 max_distance,
+                                                    const QueryFilter& filter = {}) const;
     /// Bodies overlapping the sphere, one entry per body, sorted by (user_data, body index).
     [[nodiscard]] std::vector<OverlapHit> overlap_sphere(const Vec3& center,
                                                          f32 radius,

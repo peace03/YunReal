@@ -72,6 +72,11 @@ struct SceneComponents {
     std::optional<ForensicHologram> forensic_hologram;
     std::optional<ForensicTimeline> forensic_timeline;
     std::optional<Destructible> destructible;
+    std::optional<NarrativeDirector> narrative_director;
+    std::optional<NarrativeClue> narrative_clue;
+    std::optional<CameraDirector> camera_director;
+    std::optional<CameraShot> camera_shot;
+    std::optional<GreyboxTelemetry> greybox_telemetry;
 };
 
 struct SceneEntityDesc {
@@ -181,7 +186,12 @@ struct glz::meta<yr::ecs::SceneComponents> {
         "ForensicOverlay", &T::forensic_overlay,
         "ForensicHologram", &T::forensic_hologram,
         "ForensicTimeline", &T::forensic_timeline,
-        "Destructible", &T::destructible);
+        "Destructible", &T::destructible,
+        "NarrativeDirector", &T::narrative_director,
+        "NarrativeClue", &T::narrative_clue,
+        "CameraDirector", &T::camera_director,
+        "CameraShot", &T::camera_shot,
+        "GreyboxTelemetry", &T::greybox_telemetry);
 };
 
 template <>

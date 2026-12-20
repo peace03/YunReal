@@ -47,4 +47,8 @@ inline constexpr const char* kWeightEditSchema =
 void register_rig_auto_tool(IMcpToolRegistry& registry, const McpEngineHooks& hooks,
                             std::function<std::filesystem::path()> scene_dir);
 
+/// character.condition (mcp_character_condition_tool.cpp, item 208).
+void register_character_condition_tool(IMcpToolRegistry& registry, const McpEngineHooks& hooks,
+                                       std::function<std::filesystem::path()> scene_dir);
+
 } // namespace yr::ai_bridge::rig_tools_detail

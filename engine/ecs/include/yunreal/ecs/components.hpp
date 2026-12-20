@@ -1137,6 +1137,67 @@ struct Destructible {
     bool broken = false;                     ///< live (saved)
 };
 
+/// Item 208 (Phase D1-d): drives a clue / deduction graph (`*.yun.narrative.json`, see
+/// yunreal/narrative/narrative_graph.hpp) with Blackboard hint escalation. One per scene (the first
+/// enabled one is used).
+struct NarrativeDirector {
+    bool enabled = true;
+    std::string graph;                       ///< .yun.narrative.json, relative to the scene file
+    std::array<f32, 3> hint_thresholds_s{45.0f, 90.0f, 150.0f};
+    f32 hint_failure_scale = 0.8f;
+    f32 hint_min_scale = 0.4f;
+    u32 hint_scans_per_level = 3;
+    bool hint_highlight = true;              ///< hint level >= 2 highlights the target's NarrativeClue entity
+    std::vector<std::string> fired;          ///< live: fired node ids in order (saved, replayed on load)
+};
+
+/// Item 208: binds an entity to a graph node. A ForensicScannable on the same entity fires the node
+/// when the scan wave reveals it (on_scan); MCP narrative.act fires it directly.
+struct NarrativeClue {
+    bool enabled = true;
+    std::string node;
+    bool on_scan = true;
+};
+
+/// Item 208: camera director on the camera entity: priority stack of explore / scan / dialogue /
+/// cutscene shots (or the FSM + blend tree comparison) with a sphere-cast spring arm. Writes the
+/// entity's Transform and Camera.fov_deg every rendered frame.
+struct CameraDirector {
+    bool enabled = true;
+    std::string target;                      ///< followed character entity id
+    std::string partner;                     ///< dialogue partner entity id
+    std::string focus;                       ///< scan focus entity id
+    std::string mode = "stack";              ///< stack | fsm
+    std::string shot = "explore";            ///< base shot: explore | scan | dialogue
+    f32 arm_length = 3.0f;
+    f32 pivot_height = 1.55f;
+    f32 probe_radius = 0.2f;                 ///< 0 = ray cast (comparison)
+    f32 blend_s = 0.6f;
+    bool collide = true;
+};
+
+/// Item 208: authored cutscene shot (this entity's Transform and fov); active pushes a request on
+/// every CameraDirector, look_at aims it at another entity.
+struct CameraShot {
+    bool active = false;
+    i32 priority = 30;
+    f32 fov_deg = 50.0f;
+    std::string look_at;
+};
+
+/// Item 208: greybox telemetry: route, dwell and gaze heatmaps (XZ grid) of `target` (or the camera)
+/// sampled at sample_hz; the gaze is the camera forward ray against colliders.
+struct GreyboxTelemetry {
+    bool enabled = true;
+    std::string target;
+    f32 sample_hz = 10.0f;
+    std::array<f32, 2> origin{-8.0f, -8.0f};
+    f32 cell_m = 0.5f;
+    u32 cells_x = 32;
+    u32 cells_z = 32;
+    f32 gaze_range_m = 30.0f;
+};
+
 // ---- Transient runtime components (never serialized into scenes) ----------------------
 
 /// Movement request for the next physics step; consumed (removed) by physics sync_to_ecs.

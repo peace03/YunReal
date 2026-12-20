@@ -577,6 +577,57 @@ export interface Destructible {
     material?: string;
     broken?: boolean;
 }
+/** Item 208 clue / deduction graph driver with Blackboard hint escalation. */
+export interface NarrativeDirector {
+    enabled?: boolean;
+    graph?: string;
+    hint_thresholds_s?: Vec3;
+    hint_failure_scale?: number;
+    hint_min_scale?: number;
+    hint_scans_per_level?: number;
+    hint_highlight?: boolean;
+    fired?: string[];
+}
+/** Item 208 entity bound to a narrative node (fired when scanned). */
+export interface NarrativeClue {
+    enabled?: boolean;
+    node?: string;
+    on_scan?: boolean;
+}
+/** Item 208 priority stack camera director with a sphere-cast spring arm. */
+export interface CameraDirector {
+    enabled?: boolean;
+    target?: string;
+    partner?: string;
+    focus?: string;
+    /** stack | fsm */
+    mode?: string;
+    /** explore | scan | dialogue */
+    shot?: string;
+    arm_length?: number;
+    pivot_height?: number;
+    probe_radius?: number;
+    blend_s?: number;
+    collide?: boolean;
+}
+/** Item 208 authored cutscene shot. */
+export interface CameraShot {
+    active?: boolean;
+    priority?: number;
+    fov_deg?: number;
+    look_at?: string;
+}
+/** Item 208 greybox telemetry heatmaps. */
+export interface GreyboxTelemetry {
+    enabled?: boolean;
+    target?: string;
+    sample_hz?: number;
+    origin?: [number, number];
+    cell_m?: number;
+    cells_x?: number;
+    cells_z?: number;
+    gaze_range_m?: number;
+}
 )dts"
 R"dts(
 /** ECR-G01 terrain material layer: textures tile in world XZ every tiling_m meters. */

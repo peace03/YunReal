@@ -1026,6 +1026,75 @@
             "broken": { "type": "boolean", "default": false }
           }
         },
+        "NarrativeDirector": {
+          "type": "object",
+          "additionalProperties": false,
+          "$comment": "Item 208: drives a clue / deduction graph (.yun.narrative.json) with Blackboard hint escalation.",
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "graph": { "type": "string" },
+            "hint_thresholds_s": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0.0 }, "minItems": 3, "maxItems": 3 },
+            "hint_failure_scale": { "type": "number", "exclusiveMinimum": 0.0, "maximum": 1.0, "default": 0.8 },
+            "hint_min_scale": { "type": "number", "exclusiveMinimum": 0.0, "maximum": 1.0, "default": 0.4 },
+            "hint_scans_per_level": { "type": "integer", "minimum": 0, "maximum": 1000, "default": 3 },
+            "hint_highlight": { "type": "boolean", "default": true },
+            "fired": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "NarrativeClue": {
+          "type": "object",
+          "additionalProperties": false,
+          "$comment": "Item 208: binds the entity to a narrative node (fired when its ForensicScannable is revealed).",
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "node": { "type": "string" },
+            "on_scan": { "type": "boolean", "default": true }
+          }
+        },
+        "CameraDirector": {
+          "type": "object",
+          "additionalProperties": false,
+          "$comment": "Item 208: priority stack camera director with a sphere-cast spring arm (writes the camera Transform).",
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "target": { "type": "string" },
+            "partner": { "type": "string" },
+            "focus": { "type": "string" },
+            "mode": { "type": "string", "enum": ["stack", "fsm"], "default": "stack" },
+            "shot": { "type": "string", "enum": ["explore", "scan", "dialogue"], "default": "explore" },
+            "arm_length": { "type": "number", "minimum": 0.2, "maximum": 50.0, "default": 3.0 },
+            "pivot_height": { "type": "number", "minimum": 0.0, "maximum": 5.0, "default": 1.55 },
+            "probe_radius": { "type": "number", "minimum": 0.0, "maximum": 2.0, "default": 0.2 },
+            "blend_s": { "type": "number", "minimum": 0.0, "maximum": 10.0, "default": 0.6 },
+            "collide": { "type": "boolean", "default": true }
+          }
+        },
+        "CameraShot": {
+          "type": "object",
+          "additionalProperties": false,
+          "$comment": "Item 208: authored cutscene shot (entity Transform); active pushes it on every CameraDirector.",
+          "properties": {
+            "active": { "type": "boolean", "default": false },
+            "priority": { "type": "integer", "default": 30 },
+            "fov_deg": { "type": "number", "minimum": 5.0, "maximum": 150.0, "default": 50.0 },
+            "look_at": { "type": "string" }
+          }
+        },
+        "GreyboxTelemetry": {
+          "type": "object",
+          "additionalProperties": false,
+          "$comment": "Item 208: route / dwell / gaze heatmaps of a target (or the camera) on an XZ grid.",
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "target": { "type": "string" },
+            "sample_hz": { "type": "number", "exclusiveMinimum": 0.0, "maximum": 240.0, "default": 10.0 },
+            "origin": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+            "cell_m": { "type": "number", "minimum": 0.05, "maximum": 100.0, "default": 0.5 },
+            "cells_x": { "type": "integer", "minimum": 1, "maximum": 512, "default": 32 },
+            "cells_z": { "type": "integer", "minimum": 1, "maximum": 512, "default": 32 },
+            "gaze_range_m": { "type": "number", "exclusiveMinimum": 0.0, "maximum": 1000.0, "default": 30.0 }
+          }
+        },
         "Script": {
           "type": "object",
           "required": ["module"],

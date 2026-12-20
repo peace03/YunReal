@@ -53,6 +53,7 @@ if(YR_ENABLE_PHASE3_SUBSYSTEMS)
     add_subdirectory(unit/ai_nav) # item 196
     add_subdirectory(unit/anim_vfx)
     add_subdirectory(unit/forensics) # item 205
+    add_subdirectory(unit/narrative) # item 208
 endif()
 if(YR_ENABLE_SCRIPT)
     add_subdirectory(unit/scene_script)
@@ -70,6 +71,12 @@ if(Python3_Interpreter_FOUND AND TARGET yunreal_cli)
         COMMAND "${Python3_EXECUTABLE}" -B -m unittest discover -s "${PROJECT_SOURCE_DIR}/tools/trellis_bridge" -v)
     set_tests_properties(trellis_bridge_client_mock_e2e PROPERTIES
         ENVIRONMENT "YUNREAL_CLI=$<TARGET_FILE:yunreal_cli>")
+endif()
+
+# Item 208: narrative soft-lock verifier (BFS always; the Z3 cases skip when z3-solver is missing).
+if(Python3_Interpreter_FOUND)
+    add_test(NAME narrative_verify_selftest
+        COMMAND "${Python3_EXECUTABLE}" -B -m unittest discover -s "${PROJECT_SOURCE_DIR}/tools/narrative_verify" -v)
 endif()
 
 # Discovery runs each test executable through the launcher right after it links.

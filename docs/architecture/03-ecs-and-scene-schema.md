@@ -203,6 +203,15 @@ Validated against `schemas/yun.mat.schema.json`.
 - **`Destructible`**: `source`(`box` = `half_extents` | `mesh` = `MeshRenderer`)를 `pieces`개 보로노이 조각으로 나눕니다(`seed`, `impact_point` 쪽으로 `impact_bias`만큼 모음). `fracture: "prefracture"`는 장면 로드 때, `runtime`은 깨지는 순간 나눕니다(비교). `broken`(MCP `forensics.break`)이면 `MeshRenderer`를 숨기고 조각을 `debris` 그룹 동적 바디(정적 지오메트리와만 충돌, 부피 × `density_kg_m3` 질량)로 만들어 `impulse` 방사 임펄스를 줍니다. 조각은 래스터 전용(RT 제외), 재질은 `material` 또는 `MeshRenderer` 재질.
 - MCP: `forensics.status`, `forensics.scan`, `forensics.timeline`, `forensics.break`(5절).
 
+### 내러티브·카메라 디렉터·텔레메트리 (`NarrativeDirector`, `NarrativeClue`, `CameraDirector`, `CameraShot`, `GreyboxTelemetry`, 항목 208, Phase D1-d)
+
+- **`NarrativeDirector`**: `graph`(장면 폴더 기준 `*.yun.narrative.json`, 스키마 `yunreal.narrative/1`: 사실·미터·노드 `clue`/`deduction`/`dialogue`/`event`/`ending`, `requires_all`·`requires_any`·`forbids`·`meter_min`·`meter_max`·`sets`·`meter_add`, 노드별 힌트 3개)를 읽어 상태를 돌립니다. 사실은 더하기만, 노드는 한 번만, 엔딩이 장면을 끝냅니다. `fired`(저장)로 진행을 재생합니다. 힌트: `hint_thresholds_s` 유휴 초(기본 45/90/150), 실패마다 `hint_failure_scale` 배(최소 `hint_min_scale`), 유휴 스캔 `hint_scans_per_level`회마다 한 단계, `hint_highlight`면 2단계부터 대상 단서에 `Highlight`. 대상은 미터를 뺀 완화 계획의 다음 노드.
+- **`NarrativeClue`**: `node`. `on_scan`이고 같은 엔티티의 `ForensicScannable`이 스캔으로 드러나면 노드를 발화합니다.
+- **`CameraDirector`**: Camera 엔티티에. `target`(따라갈 엔티티), `partner`(대화 상대), `focus`(스캔 초점), `mode`(`stack` 우선순위 스택 | `fsm` 블렌드 트리 비교), `arm_length`, `pivot_height`, `probe_radius`(스프링 암 스피어 캐스트, 0 = 레이), `blend_s`, `collide`. 샷: 탐색 0 < 스캔 10 < 대화 20(180° 규칙 유지) < 컷신 30. 전환은 현재 포즈에서 블렌드, 직선 경로가 막히면 컷. 탐색은 대상 방향을 초당 90°까지만 따라가고(지연), 넓은 소프트 구(0.45 m)로 미리 암을 줄입니다.
+- **`CameraShot`**: `active`이면 이 엔티티 Transform을 컷신 샷(`priority`, `fov_deg`, `look_at`)으로 요청합니다.
+- **`GreyboxTelemetry`**: `target`의 동선·체류(`origin`, `cell_m`, `cells_x`×`cells_z` 격자), 주 카메라 중심 레이 시선 히트맵·엔티티별 시선 시간, 가장 가까운 단서의 장소별 시간을 `sample_hz`로 기록(MCP `camera.telemetry`).
+- 모두 기본 꺼짐(컴포넌트 없음)이고, `enabled: false`/`active: false`면 출력은 컴포넌트가 없을 때와 비트 동일. MCP: `narrative.*`, `camera.*`(5절).
+
 ### DirectionalLight 그림자 거리
 - `shadow_max_distance`(미터, 기본 120): CSM 4단을 `min(camera.far_plane, shadow_max_distance)`까지 4%·12%·36%·100% 위치에서 나눕니다. 0 이하이면 이전 분할(카메라 far가 250m 이상이면 10/30/90/250m)을 씁니다. 상한 너머에는 방향광 그림자가 없습니다.
 - `shadow_resolution`(캐스케이드 한 장의 한 변 텍셀 수, 기본 0): 0이면 렌더러 기본값(런타임 2048, 그래프 JSON `shadow_cascades`의 `fixed_width`)을 씁니다. 0이 아니면 256~4096으로 자른 값이 그래프 JSON 크기보다 우선합니다(`RenderGraph::set_resource_extent`). 볼류메트릭 안개의 CSM 텍셀 스냅도 같은 값을 씁니다. 그림자 패스 비용은 텍셀 수에 비례하므로, 노을처럼 직사광 그림자 경계가 화면에서 작은 장면은 1024로 낮춰 그림자 비용을 크게 줄일 수 있습니다(경로 D7: 식생 그림자 4패스 3.2 → 0.94 ms, FLIP 0.001 미만 증가). 낮 장면·근접 그림자가 중요한 장면은 경계가 부드러워집니다.

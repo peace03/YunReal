@@ -169,6 +169,21 @@ void apply_components(flecs::entity e, const SceneComponents& sc) {
     if (sc.destructible.has_value()) {
         e.set<Destructible>(*sc.destructible);
     }
+    if (sc.narrative_director.has_value()) {
+        e.set<NarrativeDirector>(*sc.narrative_director);
+    }
+    if (sc.narrative_clue.has_value()) {
+        e.set<NarrativeClue>(*sc.narrative_clue);
+    }
+    if (sc.camera_director.has_value()) {
+        e.set<CameraDirector>(*sc.camera_director);
+    }
+    if (sc.camera_shot.has_value()) {
+        e.set<CameraShot>(*sc.camera_shot);
+    }
+    if (sc.greybox_telemetry.has_value()) {
+        e.set<GreyboxTelemetry>(*sc.greybox_telemetry);
+    }
 }
 
 SceneComponents extract_entity_components(flecs::entity e,
@@ -369,6 +384,26 @@ SceneComponents extract_entity_components(flecs::entity e,
     }
     if (has_comp.template operator()<Destructible>()) {
         sc.destructible = e.get<Destructible>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<NarrativeDirector>()) {
+        sc.narrative_director = e.get<NarrativeDirector>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<NarrativeClue>()) {
+        sc.narrative_clue = e.get<NarrativeClue>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<CameraDirector>()) {
+        sc.camera_director = e.get<CameraDirector>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<CameraShot>()) {
+        sc.camera_shot = e.get<CameraShot>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<GreyboxTelemetry>()) {
+        sc.greybox_telemetry = e.get<GreyboxTelemetry>();
         out_has_comps = true;
     }
     if (has_comp.template operator()<VfxEffect>()) {

@@ -1,0 +1,3206 @@
+{
+ "$schema": "../../schemas/yun.scene.schema.json",
+ "version": "1.0",
+ "settings": {
+  "fixed_dt": 0.016666668,
+  "seed": 208,
+  "gravity": [
+   0.0,
+   -9.81,
+   0.0
+  ]
+ },
+ "entities": [
+  {
+   "id": "Systems",
+   "components": {
+    "PostProcessVolume": {
+     "bloom_enabled": true,
+     "bloom_intensity": 0.1,
+     "taa_enabled": true,
+     "exposure_ev": -0.6,
+     "gtao_radius": 0.8,
+     "gtao_intensity": 1.0
+    }
+   }
+  },
+  {
+   "id": "Sun",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      20,
+      0
+     ],
+     "rotation_euler_deg": [
+      -6.0,
+      200.0,
+      0
+     ]
+    },
+    "DirectionalLight": {
+     "color": [
+      1.0,
+      0.55,
+      0.38
+     ],
+     "intensity_lux": 6000.0,
+     "cast_shadows": true
+    }
+   }
+  },
+  {
+   "id": "Story",
+   "components": {
+    "NarrativeDirector": {
+     "enabled": true,
+     "graph": "narrative/skyline42_hostage.yun.narrative.json"
+    }
+   }
+  },
+  {
+   "id": "Telemetry",
+   "components": {
+    "GreyboxTelemetry": {
+     "enabled": true,
+     "target": "SN4",
+     "sample_hz": 10.0,
+     "origin": [
+      -8.5,
+      -7.5
+     ],
+     "cell_m": 0.5,
+     "cells_x": 30,
+     "cells_z": 24
+    }
+   }
+  },
+  {
+   "id": "Floor",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.6,
+      -0.1,
+      0.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      6.6,
+      0.1,
+      3.6
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "FloorMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      13.2,
+      0.2,
+      7.2
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1c_floor.yun.mat.json",
+     "cast_shadows": false,
+     "visible": true
+    }
+   },
+   "parent": "Floor"
+  },
+  {
+   "id": "Ceiling",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.6,
+      2.8499999999999996,
+      0.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      13.2,
+      0.1,
+      7.2
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1c_ceiling.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "FoyerWallN",
+   "components": {
+    "Transform": {
+     "position": [
+      -6.6,
+      1.4,
+      0.7
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      1.5999999999999996,
+      1.4,
+      0.1
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "FoyerWallNMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      3.1999999999999993,
+      2.8,
+      0.2
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1c_wall.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "FoyerWallN"
+  },
+  {
+   "id": "FoyerWallS",
+   "components": {
+    "Transform": {
+     "position": [
+      -6.6,
+      1.4,
+      3.7
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      1.6,
+      1.4,
+      0.1
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "FoyerWallSMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      3.2,
+      2.8,
+      0.2
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1c_wall.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "FoyerWallS"
+  },
+  {
+   "id": "FoyerWallW",
+   "components": {
+    "Transform": {
+     "position": [
+      -8.299999999999999,
+      1.4,
+      2.2
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.1,
+      1.4,
+      1.5
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "FoyerWallWMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.2,
+      2.8,
+      3.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1c_wall.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "FoyerWallW"
+  },
+  {
+   "id": "WallWN",
+   "components": {
+    "Transform": {
+     "position": [
+      -5.1,
+      1.4,
+      -1.1
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.1,
+      1.4,
+      2.5
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "WallWNMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.2,
+      2.8,
+      5.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1c_wall.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "WallWN"
+  },
+  {
+   "id": "WallWS",
+   "components": {
+    "Transform": {
+     "position": [
+      -5.1,
+      1.4,
+      3.1
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.1,
+      1.4,
+      0.5
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "WallWSMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.2,
+      2.8,
+      1.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1c_wall.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "WallWS"
+  },
+  {
+   "id": "WallWTop",
+   "components": {
+    "Transform": {
+     "position": [
+      -5.1,
+      2.45,
+      2.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.1,
+      0.34999999999999987,
+      0.6
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "WallWTopMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.2,
+      0.6999999999999997,
+      1.2
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1c_wall.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "WallWTop"
+  },
+  {
+   "id": "WallE",
+   "components": {
+    "Transform": {
+     "position": [
+      5.1,
+      1.4,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.1,
+      1.4,
+      3.6
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "WallEMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.2,
+      2.8,
+      7.2
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1c_wall.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "WallE"
+  },
+  {
+   "id": "WallS",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      1.4,
+      3.7
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      5.0,
+      1.4,
+      0.1
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "WallSMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      10.0,
+      2.8,
+      0.2
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1c_wall.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "WallS"
+  },
+  {
+   "id": "WallNLow",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.0,
+      0.45,
+      -3.7
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      4.0,
+      0.45,
+      0.1
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "WallNLowMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      8.0,
+      0.9,
+      0.2
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1c_wall.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "WallNLow"
+  },
+  {
+   "id": "WallNEast",
+   "components": {
+    "Transform": {
+     "position": [
+      4.6,
+      1.4,
+      -3.7
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.3999999999999999,
+      1.4,
+      0.1
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "WallNEastMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.7999999999999998,
+      2.8,
+      0.2
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1c_wall.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "WallNEast"
+  },
+  {
+   "id": "WallNHigh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      2.55,
+      -3.7
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      10.0,
+      0.5,
+      0.2
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1c_wall.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "Mullion0",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.4,
+      1.6,
+      -3.7
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.12,
+      1.4,
+      0.16
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1c_metal.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "Mullion1",
+   "components": {
+    "Transform": {
+     "position": [
+      -0.2,
+      1.6,
+      -3.7
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.12,
+      1.4,
+      0.16
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1c_metal.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "Mullion2",
+   "components": {
+    "Transform": {
+     "position": [
+      2.2,
+      1.6,
+      -3.7
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.12,
+      1.4,
+      0.16
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1c_metal.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "PartitionS",
+   "components": {
+    "Transform": {
+     "position": [
+      1.0,
+      1.4,
+      2.3
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.06,
+      1.4,
+      1.3
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "PartitionSMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.12,
+      2.8,
+      2.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1c_wall.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "PartitionS"
+  },
+  {
+   "id": "PartitionLow",
+   "components": {
+    "Transform": {
+     "position": [
+      1.0,
+      0.1,
+      0.2
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.06,
+      0.1,
+      0.8
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "PartitionLowMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.12,
+      0.2,
+      1.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1c_metal.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "PartitionLow"
+  },
+  {
+   "id": "PartitionHigh",
+   "components": {
+    "Transform": {
+     "position": [
+      1.0,
+      2.5,
+      0.2
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.06,
+      0.2999999999999998,
+      0.8
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "PartitionHighMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.12,
+      0.5999999999999996,
+      1.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1c_wall.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "PartitionHigh"
+  },
+  {
+   "id": "PartitionN",
+   "components": {
+    "Transform": {
+     "position": [
+      1.0,
+      1.4,
+      -2.95
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.06,
+      1.4,
+      0.6500000000000001
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "PartitionNMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.12,
+      2.8,
+      1.3000000000000003
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1c_wall.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "PartitionN"
+  },
+  {
+   "id": "PartitionDoorTop",
+   "components": {
+    "Transform": {
+     "position": [
+      1.0,
+      2.45,
+      -1.45
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.06,
+      0.34999999999999987,
+      0.8499999999999999
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "PartitionDoorTopMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.12,
+      0.6999999999999997,
+      1.6999999999999997
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1c_wall.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "PartitionDoorTop"
+  },
+  {
+   "id": "TerraceSlab",
+   "components": {
+    "Transform": {
+     "position": [
+      3.0,
+      -0.1,
+      -5.4
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      2.0,
+      0.1,
+      1.8000000000000003
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "TerraceSlabMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      4.0,
+      0.2,
+      3.6000000000000005
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1d_concrete.yun.mat.json",
+     "cast_shadows": false,
+     "visible": true
+    }
+   },
+   "parent": "TerraceSlab"
+  },
+  {
+   "id": "Railing",
+   "components": {
+    "Transform": {
+     "position": [
+      3.0,
+      0.52,
+      -7.24
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      2.0,
+      0.52,
+      0.04
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "RailingMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      4.0,
+      1.04,
+      0.08
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1d_rail.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "Railing"
+  },
+  {
+   "id": "TerraceWallW",
+   "components": {
+    "Transform": {
+     "position": [
+      0.9,
+      0.6,
+      -5.4
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.1,
+      0.6,
+      1.8000000000000003
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "TerraceWallWMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.2,
+      1.2,
+      3.6000000000000005
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1d_concrete.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "TerraceWallW"
+  },
+  {
+   "id": "TerraceWallE",
+   "components": {
+    "Transform": {
+     "position": [
+      5.1,
+      0.6,
+      -5.4
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.1,
+      0.6,
+      1.8000000000000003
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "TerraceWallEMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.2,
+      1.2,
+      3.6000000000000005
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1d_concrete.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "TerraceWallE"
+  },
+  {
+   "id": "Tower0",
+   "components": {
+    "Transform": {
+     "position": [
+      -30,
+      -65.0,
+      -60
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      8,
+      170,
+      8
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1d_city.yun.mat.json",
+     "cast_shadows": false,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "Tower1",
+   "components": {
+    "Transform": {
+     "position": [
+      6,
+      -55.0,
+      -70
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      10,
+      190,
+      10
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1d_city.yun.mat.json",
+     "cast_shadows": false,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "Tower2",
+   "components": {
+    "Transform": {
+     "position": [
+      40,
+      -70.0,
+      -55
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      9,
+      160,
+      9
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1d_city.yun.mat.json",
+     "cast_shadows": false,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "Tower3",
+   "components": {
+    "Transform": {
+     "position": [
+      -6,
+      -45.0,
+      -95
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      12,
+      210,
+      12
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1d_city.yun.mat.json",
+     "cast_shadows": false,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "CeilPanel0",
+   "components": {
+    "Transform": {
+     "position": [
+      -2.6,
+      2.79,
+      1.2
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1.2,
+      0.02,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1c_panel_glow.yun.mat.json",
+     "cast_shadows": false,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "CeilLight0",
+   "components": {
+    "Transform": {
+     "position": [
+      -2.6,
+      2.5,
+      1.2
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.93,
+      0.82
+     ],
+     "intensity_lumens": 1400.0,
+     "radius": 9.0
+    }
+   }
+  },
+  {
+   "id": "CeilPanel1",
+   "components": {
+    "Transform": {
+     "position": [
+      3.0,
+      2.79,
+      -0.8
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1.2,
+      0.02,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1c_panel_glow.yun.mat.json",
+     "cast_shadows": false,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "CeilLight1",
+   "components": {
+    "Transform": {
+     "position": [
+      3.0,
+      2.5,
+      -0.8
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.93,
+      0.82
+     ],
+     "intensity_lumens": 1400.0,
+     "radius": 9.0
+    }
+   }
+  },
+  {
+   "id": "CeilPanel2",
+   "components": {
+    "Transform": {
+     "position": [
+      -6.6,
+      2.79,
+      2.2
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1.2,
+      0.02,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1c_panel_glow.yun.mat.json",
+     "cast_shadows": false,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "CeilLight2",
+   "components": {
+    "Transform": {
+     "position": [
+      -6.6,
+      2.5,
+      2.2
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.93,
+      0.82
+     ],
+     "intensity_lumens": 1400.0,
+     "radius": 9.0
+    }
+   }
+  },
+  {
+   "id": "LampStudy",
+   "components": {
+    "Transform": {
+     "position": [
+      3.9,
+      1.5,
+      -2.6
+     ]
+    },
+    "PointLight": {
+     "color": [
+      1.0,
+      0.7,
+      0.45
+     ],
+     "intensity_lumens": 900.0,
+     "radius": 6.0
+    }
+   }
+  },
+  {
+   "id": "TerraceFlood",
+   "components": {
+    "Transform": {
+     "position": [
+      4.6,
+      2.6,
+      -4.0
+     ]
+    },
+    "PointLight": {
+     "color": [
+      0.75,
+      0.85,
+      1.0
+     ],
+     "intensity_lumens": 2600.0,
+     "radius": 10.0
+    }
+   }
+  },
+  {
+   "id": "SofaBase",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.6,
+      0.22,
+      2.4
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      1.1,
+      0.22,
+      0.45
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "SofaBaseMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      2.2,
+      0.44,
+      0.9
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1c_fabric.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "SofaBase"
+  },
+  {
+   "id": "SofaBack",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.6,
+      0.6,
+      2.82
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      2.2,
+      0.55,
+      0.16
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1c_fabric.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "CoffeeTable",
+   "components": {
+    "Transform": {
+     "position": [
+      -2.2,
+      0.21,
+      0.9
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.55,
+      0.21,
+      0.35
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "CoffeeTableMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1.1,
+      0.42,
+      0.7
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1c_wood.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "CoffeeTable"
+  },
+  {
+   "id": "Counter",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.9,
+      0.45,
+      -3.2
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      1.0,
+      0.45,
+      0.3
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "CounterMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      2.0,
+      0.9,
+      0.6
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1d_counter.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "Counter"
+  },
+  {
+   "id": "Fridge",
+   "components": {
+    "Transform": {
+     "position": [
+      -4.6,
+      0.95,
+      -2.3
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.35,
+      0.95,
+      0.35
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "FridgeMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.7,
+      1.9,
+      0.7
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1c_metal.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "Fridge"
+  },
+  {
+   "id": "Bin",
+   "components": {
+    "Transform": {
+     "position": [
+      -2.45,
+      0.2,
+      -3.25
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.15,
+      0.2,
+      0.15
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "BinMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.3,
+      0.4,
+      0.3
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1c_metal.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "Bin"
+  },
+  {
+   "id": "Desk",
+   "components": {
+    "Transform": {
+     "position": [
+      3.6,
+      0.38,
+      -2.2
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.8,
+      0.38,
+      0.4
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "DeskMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1.6,
+      0.76,
+      0.8
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1c_wood.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "Desk"
+  },
+  {
+   "id": "ShelfStudy",
+   "components": {
+    "Transform": {
+     "position": [
+      4.75,
+      1.1,
+      1.4
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.2,
+      1.1,
+      0.9
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "ShelfStudyMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.4,
+      2.2,
+      1.8
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1c_wood.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "ShelfStudy"
+  },
+  {
+   "id": "Planter",
+   "components": {
+    "Transform": {
+     "position": [
+      1.6,
+      0.3,
+      -6.6
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.35,
+      0.3,
+      0.35
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "PlanterMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.7,
+      0.6,
+      0.7
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1d_concrete.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "Planter"
+  },
+  {
+   "id": "Chair",
+   "components": {
+    "Transform": {
+     "position": [
+      2.6,
+      0.24,
+      -1.2
+     ],
+     "rotation_euler_deg": [
+      0,
+      25,
+      82
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "dynamic",
+     "mass": 6.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.22,
+      0.24,
+      0.22
+     ],
+     "friction": 0.7
+    }
+   }
+  },
+  {
+   "id": "ChairMesh",
+   "components": {
+    "Transform": {
+     "scale": [
+      0.44,
+      0.48,
+      0.44
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1c_metal.yun.mat.json",
+     "visible": true
+    }
+   },
+   "parent": "Chair"
+  },
+  {
+   "id": "EDoorLog",
+   "components": {
+    "Transform": {
+     "position": [
+      -8.18,
+      1.35,
+      1.25
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.03,
+      0.2,
+      0.14
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1d_access.yun.mat.json",
+     "visible": true
+    },
+    "ForensicScannable": {
+     "enabled": true,
+     "label": "D-01 ACCESS LOG",
+     "category": "evidence"
+    },
+    "ForensicOverlay": {
+     "enabled": false,
+     "text": "D-01 ACCESS LOG",
+     "detail": "FAC-118 T.VARGA 21:12",
+     "anchor_offset": [
+      0,
+      0.03,
+      0
+     ],
+     "color": [
+      1.0,
+      0.78,
+      0.3,
+      1.0
+     ]
+    },
+    "NarrativeClue": {
+     "enabled": true,
+     "node": "c_door_log"
+    }
+   },
+   "tags": [
+    "evidence"
+   ]
+  },
+  {
+   "id": "EPhone",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.9,
+      0.43,
+      0.8
+     ],
+     "rotation_euler_deg": [
+      0,
+      20,
+      0
+     ],
+     "scale": [
+      0.075,
+      0.009,
+      0.15
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1c_phone.yun.mat.json",
+     "visible": true
+    },
+    "ForensicScannable": {
+     "enabled": true,
+     "label": "E-02 PHONE",
+     "category": "evidence"
+    },
+    "ForensicOverlay": {
+     "enabled": false,
+     "text": "E-02 PHONE",
+     "detail": "last call 21:47, 38 s",
+     "anchor_offset": [
+      0,
+      0.03,
+      0
+     ],
+     "color": [
+      1.0,
+      0.78,
+      0.3,
+      1.0
+     ]
+    },
+    "NarrativeClue": {
+     "enabled": true,
+     "node": "c_phone"
+    }
+   },
+   "tags": [
+    "evidence"
+   ]
+  },
+  {
+   "id": "EBlood",
+   "components": {
+    "Transform": {
+     "position": [
+      0.35,
+      0.004,
+      -1.55
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.07,
+      0.004,
+      0.05
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cylinder",
+     "material": "materials/d1d_blood.yun.mat.json",
+     "visible": true
+    },
+    "ForensicScannable": {
+     "enabled": true,
+     "label": "E-04 BLOOD",
+     "category": "evidence"
+    },
+    "ForensicOverlay": {
+     "enabled": false,
+     "text": "E-04 BLOOD",
+     "detail": "drops -> terrace",
+     "anchor_offset": [
+      0,
+      0.03,
+      0
+     ],
+     "color": [
+      1.0,
+      0.78,
+      0.3,
+      1.0
+     ]
+    },
+    "NarrativeClue": {
+     "enabled": true,
+     "node": "c_blood"
+    }
+   },
+   "tags": [
+    "evidence"
+   ]
+  },
+  {
+   "id": "ENotice",
+   "components": {
+    "Transform": {
+     "position": [
+      -2.9,
+      0.05,
+      -3.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      30,
+      0
+     ],
+     "scale": [
+      0.14,
+      0.06,
+      0.11
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://uv_sphere",
+     "material": "materials/d1d_paper.yun.mat.json",
+     "visible": true
+    },
+    "ForensicScannable": {
+     "enabled": true,
+     "label": "E-05 LETTER",
+     "category": "evidence"
+    },
+    "ForensicOverlay": {
+     "enabled": false,
+     "text": "E-05 LETTER",
+     "detail": "position eliminated",
+     "anchor_offset": [
+      0,
+      0.03,
+      0
+     ],
+     "color": [
+      1.0,
+      0.78,
+      0.3,
+      1.0
+     ]
+    },
+    "NarrativeClue": {
+     "enabled": true,
+     "node": "c_notice"
+    }
+   },
+   "tags": [
+    "evidence"
+   ]
+  },
+  {
+   "id": "EInsulin",
+   "components": {
+    "Transform": {
+     "position": [
+      -4.2,
+      0.92,
+      -3.15
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      90
+     ],
+     "scale": [
+      0.015,
+      0.07,
+      0.015
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cylinder",
+     "material": "materials/d1d_insulin.yun.mat.json",
+     "visible": true
+    },
+    "ForensicScannable": {
+     "enabled": true,
+     "label": "E-06 INSULIN PEN",
+     "category": "evidence"
+    },
+    "ForensicOverlay": {
+     "enabled": false,
+     "text": "E-06 INSULIN PEN",
+     "detail": "empty, 3.1 mmol/L",
+     "anchor_offset": [
+      0,
+      0.03,
+      0
+     ],
+     "color": [
+      1.0,
+      0.78,
+      0.3,
+      1.0
+     ]
+    },
+    "NarrativeClue": {
+     "enabled": true,
+     "node": "c_insulin"
+    }
+   },
+   "tags": [
+    "evidence"
+   ]
+  },
+  {
+   "id": "ECasing",
+   "components": {
+    "Transform": {
+     "position": [
+      2.1,
+      0.012,
+      -0.6
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      90
+     ],
+     "scale": [
+      0.012,
+      0.03,
+      0.012
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cylinder",
+     "material": "materials/d1c_brass.yun.mat.json",
+     "visible": true
+    },
+    "ForensicScannable": {
+     "enabled": true,
+     "label": "E-01 CASING",
+     "category": "evidence"
+    },
+    "ForensicOverlay": {
+     "enabled": false,
+     "text": "E-01 CASING",
+     "detail": "9 mm, one shot",
+     "anchor_offset": [
+      0,
+      0.03,
+      0
+     ],
+     "color": [
+      1.0,
+      0.78,
+      0.3,
+      1.0
+     ]
+    },
+    "NarrativeClue": {
+     "enabled": true,
+     "node": "c_casing"
+    }
+   },
+   "tags": [
+    "evidence"
+   ]
+  },
+  {
+   "id": "EPhoto",
+   "components": {
+    "Transform": {
+     "position": [
+      4.53,
+      1.5,
+      1.2
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.02,
+      0.18,
+      0.24
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1d_photo.yun.mat.json",
+     "visible": true
+    },
+    "ForensicScannable": {
+     "enabled": true,
+     "label": "E-07 PHOTO",
+     "category": "evidence"
+    },
+    "ForensicOverlay": {
+     "enabled": false,
+     "text": "E-07 PHOTO",
+     "detail": "'Ana, 14'",
+     "anchor_offset": [
+      0,
+      0.03,
+      0
+     ],
+     "color": [
+      1.0,
+      0.78,
+      0.3,
+      1.0
+     ]
+    },
+    "NarrativeClue": {
+     "enabled": true,
+     "node": "c_photo"
+    }
+   },
+   "tags": [
+    "evidence"
+   ]
+  },
+  {
+   "id": "BloodDrop0",
+   "components": {
+    "Transform": {
+     "position": [
+      0.7,
+      0.004,
+      -1.6
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.045,
+      0.004,
+      0.035
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1d_blood.yun.mat.json",
+     "cast_shadows": false,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "BloodDrop1",
+   "components": {
+    "Transform": {
+     "position": [
+      1.5,
+      0.004,
+      -1.75
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.045,
+      0.004,
+      0.035
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1d_blood.yun.mat.json",
+     "cast_shadows": false,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "BloodDrop2",
+   "components": {
+    "Transform": {
+     "position": [
+      2.5,
+      0.004,
+      -2.6
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.045,
+      0.004,
+      0.035
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1d_blood.yun.mat.json",
+     "cast_shadows": false,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "BloodDrop3",
+   "components": {
+    "Transform": {
+     "position": [
+      3.5,
+      0.004,
+      -3.4
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.045,
+      0.004,
+      0.035
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1d_blood.yun.mat.json",
+     "cast_shadows": false,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "GlassPane",
+   "components": {
+    "Transform": {
+     "position": [
+      1.0,
+      1.2,
+      0.2
+     ],
+     "rotation_euler_deg": [
+      0,
+      90,
+      0
+     ],
+     "scale": [
+      1.6,
+      2.0,
+      0.012
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/d1c_glass.yun.mat.json",
+     "visible": true,
+     "cast_shadows": false
+    },
+    "Destructible": {
+     "enabled": true,
+     "kind": "glass",
+     "half_extents": [
+      0.8,
+      1.0,
+      0.006
+     ],
+     "pieces": 64,
+     "seed": 42,
+     "impact_point": [
+      -0.05,
+      0.15,
+      0.0
+     ],
+     "impact_bias": 0.65,
+     "impulse": 1.2,
+     "material": "materials/d1c_glass.yun.mat.json"
+    },
+    "ForensicScannable": {
+     "enabled": true,
+     "label": "H-1 GLASS",
+     "category": "hazard"
+    },
+    "NarrativeClue": {
+     "enabled": true,
+     "node": "c_glass"
+    }
+   },
+   "tags": [
+    "glass"
+   ]
+  },
+  {
+   "id": "SN4",
+   "components": {
+    "Transform": {
+     "position": [
+      -6.6,
+      0.0,
+      1.8
+     ],
+     "rotation_euler_deg": [
+      0,
+      -90.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "characters/skyline_android.character.json",
+     "path": [],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.8,
+      0.82,
+      0.86,
+      1.0
+     ],
+     "roughness": 0.36,
+     "metallic": 0.6,
+     "soft_tissue": "face",
+     "foot_ik": true,
+     "emissive": [
+      0.0,
+      0.08,
+      0.12
+     ]
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Varga",
+   "components": {
+    "Transform": {
+     "position": [
+      2.7,
+      0.0,
+      -6.5
+     ],
+     "rotation_euler_deg": [
+      0,
+      0.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "characters/skyline_android.character.json",
+     "path": [],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.27,
+      0.3,
+      0.22,
+      1.0
+     ],
+     "roughness": 0.7,
+     "metallic": 0.6
+    },
+    "NarrativeClue": {
+     "enabled": true,
+     "node": "t_greet",
+     "on_scan": false
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Mira",
+   "components": {
+    "Transform": {
+     "position": [
+      3.4,
+      0.0,
+      -6.7
+     ],
+     "rotation_euler_deg": [
+      0,
+      -15.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "characters/skyline_android.character.json",
+     "path": [],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.52,
+      0.2,
+      0.26,
+      1.0
+     ],
+     "roughness": 0.7,
+     "metallic": 0.6
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Officer",
+   "components": {
+    "Transform": {
+     "position": [
+      -7.7,
+      0.0,
+      3.1
+     ],
+     "rotation_euler_deg": [
+      0,
+      70.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "characters/skyline_android.character.json",
+     "path": [],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.1,
+      0.12,
+      0.2,
+      1.0
+     ],
+     "roughness": 0.7,
+     "metallic": 0.6
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Scanner",
+   "components": {
+    "Transform": {},
+    "ForensicScan": {
+     "active": false,
+     "wave_speed_mps": 6.0,
+     "range_m": 4.5,
+     "outline_px": 2.0
+    }
+   }
+  },
+  {
+   "id": "Timeline",
+   "components": {
+    "ForensicTimeline": {
+     "enabled": true,
+     "record_hz": 30.0,
+     "duration_s": 20.0
+    }
+   }
+  },
+  {
+   "id": "Trajectory",
+   "components": {
+    "Transform": {},
+    "ForensicOverlay": {
+     "enabled": false,
+     "text": "T-1 TRAJECTORY",
+     "detail": "desk -> pane -> wall",
+     "anchor_offset": [
+      3.2,
+      1.28,
+      -1.9
+     ],
+     "trajectory": [
+      [
+       3.3,
+       1.25,
+       -1.95
+      ],
+      [
+       1.0,
+       1.35,
+       0.2
+      ],
+      [
+       -4.86,
+       1.45,
+       0.62
+      ]
+     ],
+     "color": [
+      1.0,
+      0.35,
+      0.25,
+      1.0
+     ],
+     "line_width_px": 2.5
+    }
+   }
+  },
+  {
+   "id": "Reconstruction",
+   "components": {
+    "Transform": {
+     "position": [
+      3.3,
+      0.0,
+      -1.5
+     ],
+     "rotation_euler_deg": [
+      0,
+      -100,
+      0
+     ]
+    },
+    "ForensicHologram": {
+     "enabled": false,
+     "mesh": "characters/skyline_android.glb",
+     "color": [
+      0.3,
+      0.85,
+      1.0
+     ],
+     "intensity": 1.4
+    }
+   }
+  },
+  {
+   "id": "Camera",
+   "components": {
+    "Transform": {
+     "position": [
+      -4.3,
+      1.75,
+      3.1
+     ],
+     "rotation_euler_deg": [
+      -11.0,
+      -58.0,
+      0
+     ]
+    },
+    "Camera": {
+     "fov_deg": 62.0,
+     "near_plane": 0.05,
+     "far_plane": 300.0,
+     "primary": true
+    },
+    "CameraDirector": {
+     "enabled": true,
+     "target": "SN4",
+     "partner": "Varga",
+     "arm_length": 2.6,
+     "probe_radius": 0.2,
+     "blend_s": 0.6
+    }
+   }
+  },
+  {
+   "id": "ViewFoyer",
+   "components": {
+    "Transform": {
+     "position": [
+      -5.3,
+      2.2,
+      3.4
+     ],
+     "rotation_euler_deg": [
+      -19.011,
+      50.826,
+      0.0
+     ]
+    },
+    "Camera": {
+     "fov_deg": 62.0,
+     "near_plane": 0.05,
+     "far_plane": 300.0,
+     "primary": false
+    }
+   }
+  },
+  {
+   "id": "ViewLiving",
+   "components": {
+    "Transform": {
+     "position": [
+      -0.5,
+      2.0,
+      3.2
+     ],
+     "rotation_euler_deg": [
+      -19.65,
+      54.246,
+      0.0
+     ]
+    },
+    "Camera": {
+     "fov_deg": 62.0,
+     "near_plane": 0.05,
+     "far_plane": 300.0,
+     "primary": false
+    }
+   }
+  },
+  {
+   "id": "ViewKitchen",
+   "components": {
+    "Transform": {
+     "position": [
+      -0.3,
+      2.0,
+      0.6
+     ],
+     "rotation_euler_deg": [
+      -19.558,
+      35.707,
+      0.0
+     ]
+    },
+    "Camera": {
+     "fov_deg": 62.0,
+     "near_plane": 0.05,
+     "far_plane": 300.0,
+     "primary": false
+    }
+   }
+  },
+  {
+   "id": "ViewStudy",
+   "components": {
+    "Transform": {
+     "position": [
+      4.6,
+      2.1,
+      2.9
+     ],
+     "rotation_euler_deg": [
+      -15.789,
+      34.439,
+      0.0
+     ]
+    },
+    "Camera": {
+     "fov_deg": 62.0,
+     "near_plane": 0.05,
+     "far_plane": 300.0,
+     "primary": false
+    }
+   }
+  },
+  {
+   "id": "ViewPartition",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.6,
+      1.6,
+      1.9
+     ],
+     "rotation_euler_deg": [
+      -7.337,
+      -56.821,
+      0.0
+     ]
+    },
+    "Camera": {
+     "fov_deg": 62.0,
+     "near_plane": 0.05,
+     "far_plane": 300.0,
+     "primary": false
+    }
+   }
+  },
+  {
+   "id": "ViewTerrace",
+   "components": {
+    "Transform": {
+     "position": [
+      4.6,
+      2.0,
+      -3.9
+     ],
+     "rotation_euler_deg": [
+      -16.157,
+      33.179,
+      0.0
+     ]
+    },
+    "Camera": {
+     "fov_deg": 62.0,
+     "near_plane": 0.05,
+     "far_plane": 300.0,
+     "primary": false
+    }
+   }
+  },
+  {
+   "id": "ShotStandoff",
+   "components": {
+    "Transform": {
+     "position": [
+      4.7,
+      1.8,
+      -4.4
+     ],
+     "rotation_euler_deg": [
+      -7.546,
+      29.476,
+      0.0
+     ]
+    },
+    "CameraShot": {
+     "active": false,
+     "priority": 30,
+     "fov_deg": 48.0,
+     "look_at": "Mira"
+    }
+   }
+  }
+ ]
+}

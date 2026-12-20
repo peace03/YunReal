@@ -39,6 +39,14 @@ Both `yunreal_cli --mcp` (stdio JSON-RPC 2.0) and a running `yunreal_editor` / `
 | `forensics.scan` | optional `active`, `restart`, `origin_camera`, `origin`, `wave_speed_mps`, `range_m`, `outline_px`, `xray`, `mask`(`id`·`jittered`) | 항목 205. 모든 `ForensicScan` 변경(시작·`restart`는 파동을 0부터, 대상 다시 숨김). 상태를 돌려줍니다 |
 | `forensics.timeline` | optional `enabled`, `mode`(`record`·`scrub`), `time_s`, `record_hz`, `duration_s`, `hash_times` | 항목 205. 타임라인 녹화·스크럽. `hash_times`(첫 키프레임 기준 초)마다 포즈 상태 해시를 돌려줍니다(앞뒤 반복 결정론 확인) |
 | `forensics.break` | optional `entity`, `impact`, `direction`, `fracture`(`prefracture`·`runtime`), `reset`, `defer` | 항목 205. Destructible 파괴(즉시, `defer`면 다음 렌더 프레임 안에서)·복구. `last_break_ms`(분할 + 업로드 + 바디 CPU)를 돌려줍니다 |
+| `narrative.status` | optional `take_events`(기본 true: 읽은 이벤트 비움) | 항목 208. `NarrativeDirector` 그래프 상태: 활성·로드 오류, 노드·사실 수, 발화된 노드, 지금 가능한 노드, 미터, 엔딩, 상태 해시, 힌트(단계 0~3·대상·장소·문구·유휴 초·유휴 스캔·실패·승급 수), 강조된 단서 엔티티, 이벤트(`fired:`·`rejected:`·`hint:`), CPU ms |
+| `narrative.act` | optional `node`, `fail`, `idle_scan`, `quiet`, `reset` | 항목 208. 노드 발화(대화 선택·추론·이벤트). 잠긴 노드는 오류가 아니라 `accepted: false`(+ 힌트 실패 신호, `quiet`이면 생략), 없는 노드는 오류. `reset`은 처음 상태로 |
+| `narrative.hint` | optional `seconds`(0~1e5) | 항목 208. 유휴 시간을 더해 힌트 에스컬레이션을 진행(3단계: 넛지 → 장소 → 정답). 2단계부터 대상 단서 엔티티에 `Highlight` |
+| `narrative.export_ink` | optional `graph`(장면 폴더 상대, `..`·절대 경로 거부), `path`(`.ink`만) | 항목 208. 단서·추론 DAG를 Ink 호환 스크립트로 내보냄(사실·미터 VAR, 허브 선택지 조건, 노드 knot). 원본은 JSON |
+| `camera.status` | 없음 | 항목 208. `CameraDirector`별 모드(`stack`·`fsm`), 요청 스택, 활성 샷, 포즈, 스프링 암 길이, 통계(프레임, 관통 프레임, 암 충돌, 가림, 전환, 컷, 팝, 최대 이동 m·°, CPU ms) |
+| `camera.director` | optional `entity`, `push`(`explore`·`scan`·`dialogue`·`cutscene`), `priority`, `shot_entity`, `position`, `look_at`, `fov_deg`, `pop`, `pop_kind`, `clear`, `mode`, `target`, `partner`, `focus`, `probe_radius`, `blend_s`, `enabled`, `reset_stats` | 항목 208. 우선순위 스택 카메라 디렉터 조작. 알 수 없는 샷·비유한 좌표는 거부 |
+| `camera.telemetry` | optional `reset`, `route`(기본 true), `path`(`.json`만) | 항목 208. `GreyboxTelemetry` 보고서(격자, 시간, 표본, 동선 길이, 체류·시선 히트맵 초, 엔티티별 시선, 장소별 시간, 동선) |
+| `character.condition` | `source_path`(`.source.json`), `output_dir`, optional `name`, `target_height_m`, `arm_angle_deg`, `max_influences`(1~8), `min_weight`, `twist_joints`, `clips`, `qa`, `base_color` | 항목 208(D1-a 잔여). 캐릭터 컨디셔너(SPDX 허용 목록, 단위·축, 키, A-포즈, 영향 상한·재정규화, 트위스트 관절, 클립, 극단 포즈·리그 QA)를 MCP로. 두 경로 모두 제한, 원본은 읽기만 |
 | `nav.path` | `from`, `to` | 항목 196. 현재 NavMesh(장애물 반영)에서 경로: `found`·`complete`(목표 폴리곤까지 닿는지)·`length_m`·`corners` |
 | `scene.scatter_grounded` | `id_prefix`, `count`, `min/max_x/z`, `min_spacing`, `seed` | 결정론적 시드 기반 다중 엔티티 바닥 접지 산포 배치 |
 | `scene.checkpoint` | `label` | 현재 씬 JSON 스냅샷 저장(최대 32 FIFO) 및 체크포인트 목록 반환 |

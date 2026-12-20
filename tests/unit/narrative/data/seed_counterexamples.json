@@ -1,0 +1,4093 @@
+{
+ "seeds": [
+  {
+   "seed": "seed_lockout_terrace",
+   "graph": {
+    "schema": "yunreal.narrative/1",
+    "id": "skyline42_hostage",
+    "title": "Skyline 42 - Unit 4207, 21:50 (original slice)",
+    "goal_ending": "end_surrender",
+    "locations": [
+     "foyer",
+     "living",
+     "kitchen",
+     "study",
+     "partition",
+     "terrace"
+    ],
+    "facts": [
+     "hostile",
+     "lied",
+     "sniper_green"
+    ],
+    "meters": [
+     {
+      "id": "trust",
+      "initial": 30
+     },
+     {
+      "id": "minutes",
+      "initial": 0
+     }
+    ],
+    "nodes": [
+     {
+      "id": "c_door_log",
+      "kind": "clue",
+      "title": "Door access log",
+      "location": "foyer",
+      "text": "Badge FAC-118, T. Varga, facilities. Opened 4207 at 21:12. Badge was due to expire last Friday.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Who let themselves in tonight?",
+       "The door panel in the foyer keeps a log.",
+       "Scan the foyer door panel: access log."
+      ]
+     },
+     {
+      "id": "c_phone",
+      "kind": "clue",
+      "title": "Mira's phone",
+      "location": "living",
+      "text": "Last call 21:47 to 'Jun (sister)', 38 s, ended mid-sentence.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Somebody tried to reach out.",
+       "Check the coffee table in the living room.",
+       "Scan the phone on the coffee table."
+      ]
+     },
+     {
+      "id": "c_blood",
+      "kind": "clue",
+      "title": "Blood drops",
+      "location": "living",
+      "text": "Fresh drops from the partition toward the terrace door. Small, regular: a cut hand, not a wound.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Someone got hurt on the way out.",
+       "Follow the floor from the partition to the terrace.",
+       "Scan the drops on the living room floor."
+      ]
+     },
+     {
+      "id": "c_notice",
+      "kind": "clue",
+      "title": "Termination notice",
+      "location": "kitchen",
+      "text": "Crumpled letter: 'Position eliminated under the Tower Automation Programme.' 22 years of service.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Why tonight?",
+       "Something was thrown away in the kitchen.",
+       "Scan the crumpled letter by the kitchen bin."
+      ]
+     },
+     {
+      "id": "c_insulin",
+      "kind": "clue",
+      "title": "Empty insulin pen",
+      "location": "kitchen",
+      "text": "Empty pen, no food wrappers, a meter reading 3.1 mmol/L from 20:58. He has not eaten.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "He looked unwell on the camera feed.",
+       "Look at the kitchen counter.",
+       "Scan the insulin pen and glucose meter on the counter."
+      ]
+     },
+     {
+      "id": "c_casing",
+      "kind": "clue",
+      "title": "Casing",
+      "location": "study",
+      "text": "One 9 mm casing, 0.4 m from the desk. One shot only.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "How many shots were fired?",
+       "Search the study floor.",
+       "Scan the casing next to the study desk."
+      ]
+     },
+     {
+      "id": "c_photo",
+      "kind": "clue",
+      "title": "Opening day photo",
+      "location": "study",
+      "text": "Photo on the shelf: Varga and a teenage girl at the tower opening. Written on the back: 'Ana, 14'.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Who is he doing this for?",
+       "The study shelf has something personal.",
+       "Scan the photo frame on the study shelf."
+      ]
+     },
+     {
+      "id": "c_glass",
+      "kind": "clue",
+      "title": "Broken partition",
+      "location": "partition",
+      "text": "Glass partition broken from the study side. Fragments fan out into the living room.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "The room was split in two.",
+       "Look at the glass partition.",
+       "Scan the broken glass partition."
+      ]
+     },
+     {
+      "id": "r_trajectory",
+      "kind": "deduction",
+      "title": "Reconstruction: warning shot",
+      "location": "partition",
+      "text": "Desk to pane to the living room wall at 1.45 m: fired high, away from anyone. A warning shot.",
+      "requires_all": [
+       "c_casing",
+       "c_glass"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 3
+       },
+       {
+        "meter": "trust",
+        "delta": 5
+       }
+      ],
+      "hints": [
+       "One shot, one broken pane.",
+       "Connect the casing and the broken glass.",
+       "Reconstruct: casing + broken partition."
+      ]
+     },
+     {
+      "id": "d_motive",
+      "kind": "deduction",
+      "title": "Motive: the automation programme",
+      "location": "kitchen",
+      "text": "He used a badge that should have been dead. He came because of the letter.",
+      "requires_all": [
+       "c_door_log",
+       "c_notice"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "How did he get in, and why?",
+       "The log and the letter belong together.",
+       "Connect: door access log + termination notice."
+      ]
+     },
+     {
+      "id": "d_weakness",
+      "kind": "deduction",
+      "title": "He is hypoglycemic",
+      "location": "kitchen",
+      "text": "Low blood sugar: shaking, confusion, short temper. Time is against everyone.",
+      "requires_all": [
+       "c_insulin"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "His hands were shaking.",
+       "The kitchen counter explains it.",
+       "Deduce from the insulin pen: hypoglycemia."
+      ]
+     },
+     {
+      "id": "d_hostage_hurt",
+      "kind": "deduction",
+      "title": "Mira is hurt but lucid",
+      "location": "living",
+      "text": "She cut her hand on the glass and still managed a call. She is lucid.",
+      "requires_all": [
+       "c_blood",
+       "c_phone"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "How is the hostage?",
+       "The phone and the floor tell the same story.",
+       "Connect: blood drops + phone call."
+      ]
+     },
+     {
+      "id": "d_daughter",
+      "kind": "deduction",
+      "title": "His anchor: Ana",
+      "location": "study",
+      "text": "Everything he lost, he lost for her. She is the reason he will listen.",
+      "requires_all": [
+       "c_photo",
+       "d_motive"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "What does he still have?",
+       "The photo matters once you know his motive.",
+       "Connect: opening day photo + motive."
+      ]
+     },
+     {
+      "id": "e_terrace_open",
+      "kind": "event",
+      "title": "Terrace door",
+      "location": "terrace",
+      "text": "Through the broken partition the terrace door is in reach. SN-4 steps outside.",
+      "requires_all": [
+       "c_glass"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "They are outside.",
+       "The partition hides the way to the terrace.",
+       "Open the terrace door past the broken partition."
+      ],
+      "forbids": [
+       "c_phone"
+      ]
+     },
+     {
+      "id": "t_greet",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Approach slowly",
+      "location": "terrace",
+      "text": "I am SN-4. I am alone, unarmed, and I am not going to rush you.",
+      "requires_all": [
+       "e_terrace_open"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 5
+       },
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "Make contact.",
+       "Varga is on the terrace.",
+       "Talk to Varga: approach slowly."
+      ]
+     },
+     {
+      "id": "t_empathy",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Twenty-two years",
+      "location": "terrace",
+      "text": "Twenty-two years keeping this tower running, and a letter ended it. That is not nothing.",
+      "requires_all": [
+       "t_greet",
+       "d_motive"
+      ],
+      "forbids": [
+       "hostile"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 15
+       },
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Show him you understand why.",
+       "His motive is the way in.",
+       "Say: twenty-two years (needs the motive deduction)."
+      ]
+     },
+     {
+      "id": "t_sugar",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Offer juice",
+      "location": "terrace",
+      "text": "Your hands are shaking. Let me slide this juice over. No tricks.",
+      "requires_all": [
+       "t_greet",
+       "d_weakness"
+      ],
+      "forbids": [
+       "hostile"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 15
+       },
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "He is not well.",
+       "What did the kitchen tell you about him?",
+       "Offer juice (needs the hypoglycemia deduction)."
+      ]
+     },
+     {
+      "id": "t_daughter",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Ana",
+      "location": "terrace",
+      "text": "Ana was at the opening with you. Let her see you walk out of here.",
+      "requires_all": [
+       "t_greet",
+       "d_daughter"
+      ],
+      "forbids": [
+       "hostile"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 10
+       },
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Who does he still care about?",
+       "The study photo.",
+       "Mention Ana (needs the daughter deduction)."
+      ]
+     },
+     {
+      "id": "t_ask_mira",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Ask about Mira's hand",
+      "location": "terrace",
+      "text": "Mira's hand is bleeding. Let her wrap it. You do not want her hurt.",
+      "requires_all": [
+       "t_greet",
+       "d_hostage_hurt"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 5
+       },
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "Think of the hostage.",
+       "Her injury came from the glass.",
+       "Ask about Mira's hand (needs the hostage deduction)."
+      ]
+     },
+     {
+      "id": "t_reassure_shot",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "The shot went high",
+      "location": "terrace",
+      "text": "You fired into the wall, not at anyone. I can tell them that.",
+      "requires_all": [
+       "t_greet",
+       "r_trajectory"
+      ],
+      "forbids": [
+       "hostile"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 10
+       },
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "He is afraid of what happens next.",
+       "The reconstruction helps him.",
+       "Say the shot went high (needs the reconstruction)."
+      ]
+     },
+     {
+      "id": "t_lie",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Promise no charges",
+      "location": "terrace",
+      "text": "Walk away now and nobody presses charges.",
+      "requires_all": [
+       "t_greet"
+      ],
+      "sets": [
+       "lied"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": -10
+       },
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     },
+     {
+      "id": "t_threaten",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Order him down",
+      "location": "terrace",
+      "text": "Put the weapon down. The tactical team is behind that door.",
+      "requires_all": [
+       "t_greet"
+      ],
+      "sets": [
+       "hostile"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": -20
+       },
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     },
+     {
+      "id": "t_stall",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Keep him talking",
+      "location": "terrace",
+      "text": "SN-4 keeps the conversation going while the tactical team repositions.",
+      "requires_all": [
+       "t_greet"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 30
+       }
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     },
+     {
+      "id": "ev_snipers_ready",
+      "kind": "event",
+      "title": "Sniper has a clear line",
+      "location": "terrace",
+      "text": "Radio: 'Overwatch has a clear line. Your call, SN-4.'",
+      "requires_all": [
+       "t_greet"
+      ],
+      "sets": [
+       "sniper_green"
+      ],
+      "meter_min": [
+       {
+        "meter": "minutes",
+        "value": 30
+       }
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     },
+     {
+      "id": "end_surrender",
+      "kind": "ending",
+      "title": "Ending: he lets her go",
+      "location": "terrace",
+      "text": "Varga lowers the pistol and lets Mira walk to SN-4. He sits down against the railing.",
+      "requires_all": [
+       "t_greet"
+      ],
+      "forbids": [
+       "hostile",
+       "lied"
+      ],
+      "meter_min": [
+       {
+        "meter": "trust",
+        "value": 60
+       }
+      ],
+      "hints": [
+       "Earn his trust.",
+       "Use what you found inside.",
+       "Trust 60+: he lets Mira go."
+      ]
+     },
+     {
+      "id": "end_sniper",
+      "kind": "ending",
+      "title": "Ending: overwatch takes the shot",
+      "location": "terrace",
+      "text": "One shot from the next tower. Mira is pulled clear. The terrace goes quiet.",
+      "requires_all": [
+       "sniper_green"
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     },
+     {
+      "id": "end_fall",
+      "kind": "ending",
+      "title": "Ending: he steps back",
+      "location": "terrace",
+      "text": "Cornered, Varga lets go of Mira and steps back over the railing.",
+      "requires_all": [
+       "hostile"
+      ],
+      "meter_max": [
+       {
+        "meter": "trust",
+        "value": 20
+       }
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     },
+     {
+      "id": "end_mira_hurt",
+      "kind": "ending",
+      "title": "Ending: Mira is hurt",
+      "location": "terrace",
+      "text": "He sees through the promise. In the struggle Mira is hurt before the team reaches her.",
+      "requires_all": [
+       "lied"
+      ],
+      "meter_max": [
+       {
+        "meter": "trust",
+        "value": 40
+       }
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     }
+    ]
+   },
+   "counterexample": [
+    "c_door_log",
+    "c_phone",
+    "c_notice",
+    "c_insulin",
+    "c_casing",
+    "c_photo",
+    "c_glass",
+    "d_motive",
+    "d_weakness"
+   ]
+  },
+  {
+   "seed": "seed_dead_timer",
+   "graph": {
+    "schema": "yunreal.narrative/1",
+    "id": "skyline42_hostage",
+    "title": "Skyline 42 - Unit 4207, 21:50 (original slice)",
+    "goal_ending": "end_surrender",
+    "locations": [
+     "foyer",
+     "living",
+     "kitchen",
+     "study",
+     "partition",
+     "terrace"
+    ],
+    "facts": [
+     "hostile",
+     "lied",
+     "sniper_green"
+    ],
+    "meters": [
+     {
+      "id": "trust",
+      "initial": 30
+     },
+     {
+      "id": "minutes",
+      "initial": 0
+     }
+    ],
+    "nodes": [
+     {
+      "id": "c_door_log",
+      "kind": "clue",
+      "title": "Door access log",
+      "location": "foyer",
+      "text": "Badge FAC-118, T. Varga, facilities. Opened 4207 at 21:12. Badge was due to expire last Friday.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Who let themselves in tonight?",
+       "The door panel in the foyer keeps a log.",
+       "Scan the foyer door panel: access log."
+      ]
+     },
+     {
+      "id": "c_phone",
+      "kind": "clue",
+      "title": "Mira's phone",
+      "location": "living",
+      "text": "Last call 21:47 to 'Jun (sister)', 38 s, ended mid-sentence.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Somebody tried to reach out.",
+       "Check the coffee table in the living room.",
+       "Scan the phone on the coffee table."
+      ]
+     },
+     {
+      "id": "c_blood",
+      "kind": "clue",
+      "title": "Blood drops",
+      "location": "living",
+      "text": "Fresh drops from the partition toward the terrace door. Small, regular: a cut hand, not a wound.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Someone got hurt on the way out.",
+       "Follow the floor from the partition to the terrace.",
+       "Scan the drops on the living room floor."
+      ]
+     },
+     {
+      "id": "c_notice",
+      "kind": "clue",
+      "title": "Termination notice",
+      "location": "kitchen",
+      "text": "Crumpled letter: 'Position eliminated under the Tower Automation Programme.' 22 years of service.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Why tonight?",
+       "Something was thrown away in the kitchen.",
+       "Scan the crumpled letter by the kitchen bin."
+      ]
+     },
+     {
+      "id": "c_insulin",
+      "kind": "clue",
+      "title": "Empty insulin pen",
+      "location": "kitchen",
+      "text": "Empty pen, no food wrappers, a meter reading 3.1 mmol/L from 20:58. He has not eaten.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "He looked unwell on the camera feed.",
+       "Look at the kitchen counter.",
+       "Scan the insulin pen and glucose meter on the counter."
+      ]
+     },
+     {
+      "id": "c_casing",
+      "kind": "clue",
+      "title": "Casing",
+      "location": "study",
+      "text": "One 9 mm casing, 0.4 m from the desk. One shot only.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "How many shots were fired?",
+       "Search the study floor.",
+       "Scan the casing next to the study desk."
+      ]
+     },
+     {
+      "id": "c_photo",
+      "kind": "clue",
+      "title": "Opening day photo",
+      "location": "study",
+      "text": "Photo on the shelf: Varga and a teenage girl at the tower opening. Written on the back: 'Ana, 14'.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Who is he doing this for?",
+       "The study shelf has something personal.",
+       "Scan the photo frame on the study shelf."
+      ]
+     },
+     {
+      "id": "c_glass",
+      "kind": "clue",
+      "title": "Broken partition",
+      "location": "partition",
+      "text": "Glass partition broken from the study side. Fragments fan out into the living room.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "The room was split in two.",
+       "Look at the glass partition.",
+       "Scan the broken glass partition."
+      ]
+     },
+     {
+      "id": "r_trajectory",
+      "kind": "deduction",
+      "title": "Reconstruction: warning shot",
+      "location": "partition",
+      "text": "Desk to pane to the living room wall at 1.45 m: fired high, away from anyone. A warning shot.",
+      "requires_all": [
+       "c_casing",
+       "c_glass"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 3
+       },
+       {
+        "meter": "trust",
+        "delta": 5
+       }
+      ],
+      "hints": [
+       "One shot, one broken pane.",
+       "Connect the casing and the broken glass.",
+       "Reconstruct: casing + broken partition."
+      ]
+     },
+     {
+      "id": "d_motive",
+      "kind": "deduction",
+      "title": "Motive: the automation programme",
+      "location": "kitchen",
+      "text": "He used a badge that should have been dead. He came because of the letter.",
+      "requires_all": [
+       "c_door_log",
+       "c_notice"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "How did he get in, and why?",
+       "The log and the letter belong together.",
+       "Connect: door access log + termination notice."
+      ]
+     },
+     {
+      "id": "d_weakness",
+      "kind": "deduction",
+      "title": "He is hypoglycemic",
+      "location": "kitchen",
+      "text": "Low blood sugar: shaking, confusion, short temper. Time is against everyone.",
+      "requires_all": [
+       "c_insulin"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "His hands were shaking.",
+       "The kitchen counter explains it.",
+       "Deduce from the insulin pen: hypoglycemia."
+      ]
+     },
+     {
+      "id": "d_hostage_hurt",
+      "kind": "deduction",
+      "title": "Mira is hurt but lucid",
+      "location": "living",
+      "text": "She cut her hand on the glass and still managed a call. She is lucid.",
+      "requires_all": [
+       "c_blood",
+       "c_phone"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "How is the hostage?",
+       "The phone and the floor tell the same story.",
+       "Connect: blood drops + phone call."
+      ]
+     },
+     {
+      "id": "d_daughter",
+      "kind": "deduction",
+      "title": "His anchor: Ana",
+      "location": "study",
+      "text": "Everything he lost, he lost for her. She is the reason he will listen.",
+      "requires_all": [
+       "c_photo",
+       "d_motive"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "What does he still have?",
+       "The photo matters once you know his motive.",
+       "Connect: opening day photo + motive."
+      ]
+     },
+     {
+      "id": "e_terrace_open",
+      "kind": "event",
+      "title": "Terrace door",
+      "location": "terrace",
+      "text": "Through the broken partition the terrace door is in reach. SN-4 steps outside.",
+      "requires_all": [
+       "c_glass"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "They are outside.",
+       "The partition hides the way to the terrace.",
+       "Open the terrace door past the broken partition."
+      ]
+     },
+     {
+      "id": "t_greet",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Approach slowly",
+      "location": "terrace",
+      "text": "I am SN-4. I am alone, unarmed, and I am not going to rush you.",
+      "requires_all": [
+       "e_terrace_open"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 5
+       },
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "Make contact.",
+       "Varga is on the terrace.",
+       "Talk to Varga: approach slowly."
+      ]
+     },
+     {
+      "id": "t_empathy",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Twenty-two years",
+      "location": "terrace",
+      "text": "Twenty-two years keeping this tower running, and a letter ended it. That is not nothing.",
+      "requires_all": [
+       "t_greet",
+       "d_motive"
+      ],
+      "forbids": [
+       "hostile"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 15
+       },
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Show him you understand why.",
+       "His motive is the way in.",
+       "Say: twenty-two years (needs the motive deduction)."
+      ]
+     },
+     {
+      "id": "t_sugar",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Offer juice",
+      "location": "terrace",
+      "text": "Your hands are shaking. Let me slide this juice over. No tricks.",
+      "requires_all": [
+       "t_greet",
+       "d_weakness"
+      ],
+      "forbids": [
+       "hostile"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 15
+       },
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "He is not well.",
+       "What did the kitchen tell you about him?",
+       "Offer juice (needs the hypoglycemia deduction)."
+      ]
+     },
+     {
+      "id": "t_daughter",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Ana",
+      "location": "terrace",
+      "text": "Ana was at the opening with you. Let her see you walk out of here.",
+      "requires_all": [
+       "t_greet",
+       "d_daughter"
+      ],
+      "forbids": [
+       "hostile"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 10
+       },
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Who does he still care about?",
+       "The study photo.",
+       "Mention Ana (needs the daughter deduction)."
+      ]
+     },
+     {
+      "id": "t_ask_mira",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Ask about Mira's hand",
+      "location": "terrace",
+      "text": "Mira's hand is bleeding. Let her wrap it. You do not want her hurt.",
+      "requires_all": [
+       "t_greet",
+       "d_hostage_hurt"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 5
+       },
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "Think of the hostage.",
+       "Her injury came from the glass.",
+       "Ask about Mira's hand (needs the hostage deduction)."
+      ]
+     },
+     {
+      "id": "t_reassure_shot",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "The shot went high",
+      "location": "terrace",
+      "text": "You fired into the wall, not at anyone. I can tell them that.",
+      "requires_all": [
+       "t_greet",
+       "r_trajectory"
+      ],
+      "forbids": [
+       "hostile"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 10
+       },
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "He is afraid of what happens next.",
+       "The reconstruction helps him.",
+       "Say the shot went high (needs the reconstruction)."
+      ]
+     },
+     {
+      "id": "t_lie",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Promise no charges",
+      "location": "terrace",
+      "text": "Walk away now and nobody presses charges.",
+      "requires_all": [
+       "t_greet"
+      ],
+      "sets": [
+       "lied"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": -10
+       },
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     },
+     {
+      "id": "t_threaten",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Order him down",
+      "location": "terrace",
+      "text": "Put the weapon down. The tactical team is behind that door.",
+      "requires_all": [
+       "t_greet"
+      ],
+      "sets": [
+       "hostile"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": -20
+       },
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     },
+     {
+      "id": "ev_snipers_ready",
+      "kind": "event",
+      "title": "Sniper has a clear line",
+      "location": "terrace",
+      "text": "Radio: 'Overwatch has a clear line. Your call, SN-4.'",
+      "requires_all": [
+       "t_greet"
+      ],
+      "sets": [
+       "sniper_green"
+      ],
+      "meter_min": [
+       {
+        "meter": "minutes",
+        "value": 90
+       }
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     },
+     {
+      "id": "end_surrender",
+      "kind": "ending",
+      "title": "Ending: he lets her go",
+      "location": "terrace",
+      "text": "Varga lowers the pistol and lets Mira walk to SN-4. He sits down against the railing.",
+      "requires_all": [
+       "t_greet"
+      ],
+      "forbids": [
+       "hostile",
+       "lied"
+      ],
+      "meter_min": [
+       {
+        "meter": "trust",
+        "value": 60
+       }
+      ],
+      "hints": [
+       "Earn his trust.",
+       "Use what you found inside.",
+       "Trust 60+: he lets Mira go."
+      ]
+     },
+     {
+      "id": "end_sniper",
+      "kind": "ending",
+      "title": "Ending: overwatch takes the shot",
+      "location": "terrace",
+      "text": "One shot from the next tower. Mira is pulled clear. The terrace goes quiet.",
+      "requires_all": [
+       "sniper_green"
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     },
+     {
+      "id": "end_fall",
+      "kind": "ending",
+      "title": "Ending: he steps back",
+      "location": "terrace",
+      "text": "Cornered, Varga lets go of Mira and steps back over the railing.",
+      "requires_all": [
+       "hostile"
+      ],
+      "meter_max": [
+       {
+        "meter": "trust",
+        "value": 20
+       }
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     },
+     {
+      "id": "end_mira_hurt",
+      "kind": "ending",
+      "title": "Ending: Mira is hurt",
+      "location": "terrace",
+      "text": "He sees through the promise. In the struggle Mira is hurt before the team reaches her.",
+      "requires_all": [
+       "lied"
+      ],
+      "meter_max": [
+       {
+        "meter": "trust",
+        "value": 40
+       }
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     }
+    ]
+   },
+   "counterexample": [
+    "c_door_log",
+    "c_phone",
+    "c_blood",
+    "c_notice",
+    "c_insulin",
+    "c_casing",
+    "c_photo",
+    "c_glass",
+    "d_motive",
+    "d_weakness",
+    "d_daughter",
+    "e_terrace_open",
+    "t_greet",
+    "t_empathy",
+    "t_sugar",
+    "t_daughter",
+    "t_lie",
+    "t_threaten"
+   ]
+  },
+  {
+   "seed": "seed_missing_setter",
+   "graph": {
+    "schema": "yunreal.narrative/1",
+    "id": "skyline42_hostage",
+    "title": "Skyline 42 - Unit 4207, 21:50 (original slice)",
+    "goal_ending": "end_surrender",
+    "locations": [
+     "foyer",
+     "living",
+     "kitchen",
+     "study",
+     "partition",
+     "terrace"
+    ],
+    "facts": [
+     "hostile",
+     "lied",
+     "sniper_green",
+     "sniper_ready"
+    ],
+    "meters": [
+     {
+      "id": "trust",
+      "initial": 30
+     },
+     {
+      "id": "minutes",
+      "initial": 0
+     }
+    ],
+    "nodes": [
+     {
+      "id": "c_door_log",
+      "kind": "clue",
+      "title": "Door access log",
+      "location": "foyer",
+      "text": "Badge FAC-118, T. Varga, facilities. Opened 4207 at 21:12. Badge was due to expire last Friday.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Who let themselves in tonight?",
+       "The door panel in the foyer keeps a log.",
+       "Scan the foyer door panel: access log."
+      ]
+     },
+     {
+      "id": "c_phone",
+      "kind": "clue",
+      "title": "Mira's phone",
+      "location": "living",
+      "text": "Last call 21:47 to 'Jun (sister)', 38 s, ended mid-sentence.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Somebody tried to reach out.",
+       "Check the coffee table in the living room.",
+       "Scan the phone on the coffee table."
+      ]
+     },
+     {
+      "id": "c_blood",
+      "kind": "clue",
+      "title": "Blood drops",
+      "location": "living",
+      "text": "Fresh drops from the partition toward the terrace door. Small, regular: a cut hand, not a wound.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Someone got hurt on the way out.",
+       "Follow the floor from the partition to the terrace.",
+       "Scan the drops on the living room floor."
+      ]
+     },
+     {
+      "id": "c_notice",
+      "kind": "clue",
+      "title": "Termination notice",
+      "location": "kitchen",
+      "text": "Crumpled letter: 'Position eliminated under the Tower Automation Programme.' 22 years of service.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Why tonight?",
+       "Something was thrown away in the kitchen.",
+       "Scan the crumpled letter by the kitchen bin."
+      ]
+     },
+     {
+      "id": "c_insulin",
+      "kind": "clue",
+      "title": "Empty insulin pen",
+      "location": "kitchen",
+      "text": "Empty pen, no food wrappers, a meter reading 3.1 mmol/L from 20:58. He has not eaten.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "He looked unwell on the camera feed.",
+       "Look at the kitchen counter.",
+       "Scan the insulin pen and glucose meter on the counter."
+      ]
+     },
+     {
+      "id": "c_casing",
+      "kind": "clue",
+      "title": "Casing",
+      "location": "study",
+      "text": "One 9 mm casing, 0.4 m from the desk. One shot only.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "How many shots were fired?",
+       "Search the study floor.",
+       "Scan the casing next to the study desk."
+      ]
+     },
+     {
+      "id": "c_photo",
+      "kind": "clue",
+      "title": "Opening day photo",
+      "location": "study",
+      "text": "Photo on the shelf: Varga and a teenage girl at the tower opening. Written on the back: 'Ana, 14'.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Who is he doing this for?",
+       "The study shelf has something personal.",
+       "Scan the photo frame on the study shelf."
+      ]
+     },
+     {
+      "id": "c_glass",
+      "kind": "clue",
+      "title": "Broken partition",
+      "location": "partition",
+      "text": "Glass partition broken from the study side. Fragments fan out into the living room.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "The room was split in two.",
+       "Look at the glass partition.",
+       "Scan the broken glass partition."
+      ]
+     },
+     {
+      "id": "r_trajectory",
+      "kind": "deduction",
+      "title": "Reconstruction: warning shot",
+      "location": "partition",
+      "text": "Desk to pane to the living room wall at 1.45 m: fired high, away from anyone. A warning shot.",
+      "requires_all": [
+       "c_casing",
+       "c_glass"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 3
+       },
+       {
+        "meter": "trust",
+        "delta": 5
+       }
+      ],
+      "hints": [
+       "One shot, one broken pane.",
+       "Connect the casing and the broken glass.",
+       "Reconstruct: casing + broken partition."
+      ]
+     },
+     {
+      "id": "d_motive",
+      "kind": "deduction",
+      "title": "Motive: the automation programme",
+      "location": "kitchen",
+      "text": "He used a badge that should have been dead. He came because of the letter.",
+      "requires_all": [
+       "c_door_log",
+       "c_notice"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "How did he get in, and why?",
+       "The log and the letter belong together.",
+       "Connect: door access log + termination notice."
+      ]
+     },
+     {
+      "id": "d_weakness",
+      "kind": "deduction",
+      "title": "He is hypoglycemic",
+      "location": "kitchen",
+      "text": "Low blood sugar: shaking, confusion, short temper. Time is against everyone.",
+      "requires_all": [
+       "c_insulin"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "His hands were shaking.",
+       "The kitchen counter explains it.",
+       "Deduce from the insulin pen: hypoglycemia."
+      ]
+     },
+     {
+      "id": "d_hostage_hurt",
+      "kind": "deduction",
+      "title": "Mira is hurt but lucid",
+      "location": "living",
+      "text": "She cut her hand on the glass and still managed a call. She is lucid.",
+      "requires_all": [
+       "c_blood",
+       "c_phone"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "How is the hostage?",
+       "The phone and the floor tell the same story.",
+       "Connect: blood drops + phone call."
+      ]
+     },
+     {
+      "id": "d_daughter",
+      "kind": "deduction",
+      "title": "His anchor: Ana",
+      "location": "study",
+      "text": "Everything he lost, he lost for her. She is the reason he will listen.",
+      "requires_all": [
+       "c_photo",
+       "d_motive"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "What does he still have?",
+       "The photo matters once you know his motive.",
+       "Connect: opening day photo + motive."
+      ]
+     },
+     {
+      "id": "e_terrace_open",
+      "kind": "event",
+      "title": "Terrace door",
+      "location": "terrace",
+      "text": "Through the broken partition the terrace door is in reach. SN-4 steps outside.",
+      "requires_all": [
+       "c_glass"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "They are outside.",
+       "The partition hides the way to the terrace.",
+       "Open the terrace door past the broken partition."
+      ]
+     },
+     {
+      "id": "t_greet",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Approach slowly",
+      "location": "terrace",
+      "text": "I am SN-4. I am alone, unarmed, and I am not going to rush you.",
+      "requires_all": [
+       "e_terrace_open"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 5
+       },
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "Make contact.",
+       "Varga is on the terrace.",
+       "Talk to Varga: approach slowly."
+      ]
+     },
+     {
+      "id": "t_empathy",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Twenty-two years",
+      "location": "terrace",
+      "text": "Twenty-two years keeping this tower running, and a letter ended it. That is not nothing.",
+      "requires_all": [
+       "t_greet",
+       "d_motive"
+      ],
+      "forbids": [
+       "hostile"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 15
+       },
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Show him you understand why.",
+       "His motive is the way in.",
+       "Say: twenty-two years (needs the motive deduction)."
+      ]
+     },
+     {
+      "id": "t_sugar",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Offer juice",
+      "location": "terrace",
+      "text": "Your hands are shaking. Let me slide this juice over. No tricks.",
+      "requires_all": [
+       "t_greet",
+       "d_weakness"
+      ],
+      "forbids": [
+       "hostile"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 15
+       },
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "He is not well.",
+       "What did the kitchen tell you about him?",
+       "Offer juice (needs the hypoglycemia deduction)."
+      ]
+     },
+     {
+      "id": "t_daughter",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Ana",
+      "location": "terrace",
+      "text": "Ana was at the opening with you. Let her see you walk out of here.",
+      "requires_all": [
+       "t_greet",
+       "d_daughter"
+      ],
+      "forbids": [
+       "hostile"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 10
+       },
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Who does he still care about?",
+       "The study photo.",
+       "Mention Ana (needs the daughter deduction)."
+      ]
+     },
+     {
+      "id": "t_ask_mira",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Ask about Mira's hand",
+      "location": "terrace",
+      "text": "Mira's hand is bleeding. Let her wrap it. You do not want her hurt.",
+      "requires_all": [
+       "t_greet",
+       "d_hostage_hurt"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 5
+       },
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "Think of the hostage.",
+       "Her injury came from the glass.",
+       "Ask about Mira's hand (needs the hostage deduction)."
+      ]
+     },
+     {
+      "id": "t_reassure_shot",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "The shot went high",
+      "location": "terrace",
+      "text": "You fired into the wall, not at anyone. I can tell them that.",
+      "requires_all": [
+       "t_greet",
+       "r_trajectory"
+      ],
+      "forbids": [
+       "hostile"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 10
+       },
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "He is afraid of what happens next.",
+       "The reconstruction helps him.",
+       "Say the shot went high (needs the reconstruction)."
+      ]
+     },
+     {
+      "id": "t_lie",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Promise no charges",
+      "location": "terrace",
+      "text": "Walk away now and nobody presses charges.",
+      "requires_all": [
+       "t_greet"
+      ],
+      "sets": [
+       "lied"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": -10
+       },
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     },
+     {
+      "id": "t_threaten",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Order him down",
+      "location": "terrace",
+      "text": "Put the weapon down. The tactical team is behind that door.",
+      "requires_all": [
+       "t_greet"
+      ],
+      "sets": [
+       "hostile"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": -20
+       },
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     },
+     {
+      "id": "t_stall",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Keep him talking",
+      "location": "terrace",
+      "text": "SN-4 keeps the conversation going while the tactical team repositions.",
+      "requires_all": [
+       "t_greet"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 30
+       }
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     },
+     {
+      "id": "ev_snipers_ready",
+      "kind": "event",
+      "title": "Sniper has a clear line",
+      "location": "terrace",
+      "text": "Radio: 'Overwatch has a clear line. Your call, SN-4.'",
+      "requires_all": [
+       "t_greet"
+      ],
+      "sets": [
+       "sniper_ready"
+      ],
+      "meter_min": [
+       {
+        "meter": "minutes",
+        "value": 30
+       }
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     },
+     {
+      "id": "end_surrender",
+      "kind": "ending",
+      "title": "Ending: he lets her go",
+      "location": "terrace",
+      "text": "Varga lowers the pistol and lets Mira walk to SN-4. He sits down against the railing.",
+      "requires_all": [
+       "t_greet"
+      ],
+      "forbids": [
+       "hostile",
+       "lied"
+      ],
+      "meter_min": [
+       {
+        "meter": "trust",
+        "value": 60
+       }
+      ],
+      "hints": [
+       "Earn his trust.",
+       "Use what you found inside.",
+       "Trust 60+: he lets Mira go."
+      ]
+     },
+     {
+      "id": "end_sniper",
+      "kind": "ending",
+      "title": "Ending: overwatch takes the shot",
+      "location": "terrace",
+      "text": "One shot from the next tower. Mira is pulled clear. The terrace goes quiet.",
+      "requires_all": [
+       "sniper_green"
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     },
+     {
+      "id": "end_fall",
+      "kind": "ending",
+      "title": "Ending: he steps back",
+      "location": "terrace",
+      "text": "Cornered, Varga lets go of Mira and steps back over the railing.",
+      "requires_all": [
+       "hostile"
+      ],
+      "meter_max": [
+       {
+        "meter": "trust",
+        "value": 20
+       }
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     },
+     {
+      "id": "end_mira_hurt",
+      "kind": "ending",
+      "title": "Ending: Mira is hurt",
+      "location": "terrace",
+      "text": "He sees through the promise. In the struggle Mira is hurt before the team reaches her.",
+      "requires_all": [
+       "lied"
+      ],
+      "meter_max": [
+       {
+        "meter": "trust",
+        "value": 40
+       }
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     }
+    ]
+   },
+   "counterexample": [
+    "c_blood",
+    "c_notice",
+    "c_insulin",
+    "c_glass",
+    "e_terrace_open",
+    "t_greet",
+    "t_lie",
+    "t_stall",
+    "ev_snipers_ready",
+    "c_door_log",
+    "c_casing",
+    "c_photo",
+    "r_trajectory",
+    "d_motive",
+    "d_weakness",
+    "t_empathy",
+    "t_sugar",
+    "t_reassure_shot",
+    "t_threaten"
+   ]
+  },
+  {
+   "seed": "seed_trust_floor",
+   "graph": {
+    "schema": "yunreal.narrative/1",
+    "id": "skyline42_hostage",
+    "title": "Skyline 42 - Unit 4207, 21:50 (original slice)",
+    "goal_ending": "end_surrender",
+    "locations": [
+     "foyer",
+     "living",
+     "kitchen",
+     "study",
+     "partition",
+     "terrace"
+    ],
+    "facts": [
+     "hostile",
+     "lied",
+     "sniper_green"
+    ],
+    "meters": [
+     {
+      "id": "trust",
+      "initial": 30
+     },
+     {
+      "id": "minutes",
+      "initial": 0
+     }
+    ],
+    "nodes": [
+     {
+      "id": "c_door_log",
+      "kind": "clue",
+      "title": "Door access log",
+      "location": "foyer",
+      "text": "Badge FAC-118, T. Varga, facilities. Opened 4207 at 21:12. Badge was due to expire last Friday.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Who let themselves in tonight?",
+       "The door panel in the foyer keeps a log.",
+       "Scan the foyer door panel: access log."
+      ]
+     },
+     {
+      "id": "c_phone",
+      "kind": "clue",
+      "title": "Mira's phone",
+      "location": "living",
+      "text": "Last call 21:47 to 'Jun (sister)', 38 s, ended mid-sentence.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Somebody tried to reach out.",
+       "Check the coffee table in the living room.",
+       "Scan the phone on the coffee table."
+      ]
+     },
+     {
+      "id": "c_blood",
+      "kind": "clue",
+      "title": "Blood drops",
+      "location": "living",
+      "text": "Fresh drops from the partition toward the terrace door. Small, regular: a cut hand, not a wound.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Someone got hurt on the way out.",
+       "Follow the floor from the partition to the terrace.",
+       "Scan the drops on the living room floor."
+      ]
+     },
+     {
+      "id": "c_notice",
+      "kind": "clue",
+      "title": "Termination notice",
+      "location": "kitchen",
+      "text": "Crumpled letter: 'Position eliminated under the Tower Automation Programme.' 22 years of service.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Why tonight?",
+       "Something was thrown away in the kitchen.",
+       "Scan the crumpled letter by the kitchen bin."
+      ]
+     },
+     {
+      "id": "c_insulin",
+      "kind": "clue",
+      "title": "Empty insulin pen",
+      "location": "kitchen",
+      "text": "Empty pen, no food wrappers, a meter reading 3.1 mmol/L from 20:58. He has not eaten.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "He looked unwell on the camera feed.",
+       "Look at the kitchen counter.",
+       "Scan the insulin pen and glucose meter on the counter."
+      ]
+     },
+     {
+      "id": "c_casing",
+      "kind": "clue",
+      "title": "Casing",
+      "location": "study",
+      "text": "One 9 mm casing, 0.4 m from the desk. One shot only.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "How many shots were fired?",
+       "Search the study floor.",
+       "Scan the casing next to the study desk."
+      ]
+     },
+     {
+      "id": "c_photo",
+      "kind": "clue",
+      "title": "Opening day photo",
+      "location": "study",
+      "text": "Photo on the shelf: Varga and a teenage girl at the tower opening. Written on the back: 'Ana, 14'.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Who is he doing this for?",
+       "The study shelf has something personal.",
+       "Scan the photo frame on the study shelf."
+      ]
+     },
+     {
+      "id": "c_glass",
+      "kind": "clue",
+      "title": "Broken partition",
+      "location": "partition",
+      "text": "Glass partition broken from the study side. Fragments fan out into the living room.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "The room was split in two.",
+       "Look at the glass partition.",
+       "Scan the broken glass partition."
+      ]
+     },
+     {
+      "id": "r_trajectory",
+      "kind": "deduction",
+      "title": "Reconstruction: warning shot",
+      "location": "partition",
+      "text": "Desk to pane to the living room wall at 1.45 m: fired high, away from anyone. A warning shot.",
+      "requires_all": [
+       "c_casing",
+       "c_glass"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 3
+       },
+       {
+        "meter": "trust",
+        "delta": 5
+       }
+      ],
+      "hints": [
+       "One shot, one broken pane.",
+       "Connect the casing and the broken glass.",
+       "Reconstruct: casing + broken partition."
+      ]
+     },
+     {
+      "id": "d_motive",
+      "kind": "deduction",
+      "title": "Motive: the automation programme",
+      "location": "kitchen",
+      "text": "He used a badge that should have been dead. He came because of the letter.",
+      "requires_all": [
+       "c_door_log",
+       "c_notice"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "How did he get in, and why?",
+       "The log and the letter belong together.",
+       "Connect: door access log + termination notice."
+      ]
+     },
+     {
+      "id": "d_weakness",
+      "kind": "deduction",
+      "title": "He is hypoglycemic",
+      "location": "kitchen",
+      "text": "Low blood sugar: shaking, confusion, short temper. Time is against everyone.",
+      "requires_all": [
+       "c_insulin"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "His hands were shaking.",
+       "The kitchen counter explains it.",
+       "Deduce from the insulin pen: hypoglycemia."
+      ]
+     },
+     {
+      "id": "d_hostage_hurt",
+      "kind": "deduction",
+      "title": "Mira is hurt but lucid",
+      "location": "living",
+      "text": "She cut her hand on the glass and still managed a call. She is lucid.",
+      "requires_all": [
+       "c_blood",
+       "c_phone"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "How is the hostage?",
+       "The phone and the floor tell the same story.",
+       "Connect: blood drops + phone call."
+      ]
+     },
+     {
+      "id": "d_daughter",
+      "kind": "deduction",
+      "title": "His anchor: Ana",
+      "location": "study",
+      "text": "Everything he lost, he lost for her. She is the reason he will listen.",
+      "requires_all": [
+       "c_photo",
+       "d_motive"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "What does he still have?",
+       "The photo matters once you know his motive.",
+       "Connect: opening day photo + motive."
+      ]
+     },
+     {
+      "id": "e_terrace_open",
+      "kind": "event",
+      "title": "Terrace door",
+      "location": "terrace",
+      "text": "Through the broken partition the terrace door is in reach. SN-4 steps outside.",
+      "requires_all": [
+       "c_glass"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "They are outside.",
+       "The partition hides the way to the terrace.",
+       "Open the terrace door past the broken partition."
+      ]
+     },
+     {
+      "id": "t_greet",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Approach slowly",
+      "location": "terrace",
+      "text": "I am SN-4. I am alone, unarmed, and I am not going to rush you.",
+      "requires_all": [
+       "e_terrace_open"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 5
+       },
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "Make contact.",
+       "Varga is on the terrace.",
+       "Talk to Varga: approach slowly."
+      ]
+     },
+     {
+      "id": "t_empathy",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Twenty-two years",
+      "location": "terrace",
+      "text": "Twenty-two years keeping this tower running, and a letter ended it. That is not nothing.",
+      "requires_all": [
+       "t_greet",
+       "d_motive"
+      ],
+      "forbids": [
+       "hostile"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 15
+       },
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Show him you understand why.",
+       "His motive is the way in.",
+       "Say: twenty-two years (needs the motive deduction)."
+      ]
+     },
+     {
+      "id": "t_sugar",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Offer juice",
+      "location": "terrace",
+      "text": "Your hands are shaking. Let me slide this juice over. No tricks.",
+      "requires_all": [
+       "t_greet",
+       "d_weakness"
+      ],
+      "forbids": [
+       "hostile"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 15
+       },
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "He is not well.",
+       "What did the kitchen tell you about him?",
+       "Offer juice (needs the hypoglycemia deduction)."
+      ]
+     },
+     {
+      "id": "t_daughter",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Ana",
+      "location": "terrace",
+      "text": "Ana was at the opening with you. Let her see you walk out of here.",
+      "requires_all": [
+       "t_greet",
+       "d_daughter"
+      ],
+      "forbids": [
+       "hostile"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 10
+       },
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Who does he still care about?",
+       "The study photo.",
+       "Mention Ana (needs the daughter deduction)."
+      ]
+     },
+     {
+      "id": "t_ask_mira",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Ask about Mira's hand",
+      "location": "terrace",
+      "text": "Mira's hand is bleeding. Let her wrap it. You do not want her hurt.",
+      "requires_all": [
+       "t_greet",
+       "d_hostage_hurt"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 5
+       },
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "Think of the hostage.",
+       "Her injury came from the glass.",
+       "Ask about Mira's hand (needs the hostage deduction)."
+      ]
+     },
+     {
+      "id": "t_reassure_shot",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "The shot went high",
+      "location": "terrace",
+      "text": "You fired into the wall, not at anyone. I can tell them that.",
+      "requires_all": [
+       "t_greet",
+       "r_trajectory"
+      ],
+      "forbids": [
+       "hostile"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 10
+       },
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "He is afraid of what happens next.",
+       "The reconstruction helps him.",
+       "Say the shot went high (needs the reconstruction)."
+      ]
+     },
+     {
+      "id": "t_lie",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Promise no charges",
+      "location": "terrace",
+      "text": "Walk away now and nobody presses charges.",
+      "requires_all": [
+       "t_greet"
+      ],
+      "sets": [
+       "lied"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": -10
+       },
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     },
+     {
+      "id": "t_threaten",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Order him down",
+      "location": "terrace",
+      "text": "Put the weapon down. The tactical team is behind that door.",
+      "requires_all": [
+       "t_greet"
+      ],
+      "sets": [
+       "hostile"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": -20
+       },
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     },
+     {
+      "id": "t_stall",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Keep him talking",
+      "location": "terrace",
+      "text": "SN-4 keeps the conversation going while the tactical team repositions.",
+      "requires_all": [
+       "t_greet"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 30
+       }
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     },
+     {
+      "id": "ev_snipers_ready",
+      "kind": "event",
+      "title": "Sniper has a clear line",
+      "location": "terrace",
+      "text": "Radio: 'Overwatch has a clear line. Your call, SN-4.'",
+      "requires_all": [
+       "t_greet"
+      ],
+      "sets": [
+       "sniper_green"
+      ],
+      "meter_min": [
+       {
+        "meter": "minutes",
+        "value": 30
+       }
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ],
+      "forbids": [
+       "hostile"
+      ]
+     },
+     {
+      "id": "end_surrender",
+      "kind": "ending",
+      "title": "Ending: he lets her go",
+      "location": "terrace",
+      "text": "Varga lowers the pistol and lets Mira walk to SN-4. He sits down against the railing.",
+      "requires_all": [
+       "t_greet"
+      ],
+      "forbids": [
+       "hostile",
+       "lied"
+      ],
+      "meter_min": [
+       {
+        "meter": "trust",
+        "value": 60
+       }
+      ],
+      "hints": [
+       "Earn his trust.",
+       "Use what you found inside.",
+       "Trust 60+: he lets Mira go."
+      ]
+     },
+     {
+      "id": "end_sniper",
+      "kind": "ending",
+      "title": "Ending: overwatch takes the shot",
+      "location": "terrace",
+      "text": "One shot from the next tower. Mira is pulled clear. The terrace goes quiet.",
+      "requires_all": [
+       "sniper_green"
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     },
+     {
+      "id": "end_fall",
+      "kind": "ending",
+      "title": "Ending: he steps back",
+      "location": "terrace",
+      "text": "Cornered, Varga lets go of Mira and steps back over the railing.",
+      "requires_all": [
+       "hostile"
+      ],
+      "meter_max": [
+       {
+        "meter": "trust",
+        "value": 0
+       }
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     },
+     {
+      "id": "end_mira_hurt",
+      "kind": "ending",
+      "title": "Ending: Mira is hurt",
+      "location": "terrace",
+      "text": "He sees through the promise. In the struggle Mira is hurt before the team reaches her.",
+      "requires_all": [
+       "lied"
+      ],
+      "meter_max": [
+       {
+        "meter": "trust",
+        "value": 0
+       }
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     }
+    ]
+   },
+   "counterexample": [
+    "c_glass",
+    "e_terrace_open",
+    "t_greet",
+    "t_threaten",
+    "t_stall"
+   ]
+  },
+  {
+   "seed": "seed_exclusive_clues",
+   "graph": {
+    "schema": "yunreal.narrative/1",
+    "id": "skyline42_hostage",
+    "title": "Skyline 42 - Unit 4207, 21:50 (original slice)",
+    "goal_ending": "end_surrender",
+    "locations": [
+     "foyer",
+     "living",
+     "kitchen",
+     "study",
+     "partition",
+     "terrace"
+    ],
+    "facts": [
+     "hostile",
+     "lied",
+     "sniper_green"
+    ],
+    "meters": [
+     {
+      "id": "trust",
+      "initial": 30
+     },
+     {
+      "id": "minutes",
+      "initial": 0
+     }
+    ],
+    "nodes": [
+     {
+      "id": "c_door_log",
+      "kind": "clue",
+      "title": "Door access log",
+      "location": "foyer",
+      "text": "Badge FAC-118, T. Varga, facilities. Opened 4207 at 21:12. Badge was due to expire last Friday.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Who let themselves in tonight?",
+       "The door panel in the foyer keeps a log.",
+       "Scan the foyer door panel: access log."
+      ]
+     },
+     {
+      "id": "c_phone",
+      "kind": "clue",
+      "title": "Mira's phone",
+      "location": "living",
+      "text": "Last call 21:47 to 'Jun (sister)', 38 s, ended mid-sentence.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Somebody tried to reach out.",
+       "Check the coffee table in the living room.",
+       "Scan the phone on the coffee table."
+      ]
+     },
+     {
+      "id": "c_blood",
+      "kind": "clue",
+      "title": "Blood drops",
+      "location": "living",
+      "text": "Fresh drops from the partition toward the terrace door. Small, regular: a cut hand, not a wound.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Someone got hurt on the way out.",
+       "Follow the floor from the partition to the terrace.",
+       "Scan the drops on the living room floor."
+      ]
+     },
+     {
+      "id": "c_notice",
+      "kind": "clue",
+      "title": "Termination notice",
+      "location": "kitchen",
+      "text": "Crumpled letter: 'Position eliminated under the Tower Automation Programme.' 22 years of service.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Why tonight?",
+       "Something was thrown away in the kitchen.",
+       "Scan the crumpled letter by the kitchen bin."
+      ]
+     },
+     {
+      "id": "c_insulin",
+      "kind": "clue",
+      "title": "Empty insulin pen",
+      "location": "kitchen",
+      "text": "Empty pen, no food wrappers, a meter reading 3.1 mmol/L from 20:58. He has not eaten.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "He looked unwell on the camera feed.",
+       "Look at the kitchen counter.",
+       "Scan the insulin pen and glucose meter on the counter."
+      ]
+     },
+     {
+      "id": "c_casing",
+      "kind": "clue",
+      "title": "Casing",
+      "location": "study",
+      "text": "One 9 mm casing, 0.4 m from the desk. One shot only.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "How many shots were fired?",
+       "Search the study floor.",
+       "Scan the casing next to the study desk."
+      ],
+      "forbids": [
+       "c_glass"
+      ]
+     },
+     {
+      "id": "c_photo",
+      "kind": "clue",
+      "title": "Opening day photo",
+      "location": "study",
+      "text": "Photo on the shelf: Varga and a teenage girl at the tower opening. Written on the back: 'Ana, 14'.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Who is he doing this for?",
+       "The study shelf has something personal.",
+       "Scan the photo frame on the study shelf."
+      ]
+     },
+     {
+      "id": "c_glass",
+      "kind": "clue",
+      "title": "Broken partition",
+      "location": "partition",
+      "text": "Glass partition broken from the study side. Fragments fan out into the living room.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "The room was split in two.",
+       "Look at the glass partition.",
+       "Scan the broken glass partition."
+      ],
+      "forbids": [
+       "c_casing"
+      ]
+     },
+     {
+      "id": "r_trajectory",
+      "kind": "deduction",
+      "title": "Reconstruction: warning shot",
+      "location": "partition",
+      "text": "Desk to pane to the living room wall at 1.45 m: fired high, away from anyone. A warning shot.",
+      "requires_all": [
+       "c_casing",
+       "c_glass"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 3
+       },
+       {
+        "meter": "trust",
+        "delta": 5
+       }
+      ],
+      "hints": [
+       "One shot, one broken pane.",
+       "Connect the casing and the broken glass.",
+       "Reconstruct: casing + broken partition."
+      ]
+     },
+     {
+      "id": "d_motive",
+      "kind": "deduction",
+      "title": "Motive: the automation programme",
+      "location": "kitchen",
+      "text": "He used a badge that should have been dead. He came because of the letter.",
+      "requires_all": [
+       "c_door_log",
+       "c_notice"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "How did he get in, and why?",
+       "The log and the letter belong together.",
+       "Connect: door access log + termination notice."
+      ]
+     },
+     {
+      "id": "d_weakness",
+      "kind": "deduction",
+      "title": "He is hypoglycemic",
+      "location": "kitchen",
+      "text": "Low blood sugar: shaking, confusion, short temper. Time is against everyone.",
+      "requires_all": [
+       "c_insulin"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "His hands were shaking.",
+       "The kitchen counter explains it.",
+       "Deduce from the insulin pen: hypoglycemia."
+      ]
+     },
+     {
+      "id": "d_hostage_hurt",
+      "kind": "deduction",
+      "title": "Mira is hurt but lucid",
+      "location": "living",
+      "text": "She cut her hand on the glass and still managed a call. She is lucid.",
+      "requires_all": [
+       "c_blood",
+       "c_phone"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "How is the hostage?",
+       "The phone and the floor tell the same story.",
+       "Connect: blood drops + phone call."
+      ]
+     },
+     {
+      "id": "d_daughter",
+      "kind": "deduction",
+      "title": "His anchor: Ana",
+      "location": "study",
+      "text": "Everything he lost, he lost for her. She is the reason he will listen.",
+      "requires_all": [
+       "c_photo",
+       "d_motive"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "What does he still have?",
+       "The photo matters once you know his motive.",
+       "Connect: opening day photo + motive."
+      ]
+     },
+     {
+      "id": "e_terrace_open",
+      "kind": "event",
+      "title": "Terrace door",
+      "location": "terrace",
+      "text": "Through the broken partition the terrace door is in reach. SN-4 steps outside.",
+      "requires_all": [
+       "c_glass",
+       "c_casing"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "They are outside.",
+       "The partition hides the way to the terrace.",
+       "Open the terrace door past the broken partition."
+      ]
+     },
+     {
+      "id": "t_greet",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Approach slowly",
+      "location": "terrace",
+      "text": "I am SN-4. I am alone, unarmed, and I am not going to rush you.",
+      "requires_all": [
+       "e_terrace_open"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 5
+       },
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "Make contact.",
+       "Varga is on the terrace.",
+       "Talk to Varga: approach slowly."
+      ]
+     },
+     {
+      "id": "t_empathy",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Twenty-two years",
+      "location": "terrace",
+      "text": "Twenty-two years keeping this tower running, and a letter ended it. That is not nothing.",
+      "requires_all": [
+       "t_greet",
+       "d_motive"
+      ],
+      "forbids": [
+       "hostile"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 15
+       },
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Show him you understand why.",
+       "His motive is the way in.",
+       "Say: twenty-two years (needs the motive deduction)."
+      ]
+     },
+     {
+      "id": "t_sugar",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Offer juice",
+      "location": "terrace",
+      "text": "Your hands are shaking. Let me slide this juice over. No tricks.",
+      "requires_all": [
+       "t_greet",
+       "d_weakness"
+      ],
+      "forbids": [
+       "hostile"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 15
+       },
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "He is not well.",
+       "What did the kitchen tell you about him?",
+       "Offer juice (needs the hypoglycemia deduction)."
+      ]
+     },
+     {
+      "id": "t_daughter",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Ana",
+      "location": "terrace",
+      "text": "Ana was at the opening with you. Let her see you walk out of here.",
+      "requires_all": [
+       "t_greet",
+       "d_daughter"
+      ],
+      "forbids": [
+       "hostile"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 10
+       },
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Who does he still care about?",
+       "The study photo.",
+       "Mention Ana (needs the daughter deduction)."
+      ]
+     },
+     {
+      "id": "t_ask_mira",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Ask about Mira's hand",
+      "location": "terrace",
+      "text": "Mira's hand is bleeding. Let her wrap it. You do not want her hurt.",
+      "requires_all": [
+       "t_greet",
+       "d_hostage_hurt"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 5
+       },
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "Think of the hostage.",
+       "Her injury came from the glass.",
+       "Ask about Mira's hand (needs the hostage deduction)."
+      ]
+     },
+     {
+      "id": "t_reassure_shot",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "The shot went high",
+      "location": "terrace",
+      "text": "You fired into the wall, not at anyone. I can tell them that.",
+      "requires_all": [
+       "t_greet",
+       "r_trajectory"
+      ],
+      "forbids": [
+       "hostile"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 10
+       },
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "He is afraid of what happens next.",
+       "The reconstruction helps him.",
+       "Say the shot went high (needs the reconstruction)."
+      ]
+     },
+     {
+      "id": "t_lie",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Promise no charges",
+      "location": "terrace",
+      "text": "Walk away now and nobody presses charges.",
+      "requires_all": [
+       "t_greet"
+      ],
+      "sets": [
+       "lied"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": -10
+       },
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     },
+     {
+      "id": "t_threaten",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Order him down",
+      "location": "terrace",
+      "text": "Put the weapon down. The tactical team is behind that door.",
+      "requires_all": [
+       "t_greet"
+      ],
+      "sets": [
+       "hostile"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": -20
+       },
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     },
+     {
+      "id": "t_stall",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Keep him talking",
+      "location": "terrace",
+      "text": "SN-4 keeps the conversation going while the tactical team repositions.",
+      "requires_all": [
+       "t_greet"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 30
+       }
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     },
+     {
+      "id": "ev_snipers_ready",
+      "kind": "event",
+      "title": "Sniper has a clear line",
+      "location": "terrace",
+      "text": "Radio: 'Overwatch has a clear line. Your call, SN-4.'",
+      "requires_all": [
+       "t_greet"
+      ],
+      "sets": [
+       "sniper_green"
+      ],
+      "meter_min": [
+       {
+        "meter": "minutes",
+        "value": 30
+       }
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     },
+     {
+      "id": "end_surrender",
+      "kind": "ending",
+      "title": "Ending: he lets her go",
+      "location": "terrace",
+      "text": "Varga lowers the pistol and lets Mira walk to SN-4. He sits down against the railing.",
+      "requires_all": [
+       "t_greet"
+      ],
+      "forbids": [
+       "hostile",
+       "lied"
+      ],
+      "meter_min": [
+       {
+        "meter": "trust",
+        "value": 60
+       }
+      ],
+      "hints": [
+       "Earn his trust.",
+       "Use what you found inside.",
+       "Trust 60+: he lets Mira go."
+      ]
+     },
+     {
+      "id": "end_sniper",
+      "kind": "ending",
+      "title": "Ending: overwatch takes the shot",
+      "location": "terrace",
+      "text": "One shot from the next tower. Mira is pulled clear. The terrace goes quiet.",
+      "requires_all": [
+       "sniper_green"
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     },
+     {
+      "id": "end_fall",
+      "kind": "ending",
+      "title": "Ending: he steps back",
+      "location": "terrace",
+      "text": "Cornered, Varga lets go of Mira and steps back over the railing.",
+      "requires_all": [
+       "hostile"
+      ],
+      "meter_max": [
+       {
+        "meter": "trust",
+        "value": 20
+       }
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     },
+     {
+      "id": "end_mira_hurt",
+      "kind": "ending",
+      "title": "Ending: Mira is hurt",
+      "location": "terrace",
+      "text": "He sees through the promise. In the struggle Mira is hurt before the team reaches her.",
+      "requires_all": [
+       "lied"
+      ],
+      "meter_max": [
+       {
+        "meter": "trust",
+        "value": 40
+       }
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     }
+    ]
+   },
+   "counterexample": [
+    "c_door_log",
+    "c_notice"
+   ]
+  },
+  {
+   "seed": "seed_reconstruction_gate",
+   "graph": {
+    "schema": "yunreal.narrative/1",
+    "id": "skyline42_hostage",
+    "title": "Skyline 42 - Unit 4207, 21:50 (original slice)",
+    "goal_ending": "end_surrender",
+    "locations": [
+     "foyer",
+     "living",
+     "kitchen",
+     "study",
+     "partition",
+     "terrace"
+    ],
+    "facts": [
+     "hostile",
+     "lied",
+     "sniper_green"
+    ],
+    "meters": [
+     {
+      "id": "trust",
+      "initial": 30
+     },
+     {
+      "id": "minutes",
+      "initial": 0
+     }
+    ],
+    "nodes": [
+     {
+      "id": "c_door_log",
+      "kind": "clue",
+      "title": "Door access log",
+      "location": "foyer",
+      "text": "Badge FAC-118, T. Varga, facilities. Opened 4207 at 21:12. Badge was due to expire last Friday.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Who let themselves in tonight?",
+       "The door panel in the foyer keeps a log.",
+       "Scan the foyer door panel: access log."
+      ]
+     },
+     {
+      "id": "c_phone",
+      "kind": "clue",
+      "title": "Mira's phone",
+      "location": "living",
+      "text": "Last call 21:47 to 'Jun (sister)', 38 s, ended mid-sentence.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Somebody tried to reach out.",
+       "Check the coffee table in the living room.",
+       "Scan the phone on the coffee table."
+      ]
+     },
+     {
+      "id": "c_blood",
+      "kind": "clue",
+      "title": "Blood drops",
+      "location": "living",
+      "text": "Fresh drops from the partition toward the terrace door. Small, regular: a cut hand, not a wound.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Someone got hurt on the way out.",
+       "Follow the floor from the partition to the terrace.",
+       "Scan the drops on the living room floor."
+      ]
+     },
+     {
+      "id": "c_notice",
+      "kind": "clue",
+      "title": "Termination notice",
+      "location": "kitchen",
+      "text": "Crumpled letter: 'Position eliminated under the Tower Automation Programme.' 22 years of service.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Why tonight?",
+       "Something was thrown away in the kitchen.",
+       "Scan the crumpled letter by the kitchen bin."
+      ]
+     },
+     {
+      "id": "c_insulin",
+      "kind": "clue",
+      "title": "Empty insulin pen",
+      "location": "kitchen",
+      "text": "Empty pen, no food wrappers, a meter reading 3.1 mmol/L from 20:58. He has not eaten.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "He looked unwell on the camera feed.",
+       "Look at the kitchen counter.",
+       "Scan the insulin pen and glucose meter on the counter."
+      ]
+     },
+     {
+      "id": "c_casing",
+      "kind": "clue",
+      "title": "Casing",
+      "location": "study",
+      "text": "One 9 mm casing, 0.4 m from the desk. One shot only.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "How many shots were fired?",
+       "Search the study floor.",
+       "Scan the casing next to the study desk."
+      ]
+     },
+     {
+      "id": "c_photo",
+      "kind": "clue",
+      "title": "Opening day photo",
+      "location": "study",
+      "text": "Photo on the shelf: Varga and a teenage girl at the tower opening. Written on the back: 'Ana, 14'.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Who is he doing this for?",
+       "The study shelf has something personal.",
+       "Scan the photo frame on the study shelf."
+      ]
+     },
+     {
+      "id": "c_glass",
+      "kind": "clue",
+      "title": "Broken partition",
+      "location": "partition",
+      "text": "Glass partition broken from the study side. Fragments fan out into the living room.",
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "The room was split in two.",
+       "Look at the glass partition.",
+       "Scan the broken glass partition."
+      ]
+     },
+     {
+      "id": "r_trajectory",
+      "kind": "deduction",
+      "title": "Reconstruction: warning shot",
+      "location": "partition",
+      "text": "Desk to pane to the living room wall at 1.45 m: fired high, away from anyone. A warning shot.",
+      "requires_all": [
+       "c_casing",
+       "c_glass"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 3
+       },
+       {
+        "meter": "trust",
+        "delta": 5
+       }
+      ],
+      "hints": [
+       "One shot, one broken pane.",
+       "Connect the casing and the broken glass.",
+       "Reconstruct: casing + broken partition."
+      ]
+     },
+     {
+      "id": "d_motive",
+      "kind": "deduction",
+      "title": "Motive: the automation programme",
+      "location": "kitchen",
+      "text": "He used a badge that should have been dead. He came because of the letter.",
+      "requires_all": [
+       "c_door_log",
+       "c_notice"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "How did he get in, and why?",
+       "The log and the letter belong together.",
+       "Connect: door access log + termination notice."
+      ]
+     },
+     {
+      "id": "d_weakness",
+      "kind": "deduction",
+      "title": "He is hypoglycemic",
+      "location": "kitchen",
+      "text": "Low blood sugar: shaking, confusion, short temper. Time is against everyone.",
+      "requires_all": [
+       "c_insulin"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "His hands were shaking.",
+       "The kitchen counter explains it.",
+       "Deduce from the insulin pen: hypoglycemia."
+      ]
+     },
+     {
+      "id": "d_hostage_hurt",
+      "kind": "deduction",
+      "title": "Mira is hurt but lucid",
+      "location": "living",
+      "text": "She cut her hand on the glass and still managed a call. She is lucid.",
+      "requires_all": [
+       "c_blood",
+       "c_phone"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "How is the hostage?",
+       "The phone and the floor tell the same story.",
+       "Connect: blood drops + phone call."
+      ]
+     },
+     {
+      "id": "d_daughter",
+      "kind": "deduction",
+      "title": "His anchor: Ana",
+      "location": "study",
+      "text": "Everything he lost, he lost for her. She is the reason he will listen.",
+      "requires_all": [
+       "c_photo",
+       "d_motive"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "What does he still have?",
+       "The photo matters once you know his motive.",
+       "Connect: opening day photo + motive."
+      ]
+     },
+     {
+      "id": "e_terrace_open",
+      "kind": "event",
+      "title": "Terrace door",
+      "location": "terrace",
+      "text": "Through the broken partition the terrace door is in reach. SN-4 steps outside.",
+      "requires_all": [
+       "c_glass"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "They are outside.",
+       "The partition hides the way to the terrace.",
+       "Open the terrace door past the broken partition."
+      ],
+      "forbids": [
+       "r_trajectory"
+      ]
+     },
+     {
+      "id": "t_greet",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Approach slowly",
+      "location": "terrace",
+      "text": "I am SN-4. I am alone, unarmed, and I am not going to rush you.",
+      "requires_all": [
+       "e_terrace_open"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 5
+       },
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "Make contact.",
+       "Varga is on the terrace.",
+       "Talk to Varga: approach slowly."
+      ]
+     },
+     {
+      "id": "t_empathy",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Twenty-two years",
+      "location": "terrace",
+      "text": "Twenty-two years keeping this tower running, and a letter ended it. That is not nothing.",
+      "requires_all": [
+       "t_greet",
+       "d_motive"
+      ],
+      "forbids": [
+       "hostile"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 15
+       },
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Show him you understand why.",
+       "His motive is the way in.",
+       "Say: twenty-two years (needs the motive deduction)."
+      ]
+     },
+     {
+      "id": "t_sugar",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Offer juice",
+      "location": "terrace",
+      "text": "Your hands are shaking. Let me slide this juice over. No tricks.",
+      "requires_all": [
+       "t_greet",
+       "d_weakness"
+      ],
+      "forbids": [
+       "hostile"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 15
+       },
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "He is not well.",
+       "What did the kitchen tell you about him?",
+       "Offer juice (needs the hypoglycemia deduction)."
+      ]
+     },
+     {
+      "id": "t_daughter",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Ana",
+      "location": "terrace",
+      "text": "Ana was at the opening with you. Let her see you walk out of here.",
+      "requires_all": [
+       "t_greet",
+       "d_daughter"
+      ],
+      "forbids": [
+       "hostile"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 10
+       },
+       {
+        "meter": "minutes",
+        "delta": 2
+       }
+      ],
+      "hints": [
+       "Who does he still care about?",
+       "The study photo.",
+       "Mention Ana (needs the daughter deduction)."
+      ]
+     },
+     {
+      "id": "t_ask_mira",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Ask about Mira's hand",
+      "location": "terrace",
+      "text": "Mira's hand is bleeding. Let her wrap it. You do not want her hurt.",
+      "requires_all": [
+       "t_greet",
+       "d_hostage_hurt"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 5
+       },
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "Think of the hostage.",
+       "Her injury came from the glass.",
+       "Ask about Mira's hand (needs the hostage deduction)."
+      ]
+     },
+     {
+      "id": "t_reassure_shot",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "The shot went high",
+      "location": "terrace",
+      "text": "You fired into the wall, not at anyone. I can tell them that.",
+      "requires_all": [
+       "t_greet",
+       "r_trajectory"
+      ],
+      "forbids": [
+       "hostile"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": 10
+       },
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "He is afraid of what happens next.",
+       "The reconstruction helps him.",
+       "Say the shot went high (needs the reconstruction)."
+      ]
+     },
+     {
+      "id": "t_lie",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Promise no charges",
+      "location": "terrace",
+      "text": "Walk away now and nobody presses charges.",
+      "requires_all": [
+       "t_greet"
+      ],
+      "sets": [
+       "lied"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": -10
+       },
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     },
+     {
+      "id": "t_threaten",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Order him down",
+      "location": "terrace",
+      "text": "Put the weapon down. The tactical team is behind that door.",
+      "requires_all": [
+       "t_greet"
+      ],
+      "sets": [
+       "hostile"
+      ],
+      "meter_add": [
+       {
+        "meter": "trust",
+        "delta": -20
+       },
+       {
+        "meter": "minutes",
+        "delta": 1
+       }
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     },
+     {
+      "id": "t_stall",
+      "kind": "dialogue",
+      "speaker": "SN-4",
+      "title": "Keep him talking",
+      "location": "terrace",
+      "text": "SN-4 keeps the conversation going while the tactical team repositions.",
+      "requires_all": [
+       "t_greet"
+      ],
+      "meter_add": [
+       {
+        "meter": "minutes",
+        "delta": 30
+       }
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     },
+     {
+      "id": "ev_snipers_ready",
+      "kind": "event",
+      "title": "Sniper has a clear line",
+      "location": "terrace",
+      "text": "Radio: 'Overwatch has a clear line. Your call, SN-4.'",
+      "requires_all": [
+       "t_greet"
+      ],
+      "sets": [
+       "sniper_green"
+      ],
+      "meter_min": [
+       {
+        "meter": "minutes",
+        "value": 30
+       }
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     },
+     {
+      "id": "end_surrender",
+      "kind": "ending",
+      "title": "Ending: he lets her go",
+      "location": "terrace",
+      "text": "Varga lowers the pistol and lets Mira walk to SN-4. He sits down against the railing.",
+      "requires_all": [
+       "t_greet"
+      ],
+      "forbids": [
+       "hostile",
+       "lied"
+      ],
+      "meter_min": [
+       {
+        "meter": "trust",
+        "value": 60
+       }
+      ],
+      "hints": [
+       "Earn his trust.",
+       "Use what you found inside.",
+       "Trust 60+: he lets Mira go."
+      ]
+     },
+     {
+      "id": "end_sniper",
+      "kind": "ending",
+      "title": "Ending: overwatch takes the shot",
+      "location": "terrace",
+      "text": "One shot from the next tower. Mira is pulled clear. The terrace goes quiet.",
+      "requires_all": [
+       "sniper_green"
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     },
+     {
+      "id": "end_fall",
+      "kind": "ending",
+      "title": "Ending: he steps back",
+      "location": "terrace",
+      "text": "Cornered, Varga lets go of Mira and steps back over the railing.",
+      "requires_all": [
+       "hostile"
+      ],
+      "meter_max": [
+       {
+        "meter": "trust",
+        "value": 20
+       }
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     },
+     {
+      "id": "end_mira_hurt",
+      "kind": "ending",
+      "title": "Ending: Mira is hurt",
+      "location": "terrace",
+      "text": "He sees through the promise. In the struggle Mira is hurt before the team reaches her.",
+      "requires_all": [
+       "lied"
+      ],
+      "meter_max": [
+       {
+        "meter": "trust",
+        "value": 40
+       }
+      ],
+      "hints": [
+       "",
+       "",
+       ""
+      ]
+     }
+    ]
+   },
+   "counterexample": [
+    "c_casing",
+    "c_glass",
+    "r_trajectory"
+   ]
+  }
+ ]
+}

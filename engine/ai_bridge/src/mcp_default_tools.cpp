@@ -981,6 +981,58 @@ void register_default_tools(IMcpToolRegistry& registry,
         R"({"type":"object","properties":{"entity":{"type":"string"},"impact":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"direction":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"fracture":{"type":"string","enum":["prefracture","runtime"]},"reset":{"type":"boolean"},"defer":{"type":"boolean"}}})",
         hooks.forensics_break, true, false);
     register_hook_tool(
+        "narrative.status",
+        "Item 208 narrative after the last frame: the NarrativeDirector graph (id, nodes, facts, meters, "
+        "fired node ids, ending, state hash), the enabled nodes, the hint blackboard (level 0-3, target node, "
+        "hint text, idle seconds / scans, failures, escalations) and the events since the last take (fired, "
+        "hint, scan). active = false for scenes without a NarrativeDirector.",
+        R"({"type":"object","properties":{"take_events":{"type":"boolean","default":true}}})",
+        hooks.narrative_status, false, false);
+    register_hook_tool(
+        "narrative.act",
+        "Item 208: fires a node of the narrative graph (`node` id; rejected when not enabled, which counts as a "
+        "failed attempt for the hints unless `quiet`), or reports a failed deduction (`fail` = true) or an idle "
+        "scan (`idle_scan` = true); reset = true restarts the graph. Returns narrative.status.",
+        R"({"type":"object","properties":{"node":{"type":"string"},"fail":{"type":"boolean"},"idle_scan":{"type":"boolean"},"quiet":{"type":"boolean"},"reset":{"type":"boolean"}}})",
+        hooks.narrative_act, true, false);
+    register_hook_tool(
+        "narrative.hint",
+        "Item 208: advances the hint blackboard by `seconds` of idle time (no progress) and returns "
+        "narrative.status (level, target, text).",
+        R"({"type":"object","properties":{"seconds":{"type":"number","minimum":0,"maximum":100000}}})",
+        hooks.narrative_hint, true, false);
+    register_hook_tool(
+        "narrative.export_ink",
+        "Item 208: Ink-compatible export of the active narrative graph (or `graph`, a .yun.narrative.json path "
+        "relative to the scene): VAR per fact / meter, a hub of guarded choices, one knot per node. Writes `path` "
+        "when given; returns the text and its stats.",
+        R"({"type":"object","properties":{"graph":{"type":"string"},"path":{"type":"string"}}})",
+        hooks.narrative_export_ink, false, true);
+    register_hook_tool(
+        "camera.status",
+        "Item 208 camera director after the last frame: per CameraDirector (entity, mode stack | fsm, request "
+        "stack, active shot, pose, spring arm length) and the stats since the last reset (frames, penetration "
+        "frames, arm hits, occluded frames, transitions, cuts, pops, max step m / deg, CPU ms). active = false "
+        "without a CameraDirector.",
+        R"({"type":"object","properties":{}})",
+        hooks.camera_status, false, false);
+    register_hook_tool(
+        "camera.director",
+        "Item 208: drives the CameraDirector (`entity`, or every one): push a shot (explore | scan | dialogue | "
+        "cutscene; cutscene takes `shot_entity`, a CameraShot entity, or position + look_at) with an optional "
+        "priority, pop a request id (`pop`, or `pop_kind`), clear the stack, set mode (stack | fsm), target / "
+        "partner / focus entities, probe_radius, blend_s, enabled; reset_stats zeroes the stats. Returns "
+        "camera.status with the pushed request id.",
+        R"({"type":"object","properties":{"entity":{"type":"string"},"push":{"type":"string","enum":["explore","scan","dialogue","cutscene"]},"priority":{"type":"integer"},"shot_entity":{"type":"string"},"position":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"look_at":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"fov_deg":{"type":"number","minimum":5,"maximum":150},"pop":{"type":"integer"},"pop_kind":{"type":"string","enum":["explore","scan","dialogue","cutscene"]},"clear":{"type":"boolean"},"mode":{"type":"string","enum":["stack","fsm"]},"target":{"type":"string"},"partner":{"type":"string"},"focus":{"type":"string"},"probe_radius":{"type":"number","minimum":0,"maximum":2},"blend_s":{"type":"number","minimum":0,"maximum":10},"enabled":{"type":"boolean"},"reset_stats":{"type":"boolean"}}})",
+        hooks.camera_director, true, false);
+    register_hook_tool(
+        "camera.telemetry",
+        "Item 208 greybox telemetry of the GreyboxTelemetry component: reset = true starts over; returns the "
+        "report (grid, duration, samples, route length, dwell / gaze heatmaps in seconds, gaze per entity, time "
+        "per location, route samples unless route = false) and writes it to `path` when given.",
+        R"({"type":"object","properties":{"reset":{"type":"boolean"},"route":{"type":"boolean","default":true},"path":{"type":"string"}}})",
+        hooks.camera_telemetry, false, true);
+    register_hook_tool(
         "sim.playtest",
         "Runs a headless replay playtest on the live scene and returns a PlaytestReport.",
         R"({"type":"object","properties":{"max_steps":{"type":"integer","default":600},"fixed_dt":{"type":"number"},"seed":{"type":"integer","default":42},"tracked_entity_id":{"type":"string"},"stuck_window_steps":{"type":"integer"},"stuck_min_distance":{"type":"number"},"goal_log_substring":{"type":"string"},"replay":{"type":"object"},"replay_path":{"type":"string"}}})",

@@ -91,6 +91,17 @@ struct McpEngineHooks {
     std::function<Result<std::string>(std::string_view params_json)> forensics_scan;
     std::function<Result<std::string>(std::string_view params_json)> forensics_timeline;
     std::function<Result<std::string>(std::string_view params_json)> forensics_break;
+    /// Item 208 narrative / camera: narrative.status (graph state, enabled nodes, hint blackboard),
+    /// narrative.act (fire a node / fail / idle scan), narrative.hint (advance hint time),
+    /// narrative.export_ink, camera.status (director stack, pose, penetration / pop stats),
+    /// camera.director (push / pop shots, mode), camera.telemetry (reset / dump heatmaps).
+    std::function<Result<std::string>(std::string_view params_json)> narrative_status;
+    std::function<Result<std::string>(std::string_view params_json)> narrative_act;
+    std::function<Result<std::string>(std::string_view params_json)> narrative_hint;
+    std::function<Result<std::string>(std::string_view params_json)> narrative_export_ink;
+    std::function<Result<std::string>(std::string_view params_json)> camera_status;
+    std::function<Result<std::string>(std::string_view params_json)> camera_director;
+    std::function<Result<std::string>(std::string_view params_json)> camera_telemetry;
     std::function<Result<std::string>(std::string_view params_json)> run_playtest;
     std::function<void(std::string_view event_name, std::string_view payload_json)> on_live_sync;
     /// scene.save writer (falls back to ecs::save_scene_file of the registry's world).

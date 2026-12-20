@@ -222,7 +222,9 @@ Result<void> EngineRuntime::Impl::register_forensic_passes(render::RenderGraph& 
             if (!s.enabled || next_id > 255u) return;
             const Mat4 m = ecs::world_matrix(e, tr);
             const f32 dist = glm::length(Vec3(m[3]) - origin);
-            if (!s.revealed && (scan->wave_speed_mps <= 0.0f || dist <= scan->wave_time_s * scan->wave_speed_mps)) {
+            // Item 208: only inside the scan range (the wave keeps growing; narrative clues fire on reveal).
+            if (!s.revealed && dist <= scan->range_m &&
+                (scan->wave_speed_mps <= 0.0f || dist <= scan->wave_time_s * scan->wave_speed_mps)) {
                 s.revealed = true;
             }
             if (!s.revealed || dist > scan->range_m) return;

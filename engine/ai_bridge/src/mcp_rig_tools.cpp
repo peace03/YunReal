@@ -266,6 +266,7 @@ void register_rig_tools(IMcpToolRegistry& registry, const McpEngineHooks& hooks,
                 R"(},"out_path":{"type":"string"},"overwrite":{"type":"boolean","default":false}},"required":["source_path","ops","out_path"]})",
         },
         handler<RigWeightEditParams>("rig.weight_edit", scene_dir, hooks, run_weight_edit));
+    register_character_condition_tool(registry, hooks, scene_dir); // item 208
     register_rig_auto_tool(registry, hooks, std::move(scene_dir));
 }
 

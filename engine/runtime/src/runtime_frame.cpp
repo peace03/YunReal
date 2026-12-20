@@ -201,6 +201,9 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     frame_weather = ecs::active_weather(world.raw());
     weather_frame_info = {};
     weather_frame_pending = false;
+    // Item 208: narrative clues / hints, camera directors (write the camera Transform), telemetry.
+    // No-op without narrative / camera / telemetry components.
+    update_narrative();
     ecs::Transform cam_tr{.position = {0.0f, 1.5f, 5.0f}};
     ecs::Camera cam_cfg{};
     ecs::CameraOffset cam_offset{};
