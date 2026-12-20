@@ -10,6 +10,7 @@
 #include "player_settings.hpp"
 #include "swapchain_blit.hpp"
 
+#include "yunreal/core/fixed_step.hpp"
 #include "yunreal/core/log.hpp"
 #include "yunreal/core/profile.hpp"
 #include "yunreal/platform/window.hpp"
@@ -114,24 +115,39 @@ public:
                 deferred_releases_.push_back(name);
             }
         }
+        const bool injected_mouse = replayer_.mouse_driven();
+        const auto& im = replayer_.mouse();
+        // Item 194: the interaction layer sees every frame's buttons / motion (latched until a
+        // fixed step runs); while it drags a door / drawer / valve the camera script gets no motion.
+        latch_.push(injected_mouse ? im.buttons : real_buttons_, mouse_dx, mouse_dy, wheel_y);
+        const bool captured = runtime.interaction_captures_mouse();
         if (auto* scripts = runtime.script_engine(); scripts != nullptr && !quit) {
             scripts->set_pressed_keys(pressed_keys_);
-            const bool injected_mouse = replayer_.mouse_driven();
-            const auto& im = replayer_.mouse();
             scripts->set_mouse_state({
                 .x = injected_mouse ? im.x : real_x_,
                 .y = injected_mouse ? im.y : real_y_,
                 .buttons = injected_mouse ? im.buttons : real_buttons_,
                 .wheel_x = wheel_x,
                 .wheel_y = wheel_y,
-                .dx = mouse_dx,
-                .dy = mouse_dy,
+                .dx = captured ? 0.0f : mouse_dx,
+                .dy = captured ? 0.0f : mouse_dy,
             });
         }
         return quit;
     }
 
+    /// Mouse input since the last frame that ran fixed steps, for EngineRuntime::set_interaction_input.
+    [[nodiscard]] runtime::InteractionInput take_interaction_input() noexcept {
+        const LatchedInput li = latch_.consume(0, 1);
+        return {.grab_held = (li.held & platform::kInjectedButtonLeft) != 0,
+                .grab_pressed = (li.pressed & platform::kInjectedButtonLeft) != 0,
+                .throw_pressed = (li.pressed & platform::kInjectedButtonRight) != 0,
+                .drag_dx = li.dx,
+                .drag_dy = li.dy};
+    }
+
 private:
+    InputLatch latch_;
     std::vector<platform::Event> events_;
     std::vector<std::string> pressed_keys_; // fed to scripts as ctx.isKeyDown()
     std::vector<std::string> deferred_releases_;
@@ -266,7 +282,8 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
 
     InputPump input;
     bool quit_requested = !loaded;
-    f32 accumulator = 0.0f;
+    FixedStepClock clock(FixedStepConfig{.fixed_dt = opts.fixed_dt, .max_steps = 8u, .max_frame_dt = 0.1f});
+    runtime.set_render_interpolation(opts.interpolate);
     i64 frame_deadline = 0;
     auto prev_time = std::chrono::steady_clock::now();
     FrameLog frame_log; // Phase B2: YR_FRAME_LOG=<csv>
@@ -312,34 +329,31 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
         // ctx.setTimeScale: sim time advances by frame_dt * scale; at 0 only scripts tick
         // (photo-mode free camera) with the real frame time.
         const f32 time_scale = runtime.time_scale();
+        // Item 194: FixedStepClock (60 Hz, <= 8 steps, backlog dropped) + render alpha.
+        const u32 steps = clock.advance(frame_dt, time_scale);
         if (time_scale <= 0.0f) {
-            accumulator = 0.0f;
             if (auto r = step_paused_frame(host, runtime, frame_dt, opts.fixed_dt); !r) {
                 yr::log_error("Paused step failed: " + r.error().message);
                 quit_requested = true;
             }
-        } else {
-            accumulator += frame_dt * time_scale;
         }
 
-        u32 substeps = 0;
         YR_PROFILE_ZONE(zone_sim, "simulation");
-        while (accumulator >= opts.fixed_dt && substeps < 8u) {
+        if (steps > 0u) {
+            runtime.set_interaction_input(input.take_interaction_input(), steps);
+        }
+        for (u32 s = 0; s < steps; ++s) {
             if (auto r = runtime.step_simulation(1u, opts.fixed_dt, opts.seed); !r) {
                 yr::log_error("Simulation step failed: " + r.error().message);
                 quit_requested = true;
                 break;
             }
-            accumulator -= opts.fixed_dt;
-            ++substeps;
             if (runtime.time_scale() <= 0.0f) {
-                accumulator = 0.0f; // paused by a script: drop the remaining backlog
+                clock.reset(); // paused by a script: drop the remaining backlog
                 break;
             }
         }
-        if (substeps == 8u) {
-            accumulator = 0.0f; // drop backlog instead of growing it forever (spiral of death)
-        }
+        runtime.set_render_alpha(clock.alpha());
         if (auto* scripts = runtime.script_engine()) {
             if (const auto lock = scripts->take_mouse_lock_request()) {
                 window->set_relative_mouse_mode(*lock);

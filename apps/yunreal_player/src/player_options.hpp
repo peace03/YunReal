@@ -21,6 +21,7 @@ struct PlayerOptions {
     /// Phase B2: render the scene off-screen at the end of the loading screen (lazy builds and
     /// pipelines before the first gameplay frame). --no-prewarm restores the old first frame.
     bool prewarm = true;
+    bool interpolate = false; ///< item 194: render dynamic bodies / characters between fixed steps
     std::string scene_path = "samples/03_vertical_slice/scenes/arena.yun.scene.json";
     std::string out_dir;
     std::string project_dir;  ///< --project / auto-detected yunreal.project.json folder (UTF-8)

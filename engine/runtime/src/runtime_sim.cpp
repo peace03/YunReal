@@ -4,6 +4,7 @@
 #include "yunreal/ecs/components.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cctype>
 #include <cmath>
 #include <filesystem>
@@ -239,6 +240,7 @@ Result<void> EngineRuntime::Impl::reinit_physics_for_scene(const std::array<f32,
         return res;
     }
     physics_initialized = true;
+    reset_interaction(); // joints / hand body died with the old physics world
     sync_physics(physics_world, world);
 #else
     (void)gravity;
@@ -691,7 +693,10 @@ Result<SimStepResult> EngineRuntime::step_simulation(u32 steps, f32 fixed_dt, u6
     if (impl_->physics_initialized) {
         sync_physics(impl_->physics_world, impl_->world);
     }
+    impl_->interaction_begin_call(); // item 194: no-op for scenes without interaction components
 #endif
+    impl_->physics_step_ms = 0.0;
+    impl_->physics_steps_last = 0;
 
     for (u32 s = 0; s < steps; ++s) {
         // A script may pause mid-call: the remaining steps only tick scripts with real dt.
@@ -725,12 +730,20 @@ Result<SimStepResult> EngineRuntime::step_simulation(u32 steps, f32 fixed_dt, u6
 #ifdef YR_RUNTIME_HAS_PHASE3
         if (impl_->physics_initialized) {
             sync_physics(impl_->physics_world, impl_->world);
+            if (auto r = impl_->interaction_pre_physics(fixed_dt); !r) {
+                return std::unexpected(r.error());
+            }
+            const auto physics_t0 = std::chrono::steady_clock::now();
             if (auto r = impl_->physics_world.step(fixed_dt); !r) {
                 return std::unexpected(r.error());
             }
+            impl_->physics_step_ms +=
+                std::chrono::duration<f64, std::milli>(std::chrono::steady_clock::now() - physics_t0).count();
+            impl_->physics_steps_last += 1;
             if (auto r = impl_->physics_world.sync_to_ecs(impl_->world); !r) {
                 return std::unexpected(r.error());
             }
+            impl_->interaction_post_physics(fixed_dt);
         }
         if (impl_->config.enable_animation) {
             if (auto r = impl_->animation_system.sync_from_ecs(impl_->world, fixed_dt); !r) {

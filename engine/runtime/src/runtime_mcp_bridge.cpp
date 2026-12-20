@@ -444,6 +444,16 @@ void EngineRuntime::Impl::bind_mcp_tools(EngineRuntime& runtime) {
     hooks.weather_set = [this](std::string_view params) -> Result<std::string> { return weather_set_json(params); };
     hooks.weather_get = [this](std::string_view) -> Result<std::string> { return weather_get_json(); };
 
+    // 11d. Item 194: interact.input / interact.status / physics.stats / level.sightline
+    hooks.interact_input = [this, &runtime](std::string_view params) -> Result<std::string> {
+        return interact_input_json(runtime, params);
+    };
+    hooks.interact_status = [this, &runtime](std::string_view params) -> Result<std::string> {
+        return interact_status_json(runtime, params);
+    };
+    hooks.physics_stats = [this](std::string_view) -> Result<std::string> { return physics_stats_json(); };
+    hooks.level_sightline = [this](std::string_view params) -> Result<std::string> { return sightline_json(params); };
+
     // 12. scene.checkpoint
     hooks.checkpoint_scene = [this, snapshot_scene](std::string_view params) -> Result<std::string> {
         auto p = mcp_bridge_detail::parse_params<mcp_bridge_detail::LabelParams>(

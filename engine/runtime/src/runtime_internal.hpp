@@ -20,6 +20,7 @@
 #include "yunreal/animation/animation_system.hpp"
 #include "yunreal/audio/audio_engine.hpp"
 #include "yunreal/physics/physics_world.hpp"
+#include "yunreal/physics_interact/interaction_world.hpp"
 #include "yunreal/render/gpu_particles.hpp"
 #include "yunreal/render/meshlet_pipeline.hpp"
 #include "yunreal/render/rt_gi_pipeline.hpp"
@@ -218,7 +219,51 @@ struct EngineRuntime::Impl {
     u64 audio_listener_entity = 0; // active AudioListener, skipped by the occlusion ray
     /// AudioEngine::update + physics-raycast occlusion query (runtime_audio.cpp).
     [[nodiscard]] Result<void> update_audio(f32 dt);
+
+    // Item 194 (Phase C1): tactile interaction, impact audio, render interpolation samples
+    // (runtime_interact.cpp). Nothing here runs for scenes without Interactable / Interactor /
+    // ImpactAudio, and interpolation samples are only taken while render_interpolation is on.
+    physics_interact::InteractionWorld interaction;
+    bool interaction_in_scene = false;
+    std::optional<ecs::ImpactAudio> impact_cfg; ///< first enabled ImpactAudio of the scene
+    bool impact_events_on = false;
+    f32 impact_tokens = -1.0f; ///< token bucket of max_per_second (< 0 = full on first use)
+    f32 impact_token_time = 0.0f;
+    struct InterpSample {
+        u64 entity = 0;
+        bool rotation = true; ///< characters interpolate position only
+        bool applied = false;
+        ecs::Transform prev{};
+        ecs::Transform cur{};
+    };
+    std::vector<InterpSample> interp_samples;
+    bool interp_applied = false;
+    /// Per step_simulation call, after the first physics sync: finds the scene's interaction /
+    /// impact-audio components and (re)configures physics impact events.
+    void interaction_begin_call();
+    /// Per fixed step, after sync_physics and before PhysicsWorld::step.
+    [[nodiscard]] Result<void> interaction_pre_physics(f32 dt);
+    /// Per fixed step, after PhysicsWorld::sync_to_ecs.
+    void interaction_post_physics(f32 dt);
+    /// Physics world re-created / shut down: forget joints and bodies without touching them.
+    void reset_interaction();
 #endif
+    InteractionInput interaction_input{};
+    u32 interaction_input_steps = 0;
+    bool interaction_input_pending = false;
+    std::vector<InteractionEventInfo> interaction_events;
+    u64 impacts_played = 0;
+    u64 impacts_limited = 0;
+    f64 interact_ms = 0.0;
+    f64 impact_audio_ms = 0.0;
+    f64 impact_audio_ms_max = 0.0;
+    f64 physics_step_ms = 0.0; ///< PhysicsWorld::step CPU of the last step_simulation call
+    u32 physics_steps_last = 0;
+    bool render_interpolation = false;
+    f32 render_alpha = 1.0f;
+    /// render_frame: dynamic bodies / characters at mix(prev, cur, render_alpha); restore after.
+    void apply_render_interpolation();
+    void restore_render_interpolation();
 
     // GPU rendering state
     std::unique_ptr<rhi::IRhiDevice> device;
@@ -355,6 +400,12 @@ struct EngineRuntime::Impl {
     void update_weather_audio();
     [[nodiscard]] Result<std::string> weather_set_json(std::string_view params);
     [[nodiscard]] Result<std::string> weather_get_json();
+    // Item 194 MCP: interact.input / interact.status / physics.stats / level.sightline
+    // (runtime_sightline.cpp).
+    [[nodiscard]] Result<std::string> interact_input_json(EngineRuntime& runtime, std::string_view params);
+    [[nodiscard]] Result<std::string> interact_status_json(EngineRuntime& runtime, std::string_view params);
+    [[nodiscard]] Result<std::string> physics_stats_json();
+    [[nodiscard]] Result<std::string> sightline_json(std::string_view params);
     void update_foliage_render();
     void update_grass_render();
     void update_wetness_render();

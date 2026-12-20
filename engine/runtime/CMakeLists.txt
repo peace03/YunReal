@@ -6,6 +6,7 @@ add_library(yr_runtime STATIC
     src/runtime_grass.cpp
     src/runtime_decal.cpp
     src/runtime_frame.cpp
+    src/runtime_interact.cpp
     src/runtime_material.cpp
     src/runtime_mcp_bridge.cpp
     src/runtime_physics.cpp
@@ -14,6 +15,7 @@ add_library(yr_runtime STATIC
     src/runtime_renderer.cpp
     src/runtime_rt_lighting.cpp
     src/runtime_screenshot.cpp
+    src/runtime_sightline.cpp
     src/runtime_sim.cpp
     src/runtime_streaming.cpp
     src/runtime_streaming_cells.cpp
@@ -49,6 +51,7 @@ if(YR_ENABLE_PHASE3_SUBSYSTEMS)
     target_link_libraries(yr_runtime
         PUBLIC
             yr::physics
+            yr::physics_interact
             yr::animation
             yr::audio
     )

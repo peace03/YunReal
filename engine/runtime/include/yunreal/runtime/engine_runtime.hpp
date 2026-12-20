@@ -181,6 +181,44 @@ struct CameraView {
     bool valid = false; ///< false before the first rendered frame
 };
 
+/// Item 194 (Phase C1): one rendered frame of mouse input for the tactile interaction layer
+/// (ecs::Interactor / ecs::Interactable); the next step_simulation call's steps share it.
+struct InteractionInput {
+    bool grab_held = false;
+    bool grab_pressed = false;  ///< pressed since the previous input (latched by the host)
+    bool throw_pressed = false;
+    f32 drag_dx = 0.0f;         ///< mouse pixels this frame (+x right)
+    f32 drag_dy = 0.0f;         ///< mouse pixels this frame (+y down)
+};
+
+struct InteractionEventInfo {
+    std::string kind; ///< grab_begin | grab_end | thrown | grab_broke | opened | closed | valve_done | plugged | unplugged
+    std::string entity;
+    f32 value = 0.0f;
+};
+
+/// State of the interaction layer after the last step_simulation call (Glaze aggregate).
+struct InteractionInfo {
+    bool active = false; ///< the scene has an Interactable or Interactor
+    std::string interactor;
+    std::string hovered;
+    std::string hovered_kind;
+    std::string grabbed;
+    bool captures_mouse = false; ///< a door / drawer / valve is dragged: do not turn the camera
+    u32 mechanisms = 0;
+    std::array<f32, 3> hand{0.0f, 0.0f, 0.0f};
+    f32 grab_separation_m = 0.0f;
+    f32 grab_force_n = 0.0f;
+    u64 impacts_played = 0;  ///< impact one-shots started (ImpactAudio)
+    u64 impacts_limited = 0; ///< impacts dropped by ImpactAudio.max_per_second
+    f64 interact_ms = 0.0;      ///< interaction CPU of the last step_simulation call
+    f64 impact_audio_ms = 0.0;  ///< impact-to-audio dispatch CPU of the last call (main thread)
+    f64 impact_audio_ms_max = 0.0;
+    bool render_interpolation = false;
+    f32 render_alpha = 1.0f;
+    std::vector<InteractionEventInfo> events; ///< since the last take (newest last, <= 64)
+};
+
 using LiveSyncCallback =
     std::function<void(std::string_view event_name, std::string_view payload_json)>;
 
@@ -228,6 +266,18 @@ public:
     /// input consumption and script queues only. Physics, animation, onFixedUpdate, ECS systems,
     /// particles and sim time stay frozen; eye adaptation keeps using unscaled_dt.
     [[nodiscard]] Result<void> step_paused(f32 unscaled_dt);
+
+    /// Item 194 (Phase C1): input of the next `steps` fixed steps (one rendered frame).
+    void set_interaction_input(const InteractionInput& input, u32 steps);
+    /// Cheap per-frame query: a door / drawer / valve is dragged (the host keeps the camera still).
+    [[nodiscard]] bool interaction_captures_mouse() const noexcept;
+    /// `take_events` empties the event list after copying it.
+    [[nodiscard]] InteractionInfo interaction_info(bool take_events = false);
+    /// Render interpolation (default off: frames render the last fixed step bit-identically).
+    /// On: dynamic bodies and characters render at mix(previous step, last step, alpha).
+    void set_render_interpolation(bool enabled) noexcept;
+    /// Accumulator fraction of the next frame (FixedStepClock::alpha), clamped to [0, 1].
+    void set_render_alpha(f32 alpha) noexcept;
 
     /// Draws UI into the captured `final_ldr` (RGBA8) before readback; arguments are the target
     /// and the capture size.

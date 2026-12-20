@@ -840,6 +840,39 @@ void register_default_tools(IMcpToolRegistry& registry,
         R"({"type":"object","properties":{}})",
         hooks.weather_get, false, false);
     register_hook_tool(
+        "interact.input",
+        "Item 194 tactile interaction: mouse input of one frame for the scene's Interactor (first-person grab "
+        "of Interactable doors, drawers, valves, cable plugs and props). grab_pressed on a hovered Interactable "
+        "grabs it; drag_dx / drag_dy (pixels) move the hand on doors / drawers / valves; grab_held false "
+        "releases; throw_pressed throws a carried prop. steps > 0 runs that many fixed steps now. Returns "
+        "interact.status (events since the last call).",
+        R"({"type":"object","properties":{"grab_held":{"type":"boolean","default":false},"grab_pressed":{"type":"boolean","default":false},"throw_pressed":{"type":"boolean","default":false},"drag_dx":{"type":"number","default":0},"drag_dy":{"type":"number","default":0},"steps":{"type":"integer","minimum":0,"maximum":10000,"default":0},"fixed_dt":{"type":"number","default":0.016666668}}})",
+        hooks.interact_input, true, false);
+    register_hook_tool(
+        "interact.status",
+        "Item 194: interaction state after the last step: interactor, hovered (and its kind), grabbed, "
+        "captures_mouse, mechanisms, hand point, grab separation / force, impact sounds played / rate limited, "
+        "interaction and impact-audio CPU ms, render interpolation, and the events (grab_begin, opened, "
+        "closed, valve_done, plugged, ...) since the last take.",
+        R"({"type":"object","properties":{"take_events":{"type":"boolean","default":true}}})",
+        hooks.interact_status, false, false);
+    register_hook_tool(
+        "physics.stats",
+        "Item 194: physics world statistics: bodies (dynamic / awake), constraints, max linear / angular "
+        "speed, non-finite bodies, impacts of the last step and dropped, PhysicsWorld::step CPU ms of the "
+        "last sim call.",
+        R"({"type":"object","properties":{}})",
+        hooks.physics_stats, false, false);
+    register_hook_tool(
+        "level.sightline",
+        "Item 194 headless level check: from a viewpoint entity (its eye and view direction, or look_at the "
+        "target) reports the target's visible fraction (physics rays to a lattice inside its collider bounds; "
+        "only colliders occlude), screen occupancy of its projected bounds, centre position and framing "
+        "(centered | thirds | free | edge | off_screen) and pass against min_visible / min_occupancy. pairs[] "
+        "checks a route in one call.",
+        R"({"type":"object","properties":{"from":{"type":"string"},"target":{"type":"string"},"look_at":{"type":"boolean","default":false},"pairs":{"type":"array","items":{"type":"object","properties":{"label":{"type":"string"},"from":{"type":"string"},"target":{"type":"string"},"look_at":{"type":"boolean"},"min_visible":{"type":"number","default":0.5},"min_occupancy":{"type":"number","default":0.002}},"required":["from","target"]}},"width":{"type":"integer","default":1920},"height":{"type":"integer","default":1080},"fov_deg":{"type":"number","default":0,"description":"0 = the viewpoint Camera.fov_deg, else 60"},"lattice":{"type":"integer","minimum":2,"maximum":8,"default":4}}})",
+        hooks.level_sightline, false, false);
+    register_hook_tool(
         "scene.checkpoint",
         "Saves a labeled snapshot of the live scene onto the bounded checkpoint stack.",
         R"({"type":"object","properties":{"label":{"type":"string"}}})",

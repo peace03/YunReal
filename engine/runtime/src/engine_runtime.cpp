@@ -236,6 +236,7 @@ void EngineRuntime::shutdown() {
         impl_->physics_world.shutdown();
         impl_->physics_initialized = false;
     }
+    impl_->reset_interaction();
 #endif
 
     impl_->loaded_script_modules.clear();
@@ -278,7 +279,10 @@ Result<RuntimeFrameStats> EngineRuntime::render_frame() {
         return make_error(ErrorCode::InvalidArgument,
                           "EngineRuntime must be initialized before render_frame().");
     }
-    return impl_->render_frame_internal({});
+    impl_->apply_render_interpolation(); // item 194: no-op unless set_render_interpolation(true)
+    auto stats = impl_->render_frame_internal({});
+    impl_->restore_render_interpolation();
+    return stats;
 }
 
 rhi::TextureHandle EngineRuntime::last_lit_texture() const noexcept {

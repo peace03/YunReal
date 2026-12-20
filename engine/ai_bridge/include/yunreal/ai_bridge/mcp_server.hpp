@@ -65,6 +65,12 @@ struct McpEngineHooks {
     /// Item 181 dynamic weather (weather.set / weather.get).
     std::function<Result<std::string>(std::string_view params_json)> weather_set;
     std::function<Result<std::string>(std::string_view params_json)> weather_get;
+    /// Item 194 (Phase C1): tactile interaction input / status, physics statistics and the
+    /// headless level sightline check.
+    std::function<Result<std::string>(std::string_view params_json)> interact_input;
+    std::function<Result<std::string>(std::string_view params_json)> interact_status;
+    std::function<Result<std::string>(std::string_view params_json)> physics_stats;
+    std::function<Result<std::string>(std::string_view params_json)> level_sightline;
     std::function<Result<std::string>(std::string_view params_json)> checkpoint_scene;
     std::function<Result<std::string>(std::string_view params_json)> rollback_scene;
     std::function<Result<std::string>(std::string_view params_json)> run_playtest;

@@ -151,12 +151,22 @@ Result<void> InteractionWorld::pre_step(ecs::World& world, physics::PhysicsWorld
         if (grabbed_entity_ != 0) end_grab(physics, InteractionEventKind::GrabEnd);
         return {};
     }
-    const u32 index = step_index_;
-    step_index_ = (std::min)(step_index_ + 1u, steps_in_frame_);
+    if (step_index_ >= steps_in_frame_) {
+        // The frame's steps are used up (no new input yet): an implicit one-step frame keeps only
+        // the held button, so carried props keep following the view without repeating edges.
+        input_ = InteractionFrameInput{.grab_held = input_.grab_held};
+        steps_in_frame_ = 1;
+        step_index_ = 0;
+    }
+    const u32 index = step_index_++;
     if (index == 0) {
         const View v = view_of(actor, actor.get<ecs::Transform>());
+        // A camera child of the character: the ray must not hit the character's own body.
+        const flecs::entity parent = actor.parent();
+        const bool own_body = actor.has<ecs::RigidBody>() || actor.has<ecs::CharacterController>();
+        const u64 ignore_id = (!own_body && parent.is_valid()) ? parent.id() : actor.id();
         const auto hit = physics.raycast(v.eye, v.forward, (std::max)(cfg.reach_m, 0.01f),
-                                         physics::QueryFilter{.ignore_user_data = actor.id()});
+                                         physics::QueryFilter{.ignore_user_data = ignore_id});
         status_.hovered = 0;
         if (hit) {
             const auto found = mechanisms_.find(hit->user_data);
