@@ -64,9 +64,9 @@ Result<void> EngineRuntime::Impl::CharacterRuntime::update_soft(Instance& inst, 
                 const u32 v = m.embed_vertex[k];
                 if (v >= taken.size() || taken[v]) continue; // overlapping regions: the first one wins
                 taken[v] = 1;
-                const auto& nd = m.embed_nodes[k];
-                embed.push_back({.vertex = v, .nodes = {nd[0] + base, nd[1] + base, nd[2] + base, nd[3] + base},
-                                 .weights = m.embed_weights[k]});
+                render::CharacterSoftEmbed e{.vertex = v, .weights = m.embed_weights[k]};
+                for (u32 q = 0; q < animation::kSoftEmbedNodes; ++q) e.nodes[q] = m.embed_nodes[k][q] + base;
+                embed.push_back(e);
             }
             base += static_cast<u32>(m.rest.size());
             inst.soft_regions.push_back(static_cast<u32>(it - a.soft.begin()));

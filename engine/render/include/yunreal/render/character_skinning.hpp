@@ -34,11 +34,13 @@ struct CharacterSkinView {
     u32 index_count = 0;
 };
 
-/// Item 204: one soft tissue embedded vertex: vertex += sum weights[k] * node_offsets[nodes[k]].
+/// Item 204: one soft tissue embedded vertex: vertex += sum weights[k] * node_offsets[nodes[k]]
+/// (unused slots weight 0).
+inline constexpr u32 kCharacterSoftEmbedNodes = 16;
 struct CharacterSoftEmbed {
     u32 vertex = 0;
-    std::array<u32, 4> nodes{};
-    Vec4 weights{0.0f};
+    std::array<u32, kCharacterSoftEmbedNodes> nodes{};
+    std::array<f32, kCharacterSoftEmbedNodes> weights{};
 };
 
 struct CharacterSkinStats {

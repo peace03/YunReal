@@ -267,8 +267,8 @@ void apply_soft_offsets(const SoftTissueMesh& m, std::span<const Vec4> node_offs
         const u32 v = m.embed_vertex[k];
         if (v >= positions.size()) continue;
         Vec3 off(0.0f);
-        for (int c = 0; c < 4; ++c) {
-            const u32 nd = m.embed_nodes[k][static_cast<usize>(c)];
+        for (u32 c = 0; c < kSoftEmbedNodes; ++c) {
+            const u32 nd = m.embed_nodes[k][c];
             if (nd < node_offsets.size()) off += m.embed_weights[k][c] * Vec3(node_offsets[nd]);
         }
         positions[v] += off;

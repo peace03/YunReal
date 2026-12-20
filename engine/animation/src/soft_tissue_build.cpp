@@ -10,6 +10,7 @@
 #include "rig_voxel.hpp"
 
 #include <algorithm>
+#include <functional>
 #include <cmath>
 #include <limits>
 #include <map>
@@ -39,12 +40,6 @@ constexpr std::array<std::array<u32, 3>, 6> kAxisOrders{{{1, 2, 4}, {1, 4, 2}, {
 
 [[nodiscard]] f32 signed_volume(const Vec3& a, const Vec3& b, const Vec3& c, const Vec3& d) noexcept {
     return glm::dot(b - a, glm::cross(c - a, d - a)) / 6.0f;
-}
-
-[[nodiscard]] Vec4 barycentric(const Vec3& p, const Vec3& a, const Vec3& b, const Vec3& c, const Vec3& d) noexcept {
-    const f32 v = signed_volume(a, b, c, d);
-    if (std::abs(v) < 1e-20f) return Vec4(-1.0f);
-    return Vec4(signed_volume(p, b, c, d), signed_volume(a, p, c, d), signed_volume(a, b, p, d), signed_volume(a, b, c, p)) / v;
 }
 
 struct Lattice {
@@ -301,20 +296,28 @@ Result<SoftTissueMesh> build_region(const CharacterRig& rig, const SkinnedMeshDa
         const Vec3 f = (p - best.origin) / best.h;
         const auto it = cell_index.find({static_cast<i32>(std::floor(f.x)), static_cast<i32>(std::floor(f.y)), static_cast<i32>(std::floor(f.z))});
         if (it == cell_index.end()) continue;
-        Vec4 bb(-1.0f);
-        u32 bt = it->second;
-        for (u32 t = it->second; t < it->second + 6u; ++t) {
-            const auto& tt = out.tets[t];
-            const Vec4 b = barycentric(p, out.rest[tt[0]], out.rest[tt[1]], out.rest[tt[2]], out.rest[tt[3]]);
-            const f32 m = (std::min)({b.x, b.y, b.z, b.w});
-            if (m > (std::min)({bb.x, bb.y, bb.z, bb.w})) {
-                bb = b;
-                bt = t;
-            }
+        // Wendland C2 psi(r) = (1 - r/R)^4 (4 r/R + 1), R = 1.75 h covers the 8 corners of the cell;
+        // nodes past the kept 16 sit at r > 0.88 R where psi < 8e-4.
+        const f32 support = 1.75f * best.h;
+        std::vector<std::pair<f32, u32>> cand;
+        for (u32 i = 0; i < n; ++i) {
+            const f32 x = glm::length(out.rest[i] - p) / support;
+            if (x < 1.0f) cand.emplace_back((1.0f - x) * (1.0f - x) * (1.0f - x) * (1.0f - x) * (4.0f * x + 1.0f), i);
+        }
+        std::ranges::sort(cand, std::greater{});
+        if (cand.size() > kSoftEmbedNodes) cand.resize(kSoftEmbedNodes);
+        f32 total = 0.0f;
+        for (const auto& [w, i] : cand) total += w;
+        if (total <= 0.0f) continue;
+        std::array<u32, kSoftEmbedNodes> nodes{};
+        std::array<f32, kSoftEmbedNodes> weights{};
+        for (usize k = 0; k < cand.size(); ++k) {
+            nodes[k] = cand[k].second;
+            weights[k] = cand[k].first / total * falloff;
         }
         out.embed_vertex.push_back(region[r]);
-        out.embed_nodes.push_back(out.tets[bt]);
-        out.embed_weights.push_back(bb * falloff);
+        out.embed_nodes.push_back(nodes);
+        out.embed_weights.push_back(weights);
     }
     if (out.embed_vertex.empty()) return make_error(ErrorCode::InvalidArgument, "Soft tissue region embeds no vertex.", d.name);
     for (usize k = 0; k < 3; ++k) out.flex[k] = d.flex_joints[k].empty() ? -1 : rig.find(d.flex_joints[k]);

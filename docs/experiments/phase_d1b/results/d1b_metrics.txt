@@ -1,0 +1,41 @@
+﻿D1BMETRIC nedo_gpu_vs_cpu frame=0 max_err_m=6.00e-07 cpu_twin_1um_err_m=2.19e-06 cpu_max_offset_m=0.0077
+D1BMETRIC nedo_gpu_vs_cpu frame=1 max_err_m=4.42e-05 cpu_twin_1um_err_m=1.12e-04 cpu_max_offset_m=0.0190
+D1BMETRIC nedo_gpu_vs_cpu frame=2 max_err_m=2.49e-04 cpu_twin_1um_err_m=1.64e-04 cpu_max_offset_m=0.0176
+D1BMETRIC nedo_gpu_vs_cpu frame=3 max_err_m=2.40e-04 cpu_twin_1um_err_m=2.95e-04 cpu_max_offset_m=0.0144
+D1BMETRIC nedo_gpu_vs_cpu frame=4 max_err_m=5.56e-04 cpu_twin_1um_err_m=4.99e-04 cpu_max_offset_m=0.0124
+D1BMETRIC nedo_gpu_vs_cpu frame=5 max_err_m=1.11e-03 cpu_twin_1um_err_m=6.47e-04 cpu_max_offset_m=0.0116
+D1BMETRIC nedo_gpu_vs_cpu frame=6 max_err_m=1.07e-03 cpu_twin_1um_err_m=1.14e-03 cpu_max_offset_m=0.0096
+D1BMETRIC nedo_gpu_vs_cpu frame=7 max_err_m=5.60e-04 cpu_twin_1um_err_m=1.02e-03 cpu_max_offset_m=0.0117
+D1BMETRIC gpu_embed entries=3292 nodes=337 max_err_m=4.77e-07 plain_err_m=4.77e-07 max_vertex_offset_m=0.0111
+D1BMETRIC nedo_compare solver=nedo param=5 ms_p50=2.3072 ms_p99=4.6331 ms_max=9.8712 max_offset_m=0.0935 rest_rms_mps=0.00006 explosions=0 inverted=7984 lbs_inverted=8074 penetrating_samples=34 lbs_penetrating=24 gpu_ms_p50=1.0260 gpu_ms_p99=2.2644 prep_ms_p50=0.0833 dispatches=17 regions=4 begin/grad/encode/block_ms=0.0049/0.2076/0.3897/0.3856
+D1BMETRIC nedo_compare solver=nedo param=10 ms_p50=4.1776 ms_p99=7.5992 ms_max=9.6047 max_offset_m=0.0728 rest_rms_mps=0.00004 explosions=0 inverted=8080 lbs_inverted=8074 penetrating_samples=25 lbs_penetrating=24 gpu_ms_p50=2.3169 gpu_ms_p99=4.4961 prep_ms_p50=0.0826 dispatches=32 regions=4 begin/grad/encode/block_ms=0.0048/0.9488/0.3184/1.1083
+D1BMETRIC nedo_compare solver=nedo param=15 ms_p50=6.2739 ms_p99=9.5291 ms_max=10.2292 max_offset_m=0.0705 rest_rms_mps=0.00003 explosions=0 inverted=8071 lbs_inverted=8074 penetrating_samples=24 lbs_penetrating=24 gpu_ms_p50=3.8458 gpu_ms_p99=5.8468 prep_ms_p50=0.0863 dispatches=47 regions=4 begin/grad/encode/block_ms=0.0049/1.2962/0.4796/2.1338
+D1BMETRIC nedo_compare solver=xpbd param=4 ms_p50=0.2480 ms_p99=0.3438 ms_max=0.4264 max_offset_m=0.0535 rest_rms_mps=0.00011 explosions=0 inverted=8163 lbs_inverted=8074 penetrating_samples=24 lbs_penetrating=24 cpu_four_regions=1
+D1BMETRIC xpbd region=face substeps=2 tets=198 step_us_mean=20.0 step_us_max=53.7 max_offset_m=0.0635 walk/shake/flex_offset_m=0.0132/0.0635/0.0202 rest_rms_mps=0.00004 volume=[0.952,1.006] activation_max=0.00 explosions=0 inverted=0 lbs_inverted=0 core_contacts=115 penetrating_samples=0 lbs_penetrating=0 embedded=2874 sleeping_frames=266
+D1BMETRIC xpbd region=biceps_l substeps=2 tets=198 step_us_mean=31.2 step_us_max=71.7 max_offset_m=0.0324 walk/shake/flex_offset_m=0.0147/0.0324/0.0164 rest_rms_mps=0.00003 volume=[0.928,0.996] activation_max=1.00 explosions=0 inverted=3140 lbs_inverted=2971 core_contacts=212 penetrating_samples=12 lbs_penetrating=12 embedded=172 sleeping_frames=159
+D1BMETRIC xpbd region=biceps_r substeps=2 tets=198 step_us_mean=29.1 step_us_max=75.4 max_offset_m=0.0393 walk/shake/flex_offset_m=0.0179/0.0294/0.0393 rest_rms_mps=0.00003 volume=[0.915,1.012] activation_max=1.00 explosions=0 inverted=5007 lbs_inverted=5103 core_contacts=396 penetrating_samples=12 lbs_penetrating=12 embedded=172 sleeping_frames=159
+D1BMETRIC xpbd region=belly substeps=2 tets=198 step_us_mean=22.4 step_us_max=54.3 max_offset_m=0.0397 walk/shake/flex_offset_m=0.0108/0.0397/0.0162 rest_rms_mps=0.00004 volume=[0.984,0.998] activation_max=0.00 explosions=0 inverted=0 lbs_inverted=0 core_contacts=656 penetrating_samples=0 lbs_penetrating=0 embedded=74 sleeping_frames=267
+D1BMETRIC xpbd region=face substeps=4 tets=198 step_us_mean=39.4 step_us_max=139.8 max_offset_m=0.0535 walk/shake/flex_offset_m=0.0137/0.0535/0.0195 rest_rms_mps=0.00011 volume=[0.991,1.004] activation_max=0.00 explosions=0 inverted=0 lbs_inverted=0 core_contacts=326 penetrating_samples=0 lbs_penetrating=0 embedded=2874 sleeping_frames=262
+D1BMETRIC xpbd region=biceps_l substeps=4 tets=198 step_us_mean=55.3 step_us_max=689.7 max_offset_m=0.0279 walk/shake/flex_offset_m=0.0135/0.0279/0.0217 rest_rms_mps=0.00009 volume=[0.948,0.999] activation_max=1.00 explosions=0 inverted=3150 lbs_inverted=2971 core_contacts=782 penetrating_samples=12 lbs_penetrating=12 embedded=172 sleeping_frames=159
+D1BMETRIC xpbd region=biceps_r substeps=4 tets=198 step_us_mean=51.2 step_us_max=447.6 max_offset_m=0.0352 walk/shake/flex_offset_m=0.0170/0.0160/0.0352 rest_rms_mps=0.00007 volume=[0.934,0.983] activation_max=1.00 explosions=0 inverted=5013 lbs_inverted=5103 core_contacts=1097 penetrating_samples=12 lbs_penetrating=12 embedded=172 sleeping_frames=159
+D1BMETRIC xpbd region=belly substeps=4 tets=198 step_us_mean=35.4 step_us_max=94.0 max_offset_m=0.0386 walk/shake/flex_offset_m=0.0095/0.0386/0.0145 rest_rms_mps=0.00011 volume=[0.987,0.997] activation_max=0.00 explosions=0 inverted=0 lbs_inverted=0 core_contacts=1814 penetrating_samples=0 lbs_penetrating=0 embedded=74 sleeping_frames=262
+D1BMETRIC xpbd region=face substeps=8 tets=198 step_us_mean=69.1 step_us_max=146.9 max_offset_m=0.0507 walk/shake/flex_offset_m=0.0136/0.0507/0.0179 rest_rms_mps=0.00025 volume=[0.999,1.003] activation_max=0.00 explosions=0 inverted=0 lbs_inverted=0 core_contacts=716 penetrating_samples=0 lbs_penetrating=0 embedded=2874 sleeping_frames=257
+D1BMETRIC xpbd region=biceps_l substeps=8 tets=198 step_us_mean=87.1 step_us_max=162.3 max_offset_m=0.0280 walk/shake/flex_offset_m=0.0125/0.0142/0.0280 rest_rms_mps=0.00016 volume=[0.966,0.993] activation_max=1.00 explosions=0 inverted=3110 lbs_inverted=2971 core_contacts=1853 penetrating_samples=12 lbs_penetrating=12 embedded=172 sleeping_frames=159
+D1BMETRIC xpbd region=biceps_r substeps=8 tets=198 step_us_mean=86.2 step_us_max=148.4 max_offset_m=0.0543 walk/shake/flex_offset_m=0.0245/0.0229/0.0543 rest_rms_mps=0.00025 volume=[0.959,0.996] activation_max=1.00 explosions=0 inverted=5017 lbs_inverted=5103 core_contacts=2099 penetrating_samples=12 lbs_penetrating=12 embedded=172 sleeping_frames=159
+D1BMETRIC xpbd region=belly substeps=8 tets=198 step_us_mean=61.1 step_us_max=335.6 max_offset_m=0.0411 walk/shake/flex_offset_m=0.0098/0.0411/0.0123 rest_rms_mps=0.00045 volume=[0.989,0.999] activation_max=0.00 explosions=0 inverted=0 lbs_inverted=0 core_contacts=4075 penetrating_samples=0 lbs_penetrating=0 embedded=74 sleeping_frames=257
+D1BMETRIC lattice region=face cell_m=0.0491 tets=198 nodes=82 free=36 pinned=46 edges=351 embedded=2874 core_r_m=0.0369 volume_l=3.914 rec_err_m=2.4e-07 build_ms=57.2
+D1BMETRIC lattice region=biceps_l cell_m=0.0461 tets=198 nodes=84 free=33 pinned=51 edges=357 embedded=172 core_r_m=0.0205 volume_l=3.229 rec_err_m=2.4e-07 build_ms=51.9
+D1BMETRIC lattice region=biceps_r cell_m=0.0464 tets=198 nodes=88 free=33 pinned=55 edges=367 embedded=172 core_r_m=0.0205 volume_l=3.291 rec_err_m=2.4e-07 build_ms=58.7
+D1BMETRIC lattice region=belly cell_m=0.0614 tets=198 nodes=83 free=29 pinned=54 edges=354 embedded=74 core_r_m=0.0948 volume_l=7.634 rec_err_m=1.2e-07 build_ms=59.6
+D1BMETRIC nedo_torch_check torch=2.16.0+cpu nodes=48 log_scale_err=4.77e-07 update_err=1.01e-08 update_peak=2.87e-03
+D1BMETRIC activation a=0.0 flex_deg=100 volume_ratio=0.9509 lbs_volume_ratio=0.8200 max_offset_m=0.0224 moved_by_activation_m=0.0000
+D1BMETRIC activation a=1.0 flex_deg=100 volume_ratio=0.9488 lbs_volume_ratio=0.8200 max_offset_m=0.0215 moved_by_activation_m=0.0028
+D1BMETRIC bind_rest region=face max_offset_m=5.96e-07 volume_ratio=1.0000 lbs_volume_ratio=1.0000
+D1BMETRIC idle_rest region=face max_offset_m=3.97e-04 volume_ratio=1.0009 lbs_volume_ratio=1.0035
+D1BMETRIC bind_rest region=biceps_l max_offset_m=8.60e-07 volume_ratio=1.0000 lbs_volume_ratio=1.0000
+D1BMETRIC idle_rest region=biceps_l max_offset_m=6.62e-03 volume_ratio=0.9861 lbs_volume_ratio=0.9406
+D1BMETRIC bind_rest region=biceps_r max_offset_m=0.00e+00 volume_ratio=1.0000 lbs_volume_ratio=1.0000
+D1BMETRIC idle_rest region=biceps_r max_offset_m=9.72e-03 volume_ratio=0.9798 lbs_volume_ratio=0.9131
+D1BMETRIC bind_rest region=belly max_offset_m=0.00e+00 volume_ratio=1.0000 lbs_volume_ratio=1.0000
+D1BMETRIC idle_rest region=belly max_offset_m=2.05e-03 volume_ratio=0.9961 lbs_volume_ratio=0.9883
+All tests passed (28758 assertions in 8 test cases)

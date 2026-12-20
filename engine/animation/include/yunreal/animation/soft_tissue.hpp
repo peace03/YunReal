@@ -68,6 +68,11 @@ struct SoftTissueParams {
 [[nodiscard]] Result<std::vector<SoftTissueRegionDesc>> default_soft_tissue_regions(const CharacterRig& rig);
 
 /// Embedded tetrahedral lattice of one region (bind space).
+/// Nodes per embedded vertex: Shepard average of the lattice nodes within 1.75 cells (Wendland C2
+/// kernel), the largest weights kept. Smooth across tetrahedra (a single-tet barycentric embedding
+/// creases the surface along the lattice facets).
+inline constexpr u32 kSoftEmbedNodes = 16;
+
 struct SoftTissueMesh {
     std::string name;
     f32 cell_m = 0.0f;
@@ -80,8 +85,8 @@ struct SoftTissueMesh {
     std::vector<f32> tet_volume;                  ///< bind volume (m^3)
     std::vector<std::array<u32, 2>> edges;        ///< unique tetrahedron edges
     std::vector<u32> embed_vertex;                ///< surface vertex index
-    std::vector<std::array<u32, 4>> embed_nodes;  ///< tet nodes of that vertex
-    std::vector<Vec4> embed_weights;              ///< barycentric x falloff
+    std::vector<std::array<u32, kSoftEmbedNodes>> embed_nodes;   ///< lattice nodes of that vertex
+    std::vector<std::array<f32, kSoftEmbedNodes>> embed_weights; ///< smooth weights x falloff (0 = unused)
     u32 core_joint = 0, core_end_joint = 0;       ///< capsule ends (bind heads; end may use end_offset)
     Vec3 core_a{0.0f}, core_b{0.0f};              ///< bind-space capsule segment
     f32 core_radius = 0.0f;

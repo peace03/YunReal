@@ -1,6 +1,6 @@
 // Item 204 soft tissue embedding: after cs_skin wrote this frame's skinned vertices, every embedded
-// vertex adds the barycentric blend of its tetrahedron's node offsets (model space, XPBD solver on
-// the CPU). Only positions change; the previous-position buffer already holds last frame's final
+// vertex adds the smooth (Shepard, Wendland C2) blend of up to 16 lattice node offsets (model space,
+// XPBD solver on the CPU). Only positions change; the previous-position buffer already holds last frame's final
 // position (cs_skin copied it), so the deformation motion vector includes the soft motion.
 
 struct Constants {
@@ -8,8 +8,8 @@ struct Constants {
 };
 
 struct Embed {
-    uint4 nodes;
-    float4 weights;
+    uint4 nodes[4];
+    float4 weights[4];
     uint4 vertex; // x vertex index
 };
 
@@ -28,8 +28,8 @@ void cs_soft_embed(uint3 id : SV_DispatchThreadID) {
     const uint last = g_c.counts.y - 1u;
     float3 off = float3(0.0f);
     [unroll]
-    for (uint k = 0; k < 4; ++k) {
-        off += e.weights[k] * g_offsets[min(e.nodes[k], last)].xyz;
+    for (uint k = 0; k < 16; ++k) {
+        off += e.weights[k / 4u][k % 4u] * g_offsets[min(e.nodes[k / 4u][k % 4u], last)].xyz;
     }
     const uint base = e.vertex.x * 12u;
     g_vertices[base] += off.x;

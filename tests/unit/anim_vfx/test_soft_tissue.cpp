@@ -95,25 +95,36 @@ TEST_CASE("Soft tissue: embedded Freudenthal lattice of the four android regions
         }
         // Six Kuhn tets tile each cube exactly.
         CHECK(std::abs(vol - static_cast<f64>(m.tets.size() / 6u) * std::pow(m.cell_m, 3.0)) < 1e-6 * vol + 1e-12);
-        f32 worst_rec = 0.0f, worst_neg = 0.0f;
+        // Smooth embedding: non-negative Shepard weights summing to the falloff (<= 1), >= 4 nodes;
+        // the weighted node centroid stays within the cell (Shepard is not linear-precise).
+        f32 worst_rec = 0.0f, worst_neg = 0.0f, max_sum = 0.0f;
+        u32 min_nodes = kSoftEmbedNodes;
         for (usize k = 0; k < m.embed_vertex.size(); ++k) {
-            const Vec4 w = m.embed_weights[k];
-            const f32 sum = w.x + w.y + w.z + w.w;
-            REQUIRE(sum > 0.0f);
-            const Vec4 b = w / sum;
+            f32 sum = 0.0f;
+            u32 used = 0;
             Vec3 rec(0.0f);
-            for (int c = 0; c < 4; ++c) rec += b[c] * m.rest[m.embed_nodes[k][static_cast<usize>(c)]];
-            worst_rec = (std::max)(worst_rec, glm::length(rec - asset->rig.meshes[0].positions[m.embed_vertex[k]]));
-            worst_neg = (std::min)({worst_neg, b.x, b.y, b.z, b.w});
+            for (u32 c = 0; c < kSoftEmbedNodes; ++c) {
+                const f32 w = m.embed_weights[k][c];
+                sum += w;
+                used += w > 0.0f ? 1u : 0u;
+                worst_neg = (std::min)(worst_neg, w);
+                rec += w * m.rest[m.embed_nodes[k][c]];
+            }
+            REQUIRE(sum > 0.0f);
+            max_sum = (std::max)(max_sum, sum);
+            min_nodes = (std::min)(min_nodes, used);
+            worst_rec = (std::max)(worst_rec, glm::length(rec / sum - asset->rig.meshes[0].positions[m.embed_vertex[k]]));
         }
-        CHECK(worst_rec < 1e-4f);
-        CHECK(worst_neg > -1e-3f);
+        CHECK(worst_neg >= 0.0f);
+        CHECK(max_sum <= 1.0f + 1e-5f);
+        CHECK(min_nodes >= 4u);
+        CHECK(worst_rec < m.cell_m);
         u32 pinned = 0;
         for (u8 p : m.pinned) pinned += p;
         std::printf("D1BMETRIC lattice region=%s cell_m=%.4f tets=%zu nodes=%zu free=%u pinned=%u edges=%zu embedded=%zu "
-                    "core_r_m=%.4f volume_l=%.3f rec_err_m=%.1e build_ms=%.1f\n",
+                    "core_r_m=%.4f volume_l=%.3f centroid_err_m=%.1e min_nodes=%u build_ms=%.1f\n",
                     m.name.c_str(), m.cell_m, m.tets.size(), m.rest.size(), m.free_nodes, pinned, m.edges.size(),
-                    m.embed_vertex.size(), m.core_radius, vol * 1000.0, worst_rec, ms);
+                    m.embed_vertex.size(), m.core_radius, vol * 1000.0, worst_rec, min_nodes, ms);
     }
     CHECK(parse_soft_tissue_list("all").size() == 4u);
     CHECK(parse_soft_tissue_list(" face, belly ,face").size() == 2u);
@@ -215,9 +226,9 @@ TEST_CASE("Soft tissue: GPU embedding after skinning matches the CPU reference",
     u32 base = 0;
     for (const SoftTissueMesh& m : regions) {
         for (usize k = 0; k < m.embed_vertex.size(); ++k) {
-            const auto& n = m.embed_nodes[k];
-            embed.push_back({.vertex = m.embed_vertex[k], .nodes = {n[0] + base, n[1] + base, n[2] + base, n[3] + base},
-                             .weights = m.embed_weights[k]});
+            render::CharacterSoftEmbed e{.vertex = m.embed_vertex[k], .weights = m.embed_weights[k]};
+            for (u32 c = 0; c < kSoftEmbedNodes; ++c) e.nodes[c] = m.embed_nodes[k][c] + base;
+            embed.push_back(e);
         }
         base += static_cast<u32>(m.rest.size());
     }

@@ -15,11 +15,11 @@ namespace yr::render {
 namespace {
 
 struct SoftEmbedGpu {
-    std::array<u32, 4> nodes;
-    std::array<f32, 4> weights;
+    std::array<u32, kCharacterSoftEmbedNodes> nodes;
+    std::array<f32, kCharacterSoftEmbedNodes> weights;
     std::array<u32, 4> vertex;
 };
-static_assert(sizeof(SoftEmbedGpu) == 48);
+static_assert(sizeof(SoftEmbedGpu) == 144);
 
 } // namespace
 
@@ -110,12 +110,12 @@ Result<void> CharacterSkinning::set_soft_embedding(u32 instance_id, std::span<co
             return make_error(ErrorCode::InvalidArgument, "Soft embedding vertex out of range or repeated.");
         }
         seen[e.vertex] = 1;
-        for (int k = 0; k < 4; ++k) {
-            if (e.nodes[static_cast<usize>(k)] >= node_count || !std::isfinite(e.weights[k])) {
+        for (u32 k = 0; k < kCharacterSoftEmbedNodes; ++k) {
+            if (e.nodes[k] >= node_count || !std::isfinite(e.weights[k])) {
                 return make_error(ErrorCode::InvalidArgument, "Soft embedding node out of range or weight not finite.");
             }
         }
-        gpu[i] = {e.nodes, {e.weights.x, e.weights.y, e.weights.z, e.weights.w}, {e.vertex, 0u, 0u, 0u}};
+        gpu[i] = {e.nodes, e.weights, {e.vertex, 0u, 0u, 0u}};
     }
     if (auto r = s.ensure_soft_pipeline(); !r) return r;
     auto b = s.device->create_buffer({.size_bytes = gpu.size() * sizeof(SoftEmbedGpu), .storage_buffer = true,
