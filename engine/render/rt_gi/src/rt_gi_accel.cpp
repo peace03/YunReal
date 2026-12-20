@@ -54,19 +54,25 @@ Result<void> RtGiPipeline::build_acceleration_structures(rhi::IRhiDevice& device
         const RtBlasKey key{d.vertex_buffer.index, d.vertex_buffer.generation,
                             d.index_buffer.index, d.index_buffer.generation};
         auto it = s.blas_cache.find(key);
+        const bool deforming = d.update != RtGeometryUpdate::Static;
         if (it == s.blas_cache.end()) {
-            // ponytail: static geometry, built once per mesh; add refit when meshes deform.
+            // Static geometry is built once per mesh; deforming geometry (item 202) refits or
+            // rebuilds below every call.
             auto blas = device.create_bottom_level_as(
                 {.geometries = {{.vertex_buffer = d.vertex_buffer,
                                  .vertex_stride_bytes = d.vertex_stride_bytes,
                                  .vertex_count = d.vertex_count,
                                  .index_buffer = d.index_buffer,
                                  .index_count = d.index_count}},
-                 .debug_name = "rt_gi_blas"});
+                 .prefer_fast_trace = !deforming,
+                 .allow_update = d.update == RtGeometryUpdate::Refit,
+                 .debug_name = deforming ? "rt_gi_blas_deform" : "rt_gi_blas"});
             if (!blas) {
                 return std::unexpected(blas.error());
             }
-            it = s.blas_cache.emplace(key, Impl::BlasEntry{.blas = *blas}).first;
+            it = s.blas_cache
+                     .emplace(key, Impl::BlasEntry{.blas = *blas, .allow_update = d.update == RtGeometryUpdate::Refit})
+                     .first;
         }
         auto& entry = it->second;
         entry.last_used_tick = tick;
@@ -75,8 +81,18 @@ Result<void> RtGiPipeline::build_acceleration_structures(rhi::IRhiDevice& device
         if (device.completed_submission_count() < entry.built_epoch || entry.built_epoch == 0) {
             if (recorded_this_call.insert(key).second) {
                 cmd_list.build_bottom_level_as(entry.blas);
+                ++s.stats.blas_builds;
             }
             entry.built_epoch = device.completed_submission_count() + 1;
+        } else if (deforming && recorded_this_call.insert(key).second) {
+            // Known-built: refit in place (or rebuild for the comparison mode).
+            if (d.update == RtGeometryUpdate::Refit && entry.allow_update) {
+                cmd_list.update_bottom_level_as(entry.blas);
+                ++s.stats.blas_refits;
+            } else {
+                cmd_list.build_bottom_level_as(entry.blas);
+                ++s.stats.blas_builds;
+            }
         }
 
         rhi::TlasInstanceDesc inst{.blas = entry.blas,

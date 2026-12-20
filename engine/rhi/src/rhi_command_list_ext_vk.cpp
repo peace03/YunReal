@@ -232,7 +232,11 @@ void RhiCommandListVk::dispatch_mesh_indirect(BufferHandle indirect_buffer, u64 
     current_pass_draw_calls_ += max_draw_count;
 }
 
-void RhiCommandListVk::build_bottom_level_as(AccelStructHandle blas) {
+void RhiCommandListVk::build_bottom_level_as(AccelStructHandle blas) { record_blas_build(blas, false); }
+
+void RhiCommandListVk::update_bottom_level_as(AccelStructHandle blas) { record_blas_build(blas, true); }
+
+void RhiCommandListVk::record_blas_build(AccelStructHandle blas, bool update) {
     if (recorded_error_.has_value() ||
         !check_feature(device_.capabilities().ray_query_supported, "Ray query")) {
         return;
@@ -261,8 +265,13 @@ void RhiCommandListVk::build_bottom_level_as(AccelStructHandle blas) {
     retained_resources_.push_back(as->as);
 
     nvrhi::rt::AccelStructHandle handle = as->as;
-    const auto flags = as->blas_desc.prefer_fast_trace ? nvrhi::rt::AccelStructBuildFlags::PreferFastTrace
-                                                       : nvrhi::rt::AccelStructBuildFlags::PreferFastBuild;
+    auto flags = as->blas_desc.prefer_fast_trace ? nvrhi::rt::AccelStructBuildFlags::PreferFastTrace
+                                                 : nvrhi::rt::AccelStructBuildFlags::PreferFastBuild;
+    if (as->blas_desc.allow_update) {
+        flags = flags | nvrhi::rt::AccelStructBuildFlags::AllowUpdate;
+        // Refit only an AS this list or an earlier one built (the caller tracks that).
+        if (update) flags = flags | nvrhi::rt::AccelStructBuildFlags::PerformUpdate;
+    }
     recorded_ops_.push_back([handle, geometries = std::move(*geos), flags](nvrhi::ICommandList& cmd) {
         cmd.buildBottomLevelAccelStruct(handle, geometries.data(), geometries.size(), flags);
     });

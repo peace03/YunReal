@@ -1,0 +1,327 @@
+// Item 202 (Phase D1-a): runtime glue of the character core. SkinnedCharacter entities follow their
+// waypoint path (walk / stop with distance matching / reach with time warping), are posed by
+// animation::CharacterAnimator (warping, foot IK on the physics ground, URO by screen height) and
+// skinned on the GPU by render::CharacterSkinning in the "character_skinning" pass, which runs
+// first in the frame so the G-Buffer, the CSM cascades and the RT BLAS refit read this frame's
+// vertices. VatCrowd entities bake their clip once and draw as one instanced VAT draw. A scene
+// without either component never creates the state object, the pass or any GPU resource.
+
+
+#include "runtime_character_state.hpp"
+
+#include "yunreal/ecs/transform_math.hpp"
+
+#ifdef YR_RUNTIME_HAS_PHASE3
+#include "yunreal/asset/mesh_lod.hpp"
+#endif
+
+#include <spdlog/spdlog.h>
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+
+namespace yr::runtime {
+
+#ifdef YR_RUNTIME_HAS_PHASE3
+
+using namespace character_detail;
+
+Result<EngineRuntime::Impl::CharacterRuntime::Asset*> EngineRuntime::Impl::CharacterRuntime::asset(
+const std::filesystem::path& scene_dir, const std::string& rel) {
+    const std::string key = key_of(scene_dir / from_utf8(rel));
+    if (auto it = assets.find(key); it != assets.end()) return &it->second;
+    const auto l0 = std::chrono::steady_clock::now();
+    // One-time cost (GLB parse, mesh LODs, GPU upload): counted in load_ms, not in animate_ms.
+    struct Timer {
+        f64& acc;
+        std::chrono::steady_clock::time_point t0;
+        ~Timer() { acc += std::chrono::duration<f64, std::milli>(std::chrono::steady_clock::now() - t0).count(); }
+    } timer{load_ms, l0};
+    auto a = animation::load_character_asset(from_utf8(key));
+    if (!a) return std::unexpected(a.error());
+    const animation::SkinnedMeshData& m = (*a)->rig.meshes.front();
+    Asset out{.asset = *a};
+    {
+        asset::MeshAsset src;
+        src.vertices.resize(m.positions.size());
+        for (usize i = 0; i < m.positions.size(); ++i) src.vertices[i].position = {m.positions[i].x, m.positions[i].y, m.positions[i].z};
+        src.indices = m.indices;
+        const asset::MeshLods lods = asset::generate_mesh_lods(
+            src, {.min_triangles = 2000, .target_ratio = {0.3f, 0.1f}, .target_error = {0.02f, 0.08f}});
+        out.indices = m.indices;
+        out.indices.insert(out.indices.end(), lods.indices.begin(), lods.indices.end());
+        const u32 n0 = static_cast<u32>(m.indices.size());
+        for (u32 l = 0; l < 3u; ++l) {
+            out.lod[l] = lods.parts.empty() ? std::array<u32, 2>{0u, n0}
+                                            : std::array<u32, 2>{lods.parts[0][l].first_index, lods.parts[0][l].index_count};
+        }
+    }
+    auto mesh = skinning.add_mesh({.positions = m.positions, .normals = m.normals, .joints = m.joints,
+                                   .weights = m.weights, .indices = out.indices},
+                                  (*a)->crig.joint_count());
+    if (!mesh) return std::unexpected(mesh.error());
+    out.mesh_id = *mesh;
+    return &assets.emplace(key, std::move(out)).first->second;
+}
+
+void EngineRuntime::Impl::CharacterRuntimeDeleter::operator()(CharacterRuntime* p) const noexcept { delete p; }
+
+void EngineRuntime::Impl::release_characters() { characters.reset(); }
+
+Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& view,
+                                                    std::vector<render::PbrDrawItem>& draws,
+                                                    std::vector<render::RtDrawItem>* rt) {
+    flecs::world& w = world.raw();
+    bool any = false;
+    w.each([&](const ecs::SkinnedCharacter& c) { any |= c.enabled && !c.character.empty(); });
+    w.each([&](const ecs::VatCrowd& c) { any |= c.enabled && !c.character.empty() && c.count > 0; });
+    if (!any) {
+        if (characters) release_characters(); // scene changed: nothing left to draw
+        return {};
+    }
+    if (!device) return {};
+    if (!characters) {
+        characters.reset(new CharacterRuntime());
+        characters->device = device.get();
+        if (auto r = characters->skinning.initialize(*device); !r) {
+            characters->failed = true;
+            characters->error = describe(r.error());
+            spdlog::warn("Characters disabled for this scene: {}", characters->error);
+        }
+    }
+    CharacterRuntime& cr = *characters;
+    cr.pass_needed = false;
+    if (cr.failed) return {};
+    const auto t0 = std::chrono::steady_clock::now();
+    const f64 load0 = cr.load_ms + cr.vat_bake_ms;
+    const f32 dt = cr.last_sim_time < 0.0f ? 0.0f : std::clamp(sim_time_seconds - cr.last_sim_time, 0.0f, 10.0f);
+    cr.last_sim_time = sim_time_seconds;
+    ++cr.frame;
+
+    // Ground under a point: physics ray down (static level geometry), else the given fallback height.
+    const auto ground = [&](const Vec3& from, f32 max_dist) -> std::optional<animation::GroundHit> {
+        if (!physics_initialized) return std::nullopt;
+        auto hit = physics_world.raycast(from, Vec3(0.0f, -1.0f, 0.0f), max_dist);
+        if (!hit) return std::nullopt;
+        return animation::GroundHit{.point = hit->point, .normal = hit->normal};
+    };
+
+    std::optional<Error> err;
+    w.each([&](flecs::entity e, ecs::SkinnedCharacter& c, ecs::Transform& tr) {
+        if (err || !c.enabled || c.character.empty()) return;
+        auto a = cr.asset(active_scene_dir, c.character);
+        if (!a) {
+            err = a.error();
+            return;
+        }
+        auto& inst = cr.instances[e.id()];
+        if (!inst.anim || inst.key != (*a)->asset->path) {
+            if (inst.anim) cr.skinning.remove_instance(inst.skin);
+            auto s = cr.skinning.add_instance((*a)->mesh_id);
+            if (!s) {
+                err = s.error();
+                return;
+            }
+            inst = {};
+            inst.key = (*a)->asset->path;
+            inst.anim = std::make_unique<animation::CharacterAnimator>((*a)->asset);
+            inst.skin = *s;
+        }
+        inst.seen = cr.frame;
+        const animation::CharacterAsset& asset = *(*a)->asset;
+
+        // Path following (gameplay): feet position, facing, speed, stop distance.
+        Vec3 p(tr.position[0], tr.position[1], tr.position[2]);
+        if (!inst.facing_init) {
+            inst.facing = glm::radians(tr.rotation_euler_deg[1]);
+            inst.facing_init = true;
+        }
+        animation::AnimatorInput in{};
+        f32 travel = inst.facing;
+        const f32 stop_len = asset.stop && !asset.stop->distance_m.empty() ? asset.stop->distance_m.back() : 0.0f;
+        // Sub-stepped at 30 Hz so a long sim.step (MCP) walks the path like the game loop would.
+        for (f32 left = c.path.empty() ? 0.0f : dt; left > 0.0f;) {
+            const f32 h = (std::min)(left, 1.0f / 30.0f);
+            left -= h;
+            in.speed_mps = 0.0f;
+            in.stopping = false;
+            in.reach = false;
+            c.waypoint = (std::min)(c.waypoint, static_cast<u32>(c.path.size() - 1u));
+            const Vec3 target(c.path[c.waypoint][0], p.y, c.path[c.waypoint][2]);
+            const Vec3 to = target - p;
+            const f32 dist = glm::length(Vec3(to.x, 0.0f, to.z));
+            const bool last = !c.loop && c.waypoint + 1u == c.path.size();
+            if (dist > 1e-3f) travel = std::atan2(to.x, to.z);
+            if (inst.pause_left > 0.0f) {
+                inst.pause_left -= h;
+            } else if (last && dist <= stop_len + 1e-3f) {
+                // Distance matching: decelerate over the stop clip's travel, the clip follows the distance.
+                const f32 v = c.speed_mps * std::clamp(dist / (std::max)(stop_len, 1e-3f), 0.2f, 1.0f);
+                const f32 step = (std::min)(dist, v * h);
+                if (dist > 1e-3f) p += glm::normalize(Vec3(to.x, 0.0f, to.z)) * step;
+                in.stopping = true;
+                in.stop_remaining_m = (std::max)(0.0f, dist - step);
+            } else if (dist > 1e-3f) {
+                const f32 step = (std::min)(dist, c.speed_mps * h);
+                p += glm::normalize(Vec3(to.x, 0.0f, to.z)) * step;
+                in.speed_mps = c.speed_mps;
+                if (step >= dist - 1e-4f && !last) {
+                    c.waypoint = (c.waypoint + 1u) % static_cast<u32>(c.path.size());
+                    inst.pause_left = c.pause_s;
+                }
+            }
+            if (last && dist <= 1e-3f && c.reach_at_end && !inst.reached) {
+                in.reach = true;
+                in.time_to_contact = (std::max)(0.0f, c.reach_contact_s - inst.reach_timer);
+                inst.reach_timer += h;
+            }
+            if (in.speed_mps > 0.0f || in.stopping) {
+                const f32 max_turn = glm::radians(c.turn_rate_deg) * h;
+                inst.facing = wrap_pi(inst.facing + std::clamp(wrap_pi(travel - inst.facing), -max_turn, max_turn));
+            }
+        }
+        if (dt > 0.0f) {
+            inst.last_motion = in;
+            inst.last_motion.travel_yaw = travel;
+        } else if (!c.path.empty()) { // paused (editor / MCP between sim.step): keep the gait, not idle
+            in = inst.last_motion;
+            travel = inst.last_motion.travel_yaw;
+        }
+        if (auto g = ground(p + Vec3(0.0f, 1.0f, 0.0f), 3.0f)) p.y = g->point.y;
+        tr.position = {p.x, p.y, p.z};
+        tr.rotation_euler_deg[1] = glm::degrees(inst.facing);
+        in.travel_yaw = travel;
+        in.facing_yaw = inst.facing;
+        in.solver = c.ik_solver == "fabrik" ? animation::FootIkSolver::Fabrik : animation::FootIkSolver::TwoBone;
+        in.rigid_twist = c.twist == "rigid";
+        if (!c.pose_clip.empty()) {
+            const auto it = std::ranges::find_if(asset.rig.clips, [&](const auto& cl) { return cl.name == c.pose_clip; });
+            in.pose_clip = it == asset.rig.clips.end() ? -1 : static_cast<i32>(it - asset.rig.clips.begin());
+            in.pose_time = c.pose_time_s;
+        }
+
+        // URO: update interval from the projected height; skipped frames keep the last palette.
+        const Mat4 model = ecs::world_matrix(e, tr);
+        const f32 dist_cam = glm::length(Vec3(model[3]) - view.camera);
+        in.lod = forced_lod(c.lod, animation::screen_height_px(asset.crig.desc().height_m, dist_cam, view.fov_y_rad,
+                                                               view.viewport_height));
+        in.lod.foot_ik = in.lod.foot_ik && c.foot_ik;
+        inst.lod_interval = in.lod.interval;
+        inst.pending_dt += dt;
+        inst.skinned = !inst.has_prev || ((cr.frame + mix(e.id())) % in.lod.interval) == 0u;
+        if (inst.skinned) {
+            inst.anim->update(inst.pending_dt, in, model, ground);
+            inst.pending_dt = 0.0f;
+            if (auto r = cr.skinning.set_palette(inst.skin, inst.anim->palette()); !r) {
+                err = r.error();
+                return;
+            }
+            if (inst.anim->stats().state == animation::LocoState::Reach &&
+                inst.anim->stats().clip_time >= asset.rig.clips[static_cast<usize>(asset.clip_reach)].duration_sec) {
+                inst.reached = true;
+            }
+        }
+        static constexpr const char* kStates[] = {"idle", "walk", "stop", "reach"};
+        const std::string state = kStates[static_cast<u32>(inst.anim->stats().state)];
+        if (c.state != state) {
+            c.state = state;
+            c.state_time_s = 0.0f;
+        }
+        c.state_time_s += dt;
+
+        // Draws: this instance's skinned vertex buffer (G-Buffer, CSM) and its BLAS (refit).
+        const render::CharacterSkinView v = cr.skinning.view(inst.skin);
+        render::PbrMaterialData mat{};
+        mat.base_color_factor = c.base_color;
+        mat.roughness_factor = c.roughness;
+        mat.metallic_factor = c.metallic;
+        mat.emissive_factor = c.emissive;
+        if (!c.material.empty()) detail::apply_material_file(active_scene_dir, c.material, mat);
+        const auto model_arr = to_arr(model);
+        const auto& lod = (*a)->lod[CharacterRuntime::lod_level(in.lod.interval)];
+        render::PbrDrawItem d{.model_matrix = model_arr,
+                              .prev_model_matrix = inst.has_prev ? inst.prev_model : model_arr,
+                              .vertex_buffer = v.vertex_buffer,
+                              .index_buffer = v.index_buffer,
+                              .index_count = lod[1],
+                              .first_index = lod[0],
+                              .material = mat};
+        d.deform.prev_positions = v.prev_positions;
+        d.deform.shadow_range = (*a)->lod[(std::min)(CharacterRuntime::lod_level(in.lod.interval) + 1u, 2u)];
+        draws.push_back(std::move(d));
+        inst.prev_model = model_arr;
+        inst.has_prev = true;
+        if (rt && c.ray_traced && cr.rt_mode != "off") {
+            rt->push_back(render::RtDrawItem{
+                .vertex_buffer = v.vertex_buffer,
+                .index_buffer = v.index_buffer,
+                .vertex_count = v.vertex_count,
+                .vertex_stride_bytes = sizeof(asset::Vertex),
+                .index_count = (*a)->lod[0][1], // LOD0 for rays (the BLAS topology never changes)
+                .model_matrix = model_arr,
+                .base_color = mat.base_color_factor,
+                .emissive = mat.emissive_factor,
+                .roughness = mat.roughness_factor,
+                .metallic = mat.metallic_factor,
+                .update = !inst.skinned ? render::RtGeometryUpdate::Static
+                          : cr.rt_mode == "rebuild" ? render::RtGeometryUpdate::Rebuild
+                                                    : render::RtGeometryUpdate::Refit,
+            });
+        }
+        cr.pass_needed = true;
+    });
+    if (err) return std::unexpected(*err);
+    for (auto it = cr.instances.begin(); it != cr.instances.end();) {
+        if (it->second.seen != cr.frame) {
+            cr.skinning.remove_instance(it->second.skin);
+            it = cr.instances.erase(it);
+        } else {
+            ++it;
+        }
+    }
+
+    // VAT crowds (runtime_character_crowd.cpp).
+    if (auto r = cr.update_crowds(w, active_scene_dir, view, dt, ground, draws); !r) return std::unexpected(r.error());
+    cr.animate_ms = (std::max)(0.0, std::chrono::duration<f64, std::milli>(std::chrono::steady_clock::now() - t0).count() -
+                                        (cr.load_ms + cr.vat_bake_ms - load0));
+    cr.animate_ms_max = (std::max)(cr.animate_ms_max, cr.animate_ms);
+    return {};
+}
+
+Result<void> EngineRuntime::Impl::register_character_pass(render::RenderGraph& graph) {
+    if (!characters || !characters->pass_needed || !characters->skinning.initialized()) return {};
+    if (auto r = graph.add_resource({.name = "character_skin_token", .format = "R16_FLOAT", .fixed_width = 1u,
+                                     .fixed_height = 1u, .uav = true});
+        !r && r.error().code != ErrorCode::AlreadyExists) {
+        return r;
+    }
+    const render::RdgPassDesc pass{.name = "character_skinning", .type = render::RdgPassType::Compute,
+                                   .reads = {}, .writes = {"character_skin_token"}};
+    CharacterRuntime* cr = characters.get();
+    auto cb = [cr](rhi::IRhiCommandList& cmd, const render::RdgExecutionContext&) -> Result<void> {
+        return cr->skinning.record(cmd);
+    };
+    // First in declaration order: Kahn's sort runs ready passes by declaration, so the vertices are
+    // written before the CSM cascades, the G-Buffer and rt_accel_build (BLAS refit) read them.
+    auto added = graph.add_pass_before("shadow_cascades", pass, cb);
+    if (!added && added.error().code == ErrorCode::NotFound) added = graph.add_pass_before("gbuffer", pass, cb);
+    if (!added && added.error().code == ErrorCode::NotFound) added = graph.add_pass(pass, cb);
+    if (!added) return added;
+    return graph.mark_output("character_skin_token");
+}
+
+#else
+
+void EngineRuntime::Impl::CharacterRuntimeDeleter::operator()(CharacterRuntime*) const noexcept {}
+struct EngineRuntime::Impl::CharacterRuntime {};
+void EngineRuntime::Impl::release_characters() {}
+Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView&, std::vector<render::PbrDrawItem>&,
+                                                    std::vector<render::RtDrawItem>*) {
+    return {};
+}
+Result<void> EngineRuntime::Impl::register_character_pass(render::RenderGraph&) { return {}; }
+
+#endif
+
+} // namespace yr::runtime

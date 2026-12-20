@@ -81,6 +81,10 @@ struct McpEngineHooks {
     std::function<Result<std::string>(std::string_view params_json)> ai_status;
     std::function<Result<std::string>(std::string_view params_json)> ai_noise;
     std::function<Result<std::string>(std::string_view params_json)> nav_path;
+    /// Item 202 characters: character.status (per character state / URO / warping / IK, skinning
+    /// and animation cost), character.drive (speed, path, LOD, IK solver, twist, RT mode).
+    std::function<Result<std::string>(std::string_view params_json)> character_status;
+    std::function<Result<std::string>(std::string_view params_json)> character_drive;
     std::function<Result<std::string>(std::string_view params_json)> run_playtest;
     std::function<void(std::string_view event_name, std::string_view payload_json)> on_live_sync;
     /// scene.save writer (falls back to ecs::save_scene_file of the registry's world).

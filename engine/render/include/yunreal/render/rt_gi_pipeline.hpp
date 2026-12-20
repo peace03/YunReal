@@ -37,6 +37,11 @@ struct RtGiPipelineDesc {
     bool reversed_z = false;
 };
 
+/// Item 202: how a BLAS follows its vertex buffer. Static: built once (default). Refit: built
+/// with ALLOW_UPDATE and refit every build_acceleration_structures call (GPU-skinned vertices).
+/// Rebuild: full rebuild every call (reference for the refit comparison).
+enum class RtGeometryUpdate : u8 { Static, Refit, Rebuild };
+
 /// One ray-traced mesh instance. Vertex/index buffers must be created with
 /// BufferDesc::accel_struct_build_input = true; position is the first float3 of each vertex.
 struct RtDrawItem {
@@ -56,6 +61,7 @@ struct RtDrawItem {
     std::array<f32, 3> emissive{0.0f, 0.0f, 0.0f};
     f32 roughness = 0.5f;
     f32 metallic = 0.0f;
+    RtGeometryUpdate update = RtGeometryUpdate::Static;
 };
 
 /// G-Buffer inputs read by the RT passes.
@@ -78,6 +84,8 @@ struct RtGiStats {
     u32 blas_count = 0;
     u32 tlas_instance_count = 0;
     bool ray_query_supported = false;
+    u64 blas_builds = 0; ///< BLAS builds recorded so far (static first builds + Rebuild draws)
+    u64 blas_refits = 0; ///< item 202 RtGeometryUpdate::Refit updates recorded so far
 };
 
 /// Hardware RT (VK_KHR_ray_query) shadows/reflections/GI. Acceleration structure handles

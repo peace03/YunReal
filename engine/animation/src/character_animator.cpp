@@ -1,0 +1,269 @@
+#include "yunreal/animation/character_animator.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <fstream>
+#include <sstream>
+
+namespace yr::animation {
+
+namespace {
+
+constexpr Vec3 kUp{0.0f, 1.0f, 0.0f};
+constexpr f32 kFadeSec = 0.2f;
+constexpr f32 kPi = 3.14159265f;
+
+[[nodiscard]] std::string generic(const std::filesystem::path& p) {
+    const auto u = p.generic_u8string();
+    return {reinterpret_cast<const char*>(u.data()), u.size()};
+}
+
+[[nodiscard]] Quat rot_of(const Mat4& m) { return glm::normalize(glm::quat_cast(Mat3(m))); }
+
+[[nodiscard]] f32 wrap_pi(f32 a) {
+    while (a > kPi) a -= 2.0f * kPi;
+    while (a < -kPi) a += 2.0f * kPi;
+    return a;
+}
+
+[[nodiscard]] Quat from_to(const Vec3& a, const Vec3& b) {
+    const f32 d = glm::dot(a, b);
+    if (d > 0.99999f) return Quat(1.0f, 0.0f, 0.0f, 0.0f);
+    const Vec3 axis = glm::cross(a, b);
+    const f32 len = glm::length(axis);
+    if (len < 1e-6f) return Quat(1.0f, 0.0f, 0.0f, 0.0f);
+    return glm::angleAxis(std::atan2(len, d), axis / len);
+}
+
+[[nodiscard]] f32 smooth_to(f32 cur, f32 target, f32 rate, f32 dt) {
+    return cur + (target - cur) * (1.0f - std::exp(-rate * (std::max)(dt, 0.0f)));
+}
+
+[[nodiscard]] f32 clip_duration(const CharacterAsset& a, i32 clip) {
+    return clip >= 0 ? a.rig.clips[static_cast<usize>(clip)].duration_sec : 1.0f;
+}
+
+} // namespace
+
+Result<std::shared_ptr<const CharacterAsset>> load_character_asset(const std::filesystem::path& path) {
+    std::ifstream f(path, std::ios::binary);
+    if (!f) return make_error(ErrorCode::NotFound, "Character file not found.", generic(path));
+    std::stringstream ss;
+    ss << f.rdbuf();
+    auto desc = parse_character_desc(ss.str());
+    if (!desc) return std::unexpected(desc.error());
+    auto asset = std::make_shared<CharacterAsset>();
+    asset->path = generic(path);
+    const auto glb = path.parent_path() / std::filesystem::path(std::u8string_view(
+                                              reinterpret_cast<const char8_t*>(desc->rig.data()), desc->rig.size()));
+    auto rig = load_gltf_rig(generic(glb));
+    if (!rig) return std::unexpected(rig.error());
+    if (rig->meshes.empty()) return make_error(ErrorCode::InvalidArgument, "Character GLB has no skinned mesh.", generic(glb));
+    asset->rig = std::move(*rig);
+    auto crig = CharacterRig::create(asset->rig, *desc);
+    if (!crig) return std::unexpected(crig.error());
+    asset->crig = std::move(*crig);
+    for (usize i = 0; i < asset->rig.clips.size(); ++i) {
+        const std::string& n = asset->rig.clips[i].name;
+        i32* slot = n == "idle" ? &asset->clip_idle : n == "walk" ? &asset->clip_walk
+                  : n == "stop" ? &asset->clip_stop : n == "reach" ? &asset->clip_reach : nullptr;
+        if (slot) *slot = static_cast<i32>(i);
+    }
+    if (asset->clip_idle < 0) return make_error(ErrorCode::InvalidArgument, "Character has no idle clip.", asset->path);
+    for (const ClipLocomotion& l : asset->crig.desc().locomotion) {
+        if (l.clip == "walk") asset->walk = &l;
+        if (l.clip == "stop") asset->stop = &l;
+    }
+    for (const ClipEvent& e : asset->crig.desc().events) {
+        if (e.clip == "reach" && e.name == "contact") asset->reach_contact_sec = e.time_sec;
+    }
+    return std::shared_ptr<const CharacterAsset>(std::move(asset));
+}
+
+CharacterAnimator::CharacterAnimator(std::shared_ptr<const CharacterAsset> asset) : asset_(std::move(asset)) {
+    const usize n = asset_->crig.joint_count();
+    local_.resize(n);
+    scratch_.resize(n);
+    fade_from_.resize(n);
+    model_.resize(n);
+    palette_.resize(n);
+}
+
+void CharacterAnimator::sample_state(f32 dt, const AnimatorInput& in) {
+    const CharacterAsset& a = *asset_;
+    LocoState next = state_;
+    const bool reach_running = state_ == LocoState::Reach && time_ < clip_duration(a, a.clip_reach);
+    if ((in.reach && a.clip_reach >= 0 && state_ != LocoState::Reach) || reach_running) {
+        next = LocoState::Reach;
+    } else if (in.speed_mps > 0.05f && !in.stopping && a.clip_walk >= 0) {
+        next = LocoState::Walk;
+    } else if (in.stopping && a.clip_stop >= 0 && a.stop && (state_ == LocoState::Walk || state_ == LocoState::Stop)) {
+        next = LocoState::Stop;
+    } else {
+        next = LocoState::Idle;
+    }
+    if (next != state_ || first_) {
+        if (!first_) {
+            fade_from_ = local_;
+            fade_ = 0.0f;
+        }
+        time_ = 0.0f;
+        if (next == LocoState::Stop) stop_start_ = 0.0f;
+        state_ = next;
+    }
+    stats_.rate = 1.0f;
+    stats_.stride_scale = 1.0f;
+    i32 clip = a.clip_idle;
+    switch (state_) {
+    case LocoState::Walk: {
+        clip = a.clip_walk;
+        const f32 clip_speed = a.walk ? a.walk->speed_mps : 1.0f;
+        if (in.lod.warping) {
+            const StrideWarp sw = stride_warp(in.speed_mps, clip_speed);
+            stats_.rate = sw.rate;
+            stats_.stride_scale = sw.stride_scale;
+        }
+        time_ = std::fmod(time_ + dt * stats_.rate, clip_duration(a, clip));
+        break;
+    }
+    case LocoState::Stop: {
+        clip = a.clip_stop;
+        const f32 total = a.stop->distance_m.empty() ? 0.0f : a.stop->distance_m.back();
+        time_ = distance_match_time(a.stop->distance_m, a.stop->fps, std::clamp(total - in.stop_remaining_m, 0.0f, total));
+        break;
+    }
+    case LocoState::Reach: {
+        clip = a.clip_reach;
+        if (in.lod.warping) stats_.rate = time_warp_rate(time_, a.reach_contact_sec, in.time_to_contact);
+        time_ = (std::min)(time_ + dt * stats_.rate, clip_duration(a, clip));
+        break;
+    }
+    case LocoState::Idle:
+        time_ = std::fmod(time_ + dt, clip_duration(a, clip));
+        break;
+    }
+    a.crig.sample(a.rig.clips[static_cast<usize>(clip)], time_, local_);
+    // In place: the entity carries the travel; the root keeps only its height.
+    JointPose& root = local_[a.crig.root()];
+    root.translation.x = 0.0f;
+    root.translation.z = 0.0f;
+    if (fade_ < 1.0f) {
+        fade_ = (std::min)(1.0f, fade_ + dt / kFadeSec);
+        CharacterRig::blend(fade_from_, local_, fade_ * fade_ * (3.0f - 2.0f * fade_), scratch_);
+        std::swap(local_, scratch_);
+    }
+    stats_.state = state_;
+    stats_.clip_time = time_;
+}
+
+void CharacterAnimator::rotate_model(u32 joint, const Quat& delta) {
+    const i32 parent = asset_->crig.parents()[joint];
+    const Quat parent_rot = parent >= 0 ? rot_of(model_[static_cast<usize>(parent)]) : Quat(1.0f, 0.0f, 0.0f, 0.0f);
+    local_[joint].rotation = glm::normalize(glm::inverse(parent_rot) * delta * rot_of(model_[joint]));
+    asset_->crig.local_to_model(local_, model_);
+}
+
+void CharacterAnimator::solve_feet(const AnimatorInput& in, const Mat4& root_world, const GroundProbe& probe, f32 dt) {
+    const CharacterRig& rig = asset_->crig;
+    const auto feet = rig.feet();
+    const Vec3 root_pos(root_world[3]);
+    const Quat root_rot = rot_of(root_world);
+    const Quat pelvis_rot = rot_of(model_[rig.pelvis()]);
+    const Vec3 travel = glm::normalize(glm::angleAxis(stats_.lean_yaw, kUp) * Vec3(0.0f, 0.0f, 1.0f));
+    std::array<Vec3, 2> target{};
+    std::array<Vec3, 2> normal{kUp, kUp};
+    f32 lowest = 0.0f;
+    for (usize i = 0; i < feet.size() && i < 2; ++i) {
+        const Vec3 ankle(model_[feet[i].foot][3]);
+        Vec3 t = ankle;
+        if (state_ == LocoState::Walk && stats_.stride_scale != 1.0f) {
+            const Vec3 h(t.x, 0.0f, t.z);
+            t += travel * ((stats_.stride_scale - 1.0f) * glm::dot(h, travel));
+        }
+        f32 off = 0.0f;
+        if (in.lod.foot_ik && probe) {
+            const Vec3 w = root_world * Vec4(t.x, 0.0f, t.z, 1.0f);
+            if (auto hit = probe(w + kUp * 0.6f, 1.4f)) {
+                off = std::clamp(hit->point.y - root_pos.y, -0.45f, 0.45f);
+                normal[i] = glm::normalize(glm::inverse(root_rot) * hit->normal);
+            }
+        }
+        ground_off_[i] = first_ ? off : smooth_to(ground_off_[i], off, 18.0f, dt);
+        lowest = (std::min)(lowest, ground_off_[i]);
+        target[i] = t;
+    }
+    pelvis_drop_ = first_ ? lowest : smooth_to(pelvis_drop_, lowest, 10.0f, dt);
+    if (pelvis_drop_ != 0.0f) {
+        const i32 parent = rig.parents()[rig.pelvis()];
+        const Quat pr = parent >= 0 ? rot_of(model_[static_cast<usize>(parent)]) : Quat(1.0f, 0.0f, 0.0f, 0.0f);
+        local_[rig.pelvis()].translation += glm::inverse(pr) * Vec3(0.0f, pelvis_drop_, 0.0f);
+        rig.local_to_model(local_, model_);
+    }
+    stats_.pelvis_drop_m = pelvis_drop_;
+    stats_.ik_error_m = 0.0f;
+    const Vec3 pole = pelvis_rot * Vec3(0.0f, 0.0f, 1.0f);
+    for (usize i = 0; i < feet.size() && i < 2; ++i) {
+        const CharacterRig::Foot& f = feet[i];
+        const Vec3 goal = target[i] + Vec3(0.0f, ground_off_[i], 0.0f);
+        const TwoBoneChain chain{Vec3(model_[f.thigh][3]), Vec3(model_[f.calf][3]), Vec3(model_[f.foot][3])};
+        const TwoBoneIkResult r = in.solver == FootIkSolver::Fabrik ? solve_fabrik(chain, goal, pole)
+                                                                    : solve_two_bone_ik(chain, goal, pole, 0.995f);
+        rotate_model(f.thigh, r.root_delta);
+        rotate_model(f.calf, r.mid_delta);
+        stats_.ik_error_m = (std::max)(stats_.ik_error_m, glm::length(Vec3(model_[f.foot][3]) - goal));
+        if (in.lod.foot_ik && normal[i] != kUp) {
+            // Planted feet (ankle near its bind height) take the ground slope.
+            const f32 lift = Vec3(model_[f.foot][3]).y - ground_off_[i] - rig.desc().ankle_height_m;
+            const f32 w = std::clamp(1.0f - lift / 0.08f, 0.0f, 1.0f);
+            if (w > 0.0f) rotate_model(f.foot, glm::slerp(Quat(1.0f, 0.0f, 0.0f, 0.0f), from_to(kUp, normal[i]), w));
+        }
+    }
+}
+
+void CharacterAnimator::update(f32 dt, const AnimatorInput& in, const Mat4& root_world, const GroundProbe& probe) {
+    const CharacterRig& rig = asset_->crig;
+    if (in.pose_clip >= 0 && static_cast<usize>(in.pose_clip) < asset_->rig.clips.size()) {
+        rig.sample(asset_->rig.clips[static_cast<usize>(in.pose_clip)], in.pose_time, local_);
+        local_[rig.root()].translation.x = 0.0f;
+        local_[rig.root()].translation.z = 0.0f;
+        rig.local_to_model(local_, model_);
+        if (in.rigid_twist) {
+            rig.apply_rigid_twist(model_);
+        } else {
+            rig.apply_twist(model_);
+        }
+        rig.palette(model_, palette_);
+        first_ = false;
+        return;
+    }
+    sample_state(dt, in);
+    rig.local_to_model(local_, model_);
+    stats_.lean_yaw = 0.0f;
+    if (in.lod.warping && state_ == LocoState::Walk) {
+        const OrientationWarp ow = orientation_warp(wrap_pi(in.travel_yaw - in.facing_yaw),
+                                                    static_cast<u32>(rig.spine().size()));
+        if (ow.pelvis_yaw != 0.0f) {
+            stats_.lean_yaw = ow.pelvis_yaw;
+            rotate_model(rig.pelvis(), glm::angleAxis(ow.pelvis_yaw, kUp));
+            for (const u32 s : rig.spine()) rotate_model(s, glm::angleAxis(ow.spine_yaw_each, kUp));
+        }
+    }
+    if (in.lod.foot_ik || (state_ == LocoState::Walk && stats_.stride_scale != 1.0f)) {
+        solve_feet(in, root_world, probe, dt);
+    }
+    if (in.rigid_twist || !in.lod.twist) {
+        rig.apply_rigid_twist(model_);
+    } else {
+        rig.apply_twist(model_);
+    }
+    rig.palette(model_, palette_);
+    first_ = false;
+}
+
+Vec3 CharacterAnimator::foot_world(u32 i, const Mat4& root_world) const noexcept {
+    const auto feet = asset_->crig.feet();
+    if (i >= feet.size()) return Vec3(root_world[3]);
+    return Vec3(root_world * model_[feet[i].foot][3]);
+}
+
+} // namespace yr::animation

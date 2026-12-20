@@ -750,6 +750,7 @@ void EngineRuntime::Impl::shutdown_gpu() {
     render_graph.release_gpu_resources(*device);
     render_graph.clear();
     screens.destroy(*device); // item 195
+    release_characters();     // item 202
     screens_failed = false;
     screen_states.clear();
 

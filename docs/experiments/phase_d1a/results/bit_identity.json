@@ -1,0 +1,202 @@
+{
+ "capture": "1920x1080, render.capture_aov lit, 48 frames",
+ "note": "run1: all scenes, base cb91241 vs new (item 202). d12_run2: path D d12 again with the final release build. d12_base_vs_base: the base exe against itself (--new = base) to measure the run-to-run noise of path D d12 on this machine.",
+ "run1": [
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base vs new",
+   "camera": "player",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base vs new",
+   "camera": "review_cam",
+   "max": 1,
+   "sum": 18,
+   "pixels_differing": 17
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "new vs new (rerun)",
+   "camera": "player",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "new vs new (rerun)",
+   "camera": "review_cam",
+   "max": 1,
+   "sum": 18,
+   "pixels_differing": 17
+  },
+  {
+   "scene": "samples/upsilon/upsilon_core.yun.scene.json",
+   "pair": "base vs new",
+   "camera": "ViewEntry",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "samples/upsilon/upsilon_core.yun.scene.json",
+   "pair": "base vs new",
+   "camera": "ViewDoorApproach",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "samples/upsilon/upsilon_core.yun.scene.json",
+   "pair": "new vs new (rerun)",
+   "camera": "ViewEntry",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "samples/upsilon/upsilon_core.yun.scene.json",
+   "pair": "new vs new (rerun)",
+   "camera": "ViewDoorApproach",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "samples/upsilon/upsilon_v2.yun.scene.json",
+   "pair": "base vs new",
+   "camera": "ViewDoorApproach",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "samples/upsilon/upsilon_v2.yun.scene.json",
+   "pair": "base vs new",
+   "camera": "ViewMachineRoom",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "samples/upsilon/upsilon_v2.yun.scene.json",
+   "pair": "new vs new (rerun)",
+   "camera": "ViewDoorApproach",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "samples/upsilon/upsilon_v2.yun.scene.json",
+   "pair": "new vs new (rerun)",
+   "camera": "ViewMachineRoom",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "samples/upsilon/upsilon_v3.yun.scene.json",
+   "pair": "base vs new",
+   "camera": "ViewValve",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "samples/upsilon/upsilon_v3.yun.scene.json",
+   "pair": "base vs new",
+   "camera": "ViewAirlock",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "samples/upsilon/upsilon_v3.yun.scene.json",
+   "pair": "new vs new (rerun)",
+   "camera": "ViewValve",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "samples/upsilon/upsilon_v3.yun.scene.json",
+   "pair": "new vs new (rerun)",
+   "camera": "ViewAirlock",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  }
+ ],
+ "d12_run2": [
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base vs new",
+   "camera": "player",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base vs new",
+   "camera": "review_cam",
+   "max": 1,
+   "sum": 445,
+   "pixels_differing": 434
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "new vs new (rerun)",
+   "camera": "player",
+   "max": 1,
+   "sum": 178,
+   "pixels_differing": 176
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "new vs new (rerun)",
+   "camera": "review_cam",
+   "max": 2,
+   "sum": 1118,
+   "pixels_differing": 1091
+  }
+ ],
+ "d12_base_vs_base": [
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base vs base(2)",
+   "camera": "player",
+   "max": 1,
+   "sum": 11,
+   "pixels_differing": 10
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base vs base(2)",
+   "camera": "review_cam",
+   "max": 1,
+   "sum": 120,
+   "pixels_differing": 119
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base(2) vs base(2) (rerun)",
+   "camera": "player",
+   "max": 1,
+   "sum": 5,
+   "pixels_differing": 5
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base(2) vs base(2) (rerun)",
+   "camera": "review_cam",
+   "max": 1,
+   "sum": 163,
+   "pixels_differing": 162
+  }
+ ]
+}

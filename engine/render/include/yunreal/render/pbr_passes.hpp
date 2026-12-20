@@ -349,6 +349,24 @@ struct PbrInstanceTransform {
 
 /// One indexed draw. With `instances` empty it draws once with model_matrix/prev_model_matrix;
 /// otherwise it is a single instanced draw_indexed over every entry and the two matrices are unused.
+/// Item 202 deformed geometry. Both handles invalid = the ordinary static path (bit-identical).
+struct PbrDeformData {
+    /// GPU-skinned draw: vertex_buffer holds this frame's skinned vertices and this buffer last
+    /// frame's object-space positions (float4 per vertex) for the deformation motion vector.
+    rhi::BufferHandle prev_positions{};
+    /// VAT draw: frames x vertices float4 (xyz position, w octahedral normal bits, vat_bake.hpp);
+    /// vertex_buffer supplies the rest mesh (uv, tangent) and the vertex ids.
+    rhi::BufferHandle vat_frames{};
+    u32 vat_vertex_count = 0;
+    u32 vat_frame_count = 0;
+    /// VAT time per instance (or one entry for the draw): x frame (fractional, wraps), y last
+    /// frame's value. Missing entries play frame 0.
+    std::vector<std::array<f32, 2>> vat_time;
+    /// Index range {first_index, index_count} the CSM cascades draw instead of the draw's own
+    /// (a coarser mesh LOD in the same index buffer); index_count 0 = the draw's range.
+    std::array<u32, 2> shadow_range{};
+};
+
 struct PbrDrawItem {
     std::array<f32, 16> model_matrix{
         1.0f, 0.0f, 0.0f, 0.0f,
@@ -374,6 +392,7 @@ struct PbrDrawItem {
     /// clip volume (its per-draw constants are still uploaded, so ring offsets do not depend on the
     /// view). The runtime sets it for World Partition streamed entities only.
     bool cullable = false;
+    PbrDeformData deform;
 };
 
 struct PbrGbufferTargets {

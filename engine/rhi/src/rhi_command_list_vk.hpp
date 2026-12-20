@@ -70,6 +70,7 @@ public:
     void dispatch_mesh_indirect(BufferHandle indirect_buffer, u64 offset_bytes,
                                 u32 max_draw_count) override;
     void build_bottom_level_as(AccelStructHandle blas) override;
+    void update_bottom_level_as(AccelStructHandle blas) override;
     void build_top_level_as(AccelStructHandle tlas,
                             std::span<const TlasInstanceDesc> instances) override;
     void set_accel_struct(u32 set, u32 binding, AccelStructHandle handle) override;
@@ -123,6 +124,7 @@ public:
     }
 
 private:
+    void record_blas_build(AccelStructHandle blas, bool update);
     void set_error(ErrorCode code, std::string message);
     [[nodiscard]] nvrhi::BufferHandle resolve_indirect_buffer(BufferHandle handle,
                                                               std::string_view op_name);

@@ -105,7 +105,7 @@ Result<void> PbrPipeline::render_shadow_cascades(rhi::IRhiDevice& device,
                 if (instances.count[i] == 0u || draw.material.is_transparent()) {
                     continue;
                 }
-                const bool masked = draw.material.alpha_cutoff > 0.0f;
+                bool masked = draw.material.alpha_cutoff > 0.0f;
                 pbr_detail::ShadowDrawConstantsGpu draw_const{
                     .light_view_proj = out_csm.light_view_proj[c],
                     .mask_params = {draw.material.alpha_cutoff, draw.material.base_color_factor[3],
@@ -113,6 +113,10 @@ Result<void> PbrPipeline::render_shadow_cascades(rhi::IRhiDevice& device,
                     .instance_params = {instances.first[i], 0u, 0u, 0u},
                     .uv_matrix = pbr_detail::uv_matrix_of(draw.material),
                 };
+                if (draw.deform.vat_frames.is_valid()) { // item 202 VAT (shadow_deform.slang)
+                    draw_const.instance_params[1] = draw.deform.vat_vertex_count;
+                    draw_const.instance_params[2] = draw.deform.vat_frame_count;
+                }
                 auto slice_res = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(draw_const));
                 if (!slice_res) {
                     cmd_list.end_render_pass();
@@ -122,8 +126,18 @@ Result<void> PbrPipeline::render_shadow_cascades(rhi::IRhiDevice& device,
                 if (outside_pass(draw, cascade_view_proj)) {
                     continue;
                 }
-                const rhi::PipelineHandle pso =
-                    masked ? impl_->shadow_mask_pso : impl_->shadow_pso;
+                rhi::PipelineHandle pso = masked ? impl_->shadow_mask_pso : impl_->shadow_pso;
+                if (draw.deform.vat_frames.is_valid()) {
+                    auto vat_pso = impl_->bind_deform_shadow(device, cmd_list, draw, instances.count[i]);
+                    if (!vat_pso) {
+                        cmd_list.end_render_pass();
+                        return std::unexpected(vat_pso.error());
+                    }
+                    if (vat_pso->is_valid()) {
+                        pso = *vat_pso;
+                        masked = false;
+                    }
+                }
                 if (!(pso == bound_pso)) {
                     cmd_list.set_pipeline(pso);
                     bound_pso = pso;
@@ -140,9 +154,10 @@ Result<void> PbrPipeline::render_shadow_cascades(rhi::IRhiDevice& device,
                 cmd_list.set_vertex_buffer(0, draw.vertex_buffer, 0);
                 cmd_list.set_index_buffer(draw.index_buffer, 0, true);
                 // SV_InstanceID is 0-based; the draw's base comes from instance_params.x.
-                cmd_list.draw_indexed({.index_count = draw.index_count,
+                const bool shadow_lod = draw.deform.shadow_range[1] != 0u;
+                cmd_list.draw_indexed({.index_count = shadow_lod ? draw.deform.shadow_range[1] : draw.index_count,
                                        .instance_count = instances.count[i],
-                                       .first_index = draw.first_index});
+                                       .first_index = shadow_lod ? draw.deform.shadow_range[0] : draw.first_index});
             }
         }
 
@@ -322,6 +337,10 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
         }
         draw_const.surface1[3] = (std::max)(draw.material.surface_detail, 0.0f);
         draw_const.interior = pbr_detail::interior_constants(draw.material);
+        if (draw.deform.vat_frames.is_valid()) { // item 202 VAT: vertex / frame count (gbuffer_deform.slang)
+            draw_const.instance_params[2] = draw.deform.vat_vertex_count;
+            draw_const.instance_params[3] = draw.deform.vat_frame_count;
+        }
         auto draw_slice = impl_->ubo_arena.upload(device, pbr_detail::as_bytes(draw_const));
         if (!draw_slice) {
             cmd_list.end_render_pass();
@@ -336,6 +355,14 @@ Result<void> PbrPipeline::render_gbuffer(rhi::IRhiDevice& device,
             const bool pdo = draw.material.pixel_depth_offset && draw_const.surface1[0] > 0.0f;
             pso = pdo ? (has_emissive_target ? impl_->gbuffer_pdo_pso : impl_->gbuffer_pdo_legacy_pso)
                       : (has_emissive_target ? impl_->gbuffer_ext_pso : impl_->gbuffer_ext_legacy_pso);
+        }
+        if (draw.deform.prev_positions.is_valid() || draw.deform.vat_frames.is_valid()) {
+            auto deform_pso = impl_->bind_deform_gbuffer(device, cmd_list, draw, instances->count[i], has_emissive_target);
+            if (!deform_pso) {
+                cmd_list.end_render_pass();
+                return std::unexpected(deform_pso.error());
+            }
+            if (deform_pso->is_valid()) pso = *deform_pso;
         }
         if (pso != bound_pso) {
             cmd_list.set_pipeline(pso);

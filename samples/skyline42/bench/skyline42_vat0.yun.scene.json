@@ -1,0 +1,309 @@
+{
+ "$schema": "../../../schemas/yun.scene.schema.json",
+ "version": "1.0",
+ "settings": {
+  "fixed_dt": 0.016666668,
+  "seed": 202,
+  "gravity": [
+   0.0,
+   -9.81,
+   0.0
+  ]
+ },
+ "entities": [
+  {
+   "id": "Systems",
+   "components": {
+    "PostProcessVolume": {
+     "bloom_enabled": true,
+     "bloom_intensity": 0.12,
+     "taa_enabled": true,
+     "exposure_ev": 0.0,
+     "gtao_radius": 0.8,
+     "gtao_intensity": 1.0
+    }
+   }
+  },
+  {
+   "id": "Sun",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      20,
+      0
+     ],
+     "rotation_euler_deg": [
+      -45.0,
+      128.0,
+      0
+     ]
+    },
+    "DirectionalLight": {
+     "color": [
+      1.0,
+      0.96,
+      0.9
+     ],
+     "intensity_lux": 90000.0,
+     "cast_shadows": true
+    }
+   }
+  },
+  {
+   "id": "RoofSlab",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      -0.2,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      16.0,
+      0.2,
+      16.0
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "RoofSlabMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      32.0,
+      0.4,
+      32.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/roof_concrete.yun.mat.json",
+     "cast_shadows": false,
+     "visible": true
+    }
+   },
+   "parent": "RoofSlab"
+  },
+  {
+   "id": "ParapetN",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0.5,
+      -16.15
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      16.0,
+      0.5,
+      0.15
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "ParapetNMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      32.0,
+      1.0,
+      0.3
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/parapet.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "ParapetN"
+  },
+  {
+   "id": "ParapetS",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0.5,
+      16.15
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      16.0,
+      0.5,
+      0.15
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "ParapetSMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      32.0,
+      1.0,
+      0.3
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/parapet.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "ParapetS"
+  },
+  {
+   "id": "ParapetW",
+   "components": {
+    "Transform": {
+     "position": [
+      -16.15,
+      0.5,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.15,
+      0.5,
+      16.0
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "ParapetWMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.3,
+      1.0,
+      32.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/parapet.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "ParapetW"
+  },
+  {
+   "id": "Camera",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      6.0,
+      12.0
+     ],
+     "rotation_euler_deg": [
+      -22.0,
+      0,
+      0
+     ]
+    },
+    "Camera": {
+     "fov_deg": 60.0,
+     "near_plane": 0.05,
+     "far_plane": 300.0,
+     "primary": true
+    }
+   }
+  }
+ ]
+}

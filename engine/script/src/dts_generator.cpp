@@ -453,6 +453,54 @@ export interface AiStalker {
     gait_phase?: number;
     rng?: number;
 }
+/** Item 202 GPU-skinned character: walks `path` with warping, foot IK and URO (character.json from character.condition). */
+export interface SkinnedCharacter {
+    character?: string;
+    enabled?: boolean;
+    path?: Vec3[];
+    loop?: boolean;
+    speed_mps?: number;
+    turn_rate_deg?: number;
+    pause_s?: number;
+    reach_at_end?: boolean;
+    reach_contact_s?: number;
+    foot_ik?: boolean;
+    /** auto | full | half | quarter */
+    lod?: string;
+    /** two_bone | fabrik */
+    ik_solver?: string;
+    /** deform | rigid */
+    twist?: string;
+    material?: string;
+    base_color?: [number, number, number, number];
+    roughness?: number;
+    metallic?: number;
+    emissive?: Vec3;
+    ray_traced?: boolean;
+    /** QA: hold this clip (e.g. qa_overhead_twist) at pose_time_s; empty = state machine */
+    pose_clip?: string;
+    pose_time_s?: number;
+    /** Live: idle | walk | stop | reach */
+    state?: string;
+    waypoint?: number;
+    state_time_s?: number;
+}
+/** Item 202 VAT crowd: instanced vertex animation of a conditioned character. */
+export interface VatCrowd {
+    character?: string;
+    clip?: string;
+    enabled?: boolean;
+    count?: number;
+    extent?: [number, number];
+    min_spacing_m?: number;
+    seed?: number;
+    fps?: number;
+    playback?: number;
+    material?: string;
+    base_color?: [number, number, number, number];
+    roughness?: number;
+    metallic?: number;
+}
 )dts"
 R"dts(
 /** ECR-G01 terrain material layer: textures tile in world XZ every tiling_m meters. */

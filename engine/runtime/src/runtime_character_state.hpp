@@ -1,0 +1,137 @@
+// Item 202 (Phase D1-a): character runtime state shared by runtime_character*.cpp (PHASE3 only).
+#pragma once
+
+#include "runtime_internal.hpp"
+
+#ifdef YR_RUNTIME_HAS_PHASE3
+#include "yunreal/animation/character_animator.hpp"
+#include "yunreal/animation/vat_bake.hpp"
+#include "yunreal/render/character_skinning.hpp"
+
+#include <array>
+#include <cstring>
+#include <filesystem>
+#include <string>
+#include <unordered_map>
+
+namespace yr::runtime {
+
+namespace character_detail {
+
+[[nodiscard]] inline std::array<f32, 16> to_arr(const Mat4& m) {
+    std::array<f32, 16> a{};
+    std::memcpy(a.data(), &m, sizeof(a));
+    return a;
+}
+
+[[nodiscard]] inline std::string key_of(const std::filesystem::path& p) {
+    const auto u = p.lexically_normal().generic_u8string();
+    return {reinterpret_cast<const char*>(u.data()), u.size()};
+}
+
+[[nodiscard]] inline std::filesystem::path from_utf8(const std::string& s) {
+    return std::filesystem::path(std::u8string_view(reinterpret_cast<const char8_t*>(s.data()), s.size()));
+}
+
+[[nodiscard]] inline f32 wrap_pi(f32 a) {
+    constexpr f32 kPi = 3.14159265f;
+    while (a > kPi) a -= 2.0f * kPi;
+    while (a < -kPi) a += 2.0f * kPi;
+    return a;
+}
+
+[[nodiscard]] inline u64 mix(u64 x) {
+    x ^= x >> 33u;
+    x *= 0xff51afd7ed558ccdull;
+    x ^= x >> 33u;
+    return x;
+}
+
+[[nodiscard]] inline animation::AnimLod forced_lod(const std::string& lod, f32 screen_px) {
+    if (lod == "full") return animation::select_anim_lod(1e6f);
+    if (lod == "half") return animation::select_anim_lod(200.0f);
+    if (lod == "quarter") return animation::select_anim_lod(1.0f);
+    return animation::select_anim_lod(screen_px);
+}
+
+} // namespace character_detail
+
+struct EngineRuntime::Impl::CharacterRuntime {
+    render::CharacterSkinning skinning;
+    /// Mesh LOD (meshoptimizer, same vertices): {first_index, index_count} per level, picked from the
+    /// URO interval (1 / 2 / 4 = LOD0 / LOD1 / LOD2). `indices` = LOD0 followed by LOD1 and LOD2.
+    using LodTable = std::array<std::array<u32, 2>, 3>;
+    struct Asset {
+        std::shared_ptr<const animation::CharacterAsset> asset;
+        u32 mesh_id = 0;
+        LodTable lod{};
+        std::vector<u32> indices;
+    };
+    static u32 lod_level(u32 interval) { return interval >= 4u ? 2u : interval >= 2u ? 1u : 0u; }
+    std::unordered_map<std::string, Asset> assets;
+    struct Instance {
+        std::string key;
+        std::unique_ptr<animation::CharacterAnimator> anim;
+        u32 skin = 0;
+        std::array<f32, 16> prev_model{};
+        bool has_prev = false;
+        f32 pending_dt = 0.0f;
+        f32 facing = 0.0f;
+        bool facing_init = false;
+        f32 pause_left = 0.0f;
+        f32 reach_timer = 0.0f;
+        bool reached = false;
+        animation::AnimatorInput last_motion{}; ///< held while the simulation is paused (dt == 0)
+        u32 lod_interval = 1;
+        bool skinned = false;
+        u64 seen = 0;
+    };
+    std::unordered_map<u64, Instance> instances;
+    struct Crowd {
+        std::string key;
+        rhi::BufferHandle frames, vb, ib;
+        u32 index_count = 0;
+        animation::VatClip clip;
+        std::vector<Mat4> local;
+        std::vector<f32> phase;
+        f32 time = 0.0f;
+        f32 prev_frame_time = 0.0f;
+        std::array<f32, 6> bounds{};
+        u64 seen = 0;
+    };
+    std::unordered_map<u64, Crowd> crowds;
+    rhi::IRhiDevice* device = nullptr;
+    f32 last_sim_time = -1.0f;
+    u64 frame = 0;
+    bool pass_needed = false;
+    bool failed = false;
+    std::string error;
+    f64 animate_ms = 0.0;
+    f64 animate_ms_max = 0.0;
+    f64 vat_bake_ms = 0.0;
+    f64 load_ms = 0.0; ///< one-time asset loads + bakes, excluded from animate_ms
+    std::string rt_mode = "refit";
+
+    void retire_crowd(Crowd& c) {
+        for (auto* b : {&c.frames, &c.vb, &c.ib}) {
+            if (b->is_valid()) device->destroy_buffer(*b);
+            *b = {};
+        }
+    }
+    ~CharacterRuntime() {
+        if (!device) return;
+        device->wait_idle();
+        for (auto& [id, c] : crowds) retire_crowd(c);
+        skinning.destroy();
+    }
+
+    Result<Asset*> asset(const std::filesystem::path& scene_dir, const std::string& rel);
+    /// VatCrowd entities: bake on first sight, one instanced draw per mesh LOD, retire removed crowds.
+    Result<void> update_crowds(flecs::world& w, const std::filesystem::path& scene_dir,
+                               const EngineRuntime::Impl::CharacterFrameView& view, f32 dt,
+                               const animation::GroundProbe& ground, std::vector<render::PbrDrawItem>& draws);
+};
+
+} // namespace yr::runtime
+
+#endif

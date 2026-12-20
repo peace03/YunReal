@@ -50,6 +50,10 @@
 #include <unordered_set>
 #include <vector>
 
+namespace yr::render {
+struct RtDrawItem; // item 202 update_characters (rt_gi_pipeline.hpp with phase 3)
+} // namespace yr::render
+
 namespace yr::runtime {
 
 struct PreparedModel; // runtime_renderer.cpp
@@ -452,6 +456,28 @@ struct EngineRuntime::Impl {
     [[nodiscard]] Result<std::string> ai_noise_json(EngineRuntime& runtime, std::string_view params);
     [[nodiscard]] Result<std::string> nav_path_json(std::string_view params);
     void bind_ai_hooks(ai_bridge::McpEngineHooks& hooks, EngineRuntime& runtime);
+    // Item 202 (Phase D1-a): GPU-skinned characters and VAT crowds (runtime_character.cpp). The
+    // state object exists only while the scene has SkinnedCharacter / VatCrowd components.
+    struct CharacterRuntime;
+    struct CharacterRuntimeDeleter {
+        void operator()(CharacterRuntime* p) const noexcept;
+    };
+    std::unique_ptr<CharacterRuntime, CharacterRuntimeDeleter> characters;
+    struct CharacterFrameView {
+        Vec3 camera{0.0f};
+        f32 fov_y_rad = 1.0f;
+        u32 viewport_height = 1080;
+    };
+    /// Per rendered frame, after the scene draws: advances the characters by the simulated time
+    /// since the last call, queues their palettes, appends PBR draws (and RT draws when `rt`).
+    [[nodiscard]] Result<void> update_characters(const CharacterFrameView& view, std::vector<render::PbrDrawItem>& draws,
+                                                 std::vector<render::RtDrawItem>* rt);
+    /// Adds the character_skinning compute pass first in the graph (no-op without characters).
+    [[nodiscard]] Result<void> register_character_pass(render::RenderGraph& graph);
+    void release_characters();
+    [[nodiscard]] Result<std::string> character_status_json(std::string_view params);
+    [[nodiscard]] Result<std::string> character_drive_json(std::string_view params);
+    void bind_character_hooks(ai_bridge::McpEngineHooks& hooks);
     void update_foliage_render();
     void update_grass_render();
     void update_wetness_render();

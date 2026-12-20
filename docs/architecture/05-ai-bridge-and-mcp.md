@@ -33,6 +33,8 @@ Both `yunreal_cli --mcp` (stdio JSON-RPC 2.0) and a running `yunreal_editor` / `
 | `scene.load_delta` | `path` | 기준 장면에 델타를 적용해 장면 파서로 검증한 뒤 활성화합니다. 실패하면 이전 상태를 유지합니다(없는 엔티티 패치·중복 추가·잘못된 format은 오류) |
 | `ai.status` | optional `take_events`(기본 true) | 항목 196. AI 활성·실패, 디렉터 `director_phase`·`tension`·`hints`, AI가 쓴 플레이어 발 위치 `player`, 추적자별 `state`·`position`·`target`·`last_heard_db`·`awareness`·`heard`·`catches`, NavMesh 타일·폴리곤·비활성 폴리곤·장애물·빌드 ms·누적 재빌드 타일, 음향 박스·재빌드 수, 마지막 스텝 비용(장면·nav 갱신·디렉터·두뇌·청각·시각·군중 ms), 최근 4,096스텝 비용 p50/p95/p99/최대·nav 갱신 최대, `events`(`phase`/`state`/`heard`/`suppressed`/`seen`/`caught`) |
 | `ai.noise` | `position`, `level_db`(70), `kind`, `steps`(0~10000), `fixed_dt`, optional `direct_only` | 항목 196. 소음 하나를 다음 AI 스텝에 넣고 `steps`만큼 시뮬을 돌린 뒤 `ai.status`를 돌려줍니다. `direct_only`는 청각을 거리 감쇠만으로 바꾸는 비교 스위치 |
+| `character.status` | 없음 | 항목 202. 캐릭터 상태 활성·실패, 캐릭터·VAT 군중·인스턴스 수, 이번 프레임 스키닝 디스패치·정점 수, CPU `animate_ms`(경로·애니메이터·팔레트, 로드·VAT 굽기 제외)·최대, `load_ms`, `vat_bake_ms`, 메시 LOD 삼각형 수, `rt_mode`, 캐릭터별 `state`·`position`·URO `lod_interval`·`clip_time`·`rate`·`stride_scale`·`lean_deg`·`pelvis_drop_m`·`ik_error_m` |
+| `character.drive` | optional `entity`(없으면 전부), `enabled`, `speed_mps`, `path`, `loop`, `lod`, `ik_solver`, `twist`, `foot_ik`, `rt_mode`(`refit`·`rebuild`·`off`) | 항목 202. `SkinnedCharacter` 필드를 바꾸는 비교 스위치. 상태를 돌려줍니다 |
 | `nav.path` | `from`, `to` | 항목 196. 현재 NavMesh(장애물 반영)에서 경로: `found`·`complete`(목표 폴리곤까지 닿는지)·`length_m`·`corners` |
 | `scene.scatter_grounded` | `id_prefix`, `count`, `min/max_x/z`, `min_spacing`, `seed` | 결정론적 시드 기반 다중 엔티티 바닥 접지 산포 배치 |
 | `scene.checkpoint` | `label` | 현재 씬 JSON 스냅샷 저장(최대 32 FIFO) 및 체크포인트 목록 반환 |

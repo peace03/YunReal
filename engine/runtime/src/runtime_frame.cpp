@@ -629,6 +629,19 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
                         prev_arr, std::nullopt);
         }
     }
+    {
+        // Item 202 skinned characters / VAT crowds: own vertex buffers, appended after the batches.
+        YR_PROFILE_SCOPE("update_characters");
+        const CharacterFrameView cview{.camera = cam_pos,
+                                       .fov_y_rad = glm::radians(std::clamp(cam_cfg.fov_deg, 1.0f, 170.0f)),
+                                       .viewport_height = height};
+#ifdef YR_RUNTIME_HAS_PHASE3
+        auto* rt_out = rt_gi_initialized ? &rt_draws : nullptr;
+#else
+        std::vector<render::RtDrawItem>* rt_out = nullptr;
+#endif
+        if (auto r = update_characters(cview, draws, rt_out); !r) return std::unexpected(r.error());
+    }
 
     zone_collect_draws.end();
     // 3. Build, compile, and execute the primary PBR + PostFX (+ optional RT-GI) RenderGraph.
@@ -740,6 +753,9 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
 #endif
     YR_PROFILE_ZONE(zone_pbr_register, "pbr_register_with_rdg");
     if (auto r = pbr_pipeline.register_with_rdg(render_graph, camera, lights, draws); !r) {
+        return std::unexpected(r.error());
+    }
+    if (auto r = register_character_pass(render_graph); !r) { // item 202 (no-op without characters)
         return std::unexpected(r.error());
     }
 #ifdef YR_RUNTIME_HAS_PHASE3

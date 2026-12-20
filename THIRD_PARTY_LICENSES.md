@@ -585,3 +585,10 @@ misrepresented as being the original software.
    See the License for the specific language governing permissions and
    limitations under the License.
 ```
+
+## MakeHuman MPFB2 시스템 에셋(hm08 기본 메시·game_engine 리그·가중치) — CC0 1.0
+
+- 저장소: https://github.com/makehumancommunity/mpfb2 (커밋 `232321450cb8f1090efb30dd70465c6749dc94d6`, `src/mpfb/data`)
+- 저작권: MakeHuman 팀. 데이터 파일(`3dobjs/base.obj`, `rigs/standard/rig.game_engine.json`, `rigs/standard/weights.game_engine.json`)은 CC0 1.0(퍼블릭 도메인 헌정)이다. MPFB2 애드온 코드(GPL)는 쓰지 않고 포함하지도 않는다.
+- 사용 범위: 항목 202 Character Conditioner(`tools/character_conditioner/mpfb_extract.py` → `yr::animation::condition_character`)가 몸통 그룹을 삼각형화하고 A-포즈·4본 가중치·트위스트 본을 더해 `samples/skyline42/characters/skyline_android.glb`를 만든다. 원본 파일의 SHA-256과 수정 내역은 `skyline_android.provenance.json`에 기록했다. 원본은 저장소에 넣지 않는다.
+- CC0 1.0 전문: https://creativecommons.org/publicdomain/zero/1.0/legalcode

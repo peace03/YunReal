@@ -1,0 +1,145 @@
+#pragma once
+
+// Item 202 (Phase D1-a) Character Conditioner: turns a humanoid source (mesh + joints + sparse
+// skin weights, e.g. the MPFB2 / MakeHuman CC0 base through tools/character_conditioner) into an
+// engine character:
+//  1. units / axes (source units -> m, Y up, feet on y = 0, root under the pelvis, target height)
+//  2. A-pose normalization: each upper arm chain is rotated about its shoulder to `arm_angle_deg`
+//     below horizontal by skinning the mesh with the source weights, then the bind is re-baked
+//     (a T-pose source ends in the same pose)
+//  3. at most `max_influences` weights per vertex (largest kept, renormalized to sum 1)
+//  4. two layers: animation joints (source) + deform-only twist joints (upper arm, forearm, thigh)
+//     whose weights are split from their bone by the vertex position along the bone
+//  5. procedural clips (idle, walk, stop, reach with a "contact" event) and three extreme QA poses
+//  6. extreme-pose QA (forearm / upper-arm / thigh volume loss, inverted triangles, edge stretch,
+//     LBS without vs with the twist layer) + rig_qa (analyze_rig) on the deform skeleton
+// Output: <name>.glb (skin + clips), <name>.character.json (CharacterDesc), <name>.provenance.json
+// and <name>.condition_report.json in output_dir.
+
+#include "yunreal/animation/character_rig.hpp"
+#include "yunreal/animation/gltf_rig_export.hpp"
+#include "yunreal/core/result.hpp"
+#include "yunreal/core/types.hpp"
+
+#include <array>
+#include <string>
+#include <vector>
+
+namespace yr::animation {
+
+struct CharacterSourceJoint {
+    std::string name;
+    i32 parent = -1;
+    std::array<f32, 3> head{0.0f, 0.0f, 0.0f};
+    std::array<f32, 3> tail{0.0f, 1.0f, 0.0f};
+};
+
+struct CharacterSourceFile {
+    std::string path;
+    std::string sha256;
+};
+
+struct CharacterSourceLicense {
+    std::string spdx;
+    std::string author;
+    std::string source_url;
+    std::string title;
+};
+
+/// `<name>.source.json` (tools/character_conditioner/mpfb_extract.py).
+struct CharacterSource {
+    std::string name;
+    f32 unit_scale = 1.0f;     ///< source units -> meters
+    std::string up = "y";      ///< "y" | "z"
+    std::string forward = "+z";
+    CharacterSourceLicense license;
+    std::vector<CharacterSourceFile> files;
+    std::vector<std::array<f32, 3>> positions;
+    std::vector<std::array<u32, 3>> triangles;
+    std::vector<CharacterSourceJoint> joints;              ///< parents precede children
+    std::vector<std::vector<std::array<f32, 2>>> influences; ///< per vertex [joint, weight]
+};
+
+struct CharacterConditionOptions {
+    std::string source_path;       ///< .source.json (condition_character only)
+    std::string output_dir;        ///< condition_character only
+    std::string name;              ///< output base name; empty = source name
+    f32 target_height_m = 1.78f;   ///< 0 = keep the source height
+    f32 arm_angle_deg = 45.0f;     ///< A-pose: upper arm below horizontal
+    u32 max_influences = 4;
+    f32 min_weight = 0.005f;       ///< smaller influences are dropped before renormalizing
+    bool twist_joints = true;
+    f32 forearm_twist_ratio = 0.5f;
+    f32 upperarm_twist_ratio = -0.5f;
+    f32 thigh_twist_ratio = -0.5f;
+    bool clips = true;
+    bool qa = true;
+    std::array<f32, 4> base_color{0.82f, 0.84f, 0.86f, 1.0f};
+    std::string spdx_allow_list = "CC0-1.0,CC-BY-4.0,MIT,Apache-2.0,OFL-1.1,self-generated";
+};
+
+struct ExtremePoseResult {
+    std::string pose;              ///< qa_overhead_twist | qa_deep_squat | qa_cross_twist
+    f64 forearm_loss_lbs = 0.0;    ///< worst limb volume loss, twist joints rigid (plain LBS)
+    f64 forearm_loss_twist = 0.0;  ///< same pose with the deform layer
+    f64 forearm_loss_dqs = 0.0;    ///< same pose, dual quaternion skinning (comparison)
+    f64 upperarm_loss_twist = 0.0;
+    f64 thigh_loss_twist = 0.0;
+    u32 inverted_triangles = 0;    ///< with the deform layer
+    f64 max_edge_stretch = 0.0;    ///< posed / rest edge length, worst edge
+    bool passed = true;
+};
+
+struct CharacterConditionReport {
+    std::string name;
+    std::string license;
+    u32 vertices = 0;
+    u32 triangles = 0;
+    u32 animation_joints = 0;
+    u32 deform_joints = 0;
+    u32 twist_joints = 0;
+    f32 source_height_m = 0.0f;
+    f32 height_m = 0.0f;
+    f32 scale = 1.0f;
+    std::array<f32, 2> arm_angle_before_deg{0.0f, 0.0f}; ///< left, right
+    std::array<f32, 2> arm_angle_after_deg{0.0f, 0.0f};
+    std::array<u32, 8> influence_histogram{};            ///< source influences per vertex (index = count, 7 = 7+)
+    u32 truncated_vertices = 0;
+    f64 dropped_weight_max = 0.0;
+    f64 dropped_weight_mean = 0.0;
+    f64 max_weight_sum_error = 0.0;                      ///< |sum - 1| after normalization
+    std::vector<std::string> clips;
+    std::vector<ExtremePoseResult> extreme_poses;
+    bool extreme_passed = true;
+    bool rig_qa_passed = true;
+    f64 rig_qa_max_twist_volume_loss = 0.0;
+    u32 rig_qa_issues = 0;
+    std::string glb_path;
+    std::string character_path;
+    std::string provenance_path;
+    std::string report_path;
+    std::vector<std::string> warnings;
+};
+
+struct ConditionedCharacter {
+    GltfRigExport rig;
+    CharacterDesc desc;
+    CharacterConditionReport report;
+};
+
+[[nodiscard]] Result<CharacterSource> parse_character_source(const std::string& json);
+
+/// In-memory conditioning (no files): steps 1-6 above.
+[[nodiscard]] Result<ConditionedCharacter> condition_character_source(const CharacterSource& source,
+                                                                      const CharacterConditionOptions& options);
+
+/// Reads options.source_path, conditions it and writes the outputs into options.output_dir.
+[[nodiscard]] Result<CharacterConditionReport> condition_character(const CharacterConditionOptions& options);
+
+[[nodiscard]] std::string to_json(const CharacterConditionReport& report);
+
+/// Extreme-pose metrics of one palette pair (rigid twist vs deform layer) — exposed for tests.
+[[nodiscard]] Result<ExtremePoseResult> measure_extreme_pose(const CharacterRig& rig, const SkinnedMeshData& mesh,
+                                                            const ClipDesc& pose_clip);
+
+} // namespace yr::animation

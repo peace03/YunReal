@@ -2,6 +2,9 @@ add_library(yr_runtime STATIC
     src/engine_runtime.cpp
     src/runtime_ai.cpp
     src/runtime_audio.cpp
+    src/runtime_character.cpp
+    src/runtime_character_crowd.cpp
+    src/runtime_character_mcp.cpp
     src/playtest_runner.cpp
     src/runtime_foliage.cpp
     src/runtime_grass.cpp

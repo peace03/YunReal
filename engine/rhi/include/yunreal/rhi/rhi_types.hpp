@@ -317,6 +317,8 @@ struct BlasGeometryDesc {
 struct BlasDesc {
     std::vector<BlasGeometryDesc> geometries;
     bool prefer_fast_trace = true;
+    /// Item 202: built with ALLOW_UPDATE so update_bottom_level_as can refit deformed vertices.
+    bool allow_update = false;
     std::string debug_name;
 };
 

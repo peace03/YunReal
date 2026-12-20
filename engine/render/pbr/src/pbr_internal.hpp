@@ -557,6 +557,23 @@ struct PbrPipeline::Impl {
     pbr_detail::FoliagePassState foliage{};
     [[nodiscard]] pbr_detail::FoliageContext foliage_context(rhi::IRhiDevice& device) noexcept;
     pbr_detail::GrassPassState grass{};
+    /// Item 202 GPU-skinned / VAT draws (pbr_deform.cpp): pipelines created on first use, so a
+    /// scene without deformed draws compiles and binds nothing new.
+    struct DeformState {
+        bool attempted = false;
+        std::optional<Error> error;
+        std::vector<rhi::ShaderHandle> shaders;
+        rhi::PipelineHandle skinned_pso{}, skinned_legacy_pso{}, vat_pso{}, vat_legacy_pso{}, shadow_vat_pso{};
+    } deform{};
+    [[nodiscard]] Result<void> ensure_deform_pipelines(rhi::IRhiDevice& device);
+    /// Deform G-Buffer pipeline of `draw` with its bindings 20/21 set (invalid handle: static draw).
+    [[nodiscard]] Result<rhi::PipelineHandle> bind_deform_gbuffer(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd,
+                                                                  const PbrDrawItem& draw, u32 instance_count,
+                                                                  bool emissive_target);
+    /// VAT shadow pipeline with its bindings set (invalid handle: not a VAT draw).
+    [[nodiscard]] Result<rhi::PipelineHandle> bind_deform_shadow(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd,
+                                                                 const PbrDrawItem& draw, u32 instance_count);
+    void destroy_deform(rhi::IRhiDevice& device);
     [[nodiscard]] Result<void> init_terrain(rhi::IRhiDevice& device, asset::IShaderCompiler& compiler,
                                             const std::filesystem::path& shader_dir);
     void destroy_terrain(rhi::IRhiDevice& device);

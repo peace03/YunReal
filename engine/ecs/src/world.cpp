@@ -165,6 +165,10 @@ void World::register_core_components() {
         .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<AiStalker>("yr.AiStalker")
         .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<SkinnedCharacter>("yr.SkinnedCharacter")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<VatCrowd>("yr.VatCrowd")
+        .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<LocalFogVolume>("yr.LocalFogVolume")
         .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<VfxEffect>("yr.VfxEffect")
@@ -354,5 +358,7 @@ template Result<std::string> World::json_schema_for<DiegeticScreen>();
 template Result<std::string> World::json_schema_for<AiNavigation>();
 template Result<std::string> World::json_schema_for<AiDirector>();
 template Result<std::string> World::json_schema_for<AiStalker>();
+template Result<std::string> World::json_schema_for<SkinnedCharacter>();
+template Result<std::string> World::json_schema_for<VatCrowd>();
 
 } // namespace yr::ecs

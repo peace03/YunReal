@@ -25,7 +25,7 @@ No lower layer may ever include headers or link libraries from a higher layer.
   - `yr_render` (Declarative Render Graph `yr_rdg`, Deferred PBR, IBL, CSM/PCSS, GTAO, Sky, Volumetrics, TAA/AgX, Meshlets, RT/GI)
   - `yr_physics` (Jolt Physics deterministic world & character controller; 항목 194: 관절·충돌 임펄스·CCD·통계)
   - `yr_physics_interact` (항목 194: 1인칭 잡기 `GrabConstraint`, 문·서랍·밸브·케이블·소품 `Mechanism`, ECS 연결 `InteractionWorld`; `yr_core`·`yr_ecs`·`yr_physics`만 참조)
-  - `yr_animation` (`ozz-animation` SIMD skeletal sampling & blending)
+  - `yr_animation` (`ozz-animation` SIMD skeletal sampling & blending; 항목 202: Character Conditioner(A-포즈·4본·트위스트 디폼 본·극단 포즈 검수), 디폼 레이어 `CharacterRig`, 이동 보정(보폭·오리엔테이션 워핑, 거리 매칭, 타임 워핑, 2본/FABRIK 발 IK), URO `AnimLod`, VAT 굽기, `CharacterAnimator`)
   - `yr_audio` (`miniaudio` 3D spatial audio); 항목 196: `query_sound_attenuation` 청각 브리지 — 음향 BVH 차폐·회절로 AI가 듣는 크기)
   - `yr_navigation` (항목 196: Recast/Detour 타일 NavMesh — 장애물·문이 바뀐 타일만 재빌드, 경로·표면 이동 질의, RVO2 ORCA 군중 회피(DetourCrowd·없음 비교 모드); `yr_core`만 참조, 서드파티는 PRIVATE)
   - `yr_ai` (항목 196: AI 디렉터(긴장도·단계·접근 거부·힌트)와 청각·시각 추적자 상태 기계, ECS 연결 `AiWorld`; `yr_core`·`yr_ecs`·`yr_audio`·`yr_navigation`만 참조, 시드 결정론)

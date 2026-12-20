@@ -996,6 +996,58 @@ struct AiStalker {
     u64 rng = 0;
 };
 
+/// Item 202 (Phase D1-a): GPU-skinned character conditioned by tools/character_conditioner
+/// (MCP character.condition). Transform = feet position, yaw = facing (+Z forward at yaw 0). Walks
+/// `path` at `speed_mps` (idle / walk / stop / reach) with stride + orientation warping, distance
+/// matching on stops, time warping on the reach, foot IK on the physics ground and URO by screen
+/// size. Scenes without SkinnedCharacter / VatCrowd create no skinning pass and no resource.
+struct SkinnedCharacter {
+    std::string character;                   ///< .character.json, relative to the scene file
+    bool enabled = true;
+    std::vector<std::array<f32, 3>> path;    ///< world waypoints (feet), walked in order
+    bool loop = true;                        ///< false: stop at the last waypoint (distance matching)
+    f32 speed_mps = 1.2f;
+    f32 turn_rate_deg = 200.0f;              ///< facing turn limit; orientation warping covers the rest
+    f32 pause_s = 0.0f;                      ///< idle at every waypoint
+    bool reach_at_end = false;               ///< reach once stopped at the end (non-loop paths)
+    f32 reach_contact_s = 1.0f;              ///< gameplay time of the reach contact after the stop
+    bool foot_ik = true;
+    std::string lod = "auto";                ///< auto (URO by screen height) | full | half | quarter
+    std::string ik_solver = "two_bone";      ///< two_bone | fabrik
+    std::string twist = "deform";            ///< deform (twist joints) | rigid (plain LBS, comparison)
+    std::string material;                    ///< .yun.mat.json (optional; overrides the factors below)
+    std::array<f32, 4> base_color{0.62f, 0.64f, 0.68f, 1.0f};
+    f32 roughness = 0.38f;
+    f32 metallic = 0.55f;
+    std::array<f32, 3> emissive{0.0f, 0.0f, 0.0f};
+    bool ray_traced = true;                  ///< in the RT scene (BLAS refit each skinned frame)
+    std::string pose_clip;                   ///< QA: hold this clip at pose_time_s (empty = state machine)
+    f32 pose_time_s = 0.0f;
+    // Live state (saved)
+    std::string state = "idle";
+    u32 waypoint = 0;
+    f32 state_time_s = 0.0f;
+};
+
+/// Item 202: background crowd of a conditioned character as vertex animation (VAT, baked once at
+/// load from `clip`): no per-instance skinning, one instanced draw. Instances are scattered in
+/// `extent` (x, z half sizes) around the entity with random phase and yaw.
+struct VatCrowd {
+    std::string character;                   ///< .character.json, relative to the scene file
+    std::string clip = "idle";
+    bool enabled = true;
+    u32 count = 32;
+    std::array<f32, 2> extent{6.0f, 6.0f};
+    f32 min_spacing_m = 0.9f;
+    u32 seed = 1;
+    f32 fps = 30.0f;                         ///< bake rate
+    f32 playback = 1.0f;
+    std::string material;
+    std::array<f32, 4> base_color{0.62f, 0.64f, 0.68f, 1.0f};
+    f32 roughness = 0.38f;
+    f32 metallic = 0.55f;
+};
+
 // ---- Transient runtime components (never serialized into scenes) ----------------------
 
 /// Movement request for the next physics step; consumed (removed) by physics sync_to_ecs.

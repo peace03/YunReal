@@ -117,3 +117,11 @@
 - **MSDF 글꼴**(`asset/msdf_font.hpp`): TTF 윤곽을 stb_truetype로 읽어 글리프마다 가장자리 색칠 후 3채널 부호 거리를 계산합니다. 같은 셀 크기에서 SDF보다 모서리 오차가 작습니다(측정: `docs/experiments/phase_c2/LOG.md`).
 - **케이블·추가 드로**: `Cable`은 런타임 `collect_extra_draws`가 세그먼트마다 반지름만큼 겹치는 원기둥(`procedural://cylinder`) 드로를 만들어(꺾임에 틈 없음) 일반 메시와 같은 배처에 넣습니다(새 패스 없음, 직전 행렬로 모션 벡터 유지). 1인칭 팔(`Interactor.show_hand`)도 같은 경로입니다.
 - **시선 디버그 뷰**: `PostProcessVolume.debug_view`가 0이 아니면 AgX 톤맵 끝(`gaze_debug_view`, `TonemapConstants.debug_view`)에서 표시 색을 L* 흑백(1)·채도 히트맵(2)·L* 5단 존(3)으로 바꿉니다. 0이면 분기만 지나므로 출력이 비트 동일합니다.
+
+## 11. 캐릭터 GPU 스키닝·VAT·BLAS refit (항목 202)
+
+- `yr_render_skin` `CharacterSkinning`: 컴퓨트 `shaders/skin/character_skin.slang`(`cs_skin`, 64 스레드)이 팔레트로 4본 LBS를 계산해 인스턴스별 `asset::Vertex` 배치 정점 버퍼(정점 + 스토리지 + 가속 구조 입력)에 위치·법선·탄젠트를 직접 쓰고, 덮어쓰기 전 위치를 직전 위치 버퍼에 남깁니다. 그래서 기존 CSM·G-버퍼가 그대로 읽고, G-버퍼 전용 VS(`gbuffer_deform.slang` `vs_skinned`)가 직전 위치로 변형 모션 벡터를 냅니다. 팔레트·상수는 에포크 링, 버퍼 해제는 9 에포크 뒤.
+- RDG 패스 `character_skinning`은 `shadow_cascades` 앞(없으면 G-버퍼 앞)에 들어가고 토큰 리소스를 출력으로 표시합니다. 캐릭터가 없으면 등록하지 않습니다.
+- VAT: `PbrDeformData::vat_frames`가 있으면 G-버퍼·CSM이 `vs_vat`(바인딩 20 프레임, 21 인스턴스별 시각)로 그립니다. 두 프레임 보간, 법선 oct 디코드(`vat_common.slang`). PSO는 처음 쓸 때 만듭니다.
+- 메시 LOD: `asset::generate_mesh_lods`(meshoptimizer)로 같은 정점의 인덱스 범위 3개(26.7k/8.0k/2.7k 삼각형). URO 간격 1/2/4가 LOD 0/1/2이고, `PbrDeformData::shadow_range`로 CSM은 한 단계(군중은 가장) 낮은 LOD를 그립니다. RT는 LOD0.
+- RT: `BlasDesc::allow_update` + `ICommandList::update_bottom_level_as`(Vulkan `PerformUpdate`). `RtDrawItem::update`가 `Refit`이면 처음만 빌드하고 이후 refit, `Rebuild`는 매번 빌드(비교용), 스키닝을 건너뛴 URO 프레임은 `Static`. `RtGiStats::blas_builds`·`blas_refits`.

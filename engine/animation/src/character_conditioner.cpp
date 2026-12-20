@@ -1,0 +1,433 @@
+#include "yunreal/animation/character_conditioner.hpp"
+
+#include "character_clips_internal.hpp"
+#include "yunreal/animation/rig_qa.hpp"
+
+#include <glaze/glaze.hpp>
+#include <glm/gtc/quaternion.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <limits>
+#include <sstream>
+
+namespace yr::animation {
+
+using character_detail::Humanoid;
+
+namespace {
+
+constexpr f32 kPi = 3.14159265358979f;
+
+using Sparse = std::vector<std::pair<u32, f32>>;
+
+[[nodiscard]] Vec3 v3(const std::array<f32, 3>& a) noexcept { return {a[0], a[1], a[2]}; }
+
+[[nodiscard]] f32 smooth(f32 x) noexcept {
+    x = std::clamp(x, 0.0f, 1.0f);
+    return x * x * (3.0f - 2.0f * x);
+}
+
+[[nodiscard]] bool spdx_allowed(const std::string& list, const std::string& spdx) {
+    std::stringstream ss(list);
+    for (std::string item; std::getline(ss, item, ',');) {
+        if (!item.empty() && item == spdx) return true;
+    }
+    return false;
+}
+
+/// Angle (deg) of the upper arm below the horizontal plane.
+[[nodiscard]] f32 arm_angle_deg(const Vec3& shoulder, const Vec3& elbow) noexcept {
+    const Vec3 d = elbow - shoulder;
+    const f32 l = glm::length(d);
+    return l > 1e-6f ? std::asin(std::clamp(-d.y / l, -1.0f, 1.0f)) * 180.0f / kPi : 0.0f;
+}
+
+[[nodiscard]] std::vector<Vec3> vertex_normals(std::span<const Vec3> p, std::span<const u32> idx) {
+    std::vector<Vec3> n(p.size(), Vec3(0.0f));
+    for (usize t = 0; t + 2 < idx.size(); t += 3) {
+        const Vec3 fn = glm::cross(p[idx[t + 1]] - p[idx[t]], p[idx[t + 2]] - p[idx[t]]);
+        for (int k = 0; k < 3; ++k) n[idx[t + static_cast<usize>(k)]] += fn;
+    }
+    for (auto& v : n) {
+        const f32 l = glm::length(v);
+        v = l > 1e-12f ? v / l : Vec3(0.0f, 1.0f, 0.0f);
+    }
+    return n;
+}
+
+/// Subtree mask of joint j (parents precede children).
+[[nodiscard]] std::vector<u8> subtree(std::span<const CharacterSourceJoint> joints, u32 j) {
+    std::vector<u8> m(joints.size(), 0);
+    m[j] = 1;
+    for (usize k = j + 1; k < joints.size(); ++k) {
+        if (joints[k].parent >= 0 && m[static_cast<usize>(joints[k].parent)]) m[k] = 1;
+    }
+    return m;
+}
+
+struct TwistSpec {
+    const char* bone;
+    const char* child;
+    const char* driver; ///< "" = the bone itself
+    const char* name;
+    f32 at;             ///< position along the bone
+    bool distal;        ///< weight moves toward the bone end (forearm) or its start (upper arm, thigh)
+};
+
+constexpr TwistSpec kTwists[] = {
+    {"upperarm_l", "lowerarm_l", "", "upperarm_twist_01_l", 0.25f, false},
+    {"upperarm_r", "lowerarm_r", "", "upperarm_twist_01_r", 0.25f, false},
+    {"lowerarm_l", "hand_l", "hand_l", "lowerarm_twist_01_l", 0.6f, true},
+    {"lowerarm_r", "hand_r", "hand_r", "lowerarm_twist_01_r", 0.6f, true},
+    {"thigh_l", "calf_l", "", "thigh_twist_01_l", 0.25f, false},
+    {"thigh_r", "calf_r", "", "thigh_twist_01_r", 0.25f, false},
+};
+
+} // namespace
+
+namespace character_detail {
+
+/// `<name>.provenance.json` (same keys as the Asset Conditioner's, plus the source file hashes).
+struct CharacterProvenance {
+    std::string format = "yun.provenance";
+    std::string version = "1.0";
+    std::string asset;
+    std::string source;
+    std::string license;
+    std::string author;
+    std::string source_url;
+    std::string title;
+    std::string tool = "yr::animation::condition_character 1.0 (item 202)";
+    std::string unit = "meters";
+    f32 scale = 1.0f;
+    std::vector<CharacterSourceFile> files;
+    std::string modifications;
+};
+
+} // namespace character_detail
+
+Result<CharacterSource> parse_character_source(const std::string& json) {
+    CharacterSource s{};
+    if (auto ec = glz::read<glz::opts{.error_on_unknown_keys = false}>(s, json); ec) {
+        return make_error(ErrorCode::ParseError, "Invalid character .source.json.", glz::format_error(ec, json));
+    }
+    return s;
+}
+
+Result<ConditionedCharacter> condition_character_source(const CharacterSource& src, const CharacterConditionOptions& o) {
+    const usize nv = src.positions.size();
+    const usize nj = src.joints.size();
+    if (nv == 0 || nv > (1u << 20) || src.triangles.empty() || nj == 0 || nj > 512 || src.influences.size() != nv) {
+        return make_error(ErrorCode::InvalidArgument, "Character source needs vertices (<= 1M), triangles, joints (<= 512) "
+                                                      "and one influence list per vertex.");
+    }
+    if (!spdx_allowed(o.spdx_allow_list, src.license.spdx)) {
+        return make_error(ErrorCode::InvalidArgument, "Character source license is not in the allow list.", src.license.spdx);
+    }
+    if (src.license.spdx == "CC-BY-4.0" && src.license.author.empty()) {
+        return make_error(ErrorCode::InvalidArgument, "CC-BY-4.0 sources need license.author.");
+    }
+    if (o.max_influences == 0 || o.max_influences > 4) return make_error(ErrorCode::InvalidArgument, "max_influences must be 1..4.");
+    for (usize j = 0; j < nj; ++j) {
+        if (src.joints[j].parent >= static_cast<i32>(j)) {
+            return make_error(ErrorCode::InvalidArgument, "Character source joints: parents must precede children.");
+        }
+    }
+    for (const auto& t : src.triangles) {
+        if (t[0] >= nv || t[1] >= nv || t[2] >= nv) return make_error(ErrorCode::InvalidArgument, "Triangle index out of range.");
+    }
+    ConditionedCharacter out;
+    CharacterConditionReport& rep = out.report;
+    rep.name = o.name.empty() ? src.name : o.name;
+    rep.license = src.license.spdx;
+
+    // 1. Units and axes: meters, Y up.
+    const auto to_engine = [&](const std::array<f32, 3>& a) {
+        Vec3 p = v3(a) * src.unit_scale;
+        if (src.up == "z") p = Vec3(p.x, p.z, -p.y);
+        return p;
+    };
+    std::vector<Vec3> pos(nv);
+    for (usize i = 0; i < nv; ++i) pos[i] = to_engine(src.positions[i]);
+    std::vector<CharacterSourceJoint> joints = src.joints;
+    std::vector<Vec3> head(nj), tail(nj);
+    for (usize j = 0; j < nj; ++j) {
+        head[j] = to_engine(joints[j].head);
+        tail[j] = to_engine(joints[j].tail);
+    }
+    std::vector<JointDesc> probe(nj);
+    for (usize j = 0; j < nj; ++j) probe[j] = {.name = joints[j].name, .parent = joints[j].parent};
+    auto hum = character_detail::find_humanoid(probe);
+    if (!hum) return std::unexpected(hum.error());
+    const Humanoid& h = *hum;
+    f32 lo = std::numeric_limits<f32>::max(), hi = -lo;
+    for (const auto& p : pos) {
+        lo = (std::min)(lo, p.y);
+        hi = (std::max)(hi, p.y);
+    }
+    rep.source_height_m = hi - lo;
+    rep.scale = o.target_height_m > 0.0f && rep.source_height_m > 1e-4f ? o.target_height_m / rep.source_height_m : 1.0f;
+    const Vec3 origin(head[h.pelvis].x, lo, head[h.pelvis].z);
+    const auto place = [&](Vec3 p) { return (p - origin) * rep.scale; };
+    for (auto& p : pos) p = place(p);
+    for (usize j = 0; j < nj; ++j) {
+        head[j] = place(head[j]);
+        tail[j] = place(tail[j]);
+    }
+    head[h.root] = Vec3(0.0f);
+    rep.height_m = (hi - lo) * rep.scale;
+
+    // Sparse source weights (all influences) + histogram.
+    std::vector<Sparse> w(nv);
+    for (usize i = 0; i < nv; ++i) {
+        for (const auto& jw : src.influences[i]) {
+            const f32 jf = jw[0];
+            if (!(jf >= 0.0f) || static_cast<usize>(jf) >= nj || !(jw[1] > 0.0f) || !std::isfinite(jw[1])) continue;
+            w[i].push_back({static_cast<u32>(jf), jw[1]});
+        }
+        if (w[i].empty()) return make_error(ErrorCode::InvalidArgument, "Character vertex without weights: " + std::to_string(i));
+        ++rep.influence_histogram[(std::min)(w[i].size(), usize{7})];
+    }
+
+    // 2. A-pose: rotate each arm chain about its shoulder to arm_angle_deg below horizontal (LBS with
+    // the full source weights, so the shoulder blends like the source rig).
+    for (int s = 0; s < 2; ++s) {
+        const u32 up = h.upperarm[static_cast<usize>(s)];
+        const u32 lw = h.lowerarm[static_cast<usize>(s)];
+        const f32 before = arm_angle_deg(head[up], head[lw]);
+        rep.arm_angle_before_deg[static_cast<usize>(s)] = before;
+        const f32 delta = (o.arm_angle_deg - before) * kPi / 180.0f;
+        if (std::abs(delta) > 1e-4f) {
+            const Vec3 d = glm::normalize(head[lw] - head[up]);
+            Vec3 axis = glm::cross(d, Vec3(0.0f, -1.0f, 0.0f));
+            if (glm::length(axis) < 1e-6f) axis = Vec3(0.0f, 0.0f, s == 0 ? -1.0f : 1.0f);
+            const Quat q = glm::angleAxis(delta, glm::normalize(axis));
+            const auto mask = subtree(joints, up);
+            const Vec3 pivot = head[up];
+            for (usize i = 0; i < nv; ++i) {
+                f32 m = 0.0f;
+                for (const auto& [j, wt] : w[i]) m += mask[j] ? wt : 0.0f;
+                f32 total = 0.0f;
+                for (const auto& [j, wt] : w[i]) total += wt;
+                if (m <= 0.0f || total <= 0.0f) continue;
+                const Vec3 moved = pivot + q * (pos[i] - pivot);
+                pos[i] = glm::mix(pos[i], moved, m / total);
+            }
+            for (usize j = 0; j < nj; ++j) {
+                if (!mask[j]) continue;
+                head[j] = pivot + q * (head[j] - pivot);
+                tail[j] = pivot + q * (tail[j] - pivot);
+            }
+        }
+        rep.arm_angle_after_deg[static_cast<usize>(s)] = arm_angle_deg(head[up], head[lw]);
+    }
+
+    // 3. Skeleton (identity rest rotations) + deform-only twist joints.
+    std::vector<JointDesc> skel(nj);
+    for (usize j = 0; j < nj; ++j) {
+        const i32 p = joints[j].parent;
+        skel[j] = {.name = joints[j].name, .parent = p,
+                   .translation = p < 0 ? head[j] : head[j] - head[static_cast<usize>(p)]};
+    }
+    std::vector<JointDesc> anim = skel;
+    CharacterDesc& desc = out.desc;
+    for (const auto& j : skel) desc.animation_joints.push_back(j.name);
+    if (o.twist_joints) {
+        for (const TwistSpec& t : kTwists) {
+            const i32 bone = find_joint(skel, t.bone);
+            const i32 child = find_joint(skel, t.child);
+            if (bone < 0 || child < 0) continue;
+            const Vec3 a = head[static_cast<usize>(bone)];
+            const Vec3 b = head[static_cast<usize>(child)];
+            const u32 tj = static_cast<u32>(skel.size());
+            skel.push_back({.name = t.name, .parent = bone, .translation = (b - a) * t.at});
+            head.push_back(a + (b - a) * t.at);
+            const f32 ratio = std::string_view(t.driver).empty()
+                                  ? (std::string_view(t.bone).starts_with("thigh") ? o.thigh_twist_ratio : o.upperarm_twist_ratio)
+                                  : o.forearm_twist_ratio;
+            desc.twists.push_back({.name = t.name, .bone = t.bone,
+                                   .driver = std::string_view(t.driver).empty() ? t.bone : t.driver, .ratio = ratio});
+            const Vec3 ab = b - a;
+            const f32 len2 = (std::max)(glm::dot(ab, ab), 1e-12f);
+            for (usize i = 0; i < nv; ++i) {
+                for (auto& [j, wt] : w[i]) {
+                    if (j != static_cast<u32>(bone)) continue;
+                    const f32 u = std::clamp(glm::dot(pos[i] - a, ab) / len2, 0.0f, 1.0f);
+                    const f32 share = t.distal ? smooth((u - 0.15f) / 0.75f) : 1.0f - smooth((u - 0.05f) / 0.75f);
+                    const f32 moved = wt * share;
+                    wt -= moved;
+                    if (moved > 0.0f) w[i].push_back({tj, moved});
+                    break;
+                }
+            }
+        }
+    }
+    rep.animation_joints = static_cast<u32>(nj);
+    rep.twist_joints = static_cast<u32>(skel.size() - nj);
+
+    // 4. At most max_influences per vertex, tiny weights dropped, sum 1.
+    SkinnedMeshData mesh{.name = rep.name};
+    mesh.positions = pos;
+    for (const auto& t : src.triangles) mesh.indices.insert(mesh.indices.end(), {t[0], t[1], t[2]});
+    mesh.normals = vertex_normals(mesh.positions, mesh.indices);
+    mesh.joints.resize(nv);
+    mesh.weights.resize(nv);
+    std::vector<u8> used(skel.size(), 0);
+    f64 dropped_sum = 0.0;
+    for (usize i = 0; i < nv; ++i) {
+        Sparse l = w[i];
+        std::erase_if(l, [](const auto& p) { return p.second <= 0.0f; });
+        std::stable_sort(l.begin(), l.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
+        f32 total = 0.0f;
+        for (const auto& p : l) total += p.second;
+        f32 kept = 0.0f;
+        std::array<u32, 4> jj{0, 0, 0, 0};
+        Vec4 ww(0.0f);
+        u32 k = 0;
+        for (const auto& p : l) {
+            if (k >= o.max_influences || (k > 0 && p.second / total < o.min_weight)) break;
+            jj[k] = p.first;
+            ww[static_cast<int>(k)] = p.second;
+            kept += p.second;
+            ++k;
+        }
+        if (k < l.size()) ++rep.truncated_vertices;
+        const f64 dropped = total > 0.0f ? 1.0 - static_cast<f64>(kept) / total : 0.0;
+        rep.dropped_weight_max = (std::max)(rep.dropped_weight_max, dropped);
+        dropped_sum += dropped;
+        ww /= kept;
+        rep.max_weight_sum_error = (std::max)(rep.max_weight_sum_error, std::abs(static_cast<f64>(ww.x + ww.y + ww.z + ww.w) - 1.0));
+        mesh.joints[i] = jj;
+        mesh.weights[i] = ww;
+        for (u32 q = 0; q < k; ++q) used[jj[q]] = 1;
+    }
+    rep.dropped_weight_mean = dropped_sum / static_cast<f64>(nv);
+    for (usize j = 0; j < skel.size(); ++j) {
+        if (used[j] || j >= nj) desc.deform_joints.push_back(skel[j].name);
+    }
+    rep.deform_joints = static_cast<u32>(desc.deform_joints.size());
+    rep.vertices = static_cast<u32>(nv);
+    rep.triangles = static_cast<u32>(mesh.indices.size() / 3);
+
+    // 5. Clips on the animation layer; twist joints get empty tracks (rest = follow the bone).
+    std::vector<ClipDesc> clips;
+    if (o.clips) {
+        auto gen = character_detail::generate_clips(anim, h);
+        if (!gen) return std::unexpected(gen.error());
+        for (auto& c : gen->clips) {
+            c.tracks.resize(skel.size());
+            rep.clips.push_back(c.name);
+            clips.push_back(std::move(c));
+        }
+        desc.events = std::move(gen->events);
+        desc.locomotion = std::move(gen->locomotion);
+    }
+
+    // 6. Character description.
+    desc.rig = rep.name + ".glb";
+    desc.root = skel[h.root].name;
+    desc.pelvis = skel[h.pelvis].name;
+    desc.spine = {skel[h.spine[0]].name, skel[h.spine[1]].name, skel[h.spine[2]].name};
+    for (int s = 0; s < 2; ++s) {
+        const usize k = static_cast<usize>(s);
+        desc.feet.push_back({.name = s == 0 ? "l" : "r", .thigh = skel[h.thigh[k]].name, .calf = skel[h.calf[k]].name,
+                             .foot = skel[h.foot[k]].name, .ball = skel[h.ball[k]].name});
+    }
+    desc.height_m = rep.height_m;
+    desc.ankle_height_m = head[h.foot[0]].y;
+
+    std::vector<Mat4> inverse_bind(skel.size());
+    for (usize j = 0; j < skel.size(); ++j) inverse_bind[j] = glm::translate(Mat4(1.0f), -head[j]);
+    out.rig = GltfRigExport{.name = rep.name, .joints = skel, .inverse_bind = inverse_bind, .mesh = mesh,
+                            .clips = clips, .base_color = o.base_color,
+                            .generator = "YunReal character.condition (item 202)"};
+
+    // 7. QA: extreme poses (LBS rigid twist vs deform layer vs DQS) + rig_qa on the deform skeleton.
+    if (o.qa && o.clips) {
+        GltfRig gr{.skin = {.joints = skel, .inverse_bind_matrices = inverse_bind}, .clips = clips, .meshes = {mesh}};
+        auto rig = CharacterRig::create(gr, desc);
+        if (!rig) return std::unexpected(rig.error());
+        for (const auto& c : clips) {
+            if (!c.name.starts_with("qa_")) continue;
+            auto m = measure_extreme_pose(*rig, mesh, c);
+            if (!m) return std::unexpected(m.error());
+            rep.extreme_passed = rep.extreme_passed && m->passed;
+            rep.extreme_poses.push_back(std::move(*m));
+        }
+        RigQaOptions qa{};
+        for (const char* j : {"upperarm_l", "upperarm_r", "lowerarm_l", "lowerarm_r", "hand_l", "hand_r", "thigh_l",
+                              "thigh_r", "calf_l", "calf_r", "spine_02", "neck_01"}) {
+            if (find_joint(skel, j) >= 0) qa.joints.push_back(j);
+        }
+        auto rq = analyze_rig(skel, inverse_bind, mesh, qa);
+        if (rq) {
+            rep.rig_qa_passed = rq->passed;
+            rep.rig_qa_max_twist_volume_loss = rq->max_twist_volume_loss;
+            rep.rig_qa_issues = static_cast<u32>(rq->issues.size());
+        } else {
+            rep.warnings.push_back("rig_qa: " + rq.error().message);
+        }
+    }
+    return out;
+}
+
+Result<CharacterConditionReport> condition_character(const CharacterConditionOptions& o) {
+    namespace fs = std::filesystem;
+    const auto from_utf8 = [](const std::string& s) {
+        return fs::path(std::u8string(reinterpret_cast<const char8_t*>(s.data()), s.size()));
+    };
+    const fs::path src_path = from_utf8(o.source_path);
+    std::ifstream in(src_path, std::ios::binary);
+    if (!in) return make_error(ErrorCode::NotFound, "Character source not found.", o.source_path);
+    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    auto src = parse_character_source(text);
+    if (!src) return std::unexpected(src.error());
+    auto cc = condition_character_source(*src, o);
+    if (!cc) return std::unexpected(cc.error());
+    CharacterConditionReport& rep = cc->report;
+    const fs::path dir = from_utf8(o.output_dir);
+    std::error_code ec;
+    fs::create_directories(dir, ec);
+    const auto utf8 = [](const fs::path& p) {
+        const auto u = p.u8string();
+        return std::string(reinterpret_cast<const char*>(u.data()), u.size());
+    };
+    const fs::path glb = dir / from_utf8(rep.name + ".glb");
+    if (auto r = write_gltf_rig(utf8(glb), cc->rig); !r) return std::unexpected(r.error());
+    const auto write_text = [&](const fs::path& p, const std::string& s) -> Result<void> {
+        std::ofstream f(p, std::ios::binary);
+        if (!f) return make_error(ErrorCode::IoError, "Cannot write " + utf8(p));
+        f << s;
+        return {};
+    };
+    auto cj = write_character_desc(cc->desc);
+    if (!cj) return std::unexpected(cj.error());
+    const fs::path char_path = dir / from_utf8(rep.name + ".character.json");
+    if (auto r = write_text(char_path, *cj); !r) return std::unexpected(r.error());
+    character_detail::CharacterProvenance prov{.asset = rep.name, .source = src_path.filename().string(), .license = src->license.spdx,
+           .author = src->license.author, .source_url = src->license.source_url, .title = src->license.title,
+           .scale = rep.scale, .files = src->files,
+           .modifications = "body group only, triangulated, A-pose arms, 4 weights per vertex, twist joints, procedural clips"};
+    std::string pj;
+    (void)glz::write<glz::opts{.prettify = true}>(prov, pj);
+    const fs::path prov_path = dir / from_utf8(rep.name + ".provenance.json");
+    if (auto r = write_text(prov_path, pj); !r) return std::unexpected(r.error());
+    rep.glb_path = utf8(glb);
+    rep.character_path = utf8(char_path);
+    rep.provenance_path = utf8(prov_path);
+    const fs::path rp = dir / from_utf8(rep.name + ".condition_report.json");
+    rep.report_path = utf8(rp);
+    if (auto r = write_text(rp, to_json(rep)); !r) return std::unexpected(r.error());
+    return rep;
+}
+
+std::string to_json(const CharacterConditionReport& report) {
+    std::string out;
+    (void)glz::write<glz::opts{.prettify = true}>(report, out);
+    return out;
+}
+
+} // namespace yr::animation

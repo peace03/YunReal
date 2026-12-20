@@ -64,6 +64,8 @@ struct SceneComponents {
     std::optional<AiNavigation> ai_navigation;
     std::optional<AiDirector> ai_director;
     std::optional<AiStalker> ai_stalker;
+    std::optional<SkinnedCharacter> skinned_character;
+    std::optional<VatCrowd> vat_crowd;
 };
 
 struct SceneEntityDesc {
@@ -165,7 +167,9 @@ struct glz::meta<yr::ecs::SceneComponents> {
         "DiegeticScreen", &T::diegetic_screen,
         "AiNavigation", &T::ai_navigation,
         "AiDirector", &T::ai_director,
-        "AiStalker", &T::ai_stalker);
+        "AiStalker", &T::ai_stalker,
+        "SkinnedCharacter", &T::skinned_character,
+        "VatCrowd", &T::vat_crowd);
 };
 
 template <>

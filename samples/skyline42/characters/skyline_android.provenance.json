@@ -1,0 +1,28 @@
+{
+   "format": "yun.provenance",
+   "version": "1.0",
+   "asset": "skyline_android",
+   "source": "hm08_game_engine.source.json",
+   "license": "CC0-1.0",
+   "author": "MakeHuman team (MPFB2 assets)",
+   "source_url": "https://github.com/makehumancommunity/mpfb2/tree/232321450cb8f1090efb30dd70465c6749dc94d6/src/mpfb/data",
+   "title": "MPFB2 hm08 base mesh + game_engine rig/weights",
+   "tool": "yr::animation::condition_character 1.0 (item 202)",
+   "unit": "meters",
+   "scale": 1.0684979,
+   "files": [
+      {
+         "path": "3dobjs/base.obj",
+         "sha256": "8e761e6624b8f54536409135d1636da63b32486a90d4897f84e121d144f6fb4c"
+      },
+      {
+         "path": "rigs/standard/rig.game_engine.json",
+         "sha256": "b324ddb4b707721c19630bfadb87c3e3b38eed3b6e4590bb3cead43ea918f799"
+      },
+      {
+         "path": "rigs/standard/weights.game_engine.json",
+         "sha256": "9f4a773e74ce5ba08415b4f30070338e9f75bae5971b5075b10cd6b9caa58473"
+      }
+   ],
+   "modifications": "body group only, triangulated, A-pose arms, 4 weights per vertex, twist joints, procedural clips"
+}

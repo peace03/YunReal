@@ -174,9 +174,10 @@ Result<AccelStructHandle> RhiDeviceVk::create_bottom_level_as(const BlasDesc& de
     for (const auto& g : *geos) {
         as_desc.addBottomLevelGeometry(g);
     }
-    as_desc.setBuildFlags(desc.prefer_fast_trace ? nvrhi::rt::AccelStructBuildFlags::PreferFastTrace
-                                                 : nvrhi::rt::AccelStructBuildFlags::PreferFastBuild)
-        .setDebugName(desc.debug_name);
+    auto build_flags = desc.prefer_fast_trace ? nvrhi::rt::AccelStructBuildFlags::PreferFastTrace
+                                              : nvrhi::rt::AccelStructBuildFlags::PreferFastBuild;
+    if (desc.allow_update) build_flags = build_flags | nvrhi::rt::AccelStructBuildFlags::AllowUpdate;
+    as_desc.setBuildFlags(build_flags).setDebugName(desc.debug_name);
 
     nvrhi::rt::AccelStructHandle as = nvrhi_device_->createAccelStruct(as_desc);
     if (!as) {

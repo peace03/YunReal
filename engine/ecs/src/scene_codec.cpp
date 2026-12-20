@@ -145,6 +145,12 @@ void apply_components(flecs::entity e, const SceneComponents& sc) {
     if (sc.ai_stalker.has_value()) {
         e.set<AiStalker>(*sc.ai_stalker);
     }
+    if (sc.skinned_character.has_value()) {
+        e.set<SkinnedCharacter>(*sc.skinned_character);
+    }
+    if (sc.vat_crowd.has_value()) {
+        e.set<VatCrowd>(*sc.vat_crowd);
+    }
 }
 
 SceneComponents extract_entity_components(flecs::entity e,
@@ -313,6 +319,14 @@ SceneComponents extract_entity_components(flecs::entity e,
     }
     if (has_comp.template operator()<AiStalker>()) {
         sc.ai_stalker = e.get<AiStalker>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<SkinnedCharacter>()) {
+        sc.skinned_character = e.get<SkinnedCharacter>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<VatCrowd>()) {
+        sc.vat_crowd = e.get<VatCrowd>();
         out_has_comps = true;
     }
     if (has_comp.template operator()<VfxEffect>()) {

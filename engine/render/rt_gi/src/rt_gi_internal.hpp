@@ -69,6 +69,7 @@ struct RtGiPipeline::Impl {
         rhi::AccelStructHandle blas{};
         u64 built_epoch = 0;   // build is complete once device.completed_submission_count() >= this
         u64 last_used_tick = 0;
+        bool allow_update = false; // item 202: created for RtGeometryUpdate::Refit
     };
     std::map<RtBlasKey, BlasEntry> blas_cache;
     u64 blas_tick = 0;

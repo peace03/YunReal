@@ -1,0 +1,87 @@
+{
+   "name": "skyline_android",
+   "license": "CC0-1.0",
+   "vertices": 13380,
+   "triangles": 26756,
+   "animation_joints": 53,
+   "deform_joints": 58,
+   "twist_joints": 6,
+   "source_height_m": 1.66589,
+   "height_m": 1.78,
+   "scale": 1.0684979,
+   "arm_angle_before_deg": [
+      50.3531,
+      50.3531
+   ],
+   "arm_angle_after_deg": [
+      45.000004,
+      45.000004
+   ],
+   "influence_histogram": [
+      0,
+      6588,
+      4144,
+      1361,
+      679,
+      597,
+      11,
+      0
+   ],
+   "truncated_vertices": 1264,
+   "dropped_weight_max": 0.03359997272491455,
+   "dropped_weight_mean": 0.0003299801434006492,
+   "max_weight_sum_error": 1.1920928955078125E-7,
+   "clips": [
+      "idle",
+      "walk",
+      "stop",
+      "reach",
+      "qa_overhead_twist",
+      "qa_deep_squat",
+      "qa_cross_twist"
+   ],
+   "extreme_poses": [
+      {
+         "pose": "qa_overhead_twist",
+         "forearm_loss_lbs": 0.24060084288789774,
+         "forearm_loss_twist": 0.13795011704039417,
+         "forearm_loss_dqs": 0.013057827045781067,
+         "upperarm_loss_twist": 0.1853882965957213,
+         "thigh_loss_twist": 0.00046491560349670724,
+         "inverted_triangles": 38,
+         "max_edge_stretch": 5.008237361907959,
+         "passed": false
+      },
+      {
+         "pose": "qa_deep_squat",
+         "forearm_loss_lbs": 0.0540629367326777,
+         "forearm_loss_twist": 0.0540629367326777,
+         "forearm_loss_dqs": 0.04256493194665101,
+         "upperarm_loss_twist": 0.2403773627534871,
+         "thigh_loss_twist": 0.4232043154883962,
+         "inverted_triangles": 82,
+         "max_edge_stretch": 4.16996431350708,
+         "passed": false
+      },
+      {
+         "pose": "qa_cross_twist",
+         "forearm_loss_lbs": 0.44896821858321356,
+         "forearm_loss_twist": 0.34909283286697057,
+         "forearm_loss_dqs": 0.09092848157199829,
+         "upperarm_loss_twist": 0.45759956484538766,
+         "thigh_loss_twist": 0.01888838714020724,
+         "inverted_triangles": 41,
+         "max_edge_stretch": 2.8268935680389404,
+         "passed": false
+      }
+   ],
+   "extreme_passed": false,
+   "rig_qa_passed": false,
+   "rig_qa_max_twist_volume_loss": 0.3465242075531628,
+   "rig_qa_issues": 7,
+   "glb_path": "samples/skyline42/characters\\skyline_android.glb",
+   "character_path": "samples/skyline42/characters\\skyline_android.character.json",
+   "provenance_path": "samples/skyline42/characters\\skyline_android.provenance.json",
+   "report_path": "samples/skyline42/characters\\skyline_android.condition_report.json",
+   "warnings": []
+}

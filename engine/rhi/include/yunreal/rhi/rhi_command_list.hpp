@@ -52,6 +52,9 @@ public:
 
     /// Ray query acceleration structures (requires ray_query_supported).
     virtual void build_bottom_level_as(AccelStructHandle /*blas*/) {}
+    /// Item 202: refits a BLAS created with BlasDesc::allow_update to its (deformed) vertices,
+    /// keeping the topology. Backends without refit rebuild it.
+    virtual void update_bottom_level_as(AccelStructHandle blas) { build_bottom_level_as(blas); }
     virtual void build_top_level_as(AccelStructHandle /*tlas*/,
                                     std::span<const TlasInstanceDesc> /*instances*/) {}
     virtual void set_accel_struct(u32 /*set*/, u32 /*binding*/, AccelStructHandle /*handle*/) {}

@@ -1,0 +1,86 @@
+#pragma once
+
+#include "yunreal/core/result.hpp"
+#include "yunreal/core/types.hpp"
+#include "yunreal/rhi/rhi_command_list.hpp"
+#include "yunreal/rhi/rhi_device.hpp"
+
+#include <array>
+#include <memory>
+#include <span>
+#include <string>
+#include <vector>
+
+namespace yr::render {
+
+/// Bind-space character mesh in deform-layer joint order (at most 4 influences, weights > 0).
+/// Tangents / uvs are optional (empty: (1, 0, 0, 1) / (0, 0)).
+struct CharacterSkinMesh {
+    std::vector<Vec3> positions;
+    std::vector<Vec3> normals;
+    std::vector<Vec4> tangents;
+    std::vector<Vec2> uvs;
+    std::vector<std::array<u32, 4>> joints;
+    std::vector<Vec4> weights;
+    std::vector<u32> indices;
+};
+
+/// What the renderer needs for one skinned character instance this frame.
+struct CharacterSkinView {
+    rhi::BufferHandle vertex_buffer{};  ///< asset::Vertex layout; vertex + storage + BLAS input
+    rhi::BufferHandle index_buffer{};   ///< u32 indices, shared by the mesh's instances
+    rhi::BufferHandle prev_positions{}; ///< valid only when the deformation motion vector is meaningful
+    u32 vertex_count = 0;
+    u32 index_count = 0;
+};
+
+struct CharacterSkinStats {
+    u32 meshes = 0;
+    u32 instances = 0;
+    u32 dispatches_last_record = 0;
+    u64 vertices_last_record = 0;
+};
+
+/// Item 202 GPU linear blend skinning in the main frame (vs SkinnedMeshRenderer, which renders
+/// offscreen on its own): one compute dispatch per queued instance writes the instance's own
+/// asset::Vertex buffer, so PbrDrawItem (G-Buffer, CSM) and RtDrawItem (BLAS refit) consume it
+/// like any mesh. Palettes go through a frame-epoch ring (no write to a buffer a frame in flight
+/// still reads). Twist joints are ordinary palette entries (character_rig deform layer).
+class CharacterSkinning {
+public:
+    CharacterSkinning();
+    ~CharacterSkinning();
+    CharacterSkinning(const CharacterSkinning&) = delete;
+    CharacterSkinning& operator=(const CharacterSkinning&) = delete;
+
+    /// Compiles shaders/skin/character_skin.slang (shader_dir empty: located from the cwd up).
+    /// `device` must outlive this object.
+    [[nodiscard]] Result<void> initialize(rhi::IRhiDevice& device, const std::string& shader_dir = {});
+    [[nodiscard]] bool initialized() const noexcept;
+    /// Validates and uploads the rest mesh; returns a mesh id.
+    [[nodiscard]] Result<u32> add_mesh(const CharacterSkinMesh& mesh, u32 joint_count);
+    /// Creates an instance (own vertex + previous-position buffers, initialised to the rest pose).
+    [[nodiscard]] Result<u32> add_instance(u32 mesh_id);
+    /// Destroys the instance's buffers once frames in flight no longer read them.
+    void remove_instance(u32 instance_id);
+    /// Queues one palette (model * inverse bind per deform joint) for the next record().
+    /// Instances with no queued palette keep last frame's vertices (URO skipped frame).
+    [[nodiscard]] Result<void> set_palette(u32 instance_id, std::span<const Mat4> palette);
+    /// Records the queued dispatches (open command list, outside a render pass) and clears the
+    /// queue. Call once per frame before the passes that read the vertex buffers; each call is
+    /// one frame of history.
+    [[nodiscard]] Result<void> record(rhi::IRhiCommandList& cmd);
+    /// Buffers of an instance; prev_positions is set only when a palette is queued for this frame
+    /// and the instance was also skinned in the previous frame.
+    [[nodiscard]] CharacterSkinView view(u32 instance_id) const noexcept;
+    [[nodiscard]] CharacterSkinStats stats() const noexcept;
+    /// Test helper: submits a copy and reads the instance's skinned positions back.
+    [[nodiscard]] Result<std::vector<Vec3>> read_positions(u32 instance_id);
+    void destroy();
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+
+} // namespace yr::render

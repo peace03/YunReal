@@ -1,0 +1,17 @@
+D1AMETRIC walk_flat speed=0.80 slide_max_m=0.0009 ik_err_m=0.0010 update_us=21.0
+D1AMETRIC walk_flat speed=1.17 slide_max_m=0.0010 ik_err_m=0.0000 update_us=16.3
+D1AMETRIC walk_flat speed=1.50 slide_max_m=0.0011 ik_err_m=0.0010 update_us=21.1
+D1AMETRIC walk_flat_nowarp speed=1.50 slide_max_m=0.1735
+D1AMETRIC synthetic overhead forearm loss lbs 0.376 twist 0.139 dqs 0.000
+D1AMETRIC reach_time_warp target_s=1.200 contact_s=1.200
+D1AMETRIC gpu_skin vertices=13380 joints=59 max_err_m=3.77e-07
+D1AMETRIC uro level=full interval=1 update_us=30.7 per_frame_us=30.7
+D1AMETRIC uro level=half interval=2 update_us=8.2 per_frame_us=4.1
+D1AMETRIC uro level=quarter interval=4 update_us=4.9 per_frame_us=1.2
+D1AMETRIC walk_slope deg=10 solver=two_bone slide_max_m=0.0010 penetration_m=0.0000 ik_err_m=0.0000 pelvis_drop_m=-0.058 update_us=23.7
+D1AMETRIC walk_slope deg=10 solver=fabrik slide_max_m=0.0013 penetration_m=0.0000 ik_err_m=0.0030 pelvis_drop_m=-0.058 update_us=30.3
+D1AMETRIC walk_slope deg=20 solver=two_bone slide_max_m=0.0017 penetration_m=0.0000 ik_err_m=0.0075 pelvis_drop_m=-0.119 update_us=30.8
+D1AMETRIC walk_slope deg=20 solver=fabrik slide_max_m=0.0040 penetration_m=0.0000 ik_err_m=0.0083 pelvis_drop_m=-0.119 update_us=32.4
+D1AMETRIC walk_slope_noik deg=10 penetration_m=0.0556
+D1AMETRIC synthetic walk foot slides 0 max slide 0.0000 m
+All tests passed (1692 assertions in 11 test cases)  # yr_anim_vfx_tests "[202]" release

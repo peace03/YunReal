@@ -928,6 +928,23 @@ void register_default_tools(IMcpToolRegistry& registry,
         R"({"type":"object","properties":{"from":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"to":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3}},"required":["from","to"]})",
         hooks.nav_path, false, false);
     register_hook_tool(
+        "character.status",
+        "Item 202 characters after the last frame: every SkinnedCharacter (state idle / walk / stop / reach, "
+        "position, URO interval, skinned this frame, clip time, playback rate, stride scale, orientation lean, "
+        "pelvis drop, foot IK error), GPU skinning dispatches / vertices of the frame, VAT crowds / instances, "
+        "CPU ms of path + animation + palettes (last / max), VAT bake ms, RT mode. active = false for scenes "
+        "without SkinnedCharacter / VatCrowd.",
+        R"({"type":"object","properties":{}})",
+        hooks.character_status, false, false);
+    register_hook_tool(
+        "character.drive",
+        "Item 202: changes SkinnedCharacter components (one `entity`, or all when omitted): enabled, "
+        "speed_mps, path (waypoints), loop, lod (auto | full | half | quarter), ik_solver (two_bone | fabrik), "
+        "twist (deform | rigid), foot_ik; rt_mode (refit | rebuild | off) switches how the character BLAS "
+        "follow the skinned vertices. Returns character.status.",
+        R"({"type":"object","properties":{"entity":{"type":"string"},"enabled":{"type":"boolean"},"speed_mps":{"type":"number","minimum":0,"maximum":3},"path":{"type":"array","items":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3}},"loop":{"type":"boolean"},"lod":{"type":"string","enum":["auto","full","half","quarter"]},"ik_solver":{"type":"string","enum":["two_bone","fabrik"]},"twist":{"type":"string","enum":["deform","rigid"]},"foot_ik":{"type":"boolean"},"rt_mode":{"type":"string","enum":["refit","rebuild","off"]}}})",
+        hooks.character_drive, true, false);
+    register_hook_tool(
         "sim.playtest",
         "Runs a headless replay playtest on the live scene and returns a PlaytestReport.",
         R"({"type":"object","properties":{"max_steps":{"type":"integer","default":600},"fixed_dt":{"type":"number"},"seed":{"type":"integer","default":42},"tracked_entity_id":{"type":"string"},"stuck_window_steps":{"type":"integer"},"stuck_min_distance":{"type":"number"},"goal_log_substring":{"type":"string"},"replay":{"type":"object"},"replay_path":{"type":"string"}}})",

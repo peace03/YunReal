@@ -1,0 +1,1909 @@
+{
+ "$schema": "../../../schemas/yun.scene.schema.json",
+ "version": "1.0",
+ "settings": {
+  "fixed_dt": 0.016666668,
+  "seed": 202,
+  "gravity": [
+   0.0,
+   -9.81,
+   0.0
+  ]
+ },
+ "entities": [
+  {
+   "id": "Systems",
+   "components": {
+    "PostProcessVolume": {
+     "bloom_enabled": true,
+     "bloom_intensity": 0.12,
+     "taa_enabled": true,
+     "exposure_ev": 0.0,
+     "gtao_radius": 0.8,
+     "gtao_intensity": 1.0
+    }
+   }
+  },
+  {
+   "id": "Sun",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      20,
+      0
+     ],
+     "rotation_euler_deg": [
+      -45.0,
+      128.0,
+      0
+     ]
+    },
+    "DirectionalLight": {
+     "color": [
+      1.0,
+      0.96,
+      0.9
+     ],
+     "intensity_lux": 90000.0,
+     "cast_shadows": true
+    }
+   }
+  },
+  {
+   "id": "RoofSlab",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      -0.2,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      16.0,
+      0.2,
+      16.0
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "RoofSlabMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      32.0,
+      0.4,
+      32.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/roof_concrete.yun.mat.json",
+     "cast_shadows": false,
+     "visible": true
+    }
+   },
+   "parent": "RoofSlab"
+  },
+  {
+   "id": "ParapetN",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0.5,
+      -16.15
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      16.0,
+      0.5,
+      0.15
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "ParapetNMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      32.0,
+      1.0,
+      0.3
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/parapet.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "ParapetN"
+  },
+  {
+   "id": "ParapetS",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0.5,
+      16.15
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      16.0,
+      0.5,
+      0.15
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "ParapetSMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      32.0,
+      1.0,
+      0.3
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/parapet.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "ParapetS"
+  },
+  {
+   "id": "ParapetW",
+   "components": {
+    "Transform": {
+     "position": [
+      -16.15,
+      0.5,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "RigidBody": {
+     "motion_type": "static",
+     "mass": 0.0
+    },
+    "Collider": {
+     "shape": "box",
+     "half_extents": [
+      0.15,
+      0.5,
+      16.0
+     ],
+     "friction": 0.8
+    }
+   },
+   "tags": [
+    "greybox",
+    "static"
+   ]
+  },
+  {
+   "id": "ParapetWMesh",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.3,
+      1.0,
+      32.0
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "material": "materials/parapet.yun.mat.json",
+     "cast_shadows": true,
+     "visible": true
+    }
+   },
+   "parent": "ParapetW"
+  },
+  {
+   "id": "Bench00",
+   "components": {
+    "Transform": {
+     "position": [
+      -5.5,
+      0.0,
+      -6.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "../characters/skyline_android.character.json",
+     "path": [
+      [
+       -5.5,
+       0,
+       -6.0
+      ],
+      [
+       -5.5,
+       0,
+       -7.8
+      ],
+      [
+       -4.6,
+       0,
+       -6.9
+      ]
+     ],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.62,
+      0.64,
+      0.68,
+      1.0
+     ],
+     "roughness": 0.36,
+     "metallic": 0.6
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Bench01",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.3000000000000003,
+      0.0,
+      -6.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "../characters/skyline_android.character.json",
+     "path": [
+      [
+       -3.3000000000000003,
+       0,
+       -6.0
+      ],
+      [
+       -3.3000000000000003,
+       0,
+       -7.8
+      ],
+      [
+       -2.4000000000000004,
+       0,
+       -6.9
+      ]
+     ],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.62,
+      0.64,
+      0.68,
+      1.0
+     ],
+     "roughness": 0.36,
+     "metallic": 0.6
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Bench02",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.1,
+      0.0,
+      -6.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "../characters/skyline_android.character.json",
+     "path": [
+      [
+       -1.1,
+       0,
+       -6.0
+      ],
+      [
+       -1.1,
+       0,
+       -7.8
+      ],
+      [
+       -0.20000000000000007,
+       0,
+       -6.9
+      ]
+     ],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.62,
+      0.64,
+      0.68,
+      1.0
+     ],
+     "roughness": 0.36,
+     "metallic": 0.6
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Bench03",
+   "components": {
+    "Transform": {
+     "position": [
+      1.1,
+      0.0,
+      -6.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "../characters/skyline_android.character.json",
+     "path": [
+      [
+       1.1,
+       0,
+       -6.0
+      ],
+      [
+       1.1,
+       0,
+       -7.8
+      ],
+      [
+       2.0,
+       0,
+       -6.9
+      ]
+     ],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.62,
+      0.64,
+      0.68,
+      1.0
+     ],
+     "roughness": 0.36,
+     "metallic": 0.6
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Bench04",
+   "components": {
+    "Transform": {
+     "position": [
+      3.3000000000000003,
+      0.0,
+      -6.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "../characters/skyline_android.character.json",
+     "path": [
+      [
+       3.3000000000000003,
+       0,
+       -6.0
+      ],
+      [
+       3.3000000000000003,
+       0,
+       -7.8
+      ],
+      [
+       4.2,
+       0,
+       -6.9
+      ]
+     ],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.62,
+      0.64,
+      0.68,
+      1.0
+     ],
+     "roughness": 0.36,
+     "metallic": 0.6
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Bench05",
+   "components": {
+    "Transform": {
+     "position": [
+      5.5,
+      0.0,
+      -6.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "../characters/skyline_android.character.json",
+     "path": [
+      [
+       5.5,
+       0,
+       -6.0
+      ],
+      [
+       5.5,
+       0,
+       -7.8
+      ],
+      [
+       6.4,
+       0,
+       -6.9
+      ]
+     ],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.62,
+      0.64,
+      0.68,
+      1.0
+     ],
+     "roughness": 0.36,
+     "metallic": 0.6
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Bench06",
+   "components": {
+    "Transform": {
+     "position": [
+      -5.5,
+      0.0,
+      -3.8
+     ],
+     "rotation_euler_deg": [
+      0,
+      0.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "../characters/skyline_android.character.json",
+     "path": [
+      [
+       -5.5,
+       0,
+       -3.8
+      ],
+      [
+       -5.5,
+       0,
+       -5.6
+      ],
+      [
+       -4.6,
+       0,
+       -4.7
+      ]
+     ],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.62,
+      0.64,
+      0.68,
+      1.0
+     ],
+     "roughness": 0.36,
+     "metallic": 0.6
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Bench07",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.3000000000000003,
+      0.0,
+      -3.8
+     ],
+     "rotation_euler_deg": [
+      0,
+      0.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "../characters/skyline_android.character.json",
+     "path": [
+      [
+       -3.3000000000000003,
+       0,
+       -3.8
+      ],
+      [
+       -3.3000000000000003,
+       0,
+       -5.6
+      ],
+      [
+       -2.4000000000000004,
+       0,
+       -4.7
+      ]
+     ],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.62,
+      0.64,
+      0.68,
+      1.0
+     ],
+     "roughness": 0.36,
+     "metallic": 0.6
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Bench08",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.1,
+      0.0,
+      -3.8
+     ],
+     "rotation_euler_deg": [
+      0,
+      0.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "../characters/skyline_android.character.json",
+     "path": [
+      [
+       -1.1,
+       0,
+       -3.8
+      ],
+      [
+       -1.1,
+       0,
+       -5.6
+      ],
+      [
+       -0.20000000000000007,
+       0,
+       -4.7
+      ]
+     ],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.62,
+      0.64,
+      0.68,
+      1.0
+     ],
+     "roughness": 0.36,
+     "metallic": 0.6
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Bench09",
+   "components": {
+    "Transform": {
+     "position": [
+      1.1,
+      0.0,
+      -3.8
+     ],
+     "rotation_euler_deg": [
+      0,
+      0.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "../characters/skyline_android.character.json",
+     "path": [
+      [
+       1.1,
+       0,
+       -3.8
+      ],
+      [
+       1.1,
+       0,
+       -5.6
+      ],
+      [
+       2.0,
+       0,
+       -4.7
+      ]
+     ],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.62,
+      0.64,
+      0.68,
+      1.0
+     ],
+     "roughness": 0.36,
+     "metallic": 0.6
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Bench10",
+   "components": {
+    "Transform": {
+     "position": [
+      3.3000000000000003,
+      0.0,
+      -3.8
+     ],
+     "rotation_euler_deg": [
+      0,
+      0.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "../characters/skyline_android.character.json",
+     "path": [
+      [
+       3.3000000000000003,
+       0,
+       -3.8
+      ],
+      [
+       3.3000000000000003,
+       0,
+       -5.6
+      ],
+      [
+       4.2,
+       0,
+       -4.7
+      ]
+     ],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.62,
+      0.64,
+      0.68,
+      1.0
+     ],
+     "roughness": 0.36,
+     "metallic": 0.6
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Bench11",
+   "components": {
+    "Transform": {
+     "position": [
+      5.5,
+      0.0,
+      -3.8
+     ],
+     "rotation_euler_deg": [
+      0,
+      0.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "../characters/skyline_android.character.json",
+     "path": [
+      [
+       5.5,
+       0,
+       -3.8
+      ],
+      [
+       5.5,
+       0,
+       -5.6
+      ],
+      [
+       6.4,
+       0,
+       -4.7
+      ]
+     ],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.62,
+      0.64,
+      0.68,
+      1.0
+     ],
+     "roughness": 0.36,
+     "metallic": 0.6
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Bench12",
+   "components": {
+    "Transform": {
+     "position": [
+      -5.5,
+      0.0,
+      -1.5999999999999996
+     ],
+     "rotation_euler_deg": [
+      0,
+      0.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "../characters/skyline_android.character.json",
+     "path": [
+      [
+       -5.5,
+       0,
+       -1.5999999999999996
+      ],
+      [
+       -5.5,
+       0,
+       -3.3999999999999995
+      ],
+      [
+       -4.6,
+       0,
+       -2.4999999999999996
+      ]
+     ],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.62,
+      0.64,
+      0.68,
+      1.0
+     ],
+     "roughness": 0.36,
+     "metallic": 0.6
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Bench13",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.3000000000000003,
+      0.0,
+      -1.5999999999999996
+     ],
+     "rotation_euler_deg": [
+      0,
+      0.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "../characters/skyline_android.character.json",
+     "path": [
+      [
+       -3.3000000000000003,
+       0,
+       -1.5999999999999996
+      ],
+      [
+       -3.3000000000000003,
+       0,
+       -3.3999999999999995
+      ],
+      [
+       -2.4000000000000004,
+       0,
+       -2.4999999999999996
+      ]
+     ],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.62,
+      0.64,
+      0.68,
+      1.0
+     ],
+     "roughness": 0.36,
+     "metallic": 0.6
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Bench14",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.1,
+      0.0,
+      -1.5999999999999996
+     ],
+     "rotation_euler_deg": [
+      0,
+      0.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "../characters/skyline_android.character.json",
+     "path": [
+      [
+       -1.1,
+       0,
+       -1.5999999999999996
+      ],
+      [
+       -1.1,
+       0,
+       -3.3999999999999995
+      ],
+      [
+       -0.20000000000000007,
+       0,
+       -2.4999999999999996
+      ]
+     ],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.62,
+      0.64,
+      0.68,
+      1.0
+     ],
+     "roughness": 0.36,
+     "metallic": 0.6
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Bench15",
+   "components": {
+    "Transform": {
+     "position": [
+      1.1,
+      0.0,
+      -1.5999999999999996
+     ],
+     "rotation_euler_deg": [
+      0,
+      0.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "../characters/skyline_android.character.json",
+     "path": [
+      [
+       1.1,
+       0,
+       -1.5999999999999996
+      ],
+      [
+       1.1,
+       0,
+       -3.3999999999999995
+      ],
+      [
+       2.0,
+       0,
+       -2.4999999999999996
+      ]
+     ],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.62,
+      0.64,
+      0.68,
+      1.0
+     ],
+     "roughness": 0.36,
+     "metallic": 0.6
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Bench16",
+   "components": {
+    "Transform": {
+     "position": [
+      3.3000000000000003,
+      0.0,
+      -1.5999999999999996
+     ],
+     "rotation_euler_deg": [
+      0,
+      0.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "../characters/skyline_android.character.json",
+     "path": [
+      [
+       3.3000000000000003,
+       0,
+       -1.5999999999999996
+      ],
+      [
+       3.3000000000000003,
+       0,
+       -3.3999999999999995
+      ],
+      [
+       4.2,
+       0,
+       -2.4999999999999996
+      ]
+     ],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.62,
+      0.64,
+      0.68,
+      1.0
+     ],
+     "roughness": 0.36,
+     "metallic": 0.6
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Bench17",
+   "components": {
+    "Transform": {
+     "position": [
+      5.5,
+      0.0,
+      -1.5999999999999996
+     ],
+     "rotation_euler_deg": [
+      0,
+      0.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "../characters/skyline_android.character.json",
+     "path": [
+      [
+       5.5,
+       0,
+       -1.5999999999999996
+      ],
+      [
+       5.5,
+       0,
+       -3.3999999999999995
+      ],
+      [
+       6.4,
+       0,
+       -2.4999999999999996
+      ]
+     ],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.62,
+      0.64,
+      0.68,
+      1.0
+     ],
+     "roughness": 0.36,
+     "metallic": 0.6
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Bench18",
+   "components": {
+    "Transform": {
+     "position": [
+      -5.5,
+      0.0,
+      0.6000000000000005
+     ],
+     "rotation_euler_deg": [
+      0,
+      0.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "../characters/skyline_android.character.json",
+     "path": [
+      [
+       -5.5,
+       0,
+       0.6000000000000005
+      ],
+      [
+       -5.5,
+       0,
+       -1.1999999999999995
+      ],
+      [
+       -4.6,
+       0,
+       -0.2999999999999995
+      ]
+     ],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.62,
+      0.64,
+      0.68,
+      1.0
+     ],
+     "roughness": 0.36,
+     "metallic": 0.6
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Bench19",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.3000000000000003,
+      0.0,
+      0.6000000000000005
+     ],
+     "rotation_euler_deg": [
+      0,
+      0.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "../characters/skyline_android.character.json",
+     "path": [
+      [
+       -3.3000000000000003,
+       0,
+       0.6000000000000005
+      ],
+      [
+       -3.3000000000000003,
+       0,
+       -1.1999999999999995
+      ],
+      [
+       -2.4000000000000004,
+       0,
+       -0.2999999999999995
+      ]
+     ],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.62,
+      0.64,
+      0.68,
+      1.0
+     ],
+     "roughness": 0.36,
+     "metallic": 0.6
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Bench20",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.1,
+      0.0,
+      0.6000000000000005
+     ],
+     "rotation_euler_deg": [
+      0,
+      0.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "../characters/skyline_android.character.json",
+     "path": [
+      [
+       -1.1,
+       0,
+       0.6000000000000005
+      ],
+      [
+       -1.1,
+       0,
+       -1.1999999999999995
+      ],
+      [
+       -0.20000000000000007,
+       0,
+       -0.2999999999999995
+      ]
+     ],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.62,
+      0.64,
+      0.68,
+      1.0
+     ],
+     "roughness": 0.36,
+     "metallic": 0.6
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Bench21",
+   "components": {
+    "Transform": {
+     "position": [
+      1.1,
+      0.0,
+      0.6000000000000005
+     ],
+     "rotation_euler_deg": [
+      0,
+      0.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "../characters/skyline_android.character.json",
+     "path": [
+      [
+       1.1,
+       0,
+       0.6000000000000005
+      ],
+      [
+       1.1,
+       0,
+       -1.1999999999999995
+      ],
+      [
+       2.0,
+       0,
+       -0.2999999999999995
+      ]
+     ],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.62,
+      0.64,
+      0.68,
+      1.0
+     ],
+     "roughness": 0.36,
+     "metallic": 0.6
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Bench22",
+   "components": {
+    "Transform": {
+     "position": [
+      3.3000000000000003,
+      0.0,
+      0.6000000000000005
+     ],
+     "rotation_euler_deg": [
+      0,
+      0.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "../characters/skyline_android.character.json",
+     "path": [
+      [
+       3.3000000000000003,
+       0,
+       0.6000000000000005
+      ],
+      [
+       3.3000000000000003,
+       0,
+       -1.1999999999999995
+      ],
+      [
+       4.2,
+       0,
+       -0.2999999999999995
+      ]
+     ],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.62,
+      0.64,
+      0.68,
+      1.0
+     ],
+     "roughness": 0.36,
+     "metallic": 0.6
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Bench23",
+   "components": {
+    "Transform": {
+     "position": [
+      5.5,
+      0.0,
+      0.6000000000000005
+     ],
+     "rotation_euler_deg": [
+      0,
+      0.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "../characters/skyline_android.character.json",
+     "path": [
+      [
+       5.5,
+       0,
+       0.6000000000000005
+      ],
+      [
+       5.5,
+       0,
+       -1.1999999999999995
+      ],
+      [
+       6.4,
+       0,
+       -0.2999999999999995
+      ]
+     ],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.62,
+      0.64,
+      0.68,
+      1.0
+     ],
+     "roughness": 0.36,
+     "metallic": 0.6
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Bench24",
+   "components": {
+    "Transform": {
+     "position": [
+      -5.5,
+      0.0,
+      2.8000000000000007
+     ],
+     "rotation_euler_deg": [
+      0,
+      0.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "../characters/skyline_android.character.json",
+     "path": [
+      [
+       -5.5,
+       0,
+       2.8000000000000007
+      ],
+      [
+       -5.5,
+       0,
+       1.0000000000000007
+      ],
+      [
+       -4.6,
+       0,
+       1.9000000000000008
+      ]
+     ],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.62,
+      0.64,
+      0.68,
+      1.0
+     ],
+     "roughness": 0.36,
+     "metallic": 0.6
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Bench25",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.3000000000000003,
+      0.0,
+      2.8000000000000007
+     ],
+     "rotation_euler_deg": [
+      0,
+      0.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "../characters/skyline_android.character.json",
+     "path": [
+      [
+       -3.3000000000000003,
+       0,
+       2.8000000000000007
+      ],
+      [
+       -3.3000000000000003,
+       0,
+       1.0000000000000007
+      ],
+      [
+       -2.4000000000000004,
+       0,
+       1.9000000000000008
+      ]
+     ],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.62,
+      0.64,
+      0.68,
+      1.0
+     ],
+     "roughness": 0.36,
+     "metallic": 0.6
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Bench26",
+   "components": {
+    "Transform": {
+     "position": [
+      -1.1,
+      0.0,
+      2.8000000000000007
+     ],
+     "rotation_euler_deg": [
+      0,
+      0.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "../characters/skyline_android.character.json",
+     "path": [
+      [
+       -1.1,
+       0,
+       2.8000000000000007
+      ],
+      [
+       -1.1,
+       0,
+       1.0000000000000007
+      ],
+      [
+       -0.20000000000000007,
+       0,
+       1.9000000000000008
+      ]
+     ],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.62,
+      0.64,
+      0.68,
+      1.0
+     ],
+     "roughness": 0.36,
+     "metallic": 0.6
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Bench27",
+   "components": {
+    "Transform": {
+     "position": [
+      1.1,
+      0.0,
+      2.8000000000000007
+     ],
+     "rotation_euler_deg": [
+      0,
+      0.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "../characters/skyline_android.character.json",
+     "path": [
+      [
+       1.1,
+       0,
+       2.8000000000000007
+      ],
+      [
+       1.1,
+       0,
+       1.0000000000000007
+      ],
+      [
+       2.0,
+       0,
+       1.9000000000000008
+      ]
+     ],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.62,
+      0.64,
+      0.68,
+      1.0
+     ],
+     "roughness": 0.36,
+     "metallic": 0.6
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Bench28",
+   "components": {
+    "Transform": {
+     "position": [
+      3.3000000000000003,
+      0.0,
+      2.8000000000000007
+     ],
+     "rotation_euler_deg": [
+      0,
+      0.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "../characters/skyline_android.character.json",
+     "path": [
+      [
+       3.3000000000000003,
+       0,
+       2.8000000000000007
+      ],
+      [
+       3.3000000000000003,
+       0,
+       1.0000000000000007
+      ],
+      [
+       4.2,
+       0,
+       1.9000000000000008
+      ]
+     ],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.62,
+      0.64,
+      0.68,
+      1.0
+     ],
+     "roughness": 0.36,
+     "metallic": 0.6
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Bench29",
+   "components": {
+    "Transform": {
+     "position": [
+      5.5,
+      0.0,
+      2.8000000000000007
+     ],
+     "rotation_euler_deg": [
+      0,
+      0.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "../characters/skyline_android.character.json",
+     "path": [
+      [
+       5.5,
+       0,
+       2.8000000000000007
+      ],
+      [
+       5.5,
+       0,
+       1.0000000000000007
+      ],
+      [
+       6.4,
+       0,
+       1.9000000000000008
+      ]
+     ],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.62,
+      0.64,
+      0.68,
+      1.0
+     ],
+     "roughness": 0.36,
+     "metallic": 0.6
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Bench30",
+   "components": {
+    "Transform": {
+     "position": [
+      -5.5,
+      0.0,
+      5.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "../characters/skyline_android.character.json",
+     "path": [
+      [
+       -5.5,
+       0,
+       5.0
+      ],
+      [
+       -5.5,
+       0,
+       3.2
+      ],
+      [
+       -4.6,
+       0,
+       4.1
+      ]
+     ],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.62,
+      0.64,
+      0.68,
+      1.0
+     ],
+     "roughness": 0.36,
+     "metallic": 0.6
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Bench31",
+   "components": {
+    "Transform": {
+     "position": [
+      -3.3000000000000003,
+      0.0,
+      5.0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0.0,
+      0
+     ]
+    },
+    "SkinnedCharacter": {
+     "character": "../characters/skyline_android.character.json",
+     "path": [
+      [
+       -3.3000000000000003,
+       0,
+       5.0
+      ],
+      [
+       -3.3000000000000003,
+       0,
+       3.2
+      ],
+      [
+       -2.4000000000000004,
+       0,
+       4.1
+      ]
+     ],
+     "loop": true,
+     "speed_mps": 1.2,
+     "base_color": [
+      0.62,
+      0.64,
+      0.68,
+      1.0
+     ],
+     "roughness": 0.36,
+     "metallic": 0.6
+    }
+   },
+   "tags": [
+    "character"
+   ]
+  },
+  {
+   "id": "Camera",
+   "components": {
+    "Transform": {
+     "position": [
+      0.0,
+      6.0,
+      12.0
+     ],
+     "rotation_euler_deg": [
+      -22.0,
+      0,
+      0
+     ]
+    },
+    "Camera": {
+     "fov_deg": 60.0,
+     "near_plane": 0.05,
+     "far_plane": 300.0,
+     "primary": true
+    }
+   }
+  }
+ ]
+}
