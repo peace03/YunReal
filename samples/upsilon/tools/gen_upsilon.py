@@ -96,7 +96,7 @@ for i, z in enumerate((2.0, -3.0, -8.0)):  # ribs: read the corridor depth
 wall_with_opening("Bulkhead", -10.0, -3.0, 3.0, -0.68, 0.68, 2.15, H, M + "bulkhead.yun.mat.json")
 dynamic_box("BulkheadDoor", (0.0, 1.06, -10.0), (0.58, 1.04, 0.05), M + "door_hazard.yun.mat.json", 60.0,
             interactable={"kind": "door", "pivot": [-0.6, 0.0, 0.0], "axis": [0.0, 1.0, 0.0], "limit_min": 0.0,
-                          "limit_max": 1.75, "friction": 6.0, "closed_transmission_db": -35.0})
+                          "limit_max": 1.75, "friction": 20.0, "closed_transmission_db": -35.0})
 
 # --- B: valve room (z -10 .. -18) -------------------------------------------------------------------
 room("ValveRoom", -3.0, 3.0, -18.0, -10.0, H, M + "floor_grate.yun.mat.json", M + "hull_panel.yun.mat.json")

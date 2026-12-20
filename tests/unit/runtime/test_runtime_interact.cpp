@@ -202,11 +202,19 @@ TEST_CASE("194 upsilon: interact.input grabs and pushes the bulkhead door open",
         s.rt.set_interaction_input({.grab_held = true, .drag_dx = dx, .drag_dy = dy}, 1);
         REQUIRE(s.rt.step_simulation(1).has_value());
     }
-    const auto* it = s.rt.world().raw().lookup("BulkheadDoor").try_get<yr::ecs::Interactable>();
-    REQUIRE(it != nullptr);
-    INFO("door angle " << it->value);
-    CHECK(it->value > 0.9f);
+    const auto door_angle = [&s] {
+        const auto* it = s.rt.world().raw().lookup("BulkheadDoor").try_get<yr::ecs::Interactable>();
+        REQUIRE(it != nullptr);
+        return it->value;
+    };
+    INFO("door angle " << door_angle());
+    CHECK(door_angle() > 0.9f);
     info = s.parse<yr::runtime::InteractionInfo>(s.call("interact.input", R"({"grab_held":false,"steps":1})"));
+    // Let go right after the push (spring lag still moving the door): it stays where it was left.
+    const float released_at = door_angle();
+    REQUIRE(s.rt.step_simulation(30).has_value());
+    INFO("released at " << released_at << ", 0.5 s later " << door_angle());
+    CHECK(std::abs(door_angle() - released_at) < 0.05f);
     CHECK(info.grabbed.empty());
     collect(info);
     INFO(glz::write_json(kinds).value_or(""));

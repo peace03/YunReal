@@ -248,6 +248,24 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## jrouwe/JoltPhysics v5.6.0 — MIT License
+
+- 저장소: https://github.com/jrouwe/JoltPhysics (태그 `v5.6.0`, 항목 194에서 v5.5.0 → v5.6.0)
+- 저작권: Copyright 2021 Jorrit Rouwe
+- 사용 범위: `yr_physics`가 강체·캐릭터·쿼리·관절(Hinge/Slider/Fixed/Point/Distance/SixDOF)·접촉 리스너로 정적으로 링크합니다(`CROSS_PLATFORM_DETERMINISTIC`). 소스 수정은 없습니다. `yr_physics_interact`(항목 194)는 `yr_physics` 공개 API만 씁니다.
+
+아래는 그 저장소의 `LICENSE` 전문입니다.
+
+```text
+Copyright 2021 Jorrit Rouwe
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
+
 ## wolfpld/tracy v0.12.2 — BSD 3-Clause License (선택 빌드 옵션)
 
 - 저장소: https://github.com/wolfpld/tracy (태그 `v0.12.2`)

@@ -23,7 +23,8 @@ No lower layer may ever include headers or link libraries from a higher layer.
 - **Layer 2 — AAA Subsystems**:
   - `yr_asset` (Slang compiler + reflection, `fastgltf`, `meshoptimizer`, `libktx`, `tinyexr`)
   - `yr_render` (Declarative Render Graph `yr_rdg`, Deferred PBR, IBL, CSM/PCSS, GTAO, Sky, Volumetrics, TAA/AgX, Meshlets, RT/GI)
-  - `yr_physics` (Jolt Physics deterministic world & character controller)
+  - `yr_physics` (Jolt Physics deterministic world & character controller; 항목 194: 관절·충돌 임펄스·CCD·통계)
+  - `yr_physics_interact` (항목 194: 1인칭 잡기 `GrabConstraint`, 문·서랍·밸브·케이블·소품 `Mechanism`, ECS 연결 `InteractionWorld`; `yr_core`·`yr_ecs`·`yr_physics`만 참조)
   - `yr_animation` (`ozz-animation` SIMD skeletal sampling & blending)
   - `yr_audio` (`miniaudio` 3D spatial audio)
 - **Layer 3 — World & Gameplay**:
@@ -31,7 +32,7 @@ No lower layer may ever include headers or link libraries from a higher layer.
   - `yr_script` (`QuickJS-NG` VM, TypeScript/esbuild reloader, `@yunreal/sdk` `.d.ts` generator)
 - **Layer 4 — Runtime, AI Bridge & Apps**:
   - `yr_ai_bridge` (MCP server, JSON-RPC 2.0, AOV capture, GPU profiler, FLIP/SSIM diff, deterministic stepping)
-  - `yr_runtime` (Fixed/variable main loop connecting Layer 2/3/4)
+  - `yr_runtime` (Fixed/variable main loop connecting Layer 2/3/4; 항목 194: `yr::FixedStepClock`·`InputLatch`(`yr_core`) 60 Hz 고정 스텝 + 선택적 렌더 보간)
   - `yunreal_cli`, `yunreal_player`, `yunreal_editor` (Dear ImGui + ImGuizmo sharing `yr_ai_bridge`)
 
 ## Delivery Milestones

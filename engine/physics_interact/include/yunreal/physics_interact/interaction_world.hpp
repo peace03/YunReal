@@ -109,6 +109,7 @@ private:
     Vec3 eye_origin_{0.0f};     ///< eye at begin (mechanisms follow the player's walk)
     Vec3 drag_offset_{0.0f};    ///< accumulated mouse drag (mechanisms)
     f32 throw_speed_ = 8.0f;
+    f32 last_dt_ = 1.0f / 60.0f;
     std::vector<InteractionEvent> events_;
 };
 

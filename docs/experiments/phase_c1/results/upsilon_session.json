@@ -1,0 +1,405 @@
+{
+ "cap_ViewEntry": [
+  "C:\\Users\\yph20\\AppData\\Local\\YunReal\\phase_c1_shots\\raw\\closed_ViewEntry\\lit.png"
+ ],
+ "cap_ViewDoorApproach": [
+  "C:\\Users\\yph20\\AppData\\Local\\YunReal\\phase_c1_shots\\raw\\closed_ViewDoorApproach\\lit.png"
+ ],
+ "cap_ViewValveRoom": [
+  "C:\\Users\\yph20\\AppData\\Local\\YunReal\\phase_c1_shots\\raw\\closed_ViewValveRoom\\lit.png"
+ ],
+ "cap_ViewTerminalRoom": [
+  "C:\\Users\\yph20\\AppData\\Local\\YunReal\\phase_c1_shots\\raw\\closed_ViewTerminalRoom\\lit.png"
+ ],
+ "status_at_door": {
+  "active": true,
+  "interactor": "Player",
+  "hovered": "BulkheadDoor",
+  "hovered_kind": "door",
+  "grabbed": "",
+  "captures_mouse": false,
+  "mechanisms": 7,
+  "hand": [
+   0,
+   0,
+   0
+  ],
+  "grab_separation_m": 0,
+  "grab_force_n": 0,
+  "impacts_played": 4,
+  "impacts_limited": 0,
+  "interact_ms": 0.1236,
+  "impact_audio_ms": 0.046700000000000005,
+  "impact_audio_ms_max": 0.30179999999999985,
+  "render_interpolation": false,
+  "render_alpha": 1,
+  "events": [],
+  "interactables": [
+   {
+    "entity": "BulkheadDoor",
+    "kind": "door",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "ValveWheel",
+    "kind": "valve",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "CabinetDrawer",
+    "kind": "drawer",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "Crate",
+    "kind": "prop",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "Canister",
+    "kind": "prop",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "CorridorCrate",
+    "kind": "prop",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "CablePlug",
+    "kind": "cable_plug",
+    "value": 2.8976076,
+    "done": false
+   }
+  ]
+ },
+ "cap_fp_before": [
+  "C:\\Users\\yph20\\AppData\\Local\\YunReal\\phase_c1_shots\\raw\\fp_0_before\\lit.png"
+ ],
+ "status_mid_push": {
+  "active": true,
+  "interactor": "Player",
+  "hovered": "BulkheadDoor",
+  "hovered_kind": "door",
+  "grabbed": "BulkheadDoor",
+  "captures_mouse": true,
+  "mechanisms": 7,
+  "hand": [
+   -0.12940633,
+   1.6,
+   -10.375555
+  ],
+  "grab_separation_m": 0.0657049,
+  "grab_force_n": 550.56506,
+  "impacts_played": 4,
+  "impacts_limited": 0,
+  "interact_ms": 0.0199,
+  "impact_audio_ms": 0.0001,
+  "impact_audio_ms_max": 0.30179999999999985,
+  "render_interpolation": false,
+  "render_alpha": 1,
+  "events": [],
+  "interactables": [
+   {
+    "entity": "BulkheadDoor",
+    "kind": "door",
+    "value": 0.6477693,
+    "done": false
+   },
+   {
+    "entity": "ValveWheel",
+    "kind": "valve",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "CabinetDrawer",
+    "kind": "drawer",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "Crate",
+    "kind": "prop",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "Canister",
+    "kind": "prop",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "CorridorCrate",
+    "kind": "prop",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "CablePlug",
+    "kind": "cable_plug",
+    "value": 2.8976076,
+    "done": false
+   }
+  ]
+ },
+ "cap_fp_mid": [
+  "C:\\Users\\yph20\\AppData\\Local\\YunReal\\phase_c1_shots\\raw\\fp_1_mid_push\\lit.png"
+ ],
+ "status_pushed": {
+  "active": true,
+  "interactor": "Player",
+  "hovered": "",
+  "hovered_kind": "",
+  "grabbed": "BulkheadDoor",
+  "captures_mouse": true,
+  "mechanisms": 7,
+  "hand": [
+   -0.5039865,
+   1.6,
+   -10.594375
+  ],
+  "grab_separation_m": 0.004903194,
+  "grab_force_n": 360.17712,
+  "impacts_played": 6,
+  "impacts_limited": 0,
+  "interact_ms": 0.0182,
+  "impact_audio_ms": 0.0001,
+  "impact_audio_ms_max": 0.30179999999999985,
+  "render_interpolation": false,
+  "render_alpha": 1,
+  "events": [],
+  "interactables": [
+   {
+    "entity": "BulkheadDoor",
+    "kind": "door",
+    "value": 1.5019162,
+    "done": true
+   },
+   {
+    "entity": "ValveWheel",
+    "kind": "valve",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "CabinetDrawer",
+    "kind": "drawer",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "Crate",
+    "kind": "prop",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "Canister",
+    "kind": "prop",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "CorridorCrate",
+    "kind": "prop",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "CablePlug",
+    "kind": "cable_plug",
+    "value": 2.8976076,
+    "done": false
+   }
+  ]
+ },
+ "cap_fp_open": [
+  "C:\\Users\\yph20\\AppData\\Local\\YunReal\\phase_c1_shots\\raw\\fp_2_open\\lit.png"
+ ],
+ "status_released": {
+  "active": true,
+  "interactor": "Player",
+  "hovered": "",
+  "hovered_kind": "",
+  "grabbed": "",
+  "captures_mouse": false,
+  "mechanisms": 7,
+  "hand": [
+   -0.5039865,
+   1.6,
+   -10.594375
+  ],
+  "grab_separation_m": 0.004903194,
+  "grab_force_n": 360.17712,
+  "impacts_played": 6,
+  "impacts_limited": 0,
+  "interact_ms": 0.07730000000000001,
+  "impact_audio_ms": 0.0005,
+  "impact_audio_ms_max": 0.30179999999999985,
+  "render_interpolation": false,
+  "render_alpha": 1,
+  "events": [
+   {
+    "kind": "grab_end",
+    "entity": "BulkheadDoor",
+    "value": 0
+   }
+  ],
+  "interactables": [
+   {
+    "entity": "BulkheadDoor",
+    "kind": "door",
+    "value": 1.5007309,
+    "done": true
+   },
+   {
+    "entity": "ValveWheel",
+    "kind": "valve",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "CabinetDrawer",
+    "kind": "drawer",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "Crate",
+    "kind": "prop",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "Canister",
+    "kind": "prop",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "CorridorCrate",
+    "kind": "prop",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "CablePlug",
+    "kind": "cable_plug",
+    "value": 2.8976076,
+    "done": false
+   }
+  ]
+ },
+ "status_settled": {
+  "active": true,
+  "interactor": "Player",
+  "hovered": "",
+  "hovered_kind": "",
+  "grabbed": "",
+  "captures_mouse": false,
+  "mechanisms": 7,
+  "hand": [
+   -0.5039865,
+   1.6,
+   -10.594375
+  ],
+  "grab_separation_m": 0.004903194,
+  "grab_force_n": 360.17712,
+  "impacts_played": 6,
+  "impacts_limited": 0,
+  "interact_ms": 0.5899,
+  "impact_audio_ms": 0.0024,
+  "impact_audio_ms_max": 0.30179999999999985,
+  "render_interpolation": false,
+  "render_alpha": 1,
+  "events": [],
+  "interactables": [
+   {
+    "entity": "BulkheadDoor",
+    "kind": "door",
+    "value": 1.4977777,
+    "done": true
+   },
+   {
+    "entity": "ValveWheel",
+    "kind": "valve",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "CabinetDrawer",
+    "kind": "drawer",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "Crate",
+    "kind": "prop",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "Canister",
+    "kind": "prop",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "CorridorCrate",
+    "kind": "prop",
+    "value": 0,
+    "done": false
+   },
+   {
+    "entity": "CablePlug",
+    "kind": "cable_plug",
+    "value": 2.8976076,
+    "done": false
+   }
+  ]
+ },
+ "events": [
+  {
+   "kind": "grab_begin",
+   "entity": "BulkheadDoor",
+   "value": 0
+  },
+  {
+   "kind": "opened",
+   "entity": "BulkheadDoor",
+   "value": 0.89163333
+  },
+  {
+   "kind": "grab_end",
+   "entity": "BulkheadDoor",
+   "value": 0
+  }
+ ],
+ "cap_open_ViewDoorApproach": [
+  "C:\\Users\\yph20\\AppData\\Local\\YunReal\\phase_c1_shots\\raw\\open_ViewDoorApproach\\lit.png"
+ ],
+ "physics_stats": {
+  "initialized": true,
+  "bodies": 37,
+  "dynamic_bodies": 7,
+  "active_bodies": 0,
+  "constraints": 4,
+  "max_linear_speed": 0,
+  "max_angular_speed": 0,
+  "non_finite": 0,
+  "impacts_dropped": 0,
+  "impacts_last_step": 0,
+  "step_ms": 0.6661,
+  "steps": 30,
+  "interact_ms": 0.5899,
+  "impact_audio_ms": 0.0024
+ }
+}

@@ -63,6 +63,8 @@ public:
     [[nodiscard]] bool active() const noexcept { return active_; }
     [[nodiscard]] physics::BodyHandle target() const noexcept { return target_; }
     [[nodiscard]] Vec3 hand() const noexcept { return current_; }
+    /// Hand anchor velocity over the last step (m/s).
+    [[nodiscard]] Vec3 hand_velocity(f32 dt) const noexcept { return dt > 0.0f ? (current_ - previous_) / dt : Vec3(0.0f); }
     [[nodiscard]] Vec3 hand_target() const noexcept { return frame_target_; }
     /// World position of the grabbed point (follows the body).
     [[nodiscard]] Vec3 grab_point(const physics::PhysicsWorld& world) const;

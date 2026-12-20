@@ -849,7 +849,7 @@
      ],
      "limit_min": 0.0,
      "limit_max": 1.75,
-     "friction": 6.0,
+     "friction": 20.0,
      "closed_transmission_db": -35.0
     }
    },

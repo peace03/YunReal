@@ -69,6 +69,9 @@ InteractionInfo EngineRuntime::interaction_info(bool take_events) {
     info.hand = {s.hand.x, s.hand.y, s.hand.z};
     info.grab_separation_m = s.grab.separation_m;
     info.grab_force_n = s.grab.force_n;
+    m.world.raw().each([&](flecs::entity e, const ecs::Interactable& it) {
+        info.interactables.push_back({.entity = label_of(w, e.id()), .kind = it.kind, .value = it.value, .done = it.done});
+    });
 #endif
     return info;
 }

@@ -145,6 +145,14 @@ Validated against `schemas/yun.mat.schema.json`.
   - GPU 입자: 아래 렌더 문서 02 §9.
 - MCP: `weather.set`/`weather.get`(문서 05). 예: `"Weather": { "state": "rain", "intensity": 0.7, "transition_s": 30 }`.
 
+### 촉각 상호작용·충돌음 (`Interactable`, `Interactor`, `ImpactAudio`, 항목 194)
+모두 선택 컴포넌트이며, 장면에 없으면 런타임은 이 경로에 들어가지 않습니다(기존 장면 비트 동일).
+- **`Interactable`**(동적 `RigidBody` + 박스/볼록 `Collider` 루트 엔티티): `kind` `prop`(CCD 던지기 소품) | `door`(`pivot`·`axis` 엔티티 로컬 경첩, `limit_min/max` rad) | `drawer`(`axis` 슬라이더, 한계 m) | `valve`(자유 경첩, `target_turns` 회전 수, 각 펼침으로 셈) | `cable_plug`(`cable_anchor` 월드점까지 `cable_length_m` 줄, `socket` 엔티티 `snap_radius_m` 안에서 꽂힘, 손 0.25 m 당기면 빠짐). `friction`(N·m 또는 N), `max_grab_force_n`(0 = Interactor 값), `closed_transmission_db`(문, 기본 −35 dB: 닫힌 문(|각| < 0.05 rad)만 음향 BVH 벽으로 들어가고 열린 문은 빠짐). 실시간 `value`(각 rad / 이동 m / 회전 수 / 소켓 거리)·`done`을 매 스텝 되씁니다. 관절은 스폰 자세 기준으로 만듭니다.
+- **`Interactor`**(카메라·캐릭터 엔티티, 첫 활성 1개): `reach_m` 2.5, `drag_m_per_px` 0.0025, `grab_mode` `spring`(Jolt 6DOF 위치 모터, 기본) | `pd`(직접 PD 힘), `spring_hz` 6, `max_force_n` 500, `break_distance_m` 0.9, `throw_speed_mps` 8. 화면 중앙 광선(캐릭터 자식 카메라면 부모 몸은 무시)으로 잡고, 문·서랍·밸브는 마우스 이동으로 손을 끌며(이때 `captures_mouse`, 플레이어는 카메라 스크립트에 마우스 이동을 주지 않음), 소품·플러그는 시선 앞에 들고 다닙니다. 손 목표는 프레임 안 서브스텝에 걸쳐 보간합니다.
+- **`ImpactAudio`**(장면 전역, 첫 활성 1개): 추정 임펄스 j = (1+e)·v_n / (1/m_a + 1/m_b)가 `min_impulse` 이상인 첫 접촉마다 `clip`(기본 `proc:impact`)을 접촉점에서 재생합니다. `proc:impact`이면 `strength` = (j − min)/(full − min)(12단계), `size` = log10(1+m)/2(8단계), `seed`를 붙입니다. 다른 클립은 볼륨으로 세기를 냅니다. 초당 `max_per_second`(토큰 버킷, 0.25초 버스트), 스텝당 64개.
+- **렌더 보간**(`EngineRuntime::set_render_interpolation`, 기본 꺼짐; 플레이어 `--interpolate`): 동적 강체는 직전·최신 스텝 사이를 위치 선형·회전 slerp, 캐릭터는 위치만 `render_alpha`(`FixedStepClock::alpha`)로 섞어 그리고 프레임 뒤 원래 값으로 비트 그대로 되돌립니다(시뮬레이션 해시 불변).
+- MCP: `interact.input`·`interact.status`·`physics.stats`·`level.sightline`(문서 05). 예제: `samples/upsilon/upsilon_core.yun.scene.json`.
+
 ### DirectionalLight 그림자 거리
 - `shadow_max_distance`(미터, 기본 120): CSM 4단을 `min(camera.far_plane, shadow_max_distance)`까지 4%·12%·36%·100% 위치에서 나눕니다. 0 이하이면 이전 분할(카메라 far가 250m 이상이면 10/30/90/250m)을 씁니다. 상한 너머에는 방향광 그림자가 없습니다.
 - `shadow_resolution`(캐스케이드 한 장의 한 변 텍셀 수, 기본 0): 0이면 렌더러 기본값(런타임 2048, 그래프 JSON `shadow_cascades`의 `fixed_width`)을 씁니다. 0이 아니면 256~4096으로 자른 값이 그래프 JSON 크기보다 우선합니다(`RenderGraph::set_resource_extent`). 볼류메트릭 안개의 CSM 텍셀 스냅도 같은 값을 씁니다. 그림자 패스 비용은 텍셀 수에 비례하므로, 노을처럼 직사광 그림자 경계가 화면에서 작은 장면은 1024로 낮춰 그림자 비용을 크게 줄일 수 있습니다(경로 D7: 식생 그림자 4패스 3.2 → 0.94 ms, FLIP 0.001 미만 증가). 낮 장면·근접 그림자가 중요한 장면은 경계가 부드러워집니다.

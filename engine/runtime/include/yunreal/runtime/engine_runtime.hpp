@@ -197,6 +197,14 @@ struct InteractionEventInfo {
     f32 value = 0.0f;
 };
 
+/// Live state of one ecs::Interactable (value: door rad / drawer m / valve turns / plug distance m).
+struct InteractableInfo {
+    std::string entity;
+    std::string kind;
+    f32 value = 0.0f;
+    bool done = false;
+};
+
 /// State of the interaction layer after the last step_simulation call (Glaze aggregate).
 struct InteractionInfo {
     bool active = false; ///< the scene has an Interactable or Interactor
@@ -217,6 +225,7 @@ struct InteractionInfo {
     bool render_interpolation = false;
     f32 render_alpha = 1.0f;
     std::vector<InteractionEventInfo> events; ///< since the last take (newest last, <= 64)
+    std::vector<InteractableInfo> interactables;
 };
 
 using LiveSyncCallback =

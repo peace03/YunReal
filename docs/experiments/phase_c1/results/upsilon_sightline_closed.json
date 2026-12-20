@@ -1,0 +1,97 @@
+{
+ "width": 1920,
+ "height": 1080,
+ "passed": 3,
+ "failed": 1,
+ "all_pass": false,
+ "results": [
+  {
+   "label": "entry -> bulkhead door",
+   "from": "ViewEntry",
+   "target": "BulkheadDoor",
+   "ok": true,
+   "error": "",
+   "distance_m": 12.811386,
+   "rays": 64,
+   "rays_visible": 64,
+   "visible_fraction": 1,
+   "first_blocker": "",
+   "in_frustum": true,
+   "screen_occupancy": 0.004257061,
+   "center_screen": [
+    0.5,
+    0.530125
+   ],
+   "center_offset": 0.06025005,
+   "thirds_distance": 0.21545626,
+   "framing": "centered",
+   "pass": true
+  },
+  {
+   "label": "door approach -> terminal",
+   "from": "ViewDoorApproach",
+   "target": "Terminal",
+   "ok": true,
+   "error": "",
+   "distance_m": 15.133077,
+   "rays": 64,
+   "rays_visible": 0,
+   "visible_fraction": 0,
+   "first_blocker": "BulkheadDoor",
+   "in_frustum": true,
+   "screen_occupancy": 0.0019100815,
+   "center_screen": [
+    0.5,
+    0.54728967
+   ],
+   "center_offset": 0.09457934,
+   "thirds_distance": 0.2050089,
+   "framing": "centered",
+   "pass": false
+  },
+  {
+   "label": "valve room -> valve wheel",
+   "from": "ViewValveRoom",
+   "target": "ValveWheel",
+   "ok": true,
+   "error": "",
+   "distance_m": 3.8874671,
+   "rays": 64,
+   "rays_visible": 64,
+   "visible_fraction": 1,
+   "first_blocker": "",
+   "in_frustum": true,
+   "screen_occupancy": 0.0066694194,
+   "center_screen": [
+    0.49999994,
+    0.5
+   ],
+   "center_offset": 1.2266011e-07,
+   "thirds_distance": 0.2357022,
+   "framing": "centered",
+   "pass": true
+  },
+  {
+   "label": "terminal room -> terminal",
+   "from": "ViewTerminalRoom",
+   "target": "Terminal",
+   "ok": true,
+   "error": "",
+   "distance_m": 4.7074413,
+   "rays": 64,
+   "rays_visible": 64,
+   "visible_fraction": 1,
+   "first_blocker": "",
+   "in_frustum": true,
+   "screen_occupancy": 0.0222033,
+   "center_screen": [
+    0.5,
+    0.55325
+   ],
+   "center_offset": 0.10650008,
+   "thirds_distance": 0.20159642,
+   "framing": "centered",
+   "pass": true
+  }
+ ]
+}

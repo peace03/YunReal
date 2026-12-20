@@ -27,6 +27,28 @@ struct View {
     return (std::isfinite(l) && l > 1e-6f) ? v / l : fallback;
 }
 
+/// Closest point to `hand` that the grab point (at `grab` when grabbed) can reach: the circle about a
+/// door / valve hinge, the line of a drawer. Other kinds (and a grab almost on the hinge axis) keep it.
+[[nodiscard]] Vec3 project_on_path(const MechanismDesc& d, const Vec3& grab, const Vec3& hand) {
+    const Vec3 a = safe_normalize(d.axis, Vec3(0, 1, 0));
+    if (d.kind == MechanismKind::Drawer) {
+        return grab + a * glm::dot(hand - grab, a);
+    }
+    if (d.kind != MechanismKind::Door && d.kind != MechanismKind::Valve) {
+        return hand;
+    }
+    const Vec3 g = grab - d.pivot;
+    const f32 axial = glm::dot(g, a);
+    const f32 radius = glm::length(g - a * axial);
+    const Vec3 r = hand - d.pivot;
+    const Vec3 radial = r - a * glm::dot(r, a);
+    const f32 len = glm::length(radial);
+    if (!(radius > 0.05f) || !(len > 1e-4f)) {
+        return hand;
+    }
+    return d.pivot + a * axial + radial * (radius / len);
+}
+
 [[nodiscard]] View view_of(flecs::entity e, const ecs::Transform& t) {
     const Mat4 m = ecs::world_matrix(e, t);
     return {Vec3(m[3]), safe_normalize(-Vec3(m[2]), Vec3(0, 0, -1)), safe_normalize(Vec3(m[0]), Vec3(1, 0, 0)),
@@ -130,6 +152,24 @@ void InteractionWorld::set_frame_input(const InteractionFrameInput& input, u32 s
 }
 
 void InteractionWorld::end_grab(physics::PhysicsWorld& physics, InteractionEventKind kind, std::optional<Vec3> velocity) {
+    if (grab_.active() && !carry_ && kind == InteractionEventKind::GrabEnd) {
+        // Letting go of a door / drawer / valve: the hand was touching it, so the grab point leaves
+        // with at most the hand's speed (+0.05 m/s). Spring lag must not fling a heavy door shut.
+        if (const auto it = mechanisms_.find(grabbed_entity_); it != mechanisms_.end()) {
+            const auto s = physics.body_state(it->second.body);
+            const auto m = physics.body_mass(it->second.body);
+            if (s && m) {
+                const Vec3 p = grab_.grab_point(physics);
+                const f32 v_point =
+                    glm::length(s->linear_velocity + glm::cross(s->angular_velocity, p - m->center_of_mass));
+                const f32 limit = glm::length(grab_.hand_velocity(last_dt_)) + 0.05f;
+                if (v_point > limit && std::isfinite(v_point)) {
+                    const f32 k = limit / v_point;
+                    (void)physics.set_body_velocity(it->second.body, s->linear_velocity * k, s->angular_velocity * k);
+                }
+            }
+        }
+    }
     if (grab_.active()) grab_.end(physics, velocity);
     if (grabbed_entity_ != 0) emit(kind, grabbed_entity_, 0.0f);
     grabbed_entity_ = 0;
@@ -138,6 +178,7 @@ void InteractionWorld::end_grab(physics::PhysicsWorld& physics, InteractionEvent
 }
 
 Result<void> InteractionWorld::pre_step(ecs::World& world, physics::PhysicsWorld& physics, f32 dt) {
+    if (dt > 0.0f) last_dt_ = dt;
     flecs::entity actor;
     ecs::Interactor cfg;
     world.raw().each([&](flecs::entity e, const ecs::Interactor& in, const ecs::Transform&) {
@@ -213,6 +254,22 @@ Result<void> InteractionWorld::pre_step(ecs::World& world, physics::PhysicsWorld
                 const Vec3 second = mech.desc().kind == MechanismKind::Valve ? v.up : flat_forward;
                 drag_offset_ += v.right * (input_.drag_dx * k) + second * (-input_.drag_dy * k);
                 hand = grab_origin_ + drag_offset_ + (v.eye - eye_origin_);
+                // The hand target stays on the path the grab point can take (hinge circle / slider
+                // line). Off-path targets only pull against the joint: the spring saturates at its
+                // force limit, its damping no longer works and the mechanism rings (a door released
+                // mid-swing kept ~1 rad/s). Drag beyond kDragSlack is dropped so reversing is immediate.
+                const Vec3 on_path = project_on_path(mech.desc(), grab_origin_, hand);
+                const Vec3 residual = hand - on_path;
+                constexpr f32 kDragSlack = 0.1f;
+                if (const f32 r = glm::length(residual); r > kDragSlack) {
+                    drag_offset_ -= residual * (1.0f - kDragSlack / r);
+                }
+                hand = on_path;
+                if (glm::length(hand - v.eye) > cfg.reach_m + (cfg.break_distance_m > 0.0f ? cfg.break_distance_m : 0.9f)) {
+                    end_grab(physics, InteractionEventKind::GrabBroke); // walked away from it
+                    status_.grabbed = 0;
+                    return {};
+                }
             }
             grab_.set_hand_target(hand);
             status_.captures_mouse = !carry_;
