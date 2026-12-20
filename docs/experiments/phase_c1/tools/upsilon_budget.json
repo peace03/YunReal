@@ -1,0 +1,11 @@
+{
+ "_comment": "Item 194: Upsilon greybox (samples/upsilon) at 1080p from the Player camera, physics + interaction + impact audio on. Same frame counts as pathd_ms1.json.",
+ "width": 1920,
+ "height": 1080,
+ "frames": 300,
+ "warmup_frames": 600,
+ "cases": [
+  {"name": "upsilon_core_player", "scene": "samples/upsilon/upsilon_core.yun.scene.json",
+   "budget": {"p50_ms": 15.0, "p99_ms": 25.0, "p99_over_p50": 1.8, "heap_allocs_p99": 9000, "pipelines_steady": 0}}
+ ]
+}

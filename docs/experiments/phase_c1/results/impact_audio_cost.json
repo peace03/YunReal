@@ -1,0 +1,143 @@
+{
+ "scene": "samples/upsilon/upsilon_core.yun.scene.json",
+ "frames_per_load": 120,
+ "warm_hit_ms_max": 0.0411,
+ "warm_quiet_ms_max": 0.0003,
+ "warm_interact_ms_p50": 0.0174,
+ "cold_hit_ms_max": 0.0771,
+ "pileup_12_crates": {
+  "frames": [
+   {
+    "played": 2,
+    "limited": 0,
+    "ms": 0.0303
+   },
+   {
+    "played": 3,
+    "limited": 1,
+    "ms": 0.0644
+   },
+   {
+    "played": 3,
+    "limited": 1,
+    "ms": 0.0559
+   },
+   {
+    "played": 0,
+    "limited": 4,
+    "ms": 0.0003
+   },
+   {
+    "played": 1,
+    "limited": 3,
+    "ms": 0.0553
+   },
+   {
+    "played": 0,
+    "limited": 1,
+    "ms": 0.0001
+   }
+  ],
+  "max_ms": 0.0644,
+  "played": 9,
+  "limited": 10
+ },
+ "loads": [
+  {
+   "load": 0,
+   "load_call_impact_ms": 0,
+   "impacts_played": 2,
+   "impacts_limited": 0,
+   "hit_frames": 1,
+   "hit_ms_max": 0.0771,
+   "hit_ms_mean": 0.0771,
+   "quiet_ms_max": 0.0001,
+   "interact_ms_p50": 0.0174,
+   "interact_ms_max": 0.1062
+  },
+  {
+   "load": 1,
+   "load_call_impact_ms": 0.0001,
+   "impacts_played": 4,
+   "impacts_limited": 0,
+   "hit_frames": 1,
+   "hit_ms_max": 0.03,
+   "hit_ms_mean": 0.03,
+   "quiet_ms_max": 0.0003,
+   "interact_ms_p50": 0.0174,
+   "interact_ms_max": 0.0543
+  },
+  {
+   "load": 2,
+   "load_call_impact_ms": 0.0001,
+   "impacts_played": 6,
+   "impacts_limited": 0,
+   "hit_frames": 1,
+   "hit_ms_max": 0.0289,
+   "hit_ms_mean": 0.0289,
+   "quiet_ms_max": 0.0001,
+   "interact_ms_p50": 0.017550000000000003,
+   "interact_ms_max": 0.038
+  },
+  {
+   "load": 3,
+   "load_call_impact_ms": 0,
+   "impacts_played": 8,
+   "impacts_limited": 0,
+   "hit_frames": 1,
+   "hit_ms_max": 0.029,
+   "hit_ms_mean": 0.029,
+   "quiet_ms_max": 0.0002,
+   "interact_ms_p50": 0.0174,
+   "interact_ms_max": 0.037599999999999995
+  },
+  {
+   "load": 4,
+   "load_call_impact_ms": 0,
+   "impacts_played": 10,
+   "impacts_limited": 0,
+   "hit_frames": 1,
+   "hit_ms_max": 0.0295,
+   "hit_ms_mean": 0.0295,
+   "quiet_ms_max": 0.0001,
+   "interact_ms_p50": 0.0172,
+   "interact_ms_max": 0.052000000000000005
+  },
+  {
+   "load": 5,
+   "load_call_impact_ms": 0.0001,
+   "impacts_played": 12,
+   "impacts_limited": 0,
+   "hit_frames": 1,
+   "hit_ms_max": 0.0349,
+   "hit_ms_mean": 0.0349,
+   "quiet_ms_max": 0.0002,
+   "interact_ms_p50": 0.017349999999999997,
+   "interact_ms_max": 0.0425
+  },
+  {
+   "load": 6,
+   "load_call_impact_ms": 0.0001,
+   "impacts_played": 14,
+   "impacts_limited": 0,
+   "hit_frames": 1,
+   "hit_ms_max": 0.0411,
+   "hit_ms_mean": 0.0411,
+   "quiet_ms_max": 0.0001,
+   "interact_ms_p50": 0.01745,
+   "interact_ms_max": 0.0581
+  },
+  {
+   "load": 7,
+   "load_call_impact_ms": 0,
+   "impacts_played": 16,
+   "impacts_limited": 0,
+   "hit_frames": 1,
+   "hit_ms_max": 0.0307,
+   "hit_ms_mean": 0.0307,
+   "quiet_ms_max": 0.0001,
+   "interact_ms_p50": 0.0174,
+   "interact_ms_max": 0.037700000000000004
+  }
+ ]
+}

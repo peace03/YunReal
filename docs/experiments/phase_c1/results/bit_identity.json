@@ -1,0 +1,33 @@
+{
+ "scene": "forest_cabin_d12, 1920x1080, render.capture_aov lit, 48 frames",
+ "results": [
+  {
+   "pair": "base vs new",
+   "camera": "player",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "pair": "base vs new",
+   "camera": "review_cam",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "pair": "new vs new (rerun)",
+   "camera": "player",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "pair": "new vs new (rerun)",
+   "camera": "review_cam",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  }
+ ]
+}

@@ -1,0 +1,4 @@
+{"mode":"spring","bodies":167,"explosions":0,"max_speed_mps":12.000,"max_separation_m":0.792,"mean_track_error_m":0.0196,"breaks":4,"speed_clamps":155,"step_ms_mean":0.0582,"step_ms_max":0.5045,"active_after_settle":0}
+{"mode":"pd","bodies":167,"explosions":0,"max_speed_mps":12.000,"max_separation_m":0.792,"mean_track_error_m":0.0944,"breaks":4,"speed_clamps":303,"step_ms_mean":0.0556,"step_ms_max":0.7717,"active_after_settle":0}
+{"mode":"spring_unclamped","bodies":167,"explosions":124,"max_speed_mps":129.579,"max_separation_m":2.398,"mean_track_error_m":0.0174,"breaks":0,"speed_clamps":0,"step_ms_mean":0.0637,"step_ms_max":0.6546,"active_after_settle":0}
+{"mode":"pd_unclamped","bodies":167,"explosions":1918,"max_speed_mps":429.976,"max_separation_m":3.562,"mean_track_error_m":0.4120,"breaks":0,"speed_clamps":0,"step_ms_mean":0.0941,"step_ms_max":0.5511,"active_after_settle":18}

@@ -135,6 +135,13 @@ void EngineRuntime::Impl::interaction_begin_call() {
             if (!impact_cfg && ia.enabled && std::isfinite(ia.min_impulse) && std::isfinite(ia.full_impulse)) impact_cfg = ia;
         });
     }
+    if (impact_cfg && !impact_events_on && impact_cfg->clip.starts_with("proc:")) {
+        // Warm-up when impacts turn on (scene load): one silent voice takes the first-voice setup
+        // cost (~0.1 ms) here instead of on the first hit's frame.
+        audio::VoiceDesc silent;
+        silent.volume = 0.0f;
+        (void)audio_engine.play_clip(impact_cfg->clip, silent);
+    }
     if (impact_cfg || impact_events_on) {
         physics_world.set_impact_events({.enabled = impact_cfg.has_value(),
                                          .min_impulse = impact_cfg ? (std::max)(impact_cfg->min_impulse, 0.0f) : 0.5f,
@@ -194,9 +201,13 @@ void EngineRuntime::Impl::interaction_post_physics(f32 dt) {
     const f32 burst = (std::max)(1.0f, rate * 0.25f);
     impact_tokens = impact_tokens < 0.0f ? burst : (std::min)(burst, impact_tokens + (now - impact_token_time) * rate);
     impact_token_time = now;
+    // At most three voices per step (~0.025 ms of main-thread voice setup each, warm): the loudest hits
+    // of a pile-up carry it, the rest count as limited.
+    constexpr u32 kMaxImpactsPerStep = 3;
+    u32 played_this_step = 0;
     for (const physics::ContactImpact& im : physics_world.impacts()) { // strongest first
         if (!(im.impulse >= ia.min_impulse)) continue;
-        if (impact_tokens < 1.0f) {
+        if (impact_tokens < 1.0f || played_this_step >= kMaxImpactsPerStep) {
             ++impacts_limited;
             continue;
         }
@@ -228,7 +239,10 @@ void EngineRuntime::Impl::interaction_post_physics(f32 dt) {
         } else {
             d.volume *= 0.15f + 0.85f * strength; // file / tone clips: impulse sets the gain
         }
-        if (auto r = audio_engine.play_clip(clip, d); r) ++impacts_played;
+        if (auto r = audio_engine.play_clip(clip, d); r) {
+            ++impacts_played;
+            ++played_this_step;
+        }
     }
     impact_audio_ms += ms_since(t0);
     impact_audio_ms_max = (std::max)(impact_audio_ms_max, impact_audio_ms);

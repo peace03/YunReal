@@ -1,0 +1,83 @@
+{
+ "scene": "samples/upsilon/upsilon_core.yun.scene.json",
+ "frames_per_load": 120,
+ "warm_hit_ms_max": 0.0542,
+ "warm_quiet_ms_max": 0.0002,
+ "warm_interact_ms_p50": 0.017225,
+ "cold_hit_ms_max": 0.1454,
+ "pileup_12_crates": {
+  "frames": [
+   {
+    "played": 2,
+    "limited": 0,
+    "ms": 0.0465
+   },
+   {
+    "played": 4,
+    "limited": 0,
+    "ms": 0.0845
+   },
+   {
+    "played": 2,
+    "limited": 2,
+    "ms": 0.0462
+   },
+   {
+    "played": 0,
+    "limited": 4,
+    "ms": 0
+   },
+   {
+    "played": 1,
+    "limited": 3,
+    "ms": 0.026
+   },
+   {
+    "played": 0,
+    "limited": 1,
+    "ms": 0.0002
+   }
+  ],
+  "max_ms": 0.0845,
+  "played": 9,
+  "limited": 10
+ },
+ "loads": [
+  {
+   "load": 0,
+   "load_call_impact_ms": 0,
+   "impacts_played": 2,
+   "impacts_limited": 0,
+   "hit_frames": 1,
+   "hit_ms_max": 0.1454,
+   "hit_ms_mean": 0.1454,
+   "quiet_ms_max": 0.0002,
+   "interact_ms_p50": 0.0172,
+   "interact_ms_max": 0.07730000000000001
+  },
+  {
+   "load": 1,
+   "load_call_impact_ms": 0,
+   "impacts_played": 4,
+   "impacts_limited": 0,
+   "hit_frames": 1,
+   "hit_ms_max": 0.0542,
+   "hit_ms_mean": 0.0542,
+   "quiet_ms_max": 0.0001,
+   "interact_ms_p50": 0.01725,
+   "interact_ms_max": 0.0443
+  },
+  {
+   "load": 2,
+   "load_call_impact_ms": 0.0001,
+   "impacts_played": 6,
+   "impacts_limited": 0,
+   "hit_frames": 1,
+   "hit_ms_max": 0.0514,
+   "hit_ms_mean": 0.0514,
+   "quiet_ms_max": 0.0002,
+   "interact_ms_p50": 0.0172,
+   "interact_ms_max": 0.056299999999999996
+  }
+ ]
+}

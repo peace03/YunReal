@@ -1,5 +1,5 @@
 // Item 194 (Phase C1): constraint explosion stress test (many bodies, violent drags, jams) for both
-// grab implementations. YR_PHASE_C1_RESULTS=<file> appends one JSON line per mode (LOG.md numbers).
+// grab implementations. YR_PHASE_C1_RESULTS=<dir> appends one JSON line per mode to grab_stress.jsonl (LOG.md numbers).
 #include "yunreal/physics/physics_world.hpp"
 #include "yunreal/physics_interact/grab.hpp"
 #include "yunreal/physics_interact/mechanism.hpp"
@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <random>
 #include <string>
 #include <vector>
@@ -178,7 +179,8 @@ TEST_CASE("Grab stress: no explosions with many bodies, violent drags and jams",
                       r.speed_clamps, r.step_ms_mean, r.step_ms_max, r.active_after_settle);
         std::printf("%s\n", line);
         if (const char* out = std::getenv("YR_PHASE_C1_RESULTS")) {
-            if (std::FILE* f = std::fopen(out, "ab")) {
+            const std::string file = (std::filesystem::path(out) / "grab_stress.jsonl").string();
+            if (std::FILE* f = std::fopen(file.c_str(), "ab")) {
                 std::fprintf(f, "%s\n", line);
                 std::fclose(f);
             }
