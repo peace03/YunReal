@@ -33,19 +33,28 @@ struct Meshed {
     f64 mesh_ms = 0.0;
 };
 
-Meshed mesh_leaves(const VoxelGenerator& gen, const std::vector<ChunkKey>& leaves, const std::vector<u8>& masks,
-                   f32 transition_width) {
+std::vector<ChunkData> fill_leaves(const VoxelGenerator& gen, const std::vector<ChunkKey>& leaves) {
+    std::vector<ChunkData> data(leaves.size());
+    for (usize i = 0; i < leaves.size(); ++i) gen.fill(leaves[i], data[i]);
+    return data;
+}
+
+Meshed mesh_filled(const std::vector<ChunkData>& data, const std::vector<ChunkKey>& leaves,
+                   const std::vector<u8>& masks, f32 transition_width) {
     Meshed out;
     for (usize i = 0; i < leaves.size(); ++i) {
-        ChunkData data;
-        gen.fill(leaves[i], data);
         const auto t0 = std::chrono::steady_clock::now();
         out.meshes.push_back(std::make_unique<VoxelMesh>(
-            mesh_chunk(data, leaves[i], masks[i], {.voxel_size_m = 0.5f, .transition_width = transition_width})));
+            mesh_chunk(data[i], leaves[i], masks[i], {.voxel_size_m = 0.5f, .transition_width = transition_width})));
         out.mesh_ms += std::chrono::duration<f64, std::milli>(std::chrono::steady_clock::now() - t0).count();
         out.ptrs.push_back(out.meshes.back().get());
     }
     return out;
+}
+
+Meshed mesh_leaves(const VoxelGenerator& gen, const std::vector<ChunkKey>& leaves, const std::vector<u8>& masks,
+                   f32 transition_width) {
+    return mesh_filled(fill_leaves(gen, leaves), leaves, masks, transition_width);
 }
 
 /// Share of triangles whose winding normal agrees with the SDF gradient normals of their corners.
@@ -174,16 +183,18 @@ TEST_CASE("Voxel: three-LOD leaf sets around the camera mesh without open edges"
         CHECK(per_lod[0] > 0u);
         CHECK(per_lod[1] > 0u);
         CHECK(per_lod[2] > 0u);
-        const Meshed m = mesh_leaves(gen, set.leaves, set.masks, 0.0f);
+        const std::vector<ChunkData> data = fill_leaves(gen, set.leaves); // shared by both widths
+        const Meshed m = mesh_filled(data, set.leaves, set.masks, 0.0f);
         const SeamReport r = check_seams(m.ptrs, &set.region);
         UNSCOPED_INFO("camera " << cam[0] << "," << cam[1] << "," << cam[2] << ": " << set.leaves.size() << " leaves, "
                                 << r.triangles << " triangles, open " << r.open_edges);
         CHECK(r.open_edges == 0u);
         CHECK(r.nonmanifold_edges == 0u);
         CHECK(r.orientation_mismatches == 0u);
-        CHECK(lint_non_manifold_edges(m.ptrs) == 0u);
-        // The paper's shrunk transition layout, for the record (corners can open, see transvoxel_mesher.hpp).
-        const Meshed shrunk = mesh_leaves(gen, set.leaves, set.masks, 0.5f);
+        // mesh_lint (the independent manifold check) runs in the one-step seam test above: on ~118k
+        // triangles it takes ~15 s in Release and >10 min in Debug, so it is not repeated here.
+        // The paper's shrunk transition layout, for the record (see transvoxel_mesher.hpp).
+        const Meshed shrunk = mesh_filled(data, set.leaves, set.masks, 0.5f);
         const SeamReport rs = check_seams(shrunk.ptrs, &set.region);
         WARN("transition_width 0.5: open " << rs.open_edges << ", non-manifold " << rs.nonmanifold_edges
                                             << ", mismatched " << rs.orientation_mismatches << " of " << rs.triangles
