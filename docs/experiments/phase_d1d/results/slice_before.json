@@ -1,0 +1,497 @@
+{
+ "kind": "before",
+ "scene": "samples/skyline42/skyline42_d1d_base.yun.scene.json",
+ "frames": 857,
+ "sim_s": 28.567,
+ "segments": [
+  {
+   "segment": "foyer",
+   "walk_s": 0.7,
+   "png": "docs/experiments/phase_d1d/out/cap_before/0_foyer/lit.png",
+   "sightline": {
+    "width": 1920,
+    "height": 1080,
+    "passed": 0,
+    "failed": 1,
+    "all_pass": false,
+    "results": [
+     {
+      "label": "ViewFoyer -> EDoorLog",
+      "from": "ViewFoyer",
+      "target": "EDoorLog",
+      "ok": true,
+      "error": "",
+      "distance_m": 3.693156,
+      "rays": 64,
+      "rays_visible": 64,
+      "visible_fraction": 1,
+      "first_blocker": "",
+      "in_frustum": true,
+      "screen_occupancy": 0.0008495458,
+      "center_screen": [
+       0.4805615,
+       0.417041
+      ],
+      "center_offset": 0.165918,
+      "thirds_distance": 0.16936086,
+      "framing": "free",
+      "screen_rect": [
+       0.47195148,
+       0.39208567,
+       0.48887908,
+       0.44227263
+      ],
+      "pass": false
+     }
+    ]
+   },
+   "perf": {
+    "p50_ms": 6.0604,
+    "p95_ms": 7.7573,
+    "p99_ms": 8.8649,
+    "max_ms": 10.1693,
+    "hitch_count": 0,
+    "validation_errors": 0
+   },
+   "wall_s": 4.07
+  },
+  {
+   "segment": "living",
+   "walk_s": 3.5,
+   "png": "docs/experiments/phase_d1d/out/cap_before/1_living/lit.png",
+   "sightline": {
+    "width": 1920,
+    "height": 1080,
+    "passed": 0,
+    "failed": 1,
+    "all_pass": false,
+    "results": [
+     {
+      "label": "ViewLiving -> EPhone",
+      "from": "ViewLiving",
+      "target": "EPhone",
+      "ok": true,
+      "error": "",
+      "distance_m": 3.191379,
+      "rays": 64,
+      "rays_visible": 64,
+      "visible_fraction": 1,
+      "first_blocker": "",
+      "in_frustum": true,
+      "screen_occupancy": 0.00052404887,
+      "center_screen": [
+       0.68117076,
+       0.678182
+      ],
+      "center_offset": 0.36234155,
+      "thirds_distance": 0.01851947,
+      "framing": "thirds",
+      "screen_rect": [
+       0.6716058,
+       0.664676,
+       0.69049627,
+       0.69241756
+      ],
+      "pass": false
+     }
+    ]
+   },
+   "perf": {
+    "p50_ms": 6.0025,
+    "p95_ms": 8.3404,
+    "p99_ms": 9.0507,
+    "max_ms": 9.246,
+    "hitch_count": 0,
+    "validation_errors": 0
+   },
+   "wall_s": 3.55
+  },
+  {
+   "segment": "kitchen",
+   "walk_s": 3.233,
+   "png": "docs/experiments/phase_d1d/out/cap_before/2_kitchen/lit.png",
+   "sightline": {
+    "width": 1920,
+    "height": 1080,
+    "passed": 0,
+    "failed": 1,
+    "all_pass": false,
+    "results": [
+     {
+      "label": "ViewKitchen -> EInsulin",
+      "from": "ViewKitchen",
+      "target": "EInsulin",
+      "ok": true,
+      "error": "",
+      "distance_m": 5.5171456,
+      "rays": 64,
+      "rays_visible": 64,
+      "visible_fraction": 1,
+      "first_blocker": "",
+      "in_frustum": true,
+      "screen_occupancy": 2.1171634e-05,
+      "center_screen": [
+       0.41482654,
+       0.38178998
+      ],
+      "center_offset": 0.23642004,
+      "thirds_distance": 0.09481133,
+      "framing": "free",
+      "screen_rect": [
+       0.41215053,
+       0.37982437,
+       0.4175135,
+       0.38377213
+      ],
+      "pass": false
+     }
+    ]
+   },
+   "perf": {
+    "p50_ms": 5.658,
+    "p95_ms": 6.7917,
+    "p99_ms": 7.402,
+    "max_ms": 7.94,
+    "hitch_count": 0,
+    "validation_errors": 0
+   },
+   "wall_s": 3.29
+  },
+  {
+   "segment": "study",
+   "walk_s": 4.967,
+   "png_hint": "docs/experiments/phase_d1d/out/cap_before/3_study_hint/lit.png",
+   "png": "docs/experiments/phase_d1d/out/cap_before/3_study/lit.png",
+   "sightline": {
+    "width": 1920,
+    "height": 1080,
+    "passed": 0,
+    "failed": 1,
+    "all_pass": false,
+    "results": [
+     {
+      "label": "ViewStudy -> EPhoto",
+      "from": "ViewStudy",
+      "target": "EPhoto",
+      "ok": true,
+      "error": "",
+      "distance_m": 1.8041341,
+      "rays": 64,
+      "rays_visible": 0,
+      "visible_fraction": 0,
+      "first_blocker": "ShelfStudy",
+      "in_frustum": true,
+      "screen_occupancy": 0.003074855,
+      "center_screen": [
+       0.77280897,
+       0.5993433
+      ],
+      "center_offset": 0.54561794,
+      "thirds_distance": 0.12569258,
+      "framing": "free",
+      "screen_rect": [
+       0.7608168,
+       0.5358246,
+       0.7838318,
+       0.66942686
+      ],
+      "pass": false
+     }
+    ]
+   },
+   "perf": {
+    "p50_ms": 5.9084,
+    "p95_ms": 8.7541,
+    "p99_ms": 10.6434,
+    "max_ms": 10.722,
+    "hitch_count": 0,
+    "validation_errors": 0
+   },
+   "wall_s": 4.76
+  },
+  {
+   "segment": "partition",
+   "walk_s": 1.233,
+   "png": "docs/experiments/phase_d1d/out/cap_before/4_partition/lit.png",
+   "sightline": {
+    "width": 1920,
+    "height": 1080,
+    "passed": 1,
+    "failed": 0,
+    "all_pass": true,
+    "results": [
+     {
+      "label": "ViewPartition -> GlassPane",
+      "from": "ViewPartition",
+      "target": "GlassPane",
+      "ok": true,
+      "error": "",
+      "distance_m": 3.1320918,
+      "rays": 64,
+      "rays_visible": 64,
+      "visible_fraction": 1,
+      "first_blocker": "",
+      "in_frustum": true,
+      "screen_occupancy": 0.1311331,
+      "center_screen": [
+       0.500004,
+       0.5000043
+      ],
+      "center_offset": 8.525573e-06,
+      "thirds_distance": 0.23569643,
+      "framing": "centered",
+      "screen_rect": [
+       0.40827867,
+       0.1966089,
+       0.62230825,
+       0.8092957
+      ],
+      "pass": true
+     }
+    ]
+   },
+   "perf": {
+    "p50_ms": 6.9936,
+    "p95_ms": 8.3222,
+    "p99_ms": 10.0004,
+    "max_ms": 10.8713,
+    "hitch_count": 0,
+    "validation_errors": 0
+   },
+   "wall_s": 3.41
+  },
+  {
+   "segment": "terrace",
+   "walk_s": 5.433,
+   "png": "docs/experiments/phase_d1d/out/cap_before/5_terrace/lit.png",
+   "sightline": {
+    "width": 1920,
+    "height": 1080,
+    "passed": 1,
+    "failed": 0,
+    "all_pass": true,
+    "results": [
+     {
+      "label": "ViewTerrace -> Varga",
+      "from": "ViewTerrace",
+      "target": "Varga",
+      "ok": true,
+      "error": "",
+      "distance_m": 3.7907782,
+      "rays": 64,
+      "rays_visible": 32,
+      "visible_fraction": 0.5,
+      "first_blocker": "TerraceSlab",
+      "in_frustum": true,
+      "screen_occupancy": 0.07150751,
+      "center_screen": [
+       0.47850975,
+       0.7342318
+      ],
+      "center_offset": 0.4684636,
+      "thirds_distance": 0.16012882,
+      "framing": "free",
+      "screen_rect": [
+       0.38052118,
+       0.5704789,
+       0.5673781,
+       0.9531648
+      ],
+      "pass": true
+     }
+    ]
+   },
+   "perf": {
+    "p50_ms": 6.985,
+    "p95_ms": 7.8712,
+    "p99_ms": 9.3924,
+    "max_ms": 9.9838,
+    "hitch_count": 0,
+    "validation_errors": 0
+   },
+   "wall_s": 5.2
+  },
+  {
+   "segment": "standoff",
+   "walk_s": 0.0,
+   "png": "docs/experiments/phase_d1d/out/cap_before/6_standoff/lit.png",
+   "sightline": {
+    "width": 1920,
+    "height": 1080,
+    "passed": 1,
+    "failed": 0,
+    "all_pass": true,
+    "results": [
+     {
+      "label": "ViewTerrace -> Mira",
+      "from": "ViewTerrace",
+      "target": "Mira",
+      "ok": true,
+      "error": "",
+      "distance_m": 3.6441731,
+      "rays": 64,
+      "rays_visible": 32,
+      "visible_fraction": 0.5,
+      "first_blocker": "TerraceSlab",
+      "in_frustum": true,
+      "screen_occupancy": 0.08372822,
+      "center_screen": [
+       0.5718757,
+       0.76287127
+      ],
+      "center_offset": 0.52574253,
+      "thirds_distance": 0.13505797,
+      "framing": "free",
+      "screen_rect": [
+       0.47502214,
+       0.5856611,
+       0.67709875,
+       1
+      ],
+      "pass": true
+     }
+    ]
+   },
+   "perf": {
+    "p50_ms": 7.0448,
+    "p95_ms": 9.7786,
+    "p99_ms": 10.8087,
+    "max_ms": 11.0074,
+    "hitch_count": 0,
+    "validation_errors": 0
+   },
+   "wall_s": 1.33
+  }
+ ],
+ "characters": {
+  "active": true,
+  "failed": false,
+  "error": "",
+  "characters": 4,
+  "skipped": 0,
+  "skip_error": "",
+  "skinned_this_frame": 3,
+  "vertices_this_frame": 40140,
+  "vat_crowds": 0,
+  "vat_instances": 0,
+  "animate_ms": 0.0927,
+  "animate_ms_max": 6.138400000000004,
+  "vat_bake_ms": 0,
+  "load_ms": 94.4224,
+  "lod_triangles": [
+   26756,
+   8026,
+   2674
+  ],
+  "rt_mode": "refit",
+  "soft_ms": 0.0035,
+  "soft_dispatches": 1,
+  "soft_vertices": 2874,
+  "soft_bench": false,
+  "list": [
+   {
+    "entity": "Mira",
+    "state": "idle",
+    "position": [
+     3.4,
+     0,
+     -6.7
+    ],
+    "lod_interval": 1,
+    "skinned_this_frame": true,
+    "clip_time": 1.6332169,
+    "rate": 1,
+    "stride_scale": 1,
+    "lean_deg": 0,
+    "pelvis_drop_m": 0,
+    "ik_error_m": 2.2351742e-08,
+    "soft_active": false,
+    "soft": []
+   },
+   {
+    "entity": "Officer",
+    "state": "idle",
+    "position": [
+     -7.7,
+     0,
+     3.1
+    ],
+    "lod_interval": 2,
+    "skinned_this_frame": false,
+    "clip_time": 1.6332169,
+    "rate": 1,
+    "stride_scale": 1,
+    "lean_deg": 0,
+    "pelvis_drop_m": 0,
+    "ik_error_m": 2.2351742e-08,
+    "soft_active": false,
+    "soft": []
+   },
+   {
+    "entity": "SN4",
+    "state": "stop",
+    "position": [
+     3.5,
+     0,
+     -4.8
+    ],
+    "lod_interval": 1,
+    "skinned_this_frame": true,
+    "clip_time": 1,
+    "rate": 1,
+    "stride_scale": 1,
+    "lean_deg": 0,
+    "pelvis_drop_m": 0,
+    "ik_error_m": 4.712161e-08,
+    "soft_active": true,
+    "soft": [
+     {
+      "name": "face",
+      "tets": 198,
+      "nodes": 82,
+      "free_nodes": 36,
+      "embedded": 2874,
+      "step_ms": 0.0024,
+      "max_offset_m": 0,
+      "rms_rel_speed": 0,
+      "volume_ratio": 1,
+      "lbs_volume_ratio": 1,
+      "activation": 0,
+      "core_contacts": 0,
+      "inverted_tets": 0,
+      "sleeping": true,
+      "explosions": 0
+     }
+    ]
+   },
+   {
+    "entity": "Varga",
+    "state": "idle",
+    "position": [
+     2.7,
+     0,
+     -6.5
+    ],
+    "lod_interval": 1,
+    "skinned_this_frame": true,
+    "clip_time": 1.6332169,
+    "rate": 1,
+    "stride_scale": 1,
+    "lean_deg": 0,
+    "pelvis_drop_m": 0,
+    "ik_error_m": 2.2351742e-08,
+    "soft_active": false,
+    "soft": []
+   }
+  ]
+ },
+ "value_check": {
+  "ViewFoyer": "docs/experiments/phase_d1d/out/cap_before/value_ViewFoyer/lit.png",
+  "ViewKitchen": "docs/experiments/phase_d1d/out/cap_before/value_ViewKitchen/lit.png",
+  "ViewLiving": "docs/experiments/phase_d1d/out/cap_before/value_ViewLiving/lit.png",
+  "ViewPartition": "docs/experiments/phase_d1d/out/cap_before/value_ViewPartition/lit.png",
+  "ViewStudy": "docs/experiments/phase_d1d/out/cap_before/value_ViewStudy/lit.png",
+  "ViewTerrace": "docs/experiments/phase_d1d/out/cap_before/value_ViewTerrace/lit.png"
+ },
+ "validation_errors": 0
+}

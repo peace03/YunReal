@@ -33,8 +33,8 @@ SEGMENTS = [
     {"name": "kitchen", "route": [[-2.0, 0, -1.9]], "view": "ViewKitchen", "key": "EInsulin",
      "acts": ["d_motive", "d_weakness", "d_hostage_hurt"]},
     {"name": "study", "route": [[-0.2, 0, -1.45], [2.0, 0, -1.45], [2.2, 0, -0.4], [2.9, 0, -0.2]],
-     "view": "ViewStudy", "key": "GlassPane", "acts": ["d_daughter"], "hint": 100.0},
-    {"name": "partition", "route": [[2.2, 0, 0.6]], "view": "ViewPartition", "key": "Reconstruction",
+     "view": "ViewStudy", "key": "EPhoto", "acts": ["d_daughter"], "hint": 100.0},
+    {"name": "partition", "route": [[2.2, 0, 0.6]], "view": "ViewPartition", "key": "GlassPane",
      "acts": ["r_trajectory"], "reconstruct": True},
     {"name": "terrace", "route": [[2.4, 0, -0.6], [2.3, 0, -2.9], [3.6, 0, -3.2], [3.5, 0, -4.8]],
      "view": "ViewTerrace", "key": "Varga",
@@ -123,6 +123,7 @@ class Runner:
             tag = f"{i}_{seg['name']}"
             if after:
                 self.call("camera.director", entity="Camera", reset_stats=True)
+                self.call("camera.director", entity="Camera", pop_kind="scan")
             row = {"segment": seg["name"], "walk_s": self.walk(seg["route"])}
             if seg.get("hint"):
                 # Idle in front of the unsolved clue: the hint escalates (after only) -> capture, then scan.
@@ -150,7 +151,9 @@ class Runner:
                                                      "value": True}])
                 self.advance(0.2)
                 self.call("forensics.break", entity="GlassPane", defer=True)
-                self.advance(0.5)
+                if after:  # scan shot on the reconstruction: broken pane, trajectory, hologram
+                    self.call("camera.director", entity="Camera", push="scan", focus="GlassPane")
+                self.advance(1.0)
             if seg.get("dialogue"):
                 self.call("character.drive", entity="SN4", soft_activation=0.6)
                 if after:

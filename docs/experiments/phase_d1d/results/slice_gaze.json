@@ -1,0 +1,452 @@
+{
+ "segments": [
+  {
+   "segment": "foyer",
+   "key_after": {
+    "visible_fraction": 1,
+    "screen_occupancy": 0.0018175346,
+    "framing": "free",
+    "pass": false,
+    "dLstar": 14.4089,
+    "weber": 0.6748,
+    "sat_pop_percentile": 0.9998,
+    "lum_percentile": 0.9975,
+    "frame_mean_Lstar": 57.2053,
+    "zones_0_20_40_60_80": [
+     0.0033,
+     0.0135,
+     0.6278,
+     0.355,
+     0.0005
+    ]
+   },
+   "key_before": {
+    "visible_fraction": 1,
+    "screen_occupancy": 0.0008495458,
+    "framing": "free",
+    "pass": false,
+    "dLstar": 14.8319,
+    "weber": 0.7366,
+    "sat_pop_percentile": 0.9998,
+    "lum_percentile": 0.9994,
+    "frame_mean_Lstar": 53.7755,
+    "zones_0_20_40_60_80": [
+     0.0251,
+     0.041,
+     0.6805,
+     0.2532,
+     0.0003
+    ]
+   },
+   "camera": {
+    "frames": 120,
+    "penetration_frames": 0,
+    "occluded_frames": 0,
+    "pops": 0,
+    "cuts": 0,
+    "max_step_m": 0.07148174,
+    "max_step_deg": 3
+   },
+   "shot": "explore",
+   "perf_after": {
+    "p50_ms": 6.0263,
+    "p95_ms": 7.5298,
+    "p99_ms": 9.577,
+    "max_ms": 10.7693,
+    "hitch_count": 0,
+    "validation_errors": 0
+   },
+   "perf_before": {
+    "p50_ms": 6.0604,
+    "p95_ms": 7.7573,
+    "p99_ms": 8.8649,
+    "max_ms": 10.1693,
+    "hitch_count": 0,
+    "validation_errors": 0
+   }
+  },
+  {
+   "segment": "living",
+   "key_after": {
+    "visible_fraction": 1,
+    "screen_occupancy": 0.00034434436,
+    "framing": "thirds",
+    "pass": false,
+    "dLstar": 13.6444,
+    "weber": 0.8262,
+    "sat_pop_percentile": 0.9999,
+    "lum_percentile": 0.9922,
+    "frame_mean_Lstar": 47.7411,
+    "zones_0_20_40_60_80": [
+     0.0046,
+     0.1411,
+     0.8366,
+     0.0167,
+     0.0011
+    ]
+   },
+   "key_before": {
+    "visible_fraction": 1,
+    "screen_occupancy": 0.00052404887,
+    "framing": "thirds",
+    "pass": false,
+    "dLstar": 13.4813,
+    "weber": 0.8829,
+    "sat_pop_percentile": 0.9999,
+    "lum_percentile": 0.9463,
+    "frame_mean_Lstar": 48.8228,
+    "zones_0_20_40_60_80": [
+     0.0,
+     0.1123,
+     0.8239,
+     0.036,
+     0.0278
+    ]
+   },
+   "camera": {
+    "frames": 288,
+    "penetration_frames": 0,
+    "occluded_frames": 0,
+    "pops": 0,
+    "cuts": 0,
+    "max_step_m": 0.143056,
+    "max_step_deg": 3.0000305
+   },
+   "shot": "explore",
+   "perf_after": {
+    "p50_ms": 6.0128,
+    "p95_ms": 9.2487,
+    "p99_ms": 10.312,
+    "max_ms": 10.5907,
+    "hitch_count": 0,
+    "validation_errors": 0
+   },
+   "perf_before": {
+    "p50_ms": 6.0025,
+    "p95_ms": 8.3404,
+    "p99_ms": 9.0507,
+    "max_ms": 9.246,
+    "hitch_count": 0,
+    "validation_errors": 0
+   }
+  },
+  {
+   "segment": "kitchen",
+   "key_after": {
+    "visible_fraction": 1,
+    "screen_occupancy": 8.905856e-05,
+    "framing": "edge",
+    "pass": false,
+    "dLstar": 24.3232,
+    "weber": 1.6843,
+    "sat_pop_percentile": 0.9998,
+    "lum_percentile": 0.9451,
+    "frame_mean_Lstar": 46.9246,
+    "zones_0_20_40_60_80": [
+     0.0085,
+     0.3588,
+     0.492,
+     0.1239,
+     0.0168
+    ]
+   },
+   "key_before": {
+    "visible_fraction": 1,
+    "screen_occupancy": 2.1171634e-05,
+    "framing": "free",
+    "pass": false,
+    "dLstar": 21.9503,
+    "weber": 1.2337,
+    "sat_pop_percentile": 1.0,
+    "lum_percentile": 0.9319,
+    "frame_mean_Lstar": 49.7539,
+    "zones_0_20_40_60_80": [
+     0.0,
+     0.0602,
+     0.7824,
+     0.1319,
+     0.0255
+    ]
+   },
+   "camera": {
+    "frames": 290,
+    "penetration_frames": 0,
+    "occluded_frames": 0,
+    "pops": 2,
+    "cuts": 0,
+    "max_step_m": 0.43000528,
+    "max_step_deg": 3.0000305
+   },
+   "shot": "explore",
+   "perf_after": {
+    "p50_ms": 6.0298,
+    "p95_ms": 8.1529,
+    "p99_ms": 9.2555,
+    "max_ms": 10.3375,
+    "hitch_count": 0,
+    "validation_errors": 0
+   },
+   "perf_before": {
+    "p50_ms": 5.658,
+    "p95_ms": 6.7917,
+    "p99_ms": 7.402,
+    "max_ms": 7.94,
+    "hitch_count": 0,
+    "validation_errors": 0
+   }
+  },
+  {
+   "segment": "study",
+   "key_after": {
+    "visible_fraction": 1,
+    "screen_occupancy": 0.0014915519,
+    "framing": "free",
+    "pass": false,
+    "dLstar": 20.3682,
+    "weber": 1.4838,
+    "sat_pop_percentile": 0.9998,
+    "lum_percentile": 0.7692,
+    "frame_mean_Lstar": 49.3723,
+    "zones_0_20_40_60_80": [
+     0.0023,
+     0.2355,
+     0.5648,
+     0.197,
+     0.0005
+    ]
+   },
+   "key_before": {
+    "visible_fraction": 0,
+    "screen_occupancy": 0.003074855,
+    "framing": "free",
+    "pass": false,
+    "dLstar": 1.1058,
+    "weber": 0.0716,
+    "sat_pop_percentile": 0.9641,
+    "lum_percentile": 0.2404,
+    "frame_mean_Lstar": 46.1465,
+    "zones_0_20_40_60_80": [
+     0.0,
+     0.2871,
+     0.636,
+     0.0586,
+     0.0183
+    ]
+   },
+   "camera": {
+    "frames": 502,
+    "penetration_frames": 0,
+    "occluded_frames": 0,
+    "pops": 0,
+    "cuts": 1,
+    "max_step_m": 0.23573762,
+    "max_step_deg": 11.852539
+   },
+   "shot": "explore",
+   "perf_after": {
+    "p50_ms": 5.9583,
+    "p95_ms": 7.5492,
+    "p99_ms": 8.7917,
+    "max_ms": 9.2768,
+    "hitch_count": 0,
+    "validation_errors": 0
+   },
+   "perf_before": {
+    "p50_ms": 5.9084,
+    "p95_ms": 8.7541,
+    "p99_ms": 10.6434,
+    "max_ms": 10.722,
+    "hitch_count": 0,
+    "validation_errors": 0
+   }
+  },
+  {
+   "segment": "partition",
+   "key_after": {
+    "visible_fraction": 1,
+    "screen_occupancy": 0.35685474,
+    "framing": "centered",
+    "pass": true,
+    "dLstar": -1.0388,
+    "weber": -0.0306,
+    "sat_pop_percentile": 0.9755,
+    "lum_percentile": 0.3632,
+    "frame_mean_Lstar": 49.8205,
+    "zones_0_20_40_60_80": [
+     0.0183,
+     0.0685,
+     0.7926,
+     0.116,
+     0.0047
+    ]
+   },
+   "key_before": {
+    "visible_fraction": 1,
+    "screen_occupancy": 0.1311331,
+    "framing": "centered",
+    "pass": true,
+    "dLstar": 3.6444,
+    "weber": 0.2464,
+    "sat_pop_percentile": 0.9881,
+    "lum_percentile": 0.634,
+    "frame_mean_Lstar": 50.0455,
+    "zones_0_20_40_60_80": [
+     0.0,
+     0.0971,
+     0.8361,
+     0.0644,
+     0.0024
+    ]
+   },
+   "camera": {
+    "frames": 230,
+    "penetration_frames": 0,
+    "occluded_frames": 0,
+    "pops": 0,
+    "cuts": 0,
+    "max_step_m": 0.18161082,
+    "max_step_deg": 4.6132507
+   },
+   "shot": "scan",
+   "perf_after": {
+    "p50_ms": 7.3253,
+    "p95_ms": 10.8559,
+    "p99_ms": 13.4924,
+    "max_ms": 14.0131,
+    "hitch_count": 0,
+    "validation_errors": 0
+   },
+   "perf_before": {
+    "p50_ms": 6.9936,
+    "p95_ms": 8.3222,
+    "p99_ms": 10.0004,
+    "max_ms": 10.8713,
+    "hitch_count": 0,
+    "validation_errors": 0
+   }
+  },
+  {
+   "segment": "terrace",
+   "key_after": {
+    "visible_fraction": 0.5,
+    "screen_occupancy": 0.040757656,
+    "framing": "off_screen",
+    "pass": false
+   },
+   "key_before": {
+    "visible_fraction": 0.5,
+    "screen_occupancy": 0.07150751,
+    "framing": "free",
+    "pass": true
+   },
+   "camera": {
+    "frames": 434,
+    "penetration_frames": 0,
+    "occluded_frames": 0,
+    "pops": 2,
+    "cuts": 0,
+    "max_step_m": 0.43999854,
+    "max_step_deg": 2.9999542
+   },
+   "shot": "dialogue",
+   "perf_after": {
+    "p50_ms": 6.9191,
+    "p95_ms": 8.9506,
+    "p99_ms": 10.2654,
+    "max_ms": 10.3323,
+    "hitch_count": 0,
+    "validation_errors": 0
+   },
+   "perf_before": {
+    "p50_ms": 6.985,
+    "p95_ms": 7.8712,
+    "p99_ms": 9.3924,
+    "max_ms": 9.9838,
+    "hitch_count": 0,
+    "validation_errors": 0
+   }
+  },
+  {
+   "segment": "standoff",
+   "key_after": {
+    "visible_fraction": 0.5,
+    "screen_occupancy": 0.072653994,
+    "framing": "off_screen",
+    "pass": false
+   },
+   "key_before": {
+    "visible_fraction": 0.5,
+    "screen_occupancy": 0.08372822,
+    "framing": "free",
+    "pass": true
+   },
+   "camera": {
+    "frames": 72,
+    "penetration_frames": 0,
+    "occluded_frames": 0,
+    "pops": 0,
+    "cuts": 1,
+    "max_step_m": 0,
+    "max_step_deg": 0
+   },
+   "shot": "cutscene",
+   "perf_after": {
+    "p50_ms": 6.9499,
+    "p95_ms": 8.94,
+    "p99_ms": 12.0374,
+    "max_ms": 12.4754,
+    "hitch_count": 0,
+    "validation_errors": 0
+   },
+   "perf_before": {
+    "p50_ms": 7.0448,
+    "p95_ms": 9.7786,
+    "p99_ms": 10.8087,
+    "max_ms": 11.0074,
+    "hitch_count": 0,
+    "validation_errors": 0
+   }
+  }
+ ],
+ "value_check_vs_lit": {
+  "after": {
+   "Camera": {
+    "mean_abs_dL": 0.518,
+    "engine_png": "docs/experiments/phase_d1d/out/cap_after/value_Camera/lit.png",
+    "lit_png": "docs/experiments/phase_d1d/out/cap_after/6_standoff/lit.png"
+   }
+  },
+  "before": {
+   "ViewFoyer": {
+    "mean_abs_dL": 0.439,
+    "engine_png": "docs/experiments/phase_d1d/out/cap_before/value_ViewFoyer/lit.png",
+    "lit_png": "docs/experiments/phase_d1d/out/cap_before/0_foyer/lit.png"
+   },
+   "ViewKitchen": {
+    "mean_abs_dL": 0.415,
+    "engine_png": "docs/experiments/phase_d1d/out/cap_before/value_ViewKitchen/lit.png",
+    "lit_png": "docs/experiments/phase_d1d/out/cap_before/2_kitchen/lit.png"
+   },
+   "ViewLiving": {
+    "mean_abs_dL": 0.256,
+    "engine_png": "docs/experiments/phase_d1d/out/cap_before/value_ViewLiving/lit.png",
+    "lit_png": "docs/experiments/phase_d1d/out/cap_before/1_living/lit.png"
+   },
+   "ViewPartition": {
+    "mean_abs_dL": 0.616,
+    "engine_png": "docs/experiments/phase_d1d/out/cap_before/value_ViewPartition/lit.png",
+    "lit_png": "docs/experiments/phase_d1d/out/cap_before/4_partition/lit.png"
+   },
+   "ViewStudy": {
+    "mean_abs_dL": 0.717,
+    "engine_png": "docs/experiments/phase_d1d/out/cap_before/value_ViewStudy/lit.png",
+    "lit_png": "docs/experiments/phase_d1d/out/cap_before/3_study/lit.png"
+   },
+   "ViewTerrace": {
+    "mean_abs_dL": 0.332,
+    "engine_png": "docs/experiments/phase_d1d/out/cap_before/value_ViewTerrace/lit.png",
+    "lit_png": "docs/experiments/phase_d1d/out/cap_before/6_standoff/lit.png"
+   }
+  }
+ }
+}

@@ -1,0 +1,1142 @@
+{
+ "kind": "after",
+ "scene": "samples/skyline42/skyline42_d1d.yun.scene.json",
+ "frames": 965,
+ "sim_s": 32.167,
+ "segments": [
+  {
+   "segment": "foyer",
+   "walk_s": 0.7,
+   "acts": [],
+   "narrative": {
+    "fired": [
+     "c_door_log"
+    ],
+    "meters": {
+     "minutes": 2,
+     "trust": 30
+    },
+    "ending": "",
+    "state_hash": "b73c5d13ac9cc414",
+    "hint": {
+     "level": 0,
+     "target": "c_glass",
+     "location": "partition",
+     "text": "",
+     "idle_s": 0.96666574,
+     "idle_scans": 0,
+     "failures": 0,
+     "escalations": 0
+    },
+    "highlight": "",
+    "events": [
+     "fired:c_door_log"
+    ],
+    "cpu_ms_max": 11.2325
+   },
+   "png": "docs/experiments/phase_d1d/out/cap_after/0_foyer/lit.png",
+   "sightline": {
+    "width": 1920,
+    "height": 1080,
+    "passed": 0,
+    "failed": 1,
+    "all_pass": false,
+    "results": [
+     {
+      "label": "Camera -> EDoorLog",
+      "from": "Camera",
+      "target": "EDoorLog",
+      "ok": true,
+      "error": "",
+      "distance_m": 2.790446,
+      "rays": 64,
+      "rays_visible": 64,
+      "visible_fraction": 1,
+      "first_blocker": "",
+      "in_frustum": true,
+      "screen_occupancy": 0.0018175346,
+      "center_screen": [
+       0.384556,
+       0.46601865
+      ],
+      "center_offset": 0.230888,
+      "thirds_distance": 0.14222921,
+      "framing": "free",
+      "screen_rect": [
+       0.37066978,
+       0.43301037,
+       0.39794093,
+       0.49965715
+      ],
+      "pass": false
+     }
+    ]
+   },
+   "camera": {
+    "entity": "Camera",
+    "mode": "stack",
+    "active": "explore",
+    "stack": [],
+    "position": [
+     -5.6019382,
+     1.89765,
+     2.1666598
+    ],
+    "yaw_deg": 56.30287,
+    "pitch_deg": -14,
+    "fov_deg": 62,
+    "arm": 1.4583992,
+    "stats": {
+     "frames": 120,
+     "penetration_frames": 0,
+     "arm_hits": 120,
+     "occluded_frames": 0,
+     "transitions": 0,
+     "cuts": 0,
+     "pops": 0,
+     "max_step_m": 0.07148174,
+     "max_step_deg": 3,
+     "cpu_ms_last": 0.0176,
+     "cpu_ms_max": 0.0253
+    }
+   },
+   "perf": {
+    "p50_ms": 7.4851,
+    "p95_ms": 10.1344,
+    "p99_ms": 11.5633,
+    "max_ms": 13.135,
+    "hitch_count": 0,
+    "validation_errors": 0
+   },
+   "wall_s": 4.34
+  },
+  {
+   "segment": "living",
+   "walk_s": 3.5,
+   "acts": [],
+   "narrative": {
+    "fired": [
+     "c_door_log",
+     "c_phone"
+    ],
+    "meters": {
+     "minutes": 4,
+     "trust": 30
+    },
+    "ending": "",
+    "state_hash": "21395ed3256d3b18",
+    "hint": {
+     "level": 0,
+     "target": "c_glass",
+     "location": "partition",
+     "text": "",
+     "idle_s": 0.9333458,
+     "idle_scans": 0,
+     "failures": 0,
+     "escalations": 0
+    },
+    "highlight": "",
+    "events": [
+     "fired:c_phone"
+    ],
+    "cpu_ms_max": 11.2325
+   },
+   "png": "docs/experiments/phase_d1d/out/cap_after/1_living/lit.png",
+   "sightline": {
+    "width": 1920,
+    "height": 1080,
+    "passed": 0,
+    "failed": 1,
+    "all_pass": false,
+    "results": [
+     {
+      "label": "Camera -> EPhone",
+      "from": "Camera",
+      "target": "EPhone",
+      "ok": true,
+      "error": "",
+      "distance_m": 3.390311,
+      "rays": 64,
+      "rays_visible": 64,
+      "visible_fraction": 1,
+      "first_blocker": "",
+      "in_frustum": true,
+      "screen_occupancy": 0.00034434436,
+      "center_screen": [
+       0.37274748,
+       0.7060277
+      ],
+      "center_offset": 0.4120554,
+      "thirds_distance": 0.055702448,
+      "framing": "thirds",
+      "screen_rect": [
+       0.36056936,
+       0.6989555,
+       0.38456327,
+       0.7133068
+      ],
+      "pass": false
+     }
+    ]
+   },
+   "camera": {
+    "entity": "Camera",
+    "mode": "stack",
+    "active": "explore",
+    "stack": [],
+    "position": [
+     -4.570972,
+     1.9642236,
+     2.216431
+    ],
+    "yaw_deg": -78.68932,
+    "pitch_deg": -14,
+    "fov_deg": 62,
+    "arm": 1.737677,
+    "stats": {
+     "frames": 288,
+     "penetration_frames": 0,
+     "arm_hits": 209,
+     "occluded_frames": 0,
+     "transitions": 0,
+     "cuts": 0,
+     "pops": 0,
+     "max_step_m": 0.143056,
+     "max_step_deg": 3.0000305,
+     "cpu_ms_last": 0.014,
+     "cpu_ms_max": 0.0228
+    }
+   },
+   "perf": {
+    "p50_ms": 6.4454,
+    "p95_ms": 8.8163,
+    "p99_ms": 10.9216,
+    "max_ms": 11.1681,
+    "hitch_count": 0,
+    "validation_errors": 0
+   },
+   "wall_s": 3.85
+  },
+  {
+   "segment": "kitchen",
+   "walk_s": 3.233,
+   "acts": [
+    {
+     "node": "d_motive",
+     "accepted": true
+    },
+    {
+     "node": "d_weakness",
+     "accepted": true
+    },
+    {
+     "node": "d_hostage_hurt",
+     "accepted": true
+    }
+   ],
+   "narrative": {
+    "fired": [
+     "c_door_log",
+     "c_phone",
+     "c_notice",
+     "c_blood",
+     "c_insulin",
+     "d_motive",
+     "d_weakness",
+     "d_hostage_hurt"
+    ],
+    "meters": {
+     "minutes": 13,
+     "trust": 30
+    },
+    "ending": "",
+    "state_hash": "19c2247cc285a62f",
+    "hint": {
+     "level": 0,
+     "target": "c_glass",
+     "location": "partition",
+     "text": "",
+     "idle_s": 0.099998474,
+     "idle_scans": 0,
+     "failures": 0,
+     "escalations": 0
+    },
+    "highlight": "",
+    "events": [
+     "fired:c_notice",
+     "fired:c_blood",
+     "fired:c_insulin",
+     "fired:d_motive",
+     "fired:d_weakness",
+     "fired:d_hostage_hurt"
+    ],
+    "cpu_ms_max": 11.2325
+   },
+   "png": "docs/experiments/phase_d1d/out/cap_after/2_kitchen/lit.png",
+   "sightline": {
+    "width": 1920,
+    "height": 1080,
+    "passed": 0,
+    "failed": 1,
+    "all_pass": false,
+    "results": [
+     {
+      "label": "Camera -> EInsulin",
+      "from": "Camera",
+      "target": "EInsulin",
+      "ok": true,
+      "error": "",
+      "distance_m": 4.44769,
+      "rays": 64,
+      "rays_visible": 64,
+      "visible_fraction": 1,
+      "first_blocker": "",
+      "in_frustum": true,
+      "screen_occupancy": 8.905856e-05,
+      "center_screen": [
+       0.091395825,
+       0.6165598
+      ],
+      "center_offset": 0.81720835,
+      "thirds_distance": 0.24707177,
+      "framing": "edge",
+      "screen_rect": [
+       0.0846968,
+       0.6132327,
+       0.09802219,
+       0.619916
+      ],
+      "pass": false
+     }
+    ]
+   },
+   "camera": {
+    "entity": "Camera",
+    "mode": "stack",
+    "active": "explore",
+    "stack": [],
+    "position": [
+     -2.260408,
+     2.1789968,
+     0.6493236
+    ],
+    "yaw_deg": -15.9461975,
+    "pitch_deg": -14,
+    "fov_deg": 62,
+    "arm": 2.638655,
+    "stats": {
+     "frames": 290,
+     "penetration_frames": 0,
+     "arm_hits": 29,
+     "occluded_frames": 0,
+     "transitions": 0,
+     "cuts": 0,
+     "pops": 2,
+     "max_step_m": 0.43000528,
+     "max_step_deg": 3.0000305,
+     "cpu_ms_last": 0.009,
+     "cpu_ms_max": 0.0187
+    }
+   },
+   "perf": {
+    "p50_ms": 6.2318,
+    "p95_ms": 10.2403,
+    "p99_ms": 11.3366,
+    "max_ms": 12.4275,
+    "hitch_count": 0,
+    "validation_errors": 0
+   },
+   "wall_s": 3.76
+  },
+  {
+   "segment": "study",
+   "walk_s": 4.967,
+   "hint": {
+    "level": 2,
+    "target": "c_glass",
+    "location": "partition",
+    "text": "Look at the glass partition.",
+    "idle_s": 105.06659,
+    "idle_scans": 0,
+    "failures": 0,
+    "escalations": 2,
+    "highlight": "GlassPane"
+   },
+   "png_hint": "docs/experiments/phase_d1d/out/cap_after/3_study_hint/lit.png",
+   "acts": [
+    {
+     "node": "d_daughter",
+     "accepted": true
+    }
+   ],
+   "narrative": {
+    "fired": [
+     "c_door_log",
+     "c_phone",
+     "c_notice",
+     "c_blood",
+     "c_insulin",
+     "d_motive",
+     "d_weakness",
+     "d_hostage_hurt",
+     "c_casing",
+     "c_glass",
+     "c_photo",
+     "d_daughter"
+    ],
+    "meters": {
+     "minutes": 20,
+     "trust": 30
+    },
+    "ending": "",
+    "state_hash": "f91b263c0fe9a436",
+    "hint": {
+     "level": 0,
+     "target": "e_terrace_open",
+     "location": "terrace",
+     "text": "",
+     "idle_s": 0.099998474,
+     "idle_scans": 0,
+     "failures": 0,
+     "escalations": 2
+    },
+    "highlight": "",
+    "events": [
+     "hint:2:c_glass",
+     "fired:c_casing",
+     "fired:c_glass",
+     "fired:c_photo",
+     "fired:d_daughter"
+    ],
+    "cpu_ms_max": 11.2325
+   },
+   "png": "docs/experiments/phase_d1d/out/cap_after/3_study/lit.png",
+   "sightline": {
+    "width": 1920,
+    "height": 1080,
+    "passed": 0,
+    "failed": 1,
+    "all_pass": false,
+    "results": [
+     {
+      "label": "Camera -> GlassPane",
+      "from": "Camera",
+      "target": "GlassPane",
+      "ok": true,
+      "error": "",
+      "distance_m": 0.99402773,
+      "rays": 64,
+      "rays_visible": 64,
+      "visible_fraction": 1,
+      "first_blocker": "",
+      "in_frustum": false,
+      "screen_occupancy": 0,
+      "center_screen": [
+       0,
+       0
+      ],
+      "center_offset": 0,
+      "thirds_distance": 0,
+      "framing": "off_screen",
+      "screen_rect": [
+       0,
+       0,
+       0,
+       0
+      ],
+      "pass": false
+     }
+    ]
+   },
+   "camera": {
+    "entity": "Camera",
+    "mode": "stack",
+    "active": "explore",
+    "stack": [],
+    "position": [
+     1.4103218,
+     1.9175487,
+     -0.35213327
+    ],
+    "yaw_deg": -105.9449,
+    "pitch_deg": -14,
+    "fov_deg": 62,
+    "arm": 1.5418749,
+    "stats": {
+     "frames": 502,
+     "penetration_frames": 0,
+     "arm_hits": 219,
+     "occluded_frames": 0,
+     "transitions": 2,
+     "cuts": 1,
+     "pops": 0,
+     "max_step_m": 0.23573762,
+     "max_step_deg": 11.852539,
+     "cpu_ms_last": 0.0084,
+     "cpu_ms_max": 0.775
+    }
+   },
+   "perf": {
+    "p50_ms": 6.213,
+    "p95_ms": 7.7432,
+    "p99_ms": 9.5387,
+    "max_ms": 9.8327,
+    "hitch_count": 0,
+    "validation_errors": 0
+   },
+   "wall_s": 6.0
+  },
+  {
+   "segment": "partition",
+   "walk_s": 1.233,
+   "acts": [
+    {
+     "node": "r_trajectory",
+     "accepted": true
+    }
+   ],
+   "narrative": {
+    "fired": [
+     "c_door_log",
+     "c_phone",
+     "c_notice",
+     "c_blood",
+     "c_insulin",
+     "d_motive",
+     "d_weakness",
+     "d_hostage_hurt",
+     "c_casing",
+     "c_glass",
+     "c_photo",
+     "d_daughter",
+     "r_trajectory"
+    ],
+    "meters": {
+     "minutes": 23,
+     "trust": 35
+    },
+    "ending": "",
+    "state_hash": "cd6bc65b5cb9e17b",
+    "hint": {
+     "level": 0,
+     "target": "e_terrace_open",
+     "location": "terrace",
+     "text": "",
+     "idle_s": 0.099998474,
+     "idle_scans": 0,
+     "failures": 0,
+     "escalations": 2
+    },
+    "highlight": "",
+    "events": [
+     "fired:r_trajectory"
+    ],
+    "cpu_ms_max": 11.2325
+   },
+   "png": "docs/experiments/phase_d1d/out/cap_after/4_partition/lit.png",
+   "sightline": {
+    "width": 1920,
+    "height": 1080,
+    "passed": 0,
+    "failed": 1,
+    "all_pass": false,
+    "results": [
+     {
+      "label": "Camera -> Reconstruction",
+      "from": "Camera",
+      "target": "Reconstruction",
+      "ok": true,
+      "error": "",
+      "distance_m": 2.1923895,
+      "rays": 64,
+      "rays_visible": 26,
+      "visible_fraction": 0.40625,
+      "first_blocker": "Floor",
+      "in_frustum": false,
+      "screen_occupancy": 0,
+      "center_screen": [
+       0.5665321,
+       2.8224072
+      ],
+      "center_offset": 4.6448145,
+      "thirds_distance": 2.1580648,
+      "framing": "off_screen",
+      "screen_rect": [
+       0.15163258,
+       1,
+       1,
+       1
+      ],
+      "pass": false
+     }
+    ]
+   },
+   "camera": {
+    "entity": "Camera",
+    "mode": "stack",
+    "active": "explore",
+    "stack": [],
+    "position": [
+     3.5225644,
+     2.1789968,
+     -1.5949227
+    ],
+    "yaw_deg": 138.81488,
+    "pitch_deg": -14,
+    "fov_deg": 62,
+    "arm": 2.638655,
+    "stats": {
+     "frames": 200,
+     "penetration_frames": 0,
+     "arm_hits": 24,
+     "occluded_frames": 0,
+     "transitions": 0,
+     "cuts": 0,
+     "pops": 0,
+     "max_step_m": 0.15213569,
+     "max_step_deg": 2.9999695,
+     "cpu_ms_last": 0.0082,
+     "cpu_ms_max": 0.0438
+    }
+   },
+   "perf": {
+    "p50_ms": 7.1238,
+    "p95_ms": 10.2614,
+    "p99_ms": 10.8615,
+    "max_ms": 10.9056,
+    "hitch_count": 0,
+    "validation_errors": 0
+   },
+   "wall_s": 3.25
+  },
+  {
+   "segment": "terrace",
+   "walk_s": 5.433,
+   "acts": [
+    {
+     "node": "e_terrace_open",
+     "accepted": true
+    },
+    {
+     "node": "t_greet",
+     "accepted": true
+    },
+    {
+     "node": "t_empathy",
+     "accepted": true
+    },
+    {
+     "node": "t_sugar",
+     "accepted": true
+    },
+    {
+     "node": "t_daughter",
+     "accepted": true
+    },
+    {
+     "node": "t_ask_mira",
+     "accepted": true
+    },
+    {
+     "node": "t_reassure_shot",
+     "accepted": true
+    }
+   ],
+   "narrative": {
+    "fired": [
+     "c_door_log",
+     "c_phone",
+     "c_notice",
+     "c_blood",
+     "c_insulin",
+     "d_motive",
+     "d_weakness",
+     "d_hostage_hurt",
+     "c_casing",
+     "c_glass",
+     "c_photo",
+     "d_daughter",
+     "r_trajectory",
+     "e_terrace_open",
+     "t_greet",
+     "t_empathy",
+     "t_sugar",
+     "t_daughter",
+     "t_ask_mira",
+     "t_reassure_shot"
+    ],
+    "meters": {
+     "minutes": 33,
+     "trust": 95
+    },
+    "ending": "",
+    "state_hash": "a3f8c8059589db2e",
+    "hint": {
+     "level": 0,
+     "target": "end_surrender",
+     "location": "terrace",
+     "text": "",
+     "idle_s": 0.099998474,
+     "idle_scans": 0,
+     "failures": 0,
+     "escalations": 2
+    },
+    "highlight": "",
+    "events": [
+     "fired:e_terrace_open",
+     "fired:t_greet",
+     "fired:t_empathy",
+     "fired:t_sugar",
+     "fired:t_daughter",
+     "fired:t_ask_mira",
+     "fired:t_reassure_shot"
+    ],
+    "cpu_ms_max": 11.2325
+   },
+   "png": "docs/experiments/phase_d1d/out/cap_after/5_terrace/lit.png",
+   "sightline": {
+    "width": 1920,
+    "height": 1080,
+    "passed": 0,
+    "failed": 1,
+    "all_pass": false,
+    "results": [
+     {
+      "label": "Camera -> Varga",
+      "from": "Camera",
+      "target": "Varga",
+      "ok": true,
+      "error": "",
+      "distance_m": 3.636957,
+      "rays": 64,
+      "rays_visible": 32,
+      "visible_fraction": 0.5,
+      "first_blocker": "TerraceSlab",
+      "in_frustum": false,
+      "screen_occupancy": 0.040757656,
+      "center_screen": [
+       0.5,
+       1.1317382
+      ],
+      "center_offset": 1.2634763,
+      "thirds_distance": 0.49403366,
+      "framing": "off_screen",
+      "screen_rect": [
+       0.3424574,
+       0.8554875,
+       0.624493,
+       1
+      ],
+      "pass": false
+     }
+    ]
+   },
+   "camera": {
+    "entity": "Camera",
+    "mode": "stack",
+    "active": "dialogue",
+    "stack": [
+     {
+      "id": 2,
+      "kind": "dialogue",
+      "priority": 20
+     }
+    ],
+    "position": [
+     3.3749218,
+     1.5999999,
+     -3.304388
+    ],
+    "yaw_deg": 11.925759,
+    "pitch_deg": -1.4031204,
+    "fov_deg": 40,
+    "arm": 1.5016658,
+    "stats": {
+     "frames": 434,
+     "penetration_frames": 0,
+     "arm_hits": 63,
+     "occluded_frames": 0,
+     "transitions": 1,
+     "cuts": 0,
+     "pops": 2,
+     "max_step_m": 0.43999854,
+     "max_step_deg": 2.9999542,
+     "cpu_ms_last": 0.0111,
+     "cpu_ms_max": 0.0466
+    }
+   },
+   "perf": {
+    "p50_ms": 7.2301,
+    "p95_ms": 9.1184,
+    "p99_ms": 10.1594,
+    "max_ms": 10.734,
+    "hitch_count": 0,
+    "validation_errors": 0
+   },
+   "wall_s": 5.99
+  },
+  {
+   "segment": "standoff",
+   "walk_s": 0.0,
+   "acts": [
+    {
+     "node": "end_surrender",
+     "accepted": true
+    }
+   ],
+   "narrative": {
+    "fired": [
+     "c_door_log",
+     "c_phone",
+     "c_notice",
+     "c_blood",
+     "c_insulin",
+     "d_motive",
+     "d_weakness",
+     "d_hostage_hurt",
+     "c_casing",
+     "c_glass",
+     "c_photo",
+     "d_daughter",
+     "r_trajectory",
+     "e_terrace_open",
+     "t_greet",
+     "t_empathy",
+     "t_sugar",
+     "t_daughter",
+     "t_ask_mira",
+     "t_reassure_shot",
+     "end_surrender"
+    ],
+    "meters": {
+     "minutes": 33,
+     "trust": 95
+    },
+    "ending": "end_surrender",
+    "state_hash": "b564c8e4a3cdea49",
+    "hint": {
+     "level": 0,
+     "target": "",
+     "location": "",
+     "text": "",
+     "idle_s": 0.099998474,
+     "idle_scans": 0,
+     "failures": 0,
+     "escalations": 2
+    },
+    "highlight": "",
+    "events": [
+     "fired:end_surrender"
+    ],
+    "cpu_ms_max": 11.2325
+   },
+   "png": "docs/experiments/phase_d1d/out/cap_after/6_standoff/lit.png",
+   "sightline": {
+    "width": 1920,
+    "height": 1080,
+    "passed": 0,
+    "failed": 1,
+    "all_pass": false,
+    "results": [
+     {
+      "label": "Camera -> Mira",
+      "from": "Camera",
+      "target": "Mira",
+      "ok": true,
+      "error": "",
+      "distance_m": 3.196873,
+      "rays": 64,
+      "rays_visible": 32,
+      "visible_fraction": 0.5,
+      "first_blocker": "TerraceSlab",
+      "in_frustum": false,
+      "screen_occupancy": 0.072653994,
+      "center_screen": [
+       0.4999999,
+       1.0653248
+      ],
+      "center_offset": 1.1306494,
+      "thirds_distance": 0.43209493,
+      "framing": "off_screen",
+      "screen_rect": [
+       0.3395275,
+       0.7731043,
+       0.6597363,
+       1
+      ],
+      "pass": false
+     }
+    ]
+   },
+   "camera": {
+    "entity": "Camera",
+    "mode": "stack",
+    "active": "cutscene",
+    "stack": [
+     {
+      "id": 2,
+      "kind": "dialogue",
+      "priority": 20
+     },
+     {
+      "id": 3,
+      "kind": "cutscene",
+      "priority": 30
+     }
+    ],
+    "position": [
+     4.7,
+     1.8,
+     -4.4
+    ],
+    "yaw_deg": 29.475887,
+    "pitch_deg": -7.546427,
+    "fov_deg": 48,
+    "arm": 1.5016658,
+    "stats": {
+     "frames": 72,
+     "penetration_frames": 0,
+     "arm_hits": 0,
+     "occluded_frames": 0,
+     "transitions": 1,
+     "cuts": 1,
+     "pops": 0,
+     "max_step_m": 0,
+     "max_step_deg": 0,
+     "cpu_ms_last": 0.0037,
+     "cpu_ms_max": 0.0088
+    }
+   },
+   "perf": {
+    "p50_ms": 7.1163,
+    "p95_ms": 9.6009,
+    "p99_ms": 11.4329,
+    "max_ms": 14.5183,
+    "hitch_count": 0,
+    "validation_errors": 0
+   },
+   "wall_s": 1.97
+  }
+ ],
+ "characters": {
+  "active": true,
+  "failed": false,
+  "error": "",
+  "characters": 4,
+  "skipped": 0,
+  "skip_error": "",
+  "skinned_this_frame": 3,
+  "vertices_this_frame": 40140,
+  "vat_crowds": 0,
+  "vat_instances": 0,
+  "animate_ms": 0.1497,
+  "animate_ms_max": 17.090000000000003,
+  "vat_bake_ms": 0,
+  "load_ms": 133.168,
+  "lod_triangles": [
+   26756,
+   8026,
+   2674
+  ],
+  "rt_mode": "refit",
+  "soft_ms": 0.0057,
+  "soft_dispatches": 1,
+  "soft_vertices": 2874,
+  "soft_bench": false,
+  "list": [
+   {
+    "entity": "Mira",
+    "state": "idle",
+    "position": [
+     3.4,
+     0,
+     -6.7
+    ],
+    "lod_interval": 1,
+    "skinned_this_frame": true,
+    "clip_time": 1.0331955,
+    "rate": 1,
+    "stride_scale": 1,
+    "lean_deg": 0,
+    "pelvis_drop_m": 0,
+    "ik_error_m": 3.332001e-08,
+    "soft_active": false,
+    "soft": []
+   },
+   {
+    "entity": "Officer",
+    "state": "idle",
+    "position": [
+     -7.7,
+     0,
+     3.1
+    ],
+    "lod_interval": 2,
+    "skinned_this_frame": false,
+    "clip_time": 1.0331955,
+    "rate": 1,
+    "stride_scale": 1,
+    "lean_deg": 0,
+    "pelvis_drop_m": 0,
+    "ik_error_m": 0,
+    "soft_active": false,
+    "soft": []
+   },
+   {
+    "entity": "SN4",
+    "state": "stop",
+    "position": [
+     3.5,
+     0,
+     -4.8
+    ],
+    "lod_interval": 1,
+    "skinned_this_frame": true,
+    "clip_time": 1,
+    "rate": 1,
+    "stride_scale": 1,
+    "lean_deg": 0,
+    "pelvis_drop_m": -4.249533e-30,
+    "ik_error_m": 4.712161e-08,
+    "soft_active": true,
+    "soft": [
+     {
+      "name": "face",
+      "tets": 198,
+      "nodes": 82,
+      "free_nodes": 36,
+      "embedded": 2874,
+      "step_ms": 0.0047,
+      "max_offset_m": 0.0020114249,
+      "rms_rel_speed": 0.00013900764,
+      "volume_ratio": 0.99854064,
+      "lbs_volume_ratio": 1.0035323,
+      "activation": 0.6,
+      "core_contacts": 0,
+      "inverted_tets": 0,
+      "sleeping": true,
+      "explosions": 0
+     }
+    ]
+   },
+   {
+    "entity": "Varga",
+    "state": "idle",
+    "position": [
+     2.7,
+     0,
+     -6.5
+    ],
+    "lod_interval": 1,
+    "skinned_this_frame": true,
+    "clip_time": 1.0331955,
+    "rate": 1,
+    "stride_scale": 1,
+    "lean_deg": 0,
+    "pelvis_drop_m": 0,
+    "ik_error_m": 3.332001e-08,
+    "soft_active": false,
+    "soft": []
+   }
+  ]
+ },
+ "camera_final": {
+  "active": true,
+  "cameras": [
+   {
+    "entity": "Camera",
+    "mode": "stack",
+    "active": "cutscene",
+    "stack": [
+     {
+      "id": 2,
+      "kind": "dialogue",
+      "priority": 20
+     },
+     {
+      "id": 3,
+      "kind": "cutscene",
+      "priority": 30
+     }
+    ],
+    "position": [
+     4.7,
+     1.8,
+     -4.4
+    ],
+    "yaw_deg": 29.475887,
+    "pitch_deg": -7.546427,
+    "fov_deg": 48,
+    "arm": 1.5016658,
+    "stats": {
+     "frames": 203,
+     "penetration_frames": 0,
+     "arm_hits": 0,
+     "occluded_frames": 0,
+     "transitions": 1,
+     "cuts": 1,
+     "pops": 0,
+     "max_step_m": 0,
+     "max_step_deg": 0,
+     "cpu_ms_last": 0.0034,
+     "cpu_ms_max": 0.0121
+    }
+   }
+  ],
+  "pushed": 0
+ },
+ "telemetry": {
+  "grid": {
+   "origin": [
+    -8.5,
+    -7.5
+   ],
+   "cell_m": 0.5,
+   "cells_x": 30,
+   "cells_z": 24
+  },
+  "duration_s": 62.7994,
+  "samples": 546,
+  "gaze_hits": 417,
+  "route_length_m": 22.660677,
+  "gaze_entity_s": {
+   "Chair": 0.10000089,
+   "CoffeeTable": 0.1333318,
+   "Counter": 0.1333318,
+   "Desk": 0.1333318,
+   "Floor": 2.45,
+   "FoyerWallN": 5.8166623,
+   "FoyerWallW": 0.49999976,
+   "PartitionN": 0.4999949,
+   "PartitionS": 12.700009,
+   "Railing": 4.366622,
+   "ShelfStudy": 7.549945,
+   "SofaBase": 1.2333217,
+   "TerraceWallE": 0.4999949,
+   "TerraceWallW": 0.1333318,
+   "WallE": 4.9832826,
+   "WallNEast": 0.4999949,
+   "WallNLow": 4.1166244,
+   "WallS": 2.2666526,
+   "WallWN": 0.24999984
+  },
+  "location_s": {
+   "foyer": 7.71667,
+   "kitchen": 6.683286,
+   "living": 13.683325,
+   "study": 23.716475,
+   "terrace": 10.999943
+  }
+ },
+ "telemetry_path": "docs/experiments/phase_d1d/results/telemetry_slice.json",
+ "value_check": {
+  "Camera": "docs/experiments/phase_d1d/out/cap_after/value_Camera/lit.png",
+  "ViewFoyer": "docs/experiments/phase_d1d/out/cap_after/value_ViewFoyer/lit.png",
+  "ViewKitchen": "docs/experiments/phase_d1d/out/cap_after/value_ViewKitchen/lit.png",
+  "ViewLiving": "docs/experiments/phase_d1d/out/cap_after/value_ViewLiving/lit.png",
+  "ViewPartition": "docs/experiments/phase_d1d/out/cap_after/value_ViewPartition/lit.png",
+  "ViewStudy": "docs/experiments/phase_d1d/out/cap_after/value_ViewStudy/lit.png",
+  "ViewTerrace": "docs/experiments/phase_d1d/out/cap_after/value_ViewTerrace/lit.png"
+ },
+ "validation_errors": 0
+}

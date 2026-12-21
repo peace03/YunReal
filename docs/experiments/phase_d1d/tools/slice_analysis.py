@@ -23,6 +23,9 @@ sys.path.insert(0, os.path.join(REPO, "docs", "experiments", "phase_c2", "tools"
 sys.path.insert(0, os.path.join(REPO, "samples", "skyline42", "tools"))
 from gaze_check import load, metrics  # noqa: E402
 
+sys.path.insert(0, HERE)
+from slice_playthrough import SEGMENTS  # noqa: E402
+
 SHOTS = os.path.join(D1D, "shots")
 RESULTS = os.path.join(D1D, "results")
 COPY = os.path.join(os.environ.get("LOCALAPPDATA", ""), "YunReal", "phase_d1d_shots")
@@ -98,9 +101,9 @@ def value_check_match(rep):
     out = {}
     for view, vpng in (rep.get("value_check") or {}).items():
         lit = None
-        for seg in rep["segments"]:
-            if rep["kind"] == "before" and seg.get("png") and view in seg["png"]:
-                lit = seg["png"]
+        for seg, row in zip(SEGMENTS, rep["segments"]):
+            if rep["kind"] == "before" and seg["view"] == view:
+                lit = row["png"]  # the last segment seen from this view
         if view == "Camera" and rep["kind"] == "after":
             lit = rep["segments"][-1]["png"]
         if lit is None:

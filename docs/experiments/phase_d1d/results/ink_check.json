@@ -1,0 +1,59 @@
+{
+ "compile_ms": 78,
+ "errors": [],
+ "warnings": [],
+ "routes": {
+  "surrender": {
+   "picked": [
+    "Door access log",
+    "Mira's phone",
+    "Blood drops",
+    "Termination notice",
+    "Empty insulin pen",
+    "Casing",
+    "Opening day photo",
+    "Broken partition",
+    "Motive: the automation programme",
+    "He is hypoglycemic",
+    "Mira is hurt but lucid",
+    "His anchor: Ana",
+    "Reconstruction: warning shot",
+    "Terrace door",
+    "Approach slowly",
+    "Twenty-two years",
+    "Offer juice",
+    "Ana",
+    "Ask about Mira's hand",
+    "The shot went high",
+    "Ending: he lets her go"
+   ],
+   "missing": null,
+   "ended": true,
+   "soft_lock": false
+  },
+  "fall": {
+   "picked": [
+    "Broken partition",
+    "Terrace door",
+    "Approach slowly",
+    "Order him down",
+    "Ending: he steps back"
+   ],
+   "missing": null,
+   "ended": true,
+   "soft_lock": false
+  }
+ },
+ "export": {
+  "graph": "skyline42_hostage",
+  "vars": 33,
+  "knots": 30,
+  "choices": 28,
+  "bytes": 8243
+ },
+ "expected_endings": {
+  "surrender": "end_surrender",
+  "fall": "end_fall"
+ },
+ "ok": true
+}
