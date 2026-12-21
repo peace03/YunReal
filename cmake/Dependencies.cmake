@@ -93,6 +93,22 @@ if(FastNoiseLite_ADDED AND NOT TARGET FastNoiseLite::FastNoiseLite)
     endif()
 endif()
 
+# Item 213 (Phase E3): Transvoxel data tables (MIT, Eric Lengyel), pinned to commit 51a494f. The
+# repository is a single Transvoxel.cpp holding the tables only; engine/voxel/src/transvoxel_tables.cpp
+# includes it from this download (no copy in the tree). The godot_voxel copy of the tables is not used.
+CPMAddPackage(
+    NAME Transvoxel
+    GITHUB_REPOSITORY EricLengyel/Transvoxel
+    GIT_TAG 51a494f03c5b024cd153b596bcc7152eb3cc93a6
+    DOWNLOAD_ONLY YES
+)
+if(Transvoxel_ADDED AND NOT TARGET Transvoxel::tables)
+    add_library(transvoxel_tables_src INTERFACE)
+    add_library(Transvoxel::tables ALIAS transvoxel_tables_src)
+    target_compile_definitions(transvoxel_tables_src INTERFACE
+        "YR_TRANSVOXEL_TABLES=\"${Transvoxel_SOURCE_DIR}/Transvoxel.cpp\"")
+endif()
+
 if(YR_BUILD_TESTS)
     CPMAddPackage(
         NAME Catch2

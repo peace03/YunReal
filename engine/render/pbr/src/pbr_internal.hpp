@@ -337,6 +337,11 @@ struct TerrainPassState {
     rhi::BufferHandle patch_ib{};
     u32 patch_index_count = 0;
     rhi::TextureHandle fallback_layers{}; ///< 2-slice RGBA8 array for terrains without layers
+    // Item 213 control-map variants (terrain_control_pass.cpp), compiled on first use:
+    // [0] full, [1] legacy, [2] holes full, [3] holes legacy.
+    std::array<rhi::ShaderHandle, 4> control_fs{};
+    std::array<rhi::PipelineHandle, 4> control_pso{};
+    bool control_failed = false; ///< compile failed once: draw the splat path, warn once
     std::optional<PbrTerrainData> data;
     u32 last_patch_count = 0;
 
@@ -577,6 +582,13 @@ struct PbrPipeline::Impl {
     [[nodiscard]] Result<void> init_terrain(rhi::IRhiDevice& device, asset::IShaderCompiler& compiler,
                                             const std::filesystem::path& shader_dir);
     void destroy_terrain(rhi::IRhiDevice& device);
+    /// Item 213: control-map pipelines on first use; false = unavailable (splat path).
+    [[nodiscard]] bool ensure_terrain_control(rhi::IRhiDevice& device);
+    void destroy_terrain_control(rhi::IRhiDevice& device);
+    /// Sets the control pipeline and bindings 14-15 when t has a usable control map; false = draw
+    /// the splat pipeline instead.
+    [[nodiscard]] Result<bool> bind_terrain_control(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,
+                                                    const PbrTerrainData& t, bool emissive, bool rect_holes);
     /// Clipmap terrain into the G-Buffer (own render pass, loads what the meshes wrote).
     [[nodiscard]] Result<void> render_terrain_gbuffer(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd_list,
                                                       const PbrCameraData& camera,

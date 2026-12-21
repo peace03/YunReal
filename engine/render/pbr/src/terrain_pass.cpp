@@ -253,6 +253,8 @@ void PbrPipeline::Impl::destroy_terrain(rhi::IRhiDevice& device) {
         *b = {};
     }
     destroy_terrain_vt(device);
+    destroy_terrain_control(device);
+    t.control_failed = false;
     if (t.fallback_layers.is_valid()) device.destroy_texture(t.fallback_layers);
     t.fallback_layers = {};
     t.data.reset();
@@ -312,8 +314,16 @@ Result<void> PbrPipeline::Impl::render_terrain_gbuffer(rhi::IRhiDevice& device, 
     });
     const auto layer_or = [&](rhi::TextureHandle h) { return h.is_valid() ? h : terrain.fallback_layers; };
     const bool holes = terrain_hole_count(t) > 0u;
-    cmd_list.set_pipeline(has_emissive ? (holes ? terrain.holes_gbuffer_pso : terrain.gbuffer_pso)
-                                       : (holes ? terrain.holes_gbuffer_legacy_pso : terrain.gbuffer_legacy_pso));
+    // Item 213: a control map swaps in its pipeline (+ bindings 14-15); otherwise the splat path as before.
+    auto control = bind_terrain_control(device, cmd_list, t, has_emissive, holes);
+    if (!control) {
+        cmd_list.end_render_pass();
+        return std::unexpected(control.error());
+    }
+    if (!*control) {
+        cmd_list.set_pipeline(has_emissive ? (holes ? terrain.holes_gbuffer_pso : terrain.gbuffer_pso)
+                                           : (holes ? terrain.holes_gbuffer_legacy_pso : terrain.gbuffer_legacy_pso));
+    }
     cmd_list.set_uniform_buffer(0, 0, cb->buffer, cb->offset_bytes, cb->size_bytes);
     cmd_list.set_texture(0, 1, t.heights);
     cmd_list.set_storage_buffer(0, 2, inst->buffer, inst->offset_bytes, inst->size_bytes);

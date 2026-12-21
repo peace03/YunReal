@@ -657,6 +657,11 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         YR_PROFILE_SCOPE("update_forensic_debris");
         if (auto r = update_forensic_debris(draws); !r) return std::unexpected(r.error());
     }
+    {
+        // Item 213 voxel chunks (no-op without a VoxelVolume): appended after the debris.
+        YR_PROFILE_SCOPE("update_voxels");
+        if (auto r = update_voxels(cam_pos, draws); !r) return std::unexpected(r.error());
+    }
 
     zone_collect_draws.end();
     // 3. Build, compile, and execute the primary PBR + PostFX (+ optional RT-GI) RenderGraph.

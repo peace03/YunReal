@@ -226,6 +226,7 @@ Result<void> EngineRuntime::Impl::reinit_physics_for_scene(const std::array<f32,
         return {};
     }
     release_forensics(); // item 205: shard bodies live in the old physics world
+    release_voxels();    // item 213: chunk bodies / cached shapes too (workers stop first)
     if (physics_initialized) {
         physics_world.shutdown();
         physics_initialized = false;

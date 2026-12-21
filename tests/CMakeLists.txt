@@ -46,6 +46,7 @@ add_subdirectory(unit/ai_bridge)
 add_subdirectory(unit/rdg)
 add_subdirectory(unit/pbr)
 add_subdirectory(unit/postfx)
+add_subdirectory(unit/voxel) # item 213
 if(YR_ENABLE_PHASE3_SUBSYSTEMS)
     add_subdirectory(unit/meshlet)
     add_subdirectory(unit/rt_gi)

@@ -91,6 +91,10 @@ struct McpEngineHooks {
     std::function<Result<std::string>(std::string_view params_json)> forensics_scan;
     std::function<Result<std::string>(std::string_view params_json)> forensics_timeline;
     std::function<Result<std::string>(std::string_view params_json)> forensics_break;
+    /// Item 213 voxels: voxel.status (chunks per LOD, triangles, worker / main-thread timings,
+    /// colliders), voxel.edit (sphere add / remove, optionally waits for the commit).
+    std::function<Result<std::string>(std::string_view params_json)> voxel_status;
+    std::function<Result<std::string>(std::string_view params_json)> voxel_edit;
     /// Item 208 narrative / camera: narrative.status (graph state, enabled nodes, hint blackboard),
     /// narrative.act (fire a node / fail / idle scan), narrative.hint (advance hint time),
     /// narrative.export_ink, camera.status (director stack, pose, penetration / pop stats),

@@ -72,6 +72,7 @@ struct SceneComponents {
     std::optional<ForensicHologram> forensic_hologram;
     std::optional<ForensicTimeline> forensic_timeline;
     std::optional<Destructible> destructible;
+    std::optional<VoxelVolume> voxel_volume; // item 213
     std::optional<NarrativeDirector> narrative_director;
     std::optional<NarrativeClue> narrative_clue;
     std::optional<CameraDirector> camera_director;
@@ -187,6 +188,7 @@ struct glz::meta<yr::ecs::SceneComponents> {
         "ForensicHologram", &T::forensic_hologram,
         "ForensicTimeline", &T::forensic_timeline,
         "Destructible", &T::destructible,
+        "VoxelVolume", &T::voxel_volume,
         "NarrativeDirector", &T::narrative_director,
         "NarrativeClue", &T::narrative_clue,
         "CameraDirector", &T::camera_director,

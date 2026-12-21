@@ -169,6 +169,9 @@ void apply_components(flecs::entity e, const SceneComponents& sc) {
     if (sc.destructible.has_value()) {
         e.set<Destructible>(*sc.destructible);
     }
+    if (sc.voxel_volume.has_value()) {
+        e.set<VoxelVolume>(*sc.voxel_volume);
+    }
     if (sc.narrative_director.has_value()) {
         e.set<NarrativeDirector>(*sc.narrative_director);
     }
@@ -384,6 +387,10 @@ SceneComponents extract_entity_components(flecs::entity e,
     }
     if (has_comp.template operator()<Destructible>()) {
         sc.destructible = e.get<Destructible>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<VoxelVolume>()) {
+        sc.voxel_volume = e.get<VoxelVolume>();
         out_has_comps = true;
     }
     if (has_comp.template operator()<NarrativeDirector>()) {

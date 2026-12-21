@@ -181,6 +181,8 @@ void World::register_core_components() {
         .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<Destructible>("yr.Destructible")
         .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<VoxelVolume>("yr.VoxelVolume")
+        .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<NarrativeDirector>("yr.NarrativeDirector")
         .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<NarrativeClue>("yr.NarrativeClue")
@@ -388,6 +390,7 @@ template Result<std::string> World::json_schema_for<ForensicOverlay>();
 template Result<std::string> World::json_schema_for<ForensicHologram>();
 template Result<std::string> World::json_schema_for<ForensicTimeline>();
 template Result<std::string> World::json_schema_for<Destructible>();
+template Result<std::string> World::json_schema_for<VoxelVolume>();
 template Result<std::string> World::json_schema_for<NarrativeDirector>();
 template Result<std::string> World::json_schema_for<NarrativeClue>();
 template Result<std::string> World::json_schema_for<CameraDirector>();

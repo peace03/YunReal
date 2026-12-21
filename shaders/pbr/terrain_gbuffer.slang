@@ -117,12 +117,21 @@ TerrainLegacyFragmentOutput fs_main_legacy(TerrainVertexOutput input) {
     return to_legacy(shade_terrain(input));
 }
 
+// Rectangle holes, plus the control-map hole bit in the item 213 control variant.
+bool terrain_pixel_hole(float2 local_xz) {
+#ifdef YR_TERRAIN_CONTROL
+    return terrain_in_hole(local_xz) || terrain_control_hole(local_xz);
+#else
+    return terrain_in_hole(local_xz);
+#endif
+}
+
 // Hole variants (bound only while the terrain has holes, so the hole-free pipelines keep early-Z).
 // The discard comes after shading: the quad's derivatives stay valid at the hole edge.
 [shader("fragment")]
 TerrainFragmentOutput fs_main_holes(TerrainVertexOutput input) {
     TerrainFragmentOutput output = shade_terrain(input);
-    if (terrain_in_hole(input.local_xz)) {
+    if (terrain_pixel_hole(input.local_xz)) {
         discard;
     }
     return output;
@@ -131,7 +140,7 @@ TerrainFragmentOutput fs_main_holes(TerrainVertexOutput input) {
 [shader("fragment")]
 TerrainLegacyFragmentOutput fs_main_legacy_holes(TerrainVertexOutput input) {
     TerrainFragmentOutput output = shade_terrain(input);
-    if (terrain_in_hole(input.local_xz)) {
+    if (terrain_pixel_hole(input.local_xz)) {
         discard;
     }
     return to_legacy(output);

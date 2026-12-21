@@ -175,6 +175,9 @@ public:
     /// sync_from_ecs uses the cached shapes instead of the mesh provider. Requires initialize().
     [[nodiscard]] Result<void> prepare_mesh_shape(std::string_view mesh_key, const MeshColliderSource& source,
                                                   bool convex);
+    /// Item 213: drops the cached shape of `mesh_key` (bodies already using it keep their reference).
+    /// Thread-safe; for keys that are never reused (voxel chunk meshes are replaced, not edited).
+    void release_mesh_shape(std::string_view mesh_key, bool convex);
     /// Height source for ecs::Terrain colliders (generate_collider): one static Jolt
     /// HeightFieldShape per terrain entity (user_data = entity id), rebuilt when the terrain's
     /// heightmap inputs, position, friction or layer change. Kept across initialize()/shutdown().

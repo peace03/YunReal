@@ -461,6 +461,7 @@ void EngineRuntime::Impl::bind_mcp_tools(EngineRuntime& runtime) {
     bind_ai_hooks(hooks, runtime); // item 196 (runtime_ai.cpp; keeps this object file under the section limit)
     bind_character_hooks(hooks);   // item 202 (runtime_character.cpp)
     bind_forensics_hooks(hooks);   // item 205 (runtime_forensics_mcp.cpp)
+    bind_voxel_hooks(hooks);       // item 213 (runtime_voxel_mcp.cpp)
     bind_narrative_hooks(hooks);   // item 208 (runtime_narrative_mcp.cpp)
 
     // 12. scene.checkpoint

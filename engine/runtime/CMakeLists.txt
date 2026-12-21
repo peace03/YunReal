@@ -38,6 +38,9 @@ add_library(yr_runtime STATIC
     src/runtime_streaming_release.cpp
     src/runtime_terrain.cpp
     src/runtime_terrain_vt.cpp
+    src/runtime_terrain_control.cpp
+    src/runtime_voxel.cpp
+    src/runtime_voxel_mcp.cpp
     src/runtime_warnings.cpp
     src/runtime_water.cpp
     src/runtime_weather.cpp
@@ -59,6 +62,7 @@ target_link_libraries(yr_runtime
         yr::render
         yr::forensics
         yr::narrative
+        yr::voxel
         yr::scene
         yr::ai_bridge
         glaze::glaze

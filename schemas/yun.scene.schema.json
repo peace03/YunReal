@@ -176,7 +176,8 @@
             "splatmaps": { "type": "array", "items": { "type": "string" }, "maxItems": 2 },
             "layers": {
               "type": "array",
-              "maxItems": 8,
+              "maxItems": 32,
+              "$comment": "1-8 layers with splatmaps; 1-32 with control_map (item 213).",
               "items": {
                 "type": "object",
                 "additionalProperties": false,
@@ -190,7 +191,8 @@
                 }
               }
             },
-            "cliff_layer": { "type": "integer", "minimum": 0, "maximum": 7, "default": 0 },
+            "control_map": { "type": "string", "default": "", "$comment": "Item 213: Terrain3D-style raw uint32 LE control map (.r32), one texel per heightmap sample: base layer bits 27-31, overlay 22-26, blend 14-21, hole bit 2. Set = up to 32 layers, splatmaps ignored." },
+            "cliff_layer": { "type": "integer", "minimum": 0, "maximum": 31, "default": 0 },
             "cliff_slope_threshold": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.82 },
             "blend_depth": { "type": "number", "exclusiveMinimum": 0.0, "default": 0.2 },
             "macro_albedo": { "type": "string" },
@@ -1024,6 +1026,41 @@
             "density_kg_m3": { "type": "number", "minimum": 1.0, "default": 2500.0 },
             "material": { "type": "string" },
             "broken": { "type": "boolean", "default": false }
+          }
+        },
+        "VoxelVolume": {
+          "type": "object",
+          "additionalProperties": false,
+          "$comment": "Item 213: streamed chunked SDF voxel volume (32^3-cell chunks, Transvoxel LOD seams, sphere edits via MCP voxel.edit). World space.",
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "shape": { "type": "string", "enum": ["terrain", "blob"], "default": "terrain" },
+            "voxel_size_m": { "type": "number", "exclusiveMinimum": 0.0, "default": 0.5 },
+            "lod_count": { "type": "integer", "minimum": 1, "maximum": 4, "default": 3 },
+            "view_distance_m": { "type": "number", "exclusiveMinimum": 0.0, "default": 128.0 },
+            "lod_split_factor": { "type": "number", "minimum": 0.0, "default": 1.0 },
+            "y_range_m": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+            "seed": { "type": "integer", "minimum": 0, "default": 1337 },
+            "base_height_m": { "type": "number", "default": 0.0 },
+            "height_amplitude_m": { "type": "number", "default": 16.0 },
+            "height_frequency": { "type": "number", "exclusiveMinimum": 0.0, "default": 0.006 },
+            "height_octaves": { "type": "integer", "minimum": 1, "maximum": 8, "default": 4 },
+            "cave_frequency": { "type": "number", "exclusiveMinimum": 0.0, "default": 0.03 },
+            "cave_threshold": { "type": "number", "default": 0.55 },
+            "cave_depth_m": { "type": "number", "minimum": 0.0, "default": 30.0 },
+            "blob_center": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+            "blob_radius_m": { "type": "number", "exclusiveMinimum": 0.0, "default": 20.0 },
+            "blob_noise_m": { "type": "number", "minimum": 0.0, "default": 4.0 },
+            "material": { "type": "string" },
+            "color": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+            "roughness": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.9 },
+            "triplanar_tiling_m": { "type": "number", "minimum": 0.0, "default": 4.0 },
+            "transition_width": { "type": "number", "minimum": 0.0, "maximum": 0.5, "default": 0.0 },
+            "generate_collider": { "type": "boolean", "default": true },
+            "friction": { "type": "number", "minimum": 0.0, "default": 0.7 },
+            "layer": { "type": "integer", "minimum": 0, "default": 1 },
+            "workers": { "type": "integer", "minimum": 1, "maximum": 16, "default": 2 },
+            "debug_lod_colors": { "type": "boolean", "default": false }
           }
         },
         "NarrativeDirector": {

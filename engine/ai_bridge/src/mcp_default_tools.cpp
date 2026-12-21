@@ -981,6 +981,25 @@ void register_default_tools(IMcpToolRegistry& registry,
         R"({"type":"object","properties":{"entity":{"type":"string"},"impact":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"direction":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"fracture":{"type":"string","enum":["prefracture","runtime"]},"reset":{"type":"boolean"},"defer":{"type":"boolean"}}})",
         hooks.forensics_break, true, false);
     register_hook_tool(
+        "voxel.status",
+        "Item 213 voxels after the last frame: the first enabled VoxelVolume's shown chunks (per LOD), "
+        "triangles, CPU / GPU bytes, set swaps, edits, LOD0 collider bodies and timings (worker: generate, "
+        "edit, mesh, collider, per-edit-chunk, edit-to-commit wall time; main thread: update, uploads, body "
+        "swaps, total per frame, hitch frames > 0.5 ms). active = false without a VoxelVolume. reset_timings = "
+        "true clears the timings and hitch count after reporting them; seam_audit = true welds the shown chunk "
+        "meshes and reports open / non-manifold / mismatched edges (seams).",
+        R"({"type":"object","properties":{"reset_timings":{"type":"boolean"},"seam_audit":{"type":"boolean"}}})",
+        hooks.voxel_status, false, false);
+    register_hook_tool(
+        "voxel.edit",
+        "Item 213: sphere CSG edit of the active VoxelVolume (op remove | add, world center, radius_m). The "
+        "touched chunks are re-meshed on the worker threads and swapped in together (seams stay closed); "
+        "wait = true blocks until committed (edit_wait_ms); snap_to_surface = true moves center.y onto the "
+        "LOD0 collider surface under center.xz (edit_center). Edits are runtime state (not saved). Returns "
+        "voxel.status.",
+        R"({"type":"object","properties":{"snap_to_surface":{"type":"boolean"},"op":{"type":"string","enum":["remove","add"]},"center":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"radius_m":{"type":"number","exclusiveMinimum":0,"maximum":64},"wait":{"type":"boolean"},"timeout_ms":{"type":"number","minimum":1,"maximum":60000}},"required":["center"]})",
+        hooks.voxel_edit, true, false);
+    register_hook_tool(
         "narrative.status",
         "Item 208 narrative after the last frame: the NarrativeDirector graph (id, nodes, facts, meters, "
         "fired node ids, ending, state hash), the enabled nodes, the hint blackboard (level 0-3, target node, "

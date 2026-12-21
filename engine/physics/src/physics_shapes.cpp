@@ -170,4 +170,10 @@ Result<void> PhysicsWorld::prepare_mesh_shape(std::string_view mesh_key, const M
     return {};
 }
 
+void PhysicsWorld::release_mesh_shape(std::string_view mesh_key, bool convex) {
+    const std::string cache_key = (convex ? "convex|" : "mesh|") + std::string(mesh_key);
+    std::scoped_lock lock(impl_->shape_mutex);
+    impl_->shape_cache.erase(cache_key);
+}
+
 } // namespace yr::physics

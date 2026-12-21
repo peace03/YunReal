@@ -43,6 +43,19 @@ Texture2DArray<float4> g_vt_physical; // 136 px pages: 128 px payload + 4 px bor
 [[vk::binding(13, 0)]]
 Texture2D<float4> g_macro_normal;
 
+#ifdef YR_TERRAIN_CONTROL
+// Item 213 (Terrain3D-style control map, compiled with -D YR_TERRAIN_CONTROL only): one uint per height
+// sample - base layer bits 27-31, overlay layer 22-26, overlay blend 14-21, hole bit 2.
+[[vk::binding(14, 0)]]
+Texture2D<uint> g_control_map;
+
+[[vk::binding(15, 0)]]
+cbuffer TerrainControlConstants {
+    float4 control_tiling[8]; // tiling (m) of layers 0-31
+    float4 control_params;    // x: layer count (<= 32), y: some texel has the hole bit
+};
+#endif
+
 static const float kVtPageTexels = 128.0f;
 static const float kVtBorder = 4.0f;
 static const float kVtPayload = 136.0f;
@@ -84,7 +97,11 @@ struct LayerTexel {
 };
 
 float layer_tiling_m(uint layer) {
+#ifdef YR_TERRAIN_CONTROL
+    return max(control_tiling[layer >> 2u][layer & 3u], 1e-3f);
+#else
     return max(layer_tiling[layer >> 2u][layer & 3u], 1e-3f);
+#endif
 }
 
 // Tile-pattern floor (ECR-G01). A tile period of 4-16 px is below Nyquist, so the mips filter it
@@ -210,7 +227,12 @@ float3 terrain_base_normal(float3 N, float2 splat_uv, float3 world_pos, float3 w
     }
     uint cliff = uint(material0.y);
     float cliff_w = terrain_cliff_weight(N);
-    if (detail0.z > 0.0f && detail0.w > 0.0f && cliff < min(uint(material0.x), 8u) && cliff_w > 0.0f) {
+#ifdef YR_TERRAIN_CONTROL
+    uint base_layers = min(uint(control_params.x), 32u);
+#else
+    uint base_layers = min(uint(material0.x), 8u);
+#endif
+    if (detail0.z > 0.0f && detail0.w > 0.0f && cliff < base_layers && cliff_w > 0.0f) {
         float inv_tiling = 1.0f / detail0.z;
         float3 tw = pow(abs(N), float3(4.0f, 4.0f, 4.0f));
         tw /= max(tw.x + tw.y + tw.z, 1e-5f);
@@ -227,14 +249,80 @@ float3 terrain_base_normal(float3 N, float2 splat_uv, float3 world_pos, float3 w
     return B;
 }
 
+#ifdef YR_TERRAIN_CONTROL
+// Item 213 (Terrain3D-style blending): the four control texels around the pixel each give a base and an
+// overlay layer (overlay share = blend); bilinear texel weight x (1 - blend, blend) is summed per layer
+// id and the four heaviest ids go on to the same height blend as the splat path (at most 4 layer
+// samples + the cliff, like 8-layer splatting). Ids >= the layer count are dropped.
+void terrain_control_top4(float2 local_xz, uint layer_count, out uint top_id[4], out float top_w[4]) {
+    float2 max_texel = extent_samples.zw - 1.0f;
+    float2 uv = clamp(local_xz / origin_spacing.w, float2(0.0f, 0.0f), max_texel);
+    int2 i0 = min(int2(uv), int2(max_texel) - 1);
+    float2 f = uv - float2(i0);
+    uint ids[8];
+    float ws[8];
+    [unroll]
+    for (uint q = 0u; q < 4u; ++q) {
+        uint ox = q & 1u;
+        uint oy = q >> 1u;
+        uint c = g_control_map.Load(int3(i0 + int2(int(ox), int(oy)), 0));
+        float bw = (ox == 1u ? f.x : 1.0f - f.x) * (oy == 1u ? f.y : 1.0f - f.y);
+        float blend = float((c >> 14u) & 255u) / 255.0f;
+        ids[2u * q] = c >> 27u;
+        ids[2u * q + 1u] = (c >> 22u) & 31u;
+        ws[2u * q] = bw * (1.0f - blend);
+        ws[2u * q + 1u] = bw * blend;
+    }
+    [unroll]
+    for (uint k = 0u; k < 4u; ++k) {
+        top_id[k] = 0u;
+        top_w[k] = 0.0f;
+    }
+    [unroll]
+    for (uint e = 0u; e < 8u; ++e) {
+        // Summed weight of this id; only its first weighted occurrence competes for the top 4.
+        float v = 0.0f;
+        bool first = true;
+        [unroll]
+        for (uint j = 0u; j < 8u; ++j) {
+            bool same = ids[j] == ids[e];
+            v += same ? ws[j] : 0.0f;
+            if (j < e && same && ws[j] > 0.0f) {
+                first = false;
+            }
+        }
+        if (!first || ws[e] <= 0.0f || ids[e] >= layer_count) {
+            v = 0.0f;
+        }
+        uint id = ids[e];
+        [unroll]
+        for (uint k = 0u; k < 4u; ++k) {
+            if (v > top_w[k]) {
+                float tv = top_w[k]; top_w[k] = v; v = tv;
+                uint ti = top_id[k]; top_id[k] = id; id = ti;
+            }
+        }
+    }
+}
+
+// Nearest control texel carries the hole bit (Terrain3D holes; G-Buffer only, casters keep the ground).
+bool terrain_control_hole(float2 local_xz) {
+    float2 max_texel = extent_samples.zw - 1.0f;
+    int2 t = int2(clamp(local_xz / origin_spacing.w + 0.5f, float2(0.0f, 0.0f), max_texel));
+    return control_params.y > 0.5f && ((g_control_map.Load(int3(t, 0)) >> 2u) & 1u) != 0u;
+}
+#endif
+
 // Layer blending over the base shading normal NB; slope weights use the heightmap N.
 TerrainSurface terrain_surface_over(float3 world_pos, float2 local_xz, float3 N, float3 NB) {
     // Implicit-derivative work stays in uniform control flow; the branches below use SampleGrad.
     float3 wdx = ddx(world_pos);
     float3 wdy = ddy(world_pos);
     float2 splat_uv = local_xz / max(extent_samples.xy, float2(1e-3f, 1e-3f));
+#ifndef YR_TERRAIN_CONTROL
     float4 s0 = g_splat0.Sample(g_clamp_sampler, splat_uv);
     float4 s1 = g_splat1.Sample(g_clamp_sampler, splat_uv);
+#endif
     float2 splat_dx = ddx(splat_uv);
     float2 splat_dy = ddy(splat_uv);
     float3 macro;
@@ -246,7 +334,11 @@ TerrainSurface terrain_surface_over(float3 world_pos, float2 local_xz, float3 N,
         macro = g_macro_albedo.Sample(g_clamp_sampler, splat_uv).rgb;
     }
 
+#ifdef YR_TERRAIN_CONTROL
+    uint layer_count = min(uint(control_params.x), 32u);
+#else
     uint layer_count = min(uint(material0.x), 8u);
+#endif
     bool has_macro = material1.z > 0.5f;
     // Detail fade: layers (and their normals) give way to the macro albedo / heightmap normal by
     // distance (material1.xy) and, below, by the tile-pattern floor of the layers painted here.
@@ -262,6 +354,11 @@ TerrainSurface terrain_surface_over(float3 world_pos, float2 local_xz, float3 N,
         return s; // far field: macro color only, no layer samples
     }
 
+#ifdef YR_TERRAIN_CONTROL
+    uint top_id[4];
+    float top_w[4];
+    terrain_control_top4(local_xz, layer_count, top_id, top_w);
+#else
     // Splat weights (no splat map = layer 0 everywhere), top 4 by weight.
     float w[8] = { s0.r, s0.g, s0.b, s0.a, s1.r, s1.g, s1.b, s1.a };
     if (material1.w < 0.5f) {
@@ -284,6 +381,7 @@ TerrainSurface terrain_surface_over(float3 world_pos, float2 local_xz, float3 N,
             }
         }
     }
+#endif
 
     // Steep slopes blend in the triplanar cliff layer (sampled further below).
     uint cliff = uint(material0.y);

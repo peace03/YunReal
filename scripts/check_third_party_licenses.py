@@ -34,6 +34,8 @@ EXTRA_REQUIRED = [
 ALLOWED_ORPHANS = [
     "pluh inc. godot 4 vfx",
     "makehuman mpfb2",
+    "tokisangames/terrain3d",
+    "zylann/godot_voxel",
 ]
 
 

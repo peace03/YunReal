@@ -558,6 +558,37 @@ export interface ForensicTimeline {
     mode?: string;
     time_s?: number;
 }
+/** Item 213: streamed chunked SDF voxel volume (Transvoxel LOD seams, MCP voxel.edit sphere edits). World space. */
+export interface VoxelVolume {
+    enabled?: boolean;
+    shape?: "terrain" | "blob";
+    voxel_size_m?: number;
+    lod_count?: number;
+    view_distance_m?: number;
+    lod_split_factor?: number;
+    y_range_m?: [number, number];
+    seed?: number;
+    base_height_m?: number;
+    height_amplitude_m?: number;
+    height_frequency?: number;
+    height_octaves?: number;
+    cave_frequency?: number;
+    cave_threshold?: number;
+    cave_depth_m?: number;
+    blob_center?: [number, number, number];
+    blob_radius_m?: number;
+    blob_noise_m?: number;
+    material?: string;
+    color?: [number, number, number];
+    roughness?: number;
+    triplanar_tiling_m?: number;
+    transition_width?: number;
+    generate_collider?: boolean;
+    friction?: number;
+    layer?: number;
+    workers?: number;
+    debug_lod_colors?: boolean;
+}
 /** Item 205 Voronoi pre-fractured glass pane / prop. */
 export interface Destructible {
     enabled?: boolean;
@@ -659,6 +690,8 @@ export interface Terrain {
     height_offset?: number;
     splatmaps?: string[];
     layers?: TerrainLayer[];
+    /** Item 213: Terrain3D-style uint32 control map (.r32, one texel per heightmap sample); set = up to 32 layers, splatmaps ignored. */
+    control_map?: string;
     cliff_layer?: number;
     cliff_slope_threshold?: number;
     blend_depth?: number;

@@ -1522,3 +1522,45 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## EricLengyel/Transvoxel (커밋 51a494f) — MIT License
+
+- 저장소: https://github.com/EricLengyel/Transvoxel (커밋 `51a494f03c5b024cd153b596bcc7152eb3cc93a6`), 출처: https://transvoxel.org/
+- 저작권: Copyright (c) 2009 Eric Lengyel
+- 사용 범위: 항목 213(Phase E3) 복셀 메싱. 표만 들어 있는 `Transvoxel.cpp`를 CPM `DOWNLOAD_ONLY`로 커밋 고정해 내려받고, `engine/voxel/src/transvoxel_tables.cpp`가 그 파일을 `#include`합니다(저장소에 사본 없음). 메셔(`engine/voxel/src/transvoxel_mesher.cpp`)는 자체 코드입니다. godot_voxel 저장소에 들어 있는 Transvoxel 표 사본은 쓰지 않습니다.
+
+아래는 그 저장소의 `LICENSE` 전문입니다.
+
+```text
+MIT License
+
+Copyright (c) 2009 Eric Lengyel
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## TokisanGames/Terrain3D (커밋 ea9067b) — MIT License (설계 참고, 코드 미포함)
+
+- 저장소: https://github.com/TokisanGames/Terrain3D (커밋 `ea9067b`), 라이선스: https://github.com/TokisanGames/Terrain3D/blob/main/LICENSE.txt
+- 사용 범위: 소스·셰이더·텍스처를 받거나 복사하지 않았습니다. 항목 213의 32레이어 컨트롤 맵(`shaders/pbr/terrain_material.slang`의 `YR_TERRAIN_CONTROL` 경로, `engine/runtime/src/runtime_terrain_control.cpp`)을 설계할 때 공개 문서의 방식(텍셀당 32비트에 기본/덧칠 재질 id·블렌드·구멍 비트를 담고 텍셀 4개를 쌍선형으로 섞는 구조)만 참고해 자체 코드로 새로 썼습니다.
+
+## Zylann/godot_voxel (커밋 5c13111) — MIT License (설계 참고, 코드 미포함)
+
+- 저장소: https://github.com/Zylann/godot_voxel (커밋 `5c13111`), 라이선스: https://github.com/Zylann/godot_voxel/blob/master/LICENSE.md
+- 사용 범위: 코드·표·`thirdparty/` 내용을 받거나 복사하지 않았습니다. 항목 213의 `yr_voxel`(`engine/voxel`)을 설계할 때 청크 + LOD 링 + 워커 메싱 + 편집 재메싱 구조만 참고했습니다. 이 저장소의 Transvoxel 표 파일은 복제 제한 머리말이 있어 쓰지 않고, 위 EricLengyel/Transvoxel 원본을 씁니다.

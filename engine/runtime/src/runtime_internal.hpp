@@ -516,6 +516,22 @@ struct EngineRuntime::Impl {
     // Item 208 (Phase D1-d): narrative graph, hints, camera director, greybox telemetry
     // (runtime_narrative*.cpp). The state object exists only while the scene has a NarrativeDirector /
     // NarrativeClue / CameraDirector / CameraShot / GreyboxTelemetry component.
+    // Item 213 (Phase E3): VoxelVolume streaming / meshing / colliders (runtime_voxel*.cpp). The state
+    // object exists only while the scene has an enabled VoxelVolume (the first one is used).
+    struct VoxelRuntime;
+    struct VoxelRuntimeDeleter {
+        void operator()(VoxelRuntime* p) const noexcept;
+    };
+    std::unique_ptr<VoxelRuntime, VoxelRuntimeDeleter> voxels;
+    /// After the debris: streams / meshes the volume around `camera`, uploads finished chunk meshes,
+    /// swaps LOD0 colliders and appends the shown chunks.
+    [[nodiscard]] Result<void> update_voxels(const Vec3& camera, std::vector<render::PbrDrawItem>& draws);
+    void release_voxels();
+    [[nodiscard]] Result<std::string> voxel_status_json(std::string_view params);
+    [[nodiscard]] Result<std::string> voxel_edit_json(std::string_view params);
+    [[nodiscard]] Result<std::string> voxel_status_with(f64 edit_wait_ms, std::array<f32, 3> edit_center,
+                                                        bool seam_audit);
+    void bind_voxel_hooks(ai_bridge::McpEngineHooks& hooks);
     struct NarrativeRuntime;
     struct NarrativeRuntimeDeleter {
         void operator()(NarrativeRuntime* p) const noexcept;
@@ -723,6 +739,15 @@ namespace detail {
 /// Terrain heights in entity-local meters (height_offset + height_scale * normalized sample).
 [[nodiscard]] Result<std::vector<f32>> load_terrain_heights(const std::filesystem::path& scene_dir,
                                                             const ecs::Terrain& terrain);
+/// Item 213: decoded Terrain.control_map (runtime_terrain_control.cpp).
+struct TerrainControlMap {
+    std::vector<u32> texels; ///< heightmap_width x heightmap_height, row-major
+    bool has_holes = false;  ///< some texel has the hole bit
+    u32 max_layer = 0;       ///< highest base / overlay layer id referenced
+};
+/// Loads Terrain.control_map (`.r32`: little-endian uint32 per heightmap sample).
+[[nodiscard]] Result<TerrainControlMap> load_terrain_control(const std::filesystem::path& scene_dir,
+                                                             const ecs::Terrain& terrain);
 /// World-space surface height over every terrain of `world` (empty function without terrains) for
 /// grounded placement. Fails when a terrain heightmap cannot be loaded.
 [[nodiscard]] Result<scene::TerrainHeightFn> make_terrain_height_fn(

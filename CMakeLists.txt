@@ -47,6 +47,7 @@ add_subdirectory(engine/asset)
 add_subdirectory(engine/render)
 add_subdirectory(engine/forensics) # item 205
 add_subdirectory(engine/narrative) # item 208
+add_subdirectory(engine/voxel)     # item 213
 if(YR_ENABLE_PHASE3_SUBSYSTEMS)
     add_subdirectory(engine/physics)
     add_subdirectory(engine/physics_interact)

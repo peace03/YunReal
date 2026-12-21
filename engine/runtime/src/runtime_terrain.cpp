@@ -116,6 +116,7 @@ constexpr std::array<u8, 4> kDefaultOrm{255, 230, 0, 255};     // no occlusion, 
                     std::to_string(t.heightmap_width) + 'x' + std::to_string(t.heightmap_height) + '|' +
                     std::to_string(t.height_scale) + '|' + std::to_string(t.height_offset) + '|' + t.macro_albedo +
                     '|' + t.virtual_texture_pack + '|' + t.macro_normal + (t.compress_layers ? "|bc" : "");
+    if (!t.control_map.empty()) s += "|control:" + t.control_map; // item 213 (absent = signature unchanged)
     for (const auto& m : t.splatmaps) s += '|' + m;
     for (const auto& l : t.layers) s += '|' + l.albedo + ',' + l.normal + ',' + l.orm + ',' + l.height;
     return s;
@@ -124,6 +125,7 @@ constexpr std::array<u8, 4> kDefaultOrm{255, 230, 0, 255};     // no occlusion, 
 /// Every file the builder reads (the content stamp joins the signature).
 [[nodiscard]] std::vector<std::string> asset_files(const ecs::Terrain& t) {
     std::vector<std::string> keys{t.heightmap, t.macro_albedo, t.macro_normal, t.virtual_texture_pack};
+    if (!t.control_map.empty()) keys.push_back(t.control_map);
     keys.insert(keys.end(), t.splatmaps.begin(), t.splatmaps.end());
     for (const auto& l : t.layers) keys.insert(keys.end(), {l.albedo, l.normal, l.orm, l.height});
     return keys;
@@ -145,6 +147,18 @@ public:
         if (!tex) return std::unexpected(tex.error());
         owned_.push_back(*tex);
         auto bytes = std::span<const u8>(reinterpret_cast<const u8*>(values.data()), values.size() * sizeof(f32));
+        bytes_ += bytes.size();
+        if (auto r = device_.upload_texture(*tex, bytes); !r) return std::unexpected(r.error());
+        return *tex;
+    }
+
+    /// Item 213 control map: R32_UINT, one texel per height sample, no mips (Load only).
+    Result<rhi::TextureHandle> control(const std::vector<u32>& texels, u32 w, u32 d) {
+        auto tex = device_.create_texture({.width = w, .height = d, .format = rhi::Format::R32_UINT,
+                                           .debug_name = "terrain_control_map"});
+        if (!tex) return std::unexpected(tex.error());
+        owned_.push_back(*tex);
+        auto bytes = std::span<const u8>(reinterpret_cast<const u8*>(texels.data()), texels.size() * sizeof(u32));
         bytes_ += bytes.size();
         if (auto r = device_.upload_texture(*tex, bytes); !r) return std::unexpected(r.error());
         return *tex;
@@ -232,8 +246,11 @@ private:
 
 Result<render::PbrTerrainData> build_terrain(TerrainBuilder& b, const std::filesystem::path& scene_dir,
                                              const ecs::Terrain& t) {
-    if (t.layers.empty() || t.layers.size() > render::PbrTerrainData::kMaxLayers || t.splatmaps.size() > 2u) {
-        return make_error(ErrorCode::InvalidArgument, "Terrain needs 1-8 layers and at most 2 splat maps.");
+    const bool control = !t.control_map.empty(); // item 213: up to 32 layers, splat maps ignored
+    const usize max_layers = control ? render::PbrTerrainData::kMaxControlLayers : render::PbrTerrainData::kMaxLayers;
+    if (t.layers.empty() || t.layers.size() > max_layers || t.splatmaps.size() > 2u) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "Terrain needs 1-8 layers (1-32 with control_map) and at most 2 splat maps.");
     }
     YR_PROFILE_ZONE(zone_heights, "terrain_heights");
     auto values = detail::load_terrain_heights(scene_dir, t);
@@ -288,7 +305,19 @@ Result<render::PbrTerrainData> build_terrain(TerrainBuilder& b, const std::files
     d.layer_orm = *om;
     zone_arrays.end();
     YR_PROFILE_ZONE(zone_maps, "terrain_maps");
-    for (usize i = 0; i < t.splatmaps.size(); ++i) {
+    if (control) {
+        auto map = detail::load_terrain_control(scene_dir, t);
+        if (!map) return std::unexpected(map.error());
+        if (map->max_layer >= t.layers.size()) {
+            log_warn("Terrain control_map references layer " + std::to_string(map->max_layer) + " of " +
+                     std::to_string(t.layers.size()) + " (missing layers are skipped).");
+        }
+        auto tex = b.control(map->texels, d.width, d.depth);
+        if (!tex) return std::unexpected(tex.error());
+        d.control_map = *tex;
+        d.control_holes = map->has_holes;
+    }
+    for (usize i = 0; !control && i < t.splatmaps.size(); ++i) {
         auto s = b.texture(t.splatmaps[i], false);
         if (!s) return std::unexpected(s.error());
         d.splatmaps[i] = *s;
@@ -420,7 +449,12 @@ void EngineRuntime::Impl::update_terrain_render() {
     d.origin = tr->position;
     d.sample_spacing_m = terrain->sample_spacing_m;
     d.layer_count = static_cast<u32>(terrain->layers.size());
-    for (usize i = 0; i < terrain->layers.size(); ++i) d.layer_tiling_m[i] = terrain->layers[i].tiling_m;
+    for (usize i = 0; i < std::min(terrain->layers.size(), d.layer_tiling_m.size()); ++i) {
+        d.layer_tiling_m[i] = terrain->layers[i].tiling_m;
+    }
+    for (usize i = 0; i < std::min(terrain->layers.size(), d.control_tiling_m.size()); ++i) {
+        d.control_tiling_m[i] = terrain->layers[i].tiling_m; // item 213 (read only with a control map)
+    }
     d.cliff_layer = terrain->cliff_layer;
     d.cliff_slope_threshold = terrain->cliff_slope_threshold;
     d.blend_depth = terrain->blend_depth;

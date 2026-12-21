@@ -752,6 +752,7 @@ void EngineRuntime::Impl::shutdown_gpu() {
     screens.destroy(*device); // item 195
     release_characters();     // item 202
     release_forensics();      // item 205
+    release_voxels();         // item 213
     release_narrative();      // item 208
     screens_failed = false;
     screen_states.clear();

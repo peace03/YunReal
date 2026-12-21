@@ -455,8 +455,16 @@ inline constexpr u32 kNoPage = 0xFFFFFFFFu;
 /// cascade (passes "terrain_shadow_<c>"). Built by the runtime from an ecs::Terrain.
 struct PbrTerrainData {
     static constexpr u32 kMaxLayers = 8;
+    static constexpr u32 kMaxControlLayers = 32;
     static constexpr u32 kMaxHoles = 8;
     rhi::TextureHandle heights{};            ///< R32_FLOAT, width x depth samples, meters (local Y)
+    /// Item 213: optional Terrain3D-style control map, R32_UINT width x depth (one texel per height
+    /// sample): base layer bits 27-31, overlay layer 22-26, overlay blend 14-21, hole bit 2. When valid
+    /// it replaces the splat maps and allows up to kMaxControlLayers layers (control_tiling_m); its
+    /// holes only cut the G-Buffer (CSM casters keep the ground).
+    rhi::TextureHandle control_map{};
+    bool control_holes = false; ///< some control texel has the hole bit (selects the discard variant)
+    std::array<f32, kMaxControlLayers> control_tiling_m{};
     std::array<rhi::TextureHandle, 2> splatmaps{}; ///< RGBA8 weights of layers 0-3 / 4-7 (UV = local XZ / extent)
     /// Layer arrays need array_size >= 2 (a single slice gets a plain 2D view).
     rhi::TextureHandle layer_albedo_height{}; ///< Texture2DArray RGBA8_SRGB: rgb albedo, a height

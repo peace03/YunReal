@@ -410,6 +410,8 @@ struct TerrainHole {
 
 /// Holes past this many valid ones are ignored by the renderer and the collider alike.
 inline constexpr u32 kMaxTerrainHoles = 8;
+/// Item 213: layer cap of a Terrain with a control map (5-bit layer ids).
+inline constexpr u32 kMaxTerrainControlLayers = 32;
 
 /// A hole is used only with finite min < max on both axes (invalid ones do not count toward the cap).
 [[nodiscard]] inline bool terrain_hole_valid(const TerrainHole& h) noexcept {
@@ -429,7 +431,11 @@ struct Terrain {
     f32 height_scale = 100.0f;
     f32 height_offset = 0.0f;
     std::vector<std::string> splatmaps; // RGBA8 weights, 1-2 maps (layers 0-3, 4-7)
-    std::vector<TerrainLayer> layers;   // 1-8
+    std::vector<TerrainLayer> layers;   // 1-8 (1-32 with control_map)
+    /// Item 213 (Phase E3, Terrain3D-style control map): raw 32-bit LE `.r32`, one texel per heightmap
+    /// sample: base layer = bits 27-31, overlay layer = 22-26, overlay blend = 14-21 (0-255), hole = bit 2
+    /// (other bits ignored). Set = up to 32 layers and `splatmaps` ignored; "" = the splat-map path.
+    std::string control_map;
     u32 cliff_layer = 0;
     f32 cliff_slope_threshold = 0.82f; // |N.y| below this switches to the triplanar cliff layer
     f32 blend_depth = 0.2f;
@@ -1135,6 +1141,42 @@ struct Destructible {
     f32 density_kg_m3 = 2500.0f;
     std::string material;                    ///< .yun.mat.json of the shards (empty = MeshRenderer's)
     bool broken = false;                     ///< live (saved)
+};
+
+/// Item 213 (Phase E3): streamed chunked SDF voxel volume meshed with Transvoxel (32^3-cell chunks, up to
+/// four LODs, sphere edits through MCP voxel.edit). An overlay for caves / diggable ground on top of the
+/// heightfield Terrain (cut the overlap with a TerrainHole). World space: the entity Transform is unused.
+/// shape: "terrain" (yr::noise height field carved by 3D cave noise) | "blob" (closed noisy sphere).
+struct VoxelVolume {
+    bool enabled = true;
+    std::string shape = "terrain";
+    f32 voxel_size_m = 0.5f;         ///< LOD0 sample spacing
+    u32 lod_count = 3;               ///< 1-4
+    f32 view_distance_m = 128.0f;    ///< x / z half extent of the streamed box around the camera
+    f32 lod_split_factor = 1.0f;     ///< a chunk splits while the camera is closer than this x its size
+    std::array<f32, 2> y_range_m{-32.0f, 64.0f};
+    u32 seed = 1337;
+    f32 base_height_m = 0.0f;
+    f32 height_amplitude_m = 16.0f;
+    f32 height_frequency = 0.006f;
+    u32 height_octaves = 4;
+    f32 cave_frequency = 0.03f;
+    f32 cave_threshold = 0.55f;      ///< >= 1: no caves
+    f32 cave_depth_m = 30.0f;
+    std::array<f32, 3> blob_center{0.0f, 0.0f, 0.0f};
+    f32 blob_radius_m = 20.0f;
+    f32 blob_noise_m = 4.0f;
+    std::string material;            ///< optional .yun.mat.json (albedo projected triplanar)
+    std::array<f32, 3> color{0.42f, 0.37f, 0.31f};
+    f32 roughness = 0.9f;
+    f32 triplanar_tiling_m = 4.0f;   ///< world size (m) of one albedo repeat
+    /// Transvoxel transition cell width (share of a cell, 0-0.5); 0 = cells in the chunk face.
+    f32 transition_width = 0.0f;
+    bool generate_collider = true;   ///< static mesh bodies for the shown LOD0 chunks
+    f32 friction = 0.7f;
+    u32 layer = 1u;                  ///< query layer bit mask of the colliders
+    u32 workers = 2;                 ///< meshing threads (1-16)
+    bool debug_lod_colors = false;   ///< tint chunks by LOD (LOD0 red, 1 green, 2 blue, 3 yellow)
 };
 
 /// Item 208 (Phase D1-d): drives a clue / deduction graph (`*.yun.narrative.json`, see
