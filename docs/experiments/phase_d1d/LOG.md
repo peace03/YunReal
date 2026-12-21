@@ -25,7 +25,7 @@
 | 검증 오류 | 0 | 슬라이스·캡처·perf_gate·시험 모두 **0** | 통과 |
 | 같은 입력 → 같은 내러티브 해시 | 같음 | 단위·런타임 시험에서 확인 | 통과 |
 | 구간별 시야선(`level.sightline` pass) | 통과 | 스캔 샷 구간만 통과, 탐색 카메라 구간은 단서가 화면 0.2% 미만 | 미달(IMPOSSIBLE 4) |
-| 기존 시험 | 통과 | 디버그 전체 시험 결과는 7절 | 7절 |
+| 기존 시험 | 통과 | 디버그 전체 **922/922**(`sdk/ts` `npm ci` 뒤, 7절) | 통과 |
 
 - 채택: 자체 JSON DAG(원본) + Ink 내보내기, BFS를 CI 기본·Z3를 큰 그래프용 병행, 우선순위 스택 카메라 + 스피어 캐스트 스프링 암.
 - 모든 새 기능은 기본 꺼짐이다. D1-d 컴포넌트가 없거나 꺼진 장면은 새 경로의 첫 검사에서 돌아가고 상태·질의·할당을 만들지 않는다.
@@ -148,7 +148,7 @@
 - 비트 동일([`results/bit_identity.json`](results/bit_identity.json), 1080p `lit`, 48 프레임): 기준 `7d808e9` vs 새 릴리스 — 경로 D D12(player, review_cam), 우프실론 core·v2·v3, Skyline 42 D1-a·D1-c(포렌식 컴포넌트 전부 켬) 각 2시점 = 12장 + 새 릴리스 재실행 12장 + 슬라이스 `_off` vs `_base` 3시점 = **27장 모두 0픽셀**.
 - perf_gate `pathd_ms1` 3회, 검증 레이어 켬([`results/perf_gate_new.log`](results/perf_gate_new.log), 기준 [`results/perf_gate_base_7d808e9.log`](results/perf_gate_base_7d808e9.log)): 새 player p50 13.49 / p99 16.01 ms, review_cam 13.44 / 15.72 ms, **PASS**. 같은 시각 기준 실행 player 13.64 / 17.40, review_cam 13.52 / 16.58 ms. 경로 D 에셋은 `prepare_path_d.ps1` + D7~D12 체인으로 git 제외 폴더에 다시 만들어 측정하고 지웠다.
 - 시험: `yr_narrative_tests` 470 단언 / 12 사례, 런타임 `[208]` 503 단언 / 3 사례, 런타임 `[forensics]` 225 / 2, ai_bridge `[208]` 통과(디버그, 검증 레이어 켬). 파이썬 `tools/narrative_verify/test_narrative_verify.py` 7 시험 통과(5.6 s), CLI `--engine both` 종료 코드 0(BFS 0.47 s, Z3 2.57 s).
-- 디버그 전체 시험(`scripts/build.ps1 -Preset windows-msvc-debug -Test`): DEBUG_FULL_RESULT
+- 디버그 전체 시험(`scripts/build.ps1 -Preset windows-msvc-debug -Test`): **922/922 통과**. 1차 실행은 870 통과·52 실패였는데, 실패 52건은 모두 TypeScript 스크립트·번들러·d.ts 시험이고 이 작업 트리에 `sdk/ts/node_modules`가 없어서였다. `npm ci` 뒤 `ctest --rerun-failed`로 52/52 통과. 지형 G-Buffer 2.0 ms 기존 실패는 이번에는 나오지 않았다.
 
 ## 8. 재현
 
