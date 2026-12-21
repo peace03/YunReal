@@ -15,7 +15,7 @@
 | TTS | CPU RTF ≤ 0.3 | ORT 기본(물리 코어 8) **0.259**(p50), 4스레드 0.342, 1스레드 0.720 → 기본 설정은 통과, 4스레드 고정은 미달(IMPOSSIBLE 3) |
 | `verify_wav` | 결함 100% 검출, 정상 20개 오탐 0, 재생성 ≤ 3회 | 결함 60개 **60/60 검출**(무음·클리핑·과레벨 각 20/20), 정상 20개 **오탐 0**, 재생성 **60/60 통과·최대 2회 시도** |
 | 한국어 TTS | — | 불가(Kokoro-82M에 한국어 음성 0개, IMPOSSIBLE 1) |
-| ML SFX | 상업 이용 확인 또는 로컬 전용 | 상업 이용 가능한 후보 0개 → 받지 않음(IMPOSSIBLE 2). 절차적 레시피 15종으로 대체 |
+| ML SFX | 상업 이용 확인 또는 로컬 전용 | 상업 이용 가능한 후보 0개 → 받지 않음(IMPOSSIBLE 2). 절차적 레시피 15종으로 대체. **항목 217 후속**: 오너 약관 동의 뒤 Stable Audio Open 1.0을 로컬에서만 실증(9절) → 게이트 1회 통과 **77%**(23/30), 생성 **0.22초/초**(절차 레시피의 약 1/126), 매출 조건부 약관 → 엔진 백엔드로 넣지 않음(IMPOSSIBLE 2-1) |
 | 옵션 끔/미사용 = 비트 동일 | 0픽셀 | 7장면 14시점 중 13시점 0픽셀. 남은 경로 D player는 실행 간 흔들림(기준끼리도 갈림, 6절) |
 | 경로 D D12 p50 · perf_gate · 검증 오류 · 기존 시험 · 라이선스 | 가드레일 | 6절 |
 
@@ -121,7 +121,71 @@ python -P docs/experiments/phase_e5/tools/bit_identity.py --base <9ada870 yunrea
 
 ## 8. 남은 문제
 
-- 한국어 TTS 없음(IMPOSSIBLE 1). ML SFX 없음(IMPOSSIBLE 2). 4스레드 고정 RTF 0.34(IMPOSSIBLE 3).
+- 한국어 TTS 없음(IMPOSSIBLE 1). ML SFX 없음(IMPOSSIBLE 2, 항목 217 로컬 실증 결과는 9절·IMPOSSIBLE 2-1). 4스레드 고정 RTF 0.34(IMPOSSIBLE 3).
 - 품질 게이트 예산이 측정 잡음(±0.1 ms) 근처라 경계에서 판정이 흔들린다. 장면별 예산은 경합 없는 GPU에서 다시 정하는 것이 좋다.
 - 시야선 보정은 가림체를 옆으로 미는 한 가지 규칙뿐이라 구조물(벽)이 가리면 고치지 못하고 보고만 한다(카메라 이동 규칙은 없음).
 - 라우팅 평가 문항과 스킬을 같은 작성자가 썼다(3절 편향).
+
+## 9. 항목 217 후속 — Stable Audio Open 1.0 로컬 ML SFX 실증(2026-12-22)
+
+- 조건: 오너가 Hugging Face에서 Stability AI Community License에 동의하고 로컬 `hf auth login`을 마친 뒤 진행했다. 토큰은 읽거나 기록하지 않았다. 가중치(`stabilityai/stable-audio-open-1.0` 커밋 `f21265c`, diffusers 형식만 5.0 GB: `transformer` 4.2 GB·`vae` 624 MB·`text_encoder`(T5-base) 439 MB·`projection_model`)는 저장소 밖 임시 폴더에 받았고, 측정이 끝난 뒤 venv·pip 캐시와 함께 지웠다. 원본 `model.ckpt`·`model.safetensors`(각 4.9 GB)는 받지 않았다. 저장소 커밋, 번들, 재배포는 하지 않았다.
+- 환경: RTX 3070 Laptop 8 GB(드라이버 621.47), 격리 venv(Python 3.10, torch 2.5.1+cu124, diffusers 0.31.0 `StableAudioPipeline`, transformers 4.46.3), fp16, 100스텝(모델 카드 기본), CFG 7.0, 부정 프롬프트 `low quality, distorted, noise, music`. ONNX 변환은 하지 않았다(아래 결론으로 엔진 경로에 넣을 이유가 없어짐).
+- 표본: 절차 레시피 15종(laser·coin·jump·powerup·explosion·hit·click·beep·alarm·whoosh·chime·footstep·wind·rain·impact)마다 영어 프롬프트 1개와 레시피 길이에 맞춘 1~5 s 요청을 넣었다. 시드는 11·23 두 개 → 창 방식마다 **30개**, 모두 60개다. 대조군은 같은 플레이어 세션에서 `audio.generate_sfx`(레시피 키워드, 같은 시드, `max_attempts: 1`, 캐시 끔)로 만든 30개다.
+- 창 방식 두 가지:
+  - `full` = diffusers 기본. 요청 길이와 상관없이 매번 최대 창(latent 1024 = 47.55 s)을 확산하고 디코드한 뒤 잘라낸다(`pipeline_stable_audio.py`의 `waveform_length = transformer.config.sample_size`).
+  - `fit` = 창을 요청 길이로 줄였다(latent를 16의 배수로 올림). `seconds_total` 조건은 그대로다.
+- 측정 도구: [`tools/e5_sao_generate.py`](tools/e5_sao_generate.py)(venv, 생성·시간·VRAM) → [`tools/e5_sao_gate.py`](tools/e5_sao_gate.py)(릴리스 `-DYR_ENABLE_AUDIO_GEN=ON` 플레이어의 `audio.verify_wav`) → [`results/sao_measure.json`](results/sao_measure.json). 음조 여부(`tonal`)는 `generate_sfx`가 자기 게이트에 쓰는 키워드 표를 그대로 따랐다.
+
+### 9.1 속도·VRAM
+
+| 항목 | `full`(diffusers 기본) | `fit`(창 = 요청 길이) | 절차 레시피(대조) |
+| :--- | ---: | ---: | ---: |
+| 클립 1개 생성 p50(최소~최대) | 34.7 s(27.7~43.7) | **8.93 s**(8.61~9.38) | 23.6 ms(최대 94.6) |
+| 생성 속도(오디오 초 / 생성 초, 30개 합계) | 0.056 | **0.224** | ≈ 28(28.0 s를 0.99 s에) |
+| 10 s 요청, 25 / 50 / 100스텝 | 0.94 / 0.57 / 0.35 | 3.55 / 1.93 / 0.94 | — |
+| torch 할당 피크 / 예약 피크 | 5,685 / **8,430 MiB** | 3,094 / 3,450 MiB | — |
+| nvidia-smi 사용량 피크(시작 전 대비) | 7,999 MiB(+7,430) | 4,256 MiB(+4,123) | — |
+| 모델 로드 | 7.8 s | 3.3 s(디스크 캐시 효과) | — |
+
+- `full`은 예약 피크(8,430 MiB)가 물리 VRAM(8,192 MiB)을 넘는다. Windows 공유 메모리로 넘쳐서야 끝났고, 클립 시간이 27.7~43.7 s로 흔들렸다. 8 GB 한도에서 diffusers 기본 경로는 쓸 수 없다. `fit`은 한도 안에 든다(가중치 fp16 2,621 MiB + 활성값).
+- `fit`의 클립 시간은 1 s 요청이든 5 s 요청이든 8.8~9.1 s로 거의 같다. 길이가 아니라 스텝 수(100스텝 × CFG 배치 2, 스텝당 약 87 ms)가 비용을 정한다. 스텝을 25로 줄이면 10 s 요청이 2.8 s(3.55초/초)까지 빨라지지만, 25·50스텝은 청취 비교용으로만 만들었고 게이트 판정은 하지 않았다.
+- 절차 레시피와 비교하면 `fit` 100스텝은 클립당 지연이 약 380배(8.93 s 대 23.6 ms), 처리량이 약 1/126이다. 게임 실행 중 즉석 생성에는 쓸 수 없다. 에디터에서 미리 만드는 오프라인 제작 도구로만 의미가 있다.
+
+### 9.2 WAV 품질 게이트(E5 `verify_wav`, 한 번 생성 기준)
+
+| | 원시 출력(모델 출력 그대로) | 피크 정규화(-3 dBFS, 이득만) |
+| :--- | ---: | ---: |
+| `full` 30개 | 15/30(50%) | 22/30(73%) |
+| `fit` 30개 | 7/30(23%) | **23/30(77%)** |
+| 절차 레시피 30개 | 첫 시도 **30/30**(내부 원시·완성 이중 게이트) | 저장 파일 **30/30** |
+
+- 원시 출력 실패 코드(60개 합계): `over_level` 34·`overs` 29·`too_loud` 11·`clipped` 10·`mostly_silent` 1. 피크가 풀스케일을 넘는 출력이 많다(최대 2.90 = +9.2 dBFS). 따라서 원시 출력을 그대로 쓸 수 없고, 엔진의 완성 처리(정규화·라우드니스 상한)를 반드시 거쳐야 한다.
+- 정규화 뒤에도 남는 실패 15개 중 11개가 `clipped`다. 같은 값이 이어지는 평탄 구간(flat-top)이 최대 253개로, 모델 출력 안에서 이미 잘린 파형이다. 이득을 바꿔도 없어지지 않는다. 그 밖의 실패 코드는 `too_loud` 3(alarm `full`이 -5.1·-5.9 LUFS, laser `fit`이 -7.8 LUFS)·`over_level` 1(click: 샘플 피크 -3 dBFS인데 트루 피크 -0.5 dBTP)·`mostly_silent` 1(click)이다.
+- 실패는 프롬프트에 몰린다. explosion과 wind는 창 두 가지 × 시드 두 개 = 4번 모두 `clipped`로 실패했다. 15종 중 한 번이라도 통과한 레시피는 13종이다. 시드를 바꿔 다시 만드는 E5 재생성 루프(최대 3회)는 시드 사이에 독립적인 실패에만 효과가 있으므로, 이 두 종은 고쳐지지 않을 가능성이 높다.
+- 플레이어 세션 검증 오류 0.
+
+### 9.3 약관 요지(Stability AI Community License, 2024-07-05판, 저장소 `LICENSE.md`)
+
+- 연구·비상업(취미, 평가·시험 포함) 이용은 무료다.
+- 상업 이용은 본인과 계열사의 **연 매출 합계가 미화 100만 달러 미만**일 때만 무료다. 상업 이용 시 https://stability.ai/community-license 에 **등록할 의무**가 있다. 매출이 100만 달러를 넘는 날 라이선스가 **자동 종료**되며, 그 뒤에는 엔터프라이즈 라이선스(Stability AI 재량)가 필요하다. 매출이 모델에서 나왔는지는 따지지 않는다.
+- 모델이나 파생물을 제3자에게 배포하면 다음 세 가지가 의무다. 약관 사본, "This Stability AI Model is licensed under the Stability AI Community License, Copyright © Stability AI Ltd. All Rights Reserved" 문구를 담은 Notice 파일, 그리고 관련 웹·UI·문서에 "Powered by Stability AI"를 눈에 띄게 표시하는 것.
+- 출력물은 (법이 허용하는 범위에서) 사용자 소유이고, 파생물 정의에서도 빠진다. 생성한 WAV만 게임에 넣는 것은 모델 배포가 아니다. 다만 그 출력을 만든 행위가 상업 목적이면 위 매출 조건과 등록 의무가 적용된다.
+- 다음도 의무다. AUP(허용 이용 정책)와 수출 통제법을 지켜야 하고, 출력물로 다른 기반 생성 모델을 학습하거나 개선하면 안 된다. Stability AI를 상대로 지식재산 소송을 내면 라이선스가 종료된다. Stability AI가 위반을 이유로 해지하면 모델과 파생물을 삭제해야 한다.
+- 이 요지는 법률 자문이 아니다. 상업 출시 전에는 오너가 최신 약관을 직접 확인해야 한다.
+
+### 9.4 결론
+
+- **엔진 백엔드로 넣지 않는다.** 근거는 세 가지다. (1) 8 GB에서 쓸 수 있는 `fit` 경로도 클립당 8.9 s, 0.22초/초로 절차 레시피보다 두 자릿수 이상 느리다. (2) 한 번 생성의 게이트 통과율이 77%로 절차 레시피(100%)에 못 미치고, 2종(explosion·wind)은 4번 모두 실패한다. (3) 약관이 매출 조건부(100만 달러 이상이면 자동 종료)이고 상업 이용 등록 의무가 있다. 가중치를 번들하면 Notice·표시 의무가 생기며, 1.2B 파라미터에 5 GB라 엔진 배포물에 넣기에도 맞지 않는다.
+- 엔진 코드, CMake 옵션, MCP 도구는 바꾸지 않았다. 추가한 것은 `docs/experiments` 아래 측정 스크립트 2개와 결과 JSON뿐이다. 이 스크립트는 빌드·시험·배포 대상이 아니고 엔진이 불러 쓰지도 않는다. 렌더·성능 경로는 그대로다.
+- 다시 쓸 수 있는 자리: 오너가 매출 조건과 등록을 받아들인다면, 에디터 밖 오프라인 제작 도구로 후보 WAV를 여러 개 만들고, E5 게이트(정규화 후)로 걸러 사람이 고르는 방식이 현실적이다. 결과 WAV는 일반 에셋으로 커밋하고 모델은 계속 로컬에만 둔다. 이때도 `fit` 창, 정규화·라우드니스 상한, 프롬프트별 재시도 상한이 필요하다.
+- 청취용 WAV(기존 파일 유지, 추가만): `C:\Users\yph20\AppData\Local\YunReal\phase_e5_shots\audio\`
+  - `ml_full_<레시피>.wav`·`ml_fit_<레시피>.wav` 각 15개: 시드 11, 피크 정규화, 32비트 float. 비교 대상은 같은 폴더의 절차 SFX `sfx_*`·`proc_*`다.
+  - `ml_sweep_{full,fit}_rain10s_{25,50,100}steps.wav`: 10 s 비, 스텝 수 비교, 원시 출력.
+
+```powershell
+# 재현(가중치·venv는 저장소 밖, 끝나면 삭제)
+hf download stabilityai/stable-audio-open-1.0 --local-dir <w> --include "model_index.json" "projection_model/*" "scheduler/*" "text_encoder/*" "tokenizer/*" "transformer/*" "vae/config.json" "vae/diffusion_pytorch_model.safetensors"
+<venv>\python -I docs/experiments/phase_e5/tools/e5_sao_generate.py --weights <w> --out docs/experiments/phase_e5/out/audio_ml --window full
+<venv>\python -I docs/experiments/phase_e5/tools/e5_sao_generate.py --weights <w> --out docs/experiments/phase_e5/out/audio_ml --window fit
+python -P docs/experiments/phase_e5/tools/e5_sao_gate.py
+```

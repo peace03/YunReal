@@ -2085,3 +2085,9 @@ SOFTWARE.
 
 - 저장소: https://github.com/mirli-ai/soundbox
 - 사용 범위: 항목 215 WAV 품질 게이트(`engine/audio_gen/src/wav_gate.cpp`·`generate.cpp`)가 "원시 출력과 후처리 출력을 따로 판정하고 실패하면 새 시드로 다시 생성" 패턴만 참고했습니다. 코드·모델 가중치는 가져오지 않았습니다(가중치는 저장소 `MODEL-WEIGHTS.md`에 따라 별도 라이선스).
+
+## stabilityai/stable-audio-open-1.0(가중치, 커밋 f21265c) — Stability AI Community License (로컬 실험 전용, 저장소·엔진·배포물 미포함)
+
+- 모델: https://huggingface.co/stabilityai/stable-audio-open-1.0 (게이트 저장소, 약관: https://huggingface.co/stabilityai/stable-audio-open-1.0/blob/main/LICENSE.md, 2024-07-05판)
+- 사용 범위: 항목 217 로컬 실증(`docs/experiments/phase_e5/tools/e5_sao_generate.py`·`e5_sao_gate.py`)만. 오너가 약관에 동의한 계정으로 저장소 밖 임시 폴더에 받아 격리 venv(PyTorch·diffusers)에서 돌렸고, 측정이 끝난 뒤 지웠습니다. 엔진 코드·빌드 산출물·배포 번들에는 가중치도, 이 모델을 부르는 코드도 없습니다.
+- 약관 요지: 연구·비상업 이용은 무료입니다. 상업 이용은 연 매출(계열사 합산) 미화 100만 달러 미만일 때만 무료이며 https://stability.ai/community-license 등록 의무가 있고, 넘으면 라이선스가 종료됩니다. 모델을 배포하면 약관 사본과 "This Stability AI Model is licensed under the Stability AI Community License, Copyright © Stability AI Ltd. All Rights Reserved" Notice, "Powered by Stability AI" 표시가 필요합니다. 출력물은 사용자 소유이며, 출력으로 다른 기반 생성 모델을 학습하는 것은 금지입니다. 결론과 수치는 `docs/experiments/phase_e5/LOG.md` 9절·`IMPOSSIBLE.md` 2-1에 있습니다(엔진 백엔드로 채택하지 않음).

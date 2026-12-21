@@ -42,6 +42,7 @@
 | Mirli soundbox | `6f5e0f9` | MIT | 패턴 참고만(코드 미포함) |
 | scenario-labs/skills | `2089362` | MIT(`skill-creator`는 Apache-2.0) | 구조만 참고, 문구·코드 복사 없음 |
 | ML SFX 모델 | — | 상업 이용 가능성 불명 | 확인되지 않으면 로컬 실증 전용, 배포·커밋 제외 |
+| Stable Audio Open 1.0(항목 217 후속) | `stabilityai/stable-audio-open-1.0` `f21265c`(diffusers 형식) | Stability AI Community License(연 매출 100만 달러 미만 상업 허용·등록 의무) | 오너 약관 동의 뒤 로컬 실증만. 저장소 밖 임시 폴더·격리 venv, 측정 후 삭제, 커밋·번들 금지(LOG 9절) |
 
 ## 4. 측정 계획
 
