@@ -1,0 +1,13 @@
+{
+  "version": "0",
+  "name": "e4_spark_fountain",
+  "prewarm_sec": 2.0,
+  "bounds": { "min": [-7.2, 0, -7.2], "max": [7.2, 14.4, 7.2] },
+  "layers": [
+    { "name": "l0_Sparks", "renderer": "sprite", "count": 2000, "lifetime_sec": 1.66667, "lifetime_jitter": 0.181818,
+      "emission": "continuous", "blend": "additive", "intensity": 3, "mask": "soft",
+      "emitter": { "shape": "sphere", "position": [0, 0, 0], "radius": 0.05, "direction": [0, 1, 0], "spread": 0.280438, "speed": [3.6, 7.2] },
+      "forces": { "gravity": [0, -9.72, 0] },
+      "size": [0.04, 0.04], "color_start": [1, 0.57758, 0.187821, 1], "color_end": [1, 0.0612461, 0.00699541, 0] }
+  ]
+}

@@ -1,0 +1,256 @@
+{
+ "format": "yr.matgraph",
+ "name": "e4_scratched_paint",
+ "seed": 11,
+ "size": 1024,
+ "nodes": [
+  {
+   "name": "paint_var",
+   "type": "noise",
+   "parameters": {
+    "noise": "opensimplex2",
+    "fractal": "fbm",
+    "octaves": 5,
+    "frequency": 3,
+    "gain": 0.5
+   }
+  },
+  {
+   "name": "pv01",
+   "type": "levels",
+   "parameters": {
+    "in_min": 0.25,
+    "in_max": 0.75
+   }
+  },
+  {
+   "name": "paint",
+   "type": "colorize",
+   "parameters": {
+    "gradient": [
+     {
+      "pos": 0.0,
+      "color": "#2d4a63"
+     },
+     {
+      "pos": 1.0,
+      "color": "#3e6180"
+     }
+    ]
+   }
+  },
+  {
+   "name": "scr_a",
+   "type": "scratches",
+   "parameters": {
+    "count": 90,
+    "length": [
+     0.05,
+     0.22
+    ],
+    "width": 0.0016,
+    "angle": 25,
+    "angle_jitter": 30,
+    "strength": [
+     0.5,
+     1.0
+    ],
+    "seed": 1
+   }
+  },
+  {
+   "name": "scr_b",
+   "type": "scratches",
+   "parameters": {
+    "count": 60,
+    "length": [
+     0.02,
+     0.1
+    ],
+    "width": 0.0011,
+    "angle": 0,
+    "angle_jitter": 180,
+    "strength": [
+     0.3,
+     0.8
+    ],
+    "seed": 2
+   }
+  },
+  {
+   "name": "scr",
+   "type": "blend",
+   "parameters": {
+    "mode": "max"
+   }
+  },
+  {
+   "name": "metal",
+   "type": "constant",
+   "parameters": {
+    "color": "#a9abad"
+   }
+  },
+  {
+   "name": "albedo",
+   "type": "blend",
+   "parameters": {
+    "mode": "mix"
+   }
+  },
+  {
+   "name": "rough_var",
+   "type": "levels",
+   "parameters": {
+    "in_min": 0.2,
+    "in_max": 0.8,
+    "out_min": 0.42,
+    "out_max": 0.6
+   }
+  },
+  {
+   "name": "rough",
+   "type": "blend",
+   "parameters": {
+    "mode": "mix"
+   }
+  },
+  {
+   "name": "rough_metal",
+   "type": "constant",
+   "parameters": {
+    "value": 0.22
+   }
+  },
+  {
+   "name": "height",
+   "type": "invert",
+   "parameters": {}
+  },
+  {
+   "name": "normal",
+   "type": "normal",
+   "parameters": {
+    "strength": 0.0025
+   }
+  },
+  {
+   "name": "out",
+   "type": "output",
+   "parameters": {
+    "roughness": 1.0,
+    "metallic": 1.0
+   }
+  }
+ ],
+ "connections": [
+  {
+   "from": "paint_var",
+   "from_port": 0,
+   "to": "pv01",
+   "to_port": 0
+  },
+  {
+   "from": "pv01",
+   "from_port": 0,
+   "to": "paint",
+   "to_port": 0
+  },
+  {
+   "from": "scr_a",
+   "from_port": 0,
+   "to": "scr",
+   "to_port": 0
+  },
+  {
+   "from": "scr_b",
+   "from_port": 0,
+   "to": "scr",
+   "to_port": 1
+  },
+  {
+   "from": "paint",
+   "from_port": 0,
+   "to": "albedo",
+   "to_port": 0
+  },
+  {
+   "from": "metal",
+   "from_port": 0,
+   "to": "albedo",
+   "to_port": 1
+  },
+  {
+   "from": "scr",
+   "from_port": 0,
+   "to": "albedo",
+   "to_port": 2
+  },
+  {
+   "from": "paint_var",
+   "from_port": 0,
+   "to": "rough_var",
+   "to_port": 0
+  },
+  {
+   "from": "rough_var",
+   "from_port": 0,
+   "to": "rough",
+   "to_port": 0
+  },
+  {
+   "from": "rough_metal",
+   "from_port": 0,
+   "to": "rough",
+   "to_port": 1
+  },
+  {
+   "from": "scr",
+   "from_port": 0,
+   "to": "rough",
+   "to_port": 2
+  },
+  {
+   "from": "scr",
+   "from_port": 0,
+   "to": "height",
+   "to_port": 0
+  },
+  {
+   "from": "height",
+   "from_port": 0,
+   "to": "normal",
+   "to_port": 0
+  },
+  {
+   "from": "albedo",
+   "from_port": 0,
+   "to": "out",
+   "to_port": 0
+  },
+  {
+   "from": "scr",
+   "from_port": 0,
+   "to": "out",
+   "to_port": 1
+  },
+  {
+   "from": "rough",
+   "from_port": 0,
+   "to": "out",
+   "to_port": 2
+  },
+  {
+   "from": "normal",
+   "from_port": 0,
+   "to": "out",
+   "to_port": 4
+  },
+  {
+   "from": "height",
+   "from_port": 0,
+   "to": "out",
+   "to_port": 6
+  }
+ ]
+}

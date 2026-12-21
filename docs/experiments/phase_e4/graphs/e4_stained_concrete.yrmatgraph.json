@@ -1,0 +1,252 @@
+{
+ "format": "yr.matgraph",
+ "name": "e4_stained_concrete",
+ "seed": 12,
+ "size": 1024,
+ "nodes": [
+  {
+   "name": "grain",
+   "type": "noise",
+   "parameters": {
+    "noise": "opensimplex2",
+    "fractal": "fbm",
+    "octaves": 6,
+    "frequency": 8,
+    "gain": 0.55
+   }
+  },
+  {
+   "name": "cells",
+   "type": "noise",
+   "parameters": {
+    "noise": "cellular",
+    "fractal": "none",
+    "frequency": 6,
+    "cellular_return": "distance2_sub"
+   }
+  },
+  {
+   "name": "base_mix",
+   "type": "blend",
+   "parameters": {
+    "mode": "overlay",
+    "amount": 0.5
+   }
+  },
+  {
+   "name": "base_h",
+   "type": "levels",
+   "parameters": {
+    "in_min": 0.2,
+    "in_max": 0.8
+   }
+  },
+  {
+   "name": "base",
+   "type": "colorize",
+   "parameters": {
+    "gradient": [
+     {
+      "pos": 0.0,
+      "color": "#77746e"
+     },
+     {
+      "pos": 1.0,
+      "color": "#a19d95"
+     }
+    ]
+   }
+  },
+  {
+   "name": "rings",
+   "type": "spots",
+   "parameters": {
+    "count": 14,
+    "radius": [
+     0.05,
+     0.16
+    ],
+    "softness": 0.35,
+    "ring": 0.75,
+    "strength": [
+     0.7,
+     1.0
+    ],
+    "seed": 3
+   }
+  },
+  {
+   "name": "blotch",
+   "type": "spots",
+   "parameters": {
+    "count": 24,
+    "radius": [
+     0.03,
+     0.09
+    ],
+    "softness": 0.9,
+    "ring": 0.0,
+    "strength": [
+     0.5,
+     0.9
+    ],
+    "seed": 4
+   }
+  },
+  {
+   "name": "stain",
+   "type": "blend",
+   "parameters": {
+    "mode": "max"
+   }
+  },
+  {
+   "name": "stain_warp",
+   "type": "warp",
+   "parameters": {
+    "strength": 0.02
+   }
+  },
+  {
+   "name": "dark",
+   "type": "constant",
+   "parameters": {
+    "color": "#3a352e"
+   }
+  },
+  {
+   "name": "albedo",
+   "type": "blend",
+   "parameters": {
+    "mode": "mix",
+    "amount": 0.9
+   }
+  },
+  {
+   "name": "rough",
+   "type": "levels",
+   "parameters": {
+    "in_min": 0.0,
+    "in_max": 1.0,
+    "out_min": 0.9,
+    "out_max": 0.62
+   }
+  },
+  {
+   "name": "normal",
+   "type": "normal",
+   "parameters": {
+    "strength": 0.004
+   }
+  },
+  {
+   "name": "out",
+   "type": "output",
+   "parameters": {}
+  }
+ ],
+ "connections": [
+  {
+   "from": "grain",
+   "from_port": 0,
+   "to": "base_mix",
+   "to_port": 0
+  },
+  {
+   "from": "cells",
+   "from_port": 0,
+   "to": "base_mix",
+   "to_port": 1
+  },
+  {
+   "from": "base_mix",
+   "from_port": 0,
+   "to": "base_h",
+   "to_port": 0
+  },
+  {
+   "from": "base_h",
+   "from_port": 0,
+   "to": "base",
+   "to_port": 0
+  },
+  {
+   "from": "rings",
+   "from_port": 0,
+   "to": "stain",
+   "to_port": 0
+  },
+  {
+   "from": "blotch",
+   "from_port": 0,
+   "to": "stain",
+   "to_port": 1
+  },
+  {
+   "from": "stain",
+   "from_port": 0,
+   "to": "stain_warp",
+   "to_port": 0
+  },
+  {
+   "from": "grain",
+   "from_port": 0,
+   "to": "stain_warp",
+   "to_port": 1
+  },
+  {
+   "from": "base",
+   "from_port": 0,
+   "to": "albedo",
+   "to_port": 0
+  },
+  {
+   "from": "dark",
+   "from_port": 0,
+   "to": "albedo",
+   "to_port": 1
+  },
+  {
+   "from": "stain_warp",
+   "from_port": 0,
+   "to": "albedo",
+   "to_port": 2
+  },
+  {
+   "from": "stain_warp",
+   "from_port": 0,
+   "to": "rough",
+   "to_port": 0
+  },
+  {
+   "from": "base_h",
+   "from_port": 0,
+   "to": "normal",
+   "to_port": 0
+  },
+  {
+   "from": "albedo",
+   "from_port": 0,
+   "to": "out",
+   "to_port": 0
+  },
+  {
+   "from": "rough",
+   "from_port": 0,
+   "to": "out",
+   "to_port": 2
+  },
+  {
+   "from": "normal",
+   "from_port": 0,
+   "to": "out",
+   "to_port": 4
+  },
+  {
+   "from": "base_h",
+   "from_port": 0,
+   "to": "out",
+   "to_port": 6
+  }
+ ]
+}

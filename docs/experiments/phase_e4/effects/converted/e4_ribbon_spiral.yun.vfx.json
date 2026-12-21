@@ -1,0 +1,18 @@
+{
+  "version": "0",
+  "name": "e4_ribbon_spiral",
+  "prewarm_sec": 2.0,
+  "bounds": { "min": [-0.6, 0, -0.6], "max": [0.6, 1.2, 0.6] },
+  "layers": [
+    { "name": "l0_RibbonL", "renderer": "ribbon", "count": 2, "lifetime_sec": 0.666667, "lifetime_jitter": 0,
+      "emission": "continuous", "blend": "additive", "intensity": 2, "mask": "soft",
+      "emitter": { "shape": "point", "position": [0.6, 0, 0], "radius": 0, "direction": [0, 1, 0], "spread": 0, "speed": [1.2, 1.2] },
+      "forces": { "gravity": [0, 0, 0] },
+      "size": [0.14, 0.14], "color_start": [0.187821, 0.715694, 1, 1], "color_end": [0.021219, 0.102242, 1, 0], "ribbon_points": 40 },
+    { "name": "l1_RibbonR", "renderer": "ribbon", "count": 2, "lifetime_sec": 0.666667, "lifetime_jitter": 0,
+      "emission": "continuous", "blend": "additive", "intensity": 2, "mask": "soft",
+      "emitter": { "shape": "point", "position": [-0.6, 0, 0], "radius": 0, "direction": [0, 1, 0], "spread": 0, "speed": [1.2, 1.2] },
+      "forces": { "gravity": [0, 0, 0] },
+      "size": [0.14, 0.14], "color_start": [0.187821, 0.715694, 1, 1], "color_end": [0.021219, 0.102242, 1, 0], "ribbon_points": 40 }
+  ]
+}

@@ -1,0 +1,270 @@
+{
+ "format": "yr.matgraph",
+ "name": "e4_rust",
+ "seed": 15,
+ "size": 1024,
+ "nodes": [
+  {
+   "name": "patch",
+   "type": "noise",
+   "parameters": {
+    "noise": "opensimplex2",
+    "fractal": "fbm",
+    "octaves": 6,
+    "frequency": 3,
+    "gain": 0.55,
+    "tile": 1
+   }
+  },
+  {
+   "name": "detail",
+   "type": "noise",
+   "parameters": {
+    "noise": "opensimplex2",
+    "fractal": "fbm",
+    "octaves": 5,
+    "frequency": 24,
+    "gain": 0.5,
+    "tile": 1,
+    "seed": 5
+   }
+  },
+  {
+   "name": "dw",
+   "type": "levels",
+   "parameters": {
+    "in_min": 0.2,
+    "in_max": 0.8
+   }
+  },
+  {
+   "name": "patch_w",
+   "type": "warp",
+   "parameters": {
+    "strength": 0.03
+   }
+  },
+  {
+   "name": "rust_m",
+   "type": "smoothstep",
+   "parameters": {
+    "edge0": 0.47,
+    "edge1": 0.62
+   }
+  },
+  {
+   "name": "pits",
+   "type": "spots",
+   "parameters": {
+    "count": 160,
+    "radius": [
+     0.004,
+     0.012
+    ],
+    "softness": 0.6,
+    "strength": [
+     0.5,
+     1.0
+    ],
+    "seed": 6
+   }
+  },
+  {
+   "name": "mask",
+   "type": "blend",
+   "parameters": {
+    "mode": "max",
+    "amount": 0.8
+   }
+  },
+  {
+   "name": "rust_col",
+   "type": "colorize",
+   "parameters": {
+    "gradient": [
+     {
+      "pos": 0.0,
+      "color": "#3b1d0e"
+     },
+     {
+      "pos": 0.55,
+      "color": "#7a3a16"
+     },
+     {
+      "pos": 1.0,
+      "color": "#b5662a"
+     }
+    ]
+   }
+  },
+  {
+   "name": "steel",
+   "type": "constant",
+   "parameters": {
+    "color": "#7d8084"
+   }
+  },
+  {
+   "name": "albedo",
+   "type": "blend",
+   "parameters": {
+    "mode": "mix"
+   }
+  },
+  {
+   "name": "metal",
+   "type": "invert",
+   "parameters": {}
+  },
+  {
+   "name": "rough",
+   "type": "levels",
+   "parameters": {
+    "in_min": 0.0,
+    "in_max": 1.0,
+    "out_min": 0.35,
+    "out_max": 0.92
+   }
+  },
+  {
+   "name": "height",
+   "type": "levels",
+   "parameters": {
+    "in_min": 0.0,
+    "in_max": 1.0,
+    "out_min": 0.5,
+    "out_max": 0.42
+   }
+  },
+  {
+   "name": "normal",
+   "type": "normal",
+   "parameters": {
+    "strength": 0.025
+   }
+  },
+  {
+   "name": "out",
+   "type": "output",
+   "parameters": {
+    "metallic": 1.0
+   }
+  }
+ ],
+ "connections": [
+  {
+   "from": "detail",
+   "from_port": 0,
+   "to": "dw",
+   "to_port": 0
+  },
+  {
+   "from": "patch",
+   "from_port": 0,
+   "to": "patch_w",
+   "to_port": 0
+  },
+  {
+   "from": "dw",
+   "from_port": 0,
+   "to": "patch_w",
+   "to_port": 1
+  },
+  {
+   "from": "patch_w",
+   "from_port": 0,
+   "to": "rust_m",
+   "to_port": 0
+  },
+  {
+   "from": "rust_m",
+   "from_port": 0,
+   "to": "mask",
+   "to_port": 0
+  },
+  {
+   "from": "pits",
+   "from_port": 0,
+   "to": "mask",
+   "to_port": 1
+  },
+  {
+   "from": "dw",
+   "from_port": 0,
+   "to": "rust_col",
+   "to_port": 0
+  },
+  {
+   "from": "steel",
+   "from_port": 0,
+   "to": "albedo",
+   "to_port": 0
+  },
+  {
+   "from": "rust_col",
+   "from_port": 0,
+   "to": "albedo",
+   "to_port": 1
+  },
+  {
+   "from": "mask",
+   "from_port": 0,
+   "to": "albedo",
+   "to_port": 2
+  },
+  {
+   "from": "mask",
+   "from_port": 0,
+   "to": "metal",
+   "to_port": 0
+  },
+  {
+   "from": "mask",
+   "from_port": 0,
+   "to": "rough",
+   "to_port": 0
+  },
+  {
+   "from": "mask",
+   "from_port": 0,
+   "to": "height",
+   "to_port": 0
+  },
+  {
+   "from": "height",
+   "from_port": 0,
+   "to": "normal",
+   "to_port": 0
+  },
+  {
+   "from": "albedo",
+   "from_port": 0,
+   "to": "out",
+   "to_port": 0
+  },
+  {
+   "from": "metal",
+   "from_port": 0,
+   "to": "out",
+   "to_port": 1
+  },
+  {
+   "from": "rough",
+   "from_port": 0,
+   "to": "out",
+   "to_port": 2
+  },
+  {
+   "from": "normal",
+   "from_port": 0,
+   "to": "out",
+   "to_port": 4
+  },
+  {
+   "from": "height",
+   "from_port": 0,
+   "to": "out",
+   "to_port": 6
+  }
+ ]
+}

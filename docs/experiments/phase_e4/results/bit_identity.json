@@ -1,0 +1,326 @@
+{
+ "capture": "1920x1080, render.capture_aov lit, 48 frames",
+ "results": [
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base vs new",
+   "camera": "player",
+   "max": 1,
+   "sum": 30,
+   "pixels_differing": 28
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base vs new",
+   "camera": "review_cam",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "new vs new (rerun)",
+   "camera": "player",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "new vs new (rerun)",
+   "camera": "review_cam",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base vs OFF build",
+   "camera": "player",
+   "max": 1,
+   "sum": 30,
+   "pixels_differing": 28
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base vs OFF build",
+   "camera": "review_cam",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "samples/upsilon/upsilon_core.yun.scene.json",
+   "pair": "base vs new",
+   "camera": "ViewEntry",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "samples/upsilon/upsilon_core.yun.scene.json",
+   "pair": "base vs new",
+   "camera": "ViewDoorApproach",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "samples/upsilon/upsilon_core.yun.scene.json",
+   "pair": "new vs new (rerun)",
+   "camera": "ViewEntry",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "samples/upsilon/upsilon_core.yun.scene.json",
+   "pair": "new vs new (rerun)",
+   "camera": "ViewDoorApproach",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "samples/upsilon/upsilon_core.yun.scene.json",
+   "pair": "base vs OFF build",
+   "camera": "ViewEntry",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "samples/upsilon/upsilon_core.yun.scene.json",
+   "pair": "base vs OFF build",
+   "camera": "ViewDoorApproach",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "samples/skyline42/skyline42_d1a.yun.scene.json",
+   "pair": "base vs new",
+   "camera": "Camera",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "samples/skyline42/skyline42_d1a.yun.scene.json",
+   "pair": "base vs new",
+   "camera": "ViewDoor",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "samples/skyline42/skyline42_d1a.yun.scene.json",
+   "pair": "new vs new (rerun)",
+   "camera": "Camera",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "samples/skyline42/skyline42_d1a.yun.scene.json",
+   "pair": "new vs new (rerun)",
+   "camera": "ViewDoor",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "samples/skyline42/skyline42_d1a.yun.scene.json",
+   "pair": "base vs OFF build",
+   "camera": "Camera",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "samples/skyline42/skyline42_d1a.yun.scene.json",
+   "pair": "base vs OFF build",
+   "camera": "ViewDoor",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/cheap_fake_rendering/scenes/fx_fire_particles.yun.scene.json",
+   "pair": "base vs new",
+   "camera": "default",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/cheap_fake_rendering/scenes/fx_fire_particles.yun.scene.json",
+   "pair": "new vs new (rerun)",
+   "camera": "default",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/cheap_fake_rendering/scenes/fx_fire_particles.yun.scene.json",
+   "pair": "base vs OFF build",
+   "camera": "default",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/cheap_fake_rendering/scenes/fx_smoke8.yun.scene.json",
+   "pair": "base vs new",
+   "camera": "default",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/cheap_fake_rendering/scenes/fx_smoke8.yun.scene.json",
+   "pair": "new vs new (rerun)",
+   "camera": "default",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/cheap_fake_rendering/scenes/fx_smoke8.yun.scene.json",
+   "pair": "base vs OFF build",
+   "camera": "default",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/phase_e4/scenes/e4_none.yun.scene.json",
+   "pair": "base vs new",
+   "camera": "default",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/phase_e4/scenes/e4_none.yun.scene.json",
+   "pair": "new vs new (rerun)",
+   "camera": "default",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/phase_e4/scenes/e4_none.yun.scene.json",
+   "pair": "base vs OFF build",
+   "camera": "default",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/phase_e4/scenes/e4_trio_converted.yun.scene.json",
+   "pair": "base vs new",
+   "camera": "default",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/phase_e4/scenes/e4_trio_converted.yun.scene.json",
+   "pair": "new vs new (rerun)",
+   "camera": "default",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/phase_e4/scenes/e4_trio_converted.yun.scene.json",
+   "pair": "base vs OFF build",
+   "camera": "default",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base vs base (rerun 1, cold-start check)",
+   "camera": "player",
+   "max": 1,
+   "sum": 30,
+   "pixels_differing": 28
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base vs base (rerun 1, cold-start check)",
+   "camera": "review_cam",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base vs base (rerun 2, cold-start check)",
+   "camera": "player",
+   "max": 1,
+   "sum": 30,
+   "pixels_differing": 28
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base vs base (rerun 2, cold-start check)",
+   "camera": "review_cam",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base rerun 1 vs new",
+   "camera": "player",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base rerun 1 vs new",
+   "camera": "review_cam",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base rerun 2 vs new",
+   "camera": "player",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base rerun 2 vs new",
+   "camera": "review_cam",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base rerun 1 vs OFF build",
+   "camera": "player",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base rerun 1 vs OFF build",
+   "camera": "review_cam",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  }
+ ],
+ "note": "pathd_d12 player: the first base capture (cold start, 39 s load) differs by 28 px (max 1) from every later capture, including two more base captures; base reruns equal the new and OFF builds exactly."
+}

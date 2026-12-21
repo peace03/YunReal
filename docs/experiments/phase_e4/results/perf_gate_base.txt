@@ -1,0 +1,8 @@
+run 1 pathd_d12_player: p50 13.35 p99 13.94 max 14.49 ms, heap p99 5574 allocs, bg 0%
+run 1 pathd_d12_review_cam: p50 13.36 p99 14.16 max 14.24 ms, heap p99 5574 allocs, bg 0%
+run 2 pathd_d12_player: p50 13.51 p99 14.46 max 16.04 ms, heap p99 5574 allocs, bg 0%
+run 2 pathd_d12_review_cam: p50 13.38 p99 14.18 max 14.92 ms, heap p99 5574 allocs, bg 0%
+run 3 pathd_d12_player: p50 13.53 p99 14.42 max 14.48 ms, heap p99 5574 allocs, bg 0%
+run 3 pathd_d12_review_cam: p50 13.36 p99 14.41 max 15.25 ms, heap p99 5574 allocs, bg 0%
+PASS pathd_d12_player: p50_ms 13.51, p95_ms 13.86, p99_ms 14.42, max_ms 14.49, p99_over_p50 1.07, hitch_pct 0.00, heap_allocs_p50 5287.00, heap_allocs_p99 5574.00, heap_allocs_max 5574.00, heap_bytes_p99 3421381.00, pipelines_steady 0.00, validation_errors 0.00
+PASS pathd_d12_review_cam: p50_ms 13.36, p95_ms 13.83, p99_ms 14.18, max_ms 14.92, p99_over_p50 1.06, hitch_pct 0.00, heap_allocs_p50 5287.00, heap_allocs_p99 5574.00, heap_allocs_max 5574.00, heap_bytes_p99 3421861.00, pipelines_steady 0.00, validation_errors 0.00

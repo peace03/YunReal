@@ -1,0 +1,169 @@
+{
+ "$schema": "../../../../schemas/yun.scene.schema.json",
+ "version": "1.0",
+ "settings": {
+  "fixed_dt": 0.016666668,
+  "seed": 42,
+  "gravity": [
+   0,
+   -9.81,
+   0
+  ]
+ },
+ "entities": [
+  {
+   "id": "front_cam",
+   "name": "front_cam",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      1.7,
+      6.5
+     ],
+     "rotation_euler_deg": [
+      -8,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Camera": {
+     "fov_deg": 55,
+     "near_plane": 0.1,
+     "far_plane": 500,
+     "primary": true
+    }
+   }
+  },
+  {
+   "id": "sun",
+   "name": "sun",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      10,
+      0
+     ],
+     "rotation_euler_deg": [
+      -12,
+      150,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "DirectionalLight": {
+     "color": [
+      1,
+      0.8,
+      0.65
+     ],
+     "intensity_lux": 1500,
+     "cast_shadows": true
+    }
+   }
+  },
+  {
+   "id": "sky",
+   "name": "sky",
+   "components": {
+    "SkyAtmosphere": {
+     "sun_intensity": 1
+    }
+   }
+  },
+  {
+   "id": "ground",
+   "name": "ground",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      -0.5,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      40,
+      1,
+      40
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "wall",
+   "name": "wall",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      2,
+      -4
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      14,
+      4,
+      0.5
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  },
+  {
+   "id": "pillar",
+   "name": "pillar",
+   "components": {
+    "Transform": {
+     "position": [
+      1.2,
+      0.75,
+      0.6
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      0.4,
+      1.5,
+      0.4
+     ]
+    },
+    "MeshRenderer": {
+     "mesh": "procedural://cube",
+     "cast_shadows": true,
+     "visible": true
+    }
+   }
+  }
+ ]
+}

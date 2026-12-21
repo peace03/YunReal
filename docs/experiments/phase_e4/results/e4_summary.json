@@ -1,0 +1,1635 @@
+{
+ "effekseer": {
+  "e4_none": {
+   "profile": {
+    "p50_ms": 2.7137,
+    "p95_ms": 3.5668,
+    "gpu_ms": 2.116927915949418,
+    "cpu_ms": 4.8577,
+    "effekseer_draw_ms": null,
+    "effekseer_draw_samples": null,
+    "vfx_ms": null,
+    "vram_used_mb": 8018,
+    "validation_errors": 0,
+    "validation_layer_active": true,
+    "passes": {
+     "csm_cascade_0": 0.024031998691498302,
+     "csm_cascade_1": 0.02761599898803979,
+     "csm_cascade_2": 0.011776000064855907,
+     "csm_cascade_3": 0.0111680001282366,
+     "pbr_gbuffer": 0.23247998615261167,
+     "pbr_gtao": 0.30195197905413806,
+     "pbr_deferred_lighting": 0.5142719601280987,
+     "PostFx_Sky": 0.3180479980073869,
+     "PostFx_VolumetricFogInject": 0.042687999666668475,
+     "PostFx_VolumetricFogIntegrate": 0.03398400076548569,
+     "PostFx_VolumetricFogApply": 0.07561600068584085,
+     "PostFx_TAA": 0.2586880000308156,
+     "PostFx_BloomPrefilter": 0.03167999966535717,
+     "PostFx_BloomDown": 0.02790399935292953,
+     "PostFx_BloomUp": 0.04505599736148724,
+     "PostFx_TonemapAgX": 0.16368000069633126
+    }
+   },
+   "status_after_capture": {
+    "available": true,
+    "initialized": false,
+    "failed": false,
+    "playing": 0,
+    "instances": 0,
+    "loaded_effects": 0,
+    "pipelines": 0,
+    "prewarm_pipelines": 0,
+    "draw_calls": 0,
+    "draw_vertices": 0,
+    "update_ms": 0,
+    "record_ms": 0,
+    "load_ms": 0,
+    "draw_wait_ms": 0,
+    "draw_sets_ms": 0,
+    "heap_bytes": 0,
+    "heap_peak_bytes": 0,
+    "frames": 0
+   },
+   "status_after_profile": {
+    "available": true,
+    "initialized": false,
+    "failed": false,
+    "playing": 0,
+    "instances": 0,
+    "loaded_effects": 0,
+    "pipelines": 0,
+    "prewarm_pipelines": 0,
+    "draw_calls": 0,
+    "draw_vertices": 0,
+    "update_ms": 0,
+    "record_ms": 0,
+    "load_ms": 0,
+    "draw_wait_ms": 0,
+    "draw_sets_ms": 0,
+    "heap_bytes": 0,
+    "heap_peak_bytes": 0,
+    "frames": 0
+   },
+   "stderr_validation_lines": 0,
+   "capture": "docs/experiments/phase_e4/out/cap/e4_none/lit.png"
+  },
+  "e4_one": {
+   "profile": {
+    "p50_ms": 3.3249,
+    "p95_ms": 5.3428,
+    "gpu_ms": 2.025951966516004,
+    "cpu_ms": 6.2692,
+    "effekseer_draw_ms": 0.057247998483944684,
+    "effekseer_draw_samples": [
+     0.05718399916077033,
+     0.057055996876442805,
+     0.056831999245332554,
+     0.05839999721501954,
+     0.05747199975303374,
+     0.057215998822357506,
+     0.05839999721501954,
+     0.05747199975303374,
+     0.057247998483944684
+    ],
+    "vfx_ms": null,
+    "vram_used_mb": 8018,
+    "validation_errors": 0,
+    "validation_layer_active": true,
+    "passes": {
+     "csm_cascade_0": 0.021472000298672356,
+     "csm_cascade_1": 0.01820800025598146,
+     "csm_cascade_2": 0.010431999726279173,
+     "csm_cascade_3": 0.00956799976847833,
+     "pbr_gbuffer": 0.20899198716506362,
+     "pbr_gtao": 0.2884799905586988,
+     "pbr_deferred_lighting": 0.46700797975063324,
+     "PostFx_Sky": 0.285696005448699,
+     "PostFx_VolumetricFogInject": 0.040192000597016886,
+     "PostFx_VolumetricFogIntegrate": 0.03353599822730757,
+     "PostFx_VolumetricFogApply": 0.06944000051589683,
+     "effekseer_draw": 0.057247998483944684,
+     "PostFx_TAA": 0.23843199596740305,
+     "PostFx_BloomPrefilter": 0.029471999368979596,
+     "PostFx_BloomDown": 0.02476799954820308,
+     "PostFx_BloomUp": 0.04166399980931601,
+     "PostFx_TonemapAgX": 0.15014399832580239
+    }
+   },
+   "status_after_capture": {
+    "available": true,
+    "initialized": true,
+    "failed": false,
+    "playing": 1,
+    "instances": 2002,
+    "loaded_effects": 1,
+    "pipelines": 1,
+    "prewarm_pipelines": 1,
+    "draw_calls": 1,
+    "draw_vertices": 8004,
+    "update_ms": 0.4434,
+    "record_ms": 1.1705,
+    "load_ms": 2.908,
+    "draw_wait_ms": 0,
+    "draw_sets_ms": 0.949,
+    "heap_bytes": 68480384,
+    "heap_peak_bytes": 68480384,
+    "frames": 120
+   },
+   "status_after_profile": {
+    "available": true,
+    "initialized": true,
+    "failed": false,
+    "playing": 1,
+    "instances": 1995,
+    "loaded_effects": 1,
+    "pipelines": 1,
+    "prewarm_pipelines": 1,
+    "draw_calls": 1,
+    "draw_vertices": 7976,
+    "update_ms": 0.3614,
+    "record_ms": 0.843,
+    "load_ms": 2.908,
+    "draw_wait_ms": 0,
+    "draw_sets_ms": 0.715,
+    "heap_bytes": 68480384,
+    "heap_peak_bytes": 68480384,
+    "frames": 670
+   },
+   "stderr_validation_lines": 0,
+   "capture": "docs/experiments/phase_e4/out/cap/e4_one/lit.png"
+  },
+  "e4_ten": {
+   "profile": {
+    "p50_ms": 8.95,
+    "p95_ms": 11.5853,
+    "gpu_ms": 2.2998719325642014,
+    "cpu_ms": 8.9952,
+    "effekseer_draw_ms": 0.23935998615343124,
+    "effekseer_draw_samples": [
+     0.23859199427533895,
+     0.24108799698296934,
+     0.24015999224502593,
+     0.2378559875069186,
+     0.23993599461391568,
+     0.23935998615343124,
+     0.23878399224486202,
+     0.24153599224518985,
+     0.23891199089121073
+    ],
+    "vfx_ms": null,
+    "vram_used_mb": 8018,
+    "validation_errors": 0,
+    "validation_layer_active": true,
+    "passes": {
+     "csm_cascade_0": 0.021407999156508595,
+     "csm_cascade_1": 0.017856000340543687,
+     "csm_cascade_2": 0.009919999683916103,
+     "csm_cascade_3": 0.009375999979965854,
+     "pbr_gbuffer": 0.21532799291890115,
+     "pbr_gtao": 0.38377600139938295,
+     "pbr_deferred_lighting": 0.46092798584140837,
+     "PostFx_Sky": 0.2835199993569404,
+     "PostFx_VolumetricFogInject": 0.04591999822878279,
+     "PostFx_VolumetricFogIntegrate": 0.03228800051147118,
+     "PostFx_VolumetricFogApply": 0.06780799594707787,
+     "effekseer_draw": 0.23935998615343124,
+     "PostFx_TAA": 0.2676800068002194,
+     "PostFx_BloomPrefilter": 0.02867199873435311,
+     "PostFx_BloomDown": 0.023935999251989415,
+     "PostFx_BloomUp": 0.046367999175345176,
+     "PostFx_TonemapAgX": 0.14655999257229269
+    }
+   },
+   "status_after_capture": {
+    "available": true,
+    "initialized": true,
+    "failed": false,
+    "playing": 10,
+    "instances": 8566,
+    "loaded_effects": 3,
+    "pipelines": 1,
+    "prewarm_pipelines": 1,
+    "draw_calls": 3,
+    "draw_vertices": 40200,
+    "update_ms": 2.0544,
+    "record_ms": 5.0999,
+    "load_ms": 5.087300000000001,
+    "draw_wait_ms": 0.001,
+    "draw_sets_ms": 4.619,
+    "heap_bytes": 68528836,
+    "heap_peak_bytes": 68536516,
+    "frames": 120
+   },
+   "status_after_profile": {
+    "available": true,
+    "initialized": true,
+    "failed": false,
+    "playing": 10,
+    "instances": 8588,
+    "loaded_effects": 3,
+    "pipelines": 1,
+    "prewarm_pipelines": 1,
+    "draw_calls": 3,
+    "draw_vertices": 40288,
+    "update_ms": 1.7181,
+    "record_ms": 3.8971,
+    "load_ms": 5.087300000000001,
+    "draw_wait_ms": 0.001,
+    "draw_sets_ms": 3.596,
+    "heap_bytes": 68528836,
+    "heap_peak_bytes": 68536516,
+    "frames": 670
+   },
+   "stderr_validation_lines": 0,
+   "capture": "docs/experiments/phase_e4/out/cap/e4_ten/lit.png"
+  },
+  "e4_trio": {
+   "profile": {
+    "p50_ms": 3.3653,
+    "p95_ms": 4.6173,
+    "gpu_ms": 2.0404799472544255,
+    "cpu_ms": 5.4032,
+    "effekseer_draw_ms": 0.07193599594756961,
+    "effekseer_draw_samples": [
+     0.07216000085463747,
+     0.07155200000852346,
+     0.07254399679368362,
+     0.07110399747034535,
+     0.07251199713209644,
+     0.07126399577828124,
+     0.0721280011930503,
+     0.07193599594756961,
+     0.07126399577828124
+    ],
+    "vfx_ms": null,
+    "vram_used_mb": 8018,
+    "validation_errors": 0,
+    "validation_layer_active": true,
+    "passes": {
+     "csm_cascade_0": 0.022047999664209783,
+     "csm_cascade_1": 0.02671999936865177,
+     "csm_cascade_2": 0.010687999747460708,
+     "csm_cascade_3": 0.010431999726279173,
+     "pbr_gbuffer": 0.2167999919038266,
+     "pbr_gtao": 0.28479998582042754,
+     "pbr_deferred_lighting": 0.47942399396561086,
+     "PostFx_Sky": 0.29414400341920555,
+     "PostFx_VolumetricFogInject": 0.03929599915863946,
+     "PostFx_VolumetricFogIntegrate": 0.032640000426908955,
+     "PostFx_VolumetricFogApply": 0.07065599493216723,
+     "effekseer_draw": 0.07193599594756961,
+     "PostFx_TAA": 0.2377279888605699,
+     "PostFx_BloomPrefilter": 0.02966399915749207,
+     "PostFx_BloomDown": 0.02543999949011777,
+     "PostFx_BloomUp": 0.04211199916426267,
+     "PostFx_TonemapAgX": 0.15139199967961758
+    }
+   },
+   "status_after_capture": {
+    "available": true,
+    "initialized": true,
+    "failed": false,
+    "playing": 3,
+    "instances": 2186,
+    "loaded_effects": 3,
+    "pipelines": 1,
+    "prewarm_pipelines": 1,
+    "draw_calls": 3,
+    "draw_vertices": 10724,
+    "update_ms": 0.4012,
+    "record_ms": 1.3701,
+    "load_ms": 4.0474,
+    "draw_wait_ms": 0,
+    "draw_sets_ms": 1.156,
+    "heap_bytes": 68517748,
+    "heap_peak_bytes": 68525428,
+    "frames": 120
+   },
+   "status_after_profile": {
+    "available": true,
+    "initialized": true,
+    "failed": false,
+    "playing": 3,
+    "instances": 2179,
+    "loaded_effects": 3,
+    "pipelines": 1,
+    "prewarm_pipelines": 1,
+    "draw_calls": 3,
+    "draw_vertices": 10696,
+    "update_ms": 0.4504,
+    "record_ms": 0.9105,
+    "load_ms": 4.0474,
+    "draw_wait_ms": 0,
+    "draw_sets_ms": 0.727,
+    "heap_bytes": 68517748,
+    "heap_peak_bytes": 68525428,
+    "frames": 670
+   },
+   "stderr_validation_lines": 0,
+   "capture": "docs/experiments/phase_e4/out/cap/e4_trio/lit.png"
+  },
+  "e4_trio_converted": {
+   "profile": {
+    "p50_ms": 2.7667,
+    "p95_ms": 4.16,
+    "gpu_ms": 2.1494399693438027,
+    "cpu_ms": 5.2541,
+    "effekseer_draw_ms": null,
+    "effekseer_draw_samples": null,
+    "vfx_ms": null,
+    "vram_used_mb": 8018,
+    "validation_errors": 0,
+    "validation_layer_active": true,
+    "passes": {
+     "csm_cascade_0": 0.023999999029911123,
+     "csm_cascade_1": 0.022559999706572853,
+     "csm_cascade_2": 0.011743999493774027,
+     "csm_cascade_3": 0.010847999874386005,
+     "pbr_gbuffer": 0.23081598919816315,
+     "pbr_gtao": 0.305535999359563,
+     "pbr_deferred_lighting": 0.5196160054765642,
+     "PostFx_Sky": 0.3205119865015149,
+     "PostFx_VolumetricFogInject": 0.043135998566867784,
+     "PostFx_VolumetricFogIntegrate": 0.03343999924254604,
+     "PostFx_VolumetricFogApply": 0.07596799696329981,
+     "vfx_effects_simulate": 0.0076799997259513475,
+     "vfx_effects_draw": 0.017407999621354975,
+     "PostFx_TAA": 0.2585600013844669,
+     "PostFx_BloomPrefilter": 0.03151999771944247,
+     "PostFx_BloomDown": 0.027263999299975694,
+     "PostFx_BloomUp": 0.04575999901135219,
+     "PostFx_TonemapAgX": 0.16492800205014646
+    }
+   },
+   "status_after_capture": {
+    "available": true,
+    "initialized": false,
+    "failed": false,
+    "playing": 0,
+    "instances": 0,
+    "loaded_effects": 0,
+    "pipelines": 0,
+    "prewarm_pipelines": 0,
+    "draw_calls": 0,
+    "draw_vertices": 0,
+    "update_ms": 0,
+    "record_ms": 0,
+    "load_ms": 0,
+    "draw_wait_ms": 0,
+    "draw_sets_ms": 0,
+    "heap_bytes": 0,
+    "heap_peak_bytes": 0,
+    "frames": 0
+   },
+   "status_after_profile": {
+    "available": true,
+    "initialized": false,
+    "failed": false,
+    "playing": 0,
+    "instances": 0,
+    "loaded_effects": 0,
+    "pipelines": 0,
+    "prewarm_pipelines": 0,
+    "draw_calls": 0,
+    "draw_vertices": 0,
+    "update_ms": 0,
+    "record_ms": 0,
+    "load_ms": 0,
+    "draw_wait_ms": 0,
+    "draw_sets_ms": 0,
+    "heap_bytes": 0,
+    "heap_peak_bytes": 0,
+    "frames": 0
+   },
+   "stderr_validation_lines": 0,
+   "capture": "docs/experiments/phase_e4/out/cap/e4_trio_converted/lit.png"
+  }
+ },
+ "determinism": {
+  "e4_trio": {
+   "frames": 150,
+   "differing_pixels": 0,
+   "max_abs_diff": 0
+  },
+  "e4_ten": {
+   "frames": 150,
+   "differing_pixels": 0,
+   "max_abs_diff": 0
+  }
+ },
+ "materials": {
+  "e4_scratched_paint": {
+   "bake512": {
+    "name": "e4_scratched_paint",
+    "source_format": "yrmatgraph",
+    "size": 512,
+    "nodes": 14,
+    "graph_hash": "5ad86c5aabb8385b",
+    "maps_hash": "e86e111e213f09e9",
+    "cpu_ms": 333.6704,
+    "threads": 16,
+    "albedo_seam": {
+     "seam_mean": 0.6067371191636008,
+     "interior_mean": 0.9477876140693133,
+     "excess": -0.3410504949057125,
+     "seam_max": 31.37014885019809
+    },
+    "height_seam": {
+     "seam_mean": 0.47990272472169404,
+     "interior_mean": 0.8987367204060365,
+     "excess": -0.41883399568434243,
+     "seam_max": 37.467572102484674
+    },
+    "warnings": [],
+    "export_report": {
+     "name": "e4_scratched_paint",
+     "textures": [
+      "e4_scratched_paint_albedo.png",
+      "e4_scratched_paint_normal.png",
+      "e4_scratched_paint_orm.png",
+      "e4_scratched_paint_height.png",
+      "e4_scratched_paint_mask.png"
+     ],
+     "glb_path": "docs/experiments/phase_e4/out/mat512/e4_scratched_paint\\e4_scratched_paint.glb",
+     "provenance_path": "docs/experiments/phase_e4/out/mat512/e4_scratched_paint\\e4_scratched_paint.material_provenance.json",
+     "condition_report_path": "docs/experiments/phase_e4/out/mat512/e4_scratched_paint\\conditioned\\e4_scratched_paint.condition_report.json",
+     "conditioner_passed": true,
+     "material_fixes": 0,
+     "condition_warnings": [],
+     "albedo_seam": {
+      "seam_mean": 0.6067,
+      "interior_mean": 0.9478,
+      "excess": -0.3411,
+      "seam_max": 31.3701
+     },
+     "height_seam": {
+      "seam_mean": 0.4799,
+      "interior_mean": 0.8987,
+      "excess": -0.4188,
+      "seam_max": 37.4676
+     },
+     "graph_hash": "5ad86c5aabb8385b",
+     "maps_hash": "e86e111e213f09e9"
+    },
+    "gpu": {
+     "size": 512,
+     "compile_ms": 1309.3405,
+     "gpu_ms": 10.941887274384499,
+     "gpu_total_ms": 19.1778,
+     "cpu_ms": 3181.0599,
+     "source_bytes": 28444,
+     "max_abs_diff": 1.9073486328125e-06,
+     "mean_abs_diff": 6.330491223178905e-09,
+     "over_1_255": 0,
+     "values": 2883584
+    }
+   },
+   "bake1024": {
+    "name": "e4_scratched_paint",
+    "source_format": "yrmatgraph",
+    "size": 1024,
+    "nodes": 14,
+    "graph_hash": "5ad86c5aabb8385b",
+    "maps_hash": "be3e8be612986158",
+    "cpu_ms": 1417.1032,
+    "threads": 16,
+    "albedo_seam": {
+     "seam_mean": 0.3872856340732602,
+     "interior_mean": 0.5400836984245427,
+     "excess": -0.15279806435128251,
+     "seam_max": 32.51389175653015
+    },
+    "height_seam": {
+     "seam_mean": 0.37967738253657773,
+     "interior_mean": 0.5588669494789721,
+     "excess": -0.17918956694239435,
+     "seam_max": 45.48123640787017
+    },
+    "warnings": [],
+    "export_report": {
+     "name": "e4_scratched_paint",
+     "textures": [
+      "e4_scratched_paint_albedo.png",
+      "e4_scratched_paint_normal.png",
+      "e4_scratched_paint_orm.png",
+      "e4_scratched_paint_height.png",
+      "e4_scratched_paint_mask.png"
+     ],
+     "glb_path": "docs/experiments/phase_e4/out/mat1024/e4_scratched_paint\\e4_scratched_paint.glb",
+     "provenance_path": "docs/experiments/phase_e4/out/mat1024/e4_scratched_paint\\e4_scratched_paint.material_provenance.json",
+     "condition_report_path": "docs/experiments/phase_e4/out/mat1024/e4_scratched_paint\\conditioned\\e4_scratched_paint.condition_report.json",
+     "conditioner_passed": true,
+     "material_fixes": 0,
+     "condition_warnings": [],
+     "albedo_seam": {
+      "seam_mean": 0.3873,
+      "interior_mean": 0.5401,
+      "excess": -0.1528,
+      "seam_max": 32.5139
+     },
+     "height_seam": {
+      "seam_mean": 0.3797,
+      "interior_mean": 0.5589,
+      "excess": -0.1792,
+      "seam_max": 45.4812
+     },
+     "graph_hash": "5ad86c5aabb8385b",
+     "maps_hash": "be3e8be612986158"
+    },
+    "gpu": {
+     "size": 1024,
+     "compile_ms": 1130.1154,
+     "gpu_ms": 74.20559972524643,
+     "gpu_total_ms": 117.0973,
+     "cpu_ms": 12839.8847,
+     "source_bytes": 28444,
+     "max_abs_diff": 2.4139881134033203e-06,
+     "mean_abs_diff": 6.660783773937244e-09,
+     "over_1_255": 0,
+     "values": 11534336
+    }
+   },
+   "bake1024_1thread": null
+  },
+  "e4_stained_concrete": {
+   "bake512": {
+    "name": "e4_stained_concrete",
+    "source_format": "yrmatgraph",
+    "size": 512,
+    "nodes": 14,
+    "graph_hash": "73f9fa207f55ef6f",
+    "maps_hash": "0d2774128e8b4712",
+    "cpu_ms": 124.0902,
+    "threads": 16,
+    "albedo_seam": {
+     "seam_mean": 0.6770120885691364,
+     "interior_mean": 0.5760759900575393,
+     "excess": 0.10093609851159713,
+     "seam_max": 5.5404119386114346
+    },
+    "height_seam": {
+     "seam_mean": 3.7499895111868162,
+     "interior_mean": 3.6106793968403377,
+     "excess": 0.13931011434647855,
+     "seam_max": 29.820080038482793
+    },
+    "warnings": [],
+    "export_report": {
+     "name": "e4_stained_concrete",
+     "textures": [
+      "e4_stained_concrete_albedo.png",
+      "e4_stained_concrete_normal.png",
+      "e4_stained_concrete_orm.png",
+      "e4_stained_concrete_height.png",
+      "e4_stained_concrete_mask.png"
+     ],
+     "glb_path": "docs/experiments/phase_e4/out/mat512/e4_stained_concrete\\e4_stained_concrete.glb",
+     "provenance_path": "docs/experiments/phase_e4/out/mat512/e4_stained_concrete\\e4_stained_concrete.material_provenance.json",
+     "condition_report_path": "docs/experiments/phase_e4/out/mat512/e4_stained_concrete\\conditioned\\e4_stained_concrete.condition_report.json",
+     "conditioner_passed": true,
+     "material_fixes": 0,
+     "condition_warnings": [],
+     "albedo_seam": {
+      "seam_mean": 0.677,
+      "interior_mean": 0.5761,
+      "excess": 0.1009,
+      "seam_max": 5.5404
+     },
+     "height_seam": {
+      "seam_mean": 3.75,
+      "interior_mean": 3.6107,
+      "excess": 0.1393,
+      "seam_max": 29.8201
+     },
+     "graph_hash": "73f9fa207f55ef6f",
+     "maps_hash": "0d2774128e8b4712"
+    },
+    "gpu": {
+     "size": 512,
+     "compile_ms": 1323.9382,
+     "gpu_ms": 17.433343455195427,
+     "gpu_total_ms": 29.2549,
+     "cpu_ms": 1359.0076,
+     "source_bytes": 13127,
+     "max_abs_diff": 5.856156349182129e-06,
+     "mean_abs_diff": 7.859168042256458e-08,
+     "over_1_255": 0,
+     "values": 2883584
+    }
+   },
+   "bake1024": {
+    "name": "e4_stained_concrete",
+    "source_format": "yrmatgraph",
+    "size": 1024,
+    "nodes": 14,
+    "graph_hash": "73f9fa207f55ef6f",
+    "maps_hash": "a2543f7d0c6d3d4d",
+    "cpu_ms": 526.2294,
+    "threads": 16,
+    "albedo_seam": {
+     "seam_mean": 0.35801982144228284,
+     "interior_mean": 0.31220160521409973,
+     "excess": 0.045818216228183106,
+     "seam_max": 3.134409201515444
+    },
+    "height_seam": {
+     "seam_mean": 1.9916336244318564,
+     "interior_mean": 1.9746554033255859,
+     "excess": 0.016978221106270563,
+     "seam_max": 19.030594946161823
+    },
+    "warnings": [],
+    "export_report": {
+     "name": "e4_stained_concrete",
+     "textures": [
+      "e4_stained_concrete_albedo.png",
+      "e4_stained_concrete_normal.png",
+      "e4_stained_concrete_orm.png",
+      "e4_stained_concrete_height.png",
+      "e4_stained_concrete_mask.png"
+     ],
+     "glb_path": "docs/experiments/phase_e4/out/mat1024/e4_stained_concrete\\e4_stained_concrete.glb",
+     "provenance_path": "docs/experiments/phase_e4/out/mat1024/e4_stained_concrete\\e4_stained_concrete.material_provenance.json",
+     "condition_report_path": "docs/experiments/phase_e4/out/mat1024/e4_stained_concrete\\conditioned\\e4_stained_concrete.condition_report.json",
+     "conditioner_passed": true,
+     "material_fixes": 0,
+     "condition_warnings": [],
+     "albedo_seam": {
+      "seam_mean": 0.358,
+      "interior_mean": 0.3122,
+      "excess": 0.0458,
+      "seam_max": 3.1344
+     },
+     "height_seam": {
+      "seam_mean": 1.9916,
+      "interior_mean": 1.9747,
+      "excess": 0.017,
+      "seam_max": 19.0306
+     },
+     "graph_hash": "73f9fa207f55ef6f",
+     "maps_hash": "a2543f7d0c6d3d4d"
+    },
+    "gpu": {
+     "size": 1024,
+     "compile_ms": 1242.0879,
+     "gpu_ms": 53.82726341485977,
+     "gpu_total_ms": 97.6421,
+     "cpu_ms": 4780.4763,
+     "source_bytes": 13127,
+     "max_abs_diff": 8.702278137207031e-06,
+     "mean_abs_diff": 1.1249713061242311e-07,
+     "over_1_255": 0,
+     "values": 11534336
+    }
+   },
+   "bake1024_1thread": null
+  },
+  "e4_dusty_plastic": {
+   "bake512": {
+    "name": "e4_dusty_plastic",
+    "source_format": "yrmatgraph",
+    "size": 512,
+    "nodes": 12,
+    "graph_hash": "8eac17d560e151ea",
+    "maps_hash": "667c43d61d9065c0",
+    "cpu_ms": 94.7067,
+    "threads": 16,
+    "albedo_seam": {
+     "seam_mean": 0.30644056532275377,
+     "interior_mean": 1.3404910891616182,
+     "excess": -1.0340505238388644,
+     "seam_max": 3.688719577094841
+    },
+    "height_seam": {
+     "seam_mean": 0.021639769101137282,
+     "interior_mean": 0.09046395826840312,
+     "excess": -0.06882418916726583,
+     "seam_max": 0.45324344250072646
+    },
+    "warnings": [],
+    "export_report": {
+     "name": "e4_dusty_plastic",
+     "textures": [
+      "e4_dusty_plastic_albedo.png",
+      "e4_dusty_plastic_normal.png",
+      "e4_dusty_plastic_orm.png",
+      "e4_dusty_plastic_height.png",
+      "e4_dusty_plastic_mask.png"
+     ],
+     "glb_path": "docs/experiments/phase_e4/out/mat512/e4_dusty_plastic\\e4_dusty_plastic.glb",
+     "provenance_path": "docs/experiments/phase_e4/out/mat512/e4_dusty_plastic\\e4_dusty_plastic.material_provenance.json",
+     "condition_report_path": "docs/experiments/phase_e4/out/mat512/e4_dusty_plastic\\conditioned\\e4_dusty_plastic.condition_report.json",
+     "conditioner_passed": true,
+     "material_fixes": 0,
+     "condition_warnings": [],
+     "albedo_seam": {
+      "seam_mean": 0.3064,
+      "interior_mean": 1.3405,
+      "excess": -1.0341,
+      "seam_max": 3.6887
+     },
+     "height_seam": {
+      "seam_mean": 0.0216,
+      "interior_mean": 0.0905,
+      "excess": -0.0688,
+      "seam_max": 0.4532
+     },
+     "graph_hash": "8eac17d560e151ea",
+     "maps_hash": "667c43d61d9065c0"
+    },
+    "gpu": {
+     "size": 512,
+     "compile_ms": 1043.0581,
+     "gpu_ms": 6.498175673186779,
+     "gpu_total_ms": 18.0961,
+     "cpu_ms": 733.3338,
+     "source_bytes": 8017,
+     "max_abs_diff": 1.3113021850585938e-06,
+     "mean_abs_diff": 7.522046662312609e-09,
+     "over_1_255": 0,
+     "values": 2883584
+    }
+   },
+   "bake1024": {
+    "name": "e4_dusty_plastic",
+    "source_format": "yrmatgraph",
+    "size": 1024,
+    "nodes": 12,
+    "graph_hash": "8eac17d560e151ea",
+    "maps_hash": "1636a6557a818351",
+    "cpu_ms": 395.9812,
+    "threads": 16,
+    "albedo_seam": {
+     "seam_mean": 0.11186332208377729,
+     "interior_mean": 0.7100608203495129,
+     "excess": -0.5981974982657356,
+     "seam_max": 1.7892741852928293
+    },
+    "height_seam": {
+     "seam_mean": 0.007704311477442312,
+     "interior_mean": 0.04797613155967614,
+     "excess": -0.040271820082233824,
+     "seam_max": 0.12828023290649226
+    },
+    "warnings": [],
+    "export_report": {
+     "name": "e4_dusty_plastic",
+     "textures": [
+      "e4_dusty_plastic_albedo.png",
+      "e4_dusty_plastic_normal.png",
+      "e4_dusty_plastic_orm.png",
+      "e4_dusty_plastic_height.png",
+      "e4_dusty_plastic_mask.png"
+     ],
+     "glb_path": "docs/experiments/phase_e4/out/mat1024/e4_dusty_plastic\\e4_dusty_plastic.glb",
+     "provenance_path": "docs/experiments/phase_e4/out/mat1024/e4_dusty_plastic\\e4_dusty_plastic.material_provenance.json",
+     "condition_report_path": "docs/experiments/phase_e4/out/mat1024/e4_dusty_plastic\\conditioned\\e4_dusty_plastic.condition_report.json",
+     "conditioner_passed": true,
+     "material_fixes": 0,
+     "condition_warnings": [],
+     "albedo_seam": {
+      "seam_mean": 0.1119,
+      "interior_mean": 0.7101,
+      "excess": -0.5982,
+      "seam_max": 1.7893
+     },
+     "height_seam": {
+      "seam_mean": 0.0077,
+      "interior_mean": 0.048,
+      "excess": -0.0403,
+      "seam_max": 0.1283
+     },
+     "graph_hash": "8eac17d560e151ea",
+     "maps_hash": "1636a6557a818351"
+    },
+    "gpu": {
+     "size": 1024,
+     "compile_ms": 1046.985,
+     "gpu_ms": 24.534624069929123,
+     "gpu_total_ms": 65.9989,
+     "cpu_ms": 2926.7334,
+     "source_bytes": 8017,
+     "max_abs_diff": 1.4901161193847656e-06,
+     "mean_abs_diff": 7.885485961170698e-09,
+     "over_1_255": 0,
+     "values": 11534336
+    }
+   },
+   "bake1024_1thread": null
+  },
+  "e4_edge_wear": {
+   "bake512": {
+    "name": "e4_edge_wear",
+    "source_format": "yrmatgraph",
+    "size": 512,
+    "nodes": 15,
+    "graph_hash": "7fec008f300aea2d",
+    "maps_hash": "ff9ad2a445a5e480",
+    "cpu_ms": 128.7553,
+    "threads": 16,
+    "albedo_seam": {
+     "seam_mean": 1.9926523185564537,
+     "interior_mean": 1.4219158035355577,
+     "excess": 0.5707365150208961,
+     "seam_max": 27.93369896144345
+    },
+    "height_seam": {
+     "seam_mean": 0.20180244270107292,
+     "interior_mean": 0.1355250246166978,
+     "excess": 0.06627741808437512,
+     "seam_max": 3.2168015603280753
+    },
+    "warnings": [],
+    "export_report": {
+     "name": "e4_edge_wear",
+     "textures": [
+      "e4_edge_wear_albedo.png",
+      "e4_edge_wear_normal.png",
+      "e4_edge_wear_orm.png",
+      "e4_edge_wear_height.png",
+      "e4_edge_wear_mask.png"
+     ],
+     "glb_path": "docs/experiments/phase_e4/out/mat512/e4_edge_wear\\e4_edge_wear.glb",
+     "provenance_path": "docs/experiments/phase_e4/out/mat512/e4_edge_wear\\e4_edge_wear.material_provenance.json",
+     "condition_report_path": "docs/experiments/phase_e4/out/mat512/e4_edge_wear\\conditioned\\e4_edge_wear.condition_report.json",
+     "conditioner_passed": true,
+     "material_fixes": 0,
+     "condition_warnings": [],
+     "albedo_seam": {
+      "seam_mean": 1.9927,
+      "interior_mean": 1.4219,
+      "excess": 0.5707,
+      "seam_max": 27.9337
+     },
+     "height_seam": {
+      "seam_mean": 0.2018,
+      "interior_mean": 0.1355,
+      "excess": 0.0663,
+      "seam_max": 3.2168
+     },
+     "graph_hash": "7fec008f300aea2d",
+     "maps_hash": "ff9ad2a445a5e480"
+    },
+    "gpu": {
+     "size": 512,
+     "compile_ms": 1210.328,
+     "gpu_ms": 13.318879529833794,
+     "gpu_total_ms": 25.4116,
+     "cpu_ms": 1307.6818,
+     "source_bytes": 9295,
+     "max_abs_diff": 3.9696693420410156e-05,
+     "mean_abs_diff": 7.517512086778027e-08,
+     "over_1_255": 0,
+     "values": 2883584
+    }
+   },
+   "bake1024": {
+    "name": "e4_edge_wear",
+    "source_format": "yrmatgraph",
+    "size": 1024,
+    "nodes": 15,
+    "graph_hash": "7fec008f300aea2d",
+    "maps_hash": "4541c6b8a29c28aa",
+    "cpu_ms": 489.1078,
+    "threads": 16,
+    "albedo_seam": {
+     "seam_mean": 0.9989645640008914,
+     "interior_mean": 0.7228848428110559,
+     "excess": 0.2760797211898355,
+     "seam_max": 16.596667000747114
+    },
+    "height_seam": {
+     "seam_mean": 0.10089877993520335,
+     "interior_mean": 0.06888092674701878,
+     "excess": 0.03201785318818458,
+     "seam_max": 1.650940649265243
+    },
+    "warnings": [],
+    "export_report": {
+     "name": "e4_edge_wear",
+     "textures": [
+      "e4_edge_wear_albedo.png",
+      "e4_edge_wear_normal.png",
+      "e4_edge_wear_orm.png",
+      "e4_edge_wear_height.png",
+      "e4_edge_wear_mask.png"
+     ],
+     "glb_path": "docs/experiments/phase_e4/out/mat1024/e4_edge_wear\\e4_edge_wear.glb",
+     "provenance_path": "docs/experiments/phase_e4/out/mat1024/e4_edge_wear\\e4_edge_wear.material_provenance.json",
+     "condition_report_path": "docs/experiments/phase_e4/out/mat1024/e4_edge_wear\\conditioned\\e4_edge_wear.condition_report.json",
+     "conditioner_passed": true,
+     "material_fixes": 0,
+     "condition_warnings": [],
+     "albedo_seam": {
+      "seam_mean": 0.999,
+      "interior_mean": 0.7229,
+      "excess": 0.2761,
+      "seam_max": 16.5967
+     },
+     "height_seam": {
+      "seam_mean": 0.1009,
+      "interior_mean": 0.0689,
+      "excess": 0.032,
+      "seam_max": 1.6509
+     },
+     "graph_hash": "7fec008f300aea2d",
+     "maps_hash": "4541c6b8a29c28aa"
+    },
+    "gpu": {
+     "size": 1024,
+     "compile_ms": 1242.6513,
+     "gpu_ms": 49.22988638281822,
+     "gpu_total_ms": 90.4607,
+     "cpu_ms": 4671.2089,
+     "source_bytes": 9295,
+     "max_abs_diff": 4.023313522338867e-05,
+     "mean_abs_diff": 1.0456087423158818e-07,
+     "over_1_255": 0,
+     "values": 11534336
+    }
+   },
+   "bake1024_1thread": null
+  },
+  "e4_rust": {
+   "bake512": {
+    "name": "e4_rust",
+    "source_format": "yrmatgraph",
+    "size": 512,
+    "nodes": 15,
+    "graph_hash": "c3cbfa2840a622ec",
+    "maps_hash": "f382ddd3c0c5cd6e",
+    "cpu_ms": 407.2491,
+    "threads": 16,
+    "albedo_seam": {
+     "seam_mean": 3.0345015431003235,
+     "interior_mean": 4.280104684862569,
+     "excess": -1.2456031417622455,
+     "seam_max": 43.96786508921971
+    },
+    "height_seam": {
+     "seam_mean": 0.303061991295551,
+     "interior_mean": 0.35995467134260517,
+     "excess": -0.05689268004705417,
+     "seam_max": 5.039458216737831
+    },
+    "warnings": [],
+    "export_report": {
+     "name": "e4_rust",
+     "textures": [
+      "e4_rust_albedo.png",
+      "e4_rust_normal.png",
+      "e4_rust_orm.png",
+      "e4_rust_height.png",
+      "e4_rust_mask.png"
+     ],
+     "glb_path": "docs/experiments/phase_e4/out/mat512/e4_rust\\e4_rust.glb",
+     "provenance_path": "docs/experiments/phase_e4/out/mat512/e4_rust\\e4_rust.material_provenance.json",
+     "condition_report_path": "docs/experiments/phase_e4/out/mat512/e4_rust\\conditioned\\e4_rust.condition_report.json",
+     "conditioner_passed": true,
+     "material_fixes": 0,
+     "condition_warnings": [],
+     "albedo_seam": {
+      "seam_mean": 3.0345,
+      "interior_mean": 4.2801,
+      "excess": -1.2456,
+      "seam_max": 43.9679
+     },
+     "height_seam": {
+      "seam_mean": 0.3031,
+      "interior_mean": 0.36,
+      "excess": -0.0569,
+      "seam_max": 5.0395
+     },
+     "graph_hash": "c3cbfa2840a622ec",
+     "maps_hash": "f382ddd3c0c5cd6e"
+    },
+    "gpu": {
+     "size": 512,
+     "compile_ms": 1101.4992,
+     "gpu_ms": 37.84070163965225,
+     "gpu_total_ms": 50.3402,
+     "cpu_ms": 3999.1834,
+     "source_bytes": 21157,
+     "max_abs_diff": 7.49826431274414e-05,
+     "mean_abs_diff": 2.3201583749193394e-07,
+     "over_1_255": 0,
+     "values": 2883584
+    }
+   },
+   "bake1024": {
+    "name": "e4_rust",
+    "source_format": "yrmatgraph",
+    "size": 1024,
+    "nodes": 15,
+    "graph_hash": "c3cbfa2840a622ec",
+    "maps_hash": "47c1c0d26f6a57e6",
+    "cpu_ms": 1538.9255,
+    "threads": 16,
+    "albedo_seam": {
+     "seam_mean": 1.8430242969620145,
+     "interior_mean": 2.5742216641413793,
+     "excess": -0.7311973671793648,
+     "seam_max": 38.93609232543792
+    },
+    "height_seam": {
+     "seam_mean": 0.18312901575515336,
+     "interior_mean": 0.2188302747401879,
+     "excess": -0.03570125898503454,
+     "seam_max": 3.9700264471635953
+    },
+    "warnings": [],
+    "export_report": {
+     "name": "e4_rust",
+     "textures": [
+      "e4_rust_albedo.png",
+      "e4_rust_normal.png",
+      "e4_rust_orm.png",
+      "e4_rust_height.png",
+      "e4_rust_mask.png"
+     ],
+     "glb_path": "docs/experiments/phase_e4/out/mat1024/e4_rust\\e4_rust.glb",
+     "provenance_path": "docs/experiments/phase_e4/out/mat1024/e4_rust\\e4_rust.material_provenance.json",
+     "condition_report_path": "docs/experiments/phase_e4/out/mat1024/e4_rust\\conditioned\\e4_rust.condition_report.json",
+     "conditioner_passed": true,
+     "material_fixes": 0,
+     "condition_warnings": [],
+     "albedo_seam": {
+      "seam_mean": 1.843,
+      "interior_mean": 2.5742,
+      "excess": -0.7312,
+      "seam_max": 38.9361
+     },
+     "height_seam": {
+      "seam_mean": 0.1831,
+      "interior_mean": 0.2188,
+      "excess": -0.0357,
+      "seam_max": 3.97
+     },
+     "graph_hash": "c3cbfa2840a622ec",
+     "maps_hash": "47c1c0d26f6a57e6"
+    },
+    "gpu": {
+     "size": 1024,
+     "compile_ms": 1125.8666,
+     "gpu_ms": 116.80767685174942,
+     "gpu_total_ms": 159.3823,
+     "cpu_ms": 15761.31,
+     "source_bytes": 21157,
+     "max_abs_diff": 9.894371032714844e-05,
+     "mean_abs_diff": 2.9323348258649484e-07,
+     "over_1_255": 0,
+     "values": 11534336
+    }
+   },
+   "bake1024_1thread": {
+    "name": "e4_rust",
+    "source_format": "yrmatgraph",
+    "size": 1024,
+    "nodes": 15,
+    "graph_hash": "c3cbfa2840a622ec",
+    "maps_hash": "",
+    "cpu_ms": 15748.0101,
+    "threads": 1,
+    "albedo_seam": {
+     "seam_mean": 1.8430242969620145,
+     "interior_mean": 2.5742216641413793,
+     "excess": -0.7311973671793648,
+     "seam_max": 38.93609232543792
+    },
+    "height_seam": {
+     "seam_mean": 0.18312901575515336,
+     "interior_mean": 0.2188302747401879,
+     "excess": -0.03570125898503454,
+     "seam_max": 3.9700264471635953
+    },
+    "warnings": [],
+    "export_report": null,
+    "gpu": null
+   }
+  },
+  "e4_rust_untiled": {
+   "bake512": {
+    "name": "e4_rust_untiled",
+    "source_format": "yrmatgraph",
+    "size": 512,
+    "nodes": 15,
+    "graph_hash": "b35a1a0b80512330",
+    "maps_hash": "28c1f61018a887f7",
+    "cpu_ms": 317.4576,
+    "threads": 16,
+    "albedo_seam": {
+     "seam_mean": 12.944806601819854,
+     "interior_mean": 3.7137188302835664,
+     "excess": 9.231087771536288,
+     "seam_max": 55.72488526575313
+    },
+    "height_seam": {
+     "seam_mean": 1.308596550389764,
+     "interior_mean": 0.3254912935132435,
+     "excess": 0.9831052568765206,
+     "seam_max": 5.198342399778587
+    },
+    "warnings": [],
+    "export_report": {
+     "name": "e4_rust_untiled",
+     "textures": [
+      "e4_rust_untiled_albedo.png",
+      "e4_rust_untiled_normal.png",
+      "e4_rust_untiled_orm.png",
+      "e4_rust_untiled_height.png",
+      "e4_rust_untiled_mask.png"
+     ],
+     "glb_path": "docs/experiments/phase_e4/out/mat512/e4_rust_untiled\\e4_rust_untiled.glb",
+     "provenance_path": "docs/experiments/phase_e4/out/mat512/e4_rust_untiled\\e4_rust_untiled.material_provenance.json",
+     "condition_report_path": "docs/experiments/phase_e4/out/mat512/e4_rust_untiled\\conditioned\\e4_rust_untiled.condition_report.json",
+     "conditioner_passed": true,
+     "material_fixes": 0,
+     "condition_warnings": [],
+     "albedo_seam": {
+      "seam_mean": 12.9448,
+      "interior_mean": 3.7137,
+      "excess": 9.2311,
+      "seam_max": 55.7249
+     },
+     "height_seam": {
+      "seam_mean": 1.3086,
+      "interior_mean": 0.3255,
+      "excess": 0.9831,
+      "seam_max": 5.1983
+     },
+     "graph_hash": "b35a1a0b80512330",
+     "maps_hash": "28c1f61018a887f7"
+    },
+    "gpu": {
+     "size": 512,
+     "compile_ms": 1129.3353,
+     "gpu_ms": 17.552096396684647,
+     "gpu_total_ms": 30.8845,
+     "cpu_ms": 3153.8139,
+     "source_bytes": 21125,
+     "max_abs_diff": 0.000277101993560791,
+     "mean_abs_diff": 2.734126930515789e-07,
+     "over_1_255": 0,
+     "values": 2883584
+    }
+   },
+   "bake1024": {
+    "name": "e4_rust_untiled",
+    "source_format": "yrmatgraph",
+    "size": 1024,
+    "nodes": 15,
+    "graph_hash": "b35a1a0b80512330",
+    "maps_hash": "d4137cb135f2379b",
+    "cpu_ms": 1148.8862,
+    "threads": 16,
+    "albedo_seam": {
+     "seam_mean": 12.527836382146809,
+     "interior_mean": 2.211981029310602,
+     "excess": 10.315855352836207,
+     "seam_max": 55.72488526575313
+    },
+    "height_seam": {
+     "seam_mean": 1.2781022322229987,
+     "interior_mean": 0.1954445055807751,
+     "excess": 1.0826577266422235,
+     "seam_max": 5.198342399778587
+    },
+    "warnings": [],
+    "export_report": {
+     "name": "e4_rust_untiled",
+     "textures": [
+      "e4_rust_untiled_albedo.png",
+      "e4_rust_untiled_normal.png",
+      "e4_rust_untiled_orm.png",
+      "e4_rust_untiled_height.png",
+      "e4_rust_untiled_mask.png"
+     ],
+     "glb_path": "docs/experiments/phase_e4/out/mat1024/e4_rust_untiled\\e4_rust_untiled.glb",
+     "provenance_path": "docs/experiments/phase_e4/out/mat1024/e4_rust_untiled\\e4_rust_untiled.material_provenance.json",
+     "condition_report_path": "docs/experiments/phase_e4/out/mat1024/e4_rust_untiled\\conditioned\\e4_rust_untiled.condition_report.json",
+     "conditioner_passed": true,
+     "material_fixes": 0,
+     "condition_warnings": [],
+     "albedo_seam": {
+      "seam_mean": 12.5278,
+      "interior_mean": 2.212,
+      "excess": 10.3159,
+      "seam_max": 55.7249
+     },
+     "height_seam": {
+      "seam_mean": 1.2781,
+      "interior_mean": 0.1954,
+      "excess": 1.0827,
+      "seam_max": 5.1983
+     },
+     "graph_hash": "b35a1a0b80512330",
+     "maps_hash": "d4137cb135f2379b"
+    },
+    "gpu": {
+     "size": 1024,
+     "compile_ms": 1175.4522,
+     "gpu_ms": 60.76962873339653,
+     "gpu_total_ms": 104.3845,
+     "cpu_ms": 11927.1878,
+     "source_bytes": 21125,
+     "max_abs_diff": 0.0002948641777038574,
+     "mean_abs_diff": 3.4146479244157035e-07,
+     "over_1_255": 0,
+     "values": 11534336
+    }
+   },
+   "bake1024_1thread": null
+  },
+  "e4_rust_mm": {
+   "bake512": {
+    "name": "e4_rust_mm",
+    "source_format": "ptex",
+    "size": 512,
+    "nodes": 10,
+    "graph_hash": "3426607343898127",
+    "maps_hash": "2c391bc06216cce5",
+    "cpu_ms": 82.8002,
+    "threads": 16,
+    "albedo_seam": {
+     "seam_mean": 0.8342418459978028,
+     "interior_mean": 0.9119375494678433,
+     "excess": -0.07769570347004051,
+     "seam_max": 6.429545115622349
+    },
+    "height_seam": {
+     "seam_mean": 0,
+     "interior_mean": 0,
+     "excess": 0,
+     "seam_max": 0
+    },
+    "warnings": [
+     "node 'normal_map2': normal map parameters not mapped (strength 0.02)"
+    ],
+    "export_report": {
+     "name": "e4_rust_mm",
+     "textures": [
+      "e4_rust_mm_albedo.png",
+      "e4_rust_mm_normal.png",
+      "e4_rust_mm_orm.png",
+      "e4_rust_mm_height.png",
+      "e4_rust_mm_mask.png"
+     ],
+     "glb_path": "docs/experiments/phase_e4/out/mat512/e4_rust_mm\\e4_rust_mm.glb",
+     "provenance_path": "docs/experiments/phase_e4/out/mat512/e4_rust_mm\\e4_rust_mm.material_provenance.json",
+     "condition_report_path": "docs/experiments/phase_e4/out/mat512/e4_rust_mm\\conditioned\\e4_rust_mm.condition_report.json",
+     "conditioner_passed": true,
+     "material_fixes": 0,
+     "condition_warnings": [],
+     "albedo_seam": {
+      "seam_mean": 0.8342,
+      "interior_mean": 0.9119,
+      "excess": -0.0777,
+      "seam_max": 6.4295
+     },
+     "height_seam": {
+      "seam_mean": 0.0,
+      "interior_mean": 0.0,
+      "excess": 0.0,
+      "seam_max": 0.0
+     },
+     "graph_hash": "3426607343898127",
+     "maps_hash": "2c391bc06216cce5"
+    },
+    "gpu": {
+     "size": 512,
+     "compile_ms": 998.5988,
+     "gpu_ms": 10.698143392801285,
+     "gpu_total_ms": 24.0942,
+     "cpu_ms": 845.9942,
+     "source_bytes": 7670,
+     "max_abs_diff": 1.4483928680419922e-05,
+     "mean_abs_diff": 1.522110418312133e-07,
+     "over_1_255": 0,
+     "values": 2883584
+    }
+   },
+   "bake1024": {
+    "name": "e4_rust_mm",
+    "source_format": "ptex",
+    "size": 1024,
+    "nodes": 10,
+    "graph_hash": "3426607343898127",
+    "maps_hash": "dd66db9b823a1a74",
+    "cpu_ms": 376.7437,
+    "threads": 16,
+    "albedo_seam": {
+     "seam_mean": 0.42367215173748857,
+     "interior_mean": 0.46776847309285946,
+     "excess": -0.04409632135537089,
+     "seam_max": 3.585697062862875
+    },
+    "height_seam": {
+     "seam_mean": 0,
+     "interior_mean": 0,
+     "excess": 0,
+     "seam_max": 0
+    },
+    "warnings": [
+     "node 'normal_map2': normal map parameters not mapped (strength 0.02)"
+    ],
+    "export_report": {
+     "name": "e4_rust_mm",
+     "textures": [
+      "e4_rust_mm_albedo.png",
+      "e4_rust_mm_normal.png",
+      "e4_rust_mm_orm.png",
+      "e4_rust_mm_height.png",
+      "e4_rust_mm_mask.png"
+     ],
+     "glb_path": "docs/experiments/phase_e4/out/mat1024/e4_rust_mm\\e4_rust_mm.glb",
+     "provenance_path": "docs/experiments/phase_e4/out/mat1024/e4_rust_mm\\e4_rust_mm.material_provenance.json",
+     "condition_report_path": "docs/experiments/phase_e4/out/mat1024/e4_rust_mm\\conditioned\\e4_rust_mm.condition_report.json",
+     "conditioner_passed": true,
+     "material_fixes": 0,
+     "condition_warnings": [],
+     "albedo_seam": {
+      "seam_mean": 0.4237,
+      "interior_mean": 0.4678,
+      "excess": -0.0441,
+      "seam_max": 3.5857
+     },
+     "height_seam": {
+      "seam_mean": 0.0,
+      "interior_mean": 0.0,
+      "excess": 0.0,
+      "seam_max": 0.0
+     },
+     "graph_hash": "3426607343898127",
+     "maps_hash": "dd66db9b823a1a74"
+    },
+    "gpu": {
+     "size": 1024,
+     "compile_ms": 988.2921,
+     "gpu_ms": 32.44636580348015,
+     "gpu_total_ms": 74.0647,
+     "cpu_ms": 2986.7213,
+     "source_bytes": 7670,
+     "max_abs_diff": 2.574920654296875e-05,
+     "mean_abs_diff": 2.638578583907309e-07,
+     "over_1_255": 0,
+     "values": 11534336
+    }
+   },
+   "bake1024_1thread": null
+  }
+ },
+ "materials_validation_lines": 0,
+ "seconds": 224.3,
+ "cpu_threads": {
+  "e4_none_t0": {
+   "p50_ms": 2.6669,
+   "p95_ms": 2.9707,
+   "update_ms": 0.0,
+   "record_ms": 0.0,
+   "draw_sets_ms": 0.0,
+   "draw_wait_ms": 0.0,
+   "instances": 0.0
+  },
+  "e4_one_t0": {
+   "p50_ms": 2.7187,
+   "p95_ms": 3.6832,
+   "update_ms": 0.8146,
+   "record_ms": 1.232,
+   "draw_sets_ms": 1.16,
+   "draw_wait_ms": 0.0,
+   "instances": 2006
+  },
+  "e4_ten_t0": {
+   "p50_ms": 7.645,
+   "p95_ms": 12.1599,
+   "update_ms": 2.8362,
+   "record_ms": 3.6217,
+   "draw_sets_ms": 3.497,
+   "draw_wait_ms": 0.0,
+   "instances": 8603
+  },
+  "e4_none_t4": {
+   "p50_ms": 2.6805,
+   "p95_ms": 3.2297,
+   "update_ms": 0.0,
+   "record_ms": 0.0,
+   "draw_sets_ms": 0.0,
+   "draw_wait_ms": 0.0,
+   "instances": 0.0
+  },
+  "e4_one_t4": {
+   "p50_ms": 2.711,
+   "p95_ms": 3.4535,
+   "update_ms": 0.377,
+   "record_ms": 0.7462,
+   "draw_sets_ms": 0.71,
+   "draw_wait_ms": 0.0,
+   "instances": 2006
+  },
+  "e4_ten_t4": {
+   "p50_ms": 6.8933,
+   "p95_ms": 9.6473,
+   "update_ms": 1.6552,
+   "record_ms": 3.4659,
+   "draw_sets_ms": 3.357,
+   "draw_wait_ms": 0.001,
+   "instances": 8603
+  }
+ },
+ "convert": {
+  "e4_spark_fountain": {
+   "name": "e4_spark_fountain",
+   "nodes": 1,
+   "drawing_nodes": 1,
+   "layers": 1,
+   "layer_reports": [
+    {
+     "node": "Sparks",
+     "drawing": "sprite",
+     "layer": "l0_Sparks",
+     "alive_estimate": 2000,
+     "count": 2000,
+     "lifetime_sec": 1.6666666666666667,
+     "color_start": [
+      1,
+      0.5775804404296506,
+      0.18782077230067787,
+      1
+     ],
+     "color_end": [
+      1,
+      0.06124605423161761,
+      0.006995410187265387,
+      0
+     ],
+     "dropped": [
+      "texture 'tex/e4_soft_dot.png' (procedural soft mask used)"
+     ]
+    }
+   ],
+   "warnings": []
+  },
+  "e4_ribbon_spiral": {
+   "name": "e4_ribbon_spiral",
+   "nodes": 3,
+   "drawing_nodes": 2,
+   "layers": 2,
+   "layer_reports": [
+    {
+     "node": "Spinner/RibbonL",
+     "drawing": "ribbon",
+     "layer": "l0_RibbonL",
+     "alive_estimate": 40,
+     "count": 2,
+     "lifetime_sec": 0.6666666666666666,
+     "color_start": [
+      0.18782077230067787,
+      0.7156935005064807,
+      1,
+      1
+     ],
+     "color_end": [
+      0.021219010376003555,
+      0.10224173308810132,
+      1,
+      0
+     ],
+     "dropped": [
+      "motion inherited from moving / spinning parent nodes (the layer emits from a fixed point)",
+      "texture 'tex/e4_strip.png' (procedural soft mask used)",
+      "single ribbon raised to 2 (engine ribbon layers with count 1 do not draw)"
+     ]
+    },
+    {
+     "node": "Spinner/RibbonR",
+     "drawing": "ribbon",
+     "layer": "l1_RibbonR",
+     "alive_estimate": 40,
+     "count": 2,
+     "lifetime_sec": 0.6666666666666666,
+     "color_start": [
+      0.18782077230067787,
+      0.7156935005064807,
+      1,
+      1
+     ],
+     "color_end": [
+      0.021219010376003555,
+      0.10224173308810132,
+      1,
+      0
+     ],
+     "dropped": [
+      "motion inherited from moving / spinning parent nodes (the layer emits from a fixed point)",
+      "texture 'tex/e4_strip.png' (procedural soft mask used)",
+      "single ribbon raised to 2 (engine ribbon layers with count 1 do not draw)"
+     ]
+    }
+   ],
+   "warnings": []
+  },
+  "e4_track_comet": {
+   "name": "e4_track_comet",
+   "nodes": 9,
+   "drawing_nodes": 3,
+   "layers": 3,
+   "layer_reports": [
+    {
+     "node": "Tilt0/Spin0/Track0",
+     "drawing": "track",
+     "layer": "l0_Track0",
+     "alive_estimate": 30,
+     "count": 2,
+     "lifetime_sec": 0.5,
+     "color_start": [
+      1,
+      0.3049873140698863,
+      0.04518620438567554,
+      1
+     ],
+     "color_end": [
+      1,
+      0.3049873140698863,
+      0.04518620438567554,
+      0
+     ],
+     "dropped": [
+      "motion inherited from moving / spinning parent nodes (the layer emits from a fixed point)",
+      "track front / back widths (constant middle width used)",
+      "track edge colours (left / right / middle)",
+      "texture 'tex/e4_strip.png' (procedural soft mask used)",
+      "single ribbon raised to 2 (engine ribbon layers with count 1 do not draw)"
+     ]
+    },
+    {
+     "node": "Tilt1/Spin1/Track1",
+     "drawing": "track",
+     "layer": "l1_Track1",
+     "alive_estimate": 30,
+     "count": 2,
+     "lifetime_sec": 0.5,
+     "color_start": [
+      1,
+      0.10224173308810132,
+      0.5775804404296506,
+      1
+     ],
+     "color_end": [
+      1,
+      0.10224173308810132,
+      0.5775804404296506,
+      0
+     ],
+     "dropped": [
+      "motion inherited from moving / spinning parent nodes (the layer emits from a fixed point)",
+      "track front / back widths (constant middle width used)",
+      "track edge colours (left / right / middle)",
+      "texture 'tex/e4_strip.png' (procedural soft mask used)",
+      "single ribbon raised to 2 (engine ribbon layers with count 1 do not draw)"
+     ]
+    },
+    {
+     "node": "Tilt2/Spin2/Track2",
+     "drawing": "track",
+     "layer": "l2_Track2",
+     "alive_estimate": 30,
+     "count": 2,
+     "lifetime_sec": 0.5,
+     "color_start": [
+      0.18782077230067787,
+      1,
+      0.26225065752969623,
+      1
+     ],
+     "color_end": [
+      0.18782077230067787,
+      1,
+      0.26225065752969623,
+      0
+     ],
+     "dropped": [
+      "motion inherited from moving / spinning parent nodes (the layer emits from a fixed point)",
+      "track front / back widths (constant middle width used)",
+      "track edge colours (left / right / middle)",
+      "texture 'tex/e4_strip.png' (procedural soft mask used)",
+      "single ribbon raised to 2 (engine ribbon layers with count 1 do not draw)"
+     ]
+    }
+   ],
+   "warnings": []
+  }
+ },
+ "converter_fidelity_pixels": {
+  "e4_trio": {
+   "fountain": 21311,
+   "ribbons": 5289,
+   "tracks": 10390
+  },
+  "e4_trio_converted": {
+   "fountain": 33915,
+   "ribbons": 4228,
+   "tracks": 84
+  }
+ }
+}
