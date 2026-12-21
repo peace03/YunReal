@@ -115,7 +115,8 @@ void register_audio_tools(IMcpToolRegistry& registry,
                           std::function<std::filesystem::path()> scene_dir);
 
 /// Item 215: audio.gen_status / audio.tts / audio.generate_sfx / audio.verify_wav
-/// (mcp_audio_gen_tools.cpp, only with YR_ENABLE_AUDIO_GEN).
+/// (mcp_audio_gen_tools.cpp, only with YR_ENABLE_AUDIO_GEN). Item 219 adds audio.modal_impact /
+/// audio.modal_fit (mcp_audio_gen_v2_tools.cpp) and generate_sfx version 2.
 void register_audio_gen_tools(IMcpToolRegistry& registry,
                               const McpEngineHooks& hooks,
                               std::function<std::filesystem::path()> scene_dir);

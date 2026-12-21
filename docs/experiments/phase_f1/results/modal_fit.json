@@ -1,0 +1,51 @@
+{
+ "metal": {
+  "reference_modes": 256,
+  "fitted_modes": 62,
+  "reference_ms": 0.9231,
+  "fit_ms": 58.6175,
+  "json_bytes": 3646
+ },
+ "glass": {
+  "reference_modes": 256,
+  "fitted_modes": 32,
+  "reference_ms": 0.2616,
+  "fit_ms": 30.5809,
+  "json_bytes": 2181
+ },
+ "stone": {
+  "reference_modes": 256,
+  "fitted_modes": 34,
+  "reference_ms": 0.1821,
+  "fit_ms": 24.5638,
+  "json_bytes": 2225
+ },
+ "wood": {
+  "reference_modes": 256,
+  "fitted_modes": 99,
+  "reference_ms": 0.2306,
+  "fit_ms": 34.9929,
+  "json_bytes": 5639
+ },
+ "concrete": {
+  "reference_modes": 256,
+  "fitted_modes": 102,
+  "reference_ms": 0.2036,
+  "fit_ms": 41.3047,
+  "json_bytes": 5781
+ },
+ "casing": {
+  "reference_modes": 256,
+  "fitted_modes": 14,
+  "reference_ms": 0.1872,
+  "fit_ms": 14.4877,
+  "json_bytes": 1243
+ },
+ "bell_bar": {
+  "reference_modes": 256,
+  "fitted_modes": 5,
+  "reference_ms": 0.183,
+  "fit_ms": 6.6493,
+  "json_bytes": 782
+ }
+}

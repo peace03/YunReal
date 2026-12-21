@@ -8,7 +8,7 @@
  "v1": "jump",
  "tonal": true,
  "seconds": 0.32,
- "jitter": 0.08,
+ "jitter": 0.12,
  "layers": [
   {
    "type": "tone",

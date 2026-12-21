@@ -191,7 +191,7 @@ def main():
     ap.add_argument("--copy-to", default="")
     ap.add_argument("--bench-runs", type=int, default=300)
     ap.add_argument("--reference-modes", type=int, default=256)
-    ap.add_argument("--max-modes", type=int, default=64)
+    ap.add_argument("--max-modes", type=int, default=128)
     a = ap.parse_args()
     os.makedirs(RESULTS, exist_ok=True)
     s = session(a.exe)

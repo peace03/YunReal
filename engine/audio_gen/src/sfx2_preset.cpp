@@ -93,6 +93,7 @@ void jitter_preset(SfxPresetV2& p, u64 seed) {
         l.hz = jit(rng, l.hz, j);
         l.end_hz = jit(rng, l.end_hz, j);
         l.decay_ms = jit(rng, l.decay_ms, 1.5f * j);
+        l.sweep_ms = jit(rng, l.sweep_ms, 1.5f * j);
         l.size = jit(rng, l.size, j);
         l.speed = jit(rng, l.speed, 2.0f * j);
         l.strength = std::clamp(jit(rng, l.strength, j), 0.0f, 1.0f);

@@ -10,7 +10,7 @@
  "v1": "explosion",
  "tonal": false,
  "seconds": 2.8,
- "jitter": 0.08,
+ "jitter": 0.12,
  "layers": [
   {
    "type": "transient",
@@ -33,7 +33,7 @@
    "attack_ms": 2,
    "hold_ms": 40,
    "decay_ms": 900,
-   "level": 1.0
+   "level": 0.7
   },
   {
    "type": "noise",

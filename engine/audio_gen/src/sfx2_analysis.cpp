@@ -1,11 +1,14 @@
 // Item 219 (Phase F1): Analysis-by-Synthesis for material presets. A dense physical reference (the
 // material's shape formula with hundreds of modes, degenerate pairs split, mode-shape gains, Hertz
 // exciter) is rendered and analysed back into a compact mode table:
-//  1. frequencies: peaks of a long zero-padded Hann FFT from the onset, refined by parabolic
-//     interpolation of the log magnitude;
+//  1. frequencies: peaks of a long zero-padded Blackman-Harris FFT from the onset (sidelobes at
+//     -92 dB, under the -80 dB pick floor, so leakage of a strong mode is never taken for a mode),
+//     refined by parabolic interpolation of the log magnitude;
 //  2. decay: the windowed DFT at each peak frequency over a short-hop STFT, a least-squares line
 //     through the dB track until it falls 40 dB or reaches the noise floor;
 //  3. amplitude: the frame magnitude extrapolated back to the onset with the fitted decay.
+//  4. fill: modes under the pick floor come from the same shape formula above the highest resolved
+//     mode, gains matched to the resolved ones, up to max_modes.
 // Only own renders are analysed (no recorded or third-party audio).
 
 #include "sfx2_internal.hpp"
@@ -47,6 +50,12 @@ void fft(std::vector<std::complex<f64>>& a) {
 
 [[nodiscard]] f64 hann(usize i, usize n) { return 0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * static_cast<f64>(i) / static_cast<f64>(n)); }
 
+// 4-term Blackman-Harris: -92 dB sidelobes, main lobe +-4 bins.
+[[nodiscard]] f64 blackman_harris(usize i, usize n) {
+    const f64 t = 2.0 * std::numbers::pi * static_cast<f64>(i) / static_cast<f64>(n);
+    return 0.35875 - 0.48829 * std::cos(t) + 0.14128 * std::cos(2.0 * t) - 0.01168 * std::cos(3.0 * t);
+}
+
 } // namespace
 
 std::vector<FittedMode> analyze_modes(const audio::PcmSnapshot& pcm, u32 max_modes) {
@@ -63,15 +72,10 @@ std::vector<FittedMode> analyze_modes(const audio::PcmSnapshot& pcm, u32 max_mod
     usize onset = 0;
     while (onset < frames && std::abs(x[onset]) < peak * 0.01) ++onset;
     const f64 fs = pcm.sample_rate;
-    // 1. Peaks of the long window (8192 samples zero-padded 4x).
+    // 1. Peaks of the long window (8192 samples zero-padded 4x, Blackman-Harris).
     const usize win = (std::min<usize>)(8192, frames - onset), nfft = 32768;
     std::vector<std::complex<f64>> buf(nfft);
-    f64 wsum = 0.0;
-    for (usize i = 0; i < win; ++i) {
-        const f64 w = hann(i, win);
-        buf[i] = x[onset + i] * w;
-        wsum += w;
-    }
+    for (usize i = 0; i < win; ++i) buf[i] = x[onset + i] * blackman_harris(i, win);
     fft(buf);
     std::vector<f64> mag(nfft / 2);
     f64 mmax = 0.0;
@@ -174,8 +178,37 @@ Result<ModalMaterial> fit_modal_material(const ModalMaterial& material, const au
         out.table.push_back({.ratio = m.hz / material.base_hz, .decay = m.decay, .gain = gain});
         gmax = (std::max)(gmax, gain);
     }
+    for (ModalMode& t : out.table) t.gain /= gmax;
+    // The reference strike (2 m/s, reference mass) barely excites the high modes, so the -80 dB pick
+    // floor hides them; a harder or lighter strike (shorter Hertz contact) makes them audible. The
+    // shape formula the reference was rendered from fills the table above the highest resolved mode
+    // up to max_modes (decay from the loss-factor law), its gains matched to the resolved modes:
+    // median gain ratio over formula modes within 2 %. Modes still under -70 dB are culled at render.
+    const u32 want = std::clamp(max_modes, 8u, 128u);
+    if (out.table.size() < want) {
+        const std::vector<FormulaMode> formula = formula_modes(material, want * 4u, 0.31f, true, nullptr);
+        std::vector<f32> ratios;
+        f32 top = 0.0f;
+        for (const ModalMode& t : out.table) {
+            top = (std::max)(top, t.ratio);
+            for (const FormulaMode& fm : formula) {
+                if (fm.gain > 0.0f && std::abs(fm.ratio / t.ratio - 1.0f) < 0.02f) {
+                    ratios.push_back(t.gain / fm.gain);
+                    break;
+                }
+            }
+        }
+        std::ranges::sort(ratios);
+        const f32 scale = ratios.empty() ? 1.0f : ratios[ratios.size() / 2];
+        const f32 nyq = (std::min)(material.max_hz, static_cast<f32>(reference.sample_rate) * 0.45f);
+        for (const FormulaMode& fm : formula) {
+            if (out.table.size() >= want) break;
+            const f32 hz = material.base_hz * fm.ratio;
+            if (fm.ratio <= top * 1.02f || hz > nyq || fm.gain <= 0.0f) continue;
+            out.table.push_back({.ratio = fm.ratio, .decay = material_decay(material, hz), .gain = fm.gain * scale});
+        }
+    }
     for (ModalMode& t : out.table) {
-        t.gain /= gmax;
         t.ratio = std::round(t.ratio * 1e5f) / 1e5f; // keeps the JSON short
         t.decay = std::round(t.decay * 1e3f) / 1e3f;
         t.gain = std::round(t.gain * 1e5f) / 1e5f;

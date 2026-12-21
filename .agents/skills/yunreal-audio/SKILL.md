@@ -1,6 +1,6 @@
 ---
 name: yunreal-audio
-description: YunReal 오디오 — 절차 사운드 프리셋(바람·비·파도·발소리·충돌), 청취자 옵션(음향 레이·HRTF), 영어 TTS(Kokoro-82M ONNX, misaki G2P), 절차 효과음 생성, WAV 품질 게이트(무음·클리핑·과레벨). Use for sounds, ambience, speech / voice lines, sound effects and WAV checks.
+description: YunReal 오디오 — 절차 사운드 프리셋(바람·비·파도·발소리·충돌), 청취자 옵션(음향 레이·HRTF), 영어 TTS(Kokoro-82M ONNX, misaki G2P), 절차 효과음 생성(v2 모달 합성), WAV 품질 게이트(무음·클리핑·과레벨). Use for sounds, ambience, speech / voice lines, sound effects and WAV checks.
 ---
 
 # yunreal-audio — 소리·음성·효과음
@@ -17,6 +17,8 @@ description: YunReal 오디오 — 절차 사운드 프리셋(바람·비·파�
    - 상태: `audio.gen_status`(ONNX Runtime 로드 경로·버전, 모델 캐시 여부).
    - 음성: `audio.tts {"text":"...","voice":"af_heart","output_path":"out/line.wav"}`. 첫 호출에 Kokoro 파일(약 100 MB, Apache-2.0)을 `%LOCALAPPDATA%\YunReal\models`로 받는다(SHA-256 고정). **영어만** 된다. 한국어는 Kokoro에 음성이 없어 오류다. 사전에 없는 단어는 거부되므로(espeak-ng 폴백 없음, GPL) 문장을 바꾸거나 `spell_unknown:true`(철자 읽기)를 쓴다.
    - 효과음: `audio.generate_sfx {"prompt":"retro laser zap","seed":3,"output_path":"out/laser.wav"}`. 키워드: laser, coin, jump, power up, explosion, hit, click, beep, alarm, whoosh, chime, footstep, wind, rain, impact(+ short/long/low/high/retro). 세밀하게는 `recipe` 객체를 직접 준다.
+   - 효과음 v2(항목 219): `audio.generate_sfx {"version":2,"prompt":"rusty door creak","seed":2,"output_path":"out/door.wav"}` (프롬프트는 프리셋 이름·키워드, 예: "glass break", 세밀하게는 `preset` 객체를 직접 준다). 재질 모달 합성 + 3층(트랜지언트·바디·테일 그레인) + 서브하모닉·tanh·3밴드 압축·초기 반사. v1 15종 + door_creak, glass_break, casing_drop, hydraulic_door, gunshot, metal_scrape, steam. 수식어 short/long/big/small/low/high, 재질 단어(metal·wood·glass·stone·concrete·brass), indoor/hall/tunnel.
+   - 충돌음 한 발: `audio.modal_impact {"material":"glass","impulse":8,"speed":3,"output_path":"out/g.wav","bench_runs":100}`(재질 metal·glass·stone·wood·concrete·casing·bell_bar, 합성 ms 측정). 재질 표 맞춤: `audio.modal_fit {"material":"wood"}`. 장면 충돌음을 모달로: `ImpactAudio.clip`을 `modal:metal` 등으로.
    - 두 도구 모두 WAV 게이트로 원시·완성 출력을 판정하고 실패하면 변형(시드·속도)을 바꿔 최대 `max_attempts`회 다시 만든다. 응답 `attempts[]`에 회차별 판정이 있다.
 4. 검사: `audio.verify_wav {"path":"...wav","tonal":true}` → `failures`(silent, mostly_silent, clipped, overs, over_level, too_loud, dc_offset, clicks, noisy_tone)와 트루 피크·LUFS.
 

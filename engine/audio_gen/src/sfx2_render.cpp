@@ -2,6 +2,7 @@
 // mixed into one mono buffer of `seconds`, then the effect chain runs (sub, saturation, 3-band
 // compressor, early reflections). Raw output; the generator's finish_pcm normalises it.
 
+#include "sfx2_dsp.hpp"
 #include "sfx2_internal.hpp"
 
 #include <algorithm>
@@ -34,6 +35,13 @@ Result<audio::PcmSnapshot> render_sfx_v2(const SfxPresetV2& p, u32 sample_rate, 
         detail2::render_layer(p.layers[i], fs, rng, seed * 31u + i, out);
     }
     detail2::apply_fx(p.fx, fs, out);
+    // Raised-cosine tail fade (up to 60 ms): presets whose ring outlasts `seconds` end smoothly instead
+    // of in the 3 ms post-chain fade (a -40 dB tone cut in 3 ms smears broadband energy).
+    const usize fade = (std::min)(out.size() / 4, static_cast<usize>(0.06f * fs));
+    for (usize i = 0; i < fade; ++i) {
+        const f32 t = static_cast<f32>(i + 1) / static_cast<f32>(fade);
+        out[out.size() - 1 - i] *= 0.5f - 0.5f * std::cos(dsp2::kPi * t);
+    }
     return audio::PcmSnapshot{.sample_rate = sample_rate, .channels = 1, .samples = std::move(out)};
 }
 

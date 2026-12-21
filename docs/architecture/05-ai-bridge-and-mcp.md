@@ -286,6 +286,13 @@ Every rendering milestone saves golden reference PNGs under `tests/visual_golden
 - `audio.generate_sfx`: `prompt`(키워드 → 레시피, 예: "short retro laser", "heavy explosion") 또는 `recipe`, optional `seed`, `output_path`, `max_attempts`, `use_cache`, `inject_faults`. 원시 출력·완성 출력 게이트 결과와 시도별 시드를 돌려줍니다.
 - `audio.verify_wav`: `path`, optional `tonal`, `limits`(`WavGateLimits` 필드 덮어쓰기). 판정(`pass`·`verdict`·`failures`)과 측정값(라우드니스 LUFS, 트루 피크 dBTP, 클리핑 구간·오버 수, 무음 비율, DC, 클릭 수, 스펙트럼 평탄도)을 돌려줍니다.
 
+절차적 SFX v2(항목 219, `engine/ai_bridge/src/mcp_audio_gen_v2_tools.cpp`, 같은 빌드 옵션). v1 응답·출력은 그대로이고, `version: 2`를 준 호출만 새 경로를 탑니다.
+- `audio.generate_sfx`에 optional `version`(기본 1)과 `preset`(v2 프리셋 객체를 직접 줄 때; 없으면 `prompt` 키워드로 내장 프리셋을 고름)을 더했습니다. v2 응답에는 `version`, `preset`(이름·설명·레이어 수), `generate_ms`가 붙습니다. v2 프리셋은 `engine/audio_gen/presets/sfx/*.json`(빌드 때 실행 파일에 넣음): v1 15종 + `door_creak`, `glass_break`, `casing_drop`, `hydraulic_door`, `gunshot`, `metal_scrape`, `steam`. 프롬프트 수식어 short/long/big/small/low/high, 재질 단어(metal·wood·glass·stone·concrete·brass), indoor/hall/tunnel(초기 반사 켬)을 받습니다.
+- `audio.gen_status`에 `sfx_v2_presets`, `modal_materials`를 더했습니다.
+- `audio.modal_impact`: `material`(metal·glass·stone·wood·concrete·casing·bell_bar), `impulse`(N·s), `speed`(m/s), `mass`(kg, 0이면 크기에서), `size`(m), `position`, `strength`(−1이면 임펄스에서), `modes`(0이면 재질 기본), `seed`, `output_path`, `bench_runs`. 모드 수·길이·접촉 시간·최저 모드 Hz·세기·WAV 게이트·AVX2 사용 여부와, `bench_runs`>0이면 원샷 전체 합성 ms(p50/p99/max)·이벤트 비용(보이스 생성 + 첫 512프레임)·512프레임 블록 ms를 돌려줍니다.
+- `audio.modal_fit`: 합성에 의한 분석(Analysis-by-Synthesis). `material`의 공식 모드 `reference_modes`개(기본 256, 갈라진 쌍 포함)로 조밀 기준음을 렌더하고 FFT 피크 + STFT 감쇠 직선 맞춤으로 `max_modes`개 표(비율·감쇠·이득)를 뽑습니다. `apply: true`면 실행 중 재질 표를 바꾸고, 응답 `json`을 `presets/materials/<재질>.json`에 넣으면 다음 빌드부터 기본값이 됩니다. `reference_wav`/`fitted_wav`로 왕복 비교 WAV를 씁니다.
+- 런타임: `ImpactAudio.clip`이 `modal:<재질>`이면 Jolt 접촉의 임펄스·법선 속도·무거운 쪽 질량·콜라이더 크기를 연속값으로 붙여 믹싱 스레드 스트리밍 보이스(`ModalVoice`, 256프레임 블록)로 재생합니다(`AudioEngine::set_clip_synthesizer`). `YR_ENABLE_AUDIO_GEN`을 끈 빌드에서는 등록되지 않아 기존 동작 그대로입니다.
+
 ## 11. 복셀 도구 (`voxel.*`, 항목 213)
 
 `VoxelVolume`(03 문서)이 있는 실행 중인 플레이어에서만 쓰는 훅 도구입니다. 볼륨이 없으면 `NotFound`.
