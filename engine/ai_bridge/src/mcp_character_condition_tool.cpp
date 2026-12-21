@@ -25,6 +25,7 @@ struct CharacterConditionParams {
     bool twist_joints = true;
     bool clips = true;
     bool qa = true;
+    bool skinned_lods = false;
     std::optional<std::array<f32, 4>> base_color;
 };
 
@@ -68,7 +69,8 @@ namespace {
                                            .min_weight = p.min_weight,
                                            .twist_joints = p.twist_joints,
                                            .clips = p.clips,
-                                           .qa = p.qa};
+                                           .qa = p.qa,
+                                           .skinned_lods = p.skinned_lods};
     if (p.base_color) o.base_color = *p.base_color;
     auto rep = animation::condition_character(o);
     if (!rep) return std::unexpected(rep.error());
@@ -87,10 +89,11 @@ void register_character_condition_tool(IMcpToolRegistry& registry, const McpEngi
                            "game-ready character in output_dir (<name>.glb, <name>.character.json, provenance, "
                            "condition report): SPDX allow-list gate (self-generated needs author + basis), unit / up "
                            "axis, target height, A-pose arm angle, influence cap + renormalisation, twist joints, "
-                           "locomotion clips and the extreme-pose / rig QA. Returns the condition report. The source "
+                           "locomotion clips and the extreme-pose / rig QA; skinned_lods (item 211) compares position-only and "
+                           "pose-displacement LODs on the qa poses (skinned_lod in the report). Returns the condition report. The source "
                            "is never modified; both paths are confined.",
             .input_schema_json =
-                R"({"type":"object","properties":{"source_path":{"type":"string"},"output_dir":{"type":"string"},"name":{"type":"string"},"target_height_m":{"type":"number","minimum":0,"maximum":10,"default":1.78},"arm_angle_deg":{"type":"number","minimum":0,"maximum":90,"default":45},"max_influences":{"type":"integer","minimum":1,"maximum":8,"default":4},"min_weight":{"type":"number","minimum":0,"maximum":0.5,"default":0.005},"twist_joints":{"type":"boolean","default":true},"clips":{"type":"boolean","default":true},"qa":{"type":"boolean","default":true},"base_color":{"type":"array","items":{"type":"number","minimum":0,"maximum":1},"minItems":4,"maxItems":4}},"required":["source_path","output_dir"]})",
+                R"({"type":"object","properties":{"source_path":{"type":"string"},"output_dir":{"type":"string"},"name":{"type":"string"},"target_height_m":{"type":"number","minimum":0,"maximum":10,"default":1.78},"arm_angle_deg":{"type":"number","minimum":0,"maximum":90,"default":45},"max_influences":{"type":"integer","minimum":1,"maximum":8,"default":4},"min_weight":{"type":"number","minimum":0,"maximum":0.5,"default":0.005},"twist_joints":{"type":"boolean","default":true},"clips":{"type":"boolean","default":true},"qa":{"type":"boolean","default":true},"skinned_lods":{"type":"boolean","default":false},"base_color":{"type":"array","items":{"type":"number","minimum":0,"maximum":1},"minItems":4,"maxItems":4}},"required":["source_path","output_dir"]})",
         },
         [hooks, scene_dir](std::string_view params_json) -> Result<std::string> {
             if (auto r = check_request(params_json); !r) return std::unexpected(r.error());

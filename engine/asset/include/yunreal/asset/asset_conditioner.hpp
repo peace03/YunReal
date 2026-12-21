@@ -11,6 +11,7 @@
 #include "yunreal/core/types.hpp"
 
 #include <array>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -43,12 +44,32 @@ struct AssetConditionOptions {
     f32 density_kg_m3 = 400.0f;      ///< dynamic mass = density * proxy volume (when mass_kg = 0)
     f32 mass_kg = 0.0f;
     bool lods = true;
+    /// Item 211: also run the attribute-aware automatic LODs (50% / 25%) with the independent
+    /// error measurement and report them in `auto_lod` (off = report unchanged).
+    bool auto_lod = false;
     ConditionLicense license;
 };
 
 struct ConditionLod {
     u64 triangles = 0;
     f32 target_error = 0.0f;
+};
+
+/// Item 211 automatic LOD level, summed over the unique meshes (errors: worst mesh).
+struct ConditionAutoLod {
+    u64 triangles = 0;
+    f32 ratio = 1.0f;
+    f32 error_radius = 0.0f;  ///< meshopt error / bounding radius
+    f32 measured_max = 0.0f;  ///< sampled vertex -> LOD surface distance / bounding radius
+    f32 measured_mean = 0.0f;
+    u32 permissive_meshes = 0;
+};
+
+struct ConditionAutoLodReport {
+    std::vector<ConditionAutoLod> levels; ///< LOD0, LOD1, LOD2
+    f32 acmr = 0.0f;     ///< triangle-weighted mean over the meshes (loader order)
+    f32 overdraw = 0.0f;
+    f64 ms = 0.0;
 };
 
 struct MaterialFix {
@@ -66,6 +87,7 @@ struct AssetConditionReport {
     std::array<f32, 3> size_m{0.0f, 0.0f, 0.0f};
     u64 triangles = 0;
     std::vector<ConditionLod> lods;   ///< LOD0 (source), LOD1, LOD2 triangle totals
+    std::optional<ConditionAutoLodReport> auto_lod; ///< item 211, only with options.auto_lod
     std::string collider_shape;       ///< box | sphere | capsule | convex | mesh | none
     std::array<f32, 3> collider_center{0.0f, 0.0f, 0.0f};
     std::array<f32, 3> collider_half_extents{0.0f, 0.0f, 0.0f};

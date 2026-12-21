@@ -65,6 +65,34 @@ CPMAddPackage(
         "TF_BUILD_BENCHMARKS OFF"
 )
 
+# Item 211 (Phase E1): FastNoise Lite (MIT) single-header noise. Tag v1.1.1 = commit 7ccfbc1. Only
+# engine/core/src/noise.cpp includes the C++ header; shaders/third_party/FastNoiseLite.hlsl is the
+# unmodified HLSL port of the same commit (checked below so the CPU and Slang copies cannot drift).
+CPMAddPackage(
+    NAME FastNoiseLite
+    GITHUB_REPOSITORY Auburn/FastNoiseLite
+    GIT_TAG 7ccfbc16eb1c932568f177d63a9ba51d89bbe516
+    DOWNLOAD_ONLY YES
+)
+if(FastNoiseLite_ADDED AND NOT TARGET FastNoiseLite::FastNoiseLite)
+    add_library(fastnoiselite_headers INTERFACE)
+    add_library(FastNoiseLite::FastNoiseLite ALIAS fastnoiselite_headers)
+    target_include_directories(fastnoiselite_headers SYSTEM INTERFACE "${FastNoiseLite_SOURCE_DIR}/Cpp")
+    # Compared with line endings normalised (the CPM clone follows the user's core.autocrlf).
+    foreach(_yr_fnl_side upstream vendored)
+        if(_yr_fnl_side STREQUAL "upstream")
+            file(READ "${FastNoiseLite_SOURCE_DIR}/HLSL/FastNoiseLite.hlsl" _yr_fnl_text)
+        else()
+            file(READ "${PROJECT_SOURCE_DIR}/shaders/third_party/FastNoiseLite.hlsl" _yr_fnl_text)
+        endif()
+        string(REPLACE "\r" "" _yr_fnl_text "${_yr_fnl_text}")
+        string(SHA256 _yr_fnl_${_yr_fnl_side}_hlsl "${_yr_fnl_text}")
+    endforeach()
+    if(NOT _yr_fnl_upstream_hlsl STREQUAL _yr_fnl_vendored_hlsl)
+        message(FATAL_ERROR "shaders/third_party/FastNoiseLite.hlsl differs from FastNoise Lite 7ccfbc1 HLSL/FastNoiseLite.hlsl.")
+    endif()
+endif()
+
 if(YR_BUILD_TESTS)
     CPMAddPackage(
         NAME Catch2

@@ -15,6 +15,7 @@ add_executable(yr_asset_tests
     test_terrain_gen.cpp
     test_msdf_font.cpp
     test_asset_conditioner.cpp
+    test_mesh_optimize.cpp
 )
 
 target_link_libraries(yr_asset_tests

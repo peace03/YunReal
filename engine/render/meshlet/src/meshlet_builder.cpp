@@ -1,6 +1,8 @@
 #include "meshlet_internal.hpp"
 
 #include <algorithm>
+#include <span>
+#include <vector>
 #include <meshoptimizer.h>
 
 namespace yr::render {
@@ -86,14 +88,28 @@ Result<MeshletBuildResult> MeshletPipeline::build_meshlets(rhi::IRhiDevice& devi
             return make_error(ErrorCode::InvalidArgument, "MeshletSourceMesh index out of range.");
         }
 
-        const size_t bound = meshopt_buildMeshletsBound(mesh.indices.size(), max_v, max_t);
+        std::span<const u32> source = mesh.indices;
+        std::vector<u32> sorted;
+        if (im.desc.optimize_meshlets) {
+            sorted.resize(mesh.indices.size());
+            meshopt_spatialSortTriangles(sorted.data(), mesh.indices.data(), mesh.indices.size(),
+                                         mesh.vertices[0].position.data(), mesh.vertices.size(), sizeof(asset::Vertex));
+            source = sorted;
+        }
+        const size_t bound = meshopt_buildMeshletsBound(source.size(), max_v, max_t);
         std::vector<meshopt_Meshlet> local(bound);
         std::vector<unsigned int> local_vertices(bound * max_v);
         std::vector<unsigned char> local_triangles(bound * max_t * 3);
         const size_t count = meshopt_buildMeshlets(
-            local.data(), local_vertices.data(), local_triangles.data(), mesh.indices.data(),
-            mesh.indices.size(), mesh.vertices[0].position.data(), mesh.vertices.size(),
+            local.data(), local_vertices.data(), local_triangles.data(), source.data(),
+            source.size(), mesh.vertices[0].position.data(), mesh.vertices.size(),
             sizeof(asset::Vertex), max_v, max_t, 0.5f);
+        if (im.desc.optimize_meshlets) {
+            for (size_t i = 0; i < count; ++i) {
+                meshopt_optimizeMeshlet(&local_vertices[local[i].vertex_offset], &local_triangles[local[i].triangle_offset],
+                                        local[i].triangle_count, local[i].vertex_count);
+            }
+        }
 
         const u32 base_vertex = static_cast<u32>(positions.size() / 4);
         const u32 instance_index = static_cast<u32>(instances.size());

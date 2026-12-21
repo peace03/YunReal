@@ -10,6 +10,7 @@ target_link_libraries(yr_animation
         yr::ecs
         yr_compiler_options
     PRIVATE
+        yr::asset
         ozz_animation
         ozz_animation_offline
         ozz_base

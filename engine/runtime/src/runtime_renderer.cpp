@@ -127,7 +127,7 @@ namespace {
         return single_mesh_model(asset::create_procedural_cylinder(0.5f, 1.0f, 16u));
     }
     const std::filesystem::path mp = model_file_path(scene_dir, key);
-    auto gltf = asset::load_gltf_scene(detail::path_to_utf8(mp));
+    auto gltf = detail::load_gltf_scene_cached(mp);
     if (gltf && !gltf->meshes.empty() && !gltf->instances.empty()) {
         return LoadedModel{.meshes = std::move(gltf->meshes),
                            .instances = std::move(gltf->instances),

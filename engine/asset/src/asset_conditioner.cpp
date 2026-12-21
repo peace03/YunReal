@@ -4,6 +4,7 @@
 
 #include "yunreal/asset/mesh_loader.hpp"
 #include "yunreal/asset/mesh_lod.hpp"
+#include "yunreal/asset/mesh_optimize.hpp"
 #include "yunreal/asset/mesh_recipe.hpp"
 
 #include <glaze/glaze.hpp>
@@ -55,6 +56,38 @@ namespace {
 [[nodiscard]] std::string v3(const V3& v) {
     // + 0.0f folds -0 to 0 so the entity snippet reads [0, 0.3, 0].
     return std::format("[{}, {}, {}]", v[0] + 0.0f, v[1] + 0.0f, v[2] + 0.0f);
+}
+
+/// Item 211: automatic LODs of every unique mesh, summed per level (errors: worst mesh).
+[[nodiscard]] ConditionAutoLodReport condition_auto_lods(const std::vector<MeshAsset>& meshes) {
+    const auto t0 = std::chrono::steady_clock::now();
+    ConditionAutoLodReport r;
+    r.levels.assign(kMeshLodCount, {});
+    f64 acmr = 0.0, overdraw = 0.0, weight = 0.0;
+    for (const MeshAsset& mesh : meshes) {
+        const AutoLodResult a = generate_auto_lods(mesh);
+        const MeshOrderStats order = analyze_mesh_order(mesh);
+        const f64 tris = static_cast<f64>(mesh.indices.size() / 3);
+        acmr += order.acmr * tris;
+        overdraw += order.overdraw * tris;
+        weight += tris;
+        for (u32 l = 0; l < kMeshLodCount; ++l) {
+            ConditionAutoLod& lv = r.levels[l];
+            lv.triangles += a.levels.empty() ? mesh.indices.size() / 3 : a.levels[l].triangles;
+            if (a.levels.empty()) continue;
+            lv.error_radius = (std::max)(lv.error_radius, a.levels[l].error_radius);
+            lv.measured_max = (std::max)(lv.measured_max, a.levels[l].measured_max);
+            lv.measured_mean = (std::max)(lv.measured_mean, a.levels[l].measured_mean);
+            lv.permissive_meshes += a.levels[l].permissive ? 1u : 0u;
+        }
+    }
+    for (ConditionAutoLod& lv : r.levels) {
+        lv.ratio = r.levels[0].triangles ? static_cast<f32>(static_cast<f64>(lv.triangles) / static_cast<f64>(r.levels[0].triangles)) : 1.0f;
+    }
+    r.acmr = weight > 0.0 ? static_cast<f32>(acmr / weight) : 0.0f;
+    r.overdraw = weight > 0.0 ? static_cast<f32>(overdraw / weight) : 0.0f;
+    r.ms = std::chrono::duration<f64, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    return r;
 }
 
 } // namespace
@@ -135,6 +168,7 @@ Result<AssetConditionReport> condition_asset(const AssetConditionOptions& o) {
         rep.lods[1].target_error = lod_desc.target_error[0];
         rep.lods[2].target_error = lod_desc.target_error[1];
     }
+    if (o.auto_lod) rep.auto_lod = condition_auto_lods(scene->meshes);
 
     // Collision proxy. Reference volume = the single convex hull of the whole model.
     const auto t0 = std::chrono::steady_clock::now();

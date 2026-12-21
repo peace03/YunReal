@@ -18,10 +18,11 @@ struct DomainInfo {
     std::string_view summary;
 };
 
-constexpr std::array<DomainInfo, 16> kDomains{{
+constexpr std::array<DomainInfo, 17> kDomains{{
     {"scene", "Live scene: load, save, patch, inspect, grounded placement, checkpoints, looks"},
     {"render", "Capture, profile and compare rendered frames"},
-    {"mesh", "Generate, lint and shape-compare hard-surface meshes"},
+    {"mesh", "Generate, lint, shape-compare and optimize (LOD, meshlets, codec) meshes"},
+    {"noise", "FastNoise Lite noise grids: stats, hash, timing, PNG"},
     {"terrain", "Generate terrain heightmaps, splatmaps and far-field maps from recipes"},
     {"asset", "Import, convert and apply model / texture assets"},
     {"anim", "Import, edit and motion-QA animation clips"},

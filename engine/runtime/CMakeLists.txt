@@ -27,6 +27,7 @@ add_library(yr_runtime STATIC
     src/runtime_preload.cpp
     src/runtime_profile.cpp
     src/runtime_renderer.cpp
+    src/runtime_mesh_cache.cpp
     src/runtime_rt_lighting.cpp
     src/runtime_screenshot.cpp
     src/runtime_sightline.cpp

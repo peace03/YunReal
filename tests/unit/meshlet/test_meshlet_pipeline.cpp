@@ -172,6 +172,35 @@ TEST_CASE("Meshlet builder splits UV sphere and multi-mesh input within meshopt 
     CHECK(device->validation_error_count() == 0);
 }
 
+TEST_CASE("Meshlet builder optimize_meshlets keeps every triangle (item 211, off by default)", "[meshlet][builder][e1]") {
+    auto device = make_device();
+    if (!device) {
+        return;
+    }
+    CHECK_FALSE(render::MeshletPipelineDesc{}.optimize_meshlets);
+    const auto sphere = asset::create_procedural_uv_sphere(1.0f, 48, 64);
+    const MeshletSourceMesh meshes[] = {source_of(sphere, Mat4(1.0f), 1)};
+    MeshletPipeline plain, opt;
+    REQUIRE(plain.initialize(*device).has_value());
+    REQUIRE(opt.initialize(*device, {.optimize_meshlets = true}).has_value());
+    auto a = plain.build_meshlets(*device, meshes);
+    auto b = opt.build_meshlets(*device, meshes);
+    REQUIRE(a.has_value());
+    REQUIRE(b.has_value());
+    CHECK(a->total_triangles == b->total_triangles);
+    CHECK(b->total_triangles == sphere.indices.size() / 3);
+    u32 tris = 0;
+    for (const auto& m : opt.cpu_meshlets()) {
+        CHECK(m.vertex_count <= 64);
+        CHECK(m.triangle_count <= 124);
+        tris += m.triangle_count;
+    }
+    CHECK(tris == b->total_triangles);
+    plain.destroy(*device);
+    opt.destroy(*device);
+    CHECK(device->validation_error_count() == 0);
+}
+
 TEST_CASE("Meshlet mesh shader path renders MeshletId and Overdraw AOVs", "[meshlet][gpu][mesh]") {
     auto device = make_device();
     if (!device) {

@@ -16,12 +16,14 @@
 // Output: <name>.glb (skin + clips), <name>.character.json (CharacterDesc), <name>.provenance.json
 // and <name>.condition_report.json in output_dir.
 
+#include "yunreal/animation/character_lod.hpp"
 #include "yunreal/animation/character_rig.hpp"
 #include "yunreal/animation/gltf_rig_export.hpp"
 #include "yunreal/core/result.hpp"
 #include "yunreal/core/types.hpp"
 
 #include <array>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -77,6 +79,9 @@ struct CharacterConditionOptions {
     f32 thigh_twist_ratio = -0.5f;
     bool clips = true;
     bool qa = true;
+    /// Item 211: compare position-only vs skinned (pose-displacement) LODs on the qa_* poses
+    /// (needs qa and clips); off = report unchanged.
+    bool skinned_lods = false;
     std::array<f32, 4> base_color{0.82f, 0.84f, 0.86f, 1.0f};
     /// "self-generated" needs license.author and license.basis (item 207).
     std::string spdx_allow_list = "CC0-1.0,CC-BY-4.0,MIT,Apache-2.0,OFL-1.1,self-generated";
@@ -118,6 +123,7 @@ struct CharacterConditionReport {
     bool rig_qa_passed = true;
     f64 rig_qa_max_twist_volume_loss = 0.0;
     u32 rig_qa_issues = 0;
+    std::optional<SkinnedLodReport> skinned_lod; ///< item 211, only with options.skinned_lods
     std::string glb_path;
     std::string character_path;
     std::string provenance_path;

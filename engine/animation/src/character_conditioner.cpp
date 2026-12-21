@@ -348,6 +348,15 @@ Result<ConditionedCharacter> condition_character_source(const CharacterSource& s
             rep.extreme_passed = rep.extreme_passed && m->passed;
             rep.extreme_poses.push_back(std::move(*m));
         }
+        if (o.skinned_lods) {
+            std::vector<ClipDesc> qa_poses;
+            for (const auto& c : clips) {
+                if (c.name.starts_with("qa_")) qa_poses.push_back(c);
+            }
+            auto sl = measure_skinned_lods(*rig, mesh, qa_poses);
+            if (!sl) return std::unexpected(sl.error());
+            rep.skinned_lod = std::move(*sl);
+        }
         RigQaOptions qa{};
         for (const char* j : {"upperarm_l", "upperarm_r", "lowerarm_l", "lowerarm_r", "hand_l", "hand_r", "thigh_l",
                               "thigh_r", "calf_l", "calf_r", "spine_02", "neck_01"}) {

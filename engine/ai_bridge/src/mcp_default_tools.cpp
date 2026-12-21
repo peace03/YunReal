@@ -1047,6 +1047,9 @@ void register_default_tools(IMcpToolRegistry& registry,
     register_terrain_tools(registry, hooks, [hooks, loaded_dir] {
         return hooks.active_scene_dir ? hooks.active_scene_dir() : *loaded_dir;
     });
+    register_e1_tools(registry, hooks, [hooks, loaded_dir] {
+        return hooks.active_scene_dir ? hooks.active_scene_dir() : *loaded_dir;
+    });
 
     register_anim_tools(registry, hooks, scene_dir_fn);
     register_rig_tools(registry, hooks, scene_dir_fn);

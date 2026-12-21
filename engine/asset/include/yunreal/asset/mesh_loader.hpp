@@ -110,6 +110,13 @@ struct SceneAsset {
 /// Loads glTF 2.0 assets via fastgltf + meshoptimizer in Phase 1.
 [[nodiscard]] Result<SceneAsset> load_gltf_scene(const std::string& path);
 
+struct GltfLoadOptions {
+    /// false = keep the file's vertex / index order and skip optimize_and_build_meshlets (no
+    /// meshlets): the "before" of the item 211 vertex cache / overdraw measurements.
+    bool optimize = true;
+};
+[[nodiscard]] Result<SceneAsset> load_gltf_scene(const std::string& path, const GltfLoadOptions& options);
+
 /// Generates a unit procedural cube with normals, tangents, and UVs.
 [[nodiscard]] MeshAsset create_procedural_cube(f32 size = 1.0f);
 

@@ -46,6 +46,7 @@ add_executable(yr_runtime_tests
     test_runtime_weather.cpp
     test_runtime_interact.cpp
     test_runtime_character_mcp.cpp
+    test_runtime_mesh_cache.cpp
     # ECR-G09 offline HLOD baker lives in yunreal_cli; compiled in to test bake -> runtime load.
     ${CMAKE_CURRENT_SOURCE_DIR}/../../../apps/yunreal_cli/src/hlod_write.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../../../apps/yunreal_cli/src/hlod_baker.cpp

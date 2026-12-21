@@ -21,6 +21,9 @@ add_library(yr_asset STATIC
     src/mesh_lint_geometry.cpp
     src/mesh_lint_options.cpp
     src/mesh_lod.cpp
+    src/mesh_codec.cpp
+    src/mesh_optimize.cpp
+    src/mesh_surface_distance.cpp
     src/mesh_quality.cpp
     src/mesh_quality_uv.cpp
     src/mesh_recipe.cpp

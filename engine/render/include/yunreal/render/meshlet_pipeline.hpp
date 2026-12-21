@@ -21,6 +21,9 @@ struct MeshletPipelineDesc {
     bool two_pass_occlusion = true; // Hi-Z build from pass 1 depth, re-test in pass 2
     bool allow_mesh_shader = true;  // VK_EXT_mesh_shader; falls back to compute otherwise
     bool reversed_z = false;        // Reversed-Z depth (near 1, clear 0, GreaterOrEqual, Hi-Z keeps MIN)
+    /// Item 211: spatially sort triangles before building and run meshopt_optimizeMeshlet on each
+    /// meshlet (vertex / triangle locality). Off = the previous meshlets, byte for byte.
+    bool optimize_meshlets = false;
 };
 
 /// CPU geometry input for the meshoptimizer meshlet builder.

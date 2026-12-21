@@ -503,6 +503,10 @@ MeshAsset create_procedural_cylinder(f32 radius, f32 height, u32 sectors) {
 }
 
 Result<SceneAsset> load_gltf_scene(const std::string& path) {
+    return load_gltf_scene(path, GltfLoadOptions{});
+}
+
+Result<SceneAsset> load_gltf_scene(const std::string& path, const GltfLoadOptions& load_options) {
     const std::filesystem::path fs_path = path_from_utf8(path);
     std::error_code fs_ec;
     if (!std::filesystem::is_regular_file(fs_path, fs_ec) || fs_ec) {
@@ -826,7 +830,7 @@ Result<SceneAsset> load_gltf_scene(const std::string& path) {
             generate_uv_tangents(mesh, uv_tangent_submeshes);
             scene.uv_tangent_primitives += static_cast<u32>(uv_tangent_submeshes.size());
         }
-        if (!mesh.vertices.empty() && !mesh.indices.empty()) {
+        if (load_options.optimize && !mesh.vertices.empty() && !mesh.indices.empty()) {
             if (auto opt_res = optimize_and_build_meshlets(mesh); !opt_res) {
                 return std::unexpected(opt_res.error());
             }

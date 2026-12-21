@@ -12,6 +12,7 @@ add_executable(yr_ai_bridge_tests
     test_rig_tools.cpp
     test_scene_save_paths.cpp
     test_terrain_tools.cpp
+    test_e1_tools.cpp
 )
 
 target_link_libraries(yr_ai_bridge_tests

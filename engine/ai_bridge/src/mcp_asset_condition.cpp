@@ -25,6 +25,7 @@ struct ConditionParams {
     u32 max_hulls = 8;
     u32 max_hull_vertices = 32;
     f32 mass_kg = 0.0f;
+    bool auto_lod = false;
     ConditionLicenseParams license;
 };
 
@@ -47,6 +48,7 @@ Result<std::string> condition_asset_tool(const McpEngineHooks& hooks, const fs::
                                    .max_hulls = p->max_hulls,
                                    .max_hull_vertices = p->max_hull_vertices,
                                    .mass_kg = p->mass_kg,
+                                   .auto_lod = p->auto_lod,
                                    .license = {.spdx = p->license.spdx,
                                                .author = p->license.author,
                                                .source_url = p->license.source_url,

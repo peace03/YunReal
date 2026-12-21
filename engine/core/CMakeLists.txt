@@ -2,6 +2,7 @@ add_library(yr_core STATIC
     src/fixed_step.cpp
     src/heap_stats.cpp
     src/logging.cpp
+    src/noise.cpp
     src/profile.cpp
     src/jobs.cpp
     src/rng.cpp
@@ -25,6 +26,8 @@ target_link_libraries(yr_core
         glm::glm
         spdlog::spdlog
         Taskflow
+    PRIVATE
+        FastNoiseLite::FastNoiseLite
 )
 
 # Phase B2: optional Tracy backend for YR_PROFILE_SCOPE (only profile.cpp sees Tracy).

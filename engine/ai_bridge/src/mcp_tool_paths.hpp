@@ -76,6 +76,11 @@ void register_mesh_tools(IMcpToolRegistry& registry,
                          const McpEngineHooks& hooks,
                          std::function<std::filesystem::path()> scene_dir);
 
+/// Item 211: mesh.optimize and noise.generate (mcp_e1_tools.cpp), with the same path rules.
+void register_e1_tools(IMcpToolRegistry& registry,
+                       const McpEngineHooks& hooks,
+                       std::function<std::filesystem::path()> scene_dir);
+
 /// terrain.generate (mcp_terrain_tools.cpp), with the same path rules.
 void register_terrain_tools(IMcpToolRegistry& registry,
                             const McpEngineHooks& hooks,

@@ -12,6 +12,7 @@
 #include "yunreal/ecs/transform_math.hpp"
 
 #ifdef YR_RUNTIME_HAS_PHASE3
+#include "yunreal/animation/character_lod.hpp"
 #include "yunreal/asset/mesh_lod.hpp"
 #endif
 
@@ -20,6 +21,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
 
 namespace yr::runtime {
 
@@ -43,7 +45,27 @@ const std::filesystem::path& scene_dir, const std::string& rel) {
     if (!a) return std::unexpected(failed_assets.emplace(key, a.error()).first->second);
     const animation::SkinnedMeshData& m = (*a)->rig.meshes.front();
     Asset out{.asset = *a};
-    {
+    // Item 211: YR_SKINNED_LOD=1 builds the LODs from the qa_* pose displacements (bone-weight
+    // aware) instead of positions only; unset = the position-only LODs below, unchanged.
+    std::vector<animation::ClipDesc> lod_poses;
+    if (const char* sk = std::getenv("YR_SKINNED_LOD"); sk != nullptr && sk[0] == '1') {
+        for (const auto& c : (*a)->rig.clips) {
+            if (c.name.starts_with("qa_")) lod_poses.push_back(c);
+        }
+    }
+    auto skinned = lod_poses.empty() ? Result<animation::SkinnedLods>(make_error(ErrorCode::NotFound, "off"))
+                                     : animation::generate_skinned_lods((*a)->crig, m, lod_poses);
+    if (skinned) {
+        out.indices = m.indices;
+        u32 first = 0;
+        out.lod[0] = {0u, static_cast<u32>(m.indices.size())};
+        first = out.lod[0][1];
+        for (u32 l = 0; l < 2u; ++l) {
+            out.lod[l + 1] = {first, static_cast<u32>(skinned->indices[l].size())};
+            out.indices.insert(out.indices.end(), skinned->indices[l].begin(), skinned->indices[l].end());
+            first += out.lod[l + 1][1];
+        }
+    } else {
         asset::MeshAsset src;
         src.vertices.resize(m.positions.size());
         for (usize i = 0; i < m.positions.size(); ++i) src.vertices[i].position = {m.positions[i].x, m.positions[i].y, m.positions[i].z};

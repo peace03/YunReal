@@ -77,6 +77,12 @@ endif()
 if(Python3_Interpreter_FOUND)
     add_test(NAME narrative_verify_selftest
         COMMAND "${Python3_EXECUTABLE}" -B -m unittest discover -s "${PROJECT_SOURCE_DIR}/tools/narrative_verify" -v)
+    # Item 211: every shipped CPM dependency needs a notice in THIRD_PARTY_LICENSES.md.
+    add_test(NAME third_party_licenses_check
+        COMMAND "${Python3_EXECUTABLE}" -B "${PROJECT_SOURCE_DIR}/scripts/check_third_party_licenses.py"
+            --root "${PROJECT_SOURCE_DIR}")
+    add_test(NAME third_party_licenses_selftest
+        COMMAND "${Python3_EXECUTABLE}" -B "${PROJECT_SOURCE_DIR}/scripts/check_third_party_licenses.py" --self-test)
 endif()
 
 # Discovery runs each test executable through the launcher right after it links.

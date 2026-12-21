@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""Check that THIRD_PARTY_LICENSES.md has a notice for every shipped dependency (item 211).
+
+Dependencies come from the CPMAddPackage blocks in cmake/Dependencies.cmake (NAME + GITHUB_REPOSITORY)
+plus a short list of non-CPM components (Slang from the Vulkan SDK, simdjson downloaded by fastgltf, the
+vendored FastNoise Lite HLSL port). A notice is a level-2 heading whose text names the dependency's
+"owner/repo" or repo name. Each notice must also carry a fenced license text or a license URL.
+Headings that match no dependency must be on the allowlist (design references and asset notices),
+so stale notices are caught too.
+
+Usage:
+  python scripts/check_third_party_licenses.py            # check the repository, exit 1 on problems
+  python scripts/check_third_party_licenses.py --self-test
+"""
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+# Test-only dependencies never ship in a binary.
+EXEMPT = {"catch2"}
+
+# Components that are not CPM packages but still ship (or are compiled into the shaders).
+EXTRA_REQUIRED = [
+    ("slang", "shader-slang/slang"),
+    ("simdjson", "simdjson/simdjson"),
+]
+
+# Notices with no matching CPM package: design references, assets, vendored-file notices.
+ALLOWED_ORPHANS = [
+    "pluh inc. godot 4 vfx",
+    "makehuman mpfb2",
+]
+
+
+@dataclass(frozen=True)
+class Dep:
+    name: str
+    repo: str  # owner/repo, lowercase; may be empty
+
+    def keys(self) -> list[str]:
+        keys = [self.name.lower()]
+        if self.repo:
+            keys += [self.repo, self.repo.split("/", 1)[1]]
+        return keys
+
+
+@dataclass(frozen=True)
+class Notice:
+    heading: str
+    body: str
+
+
+def parse_dependencies(cmake_text: str) -> list[Dep]:
+    deps: list[Dep] = []
+    for block in re.findall(r"CPMAddPackage\s*\((.*?)\)", cmake_text, flags=re.S):
+        name = re.search(r"\bNAME\s+([\w.+-]+)", block)
+        if not name:
+            continue
+        repo = re.search(r"\bGITHUB_REPOSITORY\s+([\w.-]+/[\w.-]+)", block)
+        deps.append(Dep(name.group(1), repo.group(1).lower() if repo else ""))
+    return deps
+
+
+def parse_notices(md_text: str) -> list[Notice]:
+    notices: list[Notice] = []
+    parts = re.split(r"^## (.+)$", md_text, flags=re.M)
+    for i in range(1, len(parts), 2):
+        notices.append(Notice(parts[i].strip(), parts[i + 1] if i + 1 < len(parts) else ""))
+    return notices
+
+
+def _mentions(heading: str, key: str) -> bool:
+    return re.search(r"(?<![\w-])" + re.escape(key) + r"(?![\w-])", heading.lower()) is not None
+
+
+def check(cmake_text: str, md_text: str) -> list[str]:
+    deps = [d for d in parse_dependencies(cmake_text) if d.name.lower() not in EXEMPT]
+    deps += [Dep(n, r) for n, r in EXTRA_REQUIRED]
+    notices = parse_notices(md_text)
+    problems: list[str] = []
+    used: set[int] = set()
+    for dep in deps:
+        hits = [i for i, n in enumerate(notices) if any(_mentions(n.heading, k) for k in dep.keys())]
+        if not hits:
+            problems.append(f"missing notice: {dep.name} ({dep.repo or 'no repo'})")
+            continue
+        used.update(hits)
+        body = notices[hits[0]].body
+        if "```" not in body and "http" not in body:
+            problems.append(f"notice without license text or URL: {notices[hits[0]].heading}")
+    for i, n in enumerate(notices):
+        if i in used:
+            continue
+        if not any(a in n.heading.lower() for a in ALLOWED_ORPHANS):
+            problems.append(f"notice matches no dependency (stale or unlisted): {n.heading}")
+    return problems
+
+
+def self_test() -> int:
+    cmake = """
+    CPMAddPackage(
+        NAME glm
+        GITHUB_REPOSITORY g-truc/glm
+        GIT_TAG 1.0.3
+    )
+    CPMAddPackage(NAME Catch2 GITHUB_REPOSITORY catchorg/Catch2 GIT_TAG v3)
+    CPMAddPackage(NAME rvo2 GITHUB_REPOSITORY snape/RVO2 GIT_TAG v2.0.2)
+    """
+    good = (
+        "# t\n\n## g-truc/glm 1.0.3 — MIT\n\n```text\nMIT\n```\n"
+        "## snape/RVO2 v2.0.2 — Apache\n\n```text\nA\n```\n"
+        "## shader-slang/slang — Apache\n\nhttps://x\n"
+        "## simdjson/simdjson — Apache\n\nhttps://x\n"
+        "## MakeHuman MPFB2 assets — CC0\n\nhttps://x\n"
+    )
+    cases = [
+        ("complete", good, []),
+        ("missing glm", good.replace("## g-truc/glm 1.0.3 — MIT", "## other"),
+         ["missing notice: glm (g-truc/glm)", "notice matches no dependency (stale or unlisted): other"]),
+        ("no text", good.replace("```text\nA\n```", "nothing"),
+         ["notice without license text or URL: snape/RVO2 v2.0.2 — Apache"]),
+        ("stale", good + "## removed/lib — MIT\n\n```text\nx\n```\n",
+         ["notice matches no dependency (stale or unlisted): removed/lib — MIT"]),
+        # "glm" must not match inside another word, and Catch2 stays exempt.
+        ("word boundary", good.replace("g-truc/glm", "glmx"),
+         ["missing notice: glm (g-truc/glm)", "notice matches no dependency (stale or unlisted): glmx 1.0.3 — MIT"]),
+    ]
+    failed = 0
+    for label, md, want in cases:
+        got = check(cmake, md)
+        ok = got == want
+        failed += not ok
+        print(f"{'PASS' if ok else 'FAIL'} {label}" + ("" if ok else f": got {got}, want {want}"))
+    return 1 if failed else 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
+    parser.add_argument("--self-test", action="store_true")
+    args = parser.parse_args()
+    if args.self_test:
+        return self_test()
+    cmake_text = (args.root / "cmake" / "Dependencies.cmake").read_text(encoding="utf-8")
+    md_text = (args.root / "THIRD_PARTY_LICENSES.md").read_text(encoding="utf-8")
+    problems = check(cmake_text, md_text)
+    deps = parse_dependencies(cmake_text)
+    print(f"dependencies: {len(deps)} CPM (+{len(EXTRA_REQUIRED)} extra, {len(EXEMPT)} exempt), "
+          f"notices: {len(parse_notices(md_text))}")
+    for p in problems:
+        print(f"ERROR {p}")
+    print("OK" if not problems else f"{len(problems)} problem(s)")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

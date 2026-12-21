@@ -704,6 +704,9 @@ namespace detail {
 [[nodiscard]] std::filesystem::path path_from_utf8(std::string_view utf8);
 [[nodiscard]] std::string path_to_utf8(const std::filesystem::path& path);
 [[nodiscard]] std::filesystem::path find_repo_file(const std::filesystem::path& rel_path);
+/// Item 211: asset::load_gltf_scene, or the lossless .yrscene cache under YR_MESH_CACHE_DIR when
+/// that variable is set (runtime_mesh_cache.cpp). Unset = exactly load_gltf_scene.
+[[nodiscard]] Result<asset::SceneAsset> load_gltf_scene_cached(const std::filesystem::path& model_path);
 [[nodiscard]] std::filesystem::path resolve_scene_asset_path(
     const std::filesystem::path& active_scene_dir,
     std::string_view asset_path_utf8);
