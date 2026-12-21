@@ -2037,3 +2037,51 @@ TORT (INCLUDING NEGLIGENCE), STRICT LIABILITY OR OTHERWISE, EVEN IF
 NVIDIA HAS BEEN ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 \****************************************************************************/
 ```
+
+## microsoft/onnxruntime 1.32.0(Windows x64 릴리스 바이너리) — MIT License (선택 빌드 옵션)
+
+- 저장소: https://github.com/microsoft/onnxruntime (릴리스 `v1.32.0`). 받는 파일: `onnxruntime-win-x64-1.32.0.zip`(SHA-256 `aaa1d04fcf86bd31e84b90bc0cbde80e632bd0720dcc5d8ba05c4fe45c09d127`, CMake `URL_HASH`로 고정, `DOWNLOAD_ONLY`)
+- 저작권: Copyright (c) Microsoft Corporation
+- 사용 범위: 항목 215(Phase E5) `yr_audio_gen`의 음성 합성 추론. CMake 옵션 `YR_ENABLE_AUDIO_GEN`(기본 꺼짐)을 켤 때만 헤더를 쓰고, 빌드 산출물 옆 `onnxruntime/` 폴더에 `onnxruntime.dll`·`onnxruntime_providers_shared.dll`과 함께 패키지의 `LICENSE`·`ThirdPartyNotices.txt`를 배치합니다(`cmake/RuntimeDlls.cmake` `yr_deploy_onnxruntime`, `ThirdPartyNotices.txt`가 없으면 설정 오류). 링크 시점 의존은 없고 C API를 전체 경로로 동적 로드합니다. 바이너리를 배포할 때는 이 고지와 함께 패키지의 `ThirdPartyNotices.txt`(ONNX Runtime이 정적으로 포함한 제3자 구성 요소 고지, 약 341 KB)를 반드시 동봉해야 합니다.
+
+아래는 패키지의 `LICENSE` 전문입니다.
+
+```text
+MIT License
+
+Copyright (c) Microsoft Corporation
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## hexgrad/Kokoro-82M(가중치, onnx-community/Kokoro-82M-v1.0-ONNX 변환본) — Apache License 2.0 (온디맨드 다운로드, 저장소·배포물 미포함)
+
+- 모델: https://huggingface.co/hexgrad/Kokoro-82M (커밋 `f3ff357`), ONNX 변환본: https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX (커밋 `1939ad2`, `onnx/model_quantized.onnx` SHA-256 `fbae9257e1e05ffc727e951ef9b9c98418e6d79f1c9b6b13bd59f5c9028a1478`, 92,361,116 B)
+- 사용 범위: 항목 215 `audio.tts`. 가중치·음성 팩(`af_heart`·`af_bella`·`am_michael`·`am_adam`)·`config.json`은 사용자가 처음 부를 때 `%LOCALAPPDATA%\YunReal\models`로 내려받아 SHA-256을 확인한 뒤 로컬에서만 씁니다. 저장소·빌드 산출물에는 넣지 않습니다. **한국어 음성은 없습니다**(영어 음성만 사용, 한국어 입력은 거부). Apache License 2.0 전문은 이 문서 맨 위 manifold 절에 있습니다.
+
+## hexgrad/misaki (커밋 fba1236) — Apache License 2.0 (G2P 규칙 C++ 이식, 사전은 온디맨드 다운로드)
+
+- 저장소: https://github.com/hexgrad/misaki (커밋 `fba1236`)
+- 저작권: Copyright hexgrad
+- 사용 범위: 항목 215 `engine/audio_gen/src/g2p*.cpp`. 영어 G2P 규칙(`apply_stress`, 어간 `-s`·`-ed`·`-ing`, 고유명사 철자 읽기, 사전 확장, 숫자 읽기)을 C++23으로 다시 썼습니다(파생 저작물, 수정 사항: 파이썬 원본의 spaCy 품사 태깅과 espeak-ng 대체 경로를 쓰지 않고 미등록 단어는 거부하거나 철자로 읽음). 사전 `us_gold.json`(SHA-256 `dc414872…`)·`us_silver.json`(`de8f67be…`)은 커밋 고정 URL에서 로컬 캐시로 내려받고 저장소에 넣지 않습니다. espeak-ng(GPL-3.0)는 쓰지 않습니다. Apache License 2.0 전문은 manifold 절에 있습니다.
+
+## mirli-ai/soundbox (커밋 6f5e0f9) — MIT License (설계 참고, 코드 미포함)
+
+- 저장소: https://github.com/mirli-ai/soundbox
+- 사용 범위: 항목 215 WAV 품질 게이트(`engine/audio_gen/src/wav_gate.cpp`·`generate.cpp`)가 "원시 출력과 후처리 출력을 따로 판정하고 실패하면 새 시드로 다시 생성" 패턴만 참고했습니다. 코드·모델 가중치는 가져오지 않았습니다(가중치는 저장소 `MODEL-WEIGHTS.md`에 따라 별도 라이선스).

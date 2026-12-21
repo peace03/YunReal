@@ -1077,6 +1077,9 @@ void register_default_tools(IMcpToolRegistry& registry,
     register_rig_tools(registry, hooks, scene_dir_fn);
     register_look_tools(registry, hooks, world, scene_dir_fn);
     register_audio_tools(registry, hooks, world, scene_dir_fn);
+#ifdef YR_HAS_AUDIO_GEN
+    register_audio_gen_tools(registry, hooks, scene_dir_fn); // item 215, YR_ENABLE_AUDIO_GEN only
+#endif
     register_frame_qa_tool(registry, hooks, world);
 
     // 10. render.capture_review_pack

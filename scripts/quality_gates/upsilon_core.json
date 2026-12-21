@@ -1,0 +1,18 @@
+{
+ "scene": "samples/upsilon/upsilon_core.yun.scene.json",
+ "width": 1920,
+ "height": 1080,
+ "camera": "ViewValveRoom",
+ "profile": {"frames": 120, "warmup_frames": 120, "samples": 7},
+ "budget": {"gpu_ms": 2.6, "p50_ms": 15.0},
+ "sightlines": [
+  {"label": "valve", "from": "ViewValveRoom", "target": "ValveWheel", "look_at": true, "min_visible": 0.5},
+  {"label": "terminal", "from": "ViewTerminalRoom", "target": "Terminal", "look_at": true, "min_visible": 0.5},
+  {"label": "door_approach", "from": "ViewDoorApproach", "target": "BulkheadDoor", "look_at": true, "min_visible": 0.5},
+  {"label": "door_entry", "from": "ViewEntry", "target": "BulkheadDoor", "look_at": true, "min_visible": 0.5}
+ ],
+ "colliders": {"min_extent_m": 0.3, "min_thickness_m": 0.1, "exempt_tags": ["decor", "no_collider", "vfx"]},
+ "captures": [{"camera": "ViewValveRoom", "frames": 48}, {"camera": "ViewTerminalRoom", "frames": 48}],
+ "exposure": {"max_black_frac": 0.3, "max_white_frac": 0.02, "target_mean_luma": 0.25},
+ "refine": {"immovable_tags": ["greybox", "structure"], "margin_m": 0.25}
+}

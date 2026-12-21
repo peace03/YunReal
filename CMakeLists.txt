@@ -52,6 +52,9 @@ if(YR_ENABLE_PHASE3_SUBSYSTEMS)
     add_subdirectory(engine/physics)
     add_subdirectory(engine/physics_interact)
     add_subdirectory(engine/audio)
+    if(YR_ENABLE_AUDIO_GEN)
+        add_subdirectory(engine/audio_gen) # item 215, off by default
+    endif()
     add_subdirectory(engine/animation)
     add_subdirectory(engine/navigation) # item 196
     add_subdirectory(engine/ai)         # item 196
@@ -79,3 +82,4 @@ endif()
 
 # After every executable is defined: Slang runtime DLLs next to each (cmake/RuntimeDlls.cmake).
 yr_deploy_slang_runtime()
+yr_deploy_onnxruntime()

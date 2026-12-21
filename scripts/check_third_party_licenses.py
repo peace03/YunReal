@@ -28,6 +28,7 @@ EXTRA_REQUIRED = [
     ("slang", "shader-slang/slang"),
     ("simdjson", "simdjson/simdjson"),
     ("threadfit", "ycwdjb599-hub/ThreadFit"),  # Item 212: ported C++ core (engine/animation garment_threadfit*)
+    ("misaki", "hexgrad/misaki"),  # Item 215: G2P rules ported to C++ (engine/audio_gen g2p*)
 ]
 
 # Notices with no matching CPM package: design references, assets, vendored-file notices.
@@ -36,6 +37,8 @@ ALLOWED_ORPHANS = [
     "makehuman mpfb2",
     "tokisangames/terrain3d",
     "zylann/godot_voxel",
+    "hexgrad/kokoro-82m",  # Item 215: model weights downloaded on demand, never shipped
+    "mirli-ai/soundbox",  # Item 215: design reference only
 ]
 
 
@@ -119,6 +122,7 @@ def self_test() -> int:
         "## shader-slang/slang — Apache\n\nhttps://x\n"
         "## simdjson/simdjson — Apache\n\nhttps://x\n"
         "## ycwdjb599-hub/ThreadFit — MIT\n\nhttps://x\n"
+        "## hexgrad/misaki — Apache\n\nhttps://x\n"
         "## MakeHuman MPFB2 assets — CC0\n\nhttps://x\n"
     )
     cases = [

@@ -550,3 +550,34 @@ endfunction()
 if(YR_ENABLE_EFFEKSEER AND YR_ENABLE_RHI)
     yr_add_effekseer()
 endif()
+
+# ---------------------------------------------------------------------------
+# Item 215 (Phase E5): ONNX Runtime for yr_audio_gen (MIT, THIRD_PARTY_LICENSES.md; the package's
+# ThirdPartyNotices.txt ships next to the DLL). Off by default: the default build has no audio_gen
+# code, no DLL and no MCP tool. The official prebuilt Windows x64 package is pinned by SHA-256 and
+# used through its C API only. yr_audio_gen loads onnxruntime.dll by full path at run time (never
+# from the DLL search path, so a different C:\Windows\System32\onnxruntime.dll cannot be picked up),
+# hence there is no import library link here.
+# ---------------------------------------------------------------------------
+option(YR_ENABLE_AUDIO_GEN "Build yr_audio_gen: ONNX Runtime TTS, procedural SFX, WAV gate (item 215)" OFF)
+function(yr_add_onnxruntime)
+    if(NOT WIN32)
+        message(WARNING "YR_ENABLE_AUDIO_GEN: only the Windows x64 ONNX Runtime package is pinned.")
+        return()
+    endif()
+    CPMAddPackage(
+        NAME onnxruntime
+        URL https://github.com/microsoft/onnxruntime/releases/download/v1.32.0/onnxruntime-win-x64-1.32.0.zip
+        URL_HASH SHA256=aaa1d04fcf86bd31e84b90bc0cbde80e632bd0720dcc5d8ba05c4fe45c09d127
+        DOWNLOAD_ONLY YES
+    )
+    if(NOT onnxruntime_ADDED OR TARGET yr_onnxruntime_headers)
+        return()
+    endif()
+    add_library(yr_onnxruntime_headers INTERFACE)
+    target_include_directories(yr_onnxruntime_headers SYSTEM INTERFACE "${onnxruntime_SOURCE_DIR}/include")
+    set(YR_ONNXRUNTIME_DIR "${onnxruntime_SOURCE_DIR}" CACHE INTERNAL "Unpacked ONNX Runtime package (item 215)")
+endfunction()
+if(YR_ENABLE_AUDIO_GEN)
+    yr_add_onnxruntime()
+endif()

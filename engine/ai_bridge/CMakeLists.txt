@@ -48,6 +48,12 @@ target_link_libraries(yr_ai_bridge
         yr::audio
 )
 
+# Item 215 (Phase E5): audio generation tools only when yr_audio_gen is built (YR_ENABLE_AUDIO_GEN).
+if(TARGET yr::audio_gen)
+    target_sources(yr_ai_bridge PRIVATE src/mcp_audio_gen_tools.cpp)
+    target_link_libraries(yr_ai_bridge PRIVATE yr::audio_gen)
+endif()
+
 if(YR_ENABLE_FLIP AND TARGET nvflip::flip)
     target_link_libraries(yr_ai_bridge PRIVATE nvflip::flip)
     target_compile_definitions(yr_ai_bridge PRIVATE YR_HAS_NVIDIA_FLIP=1)

@@ -55,6 +55,9 @@ if(YR_ENABLE_PHASE3_SUBSYSTEMS)
     add_subdirectory(unit/anim_vfx)
     add_subdirectory(unit/forensics) # item 205
     add_subdirectory(unit/narrative) # item 208
+    if(TARGET yr::audio_gen)
+        add_subdirectory(unit/audio_gen) # item 215, YR_ENABLE_AUDIO_GEN only
+    endif()
 endif()
 if(YR_ENABLE_SCRIPT)
     add_subdirectory(unit/scene_script)

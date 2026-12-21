@@ -278,6 +278,14 @@ Every rendering milestone saves golden reference PNGs under `tests/visual_golden
 - `audio.configure_listener`: 첫 활성 `AudioListener`의 `async_pipeline`, `acoustics`, `binaural`, `acoustic_rays`(4~64로 자름)를 바꿉니다. 활성 청취자가 없으면 `NotFound`.
 - `audio.preview_procedural`: 장치 없이 `clip`을 `seconds`(≤ 30) 동안 렌더해 `rms`·`rms_dbfs`·`peak`·`spectral_centroid_hz`(와 저장했으면 `wav` 경로)를 돌려줍니다. `drive`(슬롯 값), `trigger_hz`(발소리 등), `output_path`(장면 폴더 안 `.wav`, 다른 파일 도구와 같은 경로 규칙)를 받습니다. 에이전트가 "더 거친 바람" 같은 요청을 수치로 확인하고 파라미터를 고르는 용도입니다.
 
+### 10.1 오디오 생성 도구 (항목 215, `YR_ENABLE_AUDIO_GEN`)
+
+`engine/ai_bridge/src/mcp_audio_gen_tools.cpp`. CMake 옵션 `YR_ENABLE_AUDIO_GEN`(기본 꺼짐)을 켠 빌드에만 등록됩니다. 출력 경로는 다른 파일 도구와 같은 규칙(장면 폴더 안 `.wav`)입니다.
+- `audio.gen_status`: ONNX Runtime 로드 상태·경로·버전, 모델 캐시 위치와 Kokoro 파일별 존재·해시 확인 여부, 생성 결과 캐시 위치.
+- `audio.tts`: `text`(영어; 한글이 섞이면 거부 — Kokoro-82M에 한국어 음성 없음), optional `voice`(`af_heart`·`af_bella`·`am_michael`·`am_adam`), `speed`, `output_path`, `threads`, `download`(기본 true: 모델이 없으면 고정 URL에서 받아 SHA-256 확인), `spell_unknown`(사전에 없는 단어를 철자로 읽기, 기본은 거부), `max_attempts`, `use_cache`, `inject_faults`(시험용 `silence`·`clip`·`over_level`). 음소열·토큰 수·청크 수·G2P/추론 ms·RTF·게이트 시도 내역·WAV 경로를 돌려줍니다.
+- `audio.generate_sfx`: `prompt`(키워드 → 레시피, 예: "short retro laser", "heavy explosion") 또는 `recipe`, optional `seed`, `output_path`, `max_attempts`, `use_cache`, `inject_faults`. 원시 출력·완성 출력 게이트 결과와 시도별 시드를 돌려줍니다.
+- `audio.verify_wav`: `path`, optional `tonal`, `limits`(`WavGateLimits` 필드 덮어쓰기). 판정(`pass`·`verdict`·`failures`)과 측정값(라우드니스 LUFS, 트루 피크 dBTP, 클리핑 구간·오버 수, 무음 비율, DC, 클릭 수, 스펙트럼 평탄도)을 돌려줍니다.
+
 ## 11. 복셀 도구 (`voxel.*`, 항목 213)
 
 `VoxelVolume`(03 문서)이 있는 실행 중인 플레이어에서만 쓰는 훅 도구입니다. 볼륨이 없으면 `NotFound`.

@@ -114,6 +114,12 @@ void register_audio_tools(IMcpToolRegistry& registry,
                           ecs::World& world,
                           std::function<std::filesystem::path()> scene_dir);
 
+/// Item 215: audio.gen_status / audio.tts / audio.generate_sfx / audio.verify_wav
+/// (mcp_audio_gen_tools.cpp, only with YR_ENABLE_AUDIO_GEN).
+void register_audio_gen_tools(IMcpToolRegistry& registry,
+                              const McpEngineHooks& hooks,
+                              std::function<std::filesystem::path()> scene_dir);
+
 /// camera.frame_qa (mcp_frame_qa_tool.cpp).
 void register_frame_qa_tool(IMcpToolRegistry& registry, const McpEngineHooks& hooks, ecs::World& world);
 
