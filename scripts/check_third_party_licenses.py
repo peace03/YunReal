@@ -116,6 +116,7 @@ def self_test() -> int:
         "## snape/RVO2 v2.0.2 — Apache\n\n```text\nA\n```\n"
         "## shader-slang/slang — Apache\n\nhttps://x\n"
         "## simdjson/simdjson — Apache\n\nhttps://x\n"
+        "## ycwdjb599-hub/ThreadFit — MIT\n\nhttps://x\n"
         "## MakeHuman MPFB2 assets — CC0\n\nhttps://x\n"
     )
     cases = [
