@@ -1,0 +1,111 @@
+{
+ "capture": "1920x1080, render.capture_aov lit, 48 frames",
+ "crops": {
+  "ozz": [
+   520,
+   540
+  ],
+  "ozz_compress": [
+   520,
+   540
+  ]
+ },
+ "results": [
+  {
+   "scene": "skyline42_d1a",
+   "camera": "Camera",
+   "pair": "base vs new (off)",
+   "pixels_differing": 0,
+   "pixels_over_8": 0,
+   "max": 0
+  },
+  {
+   "scene": "skyline42_d1a",
+   "camera": "Camera",
+   "pair": "new vs new rerun",
+   "pixels_differing": 0,
+   "pixels_over_8": 0,
+   "max": 0
+  },
+  {
+   "scene": "skyline42_d1a",
+   "camera": "ViewDoor",
+   "pair": "base vs new (off)",
+   "pixels_differing": 0,
+   "pixels_over_8": 0,
+   "max": 0
+  },
+  {
+   "scene": "skyline42_d1a",
+   "camera": "ViewDoor",
+   "pair": "new vs new rerun",
+   "pixels_differing": 0,
+   "pixels_over_8": 0,
+   "max": 0
+  },
+  {
+   "scene": "pathd_d12",
+   "camera": "player",
+   "pair": "base vs new (off)",
+   "pixels_differing": 0,
+   "pixels_over_8": 0,
+   "max": 0
+  },
+  {
+   "scene": "pathd_d12",
+   "camera": "player",
+   "pair": "new vs new rerun",
+   "pixels_differing": 0,
+   "pixels_over_8": 0,
+   "max": 0
+  },
+  {
+   "scene": "skyline42_d1a",
+   "camera": "Camera",
+   "pair": "off vs YR_ANIM_OZZ=1",
+   "pixels_differing": 1681,
+   "pixels_over_8": 4,
+   "max": 12
+  },
+  {
+   "scene": "skyline42_d1a",
+   "camera": "Camera",
+   "pair": "ozz vs ozz rerun",
+   "pixels_differing": 0,
+   "pixels_over_8": 0,
+   "max": 0
+  },
+  {
+   "scene": "skyline42_d1a",
+   "camera": "Camera",
+   "pair": "off vs YR_ANIM_OZZ=compress",
+   "pixels_differing": 1681,
+   "pixels_over_8": 4,
+   "max": 12
+  },
+  {
+   "scene": "skyline42_d1a",
+   "camera": "ViewDoor",
+   "pair": "off vs YR_ANIM_OZZ=1",
+   "pixels_differing": 0,
+   "pixels_over_8": 0,
+   "max": 0
+  },
+  {
+   "scene": "skyline42_d1a",
+   "camera": "ViewDoor",
+   "pair": "ozz vs ozz rerun",
+   "pixels_differing": 0,
+   "pixels_over_8": 0,
+   "max": 0
+  },
+  {
+   "scene": "skyline42_d1a",
+   "camera": "ViewDoor",
+   "pair": "off vs YR_ANIM_OZZ=compress",
+   "pixels_differing": 0,
+   "pixels_over_8": 0,
+   "max": 0
+  }
+ ]
+}
