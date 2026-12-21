@@ -274,3 +274,10 @@ Every rendering milestone saves golden reference PNGs under `tests/visual_golden
 - `audio.add_procedural_sound`: `preset`, `params`(파라미터 이름 → 수), `name`(있으면 그 엔티티를 갱신), `position`, `bed`(true면 `AmbientLayer` 침대, 아니면 공간 루프 `AudioSource`), `volume`, `max_distance`, `gain`, `occlusion`. 응답의 `engine_driven`은 `params`에 적지 않아 장면 컴포넌트가 구동할 파라미터 목록입니다(적은 값은 클립에 고정).
 - `audio.configure_listener`: 첫 활성 `AudioListener`의 `async_pipeline`, `acoustics`, `binaural`, `acoustic_rays`(4~64로 자름)를 바꿉니다. 활성 청취자가 없으면 `NotFound`.
 - `audio.preview_procedural`: 장치 없이 `clip`을 `seconds`(≤ 30) 동안 렌더해 `rms`·`rms_dbfs`·`peak`·`spectral_centroid_hz`(와 저장했으면 `wav` 경로)를 돌려줍니다. `drive`(슬롯 값), `trigger_hz`(발소리 등), `output_path`(장면 폴더 안 `.wav`, 다른 파일 도구와 같은 경로 규칙)를 받습니다. 에이전트가 "더 거친 바람" 같은 요청을 수치로 확인하고 파라미터를 고르는 용도입니다.
+
+## 11. 복셀 도구 (`voxel.*`, 항목 213)
+
+`VoxelVolume`(03 문서)이 있는 실행 중인 플레이어에서만 쓰는 훅 도구입니다. 볼륨이 없으면 `NotFound`.
+
+- `voxel.status`: 청크 수(LOD별 표시·대기), 삼각형·정점, SDF 표본·메시·GPU 바이트(예약 포함), 세트 교체 횟수, 편집 수, 바디 수·실패, 콜라이더 삼각형(단순화 전/후), 워커 ms 통계(`generate`, `edit`, `mesh`, `collider`, 편집 청크당·편집 전체), 메인 스레드 ms 통계(`update`, `main`, `upload`, `body`)와 가장 느린 프레임 내역(`worst_frame`), 메인 스레드 0.5 ms 초과 프레임 수(`hitches`)를 돌려줍니다. `reset_timings: true`면 통계를 비우고, `seam_audit: true`면 표시 중인 모든 청크 메시를 합쳐 열린 모서리·비다양체 모서리·방향 불일치(영역 경계·퇴화 삼각형 제외)를 셉니다.
+- `voxel.edit`: `op`(`add`/`remove`), `center`(월드 m), `radius_m`. `snap_to_surface: true`면 카메라에서 `center` 쪽으로 물리 레이캐스트해 맞은 점을 중심으로 씁니다(LOD0 콜라이더가 있는 곳만). 편집은 다음 프레임 워커에서 영향 청크만 다시 메싱되고, 메인 스레드는 완성된 청크를 교체만 합니다. `wait: true`면 커밋될 때까지(`timeout_ms`, 기본 2000) 렌더하며 기다린 뒤 `voxel.status`와 같은 내용을 돌려줍니다.

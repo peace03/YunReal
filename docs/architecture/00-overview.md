@@ -30,6 +30,7 @@ No lower layer may ever include headers or link libraries from a higher layer.
   - `yr_navigation` (항목 196: Recast/Detour 타일 NavMesh — 장애물·문이 바뀐 타일만 재빌드, 경로·표면 이동 질의, RVO2 ORCA 군중 회피(DetourCrowd·없음 비교 모드); `yr_core`만 참조, 서드파티는 PRIVATE)
   - `yr_forensics` (항목 205: 포렌식 — `final_ldr`(톤매핑·TAA 뒤) 스캔 외곽선(지터 없는 객체 ID 마스크 + 컴퓨트 에지·X-레이·파동), MSDF 분석 오버레이(궤적·라벨), 깊이 사전 패스 프레넬 홀로그램, 키프레임 포즈 캐시 `PoseCache`, manifold 보로노이 사전 분할 `fracture_voronoi`; `yr_core`·`yr_rhi`·`yr_asset`·`yr_ecs`·`yr_render` 헤더·`yr_rdg`만 참조, manifold PRIVATE. ECS·물리 연결은 `yr_runtime`)
   - `yr_ai` (항목 196: AI 디렉터(긴장도·단계·접근 거부·힌트)와 청각·시각 추적자 상태 기계, ECS 연결 `AiWorld`; `yr_core`·`yr_ecs`·`yr_audio`·`yr_navigation`만 참조, 시드 결정론)
+  - `yr_voxel` (항목 213: 청크 SDF 복셀 — `yr::noise` 절차 SDF + 구 편집, Transvoxel 메싱(EricLengyel/Transvoxel MIT 표, CPM 커밋 고정), LOD 잎 청크·전이 셀 이음, 워커 메싱, meshoptimizer 콜라이더 단순화; `yr_core`·`yr_asset` 정점 형식만 참조, meshoptimizer PRIVATE. 렌더·물리·ECS 연결은 `yr_runtime`)
 - **Layer 3 — World & Gameplay**:
   - `yr_scene` (Prefab `IsA` resolution, RFC 6902 JSON Patch engine, live hot-watch)
   - `yr_script` (`QuickJS-NG` VM, TypeScript/esbuild reloader, `@yunreal/sdk` `.d.ts` generator)

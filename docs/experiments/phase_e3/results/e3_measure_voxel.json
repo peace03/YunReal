@@ -1,0 +1,459 @@
+{
+ "voxel": {
+  "stream": {
+   "active": true,
+   "entity": 507,
+   "busy": false,
+   "shown_chunks": 102,
+   "shown_per_lod": [
+    20,
+    44,
+    38,
+    0
+   ],
+   "drawn": 102,
+   "entries": 218,
+   "pending_chunks": 0,
+   "jobs_queued": 0,
+   "jobs_running": 0,
+   "triangles": 242002,
+   "vertices": 129677,
+   "sample_bytes": 37387000,
+   "mesh_bytes": 9128520,
+   "gpu_bytes": 9128520,
+   "upload_bytes": 9128520,
+   "set_swaps": 1,
+   "balance_splits": 0,
+   "edits": 0,
+   "edits_committed": 0,
+   "last_edit_chunks": 0,
+   "last_edit_worker_ms": 0,
+   "bodies": 20,
+   "body_failures": 0,
+   "collider_triangles_in": 46483,
+   "collider_triangles_out": 3879,
+   "gpu_reserved_bytes": 18874368,
+   "hitches": 1,
+   "clamp_m": 2,
+   "region": [
+    -128,
+    -64,
+    -128,
+    192,
+    64,
+    192
+   ],
+   "generate_ms": {
+    "last": 0.6674,
+    "p50": 0.8744,
+    "p95": 5.6072,
+    "max": 6.9825,
+    "count": 218
+   },
+   "edit_ms": {
+    "last": 0,
+    "p50": 0,
+    "p95": 0,
+    "max": 0,
+    "count": 0
+   },
+   "mesh_ms": {
+    "last": 0.0006,
+    "p50": 0.001,
+    "p95": 0.745,
+    "max": 1.2111,
+    "count": 218
+   },
+   "collider_ms": {
+    "last": 1.2542,
+    "p50": 1.1942,
+    "p95": 1.8327,
+    "max": 2.3975,
+    "count": 20
+   },
+   "edit_chunk_ms": {
+    "last": 0,
+    "p50": 0,
+    "p95": 0,
+    "max": 0,
+    "count": 0
+   },
+   "edit_total_ms": {
+    "last": 0,
+    "p50": 0,
+    "p95": 0,
+    "max": 0,
+    "count": 0
+   },
+   "update_ms": {
+    "last": 0.0275,
+    "p50": 0.0253,
+    "p95": 0.038,
+    "max": 0.2347,
+    "count": 63
+   },
+   "main_ms": {
+    "last": 0.1138,
+    "p50": 0.1043,
+    "p95": 0.2878,
+    "max": 0.5632,
+    "count": 63
+   },
+   "upload_ms": {
+    "last": 0.0244,
+    "p50": 0.0585,
+    "p95": 0.196,
+    "max": 0.5147,
+    "count": 47
+   },
+   "body_ms": {
+    "last": 0.0774,
+    "p50": 0.0774,
+    "p95": 0.0774,
+    "max": 0.0774,
+    "count": 1
+   },
+   "edit_wait_ms": 0,
+   "edit_center": [
+    0,
+    0,
+    0
+   ],
+   "seams": {
+    "ran": false,
+    "triangles": 0,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "orientation_mismatches": 0,
+    "region_boundary_edges": 0,
+    "degenerate_triangles": 0,
+    "ms": 0
+   }
+  },
+  "frame_on": [
+   {
+    "p50_ms": 6.0363,
+    "p95_ms": 7.3907,
+    "p99_ms": 8.0587,
+    "max_ms": 8.5183,
+    "hitch_count": 0,
+    "total_gpu_ms": 3.0135679278373573,
+    "vram_usage_mb": 430.1328125,
+    "gbuffer_ms": 0.3016639966517687,
+    "csm_ms": 0.26620798871590523
+   }
+  ],
+  "frame_off": [
+   {
+    "p50_ms": 2.5324,
+    "p95_ms": 3.1565,
+    "p99_ms": 3.5699,
+    "max_ms": 4.4951,
+    "hitch_count": 0,
+    "total_gpu_ms": 2.142751939345544,
+    "vram_usage_mb": 414.1328125,
+    "gbuffer_ms": 0.01769600021361839,
+    "csm_ms": 0.03126399906250299
+   }
+  ],
+  "edits": [
+   {
+    "op": "remove",
+    "center": [
+     0,
+     0,
+     0
+    ],
+    "committed": 1,
+    "chunks": 4,
+    "worker_ms": 5.203100000000001,
+    "p50_ms": 6.2075,
+    "p99_ms": 7.8348,
+    "max_ms": 7.8348,
+    "hitch_count": 0
+   },
+   {
+    "op": "remove",
+    "center": [
+     0,
+     0,
+     0
+    ],
+    "committed": 2,
+    "chunks": 4,
+    "worker_ms": 8.2523,
+    "p50_ms": 6.8698,
+    "p99_ms": 7.8949,
+    "max_ms": 7.8949,
+    "hitch_count": 0
+   },
+   {
+    "op": "remove",
+    "center": [
+     0,
+     0,
+     0
+    ],
+    "committed": 3,
+    "chunks": 4,
+    "worker_ms": 10.425799999999999,
+    "p50_ms": 6.6231,
+    "p99_ms": 7.6688,
+    "max_ms": 7.6688,
+    "hitch_count": 0
+   },
+   {
+    "op": "remove",
+    "center": [
+     0,
+     0,
+     0
+    ],
+    "committed": 4,
+    "chunks": 1,
+    "worker_ms": 2.9991000000000003,
+    "p50_ms": 7.3967,
+    "p99_ms": 9.5874,
+    "max_ms": 9.5874,
+    "hitch_count": 0
+   },
+   {
+    "op": "remove",
+    "center": [
+     0,
+     0,
+     0
+    ],
+    "committed": 5,
+    "chunks": 2,
+    "worker_ms": 5.0485,
+    "p50_ms": 7.4958,
+    "p99_ms": 9.1227,
+    "max_ms": 9.1227,
+    "hitch_count": 0
+   },
+   {
+    "op": "remove",
+    "center": [
+     0,
+     0,
+     0
+    ],
+    "committed": 6,
+    "chunks": 2,
+    "worker_ms": 3.2462,
+    "p50_ms": 6.2706,
+    "p99_ms": 8.2253,
+    "max_ms": 8.2253,
+    "hitch_count": 0
+   },
+   {
+    "op": "remove",
+    "center": [
+     0,
+     0,
+     0
+    ],
+    "committed": 7,
+    "chunks": 1,
+    "worker_ms": 3.3049999999999997,
+    "p50_ms": 6.02,
+    "p99_ms": 9.7337,
+    "max_ms": 9.7337,
+    "hitch_count": 0
+   },
+   {
+    "op": "remove",
+    "center": [
+     0,
+     0,
+     0
+    ],
+    "committed": 8,
+    "chunks": 1,
+    "worker_ms": 3.0336,
+    "p50_ms": 6.3085,
+    "p99_ms": 8.5889,
+    "max_ms": 8.5889,
+    "hitch_count": 0
+   },
+   {
+    "op": "add",
+    "center": [
+     0,
+     0,
+     0
+    ],
+    "committed": 9,
+    "chunks": 2,
+    "worker_ms": 3.1807,
+    "p50_ms": 6.7773,
+    "p99_ms": 8.9414,
+    "max_ms": 8.9414,
+    "hitch_count": 0
+   },
+   {
+    "op": "add",
+    "center": [
+     0,
+     0,
+     0
+    ],
+    "committed": 10,
+    "chunks": 4,
+    "worker_ms": 10.056899999999999,
+    "p50_ms": 6.2328,
+    "p99_ms": 7.6907,
+    "max_ms": 7.6907,
+    "hitch_count": 0
+   }
+  ],
+  "after_edits": {
+   "active": true,
+   "entity": 17179869691,
+   "busy": false,
+   "shown_chunks": 102,
+   "shown_per_lod": [
+    20,
+    44,
+    38,
+    0
+   ],
+   "drawn": 102,
+   "entries": 218,
+   "pending_chunks": 0,
+   "jobs_queued": 0,
+   "jobs_running": 0,
+   "triangles": 243358,
+   "vertices": 130377,
+   "sample_bytes": 37387000,
+   "mesh_bytes": 9178392,
+   "gpu_bytes": 9178392,
+   "upload_bytes": 22594476,
+   "set_swaps": 3,
+   "balance_splits": 0,
+   "edits": 10,
+   "edits_committed": 10,
+   "last_edit_chunks": 4,
+   "last_edit_worker_ms": 10.056899999999999,
+   "bodies": 20,
+   "body_failures": 0,
+   "collider_triangles_in": 305419,
+   "collider_triangles_out": 34663,
+   "gpu_reserved_bytes": 18874368,
+   "hitches": 0,
+   "clamp_m": 2,
+   "region": [
+    -128,
+    -64,
+    -128,
+    192,
+    64,
+    192
+   ],
+   "generate_ms": {
+    "last": 0,
+    "p50": 0,
+    "p95": 0,
+    "max": 0,
+    "count": 0
+   },
+   "edit_ms": {
+    "last": 0.0355,
+    "p50": 0.057,
+    "p95": 0.0967,
+    "max": 0.1089,
+    "count": 34
+   },
+   "mesh_ms": {
+    "last": 0.6564,
+    "p50": 0.628,
+    "p95": 0.8596,
+    "max": 0.9427,
+    "count": 25
+   },
+   "collider_ms": {
+    "last": 2.352,
+    "p50": 1.6465,
+    "p95": 2.352,
+    "max": 2.5216,
+    "count": 21
+   },
+   "edit_chunk_ms": {
+    "last": 3.0439,
+    "p50": 2.0660000000000003,
+    "p95": 3.0336,
+    "max": 3.2701,
+    "count": 34
+   },
+   "edit_total_ms": {
+    "last": 8.2405,
+    "p50": 7.7614,
+    "p95": 8.5596,
+    "max": 8.5596,
+    "count": 10
+   },
+   "update_ms": {
+    "last": 0.0315,
+    "p50": 0.024,
+    "p95": 0.0385,
+    "max": 0.1708,
+    "count": 310
+   },
+   "main_ms": {
+    "last": 0.1506,
+    "p50": 0.1036,
+    "p95": 0.1506,
+    "max": 0.4526,
+    "count": 310
+   },
+   "upload_ms": {
+    "last": 0.085,
+    "p50": 0.0733,
+    "p95": 0.1927,
+    "max": 0.1927,
+    "count": 10
+   },
+   "body_ms": {
+    "last": 0.0429,
+    "p50": 0.0347,
+    "p95": 0.0485,
+    "max": 0.0485,
+    "count": 10
+   },
+   "edit_wait_ms": 0,
+   "edit_center": [
+    0,
+    0,
+    0
+   ],
+   "seams": {
+    "ran": true,
+    "triangles": 243358,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "orientation_mismatches": 0,
+    "region_boundary_edges": 1030,
+    "degenerate_triangles": 762,
+    "ms": 244.0066
+   }
+  },
+  "physics": {
+   "initialized": true,
+   "bodies": 20,
+   "dynamic_bodies": 0,
+   "active_bodies": 0,
+   "constraints": 0,
+   "max_linear_speed": 0,
+   "max_angular_speed": 0,
+   "non_finite": 0,
+   "impacts_dropped": 0,
+   "impacts_last_step": 0,
+   "step_ms": 0,
+   "steps": 0,
+   "interact_ms": 0,
+   "impact_audio_ms": 0
+  },
+  "validation_errors": 0
+ }
+}
