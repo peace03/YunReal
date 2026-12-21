@@ -4,6 +4,8 @@
 
 #include "yunreal/audio_gen/model_cache.hpp"
 
+#include <glaze/glaze.hpp>
+
 #include <algorithm>
 #include <format>
 #include <functional>
@@ -106,6 +108,20 @@ Result<GeneratedAudio> generate_sfx(const SfxRecipe& recipe, u64 seed, const Gen
         return render_sfx(recipe, 48000, a.seed);
     });
     if (out) out->recipe = recipe;
+    return out;
+}
+
+Result<GeneratedAudio> generate_sfx_v2(const SfxPresetV2& preset, u64 seed, const GenerateOptions& o) {
+    std::string json, materials;
+    (void)glz::write_json(preset, json);
+    (void)glz::write_json(modal_materials(), materials); // material edits change the sound too
+    json += materials;
+    const std::string key = key_of(std::format("f1v2|sfx|{}|{}|{}", seed, o.peak_dbfs, json));
+    auto out = gated(key, WavGateOptions{.tonal = preset.tonal}, o, [&](GateAttempt& a) {
+        a.seed = seed + a.index * 7919ull;
+        return render_sfx_v2(preset, 48000, a.seed);
+    });
+    if (out) out->preset = preset;
     return out;
 }
 

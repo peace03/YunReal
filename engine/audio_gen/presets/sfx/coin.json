@@ -1,0 +1,60 @@
+{
+ "name": "coin",
+ "description": "Pickup: a struck small metal disc (modal) on each note of a two-step square arpeggio.",
+ "keywords": [
+  "coin",
+  "pickup",
+  "collect"
+ ],
+ "v1": "coin",
+ "tonal": true,
+ "seconds": 0.55,
+ "jitter": 0.08,
+ "layers": [
+  {
+   "type": "tone",
+   "role": "body",
+   "wave": "square",
+   "hz": 988,
+   "steps": [
+    1.0,
+    1.335
+   ],
+   "step_ms": 70,
+   "lp_hz": 7000,
+   "attack_ms": 1,
+   "hold_ms": 90,
+   "decay_ms": 300,
+   "level": 0.55
+  },
+  {
+   "type": "modal",
+   "role": "transient",
+   "material": "metal",
+   "size": 0.035,
+   "speed": 3,
+   "strength": 0.55,
+   "modes": 24,
+   "level": 0.45
+  },
+  {
+   "type": "modal",
+   "role": "body",
+   "at_s": 0.07,
+   "material": "metal",
+   "size": 0.027,
+   "speed": 3,
+   "strength": 0.6,
+   "modes": 24,
+   "level": 0.5
+  }
+ ],
+ "fx": {
+  "room_wet": 0.12,
+  "room": [
+   4,
+   3,
+   5
+  ]
+ }
+}

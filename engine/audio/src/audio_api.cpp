@@ -201,6 +201,14 @@ void AudioEngine::set_clip_resolver(ClipResolver resolver) {
     impl_->clip_resolver = std::move(resolver);
 }
 
+void AudioEngine::set_clip_synthesizer(std::string scheme, ClipSynthesizer synthesizer) {
+    Impl& m = *impl_;
+    std::scoped_lock lock(m.synth_mutex);
+    std::erase_if(m.synthesizers, [&](const auto& e) { return e.first == scheme; });
+    if (synthesizer) m.synthesizers.emplace_back(std::move(scheme), std::move(synthesizer));
+    m.any_synthesizer.store(!m.synthesizers.empty(), std::memory_order_release);
+}
+
 Result<VoiceHandle> AudioEngine::play_clip(std::string_view clip, const VoiceDesc& desc) {
     Impl& m = *impl_;
     if (FrameInput* f = m.command_frame()) {
@@ -209,7 +217,8 @@ Result<VoiceHandle> AudioEngine::play_clip(std::string_view clip, const VoiceDes
                 return std::unexpected(spec.error()); // syntax errors stay synchronous
             }
         }
-        const bool file = !clip.starts_with("tone:") && !clip.starts_with("proc:");
+        const bool file = !clip.starts_with("tone:") && !clip.starts_with("proc:") &&
+                          (!m.any_synthesizer.load(std::memory_order_acquire) || !m.find_synthesizer(clip)); // item 219: synthesized on the audio thread
         return push_play(m, *f, Command::Kind::PlayClip, clip, file ? m.resolve(clip) : std::filesystem::path{}, desc);
     }
     return m.play_any(clip, {}, desc);

@@ -1,0 +1,124 @@
+{
+ "name": "hydraulic_door",
+ "description": "Hydraulic door: pneumatic release, motor hum, fluid hiss through the valve (Strouhal), seal friction and the end-stop clunk (metal modes + sub), compressed, in a hangar.",
+ "keywords": [
+  "hydraulic",
+  "pressure door",
+  "blast door"
+ ],
+ "v1": "",
+ "tonal": false,
+ "seconds": 3.0,
+ "jitter": 0.08,
+ "layers": [
+  {
+   "type": "flow",
+   "role": "transient",
+   "length_s": 0.6,
+   "velocity": 180,
+   "end_velocity": 40,
+   "diameters_mm": [
+    6
+   ],
+   "q": 1.4,
+   "law": 8,
+   "hp_hz": 3000,
+   "strength": 0.0,
+   "attack_ms": 5,
+   "hold_ms": 50,
+   "decay_ms": 500,
+   "level": 0.6
+  },
+  {
+   "type": "tone",
+   "role": "body",
+   "wave": "saw",
+   "unison": 2,
+   "detune": 0.01,
+   "hz": 98,
+   "end_hz": 104,
+   "lp_hz": 600,
+   "attack_ms": 150,
+   "hold_ms": 1900,
+   "decay_ms": 250,
+   "level": 0.45
+  },
+  {
+   "type": "flow",
+   "role": "body",
+   "length_s": 2.3,
+   "velocity": 18,
+   "end_velocity": 12,
+   "diameters_mm": [
+    2.5,
+    4
+   ],
+   "q": 2.5,
+   "law": 4,
+   "hp_hz": 2500,
+   "strength": 0.2,
+   "attack_ms": 80,
+   "hold_ms": 1800,
+   "decay_ms": 300,
+   "level": 0.45
+  },
+  {
+   "type": "friction",
+   "role": "body",
+   "at_s": 0.1,
+   "length_s": 2.0,
+   "material": "metal",
+   "size": 1.5,
+   "velocity": 0.04,
+   "end_velocity": 0.06,
+   "mu_static": 0.5,
+   "mu_dynamic": 0.35,
+   "normal": 40,
+   "stiffness": 50000.0,
+   "level": 0.18
+  },
+  {
+   "type": "modal",
+   "role": "body",
+   "at_s": 2.15,
+   "material": "metal",
+   "size": 1.4,
+   "speed": 3,
+   "strength": 1.0,
+   "level": 1.0
+  },
+  {
+   "type": "sub",
+   "role": "body",
+   "at_s": 2.15,
+   "hz": 70,
+   "end_hz": 40,
+   "sweep_ms": 80,
+   "attack_ms": 1,
+   "decay_ms": 220,
+   "level": 0.6
+  },
+  {
+   "type": "transient",
+   "role": "transient",
+   "at_s": 2.15,
+   "hp_hz": 1500,
+   "lp_hz": 10000,
+   "attack_ms": 0.2,
+   "decay_ms": 10,
+   "level": 0.5
+  }
+ ],
+ "fx": {
+  "drive": 1.2,
+  "compress": true,
+  "comp_threshold_db": -16,
+  "comp_ratio": 2.5,
+  "room_wet": 0.22,
+  "room": [
+   10,
+   4,
+   14
+  ]
+ }
+}

@@ -1,0 +1,70 @@
+{
+ "name": "whoosh",
+ "description": "Whoosh: air rushing past a swung object - Strouhal edge tones (f = 0.2 U / D) and band-passed turbulence as the speed rises then falls.",
+ "keywords": [
+  "whoosh",
+  "swoosh",
+  "swing"
+ ],
+ "v1": "whoosh",
+ "tonal": false,
+ "seconds": 0.72,
+ "jitter": 0.08,
+ "layers": [
+  {
+   "type": "flow",
+   "role": "body",
+   "length_s": 0.3,
+   "velocity": 6,
+   "end_velocity": 45,
+   "diameters_mm": [
+    8,
+    20
+   ],
+   "q": 3,
+   "law": 6,
+   "hp_hz": 600,
+   "strength": 0.2,
+   "attack_ms": 230,
+   "decay_ms": 80,
+   "level": 0.9
+  },
+  {
+   "type": "flow",
+   "role": "body",
+   "at_s": 0.28,
+   "length_s": 0.42,
+   "velocity": 45,
+   "end_velocity": 6,
+   "diameters_mm": [
+    8,
+    20
+   ],
+   "q": 3,
+   "law": 6,
+   "hp_hz": 600,
+   "strength": 0.2,
+   "attack_ms": 5,
+   "decay_ms": 380,
+   "level": 1.0
+  },
+  {
+   "type": "noise",
+   "role": "body",
+   "lp_hz": 600,
+   "lp_end_hz": 4000,
+   "sweep_ms": 300,
+   "attack_ms": 240,
+   "decay_ms": 360,
+   "level": 0.4
+  }
+ ],
+ "fx": {
+  "room_wet": 0.1,
+  "room": [
+   6,
+   3,
+   8
+  ]
+ }
+}

@@ -1,0 +1,55 @@
+{
+ "name": "rain",
+ "description": "Rain: Poisson water-drop bubbles (upward chirp, Minnaert f ~ 3.26 kHz / r mm), hard-surface ticks and a hiss bed.",
+ "keywords": [
+  "rain"
+ ],
+ "v1": "rain",
+ "tonal": false,
+ "seconds": 3.0,
+ "jitter": 0.08,
+ "layers": [
+  {
+   "type": "grains",
+   "role": "tail",
+   "length_s": 3.0,
+   "grain": "drop",
+   "rate_hz": 300,
+   "rate_decay_s": 0,
+   "min_hz": 900,
+   "max_hz": 4000,
+   "grain_ms": 12,
+   "level": 0.7
+  },
+  {
+   "type": "grains",
+   "role": "tail",
+   "length_s": 3.0,
+   "grain": "ping",
+   "rate_hz": 900,
+   "rate_decay_s": 0,
+   "min_hz": 3000,
+   "max_hz": 8000,
+   "grain_ms": 3,
+   "level": 0.35
+  },
+  {
+   "type": "noise",
+   "role": "body",
+   "hp_hz": 1200,
+   "lp_hz": 9000,
+   "attack_ms": 300,
+   "hold_ms": 2400,
+   "decay_ms": 300,
+   "level": 0.45
+  }
+ ],
+ "fx": {
+  "room_wet": 0.06,
+  "room": [
+   12,
+   6,
+   12
+  ]
+ }
+}

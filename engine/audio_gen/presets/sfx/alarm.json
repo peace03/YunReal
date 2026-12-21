@@ -1,0 +1,54 @@
+{
+ "name": "alarm",
+ "description": "Alarm: repeating square sweep through horn formants, saturation, compression and a corridor's early reflections.",
+ "keywords": [
+  "alarm",
+  "siren"
+ ],
+ "v1": "alarm",
+ "tonal": true,
+ "seconds": 1.35,
+ "jitter": 0.08,
+ "layers": [
+  {
+   "type": "tone",
+   "role": "body",
+   "wave": "square",
+   "unison": 2,
+   "detune": 0.004,
+   "hz": 700,
+   "end_hz": 1100,
+   "repeat_hz": 2.5,
+   "lp_hz": 5000,
+   "q": 1.0,
+   "formants": [
+    [
+     1200,
+     4,
+     0.8
+    ],
+    [
+     2400,
+     5,
+     0.5
+    ]
+   ],
+   "attack_ms": 10,
+   "hold_ms": 1150,
+   "decay_ms": 120,
+   "level": 1.0
+  }
+ ],
+ "fx": {
+  "drive": 1.8,
+  "compress": true,
+  "comp_threshold_db": -14,
+  "comp_ratio": 2.5,
+  "room_wet": 0.25,
+  "room": [
+   20,
+   6,
+   30
+  ]
+ }
+}

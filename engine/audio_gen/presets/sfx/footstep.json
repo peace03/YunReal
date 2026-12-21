@@ -1,0 +1,160 @@
+{
+ "name": "footstep",
+ "description": "Footsteps on concrete: per step a heel transient, sub thud, slab modes and grit crunch grains.",
+ "keywords": [
+  "footstep",
+  "steps"
+ ],
+ "v1": "footstep",
+ "tonal": false,
+ "seconds": 1.6,
+ "jitter": 0.08,
+ "layers": [
+  {
+   "type": "transient",
+   "role": "transient",
+   "at_s": 0.05,
+   "hp_hz": 700,
+   "lp_hz": 7000,
+   "attack_ms": 0.4,
+   "decay_ms": 22,
+   "level": 0.55
+  },
+  {
+   "type": "sub",
+   "role": "body",
+   "at_s": 0.05,
+   "hz": 75,
+   "end_hz": 48,
+   "sweep_ms": 60,
+   "attack_ms": 1.5,
+   "decay_ms": 90,
+   "level": 0.7
+  },
+  {
+   "type": "modal",
+   "role": "body",
+   "at_s": 0.054000000000000006,
+   "material": "concrete",
+   "size": 0.9,
+   "speed": 1.2,
+   "strength": 0.45,
+   "modes": 24,
+   "level": 0.45
+  },
+  {
+   "type": "grains",
+   "role": "tail",
+   "at_s": 0.060000000000000005,
+   "length_s": 0.11,
+   "grain": "noise",
+   "rate_hz": 700,
+   "rate_decay_s": 0.05,
+   "min_hz": 1500,
+   "max_hz": 7000,
+   "grain_ms": 3,
+   "level": 0.35
+  },
+  {
+   "type": "transient",
+   "role": "transient",
+   "at_s": 0.6,
+   "hp_hz": 700,
+   "lp_hz": 7000,
+   "attack_ms": 0.4,
+   "decay_ms": 22,
+   "level": 0.4675
+  },
+  {
+   "type": "sub",
+   "role": "body",
+   "at_s": 0.6,
+   "hz": 75,
+   "end_hz": 48,
+   "sweep_ms": 60,
+   "attack_ms": 1.5,
+   "decay_ms": 90,
+   "level": 0.595
+  },
+  {
+   "type": "modal",
+   "role": "body",
+   "at_s": 0.604,
+   "material": "concrete",
+   "size": 0.9,
+   "speed": 1.2,
+   "strength": 0.45,
+   "modes": 24,
+   "level": 0.3825
+  },
+  {
+   "type": "grains",
+   "role": "tail",
+   "at_s": 0.61,
+   "length_s": 0.11,
+   "grain": "noise",
+   "rate_hz": 700,
+   "rate_decay_s": 0.05,
+   "min_hz": 1500,
+   "max_hz": 7000,
+   "grain_ms": 3,
+   "level": 0.2975
+  },
+  {
+   "type": "transient",
+   "role": "transient",
+   "at_s": 1.15,
+   "hp_hz": 700,
+   "lp_hz": 7000,
+   "attack_ms": 0.4,
+   "decay_ms": 22,
+   "level": 0.5225
+  },
+  {
+   "type": "sub",
+   "role": "body",
+   "at_s": 1.15,
+   "hz": 75,
+   "end_hz": 48,
+   "sweep_ms": 60,
+   "attack_ms": 1.5,
+   "decay_ms": 90,
+   "level": 0.6649999999999999
+  },
+  {
+   "type": "modal",
+   "role": "body",
+   "at_s": 1.154,
+   "material": "concrete",
+   "size": 0.9,
+   "speed": 1.2,
+   "strength": 0.45,
+   "modes": 24,
+   "level": 0.4275
+  },
+  {
+   "type": "grains",
+   "role": "tail",
+   "at_s": 1.16,
+   "length_s": 0.11,
+   "grain": "noise",
+   "rate_hz": 700,
+   "rate_decay_s": 0.05,
+   "min_hz": 1500,
+   "max_hz": 7000,
+   "grain_ms": 3,
+   "level": 0.33249999999999996
+  }
+ ],
+ "fx": {
+  "compress": true,
+  "comp_threshold_db": -18,
+  "comp_ratio": 2,
+  "room_wet": 0.12,
+  "room": [
+   6,
+   3,
+   10
+  ]
+ }
+}

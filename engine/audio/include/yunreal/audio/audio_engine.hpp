@@ -131,6 +131,21 @@ struct PcmSnapshot {
     std::vector<f32> samples;
 };
 
+/// Item 219: a streaming one-shot voice synthesized block by block on the mixing thread.
+class SynthVoice {
+public:
+    virtual ~SynthVoice() = default;
+    /// Writes up to `frames` mono samples and returns how many; fewer means the sound has ended.
+    /// Runs on the mixing thread: no allocation, no locks.
+    virtual u32 render(f32* mono, u32 frames) = 0;
+};
+
+/// Item 219: synthesizer for clip ids "<scheme>:..." registered by a higher layer (the runtime
+/// registers "modal" from yr_audio_gen). Called on the thread that creates the voice (the audio
+/// thread with the async pipeline), so it must be thread-safe. Schemes nobody registered keep going
+/// to the clip resolver as before.
+using ClipSynthesizer = std::function<Result<std::unique_ptr<SynthVoice>>(std::string_view clip, u32 sample_rate)>;
+
 /// miniaudio-based 3D audio engine (miniaudio types are hidden behind Impl).
 class AudioEngine {
 public:
@@ -160,6 +175,9 @@ public:
 
     /// Clip id -> path mapping used by play_clip (and ECS voices). Empty = use the id as a path.
     void set_clip_resolver(ClipResolver resolver);
+    /// Item 219: clip ids starting with "<scheme>:" play the synthesizer's PCM (one-shot). An empty
+    /// function removes the scheme.
+    void set_clip_synthesizer(std::string scheme, ClipSynthesizer synthesizer);
 
     /// One-shot playback by clip id: "tone:<hz>" plays a generated sine, "proc:<preset>[?k=v&..]"
     /// a procedural DSP graph (procedural.hpp, no file), anything else is resolved through the

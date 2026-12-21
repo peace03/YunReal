@@ -341,6 +341,46 @@ Result<VoiceHandle> AudioEngine::Impl::play_proc(std::string_view clip, const Vo
     return VoiceHandle{*slot, v.generation};
 }
 
+ClipSynthesizer AudioEngine::Impl::find_synthesizer(std::string_view clip) {
+    const usize colon = clip.find(':');
+    if (colon == std::string_view::npos) return {};
+    std::scoped_lock lock(synth_mutex);
+    for (const auto& [scheme, fn] : synthesizers) {
+        if (clip.substr(0, colon) == scheme) return fn;
+    }
+    return {};
+}
+
+Result<VoiceHandle> AudioEngine::Impl::play_synth(const ClipSynthesizer& synth, std::string_view clip, const VoiceDesc& d) {
+    if (!initialized) {
+        return make_error(ErrorCode::InvalidArgument, "AudioEngine is not initialized.");
+    }
+    if (!valid_voice_desc(d)) {
+        return make_error(ErrorCode::InvalidArgument, "Invalid VoiceDesc (non-finite or out of range).");
+    }
+    auto voice = synth(clip, desc.sample_rate);
+    if (!voice) return std::unexpected(voice.error());
+    auto src = make_synth_source(std::move(*voice), desc.sample_rate, d.spatial ? 1u : desc.channels);
+    if (!src) return std::unexpected(src.error());
+    const auto slot = acquire_slot();
+    if (!slot) {
+        return make_error(ErrorCode::OutOfMemory, "max_voices reached.");
+    }
+    Voice& v = *voices[*slot];
+    v.proc.reset(src->release());
+    if (init_sound(&engine, &v.sound, &v.proc->base, nullptr, 0, use_binaural(d)) != MA_SUCCESS) {
+        v.proc.reset();
+        free_slots.push_back(*slot);
+        return make_error(ErrorCode::Unknown, "Failed to create synthesized voice.");
+    }
+    v.alive = true;
+    v.is_tone = false;
+    v.end_frame = kNoEnd;
+    configure(v, d);
+    ma_sound_start(&v.sound);
+    return VoiceHandle{*slot, v.generation};
+}
+
 Result<VoiceHandle> AudioEngine::Impl::play_any(std::string_view clip,
                                                 const std::filesystem::path& path,
                                                 const VoiceDesc& d,
@@ -351,6 +391,9 @@ Result<VoiceHandle> AudioEngine::Impl::play_any(std::string_view clip,
     }
     if (clip.starts_with("proc:")) {
         return play_proc(clip, d);
+    }
+    if (path.empty() && any_synthesizer.load(std::memory_order_acquire)) {
+        if (ClipSynthesizer synth = find_synthesizer(clip)) return play_synth(synth, clip, d);
     }
     return play_file(path.empty() ? resolve(clip) : path, d, flags);
 }

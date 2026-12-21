@@ -1,0 +1,75 @@
+{
+ "name": "gunshot",
+ "description": "Gunshot: muzzle crack transient, formant blast body, sub punch, hard saturation with a subharmonic, compression and a strong slap-back from a hall.",
+ "keywords": [
+  "gunshot",
+  "gun",
+  "pistol",
+  "rifle"
+ ],
+ "v1": "explosion",
+ "tonal": false,
+ "seconds": 0.9,
+ "jitter": 0.08,
+ "layers": [
+  {
+   "type": "transient",
+   "role": "transient",
+   "hp_hz": 1200,
+   "lp_hz": 14000,
+   "attack_ms": 0.1,
+   "decay_ms": 4,
+   "hz": 3000,
+   "end_hz": 600,
+   "sweep_ms": 4,
+   "level": 1.0
+  },
+  {
+   "type": "noise",
+   "role": "body",
+   "lp_hz": 6000,
+   "lp_end_hz": 900,
+   "sweep_ms": 60,
+   "formants": [
+    [
+     600,
+     1.2,
+     0.7
+    ],
+    [
+     1500,
+     1.5,
+     0.5
+    ]
+   ],
+   "attack_ms": 0.3,
+   "decay_ms": 160,
+   "level": 0.9
+  },
+  {
+   "type": "sub",
+   "role": "body",
+   "hz": 95,
+   "end_hz": 45,
+   "sweep_ms": 60,
+   "attack_ms": 0.5,
+   "decay_ms": 220,
+   "level": 0.8
+  }
+ ],
+ "fx": {
+  "drive": 2.8,
+  "bias": 0.1,
+  "subharmonic": 0.25,
+  "compress": true,
+  "comp_threshold_db": -12,
+  "comp_ratio": 4,
+  "room_wet": 0.4,
+  "room": [
+   12,
+   5,
+   20
+  ],
+  "room_absorption": 0.2
+ }
+}

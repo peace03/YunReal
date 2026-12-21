@@ -1,0 +1,81 @@
+{
+ "name": "glass_break",
+ "description": "Glass break: fracture crack, the pane's ring modes, Poisson shards (small glass modal grains) and tinkles settling.",
+ "keywords": [
+  "glass",
+  "shatter",
+  "window break"
+ ],
+ "v1": "impact",
+ "tonal": false,
+ "seconds": 1.8,
+ "jitter": 0.08,
+ "layers": [
+  {
+   "type": "transient",
+   "role": "transient",
+   "hp_hz": 4000,
+   "lp_hz": 15000,
+   "attack_ms": 0.2,
+   "decay_ms": 8,
+   "hz": 7000,
+   "end_hz": 3000,
+   "sweep_ms": 6,
+   "level": 0.7
+  },
+  {
+   "type": "modal",
+   "role": "body",
+   "material": "glass",
+   "size": 0.5,
+   "speed": 6,
+   "strength": 1.0,
+   "level": 0.6
+  },
+  {
+   "type": "noise",
+   "role": "body",
+   "hp_hz": 2500,
+   "lp_hz": 12000,
+   "attack_ms": 0.5,
+   "decay_ms": 120,
+   "level": 0.4
+  },
+  {
+   "type": "grains",
+   "role": "tail",
+   "at_s": 0.02,
+   "length_s": 1.4,
+   "grain": "modal",
+   "material": "glass",
+   "rate_hz": 180,
+   "rate_decay_s": 0.35,
+   "min_hz": 2500,
+   "max_hz": 9000,
+   "grain_ms": 60,
+   "level": 0.8
+  },
+  {
+   "type": "grains",
+   "role": "tail",
+   "at_s": 0.25,
+   "length_s": 1.5,
+   "grain": "ping",
+   "rate_hz": 60,
+   "rate_decay_s": 0.6,
+   "min_hz": 3000,
+   "max_hz": 11000,
+   "grain_ms": 40,
+   "level": 0.35
+  }
+ ],
+ "fx": {
+  "drive": 1.0,
+  "room_wet": 0.2,
+  "room": [
+   6,
+   3,
+   8
+  ]
+ }
+}

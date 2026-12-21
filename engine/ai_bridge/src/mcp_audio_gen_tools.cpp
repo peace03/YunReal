@@ -3,11 +3,13 @@
 // model files fetched on demand into the SHA-256 pinned model cache; SFX are procedural recipes.
 // Every generated sound passes the WAV gate (raw + finished) with up to max_attempts variations.
 
-#include "mcp_asset_internal.hpp"
+#include "mcp_audio_gen_internal.hpp"
 
 #include "yunreal/audio_gen/generate.hpp"
 #include "yunreal/audio_gen/model_cache.hpp"
 
+#include <algorithm>
+#include <chrono>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -15,9 +17,6 @@
 namespace yr::ai_bridge {
 
 namespace audio_gen_detail {
-
-using namespace asset_tools_detail;
-namespace ag = yr::audio_gen;
 
 struct KokoroStatus {
     bool present = false;
@@ -38,6 +37,8 @@ struct StatusResponse {
     std::string korean = "unsupported: Kokoro-82M ships no Korean voice";
     std::string g2p = "misaki US lexicon (C++ rewrite), unknown words rejected, no espeak-ng fallback";
     std::vector<std::string> sfx_keywords;
+    std::vector<std::string> sfx_v2_presets;   ///< item 219 ("version": 2)
+    std::vector<std::string> modal_materials;  ///< item 219 (audio.modal_impact, ImpactAudio "modal:<material>")
 };
 
 struct TtsParams {
@@ -76,6 +77,8 @@ struct TtsResponse {
 struct SfxParams {
     std::string prompt;
     std::optional<ag::SfxRecipe> recipe;
+    u32 version = 1;                        ///< item 219: 2 = v2 (modal / layered / fx chain)
+    std::optional<ag::SfxPresetV2> preset;  ///< v2 explicit preset (instead of the prompt)
     u64 seed = 1;
     std::string output_path;
     u32 max_attempts = 3;
@@ -90,6 +93,9 @@ struct SfxResponse {
     f32 seconds = 0.0f;
     ag::SfxRecipe recipe;
     std::vector<ag::GateAttempt> attempts;
+    std::optional<u32> version;             ///< set for v2 only (v1 replies stay as before)
+    std::optional<ag::SfxPresetV2> preset;
+    std::optional<f64> generate_ms;
 };
 
 struct VerifyParams {
@@ -102,17 +108,6 @@ struct TtsState {
     std::mutex mutex;
     std::map<u32, std::unique_ptr<ag::KokoroTts>> by_threads;
 };
-
-[[nodiscard]] Result<std::string> write_output(const McpEngineHooks& hooks, const fs::path& scene_dir, const std::string& out,
-                                               const audio::PcmSnapshot& pcm) {
-    if (out.empty()) return std::string{};
-    auto path = checked_path(hooks, scene_dir, out, {".wav"}, "output_path");
-    if (!path) return std::unexpected(path.error());
-    std::error_code ec;
-    fs::create_directories(path->parent_path(), ec);
-    if (auto w = ag::write_wav(*path, pcm, false); !w) return std::unexpected(w.error());
-    return tool_paths::to_utf8(*path);
-}
 
 } // namespace audio_gen_detail
 
@@ -141,6 +136,8 @@ void register_audio_gen_tools(IMcpToolRegistry& registry, const McpEngineHooks& 
                                         .dir = tool_paths::to_utf8(ag::model_cache_root() / spec.id),
                                         .voices = ag::kokoro_known_voices()}};
             for (const auto& k : ag::sfx_keywords()) r.sfx_keywords.push_back(k.keyword);
+            for (const auto& p : ag::sfx_v2_presets()) r.sfx_v2_presets.push_back(p.name);
+            for (const auto& m : ag::modal_materials()) r.modal_materials.push_back(m.name);
             return to_json(r);
         });
 
@@ -193,13 +190,41 @@ void register_audio_gen_tools(IMcpToolRegistry& registry, const McpEngineHooks& 
                            "hit, click, beep, alarm, whoosh, chime, footstep, wind, rain, impact; modifiers short / long / "
                            "low / high / retro) or an explicit recipe (oscillator, pitch slide, arpeggio, envelope, "
                            "filters). seed makes variations. The WAV gate judges each take and retries with the next "
-                           "seed up to max_attempts. No ML model, no sample asset.",
+                           "seed up to max_attempts. No ML model, no sample asset. Item 219: version 2 renders the v2 "
+                           "presets instead (modal materials, transient / body / tail layers, saturation, 3-band "
+                           "compressor, early reflections; extra keywords door creak, glass break, casing drop, hydraulic "
+                           "door, gunshot, metal scrape, steam; material words metal / wood / glass / stone / concrete / "
+                           "brass) or an explicit v2 preset.",
             .input_schema_json =
-                R"({"type":"object","properties":{"prompt":{"type":"string"},"recipe":{"type":"object"},"seed":{"type":"integer","minimum":0,"default":1},"output_path":{"type":"string"},"max_attempts":{"type":"integer","minimum":1,"maximum":8,"default":3},"use_cache":{"type":"boolean","default":true},"inject_faults":{"type":"array","items":{"type":"string","enum":["","silence","clip","over_level"]}}}})",
+                R"({"type":"object","properties":{"prompt":{"type":"string"},"recipe":{"type":"object"},"seed":{"type":"integer","minimum":0,"default":1},"output_path":{"type":"string"},"max_attempts":{"type":"integer","minimum":1,"maximum":8,"default":3},"use_cache":{"type":"boolean","default":true},"inject_faults":{"type":"array","items":{"type":"string","enum":["","silence","clip","over_level"]}},"version":{"type":"integer","enum":[1,2],"default":1},"preset":{"type":"object"}}})",
         },
         [hooks, scene_dir](std::string_view params_json) -> Result<std::string> {
             auto p = parse_params<SfxParams>(params_json, "audio.generate_sfx");
             if (!p) return std::unexpected(p.error());
+            const ag::GenerateOptions opts{.max_attempts = p->max_attempts, .use_cache = p->use_cache, .inject_faults = p->inject_faults};
+            if (p->version == 2) {
+                ag::SfxPresetV2 preset;
+                if (p->preset) {
+                    preset = *p->preset;
+                } else {
+                    auto r = ag::sfx_v2_from_prompt(p->prompt, p->seed);
+                    if (!r) return std::unexpected(r.error());
+                    preset = std::move(*r);
+                }
+                const auto t0 = std::chrono::steady_clock::now();
+                auto gen = ag::generate_sfx_v2(preset, p->seed, opts);
+                const f64 ms = std::chrono::duration<f64, std::milli>(std::chrono::steady_clock::now() - t0).count();
+                if (!gen) return std::unexpected(gen.error());
+                SfxResponse r{.pass = gen->pass, .cache_hit = gen->cache_hit,
+                              .seconds = static_cast<f32>(gen->pcm.samples.size()) / static_cast<f32>((std::max)(gen->pcm.sample_rate, 1u)),
+                              .recipe = {.name = preset.name, .wave = "v2"}, .attempts = gen->attempts, .version = 2u,
+                              .preset = std::move(preset), .generate_ms = ms};
+                auto wav = write_output(hooks, scene_dir(), p->output_path, gen->pcm);
+                if (!wav) return std::unexpected(wav.error());
+                r.wav = *wav;
+                return to_json(r);
+            }
+            if (p->version != 1) return make_error(ErrorCode::InvalidArgument, "version must be 1 or 2.");
             ag::SfxRecipe recipe;
             if (p->recipe) {
                 recipe = *p->recipe;
@@ -208,8 +233,7 @@ void register_audio_gen_tools(IMcpToolRegistry& registry, const McpEngineHooks& 
                 if (!r) return std::unexpected(r.error());
                 recipe = *r;
             }
-            auto gen = ag::generate_sfx(recipe, p->seed, {.max_attempts = p->max_attempts, .use_cache = p->use_cache,
-                                                          .inject_faults = p->inject_faults});
+            auto gen = ag::generate_sfx(recipe, p->seed, opts);
             if (!gen) return std::unexpected(gen.error());
             SfxResponse r{.pass = gen->pass, .cache_hit = gen->cache_hit,
                           .seconds = static_cast<f32>(gen->pcm.samples.size()) / static_cast<f32>((std::max)(gen->pcm.sample_rate, 1u)),
@@ -219,6 +243,8 @@ void register_audio_gen_tools(IMcpToolRegistry& registry, const McpEngineHooks& 
             r.wav = *wav;
             return to_json(r);
         });
+
+    register_audio_gen_v2_tools(registry, hooks, scene_dir); // item 219: audio.modal_impact / audio.modal_fit
 
     registry.register_tool(
         McpToolInfo{

@@ -1,0 +1,70 @@
+{
+ "name": "wind",
+ "description": "Strong wind: aeolian tones of wires and edges (f = 0.2 U / D, D = 3.5 .. 300 mm) over turbulent hiss and rumble, gust-modulated, level ~ U^3.",
+ "keywords": [
+  "wind"
+ ],
+ "v1": "wind",
+ "tonal": false,
+ "seconds": 3.0,
+ "jitter": 0.08,
+ "layers": [
+  {
+   "type": "flow",
+   "role": "body",
+   "length_s": 3.0,
+   "velocity": 14,
+   "end_velocity": 22,
+   "turbulence": 0.45,
+   "diameters_mm": [
+    4,
+    9,
+    25,
+    300
+   ],
+   "q": 6,
+   "law": 6,
+   "hp_hz": 300,
+   "lp_hz": 6000,
+   "strength": 1.2,
+   "attack_ms": 600,
+   "hold_ms": 1800,
+   "decay_ms": 600,
+   "level": 1.0
+  },
+  {
+   "type": "flow",
+   "role": "body",
+   "length_s": 3.0,
+   "velocity": 14,
+   "end_velocity": 24,
+   "turbulence": 0.5,
+   "diameters_mm": [
+    3.5
+   ],
+   "q": 14,
+   "law": 6,
+   "hp_hz": 2000,
+   "lp_hz": 5000,
+   "strength": 0.0,
+   "attack_ms": 900,
+   "hold_ms": 1400,
+   "decay_ms": 700,
+   "level": 0.3
+  },
+  {
+   "type": "noise",
+   "role": "body",
+   "lp_hz": 900,
+   "attack_ms": 700,
+   "hold_ms": 1600,
+   "decay_ms": 700,
+   "level": 0.5
+  }
+ ],
+ "fx": {
+  "compress": true,
+  "comp_threshold_db": -20,
+  "comp_ratio": 2
+ }
+}

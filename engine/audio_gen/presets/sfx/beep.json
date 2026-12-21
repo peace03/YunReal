@@ -1,0 +1,46 @@
+{
+ "name": "beep",
+ "description": "Beep: sine with a quiet band-limited square for presence, light vibrato and soft saturation.",
+ "keywords": [
+  "beep",
+  "blip"
+ ],
+ "v1": "beep",
+ "tonal": true,
+ "seconds": 0.24,
+ "jitter": 0.08,
+ "layers": [
+  {
+   "type": "tone",
+   "role": "body",
+   "wave": "sine",
+   "hz": 880,
+   "vibrato_hz": 6,
+   "vibrato_depth": 0.002,
+   "attack_ms": 4,
+   "hold_ms": 110,
+   "decay_ms": 60,
+   "level": 1.0
+  },
+  {
+   "type": "tone",
+   "role": "body",
+   "wave": "square",
+   "hz": 880,
+   "lp_hz": 2500,
+   "attack_ms": 4,
+   "hold_ms": 110,
+   "decay_ms": 60,
+   "level": 0.18
+  }
+ ],
+ "fx": {
+  "drive": 1.1,
+  "room_wet": 0.08,
+  "room": [
+   4,
+   3,
+   5
+  ]
+ }
+}

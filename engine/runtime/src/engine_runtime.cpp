@@ -1,6 +1,10 @@
 #include "runtime_internal.hpp"
 #include "yunreal/core/source_path.hpp"
 
+#ifdef YR_RUNTIME_HAS_AUDIO_GEN
+#include "yunreal/audio_gen/sfx_v2.hpp"
+#endif
+
 #include <cmath>
 #include <filesystem>
 #include <string>
@@ -177,6 +181,19 @@ Result<void> EngineRuntime::initialize(const RuntimeConfig& config) {
         impl_->audio_engine.set_clip_resolver([impl = impl_.get()](std::string_view clip) {
             return detail::resolve_scene_asset_path(impl->active_scene_dir, clip);
         });
+#ifdef YR_RUNTIME_HAS_AUDIO_GEN
+        // Item 219: "modal:<material>?impulse=..&speed=..&mass=..&size=.." one-shots: the mode bank is
+        // built where the voice starts (audio thread when async) and rendered block by block while mixing.
+        // The embedded presets are parsed here, not on the first hit.
+        (void)audio_gen::modal_materials();
+        impl_->audio_engine.set_clip_synthesizer("modal", [](std::string_view clip, u32 rate) -> Result<std::unique_ptr<audio::SynthVoice>> {
+            auto impact = audio_gen::parse_modal_clip(clip);
+            if (!impact) return std::unexpected(impact.error());
+            auto voice = audio_gen::ModalVoice::create(*impact, rate); // bank only; rendered per block
+            if (!voice) return std::unexpected(voice.error());
+            return std::unique_ptr<audio::SynthVoice>(std::move(*voice));
+        });
+#endif
     }
 #endif
 

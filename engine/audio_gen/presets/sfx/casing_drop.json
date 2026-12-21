@@ -1,0 +1,58 @@
+{
+ "name": "casing_drop",
+ "description": "Shell casing drop: a brass casing's ring and length modes, bounces with shrinking intervals (restitution 0.62) and a short tumble.",
+ "keywords": [
+  "casing",
+  "shell drop",
+  "brass"
+ ],
+ "v1": "impact",
+ "tonal": false,
+ "seconds": 1.4,
+ "jitter": 0.08,
+ "layers": [
+  {
+   "type": "modal",
+   "role": "body",
+   "material": "casing",
+   "size": 0.025,
+   "speed": 2.5,
+   "strength": 0.75,
+   "strikes": 6,
+   "interval_ms": 140,
+   "restitution": 0.62,
+   "level": 1.0
+  },
+  {
+   "type": "modal",
+   "role": "tail",
+   "at_s": 0.05,
+   "material": "casing",
+   "size": 0.025,
+   "speed": 1.5,
+   "strength": 0.45,
+   "strikes": 4,
+   "interval_ms": 90,
+   "restitution": 0.7,
+   "position": 0.7,
+   "level": 0.5
+  },
+  {
+   "type": "transient",
+   "role": "transient",
+   "hp_hz": 6000,
+   "lp_hz": 15000,
+   "attack_ms": 0.1,
+   "decay_ms": 2,
+   "level": 0.25
+  }
+ ],
+ "fx": {
+  "room_wet": 0.15,
+  "room": [
+   6,
+   3,
+   8
+  ]
+ }
+}

@@ -1,0 +1,53 @@
+{
+ "name": "chime",
+ "description": "Chime: struck tubular bars (free-free bar modes, f ~ 1/L^2), the second a fifth up, in a room.",
+ "keywords": [
+  "chime",
+  "bell",
+  "ding"
+ ],
+ "v1": "chime",
+ "tonal": true,
+ "seconds": 2.3,
+ "jitter": 0.08,
+ "layers": [
+  {
+   "type": "modal",
+   "role": "body",
+   "material": "bell_bar",
+   "size": 0.3,
+   "speed": 2,
+   "strength": 0.7,
+   "modes": 20,
+   "level": 1.0
+  },
+  {
+   "type": "modal",
+   "role": "body",
+   "at_s": 0.12,
+   "material": "bell_bar",
+   "size": 0.245,
+   "speed": 2,
+   "strength": 0.7,
+   "modes": 20,
+   "level": 0.9
+  },
+  {
+   "type": "tone",
+   "role": "body",
+   "wave": "sine",
+   "hz": 1318.5,
+   "attack_ms": 2,
+   "decay_ms": 900,
+   "level": 0.12
+  }
+ ],
+ "fx": {
+  "room_wet": 0.22,
+  "room": [
+   8,
+   4,
+   10
+  ]
+ }
+}

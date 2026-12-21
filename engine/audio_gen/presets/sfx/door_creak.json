@@ -1,0 +1,58 @@
+{
+ "name": "door_creak",
+ "description": "Rusty iron door creak: stick-slip friction (Stribeck curve, rust-varying static limit) driving the door's plate modes and a hinge-cavity waveguide, slowly accelerating swing.",
+ "keywords": [
+  "creak",
+  "door creak",
+  "hinge",
+  "squeak"
+ ],
+ "v1": "",
+ "tonal": false,
+ "seconds": 2.4,
+ "jitter": 0.08,
+ "layers": [
+  {
+   "type": "friction",
+   "role": "body",
+   "length_s": 2.2,
+   "material": "metal",
+   "size": 1.0,
+   "modes": 32,
+   "velocity": 0.012,
+   "end_velocity": 0.03,
+   "mu_static": 0.75,
+   "mu_dynamic": 0.35,
+   "stribeck": 0.002,
+   "normal": 60,
+   "stiffness": 60000.0,
+   "tube_hz": 420,
+   "tube_feedback": 0.93,
+   "level": 1.0
+  },
+  {
+   "type": "scrape",
+   "role": "body",
+   "at_s": 0.2,
+   "length_s": 1.9,
+   "material": "metal",
+   "size": 1.2,
+   "velocity": 0.03,
+   "end_velocity": 0.06,
+   "tube_hz": 300,
+   "tube_feedback": 0.9,
+   "level": 0.12
+  }
+ ],
+ "fx": {
+  "compress": true,
+  "comp_threshold_db": -16,
+  "comp_ratio": 2.5,
+  "room_wet": 0.2,
+  "room": [
+   6,
+   3,
+   8
+  ]
+ }
+}

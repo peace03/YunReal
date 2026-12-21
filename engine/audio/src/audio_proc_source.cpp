@@ -12,6 +12,19 @@ namespace {
 
 ma_result proc_read(ma_data_source* ds, void* out, ma_uint64 frames, ma_uint64* read) {
     auto* s = reinterpret_cast<ProcSource*>(ds);
+    if (!s->graph) { // item 219: streaming synthesized voice (mono), spread to every channel in place
+        auto* o = static_cast<f32*>(out);
+        const u32 n = s->synth ? s->synth->render(o, static_cast<u32>(frames)) : 0u;
+        if (s->channels > 1) {
+            for (u32 i = n; i-- > 0;) { // backwards: frame i's slots never overlap an unread sample
+                const f32 v = o[i];
+                for (u32 c = 0; c < s->channels; ++c) o[static_cast<usize>(i) * s->channels + c] = v;
+            }
+        }
+        s->cursor += n;
+        if (read != nullptr) *read = n;
+        return n < frames ? MA_AT_END : MA_SUCCESS;
+    }
     if (s->total_frames > 0) {
         const ma_uint64 left = s->total_frames > s->cursor ? s->total_frames - s->cursor : 0;
         const ma_uint64 n = (std::min)(frames, left);
@@ -71,6 +84,20 @@ Result<std::unique_ptr<ProcSource>> make_proc_source(std::string_view clip, u32 
     cfg.vtable = &g_proc_vtable;
     if (ma_data_source_init(&cfg, &src->base) != MA_SUCCESS) {
         return make_error(ErrorCode::Unknown, "ma_data_source_init failed for a procedural clip.");
+    }
+    return src;
+}
+
+Result<std::unique_ptr<ProcSource>> make_synth_source(std::unique_ptr<SynthVoice> voice, u32 rate, u32 channels) {
+    if (!voice) return make_error(ErrorCode::InvalidArgument, "Clip synthesizer returned no voice.");
+    auto src = std::make_unique<ProcSource>();
+    src->channels = channels;
+    src->rate = rate;
+    src->synth = std::move(voice);
+    ma_data_source_config cfg = ma_data_source_config_init();
+    cfg.vtable = &g_proc_vtable;
+    if (ma_data_source_init(&cfg, &src->base) != MA_SUCCESS) {
+        return make_error(ErrorCode::Unknown, "ma_data_source_init failed for a synthesized clip.");
     }
     return src;
 }

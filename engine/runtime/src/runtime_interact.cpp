@@ -260,6 +260,36 @@ void EngineRuntime::Impl::interaction_post_physics(f32 dt) {
                 sep = '&';
             }
             if (clip.find("seed=") == std::string::npos) clip += std::format("{}seed={}", sep, impacts_played % 8u);
+        } else if (clip.starts_with("modal:")) {
+            // Item 219: modal synthesis takes the contact as continuous values (no quantisation):
+            // impulse (N*s), approach speed (m/s), the heavier body's mass (kg) and its collider size (m).
+            f32 mass = 0.0f, size = 0.0f;
+            for (const auto& [h, user] : {std::pair{im.body_a, im.user_a}, std::pair{im.body_b, im.user_b}}) {
+                if (!h.is_valid()) continue;
+                const f32 mb = physics_world.body_mass(h).value_or(physics::BodyMassInfo{}).mass;
+                if (mb <= mass) continue;
+                mass = mb;
+                const flecs::entity e(w, user);
+                if (user != 0 && e.is_alive()) {
+                    if (const auto* c = e.try_get<ecs::Collider>()) {
+                        size = c->shape == "sphere" ? 2.0f * c->radius
+                               : c->shape == "capsule" ? c->height + 2.0f * c->radius
+                                                       : 2.0f * (std::max)({c->half_extents[0], c->half_extents[1], c->half_extents[2]});
+                    }
+                }
+            }
+            char sep = clip.find('?') == std::string::npos ? '?' : '&';
+            const auto add = [&](std::string_view key, std::string value) {
+                if (clip.find(std::string(key) + "=") != std::string::npos) return;
+                clip += std::format("{}{}={}", sep, key, value);
+                sep = '&';
+            };
+            add("impulse", std::format("{:.4g}", im.impulse));
+            add("speed", std::format("{:.4g}", im.normal_speed));
+            if (mass > 0.0f) add("mass", std::format("{:.4g}", mass));
+            if (size > 0.0f) add("size", std::format("{:.4g}", size));
+            add("seed", std::to_string(impacts_played + 1));
+            d.volume *= 0.35f + 0.65f * strength; // the synthesis already scales with the impulse
         } else {
             d.volume *= 0.15f + 0.85f * strength; // file / tone clips: impulse sets the gain
         }

@@ -27,6 +27,7 @@
 #include <cmath>
 #include <limits>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -53,9 +54,12 @@ struct ProcSource {
     u32 rate = 48000;
     u64 total_frames = 0; ///< item 194 one-shot length (0 = endless)
     u64 cursor = 0;
+    std::unique_ptr<SynthVoice> synth; ///< item 219: streaming synthesized one-shot (graph == nullptr)
 };
 [[nodiscard]] Result<std::unique_ptr<ProcSource>> make_proc_source(std::string_view clip, u32 rate, u32 channels);
 void destroy_proc_source(ProcSource* src);
+/// Item 219: a one-shot source over a streaming synthesized voice (mono, played as `channels`).
+[[nodiscard]] Result<std::unique_ptr<ProcSource>> make_synth_source(std::unique_ptr<SynthVoice> voice, u32 rate, u32 channels);
 
 struct HrtfDeleter {
     void operator()(HrtfNode* n) const;
@@ -289,6 +293,12 @@ struct AudioEngine::Impl {
     std::vector<u32> free_slots;
     std::unordered_map<u64, VoiceHandle> ecs_voices; // entity id -> voice
     ClipResolver clip_resolver;
+    // Item 219: clip synthesizers by scheme (set from the game thread, read where voices start).
+    std::mutex synth_mutex;
+    std::vector<std::pair<std::string, ClipSynthesizer>> synthesizers;
+    std::atomic<bool> any_synthesizer{false}; // lock-free "nothing registered" fast path
+    [[nodiscard]] ClipSynthesizer find_synthesizer(std::string_view clip);
+    [[nodiscard]] Result<VoiceHandle> play_synth(const ClipSynthesizer& synth, std::string_view clip, const VoiceDesc& desc);
     std::unordered_set<u64> pending_starts; // set_ecs_voice_playing(true) waiting for next sync
 
     // Environment.

@@ -1,0 +1,71 @@
+{
+ "name": "powerup",
+ "description": "Power-up: triangle arpeggio up a major chord with vibrato and a filtered saw an octave above, in a small room.",
+ "keywords": [
+  "power",
+  "upgrade",
+  "level up"
+ ],
+ "v1": "powerup",
+ "tonal": true,
+ "seconds": 0.85,
+ "jitter": 0.08,
+ "layers": [
+  {
+   "type": "tone",
+   "role": "body",
+   "wave": "triangle",
+   "unison": 3,
+   "detune": 0.008,
+   "hz": 300,
+   "end_hz": 600,
+   "sweep_ms": 360,
+   "steps": [
+    1,
+    1.26,
+    1.5,
+    2,
+    2.52,
+    3
+   ],
+   "step_ms": 60,
+   "vibrato_hz": 10,
+   "vibrato_depth": 0.01,
+   "attack_ms": 8,
+   "hold_ms": 320,
+   "decay_ms": 420,
+   "level": 1.0
+  },
+  {
+   "type": "tone",
+   "role": "body",
+   "wave": "saw",
+   "hz": 600,
+   "end_hz": 1200,
+   "sweep_ms": 360,
+   "steps": [
+    1,
+    1.26,
+    1.5,
+    2,
+    2.52,
+    3
+   ],
+   "step_ms": 60,
+   "lp_hz": 4000,
+   "attack_ms": 8,
+   "hold_ms": 300,
+   "decay_ms": 380,
+   "level": 0.3
+  }
+ ],
+ "fx": {
+  "drive": 1.0,
+  "room_wet": 0.2,
+  "room": [
+   6,
+   3,
+   8
+  ]
+ }
+}

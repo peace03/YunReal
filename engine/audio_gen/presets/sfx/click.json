@@ -1,0 +1,46 @@
+{
+ "name": "click",
+ "description": "UI click: a tiny wooden / plastic latch (modal), short sine chirp and a faint contact tick.",
+ "keywords": [
+  "click",
+  "ui",
+  "button"
+ ],
+ "v1": "click",
+ "tonal": true,
+ "seconds": 0.08,
+ "jitter": 0.08,
+ "layers": [
+  {
+   "type": "modal",
+   "role": "body",
+   "material": "wood",
+   "size": 0.04,
+   "speed": 2,
+   "strength": 0.4,
+   "modes": 16,
+   "level": 0.8
+  },
+  {
+   "type": "tone",
+   "role": "body",
+   "wave": "sine",
+   "hz": 2200,
+   "end_hz": 1500,
+   "sweep_ms": 20,
+   "attack_ms": 0.3,
+   "decay_ms": 30,
+   "level": 0.5
+  },
+  {
+   "type": "transient",
+   "role": "transient",
+   "hp_hz": 3000,
+   "lp_hz": 12000,
+   "attack_ms": 0.2,
+   "decay_ms": 2.5,
+   "level": 0.12
+  }
+ ],
+ "fx": {}
+}

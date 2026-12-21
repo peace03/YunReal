@@ -1,0 +1,113 @@
+{
+ "name": "explosion",
+ "description": "Explosion: 0-15 ms pitch-drop crack, sub punch 70 -> 32 Hz, formant-shaped noise body, ground thump (concrete modes), Poisson debris and gravel tail, subharmonic, tanh saturation, 3-band compression and a large-room early reflection set.",
+ "keywords": [
+  "explosion",
+  "explode",
+  "blast",
+  "boom"
+ ],
+ "v1": "explosion",
+ "tonal": false,
+ "seconds": 2.8,
+ "jitter": 0.08,
+ "layers": [
+  {
+   "type": "transient",
+   "role": "transient",
+   "hp_hz": 1500,
+   "lp_hz": 12000,
+   "attack_ms": 0.3,
+   "decay_ms": 15,
+   "hz": 2500,
+   "end_hz": 300,
+   "sweep_ms": 12,
+   "level": 0.8
+  },
+  {
+   "type": "sub",
+   "role": "body",
+   "hz": 70,
+   "end_hz": 32,
+   "sweep_ms": 250,
+   "attack_ms": 2,
+   "hold_ms": 40,
+   "decay_ms": 900,
+   "level": 1.0
+  },
+  {
+   "type": "noise",
+   "role": "body",
+   "lp_hz": 4000,
+   "lp_end_hz": 250,
+   "sweep_ms": 1200,
+   "q": 0.7,
+   "formants": [
+    [
+     180,
+     1.2,
+     1.0
+    ],
+    [
+     420,
+     1.5,
+     0.6
+    ]
+   ],
+   "attack_ms": 2,
+   "hold_ms": 60,
+   "decay_ms": 1400,
+   "level": 0.9
+  },
+  {
+   "type": "modal",
+   "role": "body",
+   "material": "concrete",
+   "size": 1.2,
+   "speed": 8,
+   "strength": 1.0,
+   "level": 0.3
+  },
+  {
+   "type": "grains",
+   "role": "tail",
+   "at_s": 0.15,
+   "length_s": 1.8,
+   "grain": "modal",
+   "material": "stone",
+   "rate_hz": 70,
+   "rate_decay_s": 0.5,
+   "min_hz": 900,
+   "max_hz": 5000,
+   "grain_ms": 25,
+   "level": 0.35
+  },
+  {
+   "type": "grains",
+   "role": "tail",
+   "at_s": 0.3,
+   "length_s": 2.0,
+   "grain": "noise",
+   "rate_hz": 120,
+   "rate_decay_s": 0.7,
+   "min_hz": 1500,
+   "max_hz": 7000,
+   "grain_ms": 6,
+   "level": 0.18
+  }
+ ],
+ "fx": {
+  "subharmonic": 0.35,
+  "drive": 2.2,
+  "compress": true,
+  "comp_threshold_db": -14,
+  "comp_ratio": 3.5,
+  "room_wet": 0.22,
+  "room": [
+   30,
+   12,
+   40
+  ],
+  "room_absorption": 0.25
+ }
+}

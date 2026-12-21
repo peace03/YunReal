@@ -80,6 +80,12 @@ if(YR_ENABLE_PHASE3_SUBSYSTEMS)
             yr::audio
     )
     target_compile_definitions(yr_runtime PUBLIC YR_RUNTIME_HAS_PHASE3=1)
+    # Item 219: ImpactAudio clip "modal:<material>" -> yr_audio_gen modal synthesis (YR_ENABLE_AUDIO_GEN
+    # only; without it the scheme is unknown and plays nothing new).
+    if(TARGET yr::audio_gen)
+        target_link_libraries(yr_runtime PRIVATE yr::audio_gen)
+        target_compile_definitions(yr_runtime PRIVATE YR_RUNTIME_HAS_AUDIO_GEN=1)
+    endif()
 endif()
 
 if(YR_ENABLE_SCRIPT)

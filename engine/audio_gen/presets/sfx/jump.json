@@ -1,0 +1,54 @@
+{
+ "name": "jump",
+ "description": "Jump: rising band-limited square with a detuned twin, a sine sub an octave down and a soft puff.",
+ "keywords": [
+  "jump",
+  "hop"
+ ],
+ "v1": "jump",
+ "tonal": true,
+ "seconds": 0.32,
+ "jitter": 0.08,
+ "layers": [
+  {
+   "type": "tone",
+   "role": "body",
+   "wave": "square",
+   "duty": 0.35,
+   "unison": 2,
+   "detune": 0.006,
+   "hz": 240,
+   "end_hz": 640,
+   "sweep_ms": 150,
+   "lp_hz": 5000,
+   "attack_ms": 3,
+   "hold_ms": 60,
+   "decay_ms": 170,
+   "level": 1.0
+  },
+  {
+   "type": "tone",
+   "role": "body",
+   "wave": "sine",
+   "hz": 120,
+   "end_hz": 320,
+   "sweep_ms": 150,
+   "attack_ms": 3,
+   "hold_ms": 40,
+   "decay_ms": 140,
+   "level": 0.45
+  },
+  {
+   "type": "noise",
+   "role": "transient",
+   "hp_hz": 300,
+   "lp_hz": 3000,
+   "attack_ms": 2,
+   "decay_ms": 25,
+   "level": 0.12
+  }
+ ],
+ "fx": {
+  "drive": 1.2
+ }
+}

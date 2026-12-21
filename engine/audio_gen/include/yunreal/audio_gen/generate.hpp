@@ -7,6 +7,7 @@
 // file copy. `inject_faults` corrupts the first N raw renders (tests / measurements of the loop).
 
 #include "yunreal/audio_gen/sfx.hpp"
+#include "yunreal/audio_gen/sfx_v2.hpp"
 #include "yunreal/audio_gen/tts.hpp"
 #include "yunreal/audio_gen/wav_gate.hpp"
 #include "yunreal/core/result.hpp"
@@ -40,7 +41,8 @@ struct GeneratedAudio {
     bool cache_hit = false;
     std::string cache_key;
     std::vector<GateAttempt> attempts;
-    SfxRecipe recipe;           ///< SFX only
+    SfxRecipe recipe;           ///< SFX only (v1)
+    SfxPresetV2 preset;         ///< SFX v2 only
     TtsResult tts;              ///< TTS only (pcm moved out)
 };
 
@@ -48,6 +50,9 @@ struct GeneratedAudio {
 void inject_fault(audio::PcmSnapshot& pcm, std::string_view fault);
 
 [[nodiscard]] Result<GeneratedAudio> generate_sfx(const SfxRecipe& recipe, u64 seed, const GenerateOptions& options);
+/// Item 219: v2 recipe through the same gate / retry / cache loop (retries re-render with the next
+/// seed; the cache key covers the whole preset, so edited presets never hit stale files).
+[[nodiscard]] Result<GeneratedAudio> generate_sfx_v2(const SfxPresetV2& preset, u64 seed, const GenerateOptions& options);
 [[nodiscard]] Result<GeneratedAudio> generate_speech(KokoroTts& tts, const TtsRequest& request,
                                                      const std::string& model_hash, const GenerateOptions& options);
 

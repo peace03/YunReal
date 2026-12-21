@@ -1,0 +1,51 @@
+{
+ "name": "metal_scrape",
+ "description": "Metal scrape: a rough surface read at the sliding speed (catches on burrs) exciting a metal waveguide and plate modes, with sparks.",
+ "keywords": [
+  "scrape",
+  "scratch",
+  "grind"
+ ],
+ "v1": "",
+ "tonal": false,
+ "seconds": 2.0,
+ "jitter": 0.08,
+ "layers": [
+  {
+   "type": "scrape",
+   "role": "body",
+   "length_s": 1.8,
+   "material": "metal",
+   "size": 0.8,
+   "velocity": 0.25,
+   "end_velocity": 0.6,
+   "tube_hz": 610,
+   "tube_feedback": 0.96,
+   "level": 1.0
+  },
+  {
+   "type": "grains",
+   "role": "tail",
+   "at_s": 0.1,
+   "length_s": 1.7,
+   "grain": "noise",
+   "rate_hz": 50,
+   "rate_decay_s": 0,
+   "min_hz": 2500,
+   "max_hz": 6500,
+   "grain_ms": 6,
+   "level": 0.1
+  }
+ ],
+ "fx": {
+  "compress": true,
+  "comp_threshold_db": -16,
+  "comp_ratio": 2.5,
+  "room_wet": 0.15,
+  "room": [
+   6,
+   3,
+   8
+  ]
+ }
+}

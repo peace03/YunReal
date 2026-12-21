@@ -1,0 +1,53 @@
+{
+ "name": "impact",
+ "description": "Generic collision: metal modes from a Hertz-contact strike, contact transient, sub thud, light saturation and room.",
+ "keywords": [
+  "impact",
+  "crash",
+  "metal hit",
+  "clang"
+ ],
+ "v1": "impact",
+ "tonal": false,
+ "seconds": 1.6,
+ "jitter": 0.08,
+ "layers": [
+  {
+   "type": "modal",
+   "role": "body",
+   "material": "metal",
+   "size": 0.5,
+   "speed": 4,
+   "strength": 0.85,
+   "level": 1.0
+  },
+  {
+   "type": "transient",
+   "role": "transient",
+   "hp_hz": 2500,
+   "lp_hz": 12000,
+   "attack_ms": 0.2,
+   "decay_ms": 6,
+   "level": 0.4
+  },
+  {
+   "type": "sub",
+   "role": "body",
+   "hz": 90,
+   "end_hz": 50,
+   "sweep_ms": 60,
+   "attack_ms": 1,
+   "decay_ms": 150,
+   "level": 0.45
+  }
+ ],
+ "fx": {
+  "drive": 1.3,
+  "room_wet": 0.15,
+  "room": [
+   8,
+   4,
+   10
+  ]
+ }
+}

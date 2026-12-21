@@ -1,0 +1,80 @@
+{
+ "name": "hit",
+ "description": "Punch / thud: click transient, sub punch, formant body, wood modes, saturation and compression.",
+ "keywords": [
+  "hit",
+  "punch",
+  "thud"
+ ],
+ "v1": "hit",
+ "tonal": false,
+ "seconds": 0.4,
+ "jitter": 0.08,
+ "layers": [
+  {
+   "type": "transient",
+   "role": "transient",
+   "hp_hz": 1800,
+   "lp_hz": 10000,
+   "attack_ms": 0.2,
+   "decay_ms": 8,
+   "hz": 1800,
+   "end_hz": 400,
+   "sweep_ms": 6,
+   "level": 0.5
+  },
+  {
+   "type": "sub",
+   "role": "body",
+   "hz": 110,
+   "end_hz": 55,
+   "sweep_ms": 60,
+   "attack_ms": 1,
+   "decay_ms": 160,
+   "level": 1.0
+  },
+  {
+   "type": "noise",
+   "role": "body",
+   "lp_hz": 2500,
+   "lp_end_hz": 500,
+   "sweep_ms": 120,
+   "formants": [
+    [
+     350,
+     1.5,
+     0.8
+    ],
+    [
+     900,
+     2.0,
+     0.4
+    ]
+   ],
+   "attack_ms": 0.5,
+   "decay_ms": 120,
+   "level": 0.6
+  },
+  {
+   "type": "modal",
+   "role": "body",
+   "material": "wood",
+   "size": 0.5,
+   "speed": 4,
+   "strength": 0.7,
+   "level": 0.35
+  }
+ ],
+ "fx": {
+  "drive": 1.8,
+  "compress": true,
+  "comp_threshold_db": -16,
+  "comp_ratio": 3,
+  "room_wet": 0.1,
+  "room": [
+   4,
+   3,
+   5
+  ]
+ }
+}
