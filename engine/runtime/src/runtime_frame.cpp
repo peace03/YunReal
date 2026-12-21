@@ -752,7 +752,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     if (config.enable_particles && !vfx_failed) {
         world.raw().each([&](flecs::entity e, const ecs::Transform& tr, const ecs::VfxEffect& fx) {
             std::string key;
-            if (!fx.enabled) return;
+            if (!fx.enabled || render::is_effekseer_effect_path(fx.recipe)) return; // item 214: Effekseer below
             const render::VfxRecipe* recipe = vfx_recipe_for(fx, key);
             if (!recipe) return;
             const Mat4 m = ecs::world_matrix(e, tr);
@@ -928,6 +928,8 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
             if (!added) return std::unexpected(added.error());
         }
     }
+    // Item 214: Effekseer VfxEffects (.efkefc / .efk) draw into hdr_lit after the engine's VFX. None = no pass.
+    if (auto r = register_effekseer(render_graph, camera); !r) return std::unexpected(r.error());
 #endif
     if (forensics) {
         // Item 205 scan / hologram / overlay passes on final_ldr after tone mapping (none = no pass).

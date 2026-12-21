@@ -449,10 +449,12 @@ Result<ecs::SceneDocument> EngineRuntime::Impl::activate_scene(
     vfx_effects.release_effects();
     if (world.raw().count<ecs::VfxEffect>() > 0 && ensure_vfx_effects()) {
         world.raw().each([&](const ecs::VfxEffect& fx) {
+            if (render::is_effekseer_effect_path(fx.recipe)) return;
             std::string key;
             (void)vfx_recipe_for(fx, key);
         });
     }
+    reset_effekseer_for_scene(); // item 214
     // Item 181: a scene with a Weather gets its particle pipelines now (no compile when it rains).
     weather_particles.reset();
     if (world.raw().count<ecs::Weather>() > 0) {

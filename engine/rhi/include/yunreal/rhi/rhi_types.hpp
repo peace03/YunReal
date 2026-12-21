@@ -4,6 +4,8 @@
 #include "yunreal/core/types.hpp"
 
 #include <array>
+#include <functional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -370,5 +372,50 @@ struct DrawDesc {
     u32 first_vertex = 0;
     u32 first_instance = 0;
 };
+
+/// Item 214 (Phase E4): native Vulkan objects for a third-party renderer (Effekseer spike). Plain
+/// integers so this header needs no Vulkan include: VkInstance / VkPhysicalDevice / VkDevice /
+/// VkQueue handles. All zero = not a Vulkan device (or the backend does not expose them).
+struct NativeVulkanDevice {
+    u64 instance = 0;
+    u64 physical_device = 0;
+    u64 device = 0;
+    u64 graphics_queue = 0;
+    u32 graphics_queue_family = 0;
+    u32 api_version = 0;
+    [[nodiscard]] bool valid() const noexcept { return device != 0; }
+};
+
+/// State a texture is put in before a native callback runs (and stays in afterwards).
+enum class NativeTextureUse : u32 {
+    RenderTarget = 0, ///< COLOR_ATTACHMENT_OPTIMAL
+    DepthRead,        ///< DEPTH_STENCIL_READ_ONLY_OPTIMAL (depth test without writes)
+    ShaderResource,   ///< SHADER_READ_ONLY_OPTIMAL
+};
+
+struct NativeTextureAccess {
+    TextureHandle texture{};
+    NativeTextureUse use = NativeTextureUse::RenderTarget;
+};
+
+/// Native view of one NativeTextureAccess: VkImage, a VkImageView of mip 0 / slice 0 (owned by the
+/// RHI, valid while the texture lives), VkFormat, VkImageLayout it is in during the callback.
+struct NativeTextureInfo {
+    u64 image = 0;
+    u64 view = 0;
+    u32 format = 0;
+    u32 layout = 0;
+    u32 width = 0;
+    u32 height = 0;
+};
+
+struct NativeCommandContext {
+    u64 command_buffer = 0; ///< VkCommandBuffer in the recording state, outside any render pass
+    std::span<const NativeTextureInfo> textures; ///< same order as the accesses
+};
+
+/// Records raw Vulkan commands. Must leave no render pass open; the RHI forgets its cached
+/// pipeline / binding state afterwards.
+using NativeCommandCallback = std::function<void(const NativeCommandContext&)>;
 
 } // namespace yr::rhi

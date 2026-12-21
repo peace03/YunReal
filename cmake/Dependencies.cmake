@@ -488,3 +488,65 @@ if(YR_ENABLE_EDITOR)
         endif()
     endif()
 endif()
+
+# ---------------------------------------------------------------------------
+# Item 214 (Phase E4): Effekseer runtime spike (MIT, THIRD_PARTY_LICENSES.md). Off by default: the
+# default build compiles no Effekseer code. The official C++ runtime package of release 1808 is
+# pinned by SHA-256; only Effekseer core + EffekseerRendererCommon/LLGI/Vulkan + LLGI are built
+# (no glslang: the LLGI shader compiler and Effekseer custom-material compilation stay off, the
+# renderer uses its precompiled SPIR-V). Samples in the package are not used.
+# ---------------------------------------------------------------------------
+option(YR_ENABLE_EFFEKSEER "Build the Effekseer Vulkan runtime spike (item 214, MIT)" OFF)
+function(yr_add_effekseer)
+    CPMAddPackage(
+        NAME Effekseer
+        URL https://github.com/effekseer/Effekseer/releases/download/1808/EffekseerForCpp1.80.8.zip
+        URL_HASH SHA256=4206c2b3704fee9f84331e18c7f80d061f7989910b1fada82c7857b2b5efc035
+        DOWNLOAD_ONLY YES
+    )
+    if(NOT Effekseer_ADDED OR TARGET EffekseerRendererVulkan)
+        return()
+    endif()
+    # Function scope: these switches reach Effekseer's CMake files only.
+    set(BUILD_VULKAN ON)
+    set(BUILD_VULKAN_COMPILER OFF)
+    set(BUILD_DX9 OFF)
+    set(BUILD_DX11 OFF)
+    set(BUILD_DX12 OFF)
+    set(BUILD_GL OFF)
+    set(BUILD_METAL OFF)
+    set(BUILD_WEBGPU OFF)
+    set(BUILD_TEST OFF)
+    set(BUILD_EXAMPLE OFF)
+    set(BUILD_VIEWER OFF)
+    set(BUILD_EDITOR OFF)
+    set(USE_XAUDIO2 OFF)
+    set(USE_DSOUND OFF)
+    set(USE_OPENAL OFF)
+    set(USE_OSM OFF)
+    set(USE_MSVC_RUNTIME_LIBRARY_DLL ON)
+    set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
+    list(APPEND CMAKE_MODULE_PATH "${Effekseer_SOURCE_DIR}/cmake")
+    include(FilterFolder)
+    add_subdirectory("${Effekseer_SOURCE_DIR}/src" "${CMAKE_BINARY_DIR}/_deps/effekseer-build" EXCLUDE_FROM_ALL SYSTEM)
+    foreach(_yr_efk_target Effekseer EffekseerRendererCommon EffekseerRendererLLGI EffekseerRendererVulkan LLGI)
+        if(MSVC)
+            target_compile_options(${_yr_efk_target} PRIVATE /W0 /WX-)
+        endif()
+    endforeach()
+    add_library(yr_effekseer INTERFACE)
+    add_library(yr::effekseer ALIAS yr_effekseer)
+    target_link_libraries(yr_effekseer INTERFACE EffekseerRendererVulkan)
+    # The integration (engine/render/vfx) also includes LLGI / EffekseerRendererLLGI internals to
+    # set reversed-Z depth testing, which the Vulkan Create() does not expose.
+    target_include_directories(yr_effekseer SYSTEM INTERFACE
+        "${Effekseer_SOURCE_DIR}/src/Effekseer"
+        "${Effekseer_SOURCE_DIR}/src/EffekseerRendererCommon"
+        "${Effekseer_SOURCE_DIR}/src/EffekseerRendererLLGI"
+        "${Effekseer_SOURCE_DIR}/src/EffekseerRendererVulkan"
+        "${Effekseer_SOURCE_DIR}/src/3rdParty/LLGI/src")
+    target_compile_definitions(yr_effekseer INTERFACE YR_HAS_EFFEKSEER=1)
+endfunction()
+if(YR_ENABLE_EFFEKSEER AND YR_ENABLE_RHI)
+    yr_add_effekseer()
+endif()

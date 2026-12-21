@@ -280,6 +280,8 @@ public:
     [[nodiscard]] Result<std::vector<nvrhi::rt::GeometryDesc>> make_blas_geometries(
         const BlasDesc& desc) const;
 
+    [[nodiscard]] NativeVulkanDevice native_vulkan() const noexcept override;
+
     [[nodiscard]] nvrhi::TimerQueryHandle create_timer_query() {
         if (!desc_.enable_gpu_timestamps || !nvrhi_device_) {
             return nullptr;

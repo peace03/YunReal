@@ -27,7 +27,7 @@ constexpr std::array<DomainInfo, 17> kDomains{{
     {"asset", "Import, convert and apply model / texture assets"},
     {"anim", "Import, edit and motion-QA animation clips"},
     {"rig", "Rig stress QA, humanoid auto rigging and skin weight edits"},
-    {"material", "Write material files"},
+    {"material", "Write material files, bake procedural material graphs"},
     {"camera", "Render-free camera framing checks"},
     {"look", "Cinematic look presets"},
     {"audio", "Procedural (WAV-free) sounds, listener acoustics / binaural options, offline previews"},

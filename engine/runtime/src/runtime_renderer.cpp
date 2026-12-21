@@ -765,6 +765,8 @@ void EngineRuntime::Impl::shutdown_gpu() {
     particles_failed = false;
     vfx_effects.destroy(*device);
     vfx_failed = false;
+    effekseer.destroy(*device);
+    effekseer_failed = false;
     weather_particles.destroy(*device);
     weather_particles_failed = false;
     rt_lighting.destroy(*device);

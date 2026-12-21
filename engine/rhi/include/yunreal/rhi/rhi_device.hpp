@@ -184,6 +184,10 @@ public:
     [[nodiscard]] virtual std::vector<GpuPassTiming> take_pass_timings(u64 /*up_to_submission_id*/) {
         return {};
     }
+    /// Item 214: native Vulkan handles for third-party renderers (all zero when unavailable).
+    [[nodiscard]] virtual NativeVulkanDevice native_vulkan() const noexcept {
+        return {};
+    }
 };
 
 /// Creates a graphics device (headless or windowed) via the configured RHI backend.

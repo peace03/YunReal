@@ -17,6 +17,7 @@ add_library(yr_runtime STATIC
     src/runtime_foliage.cpp
     src/runtime_grass.cpp
     src/runtime_decal.cpp
+    src/runtime_phase_e4.cpp
     src/runtime_frame.cpp
     src/runtime_interact.cpp
     src/runtime_machines.cpp

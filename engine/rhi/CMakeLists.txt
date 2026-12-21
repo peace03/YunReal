@@ -4,6 +4,7 @@ add_library(yr_rhi STATIC
     src/rhi_device_ext_vk.cpp
     src/rhi_device_fault_vk.cpp
     src/rhi_device_vk.cpp
+    src/rhi_native_vk.cpp
     src/rhi_pipeline_cache_vk.cpp
     src/rhi_readback_vk.cpp
     src/rhi_swapchain_vk.cpp

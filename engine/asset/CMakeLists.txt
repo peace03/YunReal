@@ -11,6 +11,12 @@ add_library(yr_asset STATIC
     src/heightmap.cpp
     src/image_cutout.cpp
     src/image_io.cpp
+    src/efkefc_convert.cpp
+    src/material_graph.cpp
+    src/material_graph_eval.cpp
+    src/material_graph_export.cpp
+    src/material_graph_ptex.cpp
+    src/material_graph_slang.cpp
     src/mesh_loader.cpp
     src/msdf_font.cpp
     src/asset_conditioner.cpp

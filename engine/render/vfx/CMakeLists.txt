@@ -14,3 +14,8 @@ target_link_libraries(yr_render_vfx
         yr_compiler_options
 
 )
+
+# Item 214 (Phase E4): Effekseer runtime spike, only with -DYR_ENABLE_EFFEKSEER=ON.
+if(TARGET yr::effekseer)
+    target_link_libraries(yr_render_vfx PRIVATE yr::effekseer Vulkan::Vulkan)
+endif()

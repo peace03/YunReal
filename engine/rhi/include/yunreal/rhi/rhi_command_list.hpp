@@ -64,6 +64,12 @@ public:
     virtual void copy_buffer(BufferHandle /*src*/, BufferHandle /*dst*/, u64 /*size_bytes*/,
                              u64 /*src_offset_bytes*/ = 0, u64 /*dst_offset_bytes*/ = 0) {}
 
+    /// Item 214: runs `callback` with the native command buffer at this point of the list, after
+    /// moving `textures` into the requested states (outside any render pass). `debug_name`, when
+    /// set, times the callback as a GPU pass. Backends without native access ignore the call.
+    virtual void execute_native(std::string_view /*debug_name*/, std::span<const NativeTextureAccess> /*textures*/,
+                                NativeCommandCallback /*callback*/) {}
+
     virtual void end() = 0;
 };
 

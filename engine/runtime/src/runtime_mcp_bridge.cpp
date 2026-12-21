@@ -443,6 +443,11 @@ void EngineRuntime::Impl::bind_mcp_tools(EngineRuntime& runtime) {
     // 11c. weather.set / weather.get (item 181 dynamic weather, live world only)
     hooks.weather_set = [this](std::string_view params) -> Result<std::string> { return weather_set_json(params); };
     hooks.weather_get = [this](std::string_view) -> Result<std::string> { return weather_get_json(); };
+#ifdef YR_RUNTIME_HAS_PHASE3
+    // 11c'. Item 214 (Phase E4): vfx.effekseer_status, material.graph_bake gpu.
+    hooks.effekseer_status = [this](std::string_view params) { return effekseer_status_json(params); };
+    hooks.material_bake_gpu = [this](std::string_view params) { return material_bake_gpu_json(params); };
+#endif
 
     // 11d. Item 194: interact.input / interact.status / physics.stats / level.sightline
     hooks.interact_input = [this, &runtime](std::string_view params) -> Result<std::string> {

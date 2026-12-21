@@ -65,6 +65,10 @@ struct McpEngineHooks {
     /// Item 181 dynamic weather (weather.set / weather.get).
     std::function<Result<std::string>(std::string_view params_json)> weather_set;
     std::function<Result<std::string>(std::string_view params_json)> weather_get;
+    /// Item 214 (Phase E4): Effekseer runtime statistics (vfx.effekseer_status) and the GPU bake of
+    /// a material graph compared with the CPU bake (material.graph_bake gpu = true).
+    std::function<Result<std::string>(std::string_view params_json)> effekseer_status;
+    std::function<Result<std::string>(std::string_view params_json)> material_bake_gpu;
     /// Item 194 (Phase C1): tactile interaction input / status, physics statistics and the
     /// headless level sightline check.
     std::function<Result<std::string>(std::string_view params_json)> interact_input;

@@ -74,6 +74,8 @@ public:
     void build_top_level_as(AccelStructHandle tlas,
                             std::span<const TlasInstanceDesc> instances) override;
     void set_accel_struct(u32 set, u32 binding, AccelStructHandle handle) override;
+    void execute_native(std::string_view debug_name, std::span<const NativeTextureAccess> textures,
+                        NativeCommandCallback callback) override;
 
     void end() override;
 

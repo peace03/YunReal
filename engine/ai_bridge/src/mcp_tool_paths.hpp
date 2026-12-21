@@ -81,6 +81,11 @@ void register_e1_tools(IMcpToolRegistry& registry,
                        const McpEngineHooks& hooks,
                        std::function<std::filesystem::path()> scene_dir);
 
+/// Item 214: material.graph_bake and vfx.effekseer_status (mcp_e4_tools.cpp), same path rules.
+void register_e4_tools(IMcpToolRegistry& registry,
+                       const McpEngineHooks& hooks,
+                       std::function<std::filesystem::path()> scene_dir);
+
 /// terrain.generate (mcp_terrain_tools.cpp), with the same path rules.
 void register_terrain_tools(IMcpToolRegistry& registry,
                             const McpEngineHooks& hooks,

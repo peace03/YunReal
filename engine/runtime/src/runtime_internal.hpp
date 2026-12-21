@@ -28,6 +28,7 @@
 #include "yunreal/render/meshlet_pipeline.hpp"
 #include "yunreal/render/rt_gi_pipeline.hpp"
 #include "yunreal/render/rt_lighting.hpp"
+#include "yunreal/render/effekseer_effects.hpp"
 #include "yunreal/render/vfx_effects.hpp"
 #include "yunreal/render/weather_particles.hpp"
 #endif
@@ -348,6 +349,20 @@ struct EngineRuntime::Impl {
     /// Tiered recipes by "<resolved path>|<tier>"; nullopt = failed to load (warned once).
     std::unordered_map<std::string, std::optional<render::VfxRecipe>> vfx_recipes;
     [[nodiscard]] bool ensure_vfx_effects();
+    /// Item 214 (Phase E4): VfxEffects whose recipe is an Effekseer file (.efkefc / .efk) play through
+    /// Effekseer (YR_ENABLE_EFFEKSEER builds only; otherwise warned once and skipped). No such
+    /// effect = nothing created, no pass (runtime_phase_e4.cpp).
+    render::EffekseerEffects effekseer;
+    bool effekseer_failed = false;
+    std::unordered_map<std::string, std::string> effekseer_paths; ///< recipe -> resolved path ("" = missing)
+    [[nodiscard]] bool ensure_effekseer();
+    /// Gathers the enabled Effekseer VfxEffects and registers "effekseer_draw" (none = release).
+    [[nodiscard]] Result<void> register_effekseer(render::RenderGraph& graph, const render::PbrCameraData& camera);
+    /// Scene activation: forget the old scene's effects, preload the new one's (no file I/O on a frame).
+    void reset_effekseer_for_scene();
+    [[nodiscard]] Result<std::string> effekseer_status_json(std::string_view params);
+    /// Item 214: GPU bake of a material graph vs the CPU bake ({"graph_path","size"}).
+    [[nodiscard]] Result<std::string> material_bake_gpu_json(std::string_view params);
     /// Item 181 weather particles: pipelines built at scene activation when the scene has a Weather
     /// (no shader compile on a frame), else on the first frame that wants particles.
     render::WeatherParticles weather_particles;
