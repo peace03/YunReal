@@ -73,6 +73,7 @@ struct EngineRuntime::Impl::CharacterRuntime {
         std::vector<animation::SoftTissueMesh> soft;
         bool soft_built = false;
         std::string soft_error;
+        std::shared_ptr<const animation::OzzCharacterAnimations> ozz; ///< Item 212: YR_ANIM_OZZ
     };
     static u32 lod_level(u32 interval) { return interval >= 4u ? 2u : interval >= 2u ? 1u : 0u; }
     std::unordered_map<std::string, Asset> assets;

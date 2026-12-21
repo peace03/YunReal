@@ -105,6 +105,7 @@ void CharacterAnimator::sample_state(f32 dt, const AnimatorInput& in) {
     if (next != state_ || first_) {
         if (!first_) {
             fade_from_ = local_;
+            if (ozz_) ozz_->set_snapshot(local_);
             fade_ = 0.0f;
         }
         time_ = 0.0f;
@@ -142,18 +143,61 @@ void CharacterAnimator::sample_state(f32 dt, const AnimatorInput& in) {
         time_ = std::fmod(time_ + dt, clip_duration(a, clip));
         break;
     }
-    a.crig.sample(a.rig.clips[static_cast<usize>(clip)], time_, local_);
-    // In place: the entity carries the travel; the root keeps only its height.
-    JointPose& root = local_[a.crig.root()];
-    root.translation.x = 0.0f;
-    root.translation.z = 0.0f;
-    if (fade_ < 1.0f) {
-        fade_ = (std::min)(1.0f, fade_ + dt / kFadeSec);
-        CharacterRig::blend(fade_from_, local_, fade_ * fade_ * (3.0f - 2.0f * fade_), scratch_);
-        std::swap(local_, scratch_);
+    if (!ozz_ || !sample_ozz(clip, dt, in)) {
+        a.crig.sample(a.rig.clips[static_cast<usize>(clip)], time_, local_);
+        // In place: the entity carries the travel; the root keeps only its height.
+        JointPose& root = local_[a.crig.root()];
+        root.translation.x = 0.0f;
+        root.translation.z = 0.0f;
+        if (fade_ < 1.0f) {
+            fade_ = (std::min)(1.0f, fade_ + dt / kFadeSec);
+            CharacterRig::blend(fade_from_, local_, fade_ * fade_ * (3.0f - 2.0f * fade_), scratch_);
+            std::swap(local_, scratch_);
+        }
+        a.crig.local_to_model(local_, model_);
     }
     stats_.state = state_;
     stats_.clip_time = time_;
+}
+
+void CharacterAnimator::attach_ozz(std::shared_ptr<const OzzCharacterAnimations> data) {
+    if (!data || data->joint_count() != asset_->crig.joint_count() || data->clip_count() != asset_->rig.clips.size()) {
+        ozz_.reset();
+        return;
+    }
+    ozz_ = std::make_unique<OzzPoseEvaluator>(std::move(data));
+    // Upper body = the first spine joint's subtree (arms, neck, head); the spine chain ramps in.
+    const auto& spine = asset_->crig.desc().spine;
+    std::vector<std::pair<std::string, f32>> ramp;
+    for (usize i = 0; i < spine.size(); ++i) {
+        ramp.emplace_back(spine[i], static_cast<f32>(i + 1) / static_cast<f32>(spine.size() + 1));
+    }
+    upper_mask_ = make_subtree_mask(asset_->crig, spine.empty() ? std::string_view{} : spine.front(), ramp);
+    lower_mask_.weights.assign(upper_mask_.weights.size(), 1.0f);
+}
+
+bool CharacterAnimator::sample_ozz(i32 clip, f32 dt, const AnimatorInput& in) {
+    const CharacterAsset& a = *asset_;
+    std::array<OzzLayer, 3> layers{};
+    usize n = 0;
+    f32 w = 1.0f;
+    if (fade_ < 1.0f) {
+        fade_ = (std::min)(1.0f, fade_ + dt / kFadeSec);
+        w = fade_ * fade_ * (3.0f - 2.0f * fade_);
+    }
+    const f32 up = a.clip_reach >= 0 && state_ != LocoState::Reach ? std::clamp(in.upper_reach, 0.0f, 1.0f) : 0.0f;
+    const OzzMask* base_mask = nullptr;
+    if (up > 0.0f) {
+        upper_time_ = (std::min)(upper_time_ + dt, clip_duration(a, a.clip_reach));
+        for (usize j = 0; j < lower_mask_.weights.size(); ++j) lower_mask_.weights[j] = 1.0f - up * upper_mask_.weights[j];
+        base_mask = &lower_mask_;
+    } else {
+        upper_time_ = 0.0f;
+    }
+    if (w < 1.0f) layers[n++] = {kOzzSnapshot, 0.0f, 1.0f - w, base_mask};
+    layers[n++] = {clip, time_, w, base_mask};
+    if (up > 0.0f) layers[n++] = {a.clip_reach, upper_time_, up, &upper_mask_};
+    return ozz_->evaluate({layers.data(), n}, local_, model_, static_cast<i32>(a.crig.root())).has_value();
 }
 
 void CharacterAnimator::rotate_model(u32 joint, const Quat& delta) {
@@ -236,8 +280,7 @@ void CharacterAnimator::update(f32 dt, const AnimatorInput& in, const Mat4& root
         first_ = false;
         return;
     }
-    sample_state(dt, in);
-    rig.local_to_model(local_, model_);
+    sample_state(dt, in); // also builds model_ (scalar local_to_model or ozz LocalToModelJob)
     stats_.lean_yaw = 0.0f;
     if (in.lod.warping && state_ == LocoState::Walk) {
         const OrientationWarp ow = orientation_warp(wrap_pi(in.travel_yaw - in.facing_yaw),

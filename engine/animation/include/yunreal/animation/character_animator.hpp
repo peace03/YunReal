@@ -7,6 +7,7 @@
 
 #include "yunreal/animation/character_rig.hpp"
 #include "yunreal/animation/locomotion.hpp"
+#include "yunreal/animation/ozz_pose.hpp"
 
 #include <filesystem>
 #include <functional>
@@ -44,6 +45,9 @@ struct AnimatorInput {
     bool rigid_twist = false;   ///< comparison: twist joints follow their bone rigidly (plain LBS)
     i32 pose_clip = -1;         ///< >= 0: hold this clip at pose_time (QA poses; no state machine / IK)
     f32 pose_time = 0.0f;
+    /// Item 212: upper-body reach layer weight 0..1 over the current state (needs attach_ozz; the
+    /// scalar path ignores it). The reach clip runs from the start while the weight is above 0.
+    f32 upper_reach = 0.0f;
 };
 
 /// Ground probe in world space: down from `from` at most `max_dist`. Returns hit point and normal.
@@ -75,9 +79,14 @@ public:
     [[nodiscard]] const CharacterAsset& asset() const noexcept { return *asset_; }
     /// World position of foot joint `i` (desc feet order) after the last update.
     [[nodiscard]] Vec3 foot_world(u32 i, const Mat4& root_world) const noexcept;
+    /// Item 212: evaluate sampling / cross-fades / L2M with ozz SoA jobs (built from this asset's
+    /// clips in the same order). nullptr = the scalar CharacterRig path (default, unchanged).
+    void attach_ozz(std::shared_ptr<const OzzCharacterAnimations> data);
+    [[nodiscard]] const OzzPoseEvaluator* ozz() const noexcept { return ozz_.get(); }
 
 private:
     void sample_state(f32 dt, const AnimatorInput& in);
+    [[nodiscard]] bool sample_ozz(i32 clip, f32 dt, const AnimatorInput& in);
     void rotate_model(u32 joint, const Quat& delta_model);
     void solve_feet(const AnimatorInput& in, const Mat4& root_world, const GroundProbe& probe, f32 dt);
 
@@ -92,6 +101,9 @@ private:
     std::array<f32, 2> ground_off_{0.0f, 0.0f};
     bool first_ = true;
     AnimatorStats stats_;
+    std::unique_ptr<OzzPoseEvaluator> ozz_;
+    OzzMask upper_mask_, lower_mask_;
+    f32 upper_time_ = 0.0f;
 };
 
 } // namespace yr::animation

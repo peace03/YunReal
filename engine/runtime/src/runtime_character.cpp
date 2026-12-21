@@ -85,6 +85,17 @@ const std::filesystem::path& scene_dir, const std::string& rel) {
                                   (*a)->crig.joint_count());
     if (!mesh) return std::unexpected(failed_assets.emplace(key, mesh.error()).first->second);
     out.mesh_id = *mesh;
+    // Item 212: YR_ANIM_OZZ=1 evaluates the poses with ozz SoA jobs (=compress: optimizer-reduced
+    // keys); unset = the scalar CharacterRig path, unchanged.
+    if (const char* oz = std::getenv("YR_ANIM_OZZ"); oz != nullptr && oz[0] != '\0' && oz[0] != '0') {
+        const animation::OzzPoseOptions opt{.optimize = std::string_view(oz) == "compress"};
+        auto ozz = animation::OzzCharacterAnimations::create((*a)->crig, (*a)->rig.clips, opt);
+        if (ozz) {
+            out.ozz = *ozz;
+        } else {
+            spdlog::warn("YR_ANIM_OZZ: {} (scalar path kept)", describe(ozz.error()));
+        }
+    }
     return &assets.emplace(key, std::move(out)).first->second;
 }
 
@@ -163,6 +174,7 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
             inst = {};
             inst.key = (*a)->asset->path;
             inst.anim = std::make_unique<animation::CharacterAnimator>((*a)->asset);
+            if ((*a)->ozz) inst.anim->attach_ozz((*a)->ozz);
             inst.skin = *s;
         }
         inst.seen = cr.frame;

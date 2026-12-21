@@ -27,6 +27,7 @@ EXEMPT = {"catch2"}
 EXTRA_REQUIRED = [
     ("slang", "shader-slang/slang"),
     ("simdjson", "simdjson/simdjson"),
+    ("threadfit", "ycwdjb599-hub/ThreadFit"),  # Item 212: ported C++ core (engine/animation garment_threadfit*)
 ]
 
 # Notices with no matching CPM package: design references, assets, vendored-file notices.

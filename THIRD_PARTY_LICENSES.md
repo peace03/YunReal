@@ -1490,3 +1490,35 @@ SOFTWARE.
 - 저장소: https://github.com/shader-slang/slang
 - 저작권: Copyright (c) the Slang project contributors
 - 사용 범위: 셰이더 컴파일러. `yr_asset`(셰이더 컴파일)이 Vulkan SDK의 `slang.lib`/`slang.dll`(SDK 1.4.363.1, Slang 2026.17)을 동적으로 링크해 런타임에 `.slang` 셰이더를 SPIR-V로 컴파일합니다. `slang.dll`을 바이너리와 함께 배포할 때는 이 고지와 Apache License 2.0 전문(manifold 절), LLVM 예외 조항(https://github.com/shader-slang/slang/blob/master/LICENSE)을 함께 넣어야 합니다. Vulkan SDK 구성 요소별 라이선스 목록은 SDK의 `Licenses/LICENSE.txt`가 가리키는 LunarG 라이선스 레지스트리에 있습니다.
+
+## ycwdjb599-hub/ThreadFit (커밋 86bfe66) — MIT License (C++ 코어 일부 이식)
+
+- 저장소: https://github.com/ycwdjb599-hub/ThreadFit (확인 커밋 `86bfe66`, 2026-12-20 생성·커밋 4개·단일 계정. 원저작 여부는 확인할 수 없어 출처 리스크로 기록한다: `docs/experiments/phase_e2/LOG.md`)
+- 저작권: Copyright (c) 2026 ThreadFit contributors
+- 사용 범위: 항목 212(Phase E2) 의복 솔버 비교. `ThreadFit/runtime/src`의 스칼라 경로(`Dynamics.h` `System::advance`·`project`·`solve`, `Inertia.inl` `FrameMotion`, `Contact.inl` `ContactSet`, `SweepBounds.inl`, `Flow.cpp` `collide`·층 지지 평면, `threadfit_materials/codec.py`·`materials.json`의 패널 파라미터 배치와 면 재질 값)를 C++23으로 옮겨 `engine/animation/src/garment_threadfit.cpp`·`garment_threadfit_part.inl`·`garment_internal.hpp`(`SweepBox`)에 두었다. 원본 파일·바이너리(`Cut.wasm`·DLL)·예제 에셋(`examples/ac03/sample/`, 재배포·상업 이용 금지)·파이썬 도구는 저장소에 넣지 않았다. 기능은 기본 꺼짐(라이브러리 API와 시험만)이다.
+
+아래는 그 저장소 루트 `LICENSE`(그리고 같은 내용의 `ThreadFit/LICENSE`) 전문입니다.
+
+```text
+MIT License
+
+Copyright (c) 2026 ThreadFit contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
