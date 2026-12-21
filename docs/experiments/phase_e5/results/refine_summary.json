@@ -1,0 +1,915 @@
+{
+ "exe": "build/windows-msvc-release/apps/yunreal_player/yunreal_player.exe",
+ "config": "scripts/quality_gates/upsilon_core.json",
+ "runs": [
+  {
+   "run": 0,
+   "clean": {
+    "score": 100.0,
+    "pass": true,
+    "elapsed_s": 3.8,
+    "gpu_ms": 1.845,
+    "p50_ms": 3.0234,
+    "failures": []
+   },
+   "defects": {
+    "missing_collider": {
+     "fixed": true,
+     "iterations": 1,
+     "elapsed_s": 12.6,
+     "scores": [
+      97.78,
+      100.0
+     ],
+     "final_score": 100.0,
+     "initial_failures": [
+      {
+       "category": "colliders",
+       "code": "missing_collider",
+       "target": "TerminalMesh",
+       "value": 0,
+       "limit": 1
+      }
+     ],
+     "steps": [
+      {
+       "iteration": 1,
+       "notes": [
+        "TerminalMesh: static box collider [0.6, 0.6, 0.3] on Terminal"
+       ],
+       "score_before": 97.78,
+       "score_after": 100.0,
+       "rolled_back": false
+      }
+     ],
+     "accepted_fixes": [
+      {
+       "op": "add",
+       "entity": "Terminal",
+       "path": "/components/RigidBody",
+       "value": {
+        "motion_type": "static",
+        "mass": 0.0
+       }
+      },
+      {
+       "op": "add",
+       "entity": "Terminal",
+       "path": "/components/Collider",
+       "value": {
+        "shape": "box",
+        "half_extents": [
+         0.6,
+         0.6,
+         0.3
+        ]
+       }
+      }
+     ],
+     "gpu_ms": [
+      1.8436,
+      2.5453,
+      1.8587
+     ],
+     "final_failures": []
+    },
+    "blocked_sightline": {
+     "fixed": true,
+     "iterations": 2,
+     "elapsed_s": 15.0,
+     "scores": [
+      93.75,
+      93.75,
+      100.0
+     ],
+     "final_score": 100.0,
+     "initial_failures": [
+      {
+       "category": "sightline",
+       "code": "sightline",
+       "target": "valve",
+       "value": 0,
+       "limit": 0.5
+      }
+     ],
+     "steps": [
+      {
+       "iteration": 1,
+       "notes": [
+        "valve: move SupplyStack [-1.06, 0.9, -12] -> [-1.651, 0.9, -11.019] (-1.15 m across the view)"
+       ],
+       "score_before": 93.75,
+       "score_after": 97.65,
+       "rolled_back": true
+      },
+      {
+       "iteration": 2,
+       "notes": [
+        "valve: move SupplyStack [-1.06, 0.9, -12] -> [-1.651, 0.9, -11.019] (-1.15 m across the view)"
+       ],
+       "score_before": 93.75,
+       "score_after": 100.0,
+       "rolled_back": false
+      }
+     ],
+     "accepted_fixes": [
+      {
+       "op": "replace",
+       "entity": "SupplyStack",
+       "path": "/components/Transform/position",
+       "value": [
+        -1.651,
+        0.9,
+        -11.019
+       ]
+      }
+     ],
+     "gpu_ms": [
+      1.8345,
+      1.8345,
+      1.8401,
+      1.8548
+     ],
+     "final_failures": []
+    },
+    "over_budget": {
+     "fixed": true,
+     "iterations": 3,
+     "elapsed_s": 19.6,
+     "scores": [
+      70.0,
+      94.09,
+      94.09,
+      100.0
+     ],
+     "final_score": 100.0,
+     "initial_failures": [
+      {
+       "category": "budget",
+       "code": "budget_gpu_ms",
+       "target": null,
+       "value": 3.9306,
+       "limit": 2.6
+      }
+     ],
+     "steps": [
+      {
+       "iteration": 1,
+       "notes": [
+        "many_lights: many_lights_enabled -> false (group 1.049 ms, over 1.331 ms)"
+       ],
+       "score_before": 70.0,
+       "score_after": 94.09,
+       "rolled_back": false
+      },
+      {
+       "iteration": 2,
+       "notes": [
+        "probe_gi: probe_gi_rays 256 -> 128 (group 0.848 ms, over 0.256 ms)"
+       ],
+       "score_before": 94.09,
+       "score_after": 91.02,
+       "rolled_back": true
+      },
+      {
+       "iteration": 3,
+       "notes": [
+        "probe_gi: probe_gi_enabled -> false (group 0.848 ms, over 0.256 ms)"
+       ],
+       "score_before": 94.09,
+       "score_after": 100.0,
+       "rolled_back": false
+      }
+     ],
+     "accepted_fixes": [
+      {
+       "op": "replace",
+       "entity": "Systems",
+       "path": "/components/PostProcessVolume/many_lights_enabled",
+       "value": false
+      },
+      {
+       "op": "replace",
+       "entity": "Systems",
+       "path": "/components/PostProcessVolume/probe_gi_enabled",
+       "value": false
+      }
+     ],
+     "gpu_ms": [
+      3.9306,
+      2.8562,
+      2.8562,
+      1.8481,
+      1.8638
+     ],
+     "final_failures": []
+    },
+    "combined": {
+     "fixed": true,
+     "iterations": 2,
+     "elapsed_s": 16.4,
+     "scores": [
+      63.16,
+      86.71,
+      100.0
+     ],
+     "final_score": 100.0,
+     "initial_failures": [
+      {
+       "category": "colliders",
+       "code": "missing_collider",
+       "target": "TerminalMesh",
+       "value": 0,
+       "limit": 1
+      },
+      {
+       "category": "sightline",
+       "code": "sightline",
+       "target": "valve",
+       "value": 0,
+       "limit": 0.5
+      },
+      {
+       "category": "budget",
+       "code": "budget_gpu_ms",
+       "target": null,
+       "value": 3.8318,
+       "limit": 2.6
+      }
+     ],
+     "steps": [
+      {
+       "iteration": 1,
+       "notes": [
+        "TerminalMesh: static box collider [0.6, 0.6, 0.3] on Terminal",
+        "valve: move SupplyStack [-1.06, 0.9, -12] -> [-1.651, 0.9, -11.019] (-1.15 m across the view)",
+        "many_lights: many_lights_enabled -> false (group 1.023 ms, over 1.232 ms)"
+       ],
+       "score_before": 63.16,
+       "score_after": 86.71,
+       "rolled_back": false
+      },
+      {
+       "iteration": 2,
+       "notes": [
+        "probe_gi: probe_gi_enabled -> false (group 0.873 ms, over 0.576 ms)"
+       ],
+       "score_before": 86.71,
+       "score_after": 100.0,
+       "rolled_back": false
+      }
+     ],
+     "accepted_fixes": [
+      {
+       "op": "add",
+       "entity": "Terminal",
+       "path": "/components/RigidBody",
+       "value": {
+        "motion_type": "static",
+        "mass": 0.0
+       }
+      },
+      {
+       "op": "add",
+       "entity": "Terminal",
+       "path": "/components/Collider",
+       "value": {
+        "shape": "box",
+        "half_extents": [
+         0.6,
+         0.6,
+         0.3
+        ]
+       }
+      },
+      {
+       "op": "replace",
+       "entity": "SupplyStack",
+       "path": "/components/Transform/position",
+       "value": [
+        -1.651,
+        0.9,
+        -11.019
+       ]
+      },
+      {
+       "op": "replace",
+       "entity": "Systems",
+       "path": "/components/PostProcessVolume/many_lights_enabled",
+       "value": false
+      },
+      {
+       "op": "replace",
+       "entity": "Systems",
+       "path": "/components/PostProcessVolume/probe_gi_enabled",
+       "value": false
+      }
+     ],
+     "gpu_ms": [
+      3.8318,
+      3.176,
+      1.8325,
+      1.8706
+     ],
+     "final_failures": []
+    }
+   },
+   "elapsed_s": 69.3
+  },
+  {
+   "run": 1,
+   "clean": {
+    "score": 100.0,
+    "pass": true,
+    "elapsed_s": 2.7,
+    "gpu_ms": 1.863,
+    "p50_ms": 3.0721,
+    "failures": []
+   },
+   "defects": {
+    "missing_collider": {
+     "fixed": true,
+     "iterations": 2,
+     "elapsed_s": 14.9,
+     "scores": [
+      97.78,
+      97.78,
+      100.0
+     ],
+     "final_score": 100.0,
+     "initial_failures": [
+      {
+       "category": "colliders",
+       "code": "missing_collider",
+       "target": "TerminalMesh",
+       "value": 0,
+       "limit": 1
+      }
+     ],
+     "steps": [
+      {
+       "iteration": 1,
+       "notes": [
+        "TerminalMesh: static box collider [0.6, 0.6, 0.3] on Terminal"
+       ],
+       "score_before": 97.78,
+       "score_after": 98.76,
+       "rolled_back": true
+      },
+      {
+       "iteration": 2,
+       "notes": [
+        "TerminalMesh: static box collider [0.6, 0.6, 0.3] on Terminal"
+       ],
+       "score_before": 97.78,
+       "score_after": 100.0,
+       "rolled_back": false
+      }
+     ],
+     "accepted_fixes": [
+      {
+       "op": "add",
+       "entity": "Terminal",
+       "path": "/components/RigidBody",
+       "value": {
+        "motion_type": "static",
+        "mass": 0.0
+       }
+      },
+      {
+       "op": "add",
+       "entity": "Terminal",
+       "path": "/components/Collider",
+       "value": {
+        "shape": "box",
+        "half_extents": [
+         0.6,
+         0.6,
+         0.3
+        ]
+       }
+      }
+     ],
+     "gpu_ms": [
+      1.8073,
+      1.8073,
+      1.8082,
+      1.9107
+     ],
+     "final_failures": []
+    },
+    "blocked_sightline": {
+     "fixed": true,
+     "iterations": 1,
+     "elapsed_s": 11.9,
+     "scores": [
+      93.75,
+      100.0
+     ],
+     "final_score": 100.0,
+     "initial_failures": [
+      {
+       "category": "sightline",
+       "code": "sightline",
+       "target": "valve",
+       "value": 0,
+       "limit": 0.5
+      }
+     ],
+     "steps": [
+      {
+       "iteration": 1,
+       "notes": [
+        "valve: move SupplyStack [-1.06, 0.9, -12] -> [-1.651, 0.9, -11.019] (-1.15 m across the view)"
+       ],
+       "score_before": 93.75,
+       "score_after": 100.0,
+       "rolled_back": false
+      }
+     ],
+     "accepted_fixes": [
+      {
+       "op": "replace",
+       "entity": "SupplyStack",
+       "path": "/components/Transform/position",
+       "value": [
+        -1.651,
+        0.9,
+        -11.019
+       ]
+      }
+     ],
+     "gpu_ms": [
+      1.8847,
+      2.0461,
+      1.8723
+     ],
+     "final_failures": []
+    },
+    "over_budget": {
+     "fixed": true,
+     "iterations": 2,
+     "elapsed_s": 16.9,
+     "scores": [
+      70.0,
+      91.47,
+      100.0
+     ],
+     "final_score": 100.0,
+     "initial_failures": [
+      {
+       "category": "budget",
+       "code": "budget_gpu_ms",
+       "target": null,
+       "value": 3.9985,
+       "limit": 2.6
+      }
+     ],
+     "steps": [
+      {
+       "iteration": 1,
+       "notes": [
+        "many_lights: many_lights_enabled -> false (group 1.066 ms, over 1.398 ms)"
+       ],
+       "score_before": 70.0,
+       "score_after": 91.47,
+       "rolled_back": false
+      },
+      {
+       "iteration": 2,
+       "notes": [
+        "probe_gi: probe_gi_enabled -> false (group 0.864 ms, over 0.370 ms)"
+       ],
+       "score_before": 91.47,
+       "score_after": 100.0,
+       "rolled_back": false
+      }
+     ],
+     "accepted_fixes": [
+      {
+       "op": "replace",
+       "entity": "Systems",
+       "path": "/components/PostProcessVolume/many_lights_enabled",
+       "value": false
+      },
+      {
+       "op": "replace",
+       "entity": "Systems",
+       "path": "/components/PostProcessVolume/probe_gi_enabled",
+       "value": false
+      }
+     ],
+     "gpu_ms": [
+      3.9985,
+      2.9698,
+      1.7984,
+      1.8775
+     ],
+     "final_failures": []
+    },
+    "combined": {
+     "fixed": true,
+     "iterations": 2,
+     "elapsed_s": 17.1,
+     "scores": [
+      62.82,
+      90.92,
+      100.0
+     ],
+     "final_score": 100.0,
+     "initial_failures": [
+      {
+       "category": "colliders",
+       "code": "missing_collider",
+       "target": "TerminalMesh",
+       "value": 0,
+       "limit": 1
+      },
+      {
+       "category": "sightline",
+       "code": "sightline",
+       "target": "valve",
+       "value": 0,
+       "limit": 0.5
+      },
+      {
+       "category": "budget",
+       "code": "budget_gpu_ms",
+       "target": null,
+       "value": 3.8466,
+       "limit": 2.6
+      }
+     ],
+     "steps": [
+      {
+       "iteration": 1,
+       "notes": [
+        "TerminalMesh: static box collider [0.6, 0.6, 0.3] on Terminal",
+        "valve: move SupplyStack [-1.06, 0.9, -12] -> [-1.651, 0.9, -11.019] (-1.15 m across the view)",
+        "many_lights: many_lights_enabled -> false (group 1.032 ms, over 1.247 ms)"
+       ],
+       "score_before": 62.82,
+       "score_after": 90.92,
+       "rolled_back": false
+      },
+      {
+       "iteration": 2,
+       "notes": [
+        "probe_gi: probe_gi_enabled -> false (group 0.864 ms, over 0.394 ms)"
+       ],
+       "score_before": 90.92,
+       "score_after": 100.0,
+       "rolled_back": false
+      }
+     ],
+     "accepted_fixes": [
+      {
+       "op": "add",
+       "entity": "Terminal",
+       "path": "/components/RigidBody",
+       "value": {
+        "motion_type": "static",
+        "mass": 0.0
+       }
+      },
+      {
+       "op": "add",
+       "entity": "Terminal",
+       "path": "/components/Collider",
+       "value": {
+        "shape": "box",
+        "half_extents": [
+         0.6,
+         0.6,
+         0.3
+        ]
+       }
+      },
+      {
+       "op": "replace",
+       "entity": "SupplyStack",
+       "path": "/components/Transform/position",
+       "value": [
+        -1.651,
+        0.9,
+        -11.019
+       ]
+      },
+      {
+       "op": "replace",
+       "entity": "Systems",
+       "path": "/components/PostProcessVolume/many_lights_enabled",
+       "value": false
+      },
+      {
+       "op": "replace",
+       "entity": "Systems",
+       "path": "/components/PostProcessVolume/probe_gi_enabled",
+       "value": false
+      }
+     ],
+     "gpu_ms": [
+      3.8466,
+      2.9937,
+      1.7758,
+      1.8352
+     ],
+     "final_failures": []
+    }
+   },
+   "elapsed_s": 65.2
+  },
+  {
+   "run": 2,
+   "clean": {
+    "score": 100.0,
+    "pass": true,
+    "elapsed_s": 2.7,
+    "gpu_ms": 1.8718,
+    "p50_ms": 3.0614,
+    "failures": []
+   },
+   "defects": {
+    "missing_collider": {
+     "fixed": true,
+     "iterations": 1,
+     "elapsed_s": 11.8,
+     "scores": [
+      97.78,
+      100.0
+     ],
+     "final_score": 100.0,
+     "initial_failures": [
+      {
+       "category": "colliders",
+       "code": "missing_collider",
+       "target": "TerminalMesh",
+       "value": 0,
+       "limit": 1
+      }
+     ],
+     "steps": [
+      {
+       "iteration": 1,
+       "notes": [
+        "TerminalMesh: static box collider [0.6, 0.6, 0.3] on Terminal"
+       ],
+       "score_before": 97.78,
+       "score_after": 100.0,
+       "rolled_back": false
+      }
+     ],
+     "accepted_fixes": [
+      {
+       "op": "add",
+       "entity": "Terminal",
+       "path": "/components/RigidBody",
+       "value": {
+        "motion_type": "static",
+        "mass": 0.0
+       }
+      },
+      {
+       "op": "add",
+       "entity": "Terminal",
+       "path": "/components/Collider",
+       "value": {
+        "shape": "box",
+        "half_extents": [
+         0.6,
+         0.6,
+         0.3
+        ]
+       }
+      }
+     ],
+     "gpu_ms": [
+      1.8876,
+      2.1914,
+      1.8795
+     ],
+     "final_failures": []
+    },
+    "blocked_sightline": {
+     "fixed": true,
+     "iterations": 1,
+     "elapsed_s": 12.0,
+     "scores": [
+      93.75,
+      100.0
+     ],
+     "final_score": 100.0,
+     "initial_failures": [
+      {
+       "category": "sightline",
+       "code": "sightline",
+       "target": "valve",
+       "value": 0,
+       "limit": 0.5
+      }
+     ],
+     "steps": [
+      {
+       "iteration": 1,
+       "notes": [
+        "valve: move SupplyStack [-1.06, 0.9, -12] -> [-1.651, 0.9, -11.019] (-1.15 m across the view)"
+       ],
+       "score_before": 93.75,
+       "score_after": 100.0,
+       "rolled_back": false
+      }
+     ],
+     "accepted_fixes": [
+      {
+       "op": "replace",
+       "entity": "SupplyStack",
+       "path": "/components/Transform/position",
+       "value": [
+        -1.651,
+        0.9,
+        -11.019
+       ]
+      }
+     ],
+     "gpu_ms": [
+      1.8748,
+      2.0972,
+      1.8814
+     ],
+     "final_failures": []
+    },
+    "over_budget": {
+     "fixed": true,
+     "iterations": 2,
+     "elapsed_s": 16.4,
+     "scores": [
+      70.0,
+      92.41,
+      100.0
+     ],
+     "final_score": 100.0,
+     "initial_failures": [
+      {
+       "category": "budget",
+       "code": "budget_gpu_ms",
+       "target": null,
+       "value": 3.9084,
+       "limit": 2.6
+      }
+     ],
+     "steps": [
+      {
+       "iteration": 1,
+       "notes": [
+        "many_lights: many_lights_enabled -> false (group 1.055 ms, over 1.308 ms)"
+       ],
+       "score_before": 70.0,
+       "score_after": 92.41,
+       "rolled_back": false
+      },
+      {
+       "iteration": 2,
+       "notes": [
+        "probe_gi: probe_gi_enabled -> false (group 0.876 ms, over 0.329 ms)"
+       ],
+       "score_before": 92.41,
+       "score_after": 100.0,
+       "rolled_back": false
+      }
+     ],
+     "accepted_fixes": [
+      {
+       "op": "replace",
+       "entity": "Systems",
+       "path": "/components/PostProcessVolume/many_lights_enabled",
+       "value": false
+      },
+      {
+       "op": "replace",
+       "entity": "Systems",
+       "path": "/components/PostProcessVolume/probe_gi_enabled",
+       "value": false
+      }
+     ],
+     "gpu_ms": [
+      3.9084,
+      2.929,
+      1.8824,
+      1.8894
+     ],
+     "final_failures": []
+    },
+    "combined": {
+     "fixed": true,
+     "iterations": 2,
+     "elapsed_s": 17.3,
+     "scores": [
+      61.59,
+      91.4,
+      100.0
+     ],
+     "final_score": 100.0,
+     "initial_failures": [
+      {
+       "category": "colliders",
+       "code": "missing_collider",
+       "target": "TerminalMesh",
+       "value": 0,
+       "limit": 1
+      },
+      {
+       "category": "sightline",
+       "code": "sightline",
+       "target": "valve",
+       "value": 0,
+       "limit": 0.5
+      },
+      {
+       "category": "budget",
+       "code": "budget_gpu_ms",
+       "target": null,
+       "value": 3.9183,
+       "limit": 2.6
+      }
+     ],
+     "steps": [
+      {
+       "iteration": 1,
+       "notes": [
+        "TerminalMesh: static box collider [0.6, 0.6, 0.3] on Terminal",
+        "valve: move SupplyStack [-1.06, 0.9, -12] -> [-1.651, 0.9, -11.019] (-1.15 m across the view)",
+        "many_lights: many_lights_enabled -> false (group 1.052 ms, over 1.318 ms)"
+       ],
+       "score_before": 61.59,
+       "score_after": 91.4,
+       "rolled_back": false
+      },
+      {
+       "iteration": 2,
+       "notes": [
+        "probe_gi: probe_gi_enabled -> false (group 0.891 ms, over 0.373 ms)"
+       ],
+       "score_before": 91.4,
+       "score_after": 100.0,
+       "rolled_back": false
+      }
+     ],
+     "accepted_fixes": [
+      {
+       "op": "add",
+       "entity": "Terminal",
+       "path": "/components/RigidBody",
+       "value": {
+        "motion_type": "static",
+        "mass": 0.0
+       }
+      },
+      {
+       "op": "add",
+       "entity": "Terminal",
+       "path": "/components/Collider",
+       "value": {
+        "shape": "box",
+        "half_extents": [
+         0.6,
+         0.6,
+         0.3
+        ]
+       }
+      },
+      {
+       "op": "replace",
+       "entity": "SupplyStack",
+       "path": "/components/Transform/position",
+       "value": [
+        -1.651,
+        0.9,
+        -11.019
+       ]
+      },
+      {
+       "op": "replace",
+       "entity": "Systems",
+       "path": "/components/PostProcessVolume/many_lights_enabled",
+       "value": false
+      },
+      {
+       "op": "replace",
+       "entity": "Systems",
+       "path": "/components/PostProcessVolume/probe_gi_enabled",
+       "value": false
+      }
+     ],
+     "gpu_ms": [
+      3.9183,
+      2.9726,
+      1.7454,
+      1.8489
+     ],
+     "final_failures": []
+    }
+   },
+   "elapsed_s": 61.9
+  }
+ ]
+}

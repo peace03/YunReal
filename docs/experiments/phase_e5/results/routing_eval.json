@@ -1,0 +1,49 @@
+{
+ "keyword": {
+  "accuracy": 0.9333,
+  "correct": 28,
+  "total": 30,
+  "by_lang": {
+   "ko": "19/20",
+   "en": "9/10"
+  },
+  "misses": [
+   {
+    "id": 1,
+    "lang": "ko",
+    "expect": "yunreal-quality-loop",
+    "got": "yunreal-scene",
+    "ok": false
+   },
+   {
+    "id": 29,
+    "lang": "en",
+    "expect": "yunreal-quality-loop",
+    "got": "yunreal-scene",
+    "ok": false
+   }
+  ]
+ },
+ "llm:haiku": {
+  "accuracy": 1.0,
+  "correct": 30,
+  "total": 30,
+  "by_lang": {
+   "ko": "20/20",
+   "en": "10/10"
+  },
+  "misses": [],
+  "seconds": 8.8
+ },
+ "llm:sonnet": {
+  "accuracy": 1.0,
+  "correct": 30,
+  "total": 30,
+  "by_lang": {
+   "ko": "20/20",
+   "en": "10/10"
+  },
+  "misses": [],
+  "seconds": 5.1
+ }
+}

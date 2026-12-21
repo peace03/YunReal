@@ -1,0 +1,3 @@
+{"description": "Terminal 본체의 RigidBody·Collider 제거(플레이어가 단말기를 통과)",
+ "ops": [{"op": "remove", "entity": "Terminal", "path": "/components/Collider"},
+         {"op": "remove", "entity": "Terminal", "path": "/components/RigidBody"}]}

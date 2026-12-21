@@ -1,0 +1,2953 @@
+{
+ "exe": "build/windows-msvc-release/apps/yunreal_player/yunreal_player.exe",
+ "status_before": {
+  "onnxruntime": {
+   "compiled": true,
+   "loaded": true,
+   "dll_path": "C:\\Users\\yph20\\orca\\workspaces\\YunReal\\cockle\\build\\windows-msvc-release\\apps\\yunreal_player\\onnxruntime\\onnxruntime.dll",
+   "version": "1.32.0",
+   "error": ""
+  },
+  "onnxruntime_dir": "C:/Users/yph20/orca/workspaces/YunReal/cockle/build/windows-msvc-release/apps/yunreal_player/onnxruntime",
+  "model_cache": "C:/Users/yph20/AppData/Local/YunReal/models",
+  "audio_cache": "C:/Users/yph20/AppData/Local/YunReal/audio_gen_cache",
+  "kokoro": {
+   "present": false,
+   "id": "kokoro-82m-v1.0-onnx",
+   "license": "Apache-2.0",
+   "source": "onnx-community/Kokoro-82M-v1.0-ONNX@1939ad2, hexgrad/Kokoro-82M@f3ff357, hexgrad/misaki@fba1236",
+   "dir": "C:/Users/yph20/AppData/Local/YunReal/models/kokoro-82m-v1.0-onnx",
+   "voices": [
+    "af_heart",
+    "af_bella",
+    "am_michael",
+    "am_adam"
+   ]
+  },
+  "tts_languages": [
+   "en-us"
+  ],
+  "korean": "unsupported: Kokoro-82M ships no Korean voice",
+  "g2p": "misaki US lexicon (C++ rewrite), unknown words rejected, no espeak-ng fallback",
+  "sfx_keywords": [
+   "laser",
+   "zap",
+   "shoot",
+   "blaster",
+   "coin",
+   "pickup",
+   "collect",
+   "jump",
+   "hop",
+   "power",
+   "upgrade",
+   "level up",
+   "explosion",
+   "explode",
+   "blast",
+   "boom",
+   "hit",
+   "punch",
+   "thud",
+   "click",
+   "ui",
+   "button",
+   "beep",
+   "blip",
+   "alarm",
+   "siren",
+   "whoosh",
+   "swoosh",
+   "swing",
+   "chime",
+   "bell",
+   "ding",
+   "footstep",
+   "steps",
+   "wind",
+   "rain",
+   "impact",
+   "crash"
+  ]
+ },
+ "first_tts": {
+  "wall_ms": 6797.5,
+  "downloaded": [
+   "onnx/model_quantized.onnx",
+   "config.json",
+   "misaki/us_gold.json",
+   "misaki/us_silver.json",
+   "voices/af_heart.bin"
+  ],
+  "model_load_ms": 1441.8623,
+  "phonemes": "həlˈO, ænd wˈɛlkəm tə ðə stˈAʃən.",
+  "rtf": 0.26652215384615385
+ },
+ "status_after": {
+  "onnxruntime": {
+   "compiled": true,
+   "loaded": true,
+   "dll_path": "C:\\Users\\yph20\\orca\\workspaces\\YunReal\\cockle\\build\\windows-msvc-release\\apps\\yunreal_player\\onnxruntime\\onnxruntime.dll",
+   "version": "1.32.0",
+   "error": ""
+  },
+  "onnxruntime_dir": "C:/Users/yph20/orca/workspaces/YunReal/cockle/build/windows-msvc-release/apps/yunreal_player/onnxruntime",
+  "model_cache": "C:/Users/yph20/AppData/Local/YunReal/models",
+  "audio_cache": "C:/Users/yph20/AppData/Local/YunReal/audio_gen_cache",
+  "kokoro": {
+   "present": false,
+   "id": "kokoro-82m-v1.0-onnx",
+   "license": "Apache-2.0",
+   "source": "onnx-community/Kokoro-82M-v1.0-ONNX@1939ad2, hexgrad/Kokoro-82M@f3ff357, hexgrad/misaki@fba1236",
+   "dir": "C:/Users/yph20/AppData/Local/YunReal/models/kokoro-82m-v1.0-onnx",
+   "voices": [
+    "af_heart",
+    "af_bella",
+    "am_michael",
+    "am_adam"
+   ]
+  },
+  "tts_languages": [
+   "en-us"
+  ],
+  "korean": "unsupported: Kokoro-82M ships no Korean voice",
+  "g2p": "misaki US lexicon (C++ rewrite), unknown words rejected, no espeak-ng fallback",
+  "sfx_keywords": [
+   "laser",
+   "zap",
+   "shoot",
+   "blaster",
+   "coin",
+   "pickup",
+   "collect",
+   "jump",
+   "hop",
+   "power",
+   "upgrade",
+   "level up",
+   "explosion",
+   "explode",
+   "blast",
+   "boom",
+   "hit",
+   "punch",
+   "thud",
+   "click",
+   "ui",
+   "button",
+   "beep",
+   "blip",
+   "alarm",
+   "siren",
+   "whoosh",
+   "swoosh",
+   "swing",
+   "chime",
+   "bell",
+   "ding",
+   "footstep",
+   "steps",
+   "wind",
+   "rain",
+   "impact",
+   "crash"
+  ]
+ },
+ "tts_runs": [
+  {
+   "threads": 1,
+   "run": 0,
+   "sentence": 0,
+   "tokens": 33,
+   "audio_s": 2.6,
+   "g2p_ms": 0.0411,
+   "infer_ms": 1850.4458,
+   "rtf": 0.7117257307692307,
+   "pass": true,
+   "model_load_ms": 1176.3202
+  },
+  {
+   "threads": 1,
+   "run": 0,
+   "sentence": 1,
+   "tokens": 45,
+   "audio_s": 3.2,
+   "g2p_ms": 0.0375,
+   "infer_ms": 2334.0233,
+   "rtf": 0.7293939999999999,
+   "pass": true,
+   "model_load_ms": 1176.3202
+  },
+  {
+   "threads": 1,
+   "run": 0,
+   "sentence": 2,
+   "tokens": 40,
+   "audio_s": 2.8,
+   "g2p_ms": 0.0455,
+   "infer_ms": 1958.3641,
+   "rtf": 0.699432,
+   "pass": true,
+   "model_load_ms": 1176.3202
+  },
+  {
+   "threads": 1,
+   "run": 0,
+   "sentence": 3,
+   "tokens": 46,
+   "audio_s": 3,
+   "g2p_ms": 0.0521,
+   "infer_ms": 2072.3836,
+   "rtf": 0.6908119,
+   "pass": true,
+   "model_load_ms": 1176.3202
+  },
+  {
+   "threads": 1,
+   "run": 0,
+   "sentence": 4,
+   "tokens": 44,
+   "audio_s": 3.025,
+   "g2p_ms": 0.044,
+   "infer_ms": 2166.1161,
+   "rtf": 0.7160859834710743,
+   "pass": true,
+   "model_load_ms": 1176.3202
+  },
+  {
+   "threads": 1,
+   "run": 0,
+   "sentence": 5,
+   "tokens": 44,
+   "audio_s": 2.875,
+   "g2p_ms": 0.0436,
+   "infer_ms": 2098.5438,
+   "rtf": 0.7299434434782609,
+   "pass": true,
+   "model_load_ms": 1176.3202
+  },
+  {
+   "threads": 1,
+   "run": 0,
+   "sentence": 6,
+   "tokens": 53,
+   "audio_s": 3.425,
+   "g2p_ms": 0.0632,
+   "infer_ms": 2488.624,
+   "rtf": 0.7266239999999999,
+   "pass": true,
+   "model_load_ms": 1176.3202
+  },
+  {
+   "threads": 1,
+   "run": 0,
+   "sentence": 7,
+   "tokens": 41,
+   "audio_s": 2.65,
+   "g2p_ms": 0.0343,
+   "infer_ms": 1927.502,
+   "rtf": 0.7273721886792454,
+   "pass": true,
+   "model_load_ms": 1176.3202
+  },
+  {
+   "threads": 1,
+   "run": 0,
+   "sentence": 8,
+   "tokens": 62,
+   "audio_s": 3.775,
+   "g2p_ms": 0.065,
+   "infer_ms": 2699.3358,
+   "rtf": 0.715073059602649,
+   "pass": true,
+   "model_load_ms": 1176.3202
+  },
+  {
+   "threads": 1,
+   "run": 0,
+   "sentence": 9,
+   "tokens": 69,
+   "audio_s": 4.3,
+   "g2p_ms": 0.0617,
+   "infer_ms": 3061.6408,
+   "rtf": 0.7120238372093024,
+   "pass": true,
+   "model_load_ms": 1176.3202
+  },
+  {
+   "threads": 1,
+   "run": 1,
+   "sentence": 0,
+   "tokens": 33,
+   "audio_s": 2.6,
+   "g2p_ms": 0.0378,
+   "infer_ms": 1868.1909,
+   "rtf": 0.7185495000000001,
+   "pass": true,
+   "model_load_ms": 1176.3202
+  },
+  {
+   "threads": 1,
+   "run": 1,
+   "sentence": 1,
+   "tokens": 45,
+   "audio_s": 3.2,
+   "g2p_ms": 0.0361,
+   "infer_ms": 2247.5487,
+   "rtf": 0.7023702499999999,
+   "pass": true,
+   "model_load_ms": 1176.3202
+  },
+  {
+   "threads": 1,
+   "run": 1,
+   "sentence": 2,
+   "tokens": 40,
+   "audio_s": 2.8,
+   "g2p_ms": 0.0327,
+   "infer_ms": 1875.2851,
+   "rtf": 0.6697563571428572,
+   "pass": true,
+   "model_load_ms": 1176.3202
+  },
+  {
+   "threads": 1,
+   "run": 1,
+   "sentence": 3,
+   "tokens": 46,
+   "audio_s": 3,
+   "g2p_ms": 0.0505,
+   "infer_ms": 2148.5672,
+   "rtf": 0.7162059,
+   "pass": true,
+   "model_load_ms": 1176.3202
+  },
+  {
+   "threads": 1,
+   "run": 1,
+   "sentence": 4,
+   "tokens": 44,
+   "audio_s": 3.025,
+   "g2p_ms": 0.036,
+   "infer_ms": 2173.2147,
+   "rtf": 0.7184299834710745,
+   "pass": true,
+   "model_load_ms": 1176.3202
+  },
+  {
+   "threads": 1,
+   "run": 1,
+   "sentence": 5,
+   "tokens": 44,
+   "audio_s": 2.875,
+   "g2p_ms": 0.0461,
+   "infer_ms": 2100.185,
+   "rtf": 0.7305151652173912,
+   "pass": true,
+   "model_load_ms": 1176.3202
+  },
+  {
+   "threads": 1,
+   "run": 1,
+   "sentence": 6,
+   "tokens": 53,
+   "audio_s": 3.425,
+   "g2p_ms": 0.0385,
+   "infer_ms": 2536.3616,
+   "rtf": 0.7405547737226279,
+   "pass": true,
+   "model_load_ms": 1176.3202
+  },
+  {
+   "threads": 1,
+   "run": 1,
+   "sentence": 7,
+   "tokens": 41,
+   "audio_s": 2.65,
+   "g2p_ms": 0.0444,
+   "infer_ms": 1935.3871,
+   "rtf": 0.7303515094339623,
+   "pass": true,
+   "model_load_ms": 1176.3202
+  },
+  {
+   "threads": 1,
+   "run": 1,
+   "sentence": 8,
+   "tokens": 62,
+   "audio_s": 3.775,
+   "g2p_ms": 0.0543,
+   "infer_ms": 2794.8307,
+   "rtf": 0.7403668874172186,
+   "pass": true,
+   "model_load_ms": 1176.3202
+  },
+  {
+   "threads": 1,
+   "run": 1,
+   "sentence": 9,
+   "tokens": 69,
+   "audio_s": 4.3,
+   "g2p_ms": 0.0714,
+   "infer_ms": 3091.638,
+   "rtf": 0.7190021860465116,
+   "pass": true,
+   "model_load_ms": 1176.3202
+  },
+  {
+   "threads": 1,
+   "run": 2,
+   "sentence": 0,
+   "tokens": 33,
+   "audio_s": 2.6,
+   "g2p_ms": 0.0405,
+   "infer_ms": 1875.585,
+   "rtf": 0.7213944230769231,
+   "pass": true,
+   "model_load_ms": 1176.3202
+  },
+  {
+   "threads": 1,
+   "run": 2,
+   "sentence": 1,
+   "tokens": 45,
+   "audio_s": 3.2,
+   "g2p_ms": 0.0452,
+   "infer_ms": 2256.6394,
+   "rtf": 0.7052139375,
+   "pass": true,
+   "model_load_ms": 1176.3202
+  },
+  {
+   "threads": 1,
+   "run": 2,
+   "sentence": 2,
+   "tokens": 40,
+   "audio_s": 2.8,
+   "g2p_ms": 0.0432,
+   "infer_ms": 1999.5606,
+   "rtf": 0.7141442142857144,
+   "pass": true,
+   "model_load_ms": 1176.3202
+  },
+  {
+   "threads": 1,
+   "run": 2,
+   "sentence": 3,
+   "tokens": 46,
+   "audio_s": 3,
+   "g2p_ms": 0.0514,
+   "infer_ms": 2070.1171,
+   "rtf": 0.6900561666666666,
+   "pass": true,
+   "model_load_ms": 1176.3202
+  },
+  {
+   "threads": 1,
+   "run": 2,
+   "sentence": 4,
+   "tokens": 44,
+   "audio_s": 3.025,
+   "g2p_ms": 0.046,
+   "infer_ms": 2209.9473,
+   "rtf": 0.7305762975206611,
+   "pass": true,
+   "model_load_ms": 1176.3202
+  },
+  {
+   "threads": 1,
+   "run": 2,
+   "sentence": 5,
+   "tokens": 44,
+   "audio_s": 2.875,
+   "g2p_ms": 0.0459,
+   "infer_ms": 2082.0925,
+   "rtf": 0.7242220521739131,
+   "pass": true,
+   "model_load_ms": 1176.3202
+  },
+  {
+   "threads": 1,
+   "run": 2,
+   "sentence": 6,
+   "tokens": 53,
+   "audio_s": 3.425,
+   "g2p_ms": 0.0472,
+   "infer_ms": 2579.173,
+   "rtf": 0.75305699270073,
+   "pass": true,
+   "model_load_ms": 1176.3202
+  },
+  {
+   "threads": 1,
+   "run": 2,
+   "sentence": 7,
+   "tokens": 41,
+   "audio_s": 2.65,
+   "g2p_ms": 0.0357,
+   "infer_ms": 1973.1414,
+   "rtf": 0.7445951320754717,
+   "pass": true,
+   "model_load_ms": 1176.3202
+  },
+  {
+   "threads": 1,
+   "run": 2,
+   "sentence": 8,
+   "tokens": 62,
+   "audio_s": 3.775,
+   "g2p_ms": 0.0597,
+   "infer_ms": 2814.0745,
+   "rtf": 0.745466013245033,
+   "pass": true,
+   "model_load_ms": 1176.3202
+  },
+  {
+   "threads": 1,
+   "run": 2,
+   "sentence": 9,
+   "tokens": 69,
+   "audio_s": 4.3,
+   "g2p_ms": 0.0843,
+   "infer_ms": 3042.3686,
+   "rtf": 0.7075471860465116,
+   "pass": true,
+   "model_load_ms": 1176.3202
+  },
+  {
+   "threads": 4,
+   "run": 0,
+   "sentence": 0,
+   "tokens": 33,
+   "audio_s": 2.6,
+   "g2p_ms": 0.0324,
+   "infer_ms": 891.8174,
+   "rtf": 0.34301915384615383,
+   "pass": true,
+   "model_load_ms": 1281.7018
+  },
+  {
+   "threads": 4,
+   "run": 0,
+   "sentence": 1,
+   "tokens": 45,
+   "audio_s": 3.2,
+   "g2p_ms": 0.0424,
+   "infer_ms": 1106.5091,
+   "rtf": 0.34579734375000004,
+   "pass": true,
+   "model_load_ms": 1281.7018
+  },
+  {
+   "threads": 4,
+   "run": 0,
+   "sentence": 2,
+   "tokens": 40,
+   "audio_s": 2.8,
+   "g2p_ms": 0.0402,
+   "infer_ms": 918.3145,
+   "rtf": 0.32798382142857146,
+   "pass": true,
+   "model_load_ms": 1281.7018
+  },
+  {
+   "threads": 4,
+   "run": 0,
+   "sentence": 3,
+   "tokens": 46,
+   "audio_s": 3,
+   "g2p_ms": 0.0665,
+   "infer_ms": 1012.6386,
+   "rtf": 0.3375683666666667,
+   "pass": true,
+   "model_load_ms": 1281.7018
+  },
+  {
+   "threads": 4,
+   "run": 0,
+   "sentence": 4,
+   "tokens": 44,
+   "audio_s": 3.025,
+   "g2p_ms": 0.0455,
+   "infer_ms": 1011.9416,
+   "rtf": 0.33454119008264466,
+   "pass": true,
+   "model_load_ms": 1281.7018
+  },
+  {
+   "threads": 4,
+   "run": 0,
+   "sentence": 5,
+   "tokens": 44,
+   "audio_s": 2.875,
+   "g2p_ms": 0.0425,
+   "infer_ms": 990.0765,
+   "rtf": 0.3443892173913044,
+   "pass": true,
+   "model_load_ms": 1281.7018
+  },
+  {
+   "threads": 4,
+   "run": 0,
+   "sentence": 6,
+   "tokens": 53,
+   "audio_s": 3.425,
+   "g2p_ms": 0.0481,
+   "infer_ms": 1224.0727,
+   "rtf": 0.35740753284671534,
+   "pass": true,
+   "model_load_ms": 1281.7018
+  },
+  {
+   "threads": 4,
+   "run": 0,
+   "sentence": 7,
+   "tokens": 41,
+   "audio_s": 2.65,
+   "g2p_ms": 0.0493,
+   "infer_ms": 923.91,
+   "rtf": 0.34866388679245286,
+   "pass": true,
+   "model_load_ms": 1281.7018
+  },
+  {
+   "threads": 4,
+   "run": 0,
+   "sentence": 8,
+   "tokens": 62,
+   "audio_s": 3.775,
+   "g2p_ms": 0.0464,
+   "infer_ms": 1334.7877,
+   "rtf": 0.35359843708609273,
+   "pass": true,
+   "model_load_ms": 1281.7018
+  },
+  {
+   "threads": 4,
+   "run": 0,
+   "sentence": 9,
+   "tokens": 69,
+   "audio_s": 4.3,
+   "g2p_ms": 0.0595,
+   "infer_ms": 1554.0195,
+   "rtf": 0.3614137209302326,
+   "pass": true,
+   "model_load_ms": 1281.7018
+  },
+  {
+   "threads": 4,
+   "run": 1,
+   "sentence": 0,
+   "tokens": 33,
+   "audio_s": 2.6,
+   "g2p_ms": 0.0329,
+   "infer_ms": 848.6881,
+   "rtf": 0.32643115384615384,
+   "pass": true,
+   "model_load_ms": 1281.7018
+  },
+  {
+   "threads": 4,
+   "run": 1,
+   "sentence": 1,
+   "tokens": 45,
+   "audio_s": 3.2,
+   "g2p_ms": 0.044,
+   "infer_ms": 1108.7212,
+   "rtf": 0.346489125,
+   "pass": true,
+   "model_load_ms": 1281.7018
+  },
+  {
+   "threads": 4,
+   "run": 1,
+   "sentence": 2,
+   "tokens": 40,
+   "audio_s": 2.8,
+   "g2p_ms": 0.0337,
+   "infer_ms": 954.4368,
+   "rtf": 0.3408823214285714,
+   "pass": true,
+   "model_load_ms": 1281.7018
+  },
+  {
+   "threads": 4,
+   "run": 1,
+   "sentence": 3,
+   "tokens": 46,
+   "audio_s": 3,
+   "g2p_ms": 0.0471,
+   "infer_ms": 1018.6844,
+   "rtf": 0.33957716666666665,
+   "pass": true,
+   "model_load_ms": 1281.7018
+  },
+  {
+   "threads": 4,
+   "run": 1,
+   "sentence": 4,
+   "tokens": 44,
+   "audio_s": 3.025,
+   "g2p_ms": 0.0357,
+   "infer_ms": 1020.9062,
+   "rtf": 0.33750145454545455,
+   "pass": true,
+   "model_load_ms": 1281.7018
+  },
+  {
+   "threads": 4,
+   "run": 1,
+   "sentence": 5,
+   "tokens": 44,
+   "audio_s": 2.875,
+   "g2p_ms": 0.0342,
+   "infer_ms": 954.9277,
+   "rtf": 0.33216066086956525,
+   "pass": true,
+   "model_load_ms": 1281.7018
+  },
+  {
+   "threads": 4,
+   "run": 1,
+   "sentence": 6,
+   "tokens": 53,
+   "audio_s": 3.425,
+   "g2p_ms": 0.0385,
+   "infer_ms": 1206.7342,
+   "rtf": 0.352342394160584,
+   "pass": true,
+   "model_load_ms": 1281.7018
+  },
+  {
+   "threads": 4,
+   "run": 1,
+   "sentence": 7,
+   "tokens": 41,
+   "audio_s": 2.65,
+   "g2p_ms": 0.0437,
+   "infer_ms": 933.2524,
+   "rtf": 0.3521872075471698,
+   "pass": true,
+   "model_load_ms": 1281.7018
+  },
+  {
+   "threads": 4,
+   "run": 1,
+   "sentence": 8,
+   "tokens": 62,
+   "audio_s": 3.775,
+   "g2p_ms": 0.0417,
+   "infer_ms": 1325.1878,
+   "rtf": 0.35105417218543045,
+   "pass": true,
+   "model_load_ms": 1281.7018
+  },
+  {
+   "threads": 4,
+   "run": 1,
+   "sentence": 9,
+   "tokens": 69,
+   "audio_s": 4.3,
+   "g2p_ms": 0.0599,
+   "infer_ms": 1503.4865,
+   "rtf": 0.3496619534883721,
+   "pass": true,
+   "model_load_ms": 1281.7018
+  },
+  {
+   "threads": 4,
+   "run": 2,
+   "sentence": 0,
+   "tokens": 33,
+   "audio_s": 2.6,
+   "g2p_ms": 0.0379,
+   "infer_ms": 872.9445,
+   "rtf": 0.3357624615384615,
+   "pass": true,
+   "model_load_ms": 1281.7018
+  },
+  {
+   "threads": 4,
+   "run": 2,
+   "sentence": 1,
+   "tokens": 45,
+   "audio_s": 3.2,
+   "g2p_ms": 0.046,
+   "infer_ms": 1087.5473,
+   "rtf": 0.33987290625,
+   "pass": true,
+   "model_load_ms": 1281.7018
+  },
+  {
+   "threads": 4,
+   "run": 2,
+   "sentence": 2,
+   "tokens": 40,
+   "audio_s": 2.8,
+   "g2p_ms": 0.0365,
+   "infer_ms": 944.7742,
+   "rtf": 0.3374323928571429,
+   "pass": true,
+   "model_load_ms": 1281.7018
+  },
+  {
+   "threads": 4,
+   "run": 2,
+   "sentence": 3,
+   "tokens": 46,
+   "audio_s": 3,
+   "g2p_ms": 0.0377,
+   "infer_ms": 1021.7459,
+   "rtf": 0.34059453333333334,
+   "pass": true,
+   "model_load_ms": 1281.7018
+  },
+  {
+   "threads": 4,
+   "run": 2,
+   "sentence": 4,
+   "tokens": 44,
+   "audio_s": 3.025,
+   "g2p_ms": 0.046,
+   "infer_ms": 1054.5228,
+   "rtf": 0.34861778512396696,
+   "pass": true,
+   "model_load_ms": 1281.7018
+  },
+  {
+   "threads": 4,
+   "run": 2,
+   "sentence": 5,
+   "tokens": 44,
+   "audio_s": 2.875,
+   "g2p_ms": 0.0533,
+   "infer_ms": 974.8174,
+   "rtf": 0.33908546086956526,
+   "pass": true,
+   "model_load_ms": 1281.7018
+  },
+  {
+   "threads": 4,
+   "run": 2,
+   "sentence": 6,
+   "tokens": 53,
+   "audio_s": 3.425,
+   "g2p_ms": 0.0616,
+   "infer_ms": 1178.371,
+   "rtf": 0.34406791240875917,
+   "pass": true,
+   "model_load_ms": 1281.7018
+  },
+  {
+   "threads": 4,
+   "run": 2,
+   "sentence": 7,
+   "tokens": 41,
+   "audio_s": 2.65,
+   "g2p_ms": 0.0359,
+   "infer_ms": 907.5089,
+   "rtf": 0.34246973584905666,
+   "pass": true,
+   "model_load_ms": 1281.7018
+  },
+  {
+   "threads": 4,
+   "run": 2,
+   "sentence": 8,
+   "tokens": 62,
+   "audio_s": 3.775,
+   "g2p_ms": 0.0532,
+   "infer_ms": 1326.4421,
+   "rtf": 0.3513894834437086,
+   "pass": true,
+   "model_load_ms": 1281.7018
+  },
+  {
+   "threads": 4,
+   "run": 2,
+   "sentence": 9,
+   "tokens": 69,
+   "audio_s": 4.3,
+   "g2p_ms": 0.0484,
+   "infer_ms": 1499.4169,
+   "rtf": 0.34871286046511624,
+   "pass": true,
+   "model_load_ms": 1281.7018
+  },
+  {
+   "threads": 0,
+   "run": 0,
+   "sentence": 0,
+   "tokens": 33,
+   "audio_s": 2.6,
+   "g2p_ms": 0.0368,
+   "infer_ms": 669.6256,
+   "rtf": 0.25756246153846146,
+   "pass": true,
+   "model_load_ms": 1441.8623
+  },
+  {
+   "threads": 0,
+   "run": 0,
+   "sentence": 1,
+   "tokens": 45,
+   "audio_s": 3.2,
+   "g2p_ms": 0.0371,
+   "infer_ms": 828.3292,
+   "rtf": 0.25886446874999997,
+   "pass": true,
+   "model_load_ms": 1441.8623
+  },
+  {
+   "threads": 0,
+   "run": 0,
+   "sentence": 2,
+   "tokens": 40,
+   "audio_s": 2.8,
+   "g2p_ms": 0.0408,
+   "infer_ms": 712.5773,
+   "rtf": 0.25450646428571433,
+   "pass": true,
+   "model_load_ms": 1441.8623
+  },
+  {
+   "threads": 0,
+   "run": 0,
+   "sentence": 3,
+   "tokens": 46,
+   "audio_s": 3,
+   "g2p_ms": 0.0459,
+   "infer_ms": 769.6506,
+   "rtf": 0.2565655,
+   "pass": true,
+   "model_load_ms": 1441.8623
+  },
+  {
+   "threads": 0,
+   "run": 0,
+   "sentence": 4,
+   "tokens": 44,
+   "audio_s": 3.025,
+   "g2p_ms": 0.0385,
+   "infer_ms": 810.5205,
+   "rtf": 0.267953388429752,
+   "pass": true,
+   "model_load_ms": 1441.8623
+  },
+  {
+   "threads": 0,
+   "run": 0,
+   "sentence": 5,
+   "tokens": 44,
+   "audio_s": 2.875,
+   "g2p_ms": 0.0428,
+   "infer_ms": 746.7294,
+   "rtf": 0.2597468521739131,
+   "pass": true,
+   "model_load_ms": 1441.8623
+  },
+  {
+   "threads": 0,
+   "run": 0,
+   "sentence": 6,
+   "tokens": 53,
+   "audio_s": 3.425,
+   "g2p_ms": 0.0392,
+   "infer_ms": 904.1788,
+   "rtf": 0.2640052554744526,
+   "pass": true,
+   "model_load_ms": 1441.8623
+  },
+  {
+   "threads": 0,
+   "run": 0,
+   "sentence": 7,
+   "tokens": 41,
+   "audio_s": 2.65,
+   "g2p_ms": 0.0398,
+   "infer_ms": 668.9348,
+   "rtf": 0.25244324528301887,
+   "pass": true,
+   "model_load_ms": 1441.8623
+  },
+  {
+   "threads": 0,
+   "run": 0,
+   "sentence": 8,
+   "tokens": 62,
+   "audio_s": 3.775,
+   "g2p_ms": 0.0429,
+   "infer_ms": 998.6974,
+   "rtf": 0.2645669668874172,
+   "pass": true,
+   "model_load_ms": 1441.8623
+  },
+  {
+   "threads": 0,
+   "run": 0,
+   "sentence": 9,
+   "tokens": 69,
+   "audio_s": 4.3,
+   "g2p_ms": 0.0565,
+   "infer_ms": 1242.9036,
+   "rtf": 0.289060488372093,
+   "pass": true,
+   "model_load_ms": 1441.8623
+  },
+  {
+   "threads": 0,
+   "run": 1,
+   "sentence": 0,
+   "tokens": 33,
+   "audio_s": 2.6,
+   "g2p_ms": 0.0312,
+   "infer_ms": 656.8692,
+   "rtf": 0.252654,
+   "pass": true,
+   "model_load_ms": 1441.8623
+  },
+  {
+   "threads": 0,
+   "run": 1,
+   "sentence": 1,
+   "tokens": 45,
+   "audio_s": 3.2,
+   "g2p_ms": 0.0444,
+   "infer_ms": 811.5303,
+   "rtf": 0.25361709374999997,
+   "pass": true,
+   "model_load_ms": 1441.8623
+  },
+  {
+   "threads": 0,
+   "run": 1,
+   "sentence": 2,
+   "tokens": 40,
+   "audio_s": 2.8,
+   "g2p_ms": 0.0337,
+   "infer_ms": 723.0743,
+   "rtf": 0.2582528571428572,
+   "pass": true,
+   "model_load_ms": 1441.8623
+  },
+  {
+   "threads": 0,
+   "run": 1,
+   "sentence": 3,
+   "tokens": 46,
+   "audio_s": 3,
+   "g2p_ms": 0.049,
+   "infer_ms": 773.7678,
+   "rtf": 0.25793893333333334,
+   "pass": true,
+   "model_load_ms": 1441.8623
+  },
+  {
+   "threads": 0,
+   "run": 1,
+   "sentence": 4,
+   "tokens": 44,
+   "audio_s": 3.025,
+   "g2p_ms": 0.0443,
+   "infer_ms": 777.2752,
+   "rtf": 0.25696512396694215,
+   "pass": true,
+   "model_load_ms": 1441.8623
+  },
+  {
+   "threads": 0,
+   "run": 1,
+   "sentence": 5,
+   "tokens": 44,
+   "audio_s": 2.875,
+   "g2p_ms": 0.0438,
+   "infer_ms": 744.967,
+   "rtf": 0.25913419130434784,
+   "pass": true,
+   "model_load_ms": 1441.8623
+  },
+  {
+   "threads": 0,
+   "run": 1,
+   "sentence": 6,
+   "tokens": 53,
+   "audio_s": 3.425,
+   "g2p_ms": 0.0389,
+   "infer_ms": 909.73,
+   "rtf": 0.26562595620437957,
+   "pass": true,
+   "model_load_ms": 1441.8623
+  },
+  {
+   "threads": 0,
+   "run": 1,
+   "sentence": 7,
+   "tokens": 41,
+   "audio_s": 2.65,
+   "g2p_ms": 0.0428,
+   "infer_ms": 686.2312,
+   "rtf": 0.258971320754717,
+   "pass": true,
+   "model_load_ms": 1441.8623
+  },
+  {
+   "threads": 0,
+   "run": 1,
+   "sentence": 8,
+   "tokens": 62,
+   "audio_s": 3.775,
+   "g2p_ms": 0.0564,
+   "infer_ms": 1045.7661,
+   "rtf": 0.27703907284768214,
+   "pass": true,
+   "model_load_ms": 1441.8623
+  },
+  {
+   "threads": 0,
+   "run": 1,
+   "sentence": 9,
+   "tokens": 69,
+   "audio_s": 4.3,
+   "g2p_ms": 0.0583,
+   "infer_ms": 1189.1921,
+   "rtf": 0.2765698604651163,
+   "pass": true,
+   "model_load_ms": 1441.8623
+  },
+  {
+   "threads": 0,
+   "run": 2,
+   "sentence": 0,
+   "tokens": 33,
+   "audio_s": 2.6,
+   "g2p_ms": 0.0384,
+   "infer_ms": 641.7534,
+   "rtf": 0.24684300000000003,
+   "pass": true,
+   "model_load_ms": 1441.8623
+  },
+  {
+   "threads": 0,
+   "run": 2,
+   "sentence": 1,
+   "tokens": 45,
+   "audio_s": 3.2,
+   "g2p_ms": 0.0377,
+   "infer_ms": 852.8368,
+   "rtf": 0.26652328124999997,
+   "pass": true,
+   "model_load_ms": 1441.8623
+  },
+  {
+   "threads": 0,
+   "run": 2,
+   "sentence": 2,
+   "tokens": 40,
+   "audio_s": 2.8,
+   "g2p_ms": 0.065,
+   "infer_ms": 712.2651,
+   "rtf": 0.25440360714285715,
+   "pass": true,
+   "model_load_ms": 1441.8623
+  },
+  {
+   "threads": 0,
+   "run": 2,
+   "sentence": 3,
+   "tokens": 46,
+   "audio_s": 3,
+   "g2p_ms": 0.0467,
+   "infer_ms": 767.2907,
+   "rtf": 0.2557791333333333,
+   "pass": true,
+   "model_load_ms": 1441.8623
+  },
+  {
+   "threads": 0,
+   "run": 2,
+   "sentence": 4,
+   "tokens": 44,
+   "audio_s": 3.025,
+   "g2p_ms": 0.0454,
+   "infer_ms": 805.7054,
+   "rtf": 0.2663639008264463,
+   "pass": true,
+   "model_load_ms": 1441.8623
+  },
+  {
+   "threads": 0,
+   "run": 2,
+   "sentence": 5,
+   "tokens": 44,
+   "audio_s": 2.875,
+   "g2p_ms": 0.0522,
+   "infer_ms": 739.4954,
+   "rtf": 0.25723394782608694,
+   "pass": true,
+   "model_load_ms": 1441.8623
+  },
+  {
+   "threads": 0,
+   "run": 2,
+   "sentence": 6,
+   "tokens": 53,
+   "audio_s": 3.425,
+   "g2p_ms": 0.0492,
+   "infer_ms": 900.0252,
+   "rtf": 0.2627954452554745,
+   "pass": true,
+   "model_load_ms": 1441.8623
+  },
+  {
+   "threads": 0,
+   "run": 2,
+   "sentence": 7,
+   "tokens": 41,
+   "audio_s": 2.65,
+   "g2p_ms": 0.0342,
+   "infer_ms": 695.6419,
+   "rtf": 0.26251928301886795,
+   "pass": true,
+   "model_load_ms": 1441.8623
+  },
+  {
+   "threads": 0,
+   "run": 2,
+   "sentence": 8,
+   "tokens": 62,
+   "audio_s": 3.775,
+   "g2p_ms": 0.0554,
+   "infer_ms": 1030.2491,
+   "rtf": 0.27292834437086094,
+   "pass": true,
+   "model_load_ms": 1441.8623
+  },
+  {
+   "threads": 0,
+   "run": 2,
+   "sentence": 9,
+   "tokens": 69,
+   "audio_s": 4.3,
+   "g2p_ms": 0.0641,
+   "infer_ms": 1192.3568,
+   "rtf": 0.27730718604651167,
+   "pass": true,
+   "model_load_ms": 1441.8623
+  }
+ ],
+ "tts_summary": {
+  "1": {
+   "n": 20,
+   "rtf_p50": 0.7202,
+   "rtf_max": 0.7531,
+   "rtf_total": 0.7215,
+   "g2p_ms_p50": 0.046,
+   "gate_pass": 20
+  },
+  "4": {
+   "n": 20,
+   "rtf_p50": 0.3417,
+   "rtf_max": 0.3523,
+   "rtf_total": 0.3435,
+   "g2p_ms_p50": 0.043,
+   "gate_pass": 20
+  },
+  "0": {
+   "n": 20,
+   "rtf_p50": 0.2591,
+   "rtf_max": 0.2773,
+   "rtf_total": 0.2631,
+   "g2p_ms_p50": 0.045,
+   "gate_pass": 20
+  }
+ },
+ "gate": {
+  "normal": [
+   {
+    "name": "tts_00",
+    "kind": "tts",
+    "args": {
+     "text": "Hello, and welcome to the station.",
+     "voice": "af_heart",
+     "threads": 4
+    },
+    "wav": "C:\\Users\\yph20\\orca\\workspaces\\YunReal\\cockle\\docs\\experiments\\phase_e5\\out\\audio\\tts_00.wav",
+    "first": {
+     "injected": "",
+     "raw_pass": true,
+     "final_pass": true,
+     "pass": true,
+     "raw_verdict": "pass",
+     "final_verdict": "pass"
+    },
+    "attempts": 1,
+    "pass": true,
+    "ms": 846.8,
+    "loudness_lufs": -19.497837,
+    "true_peak_dbtp": -2.9343026
+   },
+   {
+    "name": "tts_01",
+    "kind": "tts",
+    "args": {
+     "text": "The door is locked. Find the red valve first.",
+     "voice": "am_michael",
+     "threads": 4
+    },
+    "wav": "C:\\Users\\yph20\\orca\\workspaces\\YunReal\\cockle\\docs\\experiments\\phase_e5\\out\\audio\\tts_01.wav",
+    "first": {
+     "injected": "",
+     "raw_pass": true,
+     "final_pass": true,
+     "pass": true,
+     "raw_verdict": "pass",
+     "final_verdict": "pass"
+    },
+    "attempts": 1,
+    "pass": true,
+    "ms": 2298.3,
+    "loudness_lufs": -23.519722,
+    "true_peak_dbtp": -2.9557765
+   },
+   {
+    "name": "tts_02",
+    "kind": "tts",
+    "args": {
+     "text": "Power is back online in the machine room.",
+     "voice": "af_heart",
+     "threads": 4
+    },
+    "wav": "C:\\Users\\yph20\\orca\\workspaces\\YunReal\\cockle\\docs\\experiments\\phase_e5\\out\\audio\\tts_02.wav",
+    "first": {
+     "injected": "",
+     "raw_pass": true,
+     "final_pass": true,
+     "pass": true,
+     "raw_verdict": "pass",
+     "final_verdict": "pass"
+    },
+    "attempts": 1,
+    "pass": true,
+    "ms": 987.5,
+    "loudness_lufs": -17.230618,
+    "true_peak_dbtp": -2.9149106
+   },
+   {
+    "name": "tts_03",
+    "kind": "tts",
+    "args": {
+     "text": "Turn the wheel two full times to open the gate.",
+     "voice": "am_michael",
+     "threads": 4
+    },
+    "wav": "C:\\Users\\yph20\\orca\\workspaces\\YunReal\\cockle\\docs\\experiments\\phase_e5\\out\\audio\\tts_03.wav",
+    "first": {
+     "injected": "",
+     "raw_pass": true,
+     "final_pass": true,
+     "pass": true,
+     "raw_verdict": "pass",
+     "final_verdict": "pass"
+    },
+    "attempts": 1,
+    "pass": true,
+    "ms": 1163.1,
+    "loudness_lufs": -21.474321,
+    "true_peak_dbtp": -2.999016
+   },
+   {
+    "name": "tts_04",
+    "kind": "tts",
+    "args": {
+     "text": "Warning: pressure in the main line is too high.",
+     "voice": "af_heart",
+     "threads": 4
+    },
+    "wav": "C:\\Users\\yph20\\orca\\workspaces\\YunReal\\cockle\\docs\\experiments\\phase_e5\\out\\audio\\tts_04.wav",
+    "first": {
+     "injected": "",
+     "raw_pass": true,
+     "final_pass": true,
+     "pass": true,
+     "raw_verdict": "pass",
+     "final_verdict": "pass"
+    },
+    "attempts": 1,
+    "pass": true,
+    "ms": 1071.0,
+    "loudness_lufs": -19.72176,
+    "true_peak_dbtp": -2.9294903
+   },
+   {
+    "name": "tts_05",
+    "kind": "tts",
+    "args": {
+     "text": "I can hear something moving behind the wall.",
+     "voice": "am_michael",
+     "threads": 4
+    },
+    "wav": "C:\\Users\\yph20\\orca\\workspaces\\YunReal\\cockle\\docs\\experiments\\phase_e5\\out\\audio\\tts_05.wav",
+    "first": {
+     "injected": "",
+     "raw_pass": true,
+     "final_pass": true,
+     "pass": true,
+     "raw_verdict": "pass",
+     "final_verdict": "pass"
+    },
+    "attempts": 1,
+    "pass": true,
+    "ms": 1267.2,
+    "loudness_lufs": -23.30069,
+    "true_peak_dbtp": -2.9522357
+   },
+   {
+    "name": "sfx_00",
+    "kind": "sfx",
+    "args": {
+     "prompt": "short retro laser",
+     "seed": 100
+    },
+    "wav": "C:\\Users\\yph20\\orca\\workspaces\\YunReal\\cockle\\docs\\experiments\\phase_e5\\out\\audio\\sfx_00.wav",
+    "first": {
+     "injected": "",
+     "raw_pass": true,
+     "final_pass": true,
+     "pass": true,
+     "raw_verdict": "pass",
+     "final_verdict": "pass"
+    },
+    "attempts": 1,
+    "pass": true,
+    "ms": 6.7,
+    "loudness_lufs": -16,
+    "true_peak_dbtp": -6.9298153
+   },
+   {
+    "name": "sfx_01",
+    "kind": "sfx",
+    "args": {
+     "prompt": "coin pickup",
+     "seed": 101
+    },
+    "wav": "C:\\Users\\yph20\\orca\\workspaces\\YunReal\\cockle\\docs\\experiments\\phase_e5\\out\\audio\\sfx_01.wav",
+    "first": {
+     "injected": "",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": true,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 1,
+    "pass": true,
+    "ms": 14.1,
+    "loudness_lufs": -16,
+    "true_peak_dbtp": -11.403565
+   },
+   {
+    "name": "sfx_02",
+    "kind": "sfx",
+    "args": {
+     "prompt": "jump",
+     "seed": 102
+    },
+    "wav": "C:\\Users\\yph20\\orca\\workspaces\\YunReal\\cockle\\docs\\experiments\\phase_e5\\out\\audio\\sfx_02.wav",
+    "first": {
+     "injected": "",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": true,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 1,
+    "pass": true,
+    "ms": 13.7,
+    "loudness_lufs": -15.999999,
+    "true_peak_dbtp": -8.218442
+   },
+   {
+    "name": "sfx_03",
+    "kind": "sfx",
+    "args": {
+     "prompt": "heavy explosion",
+     "seed": 103
+    },
+    "wav": "C:\\Users\\yph20\\orca\\workspaces\\YunReal\\cockle\\docs\\experiments\\phase_e5\\out\\audio\\sfx_03.wav",
+    "first": {
+     "injected": "",
+     "raw_pass": true,
+     "final_pass": true,
+     "pass": true,
+     "raw_verdict": "pass",
+     "final_verdict": "pass"
+    },
+    "attempts": 1,
+    "pass": true,
+    "ms": 40.8,
+    "loudness_lufs": -19.492834,
+    "true_peak_dbtp": -2.9319243
+   },
+   {
+    "name": "sfx_04",
+    "kind": "sfx",
+    "args": {
+     "prompt": "hit",
+     "seed": 104
+    },
+    "wav": "C:\\Users\\yph20\\orca\\workspaces\\YunReal\\cockle\\docs\\experiments\\phase_e5\\out\\audio\\sfx_04.wav",
+    "first": {
+     "injected": "",
+     "raw_pass": true,
+     "final_pass": true,
+     "pass": true,
+     "raw_verdict": "pass",
+     "final_verdict": "pass"
+    },
+    "attempts": 1,
+    "pass": true,
+    "ms": 11.1,
+    "loudness_lufs": -18.887604,
+    "true_peak_dbtp": -3.0000002
+   },
+   {
+    "name": "sfx_05",
+    "kind": "sfx",
+    "args": {
+     "prompt": "click",
+     "seed": 105
+    },
+    "wav": "C:\\Users\\yph20\\orca\\workspaces\\YunReal\\cockle\\docs\\experiments\\phase_e5\\out\\audio\\sfx_05.wav",
+    "first": {
+     "injected": "",
+     "raw_pass": true,
+     "final_pass": true,
+     "pass": true,
+     "raw_verdict": "pass",
+     "final_verdict": "pass"
+    },
+    "attempts": 1,
+    "pass": true,
+    "ms": 6.5,
+    "loudness_lufs": -16,
+    "true_peak_dbtp": -6.5921063
+   },
+   {
+    "name": "sfx_06",
+    "kind": "sfx",
+    "args": {
+     "prompt": "chime",
+     "seed": 106
+    },
+    "wav": "C:\\Users\\yph20\\orca\\workspaces\\YunReal\\cockle\\docs\\experiments\\phase_e5\\out\\audio\\sfx_06.wav",
+    "first": {
+     "injected": "",
+     "raw_pass": true,
+     "final_pass": true,
+     "pass": true,
+     "raw_verdict": "pass",
+     "final_verdict": "pass"
+    },
+    "attempts": 1,
+    "pass": true,
+    "ms": 38.3,
+    "loudness_lufs": -16,
+    "true_peak_dbtp": -5.6665645
+   },
+   {
+    "name": "sfx_07",
+    "kind": "sfx",
+    "args": {
+     "prompt": "whoosh",
+     "seed": 107
+    },
+    "wav": "C:\\Users\\yph20\\orca\\workspaces\\YunReal\\cockle\\docs\\experiments\\phase_e5\\out\\audio\\sfx_07.wav",
+    "first": {
+     "injected": "",
+     "raw_pass": true,
+     "final_pass": true,
+     "pass": true,
+     "raw_verdict": "pass",
+     "final_verdict": "pass"
+    },
+    "attempts": 1,
+    "pass": true,
+    "ms": 25.5,
+    "loudness_lufs": -17.733644,
+    "true_peak_dbtp": -3.0000002
+   },
+   {
+    "name": "proc_00",
+    "kind": "proc",
+    "args": {
+     "prompt": "footsteps on concrete",
+     "seed": 3
+    },
+    "wav": "C:\\Users\\yph20\\orca\\workspaces\\YunReal\\cockle\\docs\\experiments\\phase_e5\\out\\audio\\proc_00.wav",
+    "first": {
+     "injected": "",
+     "raw_pass": true,
+     "final_pass": true,
+     "pass": true,
+     "raw_verdict": "pass",
+     "final_verdict": "pass"
+    },
+    "attempts": 1,
+    "pass": true,
+    "ms": 53.0,
+    "loudness_lufs": -28.275175,
+    "true_peak_dbtp": -2.9600549
+   },
+   {
+    "name": "proc_01",
+    "kind": "proc",
+    "args": {
+     "prompt": "wind",
+     "seed": 5
+    },
+    "wav": "C:\\Users\\yph20\\orca\\workspaces\\YunReal\\cockle\\docs\\experiments\\phase_e5\\out\\audio\\proc_01.wav",
+    "first": {
+     "injected": "",
+     "raw_pass": true,
+     "final_pass": true,
+     "pass": true,
+     "raw_verdict": "pass",
+     "final_verdict": "pass"
+    },
+    "attempts": 1,
+    "pass": true,
+    "ms": 105.4,
+    "loudness_lufs": -20.604279,
+    "true_peak_dbtp": -2.9962418
+   },
+   {
+    "name": "proc_02",
+    "kind": "proc",
+    "args": {
+     "prompt": "rain",
+     "seed": 7
+    },
+    "wav": "C:\\Users\\yph20\\orca\\workspaces\\YunReal\\cockle\\docs\\experiments\\phase_e5\\out\\audio\\proc_02.wav",
+    "first": {
+     "injected": "",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": true,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 1,
+    "pass": true,
+    "ms": 102.4,
+    "loudness_lufs": -19.962166,
+    "true_peak_dbtp": -2.9739788
+   },
+   {
+    "name": "proc_03",
+    "kind": "proc",
+    "args": {
+     "prompt": "impact",
+     "seed": 11
+    },
+    "wav": "C:\\Users\\yph20\\orca\\workspaces\\YunReal\\cockle\\docs\\experiments\\phase_e5\\out\\audio\\proc_03.wav",
+    "first": {
+     "injected": "",
+     "raw_pass": true,
+     "final_pass": true,
+     "pass": true,
+     "raw_verdict": "pass",
+     "final_verdict": "pass"
+    },
+    "attempts": 1,
+    "pass": true,
+    "ms": 30.4,
+    "loudness_lufs": -22.544277,
+    "true_peak_dbtp": -2.9988735
+   },
+   {
+    "name": "proc_04",
+    "kind": "proc",
+    "args": {
+     "prompt": "long wind low",
+     "seed": 13
+    },
+    "wav": "C:\\Users\\yph20\\orca\\workspaces\\YunReal\\cockle\\docs\\experiments\\phase_e5\\out\\audio\\proc_04.wav",
+    "first": {
+     "injected": "",
+     "raw_pass": true,
+     "final_pass": true,
+     "pass": true,
+     "raw_verdict": "pass",
+     "final_verdict": "pass"
+    },
+    "attempts": 1,
+    "pass": true,
+    "ms": 102.2,
+    "loudness_lufs": -20.081669,
+    "true_peak_dbtp": -2.9885416
+   },
+   {
+    "name": "proc_05",
+    "kind": "proc",
+    "args": {
+     "prompt": "light rain",
+     "seed": 17
+    },
+    "wav": "C:\\Users\\yph20\\orca\\workspaces\\YunReal\\cockle\\docs\\experiments\\phase_e5\\out\\audio\\proc_05.wav",
+    "first": {
+     "injected": "",
+     "raw_pass": true,
+     "final_pass": true,
+     "pass": true,
+     "raw_verdict": "pass",
+     "final_verdict": "pass"
+    },
+    "attempts": 1,
+    "pass": true,
+    "ms": 116.4,
+    "loudness_lufs": -18.765882,
+    "true_peak_dbtp": -2.9882412
+   }
+  ],
+  "faulty": [
+   {
+    "name": "tts_00",
+    "kind": "tts",
+    "fault": "silence",
+    "first": {
+     "injected": "silence",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 1868.4
+   },
+   {
+    "name": "tts_00",
+    "kind": "tts",
+    "fault": "clip",
+    "first": {
+     "injected": "clip",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 1882.0
+   },
+   {
+    "name": "tts_00",
+    "kind": "tts",
+    "fault": "over_level",
+    "first": {
+     "injected": "over_level",
+     "raw_pass": true,
+     "final_pass": false,
+     "pass": false,
+     "raw_verdict": "pass",
+     "final_verdict": "fail"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 1859.7
+   },
+   {
+    "name": "tts_01",
+    "kind": "tts",
+    "fault": "silence",
+    "first": {
+     "injected": "silence",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 2735.7
+   },
+   {
+    "name": "tts_01",
+    "kind": "tts",
+    "fault": "clip",
+    "first": {
+     "injected": "clip",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 2703.4
+   },
+   {
+    "name": "tts_01",
+    "kind": "tts",
+    "fault": "over_level",
+    "first": {
+     "injected": "over_level",
+     "raw_pass": true,
+     "final_pass": false,
+     "pass": false,
+     "raw_verdict": "pass",
+     "final_verdict": "fail"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 2679.3
+   },
+   {
+    "name": "tts_02",
+    "kind": "tts",
+    "fault": "silence",
+    "first": {
+     "injected": "silence",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 1956.7
+   },
+   {
+    "name": "tts_02",
+    "kind": "tts",
+    "fault": "clip",
+    "first": {
+     "injected": "clip",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 1943.5
+   },
+   {
+    "name": "tts_02",
+    "kind": "tts",
+    "fault": "over_level",
+    "first": {
+     "injected": "over_level",
+     "raw_pass": true,
+     "final_pass": false,
+     "pass": false,
+     "raw_verdict": "pass",
+     "final_verdict": "fail"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 1922.0
+   },
+   {
+    "name": "tts_03",
+    "kind": "tts",
+    "fault": "silence",
+    "first": {
+     "injected": "silence",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 2452.0
+   },
+   {
+    "name": "tts_03",
+    "kind": "tts",
+    "fault": "clip",
+    "first": {
+     "injected": "clip",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 2392.7
+   },
+   {
+    "name": "tts_03",
+    "kind": "tts",
+    "fault": "over_level",
+    "first": {
+     "injected": "over_level",
+     "raw_pass": true,
+     "final_pass": false,
+     "pass": false,
+     "raw_verdict": "pass",
+     "final_verdict": "fail"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 2431.0
+   },
+   {
+    "name": "tts_04",
+    "kind": "tts",
+    "fault": "silence",
+    "first": {
+     "injected": "silence",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 2128.6
+   },
+   {
+    "name": "tts_04",
+    "kind": "tts",
+    "fault": "clip",
+    "first": {
+     "injected": "clip",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 2143.9
+   },
+   {
+    "name": "tts_04",
+    "kind": "tts",
+    "fault": "over_level",
+    "first": {
+     "injected": "over_level",
+     "raw_pass": true,
+     "final_pass": false,
+     "pass": false,
+     "raw_verdict": "pass",
+     "final_verdict": "fail"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 2156.6
+   },
+   {
+    "name": "tts_05",
+    "kind": "tts",
+    "fault": "silence",
+    "first": {
+     "injected": "silence",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 2538.0
+   },
+   {
+    "name": "tts_05",
+    "kind": "tts",
+    "fault": "clip",
+    "first": {
+     "injected": "clip",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 2523.1
+   },
+   {
+    "name": "tts_05",
+    "kind": "tts",
+    "fault": "over_level",
+    "first": {
+     "injected": "over_level",
+     "raw_pass": true,
+     "final_pass": false,
+     "pass": false,
+     "raw_verdict": "pass",
+     "final_verdict": "fail"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 2560.8
+   },
+   {
+    "name": "sfx_00",
+    "kind": "sfx",
+    "fault": "silence",
+    "first": {
+     "injected": "silence",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 10.5
+   },
+   {
+    "name": "sfx_00",
+    "kind": "sfx",
+    "fault": "clip",
+    "first": {
+     "injected": "clip",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 11.2
+   },
+   {
+    "name": "sfx_00",
+    "kind": "sfx",
+    "fault": "over_level",
+    "first": {
+     "injected": "over_level",
+     "raw_pass": true,
+     "final_pass": false,
+     "pass": false,
+     "raw_verdict": "pass",
+     "final_verdict": "fail"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 9.2
+   },
+   {
+    "name": "sfx_01",
+    "kind": "sfx",
+    "fault": "silence",
+    "first": {
+     "injected": "silence",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 23.3
+   },
+   {
+    "name": "sfx_01",
+    "kind": "sfx",
+    "fault": "clip",
+    "first": {
+     "injected": "clip",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 22.1
+   },
+   {
+    "name": "sfx_01",
+    "kind": "sfx",
+    "fault": "over_level",
+    "first": {
+     "injected": "over_level",
+     "raw_pass": false,
+     "final_pass": false,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "fail"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 22.1
+   },
+   {
+    "name": "sfx_02",
+    "kind": "sfx",
+    "fault": "silence",
+    "first": {
+     "injected": "silence",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 21.3
+   },
+   {
+    "name": "sfx_02",
+    "kind": "sfx",
+    "fault": "clip",
+    "first": {
+     "injected": "clip",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 14.7
+   },
+   {
+    "name": "sfx_02",
+    "kind": "sfx",
+    "fault": "over_level",
+    "first": {
+     "injected": "over_level",
+     "raw_pass": false,
+     "final_pass": false,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "fail"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 14.9
+   },
+   {
+    "name": "sfx_03",
+    "kind": "sfx",
+    "fault": "silence",
+    "first": {
+     "injected": "silence",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 72.9
+   },
+   {
+    "name": "sfx_03",
+    "kind": "sfx",
+    "fault": "clip",
+    "first": {
+     "injected": "clip",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 90.2
+   },
+   {
+    "name": "sfx_03",
+    "kind": "sfx",
+    "fault": "over_level",
+    "first": {
+     "injected": "over_level",
+     "raw_pass": true,
+     "final_pass": false,
+     "pass": false,
+     "raw_verdict": "pass",
+     "final_verdict": "fail"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 99.6
+   },
+   {
+    "name": "sfx_04",
+    "kind": "sfx",
+    "fault": "silence",
+    "first": {
+     "injected": "silence",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 12.4
+   },
+   {
+    "name": "sfx_04",
+    "kind": "sfx",
+    "fault": "clip",
+    "first": {
+     "injected": "clip",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 16.1
+   },
+   {
+    "name": "sfx_04",
+    "kind": "sfx",
+    "fault": "over_level",
+    "first": {
+     "injected": "over_level",
+     "raw_pass": true,
+     "final_pass": false,
+     "pass": false,
+     "raw_verdict": "pass",
+     "final_verdict": "fail"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 14.4
+   },
+   {
+    "name": "sfx_05",
+    "kind": "sfx",
+    "fault": "silence",
+    "first": {
+     "injected": "silence",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 6.4
+   },
+   {
+    "name": "sfx_05",
+    "kind": "sfx",
+    "fault": "clip",
+    "first": {
+     "injected": "clip",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 6.2
+   },
+   {
+    "name": "sfx_05",
+    "kind": "sfx",
+    "fault": "over_level",
+    "first": {
+     "injected": "over_level",
+     "raw_pass": true,
+     "final_pass": false,
+     "pass": false,
+     "raw_verdict": "pass",
+     "final_verdict": "fail"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 6.6
+   },
+   {
+    "name": "sfx_06",
+    "kind": "sfx",
+    "fault": "silence",
+    "first": {
+     "injected": "silence",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 81.9
+   },
+   {
+    "name": "sfx_06",
+    "kind": "sfx",
+    "fault": "clip",
+    "first": {
+     "injected": "clip",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 80.0
+   },
+   {
+    "name": "sfx_06",
+    "kind": "sfx",
+    "fault": "over_level",
+    "first": {
+     "injected": "over_level",
+     "raw_pass": true,
+     "final_pass": false,
+     "pass": false,
+     "raw_verdict": "pass",
+     "final_verdict": "fail"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 71.5
+   },
+   {
+    "name": "sfx_07",
+    "kind": "sfx",
+    "fault": "silence",
+    "first": {
+     "injected": "silence",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 37.2
+   },
+   {
+    "name": "sfx_07",
+    "kind": "sfx",
+    "fault": "clip",
+    "first": {
+     "injected": "clip",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 43.9
+   },
+   {
+    "name": "sfx_07",
+    "kind": "sfx",
+    "fault": "over_level",
+    "first": {
+     "injected": "over_level",
+     "raw_pass": true,
+     "final_pass": false,
+     "pass": false,
+     "raw_verdict": "pass",
+     "final_verdict": "fail"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 41.4
+   },
+   {
+    "name": "proc_00",
+    "kind": "proc",
+    "fault": "silence",
+    "first": {
+     "injected": "silence",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 108.7
+   },
+   {
+    "name": "proc_00",
+    "kind": "proc",
+    "fault": "clip",
+    "first": {
+     "injected": "clip",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 90.2
+   },
+   {
+    "name": "proc_00",
+    "kind": "proc",
+    "fault": "over_level",
+    "first": {
+     "injected": "over_level",
+     "raw_pass": true,
+     "final_pass": false,
+     "pass": false,
+     "raw_verdict": "pass",
+     "final_verdict": "fail"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 105.4
+   },
+   {
+    "name": "proc_01",
+    "kind": "proc",
+    "fault": "silence",
+    "first": {
+     "injected": "silence",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 168.8
+   },
+   {
+    "name": "proc_01",
+    "kind": "proc",
+    "fault": "clip",
+    "first": {
+     "injected": "clip",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 162.1
+   },
+   {
+    "name": "proc_01",
+    "kind": "proc",
+    "fault": "over_level",
+    "first": {
+     "injected": "over_level",
+     "raw_pass": true,
+     "final_pass": false,
+     "pass": false,
+     "raw_verdict": "pass",
+     "final_verdict": "fail"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 185.5
+   },
+   {
+    "name": "proc_02",
+    "kind": "proc",
+    "fault": "silence",
+    "first": {
+     "injected": "silence",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 180.2
+   },
+   {
+    "name": "proc_02",
+    "kind": "proc",
+    "fault": "clip",
+    "first": {
+     "injected": "clip",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 139.4
+   },
+   {
+    "name": "proc_02",
+    "kind": "proc",
+    "fault": "over_level",
+    "first": {
+     "injected": "over_level",
+     "raw_pass": false,
+     "final_pass": false,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "fail"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 184.4
+   },
+   {
+    "name": "proc_03",
+    "kind": "proc",
+    "fault": "silence",
+    "first": {
+     "injected": "silence",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 62.9
+   },
+   {
+    "name": "proc_03",
+    "kind": "proc",
+    "fault": "clip",
+    "first": {
+     "injected": "clip",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 38.5
+   },
+   {
+    "name": "proc_03",
+    "kind": "proc",
+    "fault": "over_level",
+    "first": {
+     "injected": "over_level",
+     "raw_pass": true,
+     "final_pass": false,
+     "pass": false,
+     "raw_verdict": "pass",
+     "final_verdict": "fail"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 37.4
+   },
+   {
+    "name": "proc_04",
+    "kind": "proc",
+    "fault": "silence",
+    "first": {
+     "injected": "silence",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 155.6
+   },
+   {
+    "name": "proc_04",
+    "kind": "proc",
+    "fault": "clip",
+    "first": {
+     "injected": "clip",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 181.2
+   },
+   {
+    "name": "proc_04",
+    "kind": "proc",
+    "fault": "over_level",
+    "first": {
+     "injected": "over_level",
+     "raw_pass": true,
+     "final_pass": false,
+     "pass": false,
+     "raw_verdict": "pass",
+     "final_verdict": "fail"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 160.9
+   },
+   {
+    "name": "proc_05",
+    "kind": "proc",
+    "fault": "silence",
+    "first": {
+     "injected": "silence",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 204.0
+   },
+   {
+    "name": "proc_05",
+    "kind": "proc",
+    "fault": "clip",
+    "first": {
+     "injected": "clip",
+     "raw_pass": false,
+     "final_pass": true,
+     "pass": false,
+     "raw_verdict": "fail",
+     "final_verdict": "pass"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 183.7
+   },
+   {
+    "name": "proc_05",
+    "kind": "proc",
+    "fault": "over_level",
+    "first": {
+     "injected": "over_level",
+     "raw_pass": true,
+     "final_pass": false,
+     "pass": false,
+     "raw_verdict": "pass",
+     "final_verdict": "fail"
+    },
+    "attempts": 2,
+    "pass": true,
+    "ms": 171.2
+   }
+  ],
+  "confusion": {
+   "true_negative": 20,
+   "false_positive": 0,
+   "true_positive": 60,
+   "false_negative": 0
+  },
+  "by_fault": {
+   "silence": 20,
+   "clip": 20,
+   "over_level": 20
+  },
+  "regenerated_pass": 60,
+  "regen_attempts_max": 2,
+  "normal_attempts_max": 1
+ },
+ "verify_wav": [
+  {
+   "name": "tts_00",
+   "pass": true,
+   "verdict": "pass",
+   "loudness_lufs": -19.498098,
+   "true_peak_dbtp": -2.9346147
+  },
+  {
+   "name": "tts_01",
+   "pass": true,
+   "verdict": "pass",
+   "loudness_lufs": -23.519981,
+   "true_peak_dbtp": -2.956056
+  },
+  {
+   "name": "tts_02",
+   "pass": true,
+   "verdict": "pass",
+   "loudness_lufs": -17.230886,
+   "true_peak_dbtp": -2.9150724
+  },
+  {
+   "name": "tts_03",
+   "pass": true,
+   "verdict": "pass",
+   "loudness_lufs": -21.474588,
+   "true_peak_dbtp": -2.9994042
+  },
+  {
+   "name": "tts_04",
+   "pass": true,
+   "verdict": "pass",
+   "loudness_lufs": -19.722027,
+   "true_peak_dbtp": -2.929679
+  },
+  {
+   "name": "tts_05",
+   "pass": true,
+   "verdict": "pass",
+   "loudness_lufs": -23.300947,
+   "true_peak_dbtp": -2.952616
+  },
+  {
+   "name": "sfx_00",
+   "pass": true,
+   "verdict": "pass",
+   "loudness_lufs": -16.00027,
+   "true_peak_dbtp": -6.929993
+  },
+  {
+   "name": "sfx_01",
+   "pass": true,
+   "verdict": "pass",
+   "loudness_lufs": -16.000263,
+   "true_peak_dbtp": -11.403901
+  },
+  {
+   "name": "sfx_02",
+   "pass": true,
+   "verdict": "pass",
+   "loudness_lufs": -16.000265,
+   "true_peak_dbtp": -8.218633
+  },
+  {
+   "name": "sfx_03",
+   "pass": true,
+   "verdict": "pass",
+   "loudness_lufs": -19.49309,
+   "true_peak_dbtp": -2.9323182
+  },
+  {
+   "name": "sfx_04",
+   "pass": true,
+   "verdict": "pass",
+   "loudness_lufs": -18.88786,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "name": "sfx_05",
+   "pass": true,
+   "verdict": "pass",
+   "loudness_lufs": -16.000261,
+   "true_peak_dbtp": -6.5923953
+  },
+  {
+   "name": "sfx_06",
+   "pass": true,
+   "verdict": "pass",
+   "loudness_lufs": -16.00026,
+   "true_peak_dbtp": -5.666826
+  },
+  {
+   "name": "sfx_07",
+   "pass": true,
+   "verdict": "pass",
+   "loudness_lufs": -17.733908,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "name": "proc_00",
+   "pass": true,
+   "verdict": "pass",
+   "loudness_lufs": -28.27545,
+   "true_peak_dbtp": -2.960413
+  },
+  {
+   "name": "proc_01",
+   "pass": true,
+   "verdict": "pass",
+   "loudness_lufs": -20.60454,
+   "true_peak_dbtp": -2.99652
+  },
+  {
+   "name": "proc_02",
+   "pass": true,
+   "verdict": "pass",
+   "loudness_lufs": -19.962433,
+   "true_peak_dbtp": -2.9743838
+  },
+  {
+   "name": "proc_03",
+   "pass": true,
+   "verdict": "pass",
+   "loudness_lufs": -22.544535,
+   "true_peak_dbtp": -2.9992905
+  },
+  {
+   "name": "proc_04",
+   "pass": true,
+   "verdict": "pass",
+   "loudness_lufs": -20.081932,
+   "true_peak_dbtp": -2.988907
+  },
+  {
+   "name": "proc_05",
+   "pass": true,
+   "verdict": "pass",
+   "loudness_lufs": -18.766146,
+   "true_peak_dbtp": -2.988519
+  }
+ ],
+ "cache": [
+  {
+   "name": "sfx_00",
+   "rep": 0,
+   "cache_hit": false,
+   "ms": 6.3
+  },
+  {
+   "name": "sfx_00",
+   "rep": 1,
+   "cache_hit": true,
+   "ms": 7.7
+  },
+  {
+   "name": "sfx_03",
+   "rep": 0,
+   "cache_hit": false,
+   "ms": 49.0
+  },
+  {
+   "name": "sfx_03",
+   "rep": 1,
+   "cache_hit": true,
+   "ms": 20.7
+  },
+  {
+   "name": "proc_01",
+   "rep": 0,
+   "cache_hit": false,
+   "ms": 115.0
+  },
+  {
+   "name": "proc_01",
+   "rep": 1,
+   "cache_hit": true,
+   "ms": 32.1
+  },
+  {
+   "name": "tts_00",
+   "rep": 0,
+   "cache_hit": false,
+   "ms": 907.2
+  },
+  {
+   "name": "tts_00",
+   "rep": 1,
+   "cache_hit": true,
+   "ms": 18.9
+  }
+ ],
+ "status_end": {
+  "onnxruntime": {
+   "compiled": true,
+   "loaded": true,
+   "dll_path": "C:\\Users\\yph20\\orca\\workspaces\\YunReal\\cockle\\build\\windows-msvc-release\\apps\\yunreal_player\\onnxruntime\\onnxruntime.dll",
+   "version": "1.32.0",
+   "error": ""
+  },
+  "onnxruntime_dir": "C:/Users/yph20/orca/workspaces/YunReal/cockle/build/windows-msvc-release/apps/yunreal_player/onnxruntime",
+  "model_cache": "C:/Users/yph20/AppData/Local/YunReal/models",
+  "audio_cache": "C:/Users/yph20/AppData/Local/YunReal/audio_gen_cache",
+  "kokoro": {
+   "present": false,
+   "id": "kokoro-82m-v1.0-onnx",
+   "license": "Apache-2.0",
+   "source": "onnx-community/Kokoro-82M-v1.0-ONNX@1939ad2, hexgrad/Kokoro-82M@f3ff357, hexgrad/misaki@fba1236",
+   "dir": "C:/Users/yph20/AppData/Local/YunReal/models/kokoro-82m-v1.0-onnx",
+   "voices": [
+    "af_heart",
+    "af_bella",
+    "am_michael",
+    "am_adam"
+   ]
+  },
+  "tts_languages": [
+   "en-us"
+  ],
+  "korean": "unsupported: Kokoro-82M ships no Korean voice",
+  "g2p": "misaki US lexicon (C++ rewrite), unknown words rejected, no espeak-ng fallback",
+  "sfx_keywords": [
+   "laser",
+   "zap",
+   "shoot",
+   "blaster",
+   "coin",
+   "pickup",
+   "collect",
+   "jump",
+   "hop",
+   "power",
+   "upgrade",
+   "level up",
+   "explosion",
+   "explode",
+   "blast",
+   "boom",
+   "hit",
+   "punch",
+   "thud",
+   "click",
+   "ui",
+   "button",
+   "beep",
+   "blip",
+   "alarm",
+   "siren",
+   "whoosh",
+   "swoosh",
+   "swing",
+   "chime",
+   "bell",
+   "ding",
+   "footstep",
+   "steps",
+   "wind",
+   "rain",
+   "impact",
+   "crash"
+  ]
+ },
+ "validation_errors": 0
+}

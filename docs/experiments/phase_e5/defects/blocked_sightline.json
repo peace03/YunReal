@@ -1,0 +1,7 @@
+{"description": "ViewValveRoom→ValveWheel 시선 위에 보급품 더미(정적 상자) 배치",
+ "ops": [{"op": "add", "path": "/entities/-", "value": {"id": "SupplyStack", "tags": ["prop"],
+          "components": {"Transform": {"position": [-1.06, 0.9, -12.0]}, "RigidBody": {"motion_type": "static", "mass": 0.0},
+                         "Collider": {"shape": "box", "half_extents": [0.45, 0.9, 0.45]}}}},
+         {"op": "add", "path": "/entities/-", "value": {"id": "SupplyStackMesh", "parent": "SupplyStack",
+          "components": {"Transform": {"position": [0, 0, 0], "scale": [0.9, 1.8, 0.9]},
+                         "MeshRenderer": {"mesh": "procedural://cube", "material": "materials/rib_dark.yun.mat.json", "visible": true}}}}]}

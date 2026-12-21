@@ -1,0 +1,5 @@
+{"description": "DDGI 프로브 GI(광선 256)와 ReSTIR 다광원(후보 32)을 최고 품질로 켬",
+ "ops": [{"op": "replace", "entity": "Systems", "path": "/components/PostProcessVolume/probe_gi_enabled", "value": true},
+         {"op": "replace", "entity": "Systems", "path": "/components/PostProcessVolume/probe_gi_rays", "value": 256},
+         {"op": "replace", "entity": "Systems", "path": "/components/PostProcessVolume/many_lights_enabled", "value": true},
+         {"op": "replace", "entity": "Systems", "path": "/components/PostProcessVolume/many_lights_candidates", "value": 32}]}

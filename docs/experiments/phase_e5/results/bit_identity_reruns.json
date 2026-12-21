@@ -1,0 +1,341 @@
+{
+ "capture": "1920x1080, render.capture_aov lit, 48 frames, one fresh session per capture",
+ "results": [
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base vs new",
+   "camera": "player",
+   "max": 1,
+   "sum": 29,
+   "pixels_differing": 27
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base vs new_rerun",
+   "camera": "player",
+   "max": 1,
+   "sum": 26,
+   "pixels_differing": 24
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base vs base_r1",
+   "camera": "player",
+   "max": 1,
+   "sum": 25,
+   "pixels_differing": 23
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base vs new_r1",
+   "camera": "player",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base vs base_r2",
+   "camera": "player",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base vs new_r2",
+   "camera": "player",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "new vs new_rerun",
+   "camera": "player",
+   "max": 1,
+   "sum": 3,
+   "pixels_differing": 3
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "new vs base_r1",
+   "camera": "player",
+   "max": 1,
+   "sum": 4,
+   "pixels_differing": 4
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "new vs new_r1",
+   "camera": "player",
+   "max": 1,
+   "sum": 29,
+   "pixels_differing": 27
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "new vs base_r2",
+   "camera": "player",
+   "max": 1,
+   "sum": 29,
+   "pixels_differing": 27
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "new vs new_r2",
+   "camera": "player",
+   "max": 1,
+   "sum": 29,
+   "pixels_differing": 27
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "new_rerun vs base_r1",
+   "camera": "player",
+   "max": 1,
+   "sum": 1,
+   "pixels_differing": 1
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "new_rerun vs new_r1",
+   "camera": "player",
+   "max": 1,
+   "sum": 26,
+   "pixels_differing": 24
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "new_rerun vs base_r2",
+   "camera": "player",
+   "max": 1,
+   "sum": 26,
+   "pixels_differing": 24
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "new_rerun vs new_r2",
+   "camera": "player",
+   "max": 1,
+   "sum": 26,
+   "pixels_differing": 24
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base_r1 vs new_r1",
+   "camera": "player",
+   "max": 1,
+   "sum": 25,
+   "pixels_differing": 23
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base_r1 vs base_r2",
+   "camera": "player",
+   "max": 1,
+   "sum": 25,
+   "pixels_differing": 23
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base_r1 vs new_r2",
+   "camera": "player",
+   "max": 1,
+   "sum": 25,
+   "pixels_differing": 23
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "new_r1 vs base_r2",
+   "camera": "player",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "new_r1 vs new_r2",
+   "camera": "player",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base_r2 vs new_r2",
+   "camera": "player",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base vs new",
+   "camera": "review_cam",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base vs new_rerun",
+   "camera": "review_cam",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base vs base_r1",
+   "camera": "review_cam",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base vs new_r1",
+   "camera": "review_cam",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base vs base_r2",
+   "camera": "review_cam",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base vs new_r2",
+   "camera": "review_cam",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "new vs new_rerun",
+   "camera": "review_cam",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "new vs base_r1",
+   "camera": "review_cam",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "new vs new_r1",
+   "camera": "review_cam",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "new vs base_r2",
+   "camera": "review_cam",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "new vs new_r2",
+   "camera": "review_cam",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "new_rerun vs base_r1",
+   "camera": "review_cam",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "new_rerun vs new_r1",
+   "camera": "review_cam",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "new_rerun vs base_r2",
+   "camera": "review_cam",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "new_rerun vs new_r2",
+   "camera": "review_cam",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base_r1 vs new_r1",
+   "camera": "review_cam",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base_r1 vs base_r2",
+   "camera": "review_cam",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base_r1 vs new_r2",
+   "camera": "review_cam",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "new_r1 vs base_r2",
+   "camera": "review_cam",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "new_r1 vs new_r2",
+   "camera": "review_cam",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  },
+  {
+   "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+   "pair": "base_r2 vs new_r2",
+   "camera": "review_cam",
+   "max": 0,
+   "sum": 0,
+   "pixels_differing": 0
+  }
+ ]
+}
