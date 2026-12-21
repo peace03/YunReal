@@ -1,0 +1,11 @@
+{
+ "crop_xy": [
+  280,
+  600
+ ],
+ "off_vs_off_rerun_px": 0,
+ "on_vs_on_rerun_px": 0,
+ "off_vs_on_px": 105958,
+ "off_vs_on_px_over_8": 946,
+ "off_vs_on_max": 42
+}
