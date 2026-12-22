@@ -10,7 +10,7 @@
 
 namespace yr::audio_gen {
 
-Result<audio::PcmSnapshot> render_sfx_v2(const SfxPresetV2& p, u32 sample_rate, u64 seed) {
+Result<audio::PcmSnapshot> render_sfx_v2(const SfxPresetV2& p, u32 sample_rate, u64 seed, bool v21) {
     static constexpr std::string_view kTypes[] = {"transient", "modal", "sub", "noise", "tone", "grains", "friction", "scrape", "flow"};
     if (!(p.seconds > 0.0f) || p.seconds > 30.0f || p.layers.empty()) {
         return make_error(ErrorCode::InvalidArgument, "v2 SFX preset needs layers and 0 < seconds <= 30.", p.name);
@@ -30,11 +30,27 @@ Result<audio::PcmSnapshot> render_sfx_v2(const SfxPresetV2& p, u32 sample_rate, 
     }
     const f32 fs = static_cast<f32>(sample_rate);
     std::vector<f32> out(static_cast<usize>(p.seconds * fs), 0.0f);
-    for (usize i = 0; i < p.layers.size(); ++i) {
-        Rng rng((seed == 0 ? 1 : seed) * 0xA24BAED4963EE407ull + i * 0x9FB21C651E98DF25ull + 1);
-        detail2::render_layer(p.layers[i], fs, rng, seed * 31u + i, out);
+    SfxPresetV2 varied;
+    std::vector<detail2::LayerVar> vars;
+    if (v21) {
+        varied = p;
+        detail2::vary_recipe_v21(varied, seed, vars);
     }
-    detail2::apply_fx(p.fx, fs, out);
+    const SfxPresetV2& recipe = v21 ? varied : p;
+    for (usize i = 0; i < recipe.layers.size(); ++i) {
+        Rng rng((seed == 0 ? 1 : seed) * 0xA24BAED4963EE407ull + i * 0x9FB21C651E98DF25ull + 1);
+        if (!v21) {
+            detail2::render_layer(recipe.layers[i], fs, rng, seed * 31u + i, out);
+            continue;
+        }
+        std::vector<f32> layer(out.size(), 0.0f);
+        detail2::render_layer(recipe.layers[i], fs, rng, seed * 31u + i, layer, &vars[i]);
+        Rng colour(vars[i].seed ^ 0xC0105ull);
+        detail2::colour_layer_v21(recipe.layers[i], fs, colour, layer);
+        for (usize k = 0; k < out.size(); ++k) out[k] += layer[k];
+    }
+    Rng reflections((seed == 0 ? 1 : seed) * 0xBF58476D1CE4E5B9ull + 0x226u);
+    detail2::apply_fx(p.fx, fs, out, v21 ? &reflections : nullptr);
     // Raised-cosine tail fade (up to 60 ms): presets whose ring outlasts `seconds` end smoothly instead
     // of in the 3 ms post-chain fade (a -40 dB tone cut in 3 ms smears broadband energy).
     const usize fade = (std::min)(out.size() / 4, static_cast<usize>(0.06f * fs));

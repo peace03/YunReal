@@ -33,6 +33,7 @@ struct GenerateOptions {
     u32 max_attempts = 3;
     bool use_cache = true;
     f32 peak_dbfs = -3.0f;
+    bool sfx_v21 = false;                   ///< item 226: v2 SFX renders with the v2.1 options
     std::vector<std::string> inject_faults; ///< per attempt: "silence" | "clip" | "over_level" | ""
 };
 

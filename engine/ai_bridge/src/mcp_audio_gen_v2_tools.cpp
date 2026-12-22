@@ -25,6 +25,7 @@ struct ModalParams {
     f32 strength = -1.0f;
     u32 modes = 0;
     u64 seed = 1;
+    bool v21 = false;    ///< item 226: v2.1 one-shot options
     std::string output_path;
     u32 bench_runs = 0;  ///< > 0: time render_modal_impact this many times (warm)
 };
@@ -94,13 +95,13 @@ void register_audio_gen_v2_tools(IMcpToolRegistry& registry, const McpEngineHook
                            "and size (m) are continuous like a physics ContactImpact. bench_runs times the whole one-shot "
                            "synthesis. Returns the bank summary, timing, the WAV gate report of the normalised sound and the .wav.",
             .input_schema_json =
-                R"({"type":"object","properties":{"material":{"type":"string","default":"metal"},"impulse":{"type":"number","default":5},"speed":{"type":"number","default":2},"mass":{"type":"number","default":0},"size":{"type":"number","default":0},"position":{"type":"number","default":0.31},"strength":{"type":"number","default":-1},"modes":{"type":"integer","minimum":0,"maximum":128,"default":0},"seed":{"type":"integer","minimum":0,"default":1},"output_path":{"type":"string"},"bench_runs":{"type":"integer","minimum":0,"maximum":10000,"default":0}}})",
+                R"({"type":"object","properties":{"material":{"type":"string","default":"metal"},"impulse":{"type":"number","default":5},"speed":{"type":"number","default":2},"mass":{"type":"number","default":0},"size":{"type":"number","default":0},"position":{"type":"number","default":0.31},"strength":{"type":"number","default":-1},"modes":{"type":"integer","minimum":0,"maximum":128,"default":0},"seed":{"type":"integer","minimum":0,"default":1},"output_path":{"type":"string"},"bench_runs":{"type":"integer","minimum":0,"maximum":10000,"default":0},"v21":{"type":"boolean","default":false}}})",
         },
         [hooks, scene_dir](std::string_view params_json) -> Result<std::string> {
             auto p = parse_params<ModalParams>(params_json, "audio.modal_impact");
             if (!p) return std::unexpected(p.error());
             const ag::ModalImpact im{.material = p->material, .impulse = p->impulse, .speed = p->speed, .mass = p->mass, .size = p->size,
-                                     .position = p->position, .strength = p->strength, .modes = p->modes, .seed = p->seed};
+                                     .position = p->position, .strength = p->strength, .modes = p->modes, .seed = p->seed, .v21 = p->v21};
             auto bank = ag::build_modal_bank(im, 48000.0f);
             if (!bank) return std::unexpected(bank.error());
             using clock = std::chrono::steady_clock;

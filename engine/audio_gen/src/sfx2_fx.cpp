@@ -92,7 +92,7 @@ void compress(const SfxFx& fx, f32 fs, std::vector<f32>& io) {
     }
 }
 
-void early_reflections(const SfxFx& fx, f32 fs, std::vector<f32>& io) {
+void early_reflections(const SfxFx& fx, f32 fs, std::vector<f32>& io, Rng* var) {
     const f32 lx = std::clamp(fx.room[0], 1.5f, 60.0f), ly = std::clamp(fx.room[1], 1.5f, 30.0f), lz = std::clamp(fx.room[2], 1.5f, 60.0f);
     const f32 src[3] = {0.35f * lx, 0.45f * ly, 0.40f * lz}, lis[3] = {0.62f * lx, 0.50f * ly, 0.57f * lz};
     const f32 dims[3] = {lx, ly, lz};
@@ -114,7 +114,13 @@ void early_reflections(const SfxFx& fx, f32 fs, std::vector<f32>& io) {
                 }
                 const f32 d = dist(p);
                 const f32 g = std::pow(1.0f - std::clamp(fx.room_absorption, 0.0f, 0.95f), static_cast<f32>(order)) * d0 / d;
-                taps.push_back({static_cast<usize>((d - d0) / 343.0f * fs), g, order});
+                Tap tap{static_cast<usize>((d - d0) / 343.0f * fs), g, order};
+                if (var != nullptr) { // v2.1: +-0.2..1.5 ms delay jitter and random polarity
+                    const f32 ms = (var->next_f32() < 0.5f ? -1.0f : 1.0f) * (0.2f + 1.3f * var->next_f32());
+                    tap.delay = static_cast<usize>((std::max)((d - d0) / 343.0f + ms * 1e-3f, 0.0f) * fs);
+                    if (var->next_f32() < 0.5f) tap.gain = -tap.gain;
+                }
+                taps.push_back(tap);
             }
         }
     }
@@ -142,12 +148,12 @@ void early_reflections(const SfxFx& fx, f32 fs, std::vector<f32>& io) {
 
 } // namespace
 
-void apply_fx(const SfxFx& fx, f32 fs, std::vector<f32>& io) {
+void apply_fx(const SfxFx& fx, f32 fs, std::vector<f32>& io, Rng* var) {
     if (io.empty()) return;
     if (fx.subharmonic > 0.0f) subharmonic(fx, fs, io);
     if (fx.drive > 0.0f) saturate(fx, io);
     if (fx.compress) compress(fx, fs, io);
-    if (fx.room_wet > 0.0f) early_reflections(fx, fs, io);
+    if (fx.room_wet > 0.0f) early_reflections(fx, fs, io, var);
 }
 
 } // namespace yr::audio_gen::detail2

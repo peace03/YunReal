@@ -9,6 +9,11 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <bit>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <chrono>
 #include <cmath>
 #include <set>
 
@@ -180,4 +185,143 @@ TEST_CASE("Analysis-by-Synthesis recovers the reference modes", "[audio_gen][sfx
     REQUIRE(load_sfx_v2_preset_json(modal_material_to_json(original))); // restore
     CHECK_FALSE(load_sfx_v2_preset_json(R"({"name":"x","bogus_key":1})"));
     CHECK_FALSE(load_sfx_v2_preset_json("{not json"));
+}
+
+// Item 226: raw float PCM hashes of every v1 / v2 / modal render, to prove the v2.1 flag changes nothing
+// when off. Hidden; writes to YR_SFX_DUMP.
+TEST_CASE("dump PCM hashes", "[.dump]") {
+    const char* path = std::getenv("YR_SFX_DUMP");
+    REQUIRE(path != nullptr);
+    std::ofstream out(path, std::ios::binary);
+    const auto put = [&](const std::string& name, const std::vector<f32>& v) {
+        u64 h = 1469598103934665603ull;
+        for (const f32 s : v) h = (h ^ std::bit_cast<u32>(s)) * 1099511628211ull;
+        out << name << ' ' << v.size() << ' ' << h << '\n';
+    };
+    for (const auto& preset : sfx_v2_presets()) {
+        for (u64 seed : {1ull, 2ull, 3ull}) {
+            auto p = sfx_v2_from_prompt(preset.keywords.front(), seed);
+            REQUIRE(p);
+            auto pcm = render_sfx_v2(*p, 48000, seed);
+            REQUIRE(pcm);
+            put("v2_" + preset.name + std::to_string(seed), pcm->samples);
+        }
+    }
+    for (const auto& m : modal_materials()) {
+        const ModalImpact im{.material = m.name, .impulse = 8.0f, .speed = 3.0f, .seed = 2};
+        auto pcm = render_modal_impact(im);
+        REQUIRE(pcm);
+        put("modal_" + m.name, pcm->samples);
+    }
+    for (const auto& k : sfx_keywords()) {
+        auto recipe = recipe_from_prompt(k.keyword, 2);
+        REQUIRE(recipe);
+        auto pcm = render_sfx(*recipe, 48000, 2);
+        REQUIRE(pcm);
+        put("v1_" + std::string(k.keyword), pcm->samples);
+    }
+}
+
+TEST_CASE("v2.1 keeps the gate, stays deterministic and matches v2 closely for dense metal", "[audio_gen][sfx_v21]") {
+    for (const auto& preset : sfx_v2_presets()) {
+        for (u64 seed : {1ull, 2ull, 3ull, 4ull, 5ull}) {
+            auto p = sfx_v2_from_prompt(preset.keywords.front(), seed);
+            REQUIRE(p);
+            auto gen = generate_sfx_v2(*p, seed, {.max_attempts = 1, .use_cache = false, .sfx_v21 = true});
+            REQUIRE(gen);
+            std::string why;
+            for (const auto& f : gen->attempts.back().final_report.failures) why += f + " ";
+            INFO(preset.name << " seed " << seed << ": " << why);
+            CHECK(gen->pass);
+        }
+    }
+    auto p = sfx_v2_from_prompt("explosion", 2);
+    REQUIRE(p);
+    auto a = render_sfx_v2(*p, 48000, 2, true), b = render_sfx_v2(*p, 48000, 2, true);
+    REQUIRE((a && b));
+    CHECK(a->samples == b->samples);
+    // Multirate + culling only drop what is masked: the difference to v2 stays well below the signal.
+    for (const char* mat : {"metal", "wood", "glass", "concrete"}) {
+        ModalImpact im{.material = mat, .impulse = 8.0f, .speed = 3.0f, .seed = 2};
+        auto v2 = render_modal_impact(im);
+        im.v21 = true;
+        auto v21 = render_modal_impact(im);
+        REQUIRE((v2 && v21));
+        REQUIRE(v2->samples.size() == v21->samples.size());
+        f64 err = 0.0, sig = 0.0;
+        for (usize i = 0; i < v2->samples.size(); ++i) {
+            const f64 d = static_cast<f64>(v2->samples[i]) - v21->samples[i];
+            err += d * d;
+            sig += static_cast<f64>(v2->samples[i]) * v2->samples[i];
+        }
+        const f64 snr = 10.0 * std::log10(sig / (err + 1e-30));
+        WARN(mat << " v2.1 vs v2 SNR " << snr << " dB");
+        CHECK(snr > 20.0);
+        auto voice = ModalVoice::create(im);
+        REQUIRE(voice);
+        std::vector<f32> streamed, buf(333);
+        for (;;) {
+            const u32 n = (*voice)->render(buf.data(), 333);
+            streamed.insert(streamed.end(), buf.begin(), buf.begin() + n);
+            if (n < buf.size()) break;
+        }
+        CHECK(streamed == v21->samples);
+    }
+    CHECK(parse_modal_clip("modal:metal?v21=1")->v21);
+}
+
+// Writes v2 / v2.1 listening WAVs and timing to YR_SFX_OUT (hidden; release build).
+TEST_CASE("f1b measure", "[.f1b]") {
+    const char* dir = std::getenv("YR_SFX_OUT");
+    REQUIRE(dir != nullptr);
+    const std::filesystem::path root(dir);
+    std::filesystem::create_directories(root);
+    using clock = std::chrono::steady_clock;
+    const auto ms = [](clock::time_point t0) { return std::chrono::duration<f64, std::milli>(clock::now() - t0).count(); };
+    const auto pct = [](std::vector<f64> v, f64 q) {
+        std::ranges::sort(v);
+        return v[(std::min)(v.size() - 1, static_cast<usize>(q * static_cast<f64>(v.size())))];
+    };
+    std::ofstream log(root / "timing.txt");
+    for (const auto& k : sfx_keywords()) { // v1 baseline of the repeat-correlation target
+        for (u64 seed = 1; seed <= 5; ++seed) {
+            auto recipe = recipe_from_prompt(k.keyword, seed);
+            REQUIRE(recipe);
+            auto gen = generate_sfx(*recipe, seed, {.use_cache = false});
+            REQUIRE(gen);
+            REQUIRE(write_wav(root / ("v1_" + k.recipe + "_s" + std::to_string(seed) + ".wav"), gen->pcm, false));
+        }
+    }
+    for (const bool v21 : {false, true}) {
+        const std::string tag = v21 ? "v21" : "v2";
+        std::vector<f64> gen_ms;
+        for (const auto& preset : sfx_v2_presets()) {
+            for (u64 seed = 1; seed <= 5; ++seed) {
+                auto p = sfx_v2_from_prompt(preset.keywords.front(), seed);
+                REQUIRE(p);
+                const auto t0 = clock::now();
+                auto gen = generate_sfx_v2(*p, seed, {.use_cache = false, .sfx_v21 = v21});
+                REQUIRE(gen);
+                REQUIRE(write_wav(root / (tag + "_" + preset.name + "_s" + std::to_string(seed) + ".wav"), gen->pcm, false));
+                gen_ms.push_back(ms(t0));
+                CHECK(gen->pass);
+            }
+        }
+        log << "generate " << tag << " p50 " << pct(gen_ms, 0.5) << " p99 " << pct(gen_ms, 0.99) << " n " << gen_ms.size() << '\n';
+        for (const auto& m : modal_materials()) {
+            const ModalImpact im{.material = m.name, .impulse = 8.0f, .speed = 3.0f, .v21 = v21};
+            std::vector<f64> t;
+            for (int i = 0; i < 1000; ++i) {
+                const auto t0 = clock::now();
+                auto pcm = render_modal_impact(im);
+                t.push_back(ms(t0));
+                REQUIRE(pcm);
+                if (i == 0) {
+                    finish_pcm(*pcm);
+                    REQUIRE(write_wav(root / (tag + "_modal_" + m.name + ".wav"), *pcm, false));
+                }
+            }
+            log << "modal " << tag << ' ' << m.name << " p50 " << pct(t, 0.5) << " p99 " << pct(t, 0.99) << '\n';
+        }
+    }
 }

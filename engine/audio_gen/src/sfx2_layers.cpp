@@ -45,11 +45,15 @@ void transient(const SfxLayer& l, f32 fs, Rng& rng, f32* o, usize n) {
     }
 }
 
-void sub(const SfxLayer& l, f32 fs, f32* o, usize n) {
-    f64 ph = 0.0;
+void sub(const SfxLayer& l, f32 fs, f32* o, usize n, const LayerVar* var) {
+    f64 ph = var != nullptr ? var->phase : 0.0f;
+    Rng rng(var != nullptr ? var->seed : 1);
+    SmoothNoise wobble;
     for (usize i = 0; i < n; ++i) {
         const f32 t = static_cast<f32>(i) / fs;
-        ph += sweep(t, l.hz > 0.0f ? l.hz : 60.0f, l.end_hz, l.sweep_ms * 1e-3f) / fs;
+        f32 hz = sweep(t, l.hz > 0.0f ? l.hz : 60.0f, l.end_hz, l.sweep_ms * 1e-3f);
+        if (var != nullptr) hz *= 1.0f + var->wobble_depth * wobble.run(rng, var->wobble_hz, fs);
+        ph += hz / fs;
         o[i] += std::sin(kTwoPi * static_cast<f32>(ph - std::floor(ph))) *
                 ahd(t, (std::max)(l.attack_ms, 1.0f) * 1e-3f, l.hold_ms * 1e-3f, l.decay_ms * 1e-3f);
     }
@@ -117,13 +121,13 @@ void tone(const SfxLayer& l, f32 fs, f32* o, usize n) {
     }
 }
 
-void modal(const SfxLayer& l, f32 fs, Rng& rng, u64 seed, std::vector<f32>& tmp) {
+void modal(const SfxLayer& l, f32 fs, Rng& rng, u64 seed, std::vector<f32>& tmp, bool v21) {
     const ModalMaterial* m = find_modal_material(l.material.empty() ? "metal" : l.material);
     if (m == nullptr) return;
     f32 at = 0.0f, gap = l.interval_ms * 1e-3f, strength = l.strength, speed = l.speed;
     for (u32 s = 0; s < (std::max)(l.strikes, 1u); ++s) {
         ModalImpact im{.material = m->name, .speed = speed, .size = l.size, .position = std::clamp(l.position + 0.12f * white(rng), 0.05f, 0.95f),
-                       .strength = strength, .modes = l.modes, .seed = seed + s * 131u};
+                       .strength = strength, .modes = l.modes, .seed = seed + s * 131u, .v21 = v21};
         if (auto bank = build_modal_bank(im, fs)) {
             render_modal_bank(*bank, *m, fs, im.seed, tmp, static_cast<usize>(at * fs));
         }
@@ -135,7 +139,7 @@ void modal(const SfxLayer& l, f32 fs, Rng& rng, u64 seed, std::vector<f32>& tmp)
     }
 }
 
-void grains(const SfxLayer& l, f32 fs, Rng& rng, u64 seed, std::vector<f32>& tmp, usize n) {
+void grains(const SfxLayer& l, f32 fs, Rng& rng, u64 seed, std::vector<f32>& tmp, usize n, bool v21) {
     const f32 len_s = static_cast<f32>(n) / fs;
     const ModalMaterial* m = l.grain == "modal" ? find_modal_material(l.material.empty() ? "stone" : l.material) : nullptr;
     f32 t = 0.0f;
@@ -156,7 +160,7 @@ void grains(const SfxLayer& l, f32 fs, Rng& rng, u64 seed, std::vector<f32>& tmp
         if (m != nullptr) {
             const f32 size = m->ref_size_m * m->base_hz / hz;
             ModalImpact im{.material = m->name, .speed = 1.0f + 3.0f * rng.next_f32(), .size = size,
-                           .position = rng.next_f32(), .strength = 0.15f + 0.6f * gain, .modes = 12, .seed = seed + count * 7u};
+                           .position = rng.next_f32(), .strength = 0.15f + 0.6f * gain, .modes = 12, .seed = seed + count * 7u, .v21 = v21};
             if (auto bank = build_modal_bank(im, fs)) {
                 for (f32& d : bank->decay) d = (std::max)(d, 3.0f / (std::max)(dur, 1e-3f));
                 bank->seconds = (std::min)(bank->seconds, (std::max)(dur * 2.5f, 0.02f));
@@ -186,7 +190,7 @@ void grains(const SfxLayer& l, f32 fs, Rng& rng, u64 seed, std::vector<f32>& tmp
 
 } // namespace
 
-void render_layer(const SfxLayer& l, f32 fs, Rng& rng, u64 seed, std::vector<f32>& out) {
+void render_layer(const SfxLayer& l, f32 fs, Rng& rng, u64 seed, std::vector<f32>& out, const LayerVar* var) {
     const usize start = static_cast<usize>((std::max)(l.at_s, 0.0f) * fs);
     if (start >= out.size()) return;
     const usize avail = out.size() - start;
@@ -194,11 +198,11 @@ void render_layer(const SfxLayer& l, f32 fs, Rng& rng, u64 seed, std::vector<f32
     thread_local std::vector<f32> tmp;
     tmp.assign(avail, 0.0f);
     if (l.type == "transient") transient(l, fs, rng, tmp.data(), n);
-    else if (l.type == "sub") sub(l, fs, tmp.data(), n);
+    else if (l.type == "sub") sub(l, fs, tmp.data(), n, var);
     else if (l.type == "noise") noise(l, fs, rng, tmp.data(), n);
     else if (l.type == "tone") tone(l, fs, tmp.data(), n);
-    else if (l.type == "modal") modal(l, fs, rng, seed, tmp);
-    else if (l.type == "grains") grains(l, fs, rng, seed, tmp, n);
+    else if (l.type == "modal") modal(l, fs, rng, seed, tmp, var != nullptr);
+    else if (l.type == "grains") grains(l, fs, rng, seed, tmp, n, var != nullptr);
     else if (l.type == "friction") render_friction(l, fs, rng, tmp, 0, n);
     else if (l.type == "scrape") render_scrape(l, fs, rng, tmp, 0, n);
     else if (l.type == "flow") render_flow(l, fs, rng, tmp, 0, n);

@@ -82,6 +82,7 @@ struct SfxParams {
     std::optional<ag::SfxRecipe> recipe;
     u32 version = 1;                        ///< item 219: 2 = v2 (modal / layered / fx chain)
     std::optional<ag::SfxPresetV2> preset;  ///< v2 explicit preset (instead of the prompt)
+    bool v21 = false;                       ///< item 226: v2.1 options (version 2 only)
     u64 seed = 1;
     std::string output_path;
     u32 max_attempts = 3;
@@ -198,14 +199,16 @@ void register_audio_gen_tools(IMcpToolRegistry& registry, const McpEngineHooks& 
                            "presets instead (modal materials, transient / body / tail layers, saturation, 3-band "
                            "compressor, early reflections; extra keywords door creak, glass break, casing drop, hydraulic "
                            "door, gunshot, metal scrape, steam; material words metal / wood / glass / stone / concrete / "
-                           "brass) or an explicit v2 preset.",
+                           "brass) or an explicit v2 preset. Item 226: v21 = true adds the v2.1 options (per-seed variation, "
+                           "richer casing / chime modes, faster metal).",
             .input_schema_json =
-                R"({"type":"object","properties":{"prompt":{"type":"string"},"recipe":{"type":"object"},"seed":{"type":"integer","minimum":0,"default":1},"output_path":{"type":"string"},"max_attempts":{"type":"integer","minimum":1,"maximum":8,"default":3},"use_cache":{"type":"boolean","default":true},"inject_faults":{"type":"array","items":{"type":"string","enum":["","silence","clip","over_level"]}},"version":{"type":"integer","enum":[1,2],"default":1},"preset":{"type":"object"}}})",
+                R"({"type":"object","properties":{"prompt":{"type":"string"},"recipe":{"type":"object"},"seed":{"type":"integer","minimum":0,"default":1},"output_path":{"type":"string"},"max_attempts":{"type":"integer","minimum":1,"maximum":8,"default":3},"use_cache":{"type":"boolean","default":true},"inject_faults":{"type":"array","items":{"type":"string","enum":["","silence","clip","over_level"]}},"version":{"type":"integer","enum":[1,2],"default":1},"preset":{"type":"object"},"v21":{"type":"boolean","default":false}}})",
         },
         [hooks, scene_dir](std::string_view params_json) -> Result<std::string> {
             auto p = parse_params<SfxParams>(params_json, "audio.generate_sfx");
             if (!p) return std::unexpected(p.error());
-            const ag::GenerateOptions opts{.max_attempts = p->max_attempts, .use_cache = p->use_cache, .inject_faults = p->inject_faults};
+            const ag::GenerateOptions opts{.max_attempts = p->max_attempts, .use_cache = p->use_cache, .inject_faults = p->inject_faults,
+                                           .sfx_v21 = p->v21};
             if (p->version == 2) {
                 ag::SfxPresetV2 preset;
                 if (p->preset) {

@@ -66,6 +66,7 @@ struct ModalImpact {
     f32 strength = -1.0f;      ///< 0..1 override; < 0 = from impulse (log scale, 0.5 .. 60 N*s)
     u32 modes = 0;             ///< 0 = material default (clamped 8 .. 128)
     u64 seed = 1;
+    bool v21 = false;          ///< item 226: multirate + masked-mode culling; sparse tables get richer
 };
 
 /// One layer of a v2 recipe. `type` selects the generator; unused fields are ignored.
@@ -176,7 +177,8 @@ struct SfxPresetV2 {
 // ---- rendering -------------------------------------------------------------------------------
 
 /// Renders a v2 recipe (mono). Raw output: no normalisation (see finish_pcm).
-[[nodiscard]] Result<audio::PcmSnapshot> render_sfx_v2(const SfxPresetV2& preset, u32 sample_rate = 48000, u64 seed = 1);
+[[nodiscard]] Result<audio::PcmSnapshot> render_sfx_v2(const SfxPresetV2& preset, u32 sample_rate = 48000, u64 seed = 1,
+                                                     bool v21 = false); ///< v21: item 226 per-seed variation
 
 /// Mode bank of one impact (frequencies Hz, decay 1/s, amplitudes) after the exciter filter.
 struct ModalBank {
@@ -186,6 +188,7 @@ struct ModalBank {
     f32 seconds = 0.0f;     ///< render length (cap or -70 dB)
     f32 contact_s = 0.0f;   ///< Hertz contact time
     f32 strength = 0.0f;
+    bool v21 = false;       ///< one-shot renders through the v2.1 path
 };
 [[nodiscard]] Result<ModalBank> build_modal_bank(const ModalImpact& impact, f32 sample_rate);
 /// Whole one-shot impact (mode bank + contact noise), mono. Adds into `out` from `offset`.
@@ -215,7 +218,7 @@ private:
     std::unique_ptr<State> s_;
 };
 
-/// "modal:<material>[?impulse=..&speed=..&mass=..&size=..&strength=..&position=..&modes=..&seed=..]".
+/// "modal:<material>[?impulse=..&speed=..&mass=..&size=..&strength=..&position=..&modes=..&seed=..&v21=1]".
 [[nodiscard]] Result<ModalImpact> parse_modal_clip(std::string_view clip);
 
 // ---- Analysis-by-Synthesis -------------------------------------------------------------------

@@ -208,6 +208,7 @@ Result<ModalBank> build_modal_bank(const ModalImpact& im, f32 fs) {
         if (bank.amp[k] > amax * level * 3.2e-4f) longest = (std::max)(longest, std::log(bank.amp[k] / (amax * level * 3.2e-4f)) / bank.decay[k]);
     }
     bank.seconds = std::clamp(longest, 0.05f, m->max_seconds);
+    bank.v21 = im.v21;
     return bank;
 }
 
@@ -224,21 +225,27 @@ ModalRender prepare_modal(const ModalBank& bank, const ModalMaterial& material, 
         if (run.chunks > 0) r.runs.push_back(run);
     }
     std::ranges::sort(r.runs, std::greater{}, &ModeRun::chunks); // groups of similar length (AVX2 path)
-    // Contact noise: a high-passed burst over a few contact times (the "click" of the strike).
+    r.noise = contact_noise(bank, material, fs, seed, r.frames);
+    return r;
+}
+
+// Contact noise: a high-passed burst over a few contact times (the "click" of the strike).
+std::vector<f32> contact_noise(const ModalBank& bank, const ModalMaterial& material, f32 fs, u64 seed, usize frames) {
+    std::vector<f32> noise;
     if (material.contact_noise > 0.0f) {
         Rng rng(seed * 0xD1B54A32D192ED03ull + 3);
         dsp2::Biquad hp;
         hp.set(fs, material.noise_hp_hz, 0.7f, 1);
         const f32 dur = (std::max)(bank.contact_s * 4.0f, 0.0015f);
-        const usize nn = (std::min)(r.frames, static_cast<usize>(dur * 5.0f * fs));
+        const usize nn = (std::min)(frames, static_cast<usize>(dur * 5.0f * fs));
         const f32 g = material.contact_noise * (0.2f + 0.8f * bank.strength) * (0.12f + 0.88f * std::pow(bank.strength, 0.8f));
-        r.noise.resize(nn);
+        noise.resize(nn);
         for (usize i = 0; i < nn; ++i) {
             const f32 t = static_cast<f32>(i) / fs;
-            r.noise[i] = g * hp.run(dsp2::white(rng)) * std::exp(-t / dur) * (std::min)(1.0f, t * fs / 8.0f);
+            noise[i] = g * hp.run(dsp2::white(rng)) * std::exp(-t / dur) * (std::min)(1.0f, t * fs / 8.0f);
         }
     }
-    return r;
+    return noise;
 }
 
 void render_modal_frames(ModalRender& r, usize pos, usize n, f32* out, f32 fs) {
@@ -261,6 +268,13 @@ void render_modal_frames(ModalRender& r, usize pos, usize n, f32* out, f32 fs) {
 
 void render_modal_bank(const ModalBank& bank, const ModalMaterial& material, f32 fs, u64 seed, std::vector<f32>& out,
                        usize offset) {
+    if (bank.v21) {
+        thread_local std::vector<f32> whole;
+        render_modal_v21(bank, material, fs, seed, whole);
+        if (out.size() < offset + whole.size()) out.resize(offset + whole.size(), 0.0f);
+        for (usize i = 0; i < whole.size(); ++i) out[offset + i] += whole[i];
+        return;
+    }
     ModalRender r = prepare_modal(bank, material, fs, seed);
     const usize len = r.frames;
     if (out.size() < offset + len) out.resize(offset + len, 0.0f);
@@ -278,6 +292,7 @@ struct ModalVoice::State {
     std::array<f32, kModalVoiceBlock> block{};
     usize block_used = kModalVoiceBlock;   ///< consumed frames of `block`
     usize block_valid = 0;
+    std::vector<f32> whole;                ///< v2.1: pre-rendered one-shot (render() copies it out)
 };
 
 ModalVoice::ModalVoice() : s_(std::make_unique<State>()) {}
@@ -288,7 +303,12 @@ Result<std::unique_ptr<ModalVoice>> ModalVoice::create(const ModalImpact& impact
     auto bank = build_modal_bank(impact, fs);
     if (!bank) return std::unexpected(bank.error());
     std::unique_ptr<ModalVoice> v(new ModalVoice());
-    v->s_->render = prepare_modal(*bank, *find_modal_material(impact.material), fs, impact.seed);
+    if (bank->v21) {
+        render_modal_v21(*bank, *find_modal_material(impact.material), fs, impact.seed, v->s_->whole);
+        v->s_->render.frames = v->s_->whole.size();
+    } else {
+        v->s_->render = prepare_modal(*bank, *find_modal_material(impact.material), fs, impact.seed);
+    }
     v->s_->fs = fs;
     return v;
 }
@@ -297,6 +317,12 @@ usize ModalVoice::total_frames() const { return s_->render.frames; }
 
 u32 ModalVoice::render(f32* mono, u32 frames) {
     State& s = *s_;
+    if (!s.whole.empty()) {
+        const u32 n = static_cast<u32>((std::min)(static_cast<usize>(frames), s.whole.size() - s.pos));
+        std::copy_n(s.whole.data() + s.pos, n, mono);
+        s.pos += n;
+        return n;
+    }
     u32 written = 0;
     while (written < frames) {
         if (s.block_used >= s.block_valid) {
@@ -320,7 +346,11 @@ Result<audio::PcmSnapshot> render_modal_impact(const ModalImpact& impact, u32 sa
     if (!bank) return std::unexpected(bank.error());
     const ModalMaterial* m = find_modal_material(impact.material);
     std::vector<f32> buf;
-    render_modal_bank(*bank, *m, fs, impact.seed, buf, 0);
+    if (bank->v21) {
+        render_modal_v21(*bank, *m, fs, impact.seed, buf); // straight into the result (one allocation)
+    } else {
+        render_modal_bank(*bank, *m, fs, impact.seed, buf, 0);
+    }
     return audio::PcmSnapshot{.sample_rate = sample_rate, .channels = 1, .samples = std::move(buf)};
 }
 
@@ -356,6 +386,7 @@ Result<ModalImpact> parse_modal_clip(std::string_view clip) {
         else if (k == "strength") im.strength = f;
         else if (k == "modes") im.modes = static_cast<u32>(std::clamp(value, 0.0, 128.0));
         else if (k == "seed") im.seed = static_cast<u64>((std::max)(value, 0.0));
+        else if (k == "v21") im.v21 = value != 0.0;
         else return make_error(ErrorCode::InvalidArgument, "Unknown modal clip parameter.", std::string(k));
     }
     return im;
