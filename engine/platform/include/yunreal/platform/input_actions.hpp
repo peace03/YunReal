@@ -14,10 +14,23 @@
 namespace yr::platform {
 
 /// Button: held / pressed-this-step. Axis: [-1, 1]. Delta: look movement consumed once per step.
-enum class ActionKind : u8 { Button, Axis, Delta };
+/// Axis2: two axes; a ">y" binding suffix (swizzle) routes a source to y, e.g. "key:w>y".
+enum class ActionKind : u8 { Button, Axis, Delta, Axis2 };
+/// Button actions only. Down = held / press edge. Tap, Hold and DoubleTap are timed in simulation
+/// steps (InputSettings::step_dt) and become visible on the step after they complete.
+enum class Trigger : u8 { Down, Tap, Hold, DoubleTap };
+
+/// Context stack priorities (a higher layer wins a shared binding): UI > cutscene > vehicle > movement.
+namespace input_priority {
+inline constexpr i32 kMovement = 0;
+inline constexpr i32 kVehicle = 10;
+inline constexpr i32 kCutscene = 20;
+inline constexpr i32 kUi = 30;
+} // namespace input_priority
 enum class InputDevice : u8 { KeyboardMouse, Gamepad };
 
 /// Binding strings:
+///   A&B                      chord: every part held, e.g. "pad:leftshoulder&pad:a"
 ///   key:<name>              Event::key_name ("w", "space", "shift" = either shift, "ctrl", "alt")
 ///   mouse:left|right|middle buttons;  mouse:x | mouse:y  relative motion (Delta only)
 ///   pad:<button>            a b x y back guide start leftstick rightstick leftshoulder
@@ -29,6 +42,10 @@ struct ActionDef {
     std::string name;
     ActionKind kind = ActionKind::Button;
     std::vector<std::string> bindings;
+    Trigger trigger = Trigger::Down;
+    f32 trigger_s = 0.0f; ///< max tap / min hold / max double-tap gap in seconds; 0 = 0.2 / 0.5 / 0.3
+    f32 curve = 1.0f;     ///< sensitivity curve sign(v)*|v|^curve (Axis, Axis2)
+    f32 scale = 1.0f;     ///< multiplier (Axis, Axis2, Delta)
 };
 
 struct InputSettings {
@@ -62,7 +79,9 @@ struct RebindResult {
     bool cancelled = false;
 };
 
-/// Raw platform events -> named actions. SDL-free; one active context at a time.
+/// Raw platform events -> named actions. SDL-free. One base context (set_context) plus pushed layers;
+/// a name resolves in the highest layer that defines it, and a binding used by a higher layer is
+/// masked in the layers below.
 /// Per simulation step: read actions, then end_step() (edges and deltas are consumed there,
 /// so a frame with no step accumulates and a frame with two steps sees them once).
 class InputActionSystem {
@@ -74,6 +93,12 @@ public:
     /// Switches the active context. Buttons held at the switch must be released first.
     void set_context(std::string_view context);
     [[nodiscard]] const std::string& context() const noexcept { return context_; }
+    /// Adds (or moves) a layer above the base context. Equal priority: the later push wins.
+    /// block_lower hides every action below this layer (modal UI). Held buttons must be released first.
+    void push_context(std::string_view context, i32 priority, bool block_lower = false);
+    void pop_context(std::string_view context);
+    /// Active layers, highest first; the base context is last.
+    [[nodiscard]] std::vector<std::string> context_stack() const;
 
     void handle_event(const Event& ev);
     void end_step();
@@ -81,6 +106,7 @@ public:
     [[nodiscard]] bool action(std::string_view name) const;
     [[nodiscard]] bool action_pressed(std::string_view name) const;
     [[nodiscard]] f32 action_axis(std::string_view name) const;
+    [[nodiscard]] Vec2 action_axis2(std::string_view name) const;
     [[nodiscard]] InputDevice last_device() const noexcept { return last_device_; }
     [[nodiscard]] std::vector<std::string> bindings_of(std::string_view name) const;
 
@@ -113,7 +139,31 @@ private:
     };
     using Bindings = std::map<std::string, std::vector<std::string>, std::less<>>;
 
-    [[nodiscard]] const ActionDef* find(std::string_view name) const;
+    struct Layer {
+        std::string context;
+        i32 priority = 0;
+        bool block_lower = false;
+    };
+    struct Found {
+        const std::string* context = nullptr;
+        const ActionDef* def = nullptr;
+        usize layer = 0; ///< index into layers_; layers_.size() = base context
+    };
+    struct TriggerState {
+        f32 held_s = 0.0f;
+        f32 since_tap_s = 1.0e9f;
+        bool down = false;
+        bool held_fired = false;
+        bool fired = false; ///< completed last step (visible until end_step)
+    };
+    [[nodiscard]] Found find(std::string_view name) const;
+    [[nodiscard]] bool masked(std::string_view source, usize layer) const;
+    [[nodiscard]] bool binding_held(std::string_view binding, usize layer) const;
+    [[nodiscard]] bool binding_pressed(std::string_view binding, usize layer) const;
+    [[nodiscard]] f32 binding_analog(std::string_view binding, usize layer) const;
+    [[nodiscard]] Vec2 sum_bindings(const Found& f) const;
+    void suppress_held();
+    void advance_triggers();
     [[nodiscard]] const std::vector<std::string>& effective(std::string_view context, const ActionDef& def) const;
     [[nodiscard]] bool held(std::string_view source) const;
     [[nodiscard]] f32 analog(std::string_view source) const;
@@ -129,6 +179,8 @@ private:
     std::map<std::string, std::vector<ActionDef>, std::less<>> contexts_;
     std::map<std::string, Bindings, std::less<>> overrides_;
     std::string context_;
+    std::vector<Layer> layers_; ///< highest priority first
+    std::map<std::string, TriggerState, std::less<>> triggers_; ///< "context/action"
     std::set<std::string, std::less<>> keys_held_;
     std::map<u32, Pad> pads_;
     std::optional<u32> active_pad_;

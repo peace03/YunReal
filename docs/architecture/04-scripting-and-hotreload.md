@@ -37,6 +37,14 @@ export function onDestroy(self: Entity): void {}
 - `ctx.getMouse().dx/dy`는 원시값을 유지하고, 감도·Y 반전은 `delta` 액션에만 적용됩니다.
 - 헤드리스·MCP는 입력이 없으므로 `false` / `0` / `"keyboard_mouse"`입니다.
 
+### 2.2.1 컨텍스트 스택·트리거·모디파이어 (항목 234, C++)
+
+- `InputActionSystem::push_context(name, priority, block_lower)` / `pop_context(name)`: `set_context`의 기본 컨텍스트 위에 계층을 쌓습니다. 우선순위는 `platform::input_priority`의 `kUi`(30) > `kCutscene`(20) > `kVehicle`(10) > `kMovement`(0)이고, 같은 값이면 나중에 push한 쪽이 이깁니다. 먼저 `define(name, …)`으로 액션을 등록해야 합니다.
+- 액션 이름은 그 이름을 정의한 가장 높은 계층에서 해석합니다. 상위 계층이 쓴 바인딩은 하위 계층에서 가려집니다. `block_lower = true`(모달 UI)면 아래 계층 전체가 꺼집니다. push·pop 때 누르고 있던 버튼은 한 번 떼야 다시 동작합니다.
+- `ActionDef::trigger`: `Down`(기본)·`Tap`·`Hold`·`DoubleTap`, `trigger_s`(0이면 0.2 / 0.5 / 0.3 s). 시간은 시뮬레이션 스텝(`settings.step_dt`)으로 재며, 완료된 다음 스텝에서 `action_pressed`가 참입니다.
+- 바인딩 `"A&B"`는 코드(chord)입니다. 코드 구성 키를 따로 쓰는 액션은 막지 않습니다.
+- 모디파이어: `ActionKind::Axis2` + 바인딩 접미사 `>y`(swizzle, 예: `"key:w>y"`), `curve`(감도 곡선 `sign(v)·|v|^curve`, Axis/Axis2), `scale`. 2D 값은 `action_axis2`.
+
 ### 2.3 세이브·설정 API (`ctx.save`, `ctx.settings`, ECR-U07)
 - 저장 위치: `%LOCALAPPDATA%/<project name>/saves/<slot>.sav.json`, `settings.json`. 테스트는 `YR_USER_DATA_DIR`로 루트를 바꿉니다. 프로젝트 이름과 슬롯은 `^[A-Za-z0-9_-]{1,64}$`이고 예약 장치명은 거부합니다.
 - 연결 조건: 매니페스트 `name`이 유효하고 창 모드이거나, 헤드리스에서 `YR_USER_DATA_DIR`가 있을 때만 연결합니다. `--scene` 단독 실행, 일반 헤드리스, MCP는 연결하지 않아 결정론을 지킵니다(`write` → `false`, `read` → `undefined`, `get` → 기본값).

@@ -312,3 +312,106 @@ TEST_CASE("Input I2b: disconnect clears every pad state and late events cannot r
     CHECK(in.action_pressed("jump"));
     CHECK(in.last_device() == InputDevice::Gamepad);
 }
+
+TEST_CASE("Input context stack: UI > cutscene > vehicle > movement", "[input_actions][context_stack]") {
+    InputActionSystem in = movement_system();
+    in.define("vehicle", {{.name = "boost", .bindings = {"key:space"}}});
+    in.define("ui", {{.name = "accept", .bindings = {"key:space", "pad:a"}}});
+    in.set_context("movement");
+
+    in.push_context("vehicle", input_priority::kVehicle);
+    in.handle_event(key("space", true));
+    CHECK(in.action_pressed("boost"));
+    CHECK_FALSE(in.action("jump")); // the shared binding is consumed by the higher layer
+    in.handle_event(key("d", true));
+    CHECK(in.action_axis("move_x") == 1.0f); // unclaimed bindings fall through
+    in.handle_event(key("space", false));
+    in.handle_event(key("d", false));
+    in.end_step();
+
+    in.push_context("ui", input_priority::kUi, true);
+    CHECK(in.context_stack() == std::vector<std::string>{"ui", "vehicle", "movement"});
+    in.handle_event(key("space", true));
+    CHECK(in.action_pressed("accept"));
+    CHECK_FALSE(in.action("boost"));
+    in.handle_event(key("d", true));
+    CHECK(in.action_axis("move_x") == 0.0f); // a modal layer blocks everything below
+    in.pop_context("ui");
+    CHECK_FALSE(in.action("boost"));        // held across the switch: release first
+    CHECK(in.action_axis("move_x") == 0.0f);
+    in.handle_event(key("space", false));
+    in.handle_event(key("space", true));
+    CHECK(in.action_pressed("boost"));
+}
+
+TEST_CASE("Input triggers: tap, hold, double tap, chord", "[input_actions][context_stack]") {
+    InputActionSystem in;
+    in.settings.step_dt = 0.1f;
+    in.define("movement", {
+        {.name = "tap", .bindings = {"key:t"}, .trigger = Trigger::Tap},
+        {.name = "hold", .bindings = {"key:h"}, .trigger = Trigger::Hold, .trigger_s = 0.3f},
+        {.name = "double", .bindings = {"key:g"}, .trigger = Trigger::DoubleTap},
+        {.name = "chord", .bindings = {"key:ctrl&key:s"}},
+    });
+    const auto steps = [&](int n) { for (int i = 0; i < n; ++i) in.end_step(); };
+    const auto tap = [&](const char* k) { in.handle_event(key(k, true)); in.handle_event(key(k, false)); };
+
+    tap("t");
+    in.end_step();
+    CHECK(in.action_pressed("tap"));
+    in.end_step();
+    CHECK_FALSE(in.action_pressed("tap"));
+    in.handle_event(key("t", true));
+    steps(5);
+    in.handle_event(key("t", false));
+    in.end_step();
+    CHECK_FALSE(in.action_pressed("tap")); // held too long
+
+    in.handle_event(key("h", true));
+    steps(2);
+    CHECK_FALSE(in.action("hold"));
+    in.end_step();
+    CHECK(in.action_pressed("hold"));
+    in.end_step();
+    CHECK_FALSE(in.action_pressed("hold")); // fires once
+    CHECK(in.action("hold"));               // and stays on until released
+    in.handle_event(key("h", false));
+    in.end_step();
+    CHECK_FALSE(in.action("hold"));
+
+    tap("g");
+    in.end_step();
+    CHECK_FALSE(in.action_pressed("double"));
+    tap("g");
+    in.end_step();
+    CHECK(in.action_pressed("double"));
+    steps(10);
+    tap("g");
+    in.end_step();
+    CHECK_FALSE(in.action_pressed("double"));
+
+    in.handle_event(key("left ctrl", true));
+    CHECK_FALSE(in.action("chord"));
+    in.handle_event(key("s", true));
+    CHECK(in.action_pressed("chord"));
+}
+
+TEST_CASE("Input modifiers: swizzle, curve, scale", "[input_actions][context_stack]") {
+    InputActionSystem in;
+    in.define("movement", {
+        {.name = "move", .kind = ActionKind::Axis2,
+         .bindings = {"-key:a", "key:d", "key:w>y", "-key:s>y", "pad:leftx", "-pad:lefty>y"}},
+        {.name = "soft", .kind = ActionKind::Axis, .bindings = {"pad:rightx"}, .curve = 2.0f, .scale = 3.0f},
+    });
+    in.handle_event(Event{.type = EventType::GamepadConnected, .gamepad_id = 1});
+    in.handle_event(key("w", true));
+    in.handle_event(key("a", true));
+    CHECK(in.action_axis2("move") == Vec2(-1.0f, 1.0f));
+    in.handle_event(key("w", false));
+    in.handle_event(key("a", false));
+    in.handle_event(pad_axis(GamepadAxis::LeftY, -1.0f)); // stick up
+    CHECK(in.action_axis2("move").y == Approx(1.0f));
+    in.handle_event(pad_axis(GamepadAxis::RightX, 0.55f));
+    const f32 v = apply_stick_deadzone({0.55f, 0.0f}, in.settings).x;
+    CHECK(in.action_axis("soft") == Approx(v * v * 3.0f));
+}

@@ -20,10 +20,21 @@ constexpr std::array<std::string_view, 10> kAnalogButtons{
     "pad:lefttrigger", "pad:righttrigger", "pad:leftx+", "pad:leftx-", "pad:lefty+",
     "pad:lefty-", "pad:rightx+", "pad:rightx-", "pad:righty+", "pad:righty-"};
 
-/// Splits a binding into (sign, source): "-key:a" -> (-1, "key:a").
+/// Splits a binding into (sign, source): "-key:a>y" -> (-1, "key:a"). The swizzle suffix is dropped.
 [[nodiscard]] std::pair<f32, std::string_view> split_sign(std::string_view binding) {
+    if (binding.ends_with(">y")) binding.remove_suffix(2);
     if (binding.starts_with('-')) return {-1.0f, binding.substr(1)};
     return {1.0f, binding};
+}
+
+/// Calls f for each '&'-separated part of a chord; true when all return true.
+template <class F> [[nodiscard]] bool all_parts(std::string_view source, F&& f) {
+    for (usize at = 0;;) {
+        const usize amp = source.find('&', at);
+        if (!f(source.substr(at, amp == std::string_view::npos ? amp : amp - at))) return false;
+        if (amp == std::string_view::npos) return true;
+        at = amp + 1;
+    }
 }
 
 /// "key:shift" matches raw "key:left shift" / "key:right shift" (same for ctrl, alt, ...).
@@ -95,20 +106,85 @@ void InputActionSystem::define(std::string_view context, std::vector<ActionDef> 
     if (context_.empty()) context_ = context;
 }
 
-void InputActionSystem::set_context(std::string_view context) {
-    if (context_ == context) return;
-    context_ = context;
+void InputActionSystem::suppress_held() {
     pressed_.clear();
     latched_.clear();
+    triggers_.clear();
     for (const auto& k : keys_held_) suppressed_.insert(k);
     for (const auto& [id, pad] : pads_) suppressed_.insert(pad.held.begin(), pad.held.end());
 }
 
-const ActionDef* InputActionSystem::find(std::string_view name) const {
-    const auto ctx = contexts_.find(context_);
-    if (ctx == contexts_.end()) return nullptr;
-    const auto it = std::ranges::find(ctx->second, name, &ActionDef::name);
-    return it == ctx->second.end() ? nullptr : &*it;
+void InputActionSystem::set_context(std::string_view context) {
+    if (context_ == context) return;
+    context_ = context;
+    suppress_held();
+}
+
+void InputActionSystem::push_context(std::string_view context, i32 priority, bool block_lower) {
+    std::erase_if(layers_, [&](const Layer& l) { return l.context == context; });
+    const auto at = std::ranges::find_if(layers_, [&](const Layer& l) { return l.priority <= priority; });
+    layers_.insert(at, Layer{std::string(context), priority, block_lower});
+    suppress_held();
+}
+
+void InputActionSystem::pop_context(std::string_view context) {
+    if (std::erase_if(layers_, [&](const Layer& l) { return l.context == context; }) > 0) suppress_held();
+}
+
+std::vector<std::string> InputActionSystem::context_stack() const {
+    std::vector<std::string> out;
+    for (const Layer& l : layers_) out.push_back(l.context);
+    out.push_back(context_);
+    return out;
+}
+
+InputActionSystem::Found InputActionSystem::find(std::string_view name) const {
+    for (usize i = 0; i <= layers_.size(); ++i) {
+        const std::string& context = i < layers_.size() ? layers_[i].context : context_;
+        if (const auto ctx = contexts_.find(context); ctx != contexts_.end()) {
+            const auto it = std::ranges::find(ctx->second, name, &ActionDef::name);
+            if (it != ctx->second.end()) return {&ctx->first, &*it, i};
+        }
+        if (i < layers_.size() && layers_[i].block_lower) break;
+    }
+    return {};
+}
+
+bool InputActionSystem::masked(std::string_view source, usize layer) const {
+    for (usize i = 0; i < layer && i < layers_.size(); ++i) {
+        const auto ctx = contexts_.find(layers_[i].context);
+        if (ctx == contexts_.end()) continue;
+        for (const ActionDef& def : ctx->second) {
+            for (const std::string& b : effective(ctx->first, def)) {
+                if (split_sign(b).second == source) return true;
+            }
+        }
+    }
+    return false;
+}
+
+bool InputActionSystem::binding_held(std::string_view binding, usize layer) const {
+    const std::string_view src = split_sign(binding).second;
+    return !masked(src, layer) && all_parts(src, [&](std::string_view part) { return held(part); });
+}
+
+bool InputActionSystem::binding_pressed(std::string_view binding, usize layer) const {
+    const std::string_view src = split_sign(binding).second;
+    if (masked(src, layer)) return false;
+    bool edge = false;
+    const bool complete = all_parts(src, [&](std::string_view part) {
+        const bool now = std::ranges::any_of(pressed_, [&](const std::string& raw) { return matches(part, raw); });
+        edge = edge || now;
+        return now || held(part);
+    });
+    return edge && complete;
+}
+
+f32 InputActionSystem::binding_analog(std::string_view binding, usize layer) const {
+    const std::string_view src = split_sign(binding).second;
+    if (masked(src, layer)) return 0.0f;
+    if (src.find('&') != std::string_view::npos) return binding_held(binding, layer) ? 1.0f : 0.0f;
+    return analog(src);
 }
 
 const std::vector<std::string>& InputActionSystem::effective(std::string_view context, const ActionDef& def) const {
@@ -285,52 +361,128 @@ void InputActionSystem::handle_event(const Event& ev) {
     }
 }
 
+void InputActionSystem::advance_triggers() {
+    const f32 dt = settings.step_dt;
+    const auto visit = [&](const std::string& context, usize layer) {
+        const auto ctx = contexts_.find(context);
+        if (ctx == contexts_.end()) return;
+        for (const ActionDef& def : ctx->second) {
+            if (def.kind != ActionKind::Button || def.trigger == Trigger::Down) continue;
+            const Found f = find(def.name);
+            if (f.def != &def) continue;
+            TriggerState& st = triggers_[context + "/" + def.name];
+            const bool down = std::ranges::any_of(effective(context, def),
+                                                  [&](const std::string& b) { return binding_held(b, layer); });
+            const bool pressed = std::ranges::any_of(effective(context, def),
+                                                     [&](const std::string& b) { return binding_pressed(b, layer); });
+            const f32 limit = def.trigger_s > 0.0f ? def.trigger_s
+                              : def.trigger == Trigger::Hold ? 0.5f
+                              : def.trigger == Trigger::Tap  ? 0.2f
+                                                             : 0.3f;
+            st.fired = false;
+            st.since_tap_s += dt;
+            if (down) {
+                st.held_s += dt;
+                if (def.trigger == Trigger::Hold && !st.held_fired && st.held_s >= limit - 1.0e-4f) {
+                    st.fired = st.held_fired = true;
+                }
+            } else {
+                // Released (a press + release inside one step counts as a tap of zero length).
+                const bool released = st.down || pressed;
+                if (released && def.trigger != Trigger::Hold && st.held_s <= (def.trigger == Trigger::Tap ? limit : 0.2f)) {
+                    if (def.trigger == Trigger::Tap) {
+                        st.fired = true;
+                    } else if (st.since_tap_s <= limit) {
+                        st.fired = true;
+                        st.since_tap_s = 1.0e9f; // a third tap starts over
+                    } else {
+                        st.since_tap_s = 0.0f;
+                    }
+                }
+                st.held_s = 0.0f;
+                st.held_fired = false;
+            }
+            st.down = down;
+        }
+    };
+    for (usize i = 0; i <= layers_.size(); ++i) visit(i < layers_.size() ? layers_[i].context : context_, i);
+}
+
 void InputActionSystem::end_step() {
+    advance_triggers();
     pressed_.clear();
     mouse_dx_ = 0.0f;
     mouse_dy_ = 0.0f;
 }
 
 bool InputActionSystem::action(std::string_view name) const {
-    const ActionDef* def = find(name);
-    if (def == nullptr) return false;
-    if (def->kind != ActionKind::Button) return action_axis(name) != 0.0f;
+    const Found f = find(name);
+    if (f.def == nullptr) return false;
+    if (f.def->kind == ActionKind::Axis2) return action_axis2(name) != Vec2(0.0f);
+    if (f.def->kind != ActionKind::Button) return action_axis(name) != 0.0f;
     if (is_toggle(name)) return latched_.contains(name);
-    return std::ranges::any_of(effective(context_, *def), [&](const std::string& b) { return held(split_sign(b).second); });
+    if (f.def->trigger != Trigger::Down) {
+        const auto st = triggers_.find(*f.context + "/" + f.def->name);
+        if (st == triggers_.end()) return false;
+        return f.def->trigger == Trigger::Hold ? st->second.held_fired : st->second.fired;
+    }
+    return std::ranges::any_of(effective(*f.context, *f.def), [&](const std::string& b) { return binding_held(b, f.layer); });
 }
 
 bool InputActionSystem::action_pressed(std::string_view name) const {
-    const ActionDef* def = find(name);
-    if (def == nullptr || def->kind != ActionKind::Button) return false;
-    return std::ranges::any_of(effective(context_, *def), [&](const std::string& b) {
-        return std::ranges::any_of(pressed_, [&](const std::string& raw) { return matches(split_sign(b).second, raw); });
-    });
+    const Found f = find(name);
+    if (f.def == nullptr || f.def->kind != ActionKind::Button) return false;
+    if (f.def->trigger != Trigger::Down) {
+        const auto st = triggers_.find(*f.context + "/" + f.def->name);
+        return st != triggers_.end() && st->second.fired;
+    }
+    return std::ranges::any_of(effective(*f.context, *f.def),
+                               [&](const std::string& b) { return binding_pressed(b, f.layer); });
+}
+
+Vec2 InputActionSystem::sum_bindings(const Found& f) const {
+    Vec2 sum(0.0f);
+    for (const std::string& b : effective(*f.context, *f.def)) {
+        const auto [sign, src] = split_sign(b);
+        f32& out = f.def->kind == ActionKind::Axis2 && b.ends_with(">y") ? sum.y : sum.x;
+        if (f.def->kind != ActionKind::Delta) {
+            out += sign * binding_analog(b, f.layer);
+            continue;
+        }
+        if (masked(src, f.layer)) continue;
+        const f32 inv = (settings.invert_y && is_y_source(src)) ? -1.0f : 1.0f;
+        if (src == "mouse:x" || src == "mouse:y") {
+            out += sign * inv * settings.mouse_sensitivity * (src == "mouse:x" ? mouse_dx_ : mouse_dy_);
+        } else {
+            out += sign * inv * settings.gamepad_sensitivity * analog(src) * settings.stick_look_speed * settings.step_dt;
+        }
+    }
+    if (f.def->kind != ActionKind::Delta) {
+        const auto shape = [&](f32 v) {
+            v = std::clamp(v, -1.0f, 1.0f);
+            return std::copysign(std::pow(std::abs(v), f.def->curve), v);
+        };
+        sum = {shape(sum.x), shape(sum.y)};
+    }
+    return sum * f.def->scale;
 }
 
 f32 InputActionSystem::action_axis(std::string_view name) const {
-    const ActionDef* def = find(name);
-    if (def == nullptr) return 0.0f;
-    if (def->kind == ActionKind::Button) return action(name) ? 1.0f : 0.0f;
-    f32 sum = 0.0f;
-    for (const std::string& b : effective(context_, *def)) {
-        const auto [sign, src] = split_sign(b);
-        if (def->kind == ActionKind::Axis) {
-            sum += sign * analog(src);
-            continue;
-        }
-        const f32 inv = (settings.invert_y && is_y_source(src)) ? -1.0f : 1.0f;
-        if (src == "mouse:x" || src == "mouse:y") {
-            sum += sign * inv * settings.mouse_sensitivity * (src == "mouse:x" ? mouse_dx_ : mouse_dy_);
-        } else {
-            sum += sign * inv * settings.gamepad_sensitivity * analog(src) * settings.stick_look_speed * settings.step_dt;
-        }
-    }
-    return def->kind == ActionKind::Axis ? std::clamp(sum, -1.0f, 1.0f) : sum;
+    const Found f = find(name);
+    if (f.def == nullptr) return 0.0f;
+    if (f.def->kind == ActionKind::Button) return action(name) ? 1.0f : 0.0f;
+    return sum_bindings(f).x;
+}
+
+Vec2 InputActionSystem::action_axis2(std::string_view name) const {
+    const Found f = find(name);
+    if (f.def == nullptr || f.def->kind != ActionKind::Axis2) return Vec2(0.0f);
+    return sum_bindings(f);
 }
 
 std::vector<std::string> InputActionSystem::bindings_of(std::string_view name) const {
-    const ActionDef* def = find(name);
-    return def == nullptr ? std::vector<std::string>{} : effective(context_, *def);
+    const Found f = find(name);
+    return f.def == nullptr ? std::vector<std::string>{} : effective(*f.context, *f.def);
 }
 
 void InputActionSystem::start_rebind(std::string_view context, std::string_view action, std::string_view replace) {
@@ -364,7 +516,7 @@ void InputActionSystem::apply_rebind(const std::string& source) {
         const auto it = std::ranges::find_if(bindings, [&](const std::string& b) {
             return b == req.replace || split_sign(b).second == req.replace;
         });
-        if (it != bindings.end()) *it = (it->starts_with('-') ? "-" : "") + source;
+        if (it != bindings.end()) *it = (it->starts_with('-') ? "-" : "") + source + (it->ends_with(">y") ? ">y" : "");
         else bindings.push_back(source);
     } else {
         std::erase_if(bindings, [&](const std::string& b) { return family(b) == family(source); });
