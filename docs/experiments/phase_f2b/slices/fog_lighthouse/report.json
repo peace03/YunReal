@@ -1,0 +1,414 @@
+{
+ "brief": "docs/experiments/phase_f2b/briefs/fog_lighthouse.md",
+ "name": "lighthouse_in_the_fog",
+ "title": "Lighthouse in the Fog",
+ "archetype": "exterior",
+ "hints": {
+  "archetype": "exterior",
+  "zones": "3",
+  "objectives": "collect, collect, door",
+  "mood": "dawn fog",
+  "palette": "stone, moss, amber",
+  "seed": "5"
+ },
+ "guessed": [],
+ "mood": {
+  "lumens": 1.0,
+  "exposure_ev": 0.0,
+  "light": [
+   1.0,
+   0.95,
+   0.88
+  ],
+  "fog": 0.04,
+  "time_of_day_h": 6.8,
+  "weather": "fog",
+  "target_luma": 0.25,
+  "max_black": 0.3,
+  "ibl": 0.35
+ },
+ "palette": [
+  "stone",
+  "moss",
+  "amber"
+ ],
+ "zones": [
+  {
+   "id": "Z0",
+   "center": [
+    0.0,
+    -7.5
+   ],
+   "size": [
+    14.5,
+    15.0
+   ],
+   "objective": "collect"
+  },
+  {
+   "id": "Z1",
+   "center": [
+    0.0,
+    -24.95
+   ],
+   "size": [
+    12.9,
+    15.9
+   ],
+   "objective": "collect"
+  },
+  {
+   "id": "Z2",
+   "center": [
+    0.0,
+    -41.5
+   ],
+   "size": [
+    12.3,
+    13.2
+   ],
+   "objective": "door"
+  }
+ ],
+ "objectives": [
+  "Z0Plinth",
+  "Z1Plinth",
+  "Z2Door"
+ ],
+ "entity_count": 52,
+ "scene": "docs/experiments/phase_f2b/slices/fog_lighthouse/lighthouse_in_the_fog.yun.scene.json",
+ "build_validation_errors": 0,
+ "walk": {
+  "start": [
+   0,
+   1.6,
+   -2.25
+  ],
+  "end": [
+   0,
+   1.6,
+   -6.72
+  ],
+  "moved_m": 4.47,
+  "fell": false,
+  "pass": true,
+  "validation_errors": 0
+ },
+ "gate_first": {
+  "score": 100.0,
+  "pass": true,
+  "categories": {
+   "colliders": {
+    "pass": true,
+    "score": 1.0
+   },
+   "sightline": {
+    "pass": true,
+    "score": 1.0
+   },
+   "budget": {
+    "pass": true,
+    "score": 1.0
+   },
+   "exposure": {
+    "pass": true,
+    "score": 1.0
+   },
+   "validation": {
+    "pass": true,
+    "score": 1.0
+   }
+  },
+  "gpu_ms": 1.7404,
+  "p50_ms": 5.4305,
+  "failures": []
+ },
+ "gate_first_detail": {
+  "colliders": {
+   "candidates": 22,
+   "missing": 0
+  },
+  "sightline": {
+   "pairs": [
+    {
+     "label": "z0_collect",
+     "visible_fraction": 1,
+     "screen_occupancy": 0.008527056,
+     "first_blocker": "",
+     "framing": "centered",
+     "pass": true
+    },
+    {
+     "label": "z1_collect",
+     "visible_fraction": 1,
+     "screen_occupancy": 0.008488927,
+     "first_blocker": "",
+     "framing": "centered",
+     "pass": true
+    },
+    {
+     "label": "z2_door",
+     "visible_fraction": 1,
+     "screen_occupancy": 0.006129572,
+     "first_blocker": "",
+     "framing": "centered",
+     "pass": true
+    }
+   ]
+  },
+  "budget": {
+   "gpu_ms": 1.7404,
+   "p50_ms": 5.4305,
+   "p99_ms": 7.2289,
+   "passes": {
+    "csm_cascade_0": 0.0223,
+    "csm_cascade_1": 0.0336,
+    "csm_cascade_2": 0.0234,
+    "csm_cascade_3": 0.0346,
+    "pbr_gbuffer": 0.1766,
+    "pbr_gtao": 0.2179,
+    "atmo_sky_view_lut": 0.0209,
+    "atmo_aerial_perspective": 0.024,
+    "sky_sh_project": 0.0072,
+    "sky_sh_irradiance_face": 0.0248,
+    "sky_ibl_prefilter_face": 0.0614,
+    "pbr_deferred_lighting": 0.3898,
+    "PostFx_Sky": 0.0661,
+    "PostFx_VolumetricFogInject": 0.0384,
+    "PostFx_VolumetricFogIntegrate": 0.0331,
+    "PostFx_VolumetricFogApply": 0.0689,
+    "weather_particles_simulate": 0.0084,
+    "weather_particles_draw": 0.0132,
+    "PostFx_TAA": 0.2341,
+    "PostFx_BloomPrefilter": 0.0294,
+    "PostFx_BloomDown": 0.025,
+    "PostFx_BloomUp": 0.0408,
+    "PostFx_TonemapAgX": 0.1477
+   },
+   "validation_errors_profile": 0
+  },
+  "exposure": {
+   "captures": [
+    {
+     "mean_luma": 0.4366,
+     "black_frac": 0.0,
+     "white_frac": 0.0,
+     "camera": "View0",
+     "capture": "build\\brief_slice\\fog_lighthouse\\gate\\cap\\first\\View0\\lit.png"
+    },
+    {
+     "mean_luma": 0.4463,
+     "black_frac": 0.0,
+     "white_frac": 0.0,
+     "camera": "View2",
+     "capture": "build\\brief_slice\\fog_lighthouse\\gate\\cap\\first\\View2\\lit.png"
+    }
+   ]
+  },
+  "validation": {
+   "errors": 0
+  }
+ },
+ "gate_final": {
+  "score": 100.0,
+  "pass": true,
+  "categories": {
+   "colliders": {
+    "pass": true,
+    "score": 1.0
+   },
+   "sightline": {
+    "pass": true,
+    "score": 1.0
+   },
+   "budget": {
+    "pass": true,
+    "score": 1.0
+   },
+   "exposure": {
+    "pass": true,
+    "score": 1.0
+   },
+   "validation": {
+    "pass": true,
+    "score": 1.0
+   }
+  },
+  "gpu_ms": 1.7404,
+  "p50_ms": 5.4305,
+  "failures": []
+ },
+ "captures": [
+  "build\\brief_slice\\fog_lighthouse\\gate\\cap\\first\\View0\\lit.png",
+  "build\\brief_slice\\fog_lighthouse\\gate\\cap\\first\\View2\\lit.png"
+ ],
+ "seeded": {
+  "defect": [
+   {
+    "op": "remove",
+    "entity": "Z0Plinth",
+    "path": "/components/Collider"
+   },
+   {
+    "op": "remove",
+    "entity": "Z0Plinth",
+    "path": "/components/RigidBody"
+   },
+   {
+    "op": "add",
+    "path": "/entities/-",
+    "value": {
+     "id": "SeedStack",
+     "tags": [
+      "prop"
+     ],
+     "components": {
+      "Transform": {
+       "position": [
+        0.593,
+        0.9,
+        -43.22
+       ]
+      },
+      "RigidBody": {
+       "motion_type": "static",
+       "mass": 0.0
+      },
+      "Collider": {
+       "shape": "box",
+       "half_extents": [
+        0.45,
+        0.9,
+        0.45
+       ]
+      }
+     }
+    }
+   },
+   {
+    "op": "add",
+    "path": "/entities/-",
+    "value": {
+     "id": "SeedStackMesh",
+     "parent": "SeedStack",
+     "components": {
+      "Transform": {
+       "position": [
+        0,
+        0,
+        0
+       ],
+       "scale": [
+        0.9,
+        1.8,
+        0.9
+       ]
+      },
+      "MeshRenderer": {
+       "mesh": "procedural://cube",
+       "material": "materials/trim.yun.mat.json",
+       "visible": true
+      }
+     }
+    }
+   }
+  ],
+  "iterations": 1,
+  "scores": [
+   88.19,
+   100.0
+  ],
+  "final": {
+   "score": 100.0,
+   "pass": true,
+   "categories": {
+    "colliders": {
+     "pass": true,
+     "score": 1.0
+    },
+    "sightline": {
+     "pass": true,
+     "score": 1.0
+    },
+    "budget": {
+     "pass": true,
+     "score": 1.0
+    },
+    "exposure": {
+     "pass": true,
+     "score": 1.0
+    },
+    "validation": {
+     "pass": true,
+     "score": 1.0
+    }
+   },
+   "gpu_ms": 1.7368,
+   "p50_ms": 5.1738,
+   "failures": []
+  },
+  "fixed": true,
+  "steps": [
+   {
+    "iteration": 1,
+    "fixes": {
+     "colliders": {
+      "ops": [
+       {
+        "op": "add",
+        "entity": "Z0Plinth",
+        "path": "/components/RigidBody",
+        "value": {
+         "motion_type": "static",
+         "mass": 0.0
+        }
+       },
+       {
+        "op": "add",
+        "entity": "Z0Plinth",
+        "path": "/components/Collider",
+        "value": {
+         "shape": "box",
+         "half_extents": [
+          0.45,
+          0.5,
+          0.45
+         ]
+        }
+       }
+      ],
+      "note": "Z0PlinthMesh: static box collider [0.45, 0.5, 0.45] on Z0Plinth"
+     },
+     "sightline": {
+      "ops": [
+       {
+        "op": "replace",
+        "entity": "SeedStack",
+        "path": "/components/Transform/position",
+        "value": [
+         1.9162,
+         0.9,
+         -43.384
+        ]
+       }
+      ],
+      "note": "z2_door: move SeedStack [0.593, 0.9, -43.22] -> [1.9162, 0.9, -43.384] (+1.33 m across the view)"
+     }
+    },
+    "score_before": 88.19,
+    "score_after": 100.0,
+    "worsened": [],
+    "elapsed_s": 4.1
+   }
+  ]
+ },
+ "timings": {
+  "plan_s": 0.001,
+  "build_s": 2.286,
+  "walk_s": 2.09,
+  "gate_s": 6.226,
+  "slice_total_s": 10.618,
+  "seeded_refine_s": 16.61
+ },
+ "pass": true
+}

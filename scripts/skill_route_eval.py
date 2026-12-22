@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Skill routing evaluation (item 215, Phase E5).
 
-Two routers over docs/experiments/phase_e5/routing_eval.json (30 requests, Korean + English):
+Two routers over docs/experiments/phase_e5/routing_eval.json (30 requests, Korean + English; --eval picks
+another set, e.g. docs/experiments/phase_f2b/routing_eval.json with 38):
   keyword  deterministic: parses the yunreal-expert routing table (keywords column) and picks the row with
            the most keyword hits; Hangul keywords match as substrings, Latin keywords at a word start,
            case-insensitive; ties go to the upper row; no hit -> "none" (counts as wrong).
@@ -104,8 +105,9 @@ def main():
     ap.add_argument("--model", action="append", help="claude -p model alias (repeatable), default haiku")
     ap.add_argument("--min-accuracy", type=float, default=0.9)
     ap.add_argument("--out")
+    ap.add_argument("--eval", default=EVAL, help="question set (default: the E5 30 items)")
     a = ap.parse_args()
-    with open(EVAL, encoding="utf-8") as f:
+    with open(a.eval, encoding="utf-8") as f:
         items = json.load(f)["items"]
     res = {}
     if a.router in ("keyword", "both"):

@@ -1,0 +1,69 @@
+{
+ "scene": "docs/experiments/phase_f2b/slices/sub_engine_room/flooding_engine_room.yun.scene.json",
+ "width": 1920,
+ "height": 1080,
+ "camera": "View0",
+ "profile": {
+  "frames": 120,
+  "warmup_frames": 120,
+  "samples": 7
+ },
+ "budget": {
+  "gpu_ms": 6.0,
+  "p50_ms": 15.0
+ },
+ "sightlines": [
+  {
+   "label": "z0_valve",
+   "from": "View0",
+   "target": "Z0Valve",
+   "look_at": true,
+   "min_visible": 0.5
+  },
+  {
+   "label": "z1_terminal",
+   "from": "View1",
+   "target": "Z1Terminal",
+   "look_at": true,
+   "min_visible": 0.5
+  },
+  {
+   "label": "z2_door",
+   "from": "View2",
+   "target": "Z2Door",
+   "look_at": true,
+   "min_visible": 0.5
+  }
+ ],
+ "colliders": {
+  "min_extent_m": 0.3,
+  "min_thickness_m": 0.1,
+  "exempt_tags": [
+   "decor",
+   "no_collider",
+   "vfx"
+  ]
+ },
+ "captures": [
+  {
+   "camera": "View0",
+   "frames": 48
+  },
+  {
+   "camera": "View2",
+   "frames": 48
+  }
+ ],
+ "exposure": {
+  "max_black_frac": 0.4,
+  "max_white_frac": 0.02,
+  "target_mean_luma": 0.15
+ },
+ "refine": {
+  "immovable_tags": [
+   "greybox",
+   "structure"
+  ],
+  "margin_m": 0.25
+ }
+}

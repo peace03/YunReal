@@ -1,0 +1,393 @@
+{
+ "brief": "docs/experiments/phase_f2b/briefs/desert_ruins.md",
+ "name": "noon_at_the_dry_gate",
+ "title": "Noon at the Dry Gate",
+ "archetype": "exterior",
+ "hints": {
+  "archetype": "exterior",
+  "zones": "2",
+  "objectives": "drawer, valve",
+  "mood": "noon clear wind",
+  "palette": "sand, wood, teal",
+  "seed": "23"
+ },
+ "guessed": [],
+ "mood": {
+  "lumens": 1.2,
+  "exposure_ev": 0.0,
+  "light": [
+   1.0,
+   0.95,
+   0.88
+  ],
+  "fog": 0.0,
+  "time_of_day_h": 13.0,
+  "weather": "wind",
+  "target_luma": 0.25,
+  "max_black": 0.3,
+  "ibl": 0.35
+ },
+ "palette": [
+  "sand",
+  "wood",
+  "teal"
+ ],
+ "zones": [
+  {
+   "id": "Z0",
+   "center": [
+    0.0,
+    -7.9
+   ],
+   "size": [
+    15.7,
+    15.8
+   ],
+   "objective": "drawer"
+  },
+  {
+   "id": "Z1",
+   "center": [
+    0.0,
+    -25.05
+   ],
+   "size": [
+    12.1,
+    14.5
+   ],
+   "objective": "valve"
+  }
+ ],
+ "objectives": [
+  "Z0Cabinet",
+  "Z1Valve"
+ ],
+ "entity_count": 29,
+ "scene": "docs/experiments/phase_f2b/slices/desert_ruins/noon_at_the_dry_gate.yun.scene.json",
+ "build_validation_errors": 0,
+ "walk": {
+  "start": [
+   0,
+   1.6,
+   -2.37
+  ],
+  "end": [
+   0,
+   1.6,
+   -6.84
+  ],
+  "moved_m": 4.47,
+  "fell": false,
+  "pass": true,
+  "validation_errors": 0
+ },
+ "gate_first": {
+  "score": 100.0,
+  "pass": true,
+  "categories": {
+   "colliders": {
+    "pass": true,
+    "score": 1.0
+   },
+   "sightline": {
+    "pass": true,
+    "score": 1.0
+   },
+   "budget": {
+    "pass": true,
+    "score": 1.0
+   },
+   "exposure": {
+    "pass": true,
+    "score": 1.0
+   },
+   "validation": {
+    "pass": true,
+    "score": 1.0
+   }
+  },
+  "gpu_ms": 1.7137,
+  "p50_ms": 5.2572,
+  "failures": []
+ },
+ "gate_first_detail": {
+  "colliders": {
+   "candidates": 10,
+   "missing": 0
+  },
+  "sightline": {
+   "pairs": [
+    {
+     "label": "z0_drawer",
+     "visible_fraction": 0.96875,
+     "screen_occupancy": 0.006255466,
+     "first_blocker": "Z0Drawer",
+     "framing": "centered",
+     "pass": true
+    },
+    {
+     "label": "z1_valve",
+     "visible_fraction": 1,
+     "screen_occupancy": 0.0030157324,
+     "first_blocker": "",
+     "framing": "centered",
+     "pass": true
+    }
+   ]
+  },
+  "budget": {
+   "gpu_ms": 1.7137,
+   "p50_ms": 5.2572,
+   "p99_ms": 6.471,
+   "passes": {
+    "csm_cascade_0": 0.0219,
+    "csm_cascade_1": 0.0262,
+    "csm_cascade_2": 0.0234,
+    "csm_cascade_3": 0.023,
+    "pbr_gbuffer": 0.1631,
+    "pbr_gtao": 0.2141,
+    "atmo_sky_view_lut": 0.0207,
+    "atmo_aerial_perspective": 0.0233,
+    "sky_sh_project": 0.007,
+    "sky_sh_irradiance_face": 0.0247,
+    "sky_ibl_prefilter_face": 0.0601,
+    "pbr_deferred_lighting": 0.3984,
+    "PostFx_Sky": 0.0665,
+    "PostFx_VolumetricFogInject": 0.0395,
+    "PostFx_VolumetricFogIntegrate": 0.0329,
+    "PostFx_VolumetricFogApply": 0.069,
+    "weather_particles_simulate": 0.0082,
+    "weather_particles_draw": 0.0089,
+    "PostFx_TAA": 0.234,
+    "PostFx_BloomPrefilter": 0.0298,
+    "PostFx_BloomDown": 0.0255,
+    "PostFx_BloomUp": 0.0416,
+    "PostFx_TonemapAgX": 0.148
+   },
+   "validation_errors_profile": 0
+  },
+  "exposure": {
+   "captures": [
+    {
+     "mean_luma": 0.6178,
+     "black_frac": 0.0,
+     "white_frac": 0.0,
+     "camera": "View0",
+     "capture": "build\\brief_slice\\desert_ruins\\gate\\cap\\first\\View0\\lit.png"
+    },
+    {
+     "mean_luma": 0.6186,
+     "black_frac": 0.0,
+     "white_frac": 0.0,
+     "camera": "View1",
+     "capture": "build\\brief_slice\\desert_ruins\\gate\\cap\\first\\View1\\lit.png"
+    }
+   ]
+  },
+  "validation": {
+   "errors": 0
+  }
+ },
+ "gate_final": {
+  "score": 100.0,
+  "pass": true,
+  "categories": {
+   "colliders": {
+    "pass": true,
+    "score": 1.0
+   },
+   "sightline": {
+    "pass": true,
+    "score": 1.0
+   },
+   "budget": {
+    "pass": true,
+    "score": 1.0
+   },
+   "exposure": {
+    "pass": true,
+    "score": 1.0
+   },
+   "validation": {
+    "pass": true,
+    "score": 1.0
+   }
+  },
+  "gpu_ms": 1.7137,
+  "p50_ms": 5.2572,
+  "failures": []
+ },
+ "captures": [
+  "build\\brief_slice\\desert_ruins\\gate\\cap\\first\\View0\\lit.png",
+  "build\\brief_slice\\desert_ruins\\gate\\cap\\first\\View1\\lit.png"
+ ],
+ "seeded": {
+  "defect": [
+   {
+    "op": "remove",
+    "entity": "Z0Cabinet",
+    "path": "/components/Collider"
+   },
+   {
+    "op": "remove",
+    "entity": "Z0Cabinet",
+    "path": "/components/RigidBody"
+   },
+   {
+    "op": "add",
+    "path": "/entities/-",
+    "value": {
+     "id": "SeedStack",
+     "tags": [
+      "prop"
+     ],
+     "components": {
+      "Transform": {
+       "position": [
+        -0.827,
+        0.9,
+        -25.468
+       ]
+      },
+      "RigidBody": {
+       "motion_type": "static",
+       "mass": 0.0
+      },
+      "Collider": {
+       "shape": "box",
+       "half_extents": [
+        0.45,
+        0.9,
+        0.45
+       ]
+      }
+     }
+    }
+   },
+   {
+    "op": "add",
+    "path": "/entities/-",
+    "value": {
+     "id": "SeedStackMesh",
+     "parent": "SeedStack",
+     "components": {
+      "Transform": {
+       "position": [
+        0,
+        0,
+        0
+       ],
+       "scale": [
+        0.9,
+        1.8,
+        0.9
+       ]
+      },
+      "MeshRenderer": {
+       "mesh": "procedural://cube",
+       "material": "materials/trim.yun.mat.json",
+       "visible": true
+      }
+     }
+    }
+   }
+  ],
+  "iterations": 1,
+  "scores": [
+   80.23,
+   100.0
+  ],
+  "final": {
+   "score": 100.0,
+   "pass": true,
+   "categories": {
+    "colliders": {
+     "pass": true,
+     "score": 1.0
+    },
+    "sightline": {
+     "pass": true,
+     "score": 1.0
+    },
+    "budget": {
+     "pass": true,
+     "score": 1.0
+    },
+    "exposure": {
+     "pass": true,
+     "score": 1.0
+    },
+    "validation": {
+     "pass": true,
+     "score": 1.0
+    }
+   },
+   "gpu_ms": 1.7222,
+   "p50_ms": 5.1686,
+   "failures": []
+  },
+  "fixed": true,
+  "steps": [
+   {
+    "iteration": 1,
+    "fixes": {
+     "colliders": {
+      "ops": [
+       {
+        "op": "add",
+        "entity": "Z0Cabinet",
+        "path": "/components/RigidBody",
+        "value": {
+         "motion_type": "static",
+         "mass": 0.0
+        }
+       },
+       {
+        "op": "add",
+        "entity": "Z0Cabinet",
+        "path": "/components/Collider",
+        "value": {
+         "shape": "box",
+         "half_extents": [
+          0.3,
+          0.5,
+          0.5
+         ]
+        }
+       }
+      ],
+      "note": "Z0CabinetMesh: static box collider [0.3, 0.5, 0.5] on Z0Cabinet"
+     },
+     "sightline": {
+      "ops": [
+       {
+        "op": "replace",
+        "entity": "SeedStack",
+        "path": "/components/Transform/position",
+        "value": [
+         -1.7329,
+         0.9,
+         -25.1518
+        ]
+       }
+      ],
+      "note": "z1_valve: move SeedStack [-0.827, 0.9, -25.468] -> [-1.7329, 0.9, -25.1518] (-0.96 m across the view)"
+     }
+    },
+    "score_before": 80.23,
+    "score_after": 100.0,
+    "worsened": [],
+    "elapsed_s": 4.0
+   }
+  ]
+ },
+ "timings": {
+  "plan_s": 0.002,
+  "build_s": 2.806,
+  "walk_s": 2.491,
+  "gate_s": 6.143,
+  "slice_total_s": 11.458,
+  "seeded_refine_s": 16.119
+ },
+ "pass": true
+}

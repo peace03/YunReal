@@ -2073,7 +2073,7 @@ SOFTWARE.
 ## hexgrad/Kokoro-82M(가중치, onnx-community/Kokoro-82M-v1.0-ONNX 변환본) — Apache License 2.0 (온디맨드 다운로드, 저장소·배포물 미포함)
 
 - 모델: https://huggingface.co/hexgrad/Kokoro-82M (커밋 `f3ff357`), ONNX 변환본: https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX (커밋 `1939ad2`, `onnx/model_quantized.onnx` SHA-256 `fbae9257e1e05ffc727e951ef9b9c98418e6d79f1c9b6b13bd59f5c9028a1478`, 92,361,116 B)
-- 사용 범위: 항목 215 `audio.tts`. 가중치·음성 팩(`af_heart`·`af_bella`·`am_michael`·`am_adam`)·`config.json`은 사용자가 처음 부를 때 `%LOCALAPPDATA%\YunReal\models`로 내려받아 SHA-256을 확인한 뒤 로컬에서만 씁니다. 저장소·빌드 산출물에는 넣지 않습니다. **한국어 음성은 없습니다**(영어 음성만 사용, 한국어 입력은 거부). Apache License 2.0 전문은 이 문서 맨 위 manifold 절에 있습니다.
+- 사용 범위: 항목 215 `audio.tts`. 가중치·음성 팩(`af_heart`·`af_bella`·`am_michael`·`am_adam`)·`config.json`은 사용자가 처음 부를 때 `%LOCALAPPDATA%\YunReal\models`로 내려받아 SHA-256을 확인한 뒤 로컬에서만 씁니다. 저장소·빌드 산출물에는 넣지 않습니다. 항목 222부터 같은 파일 목록(URL·SHA-256·크기)이 `packs/packs.json`의 `pack:tts`에 있고, `yunreal setup --packs tts`로 미리 받을 수 있습니다(`scripts/check_packs.py`가 엔진 목록과 어긋나지 않는지 검사). **한국어 음성은 없습니다**(영어 음성만 사용, 한국어 입력은 거부). Apache License 2.0 전문은 이 문서 맨 위 manifold 절에 있습니다.
 
 ## hexgrad/misaki (커밋 fba1236) — Apache License 2.0 (G2P 규칙 C++ 이식, 사전은 온디맨드 다운로드)
 
@@ -2091,3 +2091,8 @@ SOFTWARE.
 - 모델: https://huggingface.co/stabilityai/stable-audio-open-1.0 (게이트 저장소, 약관: https://huggingface.co/stabilityai/stable-audio-open-1.0/blob/main/LICENSE.md, 2024-07-05판)
 - 사용 범위: 항목 217 로컬 실증(`docs/experiments/phase_e5/tools/e5_sao_generate.py`·`e5_sao_gate.py`)만. 오너가 약관에 동의한 계정으로 저장소 밖 임시 폴더에 받아 격리 venv(PyTorch·diffusers)에서 돌렸고, 측정이 끝난 뒤 지웠습니다. 엔진 코드·빌드 산출물·배포 번들에는 가중치도, 이 모델을 부르는 코드도 없습니다.
 - 약관 요지: 연구·비상업 이용은 무료입니다. 상업 이용은 연 매출(계열사 합산) 미화 100만 달러 미만일 때만 무료이며 https://stability.ai/community-license 등록 의무가 있고, 넘으면 라이선스가 종료됩니다. 모델을 배포하면 약관 사본과 "This Stability AI Model is licensed under the Stability AI Community License, Copyright © Stability AI Ltd. All Rights Reserved" Notice, "Powered by Stability AI" 표시가 필요합니다. 출력물은 사용자 소유이며, 출력으로 다른 기반 생성 모델을 학습하는 것은 금지입니다. 결론과 수치는 `docs/experiments/phase_e5/LOG.md` 9절·`IMPOSSIBLE.md` 2-1에 있습니다(엔진 백엔드로 채택하지 않음).
+
+## Donchitos/Claude-Code-Game-Studios (커밋 abc0de7) — MIT License (설계 참고, 코드·문구 미포함)
+
+- 저장소: https://github.com/Donchitos/Claude-Code-Game-Studios
+- 사용 범위: 항목 222 `yunreal-game-brief` 스킬(`.claude/skills/yunreal-game-brief/`)과 `scripts/brief_to_slice.py`가 "질문 한 라운드 → 한 페이지 게임 브리프(사용자 원문 보존, 추정 값 표시) → 첫 빌드" 흐름만 참고했습니다. 에이전트·스킬·템플릿 파일과 문구는 가져오지 않았고 설치하지도 않았습니다. 브리프 템플릿과 스킬 본문은 자체 작성입니다.

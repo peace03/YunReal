@@ -40,6 +40,7 @@ ALLOWED_ORPHANS = [
     "hexgrad/kokoro-82m",  # Item 215: model weights downloaded on demand, never shipped
     "mirli-ai/soundbox",  # Item 215: design reference only
     "stabilityai/stable-audio-open-1.0",  # Item 217: local-only experiment, weights never committed or shipped
+    "donchitos/claude-code-game-studios",  # Item 222: design reference only (brief -> slice flow)
 ]
 
 

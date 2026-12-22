@@ -1,0 +1,1399 @@
+{
+   "$schema": "../../schemas/yun.scene.schema.json",
+   "version": "1.0",
+   "settings": {
+      "fixed_dt": 0.016666668,
+      "seed": 42,
+      "render_graph": "shaders/rdg/default_pbr.yun.rdg.json",
+      "gravity": [
+         0,
+         -9.81,
+         0
+      ]
+   },
+   "entities": [
+      {
+         "id": "Z0Rock0",
+         "name": "Z0Rock0",
+         "tags": [
+            "prop"
+         ],
+         "components": {
+            "Transform": {
+               "position": [
+                  -4.667,
+                  0.62,
+                  -11.144
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 0,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true,
+               "ccd": false
+            },
+            "Collider": {
+               "shape": "box",
+               "half_extents": [
+                  0.695,
+                  0.62,
+                  0.48
+               ],
+               "radius": 0.5,
+               "height": 1,
+               "friction": 0.8,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1,
+               "acoustic_absorption": 0.1,
+               "acoustic_transmission_db": -30,
+               "group": "",
+               "enhanced_edges": false,
+               "center": [
+                  0,
+                  0,
+                  0
+               ],
+               "mesh": ""
+            }
+         }
+      },
+      {
+         "id": "Z0Rock0Mesh",
+         "name": "Z0Rock0Mesh",
+         "parent": "Z0Rock0",
+         "components": {
+            "Transform": {
+               "position": [
+                  0,
+                  0,
+                  0
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1.39,
+                  1.24,
+                  0.96
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "procedural://cube",
+               "material": "materials/rock.yun.mat.json",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0,
+               "part_materials": []
+            }
+         }
+      },
+      {
+         "id": "Z0Rock1",
+         "name": "Z0Rock1",
+         "tags": [
+            "prop"
+         ],
+         "components": {
+            "Transform": {
+               "position": [
+                  1.575,
+                  0.84,
+                  -2.831
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 0,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true,
+               "ccd": false
+            },
+            "Collider": {
+               "shape": "box",
+               "half_extents": [
+                  0.835,
+                  0.84,
+                  0.465
+               ],
+               "radius": 0.5,
+               "height": 1,
+               "friction": 0.8,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1,
+               "acoustic_absorption": 0.1,
+               "acoustic_transmission_db": -30,
+               "group": "",
+               "enhanced_edges": false,
+               "center": [
+                  0,
+                  0,
+                  0
+               ],
+               "mesh": ""
+            }
+         }
+      },
+      {
+         "id": "Z0Rock1Mesh",
+         "name": "Z0Rock1Mesh",
+         "parent": "Z0Rock1",
+         "components": {
+            "Transform": {
+               "position": [
+                  0,
+                  0,
+                  0
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1.67,
+                  1.68,
+                  0.93
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "procedural://cube",
+               "material": "materials/rock.yun.mat.json",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0,
+               "part_materials": []
+            }
+         }
+      },
+      {
+         "id": "Z0Cabinet",
+         "name": "Z0Cabinet",
+         "tags": [
+            "greybox",
+            "structure"
+         ],
+         "components": {
+            "Transform": {
+               "position": [
+                  -1.45,
+                  0.5,
+                  -10.27
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 0,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true,
+               "ccd": false
+            },
+            "Collider": {
+               "shape": "box",
+               "half_extents": [
+                  0.3,
+                  0.5,
+                  0.5
+               ],
+               "radius": 0.5,
+               "height": 1,
+               "friction": 0.8,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1,
+               "acoustic_absorption": 0.1,
+               "acoustic_transmission_db": -30,
+               "group": "",
+               "enhanced_edges": false,
+               "center": [
+                  0,
+                  0,
+                  0
+               ],
+               "mesh": ""
+            }
+         }
+      },
+      {
+         "id": "Z0CabinetMesh",
+         "name": "Z0CabinetMesh",
+         "parent": "Z0Cabinet",
+         "components": {
+            "Transform": {
+               "position": [
+                  0,
+                  0,
+                  0
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  0.6,
+                  1,
+                  1
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "procedural://cube",
+               "material": "materials/trim.yun.mat.json",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0,
+               "part_materials": []
+            }
+         }
+      },
+      {
+         "id": "Z0Drawer",
+         "name": "Z0Drawer",
+         "tags": [
+            "interactive"
+         ],
+         "components": {
+            "Transform": {
+               "position": [
+                  -0.94,
+                  0.7,
+                  -10.27
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "dynamic",
+               "mass": 5,
+               "linear_damping": 0.1,
+               "angular_damping": 0.2,
+               "gravity_factor": 1,
+               "allow_sleeping": true,
+               "ccd": false
+            },
+            "Collider": {
+               "shape": "box",
+               "half_extents": [
+                  0.2,
+                  0.14,
+                  0.42
+               ],
+               "radius": 0.5,
+               "height": 1,
+               "friction": 0.8,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1,
+               "acoustic_absorption": 0.1,
+               "acoustic_transmission_db": -30,
+               "group": "",
+               "enhanced_edges": false,
+               "center": [
+                  0,
+                  0,
+                  0
+               ],
+               "mesh": ""
+            },
+            "Interactable": {
+               "kind": "drawer",
+               "pivot": [
+                  0,
+                  0,
+                  0
+               ],
+               "axis": [
+                  1,
+                  0,
+                  0
+               ],
+               "limit_min": 0,
+               "limit_max": 0.38,
+               "friction": 3,
+               "target_turns": 2,
+               "socket": "",
+               "snap_radius_m": 0.08,
+               "cable_length_m": 1.6,
+               "cable_anchor": [
+                  0,
+                  0,
+                  0
+               ],
+               "max_grab_force_n": 0,
+               "closed_transmission_db": -35,
+               "enabled": true,
+               "value": 0,
+               "done": false
+            }
+         }
+      },
+      {
+         "id": "Z0DrawerMesh",
+         "name": "Z0DrawerMesh",
+         "parent": "Z0Drawer",
+         "components": {
+            "Transform": {
+               "position": [
+                  0,
+                  0,
+                  0
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  0.4,
+                  0.28,
+                  0.84
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "procedural://cube",
+               "material": "materials/accent.yun.mat.json",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0,
+               "part_materials": []
+            }
+         }
+      },
+      {
+         "id": "Z1Rock0",
+         "name": "Z1Rock0",
+         "tags": [
+            "prop"
+         ],
+         "components": {
+            "Transform": {
+               "position": [
+                  4.236,
+                  0.32,
+                  -28.221
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 0,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true,
+               "ccd": false
+            },
+            "Collider": {
+               "shape": "box",
+               "half_extents": [
+                  0.545,
+                  0.32,
+                  0.62
+               ],
+               "radius": 0.5,
+               "height": 1,
+               "friction": 0.8,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1,
+               "acoustic_absorption": 0.1,
+               "acoustic_transmission_db": -30,
+               "group": "",
+               "enhanced_edges": false,
+               "center": [
+                  0,
+                  0,
+                  0
+               ],
+               "mesh": ""
+            }
+         }
+      },
+      {
+         "id": "Z1Rock0Mesh",
+         "name": "Z1Rock0Mesh",
+         "parent": "Z1Rock0",
+         "components": {
+            "Transform": {
+               "position": [
+                  0,
+                  0,
+                  0
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1.09,
+                  0.64,
+                  1.24
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "procedural://cube",
+               "material": "materials/rock.yun.mat.json",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0,
+               "part_materials": []
+            }
+         }
+      },
+      {
+         "id": "Z1Rock1",
+         "name": "Z1Rock1",
+         "tags": [
+            "prop"
+         ],
+         "components": {
+            "Transform": {
+               "position": [
+                  -4.946,
+                  0.755,
+                  -24.354
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 0,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true,
+               "ccd": false
+            },
+            "Collider": {
+               "shape": "box",
+               "half_extents": [
+                  0.655,
+                  0.755,
+                  0.62
+               ],
+               "radius": 0.5,
+               "height": 1,
+               "friction": 0.8,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1,
+               "acoustic_absorption": 0.1,
+               "acoustic_transmission_db": -30,
+               "group": "",
+               "enhanced_edges": false,
+               "center": [
+                  0,
+                  0,
+                  0
+               ],
+               "mesh": ""
+            }
+         }
+      },
+      {
+         "id": "Z1Rock1Mesh",
+         "name": "Z1Rock1Mesh",
+         "parent": "Z1Rock1",
+         "components": {
+            "Transform": {
+               "position": [
+                  0,
+                  0,
+                  0
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1.31,
+                  1.51,
+                  1.24
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "procedural://cube",
+               "material": "materials/rock.yun.mat.json",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0,
+               "part_materials": []
+            }
+         }
+      },
+      {
+         "id": "Z1Rock2",
+         "name": "Z1Rock2",
+         "tags": [
+            "prop"
+         ],
+         "components": {
+            "Transform": {
+               "position": [
+                  3.534,
+                  0.405,
+                  -22.232
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 0,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true,
+               "ccd": false
+            },
+            "Collider": {
+               "shape": "box",
+               "half_extents": [
+                  0.97,
+                  0.405,
+                  0.69
+               ],
+               "radius": 0.5,
+               "height": 1,
+               "friction": 0.8,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1,
+               "acoustic_absorption": 0.1,
+               "acoustic_transmission_db": -30,
+               "group": "",
+               "enhanced_edges": false,
+               "center": [
+                  0,
+                  0,
+                  0
+               ],
+               "mesh": ""
+            }
+         }
+      },
+      {
+         "id": "Z1Rock2Mesh",
+         "name": "Z1Rock2Mesh",
+         "parent": "Z1Rock2",
+         "components": {
+            "Transform": {
+               "position": [
+                  0,
+                  0,
+                  0
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1.94,
+                  0.81,
+                  1.38
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "procedural://cube",
+               "material": "materials/rock.yun.mat.json",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0,
+               "part_materials": []
+            }
+         }
+      },
+      {
+         "id": "Z1Post",
+         "name": "Z1Post",
+         "tags": [
+            "greybox",
+            "structure"
+         ],
+         "components": {
+            "Transform": {
+               "position": [
+                  -2.1,
+                  1,
+                  -27.225
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 0,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true,
+               "ccd": false
+            },
+            "Collider": {
+               "shape": "box",
+               "half_extents": [
+                  0.3,
+                  1,
+                  0.3
+               ],
+               "radius": 0.5,
+               "height": 1,
+               "friction": 0.8,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1,
+               "acoustic_absorption": 0.1,
+               "acoustic_transmission_db": -30,
+               "group": "",
+               "enhanced_edges": false,
+               "center": [
+                  0,
+                  0,
+                  0
+               ],
+               "mesh": ""
+            }
+         }
+      },
+      {
+         "id": "Z1PostMesh",
+         "name": "Z1PostMesh",
+         "parent": "Z1Post",
+         "components": {
+            "Transform": {
+               "position": [
+                  0,
+                  0,
+                  0
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  0.6,
+                  2,
+                  0.6
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "procedural://cube",
+               "material": "materials/trim.yun.mat.json",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0,
+               "part_materials": []
+            }
+         }
+      },
+      {
+         "id": "Z1Pipe",
+         "name": "Z1Pipe",
+         "tags": [
+            "greybox",
+            "structure"
+         ],
+         "components": {
+            "Transform": {
+               "position": [
+                  -1.62,
+                  1.3,
+                  -27.225
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 0,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true,
+               "ccd": false
+            },
+            "Collider": {
+               "shape": "box",
+               "half_extents": [
+                  0.1,
+                  0.09,
+                  1.5
+               ],
+               "radius": 0.5,
+               "height": 1,
+               "friction": 0.8,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1,
+               "acoustic_absorption": 0.1,
+               "acoustic_transmission_db": -30,
+               "group": "",
+               "enhanced_edges": false,
+               "center": [
+                  0,
+                  0,
+                  0
+               ],
+               "mesh": ""
+            }
+         }
+      },
+      {
+         "id": "Z1PipeMesh",
+         "name": "Z1PipeMesh",
+         "parent": "Z1Pipe",
+         "components": {
+            "Transform": {
+               "position": [
+                  0,
+                  0,
+                  0
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  0.2,
+                  0.18,
+                  3
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "procedural://cube",
+               "material": "materials/trim.yun.mat.json",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0,
+               "part_materials": []
+            }
+         }
+      },
+      {
+         "id": "Z1Valve",
+         "name": "Z1Valve",
+         "tags": [
+            "interactive"
+         ],
+         "components": {
+            "Transform": {
+               "position": [
+                  -1.44,
+                  1.3,
+                  -27.225
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "dynamic",
+               "mass": 8,
+               "linear_damping": 0.1,
+               "angular_damping": 0.2,
+               "gravity_factor": 1,
+               "allow_sleeping": true,
+               "ccd": false
+            },
+            "Collider": {
+               "shape": "box",
+               "half_extents": [
+                  0.04,
+                  0.3,
+                  0.3
+               ],
+               "radius": 0.5,
+               "height": 1,
+               "friction": 0.8,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1,
+               "acoustic_absorption": 0.1,
+               "acoustic_transmission_db": -30,
+               "group": "",
+               "enhanced_edges": false,
+               "center": [
+                  0,
+                  0,
+                  0
+               ],
+               "mesh": ""
+            },
+            "Interactable": {
+               "kind": "valve",
+               "pivot": [
+                  0,
+                  0,
+                  0
+               ],
+               "axis": [
+                  1,
+                  0,
+                  0
+               ],
+               "limit_min": 0,
+               "limit_max": 1.75,
+               "friction": 4,
+               "target_turns": 2,
+               "socket": "",
+               "snap_radius_m": 0.08,
+               "cable_length_m": 1.6,
+               "cable_anchor": [
+                  0,
+                  0,
+                  0
+               ],
+               "max_grab_force_n": 0,
+               "closed_transmission_db": -35,
+               "enabled": true,
+               "value": 0,
+               "done": false
+            }
+         }
+      },
+      {
+         "id": "Z1ValveMesh",
+         "name": "Z1ValveMesh",
+         "parent": "Z1Valve",
+         "components": {
+            "Transform": {
+               "position": [
+                  0,
+                  0,
+                  0
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  0.08,
+                  0.6,
+                  0.6
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "procedural://cube",
+               "material": "materials/accent.yun.mat.json",
+               "cast_shadows": true,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0,
+               "part_materials": []
+            }
+         }
+      },
+      {
+         "id": "Ground",
+         "name": "Ground",
+         "tags": [
+            "greybox",
+            "structure"
+         ],
+         "components": {
+            "Transform": {
+               "position": [
+                  0,
+                  -0.25,
+                  -17.15
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "RigidBody": {
+               "motion_type": "static",
+               "mass": 0,
+               "linear_damping": 0.05,
+               "angular_damping": 0.05,
+               "gravity_factor": 1,
+               "allow_sleeping": true,
+               "ccd": false
+            },
+            "Collider": {
+               "shape": "box",
+               "half_extents": [
+                  120,
+                  0.25,
+                  102.15
+               ],
+               "radius": 0.5,
+               "height": 1,
+               "friction": 0.8,
+               "restitution": 0,
+               "is_trigger": false,
+               "layer": 1,
+               "acoustic_absorption": 0.1,
+               "acoustic_transmission_db": -30,
+               "group": "",
+               "enhanced_edges": false,
+               "center": [
+                  0,
+                  0,
+                  0
+               ],
+               "mesh": ""
+            }
+         }
+      },
+      {
+         "id": "GroundMesh",
+         "name": "GroundMesh",
+         "parent": "Ground",
+         "components": {
+            "Transform": {
+               "position": [
+                  0,
+                  0,
+                  0
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  240,
+                  0.5,
+                  204.3
+               ]
+            },
+            "MeshRenderer": {
+               "mesh": "procedural://cube",
+               "material": "materials/ground.yun.mat.json",
+               "cast_shadows": false,
+               "visible": true,
+               "lod_enabled": true,
+               "lod1_distance": 0,
+               "lod2_distance": 0,
+               "part_materials": []
+            }
+         }
+      },
+      {
+         "id": "Sun",
+         "name": "Sun",
+         "components": {
+            "Transform": {
+               "position": [
+                  0,
+                  20,
+                  0
+               ],
+               "rotation_euler_deg": [
+                  -40,
+                  30,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "DirectionalLight": {
+               "color": [
+                  1,
+                  0.95,
+                  0.88
+               ],
+               "intensity_lux": 114000,
+               "cast_shadows": true,
+               "shadow_max_distance": 80,
+               "shadow_resolution": 0
+            }
+         }
+      },
+      {
+         "id": "Sky",
+         "name": "Sky",
+         "components": {
+            "SkyAtmosphere": {
+               "sun_intensity": 20,
+               "rayleigh_scattering": [
+                  0.0000058,
+                  0.0000135,
+                  0.0000331
+               ],
+               "mie_scattering": 0.000003996,
+               "mie_anisotropy": 0.8,
+               "planet_radius_km": 6360,
+               "atmosphere_height_km": 60,
+               "ozone_density": 1,
+               "dynamic_sky": true,
+               "cloud_enabled": false,
+               "cloud_coverage": 0.5,
+               "cloud_type": 0.5,
+               "cloud_density": 1,
+               "cloud_base_m": 1500,
+               "cloud_thickness_m": 2500,
+               "cloud_wind": [
+                  10,
+                  0
+               ],
+               "cloud_shadow_strength": 1,
+               "moon_intensity": 0.02,
+               "sky_intensity": 1,
+               "sky_tint": [
+                  1,
+                  1,
+                  1
+               ],
+               "ibl_intensity": 1,
+               "time_of_day_h": 13,
+               "latitude_deg": 45,
+               "day_of_year": 172,
+               "north_heading_deg": 0
+            }
+         }
+      },
+      {
+         "id": "WeatherState",
+         "name": "WeatherState",
+         "components": {
+            "Weather": {
+               "state": "wind",
+               "intensity": 0.8,
+               "transition_s": 0,
+               "particles": true,
+               "particle_density": 1,
+               "enabled": true,
+               "fog": 0,
+               "rain": 0,
+               "wind": 0.8,
+               "wetness": 0
+            }
+         }
+      },
+      {
+         "id": "Player",
+         "name": "Player",
+         "components": {
+            "Transform": {
+               "position": [
+                  0,
+                  1.6,
+                  -2.37
+               ],
+               "rotation_euler_deg": [
+                  0,
+                  0,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "Camera": {
+               "fov_deg": 70,
+               "near_plane": 0.05,
+               "far_plane": 300,
+               "primary": true
+            },
+            "ScriptComponent": {
+               "module_path": "scripts/fp_interact.ts",
+               "props_json": "{}",
+               "enabled": true
+            },
+            "AudioListener": {
+               "active": true,
+               "master_volume": 1,
+               "async_pipeline": false,
+               "acoustics": true,
+               "binaural": false,
+               "acoustic_rays": 16
+            },
+            "CharacterController": {
+               "radius": 0.3,
+               "height": 1.75,
+               "max_slope_deg": 40,
+               "step_height": 0.3,
+               "eye_height": 1.6,
+               "gravity_factor": 1,
+               "coyote_time": 0.1,
+               "jump_buffer": 0.1,
+               "enabled": true
+            },
+            "Interactor": {
+               "enabled": true,
+               "reach_m": 2.5,
+               "drag_m_per_px": 0.0025,
+               "grab_mode": "spring",
+               "spring_hz": 6,
+               "max_force_n": 500,
+               "break_distance_m": 0.9,
+               "throw_speed_mps": 8,
+               "show_hand": false,
+               "hand_material": ""
+            }
+         }
+      },
+      {
+         "id": "Systems",
+         "name": "Systems",
+         "components": {
+            "PostProcessVolume": {
+               "bloom_enabled": true,
+               "bloom_intensity": 0.15,
+               "bloom_threshold": 1,
+               "taa_enabled": true,
+               "exposure_ev": 0,
+               "volumetric_fog_enabled": true,
+               "fog_density": 0.015,
+               "fog_anisotropy": 0.6,
+               "gtao_radius": 0.8,
+               "gtao_intensity": 1,
+               "fog_max_distance": 200,
+               "fog_height_falloff": 0.035,
+               "fog_base_height": 0,
+               "aerial_perspective_strength": 1,
+               "tonemap_contrast": 1,
+               "tonemap_saturation": 1,
+               "tonemap_look": 0,
+               "auto_exposure_enabled": false,
+               "min_ev": -4,
+               "max_ev": 8,
+               "adaptation_speed_up": 3,
+               "adaptation_speed_down": 1.5,
+               "histogram_low_percentile": 0.1,
+               "histogram_high_percentile": 0.9,
+               "dof_enabled": false,
+               "focus_distance_m": 10,
+               "aperture_f_stop": 2.8,
+               "sensor_height_mm": 24,
+               "motion_blur_enabled": false,
+               "shutter_angle_deg": 180,
+               "lens_flare_intensity": 0,
+               "vignette_intensity": 0.15,
+               "chromatic_aberration": 0,
+               "white_balance": [
+                  1,
+                  1,
+                  1
+               ],
+               "lut_intensity": 1,
+               "contact_shadows_enabled": false,
+               "contact_shadow_max_length_m": 0.5,
+               "micro_shadow_intensity": 0,
+               "ssr_sky_occlusion": 0,
+               "fog_sky_ambient": 0,
+               "fog_smooth_froxels": false,
+               "foliage_transmission": 0,
+               "gtao_min_radius_px": 0,
+               "probe_gi_enabled": false,
+               "probe_gi_spacing_m": 2,
+               "probe_gi_intensity": 1,
+               "probe_gi_rays": 64,
+               "probe_gi_method": 0,
+               "probe_gi_ground_bounce": 1,
+               "probe_gi_tint": [
+                  1,
+                  1,
+                  1
+               ],
+               "probe_gi_ibl_mix": 0,
+               "many_lights_enabled": false,
+               "many_lights_candidates": 8,
+               "many_lights_reuse": true,
+               "surface_detail": 0,
+               "rock_detail": 0,
+               "rock_detail_scale": 1,
+               "rock_detail_fade_distance_m": 0,
+               "rock_detail_patchiness": 0,
+               "film_grain": 0,
+               "debug_view": 0,
+               "lut_texture": ""
+            }
+         }
+      },
+      {
+         "id": "View0",
+         "name": "View0",
+         "components": {
+            "Transform": {
+               "position": [
+                  0.627,
+                  1.7,
+                  -3.744
+               ],
+               "rotation_euler_deg": [
+                  -9.94,
+                  17.65,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "Camera": {
+               "fov_deg": 70,
+               "near_plane": 0.1,
+               "far_plane": 1000,
+               "primary": false
+            }
+         }
+      },
+      {
+         "id": "View1",
+         "name": "View1",
+         "components": {
+            "Transform": {
+               "position": [
+                  -0.077,
+                  1.7,
+                  -23.32
+               ],
+               "rotation_euler_deg": [
+                  -5.52,
+                  19.24,
+                  0
+               ],
+               "scale": [
+                  1,
+                  1,
+                  1
+               ]
+            },
+            "Camera": {
+               "fov_deg": 70,
+               "near_plane": 0.1,
+               "far_plane": 1000,
+               "primary": false
+            }
+         }
+      }
+   ]
+}

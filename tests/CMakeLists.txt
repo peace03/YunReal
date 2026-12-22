@@ -87,6 +87,13 @@ if(Python3_Interpreter_FOUND)
             --root "${PROJECT_SOURCE_DIR}")
     add_test(NAME third_party_licenses_selftest
         COMMAND "${Python3_EXECUTABLE}" -B "${PROJECT_SOURCE_DIR}/scripts/check_third_party_licenses.py" --self-test)
+    # Item 222: model pack manifest (engine mirror, no weights in Git), setup CLI and brief -> slice planner.
+    add_test(NAME packs_manifest_check
+        COMMAND "${Python3_EXECUTABLE}" -B "${PROJECT_SOURCE_DIR}/scripts/check_packs.py")
+    add_test(NAME yunreal_setup_selftest
+        COMMAND "${Python3_EXECUTABLE}" -B "${PROJECT_SOURCE_DIR}/scripts/yunreal.py" setup --self-test)
+    add_test(NAME brief_to_slice_selftest
+        COMMAND "${Python3_EXECUTABLE}" -B "${PROJECT_SOURCE_DIR}/scripts/brief_to_slice.py" --self-test)
 endif()
 
 # Discovery runs each test executable through the launcher right after it links.

@@ -1,0 +1,386 @@
+{
+ "brief": "docs/experiments/phase_f2b/briefs/desert_ruins.md",
+ "name": "noon_at_the_dry_gate",
+ "title": "Noon at the Dry Gate",
+ "archetype": "exterior",
+ "hints": {
+  "archetype": "exterior",
+  "zones": "2",
+  "objectives": "drawer, valve",
+  "mood": "noon clear wind",
+  "palette": "sand, wood, teal",
+  "seed": "23"
+ },
+ "guessed": [],
+ "mood": {
+  "lumens": 1.2,
+  "exposure_ev": 0.0,
+  "light": [
+   1.0,
+   0.95,
+   0.88
+  ],
+  "fog": 0.0,
+  "time_of_day_h": 13.0,
+  "weather": "wind",
+  "target_luma": 0.25,
+  "max_black": 0.3,
+  "ibl": 0.35
+ },
+ "palette": [
+  "sand",
+  "wood",
+  "teal"
+ ],
+ "zones": [
+  {
+   "id": "Z0",
+   "center": [
+    0.0,
+    -7.9
+   ],
+   "size": [
+    15.7,
+    15.8
+   ],
+   "objective": "drawer"
+  },
+  {
+   "id": "Z1",
+   "center": [
+    0.0,
+    -25.05
+   ],
+   "size": [
+    12.1,
+    14.5
+   ],
+   "objective": "valve"
+  }
+ ],
+ "objectives": [
+  "Z0Cabinet",
+  "Z1Valve"
+ ],
+ "entity_count": 29,
+ "scene": "docs/experiments/phase_f2b/slices/desert_ruins/noon_at_the_dry_gate.yun.scene.json",
+ "build_validation_errors": 0,
+ "walk": {
+  "start": [
+   0,
+   1.6,
+   -2.37
+  ],
+  "end": [
+   0,
+   1.6,
+   -6.84
+  ],
+  "moved_m": 4.47,
+  "fell": false,
+  "pass": true,
+  "validation_errors": 0
+ },
+ "gate_first": {
+  "score": 87.5,
+  "pass": false,
+  "categories": {
+   "colliders": {
+    "pass": true,
+    "score": 1.0
+   },
+   "sightline": {
+    "pass": false,
+    "score": 0.5
+   },
+   "budget": {
+    "pass": true,
+    "score": 1.0
+   },
+   "exposure": {
+    "pass": true,
+    "score": 1.0
+   },
+   "validation": {
+    "pass": true,
+    "score": 1.0
+   }
+  },
+  "gpu_ms": 1.7255,
+  "p50_ms": 5.1466,
+  "failures": [
+   {
+    "category": "sightline",
+    "code": "sightline",
+    "target": "z0_drawer",
+    "value": 0,
+    "limit": 0.5
+   },
+   {
+    "category": "sightline",
+    "code": "sightline",
+    "target": "z1_valve",
+    "value": 1,
+    "limit": 0.5
+   }
+  ]
+ },
+ "gate_first_detail": {
+  "colliders": {
+   "candidates": 10,
+   "missing": 0
+  },
+  "sightline": {
+   "pairs": [
+    {
+     "label": "z0_drawer",
+     "visible_fraction": 0,
+     "screen_occupancy": 0.002986447,
+     "first_blocker": "Z0Rock1",
+     "framing": "centered",
+     "pass": false
+    },
+    {
+     "label": "z1_valve",
+     "visible_fraction": 1,
+     "screen_occupancy": 0.00061691576,
+     "first_blocker": "",
+     "framing": "centered",
+     "pass": false
+    }
+   ]
+  },
+  "budget": {
+   "gpu_ms": 1.7255,
+   "p50_ms": 5.1466,
+   "p99_ms": 6.5794,
+   "passes": {
+    "csm_cascade_0": 0.021,
+    "csm_cascade_1": 0.026,
+    "csm_cascade_2": 0.0234,
+    "csm_cascade_3": 0.0231,
+    "pbr_gbuffer": 0.2193,
+    "pbr_gtao": 0.2057,
+    "atmo_sky_view_lut": 0.0209,
+    "atmo_aerial_perspective": 0.0228,
+    "sky_sh_project": 0.0072,
+    "sky_sh_irradiance_face": 0.0234,
+    "sky_ibl_prefilter_face": 0.0597,
+    "pbr_deferred_lighting": 0.3591,
+    "PostFx_Sky": 0.0667,
+    "PostFx_VolumetricFogInject": 0.039,
+    "PostFx_VolumetricFogIntegrate": 0.0326,
+    "PostFx_VolumetricFogApply": 0.0688,
+    "weather_particles_simulate": 0.0081,
+    "weather_particles_draw": 0.021,
+    "PostFx_TAA": 0.2338,
+    "PostFx_BloomPrefilter": 0.0289,
+    "PostFx_BloomDown": 0.025,
+    "PostFx_BloomUp": 0.0412,
+    "PostFx_TonemapAgX": 0.1481
+   },
+   "validation_errors_profile": 0
+  },
+  "exposure": {
+   "captures": [
+    {
+     "mean_luma": 0.4869,
+     "black_frac": 0.0,
+     "white_frac": 0.0,
+     "camera": "View0",
+     "capture": "build\\brief_slice\\desert_ruins\\gate\\cap\\first\\View0\\lit.png"
+    },
+    {
+     "mean_luma": 0.4498,
+     "black_frac": 0.0,
+     "white_frac": 0.0,
+     "camera": "View1",
+     "capture": "build\\brief_slice\\desert_ruins\\gate\\cap\\first\\View1\\lit.png"
+    }
+   ]
+  },
+  "validation": {
+   "errors": 0
+  }
+ },
+ "refine": {
+  "iterations": 2,
+  "steps": [
+   {
+    "iteration": 1,
+    "fixes": {
+     "sightline": {
+      "ops": [
+       {
+        "op": "replace",
+        "entity": "Z0Rock1",
+        "path": "/components/Transform/position",
+        "value": [
+         2.5255,
+         0.84,
+         -3.1335
+        ]
+       }
+      ],
+      "note": "z0_drawer: move Z0Rock1 [1.575, 0.84, -2.831] -> [2.5255, 0.84, -3.1335] (+1.00 m across the view); z1_valve: no movable blocker (none)"
+     }
+    },
+    "score_before": 87.5,
+    "score_after": 100.0,
+    "worsened": [],
+    "elapsed_s": 3.8
+   },
+   {
+    "iteration": 2,
+    "note": "no applicable fix rule"
+   }
+  ],
+  "history": [
+   {
+    "score": 87.5,
+    "pass": false,
+    "categories": {
+     "colliders": {
+      "pass": true,
+      "score": 1.0
+     },
+     "sightline": {
+      "pass": false,
+      "score": 0.5
+     },
+     "budget": {
+      "pass": true,
+      "score": 1.0
+     },
+     "exposure": {
+      "pass": true,
+      "score": 1.0
+     },
+     "validation": {
+      "pass": true,
+      "score": 1.0
+     }
+    },
+    "gpu_ms": 1.7228,
+    "p50_ms": 5.2752,
+    "failures": [
+     {
+      "category": "sightline",
+      "code": "sightline",
+      "target": "z0_drawer",
+      "value": 0,
+      "limit": 0.5
+     },
+     {
+      "category": "sightline",
+      "code": "sightline",
+      "target": "z1_valve",
+      "value": 1,
+      "limit": 0.5
+     }
+    ]
+   },
+   {
+    "score": 100.0,
+    "pass": false,
+    "categories": {
+     "colliders": {
+      "pass": true,
+      "score": 1.0
+     },
+     "sightline": {
+      "pass": false,
+      "score": 1.0
+     },
+     "budget": {
+      "pass": true,
+      "score": 1.0
+     },
+     "exposure": {
+      "pass": true,
+      "score": 1.0
+     },
+     "validation": {
+      "pass": true,
+      "score": 1.0
+     }
+    },
+    "gpu_ms": 1.7355,
+    "p50_ms": 5.2499,
+    "failures": [
+     {
+      "category": "sightline",
+      "code": "sightline",
+      "target": "z1_valve",
+      "value": 1,
+      "limit": 0.5
+     }
+    ]
+   }
+  ],
+  "accepted_fixes": [
+   {
+    "op": "replace",
+    "entity": "Z0Rock1",
+    "path": "/components/Transform/position",
+    "value": [
+     2.5255,
+     0.84,
+     -3.1335
+    ]
+   }
+  ],
+  "fixed": false
+ },
+ "gate_final": {
+  "score": 100.0,
+  "pass": false,
+  "categories": {
+   "colliders": {
+    "pass": true,
+    "score": 1.0
+   },
+   "sightline": {
+    "pass": false,
+    "score": 1.0
+   },
+   "budget": {
+    "pass": true,
+    "score": 1.0
+   },
+   "exposure": {
+    "pass": true,
+    "score": 1.0
+   },
+   "validation": {
+    "pass": true,
+    "score": 1.0
+   }
+  },
+  "gpu_ms": 1.7049,
+  "p50_ms": 5.1458,
+  "failures": [
+   {
+    "category": "sightline",
+    "code": "sightline",
+    "target": "z1_valve",
+    "value": 1,
+    "limit": 0.5
+   }
+  ]
+ },
+ "captures": [
+  "build\\brief_slice\\desert_ruins\\gate\\cap\\saved\\View0\\lit.png",
+  "build\\brief_slice\\desert_ruins\\gate\\cap\\saved\\View1\\lit.png"
+ ],
+ "timings": {
+  "plan_s": 0.003,
+  "build_s": 2.447,
+  "walk_s": 2.254,
+  "gate_s": 6.095,
+  "refine_s": 15.501,
+  "gate_saved_s": 6.066,
+  "slice_total_s": 34.388
+ },
+ "pass": false
+}

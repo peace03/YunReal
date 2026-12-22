@@ -13,6 +13,7 @@ YunReal 엔진(C++23, Vulkan/NVRHI, Flecs ECS, MCP 브리지)에서 일을 시�
 
 | 스킬 | 이럴 때 | 키워드 |
 | :--- | :--- | :--- |
+| `yunreal-game-brief` | 아직 장면이 없는 새 게임: 아이디어 → 질문 1라운드 → 1페이지 브리프 → 첫 수직 슬라이스 빌드·게이트 | 게임 아이디어, game idea, 게임을 만들고, 게임 만들, make a game, new game, 새 게임, 브리프, brief, 기획, 피치, pitch, 프로토타입, prototype, greybox, 그레이박스, 수직 슬라이스, vertical slice, 첫 슬라이스, playable version, 플레이 가능한 |
 | `yunreal-quality-loop` | 장면을 점수로 판정하고 결함을 자동으로 고치는 반복 | quality gate, 품질 게이트, refine, 개선 루프, 자동 보정, 점수, score, 결함, defect, 시야선, sightline, 콜라이더 누락, missing collider, 판정 |
 | `yunreal-perf` | 프레임 시간·히치·힙 할당·예산 | 성능, perf, 프레임 시간, frame time, p50, p99, 히치, hitch, 예산, budget, profile, 프로파일, 느려, slow, fps, perf_gate, prewarm, 파이프라인 생성 |
 | `yunreal-audio` | 소리 재생·절차 사운드·음성 합성·효과음 생성·WAV 검사 | 오디오, audio, 소리, sound, 사운드, 음성, voice, tts, 낭독, 대사, 효과음, sfx, wav, 발소리, footstep, 앰비언스, ambience, 리버브, reverb, 클리핑, clipping |
@@ -22,6 +23,10 @@ YunReal 엔진(C++23, Vulkan/NVRHI, Flecs ECS, MCP 브리지)에서 일을 시�
 | `yunreal-world` | 지형·복셀·날씨·물·식생 배치·내비·AI·상호작용·서사 | 지형, terrain, 복셀, voxel, 동굴, 날씨, weather, 빗, rain, 안개, fog, 바람, wind, 수면, water, 바다, 식생, foliage, 나무, tree, scatter, 내비, nav, 길찾기, ai 에이전트, door, 상호작용, interact, 서사, narrative, 퀘스트 |
 | `yunreal-render-look` | 캡처·룩 프리셋·카메라 구도·골든 비교·셰이더 | 렌더, render, 캡처, capture, 스크린샷, screenshot, 룩, look, 톤, 노출, exposure, 조명, light, 그림자, shadow, 카메라, camera, 구도, framing, 골든, golden, 셰이더, shader, 리뷰 팩 |
 | `yunreal-scene` | 장면 파일·엔티티·컴포넌트 편집·저장·되돌리기 | 장면, scene, 엔티티, entity, 컴포넌트, component, 배치, place, 패치, patch, 저장, save, 로드, load, 체크포인트, checkpoint, 롤백, rollback, 프리팹, prefab, json |
+
+## 앞단: 새 게임이면 브리프부터
+
+장면도 브리프도 없이 "이런 게임을 만들고 싶다"로 시작하면 도메인 스킬보다 `yunreal-game-brief`를 먼저 쓴다: 질문 1라운드 → `game-brief.md` 1페이지 → `scripts/brief_to_slice.py`가 엔진 MCP로 그레이박스 수직 슬라이스를 만들고 품질 게이트·개선 루프로 점수를 낸다. 슬라이스가 생긴 뒤의 일(장면 편집·룩·성능·오디오…)은 아래 표로 고른다. 선택 모델(TTS 등)은 `yunreal setup --packs <id>`(`packs/packs.json`)로 받는다.
 
 ## 공통 규칙(모든 도메인)
 

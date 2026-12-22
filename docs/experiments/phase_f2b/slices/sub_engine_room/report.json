@@ -1,0 +1,407 @@
+{
+ "brief": "docs/experiments/phase_f2b/briefs/sub_engine_room.md",
+ "name": "flooding_engine_room",
+ "title": "Flooding Engine Room",
+ "archetype": "interior",
+ "hints": {
+  "archetype": "interior",
+  "zones": "3",
+  "objectives": "valve, terminal, door",
+  "mood": "dark cold fog",
+  "palette": "steel, rust, crimson",
+  "seed": "11"
+ },
+ "guessed": [],
+ "mood": {
+  "lumens": 0.6,
+  "exposure_ev": 0.4,
+  "light": [
+   0.55,
+   0.8,
+   1.0
+  ],
+  "fog": 0.04,
+  "time_of_day_h": 15.5,
+  "weather": "fog",
+  "target_luma": 0.15,
+  "max_black": 0.4,
+  "ibl": 0.1
+ },
+ "palette": [
+  "steel",
+  "rust",
+  "crimson"
+ ],
+ "zones": [
+  {
+   "id": "Z0",
+   "center": [
+    0.0,
+    -3.55
+   ],
+   "size": [
+    6.9,
+    7.1
+   ],
+   "objective": "valve"
+  },
+  {
+   "id": "Z1",
+   "center": [
+    0.0,
+    -14.6
+   ],
+   "size": [
+    7.0,
+    7.2
+   ],
+   "objective": "terminal"
+  },
+  {
+   "id": "Z2",
+   "center": [
+    0.0,
+    -26.0
+   ],
+   "size": [
+    7.3,
+    7.6
+   ],
+   "objective": "door"
+  }
+ ],
+ "objectives": [
+  "Z0Valve",
+  "Z1Terminal",
+  "Z2Door"
+ ],
+ "entity_count": 95,
+ "scene": "docs/experiments/phase_f2b/slices/sub_engine_room/flooding_engine_room.yun.scene.json",
+ "build_validation_errors": 0,
+ "walk": {
+  "start": [
+   0,
+   1.6,
+   -1.065
+  ],
+  "end": [
+   0,
+   1.6,
+   -5.535
+  ],
+  "moved_m": 4.47,
+  "fell": false,
+  "pass": true,
+  "validation_errors": 0
+ },
+ "gate_first": {
+  "score": 100.0,
+  "pass": true,
+  "categories": {
+   "colliders": {
+    "pass": true,
+    "score": 1.0
+   },
+   "sightline": {
+    "pass": true,
+    "score": 1.0
+   },
+   "budget": {
+    "pass": true,
+    "score": 1.0
+   },
+   "exposure": {
+    "pass": true,
+    "score": 1.0
+   },
+   "validation": {
+    "pass": true,
+    "score": 1.0
+   }
+  },
+  "gpu_ms": 1.8567,
+  "p50_ms": 5.2616,
+  "failures": []
+ },
+ "gate_first_detail": {
+  "colliders": {
+   "candidates": 39,
+   "missing": 0
+  },
+  "sightline": {
+   "pairs": [
+    {
+     "label": "z0_valve",
+     "visible_fraction": 1,
+     "screen_occupancy": 0.0047788224,
+     "first_blocker": "",
+     "framing": "centered",
+     "pass": true
+    },
+    {
+     "label": "z1_terminal",
+     "visible_fraction": 1,
+     "screen_occupancy": 0.033462144,
+     "first_blocker": "",
+     "framing": "centered",
+     "pass": true
+    },
+    {
+     "label": "z2_door",
+     "visible_fraction": 1,
+     "screen_occupancy": 0.015231538,
+     "first_blocker": "",
+     "framing": "centered",
+     "pass": true
+    }
+   ]
+  },
+  "budget": {
+   "gpu_ms": 1.8567,
+   "p50_ms": 5.2616,
+   "p99_ms": 6.9016,
+   "passes": {
+    "csm_cascade_0": 0.0218,
+    "csm_cascade_1": 0.0231,
+    "csm_cascade_2": 0.0127,
+    "csm_cascade_3": 0.0101,
+    "pbr_gbuffer": 0.3046,
+    "pbr_gtao": 0.4035,
+    "pbr_deferred_lighting": 0.4148,
+    "PostFx_Sky": 0.0556,
+    "PostFx_VolumetricFogInject": 0.042,
+    "PostFx_VolumetricFogIntegrate": 0.0313,
+    "PostFx_VolumetricFogApply": 0.0699,
+    "PostFx_TAA": 0.2301,
+    "PostFx_BloomPrefilter": 0.0284,
+    "PostFx_BloomDown": 0.0241,
+    "PostFx_BloomUp": 0.0405,
+    "PostFx_TonemapAgX": 0.145
+   },
+   "validation_errors_profile": 0
+  },
+  "exposure": {
+   "captures": [
+    {
+     "mean_luma": 0.2059,
+     "black_frac": 0.0,
+     "white_frac": 0.0,
+     "camera": "View0",
+     "capture": "build\\brief_slice\\sub_engine_room\\gate\\cap\\first\\View0\\lit.png"
+    },
+    {
+     "mean_luma": 0.1703,
+     "black_frac": 0.0,
+     "white_frac": 0.0,
+     "camera": "View2",
+     "capture": "build\\brief_slice\\sub_engine_room\\gate\\cap\\first\\View2\\lit.png"
+    }
+   ]
+  },
+  "validation": {
+   "errors": 0
+  }
+ },
+ "gate_final": {
+  "score": 100.0,
+  "pass": true,
+  "categories": {
+   "colliders": {
+    "pass": true,
+    "score": 1.0
+   },
+   "sightline": {
+    "pass": true,
+    "score": 1.0
+   },
+   "budget": {
+    "pass": true,
+    "score": 1.0
+   },
+   "exposure": {
+    "pass": true,
+    "score": 1.0
+   },
+   "validation": {
+    "pass": true,
+    "score": 1.0
+   }
+  },
+  "gpu_ms": 1.8567,
+  "p50_ms": 5.2616,
+  "failures": []
+ },
+ "captures": [
+  "build\\brief_slice\\sub_engine_room\\gate\\cap\\first\\View0\\lit.png",
+  "build\\brief_slice\\sub_engine_room\\gate\\cap\\first\\View2\\lit.png"
+ ],
+ "seeded": {
+  "defect": [
+   {
+    "op": "remove",
+    "entity": "Z1Terminal",
+    "path": "/components/Collider"
+   },
+   {
+    "op": "remove",
+    "entity": "Z1Terminal",
+    "path": "/components/RigidBody"
+   },
+   {
+    "op": "add",
+    "path": "/entities/-",
+    "value": {
+     "id": "SeedStack",
+     "tags": [
+      "prop"
+     ],
+     "components": {
+      "Transform": {
+       "position": [
+        0.0,
+        0.9,
+        -26.84
+       ]
+      },
+      "RigidBody": {
+       "motion_type": "static",
+       "mass": 0.0
+      },
+      "Collider": {
+       "shape": "box",
+       "half_extents": [
+        0.45,
+        0.9,
+        0.45
+       ]
+      }
+     }
+    }
+   },
+   {
+    "op": "add",
+    "path": "/entities/-",
+    "value": {
+     "id": "SeedStackMesh",
+     "parent": "SeedStack",
+     "components": {
+      "Transform": {
+       "position": [
+        0,
+        0,
+        0
+       ],
+       "scale": [
+        0.9,
+        1.8,
+        0.9
+       ]
+      },
+      "MeshRenderer": {
+       "mesh": "procedural://cube",
+       "material": "materials/trim.yun.mat.json",
+       "visible": true
+      }
+     }
+    }
+   }
+  ],
+  "iterations": 1,
+  "scores": [
+   89.67,
+   100.0
+  ],
+  "final": {
+   "score": 100.0,
+   "pass": true,
+   "categories": {
+    "colliders": {
+     "pass": true,
+     "score": 1.0
+    },
+    "sightline": {
+     "pass": true,
+     "score": 1.0
+    },
+    "budget": {
+     "pass": true,
+     "score": 1.0
+    },
+    "exposure": {
+     "pass": true,
+     "score": 1.0
+    },
+    "validation": {
+     "pass": true,
+     "score": 1.0
+    }
+   },
+   "gpu_ms": 1.8548,
+   "p50_ms": 4.4886,
+   "failures": []
+  },
+  "fixed": true,
+  "steps": [
+   {
+    "iteration": 1,
+    "fixes": {
+     "colliders": {
+      "ops": [
+       {
+        "op": "add",
+        "entity": "Z1Terminal",
+        "path": "/components/RigidBody",
+        "value": {
+         "motion_type": "static",
+         "mass": 0.0
+        }
+       },
+       {
+        "op": "add",
+        "entity": "Z1Terminal",
+        "path": "/components/Collider",
+        "value": {
+         "shape": "box",
+         "half_extents": [
+          0.6,
+          0.6,
+          0.3
+         ]
+        }
+       }
+      ],
+      "note": "Z1TerminalMesh: static box collider [0.6, 0.6, 0.3] on Z1Terminal"
+     },
+     "sightline": {
+      "ops": [
+       {
+        "op": "replace",
+        "entity": "SeedStack",
+        "path": "/components/Transform/position",
+        "value": [
+         1.28,
+         0.9,
+         -26.84
+        ]
+       }
+      ],
+      "note": "z2_door: move SeedStack [0, 0.9, -26.84] -> [1.28, 0.9, -26.84] (+1.28 m across the view)"
+     }
+    },
+    "score_before": 89.67,
+    "score_after": 100.0,
+    "worsened": [],
+    "elapsed_s": 3.8
+   }
+  ]
+ },
+ "timings": {
+  "plan_s": 0.002,
+  "build_s": 2.323,
+  "walk_s": 2.521,
+  "gate_s": 6.228,
+  "slice_total_s": 11.088,
+  "seeded_refine_s": 15.027
+ },
+ "pass": true
+}
