@@ -68,7 +68,29 @@
         {"path": "bs_skin_config.json", "url": "https://huggingface.co/nvidia/Audio2Face-3D-v2.3-Mark/resolve/5451728e07378df93b04523279e134a9993ae71b/bs_skin_config.json", "sha256": "8692be1ea81720800d042e4985b5952bb0be3b76794f29edf0de4f9dd9c07a40", "size": 4944}
       ],
       "x_requirements": ["numpy", "scipy", "onnxruntime-directml or onnxruntime"],
-      "x_not_included": "Audio2Emotion-v2.2 (gated: Hugging Face login + NVIDIA terms) is not part of the pack; emotions are given explicitly."
+      "x_gated_optional": {
+        "_comment": "Item 225. Gated on the Hub: each user accepts the NVIDIA terms with their own account and downloads with the hf CLI (packs/lipsync/README.md); yunreal setup never fetches these. Local cache only.",
+        "a2f3d_v3.0": {
+          "repo": "nvidia/Audio2Face-3D-v3.0", "revision": "b74132732fd9a9d29b237bec193ded64c9745e91", "license": "NVIDIA Open Model License",
+          "sha256": {
+            "network.onnx": "db47c2701ca849de443c9e9f25657210f829a74fc458ee6fed603a8a501253a8",
+            "network_info.json": "5524cdbe96a6bc89c78f06f32ae959e2302c50c663f407cb2b392c0ecac5975d",
+            "model_data_Mark.npz": "8843a3a6599b263fd368ff445f4c7a9f9b4454f739271560004d1589693886cf",
+            "bs_skin_Mark.npz": "a13234c0fa07e5c3bea3b2f4ad1d5c17fcec5482285607a2c3cd79099ed81297",
+            "bs_skin_config_Mark.json": "6a074ba302866485cd6c05805f7414b117b73382b6ec95a4d50b4733809ef1b0",
+            "model_config_Mark.json": "56e2e44b1051813714ab5db70037653a4ff8d907ed45b4d72e6ab96e38ac6421"
+          }
+        },
+        "a2e_v2.2": {
+          "repo": "nvidia/Audio2Emotion-v2.2", "revision": "ce1358310179ed7f6b6ea63fe4fa9de5694c1b87",
+          "license": "NVIDIA Audio2Emotion license: only together with Audio2Face, not for emotion recognition",
+          "sha256": {
+            "network.onnx": "92eab06c234b78ee3d5efe4762d0ac198cf39e085f942fe8e1065120e3d411b7",
+            "network_info.json": "e5750681125c5caf73f510d8ec57335810e18dd77c0ebba3e22cb1b6d69db280",
+            "model_config.json": "c61b96cf5a4bd7ee7e71717b5dd576fcd1b268fabd556049cfca7df1a0095153"
+          }
+        }
+      }
     },
     "bgm": {
       "title": "BGM generation - ACE-Step 1.5 (planned)",

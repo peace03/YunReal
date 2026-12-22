@@ -1,0 +1,65 @@
+{
+ "off": {
+  "gpu_ms_p50": {
+   "character_skin": 0.0076,
+   "csm_cascade_0": 0.0357,
+   "csm_cascade_1": 0.0206,
+   "csm_cascade_2": 0.011,
+   "csm_cascade_3": 0.0112,
+   "pbr_gbuffer": 0.2,
+   "total": 1.9605
+  },
+  "cpu_ms_p50": {},
+  "validation_errors": 0,
+  "validation_layer_active": true
+ },
+ "facial": {
+  "gpu_ms_p50": {
+   "character_skin": 0.0079,
+   "csm_cascade_0": 0.0373,
+   "csm_cascade_1": 0.0213,
+   "csm_cascade_2": 0.0157,
+   "csm_cascade_3": 0.015,
+   "pbr_gbuffer": 0.2229,
+   "total": 1.9878
+  },
+  "cpu_ms_p50": {
+   "facial_ms": 0.3721
+  },
+  "validation_errors": 0,
+  "validation_layer_active": true
+ },
+ "facial_soft": {
+  "gpu_ms_p50": {
+   "character_skin": 0.0078,
+   "csm_cascade_0": 0.0372,
+   "csm_cascade_1": 0.021,
+   "csm_cascade_2": 0.0156,
+   "csm_cascade_3": 0.0151,
+   "pbr_gbuffer": 0.2207,
+   "total": 1.9866
+  },
+  "cpu_ms_p50": {
+   "facial_ms": 0.3647,
+   "soft_ms": 0.01
+  },
+  "validation_errors": 0,
+  "validation_layer_active": true
+ },
+ "soft": {
+  "gpu_ms_p50": {
+   "character_skin": 0.0076,
+   "csm_cascade_0": 0.0356,
+   "csm_cascade_1": 0.0203,
+   "csm_cascade_2": 0.011,
+   "csm_cascade_3": 0.0112,
+   "pbr_gbuffer": 0.1975,
+   "total": 1.9467
+  },
+  "cpu_ms_p50": {
+   "soft_ms": 0.0057
+  },
+  "validation_errors": 0,
+  "validation_layer_active": true
+ }
+}

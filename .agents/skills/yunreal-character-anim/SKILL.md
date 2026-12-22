@@ -25,10 +25,11 @@ description: YunReal 캐릭터·애니메이션 — 리그 자동 생성·QA·�
 
 1. 얼굴 상태: `facial.status`(셰이프 수·적용 대상·업데이트 ms). 처음 `facial.*`를 부르기 전엔 런타임 상태가 없다(기본 꺼짐, 0픽셀). 첫 프레임 전이면 `render.profile_frame`을 한 번 돌린다.
 2. 즉석 표정: `facial.set`(`weights`·`viseme`·`emotion`/`strength`·`auto_blink_s`, `clear`로 원상 복귀).
-3. 립싱크: `audio.tts`(`use_cache:false` — 캐시 적중 시 음소가 비어 온다) → `facial.bake_lipsync`(WAV+음소 → `*.yfacial.json`, 오디오 1초당 약 10 ms) → `facial.play`. A2F 품질 베이크는 `pack:lipsync`(`packs/lipsync/README.md`, 오프라인·가중치 로컬 전용).
+3. 립싱크: `audio.tts`(캐시 적중에도 `phonemes`·`spans`가 온다, 항목 225) → `facial.bake_lipsync`(WAV+음소 → `*.yfacial.json`, 오디오 1초당 약 10 ms) → `facial.play`. A2F 품질 베이크는 `pack:lipsync`(`packs/lipsync/README.md`, 오프라인·가중치 로컬 전용).
 4. 컷신·대화: `coro.demo`(지연→비동기 로드→재생→대사 종료/타임아웃 `race`), 실행 중 목록 `coro.status`, 취소 `coro.cancel`, 비용 `coro.bench`(1000 프로세스 tick p50 0.046 ms). 스크립트는 `ctx.coro.wait/nextFrame/until`.
 - 코루틴은 연출·흐름 제어용이다. 1만 개가 매 프레임 깨면 tick 약 0.9 ms이므로 대량 개체 갱신은 ECS 시스템으로 한다.
-- 소프트 조직(D1-b)을 켠 캐릭터에는 얼굴 모프가 막힌다(같은 오프셋 버퍼). 측정·한계: `docs/experiments/phase_f2a/LOG.md`.
+- 소프트 조직(D1-b)과 얼굴 모프는 함께 쓴다(항목 225: 모프 → 스키닝 → 소프트 델타, 눈꺼풀·입술은 핀, 볼·턱선만 탄성). `facial.set`의 `shading:false`는 모프 노멀·눈꺼풀 음영을 끄는 비교용이다.
+- A2F v3.0(게이트 모델)은 v2.3보다 개구가 크지만 시간·VRAM이 더 든다. 측정·한계: `docs/experiments/phase_f25/LOG.md`, F2-a는 `docs/experiments/phase_f2a/LOG.md`.
 
 ## 연계
 

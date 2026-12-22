@@ -44,6 +44,8 @@ ALLOWED_ORPHANS = [
     "landelare/ue5coro",  # Item 221: coroutine design reference only
     "nvidia/audio2face-3d-sdk",  # Item 221: algorithm reference for the offline A2F bake, no code
     "nvidia/audio2face-3d-v2.3-mark",  # Item 221: weights on demand, local cache only
+    "nvidia/audio2face-3d-v3.0",  # Item 225: gated weights, local cache only
+    "nvidia/audio2emotion-v2.2",  # Item 225: gated weights, local cache only, Audio2Face input only
 ]
 
 

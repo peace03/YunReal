@@ -2112,3 +2112,13 @@ SOFTWARE.
 - 모델: https://huggingface.co/nvidia/Audio2Face-3D-v2.3-Mark (약관: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/)
 - 사용 범위: 항목 221 pack:lipsync 오프라인 베이크 도구만 로컬 모델 캐시(`%LOCALAPPDATA%/YunReal/models/a2f3d_v2.3_mark`)에서 읽습니다. 가중치는 Git에 커밋하지 않고 엔진·배포 번들에 넣지 않습니다. 베이크 결과(`*.yfacial.json` 키프레임)만 게임 데이터가 됩니다.
 - 약관 요지: 상업·비상업 이용 가능, 파생 모델 생성 가능, 배포 시 약관 사본과 "Licensed by NVIDIA Corporation under the NVIDIA Open Model License" 고지 필요, 안전장치 우회 시 라이선스 종료. MIT/Apache/BSD가 아니므로 팩 매니페스트에서 `class: terms`, `requires_acceptance: true`로 둡니다.
+
+## nvidia/Audio2Face-3D-v3.0(가중치, 커밋 b741327) — NVIDIA Open Model License (게이트, 로컬 전용, 저장소·엔진·배포물 미포함)
+
+- 모델: https://huggingface.co/nvidia/Audio2Face-3D-v3.0 (약관: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/)
+- 사용 범위: 항목 225 `packs/lipsync/tools/a2f_bake.py --model v3.0`만 로컬 모델 캐시(`%LOCALAPPDATA%/YunReal/models/a2f3d_v3.0`)에서 읽습니다. 약관에 동의한 사용자가 본인 계정으로 직접 받으며 `yunreal setup`은 받지 않습니다. 가중치는 Git에 커밋하지 않고 엔진·배포 번들에 넣지 않습니다. 베이크 결과(`*.yfacial.json` 키프레임)만 게임 데이터가 됩니다.
+
+## nvidia/Audio2Emotion-v2.2(가중치, 커밋 ce13583) — License Agreement for NVIDIA Audio2Emotion Model for Use with Audio2Face Project (게이트, 로컬 전용, 저장소·엔진·배포물 미포함)
+
+- 모델: https://huggingface.co/nvidia/Audio2Emotion-v2.2 (약관은 저장소의 `LICENSE`)
+- 사용 범위: 항목 225 `a2f_bake.py --emotion-auto`만 로컬 모델 캐시(`%LOCALAPPDATA%/YunReal/models/a2e_v2.2`)에서 읽고, 추정값은 Audio2Face-3D 네트워크의 감정 입력으로만 씁니다. Audio2Face와 함께 쓰는 용도로 한정되고 감정 인식 용도가 금지되어 있어 폴백 경로와 게임 로직에는 쓰지 않습니다.

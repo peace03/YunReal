@@ -282,7 +282,7 @@ Every rendering milestone saves golden reference PNGs under `tests/visual_golden
 
 `engine/ai_bridge/src/mcp_audio_gen_tools.cpp`. CMake 옵션 `YR_ENABLE_AUDIO_GEN`(기본 꺼짐)을 켠 빌드에만 등록됩니다. 출력 경로는 다른 파일 도구와 같은 규칙(장면 폴더 안 `.wav`)입니다.
 - `audio.gen_status`: ONNX Runtime 로드 상태·경로·버전, 모델 캐시 위치와 Kokoro 파일별 존재·해시 확인 여부, 생성 결과 캐시 위치.
-- `audio.tts`: `text`(영어; 한글이 섞이면 거부 — Kokoro-82M에 한국어 음성 없음), optional `voice`(`af_heart`·`af_bella`·`am_michael`·`am_adam`), `speed`, `output_path`, `threads`, `download`(기본 true: 모델이 없으면 고정 URL에서 받아 SHA-256 확인), `spell_unknown`(사전에 없는 단어를 철자로 읽기, 기본은 거부), `max_attempts`, `use_cache`, `inject_faults`(시험용 `silence`·`clip`·`over_level`). 음소열·토큰 수·청크 수·G2P/추론 ms·RTF·게이트 시도 내역·WAV 경로를 돌려줍니다.
+- `audio.tts`: `text`(영어; 한글이 섞이면 거부 — Kokoro-82M에 한국어 음성 없음), optional `voice`(`af_heart`·`af_bella`·`am_michael`·`am_adam`), `speed`, `output_path`, `threads`, `download`(기본 true: 모델이 없으면 고정 URL에서 받아 SHA-256 확인), `spell_unknown`(사전에 없는 단어를 철자로 읽기, 기본은 거부), `max_attempts`, `use_cache`, `inject_faults`(시험용 `silence`·`clip`·`over_level`). 음소열·토큰 수·청크 수·G2P/추론 ms·RTF·게이트 시도 내역·WAV 경로와 음소별 구간 `spans`를 돌려줍니다. 결과 캐시는 `<key>.wav` + `<key>.tts.json`(음소·구간·버전) 묶음이라 적중 때도 음소가 그대로 옵니다. 사이드카가 없거나 맞지 않으면 합성 없이 G2P와 강제 정렬만 다시 하고 `realigned: true`로 알립니다(항목 225).
 - `audio.generate_sfx`: `prompt`(키워드 → 레시피, 예: "short retro laser", "heavy explosion") 또는 `recipe`, optional `seed`, `output_path`, `max_attempts`, `use_cache`, `inject_faults`. 원시 출력·완성 출력 게이트 결과와 시도별 시드를 돌려줍니다.
 - `audio.verify_wav`: `path`, optional `tonal`, `limits`(`WavGateLimits` 필드 덮어쓰기). 판정(`pass`·`verdict`·`failures`)과 측정값(라우드니스 LUFS, 트루 피크 dBTP, 클리핑 구간·오버 수, 무음 비율, DC, 클릭 수, 스펙트럼 평탄도)을 돌려줍니다.
 

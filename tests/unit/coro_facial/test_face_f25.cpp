@@ -52,11 +52,10 @@ const Face& face() {
 }
 
 const SoftTissueMesh& face_region() {
-    for (const auto& m : android_regions()) {
-        if (m.name == "face") return m;
-    }
-    FAIL("no face region");
-    return android_regions().front();
+    const auto& regions = android_regions();
+    const auto it = std::ranges::find(regions, std::string("face"), &SoftTissueMesh::name);
+    REQUIRE(it != regions.end());
+    return *it;
 }
 
 ArkitWeights weights(std::initializer_list<std::pair<u32, f32>> v) {

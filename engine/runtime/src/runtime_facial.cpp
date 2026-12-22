@@ -144,13 +144,18 @@ Result<void> EngineRuntime::Impl::CharacterRuntime::update_facial(Instance& inst
         };
         const f32 blink[2] = {weight("eyeBlinkLeft"), weight("eyeBlinkRight")};
         const f32 squint[2] = {weight("eyeSquintLeft"), weight("eyeSquintRight")};
+        glm::mat3 blend(0.0f);
+        const u32* blended = nullptr; // most of the face is rigid to the head: reuse the last blend
         for (usize k = 0; k < n; ++k) {
             const u32 v = set.union_vertices[k];
-            glm::mat3 blend(0.0f);
-            for (glm::length_t q = 0; q < 4; ++q) {
-                const f32 jw = mesh.weights[v][q];
-                const u32 j = mesh.joints[v][static_cast<usize>(q)];
-                if (jw > 0.0f && j < palette.size()) blend += jw * glm::mat3(palette[j]);
+            if (blended == nullptr || mesh.weights[v] != mesh.weights[*blended] || mesh.joints[v] != mesh.joints[*blended]) {
+                blend = glm::mat3(0.0f);
+                for (glm::length_t q = 0; q < 4; ++q) {
+                    const f32 jw = mesh.weights[v][q];
+                    const u32 j = mesh.joints[v][static_cast<usize>(q)];
+                    if (jw > 0.0f && j < palette.size()) blend += jw * glm::mat3(palette[j]);
+                }
+                blended = &set.union_vertices[k];
             }
             const Vec3 sn = blend * f.normals[k];
             const f32 len = glm::length(sn);
@@ -159,9 +164,11 @@ Result<void> EngineRuntime::Impl::CharacterRuntime::update_facial(Instance& inst
             const Vec4 lid = regions.lid[v];
             const f32 closed = (std::max)(lid.z * blink[0], lid.w * blink[1]);
             const f32 crease = (lid.y < 0.0f ? kLowerLidCrease : 1.0f) * (std::max)(closed, kSquintCrease * (std::max)(lid.z * squint[0], lid.w * squint[1]));
-            const f32 margin = lid.y / kLidContactWidth;
             render::CharacterFaceFrame& out = f.frame[k];
-            out.offset.w = 1.0f - kLidContactAo * closed * std::exp(-margin * margin);
+            if (closed > 0.0f) {
+                const f32 margin = lid.y / kLidContactWidth;
+                out.offset.w = 1.0f - kLidContactAo * closed * std::exp(-margin * margin);
+            }
             out.normal = Vec4(normal, kLidRoughness * crease);
             out.shadow = Vec4(normal * (-kLidShadowInsetM * closed), crease);
         }

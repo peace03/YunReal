@@ -33,7 +33,7 @@ No lower layer may ever include headers or link libraries from a higher layer.
   - `yr_forensics` (항목 205: 포렌식 — `final_ldr`(톤매핑·TAA 뒤) 스캔 외곽선(지터 없는 객체 ID 마스크 + 컴퓨트 에지·X-레이·파동), MSDF 분석 오버레이(궤적·라벨), 깊이 사전 패스 프레넬 홀로그램, 키프레임 포즈 캐시 `PoseCache`, manifold 보로노이 사전 분할 `fracture_voronoi`; `yr_core`·`yr_rhi`·`yr_asset`·`yr_ecs`·`yr_render` 헤더·`yr_rdg`만 참조, manifold PRIVATE. ECS·물리 연결은 `yr_runtime`)
   - `yr_ai` (항목 196: AI 디렉터(긴장도·단계·접근 거부·힌트)와 청각·시각 추적자 상태 기계, ECS 연결 `AiWorld`; `yr_core`·`yr_ecs`·`yr_audio`·`yr_navigation`만 참조, 시드 결정론)
   - `yr_voxel` (항목 213: 청크 SDF 복셀 — `yr::noise` 절차 SDF + 구 편집, Transvoxel 메싱(EricLengyel/Transvoxel MIT 표, CPM 커밋 고정), LOD 잎 청크·전이 셀 이음, 워커 메싱, meshoptimizer 콜라이더 단순화; `yr_core`·`yr_asset` 정점 형식만 참조, meshoptimizer PRIVATE. 렌더·물리·ECS 연결은 `yr_runtime`)
-  - `yr_facial` (항목 221: ARKit 52 블렌드셰이프 — 희소 셰이프·LBS 모프 오프셋, `*.yfacial.json` 클립·레이어 재생기, 블렌드셰이프 없는 머리 메시의 절차적 ARKit 셰이프, 음소→비짐 립싱크 폴백; `yr_core`만 참조, glaze PRIVATE. 스키닝 연결(소프트 조직 임베딩 경로)·MCP `facial.*`는 `yr_runtime`)
+  - `yr_facial` (항목 221: ARKit 52 블렌드셰이프 — 희소 셰이프·LBS 모프 오프셋, `*.yfacial.json` 클립·레이어 재생기, 블렌드셰이프 없는 머리 메시의 절차적 ARKit 셰이프, 음소→비짐 립싱크 폴백; `yr_core`만 참조, glaze PRIVATE. 항목 225: 타겟별 노멀 델타, 소프트 조직 격자용 모프 기저, 눈꺼풀·탄성 마스크. 스키닝 연결(`CharacterSkinning`의 얼굴 모프 단계)·MCP `facial.*`는 `yr_runtime`)
 - **Layer 3 — World & Gameplay**:
   - `yr_scene` (Prefab `IsA` resolution, RFC 6902 JSON Patch engine, live hot-watch)
   - `yr_script` (`QuickJS-NG` VM, TypeScript/esbuild reloader, `@yunreal/sdk` `.d.ts` generator)
