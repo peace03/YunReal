@@ -207,8 +207,7 @@ void register_audio_gen_tools(IMcpToolRegistry& registry, const McpEngineHooks& 
         [hooks, scene_dir](std::string_view params_json) -> Result<std::string> {
             auto p = parse_params<SfxParams>(params_json, "audio.generate_sfx");
             if (!p) return std::unexpected(p.error());
-            const ag::GenerateOptions opts{.max_attempts = p->max_attempts, .use_cache = p->use_cache, .inject_faults = p->inject_faults,
-                                           .sfx_v21 = p->v21};
+            const ag::GenerateOptions opts{.max_attempts = p->max_attempts, .use_cache = p->use_cache, .sfx_v21 = p->v21, .inject_faults = p->inject_faults};
             if (p->version == 2) {
                 ag::SfxPresetV2 preset;
                 if (p->preset) {
