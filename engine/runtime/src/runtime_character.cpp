@@ -41,7 +41,8 @@ const std::filesystem::path& scene_dir, const std::string& rel) {
         std::chrono::steady_clock::time_point t0;
         ~Timer() { acc += std::chrono::duration<f64, std::milli>(std::chrono::steady_clock::now() - t0).count(); }
     } timer{load_ms, l0};
-    auto a = animation::load_character_asset(from_utf8(key));
+    const bool ready = prefetched != nullptr && prefetched->contains(key);
+    auto a = ready ? prefetched->at(key) : animation::load_character_asset(from_utf8(key));
     if (!a) return std::unexpected(failed_assets.emplace(key, a.error()).first->second);
     const animation::SkinnedMeshData& m = (*a)->rig.meshes.front();
     Asset out{.asset = *a};
@@ -124,6 +125,7 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
     if (!characters) {
         characters.reset(new CharacterRuntime());
         characters->device = device.get();
+        characters->prefetched = &character_prefetch;
         if (auto r = characters->skinning.initialize(*device); !r) {
             characters->failed = true;
             characters->error = describe(r.error());

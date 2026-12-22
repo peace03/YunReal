@@ -41,6 +41,9 @@ class Deck:
         self.cube("Mesh", half, mat, id_)
 
     def light(self, id_, p, color, lumens, radius):
+        # Point lights are unshadowed: one that reached the car would tint it and give the swap away.
+        if p[2] < 0:
+            radius = round(min(radius, math.hypot(max(0.0, abs(p[0]) - 1.3), -p[2] - 1.45)), 3)
         self.add(id_, {"Transform": self.tr(p), "PointLight": {"color": color, "intensity_lumens": lumens, "radius": radius}})
 
     def prop(self, id_, p, mesh, scale=(1, 1, 1), material=None, yaw=0.0):
@@ -111,8 +114,8 @@ def deck_a():
     d.box("WallL", (-1.65, 1.5, -8.6), (0.05, 1.5, 7.0), "hull_panel")
     d.box("WallR", (1.65, 1.5, -8.6), (0.05, 1.5, 7.0), "hull_panel")
     d.box("End", (0, 1.5, -15.65), (1.7, 1.5, 0.05), "pipe_rust")
-    for i, z in enumerate((-3.6, -7.2, -10.8, -14.2)):
-        d.light(f"Amber{i}", (0, 2.6, z), [1.0, 0.55, 0.2], 520.0, 6.0)
+    for i, z in enumerate((-5.0, -8.2, -11.4, -14.4)):
+        d.light(f"Amber{i}", (0, 2.6, z), [1.0, 0.55, 0.2], 620.0, 6.0)
         d.prop(f"AmberLamp{i}", (0, 2.95, z), "procedural://cube", (0.5, 0.05, 0.14), "lamp_amber")
         d.prop(f"Rib{i}", (-1.52, 1.5, z - 1.6), "procedural://cube", (0.16, 3.0, 0.2), "base_dark")
         d.prop(f"RibR{i}", (1.52, 1.5, z - 1.6), "procedural://cube", (0.16, 3.0, 0.2), "base_dark")
@@ -121,7 +124,7 @@ def deck_a():
     d.box("CrateA", (1.1, 0.35, -5.4), (0.35, 0.35, 0.35), "crate")
     d.box("CrateB", (1.15, 0.3, -6.3), (0.3, 0.3, 0.3), "crate")
     d.prop("Valve", (-1.55, 1.3, -4.6), "assets/meshes/valve_wheel.glb", yaw=90.0)
-    d.save("deck_a", 0.03)
+    d.save("deck_a", 0.02)
 
 
 def deck_b():
@@ -134,7 +137,7 @@ def deck_b():
     d.box("WallL", (-6.05, 2.5, -11.6), (0.05, 2.5, 10.0), "hull_panel")
     d.box("WallR", (6.05, 2.5, -11.6), (0.05, 2.5, 10.0), "hull_panel")
     d.box("End", (0, 2.5, -21.65), (6.1, 2.5, 0.05), "hull_plain")
-    for i, z in enumerate((-4.5, -9.5, -14.5, -19.0)):
+    for i, z in enumerate((-5.5, -10.0, -14.5, -19.0)):
         for s, n in ((-1, "L"), (1, "R")):
             d.box(f"Column{n}{i}", (s * 3.0, 2.5, z), (0.28, 2.5, 0.28), "base_dark")
             d.light(f"Teal{n}{i}", (s * 1.9, 3.8, z - 1.0), [0.25, 0.85, 1.0], 900.0, 8.0)

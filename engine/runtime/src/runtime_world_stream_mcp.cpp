@@ -3,8 +3,11 @@
 // time of every frame per phase, so it doubles as the hitch / leak measurement tool.
 #include "runtime_internal.hpp"
 
+#include "yunreal/core/profile.hpp"
+
 #include <algorithm>
 #include <chrono>
+#include <fstream>
 #include <glaze/glaze.hpp>
 #include <map>
 
@@ -35,6 +38,7 @@ struct TransitionParams {
     bool wait = true;
     u32 max_frames = 7200;
     u32 settle_frames = 0; ///< extra frames rendered after completion (door opening, memory settling)
+    std::string trace_path; ///< wait = true: Chrome trace of the CPU zones of every frame
 };
 
 struct PhaseFrames {
@@ -195,9 +199,9 @@ void EngineRuntime::Impl::register_world_stream_tools(ai_bridge::IMcpToolRegistr
              "shuts first, none = hard cut), and GPU objects of the old level are destroyed once the timeline semaphore "
              "passed their last use. anchor + carry keep entities (default: the primary camera) at the same pose "
              "relative to an entity both scenes contain (elevator car, airlock). wait = true runs steps and frames until "
-             "it ends and reports frame times per phase and process / GPU memory; false returns at once.",
+             "it ends and reports frame times per phase and process / GPU memory (trace_path writes a Chrome trace); false returns at once.",
          .input_schema_json =
-             R"({"type":"object","required":["scene_path"],"properties":{"scene_path":{"type":"string"},"cover":{"type":"string","enum":["fade","door","none"],"default":"fade"},"fade_s":{"type":"number","minimum":0,"default":0.35},"cover_after_load":{"type":"boolean","default":false},"door":{"type":"string"},"arrival_door":{"type":"string"},"anchor":{"type":"string"},"carry":{"type":"array","items":{"type":"string"}},"upload_budget_ms":{"type":"number","minimum":0,"default":2},"min_warm_frames":{"type":"integer","minimum":0,"default":3},"wait":{"type":"boolean","default":true},"max_frames":{"type":"integer","minimum":1,"maximum":36000,"default":7200},"settle_frames":{"type":"integer","minimum":0,"maximum":3600,"default":0}}})"},
+             R"({"type":"object","required":["scene_path"],"properties":{"scene_path":{"type":"string"},"cover":{"type":"string","enum":["fade","door","none"],"default":"fade"},"fade_s":{"type":"number","minimum":0,"default":0.35},"cover_after_load":{"type":"boolean","default":false},"door":{"type":"string"},"arrival_door":{"type":"string"},"anchor":{"type":"string"},"carry":{"type":"array","items":{"type":"string"}},"upload_budget_ms":{"type":"number","minimum":0,"default":2},"min_warm_frames":{"type":"integer","minimum":0,"default":3},"wait":{"type":"boolean","default":true},"max_frames":{"type":"integer","minimum":1,"maximum":36000,"default":7200},"settle_frames":{"type":"integer","minimum":0,"maximum":3600,"default":0},"trace_path":{"type":"string"}}})"},
         [this, &runtime](std::string_view params) -> Result<std::string> {
             TransitionParams p;
             if (glz::read<kLenient>(p, params)) {
@@ -215,6 +219,12 @@ void EngineRuntime::Impl::register_world_stream_tools(ai_bridge::IMcpToolRegistr
             if (auto id = runtime.begin_scene_transition(d); !id) return std::unexpected(id.error());
             std::map<std::string, std::vector<f64>> frames;
             if (p.wait) {
+                struct Tracing { // an early error return must not leave the capture running
+                    bool on;
+                    explicit Tracing(bool enable) : on(enable) { if (on) profile::begin_capture(); }
+                    ~Tracing() { if (on) (void)profile::end_capture(); }
+                    [[nodiscard]] profile::Capture take() { on = false; return profile::end_capture(); }
+                } tracing(!p.trace_path.empty());
                 const u32 max_frames = std::clamp(p.max_frames, 1u, 36000u);
                 const u32 settle = (std::min)(p.settle_frames, 3600u);
                 u32 settled = 0;
@@ -228,6 +238,11 @@ void EngineRuntime::Impl::register_world_stream_tools(ai_bridge::IMcpToolRegistr
                     frames[settled == 0 ? std::string(to_string(st.phase)) : std::string("settle")].push_back(ms);
                     if (settled == 0) frames["all"].push_back(ms);
                     if (!st.active) ++settled;
+                }
+                if (tracing.on) {
+                    std::ofstream file(detail::path_from_utf8(p.trace_path), std::ios::binary | std::ios::trunc);
+                    file << profile::to_chrome_trace_json(tracing.take());
+                    if (!file) return make_error(ErrorCode::IoError, "Cannot write the trace file.", p.trace_path);
                 }
                 if (runtime.scene_transition().active) {
                     return make_error(ErrorCode::Unknown, "world.transition did not finish within max_frames.");

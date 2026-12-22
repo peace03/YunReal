@@ -1228,7 +1228,7 @@
      "position": [
       0.0,
       2.6,
-      -3.6
+      -5.0
      ],
      "rotation_euler_deg": [
       0.0,
@@ -1242,8 +1242,8 @@
       0.55,
       0.2
      ],
-     "intensity_lumens": 520.0,
-     "radius": 6.0
+     "intensity_lumens": 620.0,
+     "radius": 3.55
     }
    }
   },
@@ -1254,7 +1254,7 @@
      "position": [
       0.0,
       2.95,
-      -3.6
+      -5.0
      ],
      "rotation_euler_deg": [
       0.0,
@@ -1282,7 +1282,7 @@
      "position": [
       -1.52,
       1.5,
-      -5.2
+      -6.6
      ],
      "rotation_euler_deg": [
       0.0,
@@ -1310,7 +1310,7 @@
      "position": [
       1.52,
       1.5,
-      -5.2
+      -6.6
      ],
      "rotation_euler_deg": [
       0.0,
@@ -1338,7 +1338,7 @@
      "position": [
       0.0,
       2.6,
-      -7.2
+      -8.2
      ],
      "rotation_euler_deg": [
       0.0,
@@ -1352,7 +1352,7 @@
       0.55,
       0.2
      ],
-     "intensity_lumens": 520.0,
+     "intensity_lumens": 620.0,
      "radius": 6.0
     }
    }
@@ -1364,7 +1364,7 @@
      "position": [
       0.0,
       2.95,
-      -7.2
+      -8.2
      ],
      "rotation_euler_deg": [
       0.0,
@@ -1392,7 +1392,7 @@
      "position": [
       -1.52,
       1.5,
-      -8.8
+      -9.8
      ],
      "rotation_euler_deg": [
       0.0,
@@ -1420,7 +1420,7 @@
      "position": [
       1.52,
       1.5,
-      -8.8
+      -9.8
      ],
      "rotation_euler_deg": [
       0.0,
@@ -1448,7 +1448,7 @@
      "position": [
       0.0,
       2.6,
-      -10.8
+      -11.4
      ],
      "rotation_euler_deg": [
       0.0,
@@ -1462,7 +1462,7 @@
       0.55,
       0.2
      ],
-     "intensity_lumens": 520.0,
+     "intensity_lumens": 620.0,
      "radius": 6.0
     }
    }
@@ -1474,7 +1474,7 @@
      "position": [
       0.0,
       2.95,
-      -10.8
+      -11.4
      ],
      "rotation_euler_deg": [
       0.0,
@@ -1502,7 +1502,7 @@
      "position": [
       -1.52,
       1.5,
-      -12.4
+      -13.0
      ],
      "rotation_euler_deg": [
       0.0,
@@ -1530,7 +1530,7 @@
      "position": [
       1.52,
       1.5,
-      -12.4
+      -13.0
      ],
      "rotation_euler_deg": [
       0.0,
@@ -1558,7 +1558,7 @@
      "position": [
       0.0,
       2.6,
-      -14.2
+      -14.4
      ],
      "rotation_euler_deg": [
       0.0,
@@ -1572,7 +1572,7 @@
       0.55,
       0.2
      ],
-     "intensity_lumens": 520.0,
+     "intensity_lumens": 620.0,
      "radius": 6.0
     }
    }
@@ -1584,7 +1584,7 @@
      "position": [
       0.0,
       2.95,
-      -14.2
+      -14.4
      ],
      "rotation_euler_deg": [
       0.0,
@@ -1612,7 +1612,7 @@
      "position": [
       -1.52,
       1.5,
-      -15.8
+      -16.0
      ],
      "rotation_euler_deg": [
       0.0,
@@ -1640,7 +1640,7 @@
      "position": [
       1.52,
       1.5,
-      -15.8
+      -16.0
      ],
      "rotation_euler_deg": [
       0.0,
@@ -1861,7 +1861,7 @@
      "taa_enabled": true,
      "exposure_ev": 1.2,
      "volumetric_fog_enabled": true,
-     "fog_density": 0.03,
+     "fog_density": 0.02,
      "gtao_radius": 0.8,
      "gtao_intensity": 1.2,
      "surface_detail": 1.0

@@ -1226,7 +1226,7 @@
    "components": {
     "Transform": {
      "position": [
-      35.5,
+      34.5,
       -9.5,
       28.0
      ],
@@ -1280,7 +1280,7 @@
    "components": {
     "Transform": {
      "position": [
-      34.5,
+      33.5,
       -8.2,
       26.9
      ],
@@ -1297,7 +1297,7 @@
       1.0
      ],
      "intensity_lumens": 900.0,
-     "radius": 8.0
+     "radius": 5.086
     }
    }
   },
@@ -1306,7 +1306,7 @@
    "components": {
     "Transform": {
      "position": [
-      35.8,
+      34.8,
       -8.4,
       28.0
      ],
@@ -1334,7 +1334,7 @@
    "components": {
     "Transform": {
      "position": [
-      35.5,
+      34.5,
       -9.5,
       22.0
      ],
@@ -1388,7 +1388,7 @@
    "components": {
     "Transform": {
      "position": [
-      34.5,
+      33.5,
       -8.2,
       23.1
      ],
@@ -1405,7 +1405,7 @@
       1.0
      ],
      "intensity_lumens": 900.0,
-     "radius": 8.0
+     "radius": 5.086
     }
    }
   },
@@ -1414,7 +1414,7 @@
    "components": {
     "Transform": {
      "position": [
-      35.8,
+      34.8,
       -8.4,
       22.0
      ],
@@ -1442,7 +1442,7 @@
    "components": {
     "Transform": {
      "position": [
-      30.5,
+      30.0,
       -9.5,
       28.0
      ],
@@ -1496,7 +1496,7 @@
    "components": {
     "Transform": {
      "position": [
-      29.5,
+      29.0,
       -8.2,
       26.9
      ],
@@ -1522,7 +1522,7 @@
    "components": {
     "Transform": {
      "position": [
-      30.8,
+      30.3,
       -8.4,
       28.0
      ],
@@ -1550,7 +1550,7 @@
    "components": {
     "Transform": {
      "position": [
-      30.5,
+      30.0,
       -9.5,
       22.0
      ],
@@ -1604,7 +1604,7 @@
    "components": {
     "Transform": {
      "position": [
-      29.5,
+      29.0,
       -8.2,
       23.1
      ],
@@ -1630,7 +1630,7 @@
    "components": {
     "Transform": {
      "position": [
-      30.8,
+      30.3,
       -8.4,
       22.0
      ],

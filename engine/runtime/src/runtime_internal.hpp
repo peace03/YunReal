@@ -56,6 +56,14 @@ namespace yr::render {
 struct RtDrawItem; // item 202 update_characters (rt_gi_pipeline.hpp with phase 3)
 } // namespace yr::render
 
+namespace yr::animation {
+struct CharacterAsset;
+} // namespace yr::animation
+
+namespace yr::asset {
+struct MsdfAtlas;
+} // namespace yr::asset
+
 namespace yr::facial {
 struct FacialClip;
 } // namespace yr::facial
@@ -63,6 +71,8 @@ struct FacialClip;
 namespace yr::runtime {
 
 struct PreparedModel; // runtime_renderer.cpp
+/// Item 236: character files parsed ahead by a level transition, by CharacterRuntime::asset key.
+using CharacterPrefetch = std::unordered_map<std::string, Result<std::shared_ptr<const animation::CharacterAsset>>>;
 namespace detail {
 struct FoliageMeshCpu; // runtime_foliage.cpp (Phase B2 parallel foliage mesh preparation)
 } // namespace detail
@@ -799,12 +809,18 @@ struct EngineRuntime::Impl {
 #ifdef YR_RUNTIME_HAS_PHASE3
     /// Collision geometry a transition's worker already read for the scene being activated.
     std::unordered_map<std::string, std::shared_ptr<const physics::MeshColliderSource>> collision_prefetch;
+    /// Same for character files (CharacterRuntime::asset key); emptied when the new level is revealed.
+    CharacterPrefetch character_prefetch;
 #endif
     /// Declared last: destroyed first, joining its worker threads before anything they use.
     std::shared_ptr<streaming::StreamingState> streaming;
 };
 
 namespace detail {
+
+/// MSDF atlas of a monospace font (empty path = system font), built once per process and thread-safe.
+[[nodiscard]] Result<std::shared_ptr<const asset::MsdfAtlas>> terminal_font_atlas(const std::filesystem::path& custom);
+[[nodiscard]] std::filesystem::path screen_font_file(const std::filesystem::path& scene_dir, const std::string& font);
 
 [[nodiscard]] std::filesystem::path path_from_utf8(std::string_view utf8);
 [[nodiscard]] std::string path_to_utf8(const std::filesystem::path& path);

@@ -45,11 +45,6 @@ using Clock = std::chrono::steady_clock;
     return {0.35f, 0.9f, 1.0f};
 }
 
-[[nodiscard]] std::vector<u8> read_file(const char* path) {
-    std::ifstream f(path, std::ios::binary);
-    return std::vector<u8>(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
-}
-
 } // namespace
 
 void EngineRuntime::Impl::ForensicsRuntimeDeleter::operator()(ForensicsRuntime* p) const noexcept { delete p; }
@@ -269,17 +264,7 @@ Result<void> EngineRuntime::Impl::register_forensic_passes(render::RenderGraph& 
     if (fr.renderer_failed) return {};
     if (!fr.renderer.initialized()) {
         const auto t0 = Clock::now();
-        // System monospace fonts are read at runtime only (never redistributed), as diegetic screens.
-        std::vector<u8> ttf;
-        for (const char* f : {"C:/Windows/Fonts/consola.ttf", "C:/Windows/Fonts/cour.ttf", "C:/Windows/Fonts/lucon.ttf",
-                              "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"}) {
-            if (!ttf.empty()) break;
-            ttf = read_file(f);
-        }
-        if (!ttf.empty()) {
-            auto atlas = asset::build_msdf_atlas(ttf, asset::msdf_terminal_charset(), {});
-            if (atlas) fr.atlas = std::move(*atlas);
-        }
+        if (auto atlas = detail::terminal_font_atlas({})) fr.atlas = **atlas; // system font, as diegetic screens
         if (fr.atlas.width == 0) spdlog::warn("Forensic overlay: no monospace font, labels without text.");
         fr.atlas_ms = std::chrono::duration<f64, std::milli>(Clock::now() - t0).count();
         if (auto r = fr.renderer.initialize(*device, fr.atlas); !r) {

@@ -5,6 +5,9 @@
 
 #include "yunreal/core/log.hpp"
 #include "yunreal/core/profile.hpp"
+#ifdef YR_RUNTIME_HAS_PHASE3
+#include "yunreal/animation/character_animator.hpp"
+#endif
 #include "yunreal/ecs/components.hpp"
 
 #include <algorithm>
@@ -55,6 +58,10 @@ void collect_units(const PackageRequest& req, LevelPackage& out) {
             }
         }
     };
+    bool screens = false;
+    bool labels = false;
+    std::string screen_font; // the first one named wins, as in update_diegetic_screens()
+    std::vector<std::string> characters;
     for (const ecs::SceneEntityDesc& e : out.doc.entities) {
         for (const auto* comps : {&e.components, &e.overrides}) {
             if (!comps->has_value()) continue;
@@ -66,6 +73,12 @@ void collect_units(const PackageRequest& req, LevelPackage& out) {
                     collision_keys.push_back(c.mesh_renderer->mesh);
                 }
             }
+            if (c.diegetic_screen) {
+                screens = true;
+                if (screen_font.empty()) screen_font = c.diegetic_screen->font;
+            }
+            labels |= c.forensic_overlay.has_value();
+            if (c.skinned_character && c.skinned_character->enabled) characters.push_back(c.skinned_character->character);
             if (c.foliage_field && c.foliage_field->visible) {
                 for (const ecs::FoliageSpecies& sp : c.foliage_field->species) {
                     add_model(sp.mesh);
@@ -85,7 +98,17 @@ void collect_units(const PackageRequest& req, LevelPackage& out) {
         }
     }
     if (!req.gpu) out.units.clear();
+    // Results stay in the process-wide atlas cache; a missing font is reported by the consumer.
+    if (req.gpu && screens) (void)detail::terminal_font_atlas(detail::screen_font_file(req.scene_dir, screen_font));
+    if (req.gpu && labels) (void)detail::terminal_font_atlas({});
 #ifdef YR_RUNTIME_HAS_PHASE3
+    for (const std::string& rel : characters) {
+        const auto file = req.scene_dir / detail::path_from_utf8(rel);
+        const std::string key = detail::path_to_utf8(file.lexically_normal());
+        if (req.gpu && !rel.empty() && !out.characters.contains(key)) {
+            out.characters.emplace(key, animation::load_character_asset(file.lexically_normal()));
+        }
+    }
     if (req.physics) {
         for (const std::string& key : collision_keys) {
             if (!out.collision.contains(key)) out.collision.emplace(key, detail::load_collision_model(req.scene_dir, key));
@@ -240,6 +263,9 @@ void EngineRuntime::Impl::drop_world_stream_load() {
     ws.swapped = false;
     ws.rollback_json.clear();
     texture_touch = nullptr;
+#ifdef YR_RUNTIME_HAS_PHASE3
+    character_prefetch.clear(); // consumed by the first frames of the new level
+#endif
 }
 
 void EngineRuntime::Impl::supersede_world_stream() {

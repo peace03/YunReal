@@ -34,6 +34,7 @@ struct LevelPackage {
     std::vector<LevelUnit> units;               ///< not resident yet
 #ifdef YR_RUNTIME_HAS_PHASE3
     std::unordered_map<std::string, std::shared_ptr<const physics::MeshColliderSource>> collision;
+    CharacterPrefetch characters;
 #endif
     f64 ms = 0.0;
 };

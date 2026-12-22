@@ -148,6 +148,7 @@ Result<void> EngineRuntime::Impl::swap_level() {
     t0 = Clock::now();
 #ifdef YR_RUNTIME_HAS_PHASE3
     collision_prefetch = std::move(ws.package->collision);
+    character_prefetch = std::move(ws.package->characters);
 #endif
     auto activated = activate_scene(ws.scene_path, [&](ecs::World& w) -> Result<ecs::SceneDocument> {
         if (auto r = ecs::instantiate_scene_document(w, ws.package->doc); !r) return std::unexpected(r.error());

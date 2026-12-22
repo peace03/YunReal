@@ -211,6 +211,8 @@ void print_player_usage() {
         << "                       (needs VK_KHR_ray_query; also enabled by --aov gi_irradiance)\n"
         << "  --rt-gi-half-res     --rt-gi traced at half resolution, bilaterally upsampled\n"
         << "  --bg-input           Accept input posted by scripts/bg_input.ps1 (no real mouse/keyboard)\n"
+        << "  --compute-prewarm    Keep a compute/ray tracing pipeline journal next to the pipeline cache\n"
+           "                       and compile it on a worker during scene transitions\n"
         << "  --no-prewarm         Skip the off-screen warm-up frame at the end of the loading screen\n"
         << "  --interpolate        Render physics bodies / characters between fixed steps (smooth >60 Hz)\n"
         << "  --help, -h           Show this help message\n";
@@ -265,6 +267,10 @@ Result<PlayerOptions> parse_player_options(int argc, char** argv) {
         }
         if (arg == "--no-prewarm") {
             opts.prewarm = false;
+            continue;
+        }
+        if (arg == "--compute-prewarm") {
+            opts.compute_prewarm = true;
             continue;
         }
         if (arg == "--interpolate") {

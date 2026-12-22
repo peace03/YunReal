@@ -65,6 +65,7 @@ runtime::RuntimeConfig make_runtime_config(const PlayerOptions& opts,
     runtime::RuntimeConfig cfg{};
     cfg.headless = headless;
     cfg.enable_validation = opts.enable_validation;
+    cfg.compute_pipeline_journal = opts.compute_prewarm;
     cfg.enable_gpu_timestamps = true;
     cfg.enable_rhi = true;
     cfg.enable_physics = true;

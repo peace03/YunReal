@@ -64,6 +64,7 @@ namespace character_detail {
 
 struct EngineRuntime::Impl::CharacterRuntime {
     render::CharacterSkinning skinning;
+    const CharacterPrefetch* prefetched = nullptr; ///< item 236: parsed by a level transition's worker
     /// Mesh LOD (meshoptimizer, same vertices): {first_index, index_count} per level, picked from the
     /// URO interval (1 / 2 / 4 = LOD0 / LOD1 / LOD2). `indices` = LOD0 followed by LOD1 and LOD2.
     using LodTable = std::array<std::array<u32, 2>, 3>;

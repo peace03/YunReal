@@ -15,6 +15,8 @@
 #include <cmath>
 #include <format>
 #include <fstream>
+#include <map>
+#include <mutex>
 
 namespace yr::runtime {
 
@@ -101,6 +103,40 @@ namespace {
 
 } // namespace
 
+/// ~2 s of CPU work per font, so one build serves every screen / forensic overlay of the process and a
+/// level transition can do it on its worker (item 236). Keyed by file and write time.
+Result<std::shared_ptr<const asset::MsdfAtlas>> detail::terminal_font_atlas(const std::filesystem::path& custom) {
+    std::vector<u8> ttf;
+    std::filesystem::path file = custom;
+    if (!custom.empty()) ttf = read_file(custom);
+    // System monospace fonts are read at runtime only (never redistributed).
+    for (const char* f : {"C:/Windows/Fonts/consola.ttf", "C:/Windows/Fonts/cour.ttf", "C:/Windows/Fonts/lucon.ttf",
+                          "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"}) {
+        if (!ttf.empty()) break;
+        file = f;
+        ttf = read_file(file);
+    }
+    std::error_code ec;
+    const auto stamp = std::filesystem::last_write_time(file, ec).time_since_epoch().count();
+    static std::mutex mutex; // held while building: a second caller waits for the same atlas
+    static std::map<std::filesystem::path, std::pair<i64, std::shared_ptr<const asset::MsdfAtlas>>> cache;
+    const std::scoped_lock lock(mutex);
+    if (const auto it = cache.find(file); it != cache.end() && it->second.first == static_cast<i64>(stamp)) {
+        return it->second.second;
+    }
+    auto atlas = asset::build_msdf_atlas(ttf, asset::msdf_terminal_charset(), {});
+    if (!atlas) return std::unexpected(atlas.error());
+    auto shared = std::make_shared<const asset::MsdfAtlas>(std::move(*atlas));
+    cache.insert_or_assign(file, std::pair{static_cast<i64>(stamp), shared});
+    return shared;
+}
+
+std::filesystem::path detail::screen_font_file(const std::filesystem::path& scene_dir, const std::string& font) {
+    if (font.empty()) return {};
+    auto p = resolve_scene_asset_path(scene_dir, font);
+    return p.empty() ? path_from_utf8(font) : p;
+}
+
 rhi::TextureHandle EngineRuntime::Impl::rtt_texture(std::string_view name) const {
     return screens.texture(std::string(name));
 }
@@ -121,25 +157,13 @@ void EngineRuntime::Impl::update_diegetic_screens() {
         w.each([&](const ecs::DiegeticScreen& s) {
             if (font_path.empty() && !s.font.empty()) font_path = s.font;
         });
-        std::vector<u8> ttf;
-        if (!font_path.empty()) {
-            auto p = detail::resolve_scene_asset_path(active_scene_dir, font_path);
-            ttf = read_file(p.empty() ? detail::path_from_utf8(font_path) : p);
-        }
-        // System monospace fonts are read at runtime only (never redistributed).
-        for (const char* f : {"C:/Windows/Fonts/consola.ttf", "C:/Windows/Fonts/cour.ttf", "C:/Windows/Fonts/lucon.ttf",
-                              "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"}) {
-            if (!ttf.empty()) break;
-            ttf = read_file(f);
-        }
-        const auto charset = asset::msdf_terminal_charset();
-        auto atlas = asset::build_msdf_atlas(ttf, charset, {});
+        auto atlas = detail::terminal_font_atlas(detail::screen_font_file(active_scene_dir, font_path));
         if (!atlas) {
             log_warn("DiegeticScreen: no usable monospace font (" + atlas.error().message + "); screens disabled");
             screens_failed = true;
             return;
         }
-        if (auto r = screens.initialize(*device, *atlas); !r) {
+        if (auto r = screens.initialize(*device, **atlas); !r) {
             log_warn("DiegeticScreen: " + r.error().message + "; screens disabled");
             screens_failed = true;
             return;
