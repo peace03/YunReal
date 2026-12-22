@@ -137,6 +137,7 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
     const f64 load0 = cr.load_ms + cr.vat_bake_ms;
     const f32 dt = cr.last_sim_time < 0.0f ? 0.0f : std::clamp(sim_time_seconds - cr.last_sim_time, 0.0f, 10.0f);
     cr.soft_ms = 0.0;
+    cr.facial_ms = 0.0;
     cr.last_sim_time = sim_time_seconds;
     ++cr.frame;
     cr.skipped = 0;
@@ -325,6 +326,12 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
             if (!c.soft_tissue.empty() || !inst.soft_key.empty()) { // Item 204, off by default
                 if (auto r = cr.update_soft(inst, c, **a, step_dt, model, in.lod.interval); !r) {
                     cr.skip(e.id(), r.error()); // item 207 rule: a soft upload failure skips this character only
+                    return;
+                }
+            }
+            if (inst.facial) { // Item 221, only after a facial.play / facial.set on this character
+                if (auto r = cr.update_facial(inst, **a, step_dt); !r) {
+                    cr.skip(e.id(), r.error());
                     return;
                 }
             }

@@ -56,6 +56,10 @@ namespace yr::render {
 struct RtDrawItem; // item 202 update_characters (rt_gi_pipeline.hpp with phase 3)
 } // namespace yr::render
 
+namespace yr::facial {
+struct FacialClip;
+} // namespace yr::facial
+
 namespace yr::runtime {
 
 struct PreparedModel; // runtime_renderer.cpp
@@ -494,6 +498,29 @@ struct EngineRuntime::Impl {
     [[nodiscard]] Result<std::string> character_status_json(std::string_view params);
     [[nodiscard]] Result<std::string> character_drive_json(std::string_view params);
     void bind_character_hooks(ai_bridge::McpEngineHooks& hooks);
+    // Item 221 (Phase F2-a): facial player of characters (runtime_facial.cpp) and the game-thread
+    // coroutine scheduler (runtime_coro.cpp). Both exist only after a facial.* / coro.* call, so a
+    // scene that never uses them runs exactly as before.
+    struct CoroRuntime;
+    struct CoroRuntimeDeleter {
+        void operator()(CoroRuntime* p) const noexcept;
+    };
+    std::unique_ptr<CoroRuntime, CoroRuntimeDeleter> coro_rt;
+    /// Once per simulation step (paused steps: scale 0): resumes due coroutines. No-op without coro_rt.
+    void tick_coro(f32 unscaled_dt, f32 time_scale);
+    void register_coro_tools(ai_bridge::IMcpToolRegistry& registry);
+    void register_facial_tools(ai_bridge::IMcpToolRegistry& registry);
+    /// Resolves a tool path (relative = scene folder) and keeps it inside the allowed roots.
+    [[nodiscard]] Result<std::filesystem::path> f2a_tool_path(const std::string& path) const;
+    /// Plays `clip` on the facial layer of the character labelled `entity` ("" = every character).
+    [[nodiscard]] Result<u32> facial_play_clip(const std::string& entity, std::shared_ptr<const facial::FacialClip> clip,
+                                               const std::string& layer, f32 fade_in_s, f32 fade_out_s);
+    /// Runs fn(entity_id, instance, facial) for every animated character labelled `entity` ("" = all);
+    /// create = true builds the face shapes / player on first use (runtime_character_state.hpp).
+    template <typename Fn>
+    [[nodiscard]] Result<u32> facial_each(const std::string& entity, bool create, Fn&& fn);
+    /// True while the layer of the first matching character still plays a clip.
+    [[nodiscard]] bool facial_layer_playing(const std::string& entity, const std::string& layer) const;
     // Item 205 (Phase D1-c): forensics (runtime_forensics*.cpp). The state object exists only while
     // the scene has a ForensicScan / ForensicScannable / ForensicOverlay / ForensicHologram /
     // ForensicTimeline / Destructible component.

@@ -840,6 +840,10 @@ export interface ScriptContext<TProps = Record<string, unknown>> {
     /** Declarative HUD drawn by the player over the frame (and into captures unless hideUI).
      *  Not connected headless: calls are accepted and ignored. */
     readonly ui: ScriptUi;
+    /** Item 221 latent waits (Promises resolved by the host once per update step, before onUpdate):
+     *  `await ctx.coro.wait(0.5)`. Pending waits are dropped (never resolve) when this entity's
+     *  script is detached or the entity is destroyed. */
+    readonly coro: ScriptCoro;
     /** ECR-G03 foliage counters (headless included). Instance counters come from the last GPU
      *  readback (a few frames behind, depending on GPU completion); drawCalls / shadowDrawCalls
      *  from the last recorded frame. Updated after each rendered frame, so the first onUpdate after
@@ -1000,6 +1004,23 @@ export interface UiNode {
     horizon?: boolean;
     markers?: UiMarker[];
     children?: UiNode[];
+}
+
+export interface ScriptCoro {
+    /** Resolves `frames` update steps later (default 1) with the script frame number. */
+    nextFrame(frames?: number): Promise<number>;
+    /** Resolves after `seconds` of game time (time scale applies), or of real time when unscaled.
+     *  wait(0) yields one step. */
+    wait(seconds: number, unscaled?: boolean): Promise<number>;
+    /** Resolves on the first update step where predicate() is true (checked once per step). */
+    until(predicate: () => boolean): Promise<number>;
+    /** Drops this entity's pending waits (they never resolve). */
+    cancelAll(): void;
+    /** Pending waits of this entity. */
+    pending(): number;
+    /** Script clock: update steps since start / game seconds since start. */
+    frame(): number;
+    time(): number;
 }
 
 export interface ScriptUi {

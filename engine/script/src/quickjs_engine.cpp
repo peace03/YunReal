@@ -398,6 +398,14 @@ public:
     }
 
     Result<void> step_update(ecs::World& world, f32 dt) override {
+        // Item 221 ctx.coro: advance the script clock, resolve due waits before the onUpdate hooks.
+        bridge_.coro_frame += 1;
+        bridge_.coro_time += std::isfinite(dt) ? std::max(dt, 0.0f) : 0.0f;
+        bridge_.coro_unscaled_time += bridge_.unscaled_dt;
+        if (bridge_.coro_pending > 0) {
+            ScopedActiveWorld world_guard(bridge_, &world);
+            call_global("__yr_coro_tick", nullptr);
+        }
         auto result = step_hook(world, detail::HookKind::Update, dt);
         // Wheel and relative motion are visible to one step only (fixed + update hooks).
         bridge_.wheel_x = bridge_.wheel_y = 0.0f;
@@ -417,6 +425,7 @@ public:
                 }
                 bindings_.erase(it);
             }
+            drop_coro_waits(entity.id());
             if (entity.is_valid() && entity.is_alive() && entity.has<ecs::ScriptComponent>()) {
                 entity.remove<ecs::ScriptComponent>();
             }
@@ -448,6 +457,26 @@ private:
             JS_FreeRuntime(rt_);
             rt_ = nullptr;
         }
+    }
+
+    /// Calls a bootstrap global with an optional number argument (exceptions become diagnostics).
+    void call_global(const char* name, const f64* arg) {
+        ScopedExecTimeout timeout(exec_guard_, std::chrono::milliseconds(250));
+        detail::ScopedJsValue global(ctx_, JS_GetGlobalObject(ctx_));
+        detail::ScopedJsValue fn(ctx_, JS_GetPropertyStr(ctx_, global.get(), name));
+        if (JS_IsFunction(ctx_, fn.get())) {
+            JSValue a = arg != nullptr ? JS_NewFloat64(ctx_, *arg) : JS_UNDEFINED;
+            detail::ScopedJsValue res(ctx_, JS_Call(ctx_, fn.get(), global.get(), arg != nullptr ? 1 : 0, &a));
+            if (JS_IsException(res.get())) diagnostics_.push_back(detail::extract_js_exception(ctx_, name));
+        }
+        drain_pending_jobs();
+    }
+
+    /// Item 221: waits of a detached / destroyed entity never resolve.
+    void drop_coro_waits(flecs::entity_t id) {
+        if (bridge_.coro_pending == 0 || ctx_ == nullptr) return;
+        const f64 v = static_cast<f64>(id);
+        call_global("__yr_coro_drop", &v);
     }
 
     void drain_pending_jobs() noexcept {
@@ -496,6 +525,7 @@ private:
                 flecs::entity e = world.raw().entity(id);
                 if (!e.is_valid() || !e.is_alive()) {
                     bindings_.erase(it);
+                    drop_coro_waits(id);
                     continue;
                 }
                 if (e.has<ecs::ScriptComponent>() && !e.get<ecs::ScriptComponent>().enabled) {

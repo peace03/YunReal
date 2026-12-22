@@ -2096,3 +2096,19 @@ SOFTWARE.
 
 - 저장소: https://github.com/Donchitos/Claude-Code-Game-Studios
 - 사용 범위: 항목 222 `yunreal-game-brief` 스킬(`.claude/skills/yunreal-game-brief/`)과 `scripts/brief_to_slice.py`가 "질문 한 라운드 → 한 페이지 게임 브리프(사용자 원문 보존, 추정 값 표시) → 첫 빌드" 흐름만 참고했습니다. 에이전트·스킬·템플릿 파일과 문구는 가져오지 않았고 설치하지도 않았습니다. 브리프 템플릿과 스킬 본문은 자체 작성입니다.
+
+## landelare/ue5coro (커밋 d57fa1c) — BSD 3-Clause Clear License (설계 참고, 코드 미포함)
+
+- 저장소: https://github.com/landelare/ue5coro (라이선스: https://github.com/landelare/ue5coro/blob/master/LICENSE.md)
+- 사용 범위: 항목 221 `engine/coro`(C++23 코루틴 스케줄러)가 "게임 스레드에서만 재개, 잠재 액션(프레임·시간 대기), 취소 시 코루틴 프레임 파괴로 RAII 해제, 소유자 수명이 끝나면 자동 취소" 설계 패턴만 참고했습니다. Unreal 의존 코드는 가져오지 않았고 구현은 모두 자체 작성입니다. (작업 지시에는 MIT로 적혀 있었으나 저장소 라이선스는 BSD-3-Clause-Clear로 확인했습니다. 코드를 복사하지 않았으므로 고지 의무는 없지만 기록으로 남깁니다.)
+
+## NVIDIA/Audio2Face-3D-SDK (커밋 1ca0f02) — MIT License (알고리즘 참고, 코드 미포함)
+
+- 저장소: https://github.com/NVIDIA/Audio2Face-3D-SDK (라이선스: https://github.com/NVIDIA/Audio2Face-3D-SDK/blob/main/LICENSE.txt)
+- 사용 범위: 항목 221 `packs/lipsync/tools/a2f_bake.py`가 SDK의 회귀 모델 파이프라인(오디오 창 배치, 스킨 애니메이터의 2단 지수 평활·얼굴 마스크, 블렌드셰이프 솔버의 정규화 행렬·BVLS)을 읽고 Python으로 다시 구현했습니다. SDK 코드는 복사하지 않았고 엔진 바이너리에 SDK가 들어가지 않습니다.
+
+## nvidia/Audio2Face-3D-v2.3-Mark(가중치, 커밋 5451728) — NVIDIA Open Model License (온디맨드·로컬 전용, 저장소·엔진·배포물 미포함)
+
+- 모델: https://huggingface.co/nvidia/Audio2Face-3D-v2.3-Mark (약관: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/)
+- 사용 범위: 항목 221 pack:lipsync 오프라인 베이크 도구만 로컬 모델 캐시(`%LOCALAPPDATA%/YunReal/models/a2f3d_v2.3_mark`)에서 읽습니다. 가중치는 Git에 커밋하지 않고 엔진·배포 번들에 넣지 않습니다. 베이크 결과(`*.yfacial.json` 키프레임)만 게임 데이터가 됩니다.
+- 약관 요지: 상업·비상업 이용 가능, 파생 모델 생성 가능, 배포 시 약관 사본과 "Licensed by NVIDIA Corporation under the NVIDIA Open Model License" 고지 필요, 안전장치 우회 시 라이선스 종료. MIT/Apache/BSD가 아니므로 팩 매니페스트에서 `class: terms`, `requires_acceptance: true`로 둡니다.

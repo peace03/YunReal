@@ -627,6 +627,7 @@ f32 EngineRuntime::time_scale() const noexcept {
 
 Result<void> EngineRuntime::Impl::run_paused_step(f32 unscaled_dt) {
     adapt_time_seconds += unscaled_dt;
+    tick_coro(unscaled_dt, 0.0f); // item 221: frame waits advance, game-time waits hold
 #ifdef YR_RUNTIME_HAS_SCRIPT
     if (script_engine) {
         script_engine->set_unscaled_dt(unscaled_dt);
@@ -767,6 +768,7 @@ Result<SimStepResult> EngineRuntime::step_simulation(u32 steps, f32 fixed_dt, u6
 #endif
 
         impl_->advance_weather(fixed_dt);
+        impl_->tick_coro(fixed_dt / scale, scale); // item 221 (no-op until the first coro.* call)
         impl_->world.step(fixed_dt);
         impl_->total_sim_steps += 1;
         impl_->sim_time_seconds += fixed_dt;

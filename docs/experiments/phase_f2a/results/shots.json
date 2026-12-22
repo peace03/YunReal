@@ -1,0 +1,10 @@
+{
+ "facial_status": {
+  "active": true,
+  "facial_ms": 0.1145,
+  "load_ms": 86.033,
+  "list": []
+ },
+ "neutral_vs_base_player_px": 0,
+ "never_vs_joy_then_clear_px": 0
+}

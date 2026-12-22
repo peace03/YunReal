@@ -41,6 +41,9 @@ ALLOWED_ORPHANS = [
     "mirli-ai/soundbox",  # Item 215: design reference only
     "stabilityai/stable-audio-open-1.0",  # Item 217: local-only experiment, weights never committed or shipped
     "donchitos/claude-code-game-studios",  # Item 222: design reference only (brief -> slice flow)
+    "landelare/ue5coro",  # Item 221: coroutine design reference only
+    "nvidia/audio2face-3d-sdk",  # Item 221: algorithm reference for the offline A2F bake, no code
+    "nvidia/audio2face-3d-v2.3-mark",  # Item 221: weights on demand, local cache only
 ]
 
 

@@ -547,6 +547,9 @@ void EngineRuntime::Impl::bind_mcp_tools(EngineRuntime& runtime) {
     hooks.writable_roots = config.writable_roots;
 
     ai_bridge::register_default_tools(*mcp_registry, world, std::move(hooks));
+    // Item 221 (Phase F2-a): facial.* and coro.* (state created by the first call only).
+    register_facial_tools(*mcp_registry);
+    register_coro_tools(*mcp_registry);
 }
 
 } // namespace yr::runtime

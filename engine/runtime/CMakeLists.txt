@@ -13,6 +13,9 @@ add_library(yr_runtime STATIC
     src/runtime_narrative_mcp.cpp
     src/runtime_camera_mcp.cpp
     src/runtime_character_soft.cpp
+    src/runtime_coro.cpp
+    src/runtime_facial.cpp
+    src/runtime_facial_mcp.cpp
     src/playtest_runner.cpp
     src/runtime_foliage.cpp
     src/runtime_grass.cpp
@@ -66,6 +69,8 @@ target_link_libraries(yr_runtime
         yr::voxel
         yr::scene
         yr::ai_bridge
+        yr::coro
+        yr::facial
         glaze::glaze
         yr_compiler_options
 )

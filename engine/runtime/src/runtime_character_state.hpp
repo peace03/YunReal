@@ -8,6 +8,9 @@
 #include "yunreal/animation/character_limits.hpp"
 #include "yunreal/animation/soft_tissue.hpp"
 #include "yunreal/animation/vat_bake.hpp"
+#include "yunreal/facial/blendshapes.hpp"
+#include "yunreal/facial/face_shapes.hpp"
+#include "yunreal/facial/facial_player.hpp"
 #include "yunreal/render/character_skinning.hpp"
 
 #include <array>
@@ -74,6 +77,25 @@ struct EngineRuntime::Impl::CharacterRuntime {
         bool soft_built = false;
         std::string soft_error;
         std::shared_ptr<const animation::OzzCharacterAnimations> ozz; ///< Item 212: YR_ANIM_OZZ
+        // Item 221: procedural ARKit-52 face shapes, built on the first facial request (load_ms).
+        std::shared_ptr<const facial::BlendshapeSet> face;
+        facial::FaceBuildReport face_report;
+        bool face_built = false;
+        std::string face_error;
+    };
+    /// Item 221 (runtime_facial.cpp): facial player of one instance, created by facial.play / facial.set
+    /// (characters never touched by them have none). Its morph offsets ride the soft tissue embedding.
+    struct Facial {
+        facial::FacialPlayer player;
+        std::vector<Vec3> deltas;   ///< bind-space morph of the face union vertices
+        std::vector<Vec4> offsets;  ///< model-space offsets after the LBS blend
+        bool embedded = false;
+        bool blocked = false;       ///< soft tissue owns the embedding of this instance
+        u32 applied_targets = 0;
+        f32 max_offset_m = 0.0f;
+        f64 update_ms = 0.0;
+        f64 update_ms_max = 0.0;
+        u64 updates = 0;
     };
     static u32 lod_level(u32 interval) { return interval >= 4u ? 2u : interval >= 2u ? 1u : 0u; }
     std::unordered_map<std::string, Asset> assets;
@@ -102,10 +124,12 @@ struct EngineRuntime::Impl::CharacterRuntime {
         std::vector<u32> soft_explosions;
         std::vector<Vec4> soft_offsets;
         bool soft_active = false;                      ///< solvers reset and stepping (near: URO interval 1)
+        std::unique_ptr<Facial> facial;                ///< Item 221, null unless a facial tool used it
     };
     std::unordered_map<u64, Instance> instances;
     f64 soft_ms = 0.0;      ///< Item 204: CPU ms of every soft tissue step, last frame
     bool soft_bench = false; ///< fixed 1/60 s steps, no sleeping (MCP cost bench)
+    f64 facial_ms = 0.0;     ///< Item 221: CPU ms of every facial update (player + morph + LBS), last frame
     struct Crowd {
         std::string key;
         rhi::BufferHandle frames, vb, ib;
@@ -158,11 +182,47 @@ struct EngineRuntime::Impl::CharacterRuntime {
     /// Item 204: soft tissue of one skinned instance this frame (embedding, solver steps, offsets).
     Result<void> update_soft(Instance& inst, const ecs::SkinnedCharacter& c, Asset& a, f32 dt, const Mat4& model,
                              u32 lod_interval);
+    /// Item 221: builds the face shapes of the asset once (failure remembered in face_error).
+    void build_face(Asset& a);
+    /// Item 221: facial player step + morph offsets of one skinned instance this frame.
+    Result<void> update_facial(Instance& inst, Asset& a, f32 dt);
     /// VatCrowd entities: bake on first sight, one instanced draw per mesh LOD, retire removed crowds.
     Result<void> update_crowds(flecs::world& w, const std::filesystem::path& scene_dir,
                                const EngineRuntime::Impl::CharacterFrameView& view, f32 dt,
                                const animation::GroundProbe& ground, std::vector<render::PbrDrawItem>& draws);
 };
+
+/// Item 221: label of a character entity (name, or "#id").
+[[nodiscard]] inline std::string facial_label(const flecs::world& w, u64 id) {
+    const flecs::entity e(w, id);
+    if (!e.is_alive()) return {};
+    const char* n = e.name().c_str();
+    return (n != nullptr && n[0] != '\0') ? std::string(n) : "#" + std::to_string(id);
+}
+
+template <typename Fn>
+Result<u32> EngineRuntime::Impl::facial_each(const std::string& entity, bool create, Fn&& fn) {
+    if (!characters || characters->failed) {
+        return make_error(ErrorCode::InvalidArgument, "No skinned character runtime (render a frame of a SkinnedCharacter scene first).");
+    }
+    auto& cr = *characters;
+    const flecs::world& w = world.raw();
+    u32 n = 0;
+    for (auto& [id, inst] : cr.instances) {
+        if (!entity.empty() && facial_label(w, id) != entity) continue;
+        if (!inst.facial) {
+            if (!create) continue;
+            const auto it = cr.assets.find(inst.key);
+            if (it == cr.assets.end()) continue;
+            cr.build_face(it->second);
+            inst.facial = std::make_unique<CharacterRuntime::Facial>();
+        }
+        fn(id, inst, *inst.facial);
+        ++n;
+    }
+    if (n == 0) return make_error(ErrorCode::NotFound, "No animated SkinnedCharacter matches.", entity);
+    return n;
+}
 
 } // namespace yr::runtime
 

@@ -128,6 +128,11 @@ struct JsBridgeState {
     ScriptFoliageStats foliage_stats;
     /// ECR-U01 ctx.ui commands (bounded; see quickjs_bindings_ui.cpp).
     std::vector<ScriptUiCommand> ui_commands;
+    /// Item 221 ctx.coro clock (advanced once per step_update) and the pending wait count.
+    u64 coro_frame = 0;
+    f64 coro_time = 0.0;
+    f64 coro_unscaled_time = 0.0;
+    u32 coro_pending = 0;
 };
 
 class ScopedJsValue {
@@ -199,6 +204,8 @@ private:
 [[nodiscard]] Result<void> install_photo_bindings(JSContext* ctx);
 /// Registers the ECR-U01 ctx.ui members (quickjs_bindings_ui.cpp).
 [[nodiscard]] Result<void> install_ui_bindings(JSContext* ctx);
+/// Registers the item 221 ctx.coro members (quickjs_bindings_coro.cpp).
+[[nodiscard]] Result<void> install_coro_bindings(JSContext* ctx);
 /// Applies the stored input.* settings (sensitivity, invert_y, binding overrides) to state.input.
 void apply_input_settings(JsBridgeState& state);
 /// End of one simulation step: persists a finished rebind, then consumes input edges/deltas.
