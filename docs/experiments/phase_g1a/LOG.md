@@ -40,7 +40,8 @@
 | 키보드 | `--bg-input` 주입 키(W·A 이동, `--input-bindings`로 `F`에 다시 지정한 스캔)로 현관 단서 발견. 실제 키보드로 사람이 플레이하지는 않음 |
 | 정지 오차 | 스틱을 놓은 뒤 1.5 s 동안 추가 이동 2~3 cm(수정 전 약 1.2 m: 빈 Luau 테이블이 JSON 객체가 되어 `character.drive`가 거부됨) |
 | 끈 상태 픽셀(1080p `lit`, 48 프레임, 기준 `803927c`) | Skyline 42 D1-d·D1-a 0픽셀. arena는 21~54픽셀(채널 차 최대 1)이며 기준 빌드끼리도 8~49픽셀 |
-| perf_gate `pathd_ms1` D12 2개 시점, 3회 | **PASS**. p50 13.31 / 13.31 ms, p99 14.63 / 14.31 ms([`results/perf_gate_d12.txt`](results/perf_gate_d12.txt)). 경로 D 에셋은 다시 만들어 쟀고 지움 |
+| perf_gate `pathd_ms1` D12 2개 시점, 3회 | **PASS**. p50 13.29 / 13.32 ms, p99 15.13 / 14.36 ms(G1-b·G1-c rebase 뒤)([`results/perf_gate_d12.txt`](results/perf_gate_d12.txt)). 경로 D 에셋은 다시 만들어 쟀고 지움 |
 | 플레이 중 프레임(1280×720, 5,522프레임) | p50 10.7 ms, p99 14.3 ms. 스크립트를 포함한 시뮬레이션 p50 0.31 ms, p99 0.78 ms |
 | 검증 레이어 | 캡처 실행 오류 0(레이어 로드 확인). 플레이 실행에서 VUID·Validation Error 0줄, 정점 속성 미사용 경고 5줄 |
 | Luau 배치(10,000 엔티티, 1회 호출) | 릴리스 2.4~4.6 ms, 디버그 20 ms |
+| 디버그 전체 시험(G1-b·G1-c rebase 뒤) | **1,034/1,034 통과**(1~850, 851~1034 두 구간), `/W4 /WX` 경고 0 |
