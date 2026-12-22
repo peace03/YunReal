@@ -118,7 +118,7 @@
 - 비트 동일·기본 꺼짐: 엔진·앱·셰이더·CMake 모듈 diff 0(`git diff origin/main --stat -- engine apps shaders cmake CMakeLists.txt` 빈 출력). 새 기능은 사람이 스크립트를 부를 때만 돈다. 측정에 쓴 플레이어는 이 브랜치에서 빌드했으므로 `main`과 같은 소스의 같은 실행 파일이다.
 - perf_gate `pathd_ms1`(`--only pathd_d12_player,pathd_d12_review_cam`, 3회, 검증 레이어 켬, 다른 GPU·컴파일 작업 없음): player p50 **13.60** / p99 16.61 ms, review_cam p50 **13.30** / p99 14.28 ms, 정상 상태 새 파이프라인 0, 검증 오류 0, **PASS**([`results/perf_gate.txt`](results/perf_gate.txt)). player 3회차 한 번이 p50 15.09·p99 46.6 ms로 튀었다(중앙값 판정, 실행 간 흔들림). 경로 D 에셋은 F1과 같은 체인(`fetch_assets.ps1` 3목록 + `scene_b/tools/gen_assets.py` + `prepare_path_d.ps1` + D7~D12 `mcp_run.py`)으로 git 제외 폴더에 다시 만들었고, 체인이 다시 저장한 추적 파일 8개(scene_b 2, scene_d 6)는 되돌렸다.
 - 검증 오류: 슬라이스 빌드·걷기·게이트·루프·setup 엔진 세션 모두 0.
-- 디버그 시험: (측정 후 기입)
+- 디버그 시험: `build.ps1 -Preset windows-msvc-debug -Test` 969건. 첫 실행은 1~892번 892/892 통과 후 백그라운드 2시간 한도로 893번에서 중단(같은 시간 F2-a 워커 디버그 시험과 GPU 공유로 느림). 남은 893~969번을 `ctest --preset windows-msvc-debug -I 893,969`로 재실행해 77/77 통과. 합계 969/969 통과, 실패 0(terrain G-Buffer 2.0ms 예외도 이번에는 통과). 새 Python ctest 3건(packs_manifest_check·yunreal_setup_selftest·brief_to_slice_selftest) 포함.
 - 라이선스: `python -P scripts/check_third_party_licenses.py` → OK(CPM 29 + 추가 4, 고지 40). 새 고지: Donchitos/Claude-Code-Game-Studios(MIT, 설계 참고·코드/문구 미포함, 허용 고아 고지로 등록). Kokoro 고지에 `pack:tts` 문장 추가. 새 의존성 없음(Python 표준 라이브러리만, 캡처 축소에 기존 Pillow).
 - 가중치·비밀값: Git 추적 가중치 0(`check_packs.py`), 결과 JSON의 사용자 폴더 경로는 `%LOCALAPPDATA%`·`<repo>`로 바꿔 저장.
 
