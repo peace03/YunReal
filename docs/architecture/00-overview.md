@@ -21,6 +21,7 @@ No lower layer may ever include headers or link libraries from a higher layer.
   - `yr_rhi` (Thin RHI facade over NVRHI + `vk-bootstrap` Vulkan 1.4 headless/windowed)
   - `yr_ecs` (`Flecs` world facade, core components, Glaze C++23 reflection & JSON schema bridge)
   - `yr_coro` (항목 221: C++23 코루틴 — 게임 스레드 스케줄러, `co_await` 프레임·시간·조건·워커 비동기·`when_all`/`race`, 취소 토큰·소유자 수명으로 프레임 파괴(RAII); `yr_core`만 참조. 런타임 연결·MCP `coro.*`는 `yr_runtime`)
+  - `yr_inspector` (항목 229: 실시간 서브시스템 인스펙터 — SubsystemBrowser MIT 패턴 참고, `ISubsystemAdapter` + `SubsystemInspector` 레지스트리, 타입·범위·열거형 검증, 조회 시점 스냅샷, 기본 꺼짐 시 0 비용; `yr_core`만 참조, glaze PRIVATE. 런타임 8종 서브시스템 어댑터·MCP `inspector.*`는 `yr_runtime`)
 - **Layer 2 — AAA Subsystems**:
   - `yr_asset` (Slang compiler + reflection, `fastgltf`, `meshoptimizer`, `libktx`, `tinyexr`)
   - `yr_render` (Declarative Render Graph `yr_rdg`, Deferred PBR, IBL, CSM/PCSS, GTAO, Sky, Volumetrics, TAA/AgX, Meshlets, RT/GI)
@@ -34,6 +35,7 @@ No lower layer may ever include headers or link libraries from a higher layer.
   - `yr_ai` (항목 196: AI 디렉터(긴장도·단계·접근 거부·힌트)와 청각·시각 추적자 상태 기계, ECS 연결 `AiWorld`; `yr_core`·`yr_ecs`·`yr_audio`·`yr_navigation`만 참조, 시드 결정론)
   - `yr_voxel` (항목 213: 청크 SDF 복셀 — `yr::noise` 절차 SDF + 구 편집, Transvoxel 메싱(EricLengyel/Transvoxel MIT 표, CPM 커밋 고정), LOD 잎 청크·전이 셀 이음, 워커 메싱, meshoptimizer 콜라이더 단순화; `yr_core`·`yr_asset` 정점 형식만 참조, meshoptimizer PRIVATE. 렌더·물리·ECS 연결은 `yr_runtime`)
   - `yr_facial` (항목 221: ARKit 52 블렌드셰이프 — 희소 셰이프·LBS 모프 오프셋, `*.yfacial.json` 클립·레이어 재생기, 블렌드셰이프 없는 머리 메시의 절차적 ARKit 셰이프, 음소→비짐 립싱크 폴백; `yr_core`만 참조, glaze PRIVATE. 항목 225: 타겟별 노멀 델타, 소프트 조직 격자용 모프 기저, 눈꺼풀·탄성 마스크. 스키닝 연결(`CharacterSkinning`의 얼굴 모프 단계)·MCP `facial.*`는 `yr_runtime`)
+  - `yr_level_gen` (항목 229: 모듈러 룸-도어 레벨 생성기 — ProceduralDungeon MIT 패턴 참고, 정수 그리드 방 청크·문 소켓 연결 정책·`splitmix64` 결정론 시드 조립·백트래킹·루프·겹침 0/BFS 도달 검증·중복 제거 벽/문틀/정적 콜라이더/`AiNavigation` `.yun.scene.json` 빌더; `yr_core`·`yr_ecs`만 참조, glaze PRIVATE. 런타임 적용·NavMesh/Jolt 검증·MCP `level.generate_modular`는 `yr_runtime`)
 - **Layer 3 — World & Gameplay**:
   - `yr_scene` (Prefab `IsA` resolution, RFC 6902 JSON Patch engine, live hot-watch)
   - `yr_script` (`QuickJS-NG` VM, TypeScript/esbuild reloader, `@yunreal/sdk` `.d.ts` generator)

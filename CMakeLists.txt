@@ -41,7 +41,8 @@ add_subdirectory(engine/core)
 add_subdirectory(engine/platform)
 add_subdirectory(engine/rhi)
 add_subdirectory(engine/ecs)
-add_subdirectory(engine/coro)   # item 221
+add_subdirectory(engine/coro)      # item 221
+add_subdirectory(engine/inspector) # item 229
 
 # Layer 2: AAA Subsystems
 add_subdirectory(engine/asset)
@@ -50,6 +51,7 @@ add_subdirectory(engine/forensics) # item 205
 add_subdirectory(engine/narrative) # item 208
 add_subdirectory(engine/voxel)     # item 213
 add_subdirectory(engine/facial)    # item 221
+add_subdirectory(engine/level_gen) # item 229
 if(YR_ENABLE_PHASE3_SUBSYSTEMS)
     add_subdirectory(engine/physics)
     add_subdirectory(engine/physics_interact)

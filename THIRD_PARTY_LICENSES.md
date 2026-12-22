@@ -2122,3 +2122,13 @@ SOFTWARE.
 
 - 모델: https://huggingface.co/nvidia/Audio2Emotion-v2.2 (약관은 저장소의 `LICENSE`)
 - 사용 범위: 항목 225 `a2f_bake.py --emotion-auto`만 로컬 모델 캐시(`%LOCALAPPDATA%/YunReal/models/a2e_v2.2`)에서 읽고, 추정값은 Audio2Face-3D 네트워크의 감정 입력으로만 씁니다. Audio2Face와 함께 쓰는 용도로 한정되고 감정 인식 용도가 금지되어 있어 폴백 경로와 게임 로직에는 쓰지 않습니다.
+
+## BenPyton/ProceduralDungeon — MIT License (설계 참고, 코드 미포함)
+
+- 저장소: https://github.com/BenPyton/ProceduralDungeon
+- 사용 범위: 항목 229 `engine/level_gen`(`yr_level_gen`)이 "정수 그리드 방 청크, 경계 문 소켓 타입 매칭, 점유 그리드 겹침 방지, 백트래킹 조립, 미연결 문 실벽 마감" 설계 패턴만 참고해 C++23으로 처음부터 구현했습니다. Unreal 의존 코드·에셋은 가져오지 않았습니다.
+
+## aquanox/SubsystemBrowserPlugin — MIT License (설계 참고, 코드 미포함)
+
+- 저장소: https://github.com/aquanox/SubsystemBrowserPlugin
+- 사용 범위: 항목 229 `engine/inspector`(`yr_inspector`)가 "카테고리별 서브시스템 레지스트리, 타입 메타데이터(읽기/쓰기·범위·열거형) 기반 실시간 속성 조회/수정" 설계 패턴만 참고해 C++23으로 처음부터 구현했습니다. Unreal 의존 코드는 가져오지 않았습니다.

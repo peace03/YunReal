@@ -510,6 +510,20 @@ struct EngineRuntime::Impl {
     void tick_coro(f32 unscaled_dt, f32 time_scale);
     void register_coro_tools(ai_bridge::IMcpToolRegistry& registry);
     void register_facial_tools(ai_bridge::IMcpToolRegistry& registry);
+    // Item 229 (Phase F3-A): modular room-door level generator & subsystem inspector (lazy, zero-cost when off).
+    struct InspectorRuntime;
+    struct InspectorRuntimeDeleter {
+        void operator()(InspectorRuntime* p) const noexcept;
+    };
+    std::unique_ptr<InspectorRuntime, InspectorRuntimeDeleter> inspector_rt;
+    void install_inspector_adapters();
+    void register_level_gen_tools(ai_bridge::IMcpToolRegistry& registry, EngineRuntime& runtime);
+    void register_inspector_tools(ai_bridge::IMcpToolRegistry& registry, EngineRuntime& runtime);
+    [[nodiscard]] bool coro_inspector_snapshot(u64& frame, f64& time_s, f32& time_scale, u32& live,
+                                               u64& spawned, u64& finished, u64& cancelled,
+                                               u32& resumes_last, f64& last_ms, f64& max_ms) const noexcept;
+    [[nodiscard]] Result<f32> coro_inspector_set_time_scale(f32 scale);
+    void coro_inspector_cancel_all();
     /// Resolves a tool path (relative = scene folder) and keeps it inside the allowed roots.
     [[nodiscard]] Result<std::filesystem::path> f2a_tool_path(const std::string& path) const;
     /// Plays `clip` on the facial layer of the character labelled `entity` ("" = every character).

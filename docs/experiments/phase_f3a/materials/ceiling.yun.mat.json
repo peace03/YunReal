@@ -1,0 +1,5 @@
+{
+  "shader": "pbr_deferred",
+  "vectors": { "base_color": [0.32, 0.34, 0.38, 1.0] },
+  "scalars": { "metallic": 0.15, "roughness": 0.78 }
+}

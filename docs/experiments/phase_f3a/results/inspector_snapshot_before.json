@@ -1,0 +1,1053 @@
+{
+  "enabled": true,
+  "snapshot_ms": 0.1064,
+  "subsystem_count": 8,
+  "total_properties": 92,
+  "subsystems": [
+    {
+      "id": "physics",
+      "display_name": "Jolt Physics",
+      "category": "Simulation",
+      "description": "Deterministic Jolt rigid bodies, constraints, gravity, and stepping",
+      "active": true,
+      "initialized": true,
+      "properties": [
+        {
+          "key": "initialized",
+          "label": "Initialized",
+          "type": "bool",
+          "value": "true",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "bodies",
+          "label": "Bodies",
+          "type": "int",
+          "value": "13",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "dynamic_bodies",
+          "label": "Dynamic Bodies",
+          "type": "int",
+          "value": "2",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "active_bodies",
+          "label": "Active (Awake) Bodies",
+          "type": "int",
+          "value": "2",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "constraints",
+          "label": "Constraints",
+          "type": "int",
+          "value": "0",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "max_linear_speed",
+          "label": "Max Linear Speed",
+          "type": "float",
+          "value": "0.000",
+          "writable": false,
+          "unit": "m/s",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "max_angular_speed",
+          "label": "Max Angular Speed",
+          "type": "float",
+          "value": "0.000",
+          "writable": false,
+          "unit": "rad/s",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "non_finite",
+          "label": "Non-Finite Pose",
+          "type": "bool",
+          "value": "false",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "step_ms",
+          "label": "Last Step CPU",
+          "type": "float",
+          "value": "0.0000",
+          "writable": false,
+          "unit": "ms",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "state_hash",
+          "label": "Deterministic State Hash",
+          "type": "string",
+          "value": "3262818290121112748",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "gravity",
+          "label": "World Gravity",
+          "type": "vec3",
+          "value": "[0.000, -9.810, 0.000]",
+          "writable": true,
+          "unit": "m/s^2",
+          "description": "Live Jolt world gravity vector",
+          "enum_values": []
+        },
+        {
+          "key": "render_interpolation",
+          "label": "Render Interpolation",
+          "type": "bool",
+          "value": "false",
+          "writable": true,
+          "unit": "",
+          "description": "Interpolate dynamic body renders between fixed physics steps",
+          "enum_values": []
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "audio",
+      "display_name": "Audio & Acoustics",
+      "category": "Audio",
+      "description": "miniaudio 3D spatial voices, ray-traced acoustics, and HRTF options",
+      "active": true,
+      "initialized": true,
+      "properties": [
+        {
+          "key": "initialized",
+          "label": "Initialized",
+          "type": "bool",
+          "value": "true",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "active_voices",
+          "label": "Active Voices",
+          "type": "int",
+          "value": "4",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "virtual_sources",
+          "label": "Virtual Sources",
+          "type": "int",
+          "value": "0",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "oneshots_played",
+          "label": "One-Shots Played",
+          "type": "int",
+          "value": "0",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "async_active",
+          "label": "Async Pipeline Active",
+          "type": "bool",
+          "value": "false",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "acoustic_triangles",
+          "label": "Acoustic Triangles",
+          "type": "int",
+          "value": "0",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "acoustic_rt60_s",
+          "label": "Estimated RT60",
+          "type": "float",
+          "value": "0.000",
+          "writable": false,
+          "unit": "s",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "acoustic_enclosure",
+          "label": "Acoustic Enclosure",
+          "type": "float",
+          "value": "0.000",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "occluded_voices",
+          "label": "Occluded Voices",
+          "type": "int",
+          "value": "0",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "main_thread_ms",
+          "label": "Update CPU",
+          "type": "float",
+          "value": "0.1166",
+          "writable": false,
+          "unit": "ms",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "master_volume",
+          "label": "Master Volume",
+          "type": "float",
+          "value": "1.000",
+          "writable": true,
+          "unit": "",
+          "description": "",
+          "min_value": 0,
+          "max_value": 1,
+          "enum_values": []
+        },
+        {
+          "key": "acoustics",
+          "label": "Ray-Traced Acoustics",
+          "type": "bool",
+          "value": "false",
+          "writable": true,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "binaural",
+          "label": "HRTF Binaural",
+          "type": "bool",
+          "value": "false",
+          "writable": true,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "acoustic_rays",
+          "label": "Acoustic Rays/Update",
+          "type": "int",
+          "value": "16",
+          "writable": true,
+          "unit": "",
+          "description": "",
+          "min_value": 4,
+          "max_value": 64,
+          "enum_values": []
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "ai",
+      "display_name": "AI Director & NavMesh",
+      "category": "AI",
+      "description": "Recast/Detour NavMesh, AI director pacing, stalker perception, and crowd",
+      "active": false,
+      "initialized": false,
+      "properties": [
+        {
+          "key": "active",
+          "label": "Active",
+          "type": "bool",
+          "value": "false",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "failed",
+          "label": "Failed",
+          "type": "bool",
+          "value": "false",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "stalkers",
+          "label": "Stalkers",
+          "type": "int",
+          "value": "0",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "nav_tiles",
+          "label": "NavMesh Tiles",
+          "type": "int",
+          "value": "0",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "nav_polys",
+          "label": "NavMesh Polys",
+          "type": "int",
+          "value": "0",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "obstacles",
+          "label": "Dynamic Obstacles",
+          "type": "int",
+          "value": "0",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "nav_build_ms",
+          "label": "NavMesh Build CPU",
+          "type": "float",
+          "value": "0.000",
+          "writable": false,
+          "unit": "ms",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "heard_total",
+          "label": "Noises Heard",
+          "type": "int",
+          "value": "0",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "step_ms",
+          "label": "Last Step CPU",
+          "type": "float",
+          "value": "0.0000",
+          "writable": false,
+          "unit": "ms",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "director_phase",
+          "label": "Director Phase",
+          "type": "string",
+          "value": "dormant",
+          "writable": true,
+          "unit": "",
+          "description": "",
+          "enum_values": [
+            "dormant",
+            "build_up",
+            "peak",
+            "relax"
+          ]
+        },
+        {
+          "key": "tension",
+          "label": "Director Tension",
+          "type": "float",
+          "value": "0.000",
+          "writable": true,
+          "unit": "",
+          "description": "",
+          "min_value": 0,
+          "max_value": 1,
+          "enum_values": []
+        },
+        {
+          "key": "hearing_direct_only",
+          "label": "Direct-Only Hearing",
+          "type": "bool",
+          "value": "false",
+          "writable": true,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "weather",
+      "display_name": "Dynamic Weather",
+      "category": "Environment",
+      "description": "Live weather state, transitions, wind/fog multipliers, and GPU particles",
+      "active": false,
+      "initialized": true,
+      "properties": [
+        {
+          "key": "exists",
+          "label": "Weather Entity Exists",
+          "type": "bool",
+          "value": "false",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "enabled",
+          "label": "Enabled",
+          "type": "bool",
+          "value": "true",
+          "writable": true,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "state",
+          "label": "Weather State",
+          "type": "string",
+          "value": "clear",
+          "writable": true,
+          "unit": "",
+          "description": "",
+          "enum_values": [
+            "clear",
+            "fog",
+            "rain",
+            "wind",
+            "storm"
+          ]
+        },
+        {
+          "key": "intensity",
+          "label": "Intensity",
+          "type": "float",
+          "value": "1.000",
+          "writable": true,
+          "unit": "",
+          "description": "",
+          "min_value": 0,
+          "max_value": 1,
+          "enum_values": []
+        },
+        {
+          "key": "transition_s",
+          "label": "Transition Duration",
+          "type": "float",
+          "value": "20.00",
+          "writable": true,
+          "unit": "s",
+          "description": "",
+          "min_value": 0,
+          "max_value": 3600,
+          "enum_values": []
+        },
+        {
+          "key": "particles",
+          "label": "Weather Particles",
+          "type": "bool",
+          "value": "true",
+          "writable": true,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "particle_density",
+          "label": "Particle Density",
+          "type": "float",
+          "value": "1.000",
+          "writable": true,
+          "unit": "",
+          "description": "",
+          "min_value": 0,
+          "max_value": 1,
+          "enum_values": []
+        },
+        {
+          "key": "fog_density",
+          "label": "Applied Fog Density",
+          "type": "float",
+          "value": "0.0140",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "wind_strength",
+          "label": "Applied Wind Strength",
+          "type": "float",
+          "value": "0.000",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "sun_scale",
+          "label": "Applied Sun Scale",
+          "type": "float",
+          "value": "1.000",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "rain_particles",
+          "label": "Rain Particles",
+          "type": "int",
+          "value": "0",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "mote_particles",
+          "label": "Mote Particles",
+          "type": "int",
+          "value": "0",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "leaf_particles",
+          "label": "Leaf Particles",
+          "type": "int",
+          "value": "0",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "narrative",
+      "display_name": "Narrative & Camera Director",
+      "category": "Gameplay",
+      "description": "Petri-net narrative graph, hint blackboard, camera director, telemetry",
+      "active": false,
+      "initialized": false,
+      "properties": [
+        {
+          "key": "active",
+          "label": "Active",
+          "type": "bool",
+          "value": "false",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "graph_loaded",
+          "label": "Graph Loaded",
+          "type": "bool",
+          "value": "false",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "nodes_total",
+          "label": "Graph Nodes",
+          "type": "int",
+          "value": "0",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "fired_count",
+          "label": "Fired Nodes",
+          "type": "int",
+          "value": "0",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "hint_level",
+          "label": "Current Hint Level",
+          "type": "int",
+          "value": "0",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "hint_idle_s",
+          "label": "Hint Idle Timer",
+          "type": "float",
+          "value": "0.00",
+          "writable": false,
+          "unit": "s",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "cameras",
+          "label": "Camera Directors",
+          "type": "int",
+          "value": "0",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "telemetry_ready",
+          "label": "Telemetry Ready",
+          "type": "bool",
+          "value": "false",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "cpu_ms_last",
+          "label": "Last Update CPU",
+          "type": "float",
+          "value": "0.0000",
+          "writable": false,
+          "unit": "ms",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "hint_idle_threshold_s",
+          "label": "Hint Level-1 Threshold",
+          "type": "float",
+          "value": "45.00",
+          "writable": true,
+          "unit": "s",
+          "description": "",
+          "min_value": 0.1,
+          "max_value": 600,
+          "enum_values": []
+        },
+        {
+          "key": "fire_node",
+          "label": "Fire Graph Node Index",
+          "type": "int",
+          "value": "-1",
+          "writable": true,
+          "unit": "",
+          "description": "",
+          "min_value": 0,
+          "max_value": 1024,
+          "enum_values": []
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "coro",
+      "display_name": "Coroutine Scheduler",
+      "category": "Scripting",
+      "description": "C++23 game-thread coroutine scheduler, latent waits, and cancellation",
+      "active": false,
+      "initialized": false,
+      "properties": [
+        {
+          "key": "active",
+          "label": "Active",
+          "type": "bool",
+          "value": "false",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "frame",
+          "label": "Scheduler Frame",
+          "type": "int",
+          "value": "0",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "time_s",
+          "label": "Game Time",
+          "type": "float",
+          "value": "0.000",
+          "writable": false,
+          "unit": "s",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "live_processes",
+          "label": "Live Processes",
+          "type": "int",
+          "value": "0",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "spawned",
+          "label": "Total Spawned",
+          "type": "int",
+          "value": "0",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "finished",
+          "label": "Total Finished",
+          "type": "int",
+          "value": "0",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "cancelled",
+          "label": "Total Cancelled",
+          "type": "int",
+          "value": "0",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "resumes_last_tick",
+          "label": "Resumes Last Tick",
+          "type": "int",
+          "value": "0",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "last_tick_ms",
+          "label": "Last Tick CPU",
+          "type": "float",
+          "value": "0.0000",
+          "writable": false,
+          "unit": "ms",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "max_tick_ms",
+          "label": "Max Tick CPU",
+          "type": "float",
+          "value": "0.0000",
+          "writable": false,
+          "unit": "ms",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "time_scale",
+          "label": "Coroutine Time Scale",
+          "type": "float",
+          "value": "1.000",
+          "writable": true,
+          "unit": "",
+          "description": "",
+          "min_value": 0,
+          "max_value": 10,
+          "enum_values": []
+        },
+        {
+          "key": "cancel_all",
+          "label": "Cancel All Coroutines",
+          "type": "bool",
+          "value": "false",
+          "writable": true,
+          "unit": "",
+          "description": "Set true to cancel all active coroutines immediately",
+          "enum_values": []
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "renderer",
+      "display_name": "Renderer & PostFX",
+      "category": "Rendering",
+      "description": "RHI frame metrics and live PostProcessVolume exposure/bloom/fog controls",
+      "active": true,
+      "initialized": true,
+      "properties": [
+        {
+          "key": "width",
+          "label": "Viewport Width",
+          "type": "int",
+          "value": "1280",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "height",
+          "label": "Viewport Height",
+          "type": "int",
+          "value": "720",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "frame_index",
+          "label": "Frame Index",
+          "type": "int",
+          "value": "1",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "cpu_ms",
+          "label": "Last Frame CPU",
+          "type": "float",
+          "value": "18.517",
+          "writable": false,
+          "unit": "ms",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "gpu_ms",
+          "label": "Last Frame GPU",
+          "type": "float",
+          "value": "5.315",
+          "writable": false,
+          "unit": "ms",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "scene_draws",
+          "label": "Scene Draws",
+          "type": "int",
+          "value": "5",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "validation_errors",
+          "label": "Vulkan Validation Errors",
+          "type": "int",
+          "value": "0",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "exposure_ev",
+          "label": "Exposure EV",
+          "type": "float",
+          "value": "0.00",
+          "writable": true,
+          "unit": "EV",
+          "description": "",
+          "min_value": -8,
+          "max_value": 8,
+          "enum_values": []
+        },
+        {
+          "key": "bloom_enabled",
+          "label": "Bloom Enabled",
+          "type": "bool",
+          "value": "true",
+          "writable": true,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "fog_density",
+          "label": "Fog Density",
+          "type": "float",
+          "value": "0.0140",
+          "writable": true,
+          "unit": "",
+          "description": "",
+          "min_value": 0,
+          "max_value": 1,
+          "enum_values": []
+        },
+        {
+          "key": "taa_enabled",
+          "label": "TAA Enabled",
+          "type": "bool",
+          "value": "true",
+          "writable": true,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "debug_view",
+          "label": "Debug View Mode",
+          "type": "int",
+          "value": "0",
+          "writable": true,
+          "unit": "",
+          "description": "",
+          "min_value": 0,
+          "max_value": 3,
+          "enum_values": []
+        }
+      ],
+      "notes": []
+    },
+    {
+      "id": "scene",
+      "display_name": "ECS World & Simulation",
+      "category": "World",
+      "description": "Active scene path, entity count, simulation clock, and fixed_dt",
+      "active": true,
+      "initialized": true,
+      "properties": [
+        {
+          "key": "scene_path",
+          "label": "Active Scene Path",
+          "type": "string",
+          "value": "C:\\Users\\yph20\\orca\\workspaces\\YunReal\\snailfish\\samples\\03_vertical_slice\\scenes\\arena.yun.scene.json",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "entity_count",
+          "label": "Transform Entities",
+          "type": "int",
+          "value": "16",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "sim_time_s",
+          "label": "Simulation Time",
+          "type": "float",
+          "value": "0.000",
+          "writable": false,
+          "unit": "s",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "total_sim_steps",
+          "label": "Total Fixed Steps",
+          "type": "int",
+          "value": "0",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "seed",
+          "label": "Active Seed",
+          "type": "int",
+          "value": "42",
+          "writable": false,
+          "unit": "",
+          "description": "",
+          "enum_values": []
+        },
+        {
+          "key": "fixed_dt",
+          "label": "Fixed Step dt",
+          "type": "float",
+          "value": "0.01667",
+          "writable": true,
+          "unit": "s",
+          "description": "",
+          "min_value": 0.001,
+          "max_value": 0.1,
+          "enum_values": []
+        }
+      ],
+      "notes": []
+    }
+  ]
+}

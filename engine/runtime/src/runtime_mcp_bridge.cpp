@@ -550,6 +550,9 @@ void EngineRuntime::Impl::bind_mcp_tools(EngineRuntime& runtime) {
     // Item 221 (Phase F2-a): facial.* and coro.* (state created by the first call only).
     register_facial_tools(*mcp_registry);
     register_coro_tools(*mcp_registry);
+    // Item 229 (Phase F3-A): level.generate_modular and inspector.* (zero-cost when unused).
+    register_level_gen_tools(*mcp_registry, runtime);
+    register_inspector_tools(*mcp_registry, runtime);
 }
 
 } // namespace yr::runtime

@@ -155,6 +155,10 @@ public:
     [[nodiscard]] Result<void> initialize(const PhysicsWorldDesc& desc = {});
     void shutdown();
 
+    /// Item 229: live world gravity query / override (wakes dynamic bodies on change).
+    [[nodiscard]] Vec3 gravity() const noexcept;
+    [[nodiscard]] Result<void> set_gravity(const Vec3& gravity);
+
     [[nodiscard]] Result<BodyHandle> create_body(const BodyDesc& desc);
     void destroy_body(BodyHandle handle);
     [[nodiscard]] Result<BodyState> body_state(BodyHandle handle) const;

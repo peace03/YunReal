@@ -42,6 +42,32 @@ void PhysicsWorld::shutdown() {
     }
 }
 
+Vec3 PhysicsWorld::gravity() const noexcept {
+    if (!impl_ || !impl_->initialized || !impl_->system) {
+        return impl_ ? impl_->desc.gravity : Vec3{0.0f, -9.81f, 0.0f};
+    }
+    return to_glm(impl_->system->GetGravity());
+}
+
+Result<void> PhysicsWorld::set_gravity(const Vec3& g) {
+    if (!finite_v(g)) {
+        return make_error(ErrorCode::InvalidArgument, "PhysicsWorld::set_gravity requires finite vector.");
+    }
+    Impl& m = *impl_;
+    m.desc.gravity = g;
+    if (!m.initialized || !m.system) {
+        return {};
+    }
+    m.system->SetGravity(to_jph(g));
+    JPH::BodyInterface& bi = m.system->GetBodyInterface();
+    for (const auto& slot : m.bodies) {
+        if (slot.alive && bi.GetMotionType(slot.id) == JPH::EMotionType::Dynamic) {
+            bi.ActivateBody(slot.id);
+        }
+    }
+    return {};
+}
+
 namespace {
 
 JPH::EMotionType motion_type_of(const std::string& s, bool& ok) {

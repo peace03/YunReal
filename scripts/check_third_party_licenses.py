@@ -46,6 +46,8 @@ ALLOWED_ORPHANS = [
     "nvidia/audio2face-3d-v2.3-mark",  # Item 221: weights on demand, local cache only
     "nvidia/audio2face-3d-v3.0",  # Item 225: gated weights, local cache only
     "nvidia/audio2emotion-v2.2",  # Item 225: gated weights, local cache only, Audio2Face input only
+    "benpyton/proceduraldungeon",  # Item 229: modular room-door dungeon design reference only
+    "aquanox/subsystembrowserplugin",  # Item 229: subsystem inspector design reference only
 ]
 
 

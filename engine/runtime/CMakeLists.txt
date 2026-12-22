@@ -16,6 +16,9 @@ add_library(yr_runtime STATIC
     src/runtime_coro.cpp
     src/runtime_facial.cpp
     src/runtime_facial_mcp.cpp
+    src/runtime_level_gen.cpp
+    src/runtime_inspector.cpp
+    src/runtime_inspector_adapters.cpp
     src/playtest_runner.cpp
     src/runtime_foliage.cpp
     src/runtime_grass.cpp
@@ -71,6 +74,8 @@ target_link_libraries(yr_runtime
         yr::ai_bridge
         yr::coro
         yr::facial
+        yr::inspector
+        yr::level_gen
         glaze::glaze
         yr_compiler_options
 )

@@ -1,0 +1,252 @@
+{
+  "exe": "C:\\Users\\yph20\\orca\\workspaces\\YunReal\\snailfish\\build\\windows-msvc-release\\apps\\yunreal_player\\yunreal_player.exe",
+  "width": 1280,
+  "height": 720,
+  "validation_enabled": true,
+  "level_gen": {
+    "same_seed_hash_identical": true,
+    "same_seed_entity_count_identical": true,
+    "validation_errors": 0,
+    "level_p50_ms": 4.353,
+    "runs": [
+      {
+        "tag": "seed42_solid",
+        "seed": 42,
+        "layout_hash": 13832563076610609186,
+        "generation_ms": 0.274,
+        "scene_build_ms": 4.883,
+        "room_count": 10,
+        "door_count": 9,
+        "loop_count": 0,
+        "entity_count": 255,
+        "goal_depth": 4,
+        "overlap_count": 0,
+        "aabb_overlap_count": 0,
+        "all_graph_reachable": true,
+        "nav_polys": 148,
+        "nav_tiles": 108,
+        "nav_build_ms": 30.117,
+        "nav_reachable_rooms": 10,
+        "all_nav_reachable": true,
+        "start_to_goal_path_m": 33.7,
+        "physics_bodies": 109,
+        "floor_hits": 10,
+        "doorway_clear_count": 9,
+        "doorway_total": 9
+      },
+      {
+        "tag": "seed42_open",
+        "seed": 42,
+        "layout_hash": 13832563076610609186,
+        "generation_ms": 0.128,
+        "scene_build_ms": 3.786,
+        "room_count": 10,
+        "door_count": 9,
+        "loop_count": 0,
+        "entity_count": 226,
+        "goal_depth": 4,
+        "overlap_count": 0,
+        "aabb_overlap_count": 0,
+        "all_graph_reachable": true,
+        "nav_polys": 83,
+        "nav_tiles": 108,
+        "nav_build_ms": 18.013,
+        "nav_reachable_rooms": 10,
+        "all_nav_reachable": true,
+        "start_to_goal_path_m": 33.7,
+        "physics_bodies": 99,
+        "floor_hits": 10,
+        "doorway_clear_count": 9,
+        "doorway_total": 9
+      },
+      {
+        "tag": "seed101_open",
+        "seed": 101,
+        "layout_hash": 5657003771444967235,
+        "generation_ms": 0.208,
+        "scene_build_ms": 4.98,
+        "room_count": 12,
+        "door_count": 11,
+        "loop_count": 0,
+        "entity_count": 278,
+        "goal_depth": 4,
+        "overlap_count": 0,
+        "aabb_overlap_count": 0,
+        "all_graph_reachable": true,
+        "nav_polys": 111,
+        "nav_tiles": 130,
+        "nav_build_ms": 21.501,
+        "nav_reachable_rooms": 12,
+        "all_nav_reachable": true,
+        "start_to_goal_path_m": 27.13,
+        "physics_bodies": 123,
+        "floor_hits": 12,
+        "doorway_clear_count": 11,
+        "doorway_total": 11
+      },
+      {
+        "tag": "seed2026_solid",
+        "seed": 2026,
+        "layout_hash": 11053644884823520757,
+        "generation_ms": 0.284,
+        "scene_build_ms": 7.053,
+        "room_count": 16,
+        "door_count": 15,
+        "loop_count": 0,
+        "entity_count": 385,
+        "goal_depth": 5,
+        "overlap_count": 0,
+        "aabb_overlap_count": 0,
+        "all_graph_reachable": true,
+        "nav_polys": 241,
+        "nav_tiles": 117,
+        "nav_build_ms": 46.32,
+        "nav_reachable_rooms": 16,
+        "all_nav_reachable": true,
+        "start_to_goal_path_m": 29.6,
+        "physics_bodies": 165,
+        "floor_hits": 16,
+        "doorway_clear_count": 15,
+        "doorway_total": 15
+      }
+    ]
+  },
+  "inspector": {
+    "scene": "samples/03_vertical_slice/scenes/arena.yun.scene.json",
+    "default_off_verified": true,
+    "disabled_teardown_verified": true,
+    "subsystem_count": 8,
+    "subsystem_ids": [
+      "physics",
+      "audio",
+      "ai",
+      "weather",
+      "narrative",
+      "coro",
+      "renderer",
+      "scene"
+    ],
+    "total_properties": 92,
+    "snapshot_100_p50_ms": 0.0786,
+    "snapshot_100_p99_ms": 0.1701,
+    "snapshot_100_max_ms": 0.1701,
+    "mutations_applied": 11,
+    "mutations_failed": 0,
+    "changes": [
+      {
+        "ok": true,
+        "subsystem": "weather",
+        "key": "enabled",
+        "old_value": "true",
+        "new_value": "true",
+        "error": ""
+      },
+      {
+        "ok": true,
+        "subsystem": "weather",
+        "key": "transition_s",
+        "old_value": "20.00",
+        "new_value": "0.00",
+        "error": ""
+      },
+      {
+        "ok": true,
+        "subsystem": "weather",
+        "key": "state",
+        "old_value": "clear",
+        "new_value": "storm",
+        "error": ""
+      },
+      {
+        "ok": true,
+        "subsystem": "weather",
+        "key": "intensity",
+        "old_value": "1.000",
+        "new_value": "0.850",
+        "error": ""
+      },
+      {
+        "ok": true,
+        "subsystem": "weather",
+        "key": "particles",
+        "old_value": "true",
+        "new_value": "true",
+        "error": ""
+      },
+      {
+        "ok": true,
+        "subsystem": "weather",
+        "key": "particle_density",
+        "old_value": "1.000",
+        "new_value": "1.000",
+        "error": ""
+      },
+      {
+        "ok": true,
+        "subsystem": "renderer",
+        "key": "exposure_ev",
+        "old_value": "0.00",
+        "new_value": "0.80",
+        "error": ""
+      },
+      {
+        "ok": true,
+        "subsystem": "renderer",
+        "key": "fog_density",
+        "old_value": "0.0140",
+        "new_value": "0.0250",
+        "error": ""
+      },
+      {
+        "ok": true,
+        "subsystem": "physics",
+        "key": "gravity",
+        "old_value": "[0.000, -9.810, 0.000]",
+        "new_value": "[0.000, 6.000, 0.000]",
+        "error": ""
+      },
+      {
+        "ok": true,
+        "subsystem": "audio",
+        "key": "master_volume",
+        "old_value": "1.000",
+        "new_value": "0.350",
+        "error": ""
+      },
+      {
+        "ok": true,
+        "subsystem": "coro",
+        "key": "time_scale",
+        "old_value": "1.000",
+        "new_value": "2.000",
+        "error": ""
+      }
+    ],
+    "validation_errors": 0
+  },
+  "pixel_checks": {
+    "default_off_vs_clean_session": {
+      "same_bytes": true,
+      "diff_pixels": 0,
+      "total_pixels": 921600,
+      "diff_pct": 0.0,
+      "mean_abs_rgb": 0.0
+    },
+    "inspector_before_vs_after": {
+      "same_bytes": false,
+      "diff_pixels": 921587,
+      "total_pixels": 921600,
+      "diff_pct": 99.9986,
+      "mean_abs_rgb": 22.8048
+    }
+  },
+  "shots": [
+    "f3a_level_seed42_interior.png",
+    "f3a_level_seed42_goal.png",
+    "f3a_level_seed42_overview.png",
+    "f3a_level_seed101_overview.png",
+    "f3a_inspector_before.png",
+    "f3a_inspector_after.png"
+  ],
+  "shots_dir": "C:\\Users\\yph20\\AppData\\Local\\YunReal\\phase_f3_shots"
+}

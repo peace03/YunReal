@@ -95,6 +95,7 @@ struct EngineRuntime::Impl::CoroRuntime {
     JobSystem jobs{1};
     coro::Scheduler sched{&jobs}; // destroyed first: async jobs only touch their shared state
     std::deque<coro_json::Event> events;
+    f32 time_scale_override = -1.0f; ///< >= 0 when overridden via inspector.set
 
     void log(const std::string& process, std::string text) {
         events.push_back({sched.frame(), sched.time(), process, std::move(text)});
@@ -154,8 +155,57 @@ void EngineRuntime::Impl::CoroRuntimeDeleter::operator()(CoroRuntime* p) const n
 
 void EngineRuntime::Impl::tick_coro(f32 unscaled_dt, f32 time_scale) {
     if (!coro_rt) return;
-    coro_rt->sched.set_time_scale((std::max)(0.0f, time_scale));
+    const f32 effective =
+        (coro_rt->time_scale_override >= 0.0f) ? coro_rt->time_scale_override : (std::max)(0.0f, time_scale);
+    coro_rt->sched.set_time_scale(effective);
     coro_rt->sched.tick(unscaled_dt);
+}
+
+bool EngineRuntime::Impl::coro_inspector_snapshot(u64& frame, f64& time_s, f32& time_scale, u32& live,
+                                                  u64& spawned, u64& finished, u64& cancelled,
+                                                  u32& resumes_last, f64& last_ms, f64& max_ms) const noexcept {
+    if (!coro_rt) {
+        frame = 0;
+        time_s = 0.0;
+        time_scale = 1.0f;
+        live = 0;
+        spawned = 0;
+        finished = 0;
+        cancelled = 0;
+        resumes_last = 0;
+        last_ms = 0.0;
+        max_ms = 0.0;
+        return false;
+    }
+    const coro::SchedulerStats s = coro_rt->sched.stats();
+    frame = s.frame;
+    time_s = s.time;
+    time_scale = (coro_rt->time_scale_override >= 0.0f) ? coro_rt->time_scale_override : coro_rt->sched.time_scale();
+    live = s.alive;
+    spawned = s.spawned;
+    finished = s.finished;
+    cancelled = s.cancelled;
+    resumes_last = s.resumes_last_tick;
+    last_ms = s.tick_ms_last;
+    max_ms = s.tick_ms_max;
+    return true;
+}
+
+Result<f32> EngineRuntime::Impl::coro_inspector_set_time_scale(f32 scale) {
+    if (!std::isfinite(scale) || scale < 0.0f || scale > 10.0f) {
+        return make_error(ErrorCode::InvalidArgument, "coro time_scale must be in [0, 10].");
+    }
+    if (!coro_rt) coro_rt.reset(new CoroRuntime());
+    const f32 old = (coro_rt->time_scale_override >= 0.0f) ? coro_rt->time_scale_override : coro_rt->sched.time_scale();
+    coro_rt->time_scale_override = scale;
+    coro_rt->sched.set_time_scale(scale);
+    return old;
+}
+
+void EngineRuntime::Impl::coro_inspector_cancel_all() {
+    if (coro_rt) {
+        coro_rt->sched.cancel_all();
+    }
 }
 
 namespace {
