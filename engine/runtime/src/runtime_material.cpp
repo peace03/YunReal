@@ -466,6 +466,25 @@ void apply_material_file(const std::filesystem::path& scene_dir,
     }
 }
 
+std::vector<MaterialTextureUse> material_texture_uses(const std::filesystem::path& scene_dir,
+                                                      const std::string& mat_rel_path) {
+    std::vector<MaterialTextureUse> out;
+    if (mat_rel_path.empty()) return out;
+    std::scoped_lock lock(material_detail::g_cache_mutex);
+    const material_detail::CacheEntry& entry = material_detail::lookup(scene_dir, mat_rel_path);
+    if (!entry.parsed) return out;
+    // A cutout mode inherited from the mesh is unknown here: such a base colour loads on first use.
+    const auto transparent = entry.doc.scalars.find("transparent");
+    const bool cutout = entry.alpha_mode ? *entry.alpha_mode != material_detail::AlphaMode::Opaque
+                                         : transparent != entry.doc.scalars.end() && transparent->second != 0.0f;
+    for (const material_detail::ResolvedTexture& tex : entry.textures) {
+        if (path_to_utf8(tex.path).starts_with("rtt:")) continue; // diegetic screen, not a file
+        out.push_back({.path = tex.path, .srgb = tex.srgb,
+                       .cutout = cutout && tex.slot->target == &render::PbrMaterialData::albedo_tex});
+    }
+    return out;
+}
+
 std::vector<ai_bridge::AssetWarning> material_warnings(
     const std::filesystem::path& scene_dir, const std::string& mat_rel_path,
     const std::function<bool(const std::filesystem::path&, bool)>& load_failed) {

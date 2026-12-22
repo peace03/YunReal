@@ -252,6 +252,10 @@ constexpr std::string_view kEmbeddedImagePrefix = "glb://";
 
 } // namespace
 
+TextureData decode_material_texture(const std::filesystem::path& path, bool srgb, bool cutout) {
+    return decode_texture_mips(path, srgb, 0, cutout);
+}
+
 std::string detail::model_source_stamp(const std::filesystem::path& scene_dir, const std::string& key) {
     if (key.empty() || key.starts_with("procedural://")) {
         return key;
@@ -510,6 +514,7 @@ rhi::TextureHandle EngineRuntime::Impl::get_or_upload_texture(
     u32 mip_strip_levels,
     bool cutout) {
     const std::string key = detail::texture_cache_key(path, srgb, cutout);
+    if (texture_touch != nullptr) texture_touch->insert(key); // item 236: a level is warming up
     if (const auto it = texture_cache.find(key); it != texture_cache.end()) {
         return it->second;
     }
@@ -623,6 +628,7 @@ Result<void> EngineRuntime::Impl::initialize_gpu() {
         .prefer_ray_query = true,
         .window = config.window,
         .pipeline_cache_dir = detail::resolve_pipeline_cache_dir(config.pipeline_cache_dir),
+        .compute_pipeline_journal = config.compute_pipeline_journal,
     });
     if (!dev_res) {
         return std::unexpected(dev_res.error());

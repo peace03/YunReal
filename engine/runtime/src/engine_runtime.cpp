@@ -234,6 +234,7 @@ void EngineRuntime::shutdown() {
         return;
     }
 
+    impl_->release_world_stream(); // item 236: joins its workers, empties the deferred destroy queue
     impl_->reset_streaming(/*immediate=*/true);
     impl_->shutdown_gpu();
 
@@ -296,6 +297,7 @@ Result<RuntimeFrameStats> EngineRuntime::render_frame() {
         return make_error(ErrorCode::InvalidArgument,
                           "EngineRuntime must be initialized before render_frame().");
     }
+    impl_->update_world_stream(); // item 236: no-op before the first transition / persistent world call
     impl_->apply_render_interpolation(); // item 194: no-op unless set_render_interpolation(true)
     auto stats = impl_->render_frame_internal({});
     impl_->restore_render_interpolation();

@@ -787,6 +787,7 @@ Result<ComputePipelineHandle> RhiDeviceVk::create_compute_pipeline(
     if (!pipeline) {
         return make_error(ErrorCode::RhiError, "Failed to create NVRHI compute pipeline.");
     }
+    journal_compute_pipeline(cs->desc, desc);
     return compute_pipelines_.allocate(InternalComputePipeline{
         .pipeline = std::move(pipeline),
         .binding_layouts = std::move(*layouts_res),
@@ -1195,6 +1196,16 @@ void RhiDeviceVk::wait_for_submission(u64 submission_id) {
     if (vkWaitSemaphores(vkb_device_.device, &wait_info, UINT64_MAX) == VK_ERROR_DEVICE_LOST) {
         report_device_lost("wait_for_submission");
     }
+}
+
+u64 RhiDeviceVk::timeline_completed_value() const noexcept {
+    u64 value = 0;
+    if (vk_nvrhi_device_ &&
+        vkGetSemaphoreCounterValue(vkb_device_.device, vk_nvrhi_device_->getQueueSemaphore(nvrhi::CommandQueue::Graphics),
+                                   &value) != VK_SUCCESS) {
+        return 0; // device lost: nothing is known to have completed
+    }
+    return value;
 }
 
 void RhiDeviceVk::resolve_timers_up_to(u64 submission_id) const {

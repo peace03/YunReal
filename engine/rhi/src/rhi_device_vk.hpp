@@ -2,6 +2,7 @@
 
 #include "yunreal/rhi/rhi_device.hpp"
 #include "rhi_format_utils.hpp"
+#include "rhi_compute_journal_vk.hpp"
 #include "rhi_resource_pool.hpp"
 
 #include <nvrhi/nvrhi.h>
@@ -206,6 +207,8 @@ public:
         return last_graphics_submission_id_;
     }
     void wait_for_submission(u64 submission_id) override;
+    [[nodiscard]] u64 timeline_completed_value() const noexcept override;
+    [[nodiscard]] Result<ComputePrewarmReport> prewarm_compute_pipelines(const std::atomic<bool>* cancel) override;
     [[nodiscard]] std::vector<GpuPassTiming> take_pass_timings(u64 up_to_submission_id) override;
 
     [[nodiscard]] bool validation_layer_active() const noexcept override {
@@ -497,6 +500,11 @@ private:
         return vk_pipeline_cache_ != VK_NULL_HANDLE && !pipeline_cache_file_.empty() &&
                pipelines_created_.load(std::memory_order_relaxed) != pipelines_at_last_save_;
     }
+    // Item 236 (rhi_compute_journal_vk.cpp).
+    void journal_compute_pipeline(const ShaderDesc& shader, const ComputePipelineDesc& desc);
+    [[nodiscard]] std::filesystem::path compute_journal_file() const;
+    void save_compute_journal();
+    detail::ComputeJournal compute_journal_;
     std::atomic<u64> pipelines_created_{0};
     std::atomic<u64> pipeline_create_ns_{0};
     std::atomic<u64> pipeline_create_max_ns_{0};

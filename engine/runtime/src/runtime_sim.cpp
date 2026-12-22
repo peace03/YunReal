@@ -359,6 +359,7 @@ Result<ecs::SceneDocument> EngineRuntime::load_scene_file(const std::filesystem:
     if (!validate_res) {
         return std::unexpected(validate_res.error());
     }
+    impl_->supersede_world_stream();
 
     // Snapshot the active scene so a failure after the world swap (physics init, audio, script
     // attach) can roll back instead of leaving a half-activated new scene behind.

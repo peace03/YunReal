@@ -176,6 +176,7 @@ Result<u64> RhiDeviceVk::save_pipeline_cache() {
         return std::unexpected(saved.error());
     }
     pipeline_cache_saved_bytes_ = *saved;
+    save_compute_journal(); // item 236: no-op unless RhiDeviceDesc::compute_pipeline_journal
     pipelines_at_last_save_ = created;
     return *saved;
 }

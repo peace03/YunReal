@@ -96,6 +96,7 @@ std::shared_ptr<const physics::MeshColliderSource> load_collision_model(
 
 void EngineRuntime::Impl::install_physics_mesh_provider() {
     physics_world.set_mesh_provider([this](std::string_view key) {
+        if (const auto it = collision_prefetch.find(std::string(key)); it != collision_prefetch.end()) return it->second;
         return detail::load_collision_model(active_scene_dir, key);
     });
 }

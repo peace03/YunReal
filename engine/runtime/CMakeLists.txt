@@ -51,6 +51,9 @@ add_library(yr_runtime STATIC
     src/runtime_warnings.cpp
     src/runtime_water.cpp
     src/runtime_weather.cpp
+    src/runtime_world_stream.cpp
+    src/runtime_world_stream_mcp.cpp
+    src/runtime_world_stream_swap.cpp
 )
 add_library(yr::runtime ALIAS yr_runtime)
 
@@ -76,6 +79,7 @@ target_link_libraries(yr_runtime
         yr::facial
         yr::inspector
         yr::level_gen
+        yr::world_stream
         glaze::glaze
         yr_compiler_options
 )

@@ -552,6 +552,7 @@ void EngineRuntime::Impl::bind_mcp_tools(EngineRuntime& runtime) {
     register_coro_tools(*mcp_registry);
     // Item 229 (Phase F3-A): level.generate_modular and inspector.* (zero-cost when unused).
     register_level_gen_tools(*mcp_registry, runtime);
+    register_world_stream_tools(*mcp_registry, runtime); // item 236
     register_inspector_tools(*mcp_registry, runtime);
 }
 

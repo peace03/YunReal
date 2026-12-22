@@ -1,5 +1,6 @@
 add_library(yr_rhi STATIC
     src/rhi_command_list_ext_vk.cpp
+    src/rhi_compute_journal_vk.cpp
     src/rhi_command_list_vk.cpp
     src/rhi_device_ext_vk.cpp
     src/rhi_device_fault_vk.cpp

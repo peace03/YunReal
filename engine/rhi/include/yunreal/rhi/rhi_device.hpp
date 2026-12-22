@@ -5,6 +5,7 @@
 #include "yunreal/rhi/rhi_command_list.hpp"
 #include "yunreal/rhi/rhi_types.hpp"
 
+#include <atomic>
 #include <filesystem>
 #include <memory>
 #include <span>
@@ -38,6 +39,20 @@ struct RhiDeviceDesc {
     /// Phase B2: folder of the persistent Vulkan pipeline cache (one file per adapter). Empty =
     /// no disk cache (the driver's own shader cache still applies).
     std::filesystem::path pipeline_cache_dir;
+    /// Item 236: also record every compute pipeline (SPIR-V + bindings) next to the pipeline cache, so
+    /// prewarm_compute_pipelines() can rebuild them on a worker. No effect without pipeline_cache_dir.
+    bool compute_pipeline_journal = false;
+};
+
+/// Result of IRhiDevice::prewarm_compute_pipelines.
+struct ComputePrewarmReport {
+    bool enabled = false; ///< RhiDeviceDesc::compute_pipeline_journal with a cache folder
+    u32 recipes = 0;      ///< read from the journal
+    u32 created = 0;      ///< compiled into the pipeline cache now
+    u32 ray_tracing = 0;  ///< of `created`: pipelines that trace rays (acceleration structure binding)
+    u32 skipped = 0;      ///< already created this session, or ray query is unsupported
+    u32 failed = 0;
+    f64 ms = 0.0;
 };
 
 /// Thin RHI device interface (implemented over NVIDIA NVRHI + vk-bootstrap in Phase 1).
@@ -166,6 +181,13 @@ public:
     [[nodiscard]] virtual Result<u64> save_pipeline_cache() {
         return u64{0};
     }
+    /// Item 236: compiles the journaled compute / ray query pipelines of earlier runs into the pipeline
+    /// cache. Callable from a worker thread while the render thread records and submits; `cancel`
+    /// (optional) stops it between two pipelines. The device must outlive the call.
+    [[nodiscard]] virtual Result<ComputePrewarmReport> prewarm_compute_pipelines(
+        const std::atomic<bool>* /*cancel*/ = nullptr) {
+        return ComputePrewarmReport{};
+    }
     /// Monotonic count of GPU-completed submissions (lags submit() while work is in flight).
     [[nodiscard]] virtual u64 completed_submission_count() const noexcept {
         return 0;
@@ -176,6 +198,12 @@ public:
     /// Id of the most recent submit() (0 before the first); ids are monotonic.
     [[nodiscard]] virtual u64 last_submission_id() const noexcept {
         return 0;
+    }
+    /// Item 236: current counter of the graphics queue's timeline semaphore. Every submission id <= it
+    /// has completed. Never blocks and, unlike completed_submission_count(), is always live: use it
+    /// for destruction, not for recycling memory a list being recorded may read.
+    [[nodiscard]] virtual u64 timeline_completed_value() const noexcept {
+        return last_submission_id();
     }
     /// Blocks the CPU until GPU work up to `submission_id` has completed.
     virtual void wait_for_submission(u64 /*submission_id*/) {}

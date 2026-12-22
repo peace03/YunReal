@@ -10,11 +10,16 @@
 #include "yunreal/platform/window.hpp"
 #include "yunreal/rhi/rhi_device.hpp"
 #include "yunreal/scene/scene_manager.hpp"
+#include "yunreal/world_stream/deferred_destroy.hpp"
+#include "yunreal/world_stream/entity_guid.hpp"
+#include "yunreal/world_stream/persistent_world.hpp"
+#include "yunreal/world_stream/transition.hpp"
 
 #include <array>
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -77,6 +82,9 @@ struct RuntimeConfig {
     /// Phase B2 persistent Vulkan pipeline cache folder. Empty = `YR_PIPELINE_CACHE_DIR` when set
     /// ("off" or "0" disables it), else %LOCALAPPDATA%/YunReal/pipeline-cache. Never changes pixels.
     std::filesystem::path pipeline_cache_dir{};
+    /// Item 236: journal compute / ray query pipelines next to the pipeline cache, so scene transitions
+    /// compile them on a worker (rhi::RhiDeviceDesc::compute_pipeline_journal). Never changes pixels.
+    bool compute_pipeline_journal = false;
     /// Jolt body capacity (streamed worlds hold many static colliders).
     u32 physics_max_bodies = 8192;
 };
@@ -99,6 +107,22 @@ struct StreamingStats {
     u32 pending_destroys = 0;        ///< evicted GPU batches waiting for their last submission
     u32 commit_units_last_update = 0;
     f64 commit_ms_last_update = 0.0;
+};
+
+/// Item 236: what the last scene transition cost and what it left behind (EngineRuntime::world_stream_stats).
+struct WorldStreamStats {
+    u64 swaps = 0;             ///< completed level swaps (cumulative)
+    f64 prepare_ms = 0.0;      ///< worker: scene parse, material and collision reads
+    f64 validate_ms = 0.0;     ///< render thread, one frame each, behind the cover:
+    f64 snapshot_ms = 0.0;     ///<   rollback snapshot of the old level
+    f64 retire_ms = 0.0;       ///<   old level -> deferred destroy queue
+    f64 activate_ms = 0.0;     ///<   entities, physics, audio, scripts of the new level
+    f64 upload_ms_max = 0.0;   ///< longest upload slice in one frame while loading
+    u32 warm_frames = 0;
+    u32 retired_models = 0;
+    u32 retired_textures = 0;
+    world_stream::DeferredDestroyStats deferred{};
+    rhi::ComputePrewarmReport compute_prewarm{};
 };
 
 /// Per-entity transform delta emitted by deterministic simulation stepping.
@@ -340,6 +364,25 @@ public:
     /// behind a loading screen, instead of in the first visible frame. Saves the pipeline cache.
     /// Returns the pipelines created. Never changes what later frames show.
     [[nodiscard]] Result<u32> prewarm_frames(u32 frames = 2);
+
+    // ---- Item 236 (Phase G1-c): scene transitions. Nothing exists before the first call. ----
+    /// Starts replacing the active scene while it keeps running. The host goes on calling
+    /// step_simulation / render_frame (each render_frame advances the transition once), draws
+    /// TransitionStatus::cover over the frame and may show TransitionStatus::progress. Fails while
+    /// another transition runs. A failed transition leaves the old scene active.
+    [[nodiscard]] Result<u64> begin_scene_transition(const world_stream::TransitionDesc& desc);
+    /// Only before the swap; false when it is too late or nothing runs.
+    bool cancel_scene_transition();
+    [[nodiscard]] world_stream::TransitionStatus scene_transition() const;
+    /// Events with sequence > `after_sequence` (the last 64 are kept). Reading does not consume.
+    [[nodiscard]] std::vector<world_stream::TransitionEvent> scene_transition_events(u64 after_sequence = 0) const;
+    /// Data that outlives levels: progress, inventory, mixer, settings, GUID references.
+    [[nodiscard]] world_stream::PersistentWorld& persistent_world();
+    /// "<scene folder>/<scene name>" of a scene file: the level half of an EntityGuid.
+    [[nodiscard]] static std::string level_id_of(const std::filesystem::path& scene_path);
+    /// Live entity of a GUID; nullopt while its level is not loaded or the entity was destroyed.
+    [[nodiscard]] std::optional<u64> resolve_persistent_entity(const world_stream::EntityGuid& guid);
+    [[nodiscard]] WorldStreamStats world_stream_stats() const;
 
     /// ECR-G09 World Partition streaming state (zeroed without a WorldPartition entity).
     [[nodiscard]] StreamingStats streaming_stats() const;

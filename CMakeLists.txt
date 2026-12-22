@@ -52,6 +52,7 @@ add_subdirectory(engine/narrative) # item 208
 add_subdirectory(engine/voxel)     # item 213
 add_subdirectory(engine/facial)    # item 221
 add_subdirectory(engine/level_gen) # item 229
+add_subdirectory(engine/world_stream) # item 236
 if(YR_ENABLE_PHASE3_SUBSYSTEMS)
     add_subdirectory(engine/physics)
     add_subdirectory(engine/physics_interact)

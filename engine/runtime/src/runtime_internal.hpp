@@ -79,6 +79,9 @@ struct Cell;
                                                            std::string key,
                                                            std::unordered_set<std::string> cached_textures);
 [[nodiscard]] const std::string& prepared_model_key(const PreparedModel& prepared) noexcept;
+struct TextureData;
+/// CPU half of a material texture load (decode + mips), for worker threads (item 236).
+[[nodiscard]] TextureData decode_material_texture(const std::filesystem::path& path, bool srgb, bool cutout);
 
 /// CPU texture ready for upload: an RGBA8 mip chain or block-compressed (DDS) mips.
 struct TextureData {
@@ -767,6 +770,36 @@ struct EngineRuntime::Impl {
     [[nodiscard]] bool texture_staged(const std::string& key) const;
     /// Erases the motion-vector history of an entity's model instances.
     void forget_motion(flecs::entity e);
+    // Item 236 (runtime_world_stream.cpp): scene transitions + persistent world. Created by the first
+    // API / MCP call, so a host that never uses them runs exactly as before.
+    struct WorldStreamRuntime;
+    struct WorldStreamRuntimeDeleter {
+        void operator()(WorldStreamRuntime* p) const noexcept;
+    };
+    std::unique_ptr<WorldStreamRuntime, WorldStreamRuntimeDeleter> world_stream;
+    WorldStreamRuntime& ensure_world_stream();
+    /// Start of every EngineRuntime::render_frame (not captures): one transition step.
+    void update_world_stream();
+    void launch_world_stream_jobs();
+    void upload_world_stream_units();
+    /// One render-thread step of the swap per frame; true once the new level is active.
+    [[nodiscard]] Result<bool> step_world_stream_swap();
+    [[nodiscard]] Result<void> swap_level();
+    void retire_level_gpu(const std::filesystem::path& next_dir);
+    /// After the warm-up: retires textures no frame of the new level looked up.
+    void sweep_level_textures();
+    void drop_world_stream_load();
+    /// load_scene_file() replaced the level: a running transition ends (Cancelled, or Failed once swapping).
+    void supersede_world_stream();
+    /// Shutdown: joins the workers and destroys everything the queue still holds.
+    void release_world_stream();
+    /// While set, get_or_upload_texture records every key it is asked for (sweep_level_textures).
+    std::unordered_set<std::string>* texture_touch = nullptr;
+    void register_world_stream_tools(ai_bridge::IMcpToolRegistry& registry, EngineRuntime& runtime);
+#ifdef YR_RUNTIME_HAS_PHASE3
+    /// Collision geometry a transition's worker already read for the scene being activated.
+    std::unordered_map<std::string, std::shared_ptr<const physics::MeshColliderSource>> collision_prefetch;
+#endif
     /// Declared last: destroyed first, joining its worker threads before anything they use.
     std::shared_ptr<streaming::StreamingState> streaming;
 };
@@ -893,6 +926,14 @@ void apply_material_file(const std::filesystem::path& scene_dir,
 [[nodiscard]] std::vector<ai_bridge::AssetWarning> material_warnings(
     const std::filesystem::path& scene_dir, const std::string& mat_rel_path,
     const std::function<bool(const std::filesystem::path&, bool)>& load_failed);
+/// Item 236: textures `mat_rel_path` will look up when drawn (no GPU access; any thread).
+struct MaterialTextureUse {
+    std::filesystem::path path;
+    bool srgb = false;
+    bool cutout = false;
+};
+[[nodiscard]] std::vector<MaterialTextureUse> material_texture_uses(const std::filesystem::path& scene_dir,
+                                                                    const std::string& mat_rel_path);
 /// Starts a new material-cache frame: the next lookup of each material re-checks its mtime.
 void advance_material_cache_frame() noexcept;
 /// `.yun.mat.json` files opened and read so far (process-wide; tests).
