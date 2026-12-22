@@ -105,6 +105,7 @@ struct SfxResponse {
 struct VerifyParams {
     std::string path;
     bool tonal = false;
+    bool loop = false;
     std::optional<ag::WavGateLimits> limits;
 };
 
@@ -258,16 +259,17 @@ void register_audio_gen_tools(IMcpToolRegistry& registry, const McpEngineHooks& 
             .description = "Item 215 WAV quality gate for any .wav in the project: silence (50 ms blocks under -60 dBFS), "
                            "clipping (full-scale samples and clipped flat tops, also after turning down), over-level "
                            "(4x oversampled true peak, BS.1770 integrated loudness), DC offset, single-sample clicks and, "
-                           "with tonal, a noise-like spectrum. Returns pass / fail with failure codes and the measures.",
+                           "with tonal, a noise-like spectrum, and with loop, the step across the end-to-start wrap. "
+                           "Returns pass / fail with failure codes and the measures.",
             .input_schema_json =
-                R"({"type":"object","properties":{"path":{"type":"string"},"tonal":{"type":"boolean","default":false},"limits":{"type":"object"}},"required":["path"]})",
+                R"({"type":"object","properties":{"path":{"type":"string"},"tonal":{"type":"boolean","default":false},"loop":{"type":"boolean","default":false},"limits":{"type":"object"}},"required":["path"]})",
         },
         [hooks, scene_dir](std::string_view params_json) -> Result<std::string> {
             auto p = parse_params<VerifyParams>(params_json, "audio.verify_wav");
             if (!p) return std::unexpected(p.error());
             auto path = checked_path(hooks, scene_dir(), p->path, {".wav"}, "path");
             if (!path) return std::unexpected(path.error());
-            auto r = ag::verify_wav(*path, {.limits = p->limits.value_or(ag::WavGateLimits{}), .tonal = p->tonal});
+            auto r = ag::verify_wav(*path, {.limits = p->limits.value_or(ag::WavGateLimits{}), .tonal = p->tonal, .loop = p->loop});
             if (!r) return std::unexpected(r.error());
             return to_json(*r);
         });

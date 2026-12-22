@@ -21,7 +21,8 @@ description: YunReal 오디오 — 절차 사운드 프리셋(바람·비·파�
    - v2.1(항목 226, 선택): `version:2`에 `"v21":true`를 더한다(모달은 `audio.modal_impact {"v21":true}`, 클립 문법 `v21=1`). 시드 반복감이 줄고 탄피·종막대가 풍부해지며 금속 1회 합성이 빨라진다. 타격형(hit·explosion·gunshot)은 노이즈 바디가 길고 밝아진다. 게임 안 실시간 충돌음은 v2 스트리밍을 그대로 쓴다.
    - 충돌음 한 발: `audio.modal_impact {"material":"glass","impulse":8,"speed":3,"output_path":"out/g.wav","bench_runs":100}`(재질 metal·glass·stone·wood·concrete·casing·bell_bar, 합성 ms 측정). 재질 표 맞춤: `audio.modal_fit {"material":"wood"}`. 장면 충돌음을 모달로: `ImpactAudio.clip`을 `modal:metal` 등으로.
    - 두 도구 모두 WAV 게이트로 원시·완성 출력을 판정하고 실패하면 변형(시드·속도)을 바꿔 최대 `max_attempts`회 다시 만든다. 응답 `attempts[]`에 회차별 판정이 있다.
-4. 검사: `audio.verify_wav {"path":"...wav","tonal":true}` → `failures`(silent, mostly_silent, clipped, overs, over_level, too_loud, dc_offset, clicks, noisy_tone)와 트루 피크·LUFS.
+4. 검사: `audio.verify_wav {"path":"...wav","tonal":true}` → `failures`(silent, mostly_silent, clipped, overs, over_level, too_loud, dc_offset, clicks, noisy_tone, loop_seam)와 트루 피크·LUFS. 반복 재생할 파일은 `"loop":true`로 끝→처음 이음매도 검사한다.
+5. BGM 루프(오프라인, ACE-Step 1.5, 엔진 MCP 아님): `python -P scripts/yunreal.py setup --packs pack:bgm` → `python -P scripts/bgm_gen.py --build` → `python -P scripts/bgm_gen.py --prompt "..." --bpm 90 --seconds 30 --out <경로>.wav`. 게임·다른 GPU 추론이 도는 동안에는 돌리지 않는다. 결과는 `audio.verify_wav`의 `loop:true`로 검사한다.
 
 ## 주의
 

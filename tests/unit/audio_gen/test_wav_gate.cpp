@@ -114,3 +114,23 @@ TEST_CASE("wav read / write round trip keeps float over-level samples", "[audio_
     CHECK(std::abs(i->samples[200] - p.samples[200]) < 1.0f / 16000.0f);
     CHECK_FALSE(read_wav(dir / "missing.wav"));
 }
+
+TEST_CASE("wav gate judges the loop seam only when asked", "[audio_gen]") {
+    // 440 Hz for exactly 1 s ends one sample before a zero crossing: a clean loop.
+    const auto clean = verify_pcm(tone(440.0f, 0.5f, 1.0f), {.loop = true});
+    CHECK(clean.pass);
+    CHECK(clean.seam_jump_ratio <= 1.0f);
+    CHECK(clean.seam_level_db < 0.5f);
+
+    // A quarter period more leaves the last sample at the crest: a step on every repeat.
+    const auto step = tone(440.0f, 0.5f, 1.0f + 0.25f / 440.0f);
+    CHECK(has(verify_pcm(step, {.loop = true}), "loop_seam"));
+    CHECK_FALSE(has(verify_pcm(step), "loop_seam"));
+
+    // Fading out at the end and starting at full level: no sample step, but a level step.
+    auto faded = tone(440.0f, 0.5f, 2.0f);
+    for (usize i = faded.samples.size() - 24000; i < faded.samples.size(); ++i) {
+        faded.samples[i] *= static_cast<f32>(faded.samples.size() - i) / 24000.0f;
+    }
+    CHECK(has(verify_pcm(faded, {.loop = true}), "loop_seam"));
+}

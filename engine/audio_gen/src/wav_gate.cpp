@@ -180,6 +180,38 @@ void fft(std::vector<std::complex<f64>>& a) {
     return den > 0.0 ? static_cast<f32>(num / den) : 0.0f;
 }
 
+// Loop seam: the wrap (last frame -> first frame) is judged against what the file itself does between
+// neighbouring samples and neighbouring 50 ms windows, so busy or percussive material is not failed
+// for steps it also takes in the middle.
+void judge_seam(const audio::PcmSnapshot& pcm, usize frames, const std::vector<f32>& mono,
+                const WavGateLimits& lim, WavGateReport& r, bool& broken) {
+    const u32 ch = pcm.channels;
+    const usize win = (std::max<usize>)(1, pcm.sample_rate / 20);
+    if (frames < 4 * win) return;
+    const auto percentile = [](std::vector<f32>& v, f64 q) {
+        const auto k = static_cast<std::ptrdiff_t>(q * static_cast<f64>(v.size() - 1));
+        std::nth_element(v.begin(), v.begin() + k, v.end());
+        return v[static_cast<usize>(k)];
+    };
+    std::vector<f32> steps(frames - 1);
+    for (u32 c = 0; c < ch; ++c) {
+        for (usize i = 1; i < frames; ++i) steps[i - 1] = std::abs(pcm.samples[i * ch + c] - pcm.samples[(i - 1) * ch + c]);
+        const f32 inner = (std::max)(percentile(steps, 0.999), 1e-4f);
+        const f32 wrap = std::abs(pcm.samples[c] - pcm.samples[(frames - 1) * ch + c]);
+        r.seam_jump_ratio = (std::max)(r.seam_jump_ratio, wrap / inner);
+    }
+    const auto level = [&mono, win](usize start) {
+        f64 e = 0.0;
+        for (usize i = start; i < start + win; ++i) e += static_cast<f64>(mono[i]) * mono[i];
+        return to_db((std::max)(std::sqrt(e / static_cast<f64>(win)), 1e-3)); // -60 dBFS floor
+    };
+    std::vector<f32> level_steps;
+    for (usize s = win; s + win <= frames; s += win) level_steps.push_back(std::abs(level(s) - level(s - win)));
+    r.seam_level_db = std::abs(level(0) - level(frames - win));
+    broken = r.seam_jump_ratio > 1.0f ||
+             r.seam_level_db > (std::max)(percentile(level_steps, 0.99), lim.max_seam_level_db);
+}
+
 } // namespace
 
 WavGateReport verify_pcm(const audio::PcmSnapshot& pcm, const WavGateOptions& options) {
@@ -266,6 +298,8 @@ WavGateReport verify_pcm(const audio::PcmSnapshot& pcm, const WavGateOptions& op
     r.loudness_lufs = integrated_loudness(pcm, frames);
     r.true_peak_dbtp = to_db(true_peak(pcm, frames));
     r.spectral_flatness = spectral_flatness(mono, pcm.sample_rate);
+    bool seam_broken = false;
+    if (options.loop) judge_seam(pcm, frames, mono, lim, r, seam_broken);
 
     if (r.peak_dbfs < lim.silent_peak_dbfs) {
         fail("silent");
@@ -278,6 +312,7 @@ WavGateReport verify_pcm(const audio::PcmSnapshot& pcm, const WavGateOptions& op
     if (r.loudness_lufs > lim.max_loudness_lufs) fail("too_loud");
     if (std::abs(r.dc_offset) > lim.max_dc_offset) fail("dc_offset");
     if (r.clicks > lim.max_clicks) fail("clicks");
+    if (seam_broken) fail("loop_seam");
     if (options.tonal && r.peak_dbfs >= lim.silent_peak_dbfs && r.spectral_flatness > lim.max_tonal_flatness) fail("noisy_tone");
     return r;
 }
