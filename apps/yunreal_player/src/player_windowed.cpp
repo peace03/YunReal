@@ -7,6 +7,7 @@
 #include "player_hud.hpp"
 #include "player_input.hpp"
 #include "player_loading.hpp"
+#include "player_play.hpp"
 #include "player_settings.hpp"
 #include "swapchain_blit.hpp"
 
@@ -338,8 +339,20 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
         }
     }, opts.prewarm);
 
+    std::unique_ptr<PlaySession> play; // item 234: only with --play
+    int exit_code = 0;
+    if (loaded && !opts.play_script.empty()) {
+        auto created = PlaySession::create(opts, host, runtime);
+        if (!created) {
+            std::cerr << "Error: --play: " << describe(created.error()) << '\n';
+            exit_code = 1; // fall through to the normal teardown
+        } else {
+            play = std::move(*created);
+        }
+    }
+
     InputPump input;
-    bool quit_requested = !loaded;
+    bool quit_requested = !loaded || exit_code != 0;
     FixedStepClock clock(FixedStepConfig{.fixed_dt = opts.fixed_dt, .max_steps = 8u, .max_frame_dt = 0.1f});
     runtime.set_render_interpolation(opts.interpolate);
     i64 frame_deadline = 0;
@@ -411,6 +424,10 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
             runtime.set_interaction_input(input.take_interaction_input(), steps);
         }
         for (u32 s = 0; s < steps; ++s) {
+            if (play) {
+                play->step(opts.fixed_dt); // reads this step's input before end_step consumes it
+                quit_requested = quit_requested || play->quit_requested();
+            }
             if (auto r = runtime.step_simulation(1u, opts.fixed_dt, opts.seed); !r) {
                 yr::log_error("Simulation step failed: " + r.error().message);
                 quit_requested = true;
@@ -432,6 +449,9 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
                 window->rumble(rumble->low_freq, rumble->high_freq, rumble->duration_ms);
             }
             quit_requested = quit_requested || scripts->quit_requested(); // ctx.quit()
+        }
+        if (play) {
+            hud.apply_commands(play->take_hud_commands());
         }
         if (sync_host_settings(host, runtime)) {
             apply_display_settings(host.settings, &applied, *window, *device, blitter);
@@ -469,6 +489,9 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
             break;
         }
         frame_log.mark(FrameLog::Render);
+        if (play) {
+            play->capture_pending(hud, fb_h);
+        }
         {
             YR_PROFILE_SCOPE("present_frame");
 #ifdef YR_RUNTIME_HAS_FLOW_UI
@@ -481,6 +504,7 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
         frame_log.end_frame(static_cast<u32>(device->pipeline_create_counters().created - pso_before));
     }
 
+    play.reset();
     window->set_relative_mouse_mode(false);
     device->wait_idle();
 #ifdef YR_RUNTIME_HAS_FLOW_UI
@@ -494,7 +518,7 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
     blitter.destroy(*device);
     runtime.shutdown();
     window.reset();
-    return 0;
+    return exit_code;
 }
 
 } // namespace yr::player

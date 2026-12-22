@@ -20,4 +20,6 @@ target_link_libraries(yr_script
         yr_compiler_options
     PRIVATE
         qjs
+        Luau.VM
+        Luau.Compiler
 )

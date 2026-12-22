@@ -2,6 +2,7 @@
 
 #include "yunreal/core/log.hpp"
 #include "yunreal/platform/input_actions.hpp"
+#include "yunreal/platform/virtual_gamepad.hpp"
 
 #include <algorithm>
 #include <string>
@@ -92,3 +93,43 @@ void SdlGamepads::rumble(f32 low_freq, f32 high_freq, u32 duration_ms) {
 }
 
 } // namespace yr::platform::detail
+
+namespace yr::platform {
+
+Result<std::unique_ptr<VirtualGamepad>> VirtualGamepad::create() {
+    // A QA window is usually not focused; a physical pad keeps the SDL default.
+    SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
+    desc.name = "YunReal virtual gamepad";
+    const SDL_JoystickID id = SDL_AttachVirtualJoystick(&desc);
+    SDL_Joystick* joystick = id != 0 ? SDL_OpenJoystick(id) : nullptr;
+    if (joystick == nullptr) {
+        return make_error(ErrorCode::Unknown, std::string("Virtual gamepad: ") + SDL_GetError());
+    }
+    std::unique_ptr<VirtualGamepad> out(new VirtualGamepad(joystick, id));
+    out->set_axis(GamepadAxis::LeftTrigger, 0.0f);
+    out->set_axis(GamepadAxis::RightTrigger, 0.0f);
+    return out;
+}
+
+VirtualGamepad::~VirtualGamepad() {
+    SDL_CloseJoystick(static_cast<SDL_Joystick*>(joystick_));
+    SDL_DetachVirtualJoystick(id_);
+}
+
+void VirtualGamepad::set_button(GamepadButton button, bool down) {
+    (void)SDL_SetJoystickVirtualButton(static_cast<SDL_Joystick*>(joystick_), static_cast<int>(button), down);
+}
+
+void VirtualGamepad::set_axis(GamepadAxis axis, f32 value) {
+    const bool trigger = axis == GamepadAxis::LeftTrigger || axis == GamepadAxis::RightTrigger;
+    const f32 v = std::clamp(value, -1.0f, 1.0f);
+    const auto raw = static_cast<Sint16>(trigger ? std::max(v, 0.0f) * 65535.0f - 32768.0f : v * 32767.0f);
+    (void)SDL_SetJoystickVirtualAxis(static_cast<SDL_Joystick*>(joystick_), static_cast<int>(axis), raw);
+}
+
+} // namespace yr::platform

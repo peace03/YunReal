@@ -9,6 +9,7 @@ add_executable(yunreal_player
     src/player_input.cpp
     src/player_loading.cpp
     src/player_options.cpp
+    src/player_play.cpp
     src/player_settings.cpp
     src/player_ui_font.cpp
     src/player_ui_layout.cpp

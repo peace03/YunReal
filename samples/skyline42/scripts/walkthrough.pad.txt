@@ -1,0 +1,74 @@
+# Item 234: full Skyline 42 case on an SDL virtual gamepad (QA / demo).
+#   yunreal_player --scene samples/skyline42/skyline42_d1d.yun.scene.json
+#     --play samples/skyline42/scripts/play.luau --virtual-pad samples/skyline42/scripts/walkthrough.pad.txt
+wait 1
+log start
+shot %OUT%/g1a_0_start.png
+goto -6.9 1.6
+tap x
+wait 3
+shot %OUT%/g1a_1_foyer_scan.png
+goto -5.0 2.0
+goto -3.0 1.6
+tap x
+wait 3
+goto -2.0 -1.9
+tap x
+wait 3
+log kitchen
+choose d_motive
+wait 0.5
+choose d_weakness
+wait 0.5
+choose d_hostage_hurt
+wait 0.5
+goto -0.2 -1.45
+goto 2.0 -1.45
+goto 2.2 -0.4
+goto 2.9 -0.2
+tap x
+wait 3
+choose d_daughter
+wait 0.5
+goto 2.2 0.6
+tap x
+wait 3
+log partition
+choose r_trajectory
+wait 1
+shot %OUT%/g1a_2_reconstruct.png
+tap y
+wait 0.3
+press leftshoulder
+wait 1
+shot %OUT%/g1a_3_timeline.png
+release leftshoulder
+tap y
+goto 2.4 -0.6
+goto 2.3 -2.9
+choose e_terrace_open
+wait 0.5
+goto 3.6 -3.2
+goto 3.5 -4.8
+log terrace
+choose t_greet
+wait 0.5
+tap a
+wait 0.5
+shot %OUT%/g1a_4_dialogue_menu.png
+tap b
+choose t_empathy
+wait 0.5
+choose t_sugar
+wait 0.5
+choose t_daughter
+wait 0.5
+choose t_ask_mira
+wait 0.5
+choose t_reassure_shot
+wait 0.5
+choose end_surrender
+wait 2
+shot %OUT%/g1a_5_ending.png
+log end
+quit

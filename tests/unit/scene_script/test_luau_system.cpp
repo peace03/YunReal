@@ -1,0 +1,114 @@
+// Item 234: sandboxed Luau system (SoA batch, hot swap state, limits).
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+
+#include "yunreal/ecs/components.hpp"
+#include "yunreal/platform/input_actions.hpp"
+#include "yunreal/script/luau_system.hpp"
+
+#include <chrono>
+#include <cstdio>
+#include <string>
+
+using Catch::Approx;
+using namespace yr;
+
+namespace {
+
+constexpr const char* kMover = R"(
+return {
+  entities = {"a", "b", "missing"},
+  init = function(state, yr)
+    state.steps = 0
+    yr.define("movement", { {name = "go", bindings = {"key:w"}},
+                           {name = "h", kind = "Axis2", bindings = {"key:d", "key:w>y"}},
+                           {name = "r", bindings = {"key:r"}, trigger = "Hold", trigger_s = 1} })
+  end,
+  update = function(yr, batch, state, dt)
+    state.steps += 1
+    if yr.down("go") then
+      for i = 0, batch.n - 1 do
+        if buffer.readu8(batch.alive, i) == 1 then
+          buffer.writef32(batch.pos, i * 12, buffer.readf32(batch.pos, i * 12) + dt)
+        end
+      end
+    end
+    yr.hud("n", tostring(state.steps), 1, 2)
+  end,
+}
+)";
+
+std::unique_ptr<script::LuauSystem> make_system(script::LuauHost host = {}, script::LuauDesc desc = {}) {
+    auto s = script::LuauSystem::create(desc, std::move(host));
+    REQUIRE(s.has_value());
+    return std::move(*s);
+}
+
+} // namespace
+
+TEST_CASE("Luau: SoA batch writes back to ECS; hot swap keeps state", "[luau]") {
+    ecs::World world;
+    world.raw().entity("a").set<ecs::Transform>({});
+    world.raw().entity("b").set<ecs::Transform>({});
+    platform::InputActionSystem input;
+    auto sys = make_system({.input = &input});
+    REQUIRE(sys->load(kMover, "mover").has_value());
+    input.handle_event({.type = platform::EventType::KeyDown, .key_name = "w"});
+    REQUIRE(sys->update(world, 0.5f).has_value());
+    CHECK(world.raw().lookup("a").get<ecs::Transform>().position[0] == Approx(0.5f));
+    CHECK(world.raw().lookup("b").get<ecs::Transform>().position[0] == Approx(0.5f));
+    CHECK(sys->take_hud_commands().size() == 1u);
+
+    REQUIRE(sys->load("return { update = function(yr, batch, state) state.steps += 10 end }", "v2").has_value());
+    REQUIRE(sys->update(world, 0.5f).has_value());
+    CHECK(*sys->state_json() == R"({"steps":11})");
+
+    // A broken edit keeps the running code.
+    CHECK_FALSE(sys->load("return {", "bad").has_value());
+    CHECK_FALSE(sys->load("return 1", "bad").has_value());
+    REQUIRE(sys->update(world, 0.5f).has_value());
+    CHECK(*sys->state_json() == R"({"steps":21})");
+
+    // Functions in state are not serializable: the swap is refused.
+    REQUIRE(sys->load("return { update = function(yr, b, state) state.f = print end }", "v3").has_value());
+    REQUIRE(sys->update(world, 0.5f).has_value());
+    CHECK_FALSE(sys->load("return { update = function() end }", "v4").has_value());
+}
+
+TEST_CASE("Luau: sandbox denies host access and caps time / memory", "[luau]") {
+    ecs::World world;
+    auto sys = make_system({}, {.memory_limit_bytes = 4u * 1024u * 1024u, .time_limit_ms = 20.0f});
+    for (const char* body : {"assert(os == nil and io == nil and require == nil)", "math.floor = nil"}) {
+        const std::string src = std::string("return { update = function() ") + body + " end }";
+        REQUIRE(sys->load(src, "s").has_value());
+        CHECK(sys->update(world, 0.1f).has_value() == std::string(body).starts_with("assert"));
+    }
+    auto loop = make_system({}, {.time_limit_ms = 20.0f});
+    REQUIRE(loop->load("return { update = function() while true do end end }", "loop").has_value());
+    CHECK_FALSE(loop->update(world, 0.1f).has_value());
+    auto hog = make_system({}, {.memory_limit_bytes = 4u * 1024u * 1024u, .time_limit_ms = 2000.0f});
+    REQUIRE(hog->load("return { update = function() local t = {} while true do t[#t+1] = string.rep('x', 1024) .. #t end end }",
+                      "hog").has_value());
+    CHECK_FALSE(hog->update(world, 0.1f).has_value());
+}
+
+TEST_CASE("Luau: batch boundary cost vs one call per entity (10k entities)", "[luau][bench]") {
+    ecs::World world;
+    std::string names = "local names = {}\nfor i = 0, 9999 do names[#names+1] = 'e' .. i end\n";
+    for (int i = 0; i < 10000; ++i) {
+        world.raw().entity(("e" + std::to_string(i)).c_str()).set<ecs::Transform>({});
+    }
+    auto sys = make_system({}, {.time_limit_ms = 2000.0f});
+    REQUIRE(sys->load(names + R"(
+return { entities = names, update = function(yr, batch, state, dt)
+  local p = batch.pos
+  for i = 0, batch.n - 1 do buffer.writef32(p, i * 12, buffer.readf32(p, i * 12) + dt) end
+end })", "batch").has_value());
+    const auto ms = [&] {
+        const auto t0 = std::chrono::steady_clock::now();
+        for (int i = 0; i < 20; ++i) REQUIRE(sys->update(world, 0.01f).has_value());
+        return std::chrono::duration<f64, std::milli>(std::chrono::steady_clock::now() - t0).count() / 20.0;
+    }();
+    std::printf("[luau] 10k entity batch update: %.3f ms\n", ms);
+    CHECK(world.raw().lookup("e9999").get<ecs::Transform>().position[0] == Approx(0.2f).margin(1e-4));
+}

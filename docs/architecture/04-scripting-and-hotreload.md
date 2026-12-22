@@ -66,6 +66,18 @@ export function onDestroy(self: Entity): void {}
 - 식생이 그려지지 않거나(데이터 없음, 인스턴스 0, 숨김) 현재 인스턴스 데이터의 카운터를 아직 읽어 오지 못했으면 `valid`가 `false`이고 나머지는 0입니다. 씬 전환이나 재빌드로 인스턴스 데이터가 바뀌면 카운터가 초기화됩니다.
 - 같은 값이 헤드리스 `frame_report.json`의 `foliage` 객체(`snake_case` 필드, `lod0_instances`·`draw_calls` 등)에도 기록됩니다.
 
+### 2.6 Luau 게임플레이 시스템(항목 234, 선택 기능)
+
+TypeScript(2.1~2.5)와 별개로, `yunreal_player --play <file.luau>`를 줄 때만 켜지는 창 모드 전용 시스템입니다(`script::LuauSystem`).
+
+- 계약: `return { entities = {...}, init(state, yr), update(yr, batch, state, dt) }`. 시뮬레이션 스텝마다 한 번만 부릅니다.
+- 배치: `batch.n`, `batch.pos`(엔티티당 f32 3개), `batch.yaw`(f32, 도), `batch.alive`(u8) 버퍼(SoA). 바뀐 `pos`/`yaw`만 `Transform`에 씁니다.
+- `yr`: `down/pressed/axis/axis2/device`, `define/push_context/pop_context`, `call(tool, params)`, `hud(id, text, x, y, size, r, g, b)`, `log`.
+- `yr.call` 허용 목록: `character.drive`·`character.status`·`forensics.scan`·`forensics.timeline`·`forensics.break`·`narrative.act`·`narrative.status`·`camera.director`·`camera.status`·`physics.raycast`.
+- 샌드박스: 파일·OS·`require` 없음, 라이브러리와 전역 읽기 전용, 메모리 32 MB, 호출당 50 ms(엔진 도구 시간 제외).
+- 핫스왑: 파일을 저장하면 0.5 s 안에 다시 읽습니다. `state`는 JSON 왕복으로 새 코드에 넘기므로 불리언·수·문자열·테이블만 둡니다(아니면 교체를 거부하고 이전 코드를 유지). `init`은 처음 한 번만 부릅니다.
+- `--input-bindings <json>`: `{"<context>":{"<action>":["key:f", ...]}}` 리바인딩. `--virtual-pad <txt>`: SDL 가상 게임패드 QA 드라이버.
+
 ## 3. State-Preserving Hot-Reload (< 30 ms)
 When a `.ts` file changes (or `script.reload` is invoked via MCP):
 1. `tsc` / `esbuild` validates and rebuilds the bundle. If an error occurs, the previous running script remains active and structured diagnostics are returned.

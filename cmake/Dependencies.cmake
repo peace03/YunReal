@@ -278,6 +278,27 @@ endif()
 # Phase 2 Subsystem Dependencies (QuickJS-NG & NVIDIA FLIP)
 # ---------------------------------------------------------------------------
 if(YR_ENABLE_SCRIPT)
+    # Item 234: Luau (MIT) sandboxed gameplay scripts; VM + compiler only.
+    CPMAddPackage(
+        NAME luau
+        GITHUB_REPOSITORY luau-lang/luau
+        GIT_TAG 0.751
+        SYSTEM YES
+        OPTIONS
+            "LUAU_BUILD_CLI OFF"
+            "LUAU_BUILD_TESTS OFF"
+    )
+    if(MSVC AND TARGET Luau.VM)
+        foreach(_yr_luau Luau.VM Luau.Compiler Luau.Ast Luau.Bytecode Luau.Common)
+            get_target_property(_yr_luau_type ${_yr_luau} TYPE)
+            if(NOT _yr_luau_type STREQUAL "INTERFACE_LIBRARY")
+                target_compile_options(${_yr_luau} PRIVATE /W0)
+            endif()
+        endforeach()
+    endif()
+endif()
+
+if(YR_ENABLE_SCRIPT)
     CPMAddPackage(
         NAME quickjs
         GITHUB_REPOSITORY quickjs-ng/quickjs

@@ -17,6 +17,9 @@ struct PlayerOptions {
     bool enable_validation = true;
     bool enable_rt_gi = false; ///< hardware RT shadows/reflections/GI composited into the frame
     bool rt_gi_half_res = false; ///< trace RT-GI at half resolution (implies enable_rt_gi)
+    std::string play_script;    ///< item 234: --play <.luau>, empty = off (no change to the run)
+    std::string input_bindings; ///< --input-bindings <.json> user rebinding over the script defaults
+    std::string virtual_pad;    ///< --virtual-pad <.txt> QA driver over an SDL virtual gamepad
     bool bg_input = false; ///< accept PostMessage-injected input (scripts/bg_input.ps1)
     /// Phase B2: render the scene off-screen at the end of the loading screen (lazy builds and
     /// pipelines before the first gameplay frame). --no-prewarm restores the old first frame.

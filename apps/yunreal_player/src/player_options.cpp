@@ -213,6 +213,9 @@ void print_player_usage() {
         << "  --bg-input           Accept input posted by scripts/bg_input.ps1 (no real mouse/keyboard)\n"
         << "  --compute-prewarm    Keep a compute/ray tracing pipeline journal next to the pipeline cache\n"
            "                       and compile it on a worker during scene transitions\n"
+        << "  --play <file.luau>   Play the scene with a Luau gameplay script (windowed only)\n"
+        << "  --input-bindings <f> JSON key / pad rebinding: {\"<context>\":{\"<action>\":[\"key:f\"]}}\n"
+        << "  --virtual-pad <f>    QA: drive --play with an SDL virtual gamepad from a command file\n"
         << "  --no-prewarm         Skip the off-screen warm-up frame at the end of the loading screen\n"
         << "  --interpolate        Render physics bodies / characters between fixed steps (smooth >60 Hz)\n"
         << "  --frontend-ui        Enable RmlUi 6.3 GameFlow frontend (Title/SaveLoad/Pause/Settings/Ending; default off)\n"
@@ -260,6 +263,14 @@ Result<PlayerOptions> parse_player_options(int argc, char** argv) {
             opts.enable_rt_gi = true;
             rt_gi_set = true;
             opts.rt_gi_half_res = true;
+            continue;
+        }
+        if (arg == "--play" || arg == "--input-bindings" || arg == "--virtual-pad") {
+            auto val = require_value(arg);
+            if (!val) return std::unexpected(val.error());
+            (arg == "--play" ? opts.play_script
+             : arg == "--input-bindings" ? opts.input_bindings
+                                         : opts.virtual_pad) = std::string(*val);
             continue;
         }
         if (arg == "--bg-input") {
