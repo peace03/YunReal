@@ -1,0 +1,17 @@
+[
+ {
+  "pack": "tts",
+  "downloaded": [],
+  "verified": [
+   "onnx/model_quantized.onnx",
+   "config.json",
+   "misaki/us_gold.json",
+   "misaki/us_silver.json",
+   "voices/af_heart.bin",
+   "voices/am_michael.bin"
+  ],
+  "stamped": [],
+  "bytes_downloaded": 0,
+  "seconds": 0.075
+ }
+]
