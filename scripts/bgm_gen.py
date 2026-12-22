@@ -6,6 +6,10 @@
   python -P scripts/bgm_gen.py --prompt "calm forest exploration, soft strings" --bpm 90 --seconds 30 --out loop.wav
   python -P scripts/bgm_gen.py --self-test                 # loop / level maths only, no GPU
 
+  ... --quality hq      # XL SFT 4B DiT, 50 steps + CFG (setup --packs pack:bgm --with-optional)
+  ... --master          # light mastering: 30 Hz high-pass, +2 dB air shelf, L/R balance, -16 LUFS, -1 dBTP
+  ... --source old.wav  # re-render an existing track's timbre, keeping its melody (cover-nofsq)
+
 Offline only: nothing here runs inside the engine frame and no language model is loaded (ACE-Step's LM
 planner is not part of the pack; the DiT is driven by the caption directly). The runtime is built next to
 the weights (<model cache>/ace-step-1.5/runtime), so `setup --clean-cache bgm` removes both.
@@ -16,9 +20,11 @@ from __future__ import annotations
 
 import argparse
 import array
+import collections
 import dataclasses
 import json
 import math
+import operator
 import os
 import shutil
 import struct
@@ -36,11 +42,21 @@ PACK = "bgm"
 RATE_HOP_S = 0.01  # envelope hop for the loop-point search
 
 
+TURBO_DIT = "acestep-v15-turbo-Q8_0.gguf"
+# Item 232. Turbo ignores guidance (distilled), so CFG only applies to the SFT preset.
+PRESETS = {"turbo": {}, "hq": {"dit": "acestep-v15-xl-sft-Q8_0.gguf", "steps": 50, "guidance": 7.0, "shift": 3.0,
+                             "lead_s": 4.0, "tail_s": 10.0}}  # SFT writes a longer fade-in and outro
+
+
 @dataclasses.dataclass
 class BgmConfig:
     cache_root: str = ""  # default: yunreal.model_cache_root()
+    dit: str = TURBO_DIT
     steps: int = 8
+    guidance: float = 1.0
     shift: float = 3.0
+    lead_s: float = 2.0  # skip the model's intro
+    tail_s: float = 4.0  # generated past the loop and dropped: the model likes to fade out
     vae_chunk: int = 256  # latent frames per VAE tile; the default 1024 asks for 8.5 GB on a 8 GB GPU
 
 
@@ -54,6 +70,9 @@ class BgmRequest:
     seed: int = 1
     crossfade_s: float = 2.0
     target_lufs: float = -16.0
+    master: bool = False
+    source: str = ""  # WAV whose melody and structure to keep
+    source_strength: float = 0.5  # share of diffusion steps that see the source
 
 
 @dataclasses.dataclass
@@ -112,27 +131,37 @@ class BgmGenerator:
             return BgmResult("not_installed", "run: python -P scripts/yunreal.py setup --packs pack:bgm")
         if not os.path.isfile(self.exe):
             return BgmResult("no_runtime", "run: python -P scripts/bgm_gen.py --build")
+        if not os.path.isfile(os.path.join(self.dir, self.config.dit)):
+            return BgmResult("not_installed", "run: python -P scripts/yunreal.py setup --packs pack:bgm --with-optional")
+        if req.source and not os.path.isfile(req.source):
+            return BgmResult("invalid_request", f"source not found: {req.source}")
         if not req.prompt.strip() or not (4 <= req.seconds <= 240) or not (40 <= req.bpm <= 220) \
                 or not (0.1 <= req.crossfade_s <= req.seconds / 2):
             return BgmResult("invalid_request", "prompt / seconds (4-240) / bpm (40-220) / crossfade out of range")
         bar = 240.0 / req.bpm  # 4/4
         loop_s = max(1, round(req.seconds / bar)) * bar
-        lead_s = 2.0  # skip the model's intro
-        total_s = math.ceil(lead_s + loop_s + req.crossfade_s + 4.0)  # + tail: the model likes to fade out
-        request = {"synth_model": "acestep-v15-turbo-Q8_0.gguf", "caption": req.prompt + ", instrumental, loopable",
+        lead_s = self.config.lead_s
+        total_s = math.ceil(lead_s + loop_s + req.crossfade_s + self.config.tail_s)
+        request = {"synth_model": self.config.dit, "caption": req.prompt + ", instrumental, loopable",
                    "lyrics": "[Instrumental]", "bpm": req.bpm, "duration": total_s, "timesignature": "4",
-                   "inference_steps": self.config.steps, "guidance_scale": 1.0, "shift": self.config.shift,
+                   "inference_steps": self.config.steps, "guidance_scale": self.config.guidance, "shift": self.config.shift,
                    "seed": req.seed, "output_format": "wav32"}  # 16/24-bit output hard-clips the top samples
         if req.key:
             request["keyscale"] = req.key
         with tempfile.TemporaryDirectory(prefix="yr_bgm_") as tmp:
+            cmd = [self.exe, "--models", self.dir, "--vae-chunk", str(self.config.vae_chunk)]
+            if req.source:
+                src = os.path.join(tmp, "src", "source.wav")  # not in tmp itself: outputs are found there
+                tile_loop(req.source, src, lead_s, total_s)
+                request.update(task_type="cover-nofsq", audio_cover_strength=req.source_strength)
+                cmd += ["--src-audio", src, "--ref-audio", src]
             rq = os.path.join(tmp, "req.json")
             with open(rq, "w", encoding="utf-8") as f:
                 json.dump(request, f)
             mon = _VramMonitor()
             t0 = time.perf_counter()
             with mon:
-                p = subprocess.run([self.exe, "--models", self.dir, "--request", rq, "--vae-chunk", str(self.config.vae_chunk)], cwd=tmp,
+                p = subprocess.run(cmd + ["--request", rq], cwd=tmp,
                                    capture_output=True, text=True, errors="replace")
             dt = time.perf_counter() - t0
             wavs = [n for n in os.listdir(tmp) if n.lower().endswith(".wav")]
@@ -140,7 +169,10 @@ class BgmGenerator:
                 return BgmResult("runtime_failed", f"exit {p.returncode}: {p.stderr[-2000:]}")
             left, right, rate = read_wav_f32(os.path.join(tmp, wavs[0]))
         left, right = make_loop(left, right, rate, lead_s, loop_s, req.crossfade_s, 60.0 / req.bpm)
-        lufs, peak = normalize(left, right, rate, req.target_lufs)
+        if req.master:
+            lufs, peak = master(left, right, rate, req.target_lufs)
+        else:
+            lufs, peak = normalize(left, right, rate, req.target_lufs)
         write_wav16(req.out, left, right, rate)
         return BgmResult("ok", "", os.path.abspath(req.out), round(len(left) / rate, 3), round(dt, 2),
                          mon.baseline, mon.peak, round(lufs, 2), round(peak, 2))
@@ -178,6 +210,26 @@ def write_wav16(path, left, right, rate):
         w.setsampwidth(2)
         w.setframerate(rate)
         w.writeframes(pcm.tobytes())
+
+
+def tile_loop(path, out, lead_s, total_s):
+    """Repeat a 16-bit stereo loop to total_s, starting lead_s before its start, so that the loop cut
+    from the result at lead_s lines up with the source."""
+    with wave.open(path, "rb") as w:
+        if w.getnchannels() != 2 or w.getsampwidth() != 2:
+            raise RuntimeError("source must be a 16-bit stereo WAV")
+        rate, pcm = w.getframerate(), w.readframes(w.getnframes())
+    if not pcm:
+        raise RuntimeError("source is empty")
+    size, lead = int(total_s * rate) * 4, int(lead_s * rate) * 4
+    start = -lead % len(pcm)
+    data = (pcm * ((start + size) // len(pcm) + 1))[start:start + size]
+    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+    with wave.open(out, "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(data)
 
 
 def _envelope(x, rate):
@@ -276,6 +328,112 @@ def normalize(left, right, rate, target_lufs, ceiling_dbfs=-1.5):
     return lufs + 20 * math.log10(gain), 20 * math.log10(peak * gain)
 
 
+# -- mastering (optional) ---------------------------------------------------------------------------
+def _biquad(x, b0, b1, b2, a1, a2):
+    z1 = z2 = 0.0
+    y = [0.0] * len(x)
+    for i, v in enumerate(x):
+        o = b0 * v + z1
+        z1 = b1 * v - a1 * o + z2
+        z2 = b2 * v - a2 * o
+        y[i] = o
+    return y
+
+
+def _eq(x, rate, low_cut_hz=30.0, shelf_hz=9000.0, shelf_db=2.0):
+    """RBJ high-pass + high shelf, warmed up on the loop's own tail so the seam stays continuous."""
+    warm = min(len(x), rate)
+    y = x[-warm:] + x
+    w = 2 * math.pi * low_cut_hz / rate
+    al, cw = math.sin(w) / math.sqrt(2), math.cos(w)
+    a0 = 1 + al
+    y = _biquad(y, (1 + cw) / 2 / a0, -(1 + cw) / a0, (1 + cw) / 2 / a0, -2 * cw / a0, (1 - al) / a0)
+    a, w = 10 ** (shelf_db / 40), 2 * math.pi * shelf_hz / rate
+    cw = math.cos(w)
+    sa = 2 * math.sqrt(a) * math.sin(w) / math.sqrt(2)
+    a0 = (a + 1) - (a - 1) * cw + sa
+    y = _biquad(y, a * ((a + 1) + (a - 1) * cw + sa) / a0, -2 * a * ((a - 1) + (a + 1) * cw) / a0,
+                a * ((a + 1) + (a - 1) * cw - sa) / a0, 2 * ((a - 1) - (a + 1) * cw) / a0,
+                ((a + 1) - (a - 1) * cw - sa) / a0)
+    return y[warm:]
+
+
+def true_peak_envelope(x, phases=4, half=8):
+    """|x| maximum over 4x windowed-sinc oversampling, per input sample (the file is treated as a loop)."""
+    n = len(x)
+    ext = x[-half:] + x + x[:half]
+    env = [abs(v) for v in x]
+    for p in range(1, phases):
+        taps = []
+        for k in range(-half + 1, half + 1):
+            t = k - p / phases
+            taps.append(math.sin(math.pi * t) / (math.pi * t) * (0.5 + 0.5 * math.cos(math.pi * t / half)))
+        g = sum(taps)
+        taps = [c / g for c in taps]
+        for i in range(n):
+            v = abs(sum(map(operator.mul, taps, ext[i + 1:i + 1 + 2 * half])))
+            if v > env[i]:
+                env[i] = v
+    return env
+
+
+def _limiter_gain(env, rate, ceiling, lookahead_s=0.005, release_s=0.08):
+    """Circular lookahead limiter: never above ceiling / env, no step larger than the lookahead ramp."""
+    n, w = len(env), max(1, int(lookahead_s * rate))
+    req = [min(1.0, ceiling / e) if e > 0 else 1.0 for e in env]
+    ext = req[-w:] + req + req[:w]
+    hold, q = [0.0] * n, collections.deque()
+    for j, v in enumerate(ext):  # minimum over [i - w, i + w]
+        while q and ext[q[-1]] >= v:
+            q.pop()
+        q.append(j)
+        i = j - 2 * w
+        if i >= 0:
+            while q[0] < i:
+                q.popleft()
+            hold[i] = ext[q[0]]
+    k, g = 1.0 - math.exp(-1.0 / (release_s * rate)), 1.0
+    for _ in range(2):  # second pass carries the release state across the loop point
+        for i in range(n):
+            g = min(hold[i], g + (1.0 - g) * k)
+            req[i] = g
+    acc = sum(req[n - w:])
+    out = [0.0] * n
+    for i in range(n):
+        acc += req[i] - req[i - w]
+        out[i] = min(1.0, acc / w)
+    return out
+
+
+def master(left, right, rate, target_lufs, ceiling_dbtp=-1.0):
+    """EQ, L/R balance (at most 1.5 dB), gain to target_lufs and a true-peak limiter. In place."""
+    for x in (left, right):
+        dc = sum(x) / len(x)
+        x[:] = _eq([v - dc for v in x], rate)
+    el, er = (math.sqrt(sum(v * v for v in x) / len(x)) for x in (left, right))
+    if el > 0 and er > 0:
+        half_db = max(-1.5, min(1.5, 10 * math.log10(er / el)))
+        for x, sign in ((left, 1), (right, -1)):
+            g = 10 ** (sign * half_db / 20)
+            x[:] = [v * g for v in x]
+    lufs = loudness_lufs(left, right, rate)
+    if lufs <= -70:
+        return lufs, -120.0
+    env = list(map(max, true_peak_envelope(left), true_peak_envelope(right)))
+    ceiling = 10 ** ((ceiling_dbtp - 0.1) / 20)  # margin for the gain ramp between samples
+    gain = 10 ** ((target_lufs - lufs) / 20)
+    for _ in range(3):  # limiting takes some loudness back out
+        g = [v * gain for v in _limiter_gain([e * gain for e in env], rate, ceiling)]
+        l, r = list(map(operator.mul, left, g)), list(map(operator.mul, right, g))
+        lufs = loudness_lufs(l, r, rate)
+        if abs(lufs - target_lufs) < 0.1:
+            break
+        gain *= 10 ** ((target_lufs - lufs) / 20)
+    left[:], right[:] = l, r
+    peak = max(max(map(abs, left)), max(map(abs, right)), 1e-9)
+    return lufs, 20 * math.log10(peak)
+
+
 # -- helpers ---------------------------------------------------------------------------------------
 class _VramMonitor:
     """Total GPU memory (WDDM reports no per-process figure) polled while the runtime runs."""
@@ -348,6 +506,22 @@ def self_test():
     loud = [0.999 if i % 800 == 0 else 0.001 for i in range(rate * 2)]
     _, peak = normalize(loud, list(loud), rate, -10.0)
     assert peak <= -1.5 + 1e-6, peak
+    sine = [0.9 * math.sin(2 * math.pi * 2000.0 * i / rate + 0.7) for i in range(rate * 4)]
+    ml, mr = list(sine), [0.7 * v for v in sine]
+    lufs, peak = master(ml, mr, rate, -8.0)
+    tp = max(max(true_peak_envelope(ml)), max(true_peak_envelope(mr)))
+    assert 20 * math.log10(tp) <= -1.0 + 1e-3 and peak <= -1.0, (lufs, peak, 20 * math.log10(tp))
+    ql, qr = [0.1 * v for v in sine], [0.07 * v for v in sine]
+    lufs, _ = master(ql, qr, rate, -20.0)
+    assert abs(lufs + 20.0) < 0.1 and max(qr) / max(ql) > 0.8, (lufs, max(qr) / max(ql))
+    with tempfile.TemporaryDirectory() as tmp:
+        a, b = os.path.join(tmp, "a.wav"), os.path.join(tmp, "b.wav")
+        ramp = [i / 1000 for i in range(100)]
+        write_wav16(a, ramp, ramp, 100)
+        tile_loop(a, b, 0.25, 2.0)
+        with wave.open(b, "rb") as w:
+            got = array.array("h", w.readframes(w.getnframes()))[0::2]
+        assert len(got) == 200 and list(got[25:125]) == [round(v * 32767) for v in ramp], len(got)
     print("bgm_gen self-test: ok")
     return 0
 
@@ -362,11 +536,15 @@ def main(argv=None):
     ap.add_argument("--bpm", type=int, default=90)
     ap.add_argument("--key", default="")
     ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--quality", choices=sorted(PRESETS), default="turbo")
+    ap.add_argument("--master", action="store_true", help="EQ, stereo balance, -16 LUFS, -1 dBTP limiter")
+    ap.add_argument("--source", default="", help="keep this WAV's melody and re-render its timbre")
+    ap.add_argument("--source-strength", type=float, default=0.5)
     ap.add_argument("--json", help="write the result here")
     a = ap.parse_args(argv)
     if a.self_test:
         return self_test()
-    gen = BgmGenerator()
+    gen = BgmGenerator(BgmConfig(**PRESETS[a.quality]))
     try:
         if a.build:
             gen.build()
@@ -375,7 +553,8 @@ def main(argv=None):
             return 0 if a.build else 2
         if not a.out:
             ap.error("--out is required with --prompt")
-        res = gen.generate(BgmRequest(a.prompt, a.out, a.seconds, a.bpm, a.key, a.seed))
+        res = gen.generate(BgmRequest(a.prompt, a.out, a.seconds, a.bpm, a.key, a.seed, master=a.master,
+                                      source=a.source, source_strength=a.source_strength))
     except (yunreal.SetupError, OSError, RuntimeError, subprocess.CalledProcessError) as e:
         print(e, file=sys.stderr)
         return 1

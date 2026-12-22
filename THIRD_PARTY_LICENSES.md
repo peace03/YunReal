@@ -2136,7 +2136,7 @@ SOFTWARE.
 ## ACE-Step 1.5(코드 ACE-Music/ACE-Step-1.5, 가중치 GGUF 변환본 Serveurperso/ACE-Step-1.5-GGUF 커밋 666ac70) — MIT License (온디맨드 다운로드, 저장소·배포물 미포함)
 
 - 원본: https://github.com/ACE-Music/ACE-Step-1.5 (`LICENSE`: MIT, Copyright (c) 2026 ACEStep), 모델카드 https://huggingface.co/ACE-Music/Ace-Step1.5 (`license: mit`). 변환본: https://huggingface.co/Serveurperso/ACE-Step-1.5-GGUF (`license: mit`, 같은 저작권 표시의 `LICENSE` 포함)
-- 사용 범위: 항목 230 `pack:bgm`. DiT(turbo Q8_0)·VAE·텍스트 인코더(Qwen3-Embedding-0.6B Q8_0 GGUF, 원 모델 https://huggingface.co/Qwen/Qwen3-Embedding-0.6B 은 Apache-2.0)를 로컬 모델 캐시에 받아 `scripts/bgm_gen.py`가 오프라인으로만 씁니다. LM 플래너 가중치는 받지 않습니다. 학습 데이터는 모델카드의 설명(라이선스·저작권 없음·합성 데이터)만 확인했고 독립 검증하지 않았습니다.
+- 사용 범위: 항목 230 `pack:bgm`. DiT(turbo Q8_0)·VAE·텍스트 인코더(Qwen3-Embedding-0.6B Q8_0 GGUF, 원 모델 https://huggingface.co/Qwen/Qwen3-Embedding-0.6B 은 Apache-2.0)를 로컬 모델 캐시에 받아 `scripts/bgm_gen.py`가 오프라인으로만 씁니다. LM 플래너 가중치는 받지 않습니다. 항목 232: 선택 파일 XL SFT DiT(`acestep-v15-xl-sft-Q8_0.gguf`, 원 모델 https://huggingface.co/ACE-Music/acestep-v15-xl-sft, `license: mit`)는 `--with-optional`로만 받습니다. 학습 데이터는 모델카드의 설명(라이선스·저작권 없음·합성 데이터)만 확인했고 독립 검증하지 않았습니다.
 
 ## ACE-Music/acestep.cpp (커밋 ed53caf) + ServeurpersoCom/ggml (커밋 f3bc650) — MIT License (BGM 런타임, 모델 캐시에서 빌드, 저장소·엔진 바이너리 미포함)
 
