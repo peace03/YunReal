@@ -228,6 +228,26 @@ public:
 void acquire_jolt_global();
 void release_jolt_global();
 
+/// Keeps the Jolt factory registered for as long as its shapes live.
+struct CookedShapes {
+    CookedShapes() { acquire_jolt_global(); }
+    ~CookedShapes() {
+        mesh.clear();
+        convex.clear();
+        heightfield = nullptr;
+        release_jolt_global();
+    }
+    CookedShapes(const CookedShapes&) = delete;
+    CookedShapes& operator=(const CookedShapes&) = delete;
+
+    bool has_mesh = false;
+    bool has_convex = false;
+    std::vector<JPH::ShapeRefC> mesh;   ///< per MeshColliderSource::meshes entry
+    std::vector<JPH::ShapeRefC> convex;
+    JPH::ShapeRefC heightfield;
+    std::vector<std::array<f32, 4>> cuts; ///< collider holes the heightfield was cooked with
+};
+
 struct PhysicsWorld::Impl {
     PhysicsWorldDesc desc;
     bool initialized = false;

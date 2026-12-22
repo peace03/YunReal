@@ -32,12 +32,32 @@ struct LevelPackage {
     ecs::SceneDocument doc;
     std::unordered_set<std::string> model_keys; ///< all models of the level (resident ones included)
     std::vector<LevelUnit> units;               ///< not resident yet
+    std::unordered_set<std::string> foliage_meshes; ///< keys whose foliage vertices are prepared too
 #ifdef YR_RUNTIME_HAS_PHASE3
     std::unordered_map<std::string, std::shared_ptr<const physics::MeshColliderSource>> collision;
     CharacterPrefetch characters;
 #endif
     f64 ms = 0.0;
 };
+
+struct LevelPackageRequest {
+    std::filesystem::path scene_path;
+    std::filesystem::path scene_dir;
+    std::unordered_map<std::string, std::string> resident_models; ///< key -> source stamp
+    std::unordered_set<std::string> resident_textures;
+    bool gpu = false;
+    bool physics = false;
+};
+
+/// Worker body: parses the scene and lists what is not resident. Never throws (LevelPackage::error).
+[[nodiscard]] std::shared_ptr<LevelPackage> build_level_package(const LevelPackageRequest& req);
+
+namespace detail {
+template <class T>
+[[nodiscard]] bool is_ready(const std::future<T>& f) {
+    return f.valid() && f.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+}
+} // namespace detail
 
 struct EngineRuntime::Impl::WorldStreamRuntime {
     world_stream::TransitionTracker tracker;
@@ -54,6 +74,10 @@ struct EngineRuntime::Impl::WorldStreamRuntime {
     std::shared_ptr<LevelPackage> package;
     std::deque<std::future<std::shared_ptr<PreparedUnit>>> in_flight; ///< launch order
     std::shared_ptr<PreparedUnit> uploading;
+    std::shared_ptr<TerrainPrefetch> terrain;            ///< handed to Impl at the swap
+    std::shared_ptr<detail::FoliagePrefetch> foliage;    ///< likewise
+    std::vector<std::future<void>> level_jobs;           ///< terrain images, foliage scatter
+    std::vector<std::future<void>> mesh_jobs;            ///< foliage meshes: read staged_models, so never outlive them
     usize launched = 0;
     usize decoded = 0;
     usize uploaded = 0;

@@ -1,162 +1,22 @@
-// Item 236 (Phase G1-c): scene transitions, loading half and public API. The render thread never
-// waits here: workers parse and decode, update_world_stream() uploads under a budget, polls futures and
-// lets world_stream::TransitionTracker decide the phase. The swap is in runtime_world_stream_swap.cpp.
+// Item 236 (Phase G1-c): scene transitions, public API and per-frame update. The render thread never
+// waits here: update_world_stream() polls futures and lets world_stream::TransitionTracker decide the
+// phase. Loading is in runtime_world_stream_load.cpp, the swap in runtime_world_stream_swap.cpp.
 #include "runtime_world_stream_state.hpp"
 
 #include "yunreal/core/log.hpp"
 #include "yunreal/core/profile.hpp"
-#ifdef YR_RUNTIME_HAS_PHASE3
-#include "yunreal/animation/character_animator.hpp"
-#endif
 #include "yunreal/ecs/components.hpp"
 
 #include <algorithm>
-#include <fstream>
-#include <iterator>
 
 namespace yr::runtime {
 
 namespace {
 
+using detail::is_ready;
 using Clock = std::chrono::steady_clock;
 using world_stream::CoverMode;
 using world_stream::TransitionPhase;
-
-/// Units decoded at once: bounds the decoded texture memory (a 4K texture with mips is ~85 MB).
-constexpr usize kMaxInFlight = 3;
-
-[[nodiscard]] f64 ms_since(Clock::time_point t0) {
-    return std::chrono::duration<f64, std::milli>(Clock::now() - t0).count();
-}
-
-template <class T>
-[[nodiscard]] bool is_ready(const std::future<T>& f) {
-    return f.valid() && f.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
-}
-
-struct PackageRequest {
-    std::filesystem::path scene_path;
-    std::filesystem::path scene_dir;
-    std::unordered_map<std::string, std::string> resident_models; ///< key -> source stamp
-    std::unordered_set<std::string> resident_textures;
-    bool gpu = false;
-    bool physics = false;
-};
-
-[[nodiscard]] std::string model_key(const std::string& mesh) {
-    return mesh.empty() ? std::string("procedural://uv_sphere") : mesh;
-}
-
-void collect_units(const PackageRequest& req, LevelPackage& out) {
-    std::vector<std::string> materials;
-    std::vector<std::string> collision_keys;
-    const auto add_model = [&](const std::string& key) {
-        if (!key.empty() && out.model_keys.insert(key).second) {
-            const auto it = req.resident_models.find(key);
-            if (it == req.resident_models.end() || it->second != detail::model_source_stamp(req.scene_dir, key)) {
-                out.units.push_back({.model = key, .texture = {}});
-            }
-        }
-    };
-    bool screens = false;
-    bool labels = false;
-    std::string screen_font; // the first one named wins, as in update_diegetic_screens()
-    std::vector<std::string> characters;
-    for (const ecs::SceneEntityDesc& e : out.doc.entities) {
-        for (const auto* comps : {&e.components, &e.overrides}) {
-            if (!comps->has_value()) continue;
-            const ecs::SceneComponents& c = **comps;
-            if (c.mesh_renderer) {
-                if (c.mesh_renderer->visible) add_model(model_key(c.mesh_renderer->mesh));
-                materials.push_back(c.mesh_renderer->material);
-                if (c.collider && (c.collider->shape == "mesh" || c.collider->shape == "convex")) {
-                    collision_keys.push_back(c.mesh_renderer->mesh);
-                }
-            }
-            if (c.diegetic_screen) {
-                screens = true;
-                if (screen_font.empty()) screen_font = c.diegetic_screen->font;
-            }
-            labels |= c.forensic_overlay.has_value();
-            if (c.skinned_character && c.skinned_character->enabled) characters.push_back(c.skinned_character->character);
-            if (c.foliage_field && c.foliage_field->visible) {
-                for (const ecs::FoliageSpecies& sp : c.foliage_field->species) {
-                    add_model(sp.mesh);
-                    add_model(sp.lod1_mesh);
-                }
-            }
-        }
-    }
-    std::ranges::sort(materials);
-    materials.erase(std::ranges::unique(materials).begin(), materials.end());
-    std::unordered_set<std::string> textures = req.resident_textures;
-    for (const std::string& m : materials) {
-        for (detail::MaterialTextureUse& t : detail::material_texture_uses(req.scene_dir, m)) {
-            if (textures.insert(detail::texture_cache_key(t.path, t.srgb, t.cutout)).second) {
-                out.units.push_back({.model = {}, .texture = std::move(t)});
-            }
-        }
-    }
-    if (!req.gpu) out.units.clear();
-    // Results stay in the process-wide atlas cache; a missing font is reported by the consumer.
-    if (req.gpu && screens) (void)detail::terminal_font_atlas(detail::screen_font_file(req.scene_dir, screen_font));
-    if (req.gpu && labels) (void)detail::terminal_font_atlas({});
-#ifdef YR_RUNTIME_HAS_PHASE3
-    for (const std::string& rel : characters) {
-        const auto file = req.scene_dir / detail::path_from_utf8(rel);
-        const std::string key = detail::path_to_utf8(file.lexically_normal());
-        if (req.gpu && !rel.empty() && !out.characters.contains(key)) {
-            out.characters.emplace(key, animation::load_character_asset(file.lexically_normal()));
-        }
-    }
-    if (req.physics) {
-        for (const std::string& key : collision_keys) {
-            if (!out.collision.contains(key)) out.collision.emplace(key, detail::load_collision_model(req.scene_dir, key));
-        }
-    }
-#endif
-}
-
-[[nodiscard]] std::shared_ptr<LevelPackage> build_package(const PackageRequest& req) {
-    const auto t0 = Clock::now();
-    auto out = std::make_shared<LevelPackage>();
-    try {
-        std::ifstream file(req.scene_path, std::ios::binary);
-        if (!file) {
-            out->error = "Cannot read " + detail::path_to_utf8(req.scene_path);
-            return out;
-        }
-        const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-        auto doc = ecs::parse_scene_document(text);
-        if (!doc) {
-            out->error = describe(doc.error());
-            return out;
-        }
-        out->doc = std::move(*doc);
-        collect_units(req, *out);
-        out->ok = true;
-    } catch (const std::exception& e) {
-        out->error = std::string("Level preparation threw: ") + e.what();
-    }
-    out->ms = ms_since(t0);
-    return out;
-}
-
-[[nodiscard]] std::shared_ptr<PreparedUnit> decode_unit(const LevelUnit& unit, const std::filesystem::path& scene_dir,
-                                                        std::unordered_set<std::string> cached) {
-    auto out = std::make_shared<PreparedUnit>();
-    out->unit = unit;
-    try {
-        if (!unit.model.empty()) {
-            out->model = prepare_model(scene_dir, unit.model, std::move(cached));
-        } else {
-            out->texture = decode_material_texture(unit.texture.path, unit.texture.srgb, unit.texture.cutout);
-        }
-    } catch (const std::exception& e) { // loaded on first use instead
-        log_warn("World stream: '" + unit.label() + "' not prepared: " + e.what());
-    }
-    return out;
-}
 
 } // namespace
 
@@ -204,11 +64,11 @@ Result<u64> EngineRuntime::begin_scene_transition(const world_stream::Transition
     ws.scene_path = path;
     ws.scene_dir = path.has_parent_path() ? path.parent_path() : std::filesystem::current_path(ec);
     ws.last_update = Clock::now();
-    PackageRequest req{.scene_path = ws.scene_path, .scene_dir = ws.scene_dir, .gpu = im.pbr_initialized,
+    LevelPackageRequest req{.scene_path = ws.scene_path, .scene_dir = ws.scene_dir, .gpu = im.pbr_initialized,
                        .physics = im.config.enable_physics};
     for (const auto& [key, model] : im.mesh_cache) req.resident_models.emplace(key, model.source_stamp);
     for (const auto& [key, tex] : im.texture_cache) req.resident_textures.insert(key);
-    ws.package_job = std::async(std::launch::async, [req = std::move(req)] { return build_package(req); });
+    ws.package_job = std::async(std::launch::async, [req = std::move(req)] { return build_level_package(req); });
     if (!ws.prewarm_done && !ws.prewarm_job.valid() && im.config.compute_pipeline_journal) {
         ws.prewarm_job = std::async(std::launch::async, [dev = im.device.get(), cancel = &ws.cancel_prewarm] {
             return dev->prewarm_compute_pipelines(cancel);
@@ -248,6 +108,18 @@ void EngineRuntime::Impl::drop_world_stream_load() {
     if (ws.package_job.valid()) ws.dead_packages.push_back(std::move(ws.package_job));
     for (auto& f : ws.in_flight) ws.dead_units.push_back(std::move(f));
     ws.in_flight.clear();
+    for (auto& f : ws.mesh_jobs) f.wait(); // they read staged_models
+    ws.mesh_jobs.clear();
+    for (auto& f : ws.level_jobs) ws.cpu_frees.push_back(std::move(f));
+    ws.level_jobs.clear();
+    for (std::shared_ptr<TerrainPrefetch>* t : {&ws.terrain, &terrain_prefetch}) {
+        if (*t) {
+            for (const auto h : (*t)->owned) ws.graveyard.retire(h, device ? device->last_submission_id() : 0u);
+        }
+        t->reset();
+    }
+    ws.foliage.reset();
+    foliage_prefetch.reset();
     ws.package.reset();
     ws.uploading.reset();
     ws.launched = ws.decoded = ws.uploaded = 0;
@@ -289,50 +161,6 @@ void EngineRuntime::Impl::release_world_stream() {
     ws.cpu_frees.clear();
     if (device) ws.graveyard.flush(*device);
     ws.registry.clear();
-}
-
-void EngineRuntime::Impl::launch_world_stream_jobs() {
-    WorldStreamRuntime& ws = *world_stream;
-    if (!ws.package) return;
-    while (ws.in_flight.size() < kMaxInFlight && ws.launched < ws.package->units.size()) {
-        std::unordered_set<std::string> cached;
-        for (const auto& [key, tex] : texture_cache) cached.insert(key);
-        ws.in_flight.push_back(std::async(std::launch::async, decode_unit, ws.package->units[ws.launched++],
-                                          ws.scene_dir, std::move(cached)));
-    }
-}
-
-void EngineRuntime::Impl::upload_world_stream_units() {
-    WorldStreamRuntime& ws = *world_stream;
-    const auto t0 = Clock::now();
-    const f64 budget = static_cast<f64>(ws.tracker.desc().upload_budget_ms);
-    u32 steps = 0;
-    // At least one step per frame, so a zero budget still finishes.
-    while (steps == 0 || ms_since(t0) < budget) {
-        if (!ws.uploading) {
-            if (ws.in_flight.empty() || !is_ready(ws.in_flight.front())) break;
-            ws.uploading = ws.in_flight.front().get();
-            ws.in_flight.pop_front();
-            ++ws.decoded;
-            ws.tracker.set_current(ws.uploading->unit.label());
-        }
-        PreparedUnit& u = *ws.uploading;
-        ++steps;
-        if (u.model) {
-            if (upload_next_texture(*u.model)) continue; // one texture per step, then the buffers
-            // The staged map stands in for mesh_cache, so the live level never sees the new models.
-            std::swap(mesh_cache, ws.staged_models);
-            auto r = upload_prepared_model(*u.model);
-            std::swap(mesh_cache, ws.staged_models);
-            if (!r) log_warn("World stream upload failed for '" + u.unit.model + "': " + describe(r.error()));
-        } else if (!u.texture.empty()) {
-            const std::string key = detail::texture_cache_key(u.unit.texture.path, u.unit.texture.srgb, u.unit.texture.cutout);
-            if (!texture_cache.contains(key)) (void)upload_texture_mips(key, u.unit.label(), u.texture);
-        }
-        ws.uploading.reset();
-        ++ws.uploaded;
-    }
-    if (steps > 0) ws.stats.upload_ms_max = (std::max)(ws.stats.upload_ms_max, ms_since(t0));
 }
 
 void EngineRuntime::Impl::update_world_stream() {
@@ -378,15 +206,21 @@ void EngineRuntime::Impl::update_world_stream() {
                 drop_world_stream_load();
                 return;
             }
+            launch_world_stream_level_jobs();
         }
         launch_world_stream_jobs();
         upload_world_stream_units();
         launch_world_stream_jobs();
         const bool prewarming = ws.prewarm_job.valid();
         if (ws.package) {
-            // One extra unit each for the parsed scene and the compute prewarm.
-            sig.units_total = static_cast<u32>(2 * ws.package->units.size() + 2);
-            sig.units_done = static_cast<u32>(ws.decoded + ws.uploaded + 1 + (prewarming ? 0 : 1));
+            // One extra unit each for the parsed scene, the compute prewarm, the terrain / foliage jobs, the
+            // terrain upload and the foliage meshes.
+            const bool jobs_done = std::ranges::all_of(ws.level_jobs, is_ready<void>);
+            const bool terrain_done = jobs_done && (!ws.terrain || ws.terrain->uploaded || !ws.terrain->cpu || !*ws.terrain->cpu);
+            const bool meshes_done = ws.uploaded == ws.package->units.size() && std::ranges::all_of(ws.mesh_jobs, is_ready<void>);
+            sig.units_total = static_cast<u32>(2 * ws.package->units.size() + 5);
+            sig.units_done = static_cast<u32>(ws.decoded + ws.uploaded + 1 + (prewarming ? 0 : 1) + (jobs_done ? 1 : 0) +
+                                              (terrain_done ? 1 : 0) + (meshes_done ? 1 : 0));
             sig.loaded = sig.units_done == sig.units_total;
         }
     }

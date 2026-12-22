@@ -52,6 +52,7 @@ add_library(yr_runtime STATIC
     src/runtime_water.cpp
     src/runtime_weather.cpp
     src/runtime_world_stream.cpp
+    src/runtime_world_stream_load.cpp
     src/runtime_world_stream_mcp.cpp
     src/runtime_world_stream_swap.cpp
 )

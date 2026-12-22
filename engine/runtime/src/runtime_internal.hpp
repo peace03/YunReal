@@ -48,6 +48,7 @@
 #include <string_view>
 #include <deque>
 #include <future>
+#include <map>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -75,6 +76,7 @@ struct PreparedModel; // runtime_renderer.cpp
 using CharacterPrefetch = std::unordered_map<std::string, Result<std::shared_ptr<const animation::CharacterAsset>>>;
 namespace detail {
 struct FoliageMeshCpu; // runtime_foliage.cpp (Phase B2 parallel foliage mesh preparation)
+struct FoliagePrefetch;
 } // namespace detail
 
 namespace streaming {
@@ -137,6 +139,37 @@ struct CachedGpuModel {
     /// detail::model_source_stamp when it was loaded: with the mesh_cache key it identifies the
     /// file content. A scene activation drops the entry when the stamp no longer matches.
     std::string source_stamp;
+};
+
+/// CPU half of a Terrain build (decode, mips, BC encode): pure, so a level transition runs it on a
+/// worker (item 236). Texture handles in `data` are indices into `textures` until the last upload step.
+struct TerrainCpu {
+    struct Upload {
+        std::vector<u8> bytes;
+        u32 level = 0;
+        u32 slice = 0;
+    };
+    struct Texture {
+        rhi::TextureDesc desc;
+        std::vector<Upload> uploads;
+    };
+    render::PbrTerrainData data;
+    std::vector<Texture> textures;
+    u64 bytes = 0;
+    u64 layer_bytes = 0;
+    usize next_texture = 0; ///< upload progress
+    usize next_upload = 0;
+};
+
+/// A Terrain build prepared ahead by a level transition; adopted by update_terrain_render().
+struct TerrainPrefetch {
+    std::string signature; ///< asset_signature of the Terrain it was made from
+    std::optional<Result<TerrainCpu>> cpu; ///< set by the worker
+    std::vector<rhi::TextureHandle> owned; ///< created so far (render thread)
+    bool uploaded = false;
+#ifdef YR_RUNTIME_HAS_PHASE3
+    std::shared_ptr<const physics::HeightfieldSource> collider; ///< heights + cooked shape for the physics
+#endif
 };
 
 /// GPU assets of the rendered Terrain (runtime_terrain.cpp), rebuilt when its asset inputs change.
@@ -393,6 +426,10 @@ struct EngineRuntime::Impl {
     /// Material textures by "<path>|srgb" / "<path>|linear"; uploaded once with a full mip chain.
     std::unordered_map<std::string, rhi::TextureHandle> texture_cache;
     TerrainGpuState terrain_gpu;
+    std::shared_ptr<TerrainPrefetch> terrain_prefetch;       ///< item 236, null without a transition
+    std::shared_ptr<detail::FoliagePrefetch> foliage_prefetch;
+    /// Creates or fills the next piece of a prepared terrain; true once everything is on the GPU.
+    [[nodiscard]] Result<bool> upload_terrain_step(TerrainPrefetch& p);
     std::optional<render::PbrTerrainData> rendered_terrain; ///< last data handed to pbr_pipeline.set_terrain
     FileStampCache terrain_files; ///< outside terrain_gpu: a rebuild keeps the throttle
     bool warned_terrain_bc = false; ///< compress_layers on a device without BC (warned once)
@@ -791,6 +828,7 @@ struct EngineRuntime::Impl {
     /// Start of every EngineRuntime::render_frame (not captures): one transition step.
     void update_world_stream();
     void launch_world_stream_jobs();
+    void launch_world_stream_level_jobs();
     void upload_world_stream_units();
     /// One render-thread step of the swap per frame; true once the new level is active.
     [[nodiscard]] Result<bool> step_world_stream_swap();
@@ -896,6 +934,20 @@ struct FoliageMeshCpu {
 };
 [[nodiscard]] FoliageMeshCpu prepare_foliage_mesh_cpu(const CachedGpuModel& model);
 
+/// Item 236: FoliageField work done on workers while a level loads; build_foliage() takes what matches.
+struct FoliagePrefetch {
+    std::string signature; ///< foliage_signature of the scatter inputs
+    std::optional<render::foliage::ScatterResult> scatter;
+    std::map<std::string, std::optional<FoliageMeshCpu>> meshes; ///< MeshRenderer key (stable nodes)
+};
+/// Heightmap / mask reads and the deterministic scatter (thread-safe; warns about unusable species).
+[[nodiscard]] Result<render::foliage::ScatterResult> prepare_foliage_scatter(const std::filesystem::path& scene_dir,
+    const ecs::Transform& tr, const ecs::Terrain& t, const ecs::FoliageField& f);
+[[nodiscard]] std::string foliage_signature(const std::filesystem::path& scene_dir, const ecs::Transform& tr,
+                                            const ecs::Terrain& t, const ecs::FoliageField& f);
+[[nodiscard]] std::string terrain_signature(const std::filesystem::path& scene_dir, const ecs::Terrain& t);
+[[nodiscard]] Result<TerrainCpu> prepare_terrain_cpu(const std::filesystem::path& scene_dir, const ecs::Terrain& t, bool bc);
+
 [[nodiscard]] FoliagePartAssignment assign_foliage_part_materials(std::span<const FoliagePartNames> parts,
                                                                   std::span<const ecs::FoliagePartMaterial> overrides);
 /// ECR-G15: whether a part_materials key names this part (glTF material, glTF mesh or "#<index>").
@@ -929,8 +981,10 @@ void apply_material_file(const std::filesystem::path& scene_dir,
 #ifdef YR_RUNTIME_HAS_PHASE3
 /// CPU collision geometry of a MeshRenderer key (renderer key resolution; a missing or broken
 /// file yields nullptr, never the renderer's fallback sphere). Thread-safe.
-[[nodiscard]] std::shared_ptr<const physics::MeshColliderSource> load_collision_model(
+[[nodiscard]] std::shared_ptr<physics::MeshColliderSource> load_collision_model(
     const std::filesystem::path& scene_dir, std::string_view key);
+[[nodiscard]] std::shared_ptr<physics::HeightfieldSource> make_heightfield_source(const ecs::Terrain& terrain,
+                                                                                  std::vector<f32> heights);
 #endif
 
 /// Terrain.compress_layers honored only when the device has BC formats; otherwise warns once

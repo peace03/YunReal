@@ -228,3 +228,32 @@ TEST_CASE("Mesh collider keeps mirrored entity scale and rejects zero scale", "[
     CHECK_FALSE(w.raycast(Vec3(3.0f, 10.0f, 20.0f), Vec3(0, -1, 0), 20.0f).has_value());
     CHECK_FALSE(w.raycast(Vec3(0.0f, 10.0f, 20.0f), Vec3(0, -1, 0), 20.0f).has_value());
 }
+
+TEST_CASE("Shapes cooked ahead of time replace the build inside the world", "[physics][mesh][cooked]") {
+    for (const bool convex : {false, true}) {
+        INFO("convex " << convex);
+        const MeshProvider plain = test_provider();
+        const auto cooked = std::make_shared<MeshColliderSource>(*plain("two"));
+        cook_mesh_colliders(*cooked, !convex, convex);
+        // Emptied geometry cannot be cooked again: hits below prove the ready shape is used.
+        auto emptied = std::make_shared<MeshColliderSource>(*cooked);
+        for (MeshColliderMesh& m : emptied->meshes) m = {};
+        PhysicsWorld ref, w;
+        ref.set_mesh_provider(plain);
+        w.set_mesh_provider([&](std::string_view) -> std::shared_ptr<const MeshColliderSource> { return emptied; });
+        REQUIRE(ref.initialize().has_value());
+        REQUIRE(w.initialize().has_value());
+        BodyDesc d;
+        d.body.motion_type = "static";
+        d.collider.shape = convex ? "convex" : "mesh";
+        d.mesh_key = "two";
+        REQUIRE(ref.create_body(d).has_value());
+        REQUIRE(w.create_body(d).has_value());
+        for (f32 x = -3.0f; x <= 3.0f; x += 0.21f) {
+            const auto a = ref.raycast(Vec3(x, 10.0f, 0.1f), Vec3(0, -1, 0), 20.0f);
+            const auto b = w.raycast(Vec3(x, 10.0f, 0.1f), Vec3(0, -1, 0), 20.0f);
+            REQUIRE(a.has_value() == b.has_value());
+            if (a) CHECK(a->point.y == b->point.y);
+        }
+    }
+}

@@ -45,7 +45,7 @@ namespace {
     return out;
 }
 
-[[nodiscard]] std::shared_ptr<const physics::MeshColliderSource> single_mesh(const asset::MeshAsset& mesh) {
+[[nodiscard]] std::shared_ptr<physics::MeshColliderSource> single_mesh(const asset::MeshAsset& mesh) {
     auto src = std::make_shared<physics::MeshColliderSource>();
     src->meshes.push_back(collider_mesh(mesh, {}));
     src->instances.push_back({});
@@ -56,7 +56,7 @@ namespace {
 
 namespace detail {
 
-std::shared_ptr<const physics::MeshColliderSource> load_collision_model(
+std::shared_ptr<physics::MeshColliderSource> load_collision_model(
     const std::filesystem::path& scene_dir, std::string_view key) {
     if (key.empty()) {
         return nullptr; // no MeshRenderer.mesh: never an invisible fallback sphere
@@ -92,10 +92,19 @@ std::shared_ptr<const physics::MeshColliderSource> load_collision_model(
     return src;
 }
 
+std::shared_ptr<physics::HeightfieldSource> make_heightfield_source(const ecs::Terrain& terrain, std::vector<f32> heights) {
+    auto src = std::make_shared<physics::HeightfieldSource>();
+    src->width = terrain.heightmap_width;
+    src->depth = terrain.heightmap_height;
+    src->spacing = terrain.sample_spacing_m;
+    src->heights = std::move(heights);
+    return src;
+}
+
 } // namespace detail
 
 void EngineRuntime::Impl::install_physics_mesh_provider() {
-    physics_world.set_mesh_provider([this](std::string_view key) {
+    physics_world.set_mesh_provider([this](std::string_view key) -> std::shared_ptr<const physics::MeshColliderSource> {
         if (const auto it = collision_prefetch.find(std::string(key)); it != collision_prefetch.end()) return it->second;
         return detail::load_collision_model(active_scene_dir, key);
     });
@@ -104,17 +113,17 @@ void EngineRuntime::Impl::install_physics_mesh_provider() {
 void EngineRuntime::Impl::install_physics_heightfield_provider() {
     physics_world.set_heightfield_provider(
         [this](const ecs::Terrain& terrain) -> std::shared_ptr<const physics::HeightfieldSource> {
+            if (terrain_prefetch && terrain_prefetch->collider && // item 236: read and cooked while the level loaded
+                terrain_prefetch->collider->spacing == terrain.sample_spacing_m &&
+                terrain_prefetch->signature == detail::terrain_signature(active_scene_dir, terrain)) {
+                return terrain_prefetch->collider;
+            }
             auto heights = detail::load_terrain_heights(active_scene_dir, terrain);
             if (!heights) {
                 log_warn("Terrain collider skipped (" + describe(heights.error()) + ")");
                 return nullptr;
             }
-            auto src = std::make_shared<physics::HeightfieldSource>();
-            src->width = terrain.heightmap_width;
-            src->depth = terrain.heightmap_height;
-            src->spacing = terrain.sample_spacing_m;
-            src->heights = std::move(*heights);
-            return src;
+            return detail::make_heightfield_source(terrain, std::move(*heights));
         });
 }
 

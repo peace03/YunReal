@@ -295,3 +295,36 @@ TEST_CASE("Terrain collider cuts follow the renderer's hole cap and skip narrow 
     REQUIRE(w.sync_from_ecs(world).has_value());
     CHECK(ground(5.8f, 9.0f));
 }
+
+TEST_CASE("A heightfield cooked ahead of time is used until the collider holes change", "[physics][terrain][cooked]") {
+    const auto src = make_source(64, 64, 0.5f, [](f32 x, f32 z) { return std::sin(x * 0.4f) + 0.1f * z; });
+    ecs::World world;
+    const flecs::entity e = add_terrain(world, "island", Vec3(0.0f), 64, 64);
+    ecs::Terrain t = e.get<ecs::Terrain>();
+    auto cooked = std::make_shared<HeightfieldSource>(*src);
+    REQUIRE(cook_heightfield(*cooked, t).has_value()); // no PhysicsWorld exists yet, like on a loading worker
+    // Raised raw samples tell the two paths apart: only a rebuild reads them.
+    for (f32& h : cooked->heights) h += 100.0f;
+    PhysicsWorld ref, w;
+    REQUIRE(ref.initialize().has_value());
+    REQUIRE(w.initialize().has_value());
+    ref.set_heightfield_provider([&](const ecs::Terrain&) -> std::shared_ptr<const HeightfieldSource> { return src; });
+    w.set_heightfield_provider([&](const ecs::Terrain&) -> std::shared_ptr<const HeightfieldSource> { return cooked; });
+    REQUIRE(ref.sync_from_ecs(world).has_value());
+    REQUIRE(w.sync_from_ecs(world).has_value());
+    const auto height = [](PhysicsWorld& p, f32 x, f32 z) {
+        const auto hit = p.raycast(Vec3(x, 300.0f, z), Vec3(0, -1, 0), 600.0f);
+        return hit ? hit->point.y : -1000.0f;
+    };
+    for (u32 k = 0; k < 100; ++k) {
+        const f32 x = std::fmod(static_cast<f32>(k) * 7.37f, 31.0f) + 0.2f;
+        const f32 z = std::fmod(static_cast<f32>(k) * 3.91f, 31.0f) + 0.2f;
+        CHECK(height(w, x, z) == height(ref, x, z));
+    }
+
+    t.holes = {{.min = {5.2f, 6.0f}, .max = {10.2f, 12.0f}, .cut_collider = true}};
+    e.set<ecs::Terrain>(t);
+    REQUIRE(w.sync_from_ecs(world).has_value());
+    CHECK(height(w, 8.0f, 9.0f) == -1000.0f); // cut
+    CHECK(height(w, 20.0f, 20.0f) > 90.0f);   // rebuilt from the raw samples
+}

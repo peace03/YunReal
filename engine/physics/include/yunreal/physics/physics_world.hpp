@@ -58,11 +58,15 @@ struct MeshColliderInstance {
     Mat4 transform{1.0f};
 };
 
+/// Jolt shapes cooked ahead of time by cook_mesh_colliders() / cook_heightfield() (opaque).
+struct CookedShapes;
+
 /// CPU collision source for a MeshRenderer key. Providers drop non-solid primitives (alpha MASK,
 /// transparent, transmission) before handing the geometry over.
 struct MeshColliderSource {
     std::vector<MeshColliderMesh> meshes;
     std::vector<MeshColliderInstance> instances;
+    std::shared_ptr<const CookedShapes> cooked{}; ///< optional; geometry above stays authoritative
 };
 
 /// Resolves a mesh key to collision geometry; nullptr = unavailable (the collider is skipped).
@@ -76,7 +80,13 @@ struct HeightfieldSource {
     u32 depth = 0;
     f32 spacing = 1.0f;
     std::vector<f32> heights;
+    std::shared_ptr<const CookedShapes> cooked{}; ///< optional; used while the terrain's collider holes match
 };
+
+/// Item 236: builds the shapes a PhysicsWorld would otherwise build in sync_from_ecs(), so a loading
+/// worker pays for it. Thread-safe and world-independent; the shapes are identical either way.
+void cook_mesh_colliders(MeshColliderSource& source, bool mesh, bool convex);
+[[nodiscard]] Result<void> cook_heightfield(HeightfieldSource& source, const ecs::Terrain& terrain);
 
 /// Resolves a Terrain to its heights; nullptr = unavailable (no collider is created).
 using HeightfieldProvider =

@@ -1,6 +1,7 @@
 #include "runtime_internal.hpp"
 
 #include "yunreal/core/log.hpp"
+#include "yunreal/core/profile.hpp"
 #include "yunreal/ecs/components.hpp"
 
 #include <algorithm>
@@ -434,8 +435,11 @@ Result<ecs::SceneDocument> EngineRuntime::Impl::activate_scene(
         active_settings.fixed_dt = config.fixed_dt;
         active_settings.seed = config.seed;
     }
+    YR_PROFILE_ZONE(zone_ibl, "level_ibl");
     sync_environment_ibl(device.get(), pbr_initialized, pbr_pipeline, ibl, active_scene_dir,
                          active_settings.environment_hdri);
+    zone_ibl.end();
+    YR_PROFILE_ZONE(zone_effects, "level_effects");
 #ifdef YR_RUNTIME_HAS_PHASE3
     // A new scene never inherits particles. Build the particle GPU state now when the scene has
     // any emitter (even a disabled one), so lighting it later does not stall a frame on shaders.
@@ -463,15 +467,20 @@ Result<ecs::SceneDocument> EngineRuntime::Impl::activate_scene(
     }
 #endif
 
+    zone_effects.end();
+
     if (config.enable_hot_reload) {
         scene_mgr.watch_file(scene_path);
     }
 
+    YR_PROFILE_ZONE(zone_physics, "level_physics");
     if (auto p_res = reinit_physics_for_scene(active_settings.gravity, active_settings.fixed_dt);
         !p_res) {
         return std::unexpected(p_res.error());
     }
+    zone_physics.end();
 
+    YR_PROFILE_SCOPE("level_audio_scripts");
 #ifdef YR_RUNTIME_HAS_PHASE3
     if (audio_initialized) {
         if (auto a_res = sync_audio(audio_engine, world); !a_res) {

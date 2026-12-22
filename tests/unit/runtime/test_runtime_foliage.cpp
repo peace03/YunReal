@@ -7,6 +7,7 @@
 #include "yunreal/core/log.hpp"
 #include "yunreal/asset/mesh_loader.hpp"
 #include "yunreal/ecs/components.hpp"
+#include "yunreal/physics/physics_world.hpp"
 #include "yunreal/runtime/engine_runtime.hpp"
 
 #include <algorithm>
@@ -215,6 +216,75 @@ TEST_CASE("Runtime: a Terrain FoliageField renders GPU-driven foliage with wind"
     CHECK_FALSE(has_pass(hidden->passes, "foliage_"));
     CHECK_FALSE(hidden->foliage.valid);
     CHECK(hidden->validation_errors == 0u);
+}
+
+TEST_CASE("Runtime: a scene transition builds terrain, foliage and collider like a direct load",
+          "[runtime][foliage][terrain][world_stream][gpu]") {
+    TempDirGuard tmp;
+    write_plant_gltf(tmp.dir / "plant.gltf");
+    std::string heights; // a ramp along x: 0 .. 0.5 of height_scale
+    for (unsigned i = 0; i < 129u * 129u; ++i) {
+        const unsigned h = (i % 129u) * 256u;
+        heights += static_cast<char>(h & 0xFFu);
+        heights += static_cast<char>(h >> 8u);
+    }
+    write_file(tmp.dir / "height.r16", heights);
+    write_file(tmp.dir / "empty.yun.scene.json", R"({ "version": "1.0", "entities": [
+    { "id": "Cam", "components": { "Transform": {}, "Camera": { "primary": true } } } ] })");
+    write_file(tmp.dir / "scene.yun.scene.json", R"({ "version": "1.0", "entities": [
+    { "id": "Cam", "components": { "Transform": { "position": [0, 12, 30], "rotation_euler_deg": [-10, 0, 0] },
+        "Camera": { "fov_deg": 60.0, "far_plane": 1000.0, "primary": true } } },
+    { "id": "Ground", "components": { "Transform": { "position": [-64, 0, -64] },
+      "Terrain": { "heightmap": "height.r16", "heightmap_width": 129, "heightmap_height": 129,
+                   "sample_spacing_m": 1.0, "height_scale": 10.0, "layers": [ {} ] },
+      "FoliageField": { "seed": 3, "species": [ { "mesh": "plant.gltf", "density_per_m2": 0.3,
+                        "impostor_distance_m": 40.0, "min_height_m": -1.0 } ] } } } ] })");
+    struct Seen {
+        yr::u32 instances = 0;
+        std::vector<yr::f32> ground;
+    };
+    const auto look = [&](bool transition, Seen& out) {
+        yr::runtime::EngineRuntime rt;
+        if (!rt.initialize({.headless = true, .enable_validation = true, .enable_rhi = true, .enable_physics = true,
+                            .enable_audio = false, .enable_animation = false, .enable_scripts = false,
+                            .enable_particles = false, .enable_hot_reload = false, .width = 160, .height = 96})) {
+            return false;
+        }
+        if (transition) {
+            REQUIRE(rt.load_scene_file(tmp.dir / "empty.yun.scene.json").has_value());
+            REQUIRE(rt.render_frame().has_value());
+            REQUIRE(rt.begin_scene_transition({.scene_path = (tmp.dir / "scene.yun.scene.json").string(),
+                                               .cover = yr::world_stream::CoverMode::Fade, .fade_s = 0.0f})
+                        .has_value());
+            const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(60);
+            while (rt.scene_transition().active && std::chrono::steady_clock::now() < deadline) {
+                REQUIRE(rt.render_frame().has_value());
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+            REQUIRE(rt.scene_transition().phase == yr::world_stream::TransitionPhase::Completed);
+        } else {
+            REQUIRE(rt.load_scene_file(tmp.dir / "scene.yun.scene.json").has_value());
+        }
+        auto r = rt.profile_frame(2);
+        for (int i = 0; i < 8 && r && !r->foliage.valid; ++i) r = rt.profile_frame(1);
+        REQUIRE(r.has_value());
+        CHECK(r->validation_errors == 0u);
+        out.instances = r->foliage.total_instances;
+        const auto* pw = rt.physics_world();
+        REQUIRE(pw != nullptr);
+        for (float x = -60.0f; x < 60.0f; x += 7.3f) {
+            const auto hit = pw->raycast(yr::Vec3(x, 100.0f, 0.4f * x), yr::Vec3(0.0f, -1.0f, 0.0f), 300.0f);
+            REQUIRE(hit.has_value());
+            out.ground.push_back(hit->point.y);
+        }
+        return true;
+    };
+    Seen direct, streamed;
+    if (!look(false, direct)) SKIP("Headless Vulkan runtime unavailable");
+    REQUIRE(look(true, streamed));
+    CHECK(direct.instances > 0u);
+    CHECK(streamed.instances == direct.instances);
+    CHECK(streamed.ground == direct.ground);
 }
 
 TEST_CASE("Runtime: FoliageField placements from scene JSON and scene.patch", "[runtime][foliage][gpu][placements]") {

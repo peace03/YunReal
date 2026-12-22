@@ -126,7 +126,23 @@ void cut_holes(std::vector<float>& samples, u32 count, const HeightfieldSource& 
     return result.Get();
 }
 
+[[nodiscard]] std::vector<std::array<f32, 4>> cut_rects(const ecs::Terrain& t) {
+    std::vector<std::array<f32, 4>> out;
+    for (const ecs::TerrainHole& h : collider_cuts(t)) out.push_back({h.min[0], h.min[1], h.max[0], h.max[1]});
+    return out;
+}
+
 } // namespace
+
+Result<void> cook_heightfield(HeightfieldSource& source, const ecs::Terrain& terrain) {
+    auto out = std::make_shared<CookedShapes>(); // registers the Jolt types first
+    auto shape = build_heightfield(source, collider_cuts(terrain));
+    if (!shape) return std::unexpected(shape.error());
+    out->heightfield = *shape;
+    out->cuts = cut_rects(terrain);
+    source.cooked = std::move(out);
+    return {};
+}
 
 void PhysicsWorld::set_heightfield_provider(HeightfieldProvider provider) {
     impl_->heightfield_provider = std::move(provider);
@@ -182,7 +198,9 @@ std::optional<Error> PhysicsWorld::Impl::sync_terrains(ecs::World& world, u32& c
                           .detail = terrain.heightmap});
             return;
         }
-        auto shape = build_heightfield(*source, collider_cuts(terrain));
+        const bool cooked = source->cooked && source->cooked->heightfield != nullptr && source->cooked->cuts == cut_rects(terrain);
+        auto shape = cooked ? Result<JPH::ShapeRefC>(source->cooked->heightfield)
+                            : build_heightfield(*source, collider_cuts(terrain));
         if (!shape) {
             fail(e, shape.error());
             return;

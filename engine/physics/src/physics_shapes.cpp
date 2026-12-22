@@ -101,8 +101,12 @@ Result<JPH::ShapeRefC> PhysicsWorld::Impl::build_model_shape(const std::string& 
         }
         CachedModelShape cached;
         cached.instances = source->instances;
-        for (const MeshColliderMesh& mesh : source->meshes) {
-            cached.meshes.push_back(convex ? build_convex(mesh) : build_mesh(mesh));
+        if (source->cooked && (convex ? source->cooked->has_convex : source->cooked->has_mesh)) {
+            cached.meshes = convex ? source->cooked->convex : source->cooked->mesh;
+        } else {
+            for (const MeshColliderMesh& mesh : source->meshes) {
+                cached.meshes.push_back(convex ? build_convex(mesh) : build_mesh(mesh));
+            }
         }
         it = shape_cache.emplace(cache_key, std::move(cached)).first;
     }
@@ -168,6 +172,17 @@ Result<void> PhysicsWorld::prepare_mesh_shape(std::string_view mesh_key, const M
     }
     release_jolt_global();
     return {};
+}
+
+void cook_mesh_colliders(MeshColliderSource& source, bool mesh, bool convex) {
+    auto out = std::make_shared<CookedShapes>();
+    out->has_mesh = mesh;
+    out->has_convex = convex;
+    for (const MeshColliderMesh& m : source.meshes) {
+        if (mesh) out->mesh.push_back(build_mesh(m));
+        if (convex) out->convex.push_back(build_convex(m));
+    }
+    source.cooked = std::move(out);
 }
 
 void PhysicsWorld::release_mesh_shape(std::string_view mesh_key, bool convex) {

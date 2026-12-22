@@ -143,6 +143,8 @@ Result<void> EngineRuntime::Impl::swap_level() {
     ws.staged_models.clear();
     ws.touched_textures.clear();
     texture_touch = &ws.touched_textures;
+    terrain_prefetch = std::move(ws.terrain);
+    foliage_prefetch = std::move(ws.foliage);
     ws.stats.retire_ms = ms_since(t0);
 
     t0 = Clock::now();

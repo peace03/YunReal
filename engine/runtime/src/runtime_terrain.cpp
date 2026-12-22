@@ -111,7 +111,7 @@ constexpr std::array<u8, 4> kDefaultOrm{255, 230, 0, 255};     // no occlusion, 
 
 /// GPU assets depend only on these inputs; material scalars are refreshed every frame.
 /// No entity id: scene.patch recreates every entity (new ids) without changing any of them.
-[[nodiscard]] std::string asset_signature(const std::filesystem::path& scene_dir, const ecs::Terrain& t) {
+[[nodiscard]] std::string asset_signature(const std::filesystem::path& scene_dir, const ecs::Terrain& t) { // terrain_signature()
     std::string s = detail::path_to_utf8(scene_dir) + '|' + t.heightmap + '|' +
                     std::to_string(t.heightmap_width) + 'x' + std::to_string(t.heightmap_height) + '|' +
                     std::to_string(t.height_scale) + '|' + std::to_string(t.height_offset) + '|' + t.macro_albedo +
@@ -133,35 +133,16 @@ constexpr std::array<u8, 4> kDefaultOrm{255, 230, 0, 255};     // no occlusion, 
 
 class TerrainBuilder {
 public:
-    TerrainBuilder(rhi::IRhiDevice& device, const std::filesystem::path& scene_dir, std::vector<rhi::TextureHandle>& owned,
-                   bool compress_layers = false)
-        : device_(device), scene_dir_(scene_dir), owned_(owned), compress_layers_(compress_layers) {}
+    TerrainBuilder(TerrainCpu& out, const std::filesystem::path& scene_dir, bool compress_layers)
+        : out_(out), scene_dir_(scene_dir), compress_layers_(compress_layers) {}
 
-    /// GPU bytes of every texture created so far (mips included) and of the layer arrays alone.
-    [[nodiscard]] u64 bytes() const noexcept { return bytes_; }
-    [[nodiscard]] u64 layer_bytes() const noexcept { return layer_bytes_; }
-
-    Result<rhi::TextureHandle> heights(const std::vector<f32>& values, u32 w, u32 d) {
-        auto tex = device_.create_texture({.width = w, .height = d, .format = rhi::Format::R32_FLOAT,
-                                           .debug_name = "terrain_heights"});
-        if (!tex) return std::unexpected(tex.error());
-        owned_.push_back(*tex);
-        auto bytes = std::span<const u8>(reinterpret_cast<const u8*>(values.data()), values.size() * sizeof(f32));
-        bytes_ += bytes.size();
-        if (auto r = device_.upload_texture(*tex, bytes); !r) return std::unexpected(r.error());
-        return *tex;
+    rhi::TextureHandle heights(const std::vector<f32>& values, u32 w, u32 d) {
+        return single(values, {.width = w, .height = d, .format = rhi::Format::R32_FLOAT, .debug_name = "terrain_heights"});
     }
 
     /// Item 213 control map: R32_UINT, one texel per height sample, no mips (Load only).
-    Result<rhi::TextureHandle> control(const std::vector<u32>& texels, u32 w, u32 d) {
-        auto tex = device_.create_texture({.width = w, .height = d, .format = rhi::Format::R32_UINT,
-                                           .debug_name = "terrain_control_map"});
-        if (!tex) return std::unexpected(tex.error());
-        owned_.push_back(*tex);
-        auto bytes = std::span<const u8>(reinterpret_cast<const u8*>(texels.data()), texels.size() * sizeof(u32));
-        bytes_ += bytes.size();
-        if (auto r = device_.upload_texture(*tex, bytes); !r) return std::unexpected(r.error());
-        return *tex;
+    rhi::TextureHandle control(const std::vector<u32>& texels, u32 w, u32 d) {
+        return single(texels, {.width = w, .height = d, .format = rhi::Format::R32_UINT, .debug_name = "terrain_control_map"});
     }
 
     Result<asset::ImageRgba8> image(std::string_view key) {
@@ -174,35 +155,49 @@ public:
     Result<rhi::TextureHandle> texture(std::string_view key, bool srgb) {
         auto img = image(key);
         if (!img) return std::unexpected(img.error());
-        return upload_array({asset::generate_mip_chain(*img, srgb)}, srgb, "terrain_texture");
+        return record_array({asset::generate_mip_chain(*img, srgb)}, srgb, "terrain_texture");
     }
 
     /// One Texture2DArray slice per layer (>= 2 slices so the view stays an array).
-    Result<rhi::TextureHandle> layer_array(std::vector<asset::ImageRgba8> slices, bool srgb, const char* name) {
+    rhi::TextureHandle layer_array(std::vector<asset::ImageRgba8> slices, bool srgb, const char* name) {
         while (slices.size() < 2u) slices.push_back(slices.back());
         std::vector<std::vector<asset::ImageRgba8>> mips;
         for (const auto& s : slices) mips.push_back(asset::generate_mip_chain(s, srgb));
-        const u64 before = bytes_;
-        auto tex = upload_array(mips, srgb, name, compress_layers_);
-        layer_bytes_ += bytes_ - before;
+        const u64 before = out_.bytes;
+        const auto tex = record_array(std::move(mips), srgb, name, compress_layers_);
+        out_.layer_bytes += out_.bytes - before;
         return tex;
     }
 
 private:
+    /// Handle of the texture recorded last: its index in TerrainCpu::textures (remapped after the upload).
+    rhi::TextureHandle record(TerrainCpu::Texture tex) {
+        for (const auto& u : tex.uploads) out_.bytes += u.bytes.size();
+        out_.textures.push_back(std::move(tex));
+        return {.index = static_cast<u32>(out_.textures.size() - 1u), .generation = 1u};
+    }
+
+    template <class T>
+    rhi::TextureHandle single(const std::vector<T>& texels, rhi::TextureDesc desc) {
+        const auto* p = reinterpret_cast<const u8*>(texels.data());
+        TerrainCpu::Texture tex{.desc = std::move(desc), .uploads = {}};
+        tex.uploads.push_back({.bytes = std::vector<u8>(p, p + texels.size() * sizeof(T))});
+        return record(std::move(tex));
+    }
+
     /// `compress`: the sRGB array (albedo + height in alpha) as BC3, the linear ones (normal, ORM) as BC1.
     // ponytail: BC1 normals band slightly; BC5 + z reconstruction in the shader if that shows.
-    Result<rhi::TextureHandle> upload_array(const std::vector<std::vector<asset::ImageRgba8>>& slices, bool srgb,
-                                            const char* name, bool compress = false) {
+    rhi::TextureHandle record_array(std::vector<std::vector<asset::ImageRgba8>> slices, bool srgb, const char* name,
+                                    bool compress = false) {
         const auto& base = slices.front().front();
         const rhi::Format format = compress ? (srgb ? rhi::Format::BC3_SRGB : rhi::Format::BC1_UNORM)
                                             : (srgb ? rhi::Format::RGBA8_SRGB : rhi::Format::RGBA8_UNORM);
-        auto tex = device_.create_texture({.width = base.width, .height = base.height,
-                                           .mip_levels = static_cast<u32>(slices.front().size()),
-                                           .format = format,
-                                           .debug_name = name,
-                                           .array_size = slices.size() > 1u ? static_cast<u32>(slices.size()) : 1u});
-        if (!tex) return std::unexpected(tex.error());
-        owned_.push_back(*tex);
+        TerrainCpu::Texture tex{.desc = {.width = base.width, .height = base.height,
+                                         .mip_levels = static_cast<u32>(slices.front().size()),
+                                         .format = format,
+                                         .debug_name = name,
+                                         .array_size = slices.size() > 1u ? static_cast<u32>(slices.size()) : 1u},
+                                .uploads = {}};
         std::vector<std::vector<std::vector<u8>>> blocks(compress ? slices.size() : 0u);
         std::for_each(std::execution::par, blocks.begin(), blocks.end(), [&](std::vector<std::vector<u8>>& out) {
             const auto& chain = slices[static_cast<usize>(&out - blocks.data())];
@@ -210,23 +205,16 @@ private:
         });
         for (u32 s = 0; s < slices.size(); ++s) {
             for (u32 level = 0; level < slices[s].size(); ++level) {
-                const std::span<const u8> payload = compress ? std::span<const u8>(blocks[s][level])
-                                                             : std::span<const u8>(slices[s][level].pixels);
-                if (auto r = device_.upload_texture_slice(*tex, payload, level, s); !r) {
-                    return std::unexpected(r.error());
-                }
-                bytes_ += payload.size();
+                tex.uploads.push_back({.bytes = std::move(compress ? blocks[s][level] : slices[s][level].pixels),
+                                       .level = level, .slice = s});
             }
         }
-        return *tex;
+        return record(std::move(tex));
     }
 
-    rhi::IRhiDevice& device_;
+    TerrainCpu& out_;
     const std::filesystem::path& scene_dir_;
-    std::vector<rhi::TextureHandle>& owned_;
     bool compress_layers_ = false;
-    u64 bytes_ = 0;
-    u64 layer_bytes_ = 0;
 };
 
 [[nodiscard]] asset::ImageRgba8 solid(u32 res, std::array<u8, 4> c) {
@@ -259,9 +247,7 @@ Result<render::PbrTerrainData> build_terrain(TerrainBuilder& b, const std::files
     const auto [mn, mx] = std::minmax_element(values->begin(), values->end());
     d.min_height = *mn;
     d.max_height = *mx;
-    auto heights = b.heights(*values, d.width, d.depth);
-    if (!heights) return std::unexpected(heights.error());
-    d.heights = *heights;
+    d.heights = b.heights(*values, d.width, d.depth);
     zone_heights.end();
 
     // Layer textures may differ in size: every slice of the three Texture2DArrays is resampled to the
@@ -293,16 +279,10 @@ Result<render::PbrTerrainData> build_terrain(TerrainBuilder& b, const std::files
         orm.push_back(fit_layer(s[2], res, kDefaultOrm));
     }
     zone_layers.end();
-    YR_PROFILE_ZONE(zone_arrays, "terrain_layer_upload");
-    auto ah = b.layer_array(std::move(albedo), true, "terrain_layer_albedo_height");
-    auto nm = b.layer_array(std::move(normal), false, "terrain_layer_normal");
-    auto om = b.layer_array(std::move(orm), false, "terrain_layer_orm");
-    if (!ah) return std::unexpected(ah.error());
-    if (!nm) return std::unexpected(nm.error());
-    if (!om) return std::unexpected(om.error());
-    d.layer_albedo_height = *ah;
-    d.layer_normal = *nm;
-    d.layer_orm = *om;
+    YR_PROFILE_ZONE(zone_arrays, "terrain_layer_encode");
+    d.layer_albedo_height = b.layer_array(std::move(albedo), true, "terrain_layer_albedo_height");
+    d.layer_normal = b.layer_array(std::move(normal), false, "terrain_layer_normal");
+    d.layer_orm = b.layer_array(std::move(orm), false, "terrain_layer_orm");
     zone_arrays.end();
     YR_PROFILE_ZONE(zone_maps, "terrain_maps");
     if (control) {
@@ -312,9 +292,7 @@ Result<render::PbrTerrainData> build_terrain(TerrainBuilder& b, const std::files
             log_warn("Terrain control_map references layer " + std::to_string(map->max_layer) + " of " +
                      std::to_string(t.layers.size()) + " (missing layers are skipped).");
         }
-        auto tex = b.control(map->texels, d.width, d.depth);
-        if (!tex) return std::unexpected(tex.error());
-        d.control_map = *tex;
+        d.control_map = b.control(map->texels, d.width, d.depth);
         d.control_holes = map->has_holes;
     }
     for (usize i = 0; !control && i < t.splatmaps.size(); ++i) {
@@ -357,6 +335,50 @@ std::unique_ptr<vt::VtStreamer> open_terrain_vt(rhi::IRhiDevice& device, const s
 }
 
 } // namespace
+
+std::string detail::terrain_signature(const std::filesystem::path& scene_dir, const ecs::Terrain& t) {
+    return asset_signature(scene_dir, t);
+}
+
+Result<TerrainCpu> detail::prepare_terrain_cpu(const std::filesystem::path& scene_dir, const ecs::Terrain& t, bool bc) {
+    TerrainCpu out;
+    TerrainBuilder builder(out, scene_dir, bc);
+    auto data = build_terrain(builder, scene_dir, t);
+    if (!data) return std::unexpected(data.error());
+    out.data = *data;
+    return out;
+}
+
+Result<bool> EngineRuntime::Impl::upload_terrain_step(TerrainPrefetch& p) {
+    if (p.uploaded) return true;
+    if (!p.cpu || !*p.cpu) return make_error(ErrorCode::InvalidArgument, "Terrain is not prepared.");
+    TerrainCpu& c = **p.cpu;
+    if (c.next_texture < c.textures.size()) {
+        TerrainCpu::Texture& tex = c.textures[c.next_texture];
+        if (c.next_upload == 0u) {
+            auto created = device->create_texture(tex.desc);
+            if (!created) return std::unexpected(created.error());
+            p.owned.push_back(*created);
+        }
+        TerrainCpu::Upload& u = tex.uploads[c.next_upload];
+        if (auto r = device->upload_texture_slice(p.owned.back(), u.bytes, u.level, u.slice); !r) {
+            return std::unexpected(r.error());
+        }
+        u.bytes = {}; // staged by the device
+        if (++c.next_upload == tex.uploads.size()) {
+            ++c.next_texture;
+            c.next_upload = 0;
+        }
+        return false;
+    }
+    render::PbrTerrainData& d = c.data;
+    for (rhi::TextureHandle* h : {&d.heights, &d.control_map, &d.splatmaps[0], &d.splatmaps[1], &d.layer_albedo_height,
+                                  &d.layer_normal, &d.layer_orm, &d.macro_albedo, &d.macro_normal}) {
+        if (h->is_valid()) *h = p.owned[h->index];
+    }
+    p.uploaded = true;
+    return true;
+}
 
 void EngineRuntime::Impl::destroy_terrain_gpu() {
     rendered_terrain.reset();
@@ -403,11 +425,27 @@ void EngineRuntime::Impl::update_terrain_render() {
         ++terrain_build_count;
         const bool bc = detail::terrain_use_bc(terrain->compress_layers, device->capabilities().bc_compression_supported,
                                                warned_terrain_bc);
-        TerrainBuilder builder(*device, active_scene_dir, terrain_gpu.owned, bc);
-        auto built = build_terrain(builder, active_scene_dir, *terrain);
+        // Item 236: a level transition prepared (and mostly uploaded) this terrain already.
+        std::shared_ptr<TerrainPrefetch> pre = std::move(terrain_prefetch);
+        terrain_prefetch.reset();
+        if (!pre || !pre->cpu || pre->signature != asset_signature(active_scene_dir, *terrain)) {
+            if (pre) {
+                device->wait_idle();
+                for (const auto t : pre->owned) device->destroy_texture(t);
+            }
+            pre = std::make_shared<TerrainPrefetch>();
+            pre->cpu = detail::prepare_terrain_cpu(active_scene_dir, *terrain, bc);
+        }
+        Result<void> built;
+        if (!*pre->cpu) built = std::unexpected(pre->cpu->error());
+        while (built && !pre->uploaded) {
+            if (auto step = upload_terrain_step(*pre); !step) built = std::unexpected(step.error());
+        }
+        terrain_gpu.owned = std::move(pre->owned);
         if (built) {
-            terrain_gpu.data = *built;
-            terrain_gpu.texture_bytes = builder.bytes();
+            const TerrainCpu& cpu = **pre->cpu;
+            terrain_gpu.data = cpu.data;
+            terrain_gpu.texture_bytes = cpu.bytes;
             if (!terrain->virtual_texture_pack.empty()) {
                 terrain_gpu.vt = open_terrain_vt(*device, active_scene_dir, terrain->virtual_texture_pack);
             }
@@ -419,7 +457,7 @@ void EngineRuntime::Impl::update_terrain_render() {
             char line[192];
             std::snprintf(line, sizeof(line), "Terrain GPU textures: %.1f MiB (layer arrays %.1f MiB %s, SVT cache %.1f MiB)",
                           static_cast<f64>(terrain_gpu.texture_bytes) / 1048576.0,
-                          static_cast<f64>(builder.layer_bytes()) / 1048576.0,
+                          static_cast<f64>(cpu.layer_bytes) / 1048576.0,
                           bc ? "BC3/BC1" : "RGBA8", static_cast<f64>(vt_bytes) / 1048576.0);
             log_info(line);
         } else {

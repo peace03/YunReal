@@ -32,48 +32,6 @@ namespace {
     return out;
 }
 
-/// Scatter and asset inputs; everything else (LOD distances, wind weights) is refreshed per frame.
-/// No entity id: scene.patch recreates every entity (new ids) without changing any of them.
-[[nodiscard]] std::string foliage_signature(const std::filesystem::path& scene_dir, const ecs::Transform& tr,
-                                            const ecs::Terrain& t, const ecs::FoliageField& f) {
-    std::string s = detail::path_to_utf8(scene_dir) + '|' + t.heightmap + '|' +
-                    std::to_string(t.heightmap_width) + 'x' + std::to_string(t.heightmap_height) + '|' +
-                    std::to_string(t.height_scale) + '|' + std::to_string(t.height_offset) + '|' +
-                    std::to_string(t.sample_spacing_m) + '|' + std::to_string(f.seed) + '|' +
-                    std::to_string(f.max_instances);
-    for (const f32 v : {tr.position[0], tr.position[1], tr.position[2], f.area_min[0], f.area_min[1], f.area_max[0],
-                        f.area_max[1]}) {
-        s += '|' + std::to_string(v);
-    }
-    for (const auto& m : f.placement_masks.empty() ? t.splatmaps : f.placement_masks) s += '|' + m;
-    s += f.placement_masks.empty() ? "|splat" : "|mask";
-    if (f.respect_holes) {
-        for (const auto& h : foliage_holes(t)) {
-            for (const f32 v : h) s += ',' + std::to_string(v);
-        }
-    }
-    for (const auto& sp : f.species) {
-        s += '#' + sp.mesh + ',' + sp.lod1_mesh + ',' + sp.material + ',' + std::to_string(sp.impostor_distance_m > 0.0f);
-        for (const auto& o : sp.part_materials) s += ",pm:" + o.part + '=' + o.material;
-        for (const f32 v : {sp.density_per_m2, sp.min_scale, sp.max_scale, sp.min_height_m, sp.max_height_m,
-                            sp.min_normal_y, sp.min_splat_weight, sp.ground_radius_m, sp.sink_m, sp.area_min[0],
-                            sp.area_min[1], sp.area_max[0], sp.area_max[1]}) {
-            s += ',' + std::to_string(v);
-        }
-        s += ',' + std::to_string(sp.splat_layer);
-        // Placements: FNV-1a over their bytes (lists can be large).
-        u64 h = 1469598103934665603ull;
-        for (const ecs::FoliagePlacement& p : sp.placements) {
-            const std::array<f32, 5> v{p.position[0], p.position[1], p.position[2], p.yaw_deg, p.scale};
-            const auto* bytes = reinterpret_cast<const u8*>(v.data());
-            for (usize i = 0; i < sizeof(v); ++i) h = (h ^ bytes[i]) * 1099511628211ull;
-        }
-        s += ",p" + std::to_string(sp.placements.size()) + ':' + std::to_string(h) +
-             (sp.placements_on_terrain ? "t" : "o");
-    }
-    return s;
-}
-
 [[nodiscard]] render::FoliageBounds mesh_bounds(const asset::MeshAsset& m) {
     Vec3 lo(std::numeric_limits<f32>::max());
     Vec3 hi(std::numeric_limits<f32>::lowest());
@@ -307,18 +265,58 @@ Result<render::PbrFoliageMesh> EngineRuntime::Impl::upload_foliage_mesh(const st
     return out;
 }
 
-Result<void> EngineRuntime::Impl::build_foliage(const ecs::Transform& tr, const ecs::Terrain& t,
-                                                const ecs::FoliageField& f) {
-    if (f.species.empty() || f.species.size() > render::kMaxFoliageSpecies || f.placement_masks.size() > 2u) {
-        return make_error(ErrorCode::InvalidArgument, "FoliageField needs 1-16 species and at most 2 placement masks.");
+/// Scatter and asset inputs; everything else (LOD distances, wind weights) is refreshed per frame.
+/// No entity id: scene.patch recreates every entity (new ids) without changing any of them.
+std::string detail::foliage_signature(const std::filesystem::path& scene_dir, const ecs::Transform& tr,
+                                            const ecs::Terrain& t, const ecs::FoliageField& f) {
+    std::string s = detail::path_to_utf8(scene_dir) + '|' + t.heightmap + '|' +
+                    std::to_string(t.heightmap_width) + 'x' + std::to_string(t.heightmap_height) + '|' +
+                    std::to_string(t.height_scale) + '|' + std::to_string(t.height_offset) + '|' +
+                    std::to_string(t.sample_spacing_m) + '|' + std::to_string(f.seed) + '|' +
+                    std::to_string(f.max_instances);
+    for (const f32 v : {tr.position[0], tr.position[1], tr.position[2], f.area_min[0], f.area_min[1], f.area_max[0],
+                        f.area_max[1]}) {
+        s += '|' + std::to_string(v);
     }
+    for (const auto& m : f.placement_masks.empty() ? t.splatmaps : f.placement_masks) s += '|' + m;
+    s += f.placement_masks.empty() ? "|splat" : "|mask";
+    if (f.respect_holes) {
+        for (const auto& h : foliage_holes(t)) {
+            for (const f32 v : h) s += ',' + std::to_string(v);
+        }
+    }
+    for (const auto& sp : f.species) {
+        s += '#' + sp.mesh + ',' + sp.lod1_mesh + ',' + sp.material + ',' + std::to_string(sp.impostor_distance_m > 0.0f);
+        for (const auto& o : sp.part_materials) s += ",pm:" + o.part + '=' + o.material;
+        for (const f32 v : {sp.density_per_m2, sp.min_scale, sp.max_scale, sp.min_height_m, sp.max_height_m,
+                            sp.min_normal_y, sp.min_splat_weight, sp.ground_radius_m, sp.sink_m, sp.area_min[0],
+                            sp.area_min[1], sp.area_max[0], sp.area_max[1]}) {
+            s += ',' + std::to_string(v);
+        }
+        s += ',' + std::to_string(sp.splat_layer);
+        // Placements: FNV-1a over their bytes (lists can be large).
+        u64 h = 1469598103934665603ull;
+        for (const ecs::FoliagePlacement& p : sp.placements) {
+            const std::array<f32, 5> v{p.position[0], p.position[1], p.position[2], p.yaw_deg, p.scale};
+            const auto* bytes = reinterpret_cast<const u8*>(v.data());
+            for (usize i = 0; i < sizeof(v); ++i) h = (h ^ bytes[i]) * 1099511628211ull;
+        }
+        s += ",p" + std::to_string(sp.placements.size()) + ':' + std::to_string(h) +
+             (sp.placements_on_terrain ? "t" : "o");
+    }
+    return s;
+}
+
+Result<render::foliage::ScatterResult> detail::prepare_foliage_scatter(const std::filesystem::path& scene_dir,
+                                                                       const ecs::Transform& tr, const ecs::Terrain& t,
+                                                                       const ecs::FoliageField& f) {
     YR_PROFILE_ZONE(zone_inputs, "foliage_load_inputs");
-    auto heights = detail::load_terrain_heights(active_scene_dir, t);
+    auto heights = detail::load_terrain_heights(scene_dir, t);
     if (!heights) return std::unexpected(heights.error());
     std::vector<asset::ImageRgba8> splat_images;
     // Placement masks replace the rendering splat maps for the splat_layer rule.
     for (const auto& key : f.placement_masks.empty() ? t.splatmaps : f.placement_masks) {
-        std::filesystem::path path = detail::resolve_scene_asset_path(active_scene_dir, key);
+        std::filesystem::path path = detail::resolve_scene_asset_path(scene_dir, key);
         auto img = asset::load_image_rgba8(detail::path_to_utf8(path.empty() ? detail::path_from_utf8(key) : path));
         if (!img) return std::unexpected(img.error());
         splat_images.push_back(std::move(*img));
@@ -350,10 +348,27 @@ Result<void> EngineRuntime::Impl::build_foliage(const ecs::Transform& tr, const 
     }
     zone_inputs.end();
     YR_PROFILE_ZONE(zone_scatter, "foliage_scatter");
-    const auto scattered = render::foliage::scatter_foliage(
+    return render::foliage::scatter_foliage(
         scatter_field, {.heights = *heights, .width = t.heightmap_width, .depth = t.heightmap_height,
             .spacing_m = t.sample_spacing_m, .origin = tr.position, .holes = holes},
         splats);
+}
+
+Result<void> EngineRuntime::Impl::build_foliage(const ecs::Transform& tr, const ecs::Terrain& t,
+                                                const ecs::FoliageField& f) {
+    if (f.species.empty() || f.species.size() > render::kMaxFoliageSpecies || f.placement_masks.size() > 2u) {
+        return make_error(ErrorCode::InvalidArgument, "FoliageField needs 1-16 species and at most 2 placement masks.");
+    }
+    Result<render::foliage::ScatterResult> scatter_result;
+    if (foliage_prefetch && foliage_prefetch->scatter &&
+        foliage_prefetch->signature == detail::foliage_signature(active_scene_dir, tr, t, f)) {
+        scatter_result = std::move(*foliage_prefetch->scatter); // item 236: done while the level loaded
+        foliage_prefetch->scatter.reset();
+    } else {
+        scatter_result = detail::prepare_foliage_scatter(active_scene_dir, tr, t, f);
+    }
+    if (!scatter_result) return std::unexpected(scatter_result.error());
+    const render::foliage::ScatterResult& scattered = *scatter_result;
     // max_instances thins every species uniformly (and coarsens the grid of very dense ones first):
     // say so instead of silently drawing a sparser field than the scene asks for.
     for (usize i = 0; i < scattered.budget.size(); ++i) {
@@ -368,7 +383,6 @@ Result<void> EngineRuntime::Impl::build_foliage(const ecs::Transform& tr, const 
                              i, f.species[i].mesh, f.species[i].density_per_m2, std::lround(kept * 100.0),
                              f.max_instances, b.kept, b.requested));
     }
-    zone_scatter.end();
     render::PbrFoliageData& d = foliage_gpu.data;
     d.instance_count = static_cast<u32>(scattered.instances.size());
     if (d.instance_count > 0u) {
@@ -394,16 +408,23 @@ Result<void> EngineRuntime::Impl::build_foliage(const ecs::Transform& tr, const 
             if (!k->empty() && std::ranges::find(mesh_keys, *k) == mesh_keys.end()) mesh_keys.push_back(*k);
         }
     }
-    std::vector<std::future<detail::FoliageMeshCpu>> jobs;
-    for (const std::string& k : mesh_keys) {
-        auto model = get_or_upload_model(k);
+    std::vector<detail::FoliageMeshCpu> mesh_cpu(mesh_keys.size());
+    std::vector<std::pair<usize, std::future<detail::FoliageMeshCpu>>> jobs;
+    for (usize i = 0; i < mesh_keys.size(); ++i) {
+        auto model = get_or_upload_model(mesh_keys[i]);
         if (!model) return std::unexpected(model.error());
-        jobs.push_back(std::async(std::launch::async, detail::prepare_foliage_mesh_cpu, std::cref(**model)));
+        if (foliage_prefetch) {
+            const auto it = foliage_prefetch->meshes.find(mesh_keys[i]);
+            if (it != foliage_prefetch->meshes.end() && it->second) {
+                mesh_cpu[i] = std::move(*it->second);
+                foliage_prefetch->meshes.erase(it);
+                continue;
+            }
+        }
+        jobs.emplace_back(i, std::async(std::launch::async, detail::prepare_foliage_mesh_cpu, std::cref(**model)));
     }
-    std::vector<detail::FoliageMeshCpu> mesh_cpu;
-    mesh_cpu.reserve(jobs.size());
     try {
-        for (auto& j : jobs) mesh_cpu.push_back(j.get());
+        for (auto& [i, j] : jobs) mesh_cpu[i] = j.get();
     } catch (const std::exception& e) {
         return make_error(ErrorCode::OutOfMemory, std::string("Foliage mesh preparation failed: ") + e.what());
     }
@@ -505,7 +526,7 @@ void EngineRuntime::Impl::update_foliage_render() {
     }
     std::vector<std::string> files = field->placement_masks.empty() ? terrain->splatmaps : field->placement_masks;
     files.push_back(terrain->heightmap);
-    const std::string signature = foliage_signature(active_scene_dir, *tr, *terrain, *field) + '#' +
+    const std::string signature = detail::foliage_signature(active_scene_dir, *tr, *terrain, *field) + '#' +
                                   detail::file_stamp(foliage_files, active_scene_dir, files,
                                                      config.background_file_checks);
     if (signature != foliage_gpu.signature) {
