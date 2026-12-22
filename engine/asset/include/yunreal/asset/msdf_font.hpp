@@ -28,6 +28,9 @@ struct MsdfAtlasDesc {
     /// Two edges meet at a corner when their directions turn by more than 90 deg or |sin| exceeds
     /// this (0.141 = sin 3 rad, ~8 deg; msdfgen's default angle threshold).
     f32 corner_sin = 0.141f;
+    /// Optional multiplier on cell width relative to 'M' advance (1.0 = default monospace cell;
+    /// >1.0 gives room for wide CJK/proportional glyphs without clipping).
+    f32 width_scale = 1.0f;
 };
 
 struct MsdfAtlas {

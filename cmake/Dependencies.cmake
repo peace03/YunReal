@@ -581,3 +581,36 @@ endfunction()
 if(YR_ENABLE_AUDIO_GEN)
     yr_add_onnxruntime()
 endif()
+
+# ---------------------------------------------------------------------------
+# Item 235 (Phase G1-b): RmlUi 6.3 (MIT, THIRD_PARTY_LICENSES.md) for frontend UI.
+# Built static with RMLUI_FONT_ENGINE=none (zero FreeType dependency; engine/ui supplies a
+# custom Rml::FontEngineInterface backed by yr::asset MSDF + stb_truetype, all MIT),
+# RMLUI_THIRDPARTY_CONTAINERS=OFF (STL containers only), no Lua/SVG/Lottie/samples/tests.
+# ---------------------------------------------------------------------------
+option(YR_ENABLE_UI "Build yr_ui (RmlUi 6.3 MIT + MSDF) and yr_flow (item 235)" ON)
+if(YR_ENABLE_UI)
+    CPMAddPackage(
+        NAME RmlUi
+        GITHUB_REPOSITORY mikke89/RmlUi
+        GIT_TAG 6.3
+        OPTIONS
+            "BUILD_SHARED_LIBS OFF"
+            "RMLUI_FONT_ENGINE none"
+            "RMLUI_THIRDPARTY_CONTAINERS OFF"
+            "RMLUI_PRECOMPILED_HEADERS OFF"
+            "RMLUI_SAMPLES OFF"
+            "RMLUI_TESTS OFF"
+            "RMLUI_LUA_BINDINGS OFF"
+            "RMLUI_SVG_PLUGIN OFF"
+            "RMLUI_LOTTIE_PLUGIN OFF"
+            "RMLUI_TRACY_PROFILING OFF"
+    )
+    if(MSVC)
+        foreach(_yr_rmlui_target IN ITEMS rmlui_core rmlui_debugger)
+            if(TARGET ${_yr_rmlui_target})
+                target_compile_options(${_yr_rmlui_target} PRIVATE /W0 /WX-)
+            endif()
+        endforeach()
+    endif()
+endif()

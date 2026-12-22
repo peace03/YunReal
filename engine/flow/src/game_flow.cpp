@@ -1,0 +1,744 @@
+#include "yunreal/flow/game_flow.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdio>
+#include <glaze/glaze.hpp>
+
+namespace yr::flow {
+
+namespace {
+
+constexpr std::array<ScreenId, 7> kBuiltInScreens = {
+    ScreenId::Title,
+    ScreenId::SaveLoad,
+    ScreenId::Loading,
+    ScreenId::Gameplay,
+    ScreenId::Pause,
+    ScreenId::Settings,
+    ScreenId::Ending,
+};
+
+constexpr std::array<std::pair<u32, u32>, 4> kResolutions = {{
+    {1280u, 720u},
+    {1600u, 900u},
+    {1920u, 1080u},
+    {2560u, 1440u},
+}};
+
+constexpr std::array<const char*, 4> kLocales = {"ko", "en", "ja", "de"};
+
+[[nodiscard]] std::string pct_str(f32 v) {
+    return std::to_string(static_cast<int>(std::lround(std::clamp(v, 0.0f, 1.0f) * 100.0f))) + "%";
+}
+
+[[nodiscard]] std::string window_mode_str(platform::WindowMode m) {
+    switch (m) {
+        case platform::WindowMode::Borderless: return "borderless";
+        case platform::WindowMode::Fullscreen: return "fullscreen";
+        default: return "windowed";
+    }
+}
+
+[[nodiscard]] i32 priority_for(ScreenId id, usize stack_depth) noexcept {
+    if (id == ScreenId::Gameplay) return platform::input_priority::kMovement;
+    return platform::input_priority::kUi + static_cast<i32>(stack_depth);
+}
+
+} // namespace
+
+std::string_view screen_id_name(ScreenId id) noexcept {
+    switch (id) {
+        case ScreenId::Title: return "title";
+        case ScreenId::SaveLoad: return "saveload";
+        case ScreenId::Loading: return "loading";
+        case ScreenId::Gameplay: return "gameplay";
+        case ScreenId::Pause: return "pause";
+        case ScreenId::Settings: return "settings";
+        case ScreenId::Ending: return "ending";
+        case ScreenId::Custom: return "custom";
+    }
+    return "unknown";
+}
+
+ScreenId parse_screen_id(std::string_view name) noexcept {
+    if (name == "title") return ScreenId::Title;
+    if (name == "saveload" || name == "save_load") return ScreenId::SaveLoad;
+    if (name == "loading") return ScreenId::Loading;
+    if (name == "gameplay") return ScreenId::Gameplay;
+    if (name == "pause") return ScreenId::Pause;
+    if (name == "settings") return ScreenId::Settings;
+    if (name == "ending") return ScreenId::Ending;
+    return ScreenId::Custom;
+}
+
+std::string_view graphics_preset_name(GraphicsPreset preset) noexcept {
+    switch (preset) {
+        case GraphicsPreset::Low: return "Low";
+        case GraphicsPreset::Medium: return "Medium";
+        case GraphicsPreset::High: return "High";
+        case GraphicsPreset::Ultra: return "Ultra";
+    }
+    return "High";
+}
+
+Result<void> AtomicFlowTransaction::apply_context_and_audio(
+    IInputContextPort& input,
+    AudioSnapshotController& audio,
+    std::string_view next_context,
+    const AudioSnapshot& next_audio,
+    FlowTransactionStats* stats) {
+    const InputContextSnapshot prev_input = input.capture();
+    const AudioSnapshot prev_audio = audio.current();
+
+    const bool is_gameplay = (next_context == "gameplay");
+    Result<void> in_res = is_gameplay
+                              ? input.set_base_context(next_context)
+                              : input.push_layer(next_context, platform::input_priority::kUi, true);
+    if (!in_res) {
+        if (stats) ++stats->rollbacks;
+        return std::unexpected(in_res.error());
+    }
+    if (auto au_res = audio.apply(next_audio); !au_res) {
+        // Atomic rollback: restore input context so input and audio never diverge.
+        (void)input.restore(prev_input);
+        (void)audio.apply(prev_audio);
+        if (stats) ++stats->rollbacks;
+        return std::unexpected(au_res.error());
+    }
+    if (stats) ++stats->commits;
+    return {};
+}
+
+Result<void> AtomicFlowTransaction::restore_snapshot(
+    IInputContextPort& input,
+    AudioSnapshotController& audio,
+    const InputContextSnapshot& saved_input,
+    const AudioSnapshot& saved_audio,
+    FlowTransactionStats* stats) {
+    const InputContextSnapshot prev_input = input.capture();
+    const AudioSnapshot prev_audio = audio.current();
+
+    if (auto in_res = input.restore(saved_input); !in_res) {
+        if (stats) ++stats->rollbacks;
+        return std::unexpected(in_res.error());
+    }
+    if (auto au_res = audio.apply(saved_audio); !au_res) {
+        (void)input.restore(prev_input);
+        (void)audio.apply(prev_audio);
+        if (stats) ++stats->rollbacks;
+        return std::unexpected(au_res.error());
+    }
+    if (stats) ++stats->commits;
+    return {};
+}
+
+ScreenPolicy GameFlowStack::policy_for(ScreenId screen) {
+    switch (screen) {
+        case ScreenId::Title:
+            return {.id = screen, .doc_id = "title", .input_context = "ui_title",
+                    .audio_snapshot = make_menu_audio_snapshot(), .pauses_simulation = true, .transparent = false};
+        case ScreenId::SaveLoad:
+            return {.id = screen, .doc_id = "saveload", .input_context = "ui_saveload",
+                    .audio_snapshot = make_menu_audio_snapshot(), .pauses_simulation = true, .transparent = false};
+        case ScreenId::Loading:
+            return {.id = screen, .doc_id = "loading", .input_context = "ui_loading",
+                    .audio_snapshot = make_menu_audio_snapshot(), .pauses_simulation = true, .transparent = false};
+        case ScreenId::Gameplay:
+            return {.id = screen, .doc_id = "gameplay", .input_context = "gameplay",
+                    .audio_snapshot = make_gameplay_audio_snapshot(), .pauses_simulation = false, .transparent = true, .locks_cursor = true};
+        case ScreenId::Pause:
+            return {.id = screen, .doc_id = "pause", .input_context = "ui_pause",
+                    .audio_snapshot = make_pause_audio_snapshot(), .pauses_simulation = true, .transparent = true};
+        case ScreenId::Settings:
+            return {.id = screen, .doc_id = "settings", .input_context = "ui_settings",
+                    .audio_snapshot = make_pause_audio_snapshot(), .pauses_simulation = true, .transparent = true};
+        case ScreenId::Ending:
+            return {.id = screen, .doc_id = "ending", .input_context = "ui_ending",
+                    .audio_snapshot = make_ending_audio_snapshot(), .pauses_simulation = true, .transparent = false};
+        default:
+            return {.id = ScreenId::Custom, .doc_id = "custom", .input_context = "ui_title",
+                    .audio_snapshot = make_menu_audio_snapshot(), .pauses_simulation = true, .transparent = false};
+    }
+}
+
+GameFlowStack::GameFlowStack(ui::IUIBackend* ui_backend,
+                             IInputContextPort* input_port,
+                             AudioSnapshotController* audio_ctrl,
+                             platform::UserStore* user_store)
+    : ui_(ui_backend), input_(input_port), audio_(audio_ctrl), store_(user_store), save_slots_(user_store) {}
+
+GameFlowStack::~GameFlowStack() { shutdown(); }
+
+Result<void> GameFlowStack::initialize(ScreenId initial_screen) {
+    if (!ui_ || !input_ || !audio_) {
+        return make_error(ErrorCode::InvalidArgument, "GameFlowStack requires non-null UI, Input, and Audio controllers.");
+    }
+    if (!ui_->is_initialized()) {
+        return make_error(ErrorCode::InvalidArgument, "IUIBackend must be initialized before GameFlowStack::initialize().");
+    }
+
+    load_settings_from_store();
+    draft_settings_ = settings_;
+    audio_->set_user_volumes(settings_.master_volume, settings_.music_volume, settings_.sfx_volume, settings_.voice_volume);
+    ui_->set_locale(settings_.locale);
+
+    ui_->set_action_callback([this](std::string_view action, std::string_view arg) {
+        (void)handle_action(action, arg);
+    });
+
+    // Register model variables BEFORE loading documents so RmlUi data-model bindings bind immediately.
+    sync_data_model();
+
+    for (const ScreenId sid : kBuiltInScreens) {
+        const ScreenPolicy p = policy_for(sid);
+        if (auto r = ui_->load_document(p.doc_id, build_screen_rml(sid), false); !r) {
+            return r;
+        }
+    }
+
+    stack_.clear();
+    quit_requested_ = false;
+    window_focused_ = true;
+    initialized_ = true;
+
+    if (auto r = push(initial_screen); !r) {
+        initialized_ = false;
+        return r;
+    }
+    return {};
+}
+
+void GameFlowStack::shutdown() {
+    if (!initialized_) return;
+    if (ui_) {
+        ui_->set_action_callback({});
+        for (const ScreenId sid : kBuiltInScreens) {
+            ui_->unload_document(policy_for(sid).doc_id);
+        }
+    }
+    stack_.clear();
+    initialized_ = false;
+}
+
+Result<void> GameFlowStack::push(ScreenId screen) {
+    if (!initialized_) return make_error(ErrorCode::InvalidArgument, "GameFlowStack is not initialized.");
+
+    const ScreenPolicy pol = policy_for(screen);
+    StackFrame frame;
+    frame.policy = pol;
+    frame.had_previous = !stack_.empty();
+    frame.pre_push_input = input_->capture();
+    frame.pre_push_audio = audio_->current();
+
+    // Atomic transaction: switch both input context layer (via G1-a stack) and audio snapshot.
+    const i32 prio = priority_for(screen, stack_.size());
+    const InputContextSnapshot rollback_in = input_->capture();
+    const AudioSnapshot rollback_au = audio_->current();
+
+    Result<void> in_res = (screen == ScreenId::Gameplay)
+                              ? input_->set_base_context(pol.input_context)
+                              : input_->push_layer(pol.input_context, prio, true);
+    if (!in_res) {
+        ++tx_stats_.rollbacks;
+        return std::unexpected(in_res.error());
+    }
+    if (auto au_res = audio_->apply(pol.audio_snapshot); !au_res) {
+        (void)input_->restore(rollback_in);
+        (void)audio_->apply(rollback_au);
+        ++tx_stats_.rollbacks;
+        return std::unexpected(au_res.error());
+    }
+
+    if (frame.had_previous) {
+        ++tx_stats_.focus_lost_count;
+    }
+    ++tx_stats_.commits;
+    ++tx_stats_.pushes;
+    stack_.push_back(std::move(frame));
+
+    if (screen == ScreenId::Loading) {
+        loading_progress_ = 0.0f;
+    } else if (screen == ScreenId::Settings) {
+        draft_settings_ = settings_;
+    }
+
+    sync_data_model();
+    sync_document_visibility();
+    return {};
+}
+
+Result<void> GameFlowStack::pop(bool allow_empty) {
+    if (!initialized_) return make_error(ErrorCode::InvalidArgument, "GameFlowStack is not initialized.");
+    if (stack_.empty()) return make_error(ErrorCode::InvalidArgument, "Screen stack is empty.");
+    if (stack_.size() == 1u && !allow_empty) {
+        return make_error(ErrorCode::InvalidArgument, "Cannot pop the root screen.");
+    }
+
+    const StackFrame top = stack_.back();
+    // OnPop: restore previous input context and audio snapshot in one atomic transaction.
+    if (auto r = AtomicFlowTransaction::restore_snapshot(
+            *input_, *audio_, top.pre_push_input, top.pre_push_audio, &tx_stats_); !r) {
+        return r;
+    }
+
+    stack_.pop_back();
+    ++tx_stats_.pops;
+    if (!stack_.empty()) {
+        ++tx_stats_.focus_gained_count;
+    }
+
+    sync_data_model();
+    sync_document_visibility();
+    return {};
+}
+
+Result<void> GameFlowStack::replace_all(ScreenId screen) {
+    if (!initialized_) return make_error(ErrorCode::InvalidArgument, "GameFlowStack is not initialized.");
+    while (stack_.size() > 1u) {
+        if (auto r = pop(false); !r) return r;
+    }
+    if (!stack_.empty()) {
+        if (auto r = pop(true); !r) return r;
+    }
+    return push(screen);
+}
+
+Result<void> GameFlowStack::on_window_focus_lost() {
+    if (!initialized_ || !window_focused_) return {};
+    pre_focus_loss_input_ = input_->capture();
+    pre_focus_loss_audio_ = audio_->current();
+
+    if (auto r = AtomicFlowTransaction::apply_context_and_audio(
+            *input_, *audio_, "ui_focus_lost", make_focus_lost_audio_snapshot(), &tx_stats_); !r) {
+        return r;
+    }
+    window_focused_ = false;
+    ++tx_stats_.focus_lost_count;
+    return {};
+}
+
+Result<void> GameFlowStack::on_window_focus_gained() {
+    if (!initialized_ || window_focused_) return {};
+    if (auto r = AtomicFlowTransaction::restore_snapshot(
+            *input_, *audio_, pre_focus_loss_input_, pre_focus_loss_audio_, &tx_stats_); !r) {
+        return r;
+    }
+    window_focused_ = true;
+    ++tx_stats_.focus_gained_count;
+    return {};
+}
+
+bool GameFlowStack::handle_nav(ui::UiNavAction action) {
+    if (!initialized_ || stack_.empty()) return false;
+    const ScreenId top = top_screen();
+
+    if (top == ScreenId::Gameplay) {
+        if (action == ui::UiNavAction::Pause || action == ui::UiNavAction::Cancel) {
+            return static_cast<bool>(push(ScreenId::Pause));
+        }
+        return false;
+    }
+    if (top == ScreenId::Loading) {
+        return false;
+    }
+    if (action == ui::UiNavAction::Pause && top == ScreenId::Pause) {
+        return static_cast<bool>(pop());
+    }
+    if (action == ui::UiNavAction::Cancel) {
+        return handle_action("__cancel");
+    }
+    return ui_->process_nav(action);
+}
+
+bool GameFlowStack::handle_action(std::string_view action_id, std::string_view arg) {
+    if (!initialized_ || stack_.empty()) return false;
+
+    if (action_id == "__cancel" || action_id == "flow.back") {
+        if (top_screen() == ScreenId::Settings) {
+            draft_settings_ = settings_;
+            return static_cast<bool>(pop());
+        }
+        if (stack_.size() > 1u) {
+            return static_cast<bool>(pop());
+        }
+        return false;
+    }
+    if (action_id == "__pause") {
+        if (top_screen() == ScreenId::Gameplay) return static_cast<bool>(push(ScreenId::Pause));
+        if (top_screen() == ScreenId::Pause) return static_cast<bool>(pop());
+        return false;
+    }
+
+    // Title actions
+    if (action_id == "title.new_game") {
+        pending_load_from_slot_ = false;
+        return static_cast<bool>(push(ScreenId::Loading));
+    }
+    if (action_id == "title.save_load" || action_id == "pause.saveload") {
+        return static_cast<bool>(push(ScreenId::SaveLoad));
+    }
+    if (action_id == "title.settings" || action_id == "pause.settings") {
+        return static_cast<bool>(push(ScreenId::Settings));
+    }
+    if (action_id == "title.ending" || action_id == "pause.ending") {
+        return static_cast<bool>(replace_all(ScreenId::Ending));
+    }
+    if (action_id == "title.quit" || action_id == "ending.quit") {
+        quit_requested_ = true;
+        if (hooks_.on_quit_requested) hooks_.on_quit_requested();
+        return true;
+    }
+
+    // Save / Load actions
+    if (action_id == "saveload.select") {
+        const u32 idx = static_cast<u32>(std::strtoul(std::string(arg).c_str(), nullptr, 10));
+        if (idx < save_slots_.slot_count()) {
+            selected_slot_ = idx;
+            last_save_status_ = "Selected " + DeltaSaveSlotManager::slot_id_for(idx);
+            sync_data_model();
+            return true;
+        }
+        return false;
+    }
+    if (action_id == "saveload.save") {
+        auto res = save_current_to_slot(selected_slot_);
+        last_save_status_ = res ? ("Saved " + res->slot_id + " (" + std::to_string(res->delta_bytes) + " B delta)")
+                                : ("Save failed: " + res.error().message);
+        sync_data_model();
+        return static_cast<bool>(res);
+    }
+    if (action_id == "saveload.load") {
+        const SaveSlotInfo info = save_slots_.inspect_slot(DeltaSaveSlotManager::slot_id_for(selected_slot_));
+        if (!info.occupied) {
+            last_save_status_ = "Slot is empty";
+            sync_data_model();
+            return false;
+        }
+        pending_load_from_slot_ = true;
+        pending_load_slot_index_ = selected_slot_;
+        return static_cast<bool>(push(ScreenId::Loading));
+    }
+
+    // Pause actions
+    if (action_id == "pause.resume") {
+        return static_cast<bool>(pop());
+    }
+    if (action_id == "pause.title" || action_id == "ending.title") {
+        return static_cast<bool>(replace_all(ScreenId::Title));
+    }
+
+    // Settings actions
+    if (action_id == "settings.cycle_resolution") {
+        usize idx = 0;
+        for (usize i = 0; i < kResolutions.size(); ++i) {
+            if (kResolutions[i].first == draft_settings_.width && kResolutions[i].second == draft_settings_.height) {
+                idx = (i + 1u) % kResolutions.size();
+                break;
+            }
+        }
+        draft_settings_.width = kResolutions[idx].first;
+        draft_settings_.height = kResolutions[idx].second;
+        sync_data_model();
+        return true;
+    }
+    if (action_id == "settings.cycle_window_mode") {
+        draft_settings_.window_mode =
+            draft_settings_.window_mode == platform::WindowMode::Windowed     ? platform::WindowMode::Borderless
+            : draft_settings_.window_mode == platform::WindowMode::Borderless ? platform::WindowMode::Fullscreen
+                                                                              : platform::WindowMode::Windowed;
+        sync_data_model();
+        return true;
+    }
+    if (action_id == "settings.cycle_preset") {
+        const u8 next = static_cast<u8>((static_cast<u8>(draft_settings_.graphics_preset) + 1u) % 4u);
+        draft_settings_.graphics_preset = static_cast<GraphicsPreset>(next);
+        sync_data_model();
+        return true;
+    }
+    if (action_id == "settings.cycle_master_vol") {
+        const i32 pct = static_cast<i32>(std::lround(draft_settings_.master_volume * 100.0f));
+        draft_settings_.master_volume = static_cast<f32>(((pct + 20) % 120)) / 100.0f;
+        sync_data_model();
+        return true;
+    }
+    if (action_id == "settings.cycle_music_vol") {
+        const i32 pct = static_cast<i32>(std::lround(draft_settings_.music_volume * 100.0f));
+        draft_settings_.music_volume = static_cast<f32>(((pct + 20) % 120)) / 100.0f;
+        sync_data_model();
+        return true;
+    }
+    if (action_id == "settings.toggle_subtitles") {
+        draft_settings_.subtitles_enabled = !draft_settings_.subtitles_enabled;
+        sync_data_model();
+        return true;
+    }
+    if (action_id == "settings.cycle_locale") {
+        usize idx = 0;
+        for (usize i = 0; i < kLocales.size(); ++i) {
+            if (draft_settings_.locale == kLocales[i]) {
+                idx = (i + 1u) % kLocales.size();
+                break;
+            }
+        }
+        draft_settings_.locale = kLocales[idx];
+        ui_->set_locale(draft_settings_.locale);
+        sync_data_model();
+        return true;
+    }
+    if (action_id == "settings.apply") {
+        if (auto r = apply_settings(draft_settings_, true); !r) return false;
+        return static_cast<bool>(pop());
+    }
+    if (action_id == "settings.cancel") {
+        draft_settings_ = settings_;
+        ui_->set_locale(settings_.locale);
+        return static_cast<bool>(pop());
+    }
+
+    return false;
+}
+
+void GameFlowStack::update(f32 unscaled_dt) {
+    if (!initialized_) return;
+    const f32 dt = std::clamp(unscaled_dt, 0.0f, 0.25f);
+    if (!stack_.empty()) {
+        const ScreenId top = top_screen();
+        if (top == ScreenId::Gameplay && window_focused_) {
+            play_time_s_ += static_cast<f64>(dt);
+        } else if (top == ScreenId::Loading) {
+            if (hooks_.poll_loading_progress) {
+                loading_progress_ = std::clamp(hooks_.poll_loading_progress(), 0.0f, 1.0f);
+            } else {
+                loading_progress_ = std::clamp(loading_progress_ + dt * 2.5f, 0.0f, 1.0f);
+            }
+            sync_data_model();
+            if (loading_progress_ >= 1.0f) {
+                if (pending_load_from_slot_) {
+                    pending_load_from_slot_ = false;
+                    (void)load_from_slot(pending_load_slot_index_);
+                }
+                (void)replace_all(ScreenId::Gameplay);
+            }
+        }
+    }
+    ui_->update(dt);
+}
+
+Result<void> GameFlowStack::apply_settings(const FlowSettings& next, bool persist) {
+    settings_ = next;
+    settings_.master_volume = std::clamp(settings_.master_volume, 0.0f, 1.0f);
+    settings_.music_volume = std::clamp(settings_.music_volume, 0.0f, 1.0f);
+    settings_.sfx_volume = std::clamp(settings_.sfx_volume, 0.0f, 1.0f);
+    settings_.voice_volume = std::clamp(settings_.voice_volume, 0.0f, 1.0f);
+    draft_settings_ = settings_;
+
+    audio_->set_user_volumes(settings_.master_volume, settings_.music_volume,
+                             settings_.sfx_volume, settings_.voice_volume);
+    ui_->set_locale(settings_.locale);
+    if (persist) persist_settings_to_store();
+    if (hooks_.on_settings_applied) hooks_.on_settings_applied(settings_);
+    sync_data_model();
+    return {};
+}
+
+Result<SaveSlotInfo> GameFlowStack::save_current_to_slot(u32 slot_index) {
+    const std::string slot_id = DeltaSaveSlotManager::slot_id_for(slot_index);
+    std::string baseline = R"({"version":1,"entities":[]})";
+    std::string current = R"({"version":1,"entities":[{"id":"player","name":"Player"}]})";
+    if (hooks_.capture_baseline_and_current_scene) {
+        auto pair = hooks_.capture_baseline_and_current_scene();
+        if (!pair) return std::unexpected(pair.error());
+        baseline = std::move(pair->first);
+        current = std::move(pair->second);
+    }
+    auto res = save_slots_.save_slot(slot_id, baseline, current, "active_scene", play_time_s_);
+    sync_data_model();
+    return res;
+}
+
+Result<LoadedDeltaSlot> GameFlowStack::load_from_slot(u32 slot_index) {
+    const std::string slot_id = DeltaSaveSlotManager::slot_id_for(slot_index);
+    std::string baseline = R"({"version":1,"entities":[]})";
+    if (hooks_.capture_baseline_and_current_scene) {
+        auto pair = hooks_.capture_baseline_and_current_scene();
+        if (!pair) return std::unexpected(pair.error());
+        baseline = std::move(pair->first);
+    }
+    auto loaded = save_slots_.load_slot(slot_id, baseline);
+    if (!loaded) return std::unexpected(loaded.error());
+    play_time_s_ = loaded->info.play_time_s;
+    if (hooks_.apply_loaded_scene) {
+        if (auto r = hooks_.apply_loaded_scene(loaded->merged_scene_json); !r) {
+            return std::unexpected(r.error());
+        }
+    }
+    last_save_status_ = "Loaded " + slot_id;
+    sync_data_model();
+    return loaded;
+}
+
+ScreenId GameFlowStack::top_screen() const noexcept {
+    return stack_.empty() ? ScreenId::Title : stack_.back().policy.id;
+}
+
+bool GameFlowStack::simulation_paused() const noexcept {
+    if (!window_focused_ || stack_.empty()) return true;
+    return stack_.back().policy.pauses_simulation;
+}
+
+FlowStatus GameFlowStack::status() const {
+    FlowStatus st;
+    st.initialized = initialized_;
+    st.active_screen = stack_.empty() ? "" : std::string(screen_id_name(stack_.back().policy.id));
+    for (const auto& f : stack_) st.stack.push_back(std::string(screen_id_name(f.policy.id)));
+    st.active_input_context = input_ ? input_->active_context() : "";
+    st.active_audio_snapshot = audio_ ? audio_->current().name : "";
+    st.effective_master_volume = audio_ ? audio_->effective_master_volume() : 0.0f;
+    st.simulation_paused = simulation_paused();
+    st.window_focused = window_focused_;
+    st.quit_requested = quit_requested_;
+    st.selected_save_slot = selected_slot_;
+    st.loading_progress = loading_progress_;
+    st.locale = settings_.locale;
+    st.transactions = tx_stats_;
+    return st;
+}
+
+void GameFlowStack::sync_document_visibility() {
+    if (!ui_) return;
+    // Show the topmost active screen; if it is a transparent modal over Gameplay, keep Gameplay
+    // HUD underneath while hiding intermediate modal menus so cards never visually overlap.
+    const std::string top_doc = stack_.empty() ? std::string{} : stack_.back().policy.doc_id;
+    const bool show_gameplay_under =
+        !stack_.empty() && stack_.back().policy.transparent && stack_.back().policy.id != ScreenId::Gameplay &&
+        std::ranges::any_of(stack_, [](const StackFrame& f) { return f.policy.id == ScreenId::Gameplay; });
+
+    for (const ScreenId sid : kBuiltInScreens) {
+        const std::string doc_id = policy_for(sid).doc_id;
+        const bool vis = (doc_id == top_doc) || (show_gameplay_under && sid == ScreenId::Gameplay);
+        ui_->show_document(doc_id, vis);
+    }
+}
+
+void GameFlowStack::sync_data_model() {
+    if (!ui_) return;
+    const auto slots = save_slots_.list_slots();
+    for (u32 i = 0; i < 3u; ++i) {
+        std::string summary = ui_->translate("saveload.empty");
+        if (i < slots.size() && slots[i].occupied) {
+            summary = slots[i].scene_label + " [" + std::to_string(slots[i].changed_entities) + " chg, " +
+                      std::to_string(slots[i].delta_bytes) + " B]";
+        }
+        if (i == selected_slot_) summary = "* " + summary;
+        ui_->bind_string("flow", "slot_" + std::to_string(i) + "_summary", summary);
+    }
+
+    ui_->bind_string("flow", "save_status",
+                     last_save_status_.empty() ? ("Active: " + DeltaSaveSlotManager::slot_id_for(selected_slot_))
+                                               : last_save_status_);
+    const int pct = static_cast<int>(std::lround(loading_progress_ * 100.0f));
+    ui_->bind_string("flow", "loading_label", std::to_string(pct) + "%");
+    ui_->bind_string("flow", "loading_width_pct", std::to_string(pct) + "%");
+
+    ui_->bind_bool("flow", "subtitles_enabled", settings_.subtitles_enabled);
+    ui_->bind_string("flow", "hud_status",
+                     "Preset: " + std::string(graphics_preset_name(settings_.graphics_preset)) +
+                         " | Audio: " + pct_str(audio_->effective_master_volume()));
+    ui_->bind_string("flow", "pause_status",
+                     "Input: " + input_->active_context() + " | Audio: " + audio_->current().name +
+                         " (" + pct_str(audio_->effective_master_volume()) + ")");
+
+    const FlowSettings& s = (top_screen() == ScreenId::Settings) ? draft_settings_ : settings_;
+    ui_->bind_string("flow", "res_label", std::to_string(s.width) + " x " + std::to_string(s.height));
+    ui_->bind_string("flow", "window_mode_label", window_mode_str(s.window_mode));
+    ui_->bind_string("flow", "preset_label", std::string(graphics_preset_name(s.graphics_preset)));
+    ui_->bind_string("flow", "master_vol_label", pct_str(s.master_volume));
+    ui_->bind_string("flow", "music_vol_label", pct_str(s.music_volume));
+    ui_->bind_string("flow", "subtitles_label", s.subtitles_enabled ? "ON" : "OFF");
+    ui_->bind_string("flow", "locale_label", s.locale);
+
+    char buf[192]{};
+    std::snprintf(buf, sizeof(buf), "Preset: %s | Res: %ux%u | Locale: %s | Tx: %llu commits / %llu rollbacks",
+                  std::string(graphics_preset_name(settings_.graphics_preset)).c_str(),
+                  settings_.width, settings_.height, settings_.locale.c_str(),
+                  static_cast<unsigned long long>(tx_stats_.commits),
+                  static_cast<unsigned long long>(tx_stats_.rollbacks));
+    ui_->bind_string("flow", "ending_stats", buf);
+    ui_->commit_model("flow");
+}
+
+void GameFlowStack::load_settings_from_store() {
+    if (!store_) return;
+    auto read_f32 = [&](std::string_view key, f32& out) {
+        if (auto raw = store_->get_setting(key)) {
+            f64 v = 0.0;
+            if (!glz::read_json(v, *raw) && std::isfinite(v)) out = static_cast<f32>(v);
+        }
+    };
+    auto read_u32 = [&](std::string_view key, u32& out) {
+        if (auto raw = store_->get_setting(key)) {
+            f64 v = 0.0;
+            if (!glz::read_json(v, *raw) && std::isfinite(v) && v > 0.0) out = static_cast<u32>(v);
+        }
+    };
+    auto read_bool = [&](std::string_view key, bool& out) {
+        if (auto raw = store_->get_setting(key)) {
+            bool v = false;
+            if (!glz::read_json(v, *raw)) out = v;
+        }
+    };
+    auto read_str = [&](std::string_view key, std::string& out) {
+        if (auto raw = store_->get_setting(key)) {
+            std::string v;
+            if (!glz::read_json(v, *raw) && !v.empty()) out = std::move(v);
+        }
+    };
+
+    read_u32("video.width", settings_.width);
+    read_u32("video.height", settings_.height);
+    std::string mode;
+    read_str("video.window_mode", mode);
+    if (mode == "borderless") settings_.window_mode = platform::WindowMode::Borderless;
+    else if (mode == "fullscreen") settings_.window_mode = platform::WindowMode::Fullscreen;
+    else if (mode == "windowed") settings_.window_mode = platform::WindowMode::Windowed;
+
+    std::string preset;
+    read_str("video.graphics_preset", preset);
+    if (preset == "Low") settings_.graphics_preset = GraphicsPreset::Low;
+    else if (preset == "Medium") settings_.graphics_preset = GraphicsPreset::Medium;
+    else if (preset == "Ultra") settings_.graphics_preset = GraphicsPreset::Ultra;
+    else if (preset == "High") settings_.graphics_preset = GraphicsPreset::High;
+
+    read_f32("audio.master_volume", settings_.master_volume);
+    read_f32("audio.music_volume", settings_.music_volume);
+    read_f32("audio.sfx_volume", settings_.sfx_volume);
+    read_f32("audio.voice_volume", settings_.voice_volume);
+    read_bool("subtitle.enabled", settings_.subtitles_enabled);
+    read_f32("subtitle.size", settings_.subtitle_size);
+    read_f32("subtitle.background_opacity", settings_.subtitle_bg_opacity);
+    read_str("ui.locale", settings_.locale);
+}
+
+void GameFlowStack::persist_settings_to_store() const {
+    if (!store_) return;
+    auto write_json_val = [&](std::string_view key, const auto& val) {
+        std::string j;
+        if (!glz::write_json(val, j)) (void)store_->set_setting(key, j);
+    };
+    write_json_val("video.width", settings_.width);
+    write_json_val("video.height", settings_.height);
+    write_json_val("video.window_mode", window_mode_str(settings_.window_mode));
+    write_json_val("video.graphics_preset", std::string(graphics_preset_name(settings_.graphics_preset)));
+    write_json_val("audio.master_volume", settings_.master_volume);
+    write_json_val("audio.music_volume", settings_.music_volume);
+    write_json_val("audio.sfx_volume", settings_.sfx_volume);
+    write_json_val("audio.voice_volume", settings_.voice_volume);
+    write_json_val("subtitle.enabled", settings_.subtitles_enabled);
+    write_json_val("subtitle.size", settings_.subtitle_size);
+    write_json_val("subtitle.background_opacity", settings_.subtitle_bg_opacity);
+    write_json_val("ui.locale", settings_.locale);
+}
+
+} // namespace yr::flow

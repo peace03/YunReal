@@ -2147,3 +2147,36 @@ SOFTWARE.
 
 - 저장소: https://github.com/NVIDIA/game-agent-sdk
 - 사용 범위: 항목 230 `scripts/bgm_gen.py`의 호출 형태(생성 → 요청 → 결과 코드 → close)만 참고했습니다. 코드·모델은 가져오지 않았습니다.
+
+## mikke89/RmlUi 6.3 — MIT License
+
+- 저장소: https://github.com/mikke89/RmlUi (태그 `6.3`, 커밋 `ba95ffe8bfb6370efb2cdcca927eaad4710c5413`)
+- 저작권: Copyright (c) 2008-2014 CodePoint Ltd, Shift Technology Ltd, and contributors; Copyright (c) 2019-2026 The RmlUi Team, and contributors
+- 사용 범위: 항목 235 `yr_ui`(L2)가 정적 라이브러리(`rmlui_core`, `rmlui_debugger`)로 PRIVATE 링크합니다. `RMLUI_FONT_ENGINE=none`(FreeType 미사용, `yr::asset::build_msdf_atlas` + `stb_truetype` MIT 기반 커스텀 `Rml::FontEngineInterface` 사용), `RMLUI_THIRDPARTY_CONTAINERS=OFF`(표준 라이브러리 컨테이너만 사용), Lua·SVG·Lottie·샘플·테스트 비활성. 소스 수정은 없습니다.
+
+아래는 그 저장소의 `LICENSE.txt` 전문입니다.
+
+```text
+MIT License
+
+Copyright (c) 2008-2014 CodePoint Ltd, Shift Technology Ltd, and contributors
+Copyright (c) 2019-2026 The RmlUi Team, and contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

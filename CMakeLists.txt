@@ -47,6 +47,9 @@ add_subdirectory(engine/inspector) # item 229
 # Layer 2: AAA Subsystems
 add_subdirectory(engine/asset)
 add_subdirectory(engine/render)
+if(YR_ENABLE_UI)
+    add_subdirectory(engine/ui)    # item 235
+endif()
 add_subdirectory(engine/forensics) # item 205
 add_subdirectory(engine/narrative) # item 208
 add_subdirectory(engine/voxel)     # item 213
@@ -67,6 +70,9 @@ endif()
 
 # Layer 3: World & Gameplay
 add_subdirectory(engine/scene)
+if(YR_ENABLE_UI AND YR_ENABLE_PHASE3_SUBSYSTEMS)
+    add_subdirectory(engine/flow)  # item 235
+endif()
 if(YR_ENABLE_SCRIPT)
     add_subdirectory(engine/script)
 endif()

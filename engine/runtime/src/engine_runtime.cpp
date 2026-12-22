@@ -236,6 +236,7 @@ void EngineRuntime::shutdown() {
 
     impl_->release_world_stream(); // item 236: joins its workers, empties the deferred destroy queue
     impl_->reset_streaming(/*immediate=*/true);
+    impl_->shutdown_flow_ui();
     impl_->shutdown_gpu();
 
 #ifdef YR_RUNTIME_HAS_SCRIPT

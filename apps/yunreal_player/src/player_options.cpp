@@ -215,6 +215,7 @@ void print_player_usage() {
            "                       and compile it on a worker during scene transitions\n"
         << "  --no-prewarm         Skip the off-screen warm-up frame at the end of the loading screen\n"
         << "  --interpolate        Render physics bodies / characters between fixed steps (smooth >60 Hz)\n"
+        << "  --frontend-ui        Enable RmlUi 6.3 GameFlow frontend (Title/SaveLoad/Pause/Settings/Ending; default off)\n"
         << "  --help, -h           Show this help message\n";
 }
 
@@ -275,6 +276,10 @@ Result<PlayerOptions> parse_player_options(int argc, char** argv) {
         }
         if (arg == "--interpolate") {
             opts.interpolate = true;
+            continue;
+        }
+        if (arg == "--frontend-ui") {
+            opts.frontend_ui = true;
             continue;
         }
         if (arg == "--scene") {

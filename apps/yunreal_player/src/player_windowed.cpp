@@ -16,6 +16,10 @@
 #include "yunreal/platform/window.hpp"
 #include "yunreal/runtime/engine_runtime.hpp"
 #include "yunreal/script/script_engine.hpp"
+#ifdef YR_RUNTIME_HAS_FLOW_UI
+#include "yunreal/flow/game_flow.hpp"
+#include "yunreal/ui/rmlui_backend.hpp"
+#endif
 
 #include <algorithm>
 #include <chrono>
@@ -167,13 +171,17 @@ private:
             .subtitle_background_opacity = s.subtitle_background_opacity};
 }
 
-/// Blit + HUD into the frame target, color filter onto the backbuffer, present.
+/// Blit + HUD (+ optional G1-b frontend UI) into the frame target, color filter onto the backbuffer, present.
 void present_frame(rhi::IRhiDevice& device,
                    runtime::EngineRuntime& runtime,
                    SwapchainBlitter& blitter,
                    PlayerHudOverlay& hud,
                    u32 fb_w,
-                   u32 fb_h) {
+                   u32 fb_h
+#ifdef YR_RUNTIME_HAS_FLOW_UI
+                   , ui::IUIBackend* frontend_ui = nullptr
+#endif
+) {
     auto bb_res = device.begin_swapchain_frame();
     if (!bb_res) {
         yr::log_warn("Swapchain acquire failed: " + bb_res.error().message);
@@ -201,6 +209,13 @@ void present_frame(rhi::IRhiDevice& device,
     if (auto r = hud.render(device, *target, blitter.target_format(), fb_w, fb_h); !r) {
         yr::log_warn("HUD render failed: " + r.error().message);
     }
+#ifdef YR_RUNTIME_HAS_FLOW_UI
+    if (frontend_ui && frontend_ui->is_initialized()) {
+        if (auto r = frontend_ui->render(device, *target, blitter.target_format(), fb_w, fb_h); !r) {
+            yr::log_warn("Frontend UI render failed: " + r.error().message);
+        }
+    }
+#endif
     if (auto r = blitter.resolve(device, *bb_res, fb_w, fb_h); !r) {
         yr::log_warn("Color filter pass failed: " + r.error().message);
     }
@@ -274,6 +289,40 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
         yr::log_warn("HUD overlay disabled: " + r.error().message);
     }
 
+#ifdef YR_RUNTIME_HAS_FLOW_UI
+    // Item 235 (G1-b): optional RmlUi 6.3 GameFlow frontend (default OFF = 0 cost, 0 pixels).
+    std::unique_ptr<ui::IUIBackend> frontend_ui;
+    std::unique_ptr<flow::PlatformInputContextPort> flow_input_port;
+    std::unique_ptr<flow::AudioSnapshotController> flow_audio_ctrl;
+    std::unique_ptr<flow::GameFlowStack> flow_stack;
+    if (opts.frontend_ui) {
+        frontend_ui = ui::create_rmlui_backend();
+        if (auto r = frontend_ui->initialize({.width = fb_w, .height = fb_h, .initial_locale = "ko"})) {
+            flow::PlatformInputContextPort::register_default_flow_contexts(host.input);
+            flow_input_port = std::make_unique<flow::PlatformInputContextPort>(&host.input);
+            flow_audio_ctrl = std::make_unique<flow::AudioSnapshotController>(runtime.audio_engine());
+            flow_stack = std::make_unique<flow::GameFlowStack>(
+                frontend_ui.get(), flow_input_port.get(), flow_audio_ctrl.get(),
+                host.store ? &*host.store : nullptr);
+            flow_stack->set_host_hooks({
+                .on_settings_applied = [&](const flow::FlowSettings& s) {
+                    window->set_window_mode(s.window_mode);
+                    if (s.width > 0u && s.height > 0u) window->set_size(s.width, s.height);
+                },
+            });
+            if (auto fr = flow_stack->initialize(flow::ScreenId::Title); !fr) {
+                yr::log_warn("Frontend UI flow disabled: " + fr.error().message);
+                flow_stack.reset();
+                frontend_ui->shutdown();
+                frontend_ui.reset();
+            }
+        } else {
+            yr::log_warn("Frontend UI backend disabled: " + r.error().message);
+            frontend_ui.reset();
+        }
+    }
+#endif
+
     (void)sync_host_settings(host, runtime);
     apply_display_settings(host.settings, nullptr, *window, *device, blitter);
     hud.set_options(hud_options_of(host.settings));
@@ -337,7 +386,17 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
         prev_time = now;
         // ctx.setTimeScale: sim time advances by frame_dt * scale; at 0 only scripts tick
         // (photo-mode free camera) with the real frame time.
-        const f32 time_scale = runtime.time_scale();
+        f32 time_scale = runtime.time_scale();
+#ifdef YR_RUNTIME_HAS_FLOW_UI
+        if (flow_stack) {
+            if (auto nav = flow::PlatformInputContextPort::poll_nav_action(host.input)) {
+                (void)flow_stack->handle_nav(*nav);
+            }
+            flow_stack->update(frame_dt);
+            if (flow_stack->simulation_paused()) time_scale = 0.0f;
+            if (flow_stack->quit_requested()) quit_requested = true;
+        }
+#endif
         // Item 194: FixedStepClock (60 Hz, <= 8 steps, backlog dropped) + render alpha.
         const u32 steps = clock.advance(frame_dt, time_scale);
         if (time_scale <= 0.0f) {
@@ -412,7 +471,11 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
         frame_log.mark(FrameLog::Render);
         {
             YR_PROFILE_SCOPE("present_frame");
+#ifdef YR_RUNTIME_HAS_FLOW_UI
+            present_frame(*device, runtime, blitter, hud, fb_w, fb_h, frontend_ui.get());
+#else
             present_frame(*device, runtime, blitter, hud, fb_w, fb_h);
+#endif
         }
         frame_log.mark(FrameLog::Present);
         frame_log.end_frame(static_cast<u32>(device->pipeline_create_counters().created - pso_before));
@@ -420,6 +483,13 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
 
     window->set_relative_mouse_mode(false);
     device->wait_idle();
+#ifdef YR_RUNTIME_HAS_FLOW_UI
+    if (flow_stack) flow_stack->shutdown();
+    if (frontend_ui) {
+        frontend_ui->release_gpu_resources(*device);
+        frontend_ui->shutdown();
+    }
+#endif
     hud.destroy(*device);
     blitter.destroy(*device);
     runtime.shutdown();

@@ -19,6 +19,7 @@ add_library(yr_runtime STATIC
     src/runtime_level_gen.cpp
     src/runtime_inspector.cpp
     src/runtime_inspector_adapters.cpp
+    src/runtime_flow_ui.cpp
     src/playtest_runner.cpp
     src/runtime_foliage.cpp
     src/runtime_grass.cpp
@@ -109,6 +110,15 @@ if(YR_ENABLE_SCRIPT)
             yr::script
     )
     target_compile_definitions(yr_runtime PUBLIC YR_RUNTIME_HAS_SCRIPT=1)
+endif()
+
+if(YR_ENABLE_UI AND YR_ENABLE_PHASE3_SUBSYSTEMS)
+    target_link_libraries(yr_runtime
+        PUBLIC
+            yr::ui
+            yr::flow
+    )
+    target_compile_definitions(yr_runtime PUBLIC YR_RUNTIME_HAS_FLOW_UI=1)
 endif()
 
 if(MSVC)

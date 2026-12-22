@@ -569,6 +569,14 @@ struct EngineRuntime::Impl {
     void install_inspector_adapters();
     void register_level_gen_tools(ai_bridge::IMcpToolRegistry& registry, EngineRuntime& runtime);
     void register_inspector_tools(ai_bridge::IMcpToolRegistry& registry, EngineRuntime& runtime);
+    // Item 235 (Phase G1-b): Game Flow & RmlUi 6.3 frontend UI (default off: null until enabled).
+    struct FlowUiRuntime;
+    struct FlowUiRuntimeDeleter {
+        void operator()(FlowUiRuntime* p) const noexcept;
+    };
+    std::unique_ptr<FlowUiRuntime, FlowUiRuntimeDeleter> flow_ui_rt;
+    void shutdown_flow_ui();
+    void register_flow_ui_tools(ai_bridge::IMcpToolRegistry& registry, EngineRuntime& runtime);
     [[nodiscard]] bool coro_inspector_snapshot(u64& frame, f64& time_s, f32& time_scale, u32& live,
                                                u64& spawned, u64& finished, u64& cancelled,
                                                u32& resumes_last, f64& last_ms, f64& max_ms) const noexcept;

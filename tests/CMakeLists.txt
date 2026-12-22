@@ -51,7 +51,13 @@ add_subdirectory(unit/coro_facial) # item 221
 add_subdirectory(unit/inspector)   # item 229
 add_subdirectory(unit/level_gen)   # item 229
 add_subdirectory(unit/world_stream) # item 236
+if(YR_ENABLE_UI)
+    add_subdirectory(unit/ui)      # item 235
+endif()
 if(YR_ENABLE_PHASE3_SUBSYSTEMS)
+    if(YR_ENABLE_UI)
+        add_subdirectory(unit/flow) # item 235
+    endif()
     add_subdirectory(unit/meshlet)
     add_subdirectory(unit/rt_gi)
     add_subdirectory(unit/physics_audio)

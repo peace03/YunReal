@@ -37,8 +37,10 @@ No lower layer may ever include headers or link libraries from a higher layer.
   - `yr_facial` (항목 221: ARKit 52 블렌드셰이프 — 희소 셰이프·LBS 모프 오프셋, `*.yfacial.json` 클립·레이어 재생기, 블렌드셰이프 없는 머리 메시의 절차적 ARKit 셰이프, 음소→비짐 립싱크 폴백; `yr_core`만 참조, glaze PRIVATE. 항목 225: 타겟별 노멀 델타, 소프트 조직 격자용 모프 기저, 눈꺼풀·탄성 마스크. 스키닝 연결(`CharacterSkinning`의 얼굴 모프 단계)·MCP `facial.*`는 `yr_runtime`)
   - `yr_level_gen` (항목 229: 모듈러 룸-도어 레벨 생성기 — ProceduralDungeon MIT 패턴 참고, 정수 그리드 방 청크·문 소켓 연결 정책·`splitmix64` 결정론 시드 조립·백트래킹·루프·겹침 0/BFS 도달 검증·중복 제거 벽/문틀/정적 콜라이더/`AiNavigation` `.yun.scene.json` 빌더; `yr_core`·`yr_ecs`만 참조, glaze PRIVATE. 런타임 적용·NavMesh/Jolt 검증·MCP `level.generate_modular`는 `yr_runtime`)
   - `yr_world_stream` (항목 236: 씬 전환 — 전환 상태 기계 `TransitionTracker`(진행률·완료 이벤트·페이드/문 은폐), 레벨 밖에 남는 `PersistentWorld`(진행도·인벤토리·믹서·설정·GUID 참조), 레벨+장면 ID로 만드는 `EntityGuid`와 세대 핸들 `LevelRegistry`, 타임라인 세마포어 값으로 비우는 `DeferredDestroyQueue`; `yr_core`·`yr_rhi`만 참조, glaze PRIVATE. 레벨 교체·예열·MCP `world.*`는 `yr_runtime`)
+  - `yr_ui` (항목 235: 프론트엔드 UI — `IUIBackend` 추상 인터페이스 분리, RmlUi 6.3(MIT, `RMLUI_FONT_ENGINE=none`, FreeType 미사용)·`yr::asset::build_msdf_atlas`+`stb_truetype`(MIT) 커스텀 MSDF 폰트 엔진·순수 `yr::rhi` MSDF 렌더러(`shaders/ui/rmlui_msdf.slang`)·RCSS `var()`/폴백/사이클 감지·트랜지션·데이터 바인딩·키보드/패드 공간 내비게이션·다국어(`ko`/`en`/`ja`/`de`+pseudo)·오버플로우 자동 QA·비주얼 디버거; 공개 API는 `yr_core`·`yr_rhi`만 참조, RmlUi 헤더 완전 PRIVATE)
 - **Layer 3 — World & Gameplay**:
   - `yr_scene` (Prefab `IsA` resolution, RFC 6902 JSON Patch engine, live hot-watch)
+  - `yr_flow` (항목 235: 게임 흐름 Push/Pop 화면 스택 — Title·Save/Load(기존 `yr::ecs` 델타 세이브 슬롯 + `UserStore` CRC-32)·Loading·Gameplay·Pause·Settings(해상도·화면모드·그래픽 프리셋·음량·자막·언어)·Ending; G1-a `InputActionSystem` 우선순위 컨텍스트 스택과 `AudioSnapshotController`를 `OnFocusLost`/`OnPop`에서 단일 2단계 트랜잭션으로 원자 복원/롤백; `yr_ui`(`IUIBackend`만)·`yr_platform`·`yr_ecs`·`yr_audio` 참조)
   - `yr_script` (`QuickJS-NG` VM, TypeScript/esbuild reloader, `@yunreal/sdk` `.d.ts` generator)
 - **Layer 4 — Runtime, AI Bridge & Apps**:
   - `yr_ai_bridge` (MCP server, JSON-RPC 2.0, AOV capture, GPU profiler, FLIP/SSIM diff, deterministic stepping)

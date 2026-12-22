@@ -246,7 +246,8 @@ Result<MsdfAtlas> build_msdf_atlas(std::span<const u8> ttf, std::span<const char
     MsdfAtlas atlas;
     const u32 h = std::clamp(desc.cell_height_px, 8u, 256u);
     const f64 scale = static_cast<f64>(h) / static_cast<f64>(ascent - descent);
-    const u32 w = (std::max)(1u, static_cast<u32>(std::lround(adv * scale)));
+    const f64 width_mul = std::clamp(static_cast<f64>(desc.width_scale), 0.5, 4.0);
+    const u32 w = (std::max)(1u, static_cast<u32>(std::lround(adv * scale * width_mul)));
     atlas.px_range = (std::max)(desc.px_range, 1.0f);
     atlas.pad_px = static_cast<u32>(std::ceil(atlas.px_range * 0.5f)) + 1u;
     atlas.cell_width_px = w + 2 * atlas.pad_px;
