@@ -92,7 +92,7 @@
 - perf_gate `pathd_ms1`(player·review_cam, 3회, 검증 레이어 켬): player p50 **14.29** / p99 17.00 ms, review_cam **13.50** / 15.59 ms, 정상 상태 새 파이프라인 0, 검증 오류 0, **PASS**([`results/perf_gate_new.txt`](results/perf_gate_new.txt)). player는 3회가 13.23·14.29·14.96 ms로 흔들렸다. 다른 워커가 같은 PC를 쓰고 있었고, 이 장면은 얼굴 코드를 타지 않는다.
 - 검증 레이어: 얼굴 장면 4개 모드와 perf_gate 모두 오류 0.
 - 빌드: 릴리스·디버그(오디오 생성 켬) 경고 0(`/W4 /WX`).
-- 디버그 전체 시험: @DEBUG@
+- 디버그 전체 시험: 1013/1013 통과(테레인 G-Buffer 2.0 ms 포함, 예외·재실행 없음, Vulkan 검증 켬). 4개 샤드로 시작해 586건 뒤 남은 427건을 7개 샤드로 재분배
 - 라이선스: `scripts/check_third_party_licenses.py` OK(v3.0·Audio2Emotion 고지 추가). `check_packs.py`·`skills_lint.py` 통과.
 - 경로 D 에셋은 phase_f1 LOG의 체인으로 다시 만들어 쟀고 지웠다. 체인이 다시 저장한 장면 파일은 되돌렸다. 체인에는 릴리스 `yunreal_cli`가 필요하다.
 
