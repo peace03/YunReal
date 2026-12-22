@@ -8,6 +8,7 @@ hitch   the same trips at 1080p without validation: longest frame (simulation st
 shots   door cover, before / shut / after captures from the player camera.
 heavy   hitch for two existing production scenes (samples/upsilon <-> samples/skyline42), fade cover;
 leak_heavy is the memory run of that pair.
+forest / leak_forest: the same with the path D terrain + foliage scene (its generated assets must exist).
 prewarm first transition of a process with an empty driver pipeline cache: journal off vs. on.
 """
 import argparse
@@ -117,6 +118,9 @@ def heavy(out, count):
     return hitch(out, count, **HEAVY)
 
 
+FOREST = {**HEAVY, "pair": (HEAVY["pair"][0], ROOT / "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json")}
+
+
 def shots(out, shot_dir):
     p = Player(out / "shots_player.log", True)
     p.j("scene.load", scene_path=str(A))
@@ -207,6 +211,8 @@ def main():
         r = {"leak": lambda: leak(logs, a.trips), "hitch": lambda: hitch(logs, a.trips),
              "heavy": lambda: heavy(logs, a.trips),
              "leak_heavy": lambda: leak(logs, a.trips, settle=10, **HEAVY), "prewarm": lambda: prewarm(logs),
+             "forest": lambda: hitch(logs, a.trips, **FOREST),
+             "leak_forest": lambda: leak(logs, a.trips, settle=10, **FOREST),
              "shots": lambda: shots(logs, Path(a.shots))}[mode]()
         r["gpu_background_pct"] = perf_gate.gpu_background()
         (out / f"{mode}.json").write_text(json.dumps(r, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
