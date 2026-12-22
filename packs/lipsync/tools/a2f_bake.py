@@ -20,6 +20,14 @@ pipeline (MIT, github.com/NVIDIA/Audio2Face-3D-SDK @ 1ca0f02, read for reference
 5. mouthClose retarget (item 225): lip opening measured on the source geometry -> ARKit convention
    mouthClose = jawOpen - opening (--raw-mouth-close keeps the solver's value).
 
+Options, off by default (item 231, docs/experiments/phase_f25b):
+
+- --mouth-close fit --gap-basis b.json: jawOpen / mouthClose reproduce the source face's line-of-sight lip
+  aperture on the target mesh, counting every channel that moves its lips. The default retarget takes the
+  neutral pose as closed (the v3.0 Mark neutral is not) and ignores all channels but jawOpen;
+- --solve-rate network: solve every network frame like the SDK, thin to --fps afterwards;
+- --lower-face-strength x: overrides the official value. This is tuning, not the model's setting.
+
 v3.0 (item 225, --model v3.0, gated repo nvidia/Audio2Face-3D-v3.0) is a 2-step diffusion network
 with a recurrent state. It replaces steps 1-2 only:
 
@@ -261,6 +269,53 @@ def infer_v30(args, a16: np.ndarray, cols: np.ndarray, rep: dict) -> tuple[np.nd
     return np.concatenate(disp)[np.concatenate(keep)][:n_out], fps
 
 
+def animate(args, cfg: dict, data, mean_full: np.ndarray, cols, disp: np.ndarray, dt: float) -> np.ndarray:
+    """SDK skin animator: network displacement of the coordinates `cols` -> posed coordinates (cm)."""
+    coords = np.arange(mean_full.size)[cols]
+    mean = mean_full.reshape(-1)[coords]
+    eye_close = data["eye_close_pose_delta"].reshape(-1)[coords]
+    lip_open = data["lip_open_pose_delta"].reshape(-1)[coords]
+    pose = float(cfg["skin_strength"]) * disp
+    pose += eye_close[None, :] * (-float(cfg["eyelid_open_offset"])) + lip_open[None, :] * float(cfg["lip_open_offset"])
+    y_all = mean_full[:, 1]
+    yn = (mean_full[coords[::3] // 3, 1] - y_all.min()) / (y_all.max() - y_all.min())
+    m = 1.0 / (1.0 + np.exp(-(float(cfg["face_mask_level"]) - yn) / float(cfg["face_mask_softness"])))
+    m = np.repeat(m, 3)[None, :]
+    lower_strength = args.lower_face_strength if args.lower_face_strength is not None else float(cfg["lower_face_strength"])
+    upper = smooth(pose, float(cfg["upper_face_smoothing"]), dt)
+    lower = smooth(pose, float(cfg["lower_face_smoothing"]), dt)
+    return mean[None, :] + upper * float(cfg["upper_face_strength"]) * (1 - m) + lower * lower_strength * m
+
+
+def lip_aperture(jaw_open: np.ndarray, neutral: np.ndarray, geo: np.ndarray) -> tuple[np.ndarray, float]:
+    """Line-of-sight lip aperture (cm, seen along z, <= 0 = closed) per frame around the midline, and the
+    aperture of jawOpen = 1: per 3 mm column the lowest upper-lip vertex minus the highest lower-lip one."""
+    n, jaw = neutral.reshape(-1, 3), jaw_open.reshape(-1, 3)
+    pr = cKDTree(n).query_pairs(0.35, output_type="ndarray")
+    lips = n[np.unique(pr[np.abs(jaw[pr[:, 0], 1] - jaw[pr[:, 1], 1]) > 1.2])]
+    if len(lips) == 0:
+        raise SystemExit("lips not found on the A2F face")
+    xc, yc = 0.5 * (lips[:, 0].min() + lips[:, 0].max()), np.median(lips[:, 1])
+    near = (np.abs(n[:, 0] - xc) < 0.6) & (np.abs(n[:, 1] - yc) < 1.0)
+    near &= n[:, 2] > n[near, 2].max() - 1.3
+    col = np.floor((n[:, 0] - xc) / 0.3)
+    poses = np.concatenate([(neutral + jaw_open).reshape(1, -1), geo]).reshape(len(geo) + 1, -1, 3)[:, :, 1]
+    gap = [poses[:, near & (col == c) & (jaw[:, 1] > -0.5)].min(1) - poses[:, near & (col == c) & (jaw[:, 1] < -1.8)].max(1)
+           for c in range(-2, 2)]
+    gap = np.mean(gap, 0)
+    return gap[1:], float(gap[0])
+
+
+def fit_mouth(weights: np.ndarray, opening: np.ndarray, gap: np.ndarray) -> None:
+    """Sets jawOpen / mouthClose so that the lip gap of the target mesh is `opening` x its jawOpen = 1 gap. `gap`
+    = its lip gap change per channel (any unit). mouthClose takes the surplus; jawOpen grows only if the
+    solved pose opens the target's lips too little."""
+    jaw, close = ARKIT.index("jawOpen"), ARKIT.index("mouthClose")
+    need = np.maximum(opening, 0.0) - (weights @ gap - weights[:, jaw] * gap[jaw] - weights[:, close] * gap[close]) / gap[jaw]
+    weights[:, jaw] = np.clip(np.maximum(weights[:, jaw], need), 0.0, 1.0)
+    weights[:, close] = np.clip((need - weights[:, jaw]) * gap[jaw] / gap[close], 0.0, 1.0)
+
+
 def lip_opening(jaw_open: np.ndarray, neutral: np.ndarray, geo: np.ndarray) -> tuple[np.ndarray, dict]:
     """Lip opening of the source face per frame in units of its own jawOpen = 1 opening (0 = the
     neutral, closed mouth). Lip pairs = vertices within 3.5 mm in the neutral pose that jawOpen
@@ -305,29 +360,24 @@ def bake(args) -> dict:
 
     # 2) skin animator on the frontal mask vertices
     t0 = time.perf_counter()
-    mean = mean_full.reshape(-1)[cols]
-    eye_close = data["eye_close_pose_delta"].reshape(-1)[cols]
-    lip_open = data["lip_open_pose_delta"].reshape(-1)[cols]
-    pose = float(cfg["skin_strength"]) * disp
-    pose += eye_close[None, :] * (-float(cfg["eyelid_open_offset"])) + lip_open[None, :] * float(cfg["lip_open_offset"])
-    y_all = mean_full[:, 1]
-    yn = (mean_full[mask_v, 1] - y_all.min()) / (y_all.max() - y_all.min())
-    m = 1.0 / (1.0 + np.exp(-(float(cfg["face_mask_level"]) - yn) / float(cfg["face_mask_softness"])))
-    m = np.repeat(m, 3)[None, :]
-    upper = smooth(pose, float(cfg["upper_face_smoothing"]), dt)
-    lower = smooth(pose, float(cfg["lower_face_smoothing"]), dt)
-    geo = mean[None, :] + upper * float(cfg["upper_face_strength"]) * (1 - m) + lower * float(cfg["lower_face_strength"]) * m
+    geo = animate(args, cfg, data, mean_full, cols, disp, dt)
 
     step = net_fps / float(args.fps)
     if abs(step - round(step)) > 1e-6:
         raise SystemExit(f"--fps must divide the network rate {net_fps:g}")
-    geo = geo[::int(round(step))]
+    step = int(round(step))
+    if args.solve_rate == "clip":
+        geo, step = geo[::step], 1
     n_frames = len(geo)
-    rep["frames"], rep["fps"], rep["network_fps"] = n_frames, float(args.fps), net_fps
+    rep["frames"], rep["fps"], rep["network_fps"] = len(geo[::step]), float(args.fps), net_fps
+    rep["solve_fps"] = float(args.fps) * step
+    rep["lower_face_strength"] = {"used": args.lower_face_strength or float(cfg["lower_face_strength"]),
+                                  "official": float(cfg["lower_face_strength"])}
 
     # 3) blendshape solve (BVLS per frame, temporal term against the previous solution)
     pose_names = [n.decode() for n in bs["poseNames"]][1:]
-    active = [i for i, a in enumerate(bsc["bsSolveActivePoses"]) if a]
+    active = [i for i, a in enumerate(bsc["bsSolveActivePoses"])
+              if a and not (args.mouth_close == "off" and pose_names[i] == "mouthClose")]
     D = np.stack([bs[pose_names[i]].reshape(-1)[cols] for i in active], 1).astype(np.float64)
     neutral_full = bs["neutral"]
     s = (np.linalg.norm(neutral_full.max(0) - neutral_full.min(0)) / float(bsc["templateBBSize"])) ** 2
@@ -360,9 +410,19 @@ def bake(args) -> dict:
     # So it is set from the measured opening of the source face: opening = jawOpen - mouthClose.
     jaw, close = ARKIT.index("jawOpen"), ARKIT.index("mouthClose")
     opening, rep["lips"] = lip_opening(bs["jawOpen"].reshape(-1)[cols], neutral_full.reshape(-1)[cols], geo)
+    weights, opening = weights[::step], opening[::step]
     rep["lips"]["opening"] = [round(float(x), 4) for x in opening]
     rep["lips"]["raw_mouth_close_mean"] = float(weights[:, close].mean())
-    if not args.raw_mouth_close:
+    rep["mouth_close"] = args.mouth_close
+    if args.mouth_close == "fit":
+        basis = load_json(args.gap_basis)
+        aperture, full = lip_aperture(bs["jawOpen"].reshape(-1)[cols], neutral_full.reshape(-1)[cols], geo[::step])
+        rep["lips"]["aperture_mm"] = [round(float(x) * 10, 2) for x in aperture]
+        rep["lips"]["jaw_open_aperture_mm"] = full * 10
+        fit_mouth(weights, aperture / full, np.array([basis.get(c, 0.0) for c in ARKIT]))
+    elif args.mouth_close == "off":
+        weights[:, close] = 0.0
+    elif args.mouth_close == "retarget":
         weights[:, close] = np.clip(weights[:, jaw] - opening, 0.0, weights[:, jaw])
     rep["solve_ms"] = (time.perf_counter() - t0) * 1e3
     rep["scale_factor"] = float(s)
@@ -406,7 +466,13 @@ def main():
     ap.add_argument("--seed", type=int, default=0, help="v3.0 diffusion noise")
     ap.add_argument("--emotion-auto", action="store_true", help="explicit emotions from Audio2Emotion-v2.2 (A2F input only)")
     ap.add_argument("--emotion", action="append", default=[], help="explicit emotion name=value (A2F names: joy, anger, ...)")
-    ap.add_argument("--raw-mouth-close", action="store_true", help="keep the solver's mouthClose (NVIDIA face convention)")
+    ap.add_argument("--mouth-close", choices=["retarget", "raw", "off", "fit"], default="retarget",
+                    help="retarget: jawOpen - opening (default); raw: solver value; off: neither solved nor set; fit: jawOpen + mouthClose on the target mesh, needs --gap-basis")
+    ap.add_argument("--raw-mouth-close", action="store_const", const="raw", dest="mouth_close", help="same as --mouth-close raw")
+    ap.add_argument("--gap-basis", help="JSON {channel: lip gap change of the target mesh}, for --mouth-close fit")
+    ap.add_argument("--solve-rate", choices=["clip", "network"], default="clip",
+                    help="network: solve every network frame (SDK behaviour), then thin to --fps")
+    ap.add_argument("--lower-face-strength", type=float, help="tuning: overrides the model's official lower_face_strength")
     ap.add_argument("--provider", choices=["dml", "cpu"], default="dml")
     ap.add_argument("--batch", type=int, default=32)
     ap.add_argument("--fps", type=float, default=30.0)
@@ -414,6 +480,8 @@ def main():
     ap.add_argument("--report")
     args = ap.parse_args()
     args.model_dir = args.model_dir or os.path.join(MODEL_ROOT, MODEL_DIRS[args.model])
+    if (args.mouth_close == "fit") != bool(args.gap_basis):
+        ap.error("--mouth-close fit and --gap-basis go together")
     if args.emotion_auto and args.emotion:
         ap.error("--emotion and --emotion-auto exclude each other")
     if args.emotion_auto and not os.path.isfile(os.path.join(A2E_DIR, "network.onnx")):

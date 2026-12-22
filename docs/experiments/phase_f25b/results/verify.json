@@ -1,0 +1,83 @@
+{
+ "f25b_character_before_after_l1_neutral.mp4": {
+  "audio_offset_error_ms": 0.0,
+  "frames": 75,
+  "streams": [
+   " Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(progressive), 2560x854, 1410 kb/s, 30 ",
+   " Stream #0:1[0x2](und): Audio: aac (LC) (mp4a / 0x6134706D), 48000 Hz, mono, fltp, 141 kb/s (default)"
+  ],
+  "bytes": 489386
+ },
+ "f25b_character_before_after_l2_joy.mp4": {
+  "audio_offset_error_ms": 0.0,
+  "frames": 99,
+  "streams": [
+   " Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(progressive), 2560x854, 1335 kb/s, 30 ",
+   " Stream #0:1[0x2](und): Audio: aac (LC) (mp4a / 0x6134706D), 48000 Hz, mono, fltp, 132 kb/s (default)"
+  ],
+  "bytes": 611263
+ },
+ "f25b_character_before_after_l3_fear.mp4": {
+  "audio_offset_error_ms": 0.0,
+  "frames": 96,
+  "streams": [
+   " Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(progressive), 2560x854, 1435 kb/s, 30 ",
+   " Stream #0:1[0x2](und): Audio: aac (LC) (mp4a / 0x6134706D), 48000 Hz, mono, fltp, 140 kb/s (default)"
+  ],
+  "bytes": 635837
+ },
+ "f25b_character_v30_lowerface_tuning_l1_neutral.mp4": {
+  "audio_offset_error_ms": 0.0,
+  "frames": 75,
+  "streams": [
+   " Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(progressive), 1920x854, 1135 kb/s, 30 ",
+   " Stream #0:1[0x2](und): Audio: aac (LC) (mp4a / 0x6134706D), 48000 Hz, mono, fltp, 141 kb/s (default)"
+  ],
+  "bytes": 403409
+ },
+ "f25b_character_v30_lowerface_tuning_l2_joy.mp4": {
+  "audio_offset_error_ms": 0.0,
+  "frames": 99,
+  "streams": [
+   " Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(progressive), 1920x854, 1161 kb/s, 30 ",
+   " Stream #0:1[0x2](und): Audio: aac (LC) (mp4a / 0x6134706D), 48000 Hz, mono, fltp, 132 kb/s (default)"
+  ],
+  "bytes": 539100
+ },
+ "f25b_character_v30_lowerface_tuning_l3_fear.mp4": {
+  "audio_offset_error_ms": 0.0,
+  "frames": 96,
+  "streams": [
+   " Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(progressive), 1920x854, 1118 kb/s, 30 ",
+   " Stream #0:1[0x2](und): Audio: aac (LC) (mp4a / 0x6134706D), 48000 Hz, mono, fltp, 140 kb/s (default)"
+  ],
+  "bytes": 509123
+ },
+ "f25b_mark_raw_v23_v30_l1_neutral.mp4": {
+  "audio_offset_error_ms": 0.0,
+  "frames": 147,
+  "streams": [
+   " Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(progressive), 1720x1296, 2875 kb/s, 60",
+   " Stream #0:1[0x2](und): Audio: aac (LC) (mp4a / 0x6134706D), 48000 Hz, mono, fltp, 144 kb/s (default)"
+  ],
+  "bytes": 930832
+ },
+ "f25b_mark_raw_v23_v30_l2_joy.mp4": {
+  "audio_offset_error_ms": 0.0,
+  "frames": 196,
+  "streams": [
+   " Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(progressive), 1720x1296, 2973 kb/s, 60",
+   " Stream #0:1[0x2](und): Audio: aac (LC) (mp4a / 0x6134706D), 48000 Hz, mono, fltp, 137 kb/s (default)"
+  ],
+  "bytes": 1277205
+ },
+ "f25b_mark_raw_v23_v30_l3_fear.mp4": {
+  "audio_offset_error_ms": 0.0,
+  "frames": 189,
+  "streams": [
+   " Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(progressive), 1720x1296, 2931 kb/s, 60",
+   " Stream #0:1[0x2](und): Audio: aac (LC) (mp4a / 0x6134706D), 48000 Hz, mono, fltp, 137 kb/s (default)"
+  ],
+  "bytes": 1215221
+ }
+}

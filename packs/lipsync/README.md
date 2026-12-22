@@ -40,6 +40,8 @@ python packs/lipsync/tools/a2f_bake.py --model v3.0 --identity Mark --wav line.w
 - `--identity Claire|James|Mark`, `--seed`(확산 노이즈), `--emotion-auto`(Audio2Emotion 결과를 A2F 입력으로만 씀).
 - Audio2Emotion 라이선스는 Audio2Face와 함께 쓰는 용도만 허용하고 감정 인식 용도를 금지합니다. 그래서 추정값을 폴백이나 게임 로직에 넘기지 않습니다.
 - `mouthClose` 리타깃: NVIDIA 얼굴의 `mouthClose`는 립 간격을 거의 바꾸지 않지만 ARKit 규약(엔진 셰이프)에서는 `jawOpen`을 상쇄합니다. 그대로 옮기면 입술이 서로 뚫으므로, 원본 지오메트리의 립 간격을 재서 `mouthClose = jawOpen − 개구도`로 다시 정합니다(v2.3에도 적용, `--raw-mouth-close`로 끔).
+- **v3.0 권장 옵션(항목 231, 기본 꺼짐)**: `--solve-rate network --mouth-close fit --gap-basis docs/experiments/phase_f25b/results/gap_basis.json`. 기본 리타깃은 중립 얼굴을 닫힘으로 보고 `jawOpen`만 계산해, v3.0의 입 벌림을 평균 2.6~3.6 mm 틀리게 옮깁니다. `fit`은 실제 립 틈을 우리 얼굴의 채널별 립 간격으로 맞춥니다. 기저는 절차 얼굴용이며, 다른 얼굴에는 채널별 립 간격 변화를 잰 JSON이 필요합니다. v3.0 신경망 자체가 양순음을 덜 닫는 점은 그대로입니다.
+- `--lower-face-strength 1.2` 같은 값은 튜닝입니다(v3.0 공식값 1.0). 근거는 `docs/experiments/phase_f25b/LOG.md`에 있습니다.
 
 ## 측정값(F2-a, RTX 3070 Laptop 8 GB, Kokoro 문장 3개, 1.9~2.8 s)
 
