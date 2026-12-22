@@ -1,0 +1,17 @@
+﻿load=41 others=0
+generate v2 p50 47.4417 p99 132.404 n 110
+modal v2 bell_bar p50 0.1321 p99 0.2526
+modal v2 casing p50 0.0565 p99 0.129
+modal v2 concrete p50 0.0309 p99 0.058
+modal v2 glass p50 0.1474 p99 0.2398
+modal v2 metal p50 0.3419 p99 0.5263
+modal v2 stone p50 0.0413 p99 0.0633
+modal v2 wood p50 0.0525 p99 0.0808
+generate v21 p50 49.9183 p99 149.794 n 110
+modal v21 bell_bar p50 1.6245 p99 3.1168
+modal v21 casing p50 0.437 p99 0.797
+modal v21 concrete p50 0.0268 p99 0.0528
+modal v21 glass p50 0.0962 p99 0.1933
+modal v21 metal p50 0.1929 p99 0.3662
+modal v21 stone p50 0.0266 p99 0.0604
+modal v21 wood p50 0.0466 p99 0.0672

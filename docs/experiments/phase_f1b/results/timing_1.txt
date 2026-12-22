@@ -1,16 +1,17 @@
-generate v2 p50 54.0881 p99 152.354 n 110
-modal v2 bell_bar p50 0.1413 p99 0.3499
-modal v2 casing p50 0.0734 p99 0.1792
-modal v2 concrete p50 0.0434 p99 0.0702
-modal v2 glass p50 0.1699 p99 0.3266
-modal v2 metal p50 0.3883 p99 0.5443
-modal v2 stone p50 0.0469 p99 0.0627
-modal v2 wood p50 0.0613 p99 0.0788
-generate v21 p50 53.7891 p99 153.857 n 110
-modal v21 bell_bar p50 1.3578 p99 2.4613
-modal v21 casing p50 0.4036 p99 0.7224
-modal v21 concrete p50 0.0213 p99 0.0452
-modal v21 glass p50 0.076 p99 0.1717
-modal v21 metal p50 0.1843 p99 0.3006
-modal v21 stone p50 0.0267 p99 0.0453
-modal v21 wood p50 0.0337 p99 0.0929
+﻿load=48 others=0
+generate v2 p50 45.7649 p99 138.252 n 110
+modal v2 bell_bar p50 0.1393 p99 0.2594
+modal v2 casing p50 0.0649 p99 0.138
+modal v2 concrete p50 0.0413 p99 0.0773
+modal v2 glass p50 0.1516 p99 0.2655
+modal v2 metal p50 0.3677 p99 0.5722
+modal v2 stone p50 0.0389 p99 0.0674
+modal v2 wood p50 0.0448 p99 0.0793
+generate v21 p50 47.0501 p99 144.846 n 110
+modal v21 bell_bar p50 1.4845 p99 2.5457
+modal v21 casing p50 0.4876 p99 0.7882
+modal v21 concrete p50 0.0212 p99 0.0437
+modal v21 glass p50 0.0928 p99 0.1829
+modal v21 metal p50 0.2028 p99 0.3301
+modal v21 stone p50 0.0267 p99 0.0549
+modal v21 wood p50 0.0447 p99 0.0677

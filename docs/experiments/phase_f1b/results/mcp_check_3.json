@@ -1,0 +1,27 @@
+{
+ "v2": {
+  "hit_pass": true,
+  "generate_ms": 8.8146,
+  "metal_p50_ms": 0.3261,
+  "metal_p99_ms": 0.4312,
+  "metal_modes": 62,
+  "clips": 110,
+  "passed": 110,
+  "client_p50_ms": 37.925399956293404,
+  "engine_p50_ms": 37.0538,
+  "engine_p99_ms": 117.4502
+ },
+ "v21": {
+  "hit_pass": true,
+  "generate_ms": 15.7262,
+  "metal_p50_ms": 0.1943,
+  "metal_p99_ms": 0.3279,
+  "metal_modes": 62,
+  "clips": 110,
+  "passed": 110,
+  "client_p50_ms": 39.83100003097206,
+  "engine_p50_ms": 39.4651,
+  "engine_p99_ms": 143.1089
+ },
+ "validation_errors": 0
+}

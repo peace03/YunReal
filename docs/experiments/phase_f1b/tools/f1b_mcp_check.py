@@ -20,6 +20,18 @@ try:
         m = s.call("audio.modal_impact", {"material": "metal", "impulse": 8, "speed": 3, "v21": v21, "bench_runs": 1000})
         out["v21" if v21 else "v2"] = {"hit_pass": r["pass"], "generate_ms": r["generate_ms"], "metal_p50_ms": m["bench"]["p50_ms"],
                                        "metal_p99_ms": m["bench"]["p99_ms"], "metal_modes": m["modes"]}
+    # Generation time of every v2 preset x 5 seeds, as F1 measured it (client round trip and engine generate_ms).
+    presets = s.call("audio.gen_status", {})["sfx_v2_presets"]
+    for v21 in (False, True):
+        client, engine, passed = [], [], 0
+        for name in presets:
+            for seed in f1m.SEEDS:
+                r, ms = f1m.timed(s, "audio.generate_sfx", {"prompt": name.replace("_", " "), "seed": seed, "version": 2, "v21": v21, "use_cache": False})
+                client.append(ms)
+                engine.append(r["generate_ms"])
+                passed += r["pass"]
+        out["v21" if v21 else "v2"].update({"clips": len(client), "passed": passed, "client_p50_ms": f1m.pct(client, 0.5),
+                                            "engine_p50_ms": f1m.pct(engine, 0.5), "engine_p99_ms": f1m.pct(engine, 0.99)})
     out["validation_errors"] = s.validation_errors()
 finally:
     s.close()
