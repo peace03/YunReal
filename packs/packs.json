@@ -37,6 +37,39 @@
         {"path": "voices/am_adam.bin", "url": "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/voices/am_adam.bin", "sha256": "162b035ed91cfc48b6046982184c645f72edcdd1b82843347f605d7bf7b15716", "size": 522240, "optional": true}
       ]
     },
+    "lipsync": {
+      "title": "Lipsync bake - NVIDIA Audio2Face-3D v2.3 Mark (ONNX regression) -> ARKit-52 clips",
+      "description": "Item 221 (Phase F2-a). Offline bake only: packs/lipsync/tools/a2f_bake.py turns a WAV (e.g. audio.tts) into a *.yfacial.json clip for facial.play. Nothing runs at game time; without the pack facial.bake_lipsync (phoneme -> viseme fallback, no ML) bakes the same format.",
+      "status": "available",
+      "local_only": true,
+      "redistributable": false,
+      "install_dir": "a2f3d_v2.3_mark",
+      "license": {
+        "spdx": "LicenseRef-NVIDIA-Open-Model-License",
+        "class": "terms",
+        "requires_acceptance": true,
+        "terms_url": "https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/",
+        "summary": "Weights: NVIDIA Open Model License (commercial use allowed, derivatives allowed, redistribution needs the license copy and the 'Licensed by NVIDIA Corporation under the NVIDIA Open Model License' notice). Not MIT / Apache / BSD, so the weights stay in the local cache and are never committed or bundled; baked clips are game data. The bake tool is own code after the MIT Audio2Face-3D SDK (no SDK code copied). The repo is not gated on the Hub.",
+        "verified": "2026-12-22"
+      },
+      "source": {"kind": "huggingface", "repo": "nvidia/Audio2Face-3D-v2.3-Mark", "revision": "5451728e07378df93b04523279e134a9993ae71b"},
+      "auth": "none",
+      "engine": {
+        "consumer": "packs/lipsync/tools/a2f_bake.py (offline, Python + onnxruntime / onnxruntime-directml)",
+        "mcp_tools": ["facial.play", "facial.bake_lipsync"]
+      },
+      "files": [
+        {"path": "network.onnx", "url": "https://huggingface.co/nvidia/Audio2Face-3D-v2.3-Mark/resolve/5451728e07378df93b04523279e134a9993ae71b/network.onnx", "sha256": "dcd16d3b1affb090d4da1ba88791faa6bcd755f97c853b3b667abad9be15cb4b", "size": 75751144},
+        {"path": "model_data.npz", "url": "https://huggingface.co/nvidia/Audio2Face-3D-v2.3-Mark/resolve/5451728e07378df93b04523279e134a9993ae71b/model_data.npz", "sha256": "03790f24942ec26796ce101c2e238eb7ff5c1bb94a6c14a840ffcd530d3a301e", "size": 203797682},
+        {"path": "bs_skin.npz", "url": "https://huggingface.co/nvidia/Audio2Face-3D-v2.3-Mark/resolve/5451728e07378df93b04523279e134a9993ae71b/bs_skin.npz", "sha256": "95fbe12499271a9c1ca0d718262fad76d6218f026a450d07006c6b70bc001cc5", "size": 39182291},
+        {"path": "implicit_emo_db.npz", "url": "https://huggingface.co/nvidia/Audio2Face-3D-v2.3-Mark/resolve/5451728e07378df93b04523279e134a9993ae71b/implicit_emo_db.npz", "sha256": "ec07bdf65ea52b6c348e637021a5933b663fae52acf5ff45c11726c1057d5130", "size": 1319768},
+        {"path": "network_info.json", "url": "https://huggingface.co/nvidia/Audio2Face-3D-v2.3-Mark/resolve/5451728e07378df93b04523279e134a9993ae71b/network_info.json", "sha256": "10423b97032e6f213d0d4d886a693723b74bc616e9fcb27fe52c1f14b1cd3f73", "size": 1015},
+        {"path": "model_config.json", "url": "https://huggingface.co/nvidia/Audio2Face-3D-v2.3-Mark/resolve/5451728e07378df93b04523279e134a9993ae71b/model_config.json", "sha256": "4fe4d3423857843cf524abd429f34db25db6dfd97efb31264fb36087764ad714", "size": 984},
+        {"path": "bs_skin_config.json", "url": "https://huggingface.co/nvidia/Audio2Face-3D-v2.3-Mark/resolve/5451728e07378df93b04523279e134a9993ae71b/bs_skin_config.json", "sha256": "8692be1ea81720800d042e4985b5952bb0be3b76794f29edf0de4f9dd9c07a40", "size": 4944}
+      ],
+      "x_requirements": ["numpy", "scipy", "onnxruntime-directml or onnxruntime"],
+      "x_not_included": "Audio2Emotion-v2.2 (gated: Hugging Face login + NVIDIA terms) is not part of the pack; emotions are given explicitly."
+    },
     "bgm": {
       "title": "BGM generation - ACE-Step 1.5 (planned)",
       "description": "Schema example only. No download is implemented; files and revision get pinned when the engine integration lands.",

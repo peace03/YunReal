@@ -1,6 +1,6 @@
 ---
 name: yunreal-character-anim
-description: YunReal 캐릭터·애니메이션 — 리그 자동 생성·QA·가중치 편집, 캐릭터 Conditioner, 클립 가져오기·편집·모션 QA(발 미끄러짐·관절 튐), 캐릭터 구동·상태, ozz SoA 경로, XPBD 의복. Use for character rigs, skinning, animation clips, motion QA, locomotion and cloth.
+description: YunReal 캐릭터·애니메이션 — 리그 자동 생성·QA·가중치 편집, 캐릭터 Conditioner, 클립 가져오기·편집·모션 QA(발 미끄러짐·관절 튐), 캐릭터 구동·상태, ozz SoA 경로, XPBD 의복, ARKit 52 얼굴 블렌드셰이프·립싱크 베이크, 코루틴 컷신·대화. Use for character rigs, skinning, animation clips, motion QA, locomotion and cloth, facial blendshapes, lipsync and coroutine cutscenes.
 ---
 
 # yunreal-character-anim — 캐릭터·애니메이션
@@ -20,6 +20,15 @@ description: YunReal 캐릭터·애니메이션 — 리그 자동 생성·QA·�
 
 - ozz 런타임 키 양자화 때문에 ozz 경로와 스칼라 경로 차이는 최대 약 0.6 mm다(1e-5 m 불가, E2 IMPOSSIBLE 1). 리플레이처럼 비트 일치가 필요하면 스칼라 경로(기본값)를 쓴다.
 - ThreadFit 의복은 킬(CPU p99 초과·출처 리스크). XPBD 의복이 기준(p50 0.49 ms)이지만 강풍에서 신장·층 역전이 남아 있다.
+
+## 얼굴·립싱크·컷신(F2-a)
+
+1. 얼굴 상태: `facial.status`(셰이프 수·적용 대상·업데이트 ms). 처음 `facial.*`를 부르기 전엔 런타임 상태가 없다(기본 꺼짐, 0픽셀). 첫 프레임 전이면 `render.profile_frame`을 한 번 돌린다.
+2. 즉석 표정: `facial.set`(`weights`·`viseme`·`emotion`/`strength`·`auto_blink_s`, `clear`로 원상 복귀).
+3. 립싱크: `audio.tts`(`use_cache:false` — 캐시 적중 시 음소가 비어 온다) → `facial.bake_lipsync`(WAV+음소 → `*.yfacial.json`, 오디오 1초당 약 10 ms) → `facial.play`. A2F 품질 베이크는 `pack:lipsync`(`packs/lipsync/README.md`, 오프라인·가중치 로컬 전용).
+4. 컷신·대화: `coro.demo`(지연→비동기 로드→재생→대사 종료/타임아웃 `race`), 실행 중 목록 `coro.status`, 취소 `coro.cancel`, 비용 `coro.bench`(1000 프로세스 tick p50 0.046 ms). 스크립트는 `ctx.coro.wait/nextFrame/until`.
+- 코루틴은 연출·흐름 제어용이다. 1만 개가 매 프레임 깨면 tick 약 0.9 ms이므로 대량 개체 갱신은 ECS 시스템으로 한다.
+- 소프트 조직(D1-b)을 켠 캐릭터에는 얼굴 모프가 막힌다(같은 오프셋 버퍼). 측정·한계: `docs/experiments/phase_f2a/LOG.md`.
 
 ## 연계
 
