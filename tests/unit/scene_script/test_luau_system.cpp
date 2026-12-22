@@ -7,6 +7,8 @@
 #include "yunreal/script/luau_system.hpp"
 
 #include <chrono>
+#include <filesystem>
+#include <fstream>
 #include <cstdio>
 #include <string>
 
@@ -111,4 +113,21 @@ end })", "batch").has_value());
     }();
     std::printf("[luau] 10k entity batch update: %.3f ms\n", ms);
     CHECK(world.raw().lookup("e9999").get<ecs::Transform>().position[0] == Approx(0.2f).margin(1e-4));
+}
+
+TEST_CASE("Luau: saving the script file hot-swaps it and keeps state", "[luau]") {
+    ecs::World world;
+    const auto path = std::filesystem::temp_directory_path() / "yr_luau_reload_test.luau";
+    const auto write = [&](const char* text) { std::ofstream(path, std::ios::trunc) << text; };
+    write("return { init = function(s) s.n = 1 end, update = function(yr, b, s) s.n += 1 end }");
+    auto sys = make_system();
+    REQUIRE(sys->load_file(path).has_value());
+    CHECK_FALSE(*sys->reload_if_changed());
+    REQUIRE(sys->update(world, 0.1f).has_value());
+    write("return { update = function(yr, b, s) s.n += 100 end }");
+    std::filesystem::last_write_time(path, std::filesystem::last_write_time(path) + std::chrono::seconds(2));
+    CHECK(*sys->reload_if_changed());
+    REQUIRE(sys->update(world, 0.1f).has_value());
+    CHECK(*sys->state_json() == R"({"n":102})");
+    std::filesystem::remove(path);
 }

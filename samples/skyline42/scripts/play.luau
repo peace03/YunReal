@@ -84,7 +84,8 @@ local function move(yr, state, px, py, pz, cam_yaw)
     local mx, my = yr.axis2("move")
     local len = math.sqrt(mx * mx + my * my)
     if len < 0.2 then
-        if state.moving then yr.call("character.drive", { entity = "SN4", path = {} }) end
+        -- An empty Luau table becomes a JSON object, so "stop here" is a one-point path.
+        if state.moving then yr.call("character.drive", { entity = "SN4", path = { { px, py, pz } } }) end
         state.moving = false
         return
     end
@@ -107,7 +108,7 @@ local function move(yr, state, px, py, pz, cam_yaw)
         end
     end
     local speed = (if yr.down("sprint") then 2.4 else 1.5) * math.min(len, 1)
-    local path = {}
+    local path = { { px, py, pz } }
     if reach >= 0.15 then path = { { px + dx * reach, py, pz + dz * reach } } end
     yr.call("character.drive", { entity = "SN4", path = path, loop = false, speed_mps = speed })
 end

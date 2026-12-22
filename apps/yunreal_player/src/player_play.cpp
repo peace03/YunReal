@@ -70,7 +70,9 @@ constexpr std::array<std::string_view, 6> kAxes{"leftx", "lefty", "rightx", "rig
     if (std::ranges::find(kTools, tool) == kTools.end()) {
         return make_error(ErrorCode::InvalidArgument, "tool not available to gameplay scripts: " + std::string(tool));
     }
-    return runtime.mcp_registry().invoke(tool, params);
+    auto result = runtime.mcp_registry().invoke(tool, params);
+    if (!result) log_warn(std::string(tool) + ": " + result.error().message); // scripts often ignore it
+    return result;
 }
 
 [[nodiscard]] f32 number(const std::vector<std::string>& c, usize i, f32 fallback = 0.0f) {
@@ -173,7 +175,7 @@ void PlaySession::drive(f32 dt) {
             walking_ = false;
             goto_s_ = 0.0f;
             wait_s_ = 0.6f;
-            log_info("virtual-pad at " + std::to_string(p[0]) + " " + std::to_string(p[2]));
+            log_info("virtual-pad released at " + std::to_string(p[0]) + " " + std::to_string(p[2]));
             ++next_;
             return;
         }
