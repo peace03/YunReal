@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yunreal.dev/schemas/yun.packs.schema.json",
+  "title": "YunReal on-demand model pack manifest (packs/packs.json)",
+  "description": "Item 222 (Phase F2-b). Each pack is a set of pinned files (URL + SHA-256) that `yunreal setup --packs <id>` downloads into the local model cache (%YR_MODEL_CACHE% or %LOCALAPPDATA%/YunReal/models/<install_dir>). Weights never live in the repository. New packs only add an entry; unknown keys starting with `x_` are allowed for pack-specific data.",
+  "type": "object",
+  "required": ["schema_version", "packs"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {"type": "string"},
+    "schema_version": {"const": 1},
+    "allowed_licenses": {
+      "description": "SPDX ids a pack may carry without an explicit terms acceptance (permissive class).",
+      "type": "array", "items": {"type": "string"}
+    },
+    "packs": {
+      "type": "object",
+      "propertyNames": {"pattern": "^[a-z0-9][a-z0-9-]*$"},
+      "additionalProperties": {"$ref": "#/$defs/pack"}
+    }
+  },
+  "$defs": {
+    "pack": {
+      "type": "object",
+      "required": ["title", "status", "license", "local_only", "redistributable", "install_dir"],
+      "patternProperties": {"^x_": {}},
+      "additionalProperties": false,
+      "properties": {
+        "title": {"type": "string"},
+        "description": {"type": "string"},
+        "status": {
+          "description": "available = `setup` downloads it; planned = schema example only, no download is implemented.",
+          "enum": ["available", "planned"]
+        },
+        "local_only": {"description": "true: weights stay in the local cache, never in Git or a shipped bundle.", "type": "boolean"},
+        "redistributable": {"description": "May the weights be bundled with a shipped game? false keeps them on-demand.", "type": "boolean"},
+        "install_dir": {"description": "Folder under the cache root; equals the engine ModelSpec.id when an engine module consumes it.", "type": "string", "pattern": "^[A-Za-z0-9._-]+$"},
+        "license": {"$ref": "#/$defs/license"},
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {"enum": ["huggingface", "github", "url"]},
+            "repo": {"type": "string"},
+            "revision": {"type": ["string", "null"], "description": "Pinned commit; null only for planned packs."},
+            "url": {"type": "string"}
+          }
+        },
+        "auth": {"description": "huggingface: send the local HF token (HF_TOKEN or the hf CLI token file) for gated repos; never stored or printed.", "enum": ["none", "huggingface"]},
+        "engine": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "build_option": {"type": "string"},
+            "consumer": {"type": "string"},
+            "mcp_tools": {"type": "array", "items": {"type": "string"}},
+            "cache_mirror": {"description": "C++ source holding the same pinned file list (checked by scripts/check_packs.py).", "type": "string"}
+          }
+        },
+        "files": {"type": "array", "items": {"$ref": "#/$defs/file"}},
+        "notes": {"type": "string"}
+      }
+    },
+    "license": {
+      "type": "object",
+      "required": ["spdx", "class", "requires_acceptance"],
+      "additionalProperties": false,
+      "properties": {
+        "spdx": {"type": "string"},
+        "class": {"description": "permissive = MIT / Apache-2.0 / BSD; terms = custom or gated terms the owner must accept.", "enum": ["permissive", "terms"]},
+        "requires_acceptance": {"description": "true: `setup` shows the summary and URL and asks for a typed confirmation on an interactive console. Never auto-accepted.", "type": "boolean"},
+        "terms_url": {"type": "string"},
+        "terms_version": {"type": "string"},
+        "summary": {"type": "string"},
+        "verified": {"description": "Date (YYYY-MM-DD) the license metadata was checked at the source.", "type": "string"}
+      }
+    },
+    "file": {
+      "type": "object",
+      "required": ["path", "url", "sha256", "size"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {"type": "string", "description": "Relative to install_dir, '/' separated."},
+        "url": {"type": "string", "pattern": "^https://"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "size": {"type": "integer", "minimum": 0, "description": "Bytes; 0 = not pinned (hash still is)."},
+        "optional": {"type": "boolean", "description": "Downloaded only with --with-optional."}
+      }
+    }
+  }
+}

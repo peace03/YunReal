@@ -1,0 +1,97 @@
+{
+  "$schema": "../schemas/yun.packs.schema.json",
+  "schema_version": 1,
+  "allowed_licenses": ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause"],
+  "packs": {
+    "tts": {
+      "title": "English TTS - Kokoro-82M v1.0 (int8 ONNX) + misaki US dictionaries",
+      "description": "Model of yr_audio_gen audio.tts (Phase E5). Same files, URLs and SHA-256 as kokoro_model_spec(); `setup` pre-fills the cache the engine would download on first use.",
+      "status": "available",
+      "local_only": true,
+      "redistributable": false,
+      "install_dir": "kokoro-82m-v1.0-onnx",
+      "license": {
+        "spdx": "Apache-2.0",
+        "class": "permissive",
+        "requires_acceptance": false,
+        "terms_url": "https://huggingface.co/hexgrad/Kokoro-82M",
+        "summary": "Weights Apache-2.0 (hexgrad/Kokoro-82M, ONNX export onnx-community), misaki dictionaries Apache-2.0. Kept on-demand to keep the engine download small, not because of the license.",
+        "verified": "2026-12-22"
+      },
+      "source": {"kind": "huggingface", "repo": "onnx-community/Kokoro-82M-v1.0-ONNX", "revision": "1939ad2a8e416c0acfeecc08a694d14ef25f2231"},
+      "auth": "none",
+      "engine": {
+        "build_option": "YR_ENABLE_AUDIO_GEN",
+        "consumer": "yr::audio_gen::kokoro_model_spec / ensure_model",
+        "mcp_tools": ["audio.tts", "audio.gen_status"],
+        "cache_mirror": "engine/audio_gen/src/model_cache.cpp"
+      },
+      "files": [
+        {"path": "onnx/model_quantized.onnx", "url": "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/onnx/model_quantized.onnx", "sha256": "fbae9257e1e05ffc727e951ef9b9c98418e6d79f1c9b6b13bd59f5c9028a1478", "size": 92361116},
+        {"path": "config.json", "url": "https://huggingface.co/hexgrad/Kokoro-82M/resolve/f3ff3571791e39611d31c381e3a41a3af07b4987/config.json", "sha256": "5abb01e2403b072bf03d04fde160443e209d7a0dad49a423be15196b9b43c17f", "size": 2351},
+        {"path": "misaki/us_gold.json", "url": "https://raw.githubusercontent.com/hexgrad/misaki/fba1236595f2d2bf21d414ba6e57d25256afada3/misaki/data/us_gold.json", "sha256": "dc414872a49a28ae6c141463d502fd945f3b2fde040484fdc47d00cc4612686f", "size": 3000469},
+        {"path": "misaki/us_silver.json", "url": "https://raw.githubusercontent.com/hexgrad/misaki/fba1236595f2d2bf21d414ba6e57d25256afada3/misaki/data/us_silver.json", "sha256": "de8f67be911bb6c659187b4a65fd966b6a30e56350e0f790d763210b053ac475", "size": 3099517},
+        {"path": "voices/af_heart.bin", "url": "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/voices/af_heart.bin", "sha256": "d583ccff3cdca2f7fae535cb998ac07e9fcb90f09737b9a41fa2734ec44a8f0b", "size": 522240},
+        {"path": "voices/am_michael.bin", "url": "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/voices/am_michael.bin", "sha256": "1d1f21dd8da39c30705cd4c75d039d265e9bc4a2a93ed09bc9e1b1225eb95ba1", "size": 522240},
+        {"path": "voices/af_bella.bin", "url": "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/voices/af_bella.bin", "sha256": "f69d836209b78eb8c66e75e3cda491e26ea838a3674257e9d4e5703cbaf55c8b", "size": 522240, "optional": true},
+        {"path": "voices/am_adam.bin", "url": "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/voices/am_adam.bin", "sha256": "162b035ed91cfc48b6046982184c645f72edcdd1b82843347f605d7bf7b15716", "size": 522240, "optional": true}
+      ]
+    },
+    "bgm": {
+      "title": "BGM generation - ACE-Step 1.5 (planned)",
+      "description": "Schema example only. No download is implemented; files and revision get pinned when the engine integration lands.",
+      "status": "planned",
+      "local_only": true,
+      "redistributable": false,
+      "install_dir": "ace-step-1.5",
+      "license": {"spdx": "MIT", "class": "permissive", "requires_acceptance": false, "terms_url": "https://huggingface.co/ACE-Music/Ace-Step1.5", "summary": "Hub metadata and GitHub ace-step/ACE-Step-1.5 report MIT. Training data terms and the custom_code dependency tree are not reviewed yet.", "verified": "2026-12-22"},
+      "source": {"kind": "huggingface", "repo": "ACE-Music/Ace-Step1.5", "revision": null},
+      "files": []
+    },
+    "tts-ko": {
+      "title": "Korean TTS - Fun-CosyVoice3 0.5B or Qwen3-TTS (planned)",
+      "description": "Schema example only. Candidate for the Korean voice gap (phase_e5 IMPOSSIBLE 1). The G2P path must stay free of espeak-ng (GPL-3.0).",
+      "status": "planned",
+      "local_only": true,
+      "redistributable": false,
+      "install_dir": "tts-ko",
+      "license": {"spdx": "Apache-2.0", "class": "permissive", "requires_acceptance": false, "terms_url": "https://huggingface.co/FunAudioLLM/Fun-CosyVoice3-0.5B-2512", "summary": "FunAudioLLM/Fun-CosyVoice3-0.5B-2512 and Qwen/Qwen3-TTS-12Hz-1.7B-Base both report Apache-2.0 on the Hub. Runtime dependencies are not reviewed yet.", "verified": "2026-12-22"},
+      "source": {"kind": "huggingface", "repo": "FunAudioLLM/Fun-CosyVoice3-0.5B-2512", "revision": null},
+      "x_alternatives": [{"repo": "Qwen/Qwen3-TTS-12Hz-1.7B-Base", "spdx": "Apache-2.0"}],
+      "files": []
+    },
+    "autorig": {
+      "title": "Auto rigging - UniRig (planned)",
+      "description": "Schema example only.",
+      "status": "planned",
+      "local_only": true,
+      "redistributable": false,
+      "install_dir": "unirig",
+      "license": {"spdx": "MIT", "class": "permissive", "requires_acceptance": false, "terms_url": "https://huggingface.co/VAST-AI/UniRig", "summary": "Hub VAST-AI/UniRig and GitHub VAST-AI-Research/UniRig report MIT. Dependency tree not reviewed yet.", "verified": "2026-12-22"},
+      "source": {"kind": "huggingface", "repo": "VAST-AI/UniRig", "revision": null},
+      "files": []
+    },
+    "garment": {
+      "title": "Garment patterns - GarmentCode (planned)",
+      "description": "Schema example only. Pattern program library, no weights; would feed the XPBD cloth path.",
+      "status": "planned",
+      "local_only": true,
+      "redistributable": false,
+      "install_dir": "garmentcode",
+      "license": {"spdx": "MIT", "class": "permissive", "requires_acceptance": false, "terms_url": "https://github.com/maria-korosteleva/GarmentCode", "summary": "GitHub maria-korosteleva/GarmentCode reports MIT. Simulation dependencies not reviewed yet.", "verified": "2026-12-22"},
+      "source": {"kind": "github", "repo": "maria-korosteleva/GarmentCode", "revision": null},
+      "files": []
+    },
+    "mesh-gen": {
+      "title": "Image to 3D mesh - TRELLIS image-large (planned)",
+      "description": "Schema example only. The existing tools/trellis_bridge import path consumes its .glb output.",
+      "status": "planned",
+      "local_only": true,
+      "redistributable": false,
+      "install_dir": "trellis-image-large",
+      "license": {"spdx": "MIT", "class": "permissive", "requires_acceptance": false, "terms_url": "https://huggingface.co/microsoft/TRELLIS-image-large", "summary": "Weights and GitHub microsoft/TRELLIS report MIT. Some runtime dependencies carry their own (non-MIT) licenses and must be reviewed before an available entry is added.", "verified": "2026-12-22"},
+      "source": {"kind": "huggingface", "repo": "microsoft/TRELLIS-image-large", "revision": null},
+      "files": []
+    }
+  }
+}
