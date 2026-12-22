@@ -36,6 +36,7 @@ No lower layer may ever include headers or link libraries from a higher layer.
   - `yr_voxel` (항목 213: 청크 SDF 복셀 — `yr::noise` 절차 SDF + 구 편집, Transvoxel 메싱(EricLengyel/Transvoxel MIT 표, CPM 커밋 고정), LOD 잎 청크·전이 셀 이음, 워커 메싱, meshoptimizer 콜라이더 단순화; `yr_core`·`yr_asset` 정점 형식만 참조, meshoptimizer PRIVATE. 렌더·물리·ECS 연결은 `yr_runtime`)
   - `yr_facial` (항목 221: ARKit 52 블렌드셰이프 — 희소 셰이프·LBS 모프 오프셋, `*.yfacial.json` 클립·레이어 재생기, 블렌드셰이프 없는 머리 메시의 절차적 ARKit 셰이프, 음소→비짐 립싱크 폴백; `yr_core`만 참조, glaze PRIVATE. 항목 225: 타겟별 노멀 델타, 소프트 조직 격자용 모프 기저, 눈꺼풀·탄성 마스크. 스키닝 연결(`CharacterSkinning`의 얼굴 모프 단계)·MCP `facial.*`는 `yr_runtime`)
   - `yr_level_gen` (항목 229: 모듈러 룸-도어 레벨 생성기 — ProceduralDungeon MIT 패턴 참고, 정수 그리드 방 청크·문 소켓 연결 정책·`splitmix64` 결정론 시드 조립·백트래킹·루프·겹침 0/BFS 도달 검증·중복 제거 벽/문틀/정적 콜라이더/`AiNavigation` `.yun.scene.json` 빌더; `yr_core`·`yr_ecs`만 참조, glaze PRIVATE. 런타임 적용·NavMesh/Jolt 검증·MCP `level.generate_modular`는 `yr_runtime`)
+  - `yr_world_stream` (항목 236: 씬 전환 — 전환 상태 기계 `TransitionTracker`(진행률·완료 이벤트·페이드/문 은폐), 레벨 밖에 남는 `PersistentWorld`(진행도·인벤토리·믹서·설정·GUID 참조), 레벨+장면 ID로 만드는 `EntityGuid`와 세대 핸들 `LevelRegistry`, 타임라인 세마포어 값으로 비우는 `DeferredDestroyQueue`; `yr_core`·`yr_rhi`만 참조, glaze PRIVATE. 레벨 교체·예열·MCP `world.*`는 `yr_runtime`)
 - **Layer 3 — World & Gameplay**:
   - `yr_scene` (Prefab `IsA` resolution, RFC 6902 JSON Patch engine, live hot-watch)
   - `yr_script` (`QuickJS-NG` VM, TypeScript/esbuild reloader, `@yunreal/sdk` `.d.ts` generator)

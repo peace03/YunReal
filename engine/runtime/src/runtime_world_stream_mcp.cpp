@@ -49,7 +49,8 @@ struct PhaseFrames {
 };
 
 struct Memory {
-    u64 process_private_bytes = 0;
+    u64 process_private_bytes = 0; ///< committed: includes free space the heaps keep
+    u64 heap_live_bytes = 0;       ///< allocated blocks of every process heap: what a leak grows
     u64 vram_bytes = 0;
     u32 textures = 0;
     u32 buffers = 0;
@@ -146,6 +147,13 @@ using world_stream_json::Response;
     pmc.cb = sizeof(pmc);
     if (GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&pmc), sizeof(pmc))) {
         m.process_private_bytes = pmc.PrivateUsage;
+    }
+    std::vector<HANDLE> heaps(GetProcessHeaps(0, nullptr));
+    heaps.resize((std::min)(heaps.size(), static_cast<usize>(GetProcessHeaps(static_cast<DWORD>(heaps.size()), heaps.data()))));
+    for (HANDLE heap : heaps) {
+        HEAP_SUMMARY summary{};
+        summary.cb = sizeof(summary);
+        if (HeapSummary(heap, 0, &summary)) m.heap_live_bytes += summary.cbAllocated;
     }
 #endif
     if (const auto* dev = runtime.rhi_device()) {

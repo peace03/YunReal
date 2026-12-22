@@ -1,0 +1,17 @@
+{
+ "samples/upsilon/upsilon_v2.yun.scene.json": {
+  "pixels": 921600,
+  "different": 0,
+  "same_bytes": true
+ },
+ "samples/skyline42/skyline42_d1d.yun.scene.json": {
+  "pixels": 921600,
+  "different": 0,
+  "same_bytes": true
+ },
+ "samples/01_pbr_gallery/pbr_spheres.yun.scene.json": {
+  "pixels": 921600,
+  "different": 0,
+  "same_bytes": true
+ }
+}

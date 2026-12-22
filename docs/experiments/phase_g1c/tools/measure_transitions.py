@@ -3,10 +3,11 @@
   python -P measure_transitions.py --out <results dir> [--shots <dir>] [--mode leak,shots,hitch,prewarm]
 
 leak    elevator A <-> B round trips with the validation layer on: object counts, VRAM (VK_EXT_memory_budget),
-        process PrivateUsage at the same level after every round trip, least-squares slope per swap.
+        live heap bytes (HeapSummary) and PrivateUsage at the same level after every round trip, least-squares slope per swap.
 hitch   the same trips at 1080p without validation: longest frame (simulation step + render) per phase.
 shots   door cover, before / shut / after captures from the player camera.
-heavy   fade cover, two existing production scenes (samples/upsilon <-> samples/skyline42), 1080p.
+heavy   hitch for two existing production scenes (samples/upsilon <-> samples/skyline42), fade cover;
+leak_heavy is the memory run of that pair.
 prewarm first transition of a process with an empty driver pipeline cache: journal off vs. on.
 """
 import argparse
@@ -70,8 +71,8 @@ def trips(log, validation, count, settle=60, pair=(A, B), **args):
     return rows, state
 
 
-def leak(out, count):
-    rows, state = trips(out / "leak_player.log", True, count)
+def leak(out, count, **kw):
+    rows, state = trips(out / "leak_player.log", True, count, **kw)
     mem = [back["memory"] for _, back in rows]
     last = rows[-1][1]
     keys = ("textures", "buffers", "pipelines", "accel_structs", "models_cached", "textures_cached")
@@ -82,6 +83,8 @@ def leak(out, count):
         "object_counts_first": {k: mem[0][k] for k in keys}, "object_counts_last": {k: mem[-1][k] for k in keys},
         "vram_mib": [round(m["vram_bytes"] / 2**20, 2) for m in mem],
         "private_mib": [round(m["process_private_bytes"] / 2**20, 2) for m in mem],
+        "heap_live_mib": [round(m["heap_live_bytes"] / 2**20, 3) for m in mem],
+        "heap_live_slope_kib_per_swap_after_warmup": round(slope([m["heap_live_bytes"] for m in warm]) / 1024 / 2, 2),
         "vram_slope_kib_per_swap_after_warmup": round(slope([m["vram_bytes"] for m in warm]) / 1024 / 2, 2),
         "private_slope_kib_per_swap_after_warmup": round(slope([m["process_private_bytes"] for m in warm]) / 1024 / 2, 2),
         "persistent": state,
@@ -106,13 +109,12 @@ def hitch(out, count, **kw):
     return result
 
 
+HEAVY = {"pair": (ROOT / "samples/upsilon/upsilon_v2.yun.scene.json", ROOT / "samples/skyline42/skyline42_d1d.yun.scene.json"),
+         "cover": "fade", "door": "", "arrival_door": "", "anchor": "", "fade_s": 0.35}
+
+
 def heavy(out, count):
-    pair = (ROOT / "samples/upsilon/upsilon_v2.yun.scene.json", ROOT / "samples/skyline42/skyline42_d1d.yun.scene.json")
-    fade = {"cover": "fade", "door": "", "arrival_door": "", "anchor": "", "fade_s": 0.35}
-    r = hitch(out, count, pair=pair, **fade)
-    r["memory"] = [{k: b["memory"][k] for k in ("process_private_bytes", "vram_bytes", "textures", "buffers")}
-                   for _, b in trips(out / "heavy_validation.log", True, count, pair=pair, settle=10, **fade)[0]]
-    return r
+    return hitch(out, count, **HEAVY)
 
 
 def shots(out, shot_dir):
@@ -203,7 +205,8 @@ def main():
     logs = Path(tempfile.mkdtemp(prefix="g1c_logs_"))
     for mode in a.mode.split(","):
         r = {"leak": lambda: leak(logs, a.trips), "hitch": lambda: hitch(logs, a.trips),
-             "heavy": lambda: heavy(logs, a.trips), "prewarm": lambda: prewarm(logs),
+             "heavy": lambda: heavy(logs, a.trips),
+             "leak_heavy": lambda: leak(logs, a.trips, settle=10, **HEAVY), "prewarm": lambda: prewarm(logs),
              "shots": lambda: shots(logs, Path(a.shots))}[mode]()
         r["gpu_background_pct"] = perf_gate.gpu_background()
         (out / f"{mode}.json").write_text(json.dumps(r, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")

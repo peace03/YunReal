@@ -1,0 +1,109 @@
+{
+ "first_round_trip": {
+  "all": {
+   "max_ms": 12.03,
+   "median_of_max_ms": 11.19,
+   "p50_ms": 4.24
+  },
+  "completed": {
+   "max_ms": 5.36,
+   "median_of_max_ms": 4.38,
+   "p50_ms": 4.38
+  },
+  "covering": {
+   "max_ms": 9.53,
+   "median_of_max_ms": 6.42,
+   "p50_ms": 3.89
+  },
+  "loading": {
+   "max_ms": 6.51,
+   "median_of_max_ms": 5.49,
+   "p50_ms": 4.03
+  },
+  "revealing": {
+   "max_ms": 3.93,
+   "median_of_max_ms": 3.72,
+   "p50_ms": 3.72
+  },
+  "settle": {
+   "max_ms": 5.52,
+   "median_of_max_ms": 5.2,
+   "p50_ms": 4.1
+  },
+  "swapping": {
+   "max_ms": 12.03,
+   "median_of_max_ms": 11.19,
+   "p50_ms": 7.15
+  },
+  "warming": {
+   "max_ms": 7.25,
+   "median_of_max_ms": 5.68,
+   "p50_ms": 3.78
+  }
+ },
+ "later": {
+  "all": {
+   "max_ms": 14.92,
+   "median_of_max_ms": 12.29,
+   "p50_ms": 4.5
+  },
+  "completed": {
+   "max_ms": 4.74,
+   "median_of_max_ms": 4.08,
+   "p50_ms": 4.08
+  },
+  "covering": {
+   "max_ms": 6.51,
+   "median_of_max_ms": 5.31,
+   "p50_ms": 4.49
+  },
+  "loading": {
+   "max_ms": 7.49,
+   "median_of_max_ms": 4.58,
+   "p50_ms": 4.5
+  },
+  "revealing": {
+   "max_ms": 4.8,
+   "median_of_max_ms": 3.87,
+   "p50_ms": 3.87
+  },
+  "settle": {
+   "max_ms": 15.64,
+   "median_of_max_ms": 5.03,
+   "p50_ms": 4.21
+  },
+  "swapping": {
+   "max_ms": 14.92,
+   "median_of_max_ms": 12.29,
+   "p50_ms": 6.64
+  },
+  "warming": {
+   "max_ms": 9.24,
+   "median_of_max_ms": 6.49,
+   "p50_ms": 4.25
+  }
+ },
+ "swap_cost_ms": {
+  "prepare_ms": 1.94,
+  "validate_ms": 7.06,
+  "snapshot_ms": 1.77,
+  "retire_ms": 0.03,
+  "activate_ms": 2.95,
+  "upload_ms_max": 1.69
+ },
+ "transition_ms": [
+  65,
+  412,
+  344,
+  409,
+  351,
+  406,
+  410,
+  468,
+  343,
+  404,
+  346,
+  402
+ ],
+ "gpu_background_pct": 0
+}

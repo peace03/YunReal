@@ -1,0 +1,188 @@
+{
+ "record": [
+  {
+   "longest_frame_ms": {
+    "all": 18164.62,
+    "completed": 25.88,
+    "covering": 79.6,
+    "loading": 91.43,
+    "revealing": 70.83,
+    "settle": 134.85,
+    "swapping": 18164.62,
+    "warming": 171.17
+   },
+   "transition_ms": 19463,
+   "prewarm": {
+    "enabled": true,
+    "recipes": 0,
+    "created": 0,
+    "ray_tracing": 0,
+    "skipped": 0,
+    "failed": 0,
+    "ms": 0.1409
+   }
+  }
+ ],
+ "cache_lost_no_journal": [
+  {
+   "longest_frame_ms": {
+    "all": 5465.8,
+    "completed": 20.54,
+    "covering": 57.69,
+    "loading": 53.44,
+    "revealing": 38.73,
+    "settle": 34.28,
+    "swapping": 5465.8,
+    "warming": 75.29
+   },
+   "transition_ms": 6478,
+   "prewarm": {
+    "enabled": false,
+    "recipes": 0,
+    "created": 0,
+    "ray_tracing": 0,
+    "skipped": 0,
+    "failed": 0,
+    "ms": 0
+   }
+  },
+  {
+   "longest_frame_ms": {
+    "all": 6808.88,
+    "completed": 17.09,
+    "covering": 43.25,
+    "loading": 19.59,
+    "revealing": 56.46,
+    "settle": 31.91,
+    "swapping": 6808.88,
+    "warming": 75.16
+   },
+   "transition_ms": 7910,
+   "prewarm": {
+    "enabled": false,
+    "recipes": 0,
+    "created": 0,
+    "ray_tracing": 0,
+    "skipped": 0,
+    "failed": 0,
+    "ms": 0
+   }
+  },
+  {
+   "longest_frame_ms": {
+    "all": 17392.25,
+    "completed": 25.83,
+    "covering": 54.14,
+    "loading": 64.52,
+    "revealing": 90.92,
+    "settle": 603.45,
+    "swapping": 17392.25,
+    "warming": 727.29
+   },
+   "transition_ms": 19351,
+   "prewarm": {
+    "enabled": false,
+    "recipes": 0,
+    "created": 0,
+    "ray_tracing": 0,
+    "skipped": 0,
+    "failed": 0,
+    "ms": 0
+   }
+  }
+ ],
+ "cache_lost_journal": [
+  {
+   "longest_frame_ms": {
+    "all": 347.66,
+    "completed": 20.03,
+    "covering": 8.33,
+    "loading": 120.33,
+    "revealing": 33.26,
+    "settle": 67.37,
+    "swapping": 347.66,
+    "warming": 37.07
+   },
+   "transition_ms": 6043,
+   "prewarm": {
+    "enabled": true,
+    "recipes": 38,
+    "created": 14,
+    "ray_tracing": 14,
+    "skipped": 24,
+    "failed": 0,
+    "ms": 5071.5404
+   }
+  },
+  {
+   "longest_frame_ms": {
+    "all": 1407.52,
+    "completed": 35.59,
+    "covering": 27.84,
+    "loading": 159.31,
+    "revealing": 141.78,
+    "settle": 297.51,
+    "swapping": 1407.52,
+    "warming": 806.36
+   },
+   "transition_ms": 7736,
+   "prewarm": {
+    "enabled": true,
+    "recipes": 38,
+    "created": 14,
+    "ray_tracing": 14,
+    "skipped": 24,
+    "failed": 0,
+    "ms": 4645.6785
+   }
+  },
+  {
+   "longest_frame_ms": {
+    "all": 206.07,
+    "completed": 18.22,
+    "covering": 6.12,
+    "loading": 131.38,
+    "revealing": 21.45,
+    "settle": 57.53,
+    "swapping": 206.07,
+    "warming": 20.59
+   },
+   "transition_ms": 7745,
+   "prewarm": {
+    "enabled": true,
+    "recipes": 38,
+    "created": 14,
+    "ray_tracing": 14,
+    "skipped": 24,
+    "failed": 0,
+    "ms": 7071.5624
+   }
+  }
+ ],
+ "cache_warm_journal": [
+  {
+   "longest_frame_ms": {
+    "all": 155.08,
+    "completed": 14.13,
+    "covering": 7.32,
+    "loading": 15.93,
+    "revealing": 16.43,
+    "settle": 16.89,
+    "swapping": 155.08,
+    "warming": 17.18
+   },
+   "transition_ms": 942,
+   "prewarm": {
+    "enabled": true,
+    "recipes": 38,
+    "created": 14,
+    "ray_tracing": 14,
+    "skipped": 24,
+    "failed": 0,
+    "ms": 80.954
+   }
+  }
+ ],
+ "journal_kib": 2582.4,
+ "gpu_background_pct": 0
+}
