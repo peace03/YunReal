@@ -1,0 +1,411 @@
+{
+  "zero_pixel_default_off": {
+    "passed": true,
+    "sha256_a": "8c1105f5951f24ae3f7b6d77642a774545199c33580914b24fcb451065590fd5",
+    "sha256_b": "8c1105f5951f24ae3f7b6d77642a774545199c33580914b24fcb451065590fd5",
+    "validation_errors": 0
+  },
+  "validation_errors_max": 0,
+  "walkthrough_passed": true,
+  "overflow_qa": {
+    "screens_audited": 7,
+    "locales": [
+      "ko",
+      "en",
+      "ja",
+      "de"
+    ],
+    "total_checked_elements": 332,
+    "total_overflows": 0,
+    "per_screen": {
+      "title": {
+        "document_id": "title",
+        "total_locales": 4,
+        "total_overflows": 0,
+        "passed": true,
+        "per_locale": [
+          {
+            "locale": "ko",
+            "checked_elements": 11,
+            "overflow_count": 0,
+            "max_overflow_x_px": 0,
+            "max_overflow_y_px": 0,
+            "offending_elements": []
+          },
+          {
+            "locale": "en",
+            "checked_elements": 11,
+            "overflow_count": 0,
+            "max_overflow_x_px": 0,
+            "max_overflow_y_px": 0,
+            "offending_elements": []
+          },
+          {
+            "locale": "ja",
+            "checked_elements": 11,
+            "overflow_count": 0,
+            "max_overflow_x_px": 0,
+            "max_overflow_y_px": 0,
+            "offending_elements": []
+          },
+          {
+            "locale": "de",
+            "checked_elements": 11,
+            "overflow_count": 0,
+            "max_overflow_x_px": 0,
+            "max_overflow_y_px": 0,
+            "offending_elements": []
+          }
+        ]
+      },
+      "saveload": {
+        "document_id": "saveload",
+        "total_locales": 4,
+        "total_overflows": 0,
+        "passed": true,
+        "per_locale": [
+          {
+            "locale": "ko",
+            "checked_elements": 13,
+            "overflow_count": 0,
+            "max_overflow_x_px": 0,
+            "max_overflow_y_px": 0,
+            "offending_elements": []
+          },
+          {
+            "locale": "en",
+            "checked_elements": 13,
+            "overflow_count": 0,
+            "max_overflow_x_px": 0,
+            "max_overflow_y_px": 0,
+            "offending_elements": []
+          },
+          {
+            "locale": "ja",
+            "checked_elements": 13,
+            "overflow_count": 0,
+            "max_overflow_x_px": 0,
+            "max_overflow_y_px": 0,
+            "offending_elements": []
+          },
+          {
+            "locale": "de",
+            "checked_elements": 13,
+            "overflow_count": 0,
+            "max_overflow_x_px": 0,
+            "max_overflow_y_px": 0,
+            "offending_elements": []
+          }
+        ]
+      },
+      "loading": {
+        "document_id": "loading",
+        "total_locales": 4,
+        "total_overflows": 0,
+        "passed": true,
+        "per_locale": [
+          {
+            "locale": "ko",
+            "checked_elements": 7,
+            "overflow_count": 0,
+            "max_overflow_x_px": 0,
+            "max_overflow_y_px": 0,
+            "offending_elements": []
+          },
+          {
+            "locale": "en",
+            "checked_elements": 7,
+            "overflow_count": 0,
+            "max_overflow_x_px": 0,
+            "max_overflow_y_px": 0,
+            "offending_elements": []
+          },
+          {
+            "locale": "ja",
+            "checked_elements": 7,
+            "overflow_count": 0,
+            "max_overflow_x_px": 0,
+            "max_overflow_y_px": 0,
+            "offending_elements": []
+          },
+          {
+            "locale": "de",
+            "checked_elements": 7,
+            "overflow_count": 0,
+            "max_overflow_x_px": 0,
+            "max_overflow_y_px": 0,
+            "offending_elements": []
+          }
+        ]
+      },
+      "gameplay": {
+        "document_id": "gameplay",
+        "total_locales": 4,
+        "total_overflows": 0,
+        "passed": true,
+        "per_locale": [
+          {
+            "locale": "ko",
+            "checked_elements": 5,
+            "overflow_count": 0,
+            "max_overflow_x_px": 0,
+            "max_overflow_y_px": 0,
+            "offending_elements": []
+          },
+          {
+            "locale": "en",
+            "checked_elements": 5,
+            "overflow_count": 0,
+            "max_overflow_x_px": 0,
+            "max_overflow_y_px": 0,
+            "offending_elements": []
+          },
+          {
+            "locale": "ja",
+            "checked_elements": 5,
+            "overflow_count": 0,
+            "max_overflow_x_px": 0,
+            "max_overflow_y_px": 0,
+            "offending_elements": []
+          },
+          {
+            "locale": "de",
+            "checked_elements": 5,
+            "overflow_count": 0,
+            "max_overflow_x_px": 0,
+            "max_overflow_y_px": 0,
+            "offending_elements": []
+          }
+        ]
+      },
+      "pause": {
+        "document_id": "pause",
+        "total_locales": 4,
+        "total_overflows": 0,
+        "passed": true,
+        "per_locale": [
+          {
+            "locale": "ko",
+            "checked_elements": 11,
+            "overflow_count": 0,
+            "max_overflow_x_px": 0,
+            "max_overflow_y_px": 0,
+            "offending_elements": []
+          },
+          {
+            "locale": "en",
+            "checked_elements": 11,
+            "overflow_count": 0,
+            "max_overflow_x_px": 0,
+            "max_overflow_y_px": 0,
+            "offending_elements": []
+          },
+          {
+            "locale": "ja",
+            "checked_elements": 11,
+            "overflow_count": 0,
+            "max_overflow_x_px": 0,
+            "max_overflow_y_px": 0,
+            "offending_elements": []
+          },
+          {
+            "locale": "de",
+            "checked_elements": 11,
+            "overflow_count": 0,
+            "max_overflow_x_px": 0,
+            "max_overflow_y_px": 0,
+            "offending_elements": []
+          }
+        ]
+      },
+      "settings": {
+        "document_id": "settings",
+        "total_locales": 4,
+        "total_overflows": 0,
+        "passed": true,
+        "per_locale": [
+          {
+            "locale": "ko",
+            "checked_elements": 27,
+            "overflow_count": 0,
+            "max_overflow_x_px": 0,
+            "max_overflow_y_px": 0,
+            "offending_elements": []
+          },
+          {
+            "locale": "en",
+            "checked_elements": 27,
+            "overflow_count": 0,
+            "max_overflow_x_px": 0,
+            "max_overflow_y_px": 0,
+            "offending_elements": []
+          },
+          {
+            "locale": "ja",
+            "checked_elements": 27,
+            "overflow_count": 0,
+            "max_overflow_x_px": 0,
+            "max_overflow_y_px": 0,
+            "offending_elements": []
+          },
+          {
+            "locale": "de",
+            "checked_elements": 27,
+            "overflow_count": 0,
+            "max_overflow_x_px": 0,
+            "max_overflow_y_px": 0,
+            "offending_elements": []
+          }
+        ]
+      },
+      "ending": {
+        "document_id": "ending",
+        "total_locales": 4,
+        "total_overflows": 0,
+        "passed": true,
+        "per_locale": [
+          {
+            "locale": "ko",
+            "checked_elements": 9,
+            "overflow_count": 0,
+            "max_overflow_x_px": 0,
+            "max_overflow_y_px": 0,
+            "offending_elements": []
+          },
+          {
+            "locale": "en",
+            "checked_elements": 9,
+            "overflow_count": 0,
+            "max_overflow_x_px": 0,
+            "max_overflow_y_px": 0,
+            "offending_elements": []
+          },
+          {
+            "locale": "ja",
+            "checked_elements": 9,
+            "overflow_count": 0,
+            "max_overflow_x_px": 0,
+            "max_overflow_y_px": 0,
+            "offending_elements": []
+          },
+          {
+            "locale": "de",
+            "checked_elements": 9,
+            "overflow_count": 0,
+            "max_overflow_x_px": 0,
+            "max_overflow_y_px": 0,
+            "offending_elements": []
+          }
+        ]
+      }
+    }
+  },
+  "final_status": {
+    "enabled": true,
+    "active_screen": "title",
+    "stack": [
+      "title"
+    ],
+    "active_input_context": "ui_title",
+    "input_context_stack": [
+      "ui_title",
+      "gameplay"
+    ],
+    "active_audio_snapshot": "menu",
+    "effective_master_volume": 0.6885,
+    "simulation_paused": true,
+    "window_focused": true,
+    "quit_requested": false,
+    "focused_element": "btn_new_game",
+    "locale": "ko",
+    "tx_commits": 17,
+    "tx_rollbacks": 0,
+    "draw_calls": 21,
+    "msdf_glyphs_cached": 375,
+    "var_cycle_warnings": 0,
+    "debugger_visible": false
+  },
+  "shots": {
+    "01_title_ko": {
+      "ok": true,
+      "path": "C:\\Users\\yph20\\AppData\\Local\\YunReal\\phase_g1_shots\\g1b_01_title_ko.png",
+      "screen": "title",
+      "focused_element": "btn_new_game",
+      "width": 1280,
+      "height": 720,
+      "validation_errors": 0
+    },
+    "02_saveload_ko": {
+      "ok": true,
+      "path": "C:\\Users\\yph20\\AppData\\Local\\YunReal\\phase_g1_shots\\g1b_02_saveload_ko.png",
+      "screen": "saveload",
+      "focused_element": "btn_do_save",
+      "width": 1280,
+      "height": 720,
+      "validation_errors": 0
+    },
+    "03_loading_ko": {
+      "ok": true,
+      "path": "C:\\Users\\yph20\\AppData\\Local\\YunReal\\phase_g1_shots\\g1b_03_loading_ko.png",
+      "screen": "loading",
+      "focused_element": "",
+      "width": 1280,
+      "height": 720,
+      "validation_errors": 0
+    },
+    "04_gameplay_ko": {
+      "ok": true,
+      "path": "C:\\Users\\yph20\\AppData\\Local\\YunReal\\phase_g1_shots\\g1b_04_gameplay_ko.png",
+      "screen": "gameplay",
+      "focused_element": "",
+      "width": 1280,
+      "height": 720,
+      "validation_errors": 0
+    },
+    "05_pause_ko": {
+      "ok": true,
+      "path": "C:\\Users\\yph20\\AppData\\Local\\YunReal\\phase_g1_shots\\g1b_05_pause_ko.png",
+      "screen": "pause",
+      "focused_element": "btn_pause_resume",
+      "width": 1280,
+      "height": 720,
+      "validation_errors": 0
+    },
+    "06_settings_ko": {
+      "ok": true,
+      "path": "C:\\Users\\yph20\\AppData\\Local\\YunReal\\phase_g1_shots\\g1b_06_settings_ko.png",
+      "screen": "settings",
+      "focused_element": "btn_set_res",
+      "width": 1280,
+      "height": 720,
+      "validation_errors": 0
+    },
+    "07_settings_de": {
+      "ok": true,
+      "path": "C:\\Users\\yph20\\AppData\\Local\\YunReal\\phase_g1_shots\\g1b_07_settings_de.png",
+      "screen": "settings",
+      "focused_element": "btn_set_res",
+      "width": 1280,
+      "height": 720,
+      "validation_errors": 0
+    },
+    "08_ending_ko": {
+      "ok": true,
+      "path": "C:\\Users\\yph20\\AppData\\Local\\YunReal\\phase_g1_shots\\g1b_08_ending_ko.png",
+      "screen": "ending",
+      "focused_element": "btn_ending_title",
+      "width": 1280,
+      "height": 720,
+      "validation_errors": 0
+    },
+    "09_debugger": {
+      "ok": true,
+      "path": "C:\\Users\\yph20\\AppData\\Local\\YunReal\\phase_g1_shots\\g1b_09_debugger.png",
+      "screen": "ending",
+      "focused_element": "btn_ending_title",
+      "width": 1280,
+      "height": 720,
+      "validation_errors": 0
+    }
+  }
+}

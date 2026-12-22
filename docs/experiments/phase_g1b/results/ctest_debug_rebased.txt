@@ -1,0 +1,48 @@
+﻿# Phase G1-b Rebased Debug CTest Summary (1027/1027 Passed)
+
+## G1-b & License Tests
+          Start  463: Keyboard and gamepad only full walkthrough: Title -> Save/Load -> Loading -> Gameplay -> Pause -> Settings -> Ending + 0 overflow across ko/en/ja/de
+ 147/1027 Test  #463: Keyboard and gamepad only full walkthrough: Title -> Save/Load -> Loading -> Gameplay -> Pause -> Settings -> Ending + 0 overflow across ko/en/ja/de ...   Passed   29.20 sec
+          Start  461: RmlUi 6.3 pure yr::rhi headless Vulkan render with 0 validation errors
+ 341/1027 Test  #461: RmlUi 6.3 pure yr::rhi headless Vulkan render with 0 validation errors .................................................................................   Passed    5.71 sec
+          Start  460: RmlUi 6.3 var() custom properties, fallback, cycle detection, transitions, data binding
+          Start  457: RmlUi 6.3 spatial navigation and automated overflow QA
+ 346/1027 Test  #460: RmlUi 6.3 var() custom properties, fallback, cycle detection, transitions, data binding ................................................................   Passed    5.15 sec
+ 348/1027 Test  #457: RmlUi 6.3 spatial navigation and automated overflow QA .................................................................................................   Passed    4.80 sec
+          Start  456: MsdfUiFont bakes proportional MSDF glyphs for Korean, English, Japanese, German
+ 491/1027 Test  #456: MsdfUiFont bakes proportional MSDF glyphs for Korean, English, Japanese, German ........................................................................   Passed    0.45 sec
+          Start   10: third_party_licenses_check
+ 557/1027 Test   #10: third_party_licenses_check .............................................................................................................................   Passed    0.19 sec
+          Start  462: AtomicFlowTransaction rolls back both input and audio on failure, restores on OnFocusLost/OnPop
+ 631/1027 Test  #462: AtomicFlowTransaction rolls back both input and audio on failure, restores on OnFocusLost/OnPop ........................................................   Passed    0.06 sec
+          Start  458: Localization StringTable fallback, interpolation, pseudo-locale, JSON
+ 976/1027 Test  #458: Localization StringTable fallback, interpolation, pseudo-locale, JSON ..................................................................................   Passed    0.07 sec
+          Start  459: IUIBackend contract on NullUiBackend
+ 993/1027 Test  #459: IUIBackend contract on NullUiBackend ...................................................................................................................   Passed    0.05 sec
+
+## Final Tail
+          Start  451: Transitions cancel before the swap, cap the warm-up and reject bad numbers
+1016/1027 Test  #451: Transitions cancel before the swap, cap the warm-up and reject bad numbers .............................................................................   Passed    0.04 sec
+          Start  452: A fade transition covers before it swaps and reveals after it settles
+1017/1027 Test  #449: Persistent world validates, round-trips and rejects bad documents ......................................................................................   Passed    0.07 sec
+          Start  453: cover_after_load keeps the old level visible until everything is resident
+1018/1027 Test  #450: Entity GUIDs are deterministic and separate level from entity ..........................................................................................   Passed    0.07 sec
+          Start  454: A door transition waits for the leaves and fails when they never shut
+1019/1027 Test  #452: A fade transition covers before it swaps and reveals after it settles ..................................................................................   Passed    0.04 sec
+          Start  455: Level handles go stale at the swap and GUIDs resolve again on return
+1020/1027 Test  #453: cover_after_load keeps the old level visible until everything is resident ..............................................................................   Passed    0.04 sec
+          Start  820: World stream: failures leave the old level untouched
+1021/1027 Test  #454: A door transition waits for the leaves and fails when they never shut ..................................................................................   Passed    0.04 sec
+          Start  897: World stream: the compute journal is written, replayed by a transition and survives damage
+1022/1027 Test  #455: Level handles go stale at the swap and GUIDs resolve again on return ...................................................................................   Passed    0.04 sec
+          Start  967: World stream: repeated A <-> B swaps return every GPU object
+1023/1027 Test  #448: Deferred destruction follows the timeline semaphore and never waits ....................................................................................   Passed    0.84 sec
+          Start  994: World stream: a transition swaps the level, keeps persistent data and invalidates level references
+1024/1027 Test  #820: World stream: failures leave the old level untouched ...................................................................................................   Passed   14.94 sec
+1025/1027 Test  #994: World stream: a transition swaps the level, keeps persistent data and invalidates level references .....................................................   Passed   14.84 sec
+1026/1027 Test  #967: World stream: repeated A <-> B swaps return every GPU object ...........................................................................................   Passed   16.68 sec
+1027/1027 Test  #897: World stream: the compute journal is written, replayed by a transition and survives damage .............................................................   Passed   47.29 sec
+
+100% tests passed, 0 tests failed out of 1027
+
+Total Test time (real) = 2519.53 sec
