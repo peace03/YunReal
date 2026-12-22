@@ -15,7 +15,7 @@ WAV(예: `audio.tts` 결과)를 ARKit 52 블렌드셰이프 키프레임 클립(
 ## 설치와 사용
 
 1. 약관(https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/)을 읽고 동의합니다. Hub 저장소 자체는 게이트가 아니어서 로그인 없이 받을 수 있습니다.
-2. `packs/packs.json`의 `lipsync` 파일 목록을 캐시 폴더에 받습니다(`yunreal setup --packs lipsync`가 생기면 그 명령을 씁니다).
+2. `yunreal setup --packs lipsync`로 받습니다(약관 요지·URL을 보여 주고 대화형 동의를 받은 뒤 SHA-256을 확인해 캐시에 넣음). 확인만 할 때는 `yunreal setup --verify --packs lipsync`, 지울 때는 `yunreal setup --clean-cache lipsync`.
 3. Python 3.11+ 환경에 `numpy scipy onnxruntime-directml`(또는 CPU만이면 `onnxruntime`)을 설치합니다.
 4. 베이크합니다.
 
