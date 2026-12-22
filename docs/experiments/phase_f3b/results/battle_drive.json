@@ -1,0 +1,11 @@
+{
+ "status": "ok",
+ "message": "",
+ "out": "%LOCALAPPDATA%\\YunReal\\phase_f3_shots\\bgm\\battle_drive.wav",
+ "loop_seconds": 30.85,
+ "generate_seconds": 8.59,
+ "vram_baseline_mib": 463,
+ "vram_peak_mib": 2380,
+ "loudness_lufs": -16.0,
+ "peak_dbfs": -3.52
+}

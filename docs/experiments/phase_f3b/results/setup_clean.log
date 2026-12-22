@@ -1,0 +1,12 @@
+$ setup --verify --packs bgm
+pack:bgm       installed  present 4 missing 0 bad 0 (3671.1 MB)
+exit 0
+4.0G	%LOCALAPPDATA%/YunReal/models/ace-step-1.5
+$ setup --clean-cache bgm
+removed 1 folder(s), 4236.8 MB freed
+exit 0
+pack:bgm       available  present 0 missing 4 bad 0 (0.0 MB)
+ "status": "not_installed",
+ "message": "run: python -P scripts/yunreal.py setup --packs pack:bgm",
+{"self_test": "ok", "checks": ["download+stamp", "stamp reuse+optional", "corruption detected+repaired", "hash mismatch rejected", "terms: no auto-accept", "planned+repo root refused", "clean (junction not followed, audio cache)", "manifest validation"]}
+7 packs (3 available), 0 findings

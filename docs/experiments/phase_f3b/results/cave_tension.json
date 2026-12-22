@@ -1,0 +1,11 @@
+{
+ "status": "ok",
+ "message": "",
+ "out": "%LOCALAPPDATA%\\YunReal\\phase_f3_shots\\bgm\\cave_tension.wav",
+ "loop_seconds": 61.98,
+ "generate_seconds": 11.34,
+ "vram_baseline_mib": 463,
+ "vram_peak_mib": 2380,
+ "loudness_lufs": -24.12,
+ "peak_dbfs": -1.5
+}
