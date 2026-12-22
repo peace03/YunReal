@@ -48,6 +48,9 @@ ALLOWED_ORPHANS = [
     "nvidia/audio2emotion-v2.2",  # Item 225: gated weights, local cache only, Audio2Face input only
     "benpyton/proceduraldungeon",  # Item 229: modular room-door dungeon design reference only
     "aquanox/subsystembrowserplugin",  # Item 229: subsystem inspector design reference only
+    "ace-step 1.5",  # Item 230: weights on demand, local cache only
+    "ace-music/acestep.cpp",  # Item 230: BGM runtime built in the model cache, never linked into the engine
+    "nvidia/game-agent-sdk",  # Item 230: design reference only
 ]
 
 

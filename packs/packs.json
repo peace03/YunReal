@@ -93,15 +93,61 @@
       }
     },
     "bgm": {
-      "title": "BGM generation - ACE-Step 1.5 (planned)",
-      "description": "Schema example only. No download is implemented; files and revision get pinned when the engine integration lands.",
-      "status": "planned",
+      "title": "BGM generation - ACE-Step 1.5 turbo (GGUF, acestep.cpp, DiT only)",
+      "description": "Offline BGM loops (Phase F3-B). Weights only; `python -P scripts/bgm_gen.py` builds the pinned acestep.cpp runtime (Vulkan) next to them and runs it. No LM planner is downloaded or run.",
+      "status": "available",
       "local_only": true,
       "redistributable": false,
       "install_dir": "ace-step-1.5",
-      "license": {"spdx": "MIT", "class": "permissive", "requires_acceptance": false, "terms_url": "https://huggingface.co/ACE-Music/Ace-Step1.5", "summary": "Hub metadata and GitHub ace-step/ACE-Step-1.5 report MIT. Training data terms and the custom_code dependency tree are not reviewed yet.", "verified": "2026-12-22"},
-      "source": {"kind": "huggingface", "repo": "ACE-Music/Ace-Step1.5", "revision": null},
-      "files": []
+      "license": {
+        "spdx": "MIT",
+        "class": "permissive",
+        "requires_acceptance": false,
+        "terms_url": "https://huggingface.co/Serveurperso/ACE-Step-1.5-GGUF",
+        "summary": "ACE-Step 1.5 code and weights MIT (ACE-Music/ACE-Step-1.5 LICENSE, ACE-Music/Ace-Step1.5 card); GGUF conversion and acestep.cpp MIT. The embedded Qwen3-Embedding-0.6B is Apache-2.0 upstream.",
+        "verified": "2026-12-22"
+      },
+      "source": {
+        "kind": "huggingface",
+        "repo": "Serveurperso/ACE-Step-1.5-GGUF",
+        "revision": "666ac70204440867d8c01ba4b119cc79c95b370a"
+      },
+      "auth": "none",
+      "engine": {
+        "consumer": "scripts/bgm_gen.py"
+      },
+      "files": [
+        {
+          "path": "acestep-v15-turbo-Q8_0.gguf",
+          "url": "https://huggingface.co/Serveurperso/ACE-Step-1.5-GGUF/resolve/666ac70204440867d8c01ba4b119cc79c95b370a/acestep-v15-turbo-Q8_0.gguf",
+          "sha256": "288f708a61cfc241013a98a62f98ba331f83fe34d0d3559acdd9b0f6a2f7cd6b",
+          "size": 2549528000
+        },
+        {
+          "path": "Qwen3-Embedding-0.6B-Q8_0.gguf",
+          "url": "https://huggingface.co/Serveurperso/ACE-Step-1.5-GGUF/resolve/666ac70204440867d8c01ba4b119cc79c95b370a/Qwen3-Embedding-0.6B-Q8_0.gguf",
+          "sha256": "972f23255e46adfe744a0eb9a0039f3c63988f65753b0968d776e8b27168c321",
+          "size": 784144960
+        },
+        {
+          "path": "vae-BF16.gguf",
+          "url": "https://huggingface.co/Serveurperso/ACE-Step-1.5-GGUF/resolve/666ac70204440867d8c01ba4b119cc79c95b370a/vae-BF16.gguf",
+          "sha256": "0599862ac5d15cd308e1d2e368373aea6c02e25ebd1737ad4a4562a0901b0ef8",
+          "size": 337420928
+        },
+        {
+          "path": "LICENSE",
+          "url": "https://huggingface.co/Serveurperso/ACE-Step-1.5-GGUF/resolve/666ac70204440867d8c01ba4b119cc79c95b370a/LICENSE",
+          "sha256": "05a6bce42a62636d2cfb24139cc008b6b899754e244175814bb5dd2f4a485357",
+          "size": 1064
+        }
+      ],
+      "x_runtime": {
+        "repo": "https://github.com/ACE-Music/acestep.cpp.git",
+        "commit": "ed53caf164e4492a5620b2e3f2264629cf66da24",
+        "ggml_commit": "f3bc6505c4e2ede83a193e0fb4695938ff3804fd",
+        "license": "MIT"
+      }
     },
     "tts-ko": {
       "title": "Korean TTS - Fun-CosyVoice3 0.5B or Qwen3-TTS (planned)",

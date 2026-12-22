@@ -2132,3 +2132,18 @@ SOFTWARE.
 
 - 저장소: https://github.com/aquanox/SubsystemBrowserPlugin
 - 사용 범위: 항목 229 `engine/inspector`(`yr_inspector`)가 "카테고리별 서브시스템 레지스트리, 타입 메타데이터(읽기/쓰기·범위·열거형) 기반 실시간 속성 조회/수정" 설계 패턴만 참고해 C++23으로 처음부터 구현했습니다. Unreal 의존 코드는 가져오지 않았습니다.
+
+## ACE-Step 1.5(코드 ACE-Music/ACE-Step-1.5, 가중치 GGUF 변환본 Serveurperso/ACE-Step-1.5-GGUF 커밋 666ac70) — MIT License (온디맨드 다운로드, 저장소·배포물 미포함)
+
+- 원본: https://github.com/ACE-Music/ACE-Step-1.5 (`LICENSE`: MIT, Copyright (c) 2026 ACEStep), 모델카드 https://huggingface.co/ACE-Music/Ace-Step1.5 (`license: mit`). 변환본: https://huggingface.co/Serveurperso/ACE-Step-1.5-GGUF (`license: mit`, 같은 저작권 표시의 `LICENSE` 포함)
+- 사용 범위: 항목 230 `pack:bgm`. DiT(turbo Q8_0)·VAE·텍스트 인코더(Qwen3-Embedding-0.6B Q8_0 GGUF, 원 모델 https://huggingface.co/Qwen/Qwen3-Embedding-0.6B 은 Apache-2.0)를 로컬 모델 캐시에 받아 `scripts/bgm_gen.py`가 오프라인으로만 씁니다. LM 플래너 가중치는 받지 않습니다. 학습 데이터는 모델카드의 설명(라이선스·저작권 없음·합성 데이터)만 확인했고 독립 검증하지 않았습니다.
+
+## ACE-Music/acestep.cpp (커밋 ed53caf) + ServeurpersoCom/ggml (커밋 f3bc650) — MIT License (BGM 런타임, 모델 캐시에서 빌드, 저장소·엔진 바이너리 미포함)
+
+- 저장소: https://github.com/ACE-Music/acestep.cpp (Copyright (c) 2023-2026 The acestep.cpp authors), https://github.com/ServeurpersoCom/ggml (Copyright (c) 2023-2026 The ggml authors)
+- 사용 범위: 항목 230 `scripts/bgm_gen.py --build`가 고정 커밋을 받아 `ace-synth`만 Vulkan 백엔드로 빌드합니다. 함께 컴파일되는 vendor 코드는 yyjson(MIT), minimp3(CC0-1.0), 저장소 자체 MP3 인코더(MIT)이고, 소스 트리에 있는 cpp-httplib(MIT)는 `ace-synth`에 링크되지 않습니다.
+
+## NVIDIA/game-agent-sdk — Apache License 2.0 (설계 참고, 코드 미포함)
+
+- 저장소: https://github.com/NVIDIA/game-agent-sdk
+- 사용 범위: 항목 230 `scripts/bgm_gen.py`의 호출 형태(생성 → 요청 → 결과 코드 → close)만 참고했습니다. 코드·모델은 가져오지 않았습니다.
