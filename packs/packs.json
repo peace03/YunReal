@@ -93,8 +93,8 @@
       }
     },
     "bgm": {
-      "title": "BGM generation - ACE-Step 1.5 turbo (GGUF, acestep.cpp, DiT only)",
-      "description": "Offline BGM loops (Phase F3-B). Weights only; `python -P scripts/bgm_gen.py` builds the pinned acestep.cpp runtime (Vulkan) next to them and runs it. No LM planner is downloaded or run. `--with-optional` adds the XL SFT DiT (5.3 GB) for `bgm_gen.py --quality hq`.",
+      "title": "BGM generation - ACE-Step 1.5 XL SFT + turbo (GGUF, acestep.cpp, DiT only)",
+      "description": "Offline BGM loops (Phase F3-B). Weights only; `python -P scripts/bgm_gen.py` builds the pinned acestep.cpp runtime (Vulkan) next to them and runs it. No LM planner is downloaded or run. The XL SFT DiT is the default quality (`--quality hq`); the turbo DiT serves `--quality turbo`.",
       "status": "available",
       "local_only": true,
       "redistributable": false,
@@ -127,8 +127,7 @@
           "path": "acestep-v15-xl-sft-Q8_0.gguf",
           "url": "https://huggingface.co/Serveurperso/ACE-Step-1.5-GGUF/resolve/666ac70204440867d8c01ba4b119cc79c95b370a/acestep-v15-xl-sft-Q8_0.gguf",
           "sha256": "d7b06fadab214375ef5ebcfa44bf4a10489ea364b119f5b9ecbcd870408bdab9",
-          "size": 5305828704,
-          "optional": true
+          "size": 5305828704
         },
         {
           "path": "Qwen3-Embedding-0.6B-Q8_0.gguf",

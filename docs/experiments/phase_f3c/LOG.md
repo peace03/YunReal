@@ -96,3 +96,10 @@ python -P scripts/bgm_gen.py --quality hq --source <기존.wav> --prompt "..." -
 - 엔진 `audio.verify_wav`(`loop:true`): `bgm_hq_ab`의 WAV 22개 모두 pass, 트루 피크 -1.09 dBTP 이하([`results/gate_results.json`](results/gate_results.json)). 이 게이트는 양 끝이 함께 작아지는 페이드를 잡지 못한다(7절 1).
 - `bgm_gen.py --self-test`(마스터링·`tile_loop` 검사 추가), `check_packs.py`, `yunreal setup --self-test` 통과.
 - CLI `--quality hq --master`의 출력이 `forest_calm_hq_master.wav`와 SHA-256까지 같았다.
+
+## 10. 기본값 채택 (항목 233)
+
+오너 결정으로 `hq`(XL SFT 4B)를 `bgm_gen.py`의 기본 품질로 바꿨다. `--quality turbo`는 빠른 선택으로 남는다. 위 3절의 "기본값 유지"와 8절의 `--with-optional`은 이전 상태의 기록이다.
+
+- 팩 `pack:bgm`: XL SFT DiT를 필수 파일로 바꿨다. 3671.1 MB → 8976.9 MB.
+- 확인: 빈 캐시에서 `setup --packs bgm`(259.9 s) → `--verify` → `--build` → 기본 생성(35.3 s, 5039 MiB)·`--quality turbo` 생성(12.2 s, 2404 MiB) → `--clean-cache bgm`(9542.6 MB 삭제). turbo 출력의 SHA-256은 이전 기본 출력과 같았다.

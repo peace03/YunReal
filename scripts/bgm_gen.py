@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Offline BGM loop generator (item 230, Phase F3-B): ACE-Step 1.5 turbo through acestep.cpp.
+"""Offline BGM loop generator (item 230, Phase F3-B): ACE-Step 1.5 through acestep.cpp.
 
-  python -P scripts/yunreal.py setup --packs pack:bgm      # weights (~3.7 GB), once
+  python -P scripts/yunreal.py setup --packs pack:bgm      # weights (~9.0 GB), once
   python -P scripts/bgm_gen.py --build                     # pinned runtime, once (VS + Vulkan SDK + git)
   python -P scripts/bgm_gen.py --prompt "calm forest exploration, soft strings" --bpm 90 --seconds 30 --out loop.wav
   python -P scripts/bgm_gen.py --self-test                 # loop / level maths only, no GPU
 
-  ... --quality hq      # XL SFT 4B DiT, 50 steps + CFG (setup --packs pack:bgm --with-optional)
+  ... --quality turbo   # fast 2B turbo DiT, 8 steps (default hq: XL SFT 4B, 50 steps + CFG)
   ... --master          # light mastering: 30 Hz high-pass, +2 dB air shelf, L/R balance, -16 LUFS, -1 dBTP
   ... --source old.wav  # re-render an existing track's timbre, keeping its melody (cover-nofsq)
 
@@ -43,20 +43,21 @@ RATE_HOP_S = 0.01  # envelope hop for the loop-point search
 
 
 TURBO_DIT = "acestep-v15-turbo-Q8_0.gguf"
-# Item 232. Turbo ignores guidance (distilled), so CFG only applies to the SFT preset.
-PRESETS = {"turbo": {}, "hq": {"dit": "acestep-v15-xl-sft-Q8_0.gguf", "steps": 50, "guidance": 7.0, "shift": 3.0,
-                             "lead_s": 4.0, "tail_s": 10.0}}  # SFT writes a longer fade-in and outro
+HQ_DIT = "acestep-v15-xl-sft-Q8_0.gguf"
+# Item 232/233: hq (XL SFT) is the default. Turbo is distilled and ignores guidance.
+PRESETS = {"hq": {}, "turbo": {"dit": TURBO_DIT, "steps": 8, "guidance": 1.0, "shift": 3.0,
+                              "lead_s": 2.0, "tail_s": 4.0}}
 
 
 @dataclasses.dataclass
 class BgmConfig:
     cache_root: str = ""  # default: yunreal.model_cache_root()
-    dit: str = TURBO_DIT
-    steps: int = 8
-    guidance: float = 1.0
+    dit: str = HQ_DIT
+    steps: int = 50
+    guidance: float = 7.0
     shift: float = 3.0
-    lead_s: float = 2.0  # skip the model's intro
-    tail_s: float = 4.0  # generated past the loop and dropped: the model likes to fade out
+    lead_s: float = 4.0  # skip the model's intro (SFT fades in slowly)
+    tail_s: float = 10.0  # generated past the loop and dropped: the model likes to fade out
     vae_chunk: int = 256  # latent frames per VAE tile; the default 1024 asks for 8.5 GB on a 8 GB GPU
 
 
@@ -131,8 +132,6 @@ class BgmGenerator:
             return BgmResult("not_installed", "run: python -P scripts/yunreal.py setup --packs pack:bgm")
         if not os.path.isfile(self.exe):
             return BgmResult("no_runtime", "run: python -P scripts/bgm_gen.py --build")
-        if not os.path.isfile(os.path.join(self.dir, self.config.dit)):
-            return BgmResult("not_installed", "run: python -P scripts/yunreal.py setup --packs pack:bgm --with-optional")
         if req.source and not os.path.isfile(req.source):
             return BgmResult("invalid_request", f"source not found: {req.source}")
         if not req.prompt.strip() or not (4 <= req.seconds <= 240) or not (40 <= req.bpm <= 220) \
@@ -536,7 +535,7 @@ def main(argv=None):
     ap.add_argument("--bpm", type=int, default=90)
     ap.add_argument("--key", default="")
     ap.add_argument("--seed", type=int, default=1)
-    ap.add_argument("--quality", choices=sorted(PRESETS), default="turbo")
+    ap.add_argument("--quality", choices=sorted(PRESETS), default="hq")
     ap.add_argument("--master", action="store_true", help="EQ, stereo balance, -16 LUFS, -1 dBTP limiter")
     ap.add_argument("--source", default="", help="keep this WAV's melody and re-render its timbre")
     ap.add_argument("--source-strength", type=float, default=0.5)
