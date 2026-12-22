@@ -1,0 +1,71 @@
+{
+ "sub_engine_room": {
+  "archetype": "interior",
+  "guessed": [
+   "archetype",
+   "objectives",
+   "palette"
+  ],
+  "palette": [
+   "steel",
+   "rust",
+   "crimson"
+  ],
+  "objectives": [
+   "valve",
+   "door",
+   "terminal"
+  ],
+  "weather": "fog",
+  "time_of_day_h": 15.5,
+  "first": 100.0,
+  "final": 100.0,
+  "seconds": 10.418
+ },
+ "fog_lighthouse": {
+  "archetype": "exterior",
+  "guessed": [
+   "archetype",
+   "objectives",
+   "palette"
+  ],
+  "palette": [
+   "stone",
+   "moss",
+   "crimson"
+  ],
+  "objectives": [
+   "door",
+   "collect",
+   "door"
+  ],
+  "weather": "fog",
+  "time_of_day_h": 6.8,
+  "first": 100.0,
+  "final": 100.0,
+  "seconds": 10.737
+ },
+ "desert_ruins": {
+  "archetype": "exterior",
+  "guessed": [
+   "archetype",
+   "objectives",
+   "palette"
+  ],
+  "palette": [
+   "모래",
+   "돌",
+   "나무"
+  ],
+  "objectives": [
+   "door",
+   "drawer",
+   "valve"
+  ],
+  "weather": "wind",
+  "time_of_day_h": 13.0,
+  "first": 100.0,
+  "final": 100.0,
+  "seconds": 10.778
+ }
+}
