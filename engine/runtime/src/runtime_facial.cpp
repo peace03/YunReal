@@ -2,10 +2,11 @@
 // only when facial.play / facial.set names it; the first call builds the procedural ARKit-52 face
 // shapes of its asset (counted in load_ms). Every skinned frame the player's 52 weights morph the
 // face union vertices in bind space, skin_morph_offsets rotates the deltas by the vertex's LBS blend
-// (exactly morph-before-skinning) and the model-space offsets go through the item 204 soft tissue
-// embedding (CharacterSkinning::set_soft_embedding / set_soft_offsets): no shader or renderer
-// change. Soft tissue on the same character owns that embedding (the face then stays neutral and
-// facial.status reports blocked). facial.bake_lipsync is the offline phoneme -> viseme fallback.
+// (exactly morph-before-skinning) and the offsets go to the facial stage of CharacterSkinning (item
+// 225), which runs between the skinning and the soft tissue dispatch, together with the morphed
+// normals and the eyelid shading record (gbuffer_face.slang). Soft tissue on the same character
+// swings about the morphed shape (runtime_character_soft.cpp). facial.bake_lipsync is the offline
+// phoneme -> viseme fallback.
 
 #include "runtime_character_state.hpp"
 
@@ -49,6 +50,14 @@ namespace {
 
 using Clock = std::chrono::steady_clock;
 
+// Item 225 eyelid shading at eyeBlink = 1 (all scale with the weight; 0 = the plain surface).
+constexpr f32 kSquintCrease = 0.35f;     ///< crease share of eyeSquint
+constexpr f32 kLowerLidCrease = 0.6f;    ///< the lower lid folds less
+constexpr f32 kLidContactAo = 0.45f;     ///< occlusion where the lids (and the eye behind them) touch
+constexpr f32 kLidContactWidth = 0.18f;  ///< its width in units of the eye opening
+constexpr f32 kLidRoughness = 0.08f;     ///< stretched / folded lid skin is less glossy
+constexpr f32 kLidShadowInsetM = 0.0015f; ///< caster inset against self shadowing of the folded lid
+
 [[nodiscard]] f64 ms_since(Clock::time_point t0) {
     return std::chrono::duration<f64, std::milli>(Clock::now() - t0).count();
 }
@@ -74,7 +83,13 @@ void EngineRuntime::Impl::CharacterRuntime::build_face(Asset& a) {
     }
     facial::FaceBuildParams params;
     params.head_joint = Vec3(glm::inverse(rig.skin.inverse_bind_matrices[static_cast<usize>(head)])[3]);
-    auto set = facial::build_arkit_face_shapes(mesh.positions, mesh.normals, mesh.indices, head_weight, params, &a.face_report);
+    auto set = facial::build_arkit_face_shapes(mesh.positions, mesh.normals, mesh.indices, head_weight, params, &a.face_report,
+                                               &a.face_regions);
+    if (set) {
+        if (auto r = facial::build_blendshape_normals(*set, mesh.positions, mesh.normals, mesh.indices); !r) {
+            set = std::unexpected(r.error());
+        }
+    }
     if (set) {
         a.face = std::make_shared<const facial::BlendshapeSet>(std::move(*set));
     } else {
@@ -88,44 +103,76 @@ Result<void> EngineRuntime::Impl::CharacterRuntime::update_facial(Instance& inst
     Facial& f = *inst.facial;
     auto t0 = Clock::now();
     f.player.update(dt);
-    if (!inst.soft_key.empty()) { // soft tissue owns the embedding of this instance
-        f.blocked = true;
-        f.embedded = false;
-        return {};
-    }
-    f.blocked = false;
     if (!a.face) return {};
     const facial::BlendshapeSet& set = *a.face;
+    const facial::FaceRegions& regions = a.face_regions;
     const usize n = set.union_vertices.size();
     if (!f.embedded) {
-        std::vector<render::CharacterSoftEmbed> embed(n);
+        std::vector<render::CharacterFaceVertex> verts(n);
         for (usize k = 0; k < n; ++k) {
-            embed[k].vertex = set.union_vertices[k];
-            embed[k].nodes[0] = static_cast<u32>(k);
-            embed[k].weights[0] = 1.0f;
+            const u32 v = set.union_vertices[k];
+            verts[k] = {.vertex = v, .lid_u = regions.lid[v].x, .lid_v = std::abs(regions.lid[v].y)};
         }
         const auto e0 = Clock::now();
-        if (auto r = skinning.set_soft_embedding(inst.skin, embed, static_cast<u32>(n)); !r) return r;
+        if (auto r = skinning.set_face_vertices(inst.skin, verts); !r) return r;
         f.deltas.assign(n, Vec3(0.0f));
+        f.normals.assign(n, Vec3(0.0f));
         f.offsets.assign(n, Vec4(0.0f));
+        f.frame.assign(n, {});
         f.embedded = true;
-        load_ms += ms_since(e0); // first call creates the embedding pipeline: a load, not a frame cost
+        load_ms += ms_since(e0); // first call creates the pipeline: a load, not a frame cost
         t0 += Clock::now() - e0;
     }
-    f.applied_targets = facial::accumulate_blendshapes(set, f.player.weights(), f.deltas);
+    const std::span<const Mat4> palette = inst.anim->palette();
     const animation::SkinnedMeshData& mesh = a.asset->rig.meshes.front();
-    facial::skin_morph_offsets(set.union_vertices, f.deltas, mesh.joints, mesh.weights, inst.anim->palette(), f.offsets);
+    const facial::ArkitWeights& w = f.player.weights();
+    f.applied_targets = facial::accumulate_blendshapes(set, w, f.deltas);
+    facial::skin_morph_offsets(set.union_vertices, f.deltas, mesh.joints, mesh.weights, palette, f.offsets);
     f32 mx = 0.0f;
-    for (const Vec4& o : f.offsets) mx = (std::max)(mx, o.x * o.x + o.y * o.y + o.z * o.z);
+    for (usize k = 0; k < n; ++k) {
+        const Vec3 o(f.offsets[k]);
+        mx = (std::max)(mx, glm::dot(o, o));
+        f.frame[k] = {.offset = Vec4(o, 1.0f)};
+    }
     f.max_offset_m = std::sqrt(mx);
-    if (auto r = skinning.set_soft_offsets(inst.skin, f.offsets); !r) return r;
+    f.max_normal_turn_deg = 0.0f;
+    if (f.shading) {
+        f.max_normal_turn_deg = glm::degrees(facial::accumulate_blendshape_normals(set, w, mesh.normals, f.normals));
+        const auto weight = [&w](std::string_view name) {
+            const auto i = facial::arkit_index(name);
+            return i ? std::clamp(w[*i], 0.0f, 1.0f) : 0.0f;
+        };
+        const f32 blink[2] = {weight("eyeBlinkLeft"), weight("eyeBlinkRight")};
+        const f32 squint[2] = {weight("eyeSquintLeft"), weight("eyeSquintRight")};
+        for (usize k = 0; k < n; ++k) {
+            const u32 v = set.union_vertices[k];
+            glm::mat3 blend(0.0f);
+            for (glm::length_t q = 0; q < 4; ++q) {
+                const f32 jw = mesh.weights[v][q];
+                const u32 j = mesh.joints[v][static_cast<usize>(q)];
+                if (jw > 0.0f && j < palette.size()) blend += jw * glm::mat3(palette[j]);
+            }
+            const Vec3 sn = blend * f.normals[k];
+            const f32 len = glm::length(sn);
+            const Vec3 normal = len > 1e-12f ? sn / len : f.normals[k];
+            // Lid coordinates: v = height from the margin; everything below is 0 at blink = squint = 0.
+            const Vec4 lid = regions.lid[v];
+            const f32 closed = (std::max)(lid.z * blink[0], lid.w * blink[1]);
+            const f32 crease = (lid.y < 0.0f ? kLowerLidCrease : 1.0f) * (std::max)(closed, kSquintCrease * (std::max)(lid.z * squint[0], lid.w * squint[1]));
+            const f32 margin = lid.y / kLidContactWidth;
+            render::CharacterFaceFrame& out = f.frame[k];
+            out.offset.w = 1.0f - kLidContactAo * closed * std::exp(-margin * margin);
+            out.normal = Vec4(normal, kLidRoughness * crease);
+            out.shadow = Vec4(normal * (-kLidShadowInsetM * closed), crease);
+        }
+    }
+    if (auto r = skinning.set_face_frame(inst.skin, f.frame, f.shading); !r) return r;
     f.update_ms = ms_since(t0);
     f.update_ms_max = (std::max)(f.update_ms_max, f.update_ms);
     ++f.updates;
     facial_ms += f.update_ms;
     return {};
 }
-
 
 Result<u32> EngineRuntime::Impl::facial_play_clip(const std::string& entity, std::shared_ptr<const facial::FacialClip> clip,
                                                   const std::string& layer, f32 fade_in_s, f32 fade_out_s) {

@@ -60,6 +60,9 @@ struct TtsResponse {
     bool cache_hit = false;
     std::string voice;
     std::string phonemes;
+    std::vector<ag::SpeechSpan> spans;      ///< item 225: aligned phoneme / viseme times
+    bool realigned = false;                 ///< item 225: cache hit whose sidecar was rebuilt (no synthesis)
+    f64 align_ms = 0.0;
     u32 tokens = 0;
     u32 chunks = 0;
     u32 dropped_symbols = 0;
@@ -148,7 +151,7 @@ void register_audio_gen_tools(IMcpToolRegistry& registry, const McpEngineHooks& 
                            "are rejected (no espeak-ng) unless spell_unknown; Korean text is an error (no Korean voice). "
                            "The WAV gate judges each take (silence, clipping, over-level, DC, clicks) and retries up to "
                            "max_attempts with a speed nudge. Model files download on first use when download is true. "
-                           "Returns phonemes, timing (g2p / inference ms, RTF), gate attempts and the .wav path.",
+                           "Returns phonemes and aligned phoneme / viseme spans (cache hits too), timing (g2p / inference ms, RTF), gate attempts and the .wav path.",
             .input_schema_json =
                 R"({"type":"object","properties":{"text":{"type":"string"},"voice":{"type":"string","enum":["af_heart","af_bella","am_michael","am_adam"],"default":"af_heart"},"speed":{"type":"number","minimum":0.5,"maximum":2,"default":1},"output_path":{"type":"string"},"threads":{"type":"integer","minimum":0,"maximum":64,"default":0},"download":{"type":"boolean","default":true},"spell_unknown":{"type":"boolean","default":false},"max_attempts":{"type":"integer","minimum":1,"maximum":8,"default":3},"use_cache":{"type":"boolean","default":true},"inject_faults":{"type":"array","items":{"type":"string","enum":["","silence","clip","over_level"]}}},"required":["text"]})",
         },
@@ -173,6 +176,7 @@ void register_audio_gen_tools(IMcpToolRegistry& registry, const McpEngineHooks& 
                                            {.max_attempts = p->max_attempts, .use_cache = p->use_cache, .inject_faults = p->inject_faults});
             if (!gen) return std::unexpected(gen.error());
             TtsResponse r{.pass = gen->pass, .cache_hit = gen->cache_hit, .voice = p->voice, .phonemes = gen->tts.phonemes,
+                          .spans = gen->tts.spans, .realigned = gen->realigned, .align_ms = gen->tts.align_ms,
                           .tokens = gen->tts.tokens, .chunks = gen->tts.chunks, .dropped_symbols = gen->tts.dropped_symbols,
                           .unknown_words = gen->tts.unknown_words, .audio_s = gen->tts.audio_s, .g2p_ms = gen->tts.g2p_ms,
                           .infer_ms = gen->tts.infer_ms, .rtf = gen->tts.rtf, .model_load_ms = slot->load_ms(),

@@ -152,6 +152,7 @@ Result<rhi::PipelineHandle> PbrPipeline::Impl::bind_deform_gbuffer(rhi::IRhiDevi
                                                                    const PbrDrawItem& draw, u32 instance_count,
                                                                    bool emissive_target) {
     const bool vat = is_vat(draw);
+    if (!vat && draw.deform.face_shade.is_valid()) return bind_face_gbuffer(device, cmd, draw, emissive_target);
     if (!vat && !draw.deform.prev_positions.is_valid()) return rhi::PipelineHandle{};
     if (auto r = ensure_deform_pipelines(device); !r) return std::unexpected(r.error());
     if (!vat) {
@@ -167,7 +168,9 @@ Result<rhi::PipelineHandle> PbrPipeline::Impl::bind_deform_gbuffer(rhi::IRhiDevi
 
 Result<rhi::PipelineHandle> PbrPipeline::Impl::bind_deform_shadow(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd,
                                                                   const PbrDrawItem& draw, u32 instance_count) {
-    if (!is_vat(draw)) return rhi::PipelineHandle{};
+    if (!is_vat(draw)) {
+        return draw.deform.face_shade.is_valid() ? bind_face_shadow(device, cmd, draw) : rhi::PipelineHandle{};
+    }
     if (auto r = ensure_deform_pipelines(device); !r) return std::unexpected(r.error());
     auto t = upload_vat_time(device, instance_arena, draw, instance_count);
     if (!t) return std::unexpected(t.error());

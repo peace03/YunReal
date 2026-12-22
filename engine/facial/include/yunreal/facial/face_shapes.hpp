@@ -58,11 +58,23 @@ struct FaceBuildReport {
     f64 build_ms = 0.0;
 };
 
+/// Item 225: per mesh vertex regions of the analysed face.
+struct FaceRegions {
+    /// Eyelids: x = along the eye (-1..1), y = height from the lid margin in units of the eye opening
+    /// (0 = margin; upper lid positive, lower lid negative), z / w = lid weight of the left / right eye.
+    std::vector<Vec4> lid;
+    /// Soft tissue mask: 0 = pinned to the morphed skin (eyelids, lips and their borders, nose, brow,
+    /// cavities), 1 = free (cheeks, jaw line).
+    std::vector<f32> elastic;
+    std::vector<u32> pinned_rims;  ///< eyelid margins and lip edges (elastic is exactly 0 there)
+};
+
 /// positions / normals / indices: bind-space mesh; head_weight: per-vertex influence of the head
 /// joint (0..1). Left = +right-hand side of the character = cross(up, forward) direction.
 [[nodiscard]] Result<BlendshapeSet> build_arkit_face_shapes(std::span<const Vec3> positions, std::span<const Vec3> normals,
                                                             std::span<const u32> indices, std::span<const f32> head_weight,
-                                                            const FaceBuildParams& params, FaceBuildReport* report = nullptr);
+                                                            const FaceBuildParams& params, FaceBuildReport* report = nullptr,
+                                                            FaceRegions* regions = nullptr);
 
 /// Lip gap of a deformed mesh: mean vertical distance between the upper and lower mouth rim
 /// (vertices of the landmark rims), metres. Used by the lipsync accuracy comparison.

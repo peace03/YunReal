@@ -1,0 +1,138 @@
+{
+ "facial_off_vs_base_px": 0,
+ "soft_only_vs_base_px": 0,
+ "soft_only_moves_px": 978537,
+ "set_clear_vs_never_px": 0,
+ "swing_mm": [
+  0.44,
+  12.34,
+  3.06,
+  6.48
+ ],
+ "base_status_soft": {
+  "facial": {
+   "entity": "Speaker",
+   "shapes_built": true,
+   "error": "",
+   "nonempty_targets": 51,
+   "union_vertices": 2967,
+   "max_delta_mm": 35.41748,
+   "symmetry_mm": 1.1585842,
+   "build_ms": 49.8162,
+   "embedded": false,
+   "blocked_by_soft_tissue": true,
+   "applied_targets": 0,
+   "max_offset_mm": 0,
+   "update_ms": 0,
+   "update_ms_max": 0,
+   "updates": 0,
+   "layers": [
+    {
+     "name": "pose",
+     "clip": "",
+     "time": 0,
+     "duration": 0,
+     "fade": 1,
+     "finished": false
+    }
+   ],
+   "weights": [
+    {
+     "name": "jawOpen",
+     "value": 0.35
+    },
+    {
+     "name": "mouthSmileLeft",
+     "value": 0.9
+    },
+    {
+     "name": "mouthSmileRight",
+     "value": 0.9
+    }
+   ]
+  },
+  "character": [
+   {
+    "name": "face",
+    "tets": 198,
+    "nodes": 82,
+    "free_nodes": 36,
+    "embedded": 2874,
+    "step_ms": 0.0056,
+    "max_offset_m": 0.0065349056,
+    "rms_rel_speed": 0.159423,
+    "volume_ratio": 1.0007749,
+    "lbs_volume_ratio": 1.0045263,
+    "activation": 0,
+    "core_contacts": 2,
+    "inverted_tets": 0,
+    "sleeping": true,
+    "explosions": 0
+   }
+  ]
+ },
+ "new_status_soft": {
+  "facial": {
+   "entity": "Speaker",
+   "shapes_built": true,
+   "error": "",
+   "nonempty_targets": 51,
+   "union_vertices": 2967,
+   "max_delta_mm": 35.41748,
+   "symmetry_mm": 1.4453344,
+   "build_ms": 52.74,
+   "embedded": true,
+   "shading": true,
+   "with_soft_tissue": true,
+   "max_normal_turn_deg": 29.503214,
+   "applied_targets": 3,
+   "max_offset_mm": 12.386479,
+   "update_ms": 0.2938,
+   "update_ms_max": 0.7,
+   "updates": 32,
+   "layers": [
+    {
+     "name": "pose",
+     "clip": "",
+     "time": 0,
+     "duration": 0,
+     "fade": 1,
+     "finished": false
+    }
+   ],
+   "weights": [
+    {
+     "name": "jawOpen",
+     "value": 0.35
+    },
+    {
+     "name": "mouthSmileLeft",
+     "value": 0.9
+    },
+    {
+     "name": "mouthSmileRight",
+     "value": 0.9
+    }
+   ]
+  },
+  "character": [
+   {
+    "name": "face",
+    "tets": 198,
+    "nodes": 82,
+    "free_nodes": 36,
+    "embedded": 2874,
+    "step_ms": 0.0066,
+    "max_offset_m": 0.006477891,
+    "rms_rel_speed": 0.16186658,
+    "volume_ratio": 1.000504,
+    "lbs_volume_ratio": 1.0044652,
+    "activation": 0,
+    "core_contacts": 2,
+    "inverted_tets": 0,
+    "sleeping": true,
+    "explosions": 0
+   }
+  ]
+ }
+}

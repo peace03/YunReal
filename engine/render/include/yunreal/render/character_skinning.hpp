@@ -32,6 +32,10 @@ struct CharacterSkinView {
     rhi::BufferHandle prev_positions{}; ///< valid only when the deformation motion vector is meaningful
     u32 vertex_count = 0;
     u32 index_count = 0;
+    /// Item 225: face shading record (PbrDeformData::face_shade), valid while a facial frame with
+    /// shading is on the vertices. history_positions: previous-position buffer to bind with it.
+    rhi::BufferHandle face_shade{};
+    rhi::BufferHandle history_positions{};
 };
 
 /// Item 204: one soft tissue embedded vertex: vertex += sum weights[k] * node_offsets[nodes[k]]
@@ -43,6 +47,20 @@ struct CharacterSoftEmbed {
     std::array<f32, kCharacterSoftEmbedNodes> weights{};
 };
 
+/// Item 225: one vertex of the facial morph (lid_u / lid_v: eyelid coordinates of gbuffer_face.slang).
+struct CharacterFaceVertex {
+    u32 vertex = 0;
+    f32 lid_u = 0.0f;
+    f32 lid_v = 0.0f;
+    f32 pad = 0.0f;
+};
+/// Item 225: per-frame values of that vertex (model space; neutral shading: occlusion 1, rest 0).
+struct CharacterFaceFrame {
+    Vec4 offset{0.0f, 0.0f, 0.0f, 1.0f}; ///< xyz morph offset (LBS-rotated), w ambient occlusion
+    Vec4 normal{0.0f};                   ///< xyz morphed unit normal, w roughness increase
+    Vec4 shadow{0.0f};                   ///< xyz shadow caster offset, w eyelid crease mask 0..1
+};
+
 struct CharacterSkinStats {
     u32 meshes = 0;
     u32 instances = 0;
@@ -50,6 +68,8 @@ struct CharacterSkinStats {
     u64 vertices_last_record = 0;
     u32 soft_dispatches_last_record = 0; ///< Item 204 embedding dispatches
     u64 soft_vertices_last_record = 0;
+    u32 face_dispatches_last_record = 0; ///< Item 225 facial morph dispatches
+    u64 face_vertices_last_record = 0;
 };
 
 /// Item 202 GPU linear blend skinning in the main frame (vs SkinnedMeshRenderer, which renders
@@ -92,8 +112,16 @@ public:
     /// Queues model-space node offsets (w unused) for the next record(). Applied by a second dispatch
     /// right after this frame's skinning of the instance; requires a palette queued this frame.
     [[nodiscard]] Result<void> set_soft_offsets(u32 instance_id, std::span<const Vec4> offsets);
+    /// Item 225 facial morph, applied between skinning and the soft tissue embedding. set_face_vertices
+    /// fixes the vertex list (each mesh vertex at most once; empty clears the stage), set_face_frame
+    /// queues the values for the next record(); it requires a palette queued this frame. With
+    /// `shading` false only positions move (item 221 look), normals and shading stay those of the skin.
+    [[nodiscard]] Result<void> set_face_vertices(u32 instance_id, std::span<const CharacterFaceVertex> vertices);
+    [[nodiscard]] Result<void> set_face_frame(u32 instance_id, std::span<const CharacterFaceFrame> frame, bool shading);
     /// Test helper: submits a copy and reads the instance's skinned positions back.
     [[nodiscard]] Result<std::vector<Vec3>> read_positions(u32 instance_id);
+    /// Test helper: skinned normals and tangents (xyz) of the instance.
+    [[nodiscard]] Result<std::vector<std::array<Vec3, 2>>> read_tangent_frames(u32 instance_id);
     void destroy();
 
 private:

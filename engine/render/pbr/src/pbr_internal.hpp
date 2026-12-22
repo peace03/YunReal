@@ -579,6 +579,19 @@ struct PbrPipeline::Impl {
     [[nodiscard]] Result<rhi::PipelineHandle> bind_deform_shadow(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd,
                                                                  const PbrDrawItem& draw, u32 instance_count);
     void destroy_deform(rhi::IRhiDevice& device);
+    /// Item 225 animated faces (pbr_face.cpp): pipelines created on the first draw with a face record.
+    struct FaceState {
+        bool attempted = false;
+        std::optional<Error> error;
+        std::vector<rhi::ShaderHandle> shaders;
+        rhi::PipelineHandle gbuffer_pso{}, gbuffer_legacy_pso{}, shadow_pso{};
+    } face_draw{};
+    [[nodiscard]] Result<void> ensure_face_pipelines(rhi::IRhiDevice& device);
+    [[nodiscard]] Result<rhi::PipelineHandle> bind_face_gbuffer(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd,
+                                                                const PbrDrawItem& draw, bool emissive_target);
+    [[nodiscard]] Result<rhi::PipelineHandle> bind_face_shadow(rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd,
+                                                               const PbrDrawItem& draw);
+    void destroy_face(rhi::IRhiDevice& device);
     [[nodiscard]] Result<void> init_terrain(rhi::IRhiDevice& device, asset::IShaderCompiler& compiler,
                                             const std::filesystem::path& shader_dir);
     void destroy_terrain(rhi::IRhiDevice& device);

@@ -66,6 +66,13 @@ struct MonoPcm {
 [[nodiscard]] Result<MonoPcm> read_wav_mono(const std::filesystem::path& path);
 [[nodiscard]] Result<MonoPcm> parse_wav_mono(std::span<const u8> bytes);
 
+/// Version of the alignment result (features, class templates, viseme table). Bump it when a change
+/// moves spans or visemes: caches of aligned spans (audio.tts, item 225) re-align instead of re-using.
+inline constexpr std::string_view kAlignerVersion = "viterbi-1";
+
+/// Forced alignment only: phoneme / viseme spans of the whole clip (pauses included, contiguous).
+[[nodiscard]] Result<std::vector<PhonemeSpan>> align_phonemes(std::string_view phonemes, std::span<const f32> pcm, u32 sample_rate);
+
 /// Aligns `phonemes` to mono PCM and bakes the lipsync clip.
 [[nodiscard]] Result<FacialClip> bake_viseme_clip(std::string_view phonemes, std::span<const f32> pcm, u32 sample_rate,
                                                   const VisemeBakeParams& params, VisemeBakeReport* report = nullptr);

@@ -144,6 +144,13 @@ struct Instance {
     u32 soft_nodes = 0;
     std::vector<Vec4> soft_pending;
     bool soft_queued = false;
+    // Item 225 facial morph (character_skinning_face.cpp)
+    rhi::BufferHandle face_static, face_shade;
+    u32 face_count = 0;
+    std::vector<CharacterFaceFrame> face_pending;
+    bool face_queued = false;
+    bool face_shading = false; ///< of the queued / last frame
+    bool face_applied = false; ///< the vertices hold a shaded facial frame
 };
 
 } // namespace skin_detail
@@ -156,6 +163,8 @@ struct CharacterSkinning::Impl {
     rhi::ComputePipelineHandle pso;
     rhi::ShaderHandle soft_shader;          ///< Item 204, created on the first soft embedding
     rhi::ComputePipelineHandle soft_pso;
+    rhi::ShaderHandle face_shader;          ///< Item 225, created on the first facial morph
+    rhi::ComputePipelineHandle face_pso;
     std::string shader_dir;                 ///< initialize() override, reused for soft_embed.slang
     std::vector<Mesh> meshes;
     std::vector<Instance> instances;
@@ -180,6 +189,10 @@ struct CharacterSkinning::Impl {
     /// Item 204: records the embedding dispatches of the instances skinned in this record().
     [[nodiscard]] Result<void> record_soft(rhi::IRhiCommandList& cmd);
     void destroy_soft();
+    /// Item 225 facial morph (character_skinning_face.cpp).
+    [[nodiscard]] Result<void> ensure_face_pipeline();
+    [[nodiscard]] Result<void> record_face(rhi::IRhiCommandList& cmd);
+    void destroy_face();
     void collect(bool all) {
         const u64 epoch = device->completed_submission_count();
         std::erase_if(retired, [&](const Retired& r) {

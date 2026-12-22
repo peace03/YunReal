@@ -200,6 +200,12 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
                                   .material = mat};
             d.deform.prev_positions = v.prev_positions;
             d.deform.shadow_range = (*a)->lod[(std::min)(CharacterRuntime::lod_level(interval) + 1u, 2u)];
+            if (v.face_shade.is_valid()) { // item 225: animated face, eyelids need the caster at the drawn LOD
+                d.deform.face_shade = v.face_shade;
+                d.deform.face_history = v.prev_positions.is_valid();
+                if (!d.deform.face_history) d.deform.prev_positions = v.history_positions;
+                d.deform.shadow_range = lod;
+            }
             draws.push_back(std::move(d));
             inst.prev_model = model_arr;
             inst.has_prev = true;
@@ -323,15 +329,15 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
                 return;
             }
             forensic_record_character(e.id(), model, inst.anim->palette()); // item 205 (keyframes only)
-            if (!c.soft_tissue.empty() || !inst.soft_key.empty()) { // Item 204, off by default
-                if (auto r = cr.update_soft(inst, c, **a, step_dt, model, in.lod.interval); !r) {
-                    cr.skip(e.id(), r.error()); // item 207 rule: a soft upload failure skips this character only
-                    return;
-                }
-            }
             if (inst.facial) { // Item 221, only after a facial.play / facial.set on this character
                 if (auto r = cr.update_facial(inst, **a, step_dt); !r) {
                     cr.skip(e.id(), r.error());
+                    return;
+                }
+            }
+            if (!c.soft_tissue.empty() || !inst.soft_key.empty()) { // Item 204, off by default
+                if (auto r = cr.update_soft(inst, c, **a, step_dt, model, in.lod.interval); !r) {
+                    cr.skip(e.id(), r.error()); // item 207 rule: a soft upload failure skips this character only
                     return;
                 }
             }

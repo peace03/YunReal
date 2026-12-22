@@ -80,17 +80,23 @@ struct EngineRuntime::Impl::CharacterRuntime {
         // Item 221: procedural ARKit-52 face shapes, built on the first facial request (load_ms).
         std::shared_ptr<const facial::BlendshapeSet> face;
         facial::FaceBuildReport face_report;
+        facial::FaceRegions face_regions; ///< Item 225: eyelid coordinates, soft tissue pin mask
+        facial::NodeBasis face_basis;     ///< Item 225: morph displacement of the "face" soft region nodes
         bool face_built = false;
         std::string face_error;
     };
     /// Item 221 (runtime_facial.cpp): facial player of one instance, created by facial.play / facial.set
-    /// (characters never touched by them have none). Its morph offsets ride the soft tissue embedding.
+    /// (characters never touched by them have none). The morph is the facial stage of
+    /// CharacterSkinning (item 225): morph -> skinning -> soft tissue delta.
     struct Facial {
         facial::FacialPlayer player;
         std::vector<Vec3> deltas;   ///< bind-space morph of the face union vertices
         std::vector<Vec4> offsets;  ///< model-space offsets after the LBS blend
+        std::vector<Vec3> normals;  ///< Item 225: bind-space morphed normals of the same vertices
+        std::vector<render::CharacterFaceFrame> frame;
+        bool shading = true;        ///< Item 225: morphed normals + eyelid shading (false = item 221 look)
         bool embedded = false;
-        bool blocked = false;       ///< soft tissue owns the embedding of this instance
+        f32 max_normal_turn_deg = 0.0f;
         u32 applied_targets = 0;
         f32 max_offset_m = 0.0f;
         f64 update_ms = 0.0;
@@ -123,6 +129,7 @@ struct EngineRuntime::Impl::CharacterRuntime {
         std::vector<f64> soft_step_ms;
         std::vector<u32> soft_explosions;
         std::vector<Vec4> soft_offsets;
+        std::vector<Vec3> soft_rest_delta;             ///< Item 225: morph of the face region nodes
         bool soft_active = false;                      ///< solvers reset and stepping (near: URO interval 1)
         std::unique_ptr<Facial> facial;                ///< Item 221, null unless a facial tool used it
     };

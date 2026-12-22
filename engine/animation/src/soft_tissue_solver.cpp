@@ -45,15 +45,18 @@ f32 soft_tissue_auto_activation(const SoftTissueMesh& m, std::span<const Mat4> p
     return std::clamp((deg - m.flex_rest_deg - 10.0f) / 80.0f, 0.0f, 1.0f);
 }
 
-void SoftTissueSolver::skin_targets(std::span<const Mat4> palette, const Mat4& root_world, std::vector<Vec3>& out) const {
+void SoftTissueSolver::skin_targets(std::span<const Mat4> palette, const Mat4& root_world, std::span<const Vec3> rest_delta,
+                                    std::vector<Vec3>& out) const {
     const SoftTissueMesh& m = *mesh_;
+    const bool morph = rest_delta.size() == m.rest.size();
     for (usize i = 0; i < m.rest.size(); ++i) {
-        out[i] = Vec3(root_world * Vec4(skin_point(palette, m.node_joints[i], m.node_weights[i], m.rest[i]), 1.0f));
+        const Vec3 rest = morph ? m.rest[i] + rest_delta[i] : m.rest[i];
+        out[i] = Vec3(root_world * Vec4(skin_point(palette, m.node_joints[i], m.node_weights[i], rest), 1.0f));
     }
 }
 
 void SoftTissueSolver::reset(const SoftTissueMesh& mesh, const SoftTissueParams& params, std::span<const Mat4> palette,
-                             const Mat4& root_world) {
+                             const Mat4& root_world, std::span<const Vec3> rest_delta) {
     mesh_ = &mesh;
     params_ = params;
     params_.substeps = std::clamp(params_.substeps, 1u, 32u);
@@ -64,7 +67,7 @@ void SoftTissueSolver::reset(const SoftTissueMesh& mesh, const SoftTissueParams&
     edge_rest_.assign(mesh.edges.size(), 0.0f);
     vol_rest_.assign(mesh.tets.size(), 0.0f);
     last_ = {};
-    skin_targets(palette, root_world, target_);
+    skin_targets(palette, root_world, rest_delta, target_);
     x_ = target_;
     target_prev_ = target_;
     f32 mass_sum = 0.0f;
@@ -84,14 +87,15 @@ void SoftTissueSolver::reset(const SoftTissueMesh& mesh, const SoftTissueParams&
     calm_steps_ = 0;
 }
 
-SoftTissueStepStats SoftTissueSolver::step(f32 dt, std::span<const Mat4> palette, const Mat4& root_world, f32 activation) {
+SoftTissueStepStats SoftTissueSolver::step(f32 dt, std::span<const Mat4> palette, const Mat4& root_world, f32 activation,
+                                           std::span<const Vec3> rest_delta) {
     SoftTissueStepStats st{};
     if (!mesh_) return st;
     const SoftTissueMesh& m = *mesh_;
     const usize n = m.rest.size();
     dt = std::clamp(dt, 0.0f, params_.max_dt);
     std::swap(target_prev_, target_);
-    skin_targets(palette, root_world, target_);
+    skin_targets(palette, root_world, rest_delta, target_);
     const glm::mat3 rot(root_world);
     if (dt <= 0.0f) { // paused: follow the skin, keep the offsets
         for (usize i = 0; i < n; ++i) x_[i] += target_[i] - target_prev_[i];
@@ -120,12 +124,20 @@ SoftTissueStepStats SoftTissueSolver::step(f32 dt, std::span<const Mat4> palette
         const f32 c = len > 1e-9f ? glm::dot(d / len, fibre) : 0.0f;
         edge_rest_[e] = len * (1.0f - m.contraction * a * c * c);
     }
+    // Bind volume of the current rest shape (the morph opens / closes volume on purpose).
+    const bool morph = rest_delta.size() == n;
+    const auto bind_volume = [&](usize t) {
+        if (!morph) return m.tet_volume[t];
+        const auto& tt = m.tets[t];
+        return tet_volume_of(m.rest[tt[0]] + rest_delta[tt[0]], m.rest[tt[1]] + rest_delta[tt[1]],
+                             m.rest[tt[2]] + rest_delta[tt[2]], m.rest[tt[3]] + rest_delta[tt[3]]);
+    };
     f32 skin_total = 0.0f, bind_total = 0.0f;
     for (usize t = 0; t < m.tets.size(); ++t) {
         const auto& tt = m.tets[t];
         vol_rest_[t] = tet_volume_of(target_[tt[0]], target_[tt[1]], target_[tt[2]], target_[tt[3]]);
         skin_total += vol_rest_[t];
-        bind_total += m.tet_volume[t];
+        bind_total += bind_volume(t);
     }
     const f32 vol_scale = skin_total > 0.0f ? 1.0f + params_.volume_restore * (bind_total / skin_total - 1.0f) : 1.0f;
     for (f32& v : vol_rest_) v *= vol_scale;
@@ -250,7 +262,7 @@ SoftTissueStepStats SoftTissueSolver::step(f32 dt, std::span<const Mat4> palette
         const f32 v = tet_volume_of(x_[tt[0]], x_[tt[1]], x_[tt[2]], x_[tt[3]]);
         vol += v;
         vol_skin += tet_volume_of(target_[tt[0]], target_[tt[1]], target_[tt[2]], target_[tt[3]]);
-        vol_bind += m.tet_volume[t];
+        vol_bind += bind_volume(t);
         if (v <= 0.0f) ++st.inverted_tets;
     }
     st.volume_ratio = vol_bind > 0.0f ? vol / vol_bind : 1.0f;

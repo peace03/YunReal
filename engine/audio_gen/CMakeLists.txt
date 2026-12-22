@@ -2,6 +2,7 @@
 #  - English TTS: Kokoro-82M ONNX (Apache-2.0) + a C++ rewrite of misaki's dictionary G2P (Apache-2.0
 #    data read from the model cache; unknown words are rejected, there is no espeak-ng fallback).
 #  - Procedural SFX recipes (own synthesizer) and the existing yr_audio "proc:" presets.
+#  - Speech cache bundle: WAV + phoneme / viseme span sidecar (item 225).
 #  - On-demand model cache (SHA-256 pinned files under %LOCALAPPDATA%\YunReal\models) and a
 #    generation cache; WAV quality gate (silence, clipping, over-level, DC, clicks, tonality).
 # ONNX Runtime is loaded at run time by full path (C API only, no import library).
@@ -44,6 +45,7 @@ target_link_libraries(yr_audio_gen
         yr::audio
         yr_compiler_options
     PRIVATE
+        yr::facial # item 225: forced alignment of cached speech (yr_facial depends only on yr_core)
         glaze::glaze
 )
 if(TARGET yr_onnxruntime_headers)

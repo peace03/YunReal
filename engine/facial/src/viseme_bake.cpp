@@ -92,13 +92,15 @@ f32 dominance_of(std::string_view vis) {
     return 0.6f;
 }
 
-} // namespace
+struct Alignment {
+    std::vector<PhonemeSpan> spans;
+    std::vector<Frame> frames;
+    u32 phonemes = 0;
+    u32 pauses = 0;
+};
 
-Result<FacialClip> bake_viseme_clip(std::string_view phonemes, std::span<const f32> pcm, u32 sample_rate, const VisemeBakeParams& params,
-                                    VisemeBakeReport* report) {
-    const auto t0 = std::chrono::steady_clock::now();
+Result<Alignment> align(std::string_view phonemes, std::span<const f32> pcm, u32 sample_rate) {
     if (sample_rate < 8000 || pcm.empty()) return make_error(ErrorCode::InvalidArgument, "Viseme bake needs PCM at >= 8 kHz.");
-    if (!(params.fps > 0.0f) || params.fps > 240.0f) return make_error(ErrorCode::InvalidArgument, "Viseme bake fps must be in (0, 240].");
     std::vector<std::string> syms = split_phonemes(phonemes);
     if (syms.empty()) return make_error(ErrorCode::InvalidArgument, "No phonemes to align.");
     // States: leading pause (skippable), phonemes, boundaries ("_" skippable, "|" required), trailing pause.
@@ -115,7 +117,7 @@ Result<FacialClip> bake_viseme_clip(std::string_view phonemes, std::span<const f
         st.push_back({s, vis, template_of(s, vis), s == "_"});
     }
     st.push_back({"_", "sil", template_of("_", "sil"), true});
-    const std::vector<Frame> fr = features(pcm, sample_rate);
+    std::vector<Frame> fr = features(pcm, sample_rate);
     const usize T = fr.size(), S = st.size();
     if (T < S / 2) return make_error(ErrorCode::InvalidArgument, "Audio too short for the phoneme sequence.");
 
@@ -151,19 +153,39 @@ Result<FacialClip> bake_viseme_clip(std::string_view phonemes, std::span<const f
         path[t] = static_cast<u32>(s_end);
         if (t > 0) s_end = back[t * S + s_end];
     }
-    const auto t_align = std::chrono::steady_clock::now();
 
-    // Spans
-    std::vector<PhonemeSpan> spans;
-    u32 pauses = 0;
+    Alignment out;
+    out.phonemes = static_cast<u32>(std::ranges::count_if(syms, [](const std::string& s) { return s != "_" && s != "|"; }));
     for (usize t = 0; t < T;) {
         usize e = t;
         while (e + 1 < T && path[e + 1] == path[t]) ++e;
         const State& s = st[path[t]];
-        spans.push_back({s.sym, s.vis, static_cast<f32>(t) * kHop, static_cast<f32>(e + 1) * kHop});
-        if (s.vis == "sil" && (e + 1 - t) >= 6) ++pauses;
+        out.spans.push_back({s.sym, s.vis, static_cast<f32>(t) * kHop, static_cast<f32>(e + 1) * kHop});
+        if (s.vis == "sil" && (e + 1 - t) >= 6) ++out.pauses;
         t = e + 1;
     }
+    out.frames = std::move(fr);
+    return out;
+}
+
+} // namespace
+
+Result<std::vector<PhonemeSpan>> align_phonemes(std::string_view phonemes, std::span<const f32> pcm, u32 sample_rate) {
+    auto a = align(phonemes, pcm, sample_rate);
+    if (!a) return std::unexpected(a.error());
+    return std::move(a->spans);
+}
+
+Result<FacialClip> bake_viseme_clip(std::string_view phonemes, std::span<const f32> pcm, u32 sample_rate, const VisemeBakeParams& params,
+                                    VisemeBakeReport* report) {
+    const auto t0 = std::chrono::steady_clock::now();
+    if (!(params.fps > 0.0f) || params.fps > 240.0f) return make_error(ErrorCode::InvalidArgument, "Viseme bake fps must be in (0, 240].");
+    auto aligned = align(phonemes, pcm, sample_rate);
+    if (!aligned) return std::unexpected(aligned.error());
+    const auto t_align = std::chrono::steady_clock::now();
+    std::vector<PhonemeSpan>& spans = aligned->spans;
+    const std::vector<Frame>& fr = aligned->frames;
+    const usize T = fr.size();
     // Energy envelope (smoothed) for the jaw.
     std::vector<f32> env(T);
     f32 acc = 0.0f;
@@ -213,9 +235,9 @@ Result<FacialClip> bake_viseme_clip(std::string_view phonemes, std::span<const f
     clip.interp = "linear";
     if (params.emotion_strength > 0.0f) clip.emotions.push_back({0.0f, params.emotion, params.emotion_strength});
     if (report) {
-        report->phonemes = static_cast<u32>(std::ranges::count_if(syms, [](const std::string& s) { return s != "_" && s != "|"; }));
+        report->phonemes = aligned->phonemes;
         report->frames_100hz = static_cast<u32>(T);
-        report->pauses = pauses;
+        report->pauses = aligned->pauses;
         report->align_ms = std::chrono::duration<f64, std::milli>(t_align - t0).count();
         report->bake_ms = std::chrono::duration<f64, std::milli>(std::chrono::steady_clock::now() - t0).count();
         report->spans = std::move(spans);

@@ -162,6 +162,8 @@ void CharacterSkinning::remove_instance(u32 instance_id) {
     s.retire(inst.vertices);
     s.retire(inst.prev);
     s.retire(inst.soft_embed);
+    s.retire(inst.face_static);
+    s.retire(inst.face_shade);
     --s.meshes[inst.mesh].users;
     inst = Instance{};
     --s.stats.instances;
@@ -194,6 +196,8 @@ Result<void> CharacterSkinning::record(rhi::IRhiCommandList& cmd) {
     s.collect(false);
     s.stats.dispatches_last_record = 0;
     s.stats.vertices_last_record = 0;
+    s.stats.face_dispatches_last_record = 0;
+    s.stats.face_vertices_last_record = 0;
     bool bound = false;
     for (Instance& inst : s.instances) {
         if (!inst.alive || !inst.queued) continue;
@@ -218,6 +222,7 @@ Result<void> CharacterSkinning::record(rhi::IRhiCommandList& cmd) {
         ++s.stats.dispatches_last_record;
         s.stats.vertices_last_record += m.vertex_count;
     }
+    if (auto r = s.record_face(cmd); !r) return r; // morph before the soft tissue delta
     if (auto r = s.record_soft(cmd); !r) return r;
     ++s.frame;
     return {};
@@ -228,36 +233,58 @@ CharacterSkinView CharacterSkinning::view(u32 instance_id) const noexcept {
     if (instance_id >= s.instances.size() || !s.instances[instance_id].alive) return {};
     const Instance& inst = s.instances[instance_id];
     const Mesh& m = s.meshes[inst.mesh];
+    // A queued palette rewrites the skin: the record counts only when a shaded face frame follows it.
+    const bool face = inst.queued ? inst.face_queued && inst.face_shading : inst.face_applied;
     return {.vertex_buffer = inst.vertices,
             .index_buffer = m.indices,
             .prev_positions = inst.queued && s.history(inst) ? inst.prev : rhi::BufferHandle{},
             .vertex_count = m.vertex_count,
-            .index_count = m.index_count};
+            .index_count = m.index_count,
+            .face_shade = face ? inst.face_shade : rhi::BufferHandle{},
+            .history_positions = inst.prev};
 }
 
 CharacterSkinStats CharacterSkinning::stats() const noexcept { return impl_ ? impl_->stats : CharacterSkinStats{}; }
 
-Result<std::vector<Vec3>> CharacterSkinning::read_positions(u32 instance_id) {
-    Impl& s = *impl_;
-    const CharacterSkinView v = view(instance_id);
-    if (!s.device || !v.vertex_buffer.is_valid()) return make_error(ErrorCode::InvalidArgument, "Unknown instance.");
+namespace {
+
+Result<std::vector<asset::Vertex>> read_vertices(rhi::IRhiDevice* device, const CharacterSkinView& v) {
+    if (!device || !v.vertex_buffer.is_valid()) return make_error(ErrorCode::InvalidArgument, "Unknown instance.");
     const u64 bytes = u64{v.vertex_count} * sizeof(asset::Vertex);
-    auto staging = s.device->create_buffer({.size_bytes = bytes, .cpu_readable = true, .debug_name = "char_skin_read"});
+    auto staging = device->create_buffer({.size_bytes = bytes, .cpu_readable = true, .debug_name = "char_skin_read"});
     if (!staging) return std::unexpected(staging.error());
-    auto cmd = s.device->create_command_list();
+    auto cmd = device->create_command_list();
     if (!cmd) return std::unexpected(cmd.error());
     (*cmd)->begin();
     (*cmd)->copy_buffer(v.vertex_buffer, *staging, bytes);
     (*cmd)->end();
-    if (auto r = s.device->submit(**cmd); !r) return std::unexpected(r.error());
+    if (auto r = device->submit(**cmd); !r) return std::unexpected(r.error());
     std::vector<asset::Vertex> raw(v.vertex_count);
-    auto ok = s.device->read_buffer(*staging, std::span<u8>(reinterpret_cast<u8*>(raw.data()), bytes));
-    s.device->destroy_buffer(*staging);
+    auto ok = device->read_buffer(*staging, std::span<u8>(reinterpret_cast<u8*>(raw.data()), bytes));
+    device->destroy_buffer(*staging);
     if (!ok) return std::unexpected(ok.error());
     if (!*ok) return make_error(ErrorCode::RhiError, "Character vertex copy did not complete.");
-    std::vector<Vec3> out(raw.size());
-    std::ranges::transform(raw, out.begin(), [](const asset::Vertex& x) {
+    return raw;
+}
+
+} // namespace
+
+Result<std::vector<Vec3>> CharacterSkinning::read_positions(u32 instance_id) {
+    auto raw = read_vertices(impl_->device, view(instance_id));
+    if (!raw) return std::unexpected(raw.error());
+    std::vector<Vec3> out(raw->size());
+    std::ranges::transform(*raw, out.begin(), [](const asset::Vertex& x) {
         return Vec3(x.position[0], x.position[1], x.position[2]);
+    });
+    return out;
+}
+
+Result<std::vector<std::array<Vec3, 2>>> CharacterSkinning::read_tangent_frames(u32 instance_id) {
+    auto raw = read_vertices(impl_->device, view(instance_id));
+    if (!raw) return std::unexpected(raw.error());
+    std::vector<std::array<Vec3, 2>> out(raw->size());
+    std::ranges::transform(*raw, out.begin(), [](const asset::Vertex& x) {
+        return std::array<Vec3, 2>{Vec3(x.normal[0], x.normal[1], x.normal[2]), Vec3(x.tangent[0], x.tangent[1], x.tangent[2])};
     });
     return out;
 }
@@ -271,9 +298,12 @@ void CharacterSkinning::destroy() {
         if (!inst.alive) continue;
         s.device->destroy_buffer(inst.vertices);
         s.device->destroy_buffer(inst.prev);
-        if (inst.soft_embed.is_valid()) s.device->destroy_buffer(inst.soft_embed);
+        for (auto b : {inst.soft_embed, inst.face_static, inst.face_shade}) {
+            if (b.is_valid()) s.device->destroy_buffer(b);
+        }
     }
     s.destroy_soft();
+    s.destroy_face();
     for (Mesh& m : s.meshes) {
         s.device->destroy_buffer(m.rest);
         s.device->destroy_buffer(m.indices);

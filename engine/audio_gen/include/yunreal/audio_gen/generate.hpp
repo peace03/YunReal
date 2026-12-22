@@ -4,7 +4,8 @@
 // finished (DC-blocked, trimmed, normalised) audio with the WAV gate, and on a failure tries again
 // with a new variation (SFX: next seed; TTS: speed nudge) up to `max_attempts`. Passing results go
 // to the generation cache keyed by the request and the model hash, so a repeated request is a
-// file copy. `inject_faults` corrupts the first N raw renders (tests / measurements of the loop).
+// file copy. Speech is cached as a WAV + phoneme sidecar bundle (speech_cache.hpp), so a hit returns the
+// same phonemes and spans as the first call. `inject_faults` corrupts the first N raw renders (tests / measurements of the loop).
 
 #include "yunreal/audio_gen/sfx.hpp"
 #include "yunreal/audio_gen/sfx_v2.hpp"
@@ -39,6 +40,7 @@ struct GeneratedAudio {
     audio::PcmSnapshot pcm;     ///< finished audio of the passing (or last) attempt
     bool pass = false;
     bool cache_hit = false;
+    bool realigned = false;     ///< TTS cache hit whose phoneme sidecar was rebuilt without synthesis
     std::string cache_key;
     std::vector<GateAttempt> attempts;
     SfxRecipe recipe;           ///< SFX only (v1)

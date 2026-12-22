@@ -36,7 +36,9 @@ struct Character {
     f32 symmetry_mm = 0.0f;
     f64 build_ms = 0.0;
     bool embedded = false;
-    bool blocked_by_soft_tissue = false;
+    bool shading = false;            ///< item 225: morphed normals + eyelid shading
+    bool with_soft_tissue = false;   ///< item 225: soft tissue active on top of the morph
+    f32 max_normal_turn_deg = 0.0f;
     u32 applied_targets = 0;
     f32 max_offset_mm = 0.0f;
     f64 update_ms = 0.0;
@@ -78,6 +80,7 @@ struct SetParams {
     std::optional<std::string> stop;
     bool clear = false;
     std::optional<f32> auto_blink_s;
+    std::optional<bool> shading;
     u32 blink_seed = 1;
 };
 
@@ -152,7 +155,7 @@ void EngineRuntime::Impl::register_facial_tools(ai_bridge::IMcpToolRegistry& reg
     registry.register_tool(
         {.name = "facial.status",
          .description = "Item 221 facial animation status per character: procedural ARKit-52 face shapes (targets, union "
-                        "vertices, build ms, symmetry), embedding / soft tissue block, active layers and the current "
+                        "vertices, build ms, symmetry), face stage / soft tissue on top, active layers and the current "
                         "non-zero weights, CPU ms per update. Characters without facial state are not listed.",
          .input_schema_json = R"({"type":"object","properties":{"entity":{"type":"string"}}})"},
         [this](std::string_view params) -> Result<std::string> {
@@ -169,7 +172,8 @@ void EngineRuntime::Impl::register_facial_tools(ai_bridge::IMcpToolRegistry& reg
                     const std::string name = facial_label(world.raw(), id);
                     if (!p->entity.empty() && name != p->entity) continue;
                     const auto& f = *inst.facial;
-                    facial_json::Character c{.entity = name, .embedded = f.embedded, .blocked_by_soft_tissue = f.blocked,
+                    facial_json::Character c{.entity = name, .embedded = f.embedded, .shading = f.shading,
+                                             .with_soft_tissue = inst.soft_active, .max_normal_turn_deg = f.max_normal_turn_deg,
                                              .applied_targets = f.applied_targets, .max_offset_mm = f.max_offset_m * 1000.0f,
                                              .update_ms = f.update_ms, .update_ms_max = f.update_ms_max, .updates = f.updates,
                                              .layers = f.player.layers()};
@@ -237,9 +241,10 @@ void EngineRuntime::Impl::register_facial_tools(ai_bridge::IMcpToolRegistry& reg
          .description = "Item 221 sets a static facial pose layer from ARKit weights ({name: 0..1}), a viseme (sil PP FF "
                         "TH DD kk CH SS RR aa E I O U @) or an emotion (joy anger sadness amazement fear disgust) at "
                         "strength; stop removes a layer (fade out), clear removes the facial state of the character "
-                        "(back to the exact plain skin), auto_blink_s > 0 starts deterministic blinking (0 = off).",
+                        "(back to the exact plain skin), auto_blink_s > 0 starts deterministic blinking (0 = off). "
+                        "shading (default true) turns the item 225 morphed normals and eyelid shading off for comparisons.",
          .input_schema_json =
-             R"({"type":"object","properties":{"entity":{"type":"string"},"layer":{"type":"string","default":"pose"},"weights":{"type":"object","additionalProperties":{"type":"number"}},"viseme":{"type":"string"},"emotion":{"type":"string"},"strength":{"type":"number","minimum":0,"maximum":1,"default":1},"fade_in_s":{"type":"number","minimum":0,"default":0.1},"mask":{"type":"string","enum":["all","mouth","upper"],"default":"all"},"stop":{"type":"string"},"clear":{"type":"boolean","default":false},"auto_blink_s":{"type":"number","minimum":0},"blink_seed":{"type":"integer","minimum":0,"default":1}}})"},
+             R"({"type":"object","properties":{"entity":{"type":"string"},"layer":{"type":"string","default":"pose"},"weights":{"type":"object","additionalProperties":{"type":"number"}},"viseme":{"type":"string"},"emotion":{"type":"string"},"strength":{"type":"number","minimum":0,"maximum":1,"default":1},"fade_in_s":{"type":"number","minimum":0,"default":0.1},"mask":{"type":"string","enum":["all","mouth","upper"],"default":"all"},"stop":{"type":"string"},"clear":{"type":"boolean","default":false},"auto_blink_s":{"type":"number","minimum":0},"blink_seed":{"type":"integer","minimum":0,"default":1},"shading":{"type":"boolean","default":true}}})"},
         [this](std::string_view params) -> Result<std::string> {
             auto p = parse<facial_json::SetParams>(params, "facial.set");
             if (!p) return std::unexpected(p.error());
@@ -272,10 +277,11 @@ void EngineRuntime::Impl::register_facial_tools(ai_bridge::IMcpToolRegistry& reg
             const bool create = !p->clear;
             auto n = facial_each(p->entity, create, [&](u64, CharacterRuntime::Instance& inst, CharacterRuntime::Facial& f) {
                 if (p->clear) {
-                    if (f.embedded) (void)characters->skinning.set_soft_embedding(inst.skin, {}, 0);
+                    if (f.embedded) (void)characters->skinning.set_face_vertices(inst.skin, {});
                     f.embedded = false;
                     return;
                 }
+                if (p->shading) f.shading = *p->shading;
                 if (p->stop) f.player.stop(*p->stop);
                 if (pose) f.player.set_pose(p->layer, *pose, {.fade_in_s = (std::max)(0.0f, p->fade_in_s), .mask = *mask});
                 if (p->auto_blink_s) f.player.set_auto_blink(*p->auto_blink_s, p->blink_seed);

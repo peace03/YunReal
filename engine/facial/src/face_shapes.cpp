@@ -88,6 +88,25 @@ struct Fields {
         const f32 h = std::max(0.0f, lo_y - q.y);
         return lat * std::exp(-(h * h) / (0.9f * gap * 0.9f * gap));
     }
+    /// Item 225 eyeBlink: the margins meet on a closing line 7 % above the lower one, up to the eye
+    /// corners; the upper lid overlaps the lower by 0.7 mm (in front of it), so no slit is left. x = weight, y = vertical travel at that weight. Near the corners the rim
+    /// curves are coarser than the opening, so margin vertices up to 1.2 mm off the curve count as on it.
+    [[nodiscard]] Vec2 closing(const Vec3& q, u32 e) const {
+        const Opening& o = m.eye[e];
+        const f32 u = std::abs(q.x - o.center.x) / o.half_width;
+        if (u > 1.6f || q.z < o.center.z - 0.02f * s) return Vec2(0.0f);
+        const f32 up_y = o.upper.at(q.x), lo_y = o.lower.at(q.x);
+        const f32 g = std::max(0.001f * s, up_y - lo_y);
+        const f32 slack = 0.0012f * s * (1.0f - smoothstep(0.003f * s, 0.006f * s, g));
+        const f32 lat = 1.0f - smoothstep(1.03f, 1.55f, u);
+        const bool upper = q.y >= 0.5f * (up_y + lo_y);
+        const f32 line = lo_y + 0.07f * g - (upper ? 0.0007f * s * smoothstep(0.0005f * s, 0.0025f * s, g) : 0.0f);
+        const f32 h = std::max(0.0f, upper ? q.y - up_y : lo_y - q.y);
+        const f32 width = (upper ? 0.75f : 0.9f) * g + 2.5f * slack;
+        const f32 margin = upper ? std::min(q.y, up_y + slack) : std::max(q.y, lo_y - slack);
+        const f32 w = lat * std::exp(-(h * h) / (width * width));
+        return Vec2(w, w * (line - margin));
+    }
     [[nodiscard]] f32 gap(f32 x, u32 e) const { return std::max(0.001f * s, m.eye[e].upper.at(x) - m.eye[e].lower.at(x)); }
     [[nodiscard]] Vec3 brow(u32 e, f32 along) const { // along: 0 inner .. 1 outer
         const Opening& o = m.eye[e];
@@ -103,10 +122,57 @@ struct Fields {
     return pivot + Vec3(d.x, d.y * c - d.z * sn, d.y * sn + d.z * c);
 }
 
+/// 1 inside the ellipse |d / inner| <= 1, 0 outside |d / inner| >= ratio, smooth between.
+[[nodiscard]] f32 ellipse_mask(f32 dx, f32 dy, f32 rx, f32 ry, f32 ratio) {
+    const f32 q = std::sqrt((dx * dx) / (rx * rx) + (dy * dy) / (ry * ry));
+    return 1.0f - smoothstep(1.0f, ratio, q);
+}
+
+[[nodiscard]] FaceRegions build_regions(const FaceModel& m, const Fields& f) {
+    const f32 s = m.scale;
+    const usize n = m.local.size();
+    FaceRegions r;
+    r.lid.assign(n, Vec4(0.0f));
+    r.elastic.assign(n, 0.0f);
+    const f32 eye_y = 0.5f * (m.eye[0].center.y + m.eye[1].center.y);
+    for (usize i = 0; i < n; ++i) {
+        const Vec3 q = m.local[i];
+        for (u32 e = 0; e < 2; ++e) {
+            if (m.head[i] < 0.05f) break;
+            const f32 w = f.closing(q, e).x;
+            if (w < 1e-3f) continue;
+            const Opening& o = m.eye[e];
+            const f32 g = f.gap(o.center.x, e);
+            r.lid[i].x = std::clamp((q.x - o.center.x) / o.half_width, -1.6f, 1.6f);
+            r.lid[i].y = q.y >= 0.5f * (o.upper.at(q.x) + o.lower.at(q.x)) ? std::max(0.0f, q.y - o.upper.at(q.x)) / g : -std::max(0.0f, o.lower.at(q.x) - q.y) / g;
+            r.lid[i][e == 0 ? 2 : 3] = w;
+        }
+        if (m.interior[i]) continue;
+        const Opening& mo = m.mouth;
+        f32 pin = ellipse_mask(q.x - mo.center.x, q.y - f.slit(q.x), 1.15f * mo.half_width, 0.013f * s, 1.9f);
+        for (const Opening& o : m.eye) {
+            pin = std::max(pin, ellipse_mask(q.x - o.center.x, q.y - o.center.y, 1.35f * o.half_width, 0.8f * o.half_width, 1.6f));
+        }
+        pin = std::max(pin, ellipse_mask(q.x - m.nose_tip.x, q.y - (m.nose_tip.y + 0.012f * s), 0.018f * s, 0.032f * s, 1.5f));
+        const f32 below_orbit = 1.0f - smoothstep(eye_y - 0.03f * s, eye_y - 0.008f * s, q.y);
+        r.elastic[i] = below_orbit * (1.0f - pin);
+    }
+    for (const Opening* o : {&m.mouth, &m.eye[0], &m.eye[1]}) {
+        for (const u32 v : o->rim) {
+            r.elastic[v] = 0.0f;
+            r.pinned_rims.push_back(v);
+        }
+    }
+    std::ranges::sort(r.pinned_rims);
+    r.pinned_rims.erase(std::ranges::unique(r.pinned_rims).begin(), r.pinned_rims.end());
+    return r;
+}
+
 } // namespace
 
 Result<BlendshapeSet> build_arkit_face_shapes(std::span<const Vec3> positions, std::span<const Vec3> normals, std::span<const u32> indices,
-                                              std::span<const f32> head_weight, const FaceBuildParams& params, FaceBuildReport* report) {
+                                              std::span<const f32> head_weight, const FaceBuildParams& params, FaceBuildReport* report,
+                                              FaceRegions* regions) {
     const auto t0 = std::chrono::steady_clock::now();
     auto analysed = detail::analyse_face(positions, normals, indices, head_weight, params);
     if (!analysed) return std::unexpected(analysed.error());
@@ -176,7 +242,8 @@ Result<BlendshapeSet> build_arkit_face_shapes(std::span<const Vec3> positions, s
             const f32 up = f.lid(q, side, true), lo = f.lid(q, side, false);
             const f32 g = f.gap(q.x, side);
             const u32 blink = left ? arkit::eyeBlinkLeft : arkit::eyeBlinkRight;
-            d[blink] = up * Vec3(0.0f, -0.93f * g, 0.0012f * s) + lo * Vec3(0.0f, 0.05f * g, 0.0f);
+            const Vec2 close = f.closing(q, side);
+            d[blink] = Vec3(0.0f, close.y, close.y < 0.0f ? 0.0012f * s * close.x : 0.0f);
             d[left ? arkit::eyeSquintLeft : arkit::eyeSquintRight] = lo * Vec3(0.0f, 0.33f * g, 0.0004f * s) + up * Vec3(0.0f, -0.14f * g, 0.0f);
             d[left ? arkit::eyeWideLeft : arkit::eyeWideRight] = up * Vec3(0.0f, 0.32f * g, 0.0f) + lo * Vec3(0.0f, -0.08f * g, 0.0f);
             d[left ? arkit::eyeLookUpLeft : arkit::eyeLookUpRight] = up * Vec3(0.0f, 0.16f * g, 0.0f) + lo * Vec3(0.0f, 0.10f * g, 0.0f);
@@ -203,6 +270,8 @@ Result<BlendshapeSet> build_arkit_face_shapes(std::span<const Vec3> positions, s
         }
     }
     if (auto r = finalize_blendshapes(set); !r) return std::unexpected(r.error());
+
+    if (regions) *regions = build_regions(m, f);
 
     if (report) {
         FaceBuildReport& rep = *report;

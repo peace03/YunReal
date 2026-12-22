@@ -130,10 +130,14 @@ struct SoftTissueStepStats {
 /// XPBD state of one region in world space. Allocation free after reset().
 class SoftTissueSolver {
 public:
+    /// `rest_delta` (item 225, optional, one per node): bind-space displacement of the rest shape by
+    /// the facial morph (X = X0 + Bx * w). Targets, rest lengths and rest volumes then follow the
+    /// expression, so the tissue swings about the morphed shape and never pulls it back.
     void reset(const SoftTissueMesh& mesh, const SoftTissueParams& params, std::span<const Mat4> palette,
-               const Mat4& root_world);
+               const Mat4& root_world, std::span<const Vec3> rest_delta = {});
     /// Advances dt; activation < 0 = automatic (flex joints, else 0).
-    SoftTissueStepStats step(f32 dt, std::span<const Mat4> palette, const Mat4& root_world, f32 activation = -1.0f);
+    SoftTissueStepStats step(f32 dt, std::span<const Mat4> palette, const Mat4& root_world, f32 activation = -1.0f,
+                             std::span<const Vec3> rest_delta = {});
     /// Node offsets in character (model) space: rotate(root_world)^T * (x - skinned).
     [[nodiscard]] std::span<const Vec4> node_offsets() const noexcept { return offsets_; }
     [[nodiscard]] std::span<const Vec3> positions() const noexcept { return x_; }
@@ -143,7 +147,8 @@ public:
     [[nodiscard]] bool initialized() const noexcept { return mesh_ != nullptr; }
 
 private:
-    void skin_targets(std::span<const Mat4> palette, const Mat4& root_world, std::vector<Vec3>& out) const;
+    void skin_targets(std::span<const Mat4> palette, const Mat4& root_world, std::span<const Vec3> rest_delta,
+                      std::vector<Vec3>& out) const;
 
     const SoftTissueMesh* mesh_ = nullptr;
     SoftTissueParams params_{};

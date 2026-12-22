@@ -31,6 +31,10 @@ Result<void> EngineRuntime::Impl::CharacterRuntime::update_soft(Instance& inst, 
     const std::vector<std::string> wanted = animation::parse_soft_tissue_list(c.soft_tissue);
     std::string key;
     for (const auto& n : wanted) key += n + ",";
+    // Item 225: with a facial player the face region swings about the morphed rest shape and only its
+    // elastic part (cheeks, jaw line) follows; eyelids and lips stay on the morphed skin.
+    const bool face = inst.facial && inst.facial->embedded && a.face != nullptr;
+    if (face && !wanted.empty()) key += "|facial";
     if (key != inst.soft_key) {
         inst.soft_key = key;
         inst.soft_regions.clear();
@@ -60,12 +64,23 @@ Result<void> EngineRuntime::Impl::CharacterRuntime::update_soft(Instance& inst, 
             const auto it = std::ranges::find_if(a.soft, [&](const animation::SoftTissueMesh& m) { return m.name == name; });
             if (it == a.soft.end()) continue; // unknown name: ignored (status lists the active regions)
             const animation::SoftTissueMesh& m = *it;
+            const bool masked = face && m.name == "face";
+            if (masked && a.face_basis.nodes != m.rest.size()) {
+                const auto l0 = Clock::now();
+                a.face_basis = facial::build_node_basis(*a.face, static_cast<u32>(m.rest.size()), m.embed_vertex,
+                                                        m.embed_nodes, m.embed_weights);
+                load_ms += ms_since(l0);
+            }
             for (usize k = 0; k < m.embed_vertex.size(); ++k) {
                 const u32 v = m.embed_vertex[k];
                 if (v >= taken.size() || taken[v]) continue; // overlapping regions: the first one wins
+                if (masked && a.face_regions.elastic[v] <= 0.0f) continue;
                 taken[v] = 1;
                 render::CharacterSoftEmbed e{.vertex = v, .weights = m.embed_weights[k]};
                 for (u32 q = 0; q < animation::kSoftEmbedNodes; ++q) e.nodes[q] = m.embed_nodes[k][q] + base;
+                if (masked) {
+                    for (f32& w : e.weights) w *= a.face_regions.elastic[v];
+                }
                 embed.push_back(e);
             }
             base += static_cast<u32>(m.rest.size());
@@ -96,11 +111,17 @@ Result<void> EngineRuntime::Impl::CharacterRuntime::update_soft(Instance& inst, 
         const animation::SoftTissueMesh& m = a.soft[inst.soft_regions[r]];
         animation::SoftTissueSolver& s = inst.soft[r];
         const auto s0 = Clock::now();
+        std::span<const Vec3> rest_delta;
+        if (face && m.name == "face") {
+            inst.soft_rest_delta.resize(m.rest.size());
+            facial::accumulate_node_basis(a.face_basis, inst.facial->player.weights(), inst.soft_rest_delta);
+            rest_delta = inst.soft_rest_delta;
+        }
         if (!inst.soft_active || s.params().substeps != params.substeps || s.params().sleep_speed != params.sleep_speed) {
-            s.reset(m, params, palette, model);
+            s.reset(m, params, palette, model, rest_delta);
         }
         const f32 activation = m.flex[0] >= 0 ? -1.0f : std::clamp(c.soft_activation, 0.0f, 1.0f);
-        inst.soft_stats[r] = s.step(dt, palette, model, activation);
+        inst.soft_stats[r] = s.step(dt, palette, model, activation, rest_delta);
         inst.soft_explosions[r] += inst.soft_stats[r].exploded ? 1u : 0u;
         std::ranges::copy(s.node_offsets(), inst.soft_offsets.begin() + static_cast<std::ptrdiff_t>(base));
         base += m.rest.size();

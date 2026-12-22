@@ -354,6 +354,11 @@ struct PbrDeformData {
     /// GPU-skinned draw: vertex_buffer holds this frame's skinned vertices and this buffer last
     /// frame's object-space positions (float4 per vertex) for the deformation motion vector.
     rhi::BufferHandle prev_positions{};
+    /// Item 225: facial shading record of a GPU-skinned draw (two float4 per vertex, gbuffer_face.slang:
+    /// occlusion, roughness, eyelid crease, shadow caster offset). With it, prev_positions may be
+    /// stale: face_history false = motion from the instance matrices only.
+    rhi::BufferHandle face_shade{};
+    bool face_history = false;
     /// VAT draw: frames x vertices float4 (xyz position, w octahedral normal bits, vat_bake.hpp);
     /// vertex_buffer supplies the rest mesh (uv, tangent) and the vertex ids.
     rhi::BufferHandle vat_frames{};

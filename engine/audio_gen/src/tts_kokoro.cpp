@@ -186,6 +186,15 @@ Result<std::unique_ptr<KokoroTts>> KokoroTts::create(const TtsOptions& options) 
 #endif
 }
 
+Result<SpeechText> KokoroTts::phonemize(const TtsRequest& req) {
+    std::scoped_lock lock(impl_->mutex);
+    auto g = impl_->g2p->convert(req.text, req.g2p);
+    if (!g) return std::unexpected(g.error());
+    SpeechText t{.phonemes = g->phonemes, .unknown_words = g->unknown};
+    for (const std::string& ch : utf8_chars(g->phonemes)) ++(impl_->vocab.contains(ch) ? t.tokens : t.dropped_symbols);
+    return t;
+}
+
 Result<TtsResult> KokoroTts::synthesize(const TtsRequest& req) {
     std::scoped_lock lock(impl_->mutex);
     Impl& m = *impl_;

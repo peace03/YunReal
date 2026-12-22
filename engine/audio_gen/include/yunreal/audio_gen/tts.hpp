@@ -9,6 +9,7 @@
 
 #include "yunreal/audio/audio_engine.hpp"
 #include "yunreal/audio_gen/g2p.hpp"
+#include "yunreal/audio_gen/speech_cache.hpp"
 #include "yunreal/core/result.hpp"
 #include "yunreal/core/types.hpp"
 
@@ -55,6 +56,8 @@ struct TtsResult {
     f64 infer_ms = 0.0;
     f64 audio_s = 0.0;
     f64 rtf = 0.0;                   ///< (g2p + inference) / audio seconds
+    std::vector<SpeechSpan> spans;   ///< item 225: aligned phoneme / viseme spans of the finished audio
+    f64 align_ms = 0.0;
 };
 
 class KokoroTts {
@@ -65,6 +68,8 @@ public:
 
     [[nodiscard]] static Result<std::unique_ptr<KokoroTts>> create(const TtsOptions& options);
     [[nodiscard]] Result<TtsResult> synthesize(const TtsRequest& request);
+    /// G2P only, the phonemes synthesize() would speak (item 225: repairs a cached line's sidecar).
+    [[nodiscard]] Result<SpeechText> phonemize(const TtsRequest& request);
     [[nodiscard]] f64 load_ms() const noexcept;
     [[nodiscard]] u32 threads() const noexcept;
 
