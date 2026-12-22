@@ -81,7 +81,17 @@
 
 ## 7. 가드레일
 
-@@GUARD@@
+- 바꾼 코드는 Python 베이크 도구뿐이다. C++·셰이더·장면 변경은 0줄이라 렌더 기준선은 그대로다(픽셀 비교는 따로 돌리지 않았다).
+- 옵션을 안 쓰면 6개 베이크(문장 3 × 모델 2)의 클립 JSON과 가중치 npy가 이전 도구와 **바이트까지 같다**.
+- perf_gate `pathd_ms1`(player·review_cam, 3회, `8659e83` 위로 rebase한 빌드): player p50 **14.13** / p99 18.52 ms, review_cam **13.44** / 19.83 ms, 새 파이프라인 0, **PASS**([`results/perf_gate.txt`](results/perf_gate.txt)).
+  - 직전 측정은 **FAIL**이었다(player p50 15.33 ms, 1회차 26.68 ms, [`results/perf_gate_run1_fail.txt`](results/perf_gate_run1_fail.txt)). 다른 엔진 프로세스는 없었고 원인은 확인하지 못했다. 이 장면은 회차별로 13.1~15.3 ms를 오가 한도까지 여유가 작다.
+- Vulkan 검증: `perf_gate.py`의 기본 예산은 검증 레이어를 끄므로 그 출력의 `validation_errors 0`은 근거가 아니다. 레이어를 켜고 따로 돌려 경로 D 2시점과 새 클립을 재생하는 얼굴 장면 모두 오류 **0**(`validation_layer_active: true`). 레이어 비용 때문에 이 실행의 시간은 예산을 넘는다([`results/perf_gate_validation_on.txt`](results/perf_gate_validation_on.txt)).
+- 디버그 전체 시험(`52195fa` + 이 변경, 오디오 생성 끔, 994건): 992 통과, 2 실패. 둘 다 부하에 민감한 항목이고 단독 재실행에서 통과했다.
+  - 510 `175 lazy handles`: 단독 10회 통과.
+  - 957 `cell-load frame adds < 3 ms`: 다른 워커의 시험과 겹칠 때 6.0 ms로 실패, 조용한 PC에서 3회 연속 통과.
+  - `8659e83`(F3-A)으로 rebase한 뒤 전체 시험은 다시 돌리지 않았다. 이 변경과 겹치는 파일은 없다.
+- 영상 9개: 디코드해 음성 오프셋 오차 0 ms와 프레임 수를 확인했다([`results/verify.json`](results/verify.json)).
+- 스킬 린트 0건, 팩·라이선스 검사 통과. 가중치는 커밋하지 않았고 측정 뒤 지웠다.
 
 ## 8. 재현
 
