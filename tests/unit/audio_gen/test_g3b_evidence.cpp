@@ -212,7 +212,7 @@ TEST_CASE("g3b evidence: HRTF and reverb A/B", "[.g3b_evidence]") {
     const auto orbit = [&](IBinauralRenderer* hrtf, bool binaural, const std::string& name) {
         auto m = make_mixer();
         m->set_binaural_renderer(hrtf);
-        REQUIRE(m->load_cue_json(R"({"name":"src","root":{"type":"layer","children":[{"clip":"proc:fire?length_s=4","loop":true,"lufs":-20},{"clip":"modal:wood?impulse=6&seed=2","loop":true,"lufs":-22}]}})"));
+        REQUIRE(m->load_cue_json(R"({"name":"src","root":{"type":"layer","children":[{"clip":"proc:rain?intensity=0.6","loop":true,"lufs":-20},{"clip":"modal:wood?impulse=6&seed=2","loop":true,"lufs":-22}]}})"));
         m->set_listener(Vec3(0), Vec3(0, 0, -1), Vec3(0, 1, 0), binaural);
         auto id = m->play("src", {.position = Vec3(0, 0, -2)});
         REQUIRE(id);

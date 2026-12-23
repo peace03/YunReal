@@ -214,7 +214,16 @@ void World::register_core_components() {
     world_.component<AudioSource>("yr.AudioSource")
         .add(flecs::OnInstantiate, flecs::Inherit);
 
+    // The trailing std::string steam_reverb stays out of the reflection: the offsets before it are right.
     world_.component<AudioListener>("yr.AudioListener")
+        .member<bool>("active")
+        .member<float>("master_volume")
+        .member<bool>("async_pipeline")
+        .member<bool>("acoustics")
+        .member<bool>("binaural")
+        .member<uint32_t>("acoustic_rays")
+        .member<bool>("mixer")
+        .member<bool>("steam_audio")
         .add(flecs::OnInstantiate, flecs::Inherit);
 
     world_.component<ReverbZone>("yr.ReverbZone")

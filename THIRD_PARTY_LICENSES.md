@@ -1235,7 +1235,7 @@ SOFTWARE.
 ## ValveSoftware/steam-audio v4.8.1 — Apache License 2.0 (빌드 옵션 `YR_ENABLE_STEAM_AUDIO`, 기본 꺼짐)
 
 - 저장소: https://github.com/ValveSoftware/steam-audio (태그 `v4.8.1`, `core/`만 사용). Copyright 2017-2023 Valve Corporation. 라이선스 전문: https://github.com/ValveSoftware/steam-audio/blob/v4.8.1/LICENSE.md 와 https://www.apache.org/licenses/LICENSE-2.0
-- 사용 범위: Phase G3-b. `cmake/SteamAudio.cmake`가 `core/`를 **소스에서** 정적 라이브러리로 빌드하고 `yr_audio`가 PRIVATE로 링크합니다. 소스 수정은 없습니다. 배포되는 공식 `phonon.dll`은 Intel IPP(Intel Simplified Software License, OSI 승인 라이선스 아님)를 포함하므로 쓰지 않습니다. IPP·Embree·RadeonRays·TrueAudio Next·MKL·FFTS·MySOFA는 컴파일도 링크도 하지 않습니다(`cmake/steam_audio/mysofa.h`는 우리가 쓴 빈 대체 헤더).
+- 사용 범위: Phase G3-b. `cmake/SteamAudio.cmake`가 `core/`를 **소스에서** 정적 라이브러리로 빌드하고 `yr_audio`가 PRIVATE로 링크합니다. 소스 수정 1곳: `array_math.cpp`의 `multiplyAccumulate`에서 정렬되지 않은 누산기를 정렬 로드로 읽던 것을 `loadu`로 바꿉니다(구성 때 빌드 폴더에 고친 사본을 만들고, 사본 첫 줄에 수정 표시를 둡니다). 배포되는 공식 `phonon.dll`은 Intel IPP(Intel Simplified Software License, OSI 승인 라이선스 아님)를 포함하므로 쓰지 않습니다. IPP·Embree·RadeonRays·TrueAudio Next·MKL·FFTS·MySOFA는 컴파일도 링크도 하지 않습니다(`cmake/steam_audio/mysofa.h`는 우리가 쓴 빈 대체 헤더).
 - 상표: "Steam Audio"는 Valve의 상표이며 이 고지는 출처 표시만을 위한 것입니다.
 
 ### 함께 들어가는 CIPIC HRTF Database (내장 기본 HRTF, 피험자 124)

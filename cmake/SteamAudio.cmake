@@ -64,6 +64,19 @@ file(GLOB _yr_ipl_sources "${_yr_ipl}/*.cpp" "${_yr_ipl}/sh/spherical_harmonics.
 list(FILTER _yr_ipl_sources EXCLUDE REGEX
     "/(embree_|opencl_|radeonrays_|tan_|ipp_|ffts_|vdsp_|sofa_|hrtf2sh|octree_probes|pch\\.cpp)")
 
+# Upstream bug: the unaligned branch of ArrayMath::multiplyAccumulate reads its accumulator with an aligned load.
+# IPP builds never get there; with PFFFT the second Ambisonics channel is unaligned and optimized code faults.
+set(_yr_bad "y = float4::add(y, float4::load(&outData[i]))")
+file(READ "${_yr_ipl}/array_math.cpp" _yr_src)
+string(REPLACE "${_yr_bad}" "y = float4::add(y, float4::loadu(&outData[i]))" _yr_fixed "${_yr_src}")
+if(_yr_fixed STREQUAL _yr_src)
+    message(FATAL_ERROR "SteamAudio.cmake: array_math.cpp changed upstream; check whether the load fix is still needed.")
+endif()
+file(CONFIGURE OUTPUT "${_yr_ipl_gen}/array_math_yr.cpp" @ONLY
+     CONTENT "// Modified by YunReal (Phase G3-b): multiplyAccumulate loads its accumulator unaligned.\n${_yr_fixed}")
+list(FILTER _yr_ipl_sources EXCLUDE REGEX "/array_math\\.cpp$")
+list(APPEND _yr_ipl_sources "${_yr_ipl_gen}/array_math_yr.cpp")
+
 add_library(yr_phonon STATIC ${_yr_ipl_sources} ${_yr_ipl_fbs}
     "${pffft_SOURCE_DIR}/pffft.c" "${pffft_SOURCE_DIR}/pffft_common.c")
 target_include_directories(yr_phonon SYSTEM
