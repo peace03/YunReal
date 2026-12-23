@@ -65,6 +65,7 @@ if(YR_ENABLE_PHASE3_SUBSYSTEMS)
     add_subdirectory(unit/physics_audio)
     add_subdirectory(unit/ai_nav) # item 196
     add_subdirectory(unit/anim_vfx)
+    add_subdirectory(unit/anim)    # Phase G3-a: ozz v0.17 AnimGraph & notifies
     add_subdirectory(unit/forensics) # item 205
     add_subdirectory(unit/narrative) # item 208
     add_subdirectory(unit/sequencer) # item 239

@@ -4,6 +4,7 @@
 #include "runtime_internal.hpp"
 
 #ifdef YR_RUNTIME_HAS_PHASE3
+#include "yunreal/anim/anim_graph.hpp"
 #include "yunreal/animation/character_animator.hpp"
 #include "yunreal/animation/character_limits.hpp"
 #include "yunreal/animation/soft_tissue.hpp"
@@ -78,6 +79,7 @@ struct EngineRuntime::Impl::CharacterRuntime {
         bool soft_built = false;
         std::string soft_error;
         std::shared_ptr<const animation::OzzCharacterAnimations> ozz; ///< Item 212: YR_ANIM_OZZ
+        std::shared_ptr<const anim::AnimLibrary> anim_lib; ///< Phase G3-a: lazy AnimLibrary (null when unused)
         // Item 221: procedural ARKit-52 face shapes, built on the first facial request (load_ms).
         std::shared_ptr<const facial::BlendshapeSet> face;
         facial::FaceBuildReport face_report;
@@ -133,6 +135,9 @@ struct EngineRuntime::Impl::CharacterRuntime {
         std::vector<Vec3> soft_rest_delta;             ///< Item 225: morph of the face region nodes
         bool soft_active = false;                      ///< solvers reset and stepping (near: URO interval 1)
         std::unique_ptr<Facial> facial;                ///< Item 221, null unless a facial tool used it
+        std::unique_ptr<anim::AnimGraphInstance> anim_graph; ///< Phase G3-a, null unless anim_graph.attach used it
+        Vec3 root_motion_accum{0.0f};
+        f32 root_motion_yaw_rad = 0.0f;
     };
     std::unordered_map<u64, Instance> instances;
     f64 soft_ms = 0.0;      ///< Item 204: CPU ms of every soft tissue step, last frame

@@ -67,6 +67,7 @@ if(YR_ENABLE_PHASE3_SUBSYSTEMS)
         add_subdirectory(engine/audio_gen) # item 215, off by default
     endif()
     add_subdirectory(engine/animation)
+    add_subdirectory(engine/anim)       # Phase G3-a: ozz v0.17 AnimGraph & notifies
     add_subdirectory(engine/navigation) # item 196
     add_subdirectory(engine/ai)         # item 196
 endif()

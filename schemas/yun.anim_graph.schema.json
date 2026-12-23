@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yunreal.engine/schemas/yun.anim_graph.schema.json",
+  "title": "YunReal ozz-animation v0.17 AnimGraph Descriptor",
+  "type": "object",
+  "required": ["version", "name", "initial_state", "states"],
+  "properties": {
+    "version": { "type": "integer", "minimum": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "initial_state": { "type": "string", "minLength": 1 },
+    "transition_mode": { "type": "integer", "enum": [0, 1, 2] },
+    "default_transition_sec": { "type": "number", "minimum": 0.0 },
+    "root_motion_enabled": { "type": "boolean" },
+    "states": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["name", "kind", "source"],
+        "properties": {
+          "name": { "type": "string" },
+          "kind": { "type": "integer", "enum": [0, 1, 2] },
+          "source": { "type": "string" },
+          "loop": { "type": "boolean" },
+          "rate": { "type": "number" }
+        }
+      }
+    },
+    "blend_spaces_1d": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "param", "samples"],
+        "properties": {
+          "name": { "type": "string" },
+          "param": { "type": "string" },
+          "sync_phase": { "type": "boolean" },
+          "loop": { "type": "boolean" },
+          "samples": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["clip", "coord"],
+              "properties": {
+                "clip": { "type": "string" },
+                "coord": { "type": "number" },
+                "rate_scale": { "type": "number" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "blend_spaces_2d": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "param_x", "param_y", "samples"],
+        "properties": {
+          "name": { "type": "string" },
+          "param_x": { "type": "string" },
+          "param_y": { "type": "string" },
+          "sync_phase": { "type": "boolean" },
+          "loop": { "type": "boolean" },
+          "samples": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["clip", "x", "y"],
+              "properties": {
+                "clip": { "type": "string" },
+                "x": { "type": "number" },
+                "y": { "type": "number" },
+                "rate_scale": { "type": "number" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "masks": { "type": "array" },
+    "layers": { "type": "array" },
+    "two_bone_iks": { "type": "array" },
+    "aim_iks": { "type": "array" },
+    "notifies": { "type": "array" }
+  }
+}

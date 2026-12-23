@@ -344,13 +344,36 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
         inst.skinned = !inst.has_prev || ((cr.frame + mix(e.id())) % in.lod.interval) == 0u;
         if (inst.skinned) {
             const f32 step_dt = inst.pending_dt;
-            inst.anim->update(inst.pending_dt, in, model, ground);
             inst.pending_dt = 0.0f;
-            if (auto r = cr.skinning.set_palette(inst.skin, inst.anim->palette()); !r) {
+            std::span<const Mat4> active_palette;
+            if (inst.anim_graph) {
+                // Phase G3-a: ozz v0.17 AnimGraph drives this instance (off by default when null).
+                if (auto r = inst.anim_graph->evaluate(step_dt); !r) {
+                    cr.skip(e.id(), r.error());
+                    return;
+                }
+                if (inst.anim_graph->root_motion_enabled()) {
+                    const anim::RootMotionDelta& rm = inst.anim_graph->stats().root_motion;
+                    const Quat facing_q = glm::angleAxis(inst.facing, Vec3(0.0f, 1.0f, 0.0f));
+                    const Vec3 world_delta = facing_q * rm.translation;
+                    p += world_delta;
+                    inst.root_motion_accum += world_delta;
+                    const f32 dyaw = 2.0f * std::atan2(rm.rotation.y, rm.rotation.w);
+                    inst.facing = wrap_pi(inst.facing + dyaw);
+                    inst.root_motion_yaw_rad += dyaw;
+                    tr.position = {p.x, p.y, p.z};
+                    tr.rotation_euler_deg[1] = glm::degrees(inst.facing);
+                }
+                active_palette = inst.anim_graph->skinning_palette();
+            } else {
+                inst.anim->update(step_dt, in, model, ground);
+                active_palette = inst.anim->palette();
+            }
+            if (auto r = cr.skinning.set_palette(inst.skin, active_palette); !r) {
                 cr.skip(e.id(), r.error()); // instance kept (seen), not drawn this frame
                 return;
             }
-            forensic_record_character(e.id(), model, inst.anim->palette()); // item 205 (keyframes only)
+            forensic_record_character(e.id(), model, active_palette); // item 205 (keyframes only)
             if (inst.facial) { // Item 221, only after a facial.play / facial.set on this character
                 if (auto r = cr.update_facial(inst, **a, step_dt); !r) {
                     cr.skip(e.id(), r.error());
@@ -363,20 +386,22 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
                     return;
                 }
             }
-            if (inst.anim->stats().state == animation::LocoState::Reach &&
+            if (!inst.anim_graph && inst.anim->stats().state == animation::LocoState::Reach &&
                 inst.anim->stats().clip_time >= asset.rig.clips[static_cast<usize>(asset.clip_reach)].duration_sec) {
                 inst.reached = true;
             }
         }
         static constexpr const char* kStates[] = {"idle", "walk", "stop", "reach"};
-        const std::string state = kStates[static_cast<u32>(inst.anim->stats().state)];
+        const std::string state = inst.anim_graph ? inst.anim_graph->stats().active_state
+                                                  : std::string(kStates[static_cast<u32>(inst.anim->stats().state)]);
         if (c.state != state) {
             c.state = state;
             c.state_time_s = 0.0f;
         }
         c.state_time_s += dt;
 
-        emit(model, in.lod.interval);
+        const Mat4 draw_model = inst.anim_graph && inst.anim_graph->root_motion_enabled() ? ecs::world_matrix(e, tr) : model;
+        emit(draw_model, in.lod.interval);
     });
     for (auto it = cr.instances.begin(); it != cr.instances.end();) {
         if (it->second.seen != cr.frame) {

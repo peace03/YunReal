@@ -1,6 +1,7 @@
 add_library(yr_runtime STATIC
     src/engine_runtime.cpp
     src/runtime_ai.cpp
+    src/runtime_anim_graph.cpp
     src/runtime_audio.cpp
     src/runtime_character.cpp
     src/runtime_character_crowd.cpp
@@ -102,6 +103,7 @@ if(YR_ENABLE_PHASE3_SUBSYSTEMS)
             yr::physics_interact
             yr::ai
             yr::animation
+            yr::anim
             yr::audio
     )
     target_compile_definitions(yr_runtime PUBLIC YR_RUNTIME_HAS_PHASE3=1)

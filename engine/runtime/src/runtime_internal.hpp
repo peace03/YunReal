@@ -588,6 +588,7 @@ struct EngineRuntime::Impl {
     std::unique_ptr<PrefabEditRuntime, PrefabEditRuntimeDeleter> prefab_edit_rt;
     [[nodiscard]] PrefabEditRuntime& ensure_prefab_edit();
     void register_prefab_edit_tools(ai_bridge::IMcpToolRegistry& registry, EngineRuntime& runtime);
+    void register_anim_graph_tools(ai_bridge::IMcpToolRegistry& registry); // Phase G3-a
     // Item 235 (Phase G1-b): Game Flow & RmlUi 6.3 frontend UI (default off: null until enabled).
     struct FlowUiRuntime;
     struct FlowUiRuntimeDeleter {

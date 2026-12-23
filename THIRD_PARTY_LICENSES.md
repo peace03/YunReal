@@ -1140,11 +1140,11 @@ SPDX-FileCopyrightText: Copyright (c) 2020-2025 NVIDIA CORPORATION & AFFILIATES
 SPDX-License-Identifier: BSD-3-Clause
 ```
 
-## guillaumeblanc/ozz-animation 0.16.0 — MIT License
+## guillaumeblanc/ozz-animation 0.17.0 — MIT License
 
-- 저장소: https://github.com/guillaumeblanc/ozz-animation (태그 `0.16.0`)
+- 저장소: https://github.com/guillaumeblanc/ozz-animation (태그 `0.17.0`, Phase G3-a에서 `0.16.0` → `0.17.0` 업그레이드)
 - 저작권: Copyright (c) 2020 Guillaume Blanc
-- 사용 범위: `yr_animation`이 스켈레톤·애니메이션 샘플링·블렌딩·IK에 정적으로 링크합니다. 소스 수정은 없습니다.
+- 사용 범위: `yr_animation`과 `yr_anim`(Phase G3-a)이 스켈레톤·애니메이션 샘플링(IFrame 탐색)·블렌딩·본 마스크·루트 모션 추출/블렌딩(`MotionExtractor`/`MotionBlendingJob`)·모델 공간 IK(`IKTwoBoneJob`/`IKAimJob`)·트랙 샘플링/에지 노티파이(`TrackSamplingJob`/`TrackTriggeringJob`)에 정적으로 링크합니다. 소스 수정은 없습니다.
 
 아래는 그 저장소의 `LICENSE.md` 전문입니다.
 

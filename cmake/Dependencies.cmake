@@ -353,7 +353,7 @@ if(YR_ENABLE_PHASE3_SUBSYSTEMS)
     CPMAddPackage(
         NAME ozz-animation
         GITHUB_REPOSITORY guillaumeblanc/ozz-animation
-        GIT_TAG 0.16.0
+        GIT_TAG 0.17.0
         OPTIONS
             "ozz_build_tools OFF"
             "ozz_build_fbx OFF"
