@@ -87,5 +87,9 @@ When a `.ts` file changes (or `script.reload` is invoked via MCP):
 1. `tsc` / `esbuild` validates and rebuilds the bundle. If an error occurs, the previous running script remains active and structured diagnostics are returned.
 2. On success, existing script `props` and serialized `state` are preserved across context reload, and `onHotReload` / `onInit` runs seamlessly.
 
+### 3.1 에셋 핫 리로드 (Phase G2-b, 기본 꺼짐)
+
+`yunreal_player --hot-reload <50~150 ms>`(`RuntimeConfig::asset_hot_reload_debounce_ms`)를 주면 `engine/hot_reload`가 셰이더(include 의존성 포함)·텍스처·재질·Luau·UI 문구·대사 그래프를 감시한다. 워커에서 컴파일·디코드하고 프레임 경계에서 교체하며, 오류가 있으면 마지막 정상본을 유지하고 진단을 띄운다. 새 리소스 종류는 `EngineRuntime::hot_reloader()`에 `set_group` + `set_node`로 등록한다. 사용법·측정·한계: `docs/experiments/phase_g2b/`.
+
 ## 4. Native C++23 Escape Hatch
 For ultra-hot inner loops (e.g., custom procedural mesh generation or 10,000-agent boids), `yr_platform::DynLib` supports hot-reloading C++23 gameplay plugins (`.dll`) through the same ECS world ABI.
