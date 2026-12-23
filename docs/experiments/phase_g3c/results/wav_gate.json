@@ -1,0 +1,1770 @@
+{
+ "checked": 252,
+ "failed": [],
+ "rows": [
+  {
+   "file": "g3c_cosyvoice3_emotion2_angry-en_l3.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.18093,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_angry-en_l4.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.299566,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_angry-en_l6.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.125156,
+   "true_peak_dbtp": -2.9787035
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_angry-en_l8.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.209093,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_angry-zh_l3.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.939905,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_angry-zh_l4.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.234495,
+   "true_peak_dbtp": -2.960273
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_angry-zh_l6.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.300888,
+   "true_peak_dbtp": -2.9966335
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_angry-zh_l8.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.303514,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_fear-en_l3.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.892554,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_fear-en_l4.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.118397,
+   "true_peak_dbtp": -2.7954352
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_fear-en_l6.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.907825,
+   "true_peak_dbtp": -2.9019234
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_fear-en_l8.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.384518,
+   "true_peak_dbtp": -2.9755013
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_fear-zh_l3.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.702433,
+   "true_peak_dbtp": -2.9586244
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_fear-zh_l4.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.943829,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_fear-zh_l6.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.781407,
+   "true_peak_dbtp": -2.9420686
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_fear-zh_l8.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.515896,
+   "true_peak_dbtp": -2.7054522
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_happy-en_l3.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.068634,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_happy-en_l4.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.69208,
+   "true_peak_dbtp": -2.9682634
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_happy-en_l6.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.176327,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_happy-en_l8.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.409056,
+   "true_peak_dbtp": -2.9040885
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_happy-zh_l3.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.474127,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_happy-zh_l4.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.558329,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_happy-zh_l6.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.65749,
+   "true_peak_dbtp": -2.7077236
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_happy-zh_l8.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.490885,
+   "true_peak_dbtp": -2.8449535
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_sad-en_l3.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.011438,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_sad-en_l4.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.354431,
+   "true_peak_dbtp": -2.9296932
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_sad-en_l6.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.760294,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_sad-en_l8.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.922276,
+   "true_peak_dbtp": -2.9502125
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_sad-zh_l3.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.336856,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_sad-zh_l4.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.362698,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_sad-zh_l6.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.80332,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_sad-zh_l8.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.274729,
+   "true_peak_dbtp": -2.9832246
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_whisper-en_l3.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.627235,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_whisper-en_l4.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.31291,
+   "true_peak_dbtp": -2.9577308
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_whisper-en_l6.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.421461,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_whisper-en_l8.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.307901,
+   "true_peak_dbtp": -2.9535515
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_whisper-zh_l3.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.997723,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_whisper-zh_l4.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.426237,
+   "true_peak_dbtp": -2.8768346
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_whisper-zh_l6.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.69371,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion2_whisper-zh_l8.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.846556,
+   "true_peak_dbtp": -2.9709153
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_angry-en_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.950127,
+   "true_peak_dbtp": -2.8053424
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_angry-en_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.319471,
+   "true_peak_dbtp": -2.8494353
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_angry-en_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.268658,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_angry-en_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.010391,
+   "true_peak_dbtp": -2.9231963
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_angry-zh_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -19.01214,
+   "true_peak_dbtp": -2.8644307
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_angry-zh_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.81961,
+   "true_peak_dbtp": -2.8556535
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_angry-zh_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.109964,
+   "true_peak_dbtp": -2.5320978
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_angry-zh_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.613194,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_fear-en_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.330767,
+   "true_peak_dbtp": -2.877316
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_fear-en_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.336867,
+   "true_peak_dbtp": -2.9509122
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_fear-en_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.595801,
+   "true_peak_dbtp": -2.9704561
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_fear-en_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.947086,
+   "true_peak_dbtp": -2.9861948
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_fear-zh_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.668495,
+   "true_peak_dbtp": -2.9904552
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_fear-zh_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.076552,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_fear-zh_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.946785,
+   "true_peak_dbtp": -2.9588134
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_fear-zh_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.44037,
+   "true_peak_dbtp": -2.9477508
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_happy-en_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.217196,
+   "true_peak_dbtp": -2.9287593
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_happy-en_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.698206,
+   "true_peak_dbtp": -2.991957
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_happy-en_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.687849,
+   "true_peak_dbtp": -2.9935477
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_happy-en_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.533037,
+   "true_peak_dbtp": -2.9112175
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_happy-zh_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.80639,
+   "true_peak_dbtp": -2.8002915
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_happy-zh_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.537586,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_happy-zh_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.9996395,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_happy-zh_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.930416,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_sad-en_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.538996,
+   "true_peak_dbtp": -2.9687684
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_sad-en_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.796899,
+   "true_peak_dbtp": -2.9936528
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_sad-en_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.436811,
+   "true_peak_dbtp": -2.9731874
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_sad-en_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.059141,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_sad-zh_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.850077,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_sad-zh_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.701751,
+   "true_peak_dbtp": -2.960068
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_sad-zh_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.561821,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_sad-zh_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.229973,
+   "true_peak_dbtp": -2.878152
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_whisper-en_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.59328,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_whisper-en_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.30053,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_whisper-en_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.83874,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_whisper-en_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.059246,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_whisper-zh_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.640812,
+   "true_peak_dbtp": -2.80182
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_whisper-zh_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.95162,
+   "true_peak_dbtp": -2.9850533
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_whisper-zh_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.3032,
+   "true_peak_dbtp": -2.978339
+  },
+  {
+   "file": "g3c_cosyvoice3_emotion_whisper-zh_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.317829,
+   "true_peak_dbtp": -2.9537249
+  },
+  {
+   "file": "g3c_cosyvoice3_neutral_f_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.51124,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_neutral_f_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.704153,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_neutral_f_l3.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.954874,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_neutral_f_l4.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.178057,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_neutral_f_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.60989,
+   "true_peak_dbtp": -2.9734704
+  },
+  {
+   "file": "g3c_cosyvoice3_neutral_f_l6.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.095457,
+   "true_peak_dbtp": -2.9411483
+  },
+  {
+   "file": "g3c_cosyvoice3_neutral_f_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.108539,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_neutral_f_l8.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.827257,
+   "true_peak_dbtp": -2.9285462
+  },
+  {
+   "file": "g3c_cosyvoice3_neutral_m_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.42474,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_cosyvoice3_neutral_m_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.144587,
+   "true_peak_dbtp": -2.9406068
+  },
+  {
+   "file": "g3c_cosyvoice3_neutral_m_l3.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.086641,
+   "true_peak_dbtp": -2.9551892
+  },
+  {
+   "file": "g3c_cosyvoice3_neutral_m_l4.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.90684,
+   "true_peak_dbtp": -2.9792871
+  },
+  {
+   "file": "g3c_cosyvoice3_neutral_m_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.657372,
+   "true_peak_dbtp": -2.9753335
+  },
+  {
+   "file": "g3c_cosyvoice3_neutral_m_l6.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.23041,
+   "true_peak_dbtp": -2.9685292
+  },
+  {
+   "file": "g3c_cosyvoice3_neutral_m_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.833565,
+   "true_peak_dbtp": -2.9787202
+  },
+  {
+   "file": "g3c_cosyvoice3_neutral_m_l8.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.423159,
+   "true_peak_dbtp": -2.982494
+  },
+  {
+   "file": "g3c_qwen3-base_neutral_f_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.55014,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-base_neutral_f_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -14.938812,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-base_neutral_f_l3.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -14.1694765,
+   "true_peak_dbtp": -2.9585485
+  },
+  {
+   "file": "g3c_qwen3-base_neutral_f_l4.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -19.828358,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-base_neutral_f_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.67845,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-base_neutral_f_l6.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -14.8103285,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-base_neutral_f_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -14.921656,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-base_neutral_f_l8.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.300611,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-base_neutral_m_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.497927,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-base_neutral_m_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.156858,
+   "true_peak_dbtp": -2.9312348
+  },
+  {
+   "file": "g3c_qwen3-base_neutral_m_l3.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.112458,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-base_neutral_m_l4.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.905813,
+   "true_peak_dbtp": -2.9566956
+  },
+  {
+   "file": "g3c_qwen3-base_neutral_m_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.636015,
+   "true_peak_dbtp": -2.9109447
+  },
+  {
+   "file": "g3c_qwen3-base_neutral_m_l6.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.131874,
+   "true_peak_dbtp": -2.974037
+  },
+  {
+   "file": "g3c_qwen3-base_neutral_m_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.401518,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-base_neutral_m_l8.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.213861,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_angry-en_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -22.77346,
+   "true_peak_dbtp": -2.826328
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_angry-en_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -19.334545,
+   "true_peak_dbtp": -2.950674
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_angry-en_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -21.007046,
+   "true_peak_dbtp": -2.9894557
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_angry-en_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.686554,
+   "true_peak_dbtp": -2.860131
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_angry-ko_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -21.93263,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_angry-ko_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.866825,
+   "true_peak_dbtp": -2.778365
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_angry-ko_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -20.926924,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_angry-ko_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -19.732748,
+   "true_peak_dbtp": -2.952786
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_angry-zh_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.233143,
+   "true_peak_dbtp": -2.90354
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_angry-zh_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -19.1148,
+   "true_peak_dbtp": -2.051027
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_angry-zh_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -21.231525,
+   "true_peak_dbtp": -2.958732
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_angry-zh_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.26146,
+   "true_peak_dbtp": -2.6833143
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_fear-en_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -19.68819,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_fear-en_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.588667,
+   "true_peak_dbtp": -2.8844526
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_fear-en_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.91564,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_fear-en_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -21.094643,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_fear-ko_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.512178,
+   "true_peak_dbtp": -2.962502
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_fear-ko_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.7236,
+   "true_peak_dbtp": -2.82351
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_fear-ko_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -20.723906,
+   "true_peak_dbtp": -2.9788473
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_fear-ko_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.820108,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_fear-zh_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.140905,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_fear-zh_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.543537,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_fear-zh_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -20.230774,
+   "true_peak_dbtp": -2.9379082
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_fear-zh_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -23.215273,
+   "true_peak_dbtp": -2.9746292
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_happy-en_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -20.885315,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_happy-en_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.933157,
+   "true_peak_dbtp": -2.950752
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_happy-en_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -20.355177,
+   "true_peak_dbtp": -2.8199682
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_happy-en_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.079744,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_happy-ko_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -19.316622,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_happy-ko_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.90751,
+   "true_peak_dbtp": -2.9488034
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_happy-ko_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -19.449255,
+   "true_peak_dbtp": -2.981834
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_happy-ko_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -22.241636,
+   "true_peak_dbtp": -2.7391398
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_happy-zh_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.35844,
+   "true_peak_dbtp": -2.9945338
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_happy-zh_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.636982,
+   "true_peak_dbtp": -2.9748397
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_happy-zh_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -19.938875,
+   "true_peak_dbtp": -2.8319962
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_happy-zh_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -19.832272,
+   "true_peak_dbtp": -2.9680662
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_sad-en_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.778397,
+   "true_peak_dbtp": -2.928829
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_sad-en_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -19.50597,
+   "true_peak_dbtp": -2.99487
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_sad-en_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.876617,
+   "true_peak_dbtp": -2.9373958
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_sad-en_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -19.913563,
+   "true_peak_dbtp": -2.8362763
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_sad-ko_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.556581,
+   "true_peak_dbtp": -2.9880943
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_sad-ko_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.883572,
+   "true_peak_dbtp": -2.8822312
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_sad-ko_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -19.366467,
+   "true_peak_dbtp": -2.9090195
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_sad-ko_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.404238,
+   "true_peak_dbtp": -2.953135
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_sad-zh_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -21.715492,
+   "true_peak_dbtp": -2.9247077
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_sad-zh_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.000912,
+   "true_peak_dbtp": -2.9626238
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_sad-zh_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -19.93976,
+   "true_peak_dbtp": -2.8338966
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_sad-zh_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.489632,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_whisper-en_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -20.528913,
+   "true_peak_dbtp": -2.983916
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_whisper-en_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.55504,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_whisper-en_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -19.559174,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_whisper-en_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -19.013187,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_whisper-ko_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -19.44543,
+   "true_peak_dbtp": -2.9154556
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_whisper-ko_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.865602,
+   "true_peak_dbtp": -2.9223073
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_whisper-ko_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -19.305662,
+   "true_peak_dbtp": -2.9469244
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_whisper-ko_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -21.113132,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_whisper-zh_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -22.811096,
+   "true_peak_dbtp": -2.9578357
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_whisper-zh_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.698898,
+   "true_peak_dbtp": -2.2221835
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_whisper-zh_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -20.840164,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-custom_emotion_whisper-zh_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.800484,
+   "true_peak_dbtp": -2.9556324
+  },
+  {
+   "file": "g3c_qwen3-custom_neutral_f_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -20.639147,
+   "true_peak_dbtp": -2.8349137
+  },
+  {
+   "file": "g3c_qwen3-custom_neutral_f_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -20.854794,
+   "true_peak_dbtp": -2.9029708
+  },
+  {
+   "file": "g3c_qwen3-custom_neutral_f_l3.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.7613,
+   "true_peak_dbtp": -2.7707157
+  },
+  {
+   "file": "g3c_qwen3-custom_neutral_f_l4.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -22.029589,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-custom_neutral_f_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -20.123451,
+   "true_peak_dbtp": -2.8585923
+  },
+  {
+   "file": "g3c_qwen3-custom_neutral_f_l6.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.790943,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-custom_neutral_f_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -21.782701,
+   "true_peak_dbtp": -2.9728599
+  },
+  {
+   "file": "g3c_qwen3-custom_neutral_f_l8.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -19.222258,
+   "true_peak_dbtp": -2.871859
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_angry-en_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -19.100586,
+   "true_peak_dbtp": -2.9400363
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_angry-en_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -19.405663,
+   "true_peak_dbtp": -2.934031
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_angry-en_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.76939,
+   "true_peak_dbtp": -2.9717243
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_angry-en_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -19.247803,
+   "true_peak_dbtp": -2.8765285
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_angry-ko_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -19.441141,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_angry-ko_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -20.213736,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_angry-ko_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.839127,
+   "true_peak_dbtp": -2.9671946
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_angry-ko_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -12.973356,
+   "true_peak_dbtp": -2.9326243
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_angry-zh_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -24.099943,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_angry-zh_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.138317,
+   "true_peak_dbtp": -2.8819463
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_angry-zh_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.872898,
+   "true_peak_dbtp": -2.8675382
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_angry-zh_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.535124,
+   "true_peak_dbtp": -2.9521298
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_fear-en_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -20.937653,
+   "true_peak_dbtp": -2.8924668
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_fear-en_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.738878,
+   "true_peak_dbtp": -2.993369
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_fear-en_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -14.242657,
+   "true_peak_dbtp": -2.999574
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_fear-en_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.530367,
+   "true_peak_dbtp": -2.925118
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_fear-ko_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.762764,
+   "true_peak_dbtp": -2.9304602
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_fear-ko_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -21.191492,
+   "true_peak_dbtp": -2.8925056
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_fear-ko_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.416546,
+   "true_peak_dbtp": -2.9663894
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_fear-ko_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.456962,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_fear-zh_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.374449,
+   "true_peak_dbtp": -2.7826927
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_fear-zh_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.404253,
+   "true_peak_dbtp": -2.8730526
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_fear-zh_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -14.493041,
+   "true_peak_dbtp": -2.986446
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_fear-zh_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.19292,
+   "true_peak_dbtp": -2.9025123
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_happy-en_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.858433,
+   "true_peak_dbtp": -2.9441845
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_happy-en_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.226582,
+   "true_peak_dbtp": -2.9347122
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_happy-en_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.050602,
+   "true_peak_dbtp": -2.8013778
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_happy-en_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.142776,
+   "true_peak_dbtp": -2.9888692
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_happy-ko_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.75004,
+   "true_peak_dbtp": -2.9450395
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_happy-ko_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -19.306751,
+   "true_peak_dbtp": -2.9391115
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_happy-ko_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.809555,
+   "true_peak_dbtp": -2.9533632
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_happy-ko_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.102789,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_happy-zh_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -19.43627,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_happy-zh_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.059164,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_happy-zh_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.8319435,
+   "true_peak_dbtp": -2.8673947
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_happy-zh_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.275522,
+   "true_peak_dbtp": -2.8388355
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_sad-en_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.259996,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_sad-en_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.150879,
+   "true_peak_dbtp": -2.8037047
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_sad-en_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.6175,
+   "true_peak_dbtp": -2.9005244
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_sad-en_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.891615,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_sad-ko_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -20.285301,
+   "true_peak_dbtp": -2.909191
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_sad-ko_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.807491,
+   "true_peak_dbtp": -2.9826849
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_sad-ko_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.770321,
+   "true_peak_dbtp": -2.989805
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_sad-ko_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.217657,
+   "true_peak_dbtp": -2.9410222
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_sad-zh_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.499984,
+   "true_peak_dbtp": -2.9889352
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_sad-zh_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.699865,
+   "true_peak_dbtp": -2.9452858
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_sad-zh_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.086002,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_sad-zh_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.953461,
+   "true_peak_dbtp": -2.9734137
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_whisper-en_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.098299,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_whisper-en_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.180112,
+   "true_peak_dbtp": -2.9698334
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_whisper-en_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.756153,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_whisper-en_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -12.87554,
+   "true_peak_dbtp": -2.9640572
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_whisper-ko_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.394508,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_whisper-ko_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.76109,
+   "true_peak_dbtp": -2.9788477
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_whisper-ko_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.16964,
+   "true_peak_dbtp": -2.9456294
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_whisper-ko_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.750922,
+   "true_peak_dbtp": -2.9625711
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_whisper-zh_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.967215,
+   "true_peak_dbtp": -2.9965796
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_whisper-zh_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.35374,
+   "true_peak_dbtp": -2.981723
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_whisper-zh_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.187748,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-design_emotion_whisper-zh_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.412159,
+   "true_peak_dbtp": -2.9930158
+  },
+  {
+   "file": "g3c_qwen3-design_neutral_f_l1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -19.019196,
+   "true_peak_dbtp": -2.8631434
+  },
+  {
+   "file": "g3c_qwen3-design_neutral_f_l2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.959854,
+   "true_peak_dbtp": -2.9562657
+  },
+  {
+   "file": "g3c_qwen3-design_neutral_f_l3.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.68795,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_qwen3-design_neutral_f_l4.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -14.450756,
+   "true_peak_dbtp": -2.9743028
+  },
+  {
+   "file": "g3c_qwen3-design_neutral_f_l5.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.34279,
+   "true_peak_dbtp": -2.944221
+  },
+  {
+   "file": "g3c_qwen3-design_neutral_f_l6.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.919357,
+   "true_peak_dbtp": -2.8822372
+  },
+  {
+   "file": "g3c_qwen3-design_neutral_f_l7.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -17.108734,
+   "true_peak_dbtp": -2.9886324
+  },
+  {
+   "file": "g3c_qwen3-design_neutral_f_l8.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -19.166868,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_ref_female_s1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -16.393599,
+   "true_peak_dbtp": -2.9611924
+  },
+  {
+   "file": "g3c_ref_female_s2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -14.329058,
+   "true_peak_dbtp": -3.0003622
+  },
+  {
+   "file": "g3c_ref_male_s1.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -15.409841,
+   "true_peak_dbtp": -2.9608989
+  },
+  {
+   "file": "g3c_ref_male_s2.wav",
+   "pass": true,
+   "failures": [],
+   "lufs": -18.492348,
+   "true_peak_dbtp": -2.9437516
+  }
+ ]
+}

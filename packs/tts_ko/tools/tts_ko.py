@@ -100,6 +100,8 @@ class CosyVoice:
         folder = os.path.join(pack_dir(), "cosyvoice3")
         self.m = CosyVoice3(folder, fp16=False)
         self.sr = self.m.sample_rate
+        # Upstream clamps the vocoder output to +-0.99, which flat-tops loud lines; finish() sets the level.
+        self.m.model.hift.audio_limit = 8.0
 
     def synth(self, job):
         import torch
@@ -127,6 +129,8 @@ class Qwen:
         self.name = name
         self.m = Qwen3TTSModel.from_pretrained(folder, device_map="cuda:0", dtype=torch.bfloat16,
                                                attn_implementation="sdpa")
+        # A bfloat16 codec decoder quantizes the waveform (7-bit mantissa, audible as flat steps).
+        self.m.model.speech_tokenizer.model.float()
 
     def synth(self, job):
         text = job["text"]

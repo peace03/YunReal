@@ -129,9 +129,12 @@ def align(aligner, x, sr, text):
             sylls.append({"syllable": c, "start": round(start, 3), "end": round(max(end, start + HOP), 3),
                           "score": round(float(score), 3)})
             k += 1
-        # Korean has no pause inside a word: a syllable placed after one is a misplaced, unsure token.
+        # Korean has no pause inside a word: a syllable placed after one, or on no sound at all (CTC can
+        # emit the last one late, with a high score), belongs to the end of the previous one.
         for prev, cur in zip(sylls, sylls[1:]):
-            if cur["start"] - prev["end"] >= 0.15:
+            tail = x[int(cur["start"] * sr):int(cur["end"] * sr)]
+            mute = cur["start"] > prev["end"] and np.sqrt(np.mean(tail ** 2)) <= floor if len(tail) else True
+            if cur["start"] - prev["end"] >= 0.15 or mute:
                 mid = round((prev["start"] + prev["end"]) / 2, 3)
                 cur["start"], cur["end"], prev["end"] = mid, max(prev["end"], mid + HOP), mid
         out.append({"word": word, "text": raw, "start": sylls[0]["start"], "end": sylls[-1]["end"],
@@ -235,7 +238,7 @@ def facial_clip(result, x, sr, name, audio, fps=30.0, lead=0.03):
                 keys.append(i - 1)
         if len(v) > 1:
             keys.append(len(v) - 1)
-        tracks.append({"channel": ch, "keys": [{"t": round(i / fps, 4), "v": v[i]} for i in keys]})
+        tracks.append({"channel": ch, "keys": [[round(i / fps, 4), v[i]] for i in keys]})
     return {"version": 1, "name": name, "source": "tts-ko-ctc", "interp": "linear",
             "duration_s": round(max(result["duration_s"], (len(frames) - 1) / fps), 4), "fps": fps,
             "audio": audio, "emotions": [], "tracks": tracks}

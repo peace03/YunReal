@@ -9,11 +9,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 4.253,
+  "audio_s": 4.266,
   "leak": false,
   "voiced_before_s": 0.36,
-  "voiced_after_s": 0.013,
-  "align_score": 0.654
+  "voiced_after_s": 0.346,
+  "align_score": 0.618
  },
  {
   "id": "cosyvoice3_emotion2_angry-en_l4",
@@ -25,11 +25,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.497,
+  "audio_s": 3.498,
   "leak": false,
   "voiced_before_s": 0.36,
-  "voiced_after_s": 0.127,
-  "align_score": 0.694
+  "voiced_after_s": 0.138,
+  "align_score": 0.674
  },
  {
   "id": "cosyvoice3_emotion2_angry-en_l6",
@@ -45,23 +45,23 @@
   "leak": false,
   "voiced_before_s": 0.14,
   "voiced_after_s": 0.016,
-  "align_score": 0.842
+  "align_score": 0.85
  },
  {
   "id": "cosyvoice3_emotion2_angry-en_l8",
   "model": "cosyvoice3-more",
   "kind": "emotion2",
   "text": "보급품은 창고 북쪽 선반에 정리해 두었습니다.",
-  "asr": "보호품은 창고 북쪽 선반에 정리해 두었습니다.",
-  "cer": 0.053,
-  "length_ratio": 1.0,
+  "asr": "보우크품은 창고 북쪽 선반에 정리해 두었습니다.",
+  "cer": 0.105,
+  "length_ratio": 1.053,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 5.3,
+  "audio_s": 5.295,
   "leak": false,
   "voiced_before_s": 0.36,
-  "voiced_after_s": 0.02,
-  "align_score": 0.747
+  "voiced_after_s": 0.015,
+  "align_score": 0.71
  },
  {
   "id": "cosyvoice3_emotion2_angry-zh_l3",
@@ -77,7 +77,7 @@
   "leak": false,
   "voiced_before_s": 0.36,
   "voiced_after_s": 0.02,
-  "align_score": 0.529
+  "align_score": 0.512
  },
  {
   "id": "cosyvoice3_emotion2_angry-zh_l4",
@@ -93,14 +93,14 @@
   "leak": false,
   "voiced_before_s": 0.04,
   "voiced_after_s": 0.1,
-  "align_score": 0.681
+  "align_score": 0.68
  },
  {
   "id": "cosyvoice3_emotion2_angry-zh_l6",
   "model": "cosyvoice3-more",
   "kind": "emotion2",
   "text": "오늘 밤 안에 등대까지 가야 합니다.",
-  "asr": "오늘 밤 안에 빔대까지 가야 합니다.",
+  "asr": "오늘 밤 안에 빈대까지 가야 합니다.",
   "cer": 0.071,
   "length_ratio": 1.0,
   "foreign": [],
@@ -108,8 +108,8 @@
   "audio_s": 2.56,
   "leak": false,
   "voiced_before_s": 0.3,
-  "voiced_after_s": 0.02,
-  "align_score": 0.735
+  "voiced_after_s": 0.27,
+  "align_score": 0.618
  },
  {
   "id": "cosyvoice3_emotion2_angry-zh_l8",
@@ -125,7 +125,7 @@
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.02,
-  "align_score": 0.602
+  "align_score": 0.618
  },
  {
   "id": "cosyvoice3_emotion2_sad-en_l3",
@@ -141,7 +141,7 @@
   "leak": false,
   "voiced_before_s": 0.32,
   "voiced_after_s": 0.009,
-  "align_score": 0.728
+  "align_score": 0.752
  },
  {
   "id": "cosyvoice3_emotion2_sad-en_l4",
@@ -153,11 +153,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 5.059,
+  "audio_s": 5.06,
   "leak": false,
-  "voiced_before_s": 0.34,
-  "voiced_after_s": 0.129,
-  "align_score": 0.543
+  "voiced_before_s": 0.32,
+  "voiced_after_s": 0.13,
+  "align_score": 0.526
  },
  {
   "id": "cosyvoice3_emotion2_sad-en_l6",
@@ -173,23 +173,23 @@
   "leak": false,
   "voiced_before_s": 0.04,
   "voiced_after_s": 0.02,
-  "align_score": 0.765
+  "align_score": 0.745
  },
  {
   "id": "cosyvoice3_emotion2_sad-en_l8",
   "model": "cosyvoice3-more",
   "kind": "emotion2",
   "text": "보급품은 창고 북쪽 선반에 정리해 두었습니다.",
-  "asr": "보급품은 창고 북쪽 선반에 정리해 두었습니다.",
-  "cer": 0.0,
+  "asr": "보급부문 창고 북쪽 선반에 정리해 두었습니다.",
+  "cer": 0.105,
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 6.906,
+  "audio_s": 6.892,
   "leak": false,
   "voiced_before_s": 0.08,
-  "voiced_after_s": 0.006,
-  "align_score": 0.559
+  "voiced_after_s": 0.252,
+  "align_score": 0.501
  },
  {
   "id": "cosyvoice3_emotion2_sad-zh_l3",
@@ -201,11 +201,11 @@
   "length_ratio": 1.048,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 4.166,
+  "audio_s": 4.168,
   "leak": false,
   "voiced_before_s": 0.32,
-  "voiced_after_s": 0.006,
-  "align_score": 0.617
+  "voiced_after_s": 0.008,
+  "align_score": 0.613
  },
  {
   "id": "cosyvoice3_emotion2_sad-zh_l4",
@@ -217,11 +217,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.422,
+  "audio_s": 3.425,
   "leak": false,
   "voiced_before_s": 0.34,
-  "voiced_after_s": 0.142,
-  "align_score": 0.724
+  "voiced_after_s": 0.145,
+  "align_score": 0.719
  },
  {
   "id": "cosyvoice3_emotion2_sad-zh_l6",
@@ -233,10 +233,10 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 2.422,
+  "audio_s": 2.431,
   "leak": false,
   "voiced_before_s": 0.1,
-  "voiced_after_s": 0.022,
+  "voiced_after_s": 0.011,
   "align_score": 0.895
  },
  {
@@ -249,27 +249,27 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.675,
+  "audio_s": 3.51,
   "leak": false,
   "voiced_before_s": 0.36,
-  "voiced_after_s": 0.015,
-  "align_score": 0.731
+  "voiced_after_s": 0.01,
+  "align_score": 0.71
  },
  {
   "id": "cosyvoice3_emotion2_happy-en_l3",
   "model": "cosyvoice3-more",
   "kind": "emotion2",
   "text": "밸브를 잠그지 않으면 삼 분 안에 물이 차오를 거예요.",
-  "asr": "대이블을 잠그지 않으면 3분 안에 물이 차오를 거예요.",
-  "cer": 0.19,
+  "asr": "대이브를 잠그지 않으면 3분 안에 물이 차오를 거예요.",
+  "cer": 0.095,
   "length_ratio": 1.048,
   "foreign": [],
   "instruction_words": [],
   "audio_s": 4.36,
   "leak": false,
   "voiced_before_s": 0.04,
-  "voiced_after_s": 0.02,
-  "align_score": 0.749
+  "voiced_after_s": 0.25,
+  "align_score": 0.706
  },
  {
   "id": "cosyvoice3_emotion2_happy-en_l4",
@@ -281,11 +281,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.875,
+  "audio_s": 3.874,
   "leak": false,
   "voiced_before_s": 0.34,
-  "voiced_after_s": 0.125,
-  "align_score": 0.714
+  "voiced_after_s": 0.134,
+  "align_score": 0.688
  },
  {
   "id": "cosyvoice3_emotion2_happy-en_l6",
@@ -297,11 +297,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 2.856,
+  "audio_s": 2.846,
   "leak": false,
-  "voiced_before_s": 0.24,
-  "voiced_after_s": 0.016,
-  "align_score": 0.718
+  "voiced_before_s": 0.22,
+  "voiced_after_s": 0.256,
+  "align_score": 0.64
  },
  {
   "id": "cosyvoice3_emotion2_happy-en_l8",
@@ -313,11 +313,11 @@
   "length_ratio": 0.947,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.297,
+  "audio_s": 3.301,
   "leak": false,
   "voiced_before_s": 0.34,
-  "voiced_after_s": 0.017,
-  "align_score": 0.593
+  "voiced_after_s": 0.021,
+  "align_score": 0.574
  },
  {
   "id": "cosyvoice3_emotion2_happy-zh_l3",
@@ -329,11 +329,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 4.314,
+  "audio_s": 4.312,
   "leak": false,
   "voiced_before_s": 0.36,
-  "voiced_after_s": 0.014,
-  "align_score": 0.706
+  "voiced_after_s": 0.012,
+  "align_score": 0.696
  },
  {
   "id": "cosyvoice3_emotion2_happy-zh_l4",
@@ -349,7 +349,7 @@
   "leak": false,
   "voiced_before_s": 0.32,
   "voiced_after_s": 0.131,
-  "align_score": 0.774
+  "align_score": 0.735
  },
  {
   "id": "cosyvoice3_emotion2_happy-zh_l6",
@@ -361,11 +361,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 2.926,
+  "audio_s": 2.924,
   "leak": false,
   "voiced_before_s": 0.32,
-  "voiced_after_s": 0.006,
-  "align_score": 0.909
+  "voiced_after_s": 0.024,
+  "align_score": 0.842
  },
  {
   "id": "cosyvoice3_emotion2_happy-zh_l8",
@@ -377,11 +377,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.538,
+  "audio_s": 3.537,
   "leak": false,
   "voiced_before_s": 0.38,
-  "voiced_after_s": 0.018,
-  "align_score": 0.715
+  "voiced_after_s": 0.017,
+  "align_score": 0.701
  },
  {
   "id": "cosyvoice3_emotion2_whisper-en_l3",
@@ -397,14 +397,14 @@
   "leak": false,
   "voiced_before_s": 0.04,
   "voiced_after_s": 0.02,
-  "align_score": 0.729
+  "align_score": 0.703
  },
  {
   "id": "cosyvoice3_emotion2_whisper-en_l4",
   "model": "cosyvoice3-more",
   "kind": "emotion2",
   "text": "드디어 찾았다! 잃어버린 열쇠가 여기 있었네.",
-  "asr": "드디어 찾았다. 잃어버린 열쇠가 여기 있었네.",
+  "asr": "드디어 찾았다, 잃어버린 열쇠가 여기 있었네.",
   "cer": 0.0,
   "length_ratio": 1.0,
   "foreign": [],
@@ -413,14 +413,14 @@
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.08,
-  "align_score": 0.71
+  "align_score": 0.705
  },
  {
   "id": "cosyvoice3_emotion2_whisper-en_l6",
   "model": "cosyvoice3-more",
   "kind": "emotion2",
   "text": "오늘 밤 안에 등대까지 가야 합니다.",
-  "asr": "오늘 밤 안에 등대까지 가야 합니다",
+  "asr": "오늘 밤 안에 등대까지 가야 합니다.",
   "cer": 0.0,
   "length_ratio": 1.0,
   "foreign": [],
@@ -429,7 +429,7 @@
   "leak": false,
   "voiced_before_s": 0.04,
   "voiced_after_s": 0.02,
-  "align_score": 0.924
+  "align_score": 0.907
  },
  {
   "id": "cosyvoice3_emotion2_whisper-en_l8",
@@ -444,8 +444,8 @@
   "audio_s": 4.44,
   "leak": false,
   "voiced_before_s": 0.28,
-  "voiced_after_s": 0.02,
-  "align_score": 0.837
+  "voiced_after_s": 0.3,
+  "align_score": 0.746
  },
  {
   "id": "cosyvoice3_emotion2_whisper-zh_l3",
@@ -461,22 +461,22 @@
   "leak": false,
   "voiced_before_s": 0.36,
   "voiced_after_s": 0.02,
-  "align_score": 0.646
+  "align_score": 0.643
  },
  {
   "id": "cosyvoice3_emotion2_whisper-zh_l4",
   "model": "cosyvoice3-more",
   "kind": "emotion2",
   "text": "드디어 찾았다! 잃어버린 열쇠가 여기 있었네.",
-  "asr": "드디어 찾았다, 잃어버린 열쇠가 여기 있었네.",
-  "cer": 0.0,
+  "asr": "드디어 잦었다, 잃어버린 열쇠가 여기 있었네.",
+  "cer": 0.111,
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.792,
+  "audio_s": 3.8,
   "leak": false,
   "voiced_before_s": 0.06,
-  "voiced_after_s": 0.152,
+  "voiced_after_s": 0.16,
   "align_score": 0.626
  },
  {
@@ -493,23 +493,23 @@
   "leak": false,
   "voiced_before_s": 0.04,
   "voiced_after_s": 0.02,
-  "align_score": 0.587
+  "align_score": 0.649
  },
  {
   "id": "cosyvoice3_emotion2_whisper-zh_l8",
   "model": "cosyvoice3-more",
   "kind": "emotion2",
   "text": "보급품은 창고 북쪽 선반에 정리해 두었습니다.",
-  "asr": "보급품은 창고 북쪽 선반에 정리해 두었습니다.",
+  "asr": "보급품은 창고 북쪽 선반에 정리해두었습니다.",
   "cer": 0.0,
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.306,
+  "audio_s": 3.314,
   "leak": false,
   "voiced_before_s": 0.1,
-  "voiced_after_s": 0.006,
-  "align_score": 0.677
+  "voiced_after_s": 0.014,
+  "align_score": 0.714
  },
  {
   "id": "cosyvoice3_emotion2_fear-en_l3",
@@ -523,9 +523,9 @@
   "instruction_words": [],
   "audio_s": 3.517,
   "leak": false,
-  "voiced_before_s": 0.24,
+  "voiced_before_s": 0.26,
   "voiced_after_s": 0.017,
-  "align_score": 0.592
+  "align_score": 0.543
  },
  {
   "id": "cosyvoice3_emotion2_fear-en_l4",
@@ -537,11 +537,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 2.65,
+  "audio_s": 2.72,
   "leak": false,
   "voiced_before_s": 0.2,
-  "voiced_after_s": 0.14,
-  "align_score": 0.554
+  "voiced_after_s": 0.21,
+  "align_score": 0.561
  },
  {
   "id": "cosyvoice3_emotion2_fear-en_l6",
@@ -553,27 +553,27 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 2.335,
+  "audio_s": 2.331,
   "leak": false,
   "voiced_before_s": 0.04,
-  "voiced_after_s": 0.015,
-  "align_score": 0.691
+  "voiced_after_s": 0.191,
+  "align_score": 0.603
  },
  {
   "id": "cosyvoice3_emotion2_fear-en_l8",
   "model": "cosyvoice3-more",
   "kind": "emotion2",
   "text": "보급품은 창고 북쪽 선반에 정리해 두었습니다.",
-  "asr": "고급품은 창고 북쪽 선반에 정리해 두었습니다.",
-  "cer": 0.053,
+  "asr": "호그품은 창고 북쪽 선반에 정리해 두었습니다.",
+  "cer": 0.105,
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
   "audio_s": 4.92,
   "leak": false,
-  "voiced_before_s": 0.18,
-  "voiced_after_s": 0.02,
-  "align_score": 0.737
+  "voiced_before_s": 0.2,
+  "voiced_after_s": 0.21,
+  "align_score": 0.7
  },
  {
   "id": "cosyvoice3_emotion2_fear-zh_l3",
@@ -585,11 +585,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 4.378,
+  "audio_s": 4.377,
   "leak": false,
   "voiced_before_s": 0.38,
-  "voiced_after_s": 0.018,
-  "align_score": 0.504
+  "voiced_after_s": 0.017,
+  "align_score": 0.473
  },
  {
   "id": "cosyvoice3_emotion2_fear-zh_l4",
@@ -605,7 +605,7 @@
   "leak": false,
   "voiced_before_s": 0.42,
   "voiced_after_s": 0.136,
-  "align_score": 0.655
+  "align_score": 0.636
  },
  {
   "id": "cosyvoice3_emotion2_fear-zh_l6",
@@ -617,11 +617,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.216,
+  "audio_s": 3.225,
   "leak": false,
   "voiced_before_s": 0.34,
-  "voiced_after_s": 0.016,
-  "align_score": 0.883
+  "voiced_after_s": 0.175,
+  "align_score": 0.826
  },
  {
   "id": "cosyvoice3_emotion2_fear-zh_l8",
@@ -633,267 +633,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.443,
+  "audio_s": 3.439,
   "leak": false,
   "voiced_before_s": 0.36,
-  "voiced_after_s": 0.023,
-  "align_score": 0.727
- },
- {
-  "id": "cosyvoice3-rl_neutral_f_l1",
-  "model": "cosyvoice3-rl",
-  "kind": "neutral",
-  "text": "문을 열어 주세요. 여기 누가 갇혀 있어요.",
-  "asr": "문을 열어주세요. 여기 누가 갇혀 있어요.",
-  "cer": 0.0,
-  "length_ratio": 1.0,
-  "foreign": [],
-  "instruction_words": [],
-  "audio_s": 2.766,
-  "leak": false,
-  "voiced_before_s": 0.08,
-  "voiced_after_s": 0.006,
-  "align_score": 0.594
- },
- {
-  "id": "cosyvoice3-rl_neutral_m_l1",
-  "model": "cosyvoice3-rl",
-  "kind": "neutral",
-  "text": "문을 열어 주세요. 여기 누가 갇혀 있어요.",
-  "asr": "문을 열어 주세요, 여기 누가 갇혀 있어요.",
-  "cer": 0.0,
-  "length_ratio": 1.0,
-  "foreign": [],
-  "instruction_words": [],
-  "audio_s": 3.751,
-  "leak": false,
-  "voiced_before_s": 0.56,
-  "voiced_after_s": 0.011,
-  "align_score": 0.552
- },
- {
-  "id": "cosyvoice3-rl_neutral_f_l2",
-  "model": "cosyvoice3-rl",
-  "kind": "neutral",
-  "text": "이 지역은 위험하니까 조심해서 따라와.",
-  "asr": "이 지역은 위험하니까 조심해서 따라와.",
-  "cer": 0.0,
-  "length_ratio": 1.0,
-  "foreign": [],
-  "instruction_words": [],
-  "audio_s": 3.035,
-  "leak": false,
-  "voiced_before_s": 0.34,
-  "voiced_after_s": 0.135,
-  "align_score": 0.888
- },
- {
-  "id": "cosyvoice3-rl_neutral_m_l2",
-  "model": "cosyvoice3-rl",
-  "kind": "neutral",
-  "text": "이 지역은 위험하니까 조심해서 따라와.",
-  "asr": "이 지역은 위험하니까 조심해서 따라와.",
-  "cer": 0.0,
-  "length_ratio": 1.0,
-  "foreign": [],
-  "instruction_words": [],
-  "audio_s": 2.576,
-  "leak": false,
-  "voiced_before_s": 0.06,
-  "voiced_after_s": 0.086,
-  "align_score": 0.858
- },
- {
-  "id": "cosyvoice3-rl_neutral_f_l3",
-  "model": "cosyvoice3-rl",
-  "kind": "neutral",
-  "text": "밸브를 잠그지 않으면 삼 분 안에 물이 차오를 거예요.",
-  "asr": "밸브를 잠그지 않으면 3분 안에 물이 차오를 거예요.",
-  "cer": 0.0,
-  "length_ratio": 1.0,
-  "foreign": [],
-  "instruction_words": [],
-  "audio_s": 4.285,
-  "leak": false,
-  "voiced_before_s": 0.54,
-  "voiced_after_s": 0.005,
-  "align_score": 0.732
- },
- {
-  "id": "cosyvoice3-rl_neutral_m_l3",
-  "model": "cosyvoice3-rl",
-  "kind": "neutral",
-  "text": "밸브를 잠그지 않으면 삼 분 안에 물이 차오를 거예요.",
-  "asr": "벨브를 잠그지 않으면 3분 안에 물이 차오를 거예요.",
-  "cer": 0.048,
-  "length_ratio": 1.0,
-  "foreign": [],
-  "instruction_words": [],
-  "audio_s": 3.719,
-  "leak": false,
-  "voiced_before_s": 0.06,
   "voiced_after_s": 0.019,
-  "align_score": 0.79
- },
- {
-  "id": "cosyvoice3-rl_neutral_f_l4",
-  "model": "cosyvoice3-rl",
-  "kind": "neutral",
-  "text": "드디어 찾았다! 잃어버린 열쇠가 여기 있었네.",
-  "asr": "드디어 찾았다 잃어버린 열쇠가 여기 있었네.",
-  "cer": 0.0,
-  "length_ratio": 1.0,
-  "foreign": [],
-  "instruction_words": [],
-  "audio_s": 2.805,
-  "leak": false,
-  "voiced_before_s": 0.06,
-  "voiced_after_s": 0.125,
-  "align_score": 0.724
- },
- {
-  "id": "cosyvoice3-rl_neutral_m_l4",
-  "model": "cosyvoice3-rl",
-  "kind": "neutral",
-  "text": "드디어 찾았다! 잃어버린 열쇠가 여기 있었네.",
-  "asr": "드디어 찾았다 잃어버린 열쇠가 여기 있었네.",
-  "cer": 0.0,
-  "length_ratio": 1.0,
-  "foreign": [],
-  "instruction_words": [],
-  "audio_s": 3.074,
-  "leak": false,
-  "voiced_before_s": 0.3,
-  "voiced_after_s": 0.154,
-  "align_score": 0.813
- },
- {
-  "id": "cosyvoice3-rl_neutral_f_l5",
-  "model": "cosyvoice3-rl",
-  "kind": "neutral",
-  "text": "미안해. 그때 너를 두고 가는 게 아니었어.",
-  "asr": "미안해. 그때 너를 두고 가는 게 아니었어.",
-  "cer": 0.0,
-  "length_ratio": 1.0,
-  "foreign": [],
-  "instruction_words": [],
-  "audio_s": 3.159,
-  "leak": false,
-  "voiced_before_s": 0.12,
-  "voiced_after_s": 0.139,
-  "align_score": 0.746
- },
- {
-  "id": "cosyvoice3-rl_neutral_m_l5",
-  "model": "cosyvoice3-rl",
-  "kind": "neutral",
-  "text": "미안해. 그때 너를 두고 가는 게 아니었어.",
-  "asr": "그때 너를 두고 가는 게 아니었어.",
-  "cer": 0.188,
-  "length_ratio": 0.812,
-  "foreign": [],
-  "instruction_words": [],
-  "audio_s": 2.496,
-  "leak": false,
-  "voiced_before_s": 0.06,
-  "voiced_after_s": 0.146,
-  "align_score": 0.777
- },
- {
-  "id": "cosyvoice3-rl_neutral_f_l6",
-  "model": "cosyvoice3-rl",
-  "kind": "neutral",
-  "text": "오늘 밤 안에 등대까지 가야 합니다.",
-  "asr": "오늘 밤 안에 등대까지 가야 합니다.",
-  "cer": 0.0,
-  "length_ratio": 1.0,
-  "foreign": [],
-  "instruction_words": [],
-  "audio_s": 2.148,
-  "leak": false,
-  "voiced_before_s": 0.04,
-  "voiced_after_s": 0.008,
-  "align_score": 0.829
- },
- {
-  "id": "cosyvoice3-rl_neutral_m_l6",
-  "model": "cosyvoice3-rl",
-  "kind": "neutral",
-  "text": "오늘 밤 안에 등대까지 가야 합니다.",
-  "asr": "오늘 밤 안에 등대까지 가야 합니다.",
-  "cer": 0.0,
-  "length_ratio": 1.0,
-  "foreign": [],
-  "instruction_words": [],
-  "audio_s": 2.379,
-  "leak": false,
-  "voiced_before_s": 0.06,
-  "voiced_after_s": 0.019,
-  "align_score": 0.884
- },
- {
-  "id": "cosyvoice3-rl_neutral_f_l7",
-  "model": "cosyvoice3-rl",
-  "kind": "neutral",
-  "text": "잠깐만요, 방금 무슨 소리 들리지 않았어요?",
-  "asr": "잠깐만요, 방금 무슨 소리 들리지 않았어요?",
-  "cer": 0.0,
-  "length_ratio": 1.0,
-  "foreign": [],
-  "instruction_words": [],
-  "audio_s": 3.285,
-  "leak": false,
-  "voiced_before_s": 0.08,
-  "voiced_after_s": 0.025,
-  "align_score": 0.784
- },
- {
-  "id": "cosyvoice3-rl_neutral_m_l7",
-  "model": "cosyvoice3-rl",
-  "kind": "neutral",
-  "text": "잠깐만요, 방금 무슨 소리 들리지 않았어요?",
-  "asr": "잠깐만요, 방금 무슨 소리 들리지 않았어요?",
-  "cer": 0.0,
-  "length_ratio": 1.0,
-  "foreign": [],
-  "instruction_words": [],
-  "audio_s": 2.943,
-  "leak": false,
-  "voiced_before_s": 0.08,
-  "voiced_after_s": 0.023,
-  "align_score": 0.803
- },
- {
-  "id": "cosyvoice3-rl_neutral_f_l8",
-  "model": "cosyvoice3-rl",
-  "kind": "neutral",
-  "text": "보급품은 창고 북쪽 선반에 정리해 두었습니다.",
-  "asr": "보급품은 창고 북쪽 한반에 정리해 두었습니다.",
-  "cer": 0.053,
-  "length_ratio": 1.0,
-  "foreign": [],
-  "instruction_words": [],
-  "audio_s": 3.005,
-  "leak": false,
-  "voiced_before_s": 0.06,
-  "voiced_after_s": 0.005,
-  "align_score": 0.764
- },
- {
-  "id": "cosyvoice3-rl_neutral_m_l8",
-  "model": "cosyvoice3-rl",
-  "kind": "neutral",
-  "text": "보급품은 창고 북쪽 선반에 정리해 두었습니다.",
-  "asr": "보급품은 창고 북쪽 선반에 정리해 두었습니다.",
-  "cer": 0.0,
-  "length_ratio": 1.0,
-  "foreign": [],
-  "instruction_words": [],
-  "audio_s": 3.658,
-  "leak": false,
-  "voiced_before_s": 0.06,
-  "voiced_after_s": 0.018,
-  "align_score": 0.859
+  "align_score": 0.735
  },
  {
   "id": "cosyvoice3_neutral_f_l1",
@@ -905,27 +649,27 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.458,
+  "audio_s": 2.945,
   "leak": false,
-  "voiced_before_s": 0.12,
-  "voiced_after_s": 0.018,
-  "align_score": 0.583
+  "voiced_before_s": 0.06,
+  "voiced_after_s": 0.005,
+  "align_score": 0.696
  },
  {
   "id": "cosyvoice3_neutral_m_l1",
   "model": "cosyvoice3",
   "kind": "neutral",
   "text": "문을 열어 주세요. 여기 누가 갇혀 있어요.",
-  "asr": "문을 열어 주세요, 여기 누가 갇혀 있어요.",
+  "asr": "문을 열어주세요, 여기 누가 갇혀 있어요.",
   "cer": 0.0,
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 2.966,
+  "audio_s": 2.867,
   "leak": false,
-  "voiced_before_s": 0.06,
-  "voiced_after_s": 0.006,
-  "align_score": 0.536
+  "voiced_before_s": 0.08,
+  "voiced_after_s": 0.007,
+  "align_score": 0.593
  },
  {
   "id": "cosyvoice3_neutral_f_l2",
@@ -937,11 +681,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 2.428,
+  "audio_s": 2.849,
   "leak": false,
   "voiced_before_s": 0.06,
-  "voiced_after_s": 0.128,
-  "align_score": 0.834
+  "voiced_after_s": 0.129,
+  "align_score": 0.872
  },
  {
   "id": "cosyvoice3_neutral_m_l2",
@@ -953,11 +697,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 2.539,
+  "audio_s": 2.314,
   "leak": false,
-  "voiced_before_s": 0.06,
-  "voiced_after_s": 0.109,
-  "align_score": 0.861
+  "voiced_before_s": 0.04,
+  "voiced_after_s": 0.094,
+  "align_score": 0.831
  },
  {
   "id": "cosyvoice3_neutral_f_l3",
@@ -969,11 +713,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 4.39,
+  "audio_s": 3.456,
   "leak": false,
-  "voiced_before_s": 0.24,
-  "voiced_after_s": 0.01,
-  "align_score": 0.592
+  "voiced_before_s": 0.06,
+  "voiced_after_s": 0.016,
+  "align_score": 0.597
  },
  {
   "id": "cosyvoice3_neutral_m_l3",
@@ -985,30 +729,14 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.428,
+  "audio_s": 3.171,
   "leak": false,
   "voiced_before_s": 0.06,
-  "voiced_after_s": 0.008,
-  "align_score": 0.68
+  "voiced_after_s": 0.011,
+  "align_score": 0.59
  },
  {
   "id": "cosyvoice3_neutral_f_l4",
-  "model": "cosyvoice3",
-  "kind": "neutral",
-  "text": "드디어 찾았다! 잃어버린 열쇠가 여기 있었네.",
-  "asr": "드디어 찾았다. 잃어버린 열쇠가 여기 있었네.",
-  "cer": 0.0,
-  "length_ratio": 1.0,
-  "foreign": [],
-  "instruction_words": [],
-  "audio_s": 3.463,
-  "leak": false,
-  "voiced_before_s": 0.06,
-  "voiced_after_s": 0.143,
-  "align_score": 0.759
- },
- {
-  "id": "cosyvoice3_neutral_m_l4",
   "model": "cosyvoice3",
   "kind": "neutral",
   "text": "드디어 찾았다! 잃어버린 열쇠가 여기 있었네.",
@@ -1017,11 +745,27 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.08,
+  "audio_s": 3.168,
   "leak": false,
   "voiced_before_s": 0.06,
-  "voiced_after_s": 0.1,
-  "align_score": 0.689
+  "voiced_after_s": 0.138,
+  "align_score": 0.702
+ },
+ {
+  "id": "cosyvoice3_neutral_m_l4",
+  "model": "cosyvoice3",
+  "kind": "neutral",
+  "text": "드디어 찾았다! 잃어버린 열쇠가 여기 있었네.",
+  "asr": "드디어 찾았다. 잃어버린 열쇠가 여기 있었네.",
+  "cer": 0.0,
+  "length_ratio": 1.0,
+  "foreign": [],
+  "instruction_words": [],
+  "audio_s": 3.347,
+  "leak": false,
+  "voiced_before_s": 0.06,
+  "voiced_after_s": 0.117,
+  "align_score": 0.568
  },
  {
   "id": "cosyvoice3_neutral_f_l5",
@@ -1033,11 +777,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.181,
+  "audio_s": 3.099,
   "leak": false,
   "voiced_before_s": 0.1,
-  "voiced_after_s": 0.181,
-  "align_score": 0.829
+  "voiced_after_s": 0.119,
+  "align_score": 0.751
  },
  {
   "id": "cosyvoice3_neutral_m_l5",
@@ -1049,11 +793,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 2.783,
+  "audio_s": 3.197,
   "leak": false,
-  "voiced_before_s": 0.06,
-  "voiced_after_s": 0.133,
-  "align_score": 0.726
+  "voiced_before_s": 0.08,
+  "voiced_after_s": 0.147,
+  "align_score": 0.69
  },
  {
   "id": "cosyvoice3_neutral_f_l6",
@@ -1065,11 +809,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 2.516,
+  "audio_s": 2.18,
   "leak": false,
   "voiced_before_s": 0.04,
-  "voiced_after_s": 0.016,
-  "align_score": 0.966
+  "voiced_after_s": 0.02,
+  "align_score": 0.97
  },
  {
   "id": "cosyvoice3_neutral_m_l6",
@@ -1081,11 +825,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 2.703,
+  "audio_s": 2.58,
   "leak": false,
   "voiced_before_s": 0.28,
-  "voiced_after_s": 0.023,
-  "align_score": 0.887
+  "voiced_after_s": 0.02,
+  "align_score": 0.894
  },
  {
   "id": "cosyvoice3_neutral_f_l7",
@@ -1097,27 +841,27 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.16,
+  "audio_s": 3.281,
   "leak": false,
   "voiced_before_s": 0.08,
-  "voiced_after_s": 0.02,
-  "align_score": 0.792
+  "voiced_after_s": 0.021,
+  "align_score": 0.703
  },
  {
   "id": "cosyvoice3_neutral_m_l7",
   "model": "cosyvoice3",
   "kind": "neutral",
   "text": "잠깐만요, 방금 무슨 소리 들리지 않았어요?",
-  "asr": "잠깐만요, 한금 무슨 소리 들리지 않았어요?",
-  "cer": 0.059,
+  "asr": "잠깐만요, 방금 무슨 소리 들리지 않았어요?",
+  "cer": 0.0,
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.378,
+  "audio_s": 3.499,
   "leak": false,
-  "voiced_before_s": 0.16,
-  "voiced_after_s": 0.018,
-  "align_score": 0.76
+  "voiced_before_s": 0.08,
+  "voiced_after_s": 0.019,
+  "align_score": 0.791
  },
  {
   "id": "cosyvoice3_neutral_f_l8",
@@ -1129,101 +873,27 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.34,
+  "audio_s": 3.35,
   "leak": false,
   "voiced_before_s": 0.06,
-  "voiced_after_s": 0.02,
-  "align_score": 0.835
+  "voiced_after_s": 0.01,
+  "align_score": 0.675
  },
  {
   "id": "cosyvoice3_neutral_m_l8",
   "model": "cosyvoice3",
   "kind": "neutral",
   "text": "보급품은 창고 북쪽 선반에 정리해 두었습니다.",
-  "asr": "보고품은 창고 북쪽 선반에 정리해뒀습니다.",
-  "cer": 0.158,
-  "length_ratio": 0.947,
+  "asr": "보급품은 창고 북쪽 선반에 정리해 두었습니다.",
+  "cer": 0.0,
+  "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.557,
+  "audio_s": 3.538,
   "leak": false,
   "voiced_before_s": 0.06,
-  "voiced_after_s": 0.017,
-  "align_score": 0.643
- },
- {
-  "id": "cosyvoice3_emotion_angry-ko_l1",
-  "model": "cosyvoice3",
-  "kind": "emotion",
-  "text": "문을 열어 주세요. 여기 누가 갇혀 있어요.",
-  "asr": "몹시해 환한 목소리로 말해주세요. 문을 열어주세요.",
-  "cer": 1.188,
-  "length_ratio": 1.312,
-  "foreign": [],
-  "instruction_words": [
-   "목소리",
-   "말해"
-  ],
-  "audio_s": 3.6,
-  "leak": true,
-  "voiced_before_s": 0.42,
-  "voiced_after_s": 0.02,
-  "align_score": 0.137
- },
- {
-  "id": "cosyvoice3_emotion_angry-ko_l2",
-  "model": "cosyvoice3",
-  "kind": "emotion",
-  "text": "이 지역은 위험하니까 조심해서 따라와.",
-  "asr": "이자군 위험하니까 조심해서 따라와.",
-  "cer": 0.188,
-  "length_ratio": 0.938,
-  "foreign": [],
-  "instruction_words": [],
-  "audio_s": 2.28,
-  "leak": false,
-  "voiced_before_s": 0.04,
-  "voiced_after_s": 0.09,
-  "align_score": 0.71
- },
- {
-  "id": "cosyvoice3_emotion_angry-ko_l5",
-  "model": "cosyvoice3",
-  "kind": "emotion",
-  "text": "미안해. 그때 너를 두고 가는 게 아니었어.",
-  "asr": "몹시 화난 목소리로 말해주세요 미안해 그때 너를 두고 가는 게 아니었어",
-  "cer": 0.812,
-  "length_ratio": 1.812,
-  "foreign": [],
-  "instruction_words": [
-   "목소리",
-   "말해",
-   "화난"
-  ],
-  "audio_s": 5.0,
-  "leak": true,
-  "voiced_before_s": 0.56,
-  "voiced_after_s": 0.1,
-  "align_score": 0.759
- },
- {
-  "id": "cosyvoice3_emotion_angry-ko_l7",
-  "model": "cosyvoice3",
-  "kind": "emotion",
-  "text": "잠깐만요, 방금 무슨 소리 들리지 않았어요?",
-  "asr": "몹시 환한 목소리로 말해주세요. 잠깐만요. 방금 무슨 소리 들리지 않았어요?",
-  "cer": 0.765,
-  "length_ratio": 1.765,
-  "foreign": [],
-  "instruction_words": [
-   "목소리",
-   "말해"
-  ],
-  "audio_s": 4.839,
-  "leak": true,
-  "voiced_before_s": 2.44,
-  "voiced_after_s": 0.019,
-  "align_score": 0.739
+  "voiced_after_s": 0.018,
+  "align_score": 0.821
  },
  {
   "id": "cosyvoice3_emotion_angry-en_l1",
@@ -1235,11 +905,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 2.947,
+  "audio_s": 2.949,
   "leak": false,
   "voiced_before_s": 0.34,
-  "voiced_after_s": 0.007,
-  "align_score": 0.57
+  "voiced_after_s": 0.009,
+  "align_score": 0.593
  },
  {
   "id": "cosyvoice3_emotion_angry-en_l2",
@@ -1255,7 +925,7 @@
   "leak": false,
   "voiced_before_s": 0.32,
   "voiced_after_s": 0.35,
-  "align_score": 0.845
+  "align_score": 0.844
  },
  {
   "id": "cosyvoice3_emotion_angry-en_l5",
@@ -1267,11 +937,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.52,
+  "audio_s": 3.3,
   "leak": false,
   "voiced_before_s": 0.32,
-  "voiced_after_s": 0.37,
-  "align_score": 0.724
+  "voiced_after_s": 0.15,
+  "align_score": 0.668
  },
  {
   "id": "cosyvoice3_emotion_angry-en_l7",
@@ -1287,7 +957,7 @@
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.02,
-  "align_score": 0.622
+  "align_score": 0.573
  },
  {
   "id": "cosyvoice3_emotion_angry-zh_l1",
@@ -1303,7 +973,7 @@
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.02,
-  "align_score": 0.443
+  "align_score": 0.499
  },
  {
   "id": "cosyvoice3_emotion_angry-zh_l2",
@@ -1319,7 +989,7 @@
   "leak": false,
   "voiced_before_s": 0.36,
   "voiced_after_s": 0.14,
-  "align_score": 0.787
+  "align_score": 0.782
  },
  {
   "id": "cosyvoice3_emotion_angry-zh_l5",
@@ -1331,11 +1001,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.144,
+  "audio_s": 3.143,
   "leak": false,
   "voiced_before_s": 0.4,
-  "voiced_after_s": 0.154,
-  "align_score": 0.762
+  "voiced_after_s": 0.163,
+  "align_score": 0.76
  },
  {
   "id": "cosyvoice3_emotion_angry-zh_l7",
@@ -1351,85 +1021,7 @@
   "leak": false,
   "voiced_before_s": 0.04,
   "voiced_after_s": 0.02,
-  "align_score": 0.72
- },
- {
-  "id": "cosyvoice3_emotion_sad-ko_l1",
-  "model": "cosyvoice3",
-  "kind": "emotion",
-  "text": "문을 열어 주세요. 여기 누가 갇혀 있어요.",
-  "asr": "슬프고 울먹이는 목소리로 말해주세요 문을 열어주세요 여기 누가 갇혀 있어요",
-  "cer": 1.0,
-  "length_ratio": 2.0,
-  "foreign": [],
-  "instruction_words": [
-   "목소리",
-   "말해",
-   "슬프"
-  ],
-  "audio_s": 7.219,
-  "leak": true,
-  "voiced_before_s": 0.42,
-  "voiced_after_s": 0.019,
-  "align_score": 0.382
- },
- {
-  "id": "cosyvoice3_emotion_sad-ko_l2",
-  "model": "cosyvoice3",
-  "kind": "emotion",
-  "text": "이 지역은 위험하니까 조심해서 따라와.",
-  "asr": "이제 하고 울먹이는 목소리로 말해주세요, 이제 하고 위험하니까 조심해서 따라와.",
-  "cer": 1.25,
-  "length_ratio": 2.062,
-  "foreign": [],
-  "instruction_words": [
-   "목소리",
-   "말해"
-  ],
-  "audio_s": 5.08,
-  "leak": true,
-  "voiced_before_s": 0.04,
-  "voiced_after_s": 0.12,
-  "align_score": 0.818
- },
- {
-  "id": "cosyvoice3_emotion_sad-ko_l5",
-  "model": "cosyvoice3",
-  "kind": "emotion",
-  "text": "미안해. 그때 너를 두고 가는 게 아니었어.",
-  "asr": "슬프고 울먹이는 목소리로 말해주세요 미안해 그때 너를 두고 가는 게 아니었어",
-  "cer": 1.0,
-  "length_ratio": 2.0,
-  "foreign": [],
-  "instruction_words": [
-   "목소리",
-   "말해",
-   "슬프"
-  ],
-  "audio_s": 7.08,
-  "leak": true,
-  "voiced_before_s": 0.0,
-  "voiced_after_s": 0.09,
-  "align_score": 0.596
- },
- {
-  "id": "cosyvoice3_emotion_sad-ko_l7",
-  "model": "cosyvoice3",
-  "kind": "emotion",
-  "text": "잠깐만요, 방금 무슨 소리 들리지 않았어요?",
-  "asr": "질프고 울먹이는 목소리로 말해주세요, 잠깐만요, 방금 무슨 소리 들리지 않았어요?",
-  "cer": 0.941,
-  "length_ratio": 1.941,
-  "foreign": [],
-  "instruction_words": [
-   "목소리",
-   "말해"
-  ],
-  "audio_s": 6.12,
-  "leak": true,
-  "voiced_before_s": 3.06,
-  "voiced_after_s": 0.02,
-  "align_score": 0.759
+  "align_score": 0.696
  },
  {
   "id": "cosyvoice3_emotion_sad-en_l1",
@@ -1445,7 +1037,7 @@
   "leak": false,
   "voiced_before_s": 0.12,
   "voiced_after_s": 0.02,
-  "align_score": 0.548
+  "align_score": 0.546
  },
  {
   "id": "cosyvoice3_emotion_sad-en_l2",
@@ -1461,7 +1053,7 @@
   "leak": false,
   "voiced_before_s": 0.2,
   "voiced_after_s": 0.08,
-  "align_score": 0.82
+  "align_score": 0.787
  },
  {
   "id": "cosyvoice3_emotion_sad-en_l5",
@@ -1476,8 +1068,8 @@
   "audio_s": 6.12,
   "leak": false,
   "voiced_before_s": 0.12,
-  "voiced_after_s": 0.11,
-  "align_score": 0.753
+  "voiced_after_s": 0.51,
+  "align_score": 0.754
  },
  {
   "id": "cosyvoice3_emotion_sad-en_l7",
@@ -1492,8 +1084,8 @@
   "audio_s": 4.16,
   "leak": false,
   "voiced_before_s": 0.44,
-  "voiced_after_s": 0.02,
-  "align_score": 0.779
+  "voiced_after_s": 0.35,
+  "align_score": 0.741
  },
  {
   "id": "cosyvoice3_emotion_sad-zh_l1",
@@ -1509,7 +1101,7 @@
   "leak": false,
   "voiced_before_s": 0.1,
   "voiced_after_s": 0.02,
-  "align_score": 0.509
+  "align_score": 0.525
  },
  {
   "id": "cosyvoice3_emotion_sad-zh_l2",
@@ -1521,11 +1113,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.982,
+  "audio_s": 3.976,
   "leak": false,
-  "voiced_before_s": 0.34,
-  "voiced_after_s": 0.212,
-  "align_score": 0.641
+  "voiced_before_s": 0.44,
+  "voiced_after_s": 0.206,
+  "align_score": 0.648
  },
  {
   "id": "cosyvoice3_emotion_sad-zh_l5",
@@ -1541,7 +1133,7 @@
   "leak": false,
   "voiced_before_s": 0.32,
   "voiced_after_s": 0.137,
-  "align_score": 0.772
+  "align_score": 0.756
  },
  {
   "id": "cosyvoice3_emotion_sad-zh_l7",
@@ -1553,95 +1145,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.157,
+  "audio_s": 3.161,
   "leak": false,
   "voiced_before_s": 0.34,
-  "voiced_after_s": 0.017,
-  "align_score": 0.736
- },
- {
-  "id": "cosyvoice3_emotion_happy-ko_l1",
-  "model": "cosyvoice3",
-  "kind": "emotion",
-  "text": "문을 열어 주세요. 여기 누가 갇혀 있어요.",
-  "asr": "아주 기쁘고 들뜬 목소리로 말해주세요. 문을 열어주세요.",
-  "cer": 1.312,
-  "length_ratio": 1.438,
-  "foreign": [],
-  "instruction_words": [
-   "목소리",
-   "말해",
-   "기쁘",
-   "들뜬"
-  ],
-  "audio_s": 4.4,
-  "leak": true,
-  "voiced_before_s": 0.04,
-  "voiced_after_s": 0.02,
-  "align_score": 0.047
- },
- {
-  "id": "cosyvoice3_emotion_happy-ko_l2",
-  "model": "cosyvoice3",
-  "kind": "emotion",
-  "text": "이 지역은 위험하니까 조심해서 따라와.",
-  "asr": "아주 기쁘고 들뜬 목소리로 말해주세요.",
-  "cer": 1.0,
-  "length_ratio": 1.0,
-  "foreign": [],
-  "instruction_words": [
-   "목소리",
-   "말해",
-   "기쁘",
-   "들뜬"
-  ],
-  "audio_s": 2.28,
-  "leak": true,
-  "voiced_before_s": 0.16,
-  "voiced_after_s": 0.02,
-  "align_score": 0.008
- },
- {
-  "id": "cosyvoice3_emotion_happy-ko_l5",
-  "model": "cosyvoice3",
-  "kind": "emotion",
-  "text": "미안해. 그때 너를 두고 가는 게 아니었어.",
-  "asr": "아주 기쁘고 들뜬 목소리로 말해주세요 그때 너를 두고 가는 게 아니었어",
-  "cer": 0.938,
-  "length_ratio": 1.812,
-  "foreign": [],
-  "instruction_words": [
-   "목소리",
-   "말해",
-   "기쁘",
-   "들뜬"
-  ],
-  "audio_s": 4.44,
-  "leak": true,
-  "voiced_before_s": 0.52,
-  "voiced_after_s": 0.09,
-  "align_score": 0.718
- },
- {
-  "id": "cosyvoice3_emotion_happy-ko_l7",
-  "model": "cosyvoice3",
-  "kind": "emotion",
-  "text": "잠깐만요, 방금 무슨 소리 들리지 않았어요?",
-  "asr": "아주 기쁘고 들뜬 목소리로 말해주세요. 잠깐만요, 방금 무슨 소리 들리지 않았어요?",
-  "cer": 0.941,
-  "length_ratio": 1.941,
-  "foreign": [],
-  "instruction_words": [
-   "목소리",
-   "말해",
-   "기쁘",
-   "들뜬"
-  ],
-  "audio_s": 5.68,
-  "leak": true,
-  "voiced_before_s": 2.9,
-  "voiced_after_s": 0.02,
-  "align_score": 0.649
+  "voiced_after_s": 0.021,
+  "align_score": 0.714
  },
  {
   "id": "cosyvoice3_emotion_happy-en_l1",
@@ -1653,11 +1161,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.271,
+  "audio_s": 3.273,
   "leak": false,
   "voiced_before_s": 0.4,
-  "voiced_after_s": 0.011,
-  "align_score": 0.562
+  "voiced_after_s": 0.173,
+  "align_score": 0.523
  },
  {
   "id": "cosyvoice3_emotion_happy-en_l2",
@@ -1673,7 +1181,7 @@
   "leak": false,
   "voiced_before_s": 0.18,
   "voiced_after_s": 0.25,
-  "align_score": 0.823
+  "align_score": 0.813
  },
  {
   "id": "cosyvoice3_emotion_happy-en_l5",
@@ -1689,7 +1197,7 @@
   "leak": false,
   "voiced_before_s": 0.08,
   "voiced_after_s": 0.128,
-  "align_score": 0.761
+  "align_score": 0.686
  },
  {
   "id": "cosyvoice3_emotion_happy-en_l7",
@@ -1701,11 +1209,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.246,
+  "audio_s": 3.241,
   "leak": false,
   "voiced_before_s": 0.4,
-  "voiced_after_s": 0.006,
-  "align_score": 0.521
+  "voiced_after_s": 0.021,
+  "align_score": 0.529
  },
  {
   "id": "cosyvoice3_emotion_happy-zh_l1",
@@ -1720,8 +1228,8 @@
   "audio_s": 3.2,
   "leak": false,
   "voiced_before_s": 0.36,
-  "voiced_after_s": 0.02,
-  "align_score": 0.474
+  "voiced_after_s": 0.27,
+  "align_score": 0.425
  },
  {
   "id": "cosyvoice3_emotion_happy-zh_l2",
@@ -1733,11 +1241,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 2.86,
+  "audio_s": 2.854,
   "leak": false,
   "voiced_before_s": 0.3,
-  "voiced_after_s": 0.15,
-  "align_score": 0.881
+  "voiced_after_s": 0.144,
+  "align_score": 0.886
  },
  {
   "id": "cosyvoice3_emotion_happy-zh_l5",
@@ -1749,10 +1257,10 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.539,
+  "audio_s": 3.542,
   "leak": false,
   "voiced_before_s": 0.32,
-  "voiced_after_s": 0.139,
+  "voiced_after_s": 0.142,
   "align_score": 0.765
  },
  {
@@ -1768,78 +1276,8 @@
   "audio_s": 3.08,
   "leak": false,
   "voiced_before_s": 0.26,
-  "voiced_after_s": 0.02,
-  "align_score": 0.658
- },
- {
-  "id": "cosyvoice3_emotion_whisper-ko_l1",
-  "model": "cosyvoice3",
-  "kind": "emotion",
-  "text": "문을 열어 주세요. 여기 누가 갇혀 있어요.",
-  "asr": "속삭이듯 작게 말해주세요. 문을 열어주세요, 여기 누가 갇혀 있어요?",
-  "cer": 0.688,
-  "length_ratio": 1.688,
-  "foreign": [],
-  "instruction_words": [
-   "말해",
-   "속삭"
-  ],
-  "audio_s": 6.12,
-  "leak": true,
-  "voiced_before_s": 0.28,
-  "voiced_after_s": 0.02,
-  "align_score": 0.539
- },
- {
-  "id": "cosyvoice3_emotion_whisper-ko_l2",
-  "model": "cosyvoice3",
-  "kind": "emotion",
-  "text": "이 지역은 위험하니까 조심해서 따라와.",
-  "asr": "이 지역은 위험하니까 조심해서 따라와.",
-  "cer": 0.0,
-  "length_ratio": 1.0,
-  "foreign": [],
-  "instruction_words": [],
-  "audio_s": 2.12,
-  "leak": false,
-  "voiced_before_s": 0.06,
-  "voiced_after_s": 0.13,
-  "align_score": 0.879
- },
- {
-  "id": "cosyvoice3_emotion_whisper-ko_l5",
-  "model": "cosyvoice3",
-  "kind": "emotion",
-  "text": "미안해. 그때 너를 두고 가는 게 아니었어.",
-  "asr": "속삭이듯 작게 말해주세요 미안해 그때 너를 두고 가는 게 아니었어",
-  "cer": 0.688,
-  "length_ratio": 1.688,
-  "foreign": [],
-  "instruction_words": [
-   "말해",
-   "속삭"
-  ],
-  "audio_s": 5.32,
-  "leak": true,
-  "voiced_before_s": 2.72,
-  "voiced_after_s": 0.14,
-  "align_score": 0.78
- },
- {
-  "id": "cosyvoice3_emotion_whisper-ko_l7",
-  "model": "cosyvoice3",
-  "kind": "emotion",
-  "text": "잠깐만요, 방금 무슨 소리 들리지 않았어요?",
-  "asr": "잠깐만요, 방금 무슨 소리 들리지 않았어요?",
-  "cer": 0.0,
-  "length_ratio": 1.0,
-  "foreign": [],
-  "instruction_words": [],
-  "audio_s": 3.036,
-  "leak": false,
-  "voiced_before_s": 0.06,
-  "voiced_after_s": 0.016,
-  "align_score": 0.794
+  "voiced_after_s": 0.22,
+  "align_score": 0.637
  },
  {
   "id": "cosyvoice3_emotion_whisper-en_l1",
@@ -1851,11 +1289,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 2.908,
+  "audio_s": 2.914,
   "leak": false,
   "voiced_before_s": 0.3,
-  "voiced_after_s": 0.008,
-  "align_score": 0.648
+  "voiced_after_s": 0.014,
+  "align_score": 0.633
  },
  {
   "id": "cosyvoice3_emotion_whisper-en_l2",
@@ -1867,11 +1305,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 2.892,
+  "audio_s": 2.89,
   "leak": false,
   "voiced_before_s": 0.06,
-  "voiced_after_s": 0.152,
-  "align_score": 0.937
+  "voiced_after_s": 0.15,
+  "align_score": 0.891
  },
  {
   "id": "cosyvoice3_emotion_whisper-en_l5",
@@ -1887,7 +1325,7 @@
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.11,
-  "align_score": 0.726
+  "align_score": 0.732
  },
  {
   "id": "cosyvoice3_emotion_whisper-en_l7",
@@ -1903,14 +1341,14 @@
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.02,
-  "align_score": 0.806
+  "align_score": 0.802
  },
  {
   "id": "cosyvoice3_emotion_whisper-zh_l1",
   "model": "cosyvoice3",
   "kind": "emotion",
   "text": "문을 열어 주세요. 여기 누가 갇혀 있어요.",
-  "asr": "문을 열어주세요. 여기 누가 갇혀 있어요.",
+  "asr": "문을 열어주세요, 여기 누가 갇혀 있어요.",
   "cer": 0.0,
   "length_ratio": 1.0,
   "foreign": [],
@@ -1919,7 +1357,7 @@
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.02,
-  "align_score": 0.593
+  "align_score": 0.59
  },
  {
   "id": "cosyvoice3_emotion_whisper-zh_l2",
@@ -1931,19 +1369,19 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 2.746,
+  "audio_s": 2.745,
   "leak": false,
   "voiced_before_s": 0.14,
-  "voiced_after_s": 0.136,
-  "align_score": 0.874
+  "voiced_after_s": 0.135,
+  "align_score": 0.883
  },
  {
   "id": "cosyvoice3_emotion_whisper-zh_l5",
   "model": "cosyvoice3",
   "kind": "emotion",
   "text": "미안해. 그때 너를 두고 가는 게 아니었어.",
-  "asr": "미안해. 그때 너를 두어가는 게 아니었어.",
-  "cer": 0.062,
+  "asr": "미안해. 그때 너를 두고 가는 게 아니었어.",
+  "cer": 0.0,
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
@@ -1951,7 +1389,7 @@
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.11,
-  "align_score": 0.618
+  "align_score": 0.612
  },
  {
   "id": "cosyvoice3_emotion_whisper-zh_l7",
@@ -1966,92 +1404,8 @@
   "audio_s": 3.08,
   "leak": false,
   "voiced_before_s": 0.08,
-  "voiced_after_s": 0.02,
-  "align_score": 0.784
- },
- {
-  "id": "cosyvoice3_emotion_fear-ko_l1",
-  "model": "cosyvoice3",
-  "kind": "emotion",
-  "text": "문을 열어 주세요. 여기 누가 갇혀 있어요.",
-  "asr": "겁에 질려 떨리는 목소리로 말해주세요. 문을 열어주세요.",
-  "cer": 1.312,
-  "length_ratio": 1.438,
-  "foreign": [],
-  "instruction_words": [
-   "목소리",
-   "말해",
-   "겁에",
-   "질려"
-  ],
-  "audio_s": 4.703,
-  "leak": true,
-  "voiced_before_s": 0.06,
-  "voiced_after_s": 0.023,
-  "align_score": 0.095
- },
- {
-  "id": "cosyvoice3_emotion_fear-ko_l2",
-  "model": "cosyvoice3",
-  "kind": "emotion",
-  "text": "이 지역은 위험하니까 조심해서 따라와.",
-  "asr": "겁에 질려 떨리는 목소리로 말해주세요 이 지역은 위험하니까 조심해서 따라와",
-  "cer": 1.0,
-  "length_ratio": 2.0,
-  "foreign": [],
-  "instruction_words": [
-   "목소리",
-   "말해",
-   "겁에",
-   "질려"
-  ],
-  "audio_s": 6.28,
-  "leak": true,
-  "voiced_before_s": 1.34,
-  "voiced_after_s": 0.11,
-  "align_score": 0.703
- },
- {
-  "id": "cosyvoice3_emotion_fear-ko_l5",
-  "model": "cosyvoice3",
-  "kind": "emotion",
-  "text": "미안해. 그때 너를 두고 가는 게 아니었어.",
-  "asr": "겁에 질려 떨리는 목소리로 말해주세요, 미안해, 그때 너를 두고 가는 게 아니었어.",
-  "cer": 1.0,
-  "length_ratio": 2.0,
-  "foreign": [],
-  "instruction_words": [
-   "목소리",
-   "말해",
-   "겁에",
-   "질려"
-  ],
-  "audio_s": 5.76,
-  "leak": true,
-  "voiced_before_s": 2.98,
-  "voiced_after_s": 0.11,
-  "align_score": 0.855
- },
- {
-  "id": "cosyvoice3_emotion_fear-ko_l7",
-  "model": "cosyvoice3",
-  "kind": "emotion",
-  "text": "잠깐만요, 방금 무슨 소리 들리지 않았어요?",
-  "asr": "겁에 질려 떨리는 목소리로 말해주세요. 잠깐만요, 방금 무슨 소리 들리지 않았어요?",
-  "cer": 0.941,
-  "length_ratio": 1.941,
-  "foreign": [],
-  "instruction_words": [
-   "목소리",
-   "말해",
-   "겁에",
-   "질려"
-  ],
-  "audio_s": 7.44,
-  "leak": true,
-  "voiced_before_s": 3.8,
-  "voiced_after_s": 0.02,
-  "align_score": 0.725
+  "voiced_after_s": 0.23,
+  "align_score": 0.737
  },
  {
   "id": "cosyvoice3_emotion_fear-en_l1",
@@ -2067,7 +1421,7 @@
   "leak": false,
   "voiced_before_s": 0.08,
   "voiced_after_s": 0.01,
-  "align_score": 0.59
+  "align_score": 0.588
  },
  {
   "id": "cosyvoice3_emotion_fear-en_l2",
@@ -2079,11 +1433,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 2.926,
+  "audio_s": 2.924,
   "leak": false,
   "voiced_before_s": 0.42,
-  "voiced_after_s": 0.136,
-  "align_score": 0.893
+  "voiced_after_s": 0.134,
+  "align_score": 0.892
  },
  {
   "id": "cosyvoice3_emotion_fear-en_l5",
@@ -2099,7 +1453,7 @@
   "leak": false,
   "voiced_before_s": 0.28,
   "voiced_after_s": 0.22,
-  "align_score": 0.797
+  "align_score": 0.733
  },
  {
   "id": "cosyvoice3_emotion_fear-en_l7",
@@ -2115,7 +1469,7 @@
   "leak": false,
   "voiced_before_s": 0.3,
   "voiced_after_s": 0.02,
-  "align_score": 0.754
+  "align_score": 0.768
  },
  {
   "id": "cosyvoice3_emotion_fear-zh_l1",
@@ -2130,8 +1484,8 @@
   "audio_s": 3.756,
   "leak": false,
   "voiced_before_s": 0.4,
-  "voiced_after_s": 0.016,
-  "align_score": 0.425
+  "voiced_after_s": 0.336,
+  "align_score": 0.392
  },
  {
   "id": "cosyvoice3_emotion_fear-zh_l2",
@@ -2143,11 +1497,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.668,
+  "audio_s": 3.67,
   "leak": false,
   "voiced_before_s": 0.4,
-  "voiced_after_s": 0.128,
-  "align_score": 0.881
+  "voiced_after_s": 0.13,
+  "align_score": 0.869
  },
  {
   "id": "cosyvoice3_emotion_fear-zh_l5",
@@ -2163,7 +1517,7 @@
   "leak": false,
   "voiced_before_s": 0.38,
   "voiced_after_s": 0.125,
-  "align_score": 0.753
+  "align_score": 0.629
  },
  {
   "id": "cosyvoice3_emotion_fear-zh_l7",
@@ -2175,11 +1529,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.352,
+  "audio_s": 3.351,
   "leak": false,
   "voiced_before_s": 0.34,
-  "voiced_after_s": 0.012,
-  "align_score": 0.775
+  "voiced_after_s": 0.341,
+  "align_score": 0.697
  },
  {
   "id": "qwen3-base_neutral_f_l1",
@@ -2191,27 +1545,27 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 4.386,
+  "audio_s": 2.975,
   "leak": false,
-  "voiced_before_s": 0.5,
-  "voiced_after_s": 0.006,
-  "align_score": 0.54
+  "voiced_before_s": 0.08,
+  "voiced_after_s": 0.015,
+  "align_score": 0.623
  },
  {
   "id": "qwen3-base_neutral_m_l1",
   "model": "qwen3-base",
   "kind": "neutral",
   "text": "문을 열어 주세요. 여기 누가 갇혀 있어요.",
-  "asr": "문을 열어주세요. 여기 누가 갇혀 있어요?",
+  "asr": "문을 열어주세요. 여기 누가 갇혀있어요.",
   "cer": 0.0,
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 2.4,
+  "audio_s": 3.04,
   "leak": false,
-  "voiced_before_s": 0.1,
-  "voiced_after_s": 0.02,
-  "align_score": 0.62
+  "voiced_before_s": 0.58,
+  "voiced_after_s": 0.01,
+  "align_score": 0.576
  },
  {
   "id": "qwen3-base_neutral_f_l2",
@@ -2223,11 +1577,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 2.415,
+  "audio_s": 2.288,
   "leak": false,
   "voiced_before_s": 0.06,
-  "voiced_after_s": 0.135,
-  "align_score": 0.876
+  "voiced_after_s": 0.128,
+  "align_score": 0.879
  },
  {
   "id": "qwen3-base_neutral_m_l2",
@@ -2239,11 +1593,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 1.904,
+  "audio_s": 1.984,
   "leak": false,
-  "voiced_before_s": 0.06,
-  "voiced_after_s": 0.024,
-  "align_score": 0.822
+  "voiced_before_s": 0.04,
+  "voiced_after_s": 0.004,
+  "align_score": 0.769
  },
  {
   "id": "qwen3-base_neutral_f_l3",
@@ -2255,11 +1609,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.488,
+  "audio_s": 3.463,
   "leak": false,
   "voiced_before_s": 0.06,
-  "voiced_after_s": 0.008,
-  "align_score": 0.678
+  "voiced_after_s": 0.023,
+  "align_score": 0.652
  },
  {
   "id": "qwen3-base_neutral_m_l3",
@@ -2271,43 +1625,43 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.953,
+  "audio_s": 3.685,
   "leak": false,
-  "voiced_before_s": 0.62,
-  "voiced_after_s": 0.013,
-  "align_score": 0.645
+  "voiced_before_s": 0.06,
+  "voiced_after_s": 0.025,
+  "align_score": 0.585
  },
  {
   "id": "qwen3-base_neutral_f_l4",
   "model": "qwen3-base",
   "kind": "neutral",
   "text": "드디어 찾았다! 잃어버린 열쇠가 여기 있었네.",
-  "asr": "드디어 찾았다. 잃어버린 열쇠가 여기 있었네.",
+  "asr": "드디어 찾았다, 잃어버린 열쇠가 여기 있었네.",
   "cer": 0.0,
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.174,
+  "audio_s": 3.284,
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.134,
-  "align_score": 0.734
+  "align_score": 0.804
  },
  {
   "id": "qwen3-base_neutral_m_l4",
   "model": "qwen3-base",
   "kind": "neutral",
   "text": "드디어 찾았다! 잃어버린 열쇠가 여기 있었네.",
-  "asr": "드디어 찾았다. 잃어버린 열쇠가 여기 있었네.",
+  "asr": "드디어 찾았다, 잃어버린 열쇠가 여기 있었네.",
   "cer": 0.0,
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 2.528,
+  "audio_s": 2.932,
   "leak": false,
   "voiced_before_s": 0.06,
-  "voiced_after_s": 0.028,
-  "align_score": 0.754
+  "voiced_after_s": 0.032,
+  "align_score": 0.811
  },
  {
   "id": "qwen3-base_neutral_f_l5",
@@ -2319,11 +1673,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 4.109,
+  "audio_s": 2.689,
   "leak": false,
-  "voiced_before_s": 0.1,
-  "voiced_after_s": 0.049,
-  "align_score": 0.776
+  "voiced_before_s": 0.08,
+  "voiced_after_s": 0.129,
+  "align_score": 0.807
  },
  {
   "id": "qwen3-base_neutral_m_l5",
@@ -2335,11 +1689,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 2.873,
+  "audio_s": 2.722,
   "leak": false,
   "voiced_before_s": 0.1,
-  "voiced_after_s": 0.043,
-  "align_score": 0.828
+  "voiced_after_s": 0.042,
+  "align_score": 0.711
  },
  {
   "id": "qwen3-base_neutral_f_l6",
@@ -2351,11 +1705,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 2.162,
+  "audio_s": 2.085,
   "leak": false,
   "voiced_before_s": 0.04,
-  "voiced_after_s": 0.022,
-  "align_score": 0.97
+  "voiced_after_s": 0.005,
+  "align_score": 0.941
  },
  {
   "id": "qwen3-base_neutral_m_l6",
@@ -2367,27 +1721,27 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 1.833,
+  "audio_s": 1.867,
   "leak": false,
   "voiced_before_s": 0.06,
-  "voiced_after_s": 0.013,
-  "align_score": 0.915
+  "voiced_after_s": 0.007,
+  "align_score": 0.908
  },
  {
   "id": "qwen3-base_neutral_f_l7",
   "model": "qwen3-base",
   "kind": "neutral",
   "text": "잠깐만요, 방금 무슨 소리 들리지 않았어요?",
-  "asr": "잠깐만요, 방금 무슨 소리 들리지 않았어요?",
+  "asr": "잠깐만요. 방금 무슨 소리 들리지 않았어요?",
   "cer": 0.0,
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.186,
+  "audio_s": 3.179,
   "leak": false,
-  "voiced_before_s": 0.06,
-  "voiced_after_s": 0.006,
-  "align_score": 0.777
+  "voiced_before_s": 0.08,
+  "voiced_after_s": 0.019,
+  "align_score": 0.81
  },
  {
   "id": "qwen3-base_neutral_m_l7",
@@ -2399,11 +1753,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 2.888,
+  "audio_s": 3.085,
   "leak": false,
-  "voiced_before_s": 0.08,
-  "voiced_after_s": 0.008,
-  "align_score": 0.78
+  "voiced_before_s": 0.06,
+  "voiced_after_s": 0.025,
+  "align_score": 0.792
  },
  {
   "id": "qwen3-base_neutral_f_l8",
@@ -2415,11 +1769,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.375,
+  "audio_s": 3.452,
   "leak": false,
   "voiced_before_s": 0.06,
-  "voiced_after_s": 0.015,
-  "align_score": 0.763
+  "voiced_after_s": 0.012,
+  "align_score": 0.761
  },
  {
   "id": "qwen3-base_neutral_m_l8",
@@ -2431,18 +1785,18 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 2.768,
+  "audio_s": 2.751,
   "leak": false,
   "voiced_before_s": 0.06,
-  "voiced_after_s": 0.008,
-  "align_score": 0.741
+  "voiced_after_s": 0.011,
+  "align_score": 0.819
  },
  {
   "id": "qwen3-custom_neutral_f_l1",
   "model": "qwen3-custom",
   "kind": "neutral",
   "text": "문을 열어 주세요. 여기 누가 갇혀 있어요.",
-  "asr": "문을 열어주세요, 여기 누가 갇혀 있어요.",
+  "asr": "문을 열어주세요, 여기 누가 갇혀 있어요?",
   "cer": 0.0,
   "length_ratio": 1.0,
   "foreign": [],
@@ -2451,7 +1805,7 @@
   "leak": false,
   "voiced_before_s": 0.14,
   "voiced_after_s": 0.006,
-  "align_score": 0.563
+  "align_score": 0.565
  },
  {
   "id": "qwen3-custom_neutral_f_l2",
@@ -2467,7 +1821,7 @@
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.166,
-  "align_score": 0.748
+  "align_score": 0.743
  },
  {
   "id": "qwen3-custom_neutral_f_l3",
@@ -2499,7 +1853,7 @@
   "leak": false,
   "voiced_before_s": 0.22,
   "voiced_after_s": 0.183,
-  "align_score": 0.72
+  "align_score": 0.719
  },
  {
   "id": "qwen3-custom_neutral_f_l5",
@@ -2514,8 +1868,8 @@
   "audio_s": 3.69,
   "leak": false,
   "voiced_before_s": 0.08,
-  "voiced_after_s": 0.15,
-  "align_score": 0.772
+  "voiced_after_s": 0.14,
+  "align_score": 0.768
  },
  {
   "id": "qwen3-custom_neutral_f_l6",
@@ -2531,7 +1885,7 @@
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.015,
-  "align_score": 0.805
+  "align_score": 0.821
  },
  {
   "id": "qwen3-custom_neutral_f_l7",
@@ -2547,7 +1901,7 @@
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.013,
-  "align_score": 0.754
+  "align_score": 0.756
  },
  {
   "id": "qwen3-custom_neutral_f_l8",
@@ -2563,7 +1917,7 @@
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.014,
-  "align_score": 0.762
+  "align_score": 0.763
  },
  {
   "id": "qwen3-custom_emotion_angry-ko_l1",
@@ -2579,7 +1933,7 @@
   "leak": false,
   "voiced_before_s": 1.24,
   "voiced_after_s": 0.017,
-  "align_score": 0.572
+  "align_score": 0.585
  },
  {
   "id": "qwen3-custom_emotion_angry-ko_l2",
@@ -2611,7 +1965,7 @@
   "leak": false,
   "voiced_before_s": 0.1,
   "voiced_after_s": 0.136,
-  "align_score": 0.858
+  "align_score": 0.862
  },
  {
   "id": "qwen3-custom_emotion_angry-ko_l7",
@@ -2643,7 +1997,7 @@
   "leak": false,
   "voiced_before_s": 0.1,
   "voiced_after_s": 0.011,
-  "align_score": 0.539
+  "align_score": 0.537
  },
  {
   "id": "qwen3-custom_emotion_angry-en_l2",
@@ -2659,7 +2013,7 @@
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.23,
-  "align_score": 0.801
+  "align_score": 0.803
  },
  {
   "id": "qwen3-custom_emotion_angry-en_l5",
@@ -2675,14 +2029,14 @@
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.188,
-  "align_score": 0.772
+  "align_score": 0.785
  },
  {
   "id": "qwen3-custom_emotion_angry-en_l7",
   "model": "qwen3-custom",
   "kind": "emotion",
   "text": "잠깐만요, 방금 무슨 소리 들리지 않았어요?",
-  "asr": "잠깐만요 방금 무슨 소리 들리지 않았어요?",
+  "asr": "잠깐만요, 방금 무슨 소리 들리지 않았어요?",
   "cer": 0.0,
   "length_ratio": 1.0,
   "foreign": [],
@@ -2691,14 +2045,14 @@
   "leak": false,
   "voiced_before_s": 0.08,
   "voiced_after_s": 0.008,
-  "align_score": 0.75
+  "align_score": 0.737
  },
  {
   "id": "qwen3-custom_emotion_angry-zh_l1",
   "model": "qwen3-custom",
   "kind": "emotion",
   "text": "문을 열어 주세요. 여기 누가 갇혀 있어요.",
-  "asr": "문을 열어주세요, 여기 누가 갇혀 있어요?",
+  "asr": "문을 열어 주세요, 여기 누가 갇혀 있어요?",
   "cer": 0.0,
   "length_ratio": 1.0,
   "foreign": [],
@@ -2707,7 +2061,7 @@
   "leak": false,
   "voiced_before_s": 0.16,
   "voiced_after_s": 0.017,
-  "align_score": 0.633
+  "align_score": 0.639
  },
  {
   "id": "qwen3-custom_emotion_angry-zh_l2",
@@ -2721,9 +2075,9 @@
   "instruction_words": [],
   "audio_s": 3.785,
   "leak": false,
-  "voiced_before_s": 0.06,
+  "voiced_before_s": 0.08,
   "voiced_after_s": 0.155,
-  "align_score": 0.752
+  "align_score": 0.767
  },
  {
   "id": "qwen3-custom_emotion_angry-zh_l5",
@@ -2739,7 +2093,7 @@
   "leak": false,
   "voiced_before_s": 0.14,
   "voiced_after_s": 0.137,
-  "align_score": 0.791
+  "align_score": 0.79
  },
  {
   "id": "qwen3-custom_emotion_angry-zh_l7",
@@ -2755,7 +2109,7 @@
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.019,
-  "align_score": 0.787
+  "align_score": 0.783
  },
  {
   "id": "qwen3-custom_emotion_sad-ko_l1",
@@ -2771,7 +2125,7 @@
   "leak": false,
   "voiced_before_s": 0.14,
   "voiced_after_s": 0.014,
-  "align_score": 0.549
+  "align_score": 0.553
  },
  {
   "id": "qwen3-custom_emotion_sad-ko_l2",
@@ -2785,9 +2139,9 @@
   "instruction_words": [],
   "audio_s": 3.869,
   "leak": false,
-  "voiced_before_s": 0.06,
+  "voiced_before_s": 0.08,
   "voiced_after_s": 0.189,
-  "align_score": 0.887
+  "align_score": 0.89
  },
  {
   "id": "qwen3-custom_emotion_sad-ko_l5",
@@ -2803,30 +2157,30 @@
   "leak": false,
   "voiced_before_s": 0.18,
   "voiced_after_s": 0.186,
-  "align_score": 0.776
+  "align_score": 0.774
  },
  {
   "id": "qwen3-custom_emotion_sad-ko_l7",
   "model": "qwen3-custom",
   "kind": "emotion",
   "text": "잠깐만요, 방금 무슨 소리 들리지 않았어요?",
-  "asr": "잠깐만요, 방금 무슨 소리 들리지 않았어요?",
+  "asr": "잠깐만요 방금 무슨 소리 들리지 않았어요?",
   "cer": 0.0,
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.376,
+  "audio_s": 3.377,
   "leak": false,
   "voiced_before_s": 0.08,
-  "voiced_after_s": 0.016,
-  "align_score": 0.79
+  "voiced_after_s": 0.017,
+  "align_score": 0.765
  },
  {
   "id": "qwen3-custom_emotion_sad-en_l1",
   "model": "qwen3-custom",
   "kind": "emotion",
   "text": "문을 열어 주세요. 여기 누가 갇혀 있어요.",
-  "asr": "하아, 문을 열어주세요, 여기 누가 갇혀 있어요.",
+  "asr": "하아, 문을 열어 주세요, 여기 누가 갇혀 있어요.",
   "cer": 0.125,
   "length_ratio": 1.125,
   "foreign": [],
@@ -2835,7 +2189,7 @@
   "leak": false,
   "voiced_before_s": 1.02,
   "voiced_after_s": 0.024,
-  "align_score": 0.578
+  "align_score": 0.51
  },
  {
   "id": "qwen3-custom_emotion_sad-en_l2",
@@ -2866,8 +2220,8 @@
   "audio_s": 5.024,
   "leak": false,
   "voiced_before_s": 0.08,
-  "voiced_after_s": 0.134,
-  "align_score": 0.775
+  "voiced_after_s": 0.135,
+  "align_score": 0.758
  },
  {
   "id": "qwen3-custom_emotion_sad-en_l7",
@@ -2883,7 +2237,7 @@
   "leak": false,
   "voiced_before_s": 0.1,
   "voiced_after_s": 0.017,
-  "align_score": 0.76
+  "align_score": 0.755
  },
  {
   "id": "qwen3-custom_emotion_sad-zh_l1",
@@ -2899,7 +2253,7 @@
   "leak": false,
   "voiced_before_s": 0.14,
   "voiced_after_s": 0.024,
-  "align_score": 0.505
+  "align_score": 0.506
  },
  {
   "id": "qwen3-custom_emotion_sad-zh_l2",
@@ -2915,7 +2269,7 @@
   "leak": false,
   "voiced_before_s": 0.08,
   "voiced_after_s": 0.213,
-  "align_score": 0.707
+  "align_score": 0.747
  },
  {
   "id": "qwen3-custom_emotion_sad-zh_l5",
@@ -2931,7 +2285,7 @@
   "leak": false,
   "voiced_before_s": 0.1,
   "voiced_after_s": 0.139,
-  "align_score": 0.772
+  "align_score": 0.767
  },
  {
   "id": "qwen3-custom_emotion_sad-zh_l7",
@@ -2947,23 +2301,23 @@
   "leak": false,
   "voiced_before_s": 0.1,
   "voiced_after_s": 0.021,
-  "align_score": 0.794
+  "align_score": 0.792
  },
  {
   "id": "qwen3-custom_emotion_happy-ko_l1",
   "model": "qwen3-custom",
   "kind": "emotion",
   "text": "문을 열어 주세요. 여기 누가 갇혀 있어요.",
-  "asr": "문을 열어주세요 여기 누가 갇혀있어요",
-  "cer": 0.0,
-  "length_ratio": 1.0,
+  "asr": "하아… 하아… 문을 열어 주세요, 여기 누가 갇혀 있어요.",
+  "cer": 0.25,
+  "length_ratio": 1.25,
   "foreign": [],
   "instruction_words": [],
   "audio_s": 7.175,
   "leak": false,
   "voiced_before_s": 3.56,
   "voiced_after_s": 0.015,
-  "align_score": 0.352
+  "align_score": 0.358
  },
  {
   "id": "qwen3-custom_emotion_happy-ko_l2",
@@ -2979,7 +2333,7 @@
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.142,
-  "align_score": 0.849
+  "align_score": 0.853
  },
  {
   "id": "qwen3-custom_emotion_happy-ko_l5",
@@ -2995,7 +2349,7 @@
   "leak": false,
   "voiced_before_s": 0.14,
   "voiced_after_s": 0.147,
-  "align_score": 0.841
+  "align_score": 0.769
  },
  {
   "id": "qwen3-custom_emotion_happy-ko_l7",
@@ -3010,15 +2364,15 @@
   "audio_s": 4.474,
   "leak": false,
   "voiced_before_s": 0.78,
-  "voiced_after_s": 0.014,
-  "align_score": 0.749
+  "voiced_after_s": 0.184,
+  "align_score": 0.707
  },
  {
   "id": "qwen3-custom_emotion_happy-en_l1",
   "model": "qwen3-custom",
   "kind": "emotion",
   "text": "문을 열어 주세요. 여기 누가 갇혀 있어요.",
-  "asr": "문을 열어주세요, 여기 누가 갇혀 있어요.",
+  "asr": "문을 열어 주세요, 여기 누가 갇혀 있어요.",
   "cer": 0.0,
   "length_ratio": 1.0,
   "foreign": [],
@@ -3027,7 +2381,7 @@
   "leak": false,
   "voiced_before_s": 0.18,
   "voiced_after_s": 0.018,
-  "align_score": 0.478
+  "align_score": 0.485
  },
  {
   "id": "qwen3-custom_emotion_happy-en_l2",
@@ -3039,11 +2393,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.315,
+  "audio_s": 3.316,
   "leak": false,
   "voiced_before_s": 0.08,
-  "voiced_after_s": 0.185,
-  "align_score": 0.788
+  "voiced_after_s": 0.186,
+  "align_score": 0.8
  },
  {
   "id": "qwen3-custom_emotion_happy-en_l5",
@@ -3059,7 +2413,7 @@
   "leak": false,
   "voiced_before_s": 0.1,
   "voiced_after_s": 0.136,
-  "align_score": 0.811
+  "align_score": 0.815
  },
  {
   "id": "qwen3-custom_emotion_happy-en_l7",
@@ -3071,11 +2425,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 4.627,
+  "audio_s": 4.657,
   "leak": false,
   "voiced_before_s": 0.1,
-  "voiced_after_s": 0.007,
-  "align_score": 0.782
+  "voiced_after_s": 0.207,
+  "align_score": 0.741
  },
  {
   "id": "qwen3-custom_emotion_happy-zh_l1",
@@ -3089,9 +2443,9 @@
   "instruction_words": [],
   "audio_s": 3.855,
   "leak": false,
-  "voiced_before_s": 0.16,
+  "voiced_before_s": 0.14,
   "voiced_after_s": 0.015,
-  "align_score": 0.613
+  "align_score": 0.615
  },
  {
   "id": "qwen3-custom_emotion_happy-zh_l2",
@@ -3103,11 +2457,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.52,
+  "audio_s": 3.523,
   "leak": false,
   "voiced_before_s": 0.06,
-  "voiced_after_s": 0.15,
-  "align_score": 0.812
+  "voiced_after_s": 0.153,
+  "align_score": 0.813
  },
  {
   "id": "qwen3-custom_emotion_happy-zh_l5",
@@ -3123,7 +2477,7 @@
   "leak": false,
   "voiced_before_s": 0.08,
   "voiced_after_s": 0.156,
-  "align_score": 0.79
+  "align_score": 0.772
  },
  {
   "id": "qwen3-custom_emotion_happy-zh_l7",
@@ -3146,7 +2500,7 @@
   "model": "qwen3-custom",
   "kind": "emotion",
   "text": "문을 열어 주세요. 여기 누가 갇혀 있어요.",
-  "asr": "문을 열어주세요, 여기 누가 갇혀 있어요.",
+  "asr": "문을 열어 주세요, 여기 누가 갇혀 있어요.",
   "cer": 0.0,
   "length_ratio": 1.0,
   "foreign": [],
@@ -3155,7 +2509,7 @@
   "leak": false,
   "voiced_before_s": 0.12,
   "voiced_after_s": 0.015,
-  "align_score": 0.565
+  "align_score": 0.557
  },
  {
   "id": "qwen3-custom_emotion_whisper-ko_l2",
@@ -3171,7 +2525,7 @@
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.159,
-  "align_score": 0.87
+  "align_score": 0.871
  },
  {
   "id": "qwen3-custom_emotion_whisper-ko_l5",
@@ -3187,23 +2541,23 @@
   "leak": false,
   "voiced_before_s": 0.12,
   "voiced_after_s": 0.147,
-  "align_score": 0.708
+  "align_score": 0.699
  },
  {
   "id": "qwen3-custom_emotion_whisper-ko_l7",
   "model": "qwen3-custom",
   "kind": "emotion",
   "text": "잠깐만요, 방금 무슨 소리 들리지 않았어요?",
-  "asr": "아, 잠깐만요. 방금 무슨 소리 들리지 않았어요?",
+  "asr": "아, 잠깐만요, 방금 무슨 소리 들리지 않았어요?",
   "cer": 0.059,
   "length_ratio": 1.059,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.603,
+  "audio_s": 3.604,
   "leak": false,
   "voiced_before_s": 0.16,
-  "voiced_after_s": 0.023,
-  "align_score": 0.718
+  "voiced_after_s": 0.024,
+  "align_score": 0.742
  },
  {
   "id": "qwen3-custom_emotion_whisper-en_l1",
@@ -3215,11 +2569,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.229,
+  "audio_s": 3.232,
   "leak": false,
   "voiced_before_s": 0.1,
-  "voiced_after_s": 0.009,
-  "align_score": 0.519
+  "voiced_after_s": 0.012,
+  "align_score": 0.496
  },
  {
   "id": "qwen3-custom_emotion_whisper-en_l2",
@@ -3235,7 +2589,7 @@
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.202,
-  "align_score": 0.83
+  "align_score": 0.832
  },
  {
   "id": "qwen3-custom_emotion_whisper-en_l5",
@@ -3251,7 +2605,7 @@
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.141,
-  "align_score": 0.74
+  "align_score": 0.738
  },
  {
   "id": "qwen3-custom_emotion_whisper-en_l7",
@@ -3267,7 +2621,7 @@
   "leak": false,
   "voiced_before_s": 0.08,
   "voiced_after_s": 0.006,
-  "align_score": 0.738
+  "align_score": 0.735
  },
  {
   "id": "qwen3-custom_emotion_whisper-zh_l1",
@@ -3283,7 +2637,7 @@
   "leak": false,
   "voiced_before_s": 0.58,
   "voiced_after_s": 0.02,
-  "align_score": 0.573
+  "align_score": 0.504
  },
  {
   "id": "qwen3-custom_emotion_whisper-zh_l2",
@@ -3295,11 +2649,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 2.824,
+  "audio_s": 2.823,
   "leak": false,
   "voiced_before_s": 0.06,
-  "voiced_after_s": 0.144,
-  "align_score": 0.56
+  "voiced_after_s": 0.143,
+  "align_score": 0.557
  },
  {
   "id": "qwen3-custom_emotion_whisper-zh_l5",
@@ -3311,11 +2665,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.475,
+  "audio_s": 3.492,
   "leak": false,
   "voiced_before_s": 0.12,
-  "voiced_after_s": 0.155,
-  "align_score": 0.791
+  "voiced_after_s": 0.172,
+  "align_score": 0.776
  },
  {
   "id": "qwen3-custom_emotion_whisper-zh_l7",
@@ -3331,7 +2685,7 @@
   "leak": false,
   "voiced_before_s": 0.1,
   "voiced_after_s": 0.02,
-  "align_score": 0.792
+  "align_score": 0.806
  },
  {
   "id": "qwen3-custom_emotion_fear-ko_l1",
@@ -3347,7 +2701,7 @@
   "leak": false,
   "voiced_before_s": 0.14,
   "voiced_after_s": 0.017,
-  "align_score": 0.546
+  "align_score": 0.477
  },
  {
   "id": "qwen3-custom_emotion_fear-ko_l2",
@@ -3363,7 +2717,7 @@
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.166,
-  "align_score": 0.816
+  "align_score": 0.817
  },
  {
   "id": "qwen3-custom_emotion_fear-ko_l5",
@@ -3379,7 +2733,7 @@
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.155,
-  "align_score": 0.825
+  "align_score": 0.824
  },
  {
   "id": "qwen3-custom_emotion_fear-ko_l7",
@@ -3395,7 +2749,7 @@
   "leak": false,
   "voiced_before_s": 0.08,
   "voiced_after_s": 0.015,
-  "align_score": 0.812
+  "align_score": 0.81
  },
  {
   "id": "qwen3-custom_emotion_fear-en_l1",
@@ -3411,7 +2765,7 @@
   "leak": false,
   "voiced_before_s": 0.1,
   "voiced_after_s": 0.005,
-  "align_score": 0.557
+  "align_score": 0.558
  },
  {
   "id": "qwen3-custom_emotion_fear-en_l2",
@@ -3443,7 +2797,7 @@
   "leak": false,
   "voiced_before_s": 0.1,
   "voiced_after_s": 0.163,
-  "align_score": 0.779
+  "align_score": 0.78
  },
  {
   "id": "qwen3-custom_emotion_fear-en_l7",
@@ -3491,7 +2845,7 @@
   "leak": false,
   "voiced_before_s": 0.12,
   "voiced_after_s": 0.149,
-  "align_score": 0.545
+  "align_score": 0.549
  },
  {
   "id": "qwen3-custom_emotion_fear-zh_l5",
@@ -3503,11 +2857,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 4.41,
+  "audio_s": 4.425,
   "leak": false,
   "voiced_before_s": 0.1,
-  "voiced_after_s": 0.14,
-  "align_score": 0.752
+  "voiced_after_s": 0.155,
+  "align_score": 0.767
  },
  {
   "id": "qwen3-custom_emotion_fear-zh_l7",
@@ -3519,10 +2873,10 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.653,
+  "audio_s": 3.658,
   "leak": false,
   "voiced_before_s": 0.08,
-  "voiced_after_s": 0.013,
+  "voiced_after_s": 0.018,
   "align_score": 0.789
  },
  {
@@ -3539,7 +2893,7 @@
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.019,
-  "align_score": 0.56
+  "align_score": 0.572
  },
  {
   "id": "qwen3-design_neutral_f_l2",
@@ -3554,8 +2908,8 @@
   "audio_s": 3.809,
   "leak": false,
   "voiced_before_s": 0.06,
-  "voiced_after_s": 0.209,
-  "align_score": 0.853
+  "voiced_after_s": 0.269,
+  "align_score": 0.852
  },
  {
   "id": "qwen3-design_neutral_f_l3",
@@ -3571,7 +2925,7 @@
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.007,
-  "align_score": 0.689
+  "align_score": 0.593
  },
  {
   "id": "qwen3-design_neutral_f_l4",
@@ -3587,7 +2941,7 @@
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.152,
-  "align_score": 0.543
+  "align_score": 0.5
  },
  {
   "id": "qwen3-design_neutral_f_l5",
@@ -3603,7 +2957,7 @@
   "leak": false,
   "voiced_before_s": 0.08,
   "voiced_after_s": 0.234,
-  "align_score": 0.712
+  "align_score": 0.711
  },
  {
   "id": "qwen3-design_neutral_f_l6",
@@ -3618,8 +2972,8 @@
   "audio_s": 3.108,
   "leak": false,
   "voiced_before_s": 0.06,
-  "voiced_after_s": 0.008,
-  "align_score": 0.87
+  "voiced_after_s": 0.188,
+  "align_score": 0.824
  },
  {
   "id": "qwen3-design_neutral_f_l7",
@@ -3635,7 +2989,7 @@
   "leak": false,
   "voiced_before_s": 0.04,
   "voiced_after_s": 0.011,
-  "align_score": 0.768
+  "align_score": 0.701
  },
  {
   "id": "qwen3-design_neutral_f_l8",
@@ -3650,8 +3004,8 @@
   "audio_s": 3.922,
   "leak": false,
   "voiced_before_s": 0.06,
-  "voiced_after_s": 0.022,
-  "align_score": 0.852
+  "voiced_after_s": 0.592,
+  "align_score": 0.785
  },
  {
   "id": "qwen3-design_emotion_angry-ko_l1",
@@ -3666,8 +3020,8 @@
   "audio_s": 3.492,
   "leak": false,
   "voiced_before_s": 0.08,
-  "voiced_after_s": 0.012,
-  "align_score": 0.607
+  "voiced_after_s": 0.222,
+  "align_score": 0.551
  },
  {
   "id": "qwen3-design_emotion_angry-ko_l2",
@@ -3683,7 +3037,7 @@
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.185,
-  "align_score": 0.909
+  "align_score": 0.907
  },
  {
   "id": "qwen3-design_emotion_angry-ko_l5",
@@ -3699,7 +3053,7 @@
   "leak": false,
   "voiced_before_s": 0.18,
   "voiced_after_s": 0.15,
-  "align_score": 0.764
+  "align_score": 0.767
  },
  {
   "id": "qwen3-design_emotion_angry-ko_l7",
@@ -3730,8 +3084,8 @@
   "audio_s": 5.557,
   "leak": false,
   "voiced_before_s": 1.68,
-  "voiced_after_s": 0.017,
-  "align_score": 0.613
+  "voiced_after_s": 1.067,
+  "align_score": 0.562
  },
  {
   "id": "qwen3-design_emotion_angry-en_l2",
@@ -3743,11 +3097,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.409,
+  "audio_s": 3.403,
   "leak": false,
   "voiced_before_s": 0.08,
-  "voiced_after_s": 0.189,
-  "align_score": 0.887
+  "voiced_after_s": 0.183,
+  "align_score": 0.886
  },
  {
   "id": "qwen3-design_emotion_angry-en_l5",
@@ -3763,7 +3117,7 @@
   "leak": false,
   "voiced_before_s": 0.1,
   "voiced_after_s": 0.193,
-  "align_score": 0.795
+  "align_score": 0.793
  },
  {
   "id": "qwen3-design_emotion_angry-en_l7",
@@ -3777,16 +3131,16 @@
   "instruction_words": [],
   "audio_s": 3.232,
   "leak": false,
-  "voiced_before_s": 0.06,
+  "voiced_before_s": 0.08,
   "voiced_after_s": 0.012,
-  "align_score": 0.631
+  "align_score": 0.632
  },
  {
   "id": "qwen3-design_emotion_angry-zh_l1",
   "model": "qwen3-design",
   "kind": "emotion",
   "text": "문을 열어 주세요. 여기 누가 갇혀 있어요.",
-  "asr": "문을 열어주세요. 여기 누가 갇혀 있어요.",
+  "asr": "문을 열어주세요, 여기 누가 갇혀 있어요?",
   "cer": 0.0,
   "length_ratio": 1.0,
   "foreign": [],
@@ -3795,7 +3149,7 @@
   "leak": false,
   "voiced_before_s": 0.08,
   "voiced_after_s": 0.012,
-  "align_score": 0.663
+  "align_score": 0.665
  },
  {
   "id": "qwen3-design_emotion_angry-zh_l2",
@@ -3811,7 +3165,7 @@
   "leak": false,
   "voiced_before_s": 0.1,
   "voiced_after_s": 0.186,
-  "align_score": 0.842
+  "align_score": 0.847
  },
  {
   "id": "qwen3-design_emotion_angry-zh_l5",
@@ -3827,7 +3181,7 @@
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.164,
-  "align_score": 0.717
+  "align_score": 0.722
  },
  {
   "id": "qwen3-design_emotion_angry-zh_l7",
@@ -3843,14 +3197,14 @@
   "leak": false,
   "voiced_before_s": 0.12,
   "voiced_after_s": 0.008,
-  "align_score": 0.779
+  "align_score": 0.783
  },
  {
   "id": "qwen3-design_emotion_sad-ko_l1",
   "model": "qwen3-design",
   "kind": "emotion",
   "text": "문을 열어 주세요. 여기 누가 갇혀 있어요.",
-  "asr": "문을 열어주세요. 여기 누가 갇혀있어요. 쉬던고는 장게 마고요. 정도로나무 잔한 과스에 셌다. 쉬던고냐고 사는 코다 그 번아.",
+  "asr": "문을 열어주세요. 여기 누가 갇혀있어요. 시당고는 장게 마고요. 정도로나무 자난과스의 셌다. 시당고냐고 사난코다 그 번아.",
   "cer": 2.062,
   "length_ratio": 3.062,
   "foreign": [],
@@ -3858,8 +3212,8 @@
   "audio_s": 14.997,
   "leak": true,
   "voiced_before_s": 0.1,
-  "voiced_after_s": 0.267,
-  "align_score": 0.792
+  "voiced_after_s": 11.607,
+  "align_score": 0.807
  },
  {
   "id": "qwen3-design_emotion_sad-ko_l2",
@@ -3875,7 +3229,7 @@
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.13,
-  "align_score": 0.826
+  "align_score": 0.829
  },
  {
   "id": "qwen3-design_emotion_sad-ko_l5",
@@ -3907,7 +3261,7 @@
   "leak": false,
   "voiced_before_s": 0.08,
   "voiced_after_s": 0.005,
-  "align_score": 0.696
+  "align_score": 0.703
  },
  {
   "id": "qwen3-design_emotion_sad-en_l1",
@@ -3922,15 +3276,15 @@
   "audio_s": 3.936,
   "leak": false,
   "voiced_before_s": 0.06,
-  "voiced_after_s": 0.016,
-  "align_score": 0.47
+  "voiced_after_s": 0.196,
+  "align_score": 0.422
  },
  {
   "id": "qwen3-design_emotion_sad-en_l2",
   "model": "qwen3-design",
   "kind": "emotion",
   "text": "이 지역은 위험하니까 조심해서 따라와.",
-  "asr": "이 지역은 위험하니까 조심해서 따라와.",
+  "asr": "이 지역은 위험하니까 조심해서 따라와",
   "cer": 0.0,
   "length_ratio": 1.0,
   "foreign": [],
@@ -3939,23 +3293,23 @@
   "leak": false,
   "voiced_before_s": 0.08,
   "voiced_after_s": 0.393,
-  "align_score": 0.833
+  "align_score": 0.832
  },
  {
   "id": "qwen3-design_emotion_sad-en_l5",
   "model": "qwen3-design",
   "kind": "emotion",
   "text": "미안해. 그때 너를 두고 가는 게 아니었어.",
-  "asr": "미안해 그때 너를 두고 가는 게 아니었어",
+  "asr": "미안해. 그때 너를 두고 가는 게 아니었어.",
   "cer": 0.0,
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 4.897,
+  "audio_s": 4.891,
   "leak": false,
   "voiced_before_s": 1.16,
-  "voiced_after_s": 0.237,
-  "align_score": 0.754
+  "voiced_after_s": 0.231,
+  "align_score": 0.755
  },
  {
   "id": "qwen3-design_emotion_sad-en_l7",
@@ -3967,11 +3321,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 4.339,
+  "audio_s": 4.342,
   "leak": false,
   "voiced_before_s": 0.06,
-  "voiced_after_s": 0.019,
-  "align_score": 0.771
+  "voiced_after_s": 0.232,
+  "align_score": 0.73
  },
  {
   "id": "qwen3-design_emotion_sad-zh_l1",
@@ -3987,7 +3341,7 @@
   "leak": false,
   "voiced_before_s": 0.14,
   "voiced_after_s": 0.021,
-  "align_score": 0.591
+  "align_score": 0.582
  },
  {
   "id": "qwen3-design_emotion_sad-zh_l2",
@@ -4003,7 +3357,7 @@
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.181,
-  "align_score": 0.821
+  "align_score": 0.824
  },
  {
   "id": "qwen3-design_emotion_sad-zh_l5",
@@ -4015,10 +3369,10 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.492,
+  "audio_s": 3.49,
   "leak": false,
   "voiced_before_s": 0.06,
-  "voiced_after_s": 0.202,
+  "voiced_after_s": 0.2,
   "align_score": 0.756
  },
  {
@@ -4035,7 +3389,7 @@
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.014,
-  "align_score": 0.787
+  "align_score": 0.783
  },
  {
   "id": "qwen3-design_emotion_happy-ko_l1",
@@ -4051,7 +3405,7 @@
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.011,
-  "align_score": 0.569
+  "align_score": 0.573
  },
  {
   "id": "qwen3-design_emotion_happy-ko_l2",
@@ -4067,7 +3421,7 @@
   "leak": false,
   "voiced_before_s": 0.04,
   "voiced_after_s": 0.139,
-  "align_score": 0.852
+  "align_score": 0.813
  },
  {
   "id": "qwen3-design_emotion_happy-ko_l5",
@@ -4115,7 +3469,7 @@
   "leak": false,
   "voiced_before_s": 0.08,
   "voiced_after_s": 0.014,
-  "align_score": 0.519
+  "align_score": 0.526
  },
  {
   "id": "qwen3-design_emotion_happy-en_l2",
@@ -4127,11 +3481,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 4.102,
+  "audio_s": 4.101,
   "leak": false,
   "voiced_before_s": 0.06,
-  "voiced_after_s": 0.212,
-  "align_score": 0.81
+  "voiced_after_s": 1.581,
+  "align_score": 0.812
  },
  {
   "id": "qwen3-design_emotion_happy-en_l5",
@@ -4147,7 +3501,7 @@
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.154,
-  "align_score": 0.79
+  "align_score": 0.793
  },
  {
   "id": "qwen3-design_emotion_happy-en_l7",
@@ -4163,7 +3517,7 @@
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.014,
-  "align_score": 0.739
+  "align_score": 0.731
  },
  {
   "id": "qwen3-design_emotion_happy-zh_l1",
@@ -4179,7 +3533,7 @@
   "leak": false,
   "voiced_before_s": 0.08,
   "voiced_after_s": 0.014,
-  "align_score": 0.519
+  "align_score": 0.525
  },
  {
   "id": "qwen3-design_emotion_happy-zh_l2",
@@ -4195,7 +3549,7 @@
   "leak": false,
   "voiced_before_s": 0.08,
   "voiced_after_s": 0.135,
-  "align_score": 0.929
+  "align_score": 0.924
  },
  {
   "id": "qwen3-design_emotion_happy-zh_l5",
@@ -4207,11 +3561,11 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 3.816,
+  "audio_s": 3.817,
   "leak": false,
   "voiced_before_s": 0.06,
-  "voiced_after_s": 0.136,
-  "align_score": 0.763
+  "voiced_after_s": 0.137,
+  "align_score": 0.761
  },
  {
   "id": "qwen3-design_emotion_happy-zh_l7",
@@ -4227,7 +3581,7 @@
   "leak": false,
   "voiced_before_s": 0.08,
   "voiced_after_s": 0.023,
-  "align_score": 0.775
+  "align_score": 0.776
  },
  {
   "id": "qwen3-design_emotion_whisper-ko_l1",
@@ -4259,14 +3613,14 @@
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.155,
-  "align_score": 0.927
+  "align_score": 0.925
  },
  {
   "id": "qwen3-design_emotion_whisper-ko_l5",
   "model": "qwen3-design",
   "kind": "emotion",
   "text": "미안해. 그때 너를 두고 가는 게 아니었어.",
-  "asr": "미안해. 그때 너를 두고 가는 게 아니었어.",
+  "asr": "미안해, 그때 너를 두고 가는 게 아니었어.",
   "cer": 0.0,
   "length_ratio": 1.0,
   "foreign": [],
@@ -4291,7 +3645,7 @@
   "leak": false,
   "voiced_before_s": 0.14,
   "voiced_after_s": 0.014,
-  "align_score": 0.649
+  "align_score": 0.648
  },
  {
   "id": "qwen3-design_emotion_whisper-en_l1",
@@ -4306,8 +3660,8 @@
   "audio_s": 3.875,
   "leak": false,
   "voiced_before_s": 0.04,
-  "voiced_after_s": 0.015,
-  "align_score": 0.41
+  "voiced_after_s": 0.185,
+  "align_score": 0.293
  },
  {
   "id": "qwen3-design_emotion_whisper-en_l2",
@@ -4319,27 +3673,27 @@
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 4.393,
+  "audio_s": 4.394,
   "leak": false,
   "voiced_before_s": 0.04,
-  "voiced_after_s": 0.203,
-  "align_score": 0.78
+  "voiced_after_s": 0.204,
+  "align_score": 0.779
  },
  {
   "id": "qwen3-design_emotion_whisper-en_l5",
   "model": "qwen3-design",
   "kind": "emotion",
   "text": "미안해. 그때 너를 두고 가는 게 아니었어.",
-  "asr": "미안해 그때 너를 두고 가는 게 아니었어",
+  "asr": "미안해, 그때 너를 두고 가는 게 아니었어.",
   "cer": 0.0,
   "length_ratio": 1.0,
   "foreign": [],
   "instruction_words": [],
-  "audio_s": 4.765,
+  "audio_s": 4.786,
   "leak": false,
-  "voiced_before_s": 0.18,
-  "voiced_after_s": 0.205,
-  "align_score": 0.828
+  "voiced_before_s": 0.2,
+  "voiced_after_s": 0.206,
+  "align_score": 0.81
  },
  {
   "id": "qwen3-design_emotion_whisper-en_l7",
@@ -4355,7 +3709,7 @@
   "leak": false,
   "voiced_before_s": 0.04,
   "voiced_after_s": 0.009,
-  "align_score": 0.776
+  "align_score": 0.773
  },
  {
   "id": "qwen3-design_emotion_whisper-zh_l1",
@@ -4371,7 +3725,7 @@
   "leak": false,
   "voiced_before_s": 0.12,
   "voiced_after_s": 0.025,
-  "align_score": 0.569
+  "align_score": 0.564
  },
  {
   "id": "qwen3-design_emotion_whisper-zh_l2",
@@ -4387,7 +3741,7 @@
   "leak": false,
   "voiced_before_s": 0.1,
   "voiced_after_s": 2.406,
-  "align_score": 0.908
+  "align_score": 0.909
  },
  {
   "id": "qwen3-design_emotion_whisper-zh_l5",
@@ -4403,7 +3757,7 @@
   "leak": false,
   "voiced_before_s": 0.08,
   "voiced_after_s": 0.136,
-  "align_score": 0.649
+  "align_score": 0.653
  },
  {
   "id": "qwen3-design_emotion_whisper-zh_l7",
@@ -4419,7 +3773,7 @@
   "leak": false,
   "voiced_before_s": 1.0,
   "voiced_after_s": 0.014,
-  "align_score": 0.669
+  "align_score": 0.676
  },
  {
   "id": "qwen3-design_emotion_fear-ko_l1",
@@ -4435,7 +3789,7 @@
   "leak": false,
   "voiced_before_s": 0.08,
   "voiced_after_s": 0.022,
-  "align_score": 0.491
+  "align_score": 0.416
  },
  {
   "id": "qwen3-design_emotion_fear-ko_l2",
@@ -4451,14 +3805,14 @@
   "leak": false,
   "voiced_before_s": 0.04,
   "voiced_after_s": 0.188,
-  "align_score": 0.856
+  "align_score": 0.863
  },
  {
   "id": "qwen3-design_emotion_fear-ko_l5",
   "model": "qwen3-design",
   "kind": "emotion",
   "text": "미안해. 그때 너를 두고 가는 게 아니었어.",
-  "asr": "미안해. 그때 너를 두고 가는 게 아니었어.",
+  "asr": "미안해, 그때 너를 두고 가는 게 아니었어.",
   "cer": 0.0,
   "length_ratio": 1.0,
   "foreign": [],
@@ -4467,7 +3821,7 @@
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.18,
-  "align_score": 0.717
+  "align_score": 0.719
  },
  {
   "id": "qwen3-design_emotion_fear-ko_l7",
@@ -4483,14 +3837,14 @@
   "leak": false,
   "voiced_before_s": 0.12,
   "voiced_after_s": 0.02,
-  "align_score": 0.814
+  "align_score": 0.812
  },
  {
   "id": "qwen3-design_emotion_fear-en_l1",
   "model": "qwen3-design",
   "kind": "emotion",
   "text": "문을 열어 주세요. 여기 누가 갇혀 있어요.",
-  "asr": "문을 열어주세요. 여기 누가 갇혀 있어요.",
+  "asr": "문을 열어주세요, 여기 누가 갇혀 있어요.",
   "cer": 0.0,
   "length_ratio": 1.0,
   "foreign": [],
@@ -4498,8 +3852,8 @@
   "audio_s": 6.397,
   "leak": false,
   "voiced_before_s": 1.82,
-  "voiced_after_s": 0.017,
-  "align_score": 0.45
+  "voiced_after_s": 0.427,
+  "align_score": 0.402
  },
  {
   "id": "qwen3-design_emotion_fear-en_l2",
@@ -4515,7 +3869,7 @@
   "leak": false,
   "voiced_before_s": 0.04,
   "voiced_after_s": 0.11,
-  "align_score": 0.942
+  "align_score": 0.941
  },
  {
   "id": "qwen3-design_emotion_fear-en_l5",
@@ -4531,7 +3885,7 @@
   "leak": false,
   "voiced_before_s": 0.08,
   "voiced_after_s": 0.23,
-  "align_score": 0.692
+  "align_score": 0.691
  },
  {
   "id": "qwen3-design_emotion_fear-en_l7",
@@ -4547,7 +3901,7 @@
   "leak": false,
   "voiced_before_s": 0.06,
   "voiced_after_s": 0.019,
-  "align_score": 0.831
+  "align_score": 0.801
  },
  {
   "id": "qwen3-design_emotion_fear-zh_l1",
@@ -4563,7 +3917,7 @@
   "leak": false,
   "voiced_before_s": 0.16,
   "voiced_after_s": 0.011,
-  "align_score": 0.54
+  "align_score": 0.537
  },
  {
   "id": "qwen3-design_emotion_fear-zh_l2",
@@ -4579,7 +3933,7 @@
   "leak": false,
   "voiced_before_s": 0.14,
   "voiced_after_s": 0.174,
-  "align_score": 0.876
+  "align_score": 0.873
  },
  {
   "id": "qwen3-design_emotion_fear-zh_l5",
@@ -4595,7 +3949,7 @@
   "leak": false,
   "voiced_before_s": 0.08,
   "voiced_after_s": 0.248,
-  "align_score": 0.743
+  "align_score": 0.745
  },
  {
   "id": "qwen3-design_emotion_fear-zh_l7",
@@ -4610,7 +3964,7 @@
   "audio_s": 4.322,
   "leak": false,
   "voiced_before_s": 0.96,
-  "voiced_after_s": 0.022,
-  "align_score": 0.732
+  "voiced_after_s": 0.192,
+  "align_score": 0.734
  }
 ]

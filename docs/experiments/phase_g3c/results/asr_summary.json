@@ -4,15 +4,7 @@
   "leaks": 0,
   "bad_cer": 0,
   "long_tail": 0,
-  "cer_mean": 0.0461,
-  "cer_median": 0.0
- },
- "cosyvoice3-rl/neutral": {
-  "n": 16,
-  "leaks": 0,
-  "bad_cer": 0,
-  "long_tail": 0,
-  "cer_mean": 0.0181,
+  "cer_mean": 0.0517,
   "cer_median": 0.0
  },
  "cosyvoice3/neutral": {
@@ -20,15 +12,15 @@
   "leaks": 0,
   "bad_cer": 0,
   "long_tail": 0,
-  "cer_mean": 0.0136,
+  "cer_mean": 0.0,
   "cer_median": 0.0
  },
  "cosyvoice3/emotion": {
-  "n": 60,
-  "leaks": 17,
-  "bad_cer": 17,
-  "long_tail": 7,
-  "cer_mean": 0.2858,
+  "n": 40,
+  "leaks": 0,
+  "bad_cer": 0,
+  "long_tail": 0,
+  "cer_mean": 0.0031,
   "cer_median": 0.0
  },
  "qwen3-base/neutral": {
@@ -50,9 +42,9 @@
  "qwen3-custom/emotion": {
   "n": 60,
   "leaks": 0,
-  "bad_cer": 0,
+  "bad_cer": 1,
   "long_tail": 3,
-  "cer_mean": 0.0052,
+  "cer_mean": 0.0093,
   "cer_median": 0.0
  },
  "qwen3-design/neutral": {
@@ -67,7 +59,7 @@
   "n": 60,
   "leaks": 1,
   "bad_cer": 1,
-  "long_tail": 6,
+  "long_tail": 8,
   "cer_mean": 0.0394,
   "cer_median": 0.0
  }
