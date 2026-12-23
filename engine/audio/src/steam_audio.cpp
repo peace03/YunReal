@@ -17,6 +17,10 @@
 #include <mutex>
 #include <thread>
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 namespace yr::audio {
 
 namespace {
@@ -240,6 +244,9 @@ struct SteamAudio::Impl {
     }
 
     void run() {
+#ifdef _WIN32
+        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL); // never ahead of the game or the audio device
+#endif
         std::unique_lock lock(mutex);
         while (true) {
             wake.wait(lock, [&] { return quit || geometry_dirty || probes_dirty || listener_dirty; });

@@ -233,6 +233,7 @@ TEST_CASE("g3b evidence: HRTF and reverb A/B", "[.g3b_evidence]") {
     orbit(nullptr, false, "hrtf_ab_0_pan");
     orbit(nullptr, true, "hrtf_ab_1_brown_duda");
     orbit(bilinear->get(), true, "hrtf_ab_2_steam_bilinear");
+    orbit(nearest->get(), true, "hrtf_ab_3_steam_nearest"); // the engine setting
 
     // CPU of one binaural voice per 128-frame block.
     const auto voice_cost = [&](IBinauralRenderer* hrtf, bool binaural, const char* name) {
@@ -311,5 +312,50 @@ TEST_CASE("g3b evidence: HRTF and reverb A/B", "[.g3b_evidence]") {
         in[5] = 0.5f;
         const f64 us = median_us(3000, [&] { (*s)->process_reverb(in.data(), out.data()); });
         std::cout << std::format("{{\"reverb_convolution_order\":{},\"block_us\":{:.1f},\"core_percent\":{:.2f}}}\n", order, us, us / (kMixBlock * 1e6 / kRate) * 100.0);
+    }
+}
+
+TEST_CASE("g3b evidence: dropouts on the real device", "[.g3b_evidence]") {
+    if (out_dir().empty()) SKIP("YR_G3B_OUT is not set");
+    const fs::path cues = fs::path(YR_SAMPLES_DIR) / "audio" / "cues";
+    for (u32 mode = 0; mode < 3; ++mode) { // mixer | + Brown-Duda | + Steam HRTF and traced reverb
+        if (mode == 2 && !SteamAudio::available()) break;
+        ecs::World w;
+        u32 k = 0;
+        for (const AcousticBox& b : room(Vec3(7, 2.5f, 10), 0.06f)) {
+            w.create_entity(std::format("wall{}", k++)).set<ecs::Transform>({.position = {b.center.x, b.center.y, b.center.z}})
+                .set<ecs::Collider>({.shape = "box", .half_extents = {b.half_extents.x, b.half_extents.y, b.half_extents.z}, .acoustic_absorption = b.absorption});
+        }
+        w.create_entity("listener").set<ecs::Transform>({.position = {0, -0.9f, 0}})
+            .set<ecs::AudioListener>({.master_volume = 0.0005f, .acoustics = true, .binaural = mode > 0, .mixer = true,
+                                      .steam_audio = mode == 2, .steam_reverb = mode == 2 ? "trace" : ""}); // practically silent
+        for (u32 i = 0; i < 24; ++i) {
+            w.create_entity(std::format("loop{}", i)).set<ecs::Transform>({.position = {5.0f * std::sin(i * 1.0f), 0.0f, 7.0f * std::cos(i * 1.0f)}})
+                .set<ecs::AudioSource>({.clip = "tone:" + std::to_string(200 + 40 * i), .looping = true});
+        }
+        AudioEngine e;
+        if (!e.initialize({})) SKIP("no output device");
+        audio_gen::register_clip_generators(e);
+        const char* names[] = {"explosion", "gunshot", "impact", "beast_roar"};
+        for (const char* n : names) REQUIRE(e.preload_cue("cue:" + (cues / (std::string(n) + ".cue.json")).generic_string()).has_value());
+        const auto start = std::chrono::steady_clock::now();
+        u32 most = 0;
+        for (u32 f = 0; std::chrono::steady_clock::now() - start < std::chrono::seconds(12); ++f) {
+            if (f % 6 == 0) {
+                (void)e.play_clip("cue:" + (cues / (std::string(names[(f / 6) % 4]) + ".cue.json")).generic_string(),
+                                  {.position = Vec3(4.0f * std::sin(f * 0.1f), -0.9f, 4.0f * std::cos(f * 0.1f))});
+            }
+            REQUIRE(e.update(w, 1.0f / 60.0f).has_value());
+            most = (std::max)(most, e.mixer()->stats().active_voices);
+            std::this_thread::sleep_for(std::chrono::milliseconds(16));
+        }
+        const BackendStats s = e.backend_stats();
+        const MixerStats m = e.mixer()->stats();
+        std::cout << std::format("{{\"device_mode\":{},\"backend\":\"{}\",\"period_ms\":{:.1f},\"callbacks\":{},\"dropouts\":{},\"max_load\":{:.3f},\"loops\":24,"
+                                 "\"max_cue_voices\":{},\"plays\":{},\"ring_drops\":{},\"steam_simulations\":{}}}\n",
+                                 mode, e.backend_name(), s.period_ms, s.callbacks, s.dropouts, s.max_load, most, m.plays, m.ring_drops, e.steam_stats().simulations);
+        CHECK(s.callbacks > 500);
+        CHECK(s.dropouts == 0);
+        CHECK(m.ring_drops == 0);
     }
 }

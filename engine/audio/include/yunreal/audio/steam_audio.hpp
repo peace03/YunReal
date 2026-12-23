@@ -20,7 +20,7 @@ namespace yr::audio {
 struct SteamAudioDesc {
     u32 sample_rate = 48000;
     u32 slots = Mixer::kMaxInstances; ///< binaural voices
-    bool bilinear = true;       ///< HRTF interpolation (false = nearest, cheaper, may click on fast turns)
+    bool bilinear = true;       ///< HRTF interpolation; the engine uses nearest (2.5 times cheaper, still cross-faded)
     bool reverb = false;        ///< allocates the room reverb and its worker
     f32 reverb_seconds = 1.0f;  ///< impulse response length (0.2 - 2)
     u32 order = 1;              ///< Ambisonics order of the reverb (0 - 2)

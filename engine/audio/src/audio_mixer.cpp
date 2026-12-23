@@ -255,7 +255,7 @@ void AudioEngine::Impl::update_steam(FrameInput& in) {
         log_error("Steam Audio: " + e.message + (e.detail.empty() ? "" : " " + e.detail));
     };
     if (!steam) {
-        auto s = SteamAudio::create({.sample_rate = desc.sample_rate, .slots = Mixer::kMaxInstances + desc.max_voices, .reverb = true});
+        auto s = SteamAudio::create({.sample_rate = desc.sample_rate, .slots = Mixer::kMaxInstances + desc.max_voices, .bilinear = false, .reverb = true, .threads = 1});
         if (!s) return fail(s.error());
         steam = std::move(*s);
         live_steam.store(steam.get(), std::memory_order_release);
