@@ -5,6 +5,7 @@
 
 #include "yunreal/ai_bridge/mcp_server.hpp"
 #include "yunreal/core/log.hpp"
+#include "yunreal/hot_reload/hot_reloader.hpp"
 #include "yunreal/physics/physics_world.hpp"
 #include "yunreal/runtime/engine_runtime.hpp"
 #include "yunreal/script/luau_system.hpp"
@@ -94,7 +95,9 @@ constexpr std::array kTools{"character.drive",  "character.status", "forensics.s
 } // namespace
 
 PlaySession::PlaySession(runtime::EngineRuntime& runtime) : runtime_(runtime) {}
-PlaySession::~PlaySession() = default;
+PlaySession::~PlaySession() {
+    if (auto* reloader = runtime_.hot_reloader()) reloader->remove_group("luau");
+}
 
 Result<std::unique_ptr<PlaySession>> PlaySession::create(const PlayerOptions& opts,
                                                          PlayerHostServices& host,
@@ -119,11 +122,27 @@ Result<std::unique_ptr<PlaySession>> PlaySession::create(const PlayerOptions& op
         if (auto r = out->script_->restore_state(saved_state); !r) return std::unexpected(r.error());
     }
     if (auto r = out->script_->load_file(opts.play_script); !r) return std::unexpected(r.error());
+    out->watch_script(path_from_utf8(opts.play_script));
     return out;
 }
 
+void PlaySession::watch_script(const std::filesystem::path& path) {
+    auto* reloader = runtime_.hot_reloader();
+    if (reloader == nullptr) return;
+    reloader->set_group("luau", [this, path](std::span<const std::string>) -> Result<hot_reload::Commit> {
+        std::ifstream in(path, std::ios::binary);
+        std::ostringstream text;
+        text << in.rdbuf();
+        if (!in) return make_error(ErrorCode::IoError, "cannot read the script");
+        const std::string name = path.filename().string();
+        if (auto r = script::LuauSystem::check_syntax(text.str(), name); !r) return std::unexpected(r.error());
+        return hot_reload::Commit([this, source = text.str(), name] { return script_->load(source, name); });
+    });
+    reloader->set_node("luau:script", "luau", {{.file = path, .node = {}}});
+}
+
 void PlaySession::step(f32 dt) {
-    reload_s_ += dt;
+    if (runtime_.hot_reloader() == nullptr) reload_s_ += dt; // else --hot-reload swaps it
     if (reload_s_ >= 0.5f) { // hot swap on save; state survives
         reload_s_ = 0.0f;
         if (auto r = script_->reload_if_changed(); !r) log_warn(r.error().message);

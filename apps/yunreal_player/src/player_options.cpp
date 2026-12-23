@@ -216,6 +216,8 @@ void print_player_usage() {
         << "  --play <file.luau>   Play the scene with a Luau gameplay script (windowed only)\n"
         << "  --input-bindings <f> JSON key / pad rebinding: {\"<context>\":{\"<action>\":[\"key:f\"]}}\n"
         << "  --virtual-pad <f>    QA: drive --play / --frontend-ui with an SDL virtual gamepad from a command file\n"
+        << "  --hot-reload <ms>    Live reload of shaders, textures, materials, Luau, UI strings and\n"
+           "                       dialogue graphs; <ms> = write debounce, 50-150 (default off)\n"
         << "  --no-prewarm         Skip the off-screen warm-up frame at the end of the loading screen\n"
         << "  --interpolate        Render physics bodies / characters between fixed steps (smooth >60 Hz)\n"
         << "  --frontend-ui        Enable RmlUi 6.3 GameFlow frontend (Title/SaveLoad/Pause/Settings/Ending; default off)\n"
@@ -273,6 +275,17 @@ Result<PlayerOptions> parse_player_options(int argc, char** argv) {
             (arg == "--play" ? opts.play_script
              : arg == "--input-bindings" ? opts.input_bindings
                                          : opts.virtual_pad) = std::string(*val);
+            continue;
+        }
+        if (arg == "--hot-reload") {
+            auto val = require_value(arg);
+            if (!val) return std::unexpected(val.error());
+            const std::string_view text = *val;
+            const auto [end, ec] = std::from_chars(text.data(), text.data() + text.size(), opts.hot_reload_ms);
+            if (ec != std::errc{} || end != text.data() + text.size() || opts.hot_reload_ms < 50u ||
+                opts.hot_reload_ms > 150u) {
+                return make_error(ErrorCode::InvalidArgument, "--hot-reload expects a debounce of 50-150 (ms)");
+            }
             continue;
         }
         if (arg == "--bg-input") {

@@ -217,6 +217,11 @@ Result<void> EngineRuntime::initialize(const RuntimeConfig& config) {
     }
 #endif
 
+    // Before the renderers compile their first shader: the observer records them all.
+    if (config.asset_hot_reload_debounce_ms > 0u && config.enable_rhi) {
+        impl_->start_asset_hot_reload();
+    }
+
     if (config.enable_rhi) {
         if (auto gpu_res = impl_->initialize_gpu(); !gpu_res) {
             shutdown();
@@ -234,6 +239,7 @@ void EngineRuntime::shutdown() {
         return;
     }
 
+    impl_->asset_reload.reset(); // Phase G2-b: joins its worker before anything it touches goes away
     impl_->release_world_stream(); // item 236: joins its workers, empties the deferred destroy queue
     impl_->reset_streaming(/*immediate=*/true);
     impl_->shutdown_flow_ui();
@@ -297,6 +303,9 @@ Result<RuntimeFrameStats> EngineRuntime::render_frame() {
     if (!impl_ || !impl_->initialized) {
         return make_error(ErrorCode::InvalidArgument,
                           "EngineRuntime must be initialized before render_frame().");
+    }
+    if (impl_->asset_reload) {
+        impl_->pump_asset_hot_reload(); // Phase G2-b: swaps happen here, between frames
     }
     impl_->update_world_stream(); // item 236: no-op before the first transition / persistent world call
     impl_->apply_render_interpolation(); // item 194: no-op unless set_render_interpolation(true)

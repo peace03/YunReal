@@ -333,6 +333,23 @@ Result<void> LuauSystem::restore_state(std::string_view json) try {
     return make_error(ErrorCode::Unknown, std::string("Luau: ") + e.what());
 }
 
+Result<void> LuauSystem::check_syntax(std::string_view source, std::string_view chunk_name) {
+    size_t size = 0;
+    char* bytecode = luau_compile(source.data(), source.size(), nullptr, &size);
+    lua_State* L = luaL_newstate();
+    if (bytecode == nullptr || L == nullptr) {
+        std::free(bytecode);
+        if (L != nullptr) lua_close(L);
+        return make_error(ErrorCode::Unknown, "Luau: out of memory while compiling");
+    }
+    const std::string name = "=" + std::string(chunk_name);
+    Result<void> out;
+    if (luau_load(L, name.c_str(), bytecode, size, 0) != 0) out = std::unexpected(script_error(L, "Luau compile error"));
+    std::free(bytecode);
+    lua_close(L);
+    return out;
+}
+
 Result<void> LuauSystem::load(std::string_view source, std::string_view chunk_name) try {
     Impl& s = *impl_;
     lua_State* L = s.L;

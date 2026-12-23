@@ -76,6 +76,11 @@ class Scheduler;
 
 namespace yr::runtime {
 
+struct AssetHotReload; // runtime_hot_reload.cpp (Phase G2-b)
+struct AssetHotReloadDeleter {
+    void operator()(AssetHotReload* p) const noexcept;
+};
+
 struct PreparedModel; // runtime_renderer.cpp
 /// Item 236: character files parsed ahead by a level transition, by CharacterRuntime::asset key.
 using CharacterPrefetch = std::unordered_map<std::string, Result<std::shared_ptr<const animation::CharacterAsset>>>;
@@ -668,6 +673,9 @@ struct EngineRuntime::Impl {
         void operator()(NarrativeRuntime* p) const noexcept;
     };
     std::unique_ptr<NarrativeRuntime, NarrativeRuntimeDeleter> narrative;
+    std::unique_ptr<AssetHotReload, AssetHotReloadDeleter> asset_reload; ///< Phase G2-b, null = off
+    void start_asset_hot_reload();
+    void pump_asset_hot_reload();
     /// Per rendered frame before the camera is collected: scan-revealed clues, hints, camera
     /// director (writes the camera Transform / fov), telemetry samples. No-op without components.
     void update_narrative();
@@ -1099,6 +1107,10 @@ struct MaterialTextureUse {
 };
 [[nodiscard]] std::vector<MaterialTextureUse> material_texture_uses(const std::filesystem::path& scene_dir,
                                                                     const std::string& mat_rel_path);
+/// Resolved files of every material parsed so far (hot reload watches them).
+[[nodiscard]] std::vector<std::filesystem::path> material_files();
+/// "" when `file` is valid material JSON, else what is wrong with it.
+[[nodiscard]] std::string check_material_file(const std::filesystem::path& file);
 /// Starts a new material-cache frame: the next lookup of each material re-checks its mtime.
 void advance_material_cache_frame() noexcept;
 /// `.yun.mat.json` files opened and read so far (process-wide; tests).

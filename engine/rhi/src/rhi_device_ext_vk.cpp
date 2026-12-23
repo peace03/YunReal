@@ -6,6 +6,31 @@ namespace yr::rhi {
 
 Result<MeshletPipelineHandle> RhiDeviceVk::create_meshlet_pipeline(
     const MeshletPipelineDesc& desc) {
+    const auto* ms = shaders_.get(desc.mesh_shader);
+    if (!ms || !ms->shader || ms->desc.stage != ShaderStage::Mesh) {
+        return make_error(ErrorCode::InvalidArgument, "Invalid mesh shader handle for pipeline.");
+    }
+    const auto* ps = shaders_.get(desc.fragment_shader);
+    if (!ps || !ps->shader || ps->desc.stage != ShaderStage::Fragment) {
+        return make_error(ErrorCode::InvalidArgument, "Invalid fragment shader handle for pipeline.");
+    }
+    const InternalShader* ts = nullptr;
+    if (desc.task_shader.is_valid()) {
+        ts = shaders_.get(desc.task_shader);
+        if (!ts || !ts->shader || ts->desc.stage != ShaderStage::Task) {
+            return make_error(ErrorCode::InvalidArgument, "Invalid task shader handle for pipeline.");
+        }
+    }
+    auto pipeline = build_meshlet(desc, ts != nullptr ? ts->shader.Get() : nullptr, ms->shader, ps->shader);
+    if (!pipeline) {
+        return std::unexpected(pipeline.error());
+    }
+    const std::scoped_lock lock(shader_pools_mutex_);
+    return meshlet_pipelines_.allocate(std::move(*pipeline));
+}
+
+Result<InternalMeshletPipeline> RhiDeviceVk::build_meshlet(const MeshletPipelineDesc& desc, nvrhi::IShader* ts,
+                                                           nvrhi::IShader* ms, nvrhi::IShader* ps) {
     if (!caps_.mesh_shaders_supported) {
         return make_error(ErrorCode::UnsupportedFeature,
                           "VK_EXT_mesh_shader is not supported or not enabled on this device.");
@@ -31,25 +56,9 @@ Result<MeshletPipelineHandle> RhiDeviceVk::create_meshlet_pipeline(
     }
 
     nvrhi::MeshletPipelineDesc nvrhi_desc;
-    const auto* ms = shaders_.get(desc.mesh_shader);
-    if (!ms || !ms->shader || ms->desc.stage != ShaderStage::Mesh) {
-        return make_error(ErrorCode::InvalidArgument, "Invalid mesh shader handle for pipeline.");
-    }
-    nvrhi_desc.MS = ms->shader;
-
-    const auto* ps = shaders_.get(desc.fragment_shader);
-    if (!ps || !ps->shader || ps->desc.stage != ShaderStage::Fragment) {
-        return make_error(ErrorCode::InvalidArgument, "Invalid fragment shader handle for pipeline.");
-    }
-    nvrhi_desc.PS = ps->shader;
-
-    if (desc.task_shader.is_valid()) {
-        const auto* ts = shaders_.get(desc.task_shader);
-        if (!ts || !ts->shader || ts->desc.stage != ShaderStage::Task) {
-            return make_error(ErrorCode::InvalidArgument, "Invalid task shader handle for pipeline.");
-        }
-        nvrhi_desc.AS = ts->shader;
-    }
+    nvrhi_desc.MS = ms;
+    nvrhi_desc.PS = ps;
+    nvrhi_desc.AS = ts;
 
     auto& rs = nvrhi_desc.renderState;
     switch (desc.cull_mode) {
@@ -94,11 +103,11 @@ Result<MeshletPipelineHandle> RhiDeviceVk::create_meshlet_pipeline(
     if (!pipeline) {
         return make_error(ErrorCode::RhiError, "Failed to create NVRHI meshlet pipeline.");
     }
-    return meshlet_pipelines_.allocate(InternalMeshletPipeline{
+    return InternalMeshletPipeline{
         .pipeline = std::move(pipeline),
         .binding_layouts = std::move(*layouts_res),
         .desc = desc,
-    });
+    };
 }
 
 Result<std::vector<nvrhi::rt::GeometryDesc>> RhiDeviceVk::make_blas_geometries(
@@ -212,6 +221,7 @@ Result<AccelStructHandle> RhiDeviceVk::create_top_level_as(const TlasDesc& desc)
 }
 
 void RhiDeviceVk::destroy_meshlet_pipeline(MeshletPipelineHandle handle) {
+    const std::scoped_lock lock(shader_pools_mutex_);
     meshlet_pipelines_.free(handle);
 }
 

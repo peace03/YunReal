@@ -9,6 +9,7 @@
 #include "yunreal/core/result.hpp"
 #include "yunreal/script/script_engine.hpp"
 
+#include <filesystem>
 #include <functional>
 #include <map>
 #include <memory>
@@ -51,6 +52,8 @@ public:
 
 private:
     explicit PlaySession(runtime::EngineRuntime& runtime);
+
+    void watch_script(const std::filesystem::path& path); ///< --hot-reload
 
     runtime::EngineRuntime& runtime_;
     std::unique_ptr<script::LuauSystem> script_;

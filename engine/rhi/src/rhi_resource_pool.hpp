@@ -66,6 +66,14 @@ public:
         }
     }
 
+    /// `fn(handle, resource)` for every live slot. `fn` must not allocate or free.
+    template <typename Fn>
+    void for_each(Fn&& fn) {
+        for (u32 i = 0; i < slots_.size(); ++i) {
+            if (slots_[i].active) fn(Handle<Tag>{i, slots_[i].generation}, slots_[i].resource);
+        }
+    }
+
     [[nodiscard]] u32 live_count() const noexcept {
         return static_cast<u32>(slots_.size() - free_indices_.size());
     }

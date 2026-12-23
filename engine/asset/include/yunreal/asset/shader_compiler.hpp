@@ -24,6 +24,7 @@ struct ShaderCompileDesc {
     std::vector<std::string> defines;
     bool debug_info = true;
     bool use_cache = true; ///< false for one-shot sources (e.g. uniquely named temp files)
+    bool observe = true;   ///< false: not reported to the compile observer (hot reload rebuilds)
 };
 
 struct ShaderBindingReflection {
@@ -38,6 +39,8 @@ struct CompiledShader {
     std::vector<ShaderBindingReflection> bindings;
     std::string diagnostics;
     bool from_cache = false; ///< true when served from the SPIR-V disk cache (no Slang compile ran).
+    /// The source and every file it included or imported (absolute paths).
+    std::vector<std::filesystem::path> dependencies;
 };
 
 /// Compiles Slang shaders to SPIR-V/DXIL and extracts reflection metadata (Phase 1).
@@ -47,6 +50,11 @@ public:
 
     [[nodiscard]] virtual Result<CompiledShader> compile(const ShaderCompileDesc& desc) = 0;
 };
+
+/// Phase G2-b hot reload: called (any thread) after every successful compile of a desc with
+/// `observe`. Process-wide; an empty function removes it.
+using ShaderCompileObserver = std::function<void(const ShaderCompileDesc&, const CompiledShader&)>;
+void set_shader_compile_observer(ShaderCompileObserver observer);
 
 /// Writable disk cache folder: `YR_SHADER_CACHE_DIR` when set ("off" or "0" disables the cache),
 /// else `%LOCALAPPDATA%/YunReal/shader-cache`. Empty = no cache.

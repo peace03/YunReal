@@ -141,6 +141,8 @@ public:
     [[nodiscard]] Result<TextureHandle> create_texture(const TextureDesc& desc) override;
     [[nodiscard]] Result<BufferHandle> create_buffer(const BufferDesc& desc) override;
     [[nodiscard]] Result<ShaderHandle> create_shader(const ShaderDesc& desc) override;
+    [[nodiscard]] Result<std::unique_ptr<IShaderSwap>> prepare_shader_swap(
+        std::span<const ShaderReplacement> replacements) override;
     [[nodiscard]] Result<PipelineHandle> create_graphics_pipeline(
         const GraphicsPipelineDesc& desc) override;
     [[nodiscard]] Result<SamplerHandle> create_sampler(const SamplerDesc& desc) override;
@@ -496,6 +498,17 @@ public:
     };
 
 private:
+    friend class ShaderSwapVk; // rhi_hot_swap_vk.cpp
+    // Pipeline construction without touching the pools (any thread).
+    [[nodiscard]] Result<nvrhi::ShaderHandle> build_shader(const ShaderDesc& desc);
+    [[nodiscard]] Result<InternalPipeline> build_graphics(const GraphicsPipelineDesc& desc, nvrhi::IShader* vs,
+                                                          nvrhi::IShader* fs);
+    [[nodiscard]] Result<InternalComputePipeline> build_compute(const ComputePipelineDesc& desc, nvrhi::IShader* cs);
+    [[nodiscard]] Result<InternalMeshletPipeline> build_meshlet(const MeshletPipelineDesc& desc, nvrhi::IShader* ts,
+                                                                nvrhi::IShader* ms, nvrhi::IShader* ps);
+    /// Held while the shader / pipeline pools change and while a shader swap reads them.
+    std::mutex shader_pools_mutex_;
+
     [[nodiscard]] bool pipeline_cache_dirty() const noexcept {
         return vk_pipeline_cache_ != VK_NULL_HANDLE && !pipeline_cache_file_.empty() &&
                pipelines_created_.load(std::memory_order_relaxed) != pipelines_at_last_save_;

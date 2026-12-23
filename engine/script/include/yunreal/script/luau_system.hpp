@@ -56,6 +56,8 @@ public:
     /// Saved state_json() of an earlier run. Call before the first load: the script then gets
     /// `restored` instead of `init`.
     [[nodiscard]] Result<void> restore_state(std::string_view json);
+    /// Syntax check only (no state, any thread): what load() would reject before running anything.
+    [[nodiscard]] static Result<void> check_syntax(std::string_view source, std::string_view chunk_name);
     /// Compiles and swaps in new code. On any error the running code and state stay as they are.
     [[nodiscard]] Result<void> load(std::string_view source, std::string_view chunk_name);
     [[nodiscard]] Result<void> load_file(const std::filesystem::path& path);

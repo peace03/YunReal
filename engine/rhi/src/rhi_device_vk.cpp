@@ -586,6 +586,15 @@ Result<BufferHandle> RhiDeviceVk::create_buffer(const BufferDesc& desc) {
 }
 
 Result<ShaderHandle> RhiDeviceVk::create_shader(const ShaderDesc& desc) {
+    auto shader = build_shader(desc);
+    if (!shader) {
+        return std::unexpected(shader.error());
+    }
+    const std::scoped_lock lock(shader_pools_mutex_);
+    return shaders_.allocate(InternalShader{.shader = std::move(*shader), .desc = desc});
+}
+
+Result<nvrhi::ShaderHandle> RhiDeviceVk::build_shader(const ShaderDesc& desc) {
     if (desc.spirv.empty()) {
         return make_error(ErrorCode::InvalidArgument, "Shader SPIR-V payload cannot be empty.");
     }
@@ -618,10 +627,28 @@ Result<ShaderHandle> RhiDeviceVk::create_shader(const ShaderDesc& desc) {
     if (!shader) {
         return make_error(ErrorCode::RhiError, "Failed to create NVRHI shader.");
     }
-    return shaders_.allocate(InternalShader{.shader = shader, .desc = desc});
+    return shader;
 }
 
 Result<PipelineHandle> RhiDeviceVk::create_graphics_pipeline(const GraphicsPipelineDesc& desc) {
+    const auto* vs = shaders_.get(desc.vertex_shader);
+    if (!vs || !vs->shader) {
+        return make_error(ErrorCode::InvalidArgument, "Invalid vertex shader handle for pipeline.");
+    }
+    const auto* fs = shaders_.get(desc.fragment_shader);
+    if (!fs || !fs->shader) {
+        return make_error(ErrorCode::InvalidArgument, "Invalid fragment shader handle for pipeline.");
+    }
+    auto pipeline = build_graphics(desc, vs->shader, fs->shader);
+    if (!pipeline) {
+        return std::unexpected(pipeline.error());
+    }
+    const std::scoped_lock lock(shader_pools_mutex_);
+    return pipelines_.allocate(std::move(*pipeline));
+}
+
+Result<InternalPipeline> RhiDeviceVk::build_graphics(const GraphicsPipelineDesc& desc, nvrhi::IShader* vs,
+                                                     nvrhi::IShader* fs) {
     if (desc.color_formats.empty() && desc.depth_format == Format::Unknown) {
         return make_error(ErrorCode::InvalidArgument,
                           "Graphics pipeline requires at least one color or depth format.");
@@ -643,17 +670,8 @@ Result<PipelineHandle> RhiDeviceVk::create_graphics_pipeline(const GraphicsPipel
     }
 
     nvrhi::GraphicsPipelineDesc nvrhi_desc;
-    const auto* vs = shaders_.get(desc.vertex_shader);
-    if (!vs || !vs->shader) {
-        return make_error(ErrorCode::InvalidArgument, "Invalid vertex shader handle for pipeline.");
-    }
-    nvrhi_desc.VS = vs->shader;
-
-    const auto* fs = shaders_.get(desc.fragment_shader);
-    if (!fs || !fs->shader) {
-        return make_error(ErrorCode::InvalidArgument, "Invalid fragment shader handle for pipeline.");
-    }
-    nvrhi_desc.PS = fs->shader;
+    nvrhi_desc.VS = vs;
+    nvrhi_desc.PS = fs;
 
     if (!desc.vertex_attributes.empty()) {
         std::vector<nvrhi::VertexAttributeDesc> attribs;
@@ -733,11 +751,11 @@ Result<PipelineHandle> RhiDeviceVk::create_graphics_pipeline(const GraphicsPipel
     if (!pipeline) {
         return make_error(ErrorCode::RhiError, "Failed to create NVRHI graphics pipeline.");
     }
-    return pipelines_.allocate(InternalPipeline{
+    return InternalPipeline{
         .pipeline = std::move(pipeline),
         .binding_layouts = std::move(*layouts_res),
         .desc = desc,
-    });
+    };
 }
 
 Result<SamplerHandle> RhiDeviceVk::create_sampler(const SamplerDesc& desc) {
@@ -769,6 +787,16 @@ Result<ComputePipelineHandle> RhiDeviceVk::create_compute_pipeline(
         return make_error(ErrorCode::InvalidArgument,
                           "Shader provided to create_compute_pipeline is not a compute shader.");
     }
+    auto pipeline = build_compute(desc, cs->shader);
+    if (!pipeline) {
+        return std::unexpected(pipeline.error());
+    }
+    journal_compute_pipeline(cs->desc, desc);
+    const std::scoped_lock lock(shader_pools_mutex_);
+    return compute_pipelines_.allocate(std::move(*pipeline));
+}
+
+Result<InternalComputePipeline> RhiDeviceVk::build_compute(const ComputePipelineDesc& desc, nvrhi::IShader* cs) {
 
     auto layouts_res = build_binding_layouts(nvrhi_device_.Get(), desc.bindings,
                                              /*allow_volatile_cbs=*/false);
@@ -777,7 +805,7 @@ Result<ComputePipelineHandle> RhiDeviceVk::create_compute_pipeline(
     }
 
     nvrhi::ComputePipelineDesc nvrhi_desc;
-    nvrhi_desc.setComputeShader(cs->shader);
+    nvrhi_desc.setComputeShader(cs);
     for (const auto& info : *layouts_res) {
         nvrhi_desc.addBindingLayout(info.layout);
     }
@@ -787,12 +815,11 @@ Result<ComputePipelineHandle> RhiDeviceVk::create_compute_pipeline(
     if (!pipeline) {
         return make_error(ErrorCode::RhiError, "Failed to create NVRHI compute pipeline.");
     }
-    journal_compute_pipeline(cs->desc, desc);
-    return compute_pipelines_.allocate(InternalComputePipeline{
+    return InternalComputePipeline{
         .pipeline = std::move(pipeline),
         .binding_layouts = std::move(*layouts_res),
         .desc = desc,
-    });
+    };
 }
 
 void RhiDeviceVk::destroy_texture(TextureHandle handle) {
@@ -804,10 +831,12 @@ void RhiDeviceVk::destroy_buffer(BufferHandle handle) {
 }
 
 void RhiDeviceVk::destroy_shader(ShaderHandle handle) {
+    const std::scoped_lock lock(shader_pools_mutex_);
     shaders_.free(handle);
 }
 
 void RhiDeviceVk::destroy_pipeline(PipelineHandle handle) {
+    const std::scoped_lock lock(shader_pools_mutex_);
     pipelines_.free(handle);
 }
 
@@ -816,6 +845,7 @@ void RhiDeviceVk::destroy_sampler(SamplerHandle handle) {
 }
 
 void RhiDeviceVk::destroy_compute_pipeline(ComputePipelineHandle handle) {
+    const std::scoped_lock lock(shader_pools_mutex_);
     compute_pipelines_.free(handle);
 }
 

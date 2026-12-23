@@ -52,6 +52,7 @@ add_subdirectory(unit/inspector)   # item 229
 add_subdirectory(unit/level_gen)   # item 229
 add_subdirectory(unit/prefab)      # Phase G2-a
 add_subdirectory(unit/world_stream) # item 236
+add_subdirectory(unit/hot_reload)   # Phase G2-b
 if(YR_ENABLE_UI)
     add_subdirectory(unit/ui)      # item 235
 endif()

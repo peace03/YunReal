@@ -8,6 +8,7 @@
 #include "yunreal/core/log.hpp"
 #include "yunreal/ecs/scene_codec.hpp"
 #include "yunreal/ecs/world.hpp"
+#include "yunreal/hot_reload/hot_reloader.hpp"
 #include "yunreal/runtime/engine_runtime.hpp"
 #ifdef YR_RUNTIME_HAS_FLOW_UI
 #include "yunreal/flow/game_flow.hpp"
@@ -168,6 +169,29 @@ struct FlowSession::Impl {
         };
     }
 
+    /// --hot-reload: the game's string table; a broken file keeps the texts on screen.
+    void watch_strings() {
+        auto* reloader = host.runtime.hot_reloader();
+        if (reloader == nullptr || host.opts.play_script.empty()) return;
+        const std::filesystem::path path = path_from_utf8(host.opts.play_script).replace_extension(".strings.json");
+        std::error_code ec;
+        if (!std::filesystem::is_regular_file(path, ec)) return;
+        reloader->set_group("ui-strings", [this, path](std::span<const std::string>) -> Result<hot_reload::Commit> {
+            std::ifstream in(path, std::ios::binary);
+            std::ostringstream text;
+            text << in.rdbuf();
+            ui::StringTable own;
+            if (auto r = own.load_json(text.str()); !r) return std::unexpected(r.error());
+            auto table = std::make_shared<ui::StringTable>(ui::make_default_frontend_strings());
+            table->merge(own);
+            return hot_reload::Commit([this, table]() -> Result<void> {
+                ui->load_string_table(*table);
+                return {};
+            });
+        });
+        reloader->set_node("ui:strings", "ui-strings", {{.file = path, .node = {}}});
+    }
+
     [[nodiscard]] Result<void> initialize(u32 w, u32 h) {
         width = std::max(w, 1u);
         height = std::max(h, 1u);
@@ -188,6 +212,7 @@ struct FlowSession::Impl {
         if (!baseline) return std::unexpected(baseline.error());
         baseline_json = std::move(*baseline);
 
+        watch_strings();
         flow::PlatformInputContextPort::register_default_flow_contexts(host.services.input);
         flow = std::make_unique<flow::GameFlowStack>(ui.get(), &port, &audio,
                                                      host.services.store ? &*host.services.store : nullptr);
@@ -299,6 +324,7 @@ Result<void> FlowSession::render_capture(rhi::IRhiDevice& device, rhi::TextureHa
 
 void FlowSession::shutdown(rhi::IRhiDevice& device) {
     impl_->host.play.reset();
+    if (auto* reloader = impl_->host.runtime.hot_reloader()) reloader->remove_group("ui-strings");
     impl_->flow->shutdown();
     impl_->ui->release_gpu_resources(device);
     impl_->ui->shutdown();

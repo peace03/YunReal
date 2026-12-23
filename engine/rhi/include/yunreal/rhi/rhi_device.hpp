@@ -55,6 +55,21 @@ struct ComputePrewarmReport {
     f64 ms = 0.0;
 };
 
+/// One shader module to swap (Phase G2-b hot reload).
+struct ShaderReplacement {
+    std::vector<u8> old_spirv;
+    std::vector<u8> new_spirv;
+};
+
+/// Rebuilt shader modules and pipelines waiting to go live (IRhiDevice::prepare_shader_swap).
+class IShaderSwap {
+public:
+    virtual ~IShaderSwap() = default;
+    /// Frame thread, between frames: waits for the GPU, then puts everything into the existing
+    /// handles. Returns the number of pipelines replaced.
+    [[nodiscard]] virtual Result<u32> commit() = 0;
+};
+
 /// Thin RHI device interface (implemented over NVIDIA NVRHI + vk-bootstrap in Phase 1).
 class IRhiDevice {
 public:
@@ -66,6 +81,14 @@ public:
     [[nodiscard]] virtual Result<ShaderHandle> create_shader(const ShaderDesc& desc) = 0;
     [[nodiscard]] virtual Result<PipelineHandle> create_graphics_pipeline(
         const GraphicsPipelineDesc& desc) = 0;
+    /// Phase G2-b: builds, next to the running ones, new modules for every shader whose SPIR-V equals
+    /// an `old_spirv` and every pipeline that uses one. Callable from a worker thread while the frame
+    /// thread renders. All or nothing: on any error (pipeline creation or a new validation error)
+    /// nothing changes. The device must outlive the result.
+    [[nodiscard]] virtual Result<std::unique_ptr<IShaderSwap>> prepare_shader_swap(
+        std::span<const ShaderReplacement> /*replacements*/) {
+        return make_error(ErrorCode::UnsupportedFeature, "Shader replacement is not supported.");
+    }
     [[nodiscard]] virtual Result<SamplerHandle> create_sampler(const SamplerDesc& desc) = 0;
     [[nodiscard]] virtual Result<ComputePipelineHandle> create_compute_pipeline(
         const ComputePipelineDesc& desc) = 0;

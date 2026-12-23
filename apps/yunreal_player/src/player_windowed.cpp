@@ -16,6 +16,7 @@
 
 #include "yunreal/core/fixed_step.hpp"
 #include "yunreal/core/log.hpp"
+#include "yunreal/hot_reload/hot_reloader.hpp"
 #include "yunreal/core/profile.hpp"
 #include "yunreal/editor_overlay/editor_overlay.hpp"
 #include "yunreal/platform/window.hpp"
@@ -35,6 +36,31 @@
 #include <vector>
 
 namespace yr::player {
+
+namespace {
+
+/// --hot-reload: broken files stay on screen as red lines until they are fixed.
+void show_reload_errors(const hot_reload::HotReloader& reloader, PlayerHudOverlay& hud, u32 fb_height) {
+    constexpr usize kLines = 4;
+    const auto errors = reloader.diagnostics();
+    const f32 scale = static_cast<f32>(fb_height) / 720.0f;
+    std::array<script::ScriptHudCommand, kLines> lines{};
+    for (usize i = 0; i < kLines; ++i) {
+        script::ScriptHudCommand& c = lines[i];
+        c.id = "hot_reload_" + std::to_string(i);
+        c.remove = i >= errors.size();
+        if (c.remove) continue;
+        c.text = "[hot reload] " + errors[i].group + ": " + errors[i].message.substr(0, 160);
+        std::ranges::replace(c.text, '\n', ' ');
+        c.x = 16.0f * scale;
+        c.y = (560.0f + 22.0f * static_cast<f32>(i)) * scale;
+        c.size = 16.0f * scale;
+        c.color = {1.0f, 0.35f, 0.3f, 1.0f};
+    }
+    hud.apply_commands(lines);
+}
+
+} // namespace
 
 namespace {
 
@@ -510,6 +536,7 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
             quit_requested = quit_requested || scripts->quit_requested(); // ctx.quit()
         }
         if (play) hud.apply_commands(play->take_hud_commands(fb_h));
+        if (auto* reloader = runtime.hot_reloader()) show_reload_errors(*reloader, hud, fb_h);
         if (frontend) frontend->after_steps(); // the script may have ended the game: drops its session and HUD
         sequence_overlay.update(runtime, hud, frontend ? frontend->locale() : std::string("ko")); // item 239
         quit_requested = quit_requested || (driver && driver->quit_requested());

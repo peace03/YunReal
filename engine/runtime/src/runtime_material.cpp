@@ -156,6 +156,9 @@ std::array<f32, 6> uv_matrix_of(const UvTransformDoc& t) {
 }
 
 void reload_entry(CacheEntry& entry, const std::filesystem::path& scene_dir) {
+    // A half-written or broken file keeps the last good version on screen.
+    std::optional<CacheEntry> previous;
+    if (entry.parsed) previous = entry;
     entry.issues.clear();
     entry.parsed = false;
     entry.doc = {};
@@ -172,7 +175,13 @@ void reload_entry(CacheEntry& entry, const std::filesystem::path& scene_dir) {
     const std::string text((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
     if (glz::read<glz::opts{.error_on_unknown_keys = false}>(entry.doc, text)) {
         entry.doc = {};
-        warn_texture(entry.resolved, "is not valid material JSON; mesh defaults are used");
+        warn_texture(entry.resolved, previous ? "is not valid material JSON; the last good version stays"
+                                              : "is not valid material JSON; mesh defaults are used");
+        if (previous) {
+            const auto mtime = entry.mtime;
+            entry = std::move(*previous);
+            entry.mtime = mtime;
+        }
         return;
     }
     const auto issue = [&](const std::string& code, const std::string& slot, const std::string& path,
@@ -518,6 +527,26 @@ void advance_material_cache_frame() noexcept {
 std::vector<std::string> material_diagnostics() {
     std::scoped_lock lock(material_detail::g_cache_mutex);
     return material_detail::g_diagnostics;
+}
+
+std::vector<std::filesystem::path> material_files() {
+    std::scoped_lock lock(material_detail::g_cache_mutex);
+    std::vector<std::filesystem::path> out;
+    for (const auto& [key, entry] : material_detail::g_cache) {
+        if (!entry.resolved.empty()) out.push_back(entry.resolved);
+    }
+    return out;
+}
+
+std::string check_material_file(const std::filesystem::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    if (!in) return "cannot read the file";
+    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    material_detail::MaterialDoc doc;
+    if (const auto error = glz::read<glz::opts{.error_on_unknown_keys = false}>(doc, text)) {
+        return glz::format_error(error, text);
+    }
+    return {};
 }
 
 void invalidate_material_cache() {

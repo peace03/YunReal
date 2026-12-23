@@ -136,6 +136,27 @@ std::optional<std::string> relative_to(const std::filesystem::path& path, const 
 
 std::function<void()> test_hook_after_compile; // detail::set_shader_cache_test_hook
 
+std::mutex observer_mutex;
+ShaderCompileObserver compile_observer;
+
+void add_dependency(CompiledShader& shader, const std::filesystem::path& path) {
+    std::error_code ec;
+    auto abs = std::filesystem::absolute(path, ec).lexically_normal();
+    if (!ec && std::ranges::find(shader.dependencies, abs) == shader.dependencies.end()) {
+        shader.dependencies.push_back(std::move(abs));
+    }
+}
+
+void notify_observer(const ShaderCompileDesc& desc, const CompiledShader& shader) {
+    if (!desc.observe) return;
+    ShaderCompileObserver observer;
+    {
+        std::scoped_lock lock(observer_mutex);
+        observer = compile_observer;
+    }
+    if (observer) observer(desc, shader);
+}
+
 /// Session file system: plain OS reads, recording what every loadFile() returned.
 class RecordingFileSystem final : public ISlangFileSystem {
 public:
@@ -390,7 +411,11 @@ public:
             for (const CacheDir* c : {&m_writable, &m_read_only}) {
                 if (c->dir.empty()) continue;
                 const std::string k = entry_key(*c, *key, src_dir);
-                if (auto hit = lookup(entry_path(*c, k), k, src_dir)) return std::move(*hit);
+                if (auto hit = lookup(entry_path(*c, k), k, src_dir)) {
+                    add_dependency(*hit, src_path);
+                    notify_observer(desc, *hit);
+                    return std::move(*hit);
+                }
             }
         }
 
@@ -407,6 +432,13 @@ public:
             if (test_hook_after_compile) test_hook_after_compile();
             const std::string k = entry_key(m_writable, *key, src_dir);
             store(entry_path(m_writable, k), k, src_dir, file_system.reads, *compiled);
+        }
+        if (compiled) {
+            add_dependency(*compiled, src_path);
+            for (const auto& r : file_system.reads) {
+                if (r.hash) add_dependency(*compiled, r.path);
+            }
+            notify_observer(desc, *compiled);
         }
         return compiled;
     }
@@ -463,6 +495,7 @@ private:
             if (probe_file(src_dir / path_from_utf8(m.rel)).kind != Probe::Kind::Absent) return std::nullopt;
         }
         entry->shader.from_cache = true;
+        for (const auto& f : entry->files) add_dependency(entry->shader, src_dir / path_from_utf8(f.rel));
         return std::move(entry->shader);
     }
 
@@ -752,6 +785,11 @@ void set_shader_cache_test_hook(std::function<void()> hook) {
     test_hook_after_compile = std::move(hook);
 }
 } // namespace detail
+
+void set_shader_compile_observer(ShaderCompileObserver observer) {
+    std::scoped_lock lock(observer_mutex);
+    compile_observer = std::move(observer);
+}
 
 std::filesystem::path default_shader_cache_dir() {
 #ifdef _WIN32

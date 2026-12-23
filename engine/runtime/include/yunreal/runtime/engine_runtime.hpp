@@ -48,6 +48,10 @@ namespace yr::script {
 class IScriptEngine;
 }
 
+namespace yr::hot_reload {
+class HotReloader;
+}
+
 namespace yr::runtime {
 
 /// Configuration for initializing EngineRuntime (headless or windowed).
@@ -98,6 +102,9 @@ struct RuntimeConfig {
     bool compute_pipeline_journal = false;
     /// Jolt body capacity (streamed worlds hold many static colliders).
     u32 physics_max_bodies = 8192;
+    /// Phase G2-b: > 0 turns on asset hot reload (shaders, textures, materials, narrative graphs) with
+    /// this debounce in ms (clamped to 50-150). 0 = off: nothing is watched or recorded.
+    u32 asset_hot_reload_debounce_ms = 0;
 };
 
 /// ECR-G09 World Partition streaming counters (EngineRuntime::streaming_stats).
@@ -346,6 +353,10 @@ public:
 
     /// Polls watched scene and script files for live hot-reload updates.
     [[nodiscard]] Result<void> poll_hot_reload();
+
+    /// The asset hot reloader (RuntimeConfig::asset_hot_reload_debounce_ms), pumped by render_frame();
+    /// nullptr when off. Hosts register their own groups and remove them before their objects die.
+    [[nodiscard]] hot_reload::HotReloader* hot_reloader() noexcept;
 
     /// Deterministically advances scripts, Jolt physics, ozz-animation, miniaudio, and ECS.
     [[nodiscard]] Result<SimStepResult> step_simulation(u32 steps = 1,

@@ -43,6 +43,7 @@ add_subdirectory(engine/rhi)
 add_subdirectory(engine/ecs)
 add_subdirectory(engine/coro)      # item 221
 add_subdirectory(engine/inspector) # item 229
+add_subdirectory(engine/hot_reload) # Phase G2-b
 
 # Layer 2: AAA Subsystems
 add_subdirectory(engine/asset)

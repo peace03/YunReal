@@ -77,6 +77,7 @@ runtime::RuntimeConfig make_runtime_config(const PlayerOptions& opts,
     cfg.rt_gi_half_res = opts.rt_gi_half_res;
     cfg.enable_particles = true;
     cfg.enable_hot_reload = !headless;
+    cfg.asset_hot_reload_debounce_ms = headless ? 0u : opts.hot_reload_ms;
     cfg.width = width;
     cfg.height = height;
     cfg.fixed_dt = opts.fixed_dt;
