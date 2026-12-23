@@ -316,3 +316,12 @@ Every rendering milestone saves golden reference PNGs under `tests/visual_golden
 - `trigger.teleport`: `entity`, `position`, optional `yaw_deg`. 열린 쌍에 Exit(teleport)를 먼저 냅니다.
 
 AI가 만들고 사람이 고치는 순서: 파일 작성 → `sequence.validate` → `sequence.play {paused, watch}` → `sequence.control seek`와 `render.capture_aov`로 확인 → 파일 저장(자동 반영) → 사람은 `director.luau`에서 스크럽.
+
+## 13. AnimGraph·노티파이 도구 (`anim_graph.*`, Phase G3-a)
+
+`engine/runtime/src/runtime_anim_graph.cpp` (`yr_anim`, `ozz-animation v0.17.0`). 기본 꺼짐(연결하지 않은 `SkinnedCharacter`는 기존 `CharacterAnimator` 경로를 그대로 실행해 0비용·0픽셀 차이). 스키마는 `schemas/yun.anim_graph.schema.json`.
+
+- `anim_graph.attach`: `entity`(비우면 모든 활성 캐릭터), optional `graph_json`(비우면 휴머노이드 기본 1D/2D·상체 마스크·IK·노티파이 그래프), `iframe_interval_sec`(기본 `0.5`), `extract_root_motion`(기본 `true`), `root_motion_enabled`(기본 `false`), `optimize`.
+- `anim_graph.set`: `entity`, optional `state`, `transition_sec`, `transition_mode`(`quintic`/`spring`/`crossfade`), `speed`, `strafe_x`, `strafe_y`, `upper_weight`, `seek_time_s`, `seek_emit_notifies`, `root_motion_enabled`, `two_bone_ik`(`name`/`enabled`/`target`/`pole`/`weight`/`soften`), `aim_ik`(`name`/`enabled`/`target`/`weight`), `clear_notifies`.
+- `anim_graph.status`: `entity`, optional `after_serial`. 활성 상태, 시각/비율, 이너셜라이제이션 진행률·최대 관절 회전 변화(deg/frame), IK 도달 여부·오차(m·deg), 루트 모션 델타/누적 이동량, `hit_window_active` 상태, `after_serial` 이후 발생한 상승/하강 에지 노티파이 목록(`footstep`/`vfx`/`hit_window`/`audio`/`custom`)을 반환합니다.
+- `anim_graph.detach`: `entity`에서 AnimGraph를 분리하고 기본 `CharacterAnimator`로 복귀합니다.
