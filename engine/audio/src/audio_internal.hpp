@@ -1,7 +1,7 @@
 #pragma once
 
 // Shared AudioEngine::Impl for the audio_*.cpp files.
-// miniaudio.h is header-only here; MINIAUDIO_IMPLEMENTATION lives in audio_engine.cpp.
+// miniaudio.h is header-only here; MINIAUDIO_IMPLEMENTATION lives in backend_miniaudio.cpp.
 //
 // Item 175 single pipeline: update() = gather (calling thread, ECS -> FrameInput, audio_gather.cpp)
 // + apply (FrameInput -> voices / nodes). Synchronous mode applies inline; the async pipeline
@@ -11,6 +11,7 @@
 
 #include "yunreal/audio/acoustics.hpp"
 #include "yunreal/audio/audio_engine.hpp"
+#include "yunreal/audio/mixer.hpp"
 #include "yunreal/audio/procedural.hpp"
 #include "yunreal/core/rng.hpp"
 
@@ -26,6 +27,7 @@
 #include <atomic>
 #include <cmath>
 #include <limits>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -38,6 +40,9 @@ namespace yr::audio {
 
 inline constexpr u64 kNoEnd = (std::numeric_limits<u64>::max)();
 inline constexpr u32 kLazyBit = 0x80000000u; // VoiceHandle.index of an async (lazy) handle
+inline constexpr u32 kCueBit = 0x40000000u;  // VoiceHandle.index of a SoundCue (mixer instance)
+inline constexpr u32 kCueIdMask = 0x3FFFFFFFu;
+inline bool is_cue(VoiceHandle h) { return (h.index & (kLazyBit | kCueBit)) == kCueBit; }
 
 inline bool finite_v(const Vec3& v) {
     return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
@@ -61,6 +66,12 @@ void destroy_proc_source(ProcSource* src);
 /// Item 219: a one-shot source over a streaming synthesized voice (mono, played as `channels`).
 [[nodiscard]] Result<std::unique_ptr<ProcSource>> make_synth_source(std::unique_ptr<SynthVoice> voice, u32 rate, u32 channels);
 
+struct MixNodes; // audio_mixer.cpp
+struct MixNodesDeleter {
+    void operator()(MixNodes* n) const;
+};
+[[nodiscard]] ma_node* hrtf_base(HrtfNode& n);
+
 struct HrtfDeleter {
     void operator()(HrtfNode* n) const;
 };
@@ -77,6 +88,8 @@ struct Voice {
     bool has_lpf = false;
     bool is_tone = false;
     bool alive = false;
+    bool dying = false;  // mixer on: stop() fades out for a few ms before the slot is reused
+    Bus mix_bus = Bus::Sfx;
     u32 generation = 1;
     u64 end_frame = kNoEnd; // engine time at which a finite tone is finished
 
@@ -225,6 +238,7 @@ struct FrameInput {
     std::vector<AcousticBox> geometry_boxes; // static box Colliders (when geometry_changed)
     std::shared_ptr<const std::vector<AcousticMesh>> geometry_meshes; // ECR-A01 (when geometry_changed)
     bool geometry_changed = false;
+    std::vector<Mixer::Probe> cue_probes; // SoundCues that need an acoustic path
 
     void clear_transient() {
         dt = 0.0f;
@@ -262,7 +276,14 @@ struct GameSide {
         bool occlusion_enabled = false;
         u8 proc_kind = 0; // 0 none, else 1 + preset index
         f32 stride = 0.75f;
+        std::string cue_clip; // "cue:.." sources: played by the mixer, never an engine voice
+        CueInstanceId cue_id = 0;
+        f32 cue_volume = 1.0f, cue_pitch = 1.0f;
     };
+    std::unordered_map<u64, bool> cue_requests; // set_ecs_voice_playing before the first gather
+    bool mixer_failed = false;
+    f32 probe_timer = 0.0f;
+    u32 probe_cursor = 0;
     std::unordered_map<u64, SourceMirror> sources;
     std::unordered_map<u64, u64> layers;   // entity -> frame seen
     std::unordered_map<u64, u64> oneshots; // entity -> frame seen
@@ -341,7 +362,36 @@ struct AudioEngine::Impl {
     std::unique_ptr<FrameInput> sync_frame; // reused by synchronous updates
     std::unique_ptr<AsyncPipeline, AsyncPipelineDeleter> async;
 
+    // Phase G3-b (audio_mixer.cpp). `mixer`, cue_* and game_listener belong to the calling thread.
+    std::unique_ptr<IAudioBackend> device;
+    std::unique_ptr<MixNodes, MixNodesDeleter> mix_nodes;
+    std::unique_ptr<Mixer> mixer;
+    std::atomic<MixNodes*> routing{nullptr};
+    std::atomic<Mixer*> live_mixer{nullptr};
+    bool voices_routed = false; // applying thread
+    u32 cue_path_cursor = 0;    // applying thread
+    ListenerState game_listener;
+    std::map<std::string, CuePcmLoader> cue_loaders;
+    std::vector<std::pair<std::string, std::filesystem::path>> cue_files;
+    // Render thread.
+    Mixer* block_mixer = nullptr; // set while the graph is read for a mixer block
+    std::array<f32, kMixBlock * 2> fifo{};
+    u32 fifo_left = 0;
+
     ~Impl() { shutdown(); }
+
+    [[nodiscard]] Result<void> enable_mixer(const MixerDesc& d);
+    void render(f32* out, u32 frames); ///< render thread
+    void route_to_bus(Voice& v);
+    void sync_bus_routing();
+    [[nodiscard]] ma_node* env_input();
+    [[nodiscard]] Result<void> ensure_cue(std::string_view clip);
+    [[nodiscard]] Result<VoiceHandle> play_cue(std::string_view clip, const VoiceDesc& d);
+    bool set_cue_playing(u64 entity, bool playing); ///< false: not a known cue source
+    /// True when the source is a cue (nothing goes to the applying thread).
+    bool gather_cue(u64 entity, const ecs::AudioSource& src, const Vec3& pos, GameSide::SourceMirror& mir, bool fresh);
+    void update_mixer(FrameInput& in);
+    void update_cue_paths(const FrameInput& in);
 
     void shutdown();
     static void release(Voice& v);

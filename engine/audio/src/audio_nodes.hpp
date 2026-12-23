@@ -8,6 +8,7 @@
 // Parameters are written by the update/audio thread and read by the mixing thread at block start.
 
 #include "audio_internal.hpp"
+#include "hrtf_kernel.hpp"
 
 #include <array>
 #include <atomic>
@@ -19,14 +20,7 @@ struct HrtfNode {
     std::atomic<f32> azimuth_rad{0.0f};   // 0 front, +pi/2 right
     std::atomic<f32> elevation_rad{0.0f}; // +pi/2 up
     f32 rate = 48000.0f;
-    // State (mixing thread only).
-    std::array<f32, 64> hist{};
-    std::array<f32, 64> pinna_hist{};
-    u32 pos = 0;
-    bool primed = false;
-    std::array<f32, 5> tau{};    // pinna delays (samples)
-    std::array<f32, 2> itd{};    // per-ear delay (samples)
-    std::array<f32, 2> x1{}, y1{};
+    HrtfKernel kernel; // state, mixing thread only
 };
 
 [[nodiscard]] ma_result hrtf_node_init(ma_node_graph* graph, u32 sample_rate, HrtfNode* node);

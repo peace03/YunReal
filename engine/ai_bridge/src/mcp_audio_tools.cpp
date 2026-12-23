@@ -62,6 +62,7 @@ struct ListenerParams {
     std::optional<bool> acoustics;
     std::optional<bool> binaural;
     std::optional<u32> acoustic_rays;
+    std::optional<bool> mixer;
 };
 
 struct ListenerResponse {
@@ -71,6 +72,7 @@ struct ListenerResponse {
     bool acoustics = false;
     bool binaural = false;
     u32 acoustic_rays = 16;
+    bool mixer = false;
 };
 
 struct PreviewParams {
@@ -188,9 +190,10 @@ void register_audio_tools(IMcpToolRegistry& registry, const McpEngineHooks& hook
             .description = "Switches the 2026 audio options on the active AudioListener: async_pipeline (audio "
                            "thread + lazy voices), acoustics (ray-traced occlusion / diffraction / early "
                            "reflections / geometric reverb over static box Colliders), binaural (HRTF headphones), "
-                           "acoustic_rays (4-64). All off by default.",
+                           "acoustic_rays (4-64), mixer (bus mixer: ducking, snapshots, SoundCue clips \"cue:<name>\", "
+                           "-1 dBTP limiter; stays on until the engine restarts). All off by default.",
             .input_schema_json =
-                R"({"type":"object","properties":{"async_pipeline":{"type":"boolean"},"acoustics":{"type":"boolean"},"binaural":{"type":"boolean"},"acoustic_rays":{"type":"integer","minimum":4,"maximum":64}}})",
+                R"({"type":"object","properties":{"async_pipeline":{"type":"boolean"},"acoustics":{"type":"boolean"},"binaural":{"type":"boolean"},"acoustic_rays":{"type":"integer","minimum":4,"maximum":64},"mixer":{"type":"boolean"}}})",
         },
         [&world, hooks](std::string_view params_json) -> Result<std::string> {
             auto p = parse_params<ListenerParams>(params_json.empty() ? "{}" : params_json, "audio.configure_listener");
@@ -207,12 +210,14 @@ void register_audio_tools(IMcpToolRegistry& registry, const McpEngineHooks& hook
             if (p->acoustics) l.acoustics = *p->acoustics;
             if (p->binaural) l.binaural = *p->binaural;
             if (p->acoustic_rays) l.acoustic_rays = std::clamp(*p->acoustic_rays, 4u, 64u);
+            if (p->mixer) l.mixer = *p->mixer;
             target.set<ecs::AudioListener>(l);
             auto out = to_json(ListenerResponse{.entity = std::string(target.name().c_str()),
                                                 .async_pipeline = l.async_pipeline,
                                                 .acoustics = l.acoustics,
                                                 .binaural = l.binaural,
-                                                .acoustic_rays = l.acoustic_rays});
+                                                .acoustic_rays = l.acoustic_rays,
+                                                .mixer = l.mixer});
             if (out && hooks.on_live_sync) hooks.on_live_sync("audio.configure_listener", *out);
             return out;
         });

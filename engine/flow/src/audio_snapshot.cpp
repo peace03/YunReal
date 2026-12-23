@@ -1,5 +1,7 @@
 #include "yunreal/flow/audio_snapshot.hpp"
 
+#include "yunreal/audio/mixer.hpp"
+
 #include <algorithm>
 #include <cmath>
 
@@ -114,6 +116,18 @@ Result<void> AudioSnapshotController::apply(const AudioSnapshot& snapshot) {
 
 void AudioSnapshotController::push_to_engine() {
     if (!engine_) return;
+    if (audio::Mixer* mixer = engine_->mixer()) {
+        // Bus mixer on: the user's sliders go to their buses and the screen picks a mix snapshot
+        // (interpolated, with a real low-pass) instead of scaling the master.
+        engine_->set_master_volume(current_.muted ? 0.0f : user_master_);
+        mixer->set_bus_volume(audio::Bus::Bgm, user_music_);
+        mixer->set_bus_volume(audio::Bus::Sfx, user_sfx_);
+        mixer->set_bus_volume(audio::Bus::Ambient, user_sfx_);
+        mixer->set_bus_volume(audio::Bus::Voice, user_voice_);
+        (void)mixer->set_snapshot(current_.name == "pause" ? "pause" : "explore"); // absent from a custom mix: keep the current one
+        for (const auto& [k, v] : current_.ambience_params) engine_->set_ambience_parameter(k, v);
+        return;
+    }
     engine_->set_master_volume(effective_master_volume());
     engine_->set_ambience_parameter("flow_lowpass_hz", current_.lowpass_hz);
     engine_->set_ambience_parameter("flow_music_gain", user_music_ * current_.music_scale);

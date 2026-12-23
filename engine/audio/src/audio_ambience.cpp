@@ -76,7 +76,7 @@ Result<void> AudioEngine::Impl::update_ambience(const FrameInput& in, f32 dt) {
         if (v == nullptr) {
             if (st.failed || cfg.clip.empty()) continue;
             // Starts at the target gain; volume 0 keeps running so the loop phase is preserved.
-            VoiceDesc d{.volume = 0.0f, .looping = true, .spatial = false};
+            VoiceDesc d{.volume = 0.0f, .looping = true, .spatial = false, .bus = Bus::Ambient};
             Result<VoiceHandle> r = cfg.clip.starts_with("tone:") || cfg.clip.starts_with("proc:")
                                         ? play_any(cfg.clip, {}, d)
                                         : play_file(cfg.path.empty() ? resolve(cfg.clip) : cfg.path, d,
@@ -153,7 +153,8 @@ Result<void> AudioEngine::Impl::update_ambience(const FrameInput& in, f32 dt) {
             const std::string& clip = cfg.clips[idx];
             VoiceDesc d{.position = listener.position + Vec3(std::cos(angle), 0.0f, std::sin(angle)) * radius,
                         .volume = (std::max)(shot.volume, 0.0f),
-                        .pitch = pitch};
+                        .pitch = pitch,
+                        .bus = Bus::Ambient};
             Result<VoiceHandle> r = make_error(ErrorCode::NotFound, "Ambient one-shot clip failed to load.", clip);
             if (clip.starts_with("tone:")) {
                 r = play_tone(std::strtof(clip.c_str() + 5, nullptr), 0.25f, d);

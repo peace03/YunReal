@@ -7,6 +7,8 @@
 
 #include "yunreal/audio_gen/wav_gate.hpp"
 
+#include "yunreal/audio/loudness.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <array>
@@ -18,113 +20,6 @@ namespace yr::audio_gen {
 namespace {
 
 [[nodiscard]] f32 to_db(f64 v) { return v > 1e-12 ? static_cast<f32>(20.0 * std::log10(v)) : -120.0f; }
-
-struct Biquad {
-    f64 b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0;
-    f64 z1 = 0, z2 = 0;
-    f64 run(f64 x) {
-        const f64 y = b0 * x + z1;
-        z1 = b1 * x - a1 * y + z2;
-        z2 = b2 * x - a2 * y;
-        return y;
-    }
-};
-
-// BS.1770 K-weighting designed for any rate (pre-filter shelf + RLB high-pass).
-[[nodiscard]] std::array<Biquad, 2> k_weighting(f64 fs) {
-    std::array<Biquad, 2> f{};
-    {
-        const f64 g = 3.99984385397, fc = 1681.974450955533, q = 0.7071752369554196;
-        const f64 a = std::pow(10.0, g / 40.0), w0 = 2.0 * std::numbers::pi * fc / fs;
-        const f64 alpha = std::sin(w0) / (2.0 * q), cw = std::cos(w0), sa = 2.0 * std::sqrt(a) * alpha;
-        const f64 a0 = (a + 1) - (a - 1) * cw + sa;
-        f[0].b0 = a * ((a + 1) + (a - 1) * cw + sa) / a0;
-        f[0].b1 = -2 * a * ((a - 1) + (a + 1) * cw) / a0;
-        f[0].b2 = a * ((a + 1) + (a - 1) * cw - sa) / a0;
-        f[0].a1 = 2 * ((a - 1) - (a + 1) * cw) / a0;
-        f[0].a2 = ((a + 1) - (a - 1) * cw - sa) / a0;
-    }
-    {
-        const f64 fc = 38.13547087602444, q = 0.5003270373238773;
-        const f64 w0 = 2.0 * std::numbers::pi * fc / fs, alpha = std::sin(w0) / (2.0 * q), cw = std::cos(w0);
-        const f64 a0 = 1 + alpha;
-        f[1].b0 = (1 + cw) / 2 / a0;
-        f[1].b1 = -(1 + cw) / a0;
-        f[1].b2 = (1 + cw) / 2 / a0;
-        f[1].a1 = -2 * cw / a0;
-        f[1].a2 = (1 - alpha) / a0;
-    }
-    return f;
-}
-
-[[nodiscard]] f32 integrated_loudness(const audio::PcmSnapshot& pcm, usize frames) {
-    const u32 ch = pcm.channels;
-    std::vector<f64> z(frames, 0.0); // sum over channels of K-weighted squares
-    for (u32 c = 0; c < (std::min)(ch, 2u); ++c) {
-        auto k = k_weighting(pcm.sample_rate);
-        for (usize i = 0; i < frames; ++i) {
-            const f64 y = k[1].run(k[0].run(pcm.samples[i * ch + c]));
-            z[i] += y * y;
-        }
-    }
-    const usize block = static_cast<usize>(0.4 * pcm.sample_rate);
-    const usize hop = block / 4;
-    std::vector<f64> blocks;
-    if (frames < block) {
-        f64 s = 0.0;
-        for (f64 v : z) s += v;
-        if (frames > 0) blocks.push_back(s / static_cast<f64>(frames));
-    } else {
-        for (usize start = 0; start + block <= frames; start += hop) {
-            f64 s = 0.0;
-            for (usize i = start; i < start + block; ++i) s += z[i];
-            blocks.push_back(s / static_cast<f64>(block));
-        }
-    }
-    const auto lufs = [](f64 ms) { return -0.691 + 10.0 * std::log10((std::max)(ms, 1e-20)); };
-    f64 sum = 0.0;
-    usize n = 0;
-    for (f64 b : blocks) {
-        if (lufs(b) > -70.0) { sum += b; ++n; }
-    }
-    if (n == 0) return -120.0f;
-    const f64 rel = lufs(sum / static_cast<f64>(n)) - 10.0;
-    sum = 0.0;
-    n = 0;
-    for (f64 b : blocks) {
-        if (lufs(b) > -70.0 && lufs(b) > rel) { sum += b; ++n; }
-    }
-    return n == 0 ? -120.0f : static_cast<f32>(lufs(sum / static_cast<f64>(n)));
-}
-
-// 4x oversampled peak (12 taps per phase, Hann windowed sinc), all channels.
-[[nodiscard]] f64 true_peak(const audio::PcmSnapshot& pcm, usize frames) {
-    constexpr int kTaps = 12, kOver = 4;
-    std::array<std::array<f64, kTaps>, kOver> h{};
-    for (int p = 1; p < kOver; ++p) {
-        const f64 frac = static_cast<f64>(p) / kOver;
-        for (int t = 0; t < kTaps; ++t) {
-            const f64 x = static_cast<f64>(t - kTaps / 2 + 1) - frac; // distance to the tap
-            const f64 sinc = std::abs(x) < 1e-9 ? 1.0 : std::sin(std::numbers::pi * x) / (std::numbers::pi * x);
-            const f64 w = 0.5 + 0.5 * std::cos(std::numbers::pi * x / (kTaps / 2));
-            h[p][t] = sinc * w;
-        }
-    }
-    const u32 ch = pcm.channels;
-    f64 peak = 0.0;
-    for (usize i = 0; i < frames; ++i) {
-        for (u32 c = 0; c < ch; ++c) {
-            peak = (std::max)(peak, static_cast<f64>(std::abs(pcm.samples[i * ch + c])));
-            if (i + kTaps / 2 >= frames || i < kTaps / 2) continue;
-            for (int p = 1; p < kOver; ++p) {
-                f64 acc = 0.0;
-                for (int t = 0; t < kTaps; ++t) acc += h[p][t] * pcm.samples[(i + t - kTaps / 2 + 1) * ch + c];
-                peak = (std::max)(peak, std::abs(acc));
-            }
-        }
-    }
-    return peak;
-}
 
 void fft(std::vector<std::complex<f64>>& a) {
     const usize n = a.size();
@@ -295,8 +190,9 @@ WavGateReport verify_pcm(const audio::PcmSnapshot& pcm, const WavGateOptions& op
         }
     }
 
-    r.loudness_lufs = integrated_loudness(pcm, frames);
-    r.true_peak_dbtp = to_db(true_peak(pcm, frames));
+    const std::span<const f32> used(pcm.samples.data(), frames * pcm.channels);
+    r.loudness_lufs = audio::integrated_lufs(used, pcm.channels, pcm.sample_rate);
+    r.true_peak_dbtp = to_db(audio::true_peak(used, pcm.channels));
     r.spectral_flatness = spectral_flatness(mono, pcm.sample_rate);
     bool seam_broken = false;
     if (options.loop) judge_seam(pcm, frames, mono, lim, r, seam_broken);

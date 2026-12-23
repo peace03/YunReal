@@ -37,12 +37,10 @@ Result<void> AudioEngine::initialize(const AudioEngineDesc& desc) {
     ma_engine_config cfg = ma_engine_config_init();
     cfg.channels = desc.channels;
     cfg.sampleRate = desc.sample_rate;
-    cfg.noDevice = desc.backend == AudioBackend::Null ? MA_TRUE : MA_FALSE;
+    cfg.noDevice = MA_TRUE; // the output belongs to IAudioBackend
     const ma_result r = ma_engine_init(&cfg, &m.engine);
     if (r != MA_SUCCESS) {
-        return make_error(desc.backend == AudioBackend::Null ? ErrorCode::Unknown
-                                                             : ErrorCode::UnsupportedFeature,
-                          "ma_engine_init failed.", ma_result_description(r));
+        return make_error(ErrorCode::Unknown, "ma_engine_init failed.", ma_result_description(r));
     }
     m.desc = desc;
     m.options = desc.options;
@@ -51,6 +49,24 @@ Result<void> AudioEngine::initialize(const AudioEngineDesc& desc) {
     m.stats = {};
     m.apply_engine_volume();
     m.init_env_bus(); // 실패 시 bus 없이 기존(endpoint 직결) 경로로 동작
+    if (desc.options.mixer) {
+        if (auto mixer = m.enable_mixer(desc.mixer); !mixer) {
+            m.shutdown();
+            return mixer;
+        }
+    }
+    m.device = desc.backend_factory                    ? desc.backend_factory()
+               : desc.backend == AudioBackend::Null ? create_null_backend()
+                                                    : create_miniaudio_backend();
+    Result<void> opened = make_error(ErrorCode::InvalidArgument, "backend_factory returned no backend.");
+    if (m.device) {
+        opened = m.device->open({.sample_rate = desc.sample_rate, .channels = desc.channels},
+                                [](void* user, f32* out, u32 frames) { static_cast<Impl*>(user)->render(out, frames); }, &m);
+    }
+    if (!opened) {
+        m.shutdown();
+        return opened;
+    }
     return {};
 }
 
@@ -77,6 +93,10 @@ void AudioEngine::shutdown() {
 
 void AudioEngine::set_listener(const ListenerState& l) {
     Impl& m = *impl_;
+    if (m.initialized && finite_v(l.position) && finite_v(l.forward) && finite_v(l.up)) {
+        m.game_listener = l;
+        if (m.mixer) m.mixer->set_listener(l.position, l.forward, l.up, m.options.binaural);
+    }
     if (!m.initialized || !finite_v(l.position) || !finite_v(l.forward) || !finite_v(l.up) ||
         !finite_v(l.velocity)) {
         return; // 비유한 값은 무시
@@ -131,6 +151,10 @@ Result<void> AudioEngine::set_voice_position(VoiceHandle voice, const Vec3& p) {
     if (!finite_v(p)) {
         return make_error(ErrorCode::InvalidArgument, "Voice position must be finite.");
     }
+    if (is_cue(voice) && impl_->mixer) {
+        impl_->mixer->set_position(voice.index & kCueIdMask, p);
+        return {};
+    }
     if (FrameInput* f = impl_->command_frame()) {
         Command c;
         c.kind = Command::Kind::SetPosition;
@@ -152,6 +176,10 @@ Result<void> AudioEngine::set_voice_position(VoiceHandle voice, const Vec3& p) {
 Result<void> AudioEngine::set_voice_volume(VoiceHandle voice, f32 volume) {
     if (!std::isfinite(volume) || volume < 0.0f) {
         return make_error(ErrorCode::InvalidArgument, "Voice volume must be finite and >= 0.");
+    }
+    if (is_cue(voice) && impl_->mixer) {
+        impl_->mixer->set_volume(voice.index & kCueIdMask, volume);
+        return {};
     }
     if (FrameInput* f = impl_->command_frame()) {
         Command c;
@@ -179,6 +207,10 @@ std::optional<f32> AudioEngine::voice_time(VoiceHandle voice) const {
 }
 
 void AudioEngine::stop(VoiceHandle voice) {
+    if (is_cue(voice)) {
+        if (impl_->mixer) impl_->mixer->stop(voice.index & kCueIdMask);
+        return;
+    }
     if (FrameInput* f = impl_->command_frame()) {
         Command c;
         c.kind = Command::Kind::Stop;
@@ -215,15 +247,10 @@ Result<PcmSnapshot> AudioEngine::render_pcm(u32 frame_count) {
 
 Result<void> AudioEngine::render_into(f32* out, u32 frame_count) {
     Impl& m = *impl_;
-    if (!m.initialized || m.desc.backend != AudioBackend::Null || out == nullptr) {
+    if (!m.initialized || !m.device || out == nullptr) {
         return make_error(ErrorCode::UnsupportedFeature, "render_into requires an initialized Null backend.");
     }
-    ma_uint64 read = 0;
-    const ma_result r = ma_engine_read_pcm_frames(&m.engine, out, frame_count, &read);
-    if (r != MA_SUCCESS && r != MA_AT_END) {
-        return make_error(ErrorCode::Unknown, "ma_engine_read_pcm_frames failed.", ma_result_description(r));
-    }
-    return {};
+    return m.device->pump(out, frame_count);
 }
 
 void AudioEngine::set_clip_resolver(ClipResolver resolver) {
@@ -240,6 +267,7 @@ void AudioEngine::set_clip_synthesizer(std::string scheme, ClipSynthesizer synth
 
 Result<VoiceHandle> AudioEngine::play_clip(std::string_view clip, const VoiceDesc& desc) {
     Impl& m = *impl_;
+    if (clip.starts_with("cue:")) return m.play_cue(clip, desc);
     if (FrameInput* f = m.command_frame()) {
         if (clip.starts_with("proc:")) {
             if (auto spec = parse_procedural_clip(clip); !spec) {

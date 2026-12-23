@@ -375,7 +375,7 @@ if(YR_ENABLE_PHASE3_SUBSYSTEMS)
     CPMAddPackage(
         NAME miniaudio
         GITHUB_REPOSITORY mackron/miniaudio
-        GIT_TAG 0.11.25
+        GIT_TAG 0.11.26
         DOWNLOAD_ONLY YES
     )
     if(miniaudio_ADDED AND NOT TARGET miniaudio::miniaudio)

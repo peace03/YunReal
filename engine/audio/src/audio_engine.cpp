@@ -1,7 +1,6 @@
 #ifdef _MSC_VER
 #pragma warning(push, 0)
 #endif
-#define MINIAUDIO_IMPLEMENTATION
 #include <miniaudio.h>
 #ifdef _MSC_VER
 #pragma warning(pop)
@@ -64,6 +63,11 @@ void AudioEngine::Impl::shutdown() {
     if (!initialized) {
         return;
     }
+    if (device) device->close(); // no render call from here on
+    device.reset();
+    live_mixer.store(nullptr);
+    routing.store(nullptr);
+    voices_routed = false;
     // 해제 순서: sound(→voice LPF) → 프로토타입 → 버스 노드 → engine.
     for (auto& v : voices) {
         release(*v);
@@ -79,6 +83,10 @@ void AudioEngine::Impl::shutdown() {
         }
     }
     prototypes.clear();
+    mix_nodes.reset();
+    mixer.reset();
+    cue_files.clear();
+    fifo_left = 0;
     bus.reset();
     ma_engine_uninit(&engine);
     initialized = false;
@@ -106,6 +114,7 @@ void AudioEngine::Impl::release(Voice& v) {
         v.hrtf.reset();
         v.proc.reset();
         v.alive = false;
+        v.dying = false;
     }
 }
 
@@ -127,8 +136,8 @@ std::optional<u32> AudioEngine::Impl::acquire_slot() {
     for (u32 i = 0; i < voices.size(); ++i) {
         Voice& v = *voices[i];
         if (v.alive && finished(v)) {
+            if (!v.dying) ++v.generation;
             release(v);
-            ++v.generation;
             free_slots.push_back(i);
         }
     }
@@ -175,7 +184,9 @@ void AudioEngine::Impl::configure(Voice& v, const VoiceDesc& d) {
     v.occlusion_target = 0.0f;
     v.occlusion_timer = 0.0f;
     v.occlusion_sampled = false;
+    v.mix_bus = d.bus;
     route_voice(v, d);
+    route_to_bus(v);
 }
 
 void AudioEngine::Impl::set_volume(Voice& v, f32 volume) {
@@ -419,8 +430,15 @@ void AudioEngine::Impl::stop(VoiceHandle h) {
     if (v == nullptr) {
         return;
     }
+    ++v->generation; // the handle is dead either way
+    if (live_mixer.load(std::memory_order_relaxed) != nullptr) {
+        const u32 fade = desc.sample_rate * 3 / 1000;
+        ma_sound_set_fade_in_pcm_frames(&v->sound, -1.0f, 0.0f, fade);
+        v->end_frame = (std::min)(v->end_frame, ma_engine_get_time_in_pcm_frames(&engine) + fade + kMixBlock);
+        v->dying = true; // sync_bus_routing() frees the slot
+        return;
+    }
     release(*v);
-    ++v->generation;
     free_slots.push_back(h.index);
 }
 

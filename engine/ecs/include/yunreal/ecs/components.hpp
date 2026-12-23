@@ -1284,6 +1284,7 @@ struct AudioSource {
     bool occlusion_enabled = false;
     f32 occlusion_lpf_min_hz = 800.0f; // low-pass cutoff when fully occluded
     f32 occlusion_gain_db = -12.0f;    // gain when fully occluded
+    std::string bus;                   // bus mixer on: "sfx" (default) | "voice" | "ambient" | "bgm"
 };
 
 struct AudioListener {
@@ -1294,6 +1295,7 @@ struct AudioListener {
     bool acoustics = false;      // ray-traced occlusion / edge diffraction / early reflections / reverb
     bool binaural = false;       // HRTF headphone output for new spatial voices (off = stereo pan)
     u32 acoustic_rays = 16;      // listener rays per update (4-64), accumulated over time
+    bool mixer = false;          // bus mixer: ducking, snapshots, SoundCue, true-peak limiter (Phase G3-b)
 };
 
 /// Listener-driven reverb volume (axis-aligned around the Transform position; rotation/scale

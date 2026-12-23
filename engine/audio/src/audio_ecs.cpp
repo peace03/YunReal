@@ -206,6 +206,7 @@ Result<void> AudioEngine::Impl::apply(FrameInput& in) {
         ma_engine_listener_set_direction(&engine, 0, listener.forward.x, listener.forward.y, listener.forward.z);
         ma_engine_listener_set_world_up(&engine, 0, listener.up.x, listener.up.y, listener.up.z);
     }
+    sync_bus_routing();
     listener_volume = in.listener_volume;
     apply_engine_volume();
     if (in.geometry_changed) {
@@ -222,6 +223,7 @@ Result<void> AudioEngine::Impl::apply(FrameInput& in) {
         const f32 dt = std::isfinite(in.dt) ? std::clamp(in.dt, 0.0f, 1.0f) : 0.0f;
         update_motion(dt);
         update_acoustics(dt);
+        update_cue_paths(in);
         update_occlusion(dt, !in.options.async_pipeline);
         update_reverb(in, dt);
         ambience = update_ambience(in, dt);
@@ -242,6 +244,7 @@ Result<void> run_update(AudioEngine::Impl& m, ecs::World& world, f32 dt, bool fu
     Result<void> result{};
     if (FrameInput* f = m.command_frame()) {
         m.gather(world, dt, full, *f);
+        m.update_mixer(*f);
         const bool keep = f->options.async_pipeline;
         m.submit();
         if (!keep) m.stop_async(); // flushes, then later frames apply inline
@@ -250,6 +253,7 @@ Result<void> run_update(AudioEngine::Impl& m, ecs::World& world, f32 dt, bool fu
         FrameInput& sf = *m.sync_frame;
         sf.clear_all();
         m.gather(world, dt, full, sf);
+        m.update_mixer(sf);
         ++m.game.submitted;
         result = m.apply(sf);
         if (sf.options.async_pipeline) m.start_async();
@@ -272,6 +276,7 @@ Result<void> AudioEngine::update(ecs::World& world, f32 dt) {
 
 void AudioEngine::set_ecs_voice_playing(u64 entity_id, bool playing) {
     Impl& m = *impl_;
+    if (m.set_cue_playing(entity_id, playing)) return;
     Command c;
     c.kind = Command::Kind::SetEcsPlaying;
     c.entity = entity_id;
@@ -302,6 +307,7 @@ void AudioEngine::set_occlusion_query(OcclusionQuery query) {
 void AudioEngine::set_ambience_parameter(std::string_view name, f32 value) {
     if (!std::isfinite(value) || name.empty()) return;
     Impl& m = *impl_;
+    if (m.mixer) m.mixer->set_rtpc(name, value);
     if (FrameInput* f = m.command_frame()) {
         Command c;
         c.kind = Command::Kind::SetParameter;

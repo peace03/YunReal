@@ -1,6 +1,9 @@
 #pragma once
 
 #include "yunreal/audio/acoustics.hpp"
+#include "yunreal/audio/backend.hpp"
+#include "yunreal/audio/mixer_config.hpp"
+#include "yunreal/audio/sound_cue.hpp"
 #include "yunreal/core/handle.hpp"
 #include "yunreal/core/result.hpp"
 #include "yunreal/core/types.hpp"
@@ -11,10 +14,14 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace yr::audio {
+
+class Mixer;
 
 /// Maps a clip id (AudioSource::clip / ctx.playSound) to a playable file path.
 using ClipResolver = std::function<std::filesystem::path(std::string_view)>;
@@ -39,6 +46,9 @@ struct AudioOptions {
     /// HRTF binaural output (headphones) for spatial voices created while it is on; off = stereo pan.
     bool binaural = false;
     u32 acoustic_rays = 16; // listener rays per update, accumulated over time (4-64)
+    /// Bus mixer (Phase G3-b): buses, ducking, snapshots, SoundCue, dynamic music and a true-peak
+    /// limiter. Once on it stays on until shutdown(); a "cue:" clip switches it on by itself.
+    bool mixer = false;
 };
 struct AudioEngineDesc {
     AudioBackend backend = AudioBackend::Default;
@@ -48,6 +58,9 @@ struct AudioEngineDesc {
     u32 max_ambient_oneshots = 8; // AmbientOneShot voices beyond this are silently skipped
     u64 seed = 1;                 // AmbientOneShot RNG seed (deterministic schedule)
     AudioOptions options{};
+    MixerDesc mixer = default_mixer_desc(); // used when the mixer is switched on
+    /// Replaces the built-in device (console, platform API, capture). Empty = by `backend`.
+    std::function<std::unique_ptr<IAudioBackend>()> backend_factory;
 };
 
 /// Occlusion of the straight path listener -> source in [0, 1] (1 = fully blocked).
@@ -121,6 +134,7 @@ struct VoiceDesc {
     f32 occlusion_lpf_min_hz = 800.0f;
     f32 occlusion_gain_db = -12.0f;
     f32 start_s = 0.0f; ///< item 239: files start at this position (looping: wrapped); tone / proc ignore it
+    Bus bus = Bus::Sfx;  ///< used while the bus mixer is on
 };
 
 /// "inverse" | "linear" | "exponential" | "none" (unknown -> Inverse).
@@ -192,6 +206,21 @@ public:
     /// created on the audio thread and load errors only show up in the log/stats.
     [[nodiscard]] Result<VoiceHandle> play_clip(std::string_view clip, const VoiceDesc& desc = {});
 
+    // ---- Phase G3-b bus mixer (calling thread) ----
+    /// Switches the mixer on, or reconfigures it. Needs a stereo output.
+    [[nodiscard]] Result<void> enable_mixer(const MixerDesc& desc);
+    [[nodiscard]] Result<void> enable_mixer(); ///< with AudioEngineDesc::mixer; no-op when already on
+    [[nodiscard]] Mixer* mixer() const noexcept; ///< nullptr while it is off
+    /// "cue:<name>[?..]": play_clip() and AudioSource play SoundCue files found by the clip resolver.
+    /// This loads one ahead of its first use.
+    [[nodiscard]] Result<void> preload_cue(std::string_view clip);
+    /// Produces the PCM of "<scheme>:.." clips inside cues (offline synthesis); survives shutdown().
+    void set_cue_loader(std::string scheme, CuePcmLoader loader);
+    /// Cue id -> file, for hot reload.
+    [[nodiscard]] const std::vector<std::pair<std::string, std::filesystem::path>>& loaded_cue_files() const noexcept;
+    [[nodiscard]] BackendStats backend_stats() const;
+    [[nodiscard]] const char* backend_name() const;
+
     /// Starts/stops the ECS-managed voice of an AudioSource entity.
     void set_ecs_voice_playing(u64 entity_id, bool playing);
 
@@ -231,5 +260,8 @@ public:
 private:
     std::unique_ptr<Impl> impl_;
 };
+
+/// Reads and parses a SoundCue file.
+[[nodiscard]] Result<CueDesc> load_cue_file(const std::filesystem::path& path);
 
 } // namespace yr::audio

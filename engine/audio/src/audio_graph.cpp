@@ -100,6 +100,8 @@ void destroy_env_bus(EnvBus* bus) {
     delete bus;
 }
 
+ma_node* AudioEngine::Impl::env_input() { return &bus->splitter; }
+
 void AudioEngine::Impl::init_env_bus() {
     bus.reset();
     const u32 ch = desc.channels;

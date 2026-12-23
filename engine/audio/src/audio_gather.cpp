@@ -4,6 +4,7 @@
 // Nothing here touches voices or miniaudio, so the async audio thread can own them.
 #include "audio_internal.hpp"
 
+#include "yunreal/core/log.hpp"
 #include "yunreal/ecs/transform_math.hpp"
 #include "yunreal/ecs/weather.hpp"
 
@@ -249,11 +250,18 @@ void AudioEngine::Impl::gather(ecs::World& world, f32 dt, bool full, FrameInput&
         opt.async_pipeline = opt.async_pipeline || l.async_pipeline;
         opt.acoustics = opt.acoustics || l.acoustics;
         opt.binaural = opt.binaural || l.binaural;
+        opt.mixer = opt.mixer || l.mixer;
         if (l.acoustics) opt.acoustic_rays = l.acoustic_rays;
     });
     if (!listener_found) out.listener_volume = 1.0f;
     opt.acoustic_rays = std::clamp(opt.acoustic_rays, 4u, 64u);
     out.options = opt;
+    if (opt.mixer && !mixer && !game.mixer_failed) {
+        if (auto r = enable_mixer(desc.mixer); !r) {
+            game.mixer_failed = true;
+            log_error("Audio bus mixer: " + r.error().message);
+        }
+    }
     const Vec3 lp = out.listener_found ? out.listener.position : listener.position;
 
     const EnvDrive env = full ? read_env(w) : EnvDrive{};
@@ -266,6 +274,10 @@ void AudioEngine::Impl::gather(ecs::World& world, f32 dt, bool full, FrameInput&
         const Vec3 pos(tp->position[0], tp->position[1], tp->position[2]);
         auto [it, fresh] = game.sources.try_emplace(e.id());
         GameSide::SourceMirror& mir = it->second;
+        if (gather_cue(e.id(), src, pos, mir, fresh)) {
+            mir.frame = frame;
+            return;
+        }
         if (fresh) {
             SourceConfig cfg;
             cfg.entity = e.id();
@@ -287,6 +299,7 @@ void AudioEngine::Impl::gather(ecs::World& world, f32 dt, bool full, FrameInput&
             d.occlusion_enabled = src.occlusion_enabled;
             d.occlusion_lpf_min_hz = src.occlusion_lpf_min_hz;
             d.occlusion_gain_db = src.occlusion_gain_db;
+            if (!src.bus.empty()) d.bus = parse_bus(src.bus).value_or(Bus::Sfx);
             mir.occlusion_enabled = src.occlusion_enabled;
             mir.proc_kind = proc_kind(src.clip);
             if (mir.proc_kind != 0) {
@@ -344,6 +357,7 @@ void AudioEngine::Impl::gather(ecs::World& world, f32 dt, bool full, FrameInput&
     });
     std::erase_if(game.sources, [&](const auto& kv) {
         if (kv.second.frame == frame) return false;
+        if (kv.second.cue_id != 0 && mixer) mixer->stop(kv.second.cue_id);
         out.removed_sources.push_back(kv.first);
         return true;
     });

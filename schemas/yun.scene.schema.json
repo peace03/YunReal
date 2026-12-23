@@ -514,7 +514,8 @@
             "doppler_factor": { "type": "number", "minimum": 0.0, "default": 0.0 },
             "occlusion_enabled": { "type": "boolean", "default": false },
             "occlusion_lpf_min_hz": { "type": "number", "exclusiveMinimum": 0.0, "default": 800.0 },
-            "occlusion_gain_db": { "type": "number", "maximum": 0.0, "default": -12.0 }
+            "occlusion_gain_db": { "type": "number", "maximum": 0.0, "default": -12.0 },
+            "bus": { "type": "string", "enum": ["", "sfx", "voice", "ambient", "bgm"], "default": "", "description": "Bus while AudioListener.mixer is on; empty = sfx. Clips \"cue:<name>\" use the bus of the SoundCue." }
           }
         },
         "ReverbZone": {

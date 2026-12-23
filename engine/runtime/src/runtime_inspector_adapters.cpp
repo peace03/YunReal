@@ -200,7 +200,17 @@ void EngineRuntime::Impl::install_inspector_adapters() {
              .writable = true,
              .min_value = 4.0,
              .max_value = 64.0},
+            {.key = "mixer", .label = "Bus Mixer", .type = "bool", .value = format_bool(impl_.audio_engine.mixer() != nullptr), .writable = true},
+            {.key = "device_dropouts", .label = "Late Device Callbacks", .type = "int", .value = std::to_string(impl_.audio_engine.backend_stats().dropouts)},
         };
+        if (const audio::Mixer* mixer = impl_.audio_engine.mixer()) {
+            const audio::MixerStats ms = mixer->stats();
+            s.properties.push_back({.key = "mix_snapshot", .label = "Mix Snapshot", .type = "string", .value = ms.snapshot});
+            s.properties.push_back({.key = "cue_voices", .label = "SoundCue Voices", .type = "int", .value = std::to_string(ms.active_voices)});
+            s.properties.push_back({.key = "cue_virtual", .label = "Virtual Voices", .type = "int", .value = std::to_string(ms.virtual_voices)});
+            s.properties.push_back({.key = "limiter_db", .label = "Limiter Reduction", .type = "float", .value = format_f64(ms.limiter_gain_db, 2), .unit = "dB"});
+            s.properties.push_back({.key = "bgm_duck_db", .label = "BGM Ducking", .type = "float", .value = format_f64(ms.duck_db[1], 2), .unit = "dB"});
+        }
 #else
         s.notes.push_back("Phase 3 audio subsystem disabled at compile time.");
 #endif
@@ -236,6 +246,16 @@ void EngineRuntime::Impl::install_inspector_adapters() {
             opt.binaural = *b;
             impl_.audio_engine.set_options(opt);
             return PropertyChange{.ok = true, .subsystem = "audio", .key = "binaural", .old_value = format_bool(old), .new_value = format_bool(*b)};
+        }
+        if (key == "mixer") {
+            auto b = parse_bool(value);
+            if (!b) return std::unexpected(b.error());
+            const bool old = impl_.audio_engine.mixer() != nullptr;
+            if (!*b && old) return make_error(ErrorCode::UnsupportedFeature, "audio.mixer stays on until the audio engine restarts.");
+            if (*b) {
+                if (auto r = impl_.audio_engine.enable_mixer(); !r) return std::unexpected(r.error());
+            }
+            return PropertyChange{.ok = true, .subsystem = "audio", .key = "mixer", .old_value = format_bool(old), .new_value = format_bool(*b)};
         }
         if (key == "acoustic_rays") {
             auto n = parse_i64(value);

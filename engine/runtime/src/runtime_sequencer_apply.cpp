@@ -364,7 +364,8 @@ void EngineRuntime::Impl::sync_sequence_audio() {
         if (it == rt.voices.end()) {
             SequencerRuntime::Voice v{.handle = {}, .clip = a.clip, .volume = a.volume};
             auto r = audio_engine.play_clip(a.clip, {.position = at, .volume = a.volume, .looping = a.loop,
-                                                     .spatial = e.is_valid(), .min_distance = 3.0f, .start_s = a.time_s});
+                                                     .spatial = e.is_valid(), .min_distance = 3.0f, .start_s = a.time_s,
+                                                     .bus = e.is_valid() ? audio::Bus::Voice : a.loop ? audio::Bus::Bgm : audio::Bus::Sfx});
             if (r) v.handle = *r;
             else log_warn("Sequence audio '" + a.clip + "': " + describe(r.error())); // once: the entry stays
             rt.voices.emplace(a.key, std::move(v));
