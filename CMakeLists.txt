@@ -52,6 +52,7 @@ if(YR_ENABLE_UI)
 endif()
 add_subdirectory(engine/forensics) # item 205
 add_subdirectory(engine/narrative) # item 208
+add_subdirectory(engine/sequencer) # item 239
 add_subdirectory(engine/voxel)     # item 213
 add_subdirectory(engine/facial)    # item 221
 add_subdirectory(engine/level_gen) # item 229

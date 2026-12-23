@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -119,6 +120,7 @@ struct VoiceDesc {
     bool occlusion_enabled = false;
     f32 occlusion_lpf_min_hz = 800.0f;
     f32 occlusion_gain_db = -12.0f;
+    f32 start_s = 0.0f; ///< item 239: files start at this position (looping: wrapped); tone / proc ignore it
 };
 
 /// "inverse" | "linear" | "exponential" | "none" (unknown -> Inverse).
@@ -171,6 +173,11 @@ public:
     [[nodiscard]] Result<VoiceHandle> play_wav(const std::filesystem::path& wav_path,
                                                const VoiceDesc& desc = {});
     [[nodiscard]] Result<void> set_voice_position(VoiceHandle voice, const Vec3& position);
+    /// Item 239: gain of a playing voice (sequencer fades).
+    [[nodiscard]] Result<void> set_voice_volume(VoiceHandle voice, f32 volume);
+    /// Item 239: playback position (s) in the clip; nullopt when the voice ended or the async pipeline
+    /// owns it.
+    [[nodiscard]] std::optional<f32> voice_time(VoiceHandle voice) const;
     void stop(VoiceHandle voice);
 
     /// Clip id -> path mapping used by play_clip (and ECS voices). Empty = use the id as a path.

@@ -10,6 +10,7 @@
 #include "player_loading.hpp"
 #include "player_pad_driver.hpp"
 #include "player_play.hpp"
+#include "player_sequence.hpp"
 #include "player_settings.hpp"
 #include "swapchain_blit.hpp"
 
@@ -129,7 +130,10 @@ public:
         // fixed step runs); while it drags a door / drawer / valve the camera script gets no motion.
         latch_.push(injected_mouse ? im.buttons : real_buttons_, mouse_dx, mouse_dy, wheel_y);
         const bool captured = runtime.interaction_captures_mouse();
-        if (auto* scripts = runtime.script_engine(); scripts != nullptr && !quit) {
+        if (auto* scripts = runtime.script_engine(); scripts != nullptr && !quit && runtime.sequence_blocks_input()) {
+            scripts->set_pressed_keys({}); // item 239: raw keys and mouse look are off in a cutscene too
+            scripts->set_mouse_state({.x = real_x_, .y = real_y_});
+        } else if (scripts != nullptr && !quit) {
             scripts->set_pressed_keys(pressed_keys_);
             scripts->set_mouse_state({
                 .x = injected_mouse ? im.x : real_x_,
@@ -347,6 +351,7 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
     }
 
     InputPump input;
+    SequenceOverlay sequence_overlay;
     bool quit_requested = !loaded || exit_code != 0;
     FixedStepClock clock(FixedStepConfig{.fixed_dt = opts.fixed_dt, .max_steps = 8u, .max_frame_dt = 0.1f});
     runtime.set_render_interpolation(opts.interpolate);
@@ -420,10 +425,12 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
 
         YR_PROFILE_ZONE(zone_sim, "simulation");
         if (steps > 0u) {
-            runtime.set_interaction_input(input.take_interaction_input(), steps);
+            const runtime::InteractionInput hands = input.take_interaction_input(); // consumed even while blocked
+            runtime.set_interaction_input(runtime.sequence_blocks_input() ? runtime::InteractionInput{} : hands, steps);
         }
         for (u32 s = 0; s < steps; ++s) {
             if (driver) driver->tick(opts.fixed_dt);
+            step_sequence_input(runtime, host.input); // item 239
             if (play) play->step(opts.fixed_dt); // reads this step's input before end_step consumes it
             if (auto r = runtime.step_simulation(1u, opts.fixed_dt, opts.seed); !r) {
                 yr::log_error("Simulation step failed: " + r.error().message);
@@ -450,6 +457,7 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
         }
         if (play) hud.apply_commands(play->take_hud_commands(fb_h));
         if (frontend) frontend->after_steps(); // the script may have ended the game: drops its session and HUD
+        sequence_overlay.update(runtime, hud, frontend ? frontend->locale() : std::string("ko")); // item 239
         quit_requested = quit_requested || (driver && driver->quit_requested());
         if (sync_host_settings(host, runtime)) {
             apply_display_settings(host.settings, &applied, *window, *device, blitter);

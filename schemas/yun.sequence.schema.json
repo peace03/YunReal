@@ -1,0 +1,457 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://yunreal.dev/schemas/yun.sequence.schema.json",
+ "title": "YunReal Cutscene Sequence (*.yun.seq.json, item 239)",
+ "description": "Times are seconds from the start of the sequence; camera key times are relative to their shot. Overlaps, entity names, clips and files are checked by the MCP tool sequence.validate.",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "version",
+  "duration_s"
+ ],
+ "properties": {
+  "version": {
+   "const": 1
+  },
+  "name": {
+   "type": "string"
+  },
+  "duration_s": {
+   "type": "number",
+   "maximum": 3600,
+   "exclusiveMinimum": 0
+  },
+  "skippable": {
+   "type": "boolean",
+   "default": true
+  },
+  "block_input": {
+   "type": "boolean",
+   "default": true
+  },
+  "blend_out_s": {
+   "type": "number",
+   "minimum": 0,
+   "maximum": 10,
+   "default": 0.6
+  },
+  "camera": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "start_s",
+     "end_s",
+     "keys"
+    ],
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "start_s": {
+      "type": "number",
+      "minimum": 0
+     },
+     "end_s": {
+      "type": "number",
+      "minimum": 0
+     },
+     "blend_in_s": {
+      "type": "number",
+      "minimum": 0,
+      "default": 0
+     },
+     "look_at": {
+      "type": "string"
+     },
+     "look_offset": {
+      "$ref": "#/$defs/vec3"
+     },
+     "path": {
+      "type": "string",
+      "enum": [
+       "linear",
+       "spline"
+      ],
+      "default": "linear"
+     },
+     "keys": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [],
+       "properties": {
+        "t": {
+         "type": "number",
+         "minimum": 0
+        },
+        "position": {
+         "$ref": "#/$defs/vec3"
+        },
+        "yaw_deg": {
+         "type": "number",
+         "minimum": -3600,
+         "maximum": 3600
+        },
+        "pitch_deg": {
+         "type": "number",
+         "minimum": -90,
+         "maximum": 90
+        },
+        "fov_deg": {
+         "type": "number",
+         "minimum": 5,
+         "maximum": 150,
+         "default": 45
+        },
+        "ease": {
+         "$ref": "#/$defs/ease"
+        }
+       }
+      },
+      "minItems": 1
+     }
+    }
+   }
+  },
+  "animation": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "entity",
+     "clip",
+     "start_s",
+     "end_s"
+    ],
+    "properties": {
+     "entity": {
+      "type": "string",
+      "minLength": 1
+     },
+     "clip": {
+      "type": "string",
+      "minLength": 1
+     },
+     "start_s": {
+      "type": "number",
+      "minimum": 0
+     },
+     "end_s": {
+      "type": "number",
+      "minimum": 0
+     },
+     "clip_start_s": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 3600,
+      "default": 0
+     },
+     "speed": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "default": 1
+     },
+     "loop": {
+      "type": "boolean",
+      "default": false
+     },
+     "blend_in_s": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "default": 0.2
+     },
+     "hold": {
+      "type": "boolean",
+      "default": false
+     }
+    }
+   }
+  },
+  "transforms": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "entity",
+     "keys"
+    ],
+    "properties": {
+     "entity": {
+      "type": "string",
+      "minLength": 1
+     },
+     "path": {
+      "type": "string",
+      "enum": [
+       "linear",
+       "spline"
+      ],
+      "default": "linear"
+     },
+     "on_end": {
+      "type": "string",
+      "enum": [
+       "keep",
+       "restore"
+      ],
+      "default": "keep"
+     },
+     "keys": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [],
+       "properties": {
+        "t": {
+         "type": "number",
+         "minimum": 0
+        },
+        "position": {
+         "$ref": "#/$defs/vec3"
+        },
+        "rotation_euler_deg": {
+         "$ref": "#/$defs/vec3"
+        },
+        "ease": {
+         "$ref": "#/$defs/ease"
+        }
+       }
+      },
+      "minItems": 1
+     }
+    }
+   }
+  },
+  "dialogue": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "start_s",
+     "end_s"
+    ],
+    "properties": {
+     "start_s": {
+      "type": "number",
+      "minimum": 0
+     },
+     "end_s": {
+      "type": "number",
+      "minimum": 0
+     },
+     "speaker": {
+      "type": "string"
+     },
+     "speaker_name": {
+      "type": "string"
+     },
+     "key": {
+      "type": "string"
+     },
+     "text": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "string"
+      },
+      "description": "locale -> subtitle"
+     },
+     "voice": {
+      "type": "string"
+     },
+     "volume": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 4,
+      "default": 1
+     },
+     "lipsync": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "audio": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "clip",
+     "start_s",
+     "end_s"
+    ],
+    "properties": {
+     "clip": {
+      "type": "string",
+      "minLength": 1
+     },
+     "entity": {
+      "type": "string"
+     },
+     "start_s": {
+      "type": "number",
+      "minimum": 0
+     },
+     "end_s": {
+      "type": "number",
+      "minimum": 0
+     },
+     "clip_start_s": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 3600,
+      "default": 0
+     },
+     "volume": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 4,
+      "default": 1
+     },
+     "fade_in_s": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 600,
+      "default": 0
+     },
+     "fade_out_s": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 600,
+      "default": 0
+     },
+     "loop": {
+      "type": "boolean",
+      "default": false
+     }
+    }
+   }
+  },
+  "lights": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "entity",
+     "keys"
+    ],
+    "properties": {
+     "entity": {
+      "type": "string",
+      "minLength": 1
+     },
+     "on_end": {
+      "type": "string",
+      "enum": [
+       "restore",
+       "keep"
+      ],
+      "default": "restore"
+     },
+     "keys": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [],
+       "properties": {
+        "t": {
+         "type": "number",
+         "minimum": 0
+        },
+        "intensity": {
+         "type": "number",
+         "minimum": 0
+        },
+        "color": {
+         "$ref": "#/$defs/vec3"
+        },
+        "ease": {
+         "$ref": "#/$defs/ease"
+        }
+       }
+      },
+      "minItems": 1
+     }
+    }
+   }
+  },
+  "events": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "name",
+     "t"
+    ],
+    "properties": {
+     "name": {
+      "type": "string",
+      "minLength": 1
+     },
+     "t": {
+      "type": "number",
+      "minimum": 0
+     },
+     "mandatory": {
+      "type": "boolean",
+      "default": false,
+      "description": "Runs exactly once per playthrough, also when the cutscene is skipped."
+     },
+     "steps": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [],
+       "properties": {
+        "wait_s": {
+         "type": "number",
+         "minimum": 0
+        },
+        "tool": {
+         "type": "string"
+        },
+        "params": {
+         "type": "object"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "$defs": {
+  "vec3": {
+   "type": "array",
+   "items": {
+    "type": "number"
+   },
+   "minItems": 3,
+   "maxItems": 3
+  },
+  "ease": {
+   "type": "string",
+   "enum": [
+    "smooth",
+    "linear",
+    "step",
+    "in",
+    "out"
+   ],
+   "default": "smooth"
+  }
+ }
+}

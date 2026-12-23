@@ -1,0 +1,37 @@
+{
+ "version": 1,
+ "name": "terrace_standoff",
+ "duration_s": 10.0,
+ "skippable": true,
+ "block_input": true,
+ "blend_out_s": 0.8,
+ "camera": [
+  {"name": "wide", "start_s": 0, "end_s": 3.5, "keys": [{"t": 0, "position": [4.75, 2.7, -3.75], "fov_deg": 58}, {"t": 1.8, "position": [4.4, 2.3, -4.0], "fov_deg": 54}, {"t": 3.5, "position": [4.55, 1.9, -4.7], "fov_deg": 50}], "look_at": "Varga", "look_offset": [0.3, 1.2, 0], "path": "spline"},
+  {"name": "varga", "start_s": 3.5, "end_s": 6.4, "keys": [{"t": 0, "position": [3.05, 1.55, -5.0], "fov_deg": 40}, {"t": 2.9, "position": [2.95, 1.55, -5.35], "fov_deg": 38, "ease": "linear"}], "look_at": "Varga", "look_offset": [0, 1.5, 0]},
+  {"name": "sn4", "start_s": 6.4, "end_s": 10, "keys": [{"t": 0, "position": [3.0, 1.6, -5.75], "fov_deg": 36}, {"t": 3.6, "position": [3.15, 1.6, -5.55], "fov_deg": 34, "ease": "linear"}], "look_at": "SN4", "look_offset": [0, 1.5, 0]}
+ ],
+ "animation": [
+  {"entity": "SN4", "clip": "walk", "start_s": 0, "end_s": 1.5, "loop": true, "blend_in_s": 0.2},
+  {"entity": "SN4", "clip": "idle", "start_s": 1.5, "end_s": 10, "loop": true, "blend_in_s": 0.3},
+  {"entity": "Varga", "clip": "reach", "start_s": 3.7, "end_s": 6.2, "blend_in_s": 0.3, "hold": true},
+  {"entity": "Varga", "clip": "idle", "start_s": 6.2, "end_s": 10, "loop": true, "blend_in_s": 0.4}
+ ],
+ "transforms": [
+  {"entity": "SN4", "on_end": "keep", "keys": [{"t": 0, "position": [3.6, 0, -3.9], "rotation_euler_deg": [0, 180, 0], "ease": "linear"}, {"t": 1.5, "position": [3.5, 0, -4.6], "rotation_euler_deg": [0, 195, 0]}]}
+ ],
+ "dialogue": [
+  {"start_s": 0.5, "end_s": 3.2, "speaker": "SN4", "speaker_name": "SN-4", "key": "seq.terrace.1", "text": {"en": "I am SN-4. I came alone.", "ko": "저는 SN-4입니다. 혼자 왔습니다."}},
+  {"start_s": 3.7, "end_s": 6.2, "speaker": "Varga", "speaker_name": "Varga", "key": "seq.terrace.2", "text": {"en": "Not one step closer!", "ko": "한 걸음도 더 오지 마!"}},
+  {"start_s": 6.7, "end_s": 9.6, "speaker": "SN4", "speaker_name": "SN-4", "key": "seq.terrace.3", "text": {"en": "Wait. Do you see that light? Keep it steady, please.", "ko": "잠깐, 저 불빛 보이시죠? 그대로 비춰 주세요."}, "voice": "audio/sn4_hold_the_light.wav", "lipsync": "audio/sn4_hold_the_light.yfacial.json"}
+ ],
+ "audio": [
+  {"clip": "proc:wind", "start_s": 0, "end_s": 10, "volume": 0.35, "fade_in_s": 1.0, "fade_out_s": 1.0, "loop": true}
+ ],
+ "lights": [
+  {"entity": "TerraceFlood", "on_end": "restore", "keys": [{"t": 0, "intensity": 2600, "color": [0.75, 0.85, 1.0]}, {"t": 3.5, "intensity": 900}, {"t": 6.4, "intensity": 900, "color": [0.75, 0.85, 1.0]}, {"t": 7.4, "intensity": 5200, "color": [1.0, 0.95, 0.85]}, {"t": 10, "intensity": 2600, "color": [0.75, 0.85, 1.0]}]}
+ ],
+ "events": [
+  {"name": "sweep", "t": 4.2, "steps": [{"tool": "forensics.scan", "params": {"active": true, "restart": true, "origin_camera": false, "origin": [3.5, 1.0, -4.6], "range_m": 4.0, "wave_speed_mps": 3.0}}, {"wait_s": 1.8, "tool": "forensics.scan", "params": {"active": false}}]},
+  {"name": "officer_takes_post", "t": 8.0, "mandatory": true, "steps": [{"tool": "trigger.teleport", "params": {"entity": "Officer", "position": [3.4, 0, -2.95], "yaw_deg": 180}}, {"wait_s": 0.5, "tool": "narrative.act", "params": {"node": "e_terrace_open"}}]}
+ ]
+}

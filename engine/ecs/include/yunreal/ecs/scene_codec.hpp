@@ -78,6 +78,8 @@ struct SceneComponents {
     std::optional<CameraDirector> camera_director;
     std::optional<CameraShot> camera_shot;
     std::optional<GreyboxTelemetry> greybox_telemetry;
+    std::optional<TriggerVolume> trigger_volume; // item 239
+    std::optional<TriggerActor> trigger_actor;
 };
 
 struct SceneEntityDesc {
@@ -107,6 +109,9 @@ struct SceneDocument {
 /// resolve against it). Returns the created entities in document order.
 [[nodiscard]] Result<std::vector<flecs::entity>> instantiate_scene_document(World& world,
                                                                             const SceneDocument& doc);
+
+/// Item 239: scene tags of an entity (EntityDescriptor "tags"), sorted.
+[[nodiscard]] std::vector<std::string> entity_tags(const World& world, flecs::entity e);
 
 /// Parses canonical `.yun.scene.json` text into a `yr::ecs::World`.
 [[nodiscard]] Result<SceneDocument> load_scene_json(World& world, std::string_view json_text);
@@ -193,7 +198,9 @@ struct glz::meta<yr::ecs::SceneComponents> {
         "NarrativeClue", &T::narrative_clue,
         "CameraDirector", &T::camera_director,
         "CameraShot", &T::camera_shot,
-        "GreyboxTelemetry", &T::greybox_telemetry);
+        "GreyboxTelemetry", &T::greybox_telemetry,
+        "TriggerVolume", &T::trigger_volume,
+        "TriggerActor", &T::trigger_actor);
 };
 
 template <>

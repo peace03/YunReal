@@ -57,6 +57,7 @@ public:
     [[nodiscard]] bool wants_cursor_lock() const;
     [[nodiscard]] bool quit_requested() const;
     [[nodiscard]] std::string screen() const;
+    [[nodiscard]] std::string locale() const; ///< UI language of the settings screen
     [[nodiscard]] std::string audio_state() const; ///< applied audio snapshot, for the QA log
 
     [[nodiscard]] Result<void> render(rhi::IRhiDevice& device, rhi::TextureHandle target, rhi::Format format,

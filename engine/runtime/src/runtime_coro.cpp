@@ -153,6 +153,11 @@ struct EngineRuntime::Impl::CoroRuntime {
 
 void EngineRuntime::Impl::CoroRuntimeDeleter::operator()(CoroRuntime* p) const noexcept { delete p; }
 
+coro::Scheduler& EngineRuntime::Impl::coro_scheduler() {
+    if (!coro_rt) coro_rt.reset(new CoroRuntime());
+    return coro_rt->sched;
+}
+
 void EngineRuntime::Impl::tick_coro(f32 unscaled_dt, f32 time_scale) {
     if (!coro_rt) return;
     const f32 effective =

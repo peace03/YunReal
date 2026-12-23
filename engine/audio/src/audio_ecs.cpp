@@ -57,6 +57,9 @@ void AudioEngine::Impl::apply_commands(FrameInput& in) {
                 v->position = c.position;
             }
             break;
+        case Command::Kind::SetVolume:
+            if (Voice* v = find(resolve_handle(VoiceHandle{c.lazy, static_cast<u32>(c.b)}))) set_volume(*v, c.a);
+            break;
         case Command::Kind::SetEcsPlaying: {
             const u64 id = c.entity;
             const auto it = ecs_voices.find(id);

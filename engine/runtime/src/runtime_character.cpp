@@ -253,7 +253,10 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
         f32 travel = inst.facing;
         const f32 stop_len = asset.stop && !asset.stop->distance_m.empty() ? asset.stop->distance_m.back() : 0.0f;
         // Sub-stepped at 30 Hz so a long sim.step (MCP) walks the path like the game loop would.
-        for (f32 left = c.path.empty() ? 0.0f : dt; left > 0.0f;) {
+        SequenceCharacter seq; // item 239: an active cutscene drives this character, gameplay motion holds
+        const bool sequenced = sequence_character(e, seq);
+        if (seq.moved) travel = inst.facing = glm::radians(tr.rotation_euler_deg[1]);
+        for (f32 left = c.path.empty() || sequenced ? 0.0f : dt; left > 0.0f;) {
             const f32 h = (std::min)(left, 1.0f / 30.0f);
             left -= h;
             in.speed_mps = 0.0f;
@@ -296,13 +299,15 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
         if (dt > 0.0f) {
             inst.last_motion = in;
             inst.last_motion.travel_yaw = travel;
-        } else if (!c.path.empty()) { // paused (editor / MCP between sim.step): keep the gait, not idle
+        } else if (!c.path.empty() && !sequenced) { // paused (editor / MCP between sim.step): keep the gait, not idle
             in = inst.last_motion;
             travel = inst.last_motion.travel_yaw;
         }
-        if (auto g = ground(p + Vec3(0.0f, 1.0f, 0.0f), 3.0f)) p.y = g->point.y;
-        tr.position = {p.x, p.y, p.z};
-        tr.rotation_euler_deg[1] = glm::degrees(inst.facing);
+        if (!seq.moved) { // sequenced: the authored height and rotation as they are
+            if (auto g = ground(p + Vec3(0.0f, 1.0f, 0.0f), 3.0f)) p.y = g->point.y;
+            tr.position = {p.x, p.y, p.z};
+            tr.rotation_euler_deg[1] = glm::degrees(inst.facing);
+        }
         in.travel_yaw = travel;
         in.facing_yaw = inst.facing;
         in.solver = c.ik_solver == "fabrik" ? animation::FootIkSolver::Fabrik : animation::FootIkSolver::TwoBone;
@@ -312,11 +317,26 @@ Result<void> EngineRuntime::Impl::update_characters(const CharacterFrameView& vi
             in.pose_clip = it == asset.rig.clips.end() ? -1 : static_cast<i32>(it - asset.rig.clips.begin());
             in.pose_time = c.pose_time_s;
         }
+        if (seq.animation != nullptr) {
+            const auto resolve = [&](const std::string& name, f32& time, bool loop) -> i32 {
+                const auto it = std::ranges::find_if(asset.rig.clips, [&](const auto& cl) { return cl.name == name; });
+                if (it == asset.rig.clips.end()) return -1;
+                if (loop && it->duration_sec > 0.0f) time = std::fmod(time, it->duration_sec);
+                return static_cast<i32>(it - asset.rig.clips.begin());
+            };
+            in.pose_time = seq.animation->time_s;
+            in.pose_clip = resolve(seq.animation->clip, in.pose_time, seq.animation->loop);
+            in.pose_from_time = seq.animation->from_time_s;
+            in.pose_from_clip = seq.animation->from_clip.empty()
+                                    ? -1
+                                    : resolve(seq.animation->from_clip, in.pose_from_time, seq.animation->from_loop);
+            in.pose_blend = seq.animation->blend;
+        }
 
         // URO: update interval from the projected height; skipped frames keep the last palette.
         const Mat4 model = ecs::world_matrix(e, tr);
         const f32 dist_cam = glm::length(Vec3(model[3]) - view.camera);
-        in.lod = forced_lod(c.lod, animation::screen_height_px(asset.crig.desc().height_m, dist_cam, view.fov_y_rad,
+        in.lod = forced_lod(sequenced ? "full" : c.lod, animation::screen_height_px(asset.crig.desc().height_m, dist_cam, view.fov_y_rad,
                                                                view.viewport_height));
         in.lod.foot_ik = in.lod.foot_ik && c.foot_ik;
         inst.lod_interval = in.lod.interval;

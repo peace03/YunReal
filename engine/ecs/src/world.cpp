@@ -193,6 +193,10 @@ void World::register_core_components() {
         .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<GreyboxTelemetry>("yr.GreyboxTelemetry")
         .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<TriggerVolume>("yr.TriggerVolume")
+        .add(flecs::OnInstantiate, flecs::Inherit);
+    world_.component<TriggerActor>("yr.TriggerActor")
+        .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<LocalFogVolume>("yr.LocalFogVolume")
         .add(flecs::OnInstantiate, flecs::Inherit);
     world_.component<VfxEffect>("yr.VfxEffect")
@@ -396,5 +400,7 @@ template Result<std::string> World::json_schema_for<NarrativeClue>();
 template Result<std::string> World::json_schema_for<CameraDirector>();
 template Result<std::string> World::json_schema_for<CameraShot>();
 template Result<std::string> World::json_schema_for<GreyboxTelemetry>();
+template Result<std::string> World::json_schema_for<TriggerVolume>();
+template Result<std::string> World::json_schema_for<TriggerActor>();
 
 } // namespace yr::ecs

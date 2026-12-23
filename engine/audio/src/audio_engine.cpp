@@ -29,7 +29,8 @@ bool valid_voice_desc(const VoiceDesc& d) {
            std::isfinite(d.max_distance) && d.max_distance >= 0.0f && std::isfinite(d.rolloff) &&
            d.rolloff >= 0.0f && std::isfinite(d.doppler_factor) && d.doppler_factor >= 0.0f &&
            std::isfinite(d.occlusion_lpf_min_hz) && d.occlusion_lpf_min_hz > 0.0f &&
-           std::isfinite(d.occlusion_gain_db) && d.occlusion_gain_db <= 0.0f;
+           std::isfinite(d.occlusion_gain_db) && d.occlusion_gain_db <= 0.0f && std::isfinite(d.start_s) &&
+           d.start_s >= 0.0f;
 }
 
 ma_attenuation_model to_ma(Attenuation a) {
@@ -177,6 +178,13 @@ void AudioEngine::Impl::configure(Voice& v, const VoiceDesc& d) {
     route_voice(v, d);
 }
 
+void AudioEngine::Impl::set_volume(Voice& v, f32 volume) {
+    // Occlusion / acoustics scale the base volume: keep their current factor.
+    const f32 factor = v.base_volume > 0.0f ? ma_sound_get_volume(&v.sound) / v.base_volume : 1.0f;
+    v.base_volume = volume;
+    ma_sound_set_volume(&v.sound, volume * factor);
+}
+
 void AudioEngine::Impl::apply_engine_volume() {
     if (initialized) {
         ma_engine_set_volume(&engine, master_volume.load(std::memory_order_relaxed) * listener_volume);
@@ -306,6 +314,14 @@ Result<VoiceHandle> AudioEngine::Impl::play_file(const std::filesystem::path& pa
     v.is_tone = false;
     v.end_frame = kNoEnd;
     configure(v, d);
+    if (d.start_s > 0.0f) { // item 239
+        f32 length = 0.0f;
+        f32 at = d.start_s;
+        if (ma_sound_get_length_in_seconds(&v.sound, &length) == MA_SUCCESS && length > 0.0f) {
+            at = d.looping ? std::fmod(at, length) : (std::min)(at, length);
+        }
+        (void)ma_sound_seek_to_second(&v.sound, at);
+    }
     ma_sound_start(&v.sound);
     return VoiceHandle{*slot, v.generation};
 }

@@ -659,6 +659,29 @@ export interface GreyboxTelemetry {
     cells_z?: number;
     gaze_range_m?: number;
 }
+/** Item 239 trigger volume: TriggerActor entities give Enter / Stay / Exit events. */
+export interface TriggerVolume {
+    enabled?: boolean;
+    /** box | sphere */
+    shape?: string;
+    half_extents?: Vec3;
+    radius?: number;
+    require_tags?: string[];
+    exclude_tags?: string[];
+    mask?: number;
+    one_shot?: boolean;
+    cooldown_s?: number;
+    /** *.yun.seq.json played on Enter */
+    sequence?: string;
+    spent?: boolean;
+}
+/** Item 239 capsule seen by TriggerVolume (feet at the Transform position). */
+export interface TriggerActor {
+    enabled?: boolean;
+    radius?: number;
+    height?: number;
+    layer?: number;
+}
 )dts"
 R"dts(
 /** ECR-G01 terrain material layer: textures tile in world XZ every tiling_m meters. */

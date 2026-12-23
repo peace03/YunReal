@@ -1132,6 +1132,35 @@
             "gaze_range_m": { "type": "number", "exclusiveMinimum": 0.0, "maximum": 1000.0, "default": 30.0 }
           }
         },
+        "TriggerVolume": {
+          "type": "object",
+          "additionalProperties": false,
+          "$comment": "Item 239: trigger volume at the entity Transform; TriggerActor entities give Enter / Stay / Exit events (trigger.status) and Enter can play a sequence.",
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "shape": { "type": "string", "enum": ["box", "sphere"], "default": "box" },
+            "half_extents": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0.0 }, "minItems": 3, "maxItems": 3 },
+            "radius": { "type": "number", "exclusiveMinimum": 0.0, "default": 1.0 },
+            "require_tags": { "type": "array", "items": { "type": "string" } },
+            "exclude_tags": { "type": "array", "items": { "type": "string" } },
+            "mask": { "type": "integer", "minimum": 0, "maximum": 4294967295, "default": 4294967295 },
+            "one_shot": { "type": "boolean", "default": false },
+            "cooldown_s": { "type": "number", "minimum": 0.0, "default": 0.0 },
+            "sequence": { "type": "string" },
+            "spent": { "type": "boolean", "default": false }
+          }
+        },
+        "TriggerActor": {
+          "type": "object",
+          "additionalProperties": false,
+          "$comment": "Item 239: capsule (feet at the Transform position) seen by TriggerVolume.",
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "radius": { "type": "number", "exclusiveMinimum": 0.0, "default": 0.3 },
+            "height": { "type": "number", "exclusiveMinimum": 0.0, "default": 1.8 },
+            "layer": { "type": "integer", "minimum": 0, "maximum": 4294967295, "default": 1 }
+          }
+        },
         "Script": {
           "type": "object",
           "required": ["module"],

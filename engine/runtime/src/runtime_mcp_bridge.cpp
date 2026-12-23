@@ -118,6 +118,7 @@ void EngineRuntime::Impl::bind_mcp_tools(EngineRuntime& runtime) {
             return make_error(ErrorCode::InvalidArgument, "EngineRuntime is not initialized.");
         }
         const std::filesystem::path path = detail::path_from_utf8(scene_path);
+        const SequencerSuspend suspend(*this); // item 239: a cutscene pose is never saved
         if (auto saved = ecs::save_scene_file(world, path, active_settings); !saved) {
             return saved;
         }
@@ -327,6 +328,7 @@ void EngineRuntime::Impl::bind_mcp_tools(EngineRuntime& runtime) {
         if (!initialized) {
             return make_error(ErrorCode::InvalidArgument, "EngineRuntime is not initialized.");
         }
+        const SequencerSuspend suspend(*this);
         return ecs::save_scene_json(world, active_settings);
     };
     // Re-activates the active scene from `json`; restores the previous state if that fails.
@@ -550,6 +552,7 @@ void EngineRuntime::Impl::bind_mcp_tools(EngineRuntime& runtime) {
     // Item 221 (Phase F2-a): facial.* and coro.* (state created by the first call only).
     register_facial_tools(*mcp_registry);
     register_coro_tools(*mcp_registry);
+    register_sequencer_tools(*mcp_registry); // item 239
     // Item 229 (Phase F3-A): level.generate_modular and inspector.* (zero-cost when unused).
     register_level_gen_tools(*mcp_registry, runtime);
     register_world_stream_tools(*mcp_registry, runtime); // item 236

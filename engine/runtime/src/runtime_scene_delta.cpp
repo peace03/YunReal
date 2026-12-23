@@ -71,6 +71,7 @@ Result<std::string> EngineRuntime::Impl::scene_delta_json(std::string_view param
     auto baseline = ecs::save_scene_json(scratch, base_doc->settings.value_or(ecs::SceneSettings{}));
     if (!baseline) return std::unexpected(baseline.error());
 
+    const SequencerSuspend suspend(*this); // item 239
     DeltaResponse resp{.path = p.path};
     ecs::SceneDeltaStats st{};
     if (save) {

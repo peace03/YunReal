@@ -28,7 +28,8 @@ Result<std::filesystem::path> EngineRuntime::Impl::f2a_tool_path(const std::stri
     if (path.empty()) return make_error(ErrorCode::InvalidArgument, "Empty path.");
     fs::path p = fs::path(std::u8string_view(reinterpret_cast<const char8_t*>(path.data()), path.size()));
     if (p.is_relative()) p = (active_scene_dir.empty() ? fs::current_path() : active_scene_dir) / p;
-    p = p.lexically_normal();
+    std::error_code abs_ec;
+    p = fs::absolute(p, abs_ec).lexically_normal(); // a relative --scene leaves active_scene_dir relative
     std::vector<fs::path> roots = config.allowed_path_roots;
     if (roots.empty()) {
         roots = config.writable_roots;

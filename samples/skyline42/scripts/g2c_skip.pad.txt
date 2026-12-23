@@ -1,0 +1,37 @@
+# Item 239 QA: walk into the terrace trigger, watch, then hold B to skip; move and look must do nothing meanwhile.
+#   --scene samples/skyline42/skyline42_g2c.yun.scene.json --play samples/skyline42/scripts/play.luau --virtual-pad samples/skyline42/scripts/g2c_skip.pad.txt
+wait 1
+goto -5.0 2.0
+goto -3.0 1.6
+goto -2.0 -1.9
+goto -0.2 -1.45
+goto 2.0 -1.45
+goto 2.3 -2.9
+log before
+shot %OUT%/g2c_skip_0_before.png
+goto 3.6 -3.2
+goto 3.5 -4.8 4 # the trigger starts the cutscene on the way
+log playing
+shot %OUT%/g2c_skip_1_cutscene.png
+axis lefty -1
+axis rightx 1
+wait 1
+log look_blocked
+axis rightx 0
+axis lefty 0
+wait 0.6
+shot %OUT%/g2c_skip_2_varga.png
+press b
+wait 0.8
+release b
+wait 0.2
+log skipped
+shot %OUT%/g2c_skip_3_after.png
+wait 1.5
+axis lefty 1
+wait 0.6
+axis lefty 0
+wait 0.3
+log moved_again
+shot %OUT%/g2c_skip_4_playable.png
+quit

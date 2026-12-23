@@ -14,6 +14,7 @@
 #include "yunreal/render/postfx_passes.hpp"
 #include "yunreal/render/render_graph.hpp"
 #include "yunreal/scene/scene_authoring.hpp"
+#include "yunreal/sequencer/sequence_player.hpp"
 
 #include "runtime_terrain_vt.hpp"
 
@@ -68,6 +69,10 @@ struct MsdfAtlas;
 namespace yr::facial {
 struct FacialClip;
 } // namespace yr::facial
+
+namespace yr::coro {
+class Scheduler;
+} // namespace yr::coro
 
 namespace yr::runtime {
 
@@ -559,6 +564,7 @@ struct EngineRuntime::Impl {
     /// Once per simulation step (paused steps: scale 0): resumes due coroutines. No-op without coro_rt.
     void tick_coro(f32 unscaled_dt, f32 time_scale);
     void register_coro_tools(ai_bridge::IMcpToolRegistry& registry);
+    [[nodiscard]] coro::Scheduler& coro_scheduler(); ///< creates coro_rt on the first use
     void register_facial_tools(ai_bridge::IMcpToolRegistry& registry);
     // Item 229 (Phase F3-A): modular room-door level generator & subsystem inspector (lazy, zero-cost when off).
     struct InspectorRuntime;
@@ -674,6 +680,71 @@ struct EngineRuntime::Impl {
     [[nodiscard]] Result<std::string> camera_look_json(std::string_view params);
     [[nodiscard]] Result<std::string> camera_telemetry_json(std::string_view params);
     void bind_narrative_hooks(ai_bridge::McpEngineHooks& hooks);
+    // Item 239 (Phase G2-c): trigger volumes and the cutscene sequencer (runtime_triggers.cpp,
+    // runtime_sequencer*.cpp). The state object is created by the first TriggerVolume step or the first
+    // sequence.* / trigger.teleport call; without them no code path changes.
+    struct SequencerRuntime;
+    struct SequencerRuntimeDeleter {
+        void operator()(SequencerRuntime* p) const noexcept;
+    };
+    std::unique_ptr<SequencerRuntime, SequencerRuntimeDeleter> sequencer_rt;
+    /// While it lives the scene shows its gameplay values: around saves, snapshots and scene.patch.
+    struct SequencerSuspend {
+        explicit SequencerSuspend(Impl& impl);
+        ~SequencerSuspend();
+        SequencerSuspend(const SequencerSuspend&) = delete;
+        SequencerSuspend& operator=(const SequencerSuspend&) = delete;
+        Impl& self;
+    };
+    void ensure_sequencer();
+    void tick_sequencer(f32 dt);             ///< once per simulated step
+    void sequencer_paused_step(f32 unscaled_dt); ///< pause menu, held or scrubbing simulation
+    void update_sequencer_frame();           ///< per rendered frame, after the camera directors
+    void reset_sequencer();                  ///< scene activation
+    void sequencer_scene_rebuilt();          ///< entities re-created from JSON
+    [[nodiscard]] bool sequence_installed() const noexcept;
+    [[nodiscard]] bool sequence_holds_sim() const noexcept; ///< paused cutscene
+    [[nodiscard]] bool sequence_blocks_input() const noexcept;
+    /// update_characters hook: what the active sequence drives on this character.
+    struct SequenceCharacter {
+        bool moved = false;                                  ///< transform track: no path following
+        const sequencer::AnimationState* animation = nullptr;
+    };
+    [[nodiscard]] bool sequence_character(flecs::entity e, SequenceCharacter& out) const;
+    void register_sequencer_tools(ai_bridge::IMcpToolRegistry& registry);
+    // Internals of runtime_sequencer*.cpp / runtime_triggers.cpp.
+    void tick_triggers(f32 dt);
+    [[nodiscard]] static u64 trigger_key(flecs::entity e);
+    void teleport_entity(flecs::entity e, const ecs::Transform& tr);
+    /// Parses `path` once (and its facial clips); the result, or the error, is in SequencerRuntime::assets.
+    void prepare_sequence(const std::string& path, bool reload = false);
+    [[nodiscard]] Result<void> start_sequence(const std::string& path, f64 start_s, bool paused, bool watch);
+    void refresh_sequence(); ///< evaluate at the player time and apply
+    [[nodiscard]] bool skip_active_sequence();
+    void stop_active_sequence();
+    void consume_sequence_step(const sequencer::Step& step);
+    void spawn_sequence_event(const sequencer::EventCue& cue, bool fast, u32 first_step);
+    void cancel_sequence_events();
+    void end_sequence(sequencer::EndReason reason);
+    void poll_sequence_file(f32 dt);
+    void apply_sequence_state();
+    void release_sequence_overrides(bool finish);
+    [[nodiscard]] sequencer::CameraPose sequence_gameplay_pose();
+    void write_sequence_camera(const sequencer::CameraPose& pose, f32 weight);
+    void release_sequence_camera();
+    void sequence_end_blend_out();
+    void apply_sequence_blend_out();
+    void tick_sequence_blend_out(f32 dt);
+    void sync_sequence_audio();
+    void stop_sequence_voices();
+    [[nodiscard]] std::shared_ptr<const facial::FacialClip> sequence_facial_clip(const std::string& path);
+    [[nodiscard]] static bool sequence_event_tool_allowed(std::string_view tool);
+    [[nodiscard]] std::optional<std::vector<std::string>> character_clip_names(const std::string& entity);
+    [[nodiscard]] Result<std::string> sequence_status_json(std::string_view params);
+    [[nodiscard]] Result<std::string> sequence_validate_json(std::string_view params);
+    [[nodiscard]] Result<std::string> sequence_control_json(std::string_view params);
+    [[nodiscard]] Result<std::string> trigger_status_json(std::string_view params);
+    [[nodiscard]] Result<std::string> trigger_teleport_json(std::string_view params);
     void update_foliage_render();
     void update_grass_render();
     void update_wetness_render();

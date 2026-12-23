@@ -7,6 +7,7 @@
 #include "yunreal/core/types.hpp"
 #include "yunreal/ecs/scene_codec.hpp"
 #include "yunreal/ecs/world.hpp"
+#include "yunreal/platform/input_actions.hpp"
 #include "yunreal/platform/window.hpp"
 #include "yunreal/rhi/rhi_device.hpp"
 #include "yunreal/scene/scene_manager.hpp"
@@ -205,6 +206,27 @@ struct CameraView {
     bool valid = false; ///< false before the first rendered frame
 };
 
+/// Item 239 (Phase G2-c): action of the "sequence" input context, hold to skip.
+inline constexpr std::string_view kSequenceSkipAction = "sequence_skip";
+
+/// Item 239: what a host shows and blocks while a cutscene is active.
+struct SequenceView {
+    struct Subtitle {
+        std::string key;            ///< string table key ("" = use text)
+        std::string speaker;
+        std::string text;
+    };
+    bool active = false;
+    bool paused = false;
+    bool authoring = false;         ///< opened with watch = true: keep the tool HUD on screen
+    bool skippable = false;
+    bool blocks_input = false;
+    std::string name;
+    f32 time_s = 0.0f;
+    f32 duration_s = 0.0f;
+    std::vector<Subtitle> subtitles;
+};
+
 /// Item 194 (Phase C1): one rendered frame of mouse input for the tactile interaction layer
 /// (ecs::Interactor / ecs::Interactable); the next step_simulation call's steps share it.
 struct InteractionInput {
@@ -335,6 +357,14 @@ public:
     [[nodiscard]] bool interaction_captures_mouse() const noexcept;
     /// `take_events` empties the event list after copying it.
     [[nodiscard]] InteractionInfo interaction_info(bool take_events = false);
+    // ---- Item 239 (Phase G2-c): cutscene sequences (MCP sequence.* / trigger.*). ----
+    [[nodiscard]] SequenceView sequence_view(std::string_view locale = "en") const;
+    [[nodiscard]] bool sequence_blocks_input() const noexcept;
+    /// Runs the mandatory events that are left and ends the cutscene; false when nothing was skipped.
+    bool skip_sequence();
+    /// Call once per frame: pushes the "sequence" context (priority kCutscene, blocks every layer below:
+    /// movement and camera look) while a cutscene blocks input, and pops it afterwards.
+    void sync_sequence_input(platform::InputActionSystem& input) const;
     /// Render interpolation (default off: frames render the last fixed step bit-identically).
     /// On: dynamic bodies and characters render at mix(previous step, last step, alpha).
     void set_render_interpolation(bool enabled) noexcept;

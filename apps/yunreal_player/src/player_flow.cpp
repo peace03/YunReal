@@ -161,7 +161,10 @@ struct FlowSession::Impl {
             .capture_play_state = [this]() -> Result<std::string> {
                 return host.play ? host.play->state_json() : Result<std::string>(std::string{});
             },
-            .can_save = [this] { return host.opts.play_script.empty() || host.play != nullptr; },
+            // Item 239: not in the middle of a cutscene; its remaining events are not part of a save.
+            .can_save = [this] {
+                return (host.opts.play_script.empty() || host.play != nullptr) && !host.runtime.sequence_view().active;
+            },
         };
     }
 
@@ -277,6 +280,7 @@ std::string FlowSession::audio_state() const {
                        a.lowpass_hz, a.muted ? ", muted" : "");
 }
 
+std::string FlowSession::locale() const { return impl_->flow->settings().locale; }
 std::string FlowSession::screen() const { return std::string(flow::screen_id_name(impl_->flow->top_screen())); }
 
 Result<void> FlowSession::render(rhi::IRhiDevice& device, rhi::TextureHandle target, rhi::Format format, u32 width,
@@ -318,6 +322,7 @@ bool FlowSession::simulation_paused() const { return false; }
 bool FlowSession::wants_cursor_lock() const { return false; }
 bool FlowSession::quit_requested() const { return false; }
 std::string FlowSession::audio_state() const { return {}; }
+std::string FlowSession::locale() const { return "ko"; }
 std::string FlowSession::screen() const { return {}; }
 Result<void> FlowSession::render(rhi::IRhiDevice&, rhi::TextureHandle, rhi::Format, u32, u32) { return {}; }
 Result<void> FlowSession::render_capture(rhi::IRhiDevice&, rhi::TextureHandle, u32, u32) { return {}; }

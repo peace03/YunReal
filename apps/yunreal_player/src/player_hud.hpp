@@ -80,6 +80,10 @@ public:
     /// clear, toast. Returns the number of rejected trees.
     u32 apply_ui_commands(std::span<const script::ScriptUiCommand> commands);
 
+    /// Item 239: a cutscene hides everything scripts draw; only the tree kSequenceTree and toasts stay.
+    static constexpr std::string_view kSequenceTree = "yr.sequence";
+    void set_script_hidden(bool hidden) noexcept { script_hidden_ = hidden; }
+
     void set_options(const HudOptions& options) { options_ = options; }
     [[nodiscard]] const HudOptions& options() const noexcept { return options_; }
     /// Advances toasts (expired ones are dropped) and stores the frame inputs.
@@ -124,6 +128,7 @@ private:
     UiFontCache fonts_;
     HudOptions options_;
     HandIcon hand_icon_ = HandIcon::None;
+    bool script_hidden_ = false;
     HudFrameContext frame_;
     runtime::CameraView camera_;
     UiImageCache images_;

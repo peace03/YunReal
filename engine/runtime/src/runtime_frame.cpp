@@ -204,6 +204,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     // Item 208: narrative clues / hints, camera directors (write the camera Transform), telemetry.
     // No-op without narrative / camera / telemetry components.
     update_narrative();
+    update_sequencer_frame(); // item 239: an active cutscene camera replaces the director's
     ecs::Transform cam_tr{.position = {0.0f, 1.5f, 5.0f}};
     ecs::Camera cam_cfg{};
     ecs::CameraOffset cam_offset{};

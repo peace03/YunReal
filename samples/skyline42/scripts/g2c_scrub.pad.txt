@@ -1,0 +1,37 @@
+# Item 239 QA: the desk on a virtual gamepad: the same time reached by scrubbing forward, by a jump back and by playing.
+#   --scene samples/skyline42/skyline42_d1d.yun.scene.json --play samples/skyline42/scripts/director.luau --virtual-pad samples/skyline42/scripts/g2c_scrub.pad.txt
+wait 1.5
+shot %OUT%/g2c_scrub_0_open.png
+press rightshoulder
+wait 1
+release rightshoulder
+wait 0.4
+log forward
+shot %OUT%/g2c_scrub_1_wide.png
+press rightshoulder
+wait 1.4
+release rightshoulder
+wait 0.4
+shot %OUT%/g2c_scrub_2_varga.png
+press rightshoulder
+wait 1.6
+release rightshoulder
+wait 0.4
+shot %OUT%/g2c_scrub_3_sn4_voice.png
+press leftshoulder
+wait 1.6
+release leftshoulder
+wait 0.4
+shot %OUT%/g2c_scrub_4_back.png
+tap a
+wait 2
+tap a
+shot %OUT%/g2c_scrub_5_played.png
+tap dpright
+wait 0.3
+shot %OUT%/g2c_scrub_6_end.png
+tap y
+wait 1.2
+shot %OUT%/g2c_scrub_7_skipped.png
+log done
+quit

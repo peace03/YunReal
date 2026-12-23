@@ -46,7 +46,9 @@ namespace {
 /// The only engine tools a gameplay script may call: no file paths, no scene edits.
 constexpr std::array kTools{"character.drive",  "character.status", "forensics.scan",  "forensics.timeline",
                             "forensics.break",  "narrative.act",    "narrative.status", "camera.director",
-                            "camera.status",    "camera.look"};
+                            "camera.status",    "camera.look",
+                            "sequence.play",    "sequence.control", "sequence.status", // item 239
+                            "trigger.status",   "trigger.teleport"};
 
 [[nodiscard]] Result<std::string> call_tool(runtime::EngineRuntime& runtime, std::string_view tool,
                                             std::string_view params, const PlaySession::Frontend& frontend) {

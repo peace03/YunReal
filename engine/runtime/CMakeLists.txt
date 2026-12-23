@@ -29,6 +29,10 @@ add_library(yr_runtime STATIC
     src/runtime_interact.cpp
     src/runtime_machines.cpp
     src/runtime_screens.cpp
+    src/runtime_sequencer.cpp
+    src/runtime_sequencer_apply.cpp
+    src/runtime_sequencer_mcp.cpp
+    src/runtime_triggers.cpp
     src/runtime_material.cpp
     src/runtime_mcp_bridge.cpp
     src/runtime_physics.cpp
@@ -74,6 +78,7 @@ target_link_libraries(yr_runtime
         yr::render
         yr::forensics
         yr::narrative
+        yr::sequencer
         yr::voxel
         yr::scene
         yr::ai_bridge

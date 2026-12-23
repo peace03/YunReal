@@ -271,6 +271,7 @@ Result<void> EngineRuntime::Impl::resync_after_scene_rebuild() {
     reset_streaming(); // the rebuild destroyed every streamed entity: cells load again
     prev_model_matrices.clear();
     lod_levels.clear();
+    sequencer_scene_rebuilt(); // item 239
 #ifdef YR_RUNTIME_HAS_PHASE3
     if (physics_initialized) {
         sync_physics(physics_world, world);
@@ -400,6 +401,7 @@ Result<ecs::SceneDocument> EngineRuntime::Impl::activate_scene(
     }
 #endif
     loaded_script_modules.clear();
+    reset_sequencer(); // item 239: nothing of a running cutscene reaches the next scene
     reset_streaming(); // joins cell workers before physics / entities are torn down
     clear_user_scene_entities(world);
 
@@ -511,6 +513,7 @@ Result<std::string> EngineRuntime::patch_scene_atomic(std::string_view patch_jso
         return make_error(ErrorCode::InvalidArgument,
                           "EngineRuntime must be initialized before patch_scene_atomic().");
     }
+    const Impl::SequencerSuspend suspend(*impl_); // item 239: the patch and its result see gameplay values
     if (auto r = impl_->scene_mgr.patch_scene_atomic(impl_->world, patch_json); !r) {
         return std::unexpected(r.error());
     }
@@ -638,6 +641,7 @@ f32 EngineRuntime::time_scale() const noexcept {
 Result<void> EngineRuntime::Impl::run_paused_step(f32 unscaled_dt) {
     adapt_time_seconds += unscaled_dt;
     tick_coro(unscaled_dt, 0.0f); // item 221: frame waits advance, game-time waits hold
+    sequencer_paused_step(unscaled_dt);
 #ifdef YR_RUNTIME_HAS_SCRIPT
     if (script_engine) {
         script_engine->set_unscaled_dt(unscaled_dt);
@@ -717,7 +721,8 @@ Result<SimStepResult> EngineRuntime::step_simulation(u32 steps, f32 fixed_dt, u6
         // A script may pause mid-call: the remaining steps only tick scripts with real dt.
         const f32 scale = time_scale();
         // Item 205: a scrubbing forensic timeline replays recorded poses; the simulation holds.
-        if (scale <= 0.0f || impl_->forensic_scrubbing()) {
+        // Item 239: so does a paused cutscene.
+        if (scale <= 0.0f || impl_->forensic_scrubbing() || impl_->sequence_holds_sim()) {
             if (auto r = impl_->run_paused_step(fixed_dt); !r) {
                 return std::unexpected(r.error());
             }
@@ -778,6 +783,7 @@ Result<SimStepResult> EngineRuntime::step_simulation(u32 steps, f32 fixed_dt, u6
 #endif
 
         impl_->advance_weather(fixed_dt);
+        impl_->tick_sequencer(fixed_dt); // item 239 (no-op without TriggerVolume and before sequence.*)
         impl_->tick_coro(fixed_dt / scale, scale); // item 221 (no-op until the first coro.* call)
         impl_->world.step(fixed_dt);
         impl_->total_sim_steps += 1;

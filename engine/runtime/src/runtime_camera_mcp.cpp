@@ -141,7 +141,7 @@ Result<std::string> EngineRuntime::Impl::camera_look_json(std::string_view param
         if (p->recenter) {
             narrative::director_recenter(c.stack);
             out.accepted = true;
-        } else if (!forensic_scrubbing()) { // the replay keeps its framing while the time bar moves
+        } else if (!forensic_scrubbing() && !sequence_blocks_input()) { // item 239 cutscenes; the replay keeps its framing while the time bar moves
             out.accepted = narrative::director_look(c.stack, {}, p->yaw_delta_deg, p->pitch_delta_deg);
         }
         out.free_look = c.stack.free_look;

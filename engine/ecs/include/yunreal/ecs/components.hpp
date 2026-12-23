@@ -1357,6 +1357,30 @@ struct ParticleEmitter {
     bool enabled = true;
 };
 
+/// Item 239 (Phase G2-c): spatial trigger volume at the entity Transform (rotation applies to the box).
+/// TriggerActor entities entering / leaving it give Enter / Stay / Exit events (MCP trigger.status).
+struct TriggerVolume {
+    bool enabled = true;
+    std::string shape = "box";               ///< "box" | "sphere"
+    std::array<f32, 3> half_extents{1.0f, 1.0f, 1.0f};
+    f32 radius = 1.0f;
+    std::vector<std::string> require_tags;   ///< actor entity needs one of these tags (empty = any)
+    std::vector<std::string> exclude_tags;   ///< actor entity must have none of these tags
+    u32 mask = 0xFFFFFFFFu;                  ///< passes when mask & TriggerActor.layer != 0
+    bool one_shot = false;                   ///< only the first Enter counts
+    f32 cooldown_s = 0.0f;                   ///< Enters within this time after an Enter are ignored
+    std::string sequence;                    ///< *.yun.seq.json played on Enter ("" = events only)
+    bool spent = false;                      ///< state: the one-shot fired (saved with the scene)
+};
+
+/// Item 239: this entity is seen by TriggerVolume. Upright capsule from the Transform position (feet).
+struct TriggerActor {
+    bool enabled = true;
+    f32 radius = 0.3f;
+    f32 height = 1.8f;
+    u32 layer = 1u;                          ///< layer bits tested against TriggerVolume.mask
+};
+
 /// AI VFX P2: recipe effect (yun.vfx.json) placed at the entity's world position, composited onto
 /// hdr_lit before TAA. No VfxEffect in the scene = no VFX pass and no VFX resource.
 struct VfxEffect {

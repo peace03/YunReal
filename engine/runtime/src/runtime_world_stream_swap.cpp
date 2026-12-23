@@ -109,6 +109,7 @@ Result<bool> EngineRuntime::Impl::step_world_stream_swap() {
     }
     case WorldStreamRuntime::SwapStep::Snapshot: {
         ws.rollback_path = active_scene_path;
+        const SequencerSuspend suspend(*this); // item 239
         auto snap = ecs::save_scene_json(world, active_settings);
         if (!snap) return std::unexpected(snap.error());
         ws.rollback_json = std::move(*snap);

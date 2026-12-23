@@ -45,6 +45,9 @@ struct AnimatorInput {
     bool rigid_twist = false;   ///< comparison: twist joints follow their bone rigidly (plain LBS)
     i32 pose_clip = -1;         ///< >= 0: hold this clip at pose_time (QA poses; no state machine / IK)
     f32 pose_time = 0.0f;
+    i32 pose_from_clip = -1;    ///< item 239: >= 0 crossfades pose_from_clip -> pose_clip by pose_blend
+    f32 pose_from_time = 0.0f;
+    f32 pose_blend = 1.0f;
     /// Item 212: upper-body reach layer weight 0..1 over the current state (needs attach_ozz; the
     /// scalar path ignores it). The reach clip runs from the start while the weight is above 0.
     f32 upper_reach = 0.0f;

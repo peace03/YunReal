@@ -12,6 +12,7 @@ add_executable(yunreal_player
     src/player_options.cpp
     src/player_pad_driver.cpp
     src/player_play.cpp
+    src/player_sequence.cpp
     src/player_settings.cpp
     src/player_ui_font.cpp
     src/player_ui_layout.cpp

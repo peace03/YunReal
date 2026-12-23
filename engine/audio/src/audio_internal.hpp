@@ -190,7 +190,7 @@ struct OneShotInput {
 };
 
 struct Command {
-    enum class Kind : u8 { PlayClip, PlayTone, PlayWav, Stop, SetPosition, SetEcsPlaying, SetParameter };
+    enum class Kind : u8 { PlayClip, PlayTone, PlayWav, Stop, SetPosition, SetVolume, SetEcsPlaying, SetParameter };
     Kind kind = Kind::PlayClip;
     u32 lazy = 0;
     VoiceDesc desc;
@@ -349,6 +349,7 @@ struct AudioEngine::Impl {
     bool finished(Voice& v);
     std::optional<u32> acquire_slot();
     void configure(Voice& v, const VoiceDesc& d);
+    void set_volume(Voice& v, f32 volume); ///< item 239
     void apply_engine_volume();
 
     [[nodiscard]] std::filesystem::path resolve(std::string_view clip) const;

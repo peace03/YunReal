@@ -187,6 +187,12 @@ void apply_components(flecs::entity e, const SceneComponents& sc) {
     if (sc.greybox_telemetry.has_value()) {
         e.set<GreyboxTelemetry>(*sc.greybox_telemetry);
     }
+    if (sc.trigger_volume.has_value()) {
+        e.set<TriggerVolume>(*sc.trigger_volume);
+    }
+    if (sc.trigger_actor.has_value()) {
+        e.set<TriggerActor>(*sc.trigger_actor);
+    }
 }
 
 SceneComponents extract_entity_components(flecs::entity e,
@@ -411,6 +417,14 @@ SceneComponents extract_entity_components(flecs::entity e,
     }
     if (has_comp.template operator()<GreyboxTelemetry>()) {
         sc.greybox_telemetry = e.get<GreyboxTelemetry>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<TriggerVolume>()) {
+        sc.trigger_volume = e.get<TriggerVolume>();
+        out_has_comps = true;
+    }
+    if (has_comp.template operator()<TriggerActor>()) {
+        sc.trigger_actor = e.get<TriggerActor>();
         out_has_comps = true;
     }
     if (has_comp.template operator()<VfxEffect>()) {
@@ -1255,5 +1269,7 @@ Result<std::string> inspect_world_json(const World& world, std::string_view quer
                           e.what());
     }
 }
+
+std::vector<std::string> entity_tags(const World& world, flecs::entity e) { return collect_entity_tags(world, e); }
 
 } // namespace yr::ecs

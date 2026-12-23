@@ -149,6 +149,35 @@ Result<void> AudioEngine::set_voice_position(VoiceHandle voice, const Vec3& p) {
     return {};
 }
 
+Result<void> AudioEngine::set_voice_volume(VoiceHandle voice, f32 volume) {
+    if (!std::isfinite(volume) || volume < 0.0f) {
+        return make_error(ErrorCode::InvalidArgument, "Voice volume must be finite and >= 0.");
+    }
+    if (FrameInput* f = impl_->command_frame()) {
+        Command c;
+        c.kind = Command::Kind::SetVolume;
+        c.lazy = voice.index;
+        c.b = static_cast<f32>(voice.generation);
+        c.a = volume;
+        f->commands.push_back(std::move(c));
+        return {};
+    }
+    Voice* v = impl_->find(impl_->resolve_handle(voice));
+    if (v == nullptr) return make_error(ErrorCode::NotFound, "Invalid voice handle.");
+    impl_->set_volume(*v, volume);
+    return {};
+}
+
+std::optional<f32> AudioEngine::voice_time(VoiceHandle voice) const {
+    if (impl_->command_frame() != nullptr) return std::nullopt;
+    Voice* v = impl_->find(impl_->resolve_handle(voice));
+    f32 seconds = 0.0f;
+    if (v == nullptr || impl_->finished(*v) || ma_sound_get_cursor_in_seconds(&v->sound, &seconds) != MA_SUCCESS) {
+        return std::nullopt;
+    }
+    return seconds;
+}
+
 void AudioEngine::stop(VoiceHandle voice) {
     if (FrameInput* f = impl_->command_frame()) {
         Command c;

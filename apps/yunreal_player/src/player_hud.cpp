@@ -248,6 +248,7 @@ Result<void> PlayerHudOverlay::render(rhi::IRhiDevice& device,
     ImDrawList* list = ImGui::GetForegroundDrawList();
     ImFont* font = ImGui::GetFont();
     for (const auto& item : items_) {
+        if (script_hidden_) break; // item 239
         ui_draw_text(list, font, item.size * scale, ImVec2(item.x * scale, item.y * scale), item.color, item.text);
     }
 
@@ -269,6 +270,7 @@ Result<void> PlayerHudOverlay::render(rhi::IRhiDevice& device,
                               .images = &images_,
                               .scene_dir = frame_.scene_dir};
     for (const auto& tree : trees_) {
+        if (script_hidden_ && tree.id != kSequenceTree) continue;
         laid_out.clear();
         layout_ui(tree.root, screen, ui, measure, laid_out);
         for (const auto& item : laid_out) {
@@ -278,7 +280,7 @@ Result<void> PlayerHudOverlay::render(rhi::IRhiDevice& device,
     }
 
     // Item 195 interaction reticle (screen centre).
-    if (hand_icon_ != HandIcon::None) {
+    if (hand_icon_ != HandIcon::None && !script_hidden_) {
         const ImVec2 c(0.5f * static_cast<f32>(width), 0.5f * static_cast<f32>(height));
         const ImU32 white = ui_color({1.0f, 1.0f, 1.0f, 0.85f});
         const ImU32 shade = ui_color({0.0f, 0.0f, 0.0f, 0.45f});
