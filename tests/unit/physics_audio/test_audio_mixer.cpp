@@ -344,6 +344,20 @@ TEST_CASE("Band split: core and tail lose the low end only while a sub layer pla
     CHECK(20 * std::log10(cut / full) == Approx(-12.3).margin(1.0)); // 2nd order, one octave below 100 Hz
 }
 
+TEST_CASE("Envelope: attack, hold and decay are baked into the wave", "[audio][g3b][cue]") {
+    auto m = make_mixer({.groups = {{.name = "g", .max_voices = 8, .cooldown_ms = 0.0f}}});
+    cue(*m, R"({"name":"e","group":"g","spatial":false,"root":{"clip":"tone:1000?s=1","envelope_ms":[10,90,600]}})");
+    REQUIRE(m->play("e").has_value());
+    const auto pcm = render(*m, kRate);
+    const auto level = [&](u32 from) { return goertzel(pcm, 1000, from, 960); };
+    const f64 held = level(3000); // 62 ms
+    CHECK(held == Approx(0.5).epsilon(0.05));
+    CHECK(20 * std::log10(level(19200 - 480) / held) == Approx(-30.0).margin(1.5)); // 400 ms: half of the decay
+    CHECK(level(36000) < 1e-4);                                                     // over after 700 ms
+    CHECK_FALSE(m->load_cue_json(R"({"name":"x","root":{"clip":"tone:100","loop":true,"envelope_ms":[0,0,100]}})").has_value());
+    CHECK_FALSE(m->load_cue_json(R"({"name":"x","root":{"clip":"tone:100","envelope_ms":[-1,0,100]}})").has_value());
+}
+
 TEST_CASE("Voices: group cap, cooldown, stealing by priority and loudness, virtual loops", "[audio][g3b][voices]") {
     MixerDesc d;
     d.groups = {{.name = "shots", .max_voices = 4, .cooldown_ms = 0.0f}, {.name = "cool", .max_voices = 8, .cooldown_ms = 50.0f}};

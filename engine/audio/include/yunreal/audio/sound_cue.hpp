@@ -43,6 +43,8 @@ struct CueNodeDesc {
     f32 lowpass_jitter_oct = 0.0f; ///< +- octaves per play
     f32 highpass_hz = 0.0f;
     f32 lufs = 0.0f;               ///< wave: loudness normalisation target, 0 = keep the level
+    /// wave: [attack, hold, decay to -60 dB]; decay 0 = no envelope. Baked into the PCM at load, before lufs.
+    std::array<f32, 3> envelope_ms{0.0f, 0.0f, 0.0f};
     u32 seed = 0;                  ///< decorrelates this layer
     bool loop = false;
     // As a child:

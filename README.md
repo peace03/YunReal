@@ -29,7 +29,7 @@ YunReal은 AI 코딩 에이전트와 사람 개발자가 동일한 텍스트 기
    - **백그라운드 입력 (`--bg-input`)**: 사용자의 실제 마우스·키보드·포커스를 뺏지 않고 에디터·플레이어를 제어(클릭·드래그·휠·수정키·한글/이모지 입력).
 4. **TypeScript 핫 리로드 스크립팅 & AAA 서브시스템**
    - **스크립팅 (`yr_script`)**: `esbuild` + 내장 `QuickJS-NG`, 자동 생성 `@yunreal/sdk` (`sdk/ts/yunreal.d.ts`), 30ms 미만 상태 보존 핫 리로드.
-   - **물리·애니메이션·오디오**: Jolt Physics 결정론적 물리(`yr_physics`), `ozz-animation` SIMD 스켈레탈 애니메이션(`yr_animation`), `miniaudio` 3D 공간 오디오(`yr_audio`).
+   - **물리·애니메이션·오디오**: Jolt Physics 결정론적 물리(`yr_physics`), `ozz-animation` SIMD 스켈레탈 애니메이션(`yr_animation`), `miniaudio` 3D 공간 오디오와 버스 믹서·SoundCue·선택형 Steam Audio HRTF(`yr_audio`).
    - **외부 게임 프로젝트 시스템 (언리얼 `.uproject` 방식)**: 엔진과 독립된 게임 프로젝트 폴더 생성(`NewProject.bat` / `yunreal_cli project new`), 프로젝트별 `OpenEditor.bat`·`PlayGame.bat`·`PackageGame.bat` 자동 생성.
 5. **깔끔한 C++23 & 단방향 5계층 아키텍처 (Layer 4 → Layer 0)**
    - MSVC `/W4 /WX` 경고 0, `yr::Result<T>`(`std::expected`), 세대 기반 `yr::Handle<Tag>`, `Flecs` ECS + `Glaze` 무매크로 C++23 애그리게이트 리플렉션.

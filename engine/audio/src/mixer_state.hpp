@@ -294,7 +294,8 @@ struct Mixer::Impl {
     void collect();
 
     // cue_compile.cpp
-    [[nodiscard]] Result<std::shared_ptr<const PcmAsset>> load_asset(const std::string& clip, bool mono, bool loop, f32 lufs);
+    [[nodiscard]] Result<std::shared_ptr<const PcmAsset>> load_asset(const std::string& clip, bool mono, bool loop, f32 lufs,
+                                                                            const std::array<f32, 3>& envelope_ms = {});
 
     // mixer_render.cpp (render thread)
     void run_commands();

@@ -12,16 +12,21 @@
     "type": "wave",
     "clip": "tone:48?s=0.35",
     "role": "sub",
-    "lufs": -20,
+    "lufs": -16,
     "volume_jitter_db": 1,
     "pitch_jitter_st": 1,
-    "lowpass_hz": 120
+    "lowpass_hz": 120,
+    "envelope_ms": [
+     1,
+     60,
+     500
+    ]
    },
    {
     "type": "wave",
     "clip": "sfx2:gunshot?seed=4",
     "role": "transient",
-    "volume_db": -7,
+    "volume_db": 0,
     "jitter_ms": [
      0.3,
      1.5
@@ -36,21 +41,36 @@
       "type": "wave",
       "clip": "sfxcore:explosion_core|sfx2:explosion?seed=1&v21=1",
       "role": "core",
-      "seed": 1
+      "seed": 1,
+      "envelope_ms": [
+       0,
+       80,
+       2200
+      ]
      },
      {
       "type": "wave",
       "clip": "sfxcore:explosion_core|sfx2:explosion?seed=2&v21=1",
       "role": "core",
       "seed": 2,
-      "pitch_st": -1.5
+      "pitch_st": -1.5,
+      "envelope_ms": [
+       0,
+       80,
+       2600
+      ]
      },
      {
       "type": "wave",
       "clip": "sfxcore:explosion_core|sfx2:explosion?seed=3&v21=1",
       "role": "core",
       "seed": 3,
-      "pitch_st": 1.2
+      "pitch_st": 1.2,
+      "envelope_ms": [
+       0,
+       80,
+       1900
+      ]
      }
     ],
     "no_repeat": 1,
@@ -67,13 +87,18 @@
     "clip": "sfxcore:debris_tail|sfx2:explosion?seed=9",
     "role": "tail",
     "delay_ms": 350,
-    "volume_db": -9,
+    "volume_db": -12,
     "jitter_ms": [
      0,
      40
     ],
     "volume_jitter_db": 1.5,
-    "pitch_jitter_st": 1.5
+    "pitch_jitter_st": 1.5,
+    "envelope_ms": [
+     250,
+     300,
+     3500
+    ]
    }
   ]
  }

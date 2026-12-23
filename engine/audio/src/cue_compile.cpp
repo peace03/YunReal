@@ -73,7 +73,8 @@ Result<CueDesc> parse_cue_json(std::string_view json) {
     return out;
 }
 
-Result<std::shared_ptr<const PcmAsset>> Mixer::Impl::load_asset(const std::string& clip, bool mono, bool loop, f32 lufs) {
+Result<std::shared_ptr<const PcmAsset>> Mixer::Impl::load_asset(const std::string& clip, bool mono, bool loop, f32 lufs,
+                                                                  const std::array<f32, 3>& envelope_ms) {
     CuePcmLoader loader;
     std::function<std::filesystem::path(std::string_view)> resolve;
     {
@@ -95,7 +96,7 @@ Result<std::shared_ptr<const PcmAsset>> Mixer::Impl::load_asset(const std::strin
         const auto time = std::filesystem::last_write_time(path, ec);
         if (!ec) stamp = static_cast<long long>(time.time_since_epoch().count());
     }
-    const std::string key = std::format("{}|{}|{}|{}|{}", clip, mono ? 1 : 0, loop ? 1 : 0, lufs, stamp);
+    const std::string key = std::format("{}|{}|{}|{}|{}|{}|{}|{}", clip, mono ? 1 : 0, loop ? 1 : 0, lufs, stamp, envelope_ms[0], envelope_ms[1], envelope_ms[2]);
     {
         const std::scoped_lock lock(load_mutex);
         if (const auto it = asset_cache.find(key); it != asset_cache.end()) {
@@ -136,6 +137,17 @@ Result<std::shared_ptr<const PcmAsset>> Mixer::Impl::load_asset(const std::strin
     }
     if (std::ranges::any_of(data, [](f32 v) { return !std::isfinite(v); })) {
         return make_error(ErrorCode::InvalidArgument, "Clip has non-finite samples.", clip);
+    }
+    if (envelope_ms[2] > 0.0f) {
+        const f32 to_frames = 0.001f * static_cast<f32>(rate);
+        const f32 attack = envelope_ms[0] * to_frames, hold = attack + envelope_ms[1] * to_frames, decay = envelope_ms[2] * to_frames;
+        frames = std::clamp<usize>(static_cast<usize>(hold + decay), 8, frames);
+        data.resize(frames * ch);
+        for (usize f = 0; f < frames; ++f) {
+            const f32 t = static_cast<f32>(f);
+            const f32 g = t < attack ? t / attack : t < hold ? 1.0f : std::pow(10.0f, -3.0f * (t - hold) / decay);
+            for (u32 c = 0; c < ch; ++c) data[f * ch + c] *= g;
+        }
     }
     if (loop) { // 5 ms of the end is folded into the start: the wrap has no step
         const usize fade = (std::min)(static_cast<usize>(rate) / 200, frames / 4);
@@ -233,7 +245,7 @@ Result<std::shared_ptr<CompiledCue>> Mixer::compile_cue(const CueDesc& d) {
         c.when = cue_hash(n.when);
         c.range = n.range;
         for (const f32 v : {n.volume_db, n.volume_jitter_db, n.pitch_st, n.pitch_jitter_st, n.delay_ms, n.jitter_ms[0], n.jitter_ms[1],
-                            n.lowpass_hz, n.lowpass_jitter_oct, n.highpass_hz, n.lufs, n.weight, n.range[0], n.range[1], n.range[2], n.range[3]}) {
+                            n.lowpass_hz, n.lowpass_jitter_oct, n.highpass_hz, n.lufs, n.envelope_ms[0], n.envelope_ms[1], n.envelope_ms[2], n.weight, n.range[0], n.range[1], n.range[2], n.range[3]}) {
             if (!std::isfinite(v)) return bad(d.name, "has a non-finite value.");
         }
         if (n.delay_ms < 0.0f || n.jitter_ms[0] < 0.0f || n.jitter_ms[1] < n.jitter_ms[0] || std::abs(n.pitch_st) > 48.0f ||
@@ -243,7 +255,11 @@ Result<std::shared_ptr<CompiledCue>> Mixer::compile_cue(const CueDesc& d) {
         if (parent != nullptr && parent->type == "random" && !(n.weight > 0.0f)) return bad(d.name, "needs weights > 0 under random.");
         if (*type == CueNodeType::Wave) {
             if (n.clip.empty() || !n.children.empty()) return bad(d.name, "a wave node has a clip and no children.");
-            auto asset = m.load_asset(n.clip, d.spatial, n.loop, n.lufs);
+            const std::array<f32, 3>& env = n.envelope_ms;
+            if (std::ranges::any_of(env, [](f32 v) { return v < 0.0f || v > 60000.0f; }) || (env[2] > 0.0f && n.loop)) {
+                return bad(d.name, "needs envelope_ms in 0 - 60000 and no loop with it.");
+            }
+            auto asset = m.load_asset(n.clip, d.spatial, n.loop, n.lufs, env);
             if (!asset) return std::unexpected(asset.error());
             c.asset = asset->get();
             cue->assets.push_back(std::move(*asset));
@@ -253,8 +269,8 @@ Result<std::shared_ptr<CompiledCue>> Mixer::compile_cue(const CueDesc& d) {
             c.highpass_hz = n.highpass_hz;
         } else {
             if (n.children.empty()) return bad(d.name, "a " + n.type + " node needs children.");
-            if (n.lowpass_hz != 0.0f || n.highpass_hz != 0.0f || n.lufs != 0.0f || n.loop) {
-                return bad(d.name, "filters, lufs and loop belong to wave nodes.");
+            if (n.lowpass_hz != 0.0f || n.highpass_hz != 0.0f || n.lufs != 0.0f || n.envelope_ms[2] != 0.0f || n.loop) {
+                return bad(d.name, "filters, lufs, envelopes and loop belong to wave nodes.");
             }
             if (*type == CueNodeType::Random) {
                 c.no_repeat = static_cast<u8>((std::min)(n.no_repeat, kMaxNoRepeat));
