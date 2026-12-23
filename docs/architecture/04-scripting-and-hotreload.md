@@ -72,11 +72,13 @@ TypeScript(2.1~2.5)와 별개로, `yunreal_player --play <file.luau>`를 줄 때
 
 - 계약: `return { entities = {...}, init(state, yr), update(yr, batch, state, dt) }`. 시뮬레이션 스텝마다 한 번만 부릅니다.
 - 배치: `batch.n`, `batch.pos`(엔티티당 f32 3개), `batch.yaw`(f32, 도), `batch.alive`(u8) 버퍼(SoA). 바뀐 `pos`/`yaw`만 `Transform`에 씁니다.
-- `yr`: `down/pressed/axis/axis2/device`, `define/push_context/pop_context`, `call(tool, params)`, `hud(id, text, x, y, size, r, g, b)`, `log`.
-- `yr.call` 허용 목록: `character.drive`·`character.status`·`forensics.scan`·`forensics.timeline`·`forensics.break`·`narrative.act`·`narrative.status`·`camera.director`·`camera.status`·`physics.raycast`.
+- `yr`: `down/pressed/axis/axis2/device`, `define/push_context/pop_context`, `call(tool, params)`, `hud(id, text, x, y, size, r, g, b)`(세로 720 픽셀 기준, 창 높이에 맞춰 커짐), `log`.
+- `yr.call` 허용 목록: `character.drive`·`character.status`·`forensics.scan`·`forensics.timeline`·`forensics.break`·`narrative.act`·`narrative.status`·`camera.director`·`camera.status`·`camera.look`·`physics.raycast`, 플레이어 전용 `game.ending{id, params}`(`--frontend-ui`의 엔딩 화면, 결과 `shown`)·`game.subtitle{key, seconds}`(자막 설정을 따름).
 - 샌드박스: 파일·OS·`require` 없음, 라이브러리와 전역 읽기 전용, 메모리 32 MB, 호출당 50 ms(엔진 도구 시간 제외).
 - 핫스왑: 파일을 저장하면 0.5 s 안에 다시 읽습니다. `state`는 JSON 왕복으로 새 코드에 넘기므로 불리언·수·문자열·테이블만 둡니다(아니면 교체를 거부하고 이전 코드를 유지). `init`은 처음 한 번만 부릅니다.
-- `--input-bindings <json>`: `{"<context>":{"<action>":["key:f", ...]}}` 리바인딩. `--virtual-pad <txt>`: SDL 가상 게임패드 QA 드라이버.
+- 저장본에서 시작(Phase G1.5): `LuauSystem::restore_state(json)`을 첫 `load` 전에 부르면 `init` 대신 `restored(state, yr)`를 부릅니다. 저장 슬롯은 장면 델타와 스크립트 `state`를 함께 보관합니다.
+- `--play` + `--frontend-ui`: 타이틀 → 저장/불러오기 → 로딩 → 플레이 → 일시정지 → 설정 → 엔딩 → 타이틀을 한 프로세스에서 돕니다. 스크립트가 올린 컨텍스트 층은 일시정지·포커스 이탈 뒤 그대로 복원됩니다. 문구는 스크립트 옆 `<이름>.strings.json`입니다.
+- `--input-bindings <json>`: `{"<context>":{"<action>":["key:f", ...]}}` 리바인딩. `--virtual-pad <txt>`: SDL 가상 게임패드 QA 드라이버(메뉴·로딩 포함).
 
 ## 3. State-Preserving Hot-Reload (< 30 ms)
 When a `.ts` file changes (or `script.reload` is invoked via MCP):
