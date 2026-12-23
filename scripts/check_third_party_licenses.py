@@ -52,6 +52,11 @@ ALLOWED_ORPHANS = [
     "ace-music/acestep.cpp",  # Item 230: BGM runtime built in the model cache, never linked into the engine
     "nvidia/game-agent-sdk",  # Item 230: design reference only
     "openmoss-team/moss-soundeffect-v2.0",  # Phase G3-b: weights on demand, offline textures only
+    "funaudiollm/cosyvoice",  # G3-c pack:tts-ko, local model cache only
+    "shivammehta25/matcha-tts",  # G3-c pack:tts-ko, local model cache only
+    "qwenlm/qwen3-tts",  # G3-c pack:tts-ko, local model cache only
+    "kresnik/wav2vec2-large-xlsr-korean",  # G3-c pack:tts-ko, local model cache only
+    "pack:tts-ko",  # G3-c pack:tts-ko, local model cache only
 ]
 
 

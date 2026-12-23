@@ -1,0 +1,278 @@
+{
+ "summary": {
+  "pairs": 28,
+  "end_error_s": {
+   "median_abs": 0.0,
+   "p90_abs": 0.01,
+   "max_abs": 0.71
+  },
+  "start_error_s": {
+   "median_abs": 0.011,
+   "p90_abs": 0.039,
+   "max_abs": 0.122
+  }
+ },
+ "rows": [
+  {
+   "a": "cosyvoice3_neutral_f_l1",
+   "b": "cosyvoice3_neutral_f_l2",
+   "end_error_s": -0.01,
+   "start_error_s": -0.008,
+   "min_word_score": 0.062,
+   "low_score_words": [
+    "열어"
+   ]
+  },
+  {
+   "a": "cosyvoice3_neutral_m_l1",
+   "b": "cosyvoice3_neutral_m_l2",
+   "end_error_s": -0.01,
+   "start_error_s": 0.024,
+   "min_word_score": 0.164,
+   "low_score_words": [
+    "갇혀"
+   ]
+  },
+  {
+   "a": "cosyvoice3_neutral_f_l2",
+   "b": "cosyvoice3_neutral_f_l3",
+   "end_error_s": 0.0,
+   "start_error_s": 0.012,
+   "min_word_score": 0.007,
+   "low_score_words": [
+    "밸브를",
+    "삼"
+   ]
+  },
+  {
+   "a": "cosyvoice3_neutral_m_l2",
+   "b": "cosyvoice3_neutral_m_l3",
+   "end_error_s": 0.0,
+   "start_error_s": 0.011,
+   "min_word_score": 0.163,
+   "low_score_words": [
+    "차오를"
+   ]
+  },
+  {
+   "a": "cosyvoice3_neutral_f_l3",
+   "b": "cosyvoice3_neutral_f_l4",
+   "end_error_s": -0.01,
+   "start_error_s": 0.02,
+   "min_word_score": 0.262,
+   "low_score_words": []
+  },
+  {
+   "a": "cosyvoice3_neutral_m_l3",
+   "b": "cosyvoice3_neutral_m_l4",
+   "end_error_s": -0.01,
+   "start_error_s": 0.122,
+   "min_word_score": 0.303,
+   "low_score_words": []
+  },
+  {
+   "a": "cosyvoice3_neutral_f_l4",
+   "b": "cosyvoice3_neutral_f_l5",
+   "end_error_s": 0.0,
+   "start_error_s": 0.047,
+   "min_word_score": 0.375,
+   "low_score_words": []
+  },
+  {
+   "a": "cosyvoice3_neutral_m_l4",
+   "b": "cosyvoice3_neutral_m_l5",
+   "end_error_s": -0.01,
+   "start_error_s": 0.0,
+   "min_word_score": 0.04,
+   "low_score_words": [
+    "너를"
+   ]
+  },
+  {
+   "a": "cosyvoice3_neutral_f_l5",
+   "b": "cosyvoice3_neutral_f_l6",
+   "end_error_s": 0.0,
+   "start_error_s": -0.011,
+   "min_word_score": 0.309,
+   "low_score_words": []
+  },
+  {
+   "a": "cosyvoice3_neutral_m_l5",
+   "b": "cosyvoice3_neutral_m_l6",
+   "end_error_s": 0.0,
+   "start_error_s": 0.007,
+   "min_word_score": 0.213,
+   "low_score_words": []
+  },
+  {
+   "a": "cosyvoice3_neutral_f_l6",
+   "b": "cosyvoice3_neutral_f_l7",
+   "end_error_s": 0.01,
+   "start_error_s": 0.004,
+   "min_word_score": 0.25,
+   "low_score_words": []
+  },
+  {
+   "a": "cosyvoice3_neutral_m_l6",
+   "b": "cosyvoice3_neutral_m_l7",
+   "end_error_s": 0.0,
+   "start_error_s": 0.027,
+   "min_word_score": 0.074,
+   "low_score_words": [
+    "밤",
+    "잠깐만요",
+    "방금"
+   ]
+  },
+  {
+   "a": "cosyvoice3_neutral_f_l7",
+   "b": "cosyvoice3_neutral_f_l8",
+   "end_error_s": -0.01,
+   "start_error_s": 0.01,
+   "min_word_score": 0.25,
+   "low_score_words": []
+  },
+  {
+   "a": "cosyvoice3_neutral_m_l7",
+   "b": "cosyvoice3_neutral_m_l8",
+   "end_error_s": -0.01,
+   "start_error_s": 0.012,
+   "min_word_score": 0.246,
+   "low_score_words": []
+  },
+  {
+   "a": "qwen3-base_neutral_f_l1",
+   "b": "qwen3-base_neutral_f_l2",
+   "end_error_s": -0.68,
+   "start_error_s": 0.004,
+   "min_word_score": 0.0,
+   "low_score_words": [
+    "열어"
+   ]
+  },
+  {
+   "a": "qwen3-base_neutral_m_l1",
+   "b": "qwen3-base_neutral_m_l2",
+   "end_error_s": 0.0,
+   "start_error_s": -0.01,
+   "min_word_score": 0.03,
+   "low_score_words": [
+    "열어"
+   ]
+  },
+  {
+   "a": "qwen3-base_neutral_f_l2",
+   "b": "qwen3-base_neutral_f_l3",
+   "end_error_s": -0.01,
+   "start_error_s": 0.015,
+   "min_word_score": 0.054,
+   "low_score_words": [
+    "밸브를",
+    "삼"
+   ]
+  },
+  {
+   "a": "qwen3-base_neutral_m_l2",
+   "b": "qwen3-base_neutral_m_l3",
+   "end_error_s": 0.0,
+   "start_error_s": 0.006,
+   "min_word_score": 0.046,
+   "low_score_words": [
+    "밸브를",
+    "삼"
+   ]
+  },
+  {
+   "a": "qwen3-base_neutral_f_l3",
+   "b": "qwen3-base_neutral_f_l4",
+   "end_error_s": 0.0,
+   "start_error_s": 0.002,
+   "min_word_score": 0.083,
+   "low_score_words": [
+    "삼"
+   ]
+  },
+  {
+   "a": "qwen3-base_neutral_m_l3",
+   "b": "qwen3-base_neutral_m_l4",
+   "end_error_s": 0.0,
+   "start_error_s": 0.017,
+   "min_word_score": 0.269,
+   "low_score_words": []
+  },
+  {
+   "a": "qwen3-base_neutral_f_l4",
+   "b": "qwen3-base_neutral_f_l5",
+   "end_error_s": -0.01,
+   "start_error_s": 0.036,
+   "min_word_score": 0.31,
+   "low_score_words": []
+  },
+  {
+   "a": "qwen3-base_neutral_m_l4",
+   "b": "qwen3-base_neutral_m_l5",
+   "end_error_s": 0.0,
+   "start_error_s": 0.062,
+   "min_word_score": 0.181,
+   "low_score_words": [
+    "미안해"
+   ]
+  },
+  {
+   "a": "qwen3-base_neutral_f_l5",
+   "b": "qwen3-base_neutral_f_l6",
+   "end_error_s": -0.71,
+   "start_error_s": 0.001,
+   "min_word_score": 0.506,
+   "low_score_words": []
+  },
+  {
+   "a": "qwen3-base_neutral_m_l5",
+   "b": "qwen3-base_neutral_m_l6",
+   "end_error_s": 0.0,
+   "start_error_s": -0.003,
+   "min_word_score": 0.221,
+   "low_score_words": []
+  },
+  {
+   "a": "qwen3-base_neutral_f_l6",
+   "b": "qwen3-base_neutral_f_l7",
+   "end_error_s": 0.0,
+   "start_error_s": 0.008,
+   "min_word_score": 0.04,
+   "low_score_words": [
+    "방금"
+   ]
+  },
+  {
+   "a": "qwen3-base_neutral_m_l6",
+   "b": "qwen3-base_neutral_m_l7",
+   "end_error_s": 0.0,
+   "start_error_s": 0.027,
+   "min_word_score": 0.126,
+   "low_score_words": [
+    "방금"
+   ]
+  },
+  {
+   "a": "qwen3-base_neutral_f_l7",
+   "b": "qwen3-base_neutral_f_l8",
+   "end_error_s": 0.0,
+   "start_error_s": 0.004,
+   "min_word_score": 0.145,
+   "low_score_words": [
+    "방금"
+   ]
+  },
+  {
+   "a": "qwen3-base_neutral_m_l7",
+   "b": "qwen3-base_neutral_m_l8",
+   "end_error_s": 0.0,
+   "start_error_s": 0.022,
+   "min_word_score": 0.198,
+   "low_score_words": [
+    "잠깐만요"
+   ]
+  }
+ ]
+}

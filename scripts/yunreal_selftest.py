@@ -97,6 +97,21 @@ def run():
             _expect(3, lambda: y.install("p", dict(pack, status="planned", files=[]), cache, out=quiet))
             _expect(2, lambda: y.install("t", pack, os.path.join(y.REPO, "build", "models"), out=quiet))
             checks.append("planned+repo root refused")
+            # 6b. x_post_setup: runs a script inside the repository with --pack-dir, refuses one outside
+            repo, fake = y.REPO, os.path.join(tmp, "repo")
+            os.makedirs(fake)
+            with open(os.path.join(fake, "post.py"), "w") as f:
+                f.write("import sys, os\nopen(os.path.join(sys.argv[2], 'built'), 'w').write('ok')\n")
+            try:
+                y.REPO = fake
+                r = y.install("t", dict(pack, x_post_setup="post.py"), cache, out=quiet)
+                assert r["runtime"] and os.path.exists(os.path.join(cache, "tpack", "built")), r
+                _expect(2, lambda: y.install("t", dict(pack, x_post_setup="../srv/model.onnx"), cache, out=quiet))
+                r = y.install("t", dict(pack, x_post_setup="post.py"), cache, out=quiet, weights_only=True)
+                assert "runtime" not in r
+            finally:
+                y.REPO = repo
+            checks.append("post-setup script (inside repo only)")
             # 7. clean: a junction inside the pack folder is removed, its target survives
             outside = os.path.join(tmp, "outside")
             os.makedirs(outside)

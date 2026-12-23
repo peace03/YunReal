@@ -5,6 +5,7 @@
   yunreal setup --list | --status | --verify [--packs ...]
   yunreal setup --clean-cache [tts,... | all]
   yunreal setup --self-test
+  yunreal setup --packs tts-ko [--with-optional] [--weights-only]
 
 Packs come from packs/packs.json (schema schemas/yun.packs.schema.json). Files are pinned by URL +
 SHA-256 and land in the engine model cache: %YR_MODEL_CACHE% or %LOCALAPPDATA%/YunReal/models/<install_dir>
@@ -26,6 +27,7 @@ import json
 import os
 import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 import time
@@ -227,7 +229,22 @@ def wanted_files(pack, with_optional):
     return [f for f in pack.get("files", []) if with_optional or not f.get("optional")]
 
 
-def install(pid, pack, root, with_optional=False, dry_run=False, out=print, stdin=None):
+def post_setup(pid, pack, base, with_optional, out=print):
+    """Packs with a runtime (venv + pinned code) name a repository script in `x_post_setup`."""
+    rel = pack.get("x_post_setup")
+    if not rel:
+        return False
+    script = os.path.join(REPO, rel)
+    if not inside(script, REPO) or not os.path.isfile(script):
+        raise SetupError(2, f"[{pid}] x_post_setup must be a script inside the repository: {rel}")
+    out(f"[{pid}] building the runtime environment ({rel})")
+    cmd = [sys.executable, "-P", script, "--pack-dir", base] + (["--with-optional"] if with_optional else [])
+    if subprocess.run(cmd).returncode != 0:
+        raise SetupError(1, f"[{pid}] runtime setup failed (weights are installed; run setup again to retry)")
+    return True
+
+
+def install(pid, pack, root, with_optional=False, dry_run=False, out=print, stdin=None, weights_only=False):
     if pack["status"] != "available":
         raise SetupError(3, f"[{pid}] is a planned pack (schema example only); no download is implemented.")
     check_root(root)
@@ -276,6 +293,8 @@ def install(pid, pack, root, with_optional=False, dry_run=False, out=print, stdi
         rep["downloaded"].append(f["path"])
         rep["bytes_downloaded"] += n
         out(f"  {f['path']}: {n / 1e6:.2f} MB ok")
+    if not weights_only:
+        rep["runtime"] = post_setup(pid, pack, base, with_optional, out)
     rep["seconds"] = round(time.perf_counter() - t0, 3)
     out(f"  done: {len(rep['downloaded'])} downloaded, {len(rep['verified']) + len(rep['stamped'])} already present, "
         f"{rep['seconds']} s")
@@ -377,7 +396,7 @@ def cmd_setup(a):
     if not ids:
         print("nothing to do: pass --packs <id>[,<id>] (see --list)", file=sys.stderr)
         return 2
-    reps = [install(pid, m["packs"][pid], root, a.with_optional, a.dry_run) for pid in ids]
+    reps = [install(pid, m["packs"][pid], root, a.with_optional, a.dry_run, weights_only=a.weights_only) for pid in ids]
     _write_json(a.json, reps)
     return 0
 
@@ -399,6 +418,7 @@ def main(argv=None):
     s.add_argument("--clean-cache", nargs="?", const="", metavar="PACKS|all")
     s.add_argument("--with-optional", action="store_true", help="also optional files (extra voices)")
     s.add_argument("--dry-run", action="store_true")
+    s.add_argument("--weights-only", action="store_true", help="skip a pack's runtime environment step")
     s.add_argument("--cache-root", help="override %%YR_MODEL_CACHE%%")
     s.add_argument("--manifest", default=MANIFEST)
     s.add_argument("--json", help="write the report here")

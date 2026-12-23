@@ -2560,3 +2560,28 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## FunAudioLLM/CosyVoice (커밋 06becc8) + Fun-CosyVoice3-0.5B-2512 가중치(커밋 29e01c4) — Apache License 2.0 (온디맨드·로컬 전용, 저장소·엔진·배포물 미포함)
+
+- 코드: https://github.com/FunAudioLLM/CosyVoice (라이선스: https://github.com/FunAudioLLM/CosyVoice/blob/main/LICENSE), 가중치: https://huggingface.co/FunAudioLLM/Fun-CosyVoice3-0.5B-2512 (`license: apache-2.0`)
+- 사용 범위: Phase G3-c `pack:tts-ko`. `yunreal setup`이 고정 커밋을 모델 캐시에 받아 오프라인 합성에만 씁니다. 코드를 저장소에 복사하지 않았습니다. `modelscope`·학습 파이프라인·`librosa`·`x-transformers`는 설치하지 않고 `packs/tts_ko/tools/compat.py`의 자체 구현·스텁으로 대신합니다. `ttsfrd`(비공개)·`wetext`는 쓰지 않습니다.
+
+## shivammehta25/Matcha-TTS (커밋 dd9105b) — MIT License (CosyVoice 서브모듈, 모델 캐시 전용)
+
+- 저장소: https://github.com/shivammehta25/Matcha-TTS (라이선스: https://github.com/shivammehta25/Matcha-TTS/blob/main/LICENSE)
+- 사용 범위: CosyVoice가 디코더·flow matching·mel 계산 모듈만 가져다 씁니다. Matcha의 영어 텍스트 프런트엔드(`phonemizer` → espeak-ng, GPL-3.0)는 import하지 않고 설치하지도 않습니다.
+
+## QwenLM/Qwen3-TTS (커밋 022e286) + Qwen3-TTS-12Hz 가중치 — Apache License 2.0 (선택 구성, 온디맨드·로컬 전용)
+
+- 코드: https://github.com/QwenLM/Qwen3-TTS (라이선스: https://github.com/QwenLM/Qwen3-TTS/blob/main/LICENSE), 가중치: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base (`5d83992`), https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice (`85e237c`), https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign (`5ecdb67`) — 모두 `license: apache-2.0`
+- 사용 범위: `pack:tts-ko --with-optional`. 저장소의 `packs/tts_ko/voices/*.wav`는 VoiceDesign이 만든 합성 음성입니다. `librosa`·`soundfile`·`sox`·`gradio`는 설치하지 않고 자체 스텁을 씁니다.
+
+## kresnik/wav2vec2-large-xlsr-korean (커밋 629c9a3) — Apache License 2.0 (강제 정렬 가중치, 온디맨드·로컬 전용)
+
+- 모델: https://huggingface.co/kresnik/wav2vec2-large-xlsr-korean (`license: apache-2.0`). 학습 데이터 Zeroth-Korean은 CC BY 4.0(https://openslr.org/40/)이며 데이터는 받지 않습니다. 기반 모델 facebook/wav2vec2-large-xlsr-53도 Apache-2.0입니다.
+- 사용 범위: `pack:tts-ko`의 `align_ko.py`(자막·립싱크 시각). CTC 정렬은 torchaudio `forced_align`(BSD-2)을 씁니다. MFA·WhisperX·MMS_FA(CC BY-NC)는 쓰지 않습니다.
+
+## pack:tts-ko Python 환경 (모델 캐시의 venv, 저장소·배포물 미포함)
+
+- 전체 고정 목록: https://github.com/peace03/YunReal/tree/main/packs/tts_ko (`requirements-cosyvoice3.txt`, `requirements-qwen3.txt`, `--no-deps` 설치)
+- 대부분 MIT·BSD·Apache-2.0입니다. 예외: `certifi`(MPL-2.0), `tqdm`(MPL-2.0 AND MIT), `regex`(Apache-2.0 AND CNRI-Python), `pillow`(MIT-CMU), `typing-extensions`(PSF-2.0), `llvmlite`(BSD-2 + LLVM Apache-2.0 WITH LLVM-exception). PyTorch cu126 휠(BSD-3)은 NVIDIA CUDA·cuDNN 런타임 라이브러리를 NVIDIA 약관으로 함께 담습니다(허용 라이선스 아님, GPU 추론에 필요). NumPy·SciPy 휠은 OpenBLAS(BSD)와 GCC 런타임(GPL-3.0 WITH GCC-exception)을 담습니다. GPL 라이브러리(espeak-ng 등)와 LGPL 파이썬 패키지(soxr·libsndfile·frozendict)는 설치하지 않습니다.

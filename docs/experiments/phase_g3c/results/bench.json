@@ -1,0 +1,50 @@
+[
+ {
+  "model": "cosyvoice3",
+  "load_s": 89.16,
+  "wall_s": 147.0,
+  "idle_mib": 572,
+  "device_delta_peak_mib": 6768,
+  "torch_peak_reserved_mib": 3664,
+  "torch_peak_allocated_mib": 3399,
+  "first_line_rtf": 2.343,
+  "rtf_warm": 2.086,
+  "cpu_load_median_pct": 72
+ },
+ {
+  "model": "qwen3-base",
+  "load_s": 17.96,
+  "wall_s": 189.1,
+  "idle_mib": 3440,
+  "device_delta_peak_mib": 2763,
+  "torch_peak_reserved_mib": 2468,
+  "torch_peak_allocated_mib": 2344,
+  "first_line_rtf": 7.705,
+  "rtf_warm": 6.543,
+  "cpu_load_median_pct": 66
+ },
+ {
+  "model": "qwen3-custom",
+  "load_s": 15.95,
+  "wall_s": 216.2,
+  "idle_mib": 3484,
+  "device_delta_peak_mib": 2418,
+  "torch_peak_reserved_mib": 2334,
+  "torch_peak_allocated_mib": 2241,
+  "first_line_rtf": 6.546,
+  "rtf_warm": 6.249,
+  "cpu_load_median_pct": 73
+ },
+ {
+  "model": "qwen3-design",
+  "load_s": 20.22,
+  "wall_s": 222.0,
+  "idle_mib": 558,
+  "device_delta_peak_mib": 4405,
+  "torch_peak_reserved_mib": 4240,
+  "torch_peak_allocated_mib": 4148,
+  "first_line_rtf": 7.869,
+  "rtf_warm": 8.212,
+  "cpu_load_median_pct": 88
+ }
+]

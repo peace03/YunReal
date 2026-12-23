@@ -1,0 +1,272 @@
+[
+ {
+  "model": "cosyvoice3",
+  "emotion": "angry",
+  "lang": "en",
+  "n": 4,
+  "f0_hz": 243.98,
+  "f0_spread_st": 3.96,
+  "dur_s": 3.15,
+  "rms_db": -15.47
+ },
+ {
+  "model": "cosyvoice3",
+  "emotion": "angry",
+  "lang": "zh",
+  "n": 4,
+  "f0_hz": 254.38,
+  "f0_spread_st": 4.12,
+  "dur_s": 2.72,
+  "rms_db": -15.48
+ },
+ {
+  "model": "cosyvoice3",
+  "emotion": "fear",
+  "lang": "en",
+  "n": 4,
+  "f0_hz": 242.17,
+  "f0_spread_st": 2.94,
+  "dur_s": 3.16,
+  "rms_db": -15.02
+ },
+ {
+  "model": "cosyvoice3",
+  "emotion": "fear",
+  "lang": "zh",
+  "n": 4,
+  "f0_hz": 238.15,
+  "f0_spread_st": 3.76,
+  "dur_s": 3.69,
+  "rms_db": -14.73
+ },
+ {
+  "model": "cosyvoice3",
+  "emotion": "happy",
+  "lang": "en",
+  "n": 4,
+  "f0_hz": 224.97,
+  "f0_spread_st": 3.34,
+  "dur_s": 3.41,
+  "rms_db": -15.89
+ },
+ {
+  "model": "cosyvoice3",
+  "emotion": "happy",
+  "lang": "zh",
+  "n": 4,
+  "f0_hz": 251.89,
+  "f0_spread_st": 3.61,
+  "dur_s": 3.17,
+  "rms_db": -14.25
+ },
+ {
+  "model": "cosyvoice3",
+  "emotion": "neutral",
+  "lang": "-",
+  "n": 8,
+  "f0_hz": 197.61,
+  "f0_spread_st": 3.14,
+  "dur_s": 3.24,
+  "rms_db": -16.1
+ },
+ {
+  "model": "cosyvoice3",
+  "emotion": "sad",
+  "lang": "en",
+  "n": 4,
+  "f0_hz": 228.63,
+  "f0_spread_st": 2.78,
+  "dur_s": 4.51,
+  "rms_db": -15.6
+ },
+ {
+  "model": "cosyvoice3",
+  "emotion": "sad",
+  "lang": "zh",
+  "n": 4,
+  "f0_hz": 257.77,
+  "f0_spread_st": 2.5,
+  "dur_s": 3.55,
+  "rms_db": -15.14
+ },
+ {
+  "model": "cosyvoice3",
+  "emotion": "whisper",
+  "lang": "en",
+  "n": 4,
+  "f0_hz": 180.42,
+  "f0_spread_st": 2.55,
+  "dur_s": 3.04,
+  "rms_db": -17.05
+ },
+ {
+  "model": "cosyvoice3",
+  "emotion": "whisper",
+  "lang": "zh",
+  "n": 4,
+  "f0_hz": 227.03,
+  "f0_spread_st": 3.41,
+  "dur_s": 3.23,
+  "rms_db": -15.4
+ },
+ {
+  "model": "qwen3-design",
+  "emotion": "angry",
+  "lang": "en",
+  "n": 4,
+  "f0_hz": 250.27,
+  "f0_spread_st": 3.27,
+  "dur_s": 3.91,
+  "rms_db": -18.81
+ },
+ {
+  "model": "qwen3-design",
+  "emotion": "angry",
+  "lang": "ko",
+  "n": 4,
+  "f0_hz": 188.97,
+  "f0_spread_st": 2.28,
+  "dur_s": 3.48,
+  "rms_db": -17.35
+ },
+ {
+  "model": "qwen3-design",
+  "emotion": "angry",
+  "lang": "zh",
+  "n": 4,
+  "f0_hz": 271.27,
+  "f0_spread_st": 3.41,
+  "dur_s": 3.14,
+  "rms_db": -20.17
+ },
+ {
+  "model": "qwen3-design",
+  "emotion": "fear",
+  "lang": "en",
+  "n": 4,
+  "f0_hz": 235.03,
+  "f0_spread_st": 2.25,
+  "dur_s": 4.47,
+  "rms_db": -17.41
+ },
+ {
+  "model": "qwen3-design",
+  "emotion": "fear",
+  "lang": "ko",
+  "n": 4,
+  "f0_hz": 244.64,
+  "f0_spread_st": 3.33,
+  "dur_s": 3.51,
+  "rms_db": -17.42
+ },
+ {
+  "model": "qwen3-design",
+  "emotion": "fear",
+  "lang": "zh",
+  "n": 4,
+  "f0_hz": 230.07,
+  "f0_spread_st": 2.91,
+  "dur_s": 4.06,
+  "rms_db": -16.19
+ },
+ {
+  "model": "qwen3-design",
+  "emotion": "happy",
+  "lang": "en",
+  "n": 4,
+  "f0_hz": 265.85,
+  "f0_spread_st": 3.04,
+  "dur_s": 3.68,
+  "rms_db": -17.31
+ },
+ {
+  "model": "qwen3-design",
+  "emotion": "happy",
+  "lang": "ko",
+  "n": 4,
+  "f0_hz": 215.48,
+  "f0_spread_st": 2.33,
+  "dur_s": 3.55,
+  "rms_db": -17.44
+ },
+ {
+  "model": "qwen3-design",
+  "emotion": "happy",
+  "lang": "zh",
+  "n": 4,
+  "f0_hz": 355.07,
+  "f0_spread_st": 3.42,
+  "dur_s": 3.12,
+  "rms_db": -18.08
+ },
+ {
+  "model": "qwen3-design",
+  "emotion": "neutral",
+  "lang": "-",
+  "n": 8,
+  "f0_hz": 221.01,
+  "f0_spread_st": 2.64,
+  "dur_s": 3.78,
+  "rms_db": -17.55
+ },
+ {
+  "model": "qwen3-design",
+  "emotion": "sad",
+  "lang": "en",
+  "n": 4,
+  "f0_hz": 194.98,
+  "f0_spread_st": 1.83,
+  "dur_s": 4.21,
+  "rms_db": -16.44
+ },
+ {
+  "model": "qwen3-design",
+  "emotion": "sad",
+  "lang": "ko",
+  "n": 4,
+  "f0_hz": 206.54,
+  "f0_spread_st": 2.27,
+  "dur_s": 6.08,
+  "rms_db": -17.24
+ },
+ {
+  "model": "qwen3-design",
+  "emotion": "sad",
+  "lang": "zh",
+  "n": 4,
+  "f0_hz": 186.18,
+  "f0_spread_st": 2.13,
+  "dur_s": 3.92,
+  "rms_db": -15.99
+ },
+ {
+  "model": "qwen3-design",
+  "emotion": "whisper",
+  "lang": "en",
+  "n": 4,
+  "f0_hz": 195.44,
+  "f0_spread_st": 2.05,
+  "dur_s": 4.17,
+  "rms_db": -15.77
+ },
+ {
+  "model": "qwen3-design",
+  "emotion": "whisper",
+  "lang": "ko",
+  "n": 4,
+  "f0_hz": 213.35,
+  "f0_spread_st": 3.08,
+  "dur_s": 3.55,
+  "rms_db": -16.21
+ },
+ {
+  "model": "qwen3-design",
+  "emotion": "whisper",
+  "lang": "zh",
+  "n": 4,
+  "f0_hz": 200.49,
+  "f0_spread_st": 2.01,
+  "dur_s": 4.74,
+  "rms_db": -16.23
+ }
+]
