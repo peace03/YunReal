@@ -61,6 +61,52 @@ void EngineRuntime::Impl::release_forensics() {
     forensics.reset();
 }
 
+void EngineRuntime::Impl::release_level_forensics() {
+    if (!forensics) return;
+    std::unique_ptr<ForensicsRuntime, ForensicsRuntimeDeleter> next(new ForensicsRuntime());
+    next->device = forensics->device;
+    // Compiled shaders, pipelines and the font atlas do not depend on the level (0.5 s to rebuild).
+    std::swap(next->renderer, forensics->renderer);
+    next->renderer_failed = forensics->renderer_failed;
+    next->error = forensics->error;
+    next->atlas_ms = forensics->atlas_ms;
+    next->init_ms = forensics->init_ms;
+    release_forensics();
+    forensics = std::move(next); // begin_forensics_frame drops it when the new level has nothing forensic
+}
+
+bool EngineRuntime::Impl::forensic_draws_possible() const {
+    const flecs::world& w = world.raw();
+    return w.count<ecs::ForensicScan>() + w.count<ecs::ForensicScannable>() + w.count<ecs::ForensicOverlay>() +
+               w.count<ecs::ForensicHologram>() > 0;
+}
+
+/// Font atlas + shader compile + 6 pipelines: seconds of work. The loading paths (prewarm_frames,
+/// step_world_stream_swap) call it ahead of time; the first drawing frame is only the fallback.
+bool EngineRuntime::Impl::ensure_forensic_renderer() {
+    if (!device) return false;
+    if (!forensics) {
+        forensics.reset(new ForensicsRuntime());
+        forensics->device = device.get();
+    }
+    ForensicsRuntime& fr = *forensics;
+    if (fr.renderer_failed) return false;
+    if (fr.renderer->initialized()) return true;
+    const auto t0 = Clock::now();
+    if (auto atlas = detail::terminal_font_atlas({})) fr.atlas = **atlas; // system font, as diegetic screens
+    if (fr.atlas.width == 0) spdlog::warn("Forensic overlay: no monospace font, labels without text.");
+    fr.atlas_ms = std::chrono::duration<f64, std::milli>(Clock::now() - t0).count();
+    if (auto r = fr.renderer->initialize(*device, fr.atlas); !r) {
+        fr.renderer_failed = true;
+        fr.error = describe(r.error());
+        spdlog::warn("Forensic passes disabled for this scene: {}", fr.error);
+        return false;
+    }
+    fr.init_ms = std::chrono::duration<f64, std::milli>(Clock::now() - t0).count();
+    spdlog::info("Forensic renderer ready: {:.0f} ms (font atlas {:.0f} ms)", fr.init_ms, fr.atlas_ms);
+    return true;
+}
+
 bool EngineRuntime::Impl::forensic_scrubbing() const noexcept { return forensics && forensics->scrubbing; }
 
 void EngineRuntime::Impl::begin_forensics_frame() {
@@ -261,21 +307,8 @@ Result<void> EngineRuntime::Impl::register_forensic_passes(render::RenderGraph& 
         frame.labels.empty()) {
         return {};
     }
-    if (fr.renderer_failed) return {};
-    if (!fr.renderer.initialized()) {
-        const auto t0 = Clock::now();
-        if (auto atlas = detail::terminal_font_atlas({})) fr.atlas = **atlas; // system font, as diegetic screens
-        if (fr.atlas.width == 0) spdlog::warn("Forensic overlay: no monospace font, labels without text.");
-        fr.atlas_ms = std::chrono::duration<f64, std::milli>(Clock::now() - t0).count();
-        if (auto r = fr.renderer.initialize(*device, fr.atlas); !r) {
-            fr.renderer_failed = true;
-            fr.error = describe(r.error());
-            spdlog::warn("Forensic passes disabled for this scene: {}", fr.error);
-            return {};
-        }
-        fr.init_ms = std::chrono::duration<f64, std::milli>(Clock::now() - t0).count();
-    }
-    auto st = fr.renderer.register_with_rdg(graph, frame);
+    if (!ensure_forensic_renderer()) return {};
+    auto st = fr.renderer->register_with_rdg(graph, frame);
     if (!st) return std::unexpected(st.error());
     fr.pass_stats = *st;
     return {};
@@ -286,6 +319,9 @@ Result<void> EngineRuntime::Impl::register_forensic_passes(render::RenderGraph& 
 void EngineRuntime::Impl::ForensicsRuntimeDeleter::operator()(ForensicsRuntime*) const noexcept {}
 struct EngineRuntime::Impl::ForensicsRuntime {};
 void EngineRuntime::Impl::release_forensics() {}
+void EngineRuntime::Impl::release_level_forensics() {}
+bool EngineRuntime::Impl::forensic_draws_possible() const { return false; }
+bool EngineRuntime::Impl::ensure_forensic_renderer() { return false; }
 bool EngineRuntime::Impl::forensic_scrubbing() const noexcept { return false; }
 void EngineRuntime::Impl::begin_forensics_frame() {}
 void EngineRuntime::Impl::end_forensics_frame() {}

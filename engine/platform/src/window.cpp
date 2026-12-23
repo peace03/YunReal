@@ -299,6 +299,11 @@ public:
                     out_events.push_back(Event{.type = EventType::FocusLost});
                 }
                 break;
+            case SDL_EVENT_WINDOW_FOCUS_GAINED:
+                if (ev.window.windowID == my_window_id) {
+                    out_events.push_back(Event{.type = EventType::FocusGained});
+                }
+                break;
             case SDL_EVENT_WINDOW_RESIZED:
             case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
                 if (ev.window.windowID == my_window_id) {

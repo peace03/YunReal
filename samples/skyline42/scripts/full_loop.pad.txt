@@ -1,0 +1,187 @@
+# Phase G1.5: the whole game in one run on an SDL virtual gamepad (QA / demo). %OUT% = capture folder.
+# title -> new game -> look -> first scan -> pause -> settings -> save -> title -> load -> ending -> title
+#   yunreal_player --scene samples/skyline42/skyline42_d1d.yun.scene.json
+#     --play samples/skyline42/scripts/play.luau --frontend-ui --virtual-pad <this file>
+screen title
+wait 1
+log title
+shot %OUT%/01_title.png
+tap a
+screen gameplay 90
+wait 1.5
+log new-game
+shot %OUT%/02_play.png
+# Camera: mouse, then right stick, then hand it back to the automatic follow.
+mouse 450 40 0.8
+wait 0.4
+log mouse-look
+shot %OUT%/03_look_mouse.png
+axis rightx -0.8
+wait 0.8
+axis rightx 0
+wait 0.4
+log stick-look
+shot %OUT%/04_look_stick.png
+tap rightstick
+wait 1
+goto -6.9 1.6
+log before-first-scan
+tap x
+wait 1.2
+shot %OUT%/05_first_scan.png
+wait 2
+log after-first-scan
+goto -5.0 2.0
+goto -3.0 1.6
+tap x
+wait 3
+goto -2.0 -1.9
+tap x
+wait 3
+choose d_motive
+wait 0.5
+choose d_weakness
+wait 0.5
+choose d_hostage_hurt
+wait 0.5
+log progress
+# Focus lost inside a menu, then regained: same layers before and after.
+tap y
+wait 0.3
+log timeline-open
+focus lost
+wait 0.5
+log focus-lost
+mouse 300 0 0.3
+wait 0.3
+focus gained
+wait 0.3
+log focus-back
+tap y
+wait 0.3
+tap start
+screen pause
+log paused
+shot %OUT%/06_pause.png
+tap dpdown
+tap dpdown
+tap a
+screen settings
+shot %OUT%/07_settings.png
+# resolution, preset (Ultra), volume, subtitles off and on again, mouse sensitivity
+tap a
+tap dpdown
+tap dpdown
+tap a
+tap dpdown
+tap a
+tap dpdown
+tap dpdown
+tap a
+wait 0.3
+tap a
+tap dpdown
+tap a
+wait 0.3
+shot %OUT%/08_settings_changed.png
+tap dpdown
+tap dpdown
+tap dpdown
+tap dpdown
+tap a
+screen pause
+log settings-applied
+shot %OUT%/09_pause_applied.png
+# Save to slot 1, leave to the title, load it again.
+tap dpdown
+tap a
+screen saveload
+tap a
+tap dpdown
+tap dpdown
+tap dpdown
+tap a
+wait 0.5
+log saved
+shot %OUT%/10_saved.png
+tap b
+screen pause
+tap dpdown
+tap dpdown
+tap dpdown
+tap a
+screen title
+log back-at-title
+wait 1
+tap dpdown
+tap a
+screen saveload
+tap a
+tap dpdown
+tap dpdown
+tap dpdown
+tap dpleft
+tap a
+screen gameplay 60
+wait 1
+log loaded
+shot %OUT%/11_loaded.png
+goto -0.2 -1.45
+goto 2.0 -1.45
+goto 2.2 -0.4
+goto 2.9 -0.2
+tap x
+wait 3
+choose d_daughter
+wait 0.5
+goto 2.2 0.6
+tap x
+wait 3
+choose r_trajectory
+wait 1
+tap y
+wait 0.3
+press leftshoulder
+wait 1
+release leftshoulder
+tap y
+goto 2.4 -0.6
+goto 2.3 -2.9
+choose e_terrace_open
+wait 0.5
+goto 3.6 -3.2
+goto 3.5 -4.8
+choose t_greet
+wait 0.5
+tap a
+wait 0.5
+tap b
+choose t_empathy
+wait 0.5
+choose t_sugar
+wait 0.5
+shot %OUT%/12_subtitle.png
+choose t_daughter
+wait 0.5
+choose t_ask_mira
+wait 0.5
+choose t_reassure_shot
+wait 0.5
+log before-ending
+choose end_surrender
+wait 1.5
+log ending-shot
+shot %OUT%/13_ending_shot.png
+mouse 400 0 0.3
+wait 0.2
+log cutscene-look-blocked
+screen ending 20
+wait 0.5
+log ending
+shot %OUT%/14_ending.png
+tap a
+screen title
+wait 1
+log title-again
+shot %OUT%/15_title_again.png
+quit

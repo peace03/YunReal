@@ -616,6 +616,9 @@ struct EngineRuntime::Impl {
     [[nodiscard]] bool forensic_character_pose(u64 entity, u32 joints, Mat4& model, std::vector<Mat4>& palette);
     void forensic_record_character(u64 entity, const Mat4& model, std::span<const Mat4> palette);
     void release_forensics();
+    void release_level_forensics(); ///< level swap: drops the state, keeps the compiled renderer
+    [[nodiscard]] bool forensic_draws_possible() const; ///< scan / hologram / overlay components exist
+    bool ensure_forensic_renderer(); ///< builds the passes once; false = unavailable
     [[nodiscard]] Result<std::string> forensics_status_json(std::string_view params);
     [[nodiscard]] Result<std::string> forensics_scan_json(std::string_view params);
     [[nodiscard]] Result<std::string> forensics_timeline_json(std::string_view params);
@@ -668,6 +671,7 @@ struct EngineRuntime::Impl {
     [[nodiscard]] Result<std::string> narrative_export_ink_json(std::string_view params);
     [[nodiscard]] Result<std::string> camera_status_json(std::string_view params);
     [[nodiscard]] Result<std::string> camera_director_json(std::string_view params);
+    [[nodiscard]] Result<std::string> camera_look_json(std::string_view params);
     [[nodiscard]] Result<std::string> camera_telemetry_json(std::string_view params);
     void bind_narrative_hooks(ai_bridge::McpEngineHooks& hooks);
     void update_foliage_render();
@@ -739,9 +743,13 @@ struct EngineRuntime::Impl {
         usize launched = 0;
         usize done = 0;
         std::string current;
+        std::future<void> font; ///< forensic label atlas (seconds of CPU), process-wide cache
     } preload;
     /// accessibility.motion_blur = false: forces PostProcessVolume::motion_blur_enabled off.
     bool motion_blur_allowed = true;
+    QualityPreset quality_preset = QualityPreset::High;
+    /// Overrides the authored volume / sun of this frame (High changes nothing).
+    static void apply_quality_preset(QualityPreset preset, ecs::PostProcessVolume& volume, ecs::DirectionalLight& sun);
     /// Invalid handle when the image cannot be loaded (the PBR pass then uses its fallback).
     [[nodiscard]] rhi::TextureHandle get_or_upload_texture(
         const std::filesystem::path& path,

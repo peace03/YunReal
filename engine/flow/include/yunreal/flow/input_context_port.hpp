@@ -17,6 +17,8 @@
 
 namespace yr::flow {
 
+inline constexpr std::string_view kFlowSystemContext = "flow_system";
+
 /// Snapshot of G1-a InputActionSystem's context stack captured before a screen transition.
 struct InputContextSnapshot {
     std::string base_context;
@@ -81,8 +83,7 @@ public:
 
 private:
     platform::InputActionSystem* input_ = nullptr;
-    // Mirrors layer metadata (priority, block_lower) pushed through this port so restore()
-    // can replay G1-a push_context()/pop_context() accurately on rollback/OnPop/OnFocusLost.
+    // Only used without an InputActionSystem; with one, capture() reads its real layer stack.
     std::string base_context_ = "gameplay";
     std::vector<InputContextSnapshot::PushedLayer> pushed_meta_;
     bool fail_next_ = false;

@@ -60,7 +60,7 @@ void collect_units(const LevelPackageRequest& req, LevelPackage& out) {
                 screens = true;
                 if (screen_font.empty()) screen_font = c.diegetic_screen->font;
             }
-            labels |= c.forensic_overlay.has_value();
+            labels |= c.forensic_overlay || c.forensic_scan || c.forensic_scannable || c.forensic_hologram;
             if (c.skinned_character && c.skinned_character->enabled) characters.push_back(c.skinned_character->character);
             if (c.foliage_field && c.foliage_field->visible) {
                 for (const ecs::FoliageSpecies& sp : c.foliage_field->species) {
@@ -109,12 +109,15 @@ std::shared_ptr<LevelPackage> build_level_package(const LevelPackageRequest& req
     const auto t0 = Clock::now();
     auto out = std::make_shared<LevelPackage>();
     try {
-        std::ifstream file(req.scene_path, std::ios::binary);
-        if (!file) {
-            out->error = "Cannot read " + detail::path_to_utf8(req.scene_path);
-            return out;
+        std::string text = req.scene_json;
+        if (text.empty()) {
+            std::ifstream file(req.scene_path, std::ios::binary);
+            if (!file) {
+                out->error = "Cannot read " + detail::path_to_utf8(req.scene_path);
+                return out;
+            }
+            text.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
         }
-        const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
         auto doc = ecs::parse_scene_document(text);
         if (!doc) {
             out->error = describe(doc.error());

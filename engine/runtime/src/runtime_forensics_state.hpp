@@ -8,6 +8,7 @@
 #include "yunreal/forensics/fracture.hpp"
 #include "yunreal/forensics/pose_cache.hpp"
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -26,7 +27,8 @@ namespace forensics_detail {
 
 struct EngineRuntime::Impl::ForensicsRuntime {
     rhi::IRhiDevice* device = nullptr;
-    forensics::ForensicRenderer renderer;
+    /// Owned through a pointer: a level swap hands the compiled pipelines to the next level.
+    std::unique_ptr<forensics::ForensicRenderer> renderer = std::make_unique<forensics::ForensicRenderer>();
     bool renderer_failed = false;
     std::string error;
     forensics::ForensicPassStats pass_stats;
@@ -91,7 +93,7 @@ struct EngineRuntime::Impl::ForensicsRuntime {
         if (!device) return;
         device->wait_idle();
         for (auto& [id, d] : destructs) retire(d);
-        renderer.destroy(*device);
+        if (renderer) renderer->destroy(*device);
     }
 };
 

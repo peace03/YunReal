@@ -866,6 +866,8 @@ private:
         if (!initialized_ || !context_) return;
         const std::string focused = focused_element_id();
         auto& g = global_rml();
+        // A subtitle or menu shown for the first time must not bake its glyphs in the frame.
+        g.font->prebake(strings_.all_text(locale_));
         g.sys->active_strings = &strings_;
         g.sys->active_locale = &locale_;
 

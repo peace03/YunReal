@@ -22,6 +22,8 @@ struct PlayerHostServices {
     std::optional<platform::UserStore> store;
     platform::InputActionSystem input;
     PlayerSettings settings;        ///< last applied (sync_host_settings)
+    /// The frontend applies the master volume (with its pause / menu ducking), sync_host_settings must not.
+    bool frontend_owns_audio = false;
     std::string settings_signature; ///< settings_signature() of `settings`; empty = never applied
 };
 

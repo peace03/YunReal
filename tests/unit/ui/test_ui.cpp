@@ -8,7 +8,9 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <string>
+#include <thread>
 #include <vector>
 
 using namespace yr;
@@ -80,6 +82,32 @@ TEST_CASE("MsdfUiFont bakes proportional MSDF glyphs for Korean, English, Japane
         CHECK(snap.height > 0u);
         CHECK(!snap.rgba.empty());
     }
+}
+
+TEST_CASE("MsdfUiFont prebake: worker tiles give the same atlas as baking on demand", "[ui][g1_5]") {
+    MsdfUiFont on_demand;
+    MsdfUiFont warmed;
+    if (!on_demand.load_default_system_fonts() || !warmed.load_default_system_fonts()) SKIP("No system font");
+    const std::u32string text = U"Aé한글자막 42";
+    warmed.prebake("Aé한글자막 42");
+    warmed.prebake("한글"); // already known
+    for (int i = 0; i < 2000 && warmed.prebake_pending() > 0u; ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    REQUIRE(warmed.prebake_pending() == 0u);
+    CHECK(warmed.cached_glyph_count() == 0u); // nothing is in the atlas before it is asked for
+    for (const char32_t cp : text) {
+        const MsdfGlyphEntry a = on_demand.ensure_glyph(cp);
+        const MsdfGlyphEntry b = warmed.ensure_glyph(cp);
+        CHECK(a.u0 == b.u0);
+        CHECK(a.v1 == b.v1);
+        CHECK(a.advance_norm == b.advance_norm);
+    }
+    CHECK(std::ranges::equal(on_demand.atlas_snapshot().rgba, warmed.atlas_snapshot().rgba));
+
+    MsdfUiFont dropped; // destroyed while the workers are busy
+    REQUIRE(dropped.load_default_system_fonts());
+    dropped.prebake("가나다라마바사아자차카타파하");
 }
 
 TEST_CASE("RmlUi 6.3 var() custom properties, fallback, cycle detection, transitions, data binding", "[ui][g1b]") {

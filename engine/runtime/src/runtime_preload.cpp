@@ -48,6 +48,10 @@ void EngineRuntime::begin_preload() {
             add(sp.lod1_mesh);
         }
     });
+    if (im.pbr_initialized && im.forensic_draws_possible()) {
+        // Phase G1.5: the first scan used to build this atlas on the render thread (~2 s).
+        im.preload.font = std::async(std::launch::async, [] { (void)detail::terminal_font_atlas({}); });
+    }
 }
 
 Result<u32> EngineRuntime::prewarm_frames(u32 frames) {
@@ -86,6 +90,8 @@ Result<u32> EngineRuntime::prewarm_frames(u32 frames) {
             return std::unexpected(rendered.error());
         }
     }
+    // Nothing forensic is drawn yet, so the frames above did not reach these pipelines.
+    if (im.forensic_draws_possible()) (void)im.ensure_forensic_renderer();
     const u32 created = static_cast<u32>(im.device->pipeline_create_counters().created - pso_before);
     if (auto saved = im.device->save_pipeline_cache(); !saved) {
         log_warn("Pipeline cache not saved after prewarm: " + describe(saved.error()));
@@ -135,10 +141,41 @@ PreloadProgress EngineRuntime::poll_preload() {
         ++p.done;
         launch(); // keep the workers busy while the caller presents a frame
     }
-    return {.done = static_cast<u32>(p.done),
-            .total = static_cast<u32>(p.keys.size()),
+    const bool font_done = !p.font.valid() || p.font.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+    if (p.done == p.keys.size() && !font_done) p.current = "forensic font atlas";
+    const u32 font_units = p.font.valid() ? 1u : 0u;
+    return {.done = static_cast<u32>(p.done) + (font_done ? font_units : 0u),
+            .total = static_cast<u32>(p.keys.size()) + font_units,
             .current = p.current,
-            .finished = p.done == p.keys.size()};
+            .finished = p.done == p.keys.size() && font_done};
+}
+
+void EngineRuntime::Impl::apply_quality_preset(QualityPreset preset, ecs::PostProcessVolume& volume,
+                                               ecs::DirectionalLight& sun) {
+    if (preset == QualityPreset::High) return;
+    const u32 authored = sun.shadow_resolution != 0u ? sun.shadow_resolution : 2048u; // renderer default
+    if (preset == QualityPreset::Ultra) {
+        sun.shadow_resolution = (std::max)(authored, 4096u);
+        return;
+    }
+    sun.shadow_resolution = (std::max)(authored / 2u, 256u);
+    volume.contact_shadows_enabled = false;
+    volume.probe_gi_rays = (std::max)(volume.probe_gi_rays / 2u, 1u);
+    if (preset == QualityPreset::Low) {
+        volume.volumetric_fog_enabled = false;
+        volume.bloom_enabled = false;
+        volume.gtao_intensity = 0.0f;
+        volume.ssr_sky_occlusion = 0.0f;
+        volume.micro_shadow_intensity = 0.0f;
+    }
+}
+
+void EngineRuntime::set_quality_preset(QualityPreset preset) noexcept {
+    if (impl_) impl_->quality_preset = preset;
+}
+
+QualityPreset EngineRuntime::quality_preset() const noexcept {
+    return impl_ ? impl_->quality_preset : QualityPreset::High;
 }
 
 void EngineRuntime::set_motion_blur_allowed(bool allowed) noexcept {

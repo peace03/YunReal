@@ -3,10 +3,12 @@
 #include "player_app.hpp"
 
 #include "frame_pacer.hpp"
+#include "player_flow.hpp"
 #include "player_frame_log.hpp"
 #include "player_hud.hpp"
 #include "player_input.hpp"
 #include "player_loading.hpp"
+#include "player_pad_driver.hpp"
 #include "player_play.hpp"
 #include "player_settings.hpp"
 #include "swapchain_blit.hpp"
@@ -17,16 +19,13 @@
 #include "yunreal/platform/window.hpp"
 #include "yunreal/runtime/engine_runtime.hpp"
 #include "yunreal/script/script_engine.hpp"
-#ifdef YR_RUNTIME_HAS_FLOW_UI
-#include "yunreal/flow/game_flow.hpp"
-#include "yunreal/ui/rmlui_backend.hpp"
-#endif
 
 #include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <iostream>
 #include <memory>
+#include <span>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -46,8 +45,10 @@ constexpr i32 kKeyEscape = 27; // SDLK_ESCAPE
 /// Real and injected (--bg-input) input -> action system + script key/mouse state.
 class InputPump {
 public:
-    /// Returns true when the player should quit (window close, Escape).
-    [[nodiscard]] bool pump(platform::IWindow& window, runtime::EngineRuntime& runtime, PlayerHostServices& host) {
+    /// Returns true when the player should quit (window close, Escape). `escape_exits` false: a
+    /// frontend owns Escape (pause / back).
+    [[nodiscard]] bool pump(platform::IWindow& window, runtime::EngineRuntime& runtime, PlayerHostServices& host,
+                            bool escape_exits) {
         bool quit = false;
         window.poll_events(events_);
         f32 wheel_x = 0.0f; // notches accumulated this frame (real + injected)
@@ -55,8 +56,10 @@ public:
         f32 mouse_dx = 0.0f; // relative motion accumulated this frame (consumed by step_update)
         f32 mouse_dy = 0.0f;
         for (const auto& ev : events_) {
-            const bool escape_quit = ev.type == platform::EventType::KeyDown && ev.key_code == kKeyEscape &&
-                                     escape_quits(runtime, host); // before the event can end a rebind
+            if (ev.type == platform::EventType::FocusLost) focused_ = false;
+            if (ev.type == platform::EventType::FocusGained) focused_ = true;
+            const bool escape_quit = escape_exits && ev.type == platform::EventType::KeyDown &&
+                                     ev.key_code == kKeyEscape && escape_quits(runtime, host); // before the event can end a rebind
             host.input.handle_event(ev);
             if (ev.type == platform::EventType::MouseMove) {
                 real_x_ = ev.mouse_x;
@@ -107,7 +110,7 @@ public:
             const auto& k = injected_event.key;
             const std::string name = platform::injected_key_name(k.vk);
             if (name.empty()) continue;
-            const bool escape_quit = k.down && name == "escape" && escape_quits(runtime, host);
+            const bool escape_quit = escape_exits && k.down && name == "escape" && escape_quits(runtime, host);
             feed_injected_key(host, name, k.down);
             if (escape_quit) {
                 quit = true;
@@ -151,7 +154,12 @@ public:
                 .drag_dy = li.dy};
     }
 
+    /// Events of the last pump().
+    [[nodiscard]] std::span<const platform::Event> events() const noexcept { return events_; }
+    [[nodiscard]] bool window_focused() const noexcept { return focused_; }
+
 private:
+    bool focused_ = true;
     InputLatch latch_;
     std::vector<platform::Event> events_;
     std::vector<std::string> pressed_keys_; // fed to scripts as ctx.isKeyDown()
@@ -178,11 +186,8 @@ void present_frame(rhi::IRhiDevice& device,
                    SwapchainBlitter& blitter,
                    PlayerHudOverlay& hud,
                    u32 fb_w,
-                   u32 fb_h
-#ifdef YR_RUNTIME_HAS_FLOW_UI
-                   , ui::IUIBackend* frontend_ui = nullptr
-#endif
-) {
+                   u32 fb_h,
+                   FlowSession* frontend = nullptr) {
     auto bb_res = device.begin_swapchain_frame();
     if (!bb_res) {
         yr::log_warn("Swapchain acquire failed: " + bb_res.error().message);
@@ -210,13 +215,11 @@ void present_frame(rhi::IRhiDevice& device,
     if (auto r = hud.render(device, *target, blitter.target_format(), fb_w, fb_h); !r) {
         yr::log_warn("HUD render failed: " + r.error().message);
     }
-#ifdef YR_RUNTIME_HAS_FLOW_UI
-    if (frontend_ui && frontend_ui->is_initialized()) {
-        if (auto r = frontend_ui->render(device, *target, blitter.target_format(), fb_w, fb_h); !r) {
+    if (frontend != nullptr) {
+        if (auto r = frontend->render(device, *target, blitter.target_format(), fb_w, fb_h); !r) {
             yr::log_warn("Frontend UI render failed: " + r.error().message);
         }
     }
-#endif
     if (auto r = blitter.resolve(device, *bb_res, fb_w, fb_h); !r) {
         yr::log_warn("Color filter pass failed: " + r.error().message);
     }
@@ -239,7 +242,7 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
     std::string scene_name = path_to_utf8(scene_path.filename());
     scene_name = scene_name.substr(0, scene_name.find('.'));
     auto win_res = platform::create_window({
-        .title = "YunReal - " + scene_name + "  |  WASD/Arrows move, Esc quits",
+        .title = "YunReal - " + scene_name + (opts.frontend_ui ? "" : "  |  WASD/Arrows move, Esc quits"),
         .width = opts.width,
         .height = opts.height,
         .headless = false,
@@ -290,40 +293,6 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
         yr::log_warn("HUD overlay disabled: " + r.error().message);
     }
 
-#ifdef YR_RUNTIME_HAS_FLOW_UI
-    // Item 235 (G1-b): optional RmlUi 6.3 GameFlow frontend (default OFF = 0 cost, 0 pixels).
-    std::unique_ptr<ui::IUIBackend> frontend_ui;
-    std::unique_ptr<flow::PlatformInputContextPort> flow_input_port;
-    std::unique_ptr<flow::AudioSnapshotController> flow_audio_ctrl;
-    std::unique_ptr<flow::GameFlowStack> flow_stack;
-    if (opts.frontend_ui) {
-        frontend_ui = ui::create_rmlui_backend();
-        if (auto r = frontend_ui->initialize({.width = fb_w, .height = fb_h, .initial_locale = "ko"})) {
-            flow::PlatformInputContextPort::register_default_flow_contexts(host.input);
-            flow_input_port = std::make_unique<flow::PlatformInputContextPort>(&host.input);
-            flow_audio_ctrl = std::make_unique<flow::AudioSnapshotController>(runtime.audio_engine());
-            flow_stack = std::make_unique<flow::GameFlowStack>(
-                frontend_ui.get(), flow_input_port.get(), flow_audio_ctrl.get(),
-                host.store ? &*host.store : nullptr);
-            flow_stack->set_host_hooks({
-                .on_settings_applied = [&](const flow::FlowSettings& s) {
-                    window->set_window_mode(s.window_mode);
-                    if (s.width > 0u && s.height > 0u) window->set_size(s.width, s.height);
-                },
-            });
-            if (auto fr = flow_stack->initialize(flow::ScreenId::Title); !fr) {
-                yr::log_warn("Frontend UI flow disabled: " + fr.error().message);
-                flow_stack.reset();
-                frontend_ui->shutdown();
-                frontend_ui.reset();
-            }
-        } else {
-            yr::log_warn("Frontend UI backend disabled: " + r.error().message);
-            frontend_ui.reset();
-        }
-    }
-#endif
-
     (void)sync_host_settings(host, runtime);
     apply_display_settings(host.settings, nullptr, *window, *device, blitter);
     hud.set_options(hud_options_of(host.settings));
@@ -339,16 +308,42 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
         }
     }, opts.prewarm);
 
-    std::unique_ptr<PlaySession> play; // item 234: only with --play
     int exit_code = 0;
-    if (loaded && !opts.play_script.empty()) {
+    const auto fail = [&](const char* what, const Error& e) {
+        std::cerr << "Error: " << what << ": " << describe(e) << '\n';
+        exit_code = 1; // fall through to the normal teardown
+    };
+    std::unique_ptr<PlaySession> play; // item 234: only with --play
+    // Item 235 / Phase G1.5: frontend screens (default off = no cost, no pixel). It starts `play` itself
+    // when a game begins; without it the script runs from the first frame.
+    std::unique_ptr<FlowSession> frontend;
+    if (loaded && opts.frontend_ui) {
+        auto created = FlowSession::create({.opts = opts, .services = host, .runtime = runtime, .window = *window,
+                                            .hud = hud, .play = play}, fb_w, fb_h);
+        if (created) frontend = std::move(*created);
+        else fail("--frontend-ui", created.error());
+    } else if (loaded && !opts.play_script.empty()) {
         auto created = PlaySession::create(opts, host, runtime);
-        if (!created) {
-            std::cerr << "Error: --play: " << describe(created.error()) << '\n';
-            exit_code = 1; // fall through to the normal teardown
-        } else {
-            play = std::move(*created);
+        if (created) play = std::move(*created);
+        else fail("--play", created.error());
+    }
+    std::unique_ptr<PadDriver> driver; // --virtual-pad
+    if (loaded && exit_code == 0 && !opts.virtual_pad.empty()) {
+        PadDriver::Host dh{.script_state = [&play]() -> Result<std::string> {
+            return play ? play->state_json() : Result<std::string>(std::string("{}"));
+        }};
+        if (frontend) {
+            dh.screen = [&frontend] { return frontend->screen(); };
+            dh.audio = [&frontend] { return frontend->audio_state(); };
+            dh.focus = [&frontend](bool focused) { frontend->set_focus(focused); };
+            dh.click = [&frontend](f32 x, f32 y) { frontend->click(x, y); };
+            dh.draw_ui = [&frontend](rhi::IRhiDevice& d, rhi::TextureHandle t, u32 w, u32 h) {
+                return frontend->render_capture(d, t, w, h);
+            };
         }
+        auto created = PadDriver::create(opts.virtual_pad, runtime, host.input, std::move(dh));
+        if (created) driver = std::move(*created);
+        else fail("--virtual-pad", created.error());
     }
 
     InputPump input;
@@ -371,13 +366,15 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
         frame_log.begin_frame();
         const u64 pso_before = device->pipeline_create_counters().created;
 
-        if (input.pump(*window, runtime, host)) {
+        if (input.pump(*window, runtime, host, frontend == nullptr)) {
             window->set_relative_mouse_mode(false); // ESC/quit must never leave the cursor locked
             break;
         }
         if (window->should_close()) {
             break;
         }
+
+        if (frontend) frontend->handle_events(input.events());
 
         const UVec2 cur_fb = window->framebuffer_size();
         if (cur_fb.x == 0u || cur_fb.y == 0u) { // minimized: skip sim and rendering until restored
@@ -391,6 +388,7 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
             if (auto r = runtime.resize(fb_w, fb_h); !r) {
                 yr::log_warn("Resize failed: " + r.error().message);
             }
+            if (frontend) frontend->resize(fb_w, fb_h);
         }
 
         frame_log.mark(FrameLog::Input);
@@ -400,23 +398,24 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
         // ctx.setTimeScale: sim time advances by frame_dt * scale; at 0 only scripts tick
         // (photo-mode free camera) with the real frame time.
         f32 time_scale = runtime.time_scale();
-#ifdef YR_RUNTIME_HAS_FLOW_UI
-        if (flow_stack) {
-            if (auto nav = flow::PlatformInputContextPort::poll_nav_action(host.input)) {
-                (void)flow_stack->handle_nav(*nav);
-            }
-            flow_stack->update(frame_dt);
-            if (flow_stack->simulation_paused()) time_scale = 0.0f;
-            if (flow_stack->quit_requested()) quit_requested = true;
+        if (frontend) {
+            frontend->update(frame_dt);
+            if (frontend->simulation_paused()) time_scale = 0.0f;
+            quit_requested = quit_requested || frontend->quit_requested();
         }
-#endif
+        if (driver == nullptr && (play || frontend)) { // mouse look: the script reads it as an action
+            const bool lock = input.window_focused() && (frontend ? frontend->wants_cursor_lock() : play != nullptr);
+            if (lock != window->relative_mouse_mode()) window->set_relative_mouse_mode(lock);
+        }
         // Item 194: FixedStepClock (60 Hz, <= 8 steps, backlog dropped) + render alpha.
         const u32 steps = clock.advance(frame_dt, time_scale);
         if (time_scale <= 0.0f) {
+            if (driver) driver->tick(frame_dt);
             if (auto r = step_paused_frame(host, runtime, frame_dt, opts.fixed_dt); !r) {
                 yr::log_error("Paused step failed: " + r.error().message);
                 quit_requested = true;
             }
+            if (runtime.script_engine() == nullptr) host.input.end_step(); // else the script step did it
         }
 
         YR_PROFILE_ZONE(zone_sim, "simulation");
@@ -424,15 +423,14 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
             runtime.set_interaction_input(input.take_interaction_input(), steps);
         }
         for (u32 s = 0; s < steps; ++s) {
-            if (play) {
-                play->step(opts.fixed_dt); // reads this step's input before end_step consumes it
-                quit_requested = quit_requested || play->quit_requested();
-            }
+            if (driver) driver->tick(opts.fixed_dt);
+            if (play) play->step(opts.fixed_dt); // reads this step's input before end_step consumes it
             if (auto r = runtime.step_simulation(1u, opts.fixed_dt, opts.seed); !r) {
                 yr::log_error("Simulation step failed: " + r.error().message);
                 quit_requested = true;
                 break;
             }
+            if (runtime.script_engine() == nullptr) host.input.end_step();
             if (runtime.time_scale() <= 0.0f) {
                 clock.reset(); // paused by a script: drop the remaining backlog
                 break;
@@ -450,9 +448,9 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
             }
             quit_requested = quit_requested || scripts->quit_requested(); // ctx.quit()
         }
-        if (play) {
-            hud.apply_commands(play->take_hud_commands());
-        }
+        if (play) hud.apply_commands(play->take_hud_commands(fb_h));
+        if (frontend) frontend->after_steps(); // the script may have ended the game: drops its session and HUD
+        quit_requested = quit_requested || (driver && driver->quit_requested());
         if (sync_host_settings(host, runtime)) {
             apply_display_settings(host.settings, &applied, *window, *device, blitter);
             applied = host.settings;
@@ -489,31 +487,20 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
             break;
         }
         frame_log.mark(FrameLog::Render);
-        if (play) {
-            play->capture_pending(hud, fb_h);
-        }
+        if (driver) driver->capture_pending(hud, fb_h);
         {
             YR_PROFILE_SCOPE("present_frame");
-#ifdef YR_RUNTIME_HAS_FLOW_UI
-            present_frame(*device, runtime, blitter, hud, fb_w, fb_h, frontend_ui.get());
-#else
-            present_frame(*device, runtime, blitter, hud, fb_w, fb_h);
-#endif
+            present_frame(*device, runtime, blitter, hud, fb_w, fb_h, frontend.get());
         }
         frame_log.mark(FrameLog::Present);
         frame_log.end_frame(static_cast<u32>(device->pipeline_create_counters().created - pso_before));
     }
 
+    driver.reset();
     play.reset();
     window->set_relative_mouse_mode(false);
     device->wait_idle();
-#ifdef YR_RUNTIME_HAS_FLOW_UI
-    if (flow_stack) flow_stack->shutdown();
-    if (frontend_ui) {
-        frontend_ui->release_gpu_resources(*device);
-        frontend_ui->shutdown();
-    }
-#endif
+    if (frontend) frontend->shutdown(*device);
     hud.destroy(*device);
     blitter.destroy(*device);
     runtime.shutdown();

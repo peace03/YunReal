@@ -5,6 +5,7 @@
 // rejects bad requests; telemetry reports dwell / gaze and only writes .json files.
 #include <catch2/catch_test_macros.hpp>
 
+#include "yunreal/ecs/scene_codec.hpp"
 #include "yunreal/runtime/engine_runtime.hpp"
 
 #include <glaze/glaze.hpp>
@@ -55,6 +56,11 @@ struct Telemetry {
     yr::u32 samples = 0;
     yr::u32 gaze_hits = 0;
     std::vector<yr::f32> dwell_s;
+};
+struct Look {
+    bool accepted = false;
+    bool free_look = false;
+    yr::f32 yaw_deg = 0.0f;
 };
 
 } // namespace narrative_rt_test
@@ -328,5 +334,58 @@ TEST_CASE("Runtime camera director: follows the target without entering walls, s
     const std::string out = (tmp.dir / "heat.json").generic_string();
     REQUIRE(s.call("camera.telemetry", R"({"path":")" + out + "\"}").has_value());
     CHECK(fs::file_size(tmp.dir / "heat.json") > 100u);
+    CHECK(s.rt.rhi_device()->validation_error_count() == 0u);
+}
+
+TEST_CASE("Runtime camera look: orbits the explore camera, recenters, refused while a shot owns it",
+          "[runtime][narrative][camera][g1_5][gpu]") {
+    TempDirGuard tmp;
+    Session s(write_scene(tmp.dir, "look", "", R"(, "CameraDirector": { "target": "Hero", "arm_length": 3.0 })"));
+    if (!s.ok) SKIP("Headless Vulkan runtime unavailable");
+    s.frames(20);
+    const yr::f32 yaw0 = s.mcp<Look>("camera.look", "{}").yaw_deg;
+    // A quarter turn: the wall behind the hero cut the arm before, the open side does not.
+    CHECK(s.mcp<Look>("camera.look", R"({"yaw_delta_deg":90})").accepted);
+    s.frames(45);
+    const Look turned = s.mcp<Look>("camera.look", "{}");
+    CHECK(turned.free_look);
+    CHECK(std::abs(std::remainder(turned.yaw_deg - yaw0, 360.0f)) > 60.0f);
+    CHECK(s.mcp<CamStatus>("camera.status", "{}").cameras[0].stats.penetration_frames == 0u);
+    // Dialogue owns the camera: dropped, not queued.
+    (void)s.mcp<CamStatus>("camera.director", R"({"push":"dialogue","partner":"Wall"})");
+    s.frames(2);
+    CHECK_FALSE(s.mcp<Look>("camera.look", R"({"yaw_delta_deg":90})").accepted);
+    (void)s.mcp<CamStatus>("camera.director", R"({"clear":true})");
+    s.frames(45);
+    const Look recentered = s.mcp<Look>("camera.look", R"({"recenter":true})");
+    CHECK(recentered.accepted);
+    CHECK_FALSE(recentered.free_look);
+    CHECK_FALSE(s.call("camera.look", R"({"yaw_delta_deg":1e400})").has_value());
+    CHECK(s.rt.rhi_device()->validation_error_count() == 0u);
+}
+
+TEST_CASE("Runtime narrative: a transition with a saved scene replays the progress of the save",
+          "[runtime][narrative][world_stream][g1_5][gpu]") {
+    TempDirGuard tmp;
+    const fs::path scene = write_scene(tmp.dir, "save", clues("", "", R"(,
+    { "id": "Story", "components": { "NarrativeDirector": { "graph": "rt_case.yun.narrative.json" } } })"));
+    Session s(scene);
+    if (!s.ok) SKIP("Headless Vulkan runtime unavailable");
+    s.frames(2);
+    CHECK(s.mcp<Status>("narrative.act", R"({"node":"c_mark"})").accepted);
+    s.frames(1);
+    const std::string saved = *yr::ecs::save_scene_json(s.rt.world(), s.rt.active_scene_settings());
+    CHECK(s.mcp<Status>("narrative.act", R"({"node":"c_note"})").accepted);
+    s.frames(1);
+
+    const auto go = [&](std::string json) {
+        REQUIRE(s.rt.begin_scene_transition({.scene_path = scene.string(), .scene_json = std::move(json), .fade_s = 0.0f}).has_value());
+        for (int i = 0; i < 20000 && s.rt.scene_transition().active; ++i) REQUIRE(s.rt.render_frame().has_value());
+        REQUIRE_FALSE(s.rt.scene_transition().active);
+        s.frames(2);
+        return s.mcp<Status>("narrative.status", "{}").fired;
+    };
+    CHECK(go(saved) == std::vector<std::string>{"c_mark"}); // the save, not the state left behind
+    CHECK(go({}).empty());                                   // the file: a new game
     CHECK(s.rt.rhi_device()->validation_error_count() == 0u);
 }

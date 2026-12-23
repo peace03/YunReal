@@ -140,6 +140,7 @@ void EngineRuntime::Impl::bind_narrative_hooks(ai_bridge::McpEngineHooks& hooks)
     hooks.narrative_export_ink = [this](std::string_view params) { return narrative_export_ink_json(params); };
     hooks.camera_status = [this](std::string_view params) { return camera_status_json(params); };
     hooks.camera_director = [this](std::string_view params) { return camera_director_json(params); };
+    hooks.camera_look = [this](std::string_view params) { return camera_look_json(params); };
     hooks.camera_telemetry = [this](std::string_view params) { return camera_telemetry_json(params); };
 }
 

@@ -143,6 +143,19 @@ struct DirectorParams {
     bool reset_stats = false;
 };
 
+struct LookParams {
+    std::string entity;
+    f32 yaw_delta_deg = 0.0f;
+    f32 pitch_delta_deg = 0.0f;
+    bool recenter = false;
+};
+struct LookResult {
+    bool accepted = false;  ///< false = a dialogue / cutscene shot or the timeline owns the camera
+    bool free_look = false;
+    f32 yaw_deg = 0.0f;     ///< camera after the last frame
+    f32 pitch_deg = 0.0f;
+};
+
 struct TelemetryParams {
     bool reset = false;
     bool route = true;

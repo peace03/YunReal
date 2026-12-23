@@ -33,6 +33,9 @@ public:
     /// Resolves `key` for `locale`, falling back to `fallback_locale_`, then `key` itself.
     [[nodiscard]] std::string translate(std::string_view locale, std::string_view key) const;
 
+    /// Every text the locale can show (fallbacks included) plus printable ASCII, for glyph warm-up.
+    [[nodiscard]] std::string all_text(std::string_view locale) const;
+
     /// Resolves `key` and substitutes `{name}` placeholders using `params`.
     [[nodiscard]] std::string format(std::string_view locale,
                                      std::string_view key,
@@ -44,6 +47,8 @@ public:
 
     /// JSON format: {"fallback":"en","locales":{"ko":{"title.play":"..."},"en":{...}}}.
     [[nodiscard]] Result<void> load_json(std::string_view json);
+    /// Adds / overrides entries from another table (a game's own strings over the defaults).
+    void merge(const StringTable& other);
     [[nodiscard]] Result<std::string> to_json() const;
 
 private:

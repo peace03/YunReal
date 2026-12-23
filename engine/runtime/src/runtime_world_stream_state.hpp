@@ -43,6 +43,7 @@ struct LevelPackage {
 struct LevelPackageRequest {
     std::filesystem::path scene_path;
     std::filesystem::path scene_dir;
+    std::string scene_json; ///< TransitionDesc::scene_json
     std::unordered_map<std::string, std::string> resident_models; ///< key -> source stamp
     std::unordered_set<std::string> resident_textures;
     bool gpu = false;

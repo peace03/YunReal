@@ -45,6 +45,7 @@ enum class CoverMode : u8 {
 
 struct TransitionDesc {
     std::string scene_path;     ///< target `.yun.scene.json`
+    std::string scene_json;     ///< saved state to load instead of the file's text ("" = the file)
     CoverMode cover = CoverMode::Fade;
     f32 fade_s = 0.35f;         ///< Fade: seconds to full cover, and back
     bool cover_after_load = false; ///< keep playing until the level is resident, then cover

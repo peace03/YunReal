@@ -51,6 +51,7 @@ struct PhaseFrames {
 struct Memory {
     u64 process_private_bytes = 0; ///< committed: includes free space the heaps keep
     u64 heap_live_bytes = 0;       ///< allocated blocks of every process heap: what a leak grows
+    u64 heap_committed_bytes = 0;  ///< pages behind those heaps; private - this = direct allocations (driver, layers)
     u64 vram_bytes = 0;
     u32 textures = 0;
     u32 buffers = 0;
@@ -153,7 +154,9 @@ using world_stream_json::Response;
     for (HANDLE heap : heaps) {
         HEAP_SUMMARY summary{};
         summary.cb = sizeof(summary);
-        if (HeapSummary(heap, 0, &summary)) m.heap_live_bytes += summary.cbAllocated;
+        if (!HeapSummary(heap, 0, &summary)) continue;
+        m.heap_live_bytes += summary.cbAllocated;
+        m.heap_committed_bytes += summary.cbCommitted;
     }
 #endif
     if (const auto* dev = runtime.rhi_device()) {

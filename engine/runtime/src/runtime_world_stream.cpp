@@ -64,7 +64,8 @@ Result<u64> EngineRuntime::begin_scene_transition(const world_stream::Transition
     ws.scene_path = path;
     ws.scene_dir = path.has_parent_path() ? path.parent_path() : std::filesystem::current_path(ec);
     ws.last_update = Clock::now();
-    LevelPackageRequest req{.scene_path = ws.scene_path, .scene_dir = ws.scene_dir, .gpu = im.pbr_initialized,
+    LevelPackageRequest req{.scene_path = ws.scene_path, .scene_dir = ws.scene_dir,
+                            .scene_json = desc.scene_json, .gpu = im.pbr_initialized,
                        .physics = im.config.enable_physics};
     for (const auto& [key, model] : im.mesh_cache) req.resident_models.emplace(key, model.source_stamp);
     for (const auto& [key, tex] : im.texture_cache) req.resident_textures.insert(key);

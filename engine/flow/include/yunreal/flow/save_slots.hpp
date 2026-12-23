@@ -33,6 +33,7 @@ struct LoadedDeltaSlot {
     SaveSlotInfo info;
     std::string merged_scene_json;
     std::string delta_json;
+    std::string play_state_json; ///< gameplay script state saved with the scene ("" = none)
 };
 
 /// Reads and writes delta save slots into yr::platform::UserStore (or in-memory fallback for tests).
@@ -51,7 +52,8 @@ public:
                                                  std::string_view baseline_json,
                                                  std::string_view current_json,
                                                  std::string_view scene_label,
-                                                 f64 play_time_s = 0.0);
+                                                 f64 play_time_s = 0.0,
+                                                 std::string_view play_state_json = {});
 
     /// Loads `slot_id` and applies its delta onto `baseline_json` via yr::ecs::apply_scene_delta.
     [[nodiscard]] Result<LoadedDeltaSlot> load_slot(std::string_view slot_id,

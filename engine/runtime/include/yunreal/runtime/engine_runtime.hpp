@@ -282,6 +282,10 @@ using LiveSyncCallback =
 
 /// Layer 4 unified engine runtime integrating ECS, Scene, Scripting, Physics, Animation,
 /// Audio, RHI, RenderGraph, PBR/PostFX/Meshlet/RT-GI/Particles, and the 9-tool MCP registry.
+/// Low: no volumetric fog, bloom, AO, contact shadows or screen-space sky occlusion, 1/4 shadow map
+/// texels. Medium: no contact shadows, 1/4 shadow map texels, half the probe rays. Ultra: 4096 shadows.
+enum class QualityPreset : u8 { Low, Medium, High, Ultra };
+
 class EngineRuntime {
 public:
     EngineRuntime();
@@ -390,6 +394,11 @@ public:
     /// false forces motion blur off whatever the scene's PostProcessVolume says
     /// (accessibility.motion_blur). Default true.
     void set_motion_blur_allowed(bool allowed) noexcept;
+
+    /// Player graphics preset, applied on top of the scene's authored values from the next frame
+    /// (nothing is rebuilt). High (default) = as authored.
+    void set_quality_preset(QualityPreset preset) noexcept;
+    [[nodiscard]] QualityPreset quality_preset() const noexcept;
 
     /// Resizes offscreen rendering targets.
     [[nodiscard]] Result<void> resize(u32 width, u32 height);

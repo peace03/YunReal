@@ -304,6 +304,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     if (!motion_blur_allowed) {
         postfx_settings.volume.motion_blur_enabled = false; // accessibility.motion_blur
     }
+    apply_quality_preset(quality_preset, postfx_settings.volume, lights.sun);
     // Item 176 procedural surface finish (meshes) and rock detail (terrain cliffs); 0 = off.
     pbr_pipeline.set_surface_finish({.surface_detail = postfx_settings.volume.surface_detail,
                                      .rock_detail = postfx_settings.volume.rock_detail,

@@ -19,6 +19,7 @@ struct DeltaSlotEnvelope {
     u32 removed_entities = 0;
     u64 delta_bytes = 0;
     std::string delta_json;
+    std::string play_state_json; // Phase G1.5; absent in older slots
 };
 
 } // namespace save_detail
@@ -52,7 +53,8 @@ Result<SaveSlotInfo> DeltaSaveSlotManager::save_slot(std::string_view slot_id,
                                                      std::string_view baseline_json,
                                                      std::string_view current_json,
                                                      std::string_view scene_label,
-                                                     f64 play_time_s) {
+                                                     f64 play_time_s,
+                                                     std::string_view play_state_json) {
     if (!platform::is_safe_user_name(slot_id)) {
         return make_error(ErrorCode::InvalidArgument, "Invalid save slot id: " + std::string(slot_id));
     }
@@ -70,6 +72,7 @@ Result<SaveSlotInfo> DeltaSaveSlotManager::save_slot(std::string_view slot_id,
         .removed_entities = stats.removed,
         .delta_bytes = static_cast<u64>(delta->size()),
         .delta_json = std::move(*delta),
+        .play_state_json = std::string(play_state_json),
     };
 
     std::string payload;
@@ -140,6 +143,7 @@ Result<LoadedDeltaSlot> DeltaSaveSlotManager::load_slot(std::string_view slot_id
         },
         .merged_scene_json = std::move(*merged),
         .delta_json = std::move(env.delta_json),
+        .play_state_json = std::move(env.play_state_json),
     };
 }
 

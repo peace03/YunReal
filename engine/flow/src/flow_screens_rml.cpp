@@ -130,8 +130,8 @@ button:focus, button:hover {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    height: 44dp;
-    margin-bottom: 8dp;
+    height: 40dp;
+    margin-bottom: 5dp;
 }
 .setting-label {
     width: 320dp;
@@ -141,8 +141,8 @@ button:focus, button:hover {
 }
 .setting-btn {
     width: 480dp;
-    height: 42dp;
-    line-height: 32dp;
+    height: 38dp;
+    line-height: 28dp;
     padding: 3dp 16dp;
     font-size: 18dp;
 }
@@ -202,6 +202,9 @@ button:focus, button:hover {
     text-align: center;
     color: #ffffff;
 }
+.backdrop-opaque {
+    background-color: rgb(8, 14, 24);
+}
 .hud-hidden {
     display: none;
 }
@@ -226,9 +229,10 @@ std::string GameFlowStack::build_screen_rml(ScreenId screen) {
       <button id="btn_new_game" data-nav="1" data-action="title.new_game">{{@title.new_game}}</button>
       <button id="btn_save_load" data-nav="1" data-action="title.save_load">{{@title.save_load}}</button>
       <button id="btn_settings" data-nav="1" data-action="title.settings">{{@title.settings}}</button>
-      <button id="btn_ending" data-nav="1" data-action="title.ending">{{@title.ending_preview}}</button>
+      <button id="btn_ending" data-nav="1" data-action="title.ending" data-class-hud-hidden="host_gameplay">{{@title.ending_preview}}</button>
       <button id="btn_quit" data-nav="1" data-action="title.quit">{{@title.quit}}</button>
     </div>
+    <div id="title_status" class="status-line">{{title_status}}</div>
     <div id="title_hint" class="hint">{{@title.hint}}</div>
   </div>
 </div>
@@ -246,8 +250,8 @@ std::string GameFlowStack::build_screen_rml(ScreenId screen) {
       <button id="btn_slot_2" data-nav="1" data-action="saveload.select" data-arg="2">{{@saveload.slot3}} — {{slot_2_summary}}</button>
     </div>
     <div class="row">
-      <button id="btn_do_save" data-nav="1" data-action="saveload.save">{{@saveload.save_btn}}</button>
       <button id="btn_do_load" data-nav="1" data-action="saveload.load">{{@saveload.load_btn}}</button>
+      <button id="btn_do_save" data-nav="1" data-action="saveload.save">{{@saveload.save_btn}}</button>
       <button id="btn_saveload_back" data-nav="1" data-action="flow.back">{{@saveload.back}}</button>
     </div>
     <div class="hint">{{@title.hint}}</div>
@@ -257,7 +261,7 @@ std::string GameFlowStack::build_screen_rml(ScreenId screen) {
 
         case ScreenId::Loading:
             return wrap_rml(R"rml(
-<div class="backdrop">
+<div class="backdrop backdrop-opaque">
   <div class="card">
     <div id="loading_header" class="title">{{@loading.header}}</div>
     <div id="loading_pct" class="subtitle">{{loading_label}}</div>
@@ -272,11 +276,11 @@ std::string GameFlowStack::build_screen_rml(ScreenId screen) {
         case ScreenId::Gameplay:
             return wrap_rml(R"rml(
 <div class="hud-root">
-  <div class="hud-top">
+  <div class="hud-top" data-class-hud-hidden="host_gameplay">
     <div id="hud_objective" class="hud-title">{{@hud.objective}}</div>
     <div id="hud_meta" class="hud-sub">{{hud_status}} | {{@hud.controls}}</div>
   </div>
-  <div id="hud_subtitle" class="hud-subtitle" data-class-hud-hidden="!subtitles_enabled">{{@hud.subtitle_sample}}</div>
+  <div id="hud_subtitle" class="hud-subtitle" data-class-hud-hidden="subtitle_hidden">{{subtitle_text}}</div>
 </div>
 )rml");
 
@@ -290,7 +294,7 @@ std::string GameFlowStack::build_screen_rml(ScreenId screen) {
       <button id="btn_pause_resume" data-nav="1" data-action="pause.resume">{{@pause.resume}}</button>
       <button id="btn_pause_saveload" data-nav="1" data-action="pause.saveload">{{@pause.saveload}}</button>
       <button id="btn_pause_settings" data-nav="1" data-action="pause.settings">{{@pause.settings}}</button>
-      <button id="btn_pause_ending" data-nav="1" data-action="pause.ending">{{@pause.ending}}</button>
+      <button id="btn_pause_ending" data-nav="1" data-action="pause.ending" data-class-hud-hidden="host_gameplay">{{@pause.ending}}</button>
       <button id="btn_pause_title" data-nav="1" data-action="pause.title">{{@pause.title}}</button>
     </div>
     <div class="hint">{{@title.hint}}</div>
@@ -328,12 +332,24 @@ std::string GameFlowStack::build_screen_rml(ScreenId screen) {
       <button id="btn_set_subtitles" class="setting-btn" data-nav="1" data-action="settings.toggle_subtitles">{{subtitles_label}}</button>
     </div>
     <div class="setting-row">
+      <div class="setting-label">{{@settings.mouse_sens}}</div>
+      <button id="btn_set_mouse_sens" class="setting-btn" data-nav="1" data-action="settings.cycle_mouse_sensitivity">{{mouse_sens_label}}</button>
+    </div>
+    <div class="setting-row">
+      <div class="setting-label">{{@settings.pad_sens}}</div>
+      <button id="btn_set_pad_sens" class="setting-btn" data-nav="1" data-action="settings.cycle_gamepad_sensitivity">{{pad_sens_label}}</button>
+    </div>
+    <div class="setting-row">
+      <div class="setting-label">{{@settings.invert_y}}</div>
+      <button id="btn_set_invert_y" class="setting-btn" data-nav="1" data-action="settings.toggle_invert_y">{{invert_y_label}}</button>
+    </div>
+    <div class="setting-row">
       <div class="setting-label">{{@settings.locale}}</div>
       <button id="btn_set_locale" class="setting-btn" data-nav="1" data-action="settings.cycle_locale">{{locale_label}}</button>
     </div>
     <div class="row">
-      <button id="btn_settings_apply" data-nav="1" data-action="settings.apply">{{@settings.apply}}</button>
       <button id="btn_settings_back" data-nav="1" data-action="settings.cancel">{{@settings.back}}</button>
+      <button id="btn_settings_apply" data-nav="1" data-action="settings.apply">{{@settings.apply}}</button>
     </div>
   </div>
 </div>
@@ -343,8 +359,8 @@ std::string GameFlowStack::build_screen_rml(ScreenId screen) {
             return wrap_rml(R"rml(
 <div class="backdrop">
   <div class="card">
-    <div id="ending_header" class="title">{{@ending.header}}</div>
-    <div id="ending_summary" class="subtitle">{{@ending.summary}}</div>
+    <div id="ending_header" class="title">{{ending_header}}</div>
+    <div id="ending_summary" class="subtitle">{{ending_summary}}</div>
     <div id="ending_stats" class="status-line">{{ending_stats}}</div>
     <div class="menu-list">
       <button id="btn_ending_title" data-nav="1" data-action="ending.title">{{@ending.title}}</button>

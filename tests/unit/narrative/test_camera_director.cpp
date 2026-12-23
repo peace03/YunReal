@@ -266,3 +266,47 @@ TEST_CASE("telemetry: dwell / gaze heatmaps, route length, entity gaze, caps", "
     CHECK_FALSE(telemetry_reset(acc, {.cells_x = 100000}).has_value());
     CHECK_FALSE(telemetry_reset(acc, {.origin = {std::nanf(""), 0.0f}}).has_value());
 }
+
+TEST_CASE("Player look orbits, clamps, recenters and is refused by dialogue and cutscene shots", "[narrative][g1_5]") {
+    const auto w = world();
+    const auto q = query(w);
+    const DirectorConfig cfg;
+    DirectorInputs in{.target_feet = {3.0f, 0.0f, 0.0f}, .target_yaw_deg = 0.0f};
+    DirectorState st;
+    DirectorState plain;
+    for (int i = 0; i < 30; ++i) {
+        const CameraPose a = director_update(st, cfg, in, q);
+        const CameraPose b = director_update(plain, cfg, in, q);
+        REQUIRE(a.pitch_deg == b.pitch_deg); // no look input: bit-identical to before
+    }
+    const auto settle = [&](int frames) {
+        CameraPose p;
+        for (int i = 0; i < frames; ++i) p = director_update(st, cfg, in, q);
+        return p;
+    };
+    REQUIRE(director_look(st, cfg, 90.0f, 20.0f));
+    CameraPose p = settle(60);
+    CHECK(std::abs(p.yaw_deg - 90.0f) < 0.1f);
+    CHECK(std::abs(p.pitch_deg - (cfg.explore_pitch_deg + 20.0f)) < 0.1f);
+    CHECK(st.stats.penetration_frames == 0u);
+    in.target_yaw_deg = 45.0f; // the character turns: the player's camera stays
+    CHECK(std::abs(settle(60).yaw_deg - 90.0f) < 0.1f);
+
+    REQUIRE(director_look(st, cfg, 0.0f, 500.0f));
+    CHECK(std::abs(settle(60).pitch_deg - cfg.look_pitch_max_deg) < 0.1f);
+    CHECK(st.stats.penetration_frames == 0u); // looking up lowers the arm onto the floor
+
+    for (const ShotKind k : {ShotKind::Dialogue, ShotKind::Cutscene}) {
+        const f32 yaw = st.look_yaw;
+        const u32 id = director_push(st, k, default_priority(k));
+        CHECK_FALSE(director_look(st, cfg, 30.0f, 0.0f));
+        CHECK(st.look_yaw == yaw);
+        CHECK(director_pop(st, id));
+    }
+    CHECK_FALSE(director_look(st, cfg, NAN, 0.0f));
+
+    director_recenter(st);
+    p = settle(240);
+    CHECK(std::abs(p.yaw_deg - 45.0f) < 0.5f);
+    CHECK(p.pitch_deg == cfg.explore_pitch_deg);
+}

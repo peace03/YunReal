@@ -88,7 +88,7 @@ bool sync_host_settings(PlayerHostServices& host, runtime::EngineRuntime& runtim
     }
     host.settings_signature = std::move(sig);
     host.settings = read_player_settings(store);
-    if (auto* audio = runtime.audio_engine(); audio != nullptr && store != nullptr) {
+    if (auto* audio = runtime.audio_engine(); audio != nullptr && store != nullptr && !host.frontend_owns_audio) {
         audio->set_master_volume(host.settings.master_volume);
     }
     runtime.set_motion_blur_allowed(host.settings.motion_blur);

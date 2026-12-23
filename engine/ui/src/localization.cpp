@@ -56,6 +56,17 @@ std::string StringTable::translate(std::string_view locale, std::string_view key
     return std::string(key);
 }
 
+std::string StringTable::all_text(std::string_view locale) const {
+    std::string out;
+    for (char c = '!'; c <= '~'; ++c) out += c; // numbers, names and paths filled in at run time
+    for (const std::string_view source : {locale, std::string_view(fallback_locale_)}) {
+        if (const auto it = table_.find(source); it != table_.end()) {
+            for (const auto& [key, _] : it->second) out += translate(locale, key);
+        }
+    }
+    return out;
+}
+
 std::string StringTable::format(
     std::string_view locale,
     std::string_view key,
@@ -123,6 +134,12 @@ Result<void> StringTable::load_json(std::string_view json) {
     return {};
 }
 
+void StringTable::merge(const StringTable& other) {
+    for (const auto& [locale, entries] : other.table_) {
+        for (const auto& [key, value] : entries) table_[locale].insert_or_assign(key, value);
+    }
+}
+
 Result<std::string> StringTable::to_json() const {
     loc_detail::StringTableJson out;
     out.fallback = fallback_locale_;
@@ -175,6 +192,13 @@ StringTable make_default_frontend_strings() {
     add("saveload.load_btn", "선택 슬롯 불러오기", "Load Selected", "選択スロットをロード", "Auswahl laden");
     add("saveload.back", "뒤로", "Back", "戻る", "Zurück");
 
+    add("saveload.active", "선택한 슬롯:", "Selected slot:", "選択中のスロット:", "Gewählter Platz:");
+    add("saveload.saved", "저장했습니다", "Saved", "セーブしました", "Gespeichert");
+    add("saveload.save_failed", "저장 실패", "Save failed", "セーブ失敗", "Speichern fehlgeschlagen");
+    add("saveload.load_failed", "불러오기 실패", "Load failed", "ロード失敗", "Laden fehlgeschlagen");
+    add("saveload.nothing_to_save", "진행 중인 게임이 없습니다", "No game in progress", "進行中のゲームがありません",
+        "Kein laufendes Spiel");
+
     // Loading screen
     add("loading.header", "장면 불러오는 중...", "Loading Scene...", "シーンを読み込み中...", "Szene wird geladen...");
     add("loading.tip", "팁: 일시정지 메뉴에서 입력과 오디오 스냅샷이 원자적으로 복원됩니다.",
@@ -208,6 +232,9 @@ StringTable make_default_frontend_strings() {
     add("settings.music_vol", "배경음 음량", "Music Volume", "BGM 音量", "Musiklautstärke");
     add("settings.sfx_vol", "효과음 음량", "SFX Volume", "効果音音量", "Effektlautstärke");
     add("settings.subtitles", "자막 표시", "Subtitles", "字幕表示", "Untertitel");
+    add("settings.mouse_sens", "마우스 감도", "Mouse Sensitivity", "マウス感度", "Mausempfindlichkeit");
+    add("settings.pad_sens", "패드 스틱 감도", "Stick Sensitivity", "スティック感度", "Stick-Empfindlichkeit");
+    add("settings.invert_y", "시점 상하 반전", "Invert Look Y", "視点の上下反転", "Blick-Y invertieren");
     add("settings.locale", "언어", "Language", "言語", "Sprache");
     add("settings.apply", "적용 및 돌아가기", "Apply & Back", "適用して戻る", "Übernehmen & Zurück");
     add("settings.back", "취소", "Cancel", "キャンセル", "Abbrechen");

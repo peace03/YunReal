@@ -335,6 +335,11 @@ int run_player_app(const PlayerOptions& options) {
     // Declared before the runtime inside run_*: the script engine holds raw pointers to it.
     PlayerHostServices host;
     PlayerOptions opts = options;
+    if (opts.frontend_ui && opts.project_name.empty()) {
+        // Save slots and settings need a per-game folder; a bare --scene run is named after its scene.
+        const std::string file = path_to_utf8(path_from_utf8(opts.scene_path).filename());
+        opts.project_name = file.substr(0, file.find('.'));
+    }
     open_user_store(opts, opts.headless, host);
     apply_video_settings(host, opts); // before the window is created; --width/--height win
     if (opts.headless) {

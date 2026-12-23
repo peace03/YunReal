@@ -127,6 +127,31 @@ Result<std::string> EngineRuntime::Impl::camera_director_json(std::string_view p
     return write(st);
 }
 
+Result<std::string> EngineRuntime::Impl::camera_look_json(std::string_view params) {
+    auto p = parse<narrative_json::LookParams>(params, "camera.look");
+    if (!p) return std::unexpected(p.error());
+    if (!std::isfinite(p->yaw_delta_deg) || !std::isfinite(p->pitch_delta_deg)) {
+        return make_error(ErrorCode::InvalidArgument, "camera.look: non-finite number");
+    }
+    narrative_json::LookResult out;
+    if (!narrative) return write(out); // no frame rendered yet
+    for (auto& [id, c] : narrative->cameras) {
+        const flecs::entity e(world.raw(), id);
+        if (!e.is_alive() || (!p->entity.empty() && p->entity != e.name().c_str()) || c.mode == "fsm") continue;
+        if (p->recenter) {
+            narrative::director_recenter(c.stack);
+            out.accepted = true;
+        } else if (!forensic_scrubbing()) { // the replay keeps its framing while the time bar moves
+            out.accepted = narrative::director_look(c.stack, {}, p->yaw_delta_deg, p->pitch_delta_deg);
+        }
+        out.free_look = c.stack.free_look;
+        out.yaw_deg = c.pose.yaw_deg;
+        out.pitch_deg = c.pose.pitch_deg;
+        break;
+    }
+    return write(out);
+}
+
 Result<std::string> EngineRuntime::Impl::camera_telemetry_json(std::string_view params) {
     auto p = parse<narrative_json::TelemetryParams>(params, "camera.telemetry");
     if (!p) return std::unexpected(p.error());

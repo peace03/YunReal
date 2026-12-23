@@ -6,6 +6,7 @@
 //   return {
 //     entities = {"SN4", "Varga"},                 -- ECS entity names, batch order
 //     init = function(state, yr) end,              -- once, not again after a hot swap
+//     restored = function(state, yr) end,          -- instead of init when a saved state was given
 //     update = function(yr, batch, state, dt) end,
 //   }
 //   batch: n, pos (buffer of 3 f32 per entity), yaw (buffer of f32, degrees), alive (buffer of u8).
@@ -52,6 +53,9 @@ public:
     LuauSystem(const LuauSystem&) = delete;
     LuauSystem& operator=(const LuauSystem&) = delete;
 
+    /// Saved state_json() of an earlier run. Call before the first load: the script then gets
+    /// `restored` instead of `init`.
+    [[nodiscard]] Result<void> restore_state(std::string_view json);
     /// Compiles and swaps in new code. On any error the running code and state stay as they are.
     [[nodiscard]] Result<void> load(std::string_view source, std::string_view chunk_name);
     [[nodiscard]] Result<void> load_file(const std::filesystem::path& path);

@@ -246,3 +246,29 @@ TEST_CASE("Runtime forensics: glass breaks into pre-fractured shards, timeline s
     CHECK_FALSE(parse(s.mcp("forensics.status", "{}")).timeline.scrubbing);
     CHECK(s.rt.rhi_device()->validation_error_count() == 0u);
 }
+
+TEST_CASE("Runtime forensics: prewarm leaves no pipeline for the first scan; High preset is as authored",
+          "[runtime][forensics][g1_5][gpu]") {
+    TempDirGuard tmp;
+    std::string extra(kScan);
+    extra.replace(extra.find("\"active\": true"), 14, "\"active\": false");
+    Session s(write_scene(tmp.dir, "warm", extra));
+    if (!s.ok) SKIP("Headless Vulkan runtime unavailable");
+    REQUIRE(s.rt.prewarm_frames().has_value());
+    s.frames(2);
+    CHECK_FALSE(s.ran("forensic_")); // ready, but nothing is drawn yet
+    const auto plain = s.read();
+    const auto before = s.rt.rhi_device()->pipeline_create_counters().created;
+    (void)s.mcp("forensics.scan", R"({"active":true,"wave_speed_mps":0})");
+    s.frames(3);
+    CHECK(s.ran("forensic_scan_composite"));
+    CHECK(s.rt.rhi_device()->pipeline_create_counters().created == before);
+
+    using yr::runtime::QualityPreset;
+    (void)s.mcp("forensics.scan", R"({"active":false})");
+    CHECK(s.rt.quality_preset() == QualityPreset::High);
+    s.rt.set_quality_preset(QualityPreset::Low);
+    s.frames(kFrames);
+    CHECK(max_diff(s.read(), plain) > 0);
+    CHECK(s.rt.rhi_device()->validation_error_count() == 0u);
+}

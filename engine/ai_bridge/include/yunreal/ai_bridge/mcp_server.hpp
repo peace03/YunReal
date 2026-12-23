@@ -109,6 +109,7 @@ struct McpEngineHooks {
     std::function<Result<std::string>(std::string_view params_json)> narrative_export_ink;
     std::function<Result<std::string>(std::string_view params_json)> camera_status;
     std::function<Result<std::string>(std::string_view params_json)> camera_director;
+    std::function<Result<std::string>(std::string_view params_json)> camera_look; ///< player orbit input
     std::function<Result<std::string>(std::string_view params_json)> camera_telemetry;
     std::function<Result<std::string>(std::string_view params_json)> run_playtest;
     std::function<void(std::string_view event_name, std::string_view payload_json)> on_live_sync;

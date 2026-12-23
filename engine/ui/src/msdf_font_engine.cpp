@@ -10,7 +10,11 @@
 #include <cmath>
 #include <cstring>
 #include <fstream>
+#include <mutex>
+#include <optional>
+#include <thread>
 #include <unordered_map>
+#include <unordered_set>
 
 #ifdef _MSC_VER
 #pragma warning(push, 0)
@@ -30,6 +34,7 @@ constexpr u32 kCellHeightPx = 32;
 constexpr f32 kPxRange = 4.0f;
 constexpr f32 kWidthScale = 1.35f; // covers wide Hangul / Kanji / 'W' inside MSDF cell
 constexpr u32 kAtlasCols = 16;
+constexpr u32 kPrebakeThreads = 4;
 
 [[nodiscard]] Result<std::vector<u8>> read_binary_file(const std::filesystem::path& path) {
     std::ifstream f(path, std::ios::binary | std::ios::ate);
@@ -70,6 +75,100 @@ struct FontFaceData {
     }
 };
 
+/// Whitespace needs an advance only, no MSDF cell.
+[[nodiscard]] bool is_blank(char32_t cp) noexcept { return cp <= U' ' || cp == 0x00A0u || cp == 0x3000u; }
+
+/// Single-glyph MSDF tile through yr::asset::build_msdf_atlas (10+ ms for a Hangul syllable).
+[[nodiscard]] Result<asset::MsdfAtlas> bake_tile(const FontFaceData& face, char32_t cp) {
+    const std::array<char32_t, 1> one{cp};
+    const asset::MsdfAtlasDesc desc{
+        .cell_height_px = kCellHeightPx,
+        .px_range = kPxRange,
+        .columns = 1,
+        .multichannel = true,
+        .corner_sin = 0.141f,
+        .width_scale = kWidthScale,
+    };
+    return asset::build_msdf_atlas(face.ttf, one, desc);
+}
+
+/// Phase G1.5: tiles baked ahead on worker threads. The font faces must not change while it runs.
+class TilePrebaker {
+public:
+    ~TilePrebaker() { stop(); }
+
+    void stop() {
+        {
+            const std::scoped_lock lock(mutex_);
+            queue_.clear();
+        }
+        workers_.clear(); // joins
+        tiles_.clear();
+        known_.clear();
+        busy_ = 0;
+    }
+
+    /// `face_of` maps a codepoint to its face, or nullptr to skip it.
+    template <typename FaceOf>
+    void add(std::span<const char32_t> cps, FaceOf&& face_of) {
+        {
+            const std::scoped_lock lock(mutex_);
+            for (const char32_t cp : cps) {
+                if (known_.contains(cp)) continue;
+                const FontFaceData* face = face_of(cp);
+                if (!face) continue;
+                known_.insert(cp);
+                queue_.push_back({cp, face});
+            }
+            if (queue_.empty() || running_ > 0) return;
+            running_ = kPrebakeThreads;
+        }
+        workers_.clear(); // finished ones
+        for (u32 i = 0; i < kPrebakeThreads; ++i) workers_.emplace_back([this] { run(); });
+    }
+
+    [[nodiscard]] std::optional<asset::MsdfAtlas> take(char32_t cp) {
+        const std::scoped_lock lock(mutex_);
+        auto node = tiles_.extract(cp);
+        if (node.empty()) return std::nullopt;
+        return std::move(node.mapped());
+    }
+
+    [[nodiscard]] u32 pending() const {
+        const std::scoped_lock lock(mutex_);
+        return static_cast<u32>(queue_.size()) + busy_;
+    }
+
+private:
+    struct Job {
+        char32_t cp = 0;
+        const FontFaceData* face = nullptr;
+    };
+
+    void run() {
+        std::unique_lock lock(mutex_);
+        while (!queue_.empty()) {
+            const Job job = queue_.back();
+            queue_.pop_back();
+            ++busy_;
+            lock.unlock();
+            auto tile = bake_tile(*job.face, job.cp);
+            lock.lock();
+            --busy_;
+            if (tile) tiles_.emplace(job.cp, std::move(*tile));
+        }
+        --running_;
+    }
+
+    mutable std::mutex mutex_;
+    std::vector<Job> queue_;
+    std::unordered_set<char32_t> known_;
+    std::unordered_map<char32_t, asset::MsdfAtlas> tiles_;
+    u32 busy_ = 0;
+    u32 running_ = 0;
+    std::vector<std::jthread> workers_; // last: joined before the data above goes away
+};
+
 } // namespace
 
 struct MsdfUiFont::Impl {
@@ -89,6 +188,7 @@ struct MsdfUiFont::Impl {
     u32 rebuild_count = 0;
     std::vector<u8> atlas_rgba;
     std::unordered_map<char32_t, MsdfGlyphEntry> glyphs;
+    TilePrebaker prebaker; // after the faces it reads
 
     void reset_atlas() {
         glyphs.clear();
@@ -185,23 +285,13 @@ struct MsdfUiFont::Impl {
             entry.advance_norm = (cp == U' ') ? 0.30f : 0.55f;
         }
 
-        // Whitespace needs advance only, no MSDF cell.
-        if (cp <= U' ' || cp == 0x00A0u || cp == 0x3000u) {
+        if (is_blank(cp)) {
             entry.has_outline = false;
             return glyphs.emplace(cp, entry).first->second;
         }
 
-        // Bake a single-glyph MSDF tile through yr::asset::build_msdf_atlas.
-        const std::array<char32_t, 1> one{cp};
-        const asset::MsdfAtlasDesc desc{
-            .cell_height_px = kCellHeightPx,
-            .px_range = kPxRange,
-            .columns = 1,
-            .multichannel = true,
-            .corner_sin = 0.141f,
-            .width_scale = kWidthScale,
-        };
-        auto tile_res = asset::build_msdf_atlas(face->ttf, one, desc);
+        auto ready = prebaker.take(cp);
+        auto tile_res = ready ? Result<asset::MsdfAtlas>(std::move(*ready)) : bake_tile(*face, cp);
         if (!tile_res || tile_res->rgba.empty()) {
             entry.has_outline = false;
             return glyphs.emplace(cp, entry).first->second;
@@ -262,6 +352,7 @@ Result<void> MsdfUiFont::load_ttf_file(const std::filesystem::path& path) {
 
 Result<void> MsdfUiFont::load_ttf_memory(std::span<const u8> bytes) {
     std::vector<u8> copy(bytes.begin(), bytes.end());
+    impl_->prebaker.stop();
     if (!impl_->primary.init(std::move(copy))) {
         return make_error(ErrorCode::InvalidArgument, "Not a valid TrueType font for MsdfUiFont.");
     }
@@ -277,6 +368,7 @@ Result<void> MsdfUiFont::add_fallback_ttf_file(const std::filesystem::path& path
     if (!fb.init(std::move(*bytes))) {
         return make_error(ErrorCode::InvalidArgument, "Invalid fallback TrueType font: " + path.string());
     }
+    impl_->prebaker.stop();
     impl_->fallbacks.push_back(std::move(fb));
     return {};
 }
@@ -321,6 +413,15 @@ const MsdfFontMetrics& MsdfUiFont::metrics() const noexcept {
 const MsdfGlyphEntry& MsdfUiFont::ensure_glyph(char32_t cp) {
     return impl_->bake_glyph(cp);
 }
+
+void MsdfUiFont::prebake(std::string_view utf8) {
+    const std::vector<char32_t> cps = asset::utf8_to_codepoints(utf8);
+    impl_->prebaker.add(cps, [this](char32_t cp) -> const FontFaceData* {
+        return is_blank(cp) || impl_->glyphs.contains(cp) ? nullptr : impl_->face_for(cp);
+    });
+}
+
+u32 MsdfUiFont::prebake_pending() const { return impl_->prebaker.pending(); }
 
 f32 MsdfUiFont::kerning_norm(char32_t prev, char32_t cur) const noexcept {
     if (prev == 0 || cur == 0 || !impl_->primary.valid) return 0.0f;

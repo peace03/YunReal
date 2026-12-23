@@ -32,6 +32,10 @@ void PlatformInputContextPort::register_default_flow_contexts(platform::InputAct
         input.define(ctx, ui_nav_actions);
     }
 
+    // Over a gameplay script's own contexts (FlowHostProfile::system_layer): pause and nothing else.
+    input.define(kFlowSystemContext, {
+        {.name = "ui_pause", .kind = ActionKind::Button, .bindings = {"key:escape", "pad:start"}},
+    });
     input.define("gameplay", {
         {.name = "move_x", .kind = ActionKind::Axis, .bindings = {"-key:a", "key:d", "pad:leftx"}},
         {.name = "move_y", .kind = ActionKind::Axis, .bindings = {"-key:s", "key:w", "pad:lefty"}},
@@ -57,7 +61,15 @@ std::optional<ui::UiNavAction> PlatformInputContextPort::poll_nav_action(
 InputContextSnapshot PlatformInputContextPort::capture() const {
     InputContextSnapshot snap;
     snap.base_context = (input_ && !input_->context().empty()) ? input_->context() : base_context_;
-    snap.pushed_layers = pushed_meta_;
+    if (input_) {
+        // The real stack: gameplay scripts push layers too, and those must survive a Pause.
+        const auto& layers = input_->layers();
+        for (auto it = layers.rbegin(); it != layers.rend(); ++it) {
+            snap.pushed_layers.push_back({.context = it->context, .priority = it->priority, .block_lower = it->block_lower});
+        }
+    } else {
+        snap.pushed_layers = pushed_meta_;
+    }
     return snap;
 }
 
@@ -100,10 +112,7 @@ Result<void> PlatformInputContextPort::set_base_context(std::string_view context
         return make_error(ErrorCode::InvalidArgument, "Base input context name cannot be empty.");
     }
     if (input_) {
-        for (const auto& l : pushed_meta_) {
-            input_->pop_context(l.context);
-        }
-        input_->set_context(context_name);
+        input_->restore_contexts(context_name, {}); // a new base starts clean, whoever pushed the layers
     }
     pushed_meta_.clear();
     base_context_ = std::string(context_name);
@@ -116,16 +125,12 @@ Result<void> PlatformInputContextPort::restore(const InputContextSnapshot& snaps
         return make_error(ErrorCode::Unknown, "Injected input context restore failure.");
     }
     if (input_) {
-        // Pop all currently tracked layers on G1-a's stack, then replay the exact saved layers.
-        for (const auto& l : pushed_meta_) {
-            input_->pop_context(l.context);
+        std::vector<platform::ContextLayer> layers;
+        for (auto it = snapshot.pushed_layers.rbegin(); it != snapshot.pushed_layers.rend(); ++it) {
+            layers.push_back({.context = it->context, .priority = it->priority, .block_lower = it->block_lower});
         }
-        if (!snapshot.base_context.empty()) {
-            input_->set_context(snapshot.base_context);
-        }
-        for (const auto& l : snapshot.pushed_layers) {
-            input_->push_context(l.context, l.priority, l.block_lower);
-        }
+        input_->restore_contexts(snapshot.base_context.empty() ? input_->context() : snapshot.base_context,
+                                 std::move(layers));
     }
     base_context_ = snapshot.base_context;
     pushed_meta_ = snapshot.pushed_layers;

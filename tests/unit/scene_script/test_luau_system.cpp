@@ -131,3 +131,26 @@ TEST_CASE("Luau: saving the script file hot-swaps it and keeps state", "[luau]")
     CHECK(*sys->state_json() == R"({"n":102})");
     std::filesystem::remove(path);
 }
+
+TEST_CASE("Luau: a saved state calls restored instead of init", "[luau][g1_5]") {
+    ecs::World world;
+    constexpr const char* kScript = R"(return {
+      init = function(s) s.n = 1; s.how = "init" end,
+      restored = function(s) s.how = "restored" end,
+      update = function(yr, b, s) s.n += 1 end })";
+    auto first = make_system();
+    REQUIRE(first->load(kScript, "a").has_value());
+    REQUIRE(first->update(world, 0.1f).has_value());
+    const std::string saved = *first->state_json();
+
+    auto second = make_system();
+    REQUIRE(second->restore_state(saved).has_value());
+    REQUIRE(second->load(kScript, "a").has_value());
+    REQUIRE(second->update(world, 0.1f).has_value());
+    const std::string after = *second->state_json();
+    CHECK(after.find("\"n\":3") != std::string::npos);
+    CHECK(after.find("restored") != std::string::npos);
+
+    auto bad = make_system();
+    CHECK_FALSE(bad->restore_state("{ not json").has_value());
+}

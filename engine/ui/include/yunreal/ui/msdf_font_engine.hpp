@@ -71,6 +71,11 @@ public:
     [[nodiscard]] const MsdfFontMetrics& metrics() const noexcept;
     /// Ensures `cp` is baked in the MSDF atlas and returns its glyph metrics & atlas UVs.
     [[nodiscard]] const MsdfGlyphEntry& ensure_glyph(char32_t cp);
+    /// Starts baking the glyphs of `utf8` on worker threads. ensure_glyph then only copies a finished
+    /// tile into the atlas; atlas contents and slot order do not depend on it.
+    void prebake(std::string_view utf8);
+    /// Glyphs still queued or being baked by the workers.
+    [[nodiscard]] u32 prebake_pending() const;
     /// Kerning offset normalized to line height (multiply by font_size_px).
     [[nodiscard]] f32 kerning_norm(char32_t prev, char32_t cur) const noexcept;
     /// Measures UTF-8 string width in pixels at `font_size_px`.

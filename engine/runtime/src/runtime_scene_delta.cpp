@@ -91,6 +91,7 @@ Result<std::string> EngineRuntime::Impl::scene_delta_json(std::string_view param
         if (!merged) return std::unexpected(merged.error());
         auto prev = ecs::save_scene_json(world, active_settings);
         if (!prev) return std::unexpected(prev.error());
+        release_narrative(); // else the same graph key would keep the live progress over the saved one
         auto res = activate_scene(active_scene_path, [&](ecs::World& w) { return ecs::load_scene_json(w, *merged); });
         if (!res) {
             (void)activate_scene(active_scene_path, [&](ecs::World& w) { return ecs::load_scene_json(w, *prev); });

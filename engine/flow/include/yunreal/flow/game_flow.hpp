@@ -14,6 +14,8 @@
 #include "yunreal/ui/ui_backend.hpp"
 
 #include <functional>
+#include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -56,6 +58,9 @@ struct FlowSettings {
     f32 subtitle_size = 32.0f;
     f32 subtitle_bg_opacity = 0.55f;
     std::string locale = "ko";
+    f32 mouse_sensitivity = 1.0f;   ///< input.mouse_sensitivity
+    f32 gamepad_sensitivity = 1.0f; ///< input.gamepad_sensitivity
+    bool invert_y = false;          ///< input.invert_y
 
     [[nodiscard]] bool operator==(const FlowSettings&) const = default;
 };
@@ -79,6 +84,31 @@ struct FlowTransactionStats {
     u64 pops = 0;
 };
 
+/// How a host with its own gameplay (yunreal_player --play) differs from the stand-alone demo flow.
+struct FlowHostProfile {
+    std::string gameplay_context = "gameplay"; ///< base input context while playing
+    /// Adds a small non-blocking `flow_system` layer (pause only) above the gameplay script's own
+    /// layers and lifts the menus above both.
+    bool system_layer = false;
+    /// The host draws its own HUD and decides when the ending comes: the demo HUD, the sample
+    /// subtitle and the menu shortcuts to the ending are hidden.
+    bool host_gameplay = false;
+    std::string scene_label = "active_scene"; ///< shown in the save slots
+};
+
+/// What a play session starts from. Both empty = a new game.
+struct SessionRequest {
+    std::string scene_json;
+    std::string play_state_json;
+};
+
+/// Result shown by the Ending screen: strings ending.<id>.header / .summary and ending.stats, whose
+/// `{name}` placeholders are filled from `params` (and `{time}` from the play time).
+struct EndingInfo {
+    std::string id;
+    std::map<std::string, std::string> params;
+};
+
 /// Host callbacks connecting GameFlowStack to EngineRuntime / player (optional in unit tests).
 struct FlowHostHooks {
     std::function<Result<std::pair<std::string, std::string>>()> capture_baseline_and_current_scene;
@@ -86,6 +116,15 @@ struct FlowHostHooks {
     std::function<void(const FlowSettings&)> on_settings_applied;
     std::function<f32()> poll_loading_progress; ///< returns 0..1; empty = simulated loading
     std::function<void()> on_quit_requested;
+
+    // Hosts with real sessions (all optional). begin_session starts loading in the background while
+    // poll_loading_progress reports it; session_started runs once the gameplay screen is active.
+    std::function<Result<void>(const SessionRequest&)> begin_session;
+    std::function<std::string()> loading_error; ///< non-empty = the load failed
+    std::function<Result<void>()> session_started;
+    std::function<void()> session_ended;
+    std::function<Result<std::string>()> capture_play_state;
+    std::function<bool()> can_save;
 };
 
 struct FlowStatus {
@@ -112,7 +151,8 @@ struct AtomicFlowTransaction {
         AudioSnapshotController& audio,
         std::string_view next_context,
         const AudioSnapshot& next_audio,
-        FlowTransactionStats* stats = nullptr);
+        FlowTransactionStats* stats = nullptr,
+        i32 priority = platform::input_priority::kUi);
 
     [[nodiscard]] static Result<void> restore_snapshot(
         IInputContextPort& input,
@@ -141,6 +181,8 @@ public:
     void shutdown();
 
     void set_host_hooks(FlowHostHooks hooks) { hooks_ = std::move(hooks); }
+    /// Call before initialize().
+    void set_host_profile(FlowHostProfile profile) { profile_ = std::move(profile); }
 
     /// Push a screen on top of the stack (fires OnFocusLost on previous top, applies new
     /// input context + audio snapshot in one atomic transaction).
@@ -155,6 +197,12 @@ public:
     /// atomically; OnFocusGained restores the exact pre-loss snapshot atomically.
     [[nodiscard]] Result<void> on_window_focus_lost();
     [[nodiscard]] Result<void> on_window_focus_gained();
+
+    /// Ends the play session and shows the Ending screen with this result.
+    [[nodiscard]] Result<void> finish_game(EndingInfo info);
+    /// Subtitle line over the gameplay (needs the subtitle setting); it goes away after `seconds`
+    /// of unpaused play.
+    void show_subtitle(std::string text, f32 seconds);
 
     /// Drives the active screen with semantic keyboard / gamepad navigation.
     bool handle_nav(ui::UiNavAction action);
@@ -180,6 +228,10 @@ public:
     [[nodiscard]] bool simulation_paused() const noexcept;
     [[nodiscard]] bool quit_requested() const noexcept { return quit_requested_; }
     [[nodiscard]] FlowStatus status() const;
+    [[nodiscard]] bool window_focused() const noexcept { return window_focused_; }
+    /// Relative mouse mode wanted now (gameplay on top, window focused).
+    [[nodiscard]] bool wants_cursor_lock() const noexcept;
+    [[nodiscard]] const std::string& status_message() const noexcept { return last_save_status_; }
 
     [[nodiscard]] static ScreenPolicy policy_for(ScreenId screen);
     [[nodiscard]] static std::string build_screen_rml(ScreenId screen);
@@ -192,6 +244,11 @@ private:
         bool had_previous = false;
     };
 
+    [[nodiscard]] i32 priority_for(ScreenId screen) const noexcept;
+    [[nodiscard]] bool start_session(const SessionRequest& request);
+    void abort_loading(const std::string& reason);
+    void end_session();
+    void refresh_slots();
     void sync_document_visibility();
     void sync_data_model();
     void load_settings_from_store();
@@ -203,6 +260,11 @@ private:
     platform::UserStore* store_ = nullptr;
     DeltaSaveSlotManager save_slots_;
     FlowHostHooks hooks_{};
+    FlowHostProfile profile_{};
+    std::vector<SaveSlotInfo> slots_; ///< list_slots() copy: reading them hits the disk
+    std::optional<EndingInfo> ending_;
+    std::string subtitle_;
+    f32 subtitle_left_s_ = 0.0f;
 
     bool initialized_ = false;
     bool quit_requested_ = false;

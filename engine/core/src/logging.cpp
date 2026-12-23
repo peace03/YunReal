@@ -45,6 +45,8 @@ void init_logging(std::string_view app_name, LogLevel level) {
     std::scoped_lock lock(g_log_mutex);
     if (!g_logger) {
         g_logger = get_or_create_stderr_logger_locked(app_name);
+        // spdlog's own default logger writes to stdout, which carries JSON-RPC in MCP mode.
+        spdlog::set_default_logger(g_logger);
     }
     g_logger->set_level(to_spdlog_level(level));
 }

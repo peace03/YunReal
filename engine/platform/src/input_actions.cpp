@@ -110,6 +110,7 @@ void InputActionSystem::suppress_held() {
     pressed_.clear();
     latched_.clear();
     triggers_.clear();
+    mouse_dx_ = mouse_dy_ = 0.0f; // motion made in a menu must not turn the camera behind it
     for (const auto& k : keys_held_) suppressed_.insert(k);
     for (const auto& [id, pad] : pads_) suppressed_.insert(pad.held.begin(), pad.held.end());
 }
@@ -121,19 +122,26 @@ void InputActionSystem::set_context(std::string_view context) {
 }
 
 void InputActionSystem::push_context(std::string_view context, i32 priority, bool block_lower) {
-    std::erase_if(layers_, [&](const Layer& l) { return l.context == context; });
-    const auto at = std::ranges::find_if(layers_, [&](const Layer& l) { return l.priority <= priority; });
-    layers_.insert(at, Layer{std::string(context), priority, block_lower});
+    std::erase_if(layers_, [&](const ContextLayer& l) { return l.context == context; });
+    const auto at = std::ranges::find_if(layers_, [&](const ContextLayer& l) { return l.priority <= priority; });
+    layers_.insert(at, ContextLayer{std::string(context), priority, block_lower});
     suppress_held();
 }
 
 void InputActionSystem::pop_context(std::string_view context) {
-    if (std::erase_if(layers_, [&](const Layer& l) { return l.context == context; }) > 0) suppress_held();
+    if (std::erase_if(layers_, [&](const ContextLayer& l) { return l.context == context; }) > 0) suppress_held();
+}
+
+void InputActionSystem::restore_contexts(std::string_view base, std::vector<ContextLayer> layers) {
+    if (context_ == base && layers_ == layers) return;
+    context_ = base;
+    layers_ = std::move(layers);
+    suppress_held();
 }
 
 std::vector<std::string> InputActionSystem::context_stack() const {
     std::vector<std::string> out;
-    for (const Layer& l : layers_) out.push_back(l.context);
+    for (const ContextLayer& l : layers_) out.push_back(l.context);
     out.push_back(context_);
     return out;
 }

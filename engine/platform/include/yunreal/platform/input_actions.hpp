@@ -79,6 +79,14 @@ struct RebindResult {
     bool cancelled = false;
 };
 
+/// One pushed context layer (InputActionSystem::layers).
+struct ContextLayer {
+    std::string context;
+    i32 priority = 0;
+    bool block_lower = false;
+    [[nodiscard]] bool operator==(const ContextLayer&) const = default;
+};
+
 /// Raw platform events -> named actions. SDL-free. One base context (set_context) plus pushed layers;
 /// a name resolves in the highest layer that defines it, and a binding used by a higher layer is
 /// masked in the layers below.
@@ -99,6 +107,11 @@ public:
     void pop_context(std::string_view context);
     /// Active layers, highest first; the base context is last.
     [[nodiscard]] std::vector<std::string> context_stack() const;
+    /// Pushed layers, highest first (whoever pushed them: scripts and the frontend share one stack).
+    [[nodiscard]] const std::vector<ContextLayer>& layers() const noexcept { return layers_; }
+    /// Puts back a base context and a layers() copy as one change. Held buttons must be released
+    /// first, unless nothing changed.
+    void restore_contexts(std::string_view base, std::vector<ContextLayer> layers);
 
     void handle_event(const Event& ev);
     void end_step();
@@ -139,11 +152,6 @@ private:
     };
     using Bindings = std::map<std::string, std::vector<std::string>, std::less<>>;
 
-    struct Layer {
-        std::string context;
-        i32 priority = 0;
-        bool block_lower = false;
-    };
     struct Found {
         const std::string* context = nullptr;
         const ActionDef* def = nullptr;
@@ -179,7 +187,7 @@ private:
     std::map<std::string, std::vector<ActionDef>, std::less<>> contexts_;
     std::map<std::string, Bindings, std::less<>> overrides_;
     std::string context_;
-    std::vector<Layer> layers_; ///< highest priority first
+    std::vector<ContextLayer> layers_; ///< highest priority first
     std::map<std::string, TriggerState, std::less<>> triggers_; ///< "context/action"
     std::set<std::string, std::less<>> keys_held_;
     std::map<u32, Pad> pads_;

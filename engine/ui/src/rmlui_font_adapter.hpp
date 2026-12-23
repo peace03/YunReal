@@ -74,6 +74,10 @@ public:
         return {};
     }
 
+    void prebake(std::string_view utf8) {
+        if (const auto it = fonts_by_id_.find(default_font_id_); it != fonts_by_id_.end()) it->second->prebake(utf8);
+    }
+
     [[nodiscard]] u32 total_cached_glyphs() const noexcept {
         u32 total = 0;
         for (const auto& [_, f] : fonts_by_id_) total += f->cached_glyph_count();

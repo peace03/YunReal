@@ -161,6 +161,128 @@ TEST_CASE("AtomicFlowTransaction rolls back both input and audio on failure, res
     audio_eng.shutdown();
 }
 
+TEST_CASE("Pause and focus loss keep the layers a gameplay script pushed", "[flow][g1_5]") {
+    platform::InputActionSystem input;
+    PlatformInputContextPort::register_default_flow_contexts(input);
+    using platform::ActionKind;
+    input.define("movement", {{.name = "look_x", .kind = ActionKind::Delta, .bindings = {"mouse:x"}},
+                              {.name = "fire", .bindings = {"key:f"}}});
+    input.define("timeline", {{.name = "scrub", .kind = ActionKind::Axis, .bindings = {"key:right"}}});
+    input.define("ui", {{.name = "confirm", .bindings = {"key:e"}}});
+
+    PlatformInputContextPort port(&input);
+    AudioSnapshotController audio_ctrl;
+    auto ui = create_null_ui_backend();
+    REQUIRE(ui->initialize({.width = 1280, .height = 720, .headless_no_gpu = true}).has_value());
+    GameFlowStack flow(ui.get(), &port, &audio_ctrl);
+    flow.set_host_profile({.gameplay_context = "movement", .system_layer = true, .host_gameplay = true});
+    std::vector<std::string> events;
+    f32 progress = 0.0f;
+    std::string load_error;
+    flow.set_host_hooks({
+        .capture_baseline_and_current_scene = []() -> Result<std::pair<std::string, std::string>> {
+            return std::pair<std::string, std::string>{
+                R"({"version":"1.0","entities":[{"id":"P","components":{"Transform":{"position":[0,0,0]}}}]})",
+                R"({"version":"1.0","entities":[{"id":"P","components":{"Transform":{"position":[1,0,0]}}}]})"};
+        },
+        .poll_loading_progress = [&] { return progress; },
+        .begin_session = [&](const SessionRequest& r) -> Result<void> {
+            events.push_back("begin:" + r.play_state_json);
+            return {};
+        },
+        .loading_error = [&] { return load_error; },
+        .session_started = [&]() -> Result<void> { events.push_back("started"); return {}; },
+        .session_ended = [&] { events.push_back("ended"); },
+        .capture_play_state = []() -> Result<std::string> { return std::string(R"({"cursor":3})"); },
+    });
+    REQUIRE(flow.initialize(ScreenId::Title).has_value());
+    CHECK_FALSE(flow.wants_cursor_lock());
+
+    // A load that finishes while the window has no focus waits for the focus to come back.
+    REQUIRE(flow.handle_action("title.new_game"));
+    CHECK(flow.top_screen() == ScreenId::Loading);
+    REQUIRE(flow.on_window_focus_lost().has_value());
+    progress = 1.0f;
+    flow.update(0.016f);
+    CHECK(flow.top_screen() == ScreenId::Loading);
+    REQUIRE(flow.on_window_focus_gained().has_value());
+    flow.update(0.016f);
+    CHECK(flow.top_screen() == ScreenId::Gameplay);
+    CHECK(events == std::vector<std::string>{"begin:", "started"});
+    CHECK(flow.wants_cursor_lock());
+    CHECK(input.context_stack() == std::vector<std::string>{"flow_system", "movement"});
+
+    // Script layers stay below the pause key and survive Pause -> Settings -> back, and focus loss.
+    input.push_context("timeline", 10, true);
+    input.push_context("ui", 30, true);
+    const auto playing = input.layers();
+    const auto playing_audio = audio_ctrl.current();
+    CHECK(input.context_stack() == std::vector<std::string>{"flow_system", "ui", "timeline", "movement"});
+    send_key(input, flow, "escape");
+    CHECK(flow.top_screen() == ScreenId::Pause);
+    input.handle_event({.type = platform::EventType::KeyDown, .key_name = "e"});
+    CHECK_FALSE(input.action_pressed("confirm")); // the script menu under Pause hears nothing
+    input.handle_event({.type = platform::EventType::KeyUp, .key_name = "e"});
+    input.end_step();
+    REQUIRE(flow.push(ScreenId::Settings).has_value());
+    REQUIRE(flow.on_window_focus_lost().has_value());
+    CHECK(input.context_stack().front() == "ui_focus_lost");
+    CHECK_FALSE(flow.handle_nav(UiNavAction::Cancel));
+    REQUIRE(flow.on_window_focus_gained().has_value());
+    REQUIRE(flow.pop().has_value());
+    send_key(input, flow, "escape");
+    CHECK(flow.top_screen() == ScreenId::Gameplay);
+    CHECK(input.layers() == playing);
+    CHECK(input.context() == "movement");
+    CHECK(audio_ctrl.current() == playing_audio);
+
+    // Failed transitions change neither side, script layers included.
+    audio_ctrl.fail_next_apply_for_test(true);
+    CHECK_FALSE(flow.push(ScreenId::Pause).has_value());
+    CHECK(input.layers() == playing);
+
+    // Mouse motion made behind a menu does not reach the camera afterwards.
+    input.pop_context("ui");
+    input.pop_context("timeline");
+    REQUIRE(flow.push(ScreenId::Pause).has_value());
+    input.handle_event({.type = platform::EventType::MouseMove, .mouse_dx = 50.0f});
+    CHECK(input.action_axis("look_x") == 0.0f);
+    REQUIRE(flow.pop().has_value());
+    CHECK(input.action_axis("look_x") == 0.0f);
+    input.handle_event({.type = platform::EventType::MouseMove, .mouse_dx = 7.0f});
+    CHECK(input.action_axis("look_x") == 7.0f);
+    input.end_step();
+
+    // The script state travels through a save slot; a failed load returns to the title.
+    REQUIRE(flow.save_current_to_slot(0).has_value());
+    REQUIRE(flow.push(ScreenId::Pause).has_value());
+    REQUIRE(flow.push(ScreenId::SaveLoad).has_value());
+    progress = 0.5f;
+    const bool loading = flow.handle_action("saveload.load");
+    INFO(flow.status_message());
+    REQUIRE(loading);
+    CHECK(events.back() == R"(begin:{"cursor":3})");
+    load_error = "broken";
+    flow.update(0.016f);
+    CHECK(flow.top_screen() == ScreenId::Title);
+    CHECK(events.back() == "ended");
+    CHECK(flow.status_message().find("broken") != std::string::npos);
+    CHECK(input.layers().size() == 1u); // only ui_title
+
+    // Ending by the script.
+    load_error.clear();
+    progress = 1.0f;
+    REQUIRE(flow.handle_action("title.new_game"));
+    flow.update(0.016f);
+    input.push_context("cutscene", 20, true);
+    REQUIRE(flow.finish_game({.id = "x", .params = {{"n", "2"}}}).has_value());
+    CHECK(flow.top_screen() == ScreenId::Ending);
+    CHECK(input.context_stack().front() == "ui_ending");
+    CHECK(events.back() == "ended");
+    REQUIRE(flow.handle_action("ending.title"));
+    CHECK(flow.top_screen() == ScreenId::Title);
+}
+
 TEST_CASE("Keyboard and gamepad only full walkthrough: Title -> Save/Load -> Loading -> Gameplay -> Pause -> Settings -> Ending + 0 overflow across ko/en/ja/de", "[flow][g1b]") {
     // Isolated temp UserStore for real delta save slots and settings persistence
     const auto temp_dir = yr::test::unique_temp_dir("g1b_flow_walkthrough");
@@ -230,13 +352,11 @@ TEST_CASE("Keyboard and gamepad only full walkthrough: Title -> Save/Load -> Loa
         CHECK(qa.total_overflows == 0u);
     }
 
-    // Gamepad: D-Pad down x3 from full-width slot -> lands spatially on center btn_do_load,
-    // then D-Pad left -> btn_do_save, A -> save delta slot 1!
+    // Gamepad: D-Pad down x3 from full-width slot -> lands spatially on center btn_do_save
+    // (never on "load", which would throw the running game away), A -> save delta slot 1!
     send_pad(input, flow, "dpdown"); // slot 1
     send_pad(input, flow, "dpdown"); // slot 2
-    send_pad(input, flow, "dpdown"); // btn_do_load (spatially centered under btn_slot_2)
-    CHECK(ui->focused_element_id() == "btn_do_load");
-    send_pad(input, flow, "dpleft"); // btn_do_save
+    send_pad(input, flow, "dpdown"); // btn_do_save (spatially centered under btn_slot_2)
     CHECK(ui->focused_element_id() == "btn_do_save");
     send_pad(input, flow, "a");
     const auto slot0 = flow.save_slots().inspect_slot("slot_1");
@@ -244,8 +364,8 @@ TEST_CASE("Keyboard and gamepad only full walkthrough: Title -> Save/Load -> Loa
     CHECK(slot0.changed_entities >= 1u);
     CHECK(slot0.delta_bytes > 0u);
 
-    // Gamepad: D-Pad right -> btn_do_load, A -> Loading -> Gameplay!
-    send_pad(input, flow, "dpright");
+    // Gamepad: D-Pad left -> btn_do_load, A -> Loading -> Gameplay!
+    send_pad(input, flow, "dpleft");
     CHECK(ui->focused_element_id() == "btn_do_load");
     send_pad(input, flow, "a");
     CHECK(flow.top_screen() == ScreenId::Loading);
@@ -303,10 +423,14 @@ TEST_CASE("Keyboard and gamepad only full walkthrough: Title -> Save/Load -> Loa
     send_pad(input, flow, "dpdown");
     send_pad(input, flow, "a"); // subtitles off
     send_pad(input, flow, "dpdown");
+    send_pad(input, flow, "a"); // mouse sensitivity 1.0 -> 1.25
+    send_pad(input, flow, "dpdown");
+    send_pad(input, flow, "dpdown"); // stick sensitivity unchanged
+    CHECK(ui->focused_element_id() == "btn_set_invert_y");
+    send_pad(input, flow, "a"); // invert Y on
+    send_pad(input, flow, "dpdown");
     send_pad(input, flow, "a"); // ko -> en
-    send_pad(input, flow, "dpdown"); // lands spatially on btn_settings_back (right side under btn_set_locale)
-    CHECK(ui->focused_element_id() == "btn_settings_back");
-    send_pad(input, flow, "dpleft"); // btn_settings_apply
+    send_pad(input, flow, "dpdown"); // btn_settings_apply (right side under btn_set_locale)
     CHECK(ui->focused_element_id() == "btn_settings_apply");
     send_pad(input, flow, "a"); // Apply & pop back to Pause!
 
@@ -316,6 +440,10 @@ TEST_CASE("Keyboard and gamepad only full walkthrough: Title -> Save/Load -> Loa
     CHECK(flow.settings().graphics_preset == GraphicsPreset::Ultra);
     CHECK_FALSE(flow.settings().subtitles_enabled);
     CHECK(flow.settings().locale == "en");
+    CHECK(flow.settings().mouse_sensitivity == 1.25f);
+    CHECK(flow.settings().gamepad_sensitivity == 1.0f);
+    CHECK(flow.settings().invert_y);
+    CHECK(store->get_setting("input.invert_y") == "true");
 
     // Pause -> Ending via keyboard navigation (Down x3 -> btn_pause_ending, Enter)
     send_key(input, flow, "down"); // saveload

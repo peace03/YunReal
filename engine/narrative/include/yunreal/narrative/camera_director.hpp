@@ -54,6 +54,12 @@ struct DirectorConfig {
     f32 arm_pull_mps = 4.0f;
     /// Explore / scan follow the target's facing at most this fast (camera lag); 0 = rigid follow.
     f32 follow_yaw_dps = 90.0f;
+    /// Player look (director_look): smoothing time constants while turning / while going back to
+    /// the automatic framing, and the pitch range.
+    f32 look_smooth_s = 0.03f;
+    f32 recenter_smooth_s = 0.18f;
+    f32 look_pitch_min_deg = -60.0f;
+    f32 look_pitch_max_deg = 45.0f;
     f32 blend_s = 0.6f;
     f32 pop_step_m = 0.25f;               ///< per-frame position change counted as a pop
     f32 pop_step_deg = 12.0f;             ///< per-frame angle change counted as a pop
@@ -113,6 +119,12 @@ struct DirectorState {
     i32 dialogue_side = 0;                ///< +1 / -1 kept while the dialogue lasts (180 degree rule)
     f32 follow_yaw = 0.0f;                ///< lagged target yaw of explore / scan shots
     bool follow_init = false;
+    /// Player look: while on, explore / scan orbit by look_yaw / look_pitch instead of the facing.
+    bool free_look = false;
+    f32 look_yaw = 0.0f;                  ///< target (degrees); follow_yaw is the smoothed value
+    f32 look_pitch = 0.0f;
+    f32 pitch_offset = 0.0f;              ///< smoothed pitch minus the authored shot pitch
+    bool look_moved = false;              ///< input since the last update (such steps are not pops)
     bool cut_this_frame = false;
     DirectorStats stats{};
 };
@@ -125,6 +137,11 @@ struct DirectorState {
 
 u32 director_push(DirectorState& st, ShotKind kind, i32 priority, const CameraPose& authored = {});
 bool director_pop(DirectorState& st, u32 id);
+/// Turns the explore / scan camera by the player's input. False (state unchanged) while a dialogue
+/// or cutscene shot is on top, or for a non-finite input.
+bool director_look(DirectorState& st, const DirectorConfig& c, f32 yaw_delta_deg, f32 pitch_delta_deg);
+/// Hands the camera back to the automatic follow (smoothly).
+void director_recenter(DirectorState& st) noexcept;
 [[nodiscard]] const CameraRequest* director_top(const DirectorState& st) noexcept;
 /// The ideal (unconstrained) pose of a shot for the current inputs.
 [[nodiscard]] CameraPose shot_pose(const DirectorState& st, const DirectorConfig& c, const DirectorInputs& in,
@@ -152,6 +169,6 @@ CameraPose fsm_update(CameraFsm& fsm, const DirectorConfig& c, const DirectorInp
 
 /// Shared metric: per-frame step between two output poses (adds pops / max steps to stats).
 void record_step(DirectorStats& stats, const DirectorConfig& c, const CameraPose& prev, const CameraPose& next,
-                 bool cut);
+                 bool cut, bool player_look = false);
 
 } // namespace yr::narrative

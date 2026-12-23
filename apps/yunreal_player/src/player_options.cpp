@@ -215,10 +215,11 @@ void print_player_usage() {
            "                       and compile it on a worker during scene transitions\n"
         << "  --play <file.luau>   Play the scene with a Luau gameplay script (windowed only)\n"
         << "  --input-bindings <f> JSON key / pad rebinding: {\"<context>\":{\"<action>\":[\"key:f\"]}}\n"
-        << "  --virtual-pad <f>    QA: drive --play with an SDL virtual gamepad from a command file\n"
+        << "  --virtual-pad <f>    QA: drive --play / --frontend-ui with an SDL virtual gamepad from a command file\n"
         << "  --no-prewarm         Skip the off-screen warm-up frame at the end of the loading screen\n"
         << "  --interpolate        Render physics bodies / characters between fixed steps (smooth >60 Hz)\n"
         << "  --frontend-ui        Enable RmlUi 6.3 GameFlow frontend (Title/SaveLoad/Pause/Settings/Ending; default off)\n"
+           "                       With --play: the whole game, from the title to the ending, in one run\n"
         << "  --help, -h           Show this help message\n";
 }
 

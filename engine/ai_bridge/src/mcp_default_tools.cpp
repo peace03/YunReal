@@ -1045,6 +1045,14 @@ void register_default_tools(IMcpToolRegistry& registry,
         R"({"type":"object","properties":{"entity":{"type":"string"},"push":{"type":"string","enum":["explore","scan","dialogue","cutscene"]},"priority":{"type":"integer"},"shot_entity":{"type":"string"},"position":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"look_at":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"fov_deg":{"type":"number","minimum":5,"maximum":150},"pop":{"type":"integer"},"pop_kind":{"type":"string","enum":["explore","scan","dialogue","cutscene"]},"clear":{"type":"boolean"},"mode":{"type":"string","enum":["stack","fsm"]},"target":{"type":"string"},"partner":{"type":"string"},"focus":{"type":"string"},"probe_radius":{"type":"number","minimum":0,"maximum":2},"blend_s":{"type":"number","minimum":0,"maximum":10},"enabled":{"type":"boolean"},"reset_stats":{"type":"boolean"}}})",
         hooks.camera_director, true, false);
     register_hook_tool(
+        "camera.look",
+        "Phase G1.5: player look input of the CameraDirector (`entity`, or the first one): turns the explore / "
+        "scan orbit by yaw_delta_deg / pitch_delta_deg (+ = left / up); recenter = true hands the camera back to "
+        "the automatic follow. accepted = false while a dialogue / cutscene shot or timeline scrubbing owns the "
+        "camera (the input is dropped).",
+        R"({"type":"object","properties":{"entity":{"type":"string"},"yaw_delta_deg":{"type":"number"},"pitch_delta_deg":{"type":"number"},"recenter":{"type":"boolean"}}})",
+        hooks.camera_look, true, false);
+    register_hook_tool(
         "camera.telemetry",
         "Item 208 greybox telemetry of the GreyboxTelemetry component: reset = true starts over; returns the "
         "report (grid, duration, samples, route length, dwell / gaze heatmaps in seconds, gaze per entity, time "

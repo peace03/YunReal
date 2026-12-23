@@ -266,6 +266,7 @@ void EngineRuntime::Impl::register_flow_ui_tools(ai_bridge::IMcpToolRegistry& re
                 return std::pair<std::string, std::string>{std::move(baseline), std::move(*current)};
             },
             .apply_loaded_scene = [this](std::string_view merged_json) -> Result<void> {
+                release_narrative(); // progress comes from the saved scene
                 auto res = activate_scene(active_scene_path, [&](ecs::World& w) {
                     return ecs::load_scene_json(w, merged_json);
                 });

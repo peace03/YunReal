@@ -65,7 +65,8 @@ void finish_frame(DirectorState& st, const DirectorConfig& c, const DirectorInpu
             if (auto h = q.cast(out.position, d / len, 0.0f, len - 0.05f); h) ++st.stats.occluded_frames;
         }
     }
-    if (st.initialized) record_step(st.stats, c, st.current, out, st.cut_this_frame);
+    if (st.initialized) record_step(st.stats, c, st.current, out, st.cut_this_frame, st.look_moved);
+    st.look_moved = false;
     ++st.stats.frames;
     st.current = out;
     st.cut_this_frame = false;
@@ -133,6 +134,23 @@ bool director_pop(DirectorState& st, u32 id) {
     return true;
 }
 
+bool director_look(DirectorState& st, const DirectorConfig& c, f32 yaw_delta_deg, f32 pitch_delta_deg) {
+    if (!std::isfinite(yaw_delta_deg) || !std::isfinite(pitch_delta_deg)) return false;
+    const CameraRequest* top = director_top(st);
+    if (top != nullptr && (top->kind == ShotKind::Dialogue || top->kind == ShotKind::Cutscene)) return false;
+    if (!st.free_look) { // take over from where the automatic camera stands
+        st.free_look = true;
+        st.look_yaw = st.follow_yaw;
+        st.look_pitch = c.explore_pitch_deg + st.pitch_offset;
+    }
+    st.look_yaw = wrap_deg(st.look_yaw + yaw_delta_deg);
+    st.look_pitch = std::clamp(st.look_pitch + pitch_delta_deg, c.look_pitch_min_deg, c.look_pitch_max_deg);
+    st.look_moved = true;
+    return true;
+}
+
+void director_recenter(DirectorState& st) noexcept { st.free_look = false; }
+
 const CameraRequest* director_top(const DirectorState& st) noexcept {
     const CameraRequest* best = nullptr;
     for (const CameraRequest& r : st.stack) {
@@ -163,12 +181,13 @@ CameraPose shot_pose(const DirectorState& st, const DirectorConfig& c, const Dir
         }
         [[fallthrough]];
     case ShotKind::Explore: {
-        const f32 p = c.explore_pitch_deg / kDeg;
+        const f32 pitch_deg = c.explore_pitch_deg + st.pitch_offset;
+        const f32 p = pitch_deg / kDeg;
         const Vec3 d = fwd * std::cos(p) + kUp * std::sin(p);
         CameraPose pose;
         pose.position = pivot - d * c.explore_arm + right * c.explore_shoulder;
         pose.yaw_deg = wrap_deg(in.target_yaw_deg);
-        pose.pitch_deg = c.explore_pitch_deg;
+        pose.pitch_deg = pitch_deg;
         pose.fov_deg = c.explore_fov;
         return pose;
     }
@@ -182,8 +201,10 @@ CameraPose shot_pose(const DirectorState& st, const DirectorConfig& c, const Dir
         }
         const Vec3 side{-dir.z, 0.0f, dir.x};
         const Vec3 pos = pivot - dir * c.scan_arm + side * c.scan_shoulder + kUp * 0.1f;
-        if (in.has_focus) return look_from_to(pos, in.focus, c.scan_fov);
-        return look_from_to(pos, pivot + dir * 2.0f - kUp * 0.4f, c.scan_fov);
+        CameraPose pose = in.has_focus ? look_from_to(pos, in.focus, c.scan_fov)
+                                       : look_from_to(pos, pivot + dir * 2.0f - kUp * 0.4f, c.scan_fov);
+        pose.pitch_deg += st.pitch_offset;
+        return pose;
     }
     }
     return r.authored;
@@ -244,6 +265,19 @@ namespace {
 // Lagged facing for explore / scan: rate-limited toward the target yaw (rigid when the rate is 0).
 DirectorInputs lagged(DirectorState& st, const DirectorConfig& c, const DirectorInputs& in) {
     DirectorInputs out = in;
+    const auto ease = [&](f32 tau) { return tau > 0.0f ? 1.0f - std::exp(-std::max(in.dt, 0.0f) / tau) : 1.0f; };
+    if (st.free_look) {
+        const f32 w = ease(c.look_smooth_s);
+        st.follow_yaw = wrap_deg(st.follow_yaw + wrap_deg(st.look_yaw - st.follow_yaw) * w);
+        st.pitch_offset += (st.look_pitch - c.explore_pitch_deg - st.pitch_offset) * w;
+        st.follow_init = true;
+        out.target_yaw_deg = st.follow_yaw;
+        return out;
+    }
+    if (st.pitch_offset != 0.0f) {
+        st.pitch_offset -= st.pitch_offset * ease(c.recenter_smooth_s);
+        if (std::abs(st.pitch_offset) < 0.01f) st.pitch_offset = 0.0f;
+    }
     if (!st.follow_init || !(c.follow_yaw_dps > 0.0f) || !std::isfinite(in.target_yaw_deg)) {
         st.follow_yaw = wrap_deg(std::isfinite(in.target_yaw_deg) ? in.target_yaw_deg : 0.0f);
         st.follow_init = true;
@@ -337,7 +371,8 @@ CameraPose fsm_update(CameraFsm& fsm, const DirectorConfig& c, const DirectorInp
 }
 
 void record_step(DirectorStats& stats, const DirectorConfig& c, const CameraPose& prev, const CameraPose& next,
-                 bool cut) {
+                 bool cut, bool player_look) {
+    if (player_look) return; // the player turned it: neither a pop nor a director step
     if (cut) {
         ++stats.cuts;
         return;

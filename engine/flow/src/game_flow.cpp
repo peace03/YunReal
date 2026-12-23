@@ -29,8 +29,8 @@ constexpr std::array<std::pair<u32, u32>, 4> kResolutions = {{
 
 constexpr std::array<const char*, 4> kLocales = {"ko", "en", "ja", "de"};
 
-[[nodiscard]] std::string pct_str(f32 v) {
-    return std::to_string(static_cast<int>(std::lround(std::clamp(v, 0.0f, 1.0f) * 100.0f))) + "%";
+[[nodiscard]] std::string pct_str(f32 v, f32 max = 1.0f) {
+    return std::to_string(static_cast<int>(std::lround(std::clamp(v, 0.0f, max) * 100.0f))) + "%";
 }
 
 [[nodiscard]] std::string window_mode_str(platform::WindowMode m) {
@@ -41,10 +41,25 @@ constexpr std::array<const char*, 4> kLocales = {"ko", "en", "ja", "de"};
     }
 }
 
-[[nodiscard]] i32 priority_for(ScreenId id, usize stack_depth) noexcept {
-    if (id == ScreenId::Gameplay) return platform::input_priority::kMovement;
-    return platform::input_priority::kUi + static_cast<i32>(stack_depth);
+/// Pause layer above the gameplay script's own contexts (its choice menu sits at kUi).
+constexpr i32 kSystemLayerPriority = platform::input_priority::kUi + 5;
+constexpr i32 kFocusLostPriority = platform::input_priority::kUi + 100;
+
+[[nodiscard]] std::string clock_str(f64 seconds) {
+    const auto total = static_cast<u64>((std::max)(0.0, seconds));
+    char buf[32]{};
+    std::snprintf(buf, sizeof(buf), "%02llu:%02llu", static_cast<unsigned long long>(total / 60u),
+                  static_cast<unsigned long long>(total % 60u));
+    return buf;
 }
+
+/// Next step of a "cycle" setting: the first entry above `now`, else the first one.
+template <usize N>
+[[nodiscard]] f32 next_step(const std::array<f32, N>& steps, f32 now) {
+    const auto it = std::ranges::find_if(steps, [&](f32 s) { return s > now + 0.01f; });
+    return it == steps.end() ? steps.front() : *it;
+}
+constexpr std::array<f32, 8> kSensitivities = {0.25f, 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f, 3.0f};
 
 } // namespace
 
@@ -88,14 +103,15 @@ Result<void> AtomicFlowTransaction::apply_context_and_audio(
     AudioSnapshotController& audio,
     std::string_view next_context,
     const AudioSnapshot& next_audio,
-    FlowTransactionStats* stats) {
+    FlowTransactionStats* stats,
+    i32 priority) {
     const InputContextSnapshot prev_input = input.capture();
     const AudioSnapshot prev_audio = audio.current();
 
     const bool is_gameplay = (next_context == "gameplay");
     Result<void> in_res = is_gameplay
                               ? input.set_base_context(next_context)
-                              : input.push_layer(next_context, platform::input_priority::kUi, true);
+                              : input.push_layer(next_context, priority, true);
     if (!in_res) {
         if (stats) ++stats->rollbacks;
         return std::unexpected(in_res.error());
@@ -188,6 +204,7 @@ Result<void> GameFlowStack::initialize(ScreenId initial_screen) {
         (void)handle_action(action, arg);
     });
 
+    refresh_slots();
     // Register model variables BEFORE loading documents so RmlUi data-model bindings bind immediately.
     sync_data_model();
 
@@ -222,6 +239,16 @@ void GameFlowStack::shutdown() {
     initialized_ = false;
 }
 
+i32 GameFlowStack::priority_for(ScreenId screen) const noexcept {
+    if (screen == ScreenId::Gameplay) return platform::input_priority::kMovement;
+    const i32 base = profile_.system_layer ? kSystemLayerPriority + 5 : platform::input_priority::kUi;
+    return base + static_cast<i32>(stack_.size());
+}
+
+bool GameFlowStack::wants_cursor_lock() const noexcept {
+    return initialized_ && window_focused_ && !stack_.empty() && stack_.back().policy.locks_cursor;
+}
+
 Result<void> GameFlowStack::push(ScreenId screen) {
     if (!initialized_) return make_error(ErrorCode::InvalidArgument, "GameFlowStack is not initialized.");
 
@@ -233,14 +260,18 @@ Result<void> GameFlowStack::push(ScreenId screen) {
     frame.pre_push_audio = audio_->current();
 
     // Atomic transaction: switch both input context layer (via G1-a stack) and audio snapshot.
-    const i32 prio = priority_for(screen, stack_.size());
+    const i32 prio = priority_for(screen);
     const InputContextSnapshot rollback_in = input_->capture();
     const AudioSnapshot rollback_au = audio_->current();
 
     Result<void> in_res = (screen == ScreenId::Gameplay)
-                              ? input_->set_base_context(pol.input_context)
+                              ? input_->set_base_context(profile_.gameplay_context)
                               : input_->push_layer(pol.input_context, prio, true);
+    if (in_res && screen == ScreenId::Gameplay && profile_.system_layer) {
+        in_res = input_->push_layer(kFlowSystemContext, kSystemLayerPriority, false);
+    }
     if (!in_res) {
+        (void)input_->restore(rollback_in);
         ++tx_stats_.rollbacks;
         return std::unexpected(in_res.error());
     }
@@ -262,6 +293,9 @@ Result<void> GameFlowStack::push(ScreenId screen) {
         loading_progress_ = 0.0f;
     } else if (screen == ScreenId::Settings) {
         draft_settings_ = settings_;
+    } else if (screen == ScreenId::SaveLoad) {
+        last_save_status_.clear();
+        refresh_slots();
     }
 
     sync_data_model();
@@ -311,7 +345,7 @@ Result<void> GameFlowStack::on_window_focus_lost() {
     pre_focus_loss_audio_ = audio_->current();
 
     if (auto r = AtomicFlowTransaction::apply_context_and_audio(
-            *input_, *audio_, "ui_focus_lost", make_focus_lost_audio_snapshot(), &tx_stats_); !r) {
+            *input_, *audio_, "ui_focus_lost", make_focus_lost_audio_snapshot(), &tx_stats_, kFocusLostPriority); !r) {
         return r;
     }
     window_focused_ = false;
@@ -331,7 +365,7 @@ Result<void> GameFlowStack::on_window_focus_gained() {
 }
 
 bool GameFlowStack::handle_nav(ui::UiNavAction action) {
-    if (!initialized_ || stack_.empty()) return false;
+    if (!initialized_ || stack_.empty() || !window_focused_) return false;
     const ScreenId top = top_screen();
 
     if (top == ScreenId::Gameplay) {
@@ -374,6 +408,8 @@ bool GameFlowStack::handle_action(std::string_view action_id, std::string_view a
     // Title actions
     if (action_id == "title.new_game") {
         pending_load_from_slot_ = false;
+        play_time_s_ = 0.0;
+        if (hooks_.begin_session) return start_session({});
         return static_cast<bool>(push(ScreenId::Loading));
     }
     if (action_id == "title.save_load" || action_id == "pause.saveload") {
@@ -383,7 +419,7 @@ bool GameFlowStack::handle_action(std::string_view action_id, std::string_view a
         return static_cast<bool>(push(ScreenId::Settings));
     }
     if (action_id == "title.ending" || action_id == "pause.ending") {
-        return static_cast<bool>(replace_all(ScreenId::Ending));
+        return static_cast<bool>(finish_game({}));
     }
     if (action_id == "title.quit" || action_id == "ending.quit") {
         quit_requested_ = true;
@@ -396,25 +432,41 @@ bool GameFlowStack::handle_action(std::string_view action_id, std::string_view a
         const u32 idx = static_cast<u32>(std::strtoul(std::string(arg).c_str(), nullptr, 10));
         if (idx < save_slots_.slot_count()) {
             selected_slot_ = idx;
-            last_save_status_ = "Selected " + DeltaSaveSlotManager::slot_id_for(idx);
+            last_save_status_.clear(); // the "active slot" line says it
             sync_data_model();
             return true;
         }
         return false;
     }
     if (action_id == "saveload.save") {
+        if (hooks_.can_save && !hooks_.can_save()) {
+            last_save_status_ = ui_->translate("saveload.nothing_to_save");
+            sync_data_model();
+            return false;
+        }
         auto res = save_current_to_slot(selected_slot_);
-        last_save_status_ = res ? ("Saved " + res->slot_id + " (" + std::to_string(res->delta_bytes) + " B delta)")
-                                : ("Save failed: " + res.error().message);
+        last_save_status_ = res ? (ui_->translate("saveload.saved") + " (" + std::to_string(res->delta_bytes) + " B)")
+                                : (ui_->translate("saveload.save_failed") + ": " + res.error().message);
         sync_data_model();
         return static_cast<bool>(res);
     }
     if (action_id == "saveload.load") {
         const SaveSlotInfo info = save_slots_.inspect_slot(DeltaSaveSlotManager::slot_id_for(selected_slot_));
         if (!info.occupied) {
-            last_save_status_ = "Slot is empty";
+            last_save_status_ = ui_->translate("saveload.empty");
             sync_data_model();
             return false;
+        }
+        if (hooks_.begin_session) {
+            // Read and merge first: a damaged slot must not cost the running game.
+            auto loaded = load_from_slot(selected_slot_);
+            if (!loaded) {
+                last_save_status_ = ui_->translate("saveload.load_failed") + ": " + loaded.error().message;
+                sync_data_model();
+                return false;
+            }
+            return start_session({.scene_json = std::move(loaded->merged_scene_json),
+                                  .play_state_json = std::move(loaded->play_state_json)});
         }
         pending_load_from_slot_ = true;
         pending_load_slot_index_ = selected_slot_;
@@ -426,6 +478,8 @@ bool GameFlowStack::handle_action(std::string_view action_id, std::string_view a
         return static_cast<bool>(pop());
     }
     if (action_id == "pause.title" || action_id == "ending.title") {
+        end_session();
+        last_save_status_.clear();
         return static_cast<bool>(replace_all(ScreenId::Title));
     }
 
@@ -474,6 +528,21 @@ bool GameFlowStack::handle_action(std::string_view action_id, std::string_view a
         sync_data_model();
         return true;
     }
+    if (action_id == "settings.cycle_mouse_sensitivity") {
+        draft_settings_.mouse_sensitivity = next_step(kSensitivities, draft_settings_.mouse_sensitivity);
+        sync_data_model();
+        return true;
+    }
+    if (action_id == "settings.cycle_gamepad_sensitivity") {
+        draft_settings_.gamepad_sensitivity = next_step(kSensitivities, draft_settings_.gamepad_sensitivity);
+        sync_data_model();
+        return true;
+    }
+    if (action_id == "settings.toggle_invert_y") {
+        draft_settings_.invert_y = !draft_settings_.invert_y;
+        sync_data_model();
+        return true;
+    }
     if (action_id == "settings.cycle_locale") {
         usize idx = 0;
         for (usize i = 0; i < kLocales.size(); ++i) {
@@ -500,6 +569,44 @@ bool GameFlowStack::handle_action(std::string_view action_id, std::string_view a
     return false;
 }
 
+/// Screen first, host second: a host that fails to start leaves nothing half-loaded on screen.
+bool GameFlowStack::start_session(const SessionRequest& request) {
+    ending_.reset();
+    last_save_status_.clear();
+    if (auto r = push(ScreenId::Loading); !r) return false;
+    if (auto r = hooks_.begin_session(request); !r) {
+        abort_loading(r.error().message);
+        return false;
+    }
+    return true;
+}
+
+void GameFlowStack::abort_loading(const std::string& reason) {
+    end_session();
+    (void)replace_all(ScreenId::Title);
+    last_save_status_ = ui_->translate("saveload.load_failed") + ": " + reason;
+    sync_data_model();
+}
+
+void GameFlowStack::end_session() {
+    subtitle_.clear();
+    subtitle_left_s_ = 0.0f;
+    if (hooks_.session_ended) hooks_.session_ended();
+}
+
+Result<void> GameFlowStack::finish_game(EndingInfo info) {
+    if (!initialized_) return make_error(ErrorCode::InvalidArgument, "GameFlowStack is not initialized.");
+    ending_ = std::move(info);
+    end_session();
+    return replace_all(ScreenId::Ending);
+}
+
+void GameFlowStack::show_subtitle(std::string text, f32 seconds) {
+    subtitle_ = std::move(text);
+    subtitle_left_s_ = subtitle_.empty() ? 0.0f : (std::max)(seconds, 0.0f);
+    sync_data_model();
+}
+
 void GameFlowStack::update(f32 unscaled_dt) {
     if (!initialized_) return;
     const f32 dt = std::clamp(unscaled_dt, 0.0f, 0.25f);
@@ -507,6 +614,7 @@ void GameFlowStack::update(f32 unscaled_dt) {
         const ScreenId top = top_screen();
         if (top == ScreenId::Gameplay && window_focused_) {
             play_time_s_ += static_cast<f64>(dt);
+            if (subtitle_left_s_ > 0.0f && (subtitle_left_s_ -= dt) <= 0.0f) show_subtitle({}, 0.0f);
         } else if (top == ScreenId::Loading) {
             if (hooks_.poll_loading_progress) {
                 loading_progress_ = std::clamp(hooks_.poll_loading_progress(), 0.0f, 1.0f);
@@ -514,12 +622,24 @@ void GameFlowStack::update(f32 unscaled_dt) {
                 loading_progress_ = std::clamp(loading_progress_ + dt * 2.5f, 0.0f, 1.0f);
             }
             sync_data_model();
-            if (loading_progress_ >= 1.0f) {
+            if (hooks_.loading_error) {
+                if (const std::string error = hooks_.loading_error(); !error.empty()) {
+                    abort_loading(error);
+                    ui_->update(dt);
+                    return;
+                }
+            }
+            // Held back while the window has no focus: the saved pre-focus-loss contexts belong to
+            // this screen, and restoring them over the next one would leave the game without input.
+            if (loading_progress_ >= 1.0f && window_focused_) {
                 if (pending_load_from_slot_) {
                     pending_load_from_slot_ = false;
                     (void)load_from_slot(pending_load_slot_index_);
                 }
                 (void)replace_all(ScreenId::Gameplay);
+                if (hooks_.session_started) {
+                    if (auto r = hooks_.session_started(); !r) abort_loading(r.error().message);
+                }
             }
         }
     }
@@ -553,7 +673,14 @@ Result<SaveSlotInfo> GameFlowStack::save_current_to_slot(u32 slot_index) {
         baseline = std::move(pair->first);
         current = std::move(pair->second);
     }
-    auto res = save_slots_.save_slot(slot_id, baseline, current, "active_scene", play_time_s_);
+    std::string play_state;
+    if (hooks_.capture_play_state) {
+        auto state = hooks_.capture_play_state();
+        if (!state) return std::unexpected(state.error());
+        play_state = std::move(*state);
+    }
+    auto res = save_slots_.save_slot(slot_id, baseline, current, profile_.scene_label, play_time_s_, play_state);
+    refresh_slots();
     sync_data_model();
     return res;
 }
@@ -569,12 +696,11 @@ Result<LoadedDeltaSlot> GameFlowStack::load_from_slot(u32 slot_index) {
     auto loaded = save_slots_.load_slot(slot_id, baseline);
     if (!loaded) return std::unexpected(loaded.error());
     play_time_s_ = loaded->info.play_time_s;
-    if (hooks_.apply_loaded_scene) {
+    if (hooks_.apply_loaded_scene && !hooks_.begin_session) {
         if (auto r = hooks_.apply_loaded_scene(loaded->merged_scene_json); !r) {
             return std::unexpected(r.error());
         }
     }
-    last_save_status_ = "Loaded " + slot_id;
     sync_data_model();
     return loaded;
 }
@@ -606,6 +732,8 @@ FlowStatus GameFlowStack::status() const {
     return st;
 }
 
+void GameFlowStack::refresh_slots() { slots_ = save_slots_.list_slots(); }
+
 void GameFlowStack::sync_document_visibility() {
     if (!ui_) return;
     // Show the topmost active screen; if it is a transparent modal over Gameplay, keep Gameplay
@@ -624,31 +752,37 @@ void GameFlowStack::sync_document_visibility() {
 
 void GameFlowStack::sync_data_model() {
     if (!ui_) return;
-    const auto slots = save_slots_.list_slots();
+    const auto& slots = slots_;
     for (u32 i = 0; i < 3u; ++i) {
         std::string summary = ui_->translate("saveload.empty");
         if (i < slots.size() && slots[i].occupied) {
-            summary = slots[i].scene_label + " [" + std::to_string(slots[i].changed_entities) + " chg, " +
-                      std::to_string(slots[i].delta_bytes) + " B]";
+            summary = slots[i].scene_label + "  " + clock_str(slots[i].play_time_s) + "  (" + slots[i].timestamp_utc + ")";
         }
-        if (i == selected_slot_) summary = "* " + summary;
+        if (i == selected_slot_) summary = "[ " + summary + " ]";
         ui_->bind_string("flow", "slot_" + std::to_string(i) + "_summary", summary);
     }
 
     ui_->bind_string("flow", "save_status",
-                     last_save_status_.empty() ? ("Active: " + DeltaSaveSlotManager::slot_id_for(selected_slot_))
-                                               : last_save_status_);
+                     last_save_status_.empty()
+                         ? (ui_->translate("saveload.active") + " " + std::to_string(selected_slot_ + 1u))
+                         : last_save_status_);
+    ui_->bind_string("flow", "title_status", last_save_status_.empty() ? std::string(" ") : last_save_status_);
     const int pct = static_cast<int>(std::lround(loading_progress_ * 100.0f));
     ui_->bind_string("flow", "loading_label", std::to_string(pct) + "%");
     ui_->bind_string("flow", "loading_width_pct", std::to_string(pct) + "%");
 
-    ui_->bind_bool("flow", "subtitles_enabled", settings_.subtitles_enabled);
+    const std::string subtitle = profile_.host_gameplay ? subtitle_ : ui_->translate("hud.subtitle_sample");
+    ui_->bind_bool("flow", "host_gameplay", profile_.host_gameplay);
+    ui_->bind_string("flow", "subtitle_text", subtitle.empty() ? std::string(" ") : subtitle);
+    ui_->bind_bool("flow", "subtitle_hidden", !settings_.subtitles_enabled || subtitle.empty());
     ui_->bind_string("flow", "hud_status",
                      "Preset: " + std::string(graphics_preset_name(settings_.graphics_preset)) +
                          " | Audio: " + pct_str(audio_->effective_master_volume()));
     ui_->bind_string("flow", "pause_status",
-                     "Input: " + input_->active_context() + " | Audio: " + audio_->current().name +
-                         " (" + pct_str(audio_->effective_master_volume()) + ")");
+                     profile_.host_gameplay
+                         ? profile_.scene_label + "  " + clock_str(play_time_s_)
+                         : "Input: " + input_->active_context() + " | Audio: " + audio_->current().name +
+                               " (" + pct_str(audio_->effective_master_volume()) + ")");
 
     const FlowSettings& s = (top_screen() == ScreenId::Settings) ? draft_settings_ : settings_;
     ui_->bind_string("flow", "res_label", std::to_string(s.width) + " x " + std::to_string(s.height));
@@ -658,7 +792,31 @@ void GameFlowStack::sync_data_model() {
     ui_->bind_string("flow", "music_vol_label", pct_str(s.music_volume));
     ui_->bind_string("flow", "subtitles_label", s.subtitles_enabled ? "ON" : "OFF");
     ui_->bind_string("flow", "locale_label", s.locale);
+    ui_->bind_string("flow", "mouse_sens_label", pct_str(s.mouse_sensitivity, 10.0f));
+    ui_->bind_string("flow", "pad_sens_label", pct_str(s.gamepad_sensitivity, 10.0f));
+    ui_->bind_string("flow", "invert_y_label", s.invert_y ? "ON" : "OFF");
 
+    if (ending_ && !ending_->id.empty()) {
+        const auto fill = [&](std::string_view key) {
+            std::string text = ui_->translate(key);
+            auto params = ending_->params;
+            params.emplace("time", clock_str(play_time_s_));
+            for (const auto& [name, value] : params) {
+                const std::string token = "{" + name + "}";
+                for (usize at = 0; (at = text.find(token, at)) != std::string::npos; at += value.size()) {
+                    text.replace(at, token.size(), value);
+                }
+            }
+            return text;
+        };
+        ui_->bind_string("flow", "ending_header", fill("ending." + ending_->id + ".header"));
+        ui_->bind_string("flow", "ending_summary", fill("ending." + ending_->id + ".summary"));
+        ui_->bind_string("flow", "ending_stats", fill("ending.stats"));
+        ui_->commit_model("flow");
+        return;
+    }
+    ui_->bind_string("flow", "ending_header", ui_->translate("ending.header"));
+    ui_->bind_string("flow", "ending_summary", ui_->translate("ending.summary"));
     char buf[192]{};
     std::snprintf(buf, sizeof(buf), "Preset: %s | Res: %ux%u | Locale: %s | Tx: %llu commits / %llu rollbacks",
                   std::string(graphics_preset_name(settings_.graphics_preset)).c_str(),
@@ -719,6 +877,9 @@ void GameFlowStack::load_settings_from_store() {
     read_f32("subtitle.size", settings_.subtitle_size);
     read_f32("subtitle.background_opacity", settings_.subtitle_bg_opacity);
     read_str("ui.locale", settings_.locale);
+    read_f32("input.mouse_sensitivity", settings_.mouse_sensitivity);
+    read_f32("input.gamepad_sensitivity", settings_.gamepad_sensitivity);
+    read_bool("input.invert_y", settings_.invert_y);
 }
 
 void GameFlowStack::persist_settings_to_store() const {
@@ -739,6 +900,9 @@ void GameFlowStack::persist_settings_to_store() const {
     write_json_val("subtitle.size", settings_.subtitle_size);
     write_json_val("subtitle.background_opacity", settings_.subtitle_bg_opacity);
     write_json_val("ui.locale", settings_.locale);
+    write_json_val("input.mouse_sensitivity", settings_.mouse_sensitivity);
+    write_json_val("input.gamepad_sensitivity", settings_.gamepad_sensitivity);
+    write_json_val("input.invert_y", settings_.invert_y);
 }
 
 } // namespace yr::flow

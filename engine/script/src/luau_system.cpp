@@ -38,6 +38,7 @@ struct LuauSystem::Impl {
     int module_ref = LUA_NOREF;
     int state_ref = LUA_NOREF;
     int yr_ref = LUA_NOREF;
+    bool restored = false; ///< restore_state() was given: the first load calls `restored`, not `init`
     std::filesystem::path path;
     std::filesystem::file_time_type stamp{};
     std::vector<std::string> entities;
@@ -314,6 +315,24 @@ Result<std::unique_ptr<LuauSystem>> LuauSystem::create(const LuauDesc& desc, Lua
     return out;
 }
 
+Result<void> LuauSystem::restore_state(std::string_view json) try {
+    Impl& s = *impl_;
+    if (s.module_ref != LUA_NOREF) return make_error(ErrorCode::InvalidArgument, "Luau: a script is already loaded");
+    glz::generic state;
+    const std::string buffer(json);
+    if (glz::read_json(state, buffer) || !state.is_object()) {
+        return make_error(ErrorCode::ParseError, "Luau: the saved state is not a JSON object");
+    }
+    push_json(s.L, state);
+    lua_unref(s.L, s.state_ref);
+    s.state_ref = lua_ref(s.L, -1);
+    lua_pop(s.L, 1);
+    s.restored = true;
+    return {};
+} catch (const std::exception& e) {
+    return make_error(ErrorCode::Unknown, std::string("Luau: ") + e.what());
+}
+
 Result<void> LuauSystem::load(std::string_view source, std::string_view chunk_name) try {
     Impl& s = *impl_;
     lua_State* L = s.L;
@@ -354,7 +373,7 @@ Result<void> LuauSystem::load(std::string_view source, std::string_view chunk_na
 
     const bool first = s.module_ref == LUA_NOREF;
     if (first) {
-        lua_getfield(L, module, "init");
+        lua_getfield(L, module, s.restored ? "restored" : "init");
         if (lua_isfunction(L, -1)) {
             lua_getref(L, s.state_ref);
             lua_getref(L, s.yr_ref);

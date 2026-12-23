@@ -149,6 +149,7 @@ enum class EventType {
     GamepadConnected,    ///< gamepad_id
     GamepadDisconnected, ///< gamepad_id (consumers must release that pad's held state)
     FocusLost,           ///< the window lost keyboard focus (alt-tab)
+    FocusGained,         ///< the window got keyboard focus back
 };
 
 /// Gamepad button index (Event::gamepad_button), same order as SDL_GamepadButton.

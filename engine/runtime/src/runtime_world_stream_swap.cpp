@@ -129,6 +129,7 @@ Result<bool> EngineRuntime::Impl::step_world_stream_swap() {
         return std::unexpected(r.error());
     }
     ws.rollback_json.clear();
+    if (pbr_initialized && forensic_draws_possible()) (void)ensure_forensic_renderer(); // still behind the cover
     return true;
 }
 
@@ -176,7 +177,8 @@ void EngineRuntime::Impl::retire_level_gpu(const std::filesystem::path& next_dir
     // Owners that copied handles of cached models / textures: rebuilt by the new level.
     release_characters();
     release_voxels();
-    release_forensics();
+    release_level_forensics();
+    release_narrative(); // progress is replayed from NarrativeDirector.fired of the loaded scene
     color_lut_cache = {};
     pbr_pipeline.set_foliage(std::nullopt);
     for (const auto b : foliage_gpu.buffers) ws.graveyard.retire(b, now);

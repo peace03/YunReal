@@ -126,7 +126,7 @@ Result<std::string> EngineRuntime::Impl::forensics_status_with(const std::vector
     if (im.forensics) {
         const auto& fr = *im.forensics;
         st.active = true;
-        st.renderer_ready = fr.renderer.initialized();
+        st.renderer_ready = fr.renderer->initialized();
         st.renderer_failed = fr.renderer_failed;
         st.error = fr.error;
         st.atlas_ms = fr.atlas_ms;
