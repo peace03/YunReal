@@ -218,6 +218,26 @@ Validated against `schemas/yun.mat.schema.json`.
 - `generate_collider`(기본 켬)면 LOD0 청크마다 meshoptimizer로 단순화(오차 `voxel_size_m/6`, 경계 잠금)한 정적 메시 바디(`layer`, `friction`, `user_data` = 엔티티 id)를 만듭니다. 셰이프 조리는 워커, 바디 생성은 메인 스레드이며 교체된 셰이프는 `PhysicsWorld::release_mesh_shape`로 캐시에서 비웁니다. LOD1 이상 청크에는 콜라이더가 없습니다.
 - 편집은 MCP `voxel.edit`(아래 05 문서)로 하며 저장되지 않습니다(장면 파일에는 생성 매개변수만). `debug_lod_colors`는 LOD별 색(0 빨강, 1 초록, 2 파랑, 3 노랑)을 칠합니다. 컴포넌트를 지우거나 `enabled: false`면 GPU 버퍼·바디·셰이프를 모두 해제합니다.
 
+### 공간 트리거 (`TriggerVolume`, `TriggerActor`, 항목 239, Phase G2-c)
+
+둘 다 없는 장면은 고정 스텝마다 컴포넌트 수만 확인하고 끝납니다.
+
+- `TriggerActor`: 볼륨에 걸리는 쪽. `radius`·`height`로 엔티티 원점(발)에서 위로 선 캡슐을 만들고, `layer`(비트)를 볼륨의 `mask`와 비교합니다.
+- `TriggerVolume`: `shape`(`box`는 `half_extents`와 회전, `sphere`는 `radius`), `require_tags`(하나라도 있어야 함, 비우면 전부 허용), `exclude_tags`(하나라도 있으면 제외), `mask`, `one_shot`, `cooldown_s`, `sequence`(Enter 때 재생할 `*.yun.seq.json`, 장면 폴더 기준), `spent`(한 번 쓴 볼륨. 저장·불러오기에 남음).
+- 이벤트는 직전 스텝과 이번 스텝의 겹침 집합 차이로 만듭니다. Enter와 Exit는 항상 짝이 맞고, Stay는 안에 있는 쌍의 누적 시간으로 읽습니다. 쿨다운은 재생만 막는 것이 아니라 Enter 자체를 막습니다.
+- 강제 Exit: 순간이동(`trigger.teleport` 또는 한 스텝 2 m 초과 이동), 배우·볼륨 삭제, 볼륨 끔, 필터 변화. 이유가 이벤트에 남습니다. 순간이동 뒤 같은 볼륨 안에 도착하면 Exit 다음에 Enter가 다시 나옵니다.
+- 쌍은 엔티티 이름으로 기억하므로 `scene.patch`로 엔티티를 다시 만들어도 Enter가 중복되지 않습니다.
+
+### 컷신 시퀀스 (`*.yun.seq.json`, 항목 239)
+
+형식은 `schemas/yun.sequence.schema.json`(알 수 없는 키는 오류). 트랙은 `camera`, `animation`, `transforms`, `dialogue`(자막·음성·립싱크), `audio`, `lights`, `events`입니다.
+
+- **결정적 탐색**: `events`를 뺀 모든 트랙의 값은 시간만의 함수입니다. 앞으로 재생하든 뒤로 뛰든 같은 시각이면 상태 해시가 같습니다. 적분으로 이어 붙이는 값이 없습니다.
+- **이벤트**: 단계마다 `wait_s` 뒤 도구 하나를 부르는 F2 코루틴입니다. 부를 수 있는 도구는 게임플레이용 허용 목록뿐입니다(파일·캡처·장면 로드는 제외). 탐색은 이벤트를 부르지 않습니다.
+- **Mandatory-on-Skip**: `mandatory: true` 이벤트는 재생당 정확히 한 번 실행됩니다. 건너뛰면 아직 안 돌았거나 도는 중인 것만 남은 단계를 기다림 없이 실행하고, 나머지 이벤트는 버립니다. `on_end: keep` 트랙은 건너뛰어도 마지막 키에 놓입니다.
+- **끝내기**: 자연 종료는 `blend_out_s` 동안 게임 카메라로 이어지고, 건너뛰기는 컷입니다. `stop`은 중단이라 원래 값으로 되돌리고 필수 이벤트도 실행하지 않습니다.
+- **입력**: `block_input`이면 입력 컨텍스트 `sequence`(우선순위 20, 아래 층 차단)가 올라가고 `camera.look`도 거절됩니다. 건너뛰기는 Space / 패드 B 0.6초 길게.
+
 ### DirectionalLight 그림자 거리
 - `shadow_max_distance`(미터, 기본 120): CSM 4단을 `min(camera.far_plane, shadow_max_distance)`까지 4%·12%·36%·100% 위치에서 나눕니다. 0 이하이면 이전 분할(카메라 far가 250m 이상이면 10/30/90/250m)을 씁니다. 상한 너머에는 방향광 그림자가 없습니다.
 - `shadow_resolution`(캐스케이드 한 장의 한 변 텍셀 수, 기본 0): 0이면 렌더러 기본값(런타임 2048, 그래프 JSON `shadow_cascades`의 `fixed_width`)을 씁니다. 0이 아니면 256~4096으로 자른 값이 그래프 JSON 크기보다 우선합니다(`RenderGraph::set_resource_extent`). 볼류메트릭 안개의 CSM 텍셀 스냅도 같은 값을 씁니다. 그림자 패스 비용은 텍셀 수에 비례하므로, 노을처럼 직사광 그림자 경계가 화면에서 작은 장면은 1024로 낮춰 그림자 비용을 크게 줄일 수 있습니다(경로 D7: 식생 그림자 4패스 3.2 → 0.94 ms, FLIP 0.001 미만 증가). 낮 장면·근접 그림자가 중요한 장면은 경계가 부드러워집니다.

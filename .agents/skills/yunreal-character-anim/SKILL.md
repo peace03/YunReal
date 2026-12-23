@@ -27,6 +27,7 @@ description: YunReal 캐릭터·애니메이션 — 리그 자동 생성·QA·�
 2. 즉석 표정: `facial.set`(`weights`·`viseme`·`emotion`/`strength`·`auto_blink_s`, `clear`로 원상 복귀).
 3. 립싱크: `audio.tts`(캐시 적중에도 `phonemes`·`spans`가 온다, 항목 225) → `facial.bake_lipsync`(WAV+음소 → `*.yfacial.json`, 오디오 1초당 약 10 ms) → `facial.play`. A2F 품질 베이크는 `pack:lipsync`(`packs/lipsync/README.md`, 오프라인·가중치 로컬 전용).
 4. 컷신·대화: `coro.demo`(지연→비동기 로드→재생→대사 종료/타임아웃 `race`), 실행 중 목록 `coro.status`, 취소 `coro.cancel`, 비용 `coro.bench`(1000 프로세스 tick p50 0.046 ms). 스크립트는 `ctx.coro.wait/nextFrame/until`.
+5. 트랙 컷신(항목 239): `*.yun.seq.json`(카메라·애니메이션·자막·음성·립싱크·조명·이벤트)을 쓰고 `sequence.validate` → `sequence.play {paused:true, watch:true}` → `sequence.control seek` → `render.capture_aov`로 확인한다. 건너뛰어도 꼭 일어나야 하는 이벤트에만 `mandatory`를 붙인다. 시작 지점은 `TriggerVolume.sequence`. 예: `samples/skyline42/sequences/terrace_standoff.yun.seq.json`.
 - 코루틴은 연출·흐름 제어용이다. 1만 개가 매 프레임 깨면 tick 약 0.9 ms이므로 대량 개체 갱신은 ECS 시스템으로 한다.
 - 소프트 조직(D1-b)과 얼굴 모프는 함께 쓴다(항목 225: 모프 → 스키닝 → 소프트 델타, 눈꺼풀·입술은 핀, 볼·턱선만 탄성). `facial.set`의 `shading:false`는 모프 노멀·눈꺼풀 음영을 끄는 비교용이다.
 - A2F v3.0(게이트 모델)은 v2.3보다 개구가 크지만 시간·VRAM이 더 든다. 측정·한계: `docs/experiments/phase_f25/LOG.md`, F2-a는 `docs/experiments/phase_f2a/LOG.md`.

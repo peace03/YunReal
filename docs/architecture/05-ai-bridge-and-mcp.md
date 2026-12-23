@@ -303,3 +303,16 @@ Every rendering milestone saves golden reference PNGs under `tests/visual_golden
 
 - `voxel.status`: 청크 수(LOD별 표시·대기), 삼각형·정점, SDF 표본·메시·GPU 바이트(예약 포함), 세트 교체 횟수, 편집 수, 바디 수·실패, 콜라이더 삼각형(단순화 전/후), 워커 ms 통계(`generate`, `edit`, `mesh`, `collider`, 편집 청크당·편집 전체), 메인 스레드 ms 통계(`update`, `main`, `upload`, `body`)와 가장 느린 프레임 내역(`worst_frame`), 메인 스레드 0.5 ms 초과 프레임 수(`hitches`)를 돌려줍니다. `reset_timings: true`면 통계를 비우고, `seam_audit: true`면 표시 중인 모든 청크 메시를 합쳐 열린 모서리·비다양체 모서리·방향 불일치(영역 경계·퇴화 삼각형 제외)를 셉니다.
 - `voxel.edit`: `op`(`add`/`remove`), `center`(월드 m), `radius_m`. `snap_to_surface: true`면 카메라에서 `center` 쪽으로 물리 레이캐스트해 맞은 점을 중심으로 씁니다(LOD0 콜라이더가 있는 곳만). 편집은 다음 프레임 워커에서 영향 청크만 다시 메싱되고, 메인 스레드는 완성된 청크를 교체만 합니다. `wait: true`면 커밋될 때까지(`timeout_ms`, 기본 2000) 렌더하며 기다린 뒤 `voxel.status`와 같은 내용을 돌려줍니다.
+
+## 12. 컷신·트리거 도구 (`sequence.*`, `trigger.*`, 항목 239)
+
+실행 중인 플레이어의 훅 도구입니다. 형식과 규칙은 03 문서의 "컷신 시퀀스"·"공간 트리거"를 봅니다.
+
+- `sequence.validate`: `path`. 구조·시간, 그리고 실행 중인 장면 기준으로 엔티티·클립·파일·이벤트 도구를 검사해 문제마다 JSON 경로를 돌려줍니다. 파일을 고친 뒤 먼저 부릅니다.
+- `sequence.play`: `path`, optional `start_s`, `paused`(시뮬레이션을 멈춘 채 열기), `watch`(파일이 바뀌면 시각을 유지하고 다시 읽기). 이미 재생 중이면 오류입니다.
+- `sequence.control`: `action`(`pause`/`resume`/`seek`/`skip`/`stop`), `time_s`.
+- `sequence.status`: 시각, 상태 해시, 샷·카메라, `locale` 자막, 끝난·도는 이벤트, 대기열, 갱신 비용, `after` 이후 기록(최근 256개, 읽어도 지워지지 않음).
+- `trigger.status`: 지금 겹친 쌍, 카운터, `after` 이후 Enter/Exit와 이유.
+- `trigger.teleport`: `entity`, `position`, optional `yaw_deg`. 열린 쌍에 Exit(teleport)를 먼저 냅니다.
+
+AI가 만들고 사람이 고치는 순서: 파일 작성 → `sequence.validate` → `sequence.play {paused, watch}` → `sequence.control seek`와 `render.capture_aov`로 확인 → 파일 저장(자동 반영) → 사람은 `director.luau`에서 스크럽.

@@ -45,6 +45,8 @@ export function onDestroy(self: Entity): void {}
 - 바인딩 `"A&B"`는 코드(chord)입니다. 코드 구성 키를 따로 쓰는 액션은 막지 않습니다.
 - 모디파이어: `ActionKind::Axis2` + 바인딩 접미사 `>y`(swizzle, 예: `"key:w>y"`), `curve`(감도 곡선 `sign(v)·|v|^curve`, Axis/Axis2), `scale`. 2D 값은 `action_axis2`.
 
+- 컷신(항목 239): 런타임이 `sequence` 층(우선순위 20, 차단)을 올리고 내립니다. 플레이어는 그동안 원시 키·마우스 이동·상호작용 입력도 비웁니다. 컷신 위에서 조작해야 하는 연출 도구는 자기 층을 20보다 높게 올립니다(`samples/skyline42/scripts/director.luau`는 25).
+
 ### 2.3 세이브·설정 API (`ctx.save`, `ctx.settings`, ECR-U07)
 - 저장 위치: `%LOCALAPPDATA%/<project name>/saves/<slot>.sav.json`, `settings.json`. 테스트는 `YR_USER_DATA_DIR`로 루트를 바꿉니다. 프로젝트 이름과 슬롯은 `^[A-Za-z0-9_-]{1,64}$`이고 예약 장치명은 거부합니다.
 - 연결 조건: 매니페스트 `name`이 유효하고 창 모드이거나, 헤드리스에서 `YR_USER_DATA_DIR`가 있을 때만 연결합니다. `--scene` 단독 실행, 일반 헤드리스, MCP는 연결하지 않아 결정론을 지킵니다(`write` → `false`, `read` → `undefined`, `get` → 기본값).
