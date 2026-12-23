@@ -32,6 +32,7 @@ nvrhi::BufferHandle RhiCommandListVk::resolve_indirect_buffer(BufferHandle handl
 }
 
 void RhiCommandListVk::dispatch_indirect(BufferHandle indirect_buffer, u64 offset_bytes) {
+    const DiagScope diag(*this, "dispatch_indirect", offset_bytes);
     if (recorded_error_.has_value()) {
         return;
     }
@@ -71,6 +72,7 @@ void RhiCommandListVk::dispatch_indirect(BufferHandle indirect_buffer, u64 offse
 
 void RhiCommandListVk::draw_indexed_indirect(BufferHandle indirect_buffer, u64 offset_bytes,
                                              u32 draw_count) {
+    const DiagScope diag(*this, "draw_indexed_indirect", offset_bytes, draw_count);
     if (recorded_error_.has_value()) {
         return;
     }
@@ -147,6 +149,7 @@ void RhiCommandListVk::set_meshlet_pipeline(MeshletPipelineHandle pipeline) {
 }
 
 void RhiCommandListVk::dispatch_mesh(u32 groups_x, u32 groups_y, u32 groups_z) {
+    const DiagScope diag(*this, "dispatch_mesh", groups_x, groups_y, groups_z);
     if (recorded_error_.has_value() ||
         !check_feature(device_.capabilities().mesh_shaders_supported, "Mesh shaders")) {
         return;
@@ -184,6 +187,7 @@ void RhiCommandListVk::dispatch_mesh(u32 groups_x, u32 groups_y, u32 groups_z) {
 
 void RhiCommandListVk::dispatch_mesh_indirect(BufferHandle indirect_buffer, u64 offset_bytes,
                                               u32 max_draw_count) {
+    const DiagScope diag(*this, "dispatch_mesh_indirect", offset_bytes, max_draw_count);
     if (recorded_error_.has_value() ||
         !check_feature(device_.capabilities().mesh_shaders_supported, "Mesh shaders")) {
         return;
@@ -237,6 +241,7 @@ void RhiCommandListVk::build_bottom_level_as(AccelStructHandle blas) { record_bl
 void RhiCommandListVk::update_bottom_level_as(AccelStructHandle blas) { record_blas_build(blas, true); }
 
 void RhiCommandListVk::record_blas_build(AccelStructHandle blas, bool update) {
+    const DiagScope diag(*this, "record_blas_build");
     if (recorded_error_.has_value() ||
         !check_feature(device_.capabilities().ray_query_supported, "Ray query")) {
         return;
@@ -279,6 +284,7 @@ void RhiCommandListVk::record_blas_build(AccelStructHandle blas, bool update) {
 
 void RhiCommandListVk::build_top_level_as(AccelStructHandle tlas,
                                           std::span<const TlasInstanceDesc> instances) {
+    const DiagScope diag(*this, "build_top_level_as", instances.size());
     if (recorded_error_.has_value() ||
         !check_feature(device_.capabilities().ray_query_supported, "Ray query")) {
         return;
@@ -344,6 +350,8 @@ void RhiCommandListVk::set_accel_struct(u32 set, u32 binding, AccelStructHandle 
 
 void RhiCommandListVk::decompress_memory_gdeflate(std::span<const MemoryDecompressRegion> regions,
                                                   std::string_view debug_name) {
+    DiagScope diag(*this, "decompress_memory_gdeflate", regions.size());
+    diag.name = debug_name;
     if (recorded_error_.has_value() ||
         !check_feature(device_.capabilities().memory_decompression_gdeflate_supported,
                        "VK_NV_memory_decompression (GDeflate 1.0)")) {
@@ -471,6 +479,57 @@ void RhiCommandListVk::decompress_memory_gdeflate(std::span<const MemoryDecompre
         vkCmdPipelineBarrier2(vk_cmd, &post_dep);
         cmd.clearState();
     });
+}
+
+// Phase G4-b.
+RhiCommandListVk::DiagScope::DiagScope(RhiCommandListVk& list, const char* kind, u64 a, u64 b, u64 c) noexcept
+    : list_(list), kind_(kind), args_{a, b, c}, first_op_(list.recorded_ops_.size()) {}
+
+RhiCommandListVk::DiagScope::~DiagScope() {
+    GpuDiag* diag = list_.device_.gpu_diag();
+    auto& ops = list_.recorded_ops_;
+    if (diag == nullptr || ops.size() == first_op_) return; // off, or the command recorded nothing
+    try {
+        std::string label = std::string(kind_) + " pass='" +
+                            std::string(name.empty() ? std::string_view(list_.current_pass_name_) : name) + "' args=" +
+                            std::to_string(args_[0]) + "," + std::to_string(args_[1]) + "," + std::to_string(args_[2]);
+        std::vector<u64> shaders;
+        const auto add_shader = [&](ShaderHandle handle) {
+            if (const auto* s = list_.device_.get_shader(handle)) {
+                shaders.push_back(diag->note_shader(s->desc));
+                label += " " + diag->shader_text(shaders.back());
+            }
+        };
+        const std::string_view kind(kind_);
+        if (kind.starts_with("dispatch_mesh")) {
+            if (const auto* p = list_.device_.get_meshlet_pipeline(list_.current_meshlet_pipeline_)) {
+                label += " pipeline='" + p->desc.debug_name + "'";
+                add_shader(p->desc.task_shader);
+                add_shader(p->desc.mesh_shader);
+                add_shader(p->desc.fragment_shader);
+            }
+        } else if (kind.starts_with("dispatch")) {
+            if (const auto* p = list_.device_.get_compute_pipeline(list_.current_compute_pipeline_)) {
+                label += " pipeline='" + p->desc.debug_name + "'";
+                add_shader(p->desc.compute_shader);
+            }
+        } else if (kind.starts_with("draw")) {
+            if (const auto* p = list_.device_.get_pipeline(list_.current_pipeline_)) {
+                label += " pipeline='" + p->desc.debug_name + "'";
+                add_shader(p->desc.vertex_shader);
+                add_shader(p->desc.fragment_shader);
+            }
+        }
+        const u32 id = diag->add_command(std::move(label), std::move(shaders));
+        const auto native = [](nvrhi::ICommandList& cmd) {
+            return static_cast<VkCommandBuffer>(cmd.getNativeObject(nvrhi::ObjectTypes::VK_CommandBuffer));
+        };
+        ops.insert(ops.begin() + static_cast<std::ptrdiff_t>(first_op_),
+                   [diag, id, native](nvrhi::ICommandList& cmd) { diag->begin_command(native(cmd), id); });
+        ops.push_back([diag, id, native](nvrhi::ICommandList& cmd) { diag->end_command(native(cmd), id); });
+    } catch (const std::exception&) {
+        // Out of memory while labelling: the command itself is already recorded.
+    }
 }
 
 } // namespace yr::rhi

@@ -22,6 +22,8 @@ NativeVulkanDevice RhiDeviceVk::native_vulkan() const noexcept {
 
 void RhiCommandListVk::execute_native(std::string_view debug_name, std::span<const NativeTextureAccess> textures,
                                       NativeCommandCallback callback) {
+    DiagScope diag(*this, "execute_native");
+    diag.name = debug_name;
     if (recorded_error_.has_value()) {
         return;
     }

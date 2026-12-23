@@ -25,6 +25,7 @@ EXEMPT = {"catch2"}
 
 # Components that are not CPM packages but still ship (or are compiled into the shaders).
 EXTRA_REQUIRED = [
+    ("crashpad", "getsentry/crashpad"),  # Phase G4-b: fetched with GIT_REPOSITORY
     ("slang", "shader-slang/slang"),
     ("simdjson", "simdjson/simdjson"),
     ("threadfit", "ycwdjb599-hub/ThreadFit"),  # Item 212: ported C++ core (engine/animation garment_threadfit*)

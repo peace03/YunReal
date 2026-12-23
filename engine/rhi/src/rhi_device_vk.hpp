@@ -3,6 +3,7 @@
 #include "yunreal/rhi/rhi_device.hpp"
 #include "rhi_format_utils.hpp"
 #include "rhi_compute_journal_vk.hpp"
+#include "rhi_gpu_diag_vk.hpp"
 #include "rhi_resource_pool.hpp"
 
 #include <nvrhi/nvrhi.h>
@@ -294,6 +295,13 @@ public:
         const BlasDesc& desc) const;
 
     [[nodiscard]] NativeVulkanDevice native_vulkan() const noexcept override;
+    [[nodiscard]] u64 buffer_device_address(BufferHandle handle) const noexcept override {
+        const auto* b = buffers_.get(handle);
+        return b != nullptr ? b->buffer->getGpuVirtualAddress() : 0u;
+    }
+
+    /// Phase G4-b: null unless GPU diagnostics are on.
+    [[nodiscard]] GpuDiag* gpu_diag() const noexcept { return gpu_diag_.get(); }
 
     [[nodiscard]] nvrhi::TimerQueryHandle create_timer_query() {
         if (!desc_.enable_gpu_timestamps || !nvrhi_device_) {
@@ -353,6 +361,9 @@ private:
     usize destroyed_accel_ranges_ = 0;
     bool device_fault_supported_ = false;
     bool device_lost_reported_ = false;
+    std::unique_ptr<GpuDiag> gpu_diag_;
+    std::vector<FaultAddress> fault_addresses_; ///< filled by describe_device_fault
+    std::string fault_vendor_binary_;
     [[nodiscard]] bool wait_idle_checked();
     [[nodiscard]] Result<void> create_swapchain_resources();
     void destroy_swapchain_resources();

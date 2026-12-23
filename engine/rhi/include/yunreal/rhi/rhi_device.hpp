@@ -27,6 +27,13 @@ namespace yr::rhi {
     return swapchain_extent_drawable(window_fb) && surface_caps_ok && swapchain_extent_drawable(surface_extent);
 }
 
+/// Phase G4-b: what to collect for a device loss. Off changes nothing in rendering.
+enum class GpuDiagnostics : u8 {
+    Off,
+    Markers,    ///< shipping: command markers, device fault, address binding report, bundle
+    CrashLayer, ///< dev/QA: Markers + VK_LAYER_LUNARG_crash_diagnostic
+};
+
 struct RhiDeviceDesc {
     BackendKind backend = BackendKind::Vulkan;
     bool headless = false;
@@ -44,6 +51,11 @@ struct RhiDeviceDesc {
     /// Item 236: also record every compute pipeline (SPIR-V + bindings) next to the pipeline cache, so
     /// prewarm_compute_pipelines() can rebuild them on a worker. No effect without pipeline_cache_dir.
     bool compute_pipeline_journal = false;
+    /// Phase G4-b. The environment variable YR_GPU_DIAG (1|markers|cdl) turns it on for any app.
+    GpuDiagnostics gpu_diagnostics = GpuDiagnostics::Off;
+    /// Where bundles go; empty = YR_CRASH_DIR, else %LOCALAPPDATA%\YunReal\crash. A non-empty
+    /// folder (or YR_CRASH_DIR) also turns on CPU minidumps with diagnostics off.
+    std::filesystem::path crash_dir;
 };
 
 /// Result of IRhiDevice::prewarm_compute_pipelines.
@@ -106,6 +118,9 @@ public:
     [[nodiscard]] virtual Result<AccelStructHandle> create_top_level_as(const TlasDesc& /*desc*/) {
         return make_error(ErrorCode::UnsupportedFeature, "Ray query is not supported.");
     }
+
+    /// Phase G4-b: shader-visible address of a buffer (0 if unknown).
+    [[nodiscard]] virtual u64 buffer_device_address(BufferHandle) const noexcept { return 0; }
 
     virtual void destroy_texture(TextureHandle handle) = 0;
     virtual void destroy_buffer(BufferHandle handle) = 0;

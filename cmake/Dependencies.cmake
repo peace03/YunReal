@@ -147,6 +147,29 @@ if(YR_ENABLE_TRACY)
     )
 endif()
 
+# Phase G4-b: Crashpad (Apache-2.0) out-of-process minidumps, getsentry fork at the commit Sentry
+# Native 0.17.8 pins. Built from source with mini_chromium (BSD-3), zlib (zlib), mpack (MIT) and a
+# public-domain getopt. engine/crash starts it without an upload URL.
+if(WIN32)
+    CPMAddPackage(
+        NAME crashpad
+        GIT_REPOSITORY https://github.com/getsentry/crashpad.git
+        GIT_TAG b4466c079d6031223049b12f481d9d32c467c235
+        EXCLUDE_FROM_ALL YES
+        SYSTEM YES
+    )
+    foreach(_yr_cp IN ITEMS crashpad_client crashpad_compat crashpad_minidump crashpad_snapshot crashpad_util
+                            crashpad_handler_lib crashpad_tools crashpad_zlib crashpad_getopt crashpad_mpack
+                            mini_chromium)
+        if(MSVC AND TARGET ${_yr_cp})
+            get_target_property(_yr_cp_type ${_yr_cp} TYPE)
+            if(NOT _yr_cp_type STREQUAL "INTERFACE_LIBRARY")
+                target_compile_options(${_yr_cp} PRIVATE /W0)
+            endif()
+        endif()
+    endforeach()
+endif()
+
 if(YR_ENABLE_RHI)
     CPMAddPackage(
         NAME vk-bootstrap

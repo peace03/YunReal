@@ -187,6 +187,8 @@ RhiDeviceVk::~RhiDeviceVk() {
     vk_nvrhi_device_ = nullptr;
     message_callback_.reset();
 
+    gpu_diag_.reset(); // frees its marker buffer and messenger while device and instance live
+
     if (vkb_device_.device != VK_NULL_HANDLE) {
         vkb::destroy_device(vkb_device_);
         vkb_device_ = {};
@@ -221,6 +223,28 @@ Result<void> RhiDeviceVk::initialize() {
                          "VK_ADD_LAYER_PATH (dot-source scripts/vulkan_env.ps1).");
         }
     }
+    // Phase G4-b: diagnostics (and minidumps) only when asked for.
+    {
+        std::string env;
+        char* value = nullptr;
+        std::size_t len = 0;
+        if (_dupenv_s(&value, &len, "YR_GPU_DIAG") == 0 && value != nullptr) env = value;
+        std::free(value);
+        if (env == "cdl") desc_.gpu_diagnostics = GpuDiagnostics::CrashLayer;
+        else if (env == "1" || env == "markers") desc_.gpu_diagnostics = GpuDiagnostics::Markers;
+        value = nullptr;
+        const bool env_dir = _dupenv_s(&value, &len, "YR_CRASH_DIR") == 0 && value != nullptr;
+        std::free(value);
+        if (desc_.gpu_diagnostics != GpuDiagnostics::Off || env_dir || !desc_.crash_dir.empty()) {
+            const auto root = desc_.crash_dir.empty() ? crash::default_root() : desc_.crash_dir;
+            if (auto started = crash::initialize(root); !started) {
+                log_warn("Crash diagnostics: " + describe(started.error()));
+            }
+            if (desc_.gpu_diagnostics != GpuDiagnostics::Off) {
+                gpu_diag_ = std::make_unique<GpuDiag>(desc_.gpu_diagnostics, root);
+            }
+        }
+    }
     vkb::InstanceBuilder inst_builder;
     inst_builder.set_app_name("YunReal Engine")
         .request_validation_layers(desc_.enable_validation)
@@ -236,6 +260,8 @@ Result<void> RhiDeviceVk::initialize() {
             inst_builder.enable_extension(ext.c_str());
         }
     }
+
+    if (gpu_diag_) gpu_diag_->prepare_instance(inst_builder);
 
     if (desc_.enable_validation) {
         inst_builder.set_debug_callback(vk_debug_callback);
@@ -333,6 +359,7 @@ Result<void> RhiDeviceVk::initialize() {
         decomp_feat.memoryDecompression = VK_TRUE;
         nv_mem_decomp_enabled = phys_device.enable_extension_features_if_present(decomp_feat);
     }
+    if (gpu_diag_) gpu_diag_->enable_device_extensions(phys_device);
 
     if (desc_.prefer_mesh_shaders) {
         if (phys_device.enable_extension_if_present(VK_EXT_MESH_SHADER_EXTENSION_NAME)) {
@@ -416,6 +443,8 @@ Result<void> RhiDeviceVk::initialize() {
         caps_.memory_decompression_gdeflate_supported = has_gdeflate && (vk_cmd_decompress_memory_nv_ != nullptr);
         caps_.max_decompression_indirect_count = decomp_props.maxDecompressionIndirectCount;
     }
+    // Before any buffer or image exists, so no address binding is missed.
+    if (gpu_diag_) gpu_diag_->start(vkb_instance_.instance, phys_device.physical_device, vkb_device_.device);
 
     message_callback_ = std::make_unique<NvrhiMessageCallback>(*this);
 
@@ -573,6 +602,9 @@ Result<TextureHandle> RhiDeviceVk::create_texture(const TextureDesc& desc) {
     if (!tex) {
         return make_error(ErrorCode::RhiError, "Failed to create NVRHI texture.");
     }
+    if (gpu_diag_) {
+        gpu_diag_->note_object(tex->getNativeObject(nvrhi::ObjectTypes::VK_Image).integer, desc.debug_name);
+    }
     return textures_.allocate(InternalTexture{
         .texture = tex,
         .desc = desc,
@@ -615,6 +647,9 @@ Result<BufferHandle> RhiDeviceVk::create_buffer(const BufferDesc& desc) {
     nvrhi::BufferHandle buf = nvrhi_device_->createBuffer(nvrhi_desc);
     if (!buf) {
         return make_error(ErrorCode::RhiError, "Failed to create NVRHI buffer.");
+    }
+    if (gpu_diag_) {
+        gpu_diag_->note_object(buf->getNativeObject(nvrhi::ObjectTypes::VK_Buffer).integer, desc.debug_name);
     }
     return buffers_.allocate(InternalBuffer{
         .buffer = buf,

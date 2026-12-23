@@ -105,6 +105,8 @@ function Initialize-ShaderCache {
 
 # 1. 실행 파일 (게임 이름으로)
 Copy-Item $exe (Join-Path $OutDir "$GameName.exe")
+# Phase G4-b: 충돌 덤프를 쓰는 별도 프로세스 (YR_GPU_DIAG/YR_CRASH_DIR를 켤 때만 시작).
+Copy-Item (Join-Path $RepoRoot "build\$Preset\engine\crash\yr_crash_handler.exe") $OutDir
 
 # 2. Slang 런타임 셰이더 컴파일러 (Vulkan SDK에서 앱 로컬 배포)
 if (-not $env:VULKAN_SDK) { throw "VULKAN_SDK를 찾을 수 없어 slang DLL을 복사할 수 없습니다." }

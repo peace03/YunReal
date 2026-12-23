@@ -4,6 +4,7 @@ add_library(yr_rhi STATIC
     src/rhi_command_list_vk.cpp
     src/rhi_device_ext_vk.cpp
     src/rhi_device_fault_vk.cpp
+    src/rhi_gpu_diag_vk.cpp
     src/rhi_hot_swap_vk.cpp
     src/rhi_device_vk.cpp
     src/rhi_native_vk.cpp
@@ -22,6 +23,7 @@ target_link_libraries(yr_rhi
     PUBLIC
         yr::core
         yr::platform
+        yr::crash
         yr_compiler_options
     PRIVATE
         nvrhi

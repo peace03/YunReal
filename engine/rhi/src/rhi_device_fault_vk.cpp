@@ -84,11 +84,25 @@ std::string RhiDeviceVk::describe_device_fault() {
     VkDeviceFaultInfoEXT info{VK_STRUCTURE_TYPE_DEVICE_FAULT_INFO_EXT};
     info.pAddressInfos = addrs.data();
     info.pVendorInfos = vendor.data();
-    counts.vendorBinarySize = 0; // no vendor crash dump
+    std::string binary;
+    if (gpu_diag_ && gpu_diag_->vendor_binary_supported()) {
+        binary.resize(static_cast<usize>(counts.vendorBinarySize));
+        info.pVendorBinaryData = binary.data();
+    } else {
+        counts.vendorBinarySize = 0; // no vendor crash dump
+    }
     const VkResult r = fn(dev, &counts, &info);
     if (r != VK_SUCCESS && r != VK_INCOMPLETE) return "vkGetDeviceFaultInfoEXT failed";
     addrs.resize(counts.addressInfoCount);
     vendor.resize(counts.vendorInfoCount);
+    binary.resize(static_cast<usize>((std::min)(counts.vendorBinarySize, static_cast<VkDeviceSize>(binary.size()))));
+    fault_vendor_binary_ = std::move(binary);
+    fault_addresses_.clear();
+    for (const auto& a : addrs) {
+        fault_addresses_.push_back({.address = a.reportedAddress,
+                                    .precision = a.addressPrecision > 0 ? a.addressPrecision : 1,
+                                    .type = fault_type_name(a.addressType)});
+    }
 
     std::string out = std::string("device fault: \"") + info.description + "\"";
     for (const auto& v : vendor) {
@@ -124,9 +138,14 @@ void RhiDeviceVk::report_device_lost(std::string_view where) noexcept {
     if (device_lost_reported_) return;
     device_lost_reported_ = true;
     try {
-        log_error("Vulkan device lost (" + std::string(where) + ", last submission " +
-                  std::to_string(last_graphics_submission_id_) + ", completed epoch " +
-                  std::to_string(completed_epoch_) + "): " + describe_device_fault());
+        const std::string fault = describe_device_fault();
+        const std::string header = std::string(where) + ", last submission " +
+                                   std::to_string(last_graphics_submission_id_) + ", completed epoch " +
+                                   std::to_string(completed_epoch_);
+        log_error("Vulkan device lost (" + header + "): " + fault);
+        if (gpu_diag_) {
+            gpu_diag_->report_lost(header, fault, fault_addresses_, std::move(fault_vendor_binary_), graphics_queue_);
+        }
     } catch (...) {
         // Logging must not turn a device loss into a second failure.
     }

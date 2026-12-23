@@ -686,6 +686,7 @@ bool RhiCommandListVk::build_binding_sets(const std::vector<BindingSetLayoutInfo
 }
 
 void RhiCommandListVk::draw_indexed(const DrawIndexedDesc& desc) {
+    const DiagScope diag(*this, "draw_indexed", desc.index_count, desc.instance_count);
     if (recorded_error_.has_value()) {
         return;
     }
@@ -737,6 +738,7 @@ void RhiCommandListVk::draw_indexed(const DrawIndexedDesc& desc) {
 }
 
 void RhiCommandListVk::draw(const DrawDesc& desc) {
+    const DiagScope diag(*this, "draw", desc.vertex_count, desc.instance_count);
     if (recorded_error_.has_value()) {
         return;
     }
@@ -822,6 +824,8 @@ void RhiCommandListVk::set_compute_pipeline(ComputePipelineHandle pipeline) {
 
 void RhiCommandListVk::dispatch(u32 groups_x, u32 groups_y, u32 groups_z,
                                 std::string_view debug_name) {
+    DiagScope diag(*this, "dispatch", groups_x, groups_y, groups_z);
+    diag.name = debug_name;
     if (recorded_error_.has_value()) {
         return;
     }
@@ -878,6 +882,7 @@ void RhiCommandListVk::dispatch(u32 groups_x, u32 groups_y, u32 groups_z,
 }
 
 void RhiCommandListVk::copy_texture(TextureHandle dst, TextureHandle src) {
+    const DiagScope diag(*this, "copy_texture");
     if (recorded_error_.has_value()) {
         return;
     }
@@ -911,6 +916,7 @@ void RhiCommandListVk::copy_texture(TextureHandle dst, TextureHandle src) {
 
 void RhiCommandListVk::copy_buffer(BufferHandle src, BufferHandle dst, u64 size_bytes,
                                    u64 src_offset_bytes, u64 dst_offset_bytes) {
+    const DiagScope diag(*this, "copy_buffer", size_bytes);
     if (recorded_error_.has_value()) {
         return;
     }

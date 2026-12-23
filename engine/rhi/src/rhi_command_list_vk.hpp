@@ -128,6 +128,27 @@ public:
     }
 
 private:
+    /// Phase G4-b: with diagnostics on, wraps the ops a command records in markers. Costs one null
+    /// check otherwise.
+    class DiagScope {
+    public:
+        DiagScope(RhiCommandListVk& list, const char* kind, u64 a = 0, u64 b = 0, u64 c = 0) noexcept;
+        ~DiagScope();
+        DiagScope(const DiagScope&) = delete;
+        DiagScope& operator=(const DiagScope&) = delete;
+
+    private:
+        RhiCommandListVk& list_;
+        const char* kind_;
+
+    public:
+        std::string_view name; ///< dispatch / native pass name (outlives the scope)
+
+    private:
+        u64 args_[3];
+        usize first_op_ = 0;
+    };
+
     void record_blas_build(AccelStructHandle blas, bool update);
     void set_error(ErrorCode code, std::string message);
     [[nodiscard]] nvrhi::BufferHandle resolve_indirect_buffer(BufferHandle handle,

@@ -36,6 +36,7 @@ include(RuntimeDlls)
 
 # Layer 0: Foundation
 add_subdirectory(engine/core)
+add_subdirectory(engine/crash)     # Phase G4-b
 
 # Layer 1: Core Infrastructure
 add_subdirectory(engine/platform)
