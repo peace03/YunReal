@@ -109,10 +109,10 @@ CosyVoice3, 중립 F0 192 Hz·3.04 s·−16.3 dB 기준: angry 249/258 Hz(en/zh)
 
 | 항목 | 결과 |
 | :--- | :--- |
-| debug 전체 시험(`536e539` 위 리베이스) | 1090/1090(스크립트 34개는 `sdk/ts` `npm ci` 뒤 재실행해 통과) |
+| debug 전체 시험(G3-b를 포함한 `1c722a0` 위 리베이스) | 1111개 중 실패 0, 건너뜀 3(Steam Audio 선택 런타임) |
 | `/W4 /WX` 빌드 | 통과(엔진·셰이더 코드 변경 없음) |
 | 픽셀 차이·오디오 드롭·은신 청각 0/81 | 엔진·셰이더 diff가 없어 영향 없음, 관련 시험 통과 |
-| `perf_gate` pathd_ms1 3회([`perf_gate.txt`](results/perf_gate.txt)) | 5개 장면 모두 PASS, p50 최대 13.11 ms(≤ 15.0), 검증 오류 0 |
+| `perf_gate` pathd_ms1 3회, G3-b 리베이스 전 `536e539` 기준([`perf_gate.txt`](results/perf_gate.txt)) | 5개 장면 모두 PASS, p50 최대 13.11 ms(≤ 15.0), 검증 오류 0 |
 | `check_packs`·라이선스 검사·`skills_lint` | 통과 |
 
 ## 7. 산출물
