@@ -557,6 +557,7 @@ void EngineRuntime::Impl::bind_mcp_tools(EngineRuntime& runtime) {
     register_level_gen_tools(*mcp_registry, runtime);
     register_world_stream_tools(*mcp_registry, runtime); // item 236
     register_inspector_tools(*mcp_registry, runtime);
+    register_prefab_edit_tools(*mcp_registry, runtime); // Phase G2-a
     register_flow_ui_tools(*mcp_registry, runtime);
 }
 

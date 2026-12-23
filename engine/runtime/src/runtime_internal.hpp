@@ -575,6 +575,14 @@ struct EngineRuntime::Impl {
     void install_inspector_adapters();
     void register_level_gen_tools(ai_bridge::IMcpToolRegistry& registry, EngineRuntime& runtime);
     void register_inspector_tools(ai_bridge::IMcpToolRegistry& registry, EngineRuntime& runtime);
+    // Phase G2-a: sparse-override prefabs & Undo/Redo command stack (lazy: null until accessed).
+    struct PrefabEditRuntime;
+    struct PrefabEditRuntimeDeleter {
+        void operator()(PrefabEditRuntime* p) const noexcept;
+    };
+    std::unique_ptr<PrefabEditRuntime, PrefabEditRuntimeDeleter> prefab_edit_rt;
+    [[nodiscard]] PrefabEditRuntime& ensure_prefab_edit();
+    void register_prefab_edit_tools(ai_bridge::IMcpToolRegistry& registry, EngineRuntime& runtime);
     // Item 235 (Phase G1-b): Game Flow & RmlUi 6.3 frontend UI (default off: null until enabled).
     struct FlowUiRuntime;
     struct FlowUiRuntimeDeleter {

@@ -39,10 +39,12 @@ TEST_CASE("Editor: color emoji vertices ignore the text tint but keep alpha", "[
         const ImU32 text_col = ImGui::GetColorU32(tint);
         const ImDrawList* list = ImGui::GetWindowDrawList();
         ImFont* font = ImGui::GetFont();
+        ImFontBaked* baked = font->GetFontBaked(font->LegacySize);
+        REQUIRE(baked != nullptr);
 
         auto check_glyph = [&](ImWchar code, bool colored) {
             CAPTURE(static_cast<unsigned>(code));
-            const ImFontGlyph* glyph = font->FindGlyphNoFallback(code);
+            const ImFontGlyph* glyph = baked->FindGlyphNoFallback(code);
             REQUIRE(glyph != nullptr);
             CHECK((glyph->Colored != 0) == colored);
             const ImU32 expected = colored ? (text_col | ~IM_COL32_A_MASK) : text_col;
@@ -67,7 +69,8 @@ TEST_CASE("Editor: color emoji vertices ignore the text tint but keep alpha", "[
     }
 
     // The atlas must hold real chroma for the emoji, otherwise an untinted quad is just white.
-    const ImFontGlyph* face = io.Fonts->Fonts[0]->FindGlyphNoFallback(0x1F600);
+    ImFont* font0 = io.Fonts->Fonts[0];
+    const ImFontGlyph* face = font0->GetFontBaked(font0->LegacySize)->FindGlyphNoFallback(0x1F600);
     REQUIRE(face != nullptr);
     int chromatic = 0;
     for (int y = static_cast<int>(face->V0 * static_cast<float>(h));

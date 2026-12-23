@@ -27,6 +27,7 @@ struct PlayerOptions {
     bool compute_prewarm = false; ///< item 236: compute / RT pipeline journal, replayed while a level loads
     bool interpolate = false; ///< item 194: render dynamic bodies / characters between fixed steps
     bool frontend_ui = false; ///< item 235 (G1-b): enable RmlUi 6.3 GameFlow frontend (default off)
+    bool edit_overlay = false; ///< Phase G2-a: start with the in-game edit/debug overlay enabled (F1 toggles; default off)
     std::string scene_path = "samples/03_vertical_slice/scenes/arena.yun.scene.json";
     std::string out_dir;
     std::string project_dir;  ///< --project / auto-detected yunreal.project.json folder (UTF-8)

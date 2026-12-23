@@ -193,7 +193,7 @@ TEST_CASE("UI font cache: common Hangul is pre-registered, rare syllables trigge
     CHECK_FALSE(fonts.requested(U'뷁'));
     ImFontAtlas atlas;
     CHECK(fonts.build_if_needed(atlas)); // first bake
-    CHECK((atlas.Fonts[0]->FindGlyphNoFallback(static_cast<ImWchar>(0xC774)) != nullptr ||
+    CHECK((atlas.Fonts[0]->GetFontBaked(atlas.Fonts[0]->LegacySize)->FindGlyphNoFallback(static_cast<ImWchar>(0xC774)) != nullptr ||
           !std::filesystem::exists("C:/Windows/Fonts/malgun.ttf")));
     // An everyday sentence (U+C548 U+B155 U+D558 U+C138 U+C694) needs no rebuild ...
     fonts.request("안녕하세요", 24.0f);

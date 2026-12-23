@@ -446,7 +446,7 @@ if(YR_ENABLE_EDITOR)
     CPMAddPackage(
         NAME imgui
         GITHUB_REPOSITORY ocornut/imgui
-        GIT_TAG v1.91.9-docking
+        GIT_TAG v1.93.1-docking
         DOWNLOAD_ONLY YES
     )
     if(imgui_ADDED AND NOT TARGET imgui::imgui)
@@ -478,6 +478,36 @@ if(YR_ENABLE_EDITOR)
         endif()
         if(MSVC)
             target_compile_options(imgui PRIVATE /W0)
+        endif()
+    endif()
+
+    # Phase G2-a: BrutPitt/imGuIZMO.quat v4.0 (BSD-2-Clause, THIRD_PARTY_LICENSES.md) for the
+    # lightweight in-game edit/debug overlay quaternion orientation & light-direction gizmo.
+    CPMAddPackage(
+        NAME imguizmo_quat
+        GITHUB_REPOSITORY BrutPitt/imGuIZMO.quat
+        GIT_TAG v4.0
+        DOWNLOAD_ONLY YES
+    )
+    if(imguizmo_quat_ADDED AND NOT TARGET imguizmo_quat::imguizmo_quat)
+        add_library(imguizmo_quat STATIC
+            "${imguizmo_quat_SOURCE_DIR}/imguizmo_quat/imguizmo_quat.cpp"
+        )
+        add_library(imguizmo_quat::imguizmo_quat ALIAS imguizmo_quat)
+        target_include_directories(imguizmo_quat
+            PRIVATE
+                "${imguizmo_quat_SOURCE_DIR}/imguizmo_quat"
+            SYSTEM INTERFACE
+                "${imguizmo_quat_SOURCE_DIR}/imguizmo_quat"
+        )
+        target_compile_definitions(imguizmo_quat PUBLIC
+            IMGUIZMO_USES_GLM
+            VGIZMO_USES_GLM
+            IMGUIZMO_IMGUI_FOLDER=
+        )
+        target_link_libraries(imguizmo_quat PUBLIC imgui::imgui glm::glm)
+        if(MSVC)
+            target_compile_options(imguizmo_quat PRIVATE /W0 /WX-)
         endif()
     endif()
 

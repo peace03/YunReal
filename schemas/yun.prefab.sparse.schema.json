@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yunreal.dev/schemas/yun.prefab.sparse.schema.json",
+  "title": "YunReal Sparse-Override Nested Prefab & Instance Schema (Phase G2-a)",
+  "type": "object",
+  "oneOf": [
+    { "$ref": "#/$defs/PrefabAsset" },
+    { "$ref": "#/$defs/PrefabInstanceDesc" },
+    { "$ref": "#/$defs/PrefabLibraryBundle" }
+  ],
+  "$defs": {
+    "Guid": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9_.:-]+$"
+    },
+    "JsonPointer": {
+      "type": "string",
+      "pattern": "^(/([^~/]|~[01])*)+$"
+    },
+    "PropertyOverride": {
+      "type": "object",
+      "required": ["property_path", "op"],
+      "additionalProperties": false,
+      "properties": {
+        "target_node_path": {
+          "type": "string",
+          "default": "",
+          "description": "Slash-separated stable node_guid chain inside the prefab hierarchy; empty targets the root node."
+        },
+        "property_path": {
+          "$ref": "#/$defs/JsonPointer",
+          "description": "RFC 6901 JSON Pointer into the node's components object (e.g. /Transform/position/1)."
+        },
+        "op": {
+          "type": "string",
+          "enum": ["replace", "add", "remove"],
+          "default": "replace"
+        },
+        "value_json": {
+          "type": "string",
+          "description": "Serialized JSON value for add/replace operations (ignored for remove)."
+        }
+      }
+    },
+    "PrefabNode": {
+      "type": "object",
+      "required": ["node_guid", "name"],
+      "additionalProperties": false,
+      "properties": {
+        "node_guid": { "$ref": "#/$defs/Guid" },
+        "name": { "type": "string", "minLength": 1 },
+        "parent_node_guid": { "type": "string", "default": "" },
+        "nested_prefab_guid": { "type": "string", "default": "" },
+        "nested_overrides": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/PropertyOverride" }
+        },
+        "components_json": {
+          "type": "string",
+          "default": "{}",
+          "description": "JSON object matching SceneComponents fields for this node."
+        },
+        "tags": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "PrefabAsset": {
+      "type": "object",
+      "required": ["kind", "version", "guid", "name", "nodes"],
+      "additionalProperties": false,
+      "properties": {
+        "$schema": { "type": "string" },
+        "kind": { "type": "string", "const": "prefab_asset" },
+        "version": { "type": "string", "const": "2.0" },
+        "guid": { "$ref": "#/$defs/Guid" },
+        "name": { "type": "string", "minLength": 1 },
+        "base_prefab_guid": { "type": "string", "default": "" },
+        "nodes": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/PrefabNode" }
+        }
+      }
+    },
+    "PrefabInstanceDesc": {
+      "type": "object",
+      "required": ["kind", "version", "instance_guid", "source_prefab_guid", "entity_id"],
+      "additionalProperties": false,
+      "properties": {
+        "$schema": { "type": "string" },
+        "kind": { "type": "string", "const": "prefab_instance" },
+        "version": { "type": "string", "const": "2.0" },
+        "instance_guid": { "$ref": "#/$defs/Guid" },
+        "source_prefab_guid": { "$ref": "#/$defs/Guid" },
+        "entity_id": { "$ref": "#/$defs/Guid" },
+        "parent_entity_id": { "type": "string", "default": "" },
+        "overrides": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/PropertyOverride" },
+          "description": "Sparse list containing ONLY changed property paths relative to the source prefab."
+        },
+        "added_nodes": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/PrefabNode" }
+        },
+        "removed_node_paths": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "PrefabLibraryBundle": {
+      "type": "object",
+      "required": ["kind", "version", "prefabs", "instances"],
+      "additionalProperties": false,
+      "properties": {
+        "$schema": { "type": "string" },
+        "kind": { "type": "string", "const": "prefab_library" },
+        "version": { "type": "string", "const": "2.0" },
+        "prefabs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/PrefabAsset" }
+        },
+        "instances": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/PrefabInstanceDesc" }
+        }
+      }
+    }
+  }
+}

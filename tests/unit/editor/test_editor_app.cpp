@@ -430,8 +430,10 @@ TEST_CASE("Editor: injected text is queued in order as ImGui text events", "[edi
     // The font actually has Hangul glyphs when the system font is installed.
     if (std::filesystem::exists("C:/Windows/Fonts/malgun.ttf")) {
         ImFont* font = ImGui::GetIO().Fonts->Fonts[0];
-        CHECK(font->FindGlyphNoFallback(0xD55C) != nullptr); // 한
-        CHECK(font->FindGlyphNoFallback(0xAE00) != nullptr); // 글
+        ImFontBaked* baked = font->GetFontBaked(font->LegacySize);
+        REQUIRE(baked != nullptr);
+        CHECK(baked->FindGlyphNoFallback(0xD55C) != nullptr); // 한
+        CHECK(baked->FindGlyphNoFallback(0xAE00) != nullptr); // 글
     }
     editor.shutdown();
 }
@@ -585,11 +587,13 @@ TEST_CASE("Editor: color emoji font merges via FreeType, falls back when absent"
     REQUIRE(px != nullptr);
     if (has_emoji_font) {
         ImFont* font = io.Fonts->Fonts[0];
-        CHECK(font->FindGlyphNoFallback(0x1F600) != nullptr);
-        CHECK(font->FindGlyphNoFallback(0x1F3AE) != nullptr);
-        CHECK(font->FindGlyphNoFallback(0x1F680) != nullptr);
+        ImFontBaked* baked = font->GetFontBaked(font->LegacySize);
+        REQUIRE(baked != nullptr);
+        CHECK(baked->FindGlyphNoFallback(0x1F600) != nullptr);
+        CHECK(baked->FindGlyphNoFallback(0x1F3AE) != nullptr);
+        CHECK(baked->FindGlyphNoFallback(0x1F680) != nullptr);
         if (std::filesystem::exists("C:/Windows/Fonts/malgun.ttf")) {
-            CHECK(font->FindGlyphNoFallback(0xD55C) != nullptr); // Hangul still present
+            CHECK(baked->FindGlyphNoFallback(0xD55C) != nullptr); // Hangul still present
         }
     }
     ImGui::DestroyContext(ctx);

@@ -28,6 +28,16 @@
 namespace yr::physics {
 class PhysicsWorld;
 }
+namespace yr::nav {
+class NavMesh;
+}
+namespace yr::inspector {
+class SubsystemInspector;
+}
+namespace yr::prefab {
+class PrefabRegistry;
+class CommandStack;
+}
 namespace yr::animation {
 class AnimationSystem;
 }
@@ -469,6 +479,10 @@ public:
     [[nodiscard]] rhi::IRhiDevice* rhi_device() noexcept;
     [[nodiscard]] const rhi::IRhiDevice* rhi_device() const noexcept;
     [[nodiscard]] physics::PhysicsWorld* physics_world() noexcept;
+    [[nodiscard]] const nav::NavMesh* navmesh() const noexcept;
+    [[nodiscard]] inspector::SubsystemInspector* ensure_subsystem_inspector();
+    [[nodiscard]] prefab::PrefabRegistry& prefab_registry();
+    [[nodiscard]] prefab::CommandStack& edit_commands();
     [[nodiscard]] animation::AnimationSystem* animation_system() noexcept;
     [[nodiscard]] audio::AudioEngine* audio_engine() noexcept;
     [[nodiscard]] script::IScriptEngine* script_engine() noexcept;

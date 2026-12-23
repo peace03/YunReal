@@ -24,6 +24,7 @@ add_executable(yunreal_player
 target_link_libraries(yunreal_player
     PRIVATE
         yr::runtime
+        yr::editor_overlay
         yr::imgui_rhi
         yr::heap_tracking
         yr_compiler_options

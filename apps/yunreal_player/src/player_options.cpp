@@ -220,6 +220,7 @@ void print_player_usage() {
         << "  --interpolate        Render physics bodies / characters between fixed steps (smooth >60 Hz)\n"
         << "  --frontend-ui        Enable RmlUi 6.3 GameFlow frontend (Title/SaveLoad/Pause/Settings/Ending; default off)\n"
            "                       With --play: the whole game, from the title to the ending, in one run\n"
+        << "  --edit-overlay       Start with the Phase G2-a light in-game edit/debug overlay enabled (F1 toggles; default off)\n"
         << "  --help, -h           Show this help message\n";
 }
 
@@ -292,6 +293,10 @@ Result<PlayerOptions> parse_player_options(int argc, char** argv) {
         }
         if (arg == "--frontend-ui") {
             opts.frontend_ui = true;
+            continue;
+        }
+        if (arg == "--edit-overlay") {
+            opts.edit_overlay = true;
             continue;
         }
         if (arg == "--scene") {

@@ -50,6 +50,7 @@ add_subdirectory(unit/voxel) # item 213
 add_subdirectory(unit/coro_facial) # item 221
 add_subdirectory(unit/inspector)   # item 229
 add_subdirectory(unit/level_gen)   # item 229
+add_subdirectory(unit/prefab)      # Phase G2-a
 add_subdirectory(unit/world_stream) # item 236
 if(YR_ENABLE_UI)
     add_subdirectory(unit/ui)      # item 235
@@ -77,6 +78,7 @@ endif()
 add_subdirectory(unit/runtime)
 if(YR_ENABLE_EDITOR)
     add_subdirectory(unit/editor)
+    add_subdirectory(unit/editor_overlay) # Phase G2-a
 endif()
 
 # Experiment D M3: the TRELLIS bridge adapter against a loopback mock worker, with the real CLI.

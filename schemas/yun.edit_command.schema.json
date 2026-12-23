@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yunreal.dev/schemas/yun.edit_command.schema.json",
+  "title": "YunReal Undo/Redo Edit Command & History Schema (Phase G2-a)",
+  "type": "object",
+  "oneOf": [
+    { "$ref": "#/$defs/EditCommand" },
+    { "$ref": "#/$defs/EditHistoryDocument" }
+  ],
+  "$defs": {
+    "EditOp": {
+      "type": "object",
+      "required": ["kind", "target_id", "property_path", "before_json", "after_json"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "set_property",
+            "set_prefab_override",
+            "revert_prefab_override",
+            "edit_prefab_source",
+            "spawn_prefab_instance",
+            "remove_prefab_instance",
+            "set_subsystem_property"
+          ]
+        },
+        "target_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Entity ID, prefab instance GUID, prefab asset GUID, or F3-A subsystem ID."
+        },
+        "node_path": {
+          "type": "string",
+          "default": "",
+          "description": "Stable node_guid path inside a prefab hierarchy (empty for root or non-prefab edits)."
+        },
+        "property_path": {
+          "type": "string",
+          "description": "RFC 6901 JSON pointer (e.g. /Transform/position) or F3-A subsystem property key."
+        },
+        "before_json": {
+          "type": "string",
+          "description": "Exact JSON value prior to the operation (null if previously absent)."
+        },
+        "after_json": {
+          "type": "string",
+          "description": "Exact JSON value after the operation (null if removed)."
+        }
+      }
+    },
+    "EditCommand": {
+      "type": "object",
+      "required": ["schema_version", "label", "source", "ops"],
+      "additionalProperties": false,
+      "properties": {
+        "$schema": { "type": "string" },
+        "schema_version": { "type": "string", "const": "1.0" },
+        "id": { "type": "integer", "minimum": 0 },
+        "label": { "type": "string", "minLength": 1 },
+        "source": {
+          "type": "string",
+          "enum": ["human", "ai_mcp", "gizmo", "inspector", "prefab"]
+        },
+        "timestamp_ms": { "type": "integer", "minimum": 0 },
+        "merge_key": { "type": "string", "default": "" },
+        "merge_count": { "type": "integer", "minimum": 0, "default": 0 },
+        "ops": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/EditOp" }
+        }
+      }
+    },
+    "EditHistoryDocument": {
+      "type": "object",
+      "required": ["schema_version", "kind", "undo_stack", "redo_stack"],
+      "additionalProperties": false,
+      "properties": {
+        "$schema": { "type": "string" },
+        "schema_version": { "type": "string", "const": "1.0" },
+        "kind": { "type": "string", "const": "edit_history" },
+        "next_id": { "type": "integer", "minimum": 1 },
+        "merge_window_ms": { "type": "integer", "minimum": 0 },
+        "max_depth": { "type": "integer", "minimum": 1 },
+        "undo_stack": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/EditCommand" }
+        },
+        "redo_stack": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/EditCommand" }
+        }
+      }
+    }
+  }
+}

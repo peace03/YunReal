@@ -66,17 +66,23 @@ constexpr f32 kRockFraction = 22.0f / 24.0f;  // painted rock size relative to t
 
 /// Paints a small boulder into the reserved atlas rect and registers it as U+1FAA8, only when no
 /// loaded font supplied that code point (ECR-12). Must run after the atlas is built.
-void add_rock_fallback(ImFontAtlas& atlas, int rect_id, int rock_px) {
-    ImFont* font = atlas.Fonts[0];
-    if (font->FindGlyphNoFallback(static_cast<ImWchar>(kRockCodepoint)) != nullptr) {
+void add_rock_fallback(ImFontAtlas& atlas, ImFont* font, f32 font_px, int rock_px) {
+    ImFontBaked* baked = font->GetFontBaked(font_px);
+    if (baked == nullptr || baked->FindGlyphNoFallback(static_cast<ImWchar>(kRockCodepoint)) != nullptr) {
+        return;
+    }
+    const f32 min_off = font_px / 24.0f;
+    const ImFontAtlasRectId rect_id = atlas.AddCustomRectFontGlyphForSize(
+        font, font_px, static_cast<ImWchar>(kRockCodepoint), rock_px, rock_px, font_px, ImVec2(min_off, min_off));
+    ImFontAtlasRect rect{};
+    if (rect_id == ImFontAtlasRectId_Invalid || !atlas.GetCustomRect(rect_id, &rect)) {
         return;
     }
     unsigned char* pixels = nullptr;
     int width = 0;
     int height = 0;
     atlas.GetTexDataAsRGBA32(&pixels, &width, &height);
-    const ImFontAtlasCustomRect* rect = atlas.GetCustomRectByIndex(rect_id);
-    if (pixels == nullptr || !rect->IsPacked()) {
+    if (pixels == nullptr || rect.w == 0 || rect.h == 0) {
         return;
     }
     // Unit-square outline and the lit upper-left facet.
@@ -85,8 +91,8 @@ void add_rock_fallback(ImFontAtlas& atlas, int rect_id, int rock_px) {
     static const ImVec2 kFacet[] = {{0.14f, 0.46f}, {0.32f, 0.22f}, {0.57f, 0.14f}, {0.52f, 0.46f}, {0.34f, 0.56f}};
     constexpr int kSamples = 4; // per axis, for anti-aliased edges
     // Never write past the packed rect or the atlas buffer, whatever the packer returned.
-    const int draw_w = std::min({rock_px, static_cast<int>(rect->Width), width - static_cast<int>(rect->X)});
-    const int draw_h = std::min({rock_px, static_cast<int>(rect->Height), height - static_cast<int>(rect->Y)});
+    const int draw_w = std::min({rock_px, static_cast<int>(rect.w), width - static_cast<int>(rect.x)});
+    const int draw_h = std::min({rock_px, static_cast<int>(rect.h), height - static_cast<int>(rect.y)});
     const f32 inv = 1.0f / static_cast<f32>(rock_px * kSamples);
     for (int py = 0; py < draw_h; ++py) {
         for (int px = 0; px < draw_w; ++px) {
@@ -100,22 +106,16 @@ void add_rock_fallback(ImFontAtlas& atlas, int rect_id, int rock_px) {
             const f32 v = (static_cast<f32>(py) + 0.5f) / static_cast<f32>(rock_px);
             const int shade = inside_polygon(kFacet, u, v) ? 180 : (v > 0.68f ? 100 : 138);
             unsigned char* out =
-                pixels + (static_cast<std::size_t>(rect->Y + py) * width + static_cast<std::size_t>(rect->X + px)) * 4u;
+                pixels + (static_cast<std::size_t>(rect.y + py) * width + static_cast<std::size_t>(rect.x + px)) * 4u;
             out[0] = static_cast<unsigned char>(shade + 8); // slightly warm grey
             out[1] = static_cast<unsigned char>(shade);
             out[2] = static_cast<unsigned char>(shade - 10);
             out[3] = static_cast<unsigned char>(covered * 255 / (kSamples * kSamples));
         }
     }
-    ImVec2 uv0;
-    ImVec2 uv1;
-    atlas.CalcCustomRectUV(rect, &uv0, &uv1);
-    const f32 min = font->FontSize / 24.0f;
-    const f32 max = min + static_cast<f32>(rock_px);
-    font->AddGlyph(nullptr, static_cast<ImWchar>(kRockCodepoint), min, min, max, max, uv0.x, uv0.y, uv1.x, uv1.y,
-                   font->FontSize);
-    font->BuildLookupTable();
-    font->FindGlyphNoFallback(static_cast<ImWchar>(kRockCodepoint))->Colored = 1; // keep its colors, like emoji
+    if (ImFontGlyph* g = baked->FindGlyphNoFallback(static_cast<ImWchar>(kRockCodepoint))) {
+        g->Colored = 1; // keep its colors, like emoji
+    }
     atlas.TexPixelsUseColors = true;
 }
 
@@ -213,14 +213,13 @@ void UiFontCache::build(ImFontAtlas& atlas, f32 px) {
         cfg.OversampleH = 1;
         cfg.OversampleV = 1;
         cfg.FontDataOwnedByAtlas = false;
-        cfg.FontBuilderFlags |= ImGuiFreeTypeBuilderFlags_LoadColor;
+        cfg.FontLoaderFlags |= ImGuiFreeTypeBuilderFlags_LoadColor;
         atlas.AddFontFromMemoryTTF(ttf->data(), static_cast<int>(ttf->size()), px, &cfg, symbol_ranges_.Data);
     }
     const f32 font_px = has_base ? px : 13.0f; // AddFontDefault is ProggyClean 13 px
     const int rock_px = std::max(8, static_cast<int>(std::lround(font_px * kRockFraction)));
-    const int rock_rect = atlas.AddCustomRectRegular(rock_px, rock_px);
-    if (atlas.Build()) {
-        add_rock_fallback(atlas, rock_rect, rock_px);
+    if (atlas.Build() && !atlas.Fonts.empty()) {
+        add_rock_fallback(atlas, atlas.Fonts[0], font_px, rock_px);
     }
     baked_px_ = px;
     dirty_ = false;

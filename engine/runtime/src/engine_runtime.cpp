@@ -372,6 +372,14 @@ physics::PhysicsWorld* EngineRuntime::physics_world() noexcept {
 #endif
 }
 
+const nav::NavMesh* EngineRuntime::navmesh() const noexcept {
+#ifdef YR_RUNTIME_HAS_PHASE3
+    return (impl_ && impl_->ai.navmesh().valid()) ? &impl_->ai.navmesh() : nullptr;
+#else
+    return nullptr;
+#endif
+}
+
 animation::AnimationSystem* EngineRuntime::animation_system() noexcept {
 #ifdef YR_RUNTIME_HAS_PHASE3
     return impl_ ? &impl_->animation_system : nullptr;

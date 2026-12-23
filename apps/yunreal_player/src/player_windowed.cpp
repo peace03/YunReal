@@ -17,13 +17,16 @@
 #include "yunreal/core/fixed_step.hpp"
 #include "yunreal/core/log.hpp"
 #include "yunreal/core/profile.hpp"
+#include "yunreal/editor_overlay/editor_overlay.hpp"
 #include "yunreal/platform/window.hpp"
 #include "yunreal/runtime/engine_runtime.hpp"
 #include "yunreal/script/script_engine.hpp"
 
 #include <algorithm>
 #include <chrono>
+#include <cstring>
 #include <filesystem>
+#include <glm/gtc/type_ptr.hpp>
 #include <iostream>
 #include <memory>
 #include <span>
@@ -184,14 +187,17 @@ private:
             .subtitle_background_opacity = s.subtitle_background_opacity};
 }
 
-/// Blit + HUD (+ optional G1-b frontend UI) into the frame target, color filter onto the backbuffer, present.
+/// Blit + HUD (+ optional G1-b frontend UI + optional G2-a live edit/debug overlay) into the frame
+/// target, color filter onto the backbuffer, present.
 void present_frame(rhi::IRhiDevice& device,
                    runtime::EngineRuntime& runtime,
                    SwapchainBlitter& blitter,
                    PlayerHudOverlay& hud,
                    u32 fb_w,
                    u32 fb_h,
-                   FlowSession* frontend = nullptr) {
+                   FlowSession* frontend = nullptr,
+                   editor_overlay::EditorOverlay* edit_overlay = nullptr,
+                   f32 frame_dt = 1.0f / 60.0f) {
     auto bb_res = device.begin_swapchain_frame();
     if (!bb_res) {
         yr::log_warn("Swapchain acquire failed: " + bb_res.error().message);
@@ -222,6 +228,36 @@ void present_frame(rhi::IRhiDevice& device,
     if (frontend != nullptr) {
         if (auto r = frontend->render(device, *target, blitter.target_format(), fb_w, fb_h); !r) {
             yr::log_warn("Frontend UI render failed: " + r.error().message);
+        }
+    }
+    if (edit_overlay != nullptr && edit_overlay->is_enabled()) {
+        const runtime::CameraView cv = runtime.camera_view();
+        editor_overlay::GizmoCamera gcam{};
+        if (cv.valid) {
+            std::memcpy(glm::value_ptr(gcam.view_proj), cv.view_proj.data(), sizeof(cv.view_proj));
+            gcam.position = {cv.position[0], cv.position[1], cv.position[2]};
+            gcam.width = fb_w;
+            gcam.height = fb_h;
+            gcam.valid = true;
+        }
+        const u64 ts_ms = static_cast<u64>(steady_now_ns() / 1'000'000ll);
+        editor_overlay::OverlayRenderParams op{};
+        op.world = &runtime.world();
+        op.prefabs = &runtime.prefab_registry();
+        op.commands = &runtime.edit_commands();
+        op.physics_world = runtime.physics_world();
+        op.navmesh = runtime.navmesh();
+        op.ensure_subsystem_inspector = [&runtime]() { return runtime.ensure_subsystem_inspector(); };
+        op.camera = gcam;
+        op.color_target = *target;
+        op.color_format = blitter.target_format();
+        op.depth_target = runtime.aov_texture("depth");
+        op.width = fb_w;
+        op.height = fb_h;
+        op.dt = frame_dt;
+        op.timestamp_ms = ts_ms;
+        if (auto r = edit_overlay->render(device, op); !r) {
+            yr::log_warn("Edit overlay render failed: " + r.error().message);
         }
     }
     if (auto r = blitter.resolve(device, *bb_res, fb_w, fb_h); !r) {
@@ -352,6 +388,11 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
 
     InputPump input;
     SequenceOverlay sequence_overlay;
+    // Phase G2-a: light in-game edit/debug overlay (default off: zero GPU/CPU cost; F1 toggles).
+    editor_overlay::EditorOverlay edit_overlay;
+    if (opts.edit_overlay) {
+        edit_overlay.set_enabled(true);
+    }
     bool quit_requested = !loaded || exit_code != 0;
     FixedStepClock clock(FixedStepConfig{.fixed_dt = opts.fixed_dt, .max_steps = 8u, .max_frame_dt = 0.1f});
     runtime.set_render_interpolation(opts.interpolate);
@@ -380,6 +421,18 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
         }
 
         if (frontend) frontend->handle_events(input.events());
+        for (const auto& ev : input.events()) {
+            if (ev.type == platform::EventType::KeyDown && ev.key_name == "f1") {
+                edit_overlay.toggle_enabled();
+                if (edit_overlay.is_enabled()) {
+                    window->set_relative_mouse_mode(false);
+                }
+                continue;
+            }
+            if (edit_overlay.is_enabled()) {
+                (void)edit_overlay.handle_event(ev, &runtime.edit_commands());
+            }
+        }
 
         const UVec2 cur_fb = window->framebuffer_size();
         if (cur_fb.x == 0u || cur_fb.y == 0u) { // minimized: skip sim and rendering until restored
@@ -409,7 +462,8 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
             quit_requested = quit_requested || frontend->quit_requested();
         }
         if (driver == nullptr && (play || frontend)) { // mouse look: the script reads it as an action
-            const bool lock = input.window_focused() && (frontend ? frontend->wants_cursor_lock() : play != nullptr);
+            const bool lock = !edit_overlay.is_enabled() && input.window_focused() &&
+                              (frontend ? frontend->wants_cursor_lock() : play != nullptr);
             if (lock != window->relative_mouse_mode()) window->set_relative_mouse_mode(lock);
         }
         // Item 194: FixedStepClock (60 Hz, <= 8 steps, backlog dropped) + render alpha.
@@ -498,7 +552,8 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
         if (driver) driver->capture_pending(hud, fb_h);
         {
             YR_PROFILE_SCOPE("present_frame");
-            present_frame(*device, runtime, blitter, hud, fb_w, fb_h, frontend.get());
+            present_frame(*device, runtime, blitter, hud, fb_w, fb_h, frontend.get(),
+                          edit_overlay.is_enabled() ? &edit_overlay : nullptr, frame_dt);
         }
         frame_log.mark(FrameLog::Present);
         frame_log.end_frame(static_cast<u32>(device->pipeline_create_counters().created - pso_before));
@@ -508,6 +563,7 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
     play.reset();
     window->set_relative_mouse_mode(false);
     device->wait_idle();
+    edit_overlay.shutdown(device);
     if (frontend) frontend->shutdown(*device);
     hud.destroy(*device);
     blitter.destroy(*device);

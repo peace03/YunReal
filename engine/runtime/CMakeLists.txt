@@ -19,6 +19,7 @@ add_library(yr_runtime STATIC
     src/runtime_level_gen.cpp
     src/runtime_inspector.cpp
     src/runtime_inspector_adapters.cpp
+    src/runtime_prefab_edit.cpp
     src/runtime_flow_ui.cpp
     src/playtest_runner.cpp
     src/runtime_foliage.cpp
@@ -86,6 +87,7 @@ target_link_libraries(yr_runtime
         yr::facial
         yr::inspector
         yr::level_gen
+        yr::prefab
         yr::world_stream
         glaze::glaze
         yr_compiler_options

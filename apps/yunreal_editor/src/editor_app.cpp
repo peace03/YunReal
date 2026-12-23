@@ -47,7 +47,7 @@ bool merge_emoji_font(ImGuiIO& io, const std::filesystem::path& font_path, f32 p
     cfg.MergeMode = true;
     cfg.OversampleH = 1;
     cfg.OversampleV = 1;
-    cfg.FontBuilderFlags |= ImGuiFreeTypeBuilderFlags_LoadColor;
+    cfg.FontLoaderFlags |= ImGuiFreeTypeBuilderFlags_LoadColor;
     const std::string utf8_path = font_path.generic_string();
     return io.Fonts->AddFontFromFileTTF(utf8_path.c_str(), pixel_size, &cfg, kEmojiRanges) !=
            nullptr;

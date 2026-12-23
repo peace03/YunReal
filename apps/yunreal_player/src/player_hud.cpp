@@ -210,7 +210,12 @@ bool PlayerHudOverlay::font_has_glyph(char32_t codepoint) const {
     }
     ScopedImGuiContext scope(context_);
     const ImFontAtlas* atlas = ImGui::GetIO().Fonts;
-    return !atlas->Fonts.empty() && atlas->Fonts[0]->FindGlyphNoFallback(static_cast<ImWchar>(codepoint)) != nullptr;
+    if (atlas->Fonts.empty()) {
+        return false;
+    }
+    ImFont* font = atlas->Fonts[0];
+    ImFontBaked* baked = font->GetFontBaked(font->LegacySize);
+    return baked != nullptr && baked->FindGlyphNoFallback(static_cast<ImWchar>(codepoint)) != nullptr;
 }
 
 void PlayerHudOverlay::request_glyphs(u32 width, u32 height, f32 scale) {
