@@ -1,0 +1,59 @@
+{
+ "name": "goblin",
+ "description": "Small nasty chatter (tract 11 cm).",
+ "keywords": [
+  "goblin",
+  "imp",
+  "chatter"
+ ],
+ "seconds": 0.75,
+ "tract_cm": 11,
+ "open_quotient": 0.45,
+ "jitter": 0.04,
+ "shimmer": 0.15,
+ "subharmonic": 0.35,
+ "growl": 0.45,
+ "growl_hz": 48,
+ "drive": 1.2,
+ "keys": [
+  {
+   "at": 0,
+   "f0": 210,
+   "vowel": "i",
+   "gain": 0.2
+  },
+  {
+   "at": 0.1,
+   "f0": 300,
+   "vowel": "e"
+  },
+  {
+   "at": 0.28,
+   "f0": 220,
+   "vowel": "m",
+   "gain": 0.25
+  },
+  {
+   "at": 0.4,
+   "f0": 340,
+   "vowel": "a"
+  },
+  {
+   "at": 0.58,
+   "f0": 230,
+   "vowel": "m",
+   "gain": 0.25
+  },
+  {
+   "at": 0.7,
+   "f0": 290,
+   "vowel": "i"
+  },
+  {
+   "at": 1,
+   "f0": 180,
+   "vowel": "schwa",
+   "gain": 0.03
+  }
+ ]
+}

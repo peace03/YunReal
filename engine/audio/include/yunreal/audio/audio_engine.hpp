@@ -4,6 +4,7 @@
 #include "yunreal/audio/backend.hpp"
 #include "yunreal/audio/mixer_config.hpp"
 #include "yunreal/audio/sound_cue.hpp"
+#include "yunreal/audio/steam_audio.hpp"
 #include "yunreal/core/handle.hpp"
 #include "yunreal/core/result.hpp"
 #include "yunreal/core/types.hpp"
@@ -49,6 +50,11 @@ struct AudioOptions {
     /// Bus mixer (Phase G3-b): buses, ducking, snapshots, SoundCue, dynamic music and a true-peak
     /// limiter. Once on it stays on until shutdown(); a "cue:" clip switches it on by itself.
     bool mixer = false;
+    /// Steam Audio (steam_audio.hpp; YR_ENABLE_STEAM_AUDIO builds only, turns the mixer on). The HRTF
+    /// replaces the built-in one of binaural voices; the reverb ("trace" or a file baked by
+    /// audio.bake_reverb) replaces ReverbZones and the geometric reverb.
+    bool steam_hrtf = false;
+    std::string steam_reverb;
 };
 struct AudioEngineDesc {
     AudioBackend backend = AudioBackend::Default;
@@ -218,6 +224,10 @@ public:
     void set_cue_loader(std::string scheme, CuePcmLoader loader);
     /// Cue id -> file, for hot reload.
     [[nodiscard]] const std::vector<std::pair<std::string, std::filesystem::path>>& loaded_cue_files() const noexcept;
+    /// Bakes the reverb of the geometry the acoustics see (box Colliders and static meshes of `world`).
+    /// Blocks for the whole bake; game thread.
+    [[nodiscard]] Result<SteamBake> bake_reverb(ecs::World& world, const SteamBakeDesc& desc);
+    [[nodiscard]] SteamAudioStats steam_stats() const; ///< zeros while Steam Audio is off
     [[nodiscard]] BackendStats backend_stats() const;
     [[nodiscard]] const char* backend_name() const;
 

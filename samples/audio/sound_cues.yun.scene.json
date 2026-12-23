@@ -1,0 +1,169 @@
+{
+ "$schema": "../../schemas/yun.scene.schema.json",
+ "version": "1.0",
+ "settings": {
+  "fixed_dt": 0.016666667,
+  "seed": 42,
+  "render_graph": "shaders/rdg/default_pbr.yun.rdg.json",
+  "gravity": [
+   0,
+   -9.81,
+   0
+  ]
+ },
+ "entities": [
+  {
+   "id": "camera",
+   "name": "camera",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      1.7,
+      6
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Camera": {
+     "fov_deg": 60.0,
+     "near_plane": 0.1,
+     "far_plane": 200.0,
+     "primary": true
+    },
+    "AudioListener": {
+     "active": true,
+     "master_volume": 1.0,
+     "mixer": true,
+     "binaural": true
+    }
+   }
+  },
+  {
+   "id": "sun",
+   "name": "sun",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      10,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "DirectionalLight": {
+     "color": [
+      1,
+      0.96,
+      0.9
+     ],
+     "intensity_lux": 90000.0,
+     "cast_shadows": true
+    }
+   }
+  },
+  {
+   "id": "explosion",
+   "name": "explosion",
+   "components": {
+    "Transform": {
+     "position": [
+      -8,
+      0,
+      -10
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "AudioSource": {
+     "clip": "cue:cues/explosion.cue.json",
+     "volume": 1.0,
+     "play_on_start": true
+    }
+   }
+  },
+  {
+   "id": "beast",
+   "name": "beast",
+   "components": {
+    "Transform": {
+     "position": [
+      8,
+      1,
+      -4
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "AudioSource": {
+     "clip": "cue:cues/beast_roar.cue.json",
+     "volume": 1.0,
+     "play_on_start": true
+    }
+   }
+  },
+  {
+   "id": "wind",
+   "name": "wind",
+   "components": {
+    "Transform": {
+     "position": [
+      0,
+      3,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "AudioSource": {
+     "clip": "proc:wind",
+     "volume": 0.4,
+     "looping": true,
+     "play_on_start": true,
+     "bus": "ambient"
+    }
+   }
+  }
+ ]
+}

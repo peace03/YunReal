@@ -345,6 +345,7 @@ void Mixer::begin_block() {
     m.stats.voices.store(voices - virtual_voices, std::memory_order_relaxed);
     m.stats.virtual_voices.store(virtual_voices, std::memory_order_relaxed);
     s.trigger_acc.fill(0.0);
+    s.reverb_send.fill(0.0f);
     s.out_acc.fill(0.0);
 }
 
@@ -359,11 +360,15 @@ void Mixer::process_bus(Bus bus, bool spatial, f32* samples) {
     run_strip(s.strips[b][spatial ? 1 : 0], dsp::db_to_gain(s.now.gain_db[b] + s.duck_db[b]) * s.user_volume[b],
               std::exp(s.now.lowpass_hz[b]), s.rate, samples);
     for (u32 i = 0; i < kMixBlock * 2; ++i) s.out_acc[b] += static_cast<f64>(samples[i]) * samples[i];
+    if (spatial) {
+        for (u32 i = 0; i < kMixBlock; ++i) s.reverb_send[i] += 0.5f * (samples[i * 2] + samples[i * 2 + 1]);
+    }
 }
 
 void Mixer::finish_block(f32* samples) {
     Impl& m = *impl_;
     RenderState& s = *m.r;
+    if (IReverbRenderer* reverb = m.reverb.load(std::memory_order_acquire)) reverb->process_reverb(s.reverb_send.data(), samples);
     run_strip(s.master, dsp::db_to_gain(s.now.gain_db[0] + s.duck_db[0]) * s.user_volume[0],
               std::exp(s.now.lowpass_hz[0]), s.rate, samples);
     s.limiter.process(samples, kMixBlock);

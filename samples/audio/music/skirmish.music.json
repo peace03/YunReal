@@ -1,0 +1,69 @@
+{
+ "name": "skirmish",
+ "bpm": 120,
+ "beats_per_bar": 4,
+ "target_lufs": -18,
+ "stems": [
+  {
+   "name": "pad",
+   "range": [
+    0,
+    0,
+    1,
+    1
+   ]
+  },
+  {
+   "name": "pulse",
+   "range": [
+    0.3,
+    0.6,
+    1,
+    1
+   ]
+  },
+  {
+   "name": "lead",
+   "range": [
+    0.7,
+    0.95,
+    1,
+    1
+   ]
+  }
+ ],
+ "segments": [
+  {
+   "name": "explore",
+   "bars": 2,
+   "clips": [
+    "tone:110?s=4",
+    "tone:220?s=4",
+    "tone:330?s=4"
+   ]
+  },
+  {
+   "name": "combat",
+   "bars": 2,
+   "clips": [
+    "tone:98?s=4",
+    "tone:196?s=4",
+    "tone:392?s=4"
+   ]
+  }
+ ],
+ "transitions": [
+  {
+   "from": "*",
+   "to": "combat",
+   "quantize": "beat",
+   "fade_ms": 40
+  },
+  {
+   "from": "combat",
+   "to": "explore",
+   "quantize": "segment",
+   "fade_ms": 200
+  }
+ ]
+}

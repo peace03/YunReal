@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <fstream>
 #include <limits>
+#include <memory>
 #include <string>
 #include <string_view>
 
@@ -369,4 +370,23 @@ TEST_CASE("Audio master volume scales the whole mix and survives re-initialize",
     REQUIRE(engine.play_tone(440.0f, 5.0f).has_value());
     const double quarter = rms_of(*engine.render_pcm(4800)).left;
     CHECK(std::abs(quarter / full - 0.25) < 0.05);
+}
+
+TEST_CASE("AudioEngine: a long render consumes a spatial voice once (Phase G3-b)", "[audio]") {
+    struct Ramp final : SynthVoice {
+        u32 pos = 0;
+        u32 render(f32* mono, u32 frames) override {
+            for (u32 i = 0; i < frames; ++i) mono[i] = static_cast<f32>(pos + i) / 48000.0f;
+            pos += frames;
+            return frames;
+        }
+    };
+    AudioEngine engine;
+    REQUIRE(engine.initialize({.backend = AudioBackend::Null}).has_value());
+    engine.set_clip_synthesizer("ramp", [](std::string_view, u32) -> Result<std::unique_ptr<SynthVoice>> { return std::make_unique<Ramp>(); });
+    REQUIRE(engine.play_clip("ramp:x").has_value());
+    auto pcm = engine.render_pcm(9600); // was: the dry and the reverb path each pulled 9600 frames
+    REQUIRE(pcm.has_value());
+    CHECK(std::abs(pcm->samples[0]) < 0.001f);
+    CHECK(std::abs(pcm->samples[2 * 9599] - 9599.0f / 48000.0f) < 0.002f);
 }

@@ -50,7 +50,8 @@ target_link_libraries(yr_ai_bridge
 
 # Item 215 (Phase E5): audio generation tools only when yr_audio_gen is built (YR_ENABLE_AUDIO_GEN).
 if(TARGET yr::audio_gen)
-    target_sources(yr_ai_bridge PRIVATE src/mcp_audio_gen_tools.cpp src/mcp_audio_gen_v2_tools.cpp)
+    target_sources(yr_ai_bridge PRIVATE src/mcp_audio_gen_tools.cpp src/mcp_audio_gen_v2_tools.cpp
+        src/mcp_audio_vocal_tool.cpp)
     target_link_libraries(yr_ai_bridge PRIVATE yr::audio_gen)
 endif()
 

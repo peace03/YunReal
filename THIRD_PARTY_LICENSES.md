@@ -1174,9 +1174,9 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## mackron/miniaudio 0.11.25 — MIT No Attribution(퍼블릭 도메인과 이중 라이선스)
+## mackron/miniaudio 0.11.26 — MIT No Attribution(퍼블릭 도메인과 이중 라이선스)
 
-- 저장소: https://github.com/mackron/miniaudio (태그 `0.11.25`)
+- 저장소: https://github.com/mackron/miniaudio (태그 `0.11.26`)
 - 저작권: Copyright 2025 David Reid
 - 사용 범위: `yr_audio`가 단일 헤더 오디오 백엔드로 씁니다. 고지 의무는 없지만 출처를 남깁니다. 소스 수정은 없습니다.
 
@@ -1231,6 +1231,314 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## ValveSoftware/steam-audio v4.8.1 — Apache License 2.0 (빌드 옵션 `YR_ENABLE_STEAM_AUDIO`, 기본 꺼짐)
+
+- 저장소: https://github.com/ValveSoftware/steam-audio (태그 `v4.8.1`, `core/`만 사용). Copyright 2017-2023 Valve Corporation. 라이선스 전문: https://github.com/ValveSoftware/steam-audio/blob/v4.8.1/LICENSE.md 와 https://www.apache.org/licenses/LICENSE-2.0
+- 사용 범위: Phase G3-b. `cmake/SteamAudio.cmake`가 `core/`를 **소스에서** 정적 라이브러리로 빌드하고 `yr_audio`가 PRIVATE로 링크합니다. 소스 수정은 없습니다. 배포되는 공식 `phonon.dll`은 Intel IPP(Intel Simplified Software License, OSI 승인 라이선스 아님)를 포함하므로 쓰지 않습니다. IPP·Embree·RadeonRays·TrueAudio Next·MKL·FFTS·MySOFA는 컴파일도 링크도 하지 않습니다(`cmake/steam_audio/mysofa.h`는 우리가 쓴 빈 대체 헤더).
+- 상표: "Steam Audio"는 Valve의 상표이며 이 고지는 출처 표시만을 위한 것입니다.
+
+### 함께 들어가는 CIPIC HRTF Database (내장 기본 HRTF, 피험자 124)
+
+상업 이용을 포함한 모든 용도로 쓸 수 있고, 아래 고지를 유지해야 합니다.
+
+```text
+Sponsorship
+
+  This work was supported by the National Science Foundation under Grants
+  IRI-9619339 and ITR-0086075. Any opinions, findings and conclusions or
+  recommendations expressed in this material are those of the authors, and
+  do not necessarily reflect the views of the National Science Foundation.
+
+Copyright
+
+Copyright (c) 2001 The Regents of the University of California. All Rights Reserved
+
+Disclaimer
+
+THE REGENTS OF THE UNIVERSITY OF CALIFORNIA MAKE NO REPRESENTATION OR
+WARRANTIES WITH RESPECT TO THE CONTENTS HEREOF AND SPECIFICALLY DISCLAIM ANY
+IMPLIED WARRANTIES OR MERCHANTABILITY OR FITNESS FOR ANY PARTICULAR PURPOSE.
+
+Further, the Regents of the University of California reserve the right to
+revise this software and/or documentation and to make changes from time to
+time in the content hereof without obligation of the Regents of the University
+of California to notify any person of such revision or change.
+
+Use of Materials
+
+The Regents of the University of California hereby grant users permission to
+reproduce and/or use materials available therein for any purpose- educational,
+research or commercial. However, each reproduction of any part of the
+materials must include the copyright notice, if it is present.
+
+In addition, as a courtesy, if these materials are used in published research,
+this use should be acknowledged in the publication. If these materials are
+used in the development of commercial products, the Regents of the University
+of California request that written acknowledgment of such use be sent to:
+
+     CIPIC- Center for Image Processing and Integrated Computing
+     University of California
+     1 Shields Avenue
+     Davis, CA 95616-8553
+```
+
+### 함께 들어가는 Google Spherical Harmonics Library — Apache License 2.0
+
+```text
+Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "[]"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright [yyyy] [name of copyright owner]
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+```
+
+## marton78/pffft (커밋 e0bf595c98ded55cc457a371c1b29c8cab552628) — BSD 유사(FFTPACK 라이선스)
+
+- 저장소: https://github.com/marton78/pffft
+- 사용 범위: Phase G3-b, `YR_ENABLE_STEAM_AUDIO`일 때 Steam Audio의 FFT. 단정밀도 `pffft.c`·`pffft_common.c`만 컴파일합니다. 소스 수정은 없습니다.
+
+아래는 그 저장소의 `LICENSE.txt` 전문입니다.
+
+```text
+Copyright (c) 2020  Dario Mambro ( dario.mambro@gmail.com )
+Copyright (c) 2019  Hayati Ayguen ( h_ayguen@web.de )
+Copyright (c) 2013  Julien Pommier ( pommier@modartt.com )
+
+Copyright (c) 2004 the University Corporation for Atmospheric
+Research ("UCAR"). All rights reserved. Developed by NCAR's
+Computational and Information Systems Laboratory, UCAR,
+www.cisl.ucar.edu.
+
+Redistribution and use of the Software in source and binary forms,
+with or without modification, is permitted provided that the
+following conditions are met:
+
+- Neither the names of NCAR's Computational and Information Systems
+Laboratory, the University Corporation for Atmospheric Research,
+nor the names of its sponsors or contributors may be used to
+endorse or promote products derived from this Software without
+specific prior written permission.  
+
+- Redistributions of source code must retain the above copyright
+notices, this list of conditions, and the disclaimer below.
+
+- Redistributions in binary form must reproduce the above copyright
+notice, this list of conditions, and the disclaimer below in the
+documentation and/or other materials provided with the
+distribution.
+
+THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING, BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE CONTRIBUTORS OR COPYRIGHT
+HOLDERS BE LIABLE FOR ANY CLAIM, INDIRECT, INCIDENTAL, SPECIAL,
+EXEMPLARY, OR CONSEQUENTIAL DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS WITH THE
+SOFTWARE.
+```
+
+## google/flatbuffers v1.12.0 — Apache License 2.0
+
+- 저장소: https://github.com/google/flatbuffers (태그 `v1.12.0`). 라이선스 전문: https://github.com/google/flatbuffers/blob/v1.12.0/LICENSE.txt
+- 사용 범위: Phase G3-b, `YR_ENABLE_STEAM_AUDIO`일 때 Steam Audio의 직렬화. `flatc`는 빌드 때만 실행하고 배포물에는 헤더 전용 런타임만 들어갑니다. 소스 수정은 없습니다.
 
 ## freetype/freetype VER-2-13-3 — FreeType License(FTL, GPLv2와 이중 라이선스, FTL 선택)
 
@@ -2199,6 +2507,11 @@ SOFTWARE.
 
 - 저장소: https://github.com/aquanox/SubsystemBrowserPlugin
 - 사용 범위: 항목 229 `engine/inspector`(`yr_inspector`)가 "카테고리별 서브시스템 레지스트리, 타입 메타데이터(읽기/쓰기·범위·열거형) 기반 실시간 속성 조회/수정" 설계 패턴만 참고해 C++23으로 처음부터 구현했습니다. Unreal 의존 코드는 가져오지 않았습니다.
+
+## OpenMOSS-Team/MOSS-SoundEffect-v2.0 — Apache License 2.0 (온디맨드 다운로드, 저장소·배포물 미포함)
+
+- 가중치: https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0 (`license: apache-2.0`, 게이트 없음, 커밋 `517659da401f2702565ddafda9379efc7ccfc6ab`). 코드: https://github.com/OpenMOSS/MOSS-TTS (Apache-2.0, 커밋 `6d24d68d3cb785c9ce8b627e18e1ae83c162c7f0`)
+- 사용 범위: Phase G3-b `pack:sfx-core`. `scripts/sfx_core_gen.py`가 오프라인에서만 효과음 코어 텍스처를 만듭니다. 엔진은 가중치를 읽지 않습니다. 학습 데이터는 모델카드 설명만 확인했고 독립 검증하지 않았습니다.
 
 ## ACE-Step 1.5(코드 ACE-Music/ACE-Step-1.5, 가중치 GGUF 변환본 Serveurperso/ACE-Step-1.5-GGUF 커밋 666ac70) — MIT License (온디맨드 다운로드, 저장소·배포물 미포함)
 

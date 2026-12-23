@@ -88,6 +88,7 @@ struct Voice {
     bool has_lpf = false;
     bool is_tone = false;
     bool alive = false;
+    u32 steam_slot = Mixer::kMaxInstances; // after the slots of the cues
     bool dying = false;  // mixer on: stop() fades out for a few ms before the slot is reused
     Bus mix_bus = Bus::Sfx;
     u32 generation = 1;
@@ -282,6 +283,7 @@ struct GameSide {
     };
     std::unordered_map<u64, bool> cue_requests; // set_ecs_voice_playing before the first gather
     bool mixer_failed = false;
+    bool steam_failed = false;
     f32 probe_timer = 0.0f;
     u32 probe_cursor = 0;
     std::unordered_map<u64, SourceMirror> sources;
@@ -366,6 +368,11 @@ struct AudioEngine::Impl {
     std::unique_ptr<IAudioBackend> device;
     std::unique_ptr<MixNodes, MixNodesDeleter> mix_nodes;
     std::unique_ptr<Mixer> mixer;
+    std::unique_ptr<SteamAudio> steam;     // calling thread; created once, freed after the graph
+    std::string steam_probe_file;          // calling thread
+    std::atomic<SteamAudio*> live_steam{nullptr};
+    std::atomic<IBinauralRenderer*> steam_hrtf{nullptr};
+    std::atomic<bool> steam_reverb_on{false};
     std::atomic<MixNodes*> routing{nullptr};
     std::atomic<Mixer*> live_mixer{nullptr};
     bool voices_routed = false; // applying thread
@@ -377,10 +384,14 @@ struct AudioEngine::Impl {
     Mixer* block_mixer = nullptr; // set while the graph is read for a mixer block
     std::array<f32, kMixBlock * 2> fifo{};
     u32 fifo_left = 0;
+    static constexpr u32 kGraphBlock = 480;  // miniaudio node cache; see render()
+    std::vector<f32> direct_fifo;            // mixer off: rest of the last block (sized in initialize())
+    u32 direct_left = 0;
 
     ~Impl() { shutdown(); }
 
     [[nodiscard]] Result<void> enable_mixer(const MixerDesc& d);
+    void update_steam(FrameInput& in); ///< calling thread: follows the options
     void render(f32* out, u32 frames); ///< render thread
     void route_to_bus(Voice& v);
     void sync_bus_routing();

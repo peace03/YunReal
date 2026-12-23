@@ -1,0 +1,99 @@
+{
+ "name": "gunshot",
+ "group": "weapon",
+ "priority": 70,
+ "max_distance": 90,
+ "min_distance": 2,
+ "root": {
+  "type": "sequence",
+  "children": [
+   {
+    "type": "layer",
+    "children": [
+     {
+      "type": "wave",
+      "clip": "tone:70?s=0.12",
+      "role": "sub",
+      "lufs": -22,
+      "pitch_jitter_st": 1
+     },
+     {
+      "type": "random",
+      "children": [
+       {
+        "type": "wave",
+        "clip": "sfx2:gunshot?seed=1&v21=1",
+        "role": "transient",
+        "seed": 1
+       },
+       {
+        "type": "wave",
+        "clip": "sfx2:gunshot?seed=2&v21=1",
+        "role": "transient",
+        "seed": 2
+       },
+       {
+        "type": "wave",
+        "clip": "sfx2:gunshot?seed=3&v21=1",
+        "role": "transient",
+        "seed": 3
+       },
+       {
+        "type": "wave",
+        "clip": "sfx2:gunshot?seed=4&v21=1",
+        "role": "transient",
+        "seed": 4
+       }
+      ],
+      "no_repeat": 2,
+      "volume_jitter_db": 1,
+      "pitch_jitter_st": 1
+     },
+     {
+      "type": "wave",
+      "clip": "sfxcore:gunshot_core|sfx2:gunshot?seed=8",
+      "role": "core",
+      "volume_db": -5,
+      "jitter_ms": [
+       0.3,
+       1
+      ],
+      "volume_jitter_db": 1.5,
+      "pitch_jitter_st": 1.5
+     }
+    ]
+   },
+   {
+    "type": "random",
+    "children": [
+     {
+      "type": "wave",
+      "clip": "sfx2:casing_drop?seed=1",
+      "role": "tail",
+      "seed": 1
+     },
+     {
+      "type": "wave",
+      "clip": "sfx2:casing_drop?seed=2",
+      "role": "tail",
+      "seed": 2
+     },
+     {
+      "type": "wave",
+      "clip": "sfx2:casing_drop?seed=3",
+      "role": "tail",
+      "seed": 3
+     }
+    ],
+    "no_repeat": 1,
+    "delay_ms": 320,
+    "jitter_ms": [
+     0,
+     80
+    ],
+    "volume_db": -14,
+    "pitch_jitter_st": 2
+   }
+  ]
+ }
+}

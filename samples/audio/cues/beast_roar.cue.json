@@ -1,0 +1,59 @@
+{
+ "name": "beast_roar",
+ "group": "creature",
+ "priority": 80,
+ "max_distance": 80,
+ "min_distance": 2,
+ "bus": "sfx",
+ "root": {
+  "type": "layer",
+  "children": [
+   {
+    "type": "random",
+    "children": [
+     {
+      "type": "wave",
+      "clip": "formant:beast_roar?seed=1",
+      "role": "body",
+      "seed": 1
+     },
+     {
+      "type": "wave",
+      "clip": "formant:beast_roar?seed=2",
+      "role": "body",
+      "seed": 2
+     },
+     {
+      "type": "wave",
+      "clip": "formant:beast_roar?seed=3",
+      "role": "body",
+      "seed": 3
+     }
+    ],
+    "no_repeat": 1,
+    "volume_jitter_db": 1.5,
+    "pitch_jitter_st": 1.5
+   },
+   {
+    "type": "wave",
+    "clip": "sfxcore:beast_growl|formant:beast_growl?seed=5",
+    "role": "core",
+    "volume_db": -4,
+    "delay_ms": 60,
+    "jitter_ms": [
+     0.3,
+     3
+    ],
+    "volume_jitter_db": 1.5,
+    "pitch_jitter_st": 1.5
+   },
+   {
+    "type": "wave",
+    "clip": "tone:42?s=0.9",
+    "role": "sub",
+    "lufs": -26,
+    "delay_ms": 120
+   }
+  ]
+ }
+}

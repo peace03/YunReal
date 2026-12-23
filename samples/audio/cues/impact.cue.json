@@ -1,0 +1,205 @@
+{
+ "name": "impact",
+ "group": "impact",
+ "priority": 40,
+ "max_distance": 40,
+ "params": [
+  {
+   "name": "speed",
+   "value": 4,
+   "smoothing_ms": 15
+  }
+ ],
+ "root": {
+  "type": "blend",
+  "param": "speed",
+  "children": [
+   {
+    "type": "switch",
+    "param": "material",
+    "range": [
+     0,
+     0,
+     2,
+     5
+    ],
+    "children": [
+     {
+      "type": "wave",
+      "clip": "modal:metal?impulse=1.5&speed=1",
+      "role": "body",
+      "when": "metal",
+      "volume_db": -8
+     },
+     {
+      "type": "wave",
+      "clip": "modal:wood?impulse=1.5&speed=1",
+      "role": "body",
+      "when": "wood",
+      "volume_db": -8
+     },
+     {
+      "type": "wave",
+      "clip": "modal:stone?impulse=1.5&speed=1",
+      "role": "body",
+      "when": "",
+      "volume_db": -8
+     }
+    ]
+   },
+   {
+    "type": "switch",
+    "param": "material",
+    "range": [
+     2,
+     5,
+     100,
+     100
+    ],
+    "children": [
+     {
+      "type": "layer",
+      "children": [
+       {
+        "type": "random",
+        "children": [
+         {
+          "type": "wave",
+          "clip": "modal:metal?impulse=12&speed=4&seed=1",
+          "role": "body",
+          "seed": 1,
+          "when": ""
+         },
+         {
+          "type": "wave",
+          "clip": "modal:metal?impulse=12&speed=4&seed=2",
+          "role": "body",
+          "seed": 2,
+          "when": ""
+         },
+         {
+          "type": "wave",
+          "clip": "modal:metal?impulse=12&speed=4&seed=3",
+          "role": "body",
+          "seed": 3,
+          "when": ""
+         }
+        ],
+        "no_repeat": 1,
+        "volume_jitter_db": 1.5,
+        "pitch_jitter_st": 1.5
+       },
+       {
+        "type": "wave",
+        "clip": "sfxcore:metal_impact|sfx2:metal_scrape",
+        "role": "core",
+        "volume_db": -6,
+        "jitter_ms": [
+         0.3,
+         2
+        ],
+        "volume_jitter_db": 1.5,
+        "pitch_jitter_st": 1.5
+       }
+      ],
+      "when": "metal"
+     },
+     {
+      "type": "layer",
+      "children": [
+       {
+        "type": "random",
+        "children": [
+         {
+          "type": "wave",
+          "clip": "modal:wood?impulse=12&speed=4&seed=1",
+          "role": "body",
+          "seed": 1,
+          "when": ""
+         },
+         {
+          "type": "wave",
+          "clip": "modal:wood?impulse=12&speed=4&seed=2",
+          "role": "body",
+          "seed": 2,
+          "when": ""
+         },
+         {
+          "type": "wave",
+          "clip": "modal:wood?impulse=12&speed=4&seed=3",
+          "role": "body",
+          "seed": 3,
+          "when": ""
+         }
+        ],
+        "no_repeat": 1,
+        "volume_jitter_db": 1.5,
+        "pitch_jitter_st": 1.5
+       },
+       {
+        "type": "wave",
+        "clip": "sfxcore:wood_break|sfx2:hit",
+        "role": "core",
+        "volume_db": -6,
+        "jitter_ms": [
+         0.3,
+         2
+        ],
+        "volume_jitter_db": 1.5,
+        "pitch_jitter_st": 1.5
+       }
+      ],
+      "when": "wood"
+     },
+     {
+      "type": "layer",
+      "children": [
+       {
+        "type": "random",
+        "children": [
+         {
+          "type": "wave",
+          "clip": "modal:stone?impulse=12&speed=4&seed=1",
+          "role": "body",
+          "seed": 1,
+          "when": ""
+         },
+         {
+          "type": "wave",
+          "clip": "modal:stone?impulse=12&speed=4&seed=2",
+          "role": "body",
+          "seed": 2,
+          "when": ""
+         },
+         {
+          "type": "wave",
+          "clip": "modal:stone?impulse=12&speed=4&seed=3",
+          "role": "body",
+          "seed": 3,
+          "when": ""
+         }
+        ],
+        "no_repeat": 1,
+        "volume_jitter_db": 1.5,
+        "pitch_jitter_st": 1.5
+       },
+       {
+        "type": "wave",
+        "clip": "sfxcore:stone_crumble|sfx2:hit",
+        "role": "core",
+        "volume_db": -6,
+        "jitter_ms": [
+         0.3,
+         2
+        ],
+        "volume_jitter_db": 1.5,
+        "pitch_jitter_st": 1.5
+       }
+      ],
+      "when": ""
+     }
+    ]
+   }
+  ]
+ }
+}

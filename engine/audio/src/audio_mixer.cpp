@@ -112,9 +112,26 @@ void AudioEngine::Impl::sync_bus_routing() {
 
 void AudioEngine::Impl::render(f32* out, u32 frames) {
     Mixer* mx = live_mixer.load(std::memory_order_acquire);
-    if (mx == nullptr) {
-        (void)ma_engine_read_pcm_frames(&engine, out, frames, nullptr);
-        return;
+    // Spatial voices split into a dry and a reverb path. miniaudio caches 480 frames of the split, and a branch
+    // attached while playing (early reflections) lags by one read: a longer read pulls the voice twice and a
+    // changing length tears that branch. So the graph is always read in whole blocks of 480.
+    const usize ch = desc.channels;
+    while (frames > 0 && (mx == nullptr || direct_left > 0)) { // leftovers go out before the mixer takes over
+        if (direct_left == 0) {
+            if (frames >= kGraphBlock) { // the usual device period: no copy
+                (void)ma_engine_read_pcm_frames(&engine, out, kGraphBlock, nullptr);
+                out += kGraphBlock * ch;
+                frames -= kGraphBlock;
+                continue;
+            }
+            (void)ma_engine_read_pcm_frames(&engine, direct_fifo.data(), kGraphBlock, nullptr);
+            direct_left = kGraphBlock;
+        }
+        const u32 n = (std::min)(frames, direct_left);
+        std::copy_n(direct_fifo.data() + (kGraphBlock - direct_left) * ch, n * ch, out);
+        out += n * ch;
+        frames -= n;
+        direct_left -= n;
     }
     const dsp::ScopedFlushDenormals ftz;
     while (frames > 0) {
@@ -211,6 +228,7 @@ void AudioEngine::Impl::update_mixer(FrameInput& in) {
     const ListenerState& l = in.listener_found ? in.listener : game_listener;
     game_listener = l;
     mixer->set_listener(l.position, l.forward, l.up, in.options.binaural);
+    if (steam && !in.options.steam_reverb.empty()) steam->set_listener(l.position, l.forward, l.up);
     in.cue_probes.clear();
     if (!in.full || (!in.options.acoustics && !occlusion_query)) return;
     game.probe_timer += in.dt;
@@ -226,6 +244,37 @@ void AudioEngine::Impl::update_mixer(FrameInput& in) {
         mixer->set_occlusion(p.id, {.gain = dsp::db_to_gain(-12.0f * occ), .lowpass_hz = 20000.0f * std::pow(0.04f, occ)});
     }
     in.cue_probes.clear();
+}
+
+void AudioEngine::Impl::update_steam(FrameInput& in) {
+    const AudioOptions& o = in.options;
+    const bool reverb = !o.steam_reverb.empty();
+    if (!mixer || (!steam && !o.steam_hrtf && !reverb) || game.steam_failed) return;
+    const auto fail = [&](const Error& e) {
+        game.steam_failed = true; // reported once; the built-in renderers go on
+        log_error("Steam Audio: " + e.message + (e.detail.empty() ? "" : " " + e.detail));
+    };
+    if (!steam) {
+        auto s = SteamAudio::create({.sample_rate = desc.sample_rate, .slots = Mixer::kMaxInstances + desc.max_voices, .reverb = true});
+        if (!s) return fail(s.error());
+        steam = std::move(*s);
+        live_steam.store(steam.get(), std::memory_order_release);
+        game.geometry_hash = 0; // send the geometry (again)
+        game.geometry_check = 0;
+    }
+    IBinauralRenderer* hrtf = o.steam_hrtf ? steam.get() : nullptr;
+    if (steam_hrtf.exchange(hrtf) != hrtf) mixer->set_binaural_renderer(hrtf);
+    if (reverb && o.steam_reverb != steam_probe_file) {
+        steam_probe_file = o.steam_reverb;
+        std::vector<u8> data;
+        if (o.steam_reverb != "trace") {
+            std::ifstream file(resolve(o.steam_reverb), std::ios::binary);
+            data.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+            if (data.empty()) log_error("Steam Audio: baked reverb '" + o.steam_reverb + "' not found; tracing instead.");
+        }
+        if (auto r = steam->load_probes(data); !r) return fail(r.error());
+    }
+    if (steam_reverb_on.exchange(reverb) != reverb) mixer->set_reverb_renderer(reverb ? steam.get() : nullptr);
 }
 
 void AudioEngine::Impl::update_cue_paths(const FrameInput& in) {
@@ -265,6 +314,8 @@ void AudioEngine::set_cue_loader(std::string scheme, CuePcmLoader loader) {
     if (impl_->mixer) impl_->mixer->set_loader(scheme, loader);
     impl_->cue_loaders[std::move(scheme)] = std::move(loader);
 }
+
+SteamAudioStats AudioEngine::steam_stats() const { return impl_->steam ? impl_->steam->stats() : SteamAudioStats{}; }
 
 BackendStats AudioEngine::backend_stats() const { return impl_->device ? impl_->device->stats() : BackendStats{}; }
 const char* AudioEngine::backend_name() const { return impl_->device ? impl_->device->name() : "none"; }

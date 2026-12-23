@@ -610,6 +610,11 @@ endif()
 # from the DLL search path, so a different C:\Windows\System32\onnxruntime.dll cannot be picked up),
 # hence there is no import library link here.
 # ---------------------------------------------------------------------------
+option(YR_ENABLE_STEAM_AUDIO "Build Steam Audio 4.8.1 from source: HRTF, simulated and baked reverb (Phase G3-b)" OFF)
+if(YR_ENABLE_STEAM_AUDIO AND YR_ENABLE_PHASE3_SUBSYSTEMS)
+    include("${CMAKE_CURRENT_LIST_DIR}/SteamAudio.cmake")
+endif()
+
 option(YR_ENABLE_AUDIO_GEN "Build yr_audio_gen: ONNX Runtime TTS, procedural SFX, WAV gate (item 215)" OFF)
 function(yr_add_onnxruntime)
     if(NOT WIN32)

@@ -63,6 +63,8 @@ struct ListenerParams {
     std::optional<bool> binaural;
     std::optional<u32> acoustic_rays;
     std::optional<bool> mixer;
+    std::optional<bool> steam_audio;
+    std::optional<std::string> steam_reverb;
 };
 
 struct ListenerResponse {
@@ -73,6 +75,8 @@ struct ListenerResponse {
     bool binaural = false;
     u32 acoustic_rays = 16;
     bool mixer = false;
+    bool steam_audio = false;
+    std::string steam_reverb;
 };
 
 struct PreviewParams {
@@ -191,9 +195,11 @@ void register_audio_tools(IMcpToolRegistry& registry, const McpEngineHooks& hook
                            "thread + lazy voices), acoustics (ray-traced occlusion / diffraction / early "
                            "reflections / geometric reverb over static box Colliders), binaural (HRTF headphones), "
                            "acoustic_rays (4-64), mixer (bus mixer: ducking, snapshots, SoundCue clips \"cue:<name>\", "
-                           "-1 dBTP limiter; stays on until the engine restarts). All off by default.",
+                           "-1 dBTP limiter; stays on until the engine restarts), steam_audio (measured HRTF for binaural voices) and "
+                           "steam_reverb (\"trace\" or a file written by audio.bake_reverb; \"\" = off), both only in "
+                           "YR_ENABLE_STEAM_AUDIO builds. All off by default.",
             .input_schema_json =
-                R"({"type":"object","properties":{"async_pipeline":{"type":"boolean"},"acoustics":{"type":"boolean"},"binaural":{"type":"boolean"},"acoustic_rays":{"type":"integer","minimum":4,"maximum":64},"mixer":{"type":"boolean"}}})",
+                R"({"type":"object","properties":{"async_pipeline":{"type":"boolean"},"acoustics":{"type":"boolean"},"binaural":{"type":"boolean"},"acoustic_rays":{"type":"integer","minimum":4,"maximum":64},"mixer":{"type":"boolean"},"steam_audio":{"type":"boolean"},"steam_reverb":{"type":"string"}}})",
         },
         [&world, hooks](std::string_view params_json) -> Result<std::string> {
             auto p = parse_params<ListenerParams>(params_json.empty() ? "{}" : params_json, "audio.configure_listener");
@@ -211,13 +217,17 @@ void register_audio_tools(IMcpToolRegistry& registry, const McpEngineHooks& hook
             if (p->binaural) l.binaural = *p->binaural;
             if (p->acoustic_rays) l.acoustic_rays = std::clamp(*p->acoustic_rays, 4u, 64u);
             if (p->mixer) l.mixer = *p->mixer;
+            if (p->steam_audio) l.steam_audio = *p->steam_audio;
+            if (p->steam_reverb) l.steam_reverb = *p->steam_reverb;
             target.set<ecs::AudioListener>(l);
             auto out = to_json(ListenerResponse{.entity = std::string(target.name().c_str()),
                                                 .async_pipeline = l.async_pipeline,
                                                 .acoustics = l.acoustics,
                                                 .binaural = l.binaural,
                                                 .acoustic_rays = l.acoustic_rays,
-                                                .mixer = l.mixer});
+                                                .mixer = l.mixer,
+                                                .steam_audio = l.steam_audio,
+                                                .steam_reverb = l.steam_reverb});
             if (out && hooks.on_live_sync) hooks.on_live_sync("audio.configure_listener", *out);
             return out;
         });

@@ -571,6 +571,7 @@ struct EngineRuntime::Impl {
     void register_coro_tools(ai_bridge::IMcpToolRegistry& registry);
     [[nodiscard]] coro::Scheduler& coro_scheduler(); ///< creates coro_rt on the first use
     void register_facial_tools(ai_bridge::IMcpToolRegistry& registry);
+    void register_audio_tools(ai_bridge::IMcpToolRegistry& registry); ///< runtime_audio_mcp.cpp
     // Item 229 (Phase F3-A): modular room-door level generator & subsystem inspector (lazy, zero-cost when off).
     struct InspectorRuntime;
     struct InspectorRuntimeDeleter {

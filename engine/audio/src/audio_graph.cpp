@@ -155,6 +155,8 @@ void AudioEngine::Impl::route_voice(Voice& v, const VoiceDesc& d) {
         auto node = std::unique_ptr<HrtfNode, HrtfDeleter>(new HrtfNode{});
         if (hrtf_node_init(graph, desc.sample_rate, node.get()) == MA_SUCCESS) {
             ma_node_attach_output_bus(&node->base, 0, &bus->splitter, 0);
+            node->external = &steam_hrtf;
+            node->slot = v.steam_slot;
             target = &node->base;
             v.hrtf = std::move(node);
         } else {
@@ -274,6 +276,7 @@ void AudioEngine::Impl::update_reverb(const FrameInput& in, f32 dt) {
         log_lp += w * std::log(std::lerp(12000.0f, 2500.0f, std::clamp(room.absorption, 0.0f, 1.0f)));
         total += w;
     }
+    if (steam_reverb_on.load(std::memory_order_relaxed)) target.wet = target.early_gain = 0.0f; // replaced
     update_early_reflections();
     if (total > 0.0f) { // outside every zone: keep the tone, only fade the sends
         target.decay_s = decay / total;
@@ -318,7 +321,7 @@ void AudioEngine::Impl::update_early_reflections() {
     if (!bus || !bus->er_ok) {
         return;
     }
-    const bool on = acoustics_on() && room_valid;
+    const bool on = acoustics_on() && room_valid && !steam_reverb_on.load(std::memory_order_relaxed);
     EarlyReflectionNode::Taps taps;
     if (on) {
         Vec3 right = glm::cross(listener.forward, listener.up);

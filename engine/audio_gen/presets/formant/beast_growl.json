@@ -1,0 +1,47 @@
+{
+ "name": "beast_growl",
+ "description": "Low sustained growl of a large animal (tract 32 cm).",
+ "keywords": [
+  "growl",
+  "beast",
+  "wolf"
+ ],
+ "seconds": 1.8,
+ "tract_cm": 32,
+ "open_quotient": 0.5,
+ "jitter": 0.06,
+ "shimmer": 0.25,
+ "subharmonic": 0.6,
+ "growl": 0.8,
+ "growl_hz": 27,
+ "drive": 1.6,
+ "keys": [
+  {
+   "at": 0,
+   "f0": 62,
+   "vowel": "m",
+   "breath": 0.12,
+   "gain": 0.15
+  },
+  {
+   "at": 0.2,
+   "f0": 72,
+   "vowel": "o",
+   "breath": 0.12,
+   "gain": 0.8
+  },
+  {
+   "at": 0.6,
+   "f0": 82,
+   "vowel": "schwa",
+   "breath": 0.15
+  },
+  {
+   "at": 1,
+   "f0": 58,
+   "vowel": "m",
+   "breath": 0.2,
+   "gain": 0.05
+  }
+ ]
+}

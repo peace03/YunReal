@@ -12,3 +12,8 @@ target_link_libraries(yr_audio
     PRIVATE
         miniaudio::miniaudio
 )
+
+if(YR_ENABLE_STEAM_AUDIO)
+    target_link_libraries(yr_audio PRIVATE yr::phonon)
+    target_compile_definitions(yr_audio PRIVATE YR_HAS_STEAM_AUDIO=1)
+endif()

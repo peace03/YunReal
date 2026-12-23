@@ -1,0 +1,54 @@
+{
+ "name": "death",
+ "description": "Collapsing breathy groan that ends in a sigh.",
+ "keywords": [
+  "death",
+  "dying",
+  "groan"
+ ],
+ "seconds": 1.5,
+ "tract_cm": 17.5,
+ "open_quotient": 0.65,
+ "jitter": 0.035,
+ "shimmer": 0.15,
+ "subharmonic": 0.25,
+ "growl": 0.35,
+ "growl_hz": 26,
+ "drive": 0.6,
+ "keys": [
+  {
+   "at": 0,
+   "f0": 210,
+   "vowel": "a",
+   "gain": 0.6
+  },
+  {
+   "at": 0.08,
+   "f0": 240,
+   "vowel": "a"
+  },
+  {
+   "at": 0.4,
+   "f0": 150,
+   "vowel": "o",
+   "breath": 0.1,
+   "gain": 0.8
+  },
+  {
+   "at": 0.7,
+   "f0": 85,
+   "vowel": "schwa",
+   "voiced": 0.6,
+   "breath": 0.3,
+   "gain": 0.5
+  },
+  {
+   "at": 1,
+   "f0": 60,
+   "vowel": "schwa",
+   "voiced": 0,
+   "breath": 0.35,
+   "gain": 0.03
+  }
+ ]
+}

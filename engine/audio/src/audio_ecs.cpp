@@ -215,6 +215,9 @@ Result<void> AudioEngine::Impl::apply(FrameInput& in) {
         tracer.reset();
         room_valid = false;
         stats.acoustic_triangles = geometry.triangle_count();
+        if (SteamAudio* s = live_steam.load(std::memory_order_acquire); s != nullptr && !in.options.steam_reverb.empty()) {
+            s->set_geometry(in.geometry_boxes, in.geometry_meshes ? *in.geometry_meshes : std::vector<AcousticMesh>{});
+        }
     }
     apply_commands(in);
     Result<void> synced = apply_sources(in);

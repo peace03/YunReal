@@ -1,0 +1,80 @@
+{
+ "name": "explosion",
+ "group": "explosion",
+ "priority": 90,
+ "duck_impulse": true,
+ "max_distance": 120,
+ "min_distance": 3,
+ "root": {
+  "type": "layer",
+  "children": [
+   {
+    "type": "wave",
+    "clip": "tone:48?s=0.35",
+    "role": "sub",
+    "lufs": -20,
+    "volume_jitter_db": 1,
+    "pitch_jitter_st": 1,
+    "lowpass_hz": 120
+   },
+   {
+    "type": "wave",
+    "clip": "sfx2:gunshot?seed=4",
+    "role": "transient",
+    "volume_db": -7,
+    "jitter_ms": [
+     0.3,
+     1.5
+    ],
+    "volume_jitter_db": 1.5,
+    "pitch_jitter_st": 1.5
+   },
+   {
+    "type": "random",
+    "children": [
+     {
+      "type": "wave",
+      "clip": "sfxcore:explosion_core|sfx2:explosion?seed=1&v21=1",
+      "role": "core",
+      "seed": 1
+     },
+     {
+      "type": "wave",
+      "clip": "sfxcore:explosion_core|sfx2:explosion?seed=2&v21=1",
+      "role": "core",
+      "seed": 2,
+      "pitch_st": -1.5
+     },
+     {
+      "type": "wave",
+      "clip": "sfxcore:explosion_core|sfx2:explosion?seed=3&v21=1",
+      "role": "core",
+      "seed": 3,
+      "pitch_st": 1.2
+     }
+    ],
+    "no_repeat": 1,
+    "jitter_ms": [
+     0.3,
+     3
+    ],
+    "lowpass_jitter_oct": 0.3,
+    "volume_jitter_db": 1.5,
+    "pitch_jitter_st": 1.5
+   },
+   {
+    "type": "wave",
+    "clip": "sfxcore:debris_tail|sfx2:explosion?seed=9",
+    "role": "tail",
+    "delay_ms": 350,
+    "volume_db": -9,
+    "jitter_ms": [
+     0,
+     40
+    ],
+    "volume_jitter_db": 1.5,
+    "pitch_jitter_st": 1.5
+   }
+  ]
+ }
+}

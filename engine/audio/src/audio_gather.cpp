@@ -213,6 +213,44 @@ u64 hash_mix(u64 h, f32 v) {
     return (h ^ bits) * 0x100000001B3ull;
 }
 
+/// Static box geometry of the acoustics; returns its hash.
+u64 gather_boxes(flecs::world& w, std::vector<AcousticBox>& boxes) {
+    u64 h = 0xCBF29CE484222325ull;
+    w.each<ecs::Collider>([&](flecs::entity e, const ecs::Collider& c) {
+        const ecs::Transform* t = e.try_get<ecs::Transform>();
+        if (t == nullptr || c.shape != "box" || c.is_trigger) return;
+        // Item 194: a dynamic hinge door counts as a wall only while closed (|angle| < ~3 deg); open
+        // doors drop out so the opening is clear. Closed doors sleep, so the hash stays stable.
+        const ecs::Interactable* door = e.try_get<ecs::Interactable>();
+        if (door != nullptr && (!door->enabled || door->kind != "door")) door = nullptr;
+        if (door != nullptr && !(std::abs(door->value) < kDoorClosedRad)) return;
+        if (const auto* rb = e.try_get<ecs::RigidBody>();
+            door == nullptr && rb != nullptr && rb->motion_type == "dynamic") {
+            return;
+        }
+        const Mat4 m = ecs::world_matrix(e, *t);
+        Vec3 axes[3] = {Vec3(m[0]), Vec3(m[1]), Vec3(m[2])};
+        AcousticBox b;
+        b.center = Vec3(m[3]);
+        b.absorption = std::isfinite(c.acoustic_absorption) ? std::clamp(c.acoustic_absorption, 0.0f, 1.0f) : 0.1f;
+        b.transmission_db = std::isfinite(c.acoustic_transmission_db) ? (std::min)(c.acoustic_transmission_db, 0.0f) : -30.0f;
+        if (door != nullptr && std::isfinite(door->closed_transmission_db)) {
+            b.transmission_db = (std::min)(door->closed_transmission_db, 0.0f);
+        }
+        Vec3 scale(glm::length(axes[0]), glm::length(axes[1]), glm::length(axes[2]));
+        if (!(scale.x > 1e-6f && scale.y > 1e-6f && scale.z > 1e-6f) || !finite_v(b.center)) return;
+        b.rotation = glm::quat_cast(Mat3(axes[0] / scale.x, axes[1] / scale.y, axes[2] / scale.z));
+        b.half_extents = Vec3(c.half_extents[0], c.half_extents[1], c.half_extents[2]) * scale;
+        for (const f32 v : {b.center.x, b.center.y, b.center.z, b.half_extents.x, b.half_extents.y,
+                            b.half_extents.z, b.rotation.x, b.rotation.y, b.rotation.z, b.rotation.w,
+                            b.absorption, b.transmission_db}) {
+            h = hash_mix(h, v);
+        }
+        boxes.push_back(b);
+    });
+    return h;
+}
+
 } // namespace
 
 VoiceHandle AudioEngine::Impl::new_lazy_handle() {
@@ -250,7 +288,9 @@ void AudioEngine::Impl::gather(ecs::World& world, f32 dt, bool full, FrameInput&
         opt.async_pipeline = opt.async_pipeline || l.async_pipeline;
         opt.acoustics = opt.acoustics || l.acoustics;
         opt.binaural = opt.binaural || l.binaural;
-        opt.mixer = opt.mixer || l.mixer;
+        opt.mixer = opt.mixer || l.mixer || l.steam_audio || !l.steam_reverb.empty();
+        opt.steam_hrtf = opt.steam_hrtf || l.steam_audio;
+        if (!l.steam_reverb.empty()) opt.steam_reverb = l.steam_reverb;
         if (l.acoustics) opt.acoustic_rays = l.acoustic_rays;
     });
     if (!listener_found) out.listener_volume = 1.0f;
@@ -262,6 +302,7 @@ void AudioEngine::Impl::gather(ecs::World& world, f32 dt, bool full, FrameInput&
             log_error("Audio bus mixer: " + r.error().message);
         }
     }
+    update_steam(out);
     const Vec3 lp = out.listener_found ? out.listener.position : listener.position;
 
     const EnvDrive env = full ? read_env(w) : EnvDrive{};
@@ -435,41 +476,9 @@ void AudioEngine::Impl::gather(ecs::World& world, f32 dt, bool full, FrameInput&
     });
 
     // Static box geometry for acoustics: hashed every kGeometryCheckFrames, sent when it changed.
-    if (opt.acoustics && (game.geometry_check++ % kGeometryCheckFrames) == 0) {
+    if ((opt.acoustics || !opt.steam_reverb.empty()) && (game.geometry_check++ % kGeometryCheckFrames) == 0) {
         std::vector<AcousticBox> boxes;
-        u64 h = 0xCBF29CE484222325ull;
-        w.each<ecs::Collider>([&](flecs::entity e, const ecs::Collider& c) {
-            const ecs::Transform* t = e.try_get<ecs::Transform>();
-            if (t == nullptr || c.shape != "box" || c.is_trigger) return;
-            // Item 194: a dynamic hinge door counts as a wall only while closed (|angle| < ~3 deg); open
-            // doors drop out so the opening is clear. Closed doors sleep, so the hash stays stable.
-            const ecs::Interactable* door = e.try_get<ecs::Interactable>();
-            if (door != nullptr && (!door->enabled || door->kind != "door")) door = nullptr;
-            if (door != nullptr && !(std::abs(door->value) < kDoorClosedRad)) return;
-            if (const auto* rb = e.try_get<ecs::RigidBody>();
-                door == nullptr && rb != nullptr && rb->motion_type == "dynamic") {
-                return;
-            }
-            const Mat4 m = ecs::world_matrix(e, *t);
-            Vec3 axes[3] = {Vec3(m[0]), Vec3(m[1]), Vec3(m[2])};
-            AcousticBox b;
-            b.center = Vec3(m[3]);
-            b.absorption = std::isfinite(c.acoustic_absorption) ? std::clamp(c.acoustic_absorption, 0.0f, 1.0f) : 0.1f;
-            b.transmission_db = std::isfinite(c.acoustic_transmission_db) ? (std::min)(c.acoustic_transmission_db, 0.0f) : -30.0f;
-            if (door != nullptr && std::isfinite(door->closed_transmission_db)) {
-                b.transmission_db = (std::min)(door->closed_transmission_db, 0.0f);
-            }
-            Vec3 scale(glm::length(axes[0]), glm::length(axes[1]), glm::length(axes[2]));
-            if (!(scale.x > 1e-6f && scale.y > 1e-6f && scale.z > 1e-6f) || !finite_v(b.center)) return;
-            b.rotation = glm::quat_cast(Mat3(axes[0] / scale.x, axes[1] / scale.y, axes[2] / scale.z));
-            b.half_extents = Vec3(c.half_extents[0], c.half_extents[1], c.half_extents[2]) * scale;
-            for (const f32 v : {b.center.x, b.center.y, b.center.z, b.half_extents.x, b.half_extents.y,
-                                b.half_extents.z, b.rotation.x, b.rotation.y, b.rotation.z, b.rotation.w,
-                                b.absorption, b.transmission_db}) {
-                h = hash_mix(h, v);
-            }
-            boxes.push_back(b);
-        });
+        u64 h = gather_boxes(w, boxes);
         h = hash_mix(h, static_cast<f32>(game.static_meshes_version)); // ECR-A01 meshes / terrain
         if (h != game.geometry_hash) {
             game.geometry_hash = h;
@@ -478,6 +487,13 @@ void AudioEngine::Impl::gather(ecs::World& world, f32 dt, bool full, FrameInput&
             out.geometry_changed = true;
         }
     }
+}
+
+Result<SteamBake> AudioEngine::bake_reverb(ecs::World& world, const SteamBakeDesc& desc) {
+    std::vector<AcousticBox> boxes;
+    (void)gather_boxes(world.raw(), boxes);
+    const auto& meshes = impl_->game.static_meshes;
+    return SteamAudio::bake(boxes, meshes ? *meshes : std::vector<AcousticMesh>{}, desc);
 }
 
 } // namespace yr::audio

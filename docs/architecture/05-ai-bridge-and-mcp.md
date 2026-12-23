@@ -297,6 +297,17 @@ Every rendering milestone saves golden reference PNGs under `tests/visual_golden
 - `audio.modal_fit`: 합성에 의한 분석(Analysis-by-Synthesis). `material`의 공식 모드 `reference_modes`개(기본 256, 갈라진 쌍 포함)로 조밀 기준음을 렌더하고 FFT 피크 + STFT 감쇠 직선 맞춤으로 `max_modes`개 표(비율·감쇠·이득)를 뽑습니다. `apply: true`면 실행 중 재질 표를 바꾸고, 응답 `json`을 `presets/materials/<재질>.json`에 넣으면 다음 빌드부터 기본값이 됩니다. `reference_wav`/`fitted_wav`로 왕복 비교 WAV를 씁니다.
 - 런타임: `ImpactAudio.clip`이 `modal:<재질>`이면 Jolt 접촉의 임펄스·법선 속도·무거운 쪽 질량·콜라이더 크기를 연속값으로 붙여 믹싱 스레드 스트리밍 보이스(`ModalVoice`, 256프레임 블록)로 재생합니다(`AudioEngine::set_clip_synthesizer`). `YR_ENABLE_AUDIO_GEN`을 끈 빌드에서는 등록되지 않아 기존 동작 그대로입니다.
 
+### 10.2 버스 믹서·SoundCue·성도 합성·Steam Audio (Phase G3-b)
+
+앞의 다섯은 실행 중인 엔진이 있어야 하는 런타임 도구(`engine/runtime/src/runtime_audio_mcp.cpp`)이고 장면 파일은 바꾸지 않습니다. 컴포넌트·파일 규약은 `03-ecs-and-scene-schema.md`의 "버스 믹서와 SoundCue" 절, 기록은 `docs/experiments/phase_g3b/LOG.md`.
+- `audio.mixer`: `enable`, `config`(믹서 JSON 파일), `snapshot`(`explore`·`tension`·`pause`)과 `fade_s`, `rtpc`(이름 → 수), `state`(이름 → 단어), `bus_volume`(버스 → 0~1). 버스 레벨·덕킹 dB·보이스·가상 보이스·빼앗김·드롭·리미터 감쇠와 장치 끊김 수, Steam Audio 시뮬레이션 시간을 돌려줍니다. 한 번 켠 믹서는 엔진을 다시 시작할 때까지 켜져 있습니다.
+- `audio.cue_play`: `clip`(`cue:<장면 기준 경로>.cue.json[?param=값&switch=단어]`), `position`, `volume`, `pitch`, `seed`, `params`, `switches`. 처음 쓸 때 큐를 컴파일하고 믹서를 켭니다.
+- `audio.cue_render`: 같은 인자에 `output_path`, `seconds`, `count`, `spacing_s`. 별도 믹서로 오프라인 렌더해 WAV·트루 피크·LUFS를 돌려줍니다(게임 소리는 그대로).
+- `audio.music`: `load`(음악 JSON), `play`, `go_to`(전환 표에 따라 박·마디·구간 끝에 맞춤), `stop`, `fade_ms`, `rtpc`.
+- `audio.bake_reverb`: 실행 중 장면의 음향 지오메트리에서 바닥 격자 프로브의 잔향을 구워 `output_path`에 씁니다(`YR_ENABLE_STEAM_AUDIO` 빌드). 그 파일을 `AudioListener.steam_reverb`에 적습니다.
+- `audio.configure_listener`에 `steam_audio`, `steam_reverb`(`""`·`"trace"`·파일)를 더했습니다.
+- `audio.generate_vocal`(`YR_ENABLE_AUDIO_GEN`): 성도 포먼트 모델로 으르렁·비명·신음 등을 만듭니다. `clip`은 키워드나 `formant:<프리셋>?seed=&pitch=&tract=<cm>&seconds=&growl=&breath=&jitter=&shimmer=&sub=`, 또는 `preset` 객체. WAV 게이트로 판정합니다.
+
 ## 11. 복셀 도구 (`voxel.*`, 항목 213)
 
 `VoxelVolume`(03 문서)이 있는 실행 중인 플레이어에서만 쓰는 훅 도구입니다. 볼륨이 없으면 `NotFound`.

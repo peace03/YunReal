@@ -16,6 +16,7 @@ add_library(yr_runtime STATIC
     src/runtime_character_soft.cpp
     src/runtime_coro.cpp
     src/runtime_facial.cpp
+    src/runtime_audio_mcp.cpp
     src/runtime_facial_mcp.cpp
     src/runtime_level_gen.cpp
     src/runtime_inspector.cpp

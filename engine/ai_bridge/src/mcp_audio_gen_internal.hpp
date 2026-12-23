@@ -33,4 +33,8 @@ namespace ag = yr::audio_gen;
 void register_audio_gen_v2_tools(IMcpToolRegistry& registry, const McpEngineHooks& hooks,
                                  std::function<std::filesystem::path()> scene_dir);
 
+/// Phase G3-b: audio.generate_vocal (mcp_audio_vocal_tool.cpp).
+void register_audio_vocal_tool(IMcpToolRegistry& registry, const McpEngineHooks& hooks,
+                               std::function<std::filesystem::path()> scene_dir);
+
 } // namespace yr::ai_bridge

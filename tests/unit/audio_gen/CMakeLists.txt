@@ -14,4 +14,7 @@ target_link_libraries(yr_audio_gen_tests
         yr_compiler_options
 )
 
+# Phase G3-b: the sample cues are loaded by test_g3b_evidence.cpp and test_formant.cpp.
+target_compile_definitions(yr_audio_gen_tests PRIVATE "YR_SAMPLES_DIR=\"${CMAKE_SOURCE_DIR}/samples\"")
+
 catch_discover_tests(yr_audio_gen_tests)

@@ -13,8 +13,15 @@ void hrtf_process(ma_node* node, const float** in, ma_uint32* in_count, float** 
     const u32 frames = (std::min)(*in_count, *out_count);
     *in_count = frames;
     *out_count = frames;
-    n->kernel.process(in[0], out[0], frames, n->azimuth_rad.load(std::memory_order_relaxed),
-                      n->elevation_rad.load(std::memory_order_relaxed), n->rate);
+    const f32 azimuth = n->azimuth_rad.load(std::memory_order_relaxed), elevation = n->elevation_rad.load(std::memory_order_relaxed);
+    IBinauralRenderer* ext = n->external != nullptr && frames == kMixBlock ? n->external->load(std::memory_order_acquire) : nullptr;
+    if (ext != nullptr) {
+        const f32 c = std::cos(elevation);
+        ext->process(n->slot, n->used != ext, Vec3(c * std::sin(azimuth), std::sin(elevation), c * std::cos(azimuth)), in[0], out[0]);
+    } else {
+        n->kernel.process(in[0], out[0], frames, azimuth, elevation, n->rate);
+    }
+    n->used = ext;
 }
 
 ma_node_vtable g_hrtf_vtable = {hrtf_process, nullptr, 1, 1, 0};

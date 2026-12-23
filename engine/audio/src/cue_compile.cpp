@@ -74,21 +74,34 @@ Result<CueDesc> parse_cue_json(std::string_view json) {
 }
 
 Result<std::shared_ptr<const PcmAsset>> Mixer::Impl::load_asset(const std::string& clip, bool mono, bool loop, f32 lufs) {
-    const std::string key = std::format("{}|{}|{}|{}", clip, mono ? 1 : 0, loop ? 1 : 0, lufs);
     CuePcmLoader loader;
     std::function<std::filesystem::path(std::string_view)> resolve;
+    {
+        const std::scoped_lock lock(load_mutex);
+        // One letter before the colon is a Windows drive, not a scheme.
+        if (const usize colon = clip.find(':'); colon != std::string::npos && colon > 1) {
+            if (const auto it = loaders.find(clip.substr(0, colon)); it != loaders.end()) loader = it->second;
+        }
+        resolve = resolver;
+    }
+    std::filesystem::path path;
+    long long stamp = 0; // an edited file is decoded again
+    if (!loader && !clip.starts_with("tone:") && !clip.starts_with("proc:")) {
+        path = std::filesystem::path(std::u8string(clip.begin(), clip.end()));
+        if (!path.is_absolute() && resolve) {
+            if (auto found = resolve(clip); !found.empty()) path = std::move(found);
+        }
+        std::error_code ec;
+        const auto time = std::filesystem::last_write_time(path, ec);
+        if (!ec) stamp = static_cast<long long>(time.time_since_epoch().count());
+    }
+    const std::string key = std::format("{}|{}|{}|{}|{}", clip, mono ? 1 : 0, loop ? 1 : 0, lufs, stamp);
     {
         const std::scoped_lock lock(load_mutex);
         if (const auto it = asset_cache.find(key); it != asset_cache.end()) {
             if (auto hit = it->second.lock()) return hit;
         }
         std::erase_if(asset_cache, [](const auto& kv) { return kv.second.expired(); });
-        const usize colon = clip.find(':');
-        // One letter before the colon is a Windows drive, not a scheme.
-        if (colon != std::string::npos && colon > 1) {
-            if (const auto it = loaders.find(clip.substr(0, colon)); it != loaders.end()) loader = it->second;
-        }
-        resolve = resolver;
     }
     Result<PcmSnapshot> pcm = make_error(ErrorCode::NotFound, "Clip not found.", clip);
     if (loader) {
@@ -100,8 +113,6 @@ Result<std::shared_ptr<const PcmAsset>> Mixer::Impl::load_asset(const std::strin
         if (!spec) return std::unexpected(spec.error());
         pcm = render_procedural(clip, spec->length_s > 0.0f ? spec->length_s : 8.0f, rate, mono ? 1u : 2u);
     } else {
-        std::filesystem::path path = resolve ? resolve(clip) : std::filesystem::path{};
-        if (path.empty()) path = std::filesystem::path(std::u8string(clip.begin(), clip.end()));
         pcm = decode_audio_file(path, rate);
     }
     if (!pcm) return std::unexpected(pcm.error());

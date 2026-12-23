@@ -1,0 +1,44 @@
+{
+ "name": "scream",
+ "description": "High, rough scream.",
+ "keywords": [
+  "scream",
+  "shriek"
+ ],
+ "seconds": 1.1,
+ "tract_cm": 15.0,
+ "open_quotient": 0.45,
+ "tilt_hz": 8000,
+ "jitter": 0.03,
+ "shimmer": 0.15,
+ "subharmonic": 0.2,
+ "growl": 0.3,
+ "growl_hz": 55,
+ "drive": 2.0,
+ "keys": [
+  {
+   "at": 0,
+   "f0": 380,
+   "vowel": "e",
+   "gain": 0.4
+  },
+  {
+   "at": 0.1,
+   "f0": 620,
+   "vowel": "a"
+  },
+  {
+   "at": 0.6,
+   "f0": 680,
+   "vowel": "a",
+   "breath": 0.1
+  },
+  {
+   "at": 1,
+   "f0": 350,
+   "vowel": "schwa",
+   "breath": 0.3,
+   "gain": 0.03
+  }
+ ]
+}

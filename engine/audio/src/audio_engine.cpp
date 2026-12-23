@@ -85,6 +85,11 @@ void AudioEngine::Impl::shutdown() {
     prototypes.clear();
     mix_nodes.reset();
     mixer.reset();
+    live_steam.store(nullptr);
+    steam_hrtf.store(nullptr);
+    steam_reverb_on.store(false);
+    steam.reset();
+    steam_probe_file.clear();
     cue_files.clear();
     fifo_left = 0;
     bus.reset();
@@ -150,6 +155,7 @@ std::optional<u32> AudioEngine::Impl::acquire_slot() {
         return std::nullopt;
     }
     voices.push_back(std::make_unique<Voice>());
+    voices.back()->steam_slot = Mixer::kMaxInstances + static_cast<u32>(voices.size() - 1);
     return static_cast<u32>(voices.size() - 1);
 }
 

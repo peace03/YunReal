@@ -205,6 +205,7 @@ struct RenderState {
 
     Vec3 ear{0.0f}, right{1.0f, 0.0f, 0.0f}, up{0.0f, 1.0f, 0.0f}, front{0.0f, 0.0f, -1.0f};
     bool binaural = false;
+    std::array<f32, kMixBlock> reverb_send{}; ///< mono sum of the spatial buses, after their strips
 
     // Buses: cue audio of this block, per bus and path (0 direct, 1 spatial).
     std::array<std::array<StereoBlock, 2>, kBusCount> bus_in{};
@@ -247,6 +248,7 @@ struct Mixer::Impl {
     std::array<std::atomic<const CompiledCue*>, kMaxCues> slots{};
     std::atomic<const MixData*> mix{nullptr};
     std::atomic<IBinauralRenderer*> binaural{nullptr};
+    std::atomic<IReverbRenderer*> reverb{nullptr};
     SpscRing<MixCommand, 1024> commands;
     SpscRing<OcclusionUpdate, 256> occlusion;
     SpscRing<u32, 1024> ended; ///< render -> game: finished instance ids

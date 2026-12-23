@@ -1,0 +1,46 @@
+{
+ "name": "grunt",
+ "description": "Short effort grunt (melee swing, jump).",
+ "keywords": [
+  "grunt",
+  "effort",
+  "swing"
+ ],
+ "seconds": 0.32,
+ "tract_cm": 17.5,
+ "open_quotient": 0.5,
+ "jitter": 0.02,
+ "shimmer": 0.08,
+ "growl": 0.15,
+ "drive": 0.6,
+ "keys": [
+  {
+   "at": 0,
+   "f0": 135,
+   "vowel": "schwa",
+   "voiced": 0.3,
+   "breath": 0.25,
+   "gain": 0.4
+  },
+  {
+   "at": 0.15,
+   "f0": 165,
+   "vowel": "schwa",
+   "breath": 0.08
+  },
+  {
+   "at": 0.55,
+   "f0": 130,
+   "vowel": "a",
+   "breath": 0.08,
+   "gain": 0.9
+  },
+  {
+   "at": 1,
+   "f0": 95,
+   "vowel": "m",
+   "breath": 0.2,
+   "gain": 0.05
+  }
+ ]
+}

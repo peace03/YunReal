@@ -1,0 +1,54 @@
+{
+ "name": "beast_roar",
+ "description": "Roar of a huge creature (tract 45 cm): attack, open jaw, falling tail.",
+ "keywords": [
+  "roar",
+  "monster",
+  "dragon"
+ ],
+ "seconds": 2.4,
+ "tract_cm": 45,
+ "open_quotient": 0.45,
+ "tilt_hz": 7000,
+ "jitter": 0.07,
+ "shimmer": 0.3,
+ "subharmonic": 0.7,
+ "growl": 0.7,
+ "growl_hz": 38,
+ "drive": 3.0,
+ "keys": [
+  {
+   "at": 0,
+   "f0": 70,
+   "vowel": "o",
+   "gain": 0.2
+  },
+  {
+   "at": 0.1,
+   "f0": 140,
+   "vowel": "a",
+   "breath": 0.2
+  },
+  {
+   "at": 0.5,
+   "f0": 125,
+   "vowel": "a",
+   "breath": 0.25,
+   "gain": 0.95
+  },
+  {
+   "at": 0.8,
+   "f0": 80,
+   "vowel": "o",
+   "breath": 0.3,
+   "gain": 0.45
+  },
+  {
+   "at": 1,
+   "f0": 50,
+   "vowel": "u",
+   "breath": 0.3,
+   "gain": 0.03
+  }
+ ]
+}

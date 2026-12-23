@@ -43,6 +43,8 @@ Result<void> AudioEngine::initialize(const AudioEngineDesc& desc) {
         return make_error(ErrorCode::Unknown, "ma_engine_init failed.", ma_result_description(r));
     }
     m.desc = desc;
+    m.direct_fifo.assign(static_cast<usize>(AudioEngine::Impl::kGraphBlock) * desc.channels, 0.0f);
+    m.direct_left = 0;
     m.options = desc.options;
     m.frame_options = desc.options;
     m.initialized = true;

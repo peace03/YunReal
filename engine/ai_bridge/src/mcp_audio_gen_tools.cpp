@@ -251,6 +251,7 @@ void register_audio_gen_tools(IMcpToolRegistry& registry, const McpEngineHooks& 
             return to_json(r);
         });
 
+    register_audio_vocal_tool(registry, hooks, scene_dir); // Phase G3-b: audio.generate_vocal
     register_audio_gen_v2_tools(registry, hooks, scene_dir); // item 219: audio.modal_impact / audio.modal_fit
 
     registry.register_tool(

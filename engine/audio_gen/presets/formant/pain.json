@@ -1,0 +1,44 @@
+{
+ "name": "pain",
+ "description": "Hit reaction: sharp rise, open vowel, breathy release.",
+ "keywords": [
+  "pain",
+  "hurt",
+  "ouch"
+ ],
+ "seconds": 0.45,
+ "tract_cm": 17.0,
+ "open_quotient": 0.5,
+ "jitter": 0.03,
+ "shimmer": 0.1,
+ "growl": 0.2,
+ "drive": 1.0,
+ "keys": [
+  {
+   "at": 0,
+   "f0": 180,
+   "vowel": "schwa",
+   "gain": 0.5
+  },
+  {
+   "at": 0.12,
+   "f0": 290,
+   "vowel": "a"
+  },
+  {
+   "at": 0.5,
+   "f0": 230,
+   "vowel": "a",
+   "breath": 0.1,
+   "gain": 0.85
+  },
+  {
+   "at": 1,
+   "f0": 130,
+   "vowel": "schwa",
+   "voiced": 0.4,
+   "breath": 0.3,
+   "gain": 0.05
+  }
+ ]
+}

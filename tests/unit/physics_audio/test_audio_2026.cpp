@@ -237,7 +237,8 @@ TEST_CASE("175 binaural: a source on the right leads and dominates the right ear
         AudioEngine e = make_engine({.binaural = binaural});
         ecs::World w;
         add_listener(w);
-        add_source(w, "src", pos, "proc:waterfall?lip_speed=4&drop=20&width=3");
+        // Rain, not the waterfall: its rumble has almost no level difference and swings the ILD by 1 - 4 dB.
+        add_source(w, "src", pos, "proc:rain?intensity=1");
         auto up = e.update(w, 1.0f / 60.0f);
         INFO((up ? std::string("ok") : up.error().message + " " + up.error().detail));
         REQUIRE(up.has_value());

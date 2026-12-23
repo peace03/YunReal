@@ -1,0 +1,55 @@
+{
+ "name": "breath",
+ "description": "Exhausted breath: one inhale, one exhale.",
+ "keywords": [
+  "breath",
+  "pant",
+  "exhale",
+  "inhale"
+ ],
+ "seconds": 1.6,
+ "tract_cm": 17.5,
+ "bandwidth": 1.6,
+ "variation": 0.05,
+ "keys": [
+  {
+   "at": 0,
+   "f0": 100,
+   "vowel": "schwa",
+   "voiced": 0,
+   "breath": 0.2,
+   "gain": 0.03
+  },
+  {
+   "at": 0.22,
+   "f0": 100,
+   "vowel": "e",
+   "voiced": 0,
+   "breath": 0.5,
+   "gain": 0.55
+  },
+  {
+   "at": 0.42,
+   "f0": 100,
+   "vowel": "schwa",
+   "voiced": 0,
+   "breath": 0.2,
+   "gain": 0.05
+  },
+  {
+   "at": 0.6,
+   "f0": 100,
+   "vowel": "a",
+   "voiced": 0,
+   "breath": 0.6
+  },
+  {
+   "at": 1,
+   "f0": 100,
+   "vowel": "schwa",
+   "voiced": 0,
+   "breath": 0.3,
+   "gain": 0.02
+  }
+ ]
+}

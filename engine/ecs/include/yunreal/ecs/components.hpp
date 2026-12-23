@@ -1296,6 +1296,8 @@ struct AudioListener {
     bool binaural = false;       // HRTF headphone output for new spatial voices (off = stereo pan)
     u32 acoustic_rays = 16;      // listener rays per update (4-64), accumulated over time
     bool mixer = false;          // bus mixer: ducking, snapshots, SoundCue, true-peak limiter (Phase G3-b)
+    bool steam_audio = false;    // binaural voices use Steam Audio's measured HRTF (YR_ENABLE_STEAM_AUDIO; turns the mixer on)
+    std::string steam_reverb;    // "" | "trace" (simulated while playing) | scene-relative file of audio.bake_reverb
 };
 
 /// Listener-driven reverb volume (axis-aligned around the Transform position; rotation/scale

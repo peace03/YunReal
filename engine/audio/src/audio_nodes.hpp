@@ -7,6 +7,7 @@
 //    listener ray tracer (one per dominant reflector), panned by reflector direction.
 // Parameters are written by the update/audio thread and read by the mixing thread at block start.
 
+#include "yunreal/audio/mixer.hpp"
 #include "audio_internal.hpp"
 #include "hrtf_kernel.hpp"
 
@@ -21,6 +22,10 @@ struct HrtfNode {
     std::atomic<f32> elevation_rad{0.0f}; // +pi/2 up
     f32 rate = 48000.0f;
     HrtfKernel kernel; // state, mixing thread only
+    // Phase G3-b: external renderer and the voice's slot in it (used for whole mixer blocks).
+    const std::atomic<IBinauralRenderer*>* external = nullptr;
+    u32 slot = 0;
+    IBinauralRenderer* used = nullptr; // mixing thread
 };
 
 [[nodiscard]] ma_result hrtf_node_init(ma_node_graph* graph, u32 sample_rate, HrtfNode* node);

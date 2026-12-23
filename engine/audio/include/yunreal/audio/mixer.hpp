@@ -73,6 +73,14 @@ public:
     virtual void process(u32 slot, bool restart, const Vec3& direction, const f32* mono, f32* stereo) = 0;
 };
 
+/// Optional room reverb for everything on the spatial paths; called on the render thread.
+class IReverbRenderer {
+public:
+    virtual ~IReverbRenderer() = default;
+    /// kMixBlock mono frames in; adds kMixBlock stereo frames to `stereo`.
+    virtual void process_reverb(const f32* mono, f32* stereo) = 0;
+};
+
 class Mixer {
 public:
     static constexpr u32 kMaxInstances = 64;
@@ -127,6 +135,8 @@ public:
     void set_listener(const Vec3& position, const Vec3& forward, const Vec3& up, bool binaural);
     /// Replaces the built-in Brown-Duda model (nullptr = back to it). Must outlive the mixer.
     void set_binaural_renderer(IBinauralRenderer* renderer);
+    /// nullptr = none. Must outlive the mixer.
+    void set_reverb_renderer(IReverbRenderer* renderer);
 
     // ---- music ----
     [[nodiscard]] Result<void> load_music(const MusicDesc& desc);

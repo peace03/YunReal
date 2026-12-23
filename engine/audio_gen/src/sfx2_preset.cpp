@@ -66,7 +66,9 @@ struct Registry {
 [[nodiscard]] Registry& registry() {
     static Registry r = [] {
         Registry init;
-        for (const EmbeddedPreset& e : embedded_presets()) (void)add_json(init, e.json);
+        for (const EmbeddedPreset& e : embedded_presets()) {
+            if (!std::string_view(e.path).starts_with("formant/")) (void)add_json(init, e.json); // formant_presets.cpp
+        }
         return init;
     }();
     return r;
@@ -164,6 +166,7 @@ Result<u32> load_sfx_v2_preset_dir(const std::filesystem::path& dir) {
     u32 n = 0;
     for (const auto& e : std::filesystem::recursive_directory_iterator(dir, ec)) {
         if (!e.is_regular_file() || e.path().extension() != ".json") continue;
+        if (e.path().parent_path().filename() == "formant") continue; // vocal presets are not v2 recipes
         std::ifstream f(e.path(), std::ios::binary);
         std::stringstream ss;
         ss << f.rdbuf();

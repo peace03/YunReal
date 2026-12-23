@@ -1,0 +1,53 @@
+{
+ "name": "creature_hiss",
+ "description": "Unvoiced reptile hiss with a faint rattle.",
+ "keywords": [
+  "hiss",
+  "snake",
+  "reptile"
+ ],
+ "seconds": 1.2,
+ "tract_cm": 14,
+ "jitter": 0.05,
+ "shimmer": 0.2,
+ "growl": 0.35,
+ "growl_hz": 60,
+ "hiss_hz": 5200,
+ "keys": [
+  {
+   "at": 0,
+   "f0": 90,
+   "vowel": "i",
+   "voiced": 0,
+   "breath": 0.2,
+   "hiss": 0.1,
+   "gain": 0.1
+  },
+  {
+   "at": 0.15,
+   "f0": 90,
+   "vowel": "i",
+   "voiced": 0.03,
+   "breath": 0.3,
+   "hiss": 0.8
+  },
+  {
+   "at": 0.7,
+   "f0": 80,
+   "vowel": "i",
+   "voiced": 0.03,
+   "breath": 0.3,
+   "hiss": 0.6,
+   "gain": 0.9
+  },
+  {
+   "at": 1,
+   "f0": 70,
+   "vowel": "schwa",
+   "voiced": 0,
+   "breath": 0.2,
+   "hiss": 0.1,
+   "gain": 0.02
+  }
+ ]
+}

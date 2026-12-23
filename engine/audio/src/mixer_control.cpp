@@ -336,6 +336,7 @@ void Mixer::set_listener(const Vec3& position, const Vec3& forward, const Vec3& 
 }
 
 void Mixer::set_binaural_renderer(IBinauralRenderer* renderer) { impl_->binaural.store(renderer, std::memory_order_release); }
+void Mixer::set_reverb_renderer(IReverbRenderer* renderer) { impl_->reverb.store(renderer, std::memory_order_release); }
 
 // ---- music ------------------------------------------------------------------------------------------
 

@@ -215,13 +215,6 @@ void World::register_core_components() {
         .add(flecs::OnInstantiate, flecs::Inherit);
 
     world_.component<AudioListener>("yr.AudioListener")
-        .member<bool>("active")
-        .member<float>("master_volume")
-        .member<bool>("async_pipeline")
-        .member<bool>("acoustics")
-        .member<bool>("binaural")
-        .member<uint32_t>("acoustic_rays")
-        .member<bool>("mixer")
         .add(flecs::OnInstantiate, flecs::Inherit);
 
     world_.component<ReverbZone>("yr.ReverbZone")

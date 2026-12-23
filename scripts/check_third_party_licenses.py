@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check that THIRD_PARTY_LICENSES.md has a notice for every shipped dependency (item 211).
 
-Dependencies come from the CPMAddPackage blocks in cmake/Dependencies.cmake (NAME + GITHUB_REPOSITORY)
+Dependencies come from the CPMAddPackage blocks in cmake/Dependencies.cmake and SteamAudio.cmake (NAME + GITHUB_REPOSITORY)
 plus a short list of non-CPM components (Slang from the Vulkan SDK, simdjson downloaded by fastgltf, the
 vendored FastNoise Lite HLSL port). A notice is a level-2 heading whose text names the dependency's
 "owner/repo" or repo name. Each notice must also carry a fenced license text or a license URL.
@@ -51,6 +51,7 @@ ALLOWED_ORPHANS = [
     "ace-step 1.5",  # Item 230: weights on demand, local cache only
     "ace-music/acestep.cpp",  # Item 230: BGM runtime built in the model cache, never linked into the engine
     "nvidia/game-agent-sdk",  # Item 230: design reference only
+    "openmoss-team/moss-soundeffect-v2.0",  # Phase G3-b: weights on demand, offline textures only
 ]
 
 
@@ -165,7 +166,8 @@ def main() -> int:
     args = parser.parse_args()
     if args.self_test:
         return self_test()
-    cmake_text = (args.root / "cmake" / "Dependencies.cmake").read_text(encoding="utf-8")
+    cmake_text = "\n".join((args.root / "cmake" / name).read_text(encoding="utf-8")
+                           for name in ("Dependencies.cmake", "SteamAudio.cmake"))
     md_text = (args.root / "THIRD_PARTY_LICENSES.md").read_text(encoding="utf-8")
     problems = check(cmake_text, md_text)
     deps = parse_dependencies(cmake_text)

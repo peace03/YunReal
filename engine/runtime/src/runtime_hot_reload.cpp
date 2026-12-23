@@ -1,11 +1,15 @@
 // Phase G2-b asset hot reload (RuntimeConfig::asset_hot_reload_debounce_ms): the GPU glue of
-// yr::hot_reload. Shaders, material textures, material JSON and narrative graphs; scripts and UI
+// yr::hot_reload. Shaders, material textures, material JSON, SoundCues and narrative graphs; scripts and UI
 // string tables are registered by the host that owns them (EngineRuntime::hot_reloader()).
 #include "runtime_internal.hpp"
 #include "runtime_narrative_state.hpp"
 
 #include "yunreal/asset/shader_compiler.hpp"
 #include "yunreal/core/log.hpp"
+#ifdef YR_RUNTIME_HAS_PHASE3
+#include "yunreal/audio/audio_engine.hpp"
+#include "yunreal/audio/mixer.hpp"
+#endif
 #include "yunreal/hot_reload/hot_reloader.hpp"
 #include "yunreal/narrative/narrative_graph.hpp"
 
@@ -159,6 +163,43 @@ void EngineRuntime::Impl::start_asset_hot_reload() {
 
 namespace {
 
+#ifdef YR_RUNTIME_HAS_PHASE3
+/// Scene-relative files of a cue become absolute, so the worker never reads the runtime's scene folder.
+void resolve_cue_files(audio::CueNodeDesc& node, const std::filesystem::path& scene_dir, std::vector<std::filesystem::path>& files) {
+    const usize colon = node.clip.find(':');
+    if (!node.clip.empty() && (colon == std::string::npos || colon == 1)) {
+        files.push_back(detail::resolve_scene_asset_path(scene_dir, node.clip));
+        node.clip = detail::path_to_utf8(std::filesystem::absolute(files.back()));
+    }
+    for (audio::CueNodeDesc& child : node.children) resolve_cue_files(child, scene_dir, files);
+}
+
+/// One node per SoundCue file: decoded and compiled on the worker, published between frames. Sounds
+/// that are playing keep the recipe they started with.
+void watch_cue(AssetHotReload& hr, audio::AudioEngine& engine, const std::string& name,
+               const std::filesystem::path& path, const std::filesystem::path& scene_dir) {
+    const std::string id = "cue:" + name;
+    hr.reloader->set_group(id, [&hr, &engine, mixer = engine.mixer(), id, name, path, scene_dir](
+                                   std::span<const std::string>) -> Result<hot_reload::Commit> {
+        auto desc = audio::load_cue_file(path);
+        if (!desc) return std::unexpected(desc.error());
+        desc->name = name;
+        std::vector<std::filesystem::path> files{path};
+        resolve_cue_files(desc->root, scene_dir, files);
+        auto cue = mixer->compile_cue(*desc);
+        if (!cue) return std::unexpected(cue.error());
+        return hot_reload::Commit([&hr, &engine, mixer, id, files, cue = std::move(*cue)]() -> Result<void> {
+            if (engine.mixer() != mixer) return {}; // the engine restarted: it loads the file again
+            hr.reloader->set_node(id, id, file_dependencies(files));
+            return mixer->publish_cue(cue);
+        });
+    });
+    std::vector<std::filesystem::path> files{path};
+    if (auto desc = audio::load_cue_file(path)) resolve_cue_files(desc->root, scene_dir, files);
+    hr.reloader->set_node(id, id, file_dependencies(files));
+}
+#endif
+
 /// texture_cache key "<path>|<mode>" -> one reload node (and group, so a bad file blocks only itself).
 void watch_texture(AssetHotReload& hr, rhi::IRhiDevice& device,
                    std::unordered_map<std::string, rhi::TextureHandle>& cache, const std::string& key) {
@@ -246,6 +287,12 @@ void EngineRuntime::Impl::pump_asset_hot_reload() {
             hr.reloader->set_node(id, id, {{.file = file, .node = {}}});
         }
     }
+
+#ifdef YR_RUNTIME_HAS_PHASE3
+    for (const auto& [name, path] : audio_engine.loaded_cue_files()) {
+        if (hr.watched.insert("cue:" + name).second) watch_cue(hr, audio_engine, name, path, active_scene_dir);
+    }
+#endif
 
     // The dialogue / clue graph of the active NarrativeDirector.
     if (narrative && !narrative->graph_key.empty() && narrative->graph_key != hr.narrative_key) {
