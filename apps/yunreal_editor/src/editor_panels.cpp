@@ -289,6 +289,8 @@ void draw_mcp_console_panel(EditorApp& app) {
         return;
     }
 
+    // Phase H-a: credit of the live Poly Haven API (asset.search_polyhaven / fetch_polyhaven).
+    ImGui::TextDisabled("Asset search: Powered by Poly Haven (polyhaven.com, CC0 assets)");
     if (ImGui::Button("tools/list")) {
         app.defer_ui_action([&app] {
             (void)app.execute_mcp_json_rpc(R"({"jsonrpc":"2.0","id":1,"method":"tools/list"})");

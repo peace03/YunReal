@@ -71,6 +71,12 @@ void register_asset_tools(IMcpToolRegistry& registry,
                           const McpEngineHooks& hooks,
                           std::function<std::filesystem::path()> scene_dir);
 
+/// asset.search_polyhaven and asset.fetch_polyhaven (mcp_polyhaven_tools.cpp, Phase H-a).
+void register_polyhaven_tools(IMcpToolRegistry& registry,
+                              const McpEngineHooks& hooks,
+                              ecs::World& world,
+                              std::function<std::filesystem::path()> scene_dir);
+
 /// mesh.generate and mesh.lint (mcp_mesh_tools.cpp), with the same path rules.
 void register_mesh_tools(IMcpToolRegistry& registry,
                          const McpEngineHooks& hooks,

@@ -118,6 +118,10 @@ struct McpEngineHooks {
     std::function<Result<std::string>(std::string_view params_json)> camera_telemetry;
     std::function<Result<std::string>(std::string_view params_json)> run_playtest;
     std::function<void(std::string_view event_name, std::string_view payload_json)> on_live_sync;
+    /// Phase H-a asset.*_polyhaven: transport and cache folder overrides (empty = WinHTTP and
+    /// yr::asset::polyhaven::default_cache_dir()).
+    std::function<Result<std::string>(const std::string& url, u64 max_bytes)> polyhaven_http;
+    std::filesystem::path polyhaven_cache_dir;
     /// scene.save writer (falls back to ecs::save_scene_file of the registry's world).
     std::function<Result<void>(std::string_view scene_path)> save_scene;
     /// Loads `scene_path` only when it is not already the active scene (render.capture_review_pack).

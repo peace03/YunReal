@@ -282,6 +282,21 @@ if(YR_ENABLE_ASSETS)
         target_compile_options(manifold PRIVATE /W0)
     endif()
 
+    # syoyo/tinyexr v1.0.13 (BSD-3-Clause; vendored deps/miniz MIT): Phase H-a reads Poly Haven EXR
+    # HDRIs (yr_asset polyhaven_exr.cpp only). The v3 C11 rewrite (v3.5.0) does not build with MSVC
+    # (safec.h syntax errors, cl.exe internal compiler error), so the last 1.x single header is used.
+    CPMAddPackage(
+        NAME tinyexr
+        GITHUB_REPOSITORY syoyo/tinyexr
+        GIT_TAG 4946b5d92e13bcc8102ac2c8efd129596a90bf75 # v1.0.13
+        DOWNLOAD_ONLY YES
+    )
+    if(tinyexr_ADDED AND NOT TARGET yr_tinyexr)
+        add_library(yr_tinyexr STATIC "${tinyexr_SOURCE_DIR}/tinyexr.cc" "${tinyexr_SOURCE_DIR}/deps/miniz/miniz.c")
+        target_include_directories(yr_tinyexr SYSTEM PUBLIC "${tinyexr_SOURCE_DIR}" "${tinyexr_SOURCE_DIR}/deps/miniz")
+        target_compile_options(yr_tinyexr PRIVATE $<IF:$<CXX_COMPILER_ID:MSVC>,/w,-w>)
+    endif()
+
     # kmammou/v-hacd v4.1 (BSD-3-Clause, header only): Item 195 Asset Conditioner convex
     # decomposition for dynamic-body collision proxies (yr_asset asset_conditioner.cpp only).
     CPMAddPackage(

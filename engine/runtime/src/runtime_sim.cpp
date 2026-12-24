@@ -515,18 +515,17 @@ Result<std::string> EngineRuntime::patch_scene_atomic(std::string_view patch_jso
                           "EngineRuntime must be initialized before patch_scene_atomic().");
     }
     const Impl::SequencerSuspend suspend(*impl_); // item 239: the patch and its result see gameplay values
-    if (auto r = impl_->scene_mgr.patch_scene_atomic(impl_->world, patch_json); !r) {
+    if (auto r = impl_->scene_mgr.patch_scene_atomic(impl_->world, patch_json, &impl_->active_settings); !r) {
         return std::unexpected(r.error());
     }
     if (auto r = impl_->resync_after_scene_rebuild(); !r) {
         return std::unexpected(r.error());
     }
-    // Entity patches keep the scene settings, so this is normally a no-op; it re-syncs the IBL
-    // should the active environment and the last bake ever disagree.
+    // A `/settings/environment_hdri` patch re-bakes the IBL; entity patches make this a no-op.
     sync_environment_ibl(impl_->device.get(), impl_->pbr_initialized, impl_->pbr_pipeline,
                          impl_->ibl, impl_->active_scene_dir, impl_->active_settings.environment_hdri);
 
-    return ecs::save_scene_json(impl_->world);
+    return ecs::save_scene_json(impl_->world, impl_->active_settings);
 }
 
 Result<ScriptReloadSummary> EngineRuntime::reload_scripts(std::string_view module_path) {

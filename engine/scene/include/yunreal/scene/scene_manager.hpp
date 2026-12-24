@@ -49,8 +49,11 @@ public:
         std::string_view instance_name = {},
         const std::optional<ecs::SceneComponents>& overrides = std::nullopt);
 
+    /// `settings` (optional, in / out): the scene settings the patch applies to, so `/settings/...`
+    /// operations reach the caller; unchanged when the patch fails.
     [[nodiscard]] Result<void> patch_scene_atomic(ecs::World& world,
-                                                  std::string_view rfc6902_patch_json);
+                                                  std::string_view rfc6902_patch_json,
+                                                  ecs::SceneSettings* settings = nullptr);
 
     void watch_file(const std::filesystem::path& path);
     void unwatch_file(const std::filesystem::path& path);

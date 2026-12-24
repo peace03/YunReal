@@ -168,6 +168,19 @@ TEST_CASE("SceneManager loads prefabs, resolves base_prefab inheritance, and rej
     REQUIRE(cycle_res.error().code == yr::ErrorCode::InvalidArgument);
 }
 
+TEST_CASE("SceneManager patch_scene_atomic applies /settings patches to the caller's settings",
+          "[scene][patch]") {
+    yr::ecs::World world;
+    yr::scene::SceneManager mgr;
+    yr::ecs::SceneSettings settings;
+    settings.seed = 7;
+    REQUIRE(mgr.patch_scene_atomic(world, R"([{"op":"add","path":"/settings/environment_hdri","value":"a.hdr"}])",
+                                   &settings)
+                .has_value());
+    CHECK(settings.environment_hdri == "a.hdr");
+    CHECK(settings.seed == 7);
+}
+
 TEST_CASE("SceneManager patch_scene_atomic applies valid patches and rolls back on failure",
           "[scene][patch]") {
     yr::ecs::World world;

@@ -1,0 +1,110 @@
+$ yunreal_cli polyhaven search --type textures --query "mossy rock" --limit 3
+{
+   "type": "textures",
+   "total": 100,
+   "results": [
+      {
+         "id": "mossy_rock",
+         "name": "Mossy Rock",
+         "category": "Stone/Rock & Cliffs/Mossy & Lichened Rock",
+         "tags": [
+            "rough",
+            "moss",
+            "rock face",
+            "cracked",
+            "lichen",
+            "striations",
+            "striated",
+            "mosscovered",
+            "mossy",
+            "uneven",
+            "rock"
+         ],
+         "authors": [
+            "Rob Tuytel"
+         ],
+         "dimensions_mm": [
+            3000,
+            3000
+         ],
+         "max_resolution": [
+            8192,
+            8192
+         ],
+         "polycount": 0,
+         "downloads": 119921
+      },
+      {
+         "id": "rock_pitted_mossy",
+         "name": "Rock Pitted Mossy",
+         "category": "Stone/Rock & Cliffs/Boulder Surfaces",
+         "tags": [
+            "cracked",
+            "weathered",
+            "rock face",
+            "rock",
+            "boulder",
+            "red",
+            "discolored",
+            "eroded",
+            "moss",
+            "stone",
+            "uneven",
+            "rough",
+            "orange"
+         ],
+         "authors": [
+            "Dimitrios Savva",
+            "Rico Cilliers"
+         ],
+         "dimensions_mm": [
+            1000,
+            1000
+         ],
+         "max_resolution": [
+            8192,
+            8192
+         ],
+         "polycount": 0,
+         "downloads": 79187
+      },
+      {
+         "id": "aerial_rocks_04",
+         "name": "Aerial Rocks 04",
+         "category": "Stone/Rock & Cliffs/Mossy & Lichened Rock",
+         "tags": [
+            "rough",
+            "rocks",
+            "moss",
+            "cliff",
+            "rock face",
+            "cave"
+         ],
+         "authors": [
+            "Rob Tuytel"
+         ],
+         "dimensions_mm": [
+            80000,
+            80000
+         ],
+         "max_resolution": [
+            8192,
+            8192
+         ],
+         "polycount": 0,
+         "downloads": 226844
+      }
+   ],
+   "attribution": "Powered by Poly Haven (https://polyhaven.com)"
+}
+$ yunreal_cli polyhaven fetch rogland_overcast --res 2k   (already cached)
+   "bytes": 5949699,
+   "downloaded": 0,
+cache before: 26 files, 58M
+$ yunreal_cli polyhaven --clean-cache
+{
+   "dir": "%LOCALAPPDATA%/YunReal/polyhaven-cache",
+   "files": 25,
+   "bytes": 60021313
+}
+cache folder exists after: no

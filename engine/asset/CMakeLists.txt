@@ -21,6 +21,10 @@ add_library(yr_asset STATIC
     src/msdf_font.cpp
     src/asset_conditioner.cpp
     src/asset_conditioner_geometry.cpp
+    src/asset_conditioner_images.cpp
+    src/polyhaven.cpp
+    src/polyhaven_exr.cpp
+    src/polyhaven_http.cpp
     src/vhacd_impl.cpp
     src/mesh_glb_writer.cpp
     src/mesh_lint.cpp
@@ -63,4 +67,8 @@ target_link_libraries(yr_asset
         meshoptimizer
         stb::stb
         vhacd::vhacd
+        yr_tinyexr
 )
+if(WIN32)
+    target_link_libraries(yr_asset PRIVATE winhttp bcrypt) # Phase H-a: Poly Haven downloads
+endif()

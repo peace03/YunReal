@@ -1,5 +1,6 @@
 #include "cmd_asset_import.hpp"
 #include "cmd_pak.hpp"
+#include "cmd_polyhaven.hpp"
 #include "cmd_project.hpp"
 #include "cmd_texture.hpp"
 #include "cmd_trellis.hpp"
@@ -104,6 +105,7 @@ void print_usage() {
               << "  project   new <dir> [--name <name>] [--engine-root <path>]\n"
               << "                                                        Create an external game project\n"
               << "  pak       <keygen|cook|verify|inspect|bench> ...      Signed .pak VFS packaging & GPU GDeflate\n"
+              << "  polyhaven <search|fetch <id>|--clean-cache>           Poly Haven CC0 scans (Powered by Poly Haven)\n"
               << "  mcp       [--allowed-root <path>]...                  Start JSON-RPC 2.0 MCP server loop\n"
               << "                                                        (repeatable; restricts tool paths)\n"
               << "  --help, -h                                            Show this help message\n";
@@ -409,6 +411,9 @@ int main(int argc, char** argv) {
         }
         if (subcommand == "asset") {
             return yr::cli::handle_asset(sub_args);
+        }
+        if (subcommand == "polyhaven") {
+            return yr::cli::handle_polyhaven(sub_args);
         }
         if (subcommand == "hlod") {
             return yr::cli::handle_hlod(sub_args);

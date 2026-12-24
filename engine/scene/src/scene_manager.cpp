@@ -242,9 +242,10 @@ Result<flecs::entity> SceneManager::instantiate_prefab(
 }
 
 Result<void> SceneManager::patch_scene_atomic(ecs::World& world,
-                                              std::string_view rfc6902_patch_json) {
+                                              std::string_view rfc6902_patch_json,
+                                              ecs::SceneSettings* settings) {
     try {
-        auto current_json = ecs::save_scene_json(world);
+        auto current_json = ecs::save_scene_json(world, settings ? *settings : ecs::SceneSettings{});
         if (!current_json) {
             return std::unexpected(current_json.error());
         }
@@ -275,6 +276,9 @@ Result<void> SceneManager::patch_scene_atomic(ecs::World& world,
                                   committed.error().message + " | rollback: " + rb.error().message);
             }
             return std::unexpected(committed.error());
+        }
+        if (settings && committed->settings) {
+            *settings = *committed->settings;
         }
         return {};
     } catch (const std::exception& e) {

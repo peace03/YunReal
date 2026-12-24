@@ -17,6 +17,7 @@ add_library(yr_ai_bridge STATIC
     src/qa_gate.cpp
     src/mcp_default_tools.cpp
     src/mcp_mesh_tools.cpp
+    src/mcp_polyhaven_tools.cpp
     src/mcp_mesh_quality.cpp
     src/mcp_rig_tools.cpp
     src/mcp_rig_auto_tool.cpp

@@ -14,6 +14,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace yr::asset {
@@ -108,6 +109,32 @@ struct AssetConditionReport {
 };
 
 [[nodiscard]] Result<AssetConditionReport> condition_asset(const AssetConditionOptions& opts);
+
+/// Phase H-a: the conditioner for inputs that are not meshes (PBR map sets and HDRI environments):
+/// the same license gate and provenance, plus range checks that only warn.
+struct ImageSetConditionOptions {
+    std::string output_dir;
+    std::string name;
+    /// role -> image file. Roles: albedo, normal, roughness, ao, displacement, arm (LDR) or hdri.
+    std::vector<std::pair<std::string, std::string>> maps;
+    ConditionLicense license;
+};
+
+struct ConditionImage {
+    std::string role;
+    u32 width = 0;
+    u32 height = 0;
+    f32 mean = 0.0f; ///< albedo: mean sRGB value (0-255); hdri: mean linear luminance
+    f32 max = 0.0f;  ///< hdri: peak linear luminance
+};
+
+struct ImageSetReport {
+    std::vector<ConditionImage> images;
+    std::string provenance_path;
+    std::vector<std::string> warnings;
+};
+
+[[nodiscard]] Result<ImageSetReport> condition_images(const ImageSetConditionOptions& opts);
 
 [[nodiscard]] std::string to_json(const AssetConditionReport& report);
 
