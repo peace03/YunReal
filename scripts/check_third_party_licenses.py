@@ -29,6 +29,7 @@ EXTRA_REQUIRED = [
     ("simdjson", "simdjson/simdjson"),
     ("threadfit", "ycwdjb599-hub/ThreadFit"),  # Item 212: ported C++ core (engine/animation garment_threadfit*)
     ("misaki", "hexgrad/misaki"),  # Item 215: G2P rules ported to C++ (engine/audio_gen g2p*)
+    ("directstorage", "microsoft/DirectStorage"),  # Phase G4-a: GDeflate HLSL shader ported to Slang (Apache-2.0)
 ]
 
 # Notices with no matching CPM package: design references, assets, vendored-file notices.
@@ -141,6 +142,7 @@ def self_test() -> int:
         "## simdjson/simdjson — Apache\n\nhttps://x\n"
         "## ycwdjb599-hub/ThreadFit — MIT\n\nhttps://x\n"
         "## hexgrad/misaki — Apache\n\nhttps://x\n"
+        "## microsoft/DirectStorage — Apache\n\nhttps://x\n"
         "## MakeHuman MPFB2 assets — CC0\n\nhttps://x\n"
     )
     cases = [

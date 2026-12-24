@@ -235,6 +235,15 @@ void EngineRuntime::shutdown() {
     impl_->release_world_stream(); // item 236: joins its workers, empties the deferred destroy queue
     impl_->reset_streaming(/*immediate=*/true);
     impl_->shutdown_flow_ui();
+    if (impl_->gpu_gdeflate_initialized) {
+        impl_->gpu_gdeflate.shutdown();
+        impl_->gpu_gdeflate_initialized = false;
+    }
+    if (!impl_->pak_staging_dir.empty()) {
+        std::error_code ec;
+        std::filesystem::remove_all(impl_->pak_staging_dir, ec);
+        impl_->pak_staging_dir.clear();
+    }
     impl_->shutdown_gpu();
 
 #ifdef YR_RUNTIME_HAS_SCRIPT

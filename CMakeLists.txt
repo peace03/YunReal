@@ -46,6 +46,7 @@ add_subdirectory(engine/inspector) # item 229
 add_subdirectory(engine/hot_reload) # Phase G2-b
 
 # Layer 2: AAA Subsystems
+add_subdirectory(engine/vfs)       # Phase G4-a: VFS .pak packaging (Zstd 1.6.0 + GDeflate GPU)
 add_subdirectory(engine/asset)
 add_subdirectory(engine/render)
 if(YR_ENABLE_UI)

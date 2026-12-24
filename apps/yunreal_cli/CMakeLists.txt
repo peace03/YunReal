@@ -1,5 +1,6 @@
 add_executable(yunreal_cli
     src/cmd_asset_import.cpp
+    src/cmd_pak.cpp
     src/cmd_project.cpp
     src/cmd_hlod.cpp
     src/cmd_texture.cpp
@@ -20,6 +21,7 @@ target_link_libraries(yunreal_cli
         yr::ai_bridge
         yr::ecs
         yr::asset
+        yr::vfs
         yr::rhi
         yr::platform
         yr::core

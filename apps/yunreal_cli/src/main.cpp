@@ -1,4 +1,5 @@
 #include "cmd_asset_import.hpp"
+#include "cmd_pak.hpp"
 #include "cmd_project.hpp"
 #include "cmd_texture.hpp"
 #include "cmd_trellis.hpp"
@@ -102,6 +103,7 @@ void print_usage() {
               << "  vfx-lint  <recipe.json> [--style realistic|toon]      Lint a VFX recipe (fix hints; exit 2 on errors)\n"
               << "  project   new <dir> [--name <name>] [--engine-root <path>]\n"
               << "                                                        Create an external game project\n"
+              << "  pak       <keygen|cook|verify|inspect|bench> ...      Signed .pak VFS packaging & GPU GDeflate\n"
               << "  mcp       [--allowed-root <path>]...                  Start JSON-RPC 2.0 MCP server loop\n"
               << "                                                        (repeatable; restricts tool paths)\n"
               << "  --help, -h                                            Show this help message\n";
@@ -430,6 +432,9 @@ int main(int argc, char** argv) {
 #endif
         if (subcommand == "project") {
             return yr::cli::handle_project(sub_args);
+        }
+        if (subcommand == "pak") {
+            return yr::cli::handle_pak(sub_args);
         }
         if (subcommand == "mcp") {
             return handle_mcp(sub_args);

@@ -2585,3 +2585,119 @@ SOFTWARE.
 
 - 전체 고정 목록: https://github.com/peace03/YunReal/tree/main/packs/tts_ko (`requirements-cosyvoice3.txt`, `requirements-qwen3.txt`, `--no-deps` 설치)
 - 대부분 MIT·BSD·Apache-2.0입니다. 예외: `certifi`(MPL-2.0), `tqdm`(MPL-2.0 AND MIT), `regex`(Apache-2.0 AND CNRI-Python), `pillow`(MIT-CMU), `typing-extensions`(PSF-2.0), `llvmlite`(BSD-2 + LLVM Apache-2.0 WITH LLVM-exception). PyTorch cu126 휠(BSD-3)은 NVIDIA CUDA·cuDNN 런타임 라이브러리를 NVIDIA 약관으로 함께 담습니다(허용 라이선스 아님, GPU 추론에 필요). NumPy·SciPy 휠은 OpenBLAS(BSD)와 GCC 런타임(GPL-3.0 WITH GCC-exception)을 담습니다. GPL 라이브러리(espeak-ng 등)와 LGPL 파이썬 패키지(soxr·libsndfile·frozendict)는 설치하지 않습니다.
+
+
+## facebook/zstd v1.6.0 — BSD-3-Clause License
+
+- 저장소: https://github.com/facebook/zstd (태그 `v1.6.0`, 커밋 `916e8e70b33317d469a41ee837e47317807815c8`)
+- 저작권: Copyright (c) Meta Platforms, Inc. and affiliates. All rights reserved.
+- 라이선스 선택: Zstandard는 BSD-3-Clause와 GPLv2 이중 라이선스로 배포되며, YunReal은 **BSD-3-Clause** 라이선스를 선택해 정적 라이브러리(`libzstd_static`)로 `yr_vfs`에 PRIVATE 링크합니다.
+- 보안 고정: `CVE-2026-124851`(v1.5.1–v1.5.7 스트리밍 압축 해제 정보 유출 취약점, v1.6.0에서 수정) 대응을 위해 `cmake/CheckZstdVersion.cmake`와 `static_assert(ZSTD_VERSION_NUMBER >= 10600)`로 1.6.0 미만 버전을 거부합니다.
+
+```text
+BSD License
+
+For Zstandard software
+
+Copyright (c) Meta Platforms, Inc. and affiliates. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification,
+are permitted provided that the following conditions are met:
+
+ * Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+ * Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+ * Neither the name Facebook, nor Meta, nor the names of its contributors may
+   be used to endorse or promote products derived from this software without
+   specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR
+ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+## NVIDIA/libdeflate (커밋 8ba9502) — MIT License / Apache License 2.0
+
+- 저장소: https://github.com/NVIDIA/libdeflate (커밋 `8ba9502fb30d2bf728592d121f0d402e40c8cb05`, Microsoft DirectStorage GDeflate 참조 서브모듈)
+- 저작권: Copyright 2016 Eric Biggers (MIT); Copyright (c) 2020-2022 NVIDIA CORPORATION & AFFILIATES (Apache-2.0, GDeflate 확장)
+- 사용 범위: Phase G4-a `yr_vfs`(L2)의 GDeflate 1.0(64 KiB 타일, 32 병렬 비트스트림) CPU 압축·참조 압축 해제(`yr_libdeflate_gdeflate` 정적 링크).
+
+```text
+Copyright 2016 Eric Biggers
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do
+so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+SPDX-FileCopyrightText: Copyright (c) 2020, 2021, 2022 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+SPDX-License-Identifier: Apache-2.0
+```
+
+## microsoft/DirectStorage GDeflate Shader (커밋 1a68f63) — Apache License 2.0
+
+- 저장소: https://github.com/microsoft/DirectStorage (`GDeflate/shaders/GDeflate.hlsl`, `tilestream.hlsl`, 커밋 `1a68f632f0c88cb69d393b02343d0f5bddc932a7`)
+- 저작권: Copyright (c) 2020, 2021, 2022 NVIDIA CORPORATION & AFFILIATES; Copyright (c) Microsoft Corporation. All rights reserved.
+- 사용 범위: Phase G4-a 벤더 중립 Vulkan 컴퓨트 셰이더 폴백(`shaders/vfs/gdeflate_decompress.slang`)으로 포팅·배치화(단일 디스패치, 압축 크기 내림차순 정렬, 벤더별 wave intrinsic 미의존). Apache-2.0 원문은 상단 `elalish/manifold` 항목과 동일합니다.
+- 라이선스 원문: https://github.com/microsoft/DirectStorage/blob/main/GDeflate/GDeflate/LICENSE
+
+## LoupVaillant/Monocypher 4.0.3 — BSD-2-Clause / CC0-1.0
+
+- 저장소: https://github.com/LoupVaillant/Monocypher (태그 `4.0.3`, 커밋 `ab2b16dd619ad5f6979a4fbe69cfa324a6fcc35f`)
+- 저작권: Copyright (c) 2017-2023 Loup Vaillant; Copyright (c) 2017-2019 Michael Savage; Copyright (c) 2017-2023 Fabio Scotoni
+- 사용 범위: Phase G4-a `yr_vfs`(L2)의 `.pak` 매니페스트 Ed25519 전자서명·검증 및 엔트리 BLAKE2b-256 무결성 해시(`yr_monocypher` 정적 링크, BSD-2-Clause 선택).
+
+```text
+Copyright (c) 2017-2023, Loup Vaillant
+Copyright (c) 2017-2019, Michael Savage
+Copyright (c) 2017-2023, Fabio Scotoni
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in the
+   documentation and/or other materials provided with the
+   distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```

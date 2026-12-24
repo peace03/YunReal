@@ -670,3 +670,86 @@ if(YR_ENABLE_UI)
         endforeach()
     endif()
 endif()
+
+# ---------------------------------------------------------------------------
+# Phase G4-a: VFS .pak dependencies — Zstd >= 1.6.0 (BSD-3-Clause, CVE-2026-124851),
+# NVIDIA/libdeflate (MIT + Apache-2.0, GDeflate 1.0 codec), Monocypher 4.0.3 (BSD-2 / CC0,
+# Ed25519 manifest signatures + BLAKE2b-256 content digests).
+# ---------------------------------------------------------------------------
+include("${CMAKE_CURRENT_LIST_DIR}/CheckZstdVersion.cmake")
+
+CPMAddPackage(
+    NAME zstd
+    GITHUB_REPOSITORY facebook/zstd
+    GIT_TAG v1.6.0
+    SOURCE_SUBDIR build/cmake
+    OPTIONS
+        "ZSTD_BUILD_STATIC ON"
+        "ZSTD_BUILD_SHARED OFF"
+        "ZSTD_BUILD_PROGRAMS OFF"
+        "ZSTD_BUILD_TESTS OFF"
+        "ZSTD_BUILD_CONTRIB OFF"
+        "ZSTD_LEGACY_SUPPORT OFF"
+        "ZSTD_MULTITHREAD_SUPPORT ON"
+)
+if(zstd_ADDED)
+    yr_check_zstd_version("${zstd_SOURCE_DIR}/lib/zstd.h")
+    message(STATUS "YunReal VFS: Zstd ${YR_ZSTD_DETECTED_VERSION} verified (>= 1.6.0, CVE-2026-124851)")
+    if(MSVC AND TARGET libzstd_static)
+        target_compile_options(libzstd_static PRIVATE /W0 /WX-)
+    endif()
+endif()
+
+CPMAddPackage(
+    NAME libdeflate_gdeflate
+    GITHUB_REPOSITORY NVIDIA/libdeflate
+    GIT_TAG 8ba9502fb30d2bf728592d121f0d402e40c8cb05
+    DOWNLOAD_ONLY YES
+)
+if(libdeflate_gdeflate_ADDED AND NOT TARGET yr_libdeflate_gdeflate)
+    set(_yr_libdeflate_dir "${libdeflate_gdeflate_SOURCE_DIR}")
+    set(_yr_libdeflate_sources
+        "${_yr_libdeflate_dir}/lib/adler32.c"
+        "${_yr_libdeflate_dir}/lib/crc32.c"
+        "${_yr_libdeflate_dir}/lib/deflate_compress.c"
+        "${_yr_libdeflate_dir}/lib/deflate_decompress.c"
+        "${_yr_libdeflate_dir}/lib/gdeflate_compress.c"
+        "${_yr_libdeflate_dir}/lib/gdeflate_decompress.c"
+        "${_yr_libdeflate_dir}/lib/gzip_compress.c"
+        "${_yr_libdeflate_dir}/lib/gzip_decompress.c"
+        "${_yr_libdeflate_dir}/lib/utils.c"
+        "${_yr_libdeflate_dir}/lib/zlib_compress.c"
+        "${_yr_libdeflate_dir}/lib/zlib_decompress.c"
+        "${_yr_libdeflate_dir}/lib/x86/cpu_features.c"
+    )
+    add_library(yr_libdeflate_gdeflate STATIC ${_yr_libdeflate_sources})
+    add_library(yr::libdeflate_gdeflate ALIAS yr_libdeflate_gdeflate)
+    target_include_directories(yr_libdeflate_gdeflate
+        PRIVATE "${_yr_libdeflate_dir}" "${_yr_libdeflate_dir}/lib"
+        SYSTEM INTERFACE "${_yr_libdeflate_dir}"
+    )
+    if(MSVC)
+        target_compile_options(yr_libdeflate_gdeflate PRIVATE /W0 /WX-)
+    endif()
+endif()
+
+CPMAddPackage(
+    NAME monocypher
+    GITHUB_REPOSITORY LoupVaillant/Monocypher
+    GIT_TAG 4.0.3
+    DOWNLOAD_ONLY YES
+)
+if(monocypher_ADDED AND NOT TARGET yr_monocypher)
+    add_library(yr_monocypher STATIC
+        "${monocypher_SOURCE_DIR}/src/monocypher.c"
+        "${monocypher_SOURCE_DIR}/src/optional/monocypher-ed25519.c"
+    )
+    add_library(yr::monocypher ALIAS yr_monocypher)
+    target_include_directories(yr_monocypher
+        PRIVATE "${monocypher_SOURCE_DIR}/src" "${monocypher_SOURCE_DIR}/src/optional"
+        SYSTEM INTERFACE "${monocypher_SOURCE_DIR}/src" "${monocypher_SOURCE_DIR}/src/optional"
+    )
+    if(MSVC)
+        target_compile_options(yr_monocypher PRIVATE /W0 /WX-)
+    endif()
+endif()

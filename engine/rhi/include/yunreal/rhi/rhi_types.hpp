@@ -204,6 +204,11 @@ struct DeviceCapabilities {
     bool independent_blend_supported = false;
     /// BC1 / BC3 / BC5 / BC7 textures (Vulkan textureCompressionBC); create_texture rejects them when false.
     bool bc_compression_supported = false;
+    /// Phase G4-a: VK_NV_memory_decompression with GDeflate 1.0 support.
+    bool memory_decompression_gdeflate_supported = false;
+    /// Phase G4-a: VK_EXT_memory_decompression reported by the physical device (informational).
+    bool memory_decompression_ext_available = false;
+    u64 max_decompression_indirect_count = 0;
 };
 
 struct ShaderDesc {
@@ -396,6 +401,16 @@ enum class NativeTextureUse : u32 {
 struct NativeTextureAccess {
     TextureHandle texture{};
     NativeTextureUse use = NativeTextureUse::RenderTarget;
+};
+
+/// Phase G4-a: one GDeflate 1.0 tile region for VK_NV_memory_decompression.
+struct MemoryDecompressRegion {
+    BufferHandle src_buffer{};
+    u64 src_offset_bytes = 0;
+    u64 compressed_size_bytes = 0;
+    BufferHandle dst_buffer{};
+    u64 dst_offset_bytes = 0;
+    u64 decompressed_size_bytes = 0;
 };
 
 /// Native view of one NativeTextureAccess: VkImage, a VkImageView of mip 0 / slice 0 (owned by the

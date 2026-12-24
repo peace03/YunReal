@@ -1,0 +1,10 @@
+# Phase G4-a — 되지 않은 것과 한계
+
+| 항목 | 수치·근거 | 대응 및 비고 |
+| :--- | :--- | :--- |
+| RTX 3070 Laptop에서 `VK_NV_memory_decompression`의 대형 배치 가속 한계 | Outpost(93 타일)에서는 `VK_NV` 4.23 ms vs 컴퓨트 11.72 ms(2.77× 우세)이나, Coast(363 타일) 12.38 vs 12.66 ms, Canyon(734 타일) 22.52 vs 18.78 ms로 대형 배치에서는 자체 컴퓨트 폴백과 대등함. Ampere(RTX 30 시리즈)에는 고정 기능 GDeflate 실리콘이 없어 드라이버도 내부 컴퓨트 커널로 실행하기 때문. | 두 경로 모두 CPU 단일 스레드(722.2 ms) 대비 32~38× 빠르며 바이트 단위 100% 일치. `GpuDecompressBackend::Auto`로 지원 GPU에서 `VK_NV` 사용, 폴백은 벤더 중립 컴퓨트. |
+| GPU 해제 + CPU 리드백 종단간 시간 vs OS 페이지 캐시 루스 읽기 | Canyon 44.45 MiB 기준 OS 캐시 루스 파일 읽기 29.6 ms vs `.pak` GPU 해제+리드백 총 134.9~138.2 ms(GPU 커널 자체는 18.8~22.5 ms, 나머지는 호스트 업로드 + 스테이징 리드백 + BLAKE2b 검증). | 디스크 용량 ~50% 절감 및 CPU 부하 32~38× 절감이 핵심 이점이며, GPU 텍스처/메시 직결 업로드는 리드백 없는 `decompress_batch_to_gpu()` API를 사용하도록 제공. |
+| `EngineRuntime::load_scene_from_pak()`의 임시 스테이징 복사 | 기존 `load_scene_file()`과 애셋 로더의 경로 기반 API를 유지하고 기본 비활성 시 0 픽셀 차이를 보장하기 위해 검증·해제된 에셋을 임시 디렉터리에 전개한 뒤 로드함. | 진정한 제로-카피 GPU 직결 스트리밍(비동기 NVMe IO 링 → GPU 버퍼 해제 → `vkCmdCopyBufferToImage`)은 향후 스트리밍 리팩터링 단계에서 `decompress_batch_to_gpu()`와 결합해 확장 가능. |
+| `VK_EXT_memory_decompression` 직접 호출 미사용 | 드라이버 `621.47` + SDK `1.4.363.1`이 `VK_EXT_memory_decompression`(rev 1)과 `VK_NV_memory_decompression`(rev 1)을 둘 다 노출함. 현재는 `EXT` 존재 여부만 `DeviceCapabilities::memory_decompression_ext_available`로 탐지하고, 하드웨어 명령은 요청 명세대로 `VK_NV_memory_decompression`을 호출. | 타 벤더가 `VK_EXT_memory_decompression`을 구현할 경우 `vkCmdDecompressMemoryEXT` 분기를 20줄 내로 추가 가능. |
+| 클린 워크트리 `pathd_d12`/`stage3` 씬의 미다운로드 CC0 바이너리 | 워크트리에 CC0 `.glb`/`.jpg`/`.r16`이 미다운로드 상태여서 `pathd_d12` 70건, `ms1_coast` 34건의 외부 참조가 누락으로 보고됨(씬 JSON·스크립트만 Zstd 쿠킹). | YunReal `texture compress`로 생성한 실제 BC7 `.dds` + 메시 `.gltf`/`.bin` + 지형 `.r16` 3종 멀티 씬(5.1 / 21.6 / 44.5 MiB)으로 GDeflate·DAG 쿠킹·로드 비교를 완전 검증. |
+| 병렬 G4 작업자 간 GPU/CPU 경합에 따른 `perf_gate` 변동 | 동일 PC에서 병렬 실행 중인 다른 작업자가 GPU(`bg 43~95%`)와 CPU(100%)를 동시에 점유한 회차에서는 `p99_over_p50`이 1.8을 초과(최대 7.51). 유휴 회차(`bg 0%`)에서는 `pathd_d12_player` p50 7.39~8.98 ms, p99 10.74~12.53 ms로 여유 통과. | GPU/CPU 유휴 구간에서 재측정해 기준 통과를 확인하고 원시 로그를 `results/perf_gate.txt`에 보존. |

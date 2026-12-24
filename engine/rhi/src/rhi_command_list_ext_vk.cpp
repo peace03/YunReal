@@ -342,4 +342,135 @@ void RhiCommandListVk::set_accel_struct(u32 set, u32 binding, AccelStructHandle 
     bound_accel_structs_[{set, binding}] = handle;
 }
 
+void RhiCommandListVk::decompress_memory_gdeflate(std::span<const MemoryDecompressRegion> regions,
+                                                  std::string_view debug_name) {
+    if (recorded_error_.has_value() ||
+        !check_feature(device_.capabilities().memory_decompression_gdeflate_supported,
+                       "VK_NV_memory_decompression (GDeflate 1.0)")) {
+        return;
+    }
+    if (!is_open_ || is_closed_ || in_render_pass_) {
+        set_error(ErrorCode::InvalidArgument,
+                  "decompress_memory_gdeflate requires an open command list outside any render pass.");
+        return;
+    }
+    if (regions.empty()) {
+        set_error(ErrorCode::InvalidArgument, "decompress_memory_gdeflate requires at least one region.");
+        return;
+    }
+    PFN_vkCmdDecompressMemoryNV fn = device_.vk_cmd_decompress_memory_nv();
+    if (!fn) {
+        set_error(ErrorCode::UnsupportedFeature, "vkCmdDecompressMemoryNV function pointer is null.");
+        return;
+    }
+
+    struct ResolvedRegion {
+        nvrhi::BufferHandle src;
+        nvrhi::BufferHandle dst;
+        VkDecompressMemoryRegionNV vk_region{};
+    };
+    std::vector<ResolvedRegion> resolved;
+    resolved.reserve(regions.size());
+    std::vector<nvrhi::BufferHandle> unique_src;
+    std::vector<nvrhi::BufferHandle> unique_dst;
+
+    auto add_unique = [](std::vector<nvrhi::BufferHandle>& vec, const nvrhi::BufferHandle& h) {
+        if (std::find(vec.begin(), vec.end(), h) == vec.end()) {
+            vec.push_back(h);
+        }
+    };
+
+    for (const auto& r : regions) {
+        const auto* src_b = device_.get_buffer(r.src_buffer);
+        const auto* dst_b = device_.get_buffer(r.dst_buffer);
+        if (!src_b || !src_b->buffer || !dst_b || !dst_b->buffer) {
+            set_error(ErrorCode::InvalidArgument, "decompress_memory_gdeflate: invalid src or dst buffer handle.");
+            return;
+        }
+        if (r.compressed_size_bytes == 0 || r.decompressed_size_bytes == 0) {
+            set_error(ErrorCode::InvalidArgument, "decompress_memory_gdeflate: region sizes must be non-zero.");
+            return;
+        }
+        if (r.src_offset_bytes > src_b->desc.size_bytes ||
+            r.compressed_size_bytes > src_b->desc.size_bytes - r.src_offset_bytes ||
+            r.dst_offset_bytes > dst_b->desc.size_bytes ||
+            r.decompressed_size_bytes > dst_b->desc.size_bytes - r.dst_offset_bytes) {
+            set_error(ErrorCode::InvalidArgument, "decompress_memory_gdeflate: region exceeds buffer bounds.");
+            return;
+        }
+        const u64 src_addr = src_b->buffer->getGpuVirtualAddress();
+        const u64 dst_addr = dst_b->buffer->getGpuVirtualAddress();
+        if (src_addr == 0 || dst_addr == 0) {
+            set_error(ErrorCode::RhiError, "decompress_memory_gdeflate: buffer lacks a GPU device address.");
+            return;
+        }
+        retained_resources_.push_back(src_b->buffer);
+        retained_resources_.push_back(dst_b->buffer);
+        add_unique(unique_src, src_b->buffer);
+        add_unique(unique_dst, dst_b->buffer);
+
+        VkDecompressMemoryRegionNV vk_r{};
+        vk_r.srcAddress = src_addr + r.src_offset_bytes;
+        vk_r.dstAddress = dst_addr + r.dst_offset_bytes;
+        vk_r.compressedSize = r.compressed_size_bytes;
+        vk_r.decompressedSize = r.decompressed_size_bytes;
+        vk_r.decompressionMethod = VK_MEMORY_DECOMPRESSION_METHOD_GDEFLATE_1_0_BIT_NV;
+        resolved.push_back(ResolvedRegion{.src = src_b->buffer, .dst = dst_b->buffer, .vk_region = vk_r});
+    }
+
+    std::vector<VkDecompressMemoryRegionNV> vk_regions;
+    vk_regions.reserve(resolved.size());
+    for (const auto& item : resolved) {
+        vk_regions.push_back(item.vk_region);
+    }
+
+    nvrhi::TimerQueryHandle timer;
+    if (!debug_name.empty()) {
+        timer = device_.create_timer_query();
+        pending_timings_.push_back(PendingTiming{
+            .pass_name = std::string(debug_name),
+            .draw_calls = static_cast<u64>(vk_regions.size()),
+            .triangles = 0,
+            .timer_query = timer,
+        });
+    }
+
+    recorded_ops_.push_back([fn, unique_src = std::move(unique_src), unique_dst = std::move(unique_dst),
+                             vk_regions = std::move(vk_regions), timer](nvrhi::ICommandList& cmd) {
+        for (const auto& b : unique_src) {
+            cmd.setBufferState(b, nvrhi::ResourceStates::CopySource);
+        }
+        for (const auto& b : unique_dst) {
+            cmd.setBufferState(b, nvrhi::ResourceStates::UnorderedAccess);
+        }
+        cmd.commitBarriers();
+
+        const auto vk_cmd = static_cast<VkCommandBuffer>(cmd.getNativeObject(nvrhi::ObjectTypes::VK_CommandBuffer));
+        VkMemoryBarrier2 pre_barrier{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
+        pre_barrier.srcStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+        pre_barrier.srcAccessMask = VK_ACCESS_2_MEMORY_WRITE_BIT;
+        pre_barrier.dstStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+        pre_barrier.dstAccessMask = VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT;
+        VkDependencyInfo pre_dep{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
+        pre_dep.memoryBarrierCount = 1;
+        pre_dep.pMemoryBarriers = &pre_barrier;
+        vkCmdPipelineBarrier2(vk_cmd, &pre_dep);
+
+        if (timer) cmd.beginTimerQuery(timer);
+        fn(vk_cmd, static_cast<uint32_t>(vk_regions.size()), vk_regions.data());
+        if (timer) cmd.endTimerQuery(timer);
+
+        VkMemoryBarrier2 post_barrier{VK_STRUCTURE_TYPE_MEMORY_BARRIER_2};
+        post_barrier.srcStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+        post_barrier.srcAccessMask = VK_ACCESS_2_MEMORY_WRITE_BIT;
+        post_barrier.dstStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+        post_barrier.dstAccessMask = VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT;
+        VkDependencyInfo post_dep{VK_STRUCTURE_TYPE_DEPENDENCY_INFO};
+        post_dep.memoryBarrierCount = 1;
+        post_dep.pMemoryBarriers = &post_barrier;
+        vkCmdPipelineBarrier2(vk_cmd, &post_dep);
+        cmd.clearState();
+    });
+}
+
 } // namespace yr::rhi

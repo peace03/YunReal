@@ -39,6 +39,7 @@ add_library(yr_runtime STATIC
     src/runtime_triggers.cpp
     src/runtime_material.cpp
     src/runtime_mcp_bridge.cpp
+    src/runtime_pak.cpp
     src/runtime_physics.cpp
     src/runtime_preload.cpp
     src/runtime_profile.cpp
@@ -79,6 +80,7 @@ target_link_libraries(yr_runtime
         yr::rhi
         yr::ecs
         yr::asset
+        yr::vfs
         yr::render
         yr::forensics
         yr::narrative

@@ -11,6 +11,7 @@
 #include "yunreal/platform/window.hpp"
 #include "yunreal/rhi/rhi_device.hpp"
 #include "yunreal/scene/scene_manager.hpp"
+#include "yunreal/vfs/pak_vfs.hpp"
 #include "yunreal/world_stream/deferred_destroy.hpp"
 #include "yunreal/world_stream/entity_guid.hpp"
 #include "yunreal/world_stream/persistent_world.hpp"
@@ -499,6 +500,20 @@ public:
     [[nodiscard]] script::IScriptEngine* script_engine() noexcept;
     [[nodiscard]] ai_bridge::IMcpToolRegistry& mcp_registry() noexcept;
     [[nodiscard]] const ai_bridge::IMcpToolRegistry& mcp_registry() const noexcept;
+
+    // ---- Phase G4-a: optional signed .pak VFS mounts (off by default: zero effect when unused). ----
+    [[nodiscard]] Result<void> mount_pak(const std::filesystem::path& pak_path,
+                                         vfs::MountLayer layer,
+                                         const vfs::PublicKey& trusted_public_key,
+                                         u32 sub_priority = 0);
+    bool unmount_pak(std::string_view pack_name);
+    [[nodiscard]] vfs::PakVfs& pak_vfs() noexcept;
+    [[nodiscard]] const vfs::PakVfs& pak_vfs() const noexcept;
+    /// Loads a scene from mounted .pak archives (verifies signature + hashes; extracts to a staging
+    /// directory using Zstd CPU + optional GPU GDeflate batch decompression for large GPU assets).
+    [[nodiscard]] Result<ecs::SceneDocument> load_scene_from_pak(
+        std::string_view virtual_scene_path,
+        vfs::GpuDecompressBackend gpu_backend = vfs::GpuDecompressBackend::Auto);
 
     void set_live_sync_callback(LiveSyncCallback callback);
     [[nodiscard]] const std::filesystem::path& active_scene_path() const noexcept;

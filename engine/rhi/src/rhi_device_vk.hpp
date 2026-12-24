@@ -234,6 +234,14 @@ public:
         return multi_draw_indirect_supported_;
     }
 
+    [[nodiscard]] PFN_vkCmdDecompressMemoryNV vk_cmd_decompress_memory_nv() const noexcept {
+        return vk_cmd_decompress_memory_nv_;
+    }
+
+    [[nodiscard]] VkDevice vk_device_handle() const noexcept {
+        return vkb_device_.device;
+    }
+
     void increment_validation_errors() noexcept {
         validation_error_count_.fetch_add(1, std::memory_order_relaxed);
     }
@@ -355,6 +363,7 @@ private:
     u32 max_texture_array_layers_ = 256;
     u64 max_constant_buffer_range_ = 65536;
     bool multi_draw_indirect_supported_ = false;
+    PFN_vkCmdDecompressMemoryNV vk_cmd_decompress_memory_nv_ = nullptr;
     std::atomic<u32> validation_error_count_{0};
     bool validation_layer_active_ = false;
 

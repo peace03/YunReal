@@ -35,6 +35,7 @@ struct RhiDeviceDesc {
     bool prefer_mesh_shaders = true;
     bool prefer_ray_query = true;
     bool prefer_bc_compression = true; ///< false leaves textureCompressionBC off (tests the fallback)
+    bool prefer_memory_decompression = true; ///< Phase G4-a: enable VK_NV_memory_decompression when supported
     platform::IWindow* window = nullptr;
     /// Phase B2: folder of the persistent Vulkan pipeline cache (one file per adapter). Empty =
     /// no disk cache (the driver's own shader cache still applies).

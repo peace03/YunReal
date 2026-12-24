@@ -433,6 +433,11 @@ struct EngineRuntime::Impl {
 #endif
 
     std::unordered_map<std::string, CachedGpuModel> mesh_cache;
+    /// Phase G4-a: optional signed .pak VFS and lazy GPU GDeflate decompressor (empty when off).
+    vfs::PakVfs pak_vfs;
+    vfs::GpuGDeflateDecompressor gpu_gdeflate;
+    bool gpu_gdeflate_initialized = false;
+    std::filesystem::path pak_staging_dir;
     /// Material textures by "<path>|srgb" / "<path>|linear"; uploaded once with a full mip chain.
     std::unordered_map<std::string, rhi::TextureHandle> texture_cache;
     TerrainGpuState terrain_gpu;

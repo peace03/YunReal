@@ -76,6 +76,8 @@ public:
     void set_accel_struct(u32 set, u32 binding, AccelStructHandle handle) override;
     void execute_native(std::string_view debug_name, std::span<const NativeTextureAccess> textures,
                         NativeCommandCallback callback) override;
+    void decompress_memory_gdeflate(std::span<const MemoryDecompressRegion> regions,
+                                    std::string_view debug_name = {}) override;
 
     void end() override;
 

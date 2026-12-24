@@ -70,6 +70,11 @@ public:
     virtual void execute_native(std::string_view /*debug_name*/, std::span<const NativeTextureAccess> /*textures*/,
                                 NativeCommandCallback /*callback*/) {}
 
+    /// Phase G4-a: hardware GDeflate 1.0 decompression via VK_NV_memory_decompression.
+    /// Requires capabilities().memory_decompression_gdeflate_supported.
+    virtual void decompress_memory_gdeflate(std::span<const MemoryDecompressRegion> /*regions*/,
+                                            std::string_view /*debug_name*/ = {}) {}
+
     virtual void end() = 0;
 };
 

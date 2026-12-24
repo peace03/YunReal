@@ -314,6 +314,20 @@ Result<void> RhiDeviceVk::initialize() {
         device_fault_supported_ = phys_device.enable_extension_features_if_present(fault_feat);
     }
 
+    // Phase G4-a: VK_NV_memory_decompression (GDeflate 1.0 hardware path); also note VK_EXT_memory_decompression.
+#ifdef VK_EXT_MEMORY_DECOMPRESSION_EXTENSION_NAME
+    caps_.memory_decompression_ext_available =
+        phys_device.is_extension_present(VK_EXT_MEMORY_DECOMPRESSION_EXTENSION_NAME);
+#endif
+    bool nv_mem_decomp_enabled = false;
+    if (desc_.prefer_memory_decompression &&
+        phys_device.enable_extension_if_present(VK_NV_MEMORY_DECOMPRESSION_EXTENSION_NAME)) {
+        VkPhysicalDeviceMemoryDecompressionFeaturesNV decomp_feat{
+            VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_DECOMPRESSION_FEATURES_NV};
+        decomp_feat.memoryDecompression = VK_TRUE;
+        nv_mem_decomp_enabled = phys_device.enable_extension_features_if_present(decomp_feat);
+    }
+
     if (desc_.prefer_mesh_shaders) {
         if (phys_device.enable_extension_if_present(VK_EXT_MESH_SHADER_EXTENSION_NAME)) {
             VkPhysicalDeviceMeshShaderFeaturesEXT mesh_feat{
@@ -378,6 +392,20 @@ Result<void> RhiDeviceVk::initialize() {
         vkb_instance_.fp_vkGetInstanceProcAddr,
         vkb_device_.device,
         vkb_device_.fp_vkGetDeviceProcAddr);
+
+    if (nv_mem_decomp_enabled) {
+        VkPhysicalDeviceMemoryDecompressionPropertiesNV decomp_props{
+            VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_DECOMPRESSION_PROPERTIES_NV};
+        VkPhysicalDeviceProperties2 props2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2};
+        props2.pNext = &decomp_props;
+        vkGetPhysicalDeviceProperties2(vk_physical_device_, &props2);
+        vk_cmd_decompress_memory_nv_ = reinterpret_cast<PFN_vkCmdDecompressMemoryNV>(
+            vkb_device_.fp_vkGetDeviceProcAddr(vkb_device_.device, "vkCmdDecompressMemoryNV"));
+        const bool has_gdeflate =
+            (decomp_props.decompressionMethods & VK_MEMORY_DECOMPRESSION_METHOD_GDEFLATE_1_0_BIT_NV) != 0;
+        caps_.memory_decompression_gdeflate_supported = has_gdeflate && (vk_cmd_decompress_memory_nv_ != nullptr);
+        caps_.max_decompression_indirect_count = decomp_props.maxDecompressionIndirectCount;
+    }
 
     message_callback_ = std::make_unique<NvrhiMessageCallback>(*this);
 

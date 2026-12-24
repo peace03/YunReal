@@ -41,6 +41,7 @@ endif()
 
 add_subdirectory(unit/core_ecs)
 add_subdirectory(unit/rhi)
+add_subdirectory(unit/vfs)   # Phase G4-a: VFS .pak (Zstd 1.6.0 + GDeflate GPU)
 add_subdirectory(unit/asset)
 add_subdirectory(unit/ai_bridge)
 add_subdirectory(unit/rdg)
