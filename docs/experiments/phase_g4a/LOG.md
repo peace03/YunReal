@@ -69,7 +69,7 @@ RTX 3070 Laptop 8 GB(Release 빌드, 7회 반복 중앙값, Vulkan 검증 레이
 | `ms1_canyon_player` | 4.27 | 4.76 | 5.72 | 1.39 | 0.00 | 1,885 | 0 | 0 | **PASS** |
 | `ms1_meadow_player` | 2.56 | 3.54 | 5.15 | 1.66 | 0.00 | 1,944 | 0 | 0 | **PASS** |
 
-- 리베이스 뒤 Debug 전체 테스트 스위트(`ctest`): 최종 리베이스 완료 후 기록.
+- 리베이스 뒤 Debug 전체 테스트 스위트(`ctest`, `origin/main` `15e6c6c` 위 리베이스 트리): **1,116개 중 1,113개 통과, 실패 0, 건너뜀 3**(선택 Steam Audio 런타임 미활성 3건). `sdk/ts` `npm ci` 후 TS/esbuild 53개 포함 전 항목 통과 확인 후 `sdk/ts/node_modules` 및 워크스페이스 `build/` 삭제.
 
 ## 6. 산출물 및 사용 방법
 
