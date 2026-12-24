@@ -18,6 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PACK = os.path.dirname(HERE)
 TORCH_INDEX = "https://download.pytorch.org/whl/cu126"
 TORCH = ["torch==2.8.0+cu126"]
+QUANT = ["bitsandbytes==0.51.0"]  # MIT, --with-optional: motion_gen.py --quant int8|nf4
 KIMODO = ("https://github.com/nv-tlabs/kimodo.git", "0c967d388652f7c70ed26ee4bbedc674e378d522")
 
 
@@ -43,7 +44,7 @@ def checkout(url: str, commit: str, dst: str) -> None:
         f.write(commit)
 
 
-def build_env(uv: str, pack_dir: str) -> str:
+def build_env(uv: str, pack_dir: str, quant: bool = False) -> str:
     env_dir = os.path.join(pack_dir, "env", "motion")
     py = os.path.join(env_dir, "Scripts", "python.exe") if os.name == "nt" else os.path.join(env_dir, "bin", "python")
     lock = os.path.join(PACK, "requirements.txt")
@@ -51,12 +52,14 @@ def build_env(uv: str, pack_dir: str) -> str:
     want = hashlib.sha256(open(lock, "rb").read() + " ".join(TORCH).encode()).hexdigest()
     if os.path.exists(stamp) and open(stamp, encoding="utf-8").read().strip() == want:
         print("  environment motion: up to date")
-        return py
-    run(uv, "venv", "-q", "--allow-existing", "--python", "3.11", env_dir)
-    run(uv, "pip", "install", "-q", "-p", py, "--no-deps", "--index-url", TORCH_INDEX, *TORCH)
-    run(uv, "pip", "install", "-q", "-p", py, "--no-deps", "-r", lock)
-    with open(stamp, "w", encoding="utf-8") as f:
-        f.write(want)
+    else:
+        run(uv, "venv", "-q", "--allow-existing", "--python", "3.11", env_dir)
+        run(uv, "pip", "install", "-q", "-p", py, "--no-deps", "--index-url", TORCH_INDEX, *TORCH)
+        run(uv, "pip", "install", "-q", "-p", py, "--no-deps", "-r", lock)
+        with open(stamp, "w", encoding="utf-8") as f:
+            f.write(want)
+    if quant:
+        run(uv, "pip", "install", "-q", "-p", py, "--no-deps", *QUANT)
     return py
 
 
@@ -71,7 +74,7 @@ def main(argv=None) -> int:
         return 1
     try:
         checkout(*KIMODO, os.path.join(a.pack_dir, "src", "kimodo"))
-        build_env(uv, a.pack_dir)
+        build_env(uv, a.pack_dir, a.with_optional)
     except (subprocess.CalledProcessError, OSError) as e:
         print(f"environment setup failed: {e}", file=sys.stderr)
         return 1

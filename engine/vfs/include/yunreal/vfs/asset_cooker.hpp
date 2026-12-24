@@ -51,6 +51,8 @@ struct CookRequest {
     std::vector<CookSourceEntry> extra_entries;     ///< Explicit additional assets (e.g. patches / DLC overrides)
     std::filesystem::path output_pak_path;
     SecretKey signing_key{};
+    /// packs/packs.json for the AI SBOM release gate. Empty = no pack known: weights / AI provenance are refused.
+    std::filesystem::path pack_manifest_path;
     CookPolicy policy{};
 };
 

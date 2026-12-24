@@ -5,6 +5,7 @@ add_library(yr_vfs STATIC
     src/gpu_gdeflate.cpp
     src/pak_crypto.cpp
     src/pak_vfs.cpp
+    src/release_gate.cpp
 )
 add_library(yr::vfs ALIAS yr_vfs)
 

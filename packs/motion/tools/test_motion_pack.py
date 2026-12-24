@@ -3,7 +3,7 @@
 
 Runs without downloaded model weights or GPU:
   1. Manifest validation (packs/packs.json `motion` entry, pinned SHA-256, auth=none, gated consent URL).
-  2. Guardrail enforcement (HF_HUB_DISABLE_IMPLICIT_TOKEN=1, llm2vec without local dir prints consent URL).
+  2. Guardrail enforcement (uncached prompt without local Llama prints the consent URL).
   3. SOMA 77-joint -> Character Conditioner retargeting math:
      - Standard T-pose identity maps target A-pose arms horizontally to T-pose (y-delta < 1 cm).
      - Arms lowered 90 deg from T-pose map target arms straight down (-Y).
@@ -53,32 +53,24 @@ def test_manifest_and_guardrail() -> None:
     assert p["license"]["class"] == "terms"
     assert p["license"]["requires_acceptance"] is True
     assert "nvidia-open-model-license" in p["license"]["terms_url"]
-    assert len(p["files"]) >= 18
+    assert len(p["files"]) == 17
     for f in p["files"]:
         assert len(f["sha256"]) == 64 and f["url"].startswith("https://")
-        assert "meta-llama" not in f["url"].lower(), "Gated Llama-3 must never appear in auto-downloaded files"
+        assert "meta-llama/" not in f["url"], "Gated Llama 3 is never part of the anonymous setup download"
+    assert p["commercial_tier"] == "production"
+    assert p["base_model"][0]["id"] == "meta-llama/Meta-Llama-3-8B-Instruct"
+    assert any("Built with Meta Llama 3" in o for o in p["base_model"][0]["license"]["obligations"])
     gated = p["x_gated_optional"]["llama3_8b_instruct"]
     assert gated["consent_url"] == "https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct"
+    assert len(gated["sha256"]) == 7
 
-    # Guardrail: invoking motion_gen.py with --text-encoder llm2vec and no local dir must fail and report consent URL.
-    env = dict(os.environ)
-    env["HF_HUB_DISABLE_IMPLICIT_TOKEN"] = "1"
+    # Guardrail: a prompt that is not cached and no local Llama must fail and report the consent URL.
     with tempfile.TemporaryDirectory(prefix="yr_hc_guard_") as tmp:
         r = subprocess.run(
-            [
-                sys.executable,
-                "-P",
-                str(HERE / "motion_gen.py"),
-                "--prompt",
-                "A person walks.",
-                "--out",
-                str(Path(tmp) / "out.npz"),
-                "--text-encoder",
-                "llm2vec",
-            ],
+            [sys.executable, "-P", str(HERE / "motion_gen.py"), "--prompt", "A person walks.", "--encode-only",
+             "--pack-dir", tmp, "--embed-cache", str(Path(tmp) / "cache")],
             capture_output=True,
             text=True,
-            env=env,
         )
         assert r.returncode != 0
         assert "https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct" in (r.stderr + r.stdout)
@@ -168,6 +160,9 @@ def test_soma77_retarget_math_and_glb() -> None:
         rep = sr.bake_clips_into_character(base_char, [("kimodo_synth", npz_path, "pelvis")], out_char)
         out_glb = Path(rep["out_glb"])
         assert out_glb.is_file() and out_char.is_file()
+        for product in (out_glb, out_char):
+            side = product.with_name(product.name + ".ai.json")
+            assert json.loads(side.read_text(encoding="utf-8")) == {"ai_packs": ["motion"]}
         gltf2, bin2 = sr.read_glb(out_glb)
         names = [a["name"] for a in gltf2["animations"]]
         assert "kimodo_synth" in names

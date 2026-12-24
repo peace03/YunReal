@@ -85,6 +85,13 @@ void print_pak_usage() {
     return (n % 2u == 1u) ? vals[n / 2u] : 0.5 * (vals[n / 2u - 1u] + vals[n / 2u]);
 }
 
+/// The AI SBOM release gate always reads the repository manifest; there is deliberately no override flag.
+[[nodiscard]] std::filesystem::path locate_pack_manifest() {
+    const std::filesystem::path src = yr::source_path(__FILE__);
+    const std::filesystem::path repo_root = src.parent_path().parent_path().parent_path().parent_path();
+    return repo_root / "packs" / "packs.json";
+}
+
 [[nodiscard]] std::filesystem::path locate_gdeflate_shader() {
     const std::filesystem::path src = yr::source_path(__FILE__);
     const std::filesystem::path repo_root = src.parent_path().parent_path().parent_path().parent_path();
@@ -167,6 +174,7 @@ int handle_pak_cook(std::span<std::string_view> args) {
         return 1;
     }
     req.signing_key = *sec;
+    req.pack_manifest_path = locate_pack_manifest();
 
     auto report = vfs::cook_pak(req);
     if (!report) {

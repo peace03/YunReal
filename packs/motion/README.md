@@ -8,13 +8,13 @@
 | :--- | :--- | :--- | :---: | :--- |
 | 추론 코드 | `nv-tlabs/kimodo` 태그 `v1.2` (`0c967d38`) | **Apache-2.0** | 없음 | `setup_env.py`가 로컬 캐시 `src/kimodo`에 체크아웃 |
 | 확산 모델 가중치 | `nvidia/Kimodo-SOMA-RP-v1.2` (`0e3c8902`, 1.13 GB) | **NVIDIA Open Model License** | 없음 | 상업 이용·파생 허용, 출력물 소유권 주장 없음. 로컬 캐시 전용(Git 커밋 금지) |
-| 기본(경량·비게이트) 텍스트 어댑터 | `ubaada/kimodo-qwen3-0.6b-adapter` (`96a6b9eb`, 69.8 MB) + `Qwen/Qwen3-Embedding-0.6B` (`97b0c614`, 1.21 GB) | **Apache-2.0** | 없음 | Llama-3 가중치 미포함(단, LLM2Vec-Llama-3-8B 임베딩에서 증류된 어댑터임 — 아래 참고) |
-| 업스트림 기본 텍스트 인코더(선택·수동) | `meta-llama/Meta-Llama-3-8B-Instruct` (`8afb486c`, ~16.1 GB) + `McGill-NLP/LLM2Vec-*` (MIT) | **Meta Llama 3 Community License + AUP** | **수동 게이트** | `yunreal setup`이 절대 받지 않음. 동의 URL: https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct |
+| 공식 텍스트 인코더 어댑터 | `McGill-NLP/LLM2Vec-Meta-Llama-3-8B-Instruct-mntp` (`31474e39`) + `-mntp-supervised` (`baa8ebf0`) | **MIT** | 없음 | `yunreal setup`이 함께 받음 |
+| 공식 텍스트 인코더 기반 | `meta-llama/Meta-Llama-3-8B-Instruct` (`8afb486c`, ~16.1 GB) | **Meta Llama 3 Community License + AUP** | **수동 게이트** | 소유자가 승인받은 뒤 `fetch_text_encoder.py`로 받음 |
 
-- 총 다운로드 크기(`yunreal setup --packs motion`): **2,410.5 MB(19개 파일)** + Python 3.11 격리 venv(`env/motion`) + `nv-tlabs/kimodo` v1.2 소스.
+- 총 다운로드(`yunreal setup --packs motion`): **1,478.0 MB(17개 파일)** + Python 3.11 venv(`env/motion`) + `nv-tlabs/kimodo` v1.2 소스. Llama 3 가중치는 별도입니다.
 - 제외된 업스트림 선택 의존성: `av`(FFmpeg LGPL/GPL), `MotionCorrection`(Eigen MPL-2.0), `gradio`, `gradio_client`, `boto3`, `trimesh`, `scenepic`, `bvhio`, `viser`, `py-soma-x`.
 - 남는 비-MIT/Apache/BSD 항목: PyTorch `cu126` 휠의 NVIDIA CUDA 런타임, `certifi`(MPL-2.0), `tqdm`(MPL-2.0 AND MIT), `typing-extensions`(PSF-2.0).
-- **증류 출처 고지**: `ubaada/kimodo-qwen3-0.6b-adapter`는 Apache-2.0으로 배포되며 Llama-3 가중치를 포함하지 않지만, 모델 카드에 따르면 `McGill-NLP/LLM2Vec-Meta-Llama-3-8B-Instruct-mntp`+`mntp-supervised` 임베딩을 288k 텍스트 프롬프트로 증류해 학습했습니다. 상업 배포 전 해당 증류 출처와 Meta Llama 3 약관 1.b.v의 적용 여부를 법무적으로 검토하십시오.
+- **Built with Meta Llama 3**: Llama Materials나 파생물을 배포하면 이 문구·라이선스 사본·Notice가 필요합니다. 전체 의무는 `packs/packs.json`의 `base_model`과 `THIRD_PARTY_LICENSES.md`에 있습니다.
 
 ## 설치와 캐시 관리
 
@@ -34,26 +34,38 @@ yunreal setup --verify --packs motion
 yunreal setup --clean-cache motion
 ```
 
-## 오프라인 생성 (`TEXT_ENCODER_DEVICE=cpu`)
+## 공식 텍스트 인코더 받기
 
-`motion_gen.py`는 항상 `HF_HUB_DISABLE_IMPLICIT_TOKEN=1`과 `HF_HUB_OFFLINE=1`을 강제하며 로컬 캐시만 읽습니다.
+1. 본인 Hugging Face 계정으로 https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct 에서 Meta 약관을 제출하고 승인을 기다립니다.
+2. 이 PC에 그 계정으로 로그인되어 있어야 합니다(`hf auth login`은 소유자가 직접 실행).
+3. 고정 커밋을 받습니다. 도구는 토큰을 읽거나 출력하지 않고, 접근이 없으면 해야 할 일을 안내하고 종료 코드 4로 끝납니다.
 
 ```powershell
 $PACK = "$env:LOCALAPPDATA\YunReal\models\kimodo-soma-rp-v1.2"
 $PY   = "$PACK\env\motion\Scripts\python.exe"
+& $PY -P packs/motion/tools/fetch_text_encoder.py            # ~16.1 GB
+& $PY -P packs/motion/tools/fetch_text_encoder.py --delete   # 임베딩을 캐시한 뒤 삭제해도 됩니다
+```
 
+## 오프라인 생성과 임베딩 캐시 (`TEXT_ENCODER_DEVICE=cpu`)
+
+`motion_gen.py`는 항상 `HF_HUB_DISABLE_IMPLICIT_TOKEN=1`·`HF_HUB_OFFLINE=1`로 로컬 파일만 읽습니다.
+
+```powershell
 $env:TEXT_ENCODER_DEVICE = "cpu"
 & $PY -P packs/motion/tools/motion_gen.py `
   --prompt "A person walks forward at a steady natural pace." `
-  --duration 3.5 --steps 50 --seed 42 `
+  --duration 4.0 --steps 50 --seed 42 `
   --out build/hc_walk.npz --report build/hc_walk.report.json
+
+# 프롬프트만 미리 캐시(확산·GPU 없이)
+& $PY -P packs/motion/tools/motion_gen.py --prompt "A person trips and falls." --encode-only
 ```
 
-### 업스트림 Meta-Llama-3-8B 텍스트 인코더를 직접 쓰고 싶은 경우
-
-1. 본인 Hugging Face 계정으로 https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct 약관에 동의하고 로컬 폴더에 내려받습니다.
-2. `McGill-NLP/LLM2Vec-Meta-Llama-3-8B-Instruct-mntp`와 `-mntp-supervised`도 로컬에 내려받습니다.
-3. `--text-encoder llm2vec --llama-dir <경로> --mntp-dir <경로> --mntp-sup-dir <경로>`로 실행합니다(`TEXT_ENCODER_DEVICE=cpu` 권장).
+- 프롬프트 임베딩은 `%LOCALAPPDATA%\YunReal\motion_embed_cache`(`YR_MOTION_EMBED_CACHE`/`--embed-cache`)에 `.npy` + `.json`으로 저장합니다. 키는 프롬프트, Llama·LLM2Vec·Kimodo 리비전, 정밀도·양자화입니다. `allow_pickle=False`로만 읽고 SHA-256이 다르면 버립니다. 저장소 안 경로는 거부합니다.
+- 캐시된 프롬프트는 텍스트 인코더(와 Llama 가중치) 없이 동작합니다. `--no-embed-cache`로 끕니다. `yunreal setup --clean-cache all`이 캐시도 지웁니다.
+- `--quant int8|nf4`는 `yunreal setup --packs motion --with-optional`(bitsandbytes 0.51.0, MIT)이 필요합니다. RTX 3070 노트북 PC 실측에서는 RAM도 시간도 줄지 않았고 임베딩만 달라지므로 기본값(`none`)을 권장합니다.
+- RAM: 캐시에 없는 프롬프트는 피크 약 15.2 GB(커밋 22.7 GB)를 씁니다.
 
 ## SOMA 77-관절 → Character Conditioner / ozz 리타깃
 
@@ -68,3 +80,7 @@ python -P packs/motion/tools/soma_retarget.py `
 
 - `somaskel77` 표준 T-포즈 회전 행렬을 Character Conditioner의 A-포즈(항등 휴지 회전) 스켈레톤 52개 애니메이션 관절(몸통·팔·다리·손가락 30개)로 리타깃하고, 변형 전용 트위스트 6관절(`*_twist_01_*`)은 엔진 `CharacterRig::apply_twist`에 맡깁니다.
 - `YR_ANIM_OZZ=1` 또는 `YR_ANIM_OZZ=compress`로 `yunreal_player`를 띄우면 `pose_clip`을 포함한 모든 클립이 ozz-animation SoA 경로로 재생됩니다.
+
+## 릴리스 게이트 (AI SBOM)
+
+`packs/packs.json`의 모든 팩은 `code_license`, `weights_license`, `base_model`, `distilled_from`, `commercial_tier`를 선언합니다. `yunreal setup --verify`와 `yunreal_cli pak cook`은 `experimental_only`·미검증·누락 항목을 차단하며 우회 플래그는 없습니다. `soma_retarget.py`는 산출물 옆에 `<파일>.ai.json`(`{"ai_packs":["motion"]}`)을 써서 cook이 출처를 확인하게 합니다.

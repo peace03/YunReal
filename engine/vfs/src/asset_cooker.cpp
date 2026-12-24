@@ -1,5 +1,6 @@
 #include "yunreal/vfs/asset_cooker.hpp"
 #include "yunreal/vfs/compression.hpp"
+#include "yunreal/vfs/release_gate.hpp"
 
 #include "yunreal/core/vfs.hpp"
 
@@ -310,6 +311,11 @@ Result<CookReport> cook_pak(const CookRequest& request) {
         }
     }
 
+    auto gate = ReleaseGate::load(request.pack_manifest_path);
+    if (!gate) {
+        return std::unexpected(gate.error());
+    }
+
     PakManifest manifest{};
     manifest.format_version = kPakFormatVersion;
     manifest.pack_name = request.pack_name;
@@ -335,6 +341,9 @@ Result<CookReport> cook_pak(const CookRequest& request) {
             return std::unexpected(raw_res.error());
         }
         const std::vector<u8>& raw = *raw_res;
+        if (auto allowed = gate->check_file(item.source_path, raw); !allowed) {
+            return std::unexpected(allowed.error()); // nothing is written
+        }
 
         CompressionCodec chosen = CompressionCodec::None;
         std::vector<u8> stored;

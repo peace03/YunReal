@@ -3038,15 +3038,25 @@ using it.
 - 모델: https://huggingface.co/nvidia/Kimodo-SOMA-RP-v1.2 (약관: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/)
 - 사용 범위: `pack:motion` 오프라인 확산 모델 가중치(1.13 GB, 게이트 없음). 상업 이용과 파생 모델이 허용되며 NVIDIA는 생성 출력물의 소유권을 주장하지 않습니다. MIT·Apache·BSD가 아니므로 `packs/packs.json`에서 대화형 동의(`requires_acceptance: true`)를 요구하고 로컬 캐시에만 두며 Git·배포 번들에 넣지 않습니다.
 
-## Qwen/Qwen3-Embedding-0.6B (커밋 97b0c614) — Apache License 2.0 (텍스트 인코더 기반 가중치, 온디맨드·로컬 전용)
+## meta-llama/Meta-Llama-3-8B-Instruct (커밋 8afb486c) — Meta Llama 3 Community License (2024-04-18) + Acceptable Use Policy (게이트, 로컬 전용)
 
-- 모델: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B (`license: apache-2.0`, 게이트 없음)
-- 사용 범위: `pack:motion` 비게이트 경량 텍스트 인코더 기반 모델(1.21 GB). 로컬 캐시 전용.
+Meta Llama 3 is licensed under the Meta Llama 3 Community License, Copyright © Meta Platforms, Inc. All Rights Reserved.
 
-## ubaada/kimodo-qwen3-0.6b-adapter (커밋 96a6b9eb) — Apache License 2.0 (경량 텍스트 어댑터, 온디맨드·로컬 전용)
+**Built with Meta Llama 3**
 
-- 모델: https://huggingface.co/ubaada/kimodo-qwen3-0.6b-adapter (`license: apache-2.0`, 게이트 없음, 69.8 MB)
-- 사용 범위: 수동 게이트인 `meta-llama/Meta-Llama-3-8B-Instruct`(Meta Llama 3 Community License, 동의 URL https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct)를 대체하는 비게이트 경량 텍스트 어댑터(LoRA + 1024→4096 MLP). Llama-3 가중치를 포함하지 않으나, 모델 카드상 `McGill-NLP/LLM2Vec-Meta-Llama-3-8B-Instruct-mntp`+`mntp-supervised` 임베딩에서 288k 프롬프트로 증류되었음을 고지합니다.
+- 모델: https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct (라이선스: https://raw.githubusercontent.com/meta-llama/llama3/main/LICENSE, 사용 정책: https://raw.githubusercontent.com/meta-llama/llama3/main/USE_POLICY.md)
+- 사용 범위: Phase H-c2 `pack:motion`의 공식 텍스트 인코더 기반 모델. 소유자가 모델 페이지에서 Meta 약관을 직접 승인받은 뒤 `packs/motion/tools/fetch_text_encoder.py`로만 받습니다(미러·재업로드 사용 금지). 저장소·배포물에 포함하지 않습니다.
+- 의무(요약, 원문이 우선): Llama Materials나 파생물을 배포하면 라이선스 사본을 함께 주고 관련 웹사이트·UI·제품 문서에 "Built with Meta Llama 3"를 눈에 띄게 표시하며 위 Notice 문구를 보관합니다. Llama 3로 학습·개선해 배포하는 모델 이름은 "Llama 3"로 시작해야 합니다. 사용 정책과 관련 법을 지키고, 자료나 그 출력으로 다른 대규모 언어 모델을 개선하지 않습니다. 2024-04-18 기준 월간 활성 사용자 7억 명을 넘으면 Meta의 별도 라이선스가 필요합니다.
+
+## McGill-NLP/LLM2Vec-Meta-Llama-3-8B-Instruct-mntp (커밋 31474e39) · -mntp-supervised (커밋 baa8ebf0) — MIT License (LoRA 어댑터, 온디맨드·로컬 전용)
+
+- 모델: https://huggingface.co/McGill-NLP/LLM2Vec-Meta-Llama-3-8B-Instruct-mntp , https://huggingface.co/McGill-NLP/LLM2Vec-Meta-Llama-3-8B-Instruct-mntp-supervised (`license: mit`, 코드 https://github.com/McGill-NLP/llm2vec `LICENSE`: MIT, Copyright (c) 2024 McGill NLP)
+- 사용 범위: `pack:motion` 텍스트 인코더의 LoRA 어댑터(각 168 MB). 위 Llama 3 위에서만 동작하므로 Llama 3 약관이 함께 적용됩니다. 학습 데이터는 모델 카드에 설명이 없어 검증하지 못했습니다.
+
+## bitsandbytes 0.51.0 — MIT License (선택, `--with-optional`, 모델 캐시 venv)
+
+- 저장소: https://github.com/bitsandbytes-foundation/bitsandbytes (`LICENSE`: MIT, Copyright (c) Facebook, Inc. and its affiliates.)
+- 사용 범위: `motion_gen.py --quant int8|nf4`의 CPU 양자화. 저장소·배포물 미포함.
 
 ## pack:motion Python 환경 (모델 캐시의 venv, 저장소·배포물 미포함)
 

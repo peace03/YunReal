@@ -22,7 +22,7 @@
   "$defs": {
     "pack": {
       "type": "object",
-      "required": ["title", "status", "license", "local_only", "redistributable", "install_dir"],
+      "required": ["title", "status", "license", "local_only", "redistributable", "install_dir", "code_license", "weights_license", "base_model", "distilled_from", "commercial_tier"],
       "patternProperties": {"^x_": {}},
       "additionalProperties": false,
       "properties": {
@@ -36,6 +36,11 @@
         "redistributable": {"description": "May the weights be bundled with a shipped game? false keeps them on-demand.", "type": "boolean"},
         "install_dir": {"description": "Folder under the cache root; equals the engine ModelSpec.id when an engine module consumes it.", "type": "string", "pattern": "^[A-Za-z0-9._-]+$"},
         "license": {"$ref": "#/$defs/license"},
+        "code_license": {"$ref": "#/$defs/sbom_license"},
+        "weights_license": {"$ref": "#/$defs/sbom_license"},
+        "base_model": {"description": "Models these weights derive from. [] = upstream names none; \"unverified\" blocks release.", "$ref": "#/$defs/sbom_lineage"},
+        "distilled_from": {"description": "Teacher models. Same rules as base_model.", "$ref": "#/$defs/sbom_lineage"},
+        "commercial_tier": {"description": "experimental_only is blocked by `setup --verify` and `pak cook`.", "enum": ["production", "experimental_only"]},
         "source": {
           "type": "object",
           "additionalProperties": false,
@@ -60,6 +65,30 @@
         "files": {"type": "array", "items": {"$ref": "#/$defs/file"}},
         "notes": {"type": "string"}
       }
+    },
+    "sbom_license": {
+      "description": "Version-specific terms checked upstream. An 'unverified' spdx / version blocks release.",
+      "type": "object",
+      "required": ["spdx", "version", "url", "verified"],
+      "additionalProperties": false,
+      "properties": {
+        "spdx": {"type": "string"},
+        "version": {"type": "string", "description": "License version or the pinned upstream commit it was read at."},
+        "url": {"type": "string"},
+        "verified": {"type": "string", "description": "YYYY-MM-DD checked at the source."},
+        "obligations": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "sbom_lineage": {
+      "oneOf": [
+        {"const": "unverified"},
+        {"type": "array", "items": {
+          "type": "object",
+          "required": ["id", "license"],
+          "additionalProperties": false,
+          "properties": {"id": {"type": "string"}, "license": {"$ref": "#/$defs/sbom_license"}, "note": {"type": "string"}}
+        }}
+      ]
     },
     "license": {
       "type": "object",

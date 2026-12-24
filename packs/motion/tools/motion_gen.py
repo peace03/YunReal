@@ -7,11 +7,10 @@ YunReal model cache (%YR_MODEL_CACHE% or %LOCALAPPDATA%/YunReal/models/kimodo-so
 Guardrails:
   - Always sets HF_HUB_DISABLE_IMPLICIT_TOKEN=1 and HF_HUB_OFFLINE=1.
   - Never reads/prints/uses any Hugging Face token, never bypasses gated repos.
-  - Default text encoder is the ungated Apache-2.0 Qwen3-0.6B adapter (Qwen/Qwen3-Embedding-0.6B +
-    ubaada/kimodo-qwen3-0.6b-adapter), running on TEXT_ENCODER_DEVICE (default: cpu) so 8 GB GPUs
-    keep VRAM headroom for Kimodo diffusion.
-  - Official upstream Meta-Llama-3-8B-Instruct LLM2Vec text encoder is supported ONLY when the user
-    has accepted Meta's terms themselves and points --llama-dir / TEXT_ENCODERS_DIR at local files.
+  - The only text encoder is Kimodo's official one: Meta-Llama-3-8B-Instruct + McGill-NLP LLM2Vec,
+    on TEXT_ENCODER_DEVICE (default: cpu) so 8 GB GPUs keep VRAM for diffusion. The gated Llama
+    weights are fetched separately by fetch_text_encoder.py after the owner accepted Meta's terms.
+  - Prompt embeddings are cached (embed_cache.py); a cached prompt needs no text encoder at all.
 """
 from __future__ import annotations
 
@@ -24,12 +23,25 @@ import time
 from pathlib import Path
 from typing import Any
 
-# Hard guardrail: strictly anonymous & offline before importing transformers / huggingface_hub.
-os.environ["HF_HUB_DISABLE_IMPLICIT_TOKEN"] = "1"
-os.environ["HF_HUB_OFFLINE"] = "1"
-os.environ["TRANSFORMERS_OFFLINE"] = "1"
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # embed_cache also under `python -P`
+import embed_cache  # noqa: E402
 
+LLAMA3_REPO = "meta-llama/Meta-Llama-3-8B-Instruct"
+LLAMA3_REVISION = "8afb486c1db24fe5011ec46dfbe5b5dccdb575c2"
 LLAMA3_CONSENT_URL = "https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct"
+MNTP_REVISION = "31474e395ada192e8ed1586db6be79fb3b70c9c0"
+SUPERVISED_REVISION = "baa8ebf04a1c2500e61288e7dad65e8ae42601a7"
+KIMODO_COMMIT = "0c967d388652f7c70ed26ee4bbedc674e378d522"
+
+
+def _go_offline() -> None:
+    """Hard guardrail for generation: anonymous and offline. Must run before transformers is imported.
+
+    Not at module level: fetch_text_encoder.py imports the pins from here and needs the network and login.
+    """
+    os.environ["HF_HUB_DISABLE_IMPLICIT_TOKEN"] = "1"
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    os.environ["TRANSFORMERS_OFFLINE"] = "1"
 
 
 def default_pack_dir() -> Path:
@@ -49,149 +61,165 @@ def _rss_mb() -> float:
         return 0.0
 
 
-def _build_qwen3_encoder(pack_dir: Path, device: str, dtype_name: str):
-    """Load local Qwen3-Embedding-0.6B + ubaada/kimodo-qwen3-0.6b-adapter offline."""
-    import numpy as np
-    import torch
-    import torch.nn.functional as F
-    from peft import LoraConfig, get_peft_model, set_peft_model_state_dict
-    from safetensors.torch import load_file
-    from torch import nn
-    from transformers import AutoModel, AutoTokenizer
+def _peak_memory_mb() -> dict[str, float]:
+    """Process high-water marks. Windows tracks them itself; elsewhere only the current RSS is known."""
+    try:
+        import psutil
 
-    base_dir = pack_dir / "qwen3_embedding_0.6b"
-    adapter_dir = pack_dir / "qwen3_adapter"
-    cfg_path = adapter_dir / "config.json"
-    weights_path = adapter_dir / "adapter.safetensors"
-    if not base_dir.is_dir() or not cfg_path.is_file() or not weights_path.is_file():
-        raise FileNotFoundError(
-            f"Missing Qwen3 adapter cache under {pack_dir}. Run `yunreal setup --packs motion` first."
-        )
-
-    cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
-    proj_cfg = cfg["projector"]
-    lora_cfg = LoraConfig(**cfg["lora"])
-
-    class KimodoProjector(nn.Module):
-        def __init__(self, in_dim: int, hidden_dim: int, out_dim: int, dropout: float = 0.05):
-            super().__init__()
-            self.net = nn.Sequential(
-                nn.Linear(in_dim, hidden_dim),
-                nn.LayerNorm(hidden_dim),
-                nn.GELU(),
-                nn.Dropout(dropout),
-                nn.Linear(hidden_dim, hidden_dim),
-                nn.LayerNorm(hidden_dim),
-                nn.GELU(),
-                nn.Dropout(dropout),
-                nn.Linear(hidden_dim, out_dim),
-            )
-
-        def forward(self, x: torch.Tensor) -> torch.Tensor:
-            return self.net(x)
-
-    class OfflineQwen3KimodoEncoder:
-        """Non-nn.Module wrapper so Kimodo.to('cuda') never moves CPU text encoder onto VRAM."""
-
-        def __init__(self, backbone, tokenizer, projector, dev: str, max_length: int, llm_dim: int):
-            self.backbone = backbone.to(dev).eval()
-            self.tokenizer = tokenizer
-            self.projector = projector.to(dev).eval()
-            self.device = dev
-            self.max_length = max_length
-            self.llm_dim = llm_dim
-
-        def to(self, device=None, dtype=None):
-            return self
-
-        def eval(self):
-            self.backbone.eval()
-            self.projector.eval()
-            return self
-
-        @torch.no_grad()
-        def __call__(self, text: list[str] | str):
-            is_str = isinstance(text, str)
-            texts = [text] if is_str else list(text)
-            out = torch.zeros((len(texts), self.llm_dim), dtype=torch.float32, device=self.device)
-            idx = [i for i, t in enumerate(texts) if t.strip()]
-            if idx:
-                non_empty = [texts[i] for i in idx]
-                enc = self.tokenizer(
-                    non_empty,
-                    padding=True,
-                    truncation=True,
-                    max_length=self.max_length,
-                    return_tensors="pt",
-                ).to(self.device)
-                hidden = self.backbone(**enc).last_hidden_state
-                mask = enc["attention_mask"]
-                if (mask[:, -1].sum() == mask.shape[0]).item():
-                    pooled = hidden[:, -1]
-                else:
-                    seq_lens = mask.sum(dim=1) - 1
-                    pooled = hidden[torch.arange(hidden.shape[0], device=hidden.device), seq_lens]
-                pooled = F.normalize(pooled.float(), p=2, dim=-1)
-                out[idx] = self.projector(pooled)
-            encoded = out[:, None, :]
-            lengths = np.ones(len(encoded), dtype=int).tolist()
-            if is_str:
-                return encoded[0], lengths[0]
-            return encoded, lengths
-
-    sd = load_file(str(weights_path))
-    lora_sd = {k[len("lora.") :]: v for k, v in sd.items() if k.startswith("lora.")}
-    proj_sd = {k[len("projector.") :]: v.float() for k, v in sd.items() if k.startswith("projector.")}
-
-    torch_dtype = getattr(torch, dtype_name)
-    tokenizer = AutoTokenizer.from_pretrained(str(base_dir), padding_side="left", local_files_only=True)
-    backbone = AutoModel.from_pretrained(str(base_dir), dtype=torch_dtype, local_files_only=True)
-    backbone = get_peft_model(backbone, lora_cfg)
-    set_peft_model_state_dict(backbone, lora_sd)
-    backbone = backbone.merge_and_unload()
-    for p in backbone.parameters():
-        p.requires_grad = False
-
-    projector = KimodoProjector(**proj_cfg)
-    projector.load_state_dict(proj_sd)
-    for p in projector.parameters():
-        p.requires_grad = False
-
-    return OfflineQwen3KimodoEncoder(
-        backbone=backbone,
-        tokenizer=tokenizer,
-        projector=projector,
-        dev=device,
-        max_length=int(cfg.get("max_length", 256)),
-        llm_dim=int(cfg.get("llm_dim", 4096)),
-    )
+        info = psutil.Process(os.getpid()).memory_info()
+        rss = getattr(info, "peak_wset", info.rss)
+        commit = getattr(info, "peak_pagefile", info.vms)
+        return {"peak_rss": round(rss / 1048576.0, 1), "peak_commit": round(commit / 1048576.0, 1)}
+    except Exception:
+        return {"peak_rss": 0.0, "peak_commit": 0.0}
 
 
-def _build_llm2vec_encoder(llama_dir: Path | None, mntp_dir: Path | None, sup_dir: Path | None, device: str):
-    """Offline loader for user-supplied Meta-Llama-3-8B-Instruct + McGill-NLP LLM2Vec adapters."""
-    if not llama_dir or not llama_dir.is_dir() or not (llama_dir / "config.json").is_file():
+def encoder_settings(quant: str) -> dict[str, Any]:
+    """Everything that changes a prompt embedding (the cache key besides the prompt itself)."""
+    return {
+        "llama": [LLAMA3_REPO, LLAMA3_REVISION],
+        "mntp": MNTP_REVISION,
+        "supervised": SUPERVISED_REVISION,
+        "kimodo": KIMODO_COMMIT,
+        "dtype": "bfloat16",
+        "quant": quant,
+    }
+
+
+def _local_mntp_dir(pack_dir: Path, llama_dir: Path) -> Path:
+    """Copy of the MNTP adapter whose base model points at the local Llama folder.
+
+    The published adapter_config.json names the Hub id, which cannot resolve offline. Downloaded files
+    stay untouched (their SHA-256 is pinned); the weights are hard-linked, not duplicated.
+    """
+    src = pack_dir / "llm2vec_mntp"
+    dst = pack_dir / "text_encoders" / "mntp_local"
+    dst.mkdir(parents=True, exist_ok=True)
+    for f in src.iterdir():
+        if f.suffix not in (".json", ".safetensors"):
+            continue
+        out = dst / f.name
+        if f.name in ("adapter_config.json", "config.json"):
+            data = json.loads(f.read_text(encoding="utf-8"))
+            if f.name == "adapter_config.json":
+                data["base_model_name_or_path"] = str(llama_dir)
+            data.pop("auto_map", None)  # names remote Python in the Hub repo; Kimodo's own class is used
+            out.write_text(json.dumps(data), encoding="utf-8")
+        elif not out.exists() or out.stat().st_size != f.stat().st_size:
+            out.unlink(missing_ok=True)
+            os.link(f, out)
+    return dst
+
+
+def _require_encoder_files(pack_dir: Path, llama_dir: Path) -> None:
+    if not (llama_dir / "config.json").is_file() or not (llama_dir / "model.safetensors.index.json").is_file():
         raise RuntimeError(
-            "Official Kimodo default text encoder requires Meta-Llama-3-8B-Instruct, which is behind a "
-            f"manual Hugging Face terms gate:\n  {LLAMA3_CONSENT_URL}\n"
-            "yunreal never downloads gated weights or mirrors automatically. Accept the terms with your own "
-            "account, download locally, and pass --llama-dir / --mntp-dir / --mntp-sup-dir, or use the "
-            "non-gated Apache-2.0 adapter (`--text-encoder qwen3`)."
+            f"Meta-Llama-3-8B-Instruct is not at {llama_dir}. It is gated by Meta:\n  {LLAMA3_CONSENT_URL}\n"
+            "Accept the terms there with your own account, then run packs/motion/tools/fetch_text_encoder.py. "
+            "Mirrors and re-uploads are not supported."
         )
-    if not mntp_dir or not mntp_dir.is_dir() or not sup_dir or not sup_dir.is_dir():
-        raise RuntimeError(
-            "LLM2Vec local mode requires --mntp-dir (McGill-NLP/LLM2Vec-Meta-Llama-3-8B-Instruct-mntp) "
-            "and --mntp-sup-dir (McGill-NLP/LLM2Vec-Meta-Llama-3-8B-Instruct-mntp-supervised)."
-        )
-    from kimodo.model.llm2vec.llm2vec_wrapper import LLM2VecEncoder
+    for name in ("llm2vec_mntp", "llm2vec_mntp_supervised"):
+        if not (pack_dir / name / "adapter_model.safetensors").is_file():
+            raise RuntimeError(f"Missing {pack_dir / name}. Run `yunreal setup --packs motion` first.")
 
+
+def _build_llm2vec_encoder(pack_dir: Path, llama_dir: Path, device: str, quant: str):
+    """Kimodo's own LLM2VecEncoder, loaded from local files (optionally bitsandbytes quantized)."""
+    _require_encoder_files(pack_dir, llama_dir)
+    src_dir = pack_dir / "src" / "kimodo"
+    if str(src_dir) not in sys.path:
+        sys.path.insert(0, str(src_dir))
+
+    from kimodo.model.llm2vec import llm2vec_wrapper
+
+    mntp = _local_mntp_dir(pack_dir, llama_dir)
+    extra: dict[str, Any] = {}
+    if quant != "none":
+        import torch
+        from transformers import BitsAndBytesConfig
+
+        extra["quantization_config"] = (
+            BitsAndBytesConfig(load_in_8bit=True)
+            if quant == "int8"
+            else BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=torch.bfloat16)
+        )
+        extra["device_map"] = device
+    original = llm2vec_wrapper.LLM2Vec.from_pretrained
+
+    def from_pretrained(**kwargs):
+        return original(**kwargs, **extra)
+
+    llm2vec_wrapper.LLM2Vec.from_pretrained = from_pretrained
     os.environ["TEXT_ENCODER_DEVICE"] = device
-    return LLM2VecEncoder(
-        base_model_name_or_path=str(mntp_dir),
-        peft_model_name_or_path=str(sup_dir),
-        dtype="bfloat16",
-        llm_dim=4096,
-        device=device,
-    )
+    try:
+        encoder = llm2vec_wrapper.LLM2VecEncoder(
+            base_model_name_or_path=str(mntp),
+            peft_model_name_or_path=str(pack_dir / "llm2vec_mntp_supervised"),
+            dtype="bfloat16",
+            llm_dim=4096,
+            device=device,
+        )
+    finally:
+        llm2vec_wrapper.LLM2Vec.from_pretrained = original
+    # LLM2Vec wraps the prompt in Llama-3 chat tokens only for this exact name; a local path would skip it.
+    name = encoder.model.model.config._name_or_path
+    if name != LLAMA3_REPO:
+        raise RuntimeError(f"text encoder reports '{name}', expected '{LLAMA3_REPO}'; embeddings would differ")
+    return encoder
+
+
+class CachedTextEncoder:
+    """Kimodo text-encoder interface backed by the embedding cache; the real encoder loads only on a miss."""
+
+    def __init__(self, cache, factory, device: str = "cpu"):
+        self.cache = cache
+        self.factory = factory
+        self.device = device
+        self.encoder = None
+        self.hits = 0
+        self.misses = 0
+        self.load_s = 0.0
+        self.encode_s = 0.0
+        self._seen: dict[str, Any] = {}  # Kimodo asks again during diffusion; never reload for that
+
+    def to(self, device=None, dtype=None):
+        return self  # never let Kimodo.to("cuda") move an 8 B LLM onto the GPU
+
+    def eval(self):
+        return self
+
+    def vector(self, prompt: str):
+        if prompt in self._seen:
+            return self._seen[prompt]
+        vec = self.cache.load(prompt) if self.cache else None
+        if vec is not None:
+            self.hits += 1
+            self._seen[prompt] = vec
+            return vec
+        self.misses += 1
+        if self.encoder is None:
+            t0 = time.perf_counter()
+            self.encoder = self.factory()
+            self.load_s = time.perf_counter() - t0
+        t0 = time.perf_counter()
+        feat, _ = self.encoder([prompt])
+        vec = feat.detach().float().cpu().numpy().reshape(1, -1)
+        self.encode_s += time.perf_counter() - t0
+        if self.cache:
+            self.cache.store(prompt, vec)
+        self._seen[prompt] = vec
+        return vec
+
+    def __call__(self, text: list[str] | str):
+        import numpy as np
+        import torch
+
+        single = isinstance(text, str)
+        vecs = np.stack([self.vector(t) for t in ([text] if single else list(text))])
+        out = torch.from_numpy(vecs).to(self.device)
+        if single:
+            return out[0], 1
+        return out, [1] * len(vecs)
 
 
 def _load_kimodo_offline(pack_dir: Path, device: str, denoiser_dtype: str, text_encoder):
@@ -252,17 +280,34 @@ def _load_kimodo_offline(pack_dir: Path, device: str, denoiser_dtype: str, text_
 
 
 def generate_motion(args: argparse.Namespace) -> dict[str, Any]:
+    _go_offline()
     pack_dir = Path(args.pack_dir) if args.pack_dir else default_pack_dir()
     text_dev = args.text_encoder_device or os.environ.get("TEXT_ENCODER_DEVICE") or "cpu"
     os.environ["TEXT_ENCODER_DEVICE"] = text_dev
 
-    if args.text_encoder == "llm2vec":
-        _build_llm2vec_encoder(
-            Path(args.llama_dir) if args.llama_dir else None,
-            Path(args.mntp_dir) if args.mntp_dir else None,
-            Path(args.mntp_sup_dir) if args.mntp_sup_dir else None,
-            text_dev,
-        )
+    llama_dir = Path(args.llama_dir) if args.llama_dir else pack_dir / "text_encoders" / "llama"
+    cache = None
+    if not args.no_embed_cache:
+        cache_root = Path(args.embed_cache) if args.embed_cache else embed_cache.default_cache_dir()
+        cache = embed_cache.EmbeddingCache(cache_root, encoder_settings(args.quant))
+    text_encoder = CachedTextEncoder(
+        cache, lambda: _build_llm2vec_encoder(pack_dir, llama_dir, text_dev, args.quant), text_dev
+    )
+
+    t_start = time.perf_counter()
+    rss_start = _rss_mb()
+    # Encode first (from the cache or with Llama), then free the encoder before the diffusion model loads.
+    text_encoder.vector(args.prompt)
+    text_encoder.vector("")  # unconditional branch of classifier-free guidance
+    text_encoder.encoder = None
+    gc.collect()
+    peak_rss = max(rss_start, _rss_mb())
+    if args.encode_only:
+        report = _text_report(args, text_encoder, text_dev)
+        report["timing_s"]["total"] = round(time.perf_counter() - t_start, 3)
+        report["memory_mb"] = _peak_memory_mb()
+        _write_report(args.report, report)
+        return report
 
     import numpy as np
     import torch
@@ -270,28 +315,9 @@ def generate_motion(args: argparse.Namespace) -> dict[str, Any]:
     device = args.device or ("cuda" if torch.cuda.is_available() else "cpu")
     if device.startswith("cuda") and not torch.cuda.is_available():
         raise RuntimeError("CUDA requested but torch.cuda.is_available() is False.")
-
-    t_start = time.perf_counter()
-    rss_start = _rss_mb()
-    peak_rss = rss_start
-
     if device.startswith("cuda"):
         torch.cuda.empty_cache()
         torch.cuda.reset_peak_memory_stats()
-
-    t_enc_load0 = time.perf_counter()
-    if args.text_encoder == "qwen3":
-        enc_dtype = "bfloat16" if text_dev != "cpu" else "float32"
-        text_encoder = _build_qwen3_encoder(pack_dir, device=text_dev, dtype_name=enc_dtype)
-    else:
-        src_dir = pack_dir / "src" / "kimodo"
-        if str(src_dir) not in sys.path:
-            sys.path.insert(0, str(src_dir))
-        text_encoder = _build_llm2vec_encoder(
-            Path(args.llama_dir), Path(args.mntp_dir), Path(args.mntp_sup_dir), text_dev
-        )
-    t_enc_load = time.perf_counter() - t_enc_load0
-    peak_rss = max(peak_rss, _rss_mb())
 
     t_model_load0 = time.perf_counter()
     model = _load_kimodo_offline(pack_dir, device=device, denoiser_dtype=args.dtype, text_encoder=text_encoder)
@@ -303,24 +329,10 @@ def generate_motion(args: argparse.Namespace) -> dict[str, Any]:
     fps = float(model.fps)
     num_frames = max(15, min(300, int(round(args.duration * fps))))
 
-    # Measure text encoding separately so we report honest CPU text-encode vs GPU denoising times.
     torch.manual_seed(args.seed)
     if device.startswith("cuda"):
         torch.cuda.manual_seed_all(args.seed)
-        torch.cuda.synchronize()
-    t_text0 = time.perf_counter()
-    text_feat, text_len = text_encoder([args.prompt])
-    t_text = time.perf_counter() - t_text0
-    peak_rss = max(peak_rss, _rss_mb())
-
-    # Inject precomputed embedding for the timed diffusion run (exact same call semantics).
-    class _CachedEncoder:
-        def __call__(self, texts):
-            if len(texts) == 1 and texts[0].strip() == args.prompt.strip():
-                return text_feat, text_len
-            return text_encoder(texts)
-
-    model.text_encoder = _CachedEncoder()
+    text_encoder.device = device  # embeddings go straight to the denoiser
 
     if device.startswith("cuda"):
         torch.cuda.synchronize()
@@ -373,74 +385,89 @@ def generate_motion(args: argparse.Namespace) -> dict[str, Any]:
         peak_vram_alloc_mb = torch.cuda.max_memory_allocated() / (1024.0 * 1024.0)
         peak_vram_reserved_mb = torch.cuda.max_memory_reserved() / (1024.0 * 1024.0)
 
-    report = {
-        "prompt": args.prompt,
-        "text_encoder": args.text_encoder,
-        "text_encoder_device": text_dev,
-        "denoiser_device": device,
-        "denoiser_dtype": args.dtype,
-        "skeleton": skel77.name,
-        "joint_count": int(skel77.nbjoints),
-        "fps": fps,
-        "num_frames": num_frames,
-        "duration_s": round(num_frames / fps, 3),
-        "diffusion_steps": args.steps,
-        "seed": args.seed,
-        "offline": True,
-        "hf_hub_disable_implicit_token": os.environ.get("HF_HUB_DISABLE_IMPLICIT_TOKEN"),
-        "timing_s": {
-            "text_encoder_load": round(t_enc_load, 3),
-            "model_load": round(t_model_load, 3),
-            "text_encode": round(t_text, 4),
-            "diffusion_denoise": round(t_gen, 3),
-            "total": round(time.perf_counter() - t_start, 3),
-        },
-        "memory_mb": {
-            "rss_start": round(rss_start, 1),
-            "peak_rss": round(peak_rss, 1),
-            "peak_vram_allocated": round(peak_vram_alloc_mb, 1),
-            "peak_vram_reserved": round(peak_vram_reserved_mb, 1),
-        },
-        "out_npz": str(out_path),
+    report = _text_report(args, text_encoder, text_dev)
+    report["timing_s"].update(
+        model_load=round(t_model_load, 3),
+        diffusion_denoise=round(t_gen, 3),
+        total=round(time.perf_counter() - t_start, 3),
+    )
+    report.update(
+        denoiser_device=device,
+        denoiser_dtype=args.dtype,
+        skeleton=skel77.name,
+        joint_count=int(skel77.nbjoints),
+        fps=fps,
+        num_frames=num_frames,
+        duration_s=round(num_frames / fps, 3),
+        diffusion_steps=args.steps,
+        seed=args.seed,
+        out_npz=str(out_path),
+    )
+    report["memory_mb"] = {
+        "rss_start": round(rss_start, 1),
+        **_peak_memory_mb(),
+        "peak_vram_allocated": round(peak_vram_alloc_mb, 1),
+        "peak_vram_reserved": round(peak_vram_reserved_mb, 1),
     }
-    if args.report:
-        rpath = Path(args.report)
-        rpath.parent.mkdir(parents=True, exist_ok=True)
-        rpath.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    _write_report(args.report, report)
     gc.collect()
     return report
+
+
+def _text_report(args: argparse.Namespace, enc: CachedTextEncoder, text_dev: str) -> dict[str, Any]:
+    return {
+        "prompt": args.prompt,
+        "text_encoder": "llm2vec-llama3-8b",
+        "text_encoder_device": text_dev,
+        "quant": args.quant,
+        "embed_cache": {"enabled": enc.cache is not None, "hits": enc.hits, "misses": enc.misses},
+        "text_encoder_loaded": enc.load_s > 0.0,
+        "offline": True,
+        "timing_s": {"text_encoder_load": round(enc.load_s, 3), "text_encode": round(enc.encode_s, 4)},
+    }
+
+
+def _write_report(path: str, report: dict[str, Any]) -> None:
+    if path:
+        rpath = Path(path)
+        rpath.parent.mkdir(parents=True, exist_ok=True)
+        rpath.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
 def parse_args(argv=None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--prompt", required=True, help="English motion prompt (e.g. 'A person walks forward naturally.')")
-    ap.add_argument("--out", required=True, help="Output somaskel77 .npz path")
+    ap.add_argument("--out", default="", help="Output somaskel77 .npz path (required unless --encode-only)")
     ap.add_argument("--duration", type=float, default=3.5, help="Duration in seconds (0.5..10.0, 30 fps)")
     ap.add_argument("--steps", type=int, default=50, help="DDIM diffusion steps (default 50; upstream CLI default 100)")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--dtype", choices=["fp32", "bf16"], default="fp32", help="Kimodo denoiser precision")
     ap.add_argument("--device", default="", help="Denoiser device (default: cuda if available else cpu)")
     ap.add_argument(
-        "--text-encoder",
-        choices=["qwen3", "llm2vec"],
-        default="qwen3",
-        help="qwen3 = ungated Apache-2.0 adapter (default); llm2vec = user-supplied local Llama-3-8B",
+        "--quant",
+        choices=["none", "int8", "nf4"],
+        default="none",
+        help="Llama weight quantization (bitsandbytes, `setup --with-optional`); default none = official bf16",
     )
+    ap.add_argument("--embed-cache", default="", help="Prompt-embedding cache folder (default: %%LOCALAPPDATA%%/YunReal/motion_embed_cache)")
+    ap.add_argument("--no-embed-cache", action="store_true", help="Always run the text encoder and store nothing")
+    ap.add_argument("--encode-only", action="store_true", help="Only fill the embedding cache (no diffusion, no --out)")
     ap.add_argument(
         "--text-encoder-device",
         default="",
         help="Overrides TEXT_ENCODER_DEVICE (default: cpu)",
     )
-    ap.add_argument("--pack-dir", default="", help="Override pack cache folder (default: %LOCALAPPDATA%/YunReal/models/kimodo-soma-rp-v1.2)")
-    ap.add_argument("--llama-dir", default="", help="Local Meta-Llama-3-8B-Instruct directory (only with --text-encoder llm2vec)")
-    ap.add_argument("--mntp-dir", default="", help="Local LLM2Vec MNTP adapter directory")
-    ap.add_argument("--mntp-sup-dir", default="", help="Local LLM2Vec MNTP-supervised adapter directory")
+    ap.add_argument("--pack-dir", default="", help="Override pack cache folder (default: %%LOCALAPPDATA%%/YunReal/models/kimodo-soma-rp-v1.2)")
+    ap.add_argument("--llama-dir", default="", help="Meta-Llama-3-8B-Instruct folder (default: <pack>/text_encoders/llama)")
     ap.add_argument("--report", default="", help="Optional JSON metrics report output path")
     return ap.parse_args(argv)
 
 
 def main(argv=None) -> int:
     args = parse_args(argv)
+    if not args.out and not args.encode_only:
+        print("motion_gen error: --out is required", file=sys.stderr)
+        return 2
     try:
         rep = generate_motion(args)
     except Exception as exc:

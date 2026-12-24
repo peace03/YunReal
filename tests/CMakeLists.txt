@@ -111,6 +111,10 @@ if(Python3_Interpreter_FOUND)
         COMMAND "${Python3_EXECUTABLE}" -B "${PROJECT_SOURCE_DIR}/scripts/check_packs.py")
     add_test(NAME yunreal_setup_selftest
         COMMAND "${Python3_EXECUTABLE}" -B "${PROJECT_SOURCE_DIR}/scripts/yunreal.py" setup --self-test)
+    # Phase H-c2: pack:motion prompt-embedding cache (numpy only; no model, no GPU).
+    add_test(NAME motion_embed_cache_selftest
+        COMMAND "${Python3_EXECUTABLE}" -B "${PROJECT_SOURCE_DIR}/packs/motion/tools/test_embed_cache.py")
+    set_tests_properties(motion_embed_cache_selftest PROPERTIES SKIP_RETURN_CODE 77)
     add_test(NAME brief_to_slice_selftest
         COMMAND "${Python3_EXECUTABLE}" -B "${PROJECT_SOURCE_DIR}/scripts/brief_to_slice.py" --self-test)
 endif()

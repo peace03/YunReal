@@ -15,8 +15,12 @@ Packs whose license needs acceptance show the summary and URL and ask for a type
 interactive console; there is no flag or environment variable that accepts for you.
 `--clean-cache all` also removes the generated-audio cache (%YR_AUDIO_GEN_CACHE% or
 %LOCALAPPDATA%/YunReal/audio_gen_cache). Links / junctions inside are removed, never followed.
+AI SBOM release gate: every pack declares code_license, weights_license, base_model, distilled_from and
+commercial_tier. `--verify` fails for experimental_only or unverified packs (no override flag); the same
+rules run in `yunreal_cli pak cook` (engine/vfs/src/release_gate.cpp). Missing / unknown fields make the
+manifest invalid.
 Exit: 0 ok, 1 download / hash / verify failure, 2 usage or manifest error, 3 planned pack (no download
-implemented), 4 terms not accepted.
+implemented), 4 terms not accepted, 5 release gate blocked (--verify).
 """
 from __future__ import annotations
 
@@ -25,6 +29,7 @@ import datetime
 import hashlib
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -58,6 +63,11 @@ def audio_cache_root():
     return os.environ.get("YR_AUDIO_GEN_CACHE") or os.path.join(local_root(), "audio_gen_cache")
 
 
+def motion_embed_cache_root():
+    """Prompt embeddings written by packs/motion/tools/embed_cache.py."""
+    return os.environ.get("YR_MOTION_EMBED_CACHE") or os.path.join(local_root(), "motion_embed_cache")
+
+
 def inside(child, parent):
     child, parent = os.path.normcase(os.path.realpath(child)), os.path.normcase(os.path.realpath(parent))
     return child == parent or child.startswith(parent.rstrip("\\/") + os.sep)
@@ -72,6 +82,74 @@ def load_manifest(path=MANIFEST):
     return m
 
 
+SBOM_KEYS = ("code_license", "weights_license", "base_model", "distilled_from", "commercial_tier")
+TIERS = ("production", "experimental_only")
+UNVERIFIED = ("", "unverified", "unknown", "noassertion")
+
+
+def _license_errors(where, lic):
+    if not isinstance(lic, dict):
+        return [f"{where}: must be an object"]
+    err = [f"{where}: missing {k}" for k in ("spdx", "version", "url", "verified") if not isinstance(lic.get(k), str)]
+    err += [f"{where}: unknown key {k}" for k in set(lic) - {"spdx", "version", "url", "verified", "obligations"}]
+    obl = lic.get("obligations", [])
+    if not isinstance(obl, list) or not all(isinstance(o, str) for o in obl):
+        err.append(f"{where}: obligations must be a list of strings")
+    return err
+
+
+def _license_reasons(where, lic):
+    bad = [f"{where}: {k} is unverified" for k in ("spdx", "version") if lic[k].strip().lower() in UNVERIFIED]
+    if not lic["url"].startswith("https://"):
+        bad.append(f"{where}: no https source url")
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", lic["verified"]):
+        bad.append(f"{where}: not verified upstream")
+    return bad
+
+
+def sbom_errors(p):
+    """Structural errors of a pack's AI SBOM fields. "unverified" lists are well-formed but blocked."""
+    err = [f"missing {k}" for k in SBOM_KEYS if k not in p]
+    if err:
+        return err
+    err += _license_errors("code_license", p["code_license"])
+    err += _license_errors("weights_license", p["weights_license"])
+    for key in ("base_model", "distilled_from"):
+        v = p[key]
+        if v == "unverified":
+            continue
+        if not isinstance(v, list):
+            err.append(f'{key}: must be a list or "unverified"')
+            continue
+        for i, dep in enumerate(v):
+            where = f"{key}[{i}]"
+            if not isinstance(dep, dict) or not isinstance(dep.get("id"), str) or not dep["id"]:
+                err.append(f"{where}: needs an id")
+                continue
+            err += [f"{where}: unknown key {k}" for k in set(dep) - {"id", "license", "note"}]
+            err += _license_errors(f"{where}.license", dep.get("license"))
+    if p["commercial_tier"] not in TIERS:
+        err.append("commercial_tier: must be production|experimental_only")
+    return err
+
+
+def release_block_reasons(p):
+    """Why this pack must not reach a release (empty = allowed). Fails closed."""
+    err = sbom_errors(p)
+    if err:
+        return err
+    bad = [] if p["commercial_tier"] == "production" else [f"commercial_tier is {p['commercial_tier']}"]
+    bad += _license_reasons("code_license", p["code_license"])
+    bad += _license_reasons("weights_license", p["weights_license"])
+    for key in ("base_model", "distilled_from"):
+        if p[key] == "unverified":
+            bad.append(f"{key} is unverified")
+            continue
+        for dep in p[key]:
+            bad += _license_reasons(f"{key} {dep['id']}", dep["license"])
+    return bad
+
+
 def validate_manifest(m):
     """Hand-rolled check of the schema rules that matter (no jsonschema dependency)."""
     err = []
@@ -83,7 +161,8 @@ def validate_manifest(m):
         for k in req:
             if k not in p:
                 err.append(f"{pid}: missing {k}")
-        unknown = set(p) - set(req) - {"description", "source", "auth", "engine", "files", "notes"}
+        err += [f"{pid}: {e}" for e in sbom_errors(p)]
+        unknown = set(p) - set(req) - set(SBOM_KEYS) - {"description", "source", "auth", "engine", "files", "notes"}
         err += [f"{pid}: unknown key {k} (use an x_ prefix)" for k in unknown if not k.startswith("x_")]
         if p.get("status") not in ("available", "planned"):
             err.append(f"{pid}: status must be available|planned")
@@ -356,6 +435,11 @@ def clean(ids, manifest, root, include_audio, out=print):
         if os.path.lexists(d):
             freed += remove_tree(d)
             removed.append(d)
+    if include_audio:
+        embed = motion_embed_cache_root()
+        if os.path.lexists(embed) and not inside(embed, REPO):
+            freed += remove_tree(embed)
+            removed.append(embed)
     if include_audio and os.path.lexists(audio_cache_root()):
         if inside(audio_cache_root(), REPO):
             raise SetupError(2, "audio cache root is inside the repository; refusing to touch it")
@@ -392,7 +476,18 @@ def cmd_setup(a):
             print(f"pack:{r['pack']:9} {'installed' if r['installed'] else r['status']:10} present {r['present']} "
                   f"missing {len(r['missing'])} bad {len(r['bad'])} ({r['bytes'] / 1e6:.1f} MB)")
         _write_json(a.json, rows)
-        return 1 if a.verify and any(r["bad"] or (r["status"] == "available" and r["missing"]) for r in rows if r["pack"] in ids) else 0
+        if not a.verify:
+            return 0
+        # Gate the requested packs, or everything present on this machine when none were named.
+        blocked = 0
+        for r in rows:
+            if r["pack"] in ids or (not ids and r["present"]):
+                for why in release_block_reasons(m["packs"][r["pack"]]):
+                    print(f"pack:{r['pack']} BLOCKED for release: {why}", file=sys.stderr)
+                    blocked += 1
+        if any(r["bad"] or (r["status"] == "available" and r["missing"]) for r in rows if r["pack"] in ids):
+            return 1
+        return 5 if blocked else 0
     if not ids:
         print("nothing to do: pass --packs <id>[,<id>] (see --list)", file=sys.stderr)
         return 2

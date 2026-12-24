@@ -34,6 +34,12 @@ def _serve(root):
     return srv, f"http://127.0.0.1:{srv.server_address[1]}/"
 
 
+def _sbom(tier="production"):
+    lic = {"spdx": "MIT", "version": "1", "url": "https://example.invalid/l", "verified": "2026-01-01"}
+    return {"code_license": dict(lic), "weights_license": dict(lic), "base_model": [], "distilled_from": [],
+            "commercial_tier": tier}
+
+
 def _expect(code, fn):
     try:
         fn()
@@ -59,7 +65,7 @@ def run():
                       **({"optional": True} if rel.endswith("b.bin") else {})} for rel, d in blobs.items()]
             pack = {"title": "t", "status": "available", "local_only": True, "redistributable": False,
                     "install_dir": "tpack", "license": {"spdx": "MIT", "class": "permissive", "requires_acceptance": False},
-                    "files": files}
+                    "files": files, **_sbom()}
             # 1. download + stamp, optional file skipped
             r = y.install("t", pack, cache, out=quiet)
             assert sorted(r["downloaded"]) == ["model.onnx", "voices/a.bin"], r
@@ -123,6 +129,7 @@ def run():
                 subprocess.run(["cmd", "/c", "mklink", "/J", link, outside], check=True, capture_output=True)
             else:
                 os.symlink(outside, link)
+            os.environ["YR_MOTION_EMBED_CACHE"] = os.path.join(tmp, "embed_cache")  # never the real one
             os.environ["YR_AUDIO_GEN_CACHE"] = os.path.join(tmp, "audio_cache")
             os.makedirs(os.environ["YR_AUDIO_GEN_CACHE"])
             with open(os.path.join(os.environ["YR_AUDIO_GEN_CACHE"], "x.wav"), "wb") as f:
@@ -136,9 +143,51 @@ def run():
         finally:
             srv.shutdown()
             os.environ.pop("YR_AUDIO_GEN_CACHE", None)
+            os.environ.pop("YR_MOTION_EMBED_CACHE", None)
+    # 7b. AI SBOM release gate fails closed
+    ok = _sbom()
+    assert y.release_block_reasons(ok) == []
+    dep = {"id": "base/x", "license": dict(ok["weights_license"])}
+    assert y.release_block_reasons(dict(ok, base_model=[dep])) == []
+    for bad in (_sbom("experimental_only"), dict(ok, commercial_tier="prod"), dict(ok, base_model="unverified"),
+                dict(ok, distilled_from="unverified"), dict(ok, weights_license=dict(ok["weights_license"], spdx="unverified")),
+                dict(ok, base_model=[dict(dep, license=dict(dep["license"], verified=""))]),
+                dict(ok, base_model=[{"id": "base/x"}]), dict(ok, code_license=dict(ok["code_license"], waived="yes")),
+                dict(ok, base_model=None), *({k: v for k, v in ok.items() if k != drop} for drop in y.SBOM_KEYS)):
+        assert y.release_block_reasons(bad), bad
+    with tempfile.TemporaryDirectory(prefix="yr_gate_test_") as tmp:
+        base = {"title": "g", "status": "available", "local_only": True, "redistributable": False,
+                "license": {"spdx": "MIT", "class": "permissive", "requires_acceptance": False},
+                "files": [{"path": "w.bin", "url": "https://example.invalid/w.bin",
+                           "sha256": hashlib.sha256(b"w").hexdigest(), "size": 1}]}
+        man = {"schema_version": 1, "allowed_licenses": ["MIT"], "packs": {
+            "ok": dict(base, install_dir="ok", **_sbom()), "exp": dict(base, install_dir="exp", **_sbom("experimental_only"))}}
+        mpath = os.path.join(tmp, "packs.json")
+        with open(mpath, "w", encoding="utf-8") as f:
+            json.dump(man, f)
+        for pid in man["packs"]:
+            os.makedirs(os.path.join(tmp, "cache", pid))
+            with open(os.path.join(tmp, "cache", pid, "w.bin"), "wb") as f:
+                f.write(b"w")
+
+        def verify(*extra):
+            return subprocess.run([sys.executable, "-P", os.path.join(y.REPO, "scripts", "yunreal.py"), "setup", "--verify",
+                                   "--manifest", mpath, "--cache-root", os.path.join(tmp, "cache"), *extra],
+                                  capture_output=True, text=True)
+        assert verify("--packs", "ok").returncode == 0
+        r = verify("--packs", "exp")
+        assert r.returncode == 5 and "BLOCKED" in r.stderr, (r.returncode, r.stderr)
+        assert verify().returncode == 5  # an installed blocked pack fails the unfiltered verify too
+        del man["packs"]["ok"]["base_model"]
+        with open(mpath, "w", encoding="utf-8") as f:
+            json.dump(man, f)
+        assert verify("--packs", "ok").returncode == 2  # missing field: manifest invalid
+    checks.append("AI SBOM release gate (fail closed)")
     # 8. the real manifest validates
     m = y.load_manifest()
     assert "tts" in m["packs"] and m["packs"]["tts"]["status"] == "available"
+    for pid, p in m["packs"].items():  # every downloadable pack is releasable, every planned one is blocked
+        assert bool(y.release_block_reasons(p)) == (p["status"] == "planned"), (pid, y.release_block_reasons(p))
     assert y.validate_manifest({"schema_version": 1, "allowed_licenses": ["MIT"], "packs": {"g": {
         "title": "g", "status": "available", "local_only": False, "redistributable": True, "install_dir": "g",
         "license": {"spdx": "GPL-3.0-only", "class": "permissive", "requires_acceptance": False}, "files": []}}})

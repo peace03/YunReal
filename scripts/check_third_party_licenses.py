@@ -61,9 +61,10 @@ ALLOWED_ORPHANS = [
     "pack:tts-ko",  # G3-c pack:tts-ko, local model cache only
     "nv-tlabs/kimodo",  # Phase H-c pack:motion, local model cache only
     "nvidia/kimodo-soma-rp-v1.2",  # Phase H-c pack:motion weights, local model cache only
-    "qwen/qwen3-embedding-0.6b",  # Phase H-c pack:motion text encoder base, local model cache only
-    "ubaada/kimodo-qwen3-0.6b-adapter",  # Phase H-c pack:motion light text adapter, local model cache only
     "pack:motion",  # Phase H-c pack:motion Python venv, local model cache only
+    "meta-llama/meta-llama-3-8b-instruct",  # Phase H-c2 official text encoder base, gated, local cache only
+    "mcgill-nlp/llm2vec-meta-llama-3-8b-instruct-mntp",  # Phase H-c2 LoRA adapters, local model cache only
+    "bitsandbytes 0.51.0",  # Phase H-c2 optional CPU quantization, model cache venv only
 ]
 
 

@@ -1,5 +1,6 @@
 #include "yunreal/asset/shader_compiler.hpp"
 #include "yunreal/rhi/rhi_device.hpp"
+#include "yunreal/vfs/release_gate.hpp"
 #include "yunreal/vfs/asset_cooker.hpp"
 #include "yunreal/vfs/compression.hpp"
 #include "yunreal/vfs/gpu_gdeflate.hpp"
@@ -437,4 +438,69 @@ TEST_CASE("GPU GDeflate hardware (VK_NV_memory_decompression) and compute fallba
 
     gpu.shutdown();
     REQUIRE(device.validation_error_count() == 0u);
+}
+
+TEST_CASE("AI SBOM release gate fails closed when cooking", "[vfs][release-gate]") {
+    const auto tmp = yr::test::unique_temp_path("release_gate");
+    const auto root = tmp / "assets";
+    auto kp = generate_signing_keypair(KeySeed{4, 4, 4});
+    REQUIRE(kp.has_value());
+    write_text_file(root / "scene.yun.scene.json", R"({"version":"1.0","entities":[]})");
+    write_text_file(root / "weights.onnx", "abc"); // SHA-256 of "abc" below
+    write_text_file(root / "clip.glb", "glb");
+
+    const std::string lic =
+        R"({"spdx":"MIT","version":"1","url":"https://example.invalid/l","verified":"2026-01-01"})";
+    const auto pack = [&](std::string_view id, std::string_view tier, std::string_view base, bool redistributable) {
+        return "\"" + std::string(id) + "\":{\"redistributable\":" + (redistributable ? "true" : "false") +
+               ",\"code_license\":" + lic + ",\"weights_license\":" + lic + ",\"base_model\":" + std::string(base) +
+               ",\"distilled_from\":[],\"commercial_tier\":\"" + std::string(tier) +
+               "\",\"files\":[{\"size\":3,\"sha256\":"
+               "\"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\"}]}";
+    };
+    const auto manifest = tmp / "packs.json";
+    const auto cook = [&](const std::string& packs, const char* extra) {
+        write_text_file(manifest, "{\"packs\":{" + packs + "}}");
+        CookRequest req{.pack_name = "gate",
+                        .asset_root = root,
+                        .scene_paths = {root / "scene.yun.scene.json"},
+                        .output_pak_path = tmp / "out.pak",
+                        .signing_key = kp->secret_key,
+                        .pack_manifest_path = manifest};
+        if (extra != nullptr) {
+            req.extra_entries = {{.virtual_path = extra, .source_path = root / extra}};
+        }
+        std::filesystem::remove(tmp / "out.pak");
+        const bool ok = cook_pak(req).has_value();
+        REQUIRE(std::filesystem::exists(tmp / "out.pak") == ok);
+        return ok;
+    };
+
+    const std::string good = pack("good", "production", "[]", true);
+    CHECK(cook(good, "weights.onnx"));
+    CHECK_FALSE(cook(pack("exp", "experimental_only", "[]", true), "weights.onnx"));
+    CHECK_FALSE(cook(pack("unv", "production", "\"unverified\"", true), "weights.onnx"));
+    CHECK_FALSE(cook(pack("local", "production", "[]", false), "weights.onnx"));
+    CHECK_FALSE(cook(pack("odd", "beta", "[]", true), nullptr));    // unknown tier: manifest rejected
+    CHECK_FALSE(cook(pack("odd", "production", "null", true), nullptr)); // unknown field value
+    CHECK_FALSE(cook(R"("bare":{})", nullptr));                     // missing fields
+    write_text_file(root / "other.safetensors", "not registered");
+    CHECK_FALSE(cook(good, "other.safetensors"));
+
+    // Generated outputs carry their pack in a sidecar.
+    const std::string exp = good + "," + pack("exp", "experimental_only", "[]", true);
+    write_text_file(root / "clip.glb.ai.json", R"({"ai_packs":["good"]})");
+    CHECK(cook(exp, "clip.glb"));
+    write_text_file(root / "clip.glb.ai.json", R"({"ai_packs":["exp"]})");
+    CHECK_FALSE(cook(exp, "clip.glb"));
+    write_text_file(root / "clip.glb.ai.json", R"({"ai_packs":["nobody"]})");
+    CHECK_FALSE(cook(exp, "clip.glb"));
+    write_text_file(root / "clip.glb.ai.json", "{}");
+    CHECK_FALSE(cook(exp, "clip.glb"));
+
+    // The repository manifest itself parses.
+    const auto real = ReleaseGate::load(std::filesystem::path(YR_REPO_ROOT) / "packs" / "packs.json");
+    REQUIRE(real.has_value());
+    CHECK(real->packs().size() >= 9u);
+    std::filesystem::remove_all(tmp);
 }

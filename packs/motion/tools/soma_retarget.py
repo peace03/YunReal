@@ -718,6 +718,9 @@ def bake_clips_into_character(
     desc["rig"] = out_glb.name
     desc["locomotion"] = loco_list
     out_character_json.write_text(json.dumps(desc, indent=3, ensure_ascii=False), encoding="utf-8")
+    # Provenance for the release gate: `yunreal_cli pak cook` refuses these if pack:motion is not releasable.
+    for product in (out_glb, out_character_json):
+        product.with_name(product.name + ".ai.json").write_text(json.dumps({"ai_packs": ["motion"]}) + "\n", encoding="utf-8")
 
     return {
         "base_character": str(base_character_json),
