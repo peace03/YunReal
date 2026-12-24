@@ -8,7 +8,7 @@
   "runs": {
     "walk_fp32_initial": {
       "prompt": "A person walks forward at a steady natural pace, swinging both arms gently.",
-      "text_encoder": "qwen3",
+      "text_encoder": "temporary-encoder",
       "text_encoder_device": "cpu",
       "denoiser_device": "cuda",
       "denoiser_dtype": "fp32",
@@ -38,7 +38,7 @@
     },
     "slip_fp32": {
       "prompt": "A person walks forward, suddenly slips on a wet floor, flails both arms to catch balance, and stumbles.",
-      "text_encoder": "qwen3",
+      "text_encoder": "temporary-encoder",
       "text_encoder_device": "cpu",
       "denoiser_device": "cuda",
       "denoiser_dtype": "fp32",
@@ -68,7 +68,7 @@
     },
     "fall_fp32": {
       "prompt": "A person trips while walking forward, loses balance, and falls hard to the ground.",
-      "text_encoder": "qwen3",
+      "text_encoder": "temporary-encoder",
       "text_encoder_device": "cpu",
       "denoiser_device": "cuda",
       "denoiser_dtype": "fp32",
@@ -98,7 +98,7 @@
     },
     "walk_fp32_quiet": {
       "prompt": "A person walks forward at a steady natural pace, swinging both arms gently.",
-      "text_encoder": "qwen3",
+      "text_encoder": "temporary-encoder",
       "text_encoder_device": "cpu",
       "denoiser_device": "cuda",
       "denoiser_dtype": "fp32",
@@ -128,7 +128,7 @@
     },
     "walk_bf16": {
       "prompt": "A person walks forward at a steady natural pace, swinging both arms gently.",
-      "text_encoder": "qwen3",
+      "text_encoder": "temporary-encoder",
       "text_encoder_device": "cpu",
       "denoiser_device": "cuda",
       "denoiser_dtype": "bf16",

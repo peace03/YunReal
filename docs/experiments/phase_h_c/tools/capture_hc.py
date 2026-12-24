@@ -302,7 +302,7 @@ def make_perf_chart(reports: dict[str, Any], out_path: Path) -> None:
 
     dr.rectangle((0, 0, W, 62), fill=(28, 35, 46))
     dr.text((24, 18), "YunReal Phase H-c (pack:motion): Kimodo-SOMA-RP v1.2 Offline RTX 3070 8GB (TEXT_ENCODER_DEVICE=cpu)", fill=(240, 244, 248))
-    dr.text((24, 38), "Ungated Apache-2.0 Qwen3-0.6B Adapter vs Upstream Gated Meta-Llama-3-8B Reference", fill=(150, 175, 200))
+    dr.text((24, 38), "H-c measurements with a temporary text encoder (replaced in H-c2)", fill=(150, 175, 200))
 
     # Panel 1: VRAM comparison bar chart
     px, py, pw, ph = 30, 86, 590, 285
@@ -313,8 +313,8 @@ def make_perf_chart(reports: dict[str, Any], out_path: Path) -> None:
     vram_bars = [
         ("Upstream Llama-3 GPU (ref)", 17.2, (215, 85, 85)),
         ("8 GB RTX 3070 Limit", 8.0, (120, 130, 145)),
-        ("Qwen3 CPU + Kimodo fp32", fp32_vram, (72, 178, 235)),
-        ("Qwen3 CPU + Kimodo bf16", bf16_vram, (78, 210, 140)),
+        ("CPU text enc + Kimodo fp32", fp32_vram, (72, 178, 235)),
+        ("CPU text enc + Kimodo bf16", bf16_vram, (78, 210, 140)),
     ]
     max_v = 18.0
     for i, (lbl, val, col) in enumerate(vram_bars):
@@ -332,7 +332,7 @@ def make_perf_chart(reports: dict[str, Any], out_path: Path) -> None:
         ("Upstream Llama-3 + Kimodo", 17.57, (215, 85, 85)),
         ("pack:motion Total (19 files)", 2.41, (72, 178, 235)),
         ("  Kimodo-SOMA-RP v1.2", 1.13, (115, 165, 235)),
-        ("  Qwen3-Emb-0.6B + Adapter", 1.28, (78, 210, 140)),
+        ("  Temporary text encoder", 1.28, (78, 210, 140)),
     ]
     for i, (lbl, val, col) in enumerate(dl_bars):
         by = py + 52 + i * 54
@@ -375,9 +375,7 @@ def make_perf_chart(reports: dict[str, Any], out_path: Path) -> None:
         f"Baked GLB (7 existing + 3 Kimodo clips): {reports['retarget']['out_glb_bytes']/1e6:.2f} MB",
         f"Scalar vs YR_ANIM_OZZ=1 max pixel diff: {reports['ozz_diff']['scalar_vs_ozz']['max']}/255 ({reports['ozz_diff']['scalar_vs_ozz']['pixels_over_8']} px > 8)",
         f"YR_ANIM_OZZ=1 vs compress max pixel diff: {reports['ozz_diff']['ozz_vs_compress']['max']}/255 ({reports['ozz_diff']['ozz_vs_compress']['pixels_over_8']} px > 8)",
-        "Quality cost (Qwen3 adapter vs gated Llama-3-8B, upstream 64-prompt eval):",
-        "  TMR Sim 0.8226 vs 0.8329 (98.8%) | R@1 67.2% (tie) | R@5 93.8% (tie)",
-        "  Official Llama-3-8B NOT run (manual HF gate, guardrail respected).",
+        "Official Llama-3 encoder results: docs/experiments/phase_h_c2/LOG.md",
     ]
     for i, ln in enumerate(lines):
         dr.text((px2 + 16, py3 + 48 + i * 25), ln, fill=(210, 220, 232))

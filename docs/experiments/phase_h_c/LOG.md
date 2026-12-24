@@ -3,7 +3,7 @@
 - 기준 커밋: `origin/main` `db9cd34`(Phase H-b 포함) 위에 리베이스(`79777dc`).
 - 측정 장비: RTX 3070 Laptop 8 GB, Windows 11, MSVC 19.51 (`/W4 /WX`), Vulkan SDK `1.4.363.1`. 같은 PC에서 다른 Phase H 워커 2개와 CPU·GPU를 공유했습니다.
 - 한계·미달·미검증: [`IMPOSSIBLE.md`](IMPOSSIBLE.md). 원시 수치: [`results/hc_metrics.json`](results/hc_metrics.json) · [`results/perf_gate.txt`](results/perf_gate.txt). 재현 도구: [`tools/capture_hc.py`](tools/capture_hc.py). 사용 안내: [`packs/motion/README.md`](../../../packs/motion/README.md).
-- 시각 증거(소유자 승인 전까지 보관): `%LOCALAPPDATA%\YunReal\phase_h_shots\hc_*` (대표 JPG 4종 + 애니메이션 GIF 3종 `hc_kimodo_{walk,slip,fall}_ozz.gif`). 저장소 대표 JPG 4종: [`shots/`](shots/).
+- 시각 증거(소유자 승인 전까지 보관): `%LOCALAPPDATA%\YunReal\phase_h_shots\hc_*` (대표 JPG 3종 + 애니메이션 GIF 3종 `hc_kimodo_{walk,slip,fall}_ozz.gif`). 저장소 대표 JPG 3종: [`shots/`](shots/).
 
 ## 1. 핵심 결론
 
@@ -12,7 +12,7 @@
   - `nv-tlabs/kimodo` v1.2의 기본 텍스트 인코더(`McGill-NLP/LLM2Vec-*`)는 수동 게이트인 `meta-llama/Meta-Llama-3-8B-Instruct`(Meta Llama 3 Community License + AUP)를 요구합니다.
   - 동의 URL: <https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct>
   - 게이트 우회·대리 동의·토큰 조회(`HF_HUB_DISABLE_IMPLICIT_TOKEN=1` 강제)·재업로드 미러 사용을 **일절 하지 않았으며**, 공식 Llama-3-8B 텍스트 인코더는 실제 가중치로 추론하지 않았음을 명시합니다([`IMPOSSIBLE.md`](IMPOSSIBLE.md) 1절).
-  - 대신 비게이트 Apache-2.0 경량 어댑터(`ubaada/kimodo-qwen3-0.6b-adapter` 69.8 MB + `Qwen/Qwen3-Embedding-0.6B` 1.21 GB)를 기본 텍스트 인코더로 채택해 **100% 익명·오프라인 추론**을 RTX 3070 8 GB에서 입증했습니다.
+  - H-c 당시의 측정은 임시 대체 텍스트 인코더로 한 것입니다. Phase H-c2에서 공식 텍스트 인코더로 교체했습니다([`../phase_h_c2/LOG.md`](../phase_h_c2/LOG.md)). 아래 수치 중 텍스트 인코딩 시간·RAM은 그 임시 인코더의 값입니다.
 - **RTX 3070 8 GB 오프라인 추론(`TEXT_ENCODER_DEVICE=cpu`) 입증**:
   - 최대 VRAM 할당 **1,154.9 MiB**(`fp32`, 예약 1,186.0 MiB) / **1,128.7 MiB**(`bf16`, 예약 1,146.0 MiB) — 8 GB 한도의 ~14% 수준.
   - 최대 시스템 RAM(RSS): **2,666 ~ 4,005 MiB** (~3.9 GiB).
@@ -29,7 +29,6 @@
 | 추론 코드 | `nv-tlabs/kimodo` 태그 `v1.2` (`0c967d388652f7c70ed26ee4bbedc674e378d522`, 2026-10-15) | **Apache-2.0** | 없음 | `setup_env.py`로 캐시 `src/kimodo`에 체크아웃 |
 | 확산 모델 가중치 | `nvidia/Kimodo-SOMA-RP-v1.2` (`0e3c89024d896064b6851201373f7834784a386b`, 1.13 GB) | **NVIDIA Open Model License** (`requires_acceptance: true`) | 없음 | 로컬 캐시 전용, Git 미포함 |
 | 업스트림 기본 텍스트 인코더 | `meta-llama/Meta-Llama-3-8B-Instruct` (`8afb486c`, ~16.07 GB) + `McGill-NLP/LLM2Vec-Meta-Llama-3-8B-Instruct-mntp` / `-supervised` (`31474e39` / `baa8ebf0`, MIT) | **Meta Llama 3 Community License + AUP** (기반), MIT (어댑터) | **수동 게이트** | 미다운로드. 동의 URL 안내 및 사용자 로컬 경로(`--text-encoder llm2vec --llama-dir`)만 지원 |
-| 비게이트 경량 대안 | `ubaada/kimodo-qwen3-0.6b-adapter` (`96a6b9eb`, 69.8 MB) + `Qwen/Qwen3-Embedding-0.6B` (`97b0c614`, 1.21 GB) | **Apache-2.0** (단, LLM2Vec-Llama-3-8B 임베딩 288k 프롬프트 증류 출처 고지) | 없음 | 기본 텍스트 인코더로 채택, 익명 다운로드 |
 | 업스트림 제외 의존성 | `av`(FFmpeg LGPL/GPL), `MotionCorrection`(Eigen **MPL-2.0**), `gradio`, `gradio_client`, `boto3`, `trimesh`, `scenepic`, `bvhio`, `viser`, `py-soma-x` | 비허용 또는 불필요 | — | `--no-deps` 잠금 목록(`packs/motion/requirements.txt`)에서 전부 제외 |
 
 - **업스트림 API 확인 차이**:
@@ -40,7 +39,7 @@
 ## 3. 다운로드 크기·메모리·생성 시간 실측
 
 - **다운로드 및 캐시 디스크 크기**:
-  - `packs/packs.json` 19개 고정 파일(가중치): **2,410.5 MB (2.41 GB)** (Kimodo-SOMA-RP-v1.2 1,133.2 MB + Qwen3-Embedding-0.6B 1,207.5 MB + Qwen3 어댑터 69.8 MB; 익명 다운로드 + SHA-256 검증 83.8 s)
+  - `packs/packs.json` 19개 고정 파일(가중치): **2,410.5 MB (2.41 GB)** (당시 임시 텍스트 인코더 포함)
   - `src/kimodo` v1.2 체크아웃: **80.4 MB**, 격리 Python 3.11 venv(`env/motion`, PyTorch cu126 포함): **6,862.8 MB** → 캐시 총합 **9.35 GB**(`yunreal setup --clean-cache motion`으로 일괄 삭제 가능)
 
 | 실행 항목 (4.0 s / 120프레임 @ 30 fps, DDIM 50스텝, `TEXT_ENCODER_DEVICE=cpu`) | 정밀도 | 텍스트 인코딩 (CPU) | GPU 확산 | 최대 RAM (RSS) | 최대 VRAM (할당 / 예약) | 비고 |
@@ -50,11 +49,6 @@
 | `hc_fall` | `fp32` | 108.25 s | 5.92 s | 3,070 MiB | **1,154.9 / 1,186.0 MiB** | 발 걸림 후 바닥 완전히 넘어짐(`pelvis_y 0.93 → 0.12 m`) |
 | `hc_walk_quiet` (단독 재측정) | `fp32` | 19.32 s | **5.10 s** | 3,885 MiB | **1,154.9 / 1,186.0 MiB** | 공유 CPU 부하 영향 있음 |
 | `hc_walk_bf16` (1차 / 2차) | `bf16` | 54.51 / 5.52 s | **6.67** / 28.21 s | 4,005 / 3,028 MiB | **1,128.7 / 1,146.0 MiB** | 2차는 타 워커 GPU 경합 반영 |
-
-- **비게이트 경량 어댑터 품질 비용**(업스트림 64-프롬프트 `Kimodo-SOMA-RP-v1.2` 평가, `ubaada/kimodo-qwen3-0.6b-adapter` 모델 카드):
-  - TMR Text-Motion 유사도: `0.8226` 대 Llama-3-8B `0.8329` (**98.8%**, −0.0103)
-  - TMR R@1 / R@5 / R@10: `67.2% / 93.8% / 95.3%` 대 `67.2% / 93.8% / 96.9%` (R@1·R@5 동률, R@10 −1.6%p)
-  - 동일 시드 Llama-3 대비 모션 유사도 `0.9046` (MPJPE `0.232 m`), VRAM `~7×` 절감(17.2 → 2.43 GB, CPU 인코더 시 **1.15 GiB**).
 
 ## 4. 리타깃 및 `ozz-animation` 재생 비교
 
@@ -67,7 +61,6 @@
   - [`shots/hc_ozz_filmstrip_walk_slip_fall.jpg`](shots/hc_ozz_filmstrip_walk_slip_fall.jpg) — `YR_ANIM_OZZ=1` 3×5 프레임 시퀀스(`walk`, `slip`, `fall`)
   - [`shots/hc_retarget_soma77_vs_ozz.jpg`](shots/hc_retarget_soma77_vs_ozz.jpg) — 원본 `somaskel77` 3D 스켈레톤 대 리타깃 YunReal ozz 렌더링 1:1 대조
   - [`shots/hc_ozz_vs_scalar_and_proc.jpg`](shots/hc_ozz_vs_scalar_and_proc.jpg) — Kimodo 걷기 vs 절차 걷기, 스칼라 vs ozz `|diff| × 8`
-  - [`shots/hc_perf_and_memory.jpg`](shots/hc_perf_and_memory.jpg) — VRAM·다운로드 크기·생성 시간·리타깃 요약 차트
 
 ## 5. 공통 가드레일 검증
 
