@@ -33,7 +33,7 @@ build\windows-msvc-release\apps\yunreal_player\yunreal_player.exe --scene <장�
 - `engine/crash`(Layer 0, `yr_core`만 의존): flight recorder, 이름 제거, 번들, `yr_crash_handler.exe`(Crashpad 핸들러가 끝난 뒤 새 덤프를 번들로 옮기고 지움)
 - `engine/rhi/src/rhi_gpu_diag_vk.cpp`: `VK_AMD_buffer_marker`, `VK_NV_device_diagnostic_checkpoints`, `VK_AMD_device_coherent_memory`(있을 때), `VK_EXT_device_address_binding_report`, CDL 설정
 - 꺼진 상태에서 추가되는 일은 명령마다 null 검사 하나입니다. 확장·기능·레이어를 켜지 않습니다.
-- 마커 모드는 명령마다 라벨 문자열을 만들기 때문에 힙 할당이 늘어납니다. 상시 켜는 출시 설정이라면 이 비용을 보고 정하십시오.
+- 마커 라벨은 종류·패스·파이프라인마다 한 번만 만들고, 명령에는 번호와 인자 세 개만 남깁니다.
 - `scripts/package.ps1`이 `yr_crash_handler.exe`를 게임 exe 옆에 복사합니다.
 
 ## 시험
@@ -75,11 +75,21 @@ build\windows-msvc-debug\tests\unit\crash\yr_crash_tests.exe "[.gpuhang]"   # $e
 
 ## 검증
 
+`origin/main` `215d919`(G4-a, G4-c 포함) 위로 리베이스한 트리에서 쟀습니다.
+
 | 항목 | 결과 |
 |---|---|
-| 꺼짐·마커 픽셀(1080p `lit`, 48프레임, 기준 `15e6c6c` 플레이어) | `forest_cabin_d12`·`skyline42_d1d`: 기준↔꺼짐, 꺼짐↔마커, 기준↔마커 모두 **0픽셀**, 검증 오류 0 |
-| `perf_gate` pathd_ms1, 꺼짐, 3회([`perf_gate_off.txt`](results/perf_gate_off.txt)) | 5개 장면 **PASS**, p50 최대 7.06 ms(≤ 15.0), 검증 오류 0 |
-| `perf_gate` 마커 모드, 1회([`perf_gate_markers.txt`](results/perf_gate_markers.txt)) | p50 경로 D +0.8 ms(6.97→7.85, 7.06→7.89), 나머지 +0.1 ms 이하, 프레임당 힙 할당 p99 약 1.4~2배. `ms1_coast`의 p99/p50 1.83이 예산 1.8을 넘어 FAIL 1건(1회 측정) |
-| debug 전체 시험 | DEBUG_PLACEHOLDER |
+| debug 전체 시험 | 1134개 중 1133개 통과. 실패 1개는 기존에 알려진 지형 G-Buffer 2.0 ms 예산. `sdk/ts`에 `npm ci` 후 실행 |
+| 빌드 | debug·release 모두 `/W4 /WX` 경고 0(서드파티 제외) |
+| `perf_gate` pathd_ms1, 꺼짐, 3회([`perf_gate_off.txt`](results/perf_gate_off.txt)) | 정식 경로 D 에셋(73개 참조, 빠진 것은 `$schema` 경로뿐)으로 5개 장면 **PASS**. 경로 D p50 13.19 / 13.28 ms(≤ 15.0), 검증 오류 0 |
+| `perf_gate` 마커 모드, 1회([`perf_gate_markers.txt`](results/perf_gate_markers.txt)) | 5개 장면 **PASS**. 경로 D p50 13.31 / 13.32 ms, 프레임당 힙 할당 p99는 꺼짐과 같은 수준(5,572 안팎) |
+| 픽셀 `skyline42_d1d`(1080p `lit`, 48프레임, 기준 `215d919` 플레이어) | 기준·꺼짐·마커가 모두 **0픽셀** |
+| 픽셀 `forest_cabin_d12` | **0픽셀 판정 불가**: 같은 `origin/main` 플레이어를 6번 돌려도 5가지 다른 그림이 나옵니다. 기준↔꺼짐·마커 차이는 37~63픽셀, 최대 1/255로 같은 크기의 흔들림입니다(기준 두 번 0, 새 빌드 꺼짐 두 번 3픽셀인 회차도 있음) |
+| Vulkan 검증 오류 | 0(마커 모드, CDL 모드 포함) |
 
-앞선 `perf_gate` 2회는 다른 워커의 링크·시험이 CPU 99%를 쓰는 중이라 p99/p50 초과와 최대 3.7초 프레임이 나와 버렸습니다. 주입·빌드가 겹치는 시간의 값은 쓰지 않았습니다.
+측정 중 겪은 문제:
+
+- 처음 `perf_gate`와 마커 비용은 경로 D 에셋이 빠진 채(폴백 구체, p50 약 7 ms) 쟀습니다. G4-a 로그가 지적한 것과 같은 함정이라 에셋을 다시 만들어 전부 다시 쟀고, 앞의 값은 버렸습니다.
+- 마커 모드의 첫 구현은 draw마다 라벨 문자열을 만들어 힙 할당이 14,265개(예산 9,000)였습니다. 파이프라인·패스별로 라벨을 한 번만 만들도록 고쳤습니다.
+- 다른 워커의 링크·시험이 CPU 99%를 쓰던 때의 `perf_gate`는 p99/p50 초과와 최대 3.7초 프레임이 나와 버렸습니다.
+- 주입 그림 중 행·CDL 것은 라벨 캐시 수정 전 보고서입니다(`args=`가 라벨 가운데에 있음). use-after-free는 최종 코드로 다시 만들었고, 행 주입은 최종 코드에서 다시 돌리지 않았습니다.
