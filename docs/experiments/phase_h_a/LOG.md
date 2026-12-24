@@ -87,4 +87,46 @@ build\windows-msvc-release\apps\yunreal_player\yunreal_player.exe --scene docs/e
 
 ## 검증
 
-<!-- RESULTS -->
+측정 기기는 RTX 3070 Laptop 8GB입니다. 이 GPU는 다른 작업과 함께 씁니다.
+
+**빌드·시험** (`/W4 /WX`, 자체 코드 경고 0)
+
+| 항목 | 결과 |
+|---|---|
+| release·debug 빌드 | 통과 |
+| debug 전체 시험 | 최종 리베이스 트리에서 1156/1156 통과(실패 0) |
+| Steam Audio 3건 | 건너뜀(기존) |
+| 지형 G-Buffer 시간 시험(제외 허용 항목) | 통과 |
+| 라이선스 검사 | OK |
+| Vulkan 검증 오류 | 0 |
+
+**perf_gate** (`pathd_ms1`, 3회, 1080p, GPU 한가할 때)
+
+| 장면 | p50 ms | p99 ms | 판정 |
+|---|---|---|---|
+| pathd_d12_player | 13.30 | 15.24 | PASS |
+| pathd_d12_review_cam | 13.35 | 14.17 | PASS |
+| ms1_coast_player | 4.40 | 5.28 | PASS |
+| ms1_canyon_player | 1.96 | 2.58 | PASS |
+| ms1_meadow_player | 2.57 | 3.58 | PASS |
+
+release 빌드·perf_gate·0픽셀은 H-c2(`642f4a3`, VFS·릴리스 게이트·packs 변경) 반영 전 트리에서 쟀고, debug 전체 시험은 반영 후 트리에서 돌렸습니다.
+
+MS1 3장면은 stage3 에셋이 없는 가벼운 장면이라 참고값입니다. 경로 D는 공식 에셋으로 쟀습니다.
+
+GPU에 게임과 다른 워커의 시험이 함께 돌 때(배경 25~39%)는 새 빌드와 기준 빌드(`origin/main`) 모두 경로 D p50이 15.3~16.0 ms라 **FAIL**이었습니다. 같은 조건에서 두 빌드의 차이는 잡음 범위였습니다. 한가할 때 한 번은 새 빌드의 `ms1_canyon` p99/p50이 1.800으로 한도 1.8에 걸렸고, 최종 트리 재측정에서는 1.32였습니다.
+
+**기본 경로 0 픽셀**: `biome_demo`, 경로 D `review_cam`·`player`의 1280×720 프레임 해시가 `origin/main`(`db9cd34`) 플레이어와 같습니다. 이후 main을 반영한 최종 빌드도 같은 해시입니다.
+
+**예제 장면** (`ha_after`, 1080p): p50 5.28 ms, p99 6.35 ms, 검증 오류 0, 로그 오류 0.
+
+**실제로 받은 CC0 에셋**
+
+| 에셋 | 종류 | 크기 | 파일 | 삼각형 |
+|---|---|---|---|---|
+| `rogland_overcast` 2k | HDRI | 5.9 MB | 1 | |
+| `forrest_ground_01` 2k | 텍스처 | 14.2 MB | 6 | |
+| `rock_moss_set_01` 2k | 모델 | 3.3 MB | 5 | 63,127 |
+| `tree_stump_01` 2k | 모델 | 11.4 MB | 5 | 41,046 |
+| `boulder_01` 2k | 모델 | 13.5 MB | 5 | 66,122 |
+| `overcast_soil_puresky` 1k | HDRI(EXR→HDR) | 5.0 MB | | |
