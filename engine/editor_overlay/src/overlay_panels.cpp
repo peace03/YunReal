@@ -45,8 +45,8 @@ public:
 
     void draw(OverlayFrameContext& ctx) override {
         if (!visible_) return;
-        ImGui::SetNextWindowPos(ImVec2(12.0f, 44.0f), ImGuiCond_FirstUseEver);
-        ImGui::SetNextWindowSize(ImVec2(310.0f, 360.0f), ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowPos(ImVec2(12.0f, 56.0f), ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowSize(ImVec2(310.0f, 348.0f), ImGuiCond_FirstUseEver);
         if (!ImGui::Begin("Scene & Sparse Prefabs", &visible_)) {
             ImGui::End();
             return;
@@ -145,9 +145,9 @@ public:
 
     void draw(OverlayFrameContext& ctx) override {
         if (!visible_) return;
-        ImGui::SetNextWindowPos(ImVec2(static_cast<f32>(ctx.viewport_width) - 362.0f, 44.0f),
+        ImGui::SetNextWindowPos(ImVec2(static_cast<f32>(ctx.viewport_width) - 362.0f, 56.0f),
                                 ImGuiCond_FirstUseEver);
-        ImGui::SetNextWindowSize(ImVec2(350.0f, 405.0f), ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowSize(ImVec2(350.0f, 394.0f), ImGuiCond_FirstUseEver);
         if (!ImGui::Begin("Transform & Gizmo", &visible_)) {
             ImGui::End();
             return;
@@ -344,8 +344,8 @@ public:
 
     void draw(OverlayFrameContext& ctx) override {
         if (!visible_) return;
-        ImGui::SetNextWindowPos(ImVec2(12.0f, 44.0f), ImGuiCond_FirstUseEver);
-        ImGui::SetNextWindowSize(ImVec2(335.0f, 360.0f), ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowPos(ImVec2(12.0f, 56.0f), ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowSize(ImVec2(335.0f, 348.0f), ImGuiCond_FirstUseEver);
         if (!ImGui::Begin("F3-A Subsystem Inspector", &visible_)) {
             ImGui::End();
             return;

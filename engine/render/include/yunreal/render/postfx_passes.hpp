@@ -22,6 +22,26 @@ struct LocalFogInstance {
     Mat4 world{1.0f};
 };
 
+/// Phase H-b lens droplets of one frame (runtime: ecs::LensState). `enabled` alone only builds the
+/// pipelines; the pass runs while wet, splash or dust is above 0.
+struct LensDropletsFrame {
+    bool enabled = false;
+    f32 wet = 0.0f;
+    f32 splash = 0.0f;
+    f32 dust = 0.0f;
+    f32 life_s = 0.0f;
+    f32 flow = 0.0f;
+    f32 trickle = 0.0f; ///< 0-1 share of the lens columns with a running drop
+    f32 size = 1.0f;
+    f32 refraction = 1.0f;
+    f32 blur = 1.0f;
+    f32 highlight = 1.0f;
+    std::array<f32, 2> gravity{0.0f, 1.0f}; ///< down on the screen (y down), any length
+    std::array<f32, 2> splash_uv{0.5f, 0.75f};
+    u32 splash_seed = 0;
+    u32 dust_seed = 0;
+};
+
 struct PostFxSettings {
     ecs::SkyAtmosphere sky;
     ecs::PostProcessVolume volume;
@@ -72,6 +92,8 @@ struct PostFxSettings {
     f32 saturation = 1.0f;
     /// RCAS sharpening amount applied after TAA (0 disables).
     f32 sharpness = 0.25f;
+
+    LensDropletsFrame lens;
 };
 
 struct PostFxInputs {

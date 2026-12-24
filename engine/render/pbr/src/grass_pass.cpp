@@ -261,6 +261,15 @@ Result<void> GrassPassState::render_gbuffer(GrassContext& ctx, rhi::IRhiCommandL
                      std::max(data->wind.interaction_strength, 0.0f),
                      static_cast<f32>(std::min<usize>(data->interactors.size(), kMaxFoliageInteractors))},
         .rt_window = {window[0], window[1], rt_window[0], rt_window[1]},
+        .shape = {std::clamp(finite_or(f.tip_taper, 0.6f), 0.05f, 4.0f), std::clamp(finite_or(f.rest_lean, 0.0f), 0.0f, 1.0f),
+                  std::clamp(finite_or(f.clump_tightness, 0.0f), 0.0f, 1.0f), std::max(finite_or(f.macro_scale_m, 12.0f), 0.1f)},
+        .root_color = {f.root_color[0], f.root_color[1], f.root_color[2],
+                       std::clamp(finite_or(f.root_ground_inherit, 1.0f), 0.0f, 1.0f)},
+        .macro_color = {f.macro_color[0], f.macro_color[1], f.macro_color[2],
+                        std::clamp(finite_or(f.macro_strength, 0.0f), 0.0f, 1.0f)},
+        .backlight = {f.backlight_color[0], f.backlight_color[1], f.backlight_color[2],
+                      std::clamp(finite_or(f.backlight, 0.0f), 0.0f, 2.0f)},
+        .to_sun = {data->to_sun[0], data->to_sun[1], data->to_sun[2], 0.0f},
     };
     for (usize i = 0; i < std::min<usize>(data->interactors.size(), kMaxFoliageInteractors); ++i) {
         const auto& it = data->interactors[i];

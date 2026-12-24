@@ -173,6 +173,15 @@ export interface PostProcessVolume {
     film_grain?: number;
     /** Item 195 gaze debug view: 0 off, 1 L* value check, 2 saturation heat map, 3 five value zones. */
     debug_view?: number;
+    /** Phase H-b lens droplets (rain / camera.splash on the camera lens). Default off. */
+    lens_droplets_enabled?: boolean;
+    lens_droplets_amount?: number;
+    lens_droplets_size?: number;
+    lens_droplets_refraction?: number;
+    lens_droplets_blur?: number;
+    lens_droplets_highlight?: number;
+    lens_droplets_trickle?: number;
+    lens_droplets_evaporation_s?: number;
 }
 
 /** ECR-G09 World Partition: cells_dir/cell_<x>_<z>.yun.cell.json streamed around the camera. */

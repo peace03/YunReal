@@ -27,6 +27,8 @@ struct OverlayFrameContext {
     inspector::SubsystemInspector* subsystem_inspector = nullptr;
     /// Optional callback invoked when the Subsystem Inspector panel needs F3-A lazily enabled.
     std::function<inspector::SubsystemInspector*()> ensure_subsystem_inspector{};
+    /// Phase H-b camera.splash ("water" | "dust", intensity 0-1); empty = the buttons stay disabled.
+    std::function<void(std::string_view kind, f32 intensity)> camera_splash{};
     GizmoController* gizmo = nullptr;
     DebugDrawFlags* debug_flags = nullptr;
     const DebugLineRenderStats* last_line_stats = nullptr;
@@ -58,5 +60,8 @@ public:
 [[nodiscard]] std::unique_ptr<IOverlayPanel> create_history_panel();
 /// Plugs directly into F3-A yr::inspector::SubsystemInspector (8 subsystems, live edit + undo).
 [[nodiscard]] std::unique_ptr<IOverlayPanel> create_subsystem_inspector_panel();
+/// Phase H-b (closed by default): grass biome presets + sliders, lens droplets + splash events.
+[[nodiscard]] std::unique_ptr<IOverlayPanel> create_grass_biome_panel();
+[[nodiscard]] std::unique_ptr<IOverlayPanel> create_lens_droplets_panel();
 
 } // namespace yr::editor_overlay

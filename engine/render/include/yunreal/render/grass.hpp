@@ -29,6 +29,7 @@ struct PbrGrassData {
     FoliageWindState wind{};
     FoliageWindState prev_wind{};
     std::vector<FoliageInteractor> interactors; ///< at most kMaxFoliageInteractors press the RT
+    std::array<f32, 3> to_sun{0.0f, 1.0f, 0.0f}; ///< direction to the sun (field.backlight)
     f32 delta_time_s = 0.0f; ///< interaction RT recovery step (0 = frozen, e.g. repeated captures)
 };
 
@@ -75,6 +76,14 @@ struct Clump {
     f32 id = 0.0f;
 };
 [[nodiscard]] Clump nearest_clump(const ecs::GrassField& field, Vec2 p) noexcept;
+
+/// Root moved toward its clump center by clump_tightness (Voronoi cells are convex, so the root
+/// stays in its own clump).
+[[nodiscard]] Vec2 tighten_to_clump(Vec2 p, Vec2 center, f32 tightness) noexcept;
+/// 0-1 weight of macro_color at world XZ (two octaves of value noise, contrast stretched).
+[[nodiscard]] f32 macro_weight(const ecs::GrassField& field, Vec2 p) noexcept;
+/// Blade width at t (0 root, 1 tip) relative to the root width.
+[[nodiscard]] f32 width_profile(f32 t, f32 tip_taper) noexcept;
 
 /// Cubic Bezier control points of a blade (root, two handles, tip), world space.
 struct BladeCurve {

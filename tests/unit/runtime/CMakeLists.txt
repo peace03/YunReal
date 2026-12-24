@@ -47,6 +47,7 @@ add_executable(yr_runtime_tests
     test_runtime_generated_asset.cpp
     test_runtime_frame_pacing.cpp
     test_runtime_weather.cpp
+    test_runtime_look_polish.cpp     # Phase H-b
     test_runtime_interact.cpp
     test_runtime_character_mcp.cpp
     test_runtime_mesh_cache.cpp

@@ -9,17 +9,20 @@
 
 namespace yr::runtime {
 
+// The rendered terrain is the first one (update_terrain_render); its entity carries the field.
+flecs::entity EngineRuntime::Impl::rendered_terrain_entity() {
+    flecs::entity out;
+    world.raw().each([&](flecs::entity e, const ecs::Terrain&) {
+        if (!out.is_valid()) out = e;
+    });
+    return out;
+}
+
 void EngineRuntime::Impl::update_grass_render() {
     grass_state.rendered = false;
-    const ecs::Terrain* terrain = nullptr;
-    const ecs::GrassField* field = nullptr;
-    // The rendered terrain is the first one (update_terrain_render); its entity carries the field.
-    world.raw().each([&](flecs::entity e, const ecs::Terrain& c) {
-        if (terrain == nullptr) {
-            terrain = &c;
-            field = e.try_get<ecs::GrassField>();
-        }
-    });
+    const flecs::entity owner = rendered_terrain_entity();
+    const ecs::Terrain* terrain = owner.is_valid() ? owner.try_get<ecs::Terrain>() : nullptr;
+    const ecs::GrassField* field = owner.is_valid() ? owner.try_get<ecs::GrassField>() : nullptr;
     if (field == nullptr || !device || !pbr_initialized || !field->visible || !terrain->visible) {
         if (grass_state.has_prev) pbr_pipeline.set_grass(std::nullopt);
         grass_state = {};
@@ -30,6 +33,7 @@ void EngineRuntime::Impl::update_grass_render() {
                            .wind = wind,
                            .prev_wind = grass_state.has_prev ? grass_state.prev_wind : wind,
                            .interactors = foliage_wind.interactors,
+                           .to_sun = grass_state.to_sun,
                            .delta_time_s = foliage_wind.dt};
     grass_state.prev_wind = wind;
     grass_state.has_prev = true;

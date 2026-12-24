@@ -65,13 +65,15 @@ Result<void> compile_compute_pipeline(
     std::string_view debug_name,
     rhi::ShaderHandle& out_shader,
     rhi::ComputePipelineHandle& out_pipeline,
-    bool reversed_z) {
+    bool reversed_z,
+    std::vector<std::string> extra_defines) {
+    if (reversed_z) extra_defines.emplace_back("YR_REVERSED_Z");
     const std::string full_path = find_shader_path(rel_path);
     auto compiled = compiler.compile({
         .source_path = full_path,
         .entry_point = std::string(entry_point),
         .target = asset::ShaderTarget::SpirV,
-        .defines = reversed_z ? std::vector<std::string>{"YR_REVERSED_Z"} : std::vector<std::string>{},
+        .defines = std::move(extra_defines),
     });
     if (!compiled) {
         return std::unexpected(compiled.error());
@@ -249,19 +251,29 @@ Result<void> compile_all_pipelines(rhi::IRhiDevice& device, PostFxState& impl) {
         return r;
     }
 
-    return compile_compute_pipeline(
-        device, compiler, "shaders/postfx/tonemap_agx.slang", "cs_tonemap_agx",
-        {
-            B{.set = 0, .binding = 0, .kind = K::ConstantBuffer},
-            B{.set = 0, .binding = 1, .is_texture = true, .kind = K::TextureSrv},
-            B{.set = 0, .binding = 2, .is_texture = true, .kind = K::TextureSrv},
-            B{.set = 0, .binding = 3, .kind = K::Sampler},
-            B{.set = 0, .binding = 4, .is_texture = true, .kind = K::TextureUav},
-            B{.set = 0, .binding = 5, .is_texture = true, .kind = K::TextureSrv},
-            B{.set = 0, .binding = 6, .is_texture = true, .kind = K::TextureSrv},
-            B{.set = 0, .binding = 7, .is_texture = true, .kind = K::TextureSrv},
-        },
-        "PostFxTonemapAgxPipe", impl.tonemap_cs, impl.tonemap_pipe, impl.reversed_z);
+    return compile_tonemap_pipeline(device, compiler, impl, false, impl.tonemap_cs, impl.tonemap_pipe);
+}
+
+Result<void> compile_tonemap_pipeline(rhi::IRhiDevice& device, asset::IShaderCompiler& compiler, const PostFxState& state,
+                                      bool lens_droplets, rhi::ShaderHandle& out_shader,
+                                      rhi::ComputePipelineHandle& out_pipeline) {
+    using B = rhi::ResourceBindingDesc;
+    using K = rhi::BindingKind;
+    std::vector<B> bindings = {
+        B{.set = 0, .binding = 0, .kind = K::ConstantBuffer},
+        B{.set = 0, .binding = 1, .is_texture = true, .kind = K::TextureSrv},
+        B{.set = 0, .binding = 2, .is_texture = true, .kind = K::TextureSrv},
+        B{.set = 0, .binding = 3, .kind = K::Sampler},
+        B{.set = 0, .binding = 4, .is_texture = true, .kind = K::TextureUav},
+        B{.set = 0, .binding = 5, .is_texture = true, .kind = K::TextureSrv},
+        B{.set = 0, .binding = 6, .is_texture = true, .kind = K::TextureSrv},
+        B{.set = 0, .binding = 7, .is_texture = true, .kind = K::TextureSrv},
+    };
+    if (lens_droplets) bindings.push_back(B{.set = 0, .binding = 8, .is_texture = true, .kind = K::TextureSrv});
+    return compile_compute_pipeline(device, compiler, "shaders/postfx/tonemap_agx.slang", "cs_tonemap_agx",
+                                    std::move(bindings), lens_droplets ? "PostFxTonemapLensPipe" : "PostFxTonemapAgxPipe",
+                                    out_shader, out_pipeline, state.reversed_z,
+                                    lens_droplets ? std::vector<std::string>{"YR_LENS_DROPLETS"} : std::vector<std::string>{});
 }
 
 } // namespace yr::render::postfx_detail

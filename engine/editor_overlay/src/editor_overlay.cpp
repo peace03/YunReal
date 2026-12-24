@@ -78,6 +78,8 @@ void EditorOverlay::ensure_default_panels() {
     register_panel(create_debug_draw_panel());
     register_panel(create_history_panel());
     register_panel(create_subsystem_inspector_panel());
+    register_panel(create_grass_biome_panel());
+    register_panel(create_lens_droplets_panel());
 }
 
 void EditorOverlay::register_panel(std::unique_ptr<IOverlayPanel> panel) {
@@ -306,30 +308,37 @@ Result<OverlayFrameStats> EditorOverlay::render(rhi::IRhiDevice& device,
 
     // Compact top control bar for panel toggles, gizmo mode, depth test, and undo/redo.
     ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f));
-    ImGui::SetNextWindowSize(ImVec2(static_cast<f32>(params.width), 34.0f));
+    ImGui::SetNextWindowSize(ImVec2(static_cast<f32>(params.width), bar_height_));
     constexpr ImGuiWindowFlags kBarFlags =
         ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
         ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings;
     if (ImGui::Begin("##g2a_overlay_bar", nullptr, kBarFlags)) {
-        ImGui::TextColored(ImVec4(0.45f, 0.85f, 1.0f, 1.0f), "YunReal G2-a Overlay (F1)");
+        ImGui::TextColored(ImVec4(0.45f, 0.85f, 1.0f, 1.0f), "Overlay (F1)");
         ImGui::SameLine();
         ImGui::TextDisabled("|");
+        const ImGuiStyle& st = ImGui::GetStyle();
+        const f32 right = static_cast<f32>(params.width) - st.WindowPadding.x;
+        // Stays on the row while it fits, otherwise wraps: nothing is cut off on narrow viewports.
+        const auto same_line_if_fits = [&](f32 item_width) {
+            if (ImGui::GetItemRectMax().x + st.ItemSpacing.x + item_width <= right) ImGui::SameLine();
+        };
         for (auto& panel : panels_) {
             if (!panel) continue;
-            ImGui::SameLine();
+            same_line_if_fits(ImGui::GetFrameHeight() + st.ItemInnerSpacing.x +
+                              ImGui::CalcTextSize(panel->title().data()).x);
             bool vis = panel->visible();
             if (ImGui::Checkbox(panel->title().data(), &vis)) {
                 panel->set_visible(vis);
             }
         }
-        ImGui::SameLine();
-        ImGui::TextDisabled("|");
-        ImGui::SameLine();
-        ImGui::Text("Depth:%s", debug_flags_.depth_test ? "ON" : "X-RAY");
+        same_line_if_fits(ImGui::CalcTextSize("| Depth:X-RAY").x);
+        ImGui::Text("| Depth:%s", debug_flags_.depth_test ? "ON" : "X-RAY");
         if (!status_message_.empty()) {
-            ImGui::SameLine();
-            ImGui::TextColored(ImVec4(0.95f, 0.85f, 0.35f, 1.0f), "| %s", status_message_.c_str());
+            const std::string status = "| " + status_message_;
+            same_line_if_fits(ImGui::CalcTextSize(status.c_str()).x);
+            ImGui::TextColored(ImVec4(0.95f, 0.85f, 0.35f, 1.0f), "%s", status.c_str());
         }
+        bar_height_ = (std::max)(34.0f, ImGui::GetCursorPosY() - st.ItemSpacing.y + st.WindowPadding.y);
     }
     ImGui::End();
 
@@ -339,6 +348,7 @@ Result<OverlayFrameStats> EditorOverlay::render(rhi::IRhiDevice& device,
         .commands = params.commands,
         .subsystem_inspector = params.subsystem_inspector,
         .ensure_subsystem_inspector = params.ensure_subsystem_inspector,
+        .camera_splash = params.camera_splash,
         .gizmo = &gizmo_,
         .debug_flags = &debug_flags_,
         .last_line_stats = &last_line_stats_,

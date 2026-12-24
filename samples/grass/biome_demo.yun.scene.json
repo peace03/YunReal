@@ -1,0 +1,33 @@
+{
+  "$schema": "../../schemas/yun.scene.schema.json",
+  "version": "1.0",
+  "entities": [
+    { "id": "cam", "components": {
+      "Transform": { "position": [0, 3.6, 14], "rotation_euler_deg": [-6, 0, 0] },
+      "Camera": { "fov_deg": 58, "near_plane": 0.08, "far_plane": 2000, "primary": true } } },
+    { "id": "cam_sun", "components": {
+      "Transform": { "position": [0, 3.6, 14], "rotation_euler_deg": [-3, 240, 0] },
+      "Camera": { "fov_deg": 58, "near_plane": 0.08, "far_plane": 2000, "primary": false } } },
+    { "id": "sun", "components": {
+      "Transform": { "rotation_euler_deg": [-26, 60, 0] },
+      "DirectionalLight": { "color": [1.0, 0.93, 0.84], "intensity_lux": 90000, "cast_shadows": true } } },
+    { "id": "sky", "components": {
+      "SkyAtmosphere": { "dynamic_sky": true, "cloud_enabled": true, "cloud_coverage": 0.2, "cloud_shadow_strength": 0.0 },
+      "PostProcessVolume": { "taa_enabled": true, "bloom_enabled": true, "bloom_intensity": 0.05, "exposure_ev": 0.2,
+        "volumetric_fog_enabled": true, "fog_density": 0.0015 } } },
+    { "id": "terrain", "components": {
+      "Transform": { "position": [-128, 0, -128] },
+      "Terrain": { "heightmap": "demo_height.r16", "heightmap_width": 257, "heightmap_height": 257,
+        "sample_spacing_m": 1.0, "height_scale": 5.0, "macro_albedo": "demo_soil.jpg", "layers": [{ "albedo": "demo_soil.jpg", "tiling_m": 9 }] },
+      "GrassField": { "density_per_m2": 95, "radius_m": 55, "fade_m": 14, "lod_distance_m": 12, "patch_coverage": 0.92,
+        "max_blades": 800000 } } },
+    { "id": "wind", "components": {
+      "WindSettings": { "direction": [1, 0.3], "strength": 0.35, "gust_strength": 0.4 } } },
+    { "id": "stone_a", "components": {
+      "Transform": { "position": [-3.2, 2.35, 6], "rotation_euler_deg": [8, 20, 4], "scale": [1.5, 1.2, 1.1] },
+      "MeshRenderer": { "mesh": "procedural://uv_sphere", "material": "demo_stone.yun.mat.json" } } },
+    { "id": "stone_b", "components": {
+      "Transform": { "position": [3.6, 2.2, 3], "rotation_euler_deg": [-5, 50, -6], "scale": [1.8, 2.2, 1.4] },
+      "MeshRenderer": { "mesh": "procedural://uv_sphere", "material": "demo_stone.yun.mat.json" } } }
+  ]
+}

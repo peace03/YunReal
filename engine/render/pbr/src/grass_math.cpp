@@ -113,6 +113,19 @@ Clump nearest_clump(const ecs::GrassField& field, Vec2 p) noexcept {
     return best;
 }
 
+Vec2 tighten_to_clump(Vec2 p, Vec2 center, f32 tightness) noexcept {
+    return center + (p - center) * (1.0f - 0.8f * std::clamp(tightness, 0.0f, 1.0f));
+}
+
+f32 macro_weight(const ecs::GrassField& field, Vec2 p) noexcept {
+    const f32 size = std::max(field.macro_scale_m, 0.1f);
+    const f32 n = 0.7f * value_noise(p / size, field.seed * 7u + 37u) +
+                  0.3f * value_noise(p / (size * 0.31f), field.seed * 7u + 41u);
+    return smoothstep(0.32f, 0.68f, n);
+}
+
+f32 width_profile(f32 t, f32 tip_taper) noexcept { return std::pow(std::max(1.0f - t, 0.0f), tip_taper); }
+
 BladeCurve blade_curve(Vec3 root, f32 h, Vec2 facing, f32 lean, f32 bend, Vec2 push) noexcept {
     const Vec3 up(0.0f, 1.0f, 0.0f);
     // Tilt: the rest lean toward `facing` plus the push, as an angle (radians) capped just above

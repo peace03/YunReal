@@ -136,6 +136,14 @@ void World::register_core_components() {
         .member<float>("rock_detail_patchiness")
         .member<float>("film_grain")
         .member<uint32_t>("debug_view")
+        .member<bool>("lens_droplets_enabled")
+        .member<float>("lens_droplets_amount")
+        .member<float>("lens_droplets_size")
+        .member<float>("lens_droplets_refraction")
+        .member<float>("lens_droplets_blur")
+        .member<float>("lens_droplets_highlight")
+        .member<float>("lens_droplets_trickle")
+        .member<float>("lens_droplets_evaporation_s")
         .add(flecs::OnInstantiate, flecs::Inherit);
 
     // ECR-G09: std::string 선두 멤버 -> 불투명(opaque) 등록. StreamedCell은 저장되지 않는 태그.

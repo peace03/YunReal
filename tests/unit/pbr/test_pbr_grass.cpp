@@ -258,3 +258,72 @@ TEST_CASE("Grass blades into the G-Buffer: coverage, determinism, ground colour,
     CHECK(stats.dropped == 0u);
     CHECK(rig.device->validation_error_count() == 0u);
 }
+
+TEST_CASE("Grass biome shape and colour mirrors", "[pbr][grass][biome]") {
+    ecs::GrassField f = test_field();
+    // Clumping keeps the root in its own cell and is the identity by default.
+    const Vec2 p(3.3f, 4.4f);
+    const auto c = gr::nearest_clump(f, p);
+    CHECK(gr::tighten_to_clump(p, c.center, 0.0f) == p);
+    const Vec2 q = gr::tighten_to_clump(p, c.center, 0.8f);
+    CHECK(glm::length(q - c.center) < glm::length(p - c.center));
+    CHECK(gr::nearest_clump(f, q).id == c.id);
+    // Taper: full width at the root, blunt (small) against needle (large).
+    CHECK(gr::width_profile(0.0f, 0.6f) == Catch::Approx(1.0f));
+    CHECK(gr::width_profile(0.6f, 0.2f) > gr::width_profile(0.6f, 0.6f));
+    CHECK(gr::width_profile(0.6f, 0.6f) > gr::width_profile(0.6f, 2.5f));
+    // Colour patches: both ends of the range occur; neighbours agree.
+    f32 lo = 1.0f;
+    f32 hi = 0.0f;
+    for (i32 i = 0; i < 400; ++i) {
+        const Vec2 at(static_cast<f32>(i) * 3.1f, static_cast<f32>(i % 17) * 5.3f);
+        const f32 m = gr::macro_weight(f, at);
+        lo = (std::min)(lo, m);
+        hi = (std::max)(hi, m);
+        CHECK(std::abs(gr::macro_weight(f, at + Vec2(0.05f)) - m) < 0.1f);
+    }
+    CHECK(lo < 0.1f);
+    CHECK(hi > 0.9f);
+}
+
+TEST_CASE("Grass biome parameters reach the G-Buffer; defaults and idle ones change nothing",
+          "[pbr][grass][biome][vulkan]") {
+    TerrainRig rig;
+    if (!rig.init(false, kGrassSamples, 1.0f, Vec3(0.0f), [](f32, f32) { return 0.0f; })) return;
+    rig.pbr.set_terrain(terrain_data(rig.heights, kGrassSamples, kGrassSamples, 1.0f, Vec3(0.0f)));
+    const auto cam = camera_at(Vec3(64.0f, 1.2f, 64.0f), Vec3(64.0f, 0.0f, 58.0f), rig.width, rig.height);
+    const auto shot = [&](const ecs::GrassField& f, std::array<f32, 3> to_sun = {0.0f, 1.0f, 0.0f}) {
+        rig.pbr.set_grass(render::PbrGrassData{.field = f, .to_sun = to_sun});
+        return draw(rig, cam);
+    };
+    const Frame base = shot(test_field());
+    const auto changes = [&](auto edit) {
+        ecs::GrassField f = test_field();
+        edit(f);
+        return shot(f).albedo != base.albedo;
+    };
+    // Colours whose weight is 0 must not matter.
+    CHECK_FALSE(changes([](auto& f) { f.root_color = {1.0f, 0.0f, 0.0f}; }));
+    CHECK_FALSE(changes([](auto& f) { f.macro_color = {1.0f, 0.0f, 0.0f}; f.macro_scale_m = 3.0f; }));
+    CHECK_FALSE(changes([](auto& f) { f.backlight_color = {1.0f, 0.0f, 0.0f}; }));
+    CHECK(shot(test_field(), {0.0f, 0.3f, -0.95f}).albedo == base.albedo);
+    // Every biome control does something.
+    CHECK(changes([](auto& f) { f.tip_taper = 2.5f; }));
+    CHECK(changes([](auto& f) { f.rest_lean = 0.8f; }));
+    CHECK(changes([](auto& f) { f.clump_tightness = 0.8f; }));
+    CHECK(changes([](auto& f) { f.root_ground_inherit = 0.0f; f.root_color = {0.6f, 0.0f, 0.0f}; }));
+    CHECK(changes([](auto& f) { f.macro_strength = 1.0f; f.macro_color = {0.6f, 0.0f, 0.0f}; }));
+    // Backlight only acts against the sun.
+    ecs::GrassField lit = test_field();
+    lit.backlight = 1.5f;
+    lit.backlight_color = {0.9f, 0.1f, 0.1f};
+    const Frame against = shot(lit, {0.0f, 0.3f, -0.95f});
+    const Frame with = shot(lit, {0.0f, 0.3f, 0.95f});
+    const auto red = [](const Frame& f) {
+        u64 n = 0;
+        for (usize i = 0; i < f.albedo.size(); i += 4u) n += f.albedo[i];
+        return n;
+    };
+    CHECK(red(against) > red(with));
+    CHECK(rig.device->validation_error_count() == 0u);
+}

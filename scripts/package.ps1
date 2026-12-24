@@ -125,6 +125,7 @@ Get-ChildItem $crt.FullName -Filter "*.dll" | Copy-Item -Destination $OutDir
 # 4. 런타임 에셋: 셰이더(런타임 Slang 컴파일), 샘플 게임, 스키마
 Copy-Tree "shaders"
 if (-not $Project) { Copy-Tree "samples\03_vertical_slice" }
+Copy-Tree "samples\grass" # biome presets of grass.set and the Biome Grass panel
 Copy-Tree "schemas"
 
 # 5. TypeScript 게임플레이 툴체인: SDK 소스 + 네이티브 esbuild.exe (Node.js 없이 CLI 경로로 번들)

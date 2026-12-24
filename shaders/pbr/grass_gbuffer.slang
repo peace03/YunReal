@@ -22,7 +22,7 @@ struct GrassVertexOutput {
     float4 cur_clip : TEXCOORD2;
     float4 prev_clip : TEXCOORD3;
     nointerpolation float4 ground : TEXCOORD4; // rgb ground albedo (linear), a: distance ground mix
-    nointerpolation float4 tint : TEXCOORD5;   // x: value, y: hue
+    nointerpolation float4 tint : TEXCOORD5;   // x: value, y: hue, z: macro colour weight
     float t : TEXCOORD6;
     nointerpolation float3 ground_normal : TEXCOORD7;
 };
@@ -85,7 +85,7 @@ void blade_frame(GrassBlade b, float2 push, uint vid, uint segs, out float3 pos,
     float3 c = grass_bezier(p0, p1, p2, p3, t);
     float3 T = grass_bezier_tangent(p0, p1, p2, p3, t);
     float3 R = float3(-facing.y, 0.0f, facing.x);
-    float w = b.width * pow(max(1.0f - t, 0.0f), 0.6f);
+    float w = b.width * pow(max(1.0f - t, 0.0f), g.shape.x);
     pos = c + R * (side * 0.5f * w);
     face = normalize(cross(T, R));
     nrm = normalize(face + R * (side * 0.55f));
@@ -114,7 +114,13 @@ GrassVertexOutput vs_main(uint vid : SV_VertexID, uint iid : SV_InstanceID) {
     float4 nt = grass_unpack_unorm4(b.normal_tint);
     float2 nxz = nt.xy * 2.0f - 1.0f;
     o.ground_normal = normalize(float3(nxz.x, sqrt(saturate(1.0f - dot(nxz, nxz))), nxz.y));
-    o.tint = float4(nt.z, nt.w, 0.0f, 0.0f);
+    float macro = 0.0f;
+    if (g.macro_color.w > 0.0f) { // mirror: grass::macro_weight
+        float n = 0.7f * grass_value_noise(b.root.xz / g.shape.w, g.info.x * 7u + 37u) +
+                  0.3f * grass_value_noise(b.root.xz / (g.shape.w * 0.31f), g.info.x * 7u + 41u);
+        macro = g.macro_color.w * grass_smoothstep(0.32f, 0.68f, n);
+    }
+    o.tint = float4(nt.z, nt.w, macro, 0.0f);
     o.t = t;
     return o;
 }
@@ -139,11 +145,27 @@ GrassFragmentOutput shade_grass(GrassVertexOutput input) {
     N = normalize(lerp(N, input.ground_normal, saturate(0.25f + 0.75f * gmix)));
 
     float cv = saturate(g.base_color.w);
+    float3 root = input.ground.rgb;
+    if (g.root_color.w < 1.0f) {
+        root = lerp(g.root_color.rgb, root, g.root_color.w);
+    }
     float3 blade = lerp(g.base_color.rgb, g.tip_color.rgb, pow(t, 1.5f));
     blade *= 1.0f + cv * (input.tint.x - 0.5f);
     blade = lerp(blade, float3(0.34f, 0.30f, 0.12f) * (0.5f + 0.5f * t), cv * 0.5f * input.tint.y * input.tint.y);
+    if (input.tint.z > 0.0f) {
+        // Patches keep the root-to-tip gradient: the macro colour replaces the hue, not the shading.
+        blade = lerp(blade, g.macro_color.rgb * (0.7f + 0.9f * t), input.tint.z);
+    }
+    float back = 0.0f;
+    if (g.backlight.w > 0.0f) {
+        // Seen against the sun the blade shows transmitted light: raise its translucency and shift
+        // its albedo to the transmitted colour. The shadowed deferred sun term does the lighting.
+        float lobe = saturate(dot(-V, g.to_sun.xyz));
+        back = g.backlight.w * lobe * lobe * (0.35f + 0.65f * t);
+        blade = lerp(blade, g.backlight.rgb, saturate(0.6f * back));
+    }
     float rootw = grass_smoothstep(0.0f, max(g.blade1.y, 1e-3f), t);
-    float3 albedo = lerp(input.ground.rgb, blade, rootw);
+    float3 albedo = lerp(root, blade, rootw);
     albedo = lerp(albedo, input.ground.rgb, gmix);
     float ao = lerp(saturate(g.blade1.z), 1.0f, grass_smoothstep(0.0f, 0.6f, t));
     albedo *= lerp(sqrt(saturate(g.blade1.z)), 1.0f, grass_smoothstep(0.0f, 0.5f, t));
@@ -152,7 +174,7 @@ GrassFragmentOutput shade_grass(GrassVertexOutput input) {
     o.albedo = float4(saturate(albedo), lerp(ao, 1.0f, gmix));
     o.normal = float4(N, 1.0f);
     o.roughness_metallic = float4(0.0f, clamp(g.blade1.w, 0.04f, 1.0f), 0.0f,
-                                  1.0f - saturate(g.tip_color.w * (1.0f - gmix) * rootw));
+                                  1.0f - saturate(g.tip_color.w * (1.0f + back) * (1.0f - gmix) * rootw));
     o.velocity = grass_velocity(input.cur_clip, input.prev_clip);
     o.emissive = float4(0.0f, 0.0f, 0.0f, 1.0f);
     return o;

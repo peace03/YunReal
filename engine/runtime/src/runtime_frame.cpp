@@ -331,6 +331,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     const Vec3 cam_fwd = glm::normalize(Vec3(cam_rot * Vec4(0.0f, 0.0f, -1.0f, 0.0f)));
     const Vec3 cam_up = glm::normalize(Vec3(cam_rot * Vec4(0.0f, 1.0f, 0.0f, 0.0f)));
     const Mat4 view = glm::lookAtRH(cam_pos, cam_pos + cam_fwd, cam_up);
+    update_lens_frame(postfx_settings, cam_pos, cam_fwd, view); // Phase H-b (no-op while off)
     // Reversed-Z (near 1, far 0): matches the reversed_z pipelines created in runtime_renderer.cpp.
     const Mat4 proj_unjittered = ecs::perspective_reversed_z(
         glm::radians(cam_cfg.fov_deg),
@@ -734,6 +735,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     }
     {
         YR_PROFILE_SCOPE("update_grass_render");
+        grass_state.to_sun = {-lights.sun_direction[0], -lights.sun_direction[1], -lights.sun_direction[2]};
         update_grass_render();
     }
     {

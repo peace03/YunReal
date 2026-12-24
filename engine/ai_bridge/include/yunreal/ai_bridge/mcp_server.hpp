@@ -65,6 +65,11 @@ struct McpEngineHooks {
     /// Item 181 dynamic weather (weather.set / weather.get).
     std::function<Result<std::string>(std::string_view params_json)> weather_set;
     std::function<Result<std::string>(std::string_view params_json)> weather_get;
+    /// Phase H-b: grass biome look (grass.set / grass.get), lens droplets (camera.lens / camera.splash).
+    std::function<Result<std::string>(std::string_view params_json)> grass_set;
+    std::function<Result<std::string>(std::string_view params_json)> grass_get;
+    std::function<Result<std::string>(std::string_view params_json)> camera_lens;
+    std::function<Result<std::string>(std::string_view params_json)> camera_splash;
     /// Item 214 (Phase E4): Effekseer runtime statistics (vfx.effekseer_status) and the GPU bake of
     /// a material graph compared with the CPU bake (material.graph_bake gpu = true).
     std::function<Result<std::string>(std::string_view params_json)> effekseer_status;

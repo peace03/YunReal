@@ -429,6 +429,7 @@ Result<ecs::SceneDocument> EngineRuntime::Impl::activate_scene(
     total_sim_steps = 0;
     sim_time_seconds = 0.0f;
     weather_audio_params = {-1.0f, -1.0f, -1.0f, -1.0f}; // a new scene resends the weather ambience
+    lens_rt = {};
     adapt_time_seconds = 0.0f;
     if (load_res->settings) {
         active_settings = *load_res->settings;
@@ -783,6 +784,7 @@ Result<SimStepResult> EngineRuntime::step_simulation(u32 steps, f32 fixed_dt, u6
 #endif
 
         impl_->advance_weather(fixed_dt);
+        impl_->advance_lens(fixed_dt); // Phase H-b (no-op while off)
         impl_->tick_sequencer(fixed_dt); // item 239 (no-op without TriggerVolume and before sequence.*)
         impl_->tick_coro(fixed_dt / scale, scale); // item 221 (no-op until the first coro.* call)
         impl_->world.step(fixed_dt);

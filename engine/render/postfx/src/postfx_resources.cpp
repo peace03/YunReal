@@ -342,6 +342,7 @@ void destroy_size_dependent_resources(rhi::IRhiDevice& device, PostFxState& impl
     }
     destroy_cinema_targets(device, impl.cine);
     destroy_cloud_targets(device, impl.clouds);
+    destroy_lens_target(device, impl);
     impl.taa_write_index = 0;
     impl.taa_last_output_index = 0;
     impl.taa_has_history = false;
@@ -410,6 +411,8 @@ void destroy_all_resources(rhi::IRhiDevice& device, PostFxState& impl) {
     safe_destroy_shader(device, impl.ae_average_cs);
     destroy_cinema_pipelines(device, impl);
     destroy_cloud_pipelines(device, impl);
+    destroy_lens_pipelines(device, impl);
+    impl.lens.compile_failed = false;
 
     impl.initialized = false;
     impl.width = 0;

@@ -239,6 +239,18 @@ struct PostProcessVolume {
     /// 1 value check (perceptual lightness L* as grey), 2 saturation heat map (sRGB HSV saturation,
     /// black 0 -> blue -> green -> yellow -> red 1), 3 value zones (L* posterized into 5 bands).
     u32 debug_view = 0;
+    /// Phase H-b lens droplets: rain drops, trickles, splashes and dust on the camera lens that
+    /// refract the image before tone mapping. Off (default) = the previous image, no pipeline and no
+    /// pass. On, the weather's rain weight (scaled by the camera pitch and the cover above it) wets
+    /// the lens and camera.splash throws water / dust at it; a clean lens costs nothing.
+    bool lens_droplets_enabled = false;
+    f32 lens_droplets_amount = 1.0f;        ///< rain coverage multiplier 0-2
+    f32 lens_droplets_size = 1.0f;          ///< drop size multiplier 0.25-4
+    f32 lens_droplets_refraction = 1.0f;    ///< UV refraction strength 0-3
+    f32 lens_droplets_blur = 1.0f;          ///< blur inside the drops 0-4
+    f32 lens_droplets_highlight = 1.0f;     ///< glint strength 0-4
+    f32 lens_droplets_trickle = 1.0f;       ///< runner amount and speed 0-4 (0 = resting drops only)
+    f32 lens_droplets_evaporation_s = 6.0f; ///< seconds until a wet lens is dry again
     /// Scene-relative 1024x32 PNG strip (32 slices of 32x32, slice = blue); empty = no LUT.
     /// Kept last: flecs reflection registers the members before it only.
     std::string lut_texture;
@@ -590,6 +602,19 @@ struct GrassField {
     f32 recover_time_s = 2.0f;   // interaction trail recovery (e-folding time)
     u32 max_blades = 400000;
     u32 seed = 1;
+    // Phase H-b "one blade, any biome" (samples/grass/biomes/*.yun.grass.json, MCP grass.set). The
+    // blade gradient is root (root_color / terrain albedo) -> base_color (middle) -> tip_color. The
+    // defaults below render exactly as before.
+    f32 tip_taper = 0.6f;        // width falloff exponent toward the tip (small = blunt, large = needle)
+    f32 rest_lean = 0.0f;        // extra rest lean 0-1 of every blade; `bend` shapes the arc of it
+    f32 clump_tightness = 0.0f;  // 0-1 roots gather toward their clump center (tussocks)
+    std::array<f32, 3> root_color{0.05f, 0.06f, 0.02f}; // linear albedo at the root, see root_ground_inherit
+    f32 root_ground_inherit = 1.0f; // 1 = the root is the terrain albedo, 0 = root_color
+    std::array<f32, 3> macro_color{0.25f, 0.22f, 0.06f}; // large-scale patches blend toward this albedo
+    f32 macro_strength = 0.0f;   // 0-1
+    f32 macro_scale_m = 12.0f;   // size of the colour patches
+    f32 backlight = 0.0f;        // 0-2 extra glow of blades seen against the sun (scales translucency)
+    std::array<f32, 3> backlight_color{0.55f, 0.65f, 0.12f}; // albedo the light takes through the blade
 };
 
 /// Global wind field (ECR-G04, first one in the world): drives foliage trunk sway, branch flutter

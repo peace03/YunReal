@@ -535,3 +535,122 @@ TEST_CASE("Phase G2-a: capture visual evidence PNGs into LOCALAPPDATA\\YunReal\\
     overlay.shutdown(dev);
     rt.shutdown();
 }
+
+TEST_CASE("EditorOverlay: Biome Grass and Lens Droplets panels", "[editor_overlay][gpu][h_b]") {
+    const auto arena = find_repo_file("samples/03_vertical_slice/scenes/arena.yun.scene.json");
+    REQUIRE_FALSE(arena.empty());
+    runtime::EngineRuntime rt;
+    runtime::RuntimeConfig cfg{};
+    cfg.headless = true;
+    cfg.enable_validation = true;
+    cfg.width = 1280;
+    cfg.height = 720;
+    cfg.enable_scripts = false;
+    if (auto init = rt.initialize(cfg); !init) SKIP("Headless Vulkan unavailable: " << init.error().message);
+    REQUIRE(rt.load_scene_file(arena).has_value());
+    auto* dev = rt.rhi_device();
+
+    EditorOverlay overlay;
+    overlay.set_enabled(true);
+    std::string kind;
+    const auto draw = [&](u32 w, u32 h) {
+        REQUIRE(rt.render_frame().has_value());
+        OverlayRenderParams p{};
+        p.world = &rt.world();
+        p.commands = &rt.edit_commands();
+        p.color_target = rt.last_lit_texture();
+        p.depth_target = rt.aov_texture("depth");
+        p.width = w;
+        p.height = h;
+        p.camera_splash = [&](std::string_view k, f32) { kind = std::string(k); };
+        auto st = overlay.render(*dev, p);
+        REQUIRE(st.has_value());
+        return *st;
+    };
+    for (const char* id : {"grass_biome", "lens_droplets"}) {
+        auto* panel = overlay.find_panel(id);
+        REQUIRE(panel != nullptr);
+        CHECK_FALSE(panel->visible()); // closed until asked for
+    }
+    for (const auto& p : overlay.panels()) p->set_visible(false);
+    const u32 closed = draw(1280, 720).imgui_vertices;
+    overlay.find_panel("grass_biome")->set_visible(true);
+    CHECK(draw(1280, 720).imgui_vertices > closed); // no terrain: the hint
+    // With terrain and grass the sliders show; a preset-sized edit undoes as one step.
+    auto ground = rt.world().raw().entity("hb_ground");
+    ground.set<ecs::Terrain>({});
+    ground.set<ecs::GrassField>({});
+    overlay.find_panel("lens_droplets")->set_visible(true);
+    CHECK(draw(1280, 720).imgui_vertices > closed + 1000u);
+    CHECK(kind.empty());
+
+    ecs::GrassField next = ground.get<ecs::GrassField>();
+    std::string before;
+    std::string after;
+    REQUIRE_FALSE(glz::write_json(next, before));
+    next.width_m = 0.03f;
+    next.tip_color = {0.6f, 0.3f, 0.1f};
+    REQUIRE_FALSE(glz::write_json(next, after));
+    ground.set<ecs::GrassField>(next);
+    prefab::EditCommand cmd{};
+    cmd.label = "Biome";
+    cmd.source = "human";
+    cmd.ops.push_back({.kind = "set_property", .target_id = "hb_ground", .property_path = "/GrassField",
+                       .before_json = before, .after_json = after});
+    REQUIRE(rt.edit_commands().record_applied(std::move(cmd), true).has_value());
+    REQUIRE(rt.edit_commands().undo().has_value());
+    CHECK(ground.get<ecs::GrassField>().width_m == ecs::GrassField{}.width_m);
+    REQUIRE(rt.edit_commands().redo().has_value());
+    CHECK(ground.get<ecs::GrassField>().tip_color[0] == 0.6f);
+    CHECK(dev->validation_error_count() == 0u);
+    overlay.shutdown(dev);
+    rt.shutdown();
+}
+
+TEST_CASE("Phase H-b: capture the look panels into LOCALAPPDATA\\YunReal\\phase_h_shots", "[.hb_capture]") {
+    const char* local_app = std::getenv("LOCALAPPDATA");
+    REQUIRE(local_app != nullptr);
+    const auto shot_dir = std::filesystem::path(local_app) / "YunReal" / "phase_h_shots";
+    std::filesystem::create_directories(shot_dir);
+    const auto demo = find_repo_file("samples/grass/biome_demo.yun.scene.json");
+    REQUIRE_FALSE(demo.empty());
+    for (const auto [w, h] : {std::array<u32, 2>{1280u, 720u}, std::array<u32, 2>{1920u, 1080u}}) {
+        runtime::EngineRuntime rt;
+        runtime::RuntimeConfig cfg{};
+        cfg.headless = true;
+        cfg.enable_validation = true;
+        cfg.width = w;
+        cfg.height = h;
+        cfg.enable_scripts = false;
+        REQUIRE(rt.initialize(cfg).has_value());
+        REQUIRE(rt.load_scene_file(demo).has_value());
+        REQUIRE(rt.mcp_registry().invoke("grass.set", R"({"preset":"autumn_gold"})").has_value());
+        REQUIRE(rt.mcp_registry().invoke("camera.lens", R"({"enabled":true})").has_value());
+        EditorOverlay overlay;
+        overlay.set_enabled(true);
+        auto* dev = rt.rhi_device();
+        // Over the default panels (nothing may overlap), then both together.
+        for (const char* id : {"grass_biome", "lens_droplets"}) {
+            overlay.find_panel(id)->set_visible(true);
+            for (int i = 0; i < 16; ++i) {
+                REQUIRE(rt.render_frame().has_value());
+                OverlayRenderParams op{};
+                op.world = &rt.world();
+                op.commands = &rt.edit_commands();
+                op.color_target = rt.last_lit_texture();
+                op.depth_target = rt.aov_texture("depth");
+                op.width = w;
+                op.height = h;
+                op.camera_splash = [&](std::string_view k, f32 v) { (void)rt.splash_camera(k, v); };
+                REQUIRE(overlay.render(*dev, op).has_value());
+            }
+            auto px = dev->readback_texture(rt.last_lit_texture());
+            REQUIRE(px.has_value());
+            const auto path = shot_dir / ("hb_overlay_" + std::string(id) + "_" + std::to_string(h) + "p.png");
+            REQUIRE(asset::write_png_rgba8(path.string(), {.width = w, .height = h, .pixels = std::move(*px)}).has_value());
+        }
+        CHECK(dev->validation_error_count() == 0u);
+        overlay.shutdown(dev);
+        rt.shutdown();
+    }
+}

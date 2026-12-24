@@ -847,6 +847,39 @@ void register_default_tools(IMcpToolRegistry& registry,
         R"({"type":"object","properties":{}})",
         hooks.weather_get, false, false);
     register_hook_tool(
+        "grass.set",
+        "Phase H-b: biome look of the GPU grass on the live scene's terrain. preset overlays a shipped biome "
+        "(meadow | autumn_gold | dry_steppe | swamp_reed; preset_path = your own .yun.grass.json), params then "
+        "overlays single GrassField fields. Shape: width_m, min_height_m, max_height_m, tip_taper (small = blunt), "
+        "bend, rest_lean, clump_tightness, clump_size_m, clump_strength. Colour: root_color, root_ground_inherit "
+        "(1 = terrain albedo), base_color (middle), tip_color, macro_color / macro_strength / macro_scale_m "
+        "(large patches), backlight / backlight_color (against the sun), translucency. reset starts from the "
+        "defaults; a terrain without a GrassField gets one. Unknown keys and out-of-range values are errors. "
+        "Live world only (scene.save keeps it). Returns grass.get.",
+        R"json({"type":"object","properties":{"preset":{"type":"string"},"preset_path":{"type":"string","description":".yun.grass.json, relative to the scene"},"params":{"type":"object","description":"partial GrassField, e.g. {\"tip_color\":[0.6,0.4,0.1],\"width_m\":0.01}"},"visible":{"type":"boolean"},"reset":{"type":"boolean","default":false}}})json",
+        hooks.grass_set, true, false);
+    register_hook_tool(
+        "grass.get",
+        "Phase H-b: the live GrassField, the shipped biome presets and the blade counts of the last frame. "
+        "exists = false without grass.",
+        R"({"type":"object","properties":{}})",
+        hooks.grass_get, false, false);
+    register_hook_tool(
+        "camera.lens",
+        "Phase H-b lens droplets: switches rain drops, trickles, splashes and dust on the camera lens on or off "
+        "(off by default) and sets their look; without parameters it only reports. While on, rain from weather.set "
+        "wets the lens (more when the camera looks up, none under a roof) as the simulation steps; "
+        "camera.splash adds water or dust. clear wipes the lens.",
+        R"json({"type":"object","properties":{"enabled":{"type":"boolean"},"amount":{"type":"number","minimum":0,"maximum":2},"size":{"type":"number","minimum":0.25,"maximum":4},"refraction":{"type":"number","minimum":0,"maximum":3},"blur":{"type":"number","minimum":0,"maximum":4},"highlight":{"type":"number","minimum":0,"maximum":4},"trickle":{"type":"number","minimum":0,"maximum":4},"evaporation_s":{"type":"number","minimum":0.1,"maximum":600},"clear":{"type":"boolean","default":false}}})json",
+        hooks.camera_lens, true, false);
+    register_hook_tool(
+        "camera.splash",
+        "Phase H-b event: throws water spray or dust at the camera lens; it trickles down and evaporates over "
+        "camera.lens evaporation_s (dust about 4x slower, rain washes it off). Needs lens droplets on "
+        "(enable = true switches them on). Allowed in sequence events.",
+        R"json({"type":"object","properties":{"kind":{"type":"string","enum":["water","dust"],"default":"water"},"intensity":{"type":"number","minimum":0,"maximum":1,"default":1},"uv":{"type":"array","items":{"type":"number","minimum":0,"maximum":1},"minItems":2,"maxItems":2,"description":"where it hits, 0,0 = top left"},"enable":{"type":"boolean"}}})json",
+        hooks.camera_splash, true, false);
+    register_hook_tool(
         "interact.input",
         "Item 194 tactile interaction: mouse input of one frame for the scene's Interactor (first-person grab "
         "of Interactable doors, drawers, valves, cable plugs and props). grab_pressed on a hovered Interactable "

@@ -494,6 +494,10 @@ public:
 
     /// Camera of the last render_frame() / capture frame (CameraView::valid = false before).
     [[nodiscard]] CameraView camera_view() const noexcept;
+    /// Phase H-b camera.splash: throws "water" or "dust" of `intensity` 0-1 at the lens around `uv`
+    /// (0,0 = top left). Nothing shows while PostProcessVolume.lens_droplets_enabled is false.
+    [[nodiscard]] Result<void> splash_camera(std::string_view kind, f32 intensity,
+                                             std::array<f32, 2> uv = {0.5f, 0.75f});
 
     /// Returns the final tonemapped LDR texture produced by the last render_frame() call.
     [[nodiscard]] rhi::TextureHandle last_lit_texture() const noexcept;

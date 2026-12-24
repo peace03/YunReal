@@ -37,8 +37,14 @@ struct alignas(16) GrassConstantsGpu {
     std::array<f32, 4> interact{};
     std::array<i32, 4> rt_window{};
     std::array<std::array<f32, 4>, kMaxFoliageInteractors> interactors{};
+    // Phase H-b biome look
+    std::array<f32, 4> shape{};
+    std::array<f32, 4> root_color{};
+    std::array<f32, 4> macro_color{};
+    std::array<f32, 4> backlight{};
+    std::array<f32, 4> to_sun{};
 };
-static_assert(sizeof(GrassConstantsGpu) == 752);
+static_assert(sizeof(GrassConstantsGpu) == 832);
 
 struct alignas(16) GrassDrawGpu {
     std::array<u32, 4> info{}; // x: first blade, y: segments

@@ -74,6 +74,16 @@ struct CloudTargets {
     std::array<f32, 2> prev_offset{0.0f, 0.0f};
 };
 
+/// Phase H-b lens droplets (postfx_lens.cpp): everything is created on first use.
+struct LensDroplets {
+    rhi::ShaderHandle map_cs{};
+    rhi::ComputePipelineHandle map_pipe{};
+    rhi::ShaderHandle tonemap_cs{};
+    rhi::ComputePipelineHandle tonemap_pipe{}; ///< tone mapping variant YR_LENS_DROPLETS
+    rhi::TextureHandle map{};                  ///< half-res RGBA16F, dropped with the screen size
+    bool compile_failed = false;
+};
+
 struct PostFxState {
     static constexpr u32 kFroxelWidth = 160;
     static constexpr u32 kFroxelHeight = 90;
@@ -179,6 +189,7 @@ struct PostFxState {
     rhi::ComputePipelineHandle cloud_resolve_pipe{};
     rhi::SamplerHandle linear_repeat_sampler{};
     CloudTargets clouds;
+    LensDroplets lens;
 };
 
 [[nodiscard]] constexpr u32 div_ceil(u32 n, u32 d) noexcept {
@@ -196,7 +207,24 @@ struct PostFxState {
     std::string_view debug_name,
     rhi::ShaderHandle& out_shader,
     rhi::ComputePipelineHandle& out_pipeline,
-    bool reversed_z = false);
+    bool reversed_z = false,
+    std::vector<std::string> extra_defines = {});
+
+/// The tone mapping pipeline; lens_droplets = the variant that reads the lens map (binding 8).
+[[nodiscard]] Result<void> compile_tonemap_pipeline(rhi::IRhiDevice& device,
+                                                    asset::IShaderCompiler& compiler,
+                                                    const PostFxState& state,
+                                                    bool lens_droplets,
+                                                    rhi::ShaderHandle& out_shader,
+                                                    rhi::ComputePipelineHandle& out_pipeline);
+
+/// Draws the lens map of settings.lens; false = nothing on the lens (use the plain tone mapping).
+[[nodiscard]] Result<bool> run_lens_droplets_pass(rhi::IRhiDevice& device,
+                                                  rhi::IRhiCommandList& cmd_list,
+                                                  PostFxState& state,
+                                                  const PostFxSettings& settings);
+void destroy_lens_target(rhi::IRhiDevice& device, PostFxState& state);
+void destroy_lens_pipelines(rhi::IRhiDevice& device, PostFxState& state);
 
 [[nodiscard]] Result<PostFxState::UboSlice> upload_ubo_slot(rhi::IRhiDevice& device,
                                                             PostFxState& state,

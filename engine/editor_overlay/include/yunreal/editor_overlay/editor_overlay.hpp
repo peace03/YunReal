@@ -38,6 +38,7 @@ struct OverlayRenderParams {
     const nav::NavMesh* navmesh = nullptr;
     inspector::SubsystemInspector* subsystem_inspector = nullptr;
     std::function<inspector::SubsystemInspector*()> ensure_subsystem_inspector{};
+    std::function<void(std::string_view kind, f32 intensity)> camera_splash{}; ///< Lens Droplets buttons
     GizmoCamera camera{};
     rhi::TextureHandle color_target{};
     rhi::Format color_format = rhi::Format::RGBA8_UNORM;
@@ -123,6 +124,7 @@ private:
     bool default_panels_installed_ = false;
     bool wants_mouse_ = false;
     bool wants_keyboard_ = false;
+    f32 bar_height_ = 34.0f; ///< top bar, grows by a row when the toggles wrap
 
     std::filesystem::path shader_root_;
     GizmoController gizmo_;

@@ -15,6 +15,7 @@ description: YunReal 월드·게임플레이 — 지형 생성(클립맵·32레�
 2. 복셀: 장면 복셀 볼륨 + `voxel.edit`(구 더하기/빼기, 워커 재메시) → `voxel.status`(메인 스레드 ms, 최악 프레임). **덧씌움 볼륨으로 쓴다**: 높이장 클립맵이 기본 지면이고 복셀은 동굴·파괴 구역에만(E3 IMPOSSIBLE 1: 단독 지면은 Δp50 +1.35 ms).
 3. 날씨: `weather.set {"state":"rain","transition_s":0}` → `weather.get`. 날씨 입자 파이프라인은 `weather.set` 때 미리 만든다.
 4. 식생·소품: `scene.scatter_grounded`(마스크·밀도), 단일 배치는 `scene.place_grounded`.
+   풀 룩: `grass.set {"preset":"autumn_gold","params":{"width_m":0.02}}` → `grass.get`(프리셋 `meadow`·`autumn_gold`·`dry_steppe`·`swamp_reed`). 렌즈 물방울(기본 꺼짐): `camera.lens {"enabled":true}` + `weather.set` 비, 이벤트는 `camera.splash {"kind":"water"|"dust"}`.
 5. 내비·AI: `nav.path`, `ai.status`·`ai.noise`. 시뮬 플레이 테스트: `sim.playtest`, `sim.step`.
 6. 상호작용: `interact.input`(잡기·드래그·던지기, `steps`로 헤드리스 구동) → `interact.status`(이벤트), `physics.stats`.
 7. 서사·포렌식: `narrative.status`·`narrative.act`·`narrative.hint`·`narrative.export_ink`, `forensics.scan`·`forensics.break`·`forensics.timeline`·`forensics.status`.

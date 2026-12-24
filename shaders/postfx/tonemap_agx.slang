@@ -22,7 +22,7 @@ cbuffer TonemapConstants {
     float film_grain;  // item 176: 0 = off
     uint grain_frame;
     uint debug_view;   // item 195: 0 off, 1 value check (L*), 2 saturation heat map, 3 value zones
-    float grain_pad;
+    float lens_blur_px; // Phase H-b, YR_LENS_DROPLETS only
 };
 
 [[vk::binding(1, 0)]]
@@ -47,6 +47,44 @@ Texture2D<float> depth_tex;
 // 1024x32 colour grading strip: 32 slices of 32x32 (x = blue slice * 32 + red, y = green).
 [[vk::binding(7, 0)]]
 Texture2D<float4> lut_tex;
+
+#ifdef YR_LENS_DROPLETS
+// Phase H-b lens map (lens_droplets.slang): xy UV offset, z water mask, w glint (> 0) / dust (< 0).
+[[vk::binding(8, 0)]]
+Texture2D<float4> lens_tex;
+#endif
+
+#ifdef YR_LENS_DROPLETS
+// UVs past the border mirror back in (a drop at the edge shows the scene, not a smeared edge texel).
+float2 mirror_uv(float2 uv) {
+    return 1.0f - abs(1.0f - abs(uv));
+}
+
+float3 apply_lens(float3 hdr, float2 uv, float exposure) {
+    float4 l = lens_tex.SampleLevel(linear_clamp, uv, 0.0f);
+    float mask = saturate(l.z);
+    float dust = saturate(-l.w);
+    if (mask <= 0.002f && dust <= 0.002f) {
+        return hdr;
+    }
+    float2 texel = 1.0f / float2(float(width), float(height));
+    float2 at = uv + l.xy;
+    float2 r = texel * lens_blur_px;
+    static const float2 kTap[5] = { float2(0.0f, 0.0f), float2(0.9f, 0.4f), float2(-0.4f, 0.9f),
+                                    float2(-0.9f, -0.4f), float2(0.4f, -0.9f) };
+    float3 seen = 0.0f;
+    for (uint i = 0u; i < 5u; ++i) {
+        seen += min(sanitize_hdr(src_hdr.SampleLevel(linear_clamp, mirror_uv(at + kTap[i] * r), 0.0f).rgb), 1000.0f);
+    }
+    seen *= 0.2f;
+    float lum = luminance_rec709(seen);
+    hdr = lerp(hdr, seen + max(l.w, 0.0f) * (0.6f * seen + 0.8f * lum), mask);
+    // Dust sits on the glass far out of focus: it veils the image with its own colour, lit partly by the
+    // scene behind it and partly by a fixed ambient (visible against dark ground and bright sky alike).
+    float3 veil = float3(0.62f, 0.5f, 0.36f) * (0.4f * lum + 0.2f / max(exposure, 1e-4f));
+    return lerp(hdr, veil + 0.1f * seen, dust);
+}
+#endif
 
 // Troy Sobotka AgX tonemapping (Rec.709 inset, log2 encoding, 6th-order contrast curve, outset).
 float3 agx_default_contrast_approx(float3 x) {
@@ -320,6 +358,9 @@ void cs_tonemap_agx(uint3 gid : SV_DispatchThreadID) {
         float adapted = exposure_tex.Load(int3(0, 0, 0));
         exposure *= (isnan(adapted) || isinf(adapted)) ? 1.0f : clamp(adapted, 0.0f, 65000.0f);
     }
+#ifdef YR_LENS_DROPLETS
+    hdr = apply_lens(hdr, uv, exposure);
+#endif
     float2 centered = uv - 0.5f;
     float vignette = saturate(1.0f - max(vignette_intensity, 0.0f) * dot(centered, centered) * 2.0f);
 

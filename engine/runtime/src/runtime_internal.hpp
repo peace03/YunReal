@@ -7,6 +7,7 @@
 #include "yunreal/asset/image_io.hpp"
 #include "yunreal/asset/mesh_loader.hpp"
 #include "yunreal/asset/mesh_lod.hpp"
+#include "yunreal/ecs/lens_droplets.hpp"
 #include "yunreal/ecs/weather.hpp"
 #include "yunreal/render/diegetic_screen.hpp"
 #include "yunreal/render/foliage.hpp"
@@ -237,6 +238,19 @@ struct GrassRuntimeState {
     bool has_prev = false;
     render::FoliageWindState prev_wind{};
     bool rendered = false; ///< handed to the PBR pipeline by the last update_grass_render
+    std::array<f32, 3> to_sun{0.0f, 1.0f, 0.0f}; ///< direct light of this frame (GrassField.backlight)
+};
+
+/// Phase H-b lens droplets (runtime_lens.cpp): simulated lens state and the camera of the last frame.
+struct LensRuntimeState {
+    ecs::LensState state{};
+    Vec3 camera_position{0.0f};
+    Vec3 camera_forward{0.0f, 0.0f, -1.0f};
+    bool camera_valid = false;
+    std::array<f32, 2> gravity{0.0f, 1.0f};
+    f32 cover = 0.0f;  ///< last probe: share of the upward rays that hit something
+    f32 indoor = 0.0f; ///< smoothed cover
+    u32 probe_steps = 0;
 };
 
 struct EngineRuntime::Impl {
@@ -538,6 +552,21 @@ struct EngineRuntime::Impl {
     void update_weather_audio();
     [[nodiscard]] Result<std::string> weather_set_json(std::string_view params);
     [[nodiscard]] Result<std::string> weather_get_json();
+    /// Phase H-b lens droplets (runtime_lens.cpp): camera.lens / camera.splash.
+    LensRuntimeState lens_rt;
+    [[nodiscard]] ecs::PostProcessVolume lens_volume();
+    void set_lens_volume(const std::function<void(ecs::PostProcessVolume&)>& edit);
+    [[nodiscard]] f32 lens_cover() const;
+    void advance_lens(f32 dt);
+    void update_lens_frame(render::PostFxSettings& settings, const Vec3& cam_pos, const Vec3& cam_fwd, const Mat4& view);
+    [[nodiscard]] Result<void> splash_camera(std::string_view kind, f32 intensity, std::array<f32, 2> uv);
+    [[nodiscard]] Result<std::string> lens_status_json(std::string note);
+    [[nodiscard]] Result<std::string> camera_lens_json(std::string_view params);
+    [[nodiscard]] Result<std::string> camera_splash_json(std::string_view params);
+    /// Phase H-b grass biomes (runtime_grass_mcp.cpp): grass.set / grass.get.
+    [[nodiscard]] flecs::entity rendered_terrain_entity();
+    [[nodiscard]] Result<std::string> grass_set_json(std::string_view params);
+    [[nodiscard]] Result<std::string> grass_get_json();
     // Item 194 MCP: interact.input / interact.status / physics.stats / level.sightline
     // (runtime_sightline.cpp).
     [[nodiscard]] Result<std::string> interact_input_json(EngineRuntime& runtime, std::string_view params);

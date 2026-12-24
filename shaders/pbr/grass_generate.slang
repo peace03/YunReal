@@ -154,6 +154,11 @@ void cs_generate(uint3 tid : SV_DispatchThreadID) {
     float spacing = g.grid_params.x;
     float radius = g.grid_params.y;
     float2 p = (float2(cell) + float2(grass_cell_random(cell, seed, 1u), grass_cell_random(cell, seed, 2u))) * spacing;
+    float3 clump = float3(p, 0.0f);
+    if (g.shape.z > 0.0f) { // tussocks: gather the roots toward their clump center (mirror: tighten_to_clump)
+        clump = nearest_clump(p);
+        p = clump.xy + (p - clump.xy) * (1.0f - 0.8f * g.shape.z);
+    }
     float d = distance(p, g.camera_pos.xz);
     if (d >= radius) return;
     float keep = lerp(1.0f, clamp(g.blade1.x, 0.01f, 1.0f), grass_smoothstep(g.grid_params.w, radius, d));
@@ -171,7 +176,7 @@ void cs_generate(uint3 tid : SV_DispatchThreadID) {
     if (grass_cell_random(cell, seed, 4u) >= saturate(density * patch)) return;
 
     // Clump: shared height and tint, lean away from the center, facing biased along the lean.
-    float3 clump = nearest_clump(p);
+    if (g.shape.z <= 0.0f) clump = nearest_clump(p);
     float cstr = saturate(g.clump.y);
     float2 away = p - clump.xy;
     float alen = length(away);
@@ -185,7 +190,7 @@ void cs_generate(uint3 tid : SV_DispatchThreadID) {
     float yaw_clump = atan2(lean_dir.y, lean_dir.x);
     float2 yv = lerp(float2(cos(yaw_rand), sin(yaw_rand)), float2(cos(yaw_clump), sin(yaw_clump)), 0.7f * cstr);
     float yaw = atan2(yv.y, yv.x);
-    float lean = saturate(cstr * saturate(alen / max(g.clump.x, 0.01f)) + 0.25f * grass_cell_random(cell, seed, 10u));
+    float lean = saturate(cstr * saturate(alen / max(g.clump.x, 0.01f)) + 0.25f * grass_cell_random(cell, seed, 10u) + g.shape.y);
 
     float3 root = float3(p.x, y, p.y);
     if (!in_frustum(root + float3(0.0f, 0.5f * h, 0.0f), 1.2f * h + 0.05f)) return;

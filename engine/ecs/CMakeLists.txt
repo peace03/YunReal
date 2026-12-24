@@ -3,6 +3,8 @@ add_library(yr_ecs STATIC
     src/scene_codec.cpp
     src/scene_delta.cpp
     src/weather.cpp
+    src/grass_biome.cpp
+    src/lens_droplets.cpp
 )
 add_library(yr::ecs ALIAS yr_ecs)
 

@@ -56,7 +56,7 @@ struct alignas(16) TonemapConstants {
     f32 film_grain = 0.0f; ///< item 176: 0 = off
     u32 grain_frame = 0;   ///< animates the grain
     u32 debug_view = 0;    ///< item 195: 0 off, 1 value (L*), 2 saturation, 3 value zones
-    f32 pad = 0.0f;
+    f32 lens_blur_px = 0.0f; ///< Phase H-b: blur radius inside lens droplets (YR_LENS_DROPLETS only)
 };
 static_assert(sizeof(TonemapConstants) == 96);
 
@@ -270,6 +270,11 @@ Result<void> run_tonemap_agx_pass(rhi::IRhiDevice& device,
         }
     }
 
+    auto lens = run_lens_droplets_pass(device, cmd_list, impl, settings);
+    if (!lens) {
+        return std::unexpected(lens.error());
+    }
+
     const f32 safe_ev = clamp_finite(settings.volume.exposure_ev, -20.0f, 20.0f, 0.0f);
     const ecs::PostProcessVolume& vol = settings.volume;
     const bool use_lut = inputs.color_lut.is_valid() &&
@@ -299,6 +304,7 @@ Result<void> run_tonemap_agx_pass(rhi::IRhiDevice& device,
         .film_grain = clamp_finite(vol.film_grain, 0.0f, 1.0f, 0.0f),
         .grain_frame = settings.frame_index,
         .debug_view = vol.debug_view <= 3u ? vol.debug_view : 0u,
+        .lens_blur_px = *lens ? clamp_finite(settings.lens.blur, 0.0f, 4.0f, 1.0f) * static_cast<f32>(impl.height) / 360.0f : 0.0f,
     };
 
     auto ubo = upload_ubo_struct(device, impl, constants);
@@ -306,7 +312,7 @@ Result<void> run_tonemap_agx_pass(rhi::IRhiDevice& device,
         return std::unexpected(ubo.error());
     }
 
-    cmd_list.set_compute_pipeline(impl.tonemap_pipe);
+    cmd_list.set_compute_pipeline(*lens ? impl.lens.tonemap_pipe : impl.tonemap_pipe);
     cmd_list.set_uniform_buffer(0, 0, ubo->buffer, ubo->offset_bytes, PostFxState::kUboSlotStride);
     cmd_list.set_texture(0, 1, src_hdr);
     cmd_list.set_texture(0, 2, bloom_tex);
@@ -315,6 +321,7 @@ Result<void> run_tonemap_agx_pass(rhi::IRhiDevice& device,
     cmd_list.set_texture(0, 5, impl.ae_exposure);
     cmd_list.set_texture(0, 6, inputs.depth.is_valid() ? inputs.depth : impl.fallback_depth);
     cmd_list.set_texture(0, 7, use_lut ? inputs.color_lut : impl.fallback_black_hdr);
+    if (*lens) cmd_list.set_texture(0, 8, impl.lens.map);
     cmd_list.dispatch(div_ceil(impl.width, 8u), div_ceil(impl.height, 8u), 1u, "PostFx_TonemapAgX");
     cmd_list.copy_texture(inputs.out_ldr_lit, impl.ldr_work);
     return {};

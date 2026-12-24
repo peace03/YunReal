@@ -341,7 +341,17 @@
             "wind_response": { "type": "number", "minimum": 0.0, "default": 1.0 },
             "recover_time_s": { "type": "number", "exclusiveMinimum": 0.0, "default": 2.0 },
             "max_blades": { "type": "integer", "minimum": 0, "maximum": 4000000, "default": 400000 },
-            "seed": { "type": "integer", "minimum": 0, "maximum": 4294967295, "default": 1 }
+            "seed": { "type": "integer", "minimum": 0, "maximum": 4294967295, "default": 1 },
+            "tip_taper": { "type": "number", "minimum": 0.05, "maximum": 4.0, "default": 0.6, "description": "Width falloff exponent toward the tip (small = blunt, large = needle)" },
+            "rest_lean": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.0, "description": "Extra rest lean of every blade; bend shapes its arc" },
+            "clump_tightness": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.0, "description": "Roots gather toward their clump center (tussocks)" },
+            "root_color": { "type": "array", "items": { "type": "number", "minimum": 0.0 }, "minItems": 3, "maxItems": 3, "description": "Linear albedo at the root, see root_ground_inherit" },
+            "root_ground_inherit": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 1.0, "description": "1 = the root is the terrain albedo, 0 = root_color" },
+            "macro_color": { "type": "array", "items": { "type": "number", "minimum": 0.0 }, "minItems": 3, "maxItems": 3, "description": "Albedo of the large colour patches" },
+            "macro_strength": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.0 },
+            "macro_scale_m": { "type": "number", "minimum": 0.1, "maximum": 1000.0, "default": 12.0 },
+            "backlight": { "type": "number", "minimum": 0.0, "maximum": 2.0, "default": 0.0, "description": "Extra glow of blades seen against the sun (scales translucency)" },
+            "backlight_color": { "type": "array", "items": { "type": "number", "minimum": 0.0 }, "minItems": 3, "maxItems": 3 }
           }
         },
         "WindSettings": {

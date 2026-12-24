@@ -1,0 +1,277 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://yunreal.dev/schemas/yun.grass.schema.json",
+  "title": "YunReal Grass Biome Preset",
+  "description": "Biome look of the GPU grass (Phase H-b, samples/grass/biomes): params is a partial GrassField laid over the terrain's component by grass.set and the Biome Grass panel.",
+  "type": "object",
+  "required": [
+    "name",
+    "params"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string"
+    },
+    "params": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "visible": {
+          "type": "boolean",
+          "default": true
+        },
+        "density_per_m2": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 400.0,
+          "default": 48.0
+        },
+        "radius_m": {
+          "type": "number",
+          "exclusiveMinimum": 0.0,
+          "maximum": 200.0,
+          "default": 32.0
+        },
+        "fade_m": {
+          "type": "number",
+          "minimum": 0.0,
+          "default": 10.0
+        },
+        "lod_distance_m": {
+          "type": "number",
+          "minimum": 0.0,
+          "default": 8.0
+        },
+        "far_keep": {
+          "type": "number",
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "default": 0.3
+        },
+        "min_height_m": {
+          "type": "number",
+          "exclusiveMinimum": 0.0,
+          "default": 0.25
+        },
+        "max_height_m": {
+          "type": "number",
+          "exclusiveMinimum": 0.0,
+          "default": 0.55
+        },
+        "width_m": {
+          "type": "number",
+          "exclusiveMinimum": 0.0,
+          "default": 0.012
+        },
+        "bend": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "default": 0.35
+        },
+        "base_color": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0.0
+          },
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "Linear albedo of the blade above the ground blend"
+        },
+        "tip_color": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0.0
+          },
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "Linear albedo of the blade tip"
+        },
+        "color_variation": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "default": 0.35
+        },
+        "ground_blend": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "default": 0.3
+        },
+        "root_ao": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "default": 0.35
+        },
+        "roughness": {
+          "type": "number",
+          "minimum": 0.04,
+          "maximum": 1.0,
+          "default": 0.55
+        },
+        "translucency": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "default": 0.45
+        },
+        "clump_size_m": {
+          "type": "number",
+          "exclusiveMinimum": 0.0,
+          "default": 0.7
+        },
+        "clump_strength": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "default": 0.6
+        },
+        "patch_size_m": {
+          "type": "number",
+          "exclusiveMinimum": 0.0,
+          "default": 10.0
+        },
+        "patch_coverage": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "default": 0.65
+        },
+        "layer_density": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0.0
+          },
+          "minItems": 8,
+          "maxItems": 8,
+          "description": "Density multiplier per terrain splat layer 0-7"
+        },
+        "min_normal_y": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "default": 0.75
+        },
+        "min_altitude_m": {
+          "type": "number",
+          "default": -10000.0
+        },
+        "max_altitude_m": {
+          "type": "number",
+          "default": 10000.0
+        },
+        "wind_response": {
+          "type": "number",
+          "minimum": 0.0,
+          "default": 1.0
+        },
+        "recover_time_s": {
+          "type": "number",
+          "exclusiveMinimum": 0.0,
+          "default": 2.0
+        },
+        "max_blades": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4000000,
+          "default": 400000
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295,
+          "default": 1
+        },
+        "tip_taper": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 4.0,
+          "default": 0.6,
+          "description": "Width falloff exponent toward the tip (small = blunt, large = needle)"
+        },
+        "rest_lean": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "default": 0.0,
+          "description": "Extra rest lean of every blade; bend shapes its arc"
+        },
+        "clump_tightness": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "default": 0.0,
+          "description": "Roots gather toward their clump center (tussocks)"
+        },
+        "root_color": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0.0
+          },
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "Linear albedo at the root, see root_ground_inherit"
+        },
+        "root_ground_inherit": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "default": 1.0,
+          "description": "1 = the root is the terrain albedo, 0 = root_color"
+        },
+        "macro_color": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0.0
+          },
+          "minItems": 3,
+          "maxItems": 3,
+          "description": "Albedo of the large colour patches"
+        },
+        "macro_strength": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "default": 0.0
+        },
+        "macro_scale_m": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 1000.0,
+          "default": 12.0
+        },
+        "backlight": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 2.0,
+          "default": 0.0,
+          "description": "Extra glow of blades seen against the sun (scales translucency)"
+        },
+        "backlight_color": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0.0
+          },
+          "minItems": 3,
+          "maxItems": 3
+        }
+      }
+    }
+  }
+}

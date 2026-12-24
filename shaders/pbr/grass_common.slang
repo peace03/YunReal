@@ -41,6 +41,12 @@ struct GrassConstants {
     float4 interact;          // x: dt, y: recover time, z: strength, w: interactor count
     int4 rt_window;           // xy: current window first cell, zw: previous window first cell
     float4 interactors[8];    // xyz: position, w: radius
+    // Phase H-b biome look (defaults reproduce the earlier shading bit for bit)
+    float4 shape;             // x: tip taper, y: rest lean, z: clump tightness, w: macro patch size
+    float4 root_color;        // rgb, w: terrain albedo share at the root
+    float4 macro_color;       // rgb, w: strength
+    float4 backlight;         // rgb: transmitted colour, w: strength
+    float4 to_sun;            // xyz
 };
 
 static const uint kGrassRtRes = 256u;

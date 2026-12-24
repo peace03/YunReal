@@ -274,6 +274,9 @@ void present_frame(rhi::IRhiDevice& device,
         op.physics_world = runtime.physics_world();
         op.navmesh = runtime.navmesh();
         op.ensure_subsystem_inspector = [&runtime]() { return runtime.ensure_subsystem_inspector(); };
+        op.camera_splash = [&runtime](std::string_view kind, f32 intensity) {
+            if (auto r = runtime.splash_camera(kind, intensity); !r) yr::log_warn(r.error().message);
+        };
         op.camera = gcam;
         op.color_target = *target;
         op.color_format = blitter.target_format();

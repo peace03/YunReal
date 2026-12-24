@@ -445,6 +445,11 @@ void EngineRuntime::Impl::bind_mcp_tools(EngineRuntime& runtime) {
     // 11c. weather.set / weather.get (item 181 dynamic weather, live world only)
     hooks.weather_set = [this](std::string_view params) -> Result<std::string> { return weather_set_json(params); };
     hooks.weather_get = [this](std::string_view) -> Result<std::string> { return weather_get_json(); };
+    // 11c-1. Phase H-b: grass biome look, lens droplets
+    hooks.grass_set = [this](std::string_view params) { return grass_set_json(params); };
+    hooks.grass_get = [this](std::string_view) { return grass_get_json(); };
+    hooks.camera_lens = [this](std::string_view params) { return camera_lens_json(params); };
+    hooks.camera_splash = [this](std::string_view params) { return camera_splash_json(params); };
 #ifdef YR_RUNTIME_HAS_PHASE3
     // 11c'. Item 214 (Phase E4): vfx.effekseer_status, material.graph_bake gpu.
     hooks.effekseer_status = [this](std::string_view params) { return effekseer_status_json(params); };
