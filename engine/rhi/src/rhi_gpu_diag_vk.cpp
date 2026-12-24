@@ -190,9 +190,13 @@ void GpuDiag::note_object(u64 handle, std::string name) {
 }
 
 u64 GpuDiag::note_shader(const ShaderDesc& desc) {
-    u64 hash = 14695981039346656037ull; // FNV-1a
-    for (const u8 byte : desc.spirv) hash = (hash ^ byte) * 1099511628211ull;
     const std::scoped_lock lock(mutex_);
+    // Called for every draw: hash each SPIR-V once (a shader keeps its buffer for its lifetime).
+    auto& [size, hash] = hashes_[desc.spirv.data()];
+    if (size == desc.spirv.size() && size != 0) return hash;
+    size = desc.spirv.size();
+    hash = 14695981039346656037ull; // FNV-1a
+    for (const u8 byte : desc.spirv) hash = (hash ^ byte) * 1099511628211ull;
     shaders_.try_emplace(hash, Shader{.name = desc.debug_name, .entry = desc.entry_point, .spirv = desc.spirv});
     return hash;
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check that THIRD_PARTY_LICENSES.md has a notice for every shipped dependency (item 211).
 
-Dependencies come from the CPMAddPackage blocks in cmake/Dependencies.cmake and SteamAudio.cmake (NAME + GITHUB_REPOSITORY)
+Dependencies come from the CPMAddPackage blocks in cmake/Dependencies.cmake and SteamAudio.cmake (NAME + GITHUB_REPOSITORY or a github.com GIT_REPOSITORY)
 plus a short list of non-CPM components (Slang from the Vulkan SDK, simdjson downloaded by fastgltf, the
 vendored FastNoise Lite HLSL port). A notice is a level-2 heading whose text names the dependency's
 "owner/repo" or repo name. Each notice must also carry a fenced license text or a license URL.
@@ -25,7 +25,6 @@ EXEMPT = {"catch2"}
 
 # Components that are not CPM packages but still ship (or are compiled into the shaders).
 EXTRA_REQUIRED = [
-    ("crashpad", "getsentry/crashpad"),  # Phase G4-b: fetched with GIT_REPOSITORY
     ("slang", "shader-slang/slang"),
     ("simdjson", "simdjson/simdjson"),
     ("threadfit", "ycwdjb599-hub/ThreadFit"),  # Item 212: ported C++ core (engine/animation garment_threadfit*)
@@ -88,6 +87,8 @@ def parse_dependencies(cmake_text: str) -> list[Dep]:
         if not name:
             continue
         repo = re.search(r"\bGITHUB_REPOSITORY\s+([\w.-]+/[\w.-]+)", block)
+        if not repo:  # Phase G4-b: the URL form
+            repo = re.search(r"\bGIT_REPOSITORY\s+https://github\.com/([\w.-]+/[\w-]+)", block)
         deps.append(Dep(name.group(1), repo.group(1).lower() if repo else ""))
     return deps
 

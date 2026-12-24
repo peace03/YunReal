@@ -33,6 +33,7 @@ build\windows-msvc-release\apps\yunreal_player\yunreal_player.exe --scene <장�
 - `engine/crash`(Layer 0, `yr_core`만 의존): flight recorder, 이름 제거, 번들, `yr_crash_handler.exe`(Crashpad 핸들러가 끝난 뒤 새 덤프를 번들로 옮기고 지움)
 - `engine/rhi/src/rhi_gpu_diag_vk.cpp`: `VK_AMD_buffer_marker`, `VK_NV_device_diagnostic_checkpoints`, `VK_AMD_device_coherent_memory`(있을 때), `VK_EXT_device_address_binding_report`, CDL 설정
 - 꺼진 상태에서 추가되는 일은 명령마다 null 검사 하나입니다. 확장·기능·레이어를 켜지 않습니다.
+- 마커 모드는 명령마다 라벨 문자열을 만들기 때문에 힙 할당이 늘어납니다. 상시 켜는 출시 설정이라면 이 비용을 보고 정하십시오.
 - `scripts/package.ps1`이 `yr_crash_handler.exe`를 게임 exe 옆에 복사합니다.
 
 ## 시험
@@ -74,4 +75,11 @@ build\windows-msvc-debug\tests\unit\crash\yr_crash_tests.exe "[.gpuhang]"   # $e
 
 ## 검증
 
-RESULTS_PLACEHOLDER
+| 항목 | 결과 |
+|---|---|
+| 꺼짐·마커 픽셀(1080p `lit`, 48프레임, 기준 `15e6c6c` 플레이어) | `forest_cabin_d12`·`skyline42_d1d`: 기준↔꺼짐, 꺼짐↔마커, 기준↔마커 모두 **0픽셀**, 검증 오류 0 |
+| `perf_gate` pathd_ms1, 꺼짐, 3회([`perf_gate_off.txt`](results/perf_gate_off.txt)) | 5개 장면 **PASS**, p50 최대 7.06 ms(≤ 15.0), 검증 오류 0 |
+| `perf_gate` 마커 모드, 1회([`perf_gate_markers.txt`](results/perf_gate_markers.txt)) | p50 경로 D +0.8 ms(6.97→7.85, 7.06→7.89), 나머지 +0.1 ms 이하, 프레임당 힙 할당 p99 약 1.4~2배. `ms1_coast`의 p99/p50 1.83이 예산 1.8을 넘어 FAIL 1건(1회 측정) |
+| debug 전체 시험 | DEBUG_PLACEHOLDER |
+
+앞선 `perf_gate` 2회는 다른 워커의 링크·시험이 CPU 99%를 쓰는 중이라 p99/p50 초과와 최대 3.7초 프레임이 나와 버렸습니다. 주입·빌드가 겹치는 시간의 값은 쓰지 않았습니다.

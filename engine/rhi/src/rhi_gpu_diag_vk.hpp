@@ -110,6 +110,7 @@ private:
     u64 binding_sequence_ = 0;
     std::unordered_map<u64, std::string> object_names_;
     std::unordered_map<u64, Shader> shaders_;
+    std::unordered_map<const u8*, std::pair<usize, u64>> hashes_; ///< SPIR-V buffer -> (size, hash)
 };
 
 } // namespace yr::rhi
