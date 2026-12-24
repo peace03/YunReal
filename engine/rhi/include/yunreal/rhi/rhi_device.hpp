@@ -33,7 +33,8 @@ struct RhiDeviceDesc {
     bool enable_validation = true;
     bool enable_gpu_timestamps = true;
     bool prefer_mesh_shaders = true;
-    bool prefer_ray_query = true;
+    bool prefer_ray_query = true; ///< false = as a GPU without the RT extensions (--force-no-rt)
+    bool allow_emulated_ray_query = false; ///< keep ray query on adapters that emulate it (is_emulated_ray_tracing)
     bool prefer_bc_compression = true; ///< false leaves textureCompressionBC off (tests the fallback)
     bool prefer_memory_decompression = true; ///< Phase G4-a: enable VK_NV_memory_decompression when supported
     platform::IWindow* window = nullptr;

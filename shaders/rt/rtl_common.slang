@@ -51,7 +51,9 @@ cbuffer RtLightingConstants {
 [[vk::binding(5, 0)]] Texture2D<float2> g_velocity; // cur_uv - prev_uv
 [[vk::binding(6, 0)]] SamplerState g_point;
 [[vk::binding(7, 0)]] SamplerState g_linear;
+#ifndef YR_SW_TRACE
 [[vk::binding(8, 0)]] RaytracingAccelerationStructure g_tlas;
+#endif
 [[vk::binding(9, 0)]] StructuredBuffer<RtInstanceGpu> g_instances;
 [[vk::binding(10, 0)]] TextureCube<float4> g_env_cube;
 [[vk::binding(11, 0)]] TextureCube<float4> g_irr_cube;
@@ -142,6 +144,9 @@ float3 sky_radiance(float3 dir) {
 // ---------------------------------------------------------------------------------------------
 // RT scene: TLAS meshes + terrain heightfield.
 
+#ifdef YR_SW_TRACE // G4-c: no ray query, traced through a compute BVH
+#include "soft_trace.slang"
+#else
 bool tlas_closest(float3 o, float3 d, float tmax, out uint inst, out float t, out bool front) {
     inst = 0u;
     t = tmax;
@@ -174,6 +179,7 @@ bool tlas_any(float3 o, float3 d, float tmax) {
     q.Proceed();
     return q.CommittedStatus() == COMMITTED_TRIANGLE_HIT;
 }
+#endif
 
 float terrain_texel(int2 t) {
     int2 m = int2(terrain_size.xy) - 1;

@@ -191,8 +191,10 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     const u64 uploads_before = model_upload_count;
     const u64 terrain_builds_before = terrain_build_count;
     const u64 foliage_builds_before = foliage_build_count;
-    const u32 width = config.width;
-    const u32 height = config.height;
+    // Phase G4-c: below the output size on Low / Medium (upscaled after the graph).
+    if (auto r = begin_frame_scaling(); !r) return std::unexpected(r.error());
+    const u32 width = render_width;
+    const u32 height = render_height;
 
     // 1. Collect camera, lights, atmosphere, and post-process volume from ECS.
     YR_PROFILE_ZONE(zone_collect_view, "collect_view_lights");
@@ -421,9 +423,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     postfx_settings.has_csm_matrices = lights.sun.cast_shadows;
 
 #ifdef YR_RUNTIME_HAS_PHASE3
-    rt_lighting_wanted = !rt_lighting_failed && (postfx_settings.volume.probe_gi_enabled ||
-                                                 postfx_settings.volume.many_lights_enabled);
-    update_water_rt_scene();
+    update_rt_scene(postfx_settings.volume);
 #endif
     zone_collect_view.end();
     // Item 195: diegetic screen textures exist before materials resolve "rtt://" paths.
@@ -434,6 +434,8 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     DrawBatcher batcher(draws);
 #ifdef YR_RUNTIME_HAS_PHASE3
     std::vector<render::RtDrawItem> rt_draws;
+    const bool software_rt = software_rt_active();
+    std::vector<render::SoftRayInstance> soft_draws;
     std::vector<render::MeshletSourceMesh> meshlet_sources;
     u32 mesh_id_counter = 1;
 #endif
@@ -594,6 +596,17 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
                     .metallic = mat.metallic_factor,
                 });
             }
+            if (software_rt) {
+                soft_draws.push_back(render::SoftRayInstance{
+                    .mesh_key = (u64{cached->vb.index} << 32u) | cached->vb.generation,
+                    .mesh = &cached->cpu_mesh,
+                    .model_matrix = model_arr,
+                    .base_color = {mat.base_color_factor[0], mat.base_color_factor[1], mat.base_color_factor[2]},
+                    .emissive = mat.emissive_factor,
+                    .roughness = mat.roughness_factor,
+                    .metallic = mat.metallic_factor,
+                });
+            }
             if (meshlet_initialized) {
                 meshlet_sources.push_back(render::MeshletSourceMesh{
                     .vertices = cached->cpu_mesh.vertices,
@@ -685,7 +698,9 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     // registration below declares the same default graph in pbr -> rt -> postfx order.
     // ponytail: a scene render_graph override with RT-GI still composites late; declare
     // rt_composite in that JSON if needed.
-    if (rt_gi_initialized && graph_path == rdg_json_path) {
+    // The software probe GI needs it too: the JSON deferred_lighting never reads rt_lighting_token,
+    // so the rt_lighting pass would be culled.
+    if ((rt_gi_initialized || software_rt) && graph_path == rdg_json_path) {
         graph_path.clear();
     }
 #endif
@@ -768,6 +783,7 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         }
     }
     pbr_pipeline.set_late_transparents(!late_transparents.empty());
+    if (software_rt) update_soft_scene(soft_draws, camera.position);
     // 2026 lighting (probe GI / ReSTIR DI): its textures feed deferred_lighting; {} = unchanged path.
     const render::PbrExternalLighting rt_light_inputs = prepare_rt_lighting(
         postfx_settings.volume, dynamic_sky ? pbr_pipeline.current_ibl() : ibl, rt_gi_initialized && !rt_draws.empty());
@@ -964,6 +980,10 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         return std::unexpected(r.error());
     }
 
+    if (auto r = upscale_frame(); !r) {
+        return std::unexpected(r.error());
+    }
+
     u32 meshlets_visible = 0;
     u32 rt_instances = 0;
 
@@ -1024,8 +1044,8 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
     frame_index += 1;
     last_stats = RuntimeFrameStats{
         .frame_index = frame_index,
-        .width = width,
-        .height = height,
+        .width = config.width,
+        .height = config.height,
         .cpu_ms = cpu_ms,
         .gpu_ms = gpu_ms,
         .active_passes = render_graph.last_stats().active_passes,
@@ -1043,6 +1063,8 @@ Result<RuntimeFrameStats> EngineRuntime::Impl::render_frame_internal(
         .grass = grass_frame_report(),
         .mesh_lod_instances = mesh_lod_instances,
         .material_texture_bytes = material_texture_bytes(),
+        .render_width = width,
+        .render_height = height,
     };
     {
         const core::HeapCounters heap_after = core::heap_counters();

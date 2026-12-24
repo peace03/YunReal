@@ -1,0 +1,70 @@
+[
+ {
+  "name": "arena",
+  "scene": "samples/03_vertical_slice/scenes/arena.yun.scene.json"
+ },
+ {
+  "name": "lab",
+  "scene": "docs/experiments/lighting_2026/scenes/lighting_lab.yun.scene.json"
+ },
+ {
+  "name": "lab_gi",
+  "scene": "docs/experiments/lighting_2026/scenes/lighting_lab.yun.scene.json",
+  "steps": [
+   {
+    "tool": "scene.patch",
+    "args": {
+     "patch": [
+      {
+       "op": "replace",
+       "path": "/entities/5/components/PostProcessVolume/probe_gi_enabled",
+       "value": true
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "lab_gi_out",
+  "scene": "docs/experiments/lighting_2026/scenes/lighting_lab.yun.scene.json",
+  "steps": [
+   {
+    "tool": "scene.patch",
+    "args": {
+     "patch": [
+      {
+       "op": "replace",
+       "path": "/entities/5/components/PostProcessVolume/probe_gi_enabled",
+       "value": true
+      }
+     ]
+    }
+   }
+  ],
+  "camera": "outside_cam"
+ },
+ {
+  "name": "lab_rtgi",
+  "scene": "docs/experiments/lighting_2026/scenes/lighting_lab.yun.scene.json",
+  "flags": [
+   "--rt-gi"
+  ]
+ },
+ {
+  "name": "skyline",
+  "scene": "samples/skyline42/skyline42_g2c.yun.scene.json"
+ },
+ {
+  "name": "upsilon",
+  "scene": "samples/upsilon/upsilon_core.yun.scene.json"
+ },
+ {
+  "name": "spheres",
+  "scene": "samples/01_pbr_gallery/pbr_spheres.yun.scene.json"
+ },
+ {
+  "name": "ocean",
+  "scene": "docs/experiments/fft_ocean/ocean_after.yun.scene.json"
+ }
+]

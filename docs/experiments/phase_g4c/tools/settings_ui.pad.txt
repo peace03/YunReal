@@ -1,0 +1,28 @@
+# Phase G4-c: Settings screen, preset -> next one, apply. %OUT% = capture folder, %N% = run name.
+screen title 60
+wait 1
+tap dpdown
+tap dpdown
+tap a
+screen settings 10
+wait 0.5
+shot %OUT%/%N%_settings.png
+tap dpdown
+tap dpdown
+tap a
+wait 0.3
+shot %OUT%/%N%_settings_next.png
+tap dpdown
+tap dpdown
+tap dpdown
+tap dpdown
+tap dpdown
+tap dpdown
+tap dpdown
+tap dpdown
+tap a
+screen title 10
+wait 6
+log applied
+shot %OUT%/%N%_applied.png
+quit

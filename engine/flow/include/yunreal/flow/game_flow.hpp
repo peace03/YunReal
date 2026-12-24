@@ -94,6 +94,8 @@ struct FlowHostProfile {
     /// subtitle and the menu shortcuts to the ending are hidden.
     bool host_gameplay = false;
     std::string scene_label = "active_scene"; ///< shown in the save slots
+    std::string adapter_label; ///< Settings: GPU, memory, ray tracing support (empty = no line)
+    GraphicsPreset recommended_preset = GraphicsPreset::High; ///< of that adapter
 };
 
 /// What a play session starts from. Both empty = a new game.

@@ -138,3 +138,13 @@
 - `forensic_holo_depth` → `forensic_holo`: 깊이만 쓰는 사전 패스가 홀로그램 메시의 가장 가까운 면만 자체 D32에 남기고(장면 깊이 뒤 조각은 버림), 색 패스는 그 깊이에 GreaterOrEqual·쓰기 없음으로 프레넬 `pow(1−N·V, p)`·월드 Y 스캔라인·깜박임을 가산합니다. 같은 화소에 겹친 뒷면이 다시 더해지지 않습니다(비교 모드 `prepass: false`는 사전 패스 없는 단순 가산).
 - `forensic_overlay`: CPU가 궤적 선분(근평면 클리핑, 화면 픽셀 두께, 끝점 1/z)·라벨 패널·지시선·MSDF 글리프를 64 B 사각형(최대 8,192개)으로 만들어 스토리지 버퍼 하나로 올립니다. VS는 정점 없이 사각형을 펼치고, 선분은 장면 깊이 뒤에서 점선이 됩니다. 글꼴은 시스템 고정폭 글꼴(`consola.ttf` 등)을 실행 때만 읽어 `asset::build_msdf_atlas`로 굽습니다(재배포 없음).
 - 그릴 것이 없으면(대상 0·홀로그램 0·오버레이 0) 패스·리소스·PSO를 만들지 않습니다. 상수는 256 B 슬롯 링(프레임 4개).
+
+## 13. 하드웨어 등급·비RT 폴백·동적 해상도 (Phase G4-c)
+
+- 등급: `render::classify_hardware(caps)`가 전용 메모리·`VK_KHR_ray_query`·내장 GPU 여부로 Low/Medium/High를 정합니다. 창 모드에서 저장된 설정이 없을 때만 시작 프리셋이 되고, 헤드리스·MCP는 항상 High에서 시작합니다(캡처가 PC마다 달라지지 않게).
+- 에뮬레이션 RT: GTX·TITAN X/V·Quadro P/GV처럼 RT 코어 없이 확장만 노출하는 NVIDIA 어댑터는 `rhi::is_emulated_ray_tracing`으로 걸러 비RT로 취급합니다(`--allow-emulated-rt`로 해제).
+- 비RT 경로: `--force-no-rt`는 장치를 만들 때 레이 트레이싱 확장을 아예 요청하지 않습니다. 이때 `--rt-gi`나 `probe_gi_enabled`는 실패하지 않고 DDGI 프로브가 컴퓨트 BVH(`SoftRayScene`, `shaders/rt/soft_trace.slang`, 셰이더 define `YR_SW_TRACE`)를 추적합니다. 반사는 SSR·IBL, 그림자는 CSM, 점광원은 디퍼드 루프입니다.
+- `SoftRayScene`: 메시별 BVH(binned SAH, 깊이 30 이하)를 워커에서 한 번만 만들고, 인스턴스 트리는 바뀐 프레임에만 다시 만듭니다. 메시당 32K·합계 1M 삼각형, 인스턴스 8,192개가 상한입니다.
+- 프리셋의 RT-GI: High·Ultra 전체 해상도, Medium 반해상도, Low는 가속 구조만 만들고 프로브 GI로 대신합니다. `GraphicsStatus::gi`가 실제 경로(`ibl`·`probe_software`·`probe_rt`·`rt_half`·`rt`)를 보고합니다.
+- 내부 해상도: 렌더 그래프 전체가 내부 크기로 돌고 `final_ldr` 뒤에 `SpatialUpscaler`(FSR 1 EASU+RCAS)가 출력 크기로 올립니다. 배율은 사다리 {0.5, 0.59, 0.67, 0.77, 0.85, 1}뿐이고 `DynamicResolution`이 GPU 시간으로 고릅니다. 배율 1이면 업스케일러를 만들지 않습니다. 크기가 바뀌면 TAA 히스토리를 옮겨 이어 씁니다.
+- 셰이더 순열 상한: `(파일, 엔트리, define 집합)`을 세어 엔트리당·프로세스당 상한을 넘는 새 순열은 컴파일 오류로 거부합니다(`asset::shader_permutation_stats`).

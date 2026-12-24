@@ -69,6 +69,15 @@ struct RuntimeConfig {
     bool enable_rt_gi = false;
     /// Trace RT-GI at half resolution and bilaterally upsample it in the composite.
     bool rt_gi_half_res = false;
+    /// Phase G4-c: create the device as on a GPU without the RT extensions (compatibility fallback).
+    bool force_no_rt = false;
+    /// Use ray query even where the driver emulates it on shader cores (GTX; very slow).
+    bool allow_emulated_rt = false;
+    /// Fixed internal render scale 0.5..1 (0 = the quality preset's); below 1 the frame is upscaled.
+    f32 render_scale = 0.0f;
+    /// Dynamic resolution GPU budget in ms: 0 = automatic (windowed play on Low / Medium, 15 ms),
+    /// > 0 = always on with that budget, < 0 = off.
+    f32 dynamic_resolution_ms = 0.0f;
     bool enable_particles = true;
     bool enable_hot_reload = true;
     u32 width = 640;
@@ -201,6 +210,8 @@ struct RuntimeFrameStats {
     u64 heap_bytes = 0;
     u32 pipelines_created = 0;    ///< pipelines created during this frame (first-use stutter)
     f64 pipeline_create_ms = 0.0; ///< wall time inside those creations
+    u32 render_width = 0;         ///< internal size (Phase G4-c); width / height are the output size
+    u32 render_height = 0;
 };
 
 /// begin_preload / poll_preload progress (models of the active scene, FoliageField species meshes).
@@ -324,7 +335,24 @@ using LiveSyncCallback =
 /// Audio, RHI, RenderGraph, PBR/PostFX/Meshlet/RT-GI/Particles, and the 9-tool MCP registry.
 /// Low: no volumetric fog, bloom, AO, contact shadows or screen-space sky occlusion, 1/4 shadow map
 /// texels. Medium: no contact shadows, 1/4 shadow map texels, half the probe rays. Ultra: 4096 shadows.
+/// Phase G4-c: Low renders at 0.67 of the output size per axis (0.5-0.77 with dynamic resolution) and
+/// turns --rt-gi into probe GI; Medium at 0.85 (0.67-1) with half-resolution RT.
 enum class QualityPreset : u8 { Low, Medium, High, Ultra };
+
+[[nodiscard]] std::string_view to_string(QualityPreset preset) noexcept;
+
+/// Phase G4-c (EngineRuntime::graphics_status).
+struct GraphicsStatus {
+    QualityPreset quality = QualityPreset::High;
+    QualityPreset recommended = QualityPreset::High; ///< from the adapter's tier
+    std::string adapter;                             ///< name, memory, ray tracing support
+    bool hardware_rt = false;
+    std::string gi = "ibl"; ///< last frame: ibl | probe_software | probe_rt | rt_half | rt
+    u32 render_width = 0;   ///< internal size of the last frame
+    u32 render_height = 0;
+    bool dynamic_resolution = false;
+    u32 resolution_changes = 0; ///< since dynamic resolution started
+};
 
 class EngineRuntime {
 public:
@@ -451,6 +479,12 @@ public:
     /// (nothing is rebuilt). High (default) = as authored.
     void set_quality_preset(QualityPreset preset) noexcept;
     [[nodiscard]] QualityPreset quality_preset() const noexcept;
+
+    /// Phase G4-c: adapter tier, recommended preset and what the last frame rendered with.
+    [[nodiscard]] GraphicsStatus graphics_status() const;
+    /// false renders at the output size whatever the preset says (a host drawing depth-tested
+    /// overlays over the frame needs matching sizes). Default true.
+    void set_render_scaling_allowed(bool allowed) noexcept;
 
     /// Resizes offscreen rendering targets.
     [[nodiscard]] Result<void> resize(u32 width, u32 height);

@@ -228,6 +228,20 @@ StringTable make_default_frontend_strings() {
     add("settings.resolution", "해상도", "Resolution", "解像度", "Auflösung");
     add("settings.window_mode", "화면 모드", "Display Mode", "表示モード", "Anzeigemodus");
     add("settings.preset", "그래픽 프리셋", "Graphics Preset", "品質プリセット", "Grafikvoreinstellung");
+    add("settings.preset_low", "낮음: 렌더 해상도 50~77% (자동), 안개·블룸·AO 끔, 프로브 GI",
+        "Low: 50-77% render resolution (automatic), no fog, bloom or AO, probe GI",
+        "低: レンダー解像度 50～77%（自動）、霧・ブルーム・AO オフ、プローブ GI",
+        "Niedrig: 50-77 % Renderauflösung (automatisch), ohne Nebel, Bloom und AO, Probe-GI");
+    add("settings.preset_medium", "중간: 렌더 해상도 67~100% (자동), 그림자 해상도 절반, RT 절반 해상도",
+        "Medium: 67-100% render resolution (automatic), half shadow resolution, half-resolution RT",
+        "中: レンダー解像度 67～100%（自動）、影の解像度半分、RT 半解像度",
+        "Mittel: 67-100 % Renderauflösung (automatisch), halbe Schattenauflösung, RT in halber Auflösung");
+    add("settings.preset_high", "높음: 장면이 정한 그대로, 원래 해상도",
+        "High: as authored, native resolution", "高: シーンの設定どおり、ネイティブ解像度",
+        "Hoch: wie gestaltet, native Auflösung");
+    add("settings.preset_ultra", "최고: 높음 + 4096 그림자", "Ultra: High with 4096 shadows",
+        "最高: 高 + 4096 シャドウ", "Ultra: Hoch mit 4096er-Schatten");
+    add("settings.recommended", "권장:", "recommended:", "推奨:", "empfohlen:");
     add("settings.master_vol", "마스터 음량", "Master Volume", "マスター音量", "Gesamtlautstärke");
     add("settings.music_vol", "배경음 음량", "Music Volume", "BGM 音量", "Musiklautstärke");
     add("settings.sfx_vol", "효과음 음량", "SFX Volume", "効果音音量", "Effektlautstärke");

@@ -140,6 +140,14 @@ struct FrameReport {
     /// trace_path: Chrome trace written for the sampled frames (YR_PROFILE_SCOPE zones).
     std::string trace_path;
     u32 trace_zones = 0;
+    /// Phase G4-c: internal size (width / height are the output), preset and global illumination path.
+    u32 render_width = 0;
+    u32 render_height = 0;
+    std::string quality;       ///< low | medium | high | ultra
+    std::string gi;            ///< ibl | probe_software | probe_rt | rt_half | rt
+    std::string adapter;       ///< adapter, memory and ray tracing support
+    u32 shader_permutations = 0;
+    u32 resolution_changes = 0; ///< dynamic resolution steps since it started
 };
 
 /// render.profile_frame options beyond frames / camera_entity (Phase B2).

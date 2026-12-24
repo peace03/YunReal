@@ -4,6 +4,7 @@
 #include "yunreal/core/types.hpp"
 #include "yunreal/render/pbr_passes.hpp"
 #include "yunreal/render/render_graph.hpp"
+#include "yunreal/render/soft_ray_scene.hpp"
 #include "yunreal/rhi/rhi_device.hpp"
 
 #include <array>
@@ -78,6 +79,8 @@ struct RtLightingStats {
 /// Records the probe GI and ReSTIR DI passes before "deferred_lighting" (they write
 /// "rt_lighting_token", which PbrPipeline::set_external_lighting makes deferred_lighting read) and
 /// owns their persistent textures. Needs ray query and the RT scene of RtGiPipeline (rt_accel_build).
+/// Phase G4-c: initialize(software_trace = true) runs the probe GI (Probes method only, no ReSTIR DI)
+/// without ray query, tracing the compute BVH given by set_soft_scene.
 class RtLightingPipeline {
 public:
     RtLightingPipeline();
@@ -87,7 +90,11 @@ public:
     RtLightingPipeline(RtLightingPipeline&&) noexcept;
     RtLightingPipeline& operator=(RtLightingPipeline&&) noexcept;
 
-    [[nodiscard]] Result<void> initialize(rhi::IRhiDevice& device, bool reversed_z = true);
+    [[nodiscard]] Result<void> initialize(rhi::IRhiDevice& device, bool reversed_z = true,
+                                          bool software_trace = false);
+    [[nodiscard]] bool software_trace() const noexcept;
+    /// Software trace only: the scene of the next frames (instance_count 0 = terrain and sky only).
+    void set_soft_scene(const SoftRayBuffers& scene) noexcept;
     [[nodiscard]] bool initialized() const noexcept;
     void set_terrain(std::optional<RtLightingTerrain> terrain) noexcept;
     void set_environment(const IblResources& ibl) noexcept;

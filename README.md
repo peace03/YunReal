@@ -16,6 +16,7 @@ YunReal은 AI 코딩 에이전트와 사람 개발자가 동일한 텍스트 기
    - **유리/물 투명·굴절 패스**: glTF `alphaMode: BLEND` / `KHR_materials_transmission` / `ior` 지원, Back-to-Front 스크린 스페이스 굴절·Beer-Lambert 색 흡수·Schlick Fresnel·IBL/태양 GGX(불투명 씬 0 오버헤드).
    - **시네마틱 PostFX**: Halton(2,3) 16-phase TAA + 3×3 Closest-Depth Velocity Dilation + 5-tap Catmull-Rom + RCAS 샤프닝, 실제 CSM 행렬 연동 3D Froxel Volumetric Fog 갓레이, 원경 Aerial Perspective, 64-bin 히스토그램 Auto Exposure(옵트인), 6-mip 에너지 보존 Bloom, AgX 카메라 마감.
    - **하드웨어 레이트레이싱 (`VK_KHR_ray_query`, `--rt-gi` / `--rt-gi-half-res`)**: RT 반사·확산 GI(색 번짐)·콘 소프트 섀도우 + velocity 재투영 Temporal & 깊이·노멀 인지 À-Trous 디노이저 + 반해상도 2×2 바이래터럴 업샘플 메인 프레임 합성.
+   - **비RT 폴백과 품질 프리셋 (`--force-no-rt`, `--quality auto|low|medium|high|ultra`, `--dynamic-res <ms>`)**: 하드웨어 등급 자동 판정, 컴퓨트 BVH 프로브 GI, 내부 해상도 조절 + FSR 1 업스케일.
    - **고성능 GPU 파이프라인**: 2프레임 비동기 제출(`submit_async`), 업로드 배칭, 바인딩 세트 캐시, RDG 텍스처 풀, **glTF GPU 인스턴싱**(`StructuredBuffer` + `SV_InstanceID`), Meshlet + Hi-Z + `VK_EXT_mesh_shader`.
 3. **AI 폐루프 런타임 & 16종 MCP JSON-RPC 도구 (`yr_ai_bridge` + `yr_runtime`)**
    - **기본 9종**: `scene.load`, `scene.inspect`, `scene.patch`, `render.capture_aov`, `render.profile_frame`, `render.compare_golden`(NVIDIA FLIP/SSIM), `shader.recompile`, `script.reload`, `sim.step`.

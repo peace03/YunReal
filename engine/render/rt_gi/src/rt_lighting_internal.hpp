@@ -84,6 +84,8 @@ static_assert(sizeof(LightGpu) == 32);
 struct RtLightingPipeline::Impl {
     bool initialized = false;
     bool reversed_z = true;
+    bool software = false; ///< G4-c: compute BVH instead of the TLAS
+    SoftRayBuffers soft{};
     rhi::ShaderHandle shaders[rtl::kPsoCount]{};
     rhi::ComputePipelineHandle psos[rtl::kPsoCount]{};
     RtUploadArena ubo_arena;

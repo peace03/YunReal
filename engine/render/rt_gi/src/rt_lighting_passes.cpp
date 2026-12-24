@@ -34,8 +34,17 @@ struct Binder {
         cmd.set_texture(0, 5, vel.is_valid() ? vel : s.fb_tex);
         cmd.set_sampler(0, 6, s.point_sampler);
         cmd.set_sampler(0, 7, s.linear_sampler);
-        cmd.set_accel_struct(0, 8, scene.tlas);
-        cmd.set_storage_buffer(0, 9, scene.instances, scene.instances_offset_bytes, scene.instances_size_bytes);
+        if (s.software) {
+            const bool any = s.soft.instance_count > 0u;
+            cmd.set_storage_buffer(0, 8, any ? s.soft.nodes : s.fb_buffer);
+            cmd.set_storage_buffer(0, 9, any ? s.soft.materials : s.fb_buffer);
+            cmd.set_storage_buffer(0, 28, any ? s.soft.triangles : s.fb_buffer);
+            cmd.set_storage_buffer(0, 29, any ? s.soft.top_nodes : s.fb_buffer);
+            cmd.set_storage_buffer(0, 30, any ? s.soft.instances : s.fb_buffer);
+        } else {
+            cmd.set_accel_struct(0, 8, scene.tlas);
+            cmd.set_storage_buffer(0, 9, scene.instances, scene.instances_offset_bytes, scene.instances_size_bytes);
+        }
         const bool env = s.environment.prefilter_cubemap.is_valid();
         cmd.set_texture(0, 10, env ? s.environment.prefilter_cubemap : s.fb_cube);
         cmd.set_texture(0, 11, s.environment.irradiance_cubemap.is_valid() ? s.environment.irradiance_cubemap : s.fb_cube);
@@ -112,7 +121,7 @@ Result<void> RtLightingPipeline::register_with_rdg(RenderGraph& graph, const Pbr
 Result<void> rtl_record(RtLightingPipeline::Impl& s, rhi::IRhiDevice& device, rhi::IRhiCommandList& cmd,
                         const PbrCameraData& camera, const PbrLightData& lights, const PbrRayScene& scene,
                         const RdgExecutionContext& ctx) {
-    if (!scene.tlas.is_valid() || !scene.instances.is_valid()) {
+    if (!s.software && (!scene.tlas.is_valid() || !scene.instances.is_valid())) {
         return {}; // no RT scene this frame: deferred reads last frame's results
     }
     const u32 w = (std::max)(camera.width, 1u);
@@ -152,7 +161,7 @@ Result<void> rtl_record(RtLightingPipeline::Impl& s, rhi::IRhiDevice& device, rh
     const RtLightingTerrain* t = s.terrain && s.terrain->heights.is_valid() && s.terrain->width > 1 && s.terrain->depth > 1
                                      ? &*s.terrain
                                      : nullptr;
-    c.size = {w, h, s.frame, 1u | (t ? 2u : 0u)};
+    c.size = {w, h, s.frame, (!s.software || s.soft.instance_count > 0u ? 1u : 0u) | (t ? 2u : 0u)};
     // Probe windows.
     const u32 rays = std::clamp((pg.rays_per_probe + 31u) / 32u * 32u, 32u, rtl::kMaxRays);
     const u32 period = std::clamp(pg.update_period, 1u, 8u);

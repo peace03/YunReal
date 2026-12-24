@@ -100,7 +100,9 @@ public:
     /// reversed_z: scene depth inputs use Reversed-Z (near 1, far/clear 0) instead of standard Z.
     [[nodiscard]] Result<void> initialize(rhi::IRhiDevice& device, u32 width, u32 height,
                                           bool reversed_z = false);
-    [[nodiscard]] Result<void> resize(rhi::IRhiDevice& device, u32 width, u32 height);
+    /// keep_history: the TAA history survives, resampled by the next TAA pass (dynamic resolution).
+    [[nodiscard]] Result<void> resize(rhi::IRhiDevice& device, u32 width, u32 height,
+                                      bool keep_history = false);
 
     [[nodiscard]] Result<void> execute_sky(rhi::IRhiDevice& device,
                                            rhi::IRhiCommandList& cmd_list,

@@ -1,5 +1,6 @@
 #include "yunreal/asset/shader_compiler.hpp"
 
+#include <algorithm>
 #include <atomic>
 #include <cctype>
 #include <cstdio>
@@ -7,8 +8,10 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <system_error>
 #include <functional>
 #include <unordered_map>
@@ -39,6 +42,41 @@ std::filesystem::path path_from_utf8(std::string_view utf8) {
 std::string path_to_utf8(const std::filesystem::path& path) {
     const std::u8string u8 = path.u8string();
     return std::string(reinterpret_cast<const char*>(u8.data()), u8.size());
+}
+
+struct PermutationRegistry {
+    std::mutex mutex;
+    std::map<std::string, std::set<std::string>> entries; ///< "file:entry" -> sorted define sets
+    u32 total = 0;
+    u32 total_cap = kMaxShaderPermutations;
+    u32 per_entry_cap = kMaxShaderPermutationsPerEntry;
+};
+
+PermutationRegistry& permutations() {
+    static PermutationRegistry registry;
+    return registry;
+}
+
+Result<void> count_permutation(const ShaderCompileDesc& desc, const std::filesystem::path& src_path) {
+    std::error_code ec;
+    const std::string entry = path_to_utf8(std::filesystem::weakly_canonical(src_path, ec)) + ":" + desc.entry_point;
+    std::vector<std::string> defines = desc.defines;
+    std::ranges::sort(defines);
+    std::string key = desc.target == ShaderTarget::SpirV ? "spirv" : "dxil";
+    for (const auto& d : defines) key += ";" + d;
+    auto& reg = permutations();
+    const std::scoped_lock lock(reg.mutex);
+    const auto it = reg.entries.find(entry);
+    if (it != reg.entries.end() && it->second.contains(key)) return {};
+    if (reg.total >= reg.total_cap || (it != reg.entries.end() && it->second.size() >= reg.per_entry_cap)) {
+        return make_error(ErrorCode::InvalidArgument,
+                          "Shader permutation cap reached (" + std::to_string(reg.per_entry_cap) + " per entry point, " +
+                              std::to_string(reg.total_cap) + " in total): " + entry + " [" + key +
+                              "]. Use a runtime constant instead of a define.");
+    }
+    reg.entries[entry].insert(std::move(key));
+    ++reg.total;
+    return {};
 }
 
 std::string get_diagnostics(const Slang::ComPtr<slang::IBlob>& blob) {
@@ -395,6 +433,10 @@ public:
         std::error_code fs_ec;
         if (!std::filesystem::is_regular_file(src_path, fs_ec) || fs_ec) {
             return make_error(ErrorCode::NotFound, "Shader source file not found: " + desc.source_path);
+        }
+
+        if (desc.use_cache && desc.observe) {
+            if (auto r = count_permutation(desc, src_path); !r) return std::unexpected(r.error());
         }
 
         std::scoped_lock lock(m_mutex);
@@ -781,10 +823,32 @@ std::wstring env_var(const wchar_t* name) {
 } // namespace
 
 namespace detail {
+void reset_shader_permutations(u32 total_cap, u32 per_entry_cap) {
+    auto& reg = permutations();
+    const std::scoped_lock lock(reg.mutex);
+    reg.entries.clear();
+    reg.total = 0;
+    reg.total_cap = total_cap != 0 ? total_cap : kMaxShaderPermutations;
+    reg.per_entry_cap = per_entry_cap != 0 ? per_entry_cap : kMaxShaderPermutationsPerEntry;
+}
+
 void set_shader_cache_test_hook(std::function<void()> hook) {
     test_hook_after_compile = std::move(hook);
 }
 } // namespace detail
+
+ShaderPermutationStats shader_permutation_stats() {
+    auto& reg = permutations();
+    const std::scoped_lock lock(reg.mutex);
+    ShaderPermutationStats s{.total = reg.total, .total_cap = reg.total_cap, .per_entry_cap = reg.per_entry_cap};
+    for (const auto& [entry, sets] : reg.entries) {
+        if (sets.size() > s.max_per_entry) {
+            s.max_per_entry = static_cast<u32>(sets.size());
+            s.max_entry = entry;
+        }
+    }
+    return s;
+}
 
 void set_shader_compile_observer(ShaderCompileObserver observer) {
     std::scoped_lock lock(observer_mutex);

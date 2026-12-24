@@ -17,19 +17,20 @@ struct PsoSpec {
     const char* file;
     const char* define; // nullptr = none
     const char* name;
+    bool probe = false; ///< also built for the software trace (probe GI only)
 };
 constexpr PsoSpec kSpecs[rtl::kPsoCount] = {
-    {"ddgi_trace.slang", nullptr, "rtl_ddgi_trace"},
-    {"ddgi_update.slang", nullptr, "rtl_ddgi_update_irr"},
-    {"ddgi_update.slang", "DDGI_DISTANCE", "rtl_ddgi_update_dist"},
-    {"ddgi_sample.slang", nullptr, "rtl_ddgi_sample"},
+    {"ddgi_trace.slang", nullptr, "rtl_ddgi_trace", true},
+    {"ddgi_update.slang", nullptr, "rtl_ddgi_update_irr", true},
+    {"ddgi_update.slang", "DDGI_DISTANCE", "rtl_ddgi_update_dist", true},
+    {"ddgi_sample.slang", nullptr, "rtl_ddgi_sample", true},
     {"restir_cull.slang", nullptr, "rtl_restir_cull"},
     {"restir_initial.slang", nullptr, "rtl_restir_initial"},
     {"restir_spatial.slang", nullptr, "rtl_restir_spatial"},
     {"restir_shade.slang", nullptr, "rtl_restir_shade"},
     {"restir_denoise.slang", "RESTIR_TEMPORAL", "rtl_restir_temporal"},
     {"restir_denoise.slang", nullptr, "rtl_restir_atrous"},
-    {"rtl_upsample.slang", nullptr, "rtl_upsample"},
+    {"rtl_upsample.slang", nullptr, "rtl_upsample", true},
     {"hc_trace.slang", nullptr, "rtl_hc_trace"},
     {"hc_resolve.slang", nullptr, "rtl_hc_resolve"},
     {"hc_sample.slang", nullptr, "rtl_hc_sample"},
@@ -53,7 +54,7 @@ std::filesystem::path find_shader_dir(std::filesystem::path base) {
     return {};
 }
 
-std::vector<rhi::ResourceBindingDesc> common_bindings() {
+std::vector<rhi::ResourceBindingDesc> common_bindings(bool software) {
     using K = rhi::BindingKind;
     std::vector<rhi::ResourceBindingDesc> b;
     auto add = [&](u32 binding, K kind) {
@@ -64,7 +65,7 @@ std::vector<rhi::ResourceBindingDesc> common_bindings() {
     for (u32 i = 1; i <= 5; ++i) add(i, K::TextureSrv);
     add(6, K::Sampler);
     add(7, K::Sampler);
-    add(8, K::AccelStruct);
+    add(8, software ? K::StorageBufferSrv : K::AccelStruct);
     add(9, K::StorageBufferSrv);
     for (u32 i = 10; i <= 17; ++i) add(i, K::TextureSrv);
     add(18, K::StorageBufferSrv);
@@ -77,6 +78,9 @@ std::vector<rhi::ResourceBindingDesc> common_bindings() {
     add(25, K::TextureUav);
     add(26, K::StorageBufferUav);
     add(27, K::StorageBufferUav);
+    if (software) {
+        for (u32 i = 28; i <= 30; ++i) add(i, K::StorageBufferSrv);
+    }
     return b;
 }
 
@@ -112,15 +116,18 @@ void RtLightingPipeline::set_terrain(std::optional<RtLightingTerrain> terrain) n
     impl_->terrain = std::move(terrain);
 }
 void RtLightingPipeline::set_environment(const IblResources& ibl) noexcept { impl_->environment = ibl; }
+bool RtLightingPipeline::software_trace() const noexcept { return impl_ && impl_->software; }
+void RtLightingPipeline::set_soft_scene(const SoftRayBuffers& scene) noexcept { impl_->soft = scene; }
 RtLightingStats RtLightingPipeline::stats() const noexcept { return impl_->stats; }
 
-Result<void> RtLightingPipeline::initialize(rhi::IRhiDevice& device, bool reversed_z) {
+Result<void> RtLightingPipeline::initialize(rhi::IRhiDevice& device, bool reversed_z, bool software_trace) {
     destroy(device);
-    if (!device.capabilities().ray_query_supported) {
+    if (!software_trace && !device.capabilities().ray_query_supported) {
         return make_error(ErrorCode::UnsupportedFeature, "RT lighting needs ray query.");
     }
     auto& s = *impl_;
     s.reversed_z = reversed_z;
+    s.software = software_trace;
     std::filesystem::path dir;
     std::error_code ec;
     if (const auto cwd = std::filesystem::current_path(ec); !ec) dir = find_shader_dir(cwd);
@@ -128,9 +135,11 @@ Result<void> RtLightingPipeline::initialize(rhi::IRhiDevice& device, bool revers
     if (dir.empty()) return make_error(ErrorCode::NotFound, "Unable to locate shaders/rt (rtl_common.slang).");
     auto compiler = asset::create_slang_compiler();
     if (!compiler) return std::unexpected(compiler.error());
-    const auto bindings = common_bindings();
+    const auto bindings = common_bindings(software_trace);
     for (u32 i = 0; i < rtl::kPsoCount; ++i) {
+        if (software_trace && !kSpecs[i].probe) continue;
         std::vector<std::string> defines;
+        if (software_trace && i == rtl::kDdgiTrace) defines.emplace_back("YR_SW_TRACE");
         if (kSpecs[i].define) defines.emplace_back(kSpecs[i].define);
         if (reversed_z) defines.emplace_back("YR_REVERSED_Z");
         auto compiled = (*compiler)->compile({.source_path = to_utf8(dir / kSpecs[i].file),
@@ -236,6 +245,10 @@ Result<PbrExternalLighting> RtLightingPipeline::prepare(rhi::IRhiDevice& device,
     }
     s.probe_settings = probe_gi;
     s.light_settings = many_lights;
+    if (s.software) { // the software path is the probe GI only
+        s.probe_settings.method = ProbeGiMethod::Probes;
+        s.light_settings.enabled = false;
+    }
     auto make_tex = [&](rhi::TextureHandle& h, u32 w, u32 hgt, rhi::Format f, const char* name) -> Result<void> {
         if (h.is_valid()) return {};
         auto t = device.create_texture({.width = w, .height = hgt, .format = f, .uav = true, .debug_name = name});
@@ -255,12 +268,13 @@ Result<PbrExternalLighting> RtLightingPipeline::prepare(rhi::IRhiDevice& device,
         return {};
     };
     PbrExternalLighting out{};
-    if (probe_gi.enabled && probe_gi.method != s.probe_settings_method) {
+    const ProbeGiMethod method = s.probe_settings.method;
+    if (probe_gi.enabled && method != s.probe_settings_method) {
         device.wait_idle();
         s.destroy_probe_targets(device); // switching GI method: start from scratch
     }
-    s.probe_settings_method = probe_gi.method;
-    if (probe_gi.enabled && probe_gi.method == ProbeGiMethod::HashCache) {
+    s.probe_settings_method = method;
+    if (probe_gi.enabled && method == ProbeGiMethod::HashCache) {
         using F = rhi::Format;
         if (auto r = make_buf(s.hc_keys, u64{rtl::kHcCapacity} * 4u, "rtl_hc_keys", true); !r) return std::unexpected(r.error());
         if (auto r = make_buf(s.hc_data, u64{rtl::kHcCapacity} * 32u, "rtl_hc_data", true); !r) return std::unexpected(r.error());
@@ -296,7 +310,7 @@ Result<PbrExternalLighting> RtLightingPipeline::prepare(rhi::IRhiDevice& device,
         device.wait_idle();
         s.destroy_probe_targets(device);
     }
-    if (many_lights.enabled) {
+    if (s.light_settings.enabled) {
         using F = rhi::Format;
         const u64 pixels = u64{s.lo_width} * s.lo_height;
         const u32 lw = s.lo_width;
@@ -347,6 +361,8 @@ void RtLightingPipeline::destroy(rhi::IRhiDevice& device) {
     s.ubo_arena.destroy(device);
     s.ssbo_arena.destroy(device);
     s.initialized = false;
+    s.software = false;
+    s.soft = {};
     s.width = s.height = 0;
     s.lo_width = s.lo_height = 0;
     s.has_prev_camera = false;

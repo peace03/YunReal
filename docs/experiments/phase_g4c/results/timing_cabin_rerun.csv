@@ -1,0 +1,4 @@
+case,quality,gi,render,gpu_ms,gpu_min,gpu_max,gi_ms,frame_p50_ms,frame_p99_ms
+cabin_rt,high,rt,1920x1080,16.52,14.58,16.77,5.17,18.16,19.56
+cabin_rt_high,high,rt,1920x1080,16.85,16.67,17.23,5.59,18.49,19.91
+cabin_nort_high,high,probe_software,1920x1080,13.3,12.81,13.59,1.36,14.65,15.64

@@ -347,6 +347,8 @@ std::string GameFlowStack::build_screen_rml(ScreenId screen) {
       <div class="setting-label">{{@settings.locale}}</div>
       <button id="btn_set_locale" class="setting-btn" data-nav="1" data-action="settings.cycle_locale">{{locale_label}}</button>
     </div>
+    <div id="settings_preset_hint" class="status-line">{{preset_hint}}</div>
+    <div id="settings_adapter" class="status-line">{{adapter_label}}</div>
     <div class="row">
       <button id="btn_settings_back" data-nav="1" data-action="settings.cancel">{{@settings.back}}</button>
       <button id="btn_settings_apply" data-nav="1" data-action="settings.apply">{{@settings.apply}}</button>

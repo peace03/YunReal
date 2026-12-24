@@ -210,6 +210,13 @@ void print_player_usage() {
         << "  --rt-gi              Ray-traced shadows/reflections/GI composited into the frame\n"
         << "                       (needs VK_KHR_ray_query; also enabled by --aov gi_irradiance)\n"
         << "  --rt-gi-half-res     --rt-gi traced at half resolution, bilaterally upsampled\n"
+        << "  --force-no-rt        Run as on a GPU without ray tracing: no RT extensions, raster lighting,\n"
+           "                       probe GI through a compute BVH (test flag for the compatibility path)\n"
+        << "  --allow-emulated-rt  Use ray query even on adapters that emulate it (GTX; very slow)\n"
+        << "  --quality <preset>   auto | low | medium | high | ultra (default auto: the saved setting, else\n"
+           "                       the adapter's tier; high in --headless / --mcp)\n"
+        << "  --render-scale <s>   Internal render scale 0.5-1, upscaled with FSR 1 (default: the preset's)\n"
+        << "  --dynamic-res <ms>   Dynamic resolution GPU budget; 0 = off (default: on for low / medium in a window)\n"
         << "  --bg-input           Accept input posted by scripts/bg_input.ps1 (no real mouse/keyboard)\n"
         << "  --compute-prewarm    Keep a compute/ray tracing pipeline journal next to the pipeline cache\n"
            "                       and compile it on a worker during scene transitions\n"
@@ -261,6 +268,39 @@ Result<PlayerOptions> parse_player_options(int argc, char** argv) {
         if (arg == "--rt-gi") {
             opts.enable_rt_gi = true;
             rt_gi_set = true;
+            continue;
+        }
+        if (arg == "--force-no-rt") {
+            opts.force_no_rt = true;
+            continue;
+        }
+        if (arg == "--allow-emulated-rt") {
+            opts.allow_emulated_rt = true;
+            continue;
+        }
+        if (arg == "--quality") {
+            auto val = require_value(arg);
+            if (!val) return std::unexpected(val.error());
+            constexpr std::string_view kPresets[] = {"auto", "low", "medium", "high", "ultra"};
+            if (std::ranges::find(kPresets, *val) == std::end(kPresets)) {
+                return make_error(ErrorCode::InvalidArgument, "--quality must be auto, low, medium, high or ultra.");
+            }
+            opts.quality = std::string(*val);
+            continue;
+        }
+        if (arg == "--render-scale" || arg == "--dynamic-res") {
+            auto val = require_value(arg);
+            if (!val) return std::unexpected(val.error());
+            f32 v = 0.0f;
+            const auto [end, ec] = std::from_chars(val->data(), val->data() + val->size(), v);
+            const bool scale = arg == "--render-scale";
+            if (ec != std::errc{} || end != val->data() + val->size() ||
+                (scale ? !(v >= 0.5f && v <= 1.0f) : !(v == 0.0f || (v >= 1.0f && v <= 200.0f)))) {
+                return make_error(ErrorCode::InvalidArgument, scale ? "--render-scale must be in [0.5, 1]."
+                                                                    : "--dynamic-res must be 0 or 1-200 (ms).");
+            }
+            if (scale) opts.render_scale = v;
+            else opts.dynamic_res_ms = v == 0.0f ? -1.0f : v;
             continue;
         }
         if (arg == "--rt-gi-half-res") {

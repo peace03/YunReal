@@ -34,4 +34,9 @@ struct MeshLodDesc {
 /// the previous one reuses it, so ranges are always drawable.
 [[nodiscard]] MeshLods generate_mesh_lods(const MeshAsset& mesh, const MeshLodDesc& desc = {});
 
+/// Whole-mesh LOD0 indices reduced to about `max_triangles` (Phase G4-c software ray scene): error-bounded
+/// simplification first, topology-breaking clustering when that stops short. Unchanged when small enough
+/// or when an index is out of range.
+[[nodiscard]] std::vector<u32> simplify_indices(const MeshAsset& mesh, u32 max_triangles);
+
 } // namespace yr::asset

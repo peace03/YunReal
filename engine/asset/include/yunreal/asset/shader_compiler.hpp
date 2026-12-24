@@ -56,6 +56,22 @@ public:
 using ShaderCompileObserver = std::function<void(const ShaderCompileDesc&, const CompiledShader&)>;
 void set_shader_compile_observer(ShaderCompileObserver observer);
 
+/// Phase G4-c shader permutation cap: a permutation is one (source file, entry point, defines) this
+/// process compiled or loaded from the cache. compile() refuses a new one past a cap, so a feature
+/// that multiplies defines fails its first test instead of growing load times unnoticed. Quality
+/// presets and hardware tiers are runtime constants; they must not add permutations.
+/// Descs with use_cache or observe off (one-shot and hot reload sources) are not counted.
+struct ShaderPermutationStats {
+    u32 total = 0;             ///< distinct permutations of this process
+    u32 max_per_entry = 0;     ///< most define sets of one entry point
+    std::string max_entry;     ///< "file:entry" of max_per_entry
+    u32 total_cap = 0;
+    u32 per_entry_cap = 0;
+};
+inline constexpr u32 kMaxShaderPermutationsPerEntry = 8;
+inline constexpr u32 kMaxShaderPermutations = 256;
+[[nodiscard]] ShaderPermutationStats shader_permutation_stats();
+
 /// Writable disk cache folder: `YR_SHADER_CACHE_DIR` when set ("off" or "0" disables the cache),
 /// else `%LOCALAPPDATA%/YunReal/shader-cache`. Empty = no cache.
 [[nodiscard]] std::filesystem::path default_shader_cache_dir();
@@ -76,6 +92,8 @@ void set_shader_compile_observer(ShaderCompileObserver observer);
 namespace detail {
 /// Test only: called after a successful compile, before its cache entry is written.
 void set_shader_cache_test_hook(std::function<void()> hook);
+/// Test only: forgets every counted permutation and replaces the caps (0 = the defaults).
+void reset_shader_permutations(u32 total_cap = 0, u32 per_entry_cap = 0);
 } // namespace detail
 
 } // namespace yr::asset

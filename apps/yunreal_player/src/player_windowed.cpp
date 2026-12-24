@@ -333,6 +333,7 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
         return 1;
     }
 
+    apply_start_quality(opts, &host, runtime, true);
     attach_host_services(host, runtime, opts.fixed_dt); // before onInit runs
     if (auto r = runtime.load_scene_file(scene_path); !r) {
         std::cerr << "Error: failed to load scene '" << opts.scene_path << "': " << describe(r.error()) << '\n';
@@ -571,6 +572,8 @@ int run_windowed(const PlayerOptions& opts, PlayerHostServices& host) {
                 yr::log_warn("Screenshot failed: " + describe(shot->error()));
             }
         }
+        // The overlay depth-tests its lines against the frame's depth: the sizes must match.
+        runtime.set_render_scaling_allowed(!edit_overlay.is_enabled());
         if (auto r = runtime.render_frame(); !r) {
             yr::log_error("Render frame failed: " + r.error().message);
             break;

@@ -5,15 +5,18 @@
 #include "player_input.hpp"
 #include "yunreal/script/script_engine.hpp"
 #include "yunreal/ai_bridge/mcp_server.hpp"
+#include "yunreal/asset/shader_compiler.hpp"
 #include "yunreal/core/log.hpp"
 #include "yunreal/platform/window.hpp"
 #include "yunreal/runtime/engine_runtime.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <filesystem>
 #include <glaze/glaze.hpp>
 #include <iostream>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <system_error>
@@ -41,6 +44,13 @@ struct HeadlessRunSummary {
     /// Wall time of each loop iteration (simulation + render), warm-up frames excluded.
     ai_bridge::FrameTimeStats frame_ms;
     f64 hitch_percent = 0.0;
+    /// Phase G4-c: what the run rendered with.
+    std::string adapter;
+    std::string quality;
+    std::string gi;
+    u32 render_width = 0;
+    u32 render_height = 0;
+    u32 shader_permutations = 0;
 };
 
 } // namespace player_detail
@@ -52,6 +62,27 @@ namespace {
 }
 
 } // namespace
+
+void apply_start_quality(const PlayerOptions& opts, const PlayerHostServices* host, runtime::EngineRuntime& runtime,
+                         bool windowed) {
+    using Q = runtime::QualityPreset;
+    std::string name = opts.quality;
+    if (windowed && name == "auto") name.clear();
+    if (name.empty() && !windowed) return;
+    if (name.empty() && host && host->store) {
+        if (const auto saved = host->store->get_setting("video.graphics_preset")) {
+            std::string value;
+            if (!glz::read_json(value, *saved)) {
+                std::ranges::transform(value, std::back_inserter(name), [](char c) { return static_cast<char>(std::tolower(static_cast<unsigned char>(c))); });
+            }
+        }
+    }
+    Q preset = runtime.graphics_status().recommended;
+    for (const Q q : {Q::Low, Q::Medium, Q::High, Q::Ultra}) {
+        if (runtime::to_string(q) == name) preset = q;
+    }
+    runtime.set_quality_preset(preset);
+}
 
 runtime::RuntimeConfig make_runtime_config(const PlayerOptions& opts,
                                            bool headless,
@@ -75,6 +106,10 @@ runtime::RuntimeConfig make_runtime_config(const PlayerOptions& opts,
     cfg.enable_meshlets = has_aov(opts.aovs, "meshlet_id") || has_aov(opts.aovs, "overdraw");
     cfg.enable_rt_gi = opts.enable_rt_gi || has_aov(opts.aovs, "gi_irradiance");
     cfg.rt_gi_half_res = opts.rt_gi_half_res;
+    cfg.force_no_rt = opts.force_no_rt;
+    cfg.allow_emulated_rt = opts.allow_emulated_rt;
+    cfg.render_scale = opts.render_scale;
+    cfg.dynamic_resolution_ms = opts.dynamic_res_ms;
     cfg.enable_particles = true;
     cfg.enable_hot_reload = !headless;
     cfg.asset_hot_reload_debounce_ms = headless ? 0u : opts.hot_reload_ms;
@@ -108,6 +143,7 @@ int run_headless(const PlayerOptions& opts, PlayerHostServices& host) {
         return 1;
     }
 
+    apply_start_quality(opts, &host, runtime, false);
     attach_host_services(host, runtime, opts.fixed_dt); // before onInit runs
     if (auto r = runtime.load_scene_file(scene_path); !r) {
         std::cerr << "Error: failed to load scene '" << opts.scene_path
@@ -276,6 +312,13 @@ int run_headless(const PlayerOptions& opts, PlayerHostServices& host) {
         summary.validation_errors = dev->validation_error_count();
         summary.validation_layer_active = dev->validation_layer_active();
     }
+    const runtime::GraphicsStatus graphics = runtime.graphics_status();
+    summary.adapter = graphics.adapter;
+    summary.quality = runtime::to_string(graphics.quality);
+    summary.gi = graphics.gi;
+    summary.render_width = graphics.render_width;
+    summary.render_height = graphics.render_height;
+    summary.shader_permutations = asset::shader_permutation_stats().total;
     runtime.shutdown();
 
     std::string summary_json;
@@ -293,6 +336,8 @@ int run_mcp_server(const PlayerOptions& opts) {
                   << r.error().message << '\n';
         return 1;
     }
+
+    apply_start_quality(opts, nullptr, runtime, false);
 
     const std::filesystem::path scene_path = resolve_repo_or_existing_path(opts.scene_path);
     std::error_code ec;

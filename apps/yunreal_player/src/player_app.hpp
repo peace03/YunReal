@@ -11,6 +11,11 @@ struct PlayerHostServices;
 [[nodiscard]] int run_player_app(const PlayerOptions& options);
 
 /// Shared by the headless, MCP and windowed runs (player_app.cpp).
+/// Phase G4-c start-up preset: --quality, else (windowed) the saved video.graphics_preset, else the
+/// adapter's tier; headless / MCP runs stay at High unless --quality says otherwise.
+void apply_start_quality(const PlayerOptions& opts, const PlayerHostServices* host, runtime::EngineRuntime& runtime,
+                         bool windowed);
+
 [[nodiscard]] runtime::RuntimeConfig make_runtime_config(const PlayerOptions& opts,
                                                          bool headless,
                                                          platform::IWindow* window,

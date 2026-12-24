@@ -13,6 +13,8 @@
 #include "yunreal/render/pbr_passes.hpp"
 #include "yunreal/render/postfx_passes.hpp"
 #include "yunreal/render/render_graph.hpp"
+#include "yunreal/render/scalability.hpp"
+#include "yunreal/render/spatial_upscaler.hpp"
 #include "yunreal/scene/scene_authoring.hpp"
 #include "yunreal/sequencer/sequence_player.hpp"
 
@@ -385,14 +387,22 @@ struct EngineRuntime::Impl {
     bool meshlet_initialized = false;
     render::RtGiPipeline rt_gi_pipeline;
     bool rt_gi_initialized = false;
-    /// RT-GI was started (acceleration structures only) for a WaterSurface in "rt" reflection mode
-    /// or for the 2026 lighting (probe GI / many lights).
-    bool rt_gi_water_only = false;
-    bool rt_gi_water_failed = false;
+    /// What rt_gi_pipeline was started for. AccelOnly: acceleration structures for a WaterSurface in
+    /// "rt" reflection mode or the 2026 lighting (probe GI / many lights). Full: --rt-gi.
+    enum class RtSceneMode : u8 { Off, AccelOnly, Full, FullHalfRes };
+    RtSceneMode rt_scene_mode = RtSceneMode::Off;
+    bool rt_scene_failed = false;
+    [[nodiscard]] Result<void> initialize_rt_scene(RtSceneMode mode);
+    /// Phase G4-c: compute BVH the probe GI traces when the device has no ray query.
+    render::SoftRayScene soft_scene;
+    u32 logged_soft_triangles = 0;
+    bool warned_no_many_lights = false;
+    [[nodiscard]] bool software_rt_active() const noexcept;
+    void update_soft_scene(std::span<const render::SoftRayInstance> draws, const std::array<f32, 3>& camera);
     /// 2026 lighting (runtime_rt_lighting.cpp): probe GI + ReSTIR DI, started on first use.
     render::RtLightingPipeline rt_lighting;
     bool rt_lighting_wanted = false; ///< the PostProcessVolume asks for probe GI or many lights this frame
-    bool rt_lighting_failed = false; ///< no ray query / init failed (warned once): features stay off
+    bool rt_lighting_failed = false; ///< init failed (warned once): features stay off
     /// Lighting inputs of this frame's deferred pass ({} = off); needs the frame's RT draws.
     [[nodiscard]] render::PbrExternalLighting prepare_rt_lighting(const ecs::PostProcessVolume& vol,
                                                                   const render::IblResources& env, bool has_rt_draws);
@@ -784,10 +794,12 @@ struct EngineRuntime::Impl {
     /// Passes every visible WaterSurface (oceans first, at most render::kMaxWaterBodies) to the PBR
     /// pipeline (none without one); call per frame.
     void update_water_render();
-    /// G06: starts an acceleration-structure-only RT-GI pipeline while any visible WaterSurface
-    /// uses reflection_mode "rt" (ray query required; --rt-gi already provides it) and stops it
-    /// again afterwards. Call per frame before collecting RT draws.
-    void update_water_rt_scene();
+    /// G06 / G4-c: picks this frame's RT scene mode (starts / stops rt_gi_pipeline) and sets
+    /// rt_lighting_wanted; may turn `volume`'s probe GI on as the --rt-gi fallback. Call per frame
+    /// before collecting RT draws.
+    void update_rt_scene(ecs::PostProcessVolume& volume);
+    u32 logged_render_width = 0; ///< last "Render resolution" log line
+    QualityPreset logged_quality = QualityPreset::High;
     /// ECR-G09: passes every visible Decal to the PBR "decals" pass (runtime_decal.cpp); per frame.
     void update_decal_render();
     /// Item 176 light shaft cards (runtime_decal.cpp): sun-scaled beams for the "light_shafts" pass.
@@ -842,6 +854,20 @@ struct EngineRuntime::Impl {
     /// accessibility.motion_blur = false: forces PostProcessVolume::motion_blur_enabled off.
     bool motion_blur_allowed = true;
     QualityPreset quality_preset = QualityPreset::High;
+    /// Phase G4-c (runtime_scalability.cpp).
+    render::HardwareProfile hardware;
+    render::DynamicResolution dynamic_resolution;
+    bool dynamic_resolution_active = false;
+    bool render_scaling_allowed = true;
+    bool full_resolution_capture = false; ///< a capture reads internal targets: render at its size
+    u32 render_width = 0;                 ///< internal size of the current frame
+    u32 render_height = 0;
+    render::SpatialUpscaler upscaler;
+    bool upscaled_frame = false; ///< "lit" of the last frame is the upscaler's output
+    [[nodiscard]] GraphicsStatus graphics_status() const;
+    [[nodiscard]] f32 next_render_scale();
+    [[nodiscard]] Result<void> begin_frame_scaling();
+    [[nodiscard]] Result<void> upscale_frame();
     /// Overrides the authored volume / sun of this frame (High changes nothing).
     static void apply_quality_preset(QualityPreset preset, ecs::PostProcessVolume& volume, ecs::DirectionalLight& sun);
     /// Invalid handle when the image cannot be loaded (the PBR pass then uses its fallback).

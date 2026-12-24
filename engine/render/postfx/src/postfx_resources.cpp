@@ -350,6 +350,8 @@ void destroy_size_dependent_resources(rhi::IRhiDevice& device, PostFxState& impl
 
 void destroy_all_resources(rhi::IRhiDevice& device, PostFxState& impl) {
     destroy_size_dependent_resources(device, impl);
+    safe_destroy_tex(device, impl.taa_carry);
+    impl.taa_carry_pending = false;
 
     safe_destroy_tex(device, impl.froxel_scatter);
     safe_destroy_tex(device, impl.froxel_integrated);

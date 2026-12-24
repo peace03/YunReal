@@ -158,7 +158,7 @@ Result<void> PostFxPipeline::register_with_rdg(RenderGraph& graph,
     const RunFn taa = [](PostFxPipeline& p, rhi::IRhiDevice& d, rhi::IRhiCommandList& c,
                          const PostFxSettings& s, const PostFxInputs& i) -> Result<void> {
         if (!s.volume.taa_enabled) {
-            p.impl_->taa_has_history = false; // re-enabling must not blend a long-stale history
+            p.impl_->taa_has_history = p.impl_->taa_carry_pending = false; // re-enabling must not blend a long-stale history
             return {};
         }
         return p.execute_taa(d, c, s, i);

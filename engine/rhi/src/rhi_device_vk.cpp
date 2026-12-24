@@ -203,6 +203,12 @@ RhiDeviceVk::~RhiDeviceVk() {
     }
 }
 
+bool is_emulated_ray_tracing(u32 vendor_id, std::string_view adapter_name) noexcept {
+    if (vendor_id != 0x10DEu || adapter_name.find("RTX") != std::string_view::npos) return false;
+    constexpr std::string_view kNoRtUnits[] = {"GTX", "GeForce MX", "TITAN X", "TITAN V", "Quadro P", "Quadro GV"};
+    return std::ranges::any_of(kNoRtUnits, [&](std::string_view n) { return adapter_name.find(n) != std::string_view::npos; });
+}
+
 Result<void> RhiDeviceVk::initialize() {
     if (desc_.enable_validation) {
         // vk-bootstrap silently drops a requested validation layer the loader cannot find (e.g. an
@@ -337,7 +343,11 @@ Result<void> RhiDeviceVk::initialize() {
             caps_.mesh_shaders_supported = phys_device.enable_extension_features_if_present(mesh_feat);
         }
     }
-    if (desc_.prefer_ray_query) {
+    caps_.vendor_id = phys_device.properties.vendorID;
+    caps_.integrated_gpu = phys_device.properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;
+    const bool emulated_rt = is_emulated_ray_tracing(caps_.vendor_id, phys_device.name);
+    caps_.ray_query_emulated = emulated_rt && phys_device.is_extension_present(VK_KHR_RAY_QUERY_EXTENSION_NAME);
+    if (desc_.prefer_ray_query && (!emulated_rt || desc_.allow_emulated_ray_query)) {
         if (phys_device.is_extension_present(VK_KHR_RAY_QUERY_EXTENSION_NAME) &&
             phys_device.is_extension_present(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME) &&
             phys_device.is_extension_present(VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME) &&
@@ -594,7 +604,8 @@ Result<BufferHandle> RhiDeviceVk::create_buffer(const BufferDesc& desc) {
     nvrhi_desc.canHaveRawViews = desc.storage_buffer;
     nvrhi_desc.canHaveUAVs = desc.storage_buffer;
     nvrhi_desc.isDrawIndirectArgs = desc.indirect_buffer;
-    nvrhi_desc.isAccelStructBuildInput = desc.accel_struct_build_input;
+    // Without the extension the usage flag is invalid (VUID-VkBufferCreateInfo-None-09499).
+    nvrhi_desc.isAccelStructBuildInput = desc.accel_struct_build_input && caps_.ray_query_supported;
     nvrhi_desc.cpuAccess = desc.cpu_readable ? nvrhi::CpuAccessMode::Read : nvrhi::CpuAccessMode::None;
     nvrhi_desc.debugName = desc.debug_name;
     nvrhi_desc.initialState =

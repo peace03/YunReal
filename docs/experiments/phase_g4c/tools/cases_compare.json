@@ -1,0 +1,329 @@
+[
+ {
+  "name": "arena_rt",
+  "scene": "samples/03_vertical_slice/scenes/arena.yun.scene.json",
+  "flags": [
+   "--rt-gi"
+  ],
+  "profile": 120,
+  "warmup": 90
+ },
+ {
+  "name": "arena_nort",
+  "scene": "samples/03_vertical_slice/scenes/arena.yun.scene.json",
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt"
+  ],
+  "profile": 120,
+  "warmup": 90
+ },
+ {
+  "name": "lab_rt",
+  "scene": "docs/experiments/lighting_2026/scenes/lighting_lab.yun.scene.json",
+  "flags": [
+   "--rt-gi"
+  ],
+  "profile": 120,
+  "warmup": 90
+ },
+ {
+  "name": "lab_nort",
+  "scene": "docs/experiments/lighting_2026/scenes/lighting_lab.yun.scene.json",
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt"
+  ],
+  "profile": 120,
+  "warmup": 90
+ },
+ {
+  "name": "skyline_rt",
+  "scene": "samples/skyline42/skyline42_g2c.yun.scene.json",
+  "flags": [
+   "--rt-gi"
+  ],
+  "profile": 120,
+  "warmup": 90
+ },
+ {
+  "name": "skyline_nort",
+  "scene": "samples/skyline42/skyline42_g2c.yun.scene.json",
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt"
+  ],
+  "profile": 120,
+  "warmup": 90
+ },
+ {
+  "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+  "name": "cabin_rt",
+  "flags": [
+   "--rt-gi"
+  ],
+  "profile": 120,
+  "warmup": 90
+ },
+ {
+  "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+  "name": "cabin_nort",
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt"
+  ],
+  "profile": 120,
+  "warmup": 90
+ },
+ {
+  "name": "lab_gi_hw",
+  "scene": "docs/experiments/lighting_2026/scenes/lighting_lab.yun.scene.json",
+  "steps": [
+   {
+    "tool": "scene.patch",
+    "args": {
+     "patch": [
+      {
+       "op": "replace",
+       "path": "/entities/5/components/PostProcessVolume/probe_gi_enabled",
+       "value": true
+      }
+     ]
+    }
+   }
+  ],
+  "flags": [],
+  "profile": 120,
+  "warmup": 90
+ },
+ {
+  "name": "lab_gi_sw",
+  "scene": "docs/experiments/lighting_2026/scenes/lighting_lab.yun.scene.json",
+  "steps": [
+   {
+    "tool": "scene.patch",
+    "args": {
+     "patch": [
+      {
+       "op": "replace",
+       "path": "/entities/5/components/PostProcessVolume/probe_gi_enabled",
+       "value": true
+      }
+     ]
+    }
+   }
+  ],
+  "flags": [
+   "--force-no-rt"
+  ],
+  "profile": 120,
+  "warmup": 90
+ },
+ {
+  "name": "lab_rt_low",
+  "scene": "docs/experiments/lighting_2026/scenes/lighting_lab.yun.scene.json",
+  "flags": [
+   "--rt-gi",
+   "--quality",
+   "low"
+  ],
+  "profile": 120,
+  "warmup": 90
+ },
+ {
+  "name": "lab_nort_low",
+  "scene": "docs/experiments/lighting_2026/scenes/lighting_lab.yun.scene.json",
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "low"
+  ],
+  "profile": 120,
+  "warmup": 90
+ },
+ {
+  "name": "lab_rt_medium",
+  "scene": "docs/experiments/lighting_2026/scenes/lighting_lab.yun.scene.json",
+  "flags": [
+   "--rt-gi",
+   "--quality",
+   "medium"
+  ],
+  "profile": 120,
+  "warmup": 90
+ },
+ {
+  "name": "lab_nort_medium",
+  "scene": "docs/experiments/lighting_2026/scenes/lighting_lab.yun.scene.json",
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "medium"
+  ],
+  "profile": 120,
+  "warmup": 90
+ },
+ {
+  "name": "lab_rt_high",
+  "scene": "docs/experiments/lighting_2026/scenes/lighting_lab.yun.scene.json",
+  "flags": [
+   "--rt-gi",
+   "--quality",
+   "high"
+  ],
+  "profile": 120,
+  "warmup": 90
+ },
+ {
+  "name": "lab_nort_high",
+  "scene": "docs/experiments/lighting_2026/scenes/lighting_lab.yun.scene.json",
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "high"
+  ],
+  "profile": 120,
+  "warmup": 90
+ },
+ {
+  "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+  "name": "cabin_rt_low",
+  "flags": [
+   "--rt-gi",
+   "--quality",
+   "low"
+  ],
+  "profile": 120,
+  "warmup": 90
+ },
+ {
+  "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+  "name": "cabin_nort_low",
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "low"
+  ],
+  "profile": 120,
+  "warmup": 90
+ },
+ {
+  "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+  "name": "cabin_rt_medium",
+  "flags": [
+   "--rt-gi",
+   "--quality",
+   "medium"
+  ],
+  "profile": 120,
+  "warmup": 90
+ },
+ {
+  "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+  "name": "cabin_nort_medium",
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "medium"
+  ],
+  "profile": 120,
+  "warmup": 90
+ },
+ {
+  "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+  "name": "cabin_rt_high",
+  "flags": [
+   "--rt-gi",
+   "--quality",
+   "high"
+  ],
+  "profile": 120,
+  "warmup": 90
+ },
+ {
+  "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+  "name": "cabin_nort_high",
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "high"
+  ],
+  "profile": 120,
+  "warmup": 90
+ },
+ {
+  "name": "arena_rt_low",
+  "scene": "samples/03_vertical_slice/scenes/arena.yun.scene.json",
+  "flags": [
+   "--rt-gi",
+   "--quality",
+   "low"
+  ],
+  "profile": 120,
+  "warmup": 90
+ },
+ {
+  "name": "arena_nort_low",
+  "scene": "samples/03_vertical_slice/scenes/arena.yun.scene.json",
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "low"
+  ],
+  "profile": 120,
+  "warmup": 90
+ },
+ {
+  "name": "arena_rt_medium",
+  "scene": "samples/03_vertical_slice/scenes/arena.yun.scene.json",
+  "flags": [
+   "--rt-gi",
+   "--quality",
+   "medium"
+  ],
+  "profile": 120,
+  "warmup": 90
+ },
+ {
+  "name": "arena_nort_medium",
+  "scene": "samples/03_vertical_slice/scenes/arena.yun.scene.json",
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "medium"
+  ],
+  "profile": 120,
+  "warmup": 90
+ },
+ {
+  "name": "arena_rt_high",
+  "scene": "samples/03_vertical_slice/scenes/arena.yun.scene.json",
+  "flags": [
+   "--rt-gi",
+   "--quality",
+   "high"
+  ],
+  "profile": 120,
+  "warmup": 90
+ },
+ {
+  "name": "arena_nort_high",
+  "scene": "samples/03_vertical_slice/scenes/arena.yun.scene.json",
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "high"
+  ],
+  "profile": 120,
+  "warmup": 90
+ }
+]

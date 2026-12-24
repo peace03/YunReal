@@ -1,6 +1,7 @@
 #include "postfx_internal.hpp"
 
 #include <memory>
+#include <utility>
 
 namespace yr::render {
 
@@ -38,7 +39,7 @@ Result<void> PostFxPipeline::initialize(rhi::IRhiDevice& device, u32 width, u32 
     return {};
 }
 
-Result<void> PostFxPipeline::resize(rhi::IRhiDevice& device, u32 width, u32 height) {
+Result<void> PostFxPipeline::resize(rhi::IRhiDevice& device, u32 width, u32 height, bool keep_history) {
     if (!impl_ || !impl_->initialized) {
         return make_error(ErrorCode::InvalidArgument, "PostFxPipeline must be initialized before resize.");
     }
@@ -56,6 +57,14 @@ Result<void> PostFxPipeline::resize(rhi::IRhiDevice& device, u32 width, u32 heig
     }
 
     device.wait_idle();
+    if (impl_->taa_carry.is_valid()) device.destroy_texture(impl_->taa_carry);
+    impl_->taa_carry = {};
+    impl_->taa_carry_pending = keep_history && impl_->taa_has_history;
+    if (impl_->taa_carry_pending) {
+        impl_->taa_carry = std::exchange(impl_->taa_history[impl_->taa_last_output_index], {});
+        impl_->taa_carry_width = impl_->width;
+        impl_->taa_carry_height = impl_->height;
+    }
     postfx_detail::destroy_size_dependent_resources(device, *impl_);
     impl_->hdr_work = candidate.hdr_work;
     impl_->ldr_work = candidate.ldr_work;
@@ -77,6 +86,7 @@ Result<void> PostFxPipeline::resize(rhi::IRhiDevice& device, u32 width, u32 heig
 void PostFxPipeline::reset_history() noexcept {
     if (impl_) {
         impl_->taa_has_history = false;
+        impl_->taa_carry_pending = false;
         impl_->ae_has_history = false;
         impl_->clouds.has_history = false;
     }

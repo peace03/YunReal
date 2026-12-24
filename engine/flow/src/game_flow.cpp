@@ -788,6 +788,16 @@ void GameFlowStack::sync_data_model() {
     ui_->bind_string("flow", "res_label", std::to_string(s.width) + " x " + std::to_string(s.height));
     ui_->bind_string("flow", "window_mode_label", window_mode_str(s.window_mode));
     ui_->bind_string("flow", "preset_label", std::string(graphics_preset_name(s.graphics_preset)));
+    {
+        constexpr std::array<std::string_view, 4> kHints{"settings.preset_low", "settings.preset_medium",
+                                                         "settings.preset_high", "settings.preset_ultra"};
+        ui_->bind_string("flow", "preset_hint", ui_->translate(kHints[static_cast<usize>(s.graphics_preset) % 4u]));
+        ui_->bind_string("flow", "adapter_label",
+                         profile_.adapter_label.empty()
+                             ? std::string(" ")
+                             : profile_.adapter_label + "  |  " + ui_->translate("settings.recommended") + " " +
+                                   std::string(graphics_preset_name(profile_.recommended_preset)));
+    }
     ui_->bind_string("flow", "master_vol_label", pct_str(s.master_volume));
     ui_->bind_string("flow", "music_vol_label", pct_str(s.music_volume));
     ui_->bind_string("flow", "subtitles_label", s.subtitles_enabled ? "ON" : "OFF");

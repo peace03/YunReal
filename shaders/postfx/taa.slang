@@ -8,8 +8,8 @@ cbuffer TaaConstants {
     uint has_history;
     float jitter_x;
     float jitter_y;
-    float _pad0;
-    float _pad1;
+    float history_width; // differs from width for one frame after a dynamic resolution change
+    float history_height;
 };
 
 [[vk::binding(1, 0)]]
@@ -147,7 +147,7 @@ void cs_taa(uint3 gid : SV_DispatchThreadID) {
         return;
     }
 
-    float3 history_rgb = sanitize_hdr(sample_history_catmull_rom(prev_uv, screen_size));
+    float3 history_rgb = sanitize_hdr(sample_history_catmull_rom(prev_uv, float2(history_width, history_height)));
     float3 history_ycocg = rgb_to_ycocg(history_rgb);
     float3 clamped_ycocg = clamp(history_ycocg, clamp_min, clamp_max);
     float3 clamped_history = ycocg_to_rgb(clamped_ycocg);

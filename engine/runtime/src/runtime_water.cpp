@@ -69,38 +69,6 @@ render::PbrWaterData water_render_data(const ecs::WaterSurface& s, f32 time_seco
 
 } // namespace detail
 
-void EngineRuntime::Impl::update_water_rt_scene() {
-#ifdef YR_RUNTIME_HAS_PHASE3
-    if (!device) {
-        return;
-    }
-    bool wants = false;
-    world.raw().each([&](const ecs::WaterSurface& w) { wants = wants || (w.visible && w.reflection_mode == "rt"); });
-    wants = wants || rt_lighting_wanted; // 2026 lighting traces the same acceleration structures
-    if (rt_gi_water_only && !wants) {
-        rt_gi_pipeline.destroy(*device); // waits for the GPU; only on a mode/scene switch
-        rt_gi_initialized = false;
-        rt_gi_water_only = false;
-        return;
-    }
-    if (!wants || rt_gi_initialized || rt_gi_water_failed || !device->capabilities().ray_query_supported) {
-        return; // no ray query: the water warns once and renders "rt" as "ssr"
-    }
-    if (auto r = rt_gi_pipeline.initialize(*device, {.enable_shadows = false,
-                                                     .enable_reflections = false,
-                                                     .enable_diffuse_gi = false,
-                                                     .reversed_z = true});
-        !r) {
-        log_warn("RT scene setup failed (water rt reflection uses ssr, probe GI / many lights stay off): " +
-                 r.error().message);
-        rt_gi_water_failed = true;
-        return;
-    }
-    rt_gi_initialized = true;
-    rt_gi_water_only = true;
-#endif
-}
-
 void EngineRuntime::Impl::update_water_render() {
     // Every visible body: unbounded oceans first (the primary body drives shore wetness/caustics),
     // then bounded lakes/pools, each in entity order.

@@ -7,6 +7,7 @@
 #include <functional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace yr::rhi {
@@ -156,7 +157,7 @@ struct BufferDesc {
     bool storage_buffer = false;
     bool cpu_readable = false;
     bool indirect_buffer = false;          ///< Usable as draw/dispatch indirect argument buffer.
-    bool accel_struct_build_input = false; ///< Usable as BLAS vertex/index build input.
+    bool accel_struct_build_input = false; ///< Usable as BLAS vertex/index build input (ignored without ray query).
     std::string debug_name;
 };
 
@@ -209,7 +210,16 @@ struct DeviceCapabilities {
     /// Phase G4-a: VK_EXT_memory_decompression reported by the physical device (informational).
     bool memory_decompression_ext_available = false;
     u64 max_decompression_indirect_count = 0;
+    u32 vendor_id = 0;           ///< PCI vendor (0x10DE NVIDIA, 0x1002 AMD, 0x8086 Intel)
+    bool integrated_gpu = false; ///< shares system memory: dedicated_vram_bytes is not dedicated
+    /// Phase G4-c: the driver exposes ray query but runs it on shader cores (no RT units), so it was
+    /// left off (RhiDeviceDesc::allow_emulated_ray_query keeps it).
+    bool ray_query_emulated = false;
 };
+
+/// Phase G4-c: true for the adapters whose driver exposes the ray tracing extensions without RT
+/// hardware (NVIDIA Pascal / Volta / Turing GTX, TITAN X / V, Quadro P / GV).
+[[nodiscard]] bool is_emulated_ray_tracing(u32 vendor_id, std::string_view adapter_name) noexcept;
 
 struct ShaderDesc {
     ShaderStage stage = ShaderStage::Vertex;

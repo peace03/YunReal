@@ -156,6 +156,12 @@ struct PostFxState {
     u32 taa_write_index = 0;
     u32 taa_last_output_index = 0;
     bool taa_has_history = false;
+    /// History of the size before a resize(keep_history), read by the next TAA pass. Kept until the
+    /// next resize, which waits for the GPU.
+    rhi::TextureHandle taa_carry{};
+    u32 taa_carry_width = 0;
+    u32 taa_carry_height = 0;
+    bool taa_carry_pending = false;
 
     std::array<rhi::TextureHandle, kBloomMipCount> bloom_down_mips{};
     std::array<rhi::TextureHandle, kBloomMipCount - 1> bloom_up_mips{};

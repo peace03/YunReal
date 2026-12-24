@@ -1,0 +1,28 @@
+[
+ {
+  "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+  "name": "cabin_dyn8",
+  "flags": [
+   "--rt-gi",
+   "--quality",
+   "high",
+   "--dynamic-res",
+   "8"
+  ],
+  "profile": 300,
+  "warmup": 1,
+  "aovs": []
+ },
+ {
+  "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+  "name": "cabin_dyn_off",
+  "flags": [
+   "--rt-gi",
+   "--quality",
+   "high"
+  ],
+  "profile": 300,
+  "warmup": 1,
+  "aovs": []
+ }
+]

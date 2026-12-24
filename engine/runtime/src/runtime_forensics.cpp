@@ -224,8 +224,8 @@ Result<void> EngineRuntime::Impl::register_forensic_passes(render::RenderGraph& 
     fr.pass_stats = {};
     flecs::world& w = world.raw();
     forensics::ForensicFrame frame{.camera = camera, .time_s = adapt_time_seconds};
-    frame.camera.width = config.width;
-    frame.camera.height = config.height;
+    frame.camera.width = render_width;
+    frame.camera.height = render_height;
 
     // Scan: first enabled ForensicScan; targets are revealed once the wave passed their centre.
     std::optional<ecs::ForensicScan> scan;

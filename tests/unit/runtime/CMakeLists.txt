@@ -4,6 +4,7 @@ add_executable(yr_runtime_tests
     test_runtime_hdri.cpp
     test_runtime_instancing.cpp
     test_runtime_rt_gi.cpp
+    test_runtime_scalability.cpp
     test_runtime_emissive_glass.cpp
     test_runtime_forensics.cpp
     test_runtime_narrative.cpp

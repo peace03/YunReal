@@ -1,0 +1,496 @@
+[
+ {
+  "name": "far_props_impostor",
+  "scene": "docs/experiments/cheap_fake_rendering/scenes/far_props_impostor.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "low"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "far_props_mesh",
+  "scene": "docs/experiments/cheap_fake_rendering/scenes/far_props_mesh.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "medium"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "fx_fire20_flipbook",
+  "scene": "docs/experiments/cheap_fake_rendering/scenes/fx_fire20_flipbook.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "high"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "fx_fire_flipbook",
+  "scene": "docs/experiments/cheap_fake_rendering/scenes/fx_fire_flipbook.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "low"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "fx_fire_particles",
+  "scene": "docs/experiments/cheap_fake_rendering/scenes/fx_fire_particles.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "medium"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "fx_smoke8",
+  "scene": "docs/experiments/cheap_fake_rendering/scenes/fx_smoke8.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "high"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "ocean_after",
+  "scene": "docs/experiments/fft_ocean/ocean_after.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "low"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "ocean_before",
+  "scene": "docs/experiments/fft_ocean/ocean_before.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "medium"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "lighting_lab",
+  "scene": "docs/experiments/lighting_2026/scenes/lighting_lab.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "high"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "e4_none",
+  "scene": "docs/experiments/phase_e4/scenes/e4_none.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "low"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "e4_one",
+  "scene": "docs/experiments/phase_e4/scenes/e4_one.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "medium"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "e4_ten",
+  "scene": "docs/experiments/phase_e4/scenes/e4_ten.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "high"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "e4_trio",
+  "scene": "docs/experiments/phase_e4/scenes/e4_trio.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "low"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "e4_trio_converted",
+  "scene": "docs/experiments/phase_e4/scenes/e4_trio_converted.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "medium"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "noon_at_the_dry_gate",
+  "scene": "docs/experiments/phase_f2b/slices/desert_ruins/noon_at_the_dry_gate.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "high"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "lighthouse_in_the_fog",
+  "scene": "docs/experiments/phase_f2b/slices/fog_lighthouse/lighthouse_in_the_fog.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "low"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "flooding_engine_room",
+  "scene": "docs/experiments/phase_f2b/slices/sub_engine_room/flooding_engine_room.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "medium"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "forest_cabin",
+  "scene": "docs/experiments/prompt_to_scene/scene_b/forest_cabin.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "high"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "forest_cabin_final",
+  "scene": "docs/experiments/prompt_to_scene/scene_b/forest_cabin_final.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "low"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "forest_cabin_d12",
+  "scene": "docs/experiments/prompt_to_scene/scene_d/forest_cabin_d12.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "medium"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "pbr_spheres",
+  "scene": "samples/01_pbr_gallery/pbr_spheres.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "high"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "arena",
+  "scene": "samples/03_vertical_slice/scenes/arena.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "low"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "sound_cues",
+  "scene": "samples/audio/sound_cues.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "medium"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "skyline42_d1a",
+  "scene": "samples/skyline42/skyline42_d1a.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "high"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "skyline42_d1c",
+  "scene": "samples/skyline42/skyline42_d1c.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "low"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "skyline42_d1c_base",
+  "scene": "samples/skyline42/skyline42_d1c_base.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "medium"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "skyline42_d1c_off",
+  "scene": "samples/skyline42/skyline42_d1c_off.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "high"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "skyline42_d1d",
+  "scene": "samples/skyline42/skyline42_d1d.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "low"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "skyline42_d1d_base",
+  "scene": "samples/skyline42/skyline42_d1d_base.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "medium"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "skyline42_d1d_off",
+  "scene": "samples/skyline42/skyline42_d1d_off.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "high"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "skyline42_f2a_face",
+  "scene": "samples/skyline42/skyline42_f2a_face.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "low"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "skyline42_g2c",
+  "scene": "samples/skyline42/skyline42_g2c.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "medium"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "skyline42_pose",
+  "scene": "samples/skyline42/skyline42_pose.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "high"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "elevator_deck_a",
+  "scene": "samples/upsilon/elevator_deck_a.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "low"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "elevator_deck_b",
+  "scene": "samples/upsilon/elevator_deck_b.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "medium"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "upsilon_core",
+  "scene": "samples/upsilon/upsilon_core.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "high"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "upsilon_v2",
+  "scene": "samples/upsilon/upsilon_v2.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "low"
+  ],
+  "width": 1280,
+  "height": 720
+ },
+ {
+  "name": "upsilon_v3",
+  "scene": "samples/upsilon/upsilon_v3.yun.scene.json",
+  "frames": 24,
+  "flags": [
+   "--rt-gi",
+   "--force-no-rt",
+   "--quality",
+   "medium"
+  ],
+  "width": 1280,
+  "height": 720
+ }
+]

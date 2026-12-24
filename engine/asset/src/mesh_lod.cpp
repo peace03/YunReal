@@ -60,4 +60,24 @@ MeshLods generate_mesh_lods(const MeshAsset& mesh, const MeshLodDesc& desc) {
     return out;
 }
 
+std::vector<u32> simplify_indices(const MeshAsset& mesh, u32 max_triangles) {
+    const usize target = usize{max_triangles} * 3u;
+    const usize count = mesh.indices.size() / 3u * 3u;
+    if (count <= target || mesh.vertices.empty() ||
+        std::ranges::any_of(mesh.indices, [&](u32 i) { return i >= mesh.vertices.size(); })) {
+        return mesh.indices;
+    }
+    const f32* positions = mesh.vertices.front().position.data();
+    std::vector<u32> out(count);
+    out.resize(meshopt_simplify(out.data(), mesh.indices.data(), count, positions, mesh.vertices.size(), sizeof(Vertex),
+                                target, 0.05f, 0u, nullptr));
+    if (out.size() > target + target / 4u) {
+        std::vector<u32> sloppy(count);
+        sloppy.resize(meshopt_simplifySloppy(sloppy.data(), mesh.indices.data(), count, positions, mesh.vertices.size(),
+                                             sizeof(Vertex), target, 1.0f, nullptr));
+        if (!sloppy.empty()) out = std::move(sloppy);
+    }
+    return out;
+}
+
 } // namespace yr::asset

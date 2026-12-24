@@ -3,6 +3,7 @@
 // sampled frames (YR_PROFILE_SCOPE zones).
 #include "runtime_internal.hpp"
 
+#include "yunreal/asset/shader_compiler.hpp"
 #include "yunreal/core/heap_stats.hpp"
 #include "yunreal/core/profile.hpp"
 
@@ -134,6 +135,14 @@ Result<ai_bridge::FrameReport> EngineRuntime::Impl::profile_frame_internal(
     report.validation_errors = latest.validation_errors;
     report.validation_layer_active = device && device->validation_layer_active();
     report.passes = last_pass_reports;
+    const GraphicsStatus graphics = graphics_status();
+    report.render_width = graphics.render_width;
+    report.render_height = graphics.render_height;
+    report.quality = to_string(graphics.quality);
+    report.gi = graphics.gi;
+    report.adapter = graphics.adapter;
+    report.shader_permutations = asset::shader_permutation_stats().total;
+    report.resolution_changes = graphics.resolution_changes;
     report.foliage = latest.foliage;
     report.grass = latest.grass;
     report.frames_sampled = stats.frames_sampled;

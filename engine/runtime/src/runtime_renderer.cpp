@@ -625,7 +625,8 @@ Result<void> EngineRuntime::Impl::initialize_gpu() {
         .enable_validation = config.enable_validation,
         .enable_gpu_timestamps = config.enable_gpu_timestamps,
         .prefer_mesh_shaders = true,
-        .prefer_ray_query = true,
+        .prefer_ray_query = !config.force_no_rt,
+        .allow_emulated_ray_query = config.allow_emulated_rt,
         .window = config.window,
         .pipeline_cache_dir = detail::resolve_pipeline_cache_dir(config.pipeline_cache_dir),
         .compute_pipeline_journal = config.compute_pipeline_journal,
@@ -634,6 +635,9 @@ Result<void> EngineRuntime::Impl::initialize_gpu() {
         return std::unexpected(dev_res.error());
     }
     device = std::move(*dev_res);
+    hardware = render::classify_hardware(device->capabilities());
+    log_info("Graphics tier " + std::string(render::to_string(hardware.tier)) + ": " + hardware.reason +
+             (config.force_no_rt ? " (--force-no-rt)" : ""));
 
     rdg_json_path =
         config.shader_root.empty()
@@ -684,13 +688,9 @@ Result<void> EngineRuntime::Impl::initialize_gpu() {
         meshlet_initialized = true;
     }
     if (config.enable_rt_gi && device->capabilities().ray_query_supported) {
-        if (auto r = rt_gi_pipeline.initialize(*device, {.enable_shadows = false, // rt_composite never blends rt_shadows (CSM covers it)
-                                         .half_res_trace = config.rt_gi_half_res,
-                                         .reversed_z = true});
-            !r) {
+        if (auto r = initialize_rt_scene(config.rt_gi_half_res ? RtSceneMode::FullHalfRes : RtSceneMode::Full); !r) {
             return r;
         }
-        rt_gi_initialized = true;
     }
 #endif
 
@@ -777,12 +777,15 @@ void EngineRuntime::Impl::shutdown_gpu() {
     weather_particles_failed = false;
     rt_lighting.destroy(*device);
     rt_lighting_failed = false;
+    soft_scene.destroy(*device);
+    logged_soft_triangles = 0;
+    warned_no_many_lights = false;
     if (rt_gi_initialized) {
         rt_gi_pipeline.destroy(*device);
         rt_gi_initialized = false;
-        rt_gi_water_only = false;
     }
-    rt_gi_water_failed = false;
+    rt_scene_mode = RtSceneMode::Off;
+    rt_scene_failed = false;
     meshlet_graph.release_gpu_resources(*device);
     meshlet_graph.clear();
     if (meshlet_initialized) {
@@ -791,6 +794,9 @@ void EngineRuntime::Impl::shutdown_gpu() {
     }
 #endif
 
+    upscaler.destroy(*device);
+    upscaled_frame = false;
+    dynamic_resolution_active = false;
     if (postfx_initialized) {
         postfx_pipeline.destroy(*device);
         postfx_initialized = false;
@@ -822,6 +828,7 @@ rhi::TextureHandle EngineRuntime::Impl::resolve_aov_texture(
         return meshlet_graph.get_texture(res_name);
     }
 #endif
+    if (upscaled_frame && res_name == "final_ldr") return upscaler.output();
     return render_graph.get_texture(res_name);
 }
 
@@ -863,6 +870,13 @@ Result<std::vector<std::string>> EngineRuntime::Impl::capture_aov_internal(
     if (aovs.empty()) {
         aovs.push_back("lit");
     }
+
+    // Only the final image is upscaled: any other channel is read from targets of the capture's size.
+    struct FullResolution {
+        bool& flag;
+        ~FullResolution() { flag = false; }
+    } const full_resolution{full_resolution_capture};
+    full_resolution_capture = std::ranges::any_of(aovs, [](const std::string& a) { return detail::aov_to_rdg_resource(a) != "final_ldr"; });
 
     for (u32 i = 0; i < frames_to_render; ++i) {
         if (i > 0) {

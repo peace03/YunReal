@@ -16,6 +16,13 @@ struct PlayerOptions {
     bool mcp_mode = false;
     bool enable_validation = true;
     bool enable_rt_gi = false; ///< hardware RT shadows/reflections/GI composited into the frame
+    bool force_no_rt = false;       ///< Phase G4-c: run as on a GPU without the RT extensions
+    bool allow_emulated_rt = false; ///< use ray query even where the driver emulates it
+    /// --quality: auto (default) = the saved setting, else the adapter's tier when windowed and High
+    /// when headless / MCP.
+    std::string quality;
+    f32 render_scale = 0.0f; ///< --render-scale, 0 = the preset's
+    f32 dynamic_res_ms = 0.0f; ///< --dynamic-res, 0 = automatic, < 0 = off
     bool rt_gi_half_res = false; ///< trace RT-GI at half resolution (implies enable_rt_gi)
     std::string play_script;    ///< item 234: --play <.luau>, empty = off (no change to the run)
     std::string input_bindings; ///< --input-bindings <.json> user rebinding over the script defaults

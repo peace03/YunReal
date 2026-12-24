@@ -46,6 +46,15 @@ constexpr std::string_view kPlayContext = "movement";
     return runtime::QualityPreset::High;
 }
 
+[[nodiscard]] flow::GraphicsPreset preset_of(runtime::QualityPreset p) {
+    switch (p) {
+    case runtime::QualityPreset::Low: return flow::GraphicsPreset::Low;
+    case runtime::QualityPreset::Medium: return flow::GraphicsPreset::Medium;
+    case runtime::QualityPreset::Ultra: return flow::GraphicsPreset::Ultra;
+    default: return flow::GraphicsPreset::High;
+    }
+}
+
 /// The game's own texts next to the script ("play.luau" -> "play.strings.json"); optional.
 void merge_game_strings(const std::string& script, ui::StringTable& table) {
     if (script.empty()) return;
@@ -216,6 +225,7 @@ struct FlowSession::Impl {
         flow::PlatformInputContextPort::register_default_flow_contexts(host.services.input);
         flow = std::make_unique<flow::GameFlowStack>(ui.get(), &port, &audio,
                                                      host.services.store ? &*host.services.store : nullptr);
+        const runtime::GraphicsStatus status = host.runtime.graphics_status();
         const bool scripted = !host.opts.play_script.empty();
         flow->set_host_profile({
             .gameplay_context = scripted ? std::string(kPlayContext) : std::string("gameplay"),
@@ -224,6 +234,8 @@ struct FlowSession::Impl {
             .scene_label = ui->translate("game.scene_label") == "game.scene_label"
                                ? host.opts.project_name
                                : ui->translate("game.scene_label"),
+            .adapter_label = status.adapter,
+            .recommended_preset = preset_of(status.recommended),
         });
         flow->set_host_hooks(hooks());
         if (auto r = flow->initialize(flow::ScreenId::Title); !r) return r;
@@ -232,6 +244,8 @@ struct FlowSession::Impl {
         flow::FlowSettings s = flow->settings();
         s.width = host.opts.width;
         s.height = host.opts.height;
+        // Phase G4-c: --quality, the saved preset or the adapter's tier (apply_start_quality).
+        s.graphics_preset = preset_of(host.runtime.quality_preset());
         return flow->apply_settings(s, false);
     }
 };

@@ -18,8 +18,8 @@ struct alignas(16) TaaConstants {
     u32 has_history = 0;
     f32 jitter_x = 0.0f;
     f32 jitter_y = 0.0f;
-    f32 pad0 = 0.0f;
-    f32 pad1 = 0.0f;
+    f32 history_width = 1.0f; ///< differs from width for one frame after a dynamic resolution change
+    f32 history_height = 1.0f;
 };
 static_assert(sizeof(TaaConstants) == 32);
 
@@ -104,14 +104,17 @@ Result<void> run_taa_pass(rhi::IRhiDevice& device,
 
     const u32 write_idx = impl.taa_write_index;
     const u32 read_idx = 1u - write_idx;
+    const bool carry = impl.taa_carry_pending && !impl.taa_has_history;
 
     const TaaConstants constants{
         .width = impl.width,
         .height = impl.height,
         .blend_factor = 0.9f,
-        .has_history = impl.taa_has_history ? 1u : 0u,
+        .has_history = impl.taa_has_history || carry ? 1u : 0u,
         .jitter_x = inputs.camera.jitter[0],
         .jitter_y = inputs.camera.jitter[1],
+        .history_width = static_cast<f32>(carry ? impl.taa_carry_width : impl.width),
+        .history_height = static_cast<f32>(carry ? impl.taa_carry_height : impl.height),
     };
 
     auto ubo = upload_ubo_struct(device, impl, constants);
@@ -125,7 +128,7 @@ Result<void> run_taa_pass(rhi::IRhiDevice& device,
     cmd_list.set_compute_pipeline(impl.taa_pipe);
     cmd_list.set_uniform_buffer(0, 0, ubo->buffer, ubo->offset_bytes, PostFxState::kUboSlotStride);
     cmd_list.set_texture(0, 1, inputs.hdr_lit);
-    cmd_list.set_texture(0, 2, impl.taa_history[read_idx]);
+    cmd_list.set_texture(0, 2, carry ? impl.taa_carry : impl.taa_history[read_idx]);
     cmd_list.set_texture(0, 3, vel_tex);
     cmd_list.set_sampler(0, 4, impl.linear_clamp_sampler);
     cmd_list.set_storage_texture(0, 5, impl.taa_history[write_idx]);
@@ -135,6 +138,7 @@ Result<void> run_taa_pass(rhi::IRhiDevice& device,
     impl.taa_last_output_index = write_idx;
     impl.taa_write_index = read_idx;
     impl.taa_has_history = true;
+    impl.taa_carry_pending = false;
     return {};
 }
 

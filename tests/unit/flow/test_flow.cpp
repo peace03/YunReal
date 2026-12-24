@@ -328,6 +328,9 @@ TEST_CASE("Keyboard and gamepad only full walkthrough: Title -> Save/Load -> Loa
         },
     });
 
+    // The longest adapter line has to fit the Settings screen in all four locales (Phase G4-c).
+    flow.set_host_profile({.adapter_label = "NVIDIA GeForce RTX 3080 Ti Laptop GPU, 16 GB, ray tracing (off: --force-no-rt)",
+                           .recommended_preset = GraphicsPreset::Medium});
     REQUIRE(flow.initialize(ScreenId::Title).has_value());
     CHECK(flow.top_screen() == ScreenId::Title);
     CHECK(ui->focused_element_id() == "btn_new_game");
