@@ -120,6 +120,7 @@
 - **MSDF 글꼴**(`asset/msdf_font.hpp`): TTF 윤곽을 stb_truetype로 읽어 글리프마다 가장자리 색칠 후 3채널 부호 거리를 계산합니다. 같은 셀 크기에서 SDF보다 모서리 오차가 작습니다(측정: `docs/experiments/phase_c2/LOG.md`).
 - **케이블·추가 드로**: `Cable`은 런타임 `collect_extra_draws`가 세그먼트마다 반지름만큼 겹치는 원기둥(`procedural://cylinder`) 드로를 만들어(꺾임에 틈 없음) 일반 메시와 같은 배처에 넣습니다(새 패스 없음, 직전 행렬로 모션 벡터 유지). 1인칭 팔(`Interactor.show_hand`)도 같은 경로입니다.
 - **시선 디버그 뷰**: `PostProcessVolume.debug_view`가 0이 아니면 AgX 톤맵 끝(`gaze_debug_view`, `TonemapConstants.debug_view`)에서 표시 색을 L* 흑백(1)·채도 히트맵(2)·L* 5단 존(3)으로 바꿉니다. 0이면 분기만 지나므로 출력이 비트 동일합니다.
+- **렌즈 물방울 (Phase H-b, 기본 꺼짐)**: `PostProcessVolume.lens_droplets_enabled`이고 렌즈에 물·먼지가 있는 프레임에만 `tonemap_agx` 패스 안에서 반해상도 컴퓨트 1회(`PostFx_LensDroplets`, RGBA16F: xy 굴절 UV 오프셋, z 물 마스크, w 하이라이트(+)/먼지(−))를 돌리고, 톤맵은 `YR_LENS_DROPLETS` 변형으로 배경을 굴절·흐림·하이라이트합니다. 꺼져 있으면 파이프라인·텍스처를 만들지 않고 기존 톤맵 셰이더를 그대로 씁니다(0픽셀).
 
 ## 11. 캐릭터 GPU 스키닝·VAT·BLAS refit (항목 202)
 

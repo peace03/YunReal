@@ -1,0 +1,11 @@
+median (p25-p75) ms, 6 rounds x 30 frames, 1920x1080
+grass_old_look               grass_generate 0.321 (0.317-0.327)  grass_gbuffer 0.727 (0.716-0.742)  sum 1.048 (1.033-1.068)  gpu_total 3.536 (3.482-3.603)
+grass_all_colour_features    grass_generate 0.323 (0.317-0.329)  grass_gbuffer 0.731 (0.716-0.748)  sum 1.054 (1.033-1.077)  gpu_total 3.540 (3.485-3.613)
+grass_all_features           grass_generate 0.365 (0.360-0.372)  grass_gbuffer 0.725 (0.711-0.736)  sum 1.090 (1.072-1.107)  gpu_total 3.578 (3.534-3.649)
+preset_meadow                grass_generate 0.389 (0.383-0.403)  grass_gbuffer 0.805 (0.790-0.821)  sum 1.202 (1.180-1.245)  gpu_total 3.727 (3.652-3.836)  blades 235748.000
+preset_autumn_gold           grass_generate 0.363 (0.357-0.369)  grass_gbuffer 0.907 (0.892-0.942)  sum 1.274 (1.250-1.321)  gpu_total 3.834 (3.746-3.958)  blades 227718.000
+preset_dry_steppe            grass_generate 0.401 (0.397-0.408)  grass_gbuffer 0.620 (0.612-0.630)  sum 1.022 (1.009-1.037)  gpu_total 3.460 (3.425-3.530)  blades 240517.000
+preset_swamp_reed            grass_generate 0.133 (0.131-0.135)  grass_gbuffer 0.927 (0.912-0.945)  sum 1.061 (1.041-1.081)  gpu_total 3.544 (3.488-3.652)  blades 83622.000
+lens_off                     PostFx_LensDroplets 0.000 (0.000-0.000)  PostFx_TonemapAgX 0.154 (0.152-0.157)  sum 0.154 (0.152-0.157)  gpu_total 3.160 (3.105-3.287)
+lens_rain                    PostFx_LensDroplets 0.091 (0.089-0.093)  PostFx_TonemapAgX 0.218 (0.212-0.225)  sum 0.310 (0.303-0.318)  gpu_total 3.349 (3.285-3.489)
+lens_rain_splash_dust        PostFx_LensDroplets 0.102 (0.101-0.104)  PostFx_TonemapAgX 0.232 (0.228-0.238)  sum 0.334 (0.329-0.343)  gpu_total 3.361 (3.322-3.459)
