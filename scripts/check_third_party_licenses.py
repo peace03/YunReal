@@ -59,6 +59,11 @@ ALLOWED_ORPHANS = [
     "qwenlm/qwen3-tts",  # G3-c pack:tts-ko, local model cache only
     "kresnik/wav2vec2-large-xlsr-korean",  # G3-c pack:tts-ko, local model cache only
     "pack:tts-ko",  # G3-c pack:tts-ko, local model cache only
+    "nv-tlabs/kimodo",  # Phase H-c pack:motion, local model cache only
+    "nvidia/kimodo-soma-rp-v1.2",  # Phase H-c pack:motion weights, local model cache only
+    "qwen/qwen3-embedding-0.6b",  # Phase H-c pack:motion text encoder base, local model cache only
+    "ubaada/kimodo-qwen3-0.6b-adapter",  # Phase H-c pack:motion light text adapter, local model cache only
+    "pack:motion",  # Phase H-c pack:motion Python venv, local model cache only
 ]
 
 

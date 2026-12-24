@@ -267,14 +267,32 @@ void CharacterAnimator::solve_feet(const AnimatorInput& in, const Mat4& root_wor
 void CharacterAnimator::update(f32 dt, const AnimatorInput& in, const Mat4& root_world, const GroundProbe& probe) {
     const CharacterRig& rig = asset_->crig;
     if (in.pose_clip >= 0 && static_cast<usize>(in.pose_clip) < asset_->rig.clips.size()) {
-        rig.sample(asset_->rig.clips[static_cast<usize>(in.pose_clip)], in.pose_time, local_);
-        if (in.pose_from_clip >= 0 && static_cast<usize>(in.pose_from_clip) < asset_->rig.clips.size() && in.pose_blend < 1.0f) {
-            rig.sample(asset_->rig.clips[static_cast<usize>(in.pose_from_clip)], in.pose_from_time, scratch_);
-            CharacterRig::blend(scratch_, local_, in.pose_blend, local_); // per joint: aliasing is fine
+        bool used_ozz = false;
+        if (ozz_) {
+            std::array<OzzLayer, 2> layers{};
+            usize n = 0;
+            const bool has_from = in.pose_from_clip >= 0 &&
+                                  static_cast<usize>(in.pose_from_clip) < asset_->rig.clips.size() &&
+                                  in.pose_blend < 1.0f;
+            if (has_from) {
+                const f32 b = std::clamp(in.pose_blend, 0.0f, 1.0f);
+                layers[n++] = {in.pose_from_clip, in.pose_from_time, 1.0f - b, nullptr};
+                layers[n++] = {in.pose_clip, in.pose_time, b, nullptr};
+            } else {
+                layers[n++] = {in.pose_clip, in.pose_time, 1.0f, nullptr};
+            }
+            used_ozz = ozz_->evaluate({layers.data(), n}, local_, model_, static_cast<i32>(rig.root())).has_value();
         }
-        local_[rig.root()].translation.x = 0.0f;
-        local_[rig.root()].translation.z = 0.0f;
-        rig.local_to_model(local_, model_);
+        if (!used_ozz) {
+            rig.sample(asset_->rig.clips[static_cast<usize>(in.pose_clip)], in.pose_time, local_);
+            if (in.pose_from_clip >= 0 && static_cast<usize>(in.pose_from_clip) < asset_->rig.clips.size() && in.pose_blend < 1.0f) {
+                rig.sample(asset_->rig.clips[static_cast<usize>(in.pose_from_clip)], in.pose_from_time, scratch_);
+                CharacterRig::blend(scratch_, local_, in.pose_blend, local_); // per joint: aliasing is fine
+            }
+            local_[rig.root()].translation.x = 0.0f;
+            local_[rig.root()].translation.z = 0.0f;
+            rig.local_to_model(local_, model_);
+        }
         if (in.rigid_twist) {
             rig.apply_rigid_twist(model_);
         } else {

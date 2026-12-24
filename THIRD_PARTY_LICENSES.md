@@ -3027,3 +3027,29 @@ Copyright (C) 1997 Gregory Pietsch
 give the author credit, don't claim you wrote it or prevent anyone else from
 using it.
 ```
+
+## nv-tlabs/kimodo v1.2 (커밋 0c967d38) — Apache License 2.0 (모델 캐시 전용)
+
+- 저장소: https://github.com/nv-tlabs/kimodo (태그 `v1.2`, 라이선스: https://github.com/nv-tlabs/kimodo/blob/v1.2/LICENSE)
+- 사용 범위: Phase H-c `pack:motion`. `yunreal setup --packs motion`이 고정 커밋을 모델 캐시(`src/kimodo`)에 받아 오프라인 텍스트→모션 생성에만 씁니다. 저장소에 코드를 복사하지 않았습니다. 업스트림 선택 의존성 중 `av`(FFmpeg LGPL/GPL), `MotionCorrection`(Eigen MPL-2.0), `gradio`, `gradio_client`, `boto3`, `trimesh`, `scenepic`, `bvhio`, `viser`, `py-soma-x`는 설치하지 않습니다.
+
+## nvidia/Kimodo-SOMA-RP-v1.2 (커밋 0e3c8902) — NVIDIA Open Model License (가중치, 온디맨드·로컬 전용)
+
+- 모델: https://huggingface.co/nvidia/Kimodo-SOMA-RP-v1.2 (약관: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/)
+- 사용 범위: `pack:motion` 오프라인 확산 모델 가중치(1.13 GB, 게이트 없음). 상업 이용과 파생 모델이 허용되며 NVIDIA는 생성 출력물의 소유권을 주장하지 않습니다. MIT·Apache·BSD가 아니므로 `packs/packs.json`에서 대화형 동의(`requires_acceptance: true`)를 요구하고 로컬 캐시에만 두며 Git·배포 번들에 넣지 않습니다.
+
+## Qwen/Qwen3-Embedding-0.6B (커밋 97b0c614) — Apache License 2.0 (텍스트 인코더 기반 가중치, 온디맨드·로컬 전용)
+
+- 모델: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B (`license: apache-2.0`, 게이트 없음)
+- 사용 범위: `pack:motion` 비게이트 경량 텍스트 인코더 기반 모델(1.21 GB). 로컬 캐시 전용.
+
+## ubaada/kimodo-qwen3-0.6b-adapter (커밋 96a6b9eb) — Apache License 2.0 (경량 텍스트 어댑터, 온디맨드·로컬 전용)
+
+- 모델: https://huggingface.co/ubaada/kimodo-qwen3-0.6b-adapter (`license: apache-2.0`, 게이트 없음, 69.8 MB)
+- 사용 범위: 수동 게이트인 `meta-llama/Meta-Llama-3-8B-Instruct`(Meta Llama 3 Community License, 동의 URL https://huggingface.co/meta-llama/Meta-Llama-3-8B-Instruct)를 대체하는 비게이트 경량 텍스트 어댑터(LoRA + 1024→4096 MLP). Llama-3 가중치를 포함하지 않으나, 모델 카드상 `McGill-NLP/LLM2Vec-Meta-Llama-3-8B-Instruct-mntp`+`mntp-supervised` 임베딩에서 288k 프롬프트로 증류되었음을 고지합니다.
+
+## pack:motion Python 환경 (모델 캐시의 venv, 저장소·배포물 미포함)
+
+- 전체 고정 목록: `packs/motion/requirements.txt` (`--no-deps` 설치, 라이선스 감사: `docs/experiments/phase_h_c/LOG.md`, 참고 URL: https://github.com/nv-tlabs/kimodo)
+- 대부분 MIT·BSD·Apache-2.0입니다. 예외: `certifi`(MPL-2.0), `tqdm`(MPL-2.0 AND MIT), `regex`(Apache-2.0 AND CNRI-Python), `typing-extensions`(PSF-2.0). PyTorch `cu126` 휠(BSD-3)은 NVIDIA CUDA·cuDNN 런타임 라이브러리를 NVIDIA 약관으로 함께 담습니다. NumPy·SciPy 휠은 OpenBLAS(BSD)와 GCC 런타임(GPL-3.0 WITH GCC-exception)을 담습니다. `av`(FFmpeg LGPL/GPL)와 `MotionCorrection`(Eigen MPL-2.0)은 설치하지 않습니다.
+

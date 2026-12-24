@@ -317,3 +317,35 @@ TEST_CASE("ozz pose: CharacterAnimator with ozz attached follows the scalar anim
     CHECK(identical); // no ozz attached = the scalar path, deterministic
     CHECK(worst < 2e-3f);
 }
+
+TEST_CASE("ozz pose: CharacterAnimator pose_clip evaluates via ozz when attached", "[ozz][212]") {
+    auto a = android();
+    auto data = ozz_data();
+    CharacterAnimator scalar(a), ozz(a);
+    ozz.attach_ozz(data);
+    REQUIRE(ozz.ozz() != nullptr);
+    REQUIRE(a->clip_walk >= 0);
+    REQUIRE(a->clip_idle >= 0);
+
+    // Single pose_clip evaluation and cross-fade pose_from_clip -> pose_clip.
+    f32 worst_single = 0.0f;
+    f32 worst_blend = 0.0f;
+    for (u32 f = 0; f < 20; ++f) {
+        const f32 t = static_cast<f32>(f) / 30.0f;
+        AnimatorInput in{.pose_clip = a->clip_walk, .pose_time = t};
+        scalar.update(1.0f / 60.0f, in, Mat4(1.0f), {});
+        ozz.update(1.0f / 60.0f, in, Mat4(1.0f), {});
+        for (usize j = 0; j < scalar.model().size(); ++j) {
+            worst_single = std::max(worst_single, glm::length(Vec3(scalar.model()[j][3]) - Vec3(ozz.model()[j][3])));
+        }
+        AnimatorInput in_b{.pose_clip = a->clip_walk, .pose_time = t, .pose_from_clip = a->clip_idle,
+                           .pose_from_time = t, .pose_blend = 0.45f};
+        scalar.update(1.0f / 60.0f, in_b, Mat4(1.0f), {});
+        ozz.update(1.0f / 60.0f, in_b, Mat4(1.0f), {});
+        for (usize j = 0; j < scalar.model().size(); ++j) {
+            worst_blend = std::max(worst_blend, glm::length(Vec3(scalar.model()[j][3]) - Vec3(ozz.model()[j][3])));
+        }
+    }
+    CHECK(worst_single < 2e-3f);
+    CHECK(worst_blend < 2e-3f);
+}
